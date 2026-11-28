@@ -4,7 +4,7 @@
   'use strict';
   var T = { APPEAR: 300, MIN: 600, LONG: 5000 };
   var ETATS = ['wait', 'loading', 'ready', 'refresh', 'error', 'empty', 'unavailable'];
-  var live = null, longload = null, longTimer = null, suivi = [];
+  var live = null, longload = null, suivi = [];
 
   function say(txt) {
     if (typeof document === 'undefined') return;
@@ -78,7 +78,6 @@
 
   function verifierSortie() {
     if (enAttente()) return;
-    if (longTimer) { clearTimeout(longTimer); longTimer = null; }
     if (longload) longload.classList.remove('on');
   }
 
@@ -90,25 +89,40 @@
     return null;
   }
 
-  function armerSortieLongue(relancer) {
-    if (longTimer) return;
-    longTimer = setTimeout(function () {
-      longTimer = null;
-      if (!enAttente()) return;
-      if (!longload) {
-        longload = document.createElement('div'); longload.className = 'nsk-longload'; longload.setAttribute('role', 'status');
-        var s = document.createElement('span'); s.textContent = 'Le chargement est plus long que prévu. Vos données arrivent peut-être encore.';
-        var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = 'Réessayer';
-        var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Continuer d’attendre';
-        b1.addEventListener('click', function () { longload.classList.remove('on'); var r = longload._relancer; if (r) r(); });
-        b2.addEventListener('click', function () { longload.classList.remove('on'); });
-        longload.appendChild(s); longload.appendChild(b1); longload.appendChild(b2);
-      }
-      longload._relancer = relancer;
-      var premier = premierEnAttente();
-      if (premier) premier.parentNode.insertBefore(longload, premier);
-      else if (!longload.parentNode) document.body.appendChild(longload);
-      longload.classList.add('on');
+  /* Chaque section porte sa relance (el._nskRelancer) et son propre délai long, compté depuis son propre début.
+     Le bouton du bandeau ne relance que les sections encore en attente. Si l'une d'elles recharge la page entière
+     (options.page), on recharge une seule fois et on n'appelle pas les autres. */
+  function relancerLesEnAttente() {
+    purger();
+    var att = suivi.filter(function (e) { var s = e.getAttribute('data-state'); return s === 'wait' || s === 'loading'; });
+    var page = att.filter(function (e) { return e._nskPage; })[0];
+    if (page) { if (page._nskRelancer) page._nskRelancer(); return; }
+    att.forEach(function (e) { if (e._nskRelancer) e._nskRelancer(); });
+  }
+
+  function afficherSortieLongue() {
+    if (!enAttente()) return;
+    if (!longload) {
+      longload = document.createElement('div'); longload.className = 'nsk-longload'; longload.setAttribute('role', 'status');
+      var s = document.createElement('span'); s.textContent = 'Le chargement est plus long que prévu. Vos données arrivent peut-être encore.';
+      var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = 'Réessayer';
+      var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Continuer d’attendre';
+      b1.addEventListener('click', function () { longload.classList.remove('on'); relancerLesEnAttente(); });
+      b2.addEventListener('click', function () { longload.classList.remove('on'); });
+      longload.appendChild(s); longload.appendChild(b1); longload.appendChild(b2);
+    }
+    var premier = premierEnAttente();
+    if (premier) premier.parentNode.insertBefore(longload, premier);
+    else if (!longload.parentNode) document.body.appendChild(longload);
+    longload.classList.add('on');
+  }
+
+  function armerSortieLongue(el, run) {
+    if (el._nskLong) clearTimeout(el._nskLong);
+    el._nskLong = setTimeout(function () {
+      el._nskLong = null;
+      var st = el.getAttribute('data-state');
+      if (el._nskRun === run && (st === 'wait' || st === 'loading') && el.isConnected !== false) afficherSortieLongue();
     }, T.LONG);
   }
 
@@ -130,10 +144,11 @@
     var t1 = setTimeout(function () {
       if (el._nskRun === run && el.getAttribute('data-state') === 'wait') { setState(el, 'loading'); montre = Date.now(); }
     }, T.APPEAR);
-    armerSortieLongue(relancer);
+    el._nskRelancer = relancer; el._nskPage = !!options.page;
+    armerSortieLongue(el, run);
     function fin(st) {
       if (el._nskRun !== run) return;
-      clearTimeout(t1);
+      clearTimeout(t1); if (el._nskLong) { clearTimeout(el._nskLong); el._nskLong = null; }
       var reste = montre ? T.MIN - (Date.now() - montre) : 0;
       if (reste > 0) setTimeout(function () { if (el._nskRun === run) reveal(el, st, relancer, options.messages); }, reste);
       else reveal(el, st, relancer, options.messages);

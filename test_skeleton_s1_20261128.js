@@ -114,6 +114,27 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
   t('bannière : placée avant la section en attente', () => { const b = creees.slice(nb).find(n => n.className === 'nsk-longload'); assert(b); assert.strictEqual(b.parentNode, eC.parentNode); });
   SK.T.LONG = 5000; eC.isConnected = false;
 
+  // item 10 : A chargée en 400 ms, B muette avec relancer ; à LONG, « Réessayer » ne relance que B, une fois
+  SK.T.LONG = 200; SK.T.MIN = 20;
+  const nb2 = creees.length; let relA = 0, relB = 0;
+  const sA = el(), sB = el();
+  const etat = n => n.attrs && n.attrs['data-state'];
+  SK.charge(sA, () => dormir(40), { relancer: () => { relA++; } }); SK.charge(sB, () => new Promise(() => {}), { relancer: () => { relB++; } });
+  await dormir(320);
+  const ban = creees.filter(n => n.className === 'nsk-longload').pop();
+  t('item 10 : bannière présente pour B', () => assert(ban));
+  const bt = ban && trouver(ban, n => n.textContent === 'Réessayer');
+  bt.ecouteurs.click();
+  t('item 10 : B relancée une fois, A (prête) jamais', () => { assert.strictEqual(relB, 1); assert.strictEqual(relA, 0); });
+  // deux sections en attente dont l'accueil recharge la page : un seul rechargement
+  let pg = 0, sc = 0; const sP = el(), sS = el();
+  SK.charge(sP, () => new Promise(() => {}), { page: true, relancer: () => { pg++; } }); SK.charge(sS, () => new Promise(() => {}), { relancer: () => { sc++; } });
+  await dormir(320);
+  const ban2 = creees.filter(n => n.className === 'nsk-longload').pop();
+  trouver(ban2, n => n.textContent === 'Réessayer').ecouteurs.click();
+  t('item 10 : page rechargée une seule fois, scanner non relancé', () => { assert.strictEqual(pg, 1); assert.strictEqual(sc, 0); });
+  sB.isConnected = false; sP.isConnected = false; sS.isConnected = false; SK.T.LONG = 5000; SK.T.MIN = 600;
+
   const lu = f => require('fs').readFileSync(f, 'utf8');
   t('première ligne des deux fichiers : pas de tiret cadratin', () => { assert(!lu('nexus-skeleton.js').split('\n')[0].includes('\u2014')); assert(!lu('nexus-skeleton.css').split('\n')[0].includes('\u2014')); });
   t('CSS : aucun repli hexadécimal', () => assert(!/#[0-9a-fA-F]{3,8}\b/.test(lu('nexus-skeleton.css'))));

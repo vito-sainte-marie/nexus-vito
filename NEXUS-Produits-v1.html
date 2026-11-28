@@ -393,8 +393,8 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-theme.js"></script>
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261128-1800">
-<script src="nexus-skeleton.js?v=20261128-1800"></script>
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261128-1900">
+<script src="nexus-skeleton.js?v=20261128-1900"></script>
 <script src="nexus-auth.js?v=20261127-1000"></script>
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
 <script src="nexus-icones.js?v=20261124-0001"></script>
@@ -920,7 +920,7 @@ nexusRequireAuth().then(async employee => {
   }
   };
   const SK_ACCUEIL = document.getElementById('syntheseAccueil');
-  if (window.NexusSkeleton && SK_ACCUEIL) { try { await window.NexusSkeleton.charge(SK_ACCUEIL, SK_CHARGE, { relancer: function () { location.reload(); } }); } catch (e) { throw e; } } else { await SK_CHARGE(); }
+  if (window.NexusSkeleton && SK_ACCUEIL) { try { await window.NexusSkeleton.charge(SK_ACCUEIL, SK_CHARGE, { page: true, relancer: function () { location.reload(); } }); } catch (e) { throw e; } } else { await SK_CHARGE(); }
 
   // Pied de page : nom de la station (nexus-auth.js, lu en base) et période réelle des données.
   const piedPeriode = document.getElementById('piedPeriode');
