@@ -14,7 +14,7 @@ function executer(html) {
   Object.assign(ctx, { URLSearchParams, Promise, console, Date, Math, Number, String, Array, Object, JSON, Set, Map, Intl, Error, RegExp, isNaN, parseFloat, parseInt, Boolean, encodeURIComponent });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.nexusRequireAuth = () => Promise.resolve({ id: 'e1', site_id: 'nexus-station-test', role: 'manager', nom: 'T' });
-  ctx.nexusEstManager = () => true;
+  ctx.NexusSkeleton = undefined; ctx.nexusEstManager = () => true;
   const ROWS = { products: [{ article: 'GAZ BLEU 12,5 KG', rayon: 'Gaz', ca_ht: 100, marge_ht: 20, quantite: 2, periode_debut: '2026-10-05', periode_fin: '2026-11-09', tva: 5.5, code_barres: '1' }], stock_releves: [] };
   const qb = t => { const o = new Proxy({}, { get: (_, k) => k === 'then' ? res => res({ data: ROWS[t] || [], error: null, count: (ROWS[t] || []).length }) : () => o }); return o; };
   ctx.nexusClient = { from: qb, storage: { from: () => qb('x') }, functions: { invoke: () => Promise.resolve({ data: null, error: null }) } };
