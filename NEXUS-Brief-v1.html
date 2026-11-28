@@ -318,6 +318,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-station.js?v=20260904-0104"></script>
+<script src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script src="nexus-auth.js?v=20261127-1000"></script>
 <script src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
@@ -558,6 +559,7 @@
     console.table(DIAG_FINS.slice().sort((x, y) => x.fin - y.fin));
     const res = performance.getEntriesByType('resource').length;
     console.log('[diag perf] entrées Resource Timing : ' + res);
+    if (window.NexusDiagPerf) window.NexusDiagPerf.joindre('chargeurs', DIAG_FINS.slice());
   }
   async function construireBrief() {
     if (DIAG_PERF) {
