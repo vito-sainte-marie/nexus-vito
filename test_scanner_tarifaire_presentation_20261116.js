@@ -32,7 +32,7 @@ function executer(html, ROWS, vue) {
   Object.assign(ctx, { URLSearchParams, Promise, console: { log() {}, warn() {}, error: (...a) => errs.push(a.map(String).join(' ')) }, Date, Math, Number, String, Array, Object, JSON, Set, Map, Intl, Error, RegExp, isNaN, parseFloat, parseInt, Boolean, encodeURIComponent });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.nexusRequireAuth = () => Promise.resolve({ id: 'e1', site_id: 'nexus-station-test', role: 'manager', nom: 'T' });
-  ctx.nexusEstManager = () => true; ctx.nexusFuseauSite = () => Promise.resolve('Europe/Paris');
+  ctx.NexusSkeleton = undefined; ctx.nexusEstManager = () => true; ctx.nexusFuseauSite = () => Promise.resolve('Europe/Paris');
   const qb = t => { const filtres = {}; let lt = null, ord = null, lim = null; requetes.push({ t, filtres });
     const donnees = () => { let d = (ROWS[t] || []).filter(r => Object.keys(filtres).every(c => r[c] === undefined || r[c] === filtres[c]));
       if (lt) d = d.filter(r => r[lt.c] < lt.v);
