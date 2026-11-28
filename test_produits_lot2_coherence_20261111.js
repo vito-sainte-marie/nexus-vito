@@ -247,6 +247,9 @@ function clientSimule(jeu, compteur) {
   const compteur = {};
   const code = [
     extraire(page, 'async function fetchAllRows'),
+    // P1 : lectures par pages en parallèle (mêmes lignes, même ordre) et file à 6 requêtes.
+    'const LIMITE_REQUETES = 6; let REQUETES_EN_VOL = 0; const FILE_REQUETES = [];',
+    extraire(page, 'function avecLimite'), extraire(page, 'async function fetchAllRowsParallele'),
     'const LECTURES = { products: 0, stock_releves: 0, periodes: 0 };',
     page.match(/const COLONNES_PRODUCTS = .*;/)[0],
     'const NB_PERIODES_MAX = 6;',
@@ -254,6 +257,8 @@ function clientSimule(jeu, compteur) {
     extraire(page, 'function jourDeLaStation'), extraire(page, 'function fmtJourFr'), extraire(page, 'function libellePeriode'),
     // P1-A : lectures mémoïsées (un seul jeu de lectures partagé entre construireProduitsLive et attacherMesures).
     'let CACHE_LISTE = null; const CACHE_PERIODES = new Map(); let CACHE_STOCK = null;',
+    // P1 (perf Produits) : construireProduitsLive lance le préchargement des annexes ; hors sujet ici (périodes seules), on l'inerte.
+    'const prechargerAnnexes = () => {};',
     extraire(page, 'function listerPeriodes('), extraire(page, 'async function listerPeriodesBrutes'),
     extraire(page, 'function lirePeriode('), extraire(page, 'async function lirePeriodeBrute'),
     extraire(page, 'function lireStockRecent('), extraire(page, 'async function lireStockRecentBrut'),

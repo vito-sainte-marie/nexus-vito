@@ -1,0 +1,37 @@
+{
+  "requetes": 28,
+  "vagues": 27,
+  "doublons": 0,
+  "maxSimultanees": 2,
+  "msSimules": 10276,
+  "valeurs": {
+    "SYNTHESE_PRODUITS": {
+      "sha": "a18da604ce595843f85b15b0e4cca94fbba275fc",
+      "n": 184
+    },
+    "RESUME_PRODUITS": {
+      "sha": "3e1ff71dbd449d7602393706480f0b59486fbc84",
+      "n": 358
+    },
+    "MESURES_PRODUITS": {
+      "sha": "434e36b3e2f33ec25589229900ab69bdb9e81090",
+      "n": 1563938
+    },
+    "COMPTAGES_PRODUITS": {
+      "sha": "af7c1184583baeaeef86ccf6a1dc7b203c2b2fea",
+      "n": 22145
+    },
+    "PROMOTIONS_BRUTES": {
+      "sha": "c76424123db76e4bd5e0e1b5af4b678038d03f04",
+      "n": 1067
+    },
+    "PRODUCT_PHOTOS": {
+      "sha": "ecc0786bcd0c392d23dc1b74b2816bb468205665",
+      "n": 168
+    }
+  },
+  "ecran": {
+    "sha": "05ca8347ad7ab61e54f8967830e4ef3915e26224",
+    "n": 8530
+  }
+}
