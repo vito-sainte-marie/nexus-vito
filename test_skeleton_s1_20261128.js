@@ -139,6 +139,6 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
   t('première ligne des deux fichiers : pas de tiret cadratin', () => { assert(!lu('nexus-skeleton.js').split('\n')[0].includes('\u2014')); assert(!lu('nexus-skeleton.css').split('\n')[0].includes('\u2014')); });
   t('CSS : aucun repli hexadécimal', () => assert(!/#[0-9a-fA-F]{3,8}\b/.test(lu('nexus-skeleton.css'))));
   t('Produits : ?v= sur skeleton css, js et tarifaire', () => { const h = lu('NEXUS-Produits-v1.html');
-    assert(/nexus-skeleton\.css\?v=\d{8}-\d{4}/.test(h)); assert(/nexus-skeleton\.js\?v=\d{8}-\d{4}/.test(h)); assert(/nexus-politique-tarifaire-ecran\.js\?v=20261128-1800/.test(h)); });
+    const V = '\\?v=(\\d{8}-\\d{4}|[0-9a-f]{12})'; /* arbre source (date) ou arbre construit par outils/build.sh (génération) */ assert(new RegExp('nexus-skeleton\\.css' + V).test(h)); assert(new RegExp('nexus-skeleton\\.js' + V).test(h)); assert(new RegExp('nexus-politique-tarifaire-ecran\\.js' + V).test(h)); });
   console.log(ok + ' vérifications'); process.exit(process.exitCode || 0);
 })();
