@@ -509,6 +509,57 @@ nexusRequireAuth().then(async employee => {
     return { data: toutes, error: null };
   }
 
+  // P1 (28/11/2026) : la latence réseau depuis la Martinique (~190 ms par aller-retour) domine, la base répond en 2 ms.
+  // Les lectures indépendantes partent donc ensemble, au plus 6 à la fois (les prioritaires passent devant la file).
+  const LIMITE_REQUETES = 6;
+  let REQUETES_EN_VOL = 0;
+  const FILE_REQUETES = [];
+  function avecLimite(lancer, prioritaire) {
+    return new Promise((resolve, reject) => {
+      const demarrer = () => {
+        REQUETES_EN_VOL++;
+        Promise.resolve().then(lancer).then(resolve, reject).finally(() => {
+          REQUETES_EN_VOL--;
+          const suivante = FILE_REQUETES.shift();
+          if (suivante) suivante();
+        });
+      };
+      if (REQUETES_EN_VOL < LIMITE_REQUETES) demarrer();
+      else if (prioritaire) FILE_REQUETES.unshift(demarrer);
+      else FILE_REQUETES.push(demarrer);
+    });
+  }
+  // Même résultat que fetchAllRows (mêmes lignes, même ordre, même { data, error }), mais la première page rapporte aussi
+  // le total (count exact) et les pages suivantes partent ensemble. L'ordre doit se terminer par une clé unique (id)
+  // pour que les pages ne se chevauchent pas. `fabrique(options)` renvoie le builder après select(colonnes, options).
+  async function fetchAllRowsParallele(fabrique, prioritaire, pageSize = 1000) {
+    const p0 = await avecLimite(() => fabrique({ count: 'exact' }).range(0, pageSize - 1), prioritaire);
+    if (p0.error) return { data: null, error: p0.error };
+    const premiere = p0.data || [];
+    if (premiere.length < pageSize) return { data: premiere, error: null };
+    if (typeof p0.count !== 'number') {
+      // Total inconnu : repli sur le parcours page par page.
+      let toutes = premiere.slice(), from = pageSize;
+      while (true) {
+        const { data, error } = await avecLimite(() => fabrique().range(from, from + pageSize - 1), prioritaire);
+        if (error) return { data: null, error };
+        toutes = toutes.concat(data || []);
+        if (!data || data.length < pageSize) break;
+        from += pageSize;
+      }
+      return { data: toutes, error: null };
+    }
+    const nbPages = Math.ceil(p0.count / pageSize);
+    const reste = await Promise.all(Array.from({ length: Math.max(0, nbPages - 1) }, (_, k) =>
+      avecLimite(() => fabrique().range((k + 1) * pageSize, (k + 2) * pageSize - 1), prioritaire)));
+    let toutes = premiere.slice();
+    for (const r of reste) {
+      if (r.error) return { data: null, error: r.error };
+      toutes = toutes.concat(r.data || []);
+    }
+    return { data: toutes, error: null };
+  }
+
   // ------------------------------------------------------------
   // Chargement ciblé (lot 2, 11/11/2026). Avant : toutes les lignes de toutes les
   // périodes à chaque ouverture. Maintenant : (1) la liste des périodes par requêtes
@@ -558,20 +609,42 @@ nexusRequireAuth().then(async employee => {
     if (!CACHE_LISTE) CACHE_LISTE = listerPeriodesBrutes();
     return CACHE_LISTE;
   }
+  // P1 : au lieu de six requêtes d'UNE ligne l'une après l'autre (6 allers-retours), on lit les dates (deux colonnes) par pages
+  // triées, puis on garde la première ligne de chacune des NB_PERIODES_MAX dernières dates de début : même résultat.
+  // La première page est seule ; si elle ne suffit pas, les suivantes partent ensemble, par lots de LIMITE_REQUETES.
   async function listerPeriodesBrutes() {
-    const periodes = [];
-    let borne = null;
-    for (let i = 0; i < NB_PERIODES_MAX; i++) {
-      let q = nexusClient.from('products').select('periode_debut, periode_fin')
-        .eq('site', SITE_ACTUEL).order('periode_debut', { ascending: false }).limit(1);
-      if (borne) q = q.lt('periode_debut', borne);
-      const { data, error } = await q;
-      if (error) { console.error('Liste des périodes products:', error); return null; }
-      if (!data || !data.length) break;
-      LECTURES.periodes += data.length;
-      periodes.push(data[0]);
-      borne = data[0].periode_debut;
+    const TAILLE = 1000;
+    const periodes = [], vus = new Set();
+    const lirePage = k => avecLimite(() => nexusClient.from('products').select('periode_debut, periode_fin', { count: 'exact' })
+      .eq('site', SITE_ACTUEL).order('periode_debut', { ascending: false }).order('id', { ascending: true })
+      .range(k * TAILLE, (k + 1) * TAILLE - 1), true);
+    const absorber = r => {
+      for (const ligne of (r.data || [])) {
+        if (periodes.length >= NB_PERIODES_MAX) break;
+        if (vus.has(ligne.periode_debut)) continue;
+        vus.add(ligne.periode_debut);
+        periodes.push({ periode_debut: ligne.periode_debut, periode_fin: ligne.periode_fin });
+      }
+    };
+    const p0 = await lirePage(0);
+    if (p0.error) { console.error('Liste des périodes products:', p0.error); return null; }
+    absorber(p0);
+    const lignes0 = (p0.data || []).length;
+    if (periodes.length < NB_PERIODES_MAX && lignes0 >= TAILLE) {
+      const nbPages = typeof p0.count === 'number' ? Math.ceil(p0.count / TAILLE) : Infinity;
+      for (let k = 1; k < nbPages && periodes.length < NB_PERIODES_MAX; k += LIMITE_REQUETES) {
+        const bornes = Array.from({ length: Math.min(LIMITE_REQUETES, nbPages - k) }, (_, j) => k + j);
+        const lot = await Promise.all(bornes.map(lirePage));
+        let fini = false;
+        for (const r of lot) {
+          if (r.error) { console.error('Liste des périodes products:', r.error); return null; }
+          absorber(r);
+          if ((r.data || []).length < TAILLE) fini = true;
+        }
+        if (fini) break;
+      }
     }
+    LECTURES.periodes += periodes.length;
     return periodes;
   }
 
@@ -582,9 +655,9 @@ nexusRequireAuth().then(async employee => {
     return CACHE_PERIODES.get(cle);
   }
   async function lirePeriodeBrute(per) {
-    const { data, error } = await fetchAllRows(() => nexusClient.from('products').select(COLONNES_PRODUCTS)
+    const { data, error } = await fetchAllRowsParallele(opt => nexusClient.from('products').select(COLONNES_PRODUCTS, opt)
       .eq('site', SITE_ACTUEL).eq('periode_debut', per.debut).eq('periode_fin', per.fin)
-      .order('article', { ascending: true }));
+      .order('article', { ascending: true }).order('id', { ascending: true }), true);
     if (error) { console.error('Chargement products (période):', error); return null; }
     LECTURES.products += (data || []).length;
     return data || [];
@@ -599,10 +672,10 @@ nexusRequireAuth().then(async employee => {
   async function lireStockRecentBrut(aujourdhui) {
     const dMs = Date.parse(aujourdhui + 'T00:00:00Z') - NexusConseiller.DUREE_RELEVE_STOCK_JOURS * 86400000;
     const depuis = new Date(dMs).toISOString().slice(0, 10);
-    const { data, error } = await fetchAllRows(() => nexusClient.from('stock_releves')
-      .select('categorie, article, code_barres, quantite_theorique, quantite_reelle, releve_le')
+    const { data, error } = await fetchAllRowsParallele(opt => nexusClient.from('stock_releves')
+      .select('categorie, article, code_barres, quantite_theorique, quantite_reelle, releve_le', opt)
       .eq('site', SITE_ACTUEL).gte('releve_le', depuis)
-      .order('releve_le', { ascending: false }).order('article', { ascending: true }));
+      .order('releve_le', { ascending: false }).order('article', { ascending: true }).order('id', { ascending: true }));
     if (error) { console.error('Chargement stock_releves (récent):', error); return {}; }
     LECTURES.stock_releves += (data || []).length;
     const parArticle = {};
@@ -614,7 +687,12 @@ nexusRequireAuth().then(async employee => {
     // Fuseau du site : fraîcheur de la paire et période « en cours » mesurées dans le jour de la station.
     const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
     AUJOURDHUI_STATION = jourDeLaStation(FUSEAU_TENDANCE);
-    const periodesBrutes = await listerPeriodes();
+    // P1 : les lectures qui ne dépendent pas de la liste des périodes partent tout de suite, en même temps qu'elle.
+    // Chacune est mise en cache et tolérante (erreur = vide, comme avant) ; attacherMesures les retrouve ensuite.
+    // La liste des périodes part la première : elle est sur le chemin critique, elle ne doit pas attendre un créneau.
+    const promesseListe = listerPeriodes();
+    prechargerAnnexes();
+    const periodesBrutes = await promesseListe;
     if (!periodesBrutes || !periodesBrutes.length) { console.error('Aucune période dans products.'); return []; }
 
     // Le moteur partagé nexus-periodes.js sépare « période affichée » (la plus récente,
@@ -795,11 +873,11 @@ nexusRequireAuth().then(async employee => {
   // 22/07/2026) — table séparée de `products` (voir migration
   // migration-product-photos-v1.sql pour le pourquoi), lue une fois ici
   // et indexée par le même couple categorie|article que PRODUCTS.
-  async function chargerPhotosProduits() {
-    const { data, error } = await nexusClient
+  async function chargerPhotosProduitsBrut() {
+    const { data, error } = await avecLimite(() => nexusClient
       .from('product_photos')
       .select('categorie, article, photo_url, source, verifie_le')
-      .eq('site', SITE_ACTUEL);
+      .eq('site', SITE_ACTUEL));
     if (error) { console.error('Chargement product_photos:', error); return {}; }
     const map = {};
     (data || []).forEach(row => { map[row.categorie + '|' + row.article] = row; });
@@ -822,22 +900,12 @@ nexusRequireAuth().then(async employee => {
       const stock = await lireStockRecent(AUJOURDHUI_STATION);
       // P1-B : déclarations d'un responsable (nature, TVA confirmée, justification). Lecture seule ici ;
       // une table absente ou refusée ne bloque jamais la fiche, les mesures restent celles de l'import.
-      const decl = {};
-      for (const t of ['produits_nature_reference', 'produits_justifications_marge', 'produits_tva_confirmations']) {
-        try {
-          const r = await nexusClient.from(t).select('*').eq('site', SITE_ACTUEL);
-          decl[t] = r.error ? [] : (r.data || []);
-        } catch (e) { decl[t] = []; }
-      }
-      DECLARATIONS_PRODUITS = decl;
       // S2 : Marge+ R5 en lecture seule (produits d'appel, exceptions, décisions). Table absente ou refusée = liste vide.
-      const margeLect = {};
-      for (const t of ['produits_appel', 'marge_exceptions', 'journal_decisions']) {
-        try {
-          const r = await nexusClient.from(t).select('*').eq('site', SITE_ACTUEL);
-          margeLect[t] = r.error ? [] : (r.data || []);
-        } catch (e) { margeLect[t] = []; }
-      }
+      const lues = await lireTablesSite();
+      const decl = {}, margeLect = {};
+      TABLES_DECLARATIONS.forEach(t => { decl[t] = lues[t]; });
+      TABLES_MARGE.forEach(t => { margeLect[t] = lues[t]; });
+      DECLARATIONS_PRODUITS = decl;
       LECTURES_MARGE = margeLect;
       // P1-D : dernier comptage physique d'Inventaire (lecture seule, tolérante : table absente ou refusée = aucun comptage).
       COMPTAGES_PRODUITS = await lireComptagesInventaire();
@@ -856,13 +924,54 @@ nexusRequireAuth().then(async employee => {
     } catch (e) { console.error('Mesures produits (P1-A/P1-B):', e); }
     return produits;
   }
-  async function lireComptagesInventaire() {
+  // P1 : les six petites tables du site partent ensemble (au lieu de six allers-retours l'un après l'autre).
+  const TABLES_DECLARATIONS = ['produits_nature_reference', 'produits_justifications_marge', 'produits_tva_confirmations'];
+  const TABLES_MARGE = ['produits_appel', 'marge_exceptions', 'journal_decisions'];
+  let CACHE_TABLES = null;
+  function lireTablesSite() {
+    if (!CACHE_TABLES) {
+      CACHE_TABLES = (async () => {
+        const noms = TABLES_DECLARATIONS.concat(TABLES_MARGE);
+        const lots = await Promise.all(noms.map(async t => {
+          try {
+            const r = await avecLimite(() => nexusClient.from(t).select('*').eq('site', SITE_ACTUEL));
+            return r.error ? [] : (r.data || []);
+          } catch (e) { return []; }
+        }));
+        const out = {};
+        noms.forEach((t, i) => { out[t] = lots[i]; });
+        return out;
+      })();
+    }
+    return CACHE_TABLES;
+  }
+  let CACHE_COMPTAGES = null, CACHE_PROMOTIONS = null, CACHE_PHOTOS = null;
+  function lireComptagesInventaire() {
+    if (!CACHE_COMPTAGES) CACHE_COMPTAGES = lireComptagesInventaireBrut();
+    return CACHE_COMPTAGES;
+  }
+  function lirePromotionsCampagne() {
+    if (!CACHE_PROMOTIONS) CACHE_PROMOTIONS = lirePromotionsCampagneBrut();
+    return CACHE_PROMOTIONS;
+  }
+  function chargerPhotosProduits() {
+    if (!CACHE_PHOTOS) CACHE_PHOTOS = chargerPhotosProduitsBrut();
+    return CACHE_PHOTOS;
+  }
+  function prechargerAnnexes() {
+    [lireStockRecent(AUJOURDHUI_STATION), lireComptagesInventaire(), lirePromotionsCampagne(), chargerPhotosProduits(), lireTablesSite()]
+      .forEach(p => p.catch(() => {}));
+  }
+  async function lireComptagesInventaireBrut() {
     const out = new Map();
     try {
-      const z = await fetchAllRows(() => nexusClient.from('inventaire_zone_produit').select('id,designation').eq('site', SITE_ACTUEL).order('id'));
+      // Zones et comptages sont indépendants : lus ensemble, rapprochés ensuite (même résultat que la lecture en deux temps).
+      const [z, c] = await Promise.all([
+        fetchAllRowsParallele(opt => nexusClient.from('inventaire_zone_produit').select('id,designation', opt).eq('site', SITE_ACTUEL).order('id')),
+        fetchAllRowsParallele(opt => nexusClient.from('inventaire_comptages').select('id,produit_id,quantite,compte_le', opt).eq('site', SITE_ACTUEL).eq('statut', 'valide').order('id')),
+      ]);
       if (z.error || !z.data || !z.data.length) return out;
       const nomDe = new Map(z.data.map(x => [x.id, x.designation]));
-      const c = await fetchAllRows(() => nexusClient.from('inventaire_comptages').select('id,produit_id,quantite,compte_le').eq('site', SITE_ACTUEL).eq('statut', 'valide').order('id'));
       if (c.error || !c.data) return out;
       c.data.forEach(r => {
         const nom = nomDe.get(r.produit_id); if (!nom || r.quantite === null || r.quantite === undefined) return;
@@ -874,19 +983,26 @@ nexusRequireAuth().then(async employee => {
   }
   // P1-E : lecture seule des promotions de Campagne, filtrée par site. Aucun calcul de Campagne n'est refait :
   // les statuts viennent de NexusCampagneOutils / NexusCampagneVentes, chargés tels quels.
-  async function lirePromotionsCampagne() {
+  async function lirePromotionsCampagneBrut() {
     try {
       if (!window.NexusCampagneOutils || !window.NexusCampagneVentes || !window.NexusProduitsVues) return null;
-      const c = await nexusClient.from('campagnes_nexus').select('id, nom, date_debut, date_fin, produits_concernes').eq('site', SITE_ACTUEL).order('date_debut', { ascending: false });
+      // P1 : les annulations ne dépendent pas des campagnes (lues ensemble) ; objectifs et points de chaque campagne partent
+      // tous ensemble, puis sont rangés dans l'ordre des campagnes (même ordre d'insertion qu'avant).
+      const [c, an] = await Promise.all([
+        avecLimite(() => nexusClient.from('campagnes_nexus').select('id, nom, date_debut, date_fin, produits_concernes').eq('site', SITE_ACTUEL).order('date_debut', { ascending: false })),
+        avecLimite(() => nexusClient.from('campagne_ventes_annulations').select('batch_id, motif').eq('site', SITE_ACTUEL)),
+      ]);
       if (c.error || !c.data || !c.data.length) return null;
       const objectifs = new Map(), points = new Map();
-      for (const camp of c.data) {
-        const o = await nexusClient.from('campagne_objectifs_produits').select('article, version, seuil_unites, objectif_valide_jour, pa_promo_ht').eq('campagne_id', camp.id).eq('site', SITE_ACTUEL).order('version', { ascending: true });
+      const detail = await Promise.all(c.data.map(camp => Promise.all([
+        avecLimite(() => nexusClient.from('campagne_objectifs_produits').select('article, version, seuil_unites, objectif_valide_jour, pa_promo_ht').eq('campagne_id', camp.id).eq('site', SITE_ACTUEL).order('version', { ascending: true })),
+        avecLimite(() => nexusClient.from('campagne_ventes_points').select('batch_id, article, date_fin, importe_le, quantite, ca_ht, ca_estime, absent_du_fichier').eq('campagne_id', camp.id).eq('site', SITE_ACTUEL).order('importe_le', { ascending: false })),
+      ])));
+      c.data.forEach((camp, i) => {
+        const [o, v] = detail[i];
         objectifs.set(camp.id, o.error ? [] : (o.data || []));
-        const v = await nexusClient.from('campagne_ventes_points').select('batch_id, article, date_fin, importe_le, quantite, ca_ht, ca_estime, absent_du_fichier').eq('campagne_id', camp.id).eq('site', SITE_ACTUEL).order('importe_le', { ascending: false });
         points.set(camp.id, v.error ? [] : (v.data || []));
-      }
-      const an = await nexusClient.from('campagne_ventes_annulations').select('batch_id, motif').eq('site', SITE_ACTUEL);
+      });
       // Lectures brutes seulement : le rapprochement avec les produits du site se fait à l'usage (promotionsCourantes),
       // car PRODUCTS n'est pas encore chargé à ce stade.
       return { campagnes: c.data, objectifs, points, annulations: an.error ? [] : (an.data || []) };
