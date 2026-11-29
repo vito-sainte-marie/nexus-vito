@@ -113,12 +113,15 @@
     var sm = { lignes: 0, ca: 0 }, caT = 0, cibleT = 0;
     (lignes || []).forEach(function (l) {
       if (!l || exclus[normaliserRayon(l.rayon)]) return;
+      // MP-C1 E1/E3 : le CA pilotable est le CA commercial (hors opérations de caisse et démarques), et la marge directrice
+      // est la marge Decenium de ces lignes. La marge estimée du Scanner reste un contrôle ligne à ligne, jamais un total.
+      if (l.nature) return;
       var ca = num(l.ca_ht); if (ca === null) return;
       pil += ca; if (l.famille) famPil[l.famille] = true;
       var c = l.famille ? num(cibles[l.famille]) : null;
       if (c === null) return;
       famCiblees[l.famille] = true; caT += ca; cibleT += ca * c;
-      var m = l.margeEstimee ? num(l.margeEstimee.margeHt) : num(l.margeHt);
+      var m = num(l.margeDecenium);
       if (m === null) { sm.lignes++; sm.ca += ca; return; }
       caC += ca; cible += ca * c; marge += m; famC[l.famille] = true;
     });

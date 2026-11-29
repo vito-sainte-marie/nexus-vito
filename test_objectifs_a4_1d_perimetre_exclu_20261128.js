@@ -44,7 +44,7 @@ t('normalisation : mojibake, double espace, casse, accents', () => {
   assert.notStrictEqual(M.normaliserRayon('Tabac à rouler'), M.normaliserRayon('Tabac à pipe'));
   assert.notStrictEqual(M.normaliserRayon('Boissons'), M.normaliserRayon('Boisson'));
 });
-const L = (rayon, famille, ca, m) => ({ rayon, famille, ca_ht: ca, margeEstimee: { margeHt: m } });
+const L = (rayon, famille, ca, m) => ({ rayon, famille, ca_ht: ca, margeDecenium: m });
 t('objectif : moyenne pondérée par le CA, marge réelle sur le même périmètre', () => {
   const o = M.objectifStation([L('A', 'f1', 100, 30), L('A', 'f2', 300, 60), L('B', 'f3', 100, 10)], { cibles: { f1: 0.3, f2: 0.2 }, exclus: [] });
   assert.ok(Math.abs(o.cible - (100 * 0.3 + 300 * 0.2) / 400) < 1e-9);

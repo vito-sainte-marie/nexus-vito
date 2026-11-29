@@ -416,7 +416,7 @@
       lignes.push({
         article: row.article, code_barres: cb(row), rayon: row.categorie, famille: fam.famille, sourceFamille: fam.source, noteFamille: fam.motif,
         quantite: q, pv_ht: pv, pv_ttc: pvTtc, ca_ht: ca, tva, cout: coutLigne, taux, tauxPrecedent: tauxP, variationCout: varCout, variationPv: varPv,
-        historique: !!p, nature, regime,
+        historique: !!p, nature, regime, margeDecenium: num(row.marge), prixAchat: pa,
         regle: seuil ? { niveau: seuil.niveau, minimum: seuil.minimum ?? null, cible: seuil.cible ?? null, statutMinimum: seuil.statutMinimum || null, statutCible: seuil.statutCible || null,
           nature: regleValide ? 'validee' : seuil.indicatif ? 'indicative' : 'non_validee', valide: regleValide, seuilApplique: seuilRef, repereIndicatif: repere } : null,
         regimeDeclare: regDecl ? { regime: regDecl.regime, raison: regDecl.raison || null } : null,

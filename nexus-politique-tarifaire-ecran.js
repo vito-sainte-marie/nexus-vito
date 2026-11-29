@@ -129,7 +129,8 @@
 
   // Démarque (périmé ou casse) : libellé préfixé d'une date jj-mm-aaaa. Règle d'affichage seulement, le moteur n'est pas modifié.
   var LIB_DEMARQUE = 'Démarque : périmé ou casse';
-  function estDemarque(l) { return !!l && /^\d{2}-\d{2}-\d{4}\s/.test(String(l.article || '')); }
+  // MP-C1 E4 : une seule règle de nature (NexusProduitsMesure.natureDe, via contexteDeclaratif) ; l'écran ne la redéfinit pas.
+  function estDemarque(l) { return !!l && l.nature === 'demarque_perime_casse'; }
   function sansDemarque(L) { return (L || []).filter(function (l) { return !estDemarque(l); }); }
   function alerteDe(l, code) { return (l.alertes || []).filter(function (a) { return a.code === code; })[0] || null; }
   function lignesAlerte(L, code) { return L.filter(function (l) { return !!alerteDe(l, code); }); }

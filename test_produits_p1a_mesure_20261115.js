@@ -11,7 +11,7 @@ const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const sb = { console };
 sb.window = sb; sb.globalThis = sb;
 vm.createContext(sb);
-['nexus-conseiller.js', 'nexus-marge.js', 'nexus-produits-mesure.js'].forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
+['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js'].forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
 const M = sb.NexusProduitsMesure;
 const S = sb.NexusConseiller.SEUILS_PRODUITS_MESURE;
 

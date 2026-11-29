@@ -48,13 +48,18 @@
       global.NexusPeriodes.analyserPeriodes(rowsBrut, optPaire);
     if (!periodeAffichage) return null;
 
-    const caTotalAffichage = rowsAffichage.reduce((s, r) => s + (r.ca || 0), 0);
-    const margeTotaleAffichage = rowsAffichage.reduce((s, r) => s + (r.marge || 0), 0);
-    const caPaireActuelleTotal = rowsPaireActuelle.reduce((s, r) => s + (r.ca || 0), 0);
-    const caPairePrecedenteTotal = rowsPairePrecedente.reduce((s, r) => s + (r.ca || 0), 0);
+    // MP-C1 : une seule voix. La marge et le CA de pilotage viennent de NexusProduitsMesure.margeDirectrice
+    // (marge Decenium des lignes commerciales, hors opérations de caisse et démarques). Marge inconnue = null, jamais 0.
+    const PM = global.NexusProduitsMesure;
+    const natures = (options && options.natures) || [];
+    const directrice = (rows) => (PM && PM.margeDirectrice ? PM.margeDirectrice(rows, natures) : null);
+    const dAff = directrice(rowsAffichage);
+    const caCommercial = (rows) => { const d = directrice(rows); return d ? d.ca_commercial : rows.reduce((s, r) => s + (r.ca || 0), 0); };
+    const caPaireActuelleTotal = caCommercial(rowsPaireActuelle);
+    const caPairePrecedenteTotal = caCommercial(rowsPairePrecedente);
 
     return {
-      margeReelle: caTotalAffichage > 0 ? margeTotaleAffichage / caTotalAffichage : null,
+      margeReelle: dAff && dAff.etat === 'calculable' ? dAff.taux : null,
       // A4-1 : cible lue dans tarif_seuils (NexusCibleMarge), null = pas de cible valide.
       cibleMarge: options && options.cibleMarge != null ? options.cibleMarge : null,
       // Ventes moyennes par jour (T1 et T2 n'ont pas la même durée) et paire

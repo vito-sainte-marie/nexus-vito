@@ -266,8 +266,9 @@
     const justifs = actives(a.justifications, 'valide_le');
     const idxCur = indexerParNom(rows);
     const natureLigne = rows.map((r, i) => natureDe(natures, r, idxCur.get(normaliserNom(r.article)) === i));
-    const hors = (nat) => !!(nat && nat.nature === 'operation_caisse');
-    // Le classement ne porte que sur les lignes commerciales : une opération de caisse reste dans les données importées.
+    // Hors commerce : opération de caisse ET démarque (périmé, casse). Les lignes restent dans les données importées.
+    const hors = horsCommerce;
+    // Le classement ne porte que sur les lignes commerciales.
     const gardees = [];
     rows.forEach((r, i) => { if (!hors(natureLigne[i])) gardees.push(i); });
     const clCur = classer(gardees.map(i => rows[i]), per.debut, per.fin, opts);
@@ -284,6 +285,10 @@
       gp.forEach((i, k) => { resP[i] = clP.resultats[k]; });
       prev = { cl: { resultats: resP, jours: clP.jours }, rows: prevRowsAll, idx: idxP, debut: a.precedent.debut, fin: a.precedent.fin };
     }
+    // E5 : la période de comparaison vient de la paire admissible de nexus-periodes.js (sans chevauchement, durées proches).
+    // Sans paire admissible : « comparaison indisponible », ni confirmation de qualification ni tendance.
+    const comparaison = comparaisonDisponible(per, a.precedent);
+    if (prev && !comparaison.disponible) prev = null;
     // Rayons où au moins une référence est taxée (pour repérer un 0 % isolé).
     const rayonsTaxes = new Map();
     rows.forEach((r, i) => {
@@ -302,7 +307,9 @@
       const m = { article: r.article, categorie: r.categorie || null, qualificationCle: c.qualification, qualification: QUALIFICATIONS[c.qualification] };
       m.nature = { cle: nat ? nat.nature : 'produit_commercial', libelle: NATURES[nat ? nat.nature : 'produit_commercial'], declaree: !!nat && !nat.regle, source: nat ? (nat.regle ? 'règle NEXUS' : 'déclaration') : null,
         declare_par: nat ? nat.declare_par : null, declare_le: nat ? nat.declare_le : null, commentaire: nat ? nat.commentaire || null : null, id: nat ? nat.id : null };
-      m.exclue_indicateurs = m.nature.cle === 'operation_caisse';
+      m.exclue_indicateurs = m.nature.cle === 'operation_caisse' || m.nature.cle === 'demarque_perime_casse';
+      // E2 : une démarque est une perte mesurée au coût d'achat de la ligne, jamais du CA commercial.
+      m.demarque = m.nature.cle === 'demarque_perime_casse' ? coutDemarque(r) : null;
       m.pmp = valeur(pmp, 'Export Decenium', per, 'exporte', site); m.pmp.date_export = exportLe;
       m.pv_ht = valeur(pv, 'Export Decenium', per, 'exporte', site);
       const prevRow = prev && idxCur.get(normaliserNom(r.article)) === i && prev.idx.has(normaliserNom(r.article)) ? prev.rows[prev.idx.get(normaliserNom(r.article))] : null;
@@ -389,20 +396,86 @@
       return m;
     });
     // Synthèse de l'accueil : réconciliation CA analytique, opérations de caisse, CA importé ; compteurs distincts.
-    let caAnalytique = 0, caCaisse = 0, nbCaisse = 0, neg = 0, justifiees = 0, aIdentifier = 0;
+    let caAnalytique = 0, caCaisse = 0, nbCaisse = 0, neg = 0, justifiees = 0, aIdentifier = 0, caDemarque = 0, nbDemarque = 0;
     mesures.forEach((m, i) => {
       const ca = num(rows[i].ca) || 0;
-      if (m.exclue_indicateurs) { caCaisse += ca; nbCaisse++; } else caAnalytique += ca;
+      if (m.demarque) { caDemarque += ca; nbDemarque++; }
+      else if (m.exclue_indicateurs) { caCaisse += ca; nbCaisse++; } else caAnalytique += ca;
       if (m.marge_negative) { neg++; if (m.justification) justifiees++; }
       if (m.a_identifier) aIdentifier++;
     });
     cur.resume.synthese = {
-      ca_analytique: arrondi(caAnalytique, 2), operations_caisse: arrondi(caCaisse, 2), ca_importe: arrondi(caAnalytique + caCaisse, 2), references_operations_caisse: nbCaisse,
+      ca_analytique: arrondi(caAnalytique, 2), operations_caisse: arrondi(caCaisse, 2), ca_importe: arrondi(caAnalytique + caCaisse + caDemarque, 2), references_operations_caisse: nbCaisse,
+      demarques: { references: nbDemarque, ca_retire: arrondi(caDemarque, 2), perte_cout: pertesDemarque(mesures.filter(m => m.demarque).map(m => m.demarque)) },
       marge_negative: neg, destockages_justifies: justifiees, marges_a_verifier: neg - justifiees, references_a_identifier: aIdentifier,
     };
     const index = new Map();
     idxCur.forEach((i, k) => index.set(k, mesures[i]));
-    return { mesures, index, resume: cur.resume, jours: cur.jours };
+    return { mesures, index, resume: cur.resume, jours: cur.jours, comparaison };
+  }
+
+  function horsCommerce(nat) { return !!(nat && (nat.nature === 'operation_caisse' || nat.nature === 'demarque_perime_casse')); }
+
+  // E2 : perte de démarque au coût d'achat de la ligne = quantité (valeur absolue) x PMP Decenium. Coût absent : « coût indisponible »,
+  // aucune valorisation de repli (ni prix de vente ni dernier relevé).
+  function coutDemarque(r) {
+    const q = num(r.quantite), pa = num(r.prix_achat);
+    const debut = jourIso(r.periode_debut), fin = jourIso(r.periode_fin);
+    if (q === null || pa === null) return { cout: null, libelle: 'coût indisponible', quantite: q, prix_achat: pa, periode: { debut, fin } };
+    return { cout: arrondi(Math.abs(q) * pa, 2), libelle: null, quantite: q, prix_achat: pa, periode: { debut, fin } };
+  }
+  function pertesDemarque(liste) {
+    const connus = liste.filter(d => d.cout !== null);
+    return { total: connus.length ? arrondi(connus.reduce((s, d) => s + d.cout, 0), 2) : null,
+      lignes_valorisees: connus.length, lignes_sans_cout: liste.length - connus.length,
+      libelle: liste.length && !connus.length ? 'coût indisponible' : null };
+  }
+
+  // E5 : paire de périodes admissible, selon nexus-periodes.js (jamais une règle locale).
+  function comparaisonDisponible(per, precedent) {
+    const indispo = { disponible: false, libelle: 'comparaison indisponible' };
+    const NP = global.NexusPeriodes;
+    if (!precedent || !precedent.rows || !precedent.rows.length || !NP || typeof NP.paireValide !== 'function') return indispo;
+    const pd = jourIso(precedent.debut), pf = jourIso(precedent.fin), cd = jourIso(per.debut), cf = jourIso(per.fin);
+    if (!pd || !pf || !cd || !cf) return indispo;
+    const actuelle = { debut: cd, fin: cf, duree: NP.joursEntre(cd, cf) }, prec = { debut: pd, fin: pf, duree: NP.joursEntre(pd, pf) };
+    return NP.paireValide(actuelle, prec) ? { disponible: true, libelle: null, actuelle, precedente: prec } : indispo;
+  }
+
+  // E1, E2, E3, E6, E7 : la marge directrice, une seule voix. Marge Decenium des lignes commerciales (hors opérations de caisse
+  // et démarques), même périmètre et même période pour Produits, Indice, objectif station et Brief.
+  // Marge inconnue = « non calculable », jamais 0 ; une marge connue à 0 reste 0 €. Une ligne négative sans nature identifiée
+  // est signalée à qualifier, jamais exclue en silence.
+  function margeDirectrice(rows, natures, opts) {
+    const liste = rows || [];
+    const nat = actives(natures || [], 'declare_le');
+    const idx = indexerParNom(liste);
+    let ca = 0, caAvecMarge = 0, marge = 0, nbMarge = 0, sansMarge = 0, nbCommerciales = 0;
+    const demarques = [], anomalies = [];
+    let caCaisse = 0, nbCaisse = 0, caDemarque = 0;
+    liste.forEach((r, i) => {
+      const n = natureDe(nat, r, idx.get(normaliserNom(r.article)) === i);
+      const c = num(r.ca), m = num(r.marge), q = num(r.quantite);
+      if (n && n.nature === 'demarque_perime_casse') { demarques.push(coutDemarque(r)); caDemarque += c || 0; return; }
+      if (n && n.nature === 'operation_caisse') { caCaisse += c || 0; nbCaisse++; return; }
+      nbCommerciales++;
+      if (c !== null) ca += c;
+      if (m !== null) { marge += m; nbMarge++; if (c !== null) caAvecMarge += c; } else sansMarge++;
+      if (((c !== null && c < 0) || (q !== null && q < 0)) && !n) anomalies.push({ article: r.article, ca: c, quantite: q, libelle: 'ligne négative à qualifier' });
+    });
+    const calculable = nbMarge > 0 && caAvecMarge > 0;
+    return {
+      etat: calculable ? 'calculable' : 'non_calculable',
+      libelle: calculable ? 'Marge estimée au PMP Decenium, lignes commerciales, période de l\'export' : 'non calculable',
+      ca_commercial: arrondi(ca, 2),
+      marge: calculable ? arrondi(marge, 2) : null,
+      taux: calculable ? marge / caAvecMarge : null,
+      couverture_marge: ca > 0 ? caAvecMarge / ca : null,
+      lignes_commerciales: nbCommerciales, lignes_sans_marge: sansMarge,
+      operations_caisse: { references: nbCaisse, ca_retire: arrondi(caCaisse, 2) },
+      demarques: { references: demarques.length, ca_retire: arrondi(caDemarque, 2), perte_cout: pertesDemarque(demarques) },
+      anomalies_a_qualifier: anomalies,
+    };
   }
 
   function pct(v, d) { return v === null || v === undefined ? 'n.d.' : v.toFixed(d === undefined ? 1 : d).replace('.', ',') + ' %'; }
@@ -445,6 +518,6 @@
     return l;
   }
 
-  global.NexusProduitsMesure = { NATURES, MOTIFS_JUSTIFICATION, etatTva, actives, trouverDeclaration, QUALIFICATIONS, RAISONS_NON_COMPARABLE, mesurer, classer, normaliserNom, indexerParNom, natureDe, articleCaisseHorsCatalogue, libelleDateDemarque, ARTICLES_CAISSE_HORS_CATALOGUE, jours, phrase, explication };
+  global.NexusProduitsMesure = { NATURES, MOTIFS_JUSTIFICATION, etatTva, actives, trouverDeclaration, QUALIFICATIONS, RAISONS_NON_COMPARABLE, mesurer, classer, normaliserNom, indexerParNom, natureDe, horsCommerce, margeDirectrice, coutDemarque, comparaisonDisponible, articleCaisseHorsCatalogue, libelleDateDemarque, ARTICLES_CAISSE_HORS_CATALOGUE, jours, phrase, explication };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusProduitsMesure;
 })(typeof window !== 'undefined' ? window : globalThis);
