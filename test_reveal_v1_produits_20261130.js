@@ -61,3 +61,13 @@ const html = fs.readFileSync(path.join(__dirname, 'NEXUS-Produits-v1.html'), 'ut
 
   console.log('Reveal V1 Produits : vérifications passées');
 })().catch(e => { console.error('ÉCHEC', e.message); process.exit(1); });
+
+/* Polices : hors du chemin critique (media=print puis bascule au chargement), repli noscript, display=swap conservé. */
+{
+  const h = require('fs').readFileSync(require('path').join(__dirname, 'NEXUS-Produits-v1.html'), 'utf8');
+  const tete = h.slice(0, h.indexOf('<style>'));
+  const assert2 = require('assert');
+  assert2(/fonts\.googleapis\.com\/css2[^"]*display=swap"\s+rel="stylesheet"\s+media="print"\s+onload="this\.media='all'"/.test(tete), 'polices non bloquantes');
+  assert2(/<noscript><link href="https:\/\/fonts\.googleapis\.com\/css2[^"]*display=swap" rel="stylesheet"><\/noscript>/.test(tete), 'repli noscript');
+  console.log('OK polices hors chemin critique');
+}
