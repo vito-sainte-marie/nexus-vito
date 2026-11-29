@@ -319,6 +319,7 @@
     <button type="button" class="pnav-chip" data-target="secComptes" id="chipComptes" style="display:none;">🔑 Comptes de l'équipe</button>
     <button type="button" class="pnav-chip" data-target="secAccueil">⭐ Accueil &amp; raccourcis</button>
     <button type="button" class="pnav-chip" data-target="secProgression">🏅 Progression &amp; récompenses</button>
+    <button type="button" class="pnav-chip" data-target="secImports">📥 Imports Decenium</button>
     <button type="button" class="pnav-chip" data-target="secIntegrations">🔗 Intégrations</button>
     <button type="button" class="pnav-chip" data-target="secAvance">⚙️ Réglages avancés</button>
   </div>
@@ -844,6 +845,36 @@
       <button class="btn btn-primary" id="sauvegarderSeries" style="margin-top:14px;">Enregistrer</button>
       <div class="saved-note" id="savedNoteSeries">✓ Réglages "Mes séries" enregistrés</div>
     </div>
+      </div>
+    </section>
+
+    <section class="psec" id="secImports">
+      <button type="button" class="psec-head">
+        <span class="psec-icon">📥</span>
+        <span class="psec-headtext">
+          <span class="psec-title">Imports Decenium</span>
+          <span class="psec-obj">Quand NEXUS vous rappelle d'importer les ventes et le stock.</span>
+        </span>
+        <span class="psec-chevron">▾</span>
+      </button>
+      <div class="psec-body">
+        <div class="card">
+          <div class="section-label">Rappel d'import</div>
+          <div class="note" id="impEtat">Chargement…</div>
+          <label for="impJour" style="display:block;margin-top:10px;">Jour du rappel</label>
+          <select id="impJour" class="champ-recherche" style="max-width:320px;min-height:44px;">
+            <option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option>
+            <option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="7">Dimanche</option>
+          </select>
+          <label for="impHeure" style="display:block;margin-top:10px;">Heure (fuseau de la station)</label>
+          <select id="impHeure" class="champ-recherche" style="max-width:320px;min-height:44px;"></select>
+          <label for="impExports" style="display:block;margin-top:10px;">Exports concernés</label>
+          <select id="impExports" class="champ-recherche" style="max-width:320px;min-height:44px;">
+            <option value="ventes_stock">Ventes et stock</option><option value="ventes">Ventes seulement</option><option value="stock">Stock seulement</option>
+          </select>
+          <button class="btn btn-primary" id="impEnregistrer" style="margin-top:12px;">Enregistrer</button>
+          <div class="gs-resultat" id="impResultat"></div>
+        </div>
       </div>
     </section>
 
@@ -3135,6 +3166,65 @@
     resEl.className = 'gs-resultat ok';
     resEl.textContent = actif ? '✓ Enregistré — synchronisation activée.' : '✓ Enregistré — synchronisation désactivée.';
   });
+
+  // ------------------------------------------------------------
+  // Imports Decenium — rappel d'import (IMPORT-CADENCE). Tout vient et part
+  // par import_cadence_etat / import_rappel_regler : rien en localStorage.
+  // ------------------------------------------------------------
+  (function () {
+    const elHeure = document.getElementById('impHeure');
+    for (let h = 0; h < 24; h++) {
+      const o = document.createElement('option');
+      o.value = String(h); o.textContent = String(h).padStart(2, '0') + ' h';
+      elHeure.appendChild(o);
+    }
+    elHeure.value = '9';
+    document.getElementById('impJour').value = '1';
+    document.getElementById('impExports').value = 'ventes_stock';
+    const elEtat = document.getElementById('impEtat');
+    const elRes = document.getElementById('impResultat');
+    const LIBELLE = { a_jour: 'À jour', a_faire: 'À faire', en_retard: 'En retard', jamais: 'Jamais importé', non_suivi: 'Non suivi' };
+    async function charger() {
+      const { data, error } = await nexusClient.rpc('import_cadence_etat');
+      if (error || !data) {
+        console.error('import_cadence_etat:', error);
+        elEtat.textContent = "Réglage indisponible pour l'instant — réessayez.";
+        return;
+      }
+      if (data.evaluable === false) {
+        // Fuseau absent ou inconnu : le serveur ne renvoie ni jour, ni heure, ni exports.
+        // On garde les listes sur leurs valeurs par defaut (lundi, 9 h, ventes et stock).
+        elEtat.textContent = data.motif === 'station_introuvable'
+          ? "Station introuvable : le rappel ne peut pas être évalué."
+          : "Fuseau horaire de la station à renseigner : tant qu'il manque, le rappel ne peut pas être évalué. Vous pouvez quand même régler le jour, l'heure et les exports.";
+        return;
+      }
+      document.getElementById('impJour').value = String(data.jour);
+      elHeure.value = String(data.heure);
+      document.getElementById('impExports').value = data.exports;
+      elEtat.textContent = 'État actuel : ' + (LIBELLE[data.etat] || data.etat) + '.';
+    }
+    document.getElementById('impEnregistrer').addEventListener('click', async () => {
+      const btn = document.getElementById('impEnregistrer');
+      btn.disabled = true;
+      const { error } = await nexusClient.rpc('import_rappel_regler', {
+        p_jour: parseInt(document.getElementById('impJour').value, 10),
+        p_heure: parseInt(elHeure.value, 10),
+        p_exports: document.getElementById('impExports').value
+      });
+      btn.disabled = false;
+      if (error) {
+        console.error('import_rappel_regler:', error);
+        elRes.className = 'gs-resultat err';
+        elRes.textContent = "Erreur d'enregistrement — réessayez.";
+        return;
+      }
+      elRes.className = 'gs-resultat ok';
+      elRes.textContent = '✓ Rappel enregistré.';
+      charger();
+    });
+    charger();
+  })();
 
   document.getElementById('gsTester').addEventListener('click', async () => {
     const btn = document.getElementById('gsTester');

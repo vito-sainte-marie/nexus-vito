@@ -733,6 +733,7 @@
   .outil-title{font-size:13.5px; font-weight:600;}
   .outil-desc{font-size:10.5px; color:var(--text-mid); margin-top:4px; line-height:1.4;}
 
+  #plusToggleBadge .badge-urgent{white-space:nowrap}
   .plus-toggle{margin:18px 20px 0; padding:13px 16px; border-radius:12px; background:var(--panel); border:1px solid var(--hairline); display:flex; justify-content:center; align-items:center; gap:8px; font-family:var(--mono); font-size:11px; color:var(--cyan); cursor:pointer;}
   .plus-toggle .chev{transition:transform .2s; display:inline-block;}
   .plus-toggle.open .chev{transform:rotate(180deg);}
@@ -1141,7 +1142,7 @@
   </div>
 
   <div data-role="manager" style="display:none;">
-    <div class="plus-toggle" id="plusToggle">Explorer NEXUS <span class="chev">▾</span></div>
+    <div class="plus-toggle" id="plusToggle">Explorer NEXUS <span id="plusToggleBadge"></span> <span class="chev">▾</span></div>
     <div class="plus-zone" id="plusZone"></div>
   </div>
 
@@ -1714,6 +1715,7 @@
       { "date_commande": "2027-02-05", "semaine": 58, "periode_debut": "2027-02-07", "periode_fin": "2027-02-28" }
     ]
   };
+  let IMPORT_DECENIUM_RAPPEL = null; // {etat, texte} une fois import_cadence_etat lu
   function compterRappelsUrgents() {
     const today = new Date(); today.setHours(0,0,0,0);
     const jours = d => Math.round((new Date(d) - today) / 86400000);
@@ -1722,6 +1724,7 @@
     if (prochaine && jours(prochaine.date_commande) <= 1) n++;
     const rappelsManuels = JSON.parse(localStorage.getItem('nexus_rappels_manuels') || '[]');
     rappelsManuels.forEach(r => { if (jours(r.date) >= 0 && jours(r.date) <= 1) n++; });
+    if (IMPORT_DECENIUM_RAPPEL) n++; // rappel système d'import Decenium (IMPORT-CADENCE)
     return n;
   }
 
@@ -4052,18 +4055,62 @@
       setInterval(verifierPrixEtMettreAJourRappel, uneHeure);
     }
 
-    (function verifierRappelsUrgents() {
-      if (compterRappelsUrgents() > 0) {
-        const navRappels = document.getElementById('navRappels');
-        if (navRappels) {
-          navRappels.classList.add('urgent');
-          document.getElementById('navRappelsBadge').innerHTML = ' <span class="badge-urgent">● Urgent</span>';
+    // Badge et descriptif du menu Rappels : un seul rendu, additif. Les rappels
+    // existants (fournisseurs, manuels) et le rappel système d'import Decenium
+    // s'ajoutent ; aucun n'écrase l'autre.
+    function majRappelsMenu() {
+      const nav = document.getElementById('navRappels');
+      const badge = document.getElementById('navRappelsBadge');
+      if (!nav || !badge) return;
+      const urgentsHabituels = compterRappelsUrgents() - (IMPORT_DECENIUM_RAPPEL ? 1 : 0);
+      let html = '';
+      if (urgentsHabituels > 0) html += ' <span class="badge-urgent">● Urgent</span>';
+      if (IMPORT_DECENIUM_RAPPEL) html += ' <span class="badge-urgent">● Import Decenium</span>';
+      badge.innerHTML = html;
+      if (html) nav.classList.add('urgent');
+      // Le groupe est replié dans « Explorer NEXUS » : la pastille d'import remonte sur le bouton.
+      const pastille = document.getElementById('plusToggleBadge');
+      if (pastille) pastille.innerHTML = IMPORT_DECENIUM_RAPPEL ? '<span class="badge-urgent">● Import Decenium</span>' : '';
+      let ligne = document.getElementById('navRappelsImport');
+      if (IMPORT_DECENIUM_RAPPEL) {
+        if (!ligne) {
+          ligne = document.createElement('div');
+          ligne.className = 'nav-desc';
+          ligne.id = 'navRappelsImport';
+          const corps = nav.querySelector('.nav-body');
+          if (corps) corps.appendChild(ligne);
         }
+        if (ligne) ligne.textContent = IMPORT_DECENIUM_RAPPEL.texte;
+      } else if (ligne) {
+        ligne.remove();
       }
+    }
+    majRappelsMenu();
+
+    // IMPORT-CADENCE : rappel système d'import Decenium (managers). Calculé côté
+    // serveur, non supprimable (rien en localStorage), compté dans compterRappelsUrgents().
+    // Discret si l'appel échoue ou si la station n'est pas évaluable.
+    const rappelImportPret = (async function rappelImportDecenium() {
+      if (!estNiveauManager) return;
+      try {
+        const { data, error } = await nexusClient.rpc('import_cadence_etat');
+        if (error || !data || data.evaluable === false) return;
+        if (!['a_faire', 'en_retard', 'jamais'].includes(data.etat)) return;
+        const v = data.ventes || {};
+        const fr = d => String(d).split('-').reverse().join('/');
+        const per = (v.periode_debut && v.periode_fin) ? ' — ventes du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin) : '';
+        IMPORT_DECENIUM_RAPPEL = {
+          etat: data.etat,
+          texte: ({ jamais: 'Aucun import Decenium', en_retard: 'Import Decenium en retard de ' + data.retard_jours + ' j' }[data.etat] || 'Import Decenium à faire') + per
+        };
+        majRappelsMenu();
+      } catch (e) { console.error('import_cadence_etat:', e); }
     })();
 
     initRechercheNexus(employee, estNiveauManager, forfaitProfessional, briefNexusInclus, pointageRequisManager, roleDuJour, pointageActif);
-    initGroupes();
+    // Les groupes se replient APRES la reponse du rappel d'import (2,5 s au plus) :
+    // sinon Rappels est deja cache quand il devient urgent et le rappel reste invisible.
+    Promise.race([rappelImportPret, new Promise(r => setTimeout(r, 2500))]).finally(initGroupes);
   }).finally(accueilPret);
 
   // Chaque groupe ne montre que son element le plus parlant au depart, pour voir

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMPORT-CADENCE — maquette</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mut:#5d6b7c;--bd:#d9dfe7;--ok:#1d7a46;--okbg:#e6f4ec;--due:#9a5b00;--duebg:#fff3dc;--late:#a3231f;--latebg:#fde8e7;--nev:#3b4a5f;--nevbg:#e8ecf2;--pri:#0b5cad}
+.dark{--bg:#12171e;--card:#1b232d;--tx:#e8edf3;--mut:#9aa8b8;--bd:#2f3b49;--ok:#6fd49a;--okbg:#17301f;--due:#f2b758;--duebg:#3a2a0c;--late:#ff8f8a;--latebg:#3d1816;--nev:#b9c4d2;--nevbg:#263140;--pri:#6cb2ff}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:#888;padding:16px}
+h1{font-size:20px;color:#fff}h2{font-size:16px;color:#fff;margin:28px 0 8px}
+.wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.frame{background:var(--bg);color:var(--tx);border-radius:10px;padding:14px;border:1px solid var(--bd)}
+.f375{width:375px}.f1280{width:1280px;max-width:100%}
+.tag{font-size:11px;color:var(--mut);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:15px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+select,input{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.btn{display:inline-block;background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;margin-top:10px}
+.ban{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-radius:10px;padding:12px 14px;margin-bottom:10px;border:1px solid}
+.ban p{margin:2px 0 0;font-size:13px}.ban b{display:block}
+.ban .btn{margin:0;white-space:nowrap}
+.s-ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.s-due{background:var(--duebg);color:var(--due);border-color:var(--due)}
+.s-late{background:var(--latebg);color:var(--late);border-color:var(--late)}
+.s-nev{background:var(--nevbg);color:var(--nev);border-color:var(--nev)}
+.f375 .ban{flex-direction:column}
+.bell{display:flex;gap:8px;align-items:center;font-size:13px;border-top:1px solid var(--bd);padding:8px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--late)}
+.lock{font-size:11px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.f375 .grid{grid-template-columns:1fr}
+</style></head><body>
+<h1>IMPORT-CADENCE — rappel d'import Decenium (maquette, rien de câblé)</h1>
+<p style="color:#fff">Quatre états × clair/sombre × 375/1280 px. Données fictives.</p>
+
+<script>
+const ETATS=[
+ ['ok','À jour','Imports Decenium à jour','Ventes importées le 24/11 (période au 23/11). Stock relevé le 24/11. Prochain rappel : lundi 7 décembre, 9 h.',false],
+ ['due','À faire','Import Decenium à faire','Ventes : dernier import le 17/11, période à importer du 18/11 au 28/11. Stock : dernier import le 17/11.',true],
+ ['late','En retard','Import Decenium en retard de 9 jours','Ventes : dernier import le 03/11, période à importer du 04/11 au 28/11. Stock : dernier import le 03/11.',true],
+ ['nev','Jamais importé','Aucun import Decenium sur cette station','Ventes : jamais importées. Stock : jamais importé. Aucune période à proposer, choisissez-la à l\'import.',true]];
+function banniere(e){return `<div class="ban s-${e[0]}"><div><b>${e[2]}</b><p>${e[3]}</p></div>${e[4]?'<button class="btn">Ouvrir l\'import</button>':''}</div>`}
+function params(){return `<div class="card"><h3>Imports Decenium</h3>
+<label>Jour du rappel</label><select><option>Lundi</option></select>
+<div class="row"><div><label>Heure (fuseau de la station : Martinique)</label><input value="09:00"></div>
+<div><label>Exports concernés</label><select><option>Ventes et stock</option></select></div></div>
+<button class="btn">Enregistrer</button><p class="lock">Même droit que le reste de Paramètres Station (gérant/manager). Aucun nouveau droit.</p></div>`}
+function bloc(theme,w){
+ let h=`<div class="frame ${theme} f${w}"><div class="tag">${theme==='dark'?'Sombre':'Clair'} · ${w} px</div>`;
+ h+=`<div class="tag">Paramètres Station → Imports Decenium</div>`+params();
+ ETATS.forEach(e=>{h+=`<div class="tag">Produits — ${e[1]}</div>`+banniere(e)});
+ h+=`<div class="tag">Cloche NEXUS-App / Rappels (échéance et tant qu'elle dure)</div><div class="card"><div class="bell"><span class="dot"></span><span>Import Decenium à faire — ventes du 18/11 au 28/11 <span class="lock">· rappel système, non supprimable</span></span></div></div></div>`;
+ return h}
+document.write('<h2>375 px</h2><div class="wrap">'+bloc('light',375).replace('class="frame light','class="frame')+bloc('dark',375)+'</div>');
+document.write('<h2>1280 px</h2><div class="wrap">'+bloc('light',1280).replace('class="frame light','class="frame')+'</div><div class="wrap" style="margin-top:16px">'+bloc('dark',1280)+'</div>');
+</script>
+</body></html>
