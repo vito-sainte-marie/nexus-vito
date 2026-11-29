@@ -1,0 +1,92 @@
+/* NEXUS Mouvement (Reveal V0), jetons et règles communes.
+   Intensité « Équilibrée » (décision du 29/11) : bouton 1 px, carte 2 px, flèche 3 px, appui 0,98, ombre légère,
+   sans rebond ni halo. Tout mouvement passe par ces jetons : aucune durée ni courbe en dur ailleurs.
+   Animations sur opacity et transform seulement. Survol sous (hover:hover) seulement. */
+:root{
+  --m-d-micro:180ms;
+  --m-d-press:110ms;
+  --m-d-fade:320ms;
+  --m-frame:17ms;
+  --m-d-min:180ms;
+  --m-d-reveal:600ms;
+  --m-d-bar:1000ms;
+  --m-d-sweep:2200ms;
+  --m-stagger:60ms;
+  --m-stagger-max:360ms;
+  --m-tard:2000ms;
+  --m-ease-out:cubic-bezier(.22,1,.36,1);
+  --m-ease-std:cubic-bezier(.2,0,0,1);
+  --m-ease-bar:cubic-bezier(.5,0,.5,1);
+  --m-lift-btn:1px;
+  --m-lift-card:2px;
+  --m-arrow:3px;
+  --m-press:.98;
+  --m-shadow:0 2px 8px color-mix(in srgb,var(--t-bg,#000) 35%,transparent);
+}
+
+/* appui : un retour net, sur tout ce qui se clique */
+.m-press{transition:transform var(--m-d-press) var(--m-ease-std),box-shadow var(--m-d-micro) var(--m-ease-std),border-color var(--m-d-micro) var(--m-ease-std),background-color var(--m-d-micro) var(--m-ease-std)}
+.m-press:active:not(:disabled):not([aria-disabled=true]){transform:scale(var(--m-press))}
+.m-btn:disabled,.m-btn[aria-disabled=true]{opacity:.5;cursor:not-allowed}
+.m-btn[aria-busy=true]{opacity:.7;cursor:progress}
+
+/* survol : souris seulement, jamais au toucher */
+@media (hover:hover){
+  .m-btn:hover:not(:disabled):not([aria-disabled=true]){transform:translateY(calc(-1 * var(--m-lift-btn)));box-shadow:var(--m-shadow)}
+  .m-btn:hover:active:not(:disabled):not([aria-disabled=true]){transform:scale(var(--m-press))}
+  .m-card[data-click]:hover{transform:translateY(calc(-1 * var(--m-lift-card)));box-shadow:var(--m-shadow);border-color:var(--t-cyan)}
+  .m-card[data-click]:hover .m-arrow,.m-row[data-click]:hover .m-arrow{transform:translateX(var(--m-arrow))}
+  .m-row[data-click]:hover{background:color-mix(in srgb,var(--t-cyan) 8%,transparent)}
+  .m-bar:hover{filter:none;opacity:1}
+  .m-bars:hover .m-bar:not(:hover){opacity:.55}
+}
+.m-card{transition:transform var(--m-d-micro) var(--m-ease-out),box-shadow var(--m-d-micro) var(--m-ease-std),border-color var(--m-d-micro) var(--m-ease-std)}
+.m-card[data-click]{cursor:pointer}
+.m-card[data-click]:active{transform:scale(var(--m-press))}
+.m-arrow{display:inline-block;transition:transform var(--m-d-micro) var(--m-ease-out)}
+.m-row{transition:background-color var(--m-d-micro) var(--m-ease-std)}
+.m-bar{transition:opacity var(--m-d-micro) var(--m-ease-std)}
+
+/* focus clavier : toujours visible, jamais animé */
+.m-btn:focus-visible,.m-card:focus-visible,.m-row:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px}
+
+/* menu : ouverture courte */
+.m-menu[hidden]{display:none}
+.m-menu{animation:m-menu var(--m-d-micro) var(--m-ease-out) backwards}
+@keyframes m-menu{from{opacity:0;transform:translateY(calc(-1 * var(--m-lift-card)))}to{opacity:1;transform:none}}
+
+/* apparition d'un contenu révélé (nexus-reveal.js) */
+.m-in{animation:m-in max(120ms,calc(var(--m-d-fade) - var(--d,0ms))) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
+@keyframes m-in{from{opacity:0;transform:translateY(var(--m-lift-card))}to{opacity:1;transform:none}}
+/* section arrivée tard : fondu seul, ni montée ni compteur */
+.m-tardif .m-in{animation-name:m-fade;animation-duration:var(--m-d-micro)}
+@keyframes m-fade{from{opacity:0}to{opacity:1}}
+
+/* largeur réservée d'un compteur : aucun décalage de mise en page */
+.m-count{display:inline-block;vertical-align:top;font-variant-numeric:tabular-nums;text-align:inherit}
+
+/* mouvement réduit : valeurs finales, fondu court */
+@media (prefers-reduced-motion:reduce){
+  .m-press,.m-card,.m-arrow,.m-row,.m-bar{transition:none}
+  .m-menu,.m-in{animation:m-fade var(--m-d-micro) linear backwards;animation-delay:0ms}
+}
+
+@media (prefers-reduced-motion:reduce) and (hover:hover){
+  .m-btn:hover,.m-card[data-click]:hover,.m-card[data-click]:hover .m-arrow,.m-row[data-click]:hover .m-arrow{transform:none}
+}
+
+/* impression : aucune animation */
+@media print{
+  .m-press,.m-card,.m-arrow,.m-row,.m-bar{transition:none!important}
+  .m-menu,.m-in{animation:none!important}
+}
+
+/* texte réservé aux lecteurs d'écran (chiffre officiel d'un compteur) */
+.m-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Barres et jauges : leur longueur est écrite par nexus-reveal.js, dans la même boucle que le chiffre (transform seulement). Ici, seulement l'origine. */
+.m-bar{transform-origin:bottom}
+.m-bar-x{transform-origin:left}
+/* section arrivée tard : fondu seul */
+.nsk-sec.m-tardif[data-state=ready] .nsk,.nsk-sec.m-tardif[data-state=ready] .nsk>*{animation-name:m-fade;animation-duration:var(--m-d-micro)}
+@media (prefers-reduced-motion:reduce){.m-bar,.m-bar-x{transform:none!important}}
+@media print{.m-bar,.m-bar-x{transform:none!important}}

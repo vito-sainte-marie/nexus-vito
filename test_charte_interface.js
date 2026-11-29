@@ -1,6 +1,6 @@
 'use strict';
 // Charte d'interface NEXUS : NEXUS-REFERENTIEL-CONCEPTION v1.0, section 8.
-// MODE RAPPORT : ce script ne rougit jamais dans ce lot (sortie 0 toujours).
+// MODE RAPPORT pour les pages (sortie 0). Seul le bloc « Mouvement » est bloquant, sur les fichiers du lot Reveal.
 // Il ne deviendra bloquant qu'après examen des faux positifs, et seulement
 // pour les pages de PAGES_CONTROLEES (recettées conformes).
 //
@@ -78,8 +78,75 @@ function afficher(r, bloquant) {
   return total;
 }
 
+// ---- Mouvement (Reveal V0, référentiel v1.1 section « Mouvement ») ----
+// BLOQUANT sur les seuls fichiers du lot ; les pages restent en mode rapport.
+const FICHIERS_MOUVEMENT = ['nexus-mouvement.css', 'nexus-skeleton.css'];
+const PROPRIETES_INTERDITES = /\b(width|height|top|left|right|bottom|margin[a-z-]*|padding[a-z-]*)\b/;
+
+function sansCommentaires(t) { return t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')); }
+
+// Retourne la profondeur @media (hover:hover) de chaque ligne, par suivi des accolades.
+function analyserMouvement(fichier) {
+  // chaque '}' est précédé d'un ';' : la dernière déclaration d'un bloc est vue aussi
+  const brut = sansCommentaires(fs.readFileSync(path.join(RACINE, fichier), 'utf8')).replace(/\}/g, ';}');
+  const fautes = [];
+  const pile = []; // contexte de chaque bloc ouvert
+  let hoverOk = 0, enKeyframes = 0, reduit = /prefers-reduced-motion\s*:\s*reduce/.test(brut);
+  let tampon = '', ligneDebut = 1, n = 1;
+  for (const c of brut) {
+    if (c === '\n') n++;
+    if (c === '{') {
+      const entete = tampon.trim(); tampon = '';
+      pile.push(entete);
+      if (/@media[^{]*hover\s*:\s*hover/.test(entete)) hoverOk++;
+      if (/@keyframes/.test(entete)) enKeyframes++;
+      if (/:hover/.test(entete) && !hoverOk) fautes.push({ n, regle: 'hover hors @media (hover:hover)', ligne: entete.slice(0, 80) });
+      continue;
+    }
+    if (c === '}') {
+      const entete = pile.pop() || '';
+      if (/@media[^{]*hover\s*:\s*hover/.test(entete)) hoverOk--;
+      if (/@keyframes/.test(entete)) enKeyframes--;
+      tampon = ''; continue;
+    }
+    if (c === ';') {
+      const decl = tampon.trim(); tampon = '';
+      const m = decl.match(/^([a-z-]+)\s*:\s*([\s\S]+)$/i);
+      if (!m) continue;
+      const prop = m[1].toLowerCase(), val = m[2];
+      const dansTokens = /^--m-/.test(prop); // définition d'un jeton : seul endroit des valeurs en dur
+      if (!dansTokens) {
+        if ((prop === 'transition' || prop === 'animation' || prop === 'animation-duration' || prop === 'transition-duration' || prop === 'animation-delay' || prop === 'transition-delay')
+            && !/^(none|0s|0ms)$/i.test(val.replace(/!important/i, '').trim()) && /(^|[\s,])\d*\.?\d+m?s\b/.test(val.replace(/var\([^)]*\)/g, '')))
+          fautes.push({ n, regle: 'durée en dur (utiliser var(--m-*))', ligne: decl.slice(0, 90) });
+        if (/cubic-bezier\(|\b(ease|ease-in|ease-out|ease-in-out)\b/.test(val.replace(/var\([^)]*\)/g, '')) && (prop === 'transition' || prop === 'animation' || /timing/.test(prop)))
+          fautes.push({ n, regle: 'courbe en dur (utiliser var(--m-ease-*))', ligne: decl.slice(0, 90) });
+      }
+      if (prop === 'transition' || prop === 'transition-property') {
+        const noms = val.split(',').map(x => x.trim().split(/\s+/)[0]);
+        noms.forEach(nm => { if (PROPRIETES_INTERDITES.test(nm) && !/^var\(/.test(nm)) fautes.push({ n, regle: 'transition sur une propriété de mise en page', ligne: decl.slice(0, 90) }); });
+      }
+      if (enKeyframes && PROPRIETES_INTERDITES.test(prop) && !/^--/.test(prop)) fautes.push({ n, regle: 'keyframes sur une propriété de mise en page', ligne: decl.slice(0, 90) });
+      continue;
+    }
+    tampon += c;
+  }
+  if (!reduit) fautes.push({ n: 0, regle: 'prefers-reduced-motion absent', ligne: '' });
+  return fautes;
+}
+
+let fautesMouvement = 0;
+FICHIERS_MOUVEMENT.forEach(f => {
+  if (!fs.existsSync(path.join(RACINE, f))) { console.log(`(absent) ${f}`); fautesMouvement++; return; }
+  const fa = analyserMouvement(f);
+  console.log(`\n== ${f} (mouvement, BLOQUANT) : ${fa.length} faute(s)`);
+  fa.forEach(x => console.log(`  l.${x.n} ${x.regle} : ${x.ligne}`));
+  fautesMouvement += fa.length;
+});
+
 let ecarts = 0;
 PAGES_CONTROLEES.forEach(f => { if (fs.existsSync(path.join(RACINE, f))) ecarts += afficher(analyser(f), true); else console.log(`(absent) ${f}`); });
 PAGES_INDICATIVES.forEach(f => { if (fs.existsSync(path.join(RACINE, f))) afficher(analyser(f), false); else console.log(`(absent) ${f}`); });
 console.log(`\nMode rapport : ${PAGES_CONTROLEES.length} page(s) contrôlée(s), ${ecarts} écart(s) ; aucun échec dans ce lot.`);
+if (fautesMouvement) { console.log(`\nMouvement : ${fautesMouvement} faute(s) dans les fichiers du lot : échec.`); process.exit(1); }
 process.exit(0);

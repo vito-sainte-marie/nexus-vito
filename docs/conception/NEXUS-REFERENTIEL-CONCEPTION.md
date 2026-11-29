@@ -1,6 +1,6 @@
 # NEXUS · Référentiel de conception et d'expérience
 
-Version 1.0 du 16/11/2026. Validé par le gérant le 16/11/2026. Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
+Version 1.1 du 29/11/2026 (ajout de la section 11, Mouvement ; la 1.0 du 16/11/2026 est inchangée par ailleurs). Validé par le gérant le 16/11/2026, section 11 selon ses décisions du 29/11/2026. Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
 
 ## 1. Objet
 
@@ -227,3 +227,21 @@ La revue de conception se fait dans le Handoff existant : CC publie la fiche sur
 ## 10. Chantier suivant
 
 Bibliothèque de composants partagés, à préparer après les deux premiers cas (Scanner tarifaire, accueil Produits) : jetons `--t-*` dans un fichier commun, en-tête de module, carte Conseiller, carte de contrôle, carte d'indicateur, rebranchement de Paye. Dossier présenté avant tout code.
+
+## 11. Mouvement
+
+Le mouvement sert à lire la page, pas à la décorer. Il ne retarde jamais une donnée et ne modifie ni calcul ni droit. Réglage retenu : « Équilibrée ».
+
+Fichiers : `nexus-mouvement.css` (jetons `--m-*`, importé par `nexus-skeleton.css`), `nexus-reveal.js` (compteurs, apparition des sections, transition d'une valeur), `nexus-mesure-reveal.js` (instrument de mesure). Galerie de référence : `Reveal-Galerie-v1.html`.
+
+1. Squelette posé dès le premier rendu. Seul le balayage attend 300 ms. Jamais de page vide ni de zone blanche.
+2. Une section qui arrive après 2 secondes apparaît par un simple fondu : ni compteur, ni barre animée.
+2b. Un mouvement par indicateur : la jauge, la barre ou l’arc et leur chiffre sont conduits par la même boucle (même départ à 90 %, même durée, même courbe). À chaque image, la longueur affichée correspond au chiffre affiché ; plusieurs jauges d’une section avancent ensemble, avec au plus le décalage --m-stagger.
+3. Une section se révèle en 600 ms par défaut, une seule fois. Le fondu d'un bloc peut aller jusqu'à 900 ms.
+4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 600 ms au plus. La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.
+5. Survol : bouton 1 px, carte 2 px, flèche 3 px, appui à 0,98, ombre légère. Uniquement là où le survol existe. Pas de rebond, pas de halo.
+6. Mouvement réduit et impression : aucune animation, la valeur finale tout de suite.
+7. Une animation qui allonge la page complète de plus de 600 ms est refusée. Seuils de l'instrument : premier squelette < 200 ms, indicateur révélé < 1 s, décalage de mise en page 0, aucune tâche longue ajoutée.
+8. Une page n'adopte le mouvement que par une vague bornée, avec ses mesures avant et après : V0 socle, V1 Produits (pilote), V2 Brief, Cockpit, Rapport, Accueil, V3 analyse, V4 interaction, V5 entrée, V6 le reste.
+
+Toute modification de ces règles est un changement de doctrine : elle passe par le gérant.

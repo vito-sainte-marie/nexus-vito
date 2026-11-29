@@ -1,8 +1,9 @@
 /* NEXUS Skeleton, module optionnel (lot S1). Le CSS seul reste valide ; ce module pose les états,
-   les délais (APPEAR 300 ms, MIN 600 ms, LONG 5000 ms), aria-busy, la zone vivante et la sortie longue. */
+   les délais (APPEAR 300 ms pour le balayage seul, MIN 320 ms une fois le balayage parti, LONG 5000 ms), aria-busy, la zone vivante et la sortie longue. */
 (function (root) {
   'use strict';
-  var T = { APPEAR: 300, MIN: 600, LONG: 5000 };
+  var T = { APPEAR: 300, MIN: 320, LONG: 5000 };
+  var STAGGER = 60, STAGGER_MAX = 360;
   var ETATS = ['wait', 'loading', 'ready', 'refresh', 'error', 'empty', 'unavailable'];
   var live = null, longload = null, suivi = [];
 
@@ -26,6 +27,11 @@
     }
     el.setAttribute('data-state', st);
     el.setAttribute('aria-busy', (st === 'wait' || st === 'loading' || st === 'refresh') ? 'true' : 'false');
+  }
+
+  /* nsk-ready : la section est prête, nexus-reveal.js (s'il est chargé) y accroche compteurs et apparition. */
+  function annoncer(el) {
+    if (typeof CustomEvent === 'function' && el.dispatchEvent) el.dispatchEvent(new CustomEvent('nsk-ready', { bubbles: true, detail: { section: el } }));
   }
 
   function titre(el) { return el.getAttribute('aria-label') || 'cette section'; }
@@ -57,8 +63,9 @@
   function reveal(el, st, relancer, perso) {
     if (st === 'ready') {
       var j = 0;
-      [].forEach.call(el.querySelectorAll('.nsk'), function (n) { n.style.setProperty('--d', Math.min(j++ * 45, 420) + 'ms'); });
+      [].forEach.call(el.querySelectorAll('.nsk'), function (n) { n.style.setProperty('--d', Math.min(j++ * STAGGER, STAGGER_MAX) + 'ms'); });
       setState(el, 'ready');
+      annoncer(el);
       say('« ' + titre(el) + ' » : chargé');
     } else {
       message(el, st, relancer, perso);
@@ -127,7 +134,7 @@
   }
 
   /* charge(el, fournisseur, relancer) : fournisseur() renvoie une promesse. L'écran n'est jamais retardé :
-     le squelette n'apparaît qu'après APPEAR et reste au moins MIN une fois montré. */
+     le squelette est posé dès le premier rendu (état wait) ; seul le balayage attend APPEAR, et il reste au moins MIN une fois parti. */
   function charge(el, fournisseur, options) {
     options = options || {};
     /* Réessayer : la page peut fournir sa propre relance (options.relancer) ; sinon on relance la même lecture,

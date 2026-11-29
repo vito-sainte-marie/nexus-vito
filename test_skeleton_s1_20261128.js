@@ -9,7 +9,7 @@ const SK = require('./nexus-skeleton.js');
 const css = lire('nexus-skeleton.css'), html = lire('NEXUS-Produits-v1.html'), ecran = lire('nexus-politique-tarifaire-ecran.js');
 
 t('contrat : sept états', () => assert.deepStrictEqual(SK.ETATS, ['wait', 'loading', 'ready', 'refresh', 'error', 'empty', 'unavailable']));
-t('délais : 300 / 600 / 5000', () => assert.deepStrictEqual(SK.T, { APPEAR: 300, MIN: 600, LONG: 5000 }));
+t('délais : 300 / 320 / 5000', () => assert.deepStrictEqual(SK.T, { APPEAR: 300, MIN: 320, LONG: 5000 }));
 t('contrat CSS : data-k couvre txt, num, para, chart, line, ico, img, block', () => {
   ['txt', 'num', 'para', 'chart', 'line', 'ico', 'img', 'block'].forEach(k => assert(css.includes('data-k=' + k), k));
 });
@@ -133,7 +133,7 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
   const ban2 = creees.filter(n => n.className === 'nsk-longload').pop();
   trouver(ban2, n => n.textContent === 'Réessayer').ecouteurs.click();
   t('item 10 : page rechargée une seule fois, scanner non relancé', () => { assert.strictEqual(pg, 1); assert.strictEqual(sc, 0); });
-  sB.isConnected = false; sP.isConnected = false; sS.isConnected = false; SK.T.LONG = 5000; SK.T.MIN = 600;
+  sB.isConnected = false; sP.isConnected = false; sS.isConnected = false; SK.T.LONG = 5000; SK.T.MIN = 320;
 
   const lu = f => require('fs').readFileSync(f, 'utf8');
   t('première ligne des deux fichiers : pas de tiret cadratin', () => { assert(!lu('nexus-skeleton.js').split('\n')[0].includes('\u2014')); assert(!lu('nexus-skeleton.css').split('\n')[0].includes('\u2014')); });
