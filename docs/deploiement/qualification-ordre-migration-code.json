@@ -2514,15 +2514,15 @@
       "valide_le": null,
       "mesure": {
         "source": "catalogue",
-        "le": "2026-11-29T20:10:00Z",
+        "le": "2026-11-29T20:26:47Z",
         "cible": "udljdqxerrbbbajxubfn",
         "par": "CC",
-        "outil": "Lecture du catalogue de Test par psql (pg_class, pg_proc) : 5 tables supervision_* en RLS forcee, 0 fonction supervision_* executable par anon. Epreuve rejouable outils/preuves/gouv_d1_supervision.sql : 77 PASS en transaction annulee, 0 ligne residuelle.",
+        "outil": "Lecture du catalogue de Test par psql (pg_class, pg_proc) : 5 tables supervision_* en RLS forcee, 0 fonction supervision_* executable par anon. Epreuve rejouable outils/preuves/gouv_d1_supervision.sql : 90 PASS en transaction annulee, 0 ligne residuelle.",
         "identite_constatee": "Test, apres application de 20261130100000 (version 20261129194604 supervision_d1, plus le delta rang)",
         "lecture_seule": true,
         "moteur": "PostgreSQL (Test)",
-        "verdict": "Epreuve rejouable verte (77 PASS). Defaut trouve et corrige : ordre des reponses instable dans une meme transaction, corrige par la colonne rang (identity). Production : non appliquee, en attente de GO ecrit du gerant.",
-        "blob_migration": "f9aba4ed24d2aa9c5ec11b4761710621869fb44a",
+        "verdict": "Epreuve rejouable verte (90 PASS). Transitions C3 du gerant (etat deduit de la derniere reponse par rang) et a_rappeler corriges apres revue Guardian 7261817578; prosrc de supervision_repondre et supervision_a_rappeler sur Test identique au fichier. Defaut trouve et corrige : ordre des reponses instable dans une meme transaction, corrige par la colonne rang (identity). Production : non appliquee, en attente de GO ecrit du gerant.",
+        "blob_migration": "e21ae7f7ecdb31597f67b1a7ae0883cde34c9a40",
         "blob_provenance": "git hash-object supabase/migrations/20261130100000_supervision_d1.sql"
       },
       "trace": "#409, GOUV-D1 ; PR #440 (brouillon)."

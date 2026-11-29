@@ -165,14 +165,32 @@ insert into res select 'R7 le gérant ne répond pas à sa demande', 'ERR 42501'
 insert into res select 'R8 contestation sans texte', 'ERR 22023', pg_temp.rep('gv', 'e4', 'contestee', null);
 insert into res select 'R9 contestation', 'OK', case when pg_temp.rep('gv', 'e4', 'contestee', 'non conforme') like '%reponse_id%' then 'OK' else 'KO' end;
 insert into res select 'R10 complément fourni après contestation', 'ERR 55000', pg_temp.rep('mv', 'e4', 'complement_repondu', 'encore');
-insert into res select 'R11 validation', 'OK', case when pg_temp.rep('gv', 'e4', 'validee', null) like '%reponse_id%' then 'OK' else 'KO' end;
+insert into res select 'R11 validation après contestation', 'ERR 55000', pg_temp.rep('gv', 'e4', 'validee', null);
+insert into res select 'R11b nouvelle contestation après contestation', 'ERR 55000', pg_temp.rep('gv', 'e4', 'contestee', 'encore');
 insert into res select 'R12 type invalide', 'ERR 22023', pg_temp.rep('gv', 'e4', 'bidon', null);
 insert into res select 'R13 gérant d''une autre station', 'ERR 42501', pg_temp.rep('gf', 'e4', 'validee', null);
 insert into res select 'R14 manager d''une autre station', 'ERR 42501', pg_temp.rep('mt', 'e4', 'complement_repondu', 'x');
-insert into res select 'R15 réponses visibles dans la lecture', '4',
+insert into res select 'R15 réponses visibles dans la lecture', '3',
   (select jsonb_array_length(x -> 'reponses')::text from jsonb_array_elements(pg_temp.nb('gv', 'select public.supervision_lire()::text')::jsonb) x
     where x ->> 'id' = pg_temp.did('e4'));
 insert into res select 'R16 UPDATE d''une réponse refusé', 'ERR 55000', pg_temp.ap(null, 'owner', 'update supervision_reponses set texte = ''x''');
+-- C3 : transitions du gérant sur une décision neuve (e1 : complément puis validation)
+insert into res select 'R17 demande de complément', 'OK', case when pg_temp.rep('gv', 'e1', 'complement_demande', 'précisez') like '%reponse_id%' then 'OK' else 'KO' end;
+insert into res select 'R18 seconde demande pendant l''attente', 'ERR 55000', pg_temp.rep('gv', 'e1', 'complement_demande', 'encore');
+insert into res select 'R19 validation pendant l''attente', 'ERR 55000', pg_temp.rep('gv', 'e1', 'validee', null);
+insert into res select 'R19b contestation pendant l''attente', 'ERR 55000', pg_temp.rep('gv', 'e1', 'contestee', 'non');
+insert into res select 'R20 complément fourni', 'OK', case when pg_temp.rep('mv', 'e1', 'complement_repondu', 'voici') like '%reponse_id%' then 'OK' else 'KO' end;
+insert into res select 'R21 validation après complément', 'OK', case when pg_temp.rep('gv', 'e1', 'validee', null) like '%reponse_id%' then 'OK' else 'KO' end;
+insert into res select 'R22 seconde validation', 'ERR 55000', pg_temp.rep('gv', 'e1', 'validee', null);
+insert into res select 'R22b complément après validation', 'ERR 55000', pg_temp.rep('gv', 'e1', 'complement_demande', 'x');
+-- à rappeler : seule une décision encore à traiter reste listée
+insert into res select 'R23 décision contestée absente de à rappeler', '0',
+  (select count(*)::text from jsonb_array_elements(pg_temp.nb('gv', 'select public.supervision_a_rappeler()::text')::jsonb) x where x ->> 'id' = pg_temp.did('e4'));
+insert into res select 'R24 décision immédiate encore listée', '1',
+  (select count(*)::text from jsonb_array_elements(pg_temp.nb('gv', 'select public.supervision_a_rappeler()::text')::jsonb) x where x ->> 'id' = pg_temp.did('e5'));
+insert into res select 'R25 validation de e5', 'OK', case when pg_temp.rep('gv', 'e5', 'validee', null) like '%reponse_id%' then 'OK' else 'KO' end;
+insert into res select 'R26 décision validée absente de à rappeler', '0',
+  (select count(*)::text from jsonb_array_elements(pg_temp.nb('gv', 'select public.supervision_a_rappeler()::text')::jsonb) x where x ->> 'id' = pg_temp.did('e5'));
 
 -- S : seuils réglables et non rétroactivité
 insert into delegation_bornes (geste, critere, borne_min, borne_max) values ('produits.modifier_prix_dans_limites', 'variation', 0, 1000)

@@ -439,9 +439,19 @@ begin
     raise exception 'supervision : décision introuvable' using errcode = '42501';
   end if;
 
+  -- État courant : dernière réponse par rang, sous le verrou de la décision.
+  select type into v_dernier from public.supervision_reponses
+   where decision_id = p_decision_id order by rang desc limit 1;
+  if v_dernier in ('validee', 'contestee') then
+    raise exception 'supervision : décision déjà close (%)', v_dernier using errcode = '55000';
+  end if;
+
   if v_role = 'gerant' then
     if p_type = 'complement_repondu' then
       raise exception 'supervision : le gérant ne répond pas à sa propre demande' using errcode = '42501';
+    end if;
+    if v_dernier = 'complement_demande' then
+      raise exception 'supervision : complément déjà demandé, réponse attendue' using errcode = '55000';
     end if;
     if p_type in ('contestee', 'complement_demande') and v_texte is null then
       raise exception 'supervision : texte obligatoire' using errcode = '22023';
@@ -450,8 +460,6 @@ begin
     if p_type <> 'complement_repondu' or v_d.auteur <> v_uid then
       raise exception 'supervision : réponse non permise à ce rôle' using errcode = '42501';
     end if;
-    select type into v_dernier from public.supervision_reponses
-     where decision_id = p_decision_id order by rang desc limit 1;
     if v_dernier is distinct from 'complement_demande' then
       raise exception 'supervision : aucun complément demandé' using errcode = '55000';
     end if;
@@ -627,6 +635,11 @@ begin
       from public.supervision_decisions d
      where d.site_id = v_site and d.remontee in ('revue', 'immediate')
        and (v_role = 'gerant' or d.auteur = v_uid)
+       -- le gérant ne rappelle que ce qu'il doit encore traiter : ni décision
+       -- close, ni complément attendu du manager
+       and (v_role <> 'gerant' or coalesce((select r.type from public.supervision_reponses r
+                 where r.decision_id = d.id order by r.rang desc limit 1), 'complement_repondu')
+                 = 'complement_repondu')
        and not exists (select 1 from public.supervision_rappels p
                         where p.decision_id = d.id and p.type = d.remontee)), '[]'::jsonb);
 end;
