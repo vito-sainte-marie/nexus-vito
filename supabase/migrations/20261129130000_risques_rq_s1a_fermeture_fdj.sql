@@ -2,27 +2,39 @@
 --
 -- Avant : `risque_traiter` résolvait tout signal sans vérifier aucune
 -- condition de fermeture. Après :
---   * domaine `fdj` : le serveur lit le verdict officiel du quart
+--   * domaine `fdj` : le serveur lit le verdict officiel des contrôles du quart
 --     (`fdj_cash_controls.resultat_controle`, posé par `fdj_valider_caisse`,
 --     jamais recalculé) et la régularisation (`ecart_regularisation_etat`) ;
 --   * tout autre domaine : refus net avec un motif lisible (solution
---     d'attente, option 1 arbitrée par le gérant le 29/11) ;
---   * la `preuve.fermeture` envoyée par le navigateur est ignorée : seule la
---     lecture serveur compte ;
+--     d'attente arbitrée par le gérant le 29/11) ;
+--   * la `preuve.fermeture` envoyée par le navigateur est ignorée ;
 --   * deux résolutions concurrentes : la première est enregistrée, la seconde
 --     est refusée (verrou de ligne + contrôle du statut après verrou).
 -- Aucun calcul modifié, aucune ligne supprimée, aucun droit élargi.
 --
--- Règle de fermeture FDJ. La clé `fdj:quart:<quart>` désigne un quart type
--- du site. Le signal ferme si, pour ce site et ce quart, parmi les contrôles
--- dont le quart est daté depuis la première détection du signal :
---   (1) le contrôle le plus récent existe et son `resultat_controle` est
---       `conforme`, `avec_ecart` ou `a_regulariser` ET il est validé
---       (`valide_le` posé) ; `a_revoir`, `non_comparable` ou vide ne closent
---       pas ;
---   (2) aucun contrôle clos de la fenêtre n'a une régularisation encore
---       `OUVERT` ou `PARTIELLEMENT_REGULARISE` (lecture de
---       `ecart_regularisation_etat`, jamais recalculée ici).
+-- Conformité d'un contrôle FDJ = verdict officiel lu tel quel :
+--   `conforme` et `avec_ecart` (écart justifié) sont conformes ; un excédent
+--   n'est pas un manque ; `a_regulariser` portant un manque (ecart < 0) est non
+--   conforme, même soldé ensuite. `a_revoir`, `non_comparable`, vide et non
+--   validé (`valide_le` nul) sont ignorés.
+-- Série : par site et par quart (clé `fdj:quart:<quart>`), depuis la première
+--   détection, dédoublonnée par jour (un jour est non conforme si un de ses
+--   contrôles l'est), coupée au dernier jour non conforme.
+-- Régularisation = condition séparée : aucun écart `OUVERT` ou
+--   `PARTIELLEMENT_REGULARISE` (`ecart_regularisation_etat`) dans la fenêtre.
+-- Fermeture : série >= seuil du moteur (10) ET aucun écart ouvert.
+-- Seuil : une seule fonction serveur, dupliquée du client
+--   (`SEUIL_CONFORMES_CONSECUTIFS`), gardée par un test d'identité.
+
+create or replace function public.risque_seuil_conformes_consecutifs()
+returns int
+language sql
+immutable
+as $$ select 10 $$;
+
+revoke all on function public.risque_seuil_conformes_consecutifs() from public;
+revoke all on function public.risque_seuil_conformes_consecutifs() from anon;
+grant execute on function public.risque_seuil_conformes_consecutifs() to authenticated;
 
 create or replace function public.risque_traiter(p_id uuid, p_action text, p_motif text)
 returns public.nexus_risk_signals
@@ -37,10 +49,12 @@ declare
   v_res public.nexus_risk_signals%rowtype;
   v_auteur uuid := auth.uid();
   v_quart text;
-  v_dernier record;
-  v_c record;
-  v_etat jsonb;
+  v_seuil int := public.risque_seuil_conformes_consecutifs();
+  v_jour record;
+  v_serie int := 0;
+  v_coupe boolean := false;
   v_ouverts int := 0;
+  v_dernier uuid;
   v_preuve jsonb;
 begin
   if v_role is null or v_role not in ('manager', 'gerant') then
@@ -53,14 +67,11 @@ begin
     raise exception 'risque_traiter : action inconnue (%)', p_action using errcode = '22023';
   end if;
 
-  -- Verrou de ligne : deux résolutions concurrentes se sérialisent ici.
   select * into v_exist from public.nexus_risk_signals where id = p_id for update;
   if not found or v_exist.site_id is distinct from public.current_employee_site_id() then
     raise exception 'risque_traiter : signal introuvable pour ce site' using errcode = '42501';
   end if;
 
-  -- La seconde résolution voit l'état laissé par la première : refus net,
-  -- aucune seconde fermeture dans l'historique.
   if v_exist.statut = 'resolu' then
     raise exception 'risque_traiter : ce signal est déjà résolu' using errcode = '55000';
   end if;
@@ -72,53 +83,46 @@ begin
 
   v_quart := substr(v_exist.cle_signal, length('fdj:quart:') + 1);
 
-  -- (1) Contrôle le plus récent du quart.
-  select c.id, c.resultat_controle, c.valide_le, s.date as date_quart
-    into v_dernier
-    from public.fdj_cash_controls c
-    join public.fdj_shifts s on s.id = c.shift_id
-   where c.site = v_exist.site_id and s.quart = v_quart
-     and s.date >= v_exist.premiere_detection_le::date
-   order by s.date desc, s.ouvert_le desc nulls last, c.created_at desc
-   limit 1;
-  if not found then
-    raise exception 'risque_traiter : aucun contrôle FDJ du quart « % » depuis la détection du signal ; fermeture non prouvée', v_quart
-      using errcode = '55000';
-  end if;
-  if v_dernier.resultat_controle is null
-     or v_dernier.resultat_controle not in ('conforme', 'avec_ecart', 'a_regulariser')
-     or v_dernier.valide_le is null then
-    raise exception 'risque_traiter : le dernier contrôle FDJ du quart « % » n''est pas clos (résultat : %) ; fermeture non prouvée',
-      v_quart, coalesce(v_dernier.resultat_controle, 'non posé')
-      using errcode = '55000';
-  end if;
-
-  -- (2) Régularisation des écarts clos de la fenêtre (lecture officielle).
-  for v_c in
-    select c.id
+  -- Jours du quart (contrôles clos et validés), du plus récent au plus ancien.
+  for v_jour in
+    select s.date as jour,
+           bool_and(not (c.resultat_controle = 'a_regulariser' and coalesce(c.ecart, 0) < 0)) as conforme,
+           count(*) filter (where coalesce(public.ecart_regularisation_etat(null, null, c.id)->>'statut_regularisation', '')
+                    in ('OUVERT', 'PARTIELLEMENT_REGULARISE')) as ouverts,
+           (array_agg(c.id order by s.ouvert_le desc nulls last, c.created_at desc))[1] as dernier_id
       from public.fdj_cash_controls c
       join public.fdj_shifts s on s.id = c.shift_id
      where c.site = v_exist.site_id and s.quart = v_quart
        and s.date >= v_exist.premiere_detection_le::date
        and c.resultat_controle in ('conforme', 'avec_ecart', 'a_regulariser')
        and c.valide_le is not null
+     group by s.date
+     order by s.date desc
   loop
-    v_etat := public.ecart_regularisation_etat(null, null, v_c.id);
-    if v_etat->>'statut_regularisation' in ('OUVERT', 'PARTIELLEMENT_REGULARISE') then
-      v_ouverts := v_ouverts + 1;
+    v_ouverts := v_ouverts + v_jour.ouverts;
+    if v_dernier is null then v_dernier := v_jour.dernier_id; end if;
+    if not v_coupe then
+      if v_jour.conforme then
+        v_serie := v_serie + 1;
+      else
+        v_coupe := true;
+      end if;
     end if;
   end loop;
+
   if v_ouverts > 0 then
     raise exception 'risque_traiter : % écart(s) FDJ du quart « % » ne sont pas encore régularisés ; fermeture non prouvée', v_ouverts, v_quart
       using errcode = '55000';
   end if;
+  if v_serie < v_seuil then
+    raise exception 'risque_traiter : %/% contrôles FDJ conformes consécutifs pour le quart « % » ; fermeture non prouvée', v_serie, v_seuil, v_quart
+      using errcode = '55000';
+  end if;
 
   v_preuve := jsonb_build_object(
-    'source', 'serveur', 'controle_id', v_dernier.id,
-    'resultat_controle', v_dernier.resultat_controle, 'ecarts_non_regularises', 0);
+    'source', 'serveur', 'controle_id', v_dernier,
+    'serie_conformes', v_serie, 'seuil', v_seuil, 'ecarts_non_regularises', 0);
 
-  -- Seuls statut, note et historique changent : niveau, confiance, mesure et
-  -- preuve ne sont jamais touchés.
   update public.nexus_risk_signals set
     statut = 'resolu',
     resolu_le = v_now,

@@ -17,7 +17,7 @@ const D = global.NexusRisquesDonnees;
 let n = 0; const ok = (m) => { n++; console.log('OK — ' + m); };
 
 (async () => {
-  const mig = fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261129150000_risques_rq_s1a_serie_fermeture_fdj.sql'), 'utf8');
+  const mig = fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261129130000_risques_rq_s1a_fermeture_fdj.sql'), 'utf8');
   const m = mig.match(/risque_seuil_conformes_consecutifs\(\)[\s\S]*?as \$\$\s*select\s+(\d+)\s*\$\$/);
   assert.ok(m, 'seuil serveur introuvable dans la migration');
   const seuilServeur = Number(m[1]);
@@ -48,6 +48,14 @@ let n = 0; const ok = (m) => { n++; console.log('OK — ' + m); };
   assert.strictEqual(r.refus.code, '22023');
   console.error = w;
   ok('le motif de refus du serveur est exposé (55000, 22023), résolution réussie inchangée');
+
+  // Identité de la définition de « conforme » : mêmes jeux que la preuve SQL
+  // (outils/preuves/rq_s1a_fermeture_fdj.sql lit outils/preuves/jeux_serie_fdj.json).
+  const jeux = JSON.parse(fs.readFileSync(path.join(__dirname, 'outils/preuves/jeux_serie_fdj.json'), 'utf8'));
+  jeux.forEach((j) => assert.strictEqual(D.serieFdjConforme(j.controles), j.serie, 'série client : ' + j.nom));
+  assert.ok(/not \(c\.resultat_controle = 'a_regulariser' and coalesce\(c\.ecart, 0\) < 0\)/.test(mig), 'règle serveur : manque sous a_regulariser');
+  assert.ok(/c\.valide_le is not null/.test(mig) && /'conforme', 'avec_ecart', 'a_regulariser'/.test(mig), 'règle serveur : validé et verdicts retenus');
+  ok('série FDJ client = série attendue sur ' + jeux.length + ' jeux partagés (le serveur rejoue les mêmes en preuve SQL)');
 
   assert.strictEqual(D.fermetureVerifiable({ domaine: 'fdj' }), true);
   for (const d of ['caisse', 'marge', 'carburant', 'inventaire', 'equipe']) assert.strictEqual(D.fermetureVerifiable({ domaine: d }), false, d);

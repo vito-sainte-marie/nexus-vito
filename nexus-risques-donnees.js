@@ -498,6 +498,25 @@
     const c = Math.round(Number(l.ecartFinal) * 100);
     return isFinite(c) && c < 0 && STATUTS_MANQUE_NON_JUSTIFIE.indexOf(l.statut) !== -1;
   }
+  // Série FDJ — MÊME définition que le serveur (risque_traiter, RQ-S1a) :
+  // verdict officiel `resultat_controle` lu tel quel. `conforme` et
+  // `avec_ecart` sont conformes ; un excédent n'est pas un manque ;
+  // `a_regulariser` portant un manque (ecart < 0) est non conforme, même
+  // soldé ensuite. `a_revoir`, `non_comparable`, vide, non validé : ignorés.
+  // Un jour est non conforme si un de ses contrôles l'est.
+  function controleFdjConforme(c) {
+    return !(c.resultat_controle === 'a_regulariser' && Math.round(Number(c.ecart || 0) * 100) < 0);
+  }
+  function serieFdjConforme(controles) {
+    const EN_COMPTE = ['conforme', 'avec_ecart', 'a_regulariser'];
+    const jours = {};
+    (controles || []).forEach(c => {
+      if (!c || !c.date || !c.valide_le || EN_COMPTE.indexOf(c.resultat_controle) === -1) return;
+      const j = String(c.date).slice(0, 10);
+      jours[j] = (jours[j] !== false) && controleFdjConforme(c);
+    });
+    return compterConformesConsecutifs(Object.keys(jours).map(j => ({ date: j, conforme: jours[j] })));
+  }
   async function chargerSeriesConformite(client, siteId) {
     const ED = global.NexusEcartsDonnees;
     if (!ED || typeof ED.chargerEcartsConsolides !== 'function') return null;
@@ -509,11 +528,11 @@
       if (!jour) return null;
       const lignes = await ED.chargerEcartsConsolides(client, siteId, { dateDebut: depuis, dateFin: jour });
       if (!Array.isArray(lignes)) return null;
-      const nonConformeCaisse = {}, nonConformeFdj = {};
+      const nonConformeCaisse = {};
       lignes.forEach(l => {
         if (!l || !l.date || !l.quart || !estManqueNonJustifie(l)) return;
         const cle = `${String(l.date).slice(0, 10)}|${l.quart}`;
-        (l.activite === 'fdj' ? nonConformeFdj : nonConformeCaisse)[cle] = true;
+        if (l.activite !== 'fdj') nonConformeCaisse[cle] = true;
       });
       const { data: audits, error: e0 } = await client.from('audits_caisse')
         .select('id, date, quart, valide_le').eq('site', siteId).gte('date', depuis);
@@ -532,15 +551,15 @@
       (shifts || []).forEach(s => { infoShift[s.id] = s; });
       const ids = Object.keys(infoShift);
       if (ids.length) {
-        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls').select('shift_id, resultat_controle').in('shift_id', ids);
+        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls')
+          .select('shift_id, resultat_controle, ecart, valide_le').in('shift_id', ids);
         if (e2) return null;
         const parQf = {};
         (ctrls || []).forEach(c => {
-          const sh = infoShift[c.shift_id]; if (!sh || !c.resultat_controle) return; // contrôle non clôturé : ignoré
-          const cle = `${String(sh.date).slice(0, 10)}|${sh.quart}`;
-          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, conforme: !nonConformeFdj[cle] });
+          const sh = infoShift[c.shift_id]; if (!sh) return;
+          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, resultat_controle: c.resultat_controle, ecart: c.ecart, valide_le: c.valide_le });
         });
-        Object.keys(parQf).forEach(q => { out.fdj[q] = compterConformesConsecutifs(parQf[q]); });
+        Object.keys(parQf).forEach(q => { out.fdj[q] = serieFdjConforme(parQf[q]); });
       }
     } catch (e) { console.error('Séries de conformité (risque):', e); return null; }
     return out;
@@ -1032,7 +1051,7 @@
 
   global.NexusRisquesDonnees = {
     chargerSignalExistant, chargerSignauxSite, enregistrerObservation, resoudreSignal,
-    resoudreSignalDetail, fermetureVerifiable, LIBELLE_FERMETURE_NON_VERIFIABLE,
+    resoudreSignalDetail, fermetureVerifiable, serieFdjConforme, LIBELLE_FERMETURE_NON_VERIFIABLE,
     chargerSignauxExistantsParCles, construireLigneSignal, enregistrerObservationsEnLot,
     chargerAgregationCaisseQuart, chargerAgregationCaisseTousQuarts,
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,

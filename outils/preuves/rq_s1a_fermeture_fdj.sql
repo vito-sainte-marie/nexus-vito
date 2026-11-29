@@ -123,14 +123,29 @@ select pg_temp.essai(:'MGR','A3 10 contrôles dont un manque non justifié au mi
 select pg_temp.signal('2030-04-01'); select pg_temp.serie('2030-04-01', 10, '{5}');
 select pg_temp.jour('2030-04-05','avec_ecart',true,-10,4);
 select pg_temp.essai(:'MGR','A4 manque partiellement régularisé au milieu : refus','ERR 55000', pg_temp.resoudre_sql());
--- A5 : manque soldé au milieu (a_regulariser) : ne coupe pas, 10 jours : fermeture
+-- A5 : manque `a_regulariser` soldé au milieu : verdict non conforme, la série est coupée (9 jours), refus
 select pg_temp.signal('2030-05-01'); select pg_temp.serie('2030-05-01', 10, '{5}');
 select pg_temp.jour('2030-05-05','a_regulariser',true,-10,10);
-select pg_temp.essai(:'MGR','A5 manque soldé au milieu : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
--- A6 : excédent au milieu : ne coupe pas
+select pg_temp.essai(:'MGR','A5 manque a_regulariser soldé au milieu : coupe la série, refus','ERR 55000', pg_temp.resoudre_sql());
+insert into res select 'A5b le refus vient de la série (régularisation soldée) : 5/10','true',
+  (pg_temp.message(:'MGR', pg_temp.resoudre_sql()) like '%5/10%')::text;
+-- A5c : même manque, `avec_ecart` : conforme, ne coupe pas, 10 jours : fermeture
+select pg_temp.signal('2030-05-15'); select pg_temp.serie('2030-05-15', 10, '{5}');
+select pg_temp.jour('2030-05-19','avec_ecart',true,-10,10);
+select pg_temp.essai(:'MGR','A5c manque avec_ecart soldé : ne coupe pas, fermeture','OK', pg_temp.resoudre_sql());
+-- A6 : excédent avec_ecart au milieu : ne coupe pas
 select pg_temp.signal('2030-06-01'); select pg_temp.serie('2030-06-01', 10, '{5}');
 select pg_temp.jour('2030-06-05','avec_ecart',true,10,0);
-select pg_temp.essai(:'MGR','A6 excédent au milieu : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
+select pg_temp.essai(:'MGR','A6 excédent avec_ecart au milieu : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
+-- A6b : excédent sous a_regulariser : un excédent n'est pas un manque, ne coupe pas
+select pg_temp.signal('2030-06-15'); select pg_temp.serie('2030-06-15', 10, '{5}');
+select pg_temp.jour('2030-06-19','a_regulariser',true,15,0);
+select pg_temp.essai(:'MGR','A6b excédent a_regulariser : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
+-- A6c : 10 conformes puis un écart encore ouvert : refus pour régularisation, pas pour la série
+select pg_temp.signal('2029-06-01'); select pg_temp.serie('2029-06-01', 10); select pg_temp.jour('2029-06-11','avec_ecart',true,-10,0);
+select pg_temp.essai(:'MGR','A6c 10 conformes + un écart ouvert : refus (régularisation)','ERR 55000', pg_temp.resoudre_sql());
+insert into res select 'A6d le refus parle de régularisation','true',
+  (pg_temp.message(:'MGR', pg_temp.resoudre_sql()) ilike '%régulari%')::text;
 -- A7 : 9 conformes + a_revoir : ignoré, série 9
 select pg_temp.signal('2030-07-01'); select pg_temp.serie('2030-07-01', 9); select pg_temp.jour('2030-07-10','a_revoir');
 select pg_temp.essai(:'MGR','A7 9 conformes + un a_revoir (ignoré) : refus','ERR 55000', pg_temp.resoudre_sql());
