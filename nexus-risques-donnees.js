@@ -94,59 +94,9 @@
   // motif, impactMesureEur, impactPotentielEur, recurrenceCount,
   // tailleEchantillon, preuve).
   async function enregistrerObservation(client, siteId, params) {
-    const { domaine, cleSignal, typeSignal, secteur, classification, actionRecommandee } = params;
-    const existant = await chargerSignalExistant(client, siteId, cleSignal);
-    const maintenant = new Date().toISOString();
-
-    if (!existant) {
-      const ligne = {
-        site_id: siteId, domaine, cle_signal: cleSignal, type_signal: typeSignal,
-        niveau: classification.niveau, niveau_confiance: classification.niveauConfiance,
-        secteur: secteur || null, preuve: classification.preuve || {},
-        impact_mesure_eur: classification.impactMesureEur,
-        impact_potentiel_eur: classification.impactPotentielEur,
-        action_recommandee: actionRecommandee || null,
-        recurrence_count: classification.recurrenceCount || 1,
-        premiere_detection_le: maintenant, derniere_detection_le: maintenant,
-        historique_transitions: [{ date: maintenant, ancien_niveau: null, nouveau_niveau: classification.niveau, motif: classification.motif }],
-        statut: 'surveille',
-      };
-      const { data, error } = await client.from('nexus_risk_signals').insert(ligne).select().maybeSingle();
-      if (error) {
-        // Conflit probable (unique site_id/cle_signal) : un autre appel
-        // concurrent vient de créer la ligne — relire plutôt qu'échouer,
-        // même précédent que Coach FDJ.
-        const relu = await chargerSignalExistant(client, siteId, cleSignal);
-        if (!relu) { console.error('Enregistrement signal de risque (insert):', error); return null; }
-        return relu;
-      }
-      return data;
-    }
-
-    const transition = global.NexusRisques.determinerTransition(existant.niveau, classification.niveau);
-    const historique = transition.type === 'stable'
-      ? existant.historique_transitions
-      : [...(existant.historique_transitions || []), { date: maintenant, ancien_niveau: existant.niveau, nouveau_niveau: classification.niveau, motif: classification.motif }];
-
-    const patch = {
-      niveau: classification.niveau, niveau_confiance: classification.niveauConfiance,
-      preuve: classification.preuve || {},
-      impact_mesure_eur: classification.impactMesureEur,
-      impact_potentiel_eur: classification.impactPotentielEur,
-      action_recommandee: actionRecommandee || existant.action_recommandee,
-      recurrence_count: classification.recurrenceCount || existant.recurrence_count,
-      derniere_detection_le: maintenant,
-      historique_transitions: historique,
-      // Un signal déjà résolu qui réapparaît est rouvert — jamais laissé
-      // "résolu" alors qu'il est de nouveau observé.
-      statut: 'surveille',
-      resolu_le: existant.statut === 'resolu' ? null : existant.resolu_le,
-      resolu_note: existant.statut === 'resolu' ? null : existant.resolu_note,
-      updated_at: maintenant,
-    };
-    const { data, error } = await client.from('nexus_risk_signals').update(patch).eq('id', existant.id).select().maybeSingle();
-    if (error) { console.error('Enregistrement signal de risque (update):', error); return existant; }
-    return data;
+    // RQ-S0 : même chemin serveur que le lot (une seule règle d'écriture).
+    const lignes = await enregistrerObservationsEnLot(client, siteId, [params]);
+    return (lignes && lignes[0]) || null;
   }
 
   // ------------------------------------------------------------
@@ -267,32 +217,59 @@
   // volontairement ABSENTS de chaque ligne (jamais fixés ici) pour que
   // PostgREST laisse la base gérer ces colonnes par défaut à l'insert, et
   // les préserve telles quelles à la mise à jour.
+  // RQ-S0 : plus aucune écriture directe sur `nexus_risk_signals`. La
+  // fonction serveur `risque_enregistrer_observations` lit le rôle côté base
+  // (manager et gérant du site seulement), contrôle domaine/type/clé/niveau
+  // et applique la même règle que `construireLigneSignal` (première détection
+  // jamais réécrite, transitions tracées, signal résolu rouvert). Un employé
+  // qui ouvre une page lit sans écrire : le refus 42501 est absorbé en silence,
+  // sans erreur visible ni console.error.
+  function candidatVersJson(c) {
+    const cl = c.classification || {};
+    return {
+      domaine: c.domaine, type_signal: c.typeSignal, cle_signal: c.cleSignal,
+      niveau: cl.niveau, niveau_confiance: cl.niveauConfiance,
+      secteur: c.secteur || null, preuve: cl.preuve || {},
+      impact_mesure_eur: cl.impactMesureEur, impact_potentiel_eur: cl.impactPotentielEur,
+      action_recommandee: c.actionRecommandee || null,
+      recurrence_count: cl.recurrenceCount || null, motif: cl.motif,
+    };
+  }
   async function enregistrerObservationsEnLot(client, siteId, candidats) {
     const liste = (candidats || []).filter(Boolean);
     if (!liste.length) return [];
-    const cles = liste.map(c => c.cleSignal);
-    const existants = await chargerSignauxExistantsParCles(client, siteId, cles);
-    const maintenant = new Date().toISOString();
-    const lignes = liste.map(c => construireLigneSignal(siteId, c, existants[c.cleSignal] || null, maintenant));
-    const { data, error } = await client.from('nexus_risk_signals')
-      .upsert(lignes, { onConflict: 'site_id,cle_signal' }).select();
-    if (error) { console.error('Enregistrement signaux de risque (lot):', error); return []; }
-    return data || [];
+    const { data, error } = await client.rpc('risque_enregistrer_observations',
+      { p_site: siteId, p_candidats: liste.map(candidatVersJson) });
+    if (error) {
+      if (error.code === '42501') return []; // employé : lecture seule, aucun message
+      console.error('Enregistrement signaux de risque (lot):', error);
+      return [];
+    }
+    // Retour serveur : { enregistres, rejetes }. Un candidat invalide est
+    // rejeté seul (clé + raison) ; les autres sont écrits. Les rejets sont
+    // exposés sur la liste retournée (`.rejetes`), jamais avalés.
+    if (Array.isArray(data)) return data;
+    const lignes = (data && data.enregistres) || [];
+    lignes.rejetes = (data && data.rejetes) || [];
+    if (lignes.rejetes.length) console.warn('Signaux de risque rejetés par le serveur:', lignes.rejetes);
+    return lignes;
   }
 
-  // Résolution manuelle (manager) d'un signal — jamais une disparition
-  // silencieuse. `note` explique l'action prise ou pourquoi le signal
-  // n'est plus jugé pertinent.
+  // Résolution manuelle (manager, gérant) d'un signal — jamais une
+  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
+  // statut, note et historique changent (niveau, mesure, preuve intacts).
   async function resoudreSignal(client, siteId, cleSignal, note) {
+    // Aucun motif par défaut : une résolution sans note est refusée ici et
+    // côté serveur.
+    if (!note || !String(note).trim()) return null;
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
     if (!existant) return null;
-    const maintenant = new Date().toISOString();
-    const historique = [...(existant.historique_transitions || []), { date: maintenant, ancien_niveau: existant.niveau, nouveau_niveau: 'resolu', motif: note || 'Résolu manuellement.' }];
-    const { data, error } = await client.from('nexus_risk_signals').update({
-      statut: 'resolu', resolu_le: maintenant, resolu_note: note || null,
-      historique_transitions: historique, updated_at: maintenant,
-    }).eq('id', existant.id).select().maybeSingle();
-    if (error) { console.error('Résolution signal de risque:', error); return null; }
+    const { data, error } = await client.rpc('risque_traiter',
+      { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
+    if (error) {
+      if (error.code !== '42501') console.error('Résolution signal de risque:', error);
+      return null;
+    }
     return data;
   }
 
