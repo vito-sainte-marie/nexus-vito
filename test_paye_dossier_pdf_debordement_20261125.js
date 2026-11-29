@@ -107,3 +107,9 @@ function dossierFictif(nbJours) {
   });
   console.log(`\n${passes} vérifications réussies`);
 })().catch(e => { console.error('ÉCHEC —', e.message); process.exit(1); });
+// Accord du genre : un décompte d'éléments (masculin) dit « aucun élément », jamais « aucune ».
+{
+  const src = require('fs').readFileSync(__dirname + '/nexus-paye-dossier-pdf.js', 'utf8');
+  if (!/enAttente, 'élément'\) : 'aucun élément'/.test(src)) { console.error('FAIL accord « aucun élément »'); process.exit(1); }
+  console.log('OK accord « aucun élément »');
+}
