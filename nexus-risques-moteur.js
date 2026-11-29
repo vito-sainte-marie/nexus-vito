@@ -789,14 +789,16 @@
     const s = signal || {};
     const preuve = s.preuve || {};
     const now = maintenant ? new Date(maintenant) : new Date();
-    const derniere = s.derniere_detection_le || s.updated_at || null;
+    const derniere = s.observation_le || s.derniere_detection_le || s.updated_at || null;
     const jours = derniere ? Math.floor((now - new Date(derniere)) / 86400000) : null;
     const nonActualise = jours == null || jours > SEUIL_NON_ACTUALISE_JOURS;
-    let etat = preuve.etat_observation && ETATS_OBSERVATION.indexOf(preuve.etat_observation) >= 0 ? preuve.etat_observation : null;
+    const etatBrut = s.etat_observation || preuve.etat_observation;
+    let etat = etatBrut && ETATS_OBSERVATION.indexOf(etatBrut) >= 0 ? etatBrut : null;
     if (!etat) etat = s.niveau ? 'cause_presente' : 'mesure_absente';
     const fermeture = evaluerConditionFermeture(s.domaine, contexteFermeture);
     const resolu = s.statut === 'resolu';
-    let statut = preuve.statut_risque && STATUTS_RISQUE.indexOf(preuve.statut_risque) >= 0 ? preuve.statut_risque : null;
+    const statutBrut = s.statut_risque || preuve.statut_risque;
+    let statut = statutBrut && STATUTS_RISQUE.indexOf(statutBrut) >= 0 ? statutBrut : null;
     if (resolu) statut = 'resolu';
     else if (!statut) statut = etat === 'mesure_absente' ? 'non_evalue' : 'actif';
     return {

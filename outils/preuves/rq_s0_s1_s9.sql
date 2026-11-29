@@ -6,13 +6,14 @@
 --     -v CAISSIER=<uuid caissier nexus-station-test> -v MGR=<uuid manager nexus-station-test> \
 --     -v MGR_VITO=<uuid manager vito-sainte-marie> -v GER_VITO=<uuid gérant vito-sainte-marie> \
 --     -f outils/preuves/rq_s0_s1_s9.sql
+-- RQ-C1 : S5 et R3 posent preuve.fermeture.ferme=true (condition de fermeture prouvée), sinon « resoudre » est refusé (voir rq_c1_etats_traitement.sql).
 -- Attendu : 29 lignes, toutes PASS. Ne jamais lancer sur Production.
 \set ON_ERROR_STOP off
 
 begin;
 -- données de recette (annulées en fin de script)
 insert into nexus_risk_signals (site_id,domaine,cle_signal,type_signal,niveau,niveau_confiance,preuve,statut,historique_transitions)
-values ('vito-sainte-marie','caisse','caisse:quart:RQS0-vito','ecart_caisse_recurrent','exposition','B','{}','surveille','[]'),
+values ('vito-sainte-marie','caisse','caisse:quart:RQS0-vito','ecart_caisse_recurrent','exposition','B','{"fermeture":{"ferme":true,"motifs":["recette"]}}','surveille','[]'),
        ('vito-sainte-marie','equipe','ponctualite:RQS0','ponctualite_recurrente','signal_faible','C','{}','surveille','[]');
 create temp table res(cas text, attendu text, obtenu text);
 grant all on res to authenticated;
@@ -109,7 +110,7 @@ create temp table mixte(r jsonb); grant all on mixte to authenticated;
 select set_config('request.jwt.claims', json_build_object('sub',:'MGR','role','authenticated')::text, true);
 set local role authenticated;
 insert into mixte select risque_enregistrer_observations('nexus-station-test','[
- {"domaine":"caisse","type_signal":"ecart_caisse_recurrent","cle_signal":"caisse:quart:RQS0-ok","niveau":"signal_faible","niveau_confiance":"B"},
+ {"domaine":"caisse","type_signal":"ecart_caisse_recurrent","cle_signal":"caisse:quart:RQS0-ok","niveau":"signal_faible","niveau_confiance":"B","preuve":{"fermeture":{"ferme":true}}},
  {"domaine":"caisse","type_signal":"ecart_caisse_recurrent","cle_signal":"fdj:quart:RQS0-ko","niveau":"exposition"},
  {"domaine":"caisse","type_signal":"ecart_caisse_recurrent","cle_signal":"caisse:quart:RQS0-ko2","niveau":"catastrophe"}]'::jsonb);
 reset role;

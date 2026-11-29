@@ -226,6 +226,7 @@
       domaine: c.domaine, type_signal: c.typeSignal, cle_signal: c.cleSignal,
       niveau: cl.niveau, niveau_confiance: cl.niveauConfiance,
       secteur: c.secteur || null, preuve: cl.preuve || {},
+      etat_observation: (cl.preuve && cl.preuve.etat_observation) || cl.etatObservation || undefined,
       impact_mesure_eur: cl.impactMesureEur, impact_potentiel_eur: cl.impactPotentielEur,
       action_recommandee: c.actionRecommandee || null,
       recurrence_count: cl.recurrenceCount || null, motif: cl.motif,
@@ -260,6 +261,7 @@
     if (!note || !String(note).trim()) return null;
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
     if (!existant) return null;
+    // Le serveur refuse « résolu » sans condition de fermeture prouvée (preuve.fermeture.ferme).
     const { data, error } = await client.rpc('risque_traiter',
       { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
     if (error) {
