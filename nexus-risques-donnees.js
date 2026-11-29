@@ -40,12 +40,8 @@
     return data;
   }
 
-  // Jours écoulés depuis une date ISO — utilisé UNIQUEMENT pour dériver
-  // `ancienneteJours` (NexusRisques.classifierUrgence, 12/08/2026, cadrage
-  // §9) à partir de `premiere_detection_le`, déjà en mémoire depuis la
-  // toute première version de ce fichier (11/08/2026) — aucune nouvelle
-  // colonne, aucune nouvelle lecture Supabase, juste un calcul enfin fait
-  // sur une donnée qui existait déjà sans être exploitée.
+  // Jours écoulés depuis une date ISO (RQ-C1 : ne sert plus à l'urgence ;
+  // l'ancienneté reste lisible, elle ne baisse plus rien).
   function joursDepuisISO(dateISO) {
     if (!dateISO) return 0;
     const diffMs = Date.now() - new Date(dateISO).getTime();
@@ -71,7 +67,7 @@
     // déjà enregistrés ne sont pas remontés au premier niveau.
     const avecUrgence = (data || []).filter(row => row.type_signal !== 'ponctualite_recurrente').map(row => ({
       ...row,
-      urgence: R ? R.classifierUrgence({ niveau: row.niveau, ancienneteJours: joursDepuisISO(row.premiere_detection_le) }) : null,
+      urgence: R ? R.classifierUrgence({ niveau: row.niveau }) : null,
     }));
     // Rang de niveau : source unique NexusRisques.RANG_NIVEAU (A4-2). Le moteur est
     // toujours chargé avant ce fichier ; sans lui, le tri retombe sur la date.
@@ -364,6 +360,13 @@
         historiqueAutonomieJours: autonomies.slice(1).filter(v => v != null),
         seuilAlerteJours: MC.SEUIL_AUTONOMIE_ALERTE_JOURS,
         seuilVigilanceJours: MC.SEUIL_AUTONOMIE_VIGILANCE_JOURS,
+        // RQ-C1 point 12 : rupture OBSERVÉE = stock réel relevé du jour ≤ 0.
+        // Une rupture seulement prévue (autonomie) reste une exposition.
+        ruptureObservee: (function () {
+          const j = historiqueReleves[0];
+          const v = j && j.parCarburant[cle] ? j.parCarburant[cle].reelDuJour : null;
+          return v != null && isFinite(Number(v)) && Number(v) <= 0;
+        })(),
       };
     });
     return resultat;
@@ -408,6 +411,9 @@
     const {
       rowsBrut, periodeAffichage, categoriesEnEcart, agregationCaisseParQuart, autonomiesCarburant,
       alertesInventaire, agregationCaisseFdjParQuart, ponctualiteCollaborateurs,
+      // RQ-C1 point 10 : paire de périodes issue de NexusPeriodes.analyserPeriodes
+      // ({actuelle, precedente}) ; absente => comparabilité non affirmée.
+      paire,
     } = params || {};
     if (!global.NexusRisques) { console.error('NexusRisques non chargé — inclure nexus-risques-moteur.js avant nexus-risques-donnees.js.'); return []; }
     const R = global.NexusRisques;
@@ -442,6 +448,11 @@
         const classif = R.qualifierMargeCategorie({
           categorie, margePctActuelle: (margeActuelle / caActuel) * 100,
           margeHistorique, caActuel, caHistoriqueMoyen,
+          // Le moteur juge la comparabilité via NexusPeriodes.paireValide ;
+          // marge non calculable (coût inconnu) => données insuffisantes.
+          etatMarge: (margeActuelle == null || !isFinite(margeActuelle)) ? 'non_calculable' : 'calculable',
+          periodeActuelle: paire && paire.actuelle ? paire.actuelle : null,
+          periodePrecedente: paire && paire.precedente ? paire.precedente : null,
         });
         candidats.push({
           domaine: 'marge', cleSignal: `marge:categorie:${categorie}`, typeSignal: 'ecart_marge_categorie',
@@ -508,7 +519,7 @@
     Object.keys(agregationCaisseFdjParQuart || {}).forEach(quart => {
       const agg = agregationCaisseFdjParQuart[quart];
       if (!agg || !agg.total) return;
-      const classif = R.qualifierEcartCaisse(agg);
+      const classif = R.qualifierEcartFdj(agg, agg.solde);
       candidats.push({
         domaine: 'fdj', cleSignal: `fdj:quart:${quart}`, typeSignal: 'ecart_caisse_fdj_recurrent',
         secteur: 'FDJ', classification: classif,
@@ -623,8 +634,13 @@
     (alertesOuvertes || []).forEach(a => {
       if (!a.produit_id) return; // alerte transversale au quart (ex. cloture_en_retard), pas rattachable à un produit précis — hors périmètre de ce domaine.
       const designation = a.inventaire_zone_produit ? a.inventaire_zone_produit.designation : a.produit_id;
-      if (!resultat[a.produit_id]) resultat[a.produit_id] = { designation, gravite: a.gravite || null, valeurEstimeeTotal: 0 };
+      if (!resultat[a.produit_id]) resultat[a.produit_id] = { designation, gravite: a.gravite || null, valeurEstimeeTotal: 0, natureConfirmee: null, controleManagerRequis: false };
       const entree = resultat[a.produit_id];
+      // RQ-C1 point 11 : seule nature_confirmee = 'ecart_stock_reel' confirme ;
+      // le statut controle_manager_requis ne fait que signaler une incohérence.
+      if (a.nature_confirmee === 'ecart_stock_reel') entree.natureConfirmee = 'ecart_stock_reel';
+      else if (a.nature_confirmee && !entree.natureConfirmee) entree.natureConfirmee = a.nature_confirmee;
+      if (a.statut === 'controle_manager_requis') entree.controleManagerRequis = true;
       if (RANG_GRAVITE_ALERTE[a.gravite] > RANG_GRAVITE_ALERTE[entree.gravite]) entree.gravite = a.gravite;
       entree.valeurEstimeeTotal += Number(a.valeur_estimee) || 0;
     });
@@ -656,15 +672,20 @@
     const shiftIds = Object.keys(quartParShift);
     if (!shiftIds.length) return {};
     const { data: controles, error: e2 } = await client.from('fdj_cash_controls')
-      .select('shift_id, ecart, statut').in('shift_id', shiftIds);
+      .select('shift_id, ecart, statut, versements_regularisation').in('shift_id', shiftIds);
     if (e2) { console.error('Chargement écarts caisse FDJ (risque):', e2); return {}; }
     const parQuart = {};
     (controles || []).forEach(c => {
       const quart = quartParShift[c.shift_id];
       if (!quart) return;
-      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0 } };
+      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, solde: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0 } };
       const agg = parQuart[quart];
       agg.total++;
+      // RQ-C1 point 8 : solde SIGNÉ après compensation autorisée. `ecart` est
+      // déjà net des régularisations de caisse (caisseAttendue) ; on y ajoute
+      // les versements de régularisation. Approximation documentée : le moteur
+      // FDJ n'expose pas de solde mensuel prêt à lire.
+      agg.solde += (Number(c.ecart) || 0) + (Number(c.versements_regularisation) || 0);
       agg.ecartCumule += Math.abs(Number(c.ecart) || 0);
       if (agg.parStatut[c.statut] != null) agg.parStatut[c.statut]++;
     });
