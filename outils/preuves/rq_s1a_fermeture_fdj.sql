@@ -220,6 +220,34 @@ insert into res select 'P5 deux fermetures tracées, un seul signal, récidive 1
   (select count(*) from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1')
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
 
+-- ── C : les cinq actions de RQ-C1 survivent à S1-a (statut_risque, champs d'action, refus sur résolu) ──
+select pg_temp.signal('2031-04-01'); select pg_temp.serie('2031-04-01', 10);
+create or replace function pg_temp.act_sql(p_action text) returns text language sql as $f$
+  select format($q$select risque_traiter((select id from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1'),%L,'Geste de recette')$q$, p_action) $f$;
+create or replace function pg_temp.etat() returns text language sql as $f$
+  select statut||'/'||coalesce(statut_risque,'null')||'/'||(regularisation_ponctuelle_le is not null)||'/'||(action_declaree_le is not null)
+  from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1' $f$;
+select pg_temp.essai(:'MGR','C1 prendre_en_charge','OK', pg_temp.act_sql('prendre_en_charge'));
+insert into res select 'C1b statut_risque en_traitement','surveille/en_traitement/false/false', pg_temp.etat();
+select pg_temp.essai(:'MGR','C2 surveiller','OK', pg_temp.act_sql('surveiller'));
+insert into res select 'C2b statut_risque sous_surveillance','surveille/sous_surveillance/false/false', pg_temp.etat();
+select pg_temp.essai(:'MGR','C3 declarer_action_ponctuelle','OK', pg_temp.act_sql('declarer_action_ponctuelle'));
+insert into res select 'C3b date de régularisation ponctuelle posée, statut_risque conservé','surveille/sous_surveillance/true/true', pg_temp.etat();
+select pg_temp.essai(:'MGR','C4 declarer_action_de_fond','OK', pg_temp.act_sql('declarer_action_de_fond'));
+insert into res select 'C4b sous_surveillance, action déclarée','surveille/sous_surveillance/true/true', pg_temp.etat();
+select pg_temp.essai(:'MGR','C5 action inconnue','ERR 22023', pg_temp.act_sql('inventer'));
+select pg_temp.essai(:'MGR','C6 resoudre : série de 10 prouvée par le serveur','OK', pg_temp.act_sql('resoudre'));
+insert into res select 'C6b après fermeture : statut resolu ET statut_risque resolu','resolu/resolu/true/true', pg_temp.etat();
+select pg_temp.essai(:'MGR','C7 prendre_en_charge sur résolu : refus','ERR 22023', pg_temp.act_sql('prendre_en_charge'));
+select pg_temp.essai(:'MGR','C8 surveiller sur résolu : refus','ERR 22023', pg_temp.act_sql('surveiller'));
+select pg_temp.essai(:'MGR','C9 declarer_action_ponctuelle sur résolu : refus','ERR 22023', pg_temp.act_sql('declarer_action_ponctuelle'));
+select pg_temp.essai(:'MGR','C10 declarer_action_de_fond sur résolu : refus','ERR 22023', pg_temp.act_sql('declarer_action_de_fond'));
+insert into res select 'C11 les refus ne changent rien','resolu/resolu/true/true', pg_temp.etat();
+insert into res select 'C12 historique : 5 gestes tracés avec statut_risque','5/true',
+  (select count(*) from jsonb_array_elements(historique_transitions) e where e ? 'statut_risque')||'/'||
+  (historique_transitions @> '[{"action":"resoudre","statut_risque":"resolu"}]'::jsonb)::text
+  from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
+
 -- Les résultats sortent par une exception : après un rollback un select final ne renverrait rien.
 do $$ declare t text; begin
   select string_agg(cas||' | attendu='||attendu||' | obtenu='||obtenu||' | '||

@@ -48,17 +48,22 @@ select pg_temp.essai(:'MGR','C6 action inconnue','ERR 22023',
 select pg_temp.essai(:'MGR','C7 geste sans motif','ERR 22023',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQC1-a'),'surveiller',' ')$q$);
 
--- Résolution : refusée sans condition de fermeture prouvée, niveau/mesure intacts
+-- Résolution : depuis RQ-S1a, le serveur ne résout que le domaine fdj, sur la foi des contrôles FDJ
+-- (preuve : rq_s1a_fermeture_fdj.sql). Un signal caisse est refusé quoi que dise preuve.fermeture ;
+-- niveau/mesure intacts.
 create temp table avant as select * from nexus_risk_signals where cle_signal='caisse:quart:RQC1-b';
-select pg_temp.essai(:'MGR','C8 résoudre sans fermeture prouvée','ERR 22023',
+select pg_temp.essai(:'MGR','C8 résoudre sans fermeture prouvée','ERR 55000',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQC1-b'),'resoudre','Je veux fermer')$q$);
 insert into res select 'C8b refus : rien n a bougé','true',
  (a.statut=n.statut and a.niveau=n.niveau and a.historique_transitions=n.historique_transitions)::text
  from avant a join nexus_risk_signals n on n.id=a.id;
-select pg_temp.essai(:'MGR','C9 résoudre avec fermeture prouvée','OK',
+select pg_temp.essai(:'MGR','C9 résoudre malgré preuve.fermeture.ferme (navigateur ignoré)','ERR 55000',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQC1-a'),'resoudre','10 audits conformes')$q$);
-insert into res select 'C9b résolu, historique conservé, niveau intact','resolu/exposition/true',
- statut||'/'||niveau||'/'||(jsonb_array_length(historique_transitions)>=5)::text from nexus_risk_signals where cle_signal='caisse:quart:RQC1-a';
+-- Mise en place du cas « déjà résolu » (la fermeture serveur d'un signal FDJ est prouvée par rq_s1a_fermeture_fdj.sql)
+update nexus_risk_signals set statut='resolu', statut_risque='resolu', resolu_le=now(), resolu_note='mise en place recette'
+ where cle_signal='caisse:quart:RQC1-a';
+insert into res select 'C9b résolu (mise en place), niveau intact','resolu/exposition',
+ statut||'/'||niveau from nexus_risk_signals where cle_signal='caisse:quart:RQC1-a';
 select pg_temp.essai(:'MGR','C10 geste sur un résolu refusé','ERR 22023',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQC1-a'),'surveiller','x')$q$);
 
