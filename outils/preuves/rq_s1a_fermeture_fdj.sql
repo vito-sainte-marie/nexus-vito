@@ -1,12 +1,15 @@
--- RQ-S1a — preuve de la fermeture FDJ vérifiée par le serveur, À JOUER SUR NEXUS TEST UNIQUEMENT.
+-- RQ-S1a — preuve de la fermeture FDJ vérifiée par le serveur (série de 10 contrôles conformes
+-- consécutifs + régularisation), À JOUER SUR NEXUS TEST UNIQUEMENT.
 -- Une seule transaction, annulée en fin de script (rollback) : rien ne subsiste.
--- Variables psql : UUID auth.users des comptes de recette.
+-- Variables psql : UUID auth.users des comptes de recette (Test).
 --   psql "$URL_TEST" -X -q \
 --     -v CAISSIER=<uuid caissier nexus-station-test> -v MGR=<uuid manager nexus-station-test> \
+--     -v MGR_VITO=<uuid manager vito-sainte-marie> -v GER_VITO=<uuid gérant vito-sainte-marie> \
 --     -f outils/preuves/rq_s1a_fermeture_fdj.sql
--- Aucun compte vito-sainte-marie sur Test : le cloisonnement est prouvé dans le sens manager nexus → signal vito (R5).
--- Le sens inverse (manager vito → signal nexus) reste à jouer là où ce compte existe.
--- Les données sont posées en 2030 pour ne jamais croiser les quarts réels de la fenêtre.
+-- Les comptes vito-sainte-marie existent sur Test : le cloisonnement est prouvé dans les deux sens
+-- (R5 manager nexus → signal vito ; G1/G2 manager et gérant vito → signal nexus) et le rôle gérant est exercé (G2, G3).
+-- Les données sont posées en 2030-2031 pour ne jamais croiser les quarts réels de la fenêtre ;
+-- chaque cas utilise sa propre plage de dates, postérieure à la première détection de son signal.
 -- Ne jamais lancer sur Production.
 \set ON_ERROR_STOP off
 
@@ -15,16 +18,22 @@ create temp table res(cas text, attendu text, obtenu text);
 grant all on res to authenticated;
 
 -- ── données de recette ────────────────────────────────────────────────────
--- Un cas = un signal fdj:quart:1 neuf + (éventuellement) un quart FDJ daté 2030.
-create or replace function pg_temp.pose(p_jour date, p_resultat text, p_valide boolean, p_ecart numeric, p_versement numeric, p_detect date default null)
-returns uuid language plpgsql as $f$
-declare v_shift uuid; v_ctl uuid;
+-- Un cas = un signal fdj:quart:1 neuf, détecté à la date de départ du cas, puis des contrôles
+-- journaliers (un quart par jour, clé unique site/date/quart). Chaque cas a sa plage (30 jours
+-- de plus que le précédent) : aucune donnée d'un cas ne tombe dans la fenêtre d'un autre.
+create or replace function pg_temp.signal(p_debut date) returns void language plpgsql as $f$
 begin
   delete from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
   insert into nexus_risk_signals (site_id,domaine,cle_signal,type_signal,niveau,niveau_confiance,preuve,statut,historique_transitions,premiere_detection_le)
   values ('nexus-station-test','fdj','fdj:quart:1','ecart_caisse_fdj_recurrent','exposition','B',
-          '{"fermeture":{"ok":true,"source":"navigateur"}}','surveille','[]',coalesce(p_detect,p_jour,date '2030-03-01'));
-  if p_jour is null then return null; end if;
+          '{"fermeture":{"ok":true,"source":"navigateur"}}','surveille','[]',p_debut);
+end $f$;
+
+create or replace function pg_temp.jour(p_jour date, p_resultat text default 'conforme', p_valide boolean default true,
+                                        p_ecart numeric default 0, p_versement numeric default 0)
+returns uuid language plpgsql as $f$
+declare v_shift uuid; v_ctl uuid;
+begin
   insert into fdj_shifts (site,date,quart,employee_id,statut)
   values ('nexus-station-test',p_jour,'1',:'MGR','valide') returning id into v_shift;
   insert into fdj_cash_controls (site,shift_id,caisse_attendue,caisse_reelle,ecart,statut,resultat_controle,valide_par,valide_le)
@@ -38,6 +47,15 @@ begin
     values ('nexus-station-test',:'MGR','fdj',v_ctl,p_jour,'1',p_versement,'especes','tiroir_fdj',p_jour,'1',:'MGR',gen_random_uuid());
   end if;
   return v_ctl;
+end $f$;
+
+-- n jours conformes consécutifs à partir de p_debut, sauf les rangs de p_sauf (1-based) ignorés
+create or replace function pg_temp.serie(p_debut date, p_n int, p_sauf int[] default '{}') returns void language plpgsql as $f$
+declare i int;
+begin
+  for i in 1..p_n loop
+    if not (i = any(p_sauf)) then perform pg_temp.jour(p_debut + (i-1), 'conforme'); end if;
+  end loop;
 end $f$;
 
 create or replace function pg_temp.essai(p_uid text, p_cas text, p_attendu text, p_sql text) returns void language plpgsql as $f$
@@ -54,57 +72,86 @@ begin
   insert into res values (p_cas, p_attendu, v);
 end $f$;
 
--- raccourci : résoudre le signal courant fdj:quart:1 de nexus-station-test
 create or replace function pg_temp.resoudre_sql(p_motif text default 'Contrôle clos') returns text language sql as $f$
   select format($q$select risque_traiter((select id from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1'),'resoudre',%L)$q$, p_motif)
 $f$;
 
--- ── F : règle de fermeture FDJ ───────────────────────────────────────────
-select pg_temp.pose('2030-01-10','conforme',true,0,0);
-select pg_temp.essai(:'MGR','F1 conforme validé : fermeture acceptée','OK', pg_temp.resoudre_sql());
-insert into res select 'F1b statut resolu, historique 1 entrée avec vérification serveur','resolu/1/serveur',
-  statut||'/'||jsonb_array_length(historique_transitions)||'/'||coalesce(historique_transitions->0->'verification'->>'source','-')
+-- message d'un refus, lu sous le compte donné
+create or replace function pg_temp.message(p_uid text, p_sql text) returns text language plpgsql as $f$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub',p_uid,'role','authenticated')::text, true);
+  set local role authenticated;
+  begin execute p_sql; v := 'OK';
+  exception when others then v := sqlerrm; end;
+  reset role;
+  return v;
+end $f$;
+
+-- ── T : seuil serveur ────────────────────────────────────────────────────
+insert into res select 'T1 seuil serveur = 10 (identique au moteur navigateur, voir tests/)','10', public.risque_seuil_conformes_consecutifs()::text;
+insert into res select 'T2 anon n''a pas EXECUTE sur le seuil','false', has_function_privilege('anon','public.risque_seuil_conformes_consecutifs()','execute')::text;
+
+-- ── A : série de 10 contrôles conformes + régularisation ─────────────────
+-- A1 : 9 conformes
+select pg_temp.signal('2030-01-01'); select pg_temp.serie('2030-01-01', 9);
+select pg_temp.essai(:'MGR','A1 9 conformes : refus','ERR 55000', pg_temp.resoudre_sql());
+insert into res select 'A1b le refus dit 9/10','true', (pg_temp.message(:'MGR', pg_temp.resoudre_sql()) like '%9/10%')::text;
+insert into res select 'A1c signal inchangé (surveille, aucune transition)','surveille/0',
+  statut||'/'||jsonb_array_length(historique_transitions) from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
+
+-- A2 : 10 conformes
+select pg_temp.signal('2030-02-01'); select pg_temp.serie('2030-02-01', 10);
+select pg_temp.essai(:'MGR','A2 10 conformes : fermeture acceptée','OK', pg_temp.resoudre_sql());
+insert into res select 'A2b statut resolu, 1 entrée, vérification serveur série 10 / seuil 10','resolu/1/serveur/10/10',
+  statut||'/'||jsonb_array_length(historique_transitions)||'/'||(historique_transitions->0->'verification'->>'source')||'/'||
+  (historique_transitions->0->'verification'->>'serie_conformes')||'/'||(historique_transitions->0->'verification'->>'seuil')
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
-insert into res select 'F1c niveau, confiance, mesure et preuve client intacts (preuve.fermeture ignorée, jamais lue)','exposition/B/true',
+insert into res select 'A2c niveau, confiance et preuve client intacts (preuve.fermeture ignorée)','exposition/B/true',
   niveau||'/'||niveau_confiance||'/'||(preuve = '{"fermeture":{"ok":true,"source":"navigateur"}}'::jsonb)::text
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
-
--- F11 : seconde résolution du même signal (séquentielle, voir la limite en fin de fichier)
-select pg_temp.essai(:'MGR','F11 seconde résolution refusée (déjà résolu)','ERR 55000', pg_temp.resoudre_sql('Seconde'));
-insert into res select 'F11b une seule fermeture dans l''historique, note de la première conservée','1/Contrôle clos',
+select pg_temp.essai(:'MGR','A2d seconde résolution refusée (déjà résolu)','ERR 55000', pg_temp.resoudre_sql('Seconde'));
+insert into res select 'A2e une seule fermeture dans l''historique, note de la première conservée','1/Contrôle clos',
   jsonb_array_length(historique_transitions)||'/'||resolu_note
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
 
-select pg_temp.pose('2030-01-11','avec_ecart',true,-10,0);
-select pg_temp.essai(:'MGR','F2 écart -10 sans versement (OUVERT) : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-12','avec_ecart',true,-10,4);
-select pg_temp.essai(:'MGR','F3 écart -10, versement 4 (PARTIELLEMENT RÉGULARISÉ) : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-13','avec_ecart',true,-10,10);
-select pg_temp.essai(:'MGR','F4 écart -10, versement 10 (SOLDÉ) : fermeture acceptée','OK', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-14','a_regulariser',true,-10,10);
-select pg_temp.essai(:'MGR','F4b a_regulariser soldé : fermeture acceptée','OK', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-15','a_revoir',true,0,0);
-select pg_temp.essai(:'MGR','F5 résultat a_revoir : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-16','non_comparable',true,0,0);
-select pg_temp.essai(:'MGR','F6 résultat non_comparable : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-17',null,true,0,0);
-select pg_temp.essai(:'MGR','F7 résultat non posé : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-18','conforme',false,0,0);
-select pg_temp.essai(:'MGR','F8 conforme mais non validé : refus','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose(null,null,false,0,0);
-select pg_temp.essai(:'MGR','F9 aucun contrôle : refus (preuve.fermeture client ignorée)','ERR 55000', pg_temp.resoudre_sql());
-select pg_temp.pose('2030-01-19','conforme',true,0,0,'2030-01-20');
-select pg_temp.essai(:'MGR','F10 contrôle antérieur à la détection : refus','ERR 55000', pg_temp.resoudre_sql());
--- le contrôle le plus récent prime : ancien conforme, récent a_revoir
-select pg_temp.pose('2030-01-20','conforme',true,0,0);
-do $$ declare s uuid; begin
-  select id into s from fdj_shifts where site='nexus-station-test' and date='2030-01-20' and quart='1';
-  -- second quart type : autre date, plus récente, non clos (contrôle rattaché à un autre shift)
-  insert into fdj_shifts (site,date,quart,employee_id,statut) values ('nexus-station-test','2030-01-21','1',:'MGR','valide');
-  insert into fdj_cash_controls (site,shift_id,caisse_attendue,caisse_reelle,ecart,statut,resultat_controle,valide_par,valide_le)
-  select 'nexus-station-test',id,100,100,0,'valide_avec_ecart','a_revoir',:'MGR'::uuid,now() from fdj_shifts where site='nexus-station-test' and date='2030-01-21' and quart='1';
-end $$;
-select pg_temp.essai(:'MGR','F12 le contrôle le plus récent (a_revoir) prime sur un ancien conforme','ERR 55000', pg_temp.resoudre_sql());
+-- A3 : 10 jours dont un manque non justifié au milieu (OUVERT) : refus
+select pg_temp.signal('2030-03-01'); select pg_temp.serie('2030-03-01', 10, '{5}');
+select pg_temp.jour('2030-03-05','avec_ecart',true,-10,0);
+select pg_temp.essai(:'MGR','A3 10 contrôles dont un manque non justifié au milieu : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A4 : manque partiellement régularisé au milieu : refus
+select pg_temp.signal('2030-04-01'); select pg_temp.serie('2030-04-01', 10, '{5}');
+select pg_temp.jour('2030-04-05','avec_ecart',true,-10,4);
+select pg_temp.essai(:'MGR','A4 manque partiellement régularisé au milieu : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A5 : manque soldé au milieu (a_regulariser) : ne coupe pas, 10 jours : fermeture
+select pg_temp.signal('2030-05-01'); select pg_temp.serie('2030-05-01', 10, '{5}');
+select pg_temp.jour('2030-05-05','a_regulariser',true,-10,10);
+select pg_temp.essai(:'MGR','A5 manque soldé au milieu : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
+-- A6 : excédent au milieu : ne coupe pas
+select pg_temp.signal('2030-06-01'); select pg_temp.serie('2030-06-01', 10, '{5}');
+select pg_temp.jour('2030-06-05','avec_ecart',true,10,0);
+select pg_temp.essai(:'MGR','A6 excédent au milieu : ne coupe pas la série, fermeture','OK', pg_temp.resoudre_sql());
+-- A7 : 9 conformes + a_revoir : ignoré, série 9
+select pg_temp.signal('2030-07-01'); select pg_temp.serie('2030-07-01', 9); select pg_temp.jour('2030-07-10','a_revoir');
+select pg_temp.essai(:'MGR','A7 9 conformes + un a_revoir (ignoré) : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A8 : 9 conformes + non_comparable
+select pg_temp.signal('2030-08-01'); select pg_temp.serie('2030-08-01', 9); select pg_temp.jour('2030-08-10','non_comparable');
+select pg_temp.essai(:'MGR','A8 9 conformes + un non_comparable (ignoré) : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A9 : 9 conformes + un conforme non validé
+select pg_temp.signal('2030-09-01'); select pg_temp.serie('2030-09-01', 9); select pg_temp.jour('2030-09-10','conforme',false);
+select pg_temp.essai(:'MGR','A9 9 conformes + un conforme non validé (ignoré) : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A10 : un contrôle antérieur à la détection ne compte pas
+select pg_temp.serie('2030-10-01', 1); select pg_temp.signal('2030-10-02'); select pg_temp.serie('2030-10-02', 9);
+select pg_temp.essai(:'MGR','A10 1 contrôle avant détection + 9 après : refus','ERR 55000', pg_temp.resoudre_sql());
+-- A11 : aucun contrôle, preuve.fermeture client ignorée
+select pg_temp.signal('2030-11-01');
+select pg_temp.essai(:'MGR','A11 aucun contrôle : refus (preuve.fermeture client ignorée)','ERR 55000', pg_temp.resoudre_sql());
+-- A12 : 12 jours, un manque non justifié au 3e jour du plus ancien, soldé après coup : série de 12
+select pg_temp.signal('2030-12-01'); select pg_temp.serie('2030-12-01', 12, '{3}');
+select pg_temp.jour('2030-12-03','avec_ecart',true,-10,10);
+select pg_temp.essai(:'MGR','A12 12 jours dont un manque soldé : fermeture, série 12','OK', pg_temp.resoudre_sql());
+insert into res select 'A12b série lue = 12','12',
+  (historique_transitions->0->'verification'->>'serie_conformes') from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
 
 -- ── D : autres domaines refusés avec motif lisible ───────────────────────
 insert into nexus_risk_signals (site_id,domaine,cle_signal,type_signal,niveau,niveau_confiance,preuve,statut,historique_transitions)
@@ -113,22 +160,12 @@ select pg_temp.essai(:'MGR','D1 domaine caisse refusé','ERR 55000',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS1A-d'),'resoudre','tentative')$q$);
 insert into res select 'D1b signal caisse inchangé (surveille, aucune transition)','surveille/0',
   statut||'/'||jsonb_array_length(historique_transitions) from nexus_risk_signals where cle_signal='caisse:quart:RQS1A-d';
--- le motif du refus est lisible
-create temp table motif(m text); grant all on motif to authenticated;
-do $$ begin
-  perform set_config('request.jwt.claims', json_build_object('sub',:'MGR','role','authenticated')::text, true);
-  set local role authenticated;
-  begin
-    perform risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS1A-d'),'resoudre','tentative');
-  exception when others then reset role; insert into motif values (sqlerrm);
-  end;
-  reset role;
-end $$;
 insert into res select 'D1c message lisible (nomme le domaine, dit que le signal reste à surveiller)','true',
-  (m like '%caisse%' and m like '%reste à surveiller%')::text from motif;
+  (m like '%caisse%' and m like '%reste à surveiller%')::text
+  from (select pg_temp.message(:'MGR', $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS1A-d'),'resoudre','tentative')$q$) as m) x;
 
 -- ── R : droits, site, arguments ──────────────────────────────────────────
-select pg_temp.pose('2030-02-01','conforme',true,0,0);
+select pg_temp.signal('2031-01-01'); select pg_temp.serie('2031-01-01', 10);
 select pg_temp.essai(:'CAISSIER','R1 caissier refusé','ERR 42501', pg_temp.resoudre_sql());
 select pg_temp.essai(:'MGR','R2 motif vide refusé','ERR 22023', pg_temp.resoudre_sql('  '));
 select pg_temp.essai(:'MGR','R3 action inconnue refusée','ERR 22023',
@@ -143,8 +180,17 @@ insert into res select 'R7 le signal de l''autre site reste surveillé','surveil
 insert into res select 'R8 anon n''a pas EXECUTE','false', has_function_privilege('anon','public.risque_traiter(uuid,text,text)','execute')::text;
 insert into res select 'R9 authenticated a EXECUTE','true', has_function_privilege('authenticated','public.risque_traiter(uuid,text,text)','execute')::text;
 
+-- ── G : comptes vito-sainte-marie (manager et gérant) ────────────────────
+select pg_temp.essai(:'MGR_VITO','G1 manager vito sur un signal nexus : introuvable','ERR 42501', pg_temp.resoudre_sql());
+select pg_temp.essai(:'GER_VITO','G2 gérant vito sur un signal nexus : introuvable','ERR 42501', pg_temp.resoudre_sql());
+select pg_temp.essai(:'GER_VITO','G3 gérant vito sur son signal FDJ sans contrôle : refus','ERR 55000',
+ $q$select risque_traiter((select id from nexus_risk_signals where site_id='vito-sainte-marie' and cle_signal='fdj:quart:1'),'resoudre','x')$q$);
+insert into res select 'G4 signaux nexus et vito inchangés après G1–G3','surveille/surveille',
+  (select statut from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1')||'/'||
+  (select statut from nexus_risk_signals where site_id='vito-sainte-marie' and cle_signal='fdj:quart:1');
+
 -- ── P : réapparition après résolution ────────────────────────────────────
-select pg_temp.pose('2030-02-02','conforme',true,0,0);
+select pg_temp.signal('2031-03-01'); select pg_temp.serie('2031-03-01', 10);
 select pg_temp.essai(:'MGR','P1 fermeture initiale','OK', pg_temp.resoudre_sql('Première fermeture'));
 select pg_temp.essai(:'MGR','P2 réobservation de la cause : le signal est rouvert','OK',
  $q$select risque_enregistrer_observations('nexus-station-test','[{"domaine":"fdj","type_signal":"ecart_caisse_fdj_recurrent","cle_signal":"fdj:quart:1","niveau":"exposition","niveau_confiance":"B","cause_presente":true,"preuve":{"a":2}}]'::jsonb)$q$);
@@ -153,8 +199,8 @@ insert into res select 'P3 rouvert, une seule ligne, récidive comptée, histori
   bool_or(historique_transitions @> '[{"action":"resoudre"}]'::jsonb)::text||'/'||
   bool_or(historique_transitions @> '[{"reapparition":true}]'::jsonb)::text
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
-select pg_temp.essai(:'MGR','P4 seconde fermeture possible après réouverture (contrôle toujours clos)','OK', pg_temp.resoudre_sql('Seconde fermeture'));
-insert into res select 'P5 deux fermetures tracées, un seul signal, nombre de réapparitions lisible','2/1/1',
+select pg_temp.essai(:'MGR','P4 seconde fermeture possible après réouverture (série toujours de 10)','OK', pg_temp.resoudre_sql('Seconde fermeture'));
+insert into res select 'P5 deux fermetures tracées, un seul signal, récidive 1','2/1/1',
   (select count(*) from jsonb_array_elements(historique_transitions) e where e->>'action'='resoudre')||'/'||recidive_count||'/'||
   (select count(*) from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1')
   from nexus_risk_signals where site_id='nexus-station-test' and cle_signal='fdj:quart:1';
@@ -167,7 +213,8 @@ do $$ declare t text; begin
 end $$;
 rollback;
 
--- Limite assumée : un script ne lance pas deux sessions simultanées. F11/F11b prouvent le refus
+-- Limite assumée : un script ne lance pas deux sessions simultanées. A2d/A2e prouvent le refus
 -- de la seconde résolution et l'absence de double fermeture ; la sérialisation elle-même repose sur
 -- `select ... for update` suivi du contrôle du statut après verrou, lu dans la migration.
--- Le rôle gérant n'a aucun compte sur Test : seul le manager est exercé (même contrôle de rôle).
+-- Le seuil client (`SEUIL_CONFORMES_CONSECUTIFS`) et le seuil serveur sont liés par un test d'identité
+-- (test_risques_rq_s1a_fermeture.js), pas par ce script.

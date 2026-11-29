@@ -258,23 +258,38 @@
     return lignes;
   }
 
-  // Résolution manuelle (manager, gérant) d'un signal — jamais une
-  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
-  // statut, note et historique changent (niveau, mesure, preuve intacts).
-  async function resoudreSignal(client, siteId, cleSignal, note) {
-    // Aucun motif par défaut : une résolution sans note est refusée ici et
-    // côté serveur.
-    if (!note || !String(note).trim()) return null;
+  // Depuis RQ-S1a, le serveur ne ferme un signal que s'il peut le prouver :
+  // aujourd'hui seulement le domaine FDJ (10 contrôles conformes consécutifs
+  // + régularisation). Les autres domaines sont refusés par conception.
+  const DOMAINES_FERMETURE_VERIFIABLE = ['fdj'];
+  const LIBELLE_FERMETURE_NON_VERIFIABLE =
+    'La fermeture de ce domaine n\u2019est pas encore vérifiable : le signal reste à surveiller.';
+  function fermetureVerifiable(signal) {
+    return !!signal && DOMAINES_FERMETURE_VERIFIABLE.indexOf(signal.domaine) !== -1;
+  }
+
+  // Variante qui ne perd pas la raison : { signal, refus }. `refus.message`
+  // est le motif lisible renvoyé par le serveur (55000/22023), à afficher tel
+  // quel ; `refus.code` vaut '42501' pour un défaut de droit ou de site.
+  async function resoudreSignalDetail(client, siteId, cleSignal, note) {
+    if (!note || !String(note).trim()) return { signal: null, refus: { code: '22023', message: 'Le motif est obligatoire.' } };
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
-    if (!existant) return null;
-    // Le serveur refuse « résolu » sans condition de fermeture prouvée (preuve.fermeture.ferme).
+    if (!existant) return { signal: null, refus: { code: null, message: 'Signal introuvable.' } };
     const { data, error } = await client.rpc('risque_traiter',
       { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
     if (error) {
-      if (error.code !== '42501') console.error('Résolution signal de risque:', error);
-      return null;
+      if (error.code !== '42501' && error.code !== '55000') console.error('Résolution signal de risque:', error);
+      return { signal: null, refus: { code: error.code || null, message: String(error.message || '').replace(/^risque_traiter\s*:\s*/, '') } };
     }
-    return data;
+    return { signal: data, refus: null };
+  }
+
+  // Résolution manuelle (manager, gérant) d'un signal — jamais une
+  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
+  // statut, note et historique changent (niveau, mesure, preuve intacts).
+  // Retourne le signal, ou null ; pour la raison du refus : resoudreSignalDetail.
+  async function resoudreSignal(client, siteId, cleSignal, note) {
+    return (await resoudreSignalDetail(client, siteId, cleSignal, note)).signal;
   }
 
   // ------------------------------------------------------------
@@ -1017,6 +1032,7 @@
 
   global.NexusRisquesDonnees = {
     chargerSignalExistant, chargerSignauxSite, enregistrerObservation, resoudreSignal,
+    resoudreSignalDetail, fermetureVerifiable, LIBELLE_FERMETURE_NON_VERIFIABLE,
     chargerSignauxExistantsParCles, construireLigneSignal, enregistrerObservationsEnLot,
     chargerAgregationCaisseQuart, chargerAgregationCaisseTousQuarts,
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,
