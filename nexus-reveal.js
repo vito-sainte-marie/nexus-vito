@@ -7,7 +7,7 @@
    au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
 (function (root) {
   'use strict';
-  var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24 };
+  var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
   var doc = typeof document !== 'undefined' ? document : null;
 
   /* Les durées viennent des jetons --m-* quand la page les porte ; les valeurs ci-dessus ne sont que le repli de test. */
@@ -48,8 +48,7 @@
     raf = null;
     for (var i = actifs.length - 1; i >= 0; i--) {
       var c = actifs[i];
-      if (c.t0 == null) c.t0 = ts;
-      var t = (ts - c.t0 - c.delai) / c.duree;
+            var t = (ts - c.t0 - c.delai) / c.duree;
       if (t < 0) continue;
       /* un seul mouvement par indicateur : le chiffre et ses barres lisent la même valeur, à la même image */
       if (t >= 1) { poser(c, c.a); actifs.splice(i, 1); } else poser(c, valeur(c.de, c.a, t));
@@ -103,10 +102,14 @@
     actifs = actifs.filter(function (c) { return c.el !== el; });
     lancer(el, de, a, dec, el._mBarres || [], opt);
   }
+  /* La fin est calée sur l'instant d'arrivée de la section (opt.fin, en ms performance.now) : le décalage entre indicateurs
+     et le départ tardif (observeur) se retranchent de la durée au lieu de s'y ajouter. Budget = REVEAL moins une image,
+     pour que la dernière image animée tombe au plus à 600 ms. */
   function lancer(el, de, a, dec, barres, opt) {
-    var duree = Math.min(D.REVEAL, opt.duree || D.REVEAL);
-    if (opt.delai) duree = Math.max(240, duree - opt.delai); // délai + durée ne dépassent pas la durée nominale
-    var c = { el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: null, barres: barres };
+    var debut = maintenant(), duree = Math.min(D.REVEAL, opt.duree || D.REVEAL);
+    if (opt.fin != null) duree = Math.min(duree, Math.max(D.MICRO, opt.fin - debut - (opt.delai || 0)));
+    else if (opt.delai) duree = Math.max(240, duree - opt.delai);
+    var c = { el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: debut, barres: barres };
     poser(c, de);
     actifs.push(c);
     demarrer();
@@ -143,6 +146,7 @@
      Une barre sans chiffre a son propre mouvement, avec la même durée, la même courbe et le même départ à 90 %. */
   function jouer(sec) {
     var tard = sec._mTard, anime = !tard && !reduit() && !cache();
+    var fin = (sec._mT0 != null ? sec._mT0 : maintenant()) + D.REVEAL - D.IMAGE;
     var barres = [].slice.call(sec.querySelectorAll('[data-bar]')), pris = [];
     var compteurs = [].slice.call(sec.querySelectorAll('[data-count]'));
     var lien = compteurs.map(function (el) {
@@ -154,13 +158,13 @@
     var n = 0;
     compteurs.forEach(function (el, i) {
       var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
-      if (!anime) { el._mBarres = lien[i]; Count.fixer(el); } else Count.reveler(el, { delai: delai, barres: lien[i] });
+      if (!anime) { el._mBarres = lien[i]; Count.fixer(el); } else Count.reveler(el, { delai: delai, barres: lien[i], fin: fin });
     });
     barres.filter(function (b) { return pris.indexOf(b) < 0; }).forEach(function (b) {
       if (!anime) { echelle(b, 1); return; }
       var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
       actifs = actifs.filter(function (c) { return c.barres.indexOf(b) < 0 || c.el; });
-      lancer(null, D.DEPART, 1, 0, [b], { delai: delai });
+      lancer(null, D.DEPART, 1, 0, [b], { delai: delai, fin: fin });
     });
   }
 
@@ -168,7 +172,7 @@
     section: function (sec) {
       if (!sec || sec._mJoue) return; // une fois par affichage
       sec._mJoue = true;
-      sec._mTard = tardif();
+      sec._mTard = tardif(); sec._mT0 = maintenant();
       sec.classList.toggle('m-tardif', sec._mTard);
       // le chiffre officiel est posé tout de suite ; la révélation ne vient qu'une fois la section visible
       [].forEach.call(sec.querySelectorAll('[data-count]'), function (el) { prepare(el); });

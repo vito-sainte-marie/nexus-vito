@@ -6,6 +6,8 @@
   --m-d-micro:180ms;
   --m-d-press:110ms;
   --m-d-fade:320ms;
+  --m-frame:17ms;
+  --m-d-min:180ms;
   --m-d-reveal:600ms;
   --m-d-bar:1000ms;
   --m-d-sweep:2200ms;

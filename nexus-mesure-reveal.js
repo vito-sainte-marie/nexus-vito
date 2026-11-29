@@ -7,6 +7,9 @@
    Relevés : structure (premier squelette ou premier rendu visible), chiffre (premier chiffre utile), complete (dernière section posée),
    fin_animations et allongement (ce que le mouvement ajoute après la page complète), cls (décalage de mise en page),
    taches_longues, indicateur (indicateur révélé et fini de compter), sections (état de chacune).
+   Définitions. structure : au chargement, premier rendu (FCP, depuis le début de la navigation) ; au rejeu, première image portant un squelette, depuis t0 (à passer AVANT de reconstruire la page).
+   indicateur : l'indicateur est prêt ET ses compteurs ont fini, il ne peut donc pas précéder la dernière image de son propre mouvement ; coherent=false si indicateur_ms dépasse fin_animations_ms.
+   Un rejeu = une instance neuve (arreter() puis demarrer()) : aucun état ne passe d'une mesure à l'autre.
    Sans section .nsk-sec (arbre production d'avant Skeleton), seuls structure, cls et tâches longues sont fiables. */
 (function (root) {
   'use strict';
@@ -123,7 +126,8 @@
           cls: okCls ? Math.round(s.cls * 10000) / 10000 : null,
           taches_longues: okLong ? { n: s.longues.length, ms: arrondi(s.longues.reduce(function (a, b) { return a + b; }, 0)) } : null,
           sections: Object.keys(s.termine).map(function (k) { return { id: k, etat: s.termine[k].etat, ms: arrondi(ecart(s.termine[k].t)), apres_ready_ms: s.fini[k] != null ? arrondi(s.fini[k] - s.termine[k].t) : null }; }),
-          terminee: s.complete != null && s.fin_anim != null
+          terminee: s.complete != null && s.fin_anim != null,
+          coherent: !(s.indicateur != null && s.fin_anim != null && ecart(s.indicateur) > ecart(s.fin_anim) + 1)
         };
       }
     };

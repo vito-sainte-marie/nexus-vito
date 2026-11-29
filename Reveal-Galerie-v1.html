@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS Reveal, galerie V0</title>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0000">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0000">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0200">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0200">
 <style>
 /* Jetons Tempo (même vocabulaire que les pages NEXUS) */
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
@@ -174,9 +174,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   </section>
 </div>
 
-<script src="nexus-skeleton.js?v=20261130-0000"></script>
-<script src="nexus-reveal.js?v=20261130-0000"></script>
-<script src="nexus-mesure-reveal.js?v=20261130-0000"></script>
+<script src="nexus-skeleton.js?v=20261130-0200"></script>
+<script src="nexus-reveal.js?v=20261130-0200"></script>
+<script src="nexus-mesure-reveal.js?v=20261130-0200"></script>
 <script>
 (function () {
   'use strict';
@@ -276,10 +276,14 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     nominal: ['k-ca', 'k-marge', 'k-taux', 'k-litres', 's-histo', 's-courbe', 's-jauge', 's-table'],
     desordre: ['s-table', 'k-litres', 's-courbe', 'k-ca', 's-jauge', 'k-taux', 's-histo', 'k-marge']
   };
+  /* Génération du rejeu : un minuteur armé par un rejeu précédent ne doit rien écrire dans les éléments reconstruits. */
+  var gen = 0;
   function fournisseur(id, delai) {
+    var g = gen;
     return function () {
       return new Promise(function (ok, ko) {
         setTimeout(function () {
+          if (g !== gen) return; // rejeu entre-temps : promesse abandonnée, rien n'est écrit
           var el = document.getElementById(id);
           if (etat.cas === 'erreur' && id === 's-histo') return ko(new Error('demo'));
           if (etat.cas === 'vide' && id === 's-courbe') return ok({ vide: true });
@@ -319,12 +323,15 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   }
   requestAnimationFrame(echantillonner);
   function rejouer() {
+    gen++;
     ecartMax = null; echant = 0;
     clearTimeout(minuteur);
     if (mesure) mesure.arreter();
+    /* instrument remis à zéro : le départ est pris AVANT la reconstruction, sur une instance neuve (structure = première image portant le squelette depuis ce clic) */
+    var t0 = performance.now();
     construire();
     NexusReveal.rearmer();
-    mesure = NexusMesure.demarrer({ rejeu: true, indicateur: '#k-ca' });
+    mesure = NexusMesure.demarrer({ t0: t0, indicateur: '#k-ca' });
     lancer();
     suivre();
   }
@@ -345,8 +352,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     return '<div class="' + (val == null ? '' : bon ? 'ok' : 'ko') + '">' + lib + '<b>' + txt + '</b></div>';
   }
   function suivre() {
+    var g = gen;
     function maj() {
-      if (!mesure) return;
+      if (!mesure || g !== gen) return;
       var r = mesure.rapport();
       var pire = r.sections.length && r.sections.every(function (x) { return x.apres_ready_ms != null; }) ? Math.max.apply(null, r.sections.map(function (x) { return x.apres_ready_ms; })) : null;
       $('#mesures').innerHTML =
