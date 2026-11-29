@@ -716,6 +716,14 @@
     cause_presente: 'Cause toujours présente', aggravation: 'Aggravation', amelioration: 'Amélioration',
     normale_observee: 'Normale observée', donnees_insuffisantes: 'Données insuffisantes', mesure_absente: 'Mesure absente',
   };
+  // Libellé d'affichage unique du STATUT du risque. Les clés ne changent pas
+  // (`non_evalue` est contrainte par un CHECK en base) ; seul le texte montré
+  // l'est : « non évalué » laissait croire qu'on n'avait rien mesuré, alors que
+  // le signal est à réévaluer. Toute page qui montre le statut passe par cette table.
+  const LABEL_STATUT_RISQUE = {
+    actif: 'Actif', en_traitement: 'En traitement', sous_surveillance: 'Sous surveillance',
+    non_evalue: 'À réévaluer', resolu: 'Résolu',
+  };
   // Paramètre de lecture (fraîcheur), pas un seuil de risque : RQ-C2 ne le touche pas.
   const SEUIL_NON_ACTUALISE_JOURS = 7;
   // Conformités consécutives exigées pour fermer (points 4).
@@ -930,7 +938,7 @@
   }
 
   global.NexusRisques = {
-    STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, SEUIL_NON_ACTUALISE_JOURS, SEUIL_CONFORMES_CONSECUTIFS,
+    STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, SEUIL_NON_ACTUALISE_JOURS, SEUIL_CONFORMES_CONSECUTIFS,
     determinerEtatObservation, evaluerConditionFermeture, calculerRecidive, qualifierSignalPourLecture,
     comparerSignauxPourAffichage, requalifierSignalExistant,
     NIVEAUX, RANG_NIVEAU, LABEL_NIVEAU,
