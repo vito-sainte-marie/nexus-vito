@@ -2433,7 +2433,7 @@
       "valide_le": null,
       "mesure": {
         "source": "catalogue",
-        "le": "2026-11-29T18:00:00Z",
+        "le": "2026-11-29T12:37:03Z",
         "cible": "udljdqxerrbbbajxubfn",
         "par": "Claude Code (application sur Test puis preuves en transaction annulee)",
         "outil": "psql et MCP Supabase vers Test ; aucune lecture de Production",
