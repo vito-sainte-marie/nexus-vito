@@ -92,13 +92,14 @@ const cand = (ecrits, cle) => { const e = ecrits.find(x => x.nom === 'risque_enr
   assert('manque corrigé à zéro (régularisé) : la série continue (2)', s && s.caisse.matin === 2);
   // FDJ : contrôle clôturé, écart négatif sans cause => coupe ; non clôturé => ignoré
   const sh = (id, date, quart) => ({ id, site: 'S', date, quart, employee_id: null });
-  const fd = (id, ecart, motif, cloture) => ({ id: 'c' + id, ecart, ecart_origine: ecart, motif_ecart: motif || null, resultat_controle: cloture ? 'ok' : null });
+  // RQ-S1a : verdict officiel lu tel quel (conforme / avec_ecart / a_regulariser) ; valide_le posé = contrôle clôturé
+  const fd = (id, ecart, verdict, cloture) => ({ id: 'c' + id, ecart, resultat_controle: cloture ? verdict : null, valide_le: cloture ? '2026-11-27T10:00:00Z' : null });
   const mk = (list) => ({ shifts: list.map(x => Object.assign(sh(x[0], x[1], 'matin'), { fdj_cash_controls: x[2] })), ctrls: list.map(x => Object.assign({ shift_id: x[0] }, x[2])) });
-  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, null, true)], ['f2', '2026-11-26', fd('2', 0, null, true)]]));
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, 'a_regulariser', true)], ['f2', '2026-11-26', fd('2', 0, 'conforme', true)]]));
   assert('FDJ manque clôturé non expliqué : série coupée (0)', s && s.fdj.matin === 0);
-  s = await serie([], mk([['f1', '2026-11-27', fd('1', 20, null, true)], ['f2', '2026-11-26', fd('2', -20, 'erreur_caisse', true)]]));
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', 20, 'a_regulariser', true)], ['f2', '2026-11-26', fd('2', -20, 'avec_ecart', true)]]));
   assert('FDJ excédent / manque expliqué : série continue (2)', s && s.fdj.matin === 2);
-  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, null, false)], ['f2', '2026-11-26', fd('2', 0, null, true)]]));
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, 'a_regulariser', false)], ['f2', '2026-11-26', fd('2', 0, 'conforme', true)]]));
   assert('FDJ contrôle non clôturé : ignoré (1)', s && s.fdj.matin === 1);
   const bad = faux({ audits_caisse: [] }); const D0 = global.NexusEcartsDonnees; global.NexusEcartsDonnees = undefined;
   assert('moteur Écarts indisponible : null', (await D.chargerSeriesConformite(bad, 'S')) === null);

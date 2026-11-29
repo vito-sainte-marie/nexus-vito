@@ -258,23 +258,38 @@
     return lignes;
   }
 
-  // Résolution manuelle (manager, gérant) d'un signal — jamais une
-  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
-  // statut, note et historique changent (niveau, mesure, preuve intacts).
-  async function resoudreSignal(client, siteId, cleSignal, note) {
-    // Aucun motif par défaut : une résolution sans note est refusée ici et
-    // côté serveur.
-    if (!note || !String(note).trim()) return null;
+  // Depuis RQ-S1a, le serveur ne ferme un signal que s'il peut le prouver :
+  // aujourd'hui seulement le domaine FDJ (10 contrôles conformes consécutifs
+  // + régularisation). Les autres domaines sont refusés par conception.
+  const DOMAINES_FERMETURE_VERIFIABLE = ['fdj'];
+  const LIBELLE_FERMETURE_NON_VERIFIABLE =
+    'La fermeture de ce domaine n\u2019est pas encore vérifiable : le signal reste à surveiller.';
+  function fermetureVerifiable(signal) {
+    return !!signal && DOMAINES_FERMETURE_VERIFIABLE.indexOf(signal.domaine) !== -1;
+  }
+
+  // Variante qui ne perd pas la raison : { signal, refus }. `refus.message`
+  // est le motif lisible renvoyé par le serveur (55000/22023), à afficher tel
+  // quel ; `refus.code` vaut '42501' pour un défaut de droit ou de site.
+  async function resoudreSignalDetail(client, siteId, cleSignal, note) {
+    if (!note || !String(note).trim()) return { signal: null, refus: { code: '22023', message: 'Le motif est obligatoire.' } };
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
-    if (!existant) return null;
-    // Le serveur refuse « résolu » sans condition de fermeture prouvée (preuve.fermeture.ferme).
+    if (!existant) return { signal: null, refus: { code: null, message: 'Signal introuvable.' } };
     const { data, error } = await client.rpc('risque_traiter',
       { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
     if (error) {
-      if (error.code !== '42501') console.error('Résolution signal de risque:', error);
-      return null;
+      if (error.code !== '42501' && error.code !== '55000') console.error('Résolution signal de risque:', error);
+      return { signal: null, refus: { code: error.code || null, message: String(error.message || '').replace(/^risque_traiter\s*:\s*/, '') } };
     }
-    return data;
+    return { signal: data, refus: null };
+  }
+
+  // Résolution manuelle (manager, gérant) d'un signal — jamais une
+  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
+  // statut, note et historique changent (niveau, mesure, preuve intacts).
+  // Retourne le signal, ou null ; pour la raison du refus : resoudreSignalDetail.
+  async function resoudreSignal(client, siteId, cleSignal, note) {
+    return (await resoudreSignalDetail(client, siteId, cleSignal, note)).signal;
   }
 
   // ------------------------------------------------------------
@@ -483,6 +498,25 @@
     const c = Math.round(Number(l.ecartFinal) * 100);
     return isFinite(c) && c < 0 && STATUTS_MANQUE_NON_JUSTIFIE.indexOf(l.statut) !== -1;
   }
+  // Série FDJ — MÊME définition que le serveur (risque_traiter, RQ-S1a) :
+  // verdict officiel `resultat_controle` lu tel quel. `conforme` et
+  // `avec_ecart` sont conformes ; un excédent n'est pas un manque ;
+  // `a_regulariser` portant un manque (ecart < 0) est non conforme, même
+  // soldé ensuite. `a_revoir`, `non_comparable`, vide, non validé : ignorés.
+  // Un jour est non conforme si un de ses contrôles l'est.
+  function controleFdjConforme(c) {
+    return !(c.resultat_controle === 'a_regulariser' && Math.round(Number(c.ecart || 0) * 100) < 0);
+  }
+  function serieFdjConforme(controles) {
+    const EN_COMPTE = ['conforme', 'avec_ecart', 'a_regulariser'];
+    const jours = {};
+    (controles || []).forEach(c => {
+      if (!c || !c.date || !c.valide_le || EN_COMPTE.indexOf(c.resultat_controle) === -1) return;
+      const j = String(c.date).slice(0, 10);
+      jours[j] = (jours[j] !== false) && controleFdjConforme(c);
+    });
+    return compterConformesConsecutifs(Object.keys(jours).map(j => ({ date: j, conforme: jours[j] })));
+  }
   async function chargerSeriesConformite(client, siteId) {
     const ED = global.NexusEcartsDonnees;
     if (!ED || typeof ED.chargerEcartsConsolides !== 'function') return null;
@@ -494,11 +528,11 @@
       if (!jour) return null;
       const lignes = await ED.chargerEcartsConsolides(client, siteId, { dateDebut: depuis, dateFin: jour });
       if (!Array.isArray(lignes)) return null;
-      const nonConformeCaisse = {}, nonConformeFdj = {};
+      const nonConformeCaisse = {};
       lignes.forEach(l => {
         if (!l || !l.date || !l.quart || !estManqueNonJustifie(l)) return;
         const cle = `${String(l.date).slice(0, 10)}|${l.quart}`;
-        (l.activite === 'fdj' ? nonConformeFdj : nonConformeCaisse)[cle] = true;
+        if (l.activite !== 'fdj') nonConformeCaisse[cle] = true;
       });
       const { data: audits, error: e0 } = await client.from('audits_caisse')
         .select('id, date, quart, valide_le').eq('site', siteId).gte('date', depuis);
@@ -517,15 +551,15 @@
       (shifts || []).forEach(s => { infoShift[s.id] = s; });
       const ids = Object.keys(infoShift);
       if (ids.length) {
-        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls').select('shift_id, resultat_controle').in('shift_id', ids);
+        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls')
+          .select('shift_id, resultat_controle, ecart, valide_le').in('shift_id', ids);
         if (e2) return null;
         const parQf = {};
         (ctrls || []).forEach(c => {
-          const sh = infoShift[c.shift_id]; if (!sh || !c.resultat_controle) return; // contrôle non clôturé : ignoré
-          const cle = `${String(sh.date).slice(0, 10)}|${sh.quart}`;
-          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, conforme: !nonConformeFdj[cle] });
+          const sh = infoShift[c.shift_id]; if (!sh) return;
+          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, resultat_controle: c.resultat_controle, ecart: c.ecart, valide_le: c.valide_le });
         });
-        Object.keys(parQf).forEach(q => { out.fdj[q] = compterConformesConsecutifs(parQf[q]); });
+        Object.keys(parQf).forEach(q => { out.fdj[q] = serieFdjConforme(parQf[q]); });
       }
     } catch (e) { console.error('Séries de conformité (risque):', e); return null; }
     return out;
@@ -1017,6 +1051,7 @@
 
   global.NexusRisquesDonnees = {
     chargerSignalExistant, chargerSignauxSite, enregistrerObservation, resoudreSignal,
+    resoudreSignalDetail, fermetureVerifiable, serieFdjConforme, LIBELLE_FERMETURE_NON_VERIFIABLE,
     chargerSignauxExistantsParCles, construireLigneSignal, enregistrerObservationsEnLot,
     chargerAgregationCaisseQuart, chargerAgregationCaisseTousQuarts,
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,

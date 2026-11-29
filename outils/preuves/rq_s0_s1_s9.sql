@@ -50,20 +50,20 @@ select pg_temp.essai(:'MGR','Sx manager insert direct','ERR 42501',
 select pg_temp.essai(:'MGR','Sy manager update direct niveau','ERR 42501',
  $q$update nexus_risk_signals set niveau='risque_avere' where site_id='nexus-station-test'$q$);
 
--- S5 : manager traite avec motif ; seuls statut/note/historique changent
+-- S5 : depuis RQ-S1a, le domaine caisse n'est pas vérifiable par le serveur : refus 55000,
+-- le signal reste intact (la fermeture FDJ est prouvée par rq_s1a_fermeture_fdj.sql)
 create temp table avant as select * from nexus_risk_signals where cle_signal='caisse:quart:RQS0-vito';
-select pg_temp.essai(:'MGR_VITO','S5 manager traite avec motif','OK',
+select pg_temp.essai(:'MGR_VITO','S5 manager traite un signal caisse : refus (domaine non vérifiable)','ERR 55000',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS0-vito'),'resoudre','Régularisé en recette')$q$);
 select pg_temp.essai(:'MGR_VITO','S6 manager traite sans motif','ERR 22023',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS0-vito'),'resoudre','  ')$q$);
 select pg_temp.essai(:'MGR_VITO','S7 manager modifie niveau en direct','ERR 42501',
  $q$update nexus_risk_signals set niveau='risque_avere' where cle_signal='caisse:quart:RQS0-vito'$q$);
 insert into res
-select 'S5b seuls statut/note/historique changent','true',
+select 'S5b le refus ne change rien (statut, note, historique)','true',
  (a.niveau=n.niveau and a.niveau_confiance is not distinct from n.niveau_confiance and a.preuve=n.preuve
-  and a.impact_mesure_eur is not distinct from n.impact_mesure_eur and n.statut='resolu'
-  and n.resolu_note='Régularisé en recette' and jsonb_array_length(n.historique_transitions)=1
-  and n.historique_transitions->0->>'auteur' = :'MGR_VITO')::text
+  and a.impact_mesure_eur is not distinct from n.impact_mesure_eur and n.statut='surveille'
+  and n.resolu_note is null and jsonb_array_length(n.historique_transitions)=0)::text
 from avant a join nexus_risk_signals n on n.id=a.id;
 
 -- S8 : cloisonnement par site
@@ -121,9 +121,9 @@ insert into res select 'R1 lot mixte : 1 écrit, 2 rejetés avec raison','1/2/tr
   and r->'rejetes'->0->>'raison' is not null)::text from mixte;
 select pg_temp.essai(:'MGR','R2 résolution sans motif refusée','ERR 22023',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS0-ok'),'resoudre','  ')$q$);
-select pg_temp.essai(:'MGR','R3 résolution avec motif','OK',
+select pg_temp.essai(:'MGR','R3 résolution d un signal caisse : refus (domaine non vérifiable)','ERR 55000',
  $q$select risque_traiter((select id from nexus_risk_signals where cle_signal='caisse:quart:RQS0-ok'),'resoudre','Recompte conforme')$q$);
-select pg_temp.essai(:'MGR','R4 ré-observation d un résolu : rouvert, une seule ligne','OK',
+select pg_temp.essai(:'MGR','R4 ré-observation d un signal resté à surveiller : une seule ligne','OK',
  $q$select risque_enregistrer_observations('nexus-station-test','[{"domaine":"caisse","type_signal":"ecart_caisse_recurrent","cle_signal":"caisse:quart:RQS0-ok","niveau":"signal_faible","niveau_confiance":"B"}]'::jsonb)$q$);
 insert into res select 'R4b une seule ligne, statut surveille','1/surveille',
  count(*)||'/'||max(statut) from nexus_risk_signals where cle_signal='caisse:quart:RQS0-ok';
