@@ -1,0 +1,162 @@
+/* NEXUS Reveal (V0), le mouvement qui révèle une donnée sans jamais la retarder.
+   Trois outils : Count (compteur), Motion (apparition d'une section, barres), Transition (ancienne valeur vers la nouvelle).
+   Déclenché par l'événement nsk-ready de nexus-skeleton.js. Une seule boucle requestAnimationFrame, 24 compteurs au plus,
+   opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
+   part de 90 % de la valeur et ne dure jamais plus de 600 ms. Une section arrivée après 2 s apparaît en fondu seul.
+   Balisage : <span data-count="1234.5" data-dec="1"></span> (le texte du marqueur est la valeur finale, sans unité). */
+(function (root) {
+  'use strict';
+  var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24 };
+  var doc = typeof document !== 'undefined' ? document : null;
+
+  /* Les durées viennent des jetons --m-* quand la page les porte ; les valeurs ci-dessus ne sont que le repli de test. */
+  function jeton(nom, defaut) {
+    try {
+      var v = root.getComputedStyle(doc.documentElement).getPropertyValue(nom).trim();
+      var n = parseFloat(v); return isNaN(n) ? defaut : (/ms$/.test(v) ? n : /s$/.test(v) ? n * 1000 : n);
+    } catch (e) { return defaut; }
+  }
+  function lire() {
+    if (!doc) return;
+    D.REVEAL = jeton('--m-d-reveal', D.REVEAL); D.FADE = jeton('--m-d-fade', D.FADE); D.TARD = jeton('--m-tard', D.TARD);
+    D.STAGGER = jeton('--m-stagger', D.STAGGER); D.STAGGER_MAX = jeton('--m-stagger-max', D.STAGGER_MAX);
+  }
+
+  function reduit() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function cache() { return !!(doc && doc.hidden); }
+  function maintenant() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
+  /* Depuis le début de la navigation : au-delà de --m-tard, on ne compte plus et on n'anime plus de barre. */
+  function tardif() { return maintenant() > D.TARD; }
+
+  var nf = {};
+  function format(v, dec) {
+    dec = dec || 0;
+    if (!nf[dec]) nf[dec] = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return nf[dec].format(v);
+  }
+  function depart(finale) { return finale * D.DEPART; }
+  function ease(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return 1 - Math.pow(1 - t, 3); }
+  function valeur(de, a, t) { return de + (a - de) * ease(t); }
+
+  /* ---- boucle unique ---- */
+  var actifs = [], raf = null;
+  function boucle(ts) {
+    raf = null;
+    for (var i = actifs.length - 1; i >= 0; i--) {
+      var c = actifs[i];
+      if (c.t0 == null) c.t0 = ts;
+      var t = (ts - c.t0 - c.delai) / c.duree;
+      if (t < 0) continue;
+      if (t >= 1) { ecrire(c.el, c.a, c.dec); actifs.splice(i, 1); } else ecrire(c.el, valeur(c.de, c.a, t), c.dec);
+    }
+    if (actifs.length) raf = root.requestAnimationFrame(boucle);
+  }
+  function ecrire(el, v, dec) { var s = el._mVis || el; s.textContent = format(v, dec); el._mVal = v; }
+  function demarrer() { if (!raf && actifs.length && root.requestAnimationFrame) raf = root.requestAnimationFrame(boucle); }
+
+  /* ---- Count ---- */
+  function prepare(el) {
+    if (el._mPret) return el;
+    var dec = parseInt(el.getAttribute('data-dec') || '0', 10), fin = parseFloat(el.getAttribute('data-count'));
+    if (isNaN(fin)) return null;
+    el._mDec = dec; el._mFin = fin; el._mPret = true;
+    /* Le chiffre officiel reste lisible par les lecteurs d'écran ; la partie animée est masquée. */
+    var sr = doc.createElement('span'); sr.className = 'm-sr'; sr.textContent = format(fin, dec);
+    var vis = doc.createElement('span'); vis.setAttribute('aria-hidden', 'true'); vis.className = 'm-count';
+    el.textContent = ''; el.appendChild(sr); el.appendChild(vis); el._mVis = vis; el._mSr = sr;
+    vis.textContent = format(fin, dec);
+    /* Largeur réservée sur le chiffre final : le compteur ne déplace rien. */
+    var w = vis.offsetWidth; if (w) vis.style.minWidth = w + 'px';
+    return el;
+  }
+
+  function fixer(el, fin) { // valeur finale immédiate
+    var p = prepare(el); if (!p) return;
+    actifs = actifs.filter(function (c) { return c.el !== el; });
+    el._mFin = fin; el._mSr.textContent = format(fin, el._mDec); ecrire(el, fin, el._mDec);
+  }
+
+  function compter(el, de, a, opt) {
+    opt = opt || {};
+    var p = prepare(el); if (!p) return;
+    var dec = el._mDec;
+    el._mFin = a; el._mSr.textContent = format(a, dec);
+    if (reduit() || cache() || actifs.length >= D.MAX || de === a) { fixer(el, a); return; }
+    actifs = actifs.filter(function (c) { return c.el !== el; });
+    var duree = Math.min(D.REVEAL, opt.duree || D.REVEAL);
+    ecrire(el, de, dec);
+    actifs.push({ el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: null });
+    demarrer();
+  }
+
+  var Count = {
+    /* révélation : de 90 % vers la valeur officielle */
+    reveler: function (el, opt) { var p = prepare(el); if (p) compter(el, depart(el._mFin), el._mFin, opt); },
+    fixer: function (el) { var p = prepare(el); if (p) fixer(el, el._mFin); },
+    format: format, depart: depart, ease: ease, valeur: valeur
+  };
+
+  /* ---- Transition : actualisation, de l'ancienne valeur vers la nouvelle ---- */
+  var Transition = {
+    vers: function (el, nouvelle) {
+      var p = prepare(el); if (!p) return;
+      var ancienne = typeof el._mVal === 'number' ? el._mVal : el._mFin;
+      compter(el, ancienne, nouvelle, { duree: D.FADE });
+    }
+  };
+
+  /* ---- Motion : une révélation par section et par affichage, seulement quand elle est visible ---- */
+  var io = null;
+  function observeur() {
+    if (io || !root.IntersectionObserver) return io;
+    io = new root.IntersectionObserver(function (entrees) {
+      entrees.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); jouer(e.target); } });
+    }, { threshold: 0.15 });
+    return io;
+  }
+
+  function jouer(sec) {
+    var tard = sec._mTard;
+    var n = 0;
+    [].forEach.call(sec.querySelectorAll('[data-count]'), function (el) {
+      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
+      if (tard || reduit() || cache()) Count.fixer(el); else Count.reveler(el, { delai: delai });
+    });
+    if (!tard && !reduit() && !cache()) {
+      var k = 0;
+      [].forEach.call(sec.querySelectorAll('[data-bar]'), function (b) {
+        b.style.setProperty('--d', Math.min(k++ * D.STAGGER, D.STAGGER_MAX) + 'ms');
+        b.classList.add(b.getAttribute('data-bar') === 'x' ? 'm-grow-x' : 'm-grow');
+      });
+    }
+  }
+
+  var Motion = {
+    section: function (sec) {
+      if (!sec || sec._mJoue) return; // une fois par affichage
+      sec._mJoue = true;
+      sec._mTard = tardif();
+      sec.classList.toggle('m-tardif', sec._mTard);
+      // le chiffre officiel est posé tout de suite ; la révélation ne vient qu'une fois la section visible
+      [].forEach.call(sec.querySelectorAll('[data-count]'), function (el) { prepare(el); });
+      var o = observeur();
+      if (!o || cache() || sec._mTard || reduit()) jouer(sec); else o.observe(sec);
+    },
+    /* une actualisation ne rejoue pas la révélation : seules les valeurs qui changent bougent */
+    actualiser: function (sec, valeurs) {
+      [].forEach.call(sec.querySelectorAll('[data-count]'), function (el, i) {
+        if (valeurs && valeurs[i] != null) Transition.vers(el, valeurs[i]);
+      });
+    }
+  };
+
+  function surPret(e) { var s = (e.detail && e.detail.section) || e.target; Motion.section(s); }
+  function init() {
+    if (!doc || init._fait) return; init._fait = true; lire();
+    doc.addEventListener('nsk-ready', surPret);
+  }
+  if (doc) { if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init(); }
+
+  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format, tardif: tardif };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.NexusReveal;
+})(typeof window !== 'undefined' ? window : globalThis);
