@@ -406,7 +406,7 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="nexus-conseiller.js?v=20261128-0900"></script>
 <script src="nexus-marge.js"></script>
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
-<script src="nexus-produits-mesure.js?v=20261128-2100"></script>
+<script src="nexus-produits-mesure.js?v=20261128mpc2"></script>
 <script src="nexus-campagne-outils.js?v=20261116-1"></script>
 <script src="nexus-campagne-ventes.js?v=20261114-1900"></script>
 <script src="nexus-produits-vues.js?v=20261116-1"></script>
@@ -2240,7 +2240,7 @@ nexusRequireAuth().then(async employee => {
     z.innerHTML = `<section class="card sa-perf" aria-label="Performance commerciale">
       <h2 class="sa-titre">Performance commerciale</h2>
       ${per ? `<div class="sa-ligne">Période : ${esc(per)}</div>` : ''}
-      <div class="sa-inds">${ind('CA commercial HT', fmtE(I.ca), 'opérations de caisse exclues')}${ind('Marge générée HT', fmtE(I.marge), 'estimée au PMP Decenium HT')}${ind('Références vendues', String(I.refs))}${ind('CA moyen par jour', I.parJour === null ? 'n.d.' : fmtE(I.parJour), `sur ${I.jours} jour${I.jours > 1 ? 's' : ''}`)}</div>
+      <div class="sa-inds">${ind('CA commercial HT', fmtE(I.ca), 'opérations de caisse et démarques exclues')}${ind('Marge générée HT', fmtE(I.marge), 'estimée au PMP Decenium HT')}${ind('Références vendues', String(I.refs))}${ind('CA moyen par jour', I.parJour === null ? 'n.d.' : fmtE(I.parJour), `sur ${I.jours} jour${I.jours > 1 ? 's' : ''}`)}</div>
     </section>
     <div class="carte conseiller"> <img class="conseiller-avatar" src="assets/avatar/nexus-avatar-128.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w, assets/avatar/nexus-avatar-256.png 256w" sizes="80px" alt="Conseiller NEXUS"> <div class="conseiller-corps"> <div class="conseiller-titre">Conseiller NEXUS</div> <p id="conseillerAccueil">Recherchez un produit par son nom ou son code-barres.</p> </div> </div>
     ${L.length ? `<section class="card sa-vigilance" aria-label="Points de vigilance"><h2 class="sa-titre">Points de vigilance</h2><div class="sa-vigs">${L.map(carteV).join('')}</div></section>` : ''}

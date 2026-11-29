@@ -448,6 +448,8 @@
   // est signalée à qualifier, jamais exclue en silence.
   function margeDirectrice(rows, natures, opts) {
     const liste = rows || [];
+    // MP-C2 : natures === null = lecture des déclarations en échec : non calculable, pas de calcul partiel.
+    if (natures === null) return { etat: 'non_calculable', libelle: 'non calculable', ca_commercial: 0, marge: null, taux: null, lignes_commerciales: 0, declarations_indisponibles: true };
     const nat = actives(natures || [], 'declare_le');
     const idx = indexerParNom(liste);
     let ca = 0, caAvecMarge = 0, marge = 0, nbMarge = 0, sansMarge = 0, nbCommerciales = 0;
@@ -519,12 +521,13 @@
   }
 
   // R3 : lecture commune des déclarations de nature d'un site (Accueil, Brief, Radar-Manager, Indice).
-  // Table absente ou refusée = liste vide : la marge reste calculée sur les seules règles NEXUS.
+  // MP-C2 : une lecture en erreur renvoie null (et non []) : la marge est alors « non calculable », jamais un calcul partiel
+  // sans les déclarations. Une table lue sans ligne reste [] (aucune déclaration).
   async function chargerNatures(client, site) {
     try {
       const r = await client.from('produits_nature_reference').select('*').eq('site', site);
-      return r && !r.error && Array.isArray(r.data) ? r.data : [];
-    } catch (e) { return []; }
+      return r && !r.error && Array.isArray(r.data) ? r.data : null;
+    } catch (e) { return null; }
   }
 
   global.NexusProduitsMesure = { chargerNatures, NATURES, MOTIFS_JUSTIFICATION, etatTva, actives, trouverDeclaration, QUALIFICATIONS, RAISONS_NON_COMPARABLE, mesurer, classer, normaliserNom, indexerParNom, natureDe, horsCommerce, margeDirectrice, coutDemarque, comparaisonDisponible, articleCaisseHorsCatalogue, libelleDateDemarque, ARTICLES_CAISSE_HORS_CATALOGUE, jours, phrase, explication };

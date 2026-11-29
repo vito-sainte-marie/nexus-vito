@@ -43,14 +43,15 @@
   // puis facteurs (NexusIndice) et candidats (NexusConseiller) propres à
   // l'accueil.
   async function calculerCandidatsHome(client, siteId, role) {
-    const rowsBrut = await global.NexusConseillerDonnees.chargerProduitsBrut(client, siteId);
+    const lignes = await global.NexusConseillerDonnees.chargerProduitsLignes(client, siteId);
+    const rowsBrut = lignes.sansAppel;
     if (!rowsBrut.length) { console.error('Chargement products (accueil) : aucune ligne exploitable.'); return { candidats: [], facteurs: null, cibleRes: null }; }
     // Fuseau du site : fraîcheur de la paire mesurée dans le jour de la station.
     const fuseau = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(siteId) : null;
     // A4-1 : hors Produits la marge n'est pas évaluée (une seule voix, le moteur de Produits). Aucune lecture réseau ici.
     const cibleRes = global.NexusCibleMarge.nonEvalue();
     const natures = global.NexusProduitsMesure && global.NexusProduitsMesure.chargerNatures ? await global.NexusProduitsMesure.chargerNatures(client, siteId) : [];
-    const facteurs = global.NexusIndice.calculerFacteurs(rowsBrut, { fuseau, natures, cibleMarge: global.NexusCibleMarge.cibleNotante(cibleRes) });
+    const facteurs = global.NexusIndice.calculerFacteurs(lignes.toutes, { fuseau, natures, cibleMarge: global.NexusCibleMarge.cibleNotante(cibleRes) });
     const candidats = global.NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau }).map(global.NexusConseiller.normaliserProduit);
     return { candidats, facteurs, cibleRes };
   }

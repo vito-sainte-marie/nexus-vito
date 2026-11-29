@@ -1565,14 +1565,13 @@
   // caisse et démarques, déclarations de nature du site), plus de filtre propre qui retirait en silence les lignes négatives.
   // Sans le moteur de mesure : « absent », jamais une marge recalculée à part. opts : { mesure, natures }.
   function resumerMargeImport(productsRows, articlesAppel, analyserPeriodes, opts) {
-    const appel = new Set(articlesAppel || []);
-    const brut = (productsRows || []).filter(r => !appel.has(r.article));
-    const { periodeAffichage, rowsAffichage } = analyserPeriodes(brut);
+    // MP-C2 : la marge de la station couvre toutes les lignes commerciales, produits d'appel compris (articlesAppel n'est plus utilisé).
+    const { periodeAffichage, rowsAffichage } = analyserPeriodes(productsRows || []);
     if (!periodeAffichage) return { etat: 'absent', ca: 0, marge: 0, taux: null, debut: null, fin: null, nbArticles: 0 };
     const M = (opts && opts.mesure) || (typeof globalThis !== 'undefined' ? globalThis.NexusProduitsMesure : null);
     const vide = { etat: 'absent', ca: 0, marge: 0, taux: null, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: 0 };
     if (!M || !M.margeDirectrice) return vide;
-    const d = M.margeDirectrice(rowsAffichage, (opts && opts.natures) || []);
+    const d = M.margeDirectrice(rowsAffichage, opts && opts.natures === null ? null : ((opts && opts.natures) || []));
     if (d.etat !== 'calculable' || !(d.ca_commercial > 0)) return vide;
     return { etat: 'ok', ca: d.ca_commercial, marge: d.marge, taux: d.taux, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: d.lignes_commerciales };
   }
