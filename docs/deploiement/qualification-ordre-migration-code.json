@@ -2498,8 +2498,8 @@
         "identite_constatee": "Test, apres application de 20261129160000 ; Production non mesuree : pas de GO",
         "lecture_seule": false,
         "moteur": "PostgreSQL (catalogue Test)",
-        "verdict": "outils/preuves/import_cadence.sql : 45 PASS sur Test, transaction annulee.",
-        "blob_migration": "b9cb3b269ba61aab816a73aa6358cea5e5ef3d3d",
+        "verdict": "outils/preuves/import_cadence.sql : 45 PASS sur Test, transaction annulee. Fonction Test relue le 29/11 : regle C8 (a_faire seulement si l echeance precedente est couverte) presente, identique au fichier.",
+        "blob_migration": "711007268952bdcd2559bef8a77530020b051bca",
         "blob_provenance": "git hash-object supabase/migrations/20261129160000_import_cadence.sql (branche claude/import-cadence)"
       },
       "trace": "#409, IMPORT-CADENCE."
