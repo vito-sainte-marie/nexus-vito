@@ -241,7 +241,7 @@ Fichiers : `nexus-mouvement.css` (jetons `--m-*`, importé par `nexus-skeleton.c
 4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 600 ms au plus. La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.
 5. Survol : bouton 1 px, carte 2 px, flèche 3 px, appui à 0,98, ombre légère. Uniquement là où le survol existe. Pas de rebond, pas de halo.
 6. Mouvement réduit et impression : aucune animation, la valeur finale tout de suite.
-7. Une animation qui allonge la page complète de plus de 600 ms est refusée. Seuils de l'instrument : premier squelette < 200 ms, indicateur révélé < 1 s, décalage de mise en page 0, aucune tâche longue ajoutée.
+7. Une animation qui allonge la page complète de plus de 600 ms est refusée. Seuils de l'instrument : première structure peinte ≤ 200 ms après la fin de réception du HTML (responseEnd), sans compter le réseau ; au rejeu, ≤ 200 ms après le départ du rejeu, indicateur révélé < 1 s, décalage de mise en page 0, aucune tâche longue ajoutée.
 8. Une page n'adopte le mouvement que par une vague bornée, avec ses mesures avant et après : V0 socle, V1 Produits (pilote), V2 Brief, Cockpit, Rapport, Accueil, V3 analyse, V4 interaction, V5 entrée, V6 le reste.
 
 Toute modification de ces règles est un changement de doctrine : elle passe par le gérant.

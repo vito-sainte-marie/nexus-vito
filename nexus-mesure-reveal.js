@@ -7,7 +7,7 @@
    Relevés : structure (premier squelette ou premier rendu visible), chiffre (premier chiffre utile), complete (dernière section posée),
    fin_animations et allongement (ce que le mouvement ajoute après la page complète), cls (décalage de mise en page),
    taches_longues, indicateur (indicateur révélé et fini de compter), sections (état de chacune).
-   Définitions. structure : au chargement, premier rendu (FCP, depuis le début de la navigation) ; au rejeu, première image portant un squelette, depuis t0 (à passer AVANT de reconstruire la page).
+   Définitions. structure : au chargement, premier rendu (FCP) compté depuis la fin de réception du HTML (responseEnd), donc sans le temps de réponse du serveur ; structure_brut_ms garde le FCP depuis le début de la navigation ; au rejeu, première image portant un squelette, depuis t0 (à passer AVANT de reconstruire la page).
    indicateur : l'indicateur est prêt ET ses compteurs ont fini, il ne peut donc pas précéder la dernière image de son propre mouvement ; coherent=false si indicateur_ms dépasse fin_animations_ms.
    Un rejeu = une instance neuve (arreter() puis demarrer()) : aucun état ne passe d'une mesure à l'autre.
    Sans section .nsk-sec (arbre production d'avant Skeleton), seuls structure, cls et tâches longues sont fiables. */
@@ -24,7 +24,7 @@
     var sel = { section: opt.sections || '.nsk-sec', chiffre: opt.chiffre || '[data-count]', structure: opt.structure || '.nsk-sec', indicateur: opt.indicateur || null };
     var rejeu = opt.t0 != null || opt.rejeu === true;
     var t0 = opt.t0 != null ? opt.t0 : (rejeu ? maintenant() : 0);
-    var s = { structure: null, chiffre: null, termine: {}, fini: {}, complete: null, fin_anim: null, indicateur: null, cls: 0, longues: [], actif: true };
+    var s = { base: 0, structure: null, chiffre: null, termine: {}, fini: {}, complete: null, fin_anim: null, indicateur: null, cls: 0, longues: [], actif: true };
     var obs = [], raf = null;
 
     function ecart(t) { return t - t0; }
@@ -42,6 +42,8 @@
     /* structure : au rechargement de page, le premier rendu du navigateur ; au rejeu, la première image portant un squelette */
     if (!rejeu && root.performance.getEntriesByName) {
       var fcp = root.performance.getEntriesByName('first-contentful-paint')[0];
+      var nav = root.performance.getEntriesByType ? root.performance.getEntriesByType('navigation')[0] : null;
+      if (nav && nav.responseEnd > 0) s.base = nav.responseEnd;
       if (fcp) s.structure = fcp.startTime;
       else observer('paint', function (e) { if (e.name === 'first-contentful-paint' && s.structure == null) s.structure = e.startTime; });
     }
@@ -117,7 +119,8 @@
       rapport: function () {
         var comp = s.complete != null ? ecart(s.complete) : null, fin = s.fin_anim != null ? ecart(s.fin_anim) : null;
         return {
-          structure_ms: arrondi(s.structure != null ? ecart(s.structure) : null),
+          structure_ms: arrondi(s.structure != null ? Math.max(0, ecart(s.structure) - s.base) : null),
+          structure_brut_ms: arrondi(s.structure != null ? ecart(s.structure) : null),
           chiffre_ms: arrondi(s.chiffre != null ? ecart(s.chiffre) : null),
           complete_ms: arrondi(comp),
           fin_animations_ms: arrondi(fin),

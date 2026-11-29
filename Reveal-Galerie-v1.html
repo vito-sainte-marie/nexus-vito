@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS Reveal, galerie V0</title>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0200">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0200">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
 <style>
 /* Jetons Tempo (même vocabulaire que les pages NEXUS) */
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
@@ -113,7 +113,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 
     <h3 style="margin-top:14px">Mesures en direct</h3>
     <div class="mesures" id="mesures" aria-live="off"></div>
-    <p class="hint" id="m-note">Les mesures se calculent au fil du chargement. Seuils : structure visible sous 200 ms, indicateur sous 1 s, allongement sous 600 ms, décalage 0, aucune tâche longue ajoutée.</p>
+    <p class="hint" id="m-note">Les mesures se calculent au fil du chargement. Seuils : structure visible sous 200 ms après la fin de réception du HTML, indicateur sous 1 s, allongement sous 600 ms, décalage 0, aucune tâche longue ajoutée.</p>
   </section>
 
   <section class="scene" aria-labelledby="s2t">
@@ -174,9 +174,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   </section>
 </div>
 
-<script src="nexus-skeleton.js?v=20261130-0200"></script>
-<script src="nexus-reveal.js?v=20261130-0200"></script>
-<script src="nexus-mesure-reveal.js?v=20261130-0200"></script>
+<script src="nexus-skeleton.js?v=20261130-0300"></script>
+<script src="nexus-reveal.js?v=20261130-0300"></script>
+<script src="nexus-mesure-reveal.js?v=20261130-0300"></script>
 <script>
 (function () {
   'use strict';
