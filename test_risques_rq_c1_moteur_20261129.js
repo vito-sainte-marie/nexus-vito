@@ -78,5 +78,10 @@ assert('M18 amélioration / aggravation / conforme',
   R.determinerEtatObservation({ qualification: { niveau: 'exposition' }, niveauPrecedent: 'risque_avere' }) === 'amelioration' &&
   R.determinerEtatObservation({ qualification: { niveau: 'risque_avere' }, niveauPrecedent: 'exposition' }) === 'aggravation' &&
   R.determinerEtatObservation({ qualification: { niveau: 'anomalie' }, observeConforme: true }) === 'normale_observee');
+// M19 libellé d'affichage unique du statut : `non_evalue` se montre « À réévaluer »
+assert('M19 non_evalue s\'affiche « À réévaluer » (clé inchangée)', R.LABEL_STATUT_RISQUE.non_evalue === 'À réévaluer' && R.STATUTS_RISQUE.indexOf('non_evalue') >= 0);
+assert('M19 chaque statut a un libellé, aucun n\'est vide ni « non évalué »',
+  R.STATUTS_RISQUE.every((k) => typeof R.LABEL_STATUT_RISQUE[k] === 'string' && R.LABEL_STATUT_RISQUE[k] && !/non[ _]?évalué/i.test(R.LABEL_STATUT_RISQUE[k])) &&
+  Object.keys(R.LABEL_STATUT_RISQUE).length === R.STATUTS_RISQUE.length);
 console.log(`\n${ok}/${total} assertions passées.`);
 process.exit(ok === total ? 0 : 1);
