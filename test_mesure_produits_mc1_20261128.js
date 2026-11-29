@@ -215,7 +215,7 @@ t('R3 : chargerNatures filtre par site et tolère un refus ou une table absente'
   assert.strictEqual(vu.join('|'), 'produits_nature_reference|site|vito');
   assert.strictEqual(r.length, 1);
   const ko = { from: () => ({ select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'refus' } }) }) }) };
-  assert.strictEqual((await PM.chargerNatures(ko, 'vito')).length, 0);
+  assert.strictEqual(await PM.chargerNatures(ko, 'vito'), null); // MP-C2 : erreur = null (non calculable), pas []
 });
 t('R3 : sans le moteur de mesure, l\'Indice est non calculable (null), jamais une somme brute', () => {
   const sb2 = { console }; sb2.window = sb2; sb2.globalThis = sb2; vm.createContext(sb2);

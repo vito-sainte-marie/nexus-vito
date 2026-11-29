@@ -88,15 +88,20 @@
   // (construirePlansAction) et App (nexus-app-donnees.js::calculerCandidatsHome),
   // qui faisaient jusqu'ici chacun leur propre copie de ce même
   // Promise.all + filtre.
-  async function chargerProduitsBrut(client, siteId) {
+  // MP-C2 : chargerProduitsLignes renvoie, pour UNE seule lecture réseau, { toutes, sansAppel }.
+  // `toutes` = marge de la station (tout le commerce, produits d'appel compris) ; `sansAppel` = recommandations du Conseiller.
+  async function chargerProduitsLignes(client, siteId) {
     const [{ data, error }, produitsAppel] = await Promise.all([
       fetchAllRowsParallele(() => client.from('products')
         .select('categorie, article, ca, marge, quantite, periode_debut, periode_fin')
         .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })),
       chargerProduitsAppel(client, siteId),
     ]);
-    if (error || !data) { console.error('Chargement products:', error); return []; }
-    return data.filter(r => !produitsAppel.has(r.article));
+    if (error || !data) { console.error('Chargement products:', error); return { toutes: [], sansAppel: [] }; }
+    return { toutes: data, sansAppel: data.filter(r => !produitsAppel.has(r.article)) };
+  }
+  async function chargerProduitsBrut(client, siteId) {
+    return (await chargerProduitsLignes(client, siteId)).sansAppel;
   }
 
   // Journal des décisions — retourne { journal, validees } plutôt que de
@@ -286,7 +291,7 @@
 
   global.NexusConseillerDonnees = {
     fetchAllRows,
-    chargerProduitsAppel, chargerProduitsBrut,
+    chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes,
     chargerJournalDecisions,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRappels,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,

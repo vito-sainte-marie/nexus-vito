@@ -95,17 +95,17 @@ t('boutique : marge de la période d\'import lue sur la mesure commune, produits
   const rows = [
     { article: 'A', ca: 100, marge: 30 },
     { article: 'B', ca: 100, marge: 20 },
-    { article: 'APPEL', ca: 500, marge: 5 },   // produit d'appel : exclu
+    { article: 'APPEL', ca: 500, marge: 5 },   // produit d'appel : compté (MP-C2, marge de la station = tout le commerce)
     { article: 'C', ca: 50, marge: 80 },       // marge > ca : désormais comptée (plus d'écart silencieux)
   ];
   const r = T.resumerMargeImport(rows, ['APPEL'], analyser, { mesure, natures: [] });
   assert.strictEqual(r.etat, 'ok');
-  const d = mesure.margeDirectrice(rows.filter(x => x.article !== 'APPEL'), []);
+  const d = mesure.margeDirectrice(rows, []);
   assert.strictEqual(r.ca, d.ca_commercial);
   assert.strictEqual(r.marge, d.marge);
   assert.strictEqual(r.taux, d.taux);
-  assert.strictEqual(r.ca, 250);
-  assert.strictEqual(r.marge, 130);
+  assert.strictEqual(r.ca, 750);
+  assert.strictEqual(r.marge, 135);
   assert.strictEqual(r.debut, '2026-10-01');
 });
 

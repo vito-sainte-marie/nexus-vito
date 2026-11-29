@@ -61,6 +61,10 @@
   async function chargerProducts(client, siteId) {
     return global.NexusConseillerDonnees.chargerProduitsBrut(client, siteId);
   }
+  // MP-C2 : { toutes, sansAppel } en une lecture ; la marge prend `toutes`, les recommandations `sansAppel`.
+  async function chargerProductsLignes(client, siteId) {
+    return global.NexusConseillerDonnees.chargerProduitsLignes(client, siteId);
+  }
 
   // Nexus Marge+ — même moteur que NEXUS-Scanner-v1.html (R5-MARGE-ECART),
   // repris à l'identique de chargerMargePlusHome() dans NEXUS-App-v1.html
@@ -827,7 +831,7 @@
   }
 
   global.NexusBriefDonnees = {
-    estProduitAppel, chargerProducts,
+    estProduitAppel, chargerProducts, chargerProductsLignes,
     chargerMargePlus, chargerMessagesAdvisor, chargerConstatTempo,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRappels,
     chargerDerniereReferenceFdj, chargerCarburantsBrief, chargerCarburantsBriefAvecFallback, chargerCandidatsFdj,

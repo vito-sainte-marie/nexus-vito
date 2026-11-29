@@ -51,7 +51,8 @@
     // MP-C1 : une seule voix. La marge et le CA de pilotage viennent de NexusProduitsMesure.margeDirectrice
     // (marge Decenium des lignes commerciales, hors opérations de caisse et démarques). Marge inconnue = null, jamais 0.
     const PM = global.NexusProduitsMesure;
-    const natures = (options && options.natures) || [];
+    // MP-C2 : natures === null = lecture des déclarations en échec -> marge non calculable (jamais un calcul partiel).
+    const natures = options && options.natures === null ? null : ((options && options.natures) || []);
     const directrice = (rows) => (PM && PM.margeDirectrice ? PM.margeDirectrice(rows, natures) : null);
     const dAff = directrice(rowsAffichage);
     // Sans le moteur de mesure : non calculable (null), jamais une somme de toutes les lignes.
