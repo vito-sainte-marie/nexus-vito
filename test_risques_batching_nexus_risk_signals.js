@@ -73,6 +73,7 @@ function mockRisqueClient(seedRows) {
       const q = { _filtres: {} };
       q.select = () => q;
       q.eq = (col, val) => { q._filtres[col] = val; return q; };
+      q.neq = (col, val) => { q._neq = { col, val }; return q; };
       q.in = (col, vals) => { q._in = { col, vals }; appels.in++; return q; };
       q.maybeSingle = () => {
         const trouve = rows.find(r => Object.keys(q._filtres).every(k => r[k] === q._filtres[k]));
@@ -97,6 +98,10 @@ function mockRisqueClient(seedRows) {
           if (q._in) {
             const data = rows.filter(r => q._in.vals.includes(r.cle_signal) && Object.keys(q._filtres).every(k => r[k] === q._filtres[k]));
             return Promise.resolve({ data, error: null }).then(resolve);
+          }
+          if (q._neq) { // RQ-C1 : chargement des signaux connus (cycle de vie), hors comptage des requêtes d'écriture
+            const d = rows.filter(r => Object.keys(q._filtres).every(k => r[k] === q._filtres[k]) && r[q._neq.col] !== q._neq.val);
+            return Promise.resolve({ data: d, error: null }).then(resolve);
           }
           appels.selectSimple++;
           const data = rows.filter(r => Object.keys(q._filtres).every(k => r[k] === q._filtres[k]));
@@ -272,6 +277,11 @@ function clientInterdit() {
     ponctualiteCollaborateurs: {
       'emp-1': { nom: 'Jean', nbRetards: 3, totalPointages: 20 },
       'emp-2': { nom: 'Marie', nbRetards: 0, totalPointages: 15 }, // 0 retard -> ignoré, comme avant.
+    },
+    // RQ-C1 : montants du résultat officiel du moteur Écarts (injectés).
+    ecartsOfficiels: {
+      caisse: { '1': { manquesEur: 5, excedentsEur: 0, pireManqueEur: 5 } },
+      fdj: { '1': { soldeEur: -20, ecartsRegularises: false } },
     },
   };
 

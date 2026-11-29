@@ -327,7 +327,23 @@
     return arrondiCentimes((p || 0) + (b || 0));
   }
 
+  // Cumul mensuel des écarts de caisse (règle du 05/11/2026) — déplacé depuis Paye sans changement.
+  function cumulEcartsCaisseMois(lignes) {
+    let boutique = 0, piste = 0, fdj = 0, sansMontant = 0;
+    (lignes || []).forEach(l => {
+      const brut = l.ecartFinal != null ? l.ecartFinal : l.ecartInitial;
+      // Une ligne sans montant ne vaut pas zéro : on la compte et on la dit.
+      if (brut == null || !Number.isFinite(Number(brut))) { sansMontant += 1; return; }
+      const c = Math.round(Number(brut) * 100);
+      if (l.activite === 'fdj') fdj += c;
+      else if (c < 0) { if (l.activite === 'piste') piste += c; else boutique += c; }
+    });
+    if (fdj > 0) fdj = 0;
+    return { boutiqueCentimes: boutique, pisteCentimes: piste, fdjCentimes: fdj, totalCentimes: boutique + piste + fdj, sansMontant };
+  }
+
   global.NexusEcartsMoteur = {
+    cumulEcartsCaisseMois,
     arrondiCentimes, ecartMesureQuart,
     situationVerificationEcart, motifEcartObligatoire, ajouterRemboursementSiManque, libelleEcartRestant,
     STATUTS_ECART, labelStatutEcart, deriverStatutEcart,

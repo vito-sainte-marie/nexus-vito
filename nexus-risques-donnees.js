@@ -40,12 +40,8 @@
     return data;
   }
 
-  // Jours écoulés depuis une date ISO — utilisé UNIQUEMENT pour dériver
-  // `ancienneteJours` (NexusRisques.classifierUrgence, 12/08/2026, cadrage
-  // §9) à partir de `premiere_detection_le`, déjà en mémoire depuis la
-  // toute première version de ce fichier (11/08/2026) — aucune nouvelle
-  // colonne, aucune nouvelle lecture Supabase, juste un calcul enfin fait
-  // sur une donnée qui existait déjà sans être exploitée.
+  // Jours écoulés depuis une date ISO (RQ-C1 : ne sert plus à l'urgence ;
+  // l'ancienneté reste lisible, elle ne baisse plus rien).
   function joursDepuisISO(dateISO) {
     if (!dateISO) return 0;
     const diffMs = Date.now() - new Date(dateISO).getTime();
@@ -69,14 +65,20 @@
     const R = global.NexusRisques;
     // Décision du gérant (27/11/2026) : les signaux nominaux de ponctualité
     // déjà enregistrés ne sont pas remontés au premier niveau.
-    const avecUrgence = (data || []).filter(row => row.type_signal !== 'ponctualite_recurrente').map(row => ({
-      ...row,
-      urgence: R ? R.classifierUrgence({ niveau: row.niveau, ancienneteJours: joursDepuisISO(row.premiere_detection_le) }) : null,
-    }));
-    // Rang de niveau : source unique NexusRisques.RANG_NIVEAU (A4-2). Le moteur est
-    // toujours chargé avant ce fichier ; sans lui, le tri retombe sur la date.
+    // RQ-C1 : une seule fonction de lecture (qualifierSignalPourLecture) pour
+    // Brief, Cockpit et Rapport ; l'ancienneté ne baisse jamais l'urgence.
+    const qualifie = (data || []).filter(row => row.type_signal !== 'ponctualite_recurrente').map(row => {
+      if (R && typeof R.qualifierSignalPourLecture === 'function') {
+        const q = R.qualifierSignalPourLecture(row, new Date());
+        return { ...row, urgence: q.urgence, derniereObservationLe: q.derniereObservationLe, lecture: q };
+      }
+      return { ...row, urgence: R ? R.classifierUrgence({ niveau: row.niveau }) : null };
+    });
+    if (R && typeof R.comparerSignauxPourAffichage === 'function') {
+      return qualifie.sort(R.comparerSignauxPourAffichage);
+    }
     const rang = (R && R.RANG_NIVEAU) || {};
-    return avecUrgence.sort((a, b) => {
+    return qualifie.sort((a, b) => {
       const diff = (rang[b.niveau] || 0) - (rang[a.niveau] || 0);
       if (diff !== 0) return diff;
       return new Date(b.derniere_detection_le) - new Date(a.derniere_detection_le);
@@ -230,6 +232,7 @@
       domaine: c.domaine, type_signal: c.typeSignal, cle_signal: c.cleSignal,
       niveau: cl.niveau, niveau_confiance: cl.niveauConfiance,
       secteur: c.secteur || null, preuve: cl.preuve || {},
+      etat_observation: (cl.preuve && cl.preuve.etat_observation) || cl.etatObservation || undefined,
       impact_mesure_eur: cl.impactMesureEur, impact_potentiel_eur: cl.impactPotentielEur,
       action_recommandee: c.actionRecommandee || null,
       recurrence_count: cl.recurrenceCount || null, motif: cl.motif,
@@ -255,22 +258,38 @@
     return lignes;
   }
 
-  // Résolution manuelle (manager, gérant) d'un signal — jamais une
-  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
-  // statut, note et historique changent (niveau, mesure, preuve intacts).
-  async function resoudreSignal(client, siteId, cleSignal, note) {
-    // Aucun motif par défaut : une résolution sans note est refusée ici et
-    // côté serveur.
-    if (!note || !String(note).trim()) return null;
+  // Depuis RQ-S1a, le serveur ne ferme un signal que s'il peut le prouver :
+  // aujourd'hui seulement le domaine FDJ (10 contrôles conformes consécutifs
+  // + régularisation). Les autres domaines sont refusés par conception.
+  const DOMAINES_FERMETURE_VERIFIABLE = ['fdj'];
+  const LIBELLE_FERMETURE_NON_VERIFIABLE =
+    'La fermeture de ce domaine n\u2019est pas encore vérifiable : le signal reste à surveiller.';
+  function fermetureVerifiable(signal) {
+    return !!signal && DOMAINES_FERMETURE_VERIFIABLE.indexOf(signal.domaine) !== -1;
+  }
+
+  // Variante qui ne perd pas la raison : { signal, refus }. `refus.message`
+  // est le motif lisible renvoyé par le serveur (55000/22023), à afficher tel
+  // quel ; `refus.code` vaut '42501' pour un défaut de droit ou de site.
+  async function resoudreSignalDetail(client, siteId, cleSignal, note) {
+    if (!note || !String(note).trim()) return { signal: null, refus: { code: '22023', message: 'Le motif est obligatoire.' } };
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
-    if (!existant) return null;
+    if (!existant) return { signal: null, refus: { code: null, message: 'Signal introuvable.' } };
     const { data, error } = await client.rpc('risque_traiter',
       { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
     if (error) {
-      if (error.code !== '42501') console.error('Résolution signal de risque:', error);
-      return null;
+      if (error.code !== '42501' && error.code !== '55000') console.error('Résolution signal de risque:', error);
+      return { signal: null, refus: { code: error.code || null, message: String(error.message || '').replace(/^risque_traiter\s*:\s*/, '') } };
     }
-    return data;
+    return { signal: data, refus: null };
+  }
+
+  // Résolution manuelle (manager, gérant) d'un signal — jamais une
+  // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
+  // statut, note et historique changent (niveau, mesure, preuve intacts).
+  // Retourne le signal, ou null ; pour la raison du refus : resoudreSignalDetail.
+  async function resoudreSignal(client, siteId, cleSignal, note) {
+    return (await resoudreSignalDetail(client, siteId, cleSignal, note)).signal;
   }
 
   // ------------------------------------------------------------
@@ -364,6 +383,13 @@
         historiqueAutonomieJours: autonomies.slice(1).filter(v => v != null),
         seuilAlerteJours: MC.SEUIL_AUTONOMIE_ALERTE_JOURS,
         seuilVigilanceJours: MC.SEUIL_AUTONOMIE_VIGILANCE_JOURS,
+        // RQ-C1 point 12 : rupture OBSERVÉE = stock réel relevé du jour ≤ 0.
+        // Une rupture seulement prévue (autonomie) reste une exposition.
+        ruptureObservee: (function () {
+          const j = historiqueReleves[0];
+          const v = j && j.parCarburant[cle] ? j.parCarburant[cle].reelDuJour : null;
+          return v != null && isFinite(Number(v)) && Number(v) <= 0;
+        })(),
       };
     });
     return resultat;
@@ -404,10 +430,170 @@
   // jamais figé à son ancien niveau ni supprimé silencieusement). Le tri
   // "digne d'être affiché" (niveau non-anomalie) est un filtre d'AFFICHAGE
   // fait par l'appelant, jamais une décision de ne pas écrire.
+  // RQ-C1 (points 7, 8) — résultats OFFICIELS du moteur Écarts : mêmes lignes
+  // consolidées et même fonction de cumul que NEXUS Paye. Mois civil de la
+  // station. Retour par quart : manques non justifiés (caisse + piste, sans
+  // compensation), excédents (indicateur séparé), solde FDJ négatif après
+  // compensation autorisée, et si les écarts négatifs FDJ sont régularisés.
+  // Indisponible => null (le signal sera « mesure absente », jamais « normal »).
+  async function chargerEcartsOfficielsParQuart(client, siteId, opts) {
+    const ED = global.NexusEcartsDonnees, EM = global.NexusEcartsMoteur;
+    if (!ED || !EM || typeof EM.cumulEcartsCaisseMois !== 'function') return null;
+    try {
+      const fuseau = opts && opts.fuseau;
+      const jour = (opts && opts.jour) || ED.jourDeLaStation(new Date(), fuseau);
+      const b = ED.bornesDuMois(jour.slice(0, 7));
+      const lignes = await ED.chargerEcartsConsolides(client, siteId, { dateDebut: b.dateDebut, dateFin: b.dateFin });
+      const parQuart = {};
+      (lignes || []).forEach(l => {
+        const q = l.quart; if (!q) return;
+        (parQuart[q] = parQuart[q] || []).push(l);
+      });
+      const caisse = {}, fdj = {};
+      Object.keys(parQuart).forEach(q => {
+        const toutes = parQuart[q];
+        const nonFdj = toutes.filter(l => l.activite !== 'fdj');
+        const delFdj = toutes.filter(l => l.activite === 'fdj');
+        const brut = l => (l.ecartFinal != null ? l.ecartFinal : l.ecartInitial);
+        const cumC = EM.cumulEcartsCaisseMois(nonFdj);
+        let excedents = 0, pire = 0;
+        nonFdj.forEach(l => { const v = Number(brut(l)); if (isFinite(v) && v > 0) excedents += v; if (isFinite(v) && v < 0 && -v > pire) pire = -v; });
+        caisse[q] = { manquesEur: -(cumC.boutiqueCentimes + cumC.pisteCentimes) / 100, excedentsEur: excedents, pireManqueEur: pire, sansMontant: cumC.sansMontant, nbLignes: nonFdj.length };
+        const cumF = EM.cumulEcartsCaisseMois(delFdj);
+        const nonRegul = delFdj.some(l => Number(brut(l)) < 0 && l.statut === 'a_verifier');
+        fdj[q] = { soldeEur: cumF.fdjCentimes / 100, ecartsRegularises: delFdj.length > 0 && !nonRegul && cumF.fdjCentimes === 0, nbLignes: delFdj.length, sansMontant: cumF.sansMontant };
+      });
+      return { jour, caisse, fdj };
+    } catch (e) { console.error('Écarts officiels indisponibles (risques caisse/FDJ):', e); return null; }
+  }
+
+  // RQ-C1 point 2 — série de conformité RÉELLE. Un jour est conforme si toutes
+  // les lignes de ce jour le sont ; on compte les jours consécutifs, du plus
+  // récent vers le plus ancien, jusqu'au premier jour non conforme. Les jours
+  // sans ligne ne cassent rien (aucune page ouverte ≠ non-conformité).
+  function compterConformesConsecutifs(items) {
+    const parJour = {};
+    (items || []).forEach(it => {
+      if (!it || !it.date) return;
+      const j = String(it.date).slice(0, 10);
+      parJour[j] = (j in parJour ? parJour[j] : true) && it.conforme === true;
+    });
+    let n = 0;
+    const jours = Object.keys(parJour).sort().reverse();
+    for (let k = 0; k < jours.length; k++) { if (!parJour[jours[k]]) break; n++; }
+    return n;
+  }
+
+  // Séries { caisse: {quart: n}, fdj: {quart: n} }. Revue Guardian 7254778548 :
+  // la conformité n'est JAMAIS recalculée ici. Les audits et contrôles FDJ
+  // validés des 90 derniers jours sont énumérés (un quart sans écart ne produit
+  // aucune ligne dans le moteur Écarts), puis leur conformité vient des lignes
+  // OFFICIELLES de NexusEcartsDonnees.chargerEcartsConsolides (statut et écart
+  // final en centimes). Non conforme = manque final (négatif) non justifié :
+  // clôturé sans cause connue, ou resté à vérifier. Un excédent n'est pas un
+  // manque ; un manque clôturé et expliqué, ou régularisé, ne coupe pas la série.
+  // Moteur officiel indisponible ou lecture en échec => null (aucune progression).
+  const STATUTS_MANQUE_NON_JUSTIFIE = ['cloture_non_explique', 'a_verifier'];
+  function estManqueNonJustifie(l) {
+    const c = Math.round(Number(l.ecartFinal) * 100);
+    return isFinite(c) && c < 0 && STATUTS_MANQUE_NON_JUSTIFIE.indexOf(l.statut) !== -1;
+  }
+  // Série FDJ — MÊME définition que le serveur (risque_traiter, RQ-S1a) :
+  // verdict officiel `resultat_controle` lu tel quel. `conforme` et
+  // `avec_ecart` sont conformes ; un excédent n'est pas un manque ;
+  // `a_regulariser` portant un manque (ecart < 0) est non conforme, même
+  // soldé ensuite. `a_revoir`, `non_comparable`, vide, non validé : ignorés.
+  // Un jour est non conforme si un de ses contrôles l'est.
+  function controleFdjConforme(c) {
+    return !(c.resultat_controle === 'a_regulariser' && Math.round(Number(c.ecart || 0) * 100) < 0);
+  }
+  function serieFdjConforme(controles) {
+    const EN_COMPTE = ['conforme', 'avec_ecart', 'a_regulariser'];
+    const jours = {};
+    (controles || []).forEach(c => {
+      if (!c || !c.date || !c.valide_le || EN_COMPTE.indexOf(c.resultat_controle) === -1) return;
+      const j = String(c.date).slice(0, 10);
+      jours[j] = (jours[j] !== false) && controleFdjConforme(c);
+    });
+    return compterConformesConsecutifs(Object.keys(jours).map(j => ({ date: j, conforme: jours[j] })));
+  }
+  async function chargerSeriesConformite(client, siteId) {
+    const ED = global.NexusEcartsDonnees;
+    if (!ED || typeof ED.chargerEcartsConsolides !== 'function') return null;
+    const depuis = await depuisStation(siteId, 90);
+    if (!depuis) return null;
+    const out = { caisse: {}, fdj: {} };
+    try {
+      const jour = await jourStation(siteId);
+      if (!jour) return null;
+      const lignes = await ED.chargerEcartsConsolides(client, siteId, { dateDebut: depuis, dateFin: jour });
+      if (!Array.isArray(lignes)) return null;
+      const nonConformeCaisse = {};
+      lignes.forEach(l => {
+        if (!l || !l.date || !l.quart || !estManqueNonJustifie(l)) return;
+        const cle = `${String(l.date).slice(0, 10)}|${l.quart}`;
+        if (l.activite !== 'fdj') nonConformeCaisse[cle] = true;
+      });
+      const { data: audits, error: e0 } = await client.from('audits_caisse')
+        .select('id, date, quart, valide_le').eq('site', siteId).gte('date', depuis);
+      if (e0) return null;
+      const parQ = {};
+      (audits || []).forEach(a => {
+        if (!a.valide_le) return; // non validé : ni conforme ni non conforme, ne compte pas
+        const cle = `${String(a.date).slice(0, 10)}|${a.quart}`;
+        (parQ[a.quart] = parQ[a.quart] || []).push({ date: a.date, conforme: !nonConformeCaisse[cle] });
+      });
+      Object.keys(parQ).forEach(q => { out.caisse[q] = compterConformesConsecutifs(parQ[q]); });
+      const { data: shifts, error: e1 } = await client.from('fdj_shifts')
+        .select('id, quart, date').eq('site', siteId).gte('date', depuis);
+      if (e1) return null;
+      const infoShift = {};
+      (shifts || []).forEach(s => { infoShift[s.id] = s; });
+      const ids = Object.keys(infoShift);
+      if (ids.length) {
+        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls')
+          .select('shift_id, resultat_controle, ecart, valide_le').in('shift_id', ids);
+        if (e2) return null;
+        const parQf = {};
+        (ctrls || []).forEach(c => {
+          const sh = infoShift[c.shift_id]; if (!sh) return;
+          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, resultat_controle: c.resultat_controle, ecart: c.ecart, valide_le: c.valide_le });
+        });
+        Object.keys(parQf).forEach(q => { out.fdj[q] = serieFdjConforme(parQf[q]); });
+      }
+    } catch (e) { console.error('Séries de conformité (risque):', e); return null; }
+    return out;
+  }
+
+  // RQ-C1 point 1 — produits d'inventaire effectivement mesurés ce mois dont
+  // l'alerte est CLOSE (résolue) : mesurés et normaux, pas « mesure absente ».
+  async function chargerProduitsInventaireMesures(client, siteId) {
+    const depuis = await depuisStation(siteId, 30);
+    if (!depuis) return null;
+    try {
+      const { data, error } = await client.from('inventaire_alertes')
+        .select('statut, nature_confirmee, inventaire_zone_produit(designation)')
+        .eq('site', siteId).eq('statut', 'resolue').gte('cree_le', `${depuis}T00:00:00`);
+      if (error) return null;
+      const out = {};
+      (data || []).forEach(r => {
+        const d = r.inventaire_zone_produit && r.inventaire_zone_produit.designation;
+        if (d) out[d] = { natureConfirmee: r.nature_confirmee || null };
+      });
+      return out;
+    } catch (e) { return null; }
+  }
+
   async function qualifierEtEnregistrerRisquesPilote(client, siteId, params) {
     const {
       rowsBrut, periodeAffichage, categoriesEnEcart, agregationCaisseParQuart, autonomiesCarburant,
       alertesInventaire, agregationCaisseFdjParQuart, ponctualiteCollaborateurs,
+      // RQ-C1 point 10 : paire de périodes issue de NexusPeriodes.analyserPeriodes
+      // ({actuelle, precedente}) ; absente => comparabilité non affirmée.
+      paire, ecartsOfficiels: ecartsOfficielsParam,
+      // RQ-C1 points 1-2 : séries réelles et produits mesurés (chargés ici si absents).
+      seriesConformite: seriesParam, produitsInventaireMesures: produitsMesuresParam,
+      categoriesMesurees,
     } = params || {};
     if (!global.NexusRisques) { console.error('NexusRisques non chargé — inclure nexus-risques-moteur.js avant nexus-risques-donnees.js.'); return []; }
     const R = global.NexusRisques;
@@ -421,9 +607,16 @@
     // pas pousser de candidat plutôt que de retourner `Promise.resolve(null)`.
     const candidats = [];
 
+    const off = (agregationCaisseParQuart || agregationCaisseFdjParQuart)
+      ? (ecartsOfficielsParam || await chargerEcartsOfficielsParQuart(client, siteId)) : null;
+
     Object.keys(agregationCaisseParQuart || {}).forEach(quart => {
-      const agg = agregationCaisseParQuart[quart];
-      if (!agg || !agg.total) return;
+      const agg0 = agregationCaisseParQuart[quart];
+      if (!agg0 || !agg0.total) return;
+      // Montants du résultat officiel Écarts ; sans lui, aucun candidat (mesure absente).
+      const o = off && off.caisse && off.caisse[quart];
+      if (!o) return;
+      const agg = Object.assign({}, agg0, { officiel: o });
       const classif = R.qualifierEcartCaisse(agg);
       candidats.push({
         domaine: 'caisse', cleSignal: `caisse:quart:${quart}`, typeSignal: 'ecart_caisse_recurrent',
@@ -432,22 +625,34 @@
       });
     });
 
+    // Candidat marge d'une catégorie MESURÉE (CA > 0 sur la période affichée) ;
+    // null si la catégorie n'a pas de mesure exploitable à ce cycle.
+    const candidatMarge = (categorie) => {
+      if (!periodeAffichage) return null;
+      const rowsCategorie = (rowsBrut || []).filter(r => r.categorie === categorie && r.periode_debut === periodeAffichage.debut);
+      const caActuel = rowsCategorie.reduce((s, r) => s + (Number(r.ca) || 0), 0);
+      const margeActuelle = rowsCategorie.reduce((s, r) => s + (Number(r.marge) || 0), 0);
+      if (!(caActuel > 0)) return null;
+      const { margeHistorique, caHistoriqueMoyen } = R.assemblerHistoriqueMargeCategorie(rowsBrut, categorie, periodeAffichage.debut, 3);
+      const classif = R.qualifierMargeCategorie({
+        categorie, margePctActuelle: (margeActuelle / caActuel) * 100,
+        margeHistorique, caActuel, caHistoriqueMoyen,
+        // Le moteur juge la comparabilité via NexusPeriodes.paireValide ;
+        // marge non calculable (coût inconnu) => données insuffisantes.
+        etatMarge: (margeActuelle == null || !isFinite(margeActuelle)) ? 'non_calculable' : 'calculable',
+        periodeActuelle: paire && paire.actuelle ? paire.actuelle : null,
+        periodePrecedente: paire && paire.precedente ? paire.precedente : null,
+      });
+      return {
+        domaine: 'marge', cleSignal: `marge:categorie:${categorie}`, typeSignal: 'ecart_marge_categorie',
+        secteur: 'Marge', classification: classif,
+        actionRecommandee: `Vérifiez le prix d'achat et les remises sur la catégorie ${categorie}.`,
+      };
+    };
     if (periodeAffichage) {
       (categoriesEnEcart || []).forEach(categorie => {
-        const rowsCategorie = (rowsBrut || []).filter(r => r.categorie === categorie && r.periode_debut === periodeAffichage.debut);
-        const caActuel = rowsCategorie.reduce((s, r) => s + (Number(r.ca) || 0), 0);
-        const margeActuelle = rowsCategorie.reduce((s, r) => s + (Number(r.marge) || 0), 0);
-        if (!(caActuel > 0)) return;
-        const { margeHistorique, caHistoriqueMoyen } = R.assemblerHistoriqueMargeCategorie(rowsBrut, categorie, periodeAffichage.debut, 3);
-        const classif = R.qualifierMargeCategorie({
-          categorie, margePctActuelle: (margeActuelle / caActuel) * 100,
-          margeHistorique, caActuel, caHistoriqueMoyen,
-        });
-        candidats.push({
-          domaine: 'marge', cleSignal: `marge:categorie:${categorie}`, typeSignal: 'ecart_marge_categorie',
-          secteur: 'Marge', classification: classif,
-          actionRecommandee: `Vérifiez le prix d'achat et les remises sur la catégorie ${categorie}.`,
-        });
+        const c = candidatMarge(categorie);
+        if (c) candidats.push(c);
       });
     }
 
@@ -506,9 +711,12 @@
     // commentaire de `chargerAgregationCaisseFdjTousQuarts`), jamais une 2e
     // classification d'écart de caisse.
     Object.keys(agregationCaisseFdjParQuart || {}).forEach(quart => {
-      const agg = agregationCaisseFdjParQuart[quart];
-      if (!agg || !agg.total) return;
-      const classif = R.qualifierEcartCaisse(agg);
+      const agg0 = agregationCaisseFdjParQuart[quart];
+      if (!agg0 || !agg0.total) return;
+      const o = off && off.fdj && off.fdj[quart];
+      if (!o) return;
+      const agg = Object.assign({}, agg0, { officiel: { manquesEur: o.soldeEur < 0 ? -o.soldeEur : 0, pireManqueEur: o.soldeEur < 0 ? -o.soldeEur : 0 } });
+      const classif = R.qualifierEcartFdj(agg, o.soldeEur);
       candidats.push({
         domaine: 'fdj', cleSignal: `fdj:quart:${quart}`, typeSignal: 'ecart_caisse_fdj_recurrent',
         secteur: 'FDJ', classification: classif,
@@ -525,6 +733,136 @@
     // Le calcul (qualifierPonctualiteCollaborateur) reste dans le moteur ;
     // les faits restent lisibles au niveau 3 (écran Équipe). Aucun candidat
     // `ponctualite_recurrente` n'est donc émis ici.
+
+    // RQ-C1 — cycle de vie : état d'observation de CHAQUE signal connu des
+    // domaines évalués à ce cycle, et condition de fermeture alimentée par les
+    // résultats officiels (jamais recalculés ici). Rien n'est « résolu » par ce
+    // chemin : seule l'action explicite d'un manager résout (risque_traiter).
+    const domainesEvalues = new Set();
+    if (agregationCaisseParQuart) domainesEvalues.add('caisse');
+    if (periodeAffichage && categoriesEnEcart) domainesEvalues.add('marge');
+    if (autonomiesCarburant) domainesEvalues.add('carburant');
+    if (alertesInventaire) domainesEvalues.add('inventaire');
+    if (agregationCaisseFdjParQuart) domainesEvalues.add('fdj');
+
+    const maintenant = new Date();
+    // RQ-C1 point 3 : jour de la STATION (jamais le jour UTC de l'appareil).
+    // Indéterminé => null : aucune progression de fermeture à ce cycle.
+    const jourCycle = (periodeAffichage || agregationCaisseParQuart || agregationCaisseFdjParQuart || autonomiesCarburant || alertesInventaire)
+      ? (await jourStation(siteId)) || null : null;
+    const cleMarge = paire && paire.actuelle && paire.actuelle.debut ? String(paire.actuelle.debut) : jourCycle;
+    const series = (agregationCaisseParQuart || agregationCaisseFdjParQuart)
+      ? (seriesParam !== undefined ? seriesParam : await chargerSeriesConformite(client, siteId)) : null;
+    const produitsMesures = alertesInventaire
+      ? (produitsMesuresParam !== undefined ? produitsMesuresParam : await chargerProduitsInventaireMesures(client, siteId)) : null;
+    let existants = {};
+    let tousExistants = [];
+    try {
+      existants = await chargerSignauxExistantsParCles(client, siteId, candidats.map(c => c.cleSignal));
+      const { data } = await client.from('nexus_risk_signals').select('*').eq('site_id', siteId).neq('statut', 'resolu');
+      tousExistants = (data || []).filter(r => r.type_signal !== 'ponctualite_recurrente' && domainesEvalues.has(r.domaine));
+      // Les candidats « mesurés normaux » ajoutés plus bas ont aussi leur ligne connue :
+      // sans elle, leur compteur repartirait de 0 (preuve réécrite en bloc côté serveur).
+      tousExistants.forEach(r => { if (!existants[r.cle_signal]) existants[r.cle_signal] = r; });
+    } catch (e) { console.error('Chargement des signaux connus (cycle de vie):', e); }
+
+    // Un cycle conforme = résultat officiel mesuré, sans manque non justifié, confiance exploitable.
+    const estConforme = (c) => {
+      const cl = c.classification || {};
+      const pr = cl.preuve || {};
+      if (cl.conforme === true || pr.conforme === true) return true;
+      return cl.niveau === 'anomalie' && cl.niveauConfiance !== 'D' && cl.tailleEchantillon !== 0
+        && !(Number(cl.impactMesureEur) > 0) && !(Number(cl.impactPotentielEur) > 0);
+    };
+
+    // RQ-C1 point 1 — signal connu, MESURÉ ce cycle et normal : il est observé
+    // (normale_observee, progression vers la fermeture), pas « mesure absente ».
+    const dejaCandidat = new Set(candidats.map(c => c.cleSignal));
+    // Catégories dont la marge est mesurée sur la période affichée (CA > 0).
+    const mesureesMarge = Array.isArray(categoriesMesurees) ? categoriesMesurees
+      : (periodeAffichage ? Array.from(new Set((rowsBrut || []).filter(r => r.periode_debut === periodeAffichage.debut).map(r => r.categorie))) : null);
+    tousExistants.forEach(r => {
+      if (dejaCandidat.has(r.cle_signal)) return;
+      if (r.domaine === 'marge' && mesureesMarge) {
+        const cat = String(r.cle_signal).slice('marge:categorie:'.length);
+        if (mesureesMarge.indexOf(cat) < 0) return;
+        const c = candidatMarge(cat);
+        if (c) { candidats.push(c); dejaCandidat.add(c.cleSignal); }
+      } else if (r.domaine === 'inventaire' && produitsMesures) {
+        const des = String(r.cle_signal).slice('inventaire:produit:'.length);
+        const m = produitsMesures[des];
+        if (!m) return;
+        candidats.push({
+          domaine: 'inventaire', cleSignal: r.cle_signal, typeSignal: r.type_signal, secteur: r.secteur,
+          actionRecommandee: r.action_recommandee,
+          // Revue Guardian 7254778548 (B) : l'alerte close ne porte aucune confiance
+          // officielle ; on n'en invente pas (null), le niveau existant est conservé.
+          classification: { niveau: r.niveau, niveauConfiance: null, conforme: true, etatObservation: 'normale_observee',
+            impactMesureEur: r.impact_mesure_eur, impactPotentielEur: r.impact_potentiel_eur,
+            recurrenceCount: r.recurrence_count, motif: 'produit mesuré, alerte close',
+            preuve: { conforme: true, natureConfirmee: m.natureConfirmee } },
+        });
+        dejaCandidat.add(r.cle_signal);
+      }
+    });
+
+    candidats.forEach(c => {
+      const cl = c.classification || {};
+      const ex = existants[c.cleSignal] || null;
+      const exF = (ex && ex.preuve && ex.preuve.fermeture) || {};
+      const conforme = estConforme(c);
+      const cycleCle = c.domaine === 'marge' ? cleMarge : jourCycle;
+      const prec = Number(c.domaine === 'marge' ? exF.periodesComparablesConformesConsecutives : exF.conformesConsecutifs) || 0;
+      const quartCle = String(c.cleSignal).split(':').pop();
+      let n;
+      let cleEnregistree = cycleCle;
+      if (cycleCle == null) {
+        // Jour de station indéterminé : aucune progression ce cycle.
+        n = prec; cleEnregistree = exF.derniereCle || null;
+      } else if ((c.domaine === 'caisse' || c.domaine === 'fdj') && series) {
+        // Série RÉELLE (audits / contrôles datés), jamais un compteur de visites.
+        const serie = series[c.domaine] || {};
+        n = typeof serie[quartCle] === 'number' ? serie[quartCle] : (conforme ? prec : 0);
+        if (!conforme) n = 0;
+      } else if (c.domaine === 'caisse' || c.domaine === 'fdj') {
+        n = prec; cleEnregistree = exF.derniereCle || null; // série illisible : aucune progression
+      } else {
+        const nouveauCycle = exF.derniereCle !== cycleCle;
+        n = nouveauCycle ? (conforme ? prec + 1 : 0) : prec;
+      }
+      const donnee = c.domaine === 'inventaire' ? ((alertesInventaire || {})[Object.keys(alertesInventaire || {}).find(k => (alertesInventaire[k] || {}).designation === String(c.cleSignal).slice('inventaire:produit:'.length))] || (produitsMesures || {})[String(c.cleSignal).slice('inventaire:produit:'.length)] || {})
+        : c.domaine === 'fdj' ? ((off && off.fdj) || {})[String(c.cleSignal).slice('fdj:quart:'.length)] || {} : {};
+      const ctx = {
+        conformesConsecutifs: n, periodesComparablesConformesConsecutives: n,
+        ecartsRegularises: donnee.ecartsRegularises === true,
+        autonomieSuffisante: conforme, donneesFiables: cl.niveauConfiance === 'A' || cl.niveauConfiance === 'B',
+        recompteConforme: donnee.recompteConforme === true,
+        ecartExpliqueEtRegularisationVerifiee: donnee.ecartExpliqueEtRegularisationVerifiee === true,
+        natureConfirmee: donnee.natureConfirmee || (cl.preuve || {}).natureConfirmee, recurrence: cl.recurrenceCount || 0,
+      };
+      const ferm = R.evaluerConditionFermeture(c.domaine, ctx);
+      const etat = R.determinerEtatObservation({ qualification: cl, niveauPrecedent: ex ? ex.niveau : null, observeConforme: conforme });
+      c.classification = Object.assign({}, cl, { preuve: Object.assign({}, cl.preuve || {}, {
+        etat_observation: etat,
+        fermeture: { ferme: ferm.ferme, motifs: ferm.motifs, conformesConsecutifs: n, periodesComparablesConformesConsecutives: n,
+          progression: ferm.motifs[0], derniereCle: cleEnregistree, evalueLe: maintenant.toISOString() },
+      }) });
+    });
+
+    // Signaux connus d'un domaine évalué mais absents de ce cycle : « mesure absente »
+    // (jamais « normale », jamais « résolu »). Niveau, mesure et compteurs conservés.
+    const cles = new Set(candidats.map(c => c.cleSignal));
+    tousExistants.forEach(r => {
+      if (cles.has(r.cle_signal)) return;
+      candidats.push({
+        domaine: r.domaine, cleSignal: r.cle_signal, typeSignal: r.type_signal, secteur: r.secteur,
+        actionRecommandee: r.action_recommandee,
+        classification: { niveau: r.niveau, niveauConfiance: r.niveau_confiance, etatObservation: 'mesure_absente',
+          impactMesureEur: r.impact_mesure_eur, impactPotentielEur: r.impact_potentiel_eur,
+          recurrenceCount: r.recurrence_count, motif: 'mesure absente à ce cycle',
+          preuve: Object.assign({}, r.preuve || {}, { etat_observation: 'mesure_absente' }) },
+      });
+    });
 
     await enregistrerObservationsEnLot(client, siteId, candidats);
     return chargerSignauxSite(client, siteId, { statut: 'surveille' });
@@ -623,8 +961,13 @@
     (alertesOuvertes || []).forEach(a => {
       if (!a.produit_id) return; // alerte transversale au quart (ex. cloture_en_retard), pas rattachable à un produit précis — hors périmètre de ce domaine.
       const designation = a.inventaire_zone_produit ? a.inventaire_zone_produit.designation : a.produit_id;
-      if (!resultat[a.produit_id]) resultat[a.produit_id] = { designation, gravite: a.gravite || null, valeurEstimeeTotal: 0 };
+      if (!resultat[a.produit_id]) resultat[a.produit_id] = { designation, gravite: a.gravite || null, valeurEstimeeTotal: 0, natureConfirmee: null, controleManagerRequis: false };
       const entree = resultat[a.produit_id];
+      // RQ-C1 point 11 : seule nature_confirmee = 'ecart_stock_reel' confirme ;
+      // le statut controle_manager_requis ne fait que signaler une incohérence.
+      if (a.nature_confirmee === 'ecart_stock_reel') entree.natureConfirmee = 'ecart_stock_reel';
+      else if (a.nature_confirmee && !entree.natureConfirmee) entree.natureConfirmee = a.nature_confirmee;
+      if (a.statut === 'controle_manager_requis') entree.controleManagerRequis = true;
       if (RANG_GRAVITE_ALERTE[a.gravite] > RANG_GRAVITE_ALERTE[entree.gravite]) entree.gravite = a.gravite;
       entree.valeurEstimeeTotal += Number(a.valeur_estimee) || 0;
     });
@@ -656,15 +999,20 @@
     const shiftIds = Object.keys(quartParShift);
     if (!shiftIds.length) return {};
     const { data: controles, error: e2 } = await client.from('fdj_cash_controls')
-      .select('shift_id, ecart, statut').in('shift_id', shiftIds);
+      .select('shift_id, ecart, statut, versements_regularisation').in('shift_id', shiftIds);
     if (e2) { console.error('Chargement écarts caisse FDJ (risque):', e2); return {}; }
     const parQuart = {};
     (controles || []).forEach(c => {
       const quart = quartParShift[c.shift_id];
       if (!quart) return;
-      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0 } };
+      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, solde: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0 } };
       const agg = parQuart[quart];
       agg.total++;
+      // RQ-C1 point 8 : solde SIGNÉ après compensation autorisée. `ecart` est
+      // déjà net des régularisations de caisse (caisseAttendue) ; on y ajoute
+      // les versements de régularisation. Approximation documentée : le moteur
+      // FDJ n'expose pas de solde mensuel prêt à lire.
+      agg.solde += (Number(c.ecart) || 0) + (Number(c.versements_regularisation) || 0);
       agg.ecartCumule += Math.abs(Number(c.ecart) || 0);
       if (agg.parStatut[c.statut] != null) agg.parStatut[c.statut]++;
     });
@@ -703,11 +1051,12 @@
 
   global.NexusRisquesDonnees = {
     chargerSignalExistant, chargerSignauxSite, enregistrerObservation, resoudreSignal,
+    resoudreSignalDetail, fermetureVerifiable, serieFdjConforme, LIBELLE_FERMETURE_NON_VERIFIABLE,
     chargerSignauxExistantsParCles, construireLigneSignal, enregistrerObservationsEnLot,
     chargerAgregationCaisseQuart, chargerAgregationCaisseTousQuarts,
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,
     chargerAutonomiesCarburantAvecHistorique,
-    chargerAlertesInventaireAQualifier, chargerAgregationCaisseFdjTousQuarts, chargerPonctualiteCollaborateursAQualifier,
-    qualifierEtEnregistrerRisquesPilote,
+    chargerAlertesInventaireAQualifier, chargerAgregationCaisseFdjTousQuarts, chargerEcartsOfficielsParQuart, chargerPonctualiteCollaborateursAQualifier,
+    qualifierEtEnregistrerRisquesPilote, chargerSeriesConformite,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

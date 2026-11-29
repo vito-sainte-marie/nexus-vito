@@ -292,28 +292,88 @@
   // cle attendue par l'appelant pour nexus_risk_signals :
   // `caisse:quart:${quart}` (ou `caisse:site` pour une vue globale).
   // ------------------------------------------------------------
+  // RQ-C1 (points 7 et 9). Impact = manques non justifiés, SANS compensation
+  // par les excédents (les excédents sont un indicateur séparé). Fréquence =
+  // audits non conformes. Un seul événement grave (manque unique au-delà du
+  // seuil de gravité, inchangé jusqu'à RQ-C2) suffit pour « risque avéré »
+  // avec urgence immédiate. Les écarts signés viennent de `agregation.audits`
+  // (valeur validée prioritaire) ; sans audits, repli sur l'ancien cumul.
+  function decomposerManquesExcedents(agregation) {
+    // RQ-C1 : résultat officiel du moteur Écarts (mêmes lignes que Paye) ;
+    // jamais recalculé ici, jamais compensé.
+    const off = agregation && agregation.officiel;
+    if (off && isFinite(Number(off.manquesEur))) {
+      return { manques: Number(off.manquesEur), excedents: Number(off.excedentsEur) || 0, pireManque: Number(off.pireManqueEur) || 0 };
+    }
+    const audits = Array.isArray(agregation.audits) ? agregation.audits : null;
+    if (!audits) return null;
+    let manques = 0, excedents = 0, pireManque = 0;
+    audits.forEach(a => {
+      const piste = a.ecart_piste_valide != null ? a.ecart_piste_valide : a.ecart_piste;
+      const boutique = a.ecart_boutique_valide != null ? a.ecart_boutique_valide : a.ecart_boutique;
+      let manqueAudit = 0;
+      [piste, boutique].forEach(v => {
+        const n = Number(v);
+        if (!isFinite(n) || v == null) return;
+        if (n < 0) { manques += -n; manqueAudit += -n; } else if (n > 0) { excedents += n; }
+      });
+      if (manqueAudit > pireManque) pireManque = manqueAudit;
+    });
+    return { manques, excedents, pireManque };
+  }
+
   function qualifierEcartCaisse(agregation) {
     const nbNonConformes = (agregation.parStatut.anomalie || 0) + (agregation.parStatut.critique || 0);
-    const classification = classifierNiveau({
-      impactMesureEur: agregation.ecartCumule || 0,
+    const dec = decomposerManquesExcedents(agregation);
+    const impact = dec ? dec.manques : (agregation.ecartCumule || 0);
+    let classification = classifierNiveau({
+      impactMesureEur: impact,
       impactPotentielEur: null, // la caisse n'a pas d'impact "futur", l'écart est déjà un fait constaté
       recurrenceCount: nbNonConformes,
       tailleEchantillon: agregation.total,
     });
+    const evenementGrave = !!(dec && dec.pireManque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR);
+    if (evenementGrave && RANG_NIVEAU[classification.niveau] < RANG_NIVEAU.risque_avere) {
+      classification = { ...classification, niveau: 'risque_avere',
+        motif: 'Un seul manque non justifié dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
+    }
     return {
       ...classification,
-      impactMesureEur: agregation.ecartCumule || 0,
+      impactMesureEur: impact,
       impactPotentielEur: null,
       recurrenceCount: nbNonConformes,
       tailleEchantillon: agregation.total,
+      evenementGrave,
       preuve: {
         ecartCumule: agregation.ecartCumule,
+        manquesNonJustifiesEur: dec ? dec.manques : null,
+        excedentsEur: dec ? dec.excedents : null, // indicateur séparé, jamais compensé
+        pireManqueEur: dec ? dec.pireManque : null,
+        evenementGrave,
         nbNonConformes,
         totalAudits: agregation.total,
         pireEcart: agregation.pireEcart ? { date: agregation.pireEcart.date, quart: agregation.pireEcart.quart, montant: agregation.pireEcart.ecartMax } : null,
         composantePlusTouchee: agregation.composantePlusTouchee,
       },
     };
+  }
+
+  // RQ-C1 (point 8). FDJ : impact = solde NÉGATIF après compensation
+  // autorisée dans le mois. `soldesMensuels` = soldes déjà calculés par le
+  // moteur FDJ (jamais recalculés ici). Un seul solde mensuel négatif
+  // au-delà du seuil de gravité = événement grave.
+  function qualifierEcartFdj(agregation, soldeApresCompensationEur) {
+    const base = qualifierEcartCaisse(agregation);
+    if (soldeApresCompensationEur == null || !isFinite(Number(soldeApresCompensationEur))) {
+      return { ...base, preuve: { ...base.preuve, soldeApresCompensationEur: null } };
+    }
+    const manque = Number(soldeApresCompensationEur) < 0 ? -Number(soldeApresCompensationEur) : 0;
+    const nbNonConformes = base.recurrenceCount;
+    let c = classifierNiveau({ impactMesureEur: manque, impactPotentielEur: null, recurrenceCount: nbNonConformes, tailleEchantillon: agregation.total });
+    const grave = manque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR;
+    if (grave && RANG_NIVEAU[c.niveau] < RANG_NIVEAU.risque_avere) c = { ...c, niveau: 'risque_avere', motif: 'Solde négatif après compensation autorisée au-delà du seuil de gravité.' };
+    return { ...base, ...c, impactMesureEur: manque, evenementGrave: grave,
+      preuve: { ...base.preuve, soldeApresCompensationEur: Number(soldeApresCompensationEur), evenementGrave: grave } };
   }
 
   // ------------------------------------------------------------
@@ -343,9 +403,22 @@
   function qualifierMargeCategorie(input) {
     const seuilCaStablePct = input.seuilCaStablePct != null ? input.seuilCaStablePct : 0.15;
     const historique = (input.margeHistorique || []).filter(v => v != null && !isNaN(v));
+    // RQ-C1 (point 10) : marge inconnue, non calculable ou périodes non
+    // comparables => données insuffisantes, jamais « normal ».
+    const periodesOk = !input.periodeActuelle || !input.periodePrecedente
+      || (global.NexusPeriodes && global.NexusPeriodes.paireValide
+          ? global.NexusPeriodes.paireValide(input.periodeActuelle, input.periodePrecedente) : true);
+    if (input.etatMarge === 'non_calculable' || input.margePctActuelle == null || !periodesOk) {
+      return {
+        niveau: 'anomalie', niveauConfiance: 'D', etatObservation: 'donnees_insuffisantes',
+        motif: 'Marge non calculable ou périodes non comparables — aucune conclusion tirée.',
+        impactMesureEur: null, impactPotentielEur: null, recurrenceCount: 1, tailleEchantillon: 0,
+        preuve: { margePctActuelle: input.margePctActuelle == null ? null : input.margePctActuelle, margeHistorique: [], periodesComparables: periodesOk },
+      };
+    }
     if (!historique.length) {
       return {
-        niveau: 'anomalie', niveauConfiance: 'D',
+        niveau: 'anomalie', niveauConfiance: 'D', etatObservation: 'donnees_insuffisantes',
         motif: 'Aucun historique disponible pour cette catégorie — comparaison à sa propre référence impossible pour l\'instant.',
         impactMesureEur: null, impactPotentielEur: null, recurrenceCount: 1, tailleEchantillon: 0,
         preuve: { margePctActuelle: input.margePctActuelle, margeHistorique: [] },
@@ -441,11 +514,8 @@
   // maintenant ?" — deux questions différentes, jamais un simple mapping
   // 1:1 de l'une vers l'autre, sinon ce ne serait pas une 2e dimension.
   //
-  // Dérivée du niveau ET de l'ancienneté RÉELLE du signal (jours écoulés
-  // depuis `premiere_detection_le` en mémoire, `nexus_risk_signals`) —
-  // jamais inventée : le champ `ancienneteJours` correspond exactement à
-  // ce que le commentaire d'origine de ce fichier annonçait sans jamais le
-  // câbler ("urgence dérivée de l'ampleur + l'ancienneté", voir plus haut).
+  // Dérivée du niveau seul (RQ-C1 point 6 : l'ancienneté n'abaisse plus l'urgence).
+  //
   // Calculée par l'appelant à l'écriture/lecture en mémoire
   // (nexus-risques-donnees.js), jamais ici (ce fichier ne connaît pas
   // l'horloge ni la base) — voir joursDepuisISO() + chargerSignauxSite().
@@ -453,28 +523,22 @@
   const RANG_URGENCE = { faible: 0, moyenne: 1, immediate: 2 };
   const LABEL_URGENCE = { immediate: 'Immédiate', moyenne: 'Moyenne', faible: 'Faible' };
 
-  // Ancienneté au-delà de laquelle un risque avéré est considéré "installé"
-  // (déjà sous surveillance, l'enjeu devient la correction structurelle,
-  // pas l'urgence du jour) plutôt que "vient d'être démontré" (rien n'est
-  // encore en place pour y répondre). 14 jours = 2 cycles hebdomadaires de
-  // lecture du Brief par le dirigeant — pas un seuil arbitraire déconnecté
-  // du rythme réel de consultation.
-  const SEUIL_ANCIENNETE_INSTALLEE_JOURS = 14;
+  // RQ-C1 (point 6) : l'ancienneté ne baisse plus l'urgence. Un risque avéré
+  // ancien n'est pas moins urgent : il l'est autant, et depuis plus longtemps.
 
-  // Rejoue exactement les 4 exemples du cadrage §9 (voir test unitaire) :
-  // - Marge en baisse depuis 6 mois (risque_avere, ancien) -> Moyenne
+  // Exemples du cadrage §9 (RQ-C1 : plus de baisse liée à l'ancienneté) :
+  // - Marge en baisse depuis 6 mois (risque_avere, ancien) -> Immédiate
   // - Autonomie GO sous délai de livraison (exposition)    -> Immédiate
   // - Écart caisse isolé (anomalie)                        -> Faible
   // - 3 écarts de marge dans le même sens (signal_faible)  -> Moyenne
-  function classifierUrgence({ niveau, ancienneteJours }) {
-    const anciennete = ancienneteJours != null ? Number(ancienneteJours) : 0;
+  function classifierUrgence({ niveau }) {
     if (niveau === 'exposition') {
       // Une exposition est par nature une fenêtre qui se referme : agir
       // avant que l'impact ne devienne réel est tout le sens du mot.
       return 'immediate';
     }
     if (niveau === 'risque_avere') {
-      return anciennete >= SEUIL_ANCIENNETE_INSTALLEE_JOURS ? 'moyenne' : 'immediate';
+      return 'immediate';
     }
     if (niveau === 'signal_faible') {
       // Tendance qui se dessine : à ne pas ignorer, mais rien ne démontre
@@ -523,7 +587,7 @@
     const jours = input.autonomieJours != null ? Number(input.autonomieJours) : null;
     if (jours == null) {
       return {
-        niveau: 'anomalie', niveauConfiance: 'D',
+        niveau: 'anomalie', niveauConfiance: 'D', etatObservation: 'mesure_absente',
         motif: 'Autonomie non calculable — stock physique ou consommation moyenne récente indisponible pour ce carburant.',
         impactMesureEur: null, impactPotentielEur: null, recurrenceCount: 1, tailleEchantillon: 0,
         preuve: { autonomieJours: null },
@@ -550,11 +614,19 @@
       tailleEchantillon: historique.length + 1,
     });
 
+    // Point 12 : une rupture PRÉVUE est une exposition ; seule une rupture
+    // OBSERVÉE (input.ruptureObservee) est un risque avéré.
+    const ruptureObservee = input.ruptureObservee === true;
+    if (!ruptureObservee && classification.niveau === 'risque_avere') {
+      classification.niveau = 'exposition';
+    }
+    if (ruptureObservee) classification.niveau = 'risque_avere';
     return {
       ...classification,
       impactMesureEur: null, impactPotentielEur: null,
       recurrenceCount: recurrence, tailleEchantillon: historique.length + 1,
-      preuve: { autonomieJours: jours, joursRecentsSousVigilance: recurrence - 1, fenetreJours: historique.length },
+      ruptureObservee,
+      preuve: { ruptureObservee, autonomieJours: jours, joursRecentsSousVigilance: recurrence - 1, fenetreJours: historique.length },
     };
   }
 
@@ -589,23 +661,205 @@
   // cle attendue par l'appelant pour nexus_risk_signals :
   // `inventaire:produit:${designation}`.
   // ------------------------------------------------------------
+  // RQ-C1 (point 11). Une estimation ne change JAMAIS un niveau (ni à la
+  // hausse ni à la baisse) : elle reste un indicateur. Confirmation physique
+  // = `natureConfirmee === 'ecart_stock_reel'` uniquement (jamais le statut).
+  // « Avéré » dès la première occurrence : confirmation ET gravité critique
+  // (ou valeur confirmée au seuil de gravité inchangé). Confirmé mais non
+  // critique => exposition. `erreur_comptage` = régularisation ponctuelle,
+  // jamais résolution d'un problème récurrent.
   function qualifierAlerteInventaire(input) {
-    const severite = input.gravite === 'critique' ? 'majeure' : input.gravite === 'attention' ? 'significative' : undefined;
     const recurrence = Math.max(1, Number(input.nbAlertesRecentes || 1));
-    const impactPotentielEur = input.valeurEstimeeTotal != null ? Number(input.valeurEstimeeTotal) : null;
-    const classification = classifierNiveau({
-      impactPotentielEur, // une estimation prime sur le jugement qualitatif si assez significative — cohérent avec la priorité déjà posée en Phase 4.
-      severiteQualitative: severite,
-      recurrenceCount: recurrence,
-      tailleEchantillon: recurrence,
+    const valeurEstimee = input.valeurEstimeeTotal != null ? Number(input.valeurEstimeeTotal) : null;
+    const nature = input.natureConfirmee || null;
+    const confirme = nature === 'ecart_stock_reel';
+    const erreurComptage = nature === 'erreur_comptage';
+    const incoherences = [];
+    if (input.controleManagerRequis && !nature) {
+      incoherences.push('controle_manager_requis sans nature_confirmee : confirmation physique absente');
+    }
+    // Une estimation ne baisse jamais un niveau : la base reste celle de la gravité
+    // et de l'estimation ; seule une confirmation physique peut le relever.
+    let severite = input.gravite === 'critique' ? 'majeure' : input.gravite === 'attention' ? 'significative' : undefined;
+    if (confirme && valeurEstimee != null && valeurEstimee >= SEUIL_IMPACT_MESURE_MATERIEL_EUR) severite = 'majeure';
+    let classification = classifierNiveau({
+      impactPotentielEur: valeurEstimee,
+      severiteQualitative: severite, recurrenceCount: recurrence, tailleEchantillon: recurrence,
     });
+    // Une estimation chiffrée ne doit jamais abaisser ce que la gravité seule établit
+    // (classifierNiveau évalue l'estimation avant la gravité) : on retient le plus haut.
+    const parGravite = classifierNiveau({ severiteQualitative: severite, recurrenceCount: recurrence, tailleEchantillon: recurrence });
+    if (RANG_NIVEAU[parGravite.niveau] > RANG_NIVEAU[classification.niveau]) classification = parGravite;
     return {
       ...classification,
-      impactMesureEur: null, impactPotentielEur,
+      impactMesureEur: null, impactPotentielEur: valeurEstimee,
       recurrenceCount: recurrence, tailleEchantillon: recurrence,
-      preuve: { gravite: input.gravite || null, nbAlertesRecentes: recurrence, valeurEstimeeTotal: impactPotentielEur },
+      regularisationPonctuelle: erreurComptage,
+      preuve: {
+        gravite: input.gravite || null, nbAlertesRecentes: recurrence, valeurEstimeeTotal: valeurEstimee,
+        natureConfirmee: nature, confirmationPhysique: confirme, incoherences,
+        regularisationPonctuelle: erreurComptage,
+      },
     };
   }
+
+  // ------------------------------------------------------------
+  // RQ-C1 — Statut du risque, état d'observation, fermeture, récidive
+  // ------------------------------------------------------------
+  // Deux notions distinctes : le STATUT du risque (cycle de vie) et l'ÉTAT
+  // D'OBSERVATION du cycle courant (ce que la mesure dit aujourd'hui).
+  // Rien n'est « résolu » par défaut ; l'absence de donnée n'est jamais
+  // « normale » ; un signal non rafraîchi montre sa dernière observation.
+  const STATUTS_RISQUE = ['actif', 'en_traitement', 'sous_surveillance', 'non_evalue', 'resolu'];
+  const ETATS_OBSERVATION = ['cause_presente', 'aggravation', 'amelioration', 'normale_observee', 'donnees_insuffisantes', 'mesure_absente'];
+  const LABEL_ETAT_OBSERVATION = {
+    cause_presente: 'Cause toujours présente', aggravation: 'Aggravation', amelioration: 'Amélioration',
+    normale_observee: 'Normale observée', donnees_insuffisantes: 'Données insuffisantes', mesure_absente: 'Mesure absente',
+  };
+  // Libellé d'affichage unique du STATUT du risque. Les clés ne changent pas
+  // (`non_evalue` est contrainte par un CHECK en base) ; seul le texte montré
+  // l'est : « non évalué » laissait croire qu'on n'avait rien mesuré, alors que
+  // le signal est à réévaluer. Toute page qui montre le statut passe par cette table.
+  const LABEL_STATUT_RISQUE = {
+    actif: 'Actif', en_traitement: 'En traitement', sous_surveillance: 'Sous surveillance',
+    non_evalue: 'À réévaluer', resolu: 'Résolu',
+  };
+  // Paramètre de lecture (fraîcheur), pas un seuil de risque : RQ-C2 ne le touche pas.
+  const SEUIL_NON_ACTUALISE_JOURS = 7;
+  // Conformités consécutives exigées pour fermer (points 4).
+  const SEUIL_CONFORMES_CONSECUTIFS = 10;
+
+  function determinerEtatObservation({ qualification, niveauPrecedent, observeConforme }) {
+    const q = qualification || {};
+    if (q.etatObservation && ETATS_OBSERVATION.indexOf(q.etatObservation) >= 0) return q.etatObservation;
+    if (!q.niveau) return 'mesure_absente';
+    if (observeConforme === true) return 'normale_observee';
+    if (q.niveau === 'anomalie' && (q.niveauConfiance === 'D' || q.tailleEchantillon === 0)) return 'donnees_insuffisantes';
+    const rang = RANG_NIVEAU[q.niveau];
+    const prec = niveauPrecedent && RANG_NIVEAU[niveauPrecedent] != null ? RANG_NIVEAU[niveauPrecedent] : null;
+    if (prec != null && rang > prec) return 'aggravation';
+    if (prec != null && rang < prec) return 'amelioration';
+    return 'cause_presente';
+  }
+
+  // Conditions de fermeture par domaine. `ctx` vient des moteurs officiels
+  // (jamais recalculé ici). Retour : {ferme, motifs[], champPrepare?}.
+  function evaluerConditionFermeture(domaine, ctx) {
+    const c = ctx || {};
+    const ok = (ferme, motif) => ({ ferme: !!ferme, motifs: [motif] });
+    if (domaine === 'caisse') {
+      return ok((c.conformesConsecutifs || 0) >= SEUIL_CONFORMES_CONSECUTIFS,
+        `${c.conformesConsecutifs || 0}/${SEUIL_CONFORMES_CONSECUTIFS} audits conformes consécutifs`);
+    }
+    if (domaine === 'fdj') {
+      const regul = c.ecartsRegularises === true;
+      const n = c.conformesConsecutifs || 0;
+      return { ferme: n >= SEUIL_CONFORMES_CONSECUTIFS && regul,
+        motifs: [`${n}/${SEUIL_CONFORMES_CONSECUTIFS} contrôles conformes consécutifs`, regul ? 'écarts régularisés' : 'régularisation des écarts non vérifiée'] };
+    }
+    if (domaine === 'carburant') {
+      const sur = c.autonomieSuffisante === true && c.donneesFiables === true;
+      return ok(sur, sur ? 'autonomie suffisante confirmée par données fiables' : 'autonomie suffisante non confirmée par des données fiables');
+    }
+    if (domaine === 'inventaire') {
+      // `erreur_comptage` ne ferme jamais un problème récurrent.
+      const recompte = c.recompteConforme === true;
+      const explique = c.ecartExpliqueEtRegularisationVerifiee === true;
+      const recurrent = (c.recurrence || 0) >= SEUIL_RECURRENCE_SIGNAL_FAIBLE;
+      if (c.natureConfirmee === 'erreur_comptage' && recurrent && !recompte) {
+        return ok(false, 'erreur de comptage : régularisation ponctuelle, pas une résolution du problème récurrent');
+      }
+      return ok(recompte || explique, recompte ? 'recomptage conforme' : explique ? 'écart expliqué et régularisation vérifiée' : 'ni recomptage conforme ni régularisation vérifiée');
+    }
+    if (domaine === 'marge') {
+      const n = c.periodesComparablesConformesConsecutives || 0;
+      return ok(n >= 2, `${n}/2 périodes comparables conformes consécutives`);
+    }
+    if (domaine === 'produits_appel') {
+      return { ferme: false, motifs: ['champ préparé, condition non encore définie'], champPrepare: true };
+    }
+    return ok(false, 'aucune condition de fermeture définie pour ce domaine');
+  }
+
+  // Récidive : réapparition après une résolution. Compteur, lien (date de la
+  // dernière résolution) et délai lisibles depuis l'historique du signal.
+  function calculerRecidive(signal) {
+    const hist = Array.isArray(signal && signal.historique_transitions) ? signal.historique_transitions : [];
+    const resolutions = hist.filter(h => h && h.nouveau_niveau === 'resolu');
+    const reapparitions = hist.filter(h => h && (h.ancien_niveau === 'resolu' || h.reapparition === true));
+    const nb = Math.max(reapparitions.length, 0);
+    const derniere = resolutions.length ? resolutions[resolutions.length - 1] : null;
+    const reap = reapparitions.length ? reapparitions[reapparitions.length - 1] : null;
+    let delaiJours = null;
+    if (derniere && reap && derniere.date && reap.date) {
+      delaiJours = Math.max(0, Math.floor((new Date(reap.date) - new Date(derniere.date)) / 86400000));
+    }
+    return { recidive: nb > 0, nbRecidives: nb, derniereResolutionLe: derniere ? derniere.date : null, reapparuLe: reap ? reap.date : null, delaiJours };
+  }
+
+  // Fonction de lecture unique (point 13) : Brief, Cockpit et Rapport
+  // l'appellent, aucun ne recalcule de son côté.
+  function qualifierSignalPourLecture(signal, maintenant, contexteFermeture) {
+    const s = signal || {};
+    const preuve = s.preuve || {};
+    const now = maintenant ? new Date(maintenant) : new Date();
+    const derniere = s.observation_le || s.derniere_detection_le || s.updated_at || null;
+    const jours = derniere ? Math.floor((now - new Date(derniere)) / 86400000) : null;
+    const nonActualise = jours == null || jours > SEUIL_NON_ACTUALISE_JOURS;
+    const etatBrut = s.etat_observation || preuve.etat_observation;
+    let etat = etatBrut && ETATS_OBSERVATION.indexOf(etatBrut) >= 0 ? etatBrut : null;
+    if (!etat) etat = s.niveau ? 'cause_presente' : 'mesure_absente';
+    const fermeture = evaluerConditionFermeture(s.domaine, contexteFermeture);
+    const resolu = s.statut === 'resolu';
+    const statutBrut = s.statut_risque || preuve.statut_risque;
+    let statut = statutBrut && STATUTS_RISQUE.indexOf(statutBrut) >= 0 ? statutBrut : null;
+    if (resolu) statut = 'resolu';
+    else if (!statut) statut = etat === 'mesure_absente' ? 'non_evalue' : 'actif';
+    return {
+      statut, etatObservation: etat, labelEtat: LABEL_ETAT_OBSERVATION[etat],
+      derniereObservationLe: derniere, joursDepuisObservation: jours, nonActualise,
+      urgence: s.niveau ? classifierUrgence({ niveau: s.niveau }) : null,
+      fermeture, recidive: calculerRecidive(s),
+      incoherences: Array.isArray(preuve.incoherences) ? preuve.incoherences : [],
+    };
+  }
+
+  // Tri d'affichage (correction 1) : urgence, puis niveau, puis observation la plus récente.
+  function comparerSignauxPourAffichage(a, b) {
+    const ua = RANG_URGENCE[a.urgence] != null ? RANG_URGENCE[a.urgence] : -1;
+    const ub = RANG_URGENCE[b.urgence] != null ? RANG_URGENCE[b.urgence] : -1;
+    if (ua !== ub) return ub - ua;
+    const na = RANG_NIVEAU[a.niveau] != null ? RANG_NIVEAU[a.niveau] : -1;
+    const nb = RANG_NIVEAU[b.niveau] != null ? RANG_NIVEAU[b.niveau] : -1;
+    if (na !== nb) return nb - na;
+    return String(b.derniereObservationLe || '').localeCompare(String(a.derniereObservationLe || ''));
+  }
+
+  // Requalification d'un signal existant au premier cycle (points 7 et 14) :
+  // jamais supprimé. Un signal sans observation récente (fenêtre de fraîcheur
+  // dépassée) n'est PAS déclaré « actif / cause présente » : il devient
+  // non_evalue / mesure_absente, daté de sa dernière détection.
+  const FENETRE_REQUALIFICATION_JOURS = 30; // paramètre de lecture, pas un seuil de risque
+  function requalifierSignalExistant(signal, maintenant) {
+    const s = signal || {};
+    const preuve = s.preuve || {};
+    const now = maintenant ? new Date(maintenant) : new Date();
+    const derniere = s.derniere_detection_le || s.updated_at || null;
+    const jours = derniere ? Math.floor((now - new Date(derniere)) / 86400000) : null;
+    const frais = jours != null && jours <= FENETRE_REQUALIFICATION_JOURS;
+    const requalifiable = !!(s.niveau && s.domaine && Object.keys(preuve).length > 0) && frais;
+    const resolu = s.statut === 'resolu';
+    return {
+      id: s.id || null,
+      supprime: false,
+      etatObservation: resolu ? null : (requalifiable ? 'cause_presente' : 'mesure_absente'),
+      statutRisque: resolu ? 'resolu' : (requalifiable ? 'actif' : 'non_evalue'),
+      observationLe: derniere,
+      preuve: { ...preuve, etat_observation: requalifiable ? 'cause_presente' : 'mesure_absente',
+        requalifie_le_premier_cycle: true },
+    };
+  }
+
 
   // ------------------------------------------------------------
   // DOMAINE PILOTE 5 — ÉQUIPE (ponctualité, Cadrage risques Phase 6,
@@ -684,10 +938,13 @@
   }
 
   global.NexusRisques = {
+    STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, SEUIL_NON_ACTUALISE_JOURS, SEUIL_CONFORMES_CONSECUTIFS,
+    determinerEtatObservation, evaluerConditionFermeture, calculerRecidive, qualifierSignalPourLecture,
+    comparerSignauxPourAffichage, requalifierSignalExistant,
     NIVEAUX, RANG_NIVEAU, LABEL_NIVEAU,
-    URGENCES, RANG_URGENCE, LABEL_URGENCE, SEUIL_ANCIENNETE_INSTALLEE_JOURS,
+    URGENCES, RANG_URGENCE, LABEL_URGENCE,
     classifierNiveau, determinerTransition, genererPhraseContexte, classifierUrgence,
-    qualifierEcartCaisse, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
+    qualifierEcartCaisse, qualifierEcartFdj, decomposerManquesExcedents, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
     qualifierAutonomieCarburant,
     qualifierAlerteInventaire, qualifierPonctualiteCollaborateur, SEUIL_RETARDS_RECURRENTS,
     niveauConfiance,
