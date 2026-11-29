@@ -67,7 +67,7 @@ assert('M14 qualifierSignalPourLecture exportée et unique', typeof R.qualifierS
 const tri = [{ urgence: 'moyenne', niveau: 'signal_faible', derniereObservationLe: '2026-11-28' }, { urgence: 'immediate', niveau: 'exposition', derniereObservationLe: '2026-11-01' }, { urgence: 'immediate', niveau: 'risque_avere', derniereObservationLe: '2026-11-01' }].sort(R.comparerSignauxPourAffichage);
 assert('M15 ordre urgence → niveau → date', tri[0].niveau === 'risque_avere' && tri[1].niveau === 'exposition' && tri[2].urgence === 'moyenne');
 // M16 requalification : jamais supprimé
-const rq = R.requalifierSignalExistant({ id: 'a', domaine: 'caisse', niveau: 'exposition', preuve: { x: 1 } });
+const rq = R.requalifierSignalExistant({ id: 'a', domaine: 'caisse', niveau: 'exposition', preuve: { x: 1 }, derniere_detection_le: new Date(Date.now() - 86400000).toISOString() });
 const rq2 = R.requalifierSignalExistant({ id: 'b', domaine: 'caisse', niveau: 'exposition', preuve: {} });
 assert('M16 requalifiable => cause_presente, jamais supprimé', rq.etatObservation === 'cause_presente' && rq.supprime === false);
 assert('M16 non requalifiable => mesure_absente, jamais supprimé', rq2.etatObservation === 'mesure_absente' && rq2.supprime === false);

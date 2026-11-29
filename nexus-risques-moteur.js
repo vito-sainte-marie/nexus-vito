@@ -299,6 +299,12 @@
   // avec urgence immédiate. Les écarts signés viennent de `agregation.audits`
   // (valeur validée prioritaire) ; sans audits, repli sur l'ancien cumul.
   function decomposerManquesExcedents(agregation) {
+    // RQ-C1 : résultat officiel du moteur Écarts (mêmes lignes que Paye) ;
+    // jamais recalculé ici, jamais compensé.
+    const off = agregation && agregation.officiel;
+    if (off && isFinite(Number(off.manquesEur))) {
+      return { manques: Number(off.manquesEur), excedents: Number(off.excedentsEur) || 0, pireManque: Number(off.pireManqueEur) || 0 };
+    }
     const audits = Array.isArray(agregation.audits) ? agregation.audits : null;
     if (!audits) return null;
     let manques = 0, excedents = 0, pireManque = 0;
@@ -821,17 +827,26 @@
     return String(b.derniereObservationLe || '').localeCompare(String(a.derniereObservationLe || ''));
   }
 
-  // Requalification d'un signal existant au premier cycle (point 14) : jamais
-  // supprimé ; si rien ne permet de le requalifier => mesure_absente.
-  function requalifierSignalExistant(signal) {
+  // Requalification d'un signal existant au premier cycle (points 7 et 14) :
+  // jamais supprimé. Un signal sans observation récente (fenêtre de fraîcheur
+  // dépassée) n'est PAS déclaré « actif / cause présente » : il devient
+  // non_evalue / mesure_absente, daté de sa dernière détection.
+  const FENETRE_REQUALIFICATION_JOURS = 30; // paramètre de lecture, pas un seuil de risque
+  function requalifierSignalExistant(signal, maintenant) {
     const s = signal || {};
     const preuve = s.preuve || {};
-    const requalifiable = !!(s.niveau && s.domaine && Object.keys(preuve).length > 0);
+    const now = maintenant ? new Date(maintenant) : new Date();
+    const derniere = s.derniere_detection_le || s.updated_at || null;
+    const jours = derniere ? Math.floor((now - new Date(derniere)) / 86400000) : null;
+    const frais = jours != null && jours <= FENETRE_REQUALIFICATION_JOURS;
+    const requalifiable = !!(s.niveau && s.domaine && Object.keys(preuve).length > 0) && frais;
+    const resolu = s.statut === 'resolu';
     return {
       id: s.id || null,
       supprime: false,
-      etatObservation: requalifiable ? 'cause_presente' : 'mesure_absente',
-      statutRisque: s.statut === 'resolu' ? 'resolu' : (requalifiable ? 'actif' : 'non_evalue'),
+      etatObservation: resolu ? null : (requalifiable ? 'cause_presente' : 'mesure_absente'),
+      statutRisque: resolu ? 'resolu' : (requalifiable ? 'actif' : 'non_evalue'),
+      observationLe: derniere,
       preuve: { ...preuve, etat_observation: requalifiable ? 'cause_presente' : 'mesure_absente',
         requalifie_le_premier_cycle: true },
     };

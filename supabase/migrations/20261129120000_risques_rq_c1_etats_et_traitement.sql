@@ -133,13 +133,22 @@ begin
         update public.nexus_risk_signals set
           etat_observation = v_etat, observation_le = v_now,
           observation_preuve = coalesce(c->'preuve', '{}'::jsonb),
-          derniere_detection_le = v_now, updated_at = v_now
+          derniere_detection_le = case when v_etat = 'mesure_absente' then v_exist.derniere_detection_le else v_now end,
+          updated_at = v_now
         where id = v_exist.id returning id into v_id;
       else
         if v_niveau is distinct from v_exist.niveau then
           v_hist := v_hist || jsonb_build_array(jsonb_build_object(
             'date', v_now, 'ancien_niveau', v_exist.niveau, 'nouveau_niveau', v_niveau,
             'motif', c->>'motif', 'etat_observation', v_etat));
+        end if;
+        if v_etat = 'aggravation' and v_exist.statut <> 'resolu'
+           and v_exist.statut_risque in ('en_traitement', 'sous_surveillance') then
+          -- Aggravation pendant un traitement ou une surveillance : retour à actif, tracé.
+          v_hist := v_hist || jsonb_build_array(jsonb_build_object(
+            'date', v_now, 'ancien_niveau', v_exist.niveau, 'nouveau_niveau', v_niveau,
+            'motif', 'retour_actif_aggravation', 'ancien_statut_risque', v_exist.statut_risque,
+            'etat_observation', v_etat));
         end if;
         if v_exist.statut = 'resolu' then
           -- Récidive : lien (résolution précédente), délai et compteur lisibles.
@@ -159,7 +168,7 @@ begin
           impact_potentiel_eur = (c->>'impact_potentiel_eur')::numeric,
           action_recommandee = coalesce(nullif(c->>'action_recommandee', ''), v_exist.action_recommandee),
           recurrence_count = coalesce((c->>'recurrence_count')::int, v_exist.recurrence_count),
-          derniere_detection_le = v_now,
+          derniere_detection_le = case when v_etat = 'mesure_absente' then v_exist.derniere_detection_le else v_now end,
           historique_transitions = v_hist,
           statut = 'surveille',
           resolu_le = case when v_exist.statut = 'resolu' then null else v_exist.resolu_le end,
@@ -167,6 +176,7 @@ begin
           statut_risque = case
             when v_exist.statut = 'resolu' then 'actif'
             when v_etat = 'mesure_absente' then 'non_evalue'
+            when v_etat = 'aggravation' then 'actif'
             when v_exist.statut_risque in ('en_traitement', 'sous_surveillance') then v_exist.statut_risque
             else 'actif' end,
           etat_observation = v_etat, observation_le = v_now,
@@ -233,7 +243,7 @@ begin
     when 'prendre_en_charge' then 'en_traitement'
     when 'surveiller' then 'sous_surveillance'
     when 'declarer_action_ponctuelle' then coalesce(v_exist.statut_risque, 'actif')
-    when 'declarer_action_de_fond' then 'en_traitement'
+    when 'declarer_action_de_fond' then 'sous_surveillance'
     else 'resolu' end;
 
   update public.nexus_risk_signals set
