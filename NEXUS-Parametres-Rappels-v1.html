@@ -56,6 +56,7 @@
   .btn{font-family:var(--sans); font-size:13.5px; font-weight:600; border:none; border-radius:8px; padding:12px; cursor:pointer; width:100%; background:var(--cyan); color:#04141a;}
 
   .rappel-manuel{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--hairline); font-size:12.5px;}
+  .rappel-du-jour{background:var(--amber-dim); color:var(--amber); border-radius:8px; padding:8px;}
   .rappel-manuel button{background:var(--red-dim); color:var(--red); border:none; border-radius:6px; padding:5px 9px; cursor:pointer; font-size:11px;}
 
   .info-box{background:var(--panel-raised); border:1px dashed var(--hairline); border-radius:10px; padding:13px; font-size:11.5px; color:var(--text-mid); line-height:1.6;}
@@ -426,8 +427,8 @@
     document.getElementById('rappelsManuelsListe').innerHTML = rappels.map((r, i) => {
       const duJour = estRappelDuJour(r, aujourdhui);
       return `
-      <div class="rappel-manuel" style="${duJour ? 'background:rgba(245,166,35,0.12); border-radius:8px; padding:8px;' : ''}">
-        <span>${duJour ? '🔔 ' : ''}${r.titre} — ${r.heure || '08:00'} · ${LABEL_FREQUENCE[r.frequence] || 'Une fois'} (depuis le ${r.date})</span>
+      <div class="rappel-manuel${duJour ? ' rappel-du-jour' : ''}">
+        <span>${r.titre} — ${r.heure || '08:00'} · ${LABEL_FREQUENCE[r.frequence] || 'Une fois'} (depuis le ${r.date})</span>
         <button data-i="${i}">Supprimer</button>
       </div>`;
     }).join('') || '<div style="color:var(--text-dim); font-size:11.5px;">Aucun rappel manuel.</div>';
@@ -455,8 +456,8 @@
       : data.etat === 'en_retard' ? 'Import Decenium en retard de ' + data.retard_jours + ' j'
       : 'Import Decenium à faire';
     if (data.ventes && data.ventes.periode_debut) texte += ' — ventes du ' + fr(data.ventes.periode_debut) + ' au ' + fr(data.ventes.periode_fin);
-    zone.innerHTML = '<div class="rappel-manuel rappel-systeme" style="background:rgba(245,166,35,0.12); border-radius:8px; padding:8px;">'
-      + '<span>🔔 ' + texte + ' · <span style="color:var(--text-dim);">rappel système, non supprimable</span></span>'
+    zone.innerHTML = '<div class="rappel-manuel rappel-systeme rappel-du-jour">'
+      + '<span>' + texte + ' · <span style="color:var(--text-dim);">rappel système, non supprimable</span></span>'
       + '<a class="btn" href="NEXUS-Import-v1.html" style="border-radius:8px; text-decoration:none; margin-left:8px;">Ouvrir l\'import</a></div>';
   })();
 

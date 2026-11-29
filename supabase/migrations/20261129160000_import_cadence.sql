@@ -12,7 +12,7 @@
 -- Règle : échéance = dernier passage du jour et de l'heure réglés, dans le
 -- fuseau `sites.timezone` (jamais UTC). Un import fait le jour de l'échéance, ou
 -- après, solde l'échéance. Avant l'heure réglée, c'est l'échéance précédente qui
--- compte. « À faire » le jour de l'échéance, « en retard » dès le lendemain.
+-- compte. « À faire » le jour de l'échéance seulement si le dernier import couvre l'échéance précédente ; sinon, et dès le lendemain, « en retard ».
 -- Ventes et stock sont jugés séparément. Fuseau vide ou inconnu : « non
 -- évaluable », jamais de repli sur UTC.
 -- Période à importer (ventes) : lendemain du dernier `products.periode_fin`
@@ -133,7 +133,7 @@ begin
       when v_s.import_rappel_exports not in ('ventes', 'ventes_stock') then 'non_suivi'
       when v_ventes_at is null then 'jamais'
       when (v_ventes_at at time zone v_tz)::date >= v_due_date then 'a_jour'
-      when v_today = v_due_date then 'a_faire'
+      when v_today = v_due_date and (v_ventes_at at time zone v_tz)::date >= v_due_date - 7 then 'a_faire'
       else 'en_retard' end,
     'periode_debut', case when v_from is not null and v_from <= v_today - 1 then v_from end,
     'periode_fin', case when v_from is not null and v_from <= v_today - 1 then v_today - 1 end);
@@ -145,7 +145,7 @@ begin
       when v_s.import_rappel_exports not in ('stock', 'ventes_stock') then 'non_suivi'
       when v_stock_at is null then 'jamais'
       when (v_stock_at at time zone v_tz)::date >= v_due_date then 'a_jour'
-      when v_today = v_due_date then 'a_faire'
+      when v_today = v_due_date and (v_stock_at at time zone v_tz)::date >= v_due_date - 7 then 'a_faire'
       else 'en_retard' end);
 
   v_global := case
