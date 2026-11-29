@@ -92,6 +92,9 @@ declare
   v_stock jsonb;
   v_from date;
   v_global text;
+  v_dernier date;
+  v_premiere date;
+  v_retard int;
 begin
   if v_role is null or v_role not in ('manager', 'gerant') or v_site is null then
     raise exception 'import_cadence_etat : réservé au manager et au gérant' using errcode = '42501';
@@ -151,10 +154,24 @@ begin
     when 'jamais' in (v_ventes->>'etat', v_stock->>'etat') then 'jamais'
     else 'a_jour' end;
 
+  -- Retard : depuis la PREMIERE échéance manquée après le plus ancien dernier import
+  -- encore en défaut (jour local), pas depuis la plus récente échéance.
+  select min(d) into v_dernier from (
+    select (v_ventes->>'dernier_import')::date as d where v_ventes->>'etat' in ('a_faire', 'en_retard')
+    union all
+    select (v_stock->>'dernier_import')::date where v_stock->>'etat' in ('a_faire', 'en_retard')) x;
+  if v_dernier is null then
+    v_premiere := v_due_date;
+  else
+    v_premiere := (v_dernier + 1) + ((v_s.import_rappel_jour - extract(isodow from (v_dernier + 1))::int) + 7) % 7;
+    if v_premiere > v_due_date then v_premiere := v_due_date; end if;
+  end if;
+  v_retard := case when v_global = 'a_jour' then 0 else greatest(v_today - v_premiere, 0) end;
+
   return jsonb_build_object(
     'evaluable', true, 'fuseau', v_tz,
     'jour', v_s.import_rappel_jour, 'heure', v_s.import_rappel_heure, 'exports', v_s.import_rappel_exports,
-    'echeance', v_due_date, 'retard_jours', case when v_global = 'a_jour' then 0 else greatest(v_today - v_due_date, 0) end,
+    'echeance', v_due_date, 'premiere_echeance_manquee', v_premiere, 'retard_jours', v_retard,
     'etat', v_global, 'ventes', v_ventes, 'stock', v_stock);
 end;
 $$;

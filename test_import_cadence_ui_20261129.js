@@ -36,6 +36,26 @@ ok('app rappel réservé aux managers', () => {
   assert(A.includes('Import Decenium'));
 });
 
+// Corrections de la revue 7259123363 (#439)
+ok('app rappel additif', () => {
+  assert(A.includes('IMPORT_DECENIUM_RAPPEL') && /if \(IMPORT_DECENIUM_RAPPEL\) n\+\+/.test(A));
+  assert(A.includes('navRappelsImport'));
+  assert(/\(data\.etat === 'jamais' \? 'Aucun import Decenium'[^\n]*\)\) \+ per/.test(A), 'le suffixe de période couvre les trois textes');
+});
+const RP = lire('NEXUS-Parametres-Rappels-v1.html');
+ok('rappels entrée système', () => {
+  assert(RP.includes('id="rappelImportDecenium"') && RP.includes("rpc('import_cadence_etat')"));
+  assert(RP.includes('rappel système, non supprimable') && RP.includes('Aucun import Decenium'));
+});
+ok('station non évaluable', () => {
+  assert(P.includes('evaluable === false') && P.includes('Fuseau horaire de la station à renseigner') && P.includes('Station introuvable'));
+  assert(!/undefined/.test(P.slice(P.indexOf("rpc('import_cadence_etat')"), P.indexOf("rpc('import_cadence_etat')") + 2500)));
+});
+ok('charte produits', () => {
+  assert(/\.imp-ban\{[^}]*border-radius:12px/.test(R), 'carte 12 px');
+  assert(/\.imp-ban-btn\{[^}]*border-radius:8px/.test(R), 'bouton 8 px');
+});
+
 // Migration : les deux fonctions existent, réservées aux rôles manager et gérant, sans droit pour anon.
 const M = lire('supabase/migrations/20261129160000_import_cadence.sql');
 ok('migration fonctions', () => { assert(/function public\.import_rappel_regler/.test(M)); assert(/function public\.import_cadence_etat/.test(M)); assert(/from anon/.test(M)); });

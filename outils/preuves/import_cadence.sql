@@ -120,6 +120,14 @@ select pg_temp.verifier('C6 échéance il y a 2 jours, import il y a 3 jours : e
   'en_retard/2', (pg_temp.etat(pg_temp.uid('manager','nexus-station-test')) ->> 'etat')||'/'||
   (pg_temp.etat(pg_temp.uid('manager','nexus-station-test')) ->> 'retard_jours'));
 
+-- C7 : trois semaines sans import (réglage hebdomadaire, échéance il y a 2 jours) :
+-- le retard part de la PREMIERE échéance manquée après l'import (il y a 20 j) = il y a 16 j
+select pg_temp.vider('nexus-station-test'); select pg_temp.vente('nexus-station-test', 20, '12:00', 20);
+select pg_temp.verifier('C7 import il y a 20 jours : retard depuis la première échéance manquée (16)',
+  'en_retard/16/'||(pg_temp.jour()-16)::text, (pg_temp.etat(pg_temp.uid('manager','nexus-station-test')) ->> 'etat')||'/'||
+  (pg_temp.etat(pg_temp.uid('manager','nexus-station-test')) ->> 'retard_jours')||'/'||
+  (pg_temp.etat(pg_temp.uid('manager','nexus-station-test')) ->> 'premiere_echeance_manquee'));
+
 -- ===== Import partiel : ventes faites, stock manquant =====
 select pg_temp.vider('nexus-station-test');
 select pg_temp.cfg('nexus-station-test', pg_temp.iso(pg_temp.jour()), 0, 'ventes_stock');

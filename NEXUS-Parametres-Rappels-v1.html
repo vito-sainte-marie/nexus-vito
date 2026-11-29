@@ -164,6 +164,7 @@
         <option value="annuel">Tous les ans (ex: anniversaire)</option>
       </select>
       <button class="btn" id="ajouterRappel">+ Ajouter</button>
+      <div id="rappelImportDecenium" style="margin-top:12px;"></div>
       <div id="rappelsManuelsListe" style="margin-top:12px;"></div>
     </div>
 
@@ -441,6 +442,23 @@
     });
   }
   afficherRappelsManuels();
+
+  // --- Rappel systeme : import Decenium (non supprimable, rien en localStorage) ---
+  (async function rappelSystemeImport() {
+    const zone = document.getElementById('rappelImportDecenium');
+    if (!zone || typeof nexusClient === 'undefined' || typeof nexusClient.rpc !== 'function') return;
+    const { data, error } = await nexusClient.rpc('import_cadence_etat');
+    if (error || !data || data.evaluable === false) return;
+    if (!['a_faire', 'en_retard', 'jamais'].includes(data.etat)) return;
+    const fr = d => d ? String(d).split('-').reverse().join('/') : '';
+    let texte = data.etat === 'jamais' ? 'Aucun import Decenium'
+      : data.etat === 'en_retard' ? 'Import Decenium en retard de ' + data.retard_jours + ' j'
+      : 'Import Decenium à faire';
+    if (data.ventes && data.ventes.periode_debut) texte += ' — ventes du ' + fr(data.ventes.periode_debut) + ' au ' + fr(data.ventes.periode_fin);
+    zone.innerHTML = '<div class="rappel-manuel rappel-systeme" style="background:rgba(245,166,35,0.12); border-radius:8px; padding:8px;">'
+      + '<span>🔔 ' + texte + ' · <span style="color:var(--text-dim);">rappel système, non supprimable</span></span>'
+      + '<a class="btn" href="NEXUS-Import-v1.html" style="border-radius:8px; text-decoration:none; margin-left:8px;">Ouvrir l\'import</a></div>';
+  })();
 
   document.getElementById('ajouterRappel').addEventListener('click', () => {
     const titre = document.getElementById('r_titre').value.trim();

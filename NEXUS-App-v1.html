@@ -1714,6 +1714,7 @@
       { "date_commande": "2027-02-05", "semaine": 58, "periode_debut": "2027-02-07", "periode_fin": "2027-02-28" }
     ]
   };
+  let IMPORT_DECENIUM_RAPPEL = null; // {etat, texte} une fois import_cadence_etat lu
   function compterRappelsUrgents() {
     const today = new Date(); today.setHours(0,0,0,0);
     const jours = d => Math.round((new Date(d) - today) / 86400000);
@@ -1722,6 +1723,7 @@
     if (prochaine && jours(prochaine.date_commande) <= 1) n++;
     const rappelsManuels = JSON.parse(localStorage.getItem('nexus_rappels_manuels') || '[]');
     rappelsManuels.forEach(r => { if (jours(r.date) >= 0 && jours(r.date) <= 1) n++; });
+    if (IMPORT_DECENIUM_RAPPEL) n++; // rappel système d'import Decenium (IMPORT-CADENCE)
     return n;
   }
 
@@ -4052,18 +4054,38 @@
       setInterval(verifierPrixEtMettreAJourRappel, uneHeure);
     }
 
-    (function verifierRappelsUrgents() {
-      if (compterRappelsUrgents() > 0) {
-        const navRappels = document.getElementById('navRappels');
-        if (navRappels) {
-          navRappels.classList.add('urgent');
-          document.getElementById('navRappelsBadge').innerHTML = ' <span class="badge-urgent">● Urgent</span>';
+    // Badge et descriptif du menu Rappels : un seul rendu, additif. Les rappels
+    // existants (fournisseurs, manuels) et le rappel système d'import Decenium
+    // s'ajoutent ; aucun n'écrase l'autre.
+    function majRappelsMenu() {
+      const nav = document.getElementById('navRappels');
+      const badge = document.getElementById('navRappelsBadge');
+      if (!nav || !badge) return;
+      const urgentsHabituels = compterRappelsUrgents() - (IMPORT_DECENIUM_RAPPEL ? 1 : 0);
+      let html = '';
+      if (urgentsHabituels > 0) html += ' <span class="badge-urgent">● Urgent</span>';
+      if (IMPORT_DECENIUM_RAPPEL) html += ' <span class="badge-urgent">● Import Decenium</span>';
+      badge.innerHTML = html;
+      if (html) nav.classList.add('urgent');
+      let ligne = document.getElementById('navRappelsImport');
+      if (IMPORT_DECENIUM_RAPPEL) {
+        if (!ligne) {
+          ligne = document.createElement('div');
+          ligne.className = 'nav-desc';
+          ligne.id = 'navRappelsImport';
+          const corps = nav.querySelector('.nav-body');
+          if (corps) corps.appendChild(ligne);
         }
+        if (ligne) ligne.textContent = IMPORT_DECENIUM_RAPPEL.texte;
+      } else if (ligne) {
+        ligne.remove();
       }
-    })();
+    }
+    majRappelsMenu();
 
-    // IMPORT-CADENCE : rappel système d'import Decenium dans Rappels (managers).
-    // Non supprimable (calculé côté serveur, rien en localStorage) ; discret si l'appel échoue.
+    // IMPORT-CADENCE : rappel système d'import Decenium (managers). Calculé côté
+    // serveur, non supprimable (rien en localStorage), compté dans compterRappelsUrgents().
+    // Discret si l'appel échoue ou si la station n'est pas évaluable.
     (async function rappelImportDecenium() {
       if (!estNiveauManager) return;
       try {
@@ -4072,16 +4094,12 @@
         if (!['a_faire', 'en_retard', 'jamais'].includes(data.etat)) return;
         const v = data.ventes || {};
         const fr = d => String(d).split('-').reverse().join('/');
-        const nav = document.getElementById('navRappels');
-        if (!nav) return;
-        nav.classList.add('urgent');
-        const badge = document.getElementById('navRappelsBadge');
-        if (badge) badge.innerHTML = ' <span class="badge-urgent">● Import Decenium</span>';
-        const desc = nav.querySelector('.nav-desc');
-        if (desc) {
-          const per = (v.periode_debut && v.periode_fin) ? ' — ventes du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin) : '';
-          desc.textContent = 'Import Decenium à faire' + per;
-        }
+        const per = (v.periode_debut && v.periode_fin) ? ' — ventes du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin) : '';
+        IMPORT_DECENIUM_RAPPEL = {
+          etat: data.etat,
+          texte: (data.etat === 'jamais' ? 'Aucun import Decenium' : (data.etat === 'en_retard' ? 'Import Decenium en retard de ' + data.retard_jours + ' j' : 'Import Decenium à faire')) + per
+        };
+        majRappelsMenu();
       } catch (e) { console.error('import_cadence_etat:', e); }
     })();
 

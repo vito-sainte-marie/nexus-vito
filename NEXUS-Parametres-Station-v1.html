@@ -3179,6 +3179,9 @@
       o.value = String(h); o.textContent = String(h).padStart(2, '0') + ' h';
       elHeure.appendChild(o);
     }
+    elHeure.value = '9';
+    document.getElementById('impJour').value = '1';
+    document.getElementById('impExports').value = 'ventes_stock';
     const elEtat = document.getElementById('impEtat');
     const elRes = document.getElementById('impResultat');
     const LIBELLE = { a_jour: 'À jour', a_faire: 'À faire', en_retard: 'En retard', jamais: 'Jamais importé', non_suivi: 'Non suivi' };
@@ -3187,6 +3190,14 @@
       if (error || !data) {
         console.error('import_cadence_etat:', error);
         elEtat.textContent = "Réglage indisponible pour l'instant — réessayez.";
+        return;
+      }
+      if (data.evaluable === false) {
+        // Fuseau absent ou inconnu : le serveur ne renvoie ni jour, ni heure, ni exports.
+        // On garde les listes sur leurs valeurs par defaut (lundi, 9 h, ventes et stock).
+        elEtat.textContent = data.motif === 'station_introuvable'
+          ? "Station introuvable : le rappel ne peut pas être évalué."
+          : "Fuseau horaire de la station à renseigner : tant qu'il manque, le rappel ne peut pas être évalué. Vous pouvez quand même régler le jour, l'heure et les exports.";
         return;
       }
       document.getElementById('impJour').value = String(data.jour);
