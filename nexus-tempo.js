@@ -1560,19 +1560,21 @@
     return res;
   }
 
-  // Marge de la période d'import affichée (la plus récente) : MOYENNE de la
-  // période d'import, pas une marge jour par jour. Mêmes filtres que Capital :
-  // articles hors produits d'appel, lignes cohérentes (ca > 0, 0 <= marge <= ca).
-  function resumerMargeImport(productsRows, articlesAppel, analyserPeriodes) {
+  // Marge de la période d'import affichée (la plus récente) : MOYENNE de la période d'import, pas une marge jour par jour.
+  // MP-C1 (R4) : une seule voix. La marge vient de NexusProduitsMesure.margeDirectrice (lignes commerciales, hors opérations de
+  // caisse et démarques, déclarations de nature du site), plus de filtre propre qui retirait en silence les lignes négatives.
+  // Sans le moteur de mesure : « absent », jamais une marge recalculée à part. opts : { mesure, natures }.
+  function resumerMargeImport(productsRows, articlesAppel, analyserPeriodes, opts) {
     const appel = new Set(articlesAppel || []);
     const brut = (productsRows || []).filter(r => !appel.has(r.article));
     const { periodeAffichage, rowsAffichage } = analyserPeriodes(brut);
     if (!periodeAffichage) return { etat: 'absent', ca: 0, marge: 0, taux: null, debut: null, fin: null, nbArticles: 0 };
-    const propres = rowsAffichage.filter(r => (r.ca || 0) > 0 && (r.marge || 0) >= 0 && (r.marge || 0) <= (r.ca || 0));
-    const ca = propres.reduce((s, r) => s + (Number(r.ca) || 0), 0);
-    const marge = propres.reduce((s, r) => s + (Number(r.marge) || 0), 0);
-    if (!propres.length || ca <= 0) return { etat: 'absent', ca: 0, marge: 0, taux: null, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: 0 };
-    return { etat: 'ok', ca, marge, taux: marge / ca, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: propres.length };
+    const M = (opts && opts.mesure) || (typeof globalThis !== 'undefined' ? globalThis.NexusProduitsMesure : null);
+    const vide = { etat: 'absent', ca: 0, marge: 0, taux: null, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: 0 };
+    if (!M || !M.margeDirectrice) return vide;
+    const d = M.margeDirectrice(rowsAffichage, (opts && opts.natures) || []);
+    if (d.etat !== 'calculable' || !(d.ca_commercial > 0)) return vide;
+    return { etat: 'ok', ca: d.ca_commercial, marge: d.marge, taux: d.taux, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: d.lignes_commerciales };
   }
 
   // Candidat Tempo pour le Conseiller — lot G8 (11/11/2026) : CONSTAT

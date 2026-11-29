@@ -142,7 +142,8 @@ t('flèche des analyses : toujours cyan NEXUS', () => {
 t('le JS de la page est celui du lot Conseiller NEXUS et pictogrammes (empreinte du bloc script)', () => {
   const h = crypto.createHash('sha256').update(scripts).digest('hex');
   // Ré-épinglé le 26/11/2026 (lot A3, fuseau de la station) : ?v= et fuseau passé à filtrerJoursClos / prochainsPonts, rien d'autre.
-  assert.strictEqual(h, 'c804ce45ea0859498b0e7e22320a8c6df039cd969436934c9942650681ead9d1');
+  // Ré-épinglé le 28/11/2026 (MP-C1 R4) : naturesTempo chargées et passées à resumerMargeImport, rien d'autre.
+  assert.strictEqual(h, 'f289d882c3fcc38378de9bcaa7949064588a7845bb6b9e1ffe15f4c76c287778');
 });
 
 t('nexus-tempo.js intact (aucune référence aux classes de signature)', () => {

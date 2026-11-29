@@ -7,7 +7,7 @@ let n = 0;
 const t = (nom, f) => { f(); n++; console.log('OK ' + nom); };
 const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const sb = { console }; sb.window = sb; sb.globalThis = sb; vm.createContext(sb);
-['nexus-conseiller.js', 'nexus-marge.js', 'nexus-produits-mesure.js'].forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
+['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js'].forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
 const M = sb.NexusProduitsMesure;
 const D = '2026-10-05', F = '2026-11-09';
 const L = (article, cat, marge, qte, ca, x) => Object.assign({ site: 'vito', periode_debut: D, periode_fin: F, categorie: cat, article, code_barres: null, quantite: qte, prix_achat: 1, prix_vente: ca / qte, tva: 20, ca, marge }, x || {});

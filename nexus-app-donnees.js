@@ -49,7 +49,8 @@
     const fuseau = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(siteId) : null;
     // A4-1 : hors Produits la marge n'est pas évaluée (une seule voix, le moteur de Produits). Aucune lecture réseau ici.
     const cibleRes = global.NexusCibleMarge.nonEvalue();
-    const facteurs = global.NexusIndice.calculerFacteurs(rowsBrut, { fuseau, cibleMarge: global.NexusCibleMarge.cibleNotante(cibleRes) });
+    const natures = global.NexusProduitsMesure && global.NexusProduitsMesure.chargerNatures ? await global.NexusProduitsMesure.chargerNatures(client, siteId) : [];
+    const facteurs = global.NexusIndice.calculerFacteurs(rowsBrut, { fuseau, natures, cibleMarge: global.NexusCibleMarge.cibleNotante(cibleRes) });
     const candidats = global.NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau }).map(global.NexusConseiller.normaliserProduit);
     return { candidats, facteurs, cibleRes };
   }

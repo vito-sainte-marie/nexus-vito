@@ -1063,7 +1063,9 @@ ok('L0 : aucun compteur du lot réel (184, 75, 62, 31, 89) en dur dans le code d
 });
 ok('L0 démarque : article préfixé d\'une date nommé, sans marge, hors marge estimée, hors A3/A5, Conseiller et cartes', () => {
   const dem = prod('12-11-2030 ARTICLE FICTIF DATE', 'Rayon Alpha', 10, 0.03, 1.57);
-  const a = T.analyser(courantes.concat([dem]), [], A.contexteDepuisRegistres(reg, { periode }));
+  // MP-C1 E4 : la nature vient de l'unique règle (contexteDeclaratif, comme sur la page), plus d'une seconde définition dans l'écran.
+  const ctxA = Object.assign(A.contexteDepuisRegistres(reg, { periode }), { natureDe: E.contexteDeclaratif({}, courantes.concat([dem]), periode).natureDe });
+  const a = T.analyser(courantes.concat([dem]), [], ctxA);
   const b = analyse();
   const l = a.lignes.filter(x => /^12-11-2030/.test(x.article))[0];
   assert.ok(l && E.estDemarque(l));

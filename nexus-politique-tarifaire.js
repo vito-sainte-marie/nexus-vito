@@ -226,7 +226,10 @@
       const p = prec(row);
       const pvP = p ? num(p.prix_vente) : null, paP = p ? num(p.prix_achat) : null;
       const nature = (ctx.natureDe && ctx.natureDe(row)) || null;           // ex. 'sortie_perimes', 'operation_caisse'
-      const commerciale = !nature;
+      // MP-C1 R2 : seules les opérations de caisse et les démarques sont hors commerce (NexusProduitsMesure.horsCommerce) ;
+      // une ligne déclarée produit ou service commercial reste une vente.
+      const PMn = global.NexusProduitsMesure || (typeof require === 'function' ? (function () { try { return require('./nexus-produits-mesure.js'); } catch (e) { return null; } })() : null);
+      const commerciale = !(nature && (PMn && PMn.horsCommerce ? PMn.horsCommerce({ nature: typeof nature === 'string' ? nature : nature.nature }) : true));
       // Régime de prix : déclaré dans un registre (contexte.regimes) ou par une règle fournie ; jamais déduit d'un libellé ici.
       const regDecl = premier(ctx.regimes, row);
       const regime = (regDecl && regDecl.regime) || (ctx.regimeDe && ctx.regimeDe(row)) || 'libre';
@@ -416,7 +419,7 @@
       lignes.push({
         article: row.article, code_barres: cb(row), rayon: row.categorie, famille: fam.famille, sourceFamille: fam.source, noteFamille: fam.motif,
         quantite: q, pv_ht: pv, pv_ttc: pvTtc, ca_ht: ca, tva, cout: coutLigne, taux, tauxPrecedent: tauxP, variationCout: varCout, variationPv: varPv,
-        historique: !!p, nature, regime,
+        historique: !!p, nature, horsCommerce: !commerciale, regime, margeDecenium: num(row.marge), prixAchat: pa,
         regle: seuil ? { niveau: seuil.niveau, minimum: seuil.minimum ?? null, cible: seuil.cible ?? null, statutMinimum: seuil.statutMinimum || null, statutCible: seuil.statutCible || null,
           nature: regleValide ? 'validee' : seuil.indicatif ? 'indicative' : 'non_validee', valide: regleValide, seuilApplique: seuilRef, repereIndicatif: repere } : null,
         regimeDeclare: regDecl ? { regime: regDecl.regime, raison: regDecl.raison || null } : null,
@@ -431,7 +434,7 @@
       const cx = { periode: ctx.periode || null, fichierHash: ctx.fichierHash || null, dateReleve: ctx.stockDate || ctx.dateReleve || null, reglages: R };
       for (const l of lignes) {
         // Une ligne hors ventes commerciales (acompte, opération de caisse, sortie déclarée) n'est pas analysée.
-        if (l.nature) { l.anomalies = []; l.anomaliesResolues = []; continue; }
+        if (l.horsCommerce) { l.anomalies = []; l.anomaliesResolues = []; continue; }
         const an = MA.anomaliesLigne(l, cx);
         if (ctx.verifications) {
           const cyc = MA.cycleDeVie(an, ctx.verifications.filter(v => v.cle === MA.cle(l)), { fichierHash: cx.fichierHash, dateReleve: cx.dateReleve });
