@@ -26,7 +26,9 @@ function extraire(src, signature) {
 const EMPREINTES = {
   // Modification délibérée P1 (28/11, consigne Guardian 7246809530) : attacherMesures réutilise les données déjà
   // chargées, annexes préchargées en parallèle. Ancienne empreinte : a911d070…
-  'async function construireProduitsLive': '57a6be073ea371d98a9420d33ccc4acdfd7da63e9b250c95ed5a11db83135081',
+  // Modification délibérée Reveal V1-A (29/11, fiche validée Guardian 7263826912) : la période précédente est lue dans le
+  // même lancement parallèle que les périodes affichées, même cache, aucune requête de plus. Ancienne empreinte : 57a6be07…
+  'async function construireProduitsLive': '87498f16181f129ea35cfdc78a3883f79a47f5aa0726df2386b1d97c33bdb235',
   'function calculerStatutSimplifie': '86815d3167dd1c0584450af06c1d1348f3ce8f06fc110c11f4ddfa6592b10955', // S1 (consigne 6905506959), modification deliberee : statut neutre « Opération de caisse » hors indicateurs ; ancienne empreinte 4e19b740… ; lot 2 PR C : enveloppe de NexusConseiller.statutProduit (règle unique, huit statuts)
   'function calculerRangRayon': '6438804858c5a4a80a5923f43952a506f4704a8058df05a158930ce5182379ed',
   'async function chargerStockGap': '5f5c2f2c0c93ebb07048431b5197d361c3db1050c52ba8492473ccac8e5d5e0a' // P1-A (consigne 6900007486), modification deliberee : plus de qualificatifs de rotation ni de stock, « Couverture estimée » et « Stock théorique Decenium » datés, âge du relevé ; ancienne empreinte c8324026… (lot 2 PR C)

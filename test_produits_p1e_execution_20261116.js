@@ -26,7 +26,7 @@ function executer(html, extra, cible) {
   process.on('unhandledRejection', e => errs.push(e));
   const marque = []; ctx.__marque = s => marque.push(s);
   // Après l'appel d'accueil, expose les vues pour les ouvrir comme le ferait un clic, puis reviens à l'accueil.
-  const code2 = code.replace(APPEL, APPEL + `__marque('accueil');
+  const code2 = code.replace(APPEL, APPEL + `__marque('accueil'); await ANNEXES_PRET; /* Reveal V1-B : les annexes arrivent après l'accueil */
     try { for (const v of ['produits','ventes','marges','revoir','stocks','promo','scanner']) { ouvrirVue(v); __marque('vue:' + v); if (v === 'promo') __corpsPromo(); afficherAccueil(); __marque('retour:' + v); } __marque('badge:' + typeof badgePromotion({ article: 'GAZ BLEU 12,5 KG' })); } catch (e) { __errVues(e); }`);
   ctx.__errVues = e => errs.push(e);
   ctx.__corpsPromo = () => { if (cible) cible.html = corpsRec.innerHTML; };

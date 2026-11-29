@@ -89,9 +89,10 @@ const empreinte = v => { const s = figer(v); return { sha: crypto.createHash('sh
 function executer(html) {
   const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   let code = scripts[scripts.length - 1];
-  const CAPTURE = 'PRODUCT_PHOTOS = await chargerPhotosProduits();';
+  // Reveal V1-B : les annexes (comptages, promotions, photos) arrivent après l'accueil ; la capture se fait quand elles sont toutes posées.
+  const CAPTURE = '.then(() => { ANNEXES_OK = true; });';
   assert.strictEqual(code.split(CAPTURE).length, 2, 'point de capture introuvable (ou multiple)');
-  code = code.replace(CAPTURE, CAPTURE + '\n      __fini({ SYNTHESE_PRODUITS, RESUME_PRODUITS, MESURES_PRODUITS, COMPTAGES_PRODUITS, PROMOTIONS_BRUTES, PRODUCT_PHOTOS });');
+  code = code.replace(CAPTURE, '.then(() => { ANNEXES_OK = true; __fini({ SYNTHESE_PRODUITS, RESUME_PRODUITS, MESURES_PRODUITS, COMPTAGES_PRODUITS, PROMOTIONS_BRUTES, PRODUCT_PHOTOS }); });');
   const mk = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : k === 'length' ? 0 : mk(), apply: () => mk(), construct: () => mk(), set: () => true, has: () => true });
   const errs = [], win = {}, trace = [];
   const ctx = vm.createContext(new Proxy(win, { get: (t, k) => k in t ? t[k] : (k === 'undefined' ? undefined : mk()), set: (t, k, v) => { t[k] = v; return true; }, has: () => true }));
@@ -112,7 +113,7 @@ function executer(html) {
   return new Promise(resolve => {
     const debut = Date.now.call(Date); const h0 = process.hrtime.bigint();
     let capture = null, ms = null;
-    ctx.__fini = c => { ms = Number(process.hrtime.bigint() - h0) / 1e6; capture = c; setImmediate(() => setImmediate(() => { process.off('unhandledRejection', pu); resolve({ errs, capture, ms, trace, etat, ecrans: Object.fromEntries(Object.entries(els).map(([k, e]) => [k, { h: e.innerHTML, t: e.textContent }])) }); })); };
+    ctx.__fini = c => { ms = Number(process.hrtime.bigint() - h0) / 1e6; capture = c; setImmediate(() => setImmediate(() => { process.off('unhandledRejection', pu); resolve({ errs, capture, ms, trace, etat, ecrans: Object.fromEntries(Object.entries(els).map(([k, e]) => [k, { h: e.innerHTML.replace(/ data-ind>/g, '>').replace(/<span data-count="[^"]*" data-dec="\d+">([^<]*)<\/span>/g, '$1') /* Reveal V1-C : les marqueurs data-count et l'attribut data-ind enveloppent le chiffre déjà formaté ; une fois retirés, le HTML est identique à celui d'avant */, t: e.textContent }])) }); })); };
     try { vm.runInContext(code, ctx, { filename: 'page.js' }); } catch (e) { errs.push(e); }
     setTimeout(() => { if (!capture) { process.off('unhandledRejection', pu); resolve({ errs, capture: null, ms: null, trace, etat, ecrans: {} }); } }, 20000);
   });
@@ -128,6 +129,7 @@ function executer(html) {
   assert.ok(c.MESURES_PRODUITS && Object.keys(c.MESURES_PRODUITS).length, 'aucune mesure produite');
   assert.ok(c.COMPTAGES_PRODUITS instanceof Map && c.COMPTAGES_PRODUITS.size > 0, 'aucun comptage');
   assert.ok(c.PROMOTIONS_BRUTES && c.PROMOTIONS_BRUTES.campagnes.length === 2, 'promotions absentes');
+  if (process.env.P1_ECRAN) fs.writeFileSync(process.env.P1_ECRAN, JSON.stringify(r.ecrans, null, 1));
   const mesure = {
     requetes: r.trace.length, vagues: vagues(r.trace), doublons: doublons(r.trace), maxSimultanees: r.etat.maxVol,
     msSimules: Math.round(r.ms * ECHELLE),
