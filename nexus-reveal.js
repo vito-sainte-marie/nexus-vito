@@ -3,7 +3,7 @@
    Déclenché par l'événement nsk-ready de nexus-skeleton.js. Une seule boucle requestAnimationFrame, 24 compteurs au plus,
    opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
    part de 90 % de la valeur et ne dure jamais plus de 600 ms. Une section arrivée après 2 s apparaît en fondu seul.
-   Balisage : <span data-count="1234.5" data-dec="1"></span> (le texte du marqueur est la valeur finale, sans unité). */
+   Balisage : <span data-count="1234.5" data-dec="1"></span> (la valeur officielle est dans data-count, sans unité ; le marqueur est rempli par Reveal). */
 (function (root) {
   'use strict';
   var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24 };
@@ -26,7 +26,10 @@
   function cache() { return !!(doc && doc.hidden); }
   function maintenant() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
   /* Depuis le début de la navigation : au-delà de --m-tard, on ne compte plus et on n'anime plus de barre. */
-  function tardif() { return maintenant() > D.TARD; }
+  var origine = 0;
+  function tardif() { return maintenant() - origine > D.TARD; }
+  /* Une page qui recharge ses données sans naviguer (rejeu, nouvelle période) repart de zéro : le délai de 2 s se compte depuis là. */
+  function rearmer() { origine = maintenant(); }
 
   var nf = {};
   function format(v, dec) {
@@ -157,6 +160,6 @@
   }
   if (doc) { if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init(); }
 
-  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format, tardif: tardif };
+  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format, tardif: tardif, rearmer: rearmer };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NexusReveal;
 })(typeof window !== 'undefined' ? window : globalThis);

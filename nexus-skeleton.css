@@ -51,7 +51,7 @@
 .nsk-sec[data-state=loading] .nsk::before{background:linear-gradient(100deg,var(--sk-base) 30%,var(--sk-hi) 50%,var(--sk-base) 70%);background-size:260% 100%;animation:nsk-a var(--m-d-sweep) linear infinite}
 @keyframes nsk-a{from{background-position:130% 0}to{background-position:-130% 0}}
 .nsk-sec[data-state=ready] .nsk::before{opacity:0;transition:opacity var(--m-d-reveal) var(--m-ease-std) var(--d,0ms)}
-.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-in var(--m-d-fade) var(--m-ease-out) both;animation-delay:var(--d,0ms)}
+.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-in var(--m-d-fade) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
 @keyframes nsk-fade{from{opacity:0}to{opacity:1}}
 @keyframes nsk-in{from{opacity:0;transform:translateY(var(--m-lift-card,2px))}to{opacity:1;transform:none}}
 
@@ -74,7 +74,7 @@
   .nsk-sec[data-state=loading] .nsk::before{background:var(--sk-base)!important;opacity:1!important}
   .nsk-sec[data-state=refresh]>.nsk-body::after,.nsk-sec[data-state=refresh]:not(:has(>.nsk-body))::after{display:none}
   .nsk-sec[data-state=loading] .nsk::before{animation:none!important}
-  .nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-fade var(--m-d-micro) linear both!important;animation-delay:0ms!important}
+  .nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-fade var(--m-d-micro) linear backwards!important;animation-delay:0ms!important}
   .nsk-sec[data-state=ready] .nsk::before{transition:opacity var(--m-d-micro) linear!important}
 }
 

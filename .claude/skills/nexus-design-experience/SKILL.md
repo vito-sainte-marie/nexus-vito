@@ -1,6 +1,6 @@
 ---
 name: nexus-design-experience
-description: Référentiel obligatoire de conception NEXUS (v1.0). À charger avant de créer ou de modifier une page, un écran, une carte ou un composant d'interface NEXUS (HTML, CSS, rendu JS), et avant de rédiger le compte rendu d'un lot qui touche l'interface.
+description: Référentiel obligatoire de conception NEXUS (v1.1). À charger avant de créer ou de modifier une page, un écran, une carte ou un composant d'interface NEXUS (HTML, CSS, rendu JS), et avant de rédiger le compte rendu d'un lot qui touche l'interface.
 ---
 
 # NEXUS : conception et expérience (v1.0)
@@ -8,7 +8,7 @@ description: Référentiel obligatoire de conception NEXUS (v1.0). À charger av
 Référence complète : docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md. Références visuelles : NEXUS-Tempo-v2.html, puis NEXUS-Paye-v1.html.
 
 ## Avant de coder
-- Lot significatif (page, espace, carte, structure A-E) : publier sur #383 la fiche de conception du référentiel (section 7), en citant "NEXUS-REFERENTIEL-CONCEPTION v1.0", et attendre la revue de Guardian.
+- Lot significatif (page, espace, carte, structure A-E) : publier sur #383 la fiche de conception du référentiel (section 7), en citant "NEXUS-REFERENTIEL-CONCEPTION v1.1", et attendre la revue de Guardian.
 - Lot mineur (libellé, couleur d'état, alignement, correction de recette) : pas de fiche ; citer la règle appliquée dans la PR.
 
 ## Concevoir
@@ -26,6 +26,12 @@ Référence complète : docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md. Référ
 - Liste > 10 lignes : recherche, tri, filtres, 10 premières visibles.
 - Aucun bouton sans destination réelle ; aucune donnée supprimée, elle descend au niveau 3.
 - Lot de présentation : aucun calcul, droit ou isolation multisite modifié.
+
+## Mouvement (référentiel section 11)
+- Utiliser nexus-mouvement.css, nexus-reveal.js et les états .nsk-sec ; aucune animation écrite à la main dans une page.
+- Squelette dès le premier rendu ; section tardive (> 2 s) en simple fondu ; révélation 600 ms ; compteur de 90 % à 100 %, 600 ms au plus.
+- Survol 1/2/3 px, appui 0,98 ; ni rebond ni halo ; mouvement réduit respecté.
+- Mesurer avec nexus-mesure-reveal.js, avant et après. Plus de 600 ms ajoutées à la page complète : refusé.
 
 ## Avant d'annoncer une tête
 - Tests de non-régression des valeurs affichées et de chaque cible cliquable.

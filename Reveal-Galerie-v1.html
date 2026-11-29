@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS Reveal, galerie V0</title>
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261129-2200">
+<style>
+/* Jetons Tempo (même vocabulaire que les pages NEXUS) */
+:root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
+:root[data-theme=nuit]{--bg:#0d141d;--surf:#141d29;--surf2:#1a2535;--line:#263447;--tx:#e8eef6;--tx2:#9fb0c4;--cy:#4cc3ee;--grn:#3ccf94;--amb:#e7a23b;--red:#ef6b5b;--nsk-base:#223044;--nsk-hi:#2c3d55}
+@media (prefers-color-scheme:dark){:root[data-theme=auto]{--bg:#0d141d;--surf:#141d29;--surf2:#1a2535;--line:#263447;--tx:#e8eef6;--tx2:#9fb0c4;--cy:#4cc3ee;--grn:#3ccf94;--amb:#e7a23b;--red:#ef6b5b;--nsk-base:#223044;--nsk-hi:#2c3d55}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px;color:var(--tx2);font-weight:600}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.demo-badge{display:inline-block;background:var(--amb);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;letter-spacing:.02em}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:12px 0}
+.bar label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tx2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surf);color:var(--tx);padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--cy);color:#fff}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--cy);border-color:var(--cy);color:#fff}
+.scene{background:var(--surf2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:16px 0}
+#cadre{margin:0 auto;transition:max-width .2s}
+#cadre.mobile{max-width:390px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin-top:12px}
+.mobile .grid4{grid-template-columns:repeat(2,1fr)}.mobile .grid2{grid-template-columns:1fr}
+@media (max-width:640px){.grid4{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+.situation{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;font-size:14px}
+.situation b{font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none}.dot.crit{background:var(--red)}
+.kpi{min-height:92px}.kpi .lib{font-size:12px;color:var(--tx2)}.kpi .val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi .sub{font-size:12px;color:var(--tx2)}
+.histo{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:10px}
+.histo .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:11px;color:var(--tx2)}
+.histo .b{width:100%;background:var(--cy);border-radius:6px 6px 0 0;transition:background .18s}
+.histo .col:hover .b,.histo .col.hl .b{background:var(--grn)}
+.curve{width:100%;height:150px;display:block}
+.curve path{fill:none;stroke:var(--cy);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.curve .aire{fill:var(--cy);opacity:.12;stroke:none}
+.jauge{height:14px;border-radius:99px;background:var(--surf2);overflow:hidden;margin:10px 0 6px}
+.jauge i{display:block;height:100%;background:var(--grn);border-radius:99px;transform-origin:left}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{font-size:12px;color:var(--tx2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
+table.t td{padding:10px 8px;border-bottom:1px solid var(--line)}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+.mesures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:13px}
+.mesures div{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.mesures b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.mesures .ok b{color:var(--grn)}.mesures .ko b{color:var(--red)}
+.lot{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.etat{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
+.etat .btn{min-width:130px}
+.etat .btn.hov{transform:translateY(calc(-1 * var(--m-lift-btn)));box-shadow:var(--m-shadow)}
+.etat .btn.act{transform:scale(var(--m-press))}
+.etat .btn.foc{outline:2px solid var(--cy);outline-offset:2px}
+.etat .btn.dis{opacity:.45;cursor:not-allowed}
+.etat .btn.chg{background:var(--cy);color:#fff;border-color:var(--cy)}
+.menu-zone{position:relative;display:inline-block}
+.menu-zone .m-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:200px;background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:var(--m-shadow);z-index:5}
+.menu-zone .m-menu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);font:inherit;padding:10px;border-radius:8px;min-height:44px;cursor:pointer}
+.menu-zone .m-menu button:hover{background:var(--surf2)}
+.saisie label{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
+.saisie input{width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--tx);font:inherit;font-size:16px}
+.charte{width:100%;border-collapse:collapse;font-size:13px}.charte td,.charte th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.charte code{font-size:12px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:640px){.deux{grid-template-columns:1fr}}
+.deux ul{margin:0;padding-left:18px}.deux li{margin:4px 0}
+.alerte{display:none;margin-bottom:12px;padding:10px 14px;border-radius:var(--r);background:var(--red);color:#fff;font-weight:600}
+.alerte.on{display:block}
+.nsk-sec.carte{min-height:0}
+.hint{font-size:12px;color:var(--tx2);margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NEXUS Reveal, galerie de la vague V0 <span class="demo-badge">Données de démonstration</span></h1>
+  <p class="hint">Cette page charge les vrais fichiers : <code>nexus-mouvement.css</code> (via <code>nexus-skeleton.css</code>), <code>nexus-skeleton.js</code>, <code>nexus-reveal.js</code>, <code>nexus-mesure-reveal.js</code>. Tous les chiffres sont inventés.</p>
+
+  <div class="bar" id="reglages" role="group" aria-label="Réglages de la galerie">
+    <span>Thème</span>
+    <span class="seg" id="seg-theme"><button type="button" data-v="auto" aria-pressed="true">Auto</button><button type="button" data-v="jour" aria-pressed="false">Jour</button><button type="button" data-v="nuit" aria-pressed="false">Nuit</button></span>
+    <span>Format</span>
+    <span class="seg" id="seg-format"><button type="button" data-v="bureau" aria-pressed="true">Bureau</button><button type="button" data-v="mobile" aria-pressed="false">Mobile 390 px</button></span>
+    <label><input type="checkbox" id="opt-reduit"> Mouvement réduit (simulé)</label>
+    <label><input type="checkbox" id="opt-tactile"> Simuler le tactile</label>
+  </div>
+
+  <section class="scene" aria-labelledby="s1t">
+    <h2 id="s1t">Scène 1 · Tableau de bord type Produits</h2>
+    <div class="bar" role="group" aria-label="Scénario de chargement">
+      <span>Vitesse</span>
+      <span class="seg" id="seg-vitesse"><button type="button" data-v="rapide" aria-pressed="false">Rapide</button><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="lent" aria-pressed="false">Lent</button></span>
+      <span>Cas</span>
+      <span class="seg" id="seg-cas"><button type="button" data-v="nominal" aria-pressed="true">Nominal</button><button type="button" data-v="desordre" aria-pressed="false">Désordre</button><button type="button" data-v="erreur" aria-pressed="false">Une erreur</button><button type="button" data-v="vide" aria-pressed="false">Une section vide</button></span>
+    </div>
+    <div class="bar">
+      <button class="btn pri" type="button" id="b-rejouer">Rejouer le chargement</button>
+      <button class="btn" type="button" id="b-actualiser">Actualiser les données</button>
+      <button class="btn" type="button" id="b-alerte">Simuler une alerte critique</button>
+    </div>
+    <div id="alerte" class="alerte" role="alert">Alerte critique : écart de caisse à vérifier avant la clôture.</div>
+
+    <div id="cadre">
+      <div class="situation" id="s-bande"><span class="dot" id="dot"></span><span><b>Station démo</b> · mardi 24 novembre · semaine 48</span></div>
+      <div id="tableau"></div>
+    </div>
+
+    <h3 style="margin-top:14px">Mesures en direct</h3>
+    <div class="mesures" id="mesures" aria-live="off"></div>
+    <p class="hint" id="m-note">Les mesures se calculent au fil du chargement. Seuils : structure visible sous 200 ms, indicateur sous 1 s, allongement sous 600 ms, décalage 0, aucune tâche longue ajoutée.</p>
+  </section>
+
+  <section class="scene" aria-labelledby="s2t">
+    <h2 id="s2t">Scène 2 · Micro-interactions</h2>
+    <h3>Les sept états d'un bouton</h3>
+    <div class="lot">
+      <div class="etat"><button class="btn" type="button">Valider</button>repos</div>
+      <div class="etat"><button class="btn hov" type="button">Valider</button>survol (1 px)</div>
+      <div class="etat"><button class="btn foc" type="button">Valider</button>focus</div>
+      <div class="etat"><button class="btn act" type="button">Valider</button>appui (0,98)</div>
+      <div class="etat"><button class="btn dis" type="button" disabled>Valider</button>désactivé</div>
+      <div class="etat"><button class="btn chg" type="button" id="b-charge">Envoi…</button>chargement</div>
+      <div class="etat"><button class="btn" type="button" id="b-ok" style="border-color:var(--grn);color:var(--grn)">Enregistré</button>réussi</div>
+    </div>
+    <p class="hint">Les vrais boutons ci-dessous réagissent avec les jetons du socle (survol 1 px sous pointeur précis seulement, appui 0,98).</p>
+    <div class="lot" style="margin-top:6px"><button class="btn m-btn" type="button">Réel 1</button><button class="btn pri m-btn" type="button">Réel 2</button>
+      <span class="menu-zone"><button class="btn" type="button" id="b-menu" aria-expanded="false" aria-haspopup="true">Actions ▾</button>
+        <div class="m-menu" id="menu" role="menu" hidden><button role="menuitem" type="button">Exporter la période</button><button role="menuitem" type="button">Copier le lien</button><button role="menuitem" type="button">Imprimer</button></div></span>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <div class="card m-card" tabindex="0"><h3>Carte cliquable</h3><p style="margin:0">Elle se soulève de 2 px au survol, sous un pointeur précis.</p></div>
+      <div class="card"><h3>Lignes et barre mise en avant</h3>
+        <table class="t"><tbody class="m-rows"><tr><td>Gazole</td><td class="n">18 420 L</td></tr><tr><td>SP95-E10</td><td class="n">9 310 L</td></tr><tr><td>Boutique</td><td class="n">4 120 €</td></tr></tbody></table>
+        <div class="histo" id="histo-m" style="height:90px"><div class="col"><div class="b" style="height:70%"></div></div><div class="col hl"><div class="b" style="height:90%"></div></div><div class="col"><div class="b" style="height:45%"></div></div><div class="col"><div class="b" style="height:60%"></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s3t">
+    <h2 id="s3t">Scène 3 · Écran de saisie</h2>
+    <div class="card saisie" id="saisie">
+      <p class="hint" style="margin-top:0">Un écran où l'on tape ne compte pas, n'échelonne rien et ne bouge pas. Champs de 44 px.</p>
+      <label for="i1">Index de la pompe 1</label><input id="i1" inputmode="numeric" value="128 450" autocomplete="off">
+      <label for="i2">Index de la pompe 2</label><input id="i2" inputmode="numeric" value="97 312" autocomplete="off">
+      <label for="i3">Commentaire</label><input id="i3" value="Rien à signaler" autocomplete="off">
+      <p style="margin:12px 0 0"><button class="btn pri" type="button">Enregistrer</button></p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s4t">
+    <h2 id="s4t">Scène 4 · Charte du mouvement</h2>
+    <table class="charte" id="jetons"><thead><tr><th>Jeton</th><th>Valeur</th><th>Rôle</th></tr></thead><tbody></tbody></table>
+    <div class="deux" style="margin-top:12px">
+      <div class="card"><h3>Ce que fait Reveal</h3><ul>
+        <li>Pose le squelette dès le premier rendu, puis révèle la donnée sans la retarder.</li>
+        <li>Compte de 90 % vers le chiffre officiel, 600 ms au plus.</li>
+        <li>Échelonne l'arrivée de 60 ms par bloc, 360 ms au plus.</li>
+        <li>Ne touche que opacity et transform.</li>
+        <li>Garde le chiffre officiel dans le DOM pour les lecteurs d'écran.</li></ul></div>
+      <div class="card"><h3>Ce que Reveal ne fait jamais</h3><ul>
+        <li>Compter depuis zéro, rebondir, faire briller.</li>
+        <li>Animer une section arrivée après 2 s autrement que par un fondu.</li>
+        <li>Allonger la page complète de plus de 600 ms.</li>
+        <li>Bouger un écran de saisie.</li>
+        <li>Animer quand le mouvement réduit est demandé, ou à l'impression.</li></ul></div>
+    </div>
+  </section>
+</div>
+
+<script src="nexus-skeleton.js?v=20261129-2200"></script>
+<script src="nexus-reveal.js?v=20261129-2200"></script>
+<script src="nexus-mesure-reveal.js?v=20261129-2200"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var etat = { theme: 'auto', format: 'bureau', vitesse: 'normal', cas: 'nominal' };
+  var VITESSES = { rapide: { base: 120, pas: 40 }, normal: { base: 420, pas: 140 }, lent: { base: 1600, pas: 420 } };
+  var mesure = null, minuteur = null, alerte = false;
+  var DATA = {
+    ca: 48250, marge: 11820, taux: 24.5, litres: 27730,
+    familles: [['Carb.', 78], ['Boutique', 52], ['Lavage', 21], ['Gaz', 14], ['Café', 33], ['Divers', 9]],
+    semaines: [41, 44, 43, 49, 52, 50, 56, 58],
+    objectif: 82,
+    produits: [['Gazole', 18420, 24310], ['SP95-E10', 9310, 12840], ['Café', 1820, 3640], ['Lavage', 210, 2520], ['Gaz 13 kg', 96, 1780]]
+  };
+
+  /* ---------- préférences ---------- */
+  function fixerPressed(seg, v) { [].forEach.call(seg.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'); }); }
+  function groupe(id, cle, cb) {
+    var seg = $(id);
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      etat[cle] = b.dataset.v; fixerPressed(seg, b.dataset.v); if (cb) cb();
+    });
+  }
+  groupe('#seg-theme', 'theme', function () { document.documentElement.setAttribute('data-theme', etat.theme === 'jour' ? 'jour' : etat.theme); });
+  groupe('#seg-format', 'format', function () { $('#cadre').classList.toggle('mobile', etat.format === 'mobile'); });
+  groupe('#seg-vitesse', 'vitesse');
+  groupe('#seg-cas', 'cas', function () { rejouer(); });
+
+  /* mouvement réduit et tactile simulés : le vrai media query n'est pas modifiable, on neutralise ce que l'on peut */
+  $('#opt-reduit').addEventListener('change', function (e) {
+    document.documentElement.classList.toggle('sim-reduit', e.target.checked);
+    var st = document.getElementById('sim-reduit-css');
+    if (e.target.checked && !st) { st = document.createElement('style'); st.id = 'sim-reduit-css'; st.textContent = '.sim-reduit *,.sim-reduit *::before,.sim-reduit *::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}'; document.head.appendChild(st); }
+    if (!e.target.checked && st) st.remove();
+    window.__reduit = e.target.checked;
+  });
+  $('#opt-tactile').addEventListener('change', function (e) {
+    var st = document.getElementById('sim-tactile-css');
+    if (e.target.checked && !st) { st = document.createElement('style'); st.id = 'sim-tactile-css'; st.textContent = '.m-btn,.m-card,.btn,.card,.m-rows tr{transform:none!important;box-shadow:none!important}'; document.head.appendChild(st); }
+    if (!e.target.checked && st) st.remove();
+  });
+
+  /* ---------- fabrique de sections ---------- */
+  function sec(id, classe, corps) {
+    return '<div class="nsk-sec ' + (classe || '') + '" id="' + id + '" data-state="wait" aria-busy="true"><div class="nsk-body">' + corps + '</div></div>';
+  }
+  var SK = {
+    kpi: function (lib) { return '<div class="kpi"><div class="lib">' + lib + '</div><div class="val"><span class="nsk" data-k="num" style="width:6ch;height:1.2em"></span></div><div class="sub"><span class="nsk" data-k="txt" style="width:9ch;height:1em"></span></div></div>'; },
+    chart: function (h) { return '<span class="nsk" data-k="chart" style="display:block;width:100%;height:' + h + 'px"></span>'; },
+    lignes: function () { return '<span class="nsk" data-k="para" style="display:block;width:100%;height:140px"></span>'; }
+  };
+  function construire() {
+    var kpis = [['k-ca', 'Chiffre d’affaires'], ['k-marge', 'Marge'], ['k-taux', 'Taux de marge'], ['k-litres', 'Litres vendus']];
+    var h = '<div class="grid4" id="g-ind">' + kpis.map(function (k) { return '<div class="card">' + sec(k[0], '', SK.kpi(k[1])) + '</div>'; }).join('') + '</div>';
+    h += '<div class="grid2"><div class="card"><h3>Ventes par famille</h3>' + sec('s-histo', '', SK.chart(150)) + '</div>';
+    h += '<div class="card"><h3>8 dernières semaines</h3>' + sec('s-courbe', '', SK.chart(150)) + '</div></div>';
+    h += '<div class="grid2"><div class="card"><h3>Objectif du mois</h3>' + sec('s-jauge', '', '<span class="nsk" data-k="block" style="display:block;width:100%;height:60px"></span>') + '</div>';
+    h += '<div class="card"><h3>Cinq produits</h3>' + sec('s-table', '', SK.lignes()) + '</div></div>';
+    $('#tableau').innerHTML = h;
+  }
+
+  /* ---------- rendus : la donnée est posée dans le DOM avant la résolution ---------- */
+  var RENDU = {
+    'k-ca': function (el) { kpi(el, 'Chiffre d’affaires', DATA.ca, 0, ' €', 'sur la semaine'); },
+    'k-marge': function (el) { kpi(el, 'Marge', DATA.marge, 0, ' €', 'avant frais fixes'); },
+    'k-taux': function (el) { kpi(el, 'Taux de marge', DATA.taux, 1, ' %', 'objectif 24 %'); },
+    'k-litres': function (el) { kpi(el, 'Litres vendus', DATA.litres, 0, ' L', 'tous carburants'); },
+    's-histo': function (el) {
+      var max = Math.max.apply(null, DATA.familles.map(function (f) { return f[1]; }));
+      $('.nsk-body', el).innerHTML = '<div class="histo nsk" data-k="chart">' + DATA.familles.map(function (f) {
+        return '<div class="col"><span class="m-v">' + f[1] + '</span><div class="b" data-bar style="height:' + Math.round(f[1] / max * 100) + '%"></div>' + f[0] + '</div>';
+      }).join('') + '</div>';
+    },
+    's-courbe': function (el) {
+      var v = DATA.semaines, mx = Math.max.apply(null, v), mn = Math.min.apply(null, v), W = 300, H = 140, pts = v.map(function (y, i) { return [i * W / (v.length - 1), H - 12 - (y - mn) / (mx - mn) * (H - 28)]; });
+      var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+      $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="line"><svg class="curve" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Chiffre d’affaires des huit dernières semaines"><path class="aire" d="' + d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z"/><path d="' + d + '"/></svg></div>';
+    },
+    's-jauge': function (el) {
+      $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="block"><div><b class="m-val" style="font-size:22px"><span data-count="' + DATA.objectif + '"></span> %</b> de l’objectif atteint</div><div class="jauge" role="img" aria-label="' + DATA.objectif + ' % de l’objectif"><i data-bar="x" style="width:' + DATA.objectif + '%"></i></div><div class="hint">Reste 18 % à faire sur 6 jours.</div></div>';
+    },
+    's-table': function (el) {
+      var f = NexusReveal.format;
+      $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="block"><table class="t m-rows"><thead><tr><th>Produit</th><th class="n">Volume</th><th class="n">Ventes</th></tr></thead><tbody>' + DATA.produits.map(function (p) {
+        return '<tr><td>' + p[0] + '</td><td class="n">' + f(p[1], 0) + '</td><td class="n">' + f(p[2], 0) + ' €</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+  };
+  function kpi(el, lib, val, dec, unite, sub) {
+    $('.nsk-body', el).innerHTML = '<div class="kpi"><div class="lib">' + lib + '</div><div class="val nsk" data-k="num"><span data-count="' + val + '" data-dec="' + dec + '"></span>' + unite + '</div><div class="sub nsk" data-k="txt">' + sub + '</div></div>';
+  }
+  function vide(id) { return id === 's-courbe'; }
+
+  /* ---------- chargement ---------- */
+  var ORDRES = {
+    nominal: ['k-ca', 'k-marge', 'k-taux', 'k-litres', 's-histo', 's-courbe', 's-jauge', 's-table'],
+    desordre: ['s-table', 'k-litres', 's-courbe', 'k-ca', 's-jauge', 'k-taux', 's-histo', 'k-marge']
+  };
+  function fournisseur(id, delai) {
+    return function () {
+      return new Promise(function (ok, ko) {
+        setTimeout(function () {
+          var el = document.getElementById(id);
+          if (etat.cas === 'erreur' && id === 's-histo') return ko(new Error('demo'));
+          if (etat.cas === 'vide' && id === 's-courbe') return ok({ vide: true });
+          RENDU[id](el); ok({ vide: false });
+        }, delai);
+      });
+    };
+  }
+  function lancer(rejeu) {
+    var ordre = ORDRES[etat.cas === 'desordre' ? 'desordre' : 'nominal'], v = VITESSES[etat.vitesse];
+    var promesses = ordre.map(function (id, i) {
+      var el = document.getElementById(id);
+      el._mJoue = false;
+      var opts = {
+        estVide: function (r) { return r && r.vide; },
+        messages: {
+          error: { titre: 'Lecture impossible pour le moment', detail: 'Les autres sections restent à jour.', bouton: 'Réessayer' },
+          empty: { titre: 'Aucune donnée à afficher', detail: 'Rien n’a été vendu sur la période choisie.' }
+        },
+        relancer: function () { return fournisseur(id, 200)(); }
+      };
+      return NexusSkeleton.charge(el, fournisseur(id, v.base + i * v.pas), opts);
+    });
+    return promesses;
+  }
+  function rejouer() {
+    clearTimeout(minuteur);
+    if (mesure) mesure.arreter();
+    construire();
+    NexusReveal.rearmer();
+    mesure = NexusMesure.demarrer({ rejeu: true, indicateur: '#k-ca' });
+    lancer();
+    suivre();
+  }
+  function actualiser() {
+    var ids = ['k-ca', 'k-marge', 'k-taux', 'k-litres'];
+    DATA.ca += 1840; DATA.marge += 460; DATA.taux = 24.9; DATA.litres += 1220;
+    ids.forEach(function (id, i) {
+      var el = document.getElementById(id);
+      if (!el || el.getAttribute('data-state') === 'wait') return;
+      NexusSkeleton.pouls(el, function () { return new Promise(function (ok) { setTimeout(function () { RENDU[id](el); ok(); }, 260 + i * 60); }); }, el);
+    });
+  }
+
+  /* ---------- mesures ---------- */
+  var SE = NexusMesure.SEUILS;
+  function carte(lib, val, unite, bon) {
+    var txt = val == null ? '…' : (typeof val === 'number' ? val : String(val)) + (unite || '');
+    return '<div class="' + (val == null ? '' : bon ? 'ok' : 'ko') + '">' + lib + '<b>' + txt + '</b></div>';
+  }
+  function suivre() {
+    function maj() {
+      if (!mesure) return;
+      var r = mesure.rapport();
+      $('#mesures').innerHTML =
+        carte('Structure visible', r.structure_ms, ' ms', r.structure_ms != null && r.structure_ms <= SE.structure_ms) +
+        carte('Premier chiffre utile', r.chiffre_ms, ' ms', true) +
+        carte('Page complète', r.complete_ms, ' ms', true) +
+        carte('Allongement par le mouvement', r.allongement_ms, ' ms', r.allongement_ms != null && r.allongement_ms <= SE.allongement_ms) +
+        carte('Indicateur révélé', r.indicateur_ms, ' ms', r.indicateur_ms != null && r.indicateur_ms <= SE.indicateur_ms) +
+        carte('Décalage de mise en page', r.cls, '', r.cls != null && r.cls <= SE.cls) +
+        carte('Tâches longues', r.taches_longues ? r.taches_longues.n : null, '', r.taches_longues && r.taches_longues.n === SE.taches_longues);
+      window.__rapport = r;
+      if (!r.terminee) minuteur = setTimeout(maj, 150);
+    }
+    maj();
+  }
+
+  /* ---------- boutons de scène 1 ---------- */
+  $('#b-rejouer').addEventListener('click', rejouer);
+  $('#b-actualiser').addEventListener('click', actualiser);
+  $('#b-alerte').addEventListener('click', function () {
+    alerte = !alerte;
+    $('#alerte').classList.toggle('on', alerte); $('#dot').classList.toggle('crit', alerte);
+    this.textContent = alerte ? 'Retirer l’alerte' : 'Simuler une alerte critique';
+  });
+
+  /* ---------- scène 2 ---------- */
+  $('#b-menu').addEventListener('click', function () {
+    var m = $('#menu'), ouvert = !m.hidden; m.hidden = ouvert; this.setAttribute('aria-expanded', String(!ouvert));
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.menu-zone')) { $('#menu').hidden = true; $('#b-menu').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('#menu').hidden = true; $('#b-menu').setAttribute('aria-expanded', 'false'); } });
+
+  /* ---------- scène 4 : jetons lus dans la feuille chargée ---------- */
+  var JETONS = [['--m-d-micro', 'Micro-interaction'], ['--m-d-press', 'Appui'], ['--m-d-fade', 'Fondu'], ['--m-d-reveal', 'Révélation et compteur'], ['--m-d-bar', 'Barre de rafraîchissement'], ['--m-d-sweep', 'Balayage du squelette'], ['--m-stagger', 'Décalage entre blocs'], ['--m-stagger-max', 'Décalage maximal'], ['--m-tard', 'Seuil « arrivé tard »'], ['--m-lift-btn', 'Montée d’un bouton'], ['--m-lift-card', 'Montée d’une carte'], ['--m-arrow', 'Glissement d’une flèche'], ['--m-press', 'Échelle à l’appui']];
+  var cs = getComputedStyle(document.documentElement);
+  $('#jetons tbody').innerHTML = JETONS.map(function (j) { return '<tr><td><code>' + j[0] + '</code></td><td>' + (cs.getPropertyValue(j[0]).trim() || '—') + '</td><td>' + j[1] + '</td></tr>'; }).join('');
+
+  document.addEventListener('DOMContentLoaded', function () {});
+  NexusReveal.init();
+  rejouer();
+})();
+</script>
+</body>
+</html>
