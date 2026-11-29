@@ -86,27 +86,37 @@ t('FDJ : CA = grattage + tirages, jour à deux quarts contrôlés seulement', ()
     { date: '2026-10-01', valeur: 1250 }, { date: '2026-10-03', valeur: 400 }]);
 });
 
-t('boutique : taux de la période d\'import affichée, produits d\'appel et lignes incohérentes écartés', () => {
+// MP-C1 (R4) : la marge Boutique de Tempo lit la même voix que Produits (margeDirectrice), sans filtre propre.
+require('./nexus-produits-mesure.js');
+const mesure = window.NexusProduitsMesure || globalThis.NexusProduitsMesure;
+
+t('boutique : marge de la période d\'import lue sur la mesure commune, produits d\'appel écartés', () => {
   const analyser = rows => ({ periodeAffichage: { debut: '2026-10-01', fin: '2026-10-31' }, rowsAffichage: rows });
   const rows = [
     { article: 'A', ca: 100, marge: 30 },
     { article: 'B', ca: 100, marge: 20 },
     { article: 'APPEL', ca: 500, marge: 5 },   // produit d'appel : exclu
-    { article: 'C', ca: 50, marge: 80 },       // marge > ca : écarté
-    { article: 'D', ca: 0, marge: 0 },         // ca nul : écarté
+    { article: 'C', ca: 50, marge: 80 },       // marge > ca : désormais comptée (plus d'écart silencieux)
   ];
-  const r = T.resumerMargeImport(rows, ['APPEL'], analyser);
+  const r = T.resumerMargeImport(rows, ['APPEL'], analyser, { mesure, natures: [] });
   assert.strictEqual(r.etat, 'ok');
-  assert.strictEqual(r.ca, 200);
-  assert.strictEqual(r.marge, 50);
-  assert.strictEqual(r.taux, 0.25);
+  const d = mesure.margeDirectrice(rows.filter(x => x.article !== 'APPEL'), []);
+  assert.strictEqual(r.ca, d.ca_commercial);
+  assert.strictEqual(r.marge, d.marge);
+  assert.strictEqual(r.taux, d.taux);
+  assert.strictEqual(r.ca, 250);
+  assert.strictEqual(r.marge, 130);
   assert.strictEqual(r.debut, '2026-10-01');
 });
 
-t('boutique : aucune période ou aucune ligne propre : absent', () => {
+t('boutique : sans le moteur de mesure ou sans ligne : absent, jamais une marge recalculée à part', () => {
+  const an = rows => ({ periodeAffichage: { debut: 'a', fin: 'b' }, rowsAffichage: rows });
   assert.strictEqual(T.resumerMargeImport([], [], () => ({ periodeAffichage: null, rowsAffichage: [] })).etat, 'absent');
-  const r = T.resumerMargeImport([{ article: 'X', ca: 0, marge: 0 }], [], rows => ({ periodeAffichage: { debut: 'a', fin: 'b' }, rowsAffichage: rows }));
-  assert.strictEqual(r.etat, 'absent');
+  assert.strictEqual(T.resumerMargeImport([{ article: 'X', ca: 0, marge: 0 }], [], an, { mesure, natures: [] }).etat, 'absent');
+  const saved = window.NexusProduitsMesure; delete window.NexusProduitsMesure;
+  const sg = globalThis.NexusProduitsMesure; delete globalThis.NexusProduitsMesure;
+  try { assert.strictEqual(T.resumerMargeImport([{ article: 'A', ca: 100, marge: 30 }], [], an).etat, 'absent'); }
+  finally { if (saved) window.NexusProduitsMesure = saved; if (sg) globalThis.NexusProduitsMesure = sg; }
 });
 
 const html = fs.readFileSync(path.join(racine, 'NEXUS-Tempo-v2.html'), 'utf8');

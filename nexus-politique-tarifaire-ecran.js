@@ -141,7 +141,7 @@
     var s = analyse.synthese, g = analyse.gains, L = analyse.lignes;
     var per = libellePeriode(s.periode);
     var minimum = g.decisionnels.minimum;
-    var a3 = lignesAlerte(sansDemarque(L), 'A3').filter(function (l) { return !l.nature; }), nbPertes = 0, nbNulles = 0, sansJust = 0, pertes = 0;
+    var a3 = lignesAlerte(sansDemarque(L), 'A3').filter(function (l) { return !l.horsCommerce; }), nbPertes = 0, nbNulles = 0, sansJust = 0, pertes = 0;
     a3.forEach(function (l) {
       var m = montantAlerte(l, 'A3'), a = alerteDe(l, 'A3');
       if (m !== null && m > 0) { nbPertes++; pertes += m; } else nbNulles++;

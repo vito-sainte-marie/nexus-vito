@@ -239,7 +239,8 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
 <script src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script src="nexus-vocabulaire.js?v=20261112-1500"></script>
 <script src="nexus-ecarts-moteur.js?v=20261126-0100"></script>
-<script src="nexus-tempo.js?v=20261127-1000"></script>
+<script src="nexus-produits-mesure.js?v=20261128-2100"></script>
+<script src="nexus-tempo.js?v=20261128-2100"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -826,8 +827,9 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
       evol: evolCourt(cmpPiste), couverture: piste.jours + '/' + bornes.jours + ' j', constat: constatPiste(apPiste) });
 
     // Boutique : moyenne de la période d'import affichée, pas une marge jour par jour.
+    const naturesTempo = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
     const mi = (rProd.error || rApp.error) ? { etat: 'absent' }
-      : T.resumerMargeImport(rProd.data, (rApp.data || []).map(r => r.article), NexusPeriodes.analyserPeriodes);
+      : T.resumerMargeImport(rProd.data, (rApp.data || []).map(r => r.article), NexusPeriodes.analyserPeriodes, { mesure: window.NexusProduitsMesure, natures: naturesTempo });
     const horsAppel = document.getElementById('horsAppel');
     if (horsAppel) horsAppel.textContent = " · hors produits d'appel";
     let perBoutique = null;

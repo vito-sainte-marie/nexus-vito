@@ -174,4 +174,55 @@ t('E7 : une ligne négative de nature identifiée est traitée selon cette natur
   assert.strictEqual(d.operations_caisse.ca_retire, -50);
 });
 
+// --- Corrections Guardian 7248209577 ---
+const decl = (article, nature) => [{ article, nature, declare_le: '2026-11-20', declare_par: 'gérant' }];
+['produit_commercial', 'service_commercial'].forEach(nat => {
+  t('R2 : une ligne déclarée ' + nat + ' reste comptée dans Produits, Scanner et objectif', () => {
+    const rows = [L('Article A', 1000, 300, 100), L('Recharge mobile', 200, 40, 20)];
+    const natures = decl('Recharge mobile', nat);
+    assert.strictEqual(PM.horsCommerce(PM.natureDe(natures, rows[1], true)), false);
+    const d = PM.margeDirectrice(rows, natures);
+    assert.strictEqual(d.ca_commercial, 1200);
+    assert.strictEqual(d.marge, 340);
+    const m = PM.mesurer({ products: rows, periodeDebut: D, periodeFin: F, natures, site: 'vito' });
+    assert.strictEqual(m.resume.synthese.ca_analytique, 1200);
+    const lignes = rows.map(r => { const n = PM.natureDe(natures, r, true); return { rayon: 'a', famille: 'f', ca_ht: r.ca, margeDecenium: r.marge, nature: n ? n.nature : null }; });
+    const o = CM.objectifStation(lignes, { cibles: { f: 0.2 } });
+    assert.strictEqual(o.etat, 'evalue');
+    assert.ok(Math.abs(o.marge - 340 / 1200) < 1e-9, 'objectif ' + o.marge);
+  });
+});
+t('R2 : caisse et démarque restent hors de l\'objectif', () => {
+  const o = CM.objectifStation([
+    { rayon: 'a', famille: 'f', ca_ht: 1000, margeDecenium: 300, nature: null },
+    { rayon: 'a', famille: 'f', ca_ht: 400, margeDecenium: 400, nature: 'operation_caisse' }], { cibles: { f: 0.2 } });
+  assert.ok(Math.abs(o.marge - 0.3) < 1e-9);
+});
+t('R3 : la même déclaration donne la même marge dans Produits et dans l\'Indice', () => {
+  const rows = [L('Article A', 1000, 300, 100), L('Article B', 500, 100, 50), L('12-10-2026 ACOMPTE client', 400, 400, 1)];
+  const natures = decl('Article A', 'operation_caisse');   // le gérant déclare A hors commerce
+  const d = PM.margeDirectrice(rows, natures);
+  const f = IDX.calculerFacteurs(rows, { natures });
+  const sans = IDX.calculerFacteurs(rows, {});
+  assert.strictEqual(d.etat, 'calculable');
+  assert.ok(Math.abs(f.margeReelle - d.taux) < 1e-9, 'Indice ' + f.margeReelle + ' = Produits ' + d.taux);
+  assert.notStrictEqual(f.margeReelle, sans.margeReelle, 'la déclaration change bien le résultat');
+});
+t('R3 : chargerNatures filtre par site et tolère un refus ou une table absente', async () => {
+  let vu = null;
+  const client = { from: tb => ({ select: () => ({ eq: (c, v) => { vu = [tb, c, v]; return Promise.resolve({ data: [{ article: 'X' }], error: null }); } }) }) };
+  const r = await PM.chargerNatures(client, 'vito');
+  assert.strictEqual(vu.join('|'), 'produits_nature_reference|site|vito');
+  assert.strictEqual(r.length, 1);
+  const ko = { from: () => ({ select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'refus' } }) }) }) };
+  assert.strictEqual((await PM.chargerNatures(ko, 'vito')).length, 0);
+});
+t('R3 : sans le moteur de mesure, l\'Indice est non calculable (null), jamais une somme brute', () => {
+  const sb2 = { console }; sb2.window = sb2; sb2.globalThis = sb2; vm.createContext(sb2);
+  ['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-indice.js'].forEach(f => vm.runInContext(lire(f), sb2, { filename: f }));
+  const f = sb2.NexusIndice.calculerFacteurs(jeu());
+  assert.strictEqual(f.margeReelle, null);
+  assert.strictEqual(f.evolutionReelle, null);
+});
+
 console.log(n + ' tests OK');

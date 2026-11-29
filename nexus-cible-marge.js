@@ -115,7 +115,8 @@
       if (!l || exclus[normaliserRayon(l.rayon)]) return;
       // MP-C1 E1/E3 : le CA pilotable est le CA commercial (hors opérations de caisse et démarques), et la marge directrice
       // est la marge Decenium de ces lignes. La marge estimée du Scanner reste un contrôle ligne à ligne, jamais un total.
-      if (l.nature) return;
+      var PMc = global.NexusProduitsMesure;
+      if (l.nature && (PMc && PMc.horsCommerce ? PMc.horsCommerce({ nature: l.nature }) : true)) return;
       var ca = num(l.ca_ht); if (ca === null) return;
       pil += ca; if (l.famille) famPil[l.famille] = true;
       var c = l.famille ? num(cibles[l.famille]) : null;

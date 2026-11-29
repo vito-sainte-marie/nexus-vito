@@ -54,7 +54,8 @@
     const natures = (options && options.natures) || [];
     const directrice = (rows) => (PM && PM.margeDirectrice ? PM.margeDirectrice(rows, natures) : null);
     const dAff = directrice(rowsAffichage);
-    const caCommercial = (rows) => { const d = directrice(rows); return d ? d.ca_commercial : rows.reduce((s, r) => s + (r.ca || 0), 0); };
+    // Sans le moteur de mesure : non calculable (null), jamais une somme de toutes les lignes.
+    const caCommercial = (rows) => { const d = directrice(rows); return d ? d.ca_commercial : null; };
     const caPaireActuelleTotal = caCommercial(rowsPaireActuelle);
     const caPairePrecedenteTotal = caCommercial(rowsPairePrecedente);
 
@@ -65,7 +66,7 @@
       // Ventes moyennes par jour (T1 et T2 n'ont pas la même durée) et paire
       // fraîche (21 j) — règle commune NexusPeriodes (lot 1 Produits, PR B).
       // Pas de plancher de volume ici : c'est un indice magasin.
-      evolutionReelle: (paire && global.NexusPeriodes.paireFraiche(paire, optPaire))
+      evolutionReelle: (paire && caPaireActuelleTotal != null && caPairePrecedenteTotal != null && global.NexusPeriodes.paireFraiche(paire, optPaire))
         ? global.NexusPeriodes.evolutionVentesMoyennes(
             caPaireActuelleTotal, paire.actuelle.duree, caPairePrecedenteTotal, paire.precedente.duree)
         : null,

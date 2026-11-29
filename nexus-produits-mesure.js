@@ -518,6 +518,15 @@
     return l;
   }
 
-  global.NexusProduitsMesure = { NATURES, MOTIFS_JUSTIFICATION, etatTva, actives, trouverDeclaration, QUALIFICATIONS, RAISONS_NON_COMPARABLE, mesurer, classer, normaliserNom, indexerParNom, natureDe, horsCommerce, margeDirectrice, coutDemarque, comparaisonDisponible, articleCaisseHorsCatalogue, libelleDateDemarque, ARTICLES_CAISSE_HORS_CATALOGUE, jours, phrase, explication };
+  // R3 : lecture commune des déclarations de nature d'un site (Accueil, Brief, Radar-Manager, Indice).
+  // Table absente ou refusée = liste vide : la marge reste calculée sur les seules règles NEXUS.
+  async function chargerNatures(client, site) {
+    try {
+      const r = await client.from('produits_nature_reference').select('*').eq('site', site);
+      return r && !r.error && Array.isArray(r.data) ? r.data : [];
+    } catch (e) { return []; }
+  }
+
+  global.NexusProduitsMesure = { chargerNatures, NATURES, MOTIFS_JUSTIFICATION, etatTva, actives, trouverDeclaration, QUALIFICATIONS, RAISONS_NON_COMPARABLE, mesurer, classer, normaliserNom, indexerParNom, natureDe, horsCommerce, margeDirectrice, coutDemarque, comparaisonDisponible, articleCaisseHorsCatalogue, libelleDateDemarque, ARTICLES_CAISSE_HORS_CATALOGUE, jours, phrase, explication };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusProduitsMesure;
 })(typeof window !== 'undefined' ? window : globalThis);
