@@ -452,6 +452,84 @@
     } catch (e) { console.error('Écarts officiels indisponibles (risques caisse/FDJ):', e); return null; }
   }
 
+  // RQ-C1 point 2 — série de conformité RÉELLE. Un jour est conforme si toutes
+  // les lignes de ce jour le sont ; on compte les jours consécutifs, du plus
+  // récent vers le plus ancien, jusqu'au premier jour non conforme. Les jours
+  // sans ligne ne cassent rien (aucune page ouverte ≠ non-conformité).
+  function compterConformesConsecutifs(items) {
+    const parJour = {};
+    (items || []).forEach(it => {
+      if (!it || !it.date) return;
+      const j = String(it.date).slice(0, 10);
+      parJour[j] = (j in parJour ? parJour[j] : true) && it.conforme === true;
+    });
+    let n = 0;
+    const jours = Object.keys(parJour).sort().reverse();
+    for (let k = 0; k < jours.length; k++) { if (!parJour[jours[k]]) break; n++; }
+    return n;
+  }
+
+  // Séries { caisse: {quart: n}, fdj: {quart: n} } lues dans les audits et
+  // contrôles réels des 90 derniers jours de la station. Jour de station
+  // indéterminé ou lecture en échec => null (aucune progression ce cycle).
+  async function chargerSeriesConformite(client, siteId) {
+    const depuis = await depuisStation(siteId, 90);
+    if (!depuis) return null;
+    const out = { caisse: {}, fdj: {} };
+    try {
+      const { data: audits, error: e0 } = await client.from('audits_caisse')
+        .select('date, quart, valide_le, ecart_piste, ecart_boutique, ecart_piste_valide, ecart_boutique_valide')
+        .eq('site', siteId).gte('date', depuis);
+      if (e0) return null;
+      const parQ = {};
+      // Conforme = quart validé dont les écarts FINAUX (valides, sinon bruts) sont nuls.
+      const fin = (v, b) => (v !== null && v !== undefined ? v : b);
+      (audits || []).forEach(a => {
+        if (!a.valide_le) return; // non validé : ni conforme ni non conforme, ne compte pas
+        const p = fin(a.ecart_piste_valide, a.ecart_piste), b = fin(a.ecart_boutique_valide, a.ecart_boutique);
+        if (p === null || p === undefined || b === null || b === undefined) return;
+        (parQ[a.quart] = parQ[a.quart] || []).push({ date: a.date, conforme: Number(p) === 0 && Number(b) === 0 });
+      });
+      Object.keys(parQ).forEach(q => { out.caisse[q] = compterConformesConsecutifs(parQ[q]); });
+      const { data: shifts, error: e1 } = await client.from('fdj_shifts')
+        .select('id, quart, date').eq('site', siteId).gte('date', depuis);
+      if (e1) return null;
+      const infoShift = {};
+      (shifts || []).forEach(s => { infoShift[s.id] = s; });
+      const ids = Object.keys(infoShift);
+      if (ids.length) {
+        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls').select('shift_id, statut').in('shift_id', ids);
+        if (e2) return null;
+        const parQf = {};
+        (ctrls || []).forEach(c => {
+          const sh = infoShift[c.shift_id]; if (!sh) return;
+          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, conforme: c.statut === 'conforme' });
+        });
+        Object.keys(parQf).forEach(q => { out.fdj[q] = compterConformesConsecutifs(parQf[q]); });
+      }
+    } catch (e) { console.error('Séries de conformité (risque):', e); return null; }
+    return out;
+  }
+
+  // RQ-C1 point 1 — produits d'inventaire effectivement mesurés ce mois dont
+  // l'alerte est CLOSE (résolue) : mesurés et normaux, pas « mesure absente ».
+  async function chargerProduitsInventaireMesures(client, siteId) {
+    const depuis = await depuisStation(siteId, 30);
+    if (!depuis) return null;
+    try {
+      const { data, error } = await client.from('inventaire_alertes')
+        .select('statut, nature_confirmee, inventaire_zone_produit(designation)')
+        .eq('site', siteId).eq('statut', 'resolue').gte('cree_le', `${depuis}T00:00:00`);
+      if (error) return null;
+      const out = {};
+      (data || []).forEach(r => {
+        const d = r.inventaire_zone_produit && r.inventaire_zone_produit.designation;
+        if (d) out[d] = { natureConfirmee: r.nature_confirmee || null };
+      });
+      return out;
+    } catch (e) { return null; }
+  }
+
   async function qualifierEtEnregistrerRisquesPilote(client, siteId, params) {
     const {
       rowsBrut, periodeAffichage, categoriesEnEcart, agregationCaisseParQuart, autonomiesCarburant,
@@ -459,6 +537,9 @@
       // RQ-C1 point 10 : paire de périodes issue de NexusPeriodes.analyserPeriodes
       // ({actuelle, precedente}) ; absente => comparabilité non affirmée.
       paire, ecartsOfficiels: ecartsOfficielsParam,
+      // RQ-C1 points 1-2 : séries réelles et produits mesurés (chargés ici si absents).
+      seriesConformite: seriesParam, produitsInventaireMesures: produitsMesuresParam,
+      categoriesMesurees,
     } = params || {};
     if (!global.NexusRisques) { console.error('NexusRisques non chargé — inclure nexus-risques-moteur.js avant nexus-risques-donnees.js.'); return []; }
     const R = global.NexusRisques;
@@ -490,27 +571,34 @@
       });
     });
 
+    // Candidat marge d'une catégorie MESURÉE (CA > 0 sur la période affichée) ;
+    // null si la catégorie n'a pas de mesure exploitable à ce cycle.
+    const candidatMarge = (categorie) => {
+      if (!periodeAffichage) return null;
+      const rowsCategorie = (rowsBrut || []).filter(r => r.categorie === categorie && r.periode_debut === periodeAffichage.debut);
+      const caActuel = rowsCategorie.reduce((s, r) => s + (Number(r.ca) || 0), 0);
+      const margeActuelle = rowsCategorie.reduce((s, r) => s + (Number(r.marge) || 0), 0);
+      if (!(caActuel > 0)) return null;
+      const { margeHistorique, caHistoriqueMoyen } = R.assemblerHistoriqueMargeCategorie(rowsBrut, categorie, periodeAffichage.debut, 3);
+      const classif = R.qualifierMargeCategorie({
+        categorie, margePctActuelle: (margeActuelle / caActuel) * 100,
+        margeHistorique, caActuel, caHistoriqueMoyen,
+        // Le moteur juge la comparabilité via NexusPeriodes.paireValide ;
+        // marge non calculable (coût inconnu) => données insuffisantes.
+        etatMarge: (margeActuelle == null || !isFinite(margeActuelle)) ? 'non_calculable' : 'calculable',
+        periodeActuelle: paire && paire.actuelle ? paire.actuelle : null,
+        periodePrecedente: paire && paire.precedente ? paire.precedente : null,
+      });
+      return {
+        domaine: 'marge', cleSignal: `marge:categorie:${categorie}`, typeSignal: 'ecart_marge_categorie',
+        secteur: 'Marge', classification: classif,
+        actionRecommandee: `Vérifiez le prix d'achat et les remises sur la catégorie ${categorie}.`,
+      };
+    };
     if (periodeAffichage) {
       (categoriesEnEcart || []).forEach(categorie => {
-        const rowsCategorie = (rowsBrut || []).filter(r => r.categorie === categorie && r.periode_debut === periodeAffichage.debut);
-        const caActuel = rowsCategorie.reduce((s, r) => s + (Number(r.ca) || 0), 0);
-        const margeActuelle = rowsCategorie.reduce((s, r) => s + (Number(r.marge) || 0), 0);
-        if (!(caActuel > 0)) return;
-        const { margeHistorique, caHistoriqueMoyen } = R.assemblerHistoriqueMargeCategorie(rowsBrut, categorie, periodeAffichage.debut, 3);
-        const classif = R.qualifierMargeCategorie({
-          categorie, margePctActuelle: (margeActuelle / caActuel) * 100,
-          margeHistorique, caActuel, caHistoriqueMoyen,
-          // Le moteur juge la comparabilité via NexusPeriodes.paireValide ;
-          // marge non calculable (coût inconnu) => données insuffisantes.
-          etatMarge: (margeActuelle == null || !isFinite(margeActuelle)) ? 'non_calculable' : 'calculable',
-          periodeActuelle: paire && paire.actuelle ? paire.actuelle : null,
-          periodePrecedente: paire && paire.precedente ? paire.precedente : null,
-        });
-        candidats.push({
-          domaine: 'marge', cleSignal: `marge:categorie:${categorie}`, typeSignal: 'ecart_marge_categorie',
-          secteur: 'Marge', classification: classif,
-          actionRecommandee: `Vérifiez le prix d'achat et les remises sur la catégorie ${categorie}.`,
-        });
+        const c = candidatMarge(categorie);
+        if (c) candidats.push(c);
       });
     }
 
@@ -604,14 +692,24 @@
     if (agregationCaisseFdjParQuart) domainesEvalues.add('fdj');
 
     const maintenant = new Date();
-    const jourCycle = maintenant.toISOString().slice(0, 10);
+    // RQ-C1 point 3 : jour de la STATION (jamais le jour UTC de l'appareil).
+    // Indéterminé => null : aucune progression de fermeture à ce cycle.
+    const jourCycle = (periodeAffichage || agregationCaisseParQuart || agregationCaisseFdjParQuart || autonomiesCarburant || alertesInventaire)
+      ? (await jourStation(siteId)) || null : null;
     const cleMarge = paire && paire.actuelle && paire.actuelle.debut ? String(paire.actuelle.debut) : jourCycle;
+    const series = (agregationCaisseParQuart || agregationCaisseFdjParQuart)
+      ? (seriesParam !== undefined ? seriesParam : await chargerSeriesConformite(client, siteId)) : null;
+    const produitsMesures = alertesInventaire
+      ? (produitsMesuresParam !== undefined ? produitsMesuresParam : await chargerProduitsInventaireMesures(client, siteId)) : null;
     let existants = {};
     let tousExistants = [];
     try {
       existants = await chargerSignauxExistantsParCles(client, siteId, candidats.map(c => c.cleSignal));
       const { data } = await client.from('nexus_risk_signals').select('*').eq('site_id', siteId).neq('statut', 'resolu');
       tousExistants = (data || []).filter(r => r.type_signal !== 'ponctualite_recurrente' && domainesEvalues.has(r.domaine));
+      // Les candidats « mesurés normaux » ajoutés plus bas ont aussi leur ligne connue :
+      // sans elle, leur compteur repartirait de 0 (preuve réécrite en bloc côté serveur).
+      tousExistants.forEach(r => { if (!existants[r.cle_signal]) existants[r.cle_signal] = r; });
     } catch (e) { console.error('Chargement des signaux connus (cycle de vie):', e); }
 
     // Un cycle conforme = résultat officiel mesuré, sans manque non justifié, confiance exploitable.
@@ -623,16 +721,60 @@
         && !(Number(cl.impactMesureEur) > 0) && !(Number(cl.impactPotentielEur) > 0);
     };
 
+    // RQ-C1 point 1 — signal connu, MESURÉ ce cycle et normal : il est observé
+    // (normale_observee, progression vers la fermeture), pas « mesure absente ».
+    const dejaCandidat = new Set(candidats.map(c => c.cleSignal));
+    // Catégories dont la marge est mesurée sur la période affichée (CA > 0).
+    const mesureesMarge = Array.isArray(categoriesMesurees) ? categoriesMesurees
+      : (periodeAffichage ? Array.from(new Set((rowsBrut || []).filter(r => r.periode_debut === periodeAffichage.debut).map(r => r.categorie))) : null);
+    tousExistants.forEach(r => {
+      if (dejaCandidat.has(r.cle_signal)) return;
+      if (r.domaine === 'marge' && mesureesMarge) {
+        const cat = String(r.cle_signal).slice('marge:categorie:'.length);
+        if (mesureesMarge.indexOf(cat) < 0) return;
+        const c = candidatMarge(cat);
+        if (c) { candidats.push(c); dejaCandidat.add(c.cleSignal); }
+      } else if (r.domaine === 'inventaire' && produitsMesures) {
+        const des = String(r.cle_signal).slice('inventaire:produit:'.length);
+        const m = produitsMesures[des];
+        if (!m) return;
+        candidats.push({
+          domaine: 'inventaire', cleSignal: r.cle_signal, typeSignal: r.type_signal, secteur: r.secteur,
+          actionRecommandee: r.action_recommandee,
+          classification: { niveau: r.niveau, niveauConfiance: 'B', conforme: true, etatObservation: 'normale_observee',
+            impactMesureEur: r.impact_mesure_eur, impactPotentielEur: r.impact_potentiel_eur,
+            recurrenceCount: r.recurrence_count, motif: 'produit mesuré, alerte close',
+            preuve: { conforme: true, natureConfirmee: m.natureConfirmee } },
+        });
+        dejaCandidat.add(r.cle_signal);
+      }
+    });
+
     candidats.forEach(c => {
       const cl = c.classification || {};
       const ex = existants[c.cleSignal] || null;
       const exF = (ex && ex.preuve && ex.preuve.fermeture) || {};
       const conforme = estConforme(c);
       const cycleCle = c.domaine === 'marge' ? cleMarge : jourCycle;
-      const nouveauCycle = exF.derniereCle !== cycleCle;
       const prec = Number(c.domaine === 'marge' ? exF.periodesComparablesConformesConsecutives : exF.conformesConsecutifs) || 0;
-      const n = nouveauCycle ? (conforme ? prec + 1 : 0) : prec;
-      const donnee = c.domaine === 'inventaire' ? ((alertesInventaire || {})[Object.keys(alertesInventaire || {}).find(k => (alertesInventaire[k] || {}).designation === String(c.cleSignal).slice('inventaire:produit:'.length))] || {})
+      const quartCle = String(c.cleSignal).split(':').pop();
+      let n;
+      let cleEnregistree = cycleCle;
+      if (cycleCle == null) {
+        // Jour de station indéterminé : aucune progression ce cycle.
+        n = prec; cleEnregistree = exF.derniereCle || null;
+      } else if ((c.domaine === 'caisse' || c.domaine === 'fdj') && series) {
+        // Série RÉELLE (audits / contrôles datés), jamais un compteur de visites.
+        const serie = series[c.domaine] || {};
+        n = typeof serie[quartCle] === 'number' ? serie[quartCle] : (conforme ? prec : 0);
+        if (!conforme) n = 0;
+      } else if (c.domaine === 'caisse' || c.domaine === 'fdj') {
+        n = prec; cleEnregistree = exF.derniereCle || null; // série illisible : aucune progression
+      } else {
+        const nouveauCycle = exF.derniereCle !== cycleCle;
+        n = nouveauCycle ? (conforme ? prec + 1 : 0) : prec;
+      }
+      const donnee = c.domaine === 'inventaire' ? ((alertesInventaire || {})[Object.keys(alertesInventaire || {}).find(k => (alertesInventaire[k] || {}).designation === String(c.cleSignal).slice('inventaire:produit:'.length))] || (produitsMesures || {})[String(c.cleSignal).slice('inventaire:produit:'.length)] || {})
         : c.domaine === 'fdj' ? ((off && off.fdj) || {})[String(c.cleSignal).slice('fdj:quart:'.length)] || {} : {};
       const ctx = {
         conformesConsecutifs: n, periodesComparablesConformesConsecutives: n,
@@ -647,7 +789,7 @@
       c.classification = Object.assign({}, cl, { preuve: Object.assign({}, cl.preuve || {}, {
         etat_observation: etat,
         fermeture: { ferme: ferm.ferme, motifs: ferm.motifs, conformesConsecutifs: n, periodesComparablesConformesConsecutives: n,
-          progression: ferm.motifs[0], derniereCle: cycleCle, evalueLe: maintenant.toISOString() },
+          progression: ferm.motifs[0], derniereCle: cleEnregistree, evalueLe: maintenant.toISOString() },
       }) });
     });
 
@@ -858,6 +1000,6 @@
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,
     chargerAutonomiesCarburantAvecHistorique,
     chargerAlertesInventaireAQualifier, chargerAgregationCaisseFdjTousQuarts, chargerEcartsOfficielsParQuart, chargerPonctualiteCollaborateursAQualifier,
-    qualifierEtEnregistrerRisquesPilote,
+    qualifierEtEnregistrerRisquesPilote, chargerSeriesConformite,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
