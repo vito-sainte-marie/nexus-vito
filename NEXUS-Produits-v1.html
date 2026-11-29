@@ -15,7 +15,8 @@
 <meta name="theme-color" content="#07131E">
 <title>NEXUS : Produits</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <style>
   :root{
     --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
@@ -400,8 +401,10 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-theme.js"></script>
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261129-2200">
-<script src="nexus-skeleton.js?v=20261129-2200"></script>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
+<script src="nexus-skeleton.js?v=20261130-0300"></script>
+<script src="nexus-reveal.js?v=20261130-0300"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script src="nexus-auth.js?v=20261127-1000"></script>
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
@@ -753,7 +756,11 @@ nexusRequireAuth().then(async employee => {
     if (paire) { ajouter(paire.actuelle); ajouter(paire.precedente); }
     completes.slice(0, NexusConseiller.DUREE_DORMANT_PERIODES).forEach(ajouter);
 
-    const lots = await Promise.all(aCharger.map(lirePeriode));
+    // Reveal V1-A : la période précédente (lue plus loin par attacherMesures) part dans le même lancement que les autres.
+    // Même appel, même cache : aucune requête de plus, et une lecture en échec ici reste tolérante (attacherMesures la relira).
+    const iAff = periodesBrutes.findIndex(x => x.periode_debut === periodeAffichage.debut && x.periode_fin === periodeAffichage.fin);
+    const precAnticipee = iAff >= 0 && periodesBrutes[iAff + 1] ? { debut: periodesBrutes[iAff + 1].periode_debut, fin: periodesBrutes[iAff + 1].periode_fin } : null;
+    const [lots] = await Promise.all([Promise.all(aCharger.map(lirePeriode)), precAnticipee ? lirePeriode(precAnticipee).catch(() => null) : null]);
     if (lots.some(l => l === null)) return [];
     const parPeriode = {};
     aCharger.forEach((per, i) => { parPeriode[per.debut + '|' + per.fin] = lots[i]; });
@@ -951,10 +958,6 @@ nexusRequireAuth().then(async employee => {
       TABLES_MARGE.forEach(t => { margeLect[t] = lues[t]; });
       DECLARATIONS_PRODUITS = decl;
       LECTURES_MARGE = margeLect;
-      // P1-D : dernier comptage physique d'Inventaire (lecture seule, tolérante : table absente ou refusée = aucun comptage).
-      COMPTAGES_PRODUITS = await lireComptagesInventaire();
-      // P1-E : promotions de Campagne (lecture seule, tolérante : table absente ou refusée = aucune promotion).
-      PROMOTIONS_BRUTES = await lirePromotionsCampagne();
       const res = NexusProduitsMesure.mesurer({
         products: rows, site: SITE_ACTUEL, periodeDebut: per.debut, periodeFin: per.fin,
         precedent: rowsPrec && rowsPrec.length ? { rows: rowsPrec, debut: prec.debut, fin: prec.fin } : null,
@@ -1062,6 +1065,8 @@ nexusRequireAuth().then(async employee => {
   }
   const PRODUCTS_NOMS_SITE = () => (typeof PRODUCTS !== 'undefined' && PRODUCTS ? PRODUCTS : []).map(p => p.article);
   let PROMOTIONS_BRUTES = null;
+  // Reveal V1-B : les annexes (comptages, promotions, photos) arrivent après l'accueil. ANNEXES_OK dit si elles sont là.
+  let ANNEXES_PRET = Promise.resolve(), ANNEXES_OK = true;
   let COMPTAGES_PRODUITS = new Map();
   let LIGNES_PRECEDENTES = [], SCANNER_CACHE = null, LECTURES_MARGE = null, SCANNER_CARTE_FORCEE = null;
   let SYNTHESE_PRODUITS = null, RESUME_PRODUITS = null, MESURES_PRODUITS = [], DECLARATIONS_PRODUITS = null, SYNTHESE_STOCK_DATE = null;
@@ -1076,7 +1081,14 @@ nexusRequireAuth().then(async employee => {
     PRODUCT_PHOTOS[PRODUCTS[0].categorie + '|' + PRODUCTS[0].article] = { photo_url: photoApercu(), verifie_le: '2026-08-20' };
   } else {
     PRODUCTS = await attacherMesures(await construireProduitsLive());
-    PRODUCT_PHOTOS = await chargerPhotosProduits();
+    // Reveal V1-B : comptages (P1-D), promotions (P1-E) et photos ne retardent plus l'accueil. Lecture seule, tolérante :
+    // une lecture refusée laisse la valeur vide d'avant (aucun comptage, aucune promotion, aucune photo). Les vues qui en dépendent attendent ANNEXES_PRET.
+    ANNEXES_OK = false;
+    ANNEXES_PRET = Promise.all([
+      lireComptagesInventaire().then(m => { COMPTAGES_PRODUITS = m; }),
+      lirePromotionsCampagne().then(pr => { PROMOTIONS_BRUTES = pr; }),
+      chargerPhotosProduits().then(ph => { PRODUCT_PHOTOS = ph; })
+    ].map(q => q.catch(() => {}))).then(() => { ANNEXES_OK = true; });
   }
   };
   const SK_ACCUEIL = document.getElementById('syntheseAccueil');
@@ -1112,6 +1124,12 @@ nexusRequireAuth().then(async employee => {
   }
   // P1-E : badge de promotion sur la fiche. Aucun chiffre de promotion : seulement le nom, les dates et le lien vers Campagne.
   function badgePromotion(p) {
+    if (!ANNEXES_OK) {
+      // Reveal V1-B : l'emplacement attend les promotions, puis se remplit (ou disparaît) sans toucher à la fiche.
+      const id = 'badgePromoAttente';
+      ANNEXES_PRET.then(() => { const n = document.getElementById(id); if (n) { const h = badgePromotion(p); if (h) n.outerHTML = h; else n.remove(); } });
+      return `<span id="${id}" hidden></span>`;
+    }
     const promosBadge = promotionsCourantes();
     if (!window.NexusProduitsVues || !promosBadge.length) return '';
     const pr = NexusProduitsVues.promotionDuProduit(promosBadge, p.article, PRODUCTS.map(x => x.article), NexusProduitsMesure.normaliserNom);
@@ -2098,6 +2116,12 @@ nexusRequireAuth().then(async employee => {
     r.innerHTML = `<section class="card vue-p1c" aria-label="${esc(VUES[cle].titre)}"><button type="button" class="lien-accueil" id="lienProduits">‹ Produits</button>${cle === 'scanner' ? '' : `<h2>${esc(VUES[cle].titre)}</h2>`}<div id="vueCorps"></div></section>`;
     document.getElementById('lienProduits').addEventListener('click', afficherAccueil);
     const corps = document.getElementById('vueCorps');
+    // Reveal V1-B : stocks et promotions lisent les annexes ; ouverte avant leur arrivée, la vue montre sa propre attente, puis se dessine.
+    if ((cle === 'promo' || cle === 'stocks') && !ANNEXES_OK) {
+      corps.innerHTML = '<section class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Chargement"><div class="nsk-body">' + '<span class="nsk" data-k="block" style="display:block;height:64px;margin:8px 0"></span>'.repeat(4) + '</div></section><div class="vp-ligne" role="status">Chargement des données…</div>';
+      ANNEXES_PRET.then(() => { if (document.getElementById('vueCorps') === corps) ouvrirVue(cle); });
+      return;
+    }
     const entries = entreesVues();
     const lierLignes = (items) => corps.querySelectorAll('button[data-k]').forEach(bt => bt.addEventListener('click', () => choisirSuggestion(items[Number(bt.dataset.k)].article)));
     const listeHtml = (items, limite, fn) => '<ul class="vp-liste">' + items.slice(0, limite).map((e, k) => `<li><button type="button" class="vp-ligne-prod" data-k="${k}">${fn(e)}</button></li>`).join('') + '</ul>' + (items.length > limite ? `<button type="button" class="btn-decl vp-plus" data-plus="1">Afficher plus (${items.length - limite} restantes)</button>` : '');
@@ -2277,13 +2301,15 @@ nexusRequireAuth().then(async employee => {
     if (!I) { z.innerHTML = '<div class="empty-state">Aucune vente exploitable à afficher pour le moment.</div>'; return; }
     const sy = I.sy, fmtE = v => fmtEur(Number(v) || 0);
     const per = PERIODE_DONNEES ? `du ${fmtDate(PERIODE_DONNEES.debut)} au ${fmtDate(PERIODE_DONNEES.fin)}, ${I.jours} jour${I.jours > 1 ? 's' : ''}` : null;
-    const ind = (lib, val, sous) => `<div class="sc-ind sc-info"><span class="sc-ind-val">${esc(val)}</span><span class="sc-ind-lib">${esc(lib)}</span>${sous ? `<span class="sc-ind-sous">${esc(sous)}</span>` : ''}</div>`;
+    // Reveal V1-C : le marqueur porte dès le premier rendu le chiffre déjà formaté (identique à fmtEur) ; l'unité reste hors du marqueur.
+    const mEur = v => { const n = Number(v) || 0, t = fmtEur(n), u = ' €'; return `<span data-count="${n}" data-dec="2">${esc(t.slice(0, -u.length))}</span>${esc(u)}`; };
+    const ind = (lib, val, sous, brut) => `<div class="sc-ind sc-info" data-ind><span class="sc-ind-val">${brut ? val : esc(val)}</span><span class="sc-ind-lib">${esc(lib)}</span>${sous ? `<span class="sc-ind-sous">${esc(sous)}</span>` : ''}</div>`;
     const L = pointsVigilance(I);
     const carteV = c => `<button type="button" class="tuile disponible sa-vig sc-${c.ton}" data-vig="${c.id}"><span class="sa-vig-n">${c.n}</span><span class="t-titre">${esc(c.titre)}</span>${c.info ? `<span class="sa-vig-info" title="${esc(c.info)}" aria-label="${esc(c.info)}">(i)</span>` : ''}</button>`;
     z.innerHTML = `<section class="card sa-perf" aria-label="Performance commerciale">
       <h2 class="sa-titre">Performance commerciale</h2>
       ${per ? `<div class="sa-ligne">Période : ${esc(per)}</div>` : ''}
-      <div class="sa-inds">${ind('CA commercial HT', fmtE(I.ca), 'opérations de caisse et démarques exclues')}${ind('Marge générée HT', fmtE(I.marge), 'estimée au PMP Decenium HT')}${ind('Références vendues', String(I.refs))}${ind('CA moyen par jour', I.parJour === null ? 'n.d.' : fmtE(I.parJour), `sur ${I.jours} jour${I.jours > 1 ? 's' : ''}`)}</div>
+      <div class="sa-inds">${ind('CA commercial HT', mEur(I.ca), 'opérations de caisse et démarques exclues', true)}${ind('Marge générée HT', mEur(I.marge), 'estimée au PMP Decenium HT', true)}${ind('Références vendues', String(I.refs))}${ind('CA moyen par jour', I.parJour === null ? 'n.d.' : mEur(I.parJour), `sur ${I.jours} jour${I.jours > 1 ? 's' : ''}`, I.parJour !== null)}</div>
     </section>
     <div class="carte conseiller"> <img class="conseiller-avatar" src="assets/avatar/nexus-avatar-128.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w, assets/avatar/nexus-avatar-256.png 256w" sizes="80px" alt="Conseiller NEXUS"> <div class="conseiller-corps"> <div class="conseiller-titre">Conseiller NEXUS</div> <p id="conseillerAccueil">Recherchez un produit par son nom ou son code-barres.</p> </div> </div>
     ${L.length ? `<section class="card sa-vigilance" aria-label="Points de vigilance"><h2 class="sa-titre">Points de vigilance</h2><div class="sa-vigs">${L.map(carteV).join('')}</div></section>` : ''}
@@ -2680,6 +2706,12 @@ nexusRequireAuth().then(async employee => {
   function renderPhotoCard(p) {
     const zone = document.getElementById('photoCardZone');
     if (!zone) return;
+    if (!ANNEXES_OK) {
+      // Reveal V1-B : jamais « Aucune photo confirmée » tant que les photos ne sont pas lues.
+      zone.innerHTML = '<div class="photo-box"><div class="photo-empty" role="status">Chargement de la photo…</div></div>';
+      ANNEXES_PRET.then(() => { if (document.getElementById('photoCardZone') === zone) renderPhotoCard(p); });
+      return;
+    }
     const photo = PRODUCT_PHOTOS[photoCleClef(p)];
 
     if (photo) {

@@ -48,6 +48,6 @@ const src = fs.readFileSync(path.join(__dirname, 'nexus-produits-vues.js'), 'utf
 const bloc = src.slice(src.indexOf('function promotions'), src.indexOf('const API'));
 assert.ok(!/marge_ht|marge_estimee/.test(bloc), 'le module ne lit aucune marge de promotion');
 const html = fs.readFileSync(path.join(__dirname, 'NEXUS-Produits-v1.html'), 'utf8');
-const vue = html.slice(html.indexOf("cle === 'promo'"), html.indexOf("cle === 'stocks'"));
+const vue = html.slice(html.indexOf("else if (cle === 'promo')"), html.indexOf("else if (cle === 'stocks')"));
 assert.ok(vue.length > 100 && !/marge_ht|marge_estimee/.test(vue), 'la vue n\'affiche aucune marge de promotion');
 console.log('OK  aucune marge de promotion');
