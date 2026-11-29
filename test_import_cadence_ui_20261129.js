@@ -42,6 +42,11 @@ ok('app rappel additif', () => {
   assert(A.includes('navRappelsImport'));
   assert(/jamais: 'Aucun import Decenium'[^\n]*\|\| 'Import Decenium à faire'\) \+ per/.test(A), 'le suffixe de période couvre les trois textes');
 });
+ok('pastille sur Explorer NEXUS', () => {
+  assert(A.includes('id="plusToggleBadge"'));
+  const f = A.slice(A.indexOf('function majRappelsMenu'), A.indexOf('majRappelsMenu();'));
+  assert(/plusToggleBadge[\s\S]*IMPORT_DECENIUM_RAPPEL \? '<span class="badge-urgent">● Import Decenium<\/span>' : ''/.test(f), 'pastille posée et retirée par majRappelsMenu');
+});
 const RP = lire('NEXUS-Parametres-Rappels-v1.html');
 ok('rappels entrée système', () => {
   assert(RP.includes('id="rappelImportDecenium"') && RP.includes("rpc('import_cadence_etat')"));

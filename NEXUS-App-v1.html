@@ -733,6 +733,7 @@
   .outil-title{font-size:13.5px; font-weight:600;}
   .outil-desc{font-size:10.5px; color:var(--text-mid); margin-top:4px; line-height:1.4;}
 
+  #plusToggleBadge .badge-urgent{white-space:nowrap}
   .plus-toggle{margin:18px 20px 0; padding:13px 16px; border-radius:12px; background:var(--panel); border:1px solid var(--hairline); display:flex; justify-content:center; align-items:center; gap:8px; font-family:var(--mono); font-size:11px; color:var(--cyan); cursor:pointer;}
   .plus-toggle .chev{transition:transform .2s; display:inline-block;}
   .plus-toggle.open .chev{transform:rotate(180deg);}
@@ -1141,7 +1142,7 @@
   </div>
 
   <div data-role="manager" style="display:none;">
-    <div class="plus-toggle" id="plusToggle">Explorer NEXUS <span class="chev">▾</span></div>
+    <div class="plus-toggle" id="plusToggle">Explorer NEXUS <span id="plusToggleBadge"></span> <span class="chev">▾</span></div>
     <div class="plus-zone" id="plusZone"></div>
   </div>
 
@@ -4067,6 +4068,9 @@
       if (IMPORT_DECENIUM_RAPPEL) html += ' <span class="badge-urgent">● Import Decenium</span>';
       badge.innerHTML = html;
       if (html) nav.classList.add('urgent');
+      // Le groupe est replié dans « Explorer NEXUS » : la pastille d'import remonte sur le bouton.
+      const pastille = document.getElementById('plusToggleBadge');
+      if (pastille) pastille.innerHTML = IMPORT_DECENIUM_RAPPEL ? '<span class="badge-urgent">● Import Decenium</span>' : '';
       let ligne = document.getElementById('navRappelsImport');
       if (IMPORT_DECENIUM_RAPPEL) {
         if (!ligne) {
