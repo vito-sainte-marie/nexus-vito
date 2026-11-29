@@ -5460,3 +5460,14 @@ Lot Guardian, cahier des charges 6865021911, GO 6865137328. Migration `202611131
 - **`fournisseurs_conditions`** : fiche fournisseur, remise habituelle seulement. Prix net = prix catalogue × (1 − remise). Pas d'octroi de mer.
 - RLS calquée sur `campagnes_nexus` : lecture du même site, écriture manager ou gérant du même site, lecture du créateur si autorisé. `TRUNCATE`, `REFERENCES` et `TRIGGER` retirés à `anon` et `authenticated`.
 - Dette connue : `campagnes_nexus` garde ses privilèges complets.
+
+---
+
+## RQ-S0 : écriture des signaux de risque réservée à deux fonctions (28/11/2026)
+
+Lot Guardian, consigne 7249958668. Migration `20261128150000_risques_rq_s0_ecriture_reservee.sql`, **appliquée sur Test seulement** (par psql : elle n'figure pas dans l'historique des migrations Supabase). Rien en Production sans GO distinct.
+
+- **`nexus_risk_signals`** : plus aucune écriture directe. Droits de table : `SELECT` seul pour `authenticated`, rien pour `anon` ni `public`. Les policies INSERT et UPDATE sont supprimées (pas de DELETE, inchangé). Lecture : même site (`current_employee_site_id()`), et les signaux `ponctualite_recurrente` sont réservés au gérant. Aucune ligne archivée ni supprimée.
+- **`risque_enregistrer_observations(p_site, p_candidats jsonb)`** (SECURITY DEFINER) : manager et gérant du site. Vérifie domaine, type et préfixe de `cle_signal`, niveaux et confiances autorisés. Première détection jamais réécrite, transitions tracées, un signal résolu qui réapparaît repasse à `surveille`.
+- **`risque_traiter(p_id, p_action, p_motif)`** (SECURITY DEFINER) : manager et gérant du site, motif obligatoire. Ne modifie que statut, note de résolution et historique (auteur, date, motif) ; jamais niveau, confiance, mesure ni preuve.
+- Côté code : `enregistrerObservationsEnLot` et `resoudreSignal` (`nexus-risques-donnees.js`) appellent ces fonctions ; un employé qui ouvre une page lit sans écrire, sans erreur visible.

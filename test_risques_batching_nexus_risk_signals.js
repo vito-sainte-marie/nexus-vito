@@ -51,10 +51,22 @@ function ok(label) { n++; console.log('OK —', label); }
 // que soit N candidats" plutôt que de simplement affirmer une amélioration.
 function mockRisqueClient(seedRows) {
   const rows = (seedRows || []).slice();
-  const appels = { in: 0, upsert: 0, selectSimple: 0, fromAppele: 0 };
+  const appels = { in: 0, upsert: 0, selectSimple: 0, fromAppele: 0, rpc: 0 };
   return {
     _rows: () => rows,
     _appels: () => appels,
+    rpc(nom, args) {
+      appels.rpc++;
+      assert.strictEqual(nom, 'risque_enregistrer_observations', 'seule fonction d\u2019écriture attendue ici');
+      const data = args.p_candidats.map(c => {
+        const idx = rows.findIndex(r => r.site_id === args.p_site && r.cle_signal === c.cle_signal);
+        const base = idx >= 0 ? rows[idx] : { id: 'gen-' + rows.length, site_id: args.p_site, premiere_detection_le: '2026-08-30T12:00:00.000Z' };
+        const ligne = { ...base, domaine: c.domaine, type_signal: c.type_signal, cle_signal: c.cle_signal, niveau: c.niveau, statut: 'surveille' };
+        if (idx >= 0) rows[idx] = ligne; else rows.push(ligne);
+        return ligne;
+      });
+      return Promise.resolve({ data, error: null });
+    },
     from(nomTable) {
       assert.strictEqual(nomTable, 'nexus_risk_signals', 'ce mock ne sert que nexus_risk_signals');
       appels.fromAppele++;
@@ -217,13 +229,14 @@ function clientInterdit() {
     });
   }
   const resultat = await D.enregistrerObservationsEnLot(client, 'vito-sainte-marie', candidats);
-  assert.strictEqual(client._appels().in, 1, '1 seule lecture groupée pour 20 candidats');
-  assert.strictEqual(client._appels().upsert, 1, '1 seul upsert groupé pour 20 candidats');
+  assert.strictEqual(client._appels().rpc, 1, '1 seul appel serveur pour 20 candidats');
+  assert.strictEqual(client._appels().upsert, 0, 'plus aucun upsert direct sur la table');
+  assert.strictEqual(client._appels().in, 0, 'plus aucune lecture préalable côté client');
   assert.strictEqual(resultat.length, 20);
   const p0 = client._rows().find(r => r.cle_signal === 'inventaire:produit:P0');
   assert.strictEqual(p0.premiere_detection_le, '2026-08-01T00:00:00.000Z', 'le signal déjà connu conserve sa premiere_detection_le après upsert en lot');
-  assert.strictEqual(client._appels().selectSimple, 0, "l'upsert ne doit jamais transiter par le chemin 'simple select'");
-  ok('enregistrerObservationsEnLot — 20 candidats (1 déjà connu) -> exactement 2 requêtes (1 lecture groupée + 1 upsert), ancienneté préservée');
+  assert.strictEqual(client._appels().selectSimple, 0, "l'écriture ne doit jamais transiter par le chemin 'simple select'");
+  ok('enregistrerObservationsEnLot — 20 candidats (1 déjà connu) -> 1 seul appel serveur, aucune écriture directe, ancienneté préservée');
 }
 
 // ------------------------------------------------------------
@@ -266,8 +279,8 @@ function clientInterdit() {
 
   // Volume : 1 lecture groupée + 1 upsert groupé pour l'écriture, peu
   // importe que les 6 domaines totalisent 15(inventaire)+1(caisse)+1(marge)+1(carburant)+1(fdj)+1(equipe) = 20 candidats.
-  assert.strictEqual(client._appels().in, 1, "l'écriture des 19 candidats des 6 domaines tient en 1 seule lecture groupée");
-  assert.strictEqual(client._appels().upsert, 1, "l'écriture des 19 candidats des 6 domaines tient en 1 seul upsert groupé");
+  assert.strictEqual(client._appels().rpc, 1, "l'écriture des 19 candidats des 6 domaines tient en 1 seul appel serveur");
+  assert.strictEqual(client._appels().upsert, 0, 'aucune écriture directe sur la table');
 
   const parCle = {}; signaux.forEach(s => { parCle[s.cle_signal] = s; });
   assert.ok(parCle['caisse:quart:1'], 'domaine caisse : signal du quart avec audits présent');
@@ -284,7 +297,7 @@ function clientInterdit() {
   assert.strictEqual(signaux.length, 19, '19 signaux au total (1 caisse + 1 marge + 1 carburant + 15 inventaire + 1 fdj, plus aucun équipe)');
   signaux.forEach(s => assert.strictEqual(s.statut, 'surveille'));
 
-  ok('qualifierEtEnregistrerRisquesPilote — 6 domaines, 20 candidats -> 2 requêtes d’écriture (au lieu de 20), non-régression du filtrage par domaine');
+  ok('qualifierEtEnregistrerRisquesPilote — 6 domaines, 19 candidats -> 1 appel serveur (au lieu de 20 requêtes), non-régression du filtrage par domaine');
 }
 {
   // Non-régression : periodeAffichage absent -> volet Marge entièrement
@@ -295,7 +308,7 @@ function clientInterdit() {
     periodeAffichage: null,
   });
   assert.strictEqual(signaux.length, 0, 'sans periodeAffichage, aucun candidat marge -> aucune écriture');
-  assert.strictEqual(client._appels().in, 0, 'aucun candidat du tout -> enregistrerObservationsEnLot court-circuite avant toute requête');
+  assert.strictEqual(client._appels().rpc, 0, 'aucun candidat du tout -> enregistrerObservationsEnLot court-circuite avant tout appel');
   ok('qualifierEtEnregistrerRisquesPilote — periodeAffichage absent : volet Marge ignoré, 0 requête (court-circuit total si aucun candidat)');
 }
 
