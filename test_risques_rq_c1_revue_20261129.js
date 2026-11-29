@@ -1,6 +1,7 @@
 // RQ-C1 — revue #436 : points 1 (mesuré ≠ absent), 2 (série réelle), 3 (jour de station). node test_risques_rq_c1_revue_20261129.js
 global.window = global;
 require('./nexus-ecarts-moteur.js');
+require('./nexus-ecarts-donnees.js');
 require('./nexus-risques-moteur.js');
 require('./nexus-risques-donnees.js');
 const D = global.NexusRisquesDonnees;
@@ -32,6 +33,7 @@ const cand = (ecrits, cle) => { const e = ecrits.find(x => x.nom === 'risque_enr
   await D.qualifierEtEnregistrerRisquesPilote(cl, 'S', { alertesInventaire: {}, produitsInventaireMesures: { Huile: { natureConfirmee: 'casse' } } });
   let c = cand(ecrits, 'inventaire:produit:Huile');
   assert('inventaire mesuré : normale_observee', c && c.etat_observation === 'normale_observee');
+  assert('revue (B) : confiance inventaire non inventée (null)', c && c.niveau_confiance == null);
   assert('inventaire mesuré : compteur +1 (4→5)', c && c.preuve.fermeture.conformesConsecutifs === 5);
   ecrits = [];
   cl = faux({ nexus_risk_signals: [ligne('inventaire:produit:Huile', 'inventaire', 'alerte_inventaire_recurrente')] }, ecrits);
@@ -54,23 +56,53 @@ const cand = (ecrits, cle) => { const e = ecrits.find(x => x.nom === 'risque_enr
   c = cand(ecrits, 'marge:categorie:Boissons');
   assert('marge non mesurée : mesure_absente', c && c.etat_observation === 'mesure_absente');
 
-  // Point 2 — série réelle, chargée via client factice
-  const audit = (date, quart, p, b) => ({ date, quart, valide_le: date + 'T20:00:00Z', ecart_piste: p, ecart_boutique: b, ecart_piste_valide: null, ecart_boutique_valide: null });
-  const tables = { audits_caisse: [
+  // Point 2 / revue 7254778548 (A) — série réelle : la conformité vient des lignes
+  // OFFICIELLES du moteur Écarts (statut + écart final en centimes), jamais d'un recalcul.
+  let idA = 0;
+  const audit = (date, quart, p, b, extra) => Object.assign({
+    id: 'a' + (++idA), site: 'S', date, quart, valide_le: date + 'T20:00:00Z',
+    valide_le_piste: date + 'T20:00:00Z', valide_le_boutique: date + 'T20:00:00Z',
+    ecart_piste: p, ecart_boutique: b, ecart_piste_valide: null, ecart_boutique_valide: null,
+    cause_code_piste: null, cause_code_boutique: null,
+  }, extra || {});
+  const serie = async (rows, fdj) => {
+    const t = { audits_caisse: rows, fdj_shifts: (fdj && fdj.shifts) || [], fdj_cash_controls: (fdj && fdj.ctrls) || [], employees: [], nexus_ecarts_qualifications: [] };
+    return D.chargerSeriesConformite(faux(t), 'S');
+  };
+  let s = await serie([
     audit('2026-11-25', 'matin', 0, 0), audit('2026-11-26', 'matin', 0, 0), audit('2026-11-27', 'matin', 0, 0),
-    audit('2026-11-27', 'matin', 0, 0), // doublon du même jour : compte une fois
-    audit('2026-11-24', 'matin', 5, 0), // non conforme, plus ancien : coupe la série
+    audit('2026-11-24', 'matin', -5, 0, { cause_code_piste: 'non_explique' }), // manque non expliqué, plus ancien : coupe
     audit('2026-11-23', 'matin', 0, 0),
-    { date: '2026-11-28', quart: 'matin', valide_le: null, ecart_piste: 9, ecart_boutique: 9 }, // non validé : ignoré
-    audit('2026-11-27', 'soir', 0, 0), audit('2026-11-28', 'soir', 3, 0),
-  ], fdj_shifts: [], fdj_cash_controls: [] };
-  let s = await D.chargerSeriesConformite(faux(tables), 'S');
-  assert('série caisse matin = 3 (dédoublonnée, coupée au non conforme)', s && s.caisse.matin === 3);
-  assert('série caisse soir = 0 (dernier jour non conforme)', s && s.caisse.soir === 0);
-  tables.audits_caisse = [audit('2026-11-27', 'matin', 7, 0)];
-  tables.audits_caisse[0].ecart_piste_valide = 0; tables.audits_caisse[0].ecart_boutique_valide = 0;
-  s = await D.chargerSeriesConformite(faux(tables), 'S');
-  assert('écart final validé (0) l\'emporte sur le brut', s && s.caisse.matin === 1);
+    audit('2026-11-28', 'matin', -9, -9, { valide_le: null, valide_le_piste: null, valide_le_boutique: null }), // non validé : ignoré
+    audit('2026-11-27', 'soir', 0, 0), audit('2026-11-28', 'soir', -3, 0, { cause_code_piste: 'non_explique' }),
+  ]);
+  assert('série caisse matin = 3 (coupée au manque non expliqué, non validé ignoré)', s && s.caisse.matin === 3);
+  assert('série caisse soir = 0 (dernier jour : manque non expliqué)', s && s.caisse.soir === 0);
+  s = await serie([audit('2026-11-27', 'matin', 7, 0), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('excédent seul : la série continue (2)', s && s.caisse.matin === 2);
+  s = await serie([audit('2026-11-27', 'matin', -12.5, 0, { cause_code_piste: 'erreur_rendu_monnaie' }), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('manque clôturé et expliqué : la série continue (2)', s && s.caisse.matin === 2);
+  s = await serie([audit('2026-11-27', 'matin', -12.5, 0), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('manque clôturé sans cause : la série est coupée (0)', s && s.caisse.matin === 0);
+  s = await serie([audit('2026-11-27', 'matin', -12.5, 0, { valide_le_piste: null }), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('manque resté à vérifier sur un audit validé : série coupée (0)', s && s.caisse.matin === 0);
+  s = await serie([audit('2026-11-27', 'matin', 0.1 + 0.2 - 0.3, 0), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('flottant résiduel (5e-17) : comparaison en centimes, série continue (2)', s && s.caisse.matin === 2);
+  s = await serie([audit('2026-11-27', 'matin', -5, 0, { ecart_piste_valide: 0, ecart_piste_origine: -5, cause_code_piste: 'non_explique' }), audit('2026-11-26', 'matin', 0, 0)]);
+  assert('manque corrigé à zéro (régularisé) : la série continue (2)', s && s.caisse.matin === 2);
+  // FDJ : contrôle clôturé, écart négatif sans cause => coupe ; non clôturé => ignoré
+  const sh = (id, date, quart) => ({ id, site: 'S', date, quart, employee_id: null });
+  const fd = (id, ecart, motif, cloture) => ({ id: 'c' + id, ecart, ecart_origine: ecart, motif_ecart: motif || null, resultat_controle: cloture ? 'ok' : null });
+  const mk = (list) => ({ shifts: list.map(x => Object.assign(sh(x[0], x[1], 'matin'), { fdj_cash_controls: x[2] })), ctrls: list.map(x => Object.assign({ shift_id: x[0] }, x[2])) });
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, null, true)], ['f2', '2026-11-26', fd('2', 0, null, true)]]));
+  assert('FDJ manque clôturé non expliqué : série coupée (0)', s && s.fdj.matin === 0);
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', 20, null, true)], ['f2', '2026-11-26', fd('2', -20, 'erreur_caisse', true)]]));
+  assert('FDJ excédent / manque expliqué : série continue (2)', s && s.fdj.matin === 2);
+  s = await serie([], mk([['f1', '2026-11-27', fd('1', -20, null, false)], ['f2', '2026-11-26', fd('2', 0, null, true)]]));
+  assert('FDJ contrôle non clôturé : ignoré (1)', s && s.fdj.matin === 1);
+  const bad = faux({ audits_caisse: [] }); const D0 = global.NexusEcartsDonnees; global.NexusEcartsDonnees = undefined;
+  assert('moteur Écarts indisponible : null', (await D.chargerSeriesConformite(bad, 'S')) === null);
+  global.NexusEcartsDonnees = D0;
 
   // Point 2 — le compteur du pilote suit la série, pas le nombre de visites
   ecrits = [];
@@ -83,7 +115,7 @@ const cand = (ecrits, cle) => { const e = ecrits.find(x => x.nom === 'risque_enr
   // Point 3 — jour de station indéterminé : série nulle, aucune progression
   const sauve = global.nexusAujourdhuiStation;
   delete global.nexusAujourdhuiStation;
-  s = await D.chargerSeriesConformite(faux(tables), 'S');
+  s = await D.chargerSeriesConformite(faux({ audits_caisse: [] }), 'S');
   assert('jour de station inconnu : série null', s === null);
   ecrits = [];
   cl = faux({ nexus_risk_signals: [ligne('inventaire:produit:Huile', 'inventaire', 'alerte_inventaire_recurrente')] }, ecrits);

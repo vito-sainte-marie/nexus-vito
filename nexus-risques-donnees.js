@@ -469,26 +469,45 @@
     return n;
   }
 
-  // Séries { caisse: {quart: n}, fdj: {quart: n} } lues dans les audits et
-  // contrôles réels des 90 derniers jours de la station. Jour de station
-  // indéterminé ou lecture en échec => null (aucune progression ce cycle).
+  // Séries { caisse: {quart: n}, fdj: {quart: n} }. Revue Guardian 7254778548 :
+  // la conformité n'est JAMAIS recalculée ici. Les audits et contrôles FDJ
+  // validés des 90 derniers jours sont énumérés (un quart sans écart ne produit
+  // aucune ligne dans le moteur Écarts), puis leur conformité vient des lignes
+  // OFFICIELLES de NexusEcartsDonnees.chargerEcartsConsolides (statut et écart
+  // final en centimes). Non conforme = manque final (négatif) non justifié :
+  // clôturé sans cause connue, ou resté à vérifier. Un excédent n'est pas un
+  // manque ; un manque clôturé et expliqué, ou régularisé, ne coupe pas la série.
+  // Moteur officiel indisponible ou lecture en échec => null (aucune progression).
+  const STATUTS_MANQUE_NON_JUSTIFIE = ['cloture_non_explique', 'a_verifier'];
+  function estManqueNonJustifie(l) {
+    const c = Math.round(Number(l.ecartFinal) * 100);
+    return isFinite(c) && c < 0 && STATUTS_MANQUE_NON_JUSTIFIE.indexOf(l.statut) !== -1;
+  }
   async function chargerSeriesConformite(client, siteId) {
+    const ED = global.NexusEcartsDonnees;
+    if (!ED || typeof ED.chargerEcartsConsolides !== 'function') return null;
     const depuis = await depuisStation(siteId, 90);
     if (!depuis) return null;
     const out = { caisse: {}, fdj: {} };
     try {
+      const jour = await jourStation(siteId);
+      if (!jour) return null;
+      const lignes = await ED.chargerEcartsConsolides(client, siteId, { dateDebut: depuis, dateFin: jour });
+      if (!Array.isArray(lignes)) return null;
+      const nonConformeCaisse = {}, nonConformeFdj = {};
+      lignes.forEach(l => {
+        if (!l || !l.date || !l.quart || !estManqueNonJustifie(l)) return;
+        const cle = `${String(l.date).slice(0, 10)}|${l.quart}`;
+        (l.activite === 'fdj' ? nonConformeFdj : nonConformeCaisse)[cle] = true;
+      });
       const { data: audits, error: e0 } = await client.from('audits_caisse')
-        .select('date, quart, valide_le, ecart_piste, ecart_boutique, ecart_piste_valide, ecart_boutique_valide')
-        .eq('site', siteId).gte('date', depuis);
+        .select('id, date, quart, valide_le').eq('site', siteId).gte('date', depuis);
       if (e0) return null;
       const parQ = {};
-      // Conforme = quart validé dont les écarts FINAUX (valides, sinon bruts) sont nuls.
-      const fin = (v, b) => (v !== null && v !== undefined ? v : b);
       (audits || []).forEach(a => {
         if (!a.valide_le) return; // non validé : ni conforme ni non conforme, ne compte pas
-        const p = fin(a.ecart_piste_valide, a.ecart_piste), b = fin(a.ecart_boutique_valide, a.ecart_boutique);
-        if (p === null || p === undefined || b === null || b === undefined) return;
-        (parQ[a.quart] = parQ[a.quart] || []).push({ date: a.date, conforme: Number(p) === 0 && Number(b) === 0 });
+        const cle = `${String(a.date).slice(0, 10)}|${a.quart}`;
+        (parQ[a.quart] = parQ[a.quart] || []).push({ date: a.date, conforme: !nonConformeCaisse[cle] });
       });
       Object.keys(parQ).forEach(q => { out.caisse[q] = compterConformesConsecutifs(parQ[q]); });
       const { data: shifts, error: e1 } = await client.from('fdj_shifts')
@@ -498,12 +517,13 @@
       (shifts || []).forEach(s => { infoShift[s.id] = s; });
       const ids = Object.keys(infoShift);
       if (ids.length) {
-        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls').select('shift_id, statut').in('shift_id', ids);
+        const { data: ctrls, error: e2 } = await client.from('fdj_cash_controls').select('shift_id, resultat_controle').in('shift_id', ids);
         if (e2) return null;
         const parQf = {};
         (ctrls || []).forEach(c => {
-          const sh = infoShift[c.shift_id]; if (!sh) return;
-          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, conforme: c.statut === 'conforme' });
+          const sh = infoShift[c.shift_id]; if (!sh || !c.resultat_controle) return; // contrôle non clôturé : ignoré
+          const cle = `${String(sh.date).slice(0, 10)}|${sh.quart}`;
+          (parQf[sh.quart] = parQf[sh.quart] || []).push({ date: sh.date, conforme: !nonConformeFdj[cle] });
         });
         Object.keys(parQf).forEach(q => { out.fdj[q] = compterConformesConsecutifs(parQf[q]); });
       }
@@ -741,7 +761,9 @@
         candidats.push({
           domaine: 'inventaire', cleSignal: r.cle_signal, typeSignal: r.type_signal, secteur: r.secteur,
           actionRecommandee: r.action_recommandee,
-          classification: { niveau: r.niveau, niveauConfiance: 'B', conforme: true, etatObservation: 'normale_observee',
+          // Revue Guardian 7254778548 (B) : l'alerte close ne porte aucune confiance
+          // officielle ; on n'en invente pas (null), le niveau existant est conservé.
+          classification: { niveau: r.niveau, niveauConfiance: null, conforme: true, etatObservation: 'normale_observee',
             impactMesureEur: r.impact_mesure_eur, impactPotentielEur: r.impact_potentiel_eur,
             recurrenceCount: r.recurrence_count, motif: 'produit mesuré, alerte close',
             preuve: { conforme: true, natureConfirmee: m.natureConfirmee } },
