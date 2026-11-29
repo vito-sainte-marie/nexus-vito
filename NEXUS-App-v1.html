@@ -4086,7 +4086,7 @@
     // IMPORT-CADENCE : rappel système d'import Decenium (managers). Calculé côté
     // serveur, non supprimable (rien en localStorage), compté dans compterRappelsUrgents().
     // Discret si l'appel échoue ou si la station n'est pas évaluable.
-    (async function rappelImportDecenium() {
+    const rappelImportPret = (async function rappelImportDecenium() {
       if (!estNiveauManager) return;
       try {
         const { data, error } = await nexusClient.rpc('import_cadence_etat');
@@ -4104,7 +4104,9 @@
     })();
 
     initRechercheNexus(employee, estNiveauManager, forfaitProfessional, briefNexusInclus, pointageRequisManager, roleDuJour, pointageActif);
-    initGroupes();
+    // Les groupes se replient APRES la reponse du rappel d'import (2,5 s au plus) :
+    // sinon Rappels est deja cache quand il devient urgent et le rappel reste invisible.
+    Promise.race([rappelImportPret, new Promise(r => setTimeout(r, 2500))]).finally(initGroupes);
   }).finally(accueilPret);
 
   // Chaque groupe ne montre que son element le plus parlant au depart, pour voir
