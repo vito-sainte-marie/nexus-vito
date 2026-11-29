@@ -40,7 +40,7 @@ ok('app rappel réservé aux managers', () => {
 ok('app rappel additif', () => {
   assert(A.includes('IMPORT_DECENIUM_RAPPEL') && /if \(IMPORT_DECENIUM_RAPPEL\) n\+\+/.test(A));
   assert(A.includes('navRappelsImport'));
-  assert(/\(data\.etat === 'jamais' \? 'Aucun import Decenium'[^\n]*\)\) \+ per/.test(A), 'le suffixe de période couvre les trois textes');
+  assert(/jamais: 'Aucun import Decenium'[^\n]*\|\| 'Import Decenium à faire'\) \+ per/.test(A), 'le suffixe de période couvre les trois textes');
 });
 const RP = lire('NEXUS-Parametres-Rappels-v1.html');
 ok('rappels entrée système', () => {

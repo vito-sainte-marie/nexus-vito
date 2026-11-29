@@ -4097,7 +4097,7 @@
         const per = (v.periode_debut && v.periode_fin) ? ' — ventes du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin) : '';
         IMPORT_DECENIUM_RAPPEL = {
           etat: data.etat,
-          texte: (data.etat === 'jamais' ? 'Aucun import Decenium' : (data.etat === 'en_retard' ? 'Import Decenium en retard de ' + data.retard_jours + ' j' : 'Import Decenium à faire')) + per
+          texte: ({ jamais: 'Aucun import Decenium', en_retard: 'Import Decenium en retard de ' + data.retard_jours + ' j' }[data.etat] || 'Import Decenium à faire') + per
         };
         majRappelsMenu();
       } catch (e) { console.error('import_cadence_etat:', e); }
