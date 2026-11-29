@@ -245,17 +245,27 @@
       console.error('Enregistrement signaux de risque (lot):', error);
       return [];
     }
-    return data || [];
+    // Retour serveur : { enregistres, rejetes }. Un candidat invalide est
+    // rejeté seul (clé + raison) ; les autres sont écrits. Les rejets sont
+    // exposés sur la liste retournée (`.rejetes`), jamais avalés.
+    if (Array.isArray(data)) return data;
+    const lignes = (data && data.enregistres) || [];
+    lignes.rejetes = (data && data.rejetes) || [];
+    if (lignes.rejetes.length) console.warn('Signaux de risque rejetés par le serveur:', lignes.rejetes);
+    return lignes;
   }
 
   // Résolution manuelle (manager, gérant) d'un signal — jamais une
   // disparition silencieuse. `note` = motif obligatoire côté serveur ; seuls
   // statut, note et historique changent (niveau, mesure, preuve intacts).
   async function resoudreSignal(client, siteId, cleSignal, note) {
+    // Aucun motif par défaut : une résolution sans note est refusée ici et
+    // côté serveur.
+    if (!note || !String(note).trim()) return null;
     const existant = await chargerSignalExistant(client, siteId, cleSignal);
     if (!existant) return null;
     const { data, error } = await client.rpc('risque_traiter',
-      { p_id: existant.id, p_action: 'resoudre', p_motif: note || 'Résolu manuellement.' });
+      { p_id: existant.id, p_action: 'resoudre', p_motif: String(note).trim() });
     if (error) {
       if (error.code !== '42501') console.error('Résolution signal de risque:', error);
       return null;

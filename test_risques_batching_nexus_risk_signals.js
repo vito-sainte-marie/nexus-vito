@@ -312,5 +312,29 @@ function clientInterdit() {
   ok('qualifierEtEnregistrerRisquesPilote — periodeAffichage absent : volet Marge ignoré, 0 requête (court-circuit total si aucun candidat)');
 }
 
+{
+  // Items 2 et 3 : pas de motif par défaut ; rejets par candidat exposés.
+  let appelsTraiter = 0;
+  const c = {
+    from() { const q = { select: () => q, eq: () => q, maybeSingle: () => Promise.resolve({ data: { id: 'x' }, error: null }) }; return q; },
+    rpc(nom, args) {
+      if (nom === 'risque_traiter') { appelsTraiter++; return Promise.resolve({ data: { id: 'x', resolu_note: args.p_motif }, error: null }); }
+      return Promise.resolve({ data: { enregistres: [{ id: 'a' }], rejetes: [{ cle_signal: 'k', raison: 'niveau interdit' }] }, error: null });
+    },
+  };
+  assert.strictEqual(await D.resoudreSignal(c, 's', 'k', ''), null, 'note vide refusée');
+  assert.strictEqual(await D.resoudreSignal(c, 's', 'k', '   '), null, 'note blanche refusée');
+  assert.strictEqual(appelsTraiter, 0, 'aucun appel serveur sans motif');
+  const r = await D.resoudreSignal(c, 's', 'k', ' Recompte fait ');
+  assert.strictEqual(r.resolu_note, 'Recompte fait', 'le motif saisi est transmis tel quel, sans défaut');
+  const w = console.warn; console.warn = () => {};
+  const res = await D.enregistrerObservationsEnLot(c, 's', [{ domaine: 'caisse', typeSignal: 't', cleSignal: 'k', classification: {} }]);
+  console.warn = w;
+  assert.strictEqual(res.length, 1, 'le candidat valide est retourné');
+  assert.strictEqual(res.rejetes.length, 1, 'le rejet est exposé');
+  assert.strictEqual(res.rejetes[0].cle_signal, 'k');
+  ok('RQ-S0 — pas de motif par défaut ; rejets par candidat exposés');
+}
+
 console.log(`\n${n} test(s) passé(s) — test_risques_batching_nexus_risk_signals.js`);
 })();

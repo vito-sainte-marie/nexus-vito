@@ -29,8 +29,11 @@ create policy select_nexus_risk_signals on public.nexus_risk_signals
   );
 
 -- 3. Enregistrement des observations (manager et gérant du site).
+-- Retour : {"enregistres": [lignes], "rejetes": [{"cle_signal", "raison"}]}.
+-- Un candidat invalide est rejeté seul ; les candidats valides sont écrits.
+drop function if exists public.risque_enregistrer_observations(text, jsonb);
 create or replace function public.risque_enregistrer_observations(p_site text, p_candidats jsonb)
-returns setof public.nexus_risk_signals
+returns jsonb
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -48,6 +51,9 @@ declare
   v_hist jsonb;
   v_id uuid;
   v_ids uuid[] := '{}';
+  v_rejets jsonb := '[]'::jsonb;
+  v_raison text;
+  v_res jsonb;
 begin
   if v_role is null or v_role not in ('manager', 'gerant') then
     raise exception 'risque_enregistrer_observations : réservé au manager et au gérant'
@@ -70,6 +76,7 @@ begin
     v_conf := c->>'niveau_confiance';
 
     -- Domaine, type et préfixe de clé doivent concorder (aucun signal libre).
+    v_raison := null;
     if not (
       (v_domaine = 'caisse'     and v_type = 'ecart_caisse_recurrent'        and v_cle like 'caisse:quart:%')
       or (v_domaine = 'fdj'        and v_type = 'ecart_caisse_fdj_recurrent'    and v_cle like 'fdj:quart:%')
@@ -77,18 +84,18 @@ begin
       or (v_domaine = 'marge'      and v_type = 'ecart_marge_categorie'         and v_cle like 'marge:categorie:%')
       or (v_domaine = 'carburant'  and v_type = 'autonomie_stock_carburant'     and v_cle like 'carburant:autonomie:%')
     ) then
-      raise exception 'risque_enregistrer_observations : domaine/type/clé incohérents (%)', v_cle
-        using errcode = '22023';
+      v_raison := 'domaine/type/clé incohérents';
+    elsif v_niveau is null or v_niveau not in ('anomalie', 'signal_faible', 'exposition', 'risque_avere') then
+      v_raison := 'niveau interdit';
+    elsif v_conf is not null and v_conf not in ('A', 'B', 'C', 'D') then
+      v_raison := 'confiance interdite';
     end if;
-    if v_niveau is null or v_niveau not in ('anomalie', 'signal_faible', 'exposition', 'risque_avere') then
-      raise exception 'risque_enregistrer_observations : niveau interdit (%)', v_niveau
-        using errcode = '22023';
-    end if;
-    if v_conf is not null and v_conf not in ('A', 'B', 'C', 'D') then
-      raise exception 'risque_enregistrer_observations : confiance interdite (%)', v_conf
-        using errcode = '22023';
+    if v_raison is not null then
+      v_rejets := v_rejets || jsonb_build_array(jsonb_build_object('cle_signal', v_cle, 'raison', v_raison));
+      continue;
     end if;
 
+    v_id := null;
     select * into v_exist from public.nexus_risk_signals
       where site_id = p_site and cle_signal = v_cle for update;
 
@@ -108,8 +115,14 @@ begin
         jsonb_build_array(jsonb_build_object(
           'date', v_now, 'ancien_niveau', null, 'nouveau_niveau', v_niveau, 'motif', c->>'motif')),
         'surveille', null, null, v_now
-      ) returning id into v_id;
-    else
+      ) on conflict (site_id, cle_signal) do nothing returning id into v_id;
+      if v_id is null then
+        -- Création concurrente : l'autre transaction a gagné ; on relit et on met à jour.
+        select * into v_exist from public.nexus_risk_signals
+          where site_id = p_site and cle_signal = v_cle for update;
+      end if;
+    end if;
+    if v_id is null then
       v_hist := coalesce(v_exist.historique_transitions, '[]'::jsonb);
       if v_niveau is distinct from v_exist.niveau then
         v_hist := v_hist || jsonb_build_array(jsonb_build_object(
@@ -137,7 +150,9 @@ begin
     v_ids := v_ids || v_id;
   end loop;
 
-  return query select * from public.nexus_risk_signals where id = any(v_ids);
+  select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) into v_res
+    from public.nexus_risk_signals t where t.id = any(v_ids);
+  return jsonb_build_object('enregistres', v_res, 'rejetes', v_rejets);
 end;
 $$;
 
