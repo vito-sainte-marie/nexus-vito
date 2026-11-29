@@ -1,10 +1,12 @@
 <!DOCTYPE html>
+<!-- Page de démonstration, hors navigation, données inventées. Aucune donnée réelle n'est chargée : pas d'appel réseau, pas de base. -->
 <html lang="fr" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS Reveal, galerie V0</title>
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261129-2200">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0000">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0000">
 <style>
 /* Jetons Tempo (même vocabulaire que les pages NEXUS) */
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
@@ -48,7 +50,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t th{font-size:12px;color:var(--tx2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
 table.t td{padding:10px 8px;border-bottom:1px solid var(--line)}
 table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
-.mesures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:13px}
+.mesures{min-height:200px;align-content:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:13px}
 .mesures div{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .mesures b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .mesures .ok b{color:var(--grn)}.mesures .ko b{color:var(--red)}
@@ -78,7 +80,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <div class="wrap">
   <h1>NEXUS Reveal, galerie de la vague V0 <span class="demo-badge">Données de démonstration</span></h1>
-  <p class="hint">Cette page charge les vrais fichiers : <code>nexus-mouvement.css</code> (via <code>nexus-skeleton.css</code>), <code>nexus-skeleton.js</code>, <code>nexus-reveal.js</code>, <code>nexus-mesure-reveal.js</code>. Tous les chiffres sont inventés.</p>
+  <p class="hint">Cette page charge les vrais fichiers : <code>nexus-mouvement.css</code> , <code>nexus-skeleton.js</code>, <code>nexus-reveal.js</code>, <code>nexus-mesure-reveal.js</code>. Tous les chiffres sont inventés.</p>
 
   <div class="bar" id="reglages" role="group" aria-label="Réglages de la galerie">
     <span>Thème</span>
@@ -172,9 +174,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   </section>
 </div>
 
-<script src="nexus-skeleton.js?v=20261129-2200"></script>
-<script src="nexus-reveal.js?v=20261129-2200"></script>
-<script src="nexus-mesure-reveal.js?v=20261129-2200"></script>
+<script src="nexus-skeleton.js?v=20261130-0000"></script>
+<script src="nexus-reveal.js?v=20261130-0000"></script>
+<script src="nexus-mesure-reveal.js?v=20261130-0000"></script>
 <script>
 (function () {
   'use strict';
@@ -225,14 +227,14 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   var SK = {
     kpi: function (lib) { return '<div class="kpi"><div class="lib">' + lib + '</div><div class="val"><span class="nsk" data-k="num" style="width:6ch;height:1.2em"></span></div><div class="sub"><span class="nsk" data-k="txt" style="width:9ch;height:1em"></span></div></div>'; },
     chart: function (h) { return '<span class="nsk" data-k="chart" style="display:block;width:100%;height:' + h + 'px"></span>'; },
-    lignes: function () { return '<span class="nsk" data-k="para" style="display:block;width:100%;height:140px"></span>'; }
+    lignes: function () { return '<span class="nsk" data-k="para" style="display:block;width:100%;height:237px"></span>'; }
   };
   function construire() {
     var kpis = [['k-ca', 'Chiffre d’affaires'], ['k-marge', 'Marge'], ['k-taux', 'Taux de marge'], ['k-litres', 'Litres vendus']];
     var h = '<div class="grid4" id="g-ind">' + kpis.map(function (k) { return '<div class="card">' + sec(k[0], '', SK.kpi(k[1])) + '</div>'; }).join('') + '</div>';
     h += '<div class="grid2"><div class="card"><h3>Ventes par famille</h3>' + sec('s-histo', '', SK.chart(150)) + '</div>';
     h += '<div class="card"><h3>8 dernières semaines</h3>' + sec('s-courbe', '', SK.chart(150)) + '</div></div>';
-    h += '<div class="grid2"><div class="card"><h3>Objectif du mois</h3>' + sec('s-jauge', '', '<span class="nsk" data-k="block" style="display:block;width:100%;height:60px"></span>') + '</div>';
+    h += '<div class="grid2"><div class="card"><h3>Objectif du mois</h3>' + sec('s-jauge', '', '<span class="nsk" data-k="block" style="display:block;width:100%;height:79px"></span>') + '</div>';
     h += '<div class="card"><h3>Cinq produits</h3>' + sec('s-table', '', SK.lignes()) + '</div></div>';
     $('#tableau').innerHTML = h;
   }
@@ -246,7 +248,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     's-histo': function (el) {
       var max = Math.max.apply(null, DATA.familles.map(function (f) { return f[1]; }));
       $('.nsk-body', el).innerHTML = '<div class="histo nsk" data-k="chart">' + DATA.familles.map(function (f) {
-        return '<div class="col"><span class="m-v">' + f[1] + '</span><div class="b" data-bar style="height:' + Math.round(f[1] / max * 100) + '%"></div>' + f[0] + '</div>';
+        return '<div class="col" data-ind><span class="m-v" data-count="' + f[1] + '"></span><div class="b" data-bar style="height:' + Math.round(f[1] / max * 100) + '%"></div>' + f[0] + '</div>';
       }).join('') + '</div>';
     },
     's-courbe': function (el) {
@@ -255,7 +257,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
       $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="line"><svg class="curve" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Chiffre d’affaires des huit dernières semaines"><path class="aire" d="' + d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z"/><path d="' + d + '"/></svg></div>';
     },
     's-jauge': function (el) {
-      $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="block"><div><b class="m-val" style="font-size:22px"><span data-count="' + DATA.objectif + '"></span> %</b> de l’objectif atteint</div><div class="jauge" role="img" aria-label="' + DATA.objectif + ' % de l’objectif"><i data-bar="x" style="width:' + DATA.objectif + '%"></i></div><div class="hint">Reste 18 % à faire sur 6 jours.</div></div>';
+      $('.nsk-body', el).innerHTML = '<div class="nsk" data-k="block" data-ind><div><b class="m-val" style="font-size:22px"><span data-count="' + DATA.objectif + '"></span> %</b> de l’objectif atteint</div><div class="jauge" role="img" aria-label="' + DATA.objectif + ' % de l’objectif"><i data-bar="x" style="width:' + DATA.objectif + '%"></i></div><div class="hint">Reste 18 % à faire sur 6 jours.</div></div>';
     },
     's-table': function (el) {
       var f = NexusReveal.format;
@@ -265,7 +267,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     }
   };
   function kpi(el, lib, val, dec, unite, sub) {
-    $('.nsk-body', el).innerHTML = '<div class="kpi"><div class="lib">' + lib + '</div><div class="val nsk" data-k="num"><span data-count="' + val + '" data-dec="' + dec + '"></span>' + unite + '</div><div class="sub nsk" data-k="txt">' + sub + '</div></div>';
+    $('.nsk-body', el).innerHTML = '<div class="kpi"><div class="lib">' + lib + '</div><div class="val"><span data-count="' + val + '" data-dec="' + dec + '">' + NexusReveal.format(val, dec) + '</span>' + unite + '</div><div class="sub">' + sub + '</div></div>';
   }
   function vide(id) { return id === 's-courbe'; }
 
@@ -303,7 +305,21 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     });
     return promesses;
   }
+  /* écart entre la longueur de la barre (ou de l'arc) et la proportion du chiffre affiché, à chaque image */
+  var ecartMax = null, echant = 0;
+  function echantillonner() {
+    [].forEach.call(document.querySelectorAll('[data-ind]'), function (g) {
+      var n = g.querySelector('[data-count]'), b = g.querySelector('[data-bar]');
+      if (!n || !b || typeof n._mVal !== 'number' || !n._mFin || typeof b._mR !== 'number') return;
+      var e = Math.abs(b._mR - n._mVal / n._mFin);
+      if (ecartMax == null || e > ecartMax) ecartMax = e;
+      echant++;
+    });
+    requestAnimationFrame(echantillonner);
+  }
+  requestAnimationFrame(echantillonner);
   function rejouer() {
+    ecartMax = null; echant = 0;
     clearTimeout(minuteur);
     if (mesure) mesure.arreter();
     construire();
@@ -332,12 +348,15 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     function maj() {
       if (!mesure) return;
       var r = mesure.rapport();
+      var pire = r.sections.length && r.sections.every(function (x) { return x.apres_ready_ms != null; }) ? Math.max.apply(null, r.sections.map(function (x) { return x.apres_ready_ms; })) : null;
       $('#mesures').innerHTML =
         carte('Structure visible', r.structure_ms, ' ms', r.structure_ms != null && r.structure_ms <= SE.structure_ms) +
         carte('Premier chiffre utile', r.chiffre_ms, ' ms', true) +
         carte('Page complète', r.complete_ms, ' ms', true) +
         carte('Allongement par le mouvement', r.allongement_ms, ' ms', r.allongement_ms != null && r.allongement_ms <= SE.allongement_ms) +
         carte('Indicateur révélé', r.indicateur_ms, ' ms', r.indicateur_ms != null && r.indicateur_ms <= SE.indicateur_ms) +
+        carte('Ready → dernière image (pire section)', pire, ' ms', pire != null && pire <= SE.apres_ready_ms) +
+        carte('Écart barre / chiffre (max, ' + echant + ' relevés)', ecartMax == null ? null : Math.round(ecartMax * 10000) / 100, ' %', ecartMax != null && ecartMax <= 0.01) +
         carte('Décalage de mise en page', r.cls, '', r.cls != null && r.cls <= SE.cls) +
         carte('Tâches longues', r.taches_longues ? r.taches_longues.n : null, '', r.taches_longues && r.taches_longues.n === SE.taches_longues);
       window.__rapport = r;

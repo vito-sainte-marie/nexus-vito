@@ -30,6 +30,7 @@ Référence complète : docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md. Référ
 ## Mouvement (référentiel section 11)
 - Utiliser nexus-mouvement.css, nexus-reveal.js et les états .nsk-sec ; aucune animation écrite à la main dans une page.
 - Squelette dès le premier rendu ; section tardive (> 2 s) en simple fondu ; révélation 600 ms ; compteur de 90 % à 100 %, 600 ms au plus.
+- Un mouvement par indicateur : barre ou arc et chiffre dans la même boucle, même départ (90 %), même durée, même courbe ; jamais une transition CSS d’un côté et un compteur de l’autre.
 - Survol 1/2/3 px, appui 0,98 ; ni rebond ni halo ; mouvement réduit respecté.
 - Mesurer avec nexus-mesure-reveal.js, avant et après. Plus de 600 ms ajoutées à la page complète : refusé.
 

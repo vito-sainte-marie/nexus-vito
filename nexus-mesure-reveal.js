@@ -21,7 +21,7 @@
     var sel = { section: opt.sections || '.nsk-sec', chiffre: opt.chiffre || '[data-count]', structure: opt.structure || '.nsk-sec', indicateur: opt.indicateur || null };
     var rejeu = opt.t0 != null || opt.rejeu === true;
     var t0 = opt.t0 != null ? opt.t0 : (rejeu ? maintenant() : 0);
-    var s = { structure: null, chiffre: null, termine: {}, complete: null, fin_anim: null, indicateur: null, cls: 0, longues: [], actif: true };
+    var s = { structure: null, chiffre: null, termine: {}, fini: {}, complete: null, fin_anim: null, indicateur: null, cls: 0, longues: [], actif: true };
     var obs = [], raf = null;
 
     function ecart(t) { return t - t0; }
@@ -64,7 +64,20 @@
       sections().forEach(function (e, i) {
         var id = e.id || ('section-' + i), st = e.getAttribute('data-state');
         if (TERMINAUX[st]) { if (!s.termine[id]) s.termine[id] = { t: t, etat: st }; }
-        else if (s.termine[id] && (st === 'wait' || st === 'loading')) delete s.termine[id];
+        else if (s.termine[id] && (st === 'wait' || st === 'loading')) { delete s.termine[id]; delete s.fini[id]; }
+      });
+    }
+
+    /* délai entre l'état terminal d'une section (nsk-ready) et sa dernière image animée */
+    function noterFins(t) {
+      sections().forEach(function (e, i) {
+        var id = e.id || ('section-' + i);
+        if (!s.termine[id] || s.fini[id] != null) return;
+        var anim = e.getAnimations ? e.getAnimations({ subtree: true }).some(function (a) {
+          if (a.playState !== 'running') return false;
+          try { return isFinite(a.effect.getComputedTiming().endTime); } catch (x) { return false; }
+        }) : false;
+        if (!anim && !compteursEnCours(e)) s.fini[id] = t;
       });
     }
 
@@ -73,6 +86,7 @@
       var t = maintenant();
       if (s.structure == null && rejeu && doc.querySelector(sel.structure)) s.structure = t;
       noterEtats(t);
+      noterFins(t);
       if (s.chiffre == null) {
         var pretes = sections().filter(function (e) { return e.getAttribute('data-state') === 'ready' && e.querySelector(sel.chiffre); });
         if (pretes.length) s.chiffre = t;
@@ -108,13 +122,13 @@
           indicateur_ms: arrondi(s.indicateur != null ? ecart(s.indicateur) : null),
           cls: okCls ? Math.round(s.cls * 10000) / 10000 : null,
           taches_longues: okLong ? { n: s.longues.length, ms: arrondi(s.longues.reduce(function (a, b) { return a + b; }, 0)) } : null,
-          sections: Object.keys(s.termine).map(function (k) { return { id: k, etat: s.termine[k].etat, ms: arrondi(ecart(s.termine[k].t)) }; }),
+          sections: Object.keys(s.termine).map(function (k) { return { id: k, etat: s.termine[k].etat, ms: arrondi(ecart(s.termine[k].t)), apres_ready_ms: s.fini[k] != null ? arrondi(s.fini[k] - s.termine[k].t) : null }; }),
           terminee: s.complete != null && s.fin_anim != null
         };
       }
     };
   }
 
-  root.NexusMesure = { demarrer: demarrer, SEUILS: { structure_ms: 200, indicateur_ms: 1000, allongement_ms: 600, cls: 0, taches_longues: 0 } };
+  root.NexusMesure = { demarrer: demarrer, SEUILS: { structure_ms: 200, apres_ready_ms: 600, indicateur_ms: 1000, allongement_ms: 600, cls: 0, taches_longues: 0 } };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NexusMesure;
 })(typeof window !== 'undefined' ? window : globalThis);

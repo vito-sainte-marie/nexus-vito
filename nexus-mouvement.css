@@ -54,14 +54,14 @@
 @keyframes m-menu{from{opacity:0;transform:translateY(calc(-1 * var(--m-lift-card)))}to{opacity:1;transform:none}}
 
 /* apparition d'un contenu révélé (nexus-reveal.js) */
-.m-in{animation:m-in var(--m-d-fade) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
+.m-in{animation:m-in max(120ms,calc(var(--m-d-fade) - var(--d,0ms))) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
 @keyframes m-in{from{opacity:0;transform:translateY(var(--m-lift-card))}to{opacity:1;transform:none}}
 /* section arrivée tard : fondu seul, ni montée ni compteur */
 .m-tardif .m-in{animation-name:m-fade;animation-duration:var(--m-d-micro)}
 @keyframes m-fade{from{opacity:0}to{opacity:1}}
 
 /* largeur réservée d'un compteur : aucun décalage de mise en page */
-.m-count{display:inline-block;font-variant-numeric:tabular-nums;text-align:inherit}
+.m-count{display:inline-block;vertical-align:top;font-variant-numeric:tabular-nums;text-align:inherit}
 
 /* mouvement réduit : valeurs finales, fondu court */
 @media (prefers-reduced-motion:reduce){
@@ -81,12 +81,10 @@
 
 /* texte réservé aux lecteurs d'écran (chiffre officiel d'un compteur) */
 .m-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* barres : montée de 90 % vers la hauteur réelle */
-.m-grow{transform-origin:bottom;animation:m-grow var(--m-d-reveal) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
-.m-grow-x{transform-origin:left;animation:m-grow-x var(--m-d-reveal) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
-@keyframes m-grow{from{transform:scaleY(.9);opacity:.6}to{transform:none;opacity:1}}
-@keyframes m-grow-x{from{transform:scaleX(.9);opacity:.6}to{transform:none;opacity:1}}
+/* Barres et jauges : leur longueur est écrite par nexus-reveal.js, dans la même boucle que le chiffre (transform seulement). Ici, seulement l'origine. */
+.m-bar{transform-origin:bottom}
+.m-bar-x{transform-origin:left}
 /* section arrivée tard : fondu seul */
 .nsk-sec.m-tardif[data-state=ready] .nsk,.nsk-sec.m-tardif[data-state=ready] .nsk>*{animation-name:m-fade;animation-duration:var(--m-d-micro)}
-@media (prefers-reduced-motion:reduce){.m-grow,.m-grow-x{animation:m-fade var(--m-d-micro) linear backwards;animation-delay:0ms}}
-@media print{.m-grow,.m-grow-x{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.m-bar,.m-bar-x{transform:none!important}}
+@media print{.m-bar,.m-bar-x{transform:none!important}}

@@ -10,9 +10,10 @@ function monde(opt) {
   opt = opt || {};
   let now = 0; const files = []; const ecouteurs = {};
   function el(attrs) {
-    const n = { _a: Object.assign({}, attrs), style: { setProperty() {} }, children: [], textContent: '', className: '', offsetWidth: 0, classList: { toggle() {}, add() {} },
+    const n = { _a: Object.assign({}, attrs), style: { setProperty() {}, transform: '' }, children: [], textContent: '', className: '', offsetWidth: 0, classList: { toggle() {}, add() {} },
       getAttribute(k) { return k in n._a ? n._a[k] : null; }, setAttribute(k, v) { n._a[k] = v; },
-      appendChild(c) { n.children.push(c); }, querySelectorAll(s) { return n._q && n._q[s] || []; } };
+      appendChild(c) { n.children.push(c); }, querySelectorAll(s) { return n._q && n._q[s] || []; },
+      closest() { return n._g || null; }, contains(x) { return x === n || (n._k || []).includes(x); } };
     return n;
   }
   const document = { hidden: !!opt.cache, readyState: 'complete', documentElement: {},
@@ -103,5 +104,69 @@ t('CSS : survol seulement sous (hover:hover), mouvement réduit et impression tr
   assert(/@media \(hover:hover\)/.test(css)); assert(/prefers-reduced-motion:reduce/.test(css)); assert(/@media print/.test(css));
 });
 t('CSS : la section tardive n’anime que le fondu', () => assert(/\.m-tardif \.m-in/.test(css) && /m-fade/.test(css)));
-t('skeleton.css importe nexus-mouvement.css en tête', () => assert(/^@import url\("nexus-mouvement\.css(\?[^"]*)?"\);/.test(sk)));
+t('skeleton.css n’importe rien (pas de requête enchaînée) et chaque jeton --m-* y a son repli', () => {
+  assert(!/@import/.test(sk)); assert(!/var\(--m-[a-z-]+\)/.test(sk));
+});
+
+// Un mouvement par indicateur : la barre (ou l'arc) et le chiffre lisent la même valeur, à la même image.
+function proportionBarre(b) { const m = /scale[XY]\(([\d.e-]+)\)/.exec(b.style.transform); return m ? parseFloat(m[1]) : 1; }
+function indicateur(m, v, attr, dec) {
+  const c = compteur(m, v, dec), b = m.el({ 'data-bar': attr }), g = m.el({ 'data-ind': '' });
+  g._k = [c, b]; c._g = g; return { c, b, g };
+}
+const nombre = c => parseFloat(texte(c).replace(/\s/g, '').replace(',', '.'));
+t('barre et chiffre : même départ à 90 %, même fin, écart ≤ 1 % à chaque image', () => {
+  [['x', 82, 0], ['', 1480, 0], ['', 24.9, 1]].forEach(([attr, v, dec]) => {
+    const m = monde(), { c, b, g } = indicateur(m, v, attr, dec), sec = m.el({});
+    sec._q = { '[data-count]': [c], '[data-bar]': [b] }; g._k = [c, b];
+    m.R.Motion.section(sec);
+    assert(Math.abs(proportionBarre(b) - 0.9) < 0.01, 'départ de la barre ' + proportionBarre(b));
+    let pire = 0, vus = 0;
+    for (let i = 0; i < 60; i++) {
+      m.avancer(16); m.image(m.now());
+      const ecart = Math.abs(proportionBarre(b) - c._mVal / v); pire = Math.max(pire, ecart); vus++;
+      assert(ecart <= 0.01, 'écart ' + ecart + ' à l’image ' + i);
+    }
+    assert(vus > 30 && pire < 0.0001, 'les deux lisent la même valeur (pire ' + pire + ')');
+    assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(b.style.transform, '');
+    assert.strictEqual(nombre(c), v);
+  });
+});
+t('barre et chiffre : plusieurs jauges d’une section partent ensemble (décalage ≤ 60 ms) et finissent dans la durée nominale', () => {
+  const m = monde(), sec = m.el({}), inds = [0, 1, 2, 3, 4, 5, 6].map(i => indicateur(m, 40 + i * 10, '', 0));
+  sec._q = { '[data-count]': inds.map(x => x.c), '[data-bar]': inds.map(x => x.b) };
+  m.R.Motion.section(sec); m.image(m.now());
+  let fin = null;
+  for (let i = 0; i < 60 && fin == null; i++) { m.avancer(16); m.image(m.now()); if (inds.every(x => proportionBarre(x.b) === 1)) fin = m.now(); }
+  assert(fin != null && fin <= 600 + 20, 'fin à ' + fin + ' ms');
+  m.R.Motion.section(sec);
+});
+t('barre sans chiffre : même mouvement (90 % → 100 %), sans animation CSS', () => {
+  const m = monde(), b = m.el({ 'data-bar': '' }), sec = m.el({}); sec._q = { '[data-count]': [], '[data-bar]': [b] };
+  m.R.Motion.section(sec);
+  assert(Math.abs(proportionBarre(b) - 0.9) < 0.01);
+  for (let i = 0; i < 50; i++) { m.avancer(16); m.image(m.now()); }
+  assert.strictEqual(proportionBarre(b), 1);
+});
+t('barre et chiffre : mouvement réduit, onglet masqué et section tardive posent les valeurs finales', () => {
+  [{ reduit: true }, { cache: true }].forEach(o => {
+    const m = monde(o), { c, b } = indicateur(m, 82, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };
+    m.R.Motion.section(sec); assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(nombre(c), 82);
+  });
+  const m = monde(), { c, b } = indicateur(m, 82, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };
+  m.avancer(2500); m.R.Motion.section(sec); assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(nombre(c), 82);
+});
+t('actualisation : l’arc passe de l’ancienne à la nouvelle proportion avec le chiffre', () => {
+  const m = monde(), { c, b } = indicateur(m, 80, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };
+  m.R.Motion.section(sec); for (let i = 0; i < 50; i++) { m.avancer(16); m.image(m.now()); }
+  m.R.Transition.vers(c, 100);
+  for (let i = 0; i < 30; i++) {
+    m.avancer(16); m.image(m.now());
+    assert(Math.abs(proportionBarre(b) - c._mVal / 100) <= 0.01, 'écart à l’actualisation');
+  }
+  assert.strictEqual(proportionBarre(b), 1);
+});
+t('CSS : barres sans animation @keyframes, seulement l’origine ; jamais de transition longue sur la barre', () => {
+  assert(!/m-grow/.test(css)); assert(/\.m-bar\{transform-origin:bottom\}/.test(css) && /\.m-bar-x\{transform-origin:left\}/.test(css));
+});
 console.log(ok + ' vérifications réussies');

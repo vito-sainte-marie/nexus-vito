@@ -3,7 +3,8 @@
    Déclenché par l'événement nsk-ready de nexus-skeleton.js. Une seule boucle requestAnimationFrame, 24 compteurs au plus,
    opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
    part de 90 % de la valeur et ne dure jamais plus de 600 ms. Une section arrivée après 2 s apparaît en fondu seul.
-   Balisage : <span data-count="1234.5" data-dec="1"></span> (la valeur officielle est dans data-count, sans unité ; le marqueur est rempli par Reveal). */
+   Balisage : <span data-count="1234.5" data-dec="1">1 234,5</span> (la valeur officielle est dans data-count, sans unité ; le marqueur doit déjà porter le chiffre formaté
+   au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
 (function (root) {
   'use strict';
   var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24 };
@@ -50,9 +51,21 @@
       if (c.t0 == null) c.t0 = ts;
       var t = (ts - c.t0 - c.delai) / c.duree;
       if (t < 0) continue;
-      if (t >= 1) { ecrire(c.el, c.a, c.dec); actifs.splice(i, 1); } else ecrire(c.el, valeur(c.de, c.a, t), c.dec);
+      /* un seul mouvement par indicateur : le chiffre et ses barres lisent la même valeur, à la même image */
+      if (t >= 1) { poser(c, c.a); actifs.splice(i, 1); } else poser(c, valeur(c.de, c.a, t));
     }
     if (actifs.length) raf = root.requestAnimationFrame(boucle);
+  }
+  /* Écrit une valeur : le chiffre (s'il y en a un) et la longueur de chaque barre, proportionnelle à ce même chiffre. */
+  function poser(c, v) {
+    if (c.el) ecrire(c.el, v, c.dec);
+    var r = c.a ? v / c.a : 1;
+    for (var j = 0; j < c.barres.length; j++) echelle(c.barres[j], r);
+  }
+  function echelle(b, r) {
+    b._mR = r;
+    if (b.classList) b.classList.add(b.getAttribute('data-bar') === 'x' ? 'm-bar-x' : 'm-bar');
+    b.style.transform = r === 1 ? '' : (b.getAttribute('data-bar') === 'x' ? 'scaleX(' : 'scaleY(') + r + ')';
   }
   function ecrire(el, v, dec) { var s = el._mVis || el; s.textContent = format(v, dec); el._mVal = v; }
   function demarrer() { if (!raf && actifs.length && root.requestAnimationFrame) raf = root.requestAnimationFrame(boucle); }
@@ -69,7 +82,7 @@
     el.textContent = ''; el.appendChild(sr); el.appendChild(vis); el._mVis = vis; el._mSr = sr;
     vis.textContent = format(fin, dec);
     /* Largeur réservée sur le chiffre final : le compteur ne déplace rien. */
-    var w = vis.offsetWidth; if (w) vis.style.minWidth = w + 'px';
+    var w = vis.getBoundingClientRect ? vis.getBoundingClientRect().width : 0; if (w) vis.style.minWidth = w + "px";
     return el;
   }
 
@@ -77,6 +90,7 @@
     var p = prepare(el); if (!p) return;
     actifs = actifs.filter(function (c) { return c.el !== el; });
     el._mFin = fin; el._mSr.textContent = format(fin, el._mDec); ecrire(el, fin, el._mDec);
+    (el._mBarres || []).forEach(function (b) { echelle(b, 1); });
   }
 
   function compter(el, de, a, opt) {
@@ -84,11 +98,17 @@
     var p = prepare(el); if (!p) return;
     var dec = el._mDec;
     el._mFin = a; el._mSr.textContent = format(a, dec);
+    if (opt.barres) el._mBarres = opt.barres;
     if (reduit() || cache() || actifs.length >= D.MAX || de === a) { fixer(el, a); return; }
     actifs = actifs.filter(function (c) { return c.el !== el; });
+    lancer(el, de, a, dec, el._mBarres || [], opt);
+  }
+  function lancer(el, de, a, dec, barres, opt) {
     var duree = Math.min(D.REVEAL, opt.duree || D.REVEAL);
-    ecrire(el, de, dec);
-    actifs.push({ el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: null });
+    if (opt.delai) duree = Math.max(240, duree - opt.delai); // délai + durée ne dépassent pas la durée nominale
+    var c = { el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: null, barres: barres };
+    poser(c, de);
+    actifs.push(c);
     demarrer();
   }
 
@@ -104,6 +124,7 @@
     vers: function (el, nouvelle) {
       var p = prepare(el); if (!p) return;
       var ancienne = typeof el._mVal === 'number' ? el._mVal : el._mFin;
+      /* les barres du chiffre vont de l'ancienne longueur à la nouvelle, avec lui */
       compter(el, ancienne, nouvelle, { duree: D.FADE });
     }
   };
@@ -118,20 +139,29 @@
     return io;
   }
 
+  /* Chaque barre ou jauge se rattache au chiffre de son indicateur : <… data-ind> contient le [data-count] et ses [data-bar].
+     Une barre sans chiffre a son propre mouvement, avec la même durée, la même courbe et le même départ à 90 %. */
   function jouer(sec) {
-    var tard = sec._mTard;
-    var n = 0;
-    [].forEach.call(sec.querySelectorAll('[data-count]'), function (el) {
-      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
-      if (tard || reduit() || cache()) Count.fixer(el); else Count.reveler(el, { delai: delai });
+    var tard = sec._mTard, anime = !tard && !reduit() && !cache();
+    var barres = [].slice.call(sec.querySelectorAll('[data-bar]')), pris = [];
+    var compteurs = [].slice.call(sec.querySelectorAll('[data-count]'));
+    var lien = compteurs.map(function (el) {
+      var g = el.closest ? el.closest('[data-ind]') : null;
+      var mes = g ? barres.filter(function (b) { return g.contains(b); }) : [];
+      mes.forEach(function (b) { pris.push(b); });
+      return mes;
     });
-    if (!tard && !reduit() && !cache()) {
-      var k = 0;
-      [].forEach.call(sec.querySelectorAll('[data-bar]'), function (b) {
-        b.style.setProperty('--d', Math.min(k++ * D.STAGGER, D.STAGGER_MAX) + 'ms');
-        b.classList.add(b.getAttribute('data-bar') === 'x' ? 'm-grow-x' : 'm-grow');
-      });
-    }
+    var n = 0;
+    compteurs.forEach(function (el, i) {
+      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
+      if (!anime) { el._mBarres = lien[i]; Count.fixer(el); } else Count.reveler(el, { delai: delai, barres: lien[i] });
+    });
+    barres.filter(function (b) { return pris.indexOf(b) < 0; }).forEach(function (b) {
+      if (!anime) { echelle(b, 1); return; }
+      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
+      actifs = actifs.filter(function (c) { return c.barres.indexOf(b) < 0 || c.el; });
+      lancer(null, D.DEPART, 1, 0, [b], { delai: delai });
+    });
   }
 
   var Motion = {

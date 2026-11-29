@@ -236,6 +236,7 @@ Fichiers : `nexus-mouvement.css` (jetons `--m-*`, importé par `nexus-skeleton.c
 
 1. Squelette posé dès le premier rendu. Seul le balayage attend 300 ms. Jamais de page vide ni de zone blanche.
 2. Une section qui arrive après 2 secondes apparaît par un simple fondu : ni compteur, ni barre animée.
+2b. Un mouvement par indicateur : la jauge, la barre ou l’arc et leur chiffre sont conduits par la même boucle (même départ à 90 %, même durée, même courbe). À chaque image, la longueur affichée correspond au chiffre affiché ; plusieurs jauges d’une section avancent ensemble, avec au plus le décalage --m-stagger.
 3. Une section se révèle en 600 ms par défaut, une seule fois. Le fondu d'un bloc peut aller jusqu'à 900 ms.
 4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 600 ms au plus. La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.
 5. Survol : bouton 1 px, carte 2 px, flèche 3 px, appui à 0,98, ombre légère. Uniquement là où le survol existe. Pas de rebond, pas de halo.
