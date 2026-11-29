@@ -60,7 +60,7 @@ const html = fs.readFileSync(path.join(__dirname, 'NEXUS-Produits-v1.html'), 'ut
   console.log('OK  C : ordre des feuilles et du script, marqueurs formatés');
 
   console.log('Reveal V1 Produits : vérifications passées');
-})().catch(e => { console.error('ÉCHEC', e.message); process.exit(1); });
+})().catch(e => { console.error('AssertionError: ' + (e && e.stack || e)); process.exit(1); });
 
 /* Polices : hors du chemin critique (media=print puis bascule au chargement), repli noscript, display=swap conservé. */
 {
