@@ -1,0 +1,42 @@
+// IMPORT-CADENCE : câblage des quatre pages sur les deux RPC serveur. Node pur, aucune base.
+const assert = require('assert');
+const fs = require('fs');
+let n = 0;
+const lire = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+const ok = (nom, f) => { f(); n++; };
+
+const P = lire('NEXUS-Parametres-Station-v1.html');
+ok('param chip', () => assert(/data-target="secImports"[^>]*>[^<]*Imports Decenium/.test(P)));
+ok('param section', () => ['id="secImports"', 'id="impJour"', 'id="impHeure"', 'id="impExports"', 'id="impEnregistrer"', 'id="impResultat"', 'id="impEtat"'].forEach(s => assert(P.includes(s), s)));
+ok('param rpc', () => { assert(P.includes("rpc('import_cadence_etat')")); assert(P.includes("rpc('import_rappel_regler'")); });
+ok('param textes', () => ['Rappel enregistré', 'Réglage indisponible', 'Erreur d\'enregistrement'].forEach(s => assert(P.includes(s), s)));
+ok('param sans localStorage', () => {
+  const i = P.indexOf('IMPORT-CADENCE'); const bloc = P.slice(P.indexOf("rpc('import_cadence_etat')") - 400, P.indexOf("rpc('import_cadence_etat')") + 2500);
+  assert(i >= 0 && !/localStorage/.test(bloc));
+});
+
+const R = lire('NEXUS-Produits-v1.html');
+ok('produits bannière', () => ['id="impBanniere"', 'id="impBanTitre"', 'id="impBanTexte"', 'id="impBanLien"', 'Ouvrir l\'import'].forEach(s => assert(R.includes(s), s)));
+ok('produits titres', () => ['Imports Decenium à jour', 'Import Decenium à faire', 'Import Decenium en retard de', 'Aucun import Decenium sur cette station'].forEach(s => assert(R.includes(s), s)));
+ok('produits rpc + garde', () => { assert(R.includes("rpc('import_cadence_etat')")); assert(/if \(APERCU\) return/.test(R.slice(R.indexOf("rpc('import_cadence_etat')") - 600, R.indexOf("rpc('import_cadence_etat')")))); });
+ok('produits lien validé', () => assert(R.includes('NEXUS-Import-v1.html?periodeDebut=')));
+
+const I = lire('NEXUS-Import-v1.html');
+ok('import préremplissage', () => {
+  const b = I.slice(I.indexOf('IMPORT-CADENCE'), I.indexOf('IMPORT-CADENCE') + 900);
+  assert(b.includes("URLSearchParams") && b.includes('Date.parse'));
+  assert(b.includes("getElementById('periodeDebut').value") && b.includes("getElementById('periodeFin').value"));
+  assert(!/lancerImport|creerBatchEtStaging/.test(b), 'le préremplissage ne déclenche rien');
+});
+
+const A = lire('NEXUS-App-v1.html');
+ok('app rappel réservé aux managers', () => {
+  const i = A.indexOf("rpc('import_cadence_etat')"); assert(i > 0);
+  assert(/estNiveauManager/.test(A.slice(i - 700, i)));
+  assert(A.includes('Import Decenium'));
+});
+
+// Migration : les deux fonctions existent, réservées aux rôles manager et gérant, sans droit pour anon.
+const M = lire('supabase/migrations/20261129160000_import_cadence.sql');
+ok('migration fonctions', () => { assert(/function public\.import_rappel_regler/.test(M)); assert(/function public\.import_cadence_etat/.test(M)); assert(/from anon/.test(M)); });
+console.log('test_import_cadence_ui_20261129 : ' + n + ' vérifications OK');

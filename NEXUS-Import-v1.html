@@ -470,6 +470,17 @@ nexusRequireAuth().then(async employee => {
   const M = NexusImportMoteur;
   const D = NexusImportDonnees;
   const site = employee.site_id;
+  // IMPORT-CADENCE : ?periodeDebut=&periodeFin= ne fait que préremplir les deux
+  // champs (validés, modifiables). Aucun import n'est déclenché.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v));
+    const d = q.get('periodeDebut'), f = q.get('periodeFin');
+    if (ok(d) && ok(f) && d <= f) {
+      document.getElementById('periodeDebut').value = d;
+      document.getElementById('periodeFin').value = f;
+    }
+  })();
 
   // ------------------------------------------------------------
   // État global du parcours

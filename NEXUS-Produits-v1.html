@@ -60,6 +60,13 @@
     display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:6px 12px; border-radius:20px;
     font-family:var(--mono); font-size:11px; font-weight:600;
   }
+  .imp-ban{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1px solid var(--hairline);border-radius:10px;padding:12px 14px;margin:10px 16px;background:var(--panel);}
+  .imp-ban b{display:block;} .imp-ban p{margin:2px 0 0;font-size:13px;}
+  .imp-ban.s-ok{background:var(--green-dim);border-color:var(--green);color:var(--green);}
+  .imp-ban.s-due{background:var(--amber-dim);border-color:var(--amber);color:var(--amber);}
+  .imp-ban.s-late{background:var(--red-dim);border-color:var(--red);color:var(--red);}
+  .imp-ban-btn{white-space:nowrap;padding:9px 14px;border-radius:8px;background:var(--panel-raised);color:inherit;border:1px solid currentColor;text-decoration:none;font-weight:600;}
+  @media (max-width:600px){.imp-ban{flex-direction:column;}}
   .mission-volume{background:var(--green-dim); color:var(--green);}
   .mission-marge{background:var(--amber-dim); color:var(--amber);}
   .mission-gamme{background:rgba(79,195,217,0.12); color:var(--cyan);}
@@ -440,6 +447,12 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
     </div>
   </header>
 
+  <!-- IMPORT-CADENCE : rappel d'import Decenium (managers), lu via import_cadence_etat -->
+  <div class="imp-ban" id="impBanniere" role="status" hidden>
+    <div><b id="impBanTitre"></b><p id="impBanTexte"></p></div>
+    <a class="imp-ban-btn" id="impBanLien" href="NEXUS-Import-v1.html">Ouvrir l'import</a>
+  </div>
+
   <div class="search-wrap">
     <div class="champ">
       <label for="searchInput">Rechercher un produit ou un code-barres</label>
@@ -489,6 +502,36 @@ nexusRequireAuth().then(async employee => {
   const APERCU = new URLSearchParams(location.search).get('apercu_produit') === '1' && employee.site_id === 'nexus-station-test';
   const nexusClient = APERCU ? clientApercu() : NEXUS_CLIENT_REEL;
   if (APERCU) { const pa = document.getElementById('pastilleApercu'); if (pa) pa.hidden = false; }
+  // IMPORT-CADENCE : bannière de rappel. Lecture seule ; si le réglage est
+  // indisponible, la bannière reste cachée (jamais un faux « à jour »).
+  (async function () {
+    if (APERCU) return;
+    try {
+      const { data, error } = await nexusClient.rpc('import_cadence_etat');
+      if (error || !data || data.evaluable === false || data.etat === 'non_suivi') return;
+      const fr = d => d ? d.split('-').reverse().join('/') : '';
+      const v = data.ventes || {}, st = data.stock || {};
+      const dern = (o, nom) => o.suivi ? (nom + ' : ' + (o.dernier_import ? 'dernier import le ' + fr(String(o.dernier_import).slice(0, 10)) : 'jamais importé')) : '';
+      let titre, classe, aImporter = true;
+      if (data.etat === 'a_jour') { titre = 'Imports Decenium à jour'; classe = 's-ok'; aImporter = false; }
+      else if (data.etat === 'a_faire') { titre = 'Import Decenium à faire'; classe = 's-due'; }
+      else if (data.etat === 'en_retard') { titre = 'Import Decenium en retard de ' + data.retard_jours + ' jour' + (data.retard_jours > 1 ? 's' : ''); classe = 's-late'; }
+      else { titre = 'Aucun import Decenium sur cette station'; classe = 's-late'; }
+      const morceaux = [dern(v, 'Ventes'), dern(st, 'Stock')].filter(Boolean);
+      if (aImporter && v.suivi && v.periode_debut && v.periode_fin) morceaux.push('période à importer du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin));
+      const ban = document.getElementById('impBanniere');
+      ban.className = 'imp-ban ' + classe;
+      document.getElementById('impBanTitre').textContent = titre;
+      document.getElementById('impBanTexte').textContent = morceaux.join(' · ');
+      const lien = document.getElementById('impBanLien');
+      lien.hidden = !aImporter;
+      if (aImporter && /^\d{4}-\d{2}-\d{2}$/.test(v.periode_debut || '') && /^\d{4}-\d{2}-\d{2}$/.test(v.periode_fin || '')) {
+        lien.href = 'NEXUS-Import-v1.html?periodeDebut=' + v.periode_debut + '&periodeFin=' + v.periode_fin;
+      }
+      ban.hidden = false;
+    } catch (e) { console.error('import_cadence_etat:', e); }
+  })();
+
 
   let PRODUCTS = [];
   let PRODUCT_PHOTOS = {};

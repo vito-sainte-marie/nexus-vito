@@ -4062,6 +4062,29 @@
       }
     })();
 
+    // IMPORT-CADENCE : rappel système d'import Decenium dans Rappels (managers).
+    // Non supprimable (calculé côté serveur, rien en localStorage) ; discret si l'appel échoue.
+    (async function rappelImportDecenium() {
+      if (!estNiveauManager) return;
+      try {
+        const { data, error } = await nexusClient.rpc('import_cadence_etat');
+        if (error || !data || data.evaluable === false) return;
+        if (!['a_faire', 'en_retard', 'jamais'].includes(data.etat)) return;
+        const v = data.ventes || {};
+        const fr = d => String(d).split('-').reverse().join('/');
+        const nav = document.getElementById('navRappels');
+        if (!nav) return;
+        nav.classList.add('urgent');
+        const badge = document.getElementById('navRappelsBadge');
+        if (badge) badge.innerHTML = ' <span class="badge-urgent">● Import Decenium</span>';
+        const desc = nav.querySelector('.nav-desc');
+        if (desc) {
+          const per = (v.periode_debut && v.periode_fin) ? ' — ventes du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin) : '';
+          desc.textContent = 'Import Decenium à faire' + per;
+        }
+      } catch (e) { console.error('import_cadence_etat:', e); }
+    })();
+
     initRechercheNexus(employee, estNiveauManager, forfaitProfessional, briefNexusInclus, pointageRequisManager, roleDuJour, pointageActif);
     initGroupes();
   }).finally(accueilPret);
