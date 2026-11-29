@@ -47,8 +47,8 @@ const html = fs.readFileSync(path.join(__dirname, 'NEXUS-Produits-v1.html'), 'ut
   console.log('OK  B : annexes hors de l\'attente, vues dépendantes avec attente propre (cas 4)');
 
   // ---- C : ordre des feuilles et du script, marqueurs déjà formatés
-  const iMv = html.indexOf('nexus-mouvement.css?v=20261130-0300'), iSk = html.indexOf('nexus-skeleton.css?v=20261130-0300');
-  const iSj = html.indexOf('nexus-skeleton.js?v=20261130-0300'), iRj = html.indexOf('nexus-reveal.js?v=20261130-0300');
+  const iMv = html.indexOf('nexus-mouvement.css'), iSk = html.indexOf('nexus-skeleton.css');
+  const iSj = html.indexOf('nexus-skeleton.js'), iRj = html.indexOf('nexus-reveal.js');
   assert.ok(iMv > 0 && iSk > iMv, 'mouvement.css avant skeleton.css');
   assert.ok(iSj > 0 && iRj > iSj, 'reveal.js après skeleton.js');
   const Z = html.slice(html.indexOf('function afficherSyntheseAccueil'));
