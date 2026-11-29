@@ -47,7 +47,7 @@ const SEUIL_VIGILANCE = 3;
     autonomieJours: 1, seuilAlerteJours: SEUIL_ALERTE, seuilVigilanceJours: SEUIL_VIGILANCE,
     historiqueAutonomieJours: [],
   });
-  assert('Carburant — 1j < seuil alerte (1.5j) => risque_avere sans récurrence', r.niveau === 'risque_avere');
+  assert('Carburant — 1j < seuil alerte (1.5j) => exposition (rupture prévue, RQ-C1 point 12)', r.niveau === 'exposition');
 }
 
 // 1.3 — autonomie sous le seuil de vigilance mais au-dessus de l'alerte
@@ -68,7 +68,7 @@ const SEUIL_VIGILANCE = 3;
     autonomieJours: 2.5, seuilAlerteJours: SEUIL_ALERTE, seuilVigilanceJours: SEUIL_VIGILANCE,
     historiqueAutonomieJours: [2.8, 2.2, 2.9, 2.1], // 4 jours sous vigilance + aujourd'hui = récurrence 5
   });
-  assert('Carburant — significative + 5 occurrences => risque_avere par récurrence', r.niveau === 'risque_avere');
+  assert('Carburant — significative + 5 occurrences => exposition (prévision, jamais avéré sans rupture observée)', r.niveau === 'exposition');
   assert('Carburant — recurrenceCount reflète bien 5', r.recurrenceCount === 5);
 }
 

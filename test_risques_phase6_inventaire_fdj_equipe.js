@@ -119,7 +119,7 @@ function assert(label, condition) {
   assert('Régression — qualifierMargeCategorie toujours fonctionnel', typeof rMarge.niveau === 'string');
 
   const rCarburant = NexusRisques.qualifierAutonomieCarburant({ autonomieJours: 1, seuilAlerteJours: 1.5, seuilVigilanceJours: 3 });
-  assert('Régression — qualifierAutonomieCarburant toujours fonctionnel (risque_avere sous seuil alerte)', rCarburant.niveau === 'risque_avere');
+  assert('Régression — qualifierAutonomieCarburant toujours fonctionnel (exposition sous seuil alerte sans rupture observée)', rCarburant.niveau === 'exposition');
 
   const sCarburant = { domaine: 'carburant', cle_signal: 'carburant:autonomie:go' };
   assert('Régression — label carburant toujours "Carburants"', NexusRisques.domaineLabelSignal(sCarburant) === 'Carburants');

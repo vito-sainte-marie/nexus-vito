@@ -1,0 +1,464 @@
+[
+ {
+  "nom": "10 conformes, aucun écart",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-09T22:00:00Z"
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   }
+  ],
+  "serie": 10
+ },
+ {
+  "nom": "manque non justifié (a_regulariser, ecart<0) puis soldé : coupe la série",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "a_regulariser",
+    "ecart": -20,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-09T22:00:00Z"
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   },
+   {
+    "date": "2026-11-11",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-11T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-12T22:00:00Z"
+   }
+  ],
+  "serie": 4
+ },
+ {
+  "nom": "avec_ecart (écart justifié) ne coupe pas",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "avec_ecart",
+    "ecart": -20,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-09T22:00:00Z"
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   },
+   {
+    "date": "2026-11-11",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-11T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-12T22:00:00Z"
+   }
+  ],
+  "serie": 12
+ },
+ {
+  "nom": "excédent sous a_regulariser ne coupe pas",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "a_regulariser",
+    "ecart": 15,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-09T22:00:00Z"
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   },
+   {
+    "date": "2026-11-11",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-11T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-12T22:00:00Z"
+   }
+  ],
+  "serie": 12
+ },
+ {
+  "nom": "a_revoir et non validé ignorés",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "a_revoir",
+    "ecart": -50,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": -9,
+    "valide_le": null
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   },
+   {
+    "date": "2026-11-11",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-11T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-12T22:00:00Z"
+   }
+  ],
+  "serie": 10
+ },
+ {
+  "nom": "deux contrôles le même jour dont un manque : jour non conforme",
+  "controles": [
+   {
+    "date": "2026-11-01",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-01T22:00:00Z"
+   },
+   {
+    "date": "2026-11-02",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-02T22:00:00Z"
+   },
+   {
+    "date": "2026-11-03",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-03T22:00:00Z"
+   },
+   {
+    "date": "2026-11-04",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-04T22:00:00Z"
+   },
+   {
+    "date": "2026-11-05",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-05T22:00:00Z"
+   },
+   {
+    "date": "2026-11-06",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-06T22:00:00Z"
+   },
+   {
+    "date": "2026-11-07",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-07T22:00:00Z"
+   },
+   {
+    "date": "2026-11-08",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-08T22:00:00Z"
+   },
+   {
+    "date": "2026-11-09",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-09T22:00:00Z"
+   },
+   {
+    "date": "2026-11-10",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-10T22:00:00Z"
+   },
+   {
+    "date": "2026-11-11",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-11T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "conforme",
+    "ecart": 0,
+    "valide_le": "2026-11-12T22:00:00Z"
+   },
+   {
+    "date": "2026-11-12",
+    "resultat_controle": "a_regulariser",
+    "ecart": -5,
+    "valide_le": "2026-11-12T23:00:00Z"
+   }
+  ],
+  "serie": 0
+ }
+]
