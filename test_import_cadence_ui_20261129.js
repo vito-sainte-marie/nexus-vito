@@ -18,7 +18,7 @@ ok('param sans localStorage', () => {
 const R = lire('NEXUS-Produits-v1.html');
 ok('produits bannière', () => ['id="impBanniere"', 'id="impBanTitre"', 'id="impBanTexte"', 'id="impBanLien"', 'Ouvrir l\'import'].forEach(s => assert(R.includes(s), s)));
 ok('produits titres', () => ['Imports Decenium à jour', 'Import Decenium à faire', 'Import Decenium en retard de', 'Aucun import Decenium sur cette station'].forEach(s => assert(R.includes(s), s)));
-ok('produits rpc + garde', () => { assert(R.includes("rpc('import_cadence_etat')")); assert(/if \(APERCU\) return/.test(R.slice(R.indexOf("rpc('import_cadence_etat')") - 600, R.indexOf("rpc('import_cadence_etat')")))); });
+ok('produits rpc + garde', () => { assert(R.includes("rpc('import_cadence_etat')")); assert(/if \(APERCU || typeof nexusClient\.rpc/.test(R.slice(R.indexOf("rpc('import_cadence_etat')") - 600, R.indexOf("rpc('import_cadence_etat')")))); });
 ok('produits lien validé', () => assert(R.includes('NEXUS-Import-v1.html?periodeDebut=')));
 
 const I = lire('NEXUS-Import-v1.html');

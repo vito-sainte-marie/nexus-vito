@@ -505,7 +505,7 @@ nexusRequireAuth().then(async employee => {
   // IMPORT-CADENCE : bannière de rappel. Lecture seule ; si le réglage est
   // indisponible, la bannière reste cachée (jamais un faux « à jour »).
   (async function () {
-    if (APERCU) return;
+    if (APERCU || typeof nexusClient.rpc !== 'function') return;
     try {
       const { data, error } = await nexusClient.rpc('import_cadence_etat');
       if (error || !data || data.evaluable === false || data.etat === 'non_suivi') return;
