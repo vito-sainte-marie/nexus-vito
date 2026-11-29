@@ -35,7 +35,7 @@ const COQUILLE = (mode) => `(function(){
   const SIGNAL={id:'s-1',site_id:'nexus-station-test',domaine:'caisse',cle_signal:'caisse:quart:Q1',type_signal:'ecart_caisse_recurrent',niveau:'exposition',niveau_confiance:'B',statut:'surveille',secteur:'Piste',preuve:{},impact_mesure_eur:null,impact_potentiel_eur:120,recurrence_count:3,premiere_detection_le:'2026-11-01T08:00:00Z',derniere_detection_le:'2026-11-27T08:00:00Z',historique_transitions:[],updated_at:'2026-11-27T08:00:00Z'};
   const d=new Date(), jour=(n)=>{const x=new Date(d.getTime()-n*864e5);return x.toISOString().slice(0,10)};
   const audits=[1,2,3,4,5].map(n=>({date:jour(n),quart:'Q1',ecart_piste:-12,ecart_boutique:-8,statut:'valide',commentaire:null}));
-  const T={sites:[{id:'nexus-station-test',timezone:'America/Martinique',type_commerce:'station-service',secteurs:null}],employees:[],audits_caisse:audits,nexus_risk_signals:[SIGNAL],station_config:[{paye_config:{},horaires:{},planning_source:'nexus',pointage_actif:false,fuseau_horaire:'America/Martinique'}]};
+  const T={sites:[{id:'nexus-station-test',timezone:'America/Martinique',type_commerce:'station-service',secteurs:null}],employees:[],audits_caisse:audits,products:[{categorie:'Boissons',article:'Eau 1,5L',ca:1200,marge:300,quantite:400,periode_debut:'2026-10-01',periode_fin:'2026-10-31'}],nexus_risk_signals:[SIGNAL],station_config:[{paye_config:{},horaires:{},planning_source:'nexus',pointage_actif:false,fuseau_horaire:'America/Martinique'}]};
   window.__rpc=[];
   function q(table){
     const o={_t:table};
@@ -110,7 +110,7 @@ async function charger(browser, fichier, mode, port) {
       assert.deepStrictEqual(succes.erreursPage, [], 'erreur de page');
       assert.ok(!succes.rpc.some(x => x === 'ECRITURE_DIRECTE:nexus_risk_signals'), 'écriture directe tentée');
     });
-    if (nom === 'Brief') await t('Brief — le chemin d\'écriture est réellement exercé (rpc appelée dans les deux cas)', async () => {
+    if (nom === 'Brief' || nom === 'Cockpit') await t(nom + ' — le chemin d\'écriture est réellement exercé (rpc appelée dans les deux cas)', async () => {
       assert.ok(refus.rpc.includes('risque_enregistrer_observations'), 'rpc non appelée (cas refus)');
       assert.ok(succes.rpc.includes('risque_enregistrer_observations'), 'rpc non appelée (cas succès)');
     });
