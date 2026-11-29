@@ -1133,13 +1133,17 @@
   }
 
   function cumulEcartsCaisseMois(lignes) {
-    // Source unique : le moteur Écarts (RQ-C1 — Paye et Risques lisent la même règle).
-    if (!global.NexusEcartsMoteur) {
-      try { if (typeof require === 'function') require('./nexus-ecarts-moteur.js'); } catch (e) { /* signalé ci-dessous */ }
-    }
-    const E = global.NexusEcartsMoteur;
-    if (!E || typeof E.cumulEcartsCaisseMois !== 'function') throw new Error('nexus-ecarts-moteur.js requis avant nexus-paye-moteur.js');
-    return E.cumulEcartsCaisseMois(lignes);
+    let boutique = 0, piste = 0, fdj = 0, sansMontant = 0;
+    (lignes || []).forEach(l => {
+      const brut = l.ecartFinal != null ? l.ecartFinal : l.ecartInitial;
+      // Une ligne sans montant ne vaut pas zéro : on la compte et on la dit.
+      if (brut == null || !Number.isFinite(Number(brut))) { sansMontant += 1; return; }
+      const c = Math.round(Number(brut) * 100);
+      if (l.activite === 'fdj') fdj += c;
+      else if (c < 0) { if (l.activite === 'piste') piste += c; else boutique += c; }
+    });
+    if (fdj > 0) fdj = 0;
+    return { boutiqueCentimes: boutique, pisteCentimes: piste, fdjCentimes: fdj, totalCentimes: boutique + piste + fdj, sansMontant };
   }
 
   function variablesComptables(fiche) {
