@@ -66,8 +66,11 @@
 /* mouvement réduit : valeurs finales, fondu court */
 @media (prefers-reduced-motion:reduce){
   .m-press,.m-card,.m-arrow,.m-row,.m-bar{transition:none}
-  .m-btn:hover,.m-card[data-click]:hover,.m-card[data-click]:hover .m-arrow,.m-row[data-click]:hover .m-arrow{transform:none}
   .m-menu,.m-in{animation:m-fade var(--m-d-micro) linear both;animation-delay:0ms}
+}
+
+@media (prefers-reduced-motion:reduce) and (hover:hover){
+  .m-btn:hover,.m-card[data-click]:hover,.m-card[data-click]:hover .m-arrow,.m-row[data-click]:hover .m-arrow{transform:none}
 }
 
 /* impression : aucune animation */
