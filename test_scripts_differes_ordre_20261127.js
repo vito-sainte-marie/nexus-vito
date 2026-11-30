@@ -1,27 +1,14 @@
 'use strict';
 // B0-perf-6 : scripts externes en defer (ordre conservé), script principal lancé en dernier, pdf-lib à la demande.
-// Référence d'ordre : l'état d'avant le lot (merge-base avec origin/production ; en CI, premier parent du commit de fusion).
-// Sans référence disponible, le test échoue : il ne sort jamais en silence.
+// Référence d'ordre : fichier figé *_ref.json, relevé sur le merge-base avec production avant le lot. Aucun git requis (la CI et la copie isolée n'en ont pas toujours).
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const cp = require('child_process');
 const D = __dirname;
 let n = 0;
 function t(nom, f) { f(); n++; console.log('OK ' + nom); }
-function gitOuNull(args) { try { return cp.execFileSync('git', args, { cwd: D, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }); } catch (e) { return null; } }
-function referenceAvantLot() {
-  const candidats = [];
-  const mb = gitOuNull(['merge-base', 'HEAD', 'origin/production']);
-  if (mb) candidats.push(mb.trim());
-  const parents = gitOuNull(['rev-list', '--parents', '-n', '1', 'HEAD']);
-  if (parents && parents.trim().split(/\s+/).length === 3) candidats.push('HEAD^1'); // commit de fusion de la PR
-  const ok = candidats.find(c => c && gitOuNull(['cat-file', '-e', c + ':NEXUS-App-v1.html']) !== null);
-  if (!ok) throw new Error('aucune référence « avant le lot » (merge-base origin/production ou HEAD^1 de fusion) : le test ne peut pas comparer');
-  return ok;
-}
-const REF = referenceAvantLot();
+const REFERENCE = JSON.parse(fs.readFileSync(path.join(D, 'test_scripts_differes_ordre_20261127_ref.json'), 'utf8'));
 const PAGES = ['NEXUS-App', 'NEXUS-Brief', 'NEXUS-Carburant-Reception', 'NEXUS-Carburants-Pilotage', 'NEXUS-Inventaire', 'NEXUS-Parametres-Station', 'NEXUS-Rapport', 'NEXUS-Releves-Piste'].map(p => p + '-v1.html');
 const AVEC_PDF = ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Rapport-v1.html'];
 const lire = p => fs.readFileSync(path.join(D, p), 'utf8');
@@ -42,10 +29,9 @@ PAGES.forEach(p => {
   });
 
   t(p + ' : ordre des scripts externes identique à la référence d’avant le lot, plus les deux scripts du lot', () => {
-    const avantHtml = gitOuNull(['show', REF + ':' + p]);
     const apres = externes(lire(p)).map(s => s.src);
-    assert.notStrictEqual(avantHtml, null, 'référence absente pour ' + p + ' à ' + REF);
-    const avant = externes(avantHtml).map(s => s.src).filter(s => !PDF_LIB.test(s) && s !== 'nexus-pdf-moteur.js');
+    const avant = REFERENCE[p];
+    assert.ok(Array.isArray(avant) && avant.length > 0, 'référence absente pour ' + p);
     const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
   });
