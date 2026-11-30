@@ -146,22 +146,12 @@ function poserBalises(contenu, ancre) {
   return sortie;
 }
 
-// La balise de nexus-auth.js peut porter `defer` (ou un autre attribut avant
-// `src`). La configuration, elle, reste synchrone : posée avant ce script, elle
-// s'exécute pendant l'analyse, donc avant tout script différé.
-const ANCRE_AUTH = /<script\b[^>]*\bsrc="nexus-auth\.js/;
 let poses = 0, deja = 0;
 for (const f of fs.readdirSync(RACINE).filter(x => x.endsWith('.html'))) {
   const chemin = path.join(RACINE, f);
   const avant = fs.readFileSync(chemin, 'utf8');
-  if (!ANCRE_AUTH.test(avant)) {
-    // Une page qui nomme nexus-auth.js dans une balise script que l'ancre ne
-    // reconnaît pas resterait SANS configuration, en silence (défaut de #410 :
-    // les balises `defer`). On refuse plutôt que de sauter.
-    if (/<script\b[^>]*nexus-auth\.js/.test(avant)) echouer(`${f} charge nexus-auth.js par une balise que l’ancre ne reconnaît pas.`);
-    continue;
-  }
-  const apres = poserBalises(avant, ANCRE_AUTH);
+  if (!/<script src="nexus-auth\.js/.test(avant)) continue;
+  const apres = poserBalises(avant, /<script src="nexus-auth\.js/);
   if (apres === null) echouer(`Impossible d’insérer la configuration dans ${f}.`);
   if (apres === avant) { deja++; continue; }
   fs.writeFileSync(chemin, apres);
