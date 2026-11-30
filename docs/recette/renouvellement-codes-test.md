@@ -12,15 +12,15 @@ Les codes sont des **numéros à 6 chiffres**, différents de l'ancien code, ni 
    - `NEXUS_TEST_CREATEUR_PIN_NOUVEAU`
    - `NEXUS_TEST_EMPLOYEE_A_PIN_NOUVEAU`
    - `NEXUS_TEST_EMPLOYEE_B_PIN_NOUVEAU`
-3. Onglet **Actions** → à gauche **Renouvellement des codes de Test** → **Run workflow**.
-4. Dans « origine », collez l'adresse que le banc de fumée affiche sur la ligne « Alias de branche lu dans le check » (forme `https://….nexus-test-ddf.pages.dev`). Elle doit déjà être inscrite dans `ORIGINES_AUTORISEES` de Test. Cliquez **Run workflow**.
-5. Ouvrez l'exécution. Vert : le journal indique « code renouvelé » quatre fois et « TERMINÉ ». Rouge : il s'est arrêté au premier refus, sans reprise. Lisez la ligne d'erreur, ne relancez pas à l'aveugle, et prévenez Guardian.
-6. Si c'est vert : recréez (ou mettez à jour) les **4 secrets définitifs** avec les mêmes valeurs que les temporaires : `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN` (**Update** sur chaque secret existant).
+3. Ouvrez la PR brouillon #456 → colonne de droite **Labels** → posez l'étiquette **renouveler-codes-test** (si elle n'existe pas encore : Issues → Labels → New label, nom exact). C'est le seul geste de lancement : aucune adresse à saisir (le workflow vise `https://nexus-test-ddf.pages.dev`, en dur). L'étiquette est **retirée automatiquement** à la fin, réussite ou échec ; pour relancer, il faut la reposer.
+4. Onglet **Actions** → **Renouvellement des codes de Test** → ouvrez l'exécution. Le journal se termine par un **récapitulatif compte par compte** : « renouvelé » ou « inchangé ». Rouge : arrêt au premier refus, sans reprise ; lisez la ligne d'erreur, ne relancez pas à l'aveugle, prévenez Guardian.
+5. Dans les secrets définitifs, mettez à jour **uniquement les comptes marqués « renouvelé »** (vert ou rouge), avec la valeur du secret `…_PIN_NOUVEAU` correspondant : `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN`. Un compte « inchangé » garde son ancien secret. Un employé signalé « EN CODE TEMPORAIRE » ne se recopie pas : reposez l'étiquette.
+6. Quand les 4 comptes sont « renouvelé » (éventuellement en plusieurs passages), passez à la suite.
 7. **Supprimez** les 4 secrets `…_PIN_NOUVEAU`.
 8. Prévenez Guardian : il relance le banc de fumée et publie les quatre parcours.
 
 ## Ce que fait le workflow (et ce qu'il refuse)
-- Il vérifie que l'adresse d'aperçu sert bien Test et jamais Production, et que les quatre codes sont valides **avant** tout appel.
+- Il vérifie que l'adresse fixe sert bien Test et jamais Production, et que les quatre codes sont valides **avant** tout appel.
 - Il lit l'état des comptes en lecture seule. Un compte verrouillé n'est pas touché : tout s'arrête, déverrouillez-le d'abord.
 - Ordre : Employé A, Employé B (réinitialisés par le Créateur, qui voit leur code temporaire une seule fois, masqué), Manager, puis Créateur en dernier.
 - Au premier refus il s'arrête, sans reprise. Si l'arrêt tombe entre la réinitialisation et le changement d'un employé, ce compte reste en « code temporaire » (le code temporaire n'est pas conservé) : relancer le workflow le remet d'aplomb.

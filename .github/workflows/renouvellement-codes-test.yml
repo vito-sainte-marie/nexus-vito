@@ -1,24 +1,22 @@
 # Renouvellement des codes des 4 comptes de TEST (Manager, Créateur, Employé A et B) — 30/11/2026.
-# workflow_dispatch SEUL, Test SEUL. Aucun accès Production, aucune fonction ni table modifiée : il appelle
+# Déclenché UNIQUEMENT par la pose de l'étiquette « renouveler-codes-test » sur la PR #456 (pas de workflow_dispatch :
+# le bouton « Run workflow » n'apparaît que pour un workflow présent sur `main`). Test SEUL. Aucun accès Production, aucune fonction ni table modifiée : il appelle
 # la fonction `connexion` de Test comme le fait l'écran de connexion. Il n'est PAS lancé par l'exécutant :
-# c'est le gérant qui le lance, après la revue de Guardian. Procédure : docs/recette/renouvellement-codes-test.md
+# c'est le gérant qui pose l'étiquette, après la revue de Guardian. Procédure : docs/recette/renouvellement-codes-test.md
 # Garanties : ::add-mask:: sur le code temporaire avant toute sortie ; arrêt au premier refus, sans reprise ;
 # état lu en lecture seule avant d'agir (compte verrouillé = rien n'est fait) ; Créateur renouvelé en dernier ;
-# aucun code dans un journal, un fichier ou un artefact (le workflow n'en dépose aucun).
+# l'étiquette est retirée en fin de job, réussite ou échec ; aucun code dans un journal, un fichier ou un artefact (le workflow n'en dépose aucun).
 # Note : l'origine `rebuild-carburants-65-202609` n'est PAS réinscrite dans ORIGINES_AUTORISEES ; la recette du
 # candidat #65 n'a plus à tourner. On ne supprime rien : recette-candidat-65.yml reste en place, inutilisée.
 name: Renouvellement des codes de Test
 
 on:
-  workflow_dispatch:
-    inputs:
-      origine:
-        description: "Adresse d'aperçu Test déjà inscrite dans ORIGINES_AUTORISEES (https://….nexus-test-ddf.pages.dev), telle que la ligne « Alias de branche lu dans le check » du banc de fumée"
-        required: true
-        type: string
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
+  pull-requests: write # retirer l'étiquette en fin de job
 
 concurrency:
   group: renouvellement-codes-test
@@ -26,6 +24,7 @@ concurrency:
 
 jobs:
   renouveler:
+    if: github.event.label.name == 'renouveler-codes-test'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,7 +34,6 @@ jobs:
           node-version: '24'
       - name: Renouveler les 4 codes (aucun retry)
         env:
-          ORIGINE: ${{ inputs.origine }}
           PIN_MANAGER: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
           PIN_CREATEUR: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
           PIN_EMPLOYEE_A: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
@@ -45,3 +43,9 @@ jobs:
           NOUVEAU_EMPLOYEE_A: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN_NOUVEAU }}
           NOUVEAU_EMPLOYEE_B: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN_NOUVEAU }}
         run: node outils/renouvellement-codes/renouveler.js
+      - name: Retirer l'étiquette (réussite ou échec)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/renouveler-codes-test" || true

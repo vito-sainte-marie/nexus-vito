@@ -1,5 +1,5 @@
 // Renouvellement des codes des 4 comptes de Test — TEST UNIQUEMENT. Lancé par
-// .github/workflows/renouvellement-codes-test.yml (workflow_dispatch), jamais en local ni en Production.
+// .github/workflows/renouvellement-codes-test.yml (étiquette posée sur la PR #456), jamais en local ni en Production.
 // Règles : un seul appel par étape, AUCUNE reprise ; premier refus = arrêt ; aucun code dans un journal, un
 // fichier ou un artefact (le code temporaire est masqué par ::add-mask:: AVANT toute autre sortie) ; l'état de
 // chaque compte est lu (lister_equipe, lecture seule) avant d'agir, et un compte verrouillé n'est pas touché.
@@ -7,9 +7,13 @@
 'use strict';
 const TEST_URL = 'https://udljdqxerrbbbajxubfn.supabase.co';
 const NOMS = { MANAGER: 'Manager Test', CREATEUR: 'Créateur Test', EMPLOYEE_A: 'Employé Test A', EMPLOYEE_B: 'Employé Test B' };
+const ORIGINE_FIXE = 'https://nexus-test-ddf.pages.dev';
 const env = process.env;
+// Récapitulatif final, compte par compte, imprimé sur TOUTE sortie (réussite ou arrêt) : seul « renouvelé » autorise à recopier.
+const etat = { MANAGER: 'inchangé', CREATEUR: 'inchangé', EMPLOYEE_A: 'inchangé', EMPLOYEE_B: 'inchangé' };
+const recap = () => { console.log('RÉCAPITULATIF (recopiez dans les secrets définitifs UNIQUEMENT les comptes « renouvelé ») :'); for (const k of Object.keys(NOMS)) console.log('  ' + NOMS[k] + ' : ' + etat[k]); };
 const masquer = v => { if (v) console.log('::add-mask::' + v); };
-const arret = msg => { console.log('::error::' + msg); process.exit(1); };
+const arret = msg => { console.log('::error::' + msg); recap(); process.exit(1); };
 
 function faible(n) {
   if (/^(\d)\1{5}$/.test(n)) return true;
@@ -28,8 +32,7 @@ async function appeler(origine, corps, jwt) {
 }
 
 (async () => {
-  const origine = (env.ORIGINE || '').replace(/\/$/, '');
-  if (!/^https:\/\/[a-z0-9-]+\.nexus-test-ddf\.pages\.dev$/.test(origine)) arret('Origine refusée : adresse d\'aperçu Test attendue (https://….nexus-test-ddf.pages.dev).');
+  const origine = ORIGINE_FIXE; // en dur : aucune saisie
   // Preuve fail-closed : l'origine sert bien Test et jamais Production.
   const cfg = await (await fetch(origine + '/nexus-config.js')).text().catch(() => '');
   if (!cfg.includes('environnement: "test"') || !cfg.includes(TEST_URL) || (cfg.match(/[a-z0-9]+\.supabase\.co/g) || []).some(h => h !== 'udljdqxerrbbbajxubfn.supabase.co')) arret('REFUS : ' + origine + ' ne prouve pas Test exclusivement (environnement, projet Supabase).');
@@ -71,8 +74,9 @@ async function appeler(origine, corps, jwt) {
     if (rz.statut !== 200 || typeof rz.json?.code_temporaire !== 'string') arret('Réinitialisation de ' + NOMS[k] + ' refusée (HTTP ' + rz.statut + '). Arrêt, aucun retry.');
     const tmp = rz.json.code_temporaire; masquer(tmp);
     const ch = await appeler(origine, { action: 'changer_code', prenom: NOMS[k], code_actuel: tmp, nouveau_code: nouveaux[k] });
+    if (ch.statut !== 200 || !ch.json?.ok) { etat[k] = 'inchangé côté secret, mais EN CODE TEMPORAIRE (ne rien recopier ; relancer le workflow)'; }
     if (ch.statut !== 200 || !ch.json?.ok) arret('Changement de code de ' + NOMS[k] + ' refusé (HTTP ' + ch.statut + '). Le compte est resté en code temporaire (code non conservé) : relancer le workflow le remet d\'aplomb. Arrêt, aucun retry.');
-    console.log(NOMS[k] + ' : code renouvelé.');
+    etat[k] = 'renouvelé'; console.log(NOMS[k] + ' : code renouvelé.');
   }
 
   // 4. Manager puis Créateur (en dernier) : auto-changement avec le code actuel.
@@ -85,7 +89,7 @@ async function appeler(origine, corps, jwt) {
     }
     const ch = await appeler(origine, { action: 'changer_code', code_actuel: actuels[k], nouveau_code: nouveaux[k] }, jwt);
     if (ch.statut !== 200 || !ch.json?.ok) arret('Changement de code de ' + NOMS[k] + ' refusé (HTTP ' + ch.statut + '). Arrêt, aucun retry.');
-    console.log(NOMS[k] + ' : code renouvelé.');
+    etat[k] = 'renouvelé'; console.log(NOMS[k] + ' : code renouvelé.');
   }
-  console.log('TERMINÉ : 4 codes renouvelés. Copiez maintenant les _NOUVEAU dans les secrets définitifs (voir la procédure).');
+  console.log('TERMINÉ : 4 codes renouvelés.'); recap();
 })().catch(() => arret('Erreur inattendue (détail volontairement non affiché). Arrêt.'));
