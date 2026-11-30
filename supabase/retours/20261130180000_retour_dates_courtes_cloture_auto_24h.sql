@@ -1,4 +1,7 @@
 -- Retour arrière de 20261130180000 (clôture automatique des tournées Dates courtes après 24 h).
+-- NOTE (décision Guardian) : une fois le job ACTIF et des tournées closes automatiquement, le retour arrière
+-- est `select cron.unschedule('dates_courtes_cloture_auto_24h');` en GARDANT les données ; on ne rejoue pas ce fichier
+-- (sa garde le refuserait). Le retour complet ci-dessous ne vaut que tant qu'aucune tournée n'a été close automatiquement.
 -- À jouer avec ON_ERROR_STOP=1, dans cet ordre, APRÈS avoir désactivé le job s'il a été activé :
 --   select cron.unschedule('dates_courtes_cloture_auto_24h');   -- sans effet si le job n'a jamais été planifié
 -- Perte : le motif de clôture automatique. Les relevés, corrections et certifications ne sont pas touchés.
