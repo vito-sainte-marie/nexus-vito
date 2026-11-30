@@ -1,6 +1,6 @@
 # NEXUS · Référentiel de conception et d'expérience
 
-Version 1.1 du 29/11/2026 (ajout de la section 11, Mouvement ; la 1.0 du 16/11/2026 est inchangée par ailleurs). Validé par le gérant le 16/11/2026, section 11 selon ses décisions du 29/11/2026. Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
+Version 1.1 du 29/11/2026 (ajout de la section 11, Mouvement ; la 1.0 du 16/11/2026 est inchangée par ailleurs). Validé par le gérant le 16/11/2026, section 11 selon ses décisions du 29/11/2026. Règle 2 de la section 11 modifiée le 30/11/2026 sur décision du gérant (suppression du seuil « arrivé tard » de 2 s, #409). Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
 
 ## 1. Objet
 
@@ -235,7 +235,7 @@ Le mouvement sert à lire la page, pas à la décorer. Il ne retarde jamais une 
 Fichiers : `nexus-mouvement.css` (jetons `--m-*`, importé par `nexus-skeleton.css`), `nexus-reveal.js` (compteurs, apparition des sections, transition d'une valeur), `nexus-mesure-reveal.js` (instrument de mesure). Galerie de référence : `Reveal-Galerie-v1.html`.
 
 1. Squelette posé dès le premier rendu. Seul le balayage attend 300 ms. Jamais de page vide ni de zone blanche.
-2. Une section qui arrive après 2 secondes apparaît par un simple fondu : ni compteur, ni barre animée.
+2. Compteur, barre et jauge se révèlent toujours, quelle que soit l’heure d’arrivée de la section (départ à 90 %, 600 ms, `--m-ease-out`). Exceptions : mouvement réduit (valeurs finales tout de suite), onglet masqué ou section hors écran (valeur directe), actualisation (ancienne valeur vers la nouvelle), alertes critiques et écrans de saisie (jamais animés).
 2b. Un mouvement par indicateur : la jauge, la barre ou l’arc et leur chiffre sont conduits par la même boucle (même départ à 90 %, même durée, même courbe). À chaque image, la longueur affichée correspond au chiffre affiché ; plusieurs jauges d’une section avancent ensemble, avec au plus le décalage --m-stagger.
 3. Une section se révèle en 600 ms par défaut, une seule fois. Le fondu d'un bloc peut aller jusqu'à 900 ms.
 4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 600 ms au plus. La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.

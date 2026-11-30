@@ -62,6 +62,11 @@
     font-family:var(--mono); font-size:11px; font-weight:600;
   }
   .imp-ban{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1px solid var(--hairline);border-radius:12px;padding:12px 14px;margin:10px 16px;background:var(--panel);}
+  .imp-ban[hidden]{display:none;}
+  /* attente de import_cadence_etat : la place est réservée (hauteur de la bannière remplie), rien n'est affiché dedans */
+  .imp-ban.imp-att{min-height:65px;border-color:transparent;background:var(--panel);opacity:.45;}
+  .imp-ban.imp-att>*{visibility:hidden;}
+  @media (max-width:600px){.imp-ban.imp-att{min-height:143px;}}
   .imp-ban b{display:block;} .imp-ban p{margin:2px 0 0;font-size:13px;}
   .imp-ban.s-ok{background:var(--green-dim);border-color:var(--green);color:var(--green);}
   .imp-ban.s-due{background:var(--amber-dim);border-color:var(--amber);color:var(--amber);}
@@ -401,10 +406,10 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-theme.js"></script>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
-<script src="nexus-skeleton.js?v=20261130-0300"></script>
-<script src="nexus-reveal.js?v=20261130-0300"></script>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0400">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0400">
+<script src="nexus-skeleton.js?v=20261130-0400"></script>
+<script src="nexus-reveal.js?v=20261130-0400"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script src="nexus-auth.js?v=20261127-1000"></script>
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
@@ -451,7 +456,7 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
   </header>
 
   <!-- IMPORT-CADENCE : rappel d'import Decenium (managers), lu via import_cadence_etat -->
-  <div class="imp-ban" id="impBanniere" role="status" hidden>
+  <div class="imp-ban imp-att" id="impBanniere" role="status" aria-busy="true">
     <div><b id="impBanTitre"></b><p id="impBanTexte"></p></div>
     <a class="imp-ban-btn" id="impBanLien" href="NEXUS-Import-v1.html">Ouvrir l'import</a>
   </div>
@@ -507,11 +512,21 @@ nexusRequireAuth().then(async employee => {
   if (APERCU) { const pa = document.getElementById('pastilleApercu'); if (pa) pa.hidden = false; }
   // IMPORT-CADENCE : bannière de rappel. Lecture seule ; si le réglage est
   // indisponible, la bannière reste cachée (jamais un faux « à jour »).
+  // La place de la bannière est réservée dès le premier rendu (imp-att) ; elle est rendue AVANT la révélation de la synthèse
+  // quand il n'y a rien à afficher (station non évaluable, non suivie, erreur, aperçu), pour que rien ne bouge ensuite.
   (async function () {
-    if (APERCU || typeof nexusClient.rpc !== 'function') return;
+    const ban = document.getElementById('impBanniere');
+    const liberer = () => { ban.hidden = true; ban.classList.remove('imp-att'); ban.removeAttribute('aria-busy'); };
+    if (APERCU || typeof nexusClient.rpc !== 'function') { liberer(); return; }
+    // Garde : au bout de 5 s la place est rendue. Une réponse arrivée après n'affiche rien pendant cette visite
+    // (elle s'affichera à la suivante) : sinon la page remonterait puis redescendrait, le double décalage à supprimer.
+    let tardive = false;
+    const garde = setTimeout(() => { tardive = true; liberer(); }, 5000);
     try {
       const { data, error } = await nexusClient.rpc('import_cadence_etat');
-      if (error || !data || data.evaluable === false || data.etat === 'non_suivi') return;
+      clearTimeout(garde);
+      if (tardive) return;
+      if (error || !data || data.evaluable === false || data.etat === 'non_suivi') { liberer(); return; }
       const fr = d => d ? d.split('-').reverse().join('/') : '';
       const v = data.ventes || {}, st = data.stock || {};
       const dern = (o, nom) => o.suivi ? (nom + ' : ' + (o.dernier_import ? 'dernier import le ' + fr(String(o.dernier_import).slice(0, 10)) : 'jamais importé')) : '';
@@ -522,8 +537,6 @@ nexusRequireAuth().then(async employee => {
       else { titre = 'Aucun import Decenium sur cette station'; classe = 's-late'; }
       const morceaux = [dern(v, 'Ventes'), dern(st, 'Stock')].filter(Boolean);
       if (aImporter && v.suivi && v.periode_debut && v.periode_fin) morceaux.push('période à importer du ' + fr(v.periode_debut) + ' au ' + fr(v.periode_fin));
-      const ban = document.getElementById('impBanniere');
-      ban.className = 'imp-ban ' + classe;
       document.getElementById('impBanTitre').textContent = titre;
       document.getElementById('impBanTexte').textContent = morceaux.join(' · ');
       const lien = document.getElementById('impBanLien');
@@ -531,8 +544,9 @@ nexusRequireAuth().then(async employee => {
       if (aImporter && /^\d{4}-\d{2}-\d{2}$/.test(v.periode_debut || '') && /^\d{4}-\d{2}-\d{2}$/.test(v.periode_fin || '')) {
         lien.href = 'NEXUS-Import-v1.html?periodeDebut=' + v.periode_debut + '&periodeFin=' + v.periode_fin;
       }
-      ban.hidden = false;
-    } catch (e) { console.error('import_cadence_etat:', e); }
+      ban.className = 'imp-ban ' + classe; // remplit la place réservée : même hauteur, rien ne descend
+      ban.removeAttribute('aria-busy'); ban.hidden = false;
+    } catch (e) { clearTimeout(garde); liberer(); console.error('import_cadence_etat:', e); }
   })();
 
 
