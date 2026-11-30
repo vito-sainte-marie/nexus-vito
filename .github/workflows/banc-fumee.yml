@@ -3,11 +3,11 @@
 #
 # Volet 1 (toujours) : construit l'arbre du commit testé, le sert en local et le fait visiter par
 #   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
-#   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#410, #448).
-# Volet 2 (si le secret SMOKE_TEST_URL_BASE existe) : mêmes visites sur l'aperçu Cloudflare du commit
-#   (URL du commit, pas l'alias de branche). Sans le secret : annoncé « SAUTÉ », jamais vert.
-# Les comptes de test (SMOKE_TEST_EMAIL_/PASSWORD_ GERANT, RESPONSABLE, EMPLOYE, CAISSIERE) sont un geste
-#   du gérant ; cette version ne rejoue pas encore les parcours par rôle et l'écrit dans son journal.
+#   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#448, #410).
+# Volet 2 (si la VARIABLE de dépôt SMOKE_TEST_URL_BASE existe) : mêmes visites sur l'aperçu Cloudflare du commit
+#   (<8 premiers caractères du SHA>.<domaine du projet>, pas l'alias de branche). Sans la variable : « SAUTÉ », jamais vert.
+# Parcours par rôle (volet 2 seulement) : Manager Test, Créateur Test, Employé Test A et B, avec les secrets
+#   EXISTANTS NEXUS_TEST_*_PIN de la recette. Sans PIN : « SAUTÉ ». Pas de compte gérant distinct sur Test.
 # Échec : captures et journal console déposés en artefact. Une seule reprise par page, puis rouge.
 name: Banc de fumee
 
@@ -37,7 +37,7 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Épreuves du banc (statique, mutants)
         run: node test_banc_fumee_statique_20261130.js
-      - name: Rejouer #410 et #448 (le banc doit rougir)
+      - name: Rejouer #448 et #410 (le banc doit rougir)
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node test_banc_fumee_rejeu_incidents_20261130.js --dir "$RUNNER_TEMP/arbre"
@@ -48,11 +48,19 @@ jobs:
       - name: Banc sur l'aperçu Cloudflare du commit
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SMOKE_TEST_URL_BASE: ${{ secrets.SMOKE_TEST_URL_BASE }}
+          SMOKE_TEST_URL_BASE: ${{ vars.SMOKE_TEST_URL_BASE }}
+          NEXUS_TEST_MANAGER_NOM: Manager Test
+          NEXUS_TEST_CREATEUR_NOM: Créateur Test
+          NEXUS_TEST_EMPLOYEE_A_NOM: Employé Test A
+          NEXUS_TEST_EMPLOYEE_B_NOM: Employé Test B
+          NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
+          NEXUS_TEST_CREATEUR_PIN: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
+          NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
+          NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ -z "$SMOKE_TEST_URL_BASE" ]; then
-            echo "SAUTÉ — secret SMOKE_TEST_URL_BASE absent : l'aperçu du commit n'a pas été visité (ce n'est pas un vert)."
+            echo "SAUTÉ — variable SMOKE_TEST_URL_BASE absente : l'aperçu du commit n'a pas été visité (ce n'est pas un vert)."
             exit 0
           fi
           # SMOKE_TEST_URL_BASE porte le domaine du projet (ex. https://nexus-test-ddf.pages.dev) ;

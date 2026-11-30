@@ -1,5 +1,5 @@
 // Banc de fumée, volet statique : chaque contrôle doit MORDRE. On construit un arbre minimal,
-// on vérifie qu'il est conforme, puis on y rejoue les incidents #410 et #448 et quelques mutants :
+// on vérifie qu'il est conforme, puis on y rejoue les incidents #448 et #410 et quelques mutants :
 // chaque mutation doit produire exactement le code d'écart attendu. Sans cette preuve, un
 // contrôle vert ne prouverait rien.
 'use strict';
@@ -19,12 +19,12 @@ function arbre(mod) {
 const codes = e => e.map(x => x.code).sort().join(',');
 
 ok('arbre sain : aucun écart', () => assert.strictEqual(codes(S.tout(arbre(), 'abcdef123456789')), ''));
-ok('#448 : config absente', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('<script src="nexus-config.js"></script>', ''); }))), 'CONFIG_ABSENTE'));
-ok('#448 : config après auth', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('<script src="nexus-config.js"></script>', '').replace('<script src="nexus-modele.js">', '<script src="nexus-config.js"></script><script src="nexus-modele.js">'); }))), 'CONFIG_APRES_AUTH'));
-ok('#448 : config en defer, auth synchrone', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-config.js"', 'defer src="nexus-config.js"'); }))), 'CONFIG_DEFER_AUTH_SYNC'));
+ok('#410 : config absente', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('<script src="nexus-config.js"></script>', ''); }))), 'CONFIG_ABSENTE'));
+ok('#410 : config après auth', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('<script src="nexus-config.js"></script>', '').replace('<script src="nexus-modele.js">', '<script src="nexus-config.js"></script><script src="nexus-modele.js">'); }))), 'CONFIG_APRES_AUTH'));
+ok('#410 : config en defer, auth synchrone', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-config.js"', 'defer src="nexus-config.js"'); }))), 'CONFIG_DEFER_AUTH_SYNC'));
 ok('config en defer avant auth en defer : accepté', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-config.js"', 'defer src="nexus-config.js"').replace('src="nexus-auth.js?v=1"', 'defer src="nexus-auth.js?v=1"'); }))), ''));
 ok('config en async', () => assert.strictEqual(codes(S.configAvantAuth(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-config.js"', 'async src="nexus-config.js"'); }))), 'CONFIG_ASYNC'));
-ok('#410 : document.write dans un script defer', () => assert.strictEqual(codes(S.documentWriteSousDefer(arbre(f => { f['nexus-modele.js'] = "document.write('<script src=\"x.js\"><\\/script>');"; f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-modele.js"', 'defer src="nexus-modele.js"'); }))), 'DOCUMENT_WRITE_SOUS_DEFER'));
+ok('#448 : document.write dans un script defer', () => assert.strictEqual(codes(S.documentWriteSousDefer(arbre(f => { f['nexus-modele.js'] = "document.write('<script src=\"x.js\"><\\/script>');"; f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('src="nexus-modele.js"', 'defer src="nexus-modele.js"'); }))), 'DOCUMENT_WRITE_SOUS_DEFER'));
 ok('document.write dans un script synchrone : toléré', () => assert.strictEqual(codes(S.documentWriteSousDefer(arbre(f => { f['nexus-modele.js'] = "document.write('<script src=\"x.js\"><\\/script>');"; }))), ''));
 ok('script local absent', () => assert.strictEqual(codes(S.scriptsPresents(arbre(f => { delete f['nexus-modele.js']; }))), '' + 'SCRIPT_ABSENT' === 'SCRIPT_ABSENT' ? 'SCRIPT_ABSENT' : ''));
 ok('lien cassé', () => assert.strictEqual(codes(S.liens(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('NEXUS-Autre-v1.html?x=1', 'NEXUS-Disparue-v1.html?x=1'); }))), 'LIEN_CASSE'));

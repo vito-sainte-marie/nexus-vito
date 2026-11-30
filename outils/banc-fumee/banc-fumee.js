@@ -104,6 +104,8 @@ async function visiter(browser, base, page, ref) {
     resultats.push(r);
     ecarts.push(...r.ecarts);
   }
+  const rolesRes = ecrireRef ? { lignes: [], ecarts: [] } : await require('./roles.js').jouer(browser, base0, process.env, (ref.erreursConnues || []).map(e => e.motif));
+  ecarts.push(...rolesRes.ecarts);
   await browser.close(); if (srv) srv.s.close();
 
   const observeesSession = resultats.filter(r => r.session).map(r => r.page).sort();
@@ -121,8 +123,7 @@ async function visiter(browser, base, page, ref) {
   for (const p of attenduesSession.filter(x => pagesAll.includes(x) && !observeesSession.includes(x))) ecarts.push({ page: p, code: 'SESSION_DISPARUE', detail: 'figure dans pagesSession mais ne renvoie plus à la connexion (protection levée ?)' });
   const perimees = (ref.erreursConnues || []).filter(e => !resultats.some(r => (!e.page || e.page === r.page) && r.erreurs.some(x => x.includes(e.motif))));
   if (perimees.length) console.log('avertissement : ' + perimees.length + ' erreur(s) de référence périmée(s) (à retirer de reference.json)');
-  const roles = ['GERANT', 'RESPONSABLE', 'EMPLOYE', 'CAISSIERE'].filter(r => process.env['SMOKE_TEST_EMAIL_' + r] && process.env['SMOKE_TEST_PASSWORD_' + r]);
-  console.log(roles.length ? 'parcours par rôle : comptes présents (' + roles.join(', ') + ') — non rejoués par cette version' : 'parcours par rôle : SAUTÉ — secrets SMOKE_TEST_* absents (ce contrôle n\'est pas vert, il n\'a pas eu lieu)');
+  for (const l of rolesRes.lignes) console.log(l);
   console.log(pagesAll.length + ' pages visitées, ' + observeesSession.length + ' derrière session, ' + resultats.filter(r => r.reprise).length + ' reprise(s).');
   if (ecarts.length) {
     for (const e of ecarts) console.log('ROUGE ' + e.code + ' · ' + e.page + ' · ' + e.detail);

@@ -1,5 +1,5 @@
 // Banc de fumée — contrôles STATIQUES sur l'arbre construit (aucun navigateur).
-// Ils encodent les leçons des incidents #410 (document.write sous defer) et #448 (configuration
+// Ils encodent les leçons des incidents #448 (document.write sous defer) et #410 (configuration
 // absente après defer). Chaque fonction lit un dossier construit et renvoie une liste d'écarts
 // { page, code, detail } ; liste vide = conforme. Les tests rejouent les deux incidents.
 'use strict';
@@ -27,7 +27,7 @@ function scripts(html) {
   return out;
 }
 
-// #448 — le script d'authentification lit la configuration à son exécution : elle doit être
+// #410 — le script d'authentification lit la configuration à son exécution : elle doit être
 // présente, chargée avant lui, et jamais plus tardive que lui (un `defer` s'exécute après tout
 // script synchrone, même placé plus haut).
 function configAvantAuth(dir) {
@@ -46,7 +46,7 @@ function configAvantAuth(dir) {
   return ecarts;
 }
 
-// #410 — un script en `defer`, `async` ou `module` qui appelle document.write est ignoré par le
+// #448 — un script en `defer`, `async` ou `module` qui appelle document.write est ignoré par le
 // navigateur : ses dépendances ne se chargent jamais. Contrôle sur le fichier lui-même.
 function documentWriteSousDefer(dir) {
   const ecarts = [];

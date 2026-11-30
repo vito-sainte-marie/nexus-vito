@@ -1,7 +1,7 @@
 # Banc de fumée NEXUS
 
 Lecture seule. Visite chaque page de l'arbre **construit** avec Chromium (Playwright) et rougit sur ce
-qu'une page cassée laisse passer : #410 (`document.write` sous `defer`) et #448 (config absente après `defer`).
+qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410 (config absente après `defer`).
 
     node outils/banc-fumee/banc-fumee.js --dir <arbre construit> [--base <url>] [--sha <sha>] [--sortie <dossier>]
 
@@ -14,11 +14,23 @@ qu'une page cassée laisse passer : #410 (`document.write` sous `defer`) et #448
   dans `--sortie` en cas d'échec.
 
 Épreuves : `test_banc_fumee_statique_20261130.js` (mutants sur arbre synthétique),
-`test_banc_fumee_rejeu_incidents_20261130.js --dir <arbre>` (rejoue #410 et #448 : le banc doit rougir).
+`test_banc_fumee_rejeu_incidents_20261130.js --dir <arbre>` (rejoue #448 et #410 : le banc doit rougir).
 
-## Ce qui n'est PAS couvert (et dépend du gérant)
-- Parcours par rôle et pages de session après connexion : exigent les secrets `SMOKE_TEST_EMAIL_*` /
-  `SMOKE_TEST_PASSWORD_*` (GERANT, RESPONSABLE, EMPLOYE, CAISSIERE). Le banc écrit « SAUTÉ », jamais vert.
-  Sans session, 66 pages sur 80 redirigent vers la connexion : on y vérifie la redirection, pas le contenu.
-- Aperçu Cloudflare du commit : exige `SMOKE_TEST_URL_BASE` (domaine du projet). Sans lui : « SAUTÉ ».
+## Parcours par rôle (aperçu Cloudflare seulement)
+- `roles.js` réutilise `connecter()` de `outils/recette-navigateur-test.js` (aucune logique dupliquée) et joue, pour
+  Manager Test, Créateur Test, Employé Test A (caissier) et Employé Test B (pompiste) : pages attendues ouvertes,
+  pages interdites refusées, aucune erreur JS. Codes : `ROLE_ACCES_REFUSE`, `ROLE_ACCES_OUVERT`, `ROLE_ERREUR_JS`, `ROLE_CONNEXION`.
+- Secrets existants `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN`.
+  Sans PIN ou sans `--base` : le rôle est « SAUTÉ », jamais vert. Aucun nouveau secret.
+- **Test n'a pas de compte gérant distinct** : le gérant n'est pas joué (on n'en crée pas).
+- Les pages attendues du Créateur sont une hypothèse prudente (pages communes + Cockpit-v2), à ajuster après une première exécution réelle.
+- La connexion vise la base Supabase Test : les parcours n'ont de sens que sur un aperçu Test, pas sur l'arbre servi en local.
+
+## Aperçu du commit
+- Forme réelle observée : `https://<8 premiers caractères du SHA>.nexus-test-ddf.pages.dev` (vue sur #448 et #451).
+  Le workflow la dérive du SHA ; seul le domaine du projet vient de la **variable** de dépôt `SMOKE_TEST_URL_BASE` (pas un secret).
+  Sans variable : « SAUTÉ ».
+
+## Ce qui n'est PAS couvert
+- Sans session, 66 pages sur 80 redirigent vers la connexion : on y vérifie la redirection, pas le contenu.
 - Aucune lecture Production.
