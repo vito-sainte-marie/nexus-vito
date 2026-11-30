@@ -5477,7 +5477,7 @@ Lot Guardian, consigne 7249958668. Migration `20261128150000_risques_rq_s0_ecrit
 Migration `20261130110000_socle_resultats_s1.sql`, **appliquée sur Test seulement** (rien en Production).
 
 - Tables mutables : `resultats_taches` (file de tâches, bail de 5 min, jeton), `resultats_generations` (compteur par site, moteur, période).
-- Journaux immuables (errcode 55000, triggers ligne et truncate) : `resultats_graphe`, `resultats_lots`, `resultats_lignes`, `resultats_deplacements`, `resultats_instantanes`, `resultats_incidents`.
+- Journaux immuables (errcode 55000, triggers ligne et truncate) : `resultats_demandes` (chaque clé d'idempotence reçue, par site, vers sa tâche et sa génération), `resultats_graphe`, `resultats_lots`, `resultats_lignes`, `resultats_deplacements`, `resultats_instantanes`, `resultats_incidents`.
 - `resultats_courant` : pointeur vers le lot courant. Lecture authentifiée limitée à la station de l'appelant (lots, lignes, courant, instantanés).
 - Fonctions service_role : `resultats_demander`, `resultats_creer_successeur`, `resultats_reserver`, `resultats_publier`, `resultats_echouer`, `resultats_recuperer`, `resultats_instantane`.
 - Seule fonction ouverte à `authenticated` : `resultats_lire_courant(text, text)`, sans paramètre de station (contrôle d'appelant, 42501).

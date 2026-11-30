@@ -143,6 +143,17 @@ create unique index resultats_taches_active_uq
   on public.resultats_taches (site_id, moteur, periode)
   where statut in ('attente', 'en_cours');
 
+-- Chaque clé d'idempotence reçue par resultats_demander, dans tous les statuts (y compris
+-- pendant qu'un calcul est en cours, où aucune tâche ne porte la clé). Ajout seul.
+create table public.resultats_demandes (
+  site_id text not null references public.sites(site_id),
+  cle_idempotence text not null,
+  tache_id uuid not null references public.resultats_taches(id),
+  generation int not null check (generation >= 1),
+  recue_le timestamptz not null default now(),
+  primary key (site_id, cle_idempotence)
+);
+
 create table public.resultats_lots (
   id uuid primary key,
   rang bigint generated always as identity,
@@ -218,13 +229,13 @@ create table public.resultats_incidents (
 do $$
 declare t text;
 begin
-  foreach t in array array['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents'] loop
+  foreach t in array array['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents', 'demandes'] loop
     execute format('create trigger %I before update or delete on public.%I for each row execute function public.resultats_journal_immuable()',
                    'resultats_' || t || '_immuable', 'resultats_' || t);
     execute format('create trigger %I before truncate on public.%I for each statement execute function public.resultats_journal_immuable()',
                    'resultats_' || t || '_immuable_trunc', 'resultats_' || t);
   end loop;
-  foreach t in array array['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents'] loop
+  foreach t in array array['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents', 'demandes'] loop
     execute format('alter table public.%I enable row level security', 'resultats_' || t);
     execute format('alter table public.%I force row level security', 'resultats_' || t);
     execute format('revoke all on public.%I from public, anon, authenticated', 'resultats_' || t);
@@ -267,6 +278,9 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(p_site || '|' || p_moteur || '|' || p_periode, 0));
 
+  -- Même clé déjà reçue (quel que soit le statut de la tâche) : aucune génération consommée.
+  select tache_id into v_id from public.resultats_demandes where site_id = p_site and cle_idempotence = p_cle;
+  if found then return v_id; end if;
   select id into v_id from public.resultats_taches where site_id = p_site and cle_idempotence = p_cle;
   if found then return v_id; end if;
 
@@ -284,6 +298,8 @@ begin
     -- Un calcul tourne : on ne le double pas. Sa génération est dépassée, il sera
     -- déclaré obsolète à la publication et un successeur sera mis en attente.
     update public.resultats_taches set a_relancer = true, maj_le = now() where id = v_act.id;
+    insert into public.resultats_demandes (site_id, cle_idempotence, tache_id, generation)
+    values (p_site, p_cle, v_act.id, v_gen);
     return v_act.id;
   end if;
 
@@ -296,6 +312,8 @@ begin
     (site_id, moteur, version_moteur, periode, cause, empreinte_entrees, cle_idempotence, generation)
   values (p_site, p_moteur, p_version, p_periode, p_cause, p_empreinte, p_cle, v_gen)
   returning id into v_id;
+  insert into public.resultats_demandes (site_id, cle_idempotence, tache_id, generation)
+  values (p_site, p_cle, v_id, v_gen);
   return v_id;
 end;
 $$;

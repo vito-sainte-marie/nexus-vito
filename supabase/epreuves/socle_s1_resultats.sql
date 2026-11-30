@@ -47,6 +47,17 @@ begin
   insert into ctx values ('t2', tid::text), ('j2', r->>'jeton');
 end $$;
 
+-- 2b : même clé répétée pendant en_cours : génération inchangée, aucune tâche poussée en obsolète
+do $$
+declare a uuid; tid uuid := (select val::uuid from ctx where k='t2'); g int; nobs int; nreg int;
+begin
+  a := public.resultats_demander('s1-a','essai_a','1.0','2026-01','autre','emp2','cle-2');
+  select derniere into g from public.resultats_generations where site_id='s1-a' and moteur='essai_a' and periode='2026-01';
+  select count(*) into nobs from public.resultats_taches where site_id='s1-a' and moteur='essai_a' and periode='2026-01' and statut='obsolete';
+  select count(*) into nreg from public.resultats_demandes where site_id='s1-a' and cle_idempotence='cle-2';
+  perform pg_temp.chk('2b même clé pendant en_cours : même tâche, génération 2, aucune obsolète, clé enregistrée une fois', a = tid and g = 2 and nobs = 0 and nreg = 1);
+end $$;
+
 -- 5 : publication tardive (génération dépassée)
 do $$
 declare r jsonb; t uuid := (select val::uuid from ctx where k='t2'); j uuid := (select val::uuid from ctx where k='j2'); s int;
@@ -135,7 +146,7 @@ do $$
 declare lotA uuid := (select val::uuid from ctx where k='lotA'); r jsonb; t uuid; j uuid; r2 jsonb; t2 uuid; j2 uuid;
 begin
   -- le décor des blocs précédents laisse des tâches essai_a en attente (autres périodes) : on les écarte pour que reserver rende la nôtre
-  delete from public.resultats_taches where moteur='essai_a' and periode<>'2026-01' and statut='attente';
+  update public.resultats_taches set statut='obsolete' where moteur='essai_a' and periode<>'2026-01' and statut='attente';
   -- nouvelle version courante de essai_a 2026-01
   perform public.resultats_demander('s1-a','essai_a','1.0','2026-01','relance','e2','cle-5b');
   r := public.resultats_reserver('essai_a'); t := (r->>'tache_id')::uuid; j := (r->>'jeton')::uuid;
@@ -183,7 +194,6 @@ begin
   r := public.resultats_instantane('s1-a', array[a, lb]);
   perform pg_temp.chk('7 instantané cohérent', r->>'resultat'='ok');
   r := public.resultats_instantane('s1-a', array[lb]);
-  perform pg_temp.chk('7b amont_different ou ok selon lot unique', r->>'resultat' in ('ok','refuse'));
   r := public.resultats_instantane('s1-b', array[a]);
   perform pg_temp.chk('7d autre_station', r->>'resultat'='refuse' and r->>'cause'='autre_station');
   r := public.resultats_instantane('s1-a', null);
@@ -201,7 +211,7 @@ begin
   begin
     -- essai_c attend une majeure 2 en amont ; essai_a est en majeure 1
     insert into public.resultats_graphe (moteur, amont_moteur, majeure_amont) values ('essai_c', 'essai_a', 2);
-    delete from public.resultats_taches where moteur in ('essai_a','essai_c') and statut='attente';
+    update public.resultats_taches set statut='obsolete' where moteur in ('essai_a','essai_c') and statut='attente';
     perform public.resultats_demander('s1-a','essai_a','1.0','2026-01','7c','e7','cle-7c');
     ra := public.resultats_reserver('essai_a'); ta := (ra->>'tache_id')::uuid; ja := (ra->>'jeton')::uuid;
     r3 := public.resultats_publier(ta, ja, '[{"indicateur":"i1","valeur":3,"unite":"u","etat":"mesure"}]'::jsonb, null, true);

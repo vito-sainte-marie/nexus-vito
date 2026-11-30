@@ -7,22 +7,28 @@ const D = __dirname;
 const M = fs.readFileSync(path.join(D, 'supabase/migrations/20261130110000_socle_resultats_s1.sql'), 'utf8');
 let n = 0;
 function t(nom, f) { f(); n++; console.log('OK ' + nom); }
-const TABLES = ['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents'];
-const JOURNAUX = ['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents'];
+const TABLES = ['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents', 'demandes'];
+const JOURNAUX = ['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents', 'demandes'];
 
 TABLES.forEach(x => t('table resultats_' + x + ' créée', () => {
   assert.ok(new RegExp('create table (if not exists )?public\\.resultats_' + x + '\\b').test(M));
 }));
-t('RLS activée et forcée sur les 9 tables (boucle unique)', () => {
-  assert.ok(/foreach t in array array\['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents'\]/.test(M));
+t('RLS activée et forcée sur les 10 tables (boucle unique)', () => {
+  assert.ok(/foreach t in array array\['graphe', 'generations', 'taches', 'lots', 'lignes', 'courant', 'deplacements', 'instantanes', 'incidents', 'demandes'\]/.test(M));
   assert.ok(/enable row level security/.test(M) && /force row level security/.test(M));
   assert.ok(/revoke all on public\.%I from public, anon, authenticated/.test(M));
 });
-t('journaux immuables : trigger ligne et truncate sur les 6 tables', () => {
-  assert.ok(/foreach t in array array\['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents'\]/.test(M));
+t('journaux immuables : trigger ligne et truncate sur les 7 tables', () => {
+  assert.ok(/foreach t in array array\['graphe', 'lots', 'lignes', 'deplacements', 'instantanes', 'incidents', 'demandes'\]/.test(M));
   assert.ok(/before update or delete on public\.%I for each row execute function public\.resultats_journal_immuable/.test(M));
   assert.ok(/before truncate on public\.%I for each statement/.test(M));
   assert.ok(/errcode = '55000'|using errcode = '55000'/.test(M));
+});
+t('chaque clé reçue est enregistrée (resultats_demandes) et consultée avant toute génération', () => {
+  assert.ok(/primary key \(site_id, cle_idempotence\)/.test(M));
+  const f = M.slice(M.indexOf('function public.resultats_demander'));
+  assert.ok(/from public\.resultats_demandes/.test(f), 'consultation de la table des demandes');
+  assert.ok((f.match(/insert into public\.resultats_demandes/g) || []).length >= 2, 'clé enregistrée dans le cas en_cours et dans le cas normal');
 });
 t('aucun grant à anon ni public (hors revoke)', () => {
   M.split('\n').filter(l => /^\s*(execute format\(')?\s*grant\b/i.test(l) || /\bgrant\b.*\bto\b/i.test(l)).forEach(l => {
