@@ -45,7 +45,10 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
     for (const e of [...new Set(erreurs)]) if (!erreursTolerees.some(t => e.includes(t))) ecarts.push({ page: '(parcours)', code: 'ROLE_ERREUR_JS', detail: role.libelle + ' : ' + e });
   } catch (e) {
     const fin = (await page.locator('body').innerText().catch(() => '') || '').split('\n').map(l => l.trim()).filter(Boolean).slice(9, 30).join(' / ').slice(0, 500);
-    ecarts.push({ page: '(connexion)', code: 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 330) + ' | Suite de l\'écran : ' + fin + ' | Réseau en échec : ' + ([...new Set(reseau)].slice(0, 8).join(' ; ') || 'aucun') });
+    // Une requête vers la fonction connexion qui n'obtient aucune réponse (ECHEC, typiquement CORS : origine hors ORIGINES_AUTORISEES)
+    // n'est pas un identifiant inconnu ni un PIN périmé : on la classe à part pour ne pas chercher au mauvais endroit.
+    const sansReponse = reseau.some(l => /^ECHEC .*\/functions\/v1\/connexion/.test(l));
+    ecarts.push({ page: '(connexion)', code: sansReponse ? 'ROLE_CONNEXION_RESEAU' : 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 330) + ' | Suite de l\'écran : ' + fin + ' | Réseau en échec : ' + ([...new Set(reseau)].slice(0, 8).join(' ; ') || 'aucun') });
   } finally { await ctx.close(); }
   return ecarts;
 }

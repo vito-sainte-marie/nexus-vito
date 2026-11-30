@@ -19,7 +19,7 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
 ## Parcours par rôle (aperçu Cloudflare seulement)
 - `roles.js` réutilise `connecter()` de `outils/recette-navigateur-test.js` (aucune logique dupliquée) et joue, pour
   Manager Test, Créateur Test, Employé Test A (caissier) et Employé Test B (pompiste) : pages attendues ouvertes,
-  pages interdites refusées, aucune erreur JS. Codes : `ROLE_ACCES_REFUSE`, `ROLE_ACCES_OUVERT`, `ROLE_ERREUR_JS`, `ROLE_CONNEXION`.
+  pages interdites refusées, aucune erreur JS. Codes : `ROLE_ACCES_REFUSE`, `ROLE_ACCES_OUVERT`, `ROLE_ERREUR_JS`, `ROLE_CONNEXION`, `ROLE_CONNEXION_RESEAU` (la requête vers `connexion` n'obtient aucune réponse : origine de l'aperçu hors `ORIGINES_AUTORISEES`, ni PIN ni compte en cause).
 - Secrets existants `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN`.
   Sans PIN ou sans `--base` : le rôle est « SAUTÉ », jamais vert. Aucun nouveau secret.
 - **Test n'a pas de compte gérant distinct** : le gérant n'est pas joué (on n'en crée pas).
