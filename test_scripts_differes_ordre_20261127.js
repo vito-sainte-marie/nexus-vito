@@ -1,6 +1,7 @@
 'use strict';
 // B0-perf-6 : scripts externes en defer (ordre conservé), script principal lancé en dernier, pdf-lib à la demande.
-// Référence d'ordre : HEAD (avant ce lot) via git ; si absente, seules les épreuves structurelles tournent.
+// Référence d'ordre : l'état d'avant le lot (merge-base avec origin/production ; en CI, premier parent du commit de fusion).
+// Sans référence disponible, le test échoue : il ne sort jamais en silence.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +11,17 @@ const D = __dirname;
 let n = 0;
 function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 function gitOuNull(args) { try { return cp.execFileSync('git', args, { cwd: D, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }); } catch (e) { return null; } }
+function referenceAvantLot() {
+  const candidats = [];
+  const mb = gitOuNull(['merge-base', 'HEAD', 'origin/production']);
+  if (mb) candidats.push(mb.trim());
+  const parents = gitOuNull(['rev-list', '--parents', '-n', '1', 'HEAD']);
+  if (parents && parents.trim().split(/\s+/).length === 3) candidats.push('HEAD^1'); // commit de fusion de la PR
+  const ok = candidats.find(c => c && gitOuNull(['cat-file', '-e', c + ':NEXUS-App-v1.html']) !== null);
+  if (!ok) throw new Error('aucune référence « avant le lot » (merge-base origin/production ou HEAD^1 de fusion) : le test ne peut pas comparer');
+  return ok;
+}
+const REF = referenceAvantLot();
 const PAGES = ['NEXUS-App', 'NEXUS-Brief', 'NEXUS-Carburant-Reception', 'NEXUS-Carburants-Pilotage', 'NEXUS-Inventaire', 'NEXUS-Parametres-Station', 'NEXUS-Rapport', 'NEXUS-Releves-Piste'].map(p => p + '-v1.html');
 const AVEC_PDF = ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Rapport-v1.html'];
 const lire = p => fs.readFileSync(path.join(D, p), 'utf8');
@@ -29,10 +41,10 @@ PAGES.forEach(p => {
     });
   });
 
-  t(p + ' : ordre des scripts externes identique à HEAD, plus les deux scripts du lot', () => {
-    const avantHtml = gitOuNull(['show', 'HEAD:' + p]);
+  t(p + ' : ordre des scripts externes identique à la référence d’avant le lot, plus les deux scripts du lot', () => {
+    const avantHtml = gitOuNull(['show', REF + ':' + p]);
     const apres = externes(lire(p)).map(s => s.src);
-    if (avantHtml === null) return;
+    assert.notStrictEqual(avantHtml, null, 'référence absente pour ' + p + ' à ' + REF);
     const avant = externes(avantHtml).map(s => s.src).filter(s => !PDF_LIB.test(s) && s !== 'nexus-pdf-moteur.js');
     const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
