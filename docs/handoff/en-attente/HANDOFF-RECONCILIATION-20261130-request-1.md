@@ -1,4 +1,4 @@
-<!-- en-attente wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/160 -->
+<!-- en-attente wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/28 -->
 # HANDOFF-RECONCILIATION-20261130 : réconciliation du Handoff
 
 Lot ouvert par l'ordre arrêté du gérant relayé par Guardian (#409, commentaire 7280677704, 30/11/2026). Il passe par la file d'attente parce qu'un lot actif existe (DATES-COURTES-LOT5-PREVENTION-PERTES-20261122, request-1 en attente d'arbitrage). `lot_actif` n'est pas forcé.

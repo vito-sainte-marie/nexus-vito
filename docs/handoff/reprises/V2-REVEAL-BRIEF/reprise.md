@@ -7,4 +7,4 @@
 5. **Blocages.** Dépend de #451 (cinquième dans l'ordre arrêté).
 6. **Autorisations requises.** Merge : gérant.
 7. **Prochaine action précise.** Attendre l'atterrissage de #451.
-8. **Commentaires.** #409 : traité jusqu'à 7280677704.
+8. **Commentaires.** #409 : lu jusqu'à 7281193616.

@@ -7,4 +7,4 @@
 5. **Blocages.** Pas de fusion sans GO distinct. Règle de Guardian : pas de nouvelle fusion de #410 sans épreuve verte et contrôle de la page en ligne après déploiement.
 6. **Autorisations requises.** Merge : gérant seul.
 7. **Prochaine action précise.** Attendre la vérification de Guardian ; si elle réclame un correctif, partir de `origin/<branche de #451>`.
-8. **Commentaires.** #409 : traité jusqu'à 7280677704 ; rien de nouveau sur #451.
+8. **Commentaires.** #409 : lu jusqu'à 7281193616 ; rien de nouveau sur #451. Ordre rectifié par Guardian : le banc de fumée passe avant #451.
