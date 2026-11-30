@@ -1,5 +1,5 @@
 'use strict';
-// Lot Reveal V0 : compteur, révélation, tardif, mouvement réduit, plafond, câblage nsk-ready, règles CSS.
+// Lot Reveal V0 : compteur, révélation, section tardive, mouvement réduit, plafond, câblage nsk-ready, règles CSS.
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const lire = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 let ok = 0;
@@ -29,7 +29,7 @@ const compteur = (m, v, dec) => m.el({ 'data-count': String(v), 'data-dec': Stri
 
 t('constantes : 600 / 320 / 2000, départ 90 %, 24 compteurs', () => {
   const { R } = monde();
-  assert.strictEqual(R.D.REVEAL, 600); assert.strictEqual(R.D.TARD, 2000); assert.strictEqual(R.D.DEPART, 0.9); assert.strictEqual(R.D.MAX, 24);
+  assert.strictEqual(R.D.REVEAL, 600); assert.strictEqual(monde().R.D.TARD, undefined); assert.strictEqual(R.D.DEPART, 0.9); assert.strictEqual(R.D.MAX, 24);
 });
 t('format fr-FR : espace insécable des milliers, virgule décimale', () => {
   const { R } = monde();
@@ -73,29 +73,31 @@ t('actualisation : part de l’ancienne valeur, pas de 90 %', () => {
   assert.strictEqual(parseInt(texte(c).replace(/\D/g, ''), 10), 1000);
   m.image(320); assert.strictEqual(parseInt(texte(c).replace(/\D/g, ''), 10), 1100);
 });
-t('tardif : faux avant 2 s, vrai après ; rearmer repart de zéro', () => {
-  const m = monde();
-  assert.strictEqual(m.R.tardif(), false); m.avancer(2001); assert.strictEqual(m.R.tardif(), true);
-  m.R.rearmer(); assert.strictEqual(m.R.tardif(), false);
-});
-t('section tardive : fondu seul, compteur posé sans animation', () => {
+t('section tardive = compteur depuis 90 %, jamais un fondu seul', () => {
   const m = monde(), c = compteur(m, 1000), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [] };
-  m.avancer(2500); m.R.Motion.section(sec);
+  m.avancer(2500); m.R.Motion.section(sec); m.image(m.now());
+  const v = parseInt(texte(c).replace(/\D/g, ''), 10);
+  assert(v >= 900 && v < 1000, 'le compteur part de 90 % : ' + v);
+  for (let i = 0; i < 50; i++) { m.avancer(16); m.image(m.now()); }
   assert.strictEqual(parseInt(texte(c).replace(/\D/g, ''), 10), 1000);
 });
+t('le seuil « arrivé tard » n’existe plus (ni tardif, ni rearmer, ni --m-tard)', () => {
+  const m = monde(); assert.strictEqual(m.R.tardif, undefined); assert.strictEqual(m.R.rearmer, undefined);
+  assert(!/m-tard/.test(lire('nexus-reveal.js')) && !/\b(tardif|rearmer|_mTard|TARD|origine)\b/.test(lire('nexus-reveal.js').replace(/départ tardif/g, '')));
+});
 t('une révélation par section et par affichage', () => {
-  const m = monde(), sec = m.el({}); let n = 0; sec.classList.toggle = () => n++;
-  m.R.Motion.section(sec); m.R.Motion.section(sec); assert.strictEqual(n, 1);
-  sec._mJoue = false; m.R.Motion.section(sec); assert.strictEqual(n, 2);
+  const m = monde(), sec = m.el({}); let n = 0; const q = sec.querySelectorAll; sec.querySelectorAll = (x) => { if (x === '[data-count]') n++; return q(x); };
+  m.R.Motion.section(sec); m.R.Motion.section(sec); assert.strictEqual(n, 2); // prepare + jouer, une seule fois
+  sec._mJoue = false; m.R.Motion.section(sec); assert.strictEqual(n, 4);
 });
 t('câblage : nsk-ready déclenche la révélation de la section', () => {
-  const m = monde(), sec = m.el({}); let n = 0; sec.classList.toggle = () => n++;
-  assert(m.ecouteurs['nsk-ready']); m.ecouteurs['nsk-ready']({ detail: { section: sec } }); assert.strictEqual(n, 1);
+  const m = monde(), sec = m.el({}); let n = 0; const q = sec.querySelectorAll; sec.querySelectorAll = (x) => { if (x === '[data-count]') n++; return q(x); };
+  assert(m.ecouteurs['nsk-ready']); m.ecouteurs['nsk-ready']({ detail: { section: sec } }); assert(n >= 1);
 });
 
 const css = lire('nexus-mouvement.css'), sk = lire('nexus-skeleton.css');
 t('CSS : jetons --m-* attendus', () => {
-  ['--m-d-micro:180ms', '--m-d-reveal:600ms', '--m-tard:2000ms', '--m-lift-btn:1px', '--m-lift-card:2px', '--m-arrow:3px', '--m-press:.98'].forEach(j => assert(css.includes(j), j));
+  ['--m-d-micro:180ms', '--m-d-reveal:600ms', '--m-lift-btn:1px', '--m-lift-card:2px', '--m-arrow:3px', '--m-press:.98'].forEach(j => assert(css.includes(j), j));
 });
 t('CSS : aucun fill-mode both, et pas de rebond ni de halo', () => {
   assert(!/animation[^;}]*\bboth\b/.test(css + sk)); assert(!/cubic-bezier\([^)]*-\d/.test(css));
@@ -103,7 +105,7 @@ t('CSS : aucun fill-mode both, et pas de rebond ni de halo', () => {
 t('CSS : survol seulement sous (hover:hover), mouvement réduit et impression traités', () => {
   assert(/@media \(hover:hover\)/.test(css)); assert(/prefers-reduced-motion:reduce/.test(css)); assert(/@media print/.test(css));
 });
-t('CSS : la section tardive n’anime que le fondu', () => assert(/\.m-tardif \.m-in/.test(css) && /m-fade/.test(css)));
+t('CSS : plus de jeton ni de règle de section tardive', () => assert(!/m-tard/.test(css) && /@keyframes m-fade/.test(css)));
 t('skeleton.css n’importe rien (pas de requête enchaînée) et chaque jeton --m-* y a son repli', () => {
   assert(!/@import/.test(sk)); assert(!/var\(--m-[a-z-]+\)/.test(sk));
 });
@@ -148,13 +150,16 @@ t('barre sans chiffre : même mouvement (90 % → 100 %), sans animation CSS', (
   for (let i = 0; i < 50; i++) { m.avancer(16); m.image(m.now()); }
   assert.strictEqual(proportionBarre(b), 1);
 });
-t('barre et chiffre : mouvement réduit, onglet masqué et section tardive posent les valeurs finales', () => {
+t('barre et chiffre : mouvement réduit, onglet masqué posent les valeurs finales', () => {
   [{ reduit: true }, { cache: true }].forEach(o => {
     const m = monde(o), { c, b } = indicateur(m, 82, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };
     m.R.Motion.section(sec); assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(nombre(c), 82);
   });
   const m = monde(), { c, b } = indicateur(m, 82, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };
-  m.avancer(2500); m.R.Motion.section(sec); assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(nombre(c), 82);
+  m.avancer(2500); m.R.Motion.section(sec); m.image(m.now());
+  assert(proportionBarre(b) < 1 && nombre(c) < 82, 'une section tardive s’anime aussi');
+  for (let i = 0; i < 50; i++) { m.avancer(16); m.image(m.now()); }
+  assert.strictEqual(proportionBarre(b), 1); assert.strictEqual(nombre(c), 82);
 });
 t('actualisation : l’arc passe de l’ancienne à la nouvelle proportion avec le chiffre', () => {
   const m = monde(), { c, b } = indicateur(m, 80, 'x'), sec = m.el({}); sec._q = { '[data-count]': [c], '[data-bar]': [b] };

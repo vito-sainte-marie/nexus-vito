@@ -2,12 +2,12 @@
    Trois outils : Count (compteur), Motion (apparition d'une section, barres), Transition (ancienne valeur vers la nouvelle).
    Déclenché par l'événement nsk-ready de nexus-skeleton.js. Une seule boucle requestAnimationFrame, 24 compteurs au plus,
    opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
-   part de 90 % de la valeur et ne dure jamais plus de 600 ms. Une section arrivée après 2 s apparaît en fondu seul.
+   part de 90 % de la valeur et ne dure jamais plus de 600 ms. Quelle que soit l'heure d'arrivée, compteur, barre et jauge se révèlent toujours.
    Balisage : <span data-count="1234.5" data-dec="1">1 234,5</span> (la valeur officielle est dans data-count, sans unité ; le marqueur doit déjà porter le chiffre formaté
    au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
 (function (root) {
   'use strict';
-  var D = { REVEAL: 600, FADE: 320, MICRO: 180, TARD: 2000, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
+  var D = { REVEAL: 600, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
   var doc = typeof document !== 'undefined' ? document : null;
 
   /* Les durées viennent des jetons --m-* quand la page les porte ; les valeurs ci-dessus ne sont que le repli de test. */
@@ -19,19 +19,13 @@
   }
   function lire() {
     if (!doc) return;
-    D.REVEAL = jeton('--m-d-reveal', D.REVEAL); D.FADE = jeton('--m-d-fade', D.FADE); D.TARD = jeton('--m-tard', D.TARD);
+    D.REVEAL = jeton('--m-d-reveal', D.REVEAL); D.FADE = jeton('--m-d-fade', D.FADE);
     D.STAGGER = jeton('--m-stagger', D.STAGGER); D.STAGGER_MAX = jeton('--m-stagger-max', D.STAGGER_MAX);
   }
 
   function reduit() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function cache() { return !!(doc && doc.hidden); }
   function maintenant() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
-  /* Depuis le début de la navigation : au-delà de --m-tard, on ne compte plus et on n'anime plus de barre. */
-  var origine = 0;
-  function tardif() { return maintenant() - origine > D.TARD; }
-  /* Une page qui recharge ses données sans naviguer (rejeu, nouvelle période) repart de zéro : le délai de 2 s se compte depuis là. */
-  function rearmer() { origine = maintenant(); }
-
   var nf = {};
   function format(v, dec) {
     dec = dec || 0;
@@ -145,7 +139,7 @@
   /* Chaque barre ou jauge se rattache au chiffre de son indicateur : <… data-ind> contient le [data-count] et ses [data-bar].
      Une barre sans chiffre a son propre mouvement, avec la même durée, la même courbe et le même départ à 90 %. */
   function jouer(sec) {
-    var tard = sec._mTard, anime = !tard && !reduit() && !cache();
+    var anime = !reduit() && !cache();
     var fin = (sec._mT0 != null ? sec._mT0 : maintenant()) + D.REVEAL - D.IMAGE;
     var barres = [].slice.call(sec.querySelectorAll('[data-bar]')), pris = [];
     var compteurs = [].slice.call(sec.querySelectorAll('[data-count]'));
@@ -172,12 +166,11 @@
     section: function (sec) {
       if (!sec || sec._mJoue) return; // une fois par affichage
       sec._mJoue = true;
-      sec._mTard = tardif(); sec._mT0 = maintenant();
-      sec.classList.toggle('m-tardif', sec._mTard);
+      sec._mT0 = maintenant();
       // le chiffre officiel est posé tout de suite ; la révélation ne vient qu'une fois la section visible
       [].forEach.call(sec.querySelectorAll('[data-count]'), function (el) { prepare(el); });
       var o = observeur();
-      if (!o || cache() || sec._mTard || reduit()) jouer(sec); else o.observe(sec);
+      if (!o || cache() || reduit()) jouer(sec); else o.observe(sec);
     },
     /* une actualisation ne rejoue pas la révélation : seules les valeurs qui changent bougent */
     actualiser: function (sec, valeurs) {
@@ -194,6 +187,6 @@
   }
   if (doc) { if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init(); }
 
-  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format, tardif: tardif, rearmer: rearmer };
+  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NexusReveal;
 })(typeof window !== 'undefined' ? window : globalThis);

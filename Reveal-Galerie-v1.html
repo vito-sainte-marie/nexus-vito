@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS Reveal, galerie V0</title>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0400">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0400">
 <style>
 /* Jetons Tempo (même vocabulaire que les pages NEXUS) */
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
@@ -166,7 +166,6 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
         <li>Garde le chiffre officiel dans le DOM pour les lecteurs d'écran.</li></ul></div>
       <div class="card"><h3>Ce que Reveal ne fait jamais</h3><ul>
         <li>Compter depuis zéro, rebondir, faire briller.</li>
-        <li>Animer une section arrivée après 2 s autrement que par un fondu.</li>
         <li>Allonger la page complète de plus de 600 ms.</li>
         <li>Bouger un écran de saisie.</li>
         <li>Animer quand le mouvement réduit est demandé, ou à l'impression.</li></ul></div>
@@ -174,9 +173,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   </section>
 </div>
 
-<script src="nexus-skeleton.js?v=20261130-0300"></script>
-<script src="nexus-reveal.js?v=20261130-0300"></script>
-<script src="nexus-mesure-reveal.js?v=20261130-0300"></script>
+<script src="nexus-skeleton.js?v=20261130-0400"></script>
+<script src="nexus-reveal.js?v=20261130-0400"></script>
+<script src="nexus-mesure-reveal.js?v=20261130-0400"></script>
 <script>
 (function () {
   'use strict';
@@ -330,7 +329,6 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     /* instrument remis à zéro : le départ est pris AVANT la reconstruction, sur une instance neuve (structure = première image portant le squelette depuis ce clic) */
     var t0 = performance.now();
     construire();
-    NexusReveal.rearmer();
     mesure = NexusMesure.demarrer({ t0: t0, indicateur: '#k-ca' });
     lancer();
     suivre();
@@ -390,7 +388,6 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('#menu').hidden = true; $('#b-menu').setAttribute('aria-expanded', 'false'); } });
 
   /* ---------- scène 4 : jetons lus dans la feuille chargée ---------- */
-  var JETONS = [['--m-d-micro', 'Micro-interaction'], ['--m-d-press', 'Appui'], ['--m-d-fade', 'Fondu'], ['--m-d-reveal', 'Révélation et compteur'], ['--m-d-bar', 'Barre de rafraîchissement'], ['--m-d-sweep', 'Balayage du squelette'], ['--m-stagger', 'Décalage entre blocs'], ['--m-stagger-max', 'Décalage maximal'], ['--m-tard', 'Seuil « arrivé tard »'], ['--m-lift-btn', 'Montée d’un bouton'], ['--m-lift-card', 'Montée d’une carte'], ['--m-arrow', 'Glissement d’une flèche'], ['--m-press', 'Échelle à l’appui']];
   var cs = getComputedStyle(document.documentElement);
   $('#jetons tbody').innerHTML = JETONS.map(function (j) { return '<tr><td><code>' + j[0] + '</code></td><td>' + (cs.getPropertyValue(j[0]).trim() || '—') + '</td><td>' + j[1] + '</td></tr>'; }).join('');
 

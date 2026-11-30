@@ -13,7 +13,6 @@
   --m-d-sweep:2200ms;
   --m-stagger:60ms;
   --m-stagger-max:360ms;
-  --m-tard:2000ms;
   --m-ease-out:cubic-bezier(.22,1,.36,1);
   --m-ease-std:cubic-bezier(.2,0,0,1);
   --m-ease-bar:cubic-bezier(.5,0,.5,1);
@@ -58,8 +57,6 @@
 /* apparition d'un contenu révélé (nexus-reveal.js) */
 .m-in{animation:m-in max(120ms,calc(var(--m-d-fade) - var(--d,0ms))) var(--m-ease-out) backwards;animation-delay:var(--d,0ms)}
 @keyframes m-in{from{opacity:0;transform:translateY(var(--m-lift-card))}to{opacity:1;transform:none}}
-/* section arrivée tard : fondu seul, ni montée ni compteur */
-.m-tardif .m-in{animation-name:m-fade;animation-duration:var(--m-d-micro)}
 @keyframes m-fade{from{opacity:0}to{opacity:1}}
 
 /* largeur réservée d'un compteur : aucun décalage de mise en page */
@@ -86,7 +83,5 @@
 /* Barres et jauges : leur longueur est écrite par nexus-reveal.js, dans la même boucle que le chiffre (transform seulement). Ici, seulement l'origine. */
 .m-bar{transform-origin:bottom}
 .m-bar-x{transform-origin:left}
-/* section arrivée tard : fondu seul */
-.nsk-sec.m-tardif[data-state=ready] .nsk,.nsk-sec.m-tardif[data-state=ready] .nsk>*{animation-name:m-fade;animation-duration:var(--m-d-micro)}
 @media (prefers-reduced-motion:reduce){.m-bar,.m-bar-x{transform:none!important}}
 @media print{.m-bar,.m-bar-x{transform:none!important}}
