@@ -518,10 +518,14 @@ nexusRequireAuth().then(async employee => {
     const ban = document.getElementById('impBanniere');
     const liberer = () => { ban.hidden = true; ban.classList.remove('imp-att'); ban.removeAttribute('aria-busy'); };
     if (APERCU || typeof nexusClient.rpc !== 'function') { liberer(); return; }
-    const garde = setTimeout(liberer, 5000); // jamais une place vide qui dure
+    // Garde : au bout de 5 s la place est rendue. Une réponse arrivée après n'affiche rien pendant cette visite
+    // (elle s'affichera à la suivante) : sinon la page remonterait puis redescendrait, le double décalage à supprimer.
+    let tardive = false;
+    const garde = setTimeout(() => { tardive = true; liberer(); }, 5000);
     try {
       const { data, error } = await nexusClient.rpc('import_cadence_etat');
       clearTimeout(garde);
+      if (tardive) return;
       if (error || !data || data.evaluable === false || data.etat === 'non_suivi') { liberer(); return; }
       const fr = d => d ? d.split('-').reverse().join('/') : '';
       const v = data.ventes || {}, st = data.stock || {};
