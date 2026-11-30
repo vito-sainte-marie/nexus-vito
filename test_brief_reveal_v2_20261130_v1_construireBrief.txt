@@ -1,0 +1,1160 @@
+  async function construireBrief() {
+    if (DIAG_PERF) {
+      DIAG_FINS.length = 0;
+      performance.mark('brief:debut');
+      ['NexusBriefDonnees', 'NexusRisquesDonnees', 'NexusCarburantDonnees', 'NexusConseillerDonnees'].forEach(n => diagInstrumenter(n, window[n]));
+    }
+    // Garde ajoutée le 11/08/2026 (audit "philosophie/architecture", section
+    // 6.4, demande explicite de Frédéric "durcissement du repli métier
+    // silencieux") : avant tout chargement de données, on vérifie que ce
+    // site a une configuration métier réellement outillée. Si non, Brief
+    // NEXUS ne doit ni deviner un métier par défaut, ni afficher une
+    // synthèse vide qui ressemblerait à "tout va bien" — il s'arrête ici et
+    // remonte un état explicite que renderBrief() affiche en plein écran,
+    // avant même de lancer les ~15 requêtes réseau habituelles (inutiles
+    // tant que la configuration n'est pas résolue).
+    const secteursCheck = NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG);
+    if (secteursCheck.statut !== 'ok') {
+      return { configurationIncomplete: { statut: secteursCheck.statut, typeCommerce: secteursCheck.typeCommerce } };
+    }
+
+    const lignesProduits = await NexusBriefDonnees.chargerProductsLignes(nexusClient, SITE_ACTUEL);
+    const rowsBrut = lignesProduits.sansAppel; // recommandations : sans produits d'appel (MP-C2)
+    // Fuseau du site : fraîcheur de la paire et période « en cours » mesurées dans le jour de la station.
+    const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
+    // Coche "Ventes analysées" (secteur commerce) dès que sa seule et unique
+    // source (rowsBrut) est arrivée — pas de Promise.all à attendre ici, ce
+    // chargeur est résolu avant le reste (22/08/2026, écran de chargement
+    // dynamique). `tickSecteur` est lui-même un no-op si 'commerce' n'est
+    // pas actif pour ce site (Article 5 — jamais une coche métier qui n'a
+    // pas de sens ici).
+    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur('commerce');
+    const { periodeAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
+    // A4-1 : cible de marge lue dans tarif_seuils (une seule lecture, valide seulement).
+    const cibleRes = await NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
+    const naturesBrief = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
+    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });
+    const periodeLabel = periodeAffichage
+      ? `Période analysée : ${new Date(periodeAffichage.debut + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(periodeAffichage.fin + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
+      : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const candidatsProduitsBrut = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
+    const produitsStrategiques = paire ? NexusConseiller.analyserProduitsStrategiques(rowsPaireActuelle, rowsPairePrecedente, { paire, fuseau: FUSEAU_TENDANCE }) : null;
+
+    // Coches "réellement interrogées" (22/08/2026, écran de chargement
+    // dynamique) : Opérations et FDJ agrègent chacun PLUSIEURS chargeurs
+    // (Article 11 — même agrégation que le contrat secteur, jamais un
+    // deuxième découpage) ; la coche n'apparaît qu'une fois TOUTES les
+    // parties de ce secteur résolues, jamais au premier chargeur arrivé —
+    // le libellé affiché ("Contrôles consolidés") promet une consolidation
+    // complète, la coche doit rester fidèle à ce qu'elle affirme (Article 5).
+    function surResolutionSecteur(id, nbParties) {
+      let restantes = nbParties;
+      return (valeur) => {
+        restantes -= 1;
+        if (restantes <= 0 && ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur(id);
+        return valeur;
+      };
+    }
+    const onMargeResolue = surResolutionSecteur('marge', 1);
+    // Opérations : Tempo + Signal(advisor) + Caisse + Stock + Rappels +
+    // alertes Inventaire + contrôles Verify restants — les 7 chargeurs déjà
+    // agrégés dans construireSecteurOperations() (nexus-secteurs-moteur.js).
+    const onOperationsResolue = surResolutionSecteur('operations', 7);
+    const onFdjResolue = surResolutionSecteur('fdj', 2); // candidats FDJ + Coach FDJ
+    const onEquipeResolue = surResolutionSecteur('equipe', 1);
+    // Commande Carburant (24/08/2026, cahier §24-25) ajoute un 2e chargeur
+    // sous le même secteur 'carburants' (même tick d'animation, jamais un
+    // nouvel identifiant de secteur pour un simple signal supplémentaire
+    // du même domaine — voir chargerCandidatCommandeCarburant ci-dessous).
+    const onCarburantsResolue = surResolutionSecteur('carburants', 2);
+
+    // Chargeurs (nexus-brief-donnees.js, refactoring pages monolithiques,
+    // 11/08/2026) — chacun appelé directement avec (nexusClient, SITE_ACTUEL,
+    // ...) plutôt que via un alias local, ce fichier ne gardant plus que
+    // l'orchestration et l'affichage (Data Dictionary v2.40).
+    // B0-perf-6 : la lecture des signaux déjà enregistrés (`nexus_risk_signals`)
+    // et le jour de la station ne dépendent d'aucun chargeur ci-dessous : ils
+    // partent AVANT la grande vague, en parallèle, et ne sont attendus qu'au
+    // moment de l'assemblage. Avant ce lot, ils n'étaient lancés qu'après le
+    // Promise.all des 16 chargeurs (donc après la lecture carburant en
+    // 3 vagues), ce qui retenait le premier rendu de ~3 s (mesure Production
+    // du 27/11 : départ à 11,3 s pour une grande vague finie vers 8 s).
+    const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' });
+    const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
+    signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
+    jourStationPromise.catch(() => {});
+    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, domaineEquipe, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
+      NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut).then(onMargeResolue),
+      NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL).then(onFdjResolue),
+      NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL).then(onFdjResolue),
+      NexusBriefDonnees.chargerDomaineEquipe(nexusClient, SITE_ACTUEL).then(onEquipeResolue),
+      NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      // Sprint "Cockpit — enrichir Opérations" (29/08/2026, doctrine NEXUS
+      // Inventaire V2) : sous-compte des alertes inventaire CRITIQUES,
+      // additif à alertesInvOuvertes ci-dessus (jamais un remplacement,
+      // Article 11) — Frédéric a explicitement choisi de garder Inventaire
+      // fondu dans Opérations plutôt qu'un secteur à part (décision
+      // architecturale antérieure de l'audit du 12/08/2026, confirmée).
+      NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerControlesVerifyRestants(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_ACTUEL),
+      // chargerCarburantsBriefAvecFallback (22/08/2026, fallback temporel
+      // "dernier état fiable" — voir NEXUS-Data-Dictionary-v2.md v2.214/
+      // v2.215) : remplace l'appel direct à chargerCarburantsBrief() par une
+      // version qui, si aujourd'hui n'est pas encore complet (jaugeage/
+      // ventes pas encore captés), affiche le dernier jour fiable plutôt
+      // qu'un score dégradé artificiellement par une donnée simplement pas
+      // encore fraîche.
+      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION).then(onCarburantsResolue),
+      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
+      // Notification Commande Carburant (24/08/2026, cahier §24-25) —
+      // réutilise l'évaluation déjà construite par NexusCarburantCommandeDonnees
+      // (Article 11, voir chargerCandidatCommandeCarburant) ; jamais plus
+      // d'1 candidat retourné (plafond "2 notifications max" du cahier
+      // trivialement respecté, ce moteur ne contribuant jamais qu'à lui
+      // seul dans le tri fusionné ci-dessous).
+      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION).then(onCarburantsResolue),
+    ]);
+    // Fin de l'interrogation réelle des moteurs — bascule sur la séquence de
+    // pacing pour la phase de synthèse elle-même (voir demarrerAnimationChargement).
+    if (DIAG_PERF) { performance.mark('brief:dernieres-reponses'); diagRapport('Promise.all des chargeurs'); }
+    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.demarrerSequenceFinale();
+    const candidatsFdj = candidatsFdjObj.candidats;
+    const fdjResume = candidatsFdjObj.resume;
+
+    // Moteur de risques (pilote Marge+Caisse, 12/08/2026) — qualifie et
+    // enregistre les observations du jour, puis ne garde pour l'affichage
+    // que les signaux ayant dépassé le simple constat isolé (niveau
+    // non-anomalie) : NEXUS observe silencieusement en base à chaque
+    // ouverture de Brief, mais ne "parle" de risque au dirigeant qu'une
+    // fois le niveau justifié — philosophie explicite de Frédéric. Vit
+    // dans NexusRisquesDonnees (pas ici) pour rester appelable à
+    // l'identique depuis Cockpit/Rapport/secteurs (Article 11).
+    // B0-perf-3 : la qualification ÉCRIT (upsert dans nexus_risk_signals,
+    // idempotent sur la clé site_id,cle_signal) : elle ne doit plus
+    // bloquer le premier rendu. Le Brief s'assemble d'abord à partir des
+    // signaux déjà enregistrés (une seule lecture), pendant que la
+    // qualification du jour s'exécute en parallèle ; si elle change
+    // quelque chose de visible, `brief.requalification` livre le Brief
+    // réassemblé (mêmes valeurs qu'avant ce lot, simplement un peu plus
+    // tard).
+    const qualificationPromise = NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {
+      rowsBrut, periodeAffichage, categoriesEnEcart: margePlusResultat ? margePlusResultat.categoriesEnEcart : [],
+      agregationCaisseParQuart,
+    });
+    qualificationPromise.catch(() => {});   // l'échec est traité plus bas, jamais en rejet non géré
+    const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
+
+    // Domaine Équipe (Cadrage risques Phase 6, tâche #235, 18/08/2026) —
+    // volontairement une 2e écriture SÉPARÉE, fire-and-forget (jamais
+    // `await`, jamais mêlée à l'appel ci-dessus) : contrairement à
+    // Marge/Caisse, aucune section affichée CE tour-ci par Brief ne dépend
+    // de son résultat (la carte secteur Équipe lit `domaineEquipe`
+    // directement, pas les signaux persistés) — bloquer le rendu principal
+    // sur 2 requêtes supplémentaires (ponctualité par collaborateur,
+    // site-filtrée, distincte du `chargerDomaineEquipe` ci-dessus qui ne
+    // filtre pas par site) n'apporterait rien à l'utilisateur aujourd'hui,
+    // seulement demain à Cockpit/Rapport une fois le signal accumulé — même
+    // discipline que `qualifierRisquesCarburantEnArrierePlan` (Carburants
+    // Pilotage, Phase 5). Un échec ici (réseau, table absente) ne doit
+    // JAMAIS empêcher Brief de s'afficher.
+    NexusRisquesDonnees.chargerPonctualiteCollaborateursAQualifier(nexusClient, SITE_ACTUEL)
+      .then(ponctualiteCollaborateurs => NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, { ponctualiteCollaborateurs }))
+      .catch(e => console.error('Qualification risques Équipe (arrière-plan, sans impact sur Brief) :', e));
+    // Tri par urgence d'abord, gravité ensuite (12/08/2026, cadrage §9 :
+    // "Brief doit montrer en priorité l'urgence, tout en conservant la
+    // gravité. Une exposition immédiate peut être plus importante
+    // aujourd'hui qu'un risque avéré de moyen terme.") — jamais un tri par
+    // gravité seule comme avant ce lot, qui aurait pu masquer une
+    // exposition urgente derrière un risque avéré déjà installé depuis des
+    // mois. Plafond ramené de 4 à 3 (critère d'acceptation explicite du
+    // cadrage : "Brief affiche au maximum 3 risques/expositions
+    // significatifs."). `chargerSignauxSite` (nexus-risques-donnees.js)
+    // trie déjà par gravité pour ses autres appelants (Cockpit) — ce
+    // re-tri est local à Brief, pas une modification de la fonction
+    // partagée (même discipline que P0.2 : Brief-only quand la granularité
+    // d'affichage diffère d'un autre écran).
+    const assemblerBrief = (signauxRisqueBruts) => {
+    const RANG_URG = NexusRisques.RANG_URGENCE;
+    const RANG_NIV = NexusRisques.RANG_NIVEAU;
+    const signauxRisque = signauxRisqueBruts
+      .filter(s => s.niveau !== 'anomalie')
+      .slice()
+      .sort((a, b) => {
+        const diffUrg = (RANG_URG[b.urgence] || 0) - (RANG_URG[a.urgence] || 0);
+        if (diffUrg !== 0) return diffUrg;
+        return (RANG_NIV[b.niveau] || 0) - (RANG_NIV[a.niveau] || 0);
+      })
+      .slice(0, 3);
+
+    // Signaux qualifiés par domaine, filtrés UNE SEULE FOIS (12/08/2026,
+    // regroupé à l'occasion du lot P1 — jusqu'ici la même paire de filtres
+    // `domaine === 'marge'/'caisse' && niveau !== 'anomalie'` était répétée
+    // à 3 endroits indépendants : phrasesRisqueMarge/Caisse, les deux Sets
+    // de dédoublonnage P0.3, et maintenant l'agrégateur "Ce qui freine"
+    // P1.1 — Article 11, une seule source plutôt que 3 copies qui
+    // auraient pu diverger). SANS le plafond d'affichage à 3
+    // (`signauxRisque` ci-dessus, réservé à la section "Risques &
+    // expositions") : Freins/Lecture du directeur/dédoublonnage doivent
+    // refléter l'image complète des signaux confirmés, jamais seulement le
+    // sous-ensemble montré dans cette section.
+    const signauxRisqueMargeQualifies = signauxRisqueBruts
+      .filter(s => s.domaine === 'marge' && s.niveau !== 'anomalie')
+      .map(s => ({ categorie: (s.cle_signal || '').replace('marge:categorie:', ''), niveau: s.niveau,
+        impact_mesure_eur: s.impact_mesure_eur, recurrence_count: s.recurrence_count, premiere_detection_le: s.premiere_detection_le }));
+    const signauxRisqueCaisseQualifies = signauxRisqueBruts
+      .filter(s => s.domaine === 'caisse' && s.niveau !== 'anomalie')
+      .map(s => ({ quart: (s.cle_signal || '').replace('caisse:quart:', ''), niveau: s.niveau }));
+
+    // Phrase courte, cohérente avec le style des autres entrées de
+    // risques[] (constat factuel, sans rappeler le domaine déjà porté par
+    // le secteur qui les affiche) — consommées par construireFreins()/
+    // construireLectureDirecteur() (Opérations) pour `risques[]`. Pour
+    // Marge, `risques[]` reste alimenté à l'identique (contrat Annexe A
+    // inchangé) ; le `frein` affiché, lui, passe désormais par
+    // NexusSecteursMoteur.construireSyntheseFreinMarge() ci-dessous (P1.1),
+    // qui reçoit signauxRisqueMargeQualifies directement plutôt que des
+    // phrases déjà formatées, pour pouvoir agréger (compter les catégories,
+    // en nommer jusqu'à 3) au lieu de tout concaténer.
+    const phrasesRisqueMarge = signauxRisqueMargeQualifies
+      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — ${s.categorie}.`);
+    const phrasesRisqueCaisse = signauxRisqueCaisseQualifies
+      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — Quart ${s.quart}.`);
+
+    // Déduplication Décisions/Signaux opérationnels vs Risques (12/08/2026,
+    // audit stratégique Brief NEXUS, P0 "dédupliquer les signaux") : la
+    // capture de l'audit montre le même sujet apparaissant à la fois dans
+    // « À surveiller » (désormais « Signaux opérationnels ») et dans «
+    // Risques — À surveiller » (désormais « Risques & expositions »).
+    // Cause identifiée : `candidatMargeListe` (Marge+, comparaison de
+    // pairs sur la période en cours) et `candidatsCaisseObj` (écarts
+    // caisse encore à traiter, `v_caisse_ecart_a_traiter`) alimentent
+    // Décisions/Watchlist SANS tenir compte du fait qu'une même
+    // catégorie/un même quart peut AUSSI être déjà qualifié par
+    // NexusRisques — et c'est même garanti pour la marge, puisque
+    // `categoriesEnEcart` (ci-dessus) alimente déjà le moteur de risques
+    // avec les catégories que Marge+ a repérées. Règle imposée par
+    // l'audit : « Si un signal opérationnel devient un risque qualifié, il
+    // disparaît de la rubrique secondaire et reste uniquement dans
+    // Risques. » Déduplication par identifiant de fait source (catégorie
+    // pour la marge, quart pour la caisse) — jamais par simple libellé
+    // texte, qui pourrait diverger entre les deux formulations.
+    const risqueMargeCategoriesQualifiees = new Set(signauxRisqueMargeQualifies.map(s => s.categorie));
+    const risqueCaisseQuartsQualifies = new Set(signauxRisqueCaisseQualifies.map(s => s.quart));
+
+    // Succès à féliciter — extrait le 11/08/2026 (Article 11) dans
+    // NexusConseiller.analyserEvolutionsPaire(), source unique désormais
+    // partagée avec NEXUS-Cockpit-v2.html (MEILLEUR_SUCCES).
+    const meilleurSucces = paire ? NexusConseiller.analyserEvolutionsPaire(rowsPaireActuelle, rowsPairePrecedente, { paire, fuseau: FUSEAU_TENDANCE }).meilleurSucces : null;
+
+    const nbCritiquesCaisse = candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length;
+    const risqueStockTotal = candidatsStock.reduce((s, c) => s + (c.impact_eur || 0), 0);
+
+    // Secteurs (Brief V3, 11/08/2026, audit stratégique Brief/Rapport de
+    // Direction) : remplace la Boussole à 5 axes de granularité hétérogène
+    // (Commerce/Marge/Opérations/Équipe + Risques dérivé) par les 6 secteurs
+    // dirigeant recommandés par l'audit (Bloc B, section 4). Le contrat de
+    // chaque secteur (statut/évolution/force/frein/décision liée) est
+    // assemblé par NexusSecteursMoteur — jamais un second calcul ici
+    // (Article 11) : ce fichier ne fait que passer les valeurs déjà connues
+    // (facteurs, margePlusResultat, constatTempo, domaineEquipe, carburants,
+    // fdjResume) au moteur partagé. La liste de secteurs ACTIFS vient de
+    // NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG) — pour
+    // Vito comme pour tout site station-service aujourd'hui : les 6 secteurs
+    // historiques, dans le même ordre. L'ancien axe "Risques" (dérivé, non
+    // structurant au sens de l'audit) est retiré en tant qu'axe autonome ;
+    // ses composantes (écarts de caisse critiques, alertes inventaire,
+    // risque stock) vivent maintenant dans le secteur Opérations (risks[],
+    // transversal — exactement la définition donnée par l'audit section 11).
+    // secteursCheck.statut === 'ok' est garanti ici (vérifié en tête de
+    // fonction, avant tout chargement) — on réutilise le même résultat
+    // plutôt que de rappeler secteursActifsSite() une seconde fois.
+    const secteurs = NexusSecteursMoteur.construireSecteurs(secteursCheck.secteurs, {
+      jourStation, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
+      nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal,
+      domaineEquipe, seuilMinPointages: SEUIL_MIN_POINTAGES_EQUIPE,
+      phrasesRisqueMarge, phrasesRisqueCaisse, signauxRisqueMargeQualifies,
+      // siteId (23/08/2026, v2.223, contrat commun de sortie des moteurs,
+      // audit §4) : transmis pour que `secteur.contrat.site_id` soit
+      // renseigné — champ purement additif, aucun écran existant ne le lit
+      // encore.
+      siteId: SITE_ACTUEL,
+    });
+    // AXES : alias historique conservé pour renderBoussole()/le PDF, qui
+    // lisent `a.nom` (convention Brief) là où le contrat secteur partagé
+    // utilise `label` (convention Annexe A de l'audit, partagée avec
+    // NEXUS-Rapport-v1.html) — un seul mapping, jamais deux champs tenus
+    // manuellement en parallèle.
+    const AXES = secteurs.map(s => ({ ...s, nom: s.label }));
+
+    // Indice Boussole explicable (demande de Frédéric, 02/08/2026 soir ;
+    // renommé "Indice NEXUS" → "Indice Boussole" le 10/08/2026) : sur cet
+    // écran, l'indice N'EST PAS le même calcul que l'Indice Marge de
+    // l'accueil/Radar du Manager (nexus-indice.js, marge+évolution CA
+    // uniquement) — il est la moyenne des secteurs réellement mesurés
+    // aujourd'hui, chacun recentré à 50 (neutre), pour pouvoir se
+    // décomposer honnêtement secteur par secteur. Un secteur non mesuré est
+    // exclu de la moyenne, jamais compté comme 50 par défaut (Article 5).
+    //
+    // Filtre corrigé le 12/08/2026 (audit stratégique Brief NEXUS, P0
+    // "sécuriser l'Indice Boussole") : filtrait auparavant sur
+    // `a.valeur != null`, un champ que certains secteurs (Carburants,
+    // Équipe) pouvaient remplir avec un score réel MÊME quand leur propre
+    // `confiance` disait "INSUFFISANT" à l'utilisateur — un secteur pouvait
+    // donc afficher "Données insuffisantes" tout en tirant l'Indice vers le
+    // bas silencieusement. Corrigé à la source dans nexus-secteurs-moteur.js
+    // (invariant désormais imposé : confiance === 'RÉEL' ⟺ valeur !== null
+    // pour les 6 secteurs), et le filtre ici lit maintenant `confiance`
+    // directement — la même donnée que le badge "X/6 mesurés" affiché à
+    // l'écran (renderBoussole), pour ne plus jamais avoir deux comptages
+    // différents du nombre de secteurs mesurés sur le même écran.
+    const axesMesures = AXES.filter(a => a.confiance === 'RÉEL');
+    const scoreGlobal = axesMesures.length ? Math.round(axesMesures.reduce((s, a) => s + a.valeur, 0) / axesMesures.length) : null;
+    // `couverture` (13/08/2026, reformulation Performance/Maîtrise — voir
+    // nexus-boussole-moteur.js) : distingue, PARMI les secteurs mesurés,
+    // ceux où les deux dimensions (Performance ET Maîtrise) sont connues
+    // ("complet") de ceux où l'une des deux manque aujourd'hui
+    // ("partiel" — ex. Carburants sans jaugeage du jour, Marge sans
+    // comparaison Marge+ disponible). Remplace le seul badge "X/6 mesurés"
+    // (v2.52-v2.55), qui ne distinguait pas ces deux cas.
+    const nbComplets = axesMesures.filter(a => a.couverture === 'complete').length;
+    const nbPartiels = axesMesures.filter(a => a.couverture === 'partielle').length;
+    const indiceExplication = {
+      periodeLabel, nbMesures: axesMesures.length, totalAxes: AXES.length, nbComplets, nbPartiels,
+      // Décision du gérant (27/11/2026) : l'Équipe n'est pas notée (pointage
+      // en cours de fiabilisation) ; l'Indice dit qu'il est calculé sans elle.
+      sansEquipe: AXES.some(a => a.nom === 'Équipe' && a.confiance !== 'RÉEL'),
+      // `deltas` (13/08/2026) : affiche désormais le score BRUT /100 de
+      // chaque secteur, plus le delta ±50 par rapport au neutre — retour
+      // d'usage direct de Frédéric : *"74/100 est beaucoup plus
+      // compréhensible que +24 par rapport à 50."* Le delta reste calculé
+      // (utile en interne pour le radar SVG), simplement plus mis en avant
+      // dans ce texte.
+      deltas: AXES.map(a => ({ nom: a.nom, icone: a.icone, mesure: a.valeur != null, valeur: a.valeur, delta: a.valeur != null ? a.valeur - 50 : null })),
+    };
+
+    // Forces (Bloc D de l'audit, "deux ou trois forces maximum") — fusionne
+    // les succès produits déjà détectés (spécifiques, ex. "Coca-Cola 2L en
+    // forte progression") avec les forces au niveau secteur assemblées par
+    // NexusSecteursMoteur (ex. "CA FDJ en forte progression") : les
+    // premières restent prioritaires (plus précises, niveau dirigeant), les
+    // secondes complètent jusqu'à 3 seulement si nécessaire.
+    //
+    // Matérialité (12/08/2026, audit stratégique Brief NEXUS, P0 "filtrer
+    // la granularité dirigeant") : `meilleurSucces` (NexusConseiller.
+    // analyserEvolutionsPaire) et `margeEnProgression` (NexusConseiller.
+    // analyserProduitsStrategiques) ne portent AUCUN seuil de matérialité —
+    // `meilleurSucces` ne demande qu'un CA précédent >= 50 €, et
+    // `margeEnProgression` trie uniquement par pourcentage d'évolution de
+    // marge, sans plancher en euros. Un article passé de 55 € à 700 € de CA
+    // ressort donc comme "+1200 %", exactement l'exemple cité par l'audit
+    // ("un +1200 % peut provenir d'une base faible et n'est pas
+    // automatiquement une information de direction"). Ces deux fonctions
+    // restent inchangées dans nexus-conseiller.js (Article 11 : Cockpit les
+    // consomme aussi, à raison, pour son propre usage SKU — voir
+    // NEXUS-Cockpit-v2.html) ; le filtre de matérialité est donc appliqué
+    // ICI, uniquement pour Brief, en réutilisant le seuil déjà établi par
+    // NexusSecteursMoteur.estDecisionStrategique() plutôt que d'inventer un
+    // 2e seuil — même principe, même ordre de grandeur, un seul chiffre à
+    // faire évoluer avec l'usage réel.
+    //
+    // Matérialité relative (12/08/2026, cadrage §4/§15, lot P2.1) : "Seuils
+    // adaptatifs selon la taille du site et l'importance du secteur." Le
+    // seuil fixe (500 €) ne s'adaptait pas à la taille du site — vérifié en
+    // base : sur le site pilote, 500 € représente 0,44 à 0,76 % du CA total
+    // de la période selon la fenêtre (2 à 3 semaines), un même montant
+    // deviendrait dérisoire sur un site bien plus grand ou écrasant sur un
+    // site bien plus petit. `caTotalPeriode` réutilise `rowsBrut`/
+    // `periodeAffichage`, déjà en mémoire (aucune nouvelle lecture
+    // Supabase) — calculé UNE SEULE FOIS ici, appliqué à la fois aux Forces
+    // (ci-dessous) ET aux Décisions/Watchlist (candidatsProduitsNormalises/
+    // candidatMargeListe, plus bas) : un seul seuil de matérialité pour tout
+    // Brief, jamais deux barres différentes dans le même écran.
+    const caTotalPeriode = periodeAffichage
+      ? rowsBrut.filter(r => r.periode_debut === periodeAffichage.debut).reduce((s, r) => s + (Number(r.ca) || 0), 0)
+      : null;
+    const seuilImpactAdaptatif = NexusSecteursMoteur.calculerSeuilImpactAdaptatif(caTotalPeriode);
+    const SEUIL_FORCE_PRODUIT_EUR = seuilImpactAdaptatif;
+    const forces = [];
+    if (meilleurSucces && meilleurSucces.gain >= SEUIL_FORCE_PRODUIT_EUR) {
+      forces.push({ icone: '📈', titre: `${meilleurSucces.article} en forte progression`, detail: `+${(meilleurSucces.evolution * 100).toFixed(0)} % sur la période, soit environ ${Math.round(meilleurSucces.gain).toLocaleString('fr-FR')} € de gain.`, cible: 'NEXUS-Produits-v1.html' });
+    }
+    if (produitsStrategiques && produitsStrategiques.margeEnProgression.length) {
+      const m = produitsStrategiques.margeEnProgression.find(p => p.marge >= SEUIL_FORCE_PRODUIT_EUR);
+      if (m) forces.push({ icone: '💰', titre: `Marge en progression sur ${m.article}`, detail: `Marge en hausse de ${(m.evolutionMarge * 100).toFixed(0)} % sur la période (${Math.round(m.marge).toLocaleString('fr-FR')} € de marge sur la période).`, cible: 'NEXUS-Scanner-v1.html' });
+    }
+    secteurs.forEach(s => { if (forces.length < 3 && s.force) forces.push({ icone: s.icone, titre: s.force.titre, detail: s.force.detail, cible: s.force.cible }); });
+
+    // Moteur de priorité cross-moteurs — les 6 moteurs disponibles dans
+    // NEXUS aujourd'hui, fusionnés par NexusConseiller.fusionnerEtSelectionner
+    // (rang partagé, jamais un simple tri par euros). n=6 : les 3 premiers
+    // deviennent les décisions, les 3 suivants la liste de vigilance — un
+    // seul et même classement pour les deux, pas deux logiques distinctes.
+    // Granularité stratégique (Bloc G de l'audit, demande confirmée de
+    // Frédéric) : "une référence produit ne remonte au Brief que si elle
+    // est structurante." Filtre appliqué AVANT normalisation — c'est là que
+    // `contribution`/`impact_eur` sont encore présents sur le candidat brut
+    // (normaliserProduit()/normaliserMarge() ne les recopient pas tous) —
+    // voir NexusSecteursMoteur.estDecisionStrategique. Ce filtre est une
+    // politique d'affichage propre à Brief NEXUS : le Cockpit et
+    // NEXUS-Produits-v1.html continuent de voir CHAQUE décision, y compris
+    // au niveau SKU — nexus-conseiller.js lui-même n'est pas modifié.
+    const candidatsProduitsNormalises = candidatsProduitsBrut
+      .filter(c => !VALIDEES_SITE.has(c.candidate_id) && NexusSecteursMoteur.estDecisionStrategique(c, seuilImpactAdaptatif))
+      .map(NexusConseiller.normaliserProduit);
+    // `!risqueMargeCategoriesQualifiees.has(...)` (12/08/2026, dédoublonnage
+    // P0) : si NexusRisques a déjà qualifié cette catégorie (signal_faible+,
+    // comparaison à sa propre référence historique), elle reste UNIQUEMENT
+    // dans "Risques — À surveiller" — jamais recopiée en Décision/Watchlist
+    // pour le même fait.
+    const candidatMargeListe = margePlusResultat && margePlusResultat.candidatTop
+      && !VALIDEES_SITE.has(margePlusResultat.candidatTop.candidate_id)
+      && NexusSecteursMoteur.estDecisionStrategique(margePlusResultat.candidatTop, seuilImpactAdaptatif)
+      && !risqueMargeCategoriesQualifiees.has(margePlusResultat.candidatTop.categorie)
+      ? [NexusConseiller.normaliserMarge(margePlusResultat.candidatTop)] : [];
+    // Tempo explique, il ne décide pas (arbitrage Frédéric 10/11, G8) : le constat
+    // n'entre ni dans les décisions ni dans la vigilance du Brief.
+    // Même règle pour la caisse (12/08/2026, dédoublonnage P0) : un quart
+    // déjà qualifié par NexusRisques (`caisse:quart:${quart}`, comparaison à
+    // sa propre référence sur fenêtre glissante) ne doit plus apparaître en
+    // Décision/Watchlist via `v_caisse_ecart_a_traiter` — seuls les écarts
+    // encore à traiter sur un quart NON déjà qualifié restent dans cette
+    // liste secondaire. Filtré sur `.raw` (avant normalisation, où `.quart`
+    // est encore présent tel quel) puis renormalisé à l'identique.
+    const candidatsCaisseNormalisesDedupliques = candidatsCaisseObj.raw
+      .filter(c => !risqueCaisseQuartsQualifies.has(String(c.quart)))
+      .map(NexusConseiller.normaliserCaissePersonne);
+    // Règle non négociable pour ce Brief (demande de Frédéric, 02/08/2026
+    // soir) : "si NEXUS ne peut pas expliquer précisément pourquoi une
+    // information mérite l'attention du dirigeant, elle ne doit pas
+    // apparaître." normaliserAdvisor() produit une décision volontairement
+    // générique ("Vérifiez ce point dans l'écran concerné") car
+    // advisor_messages est un texte libre sans geste concret associé —
+    // Brief NEXUS écarte donc tout signal dont le texte réel (message_text)
+    // est absent ou trop court pour être précis, plutôt que d'afficher une
+    // ligne vague. Les signaux retenus sont ensuite reformulés à partir de
+    // leur texte réel dans enrichirDecision() (jamais le gabarit générique).
+    const candidatsAdvisorListe = messagesAdvisor
+      .filter(m => m.message_text && m.message_text.trim().length >= 12)
+      .map(NexusConseiller.normaliserAdvisor);
+    // Signaux "decisions" pour le registre de moteurs (13/08/2026,
+    // NexusMoteursRegistre — cadrage "moteurs dynamiques") : un simple
+    // booléen par clé `decisionKey` du registre, dérivé des candidats déjà
+    // calculés ci-dessus, aucun second calcul (Article 11). Remplace
+    // l'ancien `nbMoteursActifs` (comptage brut, dénominateur "/7" fixe
+    // codé plus bas) par une liste NOMMÉE de moteurs, réutilisable pour le
+    // pied de page ET la mention de fiabilité.
+    const signauxDecisionsMoteurs = {
+      produits: candidatsProduitsNormalises.length > 0, marge: candidatMargeListe.length > 0,
+      advisor: candidatsAdvisorListe.length > 0,
+      caisse: candidatsCaisseNormalisesDedupliques.length > 0, stock: candidatsStock.length > 0,
+      rappel: candidatsRappels.length > 0, fdj: candidatsFdj.length > 0, coach: candidatsCoach.length > 0,
+      commande_carburant: candidatsCommandeCarburant.length > 0,
+    };
+    // Signaux "axes" pour le registre de moteurs — un booléen par secteur du
+    // contrat commun (`confiance === 'RÉEL'`), pour les moteurs sans
+    // decisionKey propre (Contrôles/Équipe/Carburants). `AXES` est déjà
+    // construit plus haut (secteurs.map, avant les candidats de décision).
+    const signauxAxesMoteurs = Object.fromEntries(AXES.map(a => [a.id, a.confiance === 'RÉEL']));
+    // Registre de moteurs (cadrage "moteurs dynamiques", 13/08/2026) : plus
+    // aucun nom de moteur écrit en dur — actifs = filtrés par les secteurs
+    // réellement actifs de CE site (`secteursCheck.secteurs`, déjà résolu
+    // plus haut), contributeurs = filtrés par les signaux `decisions`/`axes`
+    // ci-dessus.
+    const moteursActifsListe = NexusMoteursRegistre.moteursActifsPourSite(secteursCheck.secteurs.map(s => s.id));
+    const moteursContributeursListe = NexusMoteursRegistre.moteursContributeurs(
+      { decisions: signauxDecisionsMoteurs, axes: signauxAxesMoteurs }, moteursActifsListe
+    );
+    const mentionFiabiliteMoteurs = NexusMoteursRegistre.construireMentionFiabilite(moteursContributeursListe, moteursActifsListe);
+    const texteAgregationMoteurs = NexusMoteursRegistre.construireTexteAgregation(moteursContributeursListe);
+
+    const fusion = NexusConseiller.fusionnerEtSelectionner(
+      [candidatsProduitsNormalises, candidatMargeListe, candidatsAdvisorListe, candidatsCaisseNormalisesDedupliques, candidatsStock, candidatsRappels, candidatsFdj, candidatsCoach, candidatsCommandeCarburant],
+      { site: SITE_ACTUEL, n: 6, jour: jourStation }
+    );
+    const decisions = fusion.slice(0, 3);
+    const watchlist = fusion.slice(3, 6);
+
+    function quandAgir(rang) {
+      if (rang <= 0) return "Aujourd'hui";
+      if (rang === 1) return "Dans les 48 heures";
+      if (rang === 2) return "Cette semaine";
+      return "Dès que possible";
+    }
+    function niveauConfiance(p) { return (p.validable && !p.limites) ? 'Élevé' : 'Moyen'; }
+    // Décision précise (demande de Frédéric, 02/08/2026 soir) : "chaque
+    // décision doit obligatoirement contenir le sujet précis, l'action, la
+    // raison, le module source." Les moteurs Caisse/Stock/Rappel écrivent
+    // déjà l'action ET la raison dans un seul champ décision (ex : "Allez
+    // voir Dylan : un écart de 40 € reste non justifié...") — utilisés tels
+    // quels. Le moteur Advisor est réécrit ici à partir du texte réel du
+    // signal (jamais le gabarit générique). Produits et Tempo séparent
+    // action et raison dans deux champs (decision/pourquoi) — cette
+    // fonction les recompose en une seule phrase "action — raison" pour le
+    // titre de la carte, sur le modèle exact donné par Frédéric ("Contrôlez
+    // le prix d'achat du Coca-Cola 2 L dans Produits : sa marge est
+    // inférieure de 11,6 points...").
+    function texteActionPrecis(p) {
+      if (p.moteur === 'advisor') return `Vérifiez : ${p.pourquoi}`;
+      return p.decision;
+    }
+    function teaserPrecis(p, action) {
+      if (p.moteur === 'produits' || p.moteur === 'tempo') {
+        const phrases = (p.pourquoi || '').split('. ').map(s => s.trim()).filter(Boolean);
+        const raison = phrases[phrases.length - 1] ? phrases[phrases.length - 1].replace(/\.$/, '') : null;
+        return raison ? `${action.replace(/\.$/, '')} — ${raison.charAt(0).toLowerCase()}${raison.slice(1)}.` : action;
+      }
+      return action; // caisse/stock/rappel/advisor : la raison est déjà dans l'action
+    }
+    function enrichirDecision(p) {
+      const action = texteActionPrecis(p);
+      return {
+        ...p,
+        ceQueJObserve: p.pourquoi,
+        pourquoiCelaCompte: p.impactAttendu,
+        ceQuiSembleLExpliquer: `Détecté par le moteur ${NexusMoteursRegistre.nomPublic(p.moteur) || p.moteur} à partir de ${MOTEUR_SOURCE[p.moteur] || 'données réelles'}.`,
+        ceQuiManquePourConfirmer: p.limites || "Aucune réserve identifiée — signal directement mesuré.",
+        ceQueJeRecommande: action,
+        teaser: teaserPrecis(p, action),
+        quandAgir: quandAgir(p.rang),
+        niveauDeConfiance: niveauConfiance(p),
+      };
+    }
+
+    const gain = decisions.filter(p => NexusEtatsConseiller.gain(p.etat)).reduce((s, p) => s + (p.impact_eur || 0), 0);
+    const risque = decisions.filter(p => !NexusEtatsConseiller.gain(p.etat)).reduce((s, p) => s + (p.impact_eur || 0), 0);
+
+    const decisionsEnrichies = decisions.map(enrichirDecision);
+    // La liste de vigilance passe par le même filtre de précision que les
+    // décisions (texteActionPrecis) — même règle non négociable, qu'un
+    // signal advisor apparaisse en position 1 ou en position 5.
+    const watchlistPrecise = watchlist.map(p => ({ ...p, action: texteActionPrecis(p) }));
+
+    // Blocs A/C/E/F de la structure Brief V3 (audit, section 4) — construits
+    // par NexusSecteursMoteur à partir des secteurs déjà assemblés, jamais
+    // un second calcul ici. Bloc A (verdict) — 13/08/2026, correctif
+    // "rupture de niveau" (retour d'usage direct) : ne reçoit plus la
+    // première décision brute (qui pouvait être un SKU individuel comme
+    // "Vin chavron") — sa "Priorité :" est maintenant dérivée uniquement
+    // des secteurs en difficulté/à surveiller (voir
+    // NexusSecteursMoteur.construirePrioriteDirection), donc toujours au
+    // niveau entreprise. La décision SKU d'origine reste visible, inchangée,
+    // dans la carte "Décisions recommandées" juste en dessous.
+    const verdict = NexusSecteursMoteur.construireVerdictDirection(AXES);
+    const ceQuiAChange = NexusSecteursMoteur.construireCeQuiAChange(AXES);
+    const freins = NexusSecteursMoteur.construireFreins(AXES);
+    const lectureDirecteur = NexusSecteursMoteur.construireLectureDirecteur(AXES);
+
+    return {
+      periodeAffichage, periodeLabel, scoreGlobal, indiceExplication, axes: AXES,
+      synthese: verdict, ceQuiAChange, freins, lectureDirecteur,
+      forces: forces.slice(0, 3),
+      decisions: decisionsEnrichies, watchlist: watchlistPrecise,
+      risquesQualifies: signauxRisque.map(s => ({
+        niveau: s.niveau, niveauLabel: NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau,
+        urgence: s.urgence, urgenceLabel: NexusRisques.LABEL_URGENCE[s.urgence] || s.urgence,
+        domaine: s.domaine, secteur: s.secteur,
+        phrase: NexusRisques.genererPhraseContexte({
+          // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ce ternaire
+          // était binaire marge/caisse en dur — cassé silencieusement dès
+          // qu'un 3e domaine (Carburants) apparaîtrait, puisque `else`
+          // retombait toujours sur "Caisse". Remplacé par le mapping
+          // partagé NexusRisques.domaineLabelSignal/sujetSignal (Article 11
+          // — une seule source pour Brief/Cockpit/Rapport).
+          domaineLabel: NexusRisques.domaineLabelSignal(s),
+          sujet: NexusRisques.sujetSignal(s),
+          niveau: s.niveau, motif: (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '',
+        }),
+        actionRecommandee: s.action_recommandee, niveauConfiance: s.niveau_confiance,
+        depuisLe: s.premiere_detection_le,
+      })),
+      impact: { gain, risque, delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
+      footerTexte: texteAgregationMoteurs,
+      missionsRestantes,
+      carburants,
+    };
+    };
+
+    const clesVisibles = (signaux) => JSON.stringify((signaux || [])
+      .map(s => [s.cle_signal, s.niveau, s.niveau_confiance, s.impact_mesure_eur, s.recurrence_count, s.action_recommandee])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    const brief = assemblerBrief(signauxPersistes);
+    brief.requalification = qualificationPromise.then(
+      qualifies => clesVisibles(qualifies) === clesVisibles(signauxPersistes) ? null : assemblerBrief(qualifies),
+      e => { console.error('Qualification des risques (le Brief reste affiché sur les signaux déjà enregistrés) :', e); return null; }
+    );
+    return brief;
+  }
+
+  // ------------------------------------------------------------
+  // Rendu — une fonction par section, toutes appelées depuis renderBrief().
+  // ------------------------------------------------------------
+  function renderHeroEtSynthese(brief) {
+    let couleur = 'var(--text-dim)', statutTexte = 'Données insuffisantes';
+    if (brief.scoreGlobal != null) {
+      if (brief.scoreGlobal >= 90) { couleur = 'var(--green)'; statutTexte = 'Excellence'; }
+      else if (brief.scoreGlobal >= 75) { couleur = 'var(--green)'; statutTexte = 'Sous contrôle'; }
+      else if (brief.scoreGlobal >= 60) { couleur = 'var(--amber)'; statutTexte = 'À surveiller'; }
+      else { couleur = 'var(--red)'; statutTexte = 'Priorité élevée'; }
+    }
+    const ex = brief.indiceExplication;
+    // Score brut /100 mis en avant (13/08/2026, retour d'usage direct de
+    // Frédéric — voir nexus-boussole-moteur.js) : le delta ±50 recentré
+    // n'est plus la lecture principale ("+24" nécessite de savoir que 50 est
+    // neutre ; "74/100" se comprend seul). Le delta reste affiché en petit,
+    // repère optionnel pour qui veut le detail.
+    const deltasHTML = ex.deltas.map(d => {
+      if (!d.mesure) return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span class="indice-delta-absent">Non mesuré</span></div>`;
+      const c = d.valeur >= 70 ? 'var(--green)' : d.valeur >= 40 ? 'var(--amber)' : 'var(--red)';
+      const signe = d.delta >= 0 ? '+' : '';
+      return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span style="color:${c}; font-family:var(--mono); font-weight:700;">${d.valeur}/100 <span style="opacity:0.55; font-weight:400;">(${signe}${d.delta})</span></span></div>`;
+    }).join('');
+    return `
+      <div class="brief-hero">
+        <div class="brief-date">${brief.periodeLabel}</div>
+        <div class="brief-indice-value" style="color:${couleur};">${brief.scoreGlobal != null ? brief.scoreGlobal : '—'}</div>
+        <!-- Renommé "Indice NEXUS" → "Indice Boussole" le 10/08/2026
+             (décision de Frédéric, suite au doc NEXUS-Brief-V2-Architecture-v1.md :
+             garder les deux formules d'indice distinctes plutôt que les
+             unifier, mais les nommer clairement au lieu de les laisser
+             porter le même nom générique — voir aussi NEXUS-App-v1.html,
+             "Indice Marge"). -->
+        <div class="brief-indice-label">Indice Boussole</div>
+        ${ex.sansEquipe ? '<div class="brief-indice-note">Calculé sans l\'Équipe, données de pointage en cours de fiabilisation.</div>' : ''}
+        <div class="brief-etat"><span class="brief-etat-dot" style="color:${couleur};"></span>${statutTexte}</div>
+        <div class="brief-synthese">${brief.synthese}</div>
+        <div class="indice-explain-wrap" id="indiceExplainWrap">
+          <div class="indice-explain-toggle" onclick="document.getElementById('indiceExplainWrap').classList.toggle('open')">Comprendre l'Indice Boussole ${brief.scoreGlobal != null ? brief.scoreGlobal : '—'} <span class="chev">›</span></div>
+          <div class="indice-explain">
+            <div class="section-note" style="margin-top:0;">Moyenne des secteurs mesurés aujourd'hui (${ex.nbMesures}/${ex.totalAxes}), chaque secteur combinant une note de Performance et une note de Maîtrise. ${ex.periodeLabel}.${ex.sansEquipe ? ' Indice calculé sans l\'Équipe, données de pointage en cours de fiabilisation.' : ''}</div>
+            ${deltasHTML}
+            <div class="section-note" style="font-style:italic;">Cet Indice Boussole diffère volontairement de l'Indice Marge affiché sur votre écran d'accueil (calculé, lui, uniquement à partir de la marge et de l'évolution du CA) — pas un bug, deux indices distincts avec leur propre nom : ici la vision d'ensemble du dirigeant, là un signal opérationnel plus étroit.</div>
+          </div>
+        </div>
+      </div>
+      <div class="legend-line"><b style="color:var(--green);">RÉEL</b> = calculé directement à partir de données mesurées &nbsp;·&nbsp; <b style="color:var(--cyan);">DÉRIVÉ</b> = interprétation croisant plusieurs signaux &nbsp;·&nbsp; <b style="color:var(--gold);">ESTIMÉ</b> = projection financière, pas une garantie</div>`;
+  }
+
+  const NOM_ECRAN = {
+    'NEXUS-Produits-v1.html': 'Produits', 'NEXUS-Scanner-v1.html': 'Scanner NEXUS', 'NEXUS-Verify-v1.html': 'Verify',
+    'NEXUS-Resultats-Equipe-v1.html': 'Résultats Équipe', 'NEXUS-Scanner-Stock-v1.html': 'Scanner Stock',
+    'NEXUS-Carburants-Pilotage-v1.html': 'Carburants Performance', 'NEXUS-FDJ-Analyse-v1.html': 'FDJ Performance',
+  };
+  // "Vos secteurs" (11/08/2026, Brief V3, Bloc B de l'audit) — remplace la
+  // Boussole à 5 axes par les 6 secteurs dirigeant (voir construireBrief).
+  // Nom interne "Boussole"/axe-* conservé dans le code (CSS, ids) pour ne
+  // pas réécrire toute la mise en page pour un simple renommage — seul le
+  // texte visible par le manager change. Chaque secteur, au clic, ouvre
+  // trois informations demandées par Frédéric (02/08/2026 soir) : État
+  // (statut + valeur), Cause principale (le detail déjà calculé pour ce
+  // secteur — jamais un texte différent inventé pour l'occasion) et
+  // Décision liée (la première décision affichée aujourd'hui dont le
+  // moteur source correspond à ce secteur, ou une phrase honnête s'il n'y
+  // en a aucune — jamais une décision qui n'existe pas).
+  function renderBoussole(brief) {
+    const svg = genererBoussoleSVG(brief.axes, { iconeSvg: (a, x, y) => {
+      const h = cheminIconeSecteur(a);
+      return h ? `<image href="${h}" x="${x - 9}" y="${y - 9}" width="18" height="18" aria-hidden="true"/>` : '';
+    } });
+    const mesures = brief.axes.filter(a => a.confiance === 'RÉEL');
+    const nbMesures = mesures.length;
+    // Badge "N secteurs analysés · X complets · Y partiels" (13/08/2026,
+    // reformulation Performance/Maîtrise, remplace "X/6 mesurés") — retour
+    // d'usage direct de Frédéric : *"la phrase est techniquement vraie...
+    // mais elle induit en erreur."* `couverture` vient des constructeurs de
+    // nexus-secteurs-moteur.js, jamais recalculée ici (Article 11).
+    const nbPartiels = mesures.filter(a => a.couverture === 'partielle').length;
+    const nbComplets = nbMesures - nbPartiels;
+    const badgeCouverture = nbPartiels > 0
+      ? `${nbComplets} complet${nbComplets > 1 ? 's' : ''} · ${nbPartiels} partiel${nbPartiels > 1 ? 's' : ''}`
+      : `${nbComplets} complet${nbComplets > 1 ? 's' : ''}`;
+    const rows = brief.axes.map((a, i) => {
+      // couleurAxe(a.statut) (22/08/2026, refonte statut métier) : plus
+      // couleurAxe(a.valeur) — voir nexus-boussole-moteur.js.
+      const c = couleurAxe(a.statut);
+      const etat = etatStatut(a.statut);
+      const decisionLiee = (a.moteurs || []).length ? brief.decisions.find(d => a.moteurs.includes(d.moteur)) : null;
+      const typeInfo = a.confiance === 'RÉEL' ? { label: 'RÉEL', cls: 'badge-real' } : { label: 'DONNÉES INSUFFISANTES', cls: 'badge-derived' };
+      // Détail Activité/Maîtrise (13/08/2026) : remplace le champ "État"
+      // brut (qui juxtaposait statut et valeur sans les relier) par les
+      // deux dimensions qui COMPOSENT `valeur`, sur le modèle donné par
+      // Frédéric ("Activité : 25/100 · Maîtrise : 40/100"). Une dimension
+      // non modélisée pour ce secteur (ex. Maîtrise pour Commerce) n'a pas
+      // de ligne — absence de ligne, jamais un "0/100" qui laisserait
+      // croire à une pénalité.
+      const ligneActivite = a.activite != null ? `<div class="decision-field"><div class="decision-field-label">Activité</div><div class="decision-field-text">${a.activite}/100</div></div>` : '';
+      const ligneMaitrise = a.maitrise != null ? `<div class="decision-field"><div class="decision-field-label">Maîtrise</div><div class="decision-field-text">${a.maitrise}/100</div></div>` : '';
+      // Fallback temporel "dernier état fiable" (22/08/2026, v2.214/v2.215) :
+      // badge de fraîcheur + bloc "Aujourd'hui — en cours" séparé, posés
+      // uniquement quand `fraicheur.mode !== 'jour'` — jamais mélangés au
+      // score lui-même (règle de Frédéric : jamais silencieusement J-1 et J
+      // dans le même chiffre). Générique sur tous les secteurs (seul
+      // Carburants les alimente aujourd'hui, voir nexus-secteurs-moteur.js).
+      const badgeFraicheurTxt = a.fraicheur ? NexusCarburantMoteur.libelleBadgeFraicheur(a.fraicheur) : null;
+      const badgeFraicheur = badgeFraicheurTxt
+        ? `<span class="badge" style="margin-left:6px; color:${a.fraicheur.mode === 'perime' ? 'var(--amber)' : 'var(--text-dim)'}; border-color:currentColor;">${badgeFraicheurTxt}</span>`
+        : '';
+      const blocEnCours = (a.enCours && a.enCours.length)
+        ? `<div class="decision-field"><div class="decision-field-label">Aujourd'hui — en cours</div><div class="decision-field-text">${a.enCours.join(' ')}</div></div>`
+        : '';
+      return `
+        <div class="axe-block" id="axe-${i}">
+          <div class="axe-row" onclick="document.getElementById('axe-${i}').classList.toggle('open')">
+            <span class="axe-dot" style="background:${etat.couleur}; color:${etat.couleur};"></span>
+            <span class="axe-nom"><span class="axe-icone">${iconeSecteur(a, 20)}</span> ${a.nom}</span>
+            <span class="axe-statut">${a.valeur != null ? `<span class="axe-score">${a.valeur}/100</span> ` : ''}${etat.badge}</span>
+            <span class="axe-chev">›</span>
+          </div>
+          <div class="axe-detail">
+            <div class="decision-field"><div class="decision-field-label">État <span class="badge ${typeInfo.cls}" style="margin-left:6px;">${typeInfo.label}</span>${badgeFraicheur}</div><div class="decision-field-text">${a.statut}${a.valeur != null ? ` — ${a.valeur}/100` : ''}</div></div>
+            ${ligneActivite}
+            ${ligneMaitrise}
+            <div class="decision-field"><div class="decision-field-label">Cause principale</div><div class="decision-field-text">${a.detail}</div></div>
+            ${blocEnCours}
+            <div class="decision-field"><div class="decision-field-label">Décision liée</div><div class="decision-field-text">${decisionLiee ? decisionLiee.decision : "Aucune décision prioritaire liée à ce secteur aujourd'hui."}</div></div>
+            <a href="${a.cible}" class="decision-lien">→ Ouvrir ${NOM_ECRAN[a.cible] || a.cible}</a>
+          </div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="section">
+        <div class="section-title">Vos secteurs <span class="badge badge-real">${brief.axes.length} analysés · ${badgeCouverture}</span></div>
+        <div class="boussole-card">
+          <div class="boussole-svg-wrap">${svg}</div>
+          ${rows}
+        </div>
+        <div class="section-note">Un secteur grisé n'est pas mauvais, il manque simplement de données pour l'instant. Touchez un secteur pour voir son état, sa cause principale et la décision qui s'y rattache.</div>
+      </div>`;
+  }
+
+  // Bloc C — "Ce qui a changé" (audit, section 4) : 3 évolutions maximum,
+  // déjà sélectionnées par NexusSecteursMoteur.construireCeQuiAChange à
+  // partir des secteurs. Rien à afficher si aucun secteur n'a bougé de plus
+  // de 5 % (ou seuil équivalent) sur la période — jamais une liste vide
+  // remplie artificiellement.
+  function renderCeQuiAChange(brief) {
+    if (!brief.ceQuiAChange.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Ce qui a changé <span class="badge badge-derived">dérivé</span></div>
+        ${brief.ceQuiAChange.map(texte => `<div class="force-card" style="cursor:default;"><div class="force-detail">${texte}</div></div>`).join('')}
+      </div>`;
+  }
+
+  // Bloc E — "Ce qui freine la performance" (audit, section 4) : symétrique
+  // du Bloc D (Forces), 3 fragilités maximum, sourcées des secteurs
+  // (frein[]) — jamais un duplicata des décisions déjà listées plus bas.
+  function renderFreins(brief) {
+    if (!brief.freins.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Ce qui freine la performance <span class="badge badge-real">réel</span></div>
+        ${brief.freins.map(f => `<a class="force-card" href="${f.cible}" style="text-decoration:none;">
+          <div class="force-titre">${f.titre}</div>
+          <div class="force-detail">${f.detail}</div>
+        </a>`).join('')}
+      </div>`;
+  }
+
+  // Bloc F — "Lecture du directeur d'exploitation" (audit, section 4) :
+  // interprétation courte issue de règles déterministes
+  // (NexusSecteursMoteur.construireLectureDirecteur), jamais un texte libre
+  // généré à la volée — signature éditoriale nouvelle demandée par l'audit.
+  function renderLectureDirecteur(brief) {
+    return `
+      <div class="section">
+        <div class="section-title">Lecture du directeur d'exploitation <span class="badge badge-derived">dérivé</span></div>
+        <div class="force-card" style="cursor:default;">
+          <div class="force-detail" style="font-style:italic;">${brief.lectureDirecteur}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderForces(brief) {
+    if (!brief.forces.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Forces du moment <span class="badge badge-real">réel</span></div>
+        ${brief.forces.map(f => `<a class="force-card" href="${f.cible}" style="text-decoration:none;">
+          <div class="force-icon">${f.icone}</div>
+          <div class="force-titre">${f.titre}</div>
+          <div class="force-detail">${f.detail}</div>
+        </a>`).join('')}
+      </div>`;
+  }
+
+  function decisionCardHTML(p, i, estPriorite) {
+    // Décision prioritaire ouverte par défaut, plus grande (demande de
+    // Frédéric, 02/08/2026 soir : "le dirigeant doit savoir immédiatement
+    // quelle décision prendre en premier") — les 2 secondaires restent
+    // repliées et visuellement plus compactes (classe .secondaire).
+    return `
+      <div class="decision-card ${NexusBadgeEtat.classeCarte(p.etat)} ${estPriorite ? 'priorite open' : 'secondaire'}" id="decision-${i}">
+        <div class="decision-head" onclick="document.getElementById('decision-${i}').classList.toggle('open')">
+          ${NexusBadgeEtat.priorite(i, estPriorite)}
+          <span class="decision-etat">${NexusBadgeEtat.rendu(p.etat)}</span>
+          <span class="decision-teaser">${p.teaser}</span>
+          <span class="decision-chevron">›</span>
+        </div>
+        <div class="decision-body">
+          <div class="decision-field"><div class="decision-field-label">Ce que j'observe</div><div class="decision-field-text">${p.ceQueJObserve}</div></div>
+          ${p.pourquoiCelaCompte ? `<div class="decision-field"><div class="decision-field-label">Pourquoi cela compte</div><div class="decision-field-text"><b>${p.pourquoiCelaCompte}</b></div></div>` : ''}
+          <div class="decision-field"><div class="decision-field-label">Ce qui semble l'expliquer</div><div class="decision-field-text">${p.ceQuiSembleLExpliquer}</div></div>
+          <div class="decision-field"><div class="decision-field-label">Ce qui manque pour confirmer</div><div class="decision-field-text">${p.ceQuiManquePourConfirmer}</div></div>
+          ${p.preuve ? `<div class="decision-field"><div class="decision-field-label">Preuves</div><div class="decision-field-text">${p.preuve}</div></div>` : ''}
+          <div class="decision-chips">
+            <span class="decision-chip">📅 ${p.quandAgir}</span>
+            <span class="decision-chip ${p.niveauDeConfiance === 'Élevé' ? 'confiance-eleve' : 'confiance-moyen'}">Confiance : ${p.niveauDeConfiance}</span>
+            ${(() => { const m = NexusMoteursRegistre.nomPublic(p.moteur) || 'Signal'; const entete = NexusBadgeEtat.rendu(p.etat, {}).replace(/<[^>]*>/g, '').trim().toLowerCase(); return m.trim().toLowerCase() === entete ? '' : `<span class="decision-chip">${m}</span>`; })()}
+          </div>
+          ${p.validable
+            ? `<button class="decision-valider" data-id="${p.candidate_id}">✓ Accepter cette décision</button>`
+            : p.moteur === 'rappel'
+              ? `<button class="decision-fait" data-rappel-id="${p.rappelId}">✓ Marquer comme fait</button>`
+              : p.cible ? `<a href="${p.cible}" class="decision-lien">→ Voir les preuves dans ${NexusMoteursRegistre.nomPublic(p.moteur) || p.cible}</a>` : ''}
+          ${p.moteur === 'caisse' && p.auditId ? `<label class="caisse-justifie-row"><input type="checkbox" class="caisse-justifie-checkbox" data-audit-id="${p.auditId}"><span>Justifié — ne plus me signaler cet écart</span></label>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // "Décisions de direction" (11/08/2026, Brief V3, Bloc G de l'audit —
+  // renommé depuis "Décisions recommandées") : depuis ce lot, la liste ne
+  // contient plus que des décisions déjà filtrées au stratégique/transversal
+  // (voir NexusSecteursMoteur.estDecisionStrategique, appliqué en amont dans
+  // construireBrief) — jamais une référence produit isolée sauf si elle
+  // explique une part majeure du CA/marge de son rayon.
+  function renderDecisions(brief) {
+    if (!brief.decisions.length) {
+      return `<div class="section"><div class="section-title">Décisions de direction <span class="badge badge-real">réel</span></div>
+        <div class="empty-serein">✅ Rien ne nécessite une décision du dirigeant aujourd'hui — toutes les priorités identifiées ont été traitées ou validées.</div></div>`;
+    }
+    return `
+      <div class="section">
+        <div class="section-title">Décisions de direction <span class="badge badge-real">réel</span></div>
+        ${(() => {
+          const g = NexusBadgeEtat.grouper(brief.decisions);
+          const groupe = (titre, items) => items.length ? `<div class="nbe-groupe-titre">${titre}</div>` + items.map(x => decisionCardHTML(x.p, x.i, x.i === 0)).join('') : '';
+          return groupe('Gains', g.gains) + groupe('Risques', g.risques) + groupe('Autres signaux', g.autres);
+        })()}
+        <div class="section-note">Classement partagé entre 6 moteurs NEXUS (Produits, Marge+, Signaux Qualité/Caisse, Verify, Scanner Stock, Rappels), filtré aux décisions stratégiques ou transversales — jamais un simple tri par montant, qui favoriserait toujours le même moteur. Délai et confiance (<span class="badge badge-derived" style="padding:1px 6px;">dérivé</span>) sont déduits du rang de priorité, pas mesurés directement.</div>
+      </div>`;
+  }
+
+  // Renommé "À surveiller" -> "Signaux opérationnels" (12/08/2026, cadrage
+  // §10 : "Renommer « À surveiller » en « À ne pas perdre de vue » ou «
+  // Signaux opérationnels ». Réserver « Risques & expositions »
+  // exclusivement aux signaux qualifiés par NexusRisques.") — les deux
+  // sections partageaient jusqu'ici la même expression dans leur titre
+  // ("À surveiller" ici, "Risques — À surveiller" plus bas), ce qui
+  // suggérait au dirigeant un doublon même une fois la déduplication de
+  // fond faite (P0.3). Contenu inchangé : reste le classement partagé
+  // Décisions/Watchlist (candidats non qualifiés par NexusRisques).
+  function renderWatchlist(brief) {
+    if (!brief.watchlist.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Signaux opérationnels <span class="badge badge-derived">dérivé</span></div>
+        ${brief.watchlist.map(p => `<a class="watch-item" href="${p.cible || '#'}">
+          <span class="watch-niveau">${badgeSignal(p.etat)}</span>
+          <span class="watch-text"><b>${p.action}</b><br>${p.pourquoi}</span>
+          <span class="watch-chev">›</span>
+        </a>`).join('')}
+        <div class="section-note">Ces signaux suivent juste derrière les 3 décisions ci-dessus dans le même classement — pas encore prioritaires, mais à ne pas perdre de vue. Distinct de « Risques & expositions » ci-dessous : ici, aucun de ces sujets n'a (encore) été qualifié par NexusRisques.</div>
+      </div>`;
+  }
+
+  // Risques — À surveiller (moteur de qualification du risque, pilote
+  // Marge+Caisse, 12/08/2026) : section volontairement séparée du
+  // classement Décisions/À surveiller ci-dessus, pas fusionnée dedans — ce
+  // moteur répond à une question différente ("ce fait se répète-t-il dans
+  // le temps au point de devenir un risque ?"), complémentaire des
+  // moteurs Caisse/Marge+ déjà présents dans le classement (écarts encore
+  // non traités / écart ponctuel vs médiane du groupe), pas un doublon.
+  // N'affiche jamais un signal de niveau "anomalie" seul — NEXUS observe
+  // d'abord en silence (voir construireBrief(), tous les niveaux sont
+  // enregistrés en base), il ne remonte ici que ce qui a dépassé le
+  // simple constat isolé.
+  // Renommé "Risques — À surveiller" -> "Risques & expositions" (12/08/2026,
+  // cadrage §6/§10 — c'est littéralement le nom de la section cible du
+  // cadrage) : évite le doublon lexical avec "À surveiller" (désormais
+  // "Signaux opérationnels", voir renderWatchlist). Urgence affichée à
+  // côté de la gravité sur chaque ligne (cadrage §9 : "gravité et urgence"
+  // toutes deux visibles, jamais l'une sans l'autre) — l'ORDRE d'affichage
+  // (déjà trié par urgence puis gravité dans construireBrief()) reste la
+  // priorisation réelle, le badge n'est qu'un rappel visuel.
+  const CLASSE_URGENCE = { immediate: 'urgence-immediate', moyenne: 'urgence-moyenne', faible: 'urgence-faible' };
+  function renderRisques(brief) {
+    if (!brief.risquesQualifies || !brief.risquesQualifies.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Risques &amp; expositions <span class="badge badge-derived">dérivé</span></div>
+        ${brief.risquesQualifies.map(r => {
+          const [entete, ...reste] = r.phrase.split('\n');
+          const motif = reste.join(' ');
+          const depuis = r.depuisLe ? new Date(r.depuisLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
+          return `<div class="risque-item">
+            <span class="risque-niveau-badge">${NexusBadgeEtat.gravite(GRAVITE_RISQUE[r.niveau] || 'a-verifier')}</span>
+            <span class="risque-text">
+              <span class="risque-niveau">${entete}</span>
+              <span class="risque-urgence ${CLASSE_URGENCE[r.urgence] || ''}">Urgence ${r.urgenceLabel ? String(r.urgenceLabel).toLowerCase() : '—'}</span>
+              ${motif}
+              ${r.actionRecommandee ? `<span class="risque-action">${r.actionRecommandee}</span>` : ''}
+              <span class="risque-meta">Confiance ${r.niveauConfiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}</span>
+            </span>
+          </div>`;
+        }).join('')}
+        <div class="section-note">NEXUS compare chaque signal à sa propre référence historique (jamais à une moyenne générale) et ne le qualifie de risque qu'une fois suffisamment d'éléments réunis — un signal ne disparaît jamais silencieusement, il est résolu explicitement une fois traité. Classé par urgence d'abord, gravité ensuite : une exposition immédiate peut passer avant un risque avéré déjà connu depuis longtemps.</div>
+      </div>`;
+  }
+
+  // Impact relié explicitement aux décisions affichées (demande de
+  // Frédéric, 02/08/2026 soir) : les deux chiffres ne sont plus des blocs
+  // détachés — leur libellé nomme les décisions dont ils sont la somme, et
+  // un clic déplie la répartition ligne par ligne pour vérifier qu'aucun
+  // montant n'est décoratif.
+  function renderImpact(brief) {
+    const sujet = p => (p.article || NexusMoteursRegistre.nomPublic(p.moteur) || p.decision || '').toString().slice(0, 42);
+    const gainItems = brief.decisions.filter(p => NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
+    const risqueItems = brief.decisions.filter(p => !NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
+    const ligne = (p, signe) => `<div class="impact-meta-row"><span class="impact-meta-label">${sujet(p)}</span><span class="impact-meta-val">${signe}${Math.round(p.impact_eur).toLocaleString('fr-FR')} €</span></div>`;
+    const breakdown = (items, signe, videTexte) => items.length ? items.map(p => ligne(p, signe)).join('') : `<div class="section-note" style="margin-top:0;">${videTexte}</div>`;
+    return `
+      <div class="section">
+        <div class="section-title">Impact des décisions affichées <span class="badge badge-estime">estimé</span></div>
+        <div class="impact-grid">
+          <div class="impact-card gain" id="impactGainCard" style="cursor:pointer;">
+            <div class="impact-value">${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €</div>
+            <div class="impact-label">Gain potentiel associé aux décisions affichées</div>
+          </div>
+          <div class="impact-card risque" id="impactRisqueCard" style="cursor:pointer;">
+            <div class="impact-value">${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €</div>
+            <div class="impact-label">Risque financier non traité</div>
+          </div>
+        </div>
+        <div id="impactBreakdown" style="display:none; margin-top:12px;">
+          <div class="decision-field-label" style="margin-bottom:6px;">Répartition par décision</div>
+          ${breakdown(gainItems, '+', "Aucune décision affichée ne porte de gain chiffré aujourd'hui.")}
+          ${breakdown(risqueItems, '−', "Aucune décision affichée ne porte de risque chiffré aujourd'hui.")}
+        </div>
+        <div class="impact-meta-row" style="margin-top:12px;"><span class="impact-meta-label">Délai recommandé</span><span class="impact-meta-val">${brief.impact.delai}</span></div>
+        <div class="impact-meta-row"><span class="impact-meta-label">Fiabilité de la synthèse</span><span class="impact-meta-val">${brief.impact.confianceGlobale}</span></div>
+        <div class="section-note">Ces montants sont des estimations issues des 3 décisions affichées ci-dessus, jamais une garantie — touchez un bloc pour voir la répartition.</div>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------
+  // RAPPORT PDF (10/08/2026) — réutilise le moteur PDF partagé
+  // (nexus-pdf-moteur.js, ConstructeurRapportUnePage) déjà construit pour
+  // NEXUS FDJ Pilotage. Même flux en 2 temps (Générer, puis
+  // Partager/Ouvrir) et même sanitisation WinAnsi automatique. Aucune
+  // nouvelle agrégation nécessaire ici : BRIEF (variable module-level,
+  // reconstruite par rafraichir()) est DÉJÀ le résultat assemblé et
+  // classé par les 7-9 moteurs NEXUS pour l'affichage écran — le rapport
+  // PDF met simplement en page ces mêmes données (Article 11, une seule
+  // vérité), jamais un recalcul parallèle.
+  // ------------------------------------------------------------
+  let dernierRapportPdf = null;
+
+  // Carburants (11/08/2026) — carte condensée sur le modèle donné par
+  // Frédéric : statut du jour (le pire des 3 carburants, jamais une
+  // moyenne qui masquerait un carburant à corriger), écart(s) à
+  // mentionner, volume de la semaine et son évolution. Toujours honnête
+  // si les données manquent encore (carburant_releves vide tant que le
+  // manager n'a pas commencé à utiliser le Relevé du jour) plutôt que de
+  // masquer la carte ou d'inventer un statut.
+  // Statut global + phrase du jour (11/08/2026) : construits par
+  // NexusCarburantMoteur.statutGlobalControle/texteControleJour — extrait
+  // ce jour même dans le moteur partagé pour que cette carte, la mini-fiche
+  // Carburants de l'accueil APP et Carburants Pilotage racontent toujours
+  // exactement la même chose (Article 11, jamais une deuxième formule).
+  function renderCarburants(brief) {
+    const c = brief.carburants;
+    if (!c) return '';
+    const NOM = NexusCarburantMoteur.NOM_CARBURANT_COURT;
+
+    const statutGlobal = NexusCarburantMoteur.statutGlobalControle(c.controle.aucunReleve ? null : c.controle.parCarburant);
+    const ligneEcarts = NexusCarburantMoteur.texteControleJour(c.controle.parCarburant, c.controle.aucunReleve);
+
+    const STYLE_STATUT = {
+      'À corriger': { c: 'var(--red)', f: 'var(--red-dim)' },
+      'À surveiller': { c: 'var(--amber)', f: 'var(--amber-dim)' },
+      'Sous contrôle': { c: 'var(--green)', f: 'var(--green-dim)' },
+      'Données insuffisantes': { c: 'var(--text-dim)', f: 'var(--panel-raised)' },
+    };
+    const couleur = STYLE_STATUT[statutGlobal] || STYLE_STATUT['Données insuffisantes'];
+
+    let ligneVolume;
+    if (c.volumeSemaine == null) {
+      ligneVolume = "Pas encore assez de litrage capté sur les 7 derniers jours pour un volume fiable.";
+    } else {
+      const evolTxt = c.evolution != null ? ` <span style="color:${c.evolution >= 0 ? 'var(--green)' : 'var(--red)'};">${c.evolution >= 0 ? '↗' : '↘'} ${c.evolution >= 0 ? '+' : ''}${(c.evolution * 100).toFixed(1)} %</span> vs 7 jours précédents` : '';
+      const moteurTxt = c.produitMoteur ? ` · Moteur : ${NOM[c.produitMoteur.cle]} (${Math.round(c.produitMoteur.pct * 100)} % des volumes)` : '';
+      ligneVolume = `${Math.round(c.volumeSemaine).toLocaleString('fr-FR')} L vendus sur les 7 derniers jours${evolTxt}${moteurTxt}`;
+    }
+
+    // Task #480 (18/08/2026) : effet prix stock hérité (Sprint C8), réduit
+    // au carburant le plus significatif par chargerCarburantsBrief(). Reste
+    // silencieux (aucune ligne) tant qu'aucun coût d'achat n'a été saisi
+    // nulle part — jamais un "0 €" fabriqué (Article 5).
+    const ligneEconomie = c.effetPrixResume
+      ? `<div class="force-detail" style="margin-top:6px;">${NOM[c.effetPrixResume.cle]} — ${NexusCarburantMoteur.libelleEffetPrixStockHerite(c.effetPrixResume.effet)}</div>`
+      : '';
+
+    return `
+      <div class="section">
+        <div class="section-title"><span class="titre-icone">${iconeSecteur({ id: 'carburants' }, 20)}</span> Carburants <span class="titre-statut">${etatStatut(statutGlobal).badge}</span></div>
+        <div class="force-card" style="cursor:default;">
+          <div class="force-detail">${ligneEcarts}</div>
+          <div class="force-detail" style="margin-top:6px;">${ligneVolume}</div>
+          ${ligneEconomie}
+        </div>
+        <a href="NEXUS-Carburants-Pilotage-v1.html" class="decision-lien">→ Voir Carburants Performance</a>
+      </div>`;
+  }
+
+  function renderRapportBrief() {
+    return `
+      <div class="section">
+        <div class="rapport-titre">Rapport PDF</div>
+        <div class="rapport-sous">2-3 pages — la synthèse du jour à imprimer ou partager.</div>
+        <div id="zoneActionsRapport">
+          <button class="btn-rapport-pdf" id="btnGenererRapport" type="button">Générer mon rapport</button>
+        </div>
+      </div>`;
+  }
+
+  // Compose le texte "Ce qui compte aujourd'hui" (5 points max) à partir
+  // des 5 axes de la Boussole réellement mesurés — jamais un axe non
+  // mesuré affiché comme "0" (même règle que l'écran : Article 5).
+  function pointsBoussoleRapport(brief) {
+    return brief.axes.map(a => ({
+      label: a.nom,
+      valeur: a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Pas encore assez de données',
+    }));
+  }
+
+  // Étendu le 11/08/2026 (demande de Frédéric) : le PDF Brief passe de
+  // ConstructeurRapportUnePage (1 page stricte) à ConstructeurRapport
+  // (pagination automatique, 2-3 pages selon le contenu réel). Le Brief à
+  // l'écran reste synthétique — c'est le contenu déjà curaté par
+  // construireBrief() (3 forces max, 3 items watchlist max, 3 décisions
+  // max) qui décide de la longueur, jamais un remplissage artificiel :
+  // le PDF respire un peu plus qu'avant, il ne devient pas le Rapport de
+  // Direction (celui-ci vit dans NEXUS-Rapport-v1.html, 8-20 pages, voir
+  // nexus-rapport-direction-moteur.js).
+  async function construireRapportPdf() {
+    await nexusChargerPdf(); // B0-perf-6 : pdf-lib et le moteur PDF ne se chargent qu'à la demande.
+    const brief = BRIEF;
+    const { COULEUR } = NexusPdfMoteur;
+    const c = await NexusPdfMoteur.creerRapport({
+      titre: `NEXUS Brief — ${brief.periodeLabel}`,
+      sujet: 'Brief NEXUS — synthèse dirigeant',
+      entete: { app: 'NEXUS · BRIEF', sousTitre: STATION_CONFIG.station_nom },
+    });
+
+    c.pageDeGarde({
+      titre: 'NEXUS BRIEF',
+      nomEntreprise: STATION_CONFIG.station_nom,
+      periodeBornes: `Synthèse du ${brief.periodeLabel}`,
+      mentionBas: `Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+    });
+    c._nouvellePage();
+
+    const confianceCourte = (brief.impact.confianceGlobale || '').split(' ')[0] || '—';
+    c.ligneCle('Indice Boussole', brief.scoreGlobal != null ? `${brief.scoreGlobal}/100` : '—');
+    c.ligneCle('Gain potentiel', `${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €`, { couleurValeur: COULEUR.vert });
+    c.ligneCle('Risque identifié', `${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €`, { couleurValeur: brief.impact.risque > 0 ? COULEUR.rouge : COULEUR.texte });
+    c.ligneCle('Fiabilité (moteurs actifs)', confianceCourte);
+
+    c.sectionTitre('Synthèse');
+    c.paragraphe(brief.synthese, { taille: 9.5 });
+
+    c.sectionTitre(`Vos secteurs (${brief.axes.length})`);
+    brief.axes.forEach(a => c.ligneCle(a.nom, a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Données insuffisantes'));
+
+    c.sectionTitre('Forces du moment');
+    if (brief.forces.length) brief.forces.forEach(f => c.encadre([{ texte: f.titre, gras: true }, { texte: f.detail }], { couleurBordure: COULEUR.vert }));
+    else c.paragraphe('Aucune force identifiée sur cette période.', { taille: 9, couleur: COULEUR.texteDim });
+
+    c.sectionTitre('Signaux opérationnels');
+    // w.article est souvent null (les candidats Tempo/Advisor/Caisse/Rappel
+    // n'ont pas d'article associé) — on reprend exactement les champs déjà
+    // utilisés par l'affichage à l'écran (renderWatchlist : action en gras,
+    // pourquoi en détail), toujours renseignés quel que soit le moteur
+    // d'origine du candidat.
+    if (brief.watchlist.length) brief.watchlist.forEach(w => c.encadre([{ texte: w.action, gras: true }, { texte: w.pourquoi }], { couleurBordure: COULEUR.ambre }));
+    else c.paragraphe('Rien à surveiller en dehors des décisions ci-dessous.', { taille: 9, couleur: COULEUR.texteDim });
+
+    c.sectionTitre('Décisions prioritaires');
+    if (brief.decisions.length) {
+      brief.decisions.forEach((p, i) => {
+        c.sousTitre(`${i + 1}. ${p.decision}`, { taille: 10, couleur: COULEUR.texte });
+        c.paragraphe(p.pourquoi, { taille: 9 });
+      });
+    } else {
+      c.paragraphe('Rien ne nécessite une décision du dirigeant sur cette période.', { taille: 9.5, couleur: COULEUR.vert });
+    }
+
+    c.paragraphe('NEXUS Brief · synthèse générée automatiquement — vérité avant certitude, jamais une prédiction.', { taille: 7.5, couleur: COULEUR.texteDim });
+
+    c.piedDePageToutesPages('NEXUS OS · Brief NEXUS');
+    const bytes = await NexusPdfMoteur.finaliser(c);
+    const nomFichier = `NEXUS-Brief-${new Date().toISOString().slice(0, 10)}.pdf`;
+    return {
+      bytes, nomFichier,
+      titre: `NEXUS Brief — ${brief.periodeLabel}`,
+      texte: `Brief NEXUS — ${STATION_CONFIG.station_nom}`,
+    };
+  }
+
+  async function lancerGenerationRapport() {
+    const zoneActions = document.getElementById('zoneActionsRapport');
+    zoneActions.innerHTML = `
+      <button class="btn-rapport-pdf" disabled type="button">Génération en cours…</button>
+      <div class="statut-rapport">Cela peut prendre quelques secondes.</div>
+    `;
+    try {
+      dernierRapportPdf = await construireRapportPdf();
+      afficherActionsRapportPret();
+    } catch (e) {
+      console.error('NEXUS Brief — génération du rapport PDF :', e);
+      zoneActions.innerHTML = `
+        <button class="btn-rapport-pdf" id="btnGenererRapport" type="button">Générer mon rapport</button>
+        <div class="statut-rapport statut-erreur">Erreur lors de la génération du rapport — réessayez.<br><span class="statut-detail">${(e && e.message) ? e.message : 'Erreur inconnue — voir la console du navigateur.'}</span></div>
+      `;
+      document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
+    }
+  }
+
+  function afficherActionsRapportPret() {
+    const zoneActions = document.getElementById('zoneActionsRapport');
+    const partageOk = NexusPdfMoteur.webShareDisponible();
+    zoneActions.innerHTML = `
+      <div class="statut-rapport statut-pret">Rapport prêt.</div>
+      <div class="rapport-actions">
+        ${partageOk ? `<button class="btn-rapport-pdf" id="btnPartagerRapport" type="button">Partager le PDF</button>` : ''}
+        <button class="btn-rapport-pdf${partageOk ? ' secondaire' : ''}" id="btnOuvrirRapport" type="button">${partageOk ? 'Ouvrir le PDF' : 'Ouvrir / enregistrer le PDF'}</button>
+      </div>
+      <button class="btn-lien" id="btnRegenererRapport" type="button">Régénérer</button>
+    `;
+    if (partageOk) {
+      document.getElementById('btnPartagerRapport').addEventListener('click', async () => {
+        const r = await NexusPdfMoteur.partagerPdf(dernierRapportPdf.bytes, dernierRapportPdf.nomFichier, { titre: dernierRapportPdf.titre, texte: dernierRapportPdf.texte });
+        const s = zoneActions.querySelector('.statut-rapport');
+        if (r === 'echec' || r === 'indisponible') { if (s) s.textContent = 'Partage impossible sur cet appareil — utilisez « Ouvrir le PDF ».'; }
+        else if (r === 'partage') { if (s) s.textContent = 'Rapport partagé.'; }
+      });
+    }
+    document.getElementById('btnOuvrirRapport').addEventListener('click', async () => {
+      await NexusPdfMoteur.telechargerPdf(dernierRapportPdf.bytes, dernierRapportPdf.nomFichier);
+      const s = zoneActions.querySelector('.statut-rapport');
+      if (s) s.textContent = 'Rapport ouvert.';
+    });
+    document.getElementById('btnRegenererRapport').addEventListener('click', lancerGenerationRapport);
+  }
+
