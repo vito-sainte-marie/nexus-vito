@@ -28,6 +28,10 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
   const erreurs = [];
   page.on('pageerror', e => erreurs.push(String(e.message).split('\n')[0].slice(0, 160)));
   const ecarts = [];
+  // Diagnostic de connexion : réponses en échec (hôte + chemin + statut, jamais la requête ni la réponse).
+  const reseau = [];
+  page.on('response', r => { if (r.status() >= 400) { const u = new URL(r.url()); reseau.push(r.status() + ' ' + u.host + u.pathname); } });
+  page.on('requestfailed', r => { const u = new URL(r.url()); reseau.push('ECHEC ' + u.host + u.pathname); });
   try {
     await connecter(page, base, nom, env['NEXUS_TEST_' + role.cle + '_PIN']);
     for (const p of role.attendues) {
@@ -40,7 +44,8 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
     }
     for (const e of [...new Set(erreurs)]) if (!erreursTolerees.some(t => e.includes(t))) ecarts.push({ page: '(parcours)', code: 'ROLE_ERREUR_JS', detail: role.libelle + ' : ' + e });
   } catch (e) {
-    ecarts.push({ page: '(connexion)', code: 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 500) });
+    const fin = (await page.locator('body').innerText().catch(() => '') || '').split('\n').map(l => l.trim()).filter(Boolean).slice(9, 30).join(' / ').slice(0, 500);
+    ecarts.push({ page: '(connexion)', code: 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 330) + ' | Suite de l\'écran : ' + fin + ' | Réseau en échec : ' + ([...new Set(reseau)].slice(0, 8).join(' ; ') || 'aucun') });
   } finally { await ctx.close(); }
   return ecarts;
 }
