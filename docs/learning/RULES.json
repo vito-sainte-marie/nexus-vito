@@ -1,6 +1,6 @@
 {
   "schema": "nexus-rules/1",
-  "updated_at": "2026-10-26",
+  "updated_at": "2026-11-30",
   "rules": [
     {
       "id": "ENV-001",
@@ -496,6 +496,33 @@
       "severity": "blocking",
       "rule": "Employé Test A is reserved for the automatic recipe (outils/recette-navigateur-test.js). Any documented manual recipe (docs/recettes/*.md dated 2026-10-26 or later) uses Employé Test B or Manager Test and must not cite Test A (Employé Test A, employe-test-a); a recipe describing the automatic path declares RECETTE: automatique in its first 30 lines. outils/garde-recette-manuelle-test-a.js refuses a violation (RECETTE_MANUELLE_CITE_TEST_A); earlier recipes are outside its scope. Why: a recipe and a human sharing one account produced a service closed before its own creation. No Auth account, secret or access is created for this separation.",
       "source": "2026-10-26: OUTILLAGE-REGULARISATION-20261026 (decision-5, APPROVED_WITH_CONDITIONS, c628e085); outils/garde-recette-manuelle-test-a.js, test_garde_recette_manuelle_test_a_20261026.js"
+    },
+    {
+      "id": "BUILD-001",
+      "scope": [
+        "build",
+        "web",
+        "ci"
+      ],
+      "trigger": "page_chargeant_nexus_auth",
+      "module": "generer-config",
+      "severity": "blocking",
+      "rule": "Toute page qui charge nexus-auth.js charge nexus-config.js avant, en synchrone, même si ses scripts sont en defer ; aucun document.write sous defer. generer-config.js échoue fermé si nexus-auth.js est nommé par une balise non reconnue, et outils/verifier-config-arbre.js (build.sh) contrôle l'arbre construit. Why: #410 a servi « Configuration absente » sur Brief et Accueil, la suite verte ne lisant pas l'arbre construit.",
+      "source": "2026-11-30: #410 (ec73aba6) puis #448 (5d43d79b), issue #409 7278041151"
+    },
+    {
+      "id": "BUILD-002",
+      "scope": [
+        "build",
+        "web",
+        "ci",
+        "recette"
+      ],
+      "trigger": "fusion_vers_production_page_web",
+      "module": "banc-de-fumee",
+      "severity": "blocking",
+      "rule": "Avant toute nouvelle fusion touchant l'ordre de chargement des scripts : épreuve verte sur l'arbre construit (globaux Nexus* attendus par page, erreurs JS comparées à la liste de référence), exécutée sur l'aperçu Test avec un compte de test par rôle (identifiants dans les secrets CI), puis contrôle en lecture seule de la page connectée juste après le déploiement. Why: règle de Guardian du 30/11 après #410 et #448 ; la fiche du banc de fumée la détaille.",
+      "source": "2026-11-30: ordre arrêté du gérant (#409 7280677704), lot HANDOFF-RECONCILIATION-20261130"
     }
   ]
 }
