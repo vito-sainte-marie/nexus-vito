@@ -17,6 +17,8 @@ const srcDe = b => { const m = /\bsrc="([^"]+)"/.exec(b); return m ? m[1].replac
 const externes = h => balises(h).map(b => ({ src: srcDe(b), defer: /\bdefer\b/.test(b), async: /\basync\b/.test(b) })).filter(s => s.src);
 const PDF_LIB = /pdf-lib/;
 const SCRIPTS_PROPRES = ['nexus-charger-pdf.js', 'nexus-demarrer-principal.js'];
+// V2 Reveal : scripts de chargement perçu, ajoutés par page, hors de la référence d'ordre figée
+const SCRIPTS_REVEAL = ['nexus-skeleton.js', 'nexus-reveal.js'];
 
 PAGES.forEach(p => {
   t(p + ' : tous les scripts externes sont différés sauf nexus-theme.js, jamais async', () => {
@@ -32,7 +34,7 @@ PAGES.forEach(p => {
     const apres = externes(lire(p)).map(s => s.src);
     const avant = REFERENCE[p];
     assert.ok(Array.isArray(avant) && avant.length > 0, 'référence absente pour ' + p);
-    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
+    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !(p === 'NEXUS-Brief-v1.html' && SCRIPTS_REVEAL.includes(s)) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
   });
 
@@ -59,7 +61,7 @@ PAGES.forEach(p => {
     (lire(p).match(/<script\b[^>]*\bsrc="[^"]+"/g) || []).forEach(b => {
       const m = /src="([^"]+)"/.exec(b)[1];
       if (/^https?:/.test(m)) return;
-      if (SCRIPTS_PROPRES.includes(m.replace(/\?v=.*$/, ''))) assert.ok(/\?v=[^"]+$/.test(m), m + ' sans ?v=');
+      if (SCRIPTS_PROPRES.concat(SCRIPTS_REVEAL).includes(m.replace(/\?v=.*$/, ''))) assert.ok(/\?v=[^"]+$/.test(m), m + ' sans ?v=');
       assert.ok(fs.existsSync(path.join(D, m.replace(/\?v=.*$/, ''))), m + ' absent');
     });
   });

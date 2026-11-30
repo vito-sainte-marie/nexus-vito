@@ -300,17 +300,25 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
+<style>
+  /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
+  #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
+</style>
 </head>
 <body>
 <div class="phone">
   <div class="header" id="nexus-header"></div>
   <div class="divider"></div>
-  <div id="briefRoot">
+  <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
+   <div class="nsk-body">
     <div class="plans-loading">
       <img class="plans-loading-logo" src="nexus-avatar.png" alt="">
       <div class="plans-loading-text" id="briefLoadingMsg">NEXUS interroge votre activité<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div class="brief-loading-checklist" id="briefLoadingChecklist"></div>
     </div>
+   </div>
   </div>
   <footer id="briefFooter">NEXUS Brief · synthèse dirigeant</footer>
 </div>
@@ -360,6 +368,8 @@
 <script defer src="nexus-risques-donnees.js?v=20261129-1830"></script>
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-brief-donnees.js?v=20261128mpc2"></script>
+<script defer src="nexus-skeleton.js?v=20261130-0300"></script>
+<script defer src="nexus-reveal.js?v=20261130-0300"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ============================================================
@@ -471,6 +481,7 @@
   let employeeCourantId = null;
   let VALIDEES_SITE = new Set();
   let JOURNAL_DECISIONS = [];
+  let JOURNAL_PROMISE = null; // V2 Reveal : le journal des décisions se charge en parallèle des chargeurs ; attendu avant le calcul
   let SONDE_ALERTES = [];
   let ALERTE_CONNEXION = null; // null = rien à montrer ; {lecture:false} = ligne neutre ; sinon la réponse de la fonction
   let ROLE_REEL_COURANT = null;
@@ -686,6 +697,7 @@
     ]);
     // Fin de l'interrogation réelle des moteurs — bascule sur la séquence de
     // pacing pour la phase de synthèse elle-même (voir demarrerAnimationChargement).
+    if (JOURNAL_PROMISE) await JOURNAL_PROMISE; // VALIDEES_SITE est lu plus bas : mêmes valeurs qu'avant
     if (DIAG_PERF) { performance.mark('brief:dernieres-reponses'); diagRapport('Promise.all des chargeurs'); }
     if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.demarrerSequenceFinale();
     const candidatsFdj = candidatsFdjObj.candidats;
@@ -1857,9 +1869,14 @@
   let _rafraichirRang = 0;
   async function rafraichir() {
     const rang = ++_rafraichirRang;
-    const [, brief] = await Promise.all([chargerSondeAlertes(), construireBrief()]);
-    BRIEF = brief;
-    renderBrief();
+    let brief;
+    const premiereCharge = async () => {
+      const [, b] = await Promise.all([chargerSondeAlertes(), construireBrief()]);
+      brief = b; BRIEF = b; renderBrief();
+    };
+    const racine = document.getElementById('briefRoot');
+    if (rang === 1 && window.NexusSkeleton && racine) await window.NexusSkeleton.charge(racine, premiereCharge, { page: true, relancer: () => rafraichir() });
+    else await premiereCharge();
     // B0-perf-5 : l'alerte de connexion ne part QU'APRÈS le premier rendu. Lancée en tête,
     // elle occupait un emplacement de connexion et le verrou de session pendant que
     // les lectures du Brief attendaient (mesure Guardian : ~2 s). Elle ne sert qu'à une
@@ -2119,7 +2136,7 @@
         <div class="station">${STATION_CONFIG.station_nom}</div>
       </div>
       <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
-    await chargerJournalDecisions();
+    JOURNAL_PROMISE = chargerJournalDecisions();
     await rafraichir();
   });
 </script>
