@@ -4,8 +4,10 @@
 # Volet 1 (toujours) : construit l'arbre du commit testé, le sert en local et le fait visiter par
 #   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
 #   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#448, #410).
-# Volet 2 (si la VARIABLE de dépôt SMOKE_TEST_URL_BASE existe) : mêmes visites sur l'aperçu Cloudflare du commit
-#   (<8 premiers caractères du SHA>.<domaine du projet>, pas l'alias de branche). Sans la variable : « SAUTÉ », jamais vert.
+# Volet 2 (toujours) : mêmes visites sur l'aperçu Cloudflare du commit, domaine écrit en dur ci-dessous
+#   (<8 premiers caractères du SHA>.nexus-test-ddf.pages.dev, pas l'alias de branche ; valeur publique, pas un secret).
+#   Le banc ATTEND (10 min au plus) que l'aperçu réponde et que nexus-build.js porte le SHA testé.
+#   Au-delà : ROUGE « aperçu indisponible », jamais SAUTÉ.
 # Parcours par rôle (volet 2 seulement) : Manager Test, Créateur Test, Employé Test A et B, avec les secrets
 #   EXISTANTS NEXUS_TEST_*_PIN de la recette. Sans PIN : « SAUTÉ ». Pas de compte gérant distinct sur Test.
 # Échec : captures et journal console déposés en artefact. Une seule reprise par page, puis rouge.
@@ -48,7 +50,6 @@ jobs:
       - name: Banc sur l'aperçu Cloudflare du commit
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SMOKE_TEST_URL_BASE: ${{ vars.SMOKE_TEST_URL_BASE }}
           NEXUS_TEST_MANAGER_NOM: Manager Test
           NEXUS_TEST_CREATEUR_NOM: Créateur Test
           NEXUS_TEST_EMPLOYEE_A_NOM: Employé Test A
@@ -59,14 +60,19 @@ jobs:
           NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ -z "$SMOKE_TEST_URL_BASE" ]; then
-            echo "SAUTÉ — variable SMOKE_TEST_URL_BASE absente : l'aperçu du commit n'a pas été visité (ce n'est pas un vert)."
-            exit 0
+          APERCU="https://${SHA:0:8}.nexus-test-ddf.pages.dev"
+          echo "Attente de l'aperçu du commit ${SHA:0:8} (10 min au plus)…"
+          pret=0
+          for i in $(seq 1 60); do
+            corps="$(curl -fsS --max-time 10 "$APERCU/nexus-build.js" 2>/dev/null || true)"
+            if [ -n "$corps" ] && printf '%s' "$corps" | grep -q "$SHA"; then pret=1; break; fi
+            sleep 10
+          done
+          if [ "$pret" != 1 ]; then
+            echo "ROUGE aperçu indisponible : $APERCU/nexus-build.js ne répond pas ou ne porte pas le SHA $SHA après 10 min. Ce n'est ni un vert ni un contrôle sauté."
+            exit 1
           fi
-          # SMOKE_TEST_URL_BASE porte le domaine du projet (ex. https://nexus-test-ddf.pages.dev) ;
-          # l'URL du commit est <8 premiers caractères du SHA>.<domaine du projet>.
-          hote="${SMOKE_TEST_URL_BASE#https://}"
-          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --base "https://${SHA:0:8}.${hote%/}" --sha "$SHA" --sortie "$RUNNER_TEMP/artefacts-apercu"
+          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --base "$APERCU" --sha "$SHA" --sortie "$RUNNER_TEMP/artefacts-apercu"
       - name: Déposer captures et journal console
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

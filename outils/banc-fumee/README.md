@@ -28,8 +28,9 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
 
 ## Aperçu du commit
 - Forme réelle observée : `https://<8 premiers caractères du SHA>.nexus-test-ddf.pages.dev` (vue sur #448 et #451).
-  Le workflow la dérive du SHA ; seul le domaine du projet vient de la **variable** de dépôt `SMOKE_TEST_URL_BASE` (pas un secret).
-  Sans variable : « SAUTÉ ».
+  Le workflow la dérive du SHA ; le domaine `nexus-test-ddf.pages.dev` est écrit en dur dans le workflow (valeur publique, aucune variable de dépôt).
+  Le banc attend 10 minutes au plus que l'aperçu réponde et que `nexus-build.js` porte le SHA testé ; au-delà : ROUGE « aperçu indisponible », jamais « SAUTÉ ».
+- Verdict : tant qu'un parcours est SAUTÉ, le banc écrit « VERT PARTIEL : n parcours non exécutés », jamais « VERT » seul.
 
 ## Ce qui n'est PAS couvert
 - Sans session, 66 pages sur 80 redirigent vers la connexion : on y vérifie la redirection, pas le contenu.

@@ -122,12 +122,13 @@ async function visiter(browser, base, page, ref) {
   for (const p of observeesSession.filter(x => !attenduesSession.includes(x))) ecarts.push({ page: p, code: 'SESSION_NON_DECLAREE', detail: 'renvoie à la connexion sans figurer dans pagesSession' });
   for (const p of attenduesSession.filter(x => pagesAll.includes(x) && !observeesSession.includes(x))) ecarts.push({ page: p, code: 'SESSION_DISPARUE', detail: 'figure dans pagesSession mais ne renvoie plus à la connexion (protection levée ?)' });
   const perimees = (ref.erreursConnues || []).filter(e => !resultats.some(r => (!e.page || e.page === r.page) && r.erreurs.some(x => x.includes(e.motif))));
-  if (perimees.length) console.log('avertissement : ' + perimees.length + ' erreur(s) de référence périmée(s) (à retirer de reference.json)');
+  if (perimees.length) { console.log('avertissement : ' + perimees.length + ' erreur(s) de référence périmée(s) (à retirer de reference.json)'); for (const e of perimees) console.log('  périmée : ' + (e.page || '*') + ' · ' + e.motif.slice(0, 100)); }
   for (const l of rolesRes.lignes) console.log(l);
   console.log(pagesAll.length + ' pages visitées, ' + observeesSession.length + ' derrière session, ' + resultats.filter(r => r.reprise).length + ' reprise(s).');
   if (ecarts.length) {
     for (const e of ecarts) console.log('ROUGE ' + e.code + ' · ' + e.page + ' · ' + e.detail);
     process.exit(1);
   }
-  console.log('VERT');
+  const sautes = rolesRes.lignes.filter(l => l.includes(' : SAUTÉ')).length;
+  console.log(sautes ? 'VERT PARTIEL : ' + sautes + ' parcours non exécutés' : 'VERT');
 })().catch(e => { console.error(e); process.exit(2); });
