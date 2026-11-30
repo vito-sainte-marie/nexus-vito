@@ -75,6 +75,9 @@ node outils/poser-build-id.js
 # qui va être servi et refuse de laisser passer une génération incohérente.
 echo "  3/3 · vérification de l'arbre publié"
 node outils/poser-build-id.js --verifier
+# Et la configuration : chaque page qui charge nexus-auth.js doit charger
+# nexus-config.js avant (incident du 30/11/2026, balises `defer`).
+node outils/verifier-config-arbre.js
 
 echo
 echo "── Construction terminée ───────────────────────────────────────"
