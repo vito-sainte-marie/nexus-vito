@@ -5471,3 +5471,14 @@ Lot Guardian, consigne 7249958668. Migration `20261128150000_risques_rq_s0_ecrit
 - **`risque_enregistrer_observations(p_site, p_candidats jsonb)`** (SECURITY DEFINER) : manager et gérant du site. Vérifie domaine, type et préfixe de `cle_signal`, niveaux et confiances autorisés. Première détection jamais réécrite, transitions tracées, un signal résolu qui réapparaît repasse à `surveille`.
 - **`risque_traiter(p_id, p_action, p_motif)`** (SECURITY DEFINER) : manager et gérant du site, motif obligatoire. Ne modifie que statut, note de résolution et historique (auteur, date, motif) ; jamais niveau, confiance, mesure ni preuve.
 - Côté code : `enregistrerObservationsEnLot` et `resoudreSignal` (`nexus-risques-donnees.js`) appellent ces fonctions ; un employé qui ouvre une page lit sans écrire, sans erreur visible.
+
+## Socle de résultats S1 (30/11/2026)
+
+Migration `20261130110000_socle_resultats_s1.sql`, **appliquée sur Test seulement** (rien en Production).
+
+- Tables mutables : `resultats_taches` (file de tâches, bail de 5 min, jeton), `resultats_generations` (compteur par site, moteur, période).
+- Journaux immuables (errcode 55000, triggers ligne et truncate) : `resultats_graphe`, `resultats_lots`, `resultats_lignes`, `resultats_deplacements`, `resultats_instantanes`, `resultats_incidents`.
+- `resultats_courant` : pointeur vers le lot courant. Lecture authentifiée limitée à la station de l'appelant (lots, lignes, courant, instantanés).
+- Fonctions service_role : `resultats_demander`, `resultats_creer_successeur`, `resultats_reserver`, `resultats_publier`, `resultats_echouer`, `resultats_recuperer`, `resultats_instantane`.
+- Seule fonction ouverte à `authenticated` : `resultats_lire_courant(text, text)`, sans paramètre de station (contrôle d'appelant, 42501).
+- Aucun droit pour `anon` ni `public`. Job pg_cron `resultats-recuperer` posé seulement si l'extension existe.
