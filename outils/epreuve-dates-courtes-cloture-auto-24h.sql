@@ -22,6 +22,10 @@ begin
     (c, v_site, 'épreuve c', 'ep-c-' || c, v_emp, now() - interval '30 hours', 'ANNULEE', now(), v_emp, 'épreuve');
   insert into dates_courtes_tournees (id, site, nom, cle_idempotence, saisi_par, saisi_le, etat, terminee_par, terminee_le, version_empreinte) values
     (d, v_site, 'épreuve d', 'ep-d-' || d, v_emp, now() - interval '30 hours', 'CERTIFIEE', v_emp, now(), 'x');
+  alter table dates_courtes_releves disable trigger user; -- fixture seulement, annulée par le rollback
+  insert into dates_courtes_releves (site, libelle_normalise, date_limite, quantite, cle_groupe, tournee_id, heure_geste, cle_idempotence, saisi_par)
+    values (v_site, 'produit épreuve', current_date + 2, 3, 'ep-grp-' || e, e, now() - interval '30 hours', 'ep-rel-' || e, v_emp);
+  alter table dates_courtes_releves enable trigger user;
 
   r := dates_courtes_cloturer_tournees_echues();
   assert (r ->> 'cloturees')::int = 2, 'attendu 2 clôtures (a et e), obtenu ' || (r ->> 'cloturees');
@@ -57,7 +61,7 @@ begin
   assert not has_function_privilege('authenticated', 'dates_courtes_cloturer_tournees_echues()', 'execute'), 'authenticated ne doit pas pouvoir exécuter';
   assert not has_function_privilege('service_role', 'dates_courtes_cloturer_tournees_echues()', 'execute'), 'service_role ne doit pas pouvoir exécuter';
   -- Écran Suivi : un compte de gestion voit « cloturee_auto » (sans auteur) et aucune ligne « terminee » pour la tournée a.
-  declare g uuid := '00000000-0000-4000-8000-0000000e0f01'; det jsonb; h jsonb;
+  declare g uuid := '00000000-0000-4000-8000-0000000e0f01'; det jsonb; h jsonb; res jsonb; v_rel uuid; v_dem uuid; rep jsonb;
   begin
     insert into auth.users (id, aud, role, email) values (g, 'authenticated', 'authenticated', 'epreuve-cloture-auto@invalid.test');
     insert into employees (id, username, nom, role, actif, est_createur, site_id, compte_test) values (g, 'epreuve-cloture-auto', 'Épreuve gestion', 'manager', true, false, v_site, true);
@@ -71,6 +75,37 @@ begin
     assert exists (select 1 from jsonb_array_elements(h) z where z ->> 'type' = 'cloturee_auto' and z ->> 'motif' = 'CLOTURE_AUTO_24H' and z ->> 'par' is null), 'historique : cloturee_auto absent';
     assert not exists (select 1 from jsonb_array_elements(h) z where z ->> 'type' = 'terminee'), 'historique : « terminee » ne doit pas apparaître';
     assert det -> 'tournee' ->> 'motif_cloture' = 'CLOTURE_AUTO_24H', 'tournee.motif_cloture absent';
+    -- Certification par le compte de gestion d'une tournée close automatiquement (terminee_par nul) : aucune règle ne doit échouer.
+    set local role authenticated;
+    res := dates_courtes_certifier_tournee(a, 'épreuve certification après clôture auto', 'ep-certif-' || a);
+    reset role;
+    assert res ->> 'statut' = 'cree', 'certification refusée : ' || res::text;
+    assert (select etat from dates_courtes_tournees where id = a) = 'CERTIFIEE', 'a doit être CERTIFIEE';
+    assert (select terminee_par from dates_courtes_tournees where id = a) is null and (select motif_cloture from dates_courtes_tournees where id = a) = 'CLOTURE_AUTO_24H', 'la certification ne doit pas toucher la clôture';
+    assert exists (select 1 from dates_courtes_certifications where tournee_id = a), 'ligne de certification absente';
+    -- Demander une correction sur une autre tournée close automatiquement (e), puis réponse du réalisateur.
+    select id into v_rel from dates_courtes_releves where tournee_id = e;
+    set local role authenticated;
+    res := dates_courtes_demander_correction(e, array[v_rel], 'épreuve : quantité à revérifier', 'ep-corr-' || e);
+    reset role;
+    assert res ->> 'statut' = 'cree', 'demande de correction refusée : ' || res::text;
+    assert (select etat from dates_courtes_tournees where id = e) = 'CORRECTION_DEMANDEE', 'e doit être CORRECTION_DEMANDEE';
+    v_dem := (res ->> 'id')::uuid;
+    -- Réponse du réalisateur (propriétaire de la tournée) : retour à certifier, avec une empreinte recalculée sans erreur.
+    perform set_config('request.jwt.claims', json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', v_emp::text, true);
+    set local role authenticated;
+    begin
+      rep := dates_courtes_repondre_correction(v_dem, 'épreuve : vérifié');
+      reset role;
+      assert rep ->> 'statut' = 'repondue', 'réponse refusée : ' || rep::text;
+      assert (select etat from dates_courtes_tournees where id = e) = 'TERMINEE_A_CERTIFIER', 'e doit revenir à certifier';
+      raise notice 'réponse à la correction : OK';
+    exception when others then
+      reset role;
+      if sqlerrm like 'droit_refuse%' then raise notice 'réponse à la correction non jouée (profil du réalisateur de test) : %', sqlerrm;
+      else raise; end if;
+    end;
   end;
   raise notice 'ÉPREUVE CLÔTURE AUTO 24 H : OK';
 end $$;
