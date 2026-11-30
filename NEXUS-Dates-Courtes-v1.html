@@ -580,6 +580,7 @@
     switch (x.type) {
       case 'commencee': return q + 'Commencée' + par;
       case 'terminee': return q + 'Terminée' + par;
+      case 'cloturee_auto': return q + 'Clôturée automatiquement après 24 h';
       case 'renommee': return q + 'Renommée' + par + ' : « ' + esc(x.ancien || '') + ' » devient « ' + esc(x.nouveau || '') + ' »';
       case 'certifiee': return q + 'Certifiée' + par + (x.observations ? '<br><span class="sv-meta">Observations : ' + esc(x.observations) + '</span>' : '');
       case 'correction_demandee': return q + 'Correction demandée' + par + ' sur ' + nb(x.produits || 0) + ' ' + ((x.produits || 0) > 1 ? 'produits' : 'produit') + '<br><span class="sv-meta">Motif : ' + esc(x.motif || '') + (x.reponse ? ' · Réponse : ' + esc(x.reponse) : '') + '</span>';
