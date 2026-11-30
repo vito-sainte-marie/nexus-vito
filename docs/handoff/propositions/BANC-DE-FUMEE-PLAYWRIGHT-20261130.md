@@ -33,3 +33,11 @@ Code du banc, nouvelle boucle automatique, toute lecture ou écriture en Product
 
 ## Critère de réussite
 Rejouer #410 sur une branche jetable : le banc doit rougir avant le merge.
+
+## Compléments validés par Guardian (#409, 7281193616, 30/11/2026)
+- Critère de succès : rejouer #410 et #448 sur une branche jetable ; le banc doit rougir avant fusion dans les deux cas.
+- Exécution dans la CI de la PR, une fois l'aperçu Cloudflare de ce commit prêt (attendre l'URL du commit, pas l'alias de branche).
+- Instabilité : une nouvelle tentative au plus, puis rouge. En cas d'échec, captures et journal console joints en artefact de CI.
+- Liste des pages tirée de l'arbre construit, avec les pages qui exigent une session séparées des autres.
+- Comptes de test sur Test uniquement (préparation préautorisée). Les secrets GitHub sont un geste du gérant ; aucun identifiant dans le dépôt.
+- Noms de secrets à créer par le gérant (un compte par rôle, environnement Test) : `SMOKE_TEST_URL_BASE`, `SMOKE_TEST_EMAIL_GERANT`, `SMOKE_TEST_PASSWORD_GERANT`, `SMOKE_TEST_EMAIL_RESPONSABLE`, `SMOKE_TEST_PASSWORD_RESPONSABLE`, `SMOKE_TEST_EMAIL_EMPLOYE`, `SMOKE_TEST_PASSWORD_EMPLOYE`, `SMOKE_TEST_EMAIL_CAISSIERE`, `SMOKE_TEST_PASSWORD_CAISSIERE`.
