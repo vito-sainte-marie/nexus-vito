@@ -31,10 +31,17 @@ t('« À recontrôler » est compté à vérifier, une promotion à traiter, eta
   assert.ok(correspond({ code: 'promo', priorite: 'moyenne' }, 'traiter'));
   assert.ok(!correspond({ code: 'retirer', etat_age: 'a_verifier' }, 'verifier'));
 });
-t('certifier et tous inchangés', () => {
-  assert.ok(correspond({ tournee_etat: 'TERMINEE_A_CERTIFIER' }, 'certifier'));
-  assert.ok(!correspond({ tournee_etat: 'EN_COURS' }, 'certifier'));
+t('« À certifier » ouvre le suivi filtré : tournées affichées = compteur', () => {
+  // le filtre articles « certifier » n'existe plus
+  assert.ok(!/if \(f === 'certifier'\)/.test(m[0]));
   assert.ok(correspond({}, 'tous'));
+  // le clic fixe le filtre d'état du suivi et ouvre la vue suivi
+  assert.ok(/f\.dataset\.f === 'certifier'\) \{ SV\.fe = 'TERMINEE_A_CERTIFIER'; SV\.rech = ''; SV\.plus = false; afficherVue\('suivi'\); return; \}/.test(html));
+  assert.ok(/SV\.fe === 'tous' \|\| t\.etat === SV\.fe/.test(html));
+  const tournees = [{ etat: 'TERMINEE_A_CERTIFIER' }, { etat: 'EN_COURS' }, { etat: 'TERMINEE_A_CERTIFIER' }, { etat: 'CERTIFIEE' }];
+  const compteur = tournees.filter(x => x.etat === 'TERMINEE_A_CERTIFIER').length;
+  const fe = 'TERMINEE_A_CERTIFIER';
+  assert.strictEqual(tournees.filter(x => fe === 'tous' || x.etat === fe).length, compteur);
 });
 t('titre de la carte A et compteurs à zéro neutres', () => {
   assert.ok(html.includes("'A · Stock à risque · provisoire'"));

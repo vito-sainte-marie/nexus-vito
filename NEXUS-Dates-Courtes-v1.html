@@ -350,14 +350,13 @@
     if (f === 'tous') return true;
     if (f === 'traiter') return it.code === 'retirer' || it.code === 'promo';
     if (f === 'verifier') return it.code === 'presence' || it.code === 'recontroler' || it.code === 'releve' || it.code === 'comparer';
-    if (f === 'certifier') return it.tournee_etat === 'TERMINEE_A_CERTIFIER';
     return true;
   }
 
   function liste(d){
     const nfOk = d.nature_fiscale.determinee;
     const items = d.liste.filter(it => correspond(it, FILTRE));
-    const noms = {traiter:'À traiter aujourd\'hui', verifier:'À vérifier', certifier:'Tournées à certifier'};
+    const noms = {traiter:'À traiter aujourd\'hui', verifier:'À vérifier'};
     const titre = FILTRE === 'tous' ? 'Liste de priorité' : 'Liste de priorité : ' + noms[FILTRE];
     const f = FILTRE === 'tous' ? '' : '<p class="aide">Filtre actif. Touchez de nouveau le compteur pour tout afficher.</p>';
     const lignes = items.length ? items.map(it => {
@@ -425,7 +424,8 @@
   racine.addEventListener('click', e => {
     const info = e.target.closest('.info');
     if (info && !(window.matchMedia && matchMedia('(hover:hover)').matches)) { const p = document.getElementById(info.getAttribute('aria-controls')); const ouvert = p.hidden; p.hidden = !ouvert; info.setAttribute('aria-expanded', String(ouvert)); return; }
-    const f = e.target.closest('[data-f]'); if (f && DONNEES) { FILTRE = FILTRE === f.dataset.f ? 'tous' : f.dataset.f; rendre(); const l = document.getElementById('titreListe'); if (l) l.scrollIntoView({block:'nearest'}); const bt = document.querySelector('.prio[data-f="' + FILTRE + '"]'); if (bt) bt.focus(); return; }
+    const f = e.target.closest('[data-f]'); if (f && f.dataset.f === 'certifier') { SV.fe = 'TERMINEE_A_CERTIFIER'; SV.rech = ''; SV.plus = false; afficherVue('suivi'); return; }
+    if (f && DONNEES) { FILTRE = FILTRE === f.dataset.f ? 'tous' : f.dataset.f; rendre(); const l = document.getElementById('titreListe'); if (l) l.scrollIntoView({block:'nearest'}); const bt = document.querySelector('.prio[data-f="' + FILTRE + '"]'); if (bt) bt.focus(); return; }
     const l = e.target.closest('[data-i]'); if (l) ouvrirFiche(Number(l.dataset.i));
   });
 
