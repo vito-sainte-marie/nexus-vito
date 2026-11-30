@@ -2,6 +2,11 @@
   "_doc": "Référence versionnée du banc de fumée. erreursConnues : erreurs console tolérées (motif en sous-chaîne, page facultative). pagesSession : pages qui renvoient à la connexion sans session. globauxExclus : globaux affectés sous condition.",
   "erreursConnues": [
     {
+      "page": "NEXUS-Carburants-Pilotage-v1.html",
+      "motif": "pageerror: Failed to execute 'observe' on 'MutationObserver': parameter 1 is not of type 'Node'. @ ",
+      "note": "Intermittente (absente d'un run, présente d'un autre sur le même arbre) : retirée à tort le 30/11 sur un seul run, rétablie. Non corrigée : hors périmètre du banc."
+    },
+    {
       "page": "NEXUS-Debug-v1.html",
       "motif": "pageerror: missing ) after argument list"
     },
