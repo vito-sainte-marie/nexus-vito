@@ -106,3 +106,56 @@
 - Livraison prouvée : 81 sur 81.
 - Autorisation retrouvée : 56 sur 81.
 - Non démontré : 25 sur 81.
+
+## Annexe E2 — Instruction Guardian du 30/11/2026
+
+Ajout seul, daté du 30/11/2026, à la demande de Guardian (commentaire 7287012673 de #409). Aucune ligne du relevé ci-dessus n'est modifiée : les 25 « non démontré » y restent tels quels, et cette annexe les complète.
+
+### Ce que l'annexe ajoute
+
+Une colonne « mise en ligne approuvée » : pour chacune des 25 PR, le run de déploiement Production qui porte (ou précède) son commit, et son état d'approbation. Les 25 runs sont approuvés par le compte `vito-sainte-marie`. Niveau de preuve : **HUMAN** (approbation par ce compte), et non **VERIFIED** (l'identité de la personne derrière le compte n'est pas établie par ce relevé).
+
+Sous-catégorie du constat 2 (« non démontré ») :
+
+- **2a — GO de fusion retrouvé hors du critère « même phrase »** : 5 PR (#386, #441, #445, #448, #450). Le critère du relevé exige le numéro de la PR et le GO dans la même phrase ; ces cinq GO se trouvent ailleurs dans le fil.
+- **2b — aucun GO retrouvé** : les 20 autres. Elles restent « non démontré ».
+
+### Les 25 PR
+
+| PR | Run de déploiement | État | Approuvé par | Niveau | Sous-catégorie | GO de fusion retrouvé |
+|---|---|---|---|---|---|---|
+| #381 | 45829158862 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #385 | 46297868288 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #386 | 45743338408 | approuvé | `vito-sainte-marie` | HUMAN | 2a | [383#issuecomment-7180877873](https://github.com/vito-sainte-marie/nexus-vito/issues/383#issuecomment-7180877873) |
+| #388 | 45831745570 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #389 | 45831745570 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #398 | 45911561058 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #413 | 46006701941 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #414 | 46052389849 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #416 | 46164275989 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #419 | 46087660234 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #420 | 46087660234 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #424 | 46087660234 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #426 | 46164275989 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #427 | 46164275989 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #433 | 46208410750 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #434 | 46211898310 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #435 | 46222547028 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #436 | 46278580632 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #438 | 46284805747 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #440 | 46307779210 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #441 | 46318054636 | approuvé | `vito-sainte-marie` | HUMAN | 2a | [409#issuecomment-7263749774](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7263749774) |
+| #442 | 46318681122 | approuvé | `vito-sainte-marie` | HUMAN | 2b | non démontré |
+| #445 | 46396038354 | approuvé | `vito-sainte-marie` | HUMAN | 2a | [409#issuecomment-7275060521](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7275060521) |
+| #448 | 46419312874 | approuvé | `vito-sainte-marie` | HUMAN | 2a | demande [409#issuecomment-7278337030](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7278337030) ; le GO lui-même n'est pas écrit sur GitHub |
+| #450 | 46424358747 | approuvé | `vito-sainte-marie` | HUMAN | 2a | demande [409#issuecomment-7279230173](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7279230173) ; le GO lui-même n'est pas écrit sur GitHub |
+
+### Totaux de l'annexe
+
+- Mise en ligne approuvée, niveau HUMAN : 25 sur 25.
+- Sous-catégorie 2a (GO retrouvé hors « même phrase ») : 5. Pour #448 et #450, seule la demande est écrite ; le GO a été donné hors GitHub.
+- Sous-catégorie 2b (aucun GO retrouvé) : 20, qui restent « non démontré ». Aucune reconstitution rétroactive.
+
+### Règle pour la suite
+
+Tout GO donné en conversation est relayé sur #409 au moment de la fusion, avec l'heure. Sans ce relais, la PR sera « non démontrée » au prochain relevé.
