@@ -1,0 +1,70 @@
+# Banc de fumée NEXUS (30/11/2026) — LECTURE SEULE. Il ne déploie rien, n'écrit rien dans le dépôt,
+# ne touche pas Production. Jeton : lecture du dépôt seulement.
+#
+# Volet 1 (toujours) : construit l'arbre du commit testé, le sert en local et le fait visiter par
+#   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
+#   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#410, #448).
+# Volet 2 (si le secret SMOKE_TEST_URL_BASE existe) : mêmes visites sur l'aperçu Cloudflare du commit
+#   (URL du commit, pas l'alias de branche). Sans le secret : annoncé « SAUTÉ », jamais vert.
+# Les comptes de test (SMOKE_TEST_EMAIL_/PASSWORD_ GERANT, RESPONSABLE, EMPLOYE, CAISSIERE) sont un geste
+#   du gérant ; cette version ne rejoue pas encore les parcours par rôle et l'écrit dans son journal.
+# Échec : captures et journal console déposés en artefact. Une seule reprise par page, puis rouge.
+name: Banc de fumee
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  banc-fumee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Construire l'arbre testé dans un dossier isolé
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash outils/build-isole.sh "$RUNNER_TEMP/arbre"
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.48.2
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Épreuves du banc (statique, mutants)
+        run: node test_banc_fumee_statique_20261130.js
+      - name: Rejouer #410 et #448 (le banc doit rougir)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node test_banc_fumee_rejeu_incidents_20261130.js --dir "$RUNNER_TEMP/arbre"
+      - name: Banc sur l'arbre construit
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --sha "${{ github.event.pull_request.head.sha || github.sha }}" --sortie "$RUNNER_TEMP/artefacts"
+      - name: Banc sur l'aperçu Cloudflare du commit
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SMOKE_TEST_URL_BASE: ${{ secrets.SMOKE_TEST_URL_BASE }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$SMOKE_TEST_URL_BASE" ]; then
+            echo "SAUTÉ — secret SMOKE_TEST_URL_BASE absent : l'aperçu du commit n'a pas été visité (ce n'est pas un vert)."
+            exit 0
+          fi
+          # SMOKE_TEST_URL_BASE porte le domaine du projet (ex. https://nexus-test-ddf.pages.dev) ;
+          # l'URL du commit est <8 premiers caractères du SHA>.<domaine du projet>.
+          hote="${SMOKE_TEST_URL_BASE#https://}"
+          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --base "https://${SHA:0:8}.${hote%/}" --sha "$SHA" --sortie "$RUNNER_TEMP/artefacts-apercu"
+      - name: Déposer captures et journal console
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: banc-fumee-artefacts
+          path: |
+            ${{ runner.temp }}/artefacts
+            ${{ runner.temp }}/artefacts-apercu
+          if-no-files-found: ignore
