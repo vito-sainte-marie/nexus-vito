@@ -27,8 +27,8 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
 - La connexion vise la base Supabase Test : les parcours n'ont de sens que sur un aperçu Test, pas sur l'arbre servi en local.
 
 ## Aperçu du commit
-- Forme réelle observée : `https://<8 premiers caractères du SHA>.nexus-test-ddf.pages.dev` (vue sur #448 et #451).
-  Le workflow la dérive du SHA ; le domaine `nexus-test-ddf.pages.dev` est écrit en dur dans le workflow (valeur publique, aucune variable de dépôt).
+- Forme réelle : `https://<identifiant de déploiement Cloudflare, 8 hexa>.nexus-test-ddf.pages.dev`. **Ce préfixe n'est pas le SHA** (mesuré sur #455 : SHA f85dd8a, préfixe 55398858) ; l'hypothèse « SHA » de la première version était fausse.
+  Le workflow lit l'URL dans le check « Cloudflare Pages » du commit (permission `checks: read`) ; le domaine `nexus-test-ddf.pages.dev` est écrit en dur dans le workflow (valeur publique, aucune variable de dépôt).
   Le banc attend 10 minutes au plus que l'aperçu réponde et que `nexus-build.js` porte le SHA testé ; au-delà : ROUGE « aperçu indisponible », jamais « SAUTÉ ».
 - Verdict : tant qu'un parcours est SAUTÉ, le banc écrit « VERT PARTIEL : n parcours non exécutés », jamais « VERT » seul.
 

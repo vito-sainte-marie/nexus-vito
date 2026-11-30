@@ -5,8 +5,9 @@
 #   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
 #   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#448, #410).
 # Volet 2 (toujours) : mêmes visites sur l'aperçu Cloudflare du commit, domaine écrit en dur ci-dessous
-#   (<8 premiers caractères du SHA>.nexus-test-ddf.pages.dev, pas l'alias de branche ; valeur publique, pas un secret).
-#   Le banc ATTEND (10 min au plus) que l'aperçu réponde et que nexus-build.js porte le SHA testé.
+#   (nexus-test-ddf.pages.dev ; valeur publique, pas un secret). Le préfixe de l'URL est l'identifiant de
+#   déploiement Cloudflare, PAS le SHA : on le lit dans le check « Cloudflare Pages » du commit (checks: read).
+#   Le banc ATTEND (10 min au plus) ce check, puis que nexus-build.js de l'aperçu porte le SHA testé.
 #   Au-delà : ROUGE « aperçu indisponible », jamais SAUTÉ.
 # Parcours par rôle (volet 2 seulement) : Manager Test, Créateur Test, Employé Test A et B, avec les secrets
 #   EXISTANTS NEXUS_TEST_*_PIN de la recette. Sans PIN : « SAUTÉ ». Pas de compte gérant distinct sur Test.
@@ -19,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   banc-fumee:
@@ -59,17 +61,23 @@ jobs:
           NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
           NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          APERCU="https://${SHA:0:8}.nexus-test-ddf.pages.dev"
-          echo "Attente de l'aperçu du commit ${SHA:0:8} (10 min au plus)…"
-          pret=0
+          pret=0; APERCU=""
+          echo "Attente de l'aperçu Cloudflare du commit ${SHA:0:8} (10 min au plus)…"
           for i in $(seq 1 60); do
-            corps="$(curl -fsS --max-time 10 "$APERCU/nexus-build.js" 2>/dev/null || true)"
-            if [ -n "$corps" ] && printf '%s' "$corps" | grep -q "$SHA"; then pret=1; break; fi
+            if [ -z "$APERCU" ]; then
+              texte="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq '.check_runs[] | select(.name=="Cloudflare Pages") | .output.summary' 2>/dev/null || true)"
+              APERCU="$(printf '%s' "$texte" | grep -oE 'https://[0-9a-f]{8}\.nexus-test-ddf\.pages\.dev' | head -1 || true)"
+            fi
+            if [ -n "$APERCU" ]; then
+              corps="$(curl -fsS --max-time 10 "$APERCU/nexus-build.js" 2>/dev/null || true)"
+              if [ -n "$corps" ] && printf '%s' "$corps" | grep -q "$SHA"; then pret=1; break; fi
+            fi
             sleep 10
           done
           if [ "$pret" != 1 ]; then
-            echo "ROUGE aperçu indisponible : $APERCU/nexus-build.js ne répond pas ou ne porte pas le SHA $SHA après 10 min. Ce n'est ni un vert ni un contrôle sauté."
+            echo "ROUGE aperçu indisponible : ${APERCU:-aucune URL publiée par le check Cloudflare Pages} ne répond pas ou ne porte pas le SHA $SHA après 10 min. Ce n'est ni un vert ni un contrôle sauté."
             exit 1
           fi
           node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --base "$APERCU" --sha "$SHA" --sortie "$RUNNER_TEMP/artefacts-apercu"
