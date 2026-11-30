@@ -62,8 +62,6 @@ jobs:
           NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
-          # Origine de branche inscrite dans ORIGINES_AUTORISEES (Test) : la connexion refuse toute autre origine (CORS).
-          ALIAS_CONNEXION: https://claude-banc-de-fumee-20261130.nexus-test-ddf.pages.dev
         run: |
           pret=0; APERCU=""
           echo "Attente de l'aperçu Cloudflare du commit ${SHA:0:8} (10 min au plus)…"
@@ -83,6 +81,11 @@ jobs:
             exit 1
           fi
           # L'alias de branche doit servir CE commit, sinon on testerait un autre code.
+          # Alias de branche : lu dans le check Cloudflare (Cloudflare le tronque, on ne le recompose pas). La connexion
+          # n'accepte que les origines inscrites dans ORIGINES_AUTORISEES (Test) : hors liste, ROLE_CONNEXION_RESEAU.
+          ALIAS_CONNEXION="$(printf '%s' "$texte" | grep -oE 'https://[a-z0-9-]+\.nexus-test-ddf\.pages\.dev' | grep -v "$APERCU" | head -1 || true)"
+          echo "Alias de branche lu dans le check : ${ALIAS_CONNEXION:-aucun}"
+          if [ -z "$ALIAS_CONNEXION" ]; then echo "ROUGE aucun alias de branche publié par le check Cloudflare Pages."; exit 1; fi
           alias_ok=0
           for i in $(seq 1 30); do
             corps="$(curl -fsS --max-time 10 "$ALIAS_CONNEXION/nexus-build.js" 2>/dev/null || true)"
