@@ -40,3 +40,6 @@ Le changement se fait par `POST {action:"changer_code", prenom, code_actuel, nou
 Client (étape 3) : un 546 ou tout autre 5xx s'affiche « indisponible, réessayez », avec une seule reprise automatique après 1 à 3 s tirées au hasard, sans autre boucle. Pas de sémaphore dans ce lot.
 
 Alerte retenue : au moins 3 réponses 5xx en 1 minute sur `connexion`.
+
+## Note — origine du candidat #65
+`rebuild-carburants-65-202609` n'est pas réinscrite dans `ORIGINES_AUTORISEES` (décision du gérant, 30/11/2026) : la recette du candidat #65 n'a plus à tourner. Rien n'est supprimé. Renouvellement des codes de Test : `docs/recette/renouvellement-codes-test.md`.
