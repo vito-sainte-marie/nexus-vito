@@ -46,3 +46,9 @@ Option 1. Elle respecte la règle (pas d'écriture déclenchée par une lecture)
 
 ## Autorisations
 Aucun code serveur avant la revue de Guardian. Épreuve sur Test : préautorisée. Production : GO distinct du gérant ; aucune fusion.
+
+## Retour arrière (décision Guardian, #409)
+
+- Job non planifié, aucune tournée close automatiquement : le fichier de retour `supabase/retours/20261130180000_retour_dates_courtes_cloture_auto_24h.sql` s'applique en entier.
+- Job actif et tournées déjà closes automatiquement : le retour est `select cron.unschedule('dates_courtes_cloture_auto_24h');`, données conservées. On ne rejoue pas le fichier de retour : sa garde le refuse tant que `motif_cloture` est renseigné.
+- Production : GO distinct du gérant pour la migration et pour l'activation du job. La tournée ouverte depuis le 26/11 se fermera à la mise en service.
