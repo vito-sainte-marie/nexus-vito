@@ -17,6 +17,8 @@ const srcDe = b => { const m = /\bsrc="([^"]+)"/.exec(b); return m ? m[1].replac
 const externes = h => balises(h).map(b => ({ src: srcDe(b), defer: /\bdefer\b/.test(b), async: /\basync\b/.test(b) })).filter(s => s.src);
 const PDF_LIB = /pdf-lib/;
 const SCRIPTS_PROPRES = ['nexus-charger-pdf.js', 'nexus-demarrer-principal.js'];
+// Scripts autrefois écrits par document.write (ignoré sous defer, incident #448/#450) : désormais balises defer explicites.
+const SCRIPTS_EX_DOCUMENT_WRITE = ['nexus-carburant-commande-donnees-core.js', 'nexus-carburant-commande-coherence-v1.js'];
 
 PAGES.forEach(p => {
   t(p + ' : tous les scripts externes sont différés sauf nexus-theme.js, jamais async', () => {
@@ -32,7 +34,7 @@ PAGES.forEach(p => {
     const apres = externes(lire(p)).map(s => s.src);
     const avant = REFERENCE[p];
     assert.ok(Array.isArray(avant) && avant.length > 0, 'référence absente pour ' + p);
-    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
+    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !SCRIPTS_EX_DOCUMENT_WRITE.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
   });
 
