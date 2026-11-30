@@ -4,8 +4,8 @@
 # Volet 1 (toujours) : construit l'arbre du commit testé, le sert en local et le fait visiter par
 #   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
 #   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#448, #410).
-# Volet 2 (toujours) : mêmes visites sur l'aperçu Cloudflare du commit, domaine écrit en dur ci-dessous
-#   (nexus-test-ddf.pages.dev ; valeur publique, pas un secret). Le préfixe de l'URL est l'identifiant de
+# Volet 2 (toujours) : mêmes visites sur l'aperçu Cloudflare du commit. Aucune URL écrite en dur : le banc lit l'adresse de
+#   l'aperçu et l'alias de branche dans le check « Cloudflare Pages » (le domaine du projet n'est qu'un motif). Le préfixe de l'URL est l'identifiant de
 #   déploiement Cloudflare, PAS le SHA : on le lit dans le check « Cloudflare Pages » du commit (checks: read).
 #   Le banc ATTEND (10 min au plus) ce check, puis que nexus-build.js de l'aperçu porte le SHA testé.
 #   Au-delà : ROUGE « aperçu indisponible », jamais SAUTÉ.
