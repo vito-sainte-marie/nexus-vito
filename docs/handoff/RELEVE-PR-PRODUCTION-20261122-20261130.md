@@ -10,7 +10,7 @@
 
 ## Limites
 
-- Le nombre de PR est 81. La demande en annonçait 70 (#352 à #450) ; la mesure donne 81, toutes fusionnées vers `production` entre le 22/11 et le 30/11.
+- Le nombre de PR est 83. La demande en annonçait 70 (#352 à #450) ; la mesure donne 81 sur cette plage, plus #452 et #454 fusionnées le 30/11 après l'établissement du relevé, toutes vers `production` entre le 22/11 et le 30/11.
 - Le « lot de rattachement » est déduit du titre et du nom de branche ; ce n’est pas un champ du registre.
 - « Migrations » liste les fichiers `supabase/migrations/` du diff de la PR. Leur application en Production n’est ni lue ni démontrée ici (hors périmètre : registre des migrations Production, E4).
 - Environnement : toutes les PR visent `production` (site servi par GitHub Pages). Une base Test n’est pas concernée par une fusion.
@@ -100,9 +100,11 @@
 | #447 | Revert #410 : nexus-config.js absent en Production (urgence) | `6a19f14c` | 2026-11-30 | non déduit du titre ni de la branche | aucune | prouvée (run 46416626400) | retrouvée : [409#issuecomment-7278206639](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7278206639) |
 | #448 | Build : config avant auth même différé + épreuve sur l'arbre construit (reprise de #410) | `5d43d79b` | 2026-11-30 | non déduit du titre ni de la branche | aucune | prouvée (run 46419312874) | non démontré |
 | #450 | Revert #448 : document.write ignoré, commande carburant absente (urgence) | `5c490c5f` | 2026-11-30 | non déduit du titre ni de la branche | aucune | prouvée (run 46424358747) | non démontré |
+| #452 | DC5 : Stock à risque provisoire, compteurs et filtre sur le code | `07c0662f` | 2026-11-30 | DATES-COURTES | aucune | prouvée (run 46470956504) | retrouvée : [409#issuecomment-7286747080](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7286747080) |
+| #454 | DC5 : clôture automatique des tournées après 24 h | `3a40faab` | 2026-11-30 | DATES-COURTES | 20261130180000 | prouvée (run 46476954368) | retrouvée : [409#issuecomment-7286927205](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7286927205) |
 
 ## Totaux
 
-- Livraison prouvée : 81 sur 81.
-- Autorisation retrouvée : 56 sur 81.
-- Non démontré : 25 sur 81.
+- Livraison prouvée : 83 sur 83.
+- Autorisation retrouvée : 58 sur 83.
+- Non démontré : 25 sur 83.
