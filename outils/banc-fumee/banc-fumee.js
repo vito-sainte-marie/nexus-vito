@@ -64,7 +64,7 @@ async function visiter(browser, base, page, ref) {
   try { await p.goto(base + '/' + page, { waitUntil: 'networkidle', timeout: 30000 }); }
   catch (e) { ecarts.push({ page, code: 'CHARGEMENT', detail: e.message.split('\n')[0] }); }
   await p.waitForTimeout(300);
-  const finale = new URL(p.url()).pathname.replace(/^\//, '');
+  const finale = new URL(p.url()).pathname.replace(/^\//, '').replace(/\.html$/, '') + '.html';  // Cloudflare Pages sert les pages sans extension (308) : normaliser avant de comparer
   const session = finale === 'NEXUS-Login-v1.html' && page !== 'NEXUS-Login-v1.html';
   for (const r of locales) if (r.s >= 400 && !(ref.reponsesLocalesTolerees || []).includes(r.u)) ecarts.push({ page, code: 'REQUETE_LOCALE_' + r.s, detail: r.u });
   const html = fs.readFileSync(path.join(dir, page), 'utf8');

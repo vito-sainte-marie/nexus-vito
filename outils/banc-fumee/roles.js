@@ -40,7 +40,7 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
     }
     for (const e of [...new Set(erreurs)]) if (!erreursTolerees.some(t => e.includes(t))) ecarts.push({ page: '(parcours)', code: 'ROLE_ERREUR_JS', detail: role.libelle + ' : ' + e });
   } catch (e) {
-    ecarts.push({ page: '(connexion)', code: 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n')[0].slice(0, 200) });
+    ecarts.push({ page: '(connexion)', code: 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 500) });
   } finally { await ctx.close(); }
   return ecarts;
 }
