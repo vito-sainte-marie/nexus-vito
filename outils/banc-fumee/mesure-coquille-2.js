@@ -18,7 +18,8 @@ const DIRS = { V2: arg('v2') };
 const PAGES = ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html'];
 const N = 3;
 const VUES = [[1280, 800], [375, 812]];
-const VARIANTES = ['base', 'sans-bandeau', 'sans-mono700', 'sans-polices'];
+const VARIANTES = ['base', 'sans-bandeau', 'sans-mono700', 'sans-polices', 'sans-statut', 'sans-rattrapage'];
+const CSS_NEUTRE = { 'sans-statut': '#releveStatutJour{display:none!important}', 'sans-rattrapage': '#rattrapageZone{display:none!important}' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 function servir(racine) {
@@ -88,11 +89,13 @@ async function passe(etiquette, racine, env) {
       if (v === 'sans-mono700') await ctx.route(/fonts\.googleapis\.com/, async r => { const rep = await r.fetch(); let t = await rep.text();
         t = t.replace(/(\/\*[^*]*\*\/\s*)?@font-face\s*\{[^}]*font-family:\s*'IBM Plex Mono';[^}]*font-weight:\s*700;[^}]*\}/g, () => { info.cssBlocsRetires++; return ''; });
         await r.fulfill({ response: rep, body: t }); });
+      if (CSS_NEUTRE[v]) await ctx.addInitScript((css) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }); }, CSS_NEUTRE[v]);
       const p0 = await ctx.newPage();
       await connecter(p0, base, env.NEXUS_TEST_MANAGER_NOM || 'Manager Test', env.NEXUS_TEST_MANAGER_PIN);
       await p0.evaluate(() => localStorage.setItem('nexus_theme', 'jour'));
       await p0.close();
       for (const page of PAGES) {
+        if (CSS_NEUTRE[v] && !/Pilotage/.test(page)) continue;
         const mesures = [];
         for (let i = 0; i < N; i++) mesures.push(await charger(ctx, base, page));
         sortie[w + 'x' + hh + ' | ' + v + ' | ' + page] = { mesures, info };
