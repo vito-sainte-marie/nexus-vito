@@ -27,6 +27,24 @@
   // mesure n'est pas croyable.
   var REPLI = 30;
 
+  // PISTE SYNCHRONE (#409, coquille, étape 1). Ce script s'exécute dans le <head>,
+  // avant le premier rendu : on pose tout de suite la marge que `ajuster` posera
+  // après DOMContentLoaded. Sans cela le contenu naît à 0 px puis descend de la
+  // hauteur du bandeau (30 px en large, 46 px à 375 de large) — un décalage de
+  // toute la page, mesuré et propre à l'environnement de recette. La feuille ne
+  // sert que tant que `ajuster` n'a pas posé son style en ligne, qui la
+  // supplante sans bouger si les hauteurs coïncident. Jamais en production :
+  // on est derrière l'égalité stricte à « test » ci-dessus.
+  if (document.readyState === 'loading' && document.head && document.createElement) {
+    try {
+      var piste = document.createElement('style');
+      piste.id = ID + '-piste';
+      piste.textContent = 'html{margin-top:' + REPLI + 'px}' +
+        '@media (max-width:480px){html{margin-top:46px}}';
+      document.head.appendChild(piste);
+    } catch (e) { /* la mesure suivra à DOMContentLoaded */ }
+  }
+
   function ajuster(bandeau) {
     var h = bandeau.getBoundingClientRect().height;
 
