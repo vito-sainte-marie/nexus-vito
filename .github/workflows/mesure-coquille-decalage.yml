@@ -21,7 +21,7 @@ jobs:
           path: v2src
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: 811885470f126c34181931e4d0327aa9800af5a3
+          ref: production
           path: v1src
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -42,7 +42,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           NEXUS_TEST_MANAGER_NOM: Manager Test
           NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
-        run: node v2src/outils/banc-fumee/mesure-coquille-2.js --v1 "$RUNNER_TEMP/arbre-v1" --v2 "$RUNNER_TEMP/arbre-v2" --port 4173 --sortie "$RUNNER_TEMP/mesure-coquille"
+        run: node v2src/outils/banc-fumee/mesure-coquille-2.js --v1 "$RUNNER_TEMP/arbre-v1" --v2 "$RUNNER_TEMP/arbre-v2" --nom1 PRODUCTION --nom2 BRIEF446 --pages NEXUS-Brief-v1.html,NEXUS-App-v1.html --variantes base --port 4173 --sortie "$RUNNER_TEMP/mesure-coquille"
       - name: Déposer le rapport
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

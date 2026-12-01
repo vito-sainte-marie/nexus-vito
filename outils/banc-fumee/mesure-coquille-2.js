@@ -14,11 +14,11 @@ try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = requ
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 4173)), SORTIE = path.resolve(arg('sortie', 'sortie-mesure-coquille'));
-const DIRS = { 'ETAPE3': arg('v2'), 'ETAPE2': arg('v1') };
-const PAGES = ['NEXUS-Carburants-Pilotage-v1.html'];
+const DIRS = { [arg('nom2', 'ETAPE3')]: arg('v2'), [arg('nom1', 'ETAPE2')]: arg('v1') };
+const PAGES = arg('pages', 'NEXUS-Carburants-Pilotage-v1.html').split(',');
 const N = 5;
 const VUES = [[1280, 800], [375, 812]];
-const VARIANTES = ['base', 'sans-bandeau', 'pastille-masquee', 'sans-mono700', 'pastille-masquee+sans-mono700', 'sans-statut'];
+const VARIANTES = arg('variantes', 'base,sans-bandeau,pastille-masquee,sans-mono700,pastille-masquee+sans-mono700,sans-statut').split(',');
 const VARIANTES_ANCIENNES = ['base', 'sans-bandeau', 'sans-statut', 'sans-rattrapage', 'reserve-zones', 'reserve-tout', 'reserve-situation', 'reserve-pleine', 'sbd+situation', 'sbd+pleine'];
 const RES = '#situationZone{min-height:135px}#lectureNexusZone{min-height:120px}#commandeCarburantZone{min-height:120px}#livraisonZone{min-height:60px}';
 const CSS_NEUTRE = { 'pastille-masquee': '#releveStatutJour.lecture{display:none!important}', 'pastille-masquee+sans-mono700': '#releveStatutJour.lecture{display:none!important}', 'sans-statut': '#releveStatutJour{display:none!important}', 'sans-rattrapage': '#rattrapageZone{display:none!important}',
