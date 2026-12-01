@@ -18,10 +18,12 @@ const DIRS = { V2: arg('v2') };
 const PAGES = ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html'];
 const N = 3;
 const VUES = [[1280, 800], [375, 812]];
-const VARIANTES = ['base', 'sans-bandeau', 'sans-statut', 'sans-rattrapage', 'reserve-zones', 'reserve-tout', 'reserve-situation', 'reserve-pleine'];
+const VARIANTES = ['base', 'sans-bandeau', 'sans-statut', 'sans-rattrapage', 'reserve-zones', 'reserve-tout', 'reserve-situation', 'reserve-pleine', 'sbd+situation', 'sbd+pleine'];
 const RES = '#situationZone{min-height:135px}#lectureNexusZone{min-height:120px}#commandeCarburantZone{min-height:120px}#livraisonZone{min-height:60px}';
 const CSS_NEUTRE = { 'sans-statut': '#releveStatutJour{display:none!important}', 'sans-rattrapage': '#rattrapageZone{display:none!important}',
   'reserve-zones': RES,
+  'sbd+situation': '#situationZone{min-height:1322px}',
+  'sbd+pleine': '#situationZone{min-height:1322px}#rattrapageZone{min-height:295px}@media(max-width:600px){#rattrapageZone{min-height:333px}}#releveStatutJour{display:inline-block;min-width:143px;min-height:31px}',
   'reserve-situation': '#situationZone{min-height:1322px}',
   'reserve-pleine': '#situationZone{min-height:1322px}#rattrapageZone{min-height:295px}@media(max-width:600px){#rattrapageZone{min-height:333px}}#releveStatutJour{display:inline-block;min-width:143px;min-height:31px}',
   'reserve-tout': RES + '#releveStatutJour{display:inline-block;min-width:11em;min-height:1.3em}#rattrapageZone{min-height:96px}#heroCarburants #texte,#heroCarburants .entete-texte{min-height:96px}' };
@@ -89,7 +91,7 @@ async function passe(etiquette, racine, env) {
     for (const [w, hh] of VUES) for (const v of VARIANTES) {
       const ctx = await browser.newContext({ viewport: { width: w, height: hh } });
       const info = { cssBlocsRetires: 0 };
-      if (v === 'sans-bandeau') await ctx.route('**/nexus-bandeau-environnement.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '/* neutralisé (mesure) */' }));
+      if (v === 'sans-bandeau' || v.startsWith('sbd+')) await ctx.route('**/nexus-bandeau-environnement.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '/* neutralisé (mesure) */' }));
       if (v === 'sans-polices') await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
       if (v === 'sans-mono700') await ctx.route(/fonts\.googleapis\.com/, async r => { const rep = await r.fetch(); let t = await rep.text();
         t = t.replace(/(\/\*[^*]*\*\/\s*)?@font-face\s*\{[^}]*font-family:\s*'IBM Plex Mono';[^}]*font-weight:\s*700;[^}]*\}/g, () => { info.cssBlocsRetires++; return ''; });
