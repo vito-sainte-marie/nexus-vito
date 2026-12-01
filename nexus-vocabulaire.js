@@ -1265,5 +1265,13 @@
     aucuneDonnee: 'Aucun quart attribuable à un pompiste n’est encore mesuré.',
   };
 
+  // Coquille Carburants-Pilotage (#409, étape 3) : libellé de la pastille de statut
+  // pendant la lecture du relevé. Ce n'est PAS un statut : une erreur ou une lecture
+  // en cours ne se dit jamais « Non saisi » (la pastille n'affirme rien tant que la
+  // lecture n'a pas répondu).
+  NexusVocab.statutReleve = {
+    lecture: 'Lecture du relevé…',
+  };
+
   global.NexusVocab = NexusVocab;
 })(window);

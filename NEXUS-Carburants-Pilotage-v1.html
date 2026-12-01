@@ -25,6 +25,7 @@
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261124-0001"></script>
 <script src="nexus-etats-conseiller.js"></script>
+<script src="nexus-vocabulaire.js?v=20260904-0104"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-desktop.js?v=20261124-1500"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
@@ -625,6 +626,7 @@
   .selecteurs .relever-statut{font-family:var(--sans); font-size:13px; padding:6px 12px; white-space:normal;}
   .selecteurs .relever-statut.saisi{background:rgba(52,199,89,.14); border-color:rgba(52,199,89,.5); color:var(--green);}
   .selecteurs .relever-statut.a-completer,.selecteurs .relever-statut.a-valider{background:rgba(245,166,35,.14); border-color:rgba(245,166,35,.5); color:var(--amber);}
+  .selecteurs .relever-statut.lecture{background:var(--panel-raised); color:var(--text-mid);}
   .selecteurs .relever-statut.non-saisi{background:var(--panel-raised); color:var(--text-mid);}
   .selecteurs .relever-statut.non-realise{background:rgba(240,87,90,.12); border-color:rgba(240,87,90,.45);}
   :root[data-theme="jour"] .selecteurs .relever-statut.saisi{background:#E4F4EC; border-color:#9ED3BB;}
@@ -732,7 +734,7 @@
       <div class="selecteurs">
         <span class="pastille nexus-nom-commerce" id="pastilleSite"></span>
         <span class="pastille" id="pastilleDate"></span>
-        <span class="statut-ligne"><span class="relever-statut" id="releveStatutJour"></span>
+        <span class="statut-ligne"><span class="relever-statut lecture" id="releveStatutJour">Lecture du relevé…</span>
         <button type="button" class="info-btn" id="btnInfoPage" aria-label="À propos de cette page" aria-expanded="false" aria-controls="infoPage">i</button></span>
       </div>
       <div class="info-panneau" id="infoPage" hidden>La couleur du carburant identifie le produit, pas un niveau d'alerte. Les chiffres de vente sont en lecture seule : la moyenne vendue est celle des 7 derniers jours avec données, l'autonomie est une estimation par quart. Les écarts et le rapprochement gardent leurs règles habituelles.</div>
