@@ -15,7 +15,8 @@ try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = requ
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 4173)), SORTIE = path.resolve(arg('sortie', 'sortie-mesure-coquille'));
 const DIRS = { V1: arg('v1'), V2: arg('v2') };
-const PAGES = ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html'];
+const PAGES = arg('pages', 'NEXUS-App-v1.html,NEXUS-Brief-v1.html,NEXUS-Carburants-Pilotage-v1.html').split(',');
+const VUES = arg('vues', '1280x800').split(',').map(v => v.split('x').map(Number));
 const N = 5;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
@@ -73,12 +74,17 @@ async function passe(etiquette, racine, env) {
     await connecter(p0, base, env.NEXUS_TEST_MANAGER_NOM || 'Manager Test', env.NEXUS_TEST_MANAGER_PIN);
     await p0.evaluate(() => localStorage.setItem('nexus_theme', 'jour'));
     await p0.close();
-    for (const page of PAGES) {
-      const mesures = [];
-      for (let i = 0; i < N; i++) mesures.push(await charger(ctx, base, page));
-      sortie[page] = mesures;
-    }
+    await ctx.storageState({ path: path.join(require('os').tmpdir(), 'etat-coq-' + etiquette + '.json') });
     await ctx.close();
+    for (const [w, h] of VUES) {
+      const c2 = await browser.newContext({ viewport: { width: w, height: h }, storageState: path.join(require('os').tmpdir(), 'etat-coq-' + etiquette + '.json') });
+      for (const page of PAGES) {
+        const mesures = [];
+        for (let i = 0; i < N; i++) mesures.push(await charger(c2, base, page));
+        sortie[page + ' @' + w + 'x' + h] = mesures;
+      }
+      await c2.close();
+    }
   } finally { await browser.close(); await new Promise(r => srv.close(r)); }
   return sortie;
 }
@@ -107,7 +113,7 @@ function synthese(mesures) {
   for (const [et, dir] of Object.entries(DIRS)) brut[et] = await passe(et, dir, env);
   const rapport = {};
   const sortieTexte = [];
-  for (const page of PAGES) {
+  for (const page of Object.keys(brut.V1)) {
     rapport[page] = {};
     sortieTexte.push('\n=== ' + page + ' ===');
     for (const et of ['V1', 'V2']) {
@@ -119,6 +125,7 @@ function synthese(mesures) {
       for (const l of s.lignes) sortieTexte.push('  - ' + l.element + ' : ' + l.valeurMediane.toFixed(4) + ' à ~' + l.instantMedian + ' ms, vu dans ' + l.chargements + '/5 ; rect ' + JSON.stringify(l.avant) + ' → ' + JSON.stringify(l.apres) + ' ; causes ' + JSON.stringify(l.causes) + ' ; chemin ' + l.chemin);
     }
   }
+  try { fs.unlinkSync(path.join(require('os').tmpdir(), 'etat-coq-V1.json')); fs.unlinkSync(path.join(require('os').tmpdir(), 'etat-coq-V2.json')); } catch (_) {}
   fs.writeFileSync(path.join(SORTIE, 'mesure-coquille.json'), JSON.stringify({ rapport, brut }, null, 1));
   fs.writeFileSync(path.join(SORTIE, 'mesure-coquille.txt'), sortieTexte.join('\n'));
   console.log(sortieTexte.join('\n'));
