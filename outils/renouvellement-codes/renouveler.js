@@ -45,13 +45,20 @@ async function appeler(origine, corps, jwt) {
     nouveaux[k] = env['NOUVEAU_' + k] || ''; actuels[k] = env['PIN_' + k] || '';
     masquer(nouveaux[k]); masquer(actuels[k]);
   }
+  // Chaque compte est indépendant : NOUVEAU_<k> absent = « inchangé, ignoré » (aucun appel, aucun échec).
+  // NOUVEAU_<k> présent mais invalide (ni 6 chiffres, faible, identique à l'actuel) = arrêt avant tout appel.
+  const ignores = new Set(Object.keys(NOMS).filter(k => !nouveaux[k]));
+  for (const k of ignores) etat[k] = 'inchangé, ignoré (secret NEXUS_TEST_' + k + '_PIN_NOUVEAU absent)';
   for (const k of Object.keys(NOMS)) {
+    if (ignores.has(k)) continue;
     const n = nouveaux[k];
-    if (!/^\d{6}$/.test(n)) arret('Secret NEXUS_TEST_' + k + '_PIN_NOUVEAU absent ou différent de 6 chiffres. Rien n\'a été appelé.');
+    if (!/^\d{6}$/.test(n)) arret('Secret NEXUS_TEST_' + k + '_PIN_NOUVEAU différent de 6 chiffres. Rien n\'a été appelé.');
     if (faible(n)) arret('Secret NEXUS_TEST_' + k + '_PIN_NOUVEAU trop faible (chiffres identiques ou suite). Rien n\'a été appelé.');
     if (n === actuels[k]) arret('Secret NEXUS_TEST_' + k + '_PIN_NOUVEAU identique au code actuel. Rien n\'a été appelé.');
   }
-  if (new Set(Object.values(nouveaux)).size !== 5) console.log('::warning::Deux comptes reçoivent le même nouveau code ; préférez cinq codes distincts.');
+  const presents = Object.keys(NOMS).filter(k => !ignores.has(k));
+  if (presents.length === 0) { console.log('Aucun NOUVEAU présent : rien à renouveler, aucun appel.'); recap(); return; }
+  if (new Set(presents.map(k => nouveaux[k])).size !== presents.length) console.log('::warning::Deux comptes reçoivent le même nouveau code ; préférez cinq codes distincts.');
 
   // 1. Session du Créateur (auteur des réinitialisations). Un refus arrête tout.
   const cr = await appeler(origine, { prenom: NOMS.CREATEUR, code: actuels.CREATEUR });
@@ -64,6 +71,7 @@ async function appeler(origine, corps, jwt) {
   const equipe = Object.fromEntries(eq.json.equipe.map(l => [l.nom, l]));
   for (const k of ['MANAGER', 'CREATEUR', 'EMPLOYEE_A', 'EMPLOYEE_B', 'GERANT']) {
     const l = equipe[NOMS[k]];
+    if (ignores.has(k)) continue;
     if (!l) { if (k.startsWith('EMPLOYEE') || k === 'GERANT') arret(NOMS[k] + ' absent de la liste que le Créateur peut agir (site ou accès créateur). Arrêt, aucun compte modifié.'); continue; }
     if (l.etat === 'verrouille' || l.a_deverrouiller) arret(NOMS[k] + ' est verrouillé. Rien n\'est fait, déverrouillez-le d\'abord. Aucun compte modifié.');
     console.log(NOMS[k] + ' : état lu = ' + l.etat + '.');
@@ -71,6 +79,7 @@ async function appeler(origine, corps, jwt) {
 
   // 3. Employés A et B et Gérant Test : réinitialisation par le Créateur, puis choix du code par l'employé.
   for (const k of ['EMPLOYEE_A', 'EMPLOYEE_B', 'GERANT']) {
+    if (ignores.has(k)) continue;
     const cible = equipe[NOMS[k]].user_id;
     const rz = await appeler(origine, { action: 'reinitialiser_code', cible }, jwtCreateur);
     if (rz.statut !== 200 || typeof rz.json?.code_temporaire !== 'string') arret('Réinitialisation de ' + NOMS[k] + ' refusée (HTTP ' + rz.statut + '). Arrêt, aucun retry.');
@@ -83,6 +92,7 @@ async function appeler(origine, corps, jwt) {
 
   // 4. Manager puis Créateur (en dernier) : auto-changement avec le code actuel.
   for (const k of ['MANAGER', 'CREATEUR']) {
+    if (ignores.has(k)) continue;
     let jwt = jwtCreateur;
     if (k === 'MANAGER') {
       const m = await appeler(origine, { prenom: NOMS.MANAGER, code: actuels.MANAGER });
@@ -93,5 +103,6 @@ async function appeler(origine, corps, jwt) {
     if (ch.statut !== 200 || !ch.json?.ok) arret('Changement de code de ' + NOMS[k] + ' refusé (HTTP ' + ch.statut + '). Arrêt, aucun retry.');
     etat[k] = 'renouvelé'; console.log(NOMS[k] + ' : code renouvelé.');
   }
-  console.log('TERMINÉ : 5 codes renouvelés.'); recap();
+  const nb = presents.length;
+  console.log('TERMINÉ : ' + nb + ' renouvelé' + (nb > 1 ? 's' : '') + ', ' + ignores.size + ' ignoré' + (ignores.size > 1 ? 's' : '') + '.'); recap();
 })().catch(() => arret('Erreur inattendue (détail volontairement non affiché). Arrêt.'));

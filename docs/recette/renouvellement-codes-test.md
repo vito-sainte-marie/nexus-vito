@@ -38,8 +38,8 @@ Cette origine n'est **pas** réinscrite dans `ORIGINES_AUTORISEES`. La recette d
 
 ### Procédure du gérant, écran par écran
 1. GitHub → dépôt `nexus-vito` → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**.
-2. Nom `NEXUS_TEST_GERANT_PIN_NOUVEAU`, valeur : votre code à 6 chiffres. **Add secret**. (Faites de même pour les 4 autres `…_PIN_NOUVEAU` si ce n'est pas fait.)
+2. Nom `NEXUS_TEST_GERANT_PIN_NOUVEAU`, valeur : votre code à 6 chiffres. **Add secret**. Chaque compte est indépendant : un `…_PIN_NOUVEAU` absent signifie « inchangé, ignoré », sans appel ni échec. Seul celui du Gérant est nécessaire ici.
 3. Pull request de la PR « Gérant Test » → colonne de droite **Labels** → posez **renouveler-codes-test**.
 4. Onglet **Actions** → **Renouvellement des codes de Test** → l'exécution : ligne « Gérant Test : code renouvelé » et récapitulatif.
-5. **Settings → Secrets** : créez `NEXUS_TEST_GERANT_PIN` avec la même valeur que votre `…_PIN_NOUVEAU`, puis supprimez les `…_PIN_NOUVEAU`.
+5. **Settings → Secrets** : créez `NEXUS_TEST_GERANT_PIN` avec la même valeur que votre `…_PIN_NOUVEAU`, puis supprimez **uniquement** `NEXUS_TEST_GERANT_PIN_NOUVEAU`.
 6. Prévenez Guardian : il relance le banc, dont le parcours Gérant (Import, puis la page « Remplacer des périodes »).
