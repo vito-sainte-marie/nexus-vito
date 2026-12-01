@@ -14,13 +14,14 @@ try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = requ
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 4173)), SORTIE = path.resolve(arg('sortie', 'sortie-mesure-coquille'));
-const DIRS = { V2: arg('v2') };
-const PAGES = ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html'];
-const N = 3;
+const DIRS = { 'ETAPE3': arg('v2'), 'ETAPE2': arg('v1') };
+const PAGES = ['NEXUS-Carburants-Pilotage-v1.html'];
+const N = 5;
 const VUES = [[1280, 800], [375, 812]];
-const VARIANTES = ['base', 'sans-bandeau', 'sans-statut', 'sans-rattrapage', 'reserve-zones', 'reserve-tout', 'reserve-situation', 'reserve-pleine', 'sbd+situation', 'sbd+pleine'];
+const VARIANTES = ['base', 'sans-bandeau', 'pastille-masquee', 'sans-mono700', 'pastille-masquee+sans-mono700', 'sans-statut'];
+const VARIANTES_ANCIENNES = ['base', 'sans-bandeau', 'sans-statut', 'sans-rattrapage', 'reserve-zones', 'reserve-tout', 'reserve-situation', 'reserve-pleine', 'sbd+situation', 'sbd+pleine'];
 const RES = '#situationZone{min-height:135px}#lectureNexusZone{min-height:120px}#commandeCarburantZone{min-height:120px}#livraisonZone{min-height:60px}';
-const CSS_NEUTRE = { 'sans-statut': '#releveStatutJour{display:none!important}', 'sans-rattrapage': '#rattrapageZone{display:none!important}',
+const CSS_NEUTRE = { 'pastille-masquee': '#releveStatutJour.lecture{display:none!important}', 'pastille-masquee+sans-mono700': '#releveStatutJour.lecture{display:none!important}', 'sans-statut': '#releveStatutJour{display:none!important}', 'sans-rattrapage': '#rattrapageZone{display:none!important}',
   'reserve-zones': RES,
   'sbd+situation': '#situationZone{min-height:1322px}',
   'sbd+pleine': '#situationZone{min-height:1322px}#rattrapageZone{min-height:295px}@media(max-width:600px){#rattrapageZone{min-height:333px}}#releveStatutJour{display:inline-block;min-width:143px;min-height:31px}',
@@ -93,7 +94,7 @@ async function passe(etiquette, racine, env) {
       const info = { cssBlocsRetires: 0 };
       if (v === 'sans-bandeau' || v.startsWith('sbd+')) await ctx.route('**/nexus-bandeau-environnement.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '/* neutralisé (mesure) */' }));
       if (v === 'sans-polices') await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-      if (v === 'sans-mono700') await ctx.route(/fonts\.googleapis\.com/, async r => { const rep = await r.fetch(); let t = await rep.text();
+      if (v === 'sans-mono700' || v === 'pastille-masquee+sans-mono700') await ctx.route(/fonts\.googleapis\.com/, async r => { const rep = await r.fetch(); let t = await rep.text();
         t = t.replace(/(\/\*[^*]*\*\/\s*)?@font-face\s*\{[^}]*font-family:\s*'IBM Plex Mono';[^}]*font-weight:\s*700;[^}]*\}/g, () => { info.cssBlocsRetires++; return ''; });
         await r.fulfill({ response: rep, body: t }); });
       if (CSS_NEUTRE[v]) await ctx.addInitScript((css) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }); }, CSS_NEUTRE[v]);
@@ -105,7 +106,7 @@ async function passe(etiquette, racine, env) {
         if (CSS_NEUTRE[v] && !/Pilotage/.test(page)) continue;
         const mesures = [];
         for (let i = 0; i < N; i++) mesures.push(await charger(ctx, base, page));
-        sortie[w + 'x' + hh + ' | ' + v + ' | ' + page] = { mesures, info };
+        sortie[etiquette + ' | ' + w + 'x' + hh + ' | ' + v + ' | ' + page] = { mesures, info };
       }
       await ctx.close();
     }
@@ -132,10 +133,11 @@ function ligneZones(m) { return m.zones.map(z => z.t + ' ms ' + z.zone + ' +[' +
 
 (async () => {
   const env = process.env;
-  if (!DIRS.V2) { console.error('--v2 requis'); process.exit(2); }
+  
   if (!env.NEXUS_TEST_MANAGER_PIN) { console.error('ROUGE : NEXUS_TEST_MANAGER_PIN absent. Mesure non faite, ce n\'est pas un vert.'); process.exit(1); }
   fs.mkdirSync(SORTIE, { recursive: true });
-  const brut = await passe('V2', DIRS.V2, env);
+  const brut = {};
+  for (const [et, dir] of Object.entries(DIRS)) { if (!dir) { console.error('--v1 et --v2 requis'); process.exit(2); } Object.assign(brut, await passe(et, dir, env)); }
   const txt = [], rapport = {};
   for (const [cle, { mesures, info }] of Object.entries(brut)) {
     const s = rapport[cle] = synthese(mesures);
