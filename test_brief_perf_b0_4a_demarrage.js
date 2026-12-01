@@ -29,6 +29,7 @@ async function lancer({ gestion, forfait, delais }) {
     NexusSecteursCatalogue: { secteursActifsSite: () => ({ secteurs: [] }) },
     demarrerAnimationChargement: () => { journal.push('animation'); return {}; },
     chargerJournalDecisions: async () => { journal.push('journal'); },
+    lancerJournalDecisions: () => { journal.push('journal'); return Promise.resolve(); },
     rafraichir: async () => { journal.push('rafraichir'); },
     lirePosteDuJour: async emp => { const r = await g.nexusServiceCourant(emp); return r.service ? r.service.role : null; },
     document: { getElementById: () => ({ set innerHTML(v) { dom.header = v; } }), body: { set innerHTML(v) { dom.body = v; } } },
