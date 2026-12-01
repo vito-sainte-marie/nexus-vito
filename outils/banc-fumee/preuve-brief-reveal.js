@@ -33,7 +33,7 @@ function servir(racine) {
 }
 
 // Sérialisation canonique : clés triées, volatiles neutralisés par NOM de clé (pas par valeur).
-const VOLATILES = new Set(['mentionBas', 'periodeLabel']);
+const VOLATILES = new Set(['mentionBas', 'periodeLabel', 'fenetreFin']); // fenetreFin = horodatage « maintenant » de la fenêtre carburants (écart observé en CI : 32 s entre V1 et V2, seul chemin différent)
 function canon(v) {
   if (Array.isArray(v)) return v.map(canon);
   if (v && typeof v === 'object') return Object.keys(v).sort().reduce((o, k) => { o[k] = VOLATILES.has(k) ? '<volatile>' : canon(v[k]); return o; }, {});
@@ -51,7 +51,7 @@ const mediane = (t) => { const s = [...t].sort((x, y) => x - y); return s[Math.f
 // Observateurs posés avant tout script de la page.
 const INIT = `(() => {
   const m = window.__mesure = { cls: 0, longues: 0, indicateur: null, pret: null };
-  try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) m.cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (_) {}
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) { m.cls += e.value; (m.sources = m.sources || []).push({ v: +e.value.toFixed(4), t: Math.round(e.startTime), n: (e.sources || []).slice(0, 3).map(x => { const n = x.node; return n ? (n.nodeName || '') + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.split(' ')[0] : '') : '?'; }) }); } }).observe({ type: 'layout-shift', buffered: true }); } catch (_) {}
   try { new PerformanceObserver(l => { m.longues += l.getEntries().length; }).observe({ type: 'longtask', buffered: true }); } catch (_) {}
   const verifie = () => {
     const el = document.querySelector('.brief-indice-value');
@@ -72,7 +72,7 @@ async function mesurer(ctx, base) {
   const r = await page.evaluate(() => {
     const nav = performance.getEntriesByType('navigation')[0], fcp = performance.getEntriesByType('paint').find(p => p.name === 'first-contentful-paint');
     const m = window.__mesure;
-    return { responseEnd: nav.responseEnd, fcp: fcp ? fcp.startTime : null, indicateur: m.indicateur, pret: m.pret, cls: m.cls, longues: m.longues };
+    return { responseEnd: nav.responseEnd, fcp: fcp ? fcp.startTime : null, indicateur: m.indicateur, pret: m.pret, cls: m.cls, sources: m.sources || [], longues: m.longues };
   });
   await page.close();
   return r;
@@ -159,6 +159,8 @@ function resume(mesures) {
   console.log(rapport.note);
   for (const [n, ok, d] of verdicts) console.log((ok ? 'OK    ' : 'ROUGE ') + n + ' : ' + d);
   if (h1 !== h2) for (const l of ecarts(r1.brief, r2.brief)) console.log('  écart BRIEF ' + l);
+  for (const [et, r] of [['V1', r1], ['V2', r2]]) r.mesures.forEach((m, i) => { if (m.cls) console.log('  décalages ' + et + ' #' + (i + 1) + ' : ' + JSON.stringify(m.sources)); });
+  console.log('  indicateur par chargement V1 : ' + r1.mesures.map(m => Math.round(m.indicateur)).join(', ') + ' | V2 : ' + r2.mesures.map(m => Math.round(m.indicateur)).join(', '));
   const rouge = verdicts.some(v => !v[1]);
   console.log(rouge ? 'LOT REFUSÉ : au moins un contrôle dépasse son seuil ou diffère (le seuil ne se règle pas).' : 'PREUVE VERTE : identité et seuils tenus par V2.');
   process.exit(rouge ? 1 : 0);
