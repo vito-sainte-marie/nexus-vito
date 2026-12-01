@@ -5,6 +5,8 @@ name: Mesure coquille decalage
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['claude/mesure-coquille-decalages-20261201']
 
 permissions:
   contents: read
