@@ -31,4 +31,18 @@ ok('lien cassé', () => assert.strictEqual(codes(S.liens(arbre(f => { f['NEXUS-A
 ok('navigation littérale cassée', () => assert.strictEqual(codes(S.liens(arbre(f => { f['NEXUS-A-v1.html'] = f['NEXUS-A-v1.html'].replace('</body>', "<script>location.href='NEXUS-Fantome-v1.html'</script></body>"); }))), 'LIEN_CASSE'));
 ok('build d\'un autre commit', () => assert.strictEqual(codes(S.buildCorrespond(arbre(), 'ffffffffffff0000')), 'BUILD_AUTRE_COMMIT'));
 ok('build absent', () => assert.strictEqual(codes(S.buildCorrespond(arbre(f => { delete f['nexus-build.js']; }), 'abcdef123456789')), 'BUILD_ABSENT'));
+
+// Critère de renvoi par rôle (guardian #409) : jugé sur des observations simulées, sans navigateur.
+const { evaluerRenvoi } = require('./outils/banc-fumee/roles.js');
+const renvoiOK = { urlFinale: 'https://x.pages.dev/NEXUS-App-v1?garde=gestion', cheminFinal: '/NEXUS-App-v1', cible: 'NEXUS-Paye-v1.html', titreCible: 'NEXUS Paye', titre: 'NEXUS', bannierePresente: true, nomsBase: ['employees'], nomsPage: [] };
+ok('renvoi : garde=gestion dans l\'URL, rien de la page interdite : accepté', () => assert.strictEqual(evaluerRenvoi(renvoiOK).etat, 'RENVOYE'));
+ok('renvoi : Accueil sans paramètre mais avec #nexus-message-garde : accepté', () => assert.strictEqual(evaluerRenvoi({ ...renvoiOK, urlFinale: 'https://x.pages.dev/NEXUS-App-v1' }).etat, 'RENVOYE'));
+ok('renvoi : Accueil sans bannière ni paramètre : ROLE_ACCES_OUVERT', () => assert.deepStrictEqual(evaluerRenvoi({ ...renvoiOK, urlFinale: 'https://x.pages.dev/NEXUS-App-v1', bannierePresente: false }).codes, ['ROLE_ACCES_OUVERT']));
+ok('renvoi : requête propre à la page interdite avant le renvoi : ROLE_REQUETE_AVANT_RENVOI', () => assert.deepStrictEqual(evaluerRenvoi({ ...renvoiOK, nomsPage: ['employees', 'paye_periodes'] }).codes, ['ROLE_REQUETE_AVANT_RENVOI']));
+ok('renvoi : prise de poste requise = ni vert ni rouge', () => assert.strictEqual(evaluerRenvoi({ ...renvoiOK, urlFinale: 'https://x/NEXUS-Prise-De-Poste-v1?retour=x', cheminFinal: '/NEXUS-Prise-De-Poste-v1' }).etat, 'PRISE_DE_POSTE_REQUISE'));
+// MUTANT : garde nexusRequireGestion retirée sur Paye -> la page reste affichée, ses requêtes partent : le banc doit rougir.
+ok('MUTANT garde retirée sur Paye : le banc rougit', () => {
+  const r = evaluerRenvoi({ urlFinale: 'https://x.pages.dev/NEXUS-Paye-v1', cheminFinal: '/NEXUS-Paye-v1', cible: 'NEXUS-Paye-v1.html', titreCible: 'NEXUS Paye', titre: 'NEXUS Paye', bannierePresente: false, nomsBase: ['employees'], nomsPage: ['employees', 'paye_periodes'] });
+  assert.strictEqual(r.etat, 'ROUGE'); assert.deepStrictEqual(r.codes.sort(), ['ROLE_ACCES_OUVERT', 'ROLE_CONTENU_GESTION_AFFICHE', 'ROLE_REQUETE_AVANT_RENVOI']);
+});
 console.log(n + ' épreuves passées');
