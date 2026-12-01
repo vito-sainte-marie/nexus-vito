@@ -34,7 +34,7 @@ const CB_V2 = extraire(h);
 const HL = h.split('\n');
 const iJ = HL.findIndex(x => /^  async function chargerJournalDecisions\(\)/.test(x));
 const JOURNAL_SRC = 'let VALIDEES_SITE = new Set(); let JOURNAL_DECISIONS = []; let JOURNAL_PROMISE = null;\n' + HL.slice(iJ, iJ + 13).join('\n');
-const SRCS = [...h.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].replace(/\?v=.*$/, '')).filter(s => !/^https?:/.test(s) && !['nexus-theme.js', 'nexus-demarrer-principal.js', 'nexus-charger-pdf.js', 'nexus-skeleton.js', 'nexus-reveal.js', 'nexus-desktop.js', 'nexus-header-nav.js', 'nexus-auth.js', 'nexus-diag-perf.js', 'nexus-carburant-commande-donnees.js'].includes(s));
+const SRCS = [...h.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].replace(/\?v=.*$/, '')).filter(s => !/^https?:/.test(s) && !['nexus-theme.js', 'nexus-demarrer-principal.js', 'nexus-charger-pdf.js', 'nexus-skeleton.js', 'nexus-reveal.js', 'nexus-desktop.js', 'nexus-header-nav.js', 'nexus-auth.js', 'nexus-diag-perf.js', 'nexus-carburant-commande-donnees.js', 'nexus-bandeau-environnement.js'].includes(s));
 const AUJ = new Date().toISOString().slice(0, 10);
 function jeu() {
   const r = {};
