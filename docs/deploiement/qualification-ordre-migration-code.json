@@ -2578,6 +2578,29 @@
         "blob_provenance": "git hash-object supabase/migrations/20261130180000_dates_courtes_cloture_auto_24h.sql"
       },
       "trace": "#409 ; PR #454 (brouillon)."
+    },
+    "20261201100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "S2 Produits sur le socle S1 (#464, brouillon) : tables et fonctions neuves, declencheur par instruction sur products (met en file, ne calcule rien), aucune ligne existante modifiee, aucun droit elargi, aucun job planifie (activation distincte). Elle redirige aussi les trois politiques de lecture S1 par resultats_lecture_moteur et resultats_lecture_lot, et redefinit resultats_lire_courant (refus 42501) : ces objets S1 sont donc touches, retour fourni. Test seulement, aucune Production (GO distinct du gerant requis).",
+      "objets_crees": [],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261201100000_retour_produits_s2.sql",
+      "valide_par": null,
+      "valide_le": null,
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-01T12:00:00Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "CC",
+        "outil": "supabase/epreuves/produits_s2.sql (34 controles, 0 KO, ROLLBACK) ; course produits_s2_course.sh (4 OK, residu 0) ; parite Node test_produits_s2_parite_20261201.js (19 epreuves) ; retours S2 puis S1 rejoues sur Test en transaction annulee.",
+        "identite_constatee": "Test, migration jouee puis epreuves rejouees ; etat final propre (0 ligne residuelle).",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL (Test)",
+        "verdict": "Epreuves vertes sur Test, residu 0. Production non appliquee ; migration, perimetre de reference et activation des deux jobs : chacun un GO distinct du gerant.",
+        "blob_migration": "4fa70cbc35c1289f1b0d4c615bedc17a637bb7f0",
+        "blob_provenance": "git hash-object supabase/migrations/20261201100000_produits_s2.sql"
+      },
+      "trace": "#409 ; PR #464 (brouillon)."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
