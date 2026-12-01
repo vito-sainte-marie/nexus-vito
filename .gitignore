@@ -35,3 +35,6 @@ _site/
 
 # Généré au build par outils/generer-config.js (cible Test ou Production selon l environnement) : jamais versionné
 nexus-config.js
+
+# Artefacts du banc de fumée : jamais versionnés (déposés en artefact de CI)
+artefacts-banc-fumee/
