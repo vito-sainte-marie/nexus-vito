@@ -103,6 +103,31 @@ select pg_temp.chk('6 mars 2025 (période identique en double, terminé, couvert
   and not exists (select 1 from public.resultats_incidents where site_id='s21-a' and detail like '%2025-03%'));
 select pg_temp.chk('6 droits : anon ne peut pas appeler produits_chevauchements', pg_temp.refuse('anon','select public.produits_chevauchements(''s21-a'',''2026-12'')'));
 
+-- 7 : cas réel de la Production (01/12) : S2 a publié novembre 10-30 en lot « constaté » (21 jours sur 30), puis S2.1 republie.
+insert into public.sites (site_id, nom_entreprise, timezone) values ('s21-b','S21 B','America/Martinique');
+insert into public.produits_perimetre (site_id, article) values ('s21-b','CAFE 250G');
+insert into public.products (site, periode_debut, periode_fin, categorie, article, quantite, prix_achat, prix_vente, tva, ca, marge)
+  values ('s21-b','2026-11-10','2026-11-30','Epicerie','CAFE 250G',10,2.00,3.00,2.1,30.00,10.00);
+do $$ declare r jsonb; p jsonb; begin
+  r := public.resultats_reserver('produits');
+  -- le lot hérité de S2 : publié constaté sans contrôle de couverture
+  p := public.resultats_publier((r->>'tache_id')::uuid, (r->>'jeton')::uuid,
+    jsonb_build_array(jsonb_build_object('indicateur','quantite','dimension','CAFE 250G','unite','unites','valeur',10,'etat','mesure')),
+    '{}'::uuid[], true);
+  insert into ctx values ('herite', p::text);
+end $$;
+select pg_temp.chk('7 le lot hérité est publié constaté', (select periode_close from public.resultats_lots where site_id='s21-b' and periode='2026-11' order by generation desc limit 1) is true);
+-- un nouvel import du même mois (autre lot de lignes) demande une génération suivante
+insert into public.products (site, periode_debut, periode_fin, categorie, article, quantite, prix_achat, prix_vente, tva, ca, marge)
+  values ('s21-b','2026-11-10','2026-11-30','Epicerie','CAFE 250G',1,2.00,3.00,2.1,3.00,1.00);
+do $$ begin insert into ctx values ('t7', public.produits_traiter(50)::text); end $$;
+select pg_temp.chk('7 une génération suivante est publiée', (select count(*) from public.resultats_lots where site_id='s21-b' and moteur='produits' and periode='2026-11') = 2);
+select pg_temp.chk('7 la génération suivante est partielle et jamais close', (select periode_close from public.resultats_lots where site_id='s21-b' and moteur='produits' and periode='2026-11' order by generation desc limit 1) is false
+  and exists (select 1 from public.resultats_lignes l join public.resultats_lots o on o.id=l.lot_id where o.site_id='s21-b' and o.periode='2026-11' and o.generation = (select max(generation) from public.resultats_lots where site_id='s21-b' and periode='2026-11') and l.etat='partiel'));
+select pg_temp.chk('7 resultats_courant pointe vers la nouvelle génération', (select o.generation from public.resultats_courant c join public.resultats_lots o on o.id=c.lot_id where c.site_id='s21-b' and c.moteur='produits' and c.periode='2026-11' limit 1)
+  = (select max(generation) from public.resultats_lots where site_id='s21-b' and moteur='produits' and periode='2026-11'));
+select pg_temp.chk('7 le lot hérité reste en place (ajout seul)', exists (select 1 from public.resultats_lots where site_id='s21-b' and moteur='produits' and periode='2026-11' and periode_close is true));
+
 do $$ declare ko int; tot int; begin
   select count(*) filter (where not ok), count(*) into ko, tot from v;
   raise notice 'VERDICT : % contrôles, % KO', tot, ko;
