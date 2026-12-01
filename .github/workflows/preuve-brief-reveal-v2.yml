@@ -1,0 +1,53 @@
+# Preuve Reveal V2 du Brief (#446) — LECTURE SEULE. Ne déploie rien, n'écrit rien en base, ne touche pas Production.
+# Guardian #409 (7299001955, 7299286567) : V1 = arbre construit de `production`, V2 = arbre construit de ce commit,
+# servis l'un après l'autre sur http://127.0.0.1:4173 (origine autorisée de Test), même compte (Manager Test).
+# Identité de BRIEF (SHA-256), captures 375×812 et 1280×800 en Jour et Nuit, seuils de l'item 9 (médiane de 5, local, pas le CDN).
+# Une preuve sautée n'est pas acceptable : sans PIN, ce job est ROUGE.
+name: Preuve Brief Reveal V2
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preuve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: v2src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: production
+          path: v1src
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Construire V2 (ce commit) et V1 (production), dossiers isolés distincts
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NEXUS_SUPABASE_ANON_KEY: sb_publishable_aoD7q3ZKaedvpSHAZETLDQ_uRIjMOlU
+        run: |
+          (cd v2src && bash outils/build-isole.sh "$RUNNER_TEMP/arbre-v2")
+          (cd v1src && bash outils/build-isole.sh "$RUNNER_TEMP/arbre-v1")
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.48.2
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Preuve V1 contre V2
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          NEXUS_TEST_MANAGER_NOM: Manager Test
+          NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
+        run: node v2src/outils/banc-fumee/preuve-brief-reveal.js --v1 "$RUNNER_TEMP/arbre-v1" --v2 "$RUNNER_TEMP/arbre-v2" --port 4173 --sortie "$RUNNER_TEMP/preuve-brief"
+      - name: Déposer rapport et captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: preuve-brief-reveal
+          path: ${{ runner.temp }}/preuve-brief
+          if-no-files-found: warn
