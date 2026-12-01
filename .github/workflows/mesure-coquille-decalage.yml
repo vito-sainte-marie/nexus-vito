@@ -42,7 +42,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           NEXUS_TEST_MANAGER_NOM: Manager Test
           NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
-        run: node v2src/outils/banc-fumee/mesure-coquille-decalage.js --v1 "$RUNNER_TEMP/arbre-v1" --v2 "$RUNNER_TEMP/arbre-v2" --port 4173 --sortie "$RUNNER_TEMP/mesure-coquille"
+        run: node v2src/outils/banc-fumee/mesure-coquille-2.js --v2 "$RUNNER_TEMP/arbre-v2" --port 4173 --sortie "$RUNNER_TEMP/mesure-coquille"
       - name: Déposer le rapport
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
