@@ -45,4 +45,14 @@ ok('MUTANT garde retirée sur Paye : le banc rougit', () => {
   const r = evaluerRenvoi({ urlFinale: 'https://x.pages.dev/NEXUS-Paye-v1', cheminFinal: '/NEXUS-Paye-v1', cible: 'NEXUS-Paye-v1.html', titreCible: 'NEXUS Paye', titre: 'NEXUS Paye', bannierePresente: false, nomsBase: ['employees'], nomsPage: ['employees', 'paye_periodes'] });
   assert.strictEqual(r.etat, 'ROUGE'); assert.deepStrictEqual(r.codes.sort(), ['ROLE_ACCES_OUVERT', 'ROLE_CONTENU_GESTION_AFFICHE', 'ROLE_REQUETE_AVANT_RENVOI']);
 });
+// Sonde d'origine : 403 = parcours non exécutés (VERT PARTIEL), jamais vert, jamais rouge pour des droits.
+const { evaluerSonde, jouer } = require('./outils/banc-fumee/roles.js');
+ok('sonde : 403 = ORIGINE_NON_AUTORISEE', () => assert.strictEqual(evaluerSonde(403).etat, 'ORIGINE_NON_AUTORISEE'));
+ok('sonde : 204 = ORIGINE_AUTORISEE', () => assert.strictEqual(evaluerSonde(204).etat, 'ORIGINE_AUTORISEE'));
+ok('sonde : 500 ou absence de réponse = inconclusive (les parcours sont joués)', () => { assert.strictEqual(evaluerSonde(500).etat, 'SONDE_INCONCLUSIVE'); assert.strictEqual(evaluerSonde(undefined).etat, 'SONDE_INCONCLUSIVE'); });
 console.log(n + ' épreuves passées');
+(async () => {
+  const orig = global.fetch; global.fetch = async (u, o) => (o && o.method === 'OPTIONS') ? { status: 403 } : { text: async () => 'window.X="https://abcdefgh.supabase.co"' };
+  try { const r = await jouer(null, 'https://x.nexus-test-ddf.pages.dev', { NEXUS_TEST_MANAGER_PIN: 'x' }); assert.strictEqual(r.ecarts.length, 0); assert.strictEqual(r.lignes.filter(l => l.includes('origine non autorisée') && l.includes(' : SAUTÉ')).length, 4); } finally { global.fetch = orig; }
+  console.log('  ok — sonde 403 : les 4 parcours sont SAUTÉ « origine non autorisée », aucun écart rouge');
+})().catch(e => { console.error('ÉCHEC sonde 403 :', e.message); process.exit(1); });

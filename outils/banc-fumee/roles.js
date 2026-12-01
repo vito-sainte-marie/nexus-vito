@@ -31,6 +31,24 @@ function evaluerRenvoi(o) {
   return { etat: codes.length ? 'ROUGE' : 'RENVOYE', codes, propres };
 }
 
+// Sonde d'origine (guardian #409, 7296039854) : avant les parcours, un OPTIONS sur la fonction connexion avec l'origine
+// de l'aperçu. 403 = origine hors ORIGINES_AUTORISEES : ce n'est pas un défaut de code, les parcours ne sont pas exécutés
+// (VERT PARTIEL, jamais vert seul, jamais rouge pour des droits). Pure : elle juge un statut observé.
+function evaluerSonde(statut) {
+  if (statut === 403) return { etat: 'ORIGINE_NON_AUTORISEE' };
+  if (statut >= 200 && statut < 300) return { etat: 'ORIGINE_AUTORISEE' };
+  return { etat: 'SONDE_INCONCLUSIVE' }; // réponse inattendue ou aucune : on joue les parcours, l'échec éventuel sera classé ROLE_CONNEXION_RESEAU
+}
+async function sonderOrigine(base) {
+  try {
+    const cfg = await (await fetch(new URL('nexus-config.js', base).href)).text();
+    const m = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/);
+    if (!m) return { etat: 'SONDE_INCONCLUSIVE' };
+    const r = await fetch(m[0] + '/functions/v1/connexion', { method: 'OPTIONS', headers: { Origin: new URL(base).origin, 'Access-Control-Request-Method': 'POST' } });
+    return evaluerSonde(r.status);
+  } catch (_) { return { etat: 'SONDE_INCONCLUSIVE' }; }
+}
+
 const ROLES = [
   { cle: 'MANAGER', libelle: 'Manager Test (manager)', attendues: [...PAGES_COMMUNES, ...GESTION, 'NEXUS-Cockpit-v2.html'], interdites: [] },
   { cle: 'CREATEUR', libelle: 'Créateur Test (créateur)', attendues: [...PAGES_COMMUNES, 'NEXUS-Cockpit-v2.html'], interdites: [] },
@@ -95,7 +113,9 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
 // sans elle, ou sans PIN, le rôle est SAUTÉ.
 async function jouer(browser, base, env, erreursTolerees = []) {
   const lignes = [], ecarts = [];
+  const sonde = base ? await sonderOrigine(base) : null;
   for (const role of ROLES) {
+    if (sonde && sonde.etat === 'ORIGINE_NON_AUTORISEE') { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — NON EXÉCUTÉ : origine non autorisée (OPTIONS sur connexion = 403 pour l\'origine de l\'aperçu) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!base) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — pas d\'aperçu Test (--base) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!env['NEXUS_TEST_' + role.cle + '_PIN']) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — secret NEXUS_TEST_' + role.cle + '_PIN absent ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     const { ecarts: e, infos } = await parcourir(browser, base, role, env, erreursTolerees);
@@ -105,4 +125,4 @@ async function jouer(browser, base, env, erreursTolerees = []) {
   }
   return { lignes, ecarts };
 }
-module.exports = { jouer, ROLES, evaluerRenvoi };
+module.exports = { jouer, ROLES, evaluerRenvoi, evaluerSonde };

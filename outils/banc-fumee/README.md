@@ -41,3 +41,7 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
 ## Ce qui n'est PAS couvert
 - Sans session, 66 pages sur 80 redirigent vers la connexion : on y vérifie la redirection, pas le contenu.
 - Aucune lecture Production.
+
+## Sonde d'origine (avant les parcours)
+
+Avant de jouer les 4 parcours, le banc envoie un `OPTIONS` à la fonction `connexion` avec l'origine de l'aperçu. Si la réponse est **403**, l'origine n'est pas dans `ORIGINES_AUTORISEES` de Test : les 4 parcours sont « NON EXÉCUTÉ : origine non autorisée » et le verdict est **VERT PARTIEL**. Jamais vert seul (rien n'a été éprouvé), jamais rouge pour des droits (ce n'est pas un défaut du code). Toute autre réponse (ou aucune) laisse les parcours se jouer : un échec réseau reste classé `ROLE_CONNEXION_RESEAU`.
