@@ -14,7 +14,7 @@ const intact = copie(); const r0 = banc(intact);
 ok('copie intacte : vert', () => assert.strictEqual(r0.code, 0, r0.sortie));
 
 const d410 = copie(); let h = fs.readFileSync(path.join(d410, PAGE), 'utf8');
-h = h.replace(/<script src="nexus-config\.js"/, '<script defer src="nexus-config.js"'); fs.writeFileSync(path.join(d410, PAGE), h);
+h = h.replace(/<script src="nexus-config\.js"/, '<script defer src="nexus-config.js"').replace(/<script defer src="nexus-auth\.js/, '<script src="nexus-auth.js'); fs.writeFileSync(path.join(d410, PAGE), h);
 const r410 = banc(d410);
 ok('#410 (config en defer, auth synchrone) : rouge', () => { assert.strictEqual(r410.code, 1, r410.sortie); assert.match(r410.sortie, /CONFIG_DEFER_AUTH_SYNC/); });
 ok('#410 : captures et journal déposés', () => assert.ok(fs.existsSync(path.join(d410, '_art', 'NEXUS-Brief-v1.console.log'))));

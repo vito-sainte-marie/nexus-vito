@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
@@ -62,7 +64,13 @@ jobs:
           NEXUS_TEST_CREATEUR_PIN: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
           NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
           NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
-        run: node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --port 4173 --sha "${{ github.event.pull_request.head.sha || github.sha }}" --sortie "$RUNNER_TEMP/artefacts"
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Règle générale (guardian #409, 7298169483) : le parcours Manager visite aussi chaque page HTML modifiée par la PR.
+          MODIF=""
+          if [ -n "$BASE_REF" ]; then MODIF="$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.html' | grep -v / | paste -sd, - || true)"; fi
+          echo "Pages HTML modifiées par la PR : ${MODIF:-aucune (hors pull_request)}"
+          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --port 4173 --pages-modifiees "$MODIF" --sha "${{ github.event.pull_request.head.sha || github.sha }}" --sortie "$RUNNER_TEMP/artefacts"
       - name: Banc sur l'aperçu Cloudflare du commit
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules

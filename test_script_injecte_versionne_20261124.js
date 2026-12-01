@@ -13,7 +13,8 @@ function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 // uniquement par des appels versionner (nexus-auth.js : tableaux de NexusBuild.versionner(...)).
 const TOLERES = [
   { fichier: 'NEXUS-Dates-Courtes-Releve-v1.html', motif: /s\.src\s*=\s*ZXING_URL/ },
-  { fichier: 'nexus-auth.js', motif: /s\.src\s*=\s*src\b/ }
+  { fichier: 'nexus-auth.js', motif: /s\.src\s*=\s*src\b/ },
+  { fichier: 'nexus-charger-pdf.js', motif: /s\.src\s*=\s*src\b/ }
 ];
 
 function fautes(fichier, source) {
@@ -57,10 +58,12 @@ t('mutation : script injecté sans versionner détecté', () => {
   assert.strictEqual(fautes(f, src.replace(ancre, "'nexus-inventaire-fluidite.js'")).length, 1);
 });
 t('mutation : document.write sans versionner détecté', () => {
+  // Le document.write a été retiré de nexus-carburant-commande-donnees.js (incident #448/#450) : on prouve que le détecteur mord
+  // en réintroduisant la ligne fautive dans le source actuel, et que le source actuel n'en contient plus.
   const f = 'nexus-carburant-commande-donnees.js';
   const src = fs.readFileSync(path.join(D, f), 'utf8');
-  const ancre = "NexusBuild.versionner('nexus-carburant-commande-coherence-v1.js')";
-  assert.ok(src.includes(ancre), 'ancre absente : adapter la mutation');
-  assert.strictEqual(fautes(f, src.replace(ancre, "'nexus-carburant-commande-coherence-v1.js'")).length >= 1, true);
+  assert.strictEqual(fautes(f, src).length, 0);
+  const faute = src + "\ndocument.write('<script src=\"nexus-carburant-commande-coherence-v1.js\"><\/script>');\n";
+  assert.strictEqual(fautes(f, faute).length >= 1, true);
 });
 console.log(n + ' épreuves OK');

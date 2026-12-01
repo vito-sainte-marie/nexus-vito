@@ -19,6 +19,7 @@ const base0 = arg('base', null);
 const portFixe = arg('port', null) ? parseInt(arg('port'), 10) : 0;
 // --sans-parcours : volet 2, les parcours ont déjà été joués sur l'arbre du commit ; l'aperçu ne prouve que « il sert ce commit ».
 const sansParcours = process.argv.includes('--sans-parcours');
+const modifiees = String(arg('pages-modifiees', process.env.PAGES_MODIFIEES || '')).split(/[\s,]+/).filter(p => /\.html$/.test(p));
 const sha = arg('sha', undefined);
 const sortie = path.resolve(arg('sortie', 'artefacts-banc-fumee'));
 const refPath = path.resolve(arg('reference', path.join(__dirname, 'reference.json')));
@@ -109,7 +110,7 @@ async function visiter(browser, base, page, ref) {
     resultats.push(r);
     ecarts.push(...r.ecarts);
   }
-  const rolesRes = (ecrireRef || sansParcours) ? { lignes: [], ecarts: [] } : await require('./roles.js').jouer(browser, base, process.env, (ref.erreursConnues || []).map(e => e.motif));
+  const rolesRes = (ecrireRef || sansParcours) ? { lignes: [], ecarts: [] } : await require('./roles.js').jouer(browser, base, process.env, (ref.erreursConnues || []).map(e => e.motif), { pagesModifiees: modifiees, contenuAttendu: ref.contenuAttendu || {}, globaux: pg => globauxAttendus(pg, ref.globauxExclus || []) });
   ecarts.push(...rolesRes.ecarts);
   await browser.close(); if (srv) srv.s.close();
 

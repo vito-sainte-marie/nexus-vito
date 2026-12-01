@@ -84,5 +84,24 @@
     "NEXUS-Verify-v1.html"
   ],
   "globauxExclus": [],
-  "reponsesLocalesTolerees": []
+  "reponsesLocalesTolerees": [],
+  "contenuAttendu": {
+    "NEXUS-Carburants-Pilotage-v1.html": [
+      {
+        "selecteur": "#commandeCarburantZone",
+        "justification": "module commande carburant (#448) : zone remplie par le rendu, NEXUS-Carburants-Pilotage-v1.html l.794 (section #sec-commande l.792, remplissage l.2264 et l.2473)"
+      },
+      {
+        "selecteur": "#btnPointZeroToggle",
+        "justification": "carte P0 (#448) : bouton .pointzero-toggle-wrap, NEXUS-Carburants-Pilotage-v1.html l.805 ; panneau #pointZeroPanel l.810 masqué par défaut"
+      }
+    ],
+    "NEXUS-Brief-v1.html": [
+      {
+        "selecteur": "#briefRoot .brief-hero",
+        "absent": ".plans-loading",
+        "justification": "contenu principal du Brief (#410) : gabarit .brief-hero NEXUS-Brief-v1.html l.1183, cible #briefRoot l.1727 ; l'indicateur .plans-loading (l.309-313) doit avoir disparu"
+      }
+    ]
+  }
 }
