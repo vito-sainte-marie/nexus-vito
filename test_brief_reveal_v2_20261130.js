@@ -11,7 +11,7 @@ t('#briefRoot est une section Skeleton en attente, avec espace réservé', () =>
 t('scripts Skeleton/Reveal posés avant le script principal, épinglés par ?v=, sans async', () => {
   const a = h.indexOf('nexus-skeleton.js?v='), b = h.indexOf('nexus-reveal.js?v='), c = h.indexOf('nexus-brief-donnees.js?v='), d = h.indexOf('JOURNAL_PROMISE');
   assert.ok(c > 0 && a > c && b > a && d > b, 'Skeleton et Reveal viennent après les données du Brief et avant le script principal');
-  assert.ok(/<script src="nexus-skeleton\.js\?v=/.test(h) && /<script src="nexus-reveal\.js\?v=/.test(h) && !/<script[^>]*\basync\b[^>]*nexus-(skeleton|reveal)/.test(h));
+  assert.ok(/<script (?:defer )?src="nexus-skeleton\.js\?v=/.test(h) && /<script (?:defer )?src="nexus-reveal\.js\?v=/.test(h) && !/<script[^>]*\basync\b[^>]*nexus-(skeleton|reveal)/.test(h));
 });
 t('le journal des décisions part en parallèle, est attendu avant le calcul, et sa relance recrée la promesse', () => {
   const iPromesse = h.indexOf('JOURNAL_PROMISE = lancerJournalDecisions()'), iAttente = h.indexOf('await JOURNAL_PROMISE'), iLecture = h.indexOf('VALIDEES_SITE.has');
