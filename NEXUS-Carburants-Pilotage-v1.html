@@ -553,6 +553,8 @@
   :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF;}
   :root:not([data-theme="jour"]){--text-dim:#808C9B;}
   body.nexus-desktop .phone{max-width:1180px;}
+  /* #409 étape 2 : place réservée au bouton « Précédent » (hors flux, masqué en vue bureau dès 900 px) */
+  @media (max-width:899px){#heroCarburants[data-nexus-retour="reserve"]>.entete-texte{margin-top:38px}}
   .header{--banniere-cadrage:60% 35%;--banniere-cadrage-tel:100% 55%}
   .hero>.topacts{position:relative; z-index:1;}
   .hero .fil{font-family:var(--mono); font-size:11px; letter-spacing:0.08em; color:var(--text-mid);}
@@ -721,7 +723,7 @@
 </head>
 <body>
 <div class="phone">
-  <header class="header hero" id="heroCarburants">
+  <header class="header hero" id="heroCarburants" data-nexus-retour="reserve">
     <a class="menu-btn" href="NEXUS-App-v1.html">☰ Menu</a>
     <div class="entete-texte">
       <div class="fil"><a href="NEXUS-App-v1.html" class="menu-btn-fil">NEXUS</a> / Carburants</div>

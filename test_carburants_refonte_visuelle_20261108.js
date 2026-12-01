@@ -153,7 +153,7 @@ t('badges de statut des cartes : aucun « … » ni « ? » affiché, badge vide
   assert.ok(/\.carb-fiab-badge:empty\{display:none;\}/.test(H));
 });
 t('en-tête : cadre fourni par le gabarit commun (.header)', () => {
-  assert.ok(/<header class="header hero" id="heroCarburants">/.test(H));
+  assert.ok(/<header class="header hero" id="heroCarburants"(?: data-nexus-retour="reserve")?>/.test(H));
 });
 t('pastille du site : nom du commerce par le mécanisme existant, plus d\'identifiant technique', () => {
   assert.ok(/<span class="pastille nexus-nom-commerce" id="pastilleSite"><\/span>/.test(H));

@@ -16,7 +16,7 @@ const P2 = H.slice(H.indexOf('2e passe (Guardian 6724782750'));
 
 t('bannière : règles dans le gabarit commun, plus de règle locale .hero-haut', () => {
   assert.ok(!/\.hero-haut|\.hero\{container-type/.test(H));
-  assert.ok(/<header class="header hero" id="heroCarburants">/.test(H));
+  assert.ok(/<header class="header hero" id="heroCarburants"(?: data-nexus-retour="reserve")?>/.test(H));
 });
 t('en-tête : pastilles lisibles (sans monospace), date en toutes lettres, ⓘ groupé avec le statut', () => {
   assert.ok(/\.pastille\{font-family:var\(--sans\)/.test(P2));
