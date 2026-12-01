@@ -1,5 +1,5 @@
 -- Retour arrière de 20261201150000 (S2.1 Produits : couverture des mois mesurés).
--- Rend à produits_mesurer et produits_traiter leur corps S2 (20261201100000), puis retire produits_jours_couverts.
+-- Rend à produits_mesurer et produits_traiter leur corps S2 (20261201100000), puis retire produits_jours_couverts et produits_chevauchements.
 -- Perte : les lignes jours_couverts et jours_du_mois des prochains lots, et la règle « mois incomplet jamais constaté ».
 -- Les lots déjà publiés ne sont pas touchés (journal append-only).
 -- Garde : le retour est REFUSÉ s'il existe des lots, des tâches ou des demandes du moteur « produits » : les retirer
@@ -137,3 +137,4 @@ grant execute on function public.produits_mesurer(text,text,text) to service_rol
 grant execute on function public.produits_traiter(int) to service_role;
 
 drop function if exists public.produits_jours_couverts(text, text);
+drop function if exists public.produits_chevauchements(text, text);

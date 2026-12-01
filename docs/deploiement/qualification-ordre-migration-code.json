@@ -2604,7 +2604,7 @@
     },
     "20261201150000": {
       "etat": "atomique_ou_procedure_speciale",
-      "justification": "S2.1 Produits, couverture des mois mesures (#409, Guardian 7313373100) : une fonction neuve produits_jours_couverts, et deux redefinitions (produits_mesurer publie deux lignes de couverture et ne publie jamais un mois incomplet en mesure ; produits_traiter ne cloture un mois que s'il est couvert a cent pour cent). Aucune ligne existante modifiee, aucun droit elargi (service_role seulement), aucun job planifie ni perimetre touche. Retour fourni : il rend les corps S2. Test seulement, aucune Production (GO distinct du gerant requis).",
+      "justification": "S2.1 Produits, couverture des mois mesures (#409, Guardian 7313373100) : deux fonctions neuves (produits_jours_couverts, produits_chevauchements : unite = mois civil, decision du gerant du 01/12, option C ; un mois dont des imports contenus se chevauchent n'est jamais somme, il laisse un incident), et deux redefinitions (produits_mesurer publie deux lignes de couverture et ne publie jamais un mois incomplet en mesure ; produits_traiter ne cloture un mois que s'il est couvert a cent pour cent). Aucune ligne existante modifiee, aucun droit elargi (service_role seulement), aucun job planifie ni perimetre touche. Retour fourni : il rend les corps S2. Test seulement, aucune Production (GO distinct du gerant requis).",
       "objets_crees": [],
       "objets_constates": [],
       "procedure": "supabase/retours/20261201150000_retour_produits_s2_1.sql",
@@ -2615,12 +2615,12 @@
         "le": "2026-12-01T14:00:00Z",
         "cible": "udljdqxerrbbbajxubfn",
         "par": "CC",
-        "outil": "supabase/epreuves/produits_s2_1.sql (24 controles, 0 KO, ROLLBACK, periodes reelles) ; garde test_produits_s2_1_20261201.js (21 epreuves, 11 mutants) ; retour S2.1 rejoue sur Test en transaction annulee.",
+        "outil": "supabase/epreuves/produits_s2_1.sql (37 controles, 0 KO, periodes reelles et chevauchements) ; garde test_produits_s2_1_20261201.js (24 epreuves, 13 mutants) ; retour S2.1 rejoue sur Test en transaction annulee.",
         "identite_constatee": "Test, migration jouee puis epreuve rejouee ; etat final propre (0 ligne residuelle).",
         "lecture_seule": false,
         "moteur": "PostgreSQL (Test)",
         "verdict": "Epreuve verte sur Test, residu 0. Production non appliquee ; migration : un GO distinct du gerant.",
-        "blob_migration": "d172fbae81dbf552231ad9fa2fb06085c77ceb1a",
+        "blob_migration": "d0e7902c0ee87b43398644b463092e6e2460e861",
         "blob_provenance": "git hash-object supabase/migrations/20261201150000_produits_s2_1_couverture.sql"
       },
       "trace": "#409 ; Guardian 7313373100 ; PR S2.1 (brouillon)."

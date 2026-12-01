@@ -26,6 +26,11 @@ const REGLES = {
     const m = sc(s).match(/function public\.produits_traiter[\s\S]*?\n\$\$;/);
     return !!m && /v_close\s*:=[\s\S]*produits_jours_couverts[\s\S]*>=/.test(m[0]);
   },
+  'un mois aux imports qui se chevauchent n\'est jamais sommé et laisse un incident': s => {
+    const c = sc(s);
+    return /produits_chevauchements/.test(c) && /'non_mesure'/.test(c) && /"non_mesure"/.test(c)
+      && /chevauchement d''imports/.test(c) && /insert into public\.resultats_incidents/i.test(c);
+  },
   'service_role seulement': s => {
     const c = sc(s);
     return /revoke all on function public\.%s from public, anon, authenticated/.test(c)
@@ -47,6 +52,8 @@ const MUTANTS = [
   ['un mois incomplet publie ses lignes en partiel', s => s.replace('"partiel"', '"mesure"')],
   ['les deux lignes de couverture sont publiées', s => s.replace("'jours_du_mois'", "'autre'")],
   ['le lot n\'est clos que si le mois est entièrement couvert', s => s.replace(/(v_close\s*:=[\s\S]*?produits_jours_couverts[\s\S]*?)>=/, '$1<')],
+  ['un mois aux imports qui se chevauchent n\'est jamais sommé et laisse un incident', s => s.replace(/chevauchement d''imports/g, 'autre incident')],
+  ['un mois aux imports qui se chevauchent n\'est jamais sommé et laisse un incident', s => s.replace('"non_mesure"', '"mesure"')],
   ['service_role seulement', s => s + '\ngrant execute on function public.produits_jours_couverts(text,text) to anon;'],
   ['service_role seulement', s => s.replace('from public, anon, authenticated', 'from public')],
   ['les fonctions security definer fixent leur search_path', s => s.replace('set search_path = public, pg_temp', '')]

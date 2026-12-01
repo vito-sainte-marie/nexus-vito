@@ -27,12 +27,18 @@ select pg_temp.imp('2026-11-10','2026-11-30');
 -- Deux imports qui se recouvrent en décembre : l'union compte 20 jours (01-20), jamais 26.
 select pg_temp.imp('2026-12-01','2026-12-15');
 select pg_temp.imp('2026-12-10','2026-12-20');
+-- Février 2025 (mois terminé) : deux imports CONTENUS qui se chevauchent, plus un import identique en double.
+select pg_temp.imp('2025-02-01','2025-02-20');
+select pg_temp.imp('2025-02-10','2025-02-28');
+-- Mars 2025 : même période importée deux fois (remplacement, pas un chevauchement).
+select pg_temp.imp('2025-03-01','2025-03-31');
+select pg_temp.imp('2025-03-01','2025-03-31');
 
 create function pg_temp.ligne(p_per text, p_ind text) returns jsonb language sql as $$
   select e from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G',p_per)) e where e->>'indicateur' = p_ind $$;
 create function pg_temp.mois_sans_mesure(p_per text) returns boolean language sql as $$
   select not exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G',p_per)) e
-                      where e->>'etat' = 'mesure' and e->>'unite' <> 'jours') $$;
+                      where e->>'etat' = 'mesure' and e->>'unite' not in ('jours','paires')) $$;
 
 -- 1 : jours couverts par l'union des imports contenus dans le mois
 select pg_temp.chk('1 juillet : 31 jours sur 31', public.produits_jours_couverts('s21-a','2026-07') = 31);
@@ -54,7 +60,7 @@ select pg_temp.chk('3 novembre incomplet : aucune ligne métier en mesure', pg_t
 select pg_temp.chk('3 novembre incomplet : les lignes métier sont partiel', exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-11')) e where e->>'etat' = 'partiel'));
 select pg_temp.chk('3 août incomplet : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-08'));
 select pg_temp.chk('3 octobre (à cheval) : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-10'));
-select pg_temp.chk('3 juillet complet : des lignes métier restent en mesure', exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-07')) e where e->>'etat' = 'mesure' and e->>'unite' <> 'jours'));
+select pg_temp.chk('3 juillet complet : des lignes métier restent en mesure', exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-07')) e where e->>'etat' = 'mesure' and e->>'unite' not in ('jours','paires')));
 select pg_temp.chk('3 juillet complet : aucune ligne partiel', not exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-07')) e where e->>'etat' = 'partiel'));
 
 -- 4 : le lot d'un mois terminé mais incomplet n'est jamais clos ; seul le mois entièrement couvert l'est
@@ -66,7 +72,7 @@ select pg_temp.chk('4 des lots ont été publiés', (select (val::jsonb->>'publi
 select pg_temp.chk('4 juillet (31/31, terminé) : lot clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-07' order by generation desc limit 1) is true);
 select pg_temp.chk('4 août (23/31, terminé) : lot jamais clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-08' order by generation desc limit 1) is false);
 select pg_temp.chk('4 novembre (21/30, terminé le 30/11) : lot jamais clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-11' order by generation desc limit 1) is false);
-select pg_temp.chk('4 aucun lot clos pour un mois incomplet', not exists (select 1 from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode_close and periode <> '2026-07'));
+select pg_temp.chk('4 aucun lot clos pour un mois incomplet', not exists (select 1 from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode_close and periode not in ('2026-07','2025-03')));
 
 -- 5 : droits
 create function pg_temp.refuse(p_role text, p_sql text) returns boolean language plpgsql as $$
@@ -77,6 +83,25 @@ begin
 end $$;
 select pg_temp.chk('5 anon ne peut pas appeler produits_jours_couverts', pg_temp.refuse('anon','select public.produits_jours_couverts(''s21-a'',''2026-07'')'));
 select pg_temp.chk('5 authenticated ne peut pas appeler produits_jours_couverts', pg_temp.refuse('authenticated','select public.produits_jours_couverts(''s21-a'',''2026-07'')'));
+
+-- 6 : décision du gérant du 01/12 (mois civil) : des imports contenus qui se chevauchent ne se somment jamais
+select pg_temp.chk('6 décembre (01-15 et 10-20) : 1 paire qui se chevauche', public.produits_chevauchements('s21-a','2026-12') = 1);
+select pg_temp.chk('6 novembre : aucun chevauchement (l''import à cheval 05/10-09/11 ne compte pas)', public.produits_chevauchements('s21-a','2026-11') = 0);
+select pg_temp.chk('6 juillet : aucun chevauchement', public.produits_chevauchements('s21-a','2026-07') = 0);
+select pg_temp.chk('6 une même période en double n''est pas un chevauchement', public.produits_chevauchements('s21-a','2025-03') = 0);
+select pg_temp.chk('6 décembre : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-12'));
+select pg_temp.chk('6 décembre : les lignes de vente sont non_mesure et sans valeur (jamais une somme)', not exists (
+  select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-12')) e
+  where e->>'indicateur' in ('quantite_vendue','ca_ht','cout_pmp','marge_estimee_pmp','tva_taux')
+    and (e->>'etat' <> 'non_mesure' or e->'valeur' <> 'null'::jsonb)));
+select pg_temp.chk('6 décembre : la ligne chevauchements_imports vaut 1 et est partiel', (pg_temp.ligne('2026-12','chevauchements_imports')->>'valeur')::numeric = 1 and pg_temp.ligne('2026-12','chevauchements_imports')->>'etat' = 'partiel');
+select pg_temp.chk('6 novembre : chevauchements_imports vaut 0 et est mesure', (pg_temp.ligne('2026-11','chevauchements_imports')->>'valeur')::numeric = 0 and pg_temp.ligne('2026-11','chevauchements_imports')->>'etat' = 'mesure');
+select pg_temp.chk('6 février 2025 : couvert (28/28) mais chevauchement, donc aucune mesure', public.produits_jours_couverts('s21-a','2025-02') = 28 and pg_temp.mois_sans_mesure('2025-02'));
+select pg_temp.chk('6 février 2025 : lot publié, jamais clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2025-02' order by generation desc limit 1) is false);
+select pg_temp.chk('6 février 2025 : incident « chevauchement d''imports » écrit', exists (select 1 from public.resultats_incidents where site_id='s21-a' and type = 'chevauchement d''imports' and detail like '%2025-02%'));
+select pg_temp.chk('6 mars 2025 (période identique en double, terminé, couvert) : lot clos, sans incident', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2025-03' order by generation desc limit 1) is true
+  and not exists (select 1 from public.resultats_incidents where site_id='s21-a' and detail like '%2025-03%'));
+select pg_temp.chk('6 droits : anon ne peut pas appeler produits_chevauchements', pg_temp.refuse('anon','select public.produits_chevauchements(''s21-a'',''2026-12'')'));
 
 do $$ declare ko int; tot int; begin
   select count(*) filter (where not ok), count(*) into ko, tot from v;

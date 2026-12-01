@@ -6,6 +6,12 @@
 -- mois ; (2) deux lignes publiées, jours_couverts et jours_du_mois ; (3) couverture < 100 % : lignes « partiel » et
 -- lot jamais clos (periode_close = false). Aucune répartition au prorata. La règle des imports à cheval
 -- (période d'import comme unité, ou mois entièrement couvert) reste une décision du gérant : rien n'est tranché ici.
+-- Décision du gérant du 01/12 à 10:07 (heure de Martinique), Guardian 7313726165 : unité de mesure = mois civil ;
+-- un mois n'est constaté que s'il est entièrement couvert par des imports contenus dans le mois ; jours_couverts =
+-- union des jours des imports contenus ; un import à cheval ne contribue à aucun mois.
+-- Doublon : import_publier_ventes ne remplace que la période IDENTIQUE ; une période qui en chevauche une autre est
+-- AJOUTÉE (l'écran n'avertit que). Un mois où deux imports contenus se chevauchent n'est donc jamais sommé : lignes
+-- « partiel » sans valeur, ligne chevauchements_imports, incident « chevauchement d'imports », lot jamais clos.
 -- Ne planifie rien, ne touche ni produits_perimetre ni les jobs pg_cron.
 
 create or replace function public.produits_jours_couverts(p_site text, p_periode text)
@@ -23,6 +29,24 @@ as $$
                     and p.periode_debut >= public.resultats_periode_debut(p_periode)
                     and p.periode_fin < public.resultats_periode_fin(p_periode)
                     and p.periode_debut <= g.d::date and p.periode_fin >= g.d::date)
+$$;
+
+-- Nombre de paires de périodes d'import (distinctes, contenues dans le mois) qui se chevauchent.
+create or replace function public.produits_chevauchements(p_site text, p_periode text)
+returns int
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  with per as (
+    select distinct p.periode_debut d, p.periode_fin f
+      from public.products p
+     where p.site = p_site
+       and p.periode_debut >= public.resultats_periode_debut(p_periode)
+       and p.periode_fin < public.resultats_periode_fin(p_periode)
+  )
+  select count(*)::int from per a join per b on (a.d, a.f) < (b.d, b.f) and a.d <= b.f and b.d <= a.f
 $$;
 
 create or replace function public.produits_mesurer(p_site text, p_article text, p_periode text)
@@ -45,7 +69,7 @@ declare
   v_tva_incoh boolean := false; v_tva_conf boolean := false; v_taux numeric;
   v_out jsonb := '[]'::jsonb;
   v_lines jsonb;
-  v_jours int; v_couv int;
+  v_jours int; v_couv int; v_chev int;
 begin
   if p_periode !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' or v_debut is null then
     raise exception 'produits_mesurer : seule la période AAAA-MM est mesurée (%)', p_periode using errcode = '22023';
@@ -53,6 +77,7 @@ begin
 
   v_jours := v_fin - v_debut;
   v_couv := public.produits_jours_couverts(p_site, p_periode);
+  v_chev := public.produits_chevauchements(p_site, p_periode);
 
   for r in
     with lignes as (
@@ -115,7 +140,15 @@ begin
     select jsonb_agg(case when e->>'etat' = 'mesure' then jsonb_set(e, '{etat}', '"partiel"') else e end order by o)
       into v_lines from jsonb_array_elements(v_lines) with ordinality as t(e, o);
   end if;
+  -- Imports contenus qui se chevauchent : aucune somme (elle compterait deux fois), valeur nulle, état « non_mesure » (S1 interdit « partiel » sans valeur). Le mois reste « partiel » par la ligne chevauchements_imports.
+  if v_chev > 0 then
+    select jsonb_agg(case when e->>'indicateur' in ('quantite_vendue', 'ca_ht', 'cout_pmp', 'marge_estimee_pmp', 'tva_taux')
+                          then jsonb_set(jsonb_set(e, '{etat}', '"non_mesure"'), '{valeur}', 'null'::jsonb) else e end order by o)
+      into v_lines from jsonb_array_elements(v_lines) with ordinality as t(e, o);
+  end if;
   v_lines := v_lines || jsonb_build_array(
+    jsonb_build_object('indicateur', 'chevauchements_imports', 'dimension', v_nom, 'unite', 'paires',
+      'valeur', v_chev, 'etat', case when v_chev > 0 then 'partiel' else 'mesure' end),
     jsonb_build_object('indicateur', 'jours_couverts', 'dimension', v_nom, 'unite', 'jours',
       'valeur', v_couv, 'etat', case when v_couv > 0 then 'mesure' else 'non_mesure' end),
     jsonb_build_object('indicateur', 'jours_du_mois', 'dimension', v_nom, 'unite', 'jours',
@@ -143,7 +176,13 @@ begin
       -- Un mois n'est constaté que s'il est terminé ET entièrement couvert par des imports contenus dans le mois.
       v_close := (public.resultats_periode_fin(v_res->>'periode')::timestamp at time zone coalesce(v_tz, 'UTC')) <= now()
                  and public.produits_jours_couverts(v_res->>'site_id', v_res->>'periode')
-                     >= public.resultats_periode_fin(v_res->>'periode') - public.resultats_periode_debut(v_res->>'periode');
+                     >= public.resultats_periode_fin(v_res->>'periode') - public.resultats_periode_debut(v_res->>'periode')
+                 and public.produits_chevauchements(v_res->>'site_id', v_res->>'periode') = 0;
+      if public.produits_chevauchements(v_res->>'site_id', v_res->>'periode') > 0 then
+        insert into public.resultats_incidents (site_id, tache_id, type, detail)
+        values (v_res->>'site_id', (v_res->>'tache_id')::uuid, 'chevauchement d''imports',
+                'mois ' || (v_res->>'periode') || ' : imports contenus qui se chevauchent, aucune somme publiée');
+      end if;
       v_pub := public.resultats_publier(
         (v_res->>'tache_id')::uuid, (v_res->>'jeton')::uuid,
         (select coalesce(jsonb_agg(e.ligne), '[]'::jsonb)
@@ -164,11 +203,12 @@ $$;
 do $$
 declare s text;
 begin
-  foreach s in array array['produits_jours_couverts(text,text)', 'produits_mesurer(text,text,text)', 'produits_traiter(int)'] loop
+  foreach s in array array['produits_jours_couverts(text,text)', 'produits_chevauchements(text,text)', 'produits_mesurer(text,text,text)', 'produits_traiter(int)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', s);
   end loop;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     execute 'grant execute on function public.produits_jours_couverts(text,text) to service_role';
+    execute 'grant execute on function public.produits_chevauchements(text,text) to service_role';
     execute 'grant execute on function public.produits_traiter(int) to service_role';
     execute 'grant execute on function public.produits_mesurer(text,text,text) to service_role';
   end if;
