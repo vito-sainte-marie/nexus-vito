@@ -1,0 +1,47 @@
+# Banc de fumée NEXUS
+
+Lecture seule. Visite chaque page de l'arbre **construit** avec Chromium (Playwright) et rougit sur ce
+qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410 (config absente après `defer`).
+
+    node outils/banc-fumee/banc-fumee.js --dir <arbre construit> [--base <url>] [--sha <sha>] [--sortie <dossier>]
+
+- Construire l'arbre : `bash outils/build-isole.sh <dossier vide>` (jamais `build.sh` sur place).
+- Playwright 1.48.2 doit être résolvable (`NODE_PATH` ou module global).
+- `--base` : visiter un déploiement (aperçu du commit) au lieu du serveur local.
+- `reference.json` : erreurs JS connues. Une nouvelle erreur rougit ; une entrée périmée est signalée.
+  `--ecrire-reference` la régénère (à relire avant de commiter).
+- Sortie : 0 vert, 1 rouge, 2 plantage. Une reprise par page, puis rouge. Captures et journal console
+  dans `--sortie` en cas d'échec.
+
+Épreuves : `test_banc_fumee_statique_20261130.js` (mutants sur arbre synthétique),
+`test_banc_fumee_rejeu_incidents_20261130.js --dir <arbre>` (rejoue #448 et #410 : le banc doit rougir).
+
+## Parcours par rôle (aperçu Cloudflare seulement)
+- `roles.js` réutilise `connecter()` de `outils/recette-navigateur-test.js` (aucune logique dupliquée) et joue, pour
+  Manager Test, Créateur Test, Employé Test A (caissier) et Employé Test B (pompiste) : pages attendues ouvertes,
+  pages interdites refusées, aucune erreur JS. Codes : `ROLE_ACCES_REFUSE`, `ROLE_ACCES_OUVERT`, `ROLE_CONTENU_GESTION_AFFICHE`, `ROLE_REQUETE_AVANT_RENVOI`, `ROLE_ERREUR_JS`, `ROLE_CONNEXION`, `ROLE_CONNEXION_RESEAU` (la requête vers `connexion` n'obtient aucune réponse : origine de l'aperçu hors `ORIGINES_AUTORISEES`, ni PIN ni compte en cause).
+- Critère de renvoi d'une page interdite (`evaluerRenvoi`, éprouvé sans navigateur, mutant « garde retirée sur Paye » inclus) : l'URL finale
+  porte `garde=gestion`, ou l'on est sur l'Accueil avec `#nexus-message-garde` (l'Accueil retire le paramètre) ; la page interdite n'est plus
+  affichée (chemin, titre) ; aucune requête Supabase propre à la page (noms de table ou de fonction seulement, hors celles des pages communes)
+  n'est partie avant le renvoi. Limite connue : une table aussi lue par les pages communes est masquée par la base de comparaison.
+  Dates-Courtes-v1 reste interdite aux employés (`nexusRequireGestion`, ligne 697) ; le relevé employé est `NEXUS-Dates-Courtes-Releve-v1.html`
+  (`nexusRequireAuth` seul). Un renvoi vers la prise de poste est une ligne « info : prise de poste requise », ni verte ni rouge.
+- Secrets existants `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN`.
+  Sans PIN ou sans `--base` : le rôle est « SAUTÉ », jamais vert. Aucun nouveau secret.
+- **Test n'a pas de compte gérant distinct** : le gérant n'est pas joué (on n'en crée pas).
+- Les pages attendues du Créateur sont une hypothèse prudente (pages communes + Cockpit-v2), à ajuster après une première exécution réelle.
+- La connexion vise la base Supabase Test : les parcours n'ont de sens que sur un aperçu Test, pas sur l'arbre servi en local.
+
+## Aperçu du commit
+- Forme réelle : `https://<identifiant de déploiement Cloudflare, 8 hexa>.nexus-test-ddf.pages.dev`. **Ce préfixe n'est pas le SHA** (mesuré sur #455 : SHA f85dd8a, préfixe 55398858) ; l'hypothèse « SHA » de la première version était fausse.
+  Le workflow lit l'URL dans le check « Cloudflare Pages » du commit (permission `checks: read`) ; le domaine `nexus-test-ddf.pages.dev` est écrit en dur dans le workflow (valeur publique, aucune variable de dépôt).
+  Le banc attend 10 minutes au plus que l'aperçu réponde et que `nexus-build.js` porte le SHA testé ; au-delà : ROUGE « aperçu indisponible », jamais « SAUTÉ ».
+- Verdict : tant qu'un parcours est SAUTÉ, le banc écrit « VERT PARTIEL : n parcours non exécutés », jamais « VERT » seul.
+
+## Ce qui n'est PAS couvert
+- Sans session, 66 pages sur 80 redirigent vers la connexion : on y vérifie la redirection, pas le contenu.
+- Aucune lecture Production.
+
+## Sonde d'origine (avant les parcours)
+
+Avant de jouer les 4 parcours, le banc envoie un `OPTIONS` à la fonction `connexion` avec l'origine de l'aperçu. Si la réponse est **403**, l'origine n'est pas dans `ORIGINES_AUTORISEES` de Test : les 4 parcours sont « NON EXÉCUTÉ : origine non autorisée » et le verdict est **VERT PARTIEL**. Jamais vert seul (rien n'a été éprouvé), jamais rouge pour des droits (ce n'est pas un défaut du code). Toute autre réponse (ou aucune) laisse les parcours se jouer : un échec réseau reste classé `ROLE_CONNEXION_RESEAU`.
