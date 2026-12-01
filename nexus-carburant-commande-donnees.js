@@ -5,8 +5,8 @@
 (function () {
   'use strict';
 
-  // Compatibilité des tests Node : le navigateur conserve le chargement
-  // synchrone historique ci-dessous ; hors navigateur, on charge directement
+  // Compatibilité des tests Node : le navigateur charge le cœur par
+  // une balise defer de la page ; hors navigateur, on charge directement
   // le cœur CommonJS-compatible sans simuler un DOM.
   if (typeof document === 'undefined') {
     if (typeof require === 'function') require('./nexus-carburant-commande-donnees-core.js');
@@ -17,19 +17,12 @@
     return (location.pathname.split('/').pop() || '').toLowerCase() === 'nexus-carburants-pilotage-v1.html';
   }
 
-  // Ce fichier est chargé par une balise <script> classique dans le <head>.
-  // document.write conserve volontairement l'ordre synchrone historique :
-  // NexusCarburantCommandeDonnees est donc disponible exactement au même
-  // moment qu'avant pour les scripts et le bootstrap de la page.
-  document.write('<script src="' + NexusBuild.versionner('nexus-carburant-commande-donnees-core.js') + '"><\/script>');
-
-  // Le correctif de cohérence charge lui-même le polish mobile. On le force
-  // ici avec une version neuve AVANT le rendu de la page afin qu'un ancien
-  // exemplaire mis en cache par Safari ne puisse pas réinjecter le script
-  // destructif qui effaçait situationZone.
-  if (estPilotageCarburants()) {
-    document.write('<script src="' + NexusBuild.versionner('nexus-carburant-commande-coherence-v1.js') + '"><\/script>');
-  }
+  // Le cœur (nexus-carburant-commande-donnees-core.js) et, sur Carburants
+  // Performance, le correctif de cohérence sont chargés par des balises
+  // <script defer> posées dans chaque page juste après ce fichier : ils
+  // s'exécutent dans l'ordre, avant le script principal. Un document.write ne
+  // doit JAMAIS figurer ici — il est ignoré dans un script différé, et
+  // NexusCarburantCommandeDonnees restait alors indéfini (incident #448/#450).
 
   function chargerCorrectifUI() {
     if (!estPilotageCarburants()) return;

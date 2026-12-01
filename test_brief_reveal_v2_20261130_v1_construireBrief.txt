@@ -1,0 +1,689 @@
+  async function construireBrief() {
+    if (DIAG_PERF) {
+      DIAG_FINS.length = 0;
+      performance.mark('brief:debut');
+      ['NexusBriefDonnees', 'NexusRisquesDonnees', 'NexusCarburantDonnees', 'NexusConseillerDonnees'].forEach(n => diagInstrumenter(n, window[n]));
+    }
+    const secteursCheck = NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG);
+    if (secteursCheck.statut !== 'ok') {
+      return { configurationIncomplete: { statut: secteursCheck.statut, typeCommerce: secteursCheck.typeCommerce } };
+    }
+
+    const lignesProduits = await NexusBriefDonnees.chargerProductsLignes(nexusClient, SITE_ACTUEL);
+    const rowsBrut = lignesProduits.sansAppel; // recommandations : sans produits d'appel (MP-C2)
+    const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
+    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur('commerce');
+    const { periodeAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
+    const cibleRes = await NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
+    const naturesBrief = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
+    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });
+    const periodeLabel = periodeAffichage
+      ? `Période analysée : ${new Date(periodeAffichage.debut + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(periodeAffichage.fin + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
+      : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const candidatsProduitsBrut = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
+    const produitsStrategiques = paire ? NexusConseiller.analyserProduitsStrategiques(rowsPaireActuelle, rowsPairePrecedente, { paire, fuseau: FUSEAU_TENDANCE }) : null;
+
+    function surResolutionSecteur(id, nbParties) {
+      let restantes = nbParties;
+      return (valeur) => {
+        restantes -= 1;
+        if (restantes <= 0 && ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur(id);
+        return valeur;
+      };
+    }
+    const onMargeResolue = surResolutionSecteur('marge', 1);
+    const onOperationsResolue = surResolutionSecteur('operations', 7);
+    const onFdjResolue = surResolutionSecteur('fdj', 2); // candidats FDJ + Coach FDJ
+    const onEquipeResolue = surResolutionSecteur('equipe', 1);
+    const onCarburantsResolue = surResolutionSecteur('carburants', 2);
+
+    const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' });
+    const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
+    signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
+    jourStationPromise.catch(() => {});
+    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, domaineEquipe, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
+      NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut).then(onMargeResolue),
+      NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL).then(onFdjResolue),
+      NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL).then(onFdjResolue),
+      NexusBriefDonnees.chargerDomaineEquipe(nexusClient, SITE_ACTUEL).then(onEquipeResolue),
+      NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerControlesVerifyRestants(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION).then(onCarburantsResolue),
+      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
+      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION).then(onCarburantsResolue),
+    ]);
+    if (DIAG_PERF) { performance.mark('brief:dernieres-reponses'); diagRapport('Promise.all des chargeurs'); }
+    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.demarrerSequenceFinale();
+    const candidatsFdj = candidatsFdjObj.candidats;
+    const fdjResume = candidatsFdjObj.resume;
+
+    const qualificationPromise = NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {
+      rowsBrut, periodeAffichage, categoriesEnEcart: margePlusResultat ? margePlusResultat.categoriesEnEcart : [],
+      agregationCaisseParQuart,
+    });
+    qualificationPromise.catch(() => {});   // l'échec est traité plus bas, jamais en rejet non géré
+    const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
+
+    NexusRisquesDonnees.chargerPonctualiteCollaborateursAQualifier(nexusClient, SITE_ACTUEL)
+      .then(ponctualiteCollaborateurs => NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, { ponctualiteCollaborateurs }))
+      .catch(e => console.error('Qualification risques Équipe (arrière-plan, sans impact sur Brief) :', e));
+    const assemblerBrief = (signauxRisqueBruts) => {
+    const RANG_URG = NexusRisques.RANG_URGENCE;
+    const RANG_NIV = NexusRisques.RANG_NIVEAU;
+    const signauxRisque = signauxRisqueBruts
+      .filter(s => s.niveau !== 'anomalie')
+      .slice()
+      .sort((a, b) => {
+        const diffUrg = (RANG_URG[b.urgence] || 0) - (RANG_URG[a.urgence] || 0);
+        if (diffUrg !== 0) return diffUrg;
+        return (RANG_NIV[b.niveau] || 0) - (RANG_NIV[a.niveau] || 0);
+      })
+      .slice(0, 3);
+
+    const signauxRisqueMargeQualifies = signauxRisqueBruts
+      .filter(s => s.domaine === 'marge' && s.niveau !== 'anomalie')
+      .map(s => ({ categorie: (s.cle_signal || '').replace('marge:categorie:', ''), niveau: s.niveau,
+        impact_mesure_eur: s.impact_mesure_eur, recurrence_count: s.recurrence_count, premiere_detection_le: s.premiere_detection_le }));
+    const signauxRisqueCaisseQualifies = signauxRisqueBruts
+      .filter(s => s.domaine === 'caisse' && s.niveau !== 'anomalie')
+      .map(s => ({ quart: (s.cle_signal || '').replace('caisse:quart:', ''), niveau: s.niveau }));
+
+    const phrasesRisqueMarge = signauxRisqueMargeQualifies
+      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — ${s.categorie}.`);
+    const phrasesRisqueCaisse = signauxRisqueCaisseQualifies
+      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — Quart ${s.quart}.`);
+
+    const risqueMargeCategoriesQualifiees = new Set(signauxRisqueMargeQualifies.map(s => s.categorie));
+    const risqueCaisseQuartsQualifies = new Set(signauxRisqueCaisseQualifies.map(s => s.quart));
+
+    const meilleurSucces = paire ? NexusConseiller.analyserEvolutionsPaire(rowsPaireActuelle, rowsPairePrecedente, { paire, fuseau: FUSEAU_TENDANCE }).meilleurSucces : null;
+
+    const nbCritiquesCaisse = candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length;
+    const risqueStockTotal = candidatsStock.reduce((s, c) => s + (c.impact_eur || 0), 0);
+
+    const secteurs = NexusSecteursMoteur.construireSecteurs(secteursCheck.secteurs, {
+      jourStation, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
+      nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal,
+      domaineEquipe, seuilMinPointages: SEUIL_MIN_POINTAGES_EQUIPE,
+      phrasesRisqueMarge, phrasesRisqueCaisse, signauxRisqueMargeQualifies,
+      siteId: SITE_ACTUEL,
+    });
+    const AXES = secteurs.map(s => ({ ...s, nom: s.label }));
+
+    const axesMesures = AXES.filter(a => a.confiance === 'RÉEL');
+    const scoreGlobal = axesMesures.length ? Math.round(axesMesures.reduce((s, a) => s + a.valeur, 0) / axesMesures.length) : null;
+    const nbComplets = axesMesures.filter(a => a.couverture === 'complete').length;
+    const nbPartiels = axesMesures.filter(a => a.couverture === 'partielle').length;
+    const indiceExplication = {
+      periodeLabel, nbMesures: axesMesures.length, totalAxes: AXES.length, nbComplets, nbPartiels,
+      sansEquipe: AXES.some(a => a.nom === 'Équipe' && a.confiance !== 'RÉEL'),
+      deltas: AXES.map(a => ({ nom: a.nom, icone: a.icone, mesure: a.valeur != null, valeur: a.valeur, delta: a.valeur != null ? a.valeur - 50 : null })),
+    };
+
+    const caTotalPeriode = periodeAffichage
+      ? rowsBrut.filter(r => r.periode_debut === periodeAffichage.debut).reduce((s, r) => s + (Number(r.ca) || 0), 0)
+      : null;
+    const seuilImpactAdaptatif = NexusSecteursMoteur.calculerSeuilImpactAdaptatif(caTotalPeriode);
+    const SEUIL_FORCE_PRODUIT_EUR = seuilImpactAdaptatif;
+    const forces = [];
+    if (meilleurSucces && meilleurSucces.gain >= SEUIL_FORCE_PRODUIT_EUR) {
+      forces.push({ icone: '📈', titre: `${meilleurSucces.article} en forte progression`, detail: `+${(meilleurSucces.evolution * 100).toFixed(0)} % sur la période, soit environ ${Math.round(meilleurSucces.gain).toLocaleString('fr-FR')} € de gain.`, cible: 'NEXUS-Produits-v1.html' });
+    }
+    if (produitsStrategiques && produitsStrategiques.margeEnProgression.length) {
+      const m = produitsStrategiques.margeEnProgression.find(p => p.marge >= SEUIL_FORCE_PRODUIT_EUR);
+      if (m) forces.push({ icone: '💰', titre: `Marge en progression sur ${m.article}`, detail: `Marge en hausse de ${(m.evolutionMarge * 100).toFixed(0)} % sur la période (${Math.round(m.marge).toLocaleString('fr-FR')} € de marge sur la période).`, cible: 'NEXUS-Scanner-v1.html' });
+    }
+    secteurs.forEach(s => { if (forces.length < 3 && s.force) forces.push({ icone: s.icone, titre: s.force.titre, detail: s.force.detail, cible: s.force.cible }); });
+
+    const candidatsProduitsNormalises = candidatsProduitsBrut
+      .filter(c => !VALIDEES_SITE.has(c.candidate_id) && NexusSecteursMoteur.estDecisionStrategique(c, seuilImpactAdaptatif))
+      .map(NexusConseiller.normaliserProduit);
+    const candidatMargeListe = margePlusResultat && margePlusResultat.candidatTop
+      && !VALIDEES_SITE.has(margePlusResultat.candidatTop.candidate_id)
+      && NexusSecteursMoteur.estDecisionStrategique(margePlusResultat.candidatTop, seuilImpactAdaptatif)
+      && !risqueMargeCategoriesQualifiees.has(margePlusResultat.candidatTop.categorie)
+      ? [NexusConseiller.normaliserMarge(margePlusResultat.candidatTop)] : [];
+    const candidatsCaisseNormalisesDedupliques = candidatsCaisseObj.raw
+      .filter(c => !risqueCaisseQuartsQualifies.has(String(c.quart)))
+      .map(NexusConseiller.normaliserCaissePersonne);
+    const candidatsAdvisorListe = messagesAdvisor
+      .filter(m => m.message_text && m.message_text.trim().length >= 12)
+      .map(NexusConseiller.normaliserAdvisor);
+    const signauxDecisionsMoteurs = {
+      produits: candidatsProduitsNormalises.length > 0, marge: candidatMargeListe.length > 0,
+      advisor: candidatsAdvisorListe.length > 0,
+      caisse: candidatsCaisseNormalisesDedupliques.length > 0, stock: candidatsStock.length > 0,
+      rappel: candidatsRappels.length > 0, fdj: candidatsFdj.length > 0, coach: candidatsCoach.length > 0,
+      commande_carburant: candidatsCommandeCarburant.length > 0,
+    };
+    const signauxAxesMoteurs = Object.fromEntries(AXES.map(a => [a.id, a.confiance === 'RÉEL']));
+    const moteursActifsListe = NexusMoteursRegistre.moteursActifsPourSite(secteursCheck.secteurs.map(s => s.id));
+    const moteursContributeursListe = NexusMoteursRegistre.moteursContributeurs(
+      { decisions: signauxDecisionsMoteurs, axes: signauxAxesMoteurs }, moteursActifsListe
+    );
+    const mentionFiabiliteMoteurs = NexusMoteursRegistre.construireMentionFiabilite(moteursContributeursListe, moteursActifsListe);
+    const texteAgregationMoteurs = NexusMoteursRegistre.construireTexteAgregation(moteursContributeursListe);
+
+    const fusion = NexusConseiller.fusionnerEtSelectionner(
+      [candidatsProduitsNormalises, candidatMargeListe, candidatsAdvisorListe, candidatsCaisseNormalisesDedupliques, candidatsStock, candidatsRappels, candidatsFdj, candidatsCoach, candidatsCommandeCarburant],
+      { site: SITE_ACTUEL, n: 6, jour: jourStation }
+    );
+    const decisions = fusion.slice(0, 3);
+    const watchlist = fusion.slice(3, 6);
+
+    function quandAgir(rang) {
+      if (rang <= 0) return "Aujourd'hui";
+      if (rang === 1) return "Dans les 48 heures";
+      if (rang === 2) return "Cette semaine";
+      return "Dès que possible";
+    }
+    function niveauConfiance(p) { return (p.validable && !p.limites) ? 'Élevé' : 'Moyen'; }
+    function texteActionPrecis(p) {
+      if (p.moteur === 'advisor') return `Vérifiez : ${p.pourquoi}`;
+      return p.decision;
+    }
+    function teaserPrecis(p, action) {
+      if (p.moteur === 'produits' || p.moteur === 'tempo') {
+        const phrases = (p.pourquoi || '').split('. ').map(s => s.trim()).filter(Boolean);
+        const raison = phrases[phrases.length - 1] ? phrases[phrases.length - 1].replace(/\.$/, '') : null;
+        return raison ? `${action.replace(/\.$/, '')} — ${raison.charAt(0).toLowerCase()}${raison.slice(1)}.` : action;
+      }
+      return action; // caisse/stock/rappel/advisor : la raison est déjà dans l'action
+    }
+    function enrichirDecision(p) {
+      const action = texteActionPrecis(p);
+      return {
+        ...p,
+        ceQueJObserve: p.pourquoi,
+        pourquoiCelaCompte: p.impactAttendu,
+        ceQuiSembleLExpliquer: `Détecté par le moteur ${NexusMoteursRegistre.nomPublic(p.moteur) || p.moteur} à partir de ${MOTEUR_SOURCE[p.moteur] || 'données réelles'}.`,
+        ceQuiManquePourConfirmer: p.limites || "Aucune réserve identifiée — signal directement mesuré.",
+        ceQueJeRecommande: action,
+        teaser: teaserPrecis(p, action),
+        quandAgir: quandAgir(p.rang),
+        niveauDeConfiance: niveauConfiance(p),
+      };
+    }
+
+    const gain = decisions.filter(p => NexusEtatsConseiller.gain(p.etat)).reduce((s, p) => s + (p.impact_eur || 0), 0);
+    const risque = decisions.filter(p => !NexusEtatsConseiller.gain(p.etat)).reduce((s, p) => s + (p.impact_eur || 0), 0);
+
+    const decisionsEnrichies = decisions.map(enrichirDecision);
+    const watchlistPrecise = watchlist.map(p => ({ ...p, action: texteActionPrecis(p) }));
+
+    const verdict = NexusSecteursMoteur.construireVerdictDirection(AXES);
+    const ceQuiAChange = NexusSecteursMoteur.construireCeQuiAChange(AXES);
+    const freins = NexusSecteursMoteur.construireFreins(AXES);
+    const lectureDirecteur = NexusSecteursMoteur.construireLectureDirecteur(AXES);
+
+    return {
+      periodeAffichage, periodeLabel, scoreGlobal, indiceExplication, axes: AXES,
+      synthese: verdict, ceQuiAChange, freins, lectureDirecteur,
+      forces: forces.slice(0, 3),
+      decisions: decisionsEnrichies, watchlist: watchlistPrecise,
+      risquesQualifies: signauxRisque.map(s => ({
+        niveau: s.niveau, niveauLabel: NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau,
+        urgence: s.urgence, urgenceLabel: NexusRisques.LABEL_URGENCE[s.urgence] || s.urgence,
+        domaine: s.domaine, secteur: s.secteur,
+        phrase: NexusRisques.genererPhraseContexte({
+          domaineLabel: NexusRisques.domaineLabelSignal(s),
+          sujet: NexusRisques.sujetSignal(s),
+          niveau: s.niveau, motif: (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '',
+        }),
+        actionRecommandee: s.action_recommandee, niveauConfiance: s.niveau_confiance,
+        depuisLe: s.premiere_detection_le,
+      })),
+      impact: { gain, risque, delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
+      footerTexte: texteAgregationMoteurs,
+      missionsRestantes,
+      carburants,
+    };
+    };
+
+    const clesVisibles = (signaux) => JSON.stringify((signaux || [])
+      .map(s => [s.cle_signal, s.niveau, s.niveau_confiance, s.impact_mesure_eur, s.recurrence_count, s.action_recommandee])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    const brief = assemblerBrief(signauxPersistes);
+    brief.requalification = qualificationPromise.then(
+      qualifies => clesVisibles(qualifies) === clesVisibles(signauxPersistes) ? null : assemblerBrief(qualifies),
+      e => { console.error('Qualification des risques (le Brief reste affiché sur les signaux déjà enregistrés) :', e); return null; }
+    );
+    return brief;
+  }
+
+  function renderHeroEtSynthese(brief) {
+    let couleur = 'var(--text-dim)', statutTexte = 'Données insuffisantes';
+    if (brief.scoreGlobal != null) {
+      if (brief.scoreGlobal >= 90) { couleur = 'var(--green)'; statutTexte = 'Excellence'; }
+      else if (brief.scoreGlobal >= 75) { couleur = 'var(--green)'; statutTexte = 'Sous contrôle'; }
+      else if (brief.scoreGlobal >= 60) { couleur = 'var(--amber)'; statutTexte = 'À surveiller'; }
+      else { couleur = 'var(--red)'; statutTexte = 'Priorité élevée'; }
+    }
+    const ex = brief.indiceExplication;
+    const deltasHTML = ex.deltas.map(d => {
+      if (!d.mesure) return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span class="indice-delta-absent">Non mesuré</span></div>`;
+      const c = d.valeur >= 70 ? 'var(--green)' : d.valeur >= 40 ? 'var(--amber)' : 'var(--red)';
+      const signe = d.delta >= 0 ? '+' : '';
+      return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span style="color:${c}; font-family:var(--mono); font-weight:700;">${d.valeur}/100 <span style="opacity:0.55; font-weight:400;">(${signe}${d.delta})</span></span></div>`;
+    }).join('');
+    return `
+      <div class="brief-hero">
+        <div class="brief-date">${brief.periodeLabel}</div>
+        <div class="brief-indice-value" style="color:${couleur};">${brief.scoreGlobal != null ? brief.scoreGlobal : '—'}</div>
+        <!-- Renommé "Indice NEXUS" → "Indice Boussole" le 10/08/2026
+             (décision du gérant, suite au doc NEXUS-Brief-V2-Architecture-v1.md :
+             garder les deux formules d'indice distinctes plutôt que les
+             unifier, mais les nommer clairement au lieu de les laisser
+             porter le même nom générique — voir aussi NEXUS-App-v1.html,
+             "Indice Marge"). -->
+        <div class="brief-indice-label">Indice Boussole</div>
+        ${ex.sansEquipe ? '<div class="brief-indice-note">Calculé sans l\'Équipe, données de pointage en cours de fiabilisation.</div>' : ''}
+        <div class="brief-etat"><span class="brief-etat-dot" style="color:${couleur};"></span>${statutTexte}</div>
+        <div class="brief-synthese">${brief.synthese}</div>
+        <div class="indice-explain-wrap" id="indiceExplainWrap">
+          <div class="indice-explain-toggle" onclick="document.getElementById('indiceExplainWrap').classList.toggle('open')">Comprendre l'Indice Boussole ${brief.scoreGlobal != null ? brief.scoreGlobal : '—'} <span class="chev">›</span></div>
+          <div class="indice-explain">
+            <div class="section-note" style="margin-top:0;">Moyenne des secteurs mesurés aujourd'hui (${ex.nbMesures}/${ex.totalAxes}), chaque secteur combinant une note de Performance et une note de Maîtrise. ${ex.periodeLabel}.${ex.sansEquipe ? ' Indice calculé sans l\'Équipe, données de pointage en cours de fiabilisation.' : ''}</div>
+            ${deltasHTML}
+            <div class="section-note" style="font-style:italic;">Cet Indice Boussole diffère volontairement de l'Indice Marge affiché sur votre écran d'accueil (calculé, lui, uniquement à partir de la marge et de l'évolution du CA) — pas un bug, deux indices distincts avec leur propre nom : ici la vision d'ensemble du dirigeant, là un signal opérationnel plus étroit.</div>
+          </div>
+        </div>
+      </div>
+      <div class="legend-line"><b style="color:var(--green);">RÉEL</b> = calculé directement à partir de données mesurées &nbsp;·&nbsp; <b style="color:var(--cyan);">DÉRIVÉ</b> = interprétation croisant plusieurs signaux &nbsp;·&nbsp; <b style="color:var(--gold);">ESTIMÉ</b> = projection financière, pas une garantie</div>`;
+  }
+
+  const NOM_ECRAN = {
+    'NEXUS-Produits-v1.html': 'Produits', 'NEXUS-Scanner-v1.html': 'Scanner NEXUS', 'NEXUS-Verify-v1.html': 'Verify',
+    'NEXUS-Resultats-Equipe-v1.html': 'Résultats Équipe', 'NEXUS-Scanner-Stock-v1.html': 'Scanner Stock',
+    'NEXUS-Carburants-Pilotage-v1.html': 'Carburants Performance', 'NEXUS-FDJ-Analyse-v1.html': 'FDJ Performance',
+  };
+  function renderBoussole(brief) {
+    const svg = genererBoussoleSVG(brief.axes, { iconeSvg: (a, x, y) => {
+      const h = cheminIconeSecteur(a);
+      return h ? `<image href="${h}" x="${x - 9}" y="${y - 9}" width="18" height="18" aria-hidden="true"/>` : '';
+    } });
+    const mesures = brief.axes.filter(a => a.confiance === 'RÉEL');
+    const nbMesures = mesures.length;
+    const nbPartiels = mesures.filter(a => a.couverture === 'partielle').length;
+    const nbComplets = nbMesures - nbPartiels;
+    const badgeCouverture = nbPartiels > 0
+      ? `${nbComplets} complet${nbComplets > 1 ? 's' : ''} · ${nbPartiels} partiel${nbPartiels > 1 ? 's' : ''}`
+      : `${nbComplets} complet${nbComplets > 1 ? 's' : ''}`;
+    const rows = brief.axes.map((a, i) => {
+      const c = couleurAxe(a.statut);
+      const etat = etatStatut(a.statut);
+      const decisionLiee = (a.moteurs || []).length ? brief.decisions.find(d => a.moteurs.includes(d.moteur)) : null;
+      const typeInfo = a.confiance === 'RÉEL' ? { label: 'RÉEL', cls: 'badge-real' } : { label: 'DONNÉES INSUFFISANTES', cls: 'badge-derived' };
+      const ligneActivite = a.activite != null ? `<div class="decision-field"><div class="decision-field-label">Activité</div><div class="decision-field-text">${a.activite}/100</div></div>` : '';
+      const ligneMaitrise = a.maitrise != null ? `<div class="decision-field"><div class="decision-field-label">Maîtrise</div><div class="decision-field-text">${a.maitrise}/100</div></div>` : '';
+      const badgeFraicheurTxt = a.fraicheur ? NexusCarburantMoteur.libelleBadgeFraicheur(a.fraicheur) : null;
+      const badgeFraicheur = badgeFraicheurTxt
+        ? `<span class="badge" style="margin-left:6px; color:${a.fraicheur.mode === 'perime' ? 'var(--amber)' : 'var(--text-dim)'}; border-color:currentColor;">${badgeFraicheurTxt}</span>`
+        : '';
+      const blocEnCours = (a.enCours && a.enCours.length)
+        ? `<div class="decision-field"><div class="decision-field-label">Aujourd'hui — en cours</div><div class="decision-field-text">${a.enCours.join(' ')}</div></div>`
+        : '';
+      return `
+        <div class="axe-block" id="axe-${i}">
+          <div class="axe-row" onclick="document.getElementById('axe-${i}').classList.toggle('open')">
+            <span class="axe-dot" style="background:${etat.couleur}; color:${etat.couleur};"></span>
+            <span class="axe-nom"><span class="axe-icone">${iconeSecteur(a, 20)}</span> ${a.nom}</span>
+            <span class="axe-statut">${a.valeur != null ? `<span class="axe-score">${a.valeur}/100</span> ` : ''}${etat.badge}</span>
+            <span class="axe-chev">›</span>
+          </div>
+          <div class="axe-detail">
+            <div class="decision-field"><div class="decision-field-label">État <span class="badge ${typeInfo.cls}" style="margin-left:6px;">${typeInfo.label}</span>${badgeFraicheur}</div><div class="decision-field-text">${a.statut}${a.valeur != null ? ` — ${a.valeur}/100` : ''}</div></div>
+            ${ligneActivite}
+            ${ligneMaitrise}
+            <div class="decision-field"><div class="decision-field-label">Cause principale</div><div class="decision-field-text">${a.detail}</div></div>
+            ${blocEnCours}
+            <div class="decision-field"><div class="decision-field-label">Décision liée</div><div class="decision-field-text">${decisionLiee ? decisionLiee.decision : "Aucune décision prioritaire liée à ce secteur aujourd'hui."}</div></div>
+            <a href="${a.cible}" class="decision-lien">→ Ouvrir ${NOM_ECRAN[a.cible] || a.cible}</a>
+          </div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="section">
+        <div class="section-title">Vos secteurs <span class="badge badge-real">${brief.axes.length} analysés · ${badgeCouverture}</span></div>
+        <div class="boussole-card">
+          <div class="boussole-svg-wrap">${svg}</div>
+          ${rows}
+        </div>
+        <div class="section-note">Un secteur grisé n'est pas mauvais, il manque simplement de données pour l'instant. Touchez un secteur pour voir son état, sa cause principale et la décision qui s'y rattache.</div>
+      </div>`;
+  }
+
+  function renderCeQuiAChange(brief) {
+    if (!brief.ceQuiAChange.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Ce qui a changé <span class="badge badge-derived">dérivé</span></div>
+        ${brief.ceQuiAChange.map(texte => `<div class="force-card" style="cursor:default;"><div class="force-detail">${texte}</div></div>`).join('')}
+      </div>`;
+  }
+
+  function renderFreins(brief) {
+    if (!brief.freins.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Ce qui freine la performance <span class="badge badge-real">réel</span></div>
+        ${brief.freins.map(f => `<a class="force-card" href="${f.cible}" style="text-decoration:none;">
+          <div class="force-titre">${f.titre}</div>
+          <div class="force-detail">${f.detail}</div>
+        </a>`).join('')}
+      </div>`;
+  }
+
+  function renderLectureDirecteur(brief) {
+    return `
+      <div class="section">
+        <div class="section-title">Lecture du directeur d'exploitation <span class="badge badge-derived">dérivé</span></div>
+        <div class="force-card" style="cursor:default;">
+          <div class="force-detail" style="font-style:italic;">${brief.lectureDirecteur}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderForces(brief) {
+    if (!brief.forces.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Forces du moment <span class="badge badge-real">réel</span></div>
+        ${brief.forces.map(f => `<a class="force-card" href="${f.cible}" style="text-decoration:none;">
+          <div class="force-icon">${f.icone}</div>
+          <div class="force-titre">${f.titre}</div>
+          <div class="force-detail">${f.detail}</div>
+        </a>`).join('')}
+      </div>`;
+  }
+
+  function decisionCardHTML(p, i, estPriorite) {
+    return `
+      <div class="decision-card ${NexusBadgeEtat.classeCarte(p.etat)} ${estPriorite ? 'priorite open' : 'secondaire'}" id="decision-${i}">
+        <div class="decision-head" onclick="document.getElementById('decision-${i}').classList.toggle('open')">
+          ${NexusBadgeEtat.priorite(i, estPriorite)}
+          <span class="decision-etat">${NexusBadgeEtat.rendu(p.etat)}</span>
+          <span class="decision-teaser">${p.teaser}</span>
+          <span class="decision-chevron">›</span>
+        </div>
+        <div class="decision-body">
+          <div class="decision-field"><div class="decision-field-label">Ce que j'observe</div><div class="decision-field-text">${p.ceQueJObserve}</div></div>
+          ${p.pourquoiCelaCompte ? `<div class="decision-field"><div class="decision-field-label">Pourquoi cela compte</div><div class="decision-field-text"><b>${p.pourquoiCelaCompte}</b></div></div>` : ''}
+          <div class="decision-field"><div class="decision-field-label">Ce qui semble l'expliquer</div><div class="decision-field-text">${p.ceQuiSembleLExpliquer}</div></div>
+          <div class="decision-field"><div class="decision-field-label">Ce qui manque pour confirmer</div><div class="decision-field-text">${p.ceQuiManquePourConfirmer}</div></div>
+          ${p.preuve ? `<div class="decision-field"><div class="decision-field-label">Preuves</div><div class="decision-field-text">${p.preuve}</div></div>` : ''}
+          <div class="decision-chips">
+            <span class="decision-chip">📅 ${p.quandAgir}</span>
+            <span class="decision-chip ${p.niveauDeConfiance === 'Élevé' ? 'confiance-eleve' : 'confiance-moyen'}">Confiance : ${p.niveauDeConfiance}</span>
+            ${(() => { const m = NexusMoteursRegistre.nomPublic(p.moteur) || 'Signal'; const entete = NexusBadgeEtat.rendu(p.etat, {}).replace(/<[^>]*>/g, '').trim().toLowerCase(); return m.trim().toLowerCase() === entete ? '' : `<span class="decision-chip">${m}</span>`; })()}
+          </div>
+          ${p.validable
+            ? `<button class="decision-valider" data-id="${p.candidate_id}">✓ Accepter cette décision</button>`
+            : p.moteur === 'rappel'
+              ? `<button class="decision-fait" data-rappel-id="${p.rappelId}">✓ Marquer comme fait</button>`
+              : p.cible ? `<a href="${p.cible}" class="decision-lien">→ Voir les preuves dans ${NexusMoteursRegistre.nomPublic(p.moteur) || p.cible}</a>` : ''}
+          ${p.moteur === 'caisse' && p.auditId ? `<label class="caisse-justifie-row"><input type="checkbox" class="caisse-justifie-checkbox" data-audit-id="${p.auditId}"><span>Justifié — ne plus me signaler cet écart</span></label>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function renderDecisions(brief) {
+    if (!brief.decisions.length) {
+      return `<div class="section"><div class="section-title">Décisions de direction <span class="badge badge-real">réel</span></div>
+        <div class="empty-serein">✅ Rien ne nécessite une décision du dirigeant aujourd'hui — toutes les priorités identifiées ont été traitées ou validées.</div></div>`;
+    }
+    return `
+      <div class="section">
+        <div class="section-title">Décisions de direction <span class="badge badge-real">réel</span></div>
+        ${(() => {
+          const g = NexusBadgeEtat.grouper(brief.decisions);
+          const groupe = (titre, items) => items.length ? `<div class="nbe-groupe-titre">${titre}</div>` + items.map(x => decisionCardHTML(x.p, x.i, x.i === 0)).join('') : '';
+          return groupe('Gains', g.gains) + groupe('Risques', g.risques) + groupe('Autres signaux', g.autres);
+        })()}
+        <div class="section-note">Classement partagé entre 6 moteurs NEXUS (Produits, Marge+, Signaux Qualité/Caisse, Verify, Scanner Stock, Rappels), filtré aux décisions stratégiques ou transversales — jamais un simple tri par montant, qui favoriserait toujours le même moteur. Délai et confiance (<span class="badge badge-derived" style="padding:1px 6px;">dérivé</span>) sont déduits du rang de priorité, pas mesurés directement.</div>
+      </div>`;
+  }
+
+  function renderWatchlist(brief) {
+    if (!brief.watchlist.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Signaux opérationnels <span class="badge badge-derived">dérivé</span></div>
+        ${brief.watchlist.map(p => `<a class="watch-item" href="${p.cible || '#'}">
+          <span class="watch-niveau">${badgeSignal(p.etat)}</span>
+          <span class="watch-text"><b>${p.action}</b><br>${p.pourquoi}</span>
+          <span class="watch-chev">›</span>
+        </a>`).join('')}
+        <div class="section-note">Ces signaux suivent juste derrière les 3 décisions ci-dessus dans le même classement — pas encore prioritaires, mais à ne pas perdre de vue. Distinct de « Risques & expositions » ci-dessous : ici, aucun de ces sujets n'a (encore) été qualifié par NexusRisques.</div>
+      </div>`;
+  }
+
+  const CLASSE_URGENCE = { immediate: 'urgence-immediate', moyenne: 'urgence-moyenne', faible: 'urgence-faible' };
+  function renderRisques(brief) {
+    if (!brief.risquesQualifies || !brief.risquesQualifies.length) return '';
+    return `
+      <div class="section">
+        <div class="section-title">Risques &amp; expositions <span class="badge badge-derived">dérivé</span></div>
+        ${brief.risquesQualifies.map(r => {
+          const [entete, ...reste] = r.phrase.split('\n');
+          const motif = reste.join(' ');
+          const depuis = r.depuisLe ? new Date(r.depuisLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
+          return `<div class="risque-item">
+            <span class="risque-niveau-badge">${NexusBadgeEtat.gravite(GRAVITE_RISQUE[r.niveau] || 'a-verifier')}</span>
+            <span class="risque-text">
+              <span class="risque-niveau">${entete}</span>
+              <span class="risque-urgence ${CLASSE_URGENCE[r.urgence] || ''}">Urgence ${r.urgenceLabel ? String(r.urgenceLabel).toLowerCase() : '—'}</span>
+              ${motif}
+              ${r.actionRecommandee ? `<span class="risque-action">${r.actionRecommandee}</span>` : ''}
+              <span class="risque-meta">Confiance ${r.niveauConfiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}</span>
+            </span>
+          </div>`;
+        }).join('')}
+        <div class="section-note">NEXUS compare chaque signal à sa propre référence historique (jamais à une moyenne générale) et ne le qualifie de risque qu'une fois suffisamment d'éléments réunis — un signal ne disparaît jamais silencieusement, il est résolu explicitement une fois traité. Classé par urgence d'abord, gravité ensuite : une exposition immédiate peut passer avant un risque avéré déjà connu depuis longtemps.</div>
+      </div>`;
+  }
+
+  function renderImpact(brief) {
+    const sujet = p => (p.article || NexusMoteursRegistre.nomPublic(p.moteur) || p.decision || '').toString().slice(0, 42);
+    const gainItems = brief.decisions.filter(p => NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
+    const risqueItems = brief.decisions.filter(p => !NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
+    const ligne = (p, signe) => `<div class="impact-meta-row"><span class="impact-meta-label">${sujet(p)}</span><span class="impact-meta-val">${signe}${Math.round(p.impact_eur).toLocaleString('fr-FR')} €</span></div>`;
+    const breakdown = (items, signe, videTexte) => items.length ? items.map(p => ligne(p, signe)).join('') : `<div class="section-note" style="margin-top:0;">${videTexte}</div>`;
+    return `
+      <div class="section">
+        <div class="section-title">Impact des décisions affichées <span class="badge badge-estime">estimé</span></div>
+        <div class="impact-grid">
+          <div class="impact-card gain" id="impactGainCard" style="cursor:pointer;">
+            <div class="impact-value">${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €</div>
+            <div class="impact-label">Gain potentiel associé aux décisions affichées</div>
+          </div>
+          <div class="impact-card risque" id="impactRisqueCard" style="cursor:pointer;">
+            <div class="impact-value">${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €</div>
+            <div class="impact-label">Risque financier non traité</div>
+          </div>
+        </div>
+        <div id="impactBreakdown" style="display:none; margin-top:12px;">
+          <div class="decision-field-label" style="margin-bottom:6px;">Répartition par décision</div>
+          ${breakdown(gainItems, '+', "Aucune décision affichée ne porte de gain chiffré aujourd'hui.")}
+          ${breakdown(risqueItems, '−', "Aucune décision affichée ne porte de risque chiffré aujourd'hui.")}
+        </div>
+        <div class="impact-meta-row" style="margin-top:12px;"><span class="impact-meta-label">Délai recommandé</span><span class="impact-meta-val">${brief.impact.delai}</span></div>
+        <div class="impact-meta-row"><span class="impact-meta-label">Fiabilité de la synthèse</span><span class="impact-meta-val">${brief.impact.confianceGlobale}</span></div>
+        <div class="section-note">Ces montants sont des estimations issues des 3 décisions affichées ci-dessus, jamais une garantie — touchez un bloc pour voir la répartition.</div>
+      </div>`;
+  }
+
+  let dernierRapportPdf = null;
+
+  function renderCarburants(brief) {
+    const c = brief.carburants;
+    if (!c) return '';
+    const NOM = NexusCarburantMoteur.NOM_CARBURANT_COURT;
+
+    const statutGlobal = NexusCarburantMoteur.statutGlobalControle(c.controle.aucunReleve ? null : c.controle.parCarburant);
+    const ligneEcarts = NexusCarburantMoteur.texteControleJour(c.controle.parCarburant, c.controle.aucunReleve);
+
+    const STYLE_STATUT = {
+      'À corriger': { c: 'var(--red)', f: 'var(--red-dim)' },
+      'À surveiller': { c: 'var(--amber)', f: 'var(--amber-dim)' },
+      'Sous contrôle': { c: 'var(--green)', f: 'var(--green-dim)' },
+      'Données insuffisantes': { c: 'var(--text-dim)', f: 'var(--panel-raised)' },
+    };
+    const couleur = STYLE_STATUT[statutGlobal] || STYLE_STATUT['Données insuffisantes'];
+
+    let ligneVolume;
+    if (c.volumeSemaine == null) {
+      ligneVolume = "Pas encore assez de litrage capté sur les 7 derniers jours pour un volume fiable.";
+    } else {
+      const evolTxt = c.evolution != null ? ` <span style="color:${c.evolution >= 0 ? 'var(--green)' : 'var(--red)'};">${c.evolution >= 0 ? '↗' : '↘'} ${c.evolution >= 0 ? '+' : ''}${(c.evolution * 100).toFixed(1)} %</span> vs 7 jours précédents` : '';
+      const moteurTxt = c.produitMoteur ? ` · Moteur : ${NOM[c.produitMoteur.cle]} (${Math.round(c.produitMoteur.pct * 100)} % des volumes)` : '';
+      ligneVolume = `${Math.round(c.volumeSemaine).toLocaleString('fr-FR')} L vendus sur les 7 derniers jours${evolTxt}${moteurTxt}`;
+    }
+
+    const ligneEconomie = c.effetPrixResume
+      ? `<div class="force-detail" style="margin-top:6px;">${NOM[c.effetPrixResume.cle]} — ${NexusCarburantMoteur.libelleEffetPrixStockHerite(c.effetPrixResume.effet)}</div>`
+      : '';
+
+    return `
+      <div class="section">
+        <div class="section-title"><span class="titre-icone">${iconeSecteur({ id: 'carburants' }, 20)}</span> Carburants <span class="titre-statut">${etatStatut(statutGlobal).badge}</span></div>
+        <div class="force-card" style="cursor:default;">
+          <div class="force-detail">${ligneEcarts}</div>
+          <div class="force-detail" style="margin-top:6px;">${ligneVolume}</div>
+          ${ligneEconomie}
+        </div>
+        <a href="NEXUS-Carburants-Pilotage-v1.html" class="decision-lien">→ Voir Carburants Performance</a>
+      </div>`;
+  }
+
+  function renderRapportBrief() {
+    return `
+      <div class="section">
+        <div class="rapport-titre">Rapport PDF</div>
+        <div class="rapport-sous">2-3 pages — la synthèse du jour à imprimer ou partager.</div>
+        <div id="zoneActionsRapport">
+          <button class="btn-rapport-pdf" id="btnGenererRapport" type="button">Générer mon rapport</button>
+        </div>
+      </div>`;
+  }
+
+  function pointsBoussoleRapport(brief) {
+    return brief.axes.map(a => ({
+      label: a.nom,
+      valeur: a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Pas encore assez de données',
+    }));
+  }
+
+  async function construireRapportPdf() {
+    await nexusChargerPdf(); // B0-perf-6 : pdf-lib et le moteur PDF ne se chargent qu'à la demande.
+    const brief = BRIEF;
+    const { COULEUR } = NexusPdfMoteur;
+    const c = await NexusPdfMoteur.creerRapport({
+      titre: `NEXUS Brief — ${brief.periodeLabel}`,
+      sujet: 'Brief NEXUS — synthèse dirigeant',
+      entete: { app: 'NEXUS · BRIEF', sousTitre: STATION_CONFIG.station_nom },
+    });
+
+    c.pageDeGarde({
+      titre: 'NEXUS BRIEF',
+      nomEntreprise: STATION_CONFIG.station_nom,
+      periodeBornes: `Synthèse du ${brief.periodeLabel}`,
+      mentionBas: `Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+    });
+    c._nouvellePage();
+
+    const confianceCourte = (brief.impact.confianceGlobale || '').split(' ')[0] || '—';
+    c.ligneCle('Indice Boussole', brief.scoreGlobal != null ? `${brief.scoreGlobal}/100` : '—');
+    c.ligneCle('Gain potentiel', `${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €`, { couleurValeur: COULEUR.vert });
+    c.ligneCle('Risque identifié', `${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €`, { couleurValeur: brief.impact.risque > 0 ? COULEUR.rouge : COULEUR.texte });
+    c.ligneCle('Fiabilité (moteurs actifs)', confianceCourte);
+
+    c.sectionTitre('Synthèse');
+    c.paragraphe(brief.synthese, { taille: 9.5 });
+
+    c.sectionTitre(`Vos secteurs (${brief.axes.length})`);
+    brief.axes.forEach(a => c.ligneCle(a.nom, a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Données insuffisantes'));
+
+    c.sectionTitre('Forces du moment');
+    if (brief.forces.length) brief.forces.forEach(f => c.encadre([{ texte: f.titre, gras: true }, { texte: f.detail }], { couleurBordure: COULEUR.vert }));
+    else c.paragraphe('Aucune force identifiée sur cette période.', { taille: 9, couleur: COULEUR.texteDim });
+
+    c.sectionTitre('Signaux opérationnels');
+    if (brief.watchlist.length) brief.watchlist.forEach(w => c.encadre([{ texte: w.action, gras: true }, { texte: w.pourquoi }], { couleurBordure: COULEUR.ambre }));
+    else c.paragraphe('Rien à surveiller en dehors des décisions ci-dessous.', { taille: 9, couleur: COULEUR.texteDim });
+
+    c.sectionTitre('Décisions prioritaires');
+    if (brief.decisions.length) {
+      brief.decisions.forEach((p, i) => {
+        c.sousTitre(`${i + 1}. ${p.decision}`, { taille: 10, couleur: COULEUR.texte });
+        c.paragraphe(p.pourquoi, { taille: 9 });
+      });
+    } else {
+      c.paragraphe('Rien ne nécessite une décision du dirigeant sur cette période.', { taille: 9.5, couleur: COULEUR.vert });
+    }
+
+    c.paragraphe('NEXUS Brief · synthèse générée automatiquement — vérité avant certitude, jamais une prédiction.', { taille: 7.5, couleur: COULEUR.texteDim });
+
+    c.piedDePageToutesPages('NEXUS OS · Brief NEXUS');
+    const bytes = await NexusPdfMoteur.finaliser(c);
+    const nomFichier = `NEXUS-Brief-${new Date().toISOString().slice(0, 10)}.pdf`;
+    return {
+      bytes, nomFichier,
+      titre: `NEXUS Brief — ${brief.periodeLabel}`,
+      texte: `Brief NEXUS — ${STATION_CONFIG.station_nom}`,
+    };
+  }
+
+  async function lancerGenerationRapport() {
+    const zoneActions = document.getElementById('zoneActionsRapport');
+    zoneActions.innerHTML = `
+      <button class="btn-rapport-pdf" disabled type="button">Génération en cours…</button>
+      <div class="statut-rapport">Cela peut prendre quelques secondes.</div>
+    `;
+    try {
+      dernierRapportPdf = await construireRapportPdf();
+      afficherActionsRapportPret();
+    } catch (e) {
+      console.error('NEXUS Brief — génération du rapport PDF :', e);
+      zoneActions.innerHTML = `
+        <button class="btn-rapport-pdf" id="btnGenererRapport" type="button">Générer mon rapport</button>
+        <div class="statut-rapport statut-erreur">Erreur lors de la génération du rapport — réessayez.<br><span class="statut-detail">${(e && e.message) ? e.message : 'Erreur inconnue — voir la console du navigateur.'}</span></div>
+      `;
+      document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
+    }
+  }
+
+  function afficherActionsRapportPret() {
+    const zoneActions = document.getElementById('zoneActionsRapport');
+    const partageOk = NexusPdfMoteur.webShareDisponible();
+    zoneActions.innerHTML = `
+      <div class="statut-rapport statut-pret">Rapport prêt.</div>
+      <div class="rapport-actions">
+        ${partageOk ? `<button class="btn-rapport-pdf" id="btnPartagerRapport" type="button">Partager le PDF</button>` : ''}
+        <button class="btn-rapport-pdf${partageOk ? ' secondaire' : ''}" id="btnOuvrirRapport" type="button">${partageOk ? 'Ouvrir le PDF' : 'Ouvrir / enregistrer le PDF'}</button>
+      </div>
+      <button class="btn-lien" id="btnRegenererRapport" type="button">Régénérer</button>
+    `;
+    if (partageOk) {
+      document.getElementById('btnPartagerRapport').addEventListener('click', async () => {
+        const r = await NexusPdfMoteur.partagerPdf(dernierRapportPdf.bytes, dernierRapportPdf.nomFichier, { titre: dernierRapportPdf.titre, texte: dernierRapportPdf.texte });
+        const s = zoneActions.querySelector('.statut-rapport');
+        if (r === 'echec' || r === 'indisponible') { if (s) s.textContent = 'Partage impossible sur cet appareil — utilisez « Ouvrir le PDF ».'; }
+        else if (r === 'partage') { if (s) s.textContent = 'Rapport partagé.'; }
+      });
+    }
+    document.getElementById('btnOuvrirRapport').addEventListener('click', async () => {
+      await NexusPdfMoteur.telechargerPdf(dernierRapportPdf.bytes, dernierRapportPdf.nomFichier);
+      const s = zoneActions.querySelector('.statut-rapport');
+      if (s) s.textContent = 'Rapport ouvert.';
+    });
+    document.getElementById('btnRegenererRapport').addEventListener('click', lancerGenerationRapport);
+  }
+

@@ -58,12 +58,29 @@ const ROLES = [
 
 const NOMS = { MANAGER: 'Manager Test', CREATEUR: 'Créateur Test', EMPLOYEE_A: 'Employé Test A', EMPLOYEE_B: 'Employé Test B' };
 
-async function parcourir(browser, base, role, env, erreursTolerees) {
+// Jugement d'une page modifiée par la PR (guardian #409, 7298169483). Fonction pure : elle juge des observations, ce qui
+// permet de l'éprouver sans navigateur (test_banc_fumee_statique_20261130.js).
+function evaluerPageModifiee(o) {
+  const r = [];
+  for (const g of o.globauxManquants || []) r.push({ code: 'PAGE_MODIFIEE_GLOBAL_ABSENT', detail: g + ' absent après chargement' });
+  for (const e of [...new Set(o.erreursJs || [])]) if (!(o.erreursTolerees || []).some(t => e.includes(t))) r.push({ code: 'PAGE_MODIFIEE_ERREUR_JS', detail: e });
+  for (const c of o.contenus || []) {
+    if (!(c.taille > 0)) r.push({ code: 'PAGE_MODIFIEE_CONTENU_ABSENT', detail: c.selecteur + (c.taille < 0 || c.taille === undefined ? ' introuvable' : ' vide') + ' — ' + c.justification });
+    if (c.absentPresent) r.push({ code: 'PAGE_MODIFIEE_CONTENU_ABSENT', detail: c.absent + ' encore présent (chargement non terminé) — ' + c.justification });
+  }
+  return r;
+}
+
+async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
+  const modifiees = role.cle === 'MANAGER' ? (opts.pagesModifiees || []).filter(p => !role.attendues.includes(p)) : [];
+  const contenu = opts.contenuAttendu || {};
   const nom = env['NEXUS_TEST_' + role.cle + '_NOM'] || NOMS[role.cle];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const erreurs = [];
-  page.on('pageerror', e => erreurs.push(String(e.message).split('\n')[0].slice(0, 160)));
+  let courante = '(parcours)';
+  const parPage = {};
+  page.on('pageerror', e => { const m = String(e.message).split('\n')[0].slice(0, 160); erreurs.push(m); (parPage[courante] = parPage[courante] || []).push(m); });
   const ecarts = [];
   // Diagnostic de connexion : réponses en échec (hôte + chemin + statut, jamais la requête ni la réponse).
   const reseau = [];
@@ -79,12 +96,29 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
       traces.push({ frame: f, nom: m[1] });
     } catch (_) {}
   });
-  const infos = [];
+  const infos = [], detailPages = [];
   try {
     await connecter(page, base, nom, env['NEXUS_TEST_' + role.cle + '_PIN']);
     for (const p of role.attendues) {
       await page.goto(new URL(p, base).href, { waitUntil: 'networkidle' });
       if (GARDE.test(page.url()) || /NEXUS-Login/i.test(page.url())) ecarts.push({ page: p, code: 'ROLE_ACCES_REFUSE', detail: role.libelle + ' renvoyé vers ' + new URL(page.url()).pathname + new URL(page.url()).search });
+    }
+    // Pages modifiées par la PR (règle générale du banc, guardian #409 7298169483) : chargement, erreurs JS, globaux Nexus*, contenu attendu.
+    for (const p of modifiees) {
+      courante = p; const ec0 = ecarts.length;
+      await page.goto(new URL(p, base).href, { waitUntil: 'networkidle' });
+      if (GARDE.test(page.url()) || /NEXUS-Login/i.test(page.url())) { ecarts.push({ page: p, code: 'ROLE_ACCES_REFUSE', detail: role.libelle + ' renvoyé vers ' + new URL(page.url()).pathname + new URL(page.url()).search }); detailPages.push(p + ' : renvoyée'); courante = '(parcours)'; continue; }
+      const att = opts.globaux ? opts.globaux(p) : [];
+      const manquants = att.length ? await page.evaluate(n => n.filter(g => typeof window[g] === 'undefined'), att).catch(() => att) : [];
+      const contenus = [];
+      for (const c of (contenu[p] || [])) {
+        const n = await page.evaluate(sel => { const e = document.querySelector(sel); return e ? e.querySelectorAll('*').length + (e.textContent || '').trim().length : -1; }, c.selecteur).catch(() => -1);
+        const absent = c.absent ? await page.evaluate(sel => !!document.querySelector(sel), c.absent).catch(() => false) : false;
+        contenus.push({ selecteur: c.selecteur, absent: c.absent, justification: c.justification, taille: n, absentPresent: absent });
+      }
+      for (const c of evaluerPageModifiee({ globauxManquants: manquants, erreursJs: parPage[p] || [], erreursTolerees, contenus })) ecarts.push({ page: p, code: c.code, detail: role.libelle + ' : ' + c.detail });
+      detailPages.push(p + ' : ' + (ecarts.length > ec0 ? 'ROUGE (' + (ecarts.length - ec0) + ')' : 'OK (' + att.length + ' globaux, ' + (contenu[p] || []).length + ' contenus)'));
+      courante = '(parcours)';
     }
     const communes = new Set([...PAGES_COMMUNES, 'NEXUS-Login-v1.html']);
     const nomsBase = traces.filter(t => communes.has(t.frame) || !t.frame).map(t => t.nom);
@@ -106,23 +140,24 @@ async function parcourir(browser, base, role, env, erreursTolerees) {
     const sansReponse = reseau.some(l => /^ECHEC .*\/functions\/v1\/connexion/.test(l));
     ecarts.push({ page: '(connexion)', code: sansReponse ? 'ROLE_CONNEXION_RESEAU' : 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 330) + ' | Suite de l\'écran : ' + fin + ' | Réseau en échec : ' + ([...new Set(reseau)].slice(0, 8).join(' ; ') || 'aucun') });
   } finally { await ctx.close(); }
-  return { ecarts, infos };
+  return { ecarts, infos, detailPages, nbModifiees: modifiees.length };
 }
 
 // Retourne { lignes, ecarts }. `base` est une URL d'aperçu Test (la connexion exige la base Test) ;
 // sans elle, ou sans PIN, le rôle est SAUTÉ.
-async function jouer(browser, base, env, erreursTolerees = []) {
+async function jouer(browser, base, env, erreursTolerees = [], opts = {}) {
   const lignes = [], ecarts = [];
   const sonde = base ? await sonderOrigine(base) : null;
   for (const role of ROLES) {
     if (sonde && sonde.etat === 'ORIGINE_NON_AUTORISEE') { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — NON EXÉCUTÉ : origine non autorisée (OPTIONS sur connexion = 403 pour l\'origine de l\'aperçu) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!base) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — pas d\'aperçu Test (--base) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!env['NEXUS_TEST_' + role.cle + '_PIN']) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — secret NEXUS_TEST_' + role.cle + '_PIN absent ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
-    const { ecarts: e, infos } = await parcourir(browser, base, role, env, erreursTolerees);
+    const { ecarts: e, infos, detailPages, nbModifiees } = await parcourir(browser, base, role, env, erreursTolerees, opts);
+    for (const d of detailPages) lignes.push('  page modifiée ' + d);
     ecarts.push(...e);
     for (const i of infos) lignes.push('info ' + i);
-    lignes.push('parcours ' + role.libelle + ' : ' + (e.length ? e.length + ' écart(s)' : 'OK (' + role.attendues.length + ' pages attendues, ' + role.interdites.length + ' interdites)'));
+    lignes.push('parcours ' + role.libelle + ' : ' + (e.length ? e.length + ' écart(s)' : 'OK (' + (role.attendues.length + nbModifiees) + ' pages attendues dont ' + nbModifiees + ' modifiées par la PR, ' + role.interdites.length + ' interdites)'));
   }
   return { lignes, ecarts };
 }
-module.exports = { jouer, ROLES, evaluerRenvoi, evaluerSonde };
+module.exports = { jouer, ROLES, evaluerRenvoi, evaluerSonde, evaluerPageModifiee };

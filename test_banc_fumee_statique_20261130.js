@@ -47,6 +47,16 @@ ok('MUTANT garde retirée sur Paye : le banc rougit', () => {
 });
 // Sonde d'origine : 403 = parcours non exécutés (VERT PARTIEL), jamais vert, jamais rouge pour des droits.
 const { evaluerSonde, jouer } = require('./outils/banc-fumee/roles.js');
+const { evaluerPageModifiee } = require('./outils/banc-fumee/roles.js');
+const cc = r => r.map(x => x.code).join(',');
+const sain = { globauxManquants: [], erreursJs: [], erreursTolerees: [], contenus: [{ selecteur: '#a', justification: 'j', taille: 12, absentPresent: false }] };
+ok('page modifiée saine : aucun écart', () => assert.strictEqual(cc(evaluerPageModifiee(sain)), ''));
+ok('page modifiée : global absent', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, globauxManquants: ['NexusX'] })), 'PAGE_MODIFIEE_GLOBAL_ABSENT'));
+ok('page modifiée : erreur JS non tolérée', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, erreursJs: ['boom'] })), 'PAGE_MODIFIEE_ERREUR_JS'));
+ok('page modifiée : erreur JS tolérée par reference.json', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, erreursJs: ['boom ici'], erreursTolerees: ['boom'] })), ''));
+ok('page modifiée : sélecteur introuvable', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, contenus: [{ ...sain.contenus[0], taille: -1 }] })), 'PAGE_MODIFIEE_CONTENU_ABSENT'));
+ok('page modifiée : sélecteur vide', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, contenus: [{ ...sain.contenus[0], taille: 0 }] })), 'PAGE_MODIFIEE_CONTENU_ABSENT'));
+ok('page modifiée : indicateur de chargement encore présent', () => assert.strictEqual(cc(evaluerPageModifiee({ ...sain, contenus: [{ ...sain.contenus[0], absent: '.l', absentPresent: true }] })), 'PAGE_MODIFIEE_CONTENU_ABSENT'));
 ok('sonde : 403 = ORIGINE_NON_AUTORISEE', () => assert.strictEqual(evaluerSonde(403).etat, 'ORIGINE_NON_AUTORISEE'));
 ok('sonde : 204 = ORIGINE_AUTORISEE', () => assert.strictEqual(evaluerSonde(204).etat, 'ORIGINE_AUTORISEE'));
 ok('sonde : 500 ou absence de réponse = inconclusive (les parcours sont joués)', () => { assert.strictEqual(evaluerSonde(500).etat, 'SONDE_INCONCLUSIVE'); assert.strictEqual(evaluerSonde(undefined).etat, 'SONDE_INCONCLUSIVE'); });
