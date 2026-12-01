@@ -24,14 +24,18 @@ Ordre : Guardian, #409, commentaire 7306741717. Lecture seule : aucun code appli
 |---|---|---|---|---|
 | `products` (CA, quantité, PMP, marge) | Export Decenium, saisie par import | Date de l'export, `periode_debut/fin` | La marge est une estimation au PMP **à la date de l'export**, pas une marge en temps réel. Pas de modèle explicite de pack ni de prix administré. | Principe « vérité avant certitude » (Data Dictionary v2.29, 10/08/2026). `normalized_sales` jugée non fiable le 10/08/2026 ; cascade CA : `audits_caisse` puis `products`. |
 | Nature de la ligne | Déclaration du gérant, sinon règle NEXUS | À la déclaration | Nom normalisé en double : ambigu, aucune déclaration appliquée (index à -1). Lecture des déclarations en échec : `margeDirectrice` rend `non_calculable`. | Déclaration d'abord, puis règle NEXUS. |
-| Articles de caisse | Règle de code : `ACOMPTE` (`ARTICLES_CAISSE_HORS_CATALOGUE`) | Statique | Préfixe de date retiré avant comparaison, mot entier exigé. | **À VÉRIFIER** : date de validation de la règle ACOMPTE (aucune trouvée au code). |
+| Articles de caisse | Règle de code : `ACOMPTE` (`ARTICLES_CAISSE_HORS_CATALOGUE`) | Statique | Préfixe de date retiré avant comparaison, mot entier exigé. | **Daté** : validation du gérant le 15/11/2026 à 16:24 (« exclusion de la ligne ACOMPTE », consigne P1-B, #160, commentaire 6900806080) ; constat de départ le 04/11 (#160, 6645604573, stock −1 214) et le 15/11 (6900829461) ; codée le 15/11/2026 (`f020d723`, « règle NEXUS »), étendue au Scanner le 19/11 (`1babbb7d`, #336). Aucune autre exclusion sans arbitrage. |
 | Démarque, péremption, casse | Libellé commençant par `JJ-MM-AAAA` suivi d'au moins un mot hors ACOMPTE | Date du bon de sortie | Coût = valeur absolue de la quantité × PMP ; PMP absent : « coût indisponible », sans repli. | **Pilote, 18/11/2026.** |
 | TVA | Export, confirmation (`produits_tva_confirmations`), règle pilote par rayon | Date de l'export contre date de confirmation | Trois états : confirmée, importée, incohérente. Un export plus récent au taux différent annule la confirmation. TVA nulle, taux différent de la période précédente, 0 % en rayon taxé : incohérent. Le taux n'est jamais déduit du rayon. | Pilote 18/11/2026. |
 | Relevés de stock | `stock_releves` (dernier par code-barres, sinon par nom normalisé) | Âge comparé à `joursStockAncien` | Stock théorique Decenium, jamais présenté comme compté. | Principe 10/08/2026. |
-| Prix à 1 € | Constantes `PV_UN_EURO_MIN/MAX` 0,98–1,02 ; `QTE_A_IDENTIFIER_MIN` 100 | — | Ligne marquée « à identifier ». | **À VÉRIFIER** : validation datée des seuils. |
-| Seuils de classement | `SEUILS_PRODUITS_MESURE` (parts forte/faible, jours par unité minimale, hausse 0,2, baisse −0,3) | — | Éligibilité : quantité ≥ plancher(jours / jours par unité minimale). Familles à prix imposé exclues des quartiles. | Commentaires MC-1 / MP-C1 / MP-C2 (28/11/2026), P1-B. **À VÉRIFIER** : décision écrite du gérant sur les seuils eux-mêmes. |
+| Prix à 1 € | Constantes `PV_UN_EURO_MIN/MAX` 0,98–1,02 ; `QTE_A_IDENTIFIER_MIN` 100 | — | Ligne marquée « à identifier ». | **Origine datée, validation des seuils non retrouvée** : proposés le 15/11/2026 (#160, 6900829461, point 4 : PV HT entre 0,98 et 1,02 €, quantité ≥ 100, « aucune exclusion automatique »), codés le même jour (`846fbeb2`, P1-B). Le gérant a validé le 15/11 à 16:24 les quatre propositions citées par Guardian (TTC option B, exclusion ACOMPTE, Conseiller factuel, fiche) ; je n'y trouve pas ces deux seuils nommés. Signal sans effet sur le calcul. |
+| Seuils de classement | `SEUILS_PRODUITS_MESURE` (parts forte/faible, jours par unité minimale, hausse 0,2, baisse −0,3) | — | Éligibilité : quantité ≥ plancher(jours / jours par unité minimale). Familles à prix imposé exclues des quartiles. | **Origine** : lot P1-A, `239cbc67` (15/11/2026), commentaire du code « GO Frédéric du 15/11/2026 ». Correction de mon premier jet : MP-C1 (`85261919`) et MP-C2 (`e1d867fe`, 28/11/2026) ne fixent pas ces seuils, ils unifient la marge directrice (démarques hors CA, une nature, une seule marge de station) ; MP-C2 est aussi la source de « natures en erreur ⇒ non calculable ». **Reste sans décision écrite retrouvée** : les valeurs des seuils (20 %, 7 jours, 8 références, 3 points, 1 point, 30 jours). |
 
-**Cas limites sans règle écrite trouvée** : packs ; remises ; produits périmés hors libellé daté ; prix administrés (traités seulement par l'exclusion « prix imposé » du classement). Ces cas ne doivent pas être migrés comme s'ils étaient réglés : ils entrent dans S2 comme « non mesuré » explicite (état `non_mesure` du socle), pas comme zéro.
+**Cas limites, tranchés par Guardian (7306946969, d'après les règles du gérant ; cités, non modélisés)** :
+- **Remises** : aucune modélisation, aucune ressaisie dans NEXUS ; Decenium reste la source (orientation du 17/11/2026). La marge reste une « estimation au PMP », jamais certifiée (règle Scanner du 18/11/2026).
+- **Prix administrés** (Vitogaz) : mesurés comme les autres ventes, exclus du classement, aucune alerte sur leur variation mensuelle (18/11/2026). Le contrôle du prix face au tarif officiel relève du Scanner, hors S2.
+- **Packs** : articles composés sans stock propre (17/11/2026). Ventes mesurées telles que Decenium les exporte ; stock et couverture `non_mesure` ; aucune décomposition en composants dans S2.
+- Produits périmés hors libellé daté : toujours sans règle écrite (voir la liste finale).
 
 ## 3. Ce que S2 migre vers le socle S1, et ce qui reste dehors
 
@@ -41,7 +45,7 @@ Ordre : Guardian, #409, commentaire 7306741717. Lecture seule : aucun code appli
 
 ## 4. Conditions d'entrée héritées de S1
 
-- **§10 d, lecture** : `resultats_lire_courant` est ouverte à tout employé actif du site. Le détail par référence contient marges et PMP : **décision à prendre avant le premier moteur** (réserver le détail au gérant et au manager, ouvrir la synthèse au reste ?). Aucune restriction n'existe aujourd'hui ; aucune ne sera ajoutée sans ordre.
+- **§10 d, lecture : décidé.** Décision du gérant du 01/12/2026 à 05:40 (heure de Martinique), transmise par Guardian (7306946969) : synthèse **et** détail de Produits sont réservés aux managers et au gérant ; rien n'est ouvert aux employés. C'est un resserrement. À réaliser côté serveur, par moteur : politique RLS et `resultats_lire_courant` filtrées par rôle, en **réutilisant la fonction de rôle existante** (aucune concurrente). Épreuve : un employé actif du site obtient 0 ligne et un refus. Le créateur ne lit que dans le cadre existant du consentement (`acces_createur_autorise`). Cela modifie le socle S1 (non appliqué en Production) : à traiter dans la fiche, comme un changement distinct de la migration S1, sans toucher au comportement des autres moteurs sans ordre.
 - **§10 c, parité et justesse** : la parité navigateur/serveur prouve que le serveur recopie fidèlement ; elle ne prouve pas que le calcul est juste. Deux épreuves distinctes (voir § 5).
 - **§10 a, appel** : `resultats_demander` n'est appelée que par une fonction serveur `security definer` (déclenchée à l'import), jamais par le navigateur. Les fonctions d'écriture restent `service_role` seul. Le graphe est vide dans la migration S1 et pg_net / Edge arrivent avec S2 ; `resultats_recuperer` n'est pas planifiée (activation : décision du gérant).
 
@@ -54,8 +58,12 @@ Ordre : Guardian, #409, commentaire 7306741717. Lecture seule : aucun code appli
 3. **Où le calcul actuel peut être faux** (à établir par ces épreuves, pas affirmé ici) : marge estimée au PMP d'export lue comme marge réelle ; absence de modèle de pack ; cinq lectures de `products` possiblement sur des périodes différentes ; taux calculé sur le CA avec marge (`couverture_marge` < 1 doit être affichée à côté).
 4. L'épreuve de parité s'inscrit dans le contrat de la garde du lot (mutation dans le contrat, pas en marge) ; le banc existant n'est pas affaibli.
 
-## Demandes d'arbitrage (à Guardian, pas au gérant)
+## Arbitrages rendus et reste sans décision
 
-1. Restriction de lecture : synthèse ouverte, détail par référence réservé ? (§ 4)
-2. Accord pour que les cas packs / remises / prix administrés soient « non mesuré » en S2 plutôt que modélisés.
-3. Sources datées à retrouver ou à faire valider : règle ACOMPTE, seuils de classement, seuils d'observation.
+Rendus par Guardian (7306946969) : (1) lecture réservée managers et gérant ; (2) packs, remises, prix administrés : cités, non modélisés (§ 2) ; (3) sources à dater, ci-dessous.
+
+**Reste sans décision écrite retrouvée, à porter au gérant en une seule fois** (aucune question n'est posée par moi) :
+1. Les valeurs des seuils de classement `SEUILS_PRODUITS_MESURE` (20 %, 7 jours par unité, 8 références, 3 points, 1 point, 30 jours) : un GO global du 15/11 est cité au code, pas de décision par valeur.
+2. Les seuils « références à identifier » (0,98–1,02 € ; quantité ≥ 100) : proposés le 15/11, validation nommée non retrouvée.
+3. Les seuils d'observation (hausse 0,2 ; baisse −0,3) et la couverture en jours : hors S2 tant que non validés.
+4. Les produits périmés ou détruits sans libellé daté : aucune règle.
