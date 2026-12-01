@@ -14,6 +14,11 @@ const statique = require('./statique.js');
 function arg(n, d) { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }
 const dir = path.resolve(arg('dir', '.'));
 const base0 = arg('base', null);
+// --port : port fixe du serveur local (volet 1). L'origine http://127.0.0.1:<port> est inscrite dans ORIGINES_AUTORISEES (Test)
+// pour que les parcours par rôle se connectent depuis l'arbre construit du commit. Sans --port : port libre, parcours SAUTÉS (sonde 403).
+const portFixe = arg('port', null) ? parseInt(arg('port'), 10) : 0;
+// --sans-parcours : volet 2, les parcours ont déjà été joués sur l'arbre du commit ; l'aperçu ne prouve que « il sert ce commit ».
+const sansParcours = process.argv.includes('--sans-parcours');
 const sha = arg('sha', undefined);
 const sortie = path.resolve(arg('sortie', 'artefacts-banc-fumee'));
 const refPath = path.resolve(arg('reference', path.join(__dirname, 'reference.json')));
@@ -26,14 +31,14 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
-function servir(racine) {
+function servir(racine, port) {
   return new Promise(res => {
     const s = http.createServer((rq, rp) => {
       let p = decodeURIComponent(rq.url.split('?')[0]); if (p === '/') p = '/index.html';
       const f = path.join(racine, path.normalize(p));
       if (!f.startsWith(racine) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rp.writeHead(404); return rp.end('absent'); }
       rp.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); rp.end(fs.readFileSync(f));
-    }).listen(0, '127.0.0.1', () => res({ s, url: 'http://127.0.0.1:' + s.address().port }));
+    }).listen(port || 0, '127.0.0.1', () => res({ s, url: 'http://127.0.0.1:' + s.address().port }));
   });
 }
 
@@ -95,7 +100,7 @@ async function visiter(browser, base, page, ref) {
   const ecarts = statique.tout(dir, sha);
   console.log('statique : ' + (ecarts.length ? ecarts.length + ' écart(s)' : 'conforme (' + pagesAll.length + ' pages)'));
   let srv = null, base = base0;
-  if (!base) { srv = await servir(dir); base = srv.url; }
+  if (!base) { srv = await servir(dir, portFixe); base = srv.url; }
   const browser = await chromium.launch();
   const resultats = [];
   for (const page of pagesAll) {
@@ -104,7 +109,7 @@ async function visiter(browser, base, page, ref) {
     resultats.push(r);
     ecarts.push(...r.ecarts);
   }
-  const rolesRes = ecrireRef ? { lignes: [], ecarts: [] } : await require('./roles.js').jouer(browser, base0, process.env, (ref.erreursConnues || []).map(e => e.motif));
+  const rolesRes = (ecrireRef || sansParcours) ? { lignes: [], ecarts: [] } : await require('./roles.js').jouer(browser, base, process.env, (ref.erreursConnues || []).map(e => e.motif));
   ecarts.push(...rolesRes.ecarts);
   await browser.close(); if (srv) srv.s.close();
 
