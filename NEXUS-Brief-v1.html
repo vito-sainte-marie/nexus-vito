@@ -307,7 +307,7 @@
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
   /* V2 Reveal (CLS du Brief = 0) : l'en-tête garde sa hauteur avant d'être rempli (le séparateur et le Brief ne descendent pas),
      et le pied de page reste invisible tant que le Brief charge (il n'apparaît qu'une fois la place définitive prise). */
-  #nexus-header{min-height:98px; box-sizing:border-box;}
+  #nexus-header{min-height:104px; box-sizing:border-box;} /* 34 de marges + 70 : titre sur deux lignes (2×26) + station (3+15), mesuré à ~104 par la preuve */
   #briefRoot[data-state="wait"]~#briefFooter, #briefRoot[data-state="loading"]~#briefFooter{visibility:hidden;}
 </style>
 </head>
