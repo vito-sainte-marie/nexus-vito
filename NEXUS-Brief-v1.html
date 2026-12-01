@@ -1740,7 +1740,7 @@
         : "NEXUS n'a pas encore pu déterminer le secteur d'activité de ce site (type de commerce non configuré).";
       root.innerHTML = `<div class="desktop-grid">
         <div style="padding:40px 20px; text-align:center;">
-          <div style="font-size:34px; margin-bottom:14px;">⚪</div>
+          <div style="margin-bottom:14px;" data-brief-config-incomplete="badge">${NexusBadgeEtat.gravite('a-verifier')}</div>
           <div style="font-size:15px; font-weight:600; margin-bottom:10px;">Configuration métier incomplète</div>
           <div style="font-size:13px; color:var(--text-dim); max-width:420px; margin:0 auto; line-height:1.6;">${texte} Contactez l'administrateur NEXUS pour configurer le type de commerce de ce site (table <code>sites</code>, colonne <code>type_commerce</code>) avant de pouvoir consulter Brief NEXUS.</div>
         </div>
