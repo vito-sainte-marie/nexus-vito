@@ -19,7 +19,7 @@ jobs:
           path: v1src
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: cfeec210cd1bbb5227c96f63b27dec6386afe05e
+          ref: a8e4cb7aae72869971b51d82d175b5581ba0a522
           path: v2src
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
