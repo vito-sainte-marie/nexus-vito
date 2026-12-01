@@ -22,3 +22,12 @@ assert.strictEqual(piste('production', 'loading').length, 0, 'rien en production
 assert.strictEqual(piste(null, 'loading').length, 0, 'rien sans configuration');
 assert.strictEqual(piste('staging', 'loading').length, 0, 'égalité stricte à « test »');
 console.log('6 vérifications passées.');
+
+// La piste doit aussi exister dans <head> au build (les balises du bandeau sont en fin de <body>, après le premier rendu).
+(function () {
+  const g = require('fs').readFileSync(require('path').join(__dirname, 'outils', 'generer-config.js'), 'utf8');
+  const assert = require('assert');
+  assert(/PISTE_BANDEAU/.test(g) && /env !== 'test'/.test(g), 'generer-config doit poser la piste en test seulement');
+  assert(/replace\('<\/head>'/.test(g), 'la piste doit être posée dans <head>');
+  console.log('2 vérifications de génération passées.');
+})();

@@ -35,7 +35,8 @@
   // sert que tant que `ajuster` n'a pas posé son style en ligne, qui la
   // supplante sans bouger si les hauteurs coïncident. Jamais en production :
   // on est derrière l'égalité stricte à « test » ci-dessus.
-  if (document.readyState === 'loading' && document.head && document.createElement) {
+  if (document.readyState === 'loading' && document.head && document.createElement &&
+      !(document.getElementById && document.getElementById(ID + '-piste'))) {
     try {
       var piste = document.createElement('style');
       piste.id = ID + '-piste';
