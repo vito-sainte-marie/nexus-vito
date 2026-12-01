@@ -22,7 +22,7 @@ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) 
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
 t('bouton « ☰ Menu » : dans l\'en-tête, lien vers l\'accueil, pastille du gabarit commun', () => {
-  assert.ok(/<header class="header hero" id="heroCarburants">\s*<a class="menu-btn" href="NEXUS-App-v1\.html">☰ Menu<\/a>/.test(SRC));
+  assert.ok(/<header class="header hero" id="heroCarburants"(?: data-nexus-retour="reserve")?>\s*<a class="menu-btn" href="NEXUS-App-v1\.html">☰ Menu<\/a>/.test(SRC));
   assert.ok(!SRC.includes('haut-page'), 'plus de rangée .haut-page');
   assert.ok(!SRC.includes('menu-pastille'), 'plus de pastille locale');
 });
@@ -58,7 +58,7 @@ t('identifiants et libellés métier inchangés (présentation seule)', () => {
   assert.ok(SRC.includes('id="heroCarburants"') && SRC.includes('id="btnInfoPage"'));
 });
 
-garde('bouton Menu : lien vers l\'accueil, dans l\'en-tête', SRC, c => /<header class="header hero" id="heroCarburants">\s*<a class="menu-btn" href="NEXUS-App-v1\.html">/.test(c), '<a class="menu-btn" href="NEXUS-App-v1.html">', '<a class="menu-btn" href="#">');
+garde('bouton Menu : lien vers l\'accueil, dans l\'en-tête', SRC, c => /<header class="header hero" id="heroCarburants"(?: data-nexus-retour="reserve")?>\s*<a class="menu-btn" href="NEXUS-App-v1\.html">/.test(c), '<a class="menu-btn" href="NEXUS-App-v1.html">', '<a class="menu-btn" href="#">');
 garde('Affichage ne revient pas', SRC, c => !c.includes('btnAffichage'), '<a class="menu-btn"', '<button id="btnAffichage"></button><a class="menu-btn"');
 garde('grille d\'analyse pilotée par le conteneur', SRC, c => /@container \(max-width:699px\)\{\.grille-analyse\{/.test(c), '@container (max-width:699px){.grille-analyse{', '@media (max-width:820px){.grille-analyse{');
 garde('synthèse pilotée par le conteneur', SRC, c => /@container \(max-width:699px\)\{\.lecture-nexus-colonnes\{/.test(c), '@container (max-width:699px){.lecture-nexus-colonnes{', '@media (max-width:820px){.lecture-nexus-colonnes{');
