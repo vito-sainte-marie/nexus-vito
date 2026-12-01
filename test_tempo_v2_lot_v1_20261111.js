@@ -121,8 +121,6 @@ t('NEXUS-Tempo-v1.html inchangé (empreinte ; avatar recadré le 12/11/2026, seu
   // outils/build.sh réécrit les épingles ?v= et injecte trois scripts d'environnement : on neutralise les deux avant de comparer.
   const src = fs.readFileSync(path.join(racine, 'NEXUS-Tempo-v1.html'), 'utf8')
     .replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '')
-    // #409 étape 1 : sur la recette, le build pose aussi la piste CSS du bandeau (<style id="nexus-bandeau-environnement-piste">) : injection de build, neutralisée comme les scripts.
-    .replace(/<style id="nexus-bandeau-environnement-piste">[^<]*<\/style>\n?/g, '')
     .replace(/\?v=[^"']*/g, '?v=');
   // A1 (26/11/2026) : seul ajout, la balise <script nexus-ecarts-moteur.js> exigée par nexus-tempo.js (écart de quart = autorité unique).
   const h = crypto.createHash('sha256').update(src).digest('hex');

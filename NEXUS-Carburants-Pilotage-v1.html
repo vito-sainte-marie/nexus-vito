@@ -16,48 +16,48 @@
 <title>NEXUS — Carburants Performance</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-theme.js"></script>
-<script src="nexus-banniere-station.js"></script>
-<script src="nexus-build.js"></script>
-<script src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script src="nexus-auth.js?v=20261127-1000"></script>
-<script src="nexus-header-nav.js?v=20261124-1200"></script>
-<script src="nexus-icones.js?v=20261124-0001"></script>
-<script src="nexus-etats-conseiller.js"></script>
-<script src="nexus-vocabulaire.js?v=20260904-0104"></script>
-<script src="nexus-badge-etat.js"></script>
-<script src="nexus-desktop.js?v=20261124-1500"></script>
-<script src="nexus-periodes.js?v=20260904-0104"></script>
-<script src="nexus-carburant-moteur.js?v=20260904-0104"></script>
-<script src="nexus-carburant-donnees.js?v=20261127-1700"></script>
+<script defer src="nexus-banniere-station.js"></script>
+<script defer src="nexus-build.js"></script>
+<script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
+<script defer src="nexus-auth.js?v=20261127-1000"></script>
+<script defer src="nexus-header-nav.js?v=20261124-1200"></script>
+<script defer src="nexus-icones.js?v=20261124-0001"></script>
+<script defer src="nexus-etats-conseiller.js"></script>
+<script defer src="nexus-badge-etat.js"></script>
+<script defer src="nexus-desktop.js?v=20261124-1500"></script>
+<script defer src="nexus-periodes.js?v=20260904-0104"></script>
+<script defer src="nexus-carburant-moteur.js?v=20260904-0104"></script>
+<script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script src="nexus-carburant-commande-moteur.js?v=20260904-0104"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20260904-0104"></script>
 <!-- 28/08/2026, point 245 — nexus-carburant-commande-donnees.js réutilise
      NexusVerifyMoteur.statutValidationQuart (v2.234, déjà défini pour NEXUS
      Verify/Historique, Article 11) pour le badge Verify PUREMENT
      INFORMATIF (jamais fusionné dans la fiabilité carburant) : doit donc
      être chargé avant nexus-carburant-commande-donnees.js. -->
-<script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
-<script src="nexus-verify-moteur.js?v=20261129-1900"></script>
-<script src="nexus-carburant-commande-donnees.js?v=20261124-1200"></script>
+<script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
+<script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
+<script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261130-1000"></script>
+<script defer src="nexus-carburant-commande-coherence-v1.js?v=20261130-1000"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
-<script src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
+<script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
 <!-- Cadrage risques Phase 5 (18/08/2026, tâche #234) — 1er écran Carburants
      à qualifier et enregistrer un signal NexusRisques (autonomie de stock).
      Inclus après nexus-carburant-moteur.js/nexus-carburant-donnees.js
      (nexus-risques-donnees.js.chargerAutonomiesCarburantAvecHistorique en
      dépend), avant tout appel à qualifierRisquesCarburantEnArrierePlan(). -->
-<script src="nexus-risques-moteur.js?v=20261129-1500"></script>
-<script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
-<script src="nexus-risques-donnees.js?v=20261129-1830"></script>
-<script src="nexus-reception-moteur.js?v=20260904-0104"></script>
-<script src="nexus-reception-donnees.js?v=20260904-0104"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="nexus-pdf-moteur.js?v=20261125-2300"></script>
+<script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
+<script defer src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
+<script defer src="nexus-risques-donnees.js?v=20261129-1830"></script>
+<script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
+<script defer src="nexus-reception-donnees.js?v=20260904-0104"></script>
+<script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -554,8 +554,6 @@
   :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF;}
   :root:not([data-theme="jour"]){--text-dim:#808C9B;}
   body.nexus-desktop .phone{max-width:1180px;}
-  /* #409 étape 2 : place réservée au bouton « Précédent » (hors flux, masqué en vue bureau dès 900 px) */
-  @media (max-width:899px){#heroCarburants[data-nexus-retour="reserve"]>.entete-texte{margin-top:38px}}
   .header{--banniere-cadrage:60% 35%;--banniere-cadrage-tel:100% 55%}
   .hero>.topacts{position:relative; z-index:1;}
   .hero .fil{font-family:var(--mono); font-size:11px; letter-spacing:0.08em; color:var(--text-mid);}
@@ -626,7 +624,6 @@
   .selecteurs .relever-statut{font-family:var(--sans); font-size:13px; padding:6px 12px; white-space:normal;}
   .selecteurs .relever-statut.saisi{background:rgba(52,199,89,.14); border-color:rgba(52,199,89,.5); color:var(--green);}
   .selecteurs .relever-statut.a-completer,.selecteurs .relever-statut.a-valider{background:rgba(245,166,35,.14); border-color:rgba(245,166,35,.5); color:var(--amber);}
-  .selecteurs .relever-statut.lecture{background:var(--panel-raised); color:var(--text-mid);}
   .selecteurs .relever-statut.non-saisi{background:var(--panel-raised); color:var(--text-mid);}
   .selecteurs .relever-statut.non-realise{background:rgba(240,87,90,.12); border-color:rgba(240,87,90,.45);}
   :root[data-theme="jour"] .selecteurs .relever-statut.saisi{background:#E4F4EC; border-color:#9ED3BB;}
@@ -725,7 +722,7 @@
 </head>
 <body>
 <div class="phone">
-  <header class="header hero" id="heroCarburants" data-nexus-retour="reserve">
+  <header class="header hero" id="heroCarburants">
     <a class="menu-btn" href="NEXUS-App-v1.html">☰ Menu</a>
     <div class="entete-texte">
       <div class="fil"><a href="NEXUS-App-v1.html" class="menu-btn-fil">NEXUS</a> / Carburants</div>
@@ -734,7 +731,7 @@
       <div class="selecteurs">
         <span class="pastille nexus-nom-commerce" id="pastilleSite"></span>
         <span class="pastille" id="pastilleDate"></span>
-        <span class="statut-ligne"><span class="relever-statut lecture" id="releveStatutJour">Lecture du relevé…</span>
+        <span class="statut-ligne"><span class="relever-statut" id="releveStatutJour"></span>
         <button type="button" class="info-btn" id="btnInfoPage" aria-label="À propos de cette page" aria-expanded="false" aria-controls="infoPage">i</button></span>
       </div>
       <div class="info-panneau" id="infoPage" hidden>La couleur du carburant identifie le produit, pas un niveau d'alerte. Les chiffres de vente sont en lecture seule : la moyenne vendue est celle des 7 derniers jours avec données, l'autonomie est une estimation par quart. Les écarts et le rapprochement gardent leurs règles habituelles.</div>
@@ -993,7 +990,7 @@
   <footer>NEXUS Carburants Performance v1 (refonte 13/08/2026, habillage accordéon 14/08/2026, renommage Performance 24/08/2026) · Vito Sainte-Marie Usine</footer>
 </div>
 
-<script>
+<script type="text/plain" id="nexus-script-principal">
   // ------------------------------------------------------------
   // NEXUS Carburants Pilotage v2 (13/08/2026) — refonte complète à partir
   // de l'audit "NEXUS_Audit_Carburants_Pilotage.pdf" transmis par Frédéric.
@@ -3696,6 +3693,7 @@ function htmlEtatCommande(cle, opts) {
   async function construireReleveControlePdf(date, controles, versionsParCarburant, cles) {
     const dateTxt = formaterDateFrCourt(date);
     const M = NexusCarburantMoteur;
+    await nexusChargerPdf(); // B0-perf-6 : chargé à la demande.
     const c = await NexusPdfMoteur.creerRapport({
       titre: `NEXUS Carburants — Relevé de contrôle — ${date}`,
       sujet: 'Relevé de contrôle carburant — chaîne de preuve',
@@ -3968,6 +3966,7 @@ function htmlEtatCommande(cle, opts) {
   async function construireReleveReceptionPdf(visite) {
     const M = NexusReceptionMoteur;
     const dateTxt = formaterDateFrCourt(visite.date_visite);
+    await nexusChargerPdf(); // B0-perf-6 : chargé à la demande.
     const c = await NexusPdfMoteur.creerRapport({
       titre: `NEXUS Carburants — Relevé de réception — ${visite.date_visite}`,
       sujet: 'Relevé de réception carburant — chaîne de preuve',
@@ -5148,6 +5147,7 @@ function htmlEtatCommande(cle, opts) {
     await Promise.all([chargerEtRendreLivraison(), chargerEtRendrePeriode(), chargerEtRendreRattrapage(), chargerEtRendreHistorique(), chargerEtRendreQualiteReceptions(), chargerEtRendreAnalyse(), chargerEtRendreEconomie()]);
   });
 </script>
+<script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>
 
 <!-- Sprint C6 "Pilotage" (17/08/2026, audit §10.1) — modale bottom-sheet
      "Relevé de contrôle" (par date, tous carburants) et "Relevé de

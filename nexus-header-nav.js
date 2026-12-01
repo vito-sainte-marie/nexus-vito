@@ -71,10 +71,9 @@
       '.nexus-retour-btn{display:inline-flex; align-items:center; gap:6px; font-family:\'IBM Plex Mono\',monospace; ' +
       'font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase; color:var(--retour-fg,#8A96A5); ' +
       'background:rgba(var(--retour-rgb,138,150,165),0.10); border:1px solid rgba(var(--retour-rgb,138,150,165),0.28); border-radius:20px; ' +
-      'padding:7px 12px; text-decoration:none; white-space:nowrap; z-index:5; cursor:pointer;}' +
+      'padding:7px 12px; line-height:14px; text-decoration:none; white-space:nowrap; z-index:5; cursor:pointer;}' +
       '.nexus-retour-btn:active{background:rgba(var(--retour-rgb,138,150,165),0.22);}' +
       '.nexus-retour-btn--absolu{display:inline-flex; margin:0 0 10px;}' +
-      '.nexus-retour-btn--reserve{position:absolute; top:18px; left:20px; margin:0;}' +
       '.nexus-retour-btn--absolu-bas{position:absolute; top:58px; left:18px;}' +
       '.nexus-retour-btn--flex{flex-shrink:0;}' +
       'body.nexus-desktop .nexus-retour-btn{display:none !important;}';
@@ -118,10 +117,7 @@
     } else {
       if (cs.position === 'static') header.style.position = 'relative';
       var dejaOccupe = header.querySelector('.back-btn, .icon-btn');
-      // Opt-in « réserve » (#409 étape 2) : la page réserve elle-même la place par une feuille statique,
-      // le bouton est hors flux et ne décale donc plus le texte de l'en-tête à l'injection.
-      if (header.getAttribute('data-nexus-retour') === 'reserve') btn.classList.add('nexus-retour-btn--reserve');
-      else btn.classList.add(dejaOccupe ? 'nexus-retour-btn--absolu-bas' : 'nexus-retour-btn--absolu');
+      btn.classList.add(dejaOccupe ? 'nexus-retour-btn--absolu-bas' : 'nexus-retour-btn--absolu');
     }
     header.insertBefore(btn, header.firstChild);
   }

@@ -19,3 +19,10 @@ Workflow « Preuve Brief Reveal V2 » : médiane de 5, local (`http://127.0.0.1:
 
 ## Hors lot
 Le ⚪ de la branche `configurationIncomplete` de `renderBrief()` contredit le référentiel : prochain petit lot (`nexus-badge-etat.js`, sens écrit en toutes lettres).
+
+## Composant partagé : `nexus-header-nav.js`
+Le lot ajoute `line-height:14px` sur `.nexus-retour-btn` (2 lignes). Le composant est chargé par 23 pages : Analyse-Ecarts, Brief, Carburant-Reception, Carburants-Pilotage, Carburants, Cockpit-v2, Documentation, FDJ-Parametres, FDJ, FDJ-Manager, Journal, FDJ-Analyse, Inventaire-Manager, Inventaire, Import, Parametres-Inventaire, Rapport, Paye, Parametres-Station, Scanner-Stock, Progression, Stock-Localise, Verify.
+Le bouton est masqué en bureau (`body.nexus-desktop .nexus-retour-btn{display:none !important}`) : l'effet ne concerne que le mobile. Le banc de fumée (référence de 69 entrées) charge ces pages sans régression ; il contrôle le chargement et le contenu attendu, pas la géométrie du bouton. Cette géométrie n'a été mesurée que sur le Brief (CLS du bouton : 0).
+
+## Outils de preuve
+Le workflow et le script de preuve de ce lot ne sont plus dans la PR : ils restent sur la branche de mesure. Les exécutions déjà faites gardent leur valeur de preuve.

@@ -146,26 +146,23 @@ function poserBalises(contenu, ancre) {
   return sortie;
 }
 
-// Piste CSS du bandeau (#409, étape 1) : les balises ci-dessus sont en fin de
-// <body>, donc après le premier rendu. Sur la recette seulement, une règle
-// statique posée dans <head> réserve la place du bandeau avant ce rendu ;
-// `nexus-bandeau-environnement.js` remplace ensuite la valeur par la mesure
-// réelle. Jamais posée en production, où le bandeau n'existe pas.
-const PISTE_BANDEAU = '<style id="nexus-bandeau-environnement-piste">html{margin-top:30px}' +
-  '@media (max-width:480px){html{margin-top:46px}}</style>';
-function poserPiste(contenu) {
-  if (env !== 'test' || contenu.includes('nexus-bandeau-environnement-piste')) return contenu;
-  return contenu.replace('</head>', PISTE_BANDEAU + '\n</head>');
-}
-
+// La balise de nexus-auth.js peut porter `defer` (ou un autre attribut avant
+// `src`). La configuration, elle, reste synchrone : posée avant ce script, elle
+// s'exécute pendant l'analyse, donc avant tout script différé.
+const ANCRE_AUTH = /<script\b[^>]*\bsrc="nexus-auth\.js/;
 let poses = 0, deja = 0;
 for (const f of fs.readdirSync(RACINE).filter(x => x.endsWith('.html'))) {
   const chemin = path.join(RACINE, f);
   const avant = fs.readFileSync(chemin, 'utf8');
-  if (!/<script src="nexus-auth\.js/.test(avant)) continue;
-  const posees = poserBalises(avant, /<script src="nexus-auth\.js/);
-  if (posees === null) echouer(`Impossible d’insérer la configuration dans ${f}.`);
-  const apres = poserPiste(posees);
+  if (!ANCRE_AUTH.test(avant)) {
+    // Une page qui nomme nexus-auth.js dans une balise script que l'ancre ne
+    // reconnaît pas resterait SANS configuration, en silence (défaut de #410 :
+    // les balises `defer`). On refuse plutôt que de sauter.
+    if (/<script\b[^>]*nexus-auth\.js/.test(avant)) echouer(`${f} charge nexus-auth.js par une balise que l’ancre ne reconnaît pas.`);
+    continue;
+  }
+  const apres = poserBalises(avant, ANCRE_AUTH);
+  if (apres === null) echouer(`Impossible d’insérer la configuration dans ${f}.`);
   if (apres === avant) { deja++; continue; }
   fs.writeFileSync(chemin, apres);
   poses++;
@@ -177,9 +174,8 @@ for (const f of fs.readdirSync(RACINE).filter(x => x.endsWith('.html'))) {
 const LOGIN = path.join(RACINE, 'NEXUS-Login-v1.html');
 if (fs.existsSync(LOGIN)) {
   const avant = fs.readFileSync(LOGIN, 'utf8');
-  const posees = poserBalises(avant, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>/);
-  if (posees === null) echouer('Impossible d’insérer la configuration dans NEXUS-Login-v1.html.');
-  const apres = poserPiste(posees);
+  const apres = poserBalises(avant, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>/);
+  if (apres === null) echouer('Impossible d’insérer la configuration dans NEXUS-Login-v1.html.');
   if (apres === avant) deja++; else { fs.writeFileSync(LOGIN, apres); poses++; }
 }
 
