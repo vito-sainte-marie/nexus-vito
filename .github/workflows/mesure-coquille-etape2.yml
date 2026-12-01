@@ -1,12 +1,12 @@
 # Mesure du décalage de la coquille HTML (#409, guardian 7300275732) — LECTURE SEULE. Ne déploie rien, n'écrit rien en base,
 # ne touche pas Production. Déclenchement manuel uniquement. V1 = `production`, V2 = ce commit, même montage que preuve-brief-reveal-v2.
 # Sans PIN : ROUGE.
-name: Mesure coquille etape 1
+name: Mesure coquille etape 2
 
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/coquille-etape2-piste-bandeau-20261201']
+    branches: ['claude/coquille-etape2-entete-precedent-20261201']
 
 permissions:
   contents: read
