@@ -56,7 +56,8 @@ Ordre : Guardian, #409, commentaire 7306741717. Lecture seule : aucun code appli
 1. **Parité** : exécuter `mesurer` / `margeDirectrice` (navigateur, Node) et le moteur serveur sur le même jeu ; comparer ligne à ligne marge, taux, rang, qualification, synthèse. Écart toléré : 0 sur les entiers et les montants arrondis à la précision d'export ; tout écart d'arrondi est listé, non effacé.
 2. **Justesse métier**, cas écrits d'avance avec la valeur attendue calculée à la main : ligne `ACOMPTE` ; libellé daté de démarque ; libellé daté suivi de `ACOMPTE` ; nom normalisé en double ; natures `null` (doit rendre `non_calculable`) ; TVA 0 % en rayon taxé ; export plus récent que la confirmation ; PMP absent ; marge négative avec et sans justification ; quantité négative sans nature (anomalie à qualifier) ; période précédente chevauchante ; stock de plus de `joursStockAncien` ; prix à 1 € avec quantité 100 ; période en cours (provisoire) puis close (constaté) ; publication tardive.
 3. **Où le calcul actuel peut être faux** (à établir par ces épreuves, pas affirmé ici) : marge estimée au PMP d'export lue comme marge réelle ; absence de modèle de pack ; cinq lectures de `products` possiblement sur des périodes différentes ; taux calculé sur le CA avec marge (`couverture_marge` < 1 doit être affichée à côté).
-4. L'épreuve de parité s'inscrit dans le contrat de la garde du lot (mutation dans le contrat, pas en marge) ; le banc existant n'est pas affaibli.
+4. **Lecture réservée** : un employé actif du site obtient 0 ligne et un refus (`42501`) ; un manager et le gérant lisent ; le créateur ne lit que dans le cadre de `acces_createur_autorise`. Voir la fiche technique (`s2-produits-fiche-technique.md`).
+5. L'épreuve de parité s'inscrit dans le contrat de la garde du lot (mutation dans le contrat, pas en marge) ; le banc existant n'est pas affaibli.
 
 ## Arbitrages rendus et reste sans décision
 
