@@ -55,4 +55,24 @@ console.log(n + ' épreuves passées');
   const orig = global.fetch; global.fetch = async (u, o) => (o && o.method === 'OPTIONS') ? { status: 403 } : { text: async () => 'window.X="https://abcdefgh.supabase.co"' };
   try { const r = await jouer(null, 'https://x.nexus-test-ddf.pages.dev', { NEXUS_TEST_MANAGER_PIN: 'x' }); assert.strictEqual(r.ecarts.length, 0); assert.strictEqual(r.lignes.filter(l => l.includes('origine non autorisée') && l.includes(' : SAUTÉ')).length, 4); } finally { global.fetch = orig; }
   console.log('  ok — sonde 403 : les 4 parcours sont SAUTÉ « origine non autorisée », aucun écart rouge');
+  // Mutant « origine retirée » (option A, #409) : le serveur local est sur http://127.0.0.1:4173 ; si cette origine sort de
+  // ORIGINES_AUTORISEES, la sonde rend 403 → 4 parcours SAUTÉS, aucun écart, donc le verdict du banc est VERT PARTIEL (ni vert, ni rouge).
+  const orig2 = global.fetch; let origineSondee = null;
+  global.fetch = async (u, o) => { if (o && o.method === 'OPTIONS') { origineSondee = o.headers.Origin; return { status: 403 }; } return { text: async () => 'window.X="https://abcdefgh.supabase.co"' }; };
+  try {
+    const r = await jouer(null, 'http://127.0.0.1:4173', { NEXUS_TEST_MANAGER_PIN: 'x', NEXUS_TEST_CREATEUR_PIN: 'x', NEXUS_TEST_EMPLOYEE_A_PIN: 'x', NEXUS_TEST_EMPLOYEE_B_PIN: 'x' });
+    assert.strictEqual(origineSondee, 'http://127.0.0.1:4173');
+    assert.strictEqual(r.ecarts.length, 0);
+    const sautes = r.lignes.filter(l => l.includes(' : SAUTÉ')).length; assert.strictEqual(sautes, 4);
+    // même règle de verdict que banc-fumee.js : écarts → ROUGE ; sinon SAUTÉ → VERT PARTIEL ; sinon VERT
+    const verdict = r.ecarts.length ? 'ROUGE' : (sautes ? 'VERT PARTIEL' : 'VERT'); assert.strictEqual(verdict, 'VERT PARTIEL');
+  } finally { global.fetch = orig2; }
+  console.log('  ok — mutant « origine 127.0.0.1:4173 retirée » : VERT PARTIEL (4 parcours SAUTÉS, 0 écart)');
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'outils/banc-fumee/banc-fumee.js'), 'utf8');
+  const yml = require('fs').readFileSync(require('path').join(__dirname, '.github/workflows/banc-fumee.yml'), 'utf8');
+  assert.ok(/--port/.test(src) && /listen\(port \|\| 0/.test(src), 'banc-fumee.js : --port absent');
+  assert.ok(/jouer\(browser, base,/.test(src) && /sansParcours/.test(src), 'banc-fumee.js : les parcours doivent être joués sur la base servie (base), sauf --sans-parcours');
+  assert.ok(/--dir "\$RUNNER_TEMP\/arbre" --port 4173/.test(yml), 'workflow : volet 1 sans --port 4173');
+  assert.ok(/--base "\$ALIAS_CONNEXION" --sans-parcours/.test(yml), 'workflow : volet 2 doit passer --sans-parcours');
+  console.log('  ok — port 4173 fixé au volet 1, volet 2 sans rejeu des parcours');
 })().catch(e => { console.error('ÉCHEC sonde 403 :', e.message); process.exit(1); });

@@ -3,11 +3,12 @@
 Lecture seule. Visite chaque page de l'arbre **construit** avec Chromium (Playwright) et rougit sur ce
 qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410 (config absente après `defer`).
 
-    node outils/banc-fumee/banc-fumee.js --dir <arbre construit> [--base <url>] [--sha <sha>] [--sortie <dossier>]
+    node outils/banc-fumee/banc-fumee.js --dir <arbre construit> [--base <url>] [--port <n>] [--sans-parcours] [--sha <sha>] [--sortie <dossier>]
 
 - Construire l'arbre : `bash outils/build-isole.sh <dossier vide>` (jamais `build.sh` sur place).
 - Playwright 1.48.2 doit être résolvable (`NODE_PATH` ou module global).
 - `--base` : visiter un déploiement (aperçu du commit) au lieu du serveur local.
+- `--port` : port fixe du serveur local (le workflow utilise 4173, origine `http://127.0.0.1:4173` à inscrire dans `ORIGINES_AUTORISEES` de Test). `--sans-parcours` : ne pas jouer les parcours (volet 2).
 - `reference.json` : erreurs JS connues. Une nouvelle erreur rougit ; une entrée périmée est signalée.
   `--ecrire-reference` la régénère (à relire avant de commiter).
 - Sortie : 0 vert, 1 rouge, 2 plantage. Une reprise par page, puis rouge. Captures et journal console
@@ -30,7 +31,7 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
   Sans PIN ou sans `--base` : le rôle est « SAUTÉ », jamais vert. Aucun nouveau secret.
 - **Test n'a pas de compte gérant distinct** : le gérant n'est pas joué (on n'en crée pas).
 - Les pages attendues du Créateur sont une hypothèse prudente (pages communes + Cockpit-v2), à ajuster après une première exécution réelle.
-- La connexion vise la base Supabase Test : les parcours n'ont de sens que sur un aperçu Test, pas sur l'arbre servi en local.
+- Les parcours sont joués au volet 1, depuis l'arbre construit servi sur `http://127.0.0.1:4173`, contre la connexion de Test. **Les parcours prouvent le code du commit ; le volet 2 prouve que l'aperçu sert ce commit.** Si l'origine n'est pas dans `ORIGINES_AUTORISEES`, la sonde rend 403 : VERT PARTIEL.
 
 ## Aperçu du commit
 - Forme réelle : `https://<identifiant de déploiement Cloudflare, 8 hexa>.nexus-test-ddf.pages.dev`. **Ce préfixe n'est pas le SHA** (mesuré sur #455 : SHA f85dd8a, préfixe 55398858) ; l'hypothèse « SHA » de la première version était fausse.
