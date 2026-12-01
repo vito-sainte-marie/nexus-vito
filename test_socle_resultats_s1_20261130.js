@@ -61,7 +61,8 @@ t('garde de l\'appelant : actif de employees, errcode 42501, dans lire_courant',
 t('instantané : refus version_incompatible sur majeure différente', () => {
   assert.ok(/version_incompatible/.test(M) && /split_part\(a\.version_moteur, '\.', 1\) <> g\.majeure_amont::text/.test(M));
 });
-t('récupération planifiée protégée par la présence de pg_cron', () => {
-  assert.ok(/exists \(select 1 from pg_extension where extname = 'pg_cron'\)/.test(M) && /resultats-recuperer/.test(M));
+t('la migration ne planifie aucun job pg_cron (activation = décision distincte du gérant)', () => {
+  assert.ok(!/cron\.schedule\s*\(/.test(M.replace(/^\s*--.*$/gm, '')) && !/cron\.unschedule\s*\(/.test(M.replace(/^\s*--.*$/gm, '')));
+  assert.ok(/resultats-recuperer/.test(M) && /select public\.resultats_recuperer\(\)/.test(M));
 });
 console.log('\n' + n + ' épreuves passées');

@@ -5481,4 +5481,4 @@ Migration `20261130110000_socle_resultats_s1.sql`, **appliquée sur Test seuleme
 - `resultats_courant` : pointeur vers le lot courant. Lecture authentifiée limitée à la station de l'appelant (lots, lignes, courant, instantanés).
 - Fonctions service_role : `resultats_demander`, `resultats_creer_successeur`, `resultats_reserver`, `resultats_publier`, `resultats_echouer`, `resultats_recuperer`, `resultats_instantane`.
 - Seule fonction ouverte à `authenticated` : `resultats_lire_courant(text, text)`, sans paramètre de station (contrôle d'appelant, 42501).
-- Aucun droit pour `anon` ni `public`. Job pg_cron `resultats-recuperer` posé seulement si l'extension existe.
+- Aucun droit pour `anon` ni `public`. Job pg_cron `resultats-recuperer` NON posé par la migration (activation = décision du gérant ; requêtes dans la fiche S1, §3).

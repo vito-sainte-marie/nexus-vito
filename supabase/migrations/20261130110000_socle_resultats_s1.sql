@@ -671,14 +671,8 @@ end $$;
 revoke all on function public.resultats_lire_courant(text, text) from service_role;
 grant execute on function public.resultats_lire_courant(text, text) to authenticated;
 
--- ===== Récupération planifiée (chaque minute) =====
-do $$
-declare v_job bigint;
-begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    for v_job in select jobid from cron.job where jobname = 'resultats-recuperer' loop
-      perform cron.unschedule(v_job);
-    end loop;
-    perform cron.schedule('resultats-recuperer', '* * * * *', 'select public.resultats_recuperer()');
-  end if;
-end $$;
+-- ===== Récupération planifiée : NON planifiée par cette migration =====
+-- Règle alignée sur DC5 (20261130180000) : l'activation du job est une décision distincte du gérant.
+-- Activation  : select cron.schedule('resultats-recuperer', '* * * * *', 'select public.resultats_recuperer()');
+-- Désactivation : select cron.unschedule('resultats-recuperer');
+-- En S1 aucun moteur ne remplit la file : rien ne se perd tant que le job n'est pas posé.
