@@ -104,7 +104,8 @@ select pg_temp.chk('5 pack : stock non_mesure, valeur null', pg_temp.m('PACK 6X1
 select pg_temp.chk('5 pack : couverture non_mesure, valeur null', pg_temp.m('PACK 6X1L5 EAU','couverture_jours')->>'etat' = 'non_mesure' and pg_temp.m('PACK 6X1L5 EAU','couverture_jours')->'valeur' = 'null'::jsonb);
 select pg_temp.chk('5 période sans vente : aucune ligne à zéro, tout non_mesure',
   (select bool_and(e->>'etat' = 'non_mesure' and e->'valeur' = 'null'::jsonb)
-     from jsonb_array_elements(public.produits_mesurer('s2-a','CAFE 250G','2026-09')) e));
+     from jsonb_array_elements(public.produits_mesurer('s2-a','CAFE 250G','2026-09')) e
+    where e->>'indicateur' not in ('jours_couverts','jours_du_mois')));  -- S2.1 : les deux lignes de couverture sont des mesures, pas des indicateurs de vente
 do $$ begin
   begin perform public.produits_mesurer('s2-a','CAFE 250G','2026-W41'); perform pg_temp.chk('5 période AAAA-Www refusée (22023)', false);
   exception when sqlstate '22023' then perform pg_temp.chk('5 période AAAA-Www refusée (22023)', true); end;
@@ -133,9 +134,9 @@ select pg_temp.chk('4 un import modifié ouvre une nouvelle demande (clé = empr
   (select count(*) from public.resultats_demandes d join public.resultats_taches t on t.id = d.tache_id where d.site_id = 's2-a' and t.moteur = 'produits') = 2);
 
 -- ÉPREUVE 7 (volume) : lignes publiées pour UNE référence × UNE période × UN site.
-select pg_temp.chk('7 volume : 7 lignes pour une référence × une période × un site',
+select pg_temp.chk('7 volume : 9 lignes pour une référence × une période × un site (7 + 2 de couverture S2.1)',
   (select count(*) from public.resultats_lignes li join public.resultats_lots l on l.id = li.lot_id
-    where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10') = 7);
+    where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10') = 9);
 select pg_temp.chk('7 les lignes publiées portent les valeurs attendues (café : 15 u, 52,50 €)', (
   select bool_and(true) and
     (select valeur from public.resultats_lignes li join public.resultats_lots l on l.id=li.lot_id where l.site_id='s2-a' and l.moteur='produits' and li.indicateur='quantite_vendue') = 15

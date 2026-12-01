@@ -1,0 +1,86 @@
+-- Épreuve S2.1 Produits : la couverture du mois (Test seulement, site et ventes fictifs, tout est annulé en fin de transaction).
+-- Périodes d'import RÉELLES (Decenium), données FICTIVES : 01/01-31/03, 01/04-30/06, 01/07-31/07, 01/08-23/08,
+-- 24/08-18/09, 19/09-04/10, 05/10-09/11, plus un import du 10 au 30 novembre (celui que le gérant va charger).
+-- Règle éprouvée : un mois n'est jamais « mesure » ni clos si les imports CONTENUS dans le mois ne le couvrent pas en entier.
+-- Les imports à cheval ne sont mesurés dans aucun mois ; aucune vente n'est répartie sur des jours sans donnée.
+-- Lancer : psql -v ON_ERROR_STOP=1 -f supabase/epreuves/produits_s2_1.sql  (base de Test uniquement)
+begin;
+create temp table v (nom text, ok boolean) on commit drop;
+create function pg_temp.chk(p_nom text, p_ok boolean) returns void language plpgsql as $$
+begin insert into v values (p_nom, coalesce(p_ok,false));
+  raise notice '% %', case when coalesce(p_ok,false) then 'OK' else 'KO' end, p_nom; end $$;
+
+insert into public.sites (site_id, nom_entreprise, timezone) values ('s21-a','S21 A','America/Martinique');
+insert into public.produits_perimetre (site_id, article) values ('s21-a','CAFE 250G');
+
+create function pg_temp.imp(p_d date, p_f date) returns void language sql as $$
+  insert into public.products (site, periode_debut, periode_fin, categorie, article, quantite, prix_achat, prix_vente, tva, ca, marge)
+  values ('s21-a', p_d, p_f, 'Epicerie', 'CAFE 250G', 10, 2.00, 3.00, 2.1, 30.00, 10.00) $$;
+select pg_temp.imp('2026-01-01','2026-03-31');
+select pg_temp.imp('2026-04-01','2026-06-30');
+select pg_temp.imp('2026-07-01','2026-07-31');
+select pg_temp.imp('2026-08-01','2026-08-23');
+select pg_temp.imp('2026-08-24','2026-09-18');
+select pg_temp.imp('2026-09-19','2026-10-04');
+select pg_temp.imp('2026-10-05','2026-11-09');
+select pg_temp.imp('2026-11-10','2026-11-30');
+-- Deux imports qui se recouvrent en décembre : l'union compte 20 jours (01-20), jamais 26.
+select pg_temp.imp('2026-12-01','2026-12-15');
+select pg_temp.imp('2026-12-10','2026-12-20');
+
+create function pg_temp.ligne(p_per text, p_ind text) returns jsonb language sql as $$
+  select e from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G',p_per)) e where e->>'indicateur' = p_ind $$;
+create function pg_temp.mois_sans_mesure(p_per text) returns boolean language sql as $$
+  select not exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G',p_per)) e
+                      where e->>'etat' = 'mesure' and e->>'unite' <> 'jours') $$;
+
+-- 1 : jours couverts par l'union des imports contenus dans le mois
+select pg_temp.chk('1 juillet : 31 jours sur 31', public.produits_jours_couverts('s21-a','2026-07') = 31);
+select pg_temp.chk('1 août : 23 jours sur 31 (01-23 seulement)', public.produits_jours_couverts('s21-a','2026-08') = 23);
+select pg_temp.chk('1 septembre : 0 (24/08-18/09 et 19/09-04/10 débordent)', public.produits_jours_couverts('s21-a','2026-09') = 0);
+select pg_temp.chk('1 octobre : 0 (19/09-04/10 et 05/10-09/11 débordent)', public.produits_jours_couverts('s21-a','2026-10') = 0);
+select pg_temp.chk('1 novembre : 21 jours sur 30 (10-30)', public.produits_jours_couverts('s21-a','2026-11') = 21);
+select pg_temp.chk('1 les trimestres ne couvrent aucun de leurs mois', public.produits_jours_couverts('s21-a','2026-01') = 0 and public.produits_jours_couverts('s21-a','2026-05') = 0 and public.produits_jours_couverts('s21-a','2026-06') = 0);
+select pg_temp.chk('1 recouvrement : l''union compte 20 jours, pas 26', public.produits_jours_couverts('s21-a','2026-12') = 20);
+select pg_temp.chk('1 un site sans import : 0', public.produits_jours_couverts('s21-inconnu','2026-07') = 0);
+
+-- 2 : deux lignes publiées, jours_couverts et jours_du_mois
+select pg_temp.chk('2 jours_couverts publié (novembre = 21)', (pg_temp.ligne('2026-11','jours_couverts')->>'valeur')::numeric = 21 and pg_temp.ligne('2026-11','jours_couverts')->>'unite' = 'jours');
+select pg_temp.chk('2 jours_du_mois publié (novembre = 30, août = 31)', (pg_temp.ligne('2026-11','jours_du_mois')->>'valeur')::numeric = 30 and (pg_temp.ligne('2026-08','jours_du_mois')->>'valeur')::numeric = 31);
+select pg_temp.chk('2 mois sans donnée : jours_couverts = 0 et non_mesure', (pg_temp.ligne('2026-10','jours_couverts')->>'valeur')::numeric = 0 and pg_temp.ligne('2026-10','jours_couverts')->>'etat' = 'non_mesure');
+
+-- 3 : un mois incomplet n'est jamais « mesure »
+select pg_temp.chk('3 novembre incomplet : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-11'));
+select pg_temp.chk('3 novembre incomplet : les lignes métier sont partiel', exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-11')) e where e->>'etat' = 'partiel'));
+select pg_temp.chk('3 août incomplet : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-08'));
+select pg_temp.chk('3 octobre (à cheval) : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-10'));
+select pg_temp.chk('3 juillet complet : des lignes métier restent en mesure', exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-07')) e where e->>'etat' = 'mesure' and e->>'unite' <> 'jours'));
+select pg_temp.chk('3 juillet complet : aucune ligne partiel', not exists (select 1 from jsonb_array_elements(public.produits_mesurer('s21-a','CAFE 250G','2026-07')) e where e->>'etat' = 'partiel'));
+
+-- 4 : le lot d'un mois terminé mais incomplet n'est jamais clos ; seul le mois entièrement couvert l'est
+create temp table ctx (k text primary key, val text) on commit drop; grant all on ctx to public;
+do $$ declare r jsonb; begin
+  r := public.produits_traiter(50); insert into ctx values ('t1', r::text);
+end $$;
+select pg_temp.chk('4 des lots ont été publiés', (select (val::jsonb->>'publiees')::int from ctx where k='t1') >= 2);
+select pg_temp.chk('4 juillet (31/31, terminé) : lot clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-07' order by generation desc limit 1) is true);
+select pg_temp.chk('4 août (23/31, terminé) : lot jamais clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-08' order by generation desc limit 1) is false);
+select pg_temp.chk('4 novembre (21/30, terminé le 30/11) : lot jamais clos', (select periode_close from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode='2026-11' order by generation desc limit 1) is false);
+select pg_temp.chk('4 aucun lot clos pour un mois incomplet', not exists (select 1 from public.resultats_lots where site_id='s21-a' and moteur='produits' and periode_close and periode <> '2026-07'));
+
+-- 5 : droits
+create function pg_temp.refuse(p_role text, p_sql text) returns boolean language plpgsql as $$
+begin
+  execute format('set local role %I', p_role);
+  begin execute p_sql; reset role; return false;
+  exception when insufficient_privilege then reset role; return true; when others then reset role; return false; end;
+end $$;
+select pg_temp.chk('5 anon ne peut pas appeler produits_jours_couverts', pg_temp.refuse('anon','select public.produits_jours_couverts(''s21-a'',''2026-07'')'));
+select pg_temp.chk('5 authenticated ne peut pas appeler produits_jours_couverts', pg_temp.refuse('authenticated','select public.produits_jours_couverts(''s21-a'',''2026-07'')'));
+
+do $$ declare ko int; tot int; begin
+  select count(*) filter (where not ok), count(*) into ko, tot from v;
+  raise notice 'VERDICT : % contrôles, % KO', tot, ko;
+  if ko > 0 then raise exception 'VERDICT : % KO sur %', ko, tot; end if;
+end $$;
+rollback;
