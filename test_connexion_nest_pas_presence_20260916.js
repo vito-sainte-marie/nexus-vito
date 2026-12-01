@@ -541,7 +541,8 @@ t('cas 6 — l\'accueil monte la prise de poste, et la consulter n\'écrit rien'
 // dépendre le panneau de la largeur de l'écran. Le rendu réel, lui, a été
 // regardé dans la recette.
 t('cas 14 — les deux chemins tiennent sur un écran de téléphone', () => {
-  const src = lire('NEXUS-App-v1.html');
+  // #409 étape 1 : sur la recette, le build pose dans <head> la piste CSS du bandeau d'environnement (une media query de marge, build seul) : on lit la page sans cette injection.
+  const src = lire('NEXUS-App-v1.html').replace(/<style id="nexus-bandeau-environnement-piste">[^<]*<\/style>\n?/g, '');
 
   const actions = /\.chemins-actions\{([^}]*)\}/.exec(src);
   assert.ok(actions, 'la règle .chemins-actions est introuvable');

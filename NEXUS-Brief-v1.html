@@ -300,29 +300,17 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
-<style>
-  /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
-  #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
-  /* V2 Reveal (CLS du Brief = 0) : l'en-tête garde sa hauteur avant d'être rempli (le séparateur et le Brief ne descendent pas),
-     et le pied de page reste invisible tant que le Brief charge (il n'apparaît qu'une fois la place définitive prise). */
-  #nexus-header{min-height:120px; box-sizing:border-box;} /* 34 de marges + ~86 : titre et station chacun sur deux lignes ; 98 puis 104 laissaient 0,0044 puis 0,0032 de CLS (extrapolé à 0 vers 120 px) */
-  #briefRoot[data-state="wait"]~#briefFooter, #briefRoot[data-state="loading"]~#briefFooter{visibility:hidden;}
-</style>
 </head>
 <body>
 <div class="phone">
   <div class="header" id="nexus-header"></div>
   <div class="divider"></div>
-  <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
-   <div class="nsk-body">
+  <div id="briefRoot">
     <div class="plans-loading">
       <img class="plans-loading-logo" src="nexus-avatar.png" alt="">
       <div class="plans-loading-text" id="briefLoadingMsg">NEXUS interroge votre activité<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div class="brief-loading-checklist" id="briefLoadingChecklist"></div>
     </div>
-   </div>
   </div>
   <footer id="briefFooter">NEXUS Brief · synthèse dirigeant</footer>
 </div>
@@ -372,8 +360,6 @@
 <script src="nexus-risques-donnees.js?v=20261129-1830"></script>
 <script src="nexus-site-requis.js?v=20261127-0100"></script>
 <script src="nexus-brief-donnees.js?v=20261128mpc2"></script>
-<script src="nexus-skeleton.js?v=20261130-0300"></script>
-<script src="nexus-reveal.js?v=20261130-0300"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="nexus-pdf-moteur.js?v=20261125-2300"></script>
 <script>
@@ -486,7 +472,6 @@
   let employeeCourantId = null;
   let VALIDEES_SITE = new Set();
   let JOURNAL_DECISIONS = [];
-  let JOURNAL_PROMISE = null; // V2 Reveal : le journal des décisions se charge en parallèle des chargeurs ; attendu avant le calcul
   let SONDE_ALERTES = [];
   let ALERTE_CONNEXION = null; // null = rien à montrer ; {lecture:false} = ligne neutre ; sinon la réponse de la fonction
   let ROLE_REEL_COURANT = null;
@@ -524,14 +509,6 @@
     const { journal, validees } = await NexusBriefDonnees.chargerJournalDecisions(nexusClient, SITE_ACTUEL);
     JOURNAL_DECISIONS = journal;
     VALIDEES_SITE = validees;
-  }
-  // V2 Reveal : lance le journal ; si l'appel échoue, la promesse est oubliée pour qu'une relance
-  // (« Réessayer ») en recrée une neuve au lieu d'attendre la même promesse rejetée.
-  // Le catch ne fait qu'éviter le rejet non géré : l'échec reste visible pour qui attend la promesse.
-  function lancerJournalDecisions() {
-    const p = chargerJournalDecisions();
-    p.catch(() => { if (JOURNAL_PROMISE === p) JOURNAL_PROMISE = null; });
-    return p;
   }
 
   // Candidat Tempo enrichi pour le Conseiller — centralisé le 11/08/2026
@@ -606,19 +583,10 @@
       return { configurationIncomplete: { statut: secteursCheck.statut, typeCommerce: secteursCheck.typeCommerce } };
     }
 
-    // V2 Reveal : ces quatre lectures ne dépendent que du site (et du rôle réel pour la cible) :
-    // aucune n'utilise le résultat d'une autre. Elles partent ensemble ; les calculs qui les
-    // consomment (analyserPeriodes ← lignes + fuseau, calculerFacteurs ← lignes + fuseau + natures + cible)
-    // restent aux mêmes endroits, donc mêmes valeurs. Un échec est rejoué à l'attente, dans l'ordre d'avant.
-    const pLignes = NexusBriefDonnees.chargerProductsLignes(nexusClient, SITE_ACTUEL);
-    const pFuseau = (typeof nexusFuseauSite === 'function') ? nexusFuseauSite(SITE_ACTUEL) : null;
-    const pCible = NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
-    const pNatures = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
-    [pLignes, pFuseau, pCible, pNatures].forEach(pm => { Promise.resolve(pm).catch(() => {}); });
-    const lignesProduits = await pLignes;
+    const lignesProduits = await NexusBriefDonnees.chargerProductsLignes(nexusClient, SITE_ACTUEL);
     const rowsBrut = lignesProduits.sansAppel; // recommandations : sans produits d'appel (MP-C2)
     // Fuseau du site : fraîcheur de la paire et période « en cours » mesurées dans le jour de la station.
-    const FUSEAU_TENDANCE = await pFuseau;
+    const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
     // Coche "Ventes analysées" (secteur commerce) dès que sa seule et unique
     // source (rowsBrut) est arrivée — pas de Promise.all à attendre ici, ce
     // chargeur est résolu avant le reste (22/08/2026, écran de chargement
@@ -628,8 +596,8 @@
     if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur('commerce');
     const { periodeAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
     // A4-1 : cible de marge lue dans tarif_seuils (une seule lecture, valide seulement).
-    const cibleRes = await pCible;
-    const naturesBrief = await pNatures;
+    const cibleRes = await NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
+    const naturesBrief = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
     const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });
     const periodeLabel = periodeAffichage
       ? `Période analysée : ${new Date(periodeAffichage.debut + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(periodeAffichage.fin + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
@@ -719,8 +687,6 @@
     ]);
     // Fin de l'interrogation réelle des moteurs — bascule sur la séquence de
     // pacing pour la phase de synthèse elle-même (voir demarrerAnimationChargement).
-    if (!JOURNAL_PROMISE) JOURNAL_PROMISE = lancerJournalDecisions(); // relance après échec : promesse neuve
-    await JOURNAL_PROMISE; // VALIDEES_SITE est lu plus bas : mêmes valeurs qu'avant
     if (DIAG_PERF) { performance.mark('brief:dernieres-reponses'); diagRapport('Promise.all des chargeurs'); }
     if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.demarrerSequenceFinale();
     const candidatsFdj = candidatsFdjObj.candidats;
@@ -1891,14 +1857,9 @@
   let _rafraichirRang = 0;
   async function rafraichir() {
     const rang = ++_rafraichirRang;
-    let brief;
-    const premiereCharge = async () => {
-      const [, b] = await Promise.all([chargerSondeAlertes(), construireBrief()]);
-      brief = b; BRIEF = b; renderBrief();
-    };
-    const racine = document.getElementById('briefRoot');
-    if (rang === 1 && window.NexusSkeleton && racine) await window.NexusSkeleton.charge(racine, premiereCharge, { page: true, relancer: () => rafraichir() });
-    else await premiereCharge();
+    const [, brief] = await Promise.all([chargerSondeAlertes(), construireBrief()]);
+    BRIEF = brief;
+    renderBrief();
     // B0-perf-5 : l'alerte de connexion ne part QU'APRÈS le premier rendu. Lancée en tête,
     // elle occupait un emplacement de connexion et le verrou de session pendant que
     // les lectures du Brief attendaient (mesure Guardian : ~2 s). Elle ne sert qu'à une
@@ -2158,7 +2119,7 @@
         <div class="station">${STATION_CONFIG.station_nom}</div>
       </div>
       <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
-    JOURNAL_PROMISE = lancerJournalDecisions();
+    await chargerJournalDecisions();
     await rafraichir();
   });
 </script>

@@ -16,12 +16,12 @@ const P2 = H.slice(H.indexOf('2e passe (Guardian 6724782750'));
 
 t('bannière : règles dans le gabarit commun, plus de règle locale .hero-haut', () => {
   assert.ok(!/\.hero-haut|\.hero\{container-type/.test(H));
-  assert.ok(/<header class="header hero" id="heroCarburants">/.test(H));
+  assert.ok(/<header class="header hero" id="heroCarburants"(?: data-nexus-retour="reserve")?>/.test(H));
 });
 t('en-tête : pastilles lisibles (sans monospace), date en toutes lettres, ⓘ groupé avec le statut', () => {
   assert.ok(/\.pastille\{font-family:var\(--sans\)/.test(P2));
   assert.ok(/weekday: 'long', day: 'numeric', month: 'long'/.test(H));
-  assert.ok(/<span class="statut-ligne"><span class="relever-statut" id="releveStatutJour"><\/span>\s*<button[^>]*id="btnInfoPage"/.test(H));
+  assert.ok(/<span class="statut-ligne"><span class="relever-statut lecture" id="releveStatutJour">[^<]*<\/span>\s*<button[^>]*id="btnInfoPage"/.test(H));
   assert.ok(/\.statut-ligne\{[^}]*flex-wrap:nowrap/.test(P2));
 });
 t('statut du relevé : pastille colorée par état, texte « Relevé du jour saisi à 08 h 15 »', () => {
@@ -67,6 +67,6 @@ garde('liseré du haut 3 px', P2, c => /\.carb-carte2::before\{[^}]*height:3px; 
 garde('titre de carte en couleur du texte', P2, c => /\.carb-carte2-titre\{color:var\(--text\); font-size:15px/.test(c), '.carb-carte2-titre{color:var(--text); font-size:15px', '.carb-carte2-titre{color:var(--carb-couleur); font-size:15px');
 garde('zone tactile 44 px conservée', P2, c => /::before\{content:''; position:absolute; inset:-8px;\}/.test(c), 'inset:-8px', 'inset:0');
 garde('titre À traiter foncé en Jour', P2, c => /jour"\] \.a-traiter-titre\{color:#8A3F06/.test(c), '#8A3F06', 'var(--amber)');
-garde('ⓘ sur la même ligne que le statut', H, c => /<span class="statut-ligne"><span class="relever-statut"/.test(c), '<span class="statut-ligne">', '<span class="statut-x">');
+garde('ⓘ sur la même ligne que le statut', H, c => /<span class="statut-ligne"><span class="relever-statut( lecture)?"/.test(c), '<span class="statut-ligne">', '<span class="statut-x">');
 garde('date en toutes lettres', H, c => /weekday: 'long'/.test(c), "weekday: 'long'", "weekday: 'short'");
 console.log(n + ' épreuves OK');
