@@ -71,7 +71,7 @@ async function charger(ctx, base, page) {
   await p.goto(new URL(page, base).href, { waitUntil: 'load' });
   await p.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
-  const r = await p.evaluate(() => ({ url: location.pathname, ...window.__coq, fontsStatut: document.fonts ? document.fonts.status : null }));
+  const r = await p.evaluate(() => ({ url: location.pathname, ...window.__coq, zones: Object.fromEntries(['releveStatutJour','rattrapageZone','situationZone','lectureNexusZone','commandeCarburantZone','livraisonSousTitre'].map(i => { const e = document.getElementById(i); const r = e && e.getBoundingClientRect(); return [i, r ? [Math.round(r.width), Math.round(r.height)] : null]; })), fontsStatut: document.fonts ? document.fonts.status : null }));
   await p.close();
   return r;
 }
