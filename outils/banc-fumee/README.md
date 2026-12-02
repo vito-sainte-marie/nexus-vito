@@ -29,7 +29,7 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
   (`nexusRequireAuth` seul). Un renvoi vers la prise de poste est une ligne « info : prise de poste requise », ni verte ni rouge.
 - Secrets existants `NEXUS_TEST_MANAGER_PIN`, `NEXUS_TEST_CREATEUR_PIN`, `NEXUS_TEST_EMPLOYEE_A_PIN`, `NEXUS_TEST_EMPLOYEE_B_PIN`.
   Sans PIN ou sans `--base` : le rôle est « SAUTÉ », jamais vert. Aucun nouveau secret.
-- **Test n'a pas de compte gérant distinct** : le gérant n'est pas joué (on n'en crée pas).
+- **Gérant** : compte « Gérant Test », secret `NEXUS_TEST_GERANT_PIN`, lecture seule ; il ouvre aussi `NEXUS-Import-Remplacement-v1.html` (jamais de clic sur « Remplacer »), refusée aux employés.
 - Les pages attendues du Créateur sont une hypothèse prudente (pages communes + Cockpit-v2), à ajuster après une première exécution réelle.
 - Les parcours sont joués au volet 1, depuis l'arbre construit servi sur `http://127.0.0.1:4173`, contre la connexion de Test. **Les parcours prouvent le code du commit ; le volet 2 prouve que l'aperçu sert ce commit.** Si l'origine n'est pas dans `ORIGINES_AUTORISEES`, la sonde rend 403 : VERT PARTIEL.
 

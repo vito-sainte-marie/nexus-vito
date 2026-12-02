@@ -271,6 +271,7 @@ const NEXUS_PAGES_CONSULTATION = [
   'NEXUS-Campagne-v2-Livraison.html',
   'NEXUS-Campagne-v2-Achats.html',
   'NEXUS-Import-v1.html',
+  'NEXUS-Import-Remplacement-v1.html',
   'NEXUS-Admin-API-v1.html',
   'NEXUS-Admin-Sites-v1.html',
   'NEXUS-Parametres-Station-v1.html',

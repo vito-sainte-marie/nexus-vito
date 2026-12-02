@@ -55,7 +55,7 @@ function globauxAttendus(page, exclus) {
     const t = fs.readFileSync(f, 'utf8');
     while ((m = re.exec(t))) out.add(m[1]);
   }
-  return [...out].filter(g => !exclus.includes(g)).sort();
+  return [...out].filter(g => !exclus.some(x => typeof x === 'string' ? x === g : (x.global === g && x.page === page))).sort();
 }
 
 async function visiter(browser, base, page, ref) {

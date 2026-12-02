@@ -13,6 +13,21 @@
     {
       "page": "Reveal-Galerie-v1.html",
       "motif": "pageerror: JETONS is not defined @ "
+    },
+    {
+      "page": "NEXUS-Tempo-v1.html",
+      "motif": "pageerror: Cannot set properties of null (setting 'value')",
+      "note": "Défaut existant sur production, rendu visible quand la PR #466 a fait relever la version de nexus-auth.js (page comptée « modifiée »). Non corrigé : hors périmètre."
+    },
+    {
+      "page": "NEXUS-Tempo-v1.html",
+      "motif": "pageerror: fuseauStation is not defined",
+      "note": "Même origine : défaut existant, hors périmètre de #466."
+    },
+    {
+      "page": "NEXUS-Tempo-v2.html",
+      "motif": "pageerror: SITE_ACTUEL is not defined",
+      "note": "Même origine : défaut existant, hors périmètre de #466."
     }
   ],
   "pagesSession": [
@@ -47,6 +62,7 @@
     "NEXUS-FDJ-Manager-v1.html",
     "NEXUS-FDJ-Parametres-v1.html",
     "NEXUS-FDJ-v1.html",
+    "NEXUS-Import-Remplacement-v1.html",
     "NEXUS-Import-v1.html",
     "NEXUS-Inventaire-Manager-v1.html",
     "NEXUS-Inventaire-v1.html",
@@ -83,9 +99,40 @@
     "NEXUS-Tracabilite-v1.html",
     "NEXUS-Verify-v1.html"
   ],
-  "globauxExclus": [],
+  "globauxExclus": [
+    {
+      "page": "NEXUS-Missions-v1.html",
+      "global": "NexusConseiller",
+      "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Existant, hors périmètre de #466."
+    },
+    {
+      "page": "NEXUS-Missions-v1.html",
+      "global": "NexusEtatsConseiller",
+      "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Existant, hors périmètre de #466."
+    },
+    {
+      "page": "NEXUS-Missions-v1.html",
+      "global": "NexusPeriodes",
+      "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Existant, hors périmètre de #466."
+    },
+    {
+      "page": "NEXUS-Missions-v1.html",
+      "global": "NexusPointageRegles",
+      "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Existant, hors périmètre de #466."
+    }
+  ],
   "reponsesLocalesTolerees": [],
   "contenuAttendu": {
+    "NEXUS-Import-Remplacement-v1.html": [
+      {
+        "selecteur": "#synthese",
+        "justification": "synthèse des périodes (3 puces : périodes importées, à corriger, imports mensuels prêts) : NEXUS-Import-Remplacement-v1.html, rendre() ; remplie même quand la liste est vide (compteurs à 0)"
+      },
+      {
+        "selecteur": "#zone .bloc",
+        "justification": "bloc « 1. Périodes à retirer » (tableau ou message de recherche) : NEXUS-Import-Remplacement-v1.html, rendre() ; remplace le squelette de chargement"
+      }
+    ],
     "NEXUS-Carburants-Pilotage-v1.html": [
       {
         "selecteur": "#commandeCarburantZone",

@@ -13,7 +13,7 @@
 #   http://127.0.0.1:4173 contre la connexion de Test, avec les secrets EXISTANTS NEXUS_TEST_*_PIN de la recette. Ils prouvent
 #   le CODE du commit ; le volet 2 prouve que l'aperçu sert CE commit. Si l'origine http://127.0.0.1:4173 n'est pas dans
 #   ORIGINES_AUTORISEES (Test), la sonde rend 403 : parcours SAUTÉS, VERT PARTIEL (jamais vert, jamais rouge pour des droits).
-#   Sans PIN : « SAUTÉ ». Pas de compte gérant distinct sur Test.
+#   Sans PIN : « SAUTÉ ». Gérant : compte « Gérant Test ».
 # Échec : captures et journal console déposés en artefact. Une seule reprise par page, puis rouge.
 name: Banc de fumee
 

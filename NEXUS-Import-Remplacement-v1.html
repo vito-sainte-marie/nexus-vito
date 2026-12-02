@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS · Remplacer des périodes d'import</title>
+<script src="nexus-theme.js"></script>
+<style>
+:root{--t-bg:#07131E;--t-panel:#0D202E;--t-raised:#0F2433;--t-line:#254354;--t-text:#E8F1F6;--t-mid:#9DB4C2;--t-cyan:#3CC8E8;--t-green:#43C98A;--t-amber:#F0B34A;--t-red:#F06A62;--t-on-accent:#07131E;
+--t-mono:ui-monospace,SFMono-Regular,Menlo,monospace;--t-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--t-bg);color:var(--t-text);font-family:var(--t-sans);display:flex;justify-content:center;min-height:100vh}
+.app{width:100%;max-width:1100px;padding:16px}
+h1{font-size:1.25rem;margin:0 0 4px}
+h2{font-size:1rem;margin:0 0 8px}
+a{color:var(--t-cyan)}
+.sous{color:var(--t-mid);font-size:.875rem;margin:0 0 12px}
+.synthese{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.puce{background:var(--t-panel);border:1px solid var(--t-line);border-radius:8px;padding:8px 12px;font-size:.875rem}
+.puce b{font-family:var(--t-mono);font-size:1.1rem;display:block}
+.bloc{background:var(--t-panel);border:1px solid var(--t-line);border-radius:10px;padding:12px;margin:12px 0}
+.outils{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+input[type=search],select{background:var(--t-raised);color:var(--t-text);border:1px solid var(--t-line);border-radius:6px;padding:8px;font:inherit;min-height:44px}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--t-line)}
+td.n,th.n{text-align:right;font-family:var(--t-mono)}
+.cartes{display:none}
+.carte{border:1px solid var(--t-line);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--t-raised)}
+.carte label{display:flex;gap:10px;align-items:flex-start;min-height:44px}
+button{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--t-line);background:var(--t-raised);color:var(--t-text);cursor:pointer}
+button.primaire{background:var(--t-cyan);color:var(--t-on-accent);border-color:var(--t-cyan);font-weight:600}
+button.danger{background:var(--t-red);color:var(--t-on-accent);border-color:var(--t-red);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.alerte{border:1px solid var(--t-amber);border-radius:8px;padding:10px;margin:8px 0}
+.erreur{border:1px solid var(--t-red);border-radius:8px;padding:10px;margin:8px 0}
+.ok{border:1px solid var(--t-green);border-radius:8px;padding:10px;margin:8px 0}
+.squelette{height:44px;border-radius:8px;background:var(--t-raised);margin:8px 0;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.mono{font-family:var(--t-mono)}
+.tag{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--t-amber);color:var(--t-amber);border-radius:999px;padding:2px 8px;font-size:.75rem}
+.tag.rouge{border-color:var(--t-red);color:var(--t-red)}
+details{margin-top:8px}
+[hidden]{display:none!important}
+@media (max-width:640px){table.liste{display:none}.cartes{display:block}.app{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="sous"><a href="NEXUS-Import-v1.html">← Retour à l'import</a></p>
+  <h1>Remplacer des périodes d'import</h1>
+  <p class="sous" id="identite">Chargement…</p>
+  <div id="synthese" class="synthese" hidden></div>
+  <div id="zone"><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261202-0900"></script>
+<script src="nexus-badge-etat.js"></script>
+<script src="nexus-import-moteur.js"></script>
+<script>
+(function () {
+  'use strict';
+  var zone = document.getElementById('zone');
+  var synthese = document.getElementById('synthese');
+  var site = null;
+  var periodes = [], lots = [];
+  var choixP = {}, choixL = {};
+  var recherche = '', tri = 'recent';
+  var apercu = null, confirmeJours = false, termine = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function cle(p) { return p.debut + '|' + p.fin; }
+  function fr(d) { var x = String(d).split('-'); return x[2] + '/' + x[1] + '/' + x[0]; }
+  function nb(n) { return Number(n || 0).toLocaleString('fr-FR'); }
+  function eur(n) { return Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €'; }
+
+  async function charger() {
+    zone.innerHTML = '<div class="squelette"></div><div class="squelette"></div><div class="squelette"></div>';
+    try {
+      var agg = {}, from = 0, pas = 1000, fin = false;
+      while (!fin) {
+        var r = await nexusClient.from('products').select('periode_debut,periode_fin,ca').eq('site', site).range(from, from + pas - 1);
+        if (r.error) throw r.error;
+        r.data.forEach(function (l) {
+          var k = l.periode_debut + '|' + l.periode_fin;
+          var a = agg[k] || (agg[k] = { debut: l.periode_debut, fin: l.periode_fin, lignes: 0, ca: 0 });
+          a.lignes++; a.ca += Number(l.ca || 0);
+        });
+        fin = r.data.length < pas; from += pas;
+      }
+      periodes = Object.keys(agg).map(function (k) { return agg[k]; });
+      periodes.forEach(function (p) {
+        p.recoupe = periodes.some(function (q) { return q !== p && window.NexusImportMoteur.detecterChevauchement(p.debut, p.fin, [q]).length; });
+      });
+      var b = await nexusClient.from('import_batches').select('id,periode_debut,periode_fin,fichier_hash')
+        .eq('site', site).eq('intention', 'ventes_catalogue').eq('statut', 'ready').order('periode_debut', { ascending: false });
+      if (b.error) throw b.error;
+      lots = b.data || [];
+      rendre();
+    } catch (e) {
+      zone.innerHTML = '<div class="erreur" role="alert"><p>Impossible de charger les périodes : ' + esc(e.message || e) + '. Rien n\'a été écrit.</p><button id="reessayer">Réessayer</button></div>';
+      document.getElementById('reessayer').onclick = charger;
+    }
+  }
+
+  function periodesVisibles() {
+    var l = periodes.filter(function (p) { return !recherche || (fr(p.debut) + ' ' + fr(p.fin) + ' ' + p.debut + ' ' + p.fin).indexOf(recherche) >= 0; });
+    l.sort(function (a, b) { return tri === 'recent' ? (a.debut < b.debut ? 1 : -1) : (a.debut > b.debut ? 1 : -1); });
+    return l;
+  }
+
+  function etat(p) {
+    return p.recoupe ? '<span class="tag">À corriger</span> ' : '';
+  }
+
+  function rendre() {
+    var nbRecoupe = periodes.filter(function (p) { return p.recoupe; }).length;
+    document.getElementById('identite').textContent = 'Station ' + site + ' · réservé au gérant';
+    synthese.hidden = false;
+    synthese.innerHTML = '<div class="puce"><b>' + nb(periodes.length) + '</b>périodes importées</div>' +
+      '<div class="puce"><b>' + nb(nbRecoupe) + '</b>à corriger (se recoupent)</div>' +
+      '<div class="puce"><b>' + nb(lots.length) + '</b>imports mensuels prêts</div>';
+    if (termine) {
+      zone.innerHTML = '<div class="ok" role="status"><h2>Remplacement effectué</h2><p>' + nb(termine.lignes_retirees) + ' lignes retirées, ' + nb(termine.lignes_ajoutees) +
+        ' lignes ajoutées, ' + nb(termine.jours_perdus) + ' jour(s) non remplacé(s). Journal : <span class="mono">' + esc(termine.remplacement_id) + '</span>.</p>' +
+        '<div class="actions"><button id="refaire">Revenir à la liste</button></div></div>';
+      document.getElementById('refaire').onclick = function () { termine = null; apercu = null; choixP = {}; choixL = {}; charger(); };
+      return;
+    }
+    if (!periodes.length) {
+      zone.innerHTML = '<div class="bloc"><h2>Aucune période importée pour cette station</h2><p class="sous"><a href="NEXUS-Import-v1.html">Aller à l\'import</a></p></div>';
+      return;
+    }
+    var vis = periodesVisibles(), long = periodes.length > 10;
+    var h = '<div class="bloc"><h2>1. Périodes à retirer</h2>';
+    if (long) {
+      h += '<div class="outils"><input type="search" id="rech" placeholder="Rechercher une date (jj/mm/aaaa)" value="' + esc(recherche) + '" aria-label="Rechercher une période">' +
+        '<select id="tri" aria-label="Trier par date"><option value="recent"' + (tri === 'recent' ? ' selected' : '') + '>Plus récentes d\'abord</option><option value="ancien"' + (tri === 'ancien' ? ' selected' : '') + '>Plus anciennes d\'abord</option></select></div>';
+    }
+    h += '<table class="liste"><thead><tr><th></th><th>Du</th><th>Au</th><th class="n">Lignes</th><th class="n">CA</th><th>État</th></tr></thead><tbody>';
+    vis.forEach(function (p) {
+      var k = cle(p);
+      h += '<tr><td><input type="checkbox" data-p="' + esc(k) + '" aria-label="Retirer ' + fr(p.debut) + ' au ' + fr(p.fin) + '"' + (choixP[k] ? ' checked' : '') + '></td><td>' + fr(p.debut) + '</td><td>' + fr(p.fin) + '</td><td class="n">' + nb(p.lignes) + '</td><td class="n">' + eur(p.ca) + '</td><td>' + etat(p) + '</td></tr>';
+    });
+    h += '</tbody></table><div class="cartes">';
+    vis.forEach(function (p) {
+      var k = cle(p);
+      h += '<div class="carte"><label><input type="checkbox" data-p="' + esc(k) + '"' + (choixP[k] ? ' checked' : '') + '><span>' + etat(p) + fr(p.debut) + ' au ' + fr(p.fin) + '<br><span class="mono">' + nb(p.lignes) + ' lignes · ' + eur(p.ca) + '</span></span></label></div>';
+    });
+    h += '</div>' + (vis.length ? '' : '<p class="sous">Aucune période ne correspond à cette recherche.</p>') + '</div>';
+
+    h += '<div class="bloc"><h2>2. Imports mensuels qui les remplacent</h2>';
+    if (!lots.length) {
+      h += '<p class="sous">Aucun import mensuel prêt pour cette station. <a href="NEXUS-Import-v1.html">Importer un fichier mensuel</a>, puis revenir ici.</p>';
+    } else {
+      h += '<table class="liste"><thead><tr><th></th><th>Du</th><th>Au</th><th>Empreinte du fichier</th></tr></thead><tbody>';
+      lots.forEach(function (l) {
+        h += '<tr><td><input type="checkbox" data-l="' + esc(l.id) + '" aria-label="Importer ' + fr(l.periode_debut) + ' au ' + fr(l.periode_fin) + '"' + (choixL[l.id] ? ' checked' : '') + '></td><td>' + fr(l.periode_debut) + '</td><td>' + fr(l.periode_fin) + '</td><td class="mono">' + esc(String(l.fichier_hash || '').slice(0, 12)) + '</td></tr>';
+      });
+      h += '</tbody></table><div class="cartes">';
+      lots.forEach(function (l) {
+        h += '<div class="carte"><label><input type="checkbox" data-l="' + esc(l.id) + '"' + (choixL[l.id] ? ' checked' : '') + '><span>' + fr(l.periode_debut) + ' au ' + fr(l.periode_fin) + '<br><span class="mono">' + esc(String(l.fichier_hash || '').slice(0, 12)) + '</span></span></label></div>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+
+    var nP = Object.keys(choixP).filter(function (k) { return choixP[k]; }).length;
+    var nL = Object.keys(choixL).filter(function (k) { return choixL[k]; }).length;
+    h += '<div class="actions"><button class="primaire" id="btnApercu"' + (nP && nL ? '' : ' disabled') + '>Voir ce qui sera retiré</button></div>';
+    h += '<div id="zoneApercu"></div>';
+    zone.innerHTML = h;
+    brancher();
+    if (apercu) rendreApercu();
+  }
+
+  function brancher() {
+    zone.querySelectorAll('input[data-p]').forEach(function (c) { c.onchange = function () { choixP[c.dataset.p] = c.checked; apercu = null; rendre(); }; });
+    zone.querySelectorAll('input[data-l]').forEach(function (c) { c.onchange = function () { choixL[c.dataset.l] = c.checked; apercu = null; rendre(); }; });
+    var r = document.getElementById('rech'); if (r) r.oninput = function () { recherche = r.value.trim(); rendre(); var n = document.getElementById('rech'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    var t = document.getElementById('tri'); if (t) t.onchange = function () { tri = t.value; rendre(); };
+    var b = document.getElementById('btnApercu'); if (b) b.onclick = lancerApercu;
+  }
+
+  function argsCommuns() {
+    var ps = Object.keys(choixP).filter(function (k) { return choixP[k]; }).map(function (k) { var x = k.split('|'); return { debut: x[0], fin: x[1] }; });
+    var ids = Object.keys(choixL).filter(function (k) { return choixL[k]; });
+    return { p_site: site, p_periodes: ps, p_batch_ids: ids };
+  }
+
+  async function lancerApercu() {
+    var za = document.getElementById('zoneApercu');
+    za.innerHTML = '<div class="squelette"></div>';
+    var a = argsCommuns(); a.p_apercu = true;
+    var r = await nexusClient.rpc('import_remplacer_periodes', a);
+    if (r.error) { apercu = null; za.innerHTML = '<div class="erreur" role="alert">' + esc(r.error.message) + ' Rien n\'a été écrit.</div>'; return; }
+    apercu = r.data; confirmeJours = false; rendreApercu();
+  }
+
+  function rendreApercu() {
+    var za = document.getElementById('zoneApercu'); if (!za || !apercu) return;
+    var h = '<div class="bloc"><h2>3. Récapitulatif avant confirmation</h2>';
+    h += '<p><b class="mono">' + nb(apercu.lignes_retirees) + '</b> lignes retirées sur ' + nb(apercu.periodes_retirees.length) + ' période(s), <b class="mono">' + nb(apercu.lignes_ajoutees) + '</b> lignes ajoutées par ' + nb(apercu.lots_remplacants.length) + ' import(s) mensuel(s).</p>';
+    if (apercu.jours_perdus > 0) {
+      h += '<div class="alerte" role="alert"><span class="tag">Jours perdus</span> <b>' + nb(apercu.jours_perdus) + ' jour(s)</b> seront retirés sans être remplacés : ' +
+        apercu.plages_perdues.map(function (p) { return p.debut === p.fin ? fr(p.debut) : fr(p.debut) + ' au ' + fr(p.fin); }).join(' ; ') + '.' +
+        '<label style="display:flex;gap:10px;margin-top:8px;min-height:44px;align-items:center"><input type="checkbox" id="caseJours"' + (confirmeJours ? ' checked' : '') + '> Je retire ces jours sans les remplacer</label></div>';
+    } else {
+      h += '<p class="sous">Tous les jours retirés sont recouverts par les imports mensuels.</p>';
+    }
+    if (apercu.lots_s2_touches.length) {
+      h += '<div class="alerte"><span class="tag">Résultats déjà publiés</span> ' + apercu.lots_s2_touches.map(function (s) { return esc(s.periode) + ' (génération ' + esc(s.generation) + (s.periode_close ? ', clos' : '') + ')'; }).join(' ; ') +
+        '. Ils ne sont ni modifiés ni recalculés : une nouvelle mesure reste à demander.</div>';
+    }
+    h += '<details><summary>Détail des périodes retirées et des imports</summary><ul>' +
+      apercu.periodes_retirees.map(function (p) { return '<li>' + fr(p.debut) + ' au ' + fr(p.fin) + ' : ' + nb(p.lignes) + ' lignes, ' + eur(p.ca) + '</li>'; }).join('') +
+      apercu.lots_remplacants.map(function (l) { return '<li>Import ' + fr(l.debut) + ' au ' + fr(l.fin) + ' : ' + nb(l.lignes) + ' lignes (<span class="mono">' + esc(String(l.fichier_hash || '').slice(0, 12)) + '</span>)</li>'; }).join('') +
+      '</ul></details>';
+    h += '<div class="actions"><button id="annuler">Annuler</button><button class="danger" id="btnRemplacer"' + (apercu.jours_perdus > 0 && !confirmeJours ? ' disabled' : '') + '>Remplacer</button></div><div id="msg"></div></div>';
+    za.innerHTML = h;
+    var c = document.getElementById('caseJours'); if (c) c.onchange = function () { confirmeJours = c.checked; document.getElementById('btnRemplacer').disabled = !confirmeJours; };
+    document.getElementById('annuler').onclick = function () { apercu = null; za.innerHTML = ''; };
+    document.getElementById('btnRemplacer').onclick = confirmer;
+  }
+
+  async function confirmer() {
+    var btn = document.getElementById('btnRemplacer'); btn.disabled = true;
+    var a = argsCommuns(); a.p_apercu = false; a.p_empreinte = apercu.empreinte; a.p_confirme_jours_perdus = confirmeJours;
+    var r = await nexusClient.rpc('import_remplacer_periodes', a);
+    if (r.error) { document.getElementById('msg').innerHTML = '<div class="erreur" role="alert">' + esc(r.error.message) + ' Rien n\'a été modifié.</div>'; btn.disabled = false; return; }
+    termine = r.data; rendre();
+  }
+
+  nexusRequireAuth().then(function (employee) {
+    if (!employee) return;
+    if (!nexusRequireGestion(employee)) return;
+    site = employee.site_id;
+    charger();
+  });
+})();
+</script>
+</body>
+</html>
