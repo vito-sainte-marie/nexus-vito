@@ -2678,7 +2678,7 @@
         "blob_migration": "4e72432aeb03cde303700495a96c9997c0a9a923",
         "blob_provenance": "git hash-object supabase/migrations/20261202120000_import_remplacer_periodes_manager.sql"
       },
-      "trace": "#409 ; Guardian 7333223095 ; PR (brouillon)."
+      "trace": "#409 ; Guardian 7333223095 ; PR #472 (brouillon)."
     },
     "20261201180000": {
       "etat": "atomique_ou_procedure_speciale",
