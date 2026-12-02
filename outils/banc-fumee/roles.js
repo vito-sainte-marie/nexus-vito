@@ -63,7 +63,7 @@ const NOMS = { MANAGER: 'Manager Test', CREATEUR: 'Créateur Test', EMPLOYEE_A: 
 function evaluerPageModifiee(o) {
   const r = [];
   for (const g of o.globauxManquants || []) r.push({ code: 'PAGE_MODIFIEE_GLOBAL_ABSENT', detail: g + ' absent après chargement' });
-  for (const e of [...new Set(o.erreursJs || [])]) if (!(o.erreursTolerees || []).some(t => e.includes(t))) r.push({ code: 'PAGE_MODIFIEE_ERREUR_JS', detail: e });
+  for (const e of [...new Set(o.erreursJs || [])]) if (!(o.erreursTolerees || []).some(t => e.includes(String(t).replace(/^pageerror: /, '').replace(/ @ $/, '')))) r.push({ code: 'PAGE_MODIFIEE_ERREUR_JS', detail: e });
   for (const c of o.contenus || []) {
     if (!(c.taille > 0)) r.push({ code: 'PAGE_MODIFIEE_CONTENU_ABSENT', detail: c.selecteur + (c.taille < 0 || c.taille === undefined ? ' introuvable' : ' vide') + ' — ' + c.justification });
     if (c.absentPresent) r.push({ code: 'PAGE_MODIFIEE_CONTENU_ABSENT', detail: c.absent + ' encore présent (chargement non terminé) — ' + c.justification });
@@ -132,7 +132,7 @@ async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
       if (r.etat === 'PRISE_DE_POSTE_REQUISE') infos.push(role.libelle + ' / ' + p + ' : prise de poste requise (renvoi par nexusRequireAuth) — ni vert ni rouge pour les droits');
       for (const c of r.codes) ecarts.push({ page: p, code: c, detail: role.libelle + ' (URL finale ' + u.pathname + u.search + ')' + (c === 'ROLE_REQUETE_AVANT_RENVOI' ? ' ; requêtes propres : ' + r.propres.join(', ') : '') });
     }
-    for (const e of [...new Set(erreurs)]) if (!erreursTolerees.some(t => e.includes(t))) ecarts.push({ page: '(parcours)', code: 'ROLE_ERREUR_JS', detail: role.libelle + ' : ' + e });
+    for (const e of [...new Set(erreurs)]) if (!erreursTolerees.some(t => e.includes(String(t).replace(/^pageerror: /, '').replace(/ @ $/, '')))) ecarts.push({ page: '(parcours)', code: 'ROLE_ERREUR_JS', detail: role.libelle + ' : ' + e });
   } catch (e) {
     const fin = (await page.locator('body').innerText().catch(() => '') || '').split('\n').map(l => l.trim()).filter(Boolean).slice(9, 30).join(' / ').slice(0, 500);
     // Une requête vers la fonction connexion qui n'obtient aucune réponse (ECHEC, typiquement CORS : origine hors ORIGINES_AUTORISEES)
