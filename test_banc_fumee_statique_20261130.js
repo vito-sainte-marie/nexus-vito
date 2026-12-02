@@ -63,8 +63,8 @@ ok('sonde : 500 ou absence de réponse = inconclusive (les parcours sont joués)
 console.log(n + ' épreuves passées');
 (async () => {
   const orig = global.fetch; global.fetch = async (u, o) => (o && o.method === 'OPTIONS') ? { status: 403 } : { text: async () => 'window.X="https://abcdefgh.supabase.co"' };
-  try { const r = await jouer(null, 'https://x.nexus-test-ddf.pages.dev', { NEXUS_TEST_MANAGER_PIN: 'x' }); assert.strictEqual(r.ecarts.length, 0); assert.strictEqual(r.lignes.filter(l => l.includes('origine non autorisée') && l.includes(' : SAUTÉ')).length, 4); } finally { global.fetch = orig; }
-  console.log('  ok — sonde 403 : les 4 parcours sont SAUTÉ « origine non autorisée », aucun écart rouge');
+  try { const r = await jouer(null, 'https://x.nexus-test-ddf.pages.dev', { NEXUS_TEST_MANAGER_PIN: 'x' }); assert.strictEqual(r.ecarts.length, 0); assert.strictEqual(r.lignes.filter(l => l.includes('origine non autorisée') && l.includes(' : SAUTÉ')).length, 5); } finally { global.fetch = orig; }
+  console.log('  ok — sonde 403 : les 5 parcours sont SAUTÉ « origine non autorisée », aucun écart rouge');
   // Mutant « origine retirée » (option A, #409) : le serveur local est sur http://127.0.0.1:4173 ; si cette origine sort de
   // ORIGINES_AUTORISEES, la sonde rend 403 → 4 parcours SAUTÉS, aucun écart, donc le verdict du banc est VERT PARTIEL (ni vert, ni rouge).
   const orig2 = global.fetch; let origineSondee = null;
@@ -73,11 +73,11 @@ console.log(n + ' épreuves passées');
     const r = await jouer(null, 'http://127.0.0.1:4173', { NEXUS_TEST_MANAGER_PIN: 'x', NEXUS_TEST_CREATEUR_PIN: 'x', NEXUS_TEST_EMPLOYEE_A_PIN: 'x', NEXUS_TEST_EMPLOYEE_B_PIN: 'x' });
     assert.strictEqual(origineSondee, 'http://127.0.0.1:4173');
     assert.strictEqual(r.ecarts.length, 0);
-    const sautes = r.lignes.filter(l => l.includes(' : SAUTÉ')).length; assert.strictEqual(sautes, 4);
+    const sautes = r.lignes.filter(l => l.includes(' : SAUTÉ')).length; assert.strictEqual(sautes, 5);
     // même règle de verdict que banc-fumee.js : écarts → ROUGE ; sinon SAUTÉ → VERT PARTIEL ; sinon VERT
     const verdict = r.ecarts.length ? 'ROUGE' : (sautes ? 'VERT PARTIEL' : 'VERT'); assert.strictEqual(verdict, 'VERT PARTIEL');
   } finally { global.fetch = orig2; }
-  console.log('  ok — mutant « origine 127.0.0.1:4173 retirée » : VERT PARTIEL (4 parcours SAUTÉS, 0 écart)');
+  console.log('  ok — mutant « origine 127.0.0.1:4173 retirée » : VERT PARTIEL (5 parcours SAUTÉS, 0 écart)');
   const src = require('fs').readFileSync(require('path').join(__dirname, 'outils/banc-fumee/banc-fumee.js'), 'utf8');
   const yml = require('fs').readFileSync(require('path').join(__dirname, '.github/workflows/banc-fumee.yml'), 'utf8');
   assert.ok(/--port/.test(src) && /listen\(port \|\| 0/.test(src), 'banc-fumee.js : --port absent');

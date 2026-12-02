@@ -123,6 +123,16 @@
   ],
   "reponsesLocalesTolerees": [],
   "contenuAttendu": {
+    "NEXUS-Import-Remplacement-v1.html": [
+      {
+        "selecteur": "#synthese",
+        "justification": "synthèse des périodes (3 puces : périodes importées, à corriger, imports mensuels prêts) : NEXUS-Import-Remplacement-v1.html, rendre() ; remplie même quand la liste est vide (compteurs à 0)"
+      },
+      {
+        "selecteur": "#zone .bloc",
+        "justification": "bloc « 1. Périodes à retirer » (tableau ou message de recherche) : NEXUS-Import-Remplacement-v1.html, rendre() ; remplace le squelette de chargement"
+      }
+    ],
     "NEXUS-Carburants-Pilotage-v1.html": [
       {
         "selecteur": "#commandeCarburantZone",

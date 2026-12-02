@@ -3,13 +3,14 @@
 // secrets existants de la recette : NEXUS_TEST_<ROLE>_PIN. Les noms sont en clair dans le workflow.
 // Règle d'accès éprouvée : nexusRequireGestion (nexus-auth.js) — manager et gérant passent ; un employé est
 // renvoyé vers NEXUS-App-v1.html?garde=gestion ; le créateur passe là où l'écran prévoit { createur: true }.
-// Test n'a pas de compte gérant distinct : le rôle « gérant » n'est pas rejoué (on n'en crée pas).
+// Le rôle « gérant » (compte « Gérant Test », secret NEXUS_TEST_GERANT_PIN) est rejoué en lecture seule.
 // Sans PIN : SAUTÉ, jamais vert. Le PIN n'est jamais imprimé.
 'use strict';
 const { connecter } = require('../recette-navigateur-test.js');
 
 const GESTION = ['NEXUS-Paye-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Journal-v1.html'];
 const PAGES_COMMUNES = ['NEXUS-App-v1.html', 'NEXUS-Pointage-v1.html'];
+const PAGE_REMPLACEMENT = 'NEXUS-Import-Remplacement-v1.html'; // réservée au gérant (nexusRequireGestion) ; lecture seule : jamais de clic sur « Remplacer »
 const GARDE = /garde=gestion/;
 
 // Critère de renvoi d'une page interdite (guardian, #409, 7295816744). Fonction pure : elle juge des observations,
@@ -52,11 +53,12 @@ async function sonderOrigine(base) {
 const ROLES = [
   { cle: 'MANAGER', libelle: 'Manager Test (manager)', attendues: [...PAGES_COMMUNES, ...GESTION, 'NEXUS-Cockpit-v2.html'], interdites: [] },
   { cle: 'CREATEUR', libelle: 'Créateur Test (créateur)', attendues: [...PAGES_COMMUNES, 'NEXUS-Cockpit-v2.html'], interdites: [] },
-  { cle: 'EMPLOYEE_A', libelle: 'Employé Test A (caissier)', attendues: PAGES_COMMUNES, interdites: [...GESTION, 'NEXUS-Cockpit-v2.html'] },
-  { cle: 'EMPLOYEE_B', libelle: 'Employé Test B (pompiste)', attendues: PAGES_COMMUNES, interdites: [...GESTION, 'NEXUS-Cockpit-v2.html'] },
+  { cle: 'GERANT', libelle: 'Gérant Test (gérant)', attendues: [...PAGES_COMMUNES, ...GESTION, 'NEXUS-Import-v1.html'], toujours: [PAGE_REMPLACEMENT], interdites: [] },
+  { cle: 'EMPLOYEE_A', libelle: 'Employé Test A (caissier)', attendues: PAGES_COMMUNES, interdites: [...GESTION, 'NEXUS-Cockpit-v2.html', PAGE_REMPLACEMENT] },
+  { cle: 'EMPLOYEE_B', libelle: 'Employé Test B (pompiste)', attendues: PAGES_COMMUNES, interdites: [...GESTION, 'NEXUS-Cockpit-v2.html', PAGE_REMPLACEMENT] },
 ];
 
-const NOMS = { MANAGER: 'Manager Test', CREATEUR: 'Créateur Test', EMPLOYEE_A: 'Employé Test A', EMPLOYEE_B: 'Employé Test B' };
+const NOMS = { MANAGER: 'Manager Test', CREATEUR: 'Créateur Test', EMPLOYEE_A: 'Employé Test A', EMPLOYEE_B: 'Employé Test B', GERANT: 'Gérant Test' };
 
 // Jugement d'une page modifiée par la PR (guardian #409, 7298169483). Fonction pure : elle juge des observations, ce qui
 // permet de l'éprouver sans navigateur (test_banc_fumee_statique_20261130.js).
@@ -72,7 +74,7 @@ function evaluerPageModifiee(o) {
 }
 
 async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
-  const modifiees = role.cle === 'MANAGER' ? (opts.pagesModifiees || []).filter(p => !role.attendues.includes(p)) : [];
+  const modifiees = [...new Set([...((role.cle === 'MANAGER' || role.cle === 'GERANT') ? (opts.pagesModifiees || []) : []), ...(role.toujours || [])])].filter(p => !role.attendues.includes(p));
   const contenu = opts.contenuAttendu || {};
   const nom = env['NEXUS_TEST_' + role.cle + '_NOM'] || NOMS[role.cle];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
