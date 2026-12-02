@@ -1,0 +1,345 @@
+{
+ "commentaire": "Jeu partagé de l épreuve S2 : consommé par supabase/epreuves/produits_s2.sql (SQL) et test_produits_s2_parite_20261201.js (navigateur). Les valeurs attendues sont écrites à la main.",
+ "site": "s2-a",
+ "periode": "2026-10",
+ "periodeDebut": "2026-10-01",
+ "periodeFin": "2026-10-31",
+ "perimetre": [
+  "CAFE 250G"
+ ],
+ "tvaConfirmations": [
+  {
+   "article": "BIERE 33CL",
+   "taux_confirme": 20,
+   "confirme_le": "2026-10-01"
+  }
+ ],
+ "jeu": [
+  {
+   "article": "CAFE 250G",
+   "categorie": "Epicerie",
+   "quantite": 10,
+   "prix_achat": 2,
+   "prix_vente": 3.5,
+   "tva": 8.5,
+   "ca": 35,
+   "marge": 15
+  },
+  {
+   "article": "CAFE 250G",
+   "categorie": "Epicerie",
+   "quantite": 5,
+   "prix_achat": 2,
+   "prix_vente": 3.5,
+   "tva": 8.5,
+   "ca": 17.5,
+   "marge": 7.5
+  },
+  {
+   "article": "ACOMPTE",
+   "categorie": "Divers",
+   "quantite": 1,
+   "prix_achat": 0,
+   "prix_vente": 50,
+   "tva": 0,
+   "ca": 50,
+   "marge": 50
+  },
+  {
+   "article": "12/10/2026 - YAOURT PERIME",
+   "categorie": "Laitier",
+   "quantite": 2,
+   "prix_achat": 1,
+   "prix_vente": 1.5,
+   "tva": 5.5,
+   "ca": 3,
+   "marge": 1
+  },
+  {
+   "article": "BIERE 33CL",
+   "categorie": "Boissons",
+   "quantite": 4,
+   "prix_achat": 1,
+   "prix_vente": 2,
+   "tva": 20,
+   "ca": 8,
+   "marge": 4
+  },
+  {
+   "article": "LAIT",
+   "categorie": "Laitier",
+   "quantite": 3,
+   "prix_achat": 1,
+   "prix_vente": 1.5,
+   "tva": null,
+   "ca": 4.5,
+   "marge": 1.5
+  },
+  {
+   "article": "SODA",
+   "categorie": "Boissons",
+   "quantite": 6,
+   "prix_achat": 0.5,
+   "prix_vente": 1.5,
+   "tva": 8.5,
+   "ca": 9,
+   "marge": 6
+  },
+  {
+   "article": "PAIN",
+   "categorie": "Epicerie",
+   "quantite": 8,
+   "prix_achat": 0.3,
+   "prix_vente": 1,
+   "tva": 0,
+   "ca": 8,
+   "marge": 5.6
+  },
+  {
+   "article": "PRIX A 1 EURO",
+   "categorie": "Divers",
+   "quantite": 3,
+   "prix_achat": 0.5,
+   "prix_vente": 1,
+   "tva": 8.5,
+   "ca": 3,
+   "marge": 1.5
+  },
+  {
+   "article": "JOURNAL",
+   "categorie": "Presse",
+   "quantite": 5,
+   "prix_achat": null,
+   "prix_vente": 2,
+   "tva": 2.1,
+   "ca": 10,
+   "marge": 0
+  },
+  {
+   "article": "PACK 6X1L5 EAU",
+   "categorie": "Boissons",
+   "quantite": 2,
+   "prix_achat": 3,
+   "prix_vente": 5,
+   "tva": 8.5,
+   "ca": 10,
+   "marge": 4
+  },
+  {
+   "article": "MIXTE",
+   "categorie": "Divers",
+   "quantite": 2,
+   "prix_achat": 1,
+   "prix_vente": 2,
+   "tva": 8.5,
+   "ca": 4,
+   "marge": 2
+  },
+  {
+   "article": "MIXTE",
+   "categorie": "Divers",
+   "quantite": 3,
+   "prix_achat": null,
+   "prix_vente": 2,
+   "tva": 8.5,
+   "ca": 6,
+   "marge": 0
+  }
+ ],
+ "natures": [
+  {
+   "article": "CAFE 250G",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 8.5
+  },
+  {
+   "article": "ACOMPTE",
+   "nature": "operation_caisse",
+   "etat_tva": null,
+   "taux": null
+  },
+  {
+   "article": "12/10/2026 - YAOURT PERIME",
+   "nature": "demarque_perime_casse",
+   "etat_tva": null,
+   "taux": null
+  },
+  {
+   "article": "BIERE 33CL",
+   "nature": "produit_commercial",
+   "etat_tva": "confirmee",
+   "taux": 20
+  },
+  {
+   "article": "LAIT",
+   "nature": "produit_commercial",
+   "etat_tva": "incoherente",
+   "taux": null
+  },
+  {
+   "article": "SODA",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 8.5
+  },
+  {
+   "article": "PAIN",
+   "nature": "produit_commercial",
+   "etat_tva": "incoherente",
+   "taux": null
+  },
+  {
+   "article": "PRIX A 1 EURO",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 8.5
+  },
+  {
+   "article": "JOURNAL",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 2.1
+  },
+  {
+   "article": "PACK 6X1L5 EAU",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 8.5
+  },
+  {
+   "article": "MIXTE",
+   "nature": "produit_commercial",
+   "etat_tva": "importee",
+   "taux": 8.5
+  }
+ ],
+ "attendus": [
+  {
+   "article": "CAFE 250G",
+   "indicateur": "quantite_vendue",
+   "valeur": 15,
+   "etat": "mesure",
+   "unite": "unités"
+  },
+  {
+   "article": "CAFE 250G",
+   "indicateur": "ca_ht",
+   "valeur": 52.5,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "CAFE 250G",
+   "indicateur": "cout_pmp",
+   "valeur": 30,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "CAFE 250G",
+   "indicateur": "marge_estimee_pmp",
+   "valeur": 22.5,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "CAFE 250G",
+   "indicateur": "tva_taux",
+   "valeur": 8.5,
+   "etat": "mesure",
+   "unite": "%:importee"
+  },
+  {
+   "article": "BIERE 33CL",
+   "indicateur": "tva_taux",
+   "valeur": 20,
+   "etat": "mesure",
+   "unite": "%:confirmee"
+  },
+  {
+   "article": "LAIT",
+   "indicateur": "tva_taux",
+   "valeur": null,
+   "etat": "non_mesure",
+   "unite": "%:incoherente"
+  },
+  {
+   "article": "PAIN",
+   "indicateur": "tva_taux",
+   "valeur": null,
+   "etat": "non_mesure",
+   "unite": "%:incoherente"
+  },
+  {
+   "article": "PAIN",
+   "indicateur": "cout_pmp",
+   "valeur": 2.4,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "SODA",
+   "indicateur": "marge_estimee_pmp",
+   "valeur": 6,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "PRIX A 1 EURO",
+   "indicateur": "ca_ht",
+   "valeur": 3,
+   "etat": "mesure",
+   "unite": "€"
+  },
+  {
+   "article": "JOURNAL",
+   "indicateur": "cout_pmp",
+   "valeur": null,
+   "etat": "non_mesure",
+   "unite": "€"
+  },
+  {
+   "article": "JOURNAL",
+   "indicateur": "tva_taux",
+   "valeur": 2.1,
+   "etat": "mesure",
+   "unite": "%:importee"
+  },
+  {
+   "article": "MIXTE",
+   "indicateur": "quantite_vendue",
+   "valeur": 5,
+   "etat": "mesure",
+   "unite": "unités"
+  },
+  {
+   "article": "MIXTE",
+   "indicateur": "cout_pmp",
+   "valeur": 2,
+   "etat": "partiel",
+   "unite": "€"
+  },
+  {
+   "article": "PACK 6X1L5 EAU",
+   "indicateur": "quantite_vendue",
+   "valeur": 2,
+   "etat": "mesure",
+   "unite": "unités"
+  },
+  {
+   "article": "FANTOME",
+   "indicateur": "quantite_vendue",
+   "valeur": null,
+   "etat": "non_mesure",
+   "unite": "unités"
+  },
+  {
+   "article": "FANTOME",
+   "indicateur": "tva_taux",
+   "valeur": null,
+   "etat": "non_mesure",
+   "unite": "%"
+  }
+ ]
+}

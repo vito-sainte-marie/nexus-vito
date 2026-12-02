@@ -1,0 +1,122 @@
+# Banc de fumée NEXUS (30/11/2026) — LECTURE SEULE. Il ne déploie rien, n'écrit rien dans le dépôt,
+# ne touche pas Production. Jeton : lecture du dépôt seulement.
+#
+# Volet 1 (toujours) : construit l'arbre du commit testé, le sert en local et le fait visiter par
+#   Chromium (Playwright) : chargement, globaux Nexus*, erreurs JS contre outils/banc-fumee/reference.json,
+#   requêtes critiques locales, liens, nexus-build.js = commit testé, et contrôles statiques (#448, #410).
+# Volet 2 (toujours) : mêmes visites sur l'aperçu Cloudflare du commit. Aucune URL écrite en dur : le banc lit l'adresse de
+#   l'aperçu et l'alias de branche dans le check « Cloudflare Pages » (le domaine du projet n'est qu'un motif). Le préfixe de l'URL est l'identifiant de
+#   déploiement Cloudflare, PAS le SHA : on le lit dans le check « Cloudflare Pages » du commit (checks: read).
+#   Le banc ATTEND (10 min au plus) ce check, puis que nexus-build.js de l'aperçu porte le SHA testé.
+#   Au-delà : ROUGE « aperçu indisponible », jamais SAUTÉ.
+# Parcours par rôle (volet 1) : Manager Test, Créateur Test, Employé Test A et B, joués depuis l'arbre construit servi sur
+#   http://127.0.0.1:4173 contre la connexion de Test, avec les secrets EXISTANTS NEXUS_TEST_*_PIN de la recette. Ils prouvent
+#   le CODE du commit ; le volet 2 prouve que l'aperçu sert CE commit. Si l'origine http://127.0.0.1:4173 n'est pas dans
+#   ORIGINES_AUTORISEES (Test), la sonde rend 403 : parcours SAUTÉS, VERT PARTIEL (jamais vert, jamais rouge pour des droits).
+#   Sans PIN : « SAUTÉ ». Pas de compte gérant distinct sur Test.
+# Échec : captures et journal console déposés en artefact. Une seule reprise par page, puis rouge.
+name: Banc de fumee
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  banc-fumee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Construire l'arbre testé dans un dossier isolé
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Clé PUBLIQUE (publishable) de Test : celle que la page envoie déjà au navigateur. Sans elle, l'arbre local
+          # porte une clé factice et la connexion de Test refuserait les parcours. Aucun secret.
+          NEXUS_SUPABASE_ANON_KEY: sb_publishable_aoD7q3ZKaedvpSHAZETLDQ_uRIjMOlU
+        run: bash outils/build-isole.sh "$RUNNER_TEMP/arbre"
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.48.2
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Épreuves du banc (statique, mutants)
+        run: node test_banc_fumee_statique_20261130.js
+      - name: Rejouer #448 et #410 (le banc doit rougir)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node test_banc_fumee_rejeu_incidents_20261130.js --dir "$RUNNER_TEMP/arbre"
+      - name: Banc sur l'arbre construit
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          NEXUS_TEST_MANAGER_NOM: Manager Test
+          NEXUS_TEST_CREATEUR_NOM: Créateur Test
+          NEXUS_TEST_EMPLOYEE_A_NOM: Employé Test A
+          NEXUS_TEST_EMPLOYEE_B_NOM: Employé Test B
+          NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
+          NEXUS_TEST_CREATEUR_PIN: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
+          NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
+          NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Règle générale (guardian #409, 7298169483) : le parcours Manager visite aussi chaque page HTML modifiée par la PR.
+          MODIF=""
+          if [ -n "$BASE_REF" ]; then MODIF="$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.html' | grep -v / | paste -sd, - || true)"; fi
+          echo "Pages HTML modifiées par la PR : ${MODIF:-aucune (hors pull_request)}"
+          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --port 4173 --pages-modifiees "$MODIF" --sha "${{ github.event.pull_request.head.sha || github.sha }}" --sortie "$RUNNER_TEMP/artefacts"
+      - name: Banc sur l'aperçu Cloudflare du commit
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pret=0; APERCU=""
+          echo "Attente de l'aperçu Cloudflare du commit ${SHA:0:8} (10 min au plus)…"
+          for i in $(seq 1 60); do
+            if [ -z "$APERCU" ]; then
+              texte="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq '.check_runs[] | select(.name=="Cloudflare Pages") | .output.summary' 2>/dev/null || true)"
+              APERCU="$(printf '%s' "$texte" | grep -oE 'https://[0-9a-f]{8}\.nexus-test-ddf\.pages\.dev' | head -1 || true)"
+            fi
+            if [ -n "$APERCU" ]; then
+              corps="$(curl -fsS --max-time 10 "$APERCU/nexus-build.js" 2>/dev/null || true)"
+              if [ -n "$corps" ] && printf '%s' "$corps" | grep -q "$SHA"; then pret=1; break; fi
+            fi
+            sleep 10
+          done
+          if [ "$pret" != 1 ]; then
+            echo "ROUGE aperçu indisponible : ${APERCU:-aucune URL publiée par le check Cloudflare Pages} ne répond pas ou ne porte pas le SHA $SHA après 10 min. Ce n'est ni un vert ni un contrôle sauté."
+            exit 1
+          fi
+          # L'alias de branche doit servir CE commit, sinon on testerait un autre code.
+          # Alias de branche : lu dans le check Cloudflare (Cloudflare le tronque, on ne le recompose pas). La connexion
+          # n'est plus utilisé pour les parcours (joués au volet 1) : il ne sert qu'à vérifier que l'aperçu sert le commit.
+          ALIAS_CONNEXION="$(printf '%s' "$texte" | grep -oE 'https://[a-z0-9-]+\.nexus-test-ddf\.pages\.dev' | grep -v "$APERCU" | head -1 || true)"
+          echo "Alias de branche lu dans le check : ${ALIAS_CONNEXION:-aucun}"
+          if [ -z "$ALIAS_CONNEXION" ]; then echo "ROUGE aucun alias de branche publié par le check Cloudflare Pages."; exit 1; fi
+          alias_ok=0
+          for i in $(seq 1 30); do
+            corps="$(curl -fsS --max-time 10 "$ALIAS_CONNEXION/nexus-build.js" 2>/dev/null || true)"
+            if [ -n "$corps" ] && printf '%s' "$corps" | grep -q "$SHA"; then alias_ok=1; break; fi
+            sleep 10
+          done
+          if [ "$alias_ok" != 1 ]; then
+            echo "ROUGE alias de branche $ALIAS_CONNEXION ne porte pas le SHA $SHA après 5 min. Ce n'est ni un vert ni un contrôle sauté."
+            exit 1
+          fi
+          node outils/banc-fumee/banc-fumee.js --dir "$RUNNER_TEMP/arbre" --base "$ALIAS_CONNEXION" --sans-parcours --sha "$SHA" --sortie "$RUNNER_TEMP/artefacts-apercu"
+      - name: Déposer captures et journal console
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: banc-fumee-artefacts
+          path: |
+            ${{ runner.temp }}/artefacts
+            ${{ runner.temp }}/artefacts-apercu
+          if-no-files-found: ignore
