@@ -35,6 +35,10 @@ Aucun menu ne pointe vers `NEXUS-Tempo-v1.html`. Il apparaît dans `nexus-auth.j
 
 `outils/recette-navigateur-test.js` (fonction `prendreLePoste`, ligne 571) vise `.role-card`. Les cartes de rôle de la prise de poste sont `button.pdp-carte[data-role]`. Constat : sélecteur périmé, la recette navigateur ne peut pas choisir de rôle par cette voie. Classement proposé : **U3** (outil de recette, aucun effet utilisateur). Non corrigé ici : hors du périmètre de cette fiche, à traiter dans un lot séparé si Guardian l'arbitre ainsi.
 
+## Calcul de la marge Boutique dans Tempo v2 : provisoire (U2)
+
+Tempo v2 recalcule la marge Boutique côté page, hors du socle des résultats. C'est accepté comme correctif, car S2 ne couvre aujourd'hui qu'un article et ne peut pas encore servir la carte. Ce calcul est **provisoire** : quand S2 couvrira toute la boutique, la carte devra lire le résultat officiel (`resultats_lire_courant`) et ce calcul sera retiré. Classement : **U2**, à rattacher à la suite du Brief v4 (décision de Guardian, relecture de #471).
+
 ## Règle de sortie
 
 Quand un défaut est corrigé, retirer son entrée de `reference.json` : le banc signale déjà les références périmées.
