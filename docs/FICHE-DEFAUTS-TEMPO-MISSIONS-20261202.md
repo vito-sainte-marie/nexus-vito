@@ -2,14 +2,14 @@
 
 Défauts existants, constatés par le banc de fumée pendant #466 et déclarés tolérés dans `outils/banc-fumee/reference.json`. Hors périmètre de #466. Lot à part. Aucun code dans cette fiche.
 
-Les urgences U0 à U3 sont **proposées** (grille du réconciliateur appliquée de mémoire, à confirmer par Guardian). Les effets viennent de la lecture du code, **pas** d'une observation navigateur : à confirmer sur Test.
+Urgences arbitrées par Guardian (défauts 1 et 2 : U3 ; défaut 3 : U2 provisoire, voir ci-dessous). Les effets 3 à 7 ont été **observés sur Test par le banc** (PR brouillon #470, Manager et Gérant de Test, 02/12/2026). Les effets 1 et 2 (Tempo v1) restent lus dans le code : page hors menu, U3, aucun correctif.
 
 | # | Page | Défaut | Effet pour l'utilisateur (lecture du code) | Urgence proposée |
 |---|------|--------|------------------------------------------|------------------|
 | 1 | Tempo v1 | `Cannot set properties of null (setting 'value')` | Les champs de comparaison `compDebutA/FinA/DebutB/FinB` (ligne 587 à 590) sont écrits sans que l'élément existe. Dégradé : la comparaison de périodes ne se préremplit pas. Le reste de la page est à vérifier. | U3 |
 | 2 | Tempo v1 | `fuseauStation is not defined` | `fuseauStation` est déclaré en portée locale (ligne 336) et relu hors de cette portée (ligne 821) : le calcul des prochains ponts échoue. Dégradé : bloc « ponts ». | U3 |
-| 3 | Tempo v2 | `SITE_ACTUEL is not defined` | Utilisé ligne 830 pour charger les natures de produits sans être défini dans la page. Dégradé : bloc des natures. | U2 |
-| 4 à 7 | Missions | `NexusConseiller`, `NexusEtatsConseiller`, `NexusPeriodes`, `NexusPointageRegles` absents | Voir la section Missions : aucun effet utilisateur, c'est le banc qui est renvoyé avant le chargement. | banc seul |
+| 3 | Tempo v2 | `SITE_ACTUEL is not defined` | **Observé** (Manager de Test) : erreur de page levée, `NexusProduitsMesure` présent, `SITE_ACTUEL` absent. La carte Boutique affiche l'état vide honnête « NON QUALIFIÉ · Donnée en cours de branchement · Tendance non déterminée » : pas de chiffre faux, mais la marge Boutique par nature n'est jamais calculée. Correctif : PR #471 (brouillon). | U2 (à Guardian : vide, pas faux, donc pas U1) |
+| 4 à 7 | Missions | `NexusConseiller`, `NexusEtatsConseiller`, `NexusPeriodes`, `NexusPointageRegles` absents | **Confirmé** : sans service du jour, renvoi vers Prise-De-Poste (0 erreur console) ; avec un service du jour, les 9 globaux attendus sont présents et la page se charge sans erreur. Aucun effet utilisateur. | banc seul |
 
 ## Tempo v1 : atteignable seulement par URL
 
@@ -19,7 +19,16 @@ Aucun menu ne pointe vers `NEXUS-Tempo-v1.html`. Il apparaît dans `nexus-auth.j
 
 `NEXUS-Missions-v1.html` (vers la ligne 2521) : sans service courant (`nexusServiceCourant`), la page renvoie vers `NEXUS-Prise-De-Poste-v1.html` avant de charger la suite. Ce renvoi est une règle de conception (la coche est rattachée à la prise de poste), pas un défaut. Le correctif porte donc sur le banc, pas sur la page : créer un service du jour pour le Manager de Test dans le jeu de Test, ou exclure la vérification des globaux après renvoi.
 
-**Non fait :** l'essai sur Test, Manager avec puis sans service du jour, que Guardian demande pour trancher. La conclusion ci-dessus repose sur la lecture du code seule.
+**Essai fait sur Test (PR #470, brouillon, exécuté en CI)** :
+- (a) Manager de Test sans service du jour : page finale `NEXUS-Prise-De-Poste-v1.html`, 0 erreur console. *Limite* : la liste des requêtes de données est cumulative et inclut celles de Prise-De-Poste après le renvoi ; l'absence d'appel de données propre à Missions n'est donc pas prouvée strictement par cet essai.
+- (b) Prise de poste Manager (carte `manager`) puis Missions : page chargée, 9 globaux présents sur 9 (dont les 4 absents en (a)), 0 erreur console.
+- Le service créé pour l'essai a été supprimé de Test après coup.
+- Constat annexe : `outils/recette-navigateur-test.js` (`prendreLePoste`) vise le sélecteur `.role-card`, périmé ; les cartes sont `button.pdp-carte[data-role]`. À traiter à part.
+
+## Menu et Tempo v2 observés
+
+- Menu Manager et Gérant (`NEXUS-App-v1.html`, 50 liens `.html`) : aucun lien vers `NEXUS-Tempo-v1.html`. Le DOM rendu mentionne Tempo v1 (script de remappage des raccourcis, ligne 2095), sans lien de navigation.
+- Tempo v2 en Manager : voir défaut 3.
 
 ## Règle de sortie
 
