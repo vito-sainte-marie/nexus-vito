@@ -258,5 +258,7 @@ jobs:
           NEXUS_TEST_CREATEUR_PIN: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
           NEXUS_TEST_EMPLOYEE_A_NOM: Employé Test A
           NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
+          NEXUS_TEST_GERANT_NOM: Gérant Test
+          NEXUS_TEST_GERANT_PIN: ${{ secrets.NEXUS_TEST_GERANT_PIN }}
           NEXUS_COMMIT_ATTENDU: ${{ github.sha }}
         run: node outils/recette-navigateur-test.js

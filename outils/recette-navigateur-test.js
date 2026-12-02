@@ -71,6 +71,15 @@ const SECRETS_REQUIS = ['NEXUS_TEST_URL', 'NEXUS_TEST_MANAGER_NOM', 'NEXUS_TEST_
 // reste (ENV-003).
 const SECRETS_EMPLOYE = ['NEXUS_TEST_EMPLOYEE_A_NOM', 'NEXUS_TEST_EMPLOYEE_A_PIN'];
 
+// Parcours « Gérant » (décision du gérant, Guardian #409 7329221546). Comme le
+// parcours employé, il reste HORS de SECRETS_REQUIS : tant que le gérant n'a pas
+// choisi son code (NEXUS_TEST_GERANT_PIN), le parcours est SAUTÉ proprement et
+// dit pourquoi, sans rougir la recette ni effacer les preuves acquises.
+const SECRETS_GERANT = ['NEXUS_TEST_GERANT_NOM', 'NEXUS_TEST_GERANT_PIN'];
+// Pages visitées en lecture seule : aucun bouton n'est cliqué, la recette ne
+// remplace jamais une période.
+const PAGES_GERANT = ['NEXUS-Import-v1.html', 'NEXUS-Import-Remplacement-v1.html'];
+
 // ── Séparation des identités de recette (11/09/2026) ────────────────────────
 //
 // LE DÉFAUT, démontré ce jour-là : cette recette et un parcours humain ont
@@ -635,6 +644,40 @@ function verifierEmploye(premiere, seconde) {
   return echecs;
 }
 
+// Parcours Gérant : connexion puis visite en lecture seule des pages d'import.
+// Une page absente du candidat servi (404) est « non servie », pas « cassée » :
+// l'écran de remplacement vit sur une autre branche tant qu'elle n'est pas
+// intégrée. Une page servie qui renvoie à la connexion échoue : ce serait le
+// droit gérant refusé au gérant.
+async function observerGerant(navigateur, base, nom, pin) {
+  const page = await navigateur.newPage({ viewport: { width: 420, height: 900 } });
+  try {
+    await connecter(page, base, nom, pin);
+    const pages = [];
+    for (const f of PAGES_GERANT) {
+      const rep = await page.goto(new URL(f, base).href, { waitUntil: 'domcontentloaded' });
+      const statut = rep ? rep.status() : 0;
+      if (statut === 404) { pages.push({ page: f, etat: 'non_servie' }); continue; }
+      await page.waitForTimeout(1500);
+      const renvoye = /NEXUS-Login/i.test(page.url());
+      const corps = ((await page.locator('body').innerText().catch(() => '')) || '').trim();
+      pages.push({ page: f, etat: renvoye ? 'renvoyee_a_la_connexion' : 'ouverte', statut, vide: corps.length < 20 });
+    }
+    return { pages };
+  } finally {
+    await page.close();
+  }
+}
+
+function verifierGerant(g) {
+  const echecs = [];
+  for (const p of (g && g.pages) || []) {
+    if (p.etat === 'renvoyee_a_la_connexion') echecs.push(`Gérant : ${p.page} renvoie à la connexion (droit gérant refusé).`);
+    if (p.etat === 'ouverte' && p.vide) echecs.push(`Gérant : ${p.page} s'ouvre sans contenu.`);
+  }
+  return echecs;
+}
+
 async function observerEmploye(navigateur, base, nom, pin) {
   const page = await navigateur.newPage({ viewport: { width: 420, height: 900 } });
   try {
@@ -1098,16 +1141,34 @@ async function executer(env = process.env) {
       }
     }
 
-    const indisponibilites = [carburantsNonAttribuable, createurIndisponible, employeIndisponible].filter(Boolean);
-    return { executee: true, bloquant: (echecs.length + echecsLive.length + echecsEmploye.length) > 0,
-      vu, echecs: echecs.concat(echecsLive, echecsEmploye), semisFait, indisponibilites,
-      live: liveAbstenu ? null : { createur, manager }, liveAbstenu, employe };
+    // Parcours Gérant — optionnel, sauté tant que le secret n'existe pas.
+    let gerant = null, echecsGerant = [], gerantIndisponible = null;
+    const manquantsGerant = SECRETS_GERANT.filter(n => !env[n] || !String(env[n]).trim());
+    if (manquantsGerant.length) {
+      gerantIndisponible = `Parcours Gérant SAUTÉ — absents du runner : ${manquantsGerant.join(', ')}. `
+        + 'L’écran Import côté gérant n’est donc pas éprouvé ; ce n’est pas un échec.';
+    } else {
+      try {
+        gerant = await observerGerant(navigateur, base, env.NEXUS_TEST_GERANT_NOM, env.NEXUS_TEST_GERANT_PIN);
+        echecsGerant = verifierGerant(gerant);
+        const ns = gerant.pages.filter(p => p.etat === 'non_servie').map(p => p.page);
+        if (ns.length) gerantIndisponible = `Gérant : page(s) non servie(s) par ce candidat : ${ns.join(', ')}.`;
+      } catch (e) {
+        gerantIndisponible = `Compte « ${env.NEXUS_TEST_GERANT_NOM} » non exploitable : ${e.message.split('\n')[0]} `
+          + 'LA PREUVE DU PARCOURS GÉRANT RESTE NON SATISFAITE.';
+      }
+    }
+
+    const indisponibilites = [carburantsNonAttribuable, createurIndisponible, employeIndisponible, gerantIndisponible].filter(Boolean);
+    return { executee: true, bloquant: (echecs.length + echecsLive.length + echecsEmploye.length + echecsGerant.length) > 0,
+      vu, echecs: echecs.concat(echecsLive, echecsEmploye, echecsGerant), semisFait, indisponibilites,
+      live: liveAbstenu ? null : { createur, manager }, liveAbstenu, employe, gerant };
   } finally {
     await navigateur.close();
   }
 }
 
-module.exports = { connecter, refusIdentitePartagee, memeIdentite, IDENTITE_HUMAINE_RESERVEE, SECRETS_REQUIS, SECRETS_EMPLOYE, secretsManquants, verifierEmploye, verifierInvitation, indisponibiliteInvitation, resumeInvitation, verifier, verifierLive, jugerCarburants, semisEffectue, extraireCommitServi, pointageDesactive, ATTENDU, executer, releverTemoinAbsence, exigerEcranServi, liveHorsLot, MOTIF_LIVE_HORS_LOT };
+module.exports = { connecter, refusIdentitePartagee, memeIdentite, IDENTITE_HUMAINE_RESERVEE, SECRETS_REQUIS, SECRETS_EMPLOYE, SECRETS_GERANT, PAGES_GERANT, verifierGerant, secretsManquants, verifierEmploye, verifierInvitation, indisponibiliteInvitation, resumeInvitation, verifier, verifierLive, jugerCarburants, semisEffectue, extraireCommitServi, pointageDesactive, ATTENDU, executer, releverTemoinAbsence, exigerEcranServi, liveHorsLot, MOTIF_LIVE_HORS_LOT };
 
 if (require.main === module) {
   executer().then(r => {

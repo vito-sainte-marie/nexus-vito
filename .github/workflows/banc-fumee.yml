@@ -64,6 +64,8 @@ jobs:
           NEXUS_TEST_CREATEUR_PIN: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
           NEXUS_TEST_EMPLOYEE_A_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
           NEXUS_TEST_EMPLOYEE_B_PIN: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
+          NEXUS_TEST_GERANT_NOM: Gérant Test
+          NEXUS_TEST_GERANT_PIN: ${{ secrets.NEXUS_TEST_GERANT_PIN }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           # Règle générale (guardian #409, 7298169483) : le parcours Manager visite aussi chaque page HTML modifiée par la PR.
