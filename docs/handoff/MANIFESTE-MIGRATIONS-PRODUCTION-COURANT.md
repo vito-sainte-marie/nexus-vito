@@ -840,3 +840,31 @@ Politique INSERT additive sur `storage.objects`, appliquée sur `nexus-test` sou
 1. `20261017130000_releves_piste_debut_q1_et_ecart_nuit` — **EXCLUE — Test/CI**
 
 Ajoute le moment `debut_q1` à la contrainte de `carburant_index_releves` et quatre colonnes nullables à `carburant_index_valeurs` (référence affichée, mode de confirmation, écart de nuit, anomalie de nuit). Aucun grant, aucune politique et aucune fonction ne sont modifiés : aucune surface de sécurité nouvelle. Appliquée sur `nexus-test` seulement, selon les arbitrages « Moments des relevés piste » et « Tolérance de nuit » du lot `FAST-TRACK-POMPISTE-RELEVES-PISTE-20261016`. Non proposée à une promotion Production : aucune écriture Production, aucune fusion.
+
+## Addendum du 02/12/2026 — six migrations appliquées en Production par Guardian (S1, S2, S2.1, connexion créateur, remplacement de périodes)
+
+### INCLUSES — appliquées en Production (6 migrations)
+
+Chaque migration a été appliquée par Guardian, telle quelle, sur un GO du gérant donné en conversation, relayé sur #409. **La version enregistrée dans le registre Production diffère du nom de fichier du dépôt** : elle est posée à l'application par l'outil. Les deux valeurs désignent le même contenu. Écart constaté, non corrigé.
+
+| # | Fichier du dépôt (`supabase/migrations/`) | Version enregistrée en Production | PR | Relais Guardian sur #409 |
+|---|---|---|---|---|
+| 1 | `20261130110000_socle_resultats_s1.sql` | `20261201102846` `socle_resultats_s1` | #449 | 7308258574 (GO du 01/12, 06:26) |
+| 2 | `20261201100000_produits_s2.sql` | `20261201131804` `produits_s2` | #464 | 7312423822 (GO du 01/12, 09:15) |
+| 3 | `20261201150000_produits_s2_1_couverture.sql` | `20261201214508` `produits_s2_1_couverture` | #465 | 7326768005 (GO du 01/12, 17:43) |
+| 4 | `20261201180000_connexion_createur_pose_code_gerant.sql` | `20261202023600` `connexion_createur_pose_code_gerant` | #468 | 7332988037 (GO du 01/12, 22:34), compte rendu 7333022917 |
+| 5 | `20261202090000_import_remplacer_periodes.sql` | `20261202023650` `import_remplacer_periodes` | #466 | 7332988037, compte rendu 7333022917 |
+| 6 | `20261202120000_import_remplacer_periodes_manager.sql` | `20261202120759` `import_remplacer_periodes_manager` | #472 | 7344965509 (GO du 02/12, 08:05) |
+
+Les migrations 4 et 5 ont été appliquées dans cet ordre. La migration 6 remplace la fonction et la policy de la migration 5.
+
+### Empreintes relevées par Guardian (Production comparée à Test)
+
+- Migration 1 : empreinte des 14 fonctions identique à Test (`0a0be2ea…`). Aucun job `resultats-recuperer` planifié.
+- Migration 3 : `produits_chevauchements` 177c6cd4, `produits_jours_couverts` ba4b8086, `produits_mesurer` b52a89ff, `produits_traiter` 351372a1, identiques à Test.
+- Migrations 4 et 5 : `nexus_connexion.auteur_autorise` f83f6ed5 (avant : 018db4a0), `nexus_connexion.reinitialiser_code` ebe69d63, `public.import_remplacer_periodes` a32d8d65, identiques à Test.
+- Migration 6 : policy `import_remplacements_lecture_gestion`, md5(`pg_policies.qual`) = `9af44f942e827d9df466c16cc1d88890`, comme sur Test. Fonction `import_remplacer_periodes`, md5(`pg_get_functiondef`) = `1058e20c801ebf39b8623f80b365611e` en Production, contre `93a511dc…` sur Test. Le seul écart tient à cinq lignes de commentaire, présentes en Production comme dans le fichier du dépôt et absentes sur Test. Une fois ces lignes retirées, les deux bases donnent `93a511dc…`.
+
+### Ce que cet addendum ne fait pas
+
+Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409 aux dates et identifiants indiqués. Je n'ai relu aucune de ces valeurs en Production.
