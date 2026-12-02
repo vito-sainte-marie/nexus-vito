@@ -105,6 +105,6 @@ Complément Guardian 7314227540 : le remplacement accepte M périodes retirées 
 - La fonction calcule l'union des jours retirés moins l'union des mois importés. S'il reste des jours perdus, l'aperçu les affiche (nombre et plages) et la confirmation est refusée tant que la case « Je retire ces jours sans les remplacer » n'est pas cochée.
 - Refus : lot hors mois civil complet, deux lots qui se recoupent, lot qui recoupe une période conservée, station différente de celle de l'auteur, rôle autre que gérant ou manager (employé, créateur seul).
 - Aucun recalcul des lots S2 : ils sont listés dans l'aperçu.
-- Épreuve Test : `supabase/epreuves/import_remplacer_periodes.sql`, 30 contrôles, 0 échec.
+- Épreuve Test : `supabase/epreuves/import_remplacer_periodes.sql`, 39 contrôles, 0 échec.
 - Écran : `NEXUS-Import-Remplacement-v1.html`, sous Import, lien « Remplacer des périodes » depuis `NEXUS-Import-v1.html`. Libellé et emplacement à confirmer par le gérant via Guardian.
 - Hors lot : la correction à la lecture des deux lecteurs additifs (Rapport Direction, analyse de stock) et du lecteur partiel (Risques), à inscrire au portefeuille.
