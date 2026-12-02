@@ -84,16 +84,19 @@ async function prendreLePoste(page, base) {
   const vue = async () => ({ url: new URL(page.url()).pathname, texte: (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500) });
   try {
     await page.goto(base + '/NEXUS-Prise-De-Poste-v1.html', { waitUntil: 'domcontentloaded' });
-    etape = 'cartes de rôle'; const cartes = page.locator('.role-card');
+    etape = 'cartes de rôle'; const cartes = page.locator('.pdp-carte[data-role]:not([aria-disabled="true"])');
     await cartes.first().waitFor({ timeout: 30000 });
-    const role = await cartes.first().getAttribute('data-role'); await cartes.first().click();
-    etape = '#btnVoirMissions'; await page.locator('#btnVoirMissions').click({ timeout: 30000 });
-    etape = '#btnConfirmer'; const conf = page.locator('#btnConfirmer'); await conf.waitFor({ timeout: 30000 }); await conf.click();
-    etape = 'confirmation'; const chg = page.locator('#btnConfirmerChangement'), fin = page.locator('#titre').filter({ hasText: /Prise de poste confirmée/i });
-    await Promise.race([chg.waitFor({ timeout: 30000 }).catch(() => {}), fin.waitFor({ timeout: 30000 }).catch(() => {})]);
-    if (await chg.isVisible().catch(() => false)) await chg.click();
-    await fin.waitFor({ timeout: 30000 });
-    return { atteint: 'confirme', role, alertes };
+    const manager = page.locator('.pdp-carte[data-role="manager"]');
+    const cible = (await manager.count()) ? manager.first() : cartes.first();
+    const role = await cible.getAttribute('data-role');
+    etape = 'clic carte ' + role; await cible.click();
+    etape = 'confirmation';
+    const chg = page.locator('#btnConfirmerChangement');
+    await Promise.race([chg.waitFor({ timeout: 20000 }).catch(() => {}), page.waitForURL(u => !/Prise-De-Poste/i.test(u.pathname), { timeout: 20000 }).catch(() => {})]);
+    if (await chg.isVisible().catch(() => false)) { etape = 'changement de quart'; await chg.click(); await page.waitForURL(u => !/Prise-De-Poste/i.test(u.pathname), { timeout: 20000 }).catch(() => {}); }
+    etape = 'fin'; await page.waitForTimeout(1500);
+    const fin = await vue();
+    return { atteint: /Prise-De-Poste/i.test(fin.url) ? 'bloque' : 'confirme', role, alertes, vue: fin, etape };
   } catch (e) { return { atteint: 'bloque', etape, alertes, vue: await vue() }; }
 }
 
