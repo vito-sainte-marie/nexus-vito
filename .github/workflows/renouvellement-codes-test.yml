@@ -1,4 +1,4 @@
-# Renouvellement des codes des 4 comptes de TEST (Manager, Créateur, Employé A et B) — 30/11/2026.
+# Renouvellement des codes des 5 comptes de TEST (Manager, Créateur, Employé A et B, Gérant Test) — 30/11/2026.
 # Déclenché UNIQUEMENT par la pose de l'étiquette « renouveler-codes-test » sur la PR #456 (pas de workflow_dispatch :
 # le bouton « Run workflow » n'apparaît que pour un workflow présent sur `main`). Test SEUL. Aucun accès Production, aucune fonction ni table modifiée : il appelle
 # la fonction `connexion` de Test comme le fait l'écran de connexion. Il n'est PAS lancé par l'exécutant :
@@ -32,16 +32,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - name: Renouveler les 4 codes (aucun retry)
+      - name: Renouveler les 5 codes (aucun retry)
         env:
           PIN_MANAGER: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
           PIN_CREATEUR: ${{ secrets.NEXUS_TEST_CREATEUR_PIN }}
           PIN_EMPLOYEE_A: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN }}
           PIN_EMPLOYEE_B: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN }}
+          PIN_GERANT: ${{ secrets.NEXUS_TEST_GERANT_PIN }}
           NOUVEAU_MANAGER: ${{ secrets.NEXUS_TEST_MANAGER_PIN_NOUVEAU }}
           NOUVEAU_CREATEUR: ${{ secrets.NEXUS_TEST_CREATEUR_PIN_NOUVEAU }}
           NOUVEAU_EMPLOYEE_A: ${{ secrets.NEXUS_TEST_EMPLOYEE_A_PIN_NOUVEAU }}
           NOUVEAU_EMPLOYEE_B: ${{ secrets.NEXUS_TEST_EMPLOYEE_B_PIN_NOUVEAU }}
+          NOUVEAU_GERANT: ${{ secrets.NEXUS_TEST_GERANT_PIN_NOUVEAU }}
         run: node outils/renouvellement-codes/renouveler.js
       - name: Retirer l'étiquette (réussite ou échec)
         if: always()
