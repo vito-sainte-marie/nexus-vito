@@ -23,12 +23,17 @@ Aucun menu ne pointe vers `NEXUS-Tempo-v1.html`. Il apparaît dans `nexus-auth.j
 - (a) Manager de Test sans service du jour : page finale `NEXUS-Prise-De-Poste-v1.html`, 0 erreur console. *Limite* : la liste des requêtes de données est cumulative et inclut celles de Prise-De-Poste après le renvoi ; l'absence d'appel de données propre à Missions n'est donc pas prouvée strictement par cet essai.
 - (b) Prise de poste Manager (carte `manager`) puis Missions : page chargée, 9 globaux présents sur 9 (dont les 4 absents en (a)), 0 erreur console.
 - Le service créé pour l'essai a été supprimé de Test après coup.
-- Constat annexe : `outils/recette-navigateur-test.js` (`prendreLePoste`) vise le sélecteur `.role-card`, périmé ; les cartes sont `button.pdp-carte[data-role]`. À traiter à part.
+- Run CI de l'essai (PR #470) : 46794674718, succès. La PR #470 est fermée sans fusion ; l'essai reste cité ici.
+- Le constat annexe sur `.role-card` est classé dans « Hors périmètre » ci-dessous.
 
 ## Menu et Tempo v2 observés
 
 - Menu Manager et Gérant (`NEXUS-App-v1.html`, 50 liens `.html`) : aucun lien vers `NEXUS-Tempo-v1.html`. Le DOM rendu mentionne Tempo v1 (script de remappage des raccourcis, ligne 2095), sans lien de navigation.
 - Tempo v2 en Manager : voir défaut 3.
+
+## Hors périmètre : sélecteur `.role-card` périmé (U3)
+
+`outils/recette-navigateur-test.js` (fonction `prendreLePoste`, ligne 571) vise `.role-card`. Les cartes de rôle de la prise de poste sont `button.pdp-carte[data-role]`. Constat : sélecteur périmé, la recette navigateur ne peut pas choisir de rôle par cette voie. Classement proposé : **U3** (outil de recette, aucun effet utilisateur). Non corrigé ici : hors du périmètre de cette fiche, à traiter dans un lot séparé si Guardian l'arbitre ainsi.
 
 ## Règle de sortie
 
