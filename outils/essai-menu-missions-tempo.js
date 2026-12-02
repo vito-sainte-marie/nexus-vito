@@ -80,18 +80,21 @@ async function menu(browser, base, role, nom, pin) {
 
 async function prendreLePoste(page, base) {
   const alertes = []; page.on('dialog', async d => { alertes.push(d.message()); await d.dismiss().catch(() => {}); });
-  await page.goto(base + '/NEXUS-Prise-De-Poste-v1.html', { waitUntil: 'domcontentloaded' });
-  const cartes = page.locator('.role-card');
-  await cartes.first().waitFor({ timeout: 30000 });
-  const role = await cartes.first().getAttribute('data-role');
-  await cartes.first().click();
-  await page.locator('#btnVoirMissions').click();
-  const conf = page.locator('#btnConfirmer'); await conf.waitFor({ timeout: 30000 }); await conf.click();
-  const chg = page.locator('#btnConfirmerChangement'), fin = page.locator('#titre').filter({ hasText: /Prise de poste confirmée/i });
-  await Promise.race([chg.waitFor({ timeout: 30000 }).catch(() => {}), fin.waitFor({ timeout: 30000 }).catch(() => {})]);
-  if (await chg.isVisible().catch(() => false)) await chg.click();
-  try { await fin.waitFor({ timeout: 30000 }); return { atteint: 'confirme', role, alertes }; }
-  catch (e) { return { atteint: 'bloque', role, alertes, titre: (await page.locator('#titre').innerText().catch(() => '')).trim() }; }
+  let etape = 'ouverture';
+  const vue = async () => ({ url: new URL(page.url()).pathname, texte: (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500) });
+  try {
+    await page.goto(base + '/NEXUS-Prise-De-Poste-v1.html', { waitUntil: 'domcontentloaded' });
+    etape = 'cartes de rôle'; const cartes = page.locator('.role-card');
+    await cartes.first().waitFor({ timeout: 30000 });
+    const role = await cartes.first().getAttribute('data-role'); await cartes.first().click();
+    etape = '#btnVoirMissions'; await page.locator('#btnVoirMissions').click({ timeout: 30000 });
+    etape = '#btnConfirmer'; const conf = page.locator('#btnConfirmer'); await conf.waitFor({ timeout: 30000 }); await conf.click();
+    etape = 'confirmation'; const chg = page.locator('#btnConfirmerChangement'), fin = page.locator('#titre').filter({ hasText: /Prise de poste confirmée/i });
+    await Promise.race([chg.waitFor({ timeout: 30000 }).catch(() => {}), fin.waitFor({ timeout: 30000 }).catch(() => {})]);
+    if (await chg.isVisible().catch(() => false)) await chg.click();
+    await fin.waitFor({ timeout: 30000 });
+    return { atteint: 'confirme', role, alertes };
+  } catch (e) { return { atteint: 'bloque', etape, alertes, vue: await vue() }; }
 }
 
 (async () => {
@@ -124,7 +127,7 @@ async function prendreLePoste(page, base) {
       const { ctx, page, etat } = await ouvrir(browser, url, nomM, pinM);
       try {
         const pp = await prendreLePoste(page, url);
-        dire(`PRISE DE POSTE Manager : ${pp.atteint}${pp.role ? ' (rôle ' + pp.role + ')' : ''}${pp.titre ? ' titre « ' + pp.titre + ' »' : ''} ; alertes : ${pp.alertes.join(' | ') || 'aucune'}`);
+        dire(`PRISE DE POSTE Manager : ${pp.atteint}${pp.role ? ' (rôle ' + pp.role + ')' : ''}${pp.etape ? ' ; bloquée à l\'étape ' + pp.etape : ''} ; alertes : ${pp.alertes.join(' | ') || 'aucune'}${pp.vue ? ' ; page ' + pp.vue.url + ' ; texte « ' + pp.vue.texte + ' »' : ''}`);
         etat.requetes.length = 0; etat.erreurs.length = 0;
         await page.goto(url + '/NEXUS-Missions-v1.html', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
         await page.waitForTimeout(2500);
