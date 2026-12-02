@@ -1,0 +1,40 @@
+# Essai ponctuel (02/12/2026, demandé par Guardian sur #409) : menu, Missions avec/sans service, Tempo v2 en Manager.
+# Joue l'arbre construit contre la connexion de TEST. Écrit sur Test seulement (prise de poste du Manager Test). Rien en Production.
+name: Essai menu Missions Tempo
+
+on:
+  pull_request:
+    paths:
+      - 'outils/essai-menu-missions-tempo.js'
+      - '.github/workflows/essai-menu-missions-tempo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Construire l'arbre testé
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NEXUS_SUPABASE_ANON_KEY: sb_publishable_aoD7q3ZKaedvpSHAZETLDQ_uRIjMOlU
+        run: bash outils/build-isole.sh "$RUNNER_TEMP/arbre"
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.48.2
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Essai
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          NEXUS_TEST_MANAGER_NOM: Manager Test
+          NEXUS_TEST_GERANT_NOM: Gérant Test
+          NEXUS_TEST_MANAGER_PIN: ${{ secrets.NEXUS_TEST_MANAGER_PIN }}
+          NEXUS_TEST_GERANT_PIN: ${{ secrets.NEXUS_TEST_GERANT_PIN }}
+        run: node outils/essai-menu-missions-tempo.js --dir "$RUNNER_TEMP/arbre" --port 4173
