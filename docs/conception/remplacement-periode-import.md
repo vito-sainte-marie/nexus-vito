@@ -84,9 +84,9 @@ Aucune. Pas d'emoji pour les états, pas de bouton sans destination réelle.
 | Exigence | Conception |
 |---|---|
 | Une seule transaction | Une fonction `import_remplacer_periodes` en SECURITY DEFINER : suppression des périodes choisies et insertion du lot mensuel dans la même transaction. Échec = rien n'a changé. |
-| Droit réservé au gérant | Contrôle du rôle dans la fonction (jamais seulement à l'écran), `search_path` fixé, droits révoqués à `public` et `anon`, accordés à `authenticated` seulement. |
+| Droit réservé au gérant et au manager de la station (décision du gérant du 01/12 à 22:47 et 22:49 : « Consulter et remplacer », car c'est lui qui pilote la station ; migration 20261202120000) | Contrôle du rôle dans la fonction (jamais seulement à l'écran), `search_path` fixé, droits révoqués à `public` et `anon`, accordés à `authenticated` seulement. |
 | Aperçu avant écriture | Mode lecture qui renvoie les lignes touchées et le nombre de périodes ; la confirmation passe l'empreinte de cet aperçu, la fonction refuse si les données ont changé entre-temps. |
-| Journal | Table append-only `import_remplacements` : qui, quand, station, périodes retirées, nombre de lignes, empreinte du lot remplaçant. Lecture gérant. |
+| Journal | Table append-only `import_remplacements` : qui, quand, station, périodes retirées, nombre de lignes, empreinte du lot remplaçant. Lecture gérant et manager de la station ; l'audit nomme le rôle de l'auteur (`role_auteur`). |
 | Pas de recalcul automatique d'une période close | Si un lot S2 « constaté » (`periode_close`) référence une période remplacée, il n'est ni modifié ni recalculé : l'aperçu l'affiche, et le gérant décide de redemander une mesure. Les lots S1 restent append-only. |
 | Pas de chevauchement résiduel | La fonction refuse un lot qui recoupe une période conservée. |
 | Portée | Une station par appel, filtrée par `site`. Aucune opération sur plusieurs stations. |
@@ -103,8 +103,8 @@ Complément Guardian 7314227540 : le remplacement accepte M périodes retirées 
 
 - Fonction `import_remplacer_periodes(site, periodes, batch_ids, apercu, empreinte, confirme_jours_perdus)`, migration `20261202090000`, journal append-only `import_remplacements`.
 - La fonction calcule l'union des jours retirés moins l'union des mois importés. S'il reste des jours perdus, l'aperçu les affiche (nombre et plages) et la confirmation est refusée tant que la case « Je retire ces jours sans les remplacer » n'est pas cochée.
-- Refus : lot hors mois civil complet, deux lots qui se recoupent, lot qui recoupe une période conservée, station différente de celle du gérant, rôle autre que gérant.
+- Refus : lot hors mois civil complet, deux lots qui se recoupent, lot qui recoupe une période conservée, station différente de celle de l'auteur, rôle autre que gérant ou manager (employé, créateur seul).
 - Aucun recalcul des lots S2 : ils sont listés dans l'aperçu.
-- Épreuve Test : `supabase/epreuves/import_remplacer_periodes.sql`, 30 contrôles, 0 échec.
+- Épreuve Test : `supabase/epreuves/import_remplacer_periodes.sql`, 39 contrôles, 0 échec.
 - Écran : `NEXUS-Import-Remplacement-v1.html`, sous Import, lien « Remplacer des périodes » depuis `NEXUS-Import-v1.html`. Libellé et emplacement à confirmer par le gérant via Guardian.
 - Hors lot : la correction à la lecture des deux lecteurs additifs (Rapport Direction, analyse de stock) et du lecteur partiel (Risques), à inscrire au portefeuille.
