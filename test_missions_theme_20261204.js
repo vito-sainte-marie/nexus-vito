@@ -1,0 +1,50 @@
+// Lot MISSIONS-THEME (U3, guardian #409, 7394945478) : NEXUS-Missions-v1.html passe au Mode Jour sans changer le Sombre,
+// sauf UNE exception nommée : le bouton d'affluence (bordure et fond actif) passe de l'ambre en dur rgba(240,180,60,x)
+// à l'ambre du thème --amber-rgb (245,166,35). Toute autre différence rend ce test rouge.
+'use strict';
+const fs = require('fs'), assert = require('assert'), { execSync } = require('child_process');
+const F = 'NEXUS-Missions-v1.html';
+const nouveau = fs.readFileSync(F, 'utf8');
+let avant; try { avant = execSync('git show origin/production:' + F, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch (e) { console.log('  (origin/production indisponible : comparaison au Sombre non jouée)'); }
+let n = 0; const ok = (nom, f) => { f(); n++; console.log('  ok —', nom); };
+
+const AJOUT_ROOT = '    --on-cyan:#04141a; --cyan-rgb:79,195,217; --red-rgb:240,87,90; --amber-rgb:245,166,35;\n';
+const SCRIPT = '<script src="nexus-theme.js"></script>\n';
+// Rend le Sombre de la page : jetons remplacés par leurs valeurs Sombre, exception ambre comprise (ancien littéral).
+function enSombre(src, ambreAncien) {
+  return src.replace(SCRIPT, '').replace(AJOUT_ROOT, '')
+    .replace(/var\(--on-cyan\)/g, '#04141a')
+    .replace(/rgba\(var\(--cyan-rgb\),([0-9.]+)\)/g, 'rgba(79,195,217,$1)')
+    .replace(/rgba\(var\(--red-rgb\),([0-9.]+)\)/g, 'rgba(240,87,90,$1)')
+    .replace(/rgba\(var\(--amber-rgb\),([0-9.]+)\)/g, ambreAncien ? 'rgba(240,180,60,$1)' : 'rgba(245,166,35,$1)')
+    .replace(/(\.plan-impact b\{color:)var\(--green\)/, '$1#34D399');
+}
+
+ok('nexus-theme.js chargé dans le head, après le meta theme-color et avant les styles', () => {
+  const i = nouveau.indexOf(SCRIPT), m = nouveau.indexOf('<meta name="theme-color"');
+  assert.ok(i > 0 && m > 0 && m < i && i < nouveau.indexOf('<style'));
+});
+ok('jetons de teinte déclarés au :root avec leurs valeurs Sombre', () => {
+  assert.ok(nouveau.includes(AJOUT_ROOT));
+});
+ok('aucune couleur en dur hors :root, hors meta theme-color', () => {
+  const hors = nouveau.replace(/:root\s*\{[^}]*\}/g, '').replace(/<meta name="theme-color"[^>]*>/g, '');
+  assert.deepStrictEqual(hors.split('\n').filter(l => /#[0-9A-Fa-f]{3,8}\b|rgba?\(\s*\d/.test(l)), []);
+});
+if (avant) {
+  ok('Sombre inchangé : tout identique à production, hors l\'exception ambre', () => {
+    assert.strictEqual(enSombre(nouveau, true), avant);
+  });
+  ok('l\'exception ambre est limitée au bouton d\'affluence (bordure et fond actif), avant 240,180,60, après 245,166,35', () => {
+    const lignes = nouveau.split('\n').filter(l => /rgba\(var\(--amber-rgb\)/.test(l));
+    assert.strictEqual(lignes.length, 2);
+    assert.ok(/\.conseiller-perso-affluence-btn\{[^}]*border:1px solid rgba\(var\(--amber-rgb\),0\.4\)/.test(lignes[0]));
+    assert.ok(/\.conseiller-perso-affluence-btn\.actif\{background:rgba\(var\(--amber-rgb\),0\.14\)/.test(lignes[1]));
+    assert.strictEqual((avant.match(/rgba\(240,180,60,/g) || []).length, 2);
+  });
+  ok('mutant : un cyan modifié ailleurs que l\'exception rend la comparaison rouge', () => {
+    const mut = nouveau.replace('rgba(var(--cyan-rgb),0.08)', 'rgba(var(--cyan-rgb),0.09)');
+    assert.notStrictEqual(mut, nouveau); assert.notStrictEqual(enSombre(mut, true), avant);
+  });
+}
+console.log(n + ' contrôles, 0 KO');
