@@ -23,11 +23,6 @@
       "page": "NEXUS-Tempo-v1.html",
       "motif": "pageerror: fuseauStation is not defined",
       "note": "Même origine : défaut existant, hors périmètre de #466."
-    },
-    {
-      "page": "NEXUS-Tempo-v2.html",
-      "motif": "pageerror: SITE_ACTUEL is not defined",
-      "note": "Même origine : défaut existant, hors périmètre de #466."
     }
   ],
   "pagesSession": [

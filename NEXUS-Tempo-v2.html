@@ -827,7 +827,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
       evol: evolCourt(cmpPiste), couverture: piste.jours + '/' + bornes.jours + ' j', constat: constatPiste(apPiste) });
 
     // Boutique : moyenne de la période d'import affichée, pas une marge jour par jour.
-    const naturesTempo = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
+    const naturesTempo = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, siteId) : [];
     const mi = (rProd.error || rApp.error) ? { etat: 'absent' }
       : T.resumerMargeImport(rProd.data, (rApp.data || []).map(r => r.article), NexusPeriodes.analyserPeriodes, { mesure: window.NexusProduitsMesure, natures: naturesTempo });
     const horsAppel = document.getElementById('horsAppel');
