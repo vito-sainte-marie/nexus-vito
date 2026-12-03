@@ -580,8 +580,20 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     return { nbJours: lignes.length, ventePiste, venteBoutique, total: ventePiste + venteBoutique };
   }
 
-  function renderComparateur(joursAgreges) {
+  // Le branchement (dates par défaut, bouton Comparer) vit dans brancherComparateur, appelé APRÈS l'insertion du DOM :
+  // l'ancien setTimeout(…, 0) lancé ici visait des champs absents dès que le rendu s'interrompait (TEMPO-V1-ERREURS).
+  function renderComparateur() {
     const optionsJour = NexusTempo.NOM_JOURS.map((n, i) => `<option value="${i}">${n.charAt(0).toUpperCase() + n.slice(1)}</option>`).join('');
+    return `<div class="compar-panel">
+      <div class="compar-row"><label>Période A</label><input type="date" id="compDebutA"><input type="date" id="compFinA"></div>
+      <div class="compar-row"><label>Période B</label><input type="date" id="compDebutB"><input type="date" id="compFinB"></div>
+      <div class="compar-row"><label>Jour</label><select id="compJour"><option value="tous">Tous les jours</option>${optionsJour}</select></div>
+      <button class="btn-comparer" id="btnComparer">Comparer</button>
+      <div class="compar-resultat" id="compResultat" style="display:none;"></div>
+    </div>`;
+  }
+
+  function brancherComparateur(joursAgreges) {
     const aujourdhui = new Date();
     const iso = d => d.toISOString().slice(0, 10);
     const finA = iso(aujourdhui);
@@ -589,7 +601,6 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     const finB = iso(new Date(aujourdhui.getTime() - 7 * 86400000));
     const debutB = iso(new Date(aujourdhui.getTime() - 13 * 86400000));
 
-    setTimeout(() => {
       document.getElementById('compDebutA').value = debutA;
       document.getElementById('compFinA').value = finA;
       document.getElementById('compDebutB').value = debutB;
@@ -616,15 +627,6 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
             : `<div class="compar-evol" style="color:${evolTotal >= 0 ? 'var(--green)' : 'var(--red)'};">${fmtPct(evolTotal)} entre B et A</div>`}
         `;
       });
-    }, 0);
-
-    return `<div class="compar-panel">
-      <div class="compar-row"><label>Période A</label><input type="date" id="compDebutA"><input type="date" id="compFinA"></div>
-      <div class="compar-row"><label>Période B</label><input type="date" id="compDebutB"><input type="date" id="compFinB"></div>
-      <div class="compar-row"><label>Jour</label><select id="compJour"><option value="tous">Tous les jours</option>${optionsJour}</select></div>
-      <button class="btn-comparer" id="btnComparer">Comparer</button>
-      <div class="compar-resultat" id="compResultat" style="display:none;"></div>
-    </div>`;
   }
 
   // ------------------------------------------------------------
@@ -792,7 +794,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // honnête défini dans nexus-tempo.js. Le début/fin de mois est un
   // signal exploitable même avec un historique court, affiché à part.
   // ------------------------------------------------------------
-  function renderSaisonnier(saisonnier, debutFinMois, analyseVacances) {
+  function renderSaisonnier(saisonnier, debutFinMois, analyseVacances, fuseauStation) {
     let html = '';
     if (!saisonnier.disponible) {
       html += `<div class="saison-panel"><div class="saison-etat">📅 ${saisonnier.message}<br><br>Ce module apprend progressivement : les mois, les semaines, les jours fériés, les débuts et fins de mois, les saisons, les vacances scolaires et les ponts — puis, à terme, les événements locaux (voir « Sources de données » plus bas).</div></div>`;
@@ -1054,7 +1056,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
       ${accordion('accDecision', 'Décision NEXUS', `<div class="section">${renderDecision(decision, siteId, employee)}</div>`, true)}
 
-      ${accordion('accComparateur', 'Comparateur', renderComparateur(joursAgreges), false, { sousTitre: 'Comparez deux périodes de votre choix' })}
+      ${accordion('accComparateur', 'Comparateur', renderComparateur(), false, { sousTitre: 'Comparez deux périodes de votre choix' })}
 
       ${accordion('accHebdo', 'Vue hebdomadaire', renderVueHebdo(classement), false, { sousTitre: sousTitreHebdo })}
 
@@ -1062,7 +1064,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
       ${accordion('accCarburants', 'Carburants', `<div class="section">${renderCarburants(classementLitrage)}</div>`, false, { sousTitre: sousTitreCarburants })}
 
-      ${accordion('accSaisonnier', 'Cycles saisonniers', renderSaisonnier(saisonnier, debutFinMois, analyseVacances), false, { sousTitre: sousTitreSaisonnier })}
+      ${accordion('accSaisonnier', 'Cycles saisonniers', renderSaisonnier(saisonnier, debutFinMois, analyseVacances, fuseauStation), false, { sousTitre: sousTitreSaisonnier })}
 
       ${accordion('accMeteo', 'Météo', renderMeteo(analyseMeteo), false, { sousTitre: sousTitreMeteo })}
 
@@ -1076,6 +1078,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
       </div>
     `;
     branchBoutonMission(decision, siteId, employee);
+    brancherComparateur(joursAgreges);
     branchAccordions();
   }
 </script>

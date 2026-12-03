@@ -13,16 +13,6 @@
     {
       "page": "Reveal-Galerie-v1.html",
       "motif": "pageerror: JETONS is not defined @ "
-    },
-    {
-      "page": "NEXUS-Tempo-v1.html",
-      "motif": "pageerror: Cannot set properties of null (setting 'value')",
-      "note": "Défaut existant sur production, rendu visible quand la PR #466 a fait relever la version de nexus-auth.js (page comptée « modifiée »). Non corrigé : hors périmètre."
-    },
-    {
-      "page": "NEXUS-Tempo-v1.html",
-      "motif": "pageerror: fuseauStation is not defined",
-      "note": "Même origine : défaut existant, hors périmètre de #466."
     }
   ],
   "pagesSession": [
