@@ -4,8 +4,11 @@
 'use strict';
 const fs = require('fs'), assert = require('assert'), { execSync } = require('child_process');
 const F = 'NEXUS-Missions-v1.html';
-const nouveau = fs.readFileSync(F, 'utf8');
-let avant; try { avant = execSync('git show origin/production:' + F, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch (e) { console.log('  (origin/production indisponible : comparaison au Sombre non jouée)'); }
+// La CI lit l'arbre CONSTRUIT (outils/build.sh réécrit les épingles ?v= et injecte trois scripts d'environnement) :
+// on neutralise les deux, des deux côtés, avant toute comparaison.
+const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '?v=').replace('nexus-theme.js?v=', 'nexus-theme.js');
+const nouveau = norm(fs.readFileSync(F, 'utf8'));
+let avant; try { avant = norm(execSync('git show origin/production:' + F, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })); } catch (e) { console.log('  (origin/production indisponible : comparaison au Sombre non jouée)'); }
 let n = 0; const ok = (nom, f) => { f(); n++; console.log('  ok —', nom); };
 
 const AJOUT_ROOT = '    --on-cyan:#04141a; --cyan-rgb:79,195,217; --red-rgb:240,87,90; --amber-rgb:245,166,35;\n';
