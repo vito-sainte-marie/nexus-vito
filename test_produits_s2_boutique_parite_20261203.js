@@ -1,10 +1,9 @@
 'use strict';
-// Parité S2-BOUTIQUE M1 : le moteur navigateur (margeDirectrice, resumerMargeImport) et l'épreuve SQL (produits_mesurer_station)
+// Parité S2-BOUTIQUE M1 : le moteur navigateur (margeDirectrice) et l'épreuve SQL (produits_mesurer_station)
 // lisent LE MÊME jeu, supabase/epreuves/produits_s2_boutique_jeu.json. Ce test :
 //  1. exécute le vrai moteur navigateur sur ce jeu et exige les valeurs écrites à la main (CA, marge, taux, comptages, caisse, démarques) ;
-//  2. exige que la carte actuelle de Tempo v2 (resumerMargeImport) donne 160 / 350 / 3 sur le jeu « carte » ;
-//  3. exige que l'épreuve SQL contienne les mêmes valeurs attendues ;
-//  4. fait rougir chaque comparaison par un mutant sur une valeur figée (une garde qui ne rougit pas ne garde rien).
+//  2. exige que l'épreuve SQL contienne les mêmes valeurs attendues ;
+//  3. fait rougir chaque comparaison par un mutant sur une valeur figée (une garde qui ne rougit pas ne garde rien).
 // Données fictives uniquement. Aucun accès réseau.
 const assert = require('assert');
 const fs = require('fs');
@@ -25,7 +24,7 @@ vm.createContext(sb);
 const PM = sb.NexusProduitsMesure;
 const NT = sb.NexusTempo;
 const NP = sb.NexusPeriodes;
-assert.ok(PM && PM.margeDirectrice && NT && NT.resumerMargeImport && NP && NP.analyserPeriodes, 'moteurs introuvables');
+assert.ok(PM && PM.margeDirectrice && NP && NP.analyserPeriodes, 'moteurs introuvables');
 
 const arr = v => (v === null ? null : Math.floor(v * 100 + 0.5) / 100);
 const lignes = jeu => jeu.lignes.map(l => Object.assign({ site: 's', periode_debut: jeu.periodeDebut, periode_fin: jeu.periodeFin, code_barres: null }, l));
@@ -49,13 +48,6 @@ const egal = (obtenu, attendu) => {
 };
 
 t('jeu carte : le moteur donne 160 € de marge, 350 € de CA, 45,71 %, 3 lignes, ACOMPTE en caisse', () => egal(mesurer(JEU.carte), JEU.carte.attendu));
-t('jeu carte : la carte actuelle de Tempo v2 (resumerMargeImport) donne la même chose', () => {
-  const r = NT.resumerMargeImport(lignes(JEU.carte), [], NP.analyserPeriodes, { mesure: PM, natures: [] });
-  assert.strictEqual(r.etat, JEU.carte.carte.etat);
-  assert.strictEqual(r.ca, JEU.carte.carte.ca);
-  assert.strictEqual(r.marge, JEU.carte.carte.marge);
-  assert.strictEqual(r.nbArticles, JEU.carte.carte.nbArticles);
-});
 t('jeu complet : valeurs écrites à la main (nom en double : la déclaration par le nom n\'est pas appliquée)', () => egal(mesurer(JEU.complet), JEU.complet.attendu));
 t('jeu complet, un DOUBLE retiré : le nom devient unique, la déclaration s\'applique', () => {
   const rows = lignes(JEU.complet);

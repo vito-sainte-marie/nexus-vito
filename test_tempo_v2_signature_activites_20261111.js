@@ -144,8 +144,9 @@ t('le JS de la page est celui du lot Conseiller NEXUS et pictogrammes (empreinte
   // Ré-épinglé le 26/11/2026 (lot A3, fuseau de la station) : ?v= et fuseau passé à filtrerJoursClos / prochainsPonts, rien d'autre.
   // Ré-épinglé le 28/11/2026 (MP-C1 R4) : naturesTempo chargées et passées à resumerMargeImport, rien d'autre.
   // Ré-épinglé le 02/12/2026 (#471) : chargerNatures reçoit siteId (la constante SITE_ACTUEL n'existait pas), rien d'autre.
+  // Ré-épinglé le 03/12/2026 (nettoyage U3) : « En bref » nomme le mois de la carte (moisBoutique), plus d'import.
   // Ré-épinglé le 03/12/2026 (S2-Boutique, #409) : la carte Boutique lit le résultat officiel (resultats_lire_courant), plus de natures ni de calcul navigateur.
-  assert.strictEqual(h, 'c488b51d582635b06c4638366693e5c4e37047db30960ca684764eb2aa9f114b');
+  assert.strictEqual(h, 'd1580f20ab945bc700ac0e8df447a453fc4680024bdc5477bafa062cd865318e');
 });
 
 t('nexus-tempo.js intact (aucune référence aux classes de signature)', () => {

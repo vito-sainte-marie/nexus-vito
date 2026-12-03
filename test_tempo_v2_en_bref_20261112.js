@@ -16,13 +16,13 @@ function t(nom, fn) {
 }
 const trois = (p, b, f) => [{ nom: 'Piste', evol: p }, { nom: 'Boutique', evol: b }, { nom: 'FDJ', evol: f }];
 const PER = { debut: '2026-09-17', fin: '2026-11-11' };
-const IMP = { debut: '2026-10-05', fin: '2026-11-09' };
+const IMP = { mois: '2026-11', partiel: true };
 const STABLE = 'Variation habituelle';
 const MASQ = { activite: 'Piste', type: 'masquee', sens: 'baisse', titre: 'SP95 en baisse de 207 L par jour (−6,6 %)' };
 const VERBES = /\b(devez|devriez|faut|faites|faire|essayez|pensez|prévoyez|augmentez|baissez|réduisez|recommand|conseil|agissez|à surveiller|à corriger)\w*/i;
 const INTERNES = /découverte retenue|variation masquée|découplage|detail|Côté |« |»/i;
 const phrases = txt => txt.split(/(?<=[.!?])\s+(?=[A-ZÀÉÈÊ])/).filter(Boolean);
-const rendu = (o) => T.syntheseEnBref(Object.assign({ periode: PER, importBoutique: IMP, faible: false }, o));
+const rendu = (o) => T.syntheseEnBref(Object.assign({ periode: PER, moisBoutique: IMP, faible: false }, o));
 
 // Aucune répétition : ni verbe conjugué, ni parenthèses consécutives, ni séparateurs d'écran.
 function sansRepetition(txt) {
@@ -45,7 +45,7 @@ function sansRepetition(txt) {
 t('le rendu validé par Guardian, mot pour mot, sur les valeurs de Sainte-Marie', () => {
   const r = rendu({ activites: trois(STABLE, STABLE, '+20,9 % · Hausse confirmée'), decouverte: MASQ });
   assert.strictEqual(r.periode, 'Du 17 septembre au 11 novembre 2026.');
-  assert.strictEqual(r.texte, 'La station maintient ses volumes de carburant et sa marge boutique (import du 5 octobre au 9 novembre 2026), tandis que le chiffre d’affaires FDJ progresse de 20,9 %. Un changement mérite toutefois votre attention : SP95 en baisse de 207 L par jour (−6,6 %), un recul que le volume total de la piste masque en partie.');
+  assert.strictEqual(r.texte, 'La station maintient ses volumes de carburant et sa marge boutique (novembre 2026, mois partiel), tandis que le chiffre d’affaires FDJ progresse de 20,9 %. Un changement mérite toutefois votre attention : SP95 en baisse de 207 L par jour (−6,6 %), un recul que le volume total de la piste masque en partie.');
   assert.strictEqual(r.note, '');
   sansRepetition(r.texte);
 });
@@ -58,7 +58,7 @@ t('marge boutique en recul, ventes en hausse : un verbe par sens, jamais répét
   const r = rendu({ activites: trois(STABLE, 'Marge en baisse', '+3,2 % · Hausse confirmée') });
   const p = phrases(r.texte);
   assert.ok(p[0].startsWith('La station maintient ses volumes de carburant, tandis que '));
-  assert.ok(/la marge boutique \(import du 5 octobre au 9 novembre 2026\) recule/.test(p[0]));
+  assert.ok(/la marge boutique \(novembre 2026, mois partiel\) recule/.test(p[0]));
   assert.ok(/le chiffre d’affaires FDJ progresse de 3,2 %/.test(p[0]));
   sansRepetition(r.texte);
 });
@@ -76,7 +76,7 @@ t('une activité sans comparaison est dite telle, une seule fois', () => {
 });
 t('une réserve propre à une activité rejoint la même parenthèse que l’import', () => {
   const r = rendu({ activites: [{ nom: 'Piste', evol: STABLE }, { nom: 'Boutique', evol: STABLE, reserve: 'deux mois seulement' }, { nom: 'FDJ', evol: STABLE }] });
-  assert.ok(r.texte.includes('(import du 5 octobre au 9 novembre 2026, deux mois seulement)'));
+  assert.ok(r.texte.includes('(novembre 2026, mois partiel, deux mois seulement)'));
   assert.ok(!/\)\s*\(/.test(r.texte));
 });
 t('la note de prudence reste à part, sans toucher au texte', () => {
@@ -113,11 +113,25 @@ t('le moteur ne porte plus de phrase en dur', () => {
 t('la page charge le lexique avant le moteur et branche l’encadré', () => {
   assert.ok(html.indexOf('nexus-vocabulaire.js') > -1 && html.indexOf('nexus-vocabulaire.js') < html.indexOf('nexus-tempo.js'));
   ['id="enBrefTexte"', 'id="enBrefPeriode"', 'id="enBrefNote"', 'window.NexusTempo.syntheseEnBref(',
-    'enBrefEtat.faible = comp.faible', 'enBrefEtat.importBoutique = { debut: mi.debut, fin: mi.fin }',
+    'enBrefEtat.faible = comp.faible', 'enBrefEtat.moisBoutique = { mois: mi.mois, partiel: mi.couvertureIncomplete }',
     'enBrefEtat.periode = { debut: bornes.debut, fin: bornes.fin }', 'if (slot === 0) { enBrefEtat.decouverte = {'
   ].forEach(s => assert.ok(html.includes(s), 'manque : ' + s));
   assert.ok(/enBrefEtat\.decouverte = \{[^}]*sens: c\.sens/.test(html), 'le sens de la découverte n’est pas transmis');
   assert.ok(!/detail: \(f\.lignes/.test(html), 'la ligne brute de la fiche ne doit plus être transmise');
+});
+
+t('En bref : la marge boutique nomme le mois de la carte, complet ou partiel, jamais une période d\'import', () => {
+  const acts = trois(STABLE, STABLE, STABLE);
+  const partiel = T.syntheseEnBref({ activites: acts, periode: PER, moisBoutique: { mois: '2026-11', partiel: true } }).texte;
+  const complet = T.syntheseEnBref({ activites: acts, periode: PER, moisBoutique: { mois: '2026-11', partiel: false } }).texte;
+  assert.ok(partiel.includes('(novembre 2026, mois partiel)'), partiel);
+  assert.ok(complet.includes('(novembre 2026)') && !complet.includes('partiel'), complet);
+  assert.ok(!/import du/.test(partiel + complet));
+  const sans = T.syntheseEnBref({ activites: acts, periode: PER, moisBoutique: { mois: 'n\'importe quoi' } }).texte;
+  assert.ok(!/novembre|import/.test(sans), sans);
+});
+t('mutant : le moteur qui reprend la période d\'import rougit', () => {
+  assert.ok(!/importBoutique/.test(moteur) && !/'import du '/.test(moteur));
 });
 
 console.log(echecs ? echecs + ' échec(s)' : 'tous ok');
