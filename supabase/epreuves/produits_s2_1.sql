@@ -53,7 +53,9 @@ select pg_temp.chk('1 un site sans import : 0', public.produits_jours_couverts('
 -- 2 : deux lignes publiées, jours_couverts et jours_du_mois
 select pg_temp.chk('2 jours_couverts publié (novembre = 21)', (pg_temp.ligne('2026-11','jours_couverts')->>'valeur')::numeric = 21 and pg_temp.ligne('2026-11','jours_couverts')->>'unite' = 'jours');
 select pg_temp.chk('2 jours_du_mois publié (novembre = 30, août = 31)', (pg_temp.ligne('2026-11','jours_du_mois')->>'valeur')::numeric = 30 and (pg_temp.ligne('2026-08','jours_du_mois')->>'valeur')::numeric = 31);
-select pg_temp.chk('2 mois sans donnée : jours_couverts = 0 et non_mesure', (pg_temp.ligne('2026-10','jours_couverts')->>'valeur')::numeric = 0 and pg_temp.ligne('2026-10','jours_couverts')->>'etat' = 'non_mesure');
+-- S2-BOUTIQUE M1 : l'ancien contrôle attendait « valeur 0 + non_mesure », combinaison que resultats_lignes refuse (check
+-- etat <> 'non_mesure' ou valeur nulle) : la publication d'un tel mois échouait. Une ligne non_mesure n'a pas de valeur.
+select pg_temp.chk('2 mois sans donnée : jours_couverts non_mesure et sans valeur', (pg_temp.ligne('2026-10','jours_couverts')->>'valeur') is null and pg_temp.ligne('2026-10','jours_couverts')->>'etat' = 'non_mesure');
 
 -- 3 : un mois incomplet n'est jamais « mesure »
 select pg_temp.chk('3 novembre incomplet : aucune ligne métier en mesure', pg_temp.mois_sans_mesure('2026-11'));

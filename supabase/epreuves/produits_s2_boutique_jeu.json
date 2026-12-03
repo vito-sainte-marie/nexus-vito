@@ -1,0 +1,40 @@
+{
+  "commentaire": "Jeu partagé S2-BOUTIQUE M1 : consommé par test_produits_s2_boutique_parite_20261203.js (moteur navigateur : margeDirectrice et resumerMargeImport) et reproduit dans supabase/epreuves/produits_s2_boutique_station.sql (moteur SQL : produits_mesurer_station). Les valeurs attendues sont écrites à la main. Données fictives.",
+  "carte": {
+    "commentaire": "Jeu de la carte Boutique de Tempo v2 (test_tempo_v2_carte_boutique_20261202.js) : trois lignes commerciales et un ACOMPTE, une période d'import contenue dans le mois.",
+    "periodeDebut": "2026-10-01",
+    "periodeFin": "2026-10-31",
+    "lignes": [
+      { "article": "CAFE LONG", "quantite": 50, "prix_achat": 1, "ca": 100, "marge": 60 },
+      { "article": "SANDWICH JAMBON", "quantite": 40, "prix_achat": 1, "ca": 200, "marge": 80 },
+      { "article": "EAU 50CL", "quantite": 25, "prix_achat": 1, "ca": 50, "marge": 20 },
+      { "article": "ACOMPTE", "quantite": 5, "prix_achat": 0, "ca": 500, "marge": 0 }
+    ],
+    "natures": [],
+    "attendu": { "etat": "calculable", "ca_commercial": 350, "marge": 160, "taux_pct": 45.71, "lignes_commerciales": 3, "operations_caisse": { "references": 1, "ca_retire": 500 }, "demarques": { "references": 0 }, "a_qualifier": 0 },
+    "carte": { "etat": "ok", "ca": 350, "marge": 160, "nbArticles": 3 }
+  },
+  "complet": {
+    "commentaire": "Valeurs écrites à la main : ACOMPTE, libellé daté de démarque, libellé daté suivi de ACOMPTE, nature déclarée par le nom, nom en double (la déclaration par le nom n'est PAS appliquée), ligne négative sans nature.",
+    "periodeDebut": "2026-09-01",
+    "periodeFin": "2026-09-30",
+    "lignes": [
+      { "article": "PAIN", "quantite": 5, "prix_achat": 1, "ca": 10, "marge": 4 },
+      { "article": "COCA", "quantite": 5, "prix_achat": 1, "ca": 20, "marge": 8 },
+      { "article": "ACOMPTE", "quantite": 1, "prix_achat": 0, "ca": 100, "marge": 0 },
+      { "article": "12-09-2026 YAOURT PERIME", "quantite": 6, "prix_achat": 1.5, "ca": 30, "marge": 0 },
+      { "article": "14-09-2026 CASSE", "quantite": -4, "prix_achat": 2, "ca": -8, "marge": 0 },
+      { "article": "13-09-2026 ACOMPTE", "quantite": 1, "prix_achat": 0, "ca": 40, "marge": 0 },
+      { "article": "REMBOURSEMENT", "quantite": -3, "prix_achat": 1, "ca": -30, "marge": -10 },
+      { "article": "EAU", "quantite": 5, "prix_achat": 1, "ca": 25, "marge": 5 },
+      { "article": "DOUBLE", "quantite": 2, "prix_achat": 1, "ca": 10, "marge": 2 },
+      { "article": "DOUBLE", "quantite": 2, "prix_achat": 1, "ca": 10, "marge": 2 }
+    ],
+    "natures": [
+      { "id": 1, "article": "EAU", "nature": "operation_caisse", "declare_le": "2026-09-30" },
+      { "id": 2, "article": "DOUBLE", "nature": "operation_caisse", "declare_le": "2026-09-30" }
+    ],
+    "attendu": { "etat": "calculable", "ca_commercial": 20, "marge": 6, "taux_pct": 30, "lignes_commerciales": 5, "operations_caisse": { "references": 3, "ca_retire": 165 }, "demarques": { "references": 2, "ca_retire": 22, "perte_cout": 17 }, "a_qualifier": 1 },
+    "apresRetraitDunDouble": { "ligneRetiree": "DOUBLE", "attendu": { "lignes_commerciales": 3, "operations_caisse": { "references": 4, "ca_retire": 175 } } }
+  }
+}
