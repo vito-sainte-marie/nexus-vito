@@ -80,7 +80,7 @@ t('valeur et unité dans deux éléments distincts, sans préfixe « Marge : »'
 });
 
 t('lecture seule : aucune écriture', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(scripts));
+  assert.ok(!/\.(insert|update|upsert|delete)\s*\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts));
   assert.ok(/view_fdj_shift_facts/.test(scripts));
 });
 

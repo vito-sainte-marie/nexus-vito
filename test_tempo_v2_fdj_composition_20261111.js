@@ -127,7 +127,7 @@ t('jeux : les 5 premiers par contribution absolue, signés, nommés', () => {
 const page = lire('NEXUS-Tempo-v2.html');
 const quarts = lire('NEXUS-Tempo-v2-Quarts.html');
 t('lecture seule : aucune écriture ajoutée, lectures filtrées par site', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\(/.test(page));
+  assert.ok(!/\.(insert|update|upsert|delete)\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(page));
   ['view_fdj_price_tier_daily', 'view_fdj_game_daily', 'fdj_games'].forEach(v => {
     const i = page.indexOf("from('" + v + "')"); assert.ok(i > 0, v);
     assert.ok(/\.eq\('site', siteId\)/.test(page.slice(i, i + 300)), v + ' filtré par site');

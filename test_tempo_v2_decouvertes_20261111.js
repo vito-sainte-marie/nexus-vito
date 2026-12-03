@@ -91,7 +91,7 @@ t('page : la carte relation n\'est remplie que si la relation est retenue', () =
 });
 
 t('page : aucune écriture, aucune lecture ajoutée', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(scripts));
+  assert.ok(!/\.(insert|update|upsert|delete)\s*\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts));
   assert.strictEqual((scripts.match(/\.from\s*\(/g) || []).length, 18, 'nombre de lectures changé');
   assert.ok(!/\(G\d\)/.test(scripts), 'code G visible dans le script');
 });

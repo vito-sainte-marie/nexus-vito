@@ -23,7 +23,7 @@ const html = fs.existsSync(path.join(racine, PAGE)) ? lire(PAGE) : '';
 const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
 
 t('aucune écriture ni RPC (lecture seule, lot V2 : .from( autorisé)', () => {
-  assert.ok(!/\.rpc\s*\(/.test(scripts), '.rpc( trouvé');
+  assert.ok(!/\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts), '.rpc( trouvé');
   assert.ok(!/\.(insert|update|upsert|delete)\s*\(/.test(scripts), 'écriture trouvée');
 });
 

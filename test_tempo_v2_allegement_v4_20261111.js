@@ -98,7 +98,7 @@ t('survol : réservé à .tuile.disponible (aucun effet sur les cartes)', () => 
 });
 
 t('aucune écriture : lecture seule', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(scripts));
+  assert.ok(!/\.(insert|update|upsert|delete)\s*\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts));
   assert.ok(!/localStorage|sessionStorage/.test(scripts));
 });
 

@@ -50,8 +50,8 @@ const page = lire('NEXUS-Tempo-v2.html');
 const auth = lire('nexus-auth.js');
 t('rôle : la garde de gestion vient avant tout chargement de données', () => {
   const iGarde = page.indexOf('nexusRequireGestion(employee)');
-  const iDonnees = page.indexOf('chargerNatures(nexusClient');
-  assert.ok(iGarde > 0 && iDonnees > iGarde, 'nexusRequireGestion doit précéder la lecture des natures');
+  const iDonnees = page.indexOf("rpc('resultats_lire_courant'");
+  assert.ok(iGarde > 0 && iDonnees > iGarde, 'nexusRequireGestion doit précéder la lecture du résultat officiel');
 });
 t('rôle : manager et gérant passent, employé et créateur seul sont renvoyés', () => {
   const src = auth.slice(auth.indexOf('function nexusEstManager'), auth.indexOf('function nexusAfficherMessageGarde'));
@@ -62,8 +62,9 @@ t('rôle : manager et gérant passent, employé et créateur seul sont renvoyés
     ctx.renvoi = null; assert.strictEqual(ctx.G(e), false); assert.strictEqual(ctx.renvoi, 'NEXUS-App-v1.html?garde=gestion');
   }
 });
-t('site S2 : chargerNatures reçoit le site de l\'employé (siteId), jamais une constante globale', () => {
-  assert.ok(/chargerNatures\(nexusClient, siteId\)/.test(page));
+t('S2-Boutique : la page ne charge plus les natures ni ne recalcule la marge (le serveur publie le résultat officiel)', () => {
+  assert.ok(!/chargerNatures\(/.test(page), 'la page ne charge plus les natures');
+  assert.ok(!/T\.resumerMargeImport\(/.test(page), 'aucun repli sur le calcul du navigateur');
   assert.ok(!/SITE_ACTUEL/.test(page), 'SITE_ACTUEL ne doit plus apparaître');
   assert.ok(/const siteId = employee\.site_id|siteId\s*=\s*employee\.site_id/.test(page), 'siteId doit venir de employee.site_id');
 });
@@ -118,9 +119,6 @@ t('valeurs : la période affichée est la plus récente, et la carte écrit « �
   const r = resume(vieux.concat(LIGNES), []);
   assert.strictEqual(r.debut, D);
   assert.strictEqual(r.marge, 160);
-  assert.ok(/nombre: fmtNb\(mi\.marge\) \+ ' €'/.test(page), 'le nombre porte l\'unité €');
-  assert.ok(/unite: 'marge du ' \+ fmtDateCourte\(mi\.debut\) \+ ' au ' \+ fmtDateCourte\(mi\.fin\)/.test(page), 'l\'unité nomme la période');
-  assert.ok(/total: "Marge de la période d'import · " \+ fmtPct\(mi\.taux\)/.test(page), 'le total nomme le taux');
 });
 
 setTimeout(() => { console.log(echecs ? '\n' + echecs + ' échec(s)' : '\nTout est vert'); }, 0);

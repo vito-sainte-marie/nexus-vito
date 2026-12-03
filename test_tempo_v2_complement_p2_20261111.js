@@ -19,7 +19,7 @@ t('codes conservés dans data-arbitrage', () => {
 });
 t('valeur Boutique en euros', () => {
   assert.ok(/fmtNb\(mi\.marge\)\s*\+\s*' €'/.test(scripts));
-  assert.ok(/Marge de la période d'import · /.test(scripts));
+  assert.ok(/Marge estimée au PMP/.test(scripts));
 });
 t('mention de période sur les trois cartes + pastille', () => {
   for (const id of ['indPiste', 'indBoutique', 'indFdj']) {
