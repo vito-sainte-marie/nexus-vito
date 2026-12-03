@@ -240,7 +240,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
 <script src="nexus-vocabulaire.js?v=20261112-1500"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
 <script src="nexus-produits-mesure.js?v=20261128mpc2"></script>
-<script src="nexus-tempo.js?v=20261203s2b"></script>
+<script src="nexus-tempo.js?v=20261203s2c"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -457,7 +457,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
   // Remplit une carte : état 'ok' = Fait mesuré ; sinon Non qualifié, jamais d'estimation.
   const detailExtra = {};
   // « En bref » : relit les trois cartes déjà remplies, la comparabilité et la première découverte retenue.
-  const enBrefEtat = { faible: null, decouverte: null, periode: null, importBoutique: null };
+  const enBrefEtat = { faible: null, decouverte: null, periode: null, moisBoutique: null };
   const NOM_ACTIVITE_ENBREF = { piste: 'Piste', boutique: 'Boutique', fdj: 'FDJ' };
   function majEnBref() {
     const p = document.getElementById('enBrefTexte');
@@ -467,7 +467,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
       return { nom, evol: ev ? ev.textContent : '' };
     });
     const r = window.NexusTempo.syntheseEnBref({ activites, faible: enBrefEtat.faible, decouverte: enBrefEtat.decouverte,
-      periode: enBrefEtat.periode, importBoutique: enBrefEtat.importBoutique });
+      periode: enBrefEtat.periode, moisBoutique: enBrefEtat.moisBoutique });
     p.textContent = r.texte || 'Donnée en cours de branchement';
     const per = document.getElementById('enBrefPeriode'), note = document.getElementById('enBrefNote');
     if (per) per.textContent = r.periode;
@@ -841,7 +841,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
       perBoutique = (mi.couvertureIncomplete ? 'Mois partiel : ' + mi.joursCouverts + ' jours sur ' + mi.joursDuMois : 'Mois couvert : ' + mi.joursDuMois + ' jours') +
         ' · ' + libMois(mi.mois) + ' · CA : ' + fmtNb(mi.ca) + ' € · produits d\'appel inclus' +
         (mi.lignesSansMarge > 0 ? ' · ' + pluriel(mi.lignesSansMarge, 'ligne sans marge', 'lignes sans marge') + ' (marge partielle)' : '');
-      enBrefEtat.importBoutique = { debut: mi.debut, fin: mi.fin };
+      enBrefEtat.moisBoutique = { mois: mi.mois, partiel: mi.couvertureIncomplete };
       if (mi.debut !== bornes.debut || mi.fin !== bornes.fin) perBoutique += ' · Période différente des litres et de la FDJ';
     }
     // Marge par catégorie (lot D2) : marges réelles des imports, hors produits d'appel, deux périodes d'import comparables.

@@ -34,20 +34,10 @@ const t = async (nom, f) => { await f(); n++; console.log('OK ' + nom); };
     const f = IDX.calculerFacteurs(jeu(), { natures: [] });
     assert.ok(Math.abs(f.margeReelle - d.taux) < 1e-12, f.margeReelle + ' vs ' + d.taux);
   });
-  await t('Tempo : même CA, même marge, même taux', () => {
-    const an = r => sb.NexusPeriodes.analyserPeriodes(r, { appariement: 'dernieres' });
-    const r = T.resumerMargeImport(jeu(), ['APPEL Lait'], an, { mesure: PM, natures: [] });
-    assert.strictEqual(r.etat, 'ok');
-    assert.strictEqual(r.ca, d.ca_commercial);
-    assert.strictEqual(r.marge, d.marge);
-    assert.ok(Math.abs(r.taux - d.taux) < 1e-12);
-  });
   await t('natures en échec (null) : non calculable partout', () => {
     const nc = PM.margeDirectrice(jeu(), null);
     assert.strictEqual(nc.etat, 'non_calculable'); assert.strictEqual(nc.taux, null);
     assert.strictEqual(IDX.calculerFacteurs(jeu(), { natures: null }).margeReelle, null);
-    const an = r => sb.NexusPeriodes.analyserPeriodes(r, { appariement: 'dernieres' });
-    assert.notStrictEqual(T.resumerMargeImport(jeu(), [], an, { mesure: PM, natures: null }).etat, 'ok');
   });
   await t('chargerProduitsLignes : une seule lecture products, toutes + sansAppel', async () => {
     const vus = [];

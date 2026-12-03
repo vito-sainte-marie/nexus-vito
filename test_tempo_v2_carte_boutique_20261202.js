@@ -29,7 +29,6 @@ vm.runInContext(lire('nexus-tempo.js'), g);
 const NT = g.NexusTempo || w.NexusTempo;
 const Mesure = require('./nexus-produits-mesure.js');
 const P = g.NexusPeriodes || w.NexusPeriodes;
-assert.ok(NT && NT.resumerMargeImport, 'NexusTempo.resumerMargeImport introuvable');
 assert.ok(P && P.analyserPeriodes, 'NexusPeriodes.analyserPeriodes introuvable');
 
 // --- Jeu de type Test : une période d'import, trois lignes commerciales, un ACOMPTE (opération de caisse), une ligne négative ---
@@ -43,7 +42,12 @@ const LIGNES = [
   L('ACOMPTE', 500, 0, 5),
 ];
 const OPTS = (natures) => ({ mesure: Mesure, natures });
-const resume = (rows, natures) => NT.resumerMargeImport(rows, [], P.analyserPeriodes, OPTS(natures));
+// La page ne recalcule plus la marge (S2-Boutique) : ces valeurs sont celles du moteur de mesure, que le serveur reprend.
+const resume = (rows, natures) => {
+  const d = Mesure.margeDirectrice(rows, natures);
+  if (d.etat !== 'calculable' || !(d.ca_commercial > 0)) return { etat: 'absent', taux: null };
+  return { etat: 'ok', ca: d.ca_commercial, marge: d.marge, taux: d.taux, nbArticles: d.lignes_commerciales, debut: D, fin: F };
+};
 
 // --- 1. Rôle : la page n'admet que manager et gérant, et passe le site de l'employé aux natures ---
 const page = lire('NEXUS-Tempo-v2.html');
@@ -114,11 +118,4 @@ t('valeurs : une ligne négative sans nature est signalée à qualifier, jamais 
   assert.strictEqual(d.anomalies_a_qualifier[0].article, 'REMBOURSEMENT');
   assert.strictEqual(d.marge, 150);
 });
-t('valeurs : la période affichée est la plus récente, et la carte écrit « € » et « marge du … au … »', () => {
-  const vieux = LIGNES.map(l => Object.assign({}, l, { periode_debut: '2026-10-01', periode_fin: '2026-10-14', marge: 1 }));
-  const r = resume(vieux.concat(LIGNES), []);
-  assert.strictEqual(r.debut, D);
-  assert.strictEqual(r.marge, 160);
-});
-
 setTimeout(() => { console.log(echecs ? '\n' + echecs + ' échec(s)' : '\nTout est vert'); }, 0);

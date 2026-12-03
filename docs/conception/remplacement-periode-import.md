@@ -24,7 +24,7 @@ Lecture du code seulement, aucune lecture de données de Production.
 | Rayon (`construireRayonsDepuisLignes`) | `analyserPeriodes`, mode « dernières » | Non, mais la paire de comparaison peut se recouper : distorsion signalée, non corrigée. |
 | Rapport (CA et marge par période) | période exacte | Non. |
 | Brief, marge (`chargerProduitsLignes`) | toutes les lignes puis `analyserPeriodes` | Non. |
-| Marge+ de l'accueil (`chargerMargePlusHome`, `resumerMargeImport`) | `analyserPeriodes`, une période d'affichage | Non. |
+| Marge+ de l'accueil (`chargerMargePlusHome`) | `analyserPeriodes`, une période d'affichage | Non. |
 | Tempo (`calculerPeriodesProduitsAppel`) | une clé `debut|fin` par période | Non. |
 | S2 Produits, résultats officiels (S2.1) | union des jours couverts, refus si chevauchement | Non. Les lignes de vente sont « non mesuré » tant que deux imports se recoupent. |
 
