@@ -124,7 +124,10 @@ do $$ declare r jsonb; begin
   r := public.produits_traiter(10); insert into ctx values ('t1', r::text);
   r := public.produits_traiter(10); insert into ctx values ('t2', r::text);
 end $$;
-select pg_temp.chk('4 produits_traiter publie une fois', (select (val::jsonb->>'publiees')::int from ctx where k='t1') = 1);
+-- S2-BOUTIQUE M1 : le job traite toutes les tâches en attente de la base, pas seulement celles de cette épreuve (le
+-- rattrapage de M1 en crée sur Test). On compte donc les lots du site de l'épreuve, pas le total publié par le passage.
+select pg_temp.chk('4 produits_traiter publie une fois (un seul lot pour le site s2-a)',
+  (select count(*) from public.resultats_lots where site_id = 's2-a' and moteur = 'produits') = 1);
 select pg_temp.chk('4 second passage : rien à publier', (select (val::jsonb->>'publiees')::int from ctx where k='t2') = 0);
 select pg_temp.chk('4 une seule génération pour (site, produits, période)',
   (select count(*) from public.resultats_lots l where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10') = 1);
@@ -136,7 +139,11 @@ select pg_temp.chk('4 un import modifié ouvre une nouvelle demande (clé = empr
 -- ÉPREUVE 7 (volume) : lignes publiées pour UNE référence × UNE période × UN site.
 select pg_temp.chk('7 volume : 10 lignes pour une référence × une période × un site (7 + 3 de couverture S2.1)',
   (select count(*) from public.resultats_lignes li join public.resultats_lots l on l.id = li.lot_id
-    where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10') = 10);
+    where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10' and li.dimension <> '@station') = 10);
+-- S2-BOUTIQUE M1 : le lot porte en plus le résultat de station, 15 lignes par site et par mois, quel que soit le périmètre.
+select pg_temp.chk('7 volume : 15 lignes de station par site et par mois (S2-BOUTIQUE M1)',
+  (select count(*) from public.resultats_lignes li join public.resultats_lots l on l.id = li.lot_id
+    where l.site_id='s2-a' and l.moteur='produits' and l.periode='2026-10' and li.dimension = '@station') = 15);
 select pg_temp.chk('7 les lignes publiées portent les valeurs attendues (café : 15 u, 52,50 €)', (
   select bool_and(true) and
     (select valeur from public.resultats_lignes li join public.resultats_lots l on l.id=li.lot_id where l.site_id='s2-a' and l.moteur='produits' and li.indicateur='quantite_vendue') = 15

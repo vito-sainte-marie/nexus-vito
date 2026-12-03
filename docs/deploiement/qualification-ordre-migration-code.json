@@ -2702,6 +2702,52 @@
         "blob_provenance": "git hash-object supabase/migrations/20261201180000_connexion_createur_pose_code_gerant.sql"
       },
       "trace": "#409 ; Guardian 7330587806 ; PR Le createur pose un code au gerant (brouillon)."
+    },
+    "20261203100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "S2-Boutique M1 (#409) : resultat officiel de la station sous la dimension @station (15 lignes par site et mois), demande de recalcul seulement si l'etat du mois change, declencheur d'import elargi a chaque mois touche, rattrapage d'une demande par site et mois ayant des lignes (aucune planification). Correctif du defaut S2.1 jours_couverts a zero. Droits service_role seulement. Retour fourni.",
+      "objets_crees": [],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261203100000_retour_produits_s2_boutique_station.sql",
+      "valide_par": null,
+      "valide_le": null,
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-03T20:00:00Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "CC",
+        "outil": "supabase/epreuves/produits_s2_boutique_station.sql (55 controles, 0 KO, ROLLBACK) ; gardes test_produits_s2_boutique_20261203.js et _parite_ ; retour rejoue sur Test, 0 ecart.",
+        "identite_constatee": "Test, migration appliquee, resultat station de nexus-station-test 2026-11 publie : marge 160, CA 350, taux 45,71, 14 jours sur 30, partiel.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL (Test)",
+        "verdict": "Epreuve verte sur Test, residu 0. Production non appliquee ; migration : un GO distinct du gerant.",
+        "blob_migration": "066981b3d2efc4ce10d186ecda86da1fb780b89d",
+        "blob_provenance": "git hash-object supabase/migrations/20261203100000_produits_s2_boutique_station.sql"
+      },
+      "trace": "#409 ; Guardian 7381961924 ; PR S2-Boutique (brouillon)."
+    },
+    "20261203110000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "S2-Boutique M2 (#409, arbitrage C1) : demandes de recalcul au retrait de lignes de products et a la declaration, l'annulation ou le remplacement d'une nature. En Production le job produits-traiter tourne chaque minute et traitera ces taches aussitot ; la migration ne planifie rien. Echec de demande journalise, jamais bloquant. Retour fourni.",
+      "objets_crees": [],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261203110000_retour_produits_s2_boutique_declencheurs.sql",
+      "valide_par": null,
+      "valide_le": null,
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-03T20:00:00Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "CC",
+        "outil": "supabase/epreuves/produits_s2_boutique_declencheurs.sql (27 controles, 0 KO, ROLLBACK) ; retour rejoue sur Test, 0 ecart.",
+        "identite_constatee": "Test, migration appliquee, resultat station de nexus-station-test 2026-11 publie : marge 160, CA 350, taux 45,71, 14 jours sur 30, partiel.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL (Test)",
+        "verdict": "Epreuve verte sur Test, residu 0. Production non appliquee ; migration : un GO distinct du gerant.",
+        "blob_migration": "685a38f6795fcf20a142ba764860e80c590b81be",
+        "blob_provenance": "git hash-object supabase/migrations/20261203110000_produits_s2_boutique_declencheurs.sql"
+      },
+      "trace": "#409 ; Guardian 7381961924 ; PR S2-Boutique (brouillon)."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
