@@ -39,7 +39,7 @@ select c.periode, count(*) as lignes from public.resultats_courant c
  where c.moteur = 'produits' and c.site_id = :site and l.dimension = '@station'
  group by 1 order by 1;
 select statut, count(*) from public.resultats_taches where moteur = 'produits' and site_id = :site group by 1;
-select type, count(*) from public.resultats_incidents where site_id = :site and created_at > :debut_application group by 1;
+select type, count(*) from public.resultats_incidents where site_id = :site and cree_le > :debut_application group by 1;
 ```
 Attendu : aucune tâche `echec` ni incident `demande produits en échec` ; chaque mois courant porte 15 lignes `@station`.
 3.3 **Comparaison au calcul provisoire pour le dernier mois mesuré** : lire `marge_estimee_pmp`, `ca_commercial_ht` et `taux_marge`
