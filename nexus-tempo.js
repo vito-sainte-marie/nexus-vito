@@ -2751,8 +2751,9 @@
     if (!acts.length || !V) return { periode: '', texte: '', note: '' };
     const per = e.periode && e.periode.debut && e.periode.fin ? e.periode : null;
     const periode = per ? 'Du ' + dateLongue(per.debut, per.debut.slice(0, 4) !== per.fin.slice(0, 4)) + ' au ' + dateLongue(per.fin, true) + '.' : '';
-    const imp = e.importBoutique && e.importBoutique.debut && e.importBoutique.fin
-      ? 'import du ' + dateLongue(e.importBoutique.debut, e.importBoutique.debut.slice(0, 4) !== e.importBoutique.fin.slice(0, 4)) + ' au ' + dateLongue(e.importBoutique.fin, true) : '';
+    // S2-Boutique : la marge boutique est celle du mois que la carte affiche (résultat officiel), pas d'une période d'import.
+    const mb = e.moisBoutique && /^\d{4}-\d{2}$/.test(e.moisBoutique.mois) ? e.moisBoutique : null;
+    const imp = mb ? new Date(Date.UTC(+mb.mois.slice(0, 4), +mb.mois.slice(5, 7) - 1, 1)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + (mb.partiel ? ', mois partiel' : '') : '';
     const liste = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0];
     const maj = t => t.charAt(0).toUpperCase() + t.slice(1);
     const stables = [], hausses = [], baisses = [], inconnus = [];
