@@ -838,8 +838,9 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
     const libMois = iso => { const [y, m] = iso.split('-'); return new Date(Date.UTC(+y, +m - 1, 1)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
     let perBoutique = null;
     if (mi.etat === 'ok') {
-      perBoutique = (mi.partiel ? 'Mois partiel : ' + mi.joursCouverts + ' jours sur ' + mi.joursDuMois : 'Mois complet : ' + mi.joursDuMois + ' jours') +
-        ' · ' + libMois(mi.mois) + ' · CA : ' + fmtNb(mi.ca) + ' € · produits d\'appel inclus';
+      perBoutique = (mi.couvertureIncomplete ? 'Mois partiel : ' + mi.joursCouverts + ' jours sur ' + mi.joursDuMois : 'Mois couvert : ' + mi.joursDuMois + ' jours') +
+        ' · ' + libMois(mi.mois) + ' · CA : ' + fmtNb(mi.ca) + ' € · produits d\'appel inclus' +
+        (mi.lignesSansMarge > 0 ? ' · ' + pluriel(mi.lignesSansMarge, 'ligne sans marge', 'lignes sans marge') + ' (marge partielle)' : '');
       enBrefEtat.importBoutique = { debut: mi.debut, fin: mi.fin };
       if (mi.debut !== bornes.debut || mi.fin !== bornes.fin) perBoutique += ' · Période différente des litres et de la FDJ';
     }
@@ -857,13 +858,15 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
         ? 'Des imports du mois se chevauchent : aucune marge n\'est additionnée.' : 'Le mois ne contient aucune ligne de vente mesurable.']
     }[mi.etat];
     remplirCarte('indBoutique', mi.etat === 'ok'
-      ? { ok: true, nombre: fmtNb(mi.marge) + ' €', unite: 'marge de ' + libMois(mi.mois) + (mi.partiel ? ' · partiel' : ''),
+      ? { ok: true, nombre: fmtNb(mi.marge) + ' €', unite: 'marge de ' + libMois(mi.mois) + (mi.couvertureIncomplete ? ' · partiel' : ''),
           total: 'Marge estimée au PMP' + (mi.taux === null ? '' : ' · ' + fmtPct(mi.taux) + ' du CA commercial'), periode: perBoutique,
           evolution: ab && ab.etat === 'ok' ? 'Comparaison d\'un import à l\'autre : voir le détail' : '',
           note: mi.moisNonMesure ? 'Mois ' + libMois(mi.moisNonMesure.mois) + ' non mesuré' + (mi.moisNonMesure.chevauchement ? ' : imports qui se chevauchent' : '') : '' }
       : { ok: false, valeur: texteEtat[0], total: texteEtat[1], periode: 'Période : ' + ABSENT.toLowerCase() });
-    habiller('indBoutique', { evol: evolBoutique,
-      couverture: mi.etat === 'ok' ? (mi.partiel ? mi.joursCouverts + '/' + mi.joursDuMois + ' j' : mi.joursDuMois + '/' + mi.joursDuMois + ' j') : '' });
+    // Une seule voix : la carte ne porte aucune tendance tant qu'aucune comparaison officielle n'existe (Brief v4 § 18, arbitrage D).
+    // La comparaison d'un import à l'autre (ab), calculée autrement, reste au niveau 3.
+    habiller('indBoutique', { evol: 'Tendance non déterminée',
+      couverture: mi.etat === 'ok' ? (mi.couvertureIncomplete ? mi.joursCouverts + '/' + mi.joursDuMois + ' j' : mi.joursDuMois + '/' + mi.joursDuMois + ' j') : '' });
     detailExtra.indBoutique = [];
     if (ab && ab.etat === 'ok') detailExtra.indBoutique.push({ titre: 'Évolution d\'un import à l\'autre', lignes: ['Marge par jour : ' + fmtNb(ab.global.margeE) + ' € contre ' + fmtNb(ab.global.margeR) + ' € · ' + evolBoutique, 'Calcul sur les imports, hors produits d\'appel : il ne reprend pas le résultat officiel du mois affiché sur la carte.'] });
     if (ab && ab.etudiee) {

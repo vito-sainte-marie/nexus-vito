@@ -1612,11 +1612,13 @@
         continue;
       }
       const jc = v('jours_couverts'), jm = v('jours_du_mois');
-      const partiel = L.marge_estimee_pmp.etat === 'partiel';
+      // Deux causes distinctes d'un résultat « partiel » : couverture incomplète du mois, ou lignes sans marge dans un mois couvert.
+      const couvertureIncomplete = jc !== null && jm !== null && jc < jm;
+      const lignesSansMarge = v('lignes_sans_marge') || 0;
       const [y, mo] = r.mois.split('-').map(Number);
       const dernier = new Date(Date.UTC(y, mo, 0)).getUTCDate();
       return {
-        etat: 'ok', mois: r.mois, partiel,
+        etat: 'ok', mois: r.mois, couvertureIncomplete, lignesSansMarge,
         debut: r.mois + '-01', fin: r.mois + '-' + String(dernier).padStart(2, '0'),
         marge: v('marge_estimee_pmp'), ca: v('ca_commercial_ht'), taux: v('taux_marge') === null ? null : v('taux_marge') / 100,
         joursCouverts: jc, joursDuMois: jm, aQualifier: v('lignes_a_qualifier') || 0,

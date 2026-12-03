@@ -16,10 +16,10 @@ const page = lire('NEXUS-Tempo-v2.html');
 
 const ligne = (indicateur, etat, valeur) => ({ indicateur, dimension: '@station', etat, valeur, unite: null, constat: null });
 const lot = (lignes) => ({ lot_id: 'x', generation: 1, periode_close: false, publie_le: '2026-12-03T15:00:00Z', somme_controle: 'x', lignes });
-const complet = (etat, jc, jm) => lot([
+const complet = (etat, jc, jm, sansMarge) => lot([
   ligne('marge_estimee_pmp', etat, 160), ligne('ca_commercial_ht', etat, 350), ligne('taux_marge', etat, 45.71),
   ligne('jours_couverts', jc ? 'mesure' : 'non_mesure', jc || null), ligne('jours_du_mois', 'mesure', jm),
-  ligne('chevauchements_imports', 'mesure', 0), ligne('lignes_a_qualifier', etat, 0)]);
+  ligne('chevauchements_imports', 'mesure', 0), ligne('lignes_a_qualifier', etat, 0), ligne('lignes_sans_marge', 'mesure', sansMarge || 0)]);
 const vide = lot([ligne('marge_estimee_pmp', 'non_mesure', null), ligne('ca_commercial_ht', 'non_mesure', null), ligne('chevauchements_imports', 'mesure', 0)]);
 const chev = lot([ligne('marge_estimee_pmp', 'non_mesure', null), ligne('ca_commercial_ht', 'non_mesure', null), ligne('chevauchements_imports', 'mesure', 2)]);
 const R = (mois, data, error) => ({ mois, data: data || null, error: error || null });
@@ -32,13 +32,32 @@ t('mois récents : trois mois, du plus récent au plus ancien, passage d\'année
 });
 t('A1 : un mois complet mesuré donne marge 160, CA 350, taux 45,71 %, 30 jours sur 30', () => {
   const c = T.carteBoutiqueOfficielle([R('2026-11', complet('mesure', 30, 30))]);
-  assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.partiel, false);
+  assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.couvertureIncomplete, false); assert.strictEqual(c.lignesSansMarge, 0);
   assert.strictEqual(c.marge, 160); assert.strictEqual(c.ca, 350); assert.ok(Math.abs(c.taux - 0.4571) < 1e-9);
   assert.strictEqual(c.debut, '2026-11-01'); assert.strictEqual(c.fin, '2026-11-30');
 });
 t('A1 : un mois partiel dit « N jours sur M » et reste affiché', () => {
   const c = T.carteBoutiqueOfficielle([R('2026-11', complet('partiel', 21, 30))]);
-  assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.partiel, true); assert.strictEqual(c.joursCouverts, 21); assert.strictEqual(c.joursDuMois, 30);
+  assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.couvertureIncomplete, true); assert.strictEqual(c.lignesSansMarge, 0); assert.strictEqual(c.joursCouverts, 21); assert.strictEqual(c.joursDuMois, 30);
+});
+t('partiel : un mois entièrement couvert dont des lignes n\'ont pas de marge n\'est PAS une couverture incomplète', () => {
+  const c = T.carteBoutiqueOfficielle([R('2026-11', complet('partiel', 30, 30, 3))]);
+  assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.couvertureIncomplete, false); assert.strictEqual(c.lignesSansMarge, 3);
+  assert.strictEqual(c.joursCouverts, 30); assert.strictEqual(c.joursDuMois, 30);
+});
+t('partiel : les deux causes ensemble restent distinctes', () => {
+  const c = T.carteBoutiqueOfficielle([R('2026-11', complet('partiel', 21, 30, 2))]);
+  assert.strictEqual(c.couvertureIncomplete, true); assert.strictEqual(c.lignesSansMarge, 2);
+});
+t('page : « Mois partiel : N jours sur M » seulement si la couverture est incomplète ; les lignes sans marge ont leur texte', () => {
+  assert.ok(/mi\.couvertureIncomplete \? 'Mois partiel : ' \+ mi\.joursCouverts/.test(page));
+  assert.ok(/pluriel\(mi\.lignesSansMarge, 'ligne sans marge', 'lignes sans marge'\) \+ ' \(marge partielle\)'/.test(page));
+  assert.ok(!/mi\.partiel\b/.test(page), 'l\'ancien drapeau partiel ne sert plus à la couverture');
+});
+t('une seule voix : la carte ne porte aucune tendance issue de la comparaison d\'import (ab)', () => {
+  const i = page.indexOf("habiller('indBoutique'");
+  assert.ok(i > 0 && /habiller\('indBoutique', \{ evol: 'Tendance non déterminée'/.test(page.slice(i, i + 200)));
+  assert.ok(!/habiller\('indBoutique', \{ evol: evolBoutique/.test(page));
 });
 t('A1 : le plus récent mois MESURÉ est retenu ; un mois sans résultat ou vide est sauté', () => {
   const c = T.carteBoutiqueOfficielle([R('2026-12'), R('2026-11', vide), R('2026-10', complet('mesure', 31, 31))]);
@@ -87,6 +106,7 @@ t('l\'évolution d\'import à import descend au niveau 3 et la carte y renvoie',
 const mut = [
   ['repli sur le calcul du navigateur', s => s.replace('const mi = T.carteBoutiqueOfficielle(repOfficielles);', 'const mi = T.carteBoutiqueOfficielle(repOfficielles); if (mi.etat !== "ok") T.resumerMargeImport(rProd.data, [], NexusPeriodes.analyserPeriodes, {});'), /T\.resumerMargeImport\(/],
   ['ancien libellé', s => s.replace("produits d'appel inclus\"", "hors produits d'appel\""), /horsAppel\.textContent = " · produits d'appel inclus"/],
+  ['tendance d\'import sur la carte', s => s.replace("habiller('indBoutique', { evol: 'Tendance non déterminée'", "habiller('indBoutique', { evol: evolBoutique"), /habiller\('indBoutique', \{ evol: 'Tendance non déterminée'/],
   ['mois fixe', s => s.replace('T.moisRecents(bornes.fin, 3)', "['2026-11']"), /T\.moisRecents\(bornes\.fin, 3\)/]
 ];
 for (const [nom, f, re] of mut) t('mutant rougit : ' + nom, () => {

@@ -145,7 +145,7 @@ t('le JS de la page est celui du lot Conseiller NEXUS et pictogrammes (empreinte
   // Ré-épinglé le 28/11/2026 (MP-C1 R4) : naturesTempo chargées et passées à resumerMargeImport, rien d'autre.
   // Ré-épinglé le 02/12/2026 (#471) : chargerNatures reçoit siteId (la constante SITE_ACTUEL n'existait pas), rien d'autre.
   // Ré-épinglé le 03/12/2026 (S2-Boutique, #409) : la carte Boutique lit le résultat officiel (resultats_lire_courant), plus de natures ni de calcul navigateur.
-  assert.strictEqual(h, '4df04ade6da0037552eb60a879fe3f60805b2f8dd396ddde9c1e8c1fd425514b');
+  assert.strictEqual(h, 'c488b51d582635b06c4638366693e5c4e37047db30960ca684764eb2aa9f114b');
 });
 
 t('nexus-tempo.js intact (aucune référence aux classes de signature)', () => {
