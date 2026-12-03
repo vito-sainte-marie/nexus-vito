@@ -12,7 +12,11 @@ insert into public.sites (site_id, nom_entreprise, timezone) values ('rpi-a','RP
 insert into public.employees (id, username, nom, role, site_id, est_createur) values
   ('00000000-0000-0000-0000-0000000000a1','rpi-gerant-a','Gérant A','gerant','rpi-a',false),
   ('00000000-0000-0000-0000-0000000000a2','rpi-caissier-a','Caissier A','caissier','rpi-a',false),
-  ('00000000-0000-0000-0000-0000000000b1','rpi-gerant-b','Gérant B','gerant','rpi-b',false);
+  ('00000000-0000-0000-0000-0000000000b1','rpi-gerant-b','Gérant B','gerant','rpi-b',false),
+  ('00000000-0000-0000-0000-0000000000c1','rpi-manager-a','Manager A','manager','rpi-a',false),
+  ('00000000-0000-0000-0000-0000000000c2','rpi-manager-b','Manager B','manager','rpi-b',false),
+  ('00000000-0000-0000-0000-0000000000c3','rpi-employe-a','Employé A','pompiste','rpi-a',false),
+  ('00000000-0000-0000-0000-0000000000c4','rpi-createur-a','Créateur A','pompiste','rpi-a',true);
 
 create function pg_temp.exec(p_uid uuid, p_sql text) returns text language plpgsql as $$
 declare r text;
@@ -144,6 +148,34 @@ select pg_temp.chk('5 aucun chevauchement résiduel (stations A et B)', not exis
   select 1 from (select distinct site, periode_debut d, periode_fin f from public.products where site in ('rpi-a','rpi-b')) a
   join (select distinct site, periode_debut d, periode_fin f from public.products where site in ('rpi-a','rpi-b')) b
     on a.site = b.site and (a.d, a.f) <> (b.d, b.f) and a.d <= b.f and b.d <= a.f));
+
+-- 6 : le manager a le même droit que le gérant, pour sa station seulement (décision du gérant du 01/12, #409)
+select pg_temp.imp('rpi-a','2026-12-01','2026-12-15');
+create temp table ctx2 as select pg_temp.lot('rpi-a','2026-12-01','2026-12-31') as dec_a;
+grant select on ctx2 to authenticated;
+select pg_temp.chk('6 un employé est refusé', pg_temp.exec('00000000-0000-0000-0000-0000000000c3',
+  format($q$select public.import_remplacer_periodes('rpi-a', '[{"debut":"2026-12-01","fin":"2026-12-15"}]'::jsonb, array['%s']::uuid[], true)::text$q$, (select dec_a from ctx2))) like 'ERR:%gérant%');
+select pg_temp.chk('6 le créateur seul (employé) est refusé', pg_temp.exec('00000000-0000-0000-0000-0000000000c4',
+  format($q$select public.import_remplacer_periodes('rpi-a', '[{"debut":"2026-12-01","fin":"2026-12-15"}]'::jsonb, array['%s']::uuid[], true)::text$q$, (select dec_a from ctx2))) like 'ERR:%gérant%');
+select pg_temp.chk('6 le manager d''une autre station est refusé', pg_temp.exec('00000000-0000-0000-0000-0000000000c2',
+  format($q$select public.import_remplacer_periodes('rpi-a', '[{"debut":"2026-12-01","fin":"2026-12-15"}]'::jsonb, array['%s']::uuid[], true)::text$q$, (select dec_a from ctx2))) like 'ERR:%Station%');
+insert into res select 'ap_m', pg_temp.exec('00000000-0000-0000-0000-0000000000c1',
+  format($q$select public.import_remplacer_periodes('rpi-a', '[{"debut":"2026-12-01","fin":"2026-12-15"}]'::jsonb, array['%s']::uuid[], true)::text$q$, (select dec_a from ctx2)));
+select pg_temp.chk('6 le manager de la station obtient l''aperçu', (select r not like 'ERR:%' and (r::jsonb->>'jours_perdus')::int = 0 from res where k='ap_m'));
+insert into res select 'ok_m', pg_temp.exec('00000000-0000-0000-0000-0000000000c1',
+  format($q$select public.import_remplacer_periodes('rpi-a', '[{"debut":"2026-12-01","fin":"2026-12-15"}]'::jsonb, array['%s']::uuid[], false, '%s', true)::text$q$,
+    (select dec_a from ctx2), (select r::jsonb->>'empreinte' from res where k='ap_m')));
+select pg_temp.chk('6 le manager confirme le remplacement', (select r not like 'ERR:%' from res where k='ok_m'));
+select pg_temp.chk('6 le journal nomme le manager', exists (select 1 from public.import_remplacements where site='rpi-a' and employe_id='00000000-0000-0000-0000-0000000000c1'));
+select pg_temp.chk('6 l''audit porte le rôle de l''auteur : manager', exists (select 1 from public.import_audit_log
+  where site='rpi-a' and action='remplacement_periodes' and employe_id='00000000-0000-0000-0000-0000000000c1' and details->>'role_auteur' = 'manager'));
+select pg_temp.chk('6 l''audit du gérant porte le rôle : gerant', exists (select 1 from public.import_audit_log
+  where site='rpi-a' and action='remplacement_periodes' and employe_id='00000000-0000-0000-0000-0000000000a1' and details->>'role_auteur' = 'gerant'));
+select pg_temp.chk('6 lecture du journal : manager et gérant de la station voient les 2 lignes, le manager d''une autre station pas celles-ci, l''employé rien',
+  pg_temp.exec('00000000-0000-0000-0000-0000000000c1', 'select count(*)::text from public.import_remplacements') = '2'
+  and pg_temp.exec('00000000-0000-0000-0000-0000000000a1', 'select count(*)::text from public.import_remplacements') = '2'
+  and pg_temp.exec('00000000-0000-0000-0000-0000000000c2', 'select count(*)::text from public.import_remplacements where site = ''rpi-a''') = '0'
+  and pg_temp.exec('00000000-0000-0000-0000-0000000000c3', 'select count(*)::text from public.import_remplacements') = '0');
 
 select count(*) filter (where not ok) as ko, count(*) as total from v \gset
 \echo Résultat : :ko échec(s) sur :total

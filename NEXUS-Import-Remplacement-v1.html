@@ -117,7 +117,7 @@ details{margin-top:8px}
 
   function rendre() {
     var nbRecoupe = periodes.filter(function (p) { return p.recoupe; }).length;
-    document.getElementById('identite').textContent = 'Station ' + site + ' · réservé au gérant';
+    document.getElementById('identite').textContent = 'Station ' + site + ' · gérant et manager';
     synthese.hidden = false;
     synthese.innerHTML = '<div class="puce"><b>' + nb(periodes.length) + '</b>périodes importées</div>' +
       '<div class="puce"><b>' + nb(nbRecoupe) + '</b>à corriger (se recoupent)</div>' +
