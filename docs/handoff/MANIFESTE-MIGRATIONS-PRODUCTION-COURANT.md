@@ -868,3 +868,26 @@ Les migrations 4 et 5 ont été appliquées dans cet ordre. La migration 6 rempl
 ### Ce que cet addendum ne fait pas
 
 Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409 aux dates et identifiants indiqués. Je n'ai relu aucune de ces valeurs en Production.
+
+## Addendum du 03/12/2026 — deux migrations appliquées en Production par Guardian (S2-Boutique M1 et M2)
+
+### INCLUSES — appliquées en Production (2 migrations)
+
+Appliquées par Guardian, telles quelles, sur le GO migration du gérant du 03/12/2026 à 11:28, relayé sur #409 (compte rendu 7383640189). Le premier essai de M2 était resté sans réponse à la confirmation Supabase et n'avait rien appliqué (vérifié par Guardian) ; M2 a été relancée à 11:41. Comme pour l'addendum du 02/12, la version enregistrée diffère du nom de fichier du dépôt. Écart constaté, non corrigé.
+
+| # | Fichier du dépôt (`supabase/migrations/`) | Version enregistrée en Production | PR | Relais Guardian sur #409 |
+|---|---|---|---|---|
+| 7 | `20261203100000_produits_s2_boutique_station.sql` (blob `066981b3`) | `20261203153009` `produits_s2_boutique_station` | #473 | 7383640189 (GO du 03/12, 11:28) |
+| 8 | `20261203110000_produits_s2_boutique_declencheurs.sql` | `20261203154311` `produits_s2_boutique_declencheurs` | #473 | 7383640189 (relance de 11:41) |
+
+M1 a été appliquée avant M2 (M2 dépend de `produits_demander_si_change`). M1 corrige en Production le défaut de S2.1 (`jours_couverts` à 0 avec `non_mesure`, refusé par `resultats_lignes`).
+
+### Relevés de Guardian (Production comparée à Test)
+
+- Empreintes : les 8 fonctions de M1 et les 5 de M2 ont le même md5(`pg_get_functiondef`) en Production et sur Test. Triggers présents : `produits_import_demande`, `produits_retrait_demande`, `produits_nature_demande_insert`, `_update`, `_delete`. Aucune de ces fonctions n'est exécutable par anon ou authenticated.
+- État avant (15:28 UTC) : S2 et S2.1 inscrites, M1 et M2 absentes, `produits-traiter` et `resultats-recuperer` chaque minute, 5 jobs cron, 2 tâches produits `publiee`, 3 mois attendus pour la station.
+- Lecture de contrôle (site de la station seulement) : 3 demandes de rattrapage, 3 publiées ; 2026-07, 2026-08 et 2026-11 portent 15 lignes `@station` chacun ; aucun incident depuis l'application ; 5 jobs cron et aucune tâche d'un autre moteur, inchangés. Marge officielle de novembre (partiel, 21 jours sur 30) identique à celle de la carte Tempo, écart 0.
+
+### Ce que cet addendum ne fait pas
+
+Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409. Je n'ai relu aucune de ces valeurs en Production.
