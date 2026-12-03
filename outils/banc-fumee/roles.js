@@ -7,6 +7,11 @@
 // Sans PIN : SAUTÉ, jamais vert. Le PIN n'est jamais imprimé.
 'use strict';
 const { connecter } = require('../recette-navigateur-test.js');
+const { suivre, ligneVisite } = require('./suivi-requetes.js');
+
+// Page dont la visite par chaque rôle est toujours décrite (lot BANC-GERANT-TEMPO-V1, guardian #409, 7392305972) : Gérant et Manager
+// sur la même page dans le même run, pour les comparer. Toute visite qui laisse des requêtes en attente est décrite aussi.
+const PAGE_SUIVIE = 'NEXUS-Tempo-v1.html';
 
 const GESTION = ['NEXUS-Paye-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Journal-v1.html'];
 const PAGES_COMMUNES = ['NEXUS-App-v1.html', 'NEXUS-Pointage-v1.html'];
@@ -99,16 +104,23 @@ async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
     } catch (_) {}
   });
   const infos = [], detailPages = [];
+  // Diagnostic seul : observe chaque visite, ne change ni l'attente, ni le délai, ni les pages (voir suivi-requetes.js).
+  const suiviReq = suivre(page);
+  const visiter = async (p, o) => {
+    suiviReq.commencer(p); let abandonnee = true;
+    try { const rep = await page.goto(new URL(p, base).href, o); abandonnee = false; return rep; }
+    finally { suiviReq.terminer(abandonnee); }
+  };
   try {
     await connecter(page, base, nom, env['NEXUS_TEST_' + role.cle + '_PIN']);
     for (const p of role.attendues) {
-      await page.goto(new URL(p, base).href, { waitUntil: 'networkidle' });
+      await visiter(p, { waitUntil: 'networkidle' });
       if (GARDE.test(page.url()) || /NEXUS-Login/i.test(page.url())) ecarts.push({ page: p, code: 'ROLE_ACCES_REFUSE', detail: role.libelle + ' renvoyé vers ' + new URL(page.url()).pathname + new URL(page.url()).search });
     }
     // Pages modifiées par la PR (règle générale du banc, guardian #409 7298169483) : chargement, erreurs JS, globaux Nexus*, contenu attendu.
     for (const p of modifiees) {
       courante = p; const ec0 = ecarts.length;
-      await page.goto(new URL(p, base).href, { waitUntil: 'networkidle' });
+      await visiter(p, { waitUntil: 'networkidle' });
       if (GARDE.test(page.url()) || /NEXUS-Login/i.test(page.url())) { ecarts.push({ page: p, code: 'ROLE_ACCES_REFUSE', detail: role.libelle + ' renvoyé vers ' + new URL(page.url()).pathname + new URL(page.url()).search }); detailPages.push(p + ' : renvoyée'); courante = '(parcours)'; continue; }
       const att = opts.globaux ? opts.globaux(p) : [];
       const manquants = att.length ? await page.evaluate(n => n.filter(g => typeof window[g] === 'undefined'), att).catch(() => att) : [];
@@ -125,7 +137,7 @@ async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
     const communes = new Set([...PAGES_COMMUNES, 'NEXUS-Login-v1.html']);
     const nomsBase = traces.filter(t => communes.has(t.frame) || !t.frame).map(t => t.nom);
     for (const p of role.interdites) {
-      const rep = await page.goto(new URL(p, base).href, { waitUntil: 'networkidle' });
+      const rep = await visiter(p, { waitUntil: 'networkidle' });
       const html = rep ? await rep.text().catch(() => '') : '';
       const titreCible = ((html.match(/<title>([^<]*)<\/title>/i) || [])[1] || '').trim();
       const u = new URL(page.url());
@@ -142,7 +154,9 @@ async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
     const sansReponse = reseau.some(l => /^ECHEC .*\/functions\/v1\/connexion/.test(l));
     ecarts.push({ page: '(connexion)', code: sansReponse ? 'ROLE_CONNEXION_RESEAU' : 'ROLE_CONNEXION', detail: role.libelle + ' : ' + String(e.message).split('\n').map(l => l.trim()).filter(Boolean).join(' ').slice(0, 330) + ' | Suite de l\'écran : ' + fin + ' | Réseau en échec : ' + ([...new Set(reseau)].slice(0, 8).join(' ; ') || 'aucun') });
   } finally { await ctx.close(); }
-  return { ecarts, infos, detailPages, nbModifiees: modifiees.length };
+  const diagnostic = [];
+  for (const v of suiviReq.visites) if (v.resume && (v.page === PAGE_SUIVIE || v.resume.enAttente > 0 || v.resume.abandonnee)) diagnostic.push(...ligneVisite(role.libelle, v.resume));
+  return { ecarts, infos, detailPages, diagnostic, nbModifiees: modifiees.length };
 }
 
 // Retourne { lignes, ecarts }. `base` est une URL d'aperçu Test (la connexion exige la base Test) ;
@@ -154,10 +168,11 @@ async function jouer(browser, base, env, erreursTolerees = [], opts = {}) {
     if (sonde && sonde.etat === 'ORIGINE_NON_AUTORISEE') { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — NON EXÉCUTÉ : origine non autorisée (OPTIONS sur connexion = 403 pour l\'origine de l\'aperçu) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!base) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — pas d\'aperçu Test (--base) ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
     if (!env['NEXUS_TEST_' + role.cle + '_PIN']) { lignes.push('parcours ' + role.libelle + ' : SAUTÉ — secret NEXUS_TEST_' + role.cle + '_PIN absent ; ce contrôle n\'est pas vert, il n\'a pas eu lieu'); continue; }
-    const { ecarts: e, infos, detailPages, nbModifiees } = await parcourir(browser, base, role, env, erreursTolerees, opts);
+    const { ecarts: e, infos, detailPages, diagnostic, nbModifiees } = await parcourir(browser, base, role, env, erreursTolerees, opts);
     for (const d of detailPages) lignes.push('  page modifiée ' + d);
     ecarts.push(...e);
     for (const i of infos) lignes.push('info ' + i);
+    for (const d of diagnostic) lignes.push(d);
     lignes.push('parcours ' + role.libelle + ' : ' + (e.length ? e.length + ' écart(s)' : 'OK (' + (role.attendues.length + nbModifiees) + ' pages attendues dont ' + nbModifiees + ' modifiées par la PR, ' + role.interdites.length + ' interdites)'));
   }
   return { lignes, ecarts };

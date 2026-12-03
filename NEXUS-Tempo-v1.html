@@ -200,14 +200,20 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // dérivées du Plus Code donné par Frédéric). Un échec réseau ne doit
   // jamais bloquer le reste de la page : on retombe sur null et
   // NexusTempo.analyserMeteo affiche honnêtement "Météo indisponible".
+  const DELAI_METEO_MS = 8000;
   async function recupererMeteo(joursExploitables) {
     if (!joursExploitables.length) return null;
     const dates = joursExploitables.map(j => j.date).sort();
     const debut = dates[0], fin = dates[dates.length - 1];
     const { latitude, longitude, timezone } = NexusTempo.COORDONNEES_STATION;
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}&start_date=${debut}&end_date=${fin}&daily=precipitation_sum,temperature_2m_max,temperature_2m_min&timezone=${encodeURIComponent(timezone)}`;
+    // Délai maximal (03/12/2026, BANC-GERANT-TEMPO-V1) : Open-Meteo est un service externe, attendu dans le flux principal.
+    // Sans délai, un service qui ne répond pas laissait la page en chargement malgré « jamais bloquante ». Au dépassement,
+    // la requête est annulée (en-têtes comme corps) et le repli ci-dessous (null => « Météo indisponible ») s'applique.
+    const ctrl = new AbortController();
+    const minuteur = setTimeout(() => ctrl.abort(), DELAI_METEO_MS);
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: ctrl.signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       const meteoParDate = {};
@@ -223,7 +229,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     } catch (err) {
       console.error('Récupération météo (Open-Meteo):', err);
       return null;
-    }
+    } finally { clearTimeout(minuteur); }
   }
 
   // Jour le plus rentable (26/07/2026) : même définition de "produit
