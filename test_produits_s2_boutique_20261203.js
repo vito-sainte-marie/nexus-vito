@@ -112,14 +112,23 @@ const R2 = {
   'une nature déclarée, annulée ou remplacée demande un recalcul': s => {
     const c = sc(s);
     return /create trigger produits_nature_demande_insert\s+after insert on public\.produits_nature_reference/.test(c)
-      && /create trigger produits_nature_demande_update\s+after update on public\.produits_nature_reference/.test(c)
-      && /produits_demander_si_change\(r\.site, r\.periode, 'nature'\)/.test(fonction(s, 'produits_trigger_nature'));
+      && /create trigger produits_nature_demande_update\s+after update on public\.produits_nature_reference\s+referencing old table as anciennes new table as nouvelles/.test(c)
+      && /create trigger produits_nature_demande_delete\s+after delete on public\.produits_nature_reference\s+referencing old table as anciennes/.test(c)
+      && ['produits_trigger_nature', 'produits_trigger_nature_maj', 'produits_trigger_nature_suppr'].every(n => /produits_demander_si_change\(r\.site, r\.periode, 'nature'\)/.test(fonction(s, n)));
+  },
+  'une nature modifiée recalcule l\'ancienne cible ET la nouvelle ; une nature supprimée recalcule l\'ancienne': s => {
+    const m = fonction(s, 'produits_trigger_nature_maj'), d = fonction(s, 'produits_trigger_nature_suppr');
+    return /from nouvelles n/.test(m) && /union\s+select[^;]*from anciennes o/.test(m) && /from anciennes o/.test(d);
+  },
+  'un mois ne demande que par le début de ses lignes contenues (une ligne à cheval ne change aucun mois)': s => {
+    const f = fonction(s, 'produits_mois_de_reference');
+    return /to_char\(p\.periode_debut, 'YYYY-MM'\)/.test(f) && !/periode_fin/.test(f);
   },
   'la nature se rattache au code-barres, sinon au nom normalisé': s => {
-    const f = fonction(s, 'produits_trigger_nature');
-    return /btrim\(p\.code_barres\) = btrim\(n\.code_barres\)/.test(f) && /produits_norm_nom\(p\.article\) = public\.produits_norm_nom\(n\.article\)/.test(f);
+    const f = fonction(s, 'produits_mois_de_reference');
+    return /btrim\(p\.code_barres\) = btrim\(p_code\)/.test(f) && /produits_norm_nom\(p\.article\) = public\.produits_norm_nom\(p_article\)/.test(f);
   },
-  'une demande en échec ne fait jamais échouer l\'écriture et est journalisée': s => ['produits_trigger_retrait', 'produits_trigger_nature'].every(nom => {
+  'une demande en échec ne fait jamais échouer l\'écriture et est journalisée': s => ['produits_trigger_retrait', 'produits_trigger_nature', 'produits_trigger_nature_maj', 'produits_trigger_nature_suppr'].every(nom => {
     const f = fonction(s, nom);
     return /exception when others then/.test(f) && /insert into public\.resultats_incidents/.test(f) && /demande produits en échec/.test(f);
   }),
@@ -127,7 +136,7 @@ const R2 = {
     && !/grant execute[^;]*to\s+(anon|public|authenticated)\b/i.test(sc(s)),
   'les fonctions security definer fixent leur search_path': s => {
     const defs = sc(s).split(/create or replace function/i).slice(1).filter(b => /security definer/i.test(b.split(/\$\$/)[0]));
-    return defs.length === 2 && defs.every(b => /set search_path = public, pg_temp/.test(b.split(/\$\$/)[0]));
+    return defs.length === 5 && defs.every(b => /set search_path = public, pg_temp/.test(b.split(/\$\$/)[0]));
   },
   'M2 n\'écrit dans aucune table de résultats (seul produits_demander_si_change le fait)': s => !/(insert\s+into|update|delete\s+from)\s+public\.resultats_(taches|lots|lignes|courant|demandes)/i.test(sc(s))
 };
@@ -135,10 +144,13 @@ const MUT2 = [
   ['aucune planification pg_cron', s => s + "\nselect cron.schedule('p','* * * * *','select 1');"],
   ['un retrait de lignes demande un recalcul du mois', s => s.replace('after delete on public.products', 'after insert on public.products')],
   ['un retrait de lignes demande un recalcul du mois', s => s.replace("'retrait');\n    exception", "'autre');\n    exception")],
-  ['une nature déclarée, annulée ou remplacée demande un recalcul', s => s.replace('after update on public.produits_nature_reference', 'after delete on public.produits_nature_reference')],
+  ['une nature déclarée, annulée ou remplacée demande un recalcul', s => s.replace('after update on public.produits_nature_reference', 'after truncate on public.produits_nature_reference')],
   ['une nature déclarée, annulée ou remplacée demande un recalcul', s => s.replace('after insert on public.produits_nature_reference', 'before insert on public.produits_nature_reference')],
-  ['la nature se rattache au code-barres, sinon au nom normalisé', s => s.replace('btrim(p.code_barres) = btrim(n.code_barres)', 'false')],
-  ['la nature se rattache au code-barres, sinon au nom normalisé', s => s.replace('public.produits_norm_nom(p.article) = public.produits_norm_nom(n.article)', 'false')],
+  ['la nature se rattache au code-barres, sinon au nom normalisé', s => s.replace('btrim(p.code_barres) = btrim(p_code)', 'false')],
+  ['la nature se rattache au code-barres, sinon au nom normalisé', s => s.replace('public.produits_norm_nom(p.article) = public.produits_norm_nom(p_article)', 'false')],
+  ['une nature modifiée recalcule l\'ancienne cible ET la nouvelle ; une nature supprimée recalcule l\'ancienne', s => s.replace('    union\n    select m.site, m.periode from anciennes o\n      cross join lateral public.produits_mois_de_reference(o.site, o.code_barres, o.article) m\n', '')],
+  ['une nature déclarée, annulée ou remplacée demande un recalcul', s => s.replace('after delete on public.produits_nature_reference', 'after truncate on public.produits_nature_reference')],
+  ['un mois ne demande que par le début de ses lignes contenues (une ligne à cheval ne change aucun mois)', s => s.replace("to_char(p.periode_debut, 'YYYY-MM')", "to_char(p.periode_fin, 'YYYY-MM')")],
   ['une demande en échec ne fait jamais échouer l\'écriture et est journalisée', s => s.replace(/exception when others then/g, 'exception when no_data_found then')],
   ['une demande en échec ne fait jamais échouer l\'écriture et est journalisée', s => s.replace(/demande produits en échec/g, 'autre')],
   ['les déclencheurs ne sont exécutables par personne en direct', s => s.replace('from public, anon, authenticated', 'from public')],

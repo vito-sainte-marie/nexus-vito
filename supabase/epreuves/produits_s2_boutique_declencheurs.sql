@@ -10,7 +10,7 @@ begin insert into v values (p_nom, coalesce(p_ok,false));
   raise notice '% %', case when coalesce(p_ok,false) then 'OK' else 'KO' end, p_nom; end $$;
 
 insert into public.sites (site_id, nom_entreprise, timezone) values
-  ('s2c-a','S2C A','America/Martinique'), ('s2c-b','S2C B','America/Martinique'), ('s2c-c','S2C C','America/Martinique');
+  ('s2c-a','S2C A','America/Martinique'), ('s2c-b','S2C B','America/Martinique'), ('s2c-c','S2C C','America/Martinique'), ('s2c-d','S2C D','America/Martinique');
 select set_config('request.jwt.claims','',true);
 insert into public.employees (id, username, nom, role, site_id, est_createur) values
   ('00000000-0000-0000-0000-0000000004a1','s2c-gerant','Gérant B','gerant','s2c-b', false),
@@ -113,6 +113,39 @@ insert into public.produits_nature_reference (site, article, nature, declare_par
   ('s2c-b','EAU 50CL','operation_caisse','00000000-0000-0000-0000-0000000004a1','epreuve');
 select pg_temp.chk('5 deux déclarations dans la même instruction : une seule tâche active', pg_temp.actives('s2c-b') = 1);
 do $$ begin perform public.produits_traiter(50); end $$;
+
+-- ===== 5b : la cible d'une nature change, une nature est supprimée, un import à cheval ne change aucun mois (site d, 60 € de marge)
+select pg_temp.imp('s2c-d','2026-10-01','2026-10-31','ART X',10,1,100,40);
+select pg_temp.imp('s2c-d','2026-10-01','2026-10-31','ART Y',10,1,50,20);
+do $$ begin perform public.produits_traiter(50); end $$;
+select pg_temp.chk('5b départ : 60 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:60.0000000000000000');
+insert into public.produits_nature_reference (id, site, article, nature, declare_par, commentaire)
+  values ('00000000-0000-0000-0000-00000000c011','s2c-d','ART X','operation_caisse','00000000-0000-0000-0000-0000000004a1','epreuve');
+do $$ begin perform public.produits_traiter(50); end $$;
+select pg_temp.chk('5b ART X déclarée opération de caisse : 20 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:20.0000000000000000');
+-- (point 2) la déclaration est déplacée vers un article qui n'est dans aucun import : le mois de l'ANCIENNE cible doit être recalculé
+update public.produits_nature_reference set article = 'ART Z' where id = '00000000-0000-0000-0000-00000000c011';
+select pg_temp.chk('5b la cible d''une nature change : le mois de l''ancienne référence est mis en file', pg_temp.actives('s2c-d') = 1);
+do $$ begin perform public.produits_traiter(50); end $$;
+select pg_temp.chk('5b ART X redevient commerciale : retour à 60 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:60.0000000000000000');
+-- (point 3) une nature supprimée (delete) remet la référence dans le calcul
+insert into public.produits_nature_reference (id, site, article, nature, declare_par, commentaire)
+  values ('00000000-0000-0000-0000-00000000c012','s2c-d','ART X','operation_caisse','00000000-0000-0000-0000-0000000004a1','epreuve');
+do $$ begin perform public.produits_traiter(50); end $$;
+select pg_temp.chk('5b nouvelle déclaration sur ART X : 20 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:20.0000000000000000');
+delete from public.produits_nature_reference where id = '00000000-0000-0000-0000-00000000c012';
+select pg_temp.chk('5b une nature supprimée met le mois en file', pg_temp.actives('s2c-d') = 1);
+do $$ begin perform public.produits_traiter(50); end $$;
+select pg_temp.chk('5b après suppression : retour à 60 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:60.0000000000000000');
+-- (point 1) un import à cheval (début en octobre, fin en novembre) n'est lu par aucun des deux mois : leur état ne bouge pas
+insert into ctx values ('emp_oct', public.produits_empreinte_etat('s2c-d','2026-10')), ('emp_nov', public.produits_empreinte_etat('s2c-d','2026-11'));
+select pg_temp.imp('s2c-d','2026-10-20','2026-11-10','ART X',99,1,999,333);
+select pg_temp.chk('5b un import à cheval ajouté sur un mois publié ne demande rien (ni octobre ni novembre)', pg_temp.actives('s2c-d') = 0);
+select pg_temp.chk('5b l''état d''octobre et celui de novembre sont inchangés par l''import à cheval',
+  public.produits_empreinte_etat('s2c-d','2026-10') = (select val from ctx where k = 'emp_oct') and public.produits_empreinte_etat('s2c-d','2026-11') = (select val from ctx where k = 'emp_nov'));
+delete from public.products where site = 's2c-d' and periode_fin = '2026-11-10';
+select pg_temp.chk('5b le retrait de l''import à cheval ne demande rien non plus', pg_temp.actives('s2c-d') = 0);
+select pg_temp.chk('5b octobre garde ses 60 € de marge', pg_temp.courant('s2c-d','2026-10','marge_estimee_pmp') = 'mesure:60.0000000000000000');
 
 -- ===== 6 : un import à cheval retiré ne demande rien (aucune ligne contenue dans le mois, rien de publié)
 select pg_temp.imp('s2c-c','2026-10-05','2026-11-09','TRIMESTRE',10,1,100,40);

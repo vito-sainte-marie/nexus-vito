@@ -4,5 +4,9 @@
 drop trigger if exists produits_retrait_demande on public.products;
 drop trigger if exists produits_nature_demande_insert on public.produits_nature_reference;
 drop trigger if exists produits_nature_demande_update on public.produits_nature_reference;
+drop trigger if exists produits_nature_demande_delete on public.produits_nature_reference;
 drop function if exists public.produits_trigger_retrait();
 drop function if exists public.produits_trigger_nature();
+drop function if exists public.produits_trigger_nature_maj();
+drop function if exists public.produits_trigger_nature_suppr();
+drop function if exists public.produits_mois_de_reference(text, text, text);
