@@ -1560,22 +1560,6 @@
     return res;
   }
 
-  // Marge de la période d'import affichée (la plus récente) : MOYENNE de la période d'import, pas une marge jour par jour.
-  // MP-C1 (R4) : une seule voix. La marge vient de NexusProduitsMesure.margeDirectrice (lignes commerciales, hors opérations de
-  // caisse et démarques, déclarations de nature du site), plus de filtre propre qui retirait en silence les lignes négatives.
-  // Sans le moteur de mesure : « absent », jamais une marge recalculée à part. opts : { mesure, natures }.
-  function resumerMargeImport(productsRows, articlesAppel, analyserPeriodes, opts) {
-    // MP-C2 : la marge de la station couvre toutes les lignes commerciales, produits d'appel compris (articlesAppel n'est plus utilisé).
-    const { periodeAffichage, rowsAffichage } = analyserPeriodes(productsRows || []);
-    if (!periodeAffichage) return { etat: 'absent', ca: 0, marge: 0, taux: null, debut: null, fin: null, nbArticles: 0 };
-    const M = (opts && opts.mesure) || (typeof globalThis !== 'undefined' ? globalThis.NexusProduitsMesure : null);
-    const vide = { etat: 'absent', ca: 0, marge: 0, taux: null, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: 0 };
-    if (!M || !M.margeDirectrice) return vide;
-    const d = M.margeDirectrice(rowsAffichage, opts && opts.natures === null ? null : ((opts && opts.natures) || []));
-    if (d.etat !== 'calculable' || !(d.ca_commercial > 0)) return vide;
-    return { etat: 'ok', ca: d.ca_commercial, marge: d.marge, taux: d.taux, debut: periodeAffichage.debut, fin: periodeAffichage.fin, nbArticles: d.lignes_commerciales };
-  }
-
   // Carte Boutique (S2-Boutique, #409) : le résultat OFFICIEL de la station, lu sur le serveur (resultats_lire_courant, moteur
   // « produits », dimension « @station »). Aucun calcul de marge ici, aucun repli sur les lignes de products : sans résultat
   // publié, la carte dit l'état (attente, droit refusé, indisponible), elle ne recalcule pas.
@@ -3264,7 +3248,7 @@
     dernierEtatCapital, analyserImpactDecisionsTempo,
     dateLocale, moyenne, ecartType, evolution,
     calculerConstatTempo, construireCandidatTempo, calculerConstatLitres, dateStationISO, FENETRE_SEMAINES, OCCURRENCES_MIN_JOUR,
-    bornesPeriodeIndicateurs, joursLitresCompletsPiste, joursCaFdjComplets, resumerParJour, resumerMargeImport, carteBoutiqueOfficielle, moisRecents,
+    bornesPeriodeIndicateurs, joursLitresCompletsPiste, joursCaFdjComplets, resumerParJour, carteBoutiqueOfficielle, moisRecents,
     quartsLitresPiste, quartsBoutique, quartsFdj, comparerQuarts, comparerQuartsParJour, exceptionsParJourSemaine, ORDRE_JOURS_SEMAINE,
     bornesReference, comparerPeriodes, joursExceptionnels, exclusionsPiste, exclusionsFdj,
     compositionCalendrier, analyseFeries, FERIES_OBSERVES_MIN, evaluerComparabilite, prixMoyenMesure,
