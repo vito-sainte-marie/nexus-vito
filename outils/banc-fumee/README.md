@@ -46,3 +46,7 @@ qu'une page cassée laisse passer : #448 (`document.write` sous `defer`) et #410
 ## Sonde d'origine (avant les parcours)
 
 Avant de jouer les 4 parcours, le banc envoie un `OPTIONS` à la fonction `connexion` avec l'origine de l'aperçu. Si la réponse est **403**, l'origine n'est pas dans `ORIGINES_AUTORISEES` de Test : les 4 parcours sont « NON EXÉCUTÉ : origine non autorisée » et le verdict est **VERT PARTIEL**. Jamais vert seul (rien n'a été éprouvé), jamais rouge pour des droits (ce n'est pas un défaut du code). Toute autre réponse (ou aucune) laisse les parcours se jouer : un échec réseau reste classé `ROLE_CONNEXION_RESEAU`.
+
+## Diagnostic des requêtes (lot BANC-GERANT-TEMPO-V1)
+
+`suivi-requetes.js` observe chaque visite d'un parcours sans rien changer à l'attente, au délai ni aux pages visitées. Pour NEXUS-Tempo-v1.html (tous les rôles, pour comparer Gérant et Manager dans le même run) et pour toute visite qui laisse des requêtes en attente ou qui est abandonnée, le journal du banc porte une ligne `diagnostic requêtes …` : requêtes lancées, terminées, en échec, en attente, durée de la visite, puis chaque requête en attente (méthode, hôte + chemin, type, ancienneté, statut éventuel). Jamais de paramètre d'URL, d'en-tête, de corps, de jeton ni de PIN.
