@@ -10,7 +10,7 @@ const { connecter } = require('../recette-navigateur-test.js');
 
 const GESTION = ['NEXUS-Paye-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Journal-v1.html'];
 const PAGES_COMMUNES = ['NEXUS-App-v1.html', 'NEXUS-Pointage-v1.html'];
-const PAGE_REMPLACEMENT = 'NEXUS-Import-Remplacement-v1.html'; // réservée au gérant (nexusRequireGestion) ; lecture seule : jamais de clic sur « Remplacer »
+const PAGE_REMPLACEMENT = 'NEXUS-Import-Remplacement-v1.html'; // réservée au gérant et au manager (nexusRequireGestion) ; lecture seule : jamais de clic sur « Remplacer »
 const GARDE = /garde=gestion/;
 
 // Critère de renvoi d'une page interdite (guardian, #409, 7295816744). Fonction pure : elle juge des observations,
