@@ -240,7 +240,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
 <script src="nexus-vocabulaire.js?v=20261112-1500"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
 <script src="nexus-produits-mesure.js?v=20261128mpc2"></script>
-<script src="nexus-tempo.js?v=20261128mpc2"></script>
+<script src="nexus-tempo.js?v=20261203s2b"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -827,15 +827,20 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
       evol: evolCourt(cmpPiste), couverture: piste.jours + '/' + bornes.jours + ' j', constat: constatPiste(apPiste) });
 
     // Boutique : moyenne de la période d'import affichée, pas une marge jour par jour.
-    const naturesTempo = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, siteId) : [];
-    const mi = (rProd.error || rApp.error) ? { etat: 'absent' }
-      : T.resumerMargeImport(rProd.data, (rApp.data || []).map(r => r.article), NexusPeriodes.analyserPeriodes, { mesure: window.NexusProduitsMesure, natures: naturesTempo });
+    // S2-Boutique (#409) : la marge de la carte est le résultat OFFICIEL de la station, lu sur le serveur. Aucun repli sur un calcul
+    // du navigateur : sans résultat publié, la carte dit son état. Mois affiché : le plus récent mois mesuré parmi les trois derniers.
+    const moisCandidats = T.moisRecents(bornes.fin, 3);
+    const repOfficielles = await Promise.all(moisCandidats.map(m => nexusClient.rpc('resultats_lire_courant', { p_moteur: 'produits', p_periode: m })
+      .then(r => ({ mois: m, data: r.data, error: r.error }), e => ({ mois: m, data: null, error: { message: String(e && e.message || e) } }))));
+    const mi = T.carteBoutiqueOfficielle(repOfficielles);
     const horsAppel = document.getElementById('horsAppel');
-    if (horsAppel) horsAppel.textContent = " · hors produits d'appel";
+    if (horsAppel) horsAppel.textContent = " · produits d'appel inclus";
+    const libMois = iso => { const [y, m] = iso.split('-'); return new Date(Date.UTC(+y, +m - 1, 1)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
     let perBoutique = null;
     if (mi.etat === 'ok') {
-      const nbJ = Math.round((Date.parse(mi.fin) - Date.parse(mi.debut)) / 86400000) + 1;
-      perBoutique = 'Du ' + fmtDateCourte(mi.debut) + ' au ' + fmtDate(mi.fin) + ' · ' + pluriel(nbJ, 'jour', 'jours') + ' · CA : ' + fmtNb(mi.ca) + ' €';
+      perBoutique = (mi.couvertureIncomplete ? 'Mois partiel : ' + mi.joursCouverts + ' jours sur ' + mi.joursDuMois : 'Mois couvert : ' + mi.joursDuMois + ' jours') +
+        ' · ' + libMois(mi.mois) + ' · CA : ' + fmtNb(mi.ca) + ' € · produits d\'appel inclus' +
+        (mi.lignesSansMarge > 0 ? ' · ' + pluriel(mi.lignesSansMarge, 'ligne sans marge', 'lignes sans marge') + ' (marge partielle)' : '');
       enBrefEtat.importBoutique = { debut: mi.debut, fin: mi.fin };
       if (mi.debut !== bornes.debut || mi.fin !== bornes.fin) perBoutique += ' · Période différente des litres et de la FDJ';
     }
@@ -845,14 +850,25 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
     const evolBoutique = !ab || ab.etat !== 'ok' ? 'Tendance non déterminée'
       : ab.global.eligible ? (ab.global.sens === 'hausse' ? 'Marge en hausse' : 'Marge en baisse')
       : (ab.global.pctMarge === null ? '' : signePct(ab.global.pctMarge) + ' · ') + 'Marge stable';
+    const texteEtat = {
+      attente: ['Résultat officiel non publié', 'Aucun résultat de marge n\'est encore publié pour les trois derniers mois.'],
+      refuse: ['Réservé aux managers et au gérant', 'La lecture du résultat officiel de la marge est réservée aux managers et au gérant.'],
+      indisponible: ['Résultat officiel indisponible', 'Le résultat officiel de la marge n\'a pas pu être lu. Aucun calcul de remplacement n\'est affiché.'],
+      non_mesure: ['Mois non mesuré', mi.moisNonMesure && mi.moisNonMesure.chevauchement
+        ? 'Des imports du mois se chevauchent : aucune marge n\'est additionnée.' : 'Le mois ne contient aucune ligne de vente mesurable.']
+    }[mi.etat];
     remplirCarte('indBoutique', mi.etat === 'ok'
-      ? { ok: true, nombre: fmtNb(mi.marge) + ' €', unite: 'marge du ' + fmtDateCourte(mi.debut) + ' au ' + fmtDateCourte(mi.fin),
-          total: "Marge de la période d'import · " + fmtPct(mi.taux), periode: perBoutique,
-          evolution: ab && ab.etat === 'ok' ? 'Marge par jour : ' + fmtNb(ab.global.margeE) + ' € contre ' + fmtNb(ab.global.margeR) + ' € · ' + evolBoutique : '' }
-      : { ok: false, valeur: ABSENT, total: 'Total : ' + ABSENT.toLowerCase() });
-    habiller('indBoutique', { evol: evolBoutique,
-      couverture: mi.etat === 'ok' ? pluriel(Math.round((Date.parse(mi.fin) - Date.parse(mi.debut)) / 86400000) + 1, 'j', 'j') + ' d\'import' : '' });
+      ? { ok: true, nombre: fmtNb(mi.marge) + ' €', unite: 'marge de ' + libMois(mi.mois) + (mi.couvertureIncomplete ? ' · partiel' : ''),
+          total: 'Marge estimée au PMP' + (mi.taux === null ? '' : ' · ' + fmtPct(mi.taux) + ' du CA commercial'), periode: perBoutique,
+          evolution: ab && ab.etat === 'ok' ? 'Comparaison d\'un import à l\'autre : voir le détail' : '',
+          note: mi.moisNonMesure ? 'Mois ' + libMois(mi.moisNonMesure.mois) + ' non mesuré' + (mi.moisNonMesure.chevauchement ? ' : imports qui se chevauchent' : '') : '' }
+      : { ok: false, valeur: texteEtat[0], total: texteEtat[1], periode: 'Période : ' + ABSENT.toLowerCase() });
+    // Une seule voix : la carte ne porte aucune tendance tant qu'aucune comparaison officielle n'existe (Brief v4 § 18, arbitrage D).
+    // La comparaison d'un import à l'autre (ab), calculée autrement, reste au niveau 3.
+    habiller('indBoutique', { evol: 'Tendance non déterminée',
+      couverture: mi.etat === 'ok' ? (mi.couvertureIncomplete ? mi.joursCouverts + '/' + mi.joursDuMois + ' j' : mi.joursDuMois + '/' + mi.joursDuMois + ' j') : '' });
     detailExtra.indBoutique = [];
+    if (ab && ab.etat === 'ok') detailExtra.indBoutique.push({ titre: 'Évolution d\'un import à l\'autre', lignes: ['Marge par jour : ' + fmtNb(ab.global.margeE) + ' € contre ' + fmtNb(ab.global.margeR) + ' € · ' + evolBoutique, 'Calcul sur les imports, hors produits d\'appel : il ne reprend pas le résultat officiel du mois affiché sur la carte.'] });
     if (ab && ab.etudiee) {
       const jr = x => pluriel(x.jours, 'jour', 'jours');
       const l = ['Période étudiée : du ' + fmtDateCourte(ab.etudiee.debut) + ' au ' + fmtDate(ab.etudiee.fin) + ' · ' + jr(ab.etudiee)];

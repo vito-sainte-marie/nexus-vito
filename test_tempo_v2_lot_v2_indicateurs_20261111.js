@@ -124,7 +124,7 @@ const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/scri
 
 t('la page n\'écrit rien : ni insert/update/upsert/delete ni RPC', () => {
   assert.ok(!/\.(insert|update|upsert|delete)\s*\(/.test(scripts));
-  assert.ok(!/\.rpc\s*\(/.test(scripts));
+  assert.ok(!/\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts));
 });
 
 t('la page lit uniquement les sources annoncées, filtrées par site', () => {

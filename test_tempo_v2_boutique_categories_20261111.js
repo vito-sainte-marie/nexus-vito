@@ -155,9 +155,11 @@ t('page : étiquettes de la carte Boutique en langage courant, sans code d\'arbi
   assert.ok(/analyseBoutique\(/.test(bloc));
 });
 t('page : la fiche Boutique reçoit une évolution quand la comparaison existe', () => {
+  // S2-Boutique : la carte porte le mois officiel ; la comparaison d'un import à l'autre descend au niveau 3 et la carte y renvoie.
   const i = scripts.indexOf("remplirCarte('indBoutique'");
   assert.ok(i > scripts.indexOf('const ab = '), 'ab calculé avant la carte');
-  assert.ok(/evolution: ab && ab\.etat === 'ok' \? 'Marge par jour : '/.test(scripts.slice(i, i + 900)));
+  assert.ok(/evolution: ab && ab\.etat === 'ok' \? 'Comparaison d\\'un import à l\\'autre : voir le détail'/.test(scripts.slice(i, i + 1200)));
+  assert.ok(/titre: 'Évolution d\\'un import à l\\'autre', lignes: \['Marge par jour : '/.test(scripts));
 });
 t('page : le libellé du choix suit le cas (compensation ou catégorie seule)', () => {
   assert.ok(scripts.includes("'compensation entre catégories' : 'évolution masquée par une catégorie'"));

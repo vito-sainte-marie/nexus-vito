@@ -122,7 +122,7 @@ t('page : aucun code G visible dans les libellés injectés', () => {
   assert.deepStrictEqual(injectes, []);
 });
 t('page : lecture seule — aucune écriture ni RPC', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(scripts));
+  assert.ok(!/\.(insert|update|upsert|delete)\s*\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(scripts));
 });
 
 t('page : les deux lectures d\'audits_caisse sélectionnent vente_piste et les trois litrages', () => {

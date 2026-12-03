@@ -159,7 +159,7 @@ t('page : vocabulaire sans cause ni « anomalie »', () => {
 });
 
 t('lecture seule : aucune écriture, aucune lecture ajoutée', () => {
-  assert.ok(!/\.(insert|update|upsert|delete|rpc)\(/.test(html));
+  assert.ok(!/\.(insert|update|upsert|delete)\(|\.rpc\s*\((?!\s*'resultats_lire_courant')/.test(html));
   assert.strictEqual((html.match(/\.from\(/g) || []).length, 18);
 });
 
