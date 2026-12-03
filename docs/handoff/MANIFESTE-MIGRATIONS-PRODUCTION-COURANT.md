@@ -863,7 +863,7 @@ Les migrations 4 et 5 ont été appliquées dans cet ordre. La migration 6 rempl
 - Migration 1 : empreinte des 14 fonctions identique à Test (`0a0be2ea…`). Aucun job `resultats-recuperer` planifié.
 - Migration 3 : `produits_chevauchements` 177c6cd4, `produits_jours_couverts` ba4b8086, `produits_mesurer` b52a89ff, `produits_traiter` 351372a1, identiques à Test.
 - Migrations 4 et 5 : `nexus_connexion.auteur_autorise` f83f6ed5 (avant : 018db4a0), `nexus_connexion.reinitialiser_code` ebe69d63, `public.import_remplacer_periodes` a32d8d65, identiques à Test.
-- Migration 6 : policy `import_remplacements_lecture_gestion`, md5(`pg_policies.qual`) = `9af44f942e827d9df466c16cc1d88890`, comme sur Test. Fonction `import_remplacer_periodes`, md5(`pg_get_functiondef`) = `1058e20c801ebf39b8623f80b365611e` en Production, contre `93a511dc…` sur Test. Le seul écart tient à cinq lignes de commentaire, présentes en Production comme dans le fichier du dépôt et absentes sur Test. Une fois ces lignes retirées, les deux bases donnent `93a511dc…`.
+- Migration 6 : policy `import_remplacements_lecture_gestion`, md5(`pg_policies.qual`) = `9af44f942e827d9df466c16cc1d88890`, comme sur Test. Fonction `import_remplacer_periodes`, md5(`pg_get_functiondef`) = `1058e20c801ebf39b8623f80b365611e` : identique en Production et sur Test (`1058e20c…`), Test réaligné sur le fichier du dépôt le 02/12.
 
 ### Ce que cet addendum ne fait pas
 
