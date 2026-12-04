@@ -21,7 +21,7 @@ const vide = lot([ligne('marge_estimee_pmp', 'non_mesure', null), ligne('ca_comm
 function monter(lire) {
   const g = { console }; g.window = g; g.globalThis = g; vm.createContext(g);
   g.NexusJoursFeries = require('./nexus-jours-feries.js');
-  ['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-tempo.js', 'nexus-marge-officielle.js',
+  ['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-marge-officielle.js', 'nexus-tempo.js',
    'nexus-indice.js', 'nexus-boussole-moteur.js', 'nexus-carburant-moteur.js', 'nexus-secteurs-moteur.js']
     .forEach(f => vm.runInContext(lire(f), g, { filename: f }));
   return g;
@@ -44,6 +44,13 @@ async function epreuves(lire, nom) {
     assert.strictEqual(c.etat, 'ok'); assert.strictEqual(c.mois, '2026-11'); assert.strictEqual(c.couvertureIncomplete, true);
     assert.ok(Math.abs(M.taux(c) - 0.4571) < 1e-9, 'taux ' + M.taux(c));
     assert.ok(/novembre 2026, partiel : 20 jours sur 30/.test(M.phrasePeriode(c)), M.phrasePeriode(c));
+  });
+  await t(nom + 'indépendance : la lecture de la marge ne dépend d\'aucun autre moteur (ni Tempo, ni jours fériés)', async () => {
+    const seul = { console }; seul.window = seul; seul.globalThis = seul; vm.createContext(seul);
+    vm.runInContext(lire('nexus-marge-officielle.js'), seul);
+    const c = await seul.NexusMargeOfficielle.charger(siteOk, { fin: FIN });
+    assert.strictEqual(c.etat, 'ok'); assert.ok(Math.abs(seul.NexusMargeOfficielle.taux(c) - 0.4571) < 1e-9);
+    assert.ok(!/NexusTempo|NexusJoursFeries/.test(lire('nexus-marge-officielle.js').replace(/\/\/.*$/gm, '')));
   });
   await t(nom + 'une seule lecture : resultats_lire_courant, moteur produits, trois mois civils', async () => {
     const appels = []; await M.charger(faux({}, appels), { fin: '2026-11-20' });
@@ -115,8 +122,8 @@ async function epreuves(lire, nom) {
     }
     for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-App-v1.html', 'NEXUS-Radar-Manager-v1.html']) {
       const s = lire(page);
-      const i = s.indexOf('nexus-marge-officielle.js'), j = s.indexOf('nexus-indice.js'), k = s.indexOf('nexus-tempo.js');
-      assert.ok(i > 0 && k > 0 && i < j, page + ' : nexus-marge-officielle.js absent ou après nexus-indice.js');
+      const i = s.indexOf('nexus-marge-officielle.js'), j = s.indexOf('nexus-indice.js');
+      assert.ok(i > 0 && i < j, page + ' : nexus-marge-officielle.js absent ou après nexus-indice.js');
     }
   });
   await t(nom + 'l\'Indice ne calcule plus la marge de la station à partir des lignes (aucun appel à margeDirectrice pour le taux)', () => {

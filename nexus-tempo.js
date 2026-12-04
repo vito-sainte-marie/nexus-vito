@@ -1560,58 +1560,10 @@
     return res;
   }
 
-  // Carte Boutique (S2-Boutique, #409) : le résultat OFFICIEL de la station, lu sur le serveur (resultats_lire_courant, moteur
-  // « produits », dimension « @station »). Aucun calcul de marge ici, aucun repli sur les lignes de products : sans résultat
-  // publié, la carte dit l'état (attente, droit refusé, indisponible), elle ne recalcule pas.
-  // Arbitrage A1 : le mois affiché est le plus récent mois MESURÉ parmi les mois demandés ; un mois incomplet est « partiel » et
-  // dit « N jours sur M » ; un mois à imports qui se chevauchent n'est pas mesuré et est signalé, jamais sommé.
-  // Les produits d'appel sont inclus depuis MP-C2.
-  function moisRecents(finISO, n) {
-    const m = /^(\d{4})-(\d{2})/.exec(finISO || '');
-    if (!m) return [];
-    let y = +m[1], mo = +m[2];
-    const r = [];
-    for (let i = 0; i < n; i++) { r.push(y + '-' + String(mo).padStart(2, '0')); mo--; if (mo === 0) { mo = 12; y--; } }
-    return r;
-  }
-  // reponses : [{ mois: 'AAAA-MM', data: <jsonb de resultats_lire_courant> | null, error: { code } | null }], du plus récent au plus ancien.
-  function carteBoutiqueOfficielle(reponses) {
-    const liste = Array.isArray(reponses) ? reponses : [];
-    if (!liste.length) return { etat: 'indisponible' };
-    const refus = liste.find(r => r && r.error && (r.error.code === '42501' || /42501/.test(String(r.error.message || ''))));
-    if (refus) return { etat: 'refuse' };
-    let erreur = false, nonMesure = null;
-    for (const r of liste) {
-      if (!r) continue;
-      if (r.error) { erreur = true; continue; }
-      if (!r.data || !Array.isArray(r.data.lignes)) continue;
-      const L = {};
-      r.data.lignes.filter(l => l.dimension === '@station').forEach(l => { L[l.indicateur] = l; });
-      const v = k => (L[k] && L[k].valeur !== null && L[k].valeur !== undefined ? Number(L[k].valeur) : null);
-      const mesure = k => L[k] && (L[k].etat === 'mesure' || L[k].etat === 'partiel') && v(k) !== null;
-      if (!mesure('marge_estimee_pmp') || !mesure('ca_commercial_ht')) {
-        if (!nonMesure && L.marge_estimee_pmp && L.marge_estimee_pmp.etat === 'non_mesure') {
-          nonMesure = { mois: r.mois, chevauchement: (v('chevauchements_imports') || 0) > 0 };
-        }
-        continue;
-      }
-      const jc = v('jours_couverts'), jm = v('jours_du_mois');
-      // Deux causes distinctes d'un résultat « partiel » : couverture incomplète du mois, ou lignes sans marge dans un mois couvert.
-      const couvertureIncomplete = jc !== null && jm !== null && jc < jm;
-      const lignesSansMarge = v('lignes_sans_marge') || 0;
-      const [y, mo] = r.mois.split('-').map(Number);
-      const dernier = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-      return {
-        etat: 'ok', mois: r.mois, couvertureIncomplete, lignesSansMarge,
-        debut: r.mois + '-01', fin: r.mois + '-' + String(dernier).padStart(2, '0'),
-        marge: v('marge_estimee_pmp'), ca: v('ca_commercial_ht'), taux: v('taux_marge') === null ? null : v('taux_marge') / 100,
-        joursCouverts: jc, joursDuMois: jm, aQualifier: v('lignes_a_qualifier') || 0,
-        moisNonMesure: nonMesure, generation: r.data.generation, publieLe: r.data.publie_le
-      };
-    }
-    if (erreur) return { etat: 'indisponible' };
-    return nonMesure ? { etat: 'non_mesure', moisNonMesure: nonMesure } : { etat: 'attente' };
-  }
+  // Carte Boutique (S2-Boutique, #409) : la règle de lecture du résultat officiel vit dans nexus-marge-officielle.js (lot A0 du Brief v4),
+  // pour que la lecture de la marge ne dépende pas de tout le moteur Tempo. Ces deux entrées délèguent, sans changer de comportement.
+  function moisRecents(finISO, n) { return window.NexusMargeOfficielle.moisRecents(finISO, n); }
+  function carteBoutiqueOfficielle(reponses) { return window.NexusMargeOfficielle.carteBoutiqueOfficielle(reponses); }
 
   // Candidat Tempo pour le Conseiller — lot G8 (11/11/2026) : CONSTAT
   // seulement, en litres (GO + SP95 + GNR). Plus d'estimation de valeur,
