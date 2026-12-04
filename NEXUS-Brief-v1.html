@@ -87,10 +87,8 @@
 
   /* HERO — état global du jour, ton dirigeant */
   .brief-hero{
-    margin:14px 20px 6px; padding:30px 22px 26px; border-radius:22px; text-align:center;
-    background:radial-gradient(120% 140% at 50% -10%, rgba(var(--gold-rgb),0.16), rgba(var(--cyan-rgb),0.05) 55%, transparent 80%), var(--panel);
-    border:1px solid rgba(var(--gold-rgb),0.22);
-    box-shadow:0 12px 36px rgba(var(--shadow-rgb),0.35), 0 0 0 1px var(--ghost-faint) inset;
+    margin:14px 20px 6px; padding:20px 22px; border-radius:12px; text-align:left;
+    background:var(--panel); border:1px solid var(--hairline);
   }
   .brief-date{font-family:var(--mono); font-size:10.5px; line-height:14px; height:14px; white-space:nowrap; overflow:hidden; text-overflow:clip; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); margin-bottom:16px;}
   @font-face{font-family:'Plex Mono Secours'; font-weight:700; src:local('Liberation Mono Bold'), local('Courier New Bold'), local('DejaVu Sans Mono Bold'), local('Menlo Bold'); ascent-override:102.5%; descent-override:27.5%; line-gap-override:0%; size-adjust:100%;}
@@ -145,7 +143,6 @@
 
   /* LOT B (Brief v4) : en-tête, trois lectures, grille de secteurs. Jetons de page uniquement, Jour et Nuit par nexus-theme.js. */
   .visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
-  .brief-entete{margin:14px 20px 6px; padding:20px 22px; border-radius:12px; background:var(--panel); border:1px solid var(--hairline);}
   .brief-titre{font-size:20px; font-weight:600; line-height:1.25; margin-bottom:6px;}
   .brief-entete .brief-date{margin-bottom:8px;}
   .brief-fiabilite{font-family:var(--mono); font-size:12px; color:var(--text-mid); line-height:1.5;}
@@ -1212,7 +1209,7 @@
         </article>`;
     }).join('');
     return `
-      <header class="brief-entete">
+      <header class="brief-hero brief-entete">
         <h1 class="brief-titre">Brief du jour</h1>
         <div class="brief-date">${brief.periodeLabel}</div>
         <p class="brief-fiabilite">${fiab.secteursMesures} secteur${fiab.secteursMesures > 1 ? 's' : ''} sur ${fiab.totalSecteurs} mesuré${fiab.secteursMesures > 1 ? 's' : ''}${fiab.dimensionsNonMesurees.length ? ` · ${fiab.dimensionsNonMesurees.length} dimension${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''} non mesurée${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''}` : ''}</p>

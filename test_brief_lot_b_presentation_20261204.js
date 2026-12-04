@@ -50,6 +50,7 @@ function epreuves(page, nom) {
   const partiel = rendre(g, d => { d.fdjResume = { nbQuartsControles: 0 }; d.carburants = null; d.facteurs.cibleMarge = null; return d; });
   t(nom + 'en-tête : titre, date, fiabilité en une ligne', () => {
     assert.ok(/<h1 class="brief-titre">Brief du jour<\/h1>/.test(stable.hero));
+    assert.ok(/<header class="brief-hero brief-entete">/.test(stable.hero), 'le banc de fumée cherche #briefRoot .brief-hero (reference.json)');
     assert.ok(/Période analysée/.test(stable.hero) && /5 secteurs sur 5 mesurés/.test(stable.hero));
     assert.ok(/3 secteurs sur 5 mesurés/.test(partiel.hero) && /dimensions? non mesurée/.test(partiel.hero));
   });
@@ -96,11 +97,13 @@ function charte(page, nom) {
     const css = /LOT B \(Brief v4\)[\s\S]*?\/\* SECTION generic \*\//.exec(page)[0];
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css), 'couleur en dur dans le CSS du lot');
     assert.ok(!/(linear|radial)-gradient|text-shadow|box-shadow/.test(css), 'dégradé ou ombre décorative');
+    const hero = /\.brief-hero\{[^}]*\}/.exec(page)[0];
+    assert.ok(/border-radius:12px/.test(hero) && !/gradient|shadow/.test(hero), 'en-tête : rayon 12 px, ni dégradé ni ombre');
     assert.ok(/\.lecture-carte\{[^}]*border-radius:12px/.test(css) && /\.secteur-carte\{[^}]*border-radius:12px/.test(css));
     assert.ok(/\.secteur-lien\{[^}]*min-height:44px/.test(css) && /\.secteur-repli summary\{[^}]*min-height:44px/.test(css));
     assert.ok(/@media \(min-width:1024px\)/.test(css) && /grid-template-columns:repeat\(3/.test(css), 'disposition 1280 absente');
     assert.ok(!/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(css));
-    assert.ok(/<script src="nexus-theme\.js"><\/script>/.test(page));
+    assert.ok(/<script src="nexus-theme\.js[^"]*"><\/script>/.test(page));
     assert.ok(!/animation|transition/.test(css), 'aucun mouvement écrit à la main dans le lot');
   });
   t(nom + 'U3 : une seule ponctuation finale dans la phrase « Marge non évaluée » de l\'Accueil', () => {
