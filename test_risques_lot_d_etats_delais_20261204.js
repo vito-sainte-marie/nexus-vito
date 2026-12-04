@@ -98,6 +98,8 @@ function controlerMigration(sql) {
   exige('trace manuelle distincte', /jsonb_build_object\('verification', v_preuve, 'resolution', 'decision_manager'\)/);
   exige('aucun droit pour anon', /revoke all on function public\.risque_delai_sans_mesure_jours\(text, jsonb\) from anon;/);
   exige('statuts : aucun CHECK de statut_risque modifié', /resolution_mode in \('mesure', 'decision_manager'\)/);
+  if (/grant execute on function public\.risque_(seuil_mesures_consecutives|delai_sans_mesure_jours|jour_station|fdj_ecarts_ouverts)/.test(sql)) ecarts.push('fonction d\'aide accordée à authenticated');
+  exige('fonctions d\'aide fermées à authenticated', /revoke all on function public\.risque_fdj_ecarts_ouverts\(text, text, date\) from authenticated;/);
   if (/when 'equipe' then/.test(sql)) ecarts.push('équipe : aucun délai');
   if (/nexus_risk_signals_statut_risque_check/.test(sql)) ecarts.push('le CHECK de statut_risque ne doit pas être touché');
   if (/\bdelete\s+from\s+public\.nexus_risk_signals/i.test(sql)) ecarts.push('aucune suppression de signal');
@@ -182,6 +184,7 @@ const mutantsMigration = [
   ['balayage sans mesure récente retiré', (s) => s.replace("'action', 'sans_mesure_recente'", "'action', 'x'")],
   ['équipe sans exemption de balayage', (s) => s.replace('continue when v_delai is null;', '')],
   ['anon peut exécuter', (s) => s.replace('revoke all on function public.risque_delai_sans_mesure_jours(text, jsonb) from anon;', '')],
+  ['aide FDJ rouverte à authenticated', (s) => s + '\ngrant execute on function public.risque_fdj_ecarts_ouverts(text, text, date) to authenticated;\n'],
   ['CHECK de statut modifié', (s) => s + '\nalter table public.nexus_risk_signals drop constraint nexus_risk_signals_statut_risque_check;\n'],
   ['suppression de signal', (s) => s + '\ndelete from public.nexus_risk_signals;\n'],
 ];
@@ -194,7 +197,7 @@ ok(mutantsMigration.length + ' mutants de la migration rougissent la garde');
 
 // 5. La preuve serveur existe et couvre les cas décidés.
 const preuve = lire('outils/preuves/risques_lot_d_etats_delais.sql');
-['D1d', 'D3a', 'D3b', 'D4a', 'D4b', 'D5b', 'D5g', 'D5j', 'D6a', 'D6d', 'D6e'].forEach((c) => assert.ok(preuve.includes("'" + c + ' '), 'preuve SQL : cas ' + c + ' absent'));
+['D1d', 'D3a', 'D3b', 'D4a', 'D4b', 'D5b', 'D5g', 'D5j', 'D6a', 'D6d', 'D6e', 'D7b'].forEach((c) => assert.ok(preuve.includes("'" + c + ' '), 'preuve SQL : cas ' + c + ' absent'));
 ok('preuve SQL (outils/preuves/risques_lot_d_etats_delais.sql) : cas des quatre états, deux mesures, dix mesures, délais, absence, résolution manuelle');
 
 console.log(`\n${n}/${n} épreuves passées.`);

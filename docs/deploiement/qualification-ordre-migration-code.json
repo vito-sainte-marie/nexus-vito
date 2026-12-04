@@ -2751,7 +2751,7 @@
     },
     "20261204150000": {
       "etat": "atomique_ou_procedure_speciale",
-      "justification": "Brief v4 lot D (#409, decisions du gerant du 04/12/2026 11:20, Guardian 7415532027) : regle des quatre etats d'un risque ecrite cote serveur. Quatre colonnes ajoutees a nexus_risk_signals (compteur de mesures consecutives, dernier jour de mesure conforme, derniere mesure, mode de resolution), quatre fonctions d'aide, risque_enregistrer_observations et risque_traiter remplacees (resolution par mesure, delais sans mesure recente, resolution manuelle FDJ tracee decision du manager). Aucun CHECK de statut modifie, aucune ligne supprimee, aucun droit elargi (revoke public et anon, grant authenticated). Le code navigateur tolere l'absence des colonnes (lecture a zero) et ne change pas ce qu'il envoie : retour arriere fourni et rejoue sur Test. Test seulement, aucune Production (GO de migration distinct du gerant requis).",
+      "justification": "Brief v4 lot D (#409, decisions du gerant du 04/12/2026 11:20, Guardian 7415532027) : regle des quatre etats d'un risque ecrite cote serveur. Quatre colonnes ajoutees a nexus_risk_signals (compteur de mesures consecutives, dernier jour de mesure conforme, derniere mesure, mode de resolution), quatre fonctions d'aide, risque_enregistrer_observations et risque_traiter remplacees (resolution par mesure, delais sans mesure recente, resolution manuelle FDJ tracee decision du manager). Aucun CHECK de statut modifie, aucune ligne supprimee, aucun droit elargi (revoke public et anon ; fonctions d'aide fermees aussi a authenticated, appelees seulement des fonctions serveur). Le code navigateur tolere l'absence des colonnes (lecture a zero) et ne change pas ce qu'il envoie : retour arriere fourni et rejoue sur Test. Test seulement, aucune Production (GO de migration distinct du gerant requis).",
       "objets_crees": [
         "colonne public.nexus_risk_signals.mesures_conformes_consecutives",
         "colonne public.nexus_risk_signals.derniere_mesure_conforme_jour",
@@ -2773,12 +2773,12 @@
         "le": "2026-12-04T15:34:37Z",
         "cible": "udljdqxerrbbbajxubfn",
         "par": "CC",
-        "outil": "outils/preuves/risques_lot_d_etats_delais.sql (29 controles, 0 echec, ROLLBACK) ; retour rejoue puis migration rejouee puis preuve rejouee sur Test.",
+        "outil": "outils/preuves/risques_lot_d_etats_delais.sql (30 controles, 0 echec, ROLLBACK) ; retour rejoue puis migration rejouee puis preuve rejouee sur Test.",
         "identite_constatee": "Test, migration appliquee, retour arriere rejoue, migration reappliquee, preuve rejouee ; etat final propre.",
         "lecture_seule": false,
         "moteur": "PostgreSQL (Test)",
         "verdict": "Epreuve verte sur Test. Production non appliquee ; migration : un GO distinct du gerant.",
-        "blob_migration": "1eff3fb9055edb84d887842f945aa1373d7f467c",
+        "blob_migration": "097ba0491a4cc52f27dc620df36685808e7e0ee5",
         "blob_provenance": "git hash-object supabase/migrations/20261204150000_risques_lot_d_etats_et_delais.sql"
       },
       "trace": "#409 ; Guardian 7415532027 ; PR Brief v4 lot D (brouillon)."

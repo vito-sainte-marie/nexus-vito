@@ -144,7 +144,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', current_setting('lotd.mgr'), 'role', 'authenticated')::text, true);
   set local role authenticated;
   begin execute p_sql; v := 'OK';
-  exception when others then v := 'ERR ' || sqlstate || ' ' || (sqlerrm like '%décision du manager%')::text; end;
+  exception when others then v := 'ERR ' || sqlstate || ' ' || (sqlerrm like '%décision du manager%' or sqlstate = '42501')::text; end;
   reset role;
   return v;
 end $f$;
@@ -182,11 +182,19 @@ insert into nexus_risk_signals (site_id,domaine,cle_signal,type_signal,niveau,ni
 select pg_temp.obs('fdj','fdj:quart:1','normale_observee');
 insert into res select 'D6e FDJ : dixième mesure et aucun écart ouvert : résolu par mesure', 'resolu/resolu/10/mesure', pg_temp.etat('fdj:quart:1');
 
--- Droits
-insert into res select 'D7 anon sans EXECUTE sur les fonctions du lot', 'false/false/false',
+-- Droits : aucune fonction d'aide n'est appelable par un compte connecté (isolation multisite)
+insert into res select 'D7 anon et authenticated sans EXECUTE sur les fonctions d''aide, anon sans EXECUTE sur les fonctions du lot', 'false/false/false/false/false/false/false/false/false',
   has_function_privilege('anon','public.risque_enregistrer_observations(text,jsonb)','execute')::text||'/'||
-  has_function_privilege('anon','public.risque_delai_sans_mesure_jours(text,jsonb)','execute')::text||'/'||
-  has_function_privilege('anon','public.risque_fdj_ecarts_ouverts(text,text,date)','execute')::text;
+  has_function_privilege('anon','public.risque_traiter(uuid,text,text)','execute')::text||'/'||
+  has_function_privilege('authenticated','public.risque_delai_sans_mesure_jours(text,jsonb)','execute')::text||'/'||
+  has_function_privilege('authenticated','public.risque_fdj_ecarts_ouverts(text,text,date)','execute')::text||'/'||
+  has_function_privilege('authenticated','public.risque_jour_station(text,timestamptz)','execute')::text||'/'||
+  has_function_privilege('authenticated','public.risque_seuil_mesures_consecutives(text)','execute')::text||'/'||
+  has_function_privilege('anon','public.risque_fdj_ecarts_ouverts(text,text,date)','execute')::text||'/'||
+  has_function_privilege('anon','public.risque_jour_station(text,timestamptz)','execute')::text||'/'||
+  has_function_privilege('anon','public.risque_delai_sans_mesure_jours(text,jsonb)','execute')::text;
+-- Un compte connecté ne peut pas les appeler (même site ou non) : refus 42501
+insert into res select 'D7b un compte connecté appelant risque_fdj_ecarts_ouverts : refus 42501', 'ERR 42501 true', pg_temp.refus($q$select risque_fdj_ecarts_ouverts('nexus-station-test','1','2030-01-01')$q$);
 
 select cas, attendu, obtenu, case when attendu=obtenu then 'PASS' else 'FAIL' end verdict from res order by 1;
 rollback;

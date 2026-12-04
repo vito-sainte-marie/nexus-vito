@@ -29,6 +29,8 @@ alter table public.nexus_risk_signals drop constraint if exists nexus_risk_signa
 alter table public.nexus_risk_signals add constraint nexus_risk_signals_resolution_mode_check
   check (resolution_mode is null or resolution_mode in ('mesure', 'decision_manager'));
 
+-- Fonctions d'aide : appelées seulement de l'intérieur des fonctions serveur (propriétaire) ;
+-- aucun droit pour anon ni authenticated (Guardian 7416443416 : isolation multisite).
 -- ── paramètres de la règle (une seule définition, dupliquée du client et gardée par test) ──
 
 create or replace function public.risque_seuil_mesures_consecutives(p_domaine text)
@@ -90,16 +92,16 @@ $$;
 
 revoke all on function public.risque_seuil_mesures_consecutives(text) from public;
 revoke all on function public.risque_seuil_mesures_consecutives(text) from anon;
+revoke all on function public.risque_seuil_mesures_consecutives(text) from authenticated;
 revoke all on function public.risque_delai_sans_mesure_jours(text, jsonb) from public;
 revoke all on function public.risque_delai_sans_mesure_jours(text, jsonb) from anon;
+revoke all on function public.risque_delai_sans_mesure_jours(text, jsonb) from authenticated;
 revoke all on function public.risque_jour_station(text, timestamptz) from public;
 revoke all on function public.risque_jour_station(text, timestamptz) from anon;
+revoke all on function public.risque_jour_station(text, timestamptz) from authenticated;
 revoke all on function public.risque_fdj_ecarts_ouverts(text, text, date) from public;
 revoke all on function public.risque_fdj_ecarts_ouverts(text, text, date) from anon;
-grant execute on function public.risque_seuil_mesures_consecutives(text) to authenticated;
-grant execute on function public.risque_delai_sans_mesure_jours(text, jsonb) to authenticated;
-grant execute on function public.risque_jour_station(text, timestamptz) to authenticated;
-grant execute on function public.risque_fdj_ecarts_ouverts(text, text, date) to authenticated;
+revoke all on function public.risque_fdj_ecarts_ouverts(text, text, date) from authenticated;
 
 -- ── enregistrement des observations ──
 
