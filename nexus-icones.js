@@ -35,6 +35,7 @@
     'mod-carburants':          { libelle: 'Carburants' },
     'mod-carburants-performance': { libelle: 'Carburants Performance' },
     'mod-capital':             { libelle: 'Capital NEXUS' },
+    'mod-objectifs-station':   { libelle: 'Objectifs de la station' },
     'mod-brief':               { libelle: 'Brief NEXUS' },
     'mod-reception-carburant': { libelle: 'Réception carburant' },
     'mod-assignations':        { libelle: 'Assignations' },

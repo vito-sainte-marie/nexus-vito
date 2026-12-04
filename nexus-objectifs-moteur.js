@@ -112,6 +112,21 @@
     };
   }
 
+  // ---------- 3 bis. phrase de situation (la seule source des libellés de l'écran) ----------
+  // Rend deux phrases : la position à la date (trajectoire de la saison) et la lecture à ce rythme (projection).
+  function phraseSituation(p) {
+    if (!p || typeof p.cible !== 'number' || !isFinite(p.cible)) return { etat: 'sans_objectif', trajectoire: 'Aucun objectif officiel posé pour cette période.', projection: '' };
+    if (typeof p.realise !== 'number' || !isFinite(p.realise)) return { etat: 'non_mesure', trajectoire: 'Réalisé non mesuré : rien à comparer à l\'objectif.', projection: '' };
+    const t = p.trajectoire, j = p.projection;
+    let trajectoire;
+    if (!t || t.etat !== 'ok') trajectoire = 'Pas assez de recul pour comparer à la saison.';
+    else trajectoire = t.lecture === 'en_avance_ou_a_la_trajectoire' ? 'En avance sur la trajectoire de la saison.' : 'En retard sur la trajectoire de la saison.';
+    let projection;
+    if (!j || j.etat === 'trop_tot') projection = 'Trop tôt pour dire si l\'objectif sera atteint.';
+    else projection = j.etat === 'atteint_a_ce_rythme' ? 'Objectif atteint à ce rythme.' : 'Objectif pas atteint à ce rythme.';
+    return { etat: 'ok', trajectoire, projection };
+  }
+
   // ---------- 4. historique des révisions ----------
   // lignes : lignes de station_objectifs d'un même indicateur et d'un même horizon/période, avec id, remplace_id, cible, statut,
   // valide_par / propose_par, valide_le, motif. Retourne la chaîne du premier objectif officiel au courant.
@@ -183,6 +198,6 @@
 
   global.NexusObjectifsMoteur = {
     MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
-    projeter, historiqueRevisions, lireEcartAuxObjectifs, potentiel, mentionOrigine,
+    projeter, phraseSituation, historiqueRevisions, lireEcartAuxObjectifs, potentiel, mentionOrigine,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

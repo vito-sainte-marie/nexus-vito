@@ -40,6 +40,17 @@ function epreuves(M) {
   ok(M.projeter(Object.assign({}, base, { joursMesures: 9 })).etat === 'trop_tot', 'trop peu de jours mesurés : trop tôt');
   const trou = M.projeter(Object.assign({}, base, { jourCourant: '2026-01-20', joursMesures: 10, realise: 600 }));
   ok(trou.rythme_par_jour_mesure === 60, 'les jours sans mesure ne diluent pas le rythme (pas de zéro)');
+  // 3 bis. phrases de situation : un libellé par cas
+  const tr = (lecture) => ({ etat: 'ok', lecture });
+  const pj = (etat) => ({ etat });
+  ok(M.phraseSituation({ cible: null }).trajectoire === 'Aucun objectif officiel posé pour cette période.', 'phrase : sans objectif');
+  ok(/Réalisé non mesuré/.test(M.phraseSituation({ cible: 10, realise: null }).trajectoire), 'phrase : réalisé non mesuré (jamais zéro)');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: { etat: 'indisponible' }, projection: pj('trop_tot') }).trajectoire === 'Pas assez de recul pour comparer à la saison.', 'phrase : pas assez de recul');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: tr('en_avance_ou_a_la_trajectoire'), projection: pj('trop_tot') }).trajectoire === 'En avance sur la trajectoire de la saison.', 'phrase : en avance');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: tr('en_retard_sur_la_trajectoire'), projection: pj('trop_tot') }).trajectoire === 'En retard sur la trajectoire de la saison.', 'phrase : en retard');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: tr('en_retard_sur_la_trajectoire'), projection: pj('trop_tot') }).projection === 'Trop tôt pour dire si l\'objectif sera atteint.', 'phrase : trop tôt pour dire');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: tr('en_retard_sur_la_trajectoire'), projection: pj('atteint_a_ce_rythme') }).projection === 'Objectif atteint à ce rythme.', 'phrase : atteint à ce rythme');
+  ok(M.phraseSituation({ cible: 10, realise: 5, trajectoire: tr('en_avance_ou_a_la_trajectoire'), projection: pj('pas_atteint_a_ce_rythme') }).projection === 'Objectif pas atteint à ce rythme.', 'phrase : pas atteint à ce rythme');
   // 4. révisions
   const h = M.historiqueRevisions(objectifsLignes);
   ok(h.initial.cible === 1000 && h.revisions.length === 1 && h.revisions[0].sens === 'a_la_baisse' && h.revisions[0].motif === 'travaux' && h.revisions[0].auteur === 'p2' && h.courant.cible === 800, 'initial, révision à la baisse, auteur, motif');
@@ -78,6 +89,8 @@ const mutants = [
   ['doublon compté deux fois', 'if (!ex) { choisis[k] = g; return; }', 'choisis[k + Math.random()] = g; return;'],
   ['estimé mêlé au réalisé', "if (g.statut === 'realise') n.realise += g.montant; else n.estime += g.montant;", 'n.estime += g.montant;'],
   ['natures additionnées', 'total_toutes_natures: null', 'total_toutes_natures: 1'],
+  ['phrase en retard lue en avance', "'En retard sur la trajectoire de la saison.'", "'En avance sur la trajectoire de la saison.'"],
+  ['trop tôt lu comme atteint', "if (!j || j.etat === 'trop_tot') projection", "if (!j) projection"],
   ['proposition non marquée', "if (origine === 'proposition_nexus' && statut !== 'officiel')", 'if (false)'],
 ];
 // Le mutant « droite » doit réellement changer le comportement : on remplace la formule par un prorata annuel.
