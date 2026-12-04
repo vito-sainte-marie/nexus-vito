@@ -675,7 +675,7 @@
   const CONSTRUCTEURS_SECTEUR = {
     carburants: (entree, d) => construireSecteurCarburants(entree, d.carburants),
     commerce: (entree, d) => construireSecteurCommerce(entree, d.facteurs),
-    marge: (entree, d) => construireSecteurMarge(entree, { facteurs: d.facteurs, margePlusResultat: d.margePlusResultat, phrasesRisqueMarge: d.phrasesRisqueMarge, signauxRisqueMargeQualifies: d.signauxRisqueMargeQualifies }),
+    marge: (entree, d) => construireSecteurMarge(entree, { facteurs: d.facteurs, margePlusResultat: d.margePlusResultat, finPeriodeMargePlus: d.finPeriodeMargePlus, phrasesRisqueMarge: d.phrasesRisqueMarge, signauxRisqueMargeQualifies: d.signauxRisqueMargeQualifies }),
     fdj: (entree, d) => construireSecteurFdj(entree, d.fdjResume),
     operations: (entree, d) => construireSecteurOperations(entree, {
       jourStation: d.jourStation, constatTempo: d.constatTempo, controlesVerifyRestants: d.controlesVerifyRestants,

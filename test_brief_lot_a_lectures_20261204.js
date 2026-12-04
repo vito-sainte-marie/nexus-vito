@@ -40,7 +40,8 @@ async function epreuves(lire, nom) {
     assert.strictEqual(m.statut, 'Sous la cible'); assert.strictEqual(m.valeur, null); assert.strictEqual(m.activite, null); assert.strictEqual(m.maitrise, null);
     assert.strictEqual(m.lecture.maitrise.anomalies[0].nombre, 3); assert.strictEqual(m.lecture.maitrise.anomalies[0].euros, null);
     assert.ok(!/€|potentiel/.test(m.lecture.maitrise.anomalies[0].texte), 'une seule voix : le gain n\'est pas dans le texte des anomalies');
-    assert.strictEqual(m.lecture.potentiel.euros, 540); assert.strictEqual(m.lecture.potentiel.moteur, 'Marge+'); assert.ok(/estimé/.test(m.lecture.potentiel.texte));
+    assert.strictEqual(m.lecture.potentiel.euros, 540);
+    d.finPeriodeMargePlus = '2026-11-30'; assert.ok(/données au 30\/11/.test(par(construire(d), 'marge').lecture.potentiel.texte), 'le gain Marge+ porte sa date'); assert.strictEqual(m.lecture.potentiel.moteur, 'Marge+'); assert.ok(/estimé/.test(m.lecture.potentiel.texte));
     d.facteurs.margeReelle = 0.30; assert.strictEqual(par(construire(d), 'marge').statut, 'Cible atteinte');
     d.facteurs.cibleMarge = null; assert.strictEqual(par(construire(d), 'marge').statut, 'Non évaluée');
   });
