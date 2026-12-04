@@ -284,7 +284,7 @@
       : "Pas encore de paire de périodes comparables.";
     let changement = null;
     if (facteurs && facteurs.evolutionReelle != null && Math.abs(facteurs.evolutionReelle) >= 0.05) {
-      changement = `Le chiffre d'affaires commerce ${facteurs.evolutionReelle >= 0 ? 'progresse' : 'recule'} de ${Math.abs(facteurs.evolutionReelle * 100).toFixed(1)} % vs la période précédente comparable.`;
+      changement = `Le chiffre d'affaires commerce ${facteurs.evolutionReelle >= 0 ? 'progresse' : 'recule'} de ${Math.abs(facteurs.evolutionReelle * 100).toFixed(1)} % par rapport à la période précédente comparable.`;
     }
     const frein = statut === 'À relancer' ? { titre: 'Activité commerciale en repli', detail, cible: entree.cible } : null;
     return {
@@ -292,8 +292,8 @@
       statut, valeur, detail, moteurs: ['produits'], changement, force: null, frein, risques: [], coherence: null,
       activite: valeur, maitrise: null, couverture: valeur != null ? 'complete' : null,
       lecture: {
-        performance: facteurs && facteurs.evolutionReelle != null ? lecturePerf('mesuree', pctTxt(facteurs.evolutionReelle) + ' de chiffre d\'affaires vs période comparable') : lecturePerf('non_mesuree'),
-        maitrise: lectureMait('sans_objet'), donnees: { date: null },
+        performance: facteurs && facteurs.evolutionReelle != null ? lecturePerf('mesuree', pctTxt(facteurs.evolutionReelle) + ' de chiffre d\'affaires par rapport à la période comparable') : lecturePerf('non_mesuree'),
+        maitrise: lectureMait('non_mesuree'), donnees: { date: null }, // aucune preuve que Commerce n'a pas de maîtrise par nature : le moteur actuel la laissait à null (non mesurée), elle le reste
       },
     };
   }
@@ -674,7 +674,7 @@
       nbCritiquesCaisse: d.nbCritiquesCaisse, alertesInvOuvertes: d.alertesInvOuvertes, alertesInvCritiquesOuvertes: d.alertesInvCritiquesOuvertes, risqueStockTotal: d.risqueStockTotal,
       phrasesRisqueCaisse: d.phrasesRisqueCaisse,
     }),
-    equipe: (entree, d) => construireSecteurEquipe(entree, { domaineEquipe: d.domaineEquipe, seuilMinPointages: d.seuilMinPointages }),
+    // Lot A (Brief v4, décision 1) : plus de constructeur Équipe, donc aucune lecture de `pointages` par le moteur de secteurs.
   };
 
   // ------------------------------------------------------------

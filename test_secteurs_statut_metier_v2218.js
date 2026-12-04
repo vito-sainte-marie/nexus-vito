@@ -127,58 +127,52 @@ function entree(id, label) { return { id, label, icone: '•', cible: null }; }
 //    le taux brut seul (demande explicite de Frédéric).
 // ------------------------------------------------------------
 {
+  // Lot A (Brief v4, § 21.bis et § 19.2) : statut de la Marge = taux contre cible ; les anomalies tarifaires confirmées sont affichées à part
+  // (nombre et euros), sans note et sans barème. La note sur 100 de la Marge est retirée.
   const avecEcarts = S.construireSecteurs([entree('marge', 'Marge')], {
-    facteurs: { margeReelle: 0.27, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 4 },
+    facteurs: { margeReelle: 0.27, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 4, gainPotentiel: 820 },
     phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
   })[0];
-  assert.ok(avecEcarts.detail.includes('écart'), 'Le detail doit mentionner les écarts, pas seulement le taux');
-  assert.ok(avecEcarts.detail.includes('référence'), 'Le detail doit citer la référence (objectif lu), jamais un taux nu');
-  assert.strictEqual(avecEcarts.statut, 'À corriger');
-  ok('Marge : écarts confirmés -> detail cite les écarts ET la référence, statut "À corriger"');
+  assert.ok(avecEcarts.detail.includes('anomalies tarifaires confirmées'), 'Le detail doit mentionner les anomalies confirmées, pas seulement le taux');
+  assert.ok(avecEcarts.detail.includes('objectif 28 %'), 'Le detail doit citer la référence (objectif lu), jamais un taux nu');
+  assert.strictEqual(avecEcarts.statut, 'Sous la cible');
+  assert.strictEqual(avecEcarts.valeur, null, 'plus de note sur 100 pour la Marge');
+  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].nombre, 4);
+  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].euros, 820);
+  ok('Marge : taux sous la cible + anomalies -> « Sous la cible », anomalies à part en nombre et en euros, aucune note');
+
+  const atteinteAvecEcarts = S.construireSecteurs([entree('marge', 'Marge')], {
+    facteurs: { margeReelle: 0.30, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 3, gainPotentiel: 400 },
+    phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
+  })[0];
+  assert.strictEqual(atteinteAvecEcarts.statut, 'Cible atteinte', 'les anomalies ne changent pas le statut de cible');
+  assert.strictEqual(atteinteAvecEcarts.lecture.maitrise.anomalies.length, 1);
+  ok('Marge : cible atteinte malgré des anomalies -> statut inchangé, anomalies visibles à part (jamais diluées)');
 
   const sansEcarts = S.construireSecteurs([entree('marge', 'Marge')], {
     facteurs: { margeReelle: 0.08, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 0 },
     phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
   })[0];
-  assert.ok(sansEcarts.detail.includes('objectif 28 %'), 'Même sans écart, le taux doit toujours être présenté avec sa référence');
-  assert.strictEqual(sansEcarts.statut, 'À relancer', `Marge basse sans écart confirmé -> "À relancer" (repli de performance, pas un problème de maîtrise), obtenu "${sansEcarts.statut}"`);
+  assert.ok(sansEcarts.detail.includes('objectif 28 %'), 'Même sans anomalie, le taux doit toujours être présenté avec sa référence');
+  assert.strictEqual(sansEcarts.statut, 'Sous la cible', `Marge basse -> « Sous la cible » (taux contre cible), obtenu "${sansEcarts.statut}"`);
+  assert.deepStrictEqual(sansEcarts.lecture.maitrise.anomalies, []);
   const sansCible = S.construireSecteurs([entree('marge', 'Marge')], {
     facteurs: { margeReelle: 0.22, cibleMarge: null }, margePlusResultat: { nbEcarts: 0 },
     phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
   })[0];
-  assert.strictEqual(sansCible.statut, 'Non évaluée');
-  assert.ok(sansCible.detail.includes('objectif non défini'));
-  ok('Marge : sans cible valide -> « Non évaluée », objectif non défini (A4-1)');
-  ok('Marge : taux bas SANS écart confirmé -> "À relancer", jamais "À corriger" (même règle que FDJ)');
+  assert.strictEqual(sansCible.statut, 'Non évaluée', 'aucune cible validée : aucun statut de cible');
+  assert.ok(sansCible.detail.includes('objectif à définir'));
+  assert.ok(sansCible.detail.includes('22,0 %'), 'le taux est montré seul');
+  ok('Marge : sans cible valide -> « Non évaluée », taux seul, objectif à définir (A4-1, § 19.2)');
 }
 
 // ------------------------------------------------------------
-// 5) Équipe — barème corrigé (ratio, pas somme de minutes) + comparaison
-//    historique exposée dans `detail`.
+// 5) Équipe — retirée du moteur (Brief v4, décision du gérant 1, lot A) : aucun constructeur, aucune carte, aucune lecture de `pointages`.
 // ------------------------------------------------------------
 {
-  // Le cas exact rapporté par Frédéric : 20 anomalies sur 58 pointages.
-  // Ancien barème (100 - somme des minutes) aurait très probablement donné
-  // 0 ; nouveau barème (taux d'anomalies) : 20/58 = 34,5 % -> score
-  // 100 - 34,5*2 ≈ 31, très loin de 0.
-  const domaineEquipe = {
-    equipeScore: Math.round(Math.max(0, 100 - (20 / 58) * 200)),
-    totalPointages: 58, totalAnomalies: 20, collaborateursConcernes: 3, employesASurveiller: 1,
-    tauxAnomalies: 20 / 58, totalPointagesPeriodePrecedente: 60, totalAnomaliesPeriodePrecedente: 15,
-    tauxAnomaliesPeriodePrecedente: 15 / 60,
-  };
-  assert.ok(domaineEquipe.equipeScore > 0, `Le nouveau barème ne doit plus tomber à 0 pour 20/58 anomalies (obtenu ${domaineEquipe.equipeScore})`);
-  const resultat = S.construireSecteurs([entree('equipe', 'Équipe')], { domaineEquipe, seuilMinPointages: 5 })[0];
-  assert.ok(resultat.detail.includes('34 %') || resultat.detail.includes('35 %'), `Le detail doit exposer le taux (~34 %), obtenu : "${resultat.detail}"`);
-  assert.ok(resultat.detail.includes('25 %') || resultat.detail.includes('vs'), `Le detail doit exposer la comparaison historique, obtenu : "${resultat.detail}"`);
-  ok('Équipe : le detail expose le taux d\'anomalies et sa comparaison à la période précédente');
-
-  // Sans historique (période précédente inconnue) : comparaison omise
-  // plutôt qu'inventée (Article 5), jamais une exception.
-  const sansHistorique = { ...domaineEquipe, totalPointagesPeriodePrecedente: null, totalAnomaliesPeriodePrecedente: null, tauxAnomaliesPeriodePrecedente: null };
-  const resultat2 = S.construireSecteurs([entree('equipe', 'Équipe')], { domaineEquipe: sansHistorique, seuilMinPointages: 5 })[0];
-  assert.ok(!resultat2.detail.includes(' vs '), 'Sans période précédente connue, aucune comparaison inventée');
-  ok('Équipe : historique insuffisant -> comparaison explicitement absente, jamais fabriquée');
+  const resultat = S.construireSecteurs([entree('equipe', 'Équipe')], { domaineEquipe: { totalPointages: 58, tauxAnomalies: 0.34, equipeScore: 40 }, seuilMinPointages: 5 });
+  assert.strictEqual(resultat.length, 0, 'Équipe ne produit plus de secteur');
+  ok('Équipe : aucun secteur produit par le moteur (décision 1 du gérant)');
 }
 
 // ------------------------------------------------------------

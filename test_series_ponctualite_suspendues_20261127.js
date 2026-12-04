@@ -16,7 +16,7 @@ for (const f of ['NEXUS-Progression-v1.html', 'NEXUS-Apprentissage-v1.html']) {
   assert(!/N\.calculerSeriePonctualite\(/.test(fs.readFileSync(f, 'utf8')), f + ' appelle encore la série');
 }
 const brief = fs.readFileSync('NEXUS-Brief-v1.html', 'utf8');
-assert(/brief-indice-note[^`]*sans l\\'Équipe/.test(brief), 'mention premier niveau absente du Brief');
+assert(!/class="brief-indice-note"/.test(brief) && /sans note globale/.test(brief), 'le Brief n\'a plus de note : trois lectures sans note globale (lot A)');
 const radar = fs.readFileSync('NEXUS-Radar-Manager-v1.html', 'utf8');
 assert(!/non noté —/.test(radar), 'tiret cadratin dans le Radar');
 console.log('ok');

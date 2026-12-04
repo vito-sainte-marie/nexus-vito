@@ -94,13 +94,13 @@ async function epreuves(lire, nom) {
     const off = await M.charger(siteOk, { fin: FIN });
     const f = IDX.calculerFacteurs(produits(), { natures: [], cibleMarge: null, margeOfficielle: off });
     const s = g.NexusSecteursMoteur.construireSecteurs([{ id: 'marge', cible: 'x' }], { facteurs: f, margePlusResultat: { nbEcarts: 0 } })[0];
-    assert.strictEqual(s.statut, 'Non évaluée'); assert.ok(/45\.7 %/.test(s.detail) && /partiel : 20 jours sur 30/.test(s.detail), s.detail);
+    assert.strictEqual(s.statut, 'Non évaluée'); assert.ok(/45,7 %/.test(s.detail) && /partiel : 20 jours sur 30/.test(s.detail), s.detail);
   });
   await t(nom + 'une seule valeur : Brief (secteur), Accueil (facteurs), boussole (score) lisent la même marge', async () => {
     const off = await M.charger(siteOk, { fin: FIN });
     const f = IDX.calculerFacteurs(produits(), { natures: [], cibleMarge: 0.40, margeOfficielle: off });
     const s = g.NexusSecteursMoteur.construireSecteurs([{ id: 'marge', cible: 'x' }], { facteurs: f, margePlusResultat: { nbEcarts: 0 } })[0];
-    assert.ok(/45\.7 %/.test(s.detail), s.detail);
+    assert.ok(/45,7 %/.test(s.detail), s.detail);
     const B = g.NexusBoussoleMoteur;
     assert.strictEqual(B.scoreDepuisMarge(f.margeReelle, f.cibleMarge), Math.round(50 + (0.4571 - 0.40) * 100));
     // « Accueil » : le chargeur réel de l'Accueil, avec le vrai moteur, rend le même taux.

@@ -109,13 +109,15 @@ function entree(id, label) { return { id, label, icone: '•', cible: null }; }
 // régression totale + présence du nouveau champ additif.
 // ------------------------------------------------------------
 {
-  const secteursActifs = [entree('equipe', 'Équipe')];
-  const domaineEquipe = { historiqueSuffisant: false };
-  const resultats = S.construireSecteurs(secteursActifs, { domaineEquipe, seuilMinPointages: 3, siteId: 'vito-sainte-marie' });
+  // Lot A du Brief v4 : Équipe n'est plus un secteur du moteur ; l'intégration se vérifie sur Opérations.
+  const secteursActifs = [entree('operations', 'Opérations')];
+  const domaineEquipe = null;
+  const constatTempo = { totalJours: 20, detailOperations: 4, dernierJourExploitableLe: '2026-12-02' };
+  const resultats = S.construireSecteurs(secteursActifs, { constatTempo, jourStation: '2026-12-03', siteId: 'vito-sainte-marie' });
   assert.strictEqual(resultats.length, 1);
   const [equipe] = resultats;
   assert.ok(equipe.contrat, 'chaque secteur retourné porte désormais un champ .contrat');
-  assert.strictEqual(equipe.contrat.moteur_id, 'equipe');
+  assert.ok(equipe.contrat.moteur_id, 'moteur_id présent');
   assert.strictEqual(equipe.contrat.site_id, 'vito-sainte-marie');
   // Champs historiques toujours présents et inchangés (non-régression) :
   assert.ok('statut' in equipe && 'valeur' in equipe && 'detail' in equipe && 'confiance' in equipe);
@@ -123,7 +125,7 @@ function entree(id, label) { return { id, label, icone: '•', cible: null }; }
 
   // Sans siteId fourni (appelant non encore migré) : contrat.site_id=null,
   // rien d'autre ne change — non-régression pour tout appelant existant.
-  const resultatsSansSite = S.construireSecteurs(secteursActifs, { domaineEquipe, seuilMinPointages: 3 });
+  const resultatsSansSite = S.construireSecteurs(secteursActifs, { constatTempo, jourStation: '2026-12-03' });
   assert.strictEqual(resultatsSansSite[0].contrat.site_id, null);
   assert.strictEqual(resultatsSansSite[0].statut, resultats[0].statut, 'le calcul du secteur lui-même est strictement identique, avec ou sans siteId');
   ok('construireSecteurs : siteId absent -> contrat.site_id=null, non-régression totale du reste du calcul');

@@ -60,7 +60,10 @@
       + (datesTxt.length ? ' Données : ' + datesTxt.join(', ') + '.' : '')
       + (nonMesurees.length ? ' ' + nonMesurees.join(' ; ') + '.' : ' Toutes les dimensions applicables sont mesurées.');
 
+    // § 17.2 : quand une anomalie est confirmée, la Maîtrise vient en tête du Brief, avant la Performance ; sans anomalie, l'ordre habituel.
+    const ordre = anomalies.length ? ['maitrise', 'performance', 'fiabilite'] : ['performance', 'maitrise', 'fiabilite'];
     return {
+      ordre,
       performance: { lignes: perfLignes, mesures: perfMesurees.length, applicables: applicablesPerf.length, nonMesurees: perfNon.map(s => s.id), resume: perfResume },
       maitrise: { anomalies, controles: controles.length, applicables: applicablesMait.length, nonControles: nonControles.map(s => s.id), resume: maitResume },
       fiabilite: { secteursMesures: mesures.length, totalSecteurs: tous.length, dates, dimensionsNonMesurees: nonMesurees, resume: fiabResume },
