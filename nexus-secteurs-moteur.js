@@ -210,11 +210,15 @@
     //    à une "donnée indisponible" : NEXUS SAIT que le jaugeage n'a pas
     //    été fait aujourd'hui, ce n'est pas une absence d'information.
     let contribMaitrise;
+    let statutControle = null;
     if (aucunReleve) {
       contribMaitrise = -10;
     } else if (parCarburant) {
-      const statutControle = M.statutGlobalControle(parCarburant);
-      contribMaitrise = statutControle === 'Sous contrôle' ? 15 : statutControle === 'À surveiller' ? -10 : -25;
+      statutControle = M.statutGlobalControle(parCarburant);
+      // Recette Guardian 7412171791 (réserve 1) : « Données insuffisantes » (écart non calculable) n'est pas un écart confirmé. La maîtrise
+      // est alors inconnue (null), jamais -25 : une seule voix pour Carburants, dans la carte comme dans la lecture.
+      contribMaitrise = statutControle === 'Données insuffisantes' ? null
+        : statutControle === 'Sous contrôle' ? 15 : statutControle === 'À surveiller' ? -10 : -25;
     } else {
       contribMaitrise = null; // ni relevé ni contrôle explicite : rien à évaluer aujourd'hui.
     }
@@ -236,6 +240,7 @@
       changement = `Les volumes carburant ${evolution >= 0 ? 'progressent' : 'reculent'} de ${Math.abs(evolution * 100).toFixed(1)} % sur 7 jours${moteurTxt}.`;
     }
     const force = (evolution != null && evolution >= 0.05) ? { titre: 'Volumes carburant en hausse', detail: changement, cible: entree.cible } : null;
+    const releveValide = !!(!aucunReleve && parCarburant && statutControle !== 'Données insuffisantes');
     const frein = (statut === 'À corriger' || statut === 'À confirmer' || statut === 'À relancer') ? { titre: 'Écart carburant à traiter', detail, cible: entree.cible } : null;
     return {
       ...entree, type: 'reel', confiance: 'RÉEL',
@@ -245,14 +250,16 @@
       fraicheur, enCours: fraicheur.mode !== 'jour' ? (carburants.enCours || null) : null,
       lecture: {
         performance: evolution != null ? lecturePerf('mesuree', pctTxt(evolution) + ' en volume sur 7 jours') : lecturePerf('non_mesuree'),
-        maitrise: (!aucunReleve && parCarburant)
+        maitrise: releveValide
           ? lectureMait('mesuree',
               // § 17.2 : seul « À corriger » est une anomalie confirmée ; « À surveiller » est un écart à confirmer, compté à part.
               Object.entries(parCarburant).filter(([, r]) => r.statut === 'À corriger').map(([cle, r]) => ({
                 texte: `${(M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle} ${String(r.statut).toLowerCase()}`, nombre: 1, euros: null })),
-              Object.entries(parCarburant).filter(([, r]) => r.statut === 'À surveiller').map(([cle]) => (M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle))
+              Object.entries(parCarburant).filter(([, r]) => r.statut === 'À surveiller').map(([cle]) => (M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle)
+                .concat(Object.entries(parCarburant).filter(([, r]) => r.statut === 'Données insuffisantes').map(([cle]) => ((M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle) + ' (relevé non validé)')))
           : lectureMait('non_mesuree'),
-        donnees: { date: fraicheur.dateReference || null },
+        // Recette Guardian (réserve 2) : le jour de la station n'est donné qu'à un relevé du jour réellement validé.
+        donnees: { date: fraicheur.dateReference || null, jourValide: releveValide },
       },
     };
   }
@@ -487,7 +494,7 @@
         performance: evolutionCa != null ? lecturePerf('mesuree', pctTxt(evolutionCa) + ' de chiffre d\'affaires sur 7 jours') : lecturePerf('non_mesuree'),
         maitrise: nbEcarts == null ? lectureMait('non_mesuree')
           : lectureMait('mesuree', nbEcarts > 0 ? [{ texte: `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de caisse FDJ non nul${nbEcarts > 1 ? 's' : ''}`, nombre: nbEcarts, euros: null }] : []),
-        donnees: { date: fraicheur.dateReference || null },
+        donnees: { date: fraicheur.dateReference || null, jourValide: true },
       },
     };
   }
@@ -801,7 +808,7 @@
       // Lot A : la date de la donnée d'un secteur mesuré « du jour » est le jour de la station ; jamais une date inventée sans jour connu.
       const l = resultat.lecture;
       // Seuls les secteurs réellement mesurés « du jour » reçoivent le jour de la station ; Commerce (périodes importées) ne le reçoit jamais.
-      if (l && l.donnees && !l.donnees.date && resultat.confiance === 'RÉEL' && SECTEURS_DU_JOUR.includes(resultat.id) && donnees && donnees.jourStation) {
+      if (l && l.donnees && !l.donnees.date && l.donnees.jourValide === true && resultat.confiance === 'RÉEL' && SECTEURS_DU_JOUR.includes(resultat.id) && donnees && donnees.jourStation) {
         return { ...resultat, lecture: { ...l, donnees: { ...l.donnees, date: donnees.jourStation } }, contrat: construireContratCommun(resultat, donnees && donnees.siteId) };
       }
       return { ...resultat, contrat: construireContratCommun(resultat, donnees && donnees.siteId) };
@@ -860,14 +867,15 @@
     let phrase1;
     if (!enDifficulte.length && !aSurveiller.length) {
       phrase1 = sousControle.length
-        ? `L'entreprise est globalement sous contrôle sur les ${sousControle.length} secteur${sousControle.length > 1 ? 's' : ''} mesuré${sousControle.length > 1 ? 's' : ''} aujourd'hui.`
+        ? `Aucun secteur à corriger ni à surveiller parmi les ${sousControle.length} secteur${sousControle.length > 1 ? 's' : ''} mesuré${sousControle.length > 1 ? 's' : ''} aujourd'hui.`
         : "NEXUS n'a pas encore assez de données pour qualifier la situation globale.";
     } else {
       const noms = l => l.map(s => s.label).join(', ');
       const parts = [];
-      if (enDifficulte.length) parts.push(`${noms(enDifficulte)} nécessite${enDifficulte.length > 1 ? 'nt' : ''} une correction`);
-      if (aSurveiller.length) parts.push(`${noms(aSurveiller)} ${aSurveiller.length > 1 ? 'sont' : 'est'} à surveiller`);
-      phrase1 = `L'activité progresse de façon inégale : ${parts.join(' ; ')}.`;
+      // Lot B (recette Guardian, réserve 3, § 17.2) : un constat par statut, sans tendance ni synthèse globale.
+      if (enDifficulte.length) parts.push(`À corriger : ${noms(enDifficulte)}`);
+      if (aSurveiller.length) parts.push(`À surveiller : ${noms(aSurveiller)}`);
+      phrase1 = `${parts.join(' ; ')}.`;
     }
     const phrase2 = construirePrioriteDirection(enDifficulte, aSurveiller);
     return phrase1 + phrase2;

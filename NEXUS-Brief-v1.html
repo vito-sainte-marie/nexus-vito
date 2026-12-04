@@ -405,7 +405,7 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
 <script defer src="nexus-lectures-brief.js?v=20261204la"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261204la"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261204lc"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
@@ -1241,12 +1241,6 @@
   function renderBoussole(brief) {
     const echapper = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : null; };
-    const mesures = brief.axes.filter(a => a.confiance === 'RÉEL');
-    const nbPartiels = mesures.filter(a => a.couverture === 'partielle').length;
-    const nbComplets = mesures.length - nbPartiels;
-    const badgeCouverture = nbPartiels > 0
-      ? `${nbComplets} complet${nbComplets > 1 ? 's' : ''} · ${nbPartiels} partiel${nbPartiels > 1 ? 's' : ''}`
-      : `${nbComplets} complet${nbComplets > 1 ? 's' : ''}`;
     const cartes = brief.axes.map((a, i) => {
       const etat = etatStatut(a.statut);
       const lec = a.lecture || null;
@@ -1291,7 +1285,7 @@
     }).join('');
     return `
       <section class="section" aria-labelledby="secteurs-titre">
-        <h2 class="section-title" id="secteurs-titre"><span>Vos secteurs</span> <span class="badge badge-real">${brief.axes.length} analysés · ${badgeCouverture}</span></h2>
+        <h2 class="section-title" id="secteurs-titre"><span>Vos secteurs</span></h2>
         <div class="secteurs-grille">${cartes}</div>
         <div class="section-note">Un secteur grisé n'est pas mauvais, il manque simplement de données pour l'instant. Chaque carte donne le chiffre métier, sa date et le lien vers la page du secteur.</div>
       </section>`;

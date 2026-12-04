@@ -80,6 +80,10 @@ function epreuves(page, nom) {
     assert.ok(/objectif à définir/.test(partiel.grille));
     assert.ok(/non mesurée/.test(stable.grille));
   });
+  t(nom + 'une seule formulation de couverture : celle de la fiabilité (plus de « analysés · complets · partiels » au-dessus des cartes)', () => {
+    assert.ok(!/analysés|complets?\b|partiels?\b/.test(stable.grille.replace(/<details[\s\S]*?<\/details>/g, '')), 'deuxième formulation de la couverture');
+    assert.ok(/secteurs? sur 5 mesurés?/.test(stable.hero));
+  });
   t(nom + 'le détail (cause, décision, notes) descend dans un repli : rien n\'est supprimé', () => {
     assert.strictEqual((stable.grille.match(/<details class="secteur-repli">/g) || []).length, 5);
     assert.ok(/Cause principale/.test(stable.grille) && /Décision liée/.test(stable.grille) && /Note d'activité \(détail\)/.test(stable.grille));
@@ -122,6 +126,7 @@ const mutants = [
   ['lien Détails supprimé', p => p.replace('class="secteur-lien">Détails', 'class="secteur-lien-x">Aller')],
   ['ordre des lectures figé', p => p.replace('const cartes = L.ordre.map(', "const cartes = ['performance', 'maitrise', 'fiabilite'].map(")],
   ['gain remis dans la ligne Maîtrise', p => p.replace("${echapper(maitTxt)}${aConfirmer", "${echapper(maitTxt)} ${echapper(potentiel)}${aConfirmer")],
+  ['deuxième formulation de la couverture rétablie', p => p.replace('<h2 class="section-title" id="secteurs-titre"><span>Vos secteurs</span></h2>', '<h2 class="section-title" id="secteurs-titre"><span>Vos secteurs</span> <span class="badge badge-real">5 analysés · 2 complets</span></h2>')],
   ['détail supprimé au lieu de replié', p => p.replace('<details class="secteur-repli">', '<div class="secteur-repli">').replace('</details>', '</div>')],
   ['couleur en dur dans le CSS du lot', p => p.replace('.lecture-alerte{border-color:var(--red);}', '.lecture-alerte{border-color:#F0575A;}')],
   ['cible tactile réduite', p => p.replace('.secteur-lien{display:inline-flex; align-items:center; min-height:44px;', '.secteur-lien{display:inline-flex; align-items:center; min-height:24px;')],

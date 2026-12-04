@@ -94,6 +94,27 @@ async function epreuves(lire, nom) {
     const r2 = L.construire(construire(e));
     assert.strictEqual(r2.maitrise.anomalies.length, 1); assert.strictEqual(r2.maitrise.aConfirmer.length, 0);
   });
+  await t(nom + 'Carburants : écart non calculable = maîtrise non mesurée, jamais « À corriger », jamais la date du jour (recette 7412171791)', () => {
+    const d = base(); d.carburants.controle.parCarburant = { gazole: { statut: 'Données insuffisantes' }, sp95: { statut: 'Données insuffisantes' } };
+    const s = construire(d), c = par(s, 'carburants');
+    assert.notStrictEqual(c.statut, 'À corriger'); assert.notStrictEqual(c.statut, 'À confirmer');
+    assert.strictEqual(c.lecture.maitrise.etat, 'non_mesuree');
+    assert.strictEqual(c.lecture.donnees.date, null, 'un relevé non validé ne reçoit pas le jour de la station');
+    const r = L.construire(s);
+    assert.ok(/Carburants/.test(r.maitrise.resume.split('Non contrôlé')[1] || ''), 'Carburants est nommé non contrôlé');
+    assert.ok(/Carburants, Commerce : date non disponible/.test(r.fiabilite.resume), r.fiabilite.resume);
+    const m = base(); m.carburants.controle.parCarburant = { gazole: { statut: 'Sous contrôle' }, sp95: { statut: 'Données insuffisantes' } };
+    const rm = L.construire(construire(m));
+    assert.ok(/relevé non validé/.test(rm.maitrise.resume) && rm.maitrise.anomalies.length === 0);
+    assert.strictEqual(par(construire(m), 'carburants').lecture.donnees.date, '2026-12-03', 'relevé validé pour un carburant : date du jour');
+  });
+  await t(nom + 'verdict de tête : un constat par statut, aucune tendance ni synthèse globale (§ 17.2, recette 7412171791)', () => {
+    const e = base(); e.constatTempo.detailOperations = 30; e.nbCritiquesCaisse = 2;
+    const v = S.construireVerdictDirection(construire(e));
+    assert.ok(/^À corriger : Operations/.test(v), v);
+    assert.ok(!/progresse|inégale|globalement/.test(v));
+    assert.ok(/^Aucun secteur à corriger ni à surveiller/.test(S.construireVerdictDirection(construire(base()))));
+  });
   await t(nom + 'trois lectures : stable, baisse d\'activité, contrôle confirmé, couverture partielle', () => {
     const stable = L.construire(construire(base()));
     assert.strictEqual(stable.performance.mesures, 4); assert.strictEqual(stable.maitrise.anomalies.length, 0); assert.strictEqual(stable.ordre.join(), 'performance,maitrise,fiabilite'); assert.strictEqual(stable.fiabilite.secteursMesures, 5);
@@ -151,7 +172,10 @@ const mutants = [
   ['anomalies diluées : la maîtrise « sans anomalie » dès qu\'un autre secteur va bien', f => f === 'nexus-lectures-brief.js' ? s => s.replace("if (anomalies.length) {", "if (anomalies.length && perfMesurees.length < 4) {") : null],
   ['non mesuré compté comme sain', f => f === 'nexus-lectures-brief.js' ? s => s.replace("const controles = applicablesMait.filter(s => lecture(s).maitrise.etat === 'mesuree');", "const controles = applicablesMait;") : null],
   ['sans objet compté comme non mesuré', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("performance: lecturePerf('sans_objet'),", "performance: lecturePerf('non_mesuree'),") : null],
-  ['jour de la station donné à Commerce', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("SECTEURS_DU_JOUR = ['carburants', 'fdj']", "SECTEURS_DU_JOUR = ['carburants', 'fdj', 'commerce']") : null],
+  ['jour de la station donné à Commerce', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("!l.donnees.date && l.donnees.jourValide === true &&", "!l.donnees.date &&").replace("SECTEURS_DU_JOUR = ['carburants', 'fdj']", "SECTEURS_DU_JOUR = ['carburants', 'fdj', 'commerce']") : null],
+  ['jour de la station donné à un relevé non validé', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("l.donnees.jourValide === true &&", "") : null],
+  ['« Données insuffisantes » compté comme écart (-25)', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("statutControle === 'Données insuffisantes' ? null\n        : statutControle === 'Sous contrôle'", "statutControle === 'Sous contrôle'") : null],
+  ['verdict : tendance globale rétablie', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("phrase1 = `${parts.join(' ; ')}.`;", "phrase1 = `L'activité progresse de façon inégale : ${parts.join(' ; ')}.`;") : null],
   ['« À surveiller » compté comme anomalie confirmée', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("filter(([, r]) => r.statut === 'À corriger')", "filter(([, r]) => r.statut !== 'Sous contrôle')") : null],
   ['gain potentiel remis dans le texte des anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("confirmée${nbEcarts > 1 ? 's' : ''}`\n      : null;", "confirmée${nbEcarts > 1 ? 's' : ''}, gain potentiel estimé ${gain} €`\n      : null;") : null],
   ['Maîtrise jamais remontée en tête', f => f === 'nexus-lectures-brief.js' ? s => s.replace("const ordre = anomalies.length ?", "const ordre = false ?") : null],
