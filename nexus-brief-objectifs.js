@@ -32,7 +32,8 @@
     if (vue && vue.droits && vue.droits.lire) {
       const avec = vue.cartes.filter((c) => c.cible != null);
       if (!avec.length) {
-        objectifs = '<p class="obj-vide">Aucun objectif officiel posé pour ' + esc(vue.annee) + '.' + (vue.droits.proposer ? ' <a href="' + PAGE + '">Poser un objectif</a>.' : '') + '</p>';
+        objectifs = '<p class="obj-vide">Aucun objectif officiel posé pour ' + esc(vue.annee) + '.' + (vue.droits.proposer ? ' <a href="' + PAGE + '">Poser un objectif</a>.' : '') + '</p>' +
+          '<p class="obj-note"><a href="' + PAGE + '">Voir les objectifs de la station</a></p>';
       } else {
         objectifs = '<ul class="obj-liste">' + avec.map((c) =>
           '<li data-objectif="' + esc(c.id) + '"><span class="obj-nom">' + esc(c.titre) + '</span> ' +
@@ -45,6 +46,7 @@
     }
     const potentiel = pot.etat !== 'ok'
       ? '<p class="obj-vide" data-notion="potentiel">Potentiel non mesuré : la lecture des écarts de marge a échoué ou n\'a pas de période.</p>'
+      : pot.articles === 0 ? '<p class="obj-vide" data-notion="potentiel">Aucun écart de marge identifié sur la période analysée.</p>'
       : '<p class="obj-potentiel" data-notion="potentiel">Potentiel estimé : <span class="obj-chiffre">' + esc(nombre(pot.estime, 0)) + ' €</span> de marge sur ' + pot.articles + ' article' + (pot.articles > 1 ? 's' : '') +
         ' si leur marge rejoignait la médiane de leur groupe. Une hypothèse à vérifier, pas un gain : le gain réalisé n\'est pas mesuré ici.</p>';
     return '<div class="obj-bloc">' +

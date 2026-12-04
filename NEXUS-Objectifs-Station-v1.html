@@ -24,11 +24,15 @@ html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans)
 body{display:flex; justify-content:center;}
 a{color:var(--t-cyan);}
 .app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
-.entete{padding:18px 0 10px;}
-.menu-lien{display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--t-cyan); text-decoration:none;}
-.eyebrow{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--t-cyan);}
-h1{font-size:24px; font-weight:600; margin-top:4px;}
-.sous{font-size:14px; color:var(--t-mid); margin-top:4px;}
+.header{padding:20px 0 14px; display:flex; align-items:center; gap:12px; position:relative;}
+.header .logo-frame{width:64px; height:64px; border-radius:20px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border:1px solid var(--t-line);}
+.header .logo{height:44px; width:44px; object-fit:cover; border-radius:12px;}
+.header .id{display:flex; flex-direction:column; min-width:0;}
+.greet{font-size:20px; font-weight:600;}
+.station{font-family:var(--t-mono); font-size:11.5px; color:var(--t-mid); margin-top:3px;}
+.menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); border:1px solid var(--t-cyan); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
+.menu-btn:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
 .ob-grille{display:grid; grid-template-columns:1fr; gap:14px; margin-top:14px;}
 @media (min-width:768px){.ob-grille{grid-template-columns:1fr 1fr;}}
 .ob-carte,.ob-bloc{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
@@ -64,12 +68,11 @@ h1{font-size:24px; font-weight:600; margin-top:4px;}
 </head>
 <body>
 <div class="app" id="app">
-  <header class="entete">
-    <a href="NEXUS-App-v1.html" class="menu-lien">Menu</a>
-    <div class="eyebrow">Piloter</div>
-    <h1>Objectifs de la station</h1>
-    <p class="sous" id="sous">Où je veux aller cette année, où j'en suis, ce qu'il me reste à faire.</p>
-  </header>
+  <div class="header" id="nexus-header">
+    <div class="id"><div class="greet">Objectifs de la station</div></div>
+    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
+  </div>
+  <p class="sous" id="sous">Où je veux aller cette année, où j'en suis, ce qu'il me reste à faire.</p>
   <main id="corps" aria-live="polite"></main>
   <div class="ob-retour" id="retour" role="status" hidden></div>
 </div>
@@ -77,6 +80,7 @@ h1{font-size:24px; font-weight:600; margin-top:4px;}
 <script src="nexus-build.js"></script>
 <script src="nexus-auth.js?v=20261204le"></script>
 <script src="nexus-station.js?v=20260904-0104"></script>
+<script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-forfait.js?v=20260904-0104"></script>
 <script src="nexus-icones.js?v=20261204le"></script>
 <script src="nexus-desktop.js?v=20261204le"></script>
@@ -85,7 +89,7 @@ h1{font-size:24px; font-weight:600; margin-top:4px;}
 <script src="nexus-tempo.js?v=20261204lc"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-objectifs-moteur.js?v=20261204le"></script>
-<script src="nexus-objectifs-ecran.js?v=20261204lf"></script>
+<script src="nexus-objectifs-ecran.js?v=20261204li"></script>
 <script>
 (function () {
   'use strict';
@@ -123,6 +127,13 @@ h1{font-size:24px; font-weight:600; margin-top:4px;}
     EMPLOYE = employee; SITE = employee.site_id;
     const fz = await NexusStation.fuseauDeLaStation(SITE);
     FUSEAU = fz && fz.timezone || null;
+    // En-tête commun (identité de la station, retour, menu). Le cadre du logo n'existe que si la station a un logo.
+    try {
+      const { data: site } = await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE).maybeSingle();
+      const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      $('nexus-header').innerHTML = (site && site.logo_url ? '<div class="logo-frame"><img class="logo" src="' + esc(site.logo_url) + '" alt="' + esc(site.nom_entreprise) + '" onerror="this.parentNode.style.display=\'none\'"></div>' : '') +
+        '<div class="id"><div class="greet">Objectifs de la station</div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
+    } catch (e) { /* l'en-tête de repli reste en place */ }
     await afficher();
   });
 })();
