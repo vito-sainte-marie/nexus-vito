@@ -171,6 +171,15 @@
       <line class="evo-axe evo-axe-100" x1="8" y1="${base}" x2="${W - 8}" y2="${base}"></line>${barres}</svg>`;
   }
 
+  // Mois en cours sans barre : le dire (retouche U3, Guardian 7415858170), jamais une colonne vide sans explication.
+  function noteMoisEnCours(men) {
+    const cle = men.cles[men.cles.length - 1];
+    const insuffisants = men.series.map(s => ({ s, m: s.mois[s.mois.length - 1] })).filter(x => x.m && x.m.etat === 'insuffisant');
+    if (!insuffisants.length) return '';
+    const liste = insuffisants.map(x => `${x.s.titre === 'CA FDJ' ? x.s.titre : x.s.titre.toLowerCase()} : ${x.m.nbJours} jour${x.m.nbJours > 1 ? 's' : ''} complet${x.m.nbJours > 1 ? 's' : ''}`).join(' ; ');
+    return `<div class="evo-note evo-note-courant">${echapper(libelleMois(cle))} : mois en cours, trop peu de jours complets pour une moyenne (${echapper(liste)}). Aucune barre n'est tracée tant que la moyenne n'est pas fiable.</div>`;
+  }
+
   function carteMensuelle(men) {
     const legendes = men.series.map(s => `<span class="evo-legende ${s.classe}"><i class="evo-puce"></i>${echapper(s.titre)}</span>`).join('');
     const bases = men.series.map(s => `${s.titre === 'CA FDJ' ? s.titre : s.titre.toLowerCase()} : ${s.base ? libelleMois(s.base) : 'aucun mois mesuré'}`).join(' ; ');
@@ -183,6 +192,7 @@
       <div class="evo-legendes">${legendes}</div>
       ${svgBarresIndice(men)}
       <div class="evo-dates evo-dates-mois">${axe}</div>
+      ${noteMoisEnCours(men)}
       <div class="evo-note">Litres et CA FDJ : moyenne par jour complet, jour en cours exclu. Marge : résultat officiel du mois civil (mois partiel dit en toutes lettres, mois sans résultat : non mesuré, aucune interpolation).</div>
       <details class="evo-tableau" open><summary>Tableau des valeurs réelles</summary>
         <div class="evo-defile"><table><caption class="visually-hidden">Valeur réelle de chaque série, par mois</caption><thead><tr><th scope="col">Série</th>${entetes}</tr></thead><tbody>${lignes}</tbody></table></div>
