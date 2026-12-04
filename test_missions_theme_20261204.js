@@ -5,8 +5,8 @@
 const fs = require('fs'), assert = require('assert'), { execSync } = require('child_process');
 const F = 'NEXUS-Missions-v1.html';
 // La CI lit l'arbre CONSTRUIT (outils/build.sh réécrit les épingles ?v= et injecte trois scripts d'environnement) :
-// on neutralise les deux, des deux côtés, avant toute comparaison.
-const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '?v=').replace('nexus-theme.js?v=', 'nexus-theme.js');
+// on neutralise les deux, des deux côtés, avant toute comparaison (le build épingle aussi des scripts que la source laisse nus : l'épingle est retirée, pas remplacée).
+const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '');
 const nouveau = norm(fs.readFileSync(F, 'utf8'));
 // Référence FIGÉE : la page Missions telle qu'elle était juste avant le Mode Jour (parent du commit 0e02a25e, #484). Depuis la fusion de #484,
 // origin/production contient déjà le Mode Jour : s'y comparer reviendrait à comparer la page à elle-même (Guardian 7412032907).
