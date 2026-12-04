@@ -1,0 +1,188 @@
+// ------------------------------------------------------------
+// NEXUS — Moteur des objectifs et du potentiel (lot E du Brief v4, fiche #392 § 16 ; décisions du gérant 04/12/2026).
+//
+// Module pur : aucun accès au DOM, au réseau ni à l'horloge (les dates arrivent en paramètre, au format AAAA-MM-JJ, jour de la station).
+// Il ne recalcule aucune grandeur : le réalisé vient des voix existantes (Tempo, résultat officiel, audits de caisse) et arrive déjà mesuré.
+//
+// Règles tenues ici, chacune prouvée par test et par mutant :
+//  1. Répartition par la saisonnalité réelle, jamais cible annuelle / 12. Mois, trimestres et année se réconcilient exactement
+//     (plus grands restes, en plus petite unité entière). Sans une année de recul, la réponse est « pas assez de recul ».
+//  2. Trajectoire à la date : même saisonnalité, pas une droite. Reste à réaliser = cible − réalisé.
+//  3. Projection « atteint / pas atteint à ce rythme » seulement à partir de la moitié de la période et avec assez de jours mesurés,
+//     sur les jours d'ouverture restants. Une donnée absente n'est jamais une vente à zéro. Sinon : « trop tôt pour dire ».
+//  4. Historique des révisions : objectif initial, nouvelle cible, date d'effet, auteur, motif ; une cible revue à la baisse
+//     est distinguée d'une meilleure performance.
+//  5. Potentiel : jamais d'addition de natures différentes ; un même gain (même article ou même cause) compté une seule fois
+//     même s'il est vu par deux moteurs ; potentiel estimé toujours séparé du gain réalisé.
+//  6. Proposition de NEXUS : marquée comme telle tant qu'un humain ne l'a pas validée.
+// ------------------------------------------------------------
+(function (global) {
+  'use strict';
+
+  const MOIS_MINIMUM_RECUL = 12;
+  const JOURS_MESURES_MINIMUM = 10;
+
+  // ---------- dates ----------
+  function analyserJour(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return null;
+    const a = +m[1], mo = +m[2], j = +m[3];
+    const d = new Date(Date.UTC(a, mo - 1, j));
+    if (d.getUTCFullYear() !== a || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== j) return null;
+    return { annee: a, mois: mo, jour: j, t: d.getTime() };
+  }
+  function joursEntre(debut, fin) { // inclusif
+    const a = analyserJour(debut), b = analyserJour(fin);
+    if (!a || !b || b.t < a.t) return 0;
+    return Math.round((b.t - a.t) / 86400000) + 1;
+  }
+  function joursDuMois(annee, mois) { return new Date(Date.UTC(annee, mois, 0)).getUTCDate(); }
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+
+  // ---------- 1. répartition par la saisonnalité ----------
+  // historique : [{ mois: 1..12, valeur: nombre >= 0 }] (une ligne par mois civil observé ; plusieurs années du même mois : moyenne).
+  // cible : nombre (unité entière de la grandeur) ; decimales : 0 pour des litres, 2 pour des euros.
+  function repartirParSaisonnalite(historique, cible, decimales) {
+    const dec = decimales == null ? 0 : decimales;
+    const facteur = Math.pow(10, dec);
+    if (typeof cible !== 'number' || !isFinite(cible) || cible < 0) return { etat: 'cible_invalide' };
+    const somme = new Array(13).fill(0), nb = new Array(13).fill(0);
+    (historique || []).forEach((h) => {
+      if (!h || !(h.mois >= 1 && h.mois <= 12) || typeof h.valeur !== 'number' || !isFinite(h.valeur) || h.valeur < 0) return;
+      somme[h.mois] += h.valeur; nb[h.mois] += 1;
+    });
+    const manquants = [];
+    for (let m = 1; m <= 12; m++) if (!nb[m]) manquants.push(m);
+    if (manquants.length > 12 - MOIS_MINIMUM_RECUL) {
+      return { etat: 'pas_assez_de_recul', mois_manquants: manquants, message: 'Pas assez de recul : il faut au moins un exemplaire de chacun des douze mois pour répartir la cible selon la saison.' };
+    }
+    const moyenne = []; let total = 0;
+    for (let m = 1; m <= 12; m++) { moyenne[m] = nb[m] ? somme[m] / nb[m] : 0; total += moyenne[m]; }
+    if (!(total > 0)) return { etat: 'pas_assez_de_recul', mois_manquants: [], message: 'Pas assez de recul : l\'historique est à zéro, la saison ne peut pas être lue.' };
+    const cibleUnites = Math.round(cible * facteur);
+    const brut = [], base = []; let attribue = 0;
+    for (let m = 1; m <= 12; m++) { brut[m] = cibleUnites * moyenne[m] / total; base[m] = Math.floor(brut[m]); attribue += base[m]; }
+    let reste = cibleUnites - attribue;
+    const ordre = []; for (let m = 1; m <= 12; m++) ordre.push(m);
+    ordre.sort((a, b) => (brut[b] - base[b]) - (brut[a] - base[a]) || a - b);
+    for (let i = 0; i < reste; i++) base[ordre[i]] += 1;
+    const mois = []; for (let m = 1; m <= 12; m++) mois.push({ mois: m, cible: base[m] / facteur, part: moyenne[m] / total });
+    const trimestres = [1, 2, 3, 4].map((q) => ({ trimestre: q, cible: (base[3 * q - 2] + base[3 * q - 1] + base[3 * q]) / facteur }));
+    const annee = base.slice(1).reduce((s, v) => s + v, 0) / facteur;
+    return { etat: 'ok', mois, trimestres, annee, source: 'saisonnalite_reelle' };
+  }
+
+  // ---------- 2. trajectoire à la date ----------
+  // repartition : résultat « ok » ci-dessus pour l'année civile ; annee : l'année ; jourCourant : AAAA-MM-JJ (dernier jour clos).
+  // Dans un mois, la cible est étalée au prorata des jours (la saison joue entre les mois, pas à l'intérieur).
+  function cibleAttendueADate(repartition, annee, jourCourant) {
+    if (!repartition || repartition.etat !== 'ok') return null;
+    const c = analyserJour(jourCourant);
+    if (!c || c.annee !== annee) return null;
+    let cumul = 0;
+    for (let m = 1; m < c.mois; m++) cumul += repartition.mois[m - 1].cible;
+    cumul += repartition.mois[c.mois - 1].cible * c.jour / joursDuMois(annee, c.mois);
+    return cumul;
+  }
+  function trajectoire(repartition, annee, jourCourant, realise, cible) {
+    const attendu = cibleAttendueADate(repartition, annee, jourCourant);
+    if (attendu == null || typeof realise !== 'number' || !isFinite(realise)) return { etat: 'indisponible' };
+    return {
+      etat: 'ok', attendu, realise, ecart: realise - attendu, reste_a_realiser: Math.max(0, cible - realise),
+      lecture: realise >= attendu ? 'en_avance_ou_a_la_trajectoire' : 'en_retard_sur_la_trajectoire',
+    };
+  }
+
+  // ---------- 3. projection prudente ----------
+  // p : { cible, realise, periodeDebut, periodeFin, jourCourant, joursMesures, joursOuvertsRestants }
+  // joursMesures : nombre de jours de la période où la grandeur a été réellement mesurée (un jour sans mesure n'est pas un zéro).
+  function projeter(p) {
+    const total = joursEntre(p.periodeDebut, p.periodeFin);
+    const ecoules = joursEntre(p.periodeDebut, p.jourCourant);
+    if (!total || !ecoules) return { etat: 'trop_tot', raison: 'periode_invalide', message: 'Trop tôt pour dire.' };
+    if (ecoules * 2 < total) return { etat: 'trop_tot', raison: 'moins_de_la_moitie', message: 'Trop tôt pour dire : la moitié de la période n\'est pas écoulée.' };
+    if (!(p.joursMesures >= JOURS_MESURES_MINIMUM)) return { etat: 'trop_tot', raison: 'jours_mesures_insuffisants', message: 'Trop tôt pour dire : trop peu de jours mesurés.' };
+    if (typeof p.realise !== 'number' || !isFinite(p.realise)) return { etat: 'trop_tot', raison: 'realise_absent', message: 'Trop tôt pour dire : réalisé non mesuré.' };
+    const rythme = p.realise / p.joursMesures;
+    const projete = p.realise + rythme * Math.max(0, p.joursOuvertsRestants || 0);
+    return {
+      etat: projete >= p.cible ? 'atteint_a_ce_rythme' : 'pas_atteint_a_ce_rythme',
+      projete, rythme_par_jour_mesure: rythme,
+      message: projete >= p.cible ? 'Objectif atteint à ce rythme.' : 'Objectif pas atteint à ce rythme.',
+    };
+  }
+
+  // ---------- 4. historique des révisions ----------
+  // lignes : lignes de station_objectifs d'un même indicateur et d'un même horizon/période, avec id, remplace_id, cible, statut,
+  // valide_par / propose_par, valide_le, motif. Retourne la chaîne du premier objectif officiel au courant.
+  function historiqueRevisions(lignes) {
+    const parId = {}; (lignes || []).forEach((l) => { parId[l.id] = l; });
+    const officielles = (lignes || []).filter((l) => l.statut === 'officiel' || l.statut === 'remplace' || l.statut === 'retire');
+    const racines = officielles.filter((l) => !l.remplace_id || !parId[l.remplace_id]);
+    if (!racines.length) return { initial: null, revisions: [], courant: null };
+    const suivant = {}; officielles.forEach((l) => { if (l.remplace_id) suivant[l.remplace_id] = l; });
+    let cur = racines.sort((a, b) => String(a.valide_le || a.propose_le).localeCompare(String(b.valide_le || b.propose_le)))[0];
+    const initial = cur; const revisions = []; const vus = {};
+    while (suivant[cur.id] && !vus[cur.id]) {
+      vus[cur.id] = true;
+      const n = suivant[cur.id];
+      revisions.push({
+        ancienne_cible: cur.cible, nouvelle_cible: n.cible, date_effet: n.date_effet || n.valide_le || n.propose_le || null,
+        auteur: n.valide_par || n.propose_par || null, motif: n.motif || null,
+        sens: n.cible < cur.cible ? 'a_la_baisse' : (n.cible > cur.cible ? 'a_la_hausse' : 'inchangee'),
+      });
+      cur = n;
+    }
+    return { initial: { cible: initial.cible }, revisions, courant: { cible: cur.cible, statut: cur.statut } };
+  }
+  // Une meilleure performance n'est pas un objectif abaissé : le dire séparément.
+  function lireEcartAuxObjectifs(realise, cibleInitiale, cibleCourante) {
+    if (![realise, cibleInitiale, cibleCourante].every((v) => typeof v === 'number' && isFinite(v))) return { etat: 'indisponible' };
+    const objectifRevuABaisse = cibleCourante < cibleInitiale;
+    return {
+      etat: 'ok',
+      atteint_courant: realise >= cibleCourante,
+      atteint_initial: realise >= cibleInitiale,
+      objectif_revu_a_la_baisse: objectifRevuABaisse,
+      lecture: realise >= cibleCourante && realise < cibleInitiale && objectifRevuABaisse
+        ? 'atteint_apres_revision_a_la_baisse'
+        : (realise >= cibleCourante ? 'atteint' : 'non_atteint'),
+    };
+  }
+
+  // ---------- 5. potentiel ----------
+  // gains : [{ moteur, cle, nature, montant, unite, statut: 'estime' | 'realise' }]
+  // priorite : ordre des moteurs ; si deux moteurs voient la même clé (article ou cause) pour la même nature, le premier de la liste l'emporte.
+  function potentiel(gains, priorite) {
+    const ordre = priorite || [];
+    const rang = (m) => { const i = ordre.indexOf(m); return i < 0 ? ordre.length : i; };
+    const choisis = {}; const doublons = [];
+    (gains || []).forEach((g) => {
+      if (!g || typeof g.montant !== 'number' || !isFinite(g.montant) || !g.nature || !g.cle) return;
+      const k = g.nature + '\u0000' + g.statut + '\u0000' + g.cle;
+      const ex = choisis[k];
+      if (!ex) { choisis[k] = g; return; }
+      if (rang(g.moteur) < rang(ex.moteur)) { doublons.push(ex); choisis[k] = g; } else doublons.push(g);
+    });
+    const parNature = {};
+    Object.keys(choisis).forEach((k) => {
+      const g = choisis[k];
+      const n = parNature[g.nature] || (parNature[g.nature] = { nature: g.nature, unite: g.unite || null, estime: 0, realise: 0, lignes: [] });
+      if (g.statut === 'realise') n.realise += g.montant; else n.estime += g.montant;
+      n.lignes.push(g);
+    });
+    return { par_nature: Object.keys(parNature).sort().map((k) => parNature[k]), doublons_ecartes: doublons, total_toutes_natures: null };
+  }
+
+  // ---------- 6. mention de l'origine ----------
+  function mentionOrigine(origine, statut) {
+    if (origine === 'proposition_nexus' && statut !== 'officiel') return 'Proposition de NEXUS, pas encore validée';
+    if (origine === 'proposition_nexus') return 'Proposition de NEXUS, validée';
+    return null;
+  }
+
+  global.NexusObjectifsMoteur = {
+    MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
+    projeter, historiqueRevisions, lireEcartAuxObjectifs, potentiel, mentionOrigine,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
