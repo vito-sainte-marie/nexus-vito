@@ -718,16 +718,43 @@
   };
   // Libellé d'affichage unique du STATUT du risque. Les clés ne changent pas
   // (`non_evalue` est contrainte par un CHECK en base) ; seul le texte montré
-  // l'est : « non évalué » laissait croire qu'on n'avait rien mesuré, alors que
-  // le signal est à réévaluer. Toute page qui montre le statut passe par cette table.
+  // l'est. Brief v4 lot D, quatre états lisibles : « Actif » ; « À vérifier »
+  // (`en_traitement` : action déclarée sans preuve ; `sous_surveillance` : une
+  // mesure sous le seuil, pas encore confirmée) ; « Résolu » ; « Sans mesure
+  // récente » (`non_evalue` : aucune mesure dans le délai du domaine — jamais
+  // une résolution). Toute page qui montre le statut passe par cette table.
   const LABEL_STATUT_RISQUE = {
-    actif: 'Actif', en_traitement: 'En traitement', sous_surveillance: 'Sous surveillance',
-    non_evalue: 'À réévaluer', resolu: 'Résolu',
+    actif: 'Actif', en_traitement: 'À vérifier', sous_surveillance: 'À vérifier',
+    non_evalue: 'Sans mesure récente', resolu: 'Résolu',
   };
-  // Paramètre de lecture (fraîcheur), pas un seuil de risque : RQ-C2 ne le touche pas.
-  const SEUIL_NON_ACTUALISE_JOURS = 7;
+  // Précision affichée sous « À vérifier » : ce qui reste à prouver.
+  const PRECISION_STATUT_RISQUE = {
+    en_traitement: 'Action déclarée, sans preuve de mesure',
+    sous_surveillance: 'Une mesure sous le seuil, pas encore confirmée',
+  };
+  // Comment un risque a été résolu : par la mesure, ou par décision du manager (FDJ).
+  const LABEL_RESOLUTION = { mesure: 'Résolu par mesure', decision_manager: 'Résolu par décision du manager' };
+  // Délais « sans mesure récente » (décision du gérant, 04/12/2026), en jours.
+  // Dupliqués du serveur (`risque_delai_sans_mesure_jours`), gardés par un test
+  // d'identité. null = aucun délai (équipe, hors lot).
+  const DELAIS_SANS_MESURE_JOURS = { caisse: 3, fdj: 3, carburant: 3, marge: 45 };
+  const DELAI_INVENTAIRE_DEFAUT_PRODUIT_JOURS = 7; // standard, quand la fiche produit n'en dit rien
+  const DELAI_INVENTAIRE_MIN_JOURS = 3;
+  function delaiSansMesureJours(domaine, preuve) {
+    if (domaine === 'inventaire') {
+      const p = preuve && preuve.delai_max_jours_sans_controle;
+      const propre = p != null && p !== '' && Number.isFinite(Number(p)) ? Number(p) : DELAI_INVENTAIRE_DEFAUT_PRODUIT_JOURS;
+      return Math.max(DELAI_INVENTAIRE_MIN_JOURS, 2 * propre);
+    }
+    return Object.prototype.hasOwnProperty.call(DELAIS_SANS_MESURE_JOURS, domaine) ? DELAIS_SANS_MESURE_JOURS[domaine] : null;
+  }
+  // Mesures consécutives, de dates distinctes, pour résoudre par la mesure.
+  const SEUIL_MESURES_CONSECUTIVES_DEFAUT = 2;
   // Conformités consécutives exigées pour fermer (points 4).
   const SEUIL_CONFORMES_CONSECUTIFS = 10;
+  function seuilMesuresConsecutives(domaine) {
+    return domaine === 'caisse' || domaine === 'fdj' ? SEUIL_CONFORMES_CONSECUTIFS : SEUIL_MESURES_CONSECUTIVES_DEFAUT;
+  }
 
   function determinerEtatObservation({ qualification, niveauPrecedent, observeConforme }) {
     const q = qualification || {};
@@ -805,7 +832,11 @@
     const now = maintenant ? new Date(maintenant) : new Date();
     const derniere = s.observation_le || s.derniere_detection_le || s.updated_at || null;
     const jours = derniere ? Math.floor((now - new Date(derniere)) / 86400000) : null;
-    const nonActualise = jours == null || jours > SEUIL_NON_ACTUALISE_JOURS;
+    // Délai propre au domaine ; marge : il court après la fin de la dernière période mesurée.
+    const delai = delaiSansMesureJours(s.domaine, preuve);
+    const refMarge = s.domaine === 'marge' && /^\d{4}-\d{2}-\d{2}/.test(String(preuve.periode_fin || '')) ? String(preuve.periode_fin).slice(0, 10) : null;
+    const joursRef = refMarge ? Math.floor((now - new Date(refMarge + 'T00:00:00Z')) / 86400000) : jours;
+    const nonActualise = delai == null ? false : (joursRef == null || joursRef > delai);
     const etatBrut = s.etat_observation || preuve.etat_observation;
     let etat = etatBrut && ETATS_OBSERVATION.indexOf(etatBrut) >= 0 ? etatBrut : null;
     if (!etat) etat = s.niveau ? 'cause_presente' : 'mesure_absente';
@@ -815,8 +846,17 @@
     let statut = statutBrut && STATUTS_RISQUE.indexOf(statutBrut) >= 0 ? statutBrut : null;
     if (resolu) statut = 'resolu';
     else if (!statut) statut = etat === 'mesure_absente' ? 'non_evalue' : 'actif';
+    // Passé le délai du domaine, un signal non résolu est « sans mesure récente » à la lecture,
+    // sans attendre le prochain cycle serveur ; l'absence de mesure ne le résout jamais.
+    if (!resolu && nonActualise && delai != null) statut = 'non_evalue';
+    const modeBrut = s.resolution_mode || null;
+    const resolution = resolu ? (modeBrut === 'mesure' || modeBrut === 'decision_manager' ? modeBrut : null) : null;
     return {
-      statut, etatObservation: etat, labelEtat: LABEL_ETAT_OBSERVATION[etat],
+      statut, etatObservation: etat,
+      labelStatut: LABEL_STATUT_RISQUE[statut], precisionStatut: PRECISION_STATUT_RISQUE[statut] || null,
+      resolution, labelResolution: resolution ? LABEL_RESOLUTION[resolution] : (resolu ? LABEL_STATUT_RISQUE.resolu : null),
+      delaiSansMesureJours: delai, mesuresConsecutives: Number(s.mesures_conformes_consecutives) || 0,
+      seuilMesures: seuilMesuresConsecutives(s.domaine), labelEtat: LABEL_ETAT_OBSERVATION[etat],
       derniereObservationLe: derniere, joursDepuisObservation: jours, nonActualise,
       urgence: s.niveau ? classifierUrgence({ niveau: s.niveau }) : null,
       fermeture, recidive: calculerRecidive(s),
@@ -938,7 +978,7 @@
   }
 
   global.NexusRisques = {
-    STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, SEUIL_NON_ACTUALISE_JOURS, SEUIL_CONFORMES_CONSECUTIFS,
+    STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, PRECISION_STATUT_RISQUE, LABEL_RESOLUTION, DELAIS_SANS_MESURE_JOURS, delaiSansMesureJours, seuilMesuresConsecutives, SEUIL_CONFORMES_CONSECUTIFS,
     determinerEtatObservation, evaluerConditionFermeture, calculerRecidive, qualifierSignalPourLecture,
     comparerSignauxPourAffichage, requalifierSignalExistant,
     NIVEAUX, RANG_NIVEAU, LABEL_NIVEAU,
