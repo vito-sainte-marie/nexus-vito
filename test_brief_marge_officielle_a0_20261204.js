@@ -75,6 +75,14 @@ async function epreuves(lire, nom) {
     // Sans période d'import mais avec résultat officiel : la marge reste lue.
     assert.ok(Math.abs(IDX.calculerFacteurs([], { natures: [], margeOfficielle: off }).margeReelle - 0.4571) < 1e-9);
   });
+  await t(nom + 'calculerScore : sans résultat officiel, aucun score de marge ; avec résultat et cible, un score', async () => {
+    const off = await M.charger(siteOk, { fin: FIN });
+    assert.strictEqual(IDX.calculerScore(produits()), null);
+    assert.strictEqual(IDX.calculerScore(produits(), { natures: [], cibleMarge: 0.40 }), null);
+    assert.strictEqual(IDX.calculerScore(produits(), { natures: [], cibleMarge: 0.40, margeOfficielle: { etat: 'attente' } }), null);
+    const sc = IDX.calculerScore(produits(), { natures: [], cibleMarge: 0.40, margeOfficielle: off });
+    assert.ok(Number.isFinite(sc) && sc > 50, 'score ' + sc);
+  });
   await t(nom + 'cible neutre : sans cible valide la marge ne note pas, mais se lit avec son mois', async () => {
     const off = await M.charger(siteOk, { fin: FIN });
     const f = IDX.calculerFacteurs(produits(), { natures: [], cibleMarge: null, margeOfficielle: off });
@@ -129,6 +137,7 @@ async function epreuves(lire, nom) {
 const mutants = [
   ['repli sur products : l\'Indice recalcule la marge quand le résultat manque', f => f === 'nexus-indice.js' ? (s => s.replace('const margeReelle = global.NexusMargeOfficielle ? global.NexusMargeOfficielle.taux(margeOfficielle) : null;',
      'const margeReelle = (global.NexusMargeOfficielle ? global.NexusMargeOfficielle.taux(margeOfficielle) : null) ?? (global.NexusProduitsMesure.margeDirectrice(rowsBrut, []) || {}).taux ?? null;')) : null],
+  ['calculerScore rétabli sur products', f => f === 'nexus-indice.js' ? (s => s.replace('const facteurs = calculerFacteurs(rowsBrut, options);\n    return facteurs ? calculerIndiceNexus', 'const facteurs = calculerFacteurs(rowsBrut, options); if (facteurs && facteurs.margeReelle == null && global.NexusProduitsMesure) { const d = global.NexusProduitsMesure.margeDirectrice(rowsBrut, []); if (d && d.etat === \'calculable\') facteurs.margeReelle = d.taux; }\n    return facteurs ? calculerIndiceNexus')) : null],
   ['lecture locale rétablie à l\'Accueil (margeOfficielle retirée)', f => f === 'nexus-app-donnees.js' ? (s => s.replace(', margeOfficielle });', ' });')) : null],
   ['lecture locale rétablie au Brief', f => f === 'NEXUS-Brief-v1.html' ? (s => s.replace('cibleMarge: NexusCibleMarge.cibleNotante(cibleRes), margeOfficielle });', 'cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });')) : null],
   ['lecture locale rétablie au Radar', f => f === 'NEXUS-Radar-Manager-v1.html' ? (s => s.replace(', margeOfficielle });', ' });')) : null],

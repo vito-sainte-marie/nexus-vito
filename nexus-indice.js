@@ -88,8 +88,10 @@
 
   // Raccourci pratique : calcule directement le score à partir des lignes
   // brutes, sans exposer les facteurs intermédiaires à l'appelant.
-  function calculerScore(rowsBrut) {
-    const facteurs = calculerFacteurs(rowsBrut);
+  // Lot A0 : le score exige le résultat officiel de la marge (options.margeOfficielle, cible dans options.cibleMarge) ;
+  // sans lui, la marge est null donc le score est null, jamais un score calculé sur les lignes de products.
+  function calculerScore(rowsBrut, options) {
+    const facteurs = calculerFacteurs(rowsBrut, options);
     return facteurs ? calculerIndiceNexus(facteurs) : null;
   }
 
