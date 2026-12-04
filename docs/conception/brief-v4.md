@@ -193,15 +193,15 @@ Les bornes sont une proposition, à ajuster par le gérant avec les vrais ordres
 3. [tranchée le 26/11, décision 13, §18.3] Courbe : petits graphiques séparés (recommandé) ou indice base 100 ? Un seul graphique en indice base 100, trois séries, en plus des courbes sur 40 jours. Voir la question 15 sur la série marge.
 4. [tranchée le 04/12, 10:50, gérant, lot D : deux mesures consécutives sous le seuil, de dates distinctes, pour passer à « résolu » ; délais « sans mesure récente » par type de risque à publier avant le code (§20)] Règle de fermeture des signaux : voir §20 et le dossier d'arbitrage §21.
 5. [à reposer pour la marge depuis le 04/12] Seuil de rappel d'import : 15 jours pour Commerce et Marge ? La marge se lit maintenant sur un mois civil qui dit sa couverture (§11.4) ; reste ouverte pour Commerce et pour l'analyse détaillée des produits, qui lisent encore les périodes importées.
-6. [partiellement tranchée le 26/11, §21.bis : « l'objectif annuel d'abord »] Objectifs (§16) : durées des horizons proposées (court = mois civil, moyen = trimestre civil, long = année civile) : à valider pour le mois et le trimestre.
-7. [partiellement tranchée le 26/11 : « le gérant fixe l'année »] Objectifs : qui saisit ? Proposition : le gérant, ou le gérant de station, depuis un écran « Objectifs de la station » ; le Brief reste en lecture. Reste ouvert : le gérant de station, l'écran.
+6. [tranchée le 04/12, 14:00, gérant, lot E, §16.d : mois, trimestre et année civils ; la semaine n'est qu'un repère de progression] (ancien statut : partiellement tranchée le 26/11, « l'objectif annuel d'abord ») Objectifs (§16) : durées des horizons proposées (court = mois civil, moyen = trimestre civil, long = année civile) : à valider pour le mois et le trimestre.
+7. [tranchée dans son principe le 04/12, 14:00 ; la distinction gérant de station / gérant principal ne repose sur aucun rôle existant : décision du gérant requise, §16.d] (ancien statut : partiellement tranchée le 26/11, « le gérant fixe l'année ») Objectifs : qui saisit ? Proposition : le gérant, ou le gérant de station, depuis un écran « Objectifs de la station » ; le Brief reste en lecture. Reste ouvert : le gérant de station, l'écran.
 8. [tranchée le 26/11, §21.bis] Objectifs : valeurs de départ proposées à partir de l'historique réel de la station, toujours affichées comme proposition, jamais enregistrées sans validation. NEXUS propose les mois et les trimestres à partir de l'historique et de la saisonnalité, modifiables, à valider explicitement.
 9. [tranchée dans son principe le 26/11, §21.bis ; migration après GO] Objectifs : table nouvelle `station_objectifs` (§16.c) acceptée dans son principe, avant toute migration ?
 10. [ouverte] Objectifs : quelles grandeurs au démarrage ? Proposition : volumes carburant, ventes boutique, chiffre FDJ, taux de marge. Les trois premières n'ont aujourd'hui aucun objectif nulle part.
 11. [tranchée le 26/11, décision 9, §18.1] Commerce : source de la Performance. Le suivi d'activité repose sur `audits_caisse.vente_boutique` ; les périodes importées servent à l'analyse détaillée des produits et de la rentabilité.
 12. [sans objet : plus de note globale ni de pondération, §21 « Note globale »] Poids des secteurs dans l'Indice : moyenne simple (proposition) ou pondération par secteur ?
 
-Questions encore ouvertes (04/12/2026) : 5 (inchangée), 6, 7, 10 (lot E). La question 4 est tranchée dans son principe (règle du §20, deux mesures consécutives) ; il reste le tableau des délais « sans mesure récente » à publier avant le code du lot D. La question 15 est tranchée. Les questions 13 et 14 sont closes.
+Questions encore ouvertes (04/12/2026) : 5 (inchangée) et l'autorité de validation des objectifs (Q7, §16.d). La question 4 est tranchée dans son principe (règle du §20, deux mesures consécutives) ; il reste le tableau des délais « sans mesure récente » à publier avant le code du lot D. La question 15 est tranchée. Les questions 13 et 14 sont closes.
 13. [close le 04/12 : branchement fait dans le lot A0, #486] Où brancher le résultat officiel ? Proposition : dans le Brief seul, en remplaçant `facteurs.margeReelle` après l'appel de `calculerFacteurs`, sans modifier `nexus-indice.js`. Raison : `calculerFacteurs` est aussi lu par l'Accueil (`NEXUS-App-v1.html:1871-1877`) et par `nexus-boussole-moteur.js:45`, qui garderaient alors le calcul sur `products` : deux voix pour la marge de la station, tant que ces pages ne sont pas migrées. À arbitrer : accepter ce décalage temporaire, ou inclure l'Accueil dans le lot A0.
 14. [tranchée le 04/12, gérant, 06:59 : « taux contre cible » dans le lot A, §21.ter] Statut de la carte Marge. §21.bis a décidé « taux contre cible » (« Sous la cible », « Cible atteinte », aucun statut sans cible validée). `construireSecteurMarge` (`nexus-secteurs-moteur.js:349`) note encore la Performance de la Marge sur 100 et mêle les écarts Marge+ à la Maîtrise. Le lot A0 change la **source** du taux ; la carte à statut « taux contre cible » et le retrait de la note relèvent des lots A et B. Confirmer ce partage.
 15. [tranchée le 04/12, 10:50, gérant, lot C] Série marge du graphique (§18.3) : elle lit les résultats officiels mensuels (`resultats_lire_courant('produits', 'AAAA-MM')`, dimension `@station`, un appel par mois), même voix que la carte Marge. `resumerMargeParPeriode` n'est pas créée. Pas de temps : le mois civil ; profondeur 6 mois ; indice base 100 sur le premier mois disponible de chaque série. Voir §18.3 et §21.ter.
@@ -315,6 +315,53 @@ Proposition : une table `station_objectifs`, append-only et versionnée, sur le 
 RLS par station : lecture pour les employés de la même station (`site_id = current_employee_site_id()`) ; insertion pour le gérant et le gérant de station de la même station (`current_employee_role()`) ; aucune modification ni suppression ; `anon` fermé, y compris `TRUNCATE`, sans `revoke from public` seul. Écriture par l'écran « Objectifs de la station » uniquement, jamais par le Brief.
 
 Aucune migration, aucune table créée, aucune lecture Production avant le GO du gérant.
+
+### 16.d Décisions du gérant du 04/12/2026 (14:00) et règles du lot E
+
+GO de code du lot E en PR brouillon vers `production` (Guardian 7419803534). La migration `station_objectifs` s'écrit et s'éprouve sur Test seulement ; ni fusion ni migration en Production sans GO séparé.
+
+| Sujet | Décision |
+|---|---|
+| Horizons | Mois, trimestre et année civils. La semaine n'est qu'un repère de progression affiché, jamais un objectif saisi. |
+| Autorité | Le gérant de station propose ou modifie. Le gérant principal valide l'objectif annuel et sa répartition, et lui seul annule. Le manager consulte seulement. Aucun rôle ni droit nouveau. **Constat du 04/12 : `employees.role` ne connaît que caissier, pompiste, vacataire, manager et gérant ; rien ne distingue un gérant de station d'un gérant principal. Décision du gérant requise** (options : 1, la séparation proposé puis validé est portée par la trace, un seul compte gérant ; 2, deux comptes gérant, le validateur ne peut pas être l'auteur de la proposition ; 3, un rôle ou drapeau « gérant principal », arbitrage de sécurité préalable). |
+| Grandeurs | Volume carburant (L), CA boutique, marge brute boutique (€), CA FDJ (€ de ventes). Le taux de marge reste la cible de `tarif_seuils`, saisie dans Produits, sans doublon. Pas d'objectif de commissions FDJ. La ventilation tirage et grattage reste une lecture. |
+| Une voix par réalisé | Marge brute € : résultat officiel `@station` (`resultats_lire_courant`, comme la carte Marge). Litres et CA FDJ : fonctions de Tempo. CA boutique : `audits_caisse.vente_boutique`. |
+| CA boutique, HT ou TTC | **Non établi dans le dépôt** : aucune colonne commentée, aucun libellé d'écran ni moteur ne le dit. L'écran écrira l'unité exacte une fois constatée ; en attendant il dit « ventes boutique comptées en caisse », sans comparaison avec une cible d'une autre base. À constater avec le gérant avant la saisie. |
+
+Règles fonctionnelles, chacune éprouvée avant la fusion :
+1. **Répartition.** Selon la saisonnalité réelle de la station, jamais l'objectif annuel divisé par douze. Les mois sont réconciliés exactement avec le trimestre et l'année (somme des mois d'un trimestre = le trimestre ; somme des trimestres = l'année, au centime ou au litre près, le reliquat d'arrondi allant au mois le plus lourd). Sans recul suffisant, aucune répartition n'est proposée et l'écran dit « pas assez de recul ». Toute proposition reste marquée « proposition de NEXUS » jusqu'à sa validation.
+2. **Comparaison à date.** Le Brief distingue l'écart à l'objectif total de l'écart à la trajectoire attendue à la date, tirée de la même saisonnalité, pas d'une droite. Il affiche aussi le reste à réaliser.
+3. **Projection.** « Atteint ou pas atteint à ce rythme » seulement aux conditions du §16.b (moitié de la période écoulée, jours mesurés suffisants), sur les jours d'ouverture restants. Une donnée manquante n'est jamais une vente nulle. Sinon : « trop tôt pour dire ».
+4. **Historique.** Toute révision garde l'objectif initial, la nouvelle cible, la date d'effet, l'auteur et le motif. Le Brief distingue une meilleure performance d'un objectif revu à la baisse.
+5. **Potentiel.** Aucune addition de natures différentes. Aucun gain compté par deux moteurs (dédoublonnage par article ou par cause, prouvé par épreuve). Le potentiel estimé reste distinct du gain réalisé.
+6. **Trois notions séparées à l'écran** : objectif (où je veux aller), prévision (où j'arrive à ce rythme), potentiel (ce que je pourrais gagner).
+7. **Architecture.** Le Brief consomme les moteurs existants et ne recrée aucun calcul. Tempo et ses scénarios restent hors du lot E.
+
+Ordre : 1, fiche et schéma publiés sur #409 pour relecture ; 2, migration sur Test avec ses épreuves de droits (autre site, manager, gérant qui tente de valider, gérant principal) et de réconciliation ; 3, écran « Objectifs de la station », puis bloc « Objectifs et potentiel » du Brief, puis l'étiquette « sert l'objectif » sur les priorités.
+
+### 16.e Schéma final proposé de `station_objectifs` (Test seulement, rien créé)
+
+Remplace le tableau du §16.c. Append-only : chaque proposition, validation, révision ou annulation est une **nouvelle ligne** ; aucun `update`, aucun `delete`, `truncate` fermé, `anon` fermé. L'écriture passe par trois fonctions serveur (`objectif_proposer`, `objectif_valider`, `objectif_annuler`, `security definer`, garde de rôle et de site), aucune policy d'insertion directe.
+
+| Colonne | Rôle |
+|---|---|
+| `id`, `site_id` | identifiant, station |
+| `grandeur` | `volume_carburant`, `ca_boutique`, `marge_brute_boutique`, `ca_fdj` (liste fermée) |
+| `unite` | `L` ou `EUR`, imposée par la grandeur ; `base_montant` pour `ca_boutique` (`ttc`, `ht` ou `non_etabli`) |
+| `horizon`, `periode_debut`, `periode_fin` | mois, trimestre ou annee civils, en date de la station |
+| `valeur_cible` | strictement positive |
+| `statut` | `propose`, `valide`, `annule` |
+| `origine` | `saisie` ou `proposition_nexus` |
+| `proposition_nexus`, `base_proposition` | valeur proposée et description de l'historique utilisé, conservées pour l'audit |
+| `objectif_initial_id`, `remplace_id` | racine de la chaîne de révisions, version remplacée |
+| `date_effet` | date d'effet d'une révision |
+| `motif` | obligatoire pour une révision et une annulation |
+| `auteur_id`, `cree_le` | auteur (compte connecté), date serveur |
+| `valide_par`, `valide_le` | portés par la ligne de validation |
+
+Droits : lecture pour les employés de la même station (le manager consulte seulement) ; écriture par les fonctions seules. Contraintes : unicité d'une version valide par (station, grandeur, horizon, période) ; une validation exige une ligne `propose` de la même période ; l'auteur d'une annulation est un gérant ; selon l'option retenue pour l'autorité, contrôle « validateur différent du proposant » (option 2). Réconciliation vérifiée par une fonction de contrôle appelée à la validation de la répartition.
+
+Épreuves de droits prévues : autre site (refus), manager (lecture seule), gérant qui tente de valider (selon l'option), annulation (gérant seulement), `anon` fermé, absence de `update` et de `delete`. Épreuves de réconciliation : mois = trimestre = année, reliquat d'arrondi, répartition refusée sans recul.
 
 ## 17. Boussole : trois lectures séparées, plus de note globale
 
@@ -535,6 +582,7 @@ Ces lignes complètent le tableau ci-dessus sans le réécrire : les proposition
 | Simulations §17.4 | **Décision du gérant le 04/12 à 07:10 : oui.** Le passage aux trois lectures, sans note globale sur 100 au premier niveau, est la base du lot A. Ne vaut pas GO de fusion (Guardian 7409738466). Cinq retouches faites : anomalie en première ligne, Commerce « non mesurée », règle des seuils écrite, libellés sans « vs » ni tiret long, cible fictive 28 % et situation sans cible. |
 | Questions 13, 14, 15 | 13 close (#486) ; 14 tranchée : le lot A porte le statut « taux contre cible » ; 15 reportée au lot C. Question 5 inchangée : le comportement actuel du rappel d'import reste, signalé dans le compte rendu du lot A. |
 | Lots C et D | **GO du gérant le 04/12 à 10:49** (règle des quatre états arrêtée à 11:20 : §20.bis) : coder C, puis D, chacun en PR brouillon vers `production` ; ni fusion, ni migration, ni écriture en Production sans GO séparé (Guardian 7414951484). Décisions de 10:50 : Q15 (marge lue sur les résultats officiels mensuels) et Q4 (deux mesures consécutives). Le bloc « Lecture du directeur d'exploitation » reste hors de ce GO. |
+| Lot E | **Décisions du gérant le 04/12 vers 14:00** (Guardian 7419803534) : GO de code en PR brouillon, migration sur Test seulement ; horizons, autorité, grandeurs et règles fonctionnelles au §16.d ; schéma au §16.e. **Bloqué sur un point : l'autorité (gérant de station / gérant principal) n'a pas de rôle existant, décision du gérant requise.** |
 
 Cette mise à jour ne vaut ni GO de code ni de migration : le lot A0 se code seul, en PR brouillon séparée, après relecture de Guardian.
 
