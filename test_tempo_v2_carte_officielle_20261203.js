@@ -10,7 +10,7 @@ function t(nom, fn) { try { fn(); console.log('  ok   ' + nom); } catch (e) { ec
 
 const w = {}; const g = { window: w, console, globalThis: null }; g.globalThis = g; vm.createContext(g);
 vm.runInContext(lire('nexus-periodes.js'), g); w.NexusJoursFeries = require('./nexus-jours-feries.js'); g.NexusJoursFeries = w.NexusJoursFeries;
-vm.runInContext(lire('nexus-tempo.js'), g);
+vm.runInContext(lire('nexus-marge-officielle.js'), g); vm.runInContext(lire('nexus-tempo.js'), g);
 const T = g.NexusTempo || w.NexusTempo;
 const page = lire('NEXUS-Tempo-v2.html');
 

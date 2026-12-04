@@ -344,11 +344,12 @@
 <script defer src="nexus-politique-tarifaire-registres.js?v=20261127-1400"></script>
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
-<script defer src="nexus-indice.js?v=20261128mpc2"></script>
+<script defer src="nexus-marge-officielle.js?v=20261204a0"></script>
+<script defer src="nexus-indice.js?v=20261204a0"></script>
 <script defer src="nexus-marge.js?v=20260904-0104"></script>
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
-<script defer src="nexus-tempo.js?v=20261203s2c"></script>
+<script defer src="nexus-tempo.js?v=20261204a0"></script>
 <script defer src="nexus-stock.js?v=20260904-0104"></script>
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-mesure.js?v=20260904-0104"></script>
@@ -364,7 +365,7 @@
 <script defer src="nexus-carburant-commande-donnees-core.js?v=20261130-1000"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20260904-0104"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261128-0900"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261204a0"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
@@ -616,6 +617,9 @@
     const pFuseau = (typeof nexusFuseauSite === 'function') ? nexusFuseauSite(SITE_ACTUEL) : null;
     const pCible = NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
     const pNatures = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
+    // Lot A0 (Brief v4 § 11.4, § 18) : la marge de la station est le résultat officiel `@station`, lu une fois par la source partagée
+    // (NexusMargeOfficielle). Jamais d'exception ici : une lecture en échec devient l'état « indisponible », sans calcul de remplacement.
+    const pMargeOfficielle = Promise.resolve(pFuseau).catch(() => null).then(fz => NexusMargeOfficielle.charger(nexusClient, { fuseau: fz }));
     [pLignes, pFuseau, pCible, pNatures].forEach(pm => { Promise.resolve(pm).catch(() => {}); });
     const lignesProduits = await pLignes;
     const rowsBrut = lignesProduits.sansAppel; // recommandations : sans produits d'appel (MP-C2)
@@ -632,7 +636,8 @@
     // A4-1 : cible de marge lue dans tarif_seuils (une seule lecture, valide seulement).
     const cibleRes = await pCible;
     const naturesBrief = await pNatures;
-    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });
+    const margeOfficielle = await pMargeOfficielle;
+    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes), margeOfficielle });
     const periodeLabel = periodeAffichage
       ? `Période analysée : ${new Date(periodeAffichage.debut + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(periodeAffichage.fin + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
       : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

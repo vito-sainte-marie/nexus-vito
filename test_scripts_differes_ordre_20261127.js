@@ -38,7 +38,7 @@ PAGES.forEach(p => {
     const apres = externes(lire(p)).map(s => s.src);
     const avant = REFERENCE[p];
     assert.ok(Array.isArray(avant) && avant.length > 0, 'référence absente pour ' + p);
-    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !POSES_PAR_LE_BUILD.includes(s) && !SCRIPTS_EX_DOCUMENT_WRITE.includes(s) && !SCRIPTS_REVEAL.includes(s) && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
+    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !POSES_PAR_LE_BUILD.includes(s) && !SCRIPTS_EX_DOCUMENT_WRITE.includes(s) && !SCRIPTS_REVEAL.includes(s) && s !== 'nexus-marge-officielle.js' && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
   });
 

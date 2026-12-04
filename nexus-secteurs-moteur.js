@@ -350,13 +350,19 @@
     const B = boussole();
     const margeReelle = facteurs ? facteurs.margeReelle : null;
     const nbEcarts = margePlusResultat ? margePlusResultat.nbEcarts : null;
-    if (margeReelle == null) return secteurVide(entree, "Marge non calculable sur les données actuelles.");
+    // Lot A0 : sans résultat officiel exploitable, chaque état se dit (attente, refusé, indisponible, non mesuré) ; jamais un calcul de remplacement.
+    const MO = global.NexusMargeOfficielle;
+    const margeOff = facteurs ? facteurs.margeOfficielle : null;
+    if (margeReelle == null) return secteurVide(entree, margeOff && MO ? MO.phraseEtat(margeOff) : "Marge non calculable sur les données actuelles.");
+    // Mois civil du résultat officiel, « partiel » et « N jours sur M » : dits dans le détail, jamais devinés.
+    const periodeMarge = margeOff && MO ? MO.phrasePeriode(margeOff) : '';
+    const aPeriode = periodeMarge ? ` (${periodeMarge})` : '';
     // A4-1 : la cible vient de tarif_seuils (facteurs.cibleMarge, null si absente ou non valide).
     // Sans cible valide, la Marge ne note pas : contribution de performance neutre, dite dans le détail.
     const cibleMarge = facteurs && facteurs.cibleMarge != null ? facteurs.cibleMarge : null;
     if (cibleMarge == null) {
       // Marge non évaluée : sortie de la moyenne (confiance INSUFFISANT), jamais comptée comme zéro.
-      return { ...secteurVide(entree, `Marge réelle ${(margeReelle * 100).toFixed(1)} % — non évaluée, objectif non défini.`), statut: 'Non évaluée' };
+      return { ...secteurVide(entree, `Marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} — non évaluée, objectif non défini.`), statut: 'Non évaluée' };
     }
     const refTexte = `objectif ${Math.round(cibleMarge * 1000) / 10} %`;
     const contribPerformance = B.clampContribution((margeReelle - cibleMarge) * 100);
@@ -378,8 +384,8 @@
     // écarts confirmés (Maîtrise) passent en tête de phrase dès qu'il y en a
     // — c'est la cause, le taux de marge n'est plus que le contexte.
     const detail = nbEcarts
-      ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de marge confirmé${nbEcarts > 1 ? 's' : ''} vs référence (marge réelle ${(margeReelle * 100).toFixed(1)} % pour un ${refTexte}).`
-      : `Marge réelle ${(margeReelle * 100).toFixed(1)} % vs ${refTexte} — aucun écart confirmé sur la période.`;
+      ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de marge confirmé${nbEcarts > 1 ? 's' : ''} vs référence (marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} pour un ${refTexte}).`
+      : `Marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} vs ${refTexte} — aucun écart confirmé sur la période.`;
     const changement = nbEcarts > 0 ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de marge actif${nbEcarts > 1 ? 's' : ''} détecté${nbEcarts > 1 ? 's' : ''} sur la période.` : null;
     const risques = phrasesRisqueMarge || [];
     const syntheseFrein = construireSyntheseFreinMarge(nbEcarts, signauxRisqueMargeQualifies);

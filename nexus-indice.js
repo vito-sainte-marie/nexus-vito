@@ -46,24 +46,33 @@
     const optPaire = Object.assign({}, options || {}, { appariement: 'dernieres' });
     const { periodeAffichage, rowsAffichage, paire, rowsPaireActuelle, rowsPairePrecedente, periodesTriees } =
       global.NexusPeriodes.analyserPeriodes(rowsBrut, optPaire);
-    if (!periodeAffichage) return null;
+    // Lot A0 (Brief v4) : la marge de la station est le RÉSULTAT OFFICIEL (options.margeOfficielle, lu par
+    // NexusMargeOfficielle.charger), jamais un calcul sur les lignes de `products`. Sans résultat exploitable : null, aucun repli.
+    const margeOfficielle = options && options.margeOfficielle ? options.margeOfficielle : null;
+    const margeReelle = global.NexusMargeOfficielle ? global.NexusMargeOfficielle.taux(margeOfficielle) : null;
+    const cibleMarge = options && options.cibleMarge != null ? options.cibleMarge : null;
+    // Sans période d'import, la marge officielle reste lisible : seuls le CA évolutif et la période en cours manquent.
+    if (!periodeAffichage) {
+      return margeOfficielle ? { margeReelle, margeOfficielle, cibleMarge, evolutionReelle: null, periodeEnCours: false } : null;
+    }
 
-    // MP-C1 : une seule voix. La marge et le CA de pilotage viennent de NexusProduitsMesure.margeDirectrice
-    // (marge Decenium des lignes commerciales, hors opérations de caisse et démarques). Marge inconnue = null, jamais 0.
+    // MP-C1 : le CA de pilotage (évolution) vient de NexusProduitsMesure.margeDirectrice (lignes commerciales, hors opérations de caisse
+    // et démarques). Lot A0 : la MARGE de la station ne vient plus d'ici (résultat officiel, ci-dessus). Le Commerce reste hors lot.
     const PM = global.NexusProduitsMesure;
-    // MP-C2 : natures === null = lecture des déclarations en échec -> marge non calculable (jamais un calcul partiel).
+    // MP-C2 : natures === null = lecture des déclarations en échec -> CA non calculable (jamais un calcul partiel).
     const natures = options && options.natures === null ? null : ((options && options.natures) || []);
     const directrice = (rows) => (PM && PM.margeDirectrice ? PM.margeDirectrice(rows, natures) : null);
-    const dAff = directrice(rowsAffichage);
     // Sans le moteur de mesure : non calculable (null), jamais une somme de toutes les lignes.
     const caCommercial = (rows) => { const d = directrice(rows); return d ? d.ca_commercial : null; };
     const caPaireActuelleTotal = caCommercial(rowsPaireActuelle);
     const caPairePrecedenteTotal = caCommercial(rowsPairePrecedente);
 
     return {
-      margeReelle: dAff && dAff.etat === 'calculable' ? dAff.taux : null,
+      margeReelle,
+      // Lot A0 : l'état officiel complet (mois, partiel, jours couverts, état sans chiffre), pour que chaque écran le dise.
+      margeOfficielle,
       // A4-1 : cible lue dans tarif_seuils (NexusCibleMarge), null = pas de cible valide.
-      cibleMarge: options && options.cibleMarge != null ? options.cibleMarge : null,
+      cibleMarge,
       // Ventes moyennes par jour (T1 et T2 n'ont pas la même durée) et paire
       // fraîche (21 j) — règle commune NexusPeriodes (lot 1 Produits, PR B).
       // Pas de plancher de volume ici : c'est un indice magasin.
@@ -79,8 +88,10 @@
 
   // Raccourci pratique : calcule directement le score à partir des lignes
   // brutes, sans exposer les facteurs intermédiaires à l'appelant.
-  function calculerScore(rowsBrut) {
-    const facteurs = calculerFacteurs(rowsBrut);
+  // Lot A0 : le score exige le résultat officiel de la marge (options.margeOfficielle, cible dans options.cibleMarge) ;
+  // sans lui, la marge est null donc le score est null, jamais un score calculé sur les lignes de products.
+  function calculerScore(rowsBrut, options) {
+    const facteurs = calculerFacteurs(rowsBrut, options);
     return facteurs ? calculerIndiceNexus(facteurs) : null;
   }
 

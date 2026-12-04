@@ -32,6 +32,7 @@ ok('calculerCandidatsHome non_evalue', () => {
   vm.runInContext(lire('nexus-cible-marge.js'), ctx);
   let cibleRecue = 'jamais';
   ctx.NexusConseillerDonnees = { chargerProduitsLignes: async () => ({ toutes: [{ id: 1 }], sansAppel: [{ id: 1 }] }) };
+  ctx.NexusMargeOfficielle = { charger: async () => ({ etat: 'attente' }) };
   ctx.NexusIndice = { calculerFacteurs: (rows, o) => { cibleRecue = o.cibleMarge; return { ok: true }; } };
   ctx.NexusConseiller = { calculerCandidatsProduits: () => [], normaliserProduit: x => x };
   vm.runInContext(lire('nexus-app-donnees.js'), ctx);

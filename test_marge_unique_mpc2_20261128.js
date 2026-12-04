@@ -8,7 +8,7 @@ const path = require('path');
 let n = 0;
 const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const sb = { console }; sb.window = sb; sb.globalThis = sb; vm.createContext(sb);
-['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-indice.js', 'nexus-tempo.js', 'nexus-conseiller-donnees.js', 'nexus-brief-donnees.js']
+['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-marge-officielle.js', 'nexus-indice.js', 'nexus-tempo.js', 'nexus-conseiller-donnees.js', 'nexus-brief-donnees.js']
   .forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
 const PM = sb.NexusProduitsMesure, IDX = sb.NexusIndice, CD = sb.NexusConseillerDonnees, BD = sb.NexusBriefDonnees;
 const T = sb.NexusTempo || sb.NEXUS_TEMPO || sb.window.NexusTempo;
@@ -30,14 +30,18 @@ const t = async (nom, f) => { await f(); n++; console.log('OK ' + nom); };
     assert.strictEqual(d.ca_commercial, 1700);
     assert.strictEqual(d.marge, 410);
   });
-  await t('Indice (Accueil, Radar) et Brief : même taux que Produits', () => {
-    const f = IDX.calculerFacteurs(jeu(), { natures: [] });
-    assert.ok(Math.abs(f.margeReelle - d.taux) < 1e-12, f.margeReelle + ' vs ' + d.taux);
+  await t('Indice (Accueil, Radar) et Brief : le taux de la station est le résultat officiel, pas le calcul de Produits (lot A0)', () => {
+    const off = { etat: 'ok', taux: 0.5, mois: '2026-11' };
+    const f = IDX.calculerFacteurs(jeu(), { natures: [], margeOfficielle: off });
+    assert.strictEqual(f.margeReelle, 0.5);
+    assert.notStrictEqual(f.margeReelle, d.taux, 'aucun recalcul sur les lignes de products');
+    assert.strictEqual(f.margeOfficielle, off);
   });
-  await t('natures en échec (null) : non calculable partout', () => {
+  await t('natures en échec (null) : la marge de Produits est non calculable ; l\'Indice, sans résultat officiel, n\'a aucun repli', () => {
     const nc = PM.margeDirectrice(jeu(), null);
     assert.strictEqual(nc.etat, 'non_calculable'); assert.strictEqual(nc.taux, null);
-    assert.strictEqual(IDX.calculerFacteurs(jeu(), { natures: null }).margeReelle, null);
+    assert.strictEqual(IDX.calculerFacteurs(jeu(), { natures: [] }).margeReelle, null);
+    assert.strictEqual(IDX.calculerFacteurs(jeu(), { natures: [], margeOfficielle: { etat: 'attente' } }).margeReelle, null);
   });
   await t('chargerProduitsLignes : une seule lecture products, toutes + sansAppel', async () => {
     const vus = [];
