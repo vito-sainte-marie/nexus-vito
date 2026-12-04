@@ -5,10 +5,12 @@
 const fs = require('fs'), assert = require('assert'), { execSync } = require('child_process');
 const F = 'NEXUS-Missions-v1.html';
 // La CI lit l'arbre CONSTRUIT (outils/build.sh réécrit les épingles ?v= et injecte trois scripts d'environnement) :
-// on neutralise les deux, des deux côtés, avant toute comparaison.
-const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '?v=').replace('nexus-theme.js?v=', 'nexus-theme.js');
+// on neutralise les deux, des deux côtés, avant toute comparaison (le build épingle aussi des scripts que la source laisse nus : l'épingle est retirée, pas remplacée).
+const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '');
 const nouveau = norm(fs.readFileSync(F, 'utf8'));
-let avant; try { avant = norm(execSync('git show origin/production:' + F, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })); } catch (e) { console.log('  (origin/production indisponible : comparaison au Sombre non jouée)'); }
+// Référence FIGÉE : la page Missions telle qu'elle était juste avant le Mode Jour (parent du commit 0e02a25e, #484). Depuis la fusion de #484,
+// origin/production contient déjà le Mode Jour : s'y comparer reviendrait à comparer la page à elle-même (Guardian 7412032907).
+let avant = null; try { avant = norm(fs.readFileSync(require('path').join(__dirname, 'test_missions_theme_20261204_avant_missions.txt'), 'utf8')); } catch (e) { console.log('  (référence figée introuvable : comparaison au Sombre ignorée)'); }
 let n = 0; const ok = (nom, f) => { f(); n++; console.log('  ok —', nom); };
 
 const AJOUT_ROOT = '    --on-cyan:#04141a; --cyan-rgb:79,195,217; --red-rgb:240,87,90; --amber-rgb:245,166,35;\n';

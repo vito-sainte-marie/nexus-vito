@@ -106,9 +106,12 @@ garde('secteurs : badge de statut', ZB, c => /\$\{etat\.badge\}/.test(c), '${eta
 garde('statuts : libellé d\'origine passé au composant', H, c => /gravite\(g, \{ libelle: statut \}\)/.test(c), 'gravite(g, { libelle: statut })', 'gravite(g)');
 garde('statuts : « En repli » en style À vérifier', H, c => /'En repli': 'a-verifier'/.test(c), "'En repli': 'a-verifier'", "'En repli': 'critique'");
 garde('composant : option libelle', lire('nexus-badge-etat.js'), c => /opts\.libelle \? esc\(opts\.libelle\) : LIB_GRAVITE/.test(c), 'opts.libelle ? esc(opts.libelle) : LIB_GRAVITE', 'LIB_GRAVITE');
-garde('secteurs : point suit le badge', ZB, c => /background:\$\{etat\.couleur\}/.test(c), 'background:${etat.couleur}', 'background:${c.hex}');
-garde('secteurs : score conservé', ZB, c => /axe-score">\$\{a\.valeur\}\/100/.test(c), 'axe-score">${a.valeur}/100', 'axe-score">${a.valeur}');
-garde('radar : icône du kit passée au moteur', ZB, c => /iconeSvg:/.test(c), 'iconeSvg:', 'icone:');
+// Lot B du Brief v4 : la carte secteur n'a plus de point coloré ; le badge de statut porte la couleur (garde « badge de statut » ci-dessus).
+garde('secteurs : le statut reste un badge de gravité sur la carte', ZB, c => /<span class="secteur-statut">\$\{etat\.badge\}/.test(c), '<span class="secteur-statut">${etat.badge}', '<span class="secteur-statut">${a.statut}');
+// Lot B : la note sur 100 quitte la face de la carte et descend dans le repli de détail (rien n'est supprimé).
+garde('secteurs : notes de détail conservées dans le repli', ZB, c => /Note d'activité \(détail\)[\s\S]*\$\{a\.activite\}\/100/.test(c), '${a.activite}/100', '${a.activite}');
+// Lot B du Brief v4 : le radar noté est remplacé par la grille de cartes ; l'icône du kit sert sur chaque carte.
+garde('cartes secteur : icône du kit', ZB, c => /\$\{iconeSecteur\(a, 20\)\}/.test(c), '${iconeSecteur(a, 20)}', '${a.icone}');
 
 // Radar : positions et couleurs de score inchangées, emoji en repli.
 t('radar : emoji gardé par défaut (Rapport inchangé)', () => { assert.ok(/\$\{a\.icone\}<\/text>/.test(MOTEUR)); });

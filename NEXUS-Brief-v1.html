@@ -87,10 +87,8 @@
 
   /* HERO — état global du jour, ton dirigeant */
   .brief-hero{
-    margin:14px 20px 6px; padding:30px 22px 26px; border-radius:22px; text-align:center;
-    background:radial-gradient(120% 140% at 50% -10%, rgba(var(--gold-rgb),0.16), rgba(var(--cyan-rgb),0.05) 55%, transparent 80%), var(--panel);
-    border:1px solid rgba(var(--gold-rgb),0.22);
-    box-shadow:0 12px 36px rgba(var(--shadow-rgb),0.35), 0 0 0 1px var(--ghost-faint) inset;
+    margin:14px 20px 6px; padding:20px 22px; border-radius:12px; text-align:left;
+    background:var(--panel); border:1px solid var(--hairline);
   }
   .brief-date{font-family:var(--mono); font-size:10.5px; line-height:14px; height:14px; white-space:nowrap; overflow:hidden; text-overflow:clip; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); margin-bottom:16px;}
   @font-face{font-family:'Plex Mono Secours'; font-weight:700; src:local('Liberation Mono Bold'), local('Courier New Bold'), local('DejaVu Sans Mono Bold'), local('Menlo Bold'); ascent-override:102.5%; descent-override:27.5%; line-gap-override:0%; size-adjust:100%;}
@@ -142,6 +140,47 @@
   }
   .brief-loading-checklist .dc-check-item .dc-check-mark{color:var(--green); font-weight:700; flex-shrink:0;}
   @keyframes dcCheckIn{ to{ opacity:1; transform:translateY(0); } }
+
+  /* LOT B (Brief v4) : en-tête, trois lectures, grille de secteurs. Jetons de page uniquement, Jour et Nuit par nexus-theme.js. */
+  .visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+  .brief-titre{font-size:20px; font-weight:600; line-height:1.25; margin-bottom:6px;}
+  .brief-entete .brief-date{margin-bottom:8px;}
+  .brief-fiabilite{font-family:var(--mono); font-size:12px; color:var(--text-mid); line-height:1.5;}
+  .brief-entete .brief-synthese{margin:12px 0 0; max-width:none; font-size:14px; text-align:left;}
+  .brief-lectures{display:grid; grid-template-columns:1fr; gap:12px; margin:12px 20px 0;}
+  .lecture-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:16px 18px;}
+  .lecture-alerte{border-color:var(--red);}
+  .lecture-tete{display:flex; align-items:center; gap:10px;}
+  .lecture-icone{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; background:var(--panel-raised); flex-shrink:0;}
+  .lecture-titre{font-size:14px; font-weight:600; line-height:1.3;}
+  .lecture-badge{margin-top:10px;}
+  .lecture-texte{margin-top:10px; font-size:13px; line-height:1.55; color:var(--text);}
+  .brief-lectures-note{margin:10px 20px 0;}
+  .secteurs-grille{display:grid; grid-template-columns:1fr; gap:12px;}
+  .secteur-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px;}
+  .secteur-grise{opacity:0.85; border-style:dashed;}
+  .secteur-tete{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;}
+  .secteur-nom{display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:600;}
+  .secteur-ligne{display:flex; flex-direction:column; gap:2px;}
+  .secteur-etiquette{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim);}
+  .secteur-chiffre{font-family:var(--mono); font-size:15px; font-weight:600; line-height:1.4;}
+  .secteur-texte{font-size:13px; line-height:1.5;}
+  .secteur-raison{font-size:13px; line-height:1.5; color:var(--text-mid);}
+  .secteur-pied{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:18px;}
+  .secteur-date{font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .secteur-fraicheur{color:var(--text-dim); border:1px solid currentColor; border-radius:8px; padding:1px 6px; font-size:10.5px;}
+  .secteur-fraicheur.perime{color:var(--amber);}
+  .secteur-lien{display:inline-flex; align-items:center; min-height:44px; min-width:44px; font-size:13px; font-weight:600; color:var(--cyan); text-decoration:none; border-radius:8px; padding:0 4px;}
+  .secteur-lien:focus-visible, .secteur-repli summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .secteur-repli summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:12px; color:var(--text-mid);}
+  @media (min-width:1024px){
+    .phone{max-width:1180px;}
+    .brief-lectures{grid-template-columns:repeat(3, minmax(0,1fr));}
+    .secteurs-grille{grid-template-columns:repeat(3, minmax(0,1fr));}
+  }
+  @media (min-width:640px) and (max-width:1023px){
+    .secteurs-grille{grid-template-columns:repeat(2, minmax(0,1fr));}
+  }
 
   /* SECTION generic */
   .section{padding:20px 20px;}
@@ -366,7 +405,7 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
 <script defer src="nexus-lectures-brief.js?v=20261204la"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261204la"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261204ld"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
@@ -1143,23 +1182,41 @@
   // ------------------------------------------------------------
   // Rendu — une fonction par section, toutes appelées depuis renderBrief().
   // ------------------------------------------------------------
+  // Lot B (Brief v4, présentation seule) : en-tête (titre, date, fiabilité), puis les trois lectures du lot A en trois cartes.
+  // Aucun calcul : tout vient de brief.lectures (NexusLecturesBrief). Quand une anomalie est confirmée, la Maîtrise vient en tête (§ 17.2).
   function renderHeroEtSynthese(brief) {
-    // Lot A (Brief v4, § 17) : trois lectures séparées à la place de l'Indice Boussole. Aucune note globale, aucune flèche de synthèse.
-    // La disposition et le style définitifs sont ceux du lot B ; ici, le texte des lectures seulement, sur les classes existantes.
     const L = brief.lectures;
-    const ligne = (titre, texte) => `<div class="indice-delta-row"><span><b>${titre}</b></span><span>${texte}</span></div>`;
-    const couleurMaitrise = L.maitrise.anomalies.length ? 'var(--red)' : 'var(--text-dim)';
+    const fiab = L.fiabilite;
+    const echapper = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const icone = (id) => NexusIcones.img(id, 22, { decoratif: true, ancien: '' });
+    const iconeFiab = icone('mod-imports');
+    const nbAnom = L.maitrise.anomalies.length;
+    const CARTES = {
+      performance: { titre: 'Performance économique', icone: icone('mod-resultats'),
+        badge: NexusBadgeEtat.neutre(`${L.performance.mesures} sur ${L.performance.applicables} mesurées`), texte: L.performance.resume },
+      maitrise: { titre: 'Maîtrise opérationnelle', icone: icone('mod-verify'),
+        badge: nbAnom ? NexusBadgeEtat.gravite('critique', { libelle: `${nbAnom} anomalie${nbAnom > 1 ? 's' : ''} confirmée${nbAnom > 1 ? 's' : ''}` })
+          : NexusBadgeEtat.neutre(`${L.maitrise.controles} sur ${L.maitrise.applicables} contrôlés`), texte: L.maitrise.resume },
+      fiabilite: { titre: 'Fiabilité des données', icone: iconeFiab,
+        badge: NexusBadgeEtat.neutre(`${fiab.secteursMesures} sur ${fiab.totalSecteurs} mesurés`), texte: fiab.resume },
+    };
+    const cartes = L.ordre.map((k, i) => {
+      const c = CARTES[k];
+      return `<article class="lecture-carte${k === 'maitrise' && nbAnom ? ' lecture-alerte' : ''}" id="lecture-${k}" aria-labelledby="lecture-${k}-titre">
+          <div class="lecture-tete"><span class="lecture-icone">${c.icone}</span><h2 class="lecture-titre" id="lecture-${k}-titre">${c.titre}</h2></div>
+          <div class="lecture-badge">${c.badge}</div>
+          <p class="lecture-texte">${echapper(c.texte)}</p>
+        </article>`;
+    }).join('');
     return `
-      <div class="brief-hero">
+      <header class="brief-hero brief-entete">
+        <h1 class="brief-titre">Brief du jour</h1>
         <div class="brief-date">${brief.periodeLabel}</div>
-        <div class="brief-synthese">${brief.synthese}</div>
-        <div class="indice-explain-wrap open" id="indiceExplainWrap">
-          <div class="indice-explain">
-            ${L.ordre.map(k => k === 'performance' ? ligne('Performance économique', L.performance.resume) : k === 'maitrise' ? `<div class="indice-delta-row" style="color:${couleurMaitrise};"><span><b>Maîtrise opérationnelle</b></span><span>${L.maitrise.resume}</span></div>` : ligne('Fiabilité des données', L.fiabilite.resume)).join('')}
-            <div class="section-note" style="font-style:italic;">Trois lectures séparées, sans note globale : une bonne performance ne compense jamais une anomalie confirmée. L'Indice Marge de l'écran d'accueil reste un autre indicateur, avec son propre nom.</div>
-          </div>
-        </div>
-      </div>
+        <p class="brief-fiabilite">${fiab.secteursMesures} secteur${fiab.secteursMesures > 1 ? 's' : ''} sur ${fiab.totalSecteurs} mesuré${fiab.secteursMesures > 1 ? 's' : ''}${fiab.dimensionsNonMesurees.length ? ` · ${fiab.dimensionsNonMesurees.length} dimension${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''} non mesurée${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''}` : ''}</p>
+        <p class="brief-synthese">${brief.synthese}</p>
+      </header>
+      <section class="brief-lectures" aria-label="Trois lectures de la station">${cartes}</section>
+      <div class="section-note brief-lectures-note">Trois lectures séparées, sans note globale : une bonne performance ne compense jamais une anomalie confirmée.</div>
       <div class="legend-line"><b style="color:var(--green);">RÉEL</b> = calculé directement à partir de données mesurées &nbsp;·&nbsp; <b style="color:var(--cyan);">DÉRIVÉ</b> = interprétation croisant plusieurs signaux &nbsp;·&nbsp; <b style="color:var(--gold);">ESTIMÉ</b> = projection financière, pas une garantie</div>`;
   }
 
@@ -1179,80 +1236,59 @@
   // Décision liée (la première décision affichée aujourd'hui dont le
   // moteur source correspond à ce secteur, ou une phrase honnête s'il n'y
   // en a aucune — jamais une décision qui n'existe pas).
+  // Lot B : grille de cartes secteur à chiffres métier (§ 17.3) à la place du radar noté sur 100. Le détail (cause, décision liée, notes
+  // Activité et Maîtrise) descend dans un repli ; rien n'est supprimé (§ 7). Aucun calcul : tout vient de a.lecture (lot A).
   function renderBoussole(brief) {
-    const svg = genererBoussoleSVG(brief.axes, { iconeSvg: (a, x, y) => {
-      const h = cheminIconeSecteur(a);
-      return h ? `<image href="${h}" x="${x - 9}" y="${y - 9}" width="18" height="18" aria-hidden="true"/>` : '';
-    } });
-    const mesures = brief.axes.filter(a => a.confiance === 'RÉEL');
-    const nbMesures = mesures.length;
-    // Badge "N secteurs analysés · X complets · Y partiels" (13/08/2026,
-    // reformulation Performance/Maîtrise, remplace "X/6 mesurés") — retour
-    // d'usage direct de Frédéric : *"la phrase est techniquement vraie...
-    // mais elle induit en erreur."* `couverture` vient des constructeurs de
-    // nexus-secteurs-moteur.js, jamais recalculée ici (Article 11).
-    const nbPartiels = mesures.filter(a => a.couverture === 'partielle').length;
-    const nbComplets = nbMesures - nbPartiels;
-    const badgeCouverture = nbPartiels > 0
-      ? `${nbComplets} complet${nbComplets > 1 ? 's' : ''} · ${nbPartiels} partiel${nbPartiels > 1 ? 's' : ''}`
-      : `${nbComplets} complet${nbComplets > 1 ? 's' : ''}`;
-    const rows = brief.axes.map((a, i) => {
-      // couleurAxe(a.statut) (22/08/2026, refonte statut métier) : plus
-      // couleurAxe(a.valeur) — voir nexus-boussole-moteur.js.
-      const c = couleurAxe(a.statut);
+    const echapper = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : null; };
+    const cartes = brief.axes.map((a, i) => {
       const etat = etatStatut(a.statut);
+      const lec = a.lecture || null;
+      const mesure = a.confiance === 'RÉEL';
       const decisionLiee = (a.moteurs || []).length ? brief.decisions.find(d => a.moteurs.includes(d.moteur)) : null;
-      const typeInfo = a.confiance === 'RÉEL' ? { label: 'RÉEL', cls: 'badge-real' } : { label: 'DONNÉES INSUFFISANTES', cls: 'badge-derived' };
-      // Détail Activité/Maîtrise (13/08/2026) : remplace le champ "État"
-      // brut (qui juxtaposait statut et valeur sans les relier) par les
-      // deux dimensions qui COMPOSENT `valeur`, sur le modèle donné par
-      // Frédéric ("Activité : 25/100 · Maîtrise : 40/100"). Une dimension
-      // non modélisée pour ce secteur (ex. Maîtrise pour Commerce) n'a pas
-      // de ligne — absence de ligne, jamais un "0/100" qui laisserait
-      // croire à une pénalité.
-      const ligneActivite = a.activite != null ? `<div class="decision-field"><div class="decision-field-label">Activité</div><div class="decision-field-text">${a.activite}/100</div></div>` : '';
-      const ligneMaitrise = a.maitrise != null ? `<div class="decision-field"><div class="decision-field-label">Maîtrise</div><div class="decision-field-text">${a.maitrise}/100</div></div>` : '';
-      // Fallback temporel "dernier état fiable" (22/08/2026, v2.214/v2.215) :
-      // badge de fraîcheur + bloc "Aujourd'hui — en cours" séparé, posés
-      // uniquement quand `fraicheur.mode !== 'jour'` — jamais mélangés au
-      // score lui-même (règle de Frédéric : jamais silencieusement J-1 et J
-      // dans le même chiffre). Générique sur tous les secteurs (seul
-      // Carburants les alimente aujourd'hui, voir nexus-secteurs-moteur.js).
+      // Libellé par clé d'état (jamais une comparaison d'état écrite en dur) : « sans objet » et « non mesurée » restent distincts (§ 17.1).
+      const LIBELLE_ETAT = { sans_objet: 'sans objet', non_mesuree: 'non mesurée' };
+      const perfTxt = !lec ? 'non mesurée' : (LIBELLE_ETAT[lec.performance.etat] || lec.performance.texte);
+      const maitTxt = !lec ? 'non mesurée'
+        : (LIBELLE_ETAT[lec.maitrise.etat] || (lec.maitrise.anomalies.length ? lec.maitrise.anomalies.map(x => x.texte).join(' ; ') : 'aucune anomalie confirmée'));
+      const aConfirmer = lec && lec.maitrise.aConfirmer && lec.maitrise.aConfirmer.length ? `À confirmer : ${lec.maitrise.aConfirmer.join(', ')}.` : '';
+      const potentiel = lec && lec.potentiel && lec.potentiel.euros > 0 ? lec.potentiel.texte : '';
+      const dateTxt = lec && lec.donnees && lec.donnees.date ? `Données au ${jj(lec.donnees.date)}` : (mesure ? 'Date des données non disponible' : '');
       const badgeFraicheurTxt = a.fraicheur ? NexusCarburantMoteur.libelleBadgeFraicheur(a.fraicheur) : null;
-      const badgeFraicheur = badgeFraicheurTxt
-        ? `<span class="badge" style="margin-left:6px; color:${a.fraicheur.mode === 'perime' ? 'var(--amber)' : 'var(--text-dim)'}; border-color:currentColor;">${badgeFraicheurTxt}</span>`
-        : '';
+      const badgeFraicheur = badgeFraicheurTxt ? `<span class="badge secteur-fraicheur${a.fraicheur.mode === 'perime' ? ' perime' : ''}">${badgeFraicheurTxt}</span>` : '';
+      const ligneActivite = a.activite != null ? `<div class="decision-field"><div class="decision-field-label">Note d'activité (détail)</div><div class="decision-field-text">${a.activite}/100</div></div>` : '';
+      const ligneMaitrise = a.maitrise != null ? `<div class="decision-field"><div class="decision-field-label">Note de maîtrise (détail)</div><div class="decision-field-text">${a.maitrise}/100</div></div>` : '';
       const blocEnCours = (a.enCours && a.enCours.length)
-        ? `<div class="decision-field"><div class="decision-field-label">Aujourd'hui — en cours</div><div class="decision-field-text">${a.enCours.join(' ')}</div></div>`
-        : '';
+        ? `<div class="decision-field"><div class="decision-field-label">Aujourd'hui, en cours</div><div class="decision-field-text">${a.enCours.join(' ')}</div></div>` : '';
       return `
-        <div class="axe-block" id="axe-${i}">
-          <div class="axe-row" onclick="document.getElementById('axe-${i}').classList.toggle('open')">
-            <span class="axe-dot" style="background:${etat.couleur}; color:${etat.couleur};"></span>
-            <span class="axe-nom"><span class="axe-icone">${iconeSecteur(a, 20)}</span> ${a.nom}</span>
-            <span class="axe-statut">${a.valeur != null ? `<span class="axe-score">${a.valeur}/100</span> ` : ''}${etat.badge}</span>
-            <span class="axe-chev">›</span>
+        <article class="secteur-carte${mesure ? '' : ' secteur-grise'}" id="axe-${i}" aria-labelledby="axe-${i}-nom">
+          <div class="secteur-tete">
+            <span class="secteur-nom" id="axe-${i}-nom"><span class="axe-icone">${iconeSecteur(a, 20)}</span> ${a.nom}</span>
+            <span class="secteur-statut">${etat.badge}</span>
           </div>
-          <div class="axe-detail">
-            <div class="decision-field"><div class="decision-field-label">État <span class="badge ${typeInfo.cls}" style="margin-left:6px;">${typeInfo.label}</span>${badgeFraicheur}</div><div class="decision-field-text">${a.statut}${a.valeur != null ? ` — ${a.valeur}/100` : ''}</div></div>
+          ${mesure ? `
+          <div class="secteur-ligne"><span class="secteur-etiquette">Performance</span><span class="secteur-chiffre">${echapper(perfTxt)}</span></div>
+          <div class="secteur-ligne"><span class="secteur-etiquette">Maîtrise</span><span class="secteur-texte">${echapper(maitTxt)}${aConfirmer ? ' ' + echapper(aConfirmer) : ''}</span></div>
+          ${potentiel ? `<div class="secteur-ligne"><span class="secteur-etiquette">Potentiel</span><span class="secteur-texte">${echapper(potentiel)}</span></div>` : ''}`
+          : `<p class="secteur-raison">${echapper(a.detail)}</p>`}
+          <div class="secteur-pied"><span class="secteur-date">${dateTxt}</span>${badgeFraicheur}</div>
+          <a href="${a.cible}" class="secteur-lien">Détails<span class="visually-hidden"> : ${a.nom}</span></a>
+          <details class="secteur-repli">
+            <summary>Cause, décision liée et notes</summary>
+            <div class="decision-field"><div class="decision-field-label">Cause principale</div><div class="decision-field-text">${a.detail}</div></div>
             ${ligneActivite}
             ${ligneMaitrise}
-            <div class="decision-field"><div class="decision-field-label">Cause principale</div><div class="decision-field-text">${a.detail}</div></div>
             ${blocEnCours}
             <div class="decision-field"><div class="decision-field-label">Décision liée</div><div class="decision-field-text">${decisionLiee ? decisionLiee.decision : "Aucune décision prioritaire liée à ce secteur aujourd'hui."}</div></div>
-            <a href="${a.cible}" class="decision-lien">→ Ouvrir ${NOM_ECRAN[a.cible] || a.cible}</a>
-          </div>
-        </div>`;
+          </details>
+        </article>`;
     }).join('');
     return `
-      <div class="section">
-        <div class="section-title">Vos secteurs <span class="badge badge-real">${brief.axes.length} analysés · ${badgeCouverture}</span></div>
-        <div class="boussole-card">
-          <div class="boussole-svg-wrap">${svg}</div>
-          ${rows}
-        </div>
-        <div class="section-note">Un secteur grisé n'est pas mauvais, il manque simplement de données pour l'instant. Touchez un secteur pour voir son état, sa cause principale et la décision qui s'y rattache.</div>
-      </div>`;
+      <section class="section" aria-labelledby="secteurs-titre">
+        <h2 class="section-title" id="secteurs-titre"><span>Vos secteurs</span></h2>
+        <div class="secteurs-grille">${cartes}</div>
+        <div class="section-note">Un secteur grisé n'est pas mauvais, il manque simplement de données pour l'instant. Chaque carte donne le chiffre métier, sa date et le lien vers la page du secteur.</div>
+      </section>`;
   }
 
   // Bloc C — "Ce qui a changé" (audit, section 4) : 3 évolutions maximum,

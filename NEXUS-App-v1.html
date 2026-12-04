@@ -1875,7 +1875,7 @@
       {
         cle: 'marge', nom: 'Marge',
         statut: statutValeurVal,
-        detail: facteurs && facteurs.margeReelle != null ? `Marge réelle : ${(facteurs.margeReelle * 100).toFixed(1)} %${NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) ? ' (' + NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) + ')' : ''}${margePlusResultat && margePlusResultat.nbEcarts ? ` · ${margePlusResultat.nbEcarts} écart${margePlusResultat.nbEcarts > 1 ? 's' : ''} de marge actif${margePlusResultat.nbEcarts > 1 ? 's' : ''}` : ''}${(facteurs.cibleMarge == null && NexusCibleMarge.mentionSansCible(cibleRes, role)) ? ' — ' + NexusCibleMarge.mentionSansCible(cibleRes, role) : ''}.` : (facteurs && facteurs.margeOfficielle ? NexusMargeOfficielle.phraseEtat(facteurs.margeOfficielle) : "Marge non calculable sur les données actuelles."),
+        detail: facteurs && facteurs.margeReelle != null ? `Marge réelle : ${(facteurs.margeReelle * 100).toFixed(1)} %${NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) ? ' (' + NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) + ')' : ''}${margePlusResultat && margePlusResultat.nbEcarts ? ` · ${margePlusResultat.nbEcarts} écart${margePlusResultat.nbEcarts > 1 ? 's' : ''} de marge actif${margePlusResultat.nbEcarts > 1 ? 's' : ''}` : ''}${(facteurs.cibleMarge == null && NexusCibleMarge.mentionSansCible(cibleRes, role)) ? ' — ' + NexusCibleMarge.mentionSansCible(cibleRes, role).replace(/\.$/, '') : ''}.` : (facteurs && facteurs.margeOfficielle ? NexusMargeOfficielle.phraseEtat(facteurs.margeOfficielle) : "Marge non calculable sur les données actuelles."),
         lien: 'NEXUS-Scanner-v1.html', libelleLien: 'Comprendre pourquoi →',
       },
       {
