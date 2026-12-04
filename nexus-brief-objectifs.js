@@ -63,9 +63,13 @@
     const c = vue.cartes.find((x) => x.id === id);
     return c && c.cible != null ? { id, titre: c.titre } : null;
   }
+  // Chaque priorité nomme l'objectif servi, ou dit « Sans objectif lié » (fiche § 16.b). Sans droit de lecture, ou sans aucun
+  // objectif officiel posé, rien du tout : le libellé n'aurait pas de sens et ne doit pas trahir l'existence d'objectifs.
   function puceObjectifServi(moteur, vue) {
+    if (!vue || !vue.droits || !vue.droits.lire || !vue.cartes.some((c) => c.cible != null)) return '';
     const o = objectifServi(moteur, vue);
-    return o ? '<span class="decision-chip" data-objectif-servi="' + esc(o.id) + '">Sert l\'objectif : ' + esc(o.titre) + '</span>' : '';
+    return o ? '<span class="decision-chip" data-objectif-servi="' + esc(o.id) + '">Sert l\'objectif : ' + esc(o.titre) + '</span>'
+      : '<span class="decision-chip obj-aucun" data-objectif-servi="aucun">Sans objectif lié</span>';
   }
 
   // Lecture seule, jamais bloquante : une lecture en échec rend un bloc « non mesuré », jamais un zéro.
