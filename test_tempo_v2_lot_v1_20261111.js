@@ -126,8 +126,8 @@ t('NEXUS-Tempo-v1.html inchangé (empreinte ; avatar recadré le 12/11/2026, seu
   const h = crypto.createHash('sha256').update(src).digest('hex');
   // Ré-épinglé le 26/11/2026 (lot A3, fuseau de la station) : seuls changent les ?v= et la lecture du fuseau de la station pour filtrerJoursClos / prochainsPonts.
   // Ré-épinglé le 03/12/2026 (BANC-GERANT-TEMPO-V1, guardian #409 7392686407) : seul change recupererMeteo, délai maximal de 8 s par AbortController sur Open-Meteo.
-  // Ré-épinglé le 04/12/2026 (TEMPO-V1-ERREURS, guardian #409 7396107807) : fuseauStation passé en paramètre à renderSaisonnier ; le branchement du comparateur sort de renderComparateur (brancherComparateur, après l'insertion du DOM).
-  assert.strictEqual(h, 'ddab0f13168f352d0558e5e6697f98e5dea0525e6b26532433dc2f556c584f95');
+  // Ré-épinglé le 04/12/2026 (TEMPO-V1-ERREURS, guardian #409 7396107807) : fuseauStation transmis par renderTout puis passé en paramètre à renderSaisonnier ; le branchement du comparateur sort de renderComparateur (brancherComparateur, après l'insertion du DOM).
+  assert.strictEqual(h, '605c020448bfb2290154442f2214b405918d19ae35fa1df82a69ea9d831fb886');
 });
 
 t('carte vide : aucun niveau, sauf « Hypothèse » de la colonne CA FDJ (G4)', () => {

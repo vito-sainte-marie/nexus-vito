@@ -402,7 +402,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
     document.getElementById('maturiteZone').innerHTML = renderMaturite(maturite, confianceGlobale);
 
-    renderTout({ siteId, employee, joursAgreges, joursExploitables, classement, joursReveles, meilleursSepares, jourPlusRentable, classementLitrage, analyseEquipe, decision, saisonnier, debutFinMois, analyseVacances, decouvertes, analyseMeteo, analyseStock, etatStockActuel, etatInventaireActuel, etatCapitalActuel, impactDecisionsTempo });
+    renderTout({ siteId, employee, joursAgreges, joursExploitables, classement, joursReveles, meilleursSepares, jourPlusRentable, classementLitrage, analyseEquipe, decision, saisonnier, debutFinMois, analyseVacances, decouvertes, analyseMeteo, analyseStock, etatStockActuel, etatInventaireActuel, etatCapitalActuel, impactDecisionsTempo, fuseauStation });
   });
 
   // ------------------------------------------------------------
@@ -1007,7 +1007,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // ------------------------------------------------------------
   // Assemblage final
   // ------------------------------------------------------------
-  function renderTout({ siteId, employee, joursAgreges, joursExploitables, classement, joursReveles, meilleursSepares, jourPlusRentable, classementLitrage, analyseEquipe, decision, saisonnier, debutFinMois, analyseVacances, decouvertes, analyseMeteo, analyseStock, etatStockActuel, etatInventaireActuel, etatCapitalActuel, impactDecisionsTempo }) {
+  function renderTout({ siteId, employee, joursAgreges, joursExploitables, classement, joursReveles, meilleursSepares, jourPlusRentable, classementLitrage, analyseEquipe, decision, saisonnier, debutFinMois, analyseVacances, decouvertes, analyseMeteo, analyseStock, etatStockActuel, etatInventaireActuel, etatCapitalActuel, impactDecisionsTempo, fuseauStation }) {
     const root = document.getElementById('root');
     const nbDecouvertes = decouvertes.length && decouvertes[0].disponible ? decouvertes.length : 0;
 
