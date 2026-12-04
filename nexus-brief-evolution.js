@@ -173,7 +173,7 @@
 
   function carteMensuelle(men) {
     const legendes = men.series.map(s => `<span class="evo-legende ${s.classe}"><i class="evo-puce"></i>${echapper(s.titre)}</span>`).join('');
-    const bases = men.series.map(s => `${s.titre.toLowerCase()} : ${s.base ? libelleMois(s.base) : 'aucun mois mesuré'}`).join(' ; ');
+    const bases = men.series.map(s => `${s.titre === 'CA FDJ' ? s.titre : s.titre.toLowerCase()} : ${s.base ? libelleMois(s.base) : 'aucun mois mesuré'}`).join(' ; ');
     const entetes = men.cles.map(c => `<th scope="col">${echapper(libelleMois(c))}</th>`).join('');
     const lignes = men.series.map(s => `<tr><th scope="row">${echapper(s.titre)} <span class="evo-unite">(${s.unite})</span></th>${s.mois.map(m => `<td>${echapper(valeurMensuelle(s, m))}</td>`).join('')}</tr>`).join('');
     const axe = men.cles.map(c => `<span>${echapper(libelleMoisCourt(c))}</span>`).join('');

@@ -78,6 +78,8 @@ function epreuves(lire, nom) {
     assert.strictEqual(Math.round(par('fdj').mois.find(x => x.cle === '2026-09').indice), 100);
     assert.strictEqual(par('marge').mois.find(x => x.cle === '2026-09').indice, 100);
     assert.ok(/litres piste : juillet 2026/.test(E.carteMensuelle(m)) && /marge boutique : septembre 2026/.test(E.carteMensuelle(m)));
+    // Retouche U3 (Guardian 7415798743) : le sigle s'écrit « CA FDJ » dans la phrase d'indice aussi.
+    assert.ok(/CA FDJ : septembre 2026/.test(E.carteMensuelle(m)) && !/ca fdj/.test(E.carteMensuelle(m)));
   });
   p('mois sans résultat : barre absente, « non mesuré » au tableau, aucune interpolation', () => {
     const m = mensuel(); const marge = m.series.find(s => s.id === 'marge');
