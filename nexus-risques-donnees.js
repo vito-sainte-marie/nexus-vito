@@ -842,7 +842,16 @@
       };
       const ferm = R.evaluerConditionFermeture(c.domaine, ctx);
       const etat = R.determinerEtatObservation({ qualification: cl, niveauPrecedent: ex ? ex.niveau : null, observeConforme: conforme });
-      c.classification = Object.assign({}, cl, { preuve: Object.assign({}, cl.preuve || {}, {
+      // Lot D : le serveur a besoin de la fin de période (marge) et du délai propre du
+      // produit (inventaire) pour dater « sans mesure récente » ; rien d'autre n'est inventé.
+      const extraDelai = {};
+      if (c.domaine === 'marge' && periodeAffichage && periodeAffichage.fin) extraDelai.periode_fin = String(periodeAffichage.fin).slice(0, 10);
+      if (c.domaine === 'inventaire') {
+        const d = donnee.delaiMaxJours != null ? donnee.delaiMaxJours
+          : (ex && ex.preuve && ex.preuve.delai_max_jours_sans_controle != null ? ex.preuve.delai_max_jours_sans_controle : null);
+        if (d != null) extraDelai.delai_max_jours_sans_controle = Number(d);
+      }
+      c.classification = Object.assign({}, cl, { preuve: Object.assign({}, cl.preuve || {}, extraDelai, {
         etat_observation: etat,
         fermeture: { ferme: ferm.ferme, motifs: ferm.motifs, conformesConsecutifs: n, periodesComparablesConformesConsecutives: n,
           progression: ferm.motifs[0], derniereCle: cleEnregistree, evalueLe: maintenant.toISOString() },
@@ -974,6 +983,21 @@
     Object.keys(resultat).forEach(produitId => {
       resultat[produitId].nbAlertesRecentes = recurrenceParProduit[produitId] || 1;
     });
+    // Lot D : délai propre du produit (fiche produit ou défaut de sa famille, fonction
+    // du moteur Inventaire) ; le délai « sans mesure récente » en est le double.
+    const IM = global.NexusInventaireMoteur;
+    const ids = Object.keys(resultat);
+    if (IM && typeof IM.delaiMaxJours === 'function' && ids.length) {
+      try {
+        const { data: regles, error: eReg } = await client.from('inventaire_regles_produit')
+          .select('produit_id, frequence_controle, delai_max_jours_sans_controle').eq('site', siteId).in('produit_id', ids);
+        if (!eReg) {
+          const parProduit = {};
+          (regles || []).forEach(r => { parProduit[r.produit_id] = r; });
+          ids.forEach(id => { resultat[id].delaiMaxJours = IM.delaiMaxJours(parProduit[id] || null); });
+        }
+      } catch (e) { console.error('Délai de contrôle des produits (risque):', e); }
+    }
     return resultat;
   }
 

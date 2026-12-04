@@ -78,6 +78,8 @@ function epreuves(lire, nom) {
     assert.strictEqual(Math.round(par('fdj').mois.find(x => x.cle === '2026-09').indice), 100);
     assert.strictEqual(par('marge').mois.find(x => x.cle === '2026-09').indice, 100);
     assert.ok(/litres piste : juillet 2026/.test(E.carteMensuelle(m)) && /marge boutique : septembre 2026/.test(E.carteMensuelle(m)));
+    // Retouche U3 (Guardian 7415798743) : le sigle s'écrit « CA FDJ » dans la phrase d'indice aussi.
+    assert.ok(/CA FDJ : septembre 2026/.test(E.carteMensuelle(m)) && !/ca fdj/.test(E.carteMensuelle(m)));
   });
   p('mois sans résultat : barre absente, « non mesuré » au tableau, aucune interpolation', () => {
     const m = mensuel(); const marge = m.series.find(s => s.id === 'marge');
@@ -102,6 +104,16 @@ function epreuves(lire, nom) {
     const m = E.mensuel(T, { litres: jours([]).filter(j => j.date >= '2026-12-01' || j.date < '2026-12-01'), fdj: [], marge: [] }, EXCLU, 6);
     const dec = m.series.find(s => s.id === 'litres').mois.find(x => x.cle === '2026-12');
     assert.strictEqual(dec.etat, 'insuffisant'); assert.strictEqual(dec.indice, null);
+  });
+  p('mois en cours sans barre : la carte le dit (retouche U3), jamais une colonne vide sans explication', () => {
+    const troisJours = ['2026-12-01', '2026-12-02', '2026-12-03'].map((date, i) => ({ date, valeur: 1000 + i }));
+    const m = E.mensuel(T, { litres: troisJours, fdj: troisJours, marge: [] }, EXCLU, 6);
+    const h = E.carteMensuelle(m);
+    assert.ok(/décembre 2026 : mois en cours, trop peu de jours complets pour une moyenne \(litres piste : 3 jours complets ; CA FDJ : 3 jours complets\)/i.test(h), 'note du mois en cours');
+    assert.ok(/Aucune barre n'est tracée/.test(h));
+    const huit = Array.from({ length: 8 }, (_, i) => ({ date: '2026-12-0' + (i + 1), valeur: 1000 + i }));
+    const plein = E.mensuel(T, { litres: huit, fdj: huit, marge: [] }, '2026-12-09', 6);
+    assert.ok(!/mois en cours, trop peu/.test(E.carteMensuelle(plein)), 'pas de note quand le mois en cours est mesuré');
   });
   p('marge : lue sur les résultats officiels mensuels, aucun second calcul (resumerMargeParPeriode n\'existe pas)', () => {
     const src = lire('nexus-brief-evolution.js').replace(/^\s*\/\/.*$/gm, '');
@@ -138,6 +150,7 @@ const mutants = [
   ['mois sans résultat de marge interpolé', s => s.replace("if (!x || x.taux === null || x.taux === undefined) return { cle, etat: 'non_mesure', valeur: null, nbJours: null, joursDuMois: m };", "if (!x || x.taux === null || x.taux === undefined) return { cle, etat: 'mesure', valeur: 0.4, nbJours: 30, joursDuMois: m };")],
   ['moyenne d\'un mois à moins de 4 jours présentée comme fiable', s => s.replace("if (r.etat === 'insuffisant') return { cle, etat: 'insuffisant', valeur: null, nbJours: r.jours, joursDuMois: m };", "if (r.etat === 'insuffisant') return { cle, etat: 'mesure', valeur: r.moyenne, nbJours: r.jours, joursDuMois: m };")],
   ['marge dans les courbes sur 40 jours', s => s.replace("return [serieQuotidienne('litres', donnees.litres, exclu), serieQuotidienne('boutique', donnees.boutique, exclu), serieQuotidienne('fdj', donnees.fdj, exclu)];", "return [serieQuotidienne('litres', donnees.litres, exclu), serieQuotidienne('boutique', donnees.boutique, exclu), serieQuotidienne('fdj', donnees.fdj, exclu), { ...serieQuotidienne('fdj', [], exclu), titre: 'Marge' }];")],
+  ['mois en cours sans explication', s => s.replace('${noteMoisEnCours(men)}', '')],
   ['axe des dates sans milieu', s => s.replace('<span>${jj(s.milieu)}</span>', '')],
 ];
 
