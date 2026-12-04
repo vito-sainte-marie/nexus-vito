@@ -425,8 +425,8 @@
   }
   // Statut de secteur -> { badge, couleur } : style de la gravité, libellé d'origine gardé (Guardian 6755799729) ; neutre sans niveau.
   const GRAVITE_STATUT = {
-    'Sous contrôle': 'conforme', 'En progression': 'conforme', 'Référence certifiée': 'conforme',
-    'À surveiller': 'a-verifier', 'À relancer': 'a-verifier',
+    'Sous contrôle': 'conforme', 'En progression': 'conforme', 'Référence certifiée': 'conforme', 'Cible atteinte': 'conforme',
+    'À surveiller': 'a-verifier', 'À relancer': 'a-verifier', 'Sous la cible': 'a-verifier',
     'À corriger': 'critique', 'En repli': 'a-verifier'
   };
   const COULEUR_GRAVITE = { 'conforme': 'var(--nbe-conforme)', 'a-verifier': 'var(--nbe-verifier)', 'critique': 'var(--nbe-critique)', 'en-attente': 'var(--nbe-attente)' };
@@ -451,7 +451,7 @@
     // pour un éventuel appelant non migré (non-régression). 'En repli' reste
     // aussi pour la même raison — Commerce ne le produit plus (voir
     // nexus-secteurs-moteur.js, construireSecteurCommerce).
-    'À confirmer': 'var(--amber)', 'À relancer': 'var(--amber)',
+    'À confirmer': 'var(--amber)', 'À relancer': 'var(--amber)', 'Sous la cible': 'var(--amber)', 'Cible atteinte': 'var(--green)',
     'À surveiller': 'var(--amber)', 'En repli': 'var(--red)', 'À corriger': 'var(--red)',
     'Données insuffisantes': 'var(--text-dim)', 'Non évaluée': 'var(--text-dim)',
     'Référence certifiée': 'var(--green)',

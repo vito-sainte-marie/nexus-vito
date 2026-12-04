@@ -273,6 +273,8 @@
     'En progression': { hex: '#34D399', nom: 'En progression' },
     'Sous contrôle': { hex: '#34D399', nom: 'Sous contrôle' },
     'Référence certifiée': { hex: '#34D399', nom: 'Référence certifiée' },
+    'Cible atteinte': { hex: '#34D399', nom: 'Cible atteinte' },
+    'Sous la cible': { hex: '#F5A623', nom: 'Sous la cible' },
     'À confirmer': { hex: '#F5A623', nom: 'À confirmer' },
     'À relancer': { hex: '#F5A623', nom: 'À relancer' },
     'À corriger': { hex: '#F0575A', nom: 'À corriger' },
