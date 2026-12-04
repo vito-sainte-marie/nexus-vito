@@ -52,7 +52,7 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 | FDJ | 53 | 60 | 63 | Sous contrôle |
 | Opérations | non mesurée | 87 | 87 | Sous contrôle |
 
-**Indice Boussole : 55/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
+**Indice Boussole : 55/100**, bandeau « Priorité élevée », 5 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'activité progresse de façon inégale : Carburants, Commerce sont à surveiller. Priorité : écart carburant à traiter et activité commerciale en repli.
 
@@ -86,7 +86,7 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 | FDJ | 53 | 60 | 63 | Sous contrôle |
 | Opérations | non mesurée | 0 | 0 | À corriger |
 
-**Indice Boussole : 49/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
+**Indice Boussole : 49/100**, bandeau « Priorité élevée », 5 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'activité progresse de façon inégale : Opérations nécessite une correction. Priorité : écarts de caisse à corriger.
 
@@ -143,7 +143,7 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 ## Ce que les simulations montrent
 
 - **Station stable** : le calcul actuel affiche 67 sur 100 et le bandeau « À surveiller » alors que les cinq secteurs sont « Sous contrôle ». Le bandeau n'est pas recentré sur le neutre. Les trois lectures disent : quatre performances proches de zéro, aucune anomalie, cinq secteurs sur cinq mesurés.
-- **Baisse d'activité** : le bandeau passe à « À corriger » (55) alors qu'aucun contrôle n'est en défaut. Les trois lectures nomment Carburants et Commerce en baisse et ne déclarent aucune anomalie.
+- **Baisse d'activité** : le bandeau passe à « Priorité élevée » (55) alors qu'aucun contrôle n'est en défaut. Les trois lectures nomment Carburants et Commerce en baisse et ne déclarent aucune anomalie.
 - **Problème de contrôle confirmé** : l'Indice tombe à 49, mais la cause (Opérations) est noyée dans une moyenne de cinq notes. Les trois lectures la mettent en première ligne, avec ses anomalies nommées.
 - **Couverture partielle** : le calcul actuel affiche 67 sur 3 secteurs sans dire quelles dimensions manquent. Les trois lectures nomment Carburants et FDJ comme non mesurés.
 

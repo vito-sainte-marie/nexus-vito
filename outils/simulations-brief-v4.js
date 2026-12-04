@@ -40,7 +40,7 @@ const SITUATIONS = [
 const pct = x => x == null ? 'n.m.' : (x >= 0 ? '+' : '') + (x * 100).toFixed(0) + ' %';
 function bandeauActuel(score) {
   if (score == null) return 'Indice non calculé';
-  return score >= 90 ? 'Excellence' : score >= 75 ? 'Sous contrôle' : score >= 60 ? 'À surveiller' : 'À corriger';
+  return score >= 90 ? 'Excellence' : score >= 75 ? 'Sous contrôle' : score >= 60 ? 'À surveiller' : 'Priorité élevée';
 }
 const mode = MODE;
 const out = [];
