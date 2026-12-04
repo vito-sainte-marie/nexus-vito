@@ -345,7 +345,7 @@
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
 <script defer src="nexus-marge-officielle.js?v=20261204a0"></script>
-<script defer src="nexus-indice.js?v=20261204a0"></script>
+<script defer src="nexus-indice.js?v=20261204lb"></script>
 <script defer src="nexus-marge.js?v=20260904-0104"></script>
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
@@ -866,7 +866,7 @@
     // fonction, avant tout chargement) — on réutilise le même résultat
     // plutôt que de rappeler secteursActifsSite() une seconde fois.
     const secteurs = NexusSecteursMoteur.construireSecteurs(secteursCheck.secteurs, {
-      jourStation, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
+      jourStation, finPeriodeMargePlus: periodeAffichage ? periodeAffichage.fin : null, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
       nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal,
       phrasesRisqueMarge, phrasesRisqueCaisse, signauxRisqueMargeQualifies,
       // siteId (23/08/2026, v2.223, contrat commun de sortie des moteurs,

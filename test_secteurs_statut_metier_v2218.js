@@ -138,8 +138,9 @@ function entree(id, label) { return { id, label, icone: '•', cible: null }; }
   assert.strictEqual(avecEcarts.statut, 'Sous la cible');
   assert.strictEqual(avecEcarts.valeur, null, 'plus de note sur 100 pour la Marge');
   assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].nombre, 4);
-  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].euros, 820);
-  ok('Marge : taux sous la cible + anomalies -> « Sous la cible », anomalies à part en nombre et en euros, aucune note');
+  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].euros, null, 'le gain n\'est pas dans les anomalies');
+  assert.strictEqual(avecEcarts.lecture.potentiel.euros, 820, 'lecture 4 : gain estimé Marge+, une seule voix');
+  ok('Marge : taux sous la cible + anomalies -> « Sous la cible », anomalies à part en nombre, gain estimé en lecture 4, aucune note');
 
   const atteinteAvecEcarts = S.construireSecteurs([entree('marge', 'Marge')], {
     facteurs: { margeReelle: 0.30, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 3, gainPotentiel: 400 },

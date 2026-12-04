@@ -38,7 +38,9 @@ async function epreuves(lire, nom) {
     const d = base(); d.facteurs.margeReelle = 0.22; d.margePlusResultat = { nbEcarts: 3, gainPotentiel: 540 };
     const m = par(construire(d), 'marge');
     assert.strictEqual(m.statut, 'Sous la cible'); assert.strictEqual(m.valeur, null); assert.strictEqual(m.activite, null); assert.strictEqual(m.maitrise, null);
-    assert.strictEqual(m.lecture.maitrise.anomalies[0].nombre, 3); assert.strictEqual(m.lecture.maitrise.anomalies[0].euros, 540);
+    assert.strictEqual(m.lecture.maitrise.anomalies[0].nombre, 3); assert.strictEqual(m.lecture.maitrise.anomalies[0].euros, null);
+    assert.ok(!/€|potentiel/.test(m.lecture.maitrise.anomalies[0].texte), 'une seule voix : le gain n\'est pas dans le texte des anomalies');
+    assert.strictEqual(m.lecture.potentiel.euros, 540); assert.strictEqual(m.lecture.potentiel.moteur, 'Marge+'); assert.ok(/estimé/.test(m.lecture.potentiel.texte));
     d.facteurs.margeReelle = 0.30; assert.strictEqual(par(construire(d), 'marge').statut, 'Cible atteinte');
     d.facteurs.cibleMarge = null; assert.strictEqual(par(construire(d), 'marge').statut, 'Non évaluée');
   });
@@ -68,6 +70,28 @@ async function epreuves(lire, nom) {
     assert.ok(!g.NexusSecteursCatalogue.secteursActifsSite({ type_commerce: 'station-service' }).secteurs.some(x => x.id === 'equipe'));
     const page = lire('NEXUS-Brief-v1.html').replace(/\/\/.*$/gm, '');
     assert.ok(!/chargerDomaineEquipe|chargerPonctualiteCollaborateursAQualifier|from\('pointages'\)/.test(page), 'le Brief lit encore l\'Équipe');
+  });
+  await t(nom + 'Commerce : la date est la fin de la dernière période comparée, jamais le jour de la station', () => {
+    const d = base(); d.facteurs.dateFinPaire = '2026-11-22';
+    const c = par(construire(d), 'commerce');
+    assert.strictEqual(c.lecture.donnees.date, '2026-11-22');
+    const sans = par(construire(base()), 'commerce');
+    assert.strictEqual(sans.lecture.donnees.date, null, 'Commerce ne reçoit jamais le jour de la station');
+    const r = L.construire(construire(base()));
+    assert.ok(/Commerce : date non disponible/.test(r.fiabilite.resume) && !/Commerce au 03\/12/.test(r.fiabilite.resume));
+    assert.ok(/Commerce au 22\/11/.test(L.construire(construire(d)).fiabilite.resume));
+    const s = construire(base());
+    assert.strictEqual(par(s, 'carburants').lecture.donnees.date, '2026-12-03', 'Carburants, mesuré du jour, reçoit le jour de la station');
+    assert.strictEqual(par(s, 'fdj').lecture.donnees.date, '2026-12-03');
+  });
+  await t(nom + 'Carburant : « À surveiller » est un écart à confirmer, jamais une anomalie confirmée', () => {
+    const d = base(); d.carburants.controle.parCarburant = { gazole: { statut: 'À surveiller' }, sp95: { statut: 'Référence certifiée' } };
+    const r = L.construire(construire(d));
+    assert.strictEqual(r.maitrise.anomalies.length, 0);
+    assert.ok(/Aucune anomalie confirmée/.test(r.maitrise.resume) && /À confirmer, non compté/.test(r.maitrise.resume));
+    const e = base(); e.carburants.controle.parCarburant = { gazole: { statut: 'À corriger' }, sp95: { statut: 'Sous contrôle' } };
+    const r2 = L.construire(construire(e));
+    assert.strictEqual(r2.maitrise.anomalies.length, 1); assert.strictEqual(r2.maitrise.aConfirmer.length, 0);
   });
   await t(nom + 'trois lectures : stable, baisse d\'activité, contrôle confirmé, couverture partielle', () => {
     const stable = L.construire(construire(base()));
@@ -126,8 +150,11 @@ const mutants = [
   ['anomalies diluées : la maîtrise « sans anomalie » dès qu\'un autre secteur va bien', f => f === 'nexus-lectures-brief.js' ? s => s.replace("if (anomalies.length) {", "if (anomalies.length && perfMesurees.length < 4) {") : null],
   ['non mesuré compté comme sain', f => f === 'nexus-lectures-brief.js' ? s => s.replace("const controles = applicablesMait.filter(s => lecture(s).maitrise.etat === 'mesuree');", "const controles = applicablesMait;") : null],
   ['sans objet compté comme non mesuré', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("performance: lecturePerf('sans_objet'),", "performance: lecturePerf('non_mesuree'),") : null],
+  ['jour de la station donné à Commerce', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("SECTEURS_DU_JOUR = ['carburants', 'fdj']", "SECTEURS_DU_JOUR = ['carburants', 'fdj', 'commerce']") : null],
+  ['« À surveiller » compté comme anomalie confirmée', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("filter(([, r]) => r.statut === 'À corriger')", "filter(([, r]) => r.statut !== 'Sous contrôle')") : null],
+  ['gain potentiel remis dans le texte des anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("confirmée${nbEcarts > 1 ? 's' : ''}`\n      : null;", "confirmée${nbEcarts > 1 ? 's' : ''}, gain potentiel estimé ${gain} €`\n      : null;") : null],
   ['Maîtrise jamais remontée en tête', f => f === 'nexus-lectures-brief.js' ? s => s.replace("const ordre = anomalies.length ?", "const ordre = false ?") : null],
-  ['Commerce déclaré sans maîtrise sans preuve', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("maitrise: lectureMait('non_mesuree'), donnees: { date: null }, // aucune preuve", "maitrise: lectureMait('sans_objet'), donnees: { date: null }, // aucune preuve") : null],
+  ['Commerce déclaré sans maîtrise sans preuve', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("maitrise: lectureMait('non_mesuree'), donnees: { date: facteurs && facteurs.dateFinPaire", "maitrise: lectureMait('sans_objet'), donnees: { date: facteurs && facteurs.dateFinPaire") : null],
   ['note globale rétablie dans le Brief', f => f === 'NEXUS-Brief-v1.html' ? s => s.replace('const lectures = NexusLecturesBrief.construire(secteurs);', 'const lectures = NexusLecturesBrief.construire(secteurs); const scoreGlobal = 50;') : null],
   ['lecture de pointages rétablie', f => f === 'NEXUS-Brief-v1.html' ? s => s.replace('// Lot A (Brief v4, décision du gérant 1) : le secteur Équipe', "NexusBriefDonnees.chargerDomaineEquipe(nexusClient, SITE_ACTUEL);\n    // Lot A (Brief v4, décision du gérant 1) : le secteur Équipe") : null],
 ];

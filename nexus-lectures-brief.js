@@ -34,13 +34,16 @@
     const nonControles = applicablesMait.filter(s => lecture(s).maitrise.etat !== 'mesuree');
     const anomalies = [];
     controles.forEach(s => (lecture(s).maitrise.anomalies || []).forEach(a => anomalies.push({ secteur: s.id, nom: nom(s), texte: a.texte, nombre: a.nombre == null ? null : a.nombre, euros: a.euros == null ? null : a.euros })));
+    const aConfirmer = [];
+    controles.forEach(s => ((lecture(s).maitrise.aConfirmer) || []).forEach(x => aConfirmer.push(nom(s) + ' : ' + x)));
+    const confTxt = aConfirmer.length ? ' À confirmer, non compté parmi les anomalies : ' + aConfirmer.join(' ; ') + '.' : '';
     let maitResume;
     if (anomalies.length) {
       maitResume = pluriel(anomalies.length, 'anomalie confirmée', 'anomalies confirmées') + ' : ' + anomalies.map(a => a.nom + ' : ' + a.texte).join(' ; ') + '.'
-        + (nonControles.length ? ' Non contrôlé : ' + liste(nonControles.map(nom)) + '.' : '');
+        + (nonControles.length ? ' Non contrôlé : ' + liste(nonControles.map(nom)) + '.' : '') + confTxt;
     } else if (controles.length) {
       maitResume = 'Aucune anomalie confirmée, contrôles faits sur ' + controles.length + ' des ' + applicablesMait.length + ' secteurs concernés.'
-        + (nonControles.length ? ' Non contrôlé : ' + liste(nonControles.map(nom)) + '.' : '');
+        + (nonControles.length ? ' Non contrôlé : ' + liste(nonControles.map(nom)) + '.' : '') + confTxt;
     } else {
       maitResume = 'Maîtrise non mesurée : aucun secteur contrôlé aujourd\'hui.';
     }
@@ -56,6 +59,8 @@
     });
     const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] : null; };
     const datesTxt = dates.filter(d => d.date).map(d => d.nom + ' au ' + jj(d.date)).filter(t => !/ au null$/.test(t));
+    const sansDate = mesures.filter(s => !(lecture(s).donnees && lecture(s).donnees.date)).map(nom);
+    if (sansDate.length) datesTxt.push(sansDate.join(', ') + ' : date non disponible');
     const fiabResume = pluriel(mesures.length, 'secteur', 'secteurs') + ' sur ' + tous.length + ' mesuré' + (mesures.length > 1 ? 's' : '') + '.'
       + (datesTxt.length ? ' Données : ' + datesTxt.join(', ') + '.' : '')
       + (nonMesurees.length ? ' ' + nonMesurees.join(' ; ') + '.' : ' Toutes les dimensions applicables sont mesurées.');
@@ -65,7 +70,7 @@
     return {
       ordre,
       performance: { lignes: perfLignes, mesures: perfMesurees.length, applicables: applicablesPerf.length, nonMesurees: perfNon.map(s => s.id), resume: perfResume },
-      maitrise: { anomalies, controles: controles.length, applicables: applicablesMait.length, nonControles: nonControles.map(s => s.id), resume: maitResume },
+      maitrise: { anomalies, aConfirmer, controles: controles.length, applicables: applicablesMait.length, nonControles: nonControles.map(s => s.id), resume: maitResume },
       fiabilite: { secteursMesures: mesures.length, totalSecteurs: tous.length, dates, dimensionsNonMesurees: nonMesurees, resume: fiabResume },
     };
   }

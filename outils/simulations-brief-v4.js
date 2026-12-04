@@ -20,8 +20,8 @@ const sain = { gazole: { statut: 'Sous contrôle' }, sp95: { statut: 'Sous contr
 const base = () => ({
   jourStation: '2026-12-03', siteId: 'site-fictif',
   carburants: { controle: { aucunReleve: false, parCarburant: sain }, evolution: 0.01, fraicheur: { mode: 'jour' } },
-  facteurs: { margeReelle: 0.30, cibleMarge: 0.28, evolutionReelle: 0.01,
-    margeOfficielle: { etat: 'ok', taux: 0.30, mois: '2026-11', couvertureIncomplete: false, joursCouverts: 30, joursDuMois: 30, lignesSansMarge: 0 } },
+  facteurs: { margeReelle: 0.30, cibleMarge: 0.28, evolutionReelle: 0.01, dateFinPaire: '2026-11-22',
+    margeOfficielle: { etat: 'ok', taux: 0.30, mois: '2026-11', fin: '2026-11-30', couvertureIncomplete: false, joursCouverts: 30, joursDuMois: 30, lignesSansMarge: 0 } },
   margePlusResultat: { nbEcarts: 0, gainPotentiel: 0 },
   fdjResume: { nbQuartsControles: 14, caGrattage: 5000, evolutionCa: 0.01, nbEcarts: 0, fraicheur: { mode: 'jour' } },
   constatTempo: { totalJours: 20, detailOperations: 4, dernierJourExploitableLe: '2026-12-02' },

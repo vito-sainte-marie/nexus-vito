@@ -10,7 +10,7 @@ Aucun seuil nouveau. Les statuts « À relancer », « Sous contrôle » et « E
 
 ## Marge : statut de cible (§ 21.bis)
 
-« Cible atteinte » ou « Sous la cible » seulement si une cible est validée dans les seuils tarifaires du site ; sinon le taux est montré seul avec « objectif à définir » et le statut reste « Non évaluée ». Les anomalies de Marge+ ne changent jamais ce statut : elles sont comptées à part, en nombre et en euros, dans la lecture Maîtrise. Les lectures 2 (évolution) et 4 (potentiel) du § 19.2 sont « non mesurées » : aucun moteur existant ne les fournit.
+« Cible atteinte » ou « Sous la cible » seulement si une cible est validée dans les seuils tarifaires du site ; sinon le taux est montré seul avec « objectif à définir » et le statut reste « Non évaluée ». Les anomalies de Marge+ ne changent jamais ce statut : elles sont comptées à part, en nombre et en euros, dans la lecture Maîtrise. La lecture 2 (évolution) du § 19.2 est « non mesurée » : aucun moteur existant ne la fournit. La lecture 4 (potentiel) est le gain estimé de Marge+, étiqueté « estimé » avec son moteur et sa date, jamais dans le texte des anomalies.
 
 ## Commerce, maîtrise
 
@@ -46,7 +46,7 @@ Elle reste « non mesurée », comme dans le moteur actuel (point 2 du 740967637
 
 1. **Performance économique** : 4 secteurs sur 4 mesurés : Carburants +1,0 % en volume sur 7 jours ; Commerce +1,0 % de chiffre d'affaires par rapport à la période comparable ; Marge 30,0 % (novembre 2026) pour un objectif de 28 % ; FDJ +1,0 % de chiffre d'affaires sur 7 jours.
 2. **Maîtrise opérationnelle** : Aucune anomalie confirmée, contrôles faits sur 4 des 5 secteurs concernés. Non contrôlé : Commerce.
-3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 03/12, Marge au 03/12, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
+3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 22/11, Marge au 30/11, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
 
 ### 2. Baisse d'activité
 
@@ -78,7 +78,7 @@ Elle reste « non mesurée », comme dans le moteur actuel (point 2 du 740967637
 
 1. **Performance économique** : 4 secteurs sur 4 mesurés : Carburants −12,0 % en volume sur 7 jours ; Commerce −10,0 % de chiffre d'affaires par rapport à la période comparable ; Marge 30,0 % (novembre 2026) pour un objectif de 28 % ; FDJ +1,0 % de chiffre d'affaires sur 7 jours.
 2. **Maîtrise opérationnelle** : Aucune anomalie confirmée, contrôles faits sur 4 des 5 secteurs concernés. Non contrôlé : Commerce.
-3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 03/12, Marge au 03/12, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
+3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 22/11, Marge au 30/11, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
 
 ### 3. Problème de contrôle confirmé
 
@@ -110,7 +110,7 @@ Elle reste « non mesurée », comme dans le moteur actuel (point 2 du 740967637
 
 1. **Maîtrise opérationnelle** : 2 anomalies confirmées : Opérations : écart de caisse moyen 30 €/jour ; Opérations : 2 écarts de caisse critiques. Non contrôlé : Commerce.
 2. **Performance économique** : 4 secteurs sur 4 mesurés : Carburants +1,0 % en volume sur 7 jours ; Commerce +1,0 % de chiffre d'affaires par rapport à la période comparable ; Marge 30,0 % (novembre 2026) pour un objectif de 28 % ; FDJ +1,0 % de chiffre d'affaires sur 7 jours.
-3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 03/12, Marge au 03/12, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
+3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 22/11, Marge au 30/11, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
 
 ### 4. Couverture partielle
 
@@ -142,7 +142,7 @@ Elle reste « non mesurée », comme dans le moteur actuel (point 2 du 740967637
 
 1. **Performance économique** : 2 secteurs sur 4 mesurés : Commerce +1,0 % de chiffre d'affaires par rapport à la période comparable ; Marge 30,0 % (novembre 2026) pour un objectif de 28 %. Non mesurée : Carburants et FDJ.
 2. **Maîtrise opérationnelle** : Aucune anomalie confirmée, contrôles faits sur 2 des 5 secteurs concernés. Non contrôlé : Carburants, Commerce et FDJ.
-3. **Fiabilité des données** : 3 secteurs sur 5 mesurés. Données : Commerce au 03/12, Marge au 03/12, Opérations au 02/12. Carburants : performance non mesurée ; Carburants : maîtrise non mesurée ; Commerce : maîtrise non mesurée ; FDJ : performance non mesurée ; FDJ : maîtrise non mesurée.
+3. **Fiabilité des données** : 3 secteurs sur 5 mesurés. Données : Commerce au 22/11, Marge au 30/11, Opérations au 02/12. Carburants : performance non mesurée ; Carburants : maîtrise non mesurée ; Commerce : maîtrise non mesurée ; FDJ : performance non mesurée ; FDJ : maîtrise non mesurée.
 
 ### 5. Marge sans cible validée
 
@@ -174,7 +174,7 @@ Elle reste « non mesurée », comme dans le moteur actuel (point 2 du 740967637
 
 1. **Performance économique** : 4 secteurs sur 4 mesurés : Carburants +1,0 % en volume sur 7 jours ; Commerce +1,0 % de chiffre d'affaires par rapport à la période comparable ; Marge 30,0 % (novembre 2026), objectif à définir ; FDJ +1,0 % de chiffre d'affaires sur 7 jours.
 2. **Maîtrise opérationnelle** : Aucune anomalie confirmée, contrôles faits sur 4 des 5 secteurs concernés. Non contrôlé : Commerce.
-3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 03/12, Marge au 03/12, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
+3. **Fiabilité des données** : 5 secteurs sur 5 mesurés. Données : Carburants au 03/12, Commerce au 22/11, Marge au 30/11, FDJ au 03/12, Opérations au 02/12. Commerce : maîtrise non mesurée.
 
 ## Ce que les simulations montrent
 
