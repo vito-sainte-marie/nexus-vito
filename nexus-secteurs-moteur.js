@@ -116,7 +116,8 @@
   // le constructeur a déjà établi. États : 'mesuree', 'non_mesuree' (attendue mais indisponible), 'sans_objet' (le secteur n'a pas cette dimension).
   const pctTxt = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(1).replace('.', ',') + ' %';
   const eurTxt = x => Math.round(x).toLocaleString('fr-FR') + ' €';
-  const lecturePerf = (etat, texte) => ({ etat, texte: texte || null });
+  // `chiffre` et `reference` (facultatifs) : le chiffre principal de la carte, et sa période / son objectif en ligne secondaire.
+  const lecturePerf = (etat, texte, chiffre, reference) => ({ etat, texte: texte || null, chiffre: chiffre || null, reference: reference || null });
   const lectureMait = (etat, anomalies, aConfirmer) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [] });
   const lectureVide = () => ({ performance: lecturePerf('non_mesuree'), maitrise: lectureMait('non_mesuree'), donnees: { date: null } });
 
@@ -400,7 +401,8 @@
     const anomaliesTxt = nbConf > 0 ? `${nbConf} catégorie${pl(nbConf)} tarifaire${pl(nbConf)} confirmée${pl(nbConf)} par NexusRisques` : null;
     const detectesTxt = nbConf === 0 && nbEcarts > 0 ? `${nbEcarts} écart${pl(nbEcarts)} détecté${pl(nbEcarts)} (Marge+), à confirmer` : null;
     const lecture = {
-      performance: lecturePerf('mesuree', cibleMarge == null ? `${tauxTxt}${aPeriode}, objectif à définir` : `${tauxTxt}${aPeriode} pour un objectif de ${Math.round(cibleMarge * 1000) / 10} %`),
+      performance: lecturePerf('mesuree', cibleMarge == null ? `${tauxTxt}${aPeriode}, objectif à définir` : `${tauxTxt}${aPeriode} pour un objectif de ${Math.round(cibleMarge * 1000) / 10} %`,
+        tauxTxt, (cibleMarge == null ? 'objectif à définir' : `objectif ${Math.round(cibleMarge * 1000) / 10} %`) + (periodeMarge ? `, ${periodeMarge}` : '')),
       maitrise: nbEcarts == null && !nbConf ? lectureMait('non_mesuree') : lectureMait('mesuree', anomaliesTxt ? [{ texte: anomaliesTxt, nombre: nbConf, euros: null }] : [], detectesTxt ? [detectesTxt] : []),
       // Lecture 2 (évolution sur périodes comparables) : aucun moteur existant ne la fournit ici : « non mesurée », rien d'inventé.
       // Lecture 4 (potentiel) : une seule voix, le gain estimé de Marge+ (écarts à la médiane du groupe), étiqueté « estimé » avec son moteur et sa date ;
@@ -530,7 +532,10 @@
     // (perfBucket toujours 'inconnue') — seul l'écart de caisse (Maîtrise)
     // qualifie l'action attendue : "À corriger" (écart confirmé important),
     // "À confirmer" (écart mineur) ou "Sous contrôle".
-    const statut = B.statutMetier({ perfBucket: 'inconnue', maitriseBucket: B.maitriseBucket(contribMaitrise, B.BUDGET_DIMENSION_UNIQUE) });
+    const statutMoteur = B.statutMetier({ perfBucket: 'inconnue', maitriseBucket: B.maitriseBucket(contribMaitrise, B.BUDGET_DIMENSION_UNIQUE) });
+    // Recette Guardian (§ 17.2) : un écart de caisse critique, qualifié par le moteur de caisse, est une anomalie confirmée ;
+    // un secteur qui en porte une n'affiche jamais « Sous contrôle » (même mot que FDJ pour des écarts confirmés).
+    const statut = nbCritiquesCaisse > 0 && statutMoteur === 'Sous contrôle' ? 'À corriger' : statutMoteur;
     // Fraîcheur Opérations (23/08/2026, audit "Anti-dégradation temporelle"
     // §5 Verify — voir nexus-tempo.js, calculerConstatTempo) : contrairement
     // à Carburants/FDJ (un score figé sur UN jour précis, avec un mode
@@ -595,8 +600,10 @@
         maitrise: lectureMait('mesuree', [
           ...(B.maitriseBucket(contribMaitrise, B.BUDGET_DIMENSION_UNIQUE) !== 'bonne' ? [{ texte: `écart de caisse moyen ${Math.round(constatTempo.detailOperations)} €/jour`, nombre: null, euros: constatTempo.detailOperations }] : []),
           ...(nbCritiquesCaisse ? [{ texte: `${nbCritiquesCaisse} écart${nbCritiquesCaisse > 1 ? 's' : ''} de caisse critique${nbCritiquesCaisse > 1 ? 's' : ''}`, nombre: nbCritiquesCaisse, euros: null }] : []),
-          ...(alertesInvOuvertes ? [{ texte: `${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''}`, nombre: alertesInvOuvertes, euros: null }] : []),
-          ...(risqueStockTotal > 0 ? [{ texte: `risque stock estimé ${eurTxt(risqueStockTotal)}`, nombre: null, euros: risqueStockTotal }] : []),
+        ], [
+          // Une alerte d'inventaire ouverte est « à traiter », un risque de stock est « estimé » : ni l'un ni l'autre n'est une anomalie confirmée.
+          ...(alertesInvOuvertes ? [`${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''} à traiter`] : []),
+          ...(risqueStockTotal > 0 ? [`risque stock estimé ${eurTxt(risqueStockTotal)}`] : []),
         ]),
         donnees: { date: constatTempo.dernierJourExploitableLe || null },
       },
@@ -866,10 +873,12 @@
     const enDifficulte = secteurs.filter(s => STATUTS_DEGRADES.includes(s.statut));
     const aSurveiller = secteurs.filter(s => STATUTS_ATTENTION.includes(s.statut));
     const sousControle = secteurs.filter(s => STATUTS_POSITIFS.includes(s.statut));
+    // Une seule voix avec la Maîtrise (§ 17.2) : un secteur qui porte une anomalie confirmée est nommé, quel que soit son statut.
+    const confirmes = secteurs.filter(s => s.lecture && s.lecture.maitrise && s.lecture.maitrise.anomalies.length && !enDifficulte.includes(s) && !aSurveiller.includes(s));
     let phrase1;
-    if (!enDifficulte.length && !aSurveiller.length) {
+    if (!enDifficulte.length && !aSurveiller.length && !confirmes.length) {
       phrase1 = sousControle.length
-        ? `Aucun secteur à corriger ni à surveiller parmi les ${sousControle.length} secteur${sousControle.length > 1 ? 's' : ''} mesuré${sousControle.length > 1 ? 's' : ''} aujourd'hui.`
+        ? "Aucun secteur à corriger ni à surveiller parmi les secteurs mesurés aujourd'hui."
         : "NEXUS n'a pas encore assez de données pour qualifier la situation globale.";
     } else {
       const noms = l => l.map(s => s.label).join(', ');
@@ -877,6 +886,7 @@
       // Lot B (recette Guardian, réserve 3, § 17.2) : un constat par statut, sans tendance ni synthèse globale.
       if (enDifficulte.length) parts.push(`À corriger : ${noms(enDifficulte)}`);
       if (aSurveiller.length) parts.push(`À surveiller : ${noms(aSurveiller)}`);
+      if (confirmes.length) parts.push(`Anomalie confirmée : ${noms(confirmes)}`);
       phrase1 = `${parts.join(' ; ')}.`;
     }
     const phrase2 = construirePrioriteDirection(enDifficulte, aSurveiller);

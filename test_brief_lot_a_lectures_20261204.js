@@ -162,6 +162,29 @@ async function epreuves(lire, nom) {
     assert.ok(r.maitrise.anomalies.some(a => a.secteur === 'operations') && r.maitrise.anomalies.some(a => a.secteur === 'marge'));
     assert.ok(/anomalies? confirmée/.test(r.maitrise.resume) && !/Aucune anomalie/.test(r.maitrise.resume), 'la phrase doit nommer les anomalies même quand tout le reste progresse');
   });
+  await t(nom + 'Opérations : confirmé = écart de caisse critique ; alerte inventaire = à traiter, risque stock = estimé ; jamais « Sous contrôle » avec une anomalie confirmée (recette Guardian § 17.2)', () => {
+    const d = base(); d.nbCritiquesCaisse = 2; d.alertesInvOuvertes = 25; d.risqueStockTotal = 800;
+    const o = par(construire(d), 'operations');
+    assert.notStrictEqual(o.statut, 'Sous contrôle', 'une anomalie confirmée ne se range pas sous « Sous contrôle »');
+    assert.strictEqual(o.lecture.maitrise.anomalies.map(x => x.texte).join('|'), '2 écarts de caisse critiques');
+    assert.ok(o.lecture.maitrise.aConfirmer.some(x => /25 alertes inventaire ouvertes à traiter/.test(x)) && o.lecture.maitrise.aConfirmer.some(x => /risque stock estimé/.test(x)));
+    const sans = par(construire(Object.assign(base(), { alertesInvOuvertes: 25, risqueStockTotal: 800 })), 'operations');
+    assert.strictEqual(sans.lecture.maitrise.anomalies.length, 0, 'alertes d\'inventaire et risque estimé ne sont jamais des anomalies confirmées');
+  });
+  await t(nom + 'phrase de tête : même source que la Maîtrise, nomme l\'anomalie confirmée, grammaire sans « parmi les 1 »', () => {
+    const d = base(); d.signauxRisqueMargeQualifies = [{ categorie: 'A', niveau: 'fort' }];
+    const v = S.construireVerdictDirection(construire(d));
+    assert.ok(/Anomalie confirmée : Marge/.test(v) && !/^Aucun secteur/.test(v), 'la phrase de tête nomme l\'anomalie confirmée : ' + v);
+    const r = S.construireVerdictDirection(construire(base()));
+    assert.ok(!/parmi les \d/.test(r) && /^Aucun secteur à corriger ni à surveiller/.test(r), 'aucun compte propre à la phrase de tête');
+  });
+  await t(nom + 'pastille de fraîcheur sans tiret long ; carte Marge : le taux est le chiffre principal', () => {
+    const C = g.NexusCarburantMoteur;
+    const textes = [C.libelleBadgeFraicheur({ mode: 'perime', dateReference: '2026-11-01' }), C.libelleBadgeFraicheur({ mode: 'sans_repli' }), C.libelleBadgeFraicheur({ mode: 'incomplet' }), C.libelleBadgeFraicheur({ mode: 'fallback', joursEcoules: 5, dateReference: '2026-11-01' })];
+    assert.ok(textes.filter(Boolean).every(x => !/—/.test(x)), 'aucun tiret long dans un texte affiché : ' + textes.join(' / '));
+    const m = par(construire(base()), 'marge').lecture.performance;
+    assert.strictEqual(m.chiffre, '27,0 %'); assert.ok(/objectif 25 %/.test(m.reference) && !/27,0/.test(m.reference));
+  });
   await t(nom + 'Q5 inchangée : le rappel d\'import garde son comportement actuel (aucune règle ajoutée par ce lot)', () => {
     const src = lire('nexus-secteurs-moteur.js') + lire('nexus-lectures-brief.js') + lire('NEXUS-Brief-v1.html');
     assert.ok(!/rappel d'import|rappelImport|JOURS_RAPPEL_IMPORT/.test(src.replace(/\/\/.*$/gm, '')));
@@ -169,6 +192,12 @@ async function epreuves(lire, nom) {
 }
 
 const mutants = [
+  ['Opérations « Sous contrôle » malgré un écart critique', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("nbCritiquesCaisse > 0 && statutMoteur === 'Sous contrôle' ? 'À corriger' : statutMoteur", "statutMoteur") : null],
+  ['alerte inventaire comptée comme anomalie confirmée', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("], [\n          // Une alerte d'inventaire ouverte", ",\n          ...(alertesInvOuvertes ? [{ texte: `${alertesInvOuvertes} alertes inventaire ouvertes à traiter`, nombre: alertesInvOuvertes, euros: null }] : [])], [\n          // Une alerte d'inventaire ouverte") : null],
+  ['phrase de tête sans l\'anomalie confirmée', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("&& !confirmes.length) {", ") {") : null],
+  ['grammaire « parmi les 1 secteur »', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("parmi les secteurs mesurés aujourd'hui.\"", "parmi les ${sousControle.length} secteur mesuré aujourd'hui.`").replace("? \"Aucun secteur à corriger", "? `Aucun secteur à corriger") : null],
+  ['tiret long dans la pastille', f => f === 'nexus-carburant-moteur.js' ? s => s.replace("Aujourd'hui incomplet : aucun", "Aujourd'hui incomplet — aucun") : null],
+  ['carte Marge : phrase entière en chiffre principal', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("        tauxTxt, (cibleMarge == null", "        `${tauxTxt}${aPeriode}, objectif`, (cibleMarge == null") : null],
   ['« confirmées » sans source de confirmation', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("const nbConf = (signauxRisqueMargeQualifies || []).length;", "const nbConf = (signauxRisqueMargeQualifies || []).length || nbEcarts || 0;") : null],
   ['note sur 100 de la Marge rétablie', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("statut, valeur: null, detail, moteurs: ['marge']", "statut, valeur: 62, detail, moteurs: ['marge']") : null],
   ['statut Marge changé par les anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("const statut = cibleMarge == null ? 'Non évaluée' : (margeReelle >= cibleMarge ? 'Cible atteinte' : 'Sous la cible');", "const statut = cibleMarge == null ? 'Non évaluée' : ((margeReelle >= cibleMarge && !(nbEcarts > 0)) ? 'Cible atteinte' : 'Sous la cible');") : null],
@@ -191,7 +220,7 @@ const mutants = [
 (async () => {
   await epreuves(lireDisque, '');
   for (const [nom, fab] of mutants) {
-    const touches = ['nexus-secteurs-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-lectures-brief.js', 'NEXUS-Brief-v1.html'].filter(f => { const m = fab(f); return m && m(lireDisque(f)) !== lireDisque(f); });
+    const touches = ['nexus-secteurs-moteur.js', 'nexus-carburant-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-lectures-brief.js', 'NEXUS-Brief-v1.html'].filter(f => { const m = fab(f); return m && m(lireDisque(f)) !== lireDisque(f); });
     assert.strictEqual(touches.length, 1, 'mutant « ' + nom + ' » sans effet sur la source');
     const lireMute = f => { const m = fab(f); return m ? m(lireDisque(f)) : lireDisque(f); };
     const sauve = [echecs, ok]; const log = console.log; console.log = () => {};

@@ -66,9 +66,13 @@ function epreuves(page, nom) {
     const faces = stable.grille.replace(/<details[\s\S]*?<\/details>/g, '');
     assert.ok(!/\/100/.test(faces), 'une note sur 100 est visible sur une carte');
   });
+  t(nom + 'illustration absente : aucun carré vide à côté du titre (l\'image qui ne charge pas est masquée)', () => {
+    assert.ok(/addEventListener\('error'[\s\S]{0,200}\.lecture-icone[\s\S]{0,80}style\.display = 'none'/.test(lire('NEXUS-Brief-v1.html')));
+  });
   t(nom + 'carte secteur : chiffre métier avec unité, maîtrise, date réelle, statut, lien Détails vers une vraie page', () => {
     const g2 = stable.grille;
-    assert.ok(/\+1,0 % en volume sur 7 jours/.test(g2) && /30,0 % \(novembre 2026\) pour un objectif de 28 %/.test(g2));
+    assert.ok(/\+1,0 % en volume sur 7 jours/.test(g2) && />30,0 %</.test(g2) && /objectif 28 %, novembre 2026/.test(g2), 'Marge : le taux seul est le chiffre principal, objectif et période en ligne secondaire');
+    assert.ok(!/<span class="secteur-chiffre">[^<]*objectif/.test(g2), 'la phrase entière n\'est plus le chiffre en mono');
     assert.ok(/Données au 03\/12/.test(g2) && /Données au 22\/11/.test(g2) && /Données au 30\/11/.test(g2));
     for (const e of ENT) assert.ok(new RegExp('<a href="' + e.cible.replace(/\./g, '\\.') + '" class="secteur-lien">Détails').test(g2), 'lien Détails absent pour ' + e.id);
     assert.strictEqual((g2.match(/class="secteur-lien"/g) || []).length, 5);

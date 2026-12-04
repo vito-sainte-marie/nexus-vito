@@ -1642,12 +1642,12 @@
       // 'fallback' n'est plus jamais atteint au-delà de J-3 (bascule en
       // 'perime') — ne devrait jamais s'exécuter, gardé par honnêteté
       // plutôt que de supposer que joursEcoules restera toujours borné.
-      return `Dernier état fiable — données complètes arrêtées au ${dateTxt}`;
+      return `Dernier état fiable : données complètes arrêtées au ${dateTxt}`;
     }
     if (fraicheur.mode === 'perime') {
-      return `À actualiser — dernier état fiable trop ancien (${dateTxt})`;
+      return `À actualiser : dernier état fiable trop ancien (${dateTxt})`;
     }
-    return "Aujourd'hui incomplet — aucun état antérieur fiable disponible";
+    return "Aujourd'hui incomplet : aucun état antérieur fiable disponible";
   }
 
   // Bloc "Aujourd'hui — en cours" : ce qui est déjà connu de la journée en
