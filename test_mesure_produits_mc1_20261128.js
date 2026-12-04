@@ -12,7 +12,7 @@ const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const sb = { console };
 sb.window = sb; sb.globalThis = sb;
 vm.createContext(sb);
-['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-indice.js', 'nexus-cible-marge.js']
+['nexus-conseiller.js', 'nexus-marge.js', 'nexus-periodes.js', 'nexus-produits-mesure.js', 'nexus-marge-officielle.js', 'nexus-indice.js', 'nexus-cible-marge.js']
   .forEach(f => vm.runInContext(lire(f), sb, { filename: f }));
 const PM = sb.NexusProduitsMesure, IDX = sb.NexusIndice, CM = sb.NexusCibleMarge;
 
@@ -66,8 +66,8 @@ t('E1 : Produits, Indice, objectif station et Brief lisent la même marge offici
   const margeProduits = m.mesures.filter(x => !x.exclue_indicateurs).reduce((s, x) => s + ((x.marge_totale && x.marge_totale.valeur) || 0), 0);
   assert.ok(Math.abs(margeProduits - d.marge) < 0.01, 'Produits ' + margeProduits + ' = ' + d.marge);
   assert.strictEqual(m.resume.synthese.ca_analytique, d.ca_commercial);
-  // Indice (et donc Brief, qui appelle calculerFacteurs) : taux de marge
-  const f = IDX.calculerFacteurs(rows);
+  // Indice (et donc Brief) : depuis le lot A0, le taux de la station est le résultat officiel (voir test_brief_marge_officielle_a0_20261204.js).
+  const f = IDX.calculerFacteurs(rows, { margeOfficielle: { etat: 'ok', taux: d.taux } });
   assert.ok(Math.abs(f.margeReelle - d.taux) < 1e-9, 'Indice = ' + d.taux);
   // Objectif station : lignes du Scanner portant margeDecenium ; la nature (ici absente = commerciale) filtre les démarques
   const nat = (r) => PM.natureDe([], r, true);
@@ -149,7 +149,7 @@ t('E6 : marge inconnue = « non calculable », jamais 0 ; une marge connue à 0 
   assert.strictEqual(inconnue.libelle, 'non calculable');
   const zero = PM.margeDirectrice([L('A', 100, 0, 5)], []);
   assert.strictEqual(zero.etat, 'calculable'); assert.strictEqual(zero.marge, 0); assert.strictEqual(zero.taux, 0);
-  const f = IDX.calculerFacteurs([L('A', 100, null, 5)]);
+  const f = IDX.calculerFacteurs([L('A', 100, null, 5)], { margeOfficielle: { etat: 'non_mesure' } });
   assert.strictEqual(f.margeReelle, null, 'l\'Indice ne reçoit pas 0 pour une marge inconnue');
 });
 t('E6 : une ligne sans marge réduit la couverture sans fausser le taux', () => {
@@ -202,11 +202,11 @@ t('R3 : la même déclaration donne la même marge dans Produits et dans l\'Indi
   const rows = [L('Article A', 1000, 300, 100), L('Article B', 500, 100, 50), L('12-10-2026 ACOMPTE client', 400, 400, 1)];
   const natures = decl('Article A', 'operation_caisse');   // le gérant déclare A hors commerce
   const d = PM.margeDirectrice(rows, natures);
-  const f = IDX.calculerFacteurs(rows, { natures });
-  const sans = IDX.calculerFacteurs(rows, {});
+  const sans = PM.margeDirectrice(rows, []);
   assert.strictEqual(d.etat, 'calculable');
-  assert.ok(Math.abs(f.margeReelle - d.taux) < 1e-9, 'Indice ' + f.margeReelle + ' = Produits ' + d.taux);
-  assert.notStrictEqual(f.margeReelle, sans.margeReelle, 'la déclaration change bien le résultat');
+  assert.notStrictEqual(d.taux, sans.taux, 'la déclaration change bien le résultat de Produits');
+  // Lot A0 : l'Indice ne recalcule plus la marge de la station ; la déclaration agit sur le résultat officiel côté serveur.
+  assert.strictEqual(IDX.calculerFacteurs(rows, { natures }).margeReelle, null);
 });
 t('R3 : chargerNatures filtre par site et tolère un refus ou une table absente', async () => {
   let vu = null;

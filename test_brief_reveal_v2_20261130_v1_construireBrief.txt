@@ -16,7 +16,9 @@
     const { periodeAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
     const cibleRes = await NexusCibleMarge.charger(nexusClient, SITE_ACTUEL, ROLE_REEL_COURANT).then(() => NexusCibleMarge.nonEvalue());
     const naturesBrief = window.NexusProduitsMesure && NexusProduitsMesure.chargerNatures ? await NexusProduitsMesure.chargerNatures(nexusClient, SITE_ACTUEL) : [];
-    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes) });
+    // Lot A0 (04/12/2026) : seule retouche de cette référence figée : la marge de la station est le résultat officiel (même résultat que V2).
+    const margeOfficielle = await NexusMargeOfficielle.charger(nexusClient, { fuseau: FUSEAU_TENDANCE });
+    const facteurs = NexusIndice.calculerFacteurs(lignesProduits.toutes, { fuseau: FUSEAU_TENDANCE, natures: naturesBrief, cibleMarge: NexusCibleMarge.cibleNotante(cibleRes), margeOfficielle });
     const periodeLabel = periodeAffichage
       ? `Période analysée : ${new Date(periodeAffichage.debut + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${new Date(periodeAffichage.fin + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
       : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

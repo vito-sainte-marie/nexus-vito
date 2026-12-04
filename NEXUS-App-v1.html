@@ -1636,7 +1636,8 @@
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
-<script defer src="nexus-indice.js?v=20261128mpc2"></script>
+<script defer src="nexus-marge-officielle.js?v=20261204a0"></script>
+<script defer src="nexus-indice.js?v=20261204a0"></script>
 <script defer src="nexus-marge.js?v=20260904-0104"></script>
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
@@ -1669,7 +1670,7 @@
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
 <script defer src="nexus-brief-donnees.js?v=20261128mpc2"></script>
-<script defer src="nexus-app-donnees.js?v=20261128mpc2"></script>
+<script defer src="nexus-app-donnees.js?v=20261204a0"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261122-1900"></script>
 <script type="text/plain" id="nexus-script-principal">
@@ -1874,7 +1875,7 @@
       {
         cle: 'marge', nom: 'Marge',
         statut: statutValeurVal,
-        detail: facteurs && facteurs.margeReelle != null ? `Marge réelle : ${(facteurs.margeReelle * 100).toFixed(1)} %${margePlusResultat && margePlusResultat.nbEcarts ? ` · ${margePlusResultat.nbEcarts} écart${margePlusResultat.nbEcarts > 1 ? 's' : ''} de marge actif${margePlusResultat.nbEcarts > 1 ? 's' : ''}` : ''}${(facteurs.cibleMarge == null && NexusCibleMarge.mentionSansCible(cibleRes, role)) ? ' — ' + NexusCibleMarge.mentionSansCible(cibleRes, role) : ''}.` : "Marge non calculable sur les données actuelles.",
+        detail: facteurs && facteurs.margeReelle != null ? `Marge réelle : ${(facteurs.margeReelle * 100).toFixed(1)} %${NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) ? ' (' + NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) + ')' : ''}${margePlusResultat && margePlusResultat.nbEcarts ? ` · ${margePlusResultat.nbEcarts} écart${margePlusResultat.nbEcarts > 1 ? 's' : ''} de marge actif${margePlusResultat.nbEcarts > 1 ? 's' : ''}` : ''}${(facteurs.cibleMarge == null && NexusCibleMarge.mentionSansCible(cibleRes, role)) ? ' — ' + NexusCibleMarge.mentionSansCible(cibleRes, role) : ''}.` : (facteurs && facteurs.margeOfficielle ? NexusMargeOfficielle.phraseEtat(facteurs.margeOfficielle) : "Marge non calculable sur les données actuelles."),
         lien: 'NEXUS-Scanner-v1.html', libelleLien: 'Comprendre pourquoi →',
       },
       {
