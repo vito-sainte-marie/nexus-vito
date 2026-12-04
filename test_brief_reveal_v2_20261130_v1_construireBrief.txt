@@ -36,14 +36,13 @@
     const onMargeResolue = surResolutionSecteur('marge', 1);
     const onOperationsResolue = surResolutionSecteur('operations', 7);
     const onFdjResolue = surResolutionSecteur('fdj', 2); // candidats FDJ + Coach FDJ
-    const onEquipeResolue = surResolutionSecteur('equipe', 1);
     const onCarburantsResolue = surResolutionSecteur('carburants', 2);
 
     const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' });
     const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
     signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
     jourStationPromise.catch(() => {});
-    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, domaineEquipe, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
+    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
       NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut).then(onMargeResolue),
       NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
@@ -52,7 +51,6 @@
       NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL).then(onFdjResolue),
       NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL).then(onFdjResolue),
-      NexusBriefDonnees.chargerDomaineEquipe(nexusClient, SITE_ACTUEL).then(onEquipeResolue),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerControlesVerifyRestants(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
@@ -73,9 +71,6 @@
     qualificationPromise.catch(() => {});   // l'échec est traité plus bas, jamais en rejet non géré
     const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
 
-    NexusRisquesDonnees.chargerPonctualiteCollaborateursAQualifier(nexusClient, SITE_ACTUEL)
-      .then(ponctualiteCollaborateurs => NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, { ponctualiteCollaborateurs }))
-      .catch(e => console.error('Qualification risques Équipe (arrière-plan, sans impact sur Brief) :', e));
     const assemblerBrief = (signauxRisqueBruts) => {
     const RANG_URG = NexusRisques.RANG_URGENCE;
     const RANG_NIV = NexusRisques.RANG_NIVEAU;
@@ -113,21 +108,12 @@
     const secteurs = NexusSecteursMoteur.construireSecteurs(secteursCheck.secteurs, {
       jourStation, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
       nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal,
-      domaineEquipe, seuilMinPointages: SEUIL_MIN_POINTAGES_EQUIPE,
       phrasesRisqueMarge, phrasesRisqueCaisse, signauxRisqueMargeQualifies,
       siteId: SITE_ACTUEL,
     });
     const AXES = secteurs.map(s => ({ ...s, nom: s.label }));
 
-    const axesMesures = AXES.filter(a => a.confiance === 'RÉEL');
-    const scoreGlobal = axesMesures.length ? Math.round(axesMesures.reduce((s, a) => s + a.valeur, 0) / axesMesures.length) : null;
-    const nbComplets = axesMesures.filter(a => a.couverture === 'complete').length;
-    const nbPartiels = axesMesures.filter(a => a.couverture === 'partielle').length;
-    const indiceExplication = {
-      periodeLabel, nbMesures: axesMesures.length, totalAxes: AXES.length, nbComplets, nbPartiels,
-      sansEquipe: AXES.some(a => a.nom === 'Équipe' && a.confiance !== 'RÉEL'),
-      deltas: AXES.map(a => ({ nom: a.nom, icone: a.icone, mesure: a.valeur != null, valeur: a.valeur, delta: a.valeur != null ? a.valeur - 50 : null })),
-    };
+    const lectures = NexusLecturesBrief.construire(secteurs);
 
     const caTotalPeriode = periodeAffichage
       ? rowsBrut.filter(r => r.periode_debut === periodeAffichage.debut).reduce((s, r) => s + (Number(r.ca) || 0), 0)
@@ -226,7 +212,7 @@
     const lectureDirecteur = NexusSecteursMoteur.construireLectureDirecteur(AXES);
 
     return {
-      periodeAffichage, periodeLabel, scoreGlobal, indiceExplication, axes: AXES,
+      periodeAffichage, periodeLabel, lectures, axes: AXES,
       synthese: verdict, ceQuiAChange, freins, lectureDirecteur,
       forces: forces.slice(0, 3),
       decisions: decisionsEnrichies, watchlist: watchlistPrecise,

@@ -345,7 +345,7 @@
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
 <script defer src="nexus-marge-officielle.js?v=20261204a0"></script>
-<script defer src="nexus-indice.js?v=20261204a0"></script>
+<script defer src="nexus-indice.js?v=20261204lb"></script>
 <script defer src="nexus-marge.js?v=20260904-0104"></script>
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
@@ -354,7 +354,7 @@
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-mesure.js?v=20260904-0104"></script>
 <script defer src="nexus-coach-fdj-moteur.js?v=20261127-1000"></script>
-<script defer src="nexus-boussole-moteur.js?v=20261128-0900"></script>
+<script defer src="nexus-boussole-moteur.js?v=20261204la"></script>
 <script defer src="nexus-carburant-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
 <!-- Moteur Commande Carburant (24/08/2026, §24-25 du cahier) — notification
@@ -363,9 +363,10 @@
 <script defer src="nexus-carburant-commande-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
 <script defer src="nexus-carburant-commande-donnees-core.js?v=20261130-1000"></script>
-<script defer src="nexus-secteurs-catalogue.js?v=20260904-0104"></script>
+<script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261204a0"></script>
+<script defer src="nexus-lectures-brief.js?v=20261204la"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261204la"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
@@ -425,8 +426,8 @@
   }
   // Statut de secteur -> { badge, couleur } : style de la gravité, libellé d'origine gardé (Guardian 6755799729) ; neutre sans niveau.
   const GRAVITE_STATUT = {
-    'Sous contrôle': 'conforme', 'En progression': 'conforme', 'Référence certifiée': 'conforme',
-    'À surveiller': 'a-verifier', 'À relancer': 'a-verifier',
+    'Sous contrôle': 'conforme', 'En progression': 'conforme', 'Référence certifiée': 'conforme', 'Cible atteinte': 'conforme',
+    'À surveiller': 'a-verifier', 'À relancer': 'a-verifier', 'Sous la cible': 'a-verifier',
     'À corriger': 'critique', 'En repli': 'a-verifier'
   };
   const COULEUR_GRAVITE = { 'conforme': 'var(--nbe-conforme)', 'a-verifier': 'var(--nbe-verifier)', 'critique': 'var(--nbe-critique)', 'en-attente': 'var(--nbe-attente)' };
@@ -451,7 +452,7 @@
     // pour un éventuel appelant non migré (non-régression). 'En repli' reste
     // aussi pour la même raison — Commerce ne le produit plus (voir
     // nexus-secteurs-moteur.js, construireSecteurCommerce).
-    'À confirmer': 'var(--amber)', 'À relancer': 'var(--amber)',
+    'À confirmer': 'var(--amber)', 'À relancer': 'var(--amber)', 'Sous la cible': 'var(--amber)', 'Cible atteinte': 'var(--green)',
     'À surveiller': 'var(--amber)', 'En repli': 'var(--red)', 'À corriger': 'var(--red)',
     'Données insuffisantes': 'var(--text-dim)', 'Non évaluée': 'var(--text-dim)',
     'Référence certifiée': 'var(--green)',
@@ -665,7 +666,6 @@
     // agrégés dans construireSecteurOperations() (nexus-secteurs-moteur.js).
     const onOperationsResolue = surResolutionSecteur('operations', 7);
     const onFdjResolue = surResolutionSecteur('fdj', 2); // candidats FDJ + Coach FDJ
-    const onEquipeResolue = surResolutionSecteur('equipe', 1);
     // Commande Carburant (24/08/2026, cahier §24-25) ajoute un 2e chargeur
     // sous le même secteur 'carburants' (même tick d'animation, jamais un
     // nouvel identifiant de secteur pour un simple signal supplémentaire
@@ -687,7 +687,7 @@
     const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
     signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
     jourStationPromise.catch(() => {});
-    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, domaineEquipe, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
+    const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
       NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut).then(onMargeResolue),
       NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
@@ -696,7 +696,6 @@
       NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL).then(onFdjResolue),
       NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL).then(onFdjResolue),
-      NexusBriefDonnees.chargerDomaineEquipe(nexusClient, SITE_ACTUEL).then(onEquipeResolue),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
       // Sprint "Cockpit — enrichir Opérations" (29/08/2026, doctrine NEXUS
       // Inventaire V2) : sous-compte des alertes inventaire CRITIQUES,
@@ -756,22 +755,8 @@
     qualificationPromise.catch(() => {});   // l'échec est traité plus bas, jamais en rejet non géré
     const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
 
-    // Domaine Équipe (Cadrage risques Phase 6, tâche #235, 18/08/2026) —
-    // volontairement une 2e écriture SÉPARÉE, fire-and-forget (jamais
-    // `await`, jamais mêlée à l'appel ci-dessus) : contrairement à
-    // Marge/Caisse, aucune section affichée CE tour-ci par Brief ne dépend
-    // de son résultat (la carte secteur Équipe lit `domaineEquipe`
-    // directement, pas les signaux persistés) — bloquer le rendu principal
-    // sur 2 requêtes supplémentaires (ponctualité par collaborateur,
-    // site-filtrée, distincte du `chargerDomaineEquipe` ci-dessus qui ne
-    // filtre pas par site) n'apporterait rien à l'utilisateur aujourd'hui,
-    // seulement demain à Cockpit/Rapport une fois le signal accumulé — même
-    // discipline que `qualifierRisquesCarburantEnArrierePlan` (Carburants
-    // Pilotage, Phase 5). Un échec ici (réseau, table absente) ne doit
-    // JAMAIS empêcher Brief de s'afficher.
-    NexusRisquesDonnees.chargerPonctualiteCollaborateursAQualifier(nexusClient, SITE_ACTUEL)
-      .then(ponctualiteCollaborateurs => NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, { ponctualiteCollaborateurs }))
-      .catch(e => console.error('Qualification risques Équipe (arrière-plan, sans impact sur Brief) :', e));
+    // Lot A (Brief v4, décision du gérant 1) : le secteur Équipe est sorti du Brief. Plus de lecture de `pointages` ici, plus de carte, plus de
+    // signal Équipe qualifié ou enregistré depuis cette page.
     // Tri par urgence d'abord, gravité ensuite (12/08/2026, cadrage §9 :
     // "Brief doit montrer en priorité l'urgence, tout en conservant la
     // gravité. Une exposition immédiate peut être plus importante
@@ -881,9 +866,8 @@
     // fonction, avant tout chargement) — on réutilise le même résultat
     // plutôt que de rappeler secteursActifsSite() une seconde fois.
     const secteurs = NexusSecteursMoteur.construireSecteurs(secteursCheck.secteurs, {
-      jourStation, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
+      jourStation, finPeriodeMargePlus: periodeAffichage ? periodeAffichage.fin : null, carburants, facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants,
       nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal,
-      domaineEquipe, seuilMinPointages: SEUIL_MIN_POINTAGES_EQUIPE,
       phrasesRisqueMarge, phrasesRisqueCaisse, signauxRisqueMargeQualifies,
       // siteId (23/08/2026, v2.223, contrat commun de sortie des moteurs,
       // audit §4) : transmis pour que `secteur.contrat.site_id` soit
@@ -898,51 +882,10 @@
     // manuellement en parallèle.
     const AXES = secteurs.map(s => ({ ...s, nom: s.label }));
 
-    // Indice Boussole explicable (demande de Frédéric, 02/08/2026 soir ;
-    // renommé "Indice NEXUS" → "Indice Boussole" le 10/08/2026) : sur cet
-    // écran, l'indice N'EST PAS le même calcul que l'Indice Marge de
-    // l'accueil/Radar du Manager (nexus-indice.js, marge+évolution CA
-    // uniquement) — il est la moyenne des secteurs réellement mesurés
-    // aujourd'hui, chacun recentré à 50 (neutre), pour pouvoir se
-    // décomposer honnêtement secteur par secteur. Un secteur non mesuré est
-    // exclu de la moyenne, jamais compté comme 50 par défaut (Article 5).
-    //
-    // Filtre corrigé le 12/08/2026 (audit stratégique Brief NEXUS, P0
-    // "sécuriser l'Indice Boussole") : filtrait auparavant sur
-    // `a.valeur != null`, un champ que certains secteurs (Carburants,
-    // Équipe) pouvaient remplir avec un score réel MÊME quand leur propre
-    // `confiance` disait "INSUFFISANT" à l'utilisateur — un secteur pouvait
-    // donc afficher "Données insuffisantes" tout en tirant l'Indice vers le
-    // bas silencieusement. Corrigé à la source dans nexus-secteurs-moteur.js
-    // (invariant désormais imposé : confiance === 'RÉEL' ⟺ valeur !== null
-    // pour les 6 secteurs), et le filtre ici lit maintenant `confiance`
-    // directement — la même donnée que le badge "X/6 mesurés" affiché à
-    // l'écran (renderBoussole), pour ne plus jamais avoir deux comptages
-    // différents du nombre de secteurs mesurés sur le même écran.
-    const axesMesures = AXES.filter(a => a.confiance === 'RÉEL');
-    const scoreGlobal = axesMesures.length ? Math.round(axesMesures.reduce((s, a) => s + a.valeur, 0) / axesMesures.length) : null;
-    // `couverture` (13/08/2026, reformulation Performance/Maîtrise — voir
-    // nexus-boussole-moteur.js) : distingue, PARMI les secteurs mesurés,
-    // ceux où les deux dimensions (Performance ET Maîtrise) sont connues
-    // ("complet") de ceux où l'une des deux manque aujourd'hui
-    // ("partiel" — ex. Carburants sans jaugeage du jour, Marge sans
-    // comparaison Marge+ disponible). Remplace le seul badge "X/6 mesurés"
-    // (v2.52-v2.55), qui ne distinguait pas ces deux cas.
-    const nbComplets = axesMesures.filter(a => a.couverture === 'complete').length;
-    const nbPartiels = axesMesures.filter(a => a.couverture === 'partielle').length;
-    const indiceExplication = {
-      periodeLabel, nbMesures: axesMesures.length, totalAxes: AXES.length, nbComplets, nbPartiels,
-      // Décision du gérant (27/11/2026) : l'Équipe n'est pas notée (pointage
-      // en cours de fiabilisation) ; l'Indice dit qu'il est calculé sans elle.
-      sansEquipe: AXES.some(a => a.nom === 'Équipe' && a.confiance !== 'RÉEL'),
-      // `deltas` (13/08/2026) : affiche désormais le score BRUT /100 de
-      // chaque secteur, plus le delta ±50 par rapport au neutre — retour
-      // d'usage direct de Frédéric : *"74/100 est beaucoup plus
-      // compréhensible que +24 par rapport à 50."* Le delta reste calculé
-      // (utile en interne pour le radar SVG), simplement plus mis en avant
-      // dans ce texte.
-      deltas: AXES.map(a => ({ nom: a.nom, icone: a.icone, mesure: a.valeur != null, valeur: a.valeur, delta: a.valeur != null ? a.valeur - 50 : null })),
-    };
+    // Lot A (Brief v4, § 17, décision du gérant 7) : plus de note globale sur 100, plus de moyenne de secteurs. Trois lectures séparées
+    // (performance économique, maîtrise opérationnelle, fiabilité des données) construites par NexusLecturesBrief à partir de la lecture
+    // que chaque secteur pose (nexus-secteurs-moteur.js). Une bonne performance ne compense jamais une anomalie confirmée.
+    const lectures = NexusLecturesBrief.construire(secteurs);
 
     // Forces (Bloc D de l'audit, "deux ou trois forces maximum") — fusionne
     // les succès produits déjà détectés (spécifiques, ex. "Coca-Cola 2L en
@@ -1157,7 +1100,7 @@
     const lectureDirecteur = NexusSecteursMoteur.construireLectureDirecteur(AXES);
 
     return {
-      periodeAffichage, periodeLabel, scoreGlobal, indiceExplication, axes: AXES,
+      periodeAffichage, periodeLabel, lectures, axes: AXES,
       synthese: verdict, ceQuiAChange, freins, lectureDirecteur,
       forces: forces.slice(0, 3),
       decisions: decisionsEnrichies, watchlist: watchlistPrecise,
@@ -1201,45 +1144,19 @@
   // Rendu — une fonction par section, toutes appelées depuis renderBrief().
   // ------------------------------------------------------------
   function renderHeroEtSynthese(brief) {
-    let couleur = 'var(--text-dim)', statutTexte = 'Données insuffisantes';
-    if (brief.scoreGlobal != null) {
-      if (brief.scoreGlobal >= 90) { couleur = 'var(--green)'; statutTexte = 'Excellence'; }
-      else if (brief.scoreGlobal >= 75) { couleur = 'var(--green)'; statutTexte = 'Sous contrôle'; }
-      else if (brief.scoreGlobal >= 60) { couleur = 'var(--amber)'; statutTexte = 'À surveiller'; }
-      else { couleur = 'var(--red)'; statutTexte = 'Priorité élevée'; }
-    }
-    const ex = brief.indiceExplication;
-    // Score brut /100 mis en avant (13/08/2026, retour d'usage direct de
-    // Frédéric — voir nexus-boussole-moteur.js) : le delta ±50 recentré
-    // n'est plus la lecture principale ("+24" nécessite de savoir que 50 est
-    // neutre ; "74/100" se comprend seul). Le delta reste affiché en petit,
-    // repère optionnel pour qui veut le detail.
-    const deltasHTML = ex.deltas.map(d => {
-      if (!d.mesure) return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span class="indice-delta-absent">Non mesuré</span></div>`;
-      const c = d.valeur >= 70 ? 'var(--green)' : d.valeur >= 40 ? 'var(--amber)' : 'var(--red)';
-      const signe = d.delta >= 0 ? '+' : '';
-      return `<div class="indice-delta-row"><span>${d.icone} ${d.nom}</span><span style="color:${c}; font-family:var(--mono); font-weight:700;">${d.valeur}/100 <span style="opacity:0.55; font-weight:400;">(${signe}${d.delta})</span></span></div>`;
-    }).join('');
+    // Lot A (Brief v4, § 17) : trois lectures séparées à la place de l'Indice Boussole. Aucune note globale, aucune flèche de synthèse.
+    // La disposition et le style définitifs sont ceux du lot B ; ici, le texte des lectures seulement, sur les classes existantes.
+    const L = brief.lectures;
+    const ligne = (titre, texte) => `<div class="indice-delta-row"><span><b>${titre}</b></span><span>${texte}</span></div>`;
+    const couleurMaitrise = L.maitrise.anomalies.length ? 'var(--red)' : 'var(--text-dim)';
     return `
       <div class="brief-hero">
         <div class="brief-date">${brief.periodeLabel}</div>
-        <div class="brief-indice-value" style="color:${couleur};">${brief.scoreGlobal != null ? brief.scoreGlobal : '—'}</div>
-        <!-- Renommé "Indice NEXUS" → "Indice Boussole" le 10/08/2026
-             (décision de Frédéric, suite au doc NEXUS-Brief-V2-Architecture-v1.md :
-             garder les deux formules d'indice distinctes plutôt que les
-             unifier, mais les nommer clairement au lieu de les laisser
-             porter le même nom générique — voir aussi NEXUS-App-v1.html,
-             "Indice Marge"). -->
-        <div class="brief-indice-label">Indice Boussole</div>
-        ${ex.sansEquipe ? '<div class="brief-indice-note">Calculé sans l\'Équipe, données de pointage en cours de fiabilisation.</div>' : ''}
-        <div class="brief-etat"><span class="brief-etat-dot" style="color:${couleur};"></span>${statutTexte}</div>
         <div class="brief-synthese">${brief.synthese}</div>
-        <div class="indice-explain-wrap" id="indiceExplainWrap">
-          <div class="indice-explain-toggle" onclick="document.getElementById('indiceExplainWrap').classList.toggle('open')">Comprendre l'Indice Boussole ${brief.scoreGlobal != null ? brief.scoreGlobal : '—'} <span class="chev">›</span></div>
+        <div class="indice-explain-wrap open" id="indiceExplainWrap">
           <div class="indice-explain">
-            <div class="section-note" style="margin-top:0;">Moyenne des secteurs mesurés aujourd'hui (${ex.nbMesures}/${ex.totalAxes}), chaque secteur combinant une note de Performance et une note de Maîtrise. ${ex.periodeLabel}.${ex.sansEquipe ? ' Indice calculé sans l\'Équipe, données de pointage en cours de fiabilisation.' : ''}</div>
-            ${deltasHTML}
-            <div class="section-note" style="font-style:italic;">Cet Indice Boussole diffère volontairement de l'Indice Marge affiché sur votre écran d'accueil (calculé, lui, uniquement à partir de la marge et de l'évolution du CA) — pas un bug, deux indices distincts avec leur propre nom : ici la vision d'ensemble du dirigeant, là un signal opérationnel plus étroit.</div>
+            ${L.ordre.map(k => k === 'performance' ? ligne('Performance économique', L.performance.resume) : k === 'maitrise' ? `<div class="indice-delta-row" style="color:${couleurMaitrise};"><span><b>Maîtrise opérationnelle</b></span><span>${L.maitrise.resume}</span></div>` : ligne('Fiabilité des données', L.fiabilite.resume)).join('')}
+            <div class="section-note" style="font-style:italic;">Trois lectures séparées, sans note globale : une bonne performance ne compense jamais une anomalie confirmée. L'Indice Marge de l'écran d'accueil reste un autre indicateur, avec son propre nom.</div>
           </div>
         </div>
       </div>
@@ -1640,7 +1557,7 @@
   function pointsBoussoleRapport(brief) {
     return brief.axes.map(a => ({
       label: a.nom,
-      valeur: a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Pas encore assez de données',
+      valeur: a.valeur != null ? `${a.statut} (${a.valeur}/100)` : (a.confiance === 'RÉEL' ? a.statut : 'Pas encore assez de données'),
     }));
   }
 
@@ -1672,7 +1589,10 @@
     c._nouvellePage();
 
     const confianceCourte = (brief.impact.confianceGlobale || '').split(' ')[0] || '—';
-    c.ligneCle('Indice Boussole', brief.scoreGlobal != null ? `${brief.scoreGlobal}/100` : '—');
+    // Lot A : plus d'Indice Boussole sur 100 ; les trois lectures séparées.
+    c.ligneCle('Performance économique', brief.lectures.performance.resume);
+    c.ligneCle('Maîtrise opérationnelle', brief.lectures.maitrise.resume);
+    c.ligneCle('Fiabilité des données', brief.lectures.fiabilite.resume);
     c.ligneCle('Gain potentiel', `${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €`, { couleurValeur: COULEUR.vert });
     c.ligneCle('Risque identifié', `${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €`, { couleurValeur: brief.impact.risque > 0 ? COULEUR.rouge : COULEUR.texte });
     c.ligneCle('Fiabilité (moteurs actifs)', confianceCourte);
@@ -1681,7 +1601,7 @@
     c.paragraphe(brief.synthese, { taille: 9.5 });
 
     c.sectionTitre(`Vos secteurs (${brief.axes.length})`);
-    brief.axes.forEach(a => c.ligneCle(a.nom, a.valeur != null ? `${a.statut} (${a.valeur}/100)` : 'Données insuffisantes'));
+    brief.axes.forEach(a => c.ligneCle(a.nom, a.valeur != null ? `${a.statut} (${a.valeur}/100)` : (a.confiance === 'RÉEL' ? a.statut : 'Données insuffisantes')));
 
     c.sectionTitre('Forces du moment');
     if (brief.forces.length) brief.forces.forEach(f => c.encadre([{ texte: f.titre, gras: true }, { texte: f.detail }], { couleurBordure: COULEUR.vert }));

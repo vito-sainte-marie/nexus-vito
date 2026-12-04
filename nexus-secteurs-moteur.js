@@ -112,11 +112,19 @@
   // de données DÉJÀ calculées par l'appelant (jamais un second calcul).
   // ------------------------------------------------------------
 
+  // Lot A (Brief v4, § 17) : lecture structurée posée sur chaque secteur, lue par NexusLecturesBrief. Aucun calcul : elle reprend ce que
+  // le constructeur a déjà établi. États : 'mesuree', 'non_mesuree' (attendue mais indisponible), 'sans_objet' (le secteur n'a pas cette dimension).
+  const pctTxt = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(1).replace('.', ',') + ' %';
+  const eurTxt = x => Math.round(x).toLocaleString('fr-FR') + ' €';
+  const lecturePerf = (etat, texte) => ({ etat, texte: texte || null });
+  const lectureMait = (etat, anomalies, aConfirmer) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [] });
+  const lectureVide = () => ({ performance: lecturePerf('non_mesuree'), maitrise: lectureMait('non_mesuree'), donnees: { date: null } });
+
   function secteurVide(entree, raison) {
     return {
       ...entree, type: 'reel', confiance: 'INSUFFISANT', statut: 'Données insuffisantes', valeur: null,
       detail: raison, moteurs: [], changement: null, force: null, frein: null, risques: [], coherence: null,
-      activite: null, maitrise: null, couverture: null,
+      activite: null, maitrise: null, couverture: null, lecture: lectureVide(),
     };
   }
 
@@ -180,6 +188,7 @@
         detail: `Dernier contrôle fiable trop ancien (${dateTxt}, ${fraicheur.joursEcoules} jour${fraicheur.joursEcoules > 1 ? 's' : ''}) pour être présenté comme un état courant — NEXUS attend une nouvelle donnée complète avant de recalculer.`,
         moteurs: [], changement: null, force: null, frein: null, risques: [], coherence: null,
         activite: null, maitrise: null, couverture: 'perimee', fraicheur, enCours: carburants.enCours || null,
+        lecture: { ...lectureVide(), donnees: { date: fraicheur.dateReference || null } },
       };
     }
     const B = boussole();
@@ -234,6 +243,17 @@
       activite: B.scoreDimension(contribPerformance), maitrise: B.scoreDimension(contribMaitrise),
       couverture: (evolution != null && !aucunReleve) ? 'complete' : 'partielle',
       fraicheur, enCours: fraicheur.mode !== 'jour' ? (carburants.enCours || null) : null,
+      lecture: {
+        performance: evolution != null ? lecturePerf('mesuree', pctTxt(evolution) + ' en volume sur 7 jours') : lecturePerf('non_mesuree'),
+        maitrise: (!aucunReleve && parCarburant)
+          ? lectureMait('mesuree',
+              // § 17.2 : seul « À corriger » est une anomalie confirmée ; « À surveiller » est un écart à confirmer, compté à part.
+              Object.entries(parCarburant).filter(([, r]) => r.statut === 'À corriger').map(([cle, r]) => ({
+                texte: `${(M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle} ${String(r.statut).toLowerCase()}`, nombre: 1, euros: null })),
+              Object.entries(parCarburant).filter(([, r]) => r.statut === 'À surveiller').map(([cle]) => (M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle))
+          : lectureMait('non_mesuree'),
+        donnees: { date: fraicheur.dateReference || null },
+      },
     };
   }
 
@@ -267,13 +287,17 @@
       : "Pas encore de paire de périodes comparables.";
     let changement = null;
     if (facteurs && facteurs.evolutionReelle != null && Math.abs(facteurs.evolutionReelle) >= 0.05) {
-      changement = `Le chiffre d'affaires commerce ${facteurs.evolutionReelle >= 0 ? 'progresse' : 'recule'} de ${Math.abs(facteurs.evolutionReelle * 100).toFixed(1)} % vs la période précédente comparable.`;
+      changement = `Le chiffre d'affaires commerce ${facteurs.evolutionReelle >= 0 ? 'progresse' : 'recule'} de ${Math.abs(facteurs.evolutionReelle * 100).toFixed(1)} % par rapport à la période précédente comparable.`;
     }
     const frein = statut === 'À relancer' ? { titre: 'Activité commerciale en repli', detail, cible: entree.cible } : null;
     return {
       ...entree, type: 'reel', confiance: facteurs && facteurs.evolutionReelle != null ? 'RÉEL' : 'INSUFFISANT',
       statut, valeur, detail, moteurs: ['produits'], changement, force: null, frein, risques: [], coherence: null,
       activite: valeur, maitrise: null, couverture: valeur != null ? 'complete' : null,
+      lecture: {
+        performance: facteurs && facteurs.evolutionReelle != null ? lecturePerf('mesuree', pctTxt(facteurs.evolutionReelle) + ' de chiffre d\'affaires par rapport à la période comparable') : lecturePerf('non_mesuree'),
+        maitrise: lectureMait('non_mesuree'), donnees: { date: facteurs && facteurs.dateFinPaire ? facteurs.dateFinPaire : null }, // aucune preuve que Commerce n'a pas de maîtrise par nature : le moteur actuel la laissait à null (non mesurée), elle le reste
+      },
     };
   }
 
@@ -346,7 +370,7 @@
   // +8 est bon ou mauvais") devient structurellement impossible : `statut`
   // dérive maintenant du même score combiné que `valeur`, jamais d'un
   // signal séparé (`nbEcarts` seul, comme avant ce lot).
-  function construireSecteurMarge(entree, { facteurs, margePlusResultat, phrasesRisqueMarge, signauxRisqueMargeQualifies }) {
+  function construireSecteurMarge(entree, { facteurs, margePlusResultat, phrasesRisqueMarge, signauxRisqueMargeQualifies, finPeriodeMargePlus }) {
     const B = boussole();
     const margeReelle = facteurs ? facteurs.margeReelle : null;
     const nbEcarts = margePlusResultat ? margePlusResultat.nbEcarts : null;
@@ -360,43 +384,42 @@
     // A4-1 : la cible vient de tarif_seuils (facteurs.cibleMarge, null si absente ou non valide).
     // Sans cible valide, la Marge ne note pas : contribution de performance neutre, dite dans le détail.
     const cibleMarge = facteurs && facteurs.cibleMarge != null ? facteurs.cibleMarge : null;
-    if (cibleMarge == null) {
-      // Marge non évaluée : sortie de la moyenne (confiance INSUFFISANT), jamais comptée comme zéro.
-      return { ...secteurVide(entree, `Marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} — non évaluée, objectif non défini.`), statut: 'Non évaluée' };
-    }
-    const refTexte = `objectif ${Math.round(cibleMarge * 1000) / 10} %`;
-    const contribPerformance = B.clampContribution((margeReelle - cibleMarge) * 100);
-    const contribMaitrise = B.contributionMaitriseEcarts(nbEcarts);
-    const valeur = B.assemblerScoreSecteur(contribPerformance, contribMaitrise);
-    // Statut MÉTIER (22/08/2026) : plus de B.statutDepuisScore(valeur).
-    const statut = B.statutMetier({
-      perfBucket: B.performanceBucket(contribPerformance, B.BUDGET_DIMENSION),
-      maitriseBucket: B.maitriseBucket(contribMaitrise, B.BUDGET_DIMENSION),
-    });
-    // Cause principale (22/08/2026, retour de Frédéric : "la cause doit être
-    // les écarts confirmés par rapport aux références, et non le taux de
-    // marge absolu sans référentiel") : AVANT ce correctif, `detail`
-    // commençait par le pourcentage brut ("Marge réelle : X %"), sans jamais
-    // dire par rapport à QUOI — un dirigeant ne peut pas juger "8 %" sans
-    // connaître la référence. Désormais la référence (la cible lue dans tarif_seuils, la même valeur
-    // que celle déjà utilisée par le calcul de `contribPerformance` ci-dessus
-    // — Article 11, jamais un 2e chiffre) est TOUJOURS explicite, et les
-    // écarts confirmés (Maîtrise) passent en tête de phrase dès qu'il y en a
-    // — c'est la cause, le taux de marge n'est plus que le contexte.
-    const detail = nbEcarts
-      ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de marge confirmé${nbEcarts > 1 ? 's' : ''} vs référence (marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} pour un ${refTexte}).`
-      : `Marge réelle ${(margeReelle * 100).toFixed(1)} %${aPeriode} vs ${refTexte} — aucun écart confirmé sur la période.`;
-    const changement = nbEcarts > 0 ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de marge actif${nbEcarts > 1 ? 's' : ''} détecté${nbEcarts > 1 ? 's' : ''} sur la période.` : null;
+    const gain = margePlusResultat && margePlusResultat.gainPotentiel > 0 ? margePlusResultat.gainPotentiel : null;
+    const tauxTxt = `${(margeReelle * 100).toFixed(1).replace('.', ',')} %`;
+    // Lecture 3 (§ 19.2) : anomalies tarifaires confirmées, affichées à part, en nombre et en euros estimés (jamais une note).
+    const anomaliesTxt = nbEcarts > 0
+      ? `${nbEcarts} anomalie${nbEcarts > 1 ? 's' : ''} tarifaire${nbEcarts > 1 ? 's' : ''} confirmée${nbEcarts > 1 ? 's' : ''}`
+      : null;
+    const lecture = {
+      performance: lecturePerf('mesuree', cibleMarge == null ? `${tauxTxt}${aPeriode}, objectif à définir` : `${tauxTxt}${aPeriode} pour un objectif de ${Math.round(cibleMarge * 1000) / 10} %`),
+      maitrise: nbEcarts == null ? lectureMait('non_mesuree') : lectureMait('mesuree', anomaliesTxt ? [{ texte: anomaliesTxt, nombre: nbEcarts, euros: null }] : []),
+      // Lecture 2 (évolution sur périodes comparables) : aucun moteur existant ne la fournit ici : « non mesurée », rien d'inventé.
+      // Lecture 4 (potentiel) : une seule voix, le gain estimé de Marge+ (écarts à la médiane du groupe), étiqueté « estimé » avec son moteur et sa date ;
+      // il ne figure jamais dans le texte des anomalies.
+      evolution: { etat: 'non_mesuree', raison: 'historique insuffisant' },
+      potentiel: nbEcarts == null ? { etat: 'non_mesuree' }
+        : { etat: 'estimee', euros: gain || 0, moteur: 'Marge+', date: finPeriodeMargePlus || null,
+            texte: gain ? `gain potentiel estimé ${eurTxt(gain)} (Marge+${finPeriodeMargePlus ? ', données au ' + finPeriodeMargePlus.slice(8, 10) + '/' + finPeriodeMargePlus.slice(5, 7) : ''})` : 'aucun gain potentiel identifié (Marge+)' },
+      donnees: { date: margeOff && margeOff.fin ? margeOff.fin : null },
+    };
+    // Statut = taux contre cible (§ 21.bis) : « Cible atteinte » ou « Sous la cible » ; sans cible validée, aucun statut de cible.
+    // Aucune note sur 100, aucun barème : les anomalies ne se mélangent pas au statut.
+    const statut = cibleMarge == null ? 'Non évaluée' : (margeReelle >= cibleMarge ? 'Cible atteinte' : 'Sous la cible');
+    const refTexte = cibleMarge == null ? 'objectif à définir dans Produits' : `objectif ${Math.round(cibleMarge * 1000) / 10} %`;
+    const detail = `Marge réelle ${tauxTxt}${aPeriode}, ${refTexte}${cibleMarge == null ? '' : margeReelle >= cibleMarge ? ' : cible atteinte' : ' : sous la cible'}.`
+      + (anomaliesTxt ? ` ${anomaliesTxt.charAt(0).toUpperCase()}${anomaliesTxt.slice(1)}.` : (nbEcarts === 0 ? ' Aucune anomalie tarifaire confirmée sur la période.' : ''));
+    const changement = nbEcarts > 0 ? `${nbEcarts} anomalie${nbEcarts > 1 ? 's' : ''} tarifaire${nbEcarts > 1 ? 's' : ''} confirmée${nbEcarts > 1 ? 's' : ''} sur la période.` : null;
     const risques = phrasesRisqueMarge || [];
     const syntheseFrein = construireSyntheseFreinMarge(nbEcarts, signauxRisqueMargeQualifies);
-    const frein = (!['Sous contrôle', 'En progression'].includes(statut) || risques.length)
-      ? { titre: 'Écarts de marge actifs', detail: syntheseFrein || detail, cible: entree.cible }
+    const frein = (statut === 'Sous la cible' || nbEcarts > 0 || risques.length)
+      ? { titre: statut === 'Sous la cible' && !(nbEcarts > 0) ? 'Marge sous la cible' : 'Anomalies tarifaires confirmées', detail: syntheseFrein || detail, cible: entree.cible }
       : null;
     return {
       ...entree, type: 'reel', confiance: 'RÉEL',
-      statut, valeur, detail, moteurs: ['marge'], changement, force: null, frein, risques, coherence: null,
-      activite: B.scoreDimension(contribPerformance), maitrise: B.scoreDimension(contribMaitrise),
+      statut, valeur: null, detail, moteurs: ['marge'], changement, force: null, frein, risques, coherence: null,
+      activite: null, maitrise: null,
       couverture: margePlusResultat != null ? 'complete' : 'partielle',
+      lecture,
     };
   }
 
@@ -427,6 +450,7 @@
         detail: `Dernier jour FDJ clôturé fiable trop ancien (${dateTxt}, ${fraicheur.joursEcoules} jour${fraicheur.joursEcoules > 1 ? 's' : ''}) pour être présenté comme un état courant — NEXUS attend une nouvelle clôture avant de recalculer la Maîtrise.`,
         moteurs: ['fdj', 'coach'], changement: null, force: null, frein: null, risques: [], coherence: null,
         activite: null, maitrise: null, couverture: 'perimee', fraicheur, enCours: resume.enCours || null,
+        lecture: { ...lectureVide(), donnees: { date: fraicheur.dateReference || null } },
       };
     }
     const { caGrattage, evolutionCa, jeuMoteur, nbEcarts } = resume;
@@ -459,6 +483,12 @@
       activite: boussole().scoreDimension(contribPerformance), maitrise: boussole().scoreDimension(contribMaitrise),
       couverture: evolutionCa != null ? 'complete' : 'partielle',
       fraicheur, enCours: fraicheur.mode !== 'jour' ? (resume.enCours || null) : null,
+      lecture: {
+        performance: evolutionCa != null ? lecturePerf('mesuree', pctTxt(evolutionCa) + ' de chiffre d\'affaires sur 7 jours') : lecturePerf('non_mesuree'),
+        maitrise: nbEcarts == null ? lectureMait('non_mesuree')
+          : lectureMait('mesuree', nbEcarts > 0 ? [{ texte: `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de caisse FDJ non nul${nbEcarts > 1 ? 's' : ''}`, nombre: nbEcarts, euros: null }] : []),
+        donnees: { date: fraicheur.dateReference || null },
+      },
     };
   }
 
@@ -551,6 +581,16 @@
       ...entree, type: 'reel', confiance: 'RÉEL',
       statut, valeur, detail, moteurs: ['caisse', 'stock'], changement: null, force: null, frein, risques, coherence: null,
       activite: null, maitrise: B.scoreDimension(contribMaitrise), couverture: 'complete',
+      lecture: {
+        performance: lecturePerf('sans_objet'),
+        maitrise: lectureMait('mesuree', [
+          ...(B.maitriseBucket(contribMaitrise, B.BUDGET_DIMENSION_UNIQUE) !== 'bonne' ? [{ texte: `écart de caisse moyen ${Math.round(constatTempo.detailOperations)} €/jour`, nombre: null, euros: constatTempo.detailOperations }] : []),
+          ...(nbCritiquesCaisse ? [{ texte: `${nbCritiquesCaisse} écart${nbCritiquesCaisse > 1 ? 's' : ''} de caisse critique${nbCritiquesCaisse > 1 ? 's' : ''}`, nombre: nbCritiquesCaisse, euros: null }] : []),
+          ...(alertesInvOuvertes ? [{ texte: `${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''}`, nombre: alertesInvOuvertes, euros: null }] : []),
+          ...(risqueStockTotal > 0 ? [{ texte: `risque stock estimé ${eurTxt(risqueStockTotal)}`, nombre: null, euros: risqueStockTotal }] : []),
+        ]),
+        donnees: { date: constatTempo.dernierJourExploitableLe || null },
+      },
     };
   }
 
@@ -635,14 +675,14 @@
   const CONSTRUCTEURS_SECTEUR = {
     carburants: (entree, d) => construireSecteurCarburants(entree, d.carburants),
     commerce: (entree, d) => construireSecteurCommerce(entree, d.facteurs),
-    marge: (entree, d) => construireSecteurMarge(entree, { facteurs: d.facteurs, margePlusResultat: d.margePlusResultat, phrasesRisqueMarge: d.phrasesRisqueMarge, signauxRisqueMargeQualifies: d.signauxRisqueMargeQualifies }),
+    marge: (entree, d) => construireSecteurMarge(entree, { facteurs: d.facteurs, margePlusResultat: d.margePlusResultat, finPeriodeMargePlus: d.finPeriodeMargePlus, phrasesRisqueMarge: d.phrasesRisqueMarge, signauxRisqueMargeQualifies: d.signauxRisqueMargeQualifies }),
     fdj: (entree, d) => construireSecteurFdj(entree, d.fdjResume),
     operations: (entree, d) => construireSecteurOperations(entree, {
       jourStation: d.jourStation, constatTempo: d.constatTempo, controlesVerifyRestants: d.controlesVerifyRestants,
       nbCritiquesCaisse: d.nbCritiquesCaisse, alertesInvOuvertes: d.alertesInvOuvertes, alertesInvCritiquesOuvertes: d.alertesInvCritiquesOuvertes, risqueStockTotal: d.risqueStockTotal,
       phrasesRisqueCaisse: d.phrasesRisqueCaisse,
     }),
-    equipe: (entree, d) => construireSecteurEquipe(entree, { domaineEquipe: d.domaineEquipe, seuilMinPointages: d.seuilMinPointages }),
+    // Lot A (Brief v4, décision 1) : plus de constructeur Équipe, donc aucune lecture de `pointages` par le moteur de secteurs.
   };
 
   // ------------------------------------------------------------
@@ -752,11 +792,20 @@
   // `donnees.siteId` (23/08/2026, v2.223, optionnel) : si fourni, transmis
   // tel quel dans `contrat.site_id` de chaque secteur — jamais requis
   // (non-régression totale pour tout appelant qui ne le fournit pas encore).
+  const SECTEURS_DU_JOUR = ['carburants', 'fdj'];
   function construireSecteurs(secteursActifs, donnees) {
     return secteursActifs.map(entree => {
       const constructeur = CONSTRUCTEURS_SECTEUR[entree.id];
       return constructeur ? constructeur(entree, donnees) : null;
-    }).filter(Boolean).map(resultat => ({ ...resultat, contrat: construireContratCommun(resultat, donnees && donnees.siteId) }));
+    }).filter(Boolean).map(resultat => {
+      // Lot A : la date de la donnée d'un secteur mesuré « du jour » est le jour de la station ; jamais une date inventée sans jour connu.
+      const l = resultat.lecture;
+      // Seuls les secteurs réellement mesurés « du jour » reçoivent le jour de la station ; Commerce (périodes importées) ne le reçoit jamais.
+      if (l && l.donnees && !l.donnees.date && resultat.confiance === 'RÉEL' && SECTEURS_DU_JOUR.includes(resultat.id) && donnees && donnees.jourStation) {
+        return { ...resultat, lecture: { ...l, donnees: { ...l.donnees, date: donnees.jourStation } }, contrat: construireContratCommun(resultat, donnees && donnees.siteId) };
+      }
+      return { ...resultat, contrat: construireContratCommun(resultat, donnees && donnees.siteId) };
+    });
   }
 
   // ------------------------------------------------------------
@@ -772,9 +821,9 @@
   // 'À surveiller' unique — les deux restent "à regarder" pour le verdict de
   // direction et le tri des freins, sans confondre leurs natures distinctes
   // au niveau du statut lui-même.
-  const STATUTS_POSITIFS = ['Sous contrôle', 'En progression', 'Stable'];
+  const STATUTS_POSITIFS = ['Sous contrôle', 'En progression', 'Stable', 'Cible atteinte'];
   const STATUTS_DEGRADES = ['À corriger', 'En repli'];
-  const STATUTS_ATTENTION = ['À confirmer', 'À relancer', 'À surveiller'];
+  const STATUTS_ATTENTION = ['À confirmer', 'À relancer', 'À surveiller', 'Sous la cible'];
 
   // Priorité de direction (13/08/2026, correctif direct — retour d'usage
   // de Frédéric sur l'écran Brief live, "rupture de niveau") : AVANT ce

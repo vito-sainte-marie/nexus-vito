@@ -59,7 +59,7 @@
   // été construits (Production/Matières premières/Pertes n'existent pas
   // encore dans NEXUS).
   const SECTEURS_PRESET_METIER = {
-    'station-service': ['carburants', 'commerce', 'marge', 'fdj', 'operations', 'equipe'],
+    'station-service': ['carburants', 'commerce', 'marge', 'fdj', 'operations'],
     'boulangerie': ['production', 'vente_boutique', 'marge', 'matieres_premieres', 'pertes_invendus', 'equipe'],
     'restaurant': ['salle', 'cuisine', 'marge', 'achats_stocks', 'pertes', 'equipe'],
     'commerce_detail': ['ventes', 'marge', 'stocks', 'clients', 'operations', 'equipe'],

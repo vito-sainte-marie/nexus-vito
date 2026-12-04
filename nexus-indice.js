@@ -80,6 +80,8 @@
         ? global.NexusPeriodes.evolutionVentesMoyennes(
             caPaireActuelleTotal, paire.actuelle.duree, caPairePrecedenteTotal, paire.precedente.duree)
         : null,
+      // Lot A : date réelle de la donnée Commerce = fin de la dernière période comparée (jamais le jour de la station).
+      dateFinPaire: paire ? paire.actuelle.fin : null,
       periodeEnCours: paire
         ? (periodeAffichage.debut !== paire.actuelle.debut || periodeAffichage.fin !== paire.actuelle.fin)
         : periodesTriees.length > 0,
