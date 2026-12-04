@@ -147,16 +147,20 @@
   .brief-entete .brief-date{margin-bottom:8px;}
   .brief-fiabilite{font-family:var(--mono); font-size:12px; color:var(--text-mid); line-height:1.5;}
   .brief-entete .brief-synthese{margin:12px 0 0; max-width:none; font-size:14px; text-align:left;}
+  /* Colonnes selon la place réellement disponible (la vue bureau met le Brief dans une colonne d'environ 370 px), jamais selon la largeur de l'écran. */
+  .brief-lectures-zone{container-type:inline-size;}
   .brief-lectures{display:grid; grid-template-columns:1fr; gap:12px; margin:12px 20px 0;}
+  @container (min-width:720px){ .brief-lectures{grid-template-columns:repeat(3, minmax(0,1fr));} }
   .lecture-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:16px 18px;}
   .lecture-alerte{border-color:var(--red);}
   .lecture-tete{display:flex; align-items:center; gap:10px;}
   .lecture-icone{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; background:var(--panel-raised); flex-shrink:0;}
   .lecture-titre{font-size:14px; font-weight:600; line-height:1.3;}
   .lecture-badge{margin-top:10px;}
+  .lecture-badge .nbe-badge, .lecture-badge .nbe-qualif{height:auto; min-height:30px; max-width:100%; padding-top:6px; padding-bottom:6px; white-space:normal; line-height:1.3; overflow:visible; text-overflow:clip;}
   .lecture-texte{margin-top:10px; font-size:13px; line-height:1.55; color:var(--text);}
   .brief-lectures-note{margin:10px 20px 0;}
-  .secteurs-grille{display:grid; grid-template-columns:1fr; gap:12px;}
+  .secteurs-grille{display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:12px;}
   .secteur-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px;}
   .secteur-grise{opacity:0.85; border-style:dashed;}
   .secteur-tete{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;}
@@ -176,11 +180,6 @@
   .secteur-repli summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:12px; color:var(--text-mid);}
   @media (min-width:1024px){
     .phone{max-width:1180px;}
-    .brief-lectures{grid-template-columns:repeat(3, minmax(0,1fr));}
-    .secteurs-grille{grid-template-columns:repeat(3, minmax(0,1fr));}
-  }
-  @media (min-width:640px) and (max-width:1023px){
-    .secteurs-grille{grid-template-columns:repeat(2, minmax(0,1fr));}
   }
 
   /* SECTION generic */
@@ -1218,7 +1217,7 @@
         <p class="brief-fiabilite">${fiab.secteursMesures} secteur${fiab.secteursMesures > 1 ? 's' : ''} sur ${fiab.totalSecteurs} mesuré${fiab.secteursMesures > 1 ? 's' : ''}${fiab.dimensionsNonMesurees.length ? ` · ${fiab.dimensionsNonMesurees.length} dimension${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''} non mesurée${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''}` : ''}</p>
         <p class="brief-synthese">${brief.synthese}</p>
       </header>
-      <section class="brief-lectures" aria-label="Trois lectures de la station">${cartes}</section>
+      <div class="brief-lectures-zone"><section class="brief-lectures" aria-label="Trois lectures de la station">${cartes}</section></div>
       <div class="section-note brief-lectures-note">Trois lectures séparées, sans note globale : une bonne performance ne compense jamais une anomalie confirmée.</div>
       <div class="legend-line"><b style="color:var(--green);">RÉEL</b> = calculé directement à partir de données mesurées &nbsp;·&nbsp; <b style="color:var(--cyan);">DÉRIVÉ</b> = interprétation croisant plusieurs signaux &nbsp;·&nbsp; <b style="color:var(--gold);">ESTIMÉ</b> = projection financière, pas une garantie</div>`;
   }
@@ -1274,7 +1273,7 @@
           </div>
           ${mesure ? `
           <div class="secteur-ligne"><span class="secteur-etiquette">Performance</span>${perfChiffre ? `<span class="secteur-chiffre">${echapper(perfChiffre)}</span><span class="secteur-texte secteur-reference">${echapper(perfRef)}</span>` : `<span class="secteur-chiffre">${echapper(perfTxt)}</span>`}</div>
-          <div class="secteur-ligne"><span class="secteur-etiquette">Maîtrise</span><span class="secteur-texte">${echapper(maitTxt)}${aConfirmer ? ' ' + echapper(aConfirmer) : ''}</span></div>
+          <div class="secteur-ligne"><span class="secteur-etiquette">Maîtrise</span><span class="secteur-texte">${echapper(maitTxt)}</span>${aConfirmer ? `<span class="secteur-texte secteur-reference secteur-a-confirmer">${echapper(aConfirmer)}</span>` : ''}</div>
           ${potentiel ? `<div class="secteur-ligne"><span class="secteur-etiquette">Potentiel</span><span class="secteur-texte">${echapper(potentiel)}</span></div>` : ''}`
           : `<p class="secteur-raison">${echapper(a.detail)}</p>`}
           <div class="secteur-pied"><span class="secteur-date">${dateTxt}</span>${badgeFraicheur}</div>
