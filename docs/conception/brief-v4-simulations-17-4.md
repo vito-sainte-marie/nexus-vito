@@ -14,11 +14,11 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 |---|---|---|---|---|
 | Carburants | 53 | 65 | 68 | Sous contrôle |
 | Commerce | 53 | non mesurée | 53 | Sous contrôle |
-| Marge | non mesurée | non mesurée | — | Cible atteinte |
+| Marge | 52 | 60 | 62 | Sous contrôle |
 | FDJ | 53 | 60 | 63 | Sous contrôle |
 | Opérations | non mesurée | 87 | 87 | Sous contrôle |
 
-**Indice Boussole : 54/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
+**Indice Boussole : 67/100**, bandeau « À surveiller », 5 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'entreprise est globalement sous contrôle sur les 5 secteurs mesurés aujourd'hui.
 
@@ -48,11 +48,11 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 |---|---|---|---|---|
 | Carburants | 25 | 65 | 40 | À relancer |
 | Commerce | 25 | non mesurée | 25 | À relancer |
-| Marge | non mesurée | non mesurée | — | Cible atteinte |
+| Marge | 52 | 60 | 62 | Sous contrôle |
 | FDJ | 53 | 60 | 63 | Sous contrôle |
 | Opérations | non mesurée | 87 | 87 | Sous contrôle |
 
-**Indice Boussole : 43/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
+**Indice Boussole : 55/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'activité progresse de façon inégale : Carburants, Commerce sont à surveiller. Priorité : écart carburant à traiter et activité commerciale en repli.
 
@@ -82,11 +82,11 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 |---|---|---|---|---|
 | Carburants | 53 | 65 | 68 | Sous contrôle |
 | Commerce | 53 | non mesurée | 53 | Sous contrôle |
-| Marge | non mesurée | non mesurée | — | Cible atteinte |
+| Marge | 52 | 60 | 62 | Sous contrôle |
 | FDJ | 53 | 60 | 63 | Sous contrôle |
 | Opérations | non mesurée | 0 | 0 | À corriger |
 
-**Indice Boussole : 37/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
+**Indice Boussole : 49/100**, bandeau « À corriger », 5 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'activité progresse de façon inégale : Opérations nécessite une correction. Priorité : écarts de caisse à corriger.
 
@@ -116,11 +116,11 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 |---|---|---|---|---|
 | Carburants | non mesurée | non mesurée | — | Données insuffisantes |
 | Commerce | 53 | non mesurée | 53 | Sous contrôle |
-| Marge | non mesurée | non mesurée | — | Cible atteinte |
+| Marge | 52 | 60 | 62 | Sous contrôle |
 | FDJ | non mesurée | non mesurée | — | Données insuffisantes |
 | Opérations | non mesurée | 87 | 87 | Sous contrôle |
 
-**Indice Boussole : 47/100**, bandeau « À corriger », 3 secteurs sur 5 mesurés.
+**Indice Boussole : 67/100**, bandeau « À surveiller », 3 secteurs sur 5 mesurés.
 
 *Verdict actuel :* L'entreprise est globalement sous contrôle sur les 3 secteurs mesurés aujourd'hui.
 
@@ -139,3 +139,12 @@ Le calcul « actuel » est exécuté, pas recopié : notes par dimension (0 à 1
 1. **Performance économique** : 2 secteurs sur 4 mesurés : Commerce +1,0 % de chiffre d'affaires vs période comparable ; Marge 27,0 % (novembre 2026) pour un objectif de 25 %. Non mesurée : Carburants et FDJ.
 2. **Maîtrise opérationnelle** : Aucune anomalie confirmée, contrôles faits sur 2 des 4 secteurs concernés. Non contrôlé : Carburants et FDJ.
 3. **Fiabilité des données** : 3 secteurs sur 5 mesurés. Données : Commerce au 03/12, Marge au 03/12, Opérations au 02/12. Carburants : performance non mesurée ; Carburants : maîtrise non mesurée ; FDJ : performance non mesurée ; FDJ : maîtrise non mesurée.
+
+## Ce que les simulations montrent
+
+- **Station stable** : le calcul actuel affiche 67 sur 100 et le bandeau « À surveiller » alors que les cinq secteurs sont « Sous contrôle ». Le bandeau n'est pas recentré sur le neutre. Les trois lectures disent : quatre performances proches de zéro, aucune anomalie, cinq secteurs sur cinq mesurés.
+- **Baisse d'activité** : le bandeau passe à « À corriger » (55) alors qu'aucun contrôle n'est en défaut. Les trois lectures nomment Carburants et Commerce en baisse et ne déclarent aucune anomalie.
+- **Problème de contrôle confirmé** : l'Indice tombe à 49, mais la cause (Opérations) est noyée dans une moyenne de cinq notes. Les trois lectures la mettent en première ligne, avec ses anomalies nommées.
+- **Couverture partielle** : le calcul actuel affiche 67 sur 3 secteurs sans dire quelles dimensions manquent. Les trois lectures nomment Carburants et FDJ comme non mesurés.
+
+Aucun seuil de ce document n'est gelé. Les chiffres sont inventés ; seul le mécanisme est montré.

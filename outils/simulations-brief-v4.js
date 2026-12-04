@@ -10,7 +10,8 @@ const source = f => MODE === 'avant'
   ? require('child_process').execFileSync('git', ['show', REF + ':' + f], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] })
   : fs.readFileSync(path.join(racine, f), 'utf8');
 ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js', 'nexus-lectures-brief.js']
-  .forEach(f => { try { vm.runInContext(source(f), g, { filename: f }); } catch (e) { if (MODE !== 'avant' || !/exists on disk, but not in|does not exist/.test(String(e.stderr || e.message))) throw e; } });
+  .filter(f => MODE !== 'avant' || f !== 'nexus-lectures-brief.js')
+  .forEach(f => vm.runInContext(source(f), g, { filename: f }));
 const S = g.NexusSecteursMoteur, B = g.NexusBoussoleMoteur, L = g.NexusLecturesBrief || null;
 
 const ENTREES = [['carburants', 'Carburants'], ['commerce', 'Commerce'], ['marge', 'Marge'], ['fdj', 'FDJ'], ['operations', 'Opérations']]
