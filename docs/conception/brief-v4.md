@@ -486,6 +486,17 @@ L'absence de mesure n'est jamais une résolution. États :
 
 Les preuves de résolution et les délais de fraîcheur dépendent du type de risque et de la fréquence normale d'alimentation du moteur concerné : un signal alimenté chaque jour ne tolère pas le même délai qu'un signal alimenté par import mensuel, et le nombre de mesures de confirmation suit la même logique. Le tableau des délais par type de risque est à produire au lot de calcul, à partir de la fréquence réelle de chaque moteur ; aucun délai unique n'est proposé ici. Rien ne passe à « résolu » sur la seule absence de mesure ni sur la déclaration d'un humain. Les traces sont ajoutées, jamais modifiées. Le délai de « sans mesure récente » et le nombre de mesures de confirmation sont des propositions à arbitrer. Un signal résolu ou sans mesure récente reste lisible au niveau 3.
 
+### 20.bis Règle arrêtée par le gérant le 04/12/2026 (11:20, lot D)
+
+| Sujet | Décision |
+|---|---|
+| Mesures pour résoudre | Deux mesures de dates distinctes au minimum. **Caisse et FDJ gardent dix conformités consécutives** (`SEUIL_CONFORMES_CONSECUTIFS`) ; pour la FDJ, aucun écart non régularisé ne doit rester ouvert. |
+| Résolution manuelle FDJ | Conservée (`risque_traiter … 'resoudre'`, motif tracé), non étendue aux autres types. L'écran et la trace disent « résolu par décision du manager », distinct de « résolu par mesure ». Aucune déclaration humaine ne résout un autre type : elle ne fait que passer le signal à « à vérifier ». |
+| Délais « sans mesure récente » | 3 jours caisse, FDJ, carburant ; 45 jours marge, comptés après la fin de la dernière période mesurée ; inventaire = 2 fois le délai propre du produit, minimum 3 jours (critique 0 -> 3, standard 7 -> 14, faible rotation 21 -> 42). Remplace le seuil unique de 7 jours. Équipe : hors lot, aucun délai. |
+| Clés de statut | Inchangées, aucun CHECK modifié. actif = `actif` ; à vérifier = `en_traitement` (action déclarée sans preuve) ou `sous_surveillance` (une mesure sous le seuil, pas encore confirmée) ; résolu = `resolu` ; sans mesure récente = `non_evalue`, affiché « Sans mesure récente ». |
+| Où la règle vit | Côté serveur (`risque_enregistrer_observations`, migration `20261204150000`), prouvée sur Test uniquement (29 épreuves, `outils/preuves/risques_lot_d_etats_delais.sql`). Production attend un GO de migration séparé. |
+
+
 ## 21. Dossier d'arbitrage
 
 Un sujet par bloc. Rien n'est écrit comme validé. Le gérant choisit.
@@ -523,7 +534,7 @@ Ces lignes complètent le tableau ci-dessus sans le réécrire : les proposition
 | Lots A et B | **GO du gérant le 04/12 à 06:59 : aller au bout des lots A et B dans la journée**, chacun en PR brouillon vers `production` ; ce GO ne vaut ni fusion, ni migration, ni écriture en Production (Guardian 7409514310). |
 | Simulations §17.4 | **Décision du gérant le 04/12 à 07:10 : oui.** Le passage aux trois lectures, sans note globale sur 100 au premier niveau, est la base du lot A. Ne vaut pas GO de fusion (Guardian 7409738466). Cinq retouches faites : anomalie en première ligne, Commerce « non mesurée », règle des seuils écrite, libellés sans « vs » ni tiret long, cible fictive 28 % et situation sans cible. |
 | Questions 13, 14, 15 | 13 close (#486) ; 14 tranchée : le lot A porte le statut « taux contre cible » ; 15 reportée au lot C. Question 5 inchangée : le comportement actuel du rappel d'import reste, signalé dans le compte rendu du lot A. |
-| Lots C et D | **GO du gérant le 04/12 à 10:49** : coder C, puis D, chacun en PR brouillon vers `production` ; ni fusion, ni migration, ni écriture en Production sans GO séparé (Guardian 7414951484). Décisions de 10:50 : Q15 (marge lue sur les résultats officiels mensuels) et Q4 (deux mesures consécutives). Le bloc « Lecture du directeur d'exploitation » reste hors de ce GO. |
+| Lots C et D | **GO du gérant le 04/12 à 10:49** (règle des quatre états arrêtée à 11:20 : §20.bis) : coder C, puis D, chacun en PR brouillon vers `production` ; ni fusion, ni migration, ni écriture en Production sans GO séparé (Guardian 7414951484). Décisions de 10:50 : Q15 (marge lue sur les résultats officiels mensuels) et Q4 (deux mesures consécutives). Le bloc « Lecture du directeur d'exploitation » reste hors de ce GO. |
 
 Cette mise à jour ne vaut ni GO de code ni de migration : le lot A0 se code seul, en PR brouillon séparée, après relecture de Guardian.
 
