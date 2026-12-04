@@ -1,9 +1,10 @@
 ### Fiche de conception : Brief v4
 
-Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.0
+Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.0 (fiche d'origine) ; v1.1 pour la mise à jour du 04/12/2026
 
 Statut : brouillon pour relecture. Aucun code n'est modifié par cette fiche. Rien en Production.
 Origine : demande de Guardian (#383, commentaire 7198957693) : « Je te demande d'abord une fiche de conception, sans code. »
+Mise à jour du 04/12/2026 (demande de Guardian, #409, 7396797168 ; étape 1, sans code) : la marge des produits boutique a un résultat officiel depuis S2-BOUTIQUE (#473 à #475). Touchés : §0 (décision 14), §11.4, §13, §14, §15 (lot A0), §18, §18.1, §18.2, §21.ter. Lecture du code faite sur `production` à `06c9960f` ; les numéros de ligne citent cet état.
 Maquette : `docs/conception/maquettes/brief-v4.html` (données fictives, bouton Jour / Nuit, cadre bureau 1280 seulement : la version mobile attend).
 
 ## 0. Décisions du gérant reprises telles quelles
@@ -27,6 +28,7 @@ Arbitrages du gérant du 26/11 (Guardian, 7199835605 et 7199856933) :
 11. Risques : quatre états conservés ; preuves de résolution et délais de fraîcheur selon le type de risque (§20). L'absence de mesure n'est jamais une résolution.
 12. Objectifs : trois horizons conservés ; une saisie de référence annuelle à l'étude, avec propositions mensuelles et trimestrielles (§16.b). Aucune migration avant validation du modèle final.
 13. Un seul graphique, trois séries comparées dans le temps (§18.3) : litres piste, CA FDJ (calculs de Tempo, repris tels quels), marge des produits boutique (fonction nouvelle chez Tempo). Indice base 100, valeurs par jour, périodes importées, couleurs de Tempo Mois. Pas de CA boutique. Il s'ajoute aux trois courbes sur 40 jours. Audit individuel et transversal des moteurs : plus tard, non commencé.
+14. Décision du gérant du 03/12 (Guardian, 7396797168) : le Brief v4 est le prochain chantier, en commençant par la marge. La marge du Brief se lit sur le résultat officiel de S2-BOUTIQUE (§11.4, lot A0), sans second calcul.
 
 ## 1. Utilisateur cible
 
@@ -120,12 +122,12 @@ Règle générale : une carte = une question, 4 données au plus, un chiffre n'a
 - Vide : « non mesuré ».
 
 ### 11.4 Marge réelle contre objectif
-- Source : marge de la période importée ; objectif = `tarif_seuils.cible` via `v_tarif_seuils_actifs`.
+- Source (mise à jour du 04/12/2026) : le résultat officiel `resultats_lire_courant`, moteur `produits`, dimension `@station` (S2-BOUTIQUE, #473 à #475) : marge, chiffre d'affaires, taux, jours couverts, lignes sans marge, mois civil, **produits d'appel inclus**. Le Brief ne recalcule plus la marge sur `products` (§18.2). Même lecture que la carte Boutique de Tempo v2 (`carteBoutiqueOfficielle`, `nexus-tempo.js`). Objectif inchangé : `tarif_seuils.cible` via `v_tarif_seuils_actifs`, neutre si aucune cible valide (décision 3).
 - Cible servant à comparer le taux global : la cible `defaut` si elle existe et est valide ; sinon la moyenne des cibles valides des familles, pondérée par le chiffre d'affaires de chaque famille ; si aucune cible n'est valide, aucune comparaison.
 - Indicateur à part, jamais tracé dans la courbe d'évolution (décision 5). Il montre le taux réel de la période, la cible de la politique tarifaire et l'écart en points, avec la date de la période.
-- Période : la période importée, dates de début et de fin. Rappel d'import si les données ont plus de 15 jours.
+- Période (règle A1 de Tempo, reprise telle quelle) : le mois civil mesuré le plus récent parmi les trois derniers. Si sa couverture est incomplète : « partiel » et « N jours sur M » (jours couverts contre jours du mois). Si des lignes n'ont pas de marge : « X lignes sans marge (marge partielle) », distinct du mois partiel. Un import à cheval sur deux mois n'alimente aucun des deux (un mois ne lit que les lignes qu'il contient entièrement). Tendance : « Tendance non déterminée » tant qu'aucune comparaison officielle d'un mois à l'autre n'existe, comme sur la carte de Tempo. Le rappel d'import à 15 jours n'a plus d'objet pour cet indicateur (le mois dit sa couverture) : à confirmer (§13, question 5).
 - Sans objectif saisi (cas actuel) : l'indicateur affiche le taux réel de la période et sa date, avec « objectif à définir dans Produits » en dessous et un lien (le seul de l'écran). Le taux est mesuré ; la Performance Marge est neutre ; le secteur Marge est mesuré par sa Maîtrise (écarts en euros). Le texte « pour une référence de 25 % » disparaît.
-- Sans import : « non mesurée ».
+- Sans résultat exploitable : « non mesurée », jamais un zéro et **aucun repli** sur un calcul de `products` (§18, une seule voix). Les états de la lecture officielle restent distincts : en attente (aucun résultat publié), refusé (refus 42501 : le résultat n'est lu que par les rôles qui gèrent la station), indisponible (lecture en échec), non mesuré (aucun mois mesuré parmi les trois derniers).
 - Pas de doublon : le taux n'apparaît qu'ici au premier niveau ; la carte secteur Marge ne montre que sa note et son statut.
 
 ### 11.5 Cartes secteur (Carburant, Commerce, Marge, FDJ, Opérations)
@@ -184,18 +186,26 @@ Les bornes sont une proposition, à ajuster par le gérant avec les vrais ordres
 
 ## 13. Questions pour le gérant
 
-1. Échelle de Maîtrise Marge du §12 : bornes à valider.
-2. Seuils du bandeau recentré (proposition : vert à partir de 60, ambre de 45 à 59, rouge seulement pour « À corriger »).
-3. Courbe : petits graphiques séparés (recommandé) ou indice base 100 ?
-4. Règle de fermeture des signaux : voir §20 et le dossier d'arbitrage §21.
-5. Seuil de rappel d'import : 15 jours pour Commerce et Marge ?
-6. Objectifs (§16) : durées des horizons proposées (court = mois civil, moyen = trimestre civil, long = année civile) : à valider.
-7. Objectifs : qui saisit ? Proposition : le gérant, ou le gérant de station, depuis un écran « Objectifs de la station » ; le Brief reste en lecture.
-8. Objectifs : valeurs de départ proposées à partir de l'historique réel de la station (moyenne des mêmes périodes passées), toujours affichées comme proposition, jamais enregistrées sans validation. D'accord ?
-9. Objectifs : table nouvelle `station_objectifs` (§16.c) acceptée dans son principe, avant toute migration ?
-10. Objectifs : quelles grandeurs au démarrage ? Proposition : volumes carburant, ventes boutique, chiffre FDJ, taux de marge. Les trois premières n'ont aujourd'hui aucun objectif nulle part.
-11. Commerce : source de la Performance. Option 1 : les périodes importées (actuel), souvent vieilles de plusieurs semaines, mais cohérentes avec la marge. Option 2 : `audits_caisse` sur 7 jours, frais et quotidien, avec les périodes importées gardées pour la marge seulement. Limite levée par Guardian : voir §18, les deux options y sont décrites avec leur périmètre exact.
-12. Poids des secteurs dans l'Indice : moyenne simple (proposition) ou pondération par secteur ? Je ne tranche pas.
+État au 04/12/2026 : chaque question garde son libellé d'origine, précédé de son statut. Seules les décisions écrites dans cette fiche (§0, §17 à §21.bis) sont marquées « tranchée » ou « sans objet » ; le reste reste ouvert.
+
+1. [tranchée le 26/11, décision 10, §19.2] Échelle de Maîtrise Marge du §12 : bornes à valider. Pas d'échelle arbitraire ; quatre lectures.
+2. [sans objet : note globale retirée, décision 7, §17.2] Seuils du bandeau recentré (proposition : vert à partir de 60, ambre de 45 à 59, rouge seulement pour « À corriger »).
+3. [tranchée le 26/11, décision 13, §18.3] Courbe : petits graphiques séparés (recommandé) ou indice base 100 ? Un seul graphique en indice base 100, trois séries, en plus des courbes sur 40 jours. Voir la question 15 sur la série marge.
+4. [partiellement tranchée : principe en décision 11, §20 ; règle exacte encore à valider, §21 « Fermeture des risques »] Règle de fermeture des signaux : voir §20 et le dossier d'arbitrage §21.
+5. [à reposer pour la marge depuis le 04/12] Seuil de rappel d'import : 15 jours pour Commerce et Marge ? La marge se lit maintenant sur un mois civil qui dit sa couverture (§11.4) ; reste ouverte pour Commerce et pour l'analyse détaillée des produits, qui lisent encore les périodes importées.
+6. [partiellement tranchée le 26/11, §21.bis : « l'objectif annuel d'abord »] Objectifs (§16) : durées des horizons proposées (court = mois civil, moyen = trimestre civil, long = année civile) : à valider pour le mois et le trimestre.
+7. [partiellement tranchée le 26/11 : « le gérant fixe l'année »] Objectifs : qui saisit ? Proposition : le gérant, ou le gérant de station, depuis un écran « Objectifs de la station » ; le Brief reste en lecture. Reste ouvert : le gérant de station, l'écran.
+8. [tranchée le 26/11, §21.bis] Objectifs : valeurs de départ proposées à partir de l'historique réel de la station, toujours affichées comme proposition, jamais enregistrées sans validation. NEXUS propose les mois et les trimestres à partir de l'historique et de la saisonnalité, modifiables, à valider explicitement.
+9. [tranchée dans son principe le 26/11, §21.bis ; migration après GO] Objectifs : table nouvelle `station_objectifs` (§16.c) acceptée dans son principe, avant toute migration ?
+10. [ouverte] Objectifs : quelles grandeurs au démarrage ? Proposition : volumes carburant, ventes boutique, chiffre FDJ, taux de marge. Les trois premières n'ont aujourd'hui aucun objectif nulle part.
+11. [tranchée le 26/11, décision 9, §18.1] Commerce : source de la Performance. Le suivi d'activité repose sur `audits_caisse.vente_boutique` ; les périodes importées servent à l'analyse détaillée des produits et de la rentabilité.
+12. [sans objet : plus de note globale ni de pondération, §21 « Note globale »] Poids des secteurs dans l'Indice : moyenne simple (proposition) ou pondération par secteur ?
+
+Questions encore ouvertes (04/12/2026), dont les deux nouvelles du lot A0 :
+- Questions 4 (règle exacte), 5, 6, 7, 10 ci-dessus.
+13. [nouvelle, lot A0] Où brancher le résultat officiel ? Proposition : dans le Brief seul, en remplaçant `facteurs.margeReelle` après l'appel de `calculerFacteurs`, sans modifier `nexus-indice.js`. Raison : `calculerFacteurs` est aussi lu par l'Accueil (`NEXUS-App-v1.html:1871-1877`) et par `nexus-boussole-moteur.js:45`, qui garderaient alors le calcul sur `products` : deux voix pour la marge de la station, tant que ces pages ne sont pas migrées. À arbitrer : accepter ce décalage temporaire, ou inclure l'Accueil dans le lot A0.
+14. [nouvelle, lot A0] Statut de la carte Marge. §21.bis a décidé « taux contre cible » (« Sous la cible », « Cible atteinte », aucun statut sans cible validée). `construireSecteurMarge` (`nexus-secteurs-moteur.js:349`) note encore la Performance de la Marge sur 100 et mêle les écarts Marge+ à la Maîtrise. Le lot A0 change la **source** du taux ; la carte à statut « taux contre cible » et le retrait de la note relèvent des lots A et B. Confirmer ce partage.
+15. [nouvelle] Série marge du graphique (§18.3) : le texte prévoit une fonction à créer chez Tempo (`resumerMargeParPeriode`, pas = périodes importées). Les résultats officiels existent maintenant par mois civil et par station : la série pourrait les lire à la place. À reposer avant le lot C ; aucun code ici.
 
 ## 14. Épreuves prévues
 
@@ -212,17 +222,19 @@ Les bornes sont une proposition, à ajuster par le gérant avec les vrais ordres
 - Épreuves déjà liées au Brief : test_badge_etat_brief_20261109.js, test_brief_chargement_dynamique.js, test_brief_vague3_20261109.js, test_carburant_brief_fallback_verifie_v2248.js, test_carburant_brief_rapport_economie.js, test_connexion_carte_brief_20261126.js.
 - Lot E : un objectif sans valeur validée n'est jamais affiché comme atteint ni comme manqué ; « à ce rythme » n'apparaît que si la période est assez avancée et la grandeur assez mesurée (jeu fictif en dessous du minimum : aucune projection) ; potentiel : deux gains de natures différentes ne s'additionnent jamais (épreuve sur un gain de marge et une perte évitable ; le carburant à commander n'apparaît jamais dans le potentiel) ; une proposition de départ est marquée « proposition » tant qu'elle n'est pas validée ; politique RLS de `station_objectifs` : un gérant d'une autre station ne lit ni n'écrit, un employé ne peut pas insérer, aucune modification ni suppression ; chaque priorité du Conseiller nomme l'objectif qu'elle sert, ou « sans objectif lié » en clair.
 - Marge : l'indicateur affiche le taux de la période, la cible et la date ; aucune série de marge dans le graphique.
+- Lot A0 : à données officielles identiques, la carte Marge et l'indicateur §11.4 affichent exactement le taux, la marge et la couverture de `@station` (jeu fictif, mois complet puis mois partiel « N jours sur M ») ; états en attente, refusé, indisponible et non mesuré, chacun avec son texte et « non mesurée » au lieu d'un zéro ; **aucun repli** : avec la lecture officielle en échec et des lignes `products` présentes, le Brief ne montre aucun taux (épreuve et mutant « repli rétabli » rouge) ; plus aucun appel du Brief à `margeDirectrice` pour la marge de la station ; seule `resultats_lire_courant` est appelée (garde des lectures seules) ; cible neutre sans `tarif_seuils` valide, inchangée.
 - La recette de l'interface reste celle de Guardian : une CI verte ne la valide pas.
 
 ## 15. Découpage en lots courts (une PR brouillon chacun)
 
+- Lot A0, marge du Brief sur le résultat officiel (ajouté le 04/12/2026, décision 14) : la carte Marge et l'indicateur §11.4 lisent `resultats_lire_courant` moteur `produits`, dimension `@station` (mois civil, partiel avec jours couverts, produits d'appel inclus, règle A1 de Tempo, `carteBoutiqueOfficielle`) ; le calcul du Brief sur `products` est retiré pour la marge (§18.2, points 2 et 3), sans repli. Reste en place : l'objectif (`tarif_seuils`), les écarts Marge+ (`detecterEcartsMarge`) et les recommandations sur `sansAppel`. Le point d'insertion et le périmètre exact dépendent des questions 13 et 14 du §13. Une PR brouillon séparée, sans migration. Épreuves : voir §14, « Lot A0 ».
 - Lot A, calculs : Indice à 4 secteurs, bandeau recentré, Maîtrise Marge en euros, Opérations en écarts absolus, fuseau de la station, Équipe retirée du moteur, objectif de marge lu dans `tarif_seuils`, classement stable. Épreuves de valeurs et de fuseau.
 - Lot B, en-tête et disposition : fiabilité des données, bloc État global, trois indicateurs, grille, priorités, accès au rapport A4, Jour et Nuit, 375 et 1280.
 - Lot C, courbe sur 40 jours : chargement des séries quotidiennes, rendu, états vides, tableau de valeurs.
 - Lot D, signaux de risque : règle de fermeture et affichage.
 - Lot E, objectifs et potentiel (présenté séparément, §16) : écran de saisie des objectifs, bloc « Objectifs et potentiel » du Brief, objectif servi sur chaque priorité. Il commence après la revue de la fiche et le GO du gérant sur le modèle ; la table n'est créée qu'après un GO explicite sur la migration.
 
-Ordre : A, puis B, puis C et D indépendants ; E après B et après le GO sur le modèle. Rien en Production sans GO. Aucune fusion sans GO écrit du gérant. Le déploiement de #391 est fait ; la disposition bureau est ce lot B, ouvert sur instruction du gérant seulement.
+Ordre : A0, puis A, puis B, puis C et D indépendants ; E après B et après le GO sur le modèle. Rien en Production sans GO. Aucune fusion sans GO écrit du gérant. Le déploiement de #391 est fait ; la disposition bureau est ce lot B, ouvert sur instruction du gérant seulement.
 
 ## 16. Objectifs et potentiel (lot E)
 
@@ -356,8 +368,9 @@ Principe : le Brief consomme des résultats officiels, il ne crée jamais un sec
 |---|---|---|---|---|---|---|---|
 | Volumes carburant | moteur carburant | litres par relevé | site de l'utilisateur | 7 jours contre 7 précédents (proposé) | jour de données | chargeur du Brief (`chargerCarburantsBriefAvecFallback`) puis `construireSecteurCarburants` | pages Carburant, Conseiller (à confirmer) |
 | Suivi d'activité boutique (décidé 26/11) | caisse | euros par quart | site | jour (ventes quotidiennes) | jour de données | `audits_caisse.vente_boutique` | Commerce, caisse (à confirmer) |
-| Analyse produits et rentabilité boutique | `products` (périodes importées) | euros de CA et de marge | site | période importée | date de l'import | `construireSecteurCommerce` (périodes importées) | Commerce, Marge (à confirmer) |
-| Marge (taux et écarts) | `nexus-marge.js` | taux en %, écarts en euros | site | période importée | date de l'import | `detecterEcartsMarge`, `construireSecteurMarge`, `construireSyntheseFreinMarge` | Marge+, Scanner tarifaire, Politique tarifaire |
+| Analyse produits et rentabilité boutique (mise à jour 04/12/2026) | moteur de résultats officiels `produits` (S1, S2, S2.1, S2-BOUTIQUE) | euros de CA et de marge, taux, jours couverts | site, dimension `@station` | mois civil, partiel avec jours couverts ; produits d'appel inclus | `publie_le` du lot publié | `resultats_lire_courant` moteur `produits` ; lecture partagée `carteBoutiqueOfficielle` (`nexus-tempo.js:1578`) | Tempo v2 (carte Boutique, en Production) ; Brief au lot A0. Le détail par produit reste sur `products` (périodes importées) : Produits, Marge+, recommandations du Conseiller |
+| Marge : taux de la station (mise à jour 04/12/2026) | idem : résultat officiel `@station` | taux en %, marge en euros | site | mois civil mesuré le plus récent (règle A1) | `publie_le` | idem ; remplace `NexusIndice.calculerFacteurs` pour le Brief (§18.2) | Tempo v2 ; Brief au lot A0 |
+| Marge : écarts d'articles | `nexus-marge.js` | écarts en euros | site | période importée | date de l'import | `detecterEcartsMarge` (`nexus-brief-donnees.js:72`, `chargerMargePlus`), `construireSyntheseFreinMarge` | Marge+, Scanner tarifaire, Politique tarifaire (inchangé) |
 | Cible de marge | `tarif_seuils` | taux en % | site | versions | date de saisie | `v_tarif_seuils_actifs`, `nexus-politique-tarifaire.js` | Produits, Politique tarifaire |
 | FDJ | moteur FDJ | euros | site | fenêtre de 7 jours | jour de données | `construireSecteurFdj` | écran FDJ (à confirmer) |
 | Opérations | `nexus-conseiller-donnees.js` (le Brief n'en garde que des alias) | euros d'écarts, nombre d'alertes | site | moyenne sur tout l'historique exploitable (pas le jour du dernier contrôle) | date du dernier contrôle pris en compte | `calculerStatutOperations`, `chargerConstatTempo` | caisse, inventaire (à confirmer) |
@@ -374,19 +387,27 @@ Décision du gérant (26/11) : le suivi d'activité Commerce repose sur les vent
 Écart de périmètre, vérifié en lecture seule par Guardian et filtré par station : `vente_boutique` couvre le même périmètre que le chiffre d'affaires total des périodes importées, tabac et produits d'appel compris. Sur 4 périodes complètes, les deux totaux diffèrent de moins de 3 %. Aucun chiffre réel n'est repris ici.
 
 Ce qui ne se recoupe pas, à documenter à l'écran et non à masquer :
-- le Brief actuel retire les produits d'appel des périodes importées (`estProduitAppel`) pour calculer la marge : le chiffre d'analyse a donc un périmètre inférieur à `vente_boutique` ; chaque chiffre porte son périmètre étiqueté ;
+- (corrigé le 04/12/2026) l'ancienne puce disait que le Brief retire les produits d'appel pour calculer la marge. Ce n'est plus le cas depuis MP-C2 : `chargerProduitsLignes` (`nexus-conseiller-donnees.js:93`, commentaire lignes 91-92) renvoie `toutes` (marge de la station, produits d'appel compris) et `sansAppel` (recommandations du Conseiller seulement). Le résultat officiel `@station` inclut aussi les produits d'appel : la marge du Brief et la marge officielle ont le même périmètre commercial, et ce qui change au lot A0 est la période (mois civil au lieu de la période importée la plus récente) et la couverture affichée ; chaque chiffre porte son périmètre étiqueté ;
 - les périodes importées sont décalées de plusieurs semaines ; `vente_boutique` est quotidien : on ne compare un jour qu'à un jour, jamais une semaine de caisse à une période importée non alignée ;
 - écarts résiduels (moins de 3 % sur 4 périodes) non expliqués : timing de saisie des quarts, retours, produits hors catégorie. Cause non établie ; une quatrième lecture des écarts par période reste à produire au lot de calcul. Aucune réconciliation n'est promise.
 
 ### 18.2 Endroits où le Brief recalcule aujourd'hui ce qui existe ailleurs
 
-À signaler et à supprimer ou à brancher sur le résultat officiel avant le lot A :
-1. Commerce : le Brief retire lui-même les produits d'appel des périodes importées (`estProduitAppel` via `nexus-brief-donnees.js`) pour son chiffre d'activité alors que `vente_boutique` existe et fait désormais autorité pour le suivi (§18.1).
-2. Marge : `construireSecteurMarge` et `construireSyntheseFreinMarge` consomment `detecterEcartsMarge` ; le Scanner tarifaire calcule des écarts proches (§19.2). Risque de deux moteurs sur le même article.
-3. Opérations : `calculerStatutOperations` (moyenne d'écarts absolus sur tout l'historique exploitable) et `chargerConstatTempo` vivent dans `nexus-conseiller-donnees.js`, le Brief n'en garde que des alias ; l'écart de caisse existe aussi côté caisse (à confirmer).
-4. Fuseau : le chargeur carburant du Brief prend l'UTC alors que les autres écrans prennent le fuseau de la station.
-5. Note globale : l'Indice et son libellé sont recalculés par le Brief à partir des secteurs (`construireVerdictDirection`, seuils 60 / 45 proposés au §11.1) ; la décision du 26/11 retire la note globale du premier niveau (§17.2), la Boussole en garde sa propre lecture.
-6. Potentiel : le §16 additionne des gains lus dans Marge+ et dans le Conseiller ; une même perte peut y figurer deux fois (voir §19.2).
+À signaler et à supprimer ou à brancher sur le résultat officiel avant le lot A. Mise à jour du 04/12/2026 : les points 1 et 2 sont remplacés par l'inventaire de la marge de la station (lecture du code à `06c9960f`) ; les points d'origine 3 à 6 (Opérations, fuseau, note globale, potentiel) sont conservés plus bas sous les repères O3 à O6, sans changement de texte.
+
+Marge de la station : où le Brief la recalcule encore (fichier:ligne) :
+1. `estProduitAppel` : `nexus-brief-donnees.js:54` (alias) vers `nexus-conseiller-donnees.js:197` (`NexusMarge.familleMarge(...).exclue`). **Ne recalcule plus la marge** depuis MP-C2 : il sert à séparer `sansAppel` (`NEXUS-Brief-v1.html:621`, `rowsBrut`, recommandations et candidats produits). Rien à retirer pour la marge ; la puce correspondante du §18.1 est corrigée.
+2. Taux de marge de la station : `NEXUS-Brief-v1.html:615` charge toutes les lignes `products` (`chargerProductsLignes`, `nexus-brief-donnees.js:65`), `:631` choisit la période importée la plus récente (`NexusPeriodes.analyserPeriodes`, appariement « dernières »), `:635` appelle `NexusIndice.calculerFacteurs(lignesProduits.toutes, …)` ; `nexus-indice.js:57` appelle `NexusProduitsMesure.margeDirectrice` (`nexus-produits-mesure.js:449`) et `nexus-indice.js:64` pose `margeReelle`. **Recalcul à retirer au lot A0.** La règle de mesure est la même que celle du résultat officiel (parité éprouvée par `test_produits_s2_boutique_parite_20261203.js`) ; ce qui diffère est la période et la couverture affichée.
+3. `construireSecteurMarge` : `nexus-secteurs-moteur.js:349`. Il ne calcule pas le taux : il lit `facteurs.margeReelle` (`:351`) et la cible (`:356`), puis mélange la Performance sur 100 et les écarts Marge+ (`margePlusResultat.nbEcarts`). **À brancher sur le résultat officiel** par l'entrée `facteurs` (§13, question 13) ; la note et le statut « taux contre cible » (§21.bis) sont une autre question (§13, question 14).
+4. `construireSecteurCommerce` : `nexus-secteurs-moteur.js:251`. Il lit `facteurs.evolutionReelle` (`:253`), c'est-à-dire l'évolution du **CA** entre deux périodes importées (`nexus-indice.js:70`, `ca_commercial` de `margeDirectrice`) : ce n'est pas la marge. Le suivi d'activité Commerce est décidé sur `audits_caisse.vente_boutique` (§18.1) : **hors lot A0**. Conséquence de conception : A0 ne doit pas retirer `evolutionReelle` de `facteurs` tant que Commerce n'est pas migré.
+5. `construireSyntheseFreinMarge` : `nexus-secteurs-moteur.js:303`. Texte sur les écarts Marge+ et les signaux de risque, aucun taux : inchangé.
+6. Autres lecteurs de `facteurs.margeReelle`, hors Brief : `NEXUS-App-v1.html:1871-1877` (Accueil) et `nexus-boussole-moteur.js:45` et `:74` (`scoreDepuisMarge`), `nexus-indice.js:83` (`calculerScore`). Ils gardent le calcul sur `products` tant qu'ils ne sont pas migrés (§13, question 13).
+
+Points d'origine conservés :
+O3. Opérations : `calculerStatutOperations` (moyenne d'écarts absolus sur tout l'historique exploitable) et `chargerConstatTempo` vivent dans `nexus-conseiller-donnees.js`, le Brief n'en garde que des alias ; l'écart de caisse existe aussi côté caisse (à confirmer).
+O4. Fuseau : le chargeur carburant du Brief prend l'UTC alors que les autres écrans prennent le fuseau de la station.
+O5. Note globale : l'Indice et son libellé sont recalculés par le Brief à partir des secteurs (`construireVerdictDirection`, seuils 60 / 45 proposés au §11.1) ; la décision du 26/11 retire la note globale du premier niveau (§17.2), la Boussole en garde sa propre lecture.
+O6. Potentiel : le §16 additionne des gains lus dans Marge+ et dans le Conseiller ; une même perte peut y figurer deux fois (voir §19.2).
 
 ### 18.3 Graphique des trois moteurs (décision du 26/11, compléments du gérant)
 
@@ -484,6 +505,16 @@ Le visa porte sur la maquette seule. Il ne vaut ni GO de code, ni de migration, 
 | Étape suivante | **Audit des moteurs** (`docs/audit/audit-moteurs-nexus.md`), avant la version mobile et avant tout code. |
 
 Ces lignes complètent le tableau ci-dessus sans le réécrire : les propositions antérieures (§16.b, §19.2) restent lisibles comme historique.
+
+### 21.ter Décision du gérant du 03/12 et mise à jour du 04/12/2026
+
+| Sujet | Décision ou état |
+|---|---|
+| Chantier suivant | **Brief v4, en commençant par la marge** (gérant, 03/12 20:26, Guardian 7396797168). |
+| Source de la marge | **Résultat officiel `@station`** (S2-BOUTIQUE), mois civil, partiel avec jours couverts, produits d'appel inclus, sans repli (§11.4, §18, lot A0). |
+| À arbitrer | Questions 13, 14 et 15 du §13 (point de branchement, partage avec les lots A et B, série marge du graphique). |
+
+Cette mise à jour ne vaut ni GO de code ni de migration : le lot A0 se code seul, en PR brouillon séparée, après relecture de Guardian.
 
 Aucun code, aucune migration, rien en Production avant le GO du gérant.
 
