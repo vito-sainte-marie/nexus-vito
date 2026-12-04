@@ -160,6 +160,39 @@
   .lecture-badge .nbe-badge, .lecture-badge .nbe-qualif{height:auto; min-height:30px; max-width:100%; padding-top:6px; padding-bottom:6px; white-space:normal; line-height:1.3; overflow:visible; text-overflow:clip;}
   .lecture-texte{margin-top:10px; font-size:13px; line-height:1.55; color:var(--text);}
   .brief-lectures-note{margin:10px 20px 0;}
+  /* Évolution (lot C, § 11.7 et § 18.3) : trois petits graphiques sur 40 jours puis la direction sur 6 mois. Jetons de la page seulement. */
+  .evo-grille{display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:12px;}
+  .evo-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; min-width:0;}
+  .evo-carte-mois{margin-top:12px;}
+  .evo-titre{font-size:14px; font-weight:600; line-height:1.3;}
+  .evo-sous-titre, .evo-note{font-size:12px; line-height:1.5; color:var(--text-mid);}
+  .evo-echelle{display:flex; justify-content:space-between; gap:8px; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .evo-svg{width:100%; height:110px; display:block; overflow:visible;}
+  .evo-svg-mois{height:150px;}
+  .evo-axe{stroke:var(--hairline); stroke-width:1;}
+  .evo-axe-100{stroke:var(--text-dim); stroke-dasharray:3 3;}
+  .evo-trait{fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke;}
+  .evo-point{stroke:none;}
+  .evo-piste .evo-trait{stroke:var(--cyan);} .evo-piste .evo-point, rect.evo-piste{fill:var(--cyan);}
+  .evo-boutique .evo-trait{stroke:var(--gold);} .evo-boutique .evo-point{fill:var(--gold);}
+  .evo-fdj .evo-trait{stroke:var(--green);} .evo-fdj .evo-point, rect.evo-fdj{fill:var(--green);}
+  rect.evo-marge{fill:var(--amber);}
+  .evo-partiel{opacity:0.55;}
+  .evo-dates{display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .evo-legendes{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--text-mid);}
+  .evo-legende{display:inline-flex; align-items:center; gap:6px;}
+  .evo-puce{width:10px; height:10px; border-radius:3px; display:inline-block; background:var(--text-dim);}
+  .evo-legende.evo-piste .evo-puce{background:var(--cyan);} .evo-legende.evo-fdj .evo-puce{background:var(--green);} .evo-legende.evo-marge .evo-puce{background:var(--amber);}
+  .evo-vide{font-size:13px; color:var(--text-mid); line-height:1.5;}
+  .evo-tableau summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:12px; color:var(--text-mid);}
+  .evo-tableau summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  /* Le tableau défile dans sa carte : sa largeur propre ne doit jamais élargir la page (contain:inline-size annule sa largeur intrinsèque). */
+  .evo-defile{overflow-x:auto; contain:inline-size; max-width:100%;}
+  .evo-tableau{min-width:0; max-width:100%;}
+  .evo-tableau table{border-collapse:collapse; width:100%; font-size:12px;}
+  .evo-tableau th, .evo-tableau td{padding:5px 8px; text-align:left; border-top:1px solid var(--hairline); font-variant-numeric:tabular-nums;}
+  .evo-tableau thead th{font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-dim); border-top:0;}
+  .evo-unite{color:var(--text-dim); font-weight:400;}
   .secteurs-grille{display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:12px;}
   .secteur-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px;}
   .secteur-grise{opacity:0.85; border-style:dashed;}
@@ -383,12 +416,12 @@
 <script defer src="nexus-politique-tarifaire-registres.js?v=20261127-1400"></script>
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
-<script defer src="nexus-marge-officielle.js?v=20261204a0"></script>
+<script defer src="nexus-marge-officielle.js?v=20261204lc"></script>
 <script defer src="nexus-indice.js?v=20261204lb"></script>
 <script defer src="nexus-marge.js?v=20260904-0104"></script>
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
-<script defer src="nexus-tempo.js?v=20261204a0"></script>
+<script defer src="nexus-tempo.js?v=20261204lc"></script>
 <script defer src="nexus-stock.js?v=20260904-0104"></script>
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-mesure.js?v=20260904-0104"></script>
@@ -416,6 +449,7 @@
 <script defer src="nexus-risques-donnees.js?v=20261129-1830"></script>
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-brief-donnees.js?v=20261128mpc2"></script>
+<script defer src="nexus-brief-evolution.js?v=20261204lc"></script>
 <script defer src="nexus-skeleton.js?v=20261130-0300"></script>
 <script defer src="nexus-reveal.js?v=20261130-0300"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
@@ -1296,6 +1330,31 @@
       </section>`;
   }
 
+  // Évolution (lot C, § 11.7 et § 18.3) : lue après le premier rendu, jamais bloquante. Une lecture en échec dit « non mesuré », jamais zéro.
+  let EVOLUTION_HTML = null, EVOLUTION_LANCEE = false;
+  function renderEvolution() {
+    return `<section class="section" id="evolutionBrief" aria-labelledby="evolution-titre">
+        <h2 class="section-title" id="evolution-titre"><span>Évolution</span></h2>
+        <div id="evolutionCorps">${EVOLUTION_HTML || '<p class="evo-vide">Lecture de l\'évolution en cours…</p>'}</div>
+      </section>`;
+  }
+  async function chargerEvolution() {
+    if (EVOLUTION_LANCEE) return;
+    EVOLUTION_LANCEE = true;
+    let html;
+    try {
+      const d = await NexusBriefEvolution.charger(nexusClient, SITE_ACTUEL, FUSEAU_STATION, NexusTempo, NexusMargeOfficielle);
+      if (d.indetermine) html = '<p class="evo-vide">Le fuseau horaire de la station est indéterminé : les courbes ne peuvent pas être datées.</p>';
+      else {
+        const echecs = [d.erreurs.audits ? 'carburant et boutique' : '', d.erreurs.fdj ? 'FDJ' : '', d.erreurs.marge ? 'marge' : ''].filter(Boolean);
+        html = NexusBriefEvolution.rendre(d, d.exclu, NexusTempo) + (echecs.length ? `<p class="evo-note">Lecture impossible pour : ${echecs.join(', ')}. Ces séries sont non mesurées, jamais comptées à zéro.</p>` : '');
+      }
+    } catch (e) { html = '<p class="evo-vide">Évolution non mesurée : la lecture a échoué.</p>'; }
+    EVOLUTION_HTML = html;
+    const el = document.getElementById('evolutionCorps');
+    if (el) el.innerHTML = html;
+  }
+
   // Bloc C — "Ce qui a changé" (audit, section 4) : 3 évolutions maximum,
   // déjà sélectionnées par NexusSecteursMoteur.construireCeQuiAChange à
   // partir des secteurs. Rien à afficher si aucun secteur n'a bougé de plus
@@ -1760,6 +1819,7 @@
       ${renderSondeAlertes()}
       ${renderHeroEtSynthese(BRIEF)}
       ${renderBoussole(BRIEF)}
+      ${renderEvolution()}
       ${renderCeQuiAChange(BRIEF)}
       ${renderForces(BRIEF)}
       ${renderFreins(BRIEF)}
@@ -1778,6 +1838,7 @@
     const footerEl = document.getElementById('briefFooter');
     if (footerEl && BRIEF && BRIEF.footerTexte) footerEl.textContent = BRIEF.footerTexte;
     document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
+    chargerEvolution();
 
     root.querySelectorAll('.decision-valider').forEach(btn => {
       btn.addEventListener('click', async (e) => {

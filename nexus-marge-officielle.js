@@ -68,9 +68,36 @@
   }
 
 
+  // Série mensuelle (Brief v4, lot C, § 18.3, décision Q15 du 04/12) : UNE lecture par mois civil, interprétée par la même
+  // fonction que la carte Marge (carteBoutiqueOfficielle sur un seul mois). Aucun second calcul de marge, aucune interpolation :
+  // un mois sans résultat officiel mesuré reste « non mesuré ». Rend du plus ancien au plus récent.
+  // reponses : mêmes éléments que carteBoutiqueOfficielle ({ mois, data, error }).
+  function serieMensuelle(reponses) {
+    return (Array.isArray(reponses) ? reponses : []).filter(Boolean).map(r => {
+      const c = carteBoutiqueOfficielle([r]);
+      if (c.etat === 'ok') return { mois: r.mois, etat: c.couvertureIncomplete || c.lignesSansMarge > 0 ? 'partiel' : 'mesure', taux: c.taux, joursCouverts: c.joursCouverts, joursDuMois: c.joursDuMois, lignesSansMarge: c.lignesSansMarge };
+      return { mois: r.mois, etat: c.etat === 'refuse' ? 'refuse' : c.etat === 'indisponible' ? 'indisponible' : 'non_mesure', taux: null, joursCouverts: null, joursDuMois: null, lignesSansMarge: 0 };
+    }).sort((x, y) => (x.mois < y.mois ? -1 : 1));
+  }
+
+  // Lit les `nbMois` derniers mois civils (le mois de `fin` compris), un appel par mois, et rend la série. Jamais d'exception.
+  async function chargerSerie(client, options) {
+    const nb = (options && options.nbMois) || 6;
+    const fin = (options && options.fin) || jourStation(options && options.fuseau);
+    if (!client) return [];
+    const reponses = await Promise.all(moisRecents(fin, nb).map(m => lireMois(client, m)));
+    return serieMensuelle(reponses);
+  }
+
   function jourStation(fuseau) {
     try { return new Date().toLocaleDateString('en-CA', fuseau ? { timeZone: fuseau } : { timeZone: 'UTC' }); }
     catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+
+  // Seule lecture réseau du module : un mois civil, moteur « produits ». Une panne devient une erreur portée par la réponse, jamais une exception.
+  function lireMois(client, m) {
+    return Promise.resolve().then(() => client.rpc('resultats_lire_courant', { p_moteur: 'produits', p_periode: m }))
+      .then(r => ({ mois: m, data: r.data, error: r.error }), e => ({ mois: m, data: null, error: { message: String(e && e.message || e) } }));
   }
 
   // Lit les trois derniers mois civils (le plus récent d'abord) et rend la carte officielle de NexusTempo.
@@ -79,8 +106,7 @@
     if (!client) return { etat: 'indisponible' };
     const fin = (options && options.fin) || jourStation(options && options.fuseau);
     try {
-      const reponses = await Promise.all(moisRecents(fin, NB_MOIS).map(m => Promise.resolve().then(() => client.rpc('resultats_lire_courant', { p_moteur: 'produits', p_periode: m }))
-        .then(r => ({ mois: m, data: r.data, error: r.error }), e => ({ mois: m, data: null, error: { message: String(e && e.message || e) } }))));
+      const reponses = await Promise.all(moisRecents(fin, NB_MOIS).map(m => lireMois(client, m)));
       return carteBoutiqueOfficielle(reponses);
     } catch (e) { return { etat: 'indisponible' }; }
   }
@@ -117,5 +143,5 @@
     return mois + (carte.lignesSansMarge > 0 ? ', partiel : lignes sans marge' : '');
   }
 
-  global.NexusMargeOfficielle = { moisRecents, carteBoutiqueOfficielle, charger, taux, phraseEtat, phrasePeriode, libelleMois };
+  global.NexusMargeOfficielle = { moisRecents, carteBoutiqueOfficielle, serieMensuelle, chargerSerie, charger, taux, phraseEtat, phrasePeriode, libelleMois };
 })(typeof window !== 'undefined' ? window : globalThis);
