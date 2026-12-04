@@ -191,7 +191,7 @@ Les bornes sont une proposition, à ajuster par le gérant avec les vrais ordres
 1. [tranchée le 26/11, décision 10, §19.2] Échelle de Maîtrise Marge du §12 : bornes à valider. Pas d'échelle arbitraire ; quatre lectures.
 2. [sans objet : note globale retirée, décision 7, §17.2] Seuils du bandeau recentré (proposition : vert à partir de 60, ambre de 45 à 59, rouge seulement pour « À corriger »).
 3. [tranchée le 26/11, décision 13, §18.3] Courbe : petits graphiques séparés (recommandé) ou indice base 100 ? Un seul graphique en indice base 100, trois séries, en plus des courbes sur 40 jours. Voir la question 15 sur la série marge.
-4. [partiellement tranchée : principe en décision 11, §20 ; règle exacte encore à valider, §21 « Fermeture des risques »] Règle de fermeture des signaux : voir §20 et le dossier d'arbitrage §21.
+4. [tranchée le 04/12, 10:50, gérant, lot D : deux mesures consécutives sous le seuil, de dates distinctes, pour passer à « résolu » ; délais « sans mesure récente » par type de risque à publier avant le code (§20)] Règle de fermeture des signaux : voir §20 et le dossier d'arbitrage §21.
 5. [à reposer pour la marge depuis le 04/12] Seuil de rappel d'import : 15 jours pour Commerce et Marge ? La marge se lit maintenant sur un mois civil qui dit sa couverture (§11.4) ; reste ouverte pour Commerce et pour l'analyse détaillée des produits, qui lisent encore les périodes importées.
 6. [partiellement tranchée le 26/11, §21.bis : « l'objectif annuel d'abord »] Objectifs (§16) : durées des horizons proposées (court = mois civil, moyen = trimestre civil, long = année civile) : à valider pour le mois et le trimestre.
 7. [partiellement tranchée le 26/11 : « le gérant fixe l'année »] Objectifs : qui saisit ? Proposition : le gérant, ou le gérant de station, depuis un écran « Objectifs de la station » ; le Brief reste en lecture. Reste ouvert : le gérant de station, l'écran.
@@ -201,10 +201,10 @@ Les bornes sont une proposition, à ajuster par le gérant avec les vrais ordres
 11. [tranchée le 26/11, décision 9, §18.1] Commerce : source de la Performance. Le suivi d'activité repose sur `audits_caisse.vente_boutique` ; les périodes importées servent à l'analyse détaillée des produits et de la rentabilité.
 12. [sans objet : plus de note globale ni de pondération, §21 « Note globale »] Poids des secteurs dans l'Indice : moyenne simple (proposition) ou pondération par secteur ?
 
-Questions encore ouvertes (04/12/2026) : 4 (règle exacte, lot D), 5 (inchangée), 6, 7, 10 (lot E) et 15 (lot C). Les questions 13 et 14 sont closes.
+Questions encore ouvertes (04/12/2026) : 5 (inchangée), 6, 7, 10 (lot E). La question 4 est tranchée dans son principe (règle du §20, deux mesures consécutives) ; il reste le tableau des délais « sans mesure récente » à publier avant le code du lot D. La question 15 est tranchée. Les questions 13 et 14 sont closes.
 13. [close le 04/12 : branchement fait dans le lot A0, #486] Où brancher le résultat officiel ? Proposition : dans le Brief seul, en remplaçant `facteurs.margeReelle` après l'appel de `calculerFacteurs`, sans modifier `nexus-indice.js`. Raison : `calculerFacteurs` est aussi lu par l'Accueil (`NEXUS-App-v1.html:1871-1877`) et par `nexus-boussole-moteur.js:45`, qui garderaient alors le calcul sur `products` : deux voix pour la marge de la station, tant que ces pages ne sont pas migrées. À arbitrer : accepter ce décalage temporaire, ou inclure l'Accueil dans le lot A0.
 14. [tranchée le 04/12, gérant, 06:59 : « taux contre cible » dans le lot A, §21.ter] Statut de la carte Marge. §21.bis a décidé « taux contre cible » (« Sous la cible », « Cible atteinte », aucun statut sans cible validée). `construireSecteurMarge` (`nexus-secteurs-moteur.js:349`) note encore la Performance de la Marge sur 100 et mêle les écarts Marge+ à la Maîtrise. Le lot A0 change la **source** du taux ; la carte à statut « taux contre cible » et le retrait de la note relèvent des lots A et B. Confirmer ce partage.
-15. [reportée au lot C le 04/12] Série marge du graphique (§18.3) : le texte prévoit une fonction à créer chez Tempo (`resumerMargeParPeriode`, pas = périodes importées). Les résultats officiels existent maintenant par mois civil et par station : la série pourrait les lire à la place. À reposer avant le lot C ; aucun code ici.
+15. [tranchée le 04/12, 10:50, gérant, lot C] Série marge du graphique (§18.3) : elle lit les résultats officiels mensuels (`resultats_lire_courant('produits', 'AAAA-MM')`, dimension `@station`, un appel par mois), même voix que la carte Marge. `resumerMargeParPeriode` n'est pas créée. Pas de temps : le mois civil ; profondeur 6 mois ; indice base 100 sur le premier mois disponible de chaque série. Voir §18.3 et §21.ter.
 
 ## 14. Épreuves prévues
 
@@ -410,6 +410,15 @@ O6. Potentiel : le §16 additionne des gains lus dans Marge+ et dans le Conseill
 
 ### 18.3 Graphique des trois moteurs (décision du 26/11, compléments du gérant)
 
+**Mise à jour du 04/12/2026 (Q15, gérant 10:50, lot C).** Les paragraphes « Fonction nouvelle » et « Pas de temps commun » ci-dessous sont remplacés par ceci, le reste restant lisible comme historique :
+- **Source de la marge** : les résultats officiels mensuels, `resultats_lire_courant('produits', 'AAAA-MM')`, dimension `@station`, un appel par mois, interprété par la même fonction que la carte Marge. `resumerMargeParPeriode` n'est pas créée : aucun second calcul de marge.
+- **Pas de temps** : le mois civil. Litres piste et CA FDJ suivent les fonctions de Tempo Mois (`joursLitresCompletsPiste`, `joursCaFdjComplets`, `resumerParJour`, jours de la station, jour en cours exclu) ; seule la fenêtre change.
+- **Profondeur** : 6 mois. Indice base 100 sur le premier mois disponible de chaque série, dit dans la légende.
+- **Mois partiel** : « partiel, N jours sur M ». **Mois sans résultat officiel** : barre absente, « non mesuré » au tableau, aucune interpolation. Un mois à moins de 4 jours complets (règle de Tempo) est « insuffisant ».
+- **Tableau** sous le graphique : valeur réelle et unité (taux de marge, L/jour, €/jour), plus le nombre de jours.
+- **§11.7 inchangé** : trois petits graphiques sur 40 jours (volumes carburant, ventes boutique `audits_caisse.vente_boutique`, CA FDJ), trous visibles, aucune marge dedans, axes de dates et d'échelle, tableau à la demande.
+- Réalisé dans le lot C (PR brouillon `claude/brief-v4-lot-c`).
+
 Un seul graphique, trois séries, pour lire la direction de la station dans le temps : litres piste, CA FDJ, marge des produits boutique. Pas de CA boutique. Il s'ajoute aux trois courbes quotidiennes sur 40 jours (§11.7).
 
 **Autorité : un seul calcul, une seule voix.** Vérifié sur `origin/production` : `NEXUS-Tempo-v2-Mois.html` affiche déjà, mois par mois, la moyenne par jour complet des litres piste et du CA FDJ (`joursLitresCompletsPiste`, `joursCaFdjComplets`, `resumerParJour` de `nexus-tempo.js`, jours de la station, jour en cours exclu). Le Brief consomme ces fonctions et n'écrit aucun second calcul. Pour la boutique, Tempo Mois ne donne pas de marge mois par mois : `resumerMargeImport` ne résume que la période la plus récente. La marge par période est la seule série à construire.
@@ -487,9 +496,9 @@ Un sujet par bloc. Rien n'est écrit comme validé. Le gérant choisit.
 | Note globale | décidé : trois lectures séparées, nom Boussole conservé, ni note ni tendance globale (§17.2) | plus de seuil ni de pondération à arbitrer ; libellés des lectures à valider |
 | Couvertures | décidé : option B, non applicable distinct d'indisponible (§17.1) | notes de couvertures différentes non strictement comparables, couverture toujours affichée |
 | Autorité Commerce | décidé : `audits_caisse.vente_boutique` pour le suivi, périodes importées pour l'analyse (§18.1) | deux périmètres étiquetés, écarts résiduels documentés |
-| Graphique des trois moteurs | autorité Tempo pour litres et FDJ ; `resumerMargeParPeriode` à créer dans `nexus-tempo.js` ; pas = périodes importées ; profondeur 6 (§18.3) | recommandation B, le gérant tranche pas et profondeur |
+| Graphique des trois moteurs | **tranché le 04/12 (Q15)** : autorité Tempo pour litres et FDJ ; marge lue sur les résultats officiels mensuels, sans `resumerMargeParPeriode` ; pas = mois civil ; profondeur 6 (§18.3) | un seul calcul de marge ; mois partiel et mois sans résultat dits en clair |
 | Schéma des objectifs | trois horizons, saisie annuelle de référence à l'étude (§16.b) ; `station_objectifs` ou autre | aucune migration avant validation du modèle final |
-| Fermeture des risques | règle du §20 ; règle plus simple ; règle plus stricte | selon le nombre de mesures de confirmation et le délai « sans mesure récente » |
+| Fermeture des risques | **tranché le 04/12 (Q4)** : règle du §20, deux mesures consécutives sous le seuil, de dates distinctes ; quatre états ; traces ajoutées, jamais modifiées | délais « sans mesure récente » par type de risque à publier avant le code du lot D ; migration éventuelle sur Test seulement |
 
 
 ### 21.bis Décisions du gérant du 26/11 (après visa de la maquette bureau)
@@ -514,6 +523,7 @@ Ces lignes complètent le tableau ci-dessus sans le réécrire : les proposition
 | Lots A et B | **GO du gérant le 04/12 à 06:59 : aller au bout des lots A et B dans la journée**, chacun en PR brouillon vers `production` ; ce GO ne vaut ni fusion, ni migration, ni écriture en Production (Guardian 7409514310). |
 | Simulations §17.4 | **Décision du gérant le 04/12 à 07:10 : oui.** Le passage aux trois lectures, sans note globale sur 100 au premier niveau, est la base du lot A. Ne vaut pas GO de fusion (Guardian 7409738466). Cinq retouches faites : anomalie en première ligne, Commerce « non mesurée », règle des seuils écrite, libellés sans « vs » ni tiret long, cible fictive 28 % et situation sans cible. |
 | Questions 13, 14, 15 | 13 close (#486) ; 14 tranchée : le lot A porte le statut « taux contre cible » ; 15 reportée au lot C. Question 5 inchangée : le comportement actuel du rappel d'import reste, signalé dans le compte rendu du lot A. |
+| Lots C et D | **GO du gérant le 04/12 à 10:49** : coder C, puis D, chacun en PR brouillon vers `production` ; ni fusion, ni migration, ni écriture en Production sans GO séparé (Guardian 7414951484). Décisions de 10:50 : Q15 (marge lue sur les résultats officiels mensuels) et Q4 (deux mesures consécutives). Le bloc « Lecture du directeur d'exploitation » reste hors de ce GO. |
 
 Cette mise à jour ne vaut ni GO de code ni de migration : le lot A0 se code seul, en PR brouillon séparée, après relecture de Guardian.
 
