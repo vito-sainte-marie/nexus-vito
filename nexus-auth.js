@@ -257,6 +257,7 @@ const NEXUS_PAGES_CONSULTATION = [
   'NEXUS-Centre-Intelligence-v1.html',
   'NEXUS-Radar-Manager-v1.html',
   'NEXUS-Capital-v1.html',
+  'NEXUS-Objectifs-Station-v1.html',
   'NEXUS-Rapport-v1.html',
   'NEXUS-Journal-v1.html',
   'NEXUS-Tracabilite-v1.html',

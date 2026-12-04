@@ -183,6 +183,13 @@
   .evo-legende{display:inline-flex; align-items:center; gap:6px;}
   .evo-puce{width:10px; height:10px; border-radius:3px; display:inline-block; background:var(--text-dim);}
   .evo-legende.evo-piste .evo-puce{background:var(--cyan);} .evo-legende.evo-fdj .evo-puce{background:var(--green);} .evo-legende.evo-marge .evo-puce{background:var(--amber);}
+  .obj-bloc{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px;}
+  .obj-sous{font-size:13px; font-weight:600; color:var(--text-mid); margin-top:4px;}
+  .obj-liste{list-style:none; display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5;}
+  .obj-chiffre{font-family:var(--mono); font-weight:600;}
+  .obj-prevision{display:block; font-size:12.5px; color:var(--text-mid);}
+  .obj-note,.obj-vide,.obj-potentiel{font-size:13px; line-height:1.5; color:var(--text-mid);}
+  .obj-potentiel .obj-chiffre{color:var(--text);}
   .evo-vide{font-size:13px; color:var(--text-mid); line-height:1.5;}
   .evo-tableau summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:12px; color:var(--text-mid);}
   .evo-tableau summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
@@ -405,12 +412,12 @@
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-station.js?v=20260904-0104"></script>
 <script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script defer src="nexus-auth.js?v=20261202-0900"></script>
+<script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
-<script defer src="nexus-icones.js?v=20261124-0001"></script>
-<script defer src="nexus-desktop.js?v=20261124-1500"></script>
+<script defer src="nexus-icones.js?v=20261204le"></script>
+<script defer src="nexus-desktop.js?v=20261204le"></script>
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-politique-tarifaire.js?v=20261128-2100"></script>
 <script defer src="nexus-politique-tarifaire-registres.js?v=20261127-1400"></script>
@@ -448,8 +455,11 @@
 <script defer src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script defer src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
-<script defer src="nexus-brief-donnees.js?v=20261128mpc2"></script>
+<script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
 <script defer src="nexus-brief-evolution.js?v=20261204le2"></script>
+<script defer src="nexus-objectifs-moteur.js?v=20261204le"></script>
+<script defer src="nexus-objectifs-ecran.js?v=20261204lf"></script>
+<script defer src="nexus-brief-objectifs.js?v=20261204lf"></script>
 <script defer src="nexus-skeleton.js?v=20261130-0300"></script>
 <script defer src="nexus-reveal.js?v=20261130-0300"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
@@ -580,6 +590,7 @@
   let SITE_SECTEURS_CONFIG = { type_commerce: null, secteurs: null };
   let STATION_CONFIG = { manager_prenom: '', manager_role: '', station_nom: 'Ma station', logo_url: '' };
   let BRIEF = null;
+  let MARGE_PLUS_BRIEF = null;
   // Poignée de l'écran de chargement dynamique (22/08/2026) — { tickSecteur,
   // demarrerSequenceFinale } une fois le site résolu, null avant (ou si
   // l'écran a déjà été remplacé). construireBrief() appelle tickSecteur()
@@ -796,6 +807,7 @@
       // seul dans le tri fusionné ci-dessous).
       NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION).then(onCarburantsResolue),
     ]);
+    MARGE_PLUS_BRIEF = margePlusResultat || null; // lu une seule fois ; le bloc « Objectifs et potentiel » le consomme, ne le recalcule pas
     // Fin de l'interrogation réelle des moteurs — bascule sur la séquence de
     // pacing pour la phase de synthèse elle-même (voir demarrerAnimationChargement).
     if (!JOURNAL_PROMISE) JOURNAL_PROMISE = lancerJournalDecisions(); // relance après échec : promesse neuve
@@ -1355,6 +1367,27 @@
     if (el) el.innerHTML = html;
   }
 
+  // Objectifs et potentiel (lot E) : lu après le premier rendu, jamais bloquant. Sans droit de lecture, la partie objectifs n'apparaît pas.
+  let OBJECTIFS_HTML = null, OBJECTIFS_LANCES = false;
+  function renderObjectifsPotentiel() {
+    return `<section class="section" id="objectifsBrief" aria-labelledby="objectifs-titre">
+        <h2 class="section-title" id="objectifs-titre"><span>Objectifs et potentiel</span></h2>
+        <div id="objectifsCorps">${OBJECTIFS_HTML || '<p class="obj-vide">Lecture des objectifs en cours…</p>'}</div>
+      </section>`;
+  }
+  async function chargerObjectifsPotentiel() {
+    if (OBJECTIFS_LANCES) return;
+    OBJECTIFS_LANCES = true;
+    let html;
+    try {
+      const d = await NexusBriefObjectifs.charger(nexusClient, SITE_ACTUEL, FUSEAU_STATION, NexusTempo);
+      html = d.indetermine ? '<p class="obj-vide">Le fuseau horaire de la station est indéterminé : les objectifs ne peuvent pas être datés.</p>' : NexusBriefObjectifs.rendre(d.vue, MARGE_PLUS_BRIEF);
+    } catch (e) { html = '<p class="obj-vide">Objectifs non mesurés : la lecture a échoué.</p>'; }
+    OBJECTIFS_HTML = html;
+    const el = document.getElementById('objectifsCorps');
+    if (el) el.innerHTML = html;
+  }
+
   // Bloc C — "Ce qui a changé" (audit, section 4) : 3 évolutions maximum,
   // déjà sélectionnées par NexusSecteursMoteur.construireCeQuiAChange à
   // partir des secteurs. Rien à afficher si aucun secteur n'a bougé de plus
@@ -1820,6 +1853,7 @@
       ${renderHeroEtSynthese(BRIEF)}
       ${renderBoussole(BRIEF)}
       ${renderEvolution()}
+      ${renderObjectifsPotentiel()}
       ${renderCeQuiAChange(BRIEF)}
       ${renderForces(BRIEF)}
       ${renderFreins(BRIEF)}
@@ -1839,6 +1873,7 @@
     if (footerEl && BRIEF && BRIEF.footerTexte) footerEl.textContent = BRIEF.footerTexte;
     document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
     chargerEvolution();
+    chargerObjectifsPotentiel();
 
     root.querySelectorAll('.decision-valider').forEach(btn => {
       btn.addEventListener('click', async (e) => {

@@ -65,6 +65,7 @@ const NEXUS_SIDEBAR_GROUPES = [
       { label: 'Cockpit', module: 'mod-cockpit', href: 'NEXUS-Cockpit-v2.html', icon: 'assets/icons/icon-home.png', desc: 'Votre plan d’action opérationnel du jour.' },
       { label: 'Journal', module: 'mod-journal', href: 'NEXUS-Journal-v1.html', icon: 'assets/icons/icon-journal-nexus.png', desc: 'Historique des faits, actions et événements NEXUS.' },
       { label: 'Capital NEXUS', module: 'mod-capital', href: 'NEXUS-Capital-v1.html', icon: 'assets/icons/icon-capital.png', desc: 'Valeur économique générée ou sécurisée par vos décisions.' },
+      { label: 'Objectifs de la station', module: 'mod-objectifs-station', href: 'NEXUS-Objectifs-Station-v1.html', icon: 'assets/icones/v2/mod-capital/mod-capital-24.png', desc: 'Objectifs de l\u2019année, situation à la date et reste à réaliser.' },
       { label: 'Scanner NEXUS', module: 'mod-scanner', href: 'NEXUS-Scanner-v1.html', icon: 'assets/icons/icon-scanner.png', desc: 'Détecte les anomalies, écarts et opportunités commerciales.' },
       { label: 'Radar du Manager', module: 'mod-radar', href: 'NEXUS-Radar-Manager-v1.html', icon: 'assets/icons/icon-radar.png', desc: 'Vue rapide des zones qui nécessitent votre attention.' },
     ],

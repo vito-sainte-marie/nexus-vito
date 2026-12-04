@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07131E">
+<title>Objectifs de la station · NEXUS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="nexus-theme.js"></script>
+<style>
+:root{
+  --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+  --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A; --t-red:#F0707A;
+  --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+}
+:root[data-theme="jour"]{
+  --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
+  --t-text:#0F172A; --t-mid:#475569; --t-cyan:#0B7285; --t-green:#047857; --t-amber:#B45309; --t-red:#B91C1C;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans); min-height:100vh;}
+body{display:flex; justify-content:center;}
+a{color:var(--t-cyan);}
+.app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
+.entete{padding:18px 0 10px;}
+.menu-lien{display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--t-cyan); text-decoration:none;}
+.eyebrow{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--t-cyan);}
+h1{font-size:24px; font-weight:600; margin-top:4px;}
+.sous{font-size:14px; color:var(--t-mid); margin-top:4px;}
+.ob-grille{display:grid; grid-template-columns:1fr; gap:14px; margin-top:14px;}
+@media (min-width:768px){.ob-grille{grid-template-columns:1fr 1fr;}}
+.ob-carte,.ob-bloc{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
+.ob-bloc{margin-top:14px;}
+.ob-carte header{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;}
+.ob-carte h3,.ob-bloc h3{font-size:15px; font-weight:600;}
+.ob-grand{font-family:var(--t-mono); font-size:28px; font-weight:600; line-height:1.2;}
+.ob-nul{color:var(--t-mid); font-size:18px;}
+.ob-lib,.ob-note,.ob-mention{font-size:12.5px; color:var(--t-mid); line-height:1.5;}
+.ob-note{margin-top:8px;}
+.ob-ligne{font-size:14px; margin-top:6px; line-height:1.5;}
+.ob-mono{font-family:var(--t-mono);}
+.ob-phrase{font-size:14.5px; font-weight:500; margin-top:8px; line-height:1.5;}
+.ob-details{margin-top:12px; border-top:1px solid var(--t-line); padding-top:10px;}
+.ob-details summary,.ob-bloc summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:13px; color:var(--t-cyan);}
+.ob-details h4{font-size:13px; margin-top:12px;}
+.ob-liste{margin:6px 0 0 18px; font-size:13.5px; line-height:1.6;}
+.ob-table{width:100%; border-collapse:collapse; margin-top:8px; font-size:13px;}
+.ob-table caption{text-align:left; font-size:12.5px; color:var(--t-mid); padding-bottom:4px;}
+.ob-table th,.ob-table td{border-bottom:1px solid var(--t-line); padding:6px 4px; text-align:left;}
+.ob-form{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; align-items:end;}
+.ob-form label{display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--t-mid);}
+.ob-form input,.ob-form select{font:inherit; min-height:44px; padding:8px 10px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-raised); color:var(--t-text);}
+.ob-btn{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer;}
+.ob-btn-sec{border-color:var(--t-line); color:var(--t-mid);}
+.ob-btn:focus-visible,.ob-form input:focus-visible,.ob-form select:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.ob-alerte,.ob-retour{margin-top:12px; font-size:13.5px; padding:10px 12px; border-radius:8px; border:1px solid var(--t-amber); color:var(--t-text);}
+.ob-vide,.reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+</style>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="entete">
+    <a href="NEXUS-App-v1.html" class="menu-lien">Menu</a>
+    <div class="eyebrow">Piloter</div>
+    <h1>Objectifs de la station</h1>
+    <p class="sous" id="sous">Où je veux aller cette année, où j'en suis, ce qu'il me reste à faire.</p>
+  </header>
+  <main id="corps" aria-live="polite"></main>
+  <div class="ob-retour" id="retour" role="status" hidden></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261204le"></script>
+<script src="nexus-station.js?v=20260904-0104"></script>
+<script src="nexus-forfait.js?v=20260904-0104"></script>
+<script src="nexus-icones.js?v=20261204le"></script>
+<script src="nexus-desktop.js?v=20261204le"></script>
+<script src="nexus-jours-feries.js?v=20261106-0100"></script>
+<script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
+<script src="nexus-tempo.js?v=20261204lc"></script>
+<script src="nexus-badge-etat.js"></script>
+<script src="nexus-objectifs-moteur.js?v=20261204le"></script>
+<script src="nexus-objectifs-ecran.js?v=20261204lf"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const E = window.NexusObjectifsEcran;
+  let EMPLOYE = null, SITE = null, FUSEAU = null;
+  function dire(msg) { const r = $('retour'); r.textContent = msg; r.hidden = !msg; }
+  async function afficher() {
+    $('corps').innerHTML = E.SQUELETTE;
+    let entree;
+    try { entree = await E.charger(nexusClient, SITE, FUSEAU, NexusTempo); }
+    catch (e) { $('corps').innerHTML = '<p class="ob-alerte" role="status">Lecture impossible pour le moment. Aucun chiffre n\'est affiché plutôt qu\'un chiffre faux.</p>'; return; }
+    if (entree.indetermine) { $('corps').innerHTML = '<p class="ob-alerte" role="status">Le fuseau horaire de la station est indéterminé : les objectifs ne peuvent pas être datés.</p>'; return; }
+    $('corps').innerHTML = E.rendre(E.construireVue(entree));
+  }
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-action]'); if (!b) return;
+    const a = b.getAttribute('data-action');
+    b.disabled = true;
+    const r = await E.agir(nexusClient, SITE, a, { id: b.dataset.id, employe: b.dataset.employe, droit: b.dataset.droit });
+    dire(r.ok ? 'Fait.' : 'Refusé : ' + r.message);
+    if (r.ok) await afficher(); else b.disabled = false;
+  });
+  document.addEventListener('submit', async (ev) => {
+    const f = ev.target.closest('form[data-form="proposer"]'); if (!f) return;
+    ev.preventDefault();
+    const d = new FormData(f);
+    const r = await E.agir(nexusClient, SITE, 'proposer', { indicateur: d.get('indicateur'), horizon: d.get('horizon'), debut: d.get('debut'), cible: d.get('cible'), motif: d.get('motif') });
+    dire(r.ok ? 'Proposition enregistrée : elle attend une validation.' : 'Refusé : ' + r.message);
+    if (r.ok) await afficher();
+  });
+  nexusRequireAuth().then(async (employee) => {
+    if (!employee) return;
+    if (!nexusRequireGestion(employee)) { $('corps').innerHTML = '<div class="reserve">Cette page est réservée aux managers et au gérant.</div>'; return; }
+    EMPLOYE = employee; SITE = employee.site_id;
+    const fz = await NexusStation.fuseauDeLaStation(SITE);
+    FUSEAU = fz && fz.timezone || null;
+    await afficher();
+  });
+})();
+</script>
+</body>
+</html>

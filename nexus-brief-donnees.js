@@ -97,7 +97,7 @@
     // périmètre borné à NexusRisquesDonnees.qualifierEtEnregistrerRisquesBriefPilote(),
     // qui y ajoute sa propre lecture temporelle. Une seule exécution de
     // detecterEcartsMarge (Article 11), jamais un second balayage.
-    return { nbEcarts: ecarts.length, gainPotentiel: ecarts.reduce((s, e) => s + e.gainPotentiel, 0), candidatTop, categoriesEnEcart: [...new Set(ecarts.map(e => e.categorie))] };
+    return { nbEcarts: ecarts.length, gainPotentiel: ecarts.reduce((s, e) => s + e.gainPotentiel, 0), ecartsLignes: ecarts.map(e => ({ article: e.article, gainPotentiel: e.gainPotentiel })), candidatTop, categoriesEnEcart: [...new Set(ecarts.map(e => e.categorie))] };
   }
 
   // chargerMessagesAdvisor / chargerConstatTempo
