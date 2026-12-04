@@ -165,6 +165,7 @@
   .secteur-etiquette{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim);}
   .secteur-chiffre{font-family:var(--mono); font-size:15px; font-weight:600; line-height:1.4;}
   .secteur-texte{font-size:13px; line-height:1.5;}
+  .secteur-reference{color:var(--text-dim); font-size:12px;}
   .secteur-raison{font-size:13px; line-height:1.5; color:var(--text-mid);}
   .secteur-pied{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:18px;}
   .secteur-date{font-family:var(--mono); font-size:11px; color:var(--text-dim);}
@@ -394,7 +395,7 @@
 <script defer src="nexus-mesure.js?v=20260904-0104"></script>
 <script defer src="nexus-coach-fdj-moteur.js?v=20261127-1000"></script>
 <script defer src="nexus-boussole-moteur.js?v=20261204la"></script>
-<script defer src="nexus-carburant-moteur.js?v=20260904-0104"></script>
+<script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
 <!-- Moteur Commande Carburant (24/08/2026, §24-25 du cahier) — notification
      Brief (chargerCandidatCommandeCarburant, nexus-brief-donnees.js),
@@ -405,7 +406,7 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
 <script defer src="nexus-lectures-brief.js?v=20261204la"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261204ld"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261204le"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261129-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
@@ -1184,6 +1185,8 @@
   // ------------------------------------------------------------
   // Lot B (Brief v4, présentation seule) : en-tête (titre, date, fiabilité), puis les trois lectures du lot A en trois cartes.
   // Aucun calcul : tout vient de brief.lectures (NexusLecturesBrief). Quand une anomalie est confirmée, la Maîtrise vient en tête (§ 17.2).
+  // Illustration absente : on ne laisse pas un carré vide à côté du titre (recette Guardian).
+  document.addEventListener('error', e => { const el = e.target; if (el && el.tagName === 'IMG' && el.closest && el.closest('.lecture-icone, .axe-icone')) el.style.display = 'none'; }, true);
   function renderHeroEtSynthese(brief) {
     const L = brief.lectures;
     const fiab = L.fiabilite;
@@ -1249,6 +1252,9 @@
       // Libellé par clé d'état (jamais une comparaison d'état écrite en dur) : « sans objet » et « non mesurée » restent distincts (§ 17.1).
       const LIBELLE_ETAT = { sans_objet: 'sans objet', non_mesuree: 'non mesurée' };
       const perfTxt = !lec ? 'non mesurée' : (LIBELLE_ETAT[lec.performance.etat] || lec.performance.texte);
+      // Une carte, une question : le chiffre principal seul en mono, la période et l'objectif en ligne secondaire.
+      const perfChiffre = lec ? lec.performance.chiffre : null;
+      const perfRef = perfChiffre ? (lec.performance.reference || '') : '';
       const maitTxt = !lec ? 'non mesurée'
         : (LIBELLE_ETAT[lec.maitrise.etat] || (lec.maitrise.anomalies.length ? lec.maitrise.anomalies.map(x => x.texte).join(' ; ') : 'aucune anomalie confirmée'));
       const aConfirmer = lec && lec.maitrise.aConfirmer && lec.maitrise.aConfirmer.length ? `À confirmer : ${lec.maitrise.aConfirmer.join(', ')}.` : '';
@@ -1267,7 +1273,7 @@
             <span class="secteur-statut">${etat.badge}</span>
           </div>
           ${mesure ? `
-          <div class="secteur-ligne"><span class="secteur-etiquette">Performance</span><span class="secteur-chiffre">${echapper(perfTxt)}</span></div>
+          <div class="secteur-ligne"><span class="secteur-etiquette">Performance</span>${perfChiffre ? `<span class="secteur-chiffre">${echapper(perfChiffre)}</span><span class="secteur-texte secteur-reference">${echapper(perfRef)}</span>` : `<span class="secteur-chiffre">${echapper(perfTxt)}</span>`}</div>
           <div class="secteur-ligne"><span class="secteur-etiquette">Maîtrise</span><span class="secteur-texte">${echapper(maitTxt)}${aConfirmer ? ' ' + echapper(aConfirmer) : ''}</span></div>
           ${potentiel ? `<div class="secteur-ligne"><span class="secteur-etiquette">Potentiel</span><span class="secteur-texte">${echapper(potentiel)}</span></div>` : ''}`
           : `<p class="secteur-raison">${echapper(a.detail)}</p>`}
