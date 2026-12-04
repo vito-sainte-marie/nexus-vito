@@ -103,7 +103,7 @@
       (droits.valider ? ' <button type="button" class="ob-btn" data-action="valider" data-id="' + esc(p.id) + '">Valider</button> <button type="button" class="ob-btn ob-btn-sec" data-action="retirer" data-id="' + esc(p.id) + '">Retirer</button>' : '') + '</li>').join('') + '</ul>' : '';
     return '<article class="ob-carte" data-indicateur="' + esc(c.id) + '" aria-label="' + esc(c.titre) + '"><header><h3>' + esc(c.titre) + '</h3>' + bandeau + '</header>' +
       realise + cible + traj + prev + phrases +
-      '<details class="ob-details"><summary>Détails, révisions et source</summary>' + repart + rev + props + '<p class="ob-note">Source du réalisé : ' + esc(c.source) + (c.id === 'MAR-BRUTE' ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé, le réalisé n\'est pas encore affiché ici.' : '') + '</p></details></article>';
+      '<details class="ob-details"><summary>Détails, révisions et source</summary>' + repart + rev + props + '<p class="ob-note">Méthode de la prévision : réalisé divisé par les jours mesurés, appliqué aux jours restants de l\'année, comptés au calendrier faute de calendrier d\'ouverture connu. Elle n\'est donnée qu\'à partir de la moitié de l\'année et de dix jours mesurés.</p><p class="ob-note">Source du réalisé : ' + esc(c.source) + (c.id === 'MAR-BRUTE' ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé, le réalisé n\'est pas encore affiché ici.' : '') + '</p></details></article>';
   }
   function rendreProposer(vue) {
     if (!vue.droits.proposer) return '';

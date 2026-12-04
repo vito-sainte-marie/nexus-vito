@@ -44,6 +44,8 @@ function epreuves(E) {
   ok(/CA boutique TTC/.test(html) && /€ TTC/.test(html), 'CA boutique écrit TTC');
   ok(/data-indicateur="MAR-BRUTE"/.test(html) && /Réalisé non branché ici/.test(html) && /reste à fiabiliser/.test(html), 'marge brute : à fiabiliser, aucun réalisé affiché');
   ok(/data-indicateur="FDJ-VOLUME"/.test(html) && /Non mesuré/.test(html), 'FDJ sans série : non mesuré, pas zéro');
+  ok(/comptés au calendrier/.test(html), 'méthode de la prévision : jours du calendrier, dite');
+  ok(!/<title>[^<]*—/.test(lire('NEXUS-Objectifs-Station-v1.html')), 'aucun tiret long dans le titre');
   ok(/Produits<\/a>/.test(html) && /potentiel/.test(html), 'renvoi vers Produits pour le taux ; trois notions nommées');
   ok(!/[\u{1F300}-\u{1FAFF}✅❌⚠]/u.test(html), 'aucun emoji d\'état');
   ok(!/total des grandeurs|Total général/i.test(html), 'aucune addition de grandeurs différentes');
