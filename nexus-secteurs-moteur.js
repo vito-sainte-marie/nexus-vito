@@ -393,13 +393,15 @@
     const cibleMarge = facteurs && facteurs.cibleMarge != null ? facteurs.cibleMarge : null;
     const gain = margePlusResultat && margePlusResultat.gainPotentiel > 0 ? margePlusResultat.gainPotentiel : null;
     const tauxTxt = `${(margeReelle * 100).toFixed(1).replace('.', ',')} %`;
-    // Lecture 3 (§ 19.2) : anomalies tarifaires confirmées, affichées à part, en nombre et en euros estimés (jamais une note).
-    const anomaliesTxt = nbEcarts > 0
-      ? `${nbEcarts} anomalie${nbEcarts > 1 ? 's' : ''} tarifaire${nbEcarts > 1 ? 's' : ''} confirmée${nbEcarts > 1 ? 's' : ''}`
-      : null;
+    // Lecture 3 (§ 19.2) : « confirmée » seulement là où une source confirme (catégories qualifiées par NexusRisques) ;
+    // les écarts actifs de Marge+ seuls sont « détectés », jamais « confirmés ». Un écart déjà confirmé n'est pas recompté.
+    const nbConf = (signauxRisqueMargeQualifies || []).length;
+    const pl = n => (n > 1 ? 's' : '');
+    const anomaliesTxt = nbConf > 0 ? `${nbConf} catégorie${pl(nbConf)} tarifaire${pl(nbConf)} confirmée${pl(nbConf)} par NexusRisques` : null;
+    const detectesTxt = nbConf === 0 && nbEcarts > 0 ? `${nbEcarts} écart${pl(nbEcarts)} détecté${pl(nbEcarts)} (Marge+), à confirmer` : null;
     const lecture = {
       performance: lecturePerf('mesuree', cibleMarge == null ? `${tauxTxt}${aPeriode}, objectif à définir` : `${tauxTxt}${aPeriode} pour un objectif de ${Math.round(cibleMarge * 1000) / 10} %`),
-      maitrise: nbEcarts == null ? lectureMait('non_mesuree') : lectureMait('mesuree', anomaliesTxt ? [{ texte: anomaliesTxt, nombre: nbEcarts, euros: null }] : []),
+      maitrise: nbEcarts == null && !nbConf ? lectureMait('non_mesuree') : lectureMait('mesuree', anomaliesTxt ? [{ texte: anomaliesTxt, nombre: nbConf, euros: null }] : [], detectesTxt ? [detectesTxt] : []),
       // Lecture 2 (évolution sur périodes comparables) : aucun moteur existant ne la fournit ici : « non mesurée », rien d'inventé.
       // Lecture 4 (potentiel) : une seule voix, le gain estimé de Marge+ (écarts à la médiane du groupe), étiqueté « estimé » avec son moteur et sa date ;
       // il ne figure jamais dans le texte des anomalies.
@@ -414,12 +416,12 @@
     const statut = cibleMarge == null ? 'Non évaluée' : (margeReelle >= cibleMarge ? 'Cible atteinte' : 'Sous la cible');
     const refTexte = cibleMarge == null ? 'objectif à définir dans Produits' : `objectif ${Math.round(cibleMarge * 1000) / 10} %`;
     const detail = `Marge réelle ${tauxTxt}${aPeriode}, ${refTexte}${cibleMarge == null ? '' : margeReelle >= cibleMarge ? ' : cible atteinte' : ' : sous la cible'}.`
-      + (anomaliesTxt ? ` ${anomaliesTxt.charAt(0).toUpperCase()}${anomaliesTxt.slice(1)}.` : (nbEcarts === 0 ? ' Aucune anomalie tarifaire confirmée sur la période.' : ''));
-    const changement = nbEcarts > 0 ? `${nbEcarts} anomalie${nbEcarts > 1 ? 's' : ''} tarifaire${nbEcarts > 1 ? 's' : ''} confirmée${nbEcarts > 1 ? 's' : ''} sur la période.` : null;
+      + (anomaliesTxt ? ` ${anomaliesTxt.charAt(0).toUpperCase()}${anomaliesTxt.slice(1)}.` : detectesTxt ? ` ${detectesTxt.charAt(0).toUpperCase()}${detectesTxt.slice(1)}.` : (nbEcarts === 0 ? ' Aucun écart détecté sur la période.' : ''));
+    const changement = anomaliesTxt ? `${anomaliesTxt} sur la période.` : nbEcarts > 0 ? `${nbEcarts} écart${pl(nbEcarts)} détecté${pl(nbEcarts)} sur la période.` : null;
     const risques = phrasesRisqueMarge || [];
     const syntheseFrein = construireSyntheseFreinMarge(nbEcarts, signauxRisqueMargeQualifies);
     const frein = (statut === 'Sous la cible' || nbEcarts > 0 || risques.length)
-      ? { titre: statut === 'Sous la cible' && !(nbEcarts > 0) ? 'Marge sous la cible' : 'Anomalies tarifaires confirmées', detail: syntheseFrein || detail, cible: entree.cible }
+      ? { titre: statut === 'Sous la cible' && !(nbEcarts > 0) ? 'Marge sous la cible' : (nbConf > 0 ? 'Anomalies tarifaires confirmées' : 'Écarts tarifaires détectés'), detail: syntheseFrein || detail, cible: entree.cible }
       : null;
     return {
       ...entree, type: 'reel', confiance: 'RÉEL',

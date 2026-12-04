@@ -36,6 +36,9 @@ async function epreuves(lire, nom) {
 
   await t(nom + 'Marge : statut = taux contre cible, aucune note, anomalies à part en nombre et en euros', () => {
     const d = base(); d.facteurs.margeReelle = 0.22; d.margePlusResultat = { nbEcarts: 3, gainPotentiel: 540 };
+    const sansSource = par(construire(d), 'marge');
+    assert.strictEqual(sansSource.lecture.maitrise.anomalies.length, 0, '« confirmées » exige une source : Marge+ seul = écarts détectés'); assert.ok(/3 écarts détectés/.test(sansSource.lecture.maitrise.aConfirmer[0]) && !/confirmé/.test(sansSource.detail + sansSource.changement));
+    d.signauxRisqueMargeQualifies = [{ categorie: 'A', niveau: 'fort' }, { categorie: 'B', niveau: 'fort' }, { categorie: 'C', niveau: 'fort' }];
     const m = par(construire(d), 'marge');
     assert.strictEqual(m.statut, 'Sous la cible'); assert.strictEqual(m.valeur, null); assert.strictEqual(m.activite, null); assert.strictEqual(m.maitrise, null);
     assert.strictEqual(m.lecture.maitrise.anomalies[0].nombre, 3); assert.strictEqual(m.lecture.maitrise.anomalies[0].euros, null);
@@ -154,7 +157,7 @@ async function epreuves(lire, nom) {
     assert.ok(!('score' in l) && !('scoreGlobal' in l) && !('valeur' in l));
   });
   await t(nom + 'rien ne se compense : une anomalie confirmée reste listée quelle que soit la performance des autres secteurs', () => {
-    const d = base(); d.carburants.evolution = 0.30; d.facteurs.evolutionReelle = 0.3; d.fdjResume.evolutionCa = 0.3; d.margePlusResultat = { nbEcarts: 2, gainPotentiel: 200 }; d.constatTempo.detailOperations = 60;
+    const d = base(); d.carburants.evolution = 0.30; d.facteurs.evolutionReelle = 0.3; d.fdjResume.evolutionCa = 0.3; d.margePlusResultat = { nbEcarts: 2, gainPotentiel: 200 }; d.signauxRisqueMargeQualifies = [{ categorie: 'A', niveau: 'fort' }]; d.constatTempo.detailOperations = 60;
     const r = L.construire(construire(d));
     assert.ok(r.maitrise.anomalies.some(a => a.secteur === 'operations') && r.maitrise.anomalies.some(a => a.secteur === 'marge'));
     assert.ok(/anomalies? confirmée/.test(r.maitrise.resume) && !/Aucune anomalie/.test(r.maitrise.resume), 'la phrase doit nommer les anomalies même quand tout le reste progresse');
@@ -166,6 +169,7 @@ async function epreuves(lire, nom) {
 }
 
 const mutants = [
+  ['« confirmées » sans source de confirmation', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("const nbConf = (signauxRisqueMargeQualifies || []).length;", "const nbConf = (signauxRisqueMargeQualifies || []).length || nbEcarts || 0;") : null],
   ['note sur 100 de la Marge rétablie', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("statut, valeur: null, detail, moteurs: ['marge']", "statut, valeur: 62, detail, moteurs: ['marge']") : null],
   ['statut Marge changé par les anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("const statut = cibleMarge == null ? 'Non évaluée' : (margeReelle >= cibleMarge ? 'Cible atteinte' : 'Sous la cible');", "const statut = cibleMarge == null ? 'Non évaluée' : ((margeReelle >= cibleMarge && !(nbEcarts > 0)) ? 'Cible atteinte' : 'Sous la cible');") : null],
   ['Équipe rétablie dans le catalogue', f => f === 'nexus-secteurs-catalogue.js' ? s => s.replace("'station-service': ['carburants', 'commerce', 'marge', 'fdj', 'operations'],", "'station-service': ['carburants', 'commerce', 'marge', 'fdj', 'operations', 'equipe'],") : null],
@@ -177,7 +181,7 @@ const mutants = [
   ['« Données insuffisantes » compté comme écart (-25)', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("statutControle === 'Données insuffisantes' ? null\n        : statutControle === 'Sous contrôle'", "statutControle === 'Sous contrôle'") : null],
   ['verdict : tendance globale rétablie', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("phrase1 = `${parts.join(' ; ')}.`;", "phrase1 = `L'activité progresse de façon inégale : ${parts.join(' ; ')}.`;") : null],
   ['« À surveiller » compté comme anomalie confirmée', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("filter(([, r]) => r.statut === 'À corriger')", "filter(([, r]) => r.statut !== 'Sous contrôle')") : null],
-  ['gain potentiel remis dans le texte des anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("confirmée${nbEcarts > 1 ? 's' : ''}`\n      : null;", "confirmée${nbEcarts > 1 ? 's' : ''}, gain potentiel estimé ${gain} €`\n      : null;") : null],
+  ['gain potentiel remis dans le texte des anomalies', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("confirmée${pl(nbConf)} par NexusRisques` : null;", "confirmée${pl(nbConf)} par NexusRisques, gain potentiel estimé ${gain} €` : null;") : null],
   ['Maîtrise jamais remontée en tête', f => f === 'nexus-lectures-brief.js' ? s => s.replace("const ordre = anomalies.length ?", "const ordre = false ?") : null],
   ['Commerce déclaré sans maîtrise sans preuve', f => f === 'nexus-secteurs-moteur.js' ? s => s.replace("maitrise: lectureMait('non_mesuree'), donnees: { date: facteurs && facteurs.dateFinPaire", "maitrise: lectureMait('sans_objet'), donnees: { date: facteurs && facteurs.dateFinPaire") : null],
   ['note globale rétablie dans le Brief', f => f === 'NEXUS-Brief-v1.html' ? s => s.replace('const lectures = NexusLecturesBrief.construire(secteurs);', 'const lectures = NexusLecturesBrief.construire(secteurs); const scoreGlobal = 50;') : null],

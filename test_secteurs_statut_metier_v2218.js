@@ -133,18 +133,25 @@ function entree(id, label) { return { id, label, icone: '•', cible: null }; }
     facteurs: { margeReelle: 0.27, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 4, gainPotentiel: 820 },
     phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
   })[0];
-  assert.ok(avecEcarts.detail.includes('anomalies tarifaires confirmées'), 'Le detail doit mentionner les anomalies confirmées, pas seulement le taux');
+  assert.ok(avecEcarts.detail.includes('4 écarts détectés') && !/confirmé/.test(avecEcarts.detail), 'Sans source qui confirme (NexusRisques), le detail dit « détectés », jamais « confirmées »');
   assert.ok(avecEcarts.detail.includes('objectif 28 %'), 'Le detail doit citer la référence (objectif lu), jamais un taux nu');
   assert.strictEqual(avecEcarts.statut, 'Sous la cible');
   assert.strictEqual(avecEcarts.valeur, null, 'plus de note sur 100 pour la Marge');
-  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].nombre, 4);
-  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies[0].euros, null, 'le gain n\'est pas dans les anomalies');
+  assert.strictEqual(avecEcarts.lecture.maitrise.anomalies.length, 0, 'aucune anomalie confirmée sans source de confirmation');
+  assert.ok(/4 écarts détectés/.test(avecEcarts.lecture.maitrise.aConfirmer[0]), 'les écarts Marge+ vont à « à confirmer »');
+  const confirme = S.construireSecteurs([entree('marge', 'Marge')], {
+    facteurs: { margeReelle: 0.27, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 4, gainPotentiel: 820 },
+    phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [{ categorie: 'A', niveau: 'fort' }, { categorie: 'B', niveau: 'fort' }],
+  })[0];
+  assert.strictEqual(confirme.lecture.maitrise.anomalies[0].nombre, 2, 'seules les catégories confirmées par NexusRisques comptent comme anomalies');
+  assert.ok(/2 catégories tarifaires confirmées par NexusRisques/.test(confirme.lecture.maitrise.anomalies[0].texte));
+  assert.strictEqual(confirme.lecture.maitrise.anomalies[0].euros, null, 'le gain n\'est pas dans les anomalies');
   assert.strictEqual(avecEcarts.lecture.potentiel.euros, 820, 'lecture 4 : gain estimé Marge+, une seule voix');
   ok('Marge : taux sous la cible + anomalies -> « Sous la cible », anomalies à part en nombre, gain estimé en lecture 4, aucune note');
 
   const atteinteAvecEcarts = S.construireSecteurs([entree('marge', 'Marge')], {
     facteurs: { margeReelle: 0.30, cibleMarge: 0.28 }, margePlusResultat: { nbEcarts: 3, gainPotentiel: 400 },
-    phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [],
+    phrasesRisqueMarge: [], signauxRisqueMargeQualifies: [{ categorie: 'A', niveau: 'fort' }],
   })[0];
   assert.strictEqual(atteinteAvecEcarts.statut, 'Cible atteinte', 'les anomalies ne changent pas le statut de cible');
   assert.strictEqual(atteinteAvecEcarts.lecture.maitrise.anomalies.length, 1);
