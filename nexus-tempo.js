@@ -1462,6 +1462,23 @@
       .map(j => ({ date: j.date, valeur: j.litrageGazole + j.litrageSp95 + j.litrageGnr }));
   }
 
+  // Ventes boutique du jour (Brief v4, lot C, § 11.3 et § 11.7) : audits_caisse.vente_boutique, somme des quarts de la journée de la station.
+  // Jour complet : les quarts 1 ET 2 présents avec vente_boutique renseignée sur les deux (même exigence que le litrage piste), total > 0.
+  function joursBoutiqueCompletsAudits(auditsRows) {
+    const parDate = {};
+    (auditsRows || []).forEach(r => {
+      if (!r || !r.date) return;
+      const d = parDate[r.date] || (parDate[r.date] = { quarts: new Set(), total: 0, complet: true });
+      const v = r.vente_boutique;
+      if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) { d.complet = false; return; }
+      d.quarts.add(String(r.quart));
+      d.total += Number(v);
+    });
+    return Object.keys(parDate).sort()
+      .filter(k => parDate[k].complet && parDate[k].quarts.has('1') && parDate[k].quarts.has('2') && parDate[k].total > 0)
+      .map(k => ({ date: k, valeur: parDate[k].total }));
+  }
+
   // CA des jeux du jour = grattage + tirages (même formule que FDJ Analyse,
   // vue view_fdj_daily_summary). Jour complet : les deux quarts contrôlés.
   function joursCaFdjComplets(fdjRows) {
@@ -3201,7 +3218,7 @@
     dernierEtatCapital, analyserImpactDecisionsTempo,
     dateLocale, moyenne, ecartType, evolution,
     calculerConstatTempo, construireCandidatTempo, calculerConstatLitres, dateStationISO, FENETRE_SEMAINES, OCCURRENCES_MIN_JOUR,
-    bornesPeriodeIndicateurs, joursLitresCompletsPiste, joursCaFdjComplets, resumerParJour, carteBoutiqueOfficielle, moisRecents,
+    bornesPeriodeIndicateurs, joursLitresCompletsPiste, joursBoutiqueCompletsAudits, joursCaFdjComplets, resumerParJour, carteBoutiqueOfficielle, moisRecents,
     quartsLitresPiste, quartsBoutique, quartsFdj, comparerQuarts, comparerQuartsParJour, exceptionsParJourSemaine, ORDRE_JOURS_SEMAINE,
     bornesReference, comparerPeriodes, joursExceptionnels, exclusionsPiste, exclusionsFdj,
     compositionCalendrier, analyseFeries, FERIES_OBSERVES_MIN, evaluerComparabilite, prixMoyenMesure,
