@@ -88,6 +88,8 @@
 
   // ---------- état de l'écran (pur) ----------
   const NOMS = ['A', 'B', 'C'];
+  const LIBELLE_SCENARIO = { A: 'Prudent', B: 'Réaliste', C: 'Ambitieux' };
+  const libScenario = (n) => LIBELLE_SCENARIO[n] || n;
   function construireSimulation(contexte, anneeCible, modes, saisies) {
     const reference = {};
     S().IDS.forEach((id) => { reference[id] = referenceGrandeur(id, contexte.series[SERIES[id]], (modes && modes[id]) || 'cloture_estimee', anneeCible, contexte.aujourdhui, contexte.joursFermes, saisies && saisies[id]); });
@@ -113,6 +115,7 @@
     if (geste === 'annuler') return sur((x) => S().annulerAjustements(x, p.id));
     if (geste === 'somme') return sur((x) => S().prendreSommeCommeObjectif(x, p.id));
     if (geste === 'scenario') return NOMS.indexOf(p.nom) >= 0 ? { etat: copie(etat, { actif: p.nom, retour: null }) } : { etat, refus: 'Scénario inconnu.' };
+    if (geste === 'repartition') return S().IDS.indexOf(p.id) >= 0 ? { etat: copie(etat, { repGrandeur: p.id }) } : { etat, refus: 'Grandeur inconnue.' };
     if (geste === 'motif') return { etat: copie(etat, { motif: String(p.texte || '') }) };
     if (geste === 'reference' || geste === 'annee') {
       // changer la référence ou l'année reconstruit les références seulement ; les réglages du scénario sont conservés.
@@ -148,6 +151,36 @@
     return { ok: resultats.every((x) => x.ok), resultats };
   }
 
+
+  // ---------- mise à jour du DOM sans recréer les champs (S2.1 réserve 4) ----------
+  // Compare l'arbre existant au nouveau rendu et ne touche que ce qui change : le champ en cours de saisie garde le focus
+  // (Tab mène au champ suivant, le clavier du téléphone reste ouvert).
+  function synchroniserAttributs(x, y) {
+    Array.from(x.attributes).forEach((a) => { if (!y.hasAttribute(a.name) && !(x.tagName === 'DETAILS' && a.name === 'open')) x.removeAttribute(a.name); });
+    Array.from(y.attributes).forEach((a) => { if (x.tagName === 'DETAILS' && a.name === 'open') return; if (x.getAttribute(a.name) !== a.value) x.setAttribute(a.name, a.value); });
+  }
+  function fusionnerNoeuds(a, b) {
+    const doc = a.ownerDocument || a;
+    const na = Array.from(a.childNodes), nb = Array.from(b.childNodes);
+    nb.forEach((y, i) => {
+      const x = na[i];
+      if (!x) { a.appendChild(y.cloneNode(true)); return; }
+      if (x.nodeType !== y.nodeType || (x.nodeType === 1 && x.tagName !== y.tagName)) { a.replaceChild(y.cloneNode(true), x); return; }
+      if (x.nodeType === 3) { if (x.data !== y.data) x.data = y.data; return; }
+      if (x.nodeType !== 1) return;
+      synchroniserAttributs(x, y);
+      fusionnerNoeuds(x, y);
+      const actif = doc.activeElement === x;
+      if (x.tagName === 'INPUT' && !actif) { const v = y.getAttribute('value') || ''; if (x.value !== v) x.value = v; }
+      if (x.tagName === 'SELECT') { const o = Array.from(y.querySelectorAll('option')).find((q) => q.hasAttribute('selected')); if (o && x.value !== o.getAttribute('value')) x.value = o.getAttribute('value'); }
+    });
+    while (a.childNodes.length > nb.length) a.removeChild(a.lastChild);
+  }
+  function fusionner(racine, html) {
+    const t = racine.ownerDocument.createElement('template'); t.innerHTML = html;
+    fusionnerNoeuds(racine, t.content);
+  }
+
   // ---------- rendu ----------
   function rendreCouverture(sim) {
     const lignes = S().IDS.map((id) => {
@@ -156,33 +189,43 @@
     }).join('');
     return '<details class="ob-details"><summary>Couverture des références</summary><div class="ob-defil"><table class="ob-table"><thead><tr><th>Grandeur</th><th>Source</th><th>Période</th><th>Jours mesurés</th><th>Mois connus</th><th>Méthode</th></tr></thead><tbody>' + lignes + '</tbody></table></div></details>';
   }
+  const fmt = (id, u) => E().formaterUnites(u, dec(id));
+  // Une carte par grandeur (S2.1 réserve 3) : nom et référence, curseur, pourcentage, objectif, écart et effort par jour ; l'aide est repliée.
   function rendreLigneSimuler(etat, sim, id) {
     const g = sim.resultats.grandeurs[id], t = S().GRANDEURS[id];
     const ref = g.reference, o = g.objectif;
     const pctTexte = o.pctBp == null ? '' : String(o.pctBp / 100);
     const modes = Object.keys(MODES).map((m) => '<option value="' + m + '"' + (ref.mode === m ? ' selected' : '') + '>' + MODES[m] + '</option>').join('');
     const badge = ref.estime ? ' <span class="ob-etiquette" data-etat="estime">Estimé</span>' : (ref.saisie ? ' <span class="ob-etiquette" data-etat="saisi">Saisi</span>' : '');
-    const refTxt = ref.annuelle == null ? '<span class="ob-nul">Référence non disponible</span><span class="ob-lib">' + esc(ref.couverture.methode || '') + '</span>' : '<span class="ob-mono">' + esc(montant(id, ref.annuelle)) + '</span>' + badge;
-    const saisie = ref.mode === 'saisie' ? '<label class="ob-champ">Référence annuelle<input type="text" inputmode="decimal" data-saisie-ref="' + id + '" value="' + esc(etat.saisies[id] || '') + '"></label>' : '';
+    const refTxt = ref.annuelle == null ? '<span class="ob-nul">Référence non disponible</span>' : '<span class="ob-mono">' + esc(montant(id, ref.annuelle)) + '</span>' + badge;
+    const saisie = ref.mode === 'saisie' ? '<label class="ob-champ">Référence annuelle<input type="text" inputmode="decimal" data-saisie-ref="' + id + '" aria-label="Référence annuelle saisie, ' + esc(t.titre) + '" value="' + esc(etat.saisies[id] || '') + '"></label>' : '';
     const ecU = g.effort.ecartAnnuel;
-    return '<tr data-grandeur="' + id + '"><th scope="row">' + esc(t.titre) + '</th><td data-col="reference">' + refTxt + '<label class="ob-champ">Référence<select data-ref-mode="' + id + '">' + modes + '</select></label>' + saisie + '</td>' +
-      '<td data-col="curseur"><input type="range" min="-30" max="30" step="0.5" value="' + esc(pctTexte || '0') + '" data-curseur="' + id + '" aria-label="Évolution en pourcentage, ' + esc(t.titre) + '"' + (ref.annuelle == null ? ' disabled' : '') + '><label class="ob-champ">Évolution (%)<input type="text" inputmode="decimal" data-pct="' + id + '" value="' + esc(pctTexte) + '"' + (ref.annuelle == null ? ' disabled' : '') + '></label></td>' +
-      '<td data-col="objectif"><label class="ob-champ">Objectif annuel (' + esc(symbole(id)) + ')<input type="text" inputmode="decimal" data-cible="' + id + '" value="' + esc(o.cible == null ? '' : unitesVersChaine(o.cible, t.decimales).replace('.', ',')) + '"></label>' + (o.raison ? '<span class="ob-lib">' + esc(S().MESSAGES[o.raison] || o.raison) + '</span>' : '') + '</td>' +
-      '<td data-col="ecart" class="ob-mono">' + (ecU == null ? 'sans référence' : esc(E().formaterUnites(ecU, t.decimales) + ' ' + symbole(id))) + '</td>' +
-      '<td data-col="effort" class="ob-mono">' + (g.effort.parJour == null ? 'sans référence' : esc(E().formaterUnites(g.effort.parJour, t.decimales) + ' ' + symbole(id) + ' par jour d\'ouverture')) + '</td></tr>';
+    const sans = ref.annuelle == null;
+    return '<article class="ob-gr" data-grandeur="' + id + '"><header class="ob-gr-tete"><h3>' + esc(t.titre) + '</h3><p class="ob-gr-ref" data-col="reference">Référence : ' + refTxt + '</p></header>' +
+      '<div class="ob-gr-reglages" data-col="curseur"><input type="range" min="-30" max="30" step="0.5" value="' + esc(pctTexte || '0') + '" data-curseur="' + id + '" aria-label="Évolution en pourcentage, ' + esc(t.titre) + '"' + (sans ? ' disabled' : '') + '>' +
+      '<label class="ob-champ">Évolution (%)<input type="text" inputmode="decimal" data-pct="' + id + '" aria-label="Évolution en pourcentage, ' + esc(t.titre) + '" value="' + esc(pctTexte) + '"' + (sans ? ' disabled' : '') + '></label>' +
+      '<label class="ob-champ" data-col="objectif">Objectif annuel (' + esc(symbole(id)) + ')<input type="text" inputmode="decimal" data-cible="' + id + '" aria-label="Objectif annuel en ' + (symbole(id) === 'L' ? 'litres' : 'euros') + ', ' + esc(t.titre) + '" value="' + esc(o.cible == null ? '' : fmt(id, o.cible)) + '"></label></div>' +
+      (o.raison ? '<p class="ob-lib">' + esc(S().MESSAGES[o.raison] || o.raison) + '</p>' : '') +
+      '<p class="ob-gr-res"><span data-col="ecart">Écart : <b class="ob-mono">' + (ecU == null ? 'sans référence' : esc(fmt(id, ecU) + ' ' + symbole(id))) + '</b></span> <span data-col="effort">Effort : <b class="ob-mono">' + (g.effort.parJour == null ? 'sans référence' : esc(fmt(id, g.effort.parJour) + ' ' + symbole(id) + ' par jour d\'ouverture')) + '</b></span></p>' +
+      '<details class="ob-details"><summary>Référence et couverture</summary><label class="ob-champ">Référence<select data-ref-mode="' + id + '" aria-label="Mode de référence, ' + esc(t.titre) + '">' + modes + '</select></label>' + saisie + '<p class="ob-lib">' + esc(ref.couverture.methode || '') + '</p></details></article>';
   }
+  // Un seul bloc (S2.1 réserve 7) : sélecteur de grandeur, histogramme référence et objectif, douze mois dont les ajustés sont en ambre.
   function rendreRepartition(etat, sim) {
-    return S().IDS.map((id) => {
-      const g = sim.resultats.grandeurs[id], rep = g.repartition, t = S().GRANDEURS[id];
-      const message = rep.etat === 'pas_assez_de_recul' || rep.etat === 'incomplet' ? 'Pas assez de recul : aucune répartition proposée. Saisissez les douze mois.'
-        : (rep.etat === 'depassement' ? 'Les mois ajustés dépassent l\'objectif annuel : les mois libres sont à zéro.' : (rep.etat === 'ecart' ? 'Écart entre la somme des mois et l\'objectif annuel : aucun rééquilibrage automatique.' : ''));
-      const parMois = {}; rep.mois.forEach((x) => { parMois[x.mois] = x; });
-      const lignes = MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<tr><th scope="row">' + nom + '</th><td><input type="text" inputmode="decimal" aria-label="' + esc(t.titre + ', ' + nom) + '" data-mois="' + id + ':' + (i + 1) + '" value="' + esc(x ? unitesVersChaine(x.cible, t.decimales).replace('.', ',') : '') + '"' + (x && x.ajuste ? ' data-ajuste="1"' : '') + '></td><td>' + (x && x.ajuste ? 'ajusté à la main' : (x ? 'saison' : '')) + '</td></tr>'; }).join('');
-      const trims = rep.trimestres.length ? '<p class="ob-note">Trimestres : ' + rep.trimestres.map((q) => 'T' + q.trimestre + ' ' + esc(E().formaterUnites(q.cible, t.decimales))).join(' · ') + '. Total : ' + esc(E().formaterUnites(rep.somme, t.decimales)) + '.</p>' : '';
-      return '<section class="ob-bloc" data-repartition="' + id + '"><h3>' + esc(t.titre) + ' : répartition mensuelle</h3>' + (message ? '<p class="ob-alerte" role="status" data-etat-repartition="' + rep.etat + '">' + esc(message) + '</p>' : '') +
-        '<table class="ob-table"><thead><tr><th>Mois</th><th>Objectif (' + esc(symbole(id)) + ')</th><th>Origine</th></tr></thead><tbody>' + lignes + '</tbody></table>' + trims +
-        '<div class="ob-actions"><button type="button" class="ob-btn ob-btn-sec" data-geste="annuler" data-id="' + id + '">Annuler les ajustements</button> <button type="button" class="ob-btn ob-btn-sec" data-geste="somme" data-id="' + id + '">Prendre la somme des mois comme objectif annuel</button></div></section>';
-    }).join('');
+    const id = etat.repGrandeur || S().IDS[0];
+    const g = sim.resultats.grandeurs[id], rep = g.repartition, t = S().GRANDEURS[id];
+    const message = rep.etat === 'pas_assez_de_recul' || rep.etat === 'incomplet' ? 'Pas assez de recul : aucune répartition proposée. Saisissez les douze mois.'
+      : (rep.etat === 'depassement' ? 'Les mois ajustés dépassent l\'objectif annuel : les mois libres sont à zéro.' : (rep.etat === 'ecart' ? 'Écart entre la somme des mois et l\'objectif annuel : aucun rééquilibrage automatique.' : ''));
+    const parMois = {}; rep.mois.forEach((x) => { parMois[x.mois] = x; });
+    const refMois = g.reference.mois || [];
+    const max = Math.max(1, ...refMois.map((v) => v || 0), ...rep.mois.map((x) => x.cible || 0));
+    const hauteur = (v) => Math.max(0, Math.min(100, Math.round(((v || 0) / max) * 100)));
+    const histo = '<div class="ob-histo" role="img" aria-label="Référence et objectif par mois, ' + esc(t.titre) + '">' + MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<div class="ob-histo-mois" title="' + nom + '"><span class="ob-barre-ref" style="height:' + hauteur(refMois[i]) + '%"></span><span class="ob-barre-obj' + (x && x.ajuste ? ' ob-ajuste' : '') + '" style="height:' + hauteur(x ? x.cible : 0) + '%"></span></div>'; }).join('') + '</div><p class="ob-lib">Gris : référence. Cyan : objectif. Ambre : mois ajusté à la main.</p>';
+    const lignes = MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<tr><th scope="row">' + nom + '</th><td><input type="text" inputmode="decimal" aria-label="' + esc(t.titre + ', ' + nom) + '" data-mois="' + id + ':' + (i + 1) + '" value="' + esc(x ? fmt(id, x.cible) : '') + '"' + (x && x.ajuste ? ' data-ajuste="1"' : '') + '></td><td>' + (x && x.ajuste ? 'ajusté à la main' : (x ? 'saison' : '')) + '</td></tr>'; }).join('');
+    const trims = rep.trimestres.length ? '<p class="ob-note">Trimestres : ' + rep.trimestres.map((q) => 'T' + q.trimestre + ' ' + esc(E().formaterUnites(q.cible, t.decimales))).join(' · ') + '. Total : ' + esc(E().formaterUnites(rep.somme, t.decimales)) + '.</p>' : '';
+    const choix = '<label class="ob-annee">Grandeur<select data-repartition-choix aria-label="Grandeur de la répartition mensuelle">' + S().IDS.map((x) => '<option value="' + x + '"' + (x === id ? ' selected' : '') + '>' + esc(S().GRANDEURS[x].titre) + '</option>').join('') + '</select></label>';
+    return '<section class="ob-bloc" data-repartition="' + id + '"><h3>Répartition mensuelle</h3>' + choix + (message ? '<p class="ob-alerte" role="status" data-etat-repartition="' + rep.etat + '">' + esc(message) + '</p>' : '') + histo +
+      '<table class="ob-table"><thead><tr><th>Mois</th><th>Objectif (' + esc(symbole(id)) + ')</th><th>Origine</th></tr></thead><tbody>' + lignes + '</tbody></table>' + trims +
+      '<div class="ob-actions"><button type="button" class="ob-btn ob-btn-sec" data-geste="annuler" data-id="' + id + '">Annuler les ajustements</button> <button type="button" class="ob-btn ob-btn-sec" data-geste="somme" data-id="' + id + '">Prendre la somme des mois comme objectif annuel</button></div></section>';
   }
   function rendreSynthese(etat, sim) {
     const m = sim.resultats.marge_boutique;
@@ -190,14 +233,18 @@
       ? '<p data-marge="chiffree"><b>Marge brute boutique simulée</b> : <span class="ob-mono">' + esc(E().formaterUnites(m.cible, 2)) + ' €</span><span class="ob-lib">CA TTC divisé par le rapport TTC/HT mesuré sur ' + m.rapport.nombre + ' mois complets, multiplié par le taux de marque (' + esc(E().formaterUnites(m.tauxMarqueBp, 2)) + ' %' + (m.tauxSaisi ? ', saisi' : ', mesuré') + ').</span></p>'
       : '<p data-marge="non_chiffree"><b>Marge brute boutique</b> : non chiffrée. ' + (m.raison === 'rapport_non_mesurable' ? 'Marge non chiffrée : ' + m.rapport.nombre + ' mois complets mesurés sur ' + m.rapport.minimum + ' nécessaires.' : (m.raison === 'cible_absente' ? 'Aucun objectif de CA boutique.' : 'Taux de marque inconnu.')) + '</p>';
     const comparaison = '<table class="ob-table" data-comparaison><caption>Les trois scénarios</caption><thead><tr><th>Scénario</th>' + S().IDS.map((id) => '<th>' + esc(S().GRANDEURS[id].titre) + '</th>').join('') + '</tr></thead><tbody>' +
-      etat.scenarios.map((x) => '<tr data-scenario-ligne="' + x.nom + '"><th scope="row">' + x.nom + (x.nom === etat.actif ? ' (affiché)' : '') + '</th>' + S().IDS.map((id) => { const c = x.simulation.resultats.grandeurs[id].objectif.cible; return '<td class="ob-mono">' + esc(c == null ? 'non fixé' : montant(id, c)) + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>';
+      etat.scenarios.map((x) => '<tr data-scenario-ligne="' + x.nom + '"><th scope="row">' + libScenario(x.nom) + (x.nom === etat.actif ? ' (affiché)' : '') + '</th>' + S().IDS.map((id) => { const c = x.simulation.resultats.grandeurs[id].objectif.cible; return '<td class="ob-mono">' + esc(c == null ? 'non fixé' : montant(id, c)) + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>';
     const ctrl = S().controler(sim);
-    const controles = '<h4>Avant de proposer</h4><ul class="ob-liste" data-controles>' + ctrl.controles.map((c) => '<li data-ok="' + (c.ok ? '1' : '0') + '"><b>' + (c.ok ? 'Conforme' : 'À corriger') + '</b> · ' + esc(c.titre) + ' : ' + esc(c.libelle) + '</li>').join('') + '</ul>';
+    // Une ligne par grandeur ; le détail seulement pour ce qui est à corriger (S2.1 réserve 10).
+    const controles = '<h4>Avant de proposer</h4><ul class="ob-liste" data-controles>' + S().IDS.map((id) => {
+      const mal = ctrl.controles.filter((c) => c.grandeur === id && !c.ok);
+      return '<li data-ok="' + (mal.length ? '0' : '1') + '" data-id="' + id + '"><b>' + esc(S().GRANDEURS[id].titre) + '</b> : ' + (mal.length ? 'à corriger<ul>' + mal.map((c) => '<li>' + esc(c.libelle) + '</li>').join('') + '</ul>' : 'conforme') + '</li>';
+    }).join('') + '</ul>';
     const droits = etat.contexte.droits || {};
     const officiel = (id) => (etat.contexte.objectifs || []).some((o) => o.indicateur_id === id && o.statut === 'officiel' && o.horizon === 'annee' && String(o.periode_debut).slice(0, 4) === String(etat.annee));
     const faut = S().IDS.some(officiel);
     const proposer = !droits.proposer ? '<p class="ob-lib">Vous pouvez lire et simuler ; proposer demande le droit de proposer.</p>'
-      : (faut ? '<label class="ob-champ">Motif de la révision (obligatoire : une version officielle existe)<input type="text" maxlength="300" data-motif value="' + esc(etat.motif) + '"></label>' : '') +
+      : (faut ? '<label class="ob-champ">Motif de la révision (obligatoire : une version officielle existe)<input type="text" maxlength="300" data-motif aria-label="Motif de la révision" value="' + esc(etat.motif) + '"></label>' : '') +
         '<button type="button" class="ob-btn" data-geste-proposer' + (ctrl.ok ? '' : ' disabled') + '>Proposer ce scénario</button>' + (ctrl.ok ? '' : '<p class="ob-lib">Le contrôle doit être conforme pour proposer.</p>');
     let res = '';
     if (etat.resultatsProposition) res = '<ul class="ob-liste" data-resultats>' + etat.resultatsProposition.resultats.map((r) => '<li data-id="' + r.id + '">' + esc(S().GRANDEURS[r.id].titre) + ' : ' + (r.ok ? 'proposée. Elle attend une validation et peut se refuser tant qu\'elle est ouverte.' : 'échec : ' + esc(r.message)) + '</li>').join('') + '</ul>' + (etat.resultatsProposition.resultats.some((r) => !r.ok) ? '<button type="button" class="ob-btn ob-btn-sec" data-geste-reessayer>Réessayer les grandeurs en échec</button>' : '');
@@ -206,15 +253,14 @@
   function rendre(etat) {
     const sim = actuel(etat);
     const annees = [+etat.contexte.aujourdhui.slice(0, 4), +etat.contexte.aujourdhui.slice(0, 4) + 1];
-    const scen = '<div class="ob-scenarios" role="group" aria-label="Scénario">' + NOMS.map((n) => '<button type="button" class="ob-btn' + (n === etat.actif ? '' : ' ob-btn-sec') + '" data-scenario="' + n + '" aria-pressed="' + (n === etat.actif) + '">Scénario ' + n + '</button>').join(' ') + '</div>';
-    const annee = '<label class="ob-annee">Année cible <select id="anneeSimuler" data-annee-simuler>' + annees.map((a) => '<option value="' + a + '"' + (a === etat.annee ? ' selected' : '') + '>' + a + (a === annees[0] ? ' (en cours)' : ' (suivante)') + '</option>').join('') + '</select></label>';
+    const scen = '<div class="ob-scenarios" role="group" aria-label="Scénario">' + NOMS.map((n) => '<button type="button" class="ob-btn' + (n === etat.actif ? '' : ' ob-btn-sec') + '" data-scenario="' + n + '" aria-pressed="' + (n === etat.actif) + '">' + libScenario(n) + '</button>').join(' ') + '</div>';
+    const annee = '<label class="ob-annee">Année cible <select id="anneeSimuler" data-annee-simuler aria-label="Année cible">' + annees.map((a) => '<option value="' + a + '"' + (a === etat.annee ? ' selected' : '') + '>' + a + (a === annees[0] ? ' (en cours)' : ' (suivante)') + '</option>').join('') + '</select></label>';
     const cal = sim.resultats.calendrier;
     const jo = '<p class="ob-lib" data-calendrier-simuler>' + (cal.renseigne ? (cal.joursFermes.length ? 'Ouverte tous les jours sauf : ' + esc(Mo().listeEnLettres(cal.joursFermes)) + ' (paramètre de la station)' : 'Ouverte tous les jours (paramètre de la station)') : 'Au calendrier, jours d\'ouverture non renseignés') + ' : ' + cal.annuel + ' jours d\'ouverture en ' + etat.annee + '.</p>';
     const retour = etat.retour ? '<p class="ob-retour" role="status">' + esc(etat.retour) + '</p>' : '';
     return '<div class="ob-simuler">' + annee + ' ' + scen + jo + retour +
-      '<div class="ob-simuler-grille"><div class="ob-simuler-corps"><div class="ob-defil"><table class="ob-tableau" data-simulation><caption class="ob-sr">Simulation ' + etat.annee + ', scénario ' + etat.actif + '</caption><thead><tr><th scope="col">Grandeur</th><th scope="col">Référence</th><th scope="col">Évolution</th><th scope="col">Objectif annuel</th><th scope="col">Écart à la référence</th><th scope="col">Effort par jour d\'ouverture</th></tr></thead><tbody>' +
-      S().IDS.map((id) => rendreLigneSimuler(etat, sim, id)).join('') + '</tbody></table></div>' + rendreCouverture(sim) + rendreRepartition(etat, sim) + '</div>' + rendreSynthese(etat, sim) + '</div></div>';
+      '<div class="ob-simuler-grille"><div class="ob-simuler-corps" data-simulation><div class="ob-grandeurs">' + S().IDS.map((id) => rendreLigneSimuler(etat, sim, id)).join('') + '</div>' + rendreCouverture(sim) + rendreRepartition(etat, sim) + '</div>' + rendreSynthese(etat, sim) + '</div></div>';
   }
 
-  global.NexusObjectifsSimuler = { MODES, SERIES, versUnites, unitesVersChaine, referenceGrandeur, moisOfficiels, construireSimulation, init, actuel, agir, proposer, rendre, rendreCouverture, rendreSynthese, rendreRepartition };
+  global.NexusObjectifsSimuler = { fusionner, fusionnerNoeuds, LIBELLE_SCENARIO, MODES, SERIES, versUnites, unitesVersChaine, referenceGrandeur, moisOfficiels, construireSimulation, init, actuel, agir, proposer, rendre, rendreCouverture, rendreSynthese, rendreRepartition };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -129,6 +129,9 @@
     const reste = c.trajectoire.etat === 'ok' ? '<span class="ob-mono">' + esc(valeurAvecUnite(c.trajectoire.reste_a_realiser, src)) + '</span>' : '<span class="ob-nul">Indisponible</span>';
     const proj = '<span data-situation="trajectoire" class="ob-lib">' + esc(c.phrase.trajectoire) + '</span>' + (c.phrase.projection ? '<span data-situation="projection">' + esc(c.phrase.projection) + '</span>' : '') +
       (c.projection.etat !== 'trop_tot' ? '<span class="ob-lib">Prévision à ce rythme, fin d\'année : <span class="ob-mono">' + esc(valeurAvecUnite(c.projection.projete, src)) + '</span></span>' : '');
+    // S2.1 réserve 2 : sans objectif officiel, la phrase unique est au-dessus du tableau ; seules les colonnes de la grandeur mesurée restent renseignées.
+    if (c.cible == null) return '<tr class="ob-ligne-grandeur" data-indicateur="' + esc(c.id) + '" data-sans-objectif="1"><th scope="row">' + esc(c.titre) + (badge ? ' ' + badge : '') + '</th>' +
+      '<td data-col="objectif"></td><td data-col="realise">' + realise + '</td><td data-col="taux"></td><td data-col="ecart"></td><td data-col="reste"></td><td data-col="projection"></td></tr>';
     return '<tr class="ob-ligne-grandeur" data-indicateur="' + esc(c.id) + '"><th scope="row">' + esc(c.titre) + (badge ? ' ' + badge : '') + '</th>' +
       '<td data-col="objectif">' + cible + '</td><td data-col="realise">' + realise + '</td><td data-col="taux">' + taux + '</td><td data-col="ecart">' + ecart + '</td><td data-col="reste">' + reste + '</td><td data-col="projection">' + proj + '</td></tr>';
   }

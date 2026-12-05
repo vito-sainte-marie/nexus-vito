@@ -62,9 +62,6 @@ a{color:var(--t-cyan);}
 .ob-alerte,.ob-retour{margin-top:12px; font-size:13.5px; padding:10px 12px; border-radius:8px; border:1px solid var(--t-amber); color:var(--t-text);}
 .ob-vide,.reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
 /* Lot S2 : page secondaire de Tempo à trois onglets, tableau de travail, simulation (jetons --t-*, aucune couleur en dur) */
-.retour-tempo{display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--t-cyan); text-decoration:none;}
-.retour-tempo:hover{text-decoration:underline;}
-.retour-tempo:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .greet .ob-icone{vertical-align:-4px; margin-right:6px; color:var(--t-cyan);}
 .ob-puce{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--t-mid); margin-top:4px;}
 .ob-point{width:8px; height:8px; border-radius:50%; background:var(--t-mid); flex-shrink:0;}
@@ -101,6 +98,22 @@ a{color:var(--t-cyan);}
 .ob-scenarios{display:inline-flex; gap:6px; flex-wrap:wrap; margin:6px 0;}
 .ob-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
 .ob-btn:disabled{opacity:.5; cursor:not-allowed;}
+.ob-grandeurs{display:flex; flex-direction:column; gap:12px;}
+.ob-gr{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:14px;}
+.ob-gr-tete{display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap;}
+.ob-gr-tete h3{font-size:15px;} .ob-gr-ref{font-size:13px; color:var(--t-mid);}
+.ob-gr-reglages{display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr); gap:12px; align-items:end; margin-top:8px;}
+.ob-gr-res{display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; font-size:13px;}
+.ob-histo{display:grid; grid-template-columns:repeat(12,1fr); gap:4px; height:90px; align-items:end; margin:8px 0;}
+.ob-histo-mois{display:flex; align-items:flex-end; gap:1px; height:100%;}
+.ob-barre-ref,.ob-barre-obj{flex:1; min-height:2px; border-radius:2px 2px 0 0;}
+.ob-barre-ref{background:var(--t-mid); opacity:.5;} .ob-barre-obj{background:var(--t-cyan);} .ob-barre-obj.ob-ajuste{background:var(--t-amber);}
+input[data-ajuste]{border-color:var(--t-amber);}
+@media (max-width:720px){
+  .ob-gr-reglages{grid-template-columns:1fr;}
+  input,select,textarea{font-size:16px !important;}
+  .ob-annee select,.ob-champ input,.ob-champ select,.ob-simuler input[type="text"]{font-size:16px;}
+}
 @media (max-width:640px){
   .ob-tableau thead{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
   .ob-tableau tr{display:block; border-bottom:1px solid var(--t-line); padding:8px 0;}
@@ -120,7 +133,7 @@ a{color:var(--t-cyan);}
 <body>
 <div class="app" id="app">
   <div class="header" id="nexus-header">
-    <div class="id"><a class="retour-tempo" href="NEXUS-Tempo-v2.html">‹ Tempo</a><div class="greet">Mes objectifs</div></div>
+    <div class="id"><div class="greet">Mes objectifs</div></div>
     <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
   </div>
   <p class="sous" id="sous">Où je veux aller, où j'en suis, ce qu'il me reste à faire.</p>
@@ -152,8 +165,8 @@ a{color:var(--t-cyan);}
 <script src="nexus-objectifs-moteur.js?v=20261205s2"></script>
 <script src="nexus-objectifs-bouton.js?v=20261205s2"></script>
 <script src="nexus-objectifs-simulation.js?v=20261205s2"></script>
-<script src="nexus-objectifs-ecran.js?v=20261205s2"></script>
-<script src="nexus-objectifs-simuler.js?v=20261205s2"></script>
+<script src="nexus-objectifs-ecran.js?v=20261205s21"></script>
+<script src="nexus-objectifs-simuler.js?v=20261205s21"></script>
 <script>
 (function () {
   'use strict';
@@ -171,13 +184,8 @@ a{color:var(--t-cyan);}
     const p = B.etatPuce(ENTREE.objectifs || [], ENTREE.aujourdhui);
     el.innerHTML = B.pastille ? B.pastille(p) : esc(p.libelle);
   };
-  // Rendu : conserve le champ actif (data-*) pour ne pas perdre la saisie au clavier.
-  function rendrePanneau(nom, html) {
-    const a = document.activeElement, cle = a && a.dataset ? Object.keys(a.dataset).filter((k) => /^(curseur|pct|cible|mois|refMode|saisieRef|annee|filtre|motif)/.test(k))[0] : null;
-    const val = cle ? a.dataset[cle] : null;
-    $('p-' + nom).innerHTML = html;
-    if (cle) { const attr = 'data-' + cle.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()); const n = $('p-' + nom).querySelector('[' + attr + (val ? '="' + String(val).replace(/"/g, '\\"') + '"' : '') + ']'); if (n && n.focus) n.focus(); }
-  }
+  // Rendu : la mise à jour ne recrée pas les champs (le focus et le clavier du téléphone restent en place).
+  function rendrePanneau(nom, html) { SM.fusionner($('p-' + nom), html); }
   function peindre() {
     ONGLETS.forEach((n) => {
       $('p-' + n).hidden = n !== ONGLET;
@@ -209,6 +217,9 @@ a{color:var(--t-cyan);}
     bandeauPuce();
     peindre();
   }
+  // S2.1 réserve 1 : un seul retour, celui de l'en-tête commun, qui mène à Tempo (la page s'ouvre depuis le bouton « Mes objectifs »).
+  window.NexusHeaderNav = window.NexusHeaderNav || { surRetour: null };
+  window.NexusHeaderNav.surRetour = function () { window.location.href = 'NEXUS-Tempo-v2.html'; return true; };
   window.addEventListener('hashchange', choisir);
   const geste = (g, p) => { const r = SM.agir(SIM, g, p); SIM = r.etat; if (r.refus) SIM = Object.assign({}, SIM, { retour: r.refus }); peindre(); };
   document.addEventListener('click', async (ev) => {
@@ -236,11 +247,14 @@ a{color:var(--t-cyan);}
     dire(r.ok ? 'Fait.' : 'Refusé : ' + r.message);
     if (r.ok) await charger(); else b.disabled = false;
   });
+  // Au départ du champ, on reformate la valeur affichée (« 4380000 » devient « 4 380 000 »).
+  document.addEventListener('focusout', (ev) => { if (SIM && ev.target.matches && ev.target.matches('[data-cible],[data-mois],[data-pct]')) peindre(); });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.matches('[data-annee-choix]')) { ANNEE = +t.value; peindre(); return; }
     if (t.matches('[data-filtre-historique]')) { FILTRE = t.value; peindre(); return; }
     if (!SIM) return;
+    if (t.matches('[data-repartition-choix]')) { geste('repartition', { id: t.value }); return; }
     if (t.matches('[data-annee-simuler]')) { geste('annee', { annee: +t.value }); return; }
     if (t.dataset.curseur) { geste('pct', { id: t.dataset.curseur, texte: t.value }); return; }
     if (t.dataset.pct) { geste('pct', { id: t.dataset.pct, texte: t.value }); return; }
@@ -276,7 +290,7 @@ a{color:var(--t-cyan);}
     try {
       const { data: site } = await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE).maybeSingle();
       $('nexus-header').innerHTML = (site && site.logo_url ? '<div class="logo-frame"><img class="logo" src="' + esc(site.logo_url) + '" alt="' + esc(site.nom_entreprise) + '" onerror="this.parentNode.style.display=\'none\'"></div>' : '') +
-        '<div class="id"><a class="retour-tempo" href="NEXUS-Tempo-v2.html">‹ Tempo</a><div class="greet">Mes objectifs</div><div id="puceObjectifs" aria-live="polite"></div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
+        '<div class="id"><div class="greet">Mes objectifs</div><div id="puceObjectifs" aria-live="polite"></div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
     } catch (e) { /* l'en-tête de repli reste en place */ }
     await charger();
   });
