@@ -159,22 +159,39 @@
     Array.from(x.attributes).forEach((a) => { if (!y.hasAttribute(a.name) && !(x.tagName === 'DETAILS' && a.name === 'open')) x.removeAttribute(a.name); });
     Array.from(y.attributes).forEach((a) => { if (x.tagName === 'DETAILS' && a.name === 'open') return; if (x.getAttribute(a.name) !== a.value) x.setAttribute(a.name, a.value); });
   }
+  // Clé d'un élément : son identifiant fonctionnel (un champ garde son identité d'un rendu à l'autre, même si un voisin apparaît ou disparaît).
+  const CLES = ['data-curseur', 'data-pct', 'data-cible', 'data-mois', 'data-ref-mode', 'data-saisie-ref', 'data-grandeur', 'data-scenario', 'data-repartition-choix', 'data-annee-simuler', 'data-motif', 'data-geste-proposer', 'data-geste-reessayer', 'id'];
+  function cleDe(n) {
+    if (n.nodeType !== 1) return null;
+    for (let i = 0; i < CLES.length; i++) { if (n.hasAttribute(CLES[i])) return n.tagName + '|' + CLES[i] + '=' + n.getAttribute(CLES[i]); }
+    const g = n.getAttribute('data-geste'); return g ? n.tagName + '|geste=' + g + ':' + n.getAttribute('data-id') : null;
+  }
   function fusionnerNoeuds(a, b) {
     const doc = a.ownerDocument || a;
-    const na = Array.from(a.childNodes), nb = Array.from(b.childNodes);
-    nb.forEach((y, i) => {
-      const x = na[i];
-      if (!x) { a.appendChild(y.cloneNode(true)); return; }
-      if (x.nodeType !== y.nodeType || (x.nodeType === 1 && x.tagName !== y.tagName)) { a.replaceChild(y.cloneNode(true), x); return; }
-      if (x.nodeType === 3) { if (x.data !== y.data) x.data = y.data; return; }
-      if (x.nodeType !== 1) return;
-      synchroniserAttributs(x, y);
-      fusionnerNoeuds(x, y);
-      const actif = doc.activeElement === x;
-      if (x.tagName === 'INPUT' && !actif) { const v = y.getAttribute('value') || ''; if (x.value !== v) x.value = v; }
-      if (x.tagName === 'SELECT') { const o = Array.from(y.querySelectorAll('option')).find((q) => q.hasAttribute('selected')); if (o && x.value !== o.getAttribute('value')) x.value = o.getAttribute('value'); }
+    const anciens = Array.from(a.childNodes), nouveaux = Array.from(b.childNodes);
+    const parCle = {}; anciens.forEach((x) => { const k = cleDe(x); if (k && !(k in parCle)) parCle[k] = x; });
+    const pris = new Set(); const choisis = [];
+    nouveaux.forEach((y) => {
+      const k = cleDe(y); let x = null;
+      if (k) { x = parCle[k] && !pris.has(parCle[k]) ? parCle[k] : null; }
+      else { x = anciens.find((c) => !pris.has(c) && !cleDe(c) && c.nodeType === y.nodeType && (y.nodeType !== 1 || c.tagName === y.tagName)) || null; }
+      if (x) pris.add(x);
+      choisis.push(x);
     });
-    while (a.childNodes.length > nb.length) a.removeChild(a.lastChild);
+    anciens.forEach((x) => { if (!pris.has(x)) a.removeChild(x); }); // retirer d'abord : l'ordre relatif des conservés ne change pas, aucun n'est déplacé
+    nouveaux.forEach((y, i) => {
+      let x = choisis[i];
+      if (!x) { x = y.cloneNode(true); choisis[i] = x; }
+      else if (x.nodeType === 3) { if (x.data !== y.data) x.data = y.data; }
+      else if (x.nodeType === 1) {
+        synchroniserAttributs(x, y);
+        fusionnerNoeuds(x, y);
+        const actif = doc.activeElement === x;
+        if (x.tagName === 'INPUT' && !actif) { const v = y.getAttribute('value') || ''; if (x.value !== v) x.value = v; }
+        if (x.tagName === 'SELECT') { const o = Array.from(y.querySelectorAll('option')).find((q) => q.hasAttribute('selected')); if (o && x.value !== o.getAttribute('value')) x.value = o.getAttribute('value'); }
+      }
+      if (a.childNodes[i] !== x) a.insertBefore(x, a.childNodes[i] || null);
+    });
   }
   function fusionner(racine, html) {
     const t = racine.ownerDocument.createElement('template'); t.innerHTML = html;
@@ -220,11 +237,11 @@
     const max = Math.max(1, ...refMois.map((v) => v || 0), ...rep.mois.map((x) => x.cible || 0));
     const hauteur = (v) => Math.max(0, Math.min(100, Math.round(((v || 0) / max) * 100)));
     const histo = '<div class="ob-histo" role="img" aria-label="Référence et objectif par mois, ' + esc(t.titre) + '">' + MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<div class="ob-histo-mois" title="' + nom + '"><span class="ob-barre-ref" style="height:' + hauteur(refMois[i]) + '%"></span><span class="ob-barre-obj' + (x && x.ajuste ? ' ob-ajuste' : '') + '" style="height:' + hauteur(x ? x.cible : 0) + '%"></span></div>'; }).join('') + '</div><p class="ob-lib">Gris : référence. Cyan : objectif. Ambre : mois ajusté à la main.</p>';
-    const lignes = MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<tr><th scope="row">' + nom + '</th><td><input type="text" inputmode="decimal" aria-label="' + esc(t.titre + ', ' + nom) + '" data-mois="' + id + ':' + (i + 1) + '" value="' + esc(x ? fmt(id, x.cible) : '') + '"' + (x && x.ajuste ? ' data-ajuste="1"' : '') + '></td><td>' + (x && x.ajuste ? 'ajusté à la main' : (x ? 'saison' : '')) + '</td></tr>'; }).join('');
+    const lignes = MOIS.map((nom, i) => { const x = parMois[i + 1]; return '<label class="ob-mois-cell"><span>' + nom + (x && x.ajuste ? ' (ajusté)' : '') + '</span><input type="text" inputmode="decimal" aria-label="' + esc(t.titre + ', ' + nom) + '" data-mois="' + id + ':' + (i + 1) + '" value="' + esc(x ? fmt(id, x.cible) : '') + '"' + (x && x.ajuste ? ' data-ajuste="1"' : '') + '></label>'; }).join('');
     const trims = rep.trimestres.length ? '<p class="ob-note">Trimestres : ' + rep.trimestres.map((q) => 'T' + q.trimestre + ' ' + esc(E().formaterUnites(q.cible, t.decimales))).join(' · ') + '. Total : ' + esc(E().formaterUnites(rep.somme, t.decimales)) + '.</p>' : '';
     const choix = '<label class="ob-annee">Grandeur<select data-repartition-choix aria-label="Grandeur de la répartition mensuelle">' + S().IDS.map((x) => '<option value="' + x + '"' + (x === id ? ' selected' : '') + '>' + esc(S().GRANDEURS[x].titre) + '</option>').join('') + '</select></label>';
     return '<section class="ob-bloc" data-repartition="' + id + '"><h3>Répartition mensuelle</h3>' + choix + (message ? '<p class="ob-alerte" role="status" data-etat-repartition="' + rep.etat + '">' + esc(message) + '</p>' : '') + histo +
-      '<table class="ob-table"><thead><tr><th>Mois</th><th>Objectif (' + esc(symbole(id)) + ')</th><th>Origine</th></tr></thead><tbody>' + lignes + '</tbody></table>' + trims +
+      '<div class="ob-mois-grille" role="group" aria-label="Objectif par mois en ' + (symbole(id) === 'L' ? 'litres' : 'euros') + '">' + lignes + '</div>' + trims +
       '<div class="ob-actions"><button type="button" class="ob-btn ob-btn-sec" data-geste="annuler" data-id="' + id + '">Annuler les ajustements</button> <button type="button" class="ob-btn ob-btn-sec" data-geste="somme" data-id="' + id + '">Prendre la somme des mois comme objectif annuel</button></div></section>';
   }
   function rendreSynthese(etat, sim) {

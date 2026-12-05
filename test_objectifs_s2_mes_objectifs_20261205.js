@@ -20,6 +20,7 @@ function noeud(tag, attrs, enfants) {
   o.setAttribute = (k, v) => { const a = o.attributes.find((x) => x.name === k); if (a) a.value = String(v); else o.attributes.push({ name: k, value: String(v) }); };
   o.removeAttribute = (k) => { o.attributes = o.attributes.filter((a) => a.name !== k); };
   o.appendChild = (c) => { o.childNodes.push(c); return c; }; o.removeChild = (c) => { o.childNodes = o.childNodes.filter((x) => x !== c); };
+  o.insertBefore = (n, ref) => { o.childNodes = o.childNodes.filter((x) => x !== n); const i = ref ? o.childNodes.indexOf(ref) : -1; if (i < 0) o.childNodes.push(n); else o.childNodes.splice(i, 0, n); return n; };
   o.replaceChild = (n, a) => { o.childNodes = o.childNodes.map((x) => (x === a ? n : x)); };
   Object.defineProperty(o, 'lastChild', { get: () => o.childNodes[o.childNodes.length - 1] });
   o.cloneNode = () => noeud(tag, Object.fromEntries(o.attributes.map((a) => [a.name, a.value])), o.childNodes.map((c) => c.cloneNode()));
@@ -43,6 +44,9 @@ function fusion(src) {
   egal(avant.childNodes[2].childNodes[0].data, 'nouveau', 'le texte est mis à jour');
   ok(det.hasAttribute('open'), 'un bloc replié ouvert par l\'utilisateur le reste');
   ok(!avant.childNodes[4].hasAttribute('class'), 'un attribut disparu est retiré');
+  const av2 = racine(noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' }), noeud('INPUT', { 'data-cible': 'b', value: '2' })])); const suivant = av2.childNodes[1];
+  Z.fusionnerNoeuds(av2, noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' }), noeud('P', {}, ['message apparu']), noeud('INPUT', { 'data-cible': 'b', value: '2' })]));
+  ok(av2.childNodes[2] === suivant && av2.childNodes.length === 3, 'un voisin qui apparaît ne remplace pas le champ suivant (le focus survit)');
   const court = noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' })]);
   Z.fusionnerNoeuds(avant, court); egal(avant.childNodes.length, 1, 'les éléments en trop sont retirés');
 }
@@ -160,6 +164,7 @@ function pages() {
 
 // --- 6. mutants ---
 const MUT = [
+  ['fusion : appariement par position', 'z', 'if (k) { x = parCle[k] && !pris.has(parCle[k]) ? parCle[k] : null; }', 'if (k) { x = null; }'],
   ['fusion : le champ actif est écrasé', 'z', "if (x.tagName === 'INPUT' && !actif)", "if (x.tagName === 'INPUT')"],
   ['fusion : le bloc ouvert est refermé', 'z', "!(x.tagName === 'DETAILS' && a.name === 'open')) x.removeAttribute", "true) x.removeAttribute"],
   ['simuler : scénarios A B C', 'z', "LIBELLE_SCENARIO = { A: 'Prudent', B: 'Réaliste', C: 'Ambitieux' }", "LIBELLE_SCENARIO = {}"],
