@@ -42,7 +42,8 @@
   // ---------- 1. répartition par la saisonnalité ----------
   // historique : [{ mois: 1..12, valeur: nombre >= 0 }] (une ligne par mois civil observé ; plusieurs années du même mois : moyenne).
   // cible : nombre (unité entière de la grandeur) ; decimales : 0 pour des litres, 2 pour des euros.
-  function repartirParSaisonnalite(historique, cible, decimales) {
+  // options (facultatif, Lot S1) : { entiers: true, fixes: { mois: entier } } rend la répartition exacte en entiers par repartirEntiers, avec mois ajustés conservés.
+  function repartirParSaisonnalite(historique, cible, decimales, options) {
     const dec = decimales == null ? 0 : decimales;
     const facteur = Math.pow(10, dec);
     if (typeof cible !== 'number' || !isFinite(cible) || cible < 0) return { etat: 'cible_invalide' };
@@ -59,6 +60,11 @@
     const moyenne = []; let total = 0;
     for (let m = 1; m <= 12; m++) { moyenne[m] = nb[m] ? somme[m] / nb[m] : 0; total += moyenne[m]; }
     if (!(total > 0)) return { etat: 'pas_assez_de_recul', mois_manquants: [], message: 'Pas assez de recul : l\'historique est à zéro, la saison ne peut pas être lue.' };
+    if (options && options.entiers) {
+      const poidsE = []; for (let m = 1; m <= 12; m++) poidsE.push(nb[m] ? Math.round(somme[m] / nb[m]) : 0);
+      if (!Number.isSafeInteger(cible) || !poidsE.every(Number.isSafeInteger)) return { etat: 'cible_invalide' };
+      return repartirEntiers(poidsE, cible, options.fixes);
+    }
     const cibleUnites = Math.round(cible * facteur);
     const brut = [], base = []; let attribue = 0;
     for (let m = 1; m <= 12; m++) { brut[m] = cibleUnites * moyenne[m] / total; base[m] = Math.floor(brut[m]); attribue += base[m]; }
@@ -70,6 +76,45 @@
     const trimestres = [1, 2, 3, 4].map((q) => ({ trimestre: q, cible: (base[3 * q - 2] + base[3 * q - 1] + base[3 * q]) / facteur }));
     const annee = base.slice(1).reduce((s, v) => s + v, 0) / facteur;
     return { etat: 'ok', mois, trimestres, annee, source: 'saisonnalite_reelle' };
+  }
+
+  // Répartition en entiers exacts (Lot S1, Guardian 7439757031). UNE seule règle de répartition dans NEXUS : plus grands restes,
+  // poids = saison lue sur le mois. Mois « fixés » (ajustés à la main) : conservés tels quels ; les mois libres se partagent le reste.
+  // poids : 12 entiers >= 0 (mois 1..12) ; total : entier >= 0 ; fixes : { mois: entier >= 0 }. Aucun flottant sur les montants : BigInt.
+  // États : ok | ecart (tous les mois fixés, somme différente de l'année) | depassement (fixés au-delà de l'année : libres à zéro, jamais négatifs).
+  function repartirEntiers(poids, total, fixes) {
+    const fx = fixes || {};
+    const estFixe = (m) => Object.prototype.hasOwnProperty.call(fx, m);
+    const T = BigInt(total);
+    let sommeFixes = 0n, nbFixes = 0;
+    for (let m = 1; m <= 12; m++) if (estFixe(m)) { sommeFixes += BigInt(fx[m]); nbFixes += 1; }
+    const valeurs = new Array(13).fill(0n);
+    for (let m = 1; m <= 12; m++) if (estFixe(m)) valeurs[m] = BigInt(fx[m]);
+    let etat = 'ok';
+    if (nbFixes === 12) etat = sommeFixes === T ? 'ok' : 'ecart';
+    else if (sommeFixes > T) etat = 'depassement';
+    else {
+      const libres = []; for (let m = 1; m <= 12; m++) if (!estFixe(m)) libres.push(m);
+      let W = 0n; libres.forEach((m) => { W += BigInt(poids[m - 1]); });
+      // Aucun poids de saison sur les mois libres : la saison ne justifie aucune répartition (revue Guardian 7440110117). Pas de partage à parts égales :
+      // « pas assez de recul » pour ces mois, saisie manuelle. Les mois fixés restent tels quels.
+      if (W === 0n) {
+        const fixesSeuls = []; for (let m = 1; m <= 12; m++) if (estFixe(m)) fixesSeuls.push({ mois: m, cible: Number(valeurs[m]), part: 0, ajuste: true });
+        return { etat: 'pas_assez_de_recul', mois: fixesSeuls, trimestres: [], annee: Number(sommeFixes), somme: Number(sommeFixes), ecart: null, mois_libres_sans_saison: libres, source: 'saisonnalite_reelle' };
+      }
+      const w = {}; libres.forEach((m) => { w[m] = BigInt(poids[m - 1]); });
+      const reste = T - sommeFixes;
+      const rests = []; let attribue = 0n;
+      libres.forEach((m) => { const brut = reste * w[m]; valeurs[m] = brut / W; rests.push({ m, r: brut % W }); attribue += valeurs[m]; });
+      rests.sort((x, y) => (x.r === y.r ? x.m - y.m : (x.r > y.r ? -1 : 1)));
+      let restant = reste - attribue; // < nombre de mois libres
+      for (let i = 0; restant > 0n; i++, restant--) valeurs[rests[i].m] += 1n;
+    }
+    const sommePoids = poids.reduce((s, v) => s + v, 0);
+    const mois = []; for (let m = 1; m <= 12; m++) mois.push({ mois: m, cible: Number(valeurs[m]), part: sommePoids > 0 ? poids[m - 1] / sommePoids : 0, ajuste: estFixe(m) });
+    const trimestres = [1, 2, 3, 4].map((q) => ({ trimestre: q, cible: mois[3 * q - 3].cible + mois[3 * q - 2].cible + mois[3 * q - 1].cible }));
+    const annee = mois.reduce((s, x) => s + x.cible, 0);
+    return { etat, mois, trimestres, annee, somme: annee, ecart: annee - total, source: 'saisonnalite_reelle' };
   }
 
   // ---------- 2. trajectoire à la date ----------
@@ -237,7 +282,7 @@
   }
 
   global.NexusObjectifsMoteur = {
-    MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, jourFermeValide, normaliserJoursFermes, joursOuvertsEntre, libelleJoursFermes, listeEnLettres, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
+    MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, repartirEntiers, jourFermeValide, normaliserJoursFermes, joursOuvertsEntre, libelleJoursFermes, listeEnLettres, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
     projeter, phraseSituation, historiqueRevisions, lireEcartAuxObjectifs, potentiel, mentionOrigine,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
