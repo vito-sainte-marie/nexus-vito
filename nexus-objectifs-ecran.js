@@ -34,20 +34,27 @@
   function construireVue(entree) {
     const Mo = M();
     const aujourdhui = entree.aujourdhui;
-    const annee = +aujourdhui.slice(0, 4);
+    const anneeCourante = +aujourdhui.slice(0, 4);
+    const annee = entree.annee || anneeCourante; // Lot S2 : sélecteur d'année (année en cours ou suivante)
+    const aVenir = annee > anneeCourante;
     const veille = decaler(aujourdhui, -1);
-    const jourCourant = +veille.slice(0, 4) === annee ? veille : null;
+    const jourCourant = !aVenir && +veille.slice(0, 4) === annee ? veille : null;
     const debutAnnee = annee + '-01-01', finAnnee = annee + '-12-31';
     const joursFermes = Mo.normaliserJoursFermes(entree.joursFermes);
-    const methodeJours = joursFermes.length ? 'comptés sur les jours d\'ouverture de la station, hors ' + Mo.listeEnLettres(joursFermes) : 'comptés au calendrier faute de calendrier d\'ouverture renseigné pour la station';
+    const renseigne = Array.isArray(entree.joursFermes) && (entree.joursFermes.length === 0 || joursFermes.length > 0); // une liste entièrement invalide n'est pas un calendrier déclaré // liste vide = « ouverte tous les jours » déclarée par la station (Guardian 7440110117)
+    const methodeJours = joursFermes.length ? 'comptés sur les jours d\'ouverture de la station, hors ' + Mo.listeEnLettres(joursFermes)
+      : (renseigne ? 'comptés sur les jours d\'ouverture de la station : ouverte tous les jours (paramètre de la station)' : 'comptés au calendrier faute de calendrier d\'ouverture renseigné pour la station');
+    const libelleCalendrier = joursFermes.length ? Mo.libelleJoursFermes(joursFermes) + ' (paramètre de la station)'
+      : (renseigne ? 'Ouverte tous les jours (paramètre de la station)' : 'Au calendrier, jours d\'ouverture non renseignés');
+    const joursOuverts = Mo.joursOuvertsEntre(annee + '-01-01', annee + '-12-31', joursFermes);
     const cartes = INDICATEURS.map((id) => {
       const src = SOURCES[id];
       const cat = (entree.catalogue || []).find((c) => c.indicateur_id === id) || null;
-      const carte = { id, titre: src.titre, unite: src.unite, decimales: src.decimales, source: src.source, aFiabiliser: !cat || cat.classe !== 'disponible', catalogue: !!cat };
+      const carte = { id, aVenir, titre: src.titre, unite: src.unite, decimales: src.decimales, source: src.source, aFiabiliser: !cat || cat.classe !== 'disponible', catalogue: !!cat };
       const lignes = (entree.objectifs || []).filter((o) => o.indicateur_id === id);
       const officiel = lignes.find((o) => o.statut === 'officiel' && o.horizon === 'annee' && String(o.periode_debut) === debutAnnee) || null;
       carte.propositions = lignes.filter((o) => o.statut === 'propose').map((o) => ({
-        id: o.id, horizon: o.horizon, periode_debut: o.periode_debut, cible: Number(o.cible), motif: o.motif || null,
+        id: o.id, horizon: o.horizon, periode_debut: o.periode_debut, cible: Number(o.cible), motif: o.motif || null, proposePar: o.propose_par || null,
         mention: Mo.mentionOrigine(o.origine, o.statut) || (o.origine === 'gerant' ? 'Proposé par le gérant, en attente de validation' : 'En attente de validation'),
       }));
       carte.cible = officiel ? Number(officiel.cible) : null;
@@ -79,24 +86,56 @@
         ? Mo.projeter({ cible: carte.cible, realise, periodeDebut: debutAnnee, periodeFin: finAnnee, jourCourant, joursMesures, joursOuvertsRestants: Mo.joursOuvertsEntre(decaler(jourCourant, 1), finAnnee, joursFermes) })
         : { etat: 'trop_tot' };
       carte.phrase = Mo.phraseSituation({ cible: carte.cible, realise, trajectoire: carte.trajectoire, projection: carte.projection });
+      carte.tauxPct = carte.cible > 0 && realise != null ? Math.round(realise * 100 / carte.cible) : null;
+      carte.reperePct = carte.cible > 0 && carte.trajectoire.etat === 'ok' ? Math.round(carte.trajectoire.attendu * 100 / carte.cible) : null;
       return carte;
     });
-    return { annee, jourCourant, cartes, droits: entree.droits || {}, habilitations: entree.habilitations || [], employes: entree.employes || [], erreurs: entree.erreurs || {} };
+    const B = global.NexusObjectifsBouton;
+    const noms = {}; (entree.employes || []).forEach((e) => { noms[e.id] = e.nom; });
+    const historique = (entree.objectifs || []).filter((o) => o && INDICATEURS.indexOf(o.indicateur_id) >= 0).map((o) => ({
+      indicateur: o.indicateur_id, horizon: o.horizon, periode_debut: String(o.periode_debut || '').slice(0, 10), version: o.version, cible: Number(o.cible), statut: o.statut,
+      date: String(o.valide_le || o.propose_le || '').slice(0, 10), auteur: noms[o.propose_par] || null, motif: o.motif || null,
+    })).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    return { annee, anneeCourante, aVenir, jourCourant, cartes, droits: entree.droits || {}, habilitations: entree.habilitations || [], employes: entree.employes || [], erreurs: entree.erreurs || {},
+      utilisateurId: entree.utilisateurId || null, joursFermes, joursOuverts, libelleCalendrier,
+      puce: B ? B.etatPuce(entree.objectifs, aujourdhui) : null, historique };
   }
 
   // ---------- rendu (gabarit HTML ; classes et jetons de la page, aucune couleur en dur) ----------
-  function rendreCarte(c, droits) {
+  // Montants en unités entières (litre, centime) pour l'écart et l'effort par jour d'ouverture : aucun calcul en flottant sur un montant (lot S2).
+  function enUnites(v, dec) { const S = global.NexusObjectifsSimulation; if (!S || v == null) return null; const r = S.lireDecimal(String(v), dec); return r.ok ? r.unites : null; }
+  function formaterUnites(u, dec) {
+    if (u == null) return '';
+    const neg = u < 0, a = String(Math.abs(u)).padStart(dec + 1, '0');
+    const ent = a.slice(0, a.length - dec), frac = dec ? a.slice(a.length - dec) : '';
+    return (neg ? '−' : '') + new Intl.NumberFormat('fr-FR').format(Number(ent)) + (dec ? ',' + frac : '');
+  }
+  function parJour(ecartU, jours) { const S = global.NexusObjectifsSimulation; if (ecartU == null || !S || !(jours > 0)) return null; return ecartU < 0 ? -S.diviser(-ecartU, jours) : S.diviser(ecartU, jours); }
+  const unite = (src) => (src.unite === 'EUR TTC' ? '€ TTC' : (src.unite === 'EUR' ? '€' : src.unite));
+
+  // Une ligne par grandeur : objectif officiel, réalisé à date, taux de réalisation (barre et repère de trajectoire), écart, reste, projection.
+  function rendreLigne(c) {
     const src = SOURCES[c.id];
-    const bandeau = c.aFiabiliser ? (global.NexusBadgeEtat ? global.NexusBadgeEtat.gravite('a-verifier', { libelle: 'À fiabiliser' }) : '<span class="ob-etat" data-etat="a-fiabiliser">À fiabiliser</span>') : '';
-    const realise = c.realise == null
-      ? '<div class="ob-grand ob-nul">' + 'Non mesuré' + '</div>'
-      : '<div class="ob-grand">' + esc(valeurAvecUnite(c.realise, src)) + '</div><div class="ob-lib">réalisé depuis le 1er janvier : ' + c.joursMesures + ' jours mesurés sur ' + c.joursEcoules + (c.joursMesures < c.joursEcoules ? '. Réalisé partiel, pas un cumul de l\'année complète.' : '.') + '</div>';
-    const cible = c.cible == null ? '<div class="ob-ligne">Objectif annuel : aucun objectif officiel.</div>'
-      : '<div class="ob-ligne">Objectif annuel : <b class="ob-mono">' + esc(valeurAvecUnite(c.cible, src)) + '</b></div>';
-    const traj = c.trajectoire.etat === 'ok'
-      ? '<div class="ob-ligne">Attendu à cette date : <span class="ob-mono">' + esc(valeurAvecUnite(c.trajectoire.attendu, src)) + '</span> · reste à réaliser : <span class="ob-mono">' + esc(valeurAvecUnite(c.trajectoire.reste_a_realiser, src)) + '</span></div>' : '';
-    const prev = c.projection.etat !== 'trop_tot' ? '<div class="ob-ligne">Prévision à ce rythme, fin d\'année : <span class="ob-mono">' + esc(valeurAvecUnite(c.projection.projete, src)) + '</span></div>' : '';
-    const phrases = '<p class="ob-phrase" data-situation="trajectoire">' + esc(c.phrase.trajectoire) + '</p>' + (c.phrase.projection ? '<p class="ob-phrase" data-situation="projection">' + esc(c.phrase.projection) + '</p>' : '');
+    const badge = c.aFiabiliser ? (global.NexusBadgeEtat ? global.NexusBadgeEtat.gravite('a-verifier', { libelle: 'À fiabiliser' }) : '<span class="ob-etat" data-etat="a-fiabiliser">À fiabiliser</span>') : '';
+    const cible = c.cible == null ? '<span class="ob-nul">Aucun objectif officiel</span>' : '<b class="ob-mono">' + esc(valeurAvecUnite(c.cible, src)) + '</b>';
+    let realise;
+    if (c.aVenir) realise = '<span class="ob-nul">Année à venir</span>';
+    else if (c.realise == null) realise = '<span class="ob-nul">Non mesuré</span>';
+    else realise = '<span class="ob-mono">' + esc(valeurAvecUnite(c.realise, src)) + '</span><span class="ob-lib">' + c.joursMesures + ' jours mesurés sur ' + c.joursEcoules + (c.joursMesures < c.joursEcoules ? '. Réalisé partiel, pas un cumul de l\'année complète.' : '.') + '</span>';
+    const taux = c.tauxPct == null ? '<span class="ob-nul">Non calculable</span>'
+      : '<div class="ob-barre" role="img" aria-label="' + c.tauxPct + ' % de l\'objectif réalisé' + (c.reperePct != null ? ', trajectoire attendue ' + c.reperePct + ' %' : '') + '"><span class="ob-rempli" style="width:' + Math.max(0, Math.min(100, c.tauxPct)) + '%"></span>' +
+        (c.reperePct != null ? '<span class="ob-repere" style="left:' + Math.max(0, Math.min(100, c.reperePct)) + '%"></span>' : '') + '</div><span class="ob-mono">' + c.tauxPct + ' %</span>' + (c.reperePct != null ? '<span class="ob-lib">trajectoire ' + c.reperePct + ' %</span>' : '');
+    const ecart = c.trajectoire.etat === 'ok' ? '<span class="ob-mono">' + esc(formaterUnites(enUnites(c.trajectoire.ecart.toFixed(c.decimales), c.decimales), c.decimales)) + ' ' + esc(unite(src)) + '</span><span class="ob-lib">' + (c.trajectoire.lecture === 'en_retard_sur_la_trajectoire' ? 'en retard' : 'en avance ou à la trajectoire') + '</span>' : '<span class="ob-nul">Indisponible</span>';
+    const reste = c.trajectoire.etat === 'ok' ? '<span class="ob-mono">' + esc(valeurAvecUnite(c.trajectoire.reste_a_realiser, src)) + '</span>' : '<span class="ob-nul">Indisponible</span>';
+    const proj = '<span data-situation="trajectoire" class="ob-lib">' + esc(c.phrase.trajectoire) + '</span>' + (c.phrase.projection ? '<span data-situation="projection">' + esc(c.phrase.projection) + '</span>' : '') +
+      (c.projection.etat !== 'trop_tot' ? '<span class="ob-lib">Prévision à ce rythme, fin d\'année : <span class="ob-mono">' + esc(valeurAvecUnite(c.projection.projete, src)) + '</span></span>' : '');
+    return '<tr class="ob-ligne-grandeur" data-indicateur="' + esc(c.id) + '"><th scope="row">' + esc(c.titre) + (badge ? ' ' + badge : '') + '</th>' +
+      '<td data-col="objectif">' + cible + '</td><td data-col="realise">' + realise + '</td><td data-col="taux">' + taux + '</td><td data-col="ecart">' + ecart + '</td><td data-col="reste">' + reste + '</td><td data-col="projection">' + proj + '</td></tr>';
+  }
+
+  // Niveau 3 d'une grandeur : répartition, révisions, source et méthode (aucune donnée supprimée, elle descend ici).
+  function rendreDetails(c) {
+    const src = SOURCES[c.id];
     let repart = '';
     if (c.cible != null) {
       if (c.reparti.etat === 'ok') {
@@ -108,13 +147,56 @@
     const rev = c.revisions.revisions.length
       ? '<h4>Révisions</h4><ul class="ob-liste">' + c.revisions.revisions.map((r) => '<li>' + esc(nombre(r.ancienne_cible, c.decimales)) + ' → ' + esc(nombre(r.nouvelle_cible, c.decimales)) +
         (r.sens === 'a_la_baisse' ? ' (objectif revu à la baisse)' : (r.sens === 'a_la_hausse' ? ' (objectif relevé)' : '')) + (r.date_effet ? ', le ' + esc(String(r.date_effet).slice(0, 10)) : '') + (r.motif ? ', motif : ' + esc(r.motif) : '') + '</li>').join('') + '</ul>' : '';
-    const props = c.propositions.length ? '<h4>En attente de validation</h4><ul class="ob-liste">' + c.propositions.map((p) =>
-      '<li data-proposition="' + esc(p.id) + '"><span class="ob-mono">' + esc(valeurAvecUnite(p.cible, src)) + '</span> · ' + esc(p.horizon) + ' ' + esc(String(p.periode_debut).slice(0, 10)) + ' · <span class="ob-mention">' + esc(p.mention) + '</span>' +
-      (droits.valider ? ' <button type="button" class="ob-btn" data-action="valider" data-id="' + esc(p.id) + '">Valider</button> <button type="button" class="ob-btn ob-btn-sec" data-action="retirer" data-id="' + esc(p.id) + '">Retirer</button>' : '') + '</li>').join('') + '</ul>' : '';
-    return '<article class="ob-carte" data-indicateur="' + esc(c.id) + '" aria-label="' + esc(c.titre) + '"><header><h3>' + esc(c.titre) + '</h3>' + bandeau + '</header>' +
-      realise + cible + traj + prev + phrases +
-      '<details class="ob-details"><summary>Détails, révisions et source</summary>' + repart + rev + props + '<p class="ob-note">Méthode de la prévision : réalisé divisé par les jours mesurés, appliqué aux jours restants de l\'année, ' + esc(c.methodeJours) + '. Elle n\'est donnée qu\'à partir de la moitié de l\'année et de dix jours mesurés.</p><p class="ob-note">Source du réalisé : ' + esc(c.source) + (c.aFiabiliser ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé sous arbitrage consigné.' : '') + '</p></details></article>';
+    return '<details class="ob-details" data-indicateur="' + esc(c.id) + '"><summary>Détails de ' + esc(c.titre) + ' : répartition, révisions et source</summary>' + repart + rev +
+      '<p class="ob-note">Méthode de la prévision : réalisé divisé par les jours mesurés, appliqué aux jours restants de l\'année, ' + esc(c.methodeJours) + '. Elle n\'est donnée qu\'à partir de la moitié de l\'année et de dix jours mesurés.</p>' +
+      '<p class="ob-note">Source du réalisé : ' + esc(src.source) + (c.aFiabiliser ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé sous arbitrage consigné.' : '') + '</p></details>';
   }
+
+  // Propositions ouvertes : bandeau ambre et tableau « proposé / référence / écart / par jour d'ouverture ».
+  // Valider : droit de valider et jamais l'auteur de la proposition (la base le refuse aussi). Refuser : motif obligatoire.
+  function rendrePropositions(vue) {
+    const lignes = [];
+    vue.cartes.forEach((c) => c.propositions.forEach((p) => lignes.push({ c, p })));
+    if (!lignes.length) return '';
+    const Mo = M();
+    const corps = lignes.map(({ c, p }) => {
+      const src = SOURCES[c.id];
+      const an = +String(p.periode_debut).slice(0, 4);
+      const refU = c.cible != null && an === vue.annee ? enUnites(c.cible, c.decimales) : null;
+      const propU = enUnites(p.cible, c.decimales);
+      const ecU = refU != null && propU != null ? propU - refU : null;
+      const jo = an === vue.annee ? vue.joursOuverts : Mo.joursOuvertsEntre(an + '-01-01', an + '-12-31', vue.joursFermes);
+      const pj = parJour(ecU, jo);
+      const auteur = vue.utilisateurId && p.proposePar === vue.utilisateurId;
+      const actions = !vue.droits.valider ? '' : (auteur ? '<span class="ob-lib">Vous l\'avez proposée : un autre compte doit la valider.</span>'
+        : '<button type="button" class="ob-btn" data-action="valider" data-id="' + esc(p.id) + '">Valider</button> ') +
+        '<form class="ob-form ob-refus" data-form="refuser" data-id="' + esc(p.id) + '"><label>Motif du refus<input type="text" name="motif" maxlength="300" required></label><button type="submit" class="ob-btn ob-btn-sec">Refuser</button></form>';
+      return '<tr data-proposition="' + esc(p.id) + '"><th scope="row">' + esc(c.titre) + '</th><td>' + esc(p.horizon) + ' ' + esc(String(p.periode_debut).slice(0, 10)) + '</td>' +
+        '<td class="ob-mono">' + esc(valeurAvecUnite(p.cible, src)) + '</td><td class="ob-mono">' + (refU != null ? esc(valeurAvecUnite(c.cible, src)) : 'aucune') + '</td>' +
+        '<td class="ob-mono">' + (ecU != null ? esc(formaterUnites(ecU, c.decimales)) : 'sans référence') + '</td><td class="ob-mono">' + (pj != null ? esc(formaterUnites(pj, c.decimales)) : 'sans référence') + '</td>' +
+        '<td><span class="ob-mention">' + esc(p.mention) + '</span>' + (p.motif ? '<span class="ob-lib">Motif : ' + esc(p.motif) + '</span>' : '') + '</td><td>' + actions + '</td></tr>';
+    }).join('');
+    return '<section class="ob-bandeau" aria-label="Propositions à valider" data-ton="ambre"><h3>Proposition à valider</h3>' +
+      '<div class="ob-defil"><table class="ob-table"><thead><tr><th>Grandeur</th><th>Période</th><th>Proposé</th><th>Référence</th><th>Écart</th><th>Par jour d\'ouverture</th><th>Origine</th><th>Décision</th></tr></thead><tbody>' + corps + '</tbody></table></div></section>';
+  }
+
+  // Sélecteur d'année : année en cours ou suivante.
+  function rendreAnnee(vue, id) {
+    return '<label class="ob-annee">Année <select id="' + esc(id) + '" data-annee-choix>' + [vue.anneeCourante, vue.anneeCourante + 1].map((a) => '<option value="' + a + '"' + (a === vue.annee ? ' selected' : '') + '>' + a + (a === vue.anneeCourante ? ' (en cours)' : ' (suivante)') + '</option>').join('') + '</select></label>';
+  }
+
+  // Onglet Historique : versions et décisions, lecture seule, filtre par grandeur (le filtre se fait sans réseau, dans la page).
+  const STATUTS = { officiel: 'Validé', propose: 'Proposé', retire: 'Refusé ou retiré', remplace: 'Remplacé' };
+  function rendreHistorique(vue, filtre) {
+    if (!vue.droits.lire) return '<div class="ob-vide" data-etat="sans-droit"><p>Vous n\'avez pas le droit de lire les objectifs de cette station.</p></div>';
+    const lignes = vue.historique.filter((h) => !filtre || h.indicateur === filtre);
+    const options = '<option value="">Toutes les grandeurs</option>' + INDICATEURS.map((id) => '<option value="' + id + '"' + (filtre === id ? ' selected' : '') + '>' + esc(SOURCES[id].titre) + '</option>').join('');
+    const corps = lignes.length ? lignes.map((h) => { const src = SOURCES[h.indicateur]; return '<tr data-historique="' + esc(h.indicateur) + '"><td>' + esc(h.date || '') + '</td><th scope="row">' + esc(src.titre) + '</th><td>' + esc(h.horizon) + ' ' + esc(h.periode_debut) + '</td><td class="ob-mono">' + esc(h.version) + '</td><td class="ob-mono">' + esc(valeurAvecUnite(h.cible, src)) + '</td><td>' + esc(STATUTS[h.statut] || h.statut) + '</td><td>' + esc(h.auteur || 'non lisible') + '</td><td>' + esc(h.motif || '') + '</td></tr>'; }).join('')
+      : '<tr><td colspan="8">Aucune version enregistrée pour cette sélection.</td></tr>';
+    return '<section class="ob-bloc" aria-label="Historique des objectifs"><label class="ob-annee">Grandeur <select id="filtreHistorique" data-filtre-historique>' + options + '</select></label>' +
+      '<div class="ob-defil"><table class="ob-table"><caption>Versions et décisions, de la plus récente à la plus ancienne</caption><thead><tr><th>Date</th><th>Grandeur</th><th>Période</th><th>Version</th><th>Cible</th><th>Décision</th><th>Auteur</th><th>Motif</th></tr></thead><tbody>' + corps + '</tbody></table></div></section>';
+  }
+
   function rendreProposer(vue) {
     if (!vue.droits.proposer) return '';
     return '<section class="ob-bloc" aria-label="Proposer un objectif"><h3>Proposer un objectif</h3><form class="ob-form" data-form="proposer">' +
@@ -139,11 +221,15 @@
     if (!vue.droits.lire) return '<div class="ob-vide" data-etat="sans-droit"><p>Vous n\'avez pas le droit de lire les objectifs de cette station.</p></div>';
     const erreurs = Object.keys(vue.erreurs).filter((k) => vue.erreurs[k]);
     const alerte = erreurs.length ? '<p class="ob-alerte" role="status">Lecture incomplète : ' + esc(erreurs.join(', ')) + '. Les grandeurs concernées s\'affichent « non mesuré », jamais à zéro.</p>' : '';
-    return alerte + '<div class="ob-grille">' + vue.cartes.map((c) => rendreCarte(c, vue.droits)).join('') + '</div>' +
+    const sansObjectif = vue.cartes.every((c) => c.cible == null) && !vue.cartes.some((c) => c.propositions.length);
+    const vide = sansObjectif ? '<p class="ob-vide" data-etat="aucun-objectif">Aucun objectif officiel n\'est posé pour ' + vue.annee + '. <a href="#simuler" data-onglet="simuler">Simuler mes objectifs</a></p>' : '';
+    return alerte + rendreAnnee(vue, 'anneeObjectifs') + '<p class="ob-lib" data-calendrier>' + esc(vue.libelleCalendrier) + ' : ' + vue.joursOuverts + ' jours d\'ouverture en ' + vue.annee + '.</p>' + vide + rendrePropositions(vue) +
+      '<div class="ob-defil"><table class="ob-tableau"><caption class="ob-sr">Objectifs ' + vue.annee + ' : une ligne par grandeur</caption><thead><tr><th scope="col">Grandeur</th><th scope="col">Objectif officiel</th><th scope="col">Réalisé à date</th><th scope="col">Taux de réalisation</th><th scope="col">Écart à la trajectoire</th><th scope="col">Reste à réaliser</th><th scope="col">Projection</th></tr></thead><tbody>' +
+      vue.cartes.map((c) => rendreLigne(c)).join('') + '</tbody></table></div>' + vue.cartes.map((c) => rendreDetails(c)).join('') +
       '<p class="ob-note">Le taux de marge se règle dans <a href="NEXUS-Produits-v1.html">Produits</a>. Trois notions restent séparées : l\'objectif (où je veux aller), la prévision (où j\'arrive à ce rythme) et le potentiel (ce que je pourrais gagner, présenté dans le Brief).</p>' +
       rendreProposer(vue) + rendreDroits(vue);
   }
-  const SQUELETTE = '<div class="ob-grille nsk-sec" data-state="loading" aria-busy="true">' + [1, 2, 3, 4].map(() => '<div class="ob-carte"><div class="nsk" style="height:96px"></div></div>').join('') + '</div>';
+  const SQUELETTE = '<div class="ob-squelette nsk-sec" data-state="loading" aria-busy="true">' + [1, 2, 3, 4].map(() => '<div class="nsk" style="height:44px;margin-top:10px"></div>').join('') + '</div>';
 
   // ---------- lecture (lecture seule) et actions ----------
   async function toutesLesLignes(fabrique) {
@@ -185,7 +271,7 @@
   // Une action = un appel de fonction SQL existant, rien d'autre. Rend { ok } ou { ok:false, message } sans interpréter l'erreur.
   async function agir(client, site, action, p) {
     let r;
-    if (action === 'proposer') r = await client.rpc('proposer_objectif', { p_site: site, p_indicateur: p.indicateur, p_horizon: p.horizon, p_debut: p.debut, p_cible: Number(p.cible), p_origine: 'gerant', p_motif: p.motif || null });
+    if (action === 'proposer') r = await client.rpc('proposer_objectif', { p_site: site, p_indicateur: p.indicateur, p_horizon: p.horizon, p_debut: p.debut, p_cible: /^\d+(\.\d+)?$/.test(String(p.cible)) ? String(p.cible) : Number(p.cible), p_origine: 'gerant', p_motif: p.motif || null });
     else if (action === 'valider') r = await client.rpc('valider_objectif', { p_id: p.id, p_arbitrage: p.arbitrage || null });
     else if (action === 'retirer') r = await client.rpc('retirer_objectif', { p_id: p.id, p_motif: p.motif || 'Retiré depuis l\'écran des objectifs' });
     else if (action === 'accorder') r = await client.rpc('accorder_droit_objectif', { p_site: site, p_employe: p.employe, p_droit: p.droit });
@@ -194,5 +280,5 @@
     return r.error ? { ok: false, message: r.error.message || 'Refusé.' } : { ok: true };
   }
 
-  global.NexusObjectifsEcran = { INDICATEURS, SOURCES, accesPage, construireVue, rendre, rendreCarte, SQUELETTE, charger, agir };
+  global.NexusObjectifsEcran = { INDICATEURS, SOURCES, accesPage, construireVue, rendre, rendreLigne, rendreDetails, rendrePropositions, rendreHistorique, rendreAnnee, enUnites, formaterUnites, SQUELETTE, charger, agir };
 })(typeof window !== 'undefined' ? window : globalThis);

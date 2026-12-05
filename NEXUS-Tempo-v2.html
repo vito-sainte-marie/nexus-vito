@@ -48,6 +48,10 @@ a{color:inherit;}
 
 .header{--bg:var(--t-bg); --panel:var(--t-panel); --line:var(--t-line); --cyan:var(--t-cyan); --text:var(--t-text);}
 .header .pills{position:relative;}
+/* Lot S2 : bouton « Mes objectifs » à droite du bloc titre (feuille de style : nexus-objectifs-bouton.js) */
+.titre-ligne{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+.titre-ligne .btn-objectifs{margin-top:4px; flex-shrink:0;}
+@media (max-width:480px){.header .btn-objectifs{padding:6px 10px; gap:8px;} .btn-obj-titre{font-size:13px;}}
 .eyebrow{font-family:var(--t-sans); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--t-cyan);}
 .title{font-size:26px; font-weight:600; margin-top:4px;}
 .subtitle{font-size:14px; color:var(--t-mid); margin-top:4px;}
@@ -243,6 +247,7 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
 <script src="nexus-marge-officielle.js?v=20261205ma"></script>
 <script src="nexus-tempo.js?v=20261204lc"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
+<script src="nexus-objectifs-bouton.js?v=20261205s2"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -254,8 +259,8 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
   <div class="header" id="enTete">
     <div class="entete-texte">
     <div class="eyebrow">NEXUS · Comprendre</div>
-    <div class="title">Tempo</div>
-    <div class="subtitle">Le rythme de votre station</div>
+    <div class="titre-ligne" id="titreLigne"><div><div class="title">Tempo</div>
+    <div class="subtitle">Le rythme de votre station</div></div></div>
     <div class="pills">
       <span class="pill" id="pillSite">Station</span>
       <span class="pill" id="pillPeriode">Période étudiée : <span class="vide">donnée en cours de branchement</span></span>
@@ -714,6 +719,8 @@ footer .sources{font-family:var(--t-sans); font-size:11px; color:var(--t-mid); m
     const siteId = employee.site_id;
     const T = window.NexusTempo;
     const fuseauStation = await nexusFuseauSite(siteId);
+    // Lot S2 : bouton « Mes objectifs » (une lecture filtrée par site, absent sans droit de lecture ; voir nexus-objectifs-bouton.js).
+    if (window.NexusObjectifsBouton) window.NexusObjectifsBouton.monter(nexusClient, siteId, fuseauStation, 'titreLigne');
     const bornes = T.bornesPeriodeIndicateurs(fuseauStation);
     if (bornes.indetermine) { document.getElementById('contenu').innerHTML = '<div class="reserve">Le fuseau horaire de la station est indéterminé : la période étudiée ne peut pas être datée.</div>'; return; }
 

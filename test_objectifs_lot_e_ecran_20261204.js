@@ -95,7 +95,7 @@ const nb = epreuves(E);
 
   // la page : garde avant toute donnée, aucune couleur en dur, jetons, menu
   const page = lire('NEXUS-Objectifs-Station-v1.html');
-  const bloc = page.slice(page.indexOf('nexusRequireAuth().then')); assert.ok(bloc.indexOf('nexusRequireGestion(employee)') > 0 && bloc.indexOf('nexusRequireGestion(employee)') < bloc.indexOf('await afficher();') && /return; ?}/.test(bloc.slice(bloc.indexOf('nexusRequireGestion'), bloc.indexOf('await afficher();'))), 'la garde précède le chargement et sort sans données'); n++;
+  const bloc = page.slice(page.indexOf('nexusRequireAuth().then')); assert.ok(bloc.indexOf('nexusRequireGestion(employee)') > 0 && bloc.indexOf('nexusRequireGestion(employee)') < bloc.indexOf('await charger();') && /return; ?}/.test(bloc.slice(bloc.indexOf('nexusRequireGestion'), bloc.indexOf('await charger();'))), 'la garde précède le chargement et sort sans données'); n++;
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(page.split('</style>')[1] || ''), 'aucune couleur en dur hors des jetons'); n++;
   assert.ok(/id="nexus-header"/.test(page) && /nexus-header-nav\.js/.test(page) && /class="menu-btn"/.test(page) && /logo-frame/.test(page), 'en-tête commun : identité, retour (nexus-header-nav), menu'); n++;
   assert.ok(/site && site\.logo_url \? '<div class="logo-frame">/.test(page), 'cadre du logo seulement si la station a un logo'); n++;
@@ -111,9 +111,9 @@ const nb = epreuves(E);
     ['marge brute lue sur la boutique', "serie: 'marge', mensuel: true, decimales: 2", "serie: 'boutique', decimales: 2"],
     ['mois non mesuré compté zéro', "(m.etat === 'mesure' || m.etat === 'partiel') && Number.isFinite(m.marge)", "Number.isFinite(m.marge)"],
     ['réalisé partiel non dit', "(c.joursMesures < c.joursEcoules ? '. Réalisé partiel", "(false ? '. Réalisé partiel"],
-    ['valider sans le droit', "(droits.valider ? ' <button type=\"button\" class=\"ob-btn\" data-action=\"valider\"", "(true ? ' <button type=\"button\" class=\"ob-btn\" data-action=\"valider\""],
+    ['valider sans le droit', "const actions = !vue.droits.valider ? ''", "const actions = false ? ''"],
     ['proposer sans le droit', 'if (!vue.droits.proposer) return \'\';', ''],
-    ['lecture sans droit', "if (!vue.droits.lire) return", "if (false) return"],
+    ['lecture sans droit', "if (!vue.droits.lire) return '<div class=\"ob-vide\" data-etat=\"sans-droit\"><p>Vous n\\'avez pas le droit de lire les objectifs de cette station.</p></div>';\n    const erreurs", "if (false) return '<div class=\"ob-vide\" data-etat=\"sans-droit\"><p>Vous n\\'avez pas le droit de lire les objectifs de cette station.</p></div>';\n    const erreurs"],
     ['origine forcée', "p_origine: 'gerant'", "p_origine: 'proposition_nexus'"],
     ['texte non échappé', "String(s == null ? '' : s).replace(/[&<>\"']/g,", "String(s == null ? '' : s).replace(/[]/g,"],
   ];

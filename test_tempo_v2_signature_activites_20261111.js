@@ -146,7 +146,8 @@ t('le JS de la page est celui du lot Conseiller NEXUS et pictogrammes (empreinte
   // Ré-épinglé le 02/12/2026 (#471) : chargerNatures reçoit siteId (la constante SITE_ACTUEL n'existait pas), rien d'autre.
   // Ré-épinglé le 03/12/2026 (nettoyage U3) : « En bref » nomme le mois de la carte (moisBoutique), plus d'import.
   // Ré-épinglé le 03/12/2026 (S2-Boutique, #409) : la carte Boutique lit le résultat officiel (resultats_lire_courant), plus de natures ni de calcul navigateur.
-  assert.strictEqual(h, 'd1580f20ab945bc700ac0e8df447a453fc4680024bdc5477bafa062cd865318e');
+  // Ré-épinglé le 05/12/2026 (lot S2) : une ligne monte le bouton « Mes objectifs » (nexus-objectifs-bouton.js), rien d'autre.
+  assert.strictEqual(h, '5a362adeb908eaa39a04d304777dd0b79c069c2f94688eef0253210bbc17e50c');
 });
 
 t('nexus-tempo.js intact (aucune référence aux classes de signature)', () => {

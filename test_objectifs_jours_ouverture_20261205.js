@@ -46,7 +46,7 @@ function epreuvesEcran(E) {
   ok(Math.abs(sans.projection.projete - (sans.realise + rythme * 165)) < 1e-6, 'sans paramètre : 165 jours restants au calendrier');
   ok(Math.abs(avec.projection.projete - (avec.realise + rythme * 164)) < 1e-6, 'avec 25 décembre et 1er janvier : 164 jours d\'ouverture restants');
   ok(Math.abs(vide.projection.projete - sans.projection.projete) < 1e-6, 'liste vide : le calendrier complet');
-  ok(/faute de calendrier d'ouverture renseigné/.test(sans.methodeJours) && /faute de calendrier/.test(vide.methodeJours), 'sans paramètre ou liste vide : la méthode dit « au calendrier »');
+  ok(/faute de calendrier d'ouverture renseigné/.test(sans.methodeJours) && /ouverte tous les jours \(paramètre de la station\)/.test(vide.methodeJours) && !/faute de calendrier/.test(vide.methodeJours), 'sans paramètre : « au calendrier » ; liste vide : « ouverte tous les jours »');
   ok(/hors 25 décembre et 1er janvier/.test(avec.methodeJours) && !/faute de calendrier/.test(avec.methodeJours), 'avec paramètre : la méthode nomme les dates');
   const html = E.rendre(E.construireVue(entree({ joursFermes: ['12-25', '01-01'] })));
   ok(/jours d(?:'|&#39;)ouverture de la station, hors 25 décembre et 1er janvier/.test(html), 'le texte de méthode affiché reflète le paramètre');
