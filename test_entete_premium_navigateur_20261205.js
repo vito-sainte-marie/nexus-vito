@@ -57,7 +57,8 @@ const pages = {
         ok(m.bouton, lib + ' : bouton Mes objectifs présent'); ok((w < 481) === (m.chevron === 'none'), lib + ' : chevron ' + m.chevron);
         ok(m.boutonDroite <= m.vw - 8, lib + ' : bouton dans la fenêtre');
       } else ok(!m.svg, lib + ' : pas de courbe (réservée à Tempo)');
-      if (nom === 'brief') ok(m.haut >= 130 && m.haut <= 150, lib + ' : hauteur stable ' + Math.round(m.haut) + ' px (réserve de 132 px)');
+      if (nom === 'brief') ok(await page.evaluate(() => { const g = document.querySelector('.nx-signature'); return !!g && g.textContent.trim() === 'Voir clair. Décider juste.' && g.querySelector('span').textContent === 'Décider juste.' && getComputedStyle(g.querySelector('span')).color !== getComputedStyle(g).color; }), lib + ' : signature « Voir clair. Décider juste. », seconde phrase atténuée');
+      if (nom === 'brief') ok(Math.round(m.haut) === 148, lib + ' : hauteur stable égale à la réserve de 148 px (' + Math.round(m.haut) + ' px)');
       if (nom === 'brief' || nom === 'objectifs') ok(!(await page.evaluate(() => !!document.querySelector('.logo-frame, .logo'))), lib + ' : pas de logo');
       await ctx.close();
     }

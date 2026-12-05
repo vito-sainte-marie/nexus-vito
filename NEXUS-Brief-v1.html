@@ -392,7 +392,7 @@
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
   /* V2 Reveal (CLS du Brief = 0) : l'en-tête garde sa hauteur avant d'être rempli (le séparateur et le Brief ne descendent pas),
      et le pied de page reste invisible tant que le Brief charge (il n'apparaît qu'une fois la place définitive prise). */
-  #nexus-header.nx-entete{min-height:132px; padding:18px 18px 14px; margin:12px 12px 0; border-radius:16px;}
+  #nexus-header.nx-entete{min-height:148px; padding:18px 18px 14px; margin:12px 12px 0; border-radius:16px;}
   #nexus-header{min-height:120px; box-sizing:border-box;} /* 34 de marges + ~86 : titre et station chacun sur deux lignes ; 98 puis 104 laissaient 0,0044 puis 0,0032 de CLS (extrapolé à 0 vers 120 px) */
   #briefRoot[data-state="wait"]~#briefFooter, #briefRoot[data-state="loading"]~#briefFooter{visibility:hidden;}
 </style>
@@ -2236,6 +2236,7 @@
       <div class="nx-corps">
         <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS</p>
         <div class="nx-titre nx-in" style="--nx-d:100ms">Brief <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
+        <p class="nx-signature nx-in" style="--nx-d:150ms">Voir clair. <span>Décider juste.</span></p>
         <div class="station nx-in" style="--nx-d:200ms">${STATION_CONFIG.station_nom}</div>
       </div>
       <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;

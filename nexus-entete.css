@@ -27,7 +27,7 @@
 .nx-entete .nx-titre{font-family:var(--h-police-titre); font-weight:500; letter-spacing:-0.035em; line-height:1.04; color:var(--h-texte); font-size:52px; margin:8px 0 0;}
 .nx-entete .nx-signature{font-family:var(--t-sans, var(--sans)); font-size:15px; line-height:1.5; color:var(--h-texte); margin:12px 0 0; max-width:520px;}
 .nx-signature span{color:var(--h-mid);}
-.nx-entete--standard{padding:18px 18px 14px; margin:12px 12px 0; min-height:132px;}
+.nx-entete--standard{padding:18px 18px 14px; margin:12px 12px 0; min-height:148px;}
 .nx-entete--standard .nx-titre{font-size:40px;}
 .nx-entete--compact{padding:16px 18px 12px; margin:12px 0 0;}
 .nx-entete--compact .nx-titre{font-size:30px; margin-top:6px;}
