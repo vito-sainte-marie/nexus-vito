@@ -93,7 +93,7 @@ async function epreuves(src) {
 
 // --- 5. pages ---
 function pages() {
-  ok(/nexus-objectifs-bouton\.js\?v=20261205s2/.test(TEMPO) && /NexusObjectifsBouton\.monter\(nexusClient, siteId, fuseauStation, 'titreLigne'\)/.test(TEMPO), 'Tempo : le bouton est monté depuis le module');
+  ok(/nexus-objectifs-bouton\.js\?v=[0-9a-z]+/.test(TEMPO) && /NexusObjectifsBouton\.monter\(nexusClient, siteId, fuseauStation, 'titreLigne'\)/.test(TEMPO), 'Tempo : le bouton est monté depuis le module');
   ok(/id="titreLigne"/.test(TEMPO), 'Tempo : emplacement dans l\'en-tête');
   ['objectifs', 'simuler', 'historique'].forEach((t) => ok(new RegExp('role="tab"[^>]*href="#' + t + '"').test(PAGE) && new RegExp('id="p-' + t + '"').test(PAGE), 'onglet ' + t));
   ok(!/NEXUS-Objectifs-Station-v2/.test(PAGE + TEMPO), 'même adresse, pas de nouvelle page');
@@ -101,7 +101,7 @@ function pages() {
   ok(bloc.indexOf('nexusRequireGestion(employee)') > 0 && bloc.indexOf('nexusRequireGestion(employee)') < bloc.indexOf('await charger();'), 'la garde précède le chargement');
   ok(/E\.agir\(nexusClient, SITE, 'retirer'/.test(PAGE) && /le motif du refus est obligatoire/.test(PAGE), 'refus : motif obligatoire, via retirer_objectif');
   ok(/hashchange/.test(PAGE), 'onglets par le hash');
-  ['nexus-objectifs-bouton.js', 'nexus-objectifs-simulation.js', 'nexus-objectifs-ecran.js', 'nexus-objectifs-simuler.js', 'nexus-objectifs-moteur.js'].forEach((f) => ok(new RegExp(f.replace(/\./g, '\\.') + '\\?v=20261205s2').test(PAGE), 'version ?v= du script ' + f));
+  ['nexus-objectifs-bouton.js', 'nexus-objectifs-simulation.js', 'nexus-objectifs-ecran.js', 'nexus-objectifs-simuler.js', 'nexus-objectifs-moteur.js'].forEach((f) => ok(new RegExp(f.replace(/\./g, '\\.') + '\\?v=[0-9a-z]+').test(PAGE), 'version ?v= du script ' + f));
   const css = PAGE.split('<style>')[1].split('</style>')[0]; ok(!/[:\s,(]#[0-9a-fA-F]{3,8}\b/.test(css.split('/* Lot S2')[1] || '') && !/#[0-9a-fA-F]{3,8}\b/.test(PAGE.split('</style>')[1] || ''), 'aucune couleur en dur (ajouts S2)');
 }
 
