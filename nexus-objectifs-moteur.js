@@ -93,6 +93,46 @@
     };
   }
 
+
+  // ---------- 2b. jours d'ouverture (Guardian 7438439589) ----------
+  // La station est ouverte tous les jours sauf les dates récurrentes listées (« MM-JJ »). Le 29 février est accepté (jour et mois valides),
+  // une date n'est jamais comptée deux fois, une entrée invalide est écartée. Pas de liste : le calendrier complet.
+  const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function jourFermeValide(mmjj) {
+    const m = /^(\d{2})-(\d{2})$/.exec(String(mmjj == null ? '' : mmjj));
+    if (!m) return false;
+    const mo = +m[1], j = +m[2];
+    if (mo < 1 || mo > 12 || j < 1) return false;
+    return j <= new Date(Date.UTC(2024, mo, 0)).getUTCDate(); // 2024 est bissextile : 02-29 passe, 02-30 non
+  }
+  function normaliserJoursFermes(liste) {
+    if (!Array.isArray(liste)) return [];
+    const vus = {}, sortie = [];
+    liste.forEach((x) => { if (jourFermeValide(x) && !vus[x]) { vus[x] = true; sortie.push(x); } });
+    return sortie;
+  }
+  // Jours d'ouverture entre deux dates incluses : les jours du calendrier moins ceux dont « MM-JJ » est exclu (chacun une seule fois).
+  function joursOuvertsEntre(debut, fin, joursFermes) {
+    const a = analyserJour(debut), b = analyserJour(fin);
+    if (!a || !b || b.t < a.t) return 0;
+    const exclus = {}; normaliserJoursFermes(joursFermes).forEach((x) => { exclus[x] = true; });
+    let n = 0;
+    for (let t = a.t; t <= b.t; t += 86400000) {
+      const d = new Date(t);
+      if (!exclus[pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate())]) n++;
+    }
+    return n;
+  }
+  function jourEnLettres(mmjj) { const j = +mmjj.slice(3, 5); return (j === 1 ? '1er' : String(j)) + ' ' + NOMS_MOIS[+mmjj.slice(0, 2) - 1]; }
+  function libelleJoursFermes(liste) {
+    const l = normaliserJoursFermes(liste);
+    return l.length ? 'Ouverte tous les jours sauf : ' + l.map(jourEnLettres).join(', ') : 'Ouverte tous les jours';
+  }
+  function listeEnLettres(liste) {
+    const l = normaliserJoursFermes(liste).map(jourEnLettres);
+    return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
+  }
+
   // ---------- 3. projection prudente ----------
   // p : { cible, realise, periodeDebut, periodeFin, jourCourant, joursMesures, joursOuvertsRestants }
   // joursMesures : nombre de jours de la période où la grandeur a été réellement mesurée (un jour sans mesure n'est pas un zéro).
@@ -197,7 +237,7 @@
   }
 
   global.NexusObjectifsMoteur = {
-    MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
+    MOIS_MINIMUM_RECUL, JOURS_MESURES_MINIMUM, joursEntre, joursDuMois, jourFermeValide, normaliserJoursFermes, joursOuvertsEntre, libelleJoursFermes, listeEnLettres, repartirParSaisonnalite, cibleAttendueADate, trajectoire,
     projeter, phraseSituation, historiqueRevisions, lireEcartAuxObjectifs, potentiel, mentionOrigine,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

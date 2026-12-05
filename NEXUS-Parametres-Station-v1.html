@@ -273,6 +273,7 @@
 <script defer src="nexus-desktop.js?v=20261204le"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-calendrier-site.js"></script>
+<script defer src="nexus-objectifs-moteur.js?v=20261205jo"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261122-1900"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
@@ -499,6 +500,28 @@
       </div>
       <select id="academieScolaire" class="champ-recherche" style="margin-top:10px;max-width:320px;min-height:44px;"></select>
       <div class="toggle-etat" id="academieScolaireEtat">Chargement…</div>
+    </div>
+
+    <!-- 05/12/2026 — Jours d'ouverture (station_config.jours_fermes, liste de dates récurrentes « MM-JJ » ; NULL = non renseigné,
+         la prévision de la page Objectifs compte alors au calendrier et le dit). Revue Guardian 7438439589. Règles de date dans le
+         moteur partagé nexus-objectifs-moteur.js (29 février accepté, une date jamais comptée deux fois). -->
+    <div class="card" id="cardJoursOuverture">
+      <div class="section-label">Jours d'ouverture</div>
+      <div class="tr-text">
+        <div class="tr-title" id="joOuvertureTitre">Jours où la station est fermée</div>
+        <div class="tr-desc">La prévision de la page Objectifs compte les jours d'ouverture restants dans l'année. La station est ouverte tous les jours, sauf les dates ci-dessous, qui reviennent chaque année.</div>
+      </div>
+      <ul id="joListe" aria-labelledby="joOuvertureTitre" style="list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px;"></ul>
+      <div class="plg-ajout" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;">
+        <label for="joJour" class="tr-desc" style="margin:0;">Jour</label>
+        <select id="joJour" class="champ-recherche" style="max-width:90px;min-height:44px;margin:0;"></select>
+        <label for="joMois" class="tr-desc" style="margin:0;">Mois</label>
+        <select id="joMois" class="champ-recherche" style="max-width:160px;min-height:44px;margin:0;"></select>
+        <button type="button" class="btn btn-secondary" id="joAjouter" style="min-height:44px;">Ajouter cette date</button>
+        <button type="button" class="btn btn-secondary" id="joPilote" style="min-height:44px;">Mettre 25 décembre et 1er janvier</button>
+      </div>
+      <div class="toggle-etat" id="joEtat" role="status">Chargement…</div>
+      <button type="button" class="btn btn-primary" id="joEnregistrer" style="margin-top:12px;min-height:44px;" disabled>Enregistrer</button>
     </div>
 
         <div class="psec-subgroup-label" style="margin-top:20px;">Pointage</div>
@@ -2341,6 +2364,70 @@
     e.target.dataset.avant = v || '';
     majEtatAcademie(v);
   });
+
+
+  // ------------------------------------------------------------
+  // Jours d'ouverture (05/12/2026) — station_config.jours_fermes (NULL = non renseigné, liste vide = ouverte tous les jours).
+  // ------------------------------------------------------------
+  (function initJoursOuverture() {
+    const liste = document.getElementById('joListe'), etat = document.getElementById('joEtat');
+    const selJour = document.getElementById('joJour'), selMois = document.getElementById('joMois');
+    const bAj = document.getElementById('joAjouter'), bPi = document.getElementById('joPilote'), bEn = document.getElementById('joEnregistrer');
+    const MO = () => window.NexusObjectifsMoteur;
+    const NOMS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const p2 = (n) => (n < 10 ? '0' : '') + n;
+    let courant = [], enregistre = null, lu = false;
+    selMois.innerHTML = NOMS.map((n, i) => '<option value="' + p2(i + 1) + '">' + n + '</option>').join('');
+    function remplirJours() {
+      const mo = +selMois.value, max = new Date(Date.UTC(2024, mo, 0)).getUTCDate(), avant = selJour.value;
+      let h = ''; for (let j = 1; j <= max; j++) h += '<option value="' + p2(j) + '">' + (j === 1 ? '1er' : j) + '</option>';
+      selJour.innerHTML = h; if (avant && +avant <= max) selJour.value = avant;
+    }
+    selMois.addEventListener('change', remplirJours); remplirJours();
+    function libelleEtat() {
+      if (!lu) return;
+      const m = MO();
+      if (enregistre === null && !courant.length) return 'Non renseigné : la prévision des objectifs compte les jours au calendrier. ' + 'Ajoutez les dates de fermeture ou enregistrez une liste vide pour dire « ouverte tous les jours ».';
+      return m.libelleJoursFermes(courant) + '.';
+    }
+    function dessiner() {
+      const m = MO();
+      liste.innerHTML = courant.map((x) => '<li style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border:1px solid var(--hairline);border-radius:999px;">' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '<button type="button" class="btn btn-secondary" data-retirer="' + x + '" aria-label="Retirer le ' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '" style="min-height:44px;min-width:44px;padding:0 10px;">Retirer</button></li>').join('');
+      etat.textContent = libelleEtat() || etat.textContent;
+      const modif = enregistre === null || JSON.stringify(courant) !== JSON.stringify(enregistre);
+      bEn.disabled = !lu || !modif;
+    }
+    liste.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-retirer]'); if (!b) return;
+      courant = courant.filter((x) => x !== b.getAttribute('data-retirer')); dessiner();
+    });
+    bAj.addEventListener('click', () => {
+      const v = selMois.value + '-' + selJour.value, m = MO();
+      if (!m.jourFermeValide(v)) { etat.textContent = 'Date invalide : ce jour n\'existe pas dans ce mois.'; return; }
+      if (courant.indexOf(v) >= 0) { etat.textContent = 'Cette date est déjà dans la liste.'; return; }
+      courant = courant.concat([v]); dessiner();
+    });
+    bPi.addEventListener('click', () => { courant = ['12-25', '01-01']; dessiner(); });
+    bEn.addEventListener('click', async () => {
+      bEn.disabled = true;
+      const { error } = await nexusClient.from('station_config').upsert(
+        { site: employee.site_id, jours_fermes: MO().normaliserJoursFermes(courant), updated_at: new Date().toISOString() },
+        { onConflict: 'site' }
+      );
+      if (error) { console.error('Enregistrement jours_fermes:', error); etat.textContent = 'Enregistrement impossible, réessayez. La liste enregistrée n\'a pas changé.'; bEn.disabled = false; return; }
+      enregistre = MO().normaliserJoursFermes(courant); courant = enregistre.slice(); dessiner();
+      etat.textContent = 'Enregistré. ' + MO().libelleJoursFermes(courant) + '.';
+      bEn.disabled = true;
+    });
+    (async function charger() {
+      const { data, error } = await nexusClient.from('station_config').select('jours_fermes').eq('site', employee.site_id).maybeSingle();
+      if (error) { console.error('Chargement jours_fermes:', error); etat.textContent = 'Lecture impossible, réessayez.'; return; }
+      lu = true;
+      const v = data && Array.isArray(data.jours_fermes) ? MO().normaliserJoursFermes(data.jours_fermes) : null;
+      enregistre = v; courant = v ? v.slice() : [];
+      dessiner();
+    })();
+  })();
 
   // ------------------------------------------------------------
   // Pointage des employés (16/08/2026) — station_config.pointage_actif,

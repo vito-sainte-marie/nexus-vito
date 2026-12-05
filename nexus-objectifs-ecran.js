@@ -38,6 +38,8 @@
     const veille = decaler(aujourdhui, -1);
     const jourCourant = +veille.slice(0, 4) === annee ? veille : null;
     const debutAnnee = annee + '-01-01', finAnnee = annee + '-12-31';
+    const joursFermes = Mo.normaliserJoursFermes(entree.joursFermes);
+    const methodeJours = joursFermes.length ? 'comptés sur les jours d\'ouverture de la station, hors ' + Mo.listeEnLettres(joursFermes) : 'comptés au calendrier faute de calendrier d\'ouverture renseigné pour la station';
     const cartes = INDICATEURS.map((id) => {
       const src = SOURCES[id];
       const cat = (entree.catalogue || []).find((c) => c.indicateur_id === id) || null;
@@ -69,11 +71,12 @@
         mesures.forEach((j) => { const k = j.date.slice(0, 7); const x = parMois[k] || (parMois[k] = { n: 0, somme: 0 }); x.n += 1; x.somme += j.valeur; });
         Object.keys(parMois).forEach((k) => { const a = +k.slice(0, 4), m = +k.slice(5, 7); if (parMois[k].n === Mo.joursDuMois(a, m)) hist.push({ mois: m, valeur: parMois[k].somme }); });
       }
+      carte.methodeJours = methodeJours;
       carte.realise = realise; carte.joursMesures = joursMesures; carte.joursEcoules = joursEcoules;
       carte.reparti = carte.cible != null ? Mo.repartirParSaisonnalite(hist, carte.cible, src.decimales) : { etat: 'sans_objectif' };
       carte.trajectoire = carte.cible != null && realise != null && jourCourant ? Mo.trajectoire(carte.reparti, annee, jourCourant, realise, carte.cible) : { etat: 'indisponible' };
       carte.projection = carte.cible != null && realise != null && jourCourant
-        ? Mo.projeter({ cible: carte.cible, realise, periodeDebut: debutAnnee, periodeFin: finAnnee, jourCourant, joursMesures, joursOuvertsRestants: Mo.joursEntre(decaler(jourCourant, 1), finAnnee) })
+        ? Mo.projeter({ cible: carte.cible, realise, periodeDebut: debutAnnee, periodeFin: finAnnee, jourCourant, joursMesures, joursOuvertsRestants: Mo.joursOuvertsEntre(decaler(jourCourant, 1), finAnnee, joursFermes) })
         : { etat: 'trop_tot' };
       carte.phrase = Mo.phraseSituation({ cible: carte.cible, realise, trajectoire: carte.trajectoire, projection: carte.projection });
       return carte;
@@ -110,7 +113,7 @@
       (droits.valider ? ' <button type="button" class="ob-btn" data-action="valider" data-id="' + esc(p.id) + '">Valider</button> <button type="button" class="ob-btn ob-btn-sec" data-action="retirer" data-id="' + esc(p.id) + '">Retirer</button>' : '') + '</li>').join('') + '</ul>' : '';
     return '<article class="ob-carte" data-indicateur="' + esc(c.id) + '" aria-label="' + esc(c.titre) + '"><header><h3>' + esc(c.titre) + '</h3>' + bandeau + '</header>' +
       realise + cible + traj + prev + phrases +
-      '<details class="ob-details"><summary>Détails, révisions et source</summary>' + repart + rev + props + '<p class="ob-note">Méthode de la prévision : réalisé divisé par les jours mesurés, appliqué aux jours restants de l\'année, comptés au calendrier faute de calendrier d\'ouverture connu. Elle n\'est donnée qu\'à partir de la moitié de l\'année et de dix jours mesurés.</p><p class="ob-note">Source du réalisé : ' + esc(c.source) + (c.aFiabiliser ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé sous arbitrage consigné.' : '') + '</p></details></article>';
+      '<details class="ob-details"><summary>Détails, révisions et source</summary>' + repart + rev + props + '<p class="ob-note">Méthode de la prévision : réalisé divisé par les jours mesurés, appliqué aux jours restants de l\'année, ' + esc(c.methodeJours) + '. Elle n\'est donnée qu\'à partir de la moitié de l\'année et de dix jours mesurés.</p><p class="ob-note">Source du réalisé : ' + esc(c.source) + (c.aFiabiliser ? ' Cette grandeur reste à fiabiliser : l\'objectif peut être posé sous arbitrage consigné.' : '') + '</p></details></article>';
   }
   function rendreProposer(vue) {
     if (!vue.droits.proposer) return '';
@@ -162,7 +165,7 @@
     const droits = {}; Object.keys(DROITS).forEach((d, i) => { droits[d] = droitsLus[i]; });
     if (!droits.lire) return { aujourdhui, droits, catalogue: [], objectifs: [], series: {}, habilitations: [], employes: [], erreurs: {} };
     const Marge = global.NexusMargeOfficielle;
-    const [cat, obj, audits, fdj, marge, hab, emp] = await Promise.all([
+    const [cat, obj, audits, fdj, marge, hab, emp, cfg] = await Promise.all([
       client.from('objectif_catalogue').select('*').in('indicateur_id', INDICATEURS),
       client.from('station_objectifs').select('*').eq('site', site).in('indicateur_id', INDICATEURS),
       toutesLesLignes(() => client.from('audits_caisse').select('date, quart, litrage_gazole, litrage_sp95, litrage_gnr, vente_boutique').eq('site', site).gte('date', debut).lte('date', fin).order('date', { ascending: true })),
@@ -170,9 +173,10 @@
       Marge && Marge.chargerSerie ? Marge.chargerSerie(client, { nbMois: 24, fin: aujourdhui }).catch(() => null) : Promise.resolve(null),
       droits.valider ? client.from('objectif_habilitation').select('employe_id, droit, revoque_le').eq('site', site) : Promise.resolve({ data: [], error: null }),
       droits.valider ? client.from('employees').select('id, nom, role').eq('site_id', site).eq('actif', true).in('role', ['manager', 'gerant']) : Promise.resolve({ data: [], error: null }),
+      client.from('station_config').select('jours_fermes').eq('site', site).maybeSingle().then((r) => r, () => ({ data: null, error: true })),
     ]);
     return {
-      aujourdhui, droits, catalogue: cat.error ? [] : cat.data, objectifs: obj.error ? [] : obj.data,
+      aujourdhui, droits, joursFermes: cfg && !cfg.error && cfg.data ? cfg.data.jours_fermes : null, catalogue: cat.error ? [] : cat.data, objectifs: obj.error ? [] : obj.data,
       series: { litres: audits.error ? [] : T.joursLitresCompletsPiste(audits.data), boutique: audits.error ? [] : T.joursBoutiqueCompletsAudits(audits.data), fdj: fdj.error ? [] : T.joursCaFdjComplets(fdj.data), marge: marge || [] },
       habilitations: hab.error ? [] : hab.data, employes: emp.error ? [] : emp.data,
       erreurs: { catalogue: !!cat.error, objectifs: !!obj.error, audits: !!audits.error, fdj: !!fdj.error, marge: !marge },
