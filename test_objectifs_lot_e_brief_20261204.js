@@ -53,6 +53,7 @@ const brief = lire('NEXUS-Brief-v1.html');
 ok(/renderObjectifsPotentiel\(\)/.test(brief) && /chargerObjectifsPotentiel\(\);/.test(brief), 'Brief : section et chargeur');
 ok(['nexus-objectifs-moteur.js', 'nexus-objectifs-ecran.js', 'nexus-brief-objectifs.js'].every((s) => brief.includes(s)), 'Brief : scripts chargés');
 ok(/MARGE_PLUS_BRIEF = margePlusResultat/.test(brief) && !/ecartsMargeDeLaPeriode/.test(lire('nexus-brief-objectifs.js')), 'le bloc consomme le résultat de Marge+, ne rappelle pas le moteur');
+ok(/\.obj-bloc a\{color:var\(--cyan\)/.test(brief) && /\.obj-bloc a:focus-visible/.test(brief), 'liens du bloc : jeton de la charte (Jour et Nuit) et focus visible');
 ok(/ecartsLignes: ecarts\.map/.test(lire('nexus-brief-donnees.js')), 'Marge+ rend ses lignes par article');
 ok(!/—/.test(lire('nexus-brief-objectifs.js').replace(/^\/\/.*$/gm, '')), 'aucun tiret long affiché');
 console.log('OK — bloc Brief : ' + n + ' vérifications, 7 mutants détectés\n' + n + '/' + n);
