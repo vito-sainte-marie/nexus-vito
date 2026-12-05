@@ -149,6 +149,17 @@ function epreuves(S) {
   const zero = S.creer(entree({ reference: Object.assign({}, entree().reference, { 'CARB-VOL-TOT': { mois: m12(0), couverture: couv() } }) }));
   egal(G(zero, 'CARB-VOL-TOT').repartition.etat, 'pas_assez_de_recul', 'une référence à zéro ne se répartit pas');
 
+  // --- 5b. référence annuelle portée à part du profil de saison (Guardian 7440860002) ---
+  const estimee = S.creer(entree({ reference: Object.assign({}, entree().reference, { 'CARB-VOL-TOT': { mode: 'cloture_estimee', estime: true, annuelle: 960000, mois: [1000, 2000, 3000, null, null, null, null, null, null, null, null, null], couverture: couv({ joursMesures: 200, joursEcoules: 338 }) } }) }));
+  egal(G(estimee, 'CARB-VOL-TOT').reference.annuelle, 960000, 'référence annuelle estimée portée telle quelle');
+  egal(G(estimee, 'CARB-VOL-TOT').reference.estime, true, 'référence marquée estimée');
+  const est5 = geste(S.reglerPourcent(estimee, 'CARB-VOL-TOT', '5'));
+  egal(G(est5, 'CARB-VOL-TOT').objectif.cible, 1008000, 'le pourcentage s\'applique à l\'estimation, même avec moins de 12 mois connus');
+  egal(G(est5, 'CARB-VOL-TOT').repartition.etat, 'pas_assez_de_recul', 'le profil de saison reste « pas assez de recul » sous 12 mois connus');
+  egal(G(est5, 'CARB-VOL-TOT').effort.ecartAnnuel, 48000, 'effort calculé sur l\'écart à l\'estimation');
+  egal(G(sim, 'CARB-VOL-TOT').reference.estime, false, 'référence non estimée par défaut');
+  egal(G(S.creer(entree({ reference: { 'CARB-VOL-TOT': { annuelle: -5, mois: m12(1), couverture: couv() } } })), 'CARB-VOL-TOT').reference.annuelle, 12, 'valeur annuelle invalide écartée : somme des mois');
+
   // --- 6. calendrier ---
   egal(S.calendrier(2027, ['12-25', '01-01']).annuel, 363, '363 jours d\'ouverture en 2027 avec 12-25 et 01-01');
   egal(S.calendrier(2027, null).annuel, 365, '365 jours sans paramètre');
@@ -283,6 +294,7 @@ let moteurCache = null; function monterMoteur() { if (!moteurCache) { const g = 
     ['cible saisie reconvertie depuis le pourcentage', "if (reg.mode === 'cible') { cible = sur(reg.cibleSaisie)", "if (false) { cible = sur(reg.cibleSaisie)"],
     ['mois ajusté perdu au changement de cible', "const fixes = {}; cleAjustes.forEach((m) => { fixes[m] = aj[m]; });", "const fixes = {};"],
     ['calendrier non lu', "mois.push(M.joursOuvertsEntre(annee + '-' + pad(m) + '-01', annee + '-' + pad(m) + '-' + pad(M.joursDuMois(annee, m)), fermes));", "mois.push(M.joursDuMois(annee, m));"],
+    ['estimation ignorée', "const referenceAnnuelle = (ref) => (ref.annuelle !== null ? ref.annuelle :", "const referenceAnnuelle = (ref) => (false ? ref.annuelle :"],
     ['sans paramètre non signalé', "renseigne: Array.isArray(joursFermes)", "renseigne: true"],
     ['mois partiel dans le rapport', "x.complet === true", "true"],
     ['rapport sous le minimum', "if (mois.length < MOIS_MINIMUM_RAPPORT) return", "if (false) return"],

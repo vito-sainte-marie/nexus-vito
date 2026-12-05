@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#07131E">
-<title>Objectifs de la station · NEXUS</title>
+<title>Mes objectifs · NEXUS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -61,6 +61,57 @@ a{color:var(--t-cyan);}
 .ob-btn:focus-visible,.ob-form input:focus-visible,.ob-form select:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .ob-alerte,.ob-retour{margin-top:12px; font-size:13.5px; padding:10px 12px; border-radius:8px; border:1px solid var(--t-amber); color:var(--t-text);}
 .ob-vide,.reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
+/* Lot S2 : page secondaire de Tempo à trois onglets, tableau de travail, simulation (jetons --t-*, aucune couleur en dur) */
+.retour-tempo{display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--t-cyan); text-decoration:none;}
+.retour-tempo:hover{text-decoration:underline;}
+.retour-tempo:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.greet .ob-icone{vertical-align:-4px; margin-right:6px; color:var(--t-cyan);}
+.ob-puce{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--t-mid); margin-top:4px;}
+.ob-point{width:8px; height:8px; border-radius:50%; background:var(--t-mid); flex-shrink:0;}
+.ob-puce[data-ton="ambre"] .ob-point{background:var(--t-amber);} .ob-puce[data-ton="vert"] .ob-point{background:var(--t-green);}
+.ob-onglets{display:flex; gap:4px; border-bottom:1px solid var(--t-line); margin-top:8px; overflow-x:auto;}
+.ob-onglets a{display:inline-flex; align-items:center; min-height:44px; padding:0 16px; font-size:14px; font-weight:500; color:var(--t-mid); text-decoration:none; border-bottom:2px solid transparent; white-space:nowrap;}
+.ob-onglets a[aria-selected="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
+.ob-onglets a:focus-visible{outline:2px solid var(--t-cyan); outline-offset:-2px;}
+.ob-panneau{margin-top:14px;}
+.ob-defil{overflow-x:auto;}
+.ob-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+.ob-tableau{width:100%; border-collapse:collapse; font-size:13px; background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+.ob-tableau th,.ob-tableau td{padding:10px 8px; text-align:left; vertical-align:top; border-bottom:1px solid var(--t-line);}
+.ob-tableau thead th{font-size:11.5px; font-weight:600; color:var(--t-mid); text-transform:uppercase; letter-spacing:.04em;}
+.ob-tableau td,.ob-tableau tbody th{display:table-cell;}
+.ob-tableau td > span{display:block;}
+.ob-tableau .ob-lib{display:block; margin-top:2px;}
+.ob-barre{position:relative; height:8px; border-radius:4px; background:var(--t-raised); border:1px solid var(--t-line); margin-bottom:4px; min-width:90px;}
+.ob-rempli{position:absolute; left:0; top:0; bottom:0; background:var(--t-cyan); border-radius:3px;}
+.ob-repere{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--t-text);}
+.ob-bandeau{margin-top:14px; padding:14px; border:1px solid var(--t-amber); border-radius:12px; background:var(--t-panel);}
+.ob-bandeau h3{font-size:15px; margin-bottom:8px;}
+.ob-annee,.ob-champ{display:inline-flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--t-mid); margin:6px 12px 6px 0;}
+.ob-annee select,.ob-champ input,.ob-champ select,.ob-simuler input[type="text"]{font:inherit; min-height:44px; padding:8px 10px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-raised); color:var(--t-text);}
+.ob-simuler input[type="range"]{width:100%; min-height:44px;}
+.ob-annee select:focus-visible,.ob-champ input:focus-visible,.ob-champ select:focus-visible,.ob-simuler input:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.ob-etiquette{display:inline-block; font-size:11px; padding:1px 8px; border-radius:8px; border:1px solid var(--t-line); color:var(--t-mid);}
+.ob-refus{margin-top:8px;}
+.ob-simuler-grille{display:grid; grid-template-columns:1fr; gap:14px; margin-top:8px;}
+@media (min-width:1000px){.ob-simuler-grille{grid-template-columns:minmax(0,1fr) 340px;}}
+.ob-synthese{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:14px; align-self:start;}
+.ob-synthese p{margin-top:8px; font-size:13.5px; line-height:1.5;}
+.ob-synthese h4{font-size:13px; margin-top:12px;}
+.ob-scenarios{display:inline-flex; gap:6px; flex-wrap:wrap; margin:6px 0;}
+.ob-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+.ob-btn:disabled{opacity:.5; cursor:not-allowed;}
+@media (max-width:640px){
+  .ob-tableau thead{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
+  .ob-tableau tr{display:block; border-bottom:1px solid var(--t-line); padding:8px 0;}
+  .ob-tableau th,.ob-tableau td{display:block; border:0; padding:4px 10px;}
+  .ob-tableau td[data-col]::before{display:block; font-size:11px; color:var(--t-mid); text-transform:uppercase; letter-spacing:.04em;}
+  .ob-tableau td[data-col="objectif"]::before{content:"Objectif officiel";} .ob-tableau td[data-col="realise"]::before{content:"Réalisé à date";}
+  .ob-tableau td[data-col="taux"]::before{content:"Taux de réalisation";} .ob-tableau td[data-col="ecart"]::before{content:"Écart";}
+  .ob-tableau td[data-col="reste"]::before{content:"Reste à réaliser";} .ob-tableau td[data-col="projection"]::before{content:"Projection";}
+  .ob-tableau td[data-col="reference"]::before{content:"Référence";} .ob-tableau td[data-col="curseur"]::before{content:"Évolution";}
+  .ob-tableau td[data-col="effort"]::before{content:"Effort par jour d'ouverture";}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
@@ -69,11 +120,20 @@ a{color:var(--t-cyan);}
 <body>
 <div class="app" id="app">
   <div class="header" id="nexus-header">
-    <div class="id"><div class="greet">Objectifs de la station</div></div>
+    <div class="id"><a class="retour-tempo" href="NEXUS-Tempo-v2.html">‹ Tempo</a><div class="greet">Mes objectifs</div></div>
     <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
   </div>
-  <p class="sous" id="sous">Où je veux aller cette année, où j'en suis, ce qu'il me reste à faire.</p>
-  <main id="corps" aria-live="polite"></main>
+  <p class="sous" id="sous">Où je veux aller, où j'en suis, ce qu'il me reste à faire.</p>
+  <nav class="ob-onglets" role="tablist" aria-label="Mes objectifs">
+    <a role="tab" id="t-objectifs" href="#objectifs" data-onglet="objectifs" aria-controls="p-objectifs" aria-selected="true">Objectifs</a>
+    <a role="tab" id="t-simuler" href="#simuler" data-onglet="simuler" aria-controls="p-simuler" aria-selected="false">Simuler</a>
+    <a role="tab" id="t-historique" href="#historique" data-onglet="historique" aria-controls="p-historique" aria-selected="false">Historique</a>
+  </nav>
+  <main id="corps" aria-live="polite">
+    <section class="ob-panneau" id="p-objectifs" role="tabpanel" aria-labelledby="t-objectifs"></section>
+    <section class="ob-panneau" id="p-simuler" role="tabpanel" aria-labelledby="t-simuler" hidden></section>
+    <section class="ob-panneau" id="p-historique" role="tabpanel" aria-labelledby="t-historique" hidden></section>
+  </main>
   <div class="ob-retour" id="retour" role="status" hidden></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -89,53 +149,136 @@ a{color:var(--t-cyan);}
 <script src="nexus-tempo.js?v=20261204lc"></script>
 <script src="nexus-marge-officielle.js?v=20261205ma"></script>
 <script src="nexus-badge-etat.js"></script>
-<script src="nexus-objectifs-moteur.js?v=20261205s1"></script>
-<script src="nexus-objectifs-ecran.js?v=20261205jo"></script>
+<script src="nexus-objectifs-moteur.js?v=20261205s2"></script>
+<script src="nexus-objectifs-bouton.js?v=20261205s2"></script>
+<script src="nexus-objectifs-simulation.js?v=20261205s2"></script>
+<script src="nexus-objectifs-ecran.js?v=20261205s2"></script>
+<script src="nexus-objectifs-simuler.js?v=20261205s2"></script>
 <script>
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const E = window.NexusObjectifsEcran;
+  const E = window.NexusObjectifsEcran, SM = window.NexusObjectifsSimuler, B = window.NexusObjectifsBouton;
+  const ONGLETS = ['objectifs', 'simuler', 'historique'];
   let EMPLOYE = null, SITE = null, FUSEAU = null;
+  let ENTREE = null;            // une seule lecture à l'ouverture, filtrée par site ; aucune requête ensuite pendant la simulation
+  let ANNEE = null, FILTRE = '', SIM = null, ONGLET = 'objectifs';
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function dire(msg) { const r = $('retour'); r.textContent = msg; r.hidden = !msg; }
-  async function afficher() {
-    $('corps').innerHTML = E.SQUELETTE;
+  const vue = () => E.construireVue(Object.assign({}, ENTREE, { annee: ANNEE, utilisateurId: EMPLOYE && EMPLOYE.id }));
+  const bandeauPuce = () => {
+    const el = $('puceObjectifs'); if (!el || !ENTREE || !B) return;
+    const p = B.etatPuce(ENTREE.objectifs || [], ENTREE.aujourdhui);
+    el.innerHTML = B.pastille ? B.pastille(p) : esc(p.libelle);
+  };
+  // Rendu : conserve le champ actif (data-*) pour ne pas perdre la saisie au clavier.
+  function rendrePanneau(nom, html) {
+    const a = document.activeElement, cle = a && a.dataset ? Object.keys(a.dataset).filter((k) => /^(curseur|pct|cible|mois|refMode|saisieRef|annee|filtre|motif)/.test(k))[0] : null;
+    const val = cle ? a.dataset[cle] : null;
+    $('p-' + nom).innerHTML = html;
+    if (cle) { const attr = 'data-' + cle.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()); const n = $('p-' + nom).querySelector('[' + attr + (val ? '="' + String(val).replace(/"/g, '\\"') + '"' : '') + ']'); if (n && n.focus) n.focus(); }
+  }
+  function peindre() {
+    ONGLETS.forEach((n) => {
+      $('p-' + n).hidden = n !== ONGLET;
+      $('t-' + n).setAttribute('aria-selected', String(n === ONGLET));
+    });
+    if (!ENTREE) return;
+    if (ONGLET === 'objectifs') rendrePanneau('objectifs', E.rendre(vue()));
+    else if (ONGLET === 'historique') rendrePanneau('historique', E.rendreHistorique(vue(), FILTRE));
+    else {
+      if (!ENTREE.droits.lire) { rendrePanneau('simuler', '<div class="ob-vide" data-etat="sans-droit"><p>Vous n\'avez pas le droit de lire les objectifs de cette station.</p></div>'); return; }
+      if (!SIM) SIM = SM.init({ station: SITE, aujourdhui: ENTREE.aujourdhui, series: ENTREE.series, joursFermes: ENTREE.joursFermes, droits: ENTREE.droits, objectifs: ENTREE.objectifs, utilisateurId: EMPLOYE && EMPLOYE.id });
+      rendrePanneau('simuler', SM.rendre(SIM));
+    }
+  }
+  function choisir() {
+    const h = (location.hash || '').replace('#', '');
+    ONGLET = ONGLETS.indexOf(h) >= 0 ? h : 'objectifs';
+    peindre();
+  }
+  async function charger() {
+    ONGLET = ONGLETS.indexOf((location.hash || '').replace('#', '')) >= 0 ? (location.hash || '').replace('#', '') : 'objectifs';
+    ONGLETS.forEach((n) => { $('p-' + n).hidden = n !== ONGLET; });
+    $('p-' + ONGLET).innerHTML = E.SQUELETTE;
     let entree;
     try { entree = await E.charger(nexusClient, SITE, FUSEAU, NexusTempo); }
-    catch (e) { $('corps').innerHTML = '<p class="ob-alerte" role="status">Lecture impossible pour le moment. Aucun chiffre n\'est affiché plutôt qu\'un chiffre faux.</p>'; return; }
-    if (entree.indetermine) { $('corps').innerHTML = '<p class="ob-alerte" role="status">Le fuseau horaire de la station est indéterminé : les objectifs ne peuvent pas être datés.</p>'; return; }
-    $('corps').innerHTML = E.rendre(E.construireVue(entree));
+    catch (e) { $('p-' + ONGLET).innerHTML = '<p class="ob-alerte" role="status">Lecture impossible pour le moment. Aucun chiffre n\'est affiché plutôt qu\'un chiffre faux.</p>'; return; }
+    if (entree.indetermine) { $('p-' + ONGLET).innerHTML = '<p class="ob-alerte" role="status">Le fuseau horaire de la station est indéterminé : les objectifs ne peuvent pas être datés.</p>'; return; }
+    ENTREE = entree; ANNEE = ANNEE || +entree.aujourdhui.slice(0, 4);
+    bandeauPuce();
+    peindre();
   }
+  window.addEventListener('hashchange', choisir);
+  const geste = (g, p) => { const r = SM.agir(SIM, g, p); SIM = r.etat; if (r.refus) SIM = Object.assign({}, SIM, { retour: r.refus }); peindre(); };
   document.addEventListener('click', async (ev) => {
+    const lien = ev.target.closest('[data-onglet]');
+    if (lien && lien.tagName === 'A' && lien.getAttribute('role') !== 'tab') { /* le hash fait le travail */ }
+    const sc = ev.target.closest('[data-scenario]');
+    if (sc && SIM) { geste('scenario', { nom: sc.dataset.scenario }); return; }
+    const g = ev.target.closest('[data-geste]');
+    if (g && SIM) { geste(g.dataset.geste, { id: g.dataset.id }); return; }
+    if (ev.target.closest('[data-geste-proposer],[data-geste-reessayer]') && SIM) {
+      const b = ev.target.closest('[data-geste-proposer],[data-geste-reessayer]');
+      const seulement = b.hasAttribute('data-geste-reessayer') && SIM.resultatsProposition ? SIM.resultatsProposition.resultats.filter((r) => !r.ok).map((r) => r.id) : null;
+      b.disabled = true;
+      const r = await SM.proposer(nexusClient, SITE, SIM, seulement);
+      const ancien = SIM.resultatsProposition && seulement ? SIM.resultatsProposition.resultats.filter((x) => seulement.indexOf(x.id) < 0) : [];
+      SIM = Object.assign({}, SIM, { resultatsProposition: { ok: r.ok, resultats: ancien.concat(r.resultats) } });
+      // La proposition est une écriture : on relit une fois pour que le bandeau et la pastille reflètent l'état réel.
+      try { const neuf = await E.charger(nexusClient, SITE, FUSEAU, NexusTempo); if (!neuf.indetermine) { ENTREE = neuf; SIM = Object.assign({}, SIM, { contexte: Object.assign({}, SIM.contexte, { objectifs: neuf.objectifs }) }); bandeauPuce(); } } catch (e) { /* le résultat par grandeur reste affiché */ }
+      peindre(); return;
+    }
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.getAttribute('data-action');
     b.disabled = true;
     const r = await E.agir(nexusClient, SITE, a, { id: b.dataset.id, employe: b.dataset.employe, droit: b.dataset.droit });
     dire(r.ok ? 'Fait.' : 'Refusé : ' + r.message);
-    if (r.ok) await afficher(); else b.disabled = false;
+    if (r.ok) await charger(); else b.disabled = false;
+  });
+  document.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.matches('[data-annee-choix]')) { ANNEE = +t.value; peindre(); return; }
+    if (t.matches('[data-filtre-historique]')) { FILTRE = t.value; peindre(); return; }
+    if (!SIM) return;
+    if (t.matches('[data-annee-simuler]')) { geste('annee', { annee: +t.value }); return; }
+    if (t.dataset.curseur) { geste('pct', { id: t.dataset.curseur, texte: t.value }); return; }
+    if (t.dataset.pct) { geste('pct', { id: t.dataset.pct, texte: t.value }); return; }
+    if (t.dataset.cible) { geste('cible', { id: t.dataset.cible, texte: t.value }); return; }
+    if (t.dataset.mois) { const [id, m] = t.dataset.mois.split(':'); geste('mois', { id, mois: +m, texte: t.value }); return; }
+    if (t.dataset.refMode) { geste('reference', { id: t.dataset.refMode, mode: t.value }); return; }
+    if (t.dataset.saisieRef) { geste('reference', { id: t.dataset.saisieRef, mode: 'saisie', texte: t.value }); return; }
+    if (t.matches('[data-motif]')) { SIM = SM.agir(SIM, 'motif', { texte: t.value }).etat; }
   });
   document.addEventListener('submit', async (ev) => {
-    const f = ev.target.closest('form[data-form="proposer"]'); if (!f) return;
+    const f = ev.target.closest('form[data-form]'); if (!f) return;
     ev.preventDefault();
     const d = new FormData(f);
-    const r = await E.agir(nexusClient, SITE, 'proposer', { indicateur: d.get('indicateur'), horizon: d.get('horizon'), debut: d.get('debut'), cible: d.get('cible'), motif: d.get('motif') });
-    dire(r.ok ? 'Proposition enregistrée : elle attend une validation.' : 'Refusé : ' + r.message);
-    if (r.ok) await afficher();
+    let r;
+    if (f.dataset.form === 'proposer') {
+      r = await E.agir(nexusClient, SITE, 'proposer', { indicateur: d.get('indicateur'), horizon: d.get('horizon'), debut: d.get('debut'), cible: d.get('cible'), motif: d.get('motif') });
+      dire(r.ok ? 'Proposition enregistrée : elle attend une validation.' : 'Refusé : ' + r.message);
+    } else if (f.dataset.form === 'refuser') {
+      const motif = String(d.get('motif') || '').trim();
+      if (!motif) { dire('Refusé : le motif du refus est obligatoire.'); return; }
+      r = await E.agir(nexusClient, SITE, 'retirer', { id: f.dataset.id, motif });
+      dire(r.ok ? 'Proposition refusée.' : 'Refusé : ' + r.message);
+    } else return;
+    if (r.ok) await charger();
   });
   nexusRequireAuth().then(async (employee) => {
     if (!employee) return;
-    if (!nexusRequireGestion(employee)) { $('corps').innerHTML = '<div class="reserve">Cette page est réservée aux managers et au gérant.</div>'; return; }
+    if (!nexusRequireGestion(employee)) { $('p-objectifs').innerHTML = '<div class="reserve">Cette page est réservée aux managers et au gérant.</div>'; return; }
     EMPLOYE = employee; SITE = employee.site_id;
     const fz = await NexusStation.fuseauDeLaStation(SITE);
     FUSEAU = fz && fz.timezone || null;
-    // En-tête commun (identité de la station, retour, menu). Le cadre du logo n'existe que si la station a un logo.
+    // En-tête commun. Le cadre du logo n'existe que si la station a un logo.
     try {
       const { data: site } = await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE).maybeSingle();
-      const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       $('nexus-header').innerHTML = (site && site.logo_url ? '<div class="logo-frame"><img class="logo" src="' + esc(site.logo_url) + '" alt="' + esc(site.nom_entreprise) + '" onerror="this.parentNode.style.display=\'none\'"></div>' : '') +
-        '<div class="id"><div class="greet">Objectifs de la station</div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
+        '<div class="id"><a class="retour-tempo" href="NEXUS-Tempo-v2.html">‹ Tempo</a><div class="greet">Mes objectifs</div><div id="puceObjectifs" aria-live="polite"></div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
     } catch (e) { /* l'en-tête de repli reste en place */ }
-    await afficher();
+    await charger();
   });
 })();
 </script>

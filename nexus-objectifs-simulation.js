@@ -119,8 +119,11 @@
     const mois = []; for (let i = 0; i < 12; i++) { const v = r.mois && r.mois[i]; mois.push(sur(v) && v >= 0 ? v : null); }
     const c = r.couverture || {};
     const connus = mois.filter((v) => v !== null).length;
+    // annuelle : valeur annuelle de référence portée à part (estimation de clôture lue par `projeter`, ou saisie). Le profil de saison, lui, vient des seuls mois connus.
+    // Sans valeur portée, la référence annuelle est la somme des douze mois quand ils sont tous connus.
+    const annuelle = sur(r.annuelle) && r.annuelle >= 0 ? r.annuelle : null;
     return {
-      mode: MODES_REFERENCE.indexOf(r.mode) >= 0 ? r.mode : 'cloture_estimee', saisie: r.mode === 'saisie' || r.saisie === true, mois,
+      mode: MODES_REFERENCE.indexOf(r.mode) >= 0 ? r.mode : 'cloture_estimee', saisie: r.mode === 'saisie' || r.saisie === true, estime: r.estime === true, annuelle, mois,
       couverture: {
         source: c.source == null ? null : String(c.source), debut: c.debut == null ? null : String(c.debut), fin: c.fin == null ? null : String(c.fin),
         joursMesures: sur(c.joursMesures) ? c.joursMesures : null, joursEcoules: sur(c.joursEcoules) ? c.joursEcoules : null,
@@ -128,7 +131,7 @@
       },
     };
   }
-  const referenceAnnuelle = (ref) => (ref.mois.every((v) => v !== null) ? ref.mois.reduce((s, v) => s + v, 0) : null);
+  const referenceAnnuelle = (ref) => (ref.annuelle !== null ? ref.annuelle : (ref.mois.every((v) => v !== null) ? ref.mois.reduce((s, v) => s + v, 0) : null));
 
   // ---------- marge brute boutique simulée ----------
   // moisOfficiels : [{ mois, complet, ttc, ht, marge }] en centimes ; seuls les mois complets entrent. tauxMarqueBp : saisi, sinon mesuré.
@@ -167,7 +170,7 @@
     else { const r = cibleDepuisPourcent(refAnn, reg.pctBp); if (r.ok) cible = r.cible; else raisonCible = r.raison; }
     const pctBp = reg.mode === 'pct' ? reg.pctBp : (cible !== null ? pourcentDepuisCible(refAnn, cible) : null);
     // répartition
-    const recul = ref.couverture.moisConnus === 12 && referenceAnnuelle(ref) !== null && ref.mois.some((v) => v > 0);
+    const recul = ref.couverture.moisConnus === 12 && ref.mois.some((v) => v > 0);
     let rep;
     if (!recul) {
       const n = cleAjustes.length;
@@ -192,7 +195,7 @@
     const effort = { ecartAnnuel: ecartRef, joursOuverts: cal.annuel, parJour: ecartRef !== null && cal.annuel > 0 ? (ecartRef < 0 ? -diviser(-ecartRef, cal.annuel) : diviser(ecartRef, cal.annuel)) : null };
     return {
       id, titre: g.titre, unite: g.unite, decimales: g.decimales,
-      reference: { mode: ref.mode, saisie: ref.saisie, annuelle: refAnn, mois: ref.mois.slice(), couverture: clone(ref.couverture), moisSur12: ref.couverture.moisConnus + ' mois connus sur 12' },
+      reference: { mode: ref.mode, saisie: ref.saisie, estime: ref.estime, annuelle: refAnn, mois: ref.mois.slice(), couverture: clone(ref.couverture), moisSur12: ref.couverture.moisConnus + ' mois connus sur 12' },
       objectif: { mode: reg.mode, cible, raison: raisonCible, pctBp },
       repartition: rep, effort,
     };
