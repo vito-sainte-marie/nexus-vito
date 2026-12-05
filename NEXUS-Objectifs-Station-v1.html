@@ -7,7 +7,7 @@
 <title>Mes objectifs · NEXUS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@500&display=swap" rel="stylesheet">
 <script src="nexus-theme.js"></script>
 <style>
 :root{
@@ -24,11 +24,7 @@ html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans)
 body{display:flex; justify-content:center;}
 a{color:var(--t-cyan);}
 .app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
-.header{padding:20px 0 14px; display:flex; align-items:center; gap:12px; position:relative;}
-.header .logo-frame{width:64px; height:64px; border-radius:20px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border:1px solid var(--t-line);}
-.header .logo{height:44px; width:44px; object-fit:cover; border-radius:12px;}
-.header .id{display:flex; flex-direction:column; min-width:0;}
-.greet{font-size:20px; font-weight:600;}
+.header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
 .station{font-family:var(--t-mono); font-size:11.5px; color:var(--t-mid); margin-top:3px;}
 .menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); border:1px solid var(--t-cyan); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
 .menu-btn:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
@@ -133,14 +129,14 @@ input[data-ajuste]{border-color:var(--t-amber);}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261205t1">
+<link rel="stylesheet" href="nexus-entete.css?v=20261205t1">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
 </head>
 <body>
 <div class="app" id="app">
-  <div class="header" id="nexus-header">
-    <div class="id"><div class="greet">Mes objectifs</div></div>
-    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
+  <div class="header nx-entete nx-entete--compact" id="nexus-header">
+    <div class="nx-corps"><div class="nx-titre">Mes objectifs</div></div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
   </div>
   <p class="sous" id="sous">Où je veux aller, où j'en suis, ce qu'il me reste à faire.</p>
   <nav class="ob-onglets" role="tablist" aria-label="Mes objectifs">
@@ -169,7 +165,8 @@ input[data-ajuste]{border-color:var(--t-amber);}
 <script src="nexus-marge-officielle.js?v=20261205ma"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-objectifs-moteur.js?v=20261205s2"></script>
-<script src="nexus-objectifs-bouton.js?v=20261205s2"></script>
+<script src="nexus-entete.js?v=20261205t1"></script>
+<script src="nexus-objectifs-bouton.js?v=20261205t1"></script>
 <script src="nexus-objectifs-simulation.js?v=20261205s2"></script>
 <script src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script src="nexus-objectifs-simuler.js?v=20261205s22"></script>
@@ -294,9 +291,8 @@ input[data-ajuste]{border-color:var(--t-amber);}
     FUSEAU = fz && fz.timezone || null;
     // En-tête commun. Le cadre du logo n'existe que si la station a un logo.
     try {
-      const { data: site } = await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE).maybeSingle();
-      $('nexus-header').innerHTML = (site && site.logo_url ? '<div class="logo-frame"><img class="logo" src="' + esc(site.logo_url) + '" alt="' + esc(site.nom_entreprise) + '" onerror="this.parentNode.style.display=\'none\'"></div>' : '') +
-        '<div class="id"><div class="greet">Mes objectifs</div><div id="puceObjectifs" aria-live="polite"></div>' + (site && site.nom_entreprise ? '<div class="station">' + esc(site.nom_entreprise) + '</div>' : '') + '</div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>';
+      const { data: site } = await nexusClient.from('sites').select('nom_entreprise').eq('site_id', SITE).maybeSingle();
+      $('nexus-header').innerHTML = window.NexusEntete.compact({ titre: 'Mes objectifs', station: site && site.nom_entreprise, puce: true });
     } catch (e) { /* l'en-tête de repli reste en place */ }
     await charger();
   });
