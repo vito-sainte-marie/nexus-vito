@@ -106,7 +106,8 @@
   .indice-delta-row{display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--hairline); font-size:12.5px;}
   .indice-delta-row:last-child{border-bottom:none;}
   .indice-delta-absent{color:var(--text-dim); font-family:var(--mono); font-size:10.5px;}
-  .legend-line{padding:0 20px 14px; font-size:10.5px; color:var(--text-dim); line-height:1.6; text-align:center;}
+  .legend-line{display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 12px; align-items:baseline; padding:8px 20px 14px; font-size:10.5px; color:var(--text-dim); line-height:1.6; text-align:left;}
+  .legend-line b{font-weight:700;}
 
   .plans-loading{padding:36px 20px; text-align:center;}
   .plans-loading-logo{width:38px; height:38px; margin-bottom:12px; animation:nexusSpin 1.3s linear infinite; filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),0.4));}
@@ -1270,7 +1271,7 @@
       </header>
       <div class="brief-lectures-zone"><section class="brief-lectures" aria-label="Trois lectures de la station">${cartes}</section></div>
       <div class="section-note brief-lectures-note">Trois lectures séparées, sans note globale : une bonne performance ne compense jamais une anomalie confirmée.</div>
-      <div class="legend-line"><b style="color:var(--green);">RÉEL</b> = calculé directement à partir de données mesurées &nbsp;·&nbsp; <b style="color:var(--cyan);">DÉRIVÉ</b> = interprétation croisant plusieurs signaux &nbsp;·&nbsp; <b style="color:var(--gold);">ESTIMÉ</b> = projection financière, pas une garantie</div>`;
+      <div class="legend-line"><b style="color:var(--green);">RÉEL</b><span>calculé directement à partir de données mesurées</span><b style="color:var(--cyan);">DÉRIVÉ</b><span>interprétation croisant plusieurs signaux</span><b style="color:var(--gold);">ESTIMÉ</b><span>projection financière, pas une garantie</span></div>`;
   }
 
   const NOM_ECRAN = {
