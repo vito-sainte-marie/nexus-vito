@@ -54,7 +54,7 @@ t('responsive : une colonne sous 768 px, cibles tactiles de 44 px', () => {
 
 t('textes de structure imposés', () => {
   for (const s of [
-    'NEXUS · Comprendre', 'Le rythme de votre station', 'Période étudiée',
+    'NEXUS · Comprendre', 'Pilotez vos ambitions.', 'Maîtrisez votre trajectoire.', 'Période étudiée',
     'Comparabilité faible avec la période précédente', 'En bref',
     'Piste · Litres vendus', 'Boutique · Marge commerciale', 'FDJ · CA des jeux',
     'Pourquoi ces évolutions ne sont pas des conclusions',

@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <title>Brief NEXUS — Vue dirigeant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500&display=swap" rel="stylesheet">
 <script defer src="nexus-etats-conseiller.js"></script>
 <script>
   // B0-perf-2 : mode diagnostic (?diag=perf), sans effet sur l'affichage normal.
@@ -384,20 +384,22 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261205t1">
+<link rel="stylesheet" href="nexus-entete.css?v=20261205t1">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
   /* V2 Reveal (CLS du Brief = 0) : l'en-tête garde sa hauteur avant d'être rempli (le séparateur et le Brief ne descendent pas),
      et le pied de page reste invisible tant que le Brief charge (il n'apparaît qu'une fois la place définitive prise). */
+  #nexus-header.nx-entete{min-height:132px; padding:18px 18px 14px; margin:12px 12px 0; border-radius:16px;}
   #nexus-header{min-height:120px; box-sizing:border-box;} /* 34 de marges + ~86 : titre et station chacun sur deux lignes ; 98 puis 104 laissaient 0,0044 puis 0,0032 de CLS (extrapolé à 0 vers 120 px) */
   #briefRoot[data-state="wait"]~#briefFooter, #briefRoot[data-state="loading"]~#briefFooter{visibility:hidden;}
 </style>
 </head>
 <body>
 <div class="phone">
-  <div class="header" id="nexus-header"></div>
+  <div class="header nx-entete nx-entete--standard" id="nexus-header"></div>
   <div class="divider"></div>
   <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
    <div class="nsk-body">
@@ -2229,11 +2231,12 @@
     // affichera de toute façon l'écran "configuration incomplète" dans ce cas.
     ANIMATION_CHARGEMENT = demarrerAnimationChargement(NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG).secteurs);
     const header = document.getElementById('nexus-header');
+    // Lot T1 : en-tête premium (feuille partagée nexus-entete.css). Pas de logo (décision du gérant, 05/12) ; l'ordre des scripts différés est figé, le gabarit reste donc ici.
     header.innerHTML = `
-      <div class="logo-frame"><img class="logo" src="${STATION_CONFIG.logo_url}" alt="${STATION_CONFIG.station_nom}" onerror="this.style.display='none'"></div>
-      <div class="id">
-        <div class="greet">Brief NEXUS <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
-        <div class="station">${STATION_CONFIG.station_nom}</div>
+      <div class="nx-corps">
+        <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS</p>
+        <div class="nx-titre nx-in" style="--nx-d:100ms">Brief <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
+        <div class="station nx-in" style="--nx-d:200ms">${STATION_CONFIG.station_nom}</div>
       </div>
       <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
     JOURNAL_PROMISE = lancerJournalDecisions();

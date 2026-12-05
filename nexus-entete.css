@@ -1,0 +1,73 @@
+/* ------------------------------------------------------------
+   NEXUS : en-tête premium partagé (Brief v4, lot T1 ; fiche acceptée par Guardian 7443492119).
+   Une seule feuille pour Tempo (grand), Brief (standard) et Mes objectifs (compact).
+   Aucune couleur en dur : les jetons --h-* dérivent des jetons de la page (--t-* ou --cyan, --hairline…),
+   donc Jour et Nuit suivent sans valeur à maintenir. Titre en Manrope 500 (exception de la charte, limitée au titre), repli IBM Plex Sans.
+   L'animation d'entrée est dans nexus-mouvement.css (classes .nx-in et .nx-trace), jamais dans une page.
+   ------------------------------------------------------------ */
+:root{
+  --h-cyan:var(--t-cyan, var(--cyan));
+  --h-texte:var(--t-text, var(--text));
+  --h-mid:var(--t-mid, var(--text-mid));
+  --h-trait:var(--t-line, var(--hairline));
+  --h-panneau:var(--t-panel, var(--panel));
+  --h-bord:color-mix(in srgb, var(--h-trait) 75%, transparent);
+  --h-fond:linear-gradient(135deg, color-mix(in srgb, var(--h-cyan) 7%, var(--h-panneau)) 0%, var(--h-panneau) 62%);
+  --h-lueur:radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--h-cyan) 26%, transparent) 0%, transparent 55%);
+  --h-grille:color-mix(in srgb, var(--h-trait) 70%, transparent);
+  --h-verre:color-mix(in srgb, var(--h-panneau) 55%, transparent);
+  --h-police-titre:'Manrope', 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+.nx-entete{position:relative; overflow:hidden; isolation:isolate; box-sizing:border-box; border:1px solid var(--h-bord); border-radius:16px; background:var(--h-lueur), var(--h-fond); padding:28px 28px 22px; margin-top:12px;}
+/* grille très fine, qui s'efface vers la gauche */
+.nx-entete::before{content:""; position:absolute; inset:0; z-index:-2; pointer-events:none; background-image:linear-gradient(var(--h-grille) 1px, transparent 1px), linear-gradient(90deg, var(--h-grille) 1px, transparent 1px); background-size:32px 32px; -webkit-mask-image:linear-gradient(to left, black 0%, transparent 72%); mask-image:linear-gradient(to left, black 0%, transparent 72%); opacity:.55;}
+.nx-entete .nx-surtitre{display:flex; align-items:center; gap:10px; font-family:var(--t-sans, var(--sans)); font-size:11px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--h-cyan); margin:0;}
+.nx-surtitre::after{content:""; width:28px; height:1px; background:var(--h-cyan); opacity:.7;}
+.nx-entete .nx-titre{font-family:var(--h-police-titre); font-weight:500; letter-spacing:-0.035em; line-height:1.04; color:var(--h-texte); font-size:52px; margin:8px 0 0;}
+.nx-entete .nx-signature{font-family:var(--t-sans, var(--sans)); font-size:15px; line-height:1.5; color:var(--h-texte); margin:12px 0 0; max-width:520px;}
+.nx-signature span{color:var(--h-mid);}
+.nx-entete--standard{padding:18px 18px 14px; margin:12px 12px 0; min-height:132px;}
+.nx-entete--standard .nx-titre{font-size:40px;}
+.nx-entete--compact{padding:16px 18px 12px; margin:12px 0 0;}
+.nx-entete--compact .nx-titre{font-size:30px; margin-top:6px;}
+.nx-ligne{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+.nx-ligne > *{min-width:0;}
+.nx-corps{min-width:0; flex:1 1 auto;}
+.nx-entete--standard,.nx-entete--compact{display:flex; align-items:center; gap:12px;}
+.nx-entete--standard .menu-btn,.nx-entete--compact .menu-btn{margin-left:auto;}
+
+/* illustration décorative : aucun axe, aucune échelle, aucune valeur, aucun libellé */
+.nx-courbe{position:absolute; right:-10px; top:0; bottom:0; width:54%; height:100%; z-index:-1; pointer-events:none; color:var(--h-cyan);}
+.nx-courbe .nx-trait{fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round;}
+.nx-courbe .nx-pointille{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-dasharray:2 7; opacity:.6;}
+.nx-courbe .nx-point{fill:currentColor;}
+.nx-courbe .nx-halo{fill:currentColor; opacity:.18;}
+.nx-courbe .nx-cible{fill:none; stroke:currentColor; stroke-width:1.4; opacity:.7;}
+
+/* champs vitrés : Station (lecture seule) puis période étudiée en Plex Mono */
+.nx-champs{display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:16px;}
+.nx-champ{display:inline-flex; flex-direction:column; gap:2px; min-height:44px; padding:6px 14px; border-radius:12px; border:1px solid var(--h-bord); background:var(--h-verre); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); box-sizing:border-box; justify-content:center;}
+.nx-etiq{font-family:var(--t-sans, var(--sans)); font-size:10px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--h-mid);}
+.nx-val{font-family:var(--t-sans, var(--sans)); font-size:14px; color:var(--h-texte);}
+.nx-periode{font-family:var(--t-mono, var(--mono)); font-size:12.5px; color:var(--h-mid);}
+
+/* bande « Fiabilité des données » : mêmes données que l'existant (#confiances), remises en forme sans toucher au script */
+.nx-fiab{margin-top:18px; padding-top:14px; border-top:1px solid var(--h-bord);}
+.nx-fiab-titre{font-family:var(--t-sans, var(--sans)); font-size:10px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--h-mid); margin:0 0 8px;}
+.nx-entete .confiances{max-width:none; margin-top:0; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px;}
+.nx-entete .confiance-ligne .cf-tete{flex-direction:column; gap:2px;}
+
+@media (max-width:640px){
+  .nx-entete{padding:20px 18px 16px;}
+  .nx-entete .nx-titre{font-size:38px;}
+  .nx-entete--standard .nx-titre{font-size:32px;}
+  .nx-entete--compact .nx-titre{font-size:26px;}
+  .nx-courbe{width:78%; right:-24px; opacity:.3;}
+  .nx-signature{max-width:none;}
+  .nx-champs{flex-wrap:nowrap; align-items:stretch;}
+  .nx-champs .nx-champ{flex:1 1 0; min-width:0;}
+  .nx-champs .nx-periode{flex:1 1 100%;}
+  .nx-champs{flex-wrap:wrap;}
+  .nx-entete .confiances{grid-template-columns:1fr;}
+}
