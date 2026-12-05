@@ -918,3 +918,26 @@ Le 04/12 à 18:00, sur GO du gérant, Guardian a corrigé des données de droits
 ### Ce que cet addendum ne fait pas
 
 Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409 aux dates et identifiants indiqués.
+
+## Addendum du 05/12/2026 : deux migrations appliquées en Production par Guardian (lot E, suite)
+
+### INCLUSES : appliquées en Production (2 migrations)
+
+Appliquées par Guardian, telles quelles depuis `production` (commit 909dc76c), sur le GO migration du gérant du 05/12/2026 à 10:16, relayé sur #409 (compte rendu 7439446101). Comme pour les addendums précédents, la version enregistrée diffère du nom de fichier du dépôt. Écart constaté, non corrigé.
+
+| # | Fichier du dépôt (`supabase/migrations/`) | Version enregistrée en Production | PR | Relais Guardian sur #409 |
+|---|---|---|---|---|
+| 10 | `20261205100000_objectifs_mar_brute_disponible.sql` (md5 `afe7a450`) | `20261205141707` `objectifs_mar_brute_disponible` | #500 | 7439446101 (GO du 05/12, 10:16) |
+| 11 | `20261205140000_station_config_jours_fermes.sql` (md5 `8d394121`) | `20261205141716` `station_config_jours_fermes` | #501 | 7439446101 (GO du 05/12, 10:16) |
+
+Retours prévus : `supabase/retours/20261205100000_retour_objectifs_mar_brute_disponible.sql` et `supabase/retours/20261205140000_retour_station_config_jours_fermes.sql`.
+
+### Relevés de Guardian (Production comparée à Test)
+
+- Avant : MAR-BRUTE en `a_fiabiliser`, colonne `jours_fermes` absente, aucun objectif MAR-BRUTE, dernière version `20261204163018`.
+- Après : MAR-BRUTE en `disponible`, 14 indicateurs restent `a_fiabiliser` (comme sur Test). Colonne `station_config.jours_fermes` présente, aucune valeur écrite. Contrainte `station_config_jours_fermes_check` : md5 de `pg_get_constraintdef` = `1d8b4f99`, identique à Test.
+- La valeur de la station pilote (25 décembre, 1er janvier) reste un geste de données distinct, sur GO du gérant.
+
+### Ce que cet addendum ne fait pas
+
+Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409.
