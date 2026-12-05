@@ -182,7 +182,10 @@
       const hist = ref.mois.map((v, i) => ({ mois: i + 1, valeur: v }));
       const fixes = {}; cleAjustes.forEach((m) => { fixes[m] = aj[m]; });
       const r = Mo().repartirParSaisonnalite(hist, cible, 0, { entiers: true, fixes });
-      rep = { etat: r.etat, mois: r.mois.map((x) => ({ mois: x.mois, cible: x.cible, ajuste: x.ajuste })), trimestres: r.trimestres, somme: r.somme, ecartAnnee: r.ecart, propose: true, message: null };
+      if (r.etat === 'pas_assez_de_recul') {
+        rep = { etat: 'pas_assez_de_recul', mois: r.mois.map((x) => ({ mois: x.mois, cible: x.cible, ajuste: true })), trimestres: [], somme: r.somme, ecartAnnee: null, propose: false,
+          message: 'Pas assez de recul pour les mois libres : la saison ne dit rien sur eux. Saisissez-les.' };
+      } else rep = { etat: r.etat, mois: r.mois.map((x) => ({ mois: x.mois, cible: x.cible, ajuste: x.ajuste })), trimestres: r.trimestres, somme: r.somme, ecartAnnee: r.ecart, propose: true, message: null };
     }
     // effort par jour d'ouverture de l'année cible
     const ecartRef = refAnn !== null && cible !== null ? cible - refAnn : null;

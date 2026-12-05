@@ -96,8 +96,13 @@
     else {
       const libres = []; for (let m = 1; m <= 12; m++) if (!estFixe(m)) libres.push(m);
       let W = 0n; libres.forEach((m) => { W += BigInt(poids[m - 1]); });
-      const w = {}; libres.forEach((m) => { w[m] = W > 0n ? BigInt(poids[m - 1]) : 1n; });
-      if (W === 0n) W = BigInt(libres.length);
+      // Aucun poids de saison sur les mois libres : la saison ne justifie aucune répartition (revue Guardian 7440110117). Pas de partage à parts égales :
+      // « pas assez de recul » pour ces mois, saisie manuelle. Les mois fixés restent tels quels.
+      if (W === 0n) {
+        const fixesSeuls = []; for (let m = 1; m <= 12; m++) if (estFixe(m)) fixesSeuls.push({ mois: m, cible: Number(valeurs[m]), part: 0, ajuste: true });
+        return { etat: 'pas_assez_de_recul', mois: fixesSeuls, trimestres: [], annee: Number(sommeFixes), somme: Number(sommeFixes), ecart: null, mois_libres_sans_saison: libres, source: 'saisonnalite_reelle' };
+      }
+      const w = {}; libres.forEach((m) => { w[m] = BigInt(poids[m - 1]); });
       const reste = T - sommeFixes;
       const rests = []; let attribue = 0n;
       libres.forEach((m) => { const brut = reste * w[m]; valeurs[m] = brut / W; rests.push({ m, r: brut % W }); attribue += valeurs[m]; });

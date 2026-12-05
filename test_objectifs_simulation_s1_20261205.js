@@ -228,7 +228,18 @@ function epreuves(S) {
   egal(S.__moteur.repartirEntiers(m12(1), 100, {}).mois.map((x) => x.cible), [9, 9, 9, 9, 8, 8, 8, 8, 8, 8, 8, 8], 'plus grands restes, ex aequo au mois le plus ancien');
   egal(S.__moteur.repartirEntiers([3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 10, {}).mois.map((x) => x.cible), [8, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'poids 3 pour 1 : 7,5 et 2,5, le reste va au premier');
   egal(S.__moteur.repartirEntiers([5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 11, { 1: 4 }).mois.map((x) => x.cible), [4, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'mois fixé conservé, le libre prend le reste');
-  egal(S.__moteur.repartirEntiers(m12(0), 12, { 1: 0 }).mois.map((x) => x.cible), [0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'poids tous nuls : partage égal des mois libres, restes au plus ancien');
+  // mois libres sans poids de saison : jamais de partage à parts égales (revue Guardian 7440110117)
+  const sansSaison = S.__moteur.repartirEntiers([5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 100, { 1: 10, 2: 10 });
+  egal(sansSaison.etat, 'pas_assez_de_recul', 'tous les mois libres sans poids : pas assez de recul'); egal(sansSaison.mois.map((x) => x.mois), [1, 2], 'seuls les mois fixés restent');
+  egal(S.__moteur.repartirEntiers([5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 100, { 1: 10, 3: 10 }).etat, 'ok', 'un mois libre porte un poids : répartition proposée');
+  egal(S.__moteur.repartirEntiers(m12(0), 12, { 1: 0 }).etat, 'pas_assez_de_recul', 'poids tous nuls : pas assez de recul');
+  const refZeros = S.creer(entree({ reference: Object.assign({}, entree().reference, { 'CARB-VOL-TOT': { mois: [1000, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], couverture: couv() } }) }));
+  let zs = geste(S.reglerCible(refZeros, 'CARB-VOL-TOT', '100000'));
+  egal(G(zs, 'CARB-VOL-TOT').repartition.etat, 'ok', 'saison portée par deux mois : répartition proposée');
+  zs = geste(S.ajusterMois(geste(S.ajusterMois(zs, 'CARB-VOL-TOT', 1, '10')), 'CARB-VOL-TOT', 2, '10'));
+  egal(G(zs, 'CARB-VOL-TOT').repartition.etat, 'pas_assez_de_recul', 'simulation : mois libres sans saison, pas de répartition proposée');
+  ok(/Saisissez-les/.test(G(zs, 'CARB-VOL-TOT').repartition.message) && G(zs, 'CARB-VOL-TOT').repartition.mois.length === 2, 'message dit de saisir les mois libres ; seuls les mois fixés figurent');
+
 
   // --- 11. deux mille répartitions aléatoires, exactes ---
   let graine = 20261205; const hasard = (max) => { graine = (graine * 1103515245 + 12345) % 2147483648; return graine % (max + 1); };
@@ -239,13 +250,14 @@ function epreuves(S) {
     const fixes = {}; const nf = hasard(12); for (let k = 0; k < nf; k++) fixes[1 + hasard(11)] = hasard(Math.floor(total / 6) + 5);
     const M = S.__moteur; const r = M.repartirEntiers(poids, total, fixes);
     const somme2 = r.mois.reduce((x, y) => x + y.cible, 0);
-    ok(r.mois.length === 12 && r.mois.every((x) => Number.isInteger(x.cible) && x.cible >= 0), 'entiers positifs, tirage ' + i);
+    ok(r.mois.every((x) => Number.isInteger(x.cible) && x.cible >= 0) && (r.etat === 'pas_assez_de_recul' || r.mois.length === 12), 'entiers positifs, tirage ' + i);
     const sommeFixes = Object.keys(fixes).reduce((x, k) => x + fixes[k], 0);
     if (Object.keys(fixes).length === 12) ok(r.etat === (sommeFixes === total ? 'ok' : 'ecart') && somme2 === sommeFixes, 'tous fixés, tirage ' + i);
     else if (sommeFixes > total) ok(r.etat === 'depassement' && r.mois.filter((x) => !x.ajuste).every((x) => x.cible === 0), 'dépassement, tirage ' + i);
+    else if (r.etat === 'pas_assez_de_recul') ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((m) => !(m in fixes)).every((m) => poids[m - 1] === 0), 'pas assez de recul seulement si les mois libres sont sans poids, tirage ' + i);
     else ok(r.etat === 'ok' && somme2 === total, 'somme exacte, tirage ' + i + ' (' + somme2 + ' pour ' + total + ')');
-    Object.keys(fixes).forEach((k) => assert.strictEqual(r.mois[k - 1].cible, fixes[k]));
-    ok(r.trimestres.reduce((x, y) => x + y.cible, 0) === somme2, 'trimestres = mois, tirage ' + i);
+    r.mois.filter((x) => x.ajuste).forEach((x) => assert.strictEqual(x.cible, fixes[x.mois]));
+    if (r.etat !== 'pas_assez_de_recul') ok(r.trimestres.reduce((x, y) => x + y.cible, 0) === somme2, 'trimestres = mois, tirage ' + i);
   }
 }
 let moteurCache = null; function monterMoteur() { if (!moteurCache) { const g = {}; charger(SRC_M, g); moteurCache = g.NexusObjectifsMoteur; } return moteurCache; }
@@ -287,6 +299,7 @@ let moteurCache = null; function monterMoteur() { if (!moteurCache) { const g = 
     ['reste mal réparti', "valeurs[rests[i].m] += 1n;", "valeurs[rests[0].m] += 1n;"],
     ['dépassement non détecté', "else if (sommeFixes > T) etat = 'depassement';", "else if (false) etat = 'depassement';"],
     ['dépassement toléré en silence', "else if (sommeFixes > T) etat = 'depassement';", "else if (sommeFixes > T + 1000000000n) etat = 'depassement';"],
+    ['mois libres sans saison partagés à parts égales', "if (W === 0n) {\n        const fixesSeuls", "if (W === -1n) {\n        const fixesSeuls"],
     ['ex aequo au mois le plus récent', "(x.r === y.r ? x.m - y.m : (x.r > y.r ? -1 : 1))", "(x.r === y.r ? y.m - x.m : (x.r > y.r ? -1 : 1))"],
   ];
   const attrape = (nom, ancre, remp, src, mont) => { assert.ok(src.includes(ancre), 'ancre du mutant « ' + nom + ' » introuvable'); let rouge = false; try { epreuves(mont(src.replace(ancre, remp))); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant « ' + nom + ' » non détecté'); };
