@@ -508,8 +508,8 @@
     <div class="card" id="cardJoursOuverture">
       <div class="section-label">Jours d'ouverture</div>
       <div class="tr-text">
-        <div class="tr-title" id="joOuvertureTitre">Jours où la station est fermée</div>
-        <div class="tr-desc">La prévision de la page Objectifs compte les jours d'ouverture restants dans l'année. La station est ouverte tous les jours, sauf les dates ci-dessous, qui reviennent chaque année.</div>
+        <div class="tr-title" id="joOuvertureTitre" style="font-size:13px;font-weight:600;">Jours où la station est fermée</div>
+        <div class="tr-desc" style="font-size:11.5px;color:var(--text-mid);margin-top:3px;line-height:1.5;">La prévision de la page Objectifs compte les jours d'ouverture restants dans l'année. La station est ouverte tous les jours, sauf les dates ci-dessous, qui reviennent chaque année.</div>
       </div>
       <ul id="joListe" aria-labelledby="joOuvertureTitre" style="list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px;"></ul>
       <div class="plg-ajout" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;">
@@ -2392,7 +2392,7 @@
     }
     function dessiner() {
       const m = MO();
-      liste.innerHTML = courant.map((x) => '<li style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border:1px solid var(--hairline);border-radius:999px;">' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '<button type="button" class="btn btn-secondary" data-retirer="' + x + '" aria-label="Retirer le ' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '" style="min-height:44px;min-width:44px;padding:0 10px;">Retirer</button></li>').join('');
+      liste.innerHTML = courant.map((x) => '<li style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border:1px solid var(--hairline);border-radius:999px;white-space:nowrap;"><span>' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '</span><button type="button" class="btn btn-secondary" data-retirer="' + x + '" aria-label="Retirer le ' + m.libelleJoursFermes([x]).replace('Ouverte tous les jours sauf : ', '') + '" style="min-height:44px;min-width:44px;padding:0 10px;">Retirer</button></li>').join('');
       etat.textContent = libelleEtat() || etat.textContent;
       const modif = enregistre === null || JSON.stringify(courant) !== JSON.stringify(enregistre);
       bEn.disabled = !lu || !modif;
