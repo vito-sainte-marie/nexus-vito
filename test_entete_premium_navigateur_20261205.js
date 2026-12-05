@@ -9,7 +9,7 @@ const racine = __dirname; const lire = (f) => fs.readFileSync(path.join(racine, 
 const TEMPO = lire('NEXUS-Tempo-v2.html'), BRIEF = lire('NEXUS-Brief-v1.html'), OBJ = lire('NEXUS-Objectifs-Station-v1.html');
 const styles = (h) => (h.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
 const entete = TEMPO.match(/<header class="header nx-entete[\s\S]*?<\/header>/)[0];
-const gabaritBrief = BRIEF.match(/header\.innerHTML = `([\s\S]*?)`;/)[1].replace('${STATION_CONFIG.manager_role}', 'GÉRANT').replace('${STATION_CONFIG.station_nom}', 'Station fictive');
+const gabaritBrief = BRIEF.match(/header\.innerHTML = `([\s\S]*?)`;/)[1].replace('${badgeRole}', '<span class="role-badge">GÉRANT</span>').replace('${STATION_CONFIG.station_nom}', 'Station fictive');
 const ouvertureBrief = BRIEF.match(/<div class="header nx-entete[^>]*id="nexus-header">/)[0];
 const commun = '<link rel="stylesheet" href="nexus-mouvement.css"><link rel="stylesheet" href="nexus-entete.css"><script src="nexus-theme.js"></script>';
 const pages = {

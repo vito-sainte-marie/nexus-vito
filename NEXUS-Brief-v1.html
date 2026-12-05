@@ -2232,10 +2232,11 @@
     ANIMATION_CHARGEMENT = demarrerAnimationChargement(NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG).secteurs);
     const header = document.getElementById('nexus-header');
     // Lot T1 : en-tête premium (feuille partagée nexus-entete.css). Pas de logo (décision du gérant, 05/12) ; l'ordre des scripts différés est figé, le gabarit reste donc ici.
+    const badgeRole = String(STATION_CONFIG.manager_role || "").trim() ? `<span class="role-badge">${STATION_CONFIG.manager_role}</span>` : "";
     header.innerHTML = `
       <div class="nx-corps">
         <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS</p>
-        <div class="nx-titre nx-in" style="--nx-d:100ms">Brief <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
+        <div class="nx-titre nx-in" style="--nx-d:100ms">Brief ${badgeRole}</div>
         <p class="nx-signature nx-in" style="--nx-d:150ms">Voir clair. <span>Décider juste.</span></p>
         <div class="station nx-in" style="--nx-d:200ms">${STATION_CONFIG.station_nom}</div>
       </div>
