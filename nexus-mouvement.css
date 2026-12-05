@@ -89,7 +89,7 @@
 
 /* En-tête premium (lot T1) : apparition douce des textes (--nx-d : 50 à 200 ms) et tracé de la courbe en 1,6 s.
    Aucune donnée n'attend cette animation. Mouvement réduit et impression : état final, sans animation. */
-@keyframes nx-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes nx-entree{from{opacity:0;transform:translateY(6px)}to{opacity:var(--nx-o,1);transform:none}}
 @keyframes nx-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .nx-in{animation:nx-entree var(--m-d-reveal) var(--m-ease-out) backwards;animation-delay:var(--nx-d,0ms)}
 .nx-trace{stroke-dasharray:1;stroke-dashoffset:0;animation:nx-trace var(--m-d-trace) var(--m-ease-std) var(--m-d-micro) backwards}

@@ -38,18 +38,20 @@
 .nx-entete--standard .menu-btn,.nx-entete--compact .menu-btn{margin-left:auto;}
 
 /* illustration décorative : aucun axe, aucune échelle, aucune valeur, aucun libellé */
-.nx-courbe{position:absolute; right:-10px; top:0; bottom:0; width:54%; height:100%; z-index:-1; pointer-events:none; color:var(--h-cyan);}
-.nx-courbe .nx-trait{fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round;}
-.nx-courbe .nx-pointille{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-dasharray:2 7; opacity:.6;}
-.nx-courbe .nx-point{fill:currentColor;}
-.nx-courbe .nx-halo{fill:currentColor; opacity:.18;}
-.nx-courbe .nx-cible{fill:none; stroke:currentColor; stroke-width:1.4; opacity:.7;}
+.nx-courbe{position:absolute; right:20px; top:96px; width:40%; height:100px; z-index:-1; pointer-events:none; color:var(--h-cyan); -webkit-mask-image:linear-gradient(to right, transparent 0%, black 55%); mask-image:linear-gradient(to right, transparent 0%, black 55%);}
+.nx-courbe .nx-trait{fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; opacity:.5;}
+.nx-courbe .nx-fin{fill:none; stroke:currentColor; stroke-width:.9; stroke-linecap:round; opacity:.22; --nx-o:.22;}
+.nx-courbe .nx-pointille{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-dasharray:2 7; opacity:.6; --nx-o:.6;}
+.nx-courbe .nx-point{fill:currentColor; opacity:.8; --nx-o:.8;}
+.nx-courbe .nx-halo{fill:currentColor; opacity:.12; --nx-o:.12;}
+.nx-courbe .nx-cible{fill:none; stroke:currentColor; stroke-width:1.4; opacity:.7; --nx-o:.7;}
 
 /* champs vitrés : Station (lecture seule) puis période étudiée en Plex Mono */
 .nx-champs{display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:16px;}
 .nx-champ{display:inline-flex; flex-direction:column; gap:2px; min-height:44px; padding:6px 14px; border-radius:12px; border:1px solid var(--h-bord); background:var(--h-verre); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); box-sizing:border-box; justify-content:center;}
 .nx-etiq{font-family:var(--t-sans, var(--sans)); font-size:10px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--h-mid);}
 .nx-val{font-family:var(--t-sans, var(--sans)); font-size:14px; color:var(--h-texte);}
+@media (min-width:641px){.nx-entete--grand .nx-champs{max-width:56%;}} /* l'illustration occupe les 40 % de droite : rien ne passe derrière */
 .nx-periode{font-family:var(--t-mono, var(--mono)); font-size:12.5px; color:var(--h-mid);}
 
 /* bande « Fiabilité des données » : mêmes données que l'existant (#confiances), remises en forme sans toucher au script */
@@ -63,11 +65,24 @@
   .nx-entete .nx-titre{font-size:38px;}
   .nx-entete--standard .nx-titre{font-size:32px;}
   .nx-entete--compact .nx-titre{font-size:26px;}
-  .nx-courbe{width:78%; right:-24px; opacity:.3;}
+  .nx-courbe{width:78%; right:-24px; top:auto; bottom:0; height:96px; opacity:.3;}
   .nx-signature{max-width:none;}
   .nx-champs{flex-wrap:nowrap; align-items:stretch;}
   .nx-champs .nx-champ{flex:1 1 0; min-width:0;}
   .nx-champs .nx-periode{flex:1 1 100%;}
   .nx-champs{flex-wrap:wrap;}
-  .nx-entete .confiances{grid-template-columns:1fr;}
+  /* bande de fiabilité : une ligne par activité (nom, jauge, niveau) ; « x / y jours avant niveau n » en petit dessous */
+  .nx-entete .confiances{grid-template-columns:1fr; gap:10px;}
+  .nx-entete .confiance-ligne{display:grid; grid-template-columns:64px 56px minmax(0,1fr); grid-template-areas:"nom barre niveau" ". texte texte"; align-items:start; column-gap:10px; row-gap:2px;}
+  .nx-entete .confiance-ligne .cf-tete{display:contents;}
+  .nx-entete .confiance-ligne .cf-nom{grid-area:nom;}
+  .nx-entete .confiance-ligne .cf-niveau{grid-area:niveau; font-size:11.5px; text-align:right;}
+  .nx-entete .confiance-ligne .cf-barre{grid-area:barre; margin-top:6px;}
+  .nx-entete .confiance-ligne:not(:has(.cf-barre)) .cf-niveau{grid-area:auto; grid-column:2 / -1; grid-row:1; text-align:left;}
+  .nx-entete .confiance-ligne .cf-texte{grid-area:texte; font-size:11px; margin-top:0;}
+  /* sous-page compacte : Précédent et Menu en haut, titre dessous sur toute la largeur, marge de 16 px sous le bloc */
+  .nx-entete--compact{flex-wrap:wrap; margin-bottom:16px;}
+  .nx-entete--compact > .nexus-retour-btn{order:0; margin:0;}
+  .nx-entete--compact > .menu-btn{order:1;}
+  .nx-entete--compact > .nx-corps{order:2; flex:1 1 100%;}
 }
