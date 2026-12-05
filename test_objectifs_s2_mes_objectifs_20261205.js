@@ -12,6 +12,41 @@ const jours = (d, nb, v) => { const o = []; const x = new Date(d + 'T00:00:00Z')
 const contexte = (extra) => Object.assign({ station: 's', aujourdhui: '2026-12-05', series: { litres: jours('2025-01-01', 700, 1000), boutique: jours('2025-01-01', 700, 100.5), fdj: jours('2025-01-01', 700, 50), marge: [] }, joursFermes: ['12-25', '01-01'], droits: { lire: true, proposer: true, valider: true }, objectifs: [] }, extra || {});
 
 const CIBLES = { 'CARB-VOL-TOT': '380000', 'COM-CA': '38000', 'FDJ-VOLUME': '19000' };
+
+// --- S2.1 : mini-DOM pour la fusion sans recréation des champs ---
+function noeud(tag, attrs, enfants) {
+  const o = { nodeType: 1, tagName: tag, attributes: Object.keys(attrs || {}).map((k) => ({ name: k, value: String(attrs[k]) })), childNodes: [], value: (attrs && attrs.value) || '', ownerDocument: null };
+  o.hasAttribute = (k) => o.attributes.some((a) => a.name === k); o.getAttribute = (k) => { const a = o.attributes.find((x) => x.name === k); return a ? a.value : null; };
+  o.setAttribute = (k, v) => { const a = o.attributes.find((x) => x.name === k); if (a) a.value = String(v); else o.attributes.push({ name: k, value: String(v) }); };
+  o.removeAttribute = (k) => { o.attributes = o.attributes.filter((a) => a.name !== k); };
+  o.appendChild = (c) => { o.childNodes.push(c); return c; }; o.removeChild = (c) => { o.childNodes = o.childNodes.filter((x) => x !== c); };
+  o.replaceChild = (n, a) => { o.childNodes = o.childNodes.map((x) => (x === a ? n : x)); };
+  Object.defineProperty(o, 'lastChild', { get: () => o.childNodes[o.childNodes.length - 1] });
+  o.cloneNode = () => noeud(tag, Object.fromEntries(o.attributes.map((a) => [a.name, a.value])), o.childNodes.map((c) => c.cloneNode()));
+  o.querySelectorAll = () => [];
+  (enfants || []).forEach((c) => o.appendChild(typeof c === 'string' ? texte(c) : c));
+  return o;
+}
+function texte(d) { const t = { nodeType: 3, data: d }; t.cloneNode = () => texte(t.data); return t; }
+function fusion(src) {
+  const g = monter(src), Z = g.NexusObjectifsSimuler;
+  const doc = { activeElement: null };
+  const racine = (e) => { e.ownerDocument = doc; return e; };
+  const avant = racine(noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' }), noeud('INPUT', { 'data-cible': 'b', value: '2' }), noeud('P', {}, ['ancien']), noeud('DETAILS', {}, []), noeud('SPAN', { class: 'x' }, [])]));
+  const champA = avant.childNodes[0], champB = avant.childNodes[1], det = avant.childNodes[3];
+  det.setAttribute('open', ''); champA.value = 'frappe en cours'; doc.activeElement = champA;
+  const apres = noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' }), noeud('INPUT', { 'data-cible': 'b', value: '9' }), noeud('P', {}, ['nouveau']), noeud('DETAILS', {}, []), noeud('SPAN', {}, [])]);
+  Z.fusionnerNoeuds(avant, apres);
+  ok(avant.childNodes[0] === champA && avant.childNodes[1] === champB, 'les champs ne sont pas recréés');
+  egal(champA.value, 'frappe en cours', 'le champ en cours de saisie garde sa valeur');
+  egal(champB.value, '9', 'un autre champ prend la valeur calculée');
+  egal(avant.childNodes[2].childNodes[0].data, 'nouveau', 'le texte est mis à jour');
+  ok(det.hasAttribute('open'), 'un bloc replié ouvert par l\'utilisateur le reste');
+  ok(!avant.childNodes[4].hasAttribute('class'), 'un attribut disparu est retiré');
+  const court = noeud('DIV', {}, [noeud('INPUT', { 'data-cible': 'a', value: '1' })]);
+  Z.fusionnerNoeuds(avant, court); egal(avant.childNodes.length, 1, 'les éléments en trop sont retirés');
+}
+
 async function epreuves(src) {
   const g = monter(src), B = g.NexusObjectifsBouton, Z = g.NexusObjectifsSimuler, E = g.NexusObjectifsEcran;
   // --- 1. bouton : trois états, une règle ---
@@ -88,6 +123,21 @@ async function epreuves(src) {
   ok(/Historique|Versions et décisions/.test(E.rendreHistorique(E.construireVue(entree), '')), 'historique en lecture seule');
   ok(!/data-action|<button/.test(E.rendreHistorique(E.construireVue(entree), '')), 'historique : aucune action');
   ok(/Simuler mes objectifs/.test(E.rendre(E.construireVue(Object.assign({}, entree, { objectifs: [] })))), 'état vide : Simuler mes objectifs');
+  fusion(src);
+  // --- 7. S2.1 : réserves de la recette ---
+  const eS = Z.init(contexte()); const eS2 = Z.agir(eS, 'annee', { annee: 2026 }).etat; const h = Z.rendre(eS2);
+  ['Prudent', 'Réaliste', 'Ambitieux'].forEach((nom) => ok(h.includes('>' + nom + '<'), 'scénario ' + nom));
+  ok(!/>Scénario [ABC]</.test(h), 'plus de « Scénario A, B, C »');
+  egal((h.match(/data-repartition="/g) || []).length, 1, 'un seul bloc de répartition');
+  ok(/data-repartition-choix/.test(h) && /class="ob-histo"/.test(h), 'sélecteur de grandeur et histogramme');
+  const balises = h.match(/<(input|select)\b[^>]*>/g) || []; ok(balises.length > 10 && balises.every((b) => /aria-label=/.test(b)), 'tout champ a un nom accessible');
+  egal((h.match(/<article class="ob-gr"/g) || []).length, 3, 'une carte par grandeur, plus de tableau à six colonnes');
+  ok(!/<table[^>]*data-simulation/.test(h), 'le tableau de simulation est retiré');
+  const ctl = h.split('data-controles>')[1].split('</ul></aside>')[0]; egal((ctl.match(/<li data-ok="[01]" data-id=/g) || []).length, 3, 'contrôles : une ligne par grandeur');
+  const gr = Z.actuel(Z.agir(eS2, 'cible', { id: 'CARB-VOL-TOT', texte: '4380000' }).etat); ok(/value="4\s380\s000"/.test(Z.rendre(Z.agir(eS2, 'cible', { id: 'CARB-VOL-TOT', texte: '4380000' }).etat).replace(/[  ]/g, ' ')), 'objectif annuel au format français avec espaces');
+  ok(Z.agir(eS2, 'cible', { id: 'CARB-VOL-TOT', texte: '4 380 000' }).refus === undefined, 'la saisie avec espaces est lue');
+  const sansObj = E.rendreLigne(E.construireVue(Object.assign({}, entree, { objectifs: [] })).cartes[0]);
+  ok(/data-sans-objectif/.test(sansObj) && !/Aucun objectif officiel|Non calculable|Indisponible/.test(sansObj), 'sans objectif officiel : cellules vides, pas de répétition');
   return { n };
 }
 
@@ -101,12 +151,19 @@ function pages() {
   ok(bloc.indexOf('nexusRequireGestion(employee)') > 0 && bloc.indexOf('nexusRequireGestion(employee)') < bloc.indexOf('await charger();'), 'la garde précède le chargement');
   ok(/E\.agir\(nexusClient, SITE, 'retirer'/.test(PAGE) && /le motif du refus est obligatoire/.test(PAGE), 'refus : motif obligatoire, via retirer_objectif');
   ok(/hashchange/.test(PAGE), 'onglets par le hash');
+  ok(!/class="retour-tempo"/.test(PAGE) && /surRetour = function[\s\S]*NEXUS-Tempo-v2\.html/.test(PAGE), 'un seul retour, vers Tempo');
+  ok(/input,select,textarea\{font-size:16px !important;\}/.test(PAGE), 'champs à 16 px sous 720 px');
+  ok(/SM\.fusionner\(\$\('p-' \+ nom\), html\)/.test(PAGE), 'le panneau est mis à jour sans recréer les champs');
   ['nexus-objectifs-bouton.js', 'nexus-objectifs-simulation.js', 'nexus-objectifs-ecran.js', 'nexus-objectifs-simuler.js', 'nexus-objectifs-moteur.js'].forEach((f) => ok(new RegExp(f.replace(/\./g, '\\.') + '\\?v=[0-9a-z]+').test(PAGE), 'version ?v= du script ' + f));
   const css = PAGE.split('<style>')[1].split('</style>')[0]; ok(!/[:\s,(]#[0-9a-fA-F]{3,8}\b/.test(css.split('/* Lot S2')[1] || '') && !/#[0-9a-fA-F]{3,8}\b/.test(PAGE.split('</style>')[1] || ''), 'aucune couleur en dur (ajouts S2)');
 }
 
 // --- 6. mutants ---
 const MUT = [
+  ['fusion : le champ actif est écrasé', 'z', "if (x.tagName === 'INPUT' && !actif)", "if (x.tagName === 'INPUT')"],
+  ['fusion : le bloc ouvert est refermé', 'z', "!(x.tagName === 'DETAILS' && a.name === 'open')) x.removeAttribute", "true) x.removeAttribute"],
+  ['simuler : scénarios A B C', 'z', "LIBELLE_SCENARIO = { A: 'Prudent', B: 'Réaliste', C: 'Ambitieux' }", "LIBELLE_SCENARIO = {}"],
+  ['écran : cellules répétées sans objectif', 'e', 'if (c.cible == null) return', 'if (false) return'],
   ['bouton : la proposition n\'emporte plus', 'b', "if (l.some((o) => o && o.statut === 'propose'", "if (false && l.some((o) => o && o.statut === 'propose'"],
   ['bouton : l\'année suivante n\'est plus lue', 'b', 'anneeDe(o) === annee + 1', 'false'],
   ['bouton : le droit n\'est plus exigé', 'b', "droit = !r.error && r.data === true;", 'droit = true;'],
