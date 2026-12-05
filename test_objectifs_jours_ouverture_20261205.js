@@ -72,6 +72,9 @@ ok(/:site/.test(script) && /:jours/.test(script) && !/vito-sainte-marie|nexus-st
 // la carte Paramètres
 const regleCarte = (p) => /id="cardJoursOuverture"/.test(p) && /id="joEnregistrer"/.test(p) && /from\('station_config'\)\.select\('jours_fermes'\)/.test(p) && /jours_fermes: MO\(\)\.normaliserJoursFermes\(courant\)/.test(p) && /nexus-objectifs-moteur\.js\?v=/.test(p) && /Lecture impossible, réessayez/.test(p) && /Enregistrement impossible/.test(p) && /Non renseigné : la prévision/.test(p) && /Date invalide/.test(p) && /déjà dans la liste/.test(p);
 ok(regleCarte(PAGE), 'carte Paramètres : lecture, écriture normalisée, états');
+const reglePresentation = (p) => /id="joOuvertureTitre" style="font-size:13px;font-weight:600;"/.test(p) && /border-radius:999px;white-space:nowrap;"><span>/.test(p);
+ok(reglePresentation(PAGE), 'puces de date sur une ligne, titre de la carte plus marqué que la phrase d\'aide');
+ok(!reglePresentation(PAGE.replace('border-radius:999px;white-space:nowrap;', 'border-radius:999px;')) && !reglePresentation(PAGE.replace('id="joOuvertureTitre" style="font-size:13px;font-weight:600;"', 'id="joOuvertureTitre"')), 'mutants de présentation détectés');
 ok(PAGE.indexOf('cardJoursOuverture') > PAGE.indexOf('cardAcademieScolaire'), 'la carte est sous Académie scolaire, dans Calendrier');
 
 (function main() {
