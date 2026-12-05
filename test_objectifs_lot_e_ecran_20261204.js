@@ -42,7 +42,7 @@ function epreuves(E) {
   // unités et mentions
   const html = E.rendre(E.construireVue(entree({ objectifs: [objOff('CARB-VOL-TOT', 400000), objOff('COM-CA', 50000), objOff('MAR-BRUTE', 9000)] })));
   ok(/CA boutique TTC/.test(html) && /€ TTC/.test(html), 'CA boutique écrit TTC');
-  ok(/data-indicateur="MAR-BRUTE"/.test(html) && /Réalisé non branché ici/.test(html) && /reste à fiabiliser/.test(html), 'marge brute : à fiabiliser, aucun réalisé affiché');
+  ok(/data-indicateur="MAR-BRUTE"/.test(html) && /Réalisé à venir \(marge brute à fiabiliser\)/.test(html) && !/non branché/.test(html) && /reste à fiabiliser/.test(html), 'marge brute : à fiabiliser, aucun réalisé affiché');
   ok(/data-indicateur="FDJ-VOLUME"/.test(html) && /Non mesuré/.test(html), 'FDJ sans série : non mesuré, pas zéro');
   ok(/comptés au calendrier/.test(html), 'méthode de la prévision : jours du calendrier, dite');
   ok(!/<title>[^<]*—/.test(lire('NEXUS-Objectifs-Station-v1.html')), 'aucun tiret long dans le titre');
@@ -83,6 +83,8 @@ const nb = epreuves(E);
   const page = lire('NEXUS-Objectifs-Station-v1.html');
   const bloc = page.slice(page.indexOf('nexusRequireAuth().then')); assert.ok(bloc.indexOf('nexusRequireGestion(employee)') > 0 && bloc.indexOf('nexusRequireGestion(employee)') < bloc.indexOf('await afficher();') && /return; ?}/.test(bloc.slice(bloc.indexOf('nexusRequireGestion'), bloc.indexOf('await afficher();'))), 'la garde précède le chargement et sort sans données'); n++;
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(page.split('</style>')[1] || ''), 'aucune couleur en dur hors des jetons'); n++;
+  assert.ok(/id="nexus-header"/.test(page) && /nexus-header-nav\.js/.test(page) && /class="menu-btn"/.test(page) && /logo-frame/.test(page), 'en-tête commun : identité, retour (nexus-header-nav), menu'); n++;
+  assert.ok(/site && site\.logo_url \? '<div class="logo-frame">/.test(page), 'cadre du logo seulement si la station a un logo'); n++;
   assert.ok(/data-theme="jour"/.test(page) && /nexus-theme\.js/.test(page), 'Jour et Nuit'); n++;
   assert.ok(/'NEXUS-Objectifs-Station-v1\.html'/.test(lire('nexus-auth.js')) && /NEXUS-Objectifs-Station-v1\.html/.test(lire('nexus-desktop.js')), 'classée dans l\'accès et dans le menu Piloter'); n++;
   assert.ok(!/animation|@keyframes/.test(page.replace(/animation:none/g, '')), 'aucune animation écrite à la main'); n++;

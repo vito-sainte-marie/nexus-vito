@@ -188,6 +188,7 @@
   .obj-liste{list-style:none; display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5;}
   .obj-chiffre{font-family:var(--mono); font-weight:600;}
   .obj-prevision{display:block; font-size:12.5px; color:var(--text-mid);}
+  .decision-chip.obj-aucun{color:var(--text-dim); background:transparent;}
   .obj-note,.obj-vide,.obj-potentiel{font-size:13px; line-height:1.5; color:var(--text-mid);}
   .obj-potentiel .obj-chiffre{color:var(--text);}
   .evo-vide{font-size:13px; color:var(--text-mid); line-height:1.5;}
@@ -458,8 +459,8 @@
 <script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
 <script defer src="nexus-brief-evolution.js?v=20261204le2"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261204le"></script>
-<script defer src="nexus-objectifs-ecran.js?v=20261204lf"></script>
-<script defer src="nexus-brief-objectifs.js?v=20261204lf"></script>
+<script defer src="nexus-objectifs-ecran.js?v=20261204li"></script>
+<script defer src="nexus-brief-objectifs.js?v=20261204li"></script>
 <script defer src="nexus-skeleton.js?v=20261130-0300"></script>
 <script defer src="nexus-reveal.js?v=20261130-0300"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
@@ -1375,6 +1376,15 @@
         <div id="objectifsCorps">${OBJECTIFS_HTML || '<p class="obj-vide">Lecture des objectifs en cours…</p>'}</div>
       </section>`;
   }
+  // Ajoute « Sert l'objectif : … » aux priorités une fois les objectifs lus ; rien si aucun objectif officiel ou sans droit de lecture.
+  function annoterObjectifServi(vue) {
+    document.querySelectorAll('.decision-card[data-moteur]').forEach(carte => {
+      const chips = carte.querySelector('.decision-chips');
+      if (!chips || chips.querySelector('[data-objectif-servi]')) return;
+      const puce = NexusBriefObjectifs.puceObjectifServi(carte.getAttribute('data-moteur'), vue);
+      if (puce) chips.insertAdjacentHTML('beforeend', puce);
+    });
+  }
   async function chargerObjectifsPotentiel() {
     if (OBJECTIFS_LANCES) return;
     OBJECTIFS_LANCES = true;
@@ -1382,6 +1392,7 @@
     try {
       const d = await NexusBriefObjectifs.charger(nexusClient, SITE_ACTUEL, FUSEAU_STATION, NexusTempo);
       html = d.indetermine ? '<p class="obj-vide">Le fuseau horaire de la station est indéterminé : les objectifs ne peuvent pas être datés.</p>' : NexusBriefObjectifs.rendre(d.vue, MARGE_PLUS_BRIEF);
+      if (!d.indetermine) annoterObjectifServi(d.vue);
     } catch (e) { html = '<p class="obj-vide">Objectifs non mesurés : la lecture a échoué.</p>'; }
     OBJECTIFS_HTML = html;
     const el = document.getElementById('objectifsCorps');
@@ -1450,7 +1461,7 @@
     // quelle décision prendre en premier") — les 2 secondaires restent
     // repliées et visuellement plus compactes (classe .secondaire).
     return `
-      <div class="decision-card ${NexusBadgeEtat.classeCarte(p.etat)} ${estPriorite ? 'priorite open' : 'secondaire'}" id="decision-${i}">
+      <div class="decision-card ${NexusBadgeEtat.classeCarte(p.etat)} ${estPriorite ? 'priorite open' : 'secondaire'}" id="decision-${i}" data-moteur="${p.moteur || ''}">
         <div class="decision-head" onclick="document.getElementById('decision-${i}').classList.toggle('open')">
           ${NexusBadgeEtat.priorite(i, estPriorite)}
           <span class="decision-etat">${NexusBadgeEtat.rendu(p.etat)}</span>

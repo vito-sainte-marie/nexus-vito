@@ -79,7 +79,7 @@
     const src = SOURCES[c.id];
     const bandeau = c.aFiabiliser ? (global.NexusBadgeEtat ? global.NexusBadgeEtat.gravite('a-verifier', { libelle: 'À fiabiliser' }) : '<span class="ob-etat" data-etat="a-fiabiliser">À fiabiliser</span>') : '';
     const realise = c.realise == null
-      ? '<div class="ob-grand ob-nul">' + (src.serie ? 'Non mesuré' : 'Réalisé non branché ici') + '</div>'
+      ? '<div class="ob-grand ob-nul">' + (src.serie ? 'Non mesuré' : 'Réalisé à venir (marge brute à fiabiliser)') + '</div>'
       : '<div class="ob-grand">' + esc(valeurAvecUnite(c.realise, src)) + '</div><div class="ob-lib">réalisé depuis le 1er janvier (' + c.joursMesures + ' jours mesurés)</div>';
     const cible = c.cible == null ? '<div class="ob-ligne">Objectif annuel : aucun objectif officiel.</div>'
       : '<div class="ob-ligne">Objectif annuel : <b class="ob-mono">' + esc(valeurAvecUnite(c.cible, src)) + '</b></div>';

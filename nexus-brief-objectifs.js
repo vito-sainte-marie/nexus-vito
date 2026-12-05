@@ -32,7 +32,8 @@
     if (vue && vue.droits && vue.droits.lire) {
       const avec = vue.cartes.filter((c) => c.cible != null);
       if (!avec.length) {
-        objectifs = '<p class="obj-vide">Aucun objectif officiel posé pour ' + esc(vue.annee) + '.' + (vue.droits.proposer ? ' <a href="' + PAGE + '">Poser un objectif</a>.' : '') + '</p>';
+        objectifs = '<p class="obj-vide">Aucun objectif officiel posé pour ' + esc(vue.annee) + '.' + (vue.droits.proposer ? ' <a href="' + PAGE + '">Poser un objectif</a>.' : '') + '</p>' +
+          '<p class="obj-note"><a href="' + PAGE + '">Voir les objectifs de la station</a></p>';
       } else {
         objectifs = '<ul class="obj-liste">' + avec.map((c) =>
           '<li data-objectif="' + esc(c.id) + '"><span class="obj-nom">' + esc(c.titre) + '</span> ' +
@@ -45,11 +46,32 @@
     }
     const potentiel = pot.etat !== 'ok'
       ? '<p class="obj-vide" data-notion="potentiel">Potentiel non mesuré : la lecture des écarts de marge a échoué ou n\'a pas de période.</p>'
+      : pot.articles === 0 ? '<p class="obj-vide" data-notion="potentiel">Aucun écart de marge identifié sur la période analysée.</p>'
       : '<p class="obj-potentiel" data-notion="potentiel">Potentiel estimé : <span class="obj-chiffre">' + esc(nombre(pot.estime, 0)) + ' €</span> de marge sur ' + pot.articles + ' article' + (pot.articles > 1 ? 's' : '') +
         ' si leur marge rejoignait la médiane de leur groupe. Une hypothèse à vérifier, pas un gain : le gain réalisé n\'est pas mesuré ici.</p>';
     return '<div class="obj-bloc">' +
       (objectifs ? '<h3 class="obj-sous" data-notion="objectif">Objectif et prévision</h3>' + objectifs : '') +
       '<h3 class="obj-sous">Potentiel</h3>' + potentiel + '</div>';
+  }
+
+  // « Sert l'objectif » sur les priorités. Table déclarée, prudente : un moteur n'est rattaché qu'à la grandeur qu'il mesure
+  // lui-même (la marge à la marge brute, la FDJ au CA FDJ). Les autres moteurs (caisse, stock, rappels, commande carburant...)
+  // n'affichent rien : on ne devine aucun lien. Le libellé n'apparaît que si un objectif officiel de l'année existe
+  // pour cette grandeur ET que le lecteur a le droit de lire les objectifs.
+  const OBJECTIF_SERVI = { marge: 'MAR-BRUTE', scanner_tarifaire: 'MAR-BRUTE', fdj: 'FDJ-VOLUME', coach: 'FDJ-VOLUME' };
+  function objectifServi(moteur, vue) {
+    const id = Object.prototype.hasOwnProperty.call(OBJECTIF_SERVI, moteur) ? OBJECTIF_SERVI[moteur] : null;
+    if (!id || !vue || !vue.droits || !vue.droits.lire) return null;
+    const c = vue.cartes.find((x) => x.id === id);
+    return c && c.cible != null ? { id, titre: c.titre } : null;
+  }
+  // Chaque priorité nomme l'objectif servi, ou dit « Sans objectif lié » (fiche § 16.b). Sans droit de lecture, ou sans aucun
+  // objectif officiel posé, rien du tout : le libellé n'aurait pas de sens et ne doit pas trahir l'existence d'objectifs.
+  function puceObjectifServi(moteur, vue) {
+    if (!vue || !vue.droits || !vue.droits.lire || !vue.cartes.some((c) => c.cible != null)) return '';
+    const o = objectifServi(moteur, vue);
+    return o ? '<span class="decision-chip" data-objectif-servi="' + esc(o.id) + '">Sert l\'objectif : ' + esc(o.titre) + '</span>'
+      : '<span class="decision-chip obj-aucun" data-objectif-servi="aucun">Sans objectif lié</span>';
   }
 
   // Lecture seule, jamais bloquante : une lecture en échec rend un bloc « non mesuré », jamais un zéro.
@@ -60,5 +82,5 @@
     return { vue: E.construireVue(entree) };
   }
 
-  global.NexusBriefObjectifs = { potentielDepuisMarge, rendre, charger };
+  global.NexusBriefObjectifs = { OBJECTIF_SERVI, objectifServi, puceObjectifServi, potentielDepuisMarge, rendre, charger };
 })(typeof window !== 'undefined' ? window : globalThis);
