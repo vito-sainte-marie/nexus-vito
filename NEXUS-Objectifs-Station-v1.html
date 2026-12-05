@@ -90,7 +90,13 @@ a{color:var(--t-cyan);}
 .ob-annee select:focus-visible,.ob-champ input:focus-visible,.ob-champ select:focus-visible,.ob-simuler input:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .ob-etiquette{display:inline-block; font-size:11px; padding:1px 8px; border-radius:8px; border:1px solid var(--t-line); color:var(--t-mid);}
 .ob-refus{margin-top:8px;}
-.ob-simuler-grille{display:grid; grid-template-columns:1fr; gap:14px; margin-top:8px;}
+.ob-simuler-grille{display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin-top:8px;}
+.ob-simuler-corps,.ob-gr,.ob-gr-reglages > *{min-width:0;}
+.ob-gr input[type="text"]{width:100%; box-sizing:border-box;}
+.ob-mois-grille{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:8px 0;}
+.ob-mois-cell{display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--t-mid);}
+.ob-mois-cell input{width:100%; box-sizing:border-box; font:inherit; min-height:44px; padding:6px 8px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-raised); color:var(--t-text);}
+@media (max-width:720px){.ob-mois-grille{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (min-width:1000px){.ob-simuler-grille{grid-template-columns:minmax(0,1fr) 340px;}}
 .ob-synthese{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:14px; align-self:start;}
 .ob-synthese p{margin-top:8px; font-size:13.5px; line-height:1.5;}
@@ -166,7 +172,7 @@ input[data-ajuste]{border-color:var(--t-amber);}
 <script src="nexus-objectifs-bouton.js?v=20261205s2"></script>
 <script src="nexus-objectifs-simulation.js?v=20261205s2"></script>
 <script src="nexus-objectifs-ecran.js?v=20261205s21"></script>
-<script src="nexus-objectifs-simuler.js?v=20261205s21"></script>
+<script src="nexus-objectifs-simuler.js?v=20261205s22"></script>
 <script>
 (function () {
   'use strict';
