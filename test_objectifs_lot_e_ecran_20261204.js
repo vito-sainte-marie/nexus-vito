@@ -9,8 +9,15 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const jours = (debut, nb, v) => { const out = []; const d = new Date(debut + 'T00:00:00Z'); for (let i = 0; i < nb; i++) { out.push({ date: d.toISOString().slice(0, 10), valeur: v }); d.setUTCDate(d.getUTCDate() + 1); } return out; };
 const catalogue = [
   { indicateur_id: 'CARB-VOL-TOT', classe: 'disponible' }, { indicateur_id: 'COM-CA', classe: 'disponible' },
-  { indicateur_id: 'MAR-BRUTE', classe: 'a_fiabiliser' }, { indicateur_id: 'FDJ-VOLUME', classe: 'disponible' },
+  { indicateur_id: 'MAR-BRUTE', classe: 'disponible' }, { indicateur_id: 'FDJ-VOLUME', classe: 'disponible' },
 ];
+const catalogueFiab = catalogue.map((c) => (c.indicateur_id === 'MAR-BRUTE' ? { indicateur_id: 'MAR-BRUTE', classe: 'a_fiabiliser' } : c));
+// résultat officiel mensuel (euros) : douze mois de 2025 complets, janvier à mai 2026 dont mai partiel, et un mois sans résultat (mars 2026)
+const margeMois = [];
+for (let m = 1; m <= 12; m++) margeMois.push({ mois: '2025-' + (m < 10 ? '0' : '') + m, etat: 'mesure', marge: 1000, joursCouverts: 30, joursDuMois: 30 });
+['2026-01', '2026-02', '2026-04'].forEach((k) => margeMois.push({ mois: k, etat: 'mesure', marge: 1000, joursCouverts: 30, joursDuMois: 30 }));
+margeMois.push({ mois: '2026-03', etat: 'non_mesure', marge: 777, joursCouverts: null, joursDuMois: null });
+margeMois.push({ mois: '2026-05', etat: 'partiel', marge: 500, joursCouverts: 15, joursDuMois: 31 });
 const objOff = (id, cible, extra) => Object.assign({ id: 'o-' + id, indicateur_id: id, horizon: 'annee', periode_debut: '2026-01-01', periode_fin: '2027-01-01', statut: 'officiel', origine: 'gerant', cible }, extra || {});
 const droitsTous = { lire: true, proposer: true, valider: true };
 
@@ -20,7 +27,7 @@ function epreuves(E) {
   ['caissier', 'pompiste', 'vacataire', 'renfort', 'employe', '', null, undefined].forEach((r) => ok(E.accesPage(r == null ? null : { role: r }) === false, 'accès refusé : ' + r));
   // deux ans d'historique complet (12 mois civils de 2025 et jusqu'à mi-2026), litres 1000/jour
   const serie = jours('2025-01-01', 365 + 150, 1000); // jusqu'au 2026-05-30
-  const entree = (o) => Object.assign({ catalogue, objectifs: [objOff('CARB-VOL-TOT', 400000)], droits: droitsTous, series: { litres: serie, boutique: jours('2025-01-01', 515, 100.5), fdj: [] }, aujourdhui: '2026-05-31' }, o || {});
+  const entree = (o) => Object.assign({ catalogue, objectifs: [objOff('CARB-VOL-TOT', 400000)], droits: droitsTous, series: { litres: serie, boutique: jours('2025-01-01', 515, 100.5), fdj: [], marge: margeMois }, aujourdhui: '2026-05-31' }, o || {});
   let v = E.construireVue(entree());
   const carb = v.cartes.find((c) => c.id === 'CARB-VOL-TOT');
   ok(carb.realise === 150000 && carb.joursMesures === 150, 'réalisé = somme des jours mesurés de l\'année');
@@ -42,7 +49,14 @@ function epreuves(E) {
   // unités et mentions
   const html = E.rendre(E.construireVue(entree({ objectifs: [objOff('CARB-VOL-TOT', 400000), objOff('COM-CA', 50000), objOff('MAR-BRUTE', 9000)] })));
   ok(/CA boutique TTC/.test(html) && /€ TTC/.test(html), 'CA boutique écrit TTC');
-  ok(/data-indicateur="MAR-BRUTE"/.test(html) && /Réalisé à venir \(marge brute à fiabiliser\)/.test(html) && !/non branché/.test(html) && /reste à fiabiliser/.test(html), 'marge brute : à fiabiliser, aucun réalisé affiché');
+  ok(/data-indicateur="MAR-BRUTE"/.test(html) && !/Réalisé à venir/.test(html) && !/non branché/.test(html) && !/À fiabiliser/.test(html.slice(html.indexOf('data-indicateur="MAR-BRUTE"'), html.indexOf('data-indicateur="FDJ-VOLUME"'))), 'marge brute disponible : ni badge, ni « réalisé à venir »');
+  const mb = E.construireVue(entree({ objectifs: [objOff('MAR-BRUTE', 9000)] })).cartes.find((c) => c.id === 'MAR-BRUTE');
+  ok(mb.realise === 3500 && mb.joursMesures === 15 + 90, 'marge brute : réalisé = somme des mois mesurés ou partiels de l\'année (mars absent, jamais zéro), jours couverts sommés');
+  ok(mb.reparti.etat === 'ok' && mb.reparti.annee === 9000, 'marge brute : saison lue sur les douze mois complets du résultat officiel');
+  ok(E.construireVue(entree({ objectifs: [objOff('MAR-BRUTE', 9000)], series: { litres: serie, boutique: [], fdj: [], marge: [] } })).cartes.find((c) => c.id === 'MAR-BRUTE').realise === null, 'marge brute sans résultat officiel : non mesuré, jamais zéro');
+  const hf = E.rendre(E.construireVue(entree({ catalogue: catalogueFiab, objectifs: [objOff('MAR-BRUTE', 9000)] })));
+  ok(/À fiabiliser|fiabiliser/.test(hf.slice(hf.indexOf('data-indicateur="MAR-BRUTE"'))) && /arbitrage consigné/.test(hf), 'grandeur restée à fiabiliser : badge et mention conservés');
+  ok(/jours mesurés sur \d+/.test(html) && /Réalisé partiel, pas un cumul de l'année complète/.test(html), 'réalisé partiel dit en clair : N jours mesurés sur M');
   ok(/data-indicateur="FDJ-VOLUME"/.test(html) && /Non mesuré/.test(html), 'FDJ sans série : non mesuré, pas zéro');
   ok(/comptés au calendrier/.test(html), 'méthode de la prévision : jours du calendrier, dite');
   ok(!/<title>[^<]*—/.test(lire('NEXUS-Objectifs-Station-v1.html')), 'aucun tiret long dans le titre');
@@ -94,7 +108,9 @@ const nb = epreuves(E);
     ['garde ouverte aux caissiers', "(employe.role === 'manager' || employe.role === 'gerant')", "(employe.role !== 'zzz')"],
     ['jour manquant compté zéro', 'if (joursMesures) realise = annuels.reduce((s, j) => s + j.valeur, 0);', 'realise = annuels.reduce((s, j) => s + j.valeur, 0);'],
     ['CA boutique sans TTC', "titre: 'CA boutique TTC'", "titre: 'CA boutique'"],
-    ['marge brute réalisée branchée', "serie: null, decimales: 2, unite: 'EUR', titre: 'Marge brute boutique'", "serie: 'boutique', decimales: 2, unite: 'EUR', titre: 'Marge brute boutique'"],
+    ['marge brute lue sur la boutique', "serie: 'marge', mensuel: true, decimales: 2", "serie: 'boutique', decimales: 2"],
+    ['mois non mesuré compté zéro', "(m.etat === 'mesure' || m.etat === 'partiel') && Number.isFinite(m.marge)", "Number.isFinite(m.marge)"],
+    ['réalisé partiel non dit', "(c.joursMesures < c.joursEcoules ? '. Réalisé partiel", "(false ? '. Réalisé partiel"],
     ['valider sans le droit', "(droits.valider ? ' <button type=\"button\" class=\"ob-btn\" data-action=\"valider\"", "(true ? ' <button type=\"button\" class=\"ob-btn\" data-action=\"valider\""],
     ['proposer sans le droit', 'if (!vue.droits.proposer) return \'\';', ''],
     ['lecture sans droit', "if (!vue.droits.lire) return", "if (false) return"],
