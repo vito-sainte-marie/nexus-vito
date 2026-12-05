@@ -19,10 +19,10 @@ insert into ids select 'X', id::text from employees where site_id = 'vito-sainte
 update employees set actif = true where id::text = (select v from ids where nom = 'X');
 insert into res select 'R0 cinq comptes de recette trouvés', '5', count(*)::text from ids;
 
--- Habilitation (en propriétaire) : principal = valider, gérant de station (proxy) = proposer, second manager = lire.
-insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'valider', null from ids where nom = 'G';
-insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'proposer', null from ids where nom = 'M1';
-insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'lire', null from ids where nom = 'M2';
+-- Habilitation (en propriétaire ; « on conflict » : la station de recette porte déjà ses désignations, la transaction est annulée)  : principal = valider, gérant de station (proxy) = proposer, second manager = lire.
+insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'valider', null from ids where nom = 'G' on conflict (site, employe_id, droit) do update set revoque_le = null;
+insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'proposer', null from ids where nom = 'M1' on conflict (site, employe_id, droit) do update set revoque_le = null;
+insert into objectif_habilitation (site, employe_id, droit, accorde_par) select 'nexus-station-test', v::uuid, 'lire', null from ids where nom = 'M2' on conflict (site, employe_id, droit) do update set revoque_le = null;
 -- Un objectif officiel posé par le propriétaire, pour éprouver la lecture.
 insert into station_objectifs (site, indicateur_id, horizon, periode_debut, periode_fin, version, cible, statut, origine, valide_par, valide_le)
   select 'nexus-station-test', 'COM-CA', 'mois', '2031-01-01', '2031-02-01', 1, 1000, 'officiel', 'gerant', v::uuid, now() from ids where nom = 'G';
@@ -93,14 +93,14 @@ insert into res select 'R8c principal retire avec motif', 'OK',
 insert into objectif_habilitation (site, employe_id, droit, accorde_par) select e.site_id, e.id, 'valider', null from employees e join ids on ids.nom = 'X' and ids.v = e.id::text;
 insert into res select 'R9 compte d''une autre station, même habilité chez lui : refus « autre station »', 'objectif_autre_station',
   pg_temp.msg('X', $q$select proposer_objectif('nexus-station-test','COM-CA','mois','2031-05-01',900)$q$);
--- Indicateur à fiabiliser (marge brute) : arbitrage consigné à la validation.
-select pg_temp.sous('M1', $q$select proposer_objectif('nexus-station-test','MAR-BRUTE','mois','2031-06-01',500)$q$);
-select set_config('lote.p3', (select id::text from station_objectifs where indicateur_id = 'MAR-BRUTE' and statut = 'propose'), true);
-insert into res select 'R10 marge brute : validation sans arbitrage refusée (arbitrage requis)', 'objectif_arbitrage_requis : indicateur à fiabiliser',
+-- Indicateur à fiabiliser (écart de comptage FDJ ; la marge brute est devenue disponible le 05/12, voir objectifs_mar_brute_disponible.sql) : arbitrage consigné à la validation.
+select pg_temp.sous('M1', $q$select proposer_objectif('nexus-station-test','FDJ-ECART-COMP','mois','2031-06-01',500)$q$);
+select set_config('lote.p3', (select id::text from station_objectifs where indicateur_id = 'FDJ-ECART-COMP' and statut = 'propose'), true);
+insert into res select 'R10 indicateur à fiabiliser : validation sans arbitrage refusée (arbitrage requis)', 'objectif_arbitrage_requis : indicateur à fiabiliser',
   pg_temp.msg('G', format($q$select valider_objectif(%L)$q$, current_setting('lote.p3')));
 create temp table r10b(a text);
 insert into r10b select pg_temp.msg('G', format($q$select valider_objectif(%L,'Réalisé lu sur le résultat officiel @station')$q$, current_setting('lote.p3')));
-insert into res select 'R10b marge brute : validation avec arbitrage consigné', 'OK/true',
+insert into res select 'R10b indicateur à fiabiliser : validation avec arbitrage consigné', 'OK/true',
   (select a from r10b) || '/' || coalesce((select (motif like '%Arbitrage : Réalisé lu%')::text from station_objectifs where id = current_setting('lote.p3')::uuid), 'absent');
 -- Habilitation : seuls les valideurs la modifient, et seulement vers un rôle éligible.
 insert into res select 'R11 manager lecteur ne peut pas accorder de droit', 'ERR 42501',

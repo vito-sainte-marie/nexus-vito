@@ -75,7 +75,7 @@
   function serieMensuelle(reponses) {
     return (Array.isArray(reponses) ? reponses : []).filter(Boolean).map(r => {
       const c = carteBoutiqueOfficielle([r]);
-      if (c.etat === 'ok') return { mois: r.mois, etat: c.couvertureIncomplete || c.lignesSansMarge > 0 ? 'partiel' : 'mesure', taux: c.taux, joursCouverts: c.joursCouverts, joursDuMois: c.joursDuMois, lignesSansMarge: c.lignesSansMarge };
+      if (c.etat === 'ok') return { mois: r.mois, etat: c.couvertureIncomplete || c.lignesSansMarge > 0 ? 'partiel' : 'mesure', taux: c.taux, joursCouverts: c.joursCouverts, joursDuMois: c.joursDuMois, lignesSansMarge: c.lignesSansMarge, marge: c.marge, ca: c.ca };
       return { mois: r.mois, etat: c.etat === 'refuse' ? 'refuse' : c.etat === 'indisponible' ? 'indisponible' : 'non_mesure', taux: null, joursCouverts: null, joursDuMois: null, lignesSansMarge: 0 };
     }).sort((x, y) => (x.mois < y.mois ? -1 : 1));
   }
