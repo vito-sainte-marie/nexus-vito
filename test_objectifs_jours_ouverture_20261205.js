@@ -74,7 +74,7 @@ const regleCarte = (p) => /id="cardJoursOuverture"/.test(p) && /id="joEnregistre
 ok(regleCarte(PAGE), 'carte Paramètres : lecture, écriture normalisée, états');
 const reglePresentation = (p) => /id="joOuvertureTitre" style="font-size:13px;font-weight:600;"/.test(p) && /border-radius:999px;white-space:nowrap;"><span>/.test(p);
 ok(reglePresentation(PAGE), 'puces de date sur une ligne, titre de la carte plus marqué que la phrase d\'aide');
-ok(!reglePresentation(PAGE.replace('white-space:nowrap;', '')) && !reglePresentation(PAGE.replace('font-weight:600;', '')), 'mutants de présentation détectés');
+ok(!reglePresentation(PAGE.replace('border-radius:999px;white-space:nowrap;', 'border-radius:999px;')) && !reglePresentation(PAGE.replace('id="joOuvertureTitre" style="font-size:13px;font-weight:600;"', 'id="joOuvertureTitre"')), 'mutants de présentation détectés');
 ok(PAGE.indexOf('cardJoursOuverture') > PAGE.indexOf('cardAcademieScolaire'), 'la carte est sous Académie scolaire, dans Calendrier');
 
 (function main() {
