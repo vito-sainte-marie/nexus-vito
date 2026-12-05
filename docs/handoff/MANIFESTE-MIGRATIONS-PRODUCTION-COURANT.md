@@ -891,3 +891,30 @@ M1 a été appliquée avant M2 (M2 dépend de `produits_demander_si_change`). M1
 ### Ce que cet addendum ne fait pas
 
 Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409. Je n'ai relu aucune de ces valeurs en Production.
+
+## Addendum du 04/12/2026 : une migration appliquée en Production par Guardian (Brief v4, lot D)
+
+### INCLUSE : appliquée en Production (1 migration)
+
+Appliquée par Guardian, telle quelle, sur le GO migration du gérant du 04/12/2026 à 12:10, relayé sur #409 (compte rendu 7417526044). Le premier essai était resté sans réponse à la confirmation Supabase et n'avait rien appliqué (vérifié par Guardian en lecture) ; relance à 12:29. Comme pour les addendums précédents, la version enregistrée diffère du nom de fichier du dépôt. Écart constaté, non corrigé.
+
+| # | Fichier du dépôt (`supabase/migrations/`) | Version enregistrée en Production | PR | Relais Guardian sur #409 |
+|---|---|---|---|---|
+| 9 | `20261204150000_risques_lot_d_etats_et_delais.sql` (md5 `1c0248f6`) | `20261204163018` `risques_lot_d_etats_et_delais` | #493 | 7417526044 (GO du 04/12, 12:10, relance 12:29) |
+
+Retour prévu : `supabase/retours/20261204150000_retour_risques_lot_d.sql`.
+
+### Relevés de Guardian (Production comparée à Test)
+
+- Empreintes md5(`pg_get_functiondef`) identiques en Production et sur Test : `risque_delai_sans_mesure_jours` 2b77b0b7, `risque_enregistrer_observations` 0df0384c, `risque_fdj_ecarts_ouverts` cf64af91, `risque_jour_station` 2c3dfc09, `risque_seuil_mesures_consecutives` 85492469, `risque_traiter` 5f1b8146.
+- Droits : les quatre fonctions d'aide n'ont aucun `EXECUTE` pour `anon` ni pour `authenticated` ; `risque_enregistrer_observations` et `risque_traiter` restent accordées à `authenticated`.
+- Colonnes ajoutées présentes : `mesures_conformes_consecutives`, `derniere_mesure_conforme_jour`, `derniere_mesure_le`, `resolution_mode`. Aucun `resolution_mode` posé sur le site au moment de l'application (aucune ligne modifiée par la migration).
+- Front du lot D déployé ensuite (run 47371956021, approbation du gérant à 13:34), vérifié sur #409 (7419170601).
+
+### Hors migration, pour mémoire
+
+Le 04/12 à 18:00, sur GO du gérant, Guardian a corrigé des données de droits dans `objectif_habilitation` (station pilote) : droit « valider » révoqué pour les managers, « lire » accordé. Le 05/12 à 08:52, sur GO du gérant, le droit « valider » du compte créateur a été réactivé en place. Ce sont des écritures de données, pas des migrations ; comptes rendus 7425434002 et 7438289085.
+
+### Ce que cet addendum ne fait pas
+
+Il ne modifie aucune section existante, n'exécute aucun SQL, ne touche ni `main` ni `production`, et ne vaut ni fusion ni déploiement. Il reporte ce que Guardian a relevé sur #409 aux dates et identifiants indiqués.
