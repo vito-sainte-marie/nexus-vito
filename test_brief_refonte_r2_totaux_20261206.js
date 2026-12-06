@@ -78,4 +78,24 @@ t('Z2 : aucune formule ni lecture réseau ajoutée côté page (les totaux vienn
   assert.ok(!/\.from\(|\.rpc\(|fetch\(/.test(rz), 'renderZ2 lit le réseau');
   assert.ok(!/reduce\(|\* *100/.test(rz), 'renderZ2 calcule');
 });
+
+t('R2-c : une seule date par secteur ; Marge = fin des données lues si la couverture du mois est incomplète, fin du mois sinon', () => {
+  const d = base(); d.finPeriodeMargePlus = '2026-11-15'; d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: true, joursCouverts: 14, joursDuMois: 30 };
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-15', 'couverture incomplète : fin de la période lue');
+  d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: false, joursCouverts: 30 };
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-30', 'couverture complète : fin du mois');
+  d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: true, joursCouverts: 14 }; delete d.finPeriodeMargePlus;
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-30', 'sans fin de période connue : repli sur la fin du mois, jamais une date inventée');
+});
+t('R2-c : la date de chaque carte est celle de la lecture (donc de Fiabilité) ; l\'en-tête prend le maximum de ces dates', () => {
+  const page = disque('NEXUS-Brief-v1.html'), i = page.indexOf('function renderZ2');
+  const rz = page.slice(i, i + 9000);
+  assert.ok(/const date = jj\(lec && lec\.donnees && lec\.donnees\.date\);/.test(rz), 'la carte lit une autre date que lecture.donnees.date');
+  assert.ok(!/total\.donneesLe/.test(rz.replace(/\/\/.*$/gm, '')), 'la carte retombe sur la date du total');
+  const d = base(); d.finPeriodeMargePlus = '2026-11-15'; d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: true };
+  const s = construire(d), L = g.NexusLecturesBrief || null;
+  const dates = s.map(x => x.lecture.donnees.date).filter(Boolean).sort();
+  assert.ok(dates.length >= 4 && /^\d{4}-\d{2}-\d{2}/.test(dates[dates.length - 1]));
+  assert.ok(/dates = \(brief\.axes \|\| \[\]\)\.filter\(x => x\.confiance === 'RÉEL'\)\.map\(x => x\.lecture && x\.lecture\.donnees && x\.lecture\.donnees\.date\)/.test(page) && /dates\[dates\.length - 1\]/.test(page), 'en-tête : maximum des mêmes dates');
+});
 console.log(`\n${ok} réussies, ${echecs} en échec`);

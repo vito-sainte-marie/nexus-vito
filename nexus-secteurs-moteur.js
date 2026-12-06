@@ -448,7 +448,9 @@
       potentiel: nbEcarts == null ? { etat: 'non_mesuree' }
         : { etat: 'estimee', euros: gain || 0, moteur: 'Marge+', date: finPeriodeMargePlus || null,
             texte: gain ? `gain potentiel estimé ${eurTxt(gain)} (Marge+${finPeriodeMargePlus ? ', données au ' + finPeriodeMargePlus.slice(8, 10) + '/' + finPeriodeMargePlus.slice(5, 7) : ''})` : 'aucun gain potentiel identifié (Marge+)' },
-      donnees: { date: margeOff && margeOff.fin ? margeOff.fin : null },
+      // Lot R2-c : `margeOff.fin` est le dernier jour du mois civil, pas celui de la dernière donnée. Si la couverture du mois est incomplète
+      // (« N jours sur M »), la date des données est la fin de la période réellement lue (finPeriodeMargePlus) ; sinon la fin du mois est exacte.
+      donnees: { date: margeOff && margeOff.couvertureIncomplete && finPeriodeMargePlus ? finPeriodeMargePlus : (margeOff && margeOff.fin ? margeOff.fin : null) },
     };
     // Statut = taux contre cible (§ 21.bis) : « Cible atteinte » ou « Sous la cible » ; sans cible validée, aucun statut de cible.
     // Aucune note sur 100, aucun barème : les anomalies ne se mélangent pas au statut.

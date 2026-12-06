@@ -1903,7 +1903,8 @@
       }
       if (!periode) periode = 'période non précisée';
       if (total && total.quarts != null) petit.push(`litrage de ${total.quarts} quart${total.quarts > 1 ? 's' : ''} sur 7 jours`);
-      const date = jj((total && total.donneesLe) || (lec && lec.donnees && lec.donnees.date));
+      // R2-c : une seule date par secteur, celle de la lecture (la même que Fiabilité et l'en-tête).
+      const date = jj(lec && lec.donnees && lec.donnees.date);
       const det = [];
       if (a.id === 'commerce') det.push('Panier moyen : non disponible');
       if (a.id === 'fdj') det.push('Tirage : non disponible (le moteur lit le grattage)');
