@@ -31,6 +31,7 @@ const D = __dirname;
 const extraire = src => { const l = src.split('\n'); const i = l.findIndex(x => /^  async function construireBrief\(\)/.test(x)); const j = l.findIndex((x, k) => k > i && /^  }$/.test(x)); return l.slice(i, j + 1).join('\n'); };
 const CB_V1 = extraire(fs.readFileSync(path.join(D, 'test_brief_reveal_v2_20261130_v1_construireBrief.txt'), 'utf8')); // V1 figée (production ec73aba6)
 const CB_V2 = extraire(h);
+const QUALIF = (() => { const l = h.split('\n'); const i = l.findIndex(x => /^  function qualifierSignauxRisque\(/.test(x)); const j = l.findIndex((x, k) => k > i && /^  }$/.test(x)); return l.slice(i, j + 1).join('\n'); })(); // lot CH-2b : helper partagé par l'assemblage complet et les cartes Performance partielles
 const HL = h.split('\n');
 const iJ = HL.findIndex(x => /^  async function chargerJournalDecisions\(\)/.test(x));
 const JOURNAL_SRC = 'let VALIDEES_SITE = new Set(); let JOURNAL_DECISIONS = []; let JOURNAL_PROMISE = null;\n' + HL.slice(iJ, iJ + 13).join('\n');
@@ -67,10 +68,11 @@ async function lancer(cb, delaiDe, echecs, prechargerJournal) {
   ctx.localStorage = { getItem() { return null; }, setItem() {} };
   vm.createContext(ctx);
   SRCS.forEach(s => vm.runInContext(fs.readFileSync(path.join(D, s), 'utf8'), ctx, { filename: s }));
-  Object.assign(ctx, { nexusClient: fauxClient(jeu(), delaiDe, echecs), SITE_ACTUEL: 's-fictif', SITE_SECTEURS_CONFIG: { type_commerce: 'station-service' }, ROLE_REEL_COURANT: 'gerant', FUSEAU_STATION: 'Europe/Paris', DIAG_PERF: false, DIAG_FINS: [], ANIMATION_CHARGEMENT: null, SEUIL_MIN_POINTAGES_EQUIPE: 3, MOTEUR_SOURCE: 'test' });
+  Object.assign(ctx, { nexusClient: fauxClient(jeu(), delaiDe, echecs), SITE_ACTUEL: 's-fictif', SITE_SECTEURS_CONFIG: { type_commerce: 'station-service' }, ROLE_REEL_COURANT: 'gerant', FUSEAU_STATION: 'Europe/Paris', DIAG_PERF: false, SUR_AXES_PARTIELS: null, DIAG_FINS: [], ANIMATION_CHARGEMENT: null, SEUIL_MIN_POINTAGES_EQUIPE: 3, MOTEUR_SOURCE: 'test' });
   const auth = fs.readFileSync(path.join(D, 'nexus-auth.js'), 'utf8');
   vm.runInContext(auth.slice(auth.indexOf('/* NEXUS-FUSEAU-METIER:DEBUT'), auth.indexOf('/* NEXUS-FUSEAU-METIER:FIN */')), ctx);
   vm.runInContext(JOURNAL_SRC, ctx);
+  vm.runInContext(QUALIF, ctx);
   if (prechargerJournal) await vm.runInContext('chargerJournalDecisions()', ctx); // V1 n'a pas de chargement du journal : état préalable identique
   vm.runInContext(cb + '\n;globalThis.__cb = construireBrief;', ctx);
   return ctx;
@@ -101,5 +103,17 @@ const DELAIS = {
   await new Promise(x => setTimeout(x, 20)); process.off('unhandledRejection', surRejet);
   assert.strictEqual(rejets.length, 0, 'aucun rejet non géré');
   n++; console.log('OK journal en échec puis relance réussie : promesse recréée, aucun rejet non géré');
+  // Lot CH-2b : les cartes Performance partielles (tout sauf Carburants) sont identiques, champ pour champ, à celles du Brief complet, et arrivent avant lui.
+  for (const [nom, dl] of Object.entries(DELAIS)) {
+    const c = await lancer(CB_V2, dl, null, false), vus = []; let fini = false;
+    c.SUR_AXES_PARTIELS = axes => { vus.push({ axes, avantFin: !fini }); };
+    const brief = await c.__cb(); fini = true;
+    assert.strictEqual(vus.length, 1, 'une seule livraison partielle (' + nom + ')');
+    assert.ok(vus[0].avantFin, 'livrées avant le Brief complet (' + nom + ')');
+    assert.ok(!vus[0].axes.some(a => a.id === 'carburants'), 'Carburants attend sa donnée (' + nom + ')');
+    assert.ok(['commerce', 'marge', 'fdj'].every(id => vus[0].axes.some(a => a.id === id)), 'Boutique, Marge et FDJ livrés (' + nom + ')');
+    vus[0].axes.forEach(a => assert.strictEqual(JSON.stringify(a), JSON.stringify(brief.axes.find(x => x.id === a.id)), 'carte ' + a.id + ' identique au Brief complet (' + nom + ')'));
+    n++; console.log('OK cartes partielles identiques au Brief complet, livrées avant lui — ' + nom);
+  }
   console.log(n + ' épreuves passées');
 })().catch(e => { console.error('ÉCHEC', e); process.exit(1); });
