@@ -586,7 +586,7 @@
         : '';
       risques.push(`${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''}${phraseCritiques}.`);
     }
-    if (risqueStockTotal > 0) risques.push(`${Math.round(risqueStockTotal).toLocaleString('fr-FR')} € de risque stock estimé.`);
+    if (risqueStockTotal > 0) risques.push(`${Math.round(risqueStockTotal).toLocaleString('fr-FR')} € de risque stock estimé, valorisé au prix de vente, avant comptage.`);
     (phrasesRisqueCaisse || []).forEach(p => risques.push(p));
     const frein = (statut !== 'Sous contrôle' || risques.length)
       ? { titre: statut !== 'Sous contrôle' ? 'Écarts de caisse à corriger' : 'Risques opérationnels ouverts', detail: risques.length ? risques.join(' ') : detail, cible: entree.cible }
@@ -603,7 +603,7 @@
         ], [
           // Une alerte d'inventaire ouverte est « à traiter », un risque de stock est « estimé » : ni l'un ni l'autre n'est une anomalie confirmée.
           ...(alertesInvOuvertes ? [`${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''} à traiter`] : []),
-          ...(risqueStockTotal > 0 ? [`risque stock estimé ${eurTxt(risqueStockTotal)}`] : []),
+          ...(risqueStockTotal > 0 ? [`risque stock estimé ${eurTxt(risqueStockTotal)}, valorisé au prix de vente, avant comptage`] : []),
         ]),
         donnees: { date: constatTempo.dernierJourExploitableLe || null },
       },

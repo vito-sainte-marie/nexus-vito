@@ -228,7 +228,7 @@
         actionRecommandee: s.action_recommandee, niveauConfiance: s.niveau_confiance,
         depuisLe: s.premiere_detection_le,
       })),
-      impact: { gain, risque, delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
+      impact: { gain, risque, natures: NexusImpactNatures.ventiler(decisions), delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
       footerTexte: texteAgregationMoteurs,
       missionsRestantes,
       carburants,
