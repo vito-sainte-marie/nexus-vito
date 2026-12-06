@@ -98,7 +98,7 @@ t('Brief : plus d\'emoji d\'état dans la carte de décision', () => {
 });
 t('Brief : écritures journal_decisions et calculs inchangés', () => {
   assert.ok(/etat: plan\.etat/.test(BRIEF));
-  assert.strictEqual((BRIEF.match(/NexusEtatsConseiller\.gain\(/g) || []).length, 4);
+  assert.strictEqual((BRIEF.match(/NexusEtatsConseiller\.gain\(/g) || []).length, 2) // R2-b : les deux emplois de la répartition par état ont disparu, restent les deux sommes gain/risque;
 });
 t('Brief : sections Gains, Risques et Autres signaux', () => { assert.ok(/groupe\('Gains', g\.gains\) \+ groupe\('Risques', g\.risques\) \+ groupe\('Autres signaux', g\.autres\)/.test(BRIEF)); });
 t('Brief : le libellé du moteur n\'est pas répété s\'il égale celui de l\'en-tête', () => { assert.ok(/m\.trim\(\)\.toLowerCase\(\) === entete \? ''/.test(BRIEF)); });

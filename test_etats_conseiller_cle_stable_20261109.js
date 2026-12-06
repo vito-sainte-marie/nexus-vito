@@ -151,7 +151,7 @@ t('nexus-conseiller.js : rang par le module, ancienne table en repli', () => {
   assert.ok(/RANG_PRODUIT\[c\.etat\]/.test(CONS));
 });
 garde('Centre : classe par le module', src['NEXUS-Centre-Intelligence-v1.html'], c => /NexusEtatsConseiller\.classe\(etat,\s*'centre'\)/.test(c), "classe(etat, 'centre')", "classe(etat, 'zzz')");
-garde('Brief : gain par le module', src['NEXUS-Brief-v1.html'], c => (c.match(/NexusEtatsConseiller\.gain\(p\.etat\)/g) || []).length === 4, 'NexusEtatsConseiller.gain(p.etat)', 'ETATS_GAIN.includes(p.etat)');
+garde('Brief : gain par le module', src['NEXUS-Brief-v1.html'], c => (c.match(/NexusEtatsConseiller\.gain\(p\.etat\)/g) || []).length === 2, 'NexusEtatsConseiller.gain(p.etat)', 'ETATS_GAIN.includes(p.etat)');
 garde('Cockpit : urgents par le module', src['NEXUS-Cockpit-v2.html'], c => /NexusEtatsConseiller\.urgent\(p\.etat\)/.test(c), 'NexusEtatsConseiller.urgent(p.etat)', 'ETATS_URGENTS.includes(p.etat)');
 garde('App : compteur « à agir » par la clé', src['NEXUS-App-v1.html'], c => /NexusEtatsConseiller\.est\(c\.etat, 'agir'\)/.test(c), "est(c.etat, 'agir')", "est(c.etat, 'rien')");
 garde('Missions : classe par le module', src['NEXUS-Missions-v1.html'], c => /NexusEtatsConseiller\.classe\(etat,\s*'missions'\)/.test(c), "classe(etat, 'missions')", "classe(etat, 'zzz')");

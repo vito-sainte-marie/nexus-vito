@@ -365,7 +365,7 @@
   .impact-meta-row{display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--hairline); font-size:12.5px;}
   .impact-meta-row:last-child{border-bottom:none;}
   .impact-meta-label{color:var(--text-dim);}
-  .impact-meta-val{font-family:var(--mono); font-weight:600;}
+  .impact-meta-val{font-family:var(--mono); font-weight:600; white-space:nowrap; flex-shrink:0; margin-left:12px;}
 
   footer{padding:24px 20px 32px; text-align:center; font-family:var(--mono); font-size:10px; color:var(--text-dim); letter-spacing:0.03em;}
 
@@ -456,6 +456,7 @@
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261204ld-1500"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
+<script defer src="nexus-impact-natures.js?v=20261206r2b"></script>
 <script defer src="nexus-badge-etat.js"></script>
 <script defer src="nexus-conseiller-donnees.js?v=20261128mpc2"></script>
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
@@ -1214,7 +1215,7 @@
         actionRecommandee: s.action_recommandee, niveauConfiance: s.niveau_confiance,
         depuisLe: s.premiere_detection_le,
       })),
-      impact: { gain, risque, delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
+      impact: { gain, risque, natures: NexusImpactNatures.ventiler(decisions), delai: 'Cette semaine', confianceGlobale: mentionFiabiliteMoteurs },
       footerTexte: texteAgregationMoteurs,
       missionsRestantes,
       carburants,
@@ -1591,32 +1592,19 @@
   // un clic déplie la répartition ligne par ligne pour vérifier qu'aucun
   // montant n'est décoratif.
   function renderImpact(brief) {
-    const sujet = p => (p.article || NexusMoteursRegistre.nomPublic(p.moteur) || p.decision || '').toString().slice(0, 42);
-    const gainItems = brief.decisions.filter(p => NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
-    const risqueItems = brief.decisions.filter(p => !NexusEtatsConseiller.gain(p.etat) && p.impact_eur > 0);
-    const ligne = (p, signe) => `<div class="impact-meta-row"><span class="impact-meta-label">${sujet(p)}</span><span class="impact-meta-val">${signe}${Math.round(p.impact_eur).toLocaleString('fr-FR')} €</span></div>`;
-    const breakdown = (items, signe, videTexte) => items.length ? items.map(p => ligne(p, signe)).join('') : `<div class="section-note" style="margin-top:0;">${videTexte}</div>`;
+    const fmtEur = x => Math.round(x).toLocaleString('fr-FR') + ' €';
+    const natures = brief.impact.natures || [];
+    const etiquette = q => q === 'reel' ? ' <span class="badge badge-real">réel</span>' : q === 'estime' ? ' <span class="badge badge-estime">estimé</span>' : '';
+    const lignes = natures.length
+      ? natures.map(n => `<div class="impact-meta-row" data-nature="${n.cle}"><span class="impact-meta-label">${n.libelle}${n.nb > 1 ? ` (${n.nb} décisions)` : ''}${etiquette(n.qualif)}</span><span class="impact-meta-val">${fmtEur(n.total)}</span></div>`).join('')
+      : `<div class="section-note" style="margin-top:0;" data-nature="aucune">${NexusImpactNatures.MESSAGE_VIDE}</div>`;
     return `
       <div class="section">
-        <div class="section-title">Impact des décisions affichées <span class="badge badge-estime">estimé</span></div>
-        <div class="impact-grid">
-          <div class="impact-card gain" id="impactGainCard" style="cursor:pointer;">
-            <div class="impact-value">${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €</div>
-            <div class="impact-label">Gain potentiel associé aux décisions affichées</div>
-          </div>
-          <div class="impact-card risque" id="impactRisqueCard" style="cursor:pointer;">
-            <div class="impact-value">${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €</div>
-            <div class="impact-label">Risque financier non traité</div>
-          </div>
-        </div>
-        <div id="impactBreakdown" style="display:none; margin-top:12px;">
-          <div class="decision-field-label" style="margin-bottom:6px;">Répartition par décision</div>
-          ${breakdown(gainItems, '+', "Aucune décision affichée ne porte de gain chiffré aujourd'hui.")}
-          ${breakdown(risqueItems, '−', "Aucune décision affichée ne porte de risque chiffré aujourd'hui.")}
-        </div>
+        <div class="section-title">Impact des décisions affichées</div>
+        <div id="impactNatures">${lignes}</div>
         <div class="impact-meta-row" style="margin-top:12px;"><span class="impact-meta-label">Délai recommandé</span><span class="impact-meta-val">${brief.impact.delai}</span></div>
         <div class="impact-meta-row"><span class="impact-meta-label">Fiabilité de la synthèse</span><span class="impact-meta-val">${brief.impact.confianceGlobale}</span></div>
-        <div class="section-note">Ces montants sont des estimations issues des 3 décisions affichées ci-dessus, jamais une garantie — touchez un bloc pour voir la répartition.</div>
+        ${natures.length ? `<div class="section-note">Chaque ligne est une nature de montant distincte : elles ne s'additionnent pas.</div>` : ''}
       </div>`;
   }
 
@@ -1748,8 +1736,9 @@
     c.ligneCle('Performance économique', brief.lectures.performance.resume);
     c.ligneCle('Maîtrise opérationnelle', brief.lectures.maitrise.resume);
     c.ligneCle('Fiabilité des données', brief.lectures.fiabilite.resume);
-    c.ligneCle('Gain potentiel', `${Math.round(brief.impact.gain).toLocaleString('fr-FR')} €`, { couleurValeur: COULEUR.vert });
-    c.ligneCle('Risque identifié', `${Math.round(brief.impact.risque).toLocaleString('fr-FR')} €`, { couleurValeur: brief.impact.risque > 0 ? COULEUR.rouge : COULEUR.texte });
+    // R2-b : une ligne par nature de montant, jamais de total entre natures différentes.
+    if (brief.impact.natures && brief.impact.natures.length) brief.impact.natures.forEach(n => c.ligneCle(n.libelle + (n.qualif === 'reel' ? ' (réel)' : n.qualif === 'estime' ? ' (estimé)' : ''), `${Math.round(n.total).toLocaleString('fr-FR')} €`));
+    else c.ligneCle('Impact chiffré des décisions', NexusImpactNatures.MESSAGE_VIDE);
     c.ligneCle('Fiabilité (moteurs actifs)', confianceCourte);
 
     c.sectionTitre('Synthèse');
@@ -2045,13 +2034,6 @@
         const ok = await marquerCaisseJustifiee(cb.dataset.auditId);
         if (!ok) { cb.disabled = false; cb.checked = false; alert("Erreur — réessayez."); return; }
         await rafraichir();
-      });
-    });
-    const impactBreakdown = document.getElementById('impactBreakdown');
-    ['impactGainCard', 'impactRisqueCard'].forEach(id => {
-      const card = document.getElementById(id);
-      if (card && impactBreakdown) card.addEventListener('click', () => {
-        impactBreakdown.style.display = impactBreakdown.style.display === 'none' ? 'block' : 'none';
       });
     });
   }
