@@ -116,6 +116,8 @@
   :root{--m-d-reveal:300ms; --m-d-count:450ms; --m-d-sweep:1800ms;}
   .ch-squelette .z2{margin-top:22px;}
   /* Les cartes fantômes de Performance reprennent les classes et la structure des cartes réelles : leur hauteur vient de la même mise en page, pas d'une constante. */
+  .ch-squelette .z2-carte{transition:min-height var(--m-d-reveal) var(--m-ease-std, cubic-bezier(.2,0,0,1));}
+  @media (prefers-reduced-motion:reduce){.ch-squelette .z2-carte{transition:none;}}
   .ch-det{display:block; width:40%; height:24px; margin:4px 0;}
   .ch-lectures{display:grid; gap:10px;}
   .ch-bloc{display:block; width:100%; height:64px;}
@@ -1883,6 +1885,32 @@
     </section>`;
   }
 
+  // Lot CH-2a (option c, Guardian 7465297330) : la hauteur des cartes fantômes de Performance vient de la dernière carte réelle.
+  // On ne stocke que des pixels (jamais une donnée métier), par site et par tranche de largeur ; tout est sous try/catch : un stockage vide ou refusé laisse la structure sans constante.
+  function z2TrancheLargeur() { const w = window.innerWidth || 0; return w < 600 ? 's' : w < 1024 ? 'm' : 'l'; }
+  function z2HauteursLire(site) {
+    try {
+      if (!site) return null;
+      const v = JSON.parse(localStorage.getItem('nexus.brief.z2h.' + site + '.' + z2TrancheLargeur()));
+      return Array.isArray(v) && v.length && v.every(x => Number.isFinite(x) && x > 0 && x < 2000) ? v : null;
+    } catch (e) { return null; }
+  }
+  function z2HauteursEcrire(site, racine) {
+    try {
+      if (!site || !racine) return;
+      const hs = Array.prototype.map.call(racine.querySelectorAll('.z2-carte'), c => Math.round(c.getBoundingClientRect().height));
+      if (!hs.length || !hs.every(x => x > 0 && x < 2000)) return;
+      localStorage.setItem('nexus.brief.z2h.' + site + '.' + z2TrancheLargeur(), JSON.stringify(hs));
+      localStorage.setItem('nexus.brief.z2h.site', site);
+    } catch (e) { /* stockage refusé : on garde la structure sans constante */ }
+  }
+  function z2HauteursAppliquer(site, racine) {
+    try {
+      const hs = z2HauteursLire(site);
+      if (!hs || !racine) return;
+      racine.querySelectorAll('.ch-squelette .z2-carte').forEach((c, i) => { if (hs[i]) c.style.minHeight = hs[i] + 'px'; });
+    } catch (e) { /* idem */ }
+  }
   function renderBrief() {
     const root = document.getElementById('briefRoot');
     dernierRapportPdf = null; // un Brief déjà rafraîchi invalide le rapport déjà généré
@@ -1940,6 +1968,7 @@
     // moteurs qui ont réellement contribué à CETTE synthèse, pour CE site.
     const footerEl = document.getElementById('briefFooter');
     if (footerEl && BRIEF && BRIEF.footerTexte) footerEl.textContent = BRIEF.footerTexte;
+    z2HauteursEcrire(SITE_ACTUEL, root);
     document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
     chargerEvolution();
     chargerObjectifsPotentiel();
@@ -2152,6 +2181,7 @@
     return true;
   }
 
+  try { z2HauteursAppliquer(localStorage.getItem('nexus.brief.z2h.site'), document.getElementById('briefRoot')); } catch (e) {}
   nexusRequireAuth().then(async employee => {
     if (!employee) return;
     if (!nexusRequireGestion(employee)) {
@@ -2161,6 +2191,7 @@
     employeeCourantId = employee.id;
     ROLE_REEL_COURANT = employee.role_reel || employee.role || null;
     SITE_ACTUEL = employee.site_id;
+    z2HauteursAppliquer(SITE_ACTUEL, document.getElementById('briefRoot')); // no-op si déjà posées au démarrage pour ce site
     // B0-perf-4a : forfait, fuseau, poste du jour et ligne `sites` ne dépendent
     // que de l'employé. Ils partent ensemble ; AUCUN résultat n'est appliqué ni
     // affiché avant le verdict du forfait. Un refus jette tout (les lectures

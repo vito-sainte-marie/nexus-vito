@@ -8,7 +8,7 @@ const D = __dirname, lire = f => fs.readFileSync(path.join(D, f), 'utf8'), PAGE 
 const styles = (PAGE.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
 function fonction(nom) { const i = PAGE.indexOf('  function ' + nom + '('); if (i < 0) throw new Error('fonction introuvable : ' + nom); let d = 0, k = PAGE.indexOf('{', i); for (let j = k; j < PAGE.length; j++) { if (PAGE[j] === '{') d++; else if (PAGE[j] === '}' && --d === 0) return PAGE.slice(i, j + 1); } }
 const Z2I = PAGE.match(/  const Z2_INDICATEURS = [^\n]*/)[0];
-const code = Z2I + '\n' + ['echapperZ1', 'badgeMaitrise', 'renderZ2', 'renderCarburants'].map(fonction).join('\n');
+const code = Z2I + '\n' + ['echapperZ1', 'badgeMaitrise', 'renderZ2', 'renderCarburants', 'z2TrancheLargeur', 'z2HauteursLire', 'z2HauteursEcrire', 'z2HauteursAppliquer'].map(fonction).join('\n');
 const g = { console }; g.window = g; g.globalThis = g; vm.createContext(g);
 ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js'].forEach(f => vm.runInContext(lire(f), g));
 const ENTREES = ['carburants', 'commerce', 'marge', 'fdj', 'operations'].map(id => ({ id, label: id, icone: id, cible: id + '.html' }));
@@ -45,6 +45,24 @@ const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
     ok('quatre fantômes pour quatre cartes', r.nGhost === 4 && r.nReel === 4);
     ok('toutes les lignes du fantôme existent dans la carte réelle', r.classesGhost.every(c => r.classesReel.includes(c)));
     ['valeur', 'pied', 'det'].forEach(k => ok('hauteur de « ' + k + ' » (±4 px)', r[k][0].every(x => Math.abs(x - r[k][1]) <= 4)));
+    // Option (c) : deuxième chargement avec un stockage rempli, puis stockage refusé.
+    const r2 = await pg.evaluate(() => {
+      const h = e => Math.round(e.getBoundingClientRect().height), reel = document.getElementById('briefRoot'), gh = document.getElementById('gh');
+      const avant = [...gh.querySelectorAll('.z2-carte')].map(h);
+      z2HauteursEcrire('site-x', reel);
+      z2HauteursAppliquer('site-x', gh);
+      const apres = [...gh.querySelectorAll('.z2-carte')].map(h), vrai = [...reel.querySelectorAll('.z2-carte')].map(h);
+      const memo = { l: Storage.prototype.getItem, e: Storage.prototype.setItem }; let leve = false;
+      Storage.prototype.getItem = Storage.prototype.setItem = function () { throw new Error('refusé'); };
+      gh.querySelectorAll('.z2-carte').forEach(c => { c.style.minHeight = ''; });
+      const base = [...gh.querySelectorAll('.z2-carte')].map(h);
+      try { z2HauteursEcrire('site-x', reel); z2HauteursAppliquer('site-x', gh); z2HauteursLire('site-x'); } catch (e) { leve = true; }
+      const refus = [...gh.querySelectorAll('.z2-carte')].map(h);
+      Storage.prototype.getItem = memo.l; Storage.prototype.setItem = memo.e;
+      return { avant, apres, vrai, leve, base, refus };
+    });
+    ok('stockage rempli : fantômes à ±4 px des cartes réelles', r2.apres.every((x, i) => Math.abs(x - r2.vrai[i]) <= 4));
+    ok('stockage refusé : aucune exception, structure inchangée', !r2.leve && JSON.stringify(r2.base) === JSON.stringify(r2.refus));
     await pg.close();
   }
   await nav.close(); srv.close(); console.log(n + ' vérifications, ' + ko + ' rouge(s).'); if (ko) process.exit(1);
