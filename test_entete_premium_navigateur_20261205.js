@@ -9,9 +9,9 @@ const racine = __dirname; const lire = (f) => fs.readFileSync(path.join(racine, 
 const TEMPO = lire('NEXUS-Tempo-v2.html'), BRIEF = lire('NEXUS-Brief-v1.html'), OBJ = lire('NEXUS-Objectifs-Station-v1.html');
 const styles = (h) => (h.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
 const entete = TEMPO.match(/<header class="header nx-entete[\s\S]*?<\/header>/)[0];
-const gabaritBrief = BRIEF.match(/header\.innerHTML = `([\s\S]*?)`;/)[1].replace('${badgeRole}', '<span class="role-badge">GÉRANT</span>').replace('${STATION_CONFIG.station_nom}', 'Station fictive');
+const gabaritBrief = BRIEF.match(/header\.innerHTML = `([\s\S]*?)`;/)[1].replace('${badgeRole}', '<span class="role-badge">GÉRANT</span>').replace('${echapperZ1(STATION_CONFIG.station_nom)}', 'Station fictive');
 const ouvertureBrief = BRIEF.match(/<div class="header nx-entete[^>]*id="nexus-header">/)[0];
-const commun = '<link rel="stylesheet" href="nexus-mouvement.css"><link rel="stylesheet" href="nexus-entete.css"><script src="nexus-theme.js"></script>';
+const commun = '<link rel="stylesheet" href="nexus-mouvement.css"><link rel="stylesheet" href="nexus-entete.css"><link rel="stylesheet" href="nexus-brief-zones.css"><script src="nexus-theme.js"></script>';
 const pages = {
   tempo: '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + commun + styles(TEMPO) + '</head><body><div class="app" id="app">' + entete + '</div><script src="nexus-objectifs-bouton.js"></script><script>document.getElementById("titreLigne").insertAdjacentHTML("beforeend", NexusObjectifsBouton.rendreBouton({visible:true,puce:{etat:"non_definis",libelle:"Non définis",ton:"gris"}})); var st=document.createElement("style"); st.textContent=NexusObjectifsBouton.CSS; document.head.appendChild(st);</script></body></html>',
   brief: '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + commun + styles(BRIEF) + '</head><body><div class="phone">' + ouvertureBrief + gabaritBrief + '</div></div></body></html>',
@@ -45,20 +45,21 @@ const pages = {
       ok(m.theme === theme, lib + ' : thème appliqué (' + m.theme + ')');
       ok(m.defil <= m.vw, lib + ' : défilement horizontal');
       ok(/Manrope/.test(m.famille) && /IBM Plex Sans/.test(m.famille), lib + ' : titre Manrope avec repli Plex (' + m.famille + ')');
-      ok(m.graisse === '500', lib + ' : graisse 500');
-      const attendu = nom === 'tempo' ? (w >= 641 ? 52 : 38) : nom === 'brief' ? (w >= 641 ? 40 : 32) : (w >= 641 ? 30 : 26);
+      ok(m.graisse === (nom === 'brief' ? '700' : '500'), lib + ' : graisse du titre (700 pour l\'en-tête de direction, 500 ailleurs)');
+      const attendu = nom === 'tempo' ? (w >= 641 ? 52 : 38) : nom === 'brief' ? (w >= 641 ? 56 : 40) : (w >= 641 ? 30 : 26);
       ok(m.taille === attendu, lib + ' : taille du titre ' + m.taille + ' au lieu de ' + attendu);
-      ok(Math.abs(parseFloat(m.interlettrage) + 0.035 * m.taille) < 0.05, lib + ' : interlettrage −0,035 em (' + m.interlettrage + ')');
-      ok(m.rayon === '16px', lib + ' : coins de 16 px');
+      ok(Math.abs(parseFloat(m.interlettrage) + (nom === 'brief' ? 0.025 : 0.035) * m.taille) < 0.05, lib + ' : interlettrage du titre (' + m.interlettrage + ')');
+      ok(m.rayon === (nom === 'brief' ? '18px' : '16px'), lib + ' : coins arrondis (18 px pour l\'en-tête de direction, 16 px ailleurs)');
       ok(m.droite <= m.vw, lib + ' : le bloc ne dépasse pas la fenêtre');
-      ok(m.degrade && m.fond !== 'rgba(0, 0, 0, 0)' && m.couleurTitre !== m.fond, lib + ' : dégradé présent, fond et texte distincts');
+      ok((nom === 'brief' || m.degrade) && m.fond !== 'rgba(0, 0, 0, 0)' && m.couleurTitre !== m.fond, lib + ' : fond (dégradé hors Brief) et texte distincts');
+      if (nom === 'brief') ok(await page.evaluate((largeur) => /assets\/brief\/brief-entete-(1600|900)\.webp/.test(getComputedStyle(document.querySelector('#nexus-header'), '::before').backgroundImage), w), lib + ' : visuel d\'en-tête (décor) présent');
       if (nom === 'tempo') {
         ok(m.svg && m.svg.aria === 'true' && m.svg.texte === '' && m.svg.balises === 0, lib + ' : illustration aria-hidden, sans texte ni libellé');
         ok(m.bouton, lib + ' : bouton Mes objectifs présent'); ok((w < 481) === (m.chevron === 'none'), lib + ' : chevron ' + m.chevron);
         ok(m.boutonDroite <= m.vw - 8, lib + ' : bouton dans la fenêtre');
       } else ok(!m.svg, lib + ' : pas de courbe (réservée à Tempo)');
-      if (nom === 'brief') ok(await page.evaluate(() => { const g = document.querySelector('.nx-signature'); return !!g && g.textContent.trim() === 'Voir clair. Décider juste.' && g.querySelector('span').textContent === 'Décider juste.' && getComputedStyle(g.querySelector('span')).color !== getComputedStyle(g).color; }), lib + ' : signature « Voir clair. Décider juste. », seconde phrase atténuée');
-      if (nom === 'brief') ok(Math.round(m.haut) === 148, lib + ' : hauteur stable égale à la réserve de 148 px (' + Math.round(m.haut) + ' px)');
+      if (nom === 'brief') ok(await page.evaluate(() => { const g = document.querySelector('.nx-signature'); return !!g && g.textContent.trim() === 'Voir clair. Décider juste.' && g.querySelector('span').textContent === 'Décider juste.' && getComputedStyle(g.querySelector('span')).color !== getComputedStyle(g.querySelector('b')).color; }), lib + ' : signature « Voir clair. Décider juste. », seconde phrase atténuée');
+      if (nom === 'brief') ok(m.haut >= (w >= 641 ? 236 : 200), lib + ' : hauteur au moins égale à la réserve de l\'en-tête de direction (' + Math.round(m.haut) + ' px)');
       if (nom === 'brief' || nom === 'objectifs') ok(!(await page.evaluate(() => !!document.querySelector('.logo-frame, .logo'))), lib + ' : pas de logo');
       await ctx.close();
     }

@@ -5,7 +5,7 @@ let ok = 0, ko = 0;
 function verifie(nom, c) { if (c) { ok++; } else { ko++; console.error('ÉCHEC : ' + nom); } }
 const m = src.match(/const badgeRole = ([^\n]*);\n/);
 verifie('variable badgeRole trouvée', !!m);
-verifie('titre : badge via badgeRole', /Brief \$\{badgeRole\}<\/div>/.test(src));
+verifie('titre : badge via badgeRole', /Brief \$\{badgeRole\}<\/h1>/.test(src));
 if (m) {
   const rendre = (role) => { const STATION_CONFIG = { manager_role: role }; return eval(m[1]); };
   for (const v of ['', '   ', null, undefined]) verifie('rôle ' + JSON.stringify(v) + ' : pas de badge', rendre(v) === '');
