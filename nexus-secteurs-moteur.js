@@ -123,6 +123,9 @@
   const lectureMait = (etat, anomalies, aConfirmer, libelle) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [], libelle: libelle || null });
   const jjmm = iso => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : null);
   const litresTxt = x => Math.round(x).toLocaleString('fr-FR') + ' L';
+  // Lot R2-c : « Données au » d'une carte = date du chiffre affiché. Pour Carburants, ce sont les litres (dernier litrage), distincts de la date du contrôle
+  // (`donnees.date`, inchangée : c'est elle que lisent la Maîtrise et le contrôle de fraîcheur). Champ additif, jamais lu par l'Indice.
+  const dateVentesCarburants = c => (c && c.ventesFenetre && c.ventesFenetre.dernierLitrageLe) || null;
   // Résultat commercial des carburants : litres des 7 derniers jours (audits_caisse), évolution déjà calculée, et ce sur quoi ils reposent.
   function totalCarburants(carburants) {
     if (!carburants || carburants.volumeSemaine == null) return null;
@@ -210,7 +213,7 @@
         lecture: {
           performance: carburants.evolution != null ? lecturePerf('mesuree', pctTxt(carburants.evolution) + ' en volume sur 7 jours', null, null, totalCarburants(carburants)) : lecturePerf('non_mesuree', null, null, null, totalCarburants(carburants)),
           maitrise: lectureMait('non_mesuree', [], [], `Contrôle à actualiser (dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'})`),
-          donnees: { date: fraicheur.dateReference || null },
+          donnees: { date: fraicheur.dateReference || null, dateVentes: dateVentesCarburants(carburants) },
         },
       };
     }
@@ -282,7 +285,7 @@
                 .concat(Object.entries(parCarburant).filter(([, r]) => r.statut === 'Données insuffisantes').map(([cle]) => ((M.NOM_CARBURANT_COURT && M.NOM_CARBURANT_COURT[cle]) || cle) + ' (relevé non validé)')))
           : lectureMait('non_mesuree'),
         // Recette Guardian (réserve 2) : le jour de la station n'est donné qu'à un relevé du jour réellement validé.
-        donnees: { date: fraicheur.dateReference || null, jourValide: releveValide },
+        donnees: { date: fraicheur.dateReference || null, jourValide: releveValide, dateVentes: dateVentesCarburants(carburants) },
       },
     };
   }
@@ -448,6 +451,8 @@
       potentiel: nbEcarts == null ? { etat: 'non_mesuree' }
         : { etat: 'estimee', euros: gain || 0, moteur: 'Marge+', date: finPeriodeMargePlus || null,
             texte: gain ? `gain potentiel estimé ${eurTxt(gain)} (Marge+${finPeriodeMargePlus ? ', données au ' + finPeriodeMargePlus.slice(8, 10) + '/' + finPeriodeMargePlus.slice(5, 7) : ''})` : 'aucun gain potentiel identifié (Marge+)' },
+      // Choix assumé (R2-c, décision D10 à venir) : le résultat officiel n'expose pas son dernier jour couvert. Tant que ce champ n'existe pas, la fin de la période
+      // lue côté scanner (finPeriodeMargePlus) en tient lieu ; elle coïncide avec la couverture constatée sur Test, mais ce n'est pas la même source.
       // Lot R2-c : `margeOff.fin` est le dernier jour du mois civil, pas celui de la dernière donnée. Si la couverture du mois est incomplète
       // (« N jours sur M »), la date des données est la fin de la période réellement lue (finPeriodeMargePlus) ; sinon la fin du mois est exacte.
       donnees: { date: margeOff && margeOff.couvertureIncomplete && finPeriodeMargePlus ? finPeriodeMargePlus : (margeOff && margeOff.fin ? margeOff.fin : null) },

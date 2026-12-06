@@ -1849,7 +1849,7 @@
     if (!periode || !brief || !brief.lectures) return;
     periode.textContent = String(brief.periodeLabel || '').replace(/^Période analysée\s*:\s*/, '') || 'période non précisée';
     // Date des données la plus récente parmi les secteurs mesurés (celle que les moteurs rendent déjà) ; jamais l'heure d'affichage.
-    const dates = (brief.axes || []).filter(x => x.confiance === 'RÉEL').map(x => x.lecture && x.lecture.donnees && x.lecture.donnees.date).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).map(d => d.slice(0, 10)).sort();
+    const dates = (brief.axes || []).filter(x => x.confiance === 'RÉEL').map(x => x.lecture && x.lecture.donnees && (x.lecture.donnees.dateVentes || x.lecture.donnees.date)).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).map(d => d.slice(0, 10)).sort();
     const recente = dates.length ? dates[dates.length - 1] : null;
     maj.textContent = recente ? `${recente.slice(8, 10)}/${recente.slice(5, 7)}` : 'non disponible';
     const f = brief.lectures.fiabilite;
@@ -1903,8 +1903,8 @@
       }
       if (!periode) periode = 'période non précisée';
       if (total && total.quarts != null) petit.push(`litrage de ${total.quarts} quart${total.quarts > 1 ? 's' : ''} sur 7 jours`);
-      // R2-c : une seule date par secteur, celle de la lecture (la même que Fiabilité et l'en-tête).
-      const date = jj(lec && lec.donnees && lec.donnees.date);
+      // R2-c : « Données au » = date du chiffre affiché (dernier litrage pour Carburants, sinon la date de la lecture) ; la date du contrôle va dans le badge.
+      const date = jj(lec && lec.donnees && (lec.donnees.dateVentes || lec.donnees.date));
       const det = [];
       if (a.id === 'commerce') det.push('Panier moyen : non disponible');
       if (a.id === 'fdj') det.push('Tirage : non disponible (le moteur lit le grattage)');

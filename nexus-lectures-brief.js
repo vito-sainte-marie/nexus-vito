@@ -50,7 +50,7 @@
 
     // 3. Fiabilité : combien de secteurs sont mesurés, à quelle date, et quelles dimensions manquent.
     const mesures = tous.filter(s => s.confiance === 'RÉEL');
-    const dates = tous.map(s => ({ secteur: s.id, nom: nom(s), date: lecture(s).donnees && lecture(s).donnees.date ? lecture(s).donnees.date : null }));
+    const dates = tous.map(s => ({ secteur: s.id, nom: nom(s), date: lecture(s).donnees && lecture(s).donnees.date ? lecture(s).donnees.date : null, dateVentes: lecture(s).donnees && lecture(s).donnees.dateVentes ? lecture(s).donnees.dateVentes : null }));
     const nonMesurees = [];
     tous.forEach(s => {
       const l = lecture(s);
@@ -58,7 +58,8 @@
       if (l.maitrise.etat === 'non_mesuree') nonMesurees.push(nom(s) + ' : maîtrise non mesurée');
     });
     const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] : null; };
-    const datesTxt = dates.filter(d => d.date).map(d => d.nom + ' au ' + jj(d.date)).filter(t => !/ au null$/.test(t));
+    // R2-c : quand le chiffre affiché et le contrôle ont deux dates (Carburants), chacune est nommée.
+    const datesTxt = dates.filter(d => d.date || d.dateVentes).map(d => (d.dateVentes ? d.nom + ' : ventes au ' + jj(d.dateVentes) + (d.date ? ', contrôle au ' + jj(d.date) : '') : d.nom + ' au ' + jj(d.date))).filter(t => !/ au null/.test(t));
     const sansDate = mesures.filter(s => !(lecture(s).donnees && lecture(s).donnees.date)).map(nom);
     if (sansDate.length) datesTxt.push(sansDate.join(', ') + ' : date non disponible');
     const fiabResume = pluriel(mesures.length, 'secteur', 'secteurs') + ' sur ' + tous.length + ' mesuré' + (mesures.length > 1 ? 's' : '') + '.'
