@@ -26,5 +26,30 @@ t('état « partial » ajouté au composant, huit états', () => {
   assert.ok(/'partial'/.test(S)); assert.ok(/partial/.test(C));
 });
 t('compteur : durée plafonnée par --m-d-count', () => { const R = lire('nexus-reveal.js'); assert.ok(/--m-d-count/.test(R) && /D\.COUNT/.test(R)); });
-t('versions des ressources avancées ensemble', () => ['nexus-skeleton.css', 'nexus-skeleton.js', 'nexus-reveal.js'].forEach(f => assert.ok(P.includes(f + '?v=20261206ch1'), f)));
+t('les trois ressources partagées portent la même version (le build peut réécrire l\'estampille)', () => {
+  const v = ['nexus-skeleton.css', 'nexus-skeleton.js', 'nexus-reveal.js'].map(f => { const m = P.match(new RegExp(f.replace('.', '\\.') + '\\?v=([^"\']+)')); assert.ok(m, f + ' sans estampille'); return m[1]; });
+  assert.ok(v[0] === v[1] && v[1] === v[2], 'estampilles différentes : ' + v.join(' / '));
+});
+t('rien de chiffré dans le squelette : aucun zéro avant les données', () => {
+  const sq = P.slice(P.indexOf('class="desktop-grid ch-squelette"'), P.indexOf('<script', P.indexOf('class="desktop-grid ch-squelette"')));
+  const texte = sq.replace(/<[^>]*>/g, ' ');
+  assert.ok(!/[0-9]/.test(texte), 'chiffre dans le squelette : ' + texte.match(/\S*[0-9]\S*/));
+});
+t('ordre des sections du squelette = ordre de la page réelle', () => {
+  const sq = P.slice(P.indexOf('class="desktop-grid ch-squelette"'));
+  const ordre = ['Performance de la station', 'Brief du jour', 'Vos secteurs', 'Décisions de direction', 'Impact des décisions affichées'].map(x => sq.indexOf(x));
+  assert.ok(ordre.every((x, i) => x >= 0 && (i === 0 || x > ordre[i - 1])), ordre.join(','));
+});
+t('accessibilité : région annoncée par le composant, squelette masqué', () => {
+  const S = lire('nexus-skeleton.js');
+  assert.ok(/aria-busy/.test(S) && /annoncer/.test(S), 'annonce et aria-busy portés par le composant');
+  assert.ok(/class="desktop-grid ch-squelette" aria-hidden="true"/.test(P));
+});
+t('Produits ne bouge pas : mêmes durées et même plancher qu\'avant', () => {
+  const PR = lire('NEXUS-Produits-v1.html'), S = lire('nexus-skeleton.js'), R = lire('nexus-reveal.js');
+  assert.ok(!/--m-d-count/.test(PR) && !/--m-d-reveal/.test(PR), 'Produits ne redéfinit aucun jeton de durée');
+  assert.ok(!/min:\s*0/.test(PR.match(/NexusSkeleton\.charge\([^\n]*/g).join('\n')), 'Produits garde le plancher par défaut');
+  assert.ok(/T = \{ APPEAR: 300, MIN: 320, LONG: 5000 \}/.test(S) && /options\.min != null \? options\.min : T\.MIN/.test(S));
+  assert.ok(/COUNT: 600/.test(R) && /D\.COUNT = jeton\('--m-d-count', D\.REVEAL\)/.test(R) && /REVEAL: 600/.test(R), 'compteur = apparition = 600 ms par défaut');
+});
 console.log(n + ' vérifications.');
