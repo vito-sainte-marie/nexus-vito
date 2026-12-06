@@ -6,7 +6,7 @@ let n = 0; function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 t('#briefRoot est une section Skeleton en attente, avec espace réservé', () => {
   assert.ok(/<div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true"/.test(h));
   assert.ok(/#briefRoot\.nsk-sec\[data-state="wait"\][^{]*\{min-height:70vh;\}/.test(h));
-  assert.ok(h.includes('id="briefLoadingMsg"') && h.includes('id="briefLoadingChecklist"'), 'l\'animation de chargement garde ses points d\'ancrage');
+  assert.ok(h.includes('ch-squelette') && !h.includes('briefLoadingMsg') && !h.includes('briefLoadingChecklist'), 'squelette de structure à la place de l\'écran d\'attente (lot CH-1)');
 });
 t('scripts Skeleton/Reveal posés avant le script principal, épinglés par ?v=, sans async', () => {
   const a = h.indexOf('nexus-skeleton.js?v='), b = h.indexOf('nexus-reveal.js?v='), c = h.indexOf('nexus-brief-donnees.js?v='), d = h.indexOf('JOURNAL_PROMISE');

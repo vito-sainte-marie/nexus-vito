@@ -4,7 +4,7 @@
   'use strict';
   var T = { APPEAR: 300, MIN: 320, LONG: 5000 };
   var STAGGER = 60, STAGGER_MAX = 360;
-  var ETATS = ['wait', 'loading', 'ready', 'refresh', 'error', 'empty', 'unavailable'];
+  var ETATS = ['wait', 'loading', 'ready', 'partial', 'refresh', 'error', 'empty', 'unavailable'];
   var live = null, longload = null, suivi = [];
 
   function say(txt) {
@@ -22,7 +22,7 @@
     if (!el || ETATS.indexOf(st) < 0) return;
     if (st === 'error' || st === 'empty' || st === 'unavailable') {
       if (!el.style.minHeight) el.style.minHeight = el.offsetHeight + 'px';
-    } else if (st === 'wait' || st === 'loading' || st === 'ready') {
+    } else if (st === 'wait' || st === 'loading' || st === 'ready' || st === 'partial') {
       el.style.minHeight = '';
     }
     el.setAttribute('data-state', st);
@@ -61,12 +61,12 @@
   }
 
   function reveal(el, st, relancer, perso) {
-    if (st === 'ready') {
+    if (st === 'ready' || st === 'partial') {
       var j = 0;
       [].forEach.call(el.querySelectorAll('.nsk'), function (n) { n.style.setProperty('--d', Math.min(j++ * STAGGER, STAGGER_MAX) + 'ms'); });
-      setState(el, 'ready');
+      setState(el, st);
       annoncer(el);
-      say('« ' + titre(el) + ' » : chargé');
+      say('« ' + titre(el) + ' » : ' + (st === 'partial' ? 'chargé en partie' : 'chargé'));
     } else {
       message(el, st, relancer, perso);
       setState(el, st);
@@ -156,7 +156,8 @@
     function fin(st) {
       if (el._nskRun !== run) return;
       clearTimeout(t1); if (el._nskLong) { clearTimeout(el._nskLong); el._nskLong = null; }
-      var reste = montre ? T.MIN - (Date.now() - montre) : 0;
+      /* options.min : durée minimale d'affichage du balayage (T.MIN par défaut). Brief la met à 0 : seule l'arrivée de la donnée décide (lot CH, décision du gérant). */
+      var reste = montre ? (options.min != null ? options.min : T.MIN) - (Date.now() - montre) : 0;
       if (reste > 0) setTimeout(function () { if (el._nskRun === run) reveal(el, st, relancer, options.messages); }, reste);
       else reveal(el, st, relancer, options.messages);
     }

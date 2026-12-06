@@ -109,38 +109,25 @@
   .legend-line{display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 12px; align-items:baseline; padding:8px 20px 14px; font-size:10.5px; color:var(--text-dim); line-height:1.6; text-align:left;}
   .legend-line b{font-weight:700;}
 
-  .plans-loading{padding:36px 20px; text-align:center;}
-  .plans-loading-logo{width:38px; height:38px; margin-bottom:12px; animation:nexusSpin 1.3s linear infinite; filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),0.4));}
-  @keyframes nexusSpin{ to{ transform:rotate(360deg); } }
   @font-face{font-family:'Plex Sans Secours'; font-weight:400; src:local('Liberation Sans'), local('Arial'), local('Helvetica Neue'), local('DejaVu Sans'); ascent-override:102.5%; descent-override:27.5%; line-gap-override:0%; size-adjust:100%;}
-  .plans-loading-text{font-family:'IBM Plex Sans','Plex Sans Secours',sans-serif; font-size:12.5px; line-height:16px; height:16px; white-space:nowrap; overflow:hidden; color:var(--text-dim); transition:opacity 0.25s ease;}
-  .plans-loading-text.fade{opacity:0;}
-  .loading-dots span{animation:loadingDot 1.4s infinite; opacity:0;}
-  .loading-dots span:nth-child(2){animation-delay:0.2s;}
-  .loading-dots span:nth-child(3){animation-delay:0.4s;}
-  @keyframes loadingDot{ 0%,80%,100%{opacity:0;} 40%{opacity:1;} }
-  /* Checklist de chargement "pendant que NEXUS réfléchit" (13/08/2026) —
-     même vocabulaire visuel que le connecteur de données de
-     NEXUS-Verify-v1.html (.dc-check-item/.dc-check-mark), repris ici sous
-     un autre nom de classe car le contenu diffère de nature : chez Verify,
-     chaque ligne reflète une donnée réellement détectée dans un import ;
-     ici, chaque ligne est un jalon d'un minutage d'attente (pas un flux
-     d'état réel par secteur — la synthèse réelle n'est prête qu'au tout
-     dernier appel de renderBrief(), qui remplace cet écran entièrement).
-     Purement une pacing UI, jamais une prétention de progression mesurée
-     (Article 5) — les noms de moteurs eux-mêmes restent au niveau secteur
-     ("Commerce", "Marge"...), jamais les 9 moteurs techniques du registre
-     (NexusMoteursRegistre) : ce niveau de détail reste réservé à la
-     mention de fiabilité affichée une fois la synthèse réellement prête
-     (voir impact.confianceGlobale / #briefFooter). */
-  .brief-loading-checklist{max-width:230px; margin:16px auto 0; text-align:left;}
-  .brief-loading-checklist .dc-check-item{
-    display:flex; align-items:center; gap:8px; font-family:var(--sans); font-size:12.5px; color:var(--text);
-    padding:4px 0; opacity:0; transform:translateY(4px);
-    animation:dcCheckIn 0.35s ease forwards;
-  }
-  .brief-loading-checklist .dc-check-item .dc-check-mark{color:var(--green); font-weight:700; flex-shrink:0;}
-  @keyframes dcCheckIn{ to{ opacity:1; transform:translateY(0); } }
+  /* Lot CH-1 (chargement premium) : squelettes à la forme finale (composant nexus-skeleton.css), ligne cyan d'en-tête, durées propres à Brief.
+     Exception à la doctrine § 11, décision du gérant (06/12) validée par Guardian (7464316128) : apparition 300 ms, compteur 450 ms, reflet 1 800 ms,
+     pour Brief seulement ; les autres pages gardent 600 ms, 600 ms et 2 200 ms jusqu'à leur propre lot. */
+  :root{--m-d-reveal:300ms; --m-d-count:450ms; --m-d-sweep:1800ms;}
+  .ch-squelette .z2{margin-top:22px;}
+  .ch-z2{min-height:224px;}
+  .ch-z2-valeur{width:62%; height:30px;}
+  .ch-lectures{display:grid; gap:10px;}
+  .ch-bloc{display:block; width:100%; height:64px;}
+  .ch-moyen{display:block; width:100%; height:120px; margin:0 0 4px;}
+  .ch-grand{display:block; width:100%; height:200px; margin:0 0 4px;}
+  .ch-ligne{position:relative; z-index:2; height:2px; margin:-2px 28px 0; border-radius:2px; overflow:hidden; background:transparent; pointer-events:none;}
+  .ch-ligne::after{content:""; position:absolute; top:0; bottom:0; left:0; width:34%; background:var(--cyan); opacity:0; transform:translateX(-100%);}
+  body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne{background:color-mix(in srgb, var(--cyan) 18%, transparent);}
+  body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne::after{opacity:1; animation:ch-ligne var(--m-d-sweep) var(--m-ease-bar, cubic-bezier(.5,0,.5,1)) infinite;}
+  @keyframes ch-ligne{from{transform:translateX(-100%);} to{transform:translateX(300%);}}
+  @media (prefers-reduced-motion:reduce){body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne::after{animation:none; transform:none; width:100%; opacity:.5;}}
+  @media print{.ch-ligne{display:none;}}
 
   /* LOT B (Brief v4) : en-tête, trois lectures, grille de secteurs. Jetons de page uniquement, Jour et Nuit par nexus-theme.js. */
   .visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
@@ -394,7 +381,7 @@
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-brief-zones.css?v=20261206r1">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261206ch1">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
@@ -408,13 +395,25 @@
 <body>
 <div class="phone">
   <div class="header nx-entete nx-entete--direction" id="nexus-header"></div>
+  <div class="ch-ligne" aria-hidden="true"></div>
   <div class="divider"></div>
   <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
    <div class="nsk-body">
-    <div class="plans-loading">
-      <img class="plans-loading-logo" src="nexus-avatar.png" alt="">
-      <div class="plans-loading-text" id="briefLoadingMsg">NEXUS interroge votre activité<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
-      <div class="brief-loading-checklist" id="briefLoadingChecklist"></div>
+    <div class="desktop-grid ch-squelette" aria-hidden="true">
+      <section class="z2">
+        <div class="z2-tete"><div><h2 class="z2-titre">Performance de la station</h2><p class="z2-sous">Chaque indicateur affiche sa propre période : elles ne sont pas toutes identiques.</p></div></div>
+        <div class="z2-grille">
+          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:84px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
+          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:72px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
+          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:110px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
+          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:56px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
+        </div>
+      </section>
+      <div class="section"><div class="section-title"><span>Brief du jour</span></div>
+        <div class="ch-lectures"><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div></div></div>
+      <div class="section"><div class="section-title"><span>Vos secteurs</span></div><div class="nsk ch-grand" data-k="block"></div></div>
+      <div class="section"><div class="section-title"><span>Décisions de direction</span></div><div class="nsk ch-moyen" data-k="block"></div></div>
+      <div class="section"><div class="section-title"><span>Impact des décisions affichées</span></div><div class="nsk ch-moyen" data-k="block"></div></div>
     </div>
    </div>
   </div>
@@ -474,8 +473,8 @@
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script defer src="nexus-brief-objectifs.js?v=20261204li"></script>
-<script defer src="nexus-skeleton.js?v=20261130-0300"></script>
-<script defer src="nexus-reveal.js?v=20261130-0300"></script>
+<script defer src="nexus-skeleton.js?v=20261206ch1"></script>
+<script defer src="nexus-reveal.js?v=20261206ch1"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ============================================================
@@ -605,11 +604,6 @@
   let STATION_CONFIG = { manager_prenom: '', manager_role: '', station_nom: 'Ma station', logo_url: '' };
   let BRIEF = null;
   let MARGE_PLUS_BRIEF = null;
-  // Poignée de l'écran de chargement dynamique (22/08/2026) — { tickSecteur,
-  // demarrerSequenceFinale } une fois le site résolu, null avant (ou si
-  // l'écran a déjà été remplacé). construireBrief() appelle tickSecteur()
-  // au fil des résolutions réelles, jamais avant.
-  let ANIMATION_CHARGEMENT = null;
 
   // ------------------------------------------------------------
   // Chargeurs de données — extraits le 11/08/2026 vers nexus-brief-donnees.js
@@ -724,13 +718,6 @@
     const rowsBrut = lignesProduits.sansAppel; // recommandations : sans produits d'appel (MP-C2)
     // Fuseau du site : fraîcheur de la paire et période « en cours » mesurées dans le jour de la station.
     const FUSEAU_TENDANCE = await pFuseau;
-    // Coche "Ventes analysées" (secteur commerce) dès que sa seule et unique
-    // source (rowsBrut) est arrivée — pas de Promise.all à attendre ici, ce
-    // chargeur est résolu avant le reste (22/08/2026, écran de chargement
-    // dynamique). `tickSecteur` est lui-même un no-op si 'commerce' n'est
-    // pas actif pour ce site (Article 5 — jamais une coche métier qui n'a
-    // pas de sens ici).
-    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur('commerce');
     const { periodeAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
     // A4-1 : cible de marge lue dans tarif_seuils (une seule lecture, valide seulement).
     const cibleRes = await pCible;
@@ -743,32 +730,6 @@
     const candidatsProduitsBrut = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
     const produitsStrategiques = paire ? NexusConseiller.analyserProduitsStrategiques(rowsPaireActuelle, rowsPairePrecedente, { paire, fuseau: FUSEAU_TENDANCE }) : null;
 
-    // Coches "réellement interrogées" (22/08/2026, écran de chargement
-    // dynamique) : Opérations et FDJ agrègent chacun PLUSIEURS chargeurs
-    // (Article 11 — même agrégation que le contrat secteur, jamais un
-    // deuxième découpage) ; la coche n'apparaît qu'une fois TOUTES les
-    // parties de ce secteur résolues, jamais au premier chargeur arrivé —
-    // le libellé affiché ("Contrôles consolidés") promet une consolidation
-    // complète, la coche doit rester fidèle à ce qu'elle affirme (Article 5).
-    function surResolutionSecteur(id, nbParties) {
-      let restantes = nbParties;
-      return (valeur) => {
-        restantes -= 1;
-        if (restantes <= 0 && ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.tickSecteur(id);
-        return valeur;
-      };
-    }
-    const onMargeResolue = surResolutionSecteur('marge', 1);
-    // Opérations : Tempo + Signal(advisor) + Caisse + Stock + Rappels +
-    // alertes Inventaire + contrôles Verify restants — les 7 chargeurs déjà
-    // agrégés dans construireSecteurOperations() (nexus-secteurs-moteur.js).
-    const onOperationsResolue = surResolutionSecteur('operations', 7);
-    const onFdjResolue = surResolutionSecteur('fdj', 2); // candidats FDJ + Coach FDJ
-    // Commande Carburant (24/08/2026, cahier §24-25) ajoute un 2e chargeur
-    // sous le même secteur 'carburants' (même tick d'animation, jamais un
-    // nouvel identifiant de secteur pour un simple signal supplémentaire
-    // du même domaine — voir chargerCandidatCommandeCarburant ci-dessous).
-    const onCarburantsResolue = surResolutionSecteur('carburants', 2);
 
     // Chargeurs (nexus-brief-donnees.js, refactoring pages monolithiques,
     // 11/08/2026) — chacun appelé directement avec (nexusClient, SITE_ACTUEL,
@@ -786,23 +747,23 @@
     signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
     jourStationPromise.catch(() => {});
     const [margePlusResultat, constatTempo, messagesAdvisor, candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsFdjObj, candidatsCoach, alertesInvOuvertes, alertesInvCritiquesOuvertes, controlesVerifyRestants, missionsRestantes, carburants, agregationCaisseParQuart, candidatsCommandeCarburant] = await Promise.all([
-      NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut).then(onMargeResolue),
-      NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL).then(onFdjResolue),
-      NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL).then(onFdjResolue),
-      NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut),
+      NexusBriefDonnees.chargerConstatTempo(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerMessagesAdvisor(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL),
       // Sprint "Cockpit — enrichir Opérations" (29/08/2026, doctrine NEXUS
       // Inventaire V2) : sous-compte des alertes inventaire CRITIQUES,
       // additif à alertesInvOuvertes ci-dessus (jamais un remplacement,
       // Article 11) — Frédéric a explicitement choisi de garder Inventaire
       // fondu dans Opérations plutôt qu'un secteur à part (décision
       // architecturale antérieure de l'audit du 12/08/2026, confirmée).
-      NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
-      NexusBriefDonnees.chargerControlesVerifyRestants(nexusClient, SITE_ACTUEL).then(onOperationsResolue),
+      NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerControlesVerifyRestants(nexusClient, SITE_ACTUEL),
       NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_ACTUEL),
       // chargerCarburantsBriefAvecFallback (22/08/2026, fallback temporel
       // "dernier état fiable" — voir NEXUS-Data-Dictionary-v2.md v2.214/
@@ -811,7 +772,7 @@
       // ventes pas encore captés), affiche le dernier jour fiable plutôt
       // qu'un score dégradé artificiellement par une donnée simplement pas
       // encore fraîche.
-      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION).then(onCarburantsResolue),
+      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION),
       NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
       // Notification Commande Carburant (24/08/2026, cahier §24-25) —
       // réutilise l'évaluation déjà construite par NexusCarburantCommandeDonnees
@@ -819,15 +780,13 @@
       // d'1 candidat retourné (plafond "2 notifications max" du cahier
       // trivialement respecté, ce moteur ne contribuant jamais qu'à lui
       // seul dans le tri fusionné ci-dessous).
-      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION).then(onCarburantsResolue),
+      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION),
     ]);
     MARGE_PLUS_BRIEF = margePlusResultat || null; // lu une seule fois ; le bloc « Objectifs et potentiel » le consomme, ne le recalcule pas
-    // Fin de l'interrogation réelle des moteurs — bascule sur la séquence de
-    // pacing pour la phase de synthèse elle-même (voir demarrerAnimationChargement).
+    // Fin de l'interrogation réelle des moteurs : la synthèse suit sans délai fixe.
     if (!JOURNAL_PROMISE) JOURNAL_PROMISE = lancerJournalDecisions(); // relance après échec : promesse neuve
     await JOURNAL_PROMISE; // VALIDEES_SITE est lu plus bas : mêmes valeurs qu'avant
     if (DIAG_PERF) { performance.mark('brief:dernieres-reponses'); diagRapport('Promise.all des chargeurs'); }
-    if (ANIMATION_CHARGEMENT) ANIMATION_CHARGEMENT.demarrerSequenceFinale();
     const candidatsFdj = candidatsFdjObj.candidats;
     const fdjResume = candidatsFdjObj.resume;
 
@@ -2065,7 +2024,7 @@
       brief = b; BRIEF = b; renderBrief();
     };
     const racine = document.getElementById('briefRoot');
-    if (rang === 1 && window.NexusSkeleton && racine) await window.NexusSkeleton.charge(racine, premiereCharge, { page: true, relancer: () => rafraichir() });
+    if (rang === 1 && window.NexusSkeleton && racine) await window.NexusSkeleton.charge(racine, premiereCharge, { page: true, min: 0, relancer: () => rafraichir() });
     else await premiereCharge();
     // B0-perf-5 : l'alerte de connexion ne part QU'APRÈS le premier rendu. Lancée en tête,
     // elle occupait un emplacement de connexion et le verrou de session pendant que
@@ -2193,85 +2152,6 @@
     return true;
   }
 
-  // Écran de chargement DYNAMIQUE (22/08/2026, demande de Frédéric —
-  // "Brief doit interroger la station, pas réciter une liste de modules
-  // codée en dur"). AVANT ce lot, un minutage fixe à 4 jalons hardcodés
-  // ("Commerce analysé"/"Marge analysée"/"FDJ analysée"/"Contrôles
-  // consolidés") s'affichait identique quel que soit le site — un futur
-  // site boulangerie/pharmacie aurait vu "FDJ analysée" et "Carburants"
-  // alors qu'aucun des deux n'existe dans son métier. Corrigé en 2 temps :
-  //   1. La LISTE des coches vient désormais de `secteurs`, le tableau
-  //      `.secteurs` de NexusSecteursCatalogue.secteursActifsSite() pour
-  //      CE site — déjà 100 % générique (Article 11, aucun deuxième
-  //      catalogue métier ici, aucun id de secteur écrit en dur dans cette
-  //      fonction). Un site sans Carburants ni FDJ ne verra tout
-  //      simplement jamais ces libellés apparaître.
-  //   2. Chaque coche n'apparaît plus à un instant arbitraire du minutage,
-  //      mais quand SA PROPRE donnée arrive réellement — `tickSecteur(id)`
-  //      est appelé par construireBrief() au fil des résolutions du
-  //      Promise.all (voir plus bas), jamais avant que la donnée soit
-  //      effectivement là. Un secteur non actif pour ce site (id absent de
-  //      `secteurs`) ne produit jamais de coche, même si `tickSecteur` est
-  //      appelé par erreur (garde défensive).
-  // Seule la séquence finale ("Croisement des signaux"/"Hiérarchisation des
-  // priorités"/"Préparation du Brief") reste une pacing UI au sens classique
-  // du terme : elle correspond au calcul de synthèse lui-même (JS pur,
-  // exécuté juste après que toutes les données sont arrivées), un travail
-  // réel mais dont la durée exacte n'est pas mesurée — même discipline
-  // assumée que les autres pacing UI du projet (jamais présentée comme une
-  // progression mesurée, Article 5). Le premier `root.innerHTML = ...` de
-  // renderBrief() remplace cet écran entièrement, à tout moment, sans que
-  // la séquence ait besoin d'aller à son terme.
-  function demarrerAnimationChargement(secteurs) {
-    const msgEl = document.getElementById('briefLoadingMsg');
-    const checklistEl = document.getElementById('briefLoadingChecklist');
-    if (!msgEl || !checklistEl) return null; // écran déjà remplacé (chargement très rapide)
-
-    function changerMessage(texte) {
-      const el = document.getElementById('briefLoadingMsg');
-      if (!el) return;
-      el.classList.add('fade');
-      setTimeout(() => {
-        const el2 = document.getElementById('briefLoadingMsg');
-        if (!el2) return;
-        el2.innerHTML = `${texte}<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span>`;
-        el2.classList.remove('fade');
-      }, 250);
-    }
-    function ajouterItem(texte) {
-      const el = document.getElementById('briefLoadingChecklist');
-      if (!el) return;
-      const div = document.createElement('div');
-      div.className = 'dc-check-item';
-      div.innerHTML = `<span class="dc-check-mark">✓</span>${texte}`;
-      el.appendChild(div);
-    }
-
-    const dejaCoche = new Set();
-    // Jamais deux coches pour le même secteur (un secteur peut dépendre de
-    // plusieurs chargeurs — voir les appels dans construireBrief() — le
-    // premier chargeur arrivé à faire ticker son secteur "gagne", les
-    // suivants sont des no-op silencieux). Un id absent de `secteurs`
-    // (secteur non actif sur ce site) ne produit jamais de coche, même si
-    // `tickSecteur` est appelé — filet de sécurité, jamais un libellé
-    // métier qui n'a pas de sens pour ce site.
-    function tickSecteur(id) {
-      if (dejaCoche.has(id)) return;
-      dejaCoche.add(id);
-      const secteur = (secteurs || []).find(s => s.id === id);
-      if (!secteur) return;
-      ajouterItem(secteur.libelleChecklist || `${secteur.label} analysé`);
-    }
-
-    function demarrerSequenceFinale() {
-      changerMessage('Croisement des signaux');
-      setTimeout(() => changerMessage('Hiérarchisation des priorités'), 500);
-      setTimeout(() => changerMessage('Préparation du Brief'), 1000);
-    }
-
-    return { tickSecteur, demarrerSequenceFinale };
-  }
-
   nexusRequireAuth().then(async employee => {
     if (!employee) return;
     if (!nexusRequireGestion(employee)) {
@@ -2311,13 +2191,6 @@
     if (siteActuel && siteActuel.nom_entreprise) STATION_CONFIG.station_nom = siteActuel.nom_entreprise;
     if (siteActuel && siteActuel.logo_url) STATION_CONFIG.logo_url = siteActuel.logo_url;
     if (siteActuel) SITE_SECTEURS_CONFIG = { type_commerce: siteActuel.type_commerce, secteurs: siteActuel.secteurs };
-    // Démarrage de l'écran de chargement APRÈS avoir résolu le site
-    // (22/08/2026) — jamais avant, sinon la checklist ne pourrait pas
-    // connaître les secteurs réellement actifs pour CE site. Repli sur un
-    // tableau vide (aucune coche, juste le message générique) si la
-    // configuration métier n'est pas encore reconnue — `construireBrief()`
-    // affichera de toute façon l'écran "configuration incomplète" dans ce cas.
-    ANIMATION_CHARGEMENT = demarrerAnimationChargement(NexusSecteursCatalogue.secteursActifsSite(SITE_SECTEURS_CONFIG).secteurs);
     const header = document.getElementById('nexus-header');
     // Lot T1 : en-tête premium (feuille partagée nexus-entete.css). Pas de logo (décision du gérant, 05/12) ; l'ordre des scripts différés est figé, le gabarit reste donc ici.
     const badgeRole = String(STATION_CONFIG.manager_role || "").trim() ? `<span class="role-badge">${STATION_CONFIG.manager_role}</span>` : "";
