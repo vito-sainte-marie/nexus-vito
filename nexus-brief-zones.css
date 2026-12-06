@@ -54,26 +54,29 @@
 @media (prefers-reduced-motion: reduce){.squelette{animation:none;}}
 
 /* ---------- Zone 2 : performance de la station ---------- */
-.z2{margin:22px 20px 6px;}
+.z2{margin:22px 20px 6px; container-type:inline-size; container-name:z2;}
 .z2-tete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
 .z2-titre{font-family:var(--sans); font-weight:700; font-size:19px; margin:0;}
 .z2-sous{font-size:12.5px; color:var(--text-mid); margin:2px 0 0;}
+/* R2-f : la grille suit la largeur de SON conteneur (colonne de la vue bureau, menu ouvert ou replié), jamais celle de la fenêtre. 1 colonne si très étroit, 2 × 2 sinon, 4 sur une rangée quand la colonne le permet. */
 .z2-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;}
-@media (min-width:860px){.z2-grille{grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;}}
+@container z2 (max-width:299px){.z2-grille{grid-template-columns:minmax(0,1fr);}}
+@container z2 (min-width:760px){.z2-grille{grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;}}
 .z2-carte{display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px 14px 10px; border:1px solid var(--hairline); border-radius:12px; background:var(--panel);}
 .z2-carte-tete{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; font-size:13px; font-weight:600; color:var(--text-mid);}
-.z2-valeur{font-family:var(--mono); font-weight:600; font-size:26px; letter-spacing:-.02em; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.z2-carte{container-type:inline-size;}
+/* R2-f : le chiffre principal n'est jamais tronqué (ni overflow hidden, ni points de suspension) : la taille suit la largeur de la carte. */
+.z2-valeur{font-family:var(--mono); font-weight:600; font-size:clamp(15px,13cqi,30px); letter-spacing:-.02em; line-height:1.1; white-space:nowrap;}
 .z2-valeur.z2-vide{font-size:15px; font-weight:500; color:var(--text-mid); white-space:normal;}
 .z2-lib{font-size:12.5px; color:var(--text-mid);}
 .z2-periode{font-family:var(--mono); font-size:11.5px; color:var(--text-mid);}
 .z2-pied{margin-top:auto; padding-top:8px; border-top:1px solid var(--hairline); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 6px; font-size:12px;}
 .z2-pied a{font-weight:600; color:var(--cyan); text-decoration:none; min-height:32px; display:inline-flex; align-items:center;}
 .z2-pied span{color:var(--text-mid);}
-@media (min-width:860px){.z2-valeur{font-size:30px;}}
 
 .z2-nature,.z2-precision,.z2-petit{font-size:11.5px; color:var(--text-mid); line-height:1.4;}
 .z2-det{font-size:12px; border-top:1px solid var(--hairline); padding-top:4px;}
 .z2-det summary{cursor:pointer; min-height:32px; display:flex; align-items:center; color:var(--cyan); font-weight:600;}
 .z2-det a{display:inline-flex; align-items:center; min-height:32px; color:var(--cyan); font-weight:600; text-decoration:none;}
 .z2-carte-tete > span:first-child{min-width:0;}
-.z2-carte-tete .nbe-badge{max-width:100%; height:auto; min-height:24px; white-space:normal; line-height:1.25; padding-top:3px; padding-bottom:3px;}
+.z2-carte-tete .nbe-badge{max-width:100%; min-width:0; overflow-wrap:anywhere; height:auto; min-height:24px; white-space:normal; line-height:1.25; padding-top:3px; padding-bottom:3px;}
