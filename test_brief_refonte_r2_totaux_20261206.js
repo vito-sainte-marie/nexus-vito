@@ -37,7 +37,7 @@ t('chaque total est la valeur déjà calculée par son moteur, avec sa période'
   assert.strictEqual(c.valeur, 31200); assert.strictEqual(c.unite, 'L'); assert.ok(/7 jours au 03\/12, jour en cours inclus/.test(c.periode)); assert.strictEqual(c.quarts, 20);
   assert.strictEqual(b.valeur, 33900); assert.strictEqual(b.periode, '23/11 → 29/11');
   assert.strictEqual(m.valeur, 7850); assert.strictEqual(m.caHt, 29735);
-  assert.strictEqual(f.valeur, 5000); assert.strictEqual(f.periode, '7 jours');
+  assert.strictEqual(f.valeur, 5000); assert.strictEqual(f.nature, 'CA grattage'); assert.strictEqual(f.periode, '7 jours');
 });
 t('Boutique : la période affichée est celle de la paire actuelle, pas la période d\'affichage', () => {
   const d = base(); d.facteurs.periodeEnCours = true; d.facteurs.periodeAffichage = { debut: '2026-11-01', fin: '2026-11-30' };

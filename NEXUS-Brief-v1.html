@@ -1911,6 +1911,7 @@
       return `<article class="z2-carte" data-indicateur="${ind.id}" aria-label="${E(ind.nom)}">
         <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span data-z2="maitrise">${badgeMaitrise(a)}</span></div>
         ${valeur ? `<div class="z2-valeur" data-z2="resultat">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide" data-z2="resultat">non mesuré</div>'}
+        ${valeur && total && total.nature ? `<div class="z2-nature" data-z2="nature">${E(total.nature)}</div>` : ''}
         <div class="z2-lib" data-z2="evolution">${E(ligne2)}</div>
         <div class="z2-periode" data-z2="periode">${E(periode)}</div>
         ${petit.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}

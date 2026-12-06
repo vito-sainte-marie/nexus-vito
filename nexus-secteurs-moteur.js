@@ -491,7 +491,7 @@
   // Résultat commercial FDJ : CA grattage des 7 derniers jours, valeur déjà calculée par le résumé FDJ (celle du détail « CA FDJ : x € sur 7 jours »).
   function totalFdj(resume, fraicheur) {
     if (!resume || resume.caGrattage == null) return null;
-    return { valeur: resume.caGrattage, unite: '€', texte: eurTxt(resume.caGrattage), periode: '7 jours', donneesLe: (fraicheur && fraicheur.dateReference) || null };
+    return { valeur: resume.caGrattage, unite: '€', nature: 'CA grattage', texte: eurTxt(resume.caGrattage), periode: '7 jours', donneesLe: (fraicheur && fraicheur.dateReference) || null };
   }
   function construireSecteurFdj(entree, resume) {
     if (!resume || !resume.nbQuartsControles) return secteurVide(entree, "Pas encore assez de quarts FDJ contrôlés sur 7 jours.");
