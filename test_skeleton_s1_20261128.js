@@ -8,7 +8,7 @@ function t(nom, fn) { try { fn(); ok++; console.log('ok  ' + nom); } catch (e) {
 const SK = require('./nexus-skeleton.js');
 const css = lire('nexus-skeleton.css'), html = lire('NEXUS-Produits-v1.html'), ecran = lire('nexus-politique-tarifaire-ecran.js');
 
-t('contrat : sept états', () => assert.deepStrictEqual(SK.ETATS, ['wait', 'loading', 'ready', 'refresh', 'error', 'empty', 'unavailable']));
+t('contrat : huit états (lot CH-1 ajoute « partial »)', () => assert.deepStrictEqual(SK.ETATS, ['wait', 'loading', 'ready', 'partial', 'refresh', 'error', 'empty', 'unavailable']));
 t('délais : 300 / 320 / 5000', () => assert.deepStrictEqual(SK.T, { APPEAR: 300, MIN: 320, LONG: 5000 }));
 t('contrat CSS : data-k couvre txt, num, para, chart, line, ico, img, block', () => {
   ['txt', 'num', 'para', 'chart', 'line', 'ico', 'img', 'block'].forEach(k => assert(css.includes('data-k=' + k), k));

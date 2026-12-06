@@ -7,7 +7,7 @@
    au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
 (function (root) {
   'use strict';
-  var D = { REVEAL: 600, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
+  var D = { REVEAL: 600, COUNT: 600, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
   var doc = typeof document !== 'undefined' ? document : null;
 
   /* Les durées viennent des jetons --m-* quand la page les porte ; les valeurs ci-dessus ne sont que le repli de test. */
@@ -19,7 +19,7 @@
   }
   function lire() {
     if (!doc) return;
-    D.REVEAL = jeton('--m-d-reveal', D.REVEAL); D.FADE = jeton('--m-d-fade', D.FADE);
+    D.REVEAL = jeton('--m-d-reveal', D.REVEAL); D.COUNT = jeton('--m-d-count', D.REVEAL); D.FADE = jeton('--m-d-fade', D.FADE);
     D.STAGGER = jeton('--m-stagger', D.STAGGER); D.STAGGER_MAX = jeton('--m-stagger-max', D.STAGGER_MAX);
   }
 
@@ -100,7 +100,7 @@
      et le départ tardif (observeur) se retranchent de la durée au lieu de s'y ajouter. Budget = REVEAL moins une image,
      pour que la dernière image animée tombe au plus à 600 ms. */
   function lancer(el, de, a, dec, barres, opt) {
-    var debut = maintenant(), duree = Math.min(D.REVEAL, opt.duree || D.REVEAL);
+    var debut = maintenant(), duree = Math.min(D.COUNT, opt.duree || D.COUNT);
     if (opt.fin != null) duree = Math.min(duree, Math.max(D.MICRO, opt.fin - debut - (opt.delai || 0)));
     else if (opt.delai) duree = Math.max(240, duree - opt.delai);
     var c = { el: el, de: de, a: a, dec: dec, duree: duree, delai: opt.delai || 0, t0: debut, barres: barres };

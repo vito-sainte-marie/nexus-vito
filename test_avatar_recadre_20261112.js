@@ -23,7 +23,7 @@ t('aucun petit cadre ne charge encore l’image en pied (hors Login et Brief)', 
 });
 t('les grandes illustrations en pied restent telles quelles', () => {
   assert.ok(/hero-avatar" src="assets\/nexus-avatar\.png"/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-Login-v1.html'), 'utf8')));
-  assert.ok(/plans-loading-logo" src="nexus-avatar\.png"/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-Brief-v1.html'), 'utf8')));
+  assert.ok(!/plans-loading-logo|nexus-avatar\.png/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-Brief-v1.html'), 'utf8')), 'Brief : l\'avatar tournant d\'attente est retiré (lot CH-1)');
 });
 t('chaque page qui affiche l’avatar recadré porte un srcset 64/96/128', () => {
   pages.forEach(f => {

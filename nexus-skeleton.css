@@ -49,8 +49,8 @@
 /* A : squelette de page. Posé dès le premier rendu (wait) ; la lueur ne part qu'après 300 ms (loading). */
 .nsk-sec[data-state=loading] .nsk::before{background:linear-gradient(100deg,var(--sk-base) 30%,var(--sk-hi) 50%,var(--sk-base) 70%);background-size:260% 100%;animation:nsk-a var(--m-d-sweep,2200ms) linear infinite}
 @keyframes nsk-a{from{background-position:130% 0}to{background-position:-130% 0}}
-.nsk-sec[data-state=ready] .nsk::before{opacity:0;transition:opacity max(var(--m-d-min,180ms),calc(var(--m-d-reveal,600ms) - var(--m-frame,17ms) - var(--d,0ms))) var(--m-ease-std,cubic-bezier(.2,0,0,1)) var(--d,0ms)}
-.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-in max(120ms,calc(var(--m-d-fade,320ms) - var(--d,0ms))) var(--m-ease-out,cubic-bezier(.22,1,.36,1)) backwards;animation-delay:var(--d,0ms)}
+.nsk-sec[data-state=partial] .nsk::before,.nsk-sec[data-state=ready] .nsk::before{opacity:0;transition:opacity max(var(--m-d-min,180ms),calc(var(--m-d-reveal,600ms) - var(--m-frame,17ms) - var(--d,0ms))) var(--m-ease-std,cubic-bezier(.2,0,0,1)) var(--d,0ms)}
+.nsk-sec[data-state=partial] .nsk,.nsk-sec[data-state=partial] .nsk>*,.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-in max(120ms,calc(var(--m-d-fade,320ms) - var(--d,0ms))) var(--m-ease-out,cubic-bezier(.22,1,.36,1)) backwards;animation-delay:var(--d,0ms)}
 @keyframes nsk-fade{from{opacity:0}to{opacity:1}}
 @keyframes nsk-in{from{opacity:0;transform:translateY(var(--m-lift-card,2px))}to{opacity:1;transform:none}}
 
@@ -73,8 +73,8 @@
   .nsk-sec[data-state=loading] .nsk::before{background:var(--sk-base)!important;opacity:1!important}
   .nsk-sec[data-state=refresh]>.nsk-body::after,.nsk-sec[data-state=refresh]:not(:has(>.nsk-body))::after{display:none}
   .nsk-sec[data-state=loading] .nsk::before{animation:none!important}
-  .nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-fade var(--m-d-micro,180ms) linear backwards!important;animation-delay:0ms!important}
-  .nsk-sec[data-state=ready] .nsk::before{transition:opacity var(--m-d-micro,180ms) linear!important}
+  .nsk-sec[data-state=partial] .nsk,.nsk-sec[data-state=partial] .nsk>*,.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-fade var(--m-d-micro,180ms) linear backwards!important;animation-delay:0ms!important}
+  .nsk-sec[data-state=partial] .nsk::before,.nsk-sec[data-state=ready] .nsk::before{transition:opacity var(--m-d-micro,180ms) linear!important}
 }
 
 @media print{.nsk-sec,.nsk-sec *,.nsk-sec *::before,.nsk-sec *::after{animation:none!important;transition:none!important}}

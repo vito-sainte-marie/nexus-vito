@@ -52,10 +52,10 @@ async function lancer({ gestion, forfait, delais }) {
     assert.ok(r.journal.indexOf('rafraichir') > iFin);
     assert.ok(r.dom.header.includes('Vito') && r.dom.header.includes('MANAGER') === false);
   });
-  await t('définirFuseau avant animation et rendu', async () => {
+  await t('définirFuseau avant le rendu (l\'animation d\'attente a disparu avec le lot CH-1)', async () => {
     const r = await lancer({ gestion: true, forfait: true, delais: { forfait: 10, autres: 5 } });
-    assert.ok(r.journal.indexOf('definirFuseau') < r.journal.indexOf('animation'));
-    assert.ok(r.journal.indexOf('animation') < r.journal.indexOf('rafraichir'));
+    assert.ok(r.journal.indexOf('definirFuseau') < r.journal.indexOf('rafraichir'));
+    assert.ok(!r.journal.includes('animation'), 'plus aucun appel d\'animation d\'attente');
   });
   await t('forfait refusé : aucun contenu, aucun rendu, rien d\'appliqué même si les lectures répondent', async () => {
     const r = await lancer({ gestion: true, forfait: false, delais: { forfait: 10, autres: 5 } });
