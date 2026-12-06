@@ -1,0 +1,81 @@
+// Refonte Brief R2 (GO gérant 06/12/2026) : chaque total exposé par les cartes de Z2 est la valeur déjà calculée par son moteur, avec sa période ;
+// les pourcentages, statuts, confiances et valeurs sont identiques à ceux de origin/production (présentation seulement). Vrais modules, données fictives.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { execFileSync } = require('child_process');
+let echecs = 0, ok = 0;
+const t = (nom, fn) => { try { fn(); ok++; console.log('  ok   ' + nom); } catch (e) { echecs++; process.exitCode = 1; console.log('  FAIL ' + nom + '\n       ' + e.message); } };
+const MOTEURS = ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js'];
+const monter = lire => { const g = { console }; g.window = g; g.globalThis = g; vm.createContext(g); MOTEURS.forEach(f => vm.runInContext(lire(f), g, { filename: f })); return g; };
+const disque = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const prod = f => execFileSync('git', ['show', 'origin/production:' + f], { cwd: __dirname, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+const ENTREES = ['carburants', 'commerce', 'marge', 'fdj', 'operations'].map(id => ({ id, label: id, icone: id, cible: id + '.html' }));
+const off = { etat: 'ok', taux: 0.264, marge: 7850, ca: 29735, mois: '2026-11', fin: '2026-11-30', couvertureIncomplete: false, joursCouverts: 30, joursDuMois: 30, lignesSansMarge: 0 };
+const sain = { gazole: { statut: 'Sous contrôle' }, sp95: { statut: 'Sous contrôle' } };
+const base = () => ({
+  jourStation: '2026-12-03', siteId: 'site-fictif',
+  carburants: { controle: { aucunReleve: false, parCarburant: sain }, evolution: 0.05, volumeSemaine: 31200, fraicheur: { mode: 'jour' },
+    ventesFenetre: { debut: '2026-11-27', fin: '2026-12-03', nbQuartsLitrage: 20, dernierLitrageLe: '2026-12-03', comparaisonPartielle: false } },
+  facteurs: { margeReelle: 0.264, cibleMarge: 0.25, evolutionReelle: 0.03, margeOfficielle: off, caPaireActuelleTotal: 33900,
+    paireActuelle: { debut: '2026-11-23', fin: '2026-11-29' }, dateFinPaire: '2026-11-29', periodeEnCours: false },
+  margePlusResultat: { nbEcarts: 0, gainPotentiel: 0 },
+  fdjResume: { nbQuartsControles: 14, caGrattage: 5000, evolutionCa: 0.01, nbEcarts: 0, fraicheur: { mode: 'jour' } },
+  constatTempo: { totalJours: 20, detailOperations: 4, dernierJourExploitableLe: '2026-12-02' },
+  controlesVerifyRestants: 0, nbCritiquesCaisse: 0, alertesInvOuvertes: 0, alertesInvCritiquesOuvertes: 0, risqueStockTotal: 0,
+  phrasesRisqueMarge: [], phrasesRisqueCaisse: [], signauxRisqueMargeQualifies: [], domaineEquipe: null, seuilMinPointages: 5,
+});
+const cl = x => JSON.parse(JSON.stringify(x));
+const g = monter(disque), S = g.NexusSecteursMoteur;
+const construire = d => S.construireSecteurs(ENTREES, cl(d));
+const par = (s, id) => s.find(x => x.id === id);
+
+t('chaque total est la valeur déjà calculée par son moteur, avec sa période', () => {
+  const s = construire(base());
+  const c = par(s, 'carburants').lecture.performance.total, b = par(s, 'commerce').lecture.performance.total, m = par(s, 'marge').lecture.performance.total, f = par(s, 'fdj').lecture.performance.total;
+  assert.strictEqual(c.valeur, 31200); assert.strictEqual(c.unite, 'L'); assert.ok(/7 jours au 03\/12, jour en cours inclus/.test(c.periode)); assert.strictEqual(c.quarts, 20);
+  assert.strictEqual(b.valeur, 33900); assert.strictEqual(b.periode, '23/11 → 29/11');
+  assert.strictEqual(m.valeur, 7850); assert.strictEqual(m.caHt, 29735);
+  assert.strictEqual(f.valeur, 5000); assert.strictEqual(f.nature, 'CA grattage'); assert.strictEqual(f.periode, '7 jours');
+});
+t('Boutique : la période affichée est celle de la paire actuelle, pas la période d\'affichage', () => {
+  const d = base(); d.facteurs.periodeEnCours = true; d.facteurs.periodeAffichage = { debut: '2026-11-01', fin: '2026-11-30' };
+  const b = par(construire(d), 'commerce').lecture.performance.total;
+  assert.ok(/^23\/11 → 29\/11 · période en cours$/.test(b.periode), b.periode);
+});
+t('pourcentage, statut, valeur, confiance et détail identiques à origin/production (aucun calcul modifié)', () => {
+  let avant; try { avant = monter(prod); } catch (e) { console.log('       (référence origin/production indisponible : comparaison ignorée)'); return; }
+  const perime = base(); perime.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' }; perime.fdjResume.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
+  const baisse = base(); baisse.carburants.evolution = -0.12; baisse.fdjResume.evolutionCa = -0.2; baisse.facteurs.evolutionReelle = -0.1;
+  for (const d of [base(), perime, baisse]) {
+    const a = avant.NexusSecteursMoteur.construireSecteurs(ENTREES, cl(d)), n = construire(d);
+    for (const id of ['carburants', 'commerce', 'marge', 'fdj', 'operations']) for (const k of ['valeur', 'statut', 'activite', 'maitrise', 'couverture', 'confiance', 'detail']) assert.deepStrictEqual(par(n, id)[k], par(a, id)[k], id + '.' + k);
+  }
+});
+t('Carburants et FDJ périmés : même résultat commercial que frais, contrôle à actualiser, statut et confiance inchangés (Article 5)', () => {
+  const frais = construire(base()), d = base();
+  d.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' }; d.fdjResume.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
+  const p = construire(d);
+  for (const id of ['carburants', 'fdj']) {
+    const x = par(p, id);
+    assert.strictEqual(x.statut, 'À actualiser'); assert.strictEqual(x.confiance, 'INSUFFISANT'); assert.strictEqual(x.lecture.performance.etat, 'mesuree');
+    const { donneesLe: _a, ...tp } = x.lecture.performance.total, { donneesLe: _b, ...tf } = par(frais, id).lecture.performance.total;
+    assert.deepStrictEqual(tp, tf, id + ' : total (hors date de données, qui est celle du dernier contrôle)');
+    assert.strictEqual(x.lecture.performance.texte, par(frais, id).lecture.performance.texte);
+    assert.ok(/^Contrôle à actualiser \(dernier contrôle fiable au 25\/11\)$/.test(x.lecture.maitrise.libelle), x.lecture.maitrise.libelle);
+  }
+});
+t('comparaison partielle et absence de volume : signalées, jamais inventées', () => {
+  const d = base(); d.carburants.ventesFenetre.comparaisonPartielle = true;
+  assert.strictEqual(par(construire(d), 'carburants').lecture.performance.total.partielle, true);
+  const e = base(); delete e.carburants.volumeSemaine; assert.strictEqual(par(construire(e), 'carburants').lecture.performance.total, null);
+  const f = base(); f.facteurs.caPaireActuelleTotal = null; assert.strictEqual(par(construire(f), 'commerce').lecture.performance.total || null, null);
+});
+t('Z2 : aucune formule ni lecture réseau ajoutée côté page (les totaux viennent des moteurs)', () => {
+  const page = disque('NEXUS-Brief-v1.html').replace(/\/\/.*$/gm, '');
+  const rz = page.slice(page.indexOf('function renderZ2'), page.indexOf('function renderZ2') + 9000);
+  assert.ok(!/\.from\(|\.rpc\(|fetch\(/.test(rz), 'renderZ2 lit le réseau');
+  assert.ok(!/reduce\(|\* *100/.test(rz), 'renderZ2 calcule');
+});
+console.log(`\n${ok} réussies, ${echecs} en échec`);

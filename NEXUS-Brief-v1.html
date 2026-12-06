@@ -1661,13 +1661,18 @@
     };
     const couleur = STYLE_STATUT[statutGlobal] || STYLE_STATUT['Données insuffisantes'];
 
+    // Lot R2 : mêmes chiffre et mêmes états que la carte Carburants de la zone Performance (une grandeur, un chiffre, un état).
+    const axeCarb = (brief.axes || []).find(x => x.id === 'carburants') || null;
+    const totalCarb = axeCarb && axeCarb.lecture && axeCarb.lecture.performance ? axeCarb.lecture.performance.total : null;
     let ligneVolume;
     if (c.volumeSemaine == null) {
       ligneVolume = "Pas encore assez de litrage capté sur les 7 derniers jours pour un volume fiable.";
     } else {
       const evolTxt = c.evolution != null ? ` <span style="color:${c.evolution >= 0 ? 'var(--green)' : 'var(--red)'};">${c.evolution >= 0 ? '↗' : '↘'} ${c.evolution >= 0 ? '+' : ''}${(c.evolution * 100).toFixed(1)} %</span> vs 7 jours précédents` : '';
       const moteurTxt = c.produitMoteur ? ` · Moteur : ${NOM[c.produitMoteur.cle]} (${Math.round(c.produitMoteur.pct * 100)} % des volumes)` : '';
-      ligneVolume = `${Math.round(c.volumeSemaine).toLocaleString('fr-FR')} L vendus sur les 7 derniers jours${evolTxt}${moteurTxt}`;
+      const dateLitrage = totalCarb && totalCarb.donneesLe ? `${totalCarb.donneesLe.slice(8, 10)}/${totalCarb.donneesLe.slice(5, 7)}` : null;
+      const reperes = totalCarb ? [dateLitrage ? `données au ${dateLitrage}` : null, totalCarb.quarts != null ? `litrage de ${totalCarb.quarts} quart${totalCarb.quarts > 1 ? 's' : ''}` : null, totalCarb.partielle ? 'comparaison partielle' : null].filter(Boolean) : [];
+      ligneVolume = `${Math.round(c.volumeSemaine).toLocaleString('fr-FR')} L vendus sur les 7 derniers jours${evolTxt}${moteurTxt}${reperes.length ? ` · ${reperes.join(' · ')}` : ''}`;
     }
 
     // Task #480 (18/08/2026) : effet prix stock hérité (Sprint C8), réduit
@@ -1680,7 +1685,7 @@
 
     return `
       <div class="section">
-        <div class="section-title"><span class="titre-icone">${iconeSecteur({ id: 'carburants' }, 20)}</span> Carburants <span class="titre-statut">${etatStatut(statutGlobal).badge}</span></div>
+        <div class="section-title"><span class="titre-icone">${iconeSecteur({ id: 'carburants' }, 20)}</span> Carburants <span class="titre-statut">${axeCarb ? badgeMaitrise(axeCarb) : etatStatut(statutGlobal).badge}</span></div>
         <div class="force-card" style="cursor:default;">
           <div class="force-detail">${ligneEcarts}</div>
           <div class="force-detail" style="margin-top:6px;">${ligneVolume}</div>
@@ -1855,7 +1860,20 @@
     if (pdf) { pdf.disabled = false; if (!pdf.dataset.cable) { pdf.dataset.cable = '1'; pdf.addEventListener('click', () => { const b = document.getElementById('btnGenererRapport'); if (b && !b.disabled) b.click(); }); } }
   }
   // Les quatre indicateurs de la maquette, dans cet ordre, quand le site les porte : Carburants, Boutique (secteur Commerce), Marge boutique, FDJ.
+  // Lot R2 (décision du gérant, 06/12) : chaque carte distingue cinq informations sans jamais les mélanger : le résultat commercial (total),
+  // son évolution (pourcentage), l'état de maîtrise (badge à part, jamais coloré par le résultat), la fiabilité de la donnée et la période mesurée.
   const Z2_INDICATEURS = [{ id: 'carburants', nom: 'Carburants' }, { id: 'commerce', nom: 'Boutique' }, { id: 'marge', nom: 'Marge boutique' }, { id: 'fdj', nom: 'FDJ' }];
+  // Badge de maîtrise d'un secteur, lu dans sa lecture (jamais dans son statut global, qui mélange résultat et contrôle). Partagé avec le bloc Carburants du bas.
+  function badgeMaitrise(a) {
+    const m = a && a.lecture && a.lecture.maitrise ? a.lecture.maitrise : null;
+    if (!m) return NexusBadgeEtat.neutre('Maîtrise non mesurée');
+    if (m.libelle) return NexusBadgeEtat.gravite('a-verifier', { libelle: m.libelle });
+    if (m.anomalies && m.anomalies.length) return NexusBadgeEtat.gravite('critique', { libelle: m.anomalies.map(x => x.texte).join(' ; ') });
+    const NEUTRES = { sans_objet: 'Maîtrise sans objet', non_mesuree: 'Maîtrise non mesurée' };
+    if (NEUTRES[m.etat]) return NexusBadgeEtat.neutre(NEUTRES[m.etat]);
+    if (m.aConfirmer && m.aConfirmer.length) return NexusBadgeEtat.gravite('a-verifier', { libelle: 'À confirmer : ' + m.aConfirmer.join(', ') });
+    return NexusBadgeEtat.gravite('conforme', { libelle: 'Aucune anomalie confirmée' });
+  }
   function renderZ2(brief) {
     const E = echapperZ1;
     const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : null; };
@@ -1863,28 +1881,42 @@
       const a = (brief.axes || []).find(x => x.id === ind.id);
       if (!a) return '';
       const lec = a.lecture || null;
-      const perf = lec && lec.performance && (lec.performance.chiffre || lec.performance.texte) ? lec.performance : null;
-      const etat = etatStatut(a.statut);
-      let valeur = null, lib = '', periode = '';
-      if (perf && perf.chiffre) { valeur = perf.chiffre; lib = perf.reference || ''; }
-      else if (perf && perf.texte) {
-        const m = /^([+−-]\d+(?:,\d+)? ?%)\s*(.*)$/.exec(perf.texte);
-        if (m) { valeur = m[1]; lib = m[2]; } else lib = perf.texte;
-      }
-      const date = lec && lec.donnees && lec.donnees.date ? jj(lec.donnees.date) : null;
-      const jours = /sur (\d+) jours/.exec(lib);
+      const perf = lec && lec.performance && (lec.performance.chiffre || lec.performance.texte || lec.performance.total) ? lec.performance : null;
+      const total = perf && perf.total ? perf.total : null;
+      // L'évolution est le pourcentage déjà rendu par le moteur ; le taux de marge (chiffre) est le résultat de sa carte.
+      let evol = '', libEvol = '';
+      if (perf && perf.texte && !perf.chiffre) { const m = /^([+−-]\d+(?:,\d+)? ?%)\s*(.*)$/.exec(perf.texte); if (m) { evol = m[1]; libEvol = m[2]; } else libEvol = perf.texte; }
+      let valeur = null, ligne2 = '', petit = [];
+      if (a.id === 'marge') {
+        valeur = perf && perf.chiffre ? perf.chiffre : null;
+        const r = /^([^,]+)(?:, (.+))?$/.exec((perf && perf.reference) || '');
+        ligne2 = [total ? `marge brute ${total.texte}` : '', r ? r[1] : ''].filter(Boolean).join(' · ');
+        petit.push('marge brute / CA HT, résultat officiel du mois');
+      } else if (total) { valeur = total.texte; ligne2 = evol ? `${evol} ${libEvol}` : ''; }
+      else if (evol) { valeur = evol; ligne2 = libEvol; }
+      if (valeur && !ligne2 && a.id !== 'marge' && total && !evol) ligne2 = 'évolution non mesurée';
+      let periode = '';
       if (valeur) {
-        if (a.id === 'marge') { const r = /^([^,]+), (.+)$/.exec(perf.reference || ''); if (r) { lib = r[1]; periode = r[2]; } }
-        else if (a.id === 'commerce') periode = brief.periodeAffichage ? `${jj(brief.periodeAffichage.debut)} → ${jj(brief.periodeAffichage.fin)}` : '';
-        else if (jours) periode = `${jours[1]} jours${date ? ' au ' + date : ''}`;
+        if (a.id === 'marge') { const r = /^[^,]+, (.+)$/.exec((perf && perf.reference) || ''); periode = r ? r[1] : ''; }
+        else if (total && total.periode) periode = total.periode;
+        if (total && total.partielle) periode = (periode ? periode + ', ' : '') + 'comparaison partielle';
       }
       if (!periode) periode = 'période non précisée';
+      if (total && total.quarts != null) petit.push(`litrage de ${total.quarts} quart${total.quarts > 1 ? 's' : ''} sur 7 jours`);
+      const date = jj((total && total.donneesLe) || (lec && lec.donnees && lec.donnees.date));
+      const det = [];
+      if (a.id === 'commerce') det.push('Panier moyen : non disponible');
+      if (a.id === 'fdj') det.push('Tirage : non disponible (le moteur lit le grattage)');
+      if (a.id === 'marge' && total && total.caHtTexte) det.push(`CA HT de référence : ${total.caHtTexte}`);
       return `<article class="z2-carte" data-indicateur="${ind.id}" aria-label="${E(ind.nom)}">
-        <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span>${etat.badge}</span></div>
-        ${valeur ? `<div class="z2-valeur">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide">non mesuré</div>'}
-        <div class="z2-lib">${E(lib)}</div>
-        <div class="z2-periode">${E(periode)}</div>
-        <div class="z2-pied"><span>${date ? 'Données au ' + date : ''}</span><a href="${E(a.cible)}">Détails<span class="visually-hidden"> : ${E(ind.nom)}</span></a></div>
+        <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span data-z2="maitrise">${badgeMaitrise(a)}</span></div>
+        ${valeur ? `<div class="z2-valeur" data-z2="resultat">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide" data-z2="resultat">non mesuré</div>'}
+        ${valeur && total && total.nature ? `<div class="z2-nature" data-z2="nature">${E(total.nature)}</div>` : ''}
+        <div class="z2-lib" data-z2="evolution">${E(ligne2)}</div>
+        <div class="z2-periode" data-z2="periode">${E(periode)}</div>
+        ${petit.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}
+        <div class="z2-pied"><span data-z2="donnees">${date ? 'Données au ' + date : ''}</span></div>
+        <details class="z2-det"><summary>Détails</summary>${det.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}<a href="${E(a.cible)}">Ouvrir la page du secteur<span class="visually-hidden"> : ${E(ind.nom)}</span></a></details>
       </article>`;
     }).join('');
     if (!cartes) return '';

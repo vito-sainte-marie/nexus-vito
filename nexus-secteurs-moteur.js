@@ -117,8 +117,24 @@
   const pctTxt = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(1).replace('.', ',') + ' %';
   const eurTxt = x => Math.round(x).toLocaleString('fr-FR') + ' €';
   // `chiffre` et `reference` (facultatifs) : le chiffre principal de la carte, et sa période / son objectif en ligne secondaire.
-  const lecturePerf = (etat, texte, chiffre, reference) => ({ etat, texte: texte || null, chiffre: chiffre || null, reference: reference || null });
-  const lectureMait = (etat, anomalies, aConfirmer) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [] });
+  // Lot R2 : `total` (facultatif) est le résultat commercial déjà calculé sur lequel repose le pourcentage, avec sa période ; jamais un calcul nouveau.
+  const lecturePerf = (etat, texte, chiffre, reference, total) => ({ etat, texte: texte || null, chiffre: chiffre || null, reference: reference || null, total: total || null });
+  // `libelle` (facultatif) : le texte du badge de maîtrise quand l'état seul ne le dit pas (contrôle à actualiser).
+  const lectureMait = (etat, anomalies, aConfirmer, libelle) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [], libelle: libelle || null });
+  const jjmm = iso => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : null);
+  const litresTxt = x => Math.round(x).toLocaleString('fr-FR') + ' L';
+  // Résultat commercial des carburants : litres des 7 derniers jours (audits_caisse), évolution déjà calculée, et ce sur quoi ils reposent.
+  function totalCarburants(carburants) {
+    if (!carburants || carburants.volumeSemaine == null) return null;
+    const f = carburants.ventesFenetre || null;
+    return {
+      valeur: carburants.volumeSemaine, unite: 'L', texte: litresTxt(carburants.volumeSemaine),
+      periode: f && f.fin ? `7 jours au ${jjmm(f.fin)}, jour en cours inclus` : '7 jours',
+      donneesLe: f ? f.dernierLitrageLe : null,
+      quarts: f && f.nbQuartsLitrage != null ? f.nbQuartsLitrage : null,
+      partielle: !!(f && f.comparaisonPartielle),
+    };
+  }
   const lectureVide = () => ({ performance: lecturePerf('non_mesuree'), maitrise: lectureMait('non_mesuree'), donnees: { date: null } });
 
   function secteurVide(entree, raison) {
@@ -189,7 +205,13 @@
         detail: `Dernier contrôle fiable trop ancien (${dateTxt}, ${fraicheur.joursEcoules} jour${fraicheur.joursEcoules > 1 ? 's' : ''}) pour être présenté comme un état courant — NEXUS attend une nouvelle donnée complète avant de recalculer.`,
         moteurs: [], changement: null, force: null, frein: null, risques: [], coherence: null,
         activite: null, maitrise: null, couverture: 'perimee', fraicheur, enCours: carburants.enCours || null,
-        lecture: { ...lectureVide(), donnees: { date: fraicheur.dateReference || null } },
+        // Lot R2 (décision du gérant, 06/12) : le contrôle périmé et les ventes sont deux faits distincts. Le statut du secteur et sa sortie de
+        // l'Indice ne changent pas (Article 5) ; les ventes enregistrées restent un résultat commercial, et le contrôle dit seulement qu'il est à actualiser.
+        lecture: {
+          performance: carburants.evolution != null ? lecturePerf('mesuree', pctTxt(carburants.evolution) + ' en volume sur 7 jours', null, null, totalCarburants(carburants)) : lecturePerf('non_mesuree', null, null, null, totalCarburants(carburants)),
+          maitrise: lectureMait('non_mesuree', [], [], `Contrôle à actualiser (dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'})`),
+          donnees: { date: fraicheur.dateReference || null },
+        },
       };
     }
     const B = boussole();
@@ -250,7 +272,7 @@
       couverture: (evolution != null && !aucunReleve) ? 'complete' : 'partielle',
       fraicheur, enCours: fraicheur.mode !== 'jour' ? (carburants.enCours || null) : null,
       lecture: {
-        performance: evolution != null ? lecturePerf('mesuree', pctTxt(evolution) + ' en volume sur 7 jours') : lecturePerf('non_mesuree'),
+        performance: evolution != null ? lecturePerf('mesuree', pctTxt(evolution) + ' en volume sur 7 jours', null, null, totalCarburants(carburants)) : lecturePerf('non_mesuree', null, null, null, totalCarburants(carburants)),
         maitrise: releveValide
           ? lectureMait('mesuree',
               // § 17.2 : seul « À corriger » est une anomalie confirmée ; « À surveiller » est un écart à confirmer, compté à part.
@@ -262,6 +284,17 @@
         // Recette Guardian (réserve 2) : le jour de la station n'est donné qu'à un relevé du jour réellement validé.
         donnees: { date: fraicheur.dateReference || null, jourValide: releveValide },
       },
+    };
+  }
+
+  // Résultat commercial de la boutique : CA de la période actuelle de la paire comparée, celle de son pourcentage (valeur déjà calculée par calculerFacteurs).
+  function totalCommerce(facteurs) {
+    if (!facteurs || facteurs.caPaireActuelleTotal == null) return null;
+    const pa = facteurs.paireActuelle || null;
+    return {
+      valeur: facteurs.caPaireActuelleTotal, unite: '€', texte: eurTxt(facteurs.caPaireActuelleTotal),
+      periode: pa ? `${jjmm(pa.debut)} → ${jjmm(pa.fin)}${facteurs.periodeEnCours ? ' · période en cours' : ''}` : null,
+      donneesLe: facteurs.dateFinPaire || null,
     };
   }
 
@@ -303,7 +336,9 @@
       statut, valeur, detail, moteurs: ['produits'], changement, force: null, frein, risques: [], coherence: null,
       activite: valeur, maitrise: null, couverture: valeur != null ? 'complete' : null,
       lecture: {
-        performance: facteurs && facteurs.evolutionReelle != null ? lecturePerf('mesuree', pctTxt(facteurs.evolutionReelle) + ' de chiffre d\'affaires par rapport à la période comparable') : lecturePerf('non_mesuree'),
+        performance: facteurs && facteurs.evolutionReelle != null
+          ? lecturePerf('mesuree', pctTxt(facteurs.evolutionReelle) + ' de chiffre d\'affaires par rapport à la période comparable', null, null, totalCommerce(facteurs))
+          : lecturePerf('non_mesuree'),
         maitrise: lectureMait('non_mesuree'), donnees: { date: facteurs && facteurs.dateFinPaire ? facteurs.dateFinPaire : null }, // aucune preuve que Commerce n'a pas de maîtrise par nature : le moteur actuel la laissait à null (non mesurée), elle le reste
       },
     };
@@ -402,7 +437,9 @@
     const detectesTxt = nbConf === 0 && nbEcarts > 0 ? `${nbEcarts} écart${pl(nbEcarts)} détecté${pl(nbEcarts)} (Marge+), à confirmer` : null;
     const lecture = {
       performance: lecturePerf('mesuree', cibleMarge == null ? `${tauxTxt}${aPeriode}, objectif à définir` : `${tauxTxt}${aPeriode} pour un objectif de ${Math.round(cibleMarge * 1000) / 10} %`,
-        tauxTxt, (cibleMarge == null ? 'objectif à définir' : `objectif ${Math.round(cibleMarge * 1000) / 10} %`) + (periodeMarge ? `, ${periodeMarge}` : '')),
+        tauxTxt, (cibleMarge == null ? 'objectif à définir' : `objectif ${Math.round(cibleMarge * 1000) / 10} %`) + (periodeMarge ? `, ${periodeMarge}` : ''),
+        // Lot R2 : marge brute en euros et CA HT du même résultat officiel (même mois que le taux), valeurs déjà lues par NexusMargeOfficielle.
+        margeOff && margeOff.etat === 'ok' && margeOff.marge != null ? { valeur: margeOff.marge, unite: '€', texte: eurTxt(margeOff.marge), periode: periodeMarge || null, donneesLe: finPeriodeMargePlus || null, caHt: margeOff.ca != null ? margeOff.ca : null, caHtTexte: margeOff.ca != null ? eurTxt(margeOff.ca) : null } : null),
       maitrise: nbEcarts == null && !nbConf ? lectureMait('non_mesuree') : lectureMait('mesuree', anomaliesTxt ? [{ texte: anomaliesTxt, nombre: nbConf, euros: null }] : [], detectesTxt ? [detectesTxt] : []),
       // Lecture 2 (évolution sur périodes comparables) : aucun moteur existant ne la fournit ici : « non mesurée », rien d'inventé.
       // Lecture 4 (potentiel) : une seule voix, le gain estimé de Marge+ (écarts à la médiane du groupe), étiqueté « estimé » avec son moteur et sa date ;
@@ -451,6 +488,11 @@
   // posés par le chargeur, jamais recalculés ici (Article 11), même
   // structure que `carburants.fraicheur` dans construireSecteurCarburants
   // ci-dessus. Absent -> mode `'jour'` par défaut, non-régression totale.
+  // Résultat commercial FDJ : CA grattage des 7 derniers jours, valeur déjà calculée par le résumé FDJ (celle du détail « CA FDJ : x € sur 7 jours »).
+  function totalFdj(resume, fraicheur) {
+    if (!resume || resume.caGrattage == null) return null;
+    return { valeur: resume.caGrattage, unite: '€', nature: 'CA grattage', texte: eurTxt(resume.caGrattage), periode: '7 jours', donneesLe: (fraicheur && fraicheur.dateReference) || null };
+  }
   function construireSecteurFdj(entree, resume) {
     if (!resume || !resume.nbQuartsControles) return secteurVide(entree, "Pas encore assez de quarts FDJ contrôlés sur 7 jours.");
     const fraicheur = resume.fraicheur || { mode: 'jour' };
@@ -461,7 +503,12 @@
         detail: `Dernier jour FDJ clôturé fiable trop ancien (${dateTxt}, ${fraicheur.joursEcoules} jour${fraicheur.joursEcoules > 1 ? 's' : ''}) pour être présenté comme un état courant — NEXUS attend une nouvelle clôture avant de recalculer la Maîtrise.`,
         moteurs: ['fdj', 'coach'], changement: null, force: null, frein: null, risques: [], coherence: null,
         activite: null, maitrise: null, couverture: 'perimee', fraicheur, enCours: resume.enCours || null,
-        lecture: { ...lectureVide(), donnees: { date: fraicheur.dateReference || null } },
+        // Lot R2 : même règle que Carburants (contrôle à actualiser distinct du résultat commercial ; statut et Indice inchangés).
+        lecture: {
+          performance: resume.evolutionCa != null ? lecturePerf('mesuree', pctTxt(resume.evolutionCa) + ' de chiffre d\'affaires sur 7 jours', null, null, totalFdj(resume, fraicheur)) : lecturePerf('non_mesuree', null, null, null, totalFdj(resume, fraicheur)),
+          maitrise: lectureMait('non_mesuree', [], [], `Contrôle à actualiser (dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'})`),
+          donnees: { date: fraicheur.dateReference || null },
+        },
       };
     }
     const { caGrattage, evolutionCa, jeuMoteur, nbEcarts } = resume;
@@ -495,7 +542,7 @@
       couverture: evolutionCa != null ? 'complete' : 'partielle',
       fraicheur, enCours: fraicheur.mode !== 'jour' ? (resume.enCours || null) : null,
       lecture: {
-        performance: evolutionCa != null ? lecturePerf('mesuree', pctTxt(evolutionCa) + ' de chiffre d\'affaires sur 7 jours') : lecturePerf('non_mesuree'),
+        performance: evolutionCa != null ? lecturePerf('mesuree', pctTxt(evolutionCa) + ' de chiffre d\'affaires sur 7 jours', null, null, totalFdj(resume, fraicheur)) : lecturePerf('non_mesuree', null, null, null, totalFdj(resume, fraicheur)),
         maitrise: nbEcarts == null ? lectureMait('non_mesuree')
           : lectureMait('mesuree', nbEcarts > 0 ? [{ texte: `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de caisse FDJ non nul${nbEcarts > 1 ? 's' : ''}`, nombre: nbEcarts, euros: null }] : []),
         donnees: { date: fraicheur.dateReference || null, jourValide: true },

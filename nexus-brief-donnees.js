@@ -212,7 +212,15 @@
     });
     const effetPrixResume = M.resumerEffetPrixCarburants(effetsParCarburant);
 
-    return { controle, volumeSemaine: mix ? mix.total : null, evolution, produitMoteur, effetPrixResume };
+    // Lot R2 : faits déjà calculés ci-dessus, exposés sans calcul nouveau pour dire sur quoi reposent les litres (fenêtre, quarts captés, comparaison complète ou non).
+    const clesDe = v => M.CLES_CARBURANT.filter(c => v && v[c] != null).join(',');
+    const datesLitrage = (actuel.lignes || []).filter(l => l.litrage_gazole != null || l.litrage_sp95 != null || l.litrage_gnr != null).map(l => l.date).filter(Boolean).sort();
+    const ventesFenetre = {
+      debut: debutActuelle, fin: finActuelle, nbQuartsLitrage: actuel.nbQuartsAvecLitrage,
+      dernierLitrageLe: datesLitrage.length ? String(datesLitrage[datesLitrage.length - 1]).slice(0, 10) : null,
+      comparaisonPartielle: !!(mix && mixRef && clesDe(actuel.ventes) !== clesDe(reference.ventes)),
+    };
+    return { controle, volumeSemaine: mix ? mix.total : null, evolution, produitMoteur, effetPrixResume, ventesFenetre };
   }
 
   // ============================================================

@@ -82,6 +82,9 @@
         : null,
       // Lot A : date réelle de la donnée Commerce = fin de la dernière période comparée (jamais le jour de la station).
       dateFinPaire: paire ? paire.actuelle.fin : null,
+      // Lot R2 : valeur déjà calculée ci-dessus (somme sur laquelle repose l'évolution) et période de la paire actuelle, exposées sans calcul nouveau.
+      caPaireActuelleTotal,
+      paireActuelle: paire ? { debut: paire.actuelle.debut, fin: paire.actuelle.fin } : null,
       periodeEnCours: paire
         ? (periodeAffichage.debut !== paire.actuelle.debut || periodeAffichage.fin !== paire.actuelle.fin)
         : periodesTriees.length > 0,
