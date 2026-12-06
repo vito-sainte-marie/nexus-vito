@@ -7,7 +7,7 @@ const vm = require('vm');
 const { execFileSync } = require('child_process');
 let echecs = 0, ok = 0;
 const t = (nom, fn) => { try { fn(); ok++; console.log('  ok   ' + nom); } catch (e) { echecs++; process.exitCode = 1; console.log('  FAIL ' + nom + '\n       ' + e.message); } };
-const MOTEURS = ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js'];
+const MOTEURS = ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js', 'nexus-lectures-brief.js'];
 const monter = lire => { const g = { console }; g.window = g; g.globalThis = g; vm.createContext(g); MOTEURS.forEach(f => vm.runInContext(lire(f), g, { filename: f })); return g; };
 const disque = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const prod = f => execFileSync('git', ['show', 'origin/production:' + f], { cwd: __dirname, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -77,5 +77,32 @@ t('Z2 : aucune formule ni lecture réseau ajoutée côté page (les totaux vienn
   const rz = page.slice(page.indexOf('function renderZ2'), page.indexOf('function renderZ2') + 9000);
   assert.ok(!/\.from\(|\.rpc\(|fetch\(/.test(rz), 'renderZ2 lit le réseau');
   assert.ok(!/reduce\(|\* *100/.test(rz), 'renderZ2 calcule');
+});
+
+t('R2-c : une seule date par secteur ; Marge = fin des données lues si la couverture du mois est incomplète, fin du mois sinon', () => {
+  const d = base(); d.finPeriodeMargePlus = '2026-11-15'; d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: true, joursCouverts: 14, joursDuMois: 30 };
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-15', 'couverture incomplète : fin de la période lue');
+  d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: false, joursCouverts: 30 };
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-30', 'couverture complète : fin du mois');
+  d.facteurs.margeOfficielle = { ...off, couvertureIncomplete: true, joursCouverts: 14 }; delete d.finPeriodeMargePlus;
+  assert.strictEqual(par(construire(d), 'marge').lecture.donnees.date, '2026-11-30', 'sans fin de période connue : repli sur la fin du mois, jamais une date inventée');
+});
+t('R2-c : « Données au » = date du chiffre affiché ; Carburants périmé : carte = dernier litrage, badge = date du contrôle, Fiabilité nomme les deux', () => {
+  const page = disque('NEXUS-Brief-v1.html'), i = page.indexOf('function renderZ2'), rz = page.slice(i, i + 9000);
+  assert.ok(/const date = jj\(lec && lec\.donnees && \(lec\.donnees\.dateVentes \|\| lec\.donnees\.date\)\);/.test(rz), 'la carte lit une autre date que celle du chiffre');
+  assert.ok(/\.map\(x => x\.lecture && x\.lecture\.donnees && \(x\.lecture\.donnees\.dateVentes \|\| x\.lecture\.donnees\.date\)\)/.test(page) && /dates\[dates\.length - 1\]/.test(page), 'en-tête : maximum des dates des résultats');
+  const d = base(); d.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
+  const s = construire(d), c = par(s, 'carburants');
+  assert.strictEqual(c.lecture.donnees.dateVentes, '2026-12-03', 'carte : dernier litrage'); assert.strictEqual(c.lecture.donnees.date, '2026-11-25', 'contrôle inchangé');
+  assert.ok(/au 25\/11/.test(c.lecture.maitrise.libelle), 'badge : date du contrôle');
+  const L = g.NexusLecturesBrief.construire(s);
+  assert.ok(/carburants : ventes au 03\/12, contrôle au 25\/11/.test(L.fiabilite.resume), L.fiabilite.resume);
+  const frais = construire(base()); assert.strictEqual(par(frais, 'carburants').lecture.donnees.dateVentes, '2026-12-03');
+});
+t('R2-c : la date des ventes ne touche ni le statut, ni la confiance, ni la Maîtrise (identiques à origin/production)', () => {
+  let avant; try { avant = monter(prod); } catch (e) { return; }
+  const d = base(); d.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
+  const a = avant.NexusSecteursMoteur.construireSecteurs(ENTREES, cl(d)), n = construire(d);
+  ['statut', 'confiance', 'maitrise', 'valeur', 'couverture'].forEach(k => assert.deepStrictEqual(par(n, 'carburants')[k], par(a, 'carburants')[k], k));
 });
 console.log(`\n${ok} réussies, ${echecs} en échec`);
