@@ -6,7 +6,7 @@ let n = 0; const t = (nom, f) => { f(); n++; console.log('OK  ' + nom); };
 
 t('squelette de structure présent, masqué aux lecteurs d\'écran', () => {
   assert.ok(/class="desktop-grid ch-squelette" aria-hidden="true"/.test(P));
-  assert.strictEqual((P.match(/class="z2-carte ch-z2"/g) || []).length, 4, 'quatre cartes Z2 fantômes');
+  assert.strictEqual((P.match(/<article class="z2-carte"><div class="z2-carte-tete"><span class="nsk"/g) || []).length, 4, 'quatre cartes Z2 fantômes');
   ['Performance de la station', 'Brief du jour', 'Vos secteurs', 'Décisions de direction', 'Impact des décisions affichées'].forEach(s => assert.ok(P.includes(s), s));
 });
 t('ancien écran d\'attente, liste de contrôle et délais fixes supprimés', () => {
