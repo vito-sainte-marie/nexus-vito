@@ -115,12 +115,13 @@
      pour Brief seulement ; les autres pages gardent 600 ms, 600 ms et 2 200 ms jusqu'à leur propre lot. */
   :root{--m-d-reveal:300ms; --m-d-count:450ms; --m-d-sweep:1800ms;}
   .ch-squelette .z2{margin-top:22px;}
-  .ch-z2{min-height:224px;}
-  .ch-z2-valeur{width:62%; height:30px;}
   .ch-lectures{display:grid; gap:10px;}
   .ch-bloc{display:block; width:100%; height:64px;}
   .ch-moyen{display:block; width:100%; height:120px; margin:0 0 4px;}
   .ch-grand{display:block; width:100%; height:200px; margin:0 0 4px;}
+  /* Lot R2-g : intertitres de rubrique de la maquette ; Brief n'utilise plus les deux colonnes de la vue bureau. */
+  .rubrique{display:flex; align-items:center; justify-content:space-between; font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--text-mid); margin:26px 20px 10px;}
+  .rubrique em{font-style:normal; border-radius:999px; padding:1px 8px; background:color-mix(in srgb, var(--cyan) 14%, transparent); color:var(--cyan); letter-spacing:.06em;}
   .ch-ligne{position:relative; z-index:2; height:2px; margin:-2px 28px 0; border-radius:2px; overflow:hidden; background:transparent; pointer-events:none;}
   .ch-ligne::after{content:""; position:absolute; top:0; bottom:0; left:0; width:34%; background:var(--cyan); opacity:0; transform:translateX(-100%);}
   body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne{background:color-mix(in srgb, var(--cyan) 18%, transparent);}
@@ -399,21 +400,23 @@
   <div class="divider"></div>
   <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
    <div class="nsk-body">
-    <div class="desktop-grid ch-squelette" aria-hidden="true">
+    <div class="ch-squelette" aria-hidden="true">
       <section class="z2">
         <div class="z2-tete"><div><h2 class="z2-titre">Performance de la station</h2><p class="z2-sous">Chaque indicateur affiche sa propre période : elles ne sont pas toutes identiques.</p></div></div>
         <div class="z2-grille">
-          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:84px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
-          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:72px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
-          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:110px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
-          <article class="z2-carte ch-z2"><div class="z2-carte-tete"><span class="nsk" data-k="txt" style="width:56px;height:16px"></span><span class="nsk" data-k="txt" style="width:96px;height:22px"></span></div><div class="nsk ch-z2-valeur" data-k="num"></div><div class="nsk" data-k="txt" style="width:88%;height:14px"></div><div class="nsk" data-k="txt" style="width:62%;height:12px"></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:96px;height:14px"></span></div></article>
+          <article class="z2-carte"><div class="z2-nom"><span class="nsk" data-k="ico" style="width:18px;height:18px"></span><span class="nsk" data-k="txt" style="width:84px">&nbsp;</span></div><div class="z2-valeur"><span class="nsk" data-k="num" style="display:block;width:62%;height:1.05em"></span></div><div class="z2-lib"><span class="nsk" data-k="txt" style="width:88%">&nbsp;</span></div><div class="z2-periode"><span class="nsk" data-k="txt" style="width:62%">&nbsp;</span></div><div class="z2-maitrise"><span class="nsk" data-k="txt" style="width:56px;height:10px"></span><span class="nsk" data-k="txt" style="width:70%;height:24px"></span></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:50%">&nbsp;</span><span class="nsk" data-k="txt" style="width:44px">&nbsp;</span></div></article>
+          <article class="z2-carte"><div class="z2-nom"><span class="nsk" data-k="ico" style="width:18px;height:18px"></span><span class="nsk" data-k="txt" style="width:72px">&nbsp;</span></div><div class="z2-valeur"><span class="nsk" data-k="num" style="display:block;width:62%;height:1.05em"></span></div><div class="z2-lib"><span class="nsk" data-k="txt" style="width:88%">&nbsp;</span></div><div class="z2-periode"><span class="nsk" data-k="txt" style="width:62%">&nbsp;</span></div><div class="z2-maitrise"><span class="nsk" data-k="txt" style="width:56px;height:10px"></span><span class="nsk" data-k="txt" style="width:70%;height:24px"></span></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:50%">&nbsp;</span><span class="nsk" data-k="txt" style="width:44px">&nbsp;</span></div></article>
+          <article class="z2-carte"><div class="z2-nom"><span class="nsk" data-k="ico" style="width:18px;height:18px"></span><span class="nsk" data-k="txt" style="width:110px">&nbsp;</span></div><div class="z2-valeur"><span class="nsk" data-k="num" style="display:block;width:62%;height:1.05em"></span></div><div class="z2-lib"><span class="nsk" data-k="txt" style="width:88%">&nbsp;</span></div><div class="z2-periode"><span class="nsk" data-k="txt" style="width:62%">&nbsp;</span></div><div class="z2-maitrise"><span class="nsk" data-k="txt" style="width:56px;height:10px"></span><span class="nsk" data-k="txt" style="width:70%;height:24px"></span></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:50%">&nbsp;</span><span class="nsk" data-k="txt" style="width:44px">&nbsp;</span></div></article>
+          <article class="z2-carte"><div class="z2-nom"><span class="nsk" data-k="ico" style="width:18px;height:18px"></span><span class="nsk" data-k="txt" style="width:56px">&nbsp;</span></div><div class="z2-valeur"><span class="nsk" data-k="num" style="display:block;width:62%;height:1.05em"></span></div><div class="z2-lib"><span class="nsk" data-k="txt" style="width:88%">&nbsp;</span></div><div class="z2-periode"><span class="nsk" data-k="txt" style="width:62%">&nbsp;</span></div><div class="z2-maitrise"><span class="nsk" data-k="txt" style="width:56px;height:10px"></span><span class="nsk" data-k="txt" style="width:70%;height:24px"></span></div><div class="z2-pied"><span class="nsk" data-k="txt" style="width:50%">&nbsp;</span><span class="nsk" data-k="txt" style="width:44px">&nbsp;</span></div></article>
         </div>
       </section>
+    <div class="brief-flux">
       <div class="section"><div class="section-title"><span>Brief du jour</span></div>
         <div class="ch-lectures"><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div><div class="lecture-carte"><div class="nsk ch-bloc" data-k="block"></div></div></div></div>
       <div class="section"><div class="section-title"><span>Vos secteurs</span></div><div class="nsk ch-grand" data-k="block"></div></div>
       <div class="section"><div class="section-title"><span>Décisions de direction</span></div><div class="nsk ch-moyen" data-k="block"></div></div>
       <div class="section"><div class="section-title"><span>Impact des décisions affichées</span></div><div class="nsk ch-moyen" data-k="block"></div></div>
+    </div>
     </div>
    </div>
   </div>
@@ -1864,16 +1867,16 @@
       if (a.id === 'commerce') det.push('Panier moyen : non disponible');
       if (a.id === 'fdj') det.push('Tirage : non disponible (le moteur lit le grattage)');
       if (a.id === 'marge' && total && total.caHtTexte) det.push(`CA HT de référence : ${total.caHtTexte}`);
+      // Lot R2-g : six zones, alignées d'une carte à l'autre par subgrid (titre, valeur, évolution, période, maîtrise, pied). Mêmes valeurs, libellés, badges et dates qu'avant.
+      const precision = lec && lec.maitrise && (lec.maitrise.precision || (lec.maitrise.aConfirmer && lec.maitrise.aConfirmer.length && !(lec.maitrise.anomalies && lec.maitrise.anomalies.length))) ? (lec.maitrise.precision || lec.maitrise.aConfirmer.join(' ; ')) : '';
       return `<article class="z2-carte" data-indicateur="${ind.id}" aria-label="${E(ind.nom)}">
-        <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span data-z2="maitrise">${badgeMaitrise(a)}</span></div>
-        ${lec && lec.maitrise && (lec.maitrise.precision || (lec.maitrise.aConfirmer && lec.maitrise.aConfirmer.length && !(lec.maitrise.anomalies && lec.maitrise.anomalies.length))) ? `<div class="z2-precision" data-z2="controle">${E(lec.maitrise.precision || lec.maitrise.aConfirmer.join(' ; '))}</div>` : ''}
+        <div class="z2-nom"><span class="z2-ico">${iconeSecteur({ id: ind.id }, 18)}</span><span>${E(ind.nom)}</span></div>
         ${valeur ? `<div class="z2-valeur" data-z2="resultat">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide" data-z2="resultat">non mesuré</div>'}
-        ${valeur && total && total.nature ? `<div class="z2-nature" data-z2="nature">${E(total.nature)}</div>` : ''}
-        <div class="z2-lib" data-z2="evolution">${E(ligne2)}</div>
-        <div class="z2-periode" data-z2="periode">${E(periode)}</div>
-        ${petit.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}
-        <div class="z2-pied"><span data-z2="donnees">${date ? 'Données au ' + date : ''}</span></div>
-        <details class="z2-det"><summary>Détails</summary>${det.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}<a href="${E(a.cible)}">Ouvrir la page du secteur<span class="visually-hidden"> : ${E(ind.nom)}</span></a></details>
+        <div class="z2-lib" data-z2="evolution">${E(ligne2)}${valeur && total && total.nature ? `<div class="z2-nature" data-z2="nature">${E(total.nature)}</div>` : ''}</div>
+        <div class="z2-periode" data-z2="periode">${E(periode)}${petit.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}</div>
+        <div class="z2-maitrise"><span class="z2-maitrise-lib">MAÎTRISE</span><span data-z2="maitrise">${badgeMaitrise(a)}</span>${precision ? `<div class="z2-precision" data-z2="controle">${E(precision)}</div>` : ''}</div>
+        <div class="z2-pied"><span data-z2="donnees">${date ? 'Données au ' + date : ''}</span>
+          <details class="z2-det"><summary>Détails</summary>${det.map(t => `<div class="z2-petit">${E(t)}</div>`).join('')}<a href="${E(a.cible)}">Ouvrir la page du secteur<span class="visually-hidden"> : ${E(ind.nom)}</span></a></details></div>
       </article>`;
     }).join('');
     if (!cartes) return '';
@@ -1899,7 +1902,7 @@
       const texte = statut === 'metier_non_outille'
         ? `Ce site est configuré pour le métier « ${typeCommerce} », mais NEXUS ne dispose pas encore des moteurs de calcul pour ce métier — seule la station-service est pleinement outillée aujourd'hui.`
         : "NEXUS n'a pas encore pu déterminer le secteur d'activité de ce site (type de commerce non configuré).";
-      root.innerHTML = `<div class="desktop-grid">
+      root.innerHTML = `<div class="brief-flux">
         <div style="padding:40px 20px; text-align:center;">
           <div style="margin-bottom:14px;" data-brief-config-incomplete="badge">${NexusBadgeEtat.gravite('a-verifier')}</div>
           <div style="font-size:15px; font-weight:600; margin-bottom:10px;">Configuration métier incomplète</div>
@@ -1915,23 +1918,28 @@
     // C Ce qui a changé → D Forces → E Ce qui freine → F Lecture du
     // directeur d'exploitation → G Décisions de direction → vigilance →
     // impact → détail Carburants → export PDF.
-    root.innerHTML = `<div class="desktop-grid">
-      ${renderAlerteConnexion()}
-      ${renderSondeAlertes()}
-      ${renderZ2(BRIEF)}
+    // Lot R2-g (maquette validée par le gérant, 06/12 ; fiche validée par Guardian 7465998705) : plus aucune colonne en vue bureau pour Brief, toutes les sections
+    // s'enchaînent en pleine largeur sous les alertes, avec un intertitre de rubrique par groupe. Déplacement de blocs : aucune fusion (R3).
+    const rubrique = (titre, badge) => `<div class="rubrique" role="presentation">${titre}${badge ? ` <em>${badge}</em>` : ''}</div>`;
+    root.innerHTML = `${renderAlerteConnexion()}${renderSondeAlertes()}${renderZ2(BRIEF)}<div class="brief-flux">
+      ${rubrique('LECTURE NEXUS ET FAITS', 'DÉRIVÉ')}
       ${renderHeroEtSynthese(BRIEF)}
-      ${renderBoussole(BRIEF)}
-      ${renderEvolution()}
-      ${renderObjectifsPotentiel()}
       ${renderCeQuiAChange(BRIEF)}
       ${renderForces(BRIEF)}
-      ${renderFreins(BRIEF)}
       ${renderLectureDirecteur(BRIEF)}
+      ${rubrique('ÉVOLUTION COMMERCIALE', 'RÉEL')}
+      ${renderEvolution()}
+      ${rubrique('OBJECTIFS ET POTENTIEL')}
+      ${renderObjectifsPotentiel()}
+      ${rubrique('MAÎTRISE ET VIGILANCE', 'RÉEL')}
+      ${renderBoussole(BRIEF)}
+      ${renderFreins(BRIEF)}
       ${renderDecisions(BRIEF)}
       ${renderWatchlist(BRIEF)}
       ${renderRisques(BRIEF)}
       ${renderImpact(BRIEF)}
       ${renderCarburants(BRIEF)}
+      ${rubrique('RAPPORT')}
       ${renderRapportBrief()}
     </div>`;
     // Pied de page dynamique (registre de moteurs, 13/08/2026) : plus de

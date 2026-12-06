@@ -54,26 +54,34 @@
 @media (prefers-reduced-motion: reduce){.squelette{animation:none;}}
 
 /* ---------- Zone 2 : performance de la station ---------- */
-.z2{margin:22px 20px 6px;}
+.z2{margin:22px 20px 6px; container-type:inline-size; container-name:z2;}
 .z2-tete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
 .z2-titre{font-family:var(--sans); font-weight:700; font-size:19px; margin:0;}
 .z2-sous{font-size:12.5px; color:var(--text-mid); margin:2px 0 0;}
-.z2-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;}
-@media (min-width:860px){.z2-grille{grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;}}
-.z2-carte{display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px 14px 10px; border:1px solid var(--hairline); border-radius:12px; background:var(--panel);}
-.z2-carte-tete{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; font-size:13px; font-weight:600; color:var(--text-mid);}
-.z2-valeur{font-family:var(--mono); font-weight:600; font-size:26px; letter-spacing:-.02em; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.z2-valeur.z2-vide{font-size:15px; font-weight:500; color:var(--text-mid); white-space:normal;}
-.z2-lib{font-size:12.5px; color:var(--text-mid);}
-.z2-periode{font-family:var(--mono); font-size:11.5px; color:var(--text-mid);}
-.z2-pied{margin-top:auto; padding-top:8px; border-top:1px solid var(--hairline); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 6px; font-size:12px;}
-.z2-pied a{font-weight:600; color:var(--cyan); text-decoration:none; min-height:32px; display:inline-flex; align-items:center;}
-.z2-pied span{color:var(--text-mid);}
-@media (min-width:860px){.z2-valeur{font-size:30px;}}
-
-.z2-nature,.z2-precision,.z2-petit{font-size:11.5px; color:var(--text-mid); line-height:1.4;}
-.z2-det{font-size:12px; border-top:1px solid var(--hairline); padding-top:4px;}
-.z2-det summary{cursor:pointer; min-height:32px; display:flex; align-items:center; color:var(--cyan); font-weight:600;}
+/* Lot R2-g (maquette du gérant, 06/12) : la section Performance est pleine largeur et c'est elle, seule, qui est le conteneur.
+   Seuils = n cartes × largeur minimale d'une carte + gouttières : 4 × 212 + 3 × 14 = 890 ; 2 × 158 + 10 = 326 ; jamais 3 cartes.
+   Une carte ne peut pas être elle-même un conteneur (container-type coupe le subgrid) : la taille du chiffre se déduit de la section (--lc). */
+.z2-grille{--cols:1; --gap:10px; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); column-gap:var(--gap); row-gap:var(--gap);}
+@container z2 (min-width:326px){.z2-grille{--cols:2;}}
+@container z2 (min-width:890px){.z2-grille{--cols:4; --gap:14px;}}
+/* Chaque carte occupe six rangées de la grille parente (subgrid) : nom, valeur, évolution, période, maîtrise, pied.
+   Les zones homologues d'une rangée de cartes partagent la même hauteur : les chiffres sont sur la même ligne. */
+.z2-carte{display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:0; min-width:0; padding:14px 16px 0; border:1px solid var(--hairline); border-radius:12px; background:var(--panel);
+  --lc:calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));}
+.z2-nom{display:flex; align-items:center; gap:8px; min-width:0; padding-bottom:8px; font-size:13.5px; font-weight:600; color:var(--text-mid);}
+.z2-ico{display:inline-flex; flex:none; color:var(--cyan);}
+.z2-valeur{align-self:end; font-family:var(--mono); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.05; white-space:nowrap; padding-bottom:6px;
+  font-size:clamp(19px, calc(var(--lc) * .112), 30px);}
+.z2-valeur.z2-vide{font-family:var(--sans); font-size:16px; font-weight:500; color:var(--text-mid); letter-spacing:0; white-space:normal;}
+.z2-lib{font-size:12.5px; line-height:1.35; color:var(--text-mid); padding-bottom:6px; overflow-wrap:anywhere;}
+.z2-periode{font-family:var(--mono); font-size:11.5px; line-height:1.4; color:var(--text-mid); padding-bottom:10px; overflow-wrap:anywhere;}
+.z2-maitrise{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; padding:10px 0; border-top:1px dashed var(--hairline);}
+.z2-maitrise-lib{font-family:var(--mono); font-size:10px; letter-spacing:.12em; color:var(--text-mid);}
+.z2-maitrise .nbe-badge{max-width:100%; min-width:0; height:auto; min-height:24px; white-space:normal; line-height:1.3; overflow-wrap:anywhere; padding-top:3px; padding-bottom:3px;}
+.z2-pied{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:2px 8px; border-top:1px solid var(--hairline); padding:8px 0 10px; font-size:12px;}
+.z2-pied > span{color:var(--text-mid);}
+.z2-nature,.z2-precision,.z2-petit{font-size:11.5px; color:var(--text-mid); line-height:1.4; overflow-wrap:anywhere;}
+.z2-det{font-size:12px;}
+.z2-det summary{cursor:pointer; min-height:28px; display:flex; align-items:center; color:var(--cyan); font-weight:600;}
 .z2-det a{display:inline-flex; align-items:center; min-height:32px; color:var(--cyan); font-weight:600; text-decoration:none;}
-.z2-carte-tete > span:first-child{min-width:0;}
-.z2-carte-tete .nbe-badge{max-width:100%; height:auto; min-height:24px; white-space:normal; line-height:1.25; padding-top:3px; padding-bottom:3px;}
+@container z2 (max-width:520px){.z2-carte{padding-inline:12px;} .z2-nom{font-size:12.5px;} .z2-lib{font-size:12px;} .z2-periode{font-size:11px;}}

@@ -5,8 +5,8 @@ const P = lire('NEXUS-Brief-v1.html');
 let n = 0; const t = (nom, f) => { f(); n++; console.log('OK  ' + nom); };
 
 t('squelette de structure présent, masqué aux lecteurs d\'écran', () => {
-  assert.ok(/class="desktop-grid ch-squelette" aria-hidden="true"/.test(P));
-  assert.strictEqual((P.match(/class="z2-carte ch-z2"/g) || []).length, 4, 'quatre cartes Z2 fantômes');
+  assert.ok(/class="ch-squelette" aria-hidden="true"/.test(P));
+  assert.strictEqual((P.match(/<article class="z2-carte"><div class="z2-nom">/g) || []).length, 4, 'quatre cartes Z2 fantômes');
   ['Performance de la station', 'Brief du jour', 'Vos secteurs', 'Décisions de direction', 'Impact des décisions affichées'].forEach(s => assert.ok(P.includes(s), s));
 });
 t('ancien écran d\'attente, liste de contrôle et délais fixes supprimés', () => {
@@ -31,19 +31,19 @@ t('les trois ressources partagées portent la même version (le build peut réé
   assert.ok(v[0] === v[1] && v[1] === v[2], 'estampilles différentes : ' + v.join(' / '));
 });
 t('rien de chiffré dans le squelette : aucun zéro avant les données', () => {
-  const sq = P.slice(P.indexOf('class="desktop-grid ch-squelette"'), P.indexOf('<script', P.indexOf('class="desktop-grid ch-squelette"')));
+  const sq = P.slice(P.indexOf('class="ch-squelette"'), P.indexOf('<script', P.indexOf('class="ch-squelette"')));
   const texte = sq.replace(/<[^>]*>/g, ' ');
   assert.ok(!/[0-9]/.test(texte), 'chiffre dans le squelette : ' + texte.match(/\S*[0-9]\S*/));
 });
 t('ordre des sections du squelette = ordre de la page réelle', () => {
-  const sq = P.slice(P.indexOf('class="desktop-grid ch-squelette"'));
+  const sq = P.slice(P.indexOf('class="ch-squelette"'));
   const ordre = ['Performance de la station', 'Brief du jour', 'Vos secteurs', 'Décisions de direction', 'Impact des décisions affichées'].map(x => sq.indexOf(x));
   assert.ok(ordre.every((x, i) => x >= 0 && (i === 0 || x > ordre[i - 1])), ordre.join(','));
 });
 t('accessibilité : région annoncée par le composant, squelette masqué', () => {
   const S = lire('nexus-skeleton.js');
   assert.ok(/aria-busy/.test(S) && /annoncer/.test(S), 'annonce et aria-busy portés par le composant');
-  assert.ok(/class="desktop-grid ch-squelette" aria-hidden="true"/.test(P));
+  assert.ok(/class="ch-squelette" aria-hidden="true"/.test(P));
 });
 t('Produits ne bouge pas : mêmes durées et même plancher qu\'avant', () => {
   const PR = lire('NEXUS-Produits-v1.html'), S = lire('nexus-skeleton.js'), R = lire('nexus-reveal.js');
