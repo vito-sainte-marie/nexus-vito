@@ -1594,16 +1594,17 @@
   function renderImpact(brief) {
     const fmtEur = x => Math.round(x).toLocaleString('fr-FR') + ' €';
     const natures = brief.impact.natures || [];
+    const etiquette = q => q === 'reel' ? ' <span class="badge badge-real">réel</span>' : q === 'estime' ? ' <span class="badge badge-estime">estimé</span>' : '';
     const lignes = natures.length
-      ? natures.map(n => `<div class="impact-meta-row" data-nature="${n.cle}"><span class="impact-meta-label">${n.libelle}${n.nb > 1 ? ` (${n.nb} décisions)` : ''}</span><span class="impact-meta-val">${fmtEur(n.total)}</span></div>`).join('')
+      ? natures.map(n => `<div class="impact-meta-row" data-nature="${n.cle}"><span class="impact-meta-label">${n.libelle}${n.nb > 1 ? ` (${n.nb} décisions)` : ''}${etiquette(n.qualif)}</span><span class="impact-meta-val">${fmtEur(n.total)}</span></div>`).join('')
       : `<div class="section-note" style="margin-top:0;" data-nature="aucune">${NexusImpactNatures.MESSAGE_VIDE}</div>`;
     return `
       <div class="section">
-        <div class="section-title">Impact des décisions affichées <span class="badge badge-estime">estimé</span></div>
+        <div class="section-title">Impact des décisions affichées</div>
         <div id="impactNatures">${lignes}</div>
         <div class="impact-meta-row" style="margin-top:12px;"><span class="impact-meta-label">Délai recommandé</span><span class="impact-meta-val">${brief.impact.delai}</span></div>
         <div class="impact-meta-row"><span class="impact-meta-label">Fiabilité de la synthèse</span><span class="impact-meta-val">${brief.impact.confianceGlobale}</span></div>
-        <div class="section-note">Chaque ligne est une nature de montant distincte : elles ne s'additionnent pas. Ce sont des estimations issues des décisions affichées ci-dessus, jamais une garantie.</div>
+        ${natures.length ? `<div class="section-note">Chaque ligne est une nature de montant distincte : elles ne s'additionnent pas.</div>` : ''}
       </div>`;
   }
 
@@ -1731,7 +1732,7 @@
     c.ligneCle('Maîtrise opérationnelle', brief.lectures.maitrise.resume);
     c.ligneCle('Fiabilité des données', brief.lectures.fiabilite.resume);
     // R2-b : une ligne par nature de montant, jamais de total entre natures différentes.
-    if (brief.impact.natures && brief.impact.natures.length) brief.impact.natures.forEach(n => c.ligneCle(n.libelle, `${Math.round(n.total).toLocaleString('fr-FR')} €`));
+    if (brief.impact.natures && brief.impact.natures.length) brief.impact.natures.forEach(n => c.ligneCle(n.libelle + (n.qualif === 'reel' ? ' (réel)' : n.qualif === 'estime' ? ' (estimé)' : ''), `${Math.round(n.total).toLocaleString('fr-FR')} €`));
     else c.ligneCle('Impact chiffré des décisions', NexusImpactNatures.MESSAGE_VIDE);
     c.ligneCle('Fiabilité (moteurs actifs)', confianceCourte);
 

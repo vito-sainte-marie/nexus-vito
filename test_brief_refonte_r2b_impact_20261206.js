@@ -49,7 +49,7 @@ t('rendu de la page : une ligne par nature, aucun total, message du « 0 € »'
 });
 t('PDF : une ligne par nature, plus de « Gain potentiel » ni « Risque identifié »', () => {
   const page = lire('NEXUS-Brief-v1.html');
-  assert.ok(!/ligneCle\('Gain potentiel'|ligneCle\('Risque identifié'/.test(page)); assert.ok(/brief\.impact\.natures\.forEach\(n => c\.ligneCle\(n\.libelle/.test(page));
+  assert.ok(!/ligneCle\('Gain potentiel'|ligneCle\('Risque identifié'/.test(page)); assert.ok(/brief\.impact\.natures\.forEach\(n => c\.ligneCle\(n\.libelle \+ \(n\.qualif/.test(page));
 });
 t('aucune formule : gain, risque et le partage par état restent calculés comme avant', () => {
   const page = lire('NEXUS-Brief-v1.html');
@@ -58,5 +58,17 @@ t('aucune formule : gain, risque et le partage par état restent calculés comme
 });
 t('risque stock : mention « valorisé au prix de vente, avant comptage » dans le moteur des secteurs', () => {
   const s = lire('nexus-secteurs-moteur.js'); assert.ok((s.match(/valorisé au prix de vente, avant comptage/g) || []).length === 2);
+});
+t('qualification par ligne (RÉEL / ESTIMÉ), plus de badge global ni de phrase « estimations » fausse', () => {
+  const q = ds => N.ventiler(ds).map(l => l.qualif).join(',');
+  assert.strictEqual(q([d('produits', 'R4-RENFORT-A', 1), d('produits', 'R3-HAUSSE', 1), d('produits', 'R2-BAISSE', 1), d('caisse', 'R-CAISSE-ECART', 1), d('fdj', 'FDJ-ECART-CAISSE', 1)]), 'reel,reel,reel,reel,reel');
+  assert.strictEqual(q([d('marge', 'R5-MARGE-ECART', 1), d('stock', 'R-STOCK-RAYON', 1), d('scanner_tarifaire', 'S1-HAUSSE-PA', 1)]), 'estime,estime,estime');
+  assert.strictEqual(N.ventiler([d('x', 'y', 5)])[0].qualif, null, 'Autres : pas d\'étiquette');
+  const page = lire('NEXUS-Brief-v1.html'), i = page.indexOf('function renderImpact'), rend = page.slice(i, page.indexOf('// RAPPORT PDF', i));
+  assert.ok(!/badge-estime">estimé<\/span><\/div>\s*<div id="impactNatures"/.test(rend) && !/Ce sont des estimations/.test(rend), 'badge global ou phrase « estimations » encore là');
+  const f = vm.runInContext('(' + rend.replace(/\n\s*\/\/ -+\s*$/, '').replace(/^function renderImpact/, 'function') + ')', g);
+  const h = f({ impact: { natures: N.ventiler([d('produits', 'R4-RENFORT-A', 1000), d('marge', 'R5-MARGE-ECART', 400)]), delai: 'x', confianceGlobale: 'x' } });
+  assert.ok(/ca_a_securiser[^]*badge-real">réel/.test(h) && /marge_recuperable[^]*badge-estime">estimé/.test(h)); assert.ok(/elles ne s'additionnent pas/.test(h));
+  assert.ok(!/elles ne s'additionnent pas/.test(f({ impact: { natures: [], delai: 'x', confianceGlobale: 'x' } })), 'cas vide : la phrase de pied n\'a pas de sens');
 });
 console.log(`\n${ok} réussies, ${ko} en échec`);

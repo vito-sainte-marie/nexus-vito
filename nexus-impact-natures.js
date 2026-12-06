@@ -20,6 +20,11 @@
     caisse: { cle: 'ecarts_caisse', libelle: 'Écarts de caisse' },
     stock: { cle: 'risque_stock', libelle: 'Risque stock estimé, valorisé au prix de vente, avant comptage' },
   };
+  // Qualification de chaque nature (Guardian 7461121155) : RÉEL = montant constaté ; ESTIMÉ = hypothèse ou valorisation. Absente = pas d'étiquette.
+  const QUALIF = {
+    ca_a_securiser: 'reel', hausse_ca: 'reel', perte: 'reel', ecarts_caisse: 'reel', 'fdj_FDJ-ECART-CAISSE': 'reel',
+    marge_recuperable: 'estime', risque_stock: 'estime', hausse_pa: 'estime',
+  };
   function nature(d) {
     const m = d && d.moteur, r = d && d.ruleId;
     if (PAR_REGLE[m + '|' + r]) return PAR_REGLE[m + '|' + r];
@@ -34,7 +39,7 @@
       if (!(d && d.impact_eur > 0)) return;
       const n = nature(d);
       let l = lignes.find(x => x.cle === n.cle);
-      if (!l) { l = { cle: n.cle, libelle: n.libelle, total: 0, nb: 0 }; lignes.push(l); }
+      if (!l) { l = { cle: n.cle, libelle: n.libelle, qualif: QUALIF[n.cle] || null, total: 0, nb: 0 }; lignes.push(l); }
       l.total += d.impact_eur; l.nb++;
     });
     return lignes;
