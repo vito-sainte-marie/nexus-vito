@@ -71,7 +71,7 @@
 .z2-pied span{color:var(--text-mid);}
 @media (min-width:860px){.z2-valeur{font-size:30px;}}
 
-.z2-nature,.z2-petit{font-size:11.5px; color:var(--text-mid); line-height:1.4;}
+.z2-nature,.z2-precision,.z2-petit{font-size:11.5px; color:var(--text-mid); line-height:1.4;}
 .z2-det{font-size:12px; border-top:1px solid var(--hairline); padding-top:4px;}
 .z2-det summary{cursor:pointer; min-height:32px; display:flex; align-items:center; color:var(--cyan); font-weight:600;}
 .z2-det a{display:inline-flex; align-items:center; min-height:32px; color:var(--cyan); font-weight:600; text-decoration:none;}

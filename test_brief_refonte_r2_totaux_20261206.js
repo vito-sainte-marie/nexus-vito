@@ -63,7 +63,7 @@ t('Carburants et FDJ périmés : même résultat commercial que frais, contrôle
     const { donneesLe: _a, ...tp } = x.lecture.performance.total, { donneesLe: _b, ...tf } = par(frais, id).lecture.performance.total;
     assert.deepStrictEqual(tp, tf, id + ' : total (hors date de données, qui est celle du dernier contrôle)');
     assert.strictEqual(x.lecture.performance.texte, par(frais, id).lecture.performance.texte);
-    assert.ok(/^Contrôle à actualiser \(dernier contrôle fiable au 25\/11\)$/.test(x.lecture.maitrise.libelle), x.lecture.maitrise.libelle);
+    assert.strictEqual(x.lecture.maitrise.libelle, 'Contrôle à actualiser'); assert.strictEqual(x.lecture.maitrise.precision, 'Dernier contrôle fiable au 25/11');
   }
 });
 t('comparaison partielle et absence de volume : signalées, jamais inventées', () => {
@@ -94,7 +94,7 @@ t('R2-c : « Données au » = date du chiffre affiché ; Carburants périmé : c
   const d = base(); d.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
   const s = construire(d), c = par(s, 'carburants');
   assert.strictEqual(c.lecture.donnees.dateVentes, '2026-12-03', 'carte : dernier litrage'); assert.strictEqual(c.lecture.donnees.date, '2026-11-25', 'contrôle inchangé');
-  assert.ok(/au 25\/11/.test(c.lecture.maitrise.libelle), 'badge : date du contrôle');
+  assert.ok(/au 25\/11/.test(c.lecture.maitrise.precision), 'date du contrôle, en ligne de texte sous le badge');
   const L = g.NexusLecturesBrief.construire(s);
   assert.ok(/carburants : ventes au 03\/12, contrôle au 25\/11/.test(L.fiabilite.resume), L.fiabilite.resume);
   const frais = construire(base()); assert.strictEqual(par(frais, 'carburants').lecture.donnees.dateVentes, '2026-12-03');

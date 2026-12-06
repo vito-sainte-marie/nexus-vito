@@ -237,6 +237,10 @@
   .badge-derived{color:var(--cyan); background:rgba(var(--cyan-rgb),0.12);}
   .badge-estime{color:var(--gold); background:rgba(var(--gold-rgb),0.14);}
   .badge-absent{color:var(--text-dim); background:var(--panel-raised);}
+  /* R2-e : un badge ne dépasse jamais sa boîte ; il garde un libellé court et peut revenir à la ligne. */
+  .section-title{flex-wrap:wrap; gap:6px 10px;}
+  .section-title .titre-statut{text-transform:none; letter-spacing:normal; min-width:0; max-width:100%;}
+  #briefRoot .nbe-badge{max-width:100%; height:auto; min-height:24px; white-space:normal; line-height:1.25; padding-top:3px; padding-bottom:3px;}
   .section-note{font-size:11px; color:var(--text-dim); line-height:1.5; margin-top:10px;}
 
   /* BOUSSOLE NEXUS — radar 5 axes */
@@ -1676,6 +1680,7 @@
     return `
       <div class="section">
         <div class="section-title"><span class="titre-icone">${iconeSecteur({ id: 'carburants' }, 20)}</span> Carburants <span class="titre-statut">${axeCarb ? badgeMaitrise(axeCarb) : etatStatut(statutGlobal).badge}</span></div>
+        ${axeCarb && axeCarb.lecture && axeCarb.lecture.maitrise && axeCarb.lecture.maitrise.precision ? `<div class="force-detail" style="margin:0 0 8px;" data-carb="controle">${axeCarb.lecture.maitrise.precision}</div>` : ''}
         <div class="force-card" style="cursor:default;">
           <div class="force-detail">${ligneEcarts}</div>
           <div class="force-detail" style="margin-top:6px;">${ligneVolume}</div>
@@ -1862,7 +1867,7 @@
     if (m.anomalies && m.anomalies.length) return NexusBadgeEtat.gravite('critique', { libelle: m.anomalies.map(x => x.texte).join(' ; ') });
     const NEUTRES = { sans_objet: 'Maîtrise sans objet', non_mesuree: 'Maîtrise non mesurée' };
     if (NEUTRES[m.etat]) return NexusBadgeEtat.neutre(NEUTRES[m.etat]);
-    if (m.aConfirmer && m.aConfirmer.length) return NexusBadgeEtat.gravite('a-verifier', { libelle: 'À confirmer : ' + m.aConfirmer.join(', ') });
+    if (m.aConfirmer && m.aConfirmer.length) return NexusBadgeEtat.gravite('a-verifier', { libelle: 'À confirmer' });
     return NexusBadgeEtat.gravite('conforme', { libelle: 'Aucune anomalie confirmée' });
   }
   function renderZ2(brief) {
@@ -1902,6 +1907,7 @@
       if (a.id === 'marge' && total && total.caHtTexte) det.push(`CA HT de référence : ${total.caHtTexte}`);
       return `<article class="z2-carte" data-indicateur="${ind.id}" aria-label="${E(ind.nom)}">
         <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span data-z2="maitrise">${badgeMaitrise(a)}</span></div>
+        ${lec && lec.maitrise && (lec.maitrise.precision || (lec.maitrise.aConfirmer && lec.maitrise.aConfirmer.length && !(lec.maitrise.anomalies && lec.maitrise.anomalies.length))) ? `<div class="z2-precision" data-z2="controle">${E(lec.maitrise.precision || lec.maitrise.aConfirmer.join(' ; '))}</div>` : ''}
         ${valeur ? `<div class="z2-valeur" data-z2="resultat">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide" data-z2="resultat">non mesuré</div>'}
         ${valeur && total && total.nature ? `<div class="z2-nature" data-z2="nature">${E(total.nature)}</div>` : ''}
         <div class="z2-lib" data-z2="evolution">${E(ligne2)}</div>
