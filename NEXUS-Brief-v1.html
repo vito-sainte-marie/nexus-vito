@@ -365,7 +365,9 @@
   .impact-meta-row{display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--hairline); font-size:12.5px;}
   .impact-meta-row:last-child{border-bottom:none;}
   .impact-meta-label{color:var(--text-dim);}
-  .impact-meta-val{font-family:var(--mono); font-weight:600; white-space:nowrap; flex-shrink:0; margin-left:12px;}
+  .impact-meta-val{font-family:var(--mono); font-weight:600; text-align:right; min-width:0; overflow-wrap:anywhere; margin-left:12px;}
+  .impact-meta-label{min-width:0;}
+  .impact-meta-val.impact-montant{white-space:nowrap; flex-shrink:0; overflow-wrap:normal;}
 
   footer{padding:24px 20px 32px; text-align:center; font-family:var(--mono); font-size:10px; color:var(--text-dim); letter-spacing:0.03em;}
 
@@ -1596,7 +1598,7 @@
     const natures = brief.impact.natures || [];
     const etiquette = q => q === 'reel' ? ' <span class="badge badge-real">réel</span>' : q === 'estime' ? ' <span class="badge badge-estime">estimé</span>' : '';
     const lignes = natures.length
-      ? natures.map(n => `<div class="impact-meta-row" data-nature="${n.cle}"><span class="impact-meta-label">${n.libelle}${n.nb > 1 ? ` (${n.nb} décisions)` : ''}${etiquette(n.qualif)}</span><span class="impact-meta-val">${fmtEur(n.total)}</span></div>`).join('')
+      ? natures.map(n => `<div class="impact-meta-row" data-nature="${n.cle}"><span class="impact-meta-label">${n.libelle}${n.nb > 1 ? ` (${n.nb} décisions)` : ''}${etiquette(n.qualif)}</span><span class="impact-meta-val impact-montant">${fmtEur(n.total)}</span></div>`).join('')
       : `<div class="section-note" style="margin-top:0;" data-nature="aucune">${NexusImpactNatures.MESSAGE_VIDE}</div>`;
     return `
       <div class="section">
