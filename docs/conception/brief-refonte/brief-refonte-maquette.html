@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Brief direction, maquette</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F4F6F8; --panel:#FFFFFF; --raised:#EEF2F5; --line:#D5DCE3; --line-soft:#E6EBF0;
+  --text:#0F172A; --mid:#475569; --dim:#56657A;
+  --cyan:#0B7285; --cyan-soft:#E3F1F4; --on-cyan:#FFFFFF;
+  --green:#047857; --green-soft:#DDF5EA; --red:#B91C1C; --red-soft:#FDE6E6;
+  --amber:#B45309; --amber-soft:#FEF0D9; --grey:#64748B; --grey-soft:#EDF1F5;
+  --nuit:#0E1B2B; --nuit-2:#16283D; --nuit-text:#EAF1F7; --nuit-mid:#9FB2C5;
+  --fictif:#7C3AED; --fictif-soft:#EFE7FD;
+  --s-litres:#0B7285; --s-boutique:#8A6A00; --s-fdj:#047857; --s-marge:#B45309;
+  --ombre:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.14);
+  --f-titre:'Manrope','IBM Plex Sans',system-ui,sans-serif;
+  --f-texte:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B0F14; --panel:#141B22; --raised:#1A222C; --line:#2A3540; --line-soft:#1F2932;
+  --text:#EDF1F5; --mid:#A3AFBC; --dim:#7D8A98;
+  --cyan:#4FC3D9; --cyan-soft:#12323A; --on-cyan:#04141A;
+  --green:#34D399; --green-soft:#12301F; --red:#F0575A; --red-soft:#3A1D1F;
+  --amber:#F5A623; --amber-soft:#3A2E14; --grey:#8A96A5; --grey-soft:#1E2730;
+  --nuit:#0F1A26; --nuit-2:#152536; --nuit-text:#EDF1F5; --nuit-mid:#93A6B8;
+  --fictif:#B794F6; --fictif-soft:#2A2140;
+  --s-litres:#4FC3D9; --s-boutique:#D4AF37; --s-fdj:#34D399; --s-marge:#F5A623;
+  --ombre:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6);
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0B0F14; --panel:#141B22; --raised:#1A222C; --line:#2A3540; --line-soft:#1F2932;
+  --text:#EDF1F5; --mid:#A3AFBC; --dim:#7D8A98;
+  --cyan:#4FC3D9; --cyan-soft:#12323A; --on-cyan:#04141A;
+  --green:#34D399; --green-soft:#12301F; --red:#F0575A; --red-soft:#3A1D1F;
+  --amber:#F5A623; --amber-soft:#3A2E14; --grey:#8A96A5; --grey-soft:#1E2730;
+  --nuit:#0F1A26; --nuit-2:#152536; --nuit-text:#EDF1F5; --nuit-mid:#93A6B8;
+  --fictif:#B794F6; --fictif-soft:#2A2140;
+  --s-litres:#4FC3D9; --s-boutique:#D4AF37; --s-fdj:#34D399; --s-marge:#F5A623;
+  --ombre:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6);
+  color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--f-texte);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px;
+  -webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}
+a{color:var(--cyan)}
+.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+
+/* ---------- barre de maquette (hors produit) ---------- */
+.mq{max-width:1240px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--dim)}
+.mq-g{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mq b{font-family:var(--f-mono);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--fictif)}
+.mq button{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:6px 10px;cursor:pointer;min-height:32px}
+.mq button[aria-pressed="true"]{border-style:solid;border-color:var(--cyan);color:var(--cyan)}
+
+/* ---------- conteneur de page ---------- */
+.page{max-width:1240px;margin:0 auto;container-type:inline-size;container-name:page;transition:max-width .35s ease}
+.page.apercu-mobile{max-width:375px;border:1px solid var(--line);border-radius:28px;padding:10px;background:var(--bg);box-shadow:var(--ombre)}
+
+/* ---------- Zone 1 : en-tête de direction ---------- */
+.entete{position:relative;overflow:hidden;border-radius:18px;background:#0B1B33;
+  color:var(--nuit-text);padding:26px 24px 18px;isolation:isolate;min-height:236px;display:flex;flex-direction:column;justify-content:space-between}
+/* visuel d'entete Brief (decor, jamais une donnee) */
+.entete::before{content:"";position:absolute;inset:0;z-index:-2;
+  background:url("brief-entete-1600.webp") right 38% / cover no-repeat}
+/* voile de lisibilite : texte a gauche, bandeau des selecteurs en bas */
+.entete::after{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,rgba(7,18,38,.92) 0%,rgba(7,18,38,.78) 30%,rgba(7,18,38,.15) 62%,transparent 80%),
+             linear-gradient(0deg,rgba(7,18,38,.88) 0%,rgba(7,18,38,.45) 30%,transparent 55%)}
+.entete-orn{display:none}
+.entete-haut{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.surtitre{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;color:#7FD3E3;display:flex;align-items:center;gap:10px}
+.surtitre::after{content:"";width:28px;height:1px;background:currentColor;opacity:.7}
+.titre{font-family:var(--f-titre);font-weight:700;font-size:56px;text-shadow:0 2px 18px rgba(0,0,0,.35);line-height:1;letter-spacing:-.025em;margin:6px 0 6px}
+.signature{font-family:var(--f-titre);font-weight:500;font-size:15px;color:var(--nuit-mid);margin:0}
+.signature b{color:var(--nuit-text);font-weight:600}
+.entete-actions{display:flex;gap:8px;align-items:center}
+.btn-pdf{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:10px 14px;min-height:42px;cursor:pointer;
+  background:#4FC3D9;color:#04141A;font-family:var(--f-titre);font-weight:700;font-size:14px;
+  transition:transform .15s ease,box-shadow .15s ease}
+.btn-pdf:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(79,195,217,.7)}
+.btn-pdf svg{width:16px;height:16px}
+.btn-pdf .court{display:none}
+.entete-bas{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid rgba(159,178,197,.18)}
+.champ{display:flex;flex-direction:column;gap:3px;min-width:0}
+.champ label,.champ .lib{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--nuit-mid);font-family:var(--f-mono)}
+.champ select{background:rgba(255,255,255,.06);border:1px solid rgba(159,178,197,.28);color:var(--nuit-text);border-radius:8px;padding:7px 30px 7px 10px;min-height:38px;
+  appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,#9FB2C5 50%),linear-gradient(135deg,#9FB2C5 50%,transparent 50%);
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat;font-size:14px;max-width:100%}
+.champ select option{color:#0F172A;background:#fff}
+.champ .val{font-size:14px;color:var(--nuit-text)}
+.couverture{margin-left:auto;display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(159,178,197,.28);border-radius:999px;padding:6px 12px 6px 8px;
+  background:rgba(255,255,255,.05);color:var(--nuit-text);cursor:pointer;min-height:38px;font-size:13px}
+.couverture:hover{background:rgba(255,255,255,.1)}
+.anneau{width:22px;height:22px}
+
+/* ---------- sections ---------- */
+.zone{margin-top:26px}
+.zone-tete{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.zone-titre{font-family:var(--f-titre);font-weight:700;font-size:21px;letter-spacing:-.01em;margin:0}
+.zone-sous{font-size:13px;color:var(--dim);margin:2px 0 0}
+.nature{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.nature.reel{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
+.nature.derive{color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 40%,transparent)}
+.nature.estime{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,transparent)}
+.lien-zone{font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+.lien-zone:hover{text-decoration:underline}
+.btn-zone{display:none;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px;color:var(--cyan);cursor:pointer;min-height:36px}
+.compact [data-repliable] .btn-zone{display:inline-flex}
+.compact [data-repliable]:not(.ouverte) .zone-corps{display:none}
+.compact [data-repliable]:not(.ouverte) .zone-sous{display:none}
+.surface{background:var(--panel);border:1px solid var(--line-soft);border-radius:12px;box-shadow:var(--ombre)}
+
+/* ---------- Zone 2 : indicateurs ---------- */
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container page (min-width:860px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+.kpi{padding:14px 14px 10px;display:flex;flex-direction:column;gap:6px;min-width:0;position:relative}
+.kpi-tete{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--mid)}
+.pastille{width:8px;height:8px;border-radius:50%;flex:none}
+.kpi-val{font-family:var(--f-mono);font-weight:600;font-size:26px;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container page (min-width:860px){.kpi-val{font-size:32px}}
+.kpi-lib{font-size:12.5px;color:var(--dim);margin-top:-2px}
+.evol{display:inline-flex;align-items:center;gap:4px;font-family:var(--f-mono);font-size:13px;font-weight:600}
+.evol.hausse{color:var(--green)} .evol.baisse{color:var(--red)} .evol.neutre{color:var(--grey)}
+.evol small{font-family:var(--f-texte);font-weight:400;color:var(--dim);font-size:12px}
+.periode{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);font-family:var(--f-mono);flex-wrap:wrap}
+.etat{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:8px;border:1px solid;white-space:nowrap;font-family:var(--f-texte)}
+.etat svg{width:12px;height:12px;flex:none}
+.etat.critique{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent);background:var(--red-soft)}
+.etat.attn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:var(--amber-soft)}
+.etat.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent);background:var(--green-soft)}
+.etat.neutre{color:var(--grey);border-color:var(--line);background:var(--grey-soft)}
+.etat.info{color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 45%,transparent);background:var(--cyan-soft)}
+.ecart-periode{color:var(--amber);font-family:var(--f-texte);font-size:11.5px}
+.fictif{display:inline-block;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fictif);background:var(--fictif-soft);
+  border-radius:4px;padding:1px 4px;vertical-align:middle;margin-left:4px;font-weight:500}
+.kpi-pied{margin-top:auto;padding-top:8px;border-top:1px solid var(--line-soft);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 6px}
+.kpi-pied .etat{white-space:normal}
+.btn-det{border:0;background:none;color:var(--cyan);font-weight:600;font-size:13px;cursor:pointer;padding:6px 0;min-height:36px;display:inline-flex;align-items:center;gap:4px}
+.btn-det svg{width:14px;height:14px;transition:transform .2s ease}
+.btn-det[aria-expanded="true"] svg{transform:rotate(180deg)}
+.kpi-det{font-size:13px;color:var(--mid);display:grid;gap:6px;padding:4px 0 6px}
+.ligne-det{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line-soft);padding-bottom:5px}
+.ligne-det:last-child{border-bottom:0}
+.ligne-det span:last-child{font-family:var(--f-mono);color:var(--text);text-align:right}
+.ligne-det.manque span:last-child{font-family:var(--f-texte);color:var(--dim);font-style:italic}
+.repli{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+.repli.ouvert{grid-template-rows:1fr}
+.repli>div{overflow:hidden;min-height:0}
+.note-fdj{font-size:11.5px;color:var(--dim)}
+
+/* squelette de chargement : jamais un zéro fictif */
+.squelette{display:inline-block;height:1em;width:7ch;border-radius:6px;background:linear-gradient(90deg,var(--raised),var(--line-soft),var(--raised));background-size:200% 100%;animation:sq 1.2s linear infinite;vertical-align:middle}
+@keyframes sq{to{background-position:-200% 0}}
+
+/* ---------- Zone 3 : lecture NEXUS ---------- */
+.lecture{display:grid;gap:14px}
+@container page (min-width:860px){.lecture{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+.vigilance{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--red) 45%,transparent);
+  background:var(--red-soft);color:var(--text)}
+@container page (min-width:860px){.vigilance{grid-column:1/-1}}
+.vigilance svg{width:20px;height:20px;color:var(--red);flex:none;margin-top:2px}
+.vigilance p{margin:0;font-size:14px}
+.vigilance a{font-weight:600;white-space:nowrap}
+.synthese{padding:18px}
+.synthese p{margin:0;font-size:16px;line-height:1.6;max-width:62ch}
+.synthese .src{margin-top:12px;font-size:12px;color:var(--dim)}
+.faits{padding:6px 0}
+.fait{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.fait:last-of-type{border-bottom:0}
+.fait-n{font-family:var(--f-mono);font-size:22px;font-weight:600;line-height:1.1;min-width:5ch}
+.fait-n.hausse{color:var(--green)} .fait-n.baisse{color:var(--red)} .fait-n.alerte{color:var(--red)} .fait-n.vig{color:var(--amber)}
+.fait-t{font-size:14px}
+.fait-s{grid-column:2;font-size:12px;color:var(--dim)}
+.plus-faits{border-top:1px solid var(--line-soft);padding:4px 16px}
+
+/* ---------- Zone 4 : évolution ---------- */
+.evo{padding:16px}
+.evo-cmd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--raised);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:600;color:var(--mid);cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.12)}
+.seg button[disabled]{opacity:.45;cursor:not-allowed}
+.evo-corps{display:grid;gap:16px}
+@container page (min-width:860px){.evo-corps{grid-template-columns:minmax(0,1fr) 300px}}
+.graphe-tete{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px}
+.graphe-titre{font-family:var(--f-titre);font-weight:700;font-size:16px}
+.graphe-unite{font-size:12px;color:var(--dim)}
+.graphe-val{font-family:var(--f-mono);font-size:13px;color:var(--mid)}
+.graphe svg{width:100%;height:auto;display:block;overflow:visible}
+.ax{stroke:var(--line);stroke-width:1}
+.ax-t{fill:var(--dim);font-family:var(--f-mono);font-size:10.5px}
+.trace{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.trace.precedente{stroke-dasharray:4 4;opacity:.55;stroke-width:1.5}
+.aire{opacity:.10}
+.barre{transition:opacity .2s}
+.barre.partielle{opacity:.9}
+.trou{fill:var(--dim);font-family:var(--f-mono);font-size:10px}
+.graphe-note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.legende{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mid);margin-top:6px}
+.legende i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legende i.tir{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px);height:2px}
+.legende i.hach{width:12px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--mid) 0 2px,transparent 2px 5px);border:1px solid var(--mid)}
+.contrib{border-left:1px solid var(--line-soft);padding-left:16px}
+@container page (max-width:859px){.contrib{border-left:0;padding-left:0;border-top:1px solid var(--line-soft);padding-top:14px}}
+.contrib h3{font-family:var(--f-titre);font-size:15px;margin:0 0 4px}
+.contrib p{font-size:13px;color:var(--mid);margin:0 0 10px}
+.mini{display:grid;gap:8px}
+.mini-l{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px}
+.mini-b{height:8px;border-radius:4px;background:var(--raised);overflow:hidden}
+.mini-b span{display:block;height:100%;border-radius:4px}
+.mini-l b{font-family:var(--f-mono);font-weight:500}
+.tableau{width:100%;border-collapse:collapse;font-size:13px}
+.tableau th,.tableau td{padding:7px 8px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap}
+.tableau th:first-child,.tableau td:first-child{text-align:left}
+.tableau th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.tableau td{font-family:var(--f-mono)}
+.tableau td.nm{font-family:var(--f-texte);color:var(--dim);font-style:italic}
+.defile{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* ---------- Zone 5 : trajectoire ---------- */
+.traj{display:grid;gap:14px}
+@container page (min-width:860px){.traj{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.obj{padding:16px;display:flex;flex-direction:column;gap:10px}
+.obj-vide{display:flex;gap:12px;align-items:flex-start}
+.obj-vide svg{width:28px;height:28px;color:var(--grey);flex:none}
+.obj h3,.pot h3{font-family:var(--f-titre);font-size:15px;margin:0}
+.obj p{margin:0;font-size:14px;color:var(--mid)}
+.btn-sec{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;font-weight:600;font-size:13.5px;
+  color:var(--cyan);cursor:pointer;min-height:40px;text-decoration:none;transition:transform .15s,border-color .15s;align-self:flex-start}
+.btn-sec:hover{transform:translateY(-1px);border-color:var(--cyan)}
+.pots{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:10px}
+@container page (min-width:560px){.pots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pot{padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pot .kpi-val{font-size:24px}
+.pot p{margin:0;font-size:12.5px;color:var(--mid)}
+.pot .src{font-size:11.5px;color:var(--dim);font-family:var(--f-mono)}
+.pot.vide .kpi-val{color:var(--grey);font-family:var(--f-texte);font-size:15px;font-weight:600}
+.avert{font-size:12px;color:var(--dim);margin:8px 0 0}
+
+/* ---------- Zone 6 : maîtrise ---------- */
+.mait{overflow:hidden}
+.dom{border-bottom:1px solid var(--line-soft)}
+.dom:last-child{border-bottom:0}
+.dom-l{display:grid;grid-template-columns:minmax(0,150px) auto minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 16px;width:100%;
+  border:0;background:none;text-align:left;cursor:pointer;min-height:52px}
+.dom-l:hover{background:color-mix(in srgb,var(--raised) 60%,transparent)}
+.dom-nom{font-weight:600;font-size:14px}
+.dom-txt{font-size:13.5px;color:var(--mid);min-width:0}
+.dom-date{font-family:var(--f-mono);font-size:11.5px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.dom-date svg{width:14px;height:14px;color:var(--cyan);transition:transform .2s}
+.dom-l[aria-expanded="true"] .dom-date svg{transform:rotate(180deg)}
+@container page (max-width:640px){
+  .dom-l{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  .dom-txt{grid-column:1/-1}
+  .dom-date{grid-column:1/-1;justify-content:space-between}
+}
+.dom-det{padding:0 16px 14px;display:grid;gap:10px}
+.preuve{border-left:3px solid var(--line);padding:4px 0 4px 12px;font-size:13px;color:var(--mid)}
+.preuve b{color:var(--text);font-weight:600}
+.preuve.risque{border-left-color:var(--red)}
+.preuve.signal{border-left-color:var(--amber)}
+.preuve .meta{display:block;font-family:var(--f-mono);font-size:11px;color:var(--dim);margin-top:3px}
+.decisions{margin-top:14px;padding:14px 16px;display:grid;gap:10px}
+.decisions-tete{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.decisions-tete h3{font-family:var(--f-titre);font-size:15px;margin:0}
+.dec{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line-soft)}
+.dec-r{font-family:var(--f-mono);font-size:12px;color:var(--dim)}
+.dec-t{font-size:13.5px}
+.dec-t small{display:block;color:var(--dim);font-size:12px}
+.btn-acc{border:1px solid var(--cyan);color:var(--cyan);background:transparent;border-radius:8px;padding:7px 10px;font-weight:600;font-size:12.5px;cursor:pointer;min-height:36px;white-space:nowrap}
+.btn-acc.fait{border-color:var(--green);color:var(--green);cursor:default}
+@container page (max-width:640px){.dec{grid-template-columns:auto minmax(0,1fr)}.dec .btn-acc,.dec .etat{grid-column:2;justify-self:start}}
+
+/* ---------- panneau de couverture ---------- */
+.voile{position:fixed;inset:0;background:rgba(11,15,20,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.voile.ouvert{opacity:1;pointer-events:auto}
+.panneau{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);
+  transform:translateX(100%);transition:transform .28s ease;overflow-y:auto;
+  padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) 18px}
+.panneau.ouvert{transform:none}
+.panneau h2{font-family:var(--f-titre);font-size:20px;margin:0 0 4px}
+.panneau h3{font-family:var(--f-titre);font-size:14px;margin:18px 0 8px;color:var(--mid);letter-spacing:.02em}
+.panneau .fermer{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));border:0;background:var(--raised);border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:18px}
+.cov{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px}
+.cov small{grid-column:1/-1;color:var(--dim);font-size:12px}
+.cov span:nth-child(2){font-family:var(--f-mono);font-size:12px;color:var(--mid)}
+.leg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:13px;align-items:baseline}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:var(--nuit);color:var(--nuit-text);
+  padding:10px 14px;border-radius:10px;font-size:13.5px;transition:all .25s;z-index:50;max-width:calc(100% - 32px)}
+.toast.vu{opacity:1;transform:translate(-50%,0)}
+.pied{margin-top:28px;font-size:12px;color:var(--dim);text-align:center}
+
+/* apparition progressive */
+.revele{opacity:0;transform:translateY(8px);transition:opacity .45s ease,transform .45s ease}
+.revele.vu{opacity:1;transform:none}
+
+/* mobile : en-tête compact */
+@container page (max-width:640px){
+  .entete{padding:16px 16px 14px;border-radius:16px;min-height:0}
+  .entete::before{background-image:url("brief-entete-900.webp");background-position:72% 30%;background-size:auto 260px;background-position-y:0}
+  .entete::after{background:linear-gradient(90deg,rgba(7,18,38,.85) 0%,rgba(7,18,38,.55) 55%,rgba(7,18,38,.1) 100%),
+    linear-gradient(180deg,transparent 0%,transparent 34%,rgba(7,18,38,.9) 58%,rgba(7,18,38,.97) 100%)}
+  .titre{font-size:40px}
+  .signature{font-size:14px}
+  .entete-orn{display:none}
+  .btn-pdf .long{display:none}
+  .btn-pdf .court{display:inline}
+  .btn-pdf{padding:9px 12px}
+  .entete-bas{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+  .champ.st{grid-column:1/-1}
+  .couverture{grid-column:1/-1;margin-left:0;justify-content:center}
+  .evol{flex-wrap:wrap}
+  .evol small{flex-basis:100%}
+  .zone{margin-top:22px}
+  .zone-titre{font-size:19px}
+  .kpi{padding:12px 12px 6px}
+  .kpi-val{font-size:22px}
+  .synthese{padding:14px}
+  .synthese p{font-size:15px}
+  .evo{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .revele{opacity:1;transform:none}
+}
+</style>
+
+<div class="mq" role="region" aria-label="Commandes de la maquette">
+  <div class="mq-g"><b>Maquette</b> <span>Brief, refonte gérant. Toutes les valeurs sont fictives (version publique, sans chiffre réel).</span></div>
+  <div class="mq-g">
+    <button type="button" id="mqTheme" aria-label="Basculer Jour / Nuit">Jour / Nuit</button>
+    <button type="button" id="mqMobile" aria-pressed="false">Aperçu 375 px</button>
+    <button type="button" id="mqRejouer">Rejouer le chargement</button>
+  </div>
+</div>
+
+<main class="page" id="page">
+
+  <!-- ===== Zone 1 : en-tête de direction ===== -->
+  <header class="entete" aria-labelledby="titreBrief">
+    <svg class="entete-orn" viewBox="0 0 300 88" aria-hidden="true" focusable="false">
+      <!-- motif abstrait : jamais une donnée -->
+      <path d="M0 70 C40 66 60 40 100 46 S160 22 200 30 S260 8 300 14" fill="none" stroke="#4FC3D9" stroke-width="1.2" opacity=".7"/>
+      <path d="M0 80 C50 78 80 60 120 62 S190 44 230 48 S280 34 300 36" fill="none" stroke="#9FB2C5" stroke-width="1" opacity=".5"/>
+      <circle cx="200" cy="30" r="2.5" fill="#4FC3D9"/><circle cx="100" cy="46" r="2" fill="#9FB2C5"/>
+    </svg>
+    <div class="entete-haut">
+      <div>
+        <div class="surtitre">NEXUS · DIRECTION</div>
+        <h1 class="titre" id="titreBrief">Brief</h1>
+        <p class="signature"><b>Voir clair.</b> Décider juste.</p>
+      </div>
+      <div class="entete-actions">
+        <button type="button" class="btn-pdf" id="btnPdf" aria-label="Générer le rapport PDF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+          <span class="long">Rapport PDF</span><span class="court">PDF</span>
+        </button>
+      </div>
+    </div>
+    <div class="entete-bas">
+      <div class="champ st">
+        <label for="selStation">Station</label>
+        <select id="selStation">
+          <option value="vsm">Vito Sainte-Marie Usine</option>
+          <option value="tb">Trinité Bourg</option>
+        </select>
+      </div>
+      <div class="champ">
+        <label for="selPeriode">Période</label>
+        <select id="selPeriode">
+          <option value="derniere">Dernière période analysée</option>
+          <option value="7j">7 derniers jours</option>
+          <option value="mois">Mois en cours</option>
+          <option value="mprec">Mois précédent</option>
+        </select>
+      </div>
+      <div class="champ maj">
+        <span class="lib">Actualisé</span>
+        <span class="val" id="valMaj">05/12 · 16:02</span>
+      </div>
+      <button type="button" class="couverture" id="btnCouverture" aria-haspopup="dialog" aria-controls="panneau">
+        <svg class="anneau" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(159,178,197,.3)" stroke-width="4"/>
+          <circle id="anneauArc" cx="18" cy="18" r="14" fill="none" stroke="#4FC3D9" stroke-width="4" stroke-linecap="round" stroke-dasharray="70.4 88" transform="rotate(-90 18 18)"/></svg>
+        <span id="txtCouverture">Données : 4 secteurs sur 5</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="bandePeriode" class="vigilance" style="margin-top:12px;background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber) 45%,transparent)" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--amber)" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <p id="txtBandePeriode"></p>
+  </div>
+
+  <!-- ===== Zone 2 : performance ===== -->
+  <section class="zone revele" aria-labelledby="z2">
+    <div class="zone-tete">
+      <div><h2 class="zone-titre" id="z2">Performance de la station</h2>
+        <p class="zone-sous">Chaque indicateur affiche sa propre période : elles ne sont pas toutes identiques.</p></div>
+      <span class="nature reel">Réel</span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <!-- ===== Zone 3 : lecture NEXUS ===== -->
+  <section class="zone revele" aria-labelledby="z3">
+    <div class="zone-tete">
+      <div><h2 class="zone-titre" id="z3">Lecture NEXUS</h2>
+        <p class="zone-sous">Ce qu'il faut retenir, en trois phrases et trois faits.</p></div>
+      <span class="nature derive">Dérivé</span>
+    </div>
+    <div class="lecture" id="lecture"></div>
+  </section>
+
+  <!-- ===== Zone 4 : évolution ===== -->
+  <section class="zone revele" aria-labelledby="z4" data-repliable>
+    <div class="zone-tete">
+      <div><h2 class="zone-titre" id="z4">Évolution commerciale</h2>
+        <p class="zone-sous">Une grandeur par graphique, avec son unité. Les jours non mesurés restent des trous.</p></div>
+      <span class="nature reel">Réel</span>
+    </div>
+    <div class="zone-corps"><div class="surface evo">
+      <div class="evo-cmd">
+        <div class="seg" role="group" aria-label="Secteur" id="segSecteur">
+          <button type="button" data-s="litres" aria-pressed="true"><span class="pastille" style="background:var(--s-litres)"></span>Carburants</button>
+          <button type="button" data-s="boutique" aria-pressed="false"><span class="pastille" style="background:var(--s-boutique)"></span>Boutique</button>
+          <button type="button" data-s="marge" aria-pressed="false"><span class="pastille" style="background:var(--s-marge)"></span>Marge</button>
+          <button type="button" data-s="fdj" aria-pressed="false"><span class="pastille" style="background:var(--s-fdj)"></span>FDJ</button>
+        </div>
+        <div class="seg" role="group" aria-label="Période du graphique" id="segPeriode">
+          <button type="button" data-p="mois" aria-pressed="true">Mois</button>
+          <button type="button" data-p="trim" aria-pressed="false">Trimestre</button>
+          <button type="button" data-p="6m" aria-pressed="false">6 mois</button>
+          <button type="button" data-p="an" aria-pressed="false">Année</button>
+        </div>
+      </div>
+      <div class="evo-corps">
+        <div class="graphe" id="graphe"></div>
+        <aside class="contrib" aria-labelledby="contribT">
+          <h3 id="contribT">Contribution des secteurs</h3>
+          <p>À afficher quand le périmètre comptable est arbitré : le CA FDJ n'est pas un revenu de la station et le CA carburant n'est pas encore lu par Brief.</p>
+          <div class="mini" aria-label="Exemple de rendu, valeurs fictives">
+            <div class="mini-l"><span>Boutique</span><div class="mini-b"><span style="width:62%;background:var(--s-boutique)"></span></div><b>62 %<span class="fictif">fictif</span></b></div>
+            <div class="mini-l"><span>Carburants</span><div class="mini-b"><span style="width:31%;background:var(--s-litres)"></span></div><b>31 %<span class="fictif">fictif</span></b></div>
+            <div class="mini-l"><span>Services</span><div class="mini-b"><span style="width:7%;background:var(--grey)"></span></div><b>7 %<span class="fictif">fictif</span></b></div>
+          </div>
+          <p class="avert">Décision métier D5 du dossier : quelle base de contribution (marge, CA hors FDJ) ?</p>
+        </aside>
+      </div>
+      <button type="button" class="btn-det" id="btnTableau" aria-expanded="false" aria-controls="repliTableau">Valeurs détaillées
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="repli" id="repliTableau"><div><div class="defile" id="tableauEvo"></div></div></div>
+    </div></div>
+  </section>
+
+  <!-- ===== Zone 5 : trajectoire ===== -->
+  <section class="zone revele" aria-labelledby="z5" data-repliable>
+    <div class="zone-tete">
+      <div><h2 class="zone-titre" id="z5">Trajectoire et potentiel</h2>
+        <p class="zone-sous">Objectifs officiels seulement. Les potentiels sont des hypothèses, jamais des gains réalisés.</p></div>
+      <span class="nature estime">Estimé</span>
+    </div>
+    <div class="zone-corps"><div class="traj">
+      <div class="surface obj" id="objectifs"></div>
+      <div class="pots" id="potentiels"></div>
+    </div></div>
+  </section>
+
+  <!-- ===== Zone 6 : maîtrise et vigilance ===== -->
+  <section class="zone revele" aria-labelledby="z6" id="zoneMaitrise">
+    <div class="zone-tete">
+      <div><h2 class="zone-titre" id="z6">Maîtrise et vigilance</h2>
+        <p class="zone-sous">Anomalie, signal, risque avéré, donnée insuffisante, non mesuré : cinq états distincts.</p></div>
+      <a class="lien-zone" href="#" data-cockpit>Ouvrir le Cockpit →</a>
+    </div>
+    <div class="surface mait" id="domaines"></div>
+    <div class="surface decisions" id="decisions"></div>
+  </section>
+
+  <p class="pied">NEXUS Brief · mesurer, synthétiser, rendre compte. Les actions se suivent dans Cockpit, les objectifs se fixent dans Tempo.</p>
+</main>
+
+<div class="voile" id="voile"></div>
+<aside class="panneau" id="panneau" role="dialog" aria-modal="true" aria-labelledby="panTitre" aria-hidden="true" inert>
+  <button type="button" class="fermer" id="panFermer" aria-label="Fermer">×</button>
+  <h2 id="panTitre">Couverture des données</h2>
+  <p style="margin:0;font-size:13.5px;color:var(--mid)">4 secteurs sur 5 mesurés · 6 moteurs sur 12 ont contribué. Ce sont deux comptes différents.</p>
+  <h3>Par secteur</h3>
+  <div id="panSecteurs"></div>
+  <h3>Moteurs contributeurs (6 sur 12)</h3>
+  <div id="panMoteurs"></div>
+  <h3>Lire les étiquettes</h3>
+  <div class="leg">
+    <span class="nature reel">Réel</span><span>calculé directement à partir de données mesurées</span>
+    <span class="nature derive">Dérivé</span><span>interprétation croisant plusieurs signaux</span>
+    <span class="nature estime">Estimé</span><span>projection financière, pas une garantie</span>
+  </div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const NB=' ';
+const fr=(v,d=0)=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(/\s/g,NB);
+const RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const ico={
+  crit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z"/><path d="M12 8v5M12 16.5v.01"/></svg>',
+  vig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  neutre:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  cible:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>'
+};
+const etat=(c0,txt)=>{const cls=c0==='vigilance'?'attn':c0;return `<span class="etat ${cls}">${ico[cls==='critique'?'crit':cls==='attn'?'vig':cls==='ok'?'ok':'neutre']}${esc(txt)}</span>`;};
+const FICTIF='<span class="fictif">fictif</span>';
+
+/* ---------------- Données ---------------- */
+// Station 1 : valeurs fictives (version publique de la maquette). Station 2 : aucun moteur alimenté dans la maquette.
+const STATIONS={
+vsm:{
+  kpis:[
+    {id:'litres',nom:'Carburants',coul:'--s-litres',val:31200,unite:'L',dec:0,lib:'litres vendus',evol:-1.8,evolLib:'vs 7 j précédents',
+     periode:'7 j au 04/12',couvre:'7j',etat:['vigilance','Contrôle à actualiser'],
+     det:[['Moyenne par jour','4'+NB+'457 L'],['Carburant moteur','SP95 · 55 % des volumes'],['Dernier contrôle fiable','01/12'],['Avantage économique temporaire (GO)','+0 €'],['Marge carburant','',1]],
+     manque:'Marge carburant : aucune source légitime lue par Brief aujourd\'hui.'},
+    {id:'boutique',nom:'Boutique',coul:'--s-boutique',val:33900,fictif:true,unite:'€',dec:0,lib:'chiffre d\'affaires',evol:-3.2,evolLib:'vs période comparable',
+     periode:'10 → 30 nov.',couvre:'derniere',etat:['ok','Sous contrôle'],
+     det:[['Panier moyen','',1],['Maîtrise','non mesurée'],['Données au','30/11'],['Principales catégories','dans les détails Produits']],
+     manque:'Panier moyen : à confirmer dans les moteurs (présent dans Rapport et Campagnes, pas dans Brief).'},
+    {id:'marge',nom:'Marge boutique',coul:'--s-marge',val:26.4,unite:'%',dec:1,lib:'taux de marge',evol:null,evolLib:'objectif à définir',
+     periode:'nov. partiel · 21 j sur 30',couvre:'mprec',etat:['neutre','Non évaluée'],
+     det:[['Marge brute','8'+NB+'950 €',0,1],['CA HT de référence','33'+NB+'900 €',0,1],['Objectif tarifaire','à définir'],['Catégories tarifaires confirmées','22'],['Source','résultat officiel @station']],
+     manque:''},
+    {id:'fdj',nom:'FDJ',coul:'--s-fdj',val:7850,unite:'€',dec:0,lib:'CA FDJ',evol:12.4,evolLib:'vs 7 j précédents',
+     periode:'7 j au 04/12',couvre:'7j',etat:['critique','À corriger'],
+     det:[['Jeu moteur','Maxi Mots Croisés 5 €'],['Grattage','7'+NB+'850 €'],['Tirage','',1],['Écarts de caisse FDJ non nuls','3'],['Données au','04/12 · mis à jour hier']],
+     manque:'Tirage : non lu par Brief aujourd\'hui (le moteur lit le grattage).',
+     note:'Encaissé pour le compte de FDJ : ce n\'est pas le revenu de la station.'}
+  ],
+  synthese:'Sur la dernière période mesurée, la boutique recule de 3,2 % pendant que le CA FDJ progresse de 12,4 % sur 7 jours. Trois anomalies sont confirmées : caisse FDJ, caisse station et politique tarifaire. Les carburants attendent un relevé validé avant d\'être recalculés.',
+  sources:'Sources : Produits, Marge+, Signaux Qualité/Caisse, Verify, Scanner Stock, Rappels.',
+  vigilance:'3 anomalies confirmées et 3 risques avérés en urgence immédiate (caisse quart 2, deux articles d\'inventaire).',
+  faits:[
+    {n:'+12,4 %',cls:'hausse',t:'CA FDJ sur 7 jours',s:'9'+NB+'242 € · données au 04/12'},
+    {n:'−3,2 %',cls:'baisse',t:'Chiffre d\'affaires boutique',s:'vs période comparable · 10 → 30 nov.'},
+    {n:'3',cls:'alerte',t:'Anomalies confirmées',s:'caisse FDJ, caisse station, politique tarifaire',lien:'#zoneMaitrise'}
+  ],
+  autres:[
+    {n:'380',cls:'vig',t:'Alertes inventaire ouvertes',s:'dont 260 critiques · à confirmer, non comptées en anomalies'},
+    {n:'—',cls:'',t:'Carburants : données insuffisantes',s:'relevé du jour non validé · dernier contrôle fiable 01/12'},
+    {n:'Lecture',cls:'',t:'Directeur d\'exploitation',s:'« L\'exploitation reste globalement stable, mais la récurrence des écarts opérationnels fragilise la fiabilité des données remontées. »'}
+  ],
+  objectif:null,
+  potentiels:[
+    {t:'Potentiel de marge',v:'610 €',p:'38 articles, si leur marge rejoignait la médiane de leur groupe. Hypothèse à vérifier.',src:'Marge+ · données au 30/11'},
+    {t:'Pertes évitables',v:'2'+NB+'350 €',p:'Risque stock estimé sur les alertes inventaire ouvertes. À confirmer.',src:'Scanner Stock · au 04/12'},
+    {t:'Potentiel de CA',v:null,p:'Aucun moteur actuel ne produit ce chiffre.',src:'non produit'}
+  ],
+  domaines:[
+    {nom:'Caisse station',e:['critique','Anomalie'],txt:'3 écarts de caisse critiques',date:'04/12',det:[
+      {k:'risque',b:'Risque avéré, quart 2 · urgence immédiate',t:'Impact mesuré 120 € sur 5 occurrences. Action : vérifier les procédures de comptage du quart 2 avec l\'équipe.',m:'Confiance A · suivi depuis le 12/08 · Signaux Caisse'},
+      {k:'signal',b:'Signal',t:'Sur 14 jours, 5 clôtures de caisse en écart significatif.',m:'Dérivé · Signaux Qualité/Caisse'}]},
+    {nom:'FDJ',e:['critique','Anomalie'],txt:'3 écarts de caisse FDJ non nuls',date:'04/12',det:[
+      {k:'',b:'Écarts de caisse FDJ',t:'3 écarts non nuls sur les quarts contrôlés de la période.',m:'Réel · Coach FDJ · au 04/12'}]},
+    {nom:'Politique tarifaire',e:['critique','Anomalie'],txt:'22 catégories tarifaires confirmées · 38 écarts actifs',date:'30/11',det:[
+      {k:'',b:'Concentrations',t:'Hygiène, Confiserie, Fruits et légumes secs, riz, graines salées.',m:'Réel · NexusRisques · Marge+'}]},
+    {nom:'Inventaire',e:['vigilance','Risque avéré'],txt:'2 risques avérés · 380 alertes ouvertes à confirmer',date:'04/12',det:[
+      {k:'risque',b:'Liquide refroidissement bleu 2 L · urgence immédiate',t:'Situation jugée majeure par le domaine. Vérifier la fiche produit et le mode de comptage.',m:'Confiance D · suivi depuis le 30/08'},
+      {k:'risque',b:'Huile de boîte ATF 1 L · urgence immédiate',t:'Même cas : alerte récurrente, cause de fond probable à vérifier.',m:'Confiance D · suivi depuis le 30/08'},
+      {k:'signal',b:'Comptage rayon Conserves',t:'1 référence sur 19 montre un écart de stock non expliqué.',m:'Dérivé · Scanner Stock'}]},
+    {nom:'Carburants',e:['neutre','Données insuffisantes'],txt:'Relevé du jour non validé : écart non calculable',date:'01/12',det:[
+      {k:'',b:'Dernier état fiable',t:'01/12/2026. NEXUS attend une nouvelle donnée complète avant de recalculer.',m:'Réel · Carburant'}]},
+    {nom:'Commerce',e:['neutre','Non mesuré'],txt:'Maîtrise non mesurée : aucun contrôle sur ce secteur',date:'—',det:[
+      {k:'',b:'Pourquoi',t:'Aucun moteur de contrôle n\'est rattaché à ce secteur aujourd\'hui. Ce n\'est pas une mauvaise performance.',m:''}]}
+  ],
+  decisions:[
+    {r:'1',t:'Vérifier le facing et la disponibilité de la colle GEB Autojoint noir 80 ml',s:'48,0 % des ventes du rayon Colles · sécurise environ 20 € de CA déjà généré',g:'Gain'},
+    {r:'2',t:'Sécuriser le stock de deux jeux FDJ à 3 € et 5 €',s:'Critique · Scanner Stock',g:'Risque'},
+    {r:'3',t:'Simuler la commande carburant GO et SP95',s:'Critique · 30'+NB+'000 L calculés, à confirmer avant préparation',g:'Risque'}
+  ],
+  couverture:{secteurs:4,total:5,moteurs:6,
+    secteurs_l:[['Carburants','01/12','performance et maîtrise non mesurées ; contrôle à actualiser'],['Commerce','30/11','maîtrise non mesurée'],['Marge','30/11','novembre partiel : 21 jours sur 30'],['FDJ','04/12','à jour'],['Opérations','04/12','à jour']],
+    moteurs_l:[['Produits','04/12'],['Marge+','30/11'],['Signaux Qualité/Caisse','04/12'],['Verify','04/12'],['Scanner Stock','04/12'],['Rappels','04/12']]}
+},
+tb:null
+};
+
+// Séries pour le graphique. Valeurs fictives.
+function serie(seed,min,max,n,trous){const out=[];let x=seed;for(let i=0;i<n;i++){x=(x*9301+49297)%233280;const r=x/233280;out.push(trous.includes(i)?null:Math.round(min+(max-min)*(.25+.75*Math.pow(r,1.1))));}
+  const vals=out.filter(v=>v!=null);const i1=out.indexOf(Math.max(...vals));const i0=out.indexOf(Math.min(...vals));out[i1]=max;out[i0]=min;return out;}
+const JOURS=(()=>{const a=[];const d=new Date(Date.UTC(2026,10,5));for(let i=0;i<30;i++){a.push(new Date(d.getTime()+i*864e5));}return a;})();// 05/11 → 04/12
+const EVO={
+  litres:{titre:'Volumes carburant',unite:'L',libU:'litres par jour',coul:'--s-litres',
+    jour:serie(17,3500,7000,30,[3]),prec:serie(41,3800,6900,30,[]),
+    mois:[['juil. 26',5420,'partiel · 10 j / 31'],['août 26',5180,''],['sept. 26',5050,'partiel · 29 j / 30'],['oct. 26',5482,'',1],['nov. 26',5310,'',1],['déc. 26',5590,'partiel · 4 j / 31',1]]},
+  boutique:{titre:'Ventes boutique',unite:'€',libU:'euros par jour',coul:'--s-boutique',
+    jour:serie(5,3000,7200,30,[]),prec:serie(77,3600,7600,30,[]),
+    mois:[['juil. 26',5120,'',1],['août 26',5360,'',1],['sept. 26',4980,'',1],['oct. 26',5010,'',1],['nov. 26',4760,'',1],['déc. 26',4890,'partiel · 4 j / 31',1]]},
+  fdj:{titre:'CA FDJ',unite:'€',libU:'euros par jour',coul:'--s-fdj',
+    jour:serie(29,900,5200,30,[]),prec:serie(13,1100,4200,30,[]),
+    mois:[['juil. 26',1540,''],['août 26',1490,''],['sept. 26',1600,''],['oct. 26',2114,'',1],['nov. 26',2280,'',1],['déc. 26',2470,'partiel · 4 j / 31',1]]},
+  marge:{titre:'Taux de marge boutique',unite:'%',libU:'résultat officiel mensuel',coul:'--s-marge',jour:null,
+    mois:[['juil. 26',24.1,''],['août 26',24.8,'partiel · 23 j / 31'],['sept. 26',null,''],['oct. 26',null,''],['nov. 26',26.4,'partiel · 21 j / 30'],['déc. 26',null,'']]}
+};
+
+/* ---------------- état ---------------- */
+let station='vsm',periodeDemandee='derniere',secteurG='litres',periodeG='mois';
+
+/* ---------------- rendu : indicateurs ---------------- */
+const LIB_PER={derniere:'Dernière période analysée','7j':'7 derniers jours',mois:'Mois en cours',mprec:'Mois précédent'};
+function renderKpis(chargement){
+  const S=STATIONS[station];const el=$('#kpis');
+  const base=S?S.kpis:STATIONS.vsm.kpis.map(k=>({id:k.id,nom:k.nom,coul:k.coul,lib:k.lib,vide:true}));
+  el.innerHTML=base.map((k,i)=>{
+    if(k.vide) return `<article class="surface kpi" aria-labelledby="k-${k.id}">
+      <div class="kpi-tete" id="k-${k.id}"><span class="pastille" style="background:var(${k.coul})"></span>${esc(k.nom)}</div>
+      <div class="kpi-val" style="color:var(--grey);font-family:var(--f-texte);font-size:18px">Non mesuré</div>
+      <div class="kpi-lib">${esc(k.lib)} : aucune donnée pour cette station</div>
+      <div class="kpi-pied">${etat('neutre','Non mesuré')}</div></article>`;
+    const valeur=chargement?'<span class="squelette" aria-label="Chargement"></span>':`<span data-cible="${k.val}" data-dec="${k.dec}">${fr(k.val,k.dec)}</span>${NB}${k.unite}`;
+    const ev=k.evol==null?`<span class="evol neutre">— <small>${esc(k.evolLib)}</small></span>`
+      :`<span class="evol ${k.evol>0?'hausse':'baisse'}">${k.evol>0?'↗ +':'↘ −'}${fr(Math.abs(k.evol),1)}${NB}% <small>${esc(k.evolLib)}</small></span>`;
+    const ecart=periodeDemandee!=='derniere'&&k.couvre!==periodeDemandee?`<span class="ecart-periode">· couvre une autre période que « ${esc(LIB_PER[periodeDemandee].toLowerCase())} »</span>`:'';
+    const det=k.det.map(d=>d[2]?`<div class="ligne-det manque"><span>${esc(d[0])}</span><span>non disponible</span></div>`
+      :`<div class="ligne-det"><span>${esc(d[0])}</span><span>${esc(d[1])}${d[3]?FICTIF:''}</span></div>`).join('');
+    return `<article class="surface kpi" aria-labelledby="k-${k.id}">
+      <div class="kpi-tete" id="k-${k.id}"><span class="pastille" style="background:var(${k.coul})"></span>${esc(k.nom)}</div>
+      <div class="kpi-val">${valeur}</div>
+      <div class="kpi-lib">${esc(k.lib)}${k.fictif&&!chargement?FICTIF:''}</div>
+      ${chargement?'':ev}
+      <div class="periode">${esc(k.periode)} ${ecart}</div>
+      ${k.note?`<div class="note-fdj">${esc(k.note)}</div>`:''}
+      <div class="kpi-pied">${etat(k.etat[0],k.etat[1])}
+        <button type="button" class="btn-det" aria-expanded="false" aria-controls="kd-${k.id}">Détails ${ico.chev}</button></div>
+      <div class="repli" id="kd-${k.id}"><div><div class="kpi-det">${det}${k.manque?`<div style="font-size:12px;color:var(--dim)">${esc(k.manque)}</div>`:''}</div></div></div>
+    </article>`;}).join('');
+  if(!chargement) compter(el);
+}
+function compter(root){
+  root.querySelectorAll('[data-cible]').forEach(n=>{
+    const cible=+n.dataset.cible,dec=+n.dataset.dec;if(RM){n.textContent=fr(cible,dec);return;}
+    const t0=performance.now(),dur=650;
+    const pas=t=>{const p=Math.min(1,(t-t0)/dur);const e=1-Math.pow(1-p,3);n.textContent=fr(cible*e,dec);if(p<1)requestAnimationFrame(pas);};
+    requestAnimationFrame(pas);});
+}
+
+/* ---------------- rendu : lecture ---------------- */
+function renderLecture(){
+  const S=STATIONS[station];const el=$('#lecture');
+  if(!S){el.innerHTML=`<div class="surface synthese"><p>Aucune lecture : aucun moteur n'a produit de mesure pour cette station sur la période. Brief n'invente pas de synthèse.</p></div>`;return;}
+  const fait=f=>`<div class="fait"><span class="fait-n ${f.cls}">${esc(f.n)}</span><span class="fait-t">${f.lien?`<a href="${f.lien}">${esc(f.t)}</a>`:esc(f.t)}</span><span class="fait-s">${esc(f.s)}</span></div>`;
+  el.innerHTML=`
+    <div class="vigilance" role="note">${ico.crit}<p>${esc(S.vigilance)} <a href="#zoneMaitrise">Voir la maîtrise</a></p></div>
+    <div class="surface synthese"><p>${esc(S.synthese)}</p><p class="src">${esc(S.sources)}</p></div>
+    <div class="surface faits">${S.faits.map(fait).join('')}
+      <div class="plus-faits"><button type="button" class="btn-det" aria-expanded="false" aria-controls="autresFaits">${S.autres.length} autres faits ${ico.chev}</button></div>
+      <div class="repli" id="autresFaits"><div>${S.autres.map(fait).join('')}</div></div>
+    </div>`;
+}
+
+/* ---------------- rendu : graphique ---------------- */
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function renderGraphe(){
+  const g=EVO[secteurG];const el=$('#graphe');
+  if(!STATIONS[station]){el.innerHTML=`<p class="graphe-note">Aucune série mesurée pour cette station.</p>`;$('#tableauEvo').innerHTML='';return;}
+  document.querySelectorAll('#segPeriode button').forEach(b=>{
+    const desact=(b.dataset.p==='an')||(secteurG==='marge'&&b.dataset.p==='mois');
+    b.disabled=desact;b.title=b.dataset.p==='an'?'Historique inférieur à 12 mois':desact?'Marge : résultat mensuel seulement':'';});
+  if(periodeG==='an'||(secteurG==='marge'&&periodeG==='mois')) periodeG='6m';
+  document.querySelectorAll('#segPeriode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===periodeG)));
+  if(periodeG==='mois') return grapheJour(g,el);
+  return grapheMois(g,el,periodeG==='trim'?3:6);
+}
+function grapheJour(g,el){
+  const W=640,H=220,pl=44,pr=10,pt=14,pb=28;
+  const vals=g.jour.filter(v=>v!=null).concat(g.prec);const max=Math.max(...vals)*1.06,min=0;
+  const x=i=>pl+(W-pl-pr)*i/(g.jour.length-1),y=v=>pt+(H-pt-pb)*(1-(v-min)/(max-min));
+  const seg=arr=>{let d='',ouvert=false;arr.forEach((v,i)=>{if(v==null){ouvert=false;return;}d+=(ouvert?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);ouvert=true;});return d;};
+  const coul=css(g.coul);
+  const grad=[0,.5,1].map(f=>{const v=min+(max-min)*f;return `<line class="ax" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" opacity="${f?0.5:1}"/><text class="ax-t" x="${pl-6}" y="${y(v)+3}" text-anchor="end">${fr(Math.round(v/100)*100)}</text>`;}).join('');
+  const trous=g.jour.map((v,i)=>v==null?`<rect x="${x(i)-4}" y="${pt}" width="8" height="${H-pt-pb}" fill="${css('--raised')}"/><text class="trou" x="${x(i)}" y="${pt+10}" text-anchor="middle">∅</text>`:'').join('');
+  const lab=i=>{const d=JOURS[i];return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0');};
+  const mes=g.jour.filter(v=>v!=null);const moy=mes.reduce((a,b)=>a+b,0)/mes.length;
+  el.innerHTML=`<div class="graphe-tete"><div><div class="graphe-titre">${esc(g.titre)}</div><div class="graphe-unite">${esc(g.libU)}, 30 derniers jours complets · jour en cours exclu</div></div>
+    <div class="graphe-val">max ${fr(Math.max(...mes))}${NB}${g.unite} · min ${fr(Math.min(...mes))}${NB}${g.unite}</div></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.titre)} par jour, 30 derniers jours, tracé illustratif">
+      ${grad}${trous}
+      <path class="trace precedente" d="${seg(g.prec)}" stroke="${css('--mid')}"/>
+      <path class="trace" d="${seg(g.jour)}" stroke="${coul}"/>
+      <line x1="${pl}" x2="${W-pr}" y1="${y(moy)}" y2="${y(moy)}" stroke="${coul}" stroke-dasharray="2 4" opacity=".6"/>
+      ${[0,14,29].map(i=>`<text class="ax-t" x="${x(i)}" y="${H-8}" text-anchor="${i===0?'start':i===29?'end':'middle'}">${lab(i)}</text>`).join('')}
+    </svg>
+    <div class="legende"><span><i style="background:${coul}"></i>Période actuelle</span><span style="color:${css('--mid')}"><i class="tir"></i>30 jours précédents</span><span><i style="background:${coul};opacity:.6"></i>Moyenne</span>${g.jour.includes(null)?'<span>∅ jour sans mesure</span>':''}</div>
+    <p class="graphe-note">Tracé jour à jour illustratif<span class="fictif">fictif</span>.</p>`;
+  tableauJour(g);
+}
+function grapheMois(g,el,n){
+  const W=640,H=230,pl=44,pr=10,pt=18,pb=40;const mois=g.mois.slice(-n);
+  const vals=mois.map(m=>m[1]).filter(v=>v!=null);const max=Math.max(...vals)*1.15,min=0;
+  const bw=(W-pl-pr)/n;const y=v=>pt+(H-pt-pb)*(1-(v-min)/(max-min));const coul=css(g.coul);
+  const fmt=v=>g.unite==='%'?fr(v,1)+NB+'%':fr(v)+NB+g.unite;
+  const barres=mois.map((m,i)=>{const cx=pl+bw*i+bw/2,w=Math.min(56,bw*.56);
+    if(m[1]==null) return `<rect x="${cx-w/2}" y="${H-pb-2}" width="${w}" height="2" fill="${css('--line')}"/><text class="trou" x="${cx}" y="${H-pb-8}" text-anchor="middle">non mesuré</text><text class="ax-t" x="${cx}" y="${H-pb+16}" text-anchor="middle">${m[0]}</text>`;
+    const part=m[2].startsWith('partiel');
+    return `<rect class="barre" x="${cx-w/2}" y="${y(m[1])}" width="${w}" height="${H-pb-y(m[1])}" rx="4" fill="${part?'url(#hach)':coul}" stroke="${coul}" stroke-width="${part?1.5:0}"/>
+      <text class="ax-t" x="${cx}" y="${y(m[1])-6}" text-anchor="middle" style="fill:${css('--text')}">${fmt(m[1])}${m[3]?'*':''}</text>
+      <text class="ax-t" x="${cx}" y="${H-pb+16}" text-anchor="middle">${m[0]}</text>
+      ${part?`<text class="ax-t" x="${cx}" y="${H-pb+29}" text-anchor="middle" style="font-size:9.5px">partiel</text>`:''}`;}).join('');
+  const dernier=[...mois].reverse().find(m=>m[1]!=null&&!m[2].startsWith('partiel'));
+  el.innerHTML=`<div class="graphe-tete"><div><div class="graphe-titre">${esc(g.titre)}</div><div class="graphe-unite">${esc(g.unite==='%'?g.libU:'moyenne '+g.libU+' complet')}, ${n} derniers mois civils</div></div>
+    <div class="graphe-val">${dernier?'dernier mois complet : '+fmt(dernier[1]):'aucun mois complet'}</div></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.titre)} par mois">
+      <defs><pattern id="hach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${coul}" opacity=".22"/><line x1="0" y1="0" x2="0" y2="6" stroke="${coul}" stroke-width="2.4"/></pattern></defs>
+      <line class="ax" x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}"/>${barres}
+    </svg>
+    <div class="legende"><span><i style="background:${coul};height:10px;width:10px;border-radius:3px"></i>Mois complet</span><span><i class="hach"></i>Mois partiel</span>${mois.some(m=>m[3])?'<span>* valeur illustrative<span class="fictif">fictif</span></span>':''}</div>
+    <p class="graphe-note">${g.unite==='%'?'Résultat officiel du mois civil. Un mois sans résultat reste vide : aucune interpolation.':'Comparaison à l\'année précédente : indisponible, historique inférieur à 12 mois.'}</p>`;
+  tableauMois(g,mois,fmt);
+}
+function tableauJour(g){
+  const l=g.jour.map((v,i)=>`<tr><td>${JOURS[i].toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'})}</td>${v==null?'<td class="nm">non mesuré</td>':`<td>${fr(v)}${NB}${g.unite}</td>`}<td>${fr(g.prec[i])}${NB}${g.unite}</td></tr>`).reverse().slice(0,10).join('');
+  $('#tableauEvo').innerHTML=`<table class="tableau"><thead><tr><th>Jour</th><th>Valeur</th><th>Jour comparable</th></tr></thead><tbody>${l}</tbody></table><p class="graphe-note">10 jours les plus récents sur 30. Valeurs illustratives<span class="fictif">fictif</span>.</p>`;
+}
+function tableauMois(g,mois,fmt){
+  $('#tableauEvo').innerHTML=`<table class="tableau"><thead><tr><th>Mois</th><th>Valeur</th><th>Couverture</th></tr></thead><tbody>${mois.map(m=>`<tr><td>${m[0]}</td>${m[1]==null?'<td class="nm">non mesuré</td>':`<td>${fmt(m[1])}${m[3]?FICTIF:''}</td>`}<td class="nm" style="font-style:normal">${m[2]||'mois complet'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/* ---------------- rendu : trajectoire ---------------- */
+function renderTrajectoire(){
+  const S=STATIONS[station];
+  $('#objectifs').innerHTML=`<div class="obj-vide">${ico.cible}<div><h3>Objectifs ${'2026'}</h3><p>Aucun objectif officiel validé pour cette station. Brief n'affiche ni écart ni projection sans objectif validé.</p></div></div>
+    <a class="btn-sec" href="#" data-tempo>Définir un objectif dans Tempo →</a>
+    <p class="avert">Avec un objectif validé : réalisé à date, attendu à date, écart en euros et en %, progression, projection de fin de période si les données suffisent.</p>`;
+  const pots=S?S.potentiels:[{t:'Potentiel de marge',v:null,p:'Aucun moteur alimenté.',src:'non mesuré'},{t:'Pertes évitables',v:null,p:'Aucun moteur alimenté.',src:'non mesuré'},{t:'Potentiel de CA',v:null,p:'Aucun moteur actuel ne produit ce chiffre.',src:'non produit'}];
+  $('#potentiels').innerHTML=pots.map(p=>`<article class="surface pot${p.v?'':' vide'}"><h3>${esc(p.t)}</h3><div class="kpi-val">${p.v?esc(p.v):'Non disponible'}</div><p>${esc(p.p)}</p><span class="src">${esc(p.src)}</span></article>`).join('')
+    +`<p class="avert" style="grid-column:1/-1">Trois natures différentes : elles ne s'additionnent pas. Le détail des actions est dans Cockpit.</p>`;
+}
+
+/* ---------------- rendu : maîtrise ---------------- */
+function renderMaitrise(){
+  const S=STATIONS[station];
+  if(!S){$('#domaines').innerHTML=`<div style="padding:16px;font-size:14px;color:var(--mid)">Aucun contrôle mesuré pour cette station. Les domaines apparaîtront avec les moteurs qui les suivent.</div>`;$('#decisions').innerHTML='';return;}
+  $('#domaines').innerHTML=S.domaines.map((d,i)=>`<div class="dom">
+    <button type="button" class="dom-l" aria-expanded="false" aria-controls="dd-${i}">
+      <span class="dom-nom">${esc(d.nom)}</span>${etat(d.e[0],d.e[1])}<span class="dom-txt">${esc(d.txt)}</span>
+      <span class="dom-date">${d.date==='—'?'aucun contrôle':'au '+esc(d.date)} ${ico.chev}</span></button>
+    <div class="repli" id="dd-${i}"><div><div class="dom-det">${d.det.map(p=>`<div class="preuve ${p.k}"><b>${esc(p.b)}</b><br>${esc(p.t)}${p.m?`<span class="meta">${esc(p.m)}</span>`:''}</div>`).join('')}</div></div></div>
+  </div>`).join('');
+  $('#decisions').innerHTML=`<div class="decisions-tete"><h3>Décisions de direction du jour</h3><a class="lien-zone" href="#" data-cockpit>Suivre dans Cockpit →</a></div>
+    ${S.decisions.map(d=>`<div class="dec"><span class="dec-r">#${d.r}</span><span class="dec-t">${esc(d.t)}<small>${esc(d.s)}</small></span>
+      ${d.g==='Gain'?`<button type="button" class="btn-acc" data-acc>Accepter</button>`:etat('critique','Critique')}</div>`).join('')}
+    <p class="avert" style="margin:0">Le bouton « Accepter » et le journal des décisions restent fonctionnels à l'identique tant que leur déplacement vers Cockpit n'est pas arbitré (D3).</p>`;
+}
+
+/* ---------------- couverture ---------------- */
+function renderCouverture(){
+  const S=STATIONS[station];const c=S?S.couverture:{secteurs:0,total:5,moteurs:0,secteurs_l:[],moteurs_l:[]};
+  $('#txtCouverture').textContent=`Données : ${c.secteurs} secteurs sur ${c.total}`;
+  $('#anneauArc').setAttribute('stroke-dasharray',`${(88*c.secteurs/c.total).toFixed(1)} 88`);
+  $('#panSecteurs').innerHTML=c.secteurs_l.length?c.secteurs_l.map(s=>`<div class="cov"><span>${esc(s[0])}</span><span>au ${esc(s[1])}</span><small>${esc(s[2])}</small></div>`).join(''):'<p style="font-size:13px;color:var(--dim)">Aucun secteur mesuré.</p>';
+  $('#panMoteurs').innerHTML=c.moteurs_l.length?c.moteurs_l.map(m=>`<div class="cov"><span>${esc(m[0])}</span><span>au ${esc(m[1])}</span></div>`).join('')+'<div class="cov"><span style="color:var(--dim)">Calculs suspendus</span><span>Carburants (relevé non validé)</span></div><div class="cov"><span style="color:var(--dim)">Estimations</span><span>Marge+, Scanner Stock</span></div>':'<p style="font-size:13px;color:var(--dim)">Aucun moteur contributeur.</p>';
+}
+
+/* ---------------- interactions ---------------- */
+document.addEventListener('click',e=>{
+  const det=e.target.closest('.btn-det,.dom-l');
+  if(det){const id=det.getAttribute('aria-controls');const r=document.getElementById(id);const o=det.getAttribute('aria-expanded')==='true';det.setAttribute('aria-expanded',String(!o));r.classList.toggle('ouvert',!o);return;}
+  const acc=e.target.closest('[data-acc]');
+  if(acc&&!acc.classList.contains('fait')){acc.classList.add('fait');acc.textContent='✓ Acceptée';toast('Décision acceptée et inscrite au journal (dans la maquette, rien n\'est enregistré).');return;}
+  if(e.target.closest('[data-cockpit]')){e.preventDefault();toast('Ouvre le Cockpit sur la même station.');return;}
+  if(e.target.closest('[data-tempo]')){e.preventDefault();toast('Ouvre Tempo, onglet Mes objectifs.');return;}
+});
+document.querySelectorAll('#segSecteur button').forEach(b=>b.addEventListener('click',()=>{secteurG=b.dataset.s;document.querySelectorAll('#segSecteur button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderGraphe();}));
+document.querySelectorAll('#segPeriode button').forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;periodeG=b.dataset.p;renderGraphe();}));
+$('#btnPdf').addEventListener('click',()=>toast('Génère le rapport de direction existant, mêmes données que l\'écran.'));
+$('#selStation').addEventListener('change',e=>{station=e.target.value;charger();});
+$('#selPeriode').addEventListener('change',e=>{periodeDemandee=e.target.value;
+  const b=$('#bandePeriode');if(periodeDemandee==='derniere'){b.hidden=true;}else{b.hidden=false;$('#txtBandePeriode').textContent=`Période demandée : ${LIB_PER[periodeDemandee].toLowerCase()}. Chaque indicateur garde la période qu'il couvre réellement ; aucune valeur n'est extrapolée ni remplacée en silence.`;}
+  renderKpis(false);});
+function ouvrirPanneau(o){const p=$('#panneau');p.classList.toggle('ouvert',o);$('#voile').classList.toggle('ouvert',o);p.setAttribute('aria-hidden',String(!o));
+  if(o){p.removeAttribute('inert');$('#panFermer').focus();}else{p.setAttribute('inert','');$('#btnCouverture').focus();}}
+$('#btnCouverture').addEventListener('click',()=>ouvrirPanneau(true));
+$('#panFermer').addEventListener('click',()=>ouvrirPanneau(false));
+$('#voile').addEventListener('click',()=>ouvrirPanneau(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#panneau').classList.contains('ouvert'))ouvrirPanneau(false);});
+let tt;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('vu');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('vu'),2800);}
+
+$('#mqTheme').addEventListener('click',()=>{const r=document.documentElement;const sombre=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=sombre?'light':'dark';renderGraphe();});
+$('#mqMobile').addEventListener('click',e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(on));$('#page').classList.toggle('apercu-mobile',on);});
+$('#mqRejouer').addEventListener('click',charger);
+
+// Mobile : sections secondaires repliées par défaut (la vigilance reste dans la Lecture NEXUS, toujours visible).
+document.querySelectorAll('[data-repliable]').forEach(sec=>{const t=sec.querySelector('.zone-tete');const b=document.createElement('button');b.type='button';b.className='btn-zone';b.setAttribute('aria-expanded','false');b.textContent='Afficher';
+  b.addEventListener('click',()=>{const o=sec.classList.toggle('ouverte');b.setAttribute('aria-expanded',String(o));b.textContent=o?'Replier':'Afficher';if(o&&sec.querySelector('#graphe'))renderGraphe();});t.appendChild(b);});
+new ResizeObserver(en=>{$('#page').classList.toggle('compact',en[0].contentRect.width<641);}).observe($('#page'));
+function reveler(){document.querySelectorAll('.revele').forEach((s,i)=>{s.classList.remove('vu');setTimeout(()=>s.classList.add('vu'),RM?0:80+i*90);});}
+function charger(){
+  renderKpis(true);reveler();renderLecture();renderGraphe();renderTrajectoire();renderMaitrise();renderCouverture();
+  setTimeout(()=>renderKpis(false),RM?0:700);
+}
+charger();
+})();
+</script>
+
+</body>
+</html>

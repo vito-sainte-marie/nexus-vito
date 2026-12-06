@@ -387,6 +387,7 @@
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-brief-zones.css?v=20261206r1">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0300">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
@@ -400,7 +401,7 @@
 </head>
 <body>
 <div class="phone">
-  <div class="header nx-entete nx-entete--standard" id="nexus-header"></div>
+  <div class="header nx-entete nx-entete--direction" id="nexus-header"></div>
   <div class="divider"></div>
   <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
    <div class="nsk-body">
@@ -1264,7 +1265,7 @@
     }).join('');
     return `
       <header class="brief-hero brief-entete">
-        <h1 class="brief-titre">Brief du jour</h1>
+        <h2 class="brief-titre">Brief du jour</h2>
         <div class="brief-date">${brief.periodeLabel}</div>
         <p class="brief-fiabilite">${fiab.secteursMesures} secteur${fiab.secteursMesures > 1 ? 's' : ''} sur ${fiab.totalSecteurs} mesuré${fiab.secteursMesures > 1 ? 's' : ''}${fiab.dimensionsNonMesurees.length ? ` · ${fiab.dimensionsNonMesurees.length} dimension${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''} non mesurée${fiab.dimensionsNonMesurees.length > 1 ? 's' : ''}` : ''}</p>
         <p class="brief-synthese">${brief.synthese}</p>
@@ -1833,6 +1834,65 @@
     document.getElementById('btnRegenererRapport').addEventListener('click', lancerGenerationRapport);
   }
 
+  // ------------------------------------------------------------
+  // Refonte gérant, lot R1 (présentation seule) : Zone 1 (en-tête de direction) et Zone 2 (quatre indicateurs).
+  // Aucun calcul : tout vient de brief.lectures et de brief.axes, déjà construits. Les chiffres sont ceux rendus par les moteurs.
+  // ------------------------------------------------------------
+  function echapperZ1(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function majEnteteZ1(brief) {
+    const periode = document.getElementById('z1Periode'), maj = document.getElementById('z1Maj'), cov = document.getElementById('z1TxtCouverture'), arc = document.getElementById('z1Arc'), pdf = document.getElementById('btnPdfZ1');
+    if (!periode || !brief || !brief.lectures) return;
+    periode.textContent = String(brief.periodeLabel || '').replace(/^Période analysée\s*:\s*/, '') || 'période non précisée';
+    let horodatage = '';
+    try { horodatage = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: FUSEAU_STATION || undefined }).format(new Date()).replace(',', ' ·').replace(/\s+/g, ' '); } catch (e) { horodatage = ''; }
+    maj.textContent = horodatage || 'non disponible';
+    const f = brief.lectures.fiabilite;
+    if (f && f.totalSecteurs > 0) {
+      cov.textContent = `Données : ${f.secteursMesures} secteur${f.secteursMesures > 1 ? 's' : ''} sur ${f.totalSecteurs}`;
+      if (arc) arc.setAttribute('stroke-dasharray', `${(88 * f.secteursMesures / f.totalSecteurs).toFixed(1)} 88`);
+    } else cov.textContent = 'Données : couverture non mesurée';
+    if (pdf) { pdf.disabled = false; if (!pdf.dataset.cable) { pdf.dataset.cable = '1'; pdf.addEventListener('click', () => { const b = document.getElementById('btnGenererRapport'); if (b && !b.disabled) b.click(); }); } }
+  }
+  // Les quatre indicateurs de la maquette, dans cet ordre, quand le site les porte : Carburants, Boutique (secteur Commerce), Marge boutique, FDJ.
+  const Z2_INDICATEURS = [{ id: 'carburants', nom: 'Carburants' }, { id: 'commerce', nom: 'Boutique' }, { id: 'marge', nom: 'Marge boutique' }, { id: 'fdj', nom: 'FDJ' }];
+  function renderZ2(brief) {
+    const E = echapperZ1;
+    const jj = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : null; };
+    const cartes = Z2_INDICATEURS.map(ind => {
+      const a = (brief.axes || []).find(x => x.id === ind.id);
+      if (!a) return '';
+      const lec = a.lecture || null;
+      const perf = lec && lec.performance && (lec.performance.chiffre || lec.performance.texte) ? lec.performance : null;
+      const etat = etatStatut(a.statut);
+      let valeur = null, lib = '', periode = '';
+      if (perf && perf.chiffre) { valeur = perf.chiffre; lib = perf.reference || ''; }
+      else if (perf && perf.texte) {
+        const m = /^([+−-]\d+(?:,\d+)? ?%)\s*(.*)$/.exec(perf.texte);
+        if (m) { valeur = m[1]; lib = m[2]; } else lib = perf.texte;
+      }
+      const date = lec && lec.donnees && lec.donnees.date ? jj(lec.donnees.date) : null;
+      const jours = /sur (\d+) jours/.exec(lib);
+      if (valeur) {
+        if (a.id === 'marge') { const r = /^([^,]+), (.+)$/.exec(perf.reference || ''); if (r) { lib = r[1]; periode = r[2]; } }
+        else if (a.id === 'commerce') periode = brief.periodeAffichage ? `${jj(brief.periodeAffichage.debut)} → ${jj(brief.periodeAffichage.fin)}` : '';
+        else if (jours) periode = `${jours[1]} jours${date ? ' au ' + date : ''}`;
+      }
+      if (!periode) periode = 'période non précisée';
+      return `<article class="z2-carte" data-indicateur="${ind.id}" aria-label="${E(ind.nom)}">
+        <div class="z2-carte-tete"><span>${E(ind.nom)}</span><span>${etat.badge}</span></div>
+        ${valeur ? `<div class="z2-valeur">${E(valeur)}</div>` : '<div class="z2-valeur z2-vide">non mesuré</div>'}
+        <div class="z2-lib">${E(lib)}</div>
+        <div class="z2-periode">${E(periode)}</div>
+        <div class="z2-pied"><span>${date ? 'Données au ' + date : ''}</span><a href="${E(a.cible)}">Détails<span class="visually-hidden"> : ${E(ind.nom)}</span></a></div>
+      </article>`;
+    }).join('');
+    if (!cartes) return '';
+    return `<section class="z2" aria-labelledby="z2-titre">
+      <div class="z2-tete"><div><h2 class="z2-titre" id="z2-titre">Performance de la station</h2><p class="z2-sous">Chaque indicateur affiche sa propre période : elles ne sont pas toutes identiques.</p></div></div>
+      <div class="z2-grille">${cartes}</div>
+    </section>`;
+  }
+
   function renderBrief() {
     const root = document.getElementById('briefRoot');
     dernierRapportPdf = null; // un Brief déjà rafraîchi invalide le rapport déjà généré
@@ -1859,6 +1919,8 @@
       return;
     }
 
+    majEnteteZ1(BRIEF);
+
     // Ordre Brief V3 (audit, section 4) : A Verdict (hero) → B Secteurs →
     // C Ce qui a changé → D Forces → E Ce qui freine → F Lecture du
     // directeur d'exploitation → G Décisions de direction → vigilance →
@@ -1866,6 +1928,7 @@
     root.innerHTML = `<div class="desktop-grid">
       ${renderAlerteConnexion()}
       ${renderSondeAlertes()}
+      ${renderZ2(BRIEF)}
       ${renderHeroEtSynthese(BRIEF)}
       ${renderBoussole(BRIEF)}
       ${renderEvolution()}
@@ -2234,14 +2297,28 @@
     const header = document.getElementById('nexus-header');
     // Lot T1 : en-tête premium (feuille partagée nexus-entete.css). Pas de logo (décision du gérant, 05/12) ; l'ordre des scripts différés est figé, le gabarit reste donc ici.
     const badgeRole = String(STATION_CONFIG.manager_role || "").trim() ? `<span class="role-badge">${STATION_CONFIG.manager_role}</span>` : "";
+    const echapperZ1 = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     header.innerHTML = `
-      <div class="nx-corps">
-        <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS</p>
-        <div class="nx-titre nx-in" style="--nx-d:100ms">Brief ${badgeRole}</div>
-        <p class="nx-signature nx-in" style="--nx-d:150ms">Voir clair. <span>Décider juste.</span></p>
-        <div class="station nx-in" style="--nx-d:200ms">${STATION_CONFIG.station_nom}</div>
+      <div class="z1-haut">
+        <div class="nx-corps">
+          <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · DIRECTION</p>
+          <h1 class="nx-titre nx-in" style="--nx-d:100ms">Brief ${badgeRole}</h1>
+          <p class="nx-signature nx-in" style="--nx-d:150ms"><b>Voir clair.</b> <span>Décider juste.</span></p>
+        </div>
+        <div class="z1-actions">
+          <button type="button" class="z1-pdf" id="btnPdfZ1" aria-label="Générer le rapport PDF" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+            <span class="z1-long">Rapport PDF</span><span class="z1-court">PDF</span>
+          </button>
+          <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
+        </div>
       </div>
-      <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
+      <div class="z1-bas">
+        <div class="z1-champ"><span class="z1-lib">Station</span><span class="z1-val" id="z1Station">${echapperZ1(STATION_CONFIG.station_nom)}</span></div>
+        <div class="z1-champ"><span class="z1-lib">Période</span><span class="z1-val" id="z1Periode"><span class="squelette" aria-hidden="true"></span></span></div>
+        <div class="z1-champ"><span class="z1-lib">Actualisé</span><span class="z1-val" id="z1Maj"><span class="squelette" aria-hidden="true"></span></span></div>
+        <span class="z1-couverture" id="z1Couverture"><svg class="z1-anneau" viewBox="0 0 36 36" aria-hidden="true"><circle class="z1-piste" cx="18" cy="18" r="14" fill="none" stroke-width="4"/><circle id="z1Arc" class="z1-arc" cx="18" cy="18" r="14" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 88" transform="rotate(-90 18 18)"/></svg><span id="z1TxtCouverture">Données : en cours de lecture</span></span>
+      </div>`;
     JOURNAL_PROMISE = lancerJournalDecisions();
     await rafraichir();
   });

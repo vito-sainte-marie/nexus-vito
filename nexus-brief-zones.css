@@ -1,0 +1,70 @@
+/* ------------------------------------------------------------
+   NEXUS Brief, refonte gérant (lot R1) : Zone 1 (en-tête de direction) et Zone 2 (performance de la station).
+   Maquette validée par le gérant le 06/12/2026 : docs/conception/brief-refonte/brief-refonte-maquette.html.
+   Exception de charte (D1) : l'en-tête est sombre par conception dans les deux thèmes, donc ses couleurs sont fixes ;
+   le visuel (assets/brief/) est un décor et ne porte jamais une donnée. Le reste suit les jetons de la page.
+   ------------------------------------------------------------ */
+#nexus-header.nx-entete.nx-entete--direction{
+  --z1-texte:#EAF1F7; --z1-mid:#9FB2C5; --z1-cyan:#4FC3D9; --z1-trait:rgba(159,178,197,.28);
+  display:flex; flex-direction:column; justify-content:space-between; gap:0; align-items:stretch;
+  min-height:236px; margin:12px 12px 0; padding:26px 24px 18px; border-radius:18px; border:0;
+  background:#0B1B33; color:var(--z1-texte);
+}
+.nx-entete--direction::before{content:""; position:absolute; inset:0; z-index:-2; background:url("assets/brief/brief-entete-900.webp") right 38% / cover no-repeat; mask-image:none; -webkit-mask-image:none; opacity:1;}
+@media (min-width:900px){.nx-entete--direction::before{background-image:url("assets/brief/brief-entete-1600.webp");}}
+/* voile de lisibilité, le même dans les deux thèmes : texte à gauche, bandeau des champs en bas */
+.nx-entete--direction::after{content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(90deg,rgba(7,18,38,.92) 0%,rgba(7,18,38,.78) 30%,rgba(7,18,38,.15) 62%,transparent 80%),
+             linear-gradient(0deg,rgba(7,18,38,.88) 0%,rgba(7,18,38,.45) 30%,transparent 55%);}
+.nx-entete--direction > .nexus-retour-btn{align-self:flex-start; margin:0 0 10px;}
+.z1-haut{display:flex; gap:16px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap;}
+.nx-entete--direction .nx-surtitre{color:#7FD3E3; font-family:var(--mono); font-size:11px; letter-spacing:.22em;}
+.nx-entete--direction .nx-surtitre::after{background:currentColor;}
+.nx-entete--direction .nx-titre{font-size:56px; font-weight:700; letter-spacing:-.025em; line-height:1; color:var(--z1-texte); margin:6px 0; text-shadow:0 2px 18px rgba(0,0,0,.35);}
+.nx-entete--direction .nx-signature{color:var(--z1-mid); font-size:15px; margin:0;}
+.nx-entete--direction .nx-signature span{color:var(--z1-mid);}
+.nx-entete--direction .nx-signature b{color:var(--z1-texte); font-weight:600;}
+.z1-actions{display:flex; gap:8px; align-items:center;}
+.z1-pdf{display:inline-flex; align-items:center; gap:8px; border:0; border-radius:8px; padding:10px 14px; min-height:42px; cursor:pointer; background:#4FC3D9; color:#04141A; font-family:var(--sans); font-weight:700; font-size:14px;}
+.z1-pdf svg{width:16px; height:16px;}
+.z1-pdf .z1-court{display:none;}
+.z1-pdf:disabled{opacity:.55; cursor:default;}
+.nx-entete--direction .menu-btn{margin-left:0; color:var(--z1-texte); border-color:var(--z1-trait); background:rgba(255,255,255,.06);}
+.z1-bas{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-top:16px; padding-top:14px; border-top:1px solid rgba(159,178,197,.18);}
+.z1-champ{display:flex; flex-direction:column; gap:3px; min-width:0;}
+.z1-lib{font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--z1-mid);}
+.z1-val{font-size:14px; color:var(--z1-texte);}
+.z1-val .squelette{width:10ch;}
+.z1-couverture{margin-left:auto; display:inline-flex; align-items:center; gap:8px; border:1px solid var(--z1-trait); border-radius:999px; padding:6px 12px; background:rgba(255,255,255,.05); color:var(--z1-texte); min-height:38px; font-size:13px;}
+.z1-anneau{width:22px; height:22px; flex:none;}
+.z1-piste{stroke:rgba(159,178,197,.3);}
+.z1-arc{stroke:#4FC3D9;}
+@media (max-width:640px){
+  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:0;}
+  .nx-entete--direction .nx-titre{font-size:40px;}
+  .z1-pdf .z1-long{display:none;} .z1-pdf .z1-court{display:inline;}
+  .z1-couverture{margin-left:0;}
+}
+
+/* squelette de chargement : jamais un zéro fictif */
+.squelette{display:inline-block; height:1em; width:7ch; border-radius:6px; vertical-align:middle;
+  background:linear-gradient(90deg,var(--panel-raised),var(--hairline),var(--panel-raised)); background-size:200% 100%; animation:z-sq 1.2s linear infinite;}
+@keyframes z-sq{to{background-position:-200% 0;}}
+@media (prefers-reduced-motion: reduce){.squelette{animation:none;}}
+
+/* ---------- Zone 2 : performance de la station ---------- */
+.z2{margin:22px 20px 6px;}
+.z2-tete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
+.z2-titre{font-family:var(--sans); font-weight:700; font-size:19px; margin:0;}
+.z2-sous{font-size:12.5px; color:var(--text-dim); margin:2px 0 0;}
+.z2-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;}
+@media (min-width:860px){.z2-grille{grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;}}
+.z2-carte{display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px 14px 10px; border:1px solid var(--hairline); border-radius:12px; background:var(--panel);}
+.z2-carte-tete{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; font-size:13px; font-weight:600; color:var(--text-mid);}
+.z2-valeur{font-family:var(--mono); font-weight:600; font-size:26px; letter-spacing:-.02em; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.z2-valeur.z2-vide{font-size:15px; font-weight:500; color:var(--text-dim); white-space:normal;}
+.z2-lib{font-size:12.5px; color:var(--text-dim);}
+.z2-periode{font-family:var(--mono); font-size:11.5px; color:var(--text-dim);}
+.z2-pied{margin-top:auto; padding-top:8px; border-top:1px solid var(--hairline); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 6px; font-size:12px;}
+.z2-pied a{font-weight:600; color:var(--cyan); text-decoration:none; min-height:32px; display:inline-flex; align-items:center;}
+@media (min-width:860px){.z2-valeur{font-size:30px;}}

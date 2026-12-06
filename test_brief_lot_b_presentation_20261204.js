@@ -49,7 +49,7 @@ function epreuves(page, nom) {
   const stable = rendre(g), ctrl = rendre(g, d => { d.constatTempo.detailOperations = 30; d.nbCritiquesCaisse = 2; return d; });
   const partiel = rendre(g, d => { d.fdjResume = { nbQuartsControles: 0 }; d.carburants = null; d.facteurs.cibleMarge = null; return d; });
   t(nom + 'en-tête : titre, date, fiabilité en une ligne', () => {
-    assert.ok(/<h1 class="brief-titre">Brief du jour<\/h1>/.test(stable.hero));
+    assert.ok(/<h2 class="brief-titre">Brief du jour<\/h2>/.test(stable.hero));
     assert.ok(/<header class="brief-hero brief-entete">/.test(stable.hero), 'le banc de fumée cherche #briefRoot .brief-hero (reference.json)');
     assert.ok(/Période analysée/.test(stable.hero) && /5 secteurs sur 5 mesurés/.test(stable.hero));
     assert.ok(/3 secteurs sur 5 mesurés/.test(partiel.hero) && /dimensions? non mesurée/.test(partiel.hero));
