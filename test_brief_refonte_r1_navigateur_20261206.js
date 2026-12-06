@@ -38,6 +38,15 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
       const p = await nav.newPage({ viewport: { width: w, height: h }, });
       await p.addInitScript((th) => { try { localStorage.setItem('nexus_theme', th); } catch (e) {} }, theme);
       const lib = `${theme === 'sombre' ? 'Nuit' : 'Jour'} ${w}`;
+      const contraste = (sel, fondSel) => p.evaluate(([s, f]) => {
+        const rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+        const lum = ([r, g, b]) => { const u = [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * u[0] + 0.7152 * u[1] + 0.0722 * u[2]; };
+        const el = document.querySelector(s), fe = document.querySelector(f);
+        const t = rgb(getComputedStyle(el).color), bgc = rgb(getComputedStyle(fe).backgroundColor);
+        const a = bgc.length > 3 ? bgc[3] : 1; const worst = [255, 255, 255]; // pire fond possible derrière un fond translucide : blanc
+        const b = [0, 1, 2].map(i => bgc[i] * a + worst[i] * (1 - a));
+        const l1 = lum(t), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      }, [sel, fondSel]);
       await p.goto(`http://localhost:${port}/plein`);
       await p.waitForTimeout(300);
       ok(await p.evaluate(() => document.documentElement.getAttribute('data-theme')) === theme, lib + ' : thème appliqué');
@@ -64,12 +73,18 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
       ok(m.defil <= 0 && !m.debordeCarte, lib + ' : aucun débordement horizontal');
       if (w >= 900) ok(m.basCartes <= h, lib + ' : en-tête et quatre cartes visibles sans défiler (bas des cartes à ' + Math.round(m.basCartes) + ' px)');
       else ok(m.hautCarte1 < h - 40 && m.haut.bottom <= m.hautCarte1, lib + ' : en-tête complet puis haut de la première carte visible (' + Math.round(m.hautCarte1) + ' px)');
+      // R1-b : le bouton Menu garde un fond sombre quasi opaque, même sur la partie claire du visuel ; R1-c : contraste du texte secondaire de Z2
+      const alpha = await p.evaluate(() => { const c = getComputedStyle(document.querySelector('.nx-entete--direction .menu-btn')).backgroundColor.match(/[\d.]+/g).map(Number); return c.length > 3 ? c[3] : 1; });
+      ok(alpha >= 0.6, lib + ' : bouton Menu sur fond sombre opaque (opacité ' + alpha + ')');
+      ok(await contraste('.nx-entete--direction .menu-btn', '.nx-entete--direction .menu-btn') >= 4.5, lib + ' : texte du bouton Menu lisible même sur fond blanc derrière');
+      for (const s of ['.z2-lib', '.z2-periode']) { const c = await contraste(s, '.z2-carte'); ok(c >= 4.5, lib + ' : contraste de ' + s + ' = ' + c.toFixed(2) + ' (≥ 4,5)'); }
       // le bouton PDF de l'en-tête déclenche le bouton existant, sans autre logique
       await p.click('#btnPdfZ1'); ok(await p.evaluate(() => window.__clics) === 1, lib + ' : le bouton Rapport PDF de l\'en-tête déclenche le rapport actuel');
       // Données insuffisantes : jamais un zéro
       await p.goto(`http://localhost:${port}/vide`); await p.waitForTimeout(200);
       const t = await p.evaluate(() => [...document.querySelectorAll('.z2-carte')].map(c => c.querySelector('.z2-valeur').textContent + '|' + c.querySelector('.z2-periode').textContent));
       ok(t.length === 4 && t.every(x => x === 'non mesuré|période non précisée'), lib + ' : non mesuré, période non précisée, jamais un zéro');
+      { const c = await contraste('.z2-vide', '.z2-carte'); ok(c >= 4.5, lib + ' : contraste de « non mesuré » = ' + c.toFixed(2) + ' (≥ 4,5)'); }
       ok(await p.evaluate(() => document.getElementById('z1Maj').textContent) === 'non disponible', lib + ' : sans date de donnée, « non disponible »');
       await p.goto(`http://localhost:${port}/vide-sans-carburants`); await p.waitForTimeout(200);
       ok(await p.evaluate(() => document.querySelectorAll('.z2-carte').length) === 3, lib + ' : un indicateur que le site ne porte pas n\'est pas affiché');
