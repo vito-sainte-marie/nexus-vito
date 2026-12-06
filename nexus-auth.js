@@ -108,12 +108,14 @@ async function nexusAttendreGardeModeTestInventaire() {
   return false;
 }
 
+// Une lecture de fiche en échec ou une fiche absente ferme la session de CET onglet seulement (scope local) : un signOut global
+// révoquerait aussi les jetons des autres onglets et appareils sur une simple erreur réseau passagère (AUTH-1, 06/12/2026).
 async function nexusRequireAuth() {
   const { data: { session } } = await nexusClient.auth.getSession();
   if (!session) { window.location.href = "NEXUS-Login-v1.html"; return null; }
   const { data: employee, error } = await nexusClient.from("employees").select("id, username, nom, role, est_createur, site_id").eq("id", session.user.id).single();
-  if (error || !employee) { await nexusClient.auth.signOut(); window.location.href = "NEXUS-Login-v1.html"; return null; }
-  if (!employee.site_id) { console.error('nexusRequireAuth: employé sans site_id — configuration de compte incomplète.'); await nexusClient.auth.signOut(); window.location.href = "NEXUS-Login-v1.html?erreur=site_manquant"; return null; }
+  if (error || !employee) { await nexusClient.auth.signOut({ scope: 'local' }); window.location.href = "NEXUS-Login-v1.html"; return null; }
+  if (!employee.site_id) { console.error('nexusRequireAuth: employé sans site_id — configuration de compte incomplète.'); await nexusClient.auth.signOut({ scope: 'local' }); window.location.href = "NEXUS-Login-v1.html?erreur=site_manquant"; return null; }
   employee.consultation_externe=false;
   if(employee.est_createur){const siteConsulte=localStorage.getItem('nexus_site_consulte_createur');if(siteConsulte&&siteConsulte!==employee.site_id){employee.site_id=siteConsulte;employee.consultation_externe=true;}}
   employee.role_reel=employee.role;
