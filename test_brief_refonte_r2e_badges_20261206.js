@@ -6,7 +6,7 @@ const D = __dirname, lire = f => fs.readFileSync(path.join(D, f), 'utf8'), PAGE 
 const styles = (PAGE.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
 function fonction(nom) { const i = PAGE.indexOf('  function ' + nom + '('); if (i < 0) throw new Error('fonction introuvable : ' + nom); let d = 0, k = PAGE.indexOf('{', i); for (let j = k; j < PAGE.length; j++) { if (PAGE[j] === '{') d++; else if (PAGE[j] === '}' && --d === 0) return PAGE.slice(i, j + 1); } }
 const Z2I = PAGE.match(/  const Z2_INDICATEURS = [^\n]*/)[0];
-const code = Z2I + '\n' + ['echapperZ1', 'badgeMaitrise', 'renderZ2', 'renderCarburants'].map(fonction).join('\n');
+const code = Z2I + '\n' + ['echapperZ1', 'badgeMaitrise', 'carteZ2', 'renderZ2', 'renderCarburants'].map(fonction).join('\n');
 const g = { console }; g.window = g; g.globalThis = g; vm.createContext(g);
 ['nexus-marge-officielle.js', 'nexus-carburant-moteur.js', 'nexus-boussole-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js'].forEach(f => vm.runInContext(lire(f), g));
 const ENTREES = ['carburants', 'commerce', 'marge', 'fdj', 'operations'].map(id => ({ id, label: id, icone: id, cible: id + '.html' }));

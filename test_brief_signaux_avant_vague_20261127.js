@@ -3,7 +3,7 @@ const fs = require('fs'); const assert = require('assert');
 const h = fs.readFileSync(__dirname + '/NEXUS-Brief-v1.html', 'utf8');
 const iSig = h.indexOf('const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(');
 const iJour = h.indexOf('const jourStationPromise = nexusAujourdhuiStation(');
-const iVague = h.indexOf('await Promise.all([', iJour);
+const iVague = h.indexOf('const lancement = [', iJour); // lot CH-2b : les seize lectures sont lancées dans un tableau, attendu ensuite par Promise.all(lancement)
 const iAttente = h.indexOf('const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);');
 assert(iSig > 0 && iJour > iSig, 'lancement des signaux et du jour');
 assert(iVague > iJour, 'la grande vague vient après le lancement');
