@@ -11,11 +11,11 @@ const gab = BRIEF.match(/header\.innerHTML = `([\s\S]*?)`;/)[1].replace('${badge
 const ouverture = BRIEF.match(/<div class="header nx-entete[^>]*id="nexus-header">/)[0];
 const code = BRIEF.slice(BRIEF.indexOf('  function echapperZ1'), BRIEF.indexOf('  function renderBrief()'));
 const AXES = [
-  { id: 'carburants', cible: 'NEXUS-Carburants-Pilotage-v1.html', statut: 'Sous contrôle', lecture: { performance: { etat: 'mesuree', texte: '−1,8 % en volume sur 7 jours', chiffre: null, reference: null }, donnees: { date: '2026-12-04' } } },
-  { id: 'commerce', cible: 'NEXUS-Produits-v1.html', statut: 'À surveiller', lecture: { performance: { etat: 'mesuree', texte: '−3,2 % de chiffre d\'affaires par rapport à la période comparable', chiffre: null, reference: null }, donnees: { date: '2026-11-30' } } },
-  { id: 'marge', cible: 'NEXUS-Scanner-v1.html', statut: 'Non évaluée', lecture: { performance: { etat: 'mesuree', texte: '26,4 % (novembre 2026, partiel : 21 jours sur 30), objectif à définir', chiffre: '26,4 %', reference: 'objectif à définir, novembre 2026, partiel : 21 jours sur 30' }, donnees: { date: '2026-11-30' } } },
-  { id: 'fdj', cible: 'NEXUS-FDJ-Analyse-v1.html', statut: 'À corriger', lecture: { performance: { etat: 'mesuree', texte: '+12,4 % de chiffre d\'affaires sur 7 jours', chiffre: null, reference: null }, donnees: { date: '2026-12-04' } } },
-  { id: 'operations', cible: 'NEXUS-Verify-v1.html', statut: 'Sous contrôle', lecture: { performance: { etat: 'sans_objet', texte: null }, donnees: { date: null } } }
+  { id: 'carburants', confiance: 'RÉEL', cible: 'NEXUS-Carburants-Pilotage-v1.html', statut: 'Sous contrôle', lecture: { performance: { etat: 'mesuree', texte: '−1,8 % en volume sur 7 jours', chiffre: null, reference: null }, donnees: { date: '2026-12-04' } } },
+  { id: 'commerce', confiance: 'RÉEL', cible: 'NEXUS-Produits-v1.html', statut: 'À surveiller', lecture: { performance: { etat: 'mesuree', texte: '−3,2 % de chiffre d\'affaires par rapport à la période comparable', chiffre: null, reference: null }, donnees: { date: '2026-11-30' } } },
+  { id: 'marge', confiance: 'RÉEL', cible: 'NEXUS-Scanner-v1.html', statut: 'Non évaluée', lecture: { performance: { etat: 'mesuree', texte: '26,4 % (novembre 2026, partiel : 21 jours sur 30), objectif à définir', chiffre: '26,4 %', reference: 'objectif à définir, novembre 2026, partiel : 21 jours sur 30' }, donnees: { date: '2026-11-30' } } },
+  { id: 'fdj', confiance: 'RÉEL', cible: 'NEXUS-FDJ-Analyse-v1.html', statut: 'À corriger', lecture: { performance: { etat: 'mesuree', texte: '+12,4 % de chiffre d\'affaires sur 7 jours', chiffre: null, reference: null }, donnees: { date: '2026-12-04' } } },
+  { id: 'operations', confiance: 'RÉEL', cible: 'NEXUS-Verify-v1.html', statut: 'Sous contrôle', lecture: { performance: { etat: 'sans_objet', texte: null }, donnees: { date: null } } }
 ];
 const AXES_VIDES = AXES.map(a => ({ ...a, statut: 'Données insuffisantes', lecture: { performance: { etat: 'non_mesuree', texte: null, chiffre: null, reference: null }, donnees: { date: null } } }));
 const brief = (axes) => ({ axes, periodeLabel: 'Période analysée : 10 nov. – 30 nov.', periodeAffichage: { debut: '2026-11-10', fin: '2026-11-30' }, lectures: { fiabilite: { secteursMesures: 4, totalSecteurs: 5 } } });
@@ -49,7 +49,7 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
           valeurs: cartes.map(c => c.querySelector('.z2-valeur').textContent), libs: cartes.map(c => c.querySelector('.z2-lib').textContent), periodes: cartes.map(c => c.querySelector('.z2-periode').textContent),
           haut: r('#nexus-header'), basCartes: Math.max(...cartes.map(c => c.getBoundingClientRect().bottom)), hautCarte1: cartes[0].getBoundingClientRect().top, hautCartes: cartes.map(c => c.getBoundingClientRect().top),
           defil: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          z1: { periode: document.getElementById('z1Periode').textContent, maj: document.getElementById('z1Maj').textContent, cov: document.getElementById('z1TxtCouverture').textContent, arc: document.getElementById('z1Arc').getAttribute('stroke-dasharray'), pdfOff: document.getElementById('btnPdfZ1').disabled, station: document.getElementById('z1Station').textContent, h1: document.querySelectorAll('h1').length, titre: getComputedStyle(document.querySelector('.nx-titre')).fontSize },
+          z1: { periode: document.getElementById('z1Periode').textContent, maj: document.getElementById('z1Maj').textContent, lib: document.getElementById('z1Maj').previousElementSibling.textContent, cov: document.getElementById('z1TxtCouverture').textContent, arc: document.getElementById('z1Arc').getAttribute('stroke-dasharray'), pdfOff: document.getElementById('btnPdfZ1').disabled, station: document.getElementById('z1Station').textContent, h1: document.querySelectorAll('h1').length, titre: getComputedStyle(document.querySelector('.nx-titre')).fontSize },
           visuel: getComputedStyle(document.querySelector('#nexus-header'), '::before').backgroundImage,
           debordeCarte: cartes.some(c => c.scrollWidth > c.clientWidth + 1),
         };
@@ -58,7 +58,7 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
       ok(m.valeurs.join('|') === '−1,8 %|−3,2 %|26,4 %|+12,4 %', lib + ' : gros chiffre = valeur rendue par les moteurs (' + m.valeurs.join('|') + ')');
       ok(m.libs[0] === 'en volume sur 7 jours' && /^de chiffre d'affaires par rapport/.test(m.libs[1]) && m.libs[2] === 'objectif à définir' && /^de chiffre d'affaires sur 7 jours/.test(m.libs[3]), lib + ' : le sens est écrit en clair');
       ok(m.periodes.join('|') === '7 jours au 04/12|10/11 → 30/11|novembre 2026, partiel : 21 jours sur 30|7 jours au 04/12', lib + ' : période propre à chaque carte (' + m.periodes.join('|') + ')');
-      ok(m.z1.periode === '10 nov. – 30 nov.' && /^Données : 4 secteurs sur 5$/.test(m.z1.cov) && m.z1.arc.startsWith('70.4') && !m.z1.pdfOff && m.z1.station === 'Station fictive' && /\d{2}\/\d{2}/.test(m.z1.maj), lib + ' : station, période, actualisation, couverture, PDF actif');
+      ok(m.z1.periode === '10 nov. – 30 nov.' && /^Données : 4 secteurs sur 5$/.test(m.z1.cov) && m.z1.arc.startsWith('70.4') && !m.z1.pdfOff && m.z1.station === 'Station fictive' && m.z1.maj === '04/12' && m.z1.lib === 'Données au', lib + ' : station, période, date des données la plus récente (04/12), couverture, PDF actif');
       ok(m.z1.h1 === 1 && m.z1.titre === (w >= 641 ? '56px' : '40px'), lib + ' : un seul h1, titre ' + m.z1.titre);
       ok(/brief-entete-(1600|900)\.webp/.test(m.visuel), lib + ' : visuel d\'en-tête présent (' + (w >= 900 ? '1600' : '900') + ')');
       ok(m.defil <= 0 && !m.debordeCarte, lib + ' : aucun débordement horizontal');
@@ -70,6 +70,7 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
       await p.goto(`http://localhost:${port}/vide`); await p.waitForTimeout(200);
       const t = await p.evaluate(() => [...document.querySelectorAll('.z2-carte')].map(c => c.querySelector('.z2-valeur').textContent + '|' + c.querySelector('.z2-periode').textContent));
       ok(t.length === 4 && t.every(x => x === 'non mesuré|période non précisée'), lib + ' : non mesuré, période non précisée, jamais un zéro');
+      ok(await p.evaluate(() => document.getElementById('z1Maj').textContent) === 'non disponible', lib + ' : sans date de donnée, « non disponible »');
       await p.goto(`http://localhost:${port}/vide-sans-carburants`); await p.waitForTimeout(200);
       ok(await p.evaluate(() => document.querySelectorAll('.z2-carte').length) === 3, lib + ' : un indicateur que le site ne porte pas n\'est pas affiché');
       await p.close();

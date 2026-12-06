@@ -1843,9 +1843,10 @@
     const periode = document.getElementById('z1Periode'), maj = document.getElementById('z1Maj'), cov = document.getElementById('z1TxtCouverture'), arc = document.getElementById('z1Arc'), pdf = document.getElementById('btnPdfZ1');
     if (!periode || !brief || !brief.lectures) return;
     periode.textContent = String(brief.periodeLabel || '').replace(/^Période analysée\s*:\s*/, '') || 'période non précisée';
-    let horodatage = '';
-    try { horodatage = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: FUSEAU_STATION || undefined }).format(new Date()).replace(',', ' ·').replace(/\s+/g, ' '); } catch (e) { horodatage = ''; }
-    maj.textContent = horodatage || 'non disponible';
+    // Date des données la plus récente parmi les secteurs mesurés (celle que les moteurs rendent déjà) ; jamais l'heure d'affichage.
+    const dates = (brief.axes || []).filter(x => x.confiance === 'RÉEL').map(x => x.lecture && x.lecture.donnees && x.lecture.donnees.date).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).map(d => d.slice(0, 10)).sort();
+    const recente = dates.length ? dates[dates.length - 1] : null;
+    maj.textContent = recente ? `${recente.slice(8, 10)}/${recente.slice(5, 7)}` : 'non disponible';
     const f = brief.lectures.fiabilite;
     if (f && f.totalSecteurs > 0) {
       cov.textContent = `Données : ${f.secteursMesures} secteur${f.secteursMesures > 1 ? 's' : ''} sur ${f.totalSecteurs}`;
@@ -2316,7 +2317,7 @@
       <div class="z1-bas">
         <div class="z1-champ"><span class="z1-lib">Station</span><span class="z1-val" id="z1Station">${echapperZ1(STATION_CONFIG.station_nom)}</span></div>
         <div class="z1-champ"><span class="z1-lib">Période</span><span class="z1-val" id="z1Periode"><span class="squelette" aria-hidden="true"></span></span></div>
-        <div class="z1-champ"><span class="z1-lib">Actualisé</span><span class="z1-val" id="z1Maj"><span class="squelette" aria-hidden="true"></span></span></div>
+        <div class="z1-champ"><span class="z1-lib">Données au</span><span class="z1-val" id="z1Maj"><span class="squelette" aria-hidden="true"></span></span></div>
         <span class="z1-couverture" id="z1Couverture"><svg class="z1-anneau" viewBox="0 0 36 36" aria-hidden="true"><circle class="z1-piste" cx="18" cy="18" r="14" fill="none" stroke-width="4"/><circle id="z1Arc" class="z1-arc" cx="18" cy="18" r="14" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 88" transform="rotate(-90 18 18)"/></svg><span id="z1TxtCouverture">Données : en cours de lecture</span></span>
       </div>`;
     JOURNAL_PROMISE = lancerJournalDecisions();
