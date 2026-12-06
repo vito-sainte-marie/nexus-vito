@@ -387,6 +387,7 @@
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-brief-zones.css?v=20261206r1">
+<link rel="stylesheet" href="nexus-brief-performance.css?v=20261206r4">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261206ch1">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
@@ -478,6 +479,7 @@
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
 <script defer src="nexus-brief-evolution.js?v=20261204le2"></script>
+<script defer src="nexus-brief-performance.js?v=20261206r4"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script defer src="nexus-brief-objectifs.js?v=20261204li"></script>
@@ -1338,29 +1340,30 @@
       </section>`;
   }
 
-  // Évolution (lot C, § 11.7 et § 18.3) : lue après le premier rendu, jamais bloquante. Une lecture en échec dit « non mesuré », jamais zéro.
-  let EVOLUTION_HTML = null, EVOLUTION_LANCEE = false;
+  // Évolution : un seul composant « Performance » (lot R4) remplace les trois courbes de 40 jours, « Direction sur 6 mois » et le tableau.
+  // Lue après le premier rendu, jamais bloquante, sans requête de plus (NexusBriefEvolution.charger, inchangé). Une lecture en échec dit
+  // « non mesuré », jamais zéro. Le composant est monté une fois : un re-rendu de la page le remonte avec le dernier modèle lu.
+  let EVOLUTION_MODELE = null, EVOLUTION_MESSAGE = null, EVOLUTION_LANCEE = false;
   function renderEvolution() {
-    return `<section class="section" id="evolutionBrief" aria-labelledby="evolution-titre">
-        <h2 class="section-title" id="evolution-titre"><span>Évolution</span></h2>
-        <div id="evolutionCorps">${EVOLUTION_HTML || '<p class="evo-vide">Lecture de l\'évolution en cours…</p>'}</div>
+    return `<section class="section" id="evolutionBrief" aria-label="Évolution commerciale">
+        <div id="evolutionCorps">${EVOLUTION_MODELE || EVOLUTION_MESSAGE ? '' : '<p class="evo-vide">Lecture de l\'évolution en cours…</p>'}</div>
       </section>`;
   }
+  function monterEvolution() {
+    const el = document.getElementById('evolutionCorps');
+    if (!el) return;
+    if (EVOLUTION_MODELE) NexusPerformance.monter(el, EVOLUTION_MODELE, { objectifs: null });
+    else if (EVOLUTION_MESSAGE) el.innerHTML = `<p class="evo-vide">${EVOLUTION_MESSAGE}</p>`;
+  }
   async function chargerEvolution() {
-    if (EVOLUTION_LANCEE) return;
+    if (EVOLUTION_LANCEE) { monterEvolution(); return; }
     EVOLUTION_LANCEE = true;
-    let html;
     try {
       const d = await NexusBriefEvolution.charger(nexusClient, SITE_ACTUEL, FUSEAU_STATION, NexusTempo, NexusMargeOfficielle);
-      if (d.indetermine) html = '<p class="evo-vide">Le fuseau horaire de la station est indéterminé : les courbes ne peuvent pas être datées.</p>';
-      else {
-        const echecs = [d.erreurs.audits ? 'carburant et boutique' : '', d.erreurs.fdj ? 'FDJ' : '', d.erreurs.marge ? 'marge' : ''].filter(Boolean);
-        html = NexusBriefEvolution.rendre(d, d.exclu, NexusTempo) + (echecs.length ? `<p class="evo-note">Lecture impossible pour : ${echecs.join(', ')}. Ces séries sont non mesurées, jamais comptées à zéro.</p>` : '');
-      }
-    } catch (e) { html = '<p class="evo-vide">Évolution non mesurée : la lecture a échoué.</p>'; }
-    EVOLUTION_HTML = html;
-    const el = document.getElementById('evolutionCorps');
-    if (el) el.innerHTML = html;
+      if (d.indetermine) EVOLUTION_MESSAGE = 'Le fuseau horaire de la station est indéterminé : les courbes ne peuvent pas être datées.';
+      else EVOLUTION_MODELE = NexusPerformance.modele(d, d.exclu, NexusTempo);
+    } catch (e) { EVOLUTION_MESSAGE = 'Évolution non mesurée : la lecture a échoué.'; }
+    monterEvolution();
   }
 
   // Objectifs et potentiel (lot E) : lu après le premier rendu, jamais bloquant. Sans droit de lecture, la partie objectifs n'apparaît pas.
