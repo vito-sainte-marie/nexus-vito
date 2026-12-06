@@ -21,7 +21,7 @@ const AXES = [
 const AXES_VIDES = AXES.map(a => ({ ...a, statut: 'Données insuffisantes', lecture: { performance: { etat: 'non_mesuree', texte: null, chiffre: null, reference: null, total: null }, maitrise: { etat: 'non_mesuree', anomalies: [], aConfirmer: [], libelle: null }, donnees: { date: null } } }));
 const brief = (axes) => ({ axes, periodeLabel: 'Période analysée : 10 nov. – 30 nov.', periodeAffichage: { debut: '2026-11-10', fin: '2026-11-30' }, lectures: { fiabilite: { secteursMesures: 4, totalSecteurs: 5 } } });
 const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="nexus-mouvement.css"><link rel="stylesheet" href="nexus-entete.css"><link rel="stylesheet" href="nexus-brief-zones.css"><script src="nexus-theme.js"></script>' + styles + '</head><body><div class="phone">' + ouverture + gab + '</div><div id="racine"></div><button id="btnGenererRapport" type="button">Générer mon rapport</button>' +
-  '<script src="nexus-badge-etat.js"></script><script>let FUSEAU_STATION = "America/Martinique"; const etatStatut = s => ({ badge: NexusBadgeEtat.neutre(s) });\n' + code + '\nwindow.__b = ' + JSON.stringify(b) + '; window.__clics = 0; document.getElementById("btnGenererRapport").addEventListener("click", () => window.__clics++); majEnteteZ1(window.__b); document.getElementById("racine").innerHTML = renderZ2(window.__b);</script></body></html>';
+  '<script src="nexus-badge-etat.js"></script><script>let FUSEAU_STATION = "America/Martinique"; const etatStatut = s => ({ badge: NexusBadgeEtat.neutre(s) }); function iconeSecteur() { return ""; }\n' + code + '\nwindow.__b = ' + JSON.stringify(b) + '; window.__clics = 0; document.getElementById("btnGenererRapport").addEventListener("click", () => window.__clics++); majEnteteZ1(window.__b); document.getElementById("racine").innerHTML = renderZ2(window.__b);</script></body></html>';
 (async () => {
   const srv = http.createServer((req, res) => {
     const u = req.url.split('?')[0].replace(/^\//, '');
@@ -58,7 +58,7 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
         const cartes = [...document.querySelectorAll('.z2-carte')];
         return {
           nb: cartes.length, ordre: cartes.map(c => c.dataset.indicateur),
-          valeurs: cartes.map(c => c.querySelector('.z2-valeur').textContent), libs: cartes.map(c => c.querySelector('.z2-lib').textContent), periodes: cartes.map(c => c.querySelector('.z2-periode').textContent),
+          valeurs: cartes.map(c => c.querySelector('.z2-valeur').textContent), libs: cartes.map(c => c.querySelector('.z2-lib').childNodes[0].textContent), periodes: cartes.map(c => c.querySelector('.z2-periode').childNodes[0].textContent),
           badges: cartes.map(c => c.querySelector('[data-z2="maitrise"]').textContent.trim()), donnees: cartes.map(c => c.querySelector('[data-z2="donnees"]').textContent), petits: cartes.map(c => [...c.querySelectorAll('.z2-petit')].map(e => e.textContent)), liens: cartes.map(c => c.querySelector('.z2-det a').getAttribute('href')),
           haut: r('#nexus-header'), basCartes: Math.max(...cartes.map(c => c.getBoundingClientRect().bottom)), hautCarte1: cartes[0].getBoundingClientRect().top, hautCartes: cartes.map(c => c.getBoundingClientRect().top),
           defil: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -91,7 +91,7 @@ const page = (b) => '<!doctype html><html><head><meta charset="utf-8"><meta name
       await p.click('#btnPdfZ1'); ok(await p.evaluate(() => window.__clics) === 1, lib + ' : le bouton Rapport PDF de l\'en-tête déclenche le rapport actuel');
       // Données insuffisantes : jamais un zéro
       await p.goto(`http://localhost:${port}/vide`); await p.waitForTimeout(200);
-      const t = await p.evaluate(() => [...document.querySelectorAll('.z2-carte')].map(c => c.querySelector('.z2-valeur').textContent + '|' + c.querySelector('.z2-periode').textContent));
+      const t = await p.evaluate(() => [...document.querySelectorAll('.z2-carte')].map(c => c.querySelector('.z2-valeur').textContent + '|' + c.querySelector('.z2-periode').childNodes[0].textContent));
       ok(t.length === 4 && t.every(x => x === 'non mesuré|période non précisée'), lib + ' : non mesuré, période non précisée, jamais un zéro');
       { const c = await contraste('.z2-vide', '.z2-carte'); ok(c >= 4.5, lib + ' : contraste de « non mesuré » = ' + c.toFixed(2) + ' (≥ 4,5)'); }
       ok(await p.evaluate(() => document.getElementById('z1Maj').textContent) === 'non disponible', lib + ' : sans date de donnée, « non disponible »');
