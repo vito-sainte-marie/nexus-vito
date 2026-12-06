@@ -4,7 +4,7 @@ Audit des dépendances et fiche de conception, **sans code**. Demande du gérant
 
 ## 1. Ce que le Brief fait aujourd'hui
 
-**Un seul rendu, à la toute fin.** `construireBrief()` (NEXUS-Brief-v1.html:691) enchaîne ses lectures, assemble un objet unique `BRIEF`, puis `renderBrief()` (l.1927) remplace tout le contenu d'un seul `root.innerHTML`. Aucune section n'apparaît avant que tout soit prêt. Mesure R0 : premier affichage 600 à 770 ms, première section 1,9 à 3,5 s, 137 requêtes, 44 doublons.
+**Un seul rendu, à la toute fin.** `construireBrief()` (NEXUS-Brief-v1.html:691) enchaîne ses lectures, assemble un objet unique `BRIEF`, puis `renderBrief()` (l.1927) remplace tout le contenu d'un seul `root.innerHTML`. Aucune section n'apparaît avant que tout soit prêt. Mesure R0 : premier affichage 600 à 770 ms, rendu complet (qui est aussi la première section) 1,9 à 3,5 s, 137 requêtes, 44 doublons, une tâche longue de 54 ms à froid.
 
 **Ce qui est affiché pendant l'attente** (à supprimer) :
 - `.plans-loading` (l.112, 414-418) : avatar `nexus-avatar.png` en rotation continue (`nexusSpin` 1,3 s, l.113-114), « NEXUS interroge votre activité » avec points animés, `#briefLoadingChecklist`.
@@ -90,7 +90,7 @@ Changement de station ou de période : au changement de contexte, vider **toutes
 ## 5. Mesures (avant et après, publiées telles quelles)
 
 Instrument existant, sans requête ajoutée :
-- `nexus-mesure-reveal.js` : structure, premier chiffre, complet, allongement, CLS, tâches longues ; `?diag=perf` (`NexusDiagPerf`) pour les requêtes et doublons. Base R0 : 600-770 ms / 1,9-3,5 s / 137 requêtes / 44 doublons / CLS 0 à 54 ms selon la passe.
+- `nexus-mesure-reveal.js` : structure, premier chiffre, complet, allongement, CLS, tâches longues ; `?diag=perf` (`NexusDiagPerf`) pour les requêtes et doublons. Base R0 : 600-770 ms de premier affichage, 1,9-3,5 s de rendu complet, 137 requêtes, 44 doublons, une tâche longue de 54 ms à froid ; CLS du Brief à 0 d'après le commentaire de la page (V2 Reveal), à remesurer.
 - Temps d'affichage de la **structure**, du **premier indicateur** (première carte Z2), des **résultats complets**.
 - CLS (cible : 0 conservé ; les squelettes à dimensions finales doivent le tenir).
 - Fluidité mobile : images perdues et tâches longues pendant l'apparition, sous bridage CPU ×4.
