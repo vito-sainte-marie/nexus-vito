@@ -71,4 +71,11 @@ t('qualification par ligne (RÉEL / ESTIMÉ), plus de badge global ni de phrase 
   assert.ok(/ca_a_securiser[^]*badge-real">réel/.test(h) && /marge_recuperable[^]*badge-estime">estimé/.test(h)); assert.ok(/elles ne s'additionnent pas/.test(h));
   assert.ok(!/elles ne s'additionnent pas/.test(f({ impact: { natures: [], delai: 'x', confianceGlobale: 'x' } })), 'cas vide : la phrase de pied n\'a pas de sens');
 });
+t('toute nature connue porte une étiquette (seule « Autres » n\'en a pas)', () => {
+  CONNUES.forEach(([m, r]) => { const n = N.nature(d(m, r)); assert.ok(N.qualification(n.cle) === 'reel' || N.qualification(n.cle) === 'estime', m + '|' + r + ' (' + n.cle + ') sans étiquette'); });
+  assert.strictEqual(N.qualification(N.AUTRES_CLE), null);
+  const q = r => N.qualification(N.nature(d('fdj', r)).cle);
+  assert.strictEqual(q('FDJ-CROISSANCE'), 'reel'); assert.strictEqual(q('FDJ-JOUR-RECUL'), 'reel'); assert.strictEqual(q('FDJ-STOCK-RUPTURE'), 'estime');
+  assert.strictEqual(N.qualification(N.nature(d('scanner_tarifaire', 'S1-VENTE-PERTE')).cle), 'reel');
+});
 console.log(`\n${ok} réussies, ${ko} en échec`);

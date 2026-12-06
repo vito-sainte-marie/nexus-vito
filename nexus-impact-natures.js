@@ -23,7 +23,8 @@
   // Qualification de chaque nature (Guardian 7461121155) : RÉEL = montant constaté ; ESTIMÉ = hypothèse ou valorisation. Absente = pas d'étiquette.
   const QUALIF = {
     ca_a_securiser: 'reel', hausse_ca: 'reel', perte: 'reel', ecarts_caisse: 'reel', 'fdj_FDJ-ECART-CAISSE': 'reel',
-    marge_recuperable: 'estime', risque_stock: 'estime', hausse_pa: 'estime',
+    vente_a_perte: 'reel', 'fdj_FDJ-CROISSANCE': 'reel', 'fdj_FDJ-JOUR-RECUL': 'reel',
+    marge_recuperable: 'estime', risque_stock: 'estime', hausse_pa: 'estime', 'fdj_FDJ-STOCK-RUPTURE': 'estime', 'fdj_FDJ-STOCK-VIGILANCE': 'estime',
   };
   function nature(d) {
     const m = d && d.moteur, r = d && d.ruleId;
@@ -45,5 +46,5 @@
     return lignes;
   }
   const MESSAGE_VIDE = 'Aucune des décisions affichées ne porte de montant chiffré. Ce n\'est pas une absence de risque.';
-  global.NexusImpactNatures = { nature, ventiler, MESSAGE_VIDE, AUTRES_CLE: AUTRES.cle };
+  global.NexusImpactNatures = { nature, ventiler, qualification: cle => QUALIF[cle] || null, MESSAGE_VIDE, AUTRES_CLE: AUTRES.cle };
 })(typeof window !== 'undefined' ? window : globalThis);
