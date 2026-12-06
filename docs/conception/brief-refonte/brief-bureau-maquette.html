@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Brief, mise en page bureau</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --side:#f7f9fb; --hairline:#dfe5ec; --text:#0f1b2a; --text-mid:#4f5f72; --cyan:#127a93;
+  --warn-bg:#fff6e0; --warn-bd:#c98a12; --warn-tx:#7a5207; --err-bg:#fdecec; --err-bd:#c24141; --err-tx:#8c2323;
+  --neu-bg:#f3f6f9; --neu-bd:#c9d3de; --neu-tx:#3d4b5c; --ok:#1f7a4d; --down:#b4463a; --chrome:#d9dee5; --chrome-tx:#2b3644; --pli:#c24141;
+  --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; --titre:'Manrope','IBM Plex Sans',sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1118; --panel:#121a24; --side:#0f1620; --hairline:#223041; --text:#e8eef5; --text-mid:#9aabbd; --cyan:#5fc7dd;
+  --warn-bg:#2a2210; --warn-bd:#c9971f; --warn-tx:#f1c25a; --err-bg:#2a1418; --err-bd:#c2505a; --err-tx:#ff9aa2;
+  --neu-bg:#17212d; --neu-bd:#3a4a5d; --neu-tx:#c3d0de; --ok:#57c38a; --down:#ff8a7c; --chrome:#1d2430; --chrome-tx:#c9d3de; --pli:#ff8a7c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1118; --panel:#121a24; --side:#0f1620; --hairline:#223041; --text:#e8eef5; --text-mid:#9aabbd; --cyan:#5fc7dd;
+  --warn-bg:#2a2210; --warn-bd:#c9971f; --warn-tx:#f1c25a; --err-bg:#2a1418; --err-bd:#c2505a; --err-tx:#ff9aa2;
+  --neu-bg:#17212d; --neu-bd:#3a4a5d; --neu-tx:#c3d0de; --ok:#57c38a; --down:#ff8a7c; --chrome:#1d2430; --chrome-tx:#c9d3de; --pli:#ff8a7c; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg); color:var(--text); font-family:var(--sans); margin:0; padding-block:16px 40px;
+  padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));}
+
+/* Barre d'examen de la maquette (hors produit) */
+.outils{max-width:1960px; margin:0 auto 10px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:12.5px; color:var(--text-mid)}
+.outils b{color:var(--text); font-weight:600; font-size:14px; margin-right:4px}
+.groupe{display:inline-flex; flex-wrap:wrap; border:1px solid var(--hairline); border-radius:8px; overflow:hidden; background:var(--panel)}
+.groupe button{font:inherit; font-size:12px; padding:6px 9px; border:0; background:transparent; color:var(--text-mid); cursor:pointer; min-height:32px}
+.groupe button[aria-pressed="true"]{background:var(--cyan); color:#fff}
+.note{max-width:1960px; margin:0 auto 12px; font-size:12.5px; color:var(--text-mid); line-height:1.5}
+.note code{font-family:var(--mono); font-size:11.5px}
+.scene{overflow-x:auto; max-width:1960px; margin:0 auto; padding-bottom:8px}
+.fenetre{position:relative; margin:0 auto; border:1px solid var(--hairline); border-radius:12px; overflow:hidden; background:var(--bg); box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.barre{display:flex; align-items:center; gap:8px; height:34px; padding:0 12px; background:var(--chrome); color:var(--chrome-tx); font-size:12px}
+.barre i{width:10px; height:10px; border-radius:50%; background:#e0605a; display:inline-block}
+.barre i:nth-child(2){background:#e5b23b} .barre i:nth-child(3){background:#58b35c}
+.barre .url{flex:1; text-align:center; font-family:var(--mono)}
+.pli{position:absolute; left:0; right:0; border-top:2px dashed var(--pli); pointer-events:none; z-index:5}
+.pli span{position:absolute; right:8px; top:-22px; font:600 11px var(--mono); color:var(--pli); background:var(--bg); padding:2px 6px; border-radius:6px}
+
+/* Coque NEXUS bureau */
+.coque{display:grid; grid-template-columns:190px minmax(0,1fr); min-height:1100px}
+.coque.replie{grid-template-columns:56px minmax(0,1fr)}
+.coque.mobile{grid-template-columns:minmax(0,1fr)}
+.cote{background:var(--side); border-right:1px solid var(--hairline); padding:16px 10px; font-size:13px}
+.coque.mobile .cote{display:none}
+.cote .marque{font-family:var(--titre); font-weight:800; letter-spacing:.04em; padding:4px 8px 16px}
+.cote .rub{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:var(--text-mid); padding:14px 8px 6px}
+.cote a{display:block; padding:8px; border-radius:8px; color:var(--text-mid); text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cote a.actif{background:color-mix(in srgb,var(--cyan) 14%,transparent); color:var(--cyan); font-weight:600}
+.coque.replie .cote .txt{display:none}
+.page{padding:14px; min-width:0}
+.coque.mobile .page{padding:10px}
+
+/* En-tête Brief (inchangé) */
+.entete{position:relative; overflow:hidden; border-radius:16px; color:#eaf1f7; background:#0b1b33; isolation:isolate; padding:20px 22px 14px; min-height:200px; display:flex; flex-direction:column; justify-content:space-between}
+.entete::before{content:""; position:absolute; inset:0; z-index:-2; background:url("brief-entete-1600.webp") right 38%/cover no-repeat}
+.entete::after{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(7,18,38,.92) 0%,rgba(7,18,38,.78) 30%,rgba(7,18,38,.15) 62%,transparent 80%),linear-gradient(0deg,rgba(7,18,38,.88) 0%,rgba(7,18,38,.45) 30%,transparent 55%)}
+.sur{font-family:var(--mono); font-size:11px; letter-spacing:.22em; color:#5fc7dd}
+.entete h1{font-family:var(--titre); font-weight:700; font-size:56px; line-height:1; margin:6px 0 4px}
+.sig{font-size:15px} .sig b{font-weight:600}
+.pdf{position:absolute; top:16px; right:16px; background:#5fc7dd; color:#06202a; border:0; border-radius:8px; font:600 13px var(--sans); padding:9px 14px}
+.meta{display:flex; flex-wrap:wrap; gap:8px 26px; align-items:flex-end; border-top:1px solid rgba(255,255,255,.14); padding-top:10px; margin:14px 0 0}
+.meta dt{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:#9fb3c6} .meta dd{margin:2px 0 0; font-size:14px}
+.cov{margin-left:auto; border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:6px 12px; font-size:13px}
+.coque.mobile .entete{min-height:0; padding:16px}
+.coque.mobile .entete h1{font-size:40px}
+.coque.mobile .pdf{position:static; align-self:flex-start; margin:0 0 12px; order:-1}
+.coque.mobile .cov{margin-left:0}
+
+/* ===== Performance de la station : pleine largeur, grille par conteneur ===== */
+.perf{container-type:inline-size; container-name:perf; margin-top:16px}
+.perf-tete{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; margin-bottom:10px}
+.perf h2{font-size:19px; margin:0}
+.perf .sous{font-size:12.5px; color:var(--text-mid); margin:0}
+/* Une carte a besoin d'au moins 212 px pour un montant à sept chiffres en 24 px ; la version compacte, de 158 px en 19 px.
+   Seuils = n cartes × largeur minimale + gouttières : 4 × 212 + 3 × 14 = 890 ; 2 × 158 + 10 = 326. */
+.grille{--cols:1; --gap:10px; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); column-gap:var(--gap); row-gap:var(--gap)}
+@container perf (min-width:326px){.grille{--cols:2}}
+@container perf (min-width:890px){.grille{--cols:4; --gap:14px}}
+/* Chaque carte occupe six rangées de la grille parente (subgrid) : titre, valeur, évolution, période, maîtrise, pied.
+   Les zones homologues de toutes les cartes d'une rangée partagent la même hauteur : les chiffres sont sur la même ligne. */
+.carte{display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:0; min-width:0;
+  padding:14px 16px 0; border:1px solid var(--hairline); border-radius:12px; background:var(--panel);
+  /* largeur d'une carte, déduite de la section (une carte ne peut pas être son propre conteneur : cela couperait le subgrid) */
+  --lc:calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))}
+.z-titre{display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--text-mid); padding-bottom:8px; min-width:0}
+.z-titre svg{width:18px; height:18px; flex:none; color:var(--cyan)}
+.z-valeur{align-self:end; font-family:var(--mono); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.05;
+  font-size:clamp(19px, calc(var(--lc) * .112), 30px); white-space:nowrap; padding-bottom:6px}
+.z-valeur.vide{font-family:var(--sans); font-weight:500; font-size:16px; color:var(--text-mid); letter-spacing:0; white-space:normal}
+.z-evo{font-size:12.5px; line-height:1.35; color:var(--text-mid); padding-bottom:6px}
+.z-evo .n{font-family:var(--mono); font-variant-numeric:tabular-nums; font-weight:600}
+.up{color:var(--ok)} .down{color:var(--down)}
+.z-periode{font-family:var(--mono); font-size:11.5px; line-height:1.4; color:var(--text-mid); padding-bottom:10px}
+.z-periode small{display:block; font-family:var(--sans); font-size:11.5px}
+.z-maitrise{display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:10px 0 10px; border-top:1px dashed var(--hairline); min-width:0}
+.z-maitrise .lib{font-family:var(--mono); font-size:10px; letter-spacing:.12em; color:var(--text-mid)}
+.etat{display:inline-flex; align-items:flex-start; gap:6px; max-width:100%; border:1px solid var(--neu-bd); background:var(--neu-bg); color:var(--neu-tx);
+  border-radius:8px; font-size:12px; font-weight:600; line-height:1.3; padding:4px 8px; overflow-wrap:anywhere}
+.etat.warn{background:var(--warn-bg); border-color:var(--warn-bd); color:var(--warn-tx)}
+.etat.err{background:var(--err-bg); border-color:var(--err-bd); color:var(--err-tx)}
+.etat svg{width:13px; height:13px; flex:none; margin-top:2px}
+.z-maitrise .prec{font-size:11.5px; color:var(--text-mid); line-height:1.35}
+.z-pied{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 8px; border-top:1px solid var(--hairline); padding:8px 0 10px; font-size:12px}
+.z-pied span{color:var(--text-mid)} .z-pied a{color:var(--cyan); font-weight:600; text-decoration:none; min-height:28px; display:inline-flex; align-items:center}
+/* Compact (cartes étroites, mobile) */
+@container perf (max-width:520px){.carte{padding-inline:12px} .z-titre{font-size:12.5px} .z-evo{font-size:12px} .z-periode{font-size:11px}}
+
+/* ===== Sections suivantes, pleine largeur, dans l'ordre demandé ===== */
+.rubrique{display:flex; align-items:center; justify-content:space-between; font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--text-mid); margin:26px 0 10px}
+.rubrique em{font-style:normal; border-radius:999px; padding:1px 8px; background:color-mix(in srgb,var(--cyan) 14%,transparent); color:var(--cyan); letter-spacing:.06em}
+.bloc{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:16px}
+.lecture p{margin:0 0 6px; font-size:14px; line-height:1.55; max-width:80ch}
+.faits{container-type:inline-size; margin-top:12px}
+.faits ul{list-style:none; margin:0; padding:0; display:grid; gap:8px; grid-template-columns:minmax(0,1fr)}
+@container (min-width:700px){.faits ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.faits li{border:1px solid var(--hairline); border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.45}
+.faits li b{display:block; font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:16px}
+.evol{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.evol .bloc{padding:14px}
+.evol h3{font-size:14px; margin:0 0 2px} .evol small{color:var(--text-mid); font-size:12px}
+.evol svg{display:block; width:100%; height:70px; margin-top:8px}
+.duo{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.duo p{margin:4px 0; font-size:13.5px; line-height:1.5}
+.vig li{font-size:13.5px; line-height:1.5; margin:4px 0}
+.mesure{font-family:var(--mono); font-size:11.5px; color:var(--text-mid); padding:8px 0 0}
+</style>
+
+<div class="outils">
+  <b>Brief, vue bureau</b>
+  <span>Largeur</span>
+  <div class="groupe" id="g-largeur">
+    <button data-w="375">375</button><button data-w="390">390</button><button data-w="768">768</button><button data-w="1024">1 024</button>
+    <button data-w="1210" aria-pressed="true">1 210 MacBook Air</button><button data-w="1280">1 280</button><button data-w="1440">1 440</button><button data-w="1920">1 920</button>
+  </div>
+  <span>Menu</span>
+  <div class="groupe" id="g-menu"><button data-m="ouvert" aria-pressed="true">ouvert</button><button data-m="replie">replié</button></div>
+  <span>Données</span>
+  <div class="groupe" id="g-donnees">
+    <button data-d="reel" aria-pressed="true">valeurs fictives</button><button data-d="long">montants à 7 chiffres</button><button data-d="manque">données manquantes</button><button data-d="alertes">alertes multiples</button>
+  </div>
+  <span>Thème</span>
+  <div class="groupe" id="g-theme"><button data-t="dark" aria-pressed="true">Nuit</button><button data-t="light">Jour</button></div>
+</div>
+<p class="note">Maquette d'architecture, avant intégration. La section Performance occupe toute la largeur sous l'en-tête. Les cartes partagent six zones alignées (<code>subgrid</code>) : titre, valeur, évolution, période, maîtrise, pied. Le nombre de cartes par rangée dépend de la largeur réelle de la section (<code>container queries</code>) : 4 à partir de 890 px, 2 à partir de 326 px, sinon 1. Toutes les valeurs sont fictives. La ligne rouge pointillée marque le bas du premier écran de Safari sur MacBook Air (environ 760 px visibles).</p>
+
+<div class="scene">
+ <div class="fenetre" id="fenetre" style="width:1210px">
+  <div class="barre"><i></i><i></i><i></i><span class="url">app.nexusconseil.net</span></div>
+  <div class="pli" id="pli"><span>bas du premier écran</span></div>
+  <div class="coque" id="coque">
+   <nav class="cote" aria-label="Menu">
+     <div class="marque"><span class="txt">NEXUS</span></div>
+     <a href="#" onclick="return false"><span class="txt">Accueil</span></a>
+     <div class="rub txt">PILOTER</div>
+     <a href="#" class="actif" onclick="return false"><span class="txt">Brief NEXUS</span></a>
+     <a href="#" onclick="return false"><span class="txt">Rapport NEXUS</span></a>
+     <a href="#" onclick="return false"><span class="txt">Cockpit</span></a>
+     <a href="#" onclick="return false"><span class="txt">Journal</span></a>
+     <a href="#" onclick="return false"><span class="txt">Objectifs de la station</span></a>
+     <div class="rub txt">PERFORMER</div>
+     <a href="#" onclick="return false"><span class="txt">Produits</span></a>
+     <a href="#" onclick="return false"><span class="txt">Tempo</span></a>
+   </nav>
+   <main class="page" id="page">
+    <header class="entete">
+      <button class="pdf" type="button">Rapport PDF</button>
+      <div><div class="sur">NEXUS · DIRECTION</div><h1>Brief</h1><div class="sig"><b>Voir clair.</b> Décider juste.</div></div>
+      <dl class="meta">
+        <div><dt>STATION</dt><dd>Vito Sainte-Marie Usine</dd></div>
+        <div><dt>PÉRIODE</dt><dd>10 nov. – 30 nov.</dd></div>
+        <div><dt>DONNÉES AU</dt><dd>06/12</dd></div>
+        <div class="cov">Données : 4 secteurs sur 5</div>
+      </dl>
+    </header>
+
+    <section class="perf" id="perf" aria-labelledby="t-perf">
+      <div class="perf-tete"><h2 id="t-perf">Performance de la station</h2><p class="sous">Chaque indicateur affiche sa propre période.</p></div>
+      <div class="grille" id="grille"></div>
+      <div class="mesure" id="mesure"></div>
+    </section>
+
+    <div class="rubrique">LECTURE NEXUS <em>DÉRIVÉ</em></div>
+    <section class="bloc lecture">
+      <p>La boutique recule de 3,1 % sur la période comparable, tandis que les volumes carburant progressent de 8,2 % sur 7 jours.</p>
+      <p>Le CA grattage FDJ progresse de 14,6 %, mais trois écarts de caisse FDJ restent ouverts.</p>
+      <p>La marge boutique de novembre (21 jours sur 30) est à 26,4 %, avec 18 catégories tarifaires confirmées en anomalie.</p>
+      <div class="faits"><ul>
+        <li><b>−3,1 %</b>CA boutique, 10/11 → 30/11</li>
+        <li><b>+14,6 %</b>CA grattage FDJ, 7 jours</li>
+        <li><b>22</b>catégories tarifaires confirmées par NexusRisques</li>
+      </ul></div>
+    </section>
+
+    <div class="rubrique">ÉVOLUTION COMMERCIALE <em>RÉEL</em></div>
+    <div class="evol">
+      <section class="bloc"><h3>Volumes carburant</h3><small>litres par jour, 40 derniers jours</small><svg viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--cyan)" stroke-width="2" points="0,40 15,22 30,25 45,48 60,30 75,52 90,18 105,35 120,40 135,28 150,55 165,30 180,44 195,20 210,38 225,46 240,24 255,30 270,12 285,26 300,22"/></svg></section>
+      <section class="bloc"><h3>Ventes boutique</h3><small>euros par jour, 40 derniers jours</small><svg viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="#b08a2e" stroke-width="2" points="0,46 15,38 30,20 45,40 60,10 75,34 90,36 105,30 120,40 135,44 150,42 165,52 180,48 195,55 210,40 225,50 240,30 255,46 270,36 285,22 300,18"/></svg></section>
+      <section class="bloc"><h3>CA FDJ</h3><small>euros par jour, 40 derniers jours</small><svg viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--ok)" stroke-width="2" points="0,56 15,50 30,40 45,58 60,44 75,36 90,50 105,46 120,8 135,55 150,48 165,52 180,46 195,40 210,54 225,48 240,42 255,50 270,38 285,44 300,40"/></svg></section>
+    </div>
+
+    <div class="rubrique">OBJECTIFS ET POTENTIEL</div>
+    <div class="duo">
+      <section class="bloc"><p><b>Objectif et prévision</b></p><p>Aucun objectif officiel posé pour 2026.</p></section>
+      <section class="bloc"><p><b>Potentiel</b></p><p>380 € de marge récupérable sur 31 articles (hypothèse à vérifier).</p></section>
+    </div>
+
+    <div class="rubrique">MAÎTRISE ET VIGILANCE <em>RÉEL</em></div>
+    <section class="bloc vig"><ul>
+      <li>Caisse : 3 écarts critiques à corriger.</li>
+      <li>FDJ : 3 écarts de caisse non nuls.</li>
+      <li>Carburants : dernier contrôle fiable au 01/12, à actualiser.</li>
+    </ul></section>
+   </main>
+  </div>
+ </div>
+</div>
+
+<script>
+(function(){
+  var ICO={
+    carb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15"/><path d="M3 20h12"/><path d="M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M7 8h4"/></svg>',
+    bout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    marge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
+    fdj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg>',
+    alerte:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
+  };
+  var NB=' ';
+  var JEUX={
+    reel:[
+      {i:'carb',t:'Carburants',v:'38'+NB+'210 L',e:'<span class="n up">+8,2 %</span> en volume sur 7 jours',p:'7 jours au 06/12, jour en cours inclus<small>litrage de 13 quarts</small>',m:[['warn','Contrôle à actualiser']],mp:'Dernier contrôle fiable au 01/12',d:'06/12'},
+      {i:'bout',t:'Boutique',v:'88'+NB+'340 €',e:'<span class="n down">−3,1 %</span> de chiffre d\'affaires par rapport à la période comparable',p:'10/11 → 30/11',m:[['','Maîtrise non mesurée']],d:'30/11'},
+      {i:'marge',t:'Marge boutique',v:'26,4 %',e:'marge brute <span class="n">23'+NB+'320 €</span> · objectif à définir',p:'novembre 2026, partiel : 21 jours sur 30<small>marge brute / CA HT, résultat officiel du mois</small>',m:[['err','18 catégories tarifaires confirmées par NexusRisques']],d:'30/11'},
+      {i:'fdj',t:'FDJ',v:'8'+NB+'940 €',e:'CA grattage, <span class="n up">+14,6 %</span> sur 7 jours',p:'7 jours au 05/12',m:[['err','3 écarts de caisse FDJ non nuls']],d:'05/12'}
+    ],
+    long:[
+      {i:'carb',t:'Carburants',v:'1'+NB+'238'+NB+'210 L',e:'<span class="n up">+8,2 %</span> en volume sur 7 jours',p:'7 jours au 06/12, jour en cours inclus<small>litrage de 13 quarts</small>',m:[['warn','Contrôle à actualiser']],mp:'Dernier contrôle fiable au 01/12',d:'06/12'},
+      {i:'bout',t:'Boutique',v:'1'+NB+'088'+NB+'340 €',e:'<span class="n down">−3,1 %</span> de chiffre d\'affaires par rapport à la période comparable',p:'10/11 → 30/11',m:[['','Maîtrise non mesurée']],d:'30/11'},
+      {i:'marge',t:'Marge boutique',v:'26,4 %',e:'marge brute <span class="n">1'+NB+'123'+NB+'320 €</span> · objectif à définir',p:'novembre 2026, partiel : 21 jours sur 30<small>marge brute / CA HT, résultat officiel du mois</small>',m:[['err','18 catégories tarifaires confirmées par NexusRisques']],d:'30/11'},
+      {i:'fdj',t:'Française des Jeux, grattage et tirage',v:'308'+NB+'940 €',e:'CA grattage, <span class="n up">+114,6 %</span> sur 7 jours',p:'7 jours au 05/12',m:[['err','3 écarts de caisse FDJ non nuls']],d:'05/12'}
+    ],
+    manque:[
+      {i:'carb',t:'Carburants',v:null,e:'Pas encore assez de litrage capté sur 7 jours',p:'période non précisée',m:[['warn','Contrôle à actualiser']],mp:'Dernier contrôle fiable au 01/12',d:'—'},
+      {i:'bout',t:'Boutique',v:'88'+NB+'340 €',e:'<span class="n down">−3,1 %</span> de chiffre d\'affaires par rapport à la période comparable',p:'10/11 → 30/11',m:[['','Maîtrise non mesurée']],d:'30/11'},
+      {i:'marge',t:'Marge boutique',v:null,e:'Résultat officiel du mois pas encore disponible',p:'décembre 2026',m:[['','Non évaluée']],d:'—'},
+      {i:'fdj',t:'FDJ',v:null,e:'Aucune vente grattage importée sur 7 jours',p:'période non précisée',m:[['','Maîtrise non mesurée']],d:'—'}
+    ],
+    alertes:[
+      {i:'carb',t:'Carburants',v:'38'+NB+'210 L',e:'<span class="n up">+8,2 %</span> en volume sur 7 jours',p:'7 jours au 06/12, jour en cours inclus<small>litrage de 13 quarts</small>',m:[['warn','Contrôle à actualiser'],['err','Écart de jaugeage GO non expliqué']],mp:'Dernier contrôle fiable au 01/12',d:'06/12'},
+      {i:'bout',t:'Boutique',v:'88'+NB+'340 €',e:'<span class="n down">−3,1 %</span> de chiffre d\'affaires par rapport à la période comparable',p:'10/11 → 30/11',m:[['','Maîtrise non mesurée']],d:'30/11'},
+      {i:'marge',t:'Marge boutique',v:'26,4 %',e:'marge brute <span class="n">23'+NB+'320 €</span> · objectif à définir',p:'novembre 2026, partiel : 21 jours sur 30<small>marge brute / CA HT, résultat officiel du mois</small>',m:[['err','18 catégories tarifaires confirmées par NexusRisques'],['warn','À confirmer : 3 écarts détectés par Marge+']],d:'30/11'},
+      {i:'fdj',t:'FDJ',v:'8'+NB+'940 €',e:'CA grattage, <span class="n up">+14,6 %</span> sur 7 jours',p:'7 jours au 05/12',m:[['err','3 écarts de caisse FDJ non nuls'],['warn','Stock de tickets bas sur 2 jeux']],d:'05/12'}
+    ]
+  };
+  function carte(c){
+    var val=c.v?'<div class="z-valeur">'+c.v+'</div>':'<div class="z-valeur vide">non mesuré</div>';
+    var badges=c.m.map(function(b){return '<span class="etat '+b[0]+'">'+(b[0]?ICO.alerte:'')+b[1]+'</span>';}).join('');
+    return '<article class="carte">'+
+      '<div class="z-titre">'+ICO[c.i]+'<span>'+c.t+'</span></div>'+val+
+      '<div class="z-evo">'+c.e+'</div>'+
+      '<div class="z-periode">'+c.p+'</div>'+
+      '<div class="z-maitrise"><span class="lib">MAÎTRISE</span>'+badges+(c.mp?'<span class="prec">'+c.mp+'</span>':'')+'</div>'+
+      '<div class="z-pied"><span>Données au '+c.d+'</span><a href="#" onclick="return false">Détails</a></div>'+
+    '</article>';
+  }
+  var fen=document.getElementById('fenetre'), coque=document.getElementById('coque'), grille=document.getElementById('grille'),
+      perf=document.getElementById('perf'), mes=document.getElementById('mesure'), pli=document.getElementById('pli');
+  var etat={w:1210, m:'ouvert', d:'reel'};
+  function appliquer(){
+    var mobile=etat.w<1000;
+    fen.style.width=etat.w+'px';
+    coque.classList.toggle('mobile', mobile);
+    coque.classList.toggle('replie', !mobile && etat.m==='replie');
+    grille.innerHTML=JEUX[etat.d].map(carte).join('');
+    var hauteur = etat.w>=1024 ? 760 : (etat.w>=768 ? 1000 : 740);
+    pli.style.top=(34+hauteur)+'px';
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      var pw=Math.round(perf.getBoundingClientRect().width);
+      var cartes=[].slice.call(grille.children);
+      var cw=Math.round(cartes[0].getBoundingClientRect().width);
+      var tops=cartes.map(function(k){var v=k.querySelector('.z-valeur'); return Math.round(v.getBoundingClientRect().bottom);});
+      var parRangee=pw>=890?4:(pw>=326?2:1);
+      var aligne = parRangee===4 ? (Math.max.apply(null,tops)-Math.min.apply(null,tops)<=1) : (Math.abs(tops[0]-tops[1])<=1);
+      var tronque=cartes.some(function(k){var v=k.querySelector('.z-valeur'); return v.scrollWidth>v.clientWidth+1;});
+      var fenTop=fen.getBoundingClientRect().top;
+      var basCartes=Math.round(Math.max.apply(null,cartes.slice(0,parRangee===4?4:2).map(function(k){return k.getBoundingClientRect().bottom;}))-fenTop);
+      mes.textContent='Section '+pw+' px · '+parRangee+' carte'+(parRangee>1?'s':'')+' par rangée de '+cw+' px · chiffres '+(aligne?'alignés':'NON alignés')+' · '+(tronque?'chiffre TRONQUÉ':'aucun chiffre tronqué')+' · bas de la première rangée à '+basCartes+' px (premier écran : '+(34+hauteur)+' px)';
+    });});
+  }
+  function groupe(id, cle){
+    document.getElementById(id).addEventListener('click', function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed', x===b?'true':'false');});
+      if(cle==='t'){ document.documentElement.setAttribute('data-theme', b.dataset.t); try{localStorage.setItem('maq-theme',b.dataset.t)}catch(_){} }
+      else { etat[cle]= cle==='w'? +b.dataset.w : b.dataset[cle]; }
+      appliquer();
+    });
+  }
+  groupe('g-largeur','w'); groupe('g-menu','m'); groupe('g-donnees','d'); groupe('g-theme','t');
+  var t='dark'; try{ t=localStorage.getItem('maq-theme')||'dark'; }catch(_){}
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('#g-theme button').forEach(function(x){x.setAttribute('aria-pressed', x.dataset.t===t?'true':'false');});
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(appliquer);
+  appliquer();
+})();
+</script>
+
+</body>
+</html>
