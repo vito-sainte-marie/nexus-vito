@@ -120,7 +120,8 @@
   // Lot R2 : `total` (facultatif) est le résultat commercial déjà calculé sur lequel repose le pourcentage, avec sa période ; jamais un calcul nouveau.
   const lecturePerf = (etat, texte, chiffre, reference, total) => ({ etat, texte: texte || null, chiffre: chiffre || null, reference: reference || null, total: total || null });
   // `libelle` (facultatif) : le texte du badge de maîtrise quand l'état seul ne le dit pas (contrôle à actualiser).
-  const lectureMait = (etat, anomalies, aConfirmer, libelle) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [], libelle: libelle || null });
+  // `libelle` = texte COURT du badge ; `precision` = la date ou le complément, rendu en ligne de texte sous le badge (R2-e : un badge ne porte jamais une phrase).
+  const lectureMait = (etat, anomalies, aConfirmer, libelle, precision) => ({ etat, anomalies: anomalies || [], aConfirmer: aConfirmer || [], libelle: libelle || null, precision: precision || null });
   const jjmm = iso => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : null);
   const litresTxt = x => Math.round(x).toLocaleString('fr-FR') + ' L';
   // Lot R2-c : « Données au » d'une carte = date du chiffre affiché. Pour Carburants, ce sont les litres (dernier litrage), distincts de la date du contrôle
@@ -212,7 +213,7 @@
         // l'Indice ne changent pas (Article 5) ; les ventes enregistrées restent un résultat commercial, et le contrôle dit seulement qu'il est à actualiser.
         lecture: {
           performance: carburants.evolution != null ? lecturePerf('mesuree', pctTxt(carburants.evolution) + ' en volume sur 7 jours', null, null, totalCarburants(carburants)) : lecturePerf('non_mesuree', null, null, null, totalCarburants(carburants)),
-          maitrise: lectureMait('non_mesuree', [], [], `Contrôle à actualiser (dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'})`),
+          maitrise: lectureMait('non_mesuree', [], [], 'Contrôle à actualiser', `Dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'}`),
           donnees: { date: fraicheur.dateReference || null, dateVentes: dateVentesCarburants(carburants) },
         },
       };
@@ -513,7 +514,7 @@
         // Lot R2 : même règle que Carburants (contrôle à actualiser distinct du résultat commercial ; statut et Indice inchangés).
         lecture: {
           performance: resume.evolutionCa != null ? lecturePerf('mesuree', pctTxt(resume.evolutionCa) + ' de chiffre d\'affaires sur 7 jours', null, null, totalFdj(resume, fraicheur)) : lecturePerf('non_mesuree', null, null, null, totalFdj(resume, fraicheur)),
-          maitrise: lectureMait('non_mesuree', [], [], `Contrôle à actualiser (dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'})`),
+          maitrise: lectureMait('non_mesuree', [], [], 'Contrôle à actualiser', `Dernier contrôle fiable au ${jjmm(fraicheur.dateReference) || 'date non disponible'}`),
           donnees: { date: fraicheur.dateReference || null },
         },
       };
