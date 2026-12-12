@@ -92,6 +92,21 @@
     return base;
   }
 
+  // Bons clients en compte (piste), RP-1d : la couverture est en QUARTS validés (« n sur N »), pas en jours. Jamais zéro par défaut.
+  function celluleBons(lecture) {
+    const base = { valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: null, couvertureUnite: 'quarts', raison: null, unite: '€' };
+    if (!lecture || lecture.etat !== 'ok') { base.raison = lecture && lecture.etat === 'refuse' ? 'lecture réservée aux managers et au gérant' : 'aucun résultat officiel publié pour ce mois'; return base; }
+    const trouver = ind => (lecture.lignes || []).find(x => x.indicateur === ind && x.dimension === '@station');
+    const b = trouver('bons_clients_compte_piste');
+    if (!b) { base.raison = 'bons non publiés pour ce mois'; return base; }
+    const qv = trouver('quarts_valides_piste'), q = trouver('quarts_piste');
+    base.joursCouverts = qv && qv.valeur !== null ? Number(qv.valeur) : null;
+    base.joursDuMois = q && q.valeur !== null ? Number(q.valeur) : null;
+    if (b.valeur === null || b.valeur === undefined || b.etat === 'non_mesure') { base.raison = 'aucun quart piste validé ce mois-ci'; return base; }
+    base.valeur = Number(b.valeur); base.etat = b.etat === 'partiel' ? 'partiel' : 'mesure'; base.partiel = base.etat === 'partiel';
+    return base;
+  }
+
   // ÉVOLUTION, calculée ici et nulle part ailleurs. a = mois de référence, b = mois comparé (b plus récent).
   // Renvoie { etat: 'mesure' | 'non_comparable' | 'non_calculable', unite: '%' | 'pt', base, valeur, motif }.
   function evolution(a, b) {
@@ -139,8 +154,7 @@
   ];
   const LIGNES_SANS_SOURCE = [
     { id: 'transactions', libelle: 'Nombre de transactions', raison: 'aucune source officielle : l\'export de tickets de Decenium n\'est pas encore importé' },
-    { id: 'panier_moyen', libelle: 'Panier moyen HT', raison: 'dépend du nombre de transactions' },
-    { id: 'achats_compte', libelle: 'Bons clients en compte (piste)', raison: 'aucun résultat mensuel publié pour le moment' }
+    { id: 'panier_moyen', libelle: 'Panier moyen HT', raison: 'dépend du nombre de transactions' }
   ];
 
   // lectures : [{ mois, data, error }] (ordre indifférent). Rend, par ligne, la série mensuelle + l'évolution commune.
@@ -149,6 +163,7 @@
     const moisListe = lectures.map(l => l.mois);
     const parMois = {}; lectures.forEach(l => { parMois[l.mois] = l; });
     const lignes = LIGNES_BOUTIQUE.map(def => ligne(def, lectures));
+    lignes.push(avecEvolution({ id: 'achats_compte', libelle: 'Bons clients en compte (piste)', unite: '€' }, lectures.map(l => Object.assign({ mois: l.mois }, celluleBons(l)))));
 
     // Dimensions ouvertes (taux de TVA, catégories) : découvertes dans les lignes publiées, jamais déclarées à l'avance.
     const decouvertes = (prefixe, indicateur, unite) => {
