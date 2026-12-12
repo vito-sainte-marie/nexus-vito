@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rapport de direction, maquette RP-1 (valeurs fictives)</title>
+<style>
+/* Maquette avant code. Charte NEXUS imprimable : fond blanc, IBM Plex, chiffres tabulaires, aucune couleur d'état seule (le sens est toujours écrit).
+   TOUTES les valeurs de ce fichier sont fictives. */
+:root{--encre:#0f172a; --mid:#475569; --dim:#56657A; --trait:#d5dce3; --alt:#f4f6f8; --cyan:#0b7285; --carb:#0a84a3; --fdj:#10805a; --marge:#b7861f; --bout:#4f46e5}
+*{box-sizing:border-box}
+body{margin:0; background:#e8ebef; font-family:'IBM Plex Sans',Helvetica,Arial,sans-serif; color:var(--encre); padding:24px 0}
+.page{width:794px; height:1123px; margin:0 auto 24px; background:#fff; position:relative; padding:56px 58px 64px; box-shadow:0 1px 6px rgba(0,0,0,.18); overflow:hidden}
+.filigrane{position:absolute; top:14px; left:58px; right:58px; font-size:10px; letter-spacing:.08em; color:#b45309; text-transform:uppercase}
+.entete{position:absolute; top:0; left:0; right:0; height:30px; background:#0f172a; color:#fff; font-size:10px; display:flex; justify-content:space-between; align-items:center; padding:0 58px}
+.entete b{color:#7dd3e8; letter-spacing:.08em}
+.pied{position:absolute; left:58px; right:58px; bottom:26px; border-top:1px solid var(--trait); padding-top:6px; font-size:9px; color:var(--dim); display:flex; justify-content:space-between}
+h1{font-size:30px; margin:0 0 6px} h2{font-size:17px; margin:0 0 4px; padding-top:34px} h3{font-size:12px; margin:18px 0 6px; letter-spacing:.06em; text-transform:uppercase}
+.mono,.num{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace; font-variant-numeric:tabular-nums}
+p{font-size:11px; line-height:1.55; margin:6px 0}
+.sous{color:var(--mid); font-size:11px}
+table{border-collapse:collapse; width:100%; font-size:10.5px; margin:8px 0}
+th{font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); text-align:right; padding:6px 6px; border-bottom:1.5px solid var(--encre); font-weight:500}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 6px; border-bottom:1px solid var(--trait); text-align:right; font-variant-numeric:tabular-nums}
+td:first-child{font-weight:500}
+tr.alt td{background:var(--alt)}
+.nm{color:var(--dim); font-style:italic}
+.part{color:var(--mid)}
+.note{font-size:9.5px; color:var(--mid); line-height:1.5}
+.gardeBloc{margin-top:250px; text-align:center}
+.gardeBloc .t{font-size:30px; font-weight:700; letter-spacing:.04em}
+.gardeBloc .e{font-size:15px; color:var(--mid); margin-top:10px}
+.gardeBloc .p{font-size:12px; color:var(--mid); margin-top:6px}
+.regle{width:90px; height:3px; background:var(--cyan); margin:22px auto}
+.tabcarb{margin-top:4px}
+.barre{height:9px; border-radius:2px; display:inline-block; vertical-align:middle; background:var(--carb)}
+.barre.h{background:repeating-linear-gradient(45deg,#9dd3df 0 3px,var(--carb) 3px 5px)}
+.legende{font-size:9.5px; color:var(--mid); display:flex; gap:14px; flex-wrap:wrap; margin:4px 0}
+.cle{display:inline-block; width:12px; height:8px; margin-right:5px; border-radius:2px; background:var(--carb); vertical-align:middle}
+.cle.h{background:repeating-linear-gradient(45deg,#9dd3df 0 3px,var(--carb) 3px 5px)}
+.legcol{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px}
+.legcol div{border-left:2px solid var(--trait); padding-left:8px; font-size:10px; color:var(--mid)}
+.legcol b{display:block; color:var(--encre); font-size:11px}
+</style>
+</head>
+<body>
+
+<!-- ======================= PAGE 1 : couverture ======================= -->
+<section class="page" aria-label="Couverture">
+  <div class="filigrane">Maquette, valeurs fictives</div>
+  <div class="gardeBloc">
+    <div class="t">NEXUS<br>RAPPORT DE DIRECTION</div>
+    <div class="regle"></div>
+    <div class="e">Station Fictive</div>
+    <div class="p">Résultats par mois civil, de juillet à décembre 2026</div>
+    <div class="p">Données au 11/12/2026 · décembre 2026 partiel (11 jours sur 31)</div>
+  </div>
+  <div style="position:absolute; left:58px; right:58px; bottom:90px; font-size:10px; color:var(--mid); line-height:1.6; border-top:1px solid var(--trait); padding-top:10px">
+    Chaque chiffre de ce rapport vient d'un résultat officiel publié par un moteur NEXUS ; aucun calcul propre au rapport.
+    Une valeur absente est écrite « non mesuré » avec sa raison, jamais remplacée par zéro ni estimée.<br>
+    Généré le 12/12/2026 à 09:30 (fictif) · Confidentiel, usage de la direction.
+  </div>
+  <div class="pied"><span>NEXUS OS · Rapport de direction</span><span>Page 1 / 13</span></div>
+</section>
+
+<!-- ======================= PAGE 4 : évolution globale ======================= -->
+<section class="page" aria-label="Évolution globale">
+  <div class="entete"><b>NEXUS · RAPPORT DE DIRECTION</b><span>Station Fictive</span></div>
+  <div class="filigrane" style="top:40px">Maquette, valeurs fictives</div>
+  <h2 style="padding-top:44px">1. Évolution globale</h2>
+  <p class="sous">Une colonne par mois civil constaté depuis juillet 2026. Un mois partiel est marqué « partiel » avec ses jours mesurés ; la comparaison avec l'année précédente apparaît dès que l'historique existe.</p>
+
+  <h3>Boutique</h3>
+  <table>
+    <thead><tr><th>Indicateur</th><th>juil. 26</th><th>août 26</th><th>sept. 26</th><th>oct. 26</th><th>nov. 26</th><th>déc. 26</th><th>Évolution</th></tr></thead>
+    <tbody>
+      <tr><td>CA HT boutique</td><td class="part">112 400 €<br><span class="note">partiel, 10 j / 31</span></td><td>98 700 €</td><td class="part">96 200 €<br><span class="note">partiel, 29 j / 30</span></td><td>101 300 €</td><td class="part">94 800 €<br><span class="note">partiel, 29 j / 30</span></td><td class="part">41 500 €<br><span class="note">partiel, 11 j / 31</span></td><td class="nm">non publiée</td></tr>
+      <tr class="alt"><td>Nombre de transactions</td><td class="nm" colspan="6">non mesuré : aucune source officielle (les tickets existent mais sont jugés sous-estimés)</td><td class="nm">non mesuré</td></tr>
+      <tr><td>Panier moyen HT</td><td class="nm" colspan="6">non mesuré : dépend du nombre de transactions</td><td class="nm">non mesuré</td></tr>
+      <tr class="alt"><td>Articles vendus</td><td class="nm" colspan="6">non mesuré : aucun total publié par la station</td><td class="nm">non mesuré</td></tr>
+      <tr><td>Achats en compte</td><td class="nm" colspan="6">non mesuré : relevés de caisse bruts, aucun résultat mensuel publié</td><td class="nm">non mesuré</td></tr>
+      <tr class="alt"><td>Taux de marge boutique</td><td>24,1 %</td><td class="part">24,8 %<br><span class="note">partiel, 23 j / 31</span></td><td class="nm">non mesuré</td><td class="nm">non mesuré</td><td class="part">26,4 %<br><span class="note">partiel, 21 j / 30</span></td><td class="nm">non mesuré</td><td class="nm">non publiée</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Carburant et FDJ</h3>
+  <table>
+    <thead><tr><th>Indicateur</th><th>juil. 26</th><th>août 26</th><th>sept. 26</th><th>oct. 26</th><th>nov. 26</th><th>déc. 26</th><th>Évolution</th></tr></thead>
+    <tbody>
+      <tr><td>Volume carburant (L)</td><td class="part">57 200<br><span class="note">partiel, 10 j / 31</span></td><td>167 700</td><td class="part">158 100<br><span class="note">partiel, 29 j / 30</span></td><td>163 100</td><td class="part">156 300<br><span class="note">partiel, 29 j / 30</span></td><td class="part">68 900<br><span class="note">partiel, 11 j / 31</span></td><td class="nm">non publiée</td></tr>
+      <tr class="alt"><td>CA FDJ grattage</td><td>46 000 €</td><td>46 190 €</td><td>48 000 €</td><td>53 320 €</td><td>55 500 €</td><td class="part">21 890 €<br><span class="note">partiel, 11 j / 31</span></td><td class="nm">non publiée</td></tr>
+    </tbody>
+  </table>
+
+  <p class="note"><b>Évolution.</b> Aucun moteur ne publie aujourd'hui d'évolution entre deux mois civils ni de comparaison avec l'année précédente : la colonne dit « non publiée ». Elle sera remplie par une lecture officielle (lot dédié, voir la fiche) ou, si la direction l'accepte, par l'écart entre deux valeurs publiées, alors libellé « écart calculé » avec sa méthode en annexe. Comparaison N-1 : « donnée insuffisante » jusqu'à un historique de 12 mois (début en juillet 2026).</p>
+  <p class="note"><b>Lecture.</b> Carburant et FDJ : total du mois quand tous les jours sont couverts, sinon total des jours mesurés et leur nombre. Marge : résultat officiel du mois civil. Boutique : CA hors taxes officiel du mois.</p>
+
+  <div class="legcol">
+    <div><b>Partiel</b>mois dont tous les jours ne sont pas couverts : valeur et jours mesurés écrits.</div>
+    <div><b>Non mesuré</b>aucune valeur publiée : la raison est écrite, jamais un zéro.</div>
+    <div><b>Non publiée</b>le moteur ne fournit pas cette lecture ; rien n'est calculé à sa place.</div>
+  </div>
+  <div class="pied"><span>NEXUS OS · Rapport de direction</span><span>Page 4 / 13</span></div>
+</section>
+
+<!-- ======================= PAGE 6 : carburant ======================= -->
+<section class="page" aria-label="Carburant">
+  <div class="entete"><b>NEXUS · RAPPORT DE DIRECTION</b><span>Station Fictive</span></div>
+  <div class="filigrane" style="top:40px">Maquette, valeurs fictives</div>
+  <h2 style="padding-top:44px">3. Carburant</h2>
+  <p class="sous">Volumes livrés en piste par produit et par mois civil, relevés de caisse des quarts contrôlés. Gazole, SP95 et GNR sont lus séparément ; le total additionne des litres, jamais des euros.</p>
+
+  <h3>Volume par produit (litres)</h3>
+  <table class="tabcarb">
+    <thead><tr><th>Produit</th><th>juil. 26</th><th>août 26</th><th>sept. 26</th><th>oct. 26</th><th>nov. 26</th><th>déc. 26</th><th>Évolution</th></tr></thead>
+    <tbody>
+      <tr><td>Gazole</td><td class="part">31 400</td><td>93 100</td><td class="part">87 500</td><td>90 400</td><td class="part">86 700</td><td class="part">38 200</td><td class="nm">non publiée</td></tr>
+      <tr class="alt"><td>SP95</td><td class="part">24 300</td><td>70 400</td><td class="part">67 000</td><td>69 100</td><td class="part">66 100</td><td class="part">29 400</td><td class="nm">non publiée</td></tr>
+      <tr><td>GNR</td><td class="part">1 500</td><td>4 200</td><td class="part">3 600</td><td>3 600</td><td class="part">3 500</td><td class="part">1 300</td><td class="nm">non publiée</td></tr>
+      <tr class="alt"><td><b>Total</b></td><td class="part"><b>57 200</b></td><td><b>167 700</b></td><td class="part"><b>158 100</b></td><td><b>163 100</b></td><td class="part"><b>156 300</b></td><td class="part"><b>68 900</b></td><td class="nm">non publiée</td></tr>
+      <tr><td class="note">Jours mesurés</td><td class="note">10 / 31</td><td class="note">31 / 31</td><td class="note">29 / 30</td><td class="note">31 / 31</td><td class="note">29 / 30</td><td class="note">11 / 31</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Moyenne par jour complet (L/jour)</h3>
+  <p class="note">Même lecture que le graphique Performance du Brief : un mois partiel se compare aux autres par sa moyenne par jour complet, pas par son total.</p>
+  <table>
+    <thead><tr><th>Produit</th><th>juil.</th><th>août</th><th>sept.</th><th>oct.</th><th>nov.</th><th>déc.</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Total carburant</td><td class="num">5 720</td><td class="num">5 410</td><td class="num">5 270</td><td class="num">5 261</td><td class="num">5 390</td><td class="num">6 264</td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="legende"><span><i class="cle"></i>mois complet</span><span><i class="cle h"></i>mois partiel</span></div>
+  <svg viewBox="0 0 678 120" width="100%" role="img" aria-label="Moyenne par jour complet du total carburant, juillet à décembre 2026" style="margin-top:2px">
+    <line x1="40" y1="100" x2="670" y2="100" stroke="#d5dce3"/>
+    <g font-family="IBM Plex Mono,monospace" font-size="9" fill="#475569" text-anchor="middle">
+      <rect x="62" y="22" width="52" height="78" fill="url(#h)" stroke="#0a84a3"/><text x="88" y="16">5 720</text><text x="88" y="114">juil.</text>
+      <rect x="164" y="26" width="52" height="74" fill="#0a84a3"/><text x="190" y="20">5 410</text><text x="190" y="114">août</text>
+      <rect x="266" y="28" width="52" height="72" fill="url(#h)" stroke="#0a84a3"/><text x="292" y="22">5 270</text><text x="292" y="114">sept.</text>
+      <rect x="368" y="28" width="52" height="72" fill="#0a84a3"/><text x="394" y="22">5 261</text><text x="394" y="114">oct.</text>
+      <rect x="470" y="26" width="52" height="74" fill="url(#h)" stroke="#0a84a3"/><text x="496" y="20">5 390</text><text x="496" y="114">nov.</text>
+      <rect x="572" y="14" width="52" height="86" fill="url(#h)" stroke="#0a84a3"/><text x="598" y="10">6 264</text><text x="598" y="114">déc.</text>
+    </g>
+    <defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#9dd3df"/><line x1="0" y1="0" x2="0" y2="6" stroke="#0a84a3" stroke-width="2"/></pattern></defs>
+  </svg>
+
+  <h3>Marge carburant</h3>
+  <table>
+    <tbody><tr><td>Marge par produit</td><td class="nm" style="text-align:left">non disponible : l'étude de la marge carburant (M1 à M6, décision D4) n'est pas tranchée ; aucune marge n'est estimée ici.</td></tr></tbody>
+  </table>
+  <p class="note"><b>Sources.</b> Litres : relevés de caisse (<span class="mono">audits_caisse</span>) des quarts contrôlés, lus par le module carburant ; mois civils bornés par le jour de la station, jour en cours exclu. Aucun calcul propre au rapport : les totaux du mois sont ceux du module, les jours mesurés sont écrits.</p>
+  <div class="pied"><span>NEXUS OS · Rapport de direction</span><span>Page 6 / 13</span></div>
+</section>
+
+</body>
+</html>
