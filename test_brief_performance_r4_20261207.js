@@ -98,19 +98,34 @@ const M = MOD('plein');
   ok('tendance : pente et origine égales à la référence, trous ignorés, 3 mesures minimum, bornée à la première et à la dernière mesure');
 })();
 
-// ---- 4. Synthèse : quatre boîtes, « Non comparable » quand la couverture manque ---------------------------------------------------------
+// ---- 4. Synthèse : quatre boîtes, évolution publiée par Brief (aucun calcul local) -----------------------------------------------------
 (function () {
-  const s = P.synthese(M, 'carb', '6m', null);
+  const s = P.synthese(M, 'carb', '6m', null, null);
   assert.strictEqual(s.boites.length, 4);
   assert.strictEqual(JSON.stringify(s.boites.map(b => b.l)), JSON.stringify(['Dernière période mesurée', 'Dernière période complète', 'Évolution comparable', 'Objectif officiel']));
   assert.strictEqual(s.boites[3].v, 'aucun'); assert.strictEqual(s.boites[3].s, 'non posé');
-  const j = P.synthese(M, 'fdj', '40j', null).boites[2]; assert.ok(/%$/.test(j.v), 'FDJ 40 jours : évolution lue sur 7 jours contre 7 : ' + j.v);
-  const mo = P.synthese(M, 'marge', '6m', null).boites; assert.strictEqual(mo[2].v, 'Non comparable', 'marge : deux mois complets consécutifs absents');
-  const t = JSON.parse(JSON.stringify(M)); const pts = t.secteurs.fdj.periodes['6m'].pts; pts[3].etat = 'mesure'; pts[4].etat = 'mesure'; pts[3].v = 100; pts[4].v = 110;
-  assert.strictEqual(P.synthese(t, 'fdj', '6m', null).boites[2].v.replace(/ /g, ' '), '+10,0 %');
-  assert.ok(P.synthese(M, 'indice', '6m', null).indice, 'indice : une seule note');
-  const o = P.synthese(M, 'carb', '6m', { carb: { valeur: 6000, libelle: 'objectif 2026' } }).boites[3]; assert.ok(/6.000 L\/jour|6\s000 L\/jour/.test(o.v.replace(/ /g, ' ')) && o.s === 'objectif 2026', 'objectif lu tel quel : ' + o.v);
-  ok('synthèse : quatre boîtes lues des séries, « Non comparable » sans couverture, objectif « aucun / non posé » sans référentiel');
+  // Évolution : celle de la carte Z2, telle quelle, quelle que soit la période affichée ; sans lecture publiée : « non publiée ».
+  const pub = { carb: { valeur: '+8,2 %', libelle: 'en volume sur 7 jours', periode: '' }, fdj: { valeur: '\u22123,1 %', libelle: 'de chiffre d\'affaires sur 7 jours', periode: '30/11 \u2192 06/12' } };
+  ['40j', '3m', '6m'].forEach(per => { const b = P.synthese(M, 'carb', per, null, pub).boites[2]; assert.strictEqual(b.v, '+8,2 %'); assert.strictEqual(b.s, 'en volume sur 7 jours'); });
+  const f = P.synthese(M, 'fdj', '6m', null, pub).boites[2]; assert.strictEqual(f.v, '\u22123,1 %'); assert.strictEqual(f.s, 'de chiffre d\'affaires sur 7 jours \u00b7 30/11 \u2192 06/12');
+  ['marge', 'bout'].forEach(id => { const b = P.synthese(M, id, id === 'bout' ? '40j' : '6m', null, pub).boites[2]; assert.strictEqual(b.v, 'non publiée', id + ' : aucun moteur ne publie'); assert.strictEqual(b.s, 'aucun moteur ne la publie'); });
+  assert.strictEqual(P.synthese(M, 'carb', '6m', null, null).boites[2].v, 'non publiée');
+  assert.ok(P.synthese(M, 'indice', '6m', null, pub).indice, 'indice : une seule note');
+  const o = P.synthese(M, 'carb', '6m', { carb: { valeur: 6000, libelle: 'objectif 2026' } }, null).boites[3]; assert.ok(/6.000 L\/jour|6\s000 L\/jour/.test(o.v.replace(/\u00a0/g, ' ')) && o.s === 'objectif 2026', 'objectif lu tel quel : ' + o.v);
+  const src = lire('nexus-brief-performance.js').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!/formaterEvolution|function evolution\(|Non comparable/.test(src), 'aucun rapport de deux moyennes calculé dans le composant');
+  // La page lit l'évolution de la carte Z2 (même regex, même libellé, même période) et ne publie rien pour la marge.
+  const i0 = PAGE.indexOf('  function evolutionsPubliees('); let d = 0, k = PAGE.indexOf('{', i0); for (let q = k; q < PAGE.length; q++) { if (PAGE[q] === '{') d++; else if (PAGE[q] === '}' && --d === 0) { k = q + 1; break; } }
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(PAGE.slice(i0, k) + '\nthis.f = evolutionsPubliees;', ctx);
+  const brief = { axes: [
+    { id: 'carburants', lecture: { performance: { texte: '+8,2 % en volume sur 7 jours', chiffre: null, total: { periode: '' } } } },
+    { id: 'commerce', lecture: { performance: { texte: '\u22123,1 % de chiffre d\'affaires par rapport \u00e0 la p\u00e9riode comparable', chiffre: null, total: { periode: '10/11 \u2192 30/11' } } } },
+    { id: 'marge', lecture: { performance: { texte: 'taux', chiffre: '26,4 %', reference: 'objectif 25 %' } } },
+    { id: 'fdj', lecture: { performance: { texte: null, chiffre: null } } } ] };
+  const r = JSON.parse(JSON.stringify(ctx.f(brief)));
+  assert.deepStrictEqual(r, { carb: { valeur: '+8,2 %', libelle: 'en volume sur 7 jours', periode: '' }, bout: { valeur: '\u22123,1 %', libelle: 'de chiffre d\'affaires par rapport \u00e0 la p\u00e9riode comparable', periode: '10/11 \u2192 30/11' } }, 'marge (chiffre) et FDJ (sans lecture) : rien de publié');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.f(null))), {});
+  ok('synthèse : évolution reprise de la carte Z2 (libellé et période du moteur), « non publiée » sans lecture, aucun rapport calculé dans le composant');
 })();
 
 // ---- 5. Câblage de la page et feuille ----------------------------------------------------------------------------------------------
@@ -139,7 +154,7 @@ function harnais() {
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="nexus-theme.js"></script>' + styles +
     '<link rel="stylesheet" href="nexus-brief-performance.css"><style>body{display:block}.phone{width:100%;max-width:none}</style></head><body><div class="phone"><div id="c"></div></div>' +
     ['nexus-tempo.js', 'nexus-marge-officielle.js', 'nexus-brief-evolution.js', 'nexus-brief-performance.js'].map(f => '<script src="' + f + '"></script>').join('') +
-    '<script>window.MODELE = ' + JSON.stringify(P.modele(donnees('plein'), EXCLU, T)) + '; window.inst = NexusPerformance.monter(document.getElementById("c"), window.MODELE, {});</script></body></html>';
+    '<script>window.MODELE = ' + JSON.stringify(P.modele(donnees('plein'), EXCLU, T)) + '; window.inst = NexusPerformance.monter(document.getElementById("c"), window.MODELE, { evolutions: { carb: { valeur: \'+8,2 %\', libelle: \'en volume sur 7 jours\', periode: \'\' }, fdj: { valeur: \'+14,6 %\', libelle: \'de chiffre d\\\'affaires sur 7 jours\', periode: \'\' } } });</script></body></html>';
 }
 (async () => {
   if (!chromium) { console.log('SKIP — Playwright indisponible : épreuves de navigateur non jouées'); console.log(`\n${n} vérifications passées (navigateur non joué)`); return; }
@@ -198,6 +213,31 @@ function harnais() {
       assert.ok(!/NaN/.test(x.d));
     });
     ok(`${th} ${w} px : barres = valeurs mesurées, « non mesuré » pour chaque mois absent, aucun zéro, aucun NaN`);
+    // Mois partiels hachurés, mois complets pleins (barres) ; point creux pour un mois partiel (courbe) ; deux montages sans collision d'identifiant
+    const h = await p.evaluate(() => {
+      const res = [], dbl = [];
+      for (const s of ['carb', 'marge', 'fdj']) for (const per of ['3m', '6m']) {
+        const pr = window.MODELE.secteurs[s].periodes[per]; if (pr.raison) continue;
+        window.inst.choisir({ secteur: s, periode: per, mode: 'barres', tendance: false });
+        const bars = [...document.querySelectorAll('#c .perf-barre')], fills = bars.map(b => getComputedStyle(b).fill);
+        const part = pr.pts.filter(x => x.etat === 'partiel').length, comp = pr.pts.filter(x => x.etat === 'mesure').length;
+        const ids = [...document.querySelectorAll('#c .perf-svg pattern')].map(x => x.id), refs = fills.filter(f => /^url\(/.test(f));
+        const resolu = refs.every(f => { const m = /#([^")]+)/.exec(f); return m && ids.includes(m[1]); });
+        window.inst.choisir({ mode: 'courbe' });
+        const creux = document.querySelectorAll('#c .perf-pt-creux').length;
+        res.push({ s, per, part, comp, hach: refs.length, pleins: fills.length - refs.length, resolu, creux, haché: bars.filter(b => b.classList.contains('perf-partiel')).length });
+      }
+      return res;
+    });
+    h.forEach(x => {
+      assert.strictEqual(x.hach, x.part, `${th} ${w} ${x.s} ${x.per} : chaque mois partiel est hachuré (${x.hach} sur ${x.part})`);
+      assert.strictEqual(x.pleins, x.comp, `${th} ${w} ${x.s} ${x.per} : chaque mois complet est plein`);
+      assert.ok(x.resolu, `${th} ${w} ${x.s} ${x.per} : la référence url(#…) pointe un motif existant`);
+      assert.strictEqual(x.creux, x.part, `${th} ${w} ${x.s} ${x.per} : un point creux par mois partiel en courbe`);
+    });
+    assert.ok(h.some(x => x.part > 0 && x.comp > 0), 'le jeu contient des mois partiels et des mois complets');
+    ok(`${th} ${w} px : mois partiels hachurés, mois complets pleins, point creux en courbe, motifs résolus`);
+
     // Couleurs de la charte
     const coul = await p.evaluate(() => { const cs = getComputedStyle(document.documentElement); return ['--t-carb', '--t-bout', '--t-marge', '--t-fdj', '--t-tendance'].map(k => cs.getPropertyValue(k).trim()); });
     assert.deepStrictEqual(coul, th === 'jour' ? ['#0a84a3', '#4f46e5', '#b7861f', '#10805a', '#c2410c'] : ['#2ea3bd', '#9a86f5', '#c09030', '#2fae7a', '#f5d90a'], 'teintes ' + th);

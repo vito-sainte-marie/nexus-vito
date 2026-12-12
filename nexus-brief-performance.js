@@ -140,39 +140,21 @@
 
   // ---- Synthèse : quatre boîtes ------------------------------------------------------------------------
   function dernier(pts, filtre) { for (let k = pts.length - 1; k >= 0; k--) if (pts[k].v !== null && filtre(pts[k])) return pts[k]; return null; }
-  function moyenne(vs) { return vs.reduce((a, b) => a + b, 0) / vs.length; }
-  // Évolution entre deux périodes comparables, lue sur des valeurs déjà mesurées. « Non comparable » dès que la couverture manque.
-  function evolution(s, genre, pts) {
-    const nonComparable = (raison) => ({ v: 'Non comparable', s: raison });
-    if (genre === 'mois') {
-      const c = pts.filter(p => p.etat === 'mesure');
-      const b = c[c.length - 1], a = c[c.length - 2];
-      if (!a || !b || b.i - a.i !== 1) return nonComparable('deux mois complets consécutifs requis');
-      return formaterEvolution(s, a.v, b.v, a.lib + ' → ' + b.lib);
-    }
-    const fenetre = (deb, fin) => pts.slice(deb, fin).filter(p => p.v !== null).map(p => p.v);
-    const rec = fenetre(33, 40), pre = fenetre(26, 33);
-    if (rec.length < 5 || pre.length < 5) return nonComparable('moins de 5 jours mesurés par semaine');
-    return formaterEvolution(s, moyenne(pre), moyenne(rec), '7 derniers jours contre 7 précédents');
-  }
-  function formaterEvolution(s, avant, apres, sous) {
-    if (s.id === 'marge') return { v: signe(apres - avant, 1) + NBSP + 'pt', s: sous };
-    if (!avant) return { v: 'Non comparable', s: 'base nulle' };
-    return { v: signe(((apres - avant) / avant) * 100, 1) + NBSP + '%', s: sous };
-  }
-  function synthese(m, idSecteur, idPeriode, objectifs) {
+  // evolutions : { carb|bout|marge|fdj: { valeur, libelle, periode } }, l'évolution que Brief publie déjà pour le secteur (carte Z2).
+  // Aucun calcul local : sans lecture publiée, « non publiée ».
+  function synthese(m, idSecteur, idPeriode, objectifs, evolutions) {
     const s = m.secteurs[idSecteur], per = s.periodes[idPeriode];
     if (idSecteur === 'indice') return { indice: true, note: 'Chaque série vaut 100 au premier mois disponible : l\'indice donne une direction, jamais un niveau. Les valeurs réelles sont dans le détail.' };
     const pts = per.pts;
     const der = dernier(pts, () => true), comp = dernier(pts, p => p.etat === 'mesure');
     const sous = p => p.etat === 'partiel' ? `${p.j} j sur ${p.n}` : (per.genre === 'jour' ? 'jour complet' : 'mois complet');
-    const obj = objectifs && objectifs[idSecteur];
+    const obj = objectifs && objectifs[idSecteur], ev = evolutions && evolutions[idSecteur];
     return {
       indice: false,
       boites: [
         { l: 'Dernière période mesurée', v: der ? formater(s, der.v) : 'non mesuré', s: der ? der.lib + ' · ' + sous(der) : '—' },
         { l: 'Dernière période complète', v: comp ? formater(s, comp.v) : 'non mesuré', s: comp ? comp.lib + ' · ' + sous(comp) : 'aucune période complète' },
-        Object.assign({ l: 'Évolution comparable' }, evolution(s, per.genre, pts)),
+        { l: 'Évolution comparable', v: ev && ev.valeur ? ev.valeur : 'non publiée', s: ev && ev.valeur ? [ev.libelle, ev.periode].filter(Boolean).join(' · ') : 'aucun moteur ne la publie' },
         { l: 'Objectif officiel', v: obj && obj.valeur !== undefined ? formater(s, obj.valeur) : 'aucun', s: obj && obj.libelle ? obj.libelle : 'non posé' },
       ],
     };
@@ -190,13 +172,13 @@
     return Math.abs(t) >= 1000 ? fr(t / 1000, t % 1000 ? 1 : 0) + NBSP + 'k' : fr(t);
   }
 
-  const INFO = 'Tout est lu dans les moteurs existants, rien n\'est recalculé : Carburants et FDJ en moyenne par jour complet (jour en cours exclu), Marge boutique en taux officiel du mois civil, indice en base 100 sur le premier mois disponible. Un mois partiel est hachuré avec « x j sur n » ; un mois sans mesure n\'a pas de barre et n\'est jamais compté à zéro ni interpolé. La tendance est une droite des moindres carrés tracée sur les seules valeurs mesurées affichées, de la première à la dernière, jamais prolongée : c\'est un calcul de présentation, indicatif, qui ne remplace aucun résultat de moteur. L\'évolution compare deux périodes complètes et dit « Non comparable » quand la couverture manque.';
+  const INFO = 'Tout est lu dans les moteurs existants, rien n\'est recalculé : Carburants et FDJ en moyenne par jour complet (jour en cours exclu), Marge boutique en taux officiel du mois civil, indice en base 100 sur le premier mois disponible. Un mois partiel est hachuré avec « x j sur n » ; un mois sans mesure n\'a pas de barre et n\'est jamais compté à zéro ni interpolé. La tendance est une droite des moindres carrés tracée sur les seules valeurs mesurées affichées, de la première à la dernière, jamais prolongée : c\'est un calcul de présentation, indicatif, qui ne remplace aucun résultat de moteur. L\'évolution est celle que Brief publie déjà pour le secteur (carte Performance), avec sa propre période ; sans lecture publiée, elle dit « non publiée ».';
 
   function monter(el, mod, options) {
     const opt = options || {};
     const doc = el.ownerDocument;
     const win = doc.defaultView || global;
-    const objectifs = opt.objectifs || null;
+    const objectifs = opt.objectifs || null, evolutions = opt.evolutions || null;
     const id = 'perf' + (++compteur);
     const etat = { secteur: 'carb', periode: '6m', mode: 'barres', tendance: true, detail: false, plein: false, info: false };
     let voile = null, observateur = null, derniere = null;
@@ -257,7 +239,7 @@
     }
 
     function boites() {
-      const sy = synthese(mod, etat.secteur, etat.periode, objectifs);
+      const sy = synthese(mod, etat.secteur, etat.periode, objectifs, evolutions);
       if (sy.indice) { synth.innerHTML = `<div class="perf-note-indice"><span class="perf-l">Lecture complémentaire</span><span class="perf-s">${echapper(sy.note)}</span></div>`; synth.classList.add('perf-synth-indice'); return; }
       synth.classList.remove('perf-synth-indice');
       synth.innerHTML = sy.boites.map(b => `<div class="perf-boite"><span class="perf-l">${echapper(b.l)}</span><span class="perf-v">${echapper(b.v)}</span><span class="perf-s">${echapper(b.s)}</span></div>`).join('');
@@ -332,7 +314,7 @@
             const top = y0 - hh;
             const d = `M${(c - larg / 2).toFixed(1)} ${y0.toFixed(1)}V${(top + r).toFixed(1)}Q${(c - larg / 2).toFixed(1)} ${top.toFixed(1)} ${(c - larg / 2 + r).toFixed(1)} ${top.toFixed(1)}H${(c + larg / 2 - r).toFixed(1)}Q${(c + larg / 2).toFixed(1)} ${top.toFixed(1)} ${(c + larg / 2).toFixed(1)} ${(top + r).toFixed(1)}V${y0.toFixed(1)}Z`;
             const partiel = p.etat === 'partiel';
-            h += `<path class="perf-barre perf-c-${x.jeton}${partiel ? ' perf-partiel' : ''}${classeApp}" style="animation-delay:${i * (jour ? 6 : 30)}ms" d="${d}" ${partiel ? `fill="url(#${uid}-h-${x.id})"` : ''}/>`;
+            h += `<path class="perf-barre perf-c-${x.jeton}${partiel ? ' perf-partiel' : ''}${classeApp}" style="animation-delay:${i * (jour ? 6 : 30)}ms${partiel ? `;fill:url(#${uid}-h-${x.id})` : ''}" d="${d}"/>`;
             if (!jour) etiquettes += `<text class="perf-etq" x="${c.toFixed(1)}" y="${(top - 6).toFixed(1)}" text-anchor="middle">${echapper(fr(p.v, s.dec) + (s.id === 'marge' ? NBSP + '%' : ''))}</text>`;
             cibles.push({ x: c, y: top, html: `<b>${echapper(s.lib)}</b> · ${echapper(p.lib)}<br><b>${echapper(formater(s, p.v))}</b>${partiel ? `<br>mois partiel : ${p.j} jours sur ${p.n}` : ''}` });
           });

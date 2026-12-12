@@ -1349,10 +1349,22 @@
         <div id="evolutionCorps">${EVOLUTION_MODELE || EVOLUTION_MESSAGE ? '' : '<p class="evo-vide">Lecture de l\'évolution en cours…</p>'}</div>
       </section>`;
   }
+  // Évolution déjà publiée par Brief pour chaque secteur (celle de la carte Z2 : même lecture, même libellé, même période). Aucun calcul ici :
+  // un secteur dont le moteur ne publie rien n'a pas d'entrée, le composant dit « non publiée ».
+  function evolutionsPubliees(brief) {
+    const ids = { carburants: 'carb', commerce: 'bout', marge: 'marge', fdj: 'fdj' }, out = {};
+    ((brief && brief.axes) || []).forEach(a => {
+      const id = ids[a.id], perf = a.lecture && a.lecture.performance;
+      if (!id || !perf || !perf.texte || perf.chiffre) return;
+      const m = /^([+−-]\d+(?:,\d+)? ?%)\s*(.*)$/.exec(perf.texte);
+      if (m) out[id] = { valeur: m[1], libelle: m[2], periode: perf.total && perf.total.periode ? perf.total.periode : '' };
+    });
+    return out;
+  }
   function monterEvolution() {
     const el = document.getElementById('evolutionCorps');
     if (!el) return;
-    if (EVOLUTION_MODELE) NexusPerformance.monter(el, EVOLUTION_MODELE, { objectifs: null });
+    if (EVOLUTION_MODELE) NexusPerformance.monter(el, EVOLUTION_MODELE, { objectifs: null, evolutions: evolutionsPubliees(typeof BRIEF !== 'undefined' ? BRIEF : null) });
     else if (EVOLUTION_MESSAGE) el.innerHTML = `<p class="evo-vide">${EVOLUTION_MESSAGE}</p>`;
   }
   async function chargerEvolution() {
