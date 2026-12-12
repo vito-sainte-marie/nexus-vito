@@ -11,6 +11,7 @@
 // ------------------------------------------------------------
 (function (global) {
   const MOIS_AFFICHES = 6;
+  const TAILLE_TABLEAU = 8; // six mois côte à côte en portrait : « non mesuré » et « 101 300 € » tiennent sur une ligne
   // Espace insécable (Latin-1, acceptée par WinAnsi) : un montant et son unité ne se coupent jamais en fin de ligne dans une colonne étroite.
   const NBSP = '\u00a0';
 
@@ -37,10 +38,10 @@
 
   function colonnes(mois, M) {
     const nb = mois.length;
-    const part = 0.62 / Math.max(nb, 1);
-    const cols = [{ cle: 'libelle', label: 'Indicateur', largeur: 0.2 }];
+    const part = 0.70 / Math.max(nb, 1);
+    const cols = [{ cle: 'libelle', label: 'Indicateur', largeur: 0.17 }];
     mois.forEach((m, i) => cols.push({ cle: 'm' + i, label: M.libelleMois(m, true), largeur: part, align: 'droite' }));
-    cols.push({ cle: 'evo', label: 'Évolution', largeur: 0.18, align: 'droite' });
+    cols.push({ cle: 'evo', label: 'Évolution', largeur: 0.13, align: 'droite' });
     return cols;
   }
   function lignesTableau(lignes, mois, M, options) {
@@ -73,16 +74,22 @@
     c._nouvellePage();
     c.reserverSommaire();
 
+    // ---- Synthèse de direction : la synthèse du Brief (dessinée par l'appelant), sans numéro ----------------------------------------
+    if (typeof d.synthese === 'function') {
+      c.sectionNumerotee('Synthèse de direction', { numerote: false });
+      d.synthese(c);
+    }
+
     // ---- 1. Évolution globale ------------------------------------------------------------------------------------------------
     c.sectionNumerotee('Évolution globale');
     c.paragraphe('Une colonne par mois civil observé. Un mois dont tous les jours ne sont pas couverts est marqué « partiel » avec ses jours mesurés. L\'évolution compare le dernier mois complet au mois complet qui le précède.');
     if (mensuel.accesRefuse) c.bandeau('Lecture réservée aux managers et au gérant : les résultats de la boutique ne sont pas affichés.');
     c.sousTitre('Boutique');
     const boutique = mensuel.boutique.concat(mensuel.sansSource.map(l => Object.assign({}, l, { mois: mois.map(m => ({ mois: m, valeur: null })) })));
-    c.tableau(colonnes(mois, M), lignesTableau(boutique, mois, M));
+    c.tableau(colonnes(mois, M), lignesTableau(boutique, mois, M), { taille: TAILLE_TABLEAU });
     if (carb) {
       c.sousTitre('Carburant');
-      c.tableau(colonnes(mois, M), lignesTableau([Object.assign({}, carb.total, { libelle: 'Volume carburant (litres)' })], mois, M));
+      c.tableau(colonnes(mois, M), lignesTableau([Object.assign({}, carb.total, { libelle: 'Volume carburant (litres)' })], mois, M), { taille: TAILLE_TABLEAU });
     }
     c.sousTitre('Lignes non mesurées');
     mensuel.sansSource.forEach(l => c.paragraphe(l.libelle + ' : non mesuré, ' + l.raison + '.', { taille: 9 }));
@@ -92,7 +99,7 @@
     c.sectionNumerotee('Ventes HT par taux de TVA, hors carburant');
     if (mensuel.tva.length) {
       c.paragraphe('CA hors taxes de la boutique par taux de TVA, lignes commerciales du mois (opérations de caisse, démarques, périmés et casse exclus).');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.tva.concat([mensuel.totalTva]), mois, M));
+      c.tableau(colonnes(mois, M), lignesTableau(mensuel.tva.concat([mensuel.totalTva]), mois, M), { taille: TAILLE_TABLEAU });
       c.paragraphe('Le total HT est le CA HT de la boutique publié pour le mois. Un CA importé sans taux est écrit « Taux de TVA non renseigné » : il n\'est jamais rangé dans un taux.', { taille: 8.5, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     } else {
       c.paragraphe('Aucun résultat de TVA par taux n\'est publié pour les mois observés : non mesuré. Il apparaît dès que l\'import mensuel des ventes est traité.');
@@ -105,7 +112,7 @@
       const l3 = carb.produits.concat([carb.total]);
       const joursLigne = { libelle: 'Jours mesurés', evo: '' };
       mois.forEach((m, i) => { const x = carb.total.mois.find(y => y.mois === m); joursLigne['m' + i] = x && x.joursCouverts !== null && x.joursCouverts !== undefined ? x.joursCouverts + ' / ' + x.joursDuMois : 'non mesuré'; });
-      c.tableau(colonnes(mois, M), lignesTableau(l3, mois, M).concat([joursLigne]));
+      c.tableau(colonnes(mois, M), lignesTableau(l3, mois, M).concat([joursLigne]), { taille: TAILLE_TABLEAU });
     } else {
       c.paragraphe('Volumes carburant : non mesuré. Aucun litrage n\'a pu être lu pour les mois observés.');
     }
@@ -115,7 +122,7 @@
     c.sectionNumerotee('Catégories boutique');
     if (mensuel.categories.length) {
       c.paragraphe('CA hors taxes par catégorie, telle qu\'importée : les dix premières sur le dernier mois complet, puis la somme des autres. La liste complète figure en annexe. Aucun regroupement en grandes familles n\'est inventé.');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categoriesTop, mois, M));
+      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categoriesTop, mois, M), { taille: TAILLE_TABLEAU });
       if (mensuel.sansCategorie) c.paragraphe('La ligne « CA HT sans catégorie » dit quelle part de l\'import n\'est pas qualifiée.', { taille: 8.5, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     } else {
       c.paragraphe('Aucun résultat par catégorie n\'est publié pour les mois observés : non mesuré.');
@@ -143,7 +150,7 @@
     ]);
     if (mensuel.categoriesAutres && mensuel.categoriesAutres.length) {
       c.sousTitre('C. Catégories : liste complète');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categories, mois, M));
+      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categories, mois, M), { taille: TAILLE_TABLEAU });
     }
     c.sousTitre(mensuel.categoriesAutres && mensuel.categoriesAutres.length ? 'D. Dates des données' : 'C. Dates des données');
     const lect = (mensuel.lectures || []).map(l => ({ a: M.libelleMois(l.mois), b: l.etat === 'ok' ? (l.joursCouverts !== null && l.joursDuMois ? l.joursCouverts + ' jours couverts sur ' + l.joursDuMois : 'résultat publié') + (l.publieLe ? ', publié le ' + String(l.publieLe).slice(0, 10).split('-').reverse().join('/') : '') : l.etat === 'refuse' ? 'lecture refusée' : l.etat === 'attente' ? 'aucun résultat publié' : 'indisponible' }));

@@ -376,8 +376,9 @@
      * limite acceptée pour des tableaux courts, typiques des rapports
      * NEXUS ; à revoir si un module a besoin de tableaux longs).
      */
-    tableau(colonnes, lignes, { repeterEntete = true } = {}) {
-      const interligne = 15.5, tailleEnTete = 8.5, taille = 9;
+    tableau(colonnes, lignes, { repeterEntete = true, taille = 9 } = {}) {
+      // `taille` : corps du tableau (9 par défaut) ; un tableau de six mois en portrait demande 8 pour que « non mesuré » tienne sur une ligne.
+      const interligne = 15.5, tailleEnTete = Math.min(8.5, taille);
       // En-tête du tableau : dessiné en tête, puis REDESSINÉ en haut de chaque page suivante (RP-1a) : un tableau qui change de
       // page ne laisse jamais des chiffres sans leur colonne. repeterEntete = false rétablit l'ancien comportement.
       const dessinerEntete = () => {
@@ -430,13 +431,13 @@
      * courante est encore vide), écrit « n. Titre » et enregistre une ancre ; `reserverSommaire` garde une page pour le sommaire,
      * qui ne se remplit qu'à la fin (`remplirSommaire`), quand les numéros de page sont connus. Aucun contenu métier ici.
      */
-    sectionNumerotee(texte, { nouvellePage = true, taille = 17 } = {}) {
+    sectionNumerotee(texte, { nouvellePage = true, taille = 17, numerote = true } = {}) {
       this._ancres = this._ancres || [];
-      const numero = this._ancres.filter(a => a.niveau === 1).length + 1;
+      const numero = numerote ? this._ancres.filter(a => a.numero).length + 1 : null;
       const pageVide = this.y >= this._yDebutPage - 0.5;
       if (nouvellePage && !pageVide) this._nouvellePage();
-      const libelle = numero + '. ' + this._assainir(texte, true);
-      this._ancres.push({ titre: libelle, page: this.numeroPage, niveau: 1 });
+      const libelle = (numero ? numero + '. ' : '') + this._assainir(texte, true);
+      this._ancres.push({ titre: libelle, page: this.numeroPage, niveau: 1, numero });
       this.titre(libelle, { taille });
       return numero;
     }

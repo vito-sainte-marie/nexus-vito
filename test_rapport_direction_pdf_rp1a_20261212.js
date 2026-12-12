@@ -100,7 +100,8 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   ok('carburant : litres par produit (gazole 93 000 L en août), jours mesurés « 31 / 31 » et « 11 / 31 », marge « non disponible » (D4)');
 
   // 7. Catégories : dix premières, « Autres catégories (2) », liste complète en annexe.
-  assert.ok(/Autres catégories \(2\)/.test(tout) && /CA HT sans catégorie/.test(tout));
+  const plat = tout.replace(/ \| /g, ' '); // un libellé long passe à la ligne dans sa colonne : on le relit à plat
+  assert.ok(/Autres catégories \(2\)/.test(plat) && /CA HT sans catégorie/.test(plat));
   assert.ok(/Catégories : liste complète/.test(tout));
   const annexe = pages.filter(p => corps(p).some(t => /Annexes/.test(t.t)) && p.num > 2).pop();
   ok('catégories : dix premières + « Autres catégories (2) » + « CA HT sans catégorie », liste complète en annexe');
