@@ -97,5 +97,18 @@ const corps = p => p.textes.filter(t => !t.pied);
   c3.tableau(cols, [{ a: 'A', b: '1' }, { a: 'B', b: '2' }]);
   assert.strictEqual(j3.pages.length, 1); assert.strictEqual(j3.pages[0].textes.filter(t => t.t === 'Indicateur').length, 1);
   ok('tableau court : une page, un seul en-tête');
+  // 8. ligneCle : le trait de séparation passe SOUS la ligne de base de sa ligne (jamais à mi-hauteur), valeur courte et valeur longue.
+  const j4 = { pages: [] }; const g4 = contexteMoteur(j4);
+  const c4 = await g4.NexusPdfMoteur.creerRapport({ titre: 'x' });
+  c4.ligneCle('Fiabilité', 'Moyenne');
+  c4.ligneCle('Chiffre d\'affaires à sécuriser', 'Une valeur volontairement très longue qui ne tient pas à droite du libellé et passe donc sous celui-ci sur toute la largeur utile, deux lignes au moins.');
+  const p4 = j4.pages[0];
+  assert.strictEqual(p4.lignes.length, 2);
+  p4.lignes.forEach(l => {
+    const dessus = p4.textes.filter(tx => tx.y > l.start.y - 0.01 && tx.y - l.start.y < 30);
+    assert.ok(dessus.length >= 1);
+    dessus.forEach(tx => assert.ok(l.start.y <= tx.y - 3, `trait à y=${l.start.y.toFixed(1)} pas sous la ligne de base ${tx.y.toFixed(1)} de « ${tx.t.slice(0, 25)} »`));
+  });
+  ok('ligneCle : chaque trait est au moins 3 pt sous la ligne de base du texte qui le précède (plus de libellé barré)');
   console.log('\n' + n + ' épreuves passées');
 })().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });

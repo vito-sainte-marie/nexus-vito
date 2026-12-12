@@ -1710,7 +1710,9 @@
 
   // Titre puis détail d'un encadré : le détail n'est pas répété quand il dit la même chose que le titre (RP-0).
   function lignesSansRepetition(titre, detail) {
-    const norm = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().toLowerCase();
+    // Compare sans le préfixe d'action (« Vérifiez : », « Faites : »…), sans la ponctuation ni les espaces de fin, sans la casse.
+    const PREFIXE = /^\s*(?:v[ée]rifiez|faites|contr[ôo]lez|confirmez|commandez|relancez|traitez|appelez|regardez|corrigez|surveillez|d[ée]cidez|planifiez|lancez|ouvrez|saisissez|qualifiez)\s*:\s*/i;
+    const norm = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().replace(PREFIXE, '').replace(/[\s.,;:!?…]+$/u, '').toLowerCase();
     const lignes = [{ texte: titre, gras: true }];
     if (norm(detail) && norm(detail) !== norm(titre)) lignes.push({ texte: detail });
     return lignes;

@@ -338,15 +338,17 @@
           this.page.drawText(l, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleurValeur });
           this.y -= 12.5;
         });
-        this.y -= 2;
+        // Le trait passe SOUS la ligne de base du dernier texte, avec un espace : jamais à mi-hauteur (il barrerait le texte).
+        this.y -= 4;
         this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
         this.y -= 10;
         return;
       }
-      this.assurerEspace(18);
+      this.assurerEspace(26);
       this.page.drawText(texteLabel, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: COULEUR.texteDim });
       this.page.drawText(texteValeur, { x: A4.largeur - MARGE - largeurValeur, y: this.y - taille, size: taille, font: this.policeGrasse, color: couleurValeur });
-      this.y -= 8;
+      // Ligne de base du texte = y - taille ; le trait est tracé 5 pt plus bas (sous les jambages), jamais à mi-hauteur.
+      this.y -= taille + 5;
       this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
       this.y -= 10;
     }

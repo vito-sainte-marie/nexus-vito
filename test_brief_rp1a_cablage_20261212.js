@@ -108,6 +108,17 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   assert.ok(/^NEXUS-Rapport-direction-\d{4}-\d{2}-\d{2}\.pdf$/.test(r.nomFichier)); assert.ok(/Rapport de direction/.test(r.titre));
   ok('fichier ' + r.nomFichier);
 
+  // 5b. Signal répété : le titre « Vérifiez : … » et le détail identique ne s'impriment qu'une fois.
+  const sr = new Function(extraire('lignesSansRepetition') + '; return lignesSansRepetition;')();
+  const T = 'Vérifiez : Sur les 14 derniers jours, le rythme des écarts dépasse le seuil';
+  assert.strictEqual(sr(T, 'Sur les 14 derniers jours, le rythme des écarts dépasse le seuil').length, 1);
+  assert.strictEqual(sr(T, 'Sur les 14 derniers jours, le rythme des écarts dépasse le seuil.').length, 1);
+  assert.strictEqual(sr('Faites : Commander du gazole', '  commander du gazole… ').length, 1);
+  assert.strictEqual(sr(T, 'Un autre détail, vraiment différent.').length, 2);
+  assert.strictEqual(sr('Écart de caisse', '').length, 1);
+  assert.strictEqual(sr(T, T).length, 1);
+  ok('signal répété : « Vérifiez : Sur les 14 derniers jours… » / « Sur les 14 derniers jours… » imprimé une fois (préfixe, point final et casse ignorés) ; un détail différent est gardé');
+
   // 6. Bouton : le rapport complet d'abord, la synthèse seule en repli annoncé ; aucune lecture de products dans la page.
   const lancer = extraire('lancerGenerationRapport', true);
   assert.ok(lancer.indexOf('construireRapportDirectionPdf()') >= 0 && lancer.indexOf('construireRapportDirectionPdf()') < lancer.indexOf('construireRapportPdf()'));
