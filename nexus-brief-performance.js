@@ -296,7 +296,7 @@
       });
       const cibles = [];
       const classeApp = anime ? ' perf-app' : '';
-      let etiquettes = '';
+      const etqList = [];
       series.forEach(x => {
         if (mode === 'barres' && !indice) {
           const larg = Math.min(jour ? 14 : 56, bw * 0.62), r = Math.min(4, larg / 2);
@@ -315,7 +315,7 @@
             const d = `M${(c - larg / 2).toFixed(1)} ${y0.toFixed(1)}V${(top + r).toFixed(1)}Q${(c - larg / 2).toFixed(1)} ${top.toFixed(1)} ${(c - larg / 2 + r).toFixed(1)} ${top.toFixed(1)}H${(c + larg / 2 - r).toFixed(1)}Q${(c + larg / 2).toFixed(1)} ${top.toFixed(1)} ${(c + larg / 2).toFixed(1)} ${(top + r).toFixed(1)}V${y0.toFixed(1)}Z`;
             const partiel = p.etat === 'partiel';
             h += `<path class="perf-barre perf-c-${x.jeton}${partiel ? ' perf-partiel' : ''}${classeApp}" style="animation-delay:${i * (jour ? 6 : 30)}ms${partiel ? `;fill:url(#${uid}-h-${x.id})` : ''}" d="${d}"/>`;
-            if (!jour) etiquettes += `<text class="perf-etq" x="${c.toFixed(1)}" y="${(top - 6).toFixed(1)}" text-anchor="middle">${echapper(fr(p.v, s.dec) + (s.id === 'marge' ? NBSP + '%' : ''))}</text>`;
+            if (!jour) etqList.push({ x: c, y: top - 6, t: fr(p.v, s.dec) + (s.id === 'marge' ? NBSP + '%' : '') });
             cibles.push({ x: c, y: top, html: `<b>${echapper(s.lib)}</b> · ${echapper(p.lib)}<br><b>${echapper(formater(s, p.v))}</b>${partiel ? `<br>mois partiel : ${p.j} jours sur ${p.n}` : ''}` });
           });
         } else {
@@ -328,7 +328,7 @@
             const partiel = p.etat === 'partiel';
             if (!jour) h += `<circle class="perf-pt perf-c-${x.jeton}${partiel ? ' perf-pt-creux' : ''}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"/>`;
             else if (i === 0 || x.pts[i - 1].v === null) h += `<circle class="perf-pt perf-c-${x.jeton}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.5"/>`;
-            if (!jour && !indice) etiquettes += `<text class="perf-etq" x="${px.toFixed(1)}" y="${(py - 10).toFixed(1)}" text-anchor="middle">${echapper(fr(p.v, s.dec) + (s.id === 'marge' ? NBSP + '%' : ''))}</text>`;
+            if (!jour && !indice) etqList.push({ x: px, y: py - 10, t: fr(p.v, s.dec) + (s.id === 'marge' ? NBSP + '%' : '') });
             const lib = indice ? `<b>${echapper(x.lib)}</b> · ${echapper(p.lib)}<br>indice <b>${fr(p.v, 0)}</b> · ${echapper(fr(p.brut, SECTEURS[x.id].dec) + SECTEURS[x.id].suf)}` : `<b>${echapper(s.lib)}</b> · ${echapper(p.lib)}<br><b>${echapper(formater(s, p.v))}</b>`;
             cibles.push({ x: px, y: py, html: lib + (partiel ? `<br>mois partiel : ${p.j} jours sur ${p.n}` : '') });
           });
@@ -340,7 +340,7 @@
       if (!indice) {
         if (mode === 'barres') lg.push(jour ? `<span class="perf-k"><i class="perf-puce perf-c-${s.jeton}"></i>jour complet</span>` : `<span class="perf-k"><i class="perf-puce perf-c-${s.jeton}"></i>mois complet</span><span class="perf-k"><i class="perf-puce perf-puce-h perf-c-${s.jeton}"></i>mois partiel</span>`);
         else lg.push(jour ? `<span class="perf-k"><i class="perf-puce perf-puce-l perf-c-${s.jeton}"></i>par jour</span>` : `<span class="perf-k"><i class="perf-pt-l perf-c-${s.jeton}"></i>mois complet</span><span class="perf-k"><i class="perf-pt-l perf-pt-l-creux perf-c-${s.jeton}"></i>mois partiel</span>`);
-        lg.push(`<span class="perf-k perf-k-vide">${jour ? 'trou : jour sans mesure' : 'pas de barre : non mesuré'}</span>`);
+        lg.push(`<span class="perf-k perf-k-vide">${jour ? 'trou : jour sans mesure' : (mode === 'courbe' ? 'pas de point : non mesuré' : 'pas de barre : non mesuré')}</span>`);
         if (etat.tendance) {
           if (tend.ok) {
             const x0 = cx(tend.i0), x1 = cx(tend.i1);
@@ -354,7 +354,21 @@
         lg.push(...series.map(x => `<span class="perf-k"><i class="perf-pt-l perf-c-${x.jeton}"></i>${echapper(x.lib)}</span>`));
         lg.push('<span class="perf-k">point creux : mois partiel</span>');
       }
-      h += etiquettes;
+      // Les valeurs écrites ne sont jamais barrées par la tendance : si la droite passe dans la boîte d'une étiquette, l'étiquette monte
+      // au-dessus de la droite (ou, faute de place en haut, passe dessous). Boîte estimée : 6,8 px par caractère, 13 px de haut.
+      if (tend && tend.ok && etat.tendance && !indice) {
+        const xa = cx(tend.i0), xb = cx(tend.i1), ya = y(tend.v0), yb = y(tend.v1);
+        const ty = xx => ya + (yb - ya) * ((Math.min(Math.max(xx, xa), xb) - xa) / ((xb - xa) || 1));
+        etqList.forEach(e => {
+          const demi = e.t.length * 3.4 + 2, gauche = e.x - demi, droite = e.x + demi;
+          if (droite < xa - 2 || gauche > xb + 2) return;
+          const t1 = ty(gauche), t2 = ty(droite), hautL = Math.min(t1, t2) - 3, basL = Math.max(t1, t2) + 3;
+          if (basL < e.y - 11 || hautL > e.y + 2) return;           // la droite ne touche pas la boîte
+          const audessus = hautL - 4;                                // base de l'étiquette posée au-dessus de la droite
+          e.y = audessus - 11 >= 2 ? audessus : basL + 13;
+        });
+      }
+      h += etqList.map(e => `<text class="perf-etq" x="${e.x.toFixed(1)}" y="${e.y.toFixed(1)}" text-anchor="middle">${echapper(e.t)}</text>`).join('');
       pied.innerHTML = lg.join('');
       svg.innerHTML = h;
       svg.setAttribute('aria-label', `${indice ? 'Indice base 100 : carburants, FDJ et marge boutique' : s.lib + ', ' + s.unite}, ${PERIODES.find(p => p[0] === etat.periode)[1]}`);
