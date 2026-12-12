@@ -296,21 +296,53 @@
     }
 
     paragraphe(texte, { taille = 9.5, couleur = COULEUR.texte, interligne = 13 } = {}) {
-      decouperEnLignes(this._assainir(texte, false), this.police, taille, LARGEUR_UTILE).forEach(ligne => {
-        this.assurerEspace(interligne);
-        this.page.drawText(ligne, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleur });
-        this.y -= interligne;
-      });
+      const lignes = decouperEnLignes(this._assainir(texte, false), this.police, taille, LARGEUR_UTILE);
+      // Veuves et orphelines (RP-0) : un paragraphe ne laisse jamais une seule ligne seule en bas ni en haut de page.
+      // Au moins deux lignes de chaque côté d'une coupure ; sinon le paragraphe passe entier (ou par deux lignes) à la page suivante.
+      const tiennent = () => Math.floor(this.espaceDisponible() / interligne);
+      let reste = lignes.slice();
+      while (reste.length) {
+        let n = tiennent();
+        if (n >= reste.length) { n = reste.length; }
+        else if (n < 2) { this._nouvellePage(); continue; }
+        else if (reste.length - n < 2) { n = reste.length - 2; if (n < 2) { this._nouvellePage(); continue; } }
+        reste.slice(0, n).forEach(ligne => {
+          this.page.drawText(ligne, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleur });
+          this.y -= interligne;
+        });
+        reste = reste.slice(n);
+        if (reste.length) this._nouvellePage();
+      }
     }
+
+    /** Espace vertical, en points, sans rien dessiner (RP-0 : respiration entre deux décisions). */
+    espace(pt) { this.y -= pt; }
 
     /** Ligne clé / valeur alignée à droite (ex. "CA FDJ" … "12 480,50 €"). */
     ligneCle(label, valeur, { couleurValeur = COULEUR.texte } = {}) {
       const taille = 10;
       const texteLabel = this._assainir(label, false);
       const texteValeur = this._assainir(valeur, true);
+      const largeurValeur = this.policeGrasse.widthOfTextAtSize(texteValeur, taille);
+      const largeurLabel = this.police.widthOfTextAtSize(texteLabel, taille);
+      if (largeurLabel + 16 + largeurValeur > LARGEUR_UTILE) {
+        // Valeur trop longue pour tenir à droite du libellé : elle passe à la ligne sous le libellé, sur toute la largeur utile
+        // (RP-0 : jamais de débordement à gauche de la marge, jamais de superposition). Le bloc reste d'un seul tenant.
+        const lignes = decouperEnLignes(texteValeur, this.police, taille, LARGEUR_UTILE);
+        this.assurerEspace(14 + lignes.length * 12.5 + 16);
+        this.page.drawText(texteLabel, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: COULEUR.texteDim });
+        this.y -= taille + 4;
+        lignes.forEach(l => {
+          this.page.drawText(l, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleurValeur });
+          this.y -= 12.5;
+        });
+        this.y -= 2;
+        this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
+        this.y -= 10;
+        return;
+      }
       this.assurerEspace(18);
       this.page.drawText(texteLabel, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: COULEUR.texteDim });
-      const largeurValeur = this.policeGrasse.widthOfTextAtSize(texteValeur, taille);
       this.page.drawText(texteValeur, { x: A4.largeur - MARGE - largeurValeur, y: this.y - taille, size: taille, font: this.policeGrasse, color: couleurValeur });
       this.y -= 8;
       this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
@@ -969,6 +1001,80 @@
   }
 
   /**
+   * Aperçu du PDF dans la page (RP-0). Un <a download> sur un blob n'affiche rien dans un navigateur intégré à une application
+   * et part dans Téléchargements sur Safari : on affiche donc le PDF dans une fenêtre de lecture (iframe sur l'URL du blob), avec
+   * « Enregistrer » et un repli « Nouvel onglet ». Rend une promesse : 'affiche' quand l'aperçu s'est réellement affiché
+   * (événement load de l'iframe, navigateur sachant lire un PDF en ligne), 'indisponible' sinon (la fenêtre reste ouverte avec
+   * les deux boutons : le texte ne dit jamais « ouvert » à tort), 'ferme' si l'utilisateur la ferme avant. Un seul aperçu à la fois.
+   */
+  function ouvrirApercuPdf(pdfBytes, nomFichier, options) {
+    const opt = options || {};
+    const doc = global.document;
+    const ancien = doc.getElementById('nexusApercuPdf'); if (ancien) ancien.remove();
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const lecteurPdf = !(global.navigator && global.navigator.pdfViewerEnabled === false);
+    const titre = opt.titre || 'Aperçu du rapport';
+    const fond = doc.createElement('div');
+    fond.id = 'nexusApercuPdf'; fond.className = 'nx-apercu-pdf'; fond.setAttribute('role', 'dialog'); fond.setAttribute('aria-modal', 'true'); fond.setAttribute('aria-label', titre);
+    fond.innerHTML = '<style>'
+      + '.nx-apercu-pdf{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:rgba(5,10,18,.6);padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}'
+      + '.nx-apercu-pdf .nx-ap-fenetre{display:flex;flex-direction:column;width:min(960px,100%);height:100%;background:var(--panel);color:var(--text);border:1px solid var(--hairline);border-radius:12px;overflow:hidden}'
+      + '.nx-apercu-pdf .nx-ap-tete{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}'
+      + '.nx-apercu-pdf .nx-ap-titre{font-weight:600;font-size:14px;flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '.nx-apercu-pdf button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--hairline);background:var(--panel-raised);color:var(--text);cursor:pointer}'
+      + '.nx-apercu-pdf button.nx-ap-principal{background:var(--cyan);color:var(--on-cyan);border-color:transparent;font-weight:600}'
+      + '.nx-apercu-pdf button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}'
+      + '.nx-apercu-pdf .nx-ap-corps{position:relative;flex:1;min-height:0;background:var(--panel-raised)}'
+      + '.nx-apercu-pdf iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--panel)}'
+      + '.nx-apercu-pdf .nx-ap-statut{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--hairline);font-size:12.5px;line-height:1.5;color:var(--text-mid)}'
+      + '.nx-apercu-pdf .nx-ap-statut[hidden]{display:none}'
+      + '</style>'
+      + '<div class="nx-ap-fenetre"><div class="nx-ap-tete"><span class="nx-ap-titre"></span>'
+      + '<button type="button" class="nx-ap-principal" data-ap="enregistrer">Enregistrer</button>'
+      + '<button type="button" data-ap="onglet">Nouvel onglet</button>'
+      + '<button type="button" data-ap="fermer">Fermer</button></div>'
+      + '<div class="nx-ap-corps"><div class="nx-ap-statut" role="status" hidden></div></div></div>';
+    fond.querySelector('.nx-ap-titre').textContent = titre;
+    const corps = fond.querySelector('.nx-ap-corps'), statut = fond.querySelector('.nx-ap-statut');
+    doc.body.appendChild(fond);
+    const dernierFocus = doc.activeElement;
+    let fini = false, minuteur = null, resoudre;
+    const fin = (etat) => {
+      if (fini) return; fini = true; if (minuteur) clearTimeout(minuteur);
+      resoudre(etat);
+    };
+    const message = (t) => { statut.hidden = false; statut.textContent = t; };
+    const fermer = () => {
+      doc.removeEventListener('keydown', surClavier);
+      fond.remove(); setTimeout(() => URL.revokeObjectURL(url), 15000);
+      if (dernierFocus && dernierFocus.focus) try { dernierFocus.focus(); } catch (e) { /* élément disparu */ }
+      fin('ferme');
+    };
+    const surClavier = (e) => { if (e.key === 'Escape') fermer(); };
+    doc.addEventListener('keydown', surClavier);
+    fond.addEventListener('click', (e) => {
+      if (e.target === fond) { fermer(); return; }
+      const b = e.target.closest && e.target.closest('button[data-ap]'); if (!b) return;
+      if (b.dataset.ap === 'fermer') fermer();
+      else if (b.dataset.ap === 'enregistrer') { telechargerPdf(pdfBytes, nomFichier).then(() => message('Enregistrement demandé : le fichier est dans vos téléchargements.')); }
+      else if (b.dataset.ap === 'onglet') { const w = global.open(url, '_blank'); if (!w) message('Le navigateur a bloqué le nouvel onglet : utilisez « Enregistrer ».'); }
+    });
+    fond.querySelector('[data-ap="enregistrer"]').focus();
+    return new Promise((resolve) => {
+      resoudre = resolve;
+      if (!lecteurPdf) { message('Cet appareil ne sait pas afficher un PDF dans la page. Utilisez « Enregistrer » ou « Nouvel onglet ».'); fin('indisponible'); return; }
+      const cadre = doc.createElement('iframe');
+      cadre.title = titre; cadre.setAttribute('aria-label', titre);
+      cadre.addEventListener('load', () => { statut.hidden = true; fin('affiche'); });
+      cadre.src = url;
+      corps.insertBefore(cadre, statut);
+      // Pas d'événement load : l'aperçu ne s'est pas affiché, on le dit au lieu de laisser un cadre vide.
+      minuteur = setTimeout(() => { message('L\'aperçu ne s\'affiche pas sur cet appareil. Utilisez « Enregistrer » ou « Nouvel onglet ».'); fin('indisponible'); }, opt.delaiMs || 5000);
+    });
+  }
+
+  /**
    * Diffuse un PDF déjà généré en un seul appel — essaie `partagerPdf`
    * puis retombe sur `telechargerPdf` si le partage est indisponible ou
    * échoue (mais pas si l'utilisateur a simplement annulé). Pratique
@@ -988,6 +1094,7 @@
     webShareDisponible,
     partagerPdf,
     telechargerPdf,
+    ouvrirApercuPdf,
     partagerOuTelechargerPdf,
     ConstructeurRapport,
     COULEUR,
