@@ -1769,7 +1769,7 @@
     c.ligneCle('Maîtrise opérationnelle', T(brief.lectures.maitrise.resume));
     c.ligneCle('Fiabilité des données', T(brief.lectures.fiabilite.resume));
     // R2-b : une ligne par nature de montant, jamais de total entre natures différentes.
-    if (brief.impact.natures && brief.impact.natures.length) brief.impact.natures.forEach(n => c.ligneCle(T(n.libelle) + (n.qualif === 'reel' ? ' (réel)' : n.qualif === 'estime' ? ' (estimé)' : ''), `${Math.round(n.total).toLocaleString('fr-FR')} €`));
+    if (brief.impact.natures && brief.impact.natures.length) brief.impact.natures.forEach(n => c.ligneCle(n.libelle + (n.qualif === 'reel' ? ' (réel)' : n.qualif === 'estime' ? ' (estimé)' : ''), `${Math.round(n.total).toLocaleString('fr-FR')} €`));
     else c.ligneCle('Impact chiffré des décisions', NexusImpactNatures.MESSAGE_VIDE);
     c.ligneCle('Fiabilité des sources', confianceCourte);
 
