@@ -110,3 +110,61 @@ ok('charger : un appel par mois civil de juillet à la fin, moteur « produits �
   n++; console.log('OK aucune lecture de `products` : une seule voix');
   console.log('\n' + n + ' épreuves passées');
 })().catch(e => { console.error('KO', e.message); process.exit(1); });
+
+// ---- Carburant par mois civil -----------------------------------------------------------------------------------------------------
+(async () => {
+  const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrage_sp95'], ['gnr', 'litrage_gnr']].forEach(([k, ch]) => { let s = 0, t = false; ls.forEach(l => { if (l[ch] != null) { s += l[ch]; t = true; } }); r[k] = t ? s : null; }); return r; };
+  const jours = (mois, nb, go, sp) => Array.from({ length: nb }, (_, i) => ({ date: mois + '-' + String(i + 1).padStart(2, '0'), litrage_gazole: go, litrage_sp95: sp, litrage_gnr: null }));
+  const c = M.construireCarburant([
+    { mois: '2026-09', lignes: jours('2026-09', 30, 100, 80) },    // complet : GO 3000, SP95 2400
+    { mois: '2026-08', lignes: jours('2026-08', 31, 100, 50) },    // complet : GO 3100, SP95 1550
+    { mois: '2026-10', lignes: jours('2026-10', 11, 100, 80) },    // partiel : 11 j sur 31
+    { mois: '2026-07', lignes: [], erreur: true }
+  ], { sommer });
+  const go = c.produits.find(p => p.id === 'go');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.mois)), ['2026-07', '2026-08', '2026-09', '2026-10']);
+  assert.strictEqual(go.mois[1].valeur, 3100); assert.strictEqual(go.mois[2].valeur, 3000); assert.strictEqual(go.mois[3].valeur, 1100);
+  n++; console.log('OK carburant : litres par mois civil, mois triés');
+  assert.strictEqual(go.mois[3].partiel, true); assert.strictEqual(go.mois[3].joursCouverts, 11); assert.strictEqual(go.mois[3].joursDuMois, 31); assert.strictEqual(go.mois[3].etat, 'partiel');
+  assert.strictEqual(go.mois[0].valeur, null); assert.ok(/indisponible/.test(go.mois[0].raison));
+  n++; console.log('OK carburant : octobre partiel (11 j sur 31), juillet en panne = non mesuré avec sa raison');
+  assert.strictEqual(go.evolution.valeur, -3.2); assert.strictEqual(go.evolution.de, '2026-08'); assert.strictEqual(go.evolution.a, '2026-09');
+  assert.strictEqual(c.total.mois[2].valeur, 5400); assert.strictEqual(c.total.mois[1].valeur, 4650); assert.strictEqual(c.total.evolution.valeur, 16.1);
+  n++; console.log('OK carburant : évolution commune (GO 3100 -> 3000 = −3,2 % ; total 4650 -> 5400 = +16,1 %), mois complets seulement');
+  const gnr = c.produits.find(p => p.id === 'gnr');
+  assert.strictEqual(gnr.mois[2].valeur, null); assert.strictEqual(gnr.mois[2].etat, 'non_mesure'); assert.strictEqual(M.phraseEvolution(gnr.evolution), 'donnée insuffisante');
+  n++; console.log('OK carburant : un produit sans litrage n\'est jamais zéro');
+  assert.strictEqual(c.margeCarburant.etat, 'non_disponible'); assert.ok(/D4/.test(c.margeCarburant.raison));
+  n++; console.log('OK carburant : marge « non disponible » (D4)');
+  assert.strictEqual(M.joursDuMois('2026-02'), 28); assert.strictEqual(M.joursDuMois('2028-02'), 29);
+  const appels = [];
+  const donnees = { chargerVentesPeriode: async (cl, site, d, f) => { appels.push([site, d, f]); return { lignes: jours(d.slice(0, 7), 3, 10, 10) }; } };
+  const r = await M.chargerCarburant({}, 'site-x', ['2026-11', '2026-12'], { donnees, veille: '2026-12-11', sommer });
+  assert.deepStrictEqual(appels, [['site-x', '2026-11-01', '2026-11-30'], ['site-x', '2026-12-01', '2026-12-11']]);
+  assert.strictEqual(r.produits[0].mois[1].partiel, true);
+  n++; console.log('OK chargerCarburant : un appel du module carburant par mois, jour en cours exclu (borne = veille)');
+  console.log('\n' + n + ' épreuves passées (avec carburant)');
+})().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });
+
+// ---- Catégories : dix premières + « Autres catégories (k) », CA sans catégorie --------------------------------------------------
+(function () {
+  // 12 catégories Cat01..Cat12 : août = 100 - i, septembre = 50 - i (Cat01 la plus forte).
+  const cats = (base) => Array.from({ length: 12 }, (_, i) => L('ca_ht_par_categorie', 'categorie:Cat' + String(i + 1).padStart(2, '0'), base - i));
+  const s = M.construire([
+    rep('2026-08', cats(100).concat([L('ca_ht_sans_categorie', '@station', 0)]), 31, 31),
+    rep('2026-09', cats(50).concat([L('ca_ht_sans_categorie', '@station', 7)]), 30, 30)]);
+  assert.strictEqual(s.categories.length, 12);
+  assert.strictEqual(s.categoriesTop.length, 12, 'dix catégories + autres + sans catégorie = 12 lignes');
+  assert.deepStrictEqual(s.categoriesTop.slice(0, 10).map(l => l.libelle), Array.from({ length: 10 }, (_, i) => 'Cat' + String(i + 1).padStart(2, '0')));
+  const autres = s.categoriesTop[10];
+  assert.strictEqual(autres.libelle, 'Autres catégories (2)');
+  // août : Cat11 = 90, Cat12 = 89 -> 179 ; septembre : 40 + 39 = 79 ; évolution commune 179 -> 79 = -55,9 %
+  assert.strictEqual(autres.mois[0].valeur, 179); assert.strictEqual(autres.mois[1].valeur, 79); assert.strictEqual(autres.evolution.valeur, -55.9);
+  assert.strictEqual(s.categoriesAutres.length, 2);
+  n++; console.log('OK catégories : dix premières, « Autres catégories (2) » = 179 puis 79, même ordre de lignes sur tous les mois');
+  assert.strictEqual(s.categoriesTop[11].libelle, 'CA HT sans catégorie'); assert.strictEqual(s.categoriesTop[11].mois[1].valeur, 7);
+  assert.ok(s.sansCategorie);
+  const t = M.construire([rep('2026-09', cats(50).slice(0, 3).concat([L('ca_ht_sans_categorie', '@station', 0)]), 30, 30)]);
+  assert.strictEqual(t.sansCategorie, null); assert.strictEqual(t.categoriesTop.length, 3); assert.ok(!t.categoriesTop.some(l => /Autres/.test(l.libelle)));
+  n++; console.log('OK catégories : « sans catégorie » affichée seulement si non nulle ; moins de dix catégories : pas de ligne « Autres »');
+})();

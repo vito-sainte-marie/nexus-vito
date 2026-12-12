@@ -154,6 +154,9 @@
     const categories = decouvertes('categorie:', 'ca_ht_par_categorie')
       .map(d => ligne({ id: d, libelle: d.slice('categorie:'.length), indicateur: 'ca_ht_par_categorie', dimension: d, unite: '€' }, lectures))
       .sort((a, b) => (dernierComplet(b) - dernierComplet(a)) || (a.libelle < b.libelle ? -1 : 1));
+    const sansCategorie = ligne({ id: 'ca_ht_sans_categorie', libelle: 'CA HT sans catégorie', indicateur: 'ca_ht_sans_categorie', dimension: '@station', unite: '€' }, lectures);
+    const afficherSansCategorie = sansCategorie.mois.some(c => c.valeur !== null && c.valeur !== 0);
+    const groupe = categories.length ? regrouperAutres(categories, 10) : { tete: [], autres: null, reste: [] };
     const totalTva = ligne({ id: 'ca_ht_total_tva', libelle: 'Total HT', indicateur: 'ca_ht_total_tva', dimension: '@station', unite: '€' }, lectures);
 
     return {
@@ -161,7 +164,7 @@
       lectures: lectures.map(l => ({ mois: l.mois, etat: l.etat, joursCouverts: l.joursCouverts, joursDuMois: l.joursDuMois, publieLe: l.publieLe })),
       boutique: lignes,
       sansSource: LIGNES_SANS_SOURCE.map(d => ({ id: d.id, libelle: d.libelle, raison: d.raison, mois: moisListe.map(m => ({ mois: m, valeur: null, etat: 'non_mesure', raison: d.raison })), evolution: { etat: 'non_calculable', valeur: null, unite: null, base: null, motif: d.raison } })),
-      tva, totalTva, categories,
+      tva, totalTva, categories, categoriesTop: groupe.tete.concat(groupe.autres ? [groupe.autres] : []).concat(afficherSansCategorie ? [sansCategorie] : []), categoriesAutres: groupe.reste, sansCategorie: afficherSansCategorie ? sansCategorie : null,
       accesRefuse: lectures.some(l => l.etat === 'refuse'),
       moisPartiels: lectures.filter(l => l.etat === 'ok' && l.joursCouverts !== null && l.joursDuMois !== null && l.joursCouverts < l.joursDuMois).map(l => l.mois)
     };
@@ -169,18 +172,102 @@
 
   function ligne(def, lectures) {
     const serie = lectures.map(l => Object.assign({ mois: l.mois }, cellule(l, def.indicateur, def.dimension, def.unite)));
-    // Colonne « Évolution » : dernier mois COMPLET contre le mois complet qui le précède (jamais un partiel contre un complet).
+    return avecEvolution({ id: def.id, libelle: def.libelle, unite: def.unite }, serie);
+  }
+  // Colonne « Évolution » : dernier mois COMPLET contre le mois complet qui le précède (jamais un partiel contre un complet).
+  function avecEvolution(base, serie) {
     const completes = serie.filter(c => c.valeur !== null && !c.partiel);
     const ev = completes.length >= 2
       ? Object.assign(evolution(completes[completes.length - 2], completes[completes.length - 1]), { de: completes[completes.length - 2].mois, a: completes[completes.length - 1].mois })
       : { etat: 'donnee_insuffisante', valeur: null, unite: null, base: null, motif: 'moins de deux mois complets' };
-    return { id: def.id, libelle: def.libelle, unite: def.unite, mois: serie, evolution: ev, n1: serie.length ? evolutionN1(serie, serie[serie.length - 1].mois) : null };
+    return Object.assign(base, { mois: serie, evolution: ev, n1: serie.length ? evolutionN1(serie, serie[serie.length - 1].mois) : null });
+  }
+
+  // Les `n` premières lignes (déjà triées) puis UNE ligne « Autres catégories (k) » = somme des valeurs PUBLIÉES des restantes, mois
+  // par mois ; même ordre de lignes sur tous les mois. Le calcul est ici (une seule voix), jamais dans la mise en page.
+  function regrouperAutres(lignes, n, libelle) {
+    const tete = lignes.slice(0, n), reste = lignes.slice(n);
+    if (!reste.length) return { tete: lignes, autres: null, reste: [] };
+    const mois = lignes[0].mois.map((c0, i) => {
+      const cs = reste.map(l => l.mois[i]).filter(c => c && c.valeur !== null);
+      if (!cs.length) return { mois: c0.mois, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: c0.joursCouverts, joursDuMois: c0.joursDuMois, raison: c0.raison, unite: '€' };
+      const partiel = cs.some(c => c.partiel) || cs.length < reste.length;
+      return { mois: c0.mois, valeur: Math.round(cs.reduce((a, c) => a + c.valeur, 0) * 100) / 100, etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: cs[0].joursCouverts, joursDuMois: cs[0].joursDuMois, raison: null, unite: '€' };
+    });
+    return { tete, autres: avecEvolution({ id: 'autres_categories', libelle: libelle || ('Autres catégories (' + reste.length + ')'), unite: '€' }, mois), reste };
   }
   function dernierComplet(l) { const c = l.mois.filter(x => x.valeur !== null && !x.partiel); return c.length ? c[c.length - 1].valeur : -Infinity; }
   function ordreTaux(d) { const n = parseFloat(String(d).slice(4)); return Number.isFinite(n) ? n : 1e9; }
   function libelleTva(d) {
     const t = String(d).slice(4);
     return t === 'inconnu' ? 'Taux de TVA non renseigné' : 'TVA ' + String(parseFloat(t)).replace('.', ',') + ' %';
+  }
+
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // Carburant par mois civil (litres). Source : litrages captés à la clôture de caisse (audits_caisse), lus par le module
+  // carburant ; la SOMME est celle du moteur carburant (sommerVentesPeriode), injectée : aucune règle de somme ici. Le mois est
+  // « partiel » tant que tous ses jours ne portent pas un litrage ; le jour en cours n'est jamais compté. L'évolution est la
+  // MÊME fonction que pour la boutique. mensuel : [{ mois, lignes: [{ date, litrage_gazole, litrage_sp95, litrage_gnr }], erreur }].
+  function joursDuMois(mois) {
+    const m = CLE_MOIS.exec(mois || '');
+    return m ? new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate() : null;
+  }
+  const PRODUITS_CARBURANT = [
+    { id: 'go', libelle: 'Gazole', champ: 'litrage_gazole' },
+    { id: 'sp95', libelle: 'SP95', champ: 'litrage_sp95' },
+    { id: 'gnr', libelle: 'GNR', champ: 'litrage_gnr' }
+  ];
+  function construireCarburant(mensuel, options) {
+    const o = options || {};
+    const sommer = o.sommer || (global.NexusCarburantMoteur && global.NexusCarburantMoteur.sommerVentesPeriode);
+    const liste = (Array.isArray(mensuel) ? mensuel : []).filter(Boolean).slice().sort((x, y) => (x.mois < y.mois ? -1 : 1));
+    const parProduit = PRODUITS_CARBURANT.map(pr => ({ id: pr.id, libelle: pr.libelle, unite: 'L', mois: [] }));
+    const total = { id: 'total', libelle: 'Total carburant', unite: 'L', mois: [] };
+    liste.forEach(m => {
+      const jm = joursDuMois(m.mois);
+      if (m.erreur || typeof sommer !== 'function') {
+        const raison = m.erreur ? 'lecture des litrages indisponible' : 'moteur carburant absent';
+        parProduit.concat([total]).forEach(l => l.mois.push({ mois: m.mois, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: jm, raison, unite: 'L' }));
+        return;
+      }
+      const lignes = Array.isArray(m.lignes) ? m.lignes : [];
+      const somme = sommer(lignes);
+      const dates = new Set(lignes.filter(l => l && PRODUITS_CARBURANT.some(pr => l[pr.champ] != null)).map(l => String(l.date).slice(0, 10)));
+      const jc = dates.size;
+      const partiel = jc < jm;
+      const cel = valeur => valeur === null || valeur === undefined
+        ? { mois: m.mois, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: jc || null, joursDuMois: jm, raison: 'aucun litrage renseigné ce mois', unite: 'L' }
+        : { mois: m.mois, valeur, etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: jc, joursDuMois: jm, raison: null, unite: 'L' };
+      parProduit.forEach(l => l.mois.push(cel(somme[l.id])));
+      const connus = PRODUITS_CARBURANT.map(pr => somme[pr.id]).filter(v => v !== null && v !== undefined);
+      total.mois.push(cel(connus.length ? connus.reduce((a, b) => a + b, 0) : null));
+    });
+    const toutes = parProduit.concat([total]);
+    toutes.forEach(l => {
+      const completes = l.mois.filter(c => c.valeur !== null && !c.partiel);
+      l.evolution = completes.length >= 2
+        ? Object.assign(evolution(completes[completes.length - 2], completes[completes.length - 1]), { de: completes[completes.length - 2].mois, a: completes[completes.length - 1].mois })
+        : { etat: 'donnee_insuffisante', valeur: null, unite: null, base: null, motif: 'moins de deux mois complets' };
+      l.n1 = l.mois.length ? evolutionN1(l.mois, l.mois[l.mois.length - 1].mois) : null;
+    });
+    return { produits: parProduit, total, mois: liste.map(m => m.mois), margeCarburant: { etat: 'non_disponible', raison: 'étude de la marge carburant (M1 à M6, décision D4) non tranchée' } };
+  }
+
+  // Lecture réseau : un appel du module carburant par mois civil, jusqu'à la veille du jour de la station (jour en cours exclu).
+  async function chargerCarburant(client, siteId, listeMois, options) {
+    const o = options || {};
+    const donnees = o.donnees || global.NexusCarburantDonnees;
+    const veille = o.veille || null;
+    const resultats = await Promise.all((listeMois || []).map(async mois => {
+      if (!client || !donnees || typeof donnees.chargerVentesPeriode !== 'function') return { mois, lignes: [], erreur: true };
+      const debut = mois + '-01', fin = mois + '-' + String(joursDuMois(mois)).padStart(2, '0');
+      const finEff = veille && veille < fin ? veille : fin;
+      if (finEff < debut) return { mois, lignes: [], erreur: false };
+      try { const r = await donnees.chargerVentesPeriode(client, siteId, debut, finEff); return { mois, lignes: (r && r.lignes) || [], erreur: false }; }
+      catch (e) { return { mois, lignes: [], erreur: true }; }
+    }));
+    return construireCarburant(resultats, o);
   }
 
   // Phrase d'évolution, la même pour le Brief et pour le PDF.
@@ -211,5 +298,5 @@
     return construire(reponses, o);
   }
 
-  global.NexusRapportMensuel = { moisDe, moisPrecedentAnnee, libelleMois, lireReponse, cellule, evolution, evolutionN1, construire, phraseEvolution, charger, LIGNES_BOUTIQUE, LIGNES_SANS_SOURCE };
+  global.NexusRapportMensuel = { moisDe, moisPrecedentAnnee, libelleMois, lireReponse, cellule, evolution, evolutionN1, construire, phraseEvolution, charger, joursDuMois, construireCarburant, chargerCarburant, LIGNES_BOUTIQUE, LIGNES_SANS_SOURCE };
 })(typeof window !== 'undefined' ? window : globalThis);

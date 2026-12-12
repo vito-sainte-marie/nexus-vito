@@ -159,7 +159,8 @@
    * mise en page de le faire.
    */
   function decouperEnLignes(texte, police, taille, largeurMax) {
-    const mots = String(texte == null ? '' : texte).split(/\s+/).filter(Boolean);
+    // Seuls l'espace, la tabulation et le saut de ligne coupent : l'espace insécable (U+00A0) lie un montant à son unité (RP-1a).
+    const mots = String(texte == null ? '' : texte).split(/[ \t\r\n]+/).filter(Boolean);
     const lignes = [];
     let ligneActuelle = '';
     mots.forEach(mot => {
@@ -177,7 +178,7 @@
 
   /** Coupe, caractère par caractère, un mot plus large que la colonne (sinon il déborderait). */
   function couperMotsLongs(texte, police, taille, largeurMax) {
-    return String(texte).split(/(\s+)/).map(mot => {
+    return String(texte).split(/([ \t\r\n]+)/).map(mot => {
       if (!mot.trim() || police.widthOfTextAtSize(mot, taille) <= largeurMax) return mot;
       let sortie = '', morceau = '';
       for (const c of mot) {
