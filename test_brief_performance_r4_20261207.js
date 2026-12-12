@@ -148,6 +148,19 @@ const M = MOD('plein');
   ok('page : feuille et script liés dans l\'ordre, une seule lecture, aucun réseau dans le composant, jetons --t-* aux teintes validées, aucune teinte en dur');
 })();
 
+// ---- 5b. R4-b : un seul titre de rubrique, légende de la courbe ---------------------------------------------------------------------
+(function () {
+  const titres = [...PAGE.matchAll(/rubrique\('([^']+)'/g)].map(m => m[1].toLowerCase());
+  assert.ok(titres.length >= 5 && titres.includes('objectifs et potentiel'), 'rubriques lues dans le gabarit');
+  const dups = [...PAGE.matchAll(/<h2 class="section-title"[^>]*><span>([^<]+)<\/span>/g)].map(m => m[1].toLowerCase()).filter(t => titres.includes(t));
+  assert.deepStrictEqual(dups, [], 'aucun en-tête de section ne répète le titre de sa rubrique : ' + dups.join(', '));
+  const f = PAGE.slice(PAGE.indexOf('  function renderObjectifsPotentiel()'), PAGE.indexOf('  // Ajoute « Sert l'));
+  assert.ok(/id="objectifsBrief"/.test(f) && !/section-title/.test(f), 'section Objectifs sans second titre');
+  const js = lire('nexus-brief-performance.js');
+  assert.ok(js.includes("'pas de point : non mesuré'") && js.includes("'pas de barre : non mesuré'"), 'légende : « pas de point » en courbe, « pas de barre » en histogramme');
+  ok('un seul titre « Objectifs et potentiel » ; légende de la courbe « pas de point : non mesuré »');
+})();
+
 // ---- 6. Navigateur ----------------------------------------------------------------------------------------------------------------------
 const styles = (PAGE.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
 function harnais() {
@@ -271,6 +284,30 @@ function harnais() {
     assert.ok(td.trait && /7/.test(td.dash) && /tendance [+−]/.test(td.g) && /par mois/.test(td.g), 'tendance dessinée, pointillée, pente dans la légende : ' + td.g);
     assert.ok(td.l2, 'CA boutique sur 40 jours : tendance tracée'); assert.ok(!td.l3 && /il en faut 3/.test(td.g3), 'marge sur 3 mois : moins de 3 mesures, dit tel quel : ' + td.g3);
     ok(`${th} ${w} px : tendance pointillée avec sa pente, « il en faut 3 » sous 3 mesures`);
+    // R4-b : la tendance ne barre aucune valeur écrite (boîte réelle de l'étiquette contre le segment tracé)
+    for (const lg of (w === 375 ? [375, 652, 1210] : [w])) {
+      await p.setViewportSize({ width: lg, height: 1000 }); await p.waitForTimeout(120);
+      const cx = await p.evaluate(() => {
+        const sorties = []; let verifies = 0, deplaces = 0;
+        for (const s of ['carb', 'marge', 'fdj']) for (const per of ['3m', '6m']) for (const mode of ['barres', 'courbe']) {
+          if (window.MODELE.secteurs[s].periodes[per].raison) continue;
+          window.inst.choisir({ secteur: s, periode: per, mode, tendance: true, detail: false });
+          const l = document.querySelector('#c .perf-svg .perf-tend'); if (!l) continue;
+          const x1 = +l.getAttribute('x1'), y1 = +l.getAttribute('y1'), x2 = +l.getAttribute('x2'), y2 = +l.getAttribute('y2');
+          document.querySelectorAll('#c .perf-svg .perf-etq').forEach(t => {
+            const b = t.getBBox(); verifies++;
+            for (let k = 0; k <= 400; k++) { const px = x1 + (x2 - x1) * k / 400, py = y1 + (y2 - y1) * k / 400;
+              if (px >= b.x - 1 && px <= b.x + b.width + 1 && py >= b.y - 1 && py <= b.y + b.height + 1) { sorties.push([s, per, mode, t.textContent, Math.round(px), Math.round(py)].join('|')); break; } }
+            if (b.y < 0 || b.y + b.height > document.querySelector('#c .perf-svg').viewBox.baseVal.height) sorties.push(['hors cadre', s, per, mode, t.textContent].join('|'));
+          });
+        }
+        return { sorties, verifies };
+      });
+      assert.deepStrictEqual(cx.sorties, [], `${th} ${lg} : tendance sur une valeur écrite : ${cx.sorties.slice(0, 4).join(' ; ')}`);
+      assert.ok(cx.verifies > 30, 'étiquettes vérifiées : ' + cx.verifies);
+      ok(`${th} ${lg} px : ${cx.verifies} étiquettes, aucune barrée par la tendance, aucune hors du cadre`);
+    }
+    await p.setViewportSize({ width: w, height: w < 600 ? 900 : 1000 }); await p.waitForTimeout(120);
     if (CAPT) {
       fs.mkdirSync(CAPT, { recursive: true });
       for (const [s, per, mode, nom] of [['carb', '6m', 'barres', 'carburants-6m-barres'], ['carb', '40j', 'barres', 'carburants-40j'], ['marge', '6m', 'courbe', 'marge-6m-courbe'], ['indice', '6m', 'courbe', 'indice-6m']]) {

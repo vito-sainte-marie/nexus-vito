@@ -1381,8 +1381,8 @@
   // Objectifs et potentiel (lot E) : lu après le premier rendu, jamais bloquant. Sans droit de lecture, la partie objectifs n'apparaît pas.
   let OBJECTIFS_HTML = null, OBJECTIFS_LANCES = false;
   function renderObjectifsPotentiel() {
-    return `<section class="section" id="objectifsBrief" aria-labelledby="objectifs-titre">
-        <h2 class="section-title" id="objectifs-titre"><span>Objectifs et potentiel</span></h2>
+    // Le titre de la rubrique (« OBJECTIFS ET POTENTIEL ») est posé par renderBrief : la section n'en répète pas un second (R4-b).
+    return `<section class="section" id="objectifsBrief" aria-label="Objectifs et potentiel">
         <div id="objectifsCorps">${OBJECTIFS_HTML || '<p class="obj-vide">Lecture des objectifs en cours…</p>'}</div>
       </section>`;
   }
