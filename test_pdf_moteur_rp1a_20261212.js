@@ -110,5 +110,22 @@ const corps = p => p.textes.filter(t => !t.pied);
     dessus.forEach(tx => assert.ok(l.start.y <= tx.y - 3, `trait à y=${l.start.y.toFixed(1)} pas sous la ligne de base ${tx.y.toFixed(1)} de « ${tx.t.slice(0, 25)} »`));
   });
   ok('ligneCle : chaque trait est au moins 3 pt sous la ligne de base du texte qui le précède (plus de libellé barré)');
+  // 9. V1 : le saut de ligne explicite d'une cellule survit à l'assainissement WinAnsi : montant et « partiel » à deux hauteurs différentes.
+  const j5 = { pages: [] }; const g5 = contexteMoteur(j5);
+  const c5 = await g5.NexusPdfMoteur.creerRapport({ titre: 'x' });
+  c5.tableau([{ cle: 'a', label: 'Indicateur', largeur: 0.5 }, { cle: 'b', label: 'Décembre', largeur: 0.5, align: 'droite' }], [{ a: 'FDJ', b: '21 890 €\npartiel 11/31' }]);
+  const tx5 = j5.pages[0].textes;
+  const montant = tx5.find(t => t.t === '21 890 €'), partiel = tx5.find(t => t.t === 'partiel 11/31');
+  assert.ok(montant && partiel, 'deux textes distincts : ' + tx5.map(t => t.t).join(' | '));
+  assert.ok(montant.y - partiel.y >= 8, 'deux hauteurs différentes');
+  ok('cellule : montant et « partiel » sont deux textes dessinés à deux hauteurs différentes');
+  // 10. V2 : un sous-titre sans place pour ses deux premières lignes passe à la page suivante.
+  const j6 = { pages: [] }; const g6 = contexteMoteur(j6);
+  const c6 = await g6.NexusPdfMoteur.creerRapport({ titre: 'x' });
+  while (c6.espaceDisponible() > 60) c6.paragraphe ? c6.paragraphe('Texte fictif de remplissage.') : c6.sousTitre('x');
+  c6.sousTitre('D. Dates des données');
+  const st = j6.pages.find(p => p.textes.some(t => t.t === 'D. Dates des données'));
+  assert.ok(st.num === 2 || st.textes.find(t => t.t === 'D. Dates des données').y > 44 + 44, 'sous-titre jamais seul en bas de page');
+  ok('sous-titre : jamais seul en bas de page');
   console.log('\n' + n + ' épreuves passées');
 })().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });

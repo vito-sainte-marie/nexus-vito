@@ -234,7 +234,7 @@
       { a: 'Marge carburant', b: 'Non disponible : étude de la marge carburant non tranchée (méthodes M1 à M6, décision D4)' },
       { a: 'Transactions, panier moyen', b: 'Non mesuré : export de tickets de Decenium pas encore importé (version suivante du rapport)' },
       { a: 'Bons clients en compte (piste)', b: 'Non mesuré : résultat mensuel pas encore publié ; Verify ne saisit que les bons de la piste' },
-      { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle view_fdj_monthly_summary (CA grattage, quarts validés)' }
+      { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle (view_fdj_monthly_summary) : CA grattage, quarts validés' }
     ]);
     if (mensuel.categoriesAutres && mensuel.categoriesAutres.length) {
       c.sousTitre('C. Catégories : liste complète');

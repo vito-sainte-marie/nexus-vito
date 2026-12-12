@@ -274,7 +274,8 @@
       const t = this._assainir(texte, false);
       // Une respiration au-dessus : un sous-titre ne colle jamais au paragraphe qui le précède (sauf en haut de page).
       const avant = this.y >= this._yDebutPage - 0.5 ? 0 : 8;
-      this.assurerEspace(taille + 10 + avant);
+      // Un sous-titre reste avec au moins les deux premières lignes de son contenu : sans place pour elles, il passe à la page suivante.
+      this.assurerEspace(taille + 10 + avant + 44);
       if (this.y < this._yDebutPage - 0.5) this.y -= avant;
       this.page.drawText(t, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleur });
       this.y -= taille + 10;
@@ -417,9 +418,13 @@
       const largeurTexteMax = col => col.largeur * LARGEUR_UTILE - 12;
       lignes.forEach((ligne, i) => {
         const cellules = colonnes.map(col => {
-          const val = this._assainir(ligne[col.cle] == null ? '—' : ligne[col.cle], false);
-          // Un saut de ligne explicite est respecté (« 89 000 € » puis « partiel 21/30 » sur sa propre ligne).
-          return val.split('\n').reduce((acc, morceau) => acc.concat(decouperEnLignes(couperMotsLongs(morceau, this.police, taille, largeurTexteMax(col)), this.police, taille, largeurTexteMax(col))), []);
+          // Le saut de ligne explicite est lu AVANT l'assainissement (WinAnsi ne contient pas « \n » : il serait supprimé et « 89 000 € » et
+          // « partiel 21/30 » se retrouveraient collés sur la même ligne).
+          const brut = ligne[col.cle] == null ? '—' : String(ligne[col.cle]);
+          return brut.split('\n').reduce((acc, morceau) => {
+            const val = this._assainir(morceau, false);
+            return acc.concat(decouperEnLignes(couperMotsLongs(val, this.police, taille, largeurTexteMax(col)), this.police, taille, largeurTexteMax(col)));
+          }, []);
         });
         const nbLignes = Math.max(...cellules.map(c => c.length));
         const hauteur = interligne + (nbLignes - 1) * interligneCellule;
