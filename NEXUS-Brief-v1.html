@@ -1822,13 +1822,13 @@
   function chargerScriptRapport(src) {
     return new Promise((ok, ko) => {
       const el = document.createElement('script');
-      el.src = src; el.onload = () => ok(); el.onerror = () => { el.remove(); ko(new Error('Chargement impossible : ' + src)); };
+      el.src = NexusBuild.versionner(src); el.onload = () => ok(); el.onerror = () => { el.remove(); ko(new Error('Chargement impossible : ' + src)); };
       document.head.appendChild(el);
     });
   }
   async function chargerModulesRapportDirection() {
-    if (!window.NexusRapportMensuel) await chargerScriptRapport('nexus-rapport-mensuel.js?v=20261212-rp1a');
-    if (!window.NexusRapportDirectionPdf) await chargerScriptRapport('nexus-rapport-direction-pdf.js?v=20261212-rp1a');
+    if (!window.NexusRapportMensuel) await chargerScriptRapport('nexus-rapport-mensuel.js');
+    if (!window.NexusRapportDirectionPdf) await chargerScriptRapport('nexus-rapport-direction-pdf.js');
   }
   async function construireRapportDirectionPdf() {
     await nexusChargerPdf();
