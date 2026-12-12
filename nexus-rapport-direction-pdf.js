@@ -29,28 +29,100 @@
     if (unite === 'L') return entierEspaces(valeur) + NBSP + 'L';
     return entierEspaces(valeur);
   }
-  function texteCellule(c) {
+  // Couverture d'une cellule partielle : « partiel 21/30 » (jours couverts), « partiel 3/4 q » (quarts validés), ou « partiel » seul.
+  function suffixePartiel(c) {
+    // Jours tous couverts mais ligne partielle pour une autre raison (CA sans taux de TVA) : « partiel » seul, jamais « partiel 30/30 ».
+    const ok = c.joursCouverts !== null && c.joursCouverts !== undefined && c.joursDuMois && !(c.couvertureUnite !== 'quarts' && c.joursCouverts >= c.joursDuMois);
+    return 'partiel' + (ok ? NBSP + c.joursCouverts + '/' + c.joursDuMois + (c.couvertureUnite === 'quarts' ? NBSP + 'q' : '') : '');
+  }
+  // sansPartiel : la couverture est déjà écrite une fois dans l'en-tête de la colonne. Sinon « partiel » reste toujours sur sa propre ligne.
+  function texteCellule(c, options) {
+    if (c && c.etat === 'absente') return 'absente';
     if (!c || c.valeur === null || c.valeur === undefined) return 'non mesuré';
     const base = formater(c.valeur, c.unite);
-    if (!c.partiel) return base;
-    return base + (c.joursCouverts !== null && c.joursCouverts !== undefined && c.joursDuMois ? ' partiel ' + c.joursCouverts + '/' + c.joursDuMois : ' partiel');
+    if (!c.partiel || (options && options.sansPartiel)) return base;
+    return base + '\n' + suffixePartiel(c);
   }
 
-  function colonnes(mois, M) {
+  // Deuxième ligne de la couverture : quels mois sont complets, lequel est partiel. Les mois d'une même année partagent l'année
+  // (« juillet, août 2026 ») ; un seul mois complet se dit « Dernier mois complet : août 2026 ».
+  function moisCouverture(M, mensuel) {
+    const partiels = new Set(mensuel.moisPartiels || []);
+    const lus = (mensuel.lectures || []).filter(l => l.etat === 'ok');
+    const complets = lus.map(l => l.mois).filter(m => !partiels.has(m));
+    const groupes = [];
+    complets.forEach(m => {
+      const lib = M.libelleMois(m) || m, i = lib.lastIndexOf(' ');
+      const nom = i > -1 ? lib.slice(0, i) : lib, an = i > -1 ? lib.slice(i + 1) : '';
+      const g = groupes[groupes.length - 1];
+      if (g && g.an === an) g.noms.push(nom); else groupes.push({ an, noms: [nom] });
+    });
+    const textePartiels = Array.from(partiels).map(m => M.libelleMois(m)).filter(Boolean).join(', ');
+    let t;
+    if (!complets.length) t = 'Aucun mois complet publié';
+    else if (complets.length === 1) t = 'Dernier mois complet : ' + M.libelleMois(complets[0]);
+    else t = 'Mois complets publiés : ' + groupes.map(g => g.noms.join(', ') + (g.an ? ' ' + g.an : '')).join(', ');
+    return t + (textePartiels ? ' · Mois partiel' + (partiels.size > 1 ? 's' : '') + ' : ' + textePartiels : '');
+  }
+
+  function colonnes(mois, M, communs) {
     const nb = mois.length;
     const part = 0.70 / Math.max(nb, 1);
     const cols = [{ cle: 'libelle', label: 'Indicateur', largeur: 0.17 }];
-    mois.forEach((m, i) => cols.push({ cle: 'm' + i, label: M.libelleMois(m, true), largeur: part, align: 'droite' }));
+    mois.forEach((m, i) => cols.push({ cle: 'm' + i, label: M.libelleMois(m, true) + (communs && communs[i] ? '\n' + communs[i] : ''), largeur: part, align: 'droite' }));
     cols.push({ cle: 'evo', label: 'Évolution', largeur: 0.13, align: 'droite' });
     return cols;
   }
-  function lignesTableau(lignes, mois, M, options) {
+  // Quand toutes les lignes mesurées d'un tableau ont la MÊME couverture partielle pour un mois, elle s'écrit une seule fois dans l'en-tête.
+  function couverturesCommunes(lignes, mois) {
+    return mois.map(m => {
+      const cs = lignes.map(l => (l.mois || []).find(x => x.mois === m)).filter(x => x && x.valeur !== null && x.valeur !== undefined);
+      if (cs.length < 2 || !cs.every(x => x.partiel)) return null;
+      const t = suffixePartiel(cs[0]);
+      return cs.every(x => suffixePartiel(x) === t) ? t : null;
+    });
+  }
+  function lignesTableau(lignes, mois, M, communs) {
     return lignes.map(l => {
       const o = { libelle: l.libelle };
-      mois.forEach((m, i) => { const c = (l.mois || []).find(x => x.mois === m); o['m' + i] = texteCellule(c); });
+      mois.forEach((m, i) => { const c = (l.mois || []).find(x => x.mois === m); o['m' + i] = texteCellule(c, { sansPartiel: !!(communs && communs[i]) }); });
       o.evo = M.phraseEvolution(l.evolution);
       return o;
     });
+  }
+  // Tableau « indicateurs x mois » : couverture commune en en-tête, lignes supplémentaires éventuelles, puis la note des mois comparés.
+  function tableauMois(c, lignes, mois, M, options) {
+    const o = options || {};
+    const communs = couverturesCommunes(lignes, mois);
+    c.tableau(colonnes(mois, M, communs), lignesTableau(lignes, mois, M, communs).concat(o.extra || []), { taille: TAILLE_TABLEAU });
+    const note = noteEvolution(lignes, M);
+    if (note) c.paragraphe(note, { taille: 8, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
+  }
+  // Les mois comparés par la colonne « Évolution » : « nov. 26 / oct. 26 » = mois récent / mois de référence.
+  function noteEvolution(lignes, M) {
+    const paires = [];
+    lignes.forEach(l => {
+      const e = l.evolution;
+      if (!e || e.etat !== 'mesure' || !e.de || !e.a) return;
+      const t = M.libelleMois(e.a, true) + ' / ' + M.libelleMois(e.de, true);
+      const g = paires.find(x => x.t === t);
+      if (g) g.noms.push(l.libelle); else paires.push({ t, noms: [l.libelle] });
+    });
+    if (!paires.length) return '';
+    if (paires.length === 1) return 'Évolution : ' + paires[0].t + ' (dernier mois complet contre le mois complet précédent).';
+    return 'Évolution : ' + paires.map(g => g.noms.join(', ') + ' ' + g.t).join(' ; ') + '.';
+  }
+  // Raison d'un mois partiel quand elle n'est pas un nombre de jours (FDJ : mois en cours, quarts non validés).
+  function notePartielsFdj(fdj, M) {
+    const lignes = [];
+    (fdj && fdj.mois || []).forEach(x => {
+      if (!x || !x.partiel || x.valeur === null) return;
+      const raisons = [];
+      if (x.moisEnCours) raisons.push('mois en cours');
+      if (x.quartsNonValides) raisons.push((x.quartsValides) + ' quarts validés sur ' + x.quarts);
+      if (raisons.length) lignes.push(M.libelleMois(x.mois) + ' : ' + raisons.join(', '));
+    });
+    return lignes.length ? 'Partiel, ' + lignes.join(' ; ') + '.' : '';
   }
   function derniers(mois) { return mois.slice(Math.max(0, mois.length - MOIS_AFFICHES)); }
 
@@ -66,7 +138,7 @@
       titre: 'RAPPORT DE DIRECTION',
       nomEntreprise: d.nomStation || 'Station',
       periodeLabel: periode,
-      periodeBornes: 'Données au ' + (d.dateDonnees || 'date inconnue') + (partiels.length ? ', ' + partiels.join(', ') + ' partiel' : ''),
+      periodeBornes: ['Données au ' + (d.dateDonnees || 'date inconnue'), moisCouverture(M, mensuel)],
       accroche: 'Résultats par mois civil',
       sousAccroche: 'Chaque chiffre est un résultat officiel publié par NEXUS.',
       mentionBas: 'Généré le ' + (d.genereLe || '') + ' · Confidentiel, usage de la direction'
@@ -76,8 +148,8 @@
 
     // ---- Synthèse de direction : la synthèse du Brief (dessinée par l'appelant), sans numéro ----------------------------------------
     if (typeof d.synthese === 'function') {
-      c.sectionNumerotee('Synthèse de direction', { numerote: false });
-      d.synthese(c);
+      c.sectionNumerotee('Situation opérationnelle au ' + (d.dateDonnees || 'date inconnue'), { numerote: false });
+      d.synthese(c, { rapport: true });
     }
 
     // ---- 1. Évolution globale ------------------------------------------------------------------------------------------------
@@ -86,13 +158,13 @@
     if (mensuel.accesRefuse) c.bandeau('Lecture réservée aux managers et au gérant : les résultats de la boutique ne sont pas affichés.');
     c.sousTitre('Boutique');
     const boutique = mensuel.boutique.concat(mensuel.sansSource.map(l => Object.assign({}, l, { mois: mois.map(m => ({ mois: m, valeur: null })) })));
-    c.tableau(colonnes(mois, M), lignesTableau(boutique, mois, M), { taille: TAILLE_TABLEAU });
+    tableauMois(c, boutique, mois, M);
     if (carb || d.fdj) {
       c.sousTitre('Carburant et FDJ');
       const lignesCF = [];
       if (carb) lignesCF.push(Object.assign({}, carb.total, { libelle: 'Volume carburant (litres)' }));
       if (d.fdj) lignesCF.push(d.fdj);
-      c.tableau(colonnes(mois, M), lignesTableau(lignesCF, mois, M), { taille: TAILLE_TABLEAU });
+      tableauMois(c, lignesCF, mois, M);
     }
     c.sousTitre('Lignes non mesurées');
     mensuel.sansSource.forEach(l => c.paragraphe(l.libelle + ' : non mesuré, ' + l.raison + '.', { taille: 9 }));
@@ -102,7 +174,7 @@
     c.sectionNumerotee('Ventes HT par taux de TVA, hors carburant');
     if (mensuel.tva.length) {
       c.paragraphe('CA hors taxes de la boutique par taux de TVA, lignes commerciales du mois (opérations de caisse, démarques, périmés et casse exclus).');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.tva.concat([mensuel.totalTva]), mois, M), { taille: TAILLE_TABLEAU });
+      tableauMois(c, mensuel.tva.concat([mensuel.totalTva]), mois, M);
       c.paragraphe('Le total HT est le CA HT de la boutique publié pour le mois. Un CA importé sans taux est écrit « Taux de TVA non renseigné » : il n\'est jamais rangé dans un taux.', { taille: 8.5, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     } else {
       c.paragraphe('Aucun résultat de TVA par taux n\'est publié pour les mois observés : non mesuré. Il apparaît dès que l\'import mensuel des ventes est traité.');
@@ -115,17 +187,19 @@
       const l3 = carb.produits.concat([carb.total]);
       const joursLigne = { libelle: 'Jours mesurés', evo: '' };
       mois.forEach((m, i) => { const x = carb.total.mois.find(y => y.mois === m); joursLigne['m' + i] = x && x.joursCouverts !== null && x.joursCouverts !== undefined ? x.joursCouverts + ' / ' + x.joursDuMois : 'non mesuré'; });
-      c.tableau(colonnes(mois, M), lignesTableau(l3, mois, M).concat([joursLigne]), { taille: TAILLE_TABLEAU });
+      tableauMois(c, l3, mois, M, { extra: [joursLigne] });
     } else {
       c.paragraphe('Volumes carburant : non mesuré. Aucun litrage n\'a pu être lu pour les mois observés.');
     }
-    c.encadre([{ texte: 'Marge carburant : non disponible', gras: true }, { texte: 'L\'étude de la marge carburant (M1 à M6, décision D4) n\'est pas tranchée : aucune marge n\'est estimée ici.' }]);
+    c.encadre([{ texte: 'Marge carburant : non disponible', gras: true }, { texte: 'L\'étude de la marge carburant n\'est pas encore tranchée : aucune marge n\'est estimée dans ce rapport.' }]);
 
     // ---- 4. FDJ ------------------------------------------------------------------------------------------------------------------
     c.sectionNumerotee('FDJ');
     if (d.fdj && d.fdj.mois.some(x => x.valeur !== null)) {
       c.paragraphe('Chiffre d\'affaires des jeux à gratter, résultat mensuel officiel de la FDJ NEXUS. Un mois en cours, ou dont des quarts ne sont pas validés, est marqué « partiel ».');
-      c.tableau(colonnes(mois, M), lignesTableau([d.fdj], mois, M), { taille: TAILLE_TABLEAU });
+      tableauMois(c, [d.fdj], mois, M);
+      const nf = notePartielsFdj(d.fdj, M);
+      if (nf) c.paragraphe(nf, { taille: 8, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     } else {
       c.paragraphe('CA FDJ : non mesuré. Aucun résultat mensuel n\'a pu être lu pour les mois observés.');
     }
@@ -134,7 +208,7 @@
     c.sectionNumerotee('Catégories boutique');
     if (mensuel.categories.length) {
       c.paragraphe('CA hors taxes par catégorie, telle qu\'importée : les dix premières sur le dernier mois complet, puis la somme des autres. La liste complète figure en annexe. Aucun regroupement en grandes familles n\'est inventé.');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categoriesTop, mois, M), { taille: TAILLE_TABLEAU });
+      tableauMois(c, mensuel.categoriesTop.concat([Object.assign({}, mensuel.totalTva, { libelle: 'Total HT' })]), mois, M);
       if (mensuel.sansCategorie) c.paragraphe('La ligne « CA HT sans catégorie » dit quelle part de l\'import n\'est pas qualifiée.', { taille: 8.5, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     } else {
       c.paragraphe('Aucun résultat par catégorie n\'est publié pour les mois observés : non mesuré.');
@@ -145,9 +219,11 @@
     c.sousTitre('A. Méthodes');
     [
       'Mois civil : chaque colonne est un mois du calendrier ; le mois en cours est « partiel ». Aucune valeur n\'est répartie au prorata sur des jours sans donnée.',
-      'Évolution : écart entre deux résultats officiels de mois civils, calculé une seule fois par le module de lecture mensuelle, et lu à l\'identique par le Brief. Elle compare deux mois COMPLETS ; un mois partiel n\'est jamais comparé à un mois complet, sauf sur la moyenne par jour couvert, alors libellée comme telle.',
+      'Évolution : écart entre deux résultats officiels de mois civils, calculé une seule fois par le module de lecture mensuelle, et lu à l\'identique par le Brief. Elle compare deux mois complets ; un mois partiel n\'est jamais comparé à un mois complet, sauf sur la moyenne par jour couvert, alors libellée comme telle.',
       'Taux (marge) : l\'écart s\'écrit en points (pt), jamais en pourcentage d\'un pourcentage.',
       'Année précédente : « donnée insuffisante » tant que le mois correspondant n\'a pas de résultat officiel.',
+      'Montants arrondis à l\'euro ; un total peut différer d\'un euro de la somme de ses lignes.',
+      'Catégorie absente : catégorie absente des ventes importées du mois (le mois a un résultat, la catégorie n\'y figure pas). « Non mesuré » est réservé aux mois sans résultat publié.',
       'Aucun coefficient ni seuil propre au rapport.'
     ].forEach(t => c.paragraphe(t, { taille: 9 }));
     c.sousTitre('B. Sources');
@@ -155,20 +231,20 @@
       { a: 'CA HT boutique, taux de marge, articles vendus', b: 'Résultat officiel du serveur, moteur « produits », station, mois civil' },
       { a: 'Ventes HT par taux de TVA, catégories', b: 'Résultat officiel du serveur, moteur « produits », par taux et par catégorie importée' },
       { a: 'Volumes carburant', b: 'Litrages captés à la clôture de caisse (audits_caisse), somme du moteur carburant' },
-      { a: 'Marge carburant', b: 'Non disponible (étude M1 à M6, décision D4)' },
-      { a: 'Transactions, panier moyen', b: 'Non mesuré : export de tickets de Decenium pas encore importé (lot RP-1b)' },
+      { a: 'Marge carburant', b: 'Non disponible : étude de la marge carburant non tranchée (méthodes M1 à M6, décision D4)' },
+      { a: 'Transactions, panier moyen', b: 'Non mesuré : export de tickets de Decenium pas encore importé (version suivante du rapport)' },
       { a: 'Bons clients en compte (piste)', b: 'Non mesuré : résultat mensuel pas encore publié ; Verify ne saisit que les bons de la piste' },
-      { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle view_fdj_monthly_summary (CA grattage, quarts validés)' }
+      { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle (view_fdj_monthly_summary) : CA grattage, quarts validés' }
     ]);
     if (mensuel.categoriesAutres && mensuel.categoriesAutres.length) {
       c.sousTitre('C. Catégories : liste complète');
-      c.tableau(colonnes(mois, M), lignesTableau(mensuel.categories, mois, M), { taille: TAILLE_TABLEAU });
+      tableauMois(c, mensuel.categories, mois, M);
     }
     c.sousTitre(mensuel.categoriesAutres && mensuel.categoriesAutres.length ? 'D. Dates des données' : 'C. Dates des données');
     const lect = (mensuel.lectures || []).map(l => ({ a: M.libelleMois(l.mois), b: l.etat === 'ok' ? (l.joursCouverts !== null && l.joursDuMois ? l.joursCouverts + ' jours couverts sur ' + l.joursDuMois : 'résultat publié') + (l.publieLe ? ', publié le ' + String(l.publieLe).slice(0, 10).split('-').reverse().join('/') : '') : l.etat === 'refuse' ? 'lecture refusée' : l.etat === 'attente' ? 'aucun résultat publié' : 'indisponible' }));
     if (lect.length) c.tableau([{ cle: 'a', label: 'Mois', largeur: 0.3 }, { cle: 'b', label: 'Résultat officiel', largeur: 0.7 }], lect);
     c.paragraphe('Données au ' + (d.dateDonnees || 'date inconnue') + '.', { taille: 9 });
-    c.remplirSommaire({ note: 'Conclusion, pistes, projection et plan d\'actions : lot suivant (RP-1c), non inclus dans cette version.' });
+    c.remplirSommaire({ note: 'Conclusion, pistes, projection et plan d\'actions : version suivante du rapport.' });
     c.piedDePageToutesPages('NEXUS OS · Rapport de direction · ' + (d.nomStation || ''));
     return { pages: c.numeroPage };
   }

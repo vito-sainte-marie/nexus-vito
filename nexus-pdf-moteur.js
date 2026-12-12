@@ -131,6 +131,8 @@
     // ventes Y » et « initial + appro − final » perdait son signe moins.
     [/≠/g, '<>'],
     [/[−–]/g, '-'],
+    // Espaces fines (toLocaleString('fr-FR') écrit « 12 480 L » avec U+202F) : absentes de WinAnsi, elles faisaient « 12480 L ». Remplacées par l'espace insécable.
+    [/[\u202f\u2009]/g, '\u00a0'],
   ];
 
   function assainirWinAnsi(texte) {
@@ -270,7 +272,11 @@
 
     sousTitre(texte, { taille = 10.5, couleur = COULEUR.texteDim } = {}) {
       const t = this._assainir(texte, false);
-      this.assurerEspace(taille + 10);
+      // Une respiration au-dessus : un sous-titre ne colle jamais au paragraphe qui le précède (sauf en haut de page).
+      const avant = this.y >= this._yDebutPage - 0.5 ? 0 : 8;
+      // Un sous-titre reste avec au moins les deux premières lignes de son contenu : sans place pour elles, il passe à la page suivante.
+      this.assurerEspace(taille + 10 + avant + 44);
+      if (this.y < this._yDebutPage - 0.5) this.y -= avant;
       this.page.drawText(t, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleur });
       this.y -= taille + 10;
     }
@@ -383,19 +389,27 @@
       const interligne = 15.5, tailleEnTete = Math.min(8.5, taille);
       // En-tête du tableau : dessiné en tête, puis REDESSINÉ en haut de chaque page suivante (RP-1a) : un tableau qui change de
       // page ne laisse jamais des chiffres sans leur colonne. repeterEntete = false rétablit l'ancien comportement.
+      // Un libellé d'en-tête peut tenir sur deux lignes (« déc. 26 » puis « partiel 21/30 ») : séparées par un saut de ligne.
+      const lignesEntete = colonnes.map(col => String(col.label == null ? '' : col.label).split('\n'));
+      const nbEntete = Math.max(1, ...lignesEntete.map(l => l.length));
+      const hauteurEntete = interligne + (nbEntete - 1) * 9;
       const dessinerEntete = () => {
         let x = MARGE;
-        this.page.drawRectangle({ x: MARGE, y: this.y - interligne, width: LARGEUR_UTILE, height: interligne, color: COULEUR.fondEntete });
-        colonnes.forEach(col => {
+        this.page.drawRectangle({ x: MARGE, y: this.y - hauteurEntete, width: LARGEUR_UTILE, height: hauteurEntete, color: COULEUR.fondEntete });
+        colonnes.forEach((col, k) => {
           const largeurCol = col.largeur * LARGEUR_UTILE;
-          const texte = this._assainir(col.label, true);
-          const decal = col.align === 'droite' ? Math.max(6, largeurCol - this.policeGrasse.widthOfTextAtSize(texte, tailleEnTete) - 6) : 6;
-          this.page.drawText(texte, { x: x + decal, y: this.y - interligne + 4.5, size: tailleEnTete, font: this.policeGrasse, color: COULEUR.texte });
+          lignesEntete[k].forEach((brut, n) => {
+            const texte = this._assainir(brut, true);
+            const police = n === 0 ? this.policeGrasse : this.police;
+            const taillePolice = n === 0 ? tailleEnTete : Math.min(7, tailleEnTete);
+            const decal = col.align === 'droite' ? Math.max(6, largeurCol - police.widthOfTextAtSize(texte, taillePolice) - 6) : 6;
+            this.page.drawText(texte, { x: x + decal, y: this.y - 10.5 - n * 9, size: taillePolice, font: police, color: COULEUR.texte });
+          });
           x += largeurCol;
         });
-        this.y -= interligne;
+        this.y -= hauteurEntete;
       };
-      this.assurerEspace(interligne * 2);
+      this.assurerEspace(hauteurEntete + interligne);
       dessinerEntete();
       // Une cellule trop longue passe à la ligne DANS sa colonne (jamais de
       // décalage négatif, jamais de texte qui recouvre la colonne voisine ni
@@ -404,8 +418,13 @@
       const largeurTexteMax = col => col.largeur * LARGEUR_UTILE - 12;
       lignes.forEach((ligne, i) => {
         const cellules = colonnes.map(col => {
-          const val = this._assainir(ligne[col.cle] == null ? '—' : ligne[col.cle], false);
-          return decouperEnLignes(couperMotsLongs(val, this.police, taille, largeurTexteMax(col)), this.police, taille, largeurTexteMax(col));
+          // Le saut de ligne explicite est lu AVANT l'assainissement (WinAnsi ne contient pas « \n » : il serait supprimé et « 89 000 € » et
+          // « partiel 21/30 » se retrouveraient collés sur la même ligne).
+          const brut = ligne[col.cle] == null ? '—' : String(ligne[col.cle]);
+          return brut.split('\n').reduce((acc, morceau) => {
+            const val = this._assainir(morceau, false);
+            return acc.concat(decouperEnLignes(couperMotsLongs(val, this.police, taille, largeurTexteMax(col)), this.police, taille, largeurTexteMax(col)));
+          }, []);
         });
         const nbLignes = Math.max(...cellules.map(c => c.length));
         const hauteur = interligne + (nbLignes - 1) * interligneCellule;
@@ -529,9 +548,19 @@
         y -= 24;
       }
       if (periodeBornes || periodeLabel) {
-        const p = this._assainir(periodeBornes || periodeLabel, false);
-        this.page.drawText(p, { x: centrer(p, this.police, 11.5), y, size: 11.5, font: this.police, color: COULEUR.cyan });
-        y -= 60;
+        // periodeBornes : un texte ou une liste de lignes. Une ligne trop large est coupée à son séparateur « · » plutôt que rognée.
+        const largeurMax = A4.largeur - 2 * MARGE;
+        const lignes = [];
+        (Array.isArray(periodeBornes) ? periodeBornes : [periodeBornes || periodeLabel]).forEach(brut => {
+          const t = this._assainir(brut, false);
+          if (this.police.widthOfTextAtSize(t, 11.5) > largeurMax && t.indexOf(' · ') > -1) t.split(' · ').forEach(x => lignes.push(x));
+          else lignes.push(t);
+        });
+        lignes.forEach(p => {
+          this.page.drawText(p, { x: centrer(p, this.police, 11.5), y, size: 11.5, font: this.police, color: COULEUR.cyan });
+          y -= 17;
+        });
+        y -= 43;
       }
 
       const acc = this._assainir(accroche || 'Propulsé par le Conseiller NEXUS', true);

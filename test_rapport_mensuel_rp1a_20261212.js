@@ -92,6 +92,32 @@ ok('lignes sans source (transactions, panier moyen, bons en compte) : jamais de 
   assert.deepStrictEqual(r.sansSource.map(l => l.id), ['transactions', 'panier_moyen', 'achats_compte']);
   r.sansSource.forEach(l => { assert.ok(l.raison.length > 10); l.mois.forEach(c => assert.strictEqual(c.valeur, null)); assert.strictEqual(M.phraseEvolution(l.evolution), 'non mesuré'); });
 });
+ok('B2 « Autres catégories » : un mois complet reste complet quand une catégorie du reste est absente de ses ventes ; B3 absente ≠ non mesuré', () => {
+  const C = (n, v) => ({ indicateur: 'ca_ht_par_categorie', dimension: 'categorie:' + n, valeur: v, etat: 'mesure', unite: '€' });
+  const noms = 'ABCDEFGHIJKL'.split('');
+  const complet = noms.slice(0, 11).map((n, i) => C(n, 100 - i)); // juillet : la catégorie L est absente des ventes
+  const aout = noms.map((n, i) => C(n, 100 - i));
+  const s = M.construire([rep('2026-07', complet, 31, 31), rep('2026-08', aout, 31, 31), rep('2026-09', [], 0, 30)]);
+  const autres = s.categoriesTop.find(l => l.id === 'autres_categories');
+  assert.ok(autres, 'ligne Autres catégories');
+  const jul = autres.mois[0];
+  assert.strictEqual(jul.partiel, false, 'juillet est complet : pas de « partiel 31/31 »'); assert.strictEqual(jul.etat, 'mesure');
+  assert.strictEqual(jul.valeur, 90, 'juillet : K seul, L est absente');
+  assert.strictEqual(autres.mois[1].valeur, 90 + 89, 'août : K + L');
+  const l = s.categories.find(x => x.libelle === 'L');
+  assert.strictEqual(l.mois[0].etat, 'absente'); assert.strictEqual(l.mois[0].valeur, null);
+  assert.ok(/absente des ventes importées/.test(l.mois[0].raison));
+  assert.notStrictEqual(l.mois[2].etat, 'absente', 'un mois sans résultat reste « non mesuré »'); assert.strictEqual(l.mois[2].etat, 'non_mesure');
+  // un mois dont une cellule est réellement partielle donne un reste partiel
+  const p = M.construire([rep('2026-07', noms.map((n, i) => C(n, 100 - i)), 15, 31)]);
+  assert.strictEqual(p.categoriesTop.find(x => x.id === 'autres_categories').mois[0].partiel, true);
+});
+ok('M1 : évolution depuis un mois de référence à 0 L = « non calculable (mois de référence à 0 L) », jamais « non mesuré »', () => {
+  const e = M.evolution({ valeur: 0, partiel: false, unite: 'L', joursDuMois: 31 }, { valeur: 500, partiel: false, unite: 'L', joursDuMois: 30 });
+  assert.strictEqual(e.etat, 'non_calculable');
+  assert.strictEqual(M.phraseEvolution(e), 'non calculable (mois de référence à 0\u00a0L)');
+  assert.strictEqual(M.phraseEvolution({ etat: 'non_calculable', valeur: null, motif: 'une des deux valeurs n\'est pas mesurée' }), 'non mesuré');
+});
 ok('droit refusé (42501) : toutes les cellules non mesurées, accesRefuse vrai, aucune valeur', () => {
   const s = M.construire([{ mois: '2026-09', data: null, error: { code: '42501' } }]);
   assert.strictEqual(s.accesRefuse, true); assert.strictEqual(s.boutique[0].mois[0].valeur, null);

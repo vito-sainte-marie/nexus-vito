@@ -54,6 +54,7 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   const pages = journal.pages;
   if (process.env.DUMP) console.log(pages.map(p => p.num + ': ' + corps(p).map(t => t.t).join(' | ')).filter(x => /Carburant/.test(x)).join('\n').slice(-1500));
   const tout = pages.map(p => corps(p).map(t => t.t).join(' | ')).join(' ## ');
+  if (process.env.DUMP_PAGES) fs.writeFileSync(process.env.DUMP_PAGES, pages.map(p => 'Page ' + p.num + '\n' + corps(p).map(t => t.t).join(' | ')).join('\n\n'));
 
   // 1. Mise en page : aucun texte hors marge ni superposé ; pied « Page n / N » partout.
   (function () {
@@ -68,11 +69,27 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
     ok(r.pages + ' pages, aucun texte hors marge, aucune superposition, « Page n / N » partout');
   })();
 
+  // Retour de recette de Guardian (#409, 7661577363) : présentation seulement.
+  assert.ok(tout.includes('partiel\u00a011/31'), 'I1 : la couverture « partiel 11/31 » est écrite dans l\'en-tête de colonne');
+  const ligneCA = pages.map(p => corps(p)).flat().filter(t => /^98\u00a0700\u00a0€$/.test(t.t));
+  assert.ok(ligneCA.length >= 1);
+  assert.ok(/Évolution : .+ \/ .+ \(dernier mois complet contre le mois complet précédent\)/.test(tout), 'I2 : les mois comparés sont écrits sous le tableau');
+  assert.ok((tout.match(/Total HT/g) || []).length >= 2, 'I8 : « Total HT » figure en section 2 et en section 5');
+  assert.ok(/catégorie absente des ventes importées du mois/.test(tout), 'B3 : légende « absente » en annexe A');
+  assert.ok(/Montants arrondis à l.euro/.test(tout) && !/COMPLETS/.test(tout), 'M3 et M4 : annexe A');
+  assert.ok(!/RP-1[abcd]|NexusRisques|moteurs actifs|lot suivant/.test(tout), 'I6 : aucun vocabulaire interne dans le rapport');
+  assert.ok(!/décision D4/.test(pages.slice(0, pages.length - 2).map(p => corps(p).map(t => t.t).join(' ')).join(' ')), 'I6 : « décision D4 » seulement en annexe B');
+  ok('retour de recette : couverture en en-tête, mois comparés, Total HT en section 5, légende « absente », arrondis, vocabulaire simple');
+
   // 2. Couverture et sommaire.
-  assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && /décembre 2026 partiel/.test(tout));
+  assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && !/2026 partiel/.test(tout));
+  const pc = pages[0].textes.map(t => t.t);
+  assert.ok(pc.some(t => /^Données au 11\/12\/2026$/.test(t)), 'couverture : ligne « Données au » seule');
+  assert.ok(pc.some(t => /^Mois complets publiés : .*2026$/.test(t) || /^Dernier mois complet : .* 2026$/.test(t)), 'couverture : mois complets');
+  assert.ok(pc.some(t => /Mois complets publiés : août, septembre 2026 · Mois partiels : juillet 2026, décembre 2026$/.test(t)), 'couverture : mois partiel nommé');
   const som = pages.find(p => corps(p).some(t => t.t === 'Sommaire')).textes.map(t => t.t);
   ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
-  ok('couverture (station, données au 11/12/2026, décembre partiel) et sommaire à six sections');
+  ok('couverture (station, données au 11/12/2026, mois complets et mois partiel sur deux lignes) et sommaire à six sections');
 
   // 3. Valeurs : chaque chiffre affiché est celui du résultat publié, mise en forme seulement.
   ['98 700 €', '101 300 €', '41 500 €', '24,8 %', '26,4 %', '5 200', '5 400'].forEach(v => assert.ok(tout.includes(nb(v)), 'valeur absente : ' + v));

@@ -74,6 +74,10 @@
       return base;
     }
     const l = lecture.lignes.find(x => x.indicateur === indicateur && x.dimension === dimension);
+    if (!l && indicateur === 'ca_ht_par_categorie' && lecture.lignes.some(x => /^ca_ht_/.test(x.indicateur))) {
+      // Le mois a des ventes importées ventilées : une catégorie qui n'y figure pas est ABSENTE de ces ventes, ce n'est pas un mois sans résultat.
+      base.etat = 'absente'; base.raison = 'catégorie absente des ventes importées du mois'; return base;
+    }
     if (!l) { base.raison = ventilation ? SANS_IMPORT : 'indicateur non publié pour ce mois'; return base; }
     if (l.valeur === null || l.valeur === undefined || l.etat === 'non_mesure') {
       base.raison = lecture.chevauchement ? 'imports qui se chevauchent : aucune somme' : 'aucune ligne mesurable ce mois';
@@ -100,14 +104,14 @@
       return { etat: 'mesure', valeur: arrondi1(b.valeur - a.valeur), unite: 'pt', base: complet ? 'total' : 'partiel', motif: complet ? null : 'au moins un des deux mois est partiel' };
     }
     if (complet) {
-      if (a.valeur === 0) return non('non_calculable', 'le mois de référence vaut zéro');
+      if (a.valeur === 0) return Object.assign(non('non_calculable', 'le mois de référence vaut zéro'), { referenceZero: true, uniteReference: a.unite || null });
       return { etat: 'mesure', valeur: arrondi1((b.valeur - a.valeur) / Math.abs(a.valeur) * 100), unite: '%', base: 'total', motif: null };
     }
     // Au moins un mois partiel : jamais un total contre un total. Seule la moyenne par jour couvert est comparable.
     const ja = jours(a), jb = jours(b);
     if (ja && jb) {
       const ma = a.valeur / ja, mb = b.valeur / jb;
-      if (ma === 0) return non('non_calculable', 'le mois de référence vaut zéro');
+      if (ma === 0) return Object.assign(non('non_calculable', 'le mois de référence vaut zéro'), { referenceZero: true, uniteReference: a.unite || null });
       return { etat: 'mesure', valeur: arrondi1((mb - ma) / Math.abs(ma) * 100), unite: '%', base: 'moyenne_par_jour', motif: 'moyenne par jour couvert' };
     }
     return non('non_comparable', 'mois partiel');
@@ -192,10 +196,16 @@
     const tete = lignes.slice(0, n), reste = lignes.slice(n);
     if (!reste.length) return { tete: lignes, autres: null, reste: [] };
     const mois = lignes[0].mois.map((c0, i) => {
-      const cs = reste.map(l => l.mois[i]).filter(c => c && c.valeur !== null);
-      if (!cs.length) return { mois: c0.mois, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: c0.joursCouverts, joursDuMois: c0.joursDuMois, raison: c0.raison, unite: '€' };
-      const partiel = cs.some(c => c.partiel) || cs.length < reste.length;
-      return { mois: c0.mois, valeur: Math.round(cs.reduce((a, c) => a + c.valeur, 0) * 100) / 100, etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: cs[0].joursCouverts, joursDuMois: cs[0].joursDuMois, raison: null, unite: '€' };
+      const cellules = reste.map(l => l.mois[i]).filter(Boolean);
+      const mesurees = cellules.filter(c => c.valeur !== null);
+      const absentes = cellules.filter(c => c.etat === 'absente');
+      const sansResultat = cellules.length - mesurees.length - absentes.length;
+      // Une catégorie absente des ventes du mois vaut zéro dans la somme (le mois a un résultat) ; « partiel » ne vient que d'une cellule partielle
+      // ou d'une catégorie sans résultat dans un mois qui en a un. Ce n'est jamais le simple nombre de catégories présentes.
+      if (!mesurees.length && !(absentes.length && !sansResultat)) return { mois: c0.mois, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: c0.joursCouverts, joursDuMois: c0.joursDuMois, raison: c0.raison, unite: '€' };
+      const partiel = mesurees.some(c => c.partiel) || (sansResultat > 0 && mesurees.length > 0);
+      const ref = mesurees[0] || absentes[0];
+      return { mois: c0.mois, valeur: Math.round(mesurees.reduce((a, c) => a + c.valeur, 0) * 100) / 100, etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: ref.joursCouverts, joursDuMois: ref.joursDuMois, raison: null, unite: '€' };
     });
     return { tete, autres: avecEvolution({ id: 'autres_categories', libelle: libelle || ('Autres catégories (' + reste.length + ')'), unite: '€' }, mois), reste };
   }
@@ -290,7 +300,7 @@
       const enCours = !!o.moisCourant && m >= o.moisCourant;
       const quartsNonValides = Number(l.nb_quarts_valides) < Number(l.nb_quarts);
       const partiel = enCours || quartsNonValides;
-      return { mois: m, valeur: Number(l.ca_grattage), etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: null, joursDuMois: jm, raison: null, unite: '€', quartsNonValides };
+      return { mois: m, valeur: Number(l.ca_grattage), etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: null, joursDuMois: jm, raison: null, unite: '€', quartsNonValides, quartsValides: Number(l.nb_quarts_valides), quarts: Number(l.nb_quarts), moisEnCours: enCours };
     });
     return avecEvolution({ id: 'ca_fdj_grattage', libelle: 'CA FDJ grattage', unite: '€' }, serie);
   }
@@ -317,6 +327,7 @@
     }
     if (ev.etat === 'non_comparable') return 'non comparable : mois partiel';
     if (ev.etat === 'donnee_insuffisante') return 'donnée insuffisante';
+    if (ev.etat === 'non_calculable' && ev.referenceZero) return 'non calculable (mois de référence à 0' + (ev.uniteReference ? '\u00a0' + ev.uniteReference : '') + ')';
     return 'non mesuré';
   }
 
