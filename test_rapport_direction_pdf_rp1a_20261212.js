@@ -54,6 +54,7 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   const pages = journal.pages;
   if (process.env.DUMP) console.log(pages.map(p => p.num + ': ' + corps(p).map(t => t.t).join(' | ')).filter(x => /Carburant/.test(x)).join('\n').slice(-1500));
   const tout = pages.map(p => corps(p).map(t => t.t).join(' | ')).join(' ## ');
+  if (process.env.DUMP_PAGES) fs.writeFileSync(process.env.DUMP_PAGES, pages.map(p => 'Page ' + p.num + '\n' + corps(p).map(t => t.t).join(' | ')).join('\n\n'));
 
   // 1. Mise en page : aucun texte hors marge ni superposé ; pied « Page n / N » partout.
   (function () {
@@ -67,6 +68,18 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
     assert.deepStrictEqual(fautes, [], fautes.slice(0, 6).join(' ; '));
     ok(r.pages + ' pages, aucun texte hors marge, aucune superposition, « Page n / N » partout');
   })();
+
+  // Retour de recette de Guardian (#409, 7661577363) : présentation seulement.
+  assert.ok(tout.includes('partiel\u00a011/31'), 'I1 : la couverture « partiel 11/31 » est écrite dans l\'en-tête de colonne');
+  const ligneCA = pages.map(p => corps(p)).flat().filter(t => /^98\u00a0700\u00a0€$/.test(t.t));
+  assert.ok(ligneCA.length >= 1);
+  assert.ok(/Évolution : .+ \/ .+ \(dernier mois complet contre le mois complet précédent\)/.test(tout), 'I2 : les mois comparés sont écrits sous le tableau');
+  assert.ok((tout.match(/Total HT/g) || []).length >= 2, 'I8 : « Total HT » figure en section 2 et en section 5');
+  assert.ok(/catégorie absente des ventes importées du mois/.test(tout), 'B3 : légende « absente » en annexe A');
+  assert.ok(/Montants arrondis à l.euro/.test(tout) && !/COMPLETS/.test(tout), 'M3 et M4 : annexe A');
+  assert.ok(!/RP-1[abcd]|NexusRisques|moteurs actifs|lot suivant/.test(tout), 'I6 : aucun vocabulaire interne dans le rapport');
+  assert.ok(!/décision D4/.test(pages.slice(0, pages.length - 2).map(p => corps(p).map(t => t.t).join(' ')).join(' ')), 'I6 : « décision D4 » seulement en annexe B');
+  ok('retour de recette : couverture en en-tête, mois comparés, Total HT en section 5, légende « absente », arrondis, vocabulaire simple');
 
   // 2. Couverture et sommaire.
   assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && !/2026 partiel/.test(tout));

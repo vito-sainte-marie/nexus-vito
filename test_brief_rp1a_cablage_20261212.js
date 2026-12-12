@@ -65,7 +65,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   new Function('window', 'global', lire('nexus-rapport-direction-pdf.js'))(g, g);
   g.BRIEF = briefFictif(); g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {};
   vm.createContext(g);
-  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
+  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
   const r = await g.construire();
   const pages = journal.pages, tout = pages.map(p => corps(p).map(t => t.t).join(' | ')).join(' ## ');
 
@@ -89,7 +89,8 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   // 3. Document : couverture, sommaire page 2, synthèse du Brief puis sections numérotées, valeurs publiées.
   assert.ok(/RAPPORT DE DIRECTION/.test(tout));
   const som = pages[1].textes.map(t => t.t);
-  ['Synthèse de direction', '1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
+  ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
+  assert.ok(som.some(t => /^Situation opérationnelle au \d\d\/\d\d\/\d{4}$/.test(t)), 'sommaire : Situation opérationnelle au jj/mm/aaaa (plus « Synthèse de direction »)');
   assert.ok(/Synthèse fictive/.test(tout) && /Reprendre le contrôle des écarts/.test(tout), 'la synthèse du Brief est dans le rapport');
   if (process.env.DUMP) console.log(pages.map(p => corps(p).map(t => t.t).join(' | ')).find(x => /Indicateur/.test(x)).slice(0, 900));
   assert.ok(tout.includes('98\u00a0700\u00a0€') && tout.includes('101\u00a0300\u00a0€'));
