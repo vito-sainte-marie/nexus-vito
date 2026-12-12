@@ -1733,6 +1733,12 @@
   function textePdf(t) {
     if (t === null || t === undefined) return t;
     let s = String(t);
+    // Commande carburant : « marge estimée si vous attendez : -1.2 j » n'est écrite que lorsque la marge est NÉGATIVE (déficit sous la réserve de
+    // sécurité). Pour un lecteur de direction : « vous passeriez environ 1,2 jour sous la réserve de sécurité » (valeur absolue, accord selon le nombre).
+    s = s.replace(/marge estimée si vous attendez\s*:\s*[-−–]?\s*(\d+(?:[.,]\d+)?)\s*j(?:ours?)?/gi, (m, v) => {
+      const x = parseFloat(String(v).replace(',', '.'));
+      return 'vous passeriez environ ' + String(v).replace('.', ',') + (x >= 2 ? ' jours' : ' jour') + ' sous la réserve de sécurité';
+    });
     s = s.replace(/NexusRisques/g, 'le contrôle des risques').replace(/moteurs actifs/gi, 'sources actives');
     s = s.replace(/(\d)\.(\d)/g, '$1,$2');
     s = s.replace(/\b(\d{4,})(\s*(?:L|litres?)\b)/g, (m, n, u) => n.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + u);

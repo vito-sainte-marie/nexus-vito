@@ -27,6 +27,13 @@ ok('I5 : virgule décimale, milliers sur les litres, pas de tiret cadratin, sing
   assert.strictEqual(textePdf('0 clôture(s)'), '0 clôture');
   assert.ok(!/—/.test(textePdf('a — b — c')));
 });
+ok('I4 : « marge estimée si vous attendez » négative devient « vous passeriez environ n jour(s) sous la réserve de sécurité »', () => {
+  const base = 'Commander maintenant évite de passer sous la réserve de sécurité avant le prochain créneau de livraison (';
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -1.2 j).'), base + 'vous passeriez environ 1,2 jour sous la réserve de sécurité).');
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -3 j).'), base + 'vous passeriez environ 3 jours sous la réserve de sécurité).');
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : −0.5 j).'), base + 'vous passeriez environ 0,5 jour sous la réserve de sécurité).');
+  assert.ok(!/marge estimée si vous attendez/.test(textePdf(base + 'marge estimée si vous attendez : -2.0 j).')));
+});
 ok('I6 : le nom interne d\'un moteur ne sort pas dans le rapport', () => {
   assert.ok(!/NexusRisques|moteurs actifs/.test(textePdf('2 catégories confirmées par NexusRisques ; moteurs actifs : élevée')));
 });
