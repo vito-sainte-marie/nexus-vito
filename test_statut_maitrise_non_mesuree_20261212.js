@@ -45,3 +45,38 @@ ok('le Brief affiche le nouveau libellé en badge neutre : il n\'est ni dans les
   assert.ok(/return \{ badge: NexusBadgeEtat\.neutre\(statut\), couleur: 'var\(--text-dim\)' \};/.test(html), 'repli neutre pour un statut inconnu de la table');
 });
 console.log(n + ' épreuves passées');
+
+// ---- Revue Guardian 7662335363 : le nouveau libellé dans nexus-secteurs-moteur.js ----------------------------------------------------------
+{
+  global.window = global;
+  require(path.join(__dirname, 'nexus-boussole-moteur.js')); require(path.join(__dirname, 'nexus-carburant-moteur.js')); require(path.join(__dirname, 'nexus-secteurs-moteur.js'));
+  const S = global.NexusSecteursMoteur;
+  const entree = (id, label) => ({ id, label, icone: id, cible: id + '.html' });
+  let m = 0; const t = (msg, f) => { f(); m++; console.log('OK ' + msg); };
+  t('FDJ à maîtrise inconnue et performance neutre : « Maîtrise non mesurée », jamais de frein « CA FDJ en recul » inventé', () => {
+    const f = S.construireSecteurs([entree('fdj', 'FDJ')], { fdjResume: { nbQuartsControles: 10, caGrattage: 4000, evolutionCa: 0.01, jeuMoteur: null, nbEcarts: null } })[0];
+    assert.strictEqual(f.statut, 'Maîtrise non mesurée');
+    assert.strictEqual(f.frein, null);
+  });
+  t('FDJ avec écarts confirmés ou CA en recul et maîtrise connue : les freins existants restent', () => {
+    const r = S.construireSecteurs([entree('fdj', 'FDJ')], { fdjResume: { nbQuartsControles: 10, caGrattage: 4000, evolutionCa: -0.2, jeuMoteur: null, nbEcarts: 0 } })[0];
+    assert.strictEqual(r.statut, 'À relancer'); assert.ok(r.frein && r.frein.titre === 'CA FDJ en recul');
+  });
+  const sect = (id, statut, extra) => Object.assign({ id, label: id, statut, risques: [], lecture: null, type: 'reel', confiance: 'RÉEL' }, extra || {});
+  t('lecture croisée : un commerce « Maîtrise non mesurée » ne compte pas comme positif (pas de « point stable »)', () => {
+    const v = S.construireLectureDirecteur([sect('carburants', 'À relancer'), sect('commerce', 'Maîtrise non mesurée')]);
+    assert.ok(!/point stable/.test(v), v);
+  });
+  t('lecture croisée : « Maîtrise non mesurée » est exclu des secteurs mesurés, « aucun signal croisé » reste possible', () => {
+    const v = S.construireLectureDirecteur([sect('carburants', 'Sous contrôle'), sect('commerce', 'Maîtrise non mesurée'), sect('fdj', 'Maîtrise non mesurée')]);
+    assert.ok(/Aucun signal croisé/.test(v), v);
+  });
+  t('lecture croisée : un carburant « Maîtrise non mesurée » ne déclenche pas « le signal à surveiller vient du carburant »', () => {
+    const v = S.construireLectureDirecteur([sect('carburants', 'Maîtrise non mesurée'), sect('commerce', 'En progression')]);
+    assert.ok(!/vient du carburant/.test(v), v);
+  });
+  t('STATUTS_POSITIFS ne contient pas le nouveau libellé', () => {
+    assert.ok(!/STATUTS_POSITIFS\s*=\s*\[[^\]]*Maîtrise non mesurée/.test(fs.readFileSync(path.join(__dirname, 'nexus-secteurs-moteur.js'), 'utf8')));
+  });
+  console.log(m + ' épreuves secteurs passées');
+}
