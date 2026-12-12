@@ -248,13 +248,17 @@
   //       pas être automatiquement 'à corriger' uniquement parce que le CA
   //       recule : une baisse d'activité relève plutôt de 'à relancer'."*
   //     - Performance positive -> "En progression".
-  //     - Performance neutre/non modélisée -> "Sous contrôle".
+  //     - Performance neutre/non modélisée -> "Sous contrôle" si la maîtrise est mesurée, "Maîtrise non mesurée" si elle est inconnue (12/12/2026).
   function statutMetier({ perfBucket, maitriseBucket: mBucket }) {
     if (mBucket === 'inconnue' && (perfBucket == null || perfBucket === 'inconnue')) return 'Données insuffisantes';
     if (mBucket === 'mauvaise') return 'À corriger';
     if (mBucket === 'mitigee') return 'À confirmer';
     if (perfBucket === 'negative') return 'À relancer';
     if (perfBucket === 'positive') return 'En progression';
+    // Décision du gérant (12/12/2026, relayée par Guardian sur #409) : « Sous contrôle » n'est affiché que si la maîtrise est MESURÉE. Une maîtrise
+    // inconnue dont la performance tomberait dans « Sous contrôle » devient « Maîtrise non mesurée ». « À relancer » et « En progression » à maîtrise
+    // inconnue ne changent pas ; la note sur 100 non plus (une maîtrise inconnue compte toujours 0 dans la note).
+    if (mBucket === 'inconnue') return 'Maîtrise non mesurée';
     return 'Sous contrôle';
   }
 
@@ -279,6 +283,7 @@
     'À relancer': { hex: '#F5A623', nom: 'À relancer' },
     'À corriger': { hex: '#F0575A', nom: 'À corriger' },
     'À actualiser': { hex: '#57626F', nom: 'À actualiser' },
+    'Maîtrise non mesurée': { hex: '#57626F', nom: 'Maîtrise non mesurée' },
     'Données insuffisantes': { hex: '#57626F', nom: 'Donnée insuffisante' },
   };
   function couleurAxe(statut) {

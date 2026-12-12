@@ -64,7 +64,11 @@ async function epreuves(lire, nom) {
       const a = avant.NexusSecteursMoteur.construireSecteurs(ENTREES, JSON.parse(JSON.stringify(d))), n = construire(JSON.parse(JSON.stringify(d)));
       for (const id of ['carburants', 'commerce', 'fdj', 'operations']) {
         const x = par(a, id), y = par(n, id);
-        for (const k of ['valeur', 'statut', 'activite', 'maitrise', 'couverture', 'confiance', 'detail']) assert.strictEqual(y[k], x[k], id + '.' + k);
+        for (const k of ['valeur', 'statut', 'activite', 'maitrise', 'couverture', 'confiance', 'detail']) {
+          // Seule différence admise (décision du gérant du 12/12/2026) : « Sous contrôle » à maîtrise non mesurée devient « Maîtrise non mesurée ».
+          if (k === 'statut' && x.statut === 'Sous contrôle' && y.statut === 'Maîtrise non mesurée') { assert.strictEqual(y.lecture.maitrise.etat, 'non_mesuree', id + ' : maîtrise non mesurée'); continue; }
+          assert.strictEqual(y[k], x[k], id + '.' + k);
+        }
       }
     }
   });
