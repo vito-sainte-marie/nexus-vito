@@ -55,6 +55,14 @@ ok('construire : mois triés, juillet sans résultat publié = non mesuré avec 
   assert.strictEqual(ca.mois[0].valeur, null); assert.strictEqual(ca.mois[0].etat, 'non_mesure');
   assert.ok(/aucun résultat officiel publié/.test(ca.mois[0].raison));
 });
+ok('ventilation sans import limité au mois : la raison écrite le dit (octobre sans lignes, juillet sans résultat)', () => {
+  const oct = M.cellule({ etat: 'ok', lignes: [], joursCouverts: 10, joursDuMois: 31 }, 'ca_ht_total_tva', '@station', '€');
+  assert.ok(/aucun import limité à ce mois civil/.test(oct.raison)); assert.strictEqual(oct.valeur, null);
+  const jul = M.cellule({ etat: 'attente' }, 'ca_ht_par_taux_tva', 'tva:8.50', '€');
+  assert.ok(/aucun import limité à ce mois civil/.test(jul.raison));
+  const ca = M.cellule({ etat: 'ok', lignes: [], joursCouverts: 1, joursDuMois: 31 }, 'ca_commercial_ht', '@station', '€');
+  assert.ok(!/import limité/.test(ca.raison));
+});
 ok('CA HT boutique : octobre partiel (10 j sur 31) et évolution = août -> septembre complets = +10,0 %', () => {
   const ca = r.boutique[0];
   assert.strictEqual(ca.mois[3].partiel, true); assert.strictEqual(ca.mois[3].valeur, 33);

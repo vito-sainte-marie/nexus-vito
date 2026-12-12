@@ -63,15 +63,18 @@
   // etat : 'mesure' | 'partiel' | 'non_mesure'. Une valeur absente ne devient jamais zéro.
   function cellule(lecture, indicateur, dimension, unite) {
     const base = { valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: lecture ? lecture.joursCouverts : null, joursDuMois: lecture ? lecture.joursDuMois : null, raison: null, unite: unite || null };
+    const ventilation = /^(ca_ht_par_taux_tva|ca_ht_total_tva|ca_ht_par_categorie|ca_ht_sans_categorie|articles_vendus)$/.test(indicateur);
+    const SANS_IMPORT = 'aucun import limité à ce mois civil : ventilation non mesurée (réexport mois par mois à demander)';
     if (!lecture || lecture.etat !== 'ok') {
-      base.raison = !lecture ? 'aucune lecture'
+      base.raison = ventilation && lecture && lecture.etat === 'attente' ? SANS_IMPORT
+        : !lecture ? 'aucune lecture'
         : lecture.etat === 'refuse' ? 'lecture réservée aux managers et au gérant'
         : lecture.etat === 'attente' ? 'aucun résultat officiel publié pour ce mois'
         : 'résultat officiel indisponible';
       return base;
     }
     const l = lecture.lignes.find(x => x.indicateur === indicateur && x.dimension === dimension);
-    if (!l) { base.raison = 'indicateur non publié pour ce mois'; return base; }
+    if (!l) { base.raison = ventilation ? SANS_IMPORT : 'indicateur non publié pour ce mois'; return base; }
     if (l.valeur === null || l.valeur === undefined || l.etat === 'non_mesure') {
       base.raison = lecture.chevauchement ? 'imports qui se chevauchent : aucune somme' : 'aucune ligne mesurable ce mois';
       return base;
