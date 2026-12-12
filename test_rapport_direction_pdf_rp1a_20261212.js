@@ -49,7 +49,8 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
     rep('2026-12', [L('ca_commercial_ht', '@station', 41500, 'partiel'), L('taux_marge', '@station', 25.5, 'partiel', '%')], 11, 31)]);
   const carb = M.construireCarburant([{ mois: '2026-08', lignes: jours('2026-08', 31, 3000, 2200) }, { mois: '2026-09', lignes: jours('2026-09', 30, 3100, 2100) }, { mois: '2026-12', lignes: jours('2026-12', 11, 3200, 2300) }], { sommer });
   const c = await g.NexusPdfMoteur.creerRapport({ titre: 'Rapport de direction', entete: { app: 'NEXUS · RAPPORT DE DIRECTION', sousTitre: 'Station Fictive' } });
-  const r = P.dessiner(c, { M, nomStation: 'Station Fictive', mensuel, carburant: carb, dateDonnees: '11/12/2026', genereLe: '12/12/2026 09:30' });
+  const fdj = M.construireFdj([{ mois_debut: '2026-08-01', ca_grattage: 46190, nb_quarts: 62, nb_quarts_valides: 62 }, { mois_debut: '2026-09-01', ca_grattage: 48000, nb_quarts: 60, nb_quarts_valides: 60 }, { mois_debut: '2026-12-01', ca_grattage: 21890, nb_quarts: 22, nb_quarts_valides: 22 }], { mois: ['2026-07', '2026-08', '2026-09', '2026-12'], moisCourant: '2026-12' });
+  const r = P.dessiner(c, { M, nomStation: 'Station Fictive', mensuel, carburant: carb, fdj, dateDonnees: '11/12/2026', genereLe: '12/12/2026 09:30' });
   const pages = journal.pages;
   if (process.env.DUMP) console.log(pages.map(p => p.num + ': ' + corps(p).map(t => t.t).join(' | ')).filter(x => /Carburant/.test(x)).join('\n').slice(-1500));
   const tout = pages.map(p => corps(p).map(t => t.t).join(' | ')).join(' ## ');
@@ -70,8 +71,8 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   // 2. Couverture et sommaire.
   assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && /décembre 2026 partiel/.test(tout));
   const som = pages.find(p => corps(p).some(t => t.t === 'Sommaire')).textes.map(t => t.t);
-  ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. Catégories boutique', '5. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
-  ok('couverture (station, données au 11/12/2026, décembre partiel) et sommaire à cinq sections');
+  ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
+  ok('couverture (station, données au 11/12/2026, décembre partiel) et sommaire à six sections');
 
   // 3. Valeurs : chaque chiffre affiché est celui du résultat publié, mise en forme seulement.
   ['98 700 €', '101 300 €', '41 500 €', '24,8 %', '26,4 %', '5 200', '5 400'].forEach(v => assert.ok(tout.includes(nb(v)), 'valeur absente : ' + v));
@@ -110,8 +111,16 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   ['A. Méthodes', 'B. Sources', 'Dates des données', 'Aucun coefficient ni seuil propre au rapport', 'FDJ', 'donnée insuffisante'].forEach(t => assert.ok(tout.includes(t), 'annexe : ' + t));
   ok('annexes : méthodes, sources, dates des données, FDJ non incluse, comparaison N-1 « donnée insuffisante »');
 
+  // 8b. FDJ : ligne dans l'évolution globale et section dédiée, mois en cours partiel, évolution commune.
+  assert.ok(tout.includes(nb('46 190 €')) && tout.includes(nb('48 000 €')) && tout.includes(nb('21 890 €')));
+  assert.ok(/CA FDJ grattage/.test(tout.replace(/ \| /g, ' ')) && tout.includes('+3,9 %'), 'évolution FDJ 46 190 -> 48 000 = +3,9 %');
+  assert.ok(/view_fdj_monthly_summary/.test(tout));
+  ok('FDJ : ligne « CA FDJ grattage » dans l\'évolution globale, section 4, décembre partiel, évolution +3,9 %, source en annexe');
+
   // 9. Aucune conclusion, aucune projection, aucune piste inventée dans cette version.
   assert.ok(!/Conclusion stratégique|Perspectives et pistes|Projection|Plan d'actions/.test(tout.replace(/Conclusion, pistes, projection et plan d'actions : lot suivant \(RP-1c\)[^|#]*/, '')));
   ok('aucune conclusion, piste, projection ni plan d\'actions : réservés au lot RP-1c');
   console.log('\n' + n + ' épreuves passées');
 })().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });
+
+(function () {})();

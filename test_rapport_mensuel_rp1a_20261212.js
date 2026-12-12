@@ -168,3 +168,19 @@ ok('charger : un appel par mois civil de juillet à la fin, moteur « produits �
   assert.strictEqual(t.sansCategorie, null); assert.strictEqual(t.categoriesTop.length, 3); assert.ok(!t.categoriesTop.some(l => /Autres/.test(l.libelle)));
   n++; console.log('OK catégories : « sans catégorie » affichée seulement si non nulle ; moins de dix catégories : pas de ligne « Autres »');
 })();
+
+// ---- FDJ -----------------------------------------------------------------------------------------------------------------------
+(async () => {
+  const f = M.construireFdj([{ mois_debut: '2026-08-01', ca_grattage: 100, nb_quarts: 62, nb_quarts_valides: 62 }, { mois_debut: '2026-09-01', ca_grattage: 110, nb_quarts: 60, nb_quarts_valides: 60 },
+    { mois_debut: '2026-10-01', ca_grattage: 50, nb_quarts: 60, nb_quarts_valides: 58 }, { mois_debut: '2026-12-01', ca_grattage: 40, nb_quarts: 20, nb_quarts_valides: 20 }],
+    { mois: ['2026-07', '2026-08', '2026-09', '2026-10', '2026-12'], moisCourant: '2026-12' });
+  assert.strictEqual(f.mois[0].valeur, null); assert.strictEqual(f.mois[0].etat, 'non_mesure');
+  assert.strictEqual(f.mois[3].partiel, true); assert.strictEqual(f.mois[4].partiel, true); assert.strictEqual(f.mois[2].partiel, false);
+  assert.strictEqual(f.evolution.valeur, 10); assert.strictEqual(f.evolution.de, '2026-08'); assert.strictEqual(f.evolution.a, '2026-09');
+  const ev = M.evolution(f.mois[2], f.mois[4]);
+  assert.strictEqual(ev.etat, 'non_comparable');
+  n++; console.log('OK FDJ : mois en cours et quarts non validés = partiel, évolution commune +10,0 %, partiel sans jours = non comparable');
+  const e = await M.chargerFdj(null, 's', ['2026-08'], {});
+  assert.strictEqual(e.mois[0].valeur, null); assert.ok(/indisponible/.test(e.mois[0].raison));
+  n++; console.log('OK FDJ : sans client ou en panne, non mesuré avec sa raison');
+})().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });

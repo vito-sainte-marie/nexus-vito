@@ -87,9 +87,12 @@
     c.sousTitre('Boutique');
     const boutique = mensuel.boutique.concat(mensuel.sansSource.map(l => Object.assign({}, l, { mois: mois.map(m => ({ mois: m, valeur: null })) })));
     c.tableau(colonnes(mois, M), lignesTableau(boutique, mois, M), { taille: TAILLE_TABLEAU });
-    if (carb) {
-      c.sousTitre('Carburant');
-      c.tableau(colonnes(mois, M), lignesTableau([Object.assign({}, carb.total, { libelle: 'Volume carburant (litres)' })], mois, M), { taille: TAILLE_TABLEAU });
+    if (carb || d.fdj) {
+      c.sousTitre('Carburant et FDJ');
+      const lignesCF = [];
+      if (carb) lignesCF.push(Object.assign({}, carb.total, { libelle: 'Volume carburant (litres)' }));
+      if (d.fdj) lignesCF.push(d.fdj);
+      c.tableau(colonnes(mois, M), lignesTableau(lignesCF, mois, M), { taille: TAILLE_TABLEAU });
     }
     c.sousTitre('Lignes non mesurées');
     mensuel.sansSource.forEach(l => c.paragraphe(l.libelle + ' : non mesuré, ' + l.raison + '.', { taille: 9 }));
@@ -118,7 +121,16 @@
     }
     c.encadre([{ texte: 'Marge carburant : non disponible', gras: true }, { texte: 'L\'étude de la marge carburant (M1 à M6, décision D4) n\'est pas tranchée : aucune marge n\'est estimée ici.' }]);
 
-    // ---- 4. Catégories boutique --------------------------------------------------------------------------------------------
+    // ---- 4. FDJ ------------------------------------------------------------------------------------------------------------------
+    c.sectionNumerotee('FDJ');
+    if (d.fdj && d.fdj.mois.some(x => x.valeur !== null)) {
+      c.paragraphe('Chiffre d\'affaires des jeux à gratter, résultat mensuel officiel de la FDJ NEXUS. Un mois en cours, ou dont des quarts ne sont pas validés, est marqué « partiel ».');
+      c.tableau(colonnes(mois, M), lignesTableau([d.fdj], mois, M), { taille: TAILLE_TABLEAU });
+    } else {
+      c.paragraphe('CA FDJ : non mesuré. Aucun résultat mensuel n\'a pu être lu pour les mois observés.');
+    }
+
+    // ---- 5. Catégories boutique --------------------------------------------------------------------------------------------
     c.sectionNumerotee('Catégories boutique');
     if (mensuel.categories.length) {
       c.paragraphe('CA hors taxes par catégorie, telle qu\'importée : les dix premières sur le dernier mois complet, puis la somme des autres. La liste complète figure en annexe. Aucun regroupement en grandes familles n\'est inventé.');
@@ -146,7 +158,7 @@
       { a: 'Marge carburant', b: 'Non disponible (étude M1 à M6, décision D4)' },
       { a: 'Transactions, panier moyen', b: 'Non mesuré : export de tickets de Decenium pas encore importé (lot RP-1b)' },
       { a: 'Bons clients en compte (piste)', b: 'Non mesuré : résultat mensuel pas encore publié ; Verify ne saisit que les bons de la piste' },
-      { a: 'FDJ', b: 'Non inclus dans cette version du rapport' }
+      { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle view_fdj_monthly_summary (CA grattage, quarts validés)' }
     ]);
     if (mensuel.categoriesAutres && mensuel.categoriesAutres.length) {
       c.sousTitre('C. Catégories : liste complète');

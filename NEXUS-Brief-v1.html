@@ -1834,9 +1834,10 @@
     const jour = new Date().toLocaleDateString('en-CA', { timeZone: FUSEAU_STATION || 'UTC' });
     const veille = new Date(Date.parse(jour + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
     const listeMois = NexusRapportMensuel.moisDe(DEBUT_RAPPORT_DIRECTION, jour.slice(0, 7));
-    const [mensuel, carburant] = await Promise.all([
+    const [mensuel, carburant, fdj] = await Promise.all([
       NexusRapportMensuel.charger(nexusClient, { debut: DEBUT_RAPPORT_DIRECTION, fin: jour.slice(0, 7) }),
       NexusRapportMensuel.chargerCarburant(nexusClient, SITE_ACTUEL, listeMois, { veille }),
+      NexusRapportMensuel.chargerFdj(nexusClient, SITE_ACTUEL, listeMois, { moisCourant: jour.slice(0, 7) }),
     ]);
     const dRecente = dateDonneesRecente(BRIEF);
     const dRecenteFr = dRecente ? `${dRecente.slice(8, 10)}/${dRecente.slice(5, 7)}/${dRecente.slice(0, 4)}` : null;
@@ -1846,7 +1847,7 @@
       entete: { app: 'NEXUS · RAPPORT DE DIRECTION', sousTitre: STATION_CONFIG.station_nom },
     });
     NexusRapportDirectionPdf.dessiner(c, {
-      M: NexusRapportMensuel, nomStation: STATION_CONFIG.station_nom, mensuel, carburant, dateDonnees: dRecenteFr,
+      M: NexusRapportMensuel, nomStation: STATION_CONFIG.station_nom, mensuel, carburant, fdj, dateDonnees: dRecenteFr,
       genereLe: `${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
       synthese: dessinerSyntheseBrief,
     });

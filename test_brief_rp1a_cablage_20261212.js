@@ -54,6 +54,8 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
     const complet = ['2026-08', '2026-09'].includes(args.p_periode);
     const lignes = complet ? [L('ca_commercial_ht', '@station', args.p_periode === '2026-08' ? 98700 : 101300), L('jours_couverts', '@station', 30, 'mesure', 'jours'), L('jours_du_mois', '@station', 30, 'mesure', 'jours'), L('chevauchements_imports', '@station', 0, 'mesure', 'paires')] : [];
     return Promise.resolve({ data: complet ? { generation: 1, publie_le: '2026-12-01T00:00:00Z', lignes } : null, error: null }); } };
+  const appelsFdj = [];
+  const rpcOrig = g.nexusClient.rpc; g.nexusClient.from = (vue) => { const q = { vue, filtres: [] }; const chaine = { select: () => chaine, eq: (c, v) => { q.filtres.push([c, v]); return chaine; }, gte: () => chaine, lte: () => Promise.resolve((appelsFdj.push(q), { data: [{ mois_debut: '2026-09-01', ca_grattage: 48000, nb_quarts: 60, nb_quarts_valides: 60 }], error: null })) }; return chaine; };
   g.SITE_ACTUEL = 'site-fictif'; g.FUSEAU_STATION = 'America/Martinique';
   const litres = (d) => Array.from({ length: 3 }, (_, i) => ({ date: d + '-0' + (i + 1), litrage_gazole: 1000, litrage_sp95: 500, litrage_gnr: null }));
   const appelsCarb = [];
@@ -75,6 +77,9 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   assert.ok(appelsCarb.length === mois.length && appelsCarb.every(a => a[0] === 'site-fictif'));
   ok('lecture : un appel du résultat officiel par mois civil (' + mois[0] + ' à ' + mois[mois.length - 1] + '), un appel du module carburant par mois');
 
+  assert.strictEqual(appelsFdj.length, 1); assert.strictEqual(appelsFdj[0].vue, 'view_fdj_monthly_summary'); assert.deepStrictEqual(appelsFdj[0].filtres, [['site', 'site-fictif']]);
+  ok('FDJ : une lecture de view_fdj_monthly_summary, filtrée par site');
+
   // 2. Le jour en cours est exclu des litrages : la borne du mois courant est la veille.
   const dernier = appelsCarb.map(a => a[2]).sort().pop();
   const jour = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Martinique' });
@@ -84,7 +89,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   // 3. Document : couverture, sommaire page 2, synthèse du Brief puis sections numérotées, valeurs publiées.
   assert.ok(/RAPPORT DE DIRECTION/.test(tout));
   const som = pages[1].textes.map(t => t.t);
-  ['Synthèse de direction', '1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. Catégories boutique', '5. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
+  ['Synthèse de direction', '1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
   assert.ok(/Synthèse fictive/.test(tout) && /Reprendre le contrôle des écarts/.test(tout), 'la synthèse du Brief est dans le rapport');
   if (process.env.DUMP) console.log(pages.map(p => corps(p).map(t => t.t).join(' | ')).find(x => /Indicateur/.test(x)).slice(0, 900));
   assert.ok(tout.includes('98\u00a0700\u00a0€') && tout.includes('101\u00a0300\u00a0€'));

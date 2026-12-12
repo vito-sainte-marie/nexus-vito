@@ -270,6 +270,39 @@
     return construireCarburant(resultats, o);
   }
 
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // FDJ par mois civil : CA grattage de la vue officielle view_fdj_monthly_summary (security invoker : la lecture suit les droits de
+  // l'utilisateur). Aucun calcul de somme ici ; la vue ne porte pas de jours couverts : un mois est « partiel » quand c'est le mois
+  // en cours ou quand des quarts du mois ne sont pas validés, jamais autrement. lignes : [{ mois_debut, ca_grattage, nb_quarts, nb_quarts_valides }].
+  function construireFdj(lignes, options) {
+    const o = options || {};
+    const liste = Array.isArray(lignes) ? lignes : [];
+    const moisListe = (o.mois || liste.map(l => String(l.mois_debut).slice(0, 7))).slice().sort();
+    const serie = moisListe.map(m => {
+      const l = liste.find(x => String(x.mois_debut).slice(0, 7) === m);
+      const jm = joursDuMois(m);
+      if (o.erreur) return { mois: m, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: jm, raison: 'lecture FDJ indisponible', unite: '€' };
+      if (!l || l.ca_grattage === null || l.ca_grattage === undefined) return { mois: m, valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: jm, raison: 'aucun quart FDJ publié ce mois', unite: '€' };
+      const enCours = !!o.moisCourant && m >= o.moisCourant;
+      const quartsNonValides = Number(l.nb_quarts_valides) < Number(l.nb_quarts);
+      const partiel = enCours || quartsNonValides;
+      return { mois: m, valeur: Number(l.ca_grattage), etat: partiel ? 'partiel' : 'mesure', partiel, joursCouverts: null, joursDuMois: jm, raison: null, unite: '€', quartsNonValides };
+    });
+    return avecEvolution({ id: 'ca_fdj_grattage', libelle: 'CA FDJ grattage', unite: '€' }, serie);
+  }
+  async function chargerFdj(client, siteId, listeMois, options) {
+    const o = options || {};
+    const ms = (listeMois || []).slice().sort();
+    if (!client || !ms.length) return construireFdj([], { mois: ms, erreur: true, moisCourant: o.moisCourant });
+    try {
+      const r = await client.from('view_fdj_monthly_summary').select('mois_debut,ca_grattage,nb_quarts,nb_quarts_valides')
+        .eq('site', siteId).gte('mois_debut', ms[0] + '-01').lte('mois_debut', ms[ms.length - 1] + '-01');
+      if (r.error) return construireFdj([], { mois: ms, erreur: true, moisCourant: o.moisCourant });
+      return construireFdj(r.data || [], { mois: ms, moisCourant: o.moisCourant });
+    } catch (e) { return construireFdj([], { mois: ms, erreur: true, moisCourant: o.moisCourant }); }
+  }
+
   // Phrase d'évolution, la même pour le Brief et pour le PDF.
   function phraseEvolution(ev) {
     if (!ev) return '';
@@ -298,5 +331,5 @@
     return construire(reponses, o);
   }
 
-  global.NexusRapportMensuel = { moisDe, moisPrecedentAnnee, libelleMois, lireReponse, cellule, evolution, evolutionN1, construire, phraseEvolution, charger, joursDuMois, construireCarburant, chargerCarburant, LIGNES_BOUTIQUE, LIGNES_SANS_SOURCE };
+  global.NexusRapportMensuel = { moisDe, moisPrecedentAnnee, libelleMois, lireReponse, cellule, evolution, evolutionN1, construire, phraseEvolution, charger, joursDuMois, construireCarburant, chargerCarburant, construireFdj, chargerFdj, LIGNES_BOUTIQUE, LIGNES_SANS_SOURCE };
 })(typeof window !== 'undefined' ? window : globalThis);
