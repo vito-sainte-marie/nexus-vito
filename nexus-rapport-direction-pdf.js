@@ -36,6 +36,27 @@
     return base + (c.joursCouverts !== null && c.joursCouverts !== undefined && c.joursDuMois ? ' partiel ' + c.joursCouverts + '/' + c.joursDuMois : ' partiel');
   }
 
+  // Deuxième ligne de la couverture : quels mois sont complets, lequel est partiel. Les mois d'une même année partagent l'année
+  // (« juillet, août 2026 ») ; un seul mois complet se dit « Dernier mois complet : août 2026 ».
+  function moisCouverture(M, mensuel) {
+    const partiels = new Set(mensuel.moisPartiels || []);
+    const lus = (mensuel.lectures || []).filter(l => l.etat === 'ok');
+    const complets = lus.map(l => l.mois).filter(m => !partiels.has(m));
+    const groupes = [];
+    complets.forEach(m => {
+      const lib = M.libelleMois(m) || m, i = lib.lastIndexOf(' ');
+      const nom = i > -1 ? lib.slice(0, i) : lib, an = i > -1 ? lib.slice(i + 1) : '';
+      const g = groupes[groupes.length - 1];
+      if (g && g.an === an) g.noms.push(nom); else groupes.push({ an, noms: [nom] });
+    });
+    const textePartiels = Array.from(partiels).map(m => M.libelleMois(m)).filter(Boolean).join(', ');
+    let t;
+    if (!complets.length) t = 'Aucun mois complet publié';
+    else if (complets.length === 1) t = 'Dernier mois complet : ' + M.libelleMois(complets[0]);
+    else t = 'Mois complets publiés : ' + groupes.map(g => g.noms.join(', ') + (g.an ? ' ' + g.an : '')).join(', ');
+    return t + (textePartiels ? ' · Mois partiel' + (partiels.size > 1 ? 's' : '') + ' : ' + textePartiels : '');
+  }
+
   function colonnes(mois, M) {
     const nb = mois.length;
     const part = 0.70 / Math.max(nb, 1);
@@ -66,7 +87,7 @@
       titre: 'RAPPORT DE DIRECTION',
       nomEntreprise: d.nomStation || 'Station',
       periodeLabel: periode,
-      periodeBornes: 'Données au ' + (d.dateDonnees || 'date inconnue') + (partiels.length ? ', ' + partiels.join(', ') + ' partiel' : ''),
+      periodeBornes: ['Données au ' + (d.dateDonnees || 'date inconnue'), moisCouverture(M, mensuel)],
       accroche: 'Résultats par mois civil',
       sousAccroche: 'Chaque chiffre est un résultat officiel publié par NEXUS.',
       mentionBas: 'Généré le ' + (d.genereLe || '') + ' · Confidentiel, usage de la direction'

@@ -529,9 +529,19 @@
         y -= 24;
       }
       if (periodeBornes || periodeLabel) {
-        const p = this._assainir(periodeBornes || periodeLabel, false);
-        this.page.drawText(p, { x: centrer(p, this.police, 11.5), y, size: 11.5, font: this.police, color: COULEUR.cyan });
-        y -= 60;
+        // periodeBornes : un texte ou une liste de lignes. Une ligne trop large est coupée à son séparateur « · » plutôt que rognée.
+        const largeurMax = A4.largeur - 2 * MARGE;
+        const lignes = [];
+        (Array.isArray(periodeBornes) ? periodeBornes : [periodeBornes || periodeLabel]).forEach(brut => {
+          const t = this._assainir(brut, false);
+          if (this.police.widthOfTextAtSize(t, 11.5) > largeurMax && t.indexOf(' · ') > -1) t.split(' · ').forEach(x => lignes.push(x));
+          else lignes.push(t);
+        });
+        lignes.forEach(p => {
+          this.page.drawText(p, { x: centrer(p, this.police, 11.5), y, size: 11.5, font: this.police, color: COULEUR.cyan });
+          y -= 17;
+        });
+        y -= 43;
       }
 
       const acc = this._assainir(accroche || 'Propulsé par le Conseiller NEXUS', true);

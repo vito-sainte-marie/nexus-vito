@@ -69,10 +69,14 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   })();
 
   // 2. Couverture et sommaire.
-  assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && /décembre 2026 partiel/.test(tout));
+  assert.ok(/RAPPORT DE DIRECTION/.test(tout) && /Station Fictive/.test(tout) && /Données au 11\/12\/2026/.test(tout) && !/2026 partiel/.test(tout));
+  const pc = pages[0].textes.map(t => t.t);
+  assert.ok(pc.some(t => /^Données au 11\/12\/2026$/.test(t)), 'couverture : ligne « Données au » seule');
+  assert.ok(pc.some(t => /^Mois complets publiés : .*2026$/.test(t) || /^Dernier mois complet : .* 2026$/.test(t)), 'couverture : mois complets');
+  assert.ok(pc.some(t => /Mois complets publiés : août, septembre 2026 · Mois partiels : juillet 2026, décembre 2026$/.test(t)), 'couverture : mois partiel nommé');
   const som = pages.find(p => corps(p).some(t => t.t === 'Sommaire')).textes.map(t => t.t);
   ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
-  ok('couverture (station, données au 11/12/2026, décembre partiel) et sommaire à six sections');
+  ok('couverture (station, données au 11/12/2026, mois complets et mois partiel sur deux lignes) et sommaire à six sections');
 
   // 3. Valeurs : chaque chiffre affiché est celui du résultat publié, mise en forme seulement.
   ['98 700 €', '101 300 €', '41 500 €', '24,8 %', '26,4 %', '5 200', '5 400'].forEach(v => assert.ok(tout.includes(nb(v)), 'valeur absente : ' + v));
