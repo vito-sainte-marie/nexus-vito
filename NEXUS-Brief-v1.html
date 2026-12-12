@@ -1737,7 +1737,7 @@
     // sécurité). Pour un lecteur de direction : « vous passeriez environ 1,2 jour sous la réserve de sécurité » (valeur absolue, accord selon le nombre).
     s = s.replace(/marge estimée si vous attendez\s*:\s*[-−–]?\s*(\d+(?:[.,]\d+)?)\s*j(?:ours?)?/gi, (m, v) => {
       const x = parseFloat(String(v).replace(',', '.'));
-      return 'vous passeriez environ ' + String(v).replace('.', ',') + (x >= 2 ? ' jours' : ' jour') + ' sous la réserve de sécurité';
+      return 'environ ' + String(v).replace('.', ',') + (x >= 2 ? ' jours' : ' jour') + ' sous la réserve sinon';
     });
     s = s.replace(/NexusRisques/g, 'le contrôle des risques').replace(/moteurs actifs/gi, 'sources actives');
     s = s.replace(/(\d)\.(\d)/g, '$1,$2');
@@ -1754,7 +1754,8 @@
     const POURCENT_SIGNE = /[+\-−–]\s?\d+(?:[.,]\d+)?\s?%|\d+(?:[.,]\d+)?\s?%\s*(?:de\s+)?(?:hausse|baisse|en plus|en moins)/i;
     const morceaux = String(texte).split(/(?<=[.;!?])\s+/);
     const gardes = morceaux.filter(m => !(POURCENT_SIGNE.test(m) || (/\d\s?%/.test(m) && MOT_EVOLUTION.test(m))));
-    return gardes.join(' ').trim();
+    // Un séparateur qui ne précède plus rien (« objectif à définir ; ») est retiré, quelle que soit la phrase.
+    return gardes.join(' ').trim().replace(/\s*[;,:]\s*$/, '');
   }
   function dessinerSyntheseBrief(c, options) {
     const rapport = !!(options && options.rapport);
