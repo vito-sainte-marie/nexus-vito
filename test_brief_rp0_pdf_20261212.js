@@ -51,7 +51,7 @@ async function produire(brief) {
   const journal = { pages: [] }; const g = contexteMoteur(journal);
   g.BRIEF = brief; g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {}; g.NexusPdfMoteur = g.NexusPdfMoteur;
   vm.createContext(g);
-  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('construireRapportPdf', true), 'this.construire = construireRapportPdf; this.dateRecente = dateDonneesRecente;'].join('\n'), g);
+  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('dessinerSyntheseBrief'), extraire('construireRapportPdf', true), 'this.construire = construireRapportPdf; this.dateRecente = dateDonneesRecente;'].join('\n'), g);
   const r = await g.construire(); return { journal, r, g };
 }
 const corps = p => p.textes.filter(t => !t.pied);

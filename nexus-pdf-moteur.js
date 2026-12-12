@@ -159,7 +159,8 @@
    * mise en page de le faire.
    */
   function decouperEnLignes(texte, police, taille, largeurMax) {
-    const mots = String(texte == null ? '' : texte).split(/\s+/).filter(Boolean);
+    // Seuls l'espace, la tabulation et le saut de ligne coupent : l'espace insécable (U+00A0) lie un montant à son unité (RP-1a).
+    const mots = String(texte == null ? '' : texte).split(/[ \t\r\n]+/).filter(Boolean);
     const lignes = [];
     let ligneActuelle = '';
     mots.forEach(mot => {
@@ -177,7 +178,7 @@
 
   /** Coupe, caractère par caractère, un mot plus large que la colonne (sinon il déborderait). */
   function couperMotsLongs(texte, police, taille, largeurMax) {
-    return String(texte).split(/(\s+)/).map(mot => {
+    return String(texte).split(/([ \t\r\n]+)/).map(mot => {
       if (!mot.trim() || police.widthOfTextAtSize(mot, taille) <= largeurMax) return mot;
       let sortie = '', morceau = '';
       for (const c of mot) {
@@ -237,6 +238,7 @@
       this.numeroPage += 1;
       this.y = this.pageHauteur - this.marge;
       if (this.entete && !(options && options.sansBandeau)) this._dessinerBandeauEntete();
+      this._yDebutPage = this.y;
     }
 
     _dessinerBandeauEntete() {
@@ -336,15 +338,17 @@
           this.page.drawText(l, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: couleurValeur });
           this.y -= 12.5;
         });
-        this.y -= 2;
+        // Le trait passe SOUS la ligne de base du dernier texte, avec un espace : jamais à mi-hauteur (il barrerait le texte).
+        this.y -= 4;
         this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
         this.y -= 10;
         return;
       }
-      this.assurerEspace(18);
+      this.assurerEspace(26);
       this.page.drawText(texteLabel, { x: MARGE, y: this.y - taille, size: taille, font: this.police, color: COULEUR.texteDim });
       this.page.drawText(texteValeur, { x: A4.largeur - MARGE - largeurValeur, y: this.y - taille, size: taille, font: this.policeGrasse, color: couleurValeur });
-      this.y -= 8;
+      // Ligne de base du texte = y - taille ; le trait est tracé 5 pt plus bas (sous les jambages), jamais à mi-hauteur.
+      this.y -= taille + 5;
       this.page.drawLine({ start: { x: MARGE, y: this.y }, end: { x: A4.largeur - MARGE, y: this.y }, thickness: 0.5, color: COULEUR.ligne });
       this.y -= 10;
     }
@@ -374,19 +378,25 @@
      * limite acceptée pour des tableaux courts, typiques des rapports
      * NEXUS ; à revoir si un module a besoin de tableaux longs).
      */
-    tableau(colonnes, lignes) {
-      const interligne = 15.5, tailleEnTete = 8.5, taille = 9;
+    tableau(colonnes, lignes, { repeterEntete = true, taille = 9 } = {}) {
+      // `taille` : corps du tableau (9 par défaut) ; un tableau de six mois en portrait demande 8 pour que « non mesuré » tienne sur une ligne.
+      const interligne = 15.5, tailleEnTete = Math.min(8.5, taille);
+      // En-tête du tableau : dessiné en tête, puis REDESSINÉ en haut de chaque page suivante (RP-1a) : un tableau qui change de
+      // page ne laisse jamais des chiffres sans leur colonne. repeterEntete = false rétablit l'ancien comportement.
+      const dessinerEntete = () => {
+        let x = MARGE;
+        this.page.drawRectangle({ x: MARGE, y: this.y - interligne, width: LARGEUR_UTILE, height: interligne, color: COULEUR.fondEntete });
+        colonnes.forEach(col => {
+          const largeurCol = col.largeur * LARGEUR_UTILE;
+          const texte = this._assainir(col.label, true);
+          const decal = col.align === 'droite' ? Math.max(6, largeurCol - this.policeGrasse.widthOfTextAtSize(texte, tailleEnTete) - 6) : 6;
+          this.page.drawText(texte, { x: x + decal, y: this.y - interligne + 4.5, size: tailleEnTete, font: this.policeGrasse, color: COULEUR.texte });
+          x += largeurCol;
+        });
+        this.y -= interligne;
+      };
       this.assurerEspace(interligne * 2);
-      let x = MARGE;
-      this.page.drawRectangle({ x: MARGE, y: this.y - interligne, width: LARGEUR_UTILE, height: interligne, color: COULEUR.fondEntete });
-      colonnes.forEach(col => {
-        const largeurCol = col.largeur * LARGEUR_UTILE;
-        const texte = this._assainir(col.label, true);
-        const decal = col.align === 'droite' ? Math.max(6, largeurCol - this.policeGrasse.widthOfTextAtSize(texte, tailleEnTete) - 6) : 6;
-        this.page.drawText(texte, { x: x + decal, y: this.y - interligne + 4.5, size: tailleEnTete, font: this.policeGrasse, color: COULEUR.texte });
-        x += largeurCol;
-      });
-      this.y -= interligne;
+      dessinerEntete();
       // Une cellule trop longue passe à la ligne DANS sa colonne (jamais de
       // décalage négatif, jamais de texte qui recouvre la colonne voisine ni
       // qui sort de la page). Une ligne qui tient garde la hauteur d'origine.
@@ -399,7 +409,10 @@
         });
         const nbLignes = Math.max(...cellules.map(c => c.length));
         const hauteur = interligne + (nbLignes - 1) * interligneCellule;
-        this.assurerEspace(hauteur);
+        if (this.espaceDisponible() < hauteur) {
+          this._nouvellePage();
+          if (repeterEntete) dessinerEntete();
+        }
         if (i % 2 === 1) this.page.drawRectangle({ x: MARGE, y: this.y - hauteur, width: LARGEUR_UTILE, height: hauteur, color: COULEUR.fondAlterne });
         let xx = MARGE;
         colonnes.forEach((col, k) => {
@@ -413,6 +426,58 @@
         this.y -= hauteur;
       });
       this.y -= 8;
+    }
+
+    /**
+     * Sections numérotées et sommaire (RP-1a). `sectionNumerotee` ouvre la section en haut d'une nouvelle page (sauf si la page
+     * courante est encore vide), écrit « n. Titre » et enregistre une ancre ; `reserverSommaire` garde une page pour le sommaire,
+     * qui ne se remplit qu'à la fin (`remplirSommaire`), quand les numéros de page sont connus. Aucun contenu métier ici.
+     */
+    sectionNumerotee(texte, { nouvellePage = true, taille = 17, numerote = true } = {}) {
+      this._ancres = this._ancres || [];
+      const numero = numerote ? this._ancres.filter(a => a.numero).length + 1 : null;
+      const pageVide = this.y >= this._yDebutPage - 0.5;
+      if (nouvellePage && !pageVide) this._nouvellePage();
+      const libelle = (numero ? numero + '. ' : '') + this._assainir(texte, true);
+      this._ancres.push({ titre: libelle, page: this.numeroPage, niveau: 1, numero });
+      this.titre(libelle, { taille });
+      return numero;
+    }
+
+    ancre(texte, niveau = 2) {
+      this._ancres = this._ancres || [];
+      this._ancres.push({ titre: this._assainir(texte, false), page: this.numeroPage, niveau });
+    }
+
+    reserverSommaire() {
+      this._pageSommaire = this.page;
+      this._yDebutSommaire = this.y - 16;
+      this._nouvellePage();
+    }
+
+    remplirSommaire({ titre = 'Sommaire', note } = {}) {
+      const page = this._pageSommaire;
+      if (!page) return false;
+      const droite = this.pageLargeur - this.marge;
+      let y = this._yDebutSommaire - 0;
+      page.drawText(this._assainir(titre, true), { x: this.marge, y, size: 19, font: this.policeGrasse, color: COULEUR.texte });
+      y -= 34;
+      (this._ancres || []).forEach(a => {
+        const retrait = a.niveau > 1 ? 14 : 0, taille = a.niveau > 1 ? 9 : 11, police = a.niveau > 1 ? this.police : this.policeGrasse;
+        const num = 'p. ' + a.page;
+        const largeurNum = this.police.widthOfTextAtSize(num, taille);
+        const texte = tronquerCaracteres(a.titre, 80);
+        page.drawText(texte, { x: this.marge + retrait, y, size: taille, font: police, color: COULEUR.texte });
+        page.drawText(num, { x: droite - largeurNum, y, size: taille, font: this.police, color: COULEUR.texteDim });
+        page.drawLine({ start: { x: this.marge + retrait, y: y - 4 }, end: { x: droite, y: y - 4 }, thickness: 0.3, color: COULEUR.ligne });
+        y -= a.niveau > 1 ? 17 : 24;
+      });
+      if (note) {
+        decouperEnLignes(this._assainir(note, false), this.police, 8.5, droite - this.marge).forEach(l => {
+          y -= 12; page.drawText(l, { x: this.marge, y, size: 8.5, font: this.police, color: COULEUR.texteDim });
+        });
+      }
+      return true;
     }
 
     /**

@@ -1710,7 +1710,9 @@
 
   // Titre puis détail d'un encadré : le détail n'est pas répété quand il dit la même chose que le titre (RP-0).
   function lignesSansRepetition(titre, detail) {
-    const norm = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().toLowerCase();
+    // Compare sans le préfixe d'action (« Vérifiez : », « Faites : »…), sans la ponctuation ni les espaces de fin, sans la casse.
+    const PREFIXE = /^\s*(?:v[ée]rifiez|faites|contr[ôo]lez|confirmez|commandez|relancez|traitez|appelez|regardez|corrigez|surveillez|d[ée]cidez|planifiez|lancez|ouvrez|saisissez|qualifiez)\s*:\s*/i;
+    const norm = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().replace(PREFIXE, '').replace(/[\s.,;:!?…]+$/u, '').toLowerCase();
     const lignes = [{ texte: titre, gras: true }];
     if (norm(detail) && norm(detail) !== norm(titre)) lignes.push({ texte: detail });
     return lignes;
@@ -1724,29 +1726,11 @@
   // le PDF respire un peu plus qu'avant, il ne devient pas le Rapport de
   // Direction (celui-ci vit dans NEXUS-Rapport-v1.html, 8-20 pages, voir
   // nexus-rapport-direction-moteur.js).
-  async function construireRapportPdf() {
-    await nexusChargerPdf(); // B0-perf-6 : pdf-lib et le moteur PDF ne se chargent qu'à la demande.
+  // Synthèse de direction du Brief, dessinée dans un constructeur déjà ouvert : le PDF de synthèse seule (repli) et le rapport de
+  // direction complet (RP-1a) la partagent. Aucun calcul ici, seulement la lecture de BRIEF.
+  function dessinerSyntheseBrief(c) {
     const brief = BRIEF;
     const { COULEUR } = NexusPdfMoteur;
-    // Une seule date de référence, celle de l'écran (« Données au jj/mm ») : la période de comparaison des produits n'est plus
-    // présentée comme la période du rapport (RP-0).
-    const dRecente = dateDonneesRecente(brief);
-    const dRecenteFr = dRecente ? `${dRecente.slice(8, 10)}/${dRecente.slice(5, 7)}/${dRecente.slice(0, 4)}` : null;
-    const libelleRapport = dRecenteFr ? `données au ${dRecenteFr}` : 'date des données non disponible';
-    const c = await NexusPdfMoteur.creerRapport({
-      titre: `NEXUS Brief — ${libelleRapport}`,
-      sujet: 'Brief NEXUS — synthèse dirigeant',
-      entete: { app: 'NEXUS · BRIEF', sousTitre: STATION_CONFIG.station_nom },
-    });
-
-    c.pageDeGarde({
-      titre: 'NEXUS BRIEF',
-      nomEntreprise: STATION_CONFIG.station_nom,
-      periodeBornes: `Synthèse dirigeant, ${libelleRapport}`,
-      mentionBas: `Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
-    });
-    c._nouvellePage();
-
     if (brief.periodeAffichage) c.paragraphe(`${brief.periodeLabel} (période de comparaison des produits). Les autres lectures portent sur la date des données ci-dessus.`, { taille: 8.5, couleur: COULEUR.texteDim });
     const confianceCourte = (brief.impact.confianceGlobale || '').split(' ')[0] || '—';
     // Lot A : plus d'Indice Boussole sur 100 ; les trois lectures séparées.
@@ -1792,6 +1776,33 @@
     c.espace(6);
     c.paragraphe('NEXUS Brief · synthèse générée automatiquement — vérité avant certitude, jamais une prédiction.', { taille: 7.5, couleur: COULEUR.texteDim });
 
+  }
+
+  async function construireRapportPdf() {
+    await nexusChargerPdf(); // B0-perf-6 : pdf-lib et le moteur PDF ne se chargent qu'à la demande.
+    const brief = BRIEF;
+    const { COULEUR } = NexusPdfMoteur;
+    // Une seule date de référence, celle de l'écran (« Données au jj/mm ») : la période de comparaison des produits n'est plus
+    // présentée comme la période du rapport (RP-0).
+    const dRecente = dateDonneesRecente(brief);
+    const dRecenteFr = dRecente ? `${dRecente.slice(8, 10)}/${dRecente.slice(5, 7)}/${dRecente.slice(0, 4)}` : null;
+    const libelleRapport = dRecenteFr ? `données au ${dRecenteFr}` : 'date des données non disponible';
+    const c = await NexusPdfMoteur.creerRapport({
+      titre: `NEXUS Brief — ${libelleRapport}`,
+      sujet: 'Brief NEXUS — synthèse dirigeant',
+      entete: { app: 'NEXUS · BRIEF', sousTitre: STATION_CONFIG.station_nom },
+    });
+
+    c.pageDeGarde({
+      titre: 'NEXUS BRIEF',
+      nomEntreprise: STATION_CONFIG.station_nom,
+      periodeBornes: `Synthèse dirigeant, ${libelleRapport}`,
+      mentionBas: `Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+    });
+    c._nouvellePage();
+
+    dessinerSyntheseBrief(c);
+
     c.piedDePageToutesPages('NEXUS OS · Brief NEXUS');
     const bytes = await NexusPdfMoteur.finaliser(c);
     const nomFichier = `NEXUS-Brief-${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -1802,6 +1813,54 @@
     };
   }
 
+  // ------------------------------------------------------------
+  // Rapport de direction complet (RP-1a, #409) : couverture, sommaire, synthèse de direction (celle du Brief), évolution globale,
+  // TVA, carburant, catégories, annexes. Chaque chiffre est un résultat officiel lu par NexusRapportMensuel ; la mise en page
+  // (NexusRapportDirectionPdf) ne calcule rien. Les deux modules ne se chargent qu'à la demande, après le moteur PDF.
+  // ------------------------------------------------------------
+  const DEBUT_RAPPORT_DIRECTION = '2026-07'; // décision du 01/12 : une colonne par mois civil depuis juillet 2026
+  function chargerScriptRapport(src) {
+    return new Promise((ok, ko) => {
+      const el = document.createElement('script');
+      el.src = NexusBuild.versionner(src); el.onload = () => ok(); el.onerror = () => { el.remove(); ko(new Error('Chargement impossible : ' + src)); };
+      document.head.appendChild(el);
+    });
+  }
+  async function chargerModulesRapportDirection() {
+    if (!window.NexusRapportMensuel) await chargerScriptRapport('nexus-rapport-mensuel.js');
+    if (!window.NexusRapportDirectionPdf) await chargerScriptRapport('nexus-rapport-direction-pdf.js');
+  }
+  async function construireRapportDirectionPdf() {
+    await nexusChargerPdf();
+    await chargerModulesRapportDirection();
+    const jour = new Date().toLocaleDateString('en-CA', { timeZone: FUSEAU_STATION || 'UTC' });
+    const veille = new Date(Date.parse(jour + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    const listeMois = NexusRapportMensuel.moisDe(DEBUT_RAPPORT_DIRECTION, jour.slice(0, 7));
+    const [mensuel, carburant, fdj] = await Promise.all([
+      NexusRapportMensuel.charger(nexusClient, { debut: DEBUT_RAPPORT_DIRECTION, fin: jour.slice(0, 7) }),
+      NexusRapportMensuel.chargerCarburant(nexusClient, SITE_ACTUEL, listeMois, { veille }),
+      NexusRapportMensuel.chargerFdj(nexusClient, SITE_ACTUEL, listeMois, { moisCourant: jour.slice(0, 7) }),
+    ]);
+    const dRecente = dateDonneesRecente(BRIEF);
+    const dRecenteFr = dRecente ? `${dRecente.slice(8, 10)}/${dRecente.slice(5, 7)}/${dRecente.slice(0, 4)}` : null;
+    const c = await NexusPdfMoteur.creerRapport({
+      titre: `NEXUS Rapport de direction, ${dRecenteFr ? 'données au ' + dRecenteFr : 'date des données non disponible'}`,
+      sujet: 'Rapport de direction NEXUS',
+      entete: { app: 'NEXUS · RAPPORT DE DIRECTION', sousTitre: STATION_CONFIG.station_nom },
+    });
+    NexusRapportDirectionPdf.dessiner(c, {
+      M: NexusRapportMensuel, nomStation: STATION_CONFIG.station_nom, mensuel, carburant, fdj, dateDonnees: dRecenteFr,
+      genereLe: `${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+      synthese: dessinerSyntheseBrief,
+    });
+    const bytes = await NexusPdfMoteur.finaliser(c);
+    return {
+      bytes, nomFichier: `NEXUS-Rapport-direction-${new Date().toISOString().slice(0, 10)}.pdf`,
+      titre: `NEXUS Rapport de direction${dRecenteFr ? ', données au ' + dRecenteFr : ''}`,
+      texte: `Rapport de direction NEXUS, ${STATION_CONFIG.station_nom}`,
+    };
+  }
+
   async function lancerGenerationRapport() {
     const zoneActions = document.getElementById('zoneActionsRapport');
     zoneActions.innerHTML = `
@@ -1809,8 +1868,17 @@
       <div class="statut-rapport">Cela peut prendre quelques secondes.</div>
     `;
     try {
-      dernierRapportPdf = await construireRapportPdf();
-      afficherActionsRapportPret();
+      try {
+        dernierRapportPdf = await construireRapportDirectionPdf();
+        afficherActionsRapportPret();
+      } catch (eComplet) {
+        // Le rapport complet n'a pas pu être construit : on le dit, et on livre la synthèse seule (aucun chiffre de remplacement).
+        console.error('NEXUS Brief — rapport de direction complet :', eComplet);
+        dernierRapportPdf = await construireRapportPdf();
+        afficherActionsRapportPret();
+        const s = zoneActions.querySelector('.statut-rapport');
+        if (s) s.textContent = 'Rapport complet indisponible : synthèse seule prête.';
+      }
     } catch (e) {
       console.error('NEXUS Brief — génération du rapport PDF :', e);
       zoneActions.innerHTML = `
