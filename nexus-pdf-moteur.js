@@ -237,6 +237,7 @@
       this.numeroPage += 1;
       this.y = this.pageHauteur - this.marge;
       if (this.entete && !(options && options.sansBandeau)) this._dessinerBandeauEntete();
+      this._yDebutPage = this.y;
     }
 
     _dessinerBandeauEntete() {
@@ -374,19 +375,24 @@
      * limite acceptée pour des tableaux courts, typiques des rapports
      * NEXUS ; à revoir si un module a besoin de tableaux longs).
      */
-    tableau(colonnes, lignes) {
+    tableau(colonnes, lignes, { repeterEntete = true } = {}) {
       const interligne = 15.5, tailleEnTete = 8.5, taille = 9;
+      // En-tête du tableau : dessiné en tête, puis REDESSINÉ en haut de chaque page suivante (RP-1a) : un tableau qui change de
+      // page ne laisse jamais des chiffres sans leur colonne. repeterEntete = false rétablit l'ancien comportement.
+      const dessinerEntete = () => {
+        let x = MARGE;
+        this.page.drawRectangle({ x: MARGE, y: this.y - interligne, width: LARGEUR_UTILE, height: interligne, color: COULEUR.fondEntete });
+        colonnes.forEach(col => {
+          const largeurCol = col.largeur * LARGEUR_UTILE;
+          const texte = this._assainir(col.label, true);
+          const decal = col.align === 'droite' ? Math.max(6, largeurCol - this.policeGrasse.widthOfTextAtSize(texte, tailleEnTete) - 6) : 6;
+          this.page.drawText(texte, { x: x + decal, y: this.y - interligne + 4.5, size: tailleEnTete, font: this.policeGrasse, color: COULEUR.texte });
+          x += largeurCol;
+        });
+        this.y -= interligne;
+      };
       this.assurerEspace(interligne * 2);
-      let x = MARGE;
-      this.page.drawRectangle({ x: MARGE, y: this.y - interligne, width: LARGEUR_UTILE, height: interligne, color: COULEUR.fondEntete });
-      colonnes.forEach(col => {
-        const largeurCol = col.largeur * LARGEUR_UTILE;
-        const texte = this._assainir(col.label, true);
-        const decal = col.align === 'droite' ? Math.max(6, largeurCol - this.policeGrasse.widthOfTextAtSize(texte, tailleEnTete) - 6) : 6;
-        this.page.drawText(texte, { x: x + decal, y: this.y - interligne + 4.5, size: tailleEnTete, font: this.policeGrasse, color: COULEUR.texte });
-        x += largeurCol;
-      });
-      this.y -= interligne;
+      dessinerEntete();
       // Une cellule trop longue passe à la ligne DANS sa colonne (jamais de
       // décalage négatif, jamais de texte qui recouvre la colonne voisine ni
       // qui sort de la page). Une ligne qui tient garde la hauteur d'origine.
@@ -399,7 +405,10 @@
         });
         const nbLignes = Math.max(...cellules.map(c => c.length));
         const hauteur = interligne + (nbLignes - 1) * interligneCellule;
-        this.assurerEspace(hauteur);
+        if (this.espaceDisponible() < hauteur) {
+          this._nouvellePage();
+          if (repeterEntete) dessinerEntete();
+        }
         if (i % 2 === 1) this.page.drawRectangle({ x: MARGE, y: this.y - hauteur, width: LARGEUR_UTILE, height: hauteur, color: COULEUR.fondAlterne });
         let xx = MARGE;
         colonnes.forEach((col, k) => {
@@ -413,6 +422,58 @@
         this.y -= hauteur;
       });
       this.y -= 8;
+    }
+
+    /**
+     * Sections numérotées et sommaire (RP-1a). `sectionNumerotee` ouvre la section en haut d'une nouvelle page (sauf si la page
+     * courante est encore vide), écrit « n. Titre » et enregistre une ancre ; `reserverSommaire` garde une page pour le sommaire,
+     * qui ne se remplit qu'à la fin (`remplirSommaire`), quand les numéros de page sont connus. Aucun contenu métier ici.
+     */
+    sectionNumerotee(texte, { nouvellePage = true, taille = 17 } = {}) {
+      this._ancres = this._ancres || [];
+      const numero = this._ancres.filter(a => a.niveau === 1).length + 1;
+      const pageVide = this.y >= this._yDebutPage - 0.5;
+      if (nouvellePage && !pageVide) this._nouvellePage();
+      const libelle = numero + '. ' + this._assainir(texte, true);
+      this._ancres.push({ titre: libelle, page: this.numeroPage, niveau: 1 });
+      this.titre(libelle, { taille });
+      return numero;
+    }
+
+    ancre(texte, niveau = 2) {
+      this._ancres = this._ancres || [];
+      this._ancres.push({ titre: this._assainir(texte, false), page: this.numeroPage, niveau });
+    }
+
+    reserverSommaire() {
+      this._pageSommaire = this.page;
+      this._yDebutSommaire = this.y - 16;
+      this._nouvellePage();
+    }
+
+    remplirSommaire({ titre = 'Sommaire', note } = {}) {
+      const page = this._pageSommaire;
+      if (!page) return false;
+      const droite = this.pageLargeur - this.marge;
+      let y = this._yDebutSommaire - 0;
+      page.drawText(this._assainir(titre, true), { x: this.marge, y, size: 19, font: this.policeGrasse, color: COULEUR.texte });
+      y -= 34;
+      (this._ancres || []).forEach(a => {
+        const retrait = a.niveau > 1 ? 14 : 0, taille = a.niveau > 1 ? 9 : 11, police = a.niveau > 1 ? this.police : this.policeGrasse;
+        const num = 'p. ' + a.page;
+        const largeurNum = this.police.widthOfTextAtSize(num, taille);
+        const texte = tronquerCaracteres(a.titre, 80);
+        page.drawText(texte, { x: this.marge + retrait, y, size: taille, font: police, color: COULEUR.texte });
+        page.drawText(num, { x: droite - largeurNum, y, size: taille, font: this.police, color: COULEUR.texteDim });
+        page.drawLine({ start: { x: this.marge + retrait, y: y - 4 }, end: { x: droite, y: y - 4 }, thickness: 0.3, color: COULEUR.ligne });
+        y -= a.niveau > 1 ? 17 : 24;
+      });
+      if (note) {
+        decouperEnLignes(this._assainir(note, false), this.police, 8.5, droite - this.marge).forEach(l => {
+          y -= 12; page.drawText(l, { x: this.marge, y, size: 8.5, font: this.police, color: COULEUR.texteDim });
+        });
+      }
+      return true;
     }
 
     /**
