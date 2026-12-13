@@ -94,7 +94,8 @@ t('R2-c : une seule date par secteur ; Marge = fin des données lues si la couve
 t('R2-c : « Données au » = date du chiffre affiché ; Carburants périmé : carte = dernier litrage, badge = date du contrôle, Fiabilité nomme les deux', () => {
   const page = disque('NEXUS-Brief-v1.html'), i = page.indexOf('function carteZ2'), rz = page.slice(i, page.indexOf('function renderZ2') + 1500);
   assert.ok(/const date = jj\(lec && lec\.donnees && \(lec\.donnees\.dateVentes \|\| lec\.donnees\.date\)\);/.test(rz), 'la carte lit une autre date que celle du chiffre');
-  assert.ok(/\.map\(x => x\.lecture && x\.lecture\.donnees && \(x\.lecture\.donnees\.dateVentes \|\| x\.lecture\.donnees\.date\)\)/.test(page) && /dates\[dates\.length - 1\]/.test(page), 'en-tête : maximum des dates des résultats');
+  const modDate = disque('nexus-date-donnees.js'); // PULSE-02 : la règle de l'en-tête vit dans le module partagé, Brief y délègue
+  assert.ok(/\.map\(x => x\.lecture && x\.lecture\.donnees && \(x\.lecture\.donnees\.dateVentes \|\| x\.lecture\.donnees\.date\)\)/.test(modDate) && /dates\[dates\.length - 1\]/.test(modDate) && /NexusDateDonnees\.recente\(/.test(page), 'en-tête : maximum des dates des résultats');
   const d = base(); d.carburants.fraicheur = { mode: 'perime', dateReference: '2026-11-25' };
   const s = construire(d), c = par(s, 'carburants');
   assert.strictEqual(c.lecture.donnees.dateVentes, '2026-12-03', 'carte : dernier litrage'); assert.strictEqual(c.lecture.donnees.date, '2026-11-25', 'contrôle inchangé');

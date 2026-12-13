@@ -14,6 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="NEXUS">
 <meta name="theme-color" content="#0B0F14">
 <script src="nexus-theme.js"></script>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <script defer src="nexus-banniere-station.js"></script>
 <title>NEXUS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -836,6 +838,21 @@
     body.accueil-piste.nexus-desktop #accueilPisteHote > .ap-col-g{grid-column:1;}
     body.accueil-piste.nexus-desktop #accueilPisteHote > .ap-col-d{grid-column:2;}
   }
+  /* PULSE-02 : le bandeau réutilise nexus-entete.css (classes de Brief). Ici : uniquement la disposition des informations techniques. */
+  .pulse-bandeau{margin:12px 12px 0;}
+  .pulse-tech{margin-top:12px; font-size:12px; color:var(--text-dim);}
+  .pulse-tech summary{cursor:pointer; min-height:44px; display:flex; align-items:center; list-style:none;}
+  .pulse-tech summary::-webkit-details-marker{display:none;}
+  .pulse-tech summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-tech ul{margin:0; padding:0 0 4px 16px;}
+  .pulse-profil-liens{margin:6px 0 0 16px; display:flex; flex-wrap:wrap; gap:4px 14px;}
+  .pulse-profil-liens button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
+  .pulse-profil-liens button:hover{opacity:.8; text-decoration:underline;}
+  .pulse-profil-liens button:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-profil-liens button:active{transform:scale(.98);}
+  .pulse-sq{display:inline-block; width:7em; height:1em; border-radius:6px; background:var(--hairline); opacity:.6; animation:pulse-sq 1.4s ease-in-out infinite;}
+  @keyframes pulse-sq{50%{opacity:.25;}}
+  @media (prefers-reduced-motion:reduce){.pulse-sq{animation:none;}}
 </style>
 </head>
 <body class="accueil-attente">
@@ -868,6 +885,26 @@
     <div class="subtitle" id="sessionInfo" style="margin-top:6px;"></div>
   </div>
   <nav class="menu-accueil-panneau" id="menuAccueilPanneau" aria-label="Menu de l'Accueil"></nav>
+  <div style="display:none;" data-role="manager">
+    <!-- PULSE-02 : bandeau de la page, mêmes classes que Brief (nexus-entete.css, variante standard). Aucune classe de titre ajoutée. -->
+    <header class="nx-entete nx-entete--grand pulse-bandeau" id="pulseBandeau" aria-label="Pulse">
+      <div class="nx-corps">
+        <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · Piloter</p>
+        <h1 class="nx-titre nx-in" style="--nx-d:100ms">Pulse</h1>
+        <p class="nx-signature nx-in" style="--nx-d:150ms" id="pulseSignature"></p>
+        <div class="nx-champs">
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Station</span><span class="nx-val" id="pulseStation"><span class="pulse-sq" aria-hidden="true"></span></span></span>
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Aujourd'hui</span><span class="nx-val" id="pulseDate"><span class="pulse-sq" aria-hidden="true"></span></span></span>
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
+        </div>
+        <details class="pulse-tech" id="pulseTech">
+          <summary>Profil et informations techniques</summary>
+          <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+        </details>
+      </div>
+    </header>
+  </div>
   <div id="banniereConsultation"></div>
   <!-- Prise de poste — rempli par renderPrisePoste(). Vide tant que la
        session n'est pas chargée : jamais un écran bloquant, jamais une
@@ -1613,17 +1650,18 @@
     </nav>
   </div>
 
-  <footer>NEXUS · Vito Sainte-Marie Usine</footer>
+  <footer>NEXUS · <span id="pieStation">Ma station</span></footer>
 </div>
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-station.js?v=20260904-0104"></script>
+<script defer src="nexus-date-donnees.js?v=20261213p2"></script>
 <script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
-<script defer src="nexus-icones.js?v=20261204le"></script>
-<script defer src="nexus-desktop.js?v=20261204le"></script>
+<script defer src="nexus-icones.js?v=20261213p2"></script>
+<script defer src="nexus-desktop.js?v=20261213p2"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -2105,10 +2143,46 @@
   // reconnexion), n'existe pas pour un employé (pas de recalcul équivalent
   // côté employé, voir l'appel dans initPosteManager ci-dessous).
   function afficherHeureRecalcul() {
-    const el = document.getElementById('headerLive');
-    if (!el) return;
-    const maintenant = new Date();
-    el.textContent = `Décisions recalculées à ${maintenant.toTimeString().slice(0, 8)}`;
+    // PULSE-02 (décision A14) : l'heure de recalcul n'est plus un texte permanent de l'en-tête ; elle vit dans les informations techniques du bandeau.
+    PULSE_TECH.recalcul = new Date().toTimeString().slice(0, 8);
+    majBandeauTechnique();
+  }
+  // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
+  const PULSE_TECH = { recalcul: null, dates: [] };
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; });
+  function majBandeauTechnique() {
+    const ul = document.getElementById('pulseTechListe');
+    if (!ul) return;
+    const li = [];
+    if (PULSE_TECH.recalcul) li.push('Dernier chargement de la page : ' + PULSE_TECH.recalcul + ' (heure de l\'appareil).');
+    PULSE_TECH.dates.forEach(d => li.push(d.nom + ' : données au ' + (NexusDateDonnees.formater(d.date) || 'date inconnue') + '.'));
+    if (!PULSE_TECH.dates.length) li.push('Aucune date de données lue pour le moment.');
+    ul.innerHTML = li.map(t => '<li>' + String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join('');
+  }
+  // Nom du commerce courant : bandeau et pied de page (le pied de page portait un nom de station écrit en dur).
+  function nomStationPulse(nom) {
+    const a = document.getElementById('pulseStation'); if (a) a.textContent = nom;
+    const b = document.getElementById('pieStation'); if (b) b.textContent = nom;
+  }
+  function majBandeauPulse(employee, lectures) {
+    const sig = document.getElementById('pulseSignature');
+    if (sig && employee && employee.nom) sig.textContent = 'Bonjour ' + employee.nom + '.';
+    const d = document.getElementById('pulseDate');
+    if (d && FUSEAU_STATION) {
+      try { d.textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: FUSEAU_STATION }); } catch (e) { d.textContent = '—'; }
+    }
+    // Date des dernières données : la règle de Brief (module partagé), alimentée par les seules lectures de cet écran.
+    const axes = [], noms = [];
+    (lectures || []).forEach(l => { if (l && l.date) { axes.push({ confiance: 'RÉEL', lecture: { donnees: { date: l.date } } }); noms.push({ nom: l.nom, date: l.date }); } });
+    PULSE_TECH.dates = noms;
+    const recente = NexusDateDonnees.recente(axes);
+    const f = document.getElementById('pulseFraicheur');
+    if (f) {
+      // Le bandeau nomme les sources de la date affichée (ventes = Commerce) : jamais deux dates sous un même libellé.
+      const sources = noms.filter(x => String(x.date).slice(0, 10) === recente).map(x => x.nom === 'Commerce' ? 'ventes' : x.nom.toLowerCase());
+      f.textContent = recente ? 'Données au ' + NexusDateDonnees.formater(recente) + (sources.length ? ' (' + sources.join(', ') + ')' : '') : 'Fraîcheur inconnue';
+    }
+    majBandeauTechnique();
   }
 
   async function initPosteManager(employee) {
@@ -2167,6 +2241,10 @@
       [candidatsDisponibles, candidatMarge ? [candidatMarge] : [], candidatsAdvisor],
       { site: SITE_HOME, n: 3, jour: await nexusAujourdhuiStation(SITE_HOME) }
     );
+    majBandeauPulse(employee, [
+      { nom: 'Carburants', date: statutCarburants && statutCarburants.fraicheur && statutCarburants.fraicheur.dateReference },
+      { nom: 'Commerce', date: facteurs && facteurs.dateFinPaire },
+    ]);
     renderEntrepriseAujourdhui({
       facteurs, margePlusResultat,
       statutOperationsVal: constatTempo.statutOperations,
@@ -3877,6 +3955,7 @@
     // encouragement). On écrit dans #taglineTexte (span dédié),
     // jamais dans #taglineRole directement, sous peine d'effacer les
     // points animés (span.dots-anim) qui vit juste à côté dans le HTML.
+    if (estNiveauManager) { const t = document.getElementById('taglineRole'); if (t) t.style.display = 'none'; const hl = document.getElementById('headerLive'); if (hl) hl.style.display = 'none'; }
     document.getElementById('taglineTexte').textContent = estNiveauManager
       ? "Le Centre d'Intelligence NEXUS analyse votre commerce et hiérarchise vos priorités"
       : 'Le Coach NEXUS prépare votre journée et vous aide à donner le meilleur de vous-même';
@@ -3946,15 +4025,18 @@
       if (error) {
         console.error('Lecture identité du commerce :', error);
         if (titre) titre.textContent = siteId || 'Commerce non identifié';
+        nomStationPulse(siteId || 'Commerce non identifié');
         return;
       }
       if (!site || !site.nom_entreprise) {
         console.warn('Identité du commerce non configurée — en-tête neutre.');
         if (titre) titre.textContent = siteId || 'Commerce non identifié';
+        nomStationPulse(siteId || 'Commerce non identifié');
         return;
       }
       titre.textContent = site.nom_entreprise;
       titre.title = site.nom_entreprise;
+      nomStationPulse(site.nom_entreprise);
       if (site.logo_url) {
         const hote = document.getElementById('logoFrameHote');
         if (hote) {

@@ -15,7 +15,7 @@ function garde(nom, src, regle, litteral, remplacement) {
   });
 }
 const LOT3 = {
-  'mod-accueil': 'Accueil', 'mod-cockpit': 'Cockpit', 'mod-rapport': 'Rapport NEXUS', 'mod-scanner': 'Scanner NEXUS',
+  'mod-accueil': 'Pulse', 'mod-cockpit': 'Cockpit', 'mod-rapport': 'Rapport NEXUS', 'mod-scanner': 'Scanner NEXUS',
   'mod-radar': 'Radar du Manager', 'mod-tempo': 'Tempo', 'mod-campagnes': 'Campagnes', 'mod-scanner-stock': 'Scanner Stock',
   'mod-evaluations': 'Évaluations', 'mod-boite-reception': 'Boîte de réception', 'mod-imports': 'Imports', 'mod-rappels': 'Rappels',
 };
