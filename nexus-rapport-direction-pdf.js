@@ -124,6 +124,14 @@
     });
     return lignes.length ? 'Partiel, ' + lignes.join(' ; ') + '.' : '';
   }
+  // Bons clients en compte (piste) : la raison de chaque mois partiel, lue dans le résultat officiel (jours, quarts, mois en cours).
+  function noteBons(ligne, M) {
+    const lignes = [];
+    ((ligne && ligne.mois) || []).forEach(x => {
+      if (x && x.partiel && x.valeur !== null && x.raisonPartiel) lignes.push((M.libelleMois(x.mois) || x.mois) + ' : ' + x.raisonPartiel);
+    });
+    return lignes.length ? 'Bons clients en compte (piste), partiel : ' + lignes.join(' ; ') + '. Un mois n\'est complet que s\'il est terminé, couvert tous les jours et tous ses quarts validés.' : '';
+  }
   function derniers(mois) { return mois.slice(Math.max(0, mois.length - MOIS_AFFICHES)); }
 
   // d : { M (NexusRapportMensuel), nomStation, mensuel (construire), carburant (construireCarburant ou null), dateDonnees 'jj/mm/aaaa', genereLe }
@@ -159,6 +167,8 @@
     c.sousTitre('Boutique');
     const boutique = mensuel.boutique.concat(mensuel.sansSource.map(l => Object.assign({}, l, { mois: mois.map(m => ({ mois: m, valeur: null })) })));
     tableauMois(c, boutique, mois, M);
+    const nb = noteBons(boutique.find(l => l.id === 'achats_compte'), M);
+    if (nb) c.paragraphe(nb, { taille: 8, couleur: global.NexusPdfMoteur.COULEUR.texteDim });
     if (carb || d.fdj) {
       c.sousTitre('Carburant et FDJ');
       const lignesCF = [];

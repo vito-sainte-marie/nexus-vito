@@ -133,6 +133,24 @@ ok('RP-1d bons clients en compte (piste) : valeur publiée, couverture en quarts
   assert.strictEqual(l.mois[2].valeur, null); assert.ok(/aucun quart piste validé/.test(l.mois[2].raison));
   assert.strictEqual(l.mois[3].valeur, null); assert.ok(/bons non publiés/.test(l.mois[3].raison));
 });
+ok('RP-1d-bis bons : raison du partiel = jours couverts, sinon quarts validés, sinon mois en cours ; évolution seulement entre deux mois « mesure »', () => {
+  const B = (v, etat) => ({ indicateur: 'bons_clients_compte_piste', dimension: '@station', valeur: v, etat, unite: '€' });
+  const N = (i, v, u) => ({ indicateur: i, dimension: '@station', valeur: v, etat: 'mesure', unite: u });
+  const mois = (v, etat, qv, q, jp, jm) => [B(v, etat), N('quarts_valides_piste', qv, 'quarts'), N('quarts_piste', q, 'quarts'), N('jours_piste', jp, 'jours'), N('jours_du_mois_piste', jm, 'jours')];
+  const s = M.construire([
+    rep('2026-07', mois(140, 'partiel', 14, 14, 14, 31), 14, 31),
+    rep('2026-08', mois(310, 'mesure', 31, 31, 31, 31), 31, 31),
+    rep('2026-09', mois(290, 'partiel', 59, 60, 30, 30), 30, 30),
+    rep('2026-10', mois(400, 'mesure', 31, 31, 31, 31), 31, 31),
+    rep('2026-12', mois(100, 'partiel', 11, 11, 11, 11), 11, 31)]);
+  const l = s.boutique.find(x => x.id === 'achats_compte');
+  assert.strictEqual(l.mois[0].raisonPartiel, '14 jours sur 31'); assert.strictEqual(l.mois[0].couvertureUnite, 'jours');
+  assert.strictEqual(l.mois[1].partiel, false); assert.strictEqual(l.mois[1].raisonPartiel, null);
+  assert.strictEqual(l.mois[2].raisonPartiel, '59 quarts validés sur 60'); assert.strictEqual(l.mois[2].couvertureUnite, 'quarts');
+  assert.strictEqual(l.mois[4].raisonPartiel, 'mois en cours');
+  assert.strictEqual(l.evolution.de, '2026-08'); assert.strictEqual(l.evolution.a, '2026-10');
+  assert.strictEqual(l.evolution.valeur, 29.0);
+});
 ok('droit refusé (42501) : toutes les cellules non mesurées, accesRefuse vrai, aucune valeur', () => {
   const s = M.construire([{ mois: '2026-09', data: null, error: { code: '42501' } }]);
   assert.strictEqual(s.accesRefuse, true); assert.strictEqual(s.boutique[0].mois[0].valeur, null);

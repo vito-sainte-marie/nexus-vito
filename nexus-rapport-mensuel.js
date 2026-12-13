@@ -92,18 +92,26 @@
     return base;
   }
 
-  // Bons clients en compte (piste), RP-1d : la couverture est en QUARTS validés (« n sur N »), pas en jours. Jamais zéro par défaut.
+  // Bons clients en compte (piste), RP-1d / RP-1d-bis : le serveur dit « mesure » seulement pour un mois terminé, couvert tous les jours,
+  // quarts tous validés ; sinon « partiel ». Ici seule la RAISON est lue, jamais recalculée : « n jours sur N » (jours_piste < jours_du_mois_piste),
+  // sinon « n quarts validés sur N », sinon « mois en cours ». Jamais zéro par défaut.
   function celluleBons(lecture) {
-    const base = { valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: null, couvertureUnite: 'quarts', raison: null, unite: '€' };
+    const base = { valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: null, couvertureUnite: 'quarts', raison: null, raisonPartiel: null, unite: '€' };
     if (!lecture || lecture.etat !== 'ok') { base.raison = lecture && lecture.etat === 'refuse' ? 'lecture réservée aux managers et au gérant' : 'aucun résultat officiel publié pour ce mois'; return base; }
     const trouver = ind => (lecture.lignes || []).find(x => x.indicateur === ind && x.dimension === '@station');
+    const nombre = l => (l && l.valeur !== null && l.valeur !== undefined ? Number(l.valeur) : null);
     const b = trouver('bons_clients_compte_piste');
     if (!b) { base.raison = 'bons non publiés pour ce mois'; return base; }
-    const qv = trouver('quarts_valides_piste'), q = trouver('quarts_piste');
-    base.joursCouverts = qv && qv.valeur !== null ? Number(qv.valeur) : null;
-    base.joursDuMois = q && q.valeur !== null ? Number(q.valeur) : null;
+    const qv = nombre(trouver('quarts_valides_piste')), q = nombre(trouver('quarts_piste'));
+    const jp = nombre(trouver('jours_piste')), jm = nombre(trouver('jours_du_mois_piste'));
+    base.joursCouverts = qv; base.joursDuMois = q;
     if (b.valeur === null || b.valeur === undefined || b.etat === 'non_mesure') { base.raison = 'aucun quart piste validé ce mois-ci'; return base; }
     base.valeur = Number(b.valeur); base.etat = b.etat === 'partiel' ? 'partiel' : 'mesure'; base.partiel = base.etat === 'partiel';
+    if (base.partiel) {
+      if (jp !== null && jm !== null && jp < jm) { base.couvertureUnite = 'jours'; base.joursCouverts = jp; base.joursDuMois = jm; base.raisonPartiel = jp + ' jours sur ' + jm; }
+      else if (qv !== null && q !== null && qv < q) base.raisonPartiel = qv + ' quarts validés sur ' + q;
+      else { base.joursCouverts = null; base.joursDuMois = null; base.raisonPartiel = 'mois en cours'; }
+    }
     return base;
   }
 
