@@ -930,7 +930,7 @@
           <details class="pulse-tech" id="pulseTech">
           <summary>Profil et informations techniques</summary>
           <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
         </details>
         </div>
       </div>
@@ -1657,7 +1657,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213n6"></script>
+<script defer src="nexus-desktop.js?v=20261213f2"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -2077,7 +2077,9 @@
   (function(){ const k = document.getElementById('pulseRechercheTouche'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || '')) k.textContent = '⌘ K'; })();
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#favorisReessayer')) { e.preventDefault(); location.reload(); } });
   document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('#pulseRecherche'); if (r) { e.preventDefault(); if (window.nexusOuvrirRecherche) window.nexusOuvrirRecherche(); } });
-  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; });
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; const vb = e.target.closest && e.target.closest('#pulseVueBureau'); if (vb) { e.preventDefault(); nexusBasculerVueBureau(); } });
+  // Bascule vue bureau / vue mobile dans le menu du profil (recette du 13/12, F4) : même fonction que le bouton flottant.
+  (function () { const b = document.getElementById('pulseVueBureau'); if (b && typeof nexusEstVueBureau === 'function' && nexusEstVueBureau()) b.textContent = 'Vue mobile'; })();
   function majBandeauTechnique() {
     const ul = document.getElementById('pulseTechListe');
     if (!ul) return;
