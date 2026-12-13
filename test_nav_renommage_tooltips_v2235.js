@@ -13,13 +13,14 @@
 // attendus en dur, pour ne jamais tester une copie qui pourrait diverger
 // du fichier livré.
 
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const fs = require('path');
 const path = require('path');
 const vmMod = require('vm');
 const fsMod = require('fs');
 const assert = require('assert');
 
-const code = fsMod.readFileSync(path.join(__dirname, 'nexus-desktop.js'), 'utf8');
+const code = NAVSRC.lireNav('nexus-desktop.js');
 
 function chargerSandbox(pathname) {
   const sandbox = {

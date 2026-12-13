@@ -1,5 +1,6 @@
 // Icônes de modules, lot 2 (kit « nexus-icones-modules-lot2-v1.1 », 07/11/2026) : 12 modules ajoutés au registre
 // nexus-icones.js, mêmes mécanismes que le lot 1 (img, appliquer, data-nexus-ancien-*, ICONES_V2 = false).
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +24,7 @@ const LOT2 = {
 const IDS = Object.keys(LOT2);
 const SRC = lire('nexus-icones.js');
 function charger(src) { const ctx = { window: undefined }; ctx.globalThis = ctx; vm.runInNewContext(src, ctx); return ctx.NexusIcones; }
-const APP = lire('NEXUS-App-v1.html'), DESK = lire('nexus-desktop.js'), CAT = lire('nexus-raccourcis-catalogue.js'), DOC = lire('NEXUS-Documentation-v1.html');
+const APP = lire('NEXUS-App-v1.html'), DESK = NAVSRC.lireNav('nexus-desktop.js'), CAT = NAVSRC.lireNav('nexus-raccourcis-catalogue.js'), DOC = lire('NEXUS-Documentation-v1.html');
 
 // ---- Le kit ----
 t('les 12 identifiants ont leurs 6 fichiers, aux bonnes tailles', () => {

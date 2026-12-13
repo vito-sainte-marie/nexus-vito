@@ -2,6 +2,7 @@
 // Ce test EXTRAIT la liste réelle du menu latéral (nexus-desktop.js), le module du menu de l'Accueil et la garde
 // de nexus-auth.js, puis les EXÉCUTE. Il ne recopie aucune liste de pages.
 'use strict';
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +13,7 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 
 // 1. Le menu latéral complet, tel qu'écrit dans nexus-desktop.js.
-const desk = lire('nexus-desktop.js');
+const desk = NAVSRC.lireNav('nexus-desktop.js');
 const deb = desk.indexOf('const NEXUS_SIDEBAR_GROUPES = [');
 const fin = desk.indexOf('\n];', deb);
 ok(deb > 0 && fin > deb, 'liste NEXUS_SIDEBAR_GROUPES introuvable');

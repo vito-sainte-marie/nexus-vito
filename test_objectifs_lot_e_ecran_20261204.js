@@ -1,4 +1,5 @@
 // Brief v4 lot E, étape 3 : écran « Objectifs de la station ». Garde d'accès, voix du réalisé, libellés, actions, mutants.
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert'); const fs = require('fs');
 const lire = (f) => fs.readFileSync(f, 'utf8');
 function charger(src, g) { g = g || {}; new Function('g', src.replace(/\}\)\(typeof window !== 'undefined' \? window : globalThis\);\s*$/, '})(g);'))(g); return g; }
@@ -100,7 +101,7 @@ const nb = epreuves(E);
   assert.ok(/id="nexus-header"/.test(page) && /nexus-header-nav\.js/.test(page) && /class="menu-btn"/.test(page) && /nexus-entete\.css/.test(page) && !/logo-frame|logo_url/.test(page), 'en-tête commun : identité, retour (nexus-header-nav), menu, sans logo (lot T1, 05/12)'); n++;
   assert.ok(!/logo-frame|logo_url/.test(page) && /NexusEntete\.compact/.test(page), 'plus de cadre de logo : en-tête premium partagé (lot T1)'); n++;
   assert.ok(/data-theme="jour"/.test(page) && /nexus-theme\.js/.test(page), 'Jour et Nuit'); n++;
-  assert.ok(/'NEXUS-Objectifs-Station-v1\.html'/.test(lire('nexus-auth.js')) && /NEXUS-Objectifs-Station-v1\.html/.test(lire('nexus-desktop.js')), 'classée dans l\'accès et dans le menu Piloter'); n++;
+  assert.ok(/'NEXUS-Objectifs-Station-v1\.html'/.test(lire('nexus-auth.js')) && /NEXUS-Objectifs-Station-v1\.html/.test(NAVSRC.lireNav('nexus-desktop.js')), 'classée dans l\'accès et dans le menu Piloter'); n++;
   assert.ok(!/animation|@keyframes/.test(page.replace(/animation:none/g, '')), 'aucune animation écrite à la main'); n++;
 
   // mutants

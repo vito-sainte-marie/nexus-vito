@@ -1,5 +1,6 @@
 'use strict';
 // Lot 2.3 : Dates courtes dans le menu latéral bureau, la recherche et le catalogue des raccourcis.
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -7,7 +8,7 @@ const D = __dirname;
 let n = 0;
 function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 const lire = f => fs.readFileSync(path.join(D, f), 'utf8');
-const desktop = lire('nexus-desktop.js'), recherche = lire('nexus-recherche.js'), catalogue = lire('nexus-raccourcis-catalogue.js');
+const desktop = NAVSRC.lireNav('nexus-desktop.js'), recherche = NAVSRC.lireNav('nexus-recherche.js'), catalogue = NAVSRC.lireNav('nexus-raccourcis-catalogue.js');
 
 t('menu bureau : entrée dans Performer, juste après Produits, module v2', () => {
   const i = desktop.indexOf("label: 'Produits', module: 'mod-produits'");

@@ -16,6 +16,7 @@
 <script src="nexus-theme.js"></script>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
+<script defer src="nexus-navigation.js?v=20261213n1"></script>
 <script defer src="nexus-banniere-station.js"></script>
 <title>NEXUS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -886,7 +887,7 @@
   </div>
   <nav class="menu-accueil-panneau" id="menuAccueilPanneau" aria-label="Menu de l'Accueil"></nav>
   <div style="display:none;" data-role="manager">
-    <!-- PULSE-02 : bandeau de la page, mêmes classes que Brief (nexus-entete.css, variante standard). Aucune classe de titre ajoutée. -->
+    <!-- PULSE-02 : bandeau de la page, mêmes classes que Brief (nexus-entete.css, variante grand, comme Tempo). Aucune classe de titre ajoutée. -->
     <header class="nx-entete nx-entete--grand pulse-bandeau" id="pulseBandeau" aria-label="Pulse">
       <div class="nx-corps">
         <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · Piloter</p>
@@ -1661,7 +1662,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213p2"></script>
+<script defer src="nexus-desktop.js?v=20261213n1"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1670,7 +1671,7 @@
 <script defer src="nexus-menu-accueil.js?v=20261124-1500"></script>
 <script defer src="nexus-badge-etat.js"></script>
 <script defer src="nexus-prise-de-poste.js"></script>
-<script defer src="nexus-recherche.js"></script>
+<script defer src="nexus-recherche.js?v=20261213n1"></script>
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
@@ -1710,7 +1711,7 @@
 <script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
 <script defer src="nexus-app-donnees.js?v=20261204a0"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
-<script defer src="nexus-raccourcis-catalogue.js?v=20261122-1900"></script>
+<script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ------------------------------------------------------------
   // Calendrier fournisseurs partagé — extrait le 24/07/2026 (était
@@ -2169,8 +2170,8 @@
     if (sig && employee && employee.nom) sig.textContent = 'Bonjour ' + employee.nom + '.';
     const d = document.getElementById('pulseDate');
     if (d && FUSEAU_STATION) {
-      try { d.textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: FUSEAU_STATION }); } catch (e) { d.textContent = '—'; }
-    }
+      try { d.textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: FUSEAU_STATION }); } catch (e) { d.textContent = 'date indisponible'; }
+    } else if (d) d.textContent = 'date indisponible';
     // Date des dernières données : la règle de Brief (module partagé), alimentée par les seules lectures de cet écran.
     const axes = [], noms = [];
     (lectures || []).forEach(l => { if (l && l.date) { axes.push({ confiance: 'RÉEL', lecture: { donnees: { date: l.date } } }); noms.push({ nom: l.nom, date: l.date }); } });

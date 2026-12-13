@@ -75,6 +75,6 @@ async function codes(role, o, forfait) {
   // Câblage : le bureau lit les faits ; la gestion n'y passe pas.
   const desk = fs.readFileSync(path.join(ROOT, 'nexus-desktop.js'), 'utf8');
   ok(/NexusMenuFaits\.faits\(/.test(desk) && /nexus-menu-faits\.js/.test(desk), 'nexus-desktop ne lit pas les faits');
-  ok(/if \(gestion\) return NEXUS_SIDEBAR_GROUPES;/.test(desk), 'gestion touchée');
+  ok(/if \(gestion\) \{\s*try \{[^\n]*nexus-navigation\.js[^\n]*\n\s*return nexusGroupesMenu\(\);\s*\}/.test(desk), 'gestion touchée'); // PULSE-03a : la liste complète vient du registre, sans passer par les faits
   console.log('OK test_menu_lateral_faits_reels_20261124 (' + n + ' vérifications)');
 })().catch((err) => { console.error(err); process.exit(1); });

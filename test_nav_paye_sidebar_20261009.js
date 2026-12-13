@@ -2,12 +2,13 @@
 // L'écran NEXUS-Paye-v1.html n'était joignable que par le menu ☰ de
 // l'accueil : on vérifie qu'il figure dans NEXUS_SIDEBAR_GROUPES (groupe
 // Équipe), que son lien est bien rendu, et qu'il s'allume sur sa page.
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const code = fs.readFileSync(path.join(__dirname, 'nexus-desktop.js'), 'utf8');
+const code = NAVSRC.lireNav('nexus-desktop.js');
 function charger(page) {
   const sandbox = { window: { location: { pathname: '/' + page } }, document: { addEventListener: () => {} }, localStorage: { getItem: () => null, setItem() {} }, console };
   vm.createContext(sandbox);
