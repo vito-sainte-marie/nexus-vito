@@ -38,7 +38,7 @@ ok('app rappel réservé aux managers', () => {
 
 // Corrections de la revue 7259123363 (#439)
 ok('app rappel additif', () => {
-  assert(A.includes('IMPORT_DECENIUM_RAPPEL') && /if \(IMPORT_DECENIUM_RAPPEL\) n\+\+/.test(A));
+  assert(A.includes('IMPORT_DECENIUM_RAPPEL') && /if \(IMPORT_DECENIUM_RAPPEL\) html \+= ' <span class="badge-urgent">● Import Decenium/.test(A)); // le rappel système s'ajoute au badge, il n'est plus compté dans le calendrier (retiré)
   assert(A.includes('navRappelsImport'));
   assert(/jamais: 'Aucun import Decenium'[^\n]*\|\| 'Import Decenium à faire'\) \+ per/.test(A), 'le suffixe de période couvre les trois textes');
 });

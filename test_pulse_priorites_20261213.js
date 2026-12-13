@@ -77,7 +77,7 @@ ok(!/compterRappelsUrgents|CAL_FOURNISSEURS|localStorage/.test(rend + APP.slice(
 ok(!/innerHTML\s*=\s*[^;]*l\.texte(?!\))/.test(rend) && /echapTexte\(l\.texte\)/.test(rend) && /echapTexte\(l\.lien\)/.test(rend), 'le texte d\'une priorité (rappel libre inclus) est échappé');
 const lect = APP.slice(APP.indexOf('« Mes priorités » : cinq lectures de plus'), APP.indexOf('« Mes priorités » : cinq lectures de plus') + 1100);
 ok((lect.match(/chargerRappelsPulse|chargerControlesAValiderHome|chargerMissionsRestantes|chargerAlertesInventaireOuvertes|chargerAlertesInventaireCritiquesOuvertes/g) || []).length === 5 && /\.catch\(\(\) => null\)/.test(lect), 'cinq lectures ajoutées, chacune null en cas d\'échec');
-ok(/compterRappelsUrgents\(\)/.test(APP), 'le calendrier codé en dur reste pour le badge du menu, non retiré dans cette PR (attend les dates dans `rappels`)');
+ok(!/CAL_FOURNISSEURS/.test(APP), 'le calendrier codé en dur est retiré de la page (les dates sont dans `rappels`, PR distincte du badge)');
 // Donnees
 const D = lire('nexus-app-donnees.js');
 ok(/from\('rappels'\)[\s\S]{0,120}\.eq\('fait', false\)/.test(D) && !/\.(insert|update|upsert|delete)\(/.test(D.slice(D.indexOf('chargerRappelsPulse'))), 'lecture de `rappels` : non faits seulement, aucune écriture');
@@ -87,6 +87,4 @@ ok(/not exists/.test(SQL) && /date_echeance\s*>\s*current_date/.test(SQL), 'scri
 ok(!/\b\d+[.,]?\d*\s*(€|eur)/i.test(SQL) && !/cree_par\s*\)\s*values|cree_par,/.test(SQL), 'script SQL : aucun montant, aucun auteur désigné');
 const dates = [...SQL.matchAll(/date '(\d{4}-\d{2}-\d{2})'/g)].map(m => m[1]);
 ok(dates.length === 4 && new Set(dates).size === 4 && dates.every(d => d > '2026-12-13'), 'script SQL : quatre dates futures, chacune une seule fois : ' + dates.join(' '));
-const CAL = [...APP.matchAll(/date_commande": "(\d{4}-\d{2}-\d{2})"/g)].map(m => m[1]).filter(d => d > '2026-12-13');
-ok(JSON.stringify(CAL) === JSON.stringify(dates), 'script SQL : exactement les dates futures du calendrier codé en dur');
 console.log(n + ' épreuves OK');
