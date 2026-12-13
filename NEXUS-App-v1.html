@@ -678,6 +678,7 @@
   .entreprise-axe .axe-point{order:2; flex:0 0 8px;}
   .entreprise-axe .entreprise-axe-chevron{order:3; margin-left:auto;}
   .entreprise-axe .axe-nom{order:4; flex:1 1 100%; min-width:0; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--text);}
+  .entreprise-axe, .entreprise-axe .axe-etat{font-family:var(--sans);}   /* PULSE-06 (E) : le monospace est réservé aux chiffres */
   .entreprise-axe .axe-etat{order:5; flex:1 1 100%; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-size:11px;}
   .entreprise-axes-indispo{grid-column:1 / -1; font-size:12.5px; color:var(--text-dim); padding:8px 0;}
   /* Mini-fiche (11/08/2026) : "Pourquoi ?" intermédiaire entre le badge et
@@ -917,11 +918,27 @@
   @media (prefers-reduced-motion:reduce){.pulse-sq{animation:none;}}
 
   /* PULSE-06 (A) : en-tête de la gestion resserré, loupe, bandeau compact avec la photo en fond. Règles limitées à Pulse (body.pulse-gestion, #pulseBandeau). */
-  body.pulse-gestion .header{padding:8px 16px 6px;}
+  /* PULSE-06 (E) : l'en-tête commun (nexus-banniere-station.js) impose min-height:150px (260 px en vue bureau) pour sa photo ; la photo de Pulse est dans le bandeau, ces ~80 px étaient vides. */
+  body.pulse-gestion .header{padding:8px 16px 6px; min-height:0 !important;}
   body.pulse-gestion .header-statut-row, body.pulse-gestion #sessionInfo{display:none !important;}
   body.pulse-gestion .header-brandrow{gap:8px;}
   body.pulse-gestion .header-mark-img{max-height:28px; width:auto;}
   body.pulse-gestion .header-wordmark{font-size:13px;}
+  /* PULSE-06 (F5), retour du gérant : rangée du haut en vue mobile (la vue bureau n'est pas touchée). Une seule rangée de 52 px ; identité à gauche en une unité
+     (symbole NEXUS 24 px, filet 1 px, logo ViTO 24 px, nom de la station) ; loupe ronde fantôme de 40 px à droite. Bords alignés sur ceux du bandeau (marge de 12 px).
+     Aucune couleur en dur : jetons du thème, identiques en Jour et en Nuit. */
+  body.pulse-gestion:not(.nexus-desktop) .header{padding:0 12px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brandrow{padding-left:0; min-height:52px; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-wordmark, body.pulse-gestion:not(.nexus-desktop) .header-mark-glow{display:none;}
+  body.pulse-gestion:not(.nexus-desktop) .header-mark{order:1; width:24px; height:24px; flex:0 0 24px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-mark-img{width:24px; height:24px; max-height:none; object-fit:contain;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brand-right{order:2; flex:1 1 0; min-width:0; justify-content:flex-start; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brand-right .header-divider{display:block; width:1px; height:20px; background:var(--t-hairline, var(--hairline)); flex:0 0 1px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-sitewrap{max-width:100%; min-width:0; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .logo-frame img{width:24px; height:24px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-sitename{font-family:var(--sans); font-size:15px; font-weight:600; color:var(--t-text, var(--text)); line-height:1.2;}
+  body.pulse-gestion:not(.nexus-desktop) .pulse-loupe{order:3; margin-left:auto; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; border:1px solid var(--t-hairline, var(--hairline)); background:color-mix(in srgb, var(--panel) 60%, transparent);}
+  body.pulse-gestion:not(.nexus-desktop) .pulse-loupe .pulse-loupe-touche{display:none;}
   .pulse-loupe{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 8px; border:1px solid var(--hairline); border-radius:10px; background:none; color:var(--text); cursor:pointer;}
   .pulse-loupe[hidden]{display:none;}
   .pulse-loupe:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
@@ -930,7 +947,8 @@
   #pulseBandeau{padding:14px 16px 12px;}
   #pulseBandeau .nx-signature{margin-top:6px;}
   #pulseBandeau .pulse-date{margin-top:0;}
-  .pulse-fraicheur{margin:4px 0 0; font-size:12px; line-height:1.4; color:var(--text-dim);}
+  /* PULSE-06 (E) : la ligne de fraîcheur est posée sur un voile du fond de page (95 %) et en --text-mid : contraste d'au moins 4,5:1 sur n'importe quel point de la photo, en Jour comme en Nuit (éprouvé). */
+  .pulse-fraicheur{display:inline-block; margin:4px 0 0; padding:2px 8px; margin-left:-8px; border-radius:8px; font-size:12px; line-height:1.4; color:var(--text-mid); background:color-mix(in srgb, var(--panel) 95%, transparent);}
   #pulseBandeau > .am-banniere{position:absolute; inset:0; z-index:0; margin:0; height:auto; border:0; border-radius:0; background:none; overflow:hidden; pointer-events:none; -webkit-mask-image:linear-gradient(to right, transparent 0%, color-mix(in srgb, black 40%, transparent) 45%, black 100%); mask-image:linear-gradient(to right, transparent 0%, color-mix(in srgb, black 40%, transparent) 45%, black 100%);}
   #pulseBandeau > .am-banniere img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 40%;}
   #pulseBandeau > .am-banniere::after{content:none;}

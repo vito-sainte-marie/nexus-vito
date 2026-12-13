@@ -39,7 +39,7 @@ ok(/if \(!estNiveauManager\) document\.getElementById\('sessionInfo'\)\.innerHTM
 ok(/body\.pulse-gestion \.header-statut-row, body\.pulse-gestion #sessionInfo\{display:none !important;\}/.test(APP) && /id="pulseStatut"[^>]*>[\s\S]{0,80}Connecté/.test(APP), 'le statut de connexion quitte l\'en-tête et entre dans le profil');
 ok(/id="pulseRecherche"[^>]*hidden/.test(APP) && /loupe\.hidden = false/.test(APP) && !/class="pulse-recherche"/.test(APP), 'la recherche est une loupe de l\'en-tête, visible pour la gestion seulement');
 ok(/\.pulse-loupe-touche\{display:none;/.test(APP) && /@media \(hover:hover\)\{ \.pulse-loupe-touche\{display:inline;\}/.test(APP), '« Ctrl K » / « ⌘ K » masqué sur les écrans tactiles');
-ok(/body\.pulse-gestion \.header\{padding:8px 16px 6px;\}/.test(APP) && /\.header-mark-img\{max-height:28px/.test(APP), 'en-tête resserré, logos discrets');
+ok(/body\.pulse-gestion \.header\{padding:8px 16px 6px;(?: min-height:0 !important;)?\}/.test(APP) && /\.header-mark-img\{max-height:28px/.test(APP), 'en-tête resserré, logos discrets');
 
 // ---- Bandeau ----
 const bandeau = APP.slice(APP.indexOf('<header class="nx-entete nx-entete--grand pulse-bandeau"'), APP.indexOf('</header>', APP.indexOf('<header class="nx-entete nx-entete--grand pulse-bandeau"')));
