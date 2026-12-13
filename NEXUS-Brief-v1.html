@@ -1903,7 +1903,7 @@
     const rp1c = NexusRapportDirectionRp1c.construire({
       brief: BRIEF, t: t => textePdf(sansEvolution(t)), genereLe,
       nomMoteur: m => (NexusMoteursRegistre.nomPublic(m) || m || '').trim(),
-      objectifs: OBJECTIFS_ETAT && OBJECTIFS_ETAT.etat === 'ok' ? NexusBriefObjectifs.texteDuBloc(OBJECTIFS_ETAT.vue, MARGE_PLUS_BRIEF) : null,
+      objectifs: OBJECTIFS_ETAT && OBJECTIFS_ETAT.vue ? NexusBriefObjectifs.texteDuBloc(OBJECTIFS_ETAT.vue, MARGE_PLUS_BRIEF) : null,
     });
     NexusRapportDirectionPdf.dessiner(c, {
       rp1c,
