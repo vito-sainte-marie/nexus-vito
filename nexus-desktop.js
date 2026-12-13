@@ -591,6 +591,7 @@ function nexusInstallerTooltipsSidebar() {
       minuteur = setTimeout(() => {
         titreEl.textContent = lien.dataset.tooltip;
         descEl.textContent = lien.dataset.tooltipDesc;
+        tooltip.querySelector('.nexus-tooltip-cta').style.display = lien.getAttribute('aria-disabled') === 'true' ? 'none' : '';
         positionner(lien);
         tooltip.classList.add('show');
       }, 350);
@@ -799,7 +800,7 @@ function nexusInstallerPliMenuSidebar() {
     if (!document.body.classList.contains('nexus-menu-rail')) return;
     const t = lien.querySelector('.nexus-sidebar-titre');
     if (!t) return;
-    pastille.textContent = t.textContent.trim();
+    pastille.textContent = t.textContent.trim() + (lien.getAttribute('aria-disabled') === 'true' ? ' · Professional' : '');
     const r = lien.getBoundingClientRect();
     pastille.style.left = (r.right + 8) + 'px';
     pastille.style.top = (r.top + r.height / 2 - 17) + 'px';
@@ -820,7 +821,8 @@ async function nexusRoleGestion() {
     if (typeof nexusClient === 'undefined') return false;
     const { data: { session } } = await nexusClient.auth.getSession();
     if (!session) return false;
-    const { data: e } = await nexusClient.from('employees').select('role, est_createur').eq('id', session.user.id).maybeSingle();
+    const { data: e } = await nexusClient.from('employees').select('role, est_createur, site_id').eq('id', session.user.id).maybeSingle();
+    nexusEmployeMenu = e || null;
     return !!e && (e.role === 'manager' || e.role === 'gerant' || e.est_createur === true);
   } catch (err) { return false; }
 }
@@ -906,6 +908,103 @@ function nexusInstallerRechercheUniverselle(sidebar) {
     if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && String(ev.key).toLowerCase() === 'k') { ev.preventDefault(); nexusOuvrirRecherche(); }
   });
 }
+
+// PULSE-03a (c) : menu en accordéon et modules Professional grisés. Greffé sur le menu une fois construit (les gabarits du menu ne changent pas).
+let nexusEmployeMenu = null;
+const NEXUS_MENU_GROUPES_CLE = 'nexus_menu_groupes_v1';
+const NEXUS_MENU_FORFAIT_CLE = 'nexus_menu_forfait_v1';
+const NEXUS_MENTION_FORFAIT = 'Disponible avec le forfait Professional';
+function nexusLireGroupesOuverts(stockage) {
+  try { const v = JSON.parse(stockage.getItem(NEXUS_MENU_GROUPES_CLE)); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch (e) { return []; }
+}
+function nexusEcrireGroupesOuverts(stockage, noms) {
+  try { stockage.setItem(NEXUS_MENU_GROUPES_CLE, JSON.stringify(noms)); } catch (e) { /* stockage refusé : le menu reste utilisable */ }
+}
+
+// Fonctions pures de l'accordéon et des verrous (éprouvées sans navigateur).
+// Groupes ouverts : celui de la page active, plus ceux que la personne a ouverts (mémoire locale). Sans page active (Pulse), tout est replié.
+function nexusGroupesAOuvrir(noms, nomActif, memo) {
+  return noms.filter(n => n === nomActif || (memo || []).indexOf(n) !== -1);
+}
+// Hrefs à verrouiller : modules Professional du registre, seulement si le forfait est lu et n'est pas Professional.
+function nexusHrefsAVerrouiller(hrefs, parHref, forfait, estProfessional) {
+  if (forfait === null || forfait === undefined || estProfessional(forfait)) return [];
+  return hrefs.filter(h => { const m = parHref(h); return !!m && m.forfait === 'professional'; });
+}
+function nexusInstallerAccordeonSidebar(sidebar) {
+  const defil = sidebar.querySelector('.nexus-sidebar-scroll');
+  if (!defil) return;
+  const stockage = (typeof localStorage !== 'undefined') ? localStorage : { getItem: () => null, setItem: () => {} };
+  const memo = nexusLireGroupesOuverts(stockage);
+  const titres = Array.prototype.slice.call(defil.querySelectorAll(':scope > .nexus-sidebar-group'));
+  const boutons = [];
+  const sauver = () => nexusEcrireGroupesOuverts(stockage, boutons.filter(b => b.getAttribute('aria-expanded') === 'true').map(b => b.dataset.groupe));
+  titres.forEach((t, i) => {
+    const nom = t.textContent.trim();
+    const bloc = document.createElement('div');
+    bloc.className = 'nexus-sidebar-items'; bloc.id = 'nexus-sb-groupe-' + i; bloc.setAttribute('role', 'group'); bloc.setAttribute('aria-label', nom);
+    let suivant = t.nextElementSibling;
+    while (suivant && !suivant.classList.contains('nexus-sidebar-group')) { const x = suivant; suivant = suivant.nextElementSibling; bloc.appendChild(x); }
+    t.parentNode.insertBefore(bloc, t.nextSibling);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nexus-sidebar-group nexus-sidebar-groupe-bouton'; b.dataset.groupe = nom; b.setAttribute('aria-controls', bloc.id);
+    const n = document.createElement('span'); n.textContent = nom;
+    const ch = document.createElement('span'); ch.className = 'nexus-sb-chevron'; ch.setAttribute('aria-hidden', 'true'); ch.textContent = '▾';
+    b.appendChild(n); b.appendChild(ch);
+    t.parentNode.replaceChild(b, t);
+    const actif = bloc.querySelector('.nexus-sidebar-link.active');
+    if (actif) actif.setAttribute('aria-current', 'page');
+    const regler = (ouvert) => { b.setAttribute('aria-expanded', ouvert ? 'true' : 'false'); if (ouvert) bloc.removeAttribute('hidden'); else bloc.setAttribute('hidden', ''); };
+    regler(nexusGroupesAOuvrir([nom], actif ? nom : null, memo).length === 1);
+    b.addEventListener('click', () => { regler(b.getAttribute('aria-expanded') !== 'true'); sauver(); window.dispatchEvent(new Event('resize')); });
+    b.addEventListener('keydown', (ev) => {
+      const k = boutons.indexOf(b); let cible = null;
+      if (ev.key === 'ArrowDown') cible = boutons[k + 1]; else if (ev.key === 'ArrowUp') cible = boutons[k - 1];
+      else if (ev.key === 'Home') cible = boutons[0]; else if (ev.key === 'End') cible = boutons[boutons.length - 1];
+      if (cible) { ev.preventDefault(); cible.focus(); }
+    });
+    boutons.push(b);
+  });
+}
+// Forfait lu pour l'affichage seulement (la barrière reste la garde de page) : mémorisé 5 minutes dans la session pour ne pas ajouter une lecture à chaque page.
+async function nexusForfaitDuMenu(siteId) {
+  try {
+    const brut = sessionStorage.getItem(NEXUS_MENU_FORFAIT_CLE); const v = brut ? JSON.parse(brut) : null;
+    if (v && v.site === siteId && typeof v.f === 'string' && Date.now() - v.t < 300000) return v.f;
+  } catch (e) { /* mémo illisible : on lit */ }
+  const f = await NexusForfait.chargerForfait(siteId);
+  if (f !== null) { try { sessionStorage.setItem(NEXUS_MENU_FORFAIT_CLE, JSON.stringify({ site: siteId, f, t: Date.now() })); } catch (e) { /* ignoré */ } }
+  return f;
+}
+function nexusVerrouillerLien(a) {
+  a.dataset.hrefVerrouille = a.getAttribute('href'); a.removeAttribute('href');
+  a.classList.add('nexus-sidebar-verrou'); a.setAttribute('aria-disabled', 'true'); a.setAttribute('role', 'link'); a.setAttribute('tabindex', '0');
+  a.dataset.tooltipDesc = NEXUS_MENTION_FORFAIT; if (!a.dataset.tooltip) a.dataset.tooltip = (a.textContent || '').trim();
+  a.setAttribute('aria-label', (a.textContent || '').trim() + ' : ' + NEXUS_MENTION_FORFAIT);
+}
+function nexusMontrerToastForfait() {
+  let t = document.getElementById('nexus-sb-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'nexus-sb-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = NEXUS_MENTION_FORFAIT; t.classList.add('show');
+  clearTimeout(t._minuteur); t._minuteur = setTimeout(() => t.classList.remove('show'), 3500);
+}
+async function nexusAppliquerVerrousForfait(sidebar) {
+  try {
+    if (!nexusEmployeMenu || !nexusEmployeMenu.site_id || !window.NexusNavigation) return;
+    if (typeof NexusForfait === 'undefined') await nexusChargerScript('nexus-forfait.js');
+    const forfait = await nexusForfaitDuMenu(nexusEmployeMenu.site_id);
+    if (forfait === null || NexusForfait.estProfessional(forfait)) return;   // Professional, ou lecture impossible : rien ne change
+    const liens = Array.prototype.slice.call(sidebar.querySelectorAll('.nexus-sidebar-link[href]'));
+    const aVerrouiller = nexusHrefsAVerrouiller(liens.map(a => a.getAttribute('href')), (h) => window.NexusNavigation.parHref(h), forfait, (f) => NexusForfait.estProfessional(f));
+    liens.forEach((a) => { if (aVerrouiller.indexOf(a.getAttribute('href')) !== -1) nexusVerrouillerLien(a); });
+    if (!sidebar.dataset.verrouEcoute) {
+      sidebar.dataset.verrouEcoute = '1';
+      const declencher = (ev) => { const a = ev.target.closest && ev.target.closest('.nexus-sidebar-verrou'); if (a) { ev.preventDefault(); nexusMontrerToastForfait(); } };
+      sidebar.addEventListener('click', declencher);
+      sidebar.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') declencher(ev); });
+    }
+  } catch (err) { /* forfait illisible : le menu reste tel quel */ }
+}
 function nexusInitVueBureau() {
   const style = document.createElement('style');
   style.textContent = NEXUS_DESKTOP_CSS;
@@ -913,6 +1012,22 @@ function nexusInitVueBureau() {
   const styleRecherche = document.createElement('style');
   styleRecherche.textContent = '.nexus-sb-recherche{min-width:32px; min-height:32px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; font-size:15px;} .nexus-sb-recherche:focus-visible{outline:2px solid var(--cyan,#4fc3d9);}';
   document.head.appendChild(styleRecherche);
+  const styleAccordeon = document.createElement('style');
+  styleAccordeon.textContent = `
+  .nexus-sidebar-groupe-bouton{display:flex; width:100%; box-sizing:border-box; align-items:center; justify-content:space-between; min-height:32px; border:0; background:none; cursor:pointer; text-align:left;}
+  .nexus-sidebar-groupe-bouton:hover{color:#8A96A5;}
+  .nexus-sidebar-groupe-bouton:focus-visible{outline:2px solid #4fc3d9; outline-offset:-2px;}
+  .nexus-sb-chevron{font-size:10px; transition:rotate .18s ease;}
+  .nexus-sidebar-groupe-bouton[aria-expanded="false"] .nexus-sb-chevron{rotate:-90deg;}
+  .nexus-sidebar-items[hidden]{display:none;}
+  body.nexus-menu-rail .nexus-sidebar-items[hidden]{display:block;}
+  body.nexus-menu-rail .nexus-sidebar-groupe-bouton{display:block; min-height:0; pointer-events:none;}
+  body.nexus-menu-rail .nexus-sb-chevron{display:none;}
+  .nexus-sidebar-verrou{opacity:.45; cursor:not-allowed;}
+  #nexus-sb-toast{position:fixed; left:50%; bottom:24px; translate:-50% 12px; z-index:9100; padding:10px 16px; border-radius:10px; background:#1b2430; color:#fff; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s ease, translate .2s ease;}
+  #nexus-sb-toast.show{opacity:1; translate:-50% 0;}
+  @media (prefers-reduced-motion: reduce){.nexus-sb-chevron,#nexus-sb-toast{transition:none;}}`;
+  document.head.appendChild(styleAccordeon);
 
   if (nexusEstVueBureau()) {
     document.body.classList.add('nexus-desktop');
@@ -927,6 +1042,7 @@ function nexusInitVueBureau() {
     nexusRoleGestion().then((gestion) => { estGestion = gestion; return nexusGroupesPourRole(gestion); }).then((groupes) => {
       sidebar.innerHTML = nexusConstruireSidebarHTML(groupes);
       if (estGestion) nexusInstallerRechercheUniverselle(sidebar);
+      if (estGestion) nexusInstallerAccordeonSidebar(sidebar);
       nexusInstallerCurseurSidebar();
       nexusInstallerTooltipsSidebar();
       nexusInstallerReplisIconesSidebar();
@@ -934,6 +1050,7 @@ function nexusInitVueBureau() {
       nexusInstallerPliMenuSidebar();
       nexusVerifierAlertesFdj();
       nexusVerifierAlerteAchats();
+      if (estGestion) nexusAppliquerVerrousForfait(sidebar);
     });
   } else {
     const bouton = document.createElement('button');
