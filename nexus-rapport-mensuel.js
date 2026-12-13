@@ -92,6 +92,29 @@
     return base;
   }
 
+  // Bons clients en compte (piste), RP-1d / RP-1d-bis : le serveur dit « mesure » seulement pour un mois terminé, couvert tous les jours,
+  // quarts tous validés ; sinon « partiel ». Ici seule la RAISON est lue, jamais recalculée : « n jours sur N » (jours_piste < jours_du_mois_piste),
+  // sinon « n quarts validés sur N », sinon « mois en cours ». Jamais zéro par défaut.
+  function celluleBons(lecture) {
+    const base = { valeur: null, etat: 'non_mesure', partiel: false, joursCouverts: null, joursDuMois: null, couvertureUnite: 'quarts', raison: null, raisonPartiel: null, unite: '€' };
+    if (!lecture || lecture.etat !== 'ok') { base.raison = lecture && lecture.etat === 'refuse' ? 'lecture réservée aux managers et au gérant' : 'aucun résultat officiel publié pour ce mois'; return base; }
+    const trouver = ind => (lecture.lignes || []).find(x => x.indicateur === ind && x.dimension === '@station');
+    const nombre = l => (l && l.valeur !== null && l.valeur !== undefined ? Number(l.valeur) : null);
+    const b = trouver('bons_clients_compte_piste');
+    if (!b) { base.raison = 'bons non publiés pour ce mois'; return base; }
+    const qv = nombre(trouver('quarts_valides_piste')), q = nombre(trouver('quarts_piste'));
+    const jp = nombre(trouver('jours_piste')), jm = nombre(trouver('jours_du_mois_piste'));
+    base.joursCouverts = qv; base.joursDuMois = q;
+    if (b.valeur === null || b.valeur === undefined || b.etat === 'non_mesure') { base.raison = 'aucun quart piste validé ce mois-ci'; return base; }
+    base.valeur = Number(b.valeur); base.etat = b.etat === 'partiel' ? 'partiel' : 'mesure'; base.partiel = base.etat === 'partiel';
+    if (base.partiel) {
+      if (jp !== null && jm !== null && jp < jm) { base.couvertureUnite = 'jours'; base.joursCouverts = jp; base.joursDuMois = jm; base.raisonPartiel = jp + ' jours sur ' + jm; }
+      else if (qv !== null && q !== null && qv < q) base.raisonPartiel = qv + ' quarts validés sur ' + q;
+      else { base.joursCouverts = null; base.joursDuMois = null; base.raisonPartiel = 'mois en cours'; }
+    }
+    return base;
+  }
+
   // ÉVOLUTION, calculée ici et nulle part ailleurs. a = mois de référence, b = mois comparé (b plus récent).
   // Renvoie { etat: 'mesure' | 'non_comparable' | 'non_calculable', unite: '%' | 'pt', base, valeur, motif }.
   function evolution(a, b) {
@@ -139,8 +162,7 @@
   ];
   const LIGNES_SANS_SOURCE = [
     { id: 'transactions', libelle: 'Nombre de transactions', raison: 'aucune source officielle : l\'export de tickets de Decenium n\'est pas encore importé' },
-    { id: 'panier_moyen', libelle: 'Panier moyen HT', raison: 'dépend du nombre de transactions' },
-    { id: 'achats_compte', libelle: 'Bons clients en compte (piste)', raison: 'aucun résultat mensuel publié pour le moment' }
+    { id: 'panier_moyen', libelle: 'Panier moyen HT', raison: 'dépend du nombre de transactions' }
   ];
 
   // lectures : [{ mois, data, error }] (ordre indifférent). Rend, par ligne, la série mensuelle + l'évolution commune.
@@ -149,6 +171,7 @@
     const moisListe = lectures.map(l => l.mois);
     const parMois = {}; lectures.forEach(l => { parMois[l.mois] = l; });
     const lignes = LIGNES_BOUTIQUE.map(def => ligne(def, lectures));
+    lignes.push(avecEvolution({ id: 'achats_compte', libelle: 'Bons clients en compte (piste)', unite: '€' }, lectures.map(l => Object.assign({ mois: l.mois }, celluleBons(l)))));
 
     // Dimensions ouvertes (taux de TVA, catégories) : découvertes dans les lignes publiées, jamais déclarées à l'avance.
     const decouvertes = (prefixe, indicateur, unite) => {

@@ -46,7 +46,7 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
       L('ca_ht_par_taux_tva', 'tva:8.50', 70000), L('ca_ht_par_taux_tva', 'tva:2.10', 28700), L('ca_ht_total_tva', '@station', 98700), L('ca_ht_sans_categorie', '@station', 0)].concat(cats(8000)), 31, 31),
     rep('2026-09', [L('ca_commercial_ht', '@station', 101300), L('taux_marge', '@station', 26.4, 'mesure', '%'), L('articles_vendus', '@station', 5400, 'mesure', 'articles'),
       L('ca_ht_par_taux_tva', 'tva:8.50', 72000), L('ca_ht_par_taux_tva', 'tva:2.10', 29300), L('ca_ht_total_tva', '@station', 101300), L('ca_ht_par_taux_tva', 'tva:inconnu', 0, 'partiel'), L('ca_ht_sans_categorie', '@station', 120)].concat(cats(8200)), 30, 30),
-    rep('2026-12', [L('ca_commercial_ht', '@station', 41500, 'partiel'), L('taux_marge', '@station', 25.5, 'partiel', '%')], 11, 31)]);
+    rep('2026-12', [L('ca_commercial_ht', '@station', 41500, 'partiel'), L('taux_marge', '@station', 25.5, 'partiel', '%'), L('bons_clients_compte_piste', '@station', 600, 'partiel', '€'), L('quarts_valides_piste', '@station', 20, 'mesure', 'quarts'), L('quarts_piste', '@station', 20, 'mesure', 'quarts'), L('jours_piste', '@station', 11, 'mesure', 'jours'), L('jours_du_mois_piste', '@station', 31, 'mesure', 'jours')], 11, 31)]);
   const carb = M.construireCarburant([{ mois: '2026-08', lignes: jours('2026-08', 31, 3000, 2200) }, { mois: '2026-09', lignes: jours('2026-09', 30, 3100, 2100) }, { mois: '2026-12', lignes: jours('2026-12', 11, 3200, 2300) }], { sommer });
   const c = await g.NexusPdfMoteur.creerRapport({ titre: 'Rapport de direction', entete: { app: 'NEXUS · RAPPORT DE DIRECTION', sousTitre: 'Station Fictive' } });
   const fdj = M.construireFdj([{ mois_debut: '2026-08-01', ca_grattage: 46190, nb_quarts: 62, nb_quarts_valides: 62 }, { mois_debut: '2026-09-01', ca_grattage: 48000, nb_quarts: 60, nb_quarts_valides: 60 }, { mois_debut: '2026-12-01', ca_grattage: 21890, nb_quarts: 22, nb_quarts_valides: 22 }], { mois: ['2026-07', '2026-08', '2026-09', '2026-12'], moisCourant: '2026-12' });
@@ -102,6 +102,7 @@ const sommer = ls => { const r = {}; [['go', 'litrage_gazole'], ['sp95', 'litrag
   // 4. Lignes non mesurées : jamais un zéro, la raison est écrite.
   assert.ok(/Nombre de transactions/.test(tout) && /Panier moyen HT/.test(tout) && /Bons clients en compte \(piste\)/.test(tout));
   assert.ok(/non mesuré, aucune source officielle/.test(tout) && /non mesuré, dépend du nombre de transactions/.test(tout));
+  assert.ok(/Bons clients en compte \(piste\), partiel : décembre 2026 : 11 jours sur 31/.test(tout.replace(/\u00a0/g, ' ')), 'la raison du partiel des bons : jours couverts');
   assert.ok(!/Achats en compte/.test(tout), 'le libellé « Achats en compte » est remplacé par « Bons clients en compte (piste) »');
   ok('transactions, panier moyen, bons clients en compte (piste) : « non mesuré » avec leur raison, aucun zéro');
 
