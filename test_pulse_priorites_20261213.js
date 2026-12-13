@@ -38,7 +38,12 @@ ok(tout.lignes[0].nature === 'risque' && /Marge : à corriger/.test(tout.lignes[
 
 // Chaque source : une ligne, jamais deux comptages du même fait.
 const inv = calc({ alertesInv: 5, alertesInvCritiques: 2 }).lignes;
-ok(inv.filter(l => l.domaine === 'Inventaire').length === 2 && inv.find(l => l.nature === 'risque').texte.startsWith('2 alertes d\'inventaire critiques') && inv.find(l => l.nature === 'action').texte.startsWith('3 alertes d\'inventaire ouvertes'), 'inventaire : 2 critiques (risque) et 3 autres (action), jamais les 5 comptées deux fois');
+ok(inv.filter(l => l.domaine === 'Inventaire').length === 2 && inv.find(l => l.nature === 'risque').texte.startsWith('2 alertes d\'inventaire critiques') && inv.find(l => l.nature === 'action').texte.startsWith('3 autres alertes d\'inventaire ouvertes'), 'inventaire : 2 critiques (risque) et 3 autres (action), jamais les 5 comptées deux fois');
+const txtAut = (a, c) => (calc({ alertesInv: a, alertesInvCritiques: c }).lignes.find(l => l.nature === 'action') || {}).texte;
+ok(txtAut(450, 325) === '125 autres alertes d\'inventaire ouvertes.', 'recette du 13/12 : « 125 autres alertes d\'inventaire ouvertes » après « 325 critiques » (plus de contradiction apparente)');
+ok(txtAut(4, 3) === '1 autre alerte d\'inventaire ouverte.', 'au singulier : « 1 autre alerte d\'inventaire ouverte »');
+ok(txtAut(3, 0) === '3 alertes d\'inventaire ouvertes.' && txtAut(3, null) === '3 alertes d\'inventaire ouvertes.', 'sans ligne de critiques affichée, pas de « autres » (rien à quoi s\'opposer)');
+ok(/^325 alertes d'inventaire critiques/.test(calc({ alertesInv: 450, alertesInvCritiques: 325 }).lignes.find(l => l.nature === 'risque').texte), 'la ligne des critiques reste inchangée');
 ok(calc({ alertesInv: 2, alertesInvCritiques: 2 }).lignes.length === 1, 'inventaire : si toutes les alertes sont critiques, une seule ligne');
 // Rappels : seule la table, échéance seulement si la source la donne.
 const r1 = calc({ rappels: [{ id: 'a', texte: 'Rappeler Untel', date_echeance: '2026-12-10' }, { id: 'b', texte: 'Autre', date_echeance: '2026-12-12' }] }).lignes[0];
@@ -66,7 +71,7 @@ ok(mutantNonMesureSain({ etats: SIX(['ok', 'non-mesure', 'ok', 'ok', 'ok']) }).v
 const mutantEchec = P.construirePriorites({ ...base, rappels: [] });
 ok(mutantEchec.vide && !ko.vide, 'mutant « échec de lecture lu comme rien à faire » : détecté');
 const mutantTotal = calc({ alertesInv: 5, alertesInvCritiques: 2 });
-ok(mutantTotal.lignes.reduce((s, l) => s + (/(\d+) alerte/.exec(l.texte) ? +/(\d+) alerte/.exec(l.texte)[1] : 0), 0) === 5, 'garde : les alertes ne sont comptées qu\'une fois (5 = 2 + 3)');
+ok(mutantTotal.lignes.reduce((s, l) => s + (/^(\d+) (?:autres? )?alerte/.exec(l.texte) ? +/^(\d+) (?:autres? )?alerte/.exec(l.texte)[1] : 0), 0) === 5, 'garde : les alertes ne sont comptées qu\'une fois (5 = 2 + 3)');
 
 // Câblage de la page.
 const APP = lire('NEXUS-App-v1.html');

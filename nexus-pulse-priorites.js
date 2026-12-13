@@ -73,7 +73,9 @@
     if (e.alertesInv === null) indispos.push('Alertes d\'inventaire');
     else {
       const autres = (e.alertesInv || 0) - (e.alertesInvCritiques || 0);   // les critiques sont déjà dans les risques avérés
-      if (autres > 0) ajouter('action', 'Inventaire', autres + ' alerte' + pl(autres, '', 's') + ' d\'inventaire ouverte' + pl(autres, '', 's') + '.', LIENS.inventaire);
+      // « autres » seulement quand la ligne des critiques est affichée juste au-dessus : sinon un lecteur croit à une contradiction (recette du 13/12).
+      const mot = (e.alertesInvCritiques || 0) > 0 ? pl(autres, 'autre ', 'autres ') : '';
+      if (autres > 0) ajouter('action', 'Inventaire', autres + ' ' + mot + 'alerte' + pl(autres, '', 's') + ' d\'inventaire ouverte' + pl(autres, '', 's') + '.', LIENS.inventaire);
     }
     if (e.nbDecisions > 0) {
       const plus = e.plafondDecisions && e.nbDecisions >= e.plafondDecisions ? ' ou plus' : '';   // la sélection du Conseiller est plafonnée : jamais un total inventé

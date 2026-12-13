@@ -25,7 +25,7 @@
 // Inclure après nexus-stock.js et nexus-conseiller.js, et AVANT tout
 // fichier `-donnees.js` de page qui en dépend (nexus-brief-donnees.js,
 // nexus-app-donnees.js) :
-// <script src="nexus-conseiller-donnees.js?v=20260904-0104"></script>
+// <script src="nexus-conseiller-donnees.js?v=20261213f1"></script>
 // ------------------------------------------------------------
 
 (function (global) {
@@ -269,14 +269,33 @@
   //    saisies. Ce correctif s'applique aux deux appelants (App-v1 et
   //    Brief, la fonction étant partagée) : la doctrine Verify elle-même
   //    n'est pas modifiée, seule cette lecture cesse de diverger d'elle.
+  // Les quarts de caisse du jour, avec leur validation. Lus UNE fois par page : « contrôles restants » (Opérations)
+  // et « contrôles à valider » (Mes priorités de Pulse) partageaient la même requête, deux fois (recette du 13/12, C2).
+  // Lecteurs concurrents : la même requête ; ensuite 3 secondes ; une erreur n'est jamais gardée.
+  const quartsDuJourLus = new Map();   // site|jour -> { promesse, lueA }
+  function lireQuartsDuJour(client, siteId, jour) {
+    const cle = siteId + '|' + jour;
+    const deja = quartsDuJourLus.get(cle);
+    if (deja && (deja.lueA === null || Date.now() - deja.lueA < 3000)) return deja.promesse;
+    const entree = { lueA: null, promesse: null };
+    entree.promesse = Promise.resolve(client.from('audits_caisse')
+      .select('quart, ecart_piste, ecart_boutique, valide_le_piste, valide_le_boutique')
+      .eq('site', siteId).eq('date', jour))
+      .then(({ data, error }) => {
+        if (error) { quartsDuJourLus.delete(cle); return { data: null, error }; }
+        entree.lueA = Date.now();
+        return { data, error: null };
+      }, (error) => { quartsDuJourLus.delete(cle); return { data: null, error }; });
+    quartsDuJourLus.set(cle, entree);
+    return entree.promesse;
+  }
+
   async function chargerControlesVerifyRestants(client, siteId, timezone) {
     // Jour de la station (sites.timezone) : le paramètre `timezone` reste accepté pour les appelants
     // existants mais n'est plus la source ; fuseau indéterminé => null, jamais la date UTC.
     const aujourdhui = await nexusAujourdhuiStation(siteId);
     if (!aujourdhui) { console.error('Contrôles restants : fuseau de la station indéterminé, jour impossible à dater.'); return null; }
-    const { data, error } = await client.from('audits_caisse')
-      .select('quart, ecart_piste, ecart_boutique, valide_le_piste, valide_le_boutique')
-      .eq('site', siteId).eq('date', aujourdhui);
+    const { data, error } = await lireQuartsDuJour(client, siteId, aujourdhui);
     if (error) { console.error('Chargement audits_caisse (contrôles restants):', error); return null; }
     const quartsValides = new Set(
       (data || [])
@@ -295,6 +314,6 @@
     chargerJournalDecisions,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRappels,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,
-    chargerMessagesAdvisor, chargerControlesVerifyRestants,
+    chargerMessagesAdvisor, chargerControlesVerifyRestants, lireQuartsDuJour,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
