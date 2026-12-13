@@ -577,7 +577,9 @@ t('cas 14 — les deux chemins tiennent sur un écran de téléphone', () => {
     // 24/11/2026 (Lot 3 bureau) : deux colonnes de l'accueil employé, en vue bureau activée seulement (≥ 900 px) ; mise en page seule,
     // toute règle est préfixée par body.accueil-piste.nexus-desktop #accueilPisteHote et rien n'est masqué (vérifié plus bas).
     const deuxColonnesBureau = /^@media\s*\(min-width:\s*900px\)\s*$/.test(entete) && /^\s*(body\.accueil-piste\.nexus-desktop #accueilPisteHote[^{]*\{[^}]*\}\s*)+$/.test(m[1]);
-    const presentation = tailleIconesMobile || deuxColonnesBureau || /^@media\s*\((?:hover:\s*hover|prefers-reduced-motion:\s*reduce)\)\s*$/.test(entete);
+    // PULSE-07 (D2) : la carte de Pulse passe en deux colonnes en vue bureau, dès 1000 px (priorités et Pilotage). Seules des règles de #entrepriseCard, aucune ne masque : le panneau Pilotage est AFFICHÉ ici (masqué ailleurs), les autres accès restent tous présents.
+    const pilotageBureau = /^@media\s*\(min-width:\s*1000px\)\s*$/.test(entete) && /^\s*(body\.pulse-gestion\.nexus-desktop #entrepriseCard[^{]*\{[^}]*\}\s*)+$/.test(m[1]) && !/display:\s*none|visibility:\s*hidden/.test(m[1]);
+    const presentation = tailleIconesMobile || deuxColonnesBureau || pilotageBureau || /^@media\s*\((?:hover:\s*hover|prefers-reduced-motion:\s*reduce)\)\s*$/.test(entete);
     assert.ok(presentation || /^\s*(body(?:\.nexus-desktop)?:has\(\.am-marqueur\)[^{]*\{[^}]*\}\s*)+$/.test(m[1]),
       'une media query hors du bloc dirigeant pourrait masquer un chemin selon la largeur — à réexaminer');
     assert.ok(!/display:\s*none|visibility:\s*hidden|opacity:\s*0\b|height:\s*0\b/.test(m[1]),

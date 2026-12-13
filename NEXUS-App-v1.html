@@ -958,6 +958,26 @@
   .pulse-loupe:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pulse-loupe-touche{display:none; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
   @media (hover:hover){ .pulse-loupe-touche{display:inline;} }   /* l'indication clavier n'a de sens qu'avec une souris ou un clavier : jamais sur un écran tactile */
+  /* PULSE-07 (D2) : espace Pilotage. Masqué par défaut ; en vue bureau, à partir de 1000 px de fenêtre, la carte passe en deux colonnes : priorités à gauche,
+     Pilotage à droite (liens seulement). Sous 1000 px et en vue mobile : l'ordre d'avant, sans le panneau (la barre inférieure et la feuille Menu portent ces accès). Jetons du thème. */
+  .pulse-pilotage{display:none;}
+  .pulse-pil-titre{font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); margin:0 0 8px;}
+  .pulse-pil-liste{list-style:none; margin:0; padding:0; display:grid; gap:6px;}
+  .pulse-pil-lien{display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 12px; border:1px solid var(--hairline); border-radius:12px; background:color-mix(in srgb, var(--panel) 60%, transparent); color:var(--text); text-decoration:none;}
+  .pulse-pil-lien:hover{border-color:var(--cyan);}
+  .pulse-pil-lien:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-pil-lien.locked-forfait{opacity:.45; cursor:default;}
+  .pulse-pil-icone{flex:0 0 24px; display:inline-flex;}
+  .pulse-pil-texte{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+  .pulse-pil-nom{font-family:var(--sans); font-size:14px; font-weight:600; color:var(--text);}
+  .pulse-pil-desc{font-family:var(--sans); font-size:12px; line-height:1.35; color:var(--text-mid);}
+  .pulse-pil-chevron{flex:0 0 auto; color:var(--text-mid); font-size:18px;}
+  @media (min-width:1000px){
+    body.pulse-gestion.nexus-desktop #entrepriseCard{display:grid; grid-template-columns:minmax(0,1fr) 320px; column-gap:28px; align-items:start;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseSynthese, body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseAxes, body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseFiche{grid-column:1 / -1;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-titre, body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-liste, body.pulse-gestion.nexus-desktop #entrepriseCard > .reprise-bloc, body.pulse-gestion.nexus-desktop #entrepriseCard > .entreprise-footer{grid-column:1;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .pulse-pilotage:not([hidden]){display:block; grid-column:2; grid-row:4 / 8; margin-top:22px;}
+  }
   #pulseBandeau{padding:14px 16px 12px;}
   #pulseBandeau .nx-signature{margin-top:6px;}
   #pulseBandeau .pulse-date{margin-top:0;}
@@ -1091,6 +1111,8 @@
         <span id="entreprisePrioritesPlus"></span>
         <a class="entreprise-brief-lien" href="NEXUS-Brief-v1.html" data-brief-nexus="1">Voir tout dans Brief →</a>
       </div>
+      <!-- PULSE-07 (D2) : espace Pilotage, vue bureau seulement (plan 5.5 et 5.7), rempli depuis le registre de navigation (nexus-pulse-pilotage.js). -->
+      <aside class="pulse-pilotage" id="pulsePilotage" aria-label="Pilotage" hidden></aside>
     </div>
 
     <!-- PULSE-03a (b) : les six cartes « Que voulez-vous faire ? » sont retirées (décision du gérant). Leurs intentions sont des mots-clés de la
@@ -1798,6 +1820,7 @@
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
 <script defer src="nexus-pulse-priorites.js?v=20261213g3"></script>
+<script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
@@ -4038,6 +4061,14 @@
     if (estNiveauManager) {
       document.getElementById('conseillerEmployeWrap').style.display = 'none';
       document.querySelectorAll('[data-role="manager"]').forEach(el => el.style.display = '');
+      // PULSE-07 (D2) : l'espace Pilotage est rempli depuis le registre AVANT le verrouillage par forfait, qui grise les liens Professional et Brief non inclus.
+      try {
+        const pil = document.getElementById('pulsePilotage');
+        if (pil && window.NexusPulsePilotage && window.NexusNavigation) {
+          pil.innerHTML = NexusPulsePilotage.html(NexusPulsePilotage.entrees(NexusNavigation), id => window.NexusIcones ? NexusIcones.img(id, 24, { decoratif: true, ancien: '' }) : '');
+          pil.hidden = !pil.innerHTML;
+        }
+      } catch (e) { /* le panneau reste masqué : la navigation passe par la barre, la feuille Menu et la recherche */ }
 
       // "Explorer NEXUS" (27/07/2026) — regroupe Piloter, Performer,
       // Exécuter, Équipe et Administrer (tous 100% manager, sauf
@@ -4061,6 +4092,7 @@
       forfaitProfessional = await verrouillerNavForfait(employee.site_id);
       FORFAIT_PRO_HOME = forfaitProfessional !== false ? true : false; appliquerForfaitFavoris(); // PULSE-03b : favoris Professional grisés sur Essential
       briefNexusInclus = await verrouillerNavBriefNexus(employee.site_id);
+      try { if (window.NexusPulsePilotage) NexusPulsePilotage.marquerVerrous(document.getElementById('pulsePilotage')); } catch (e) { /* mention seule */ }
       const pointageActifManager = await chargerPointageActif(employee.site_id);
       // PULSE-06 (A) : le ☰ n'est plus monté pour la gestion (barre inférieure + feuille « Menu » + profil). Seul l'employé le garde.
       // monterMenuAccueil({ estNiveauManager: true, enService: false, roleDuJour: employee.role, receptionApplicable: true, fdjApplicable: forfaitProfessional === true, pointageActif: pointageActifManager === true });
