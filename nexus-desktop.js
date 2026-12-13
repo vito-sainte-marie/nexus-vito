@@ -1005,6 +1005,104 @@ async function nexusAppliquerVerrousForfait(sidebar) {
     }
   } catch (err) { /* forfait illisible : le menu reste tel quel */ }
 }
+
+// PULSE-03b : barre inférieure mobile (gestion seulement) : Pulse, Cockpit, Tempo, Équipe (Planning), Menu. Un module Professional est grisé sur un site Essential
+// (même règle que le menu bureau). Absente des pages de saisie et des pages que l'employé utilise (liste ci-dessous, établie à partir du registre).
+const NEXUS_PULSE_HREF = 'NEXUS-App-v1.html';
+const NEXUS_BARRE_SANS_BARRE = ['mod-inventaire', 'mod-fdj', 'mod-reception-carburant', 'mod-missions', 'mod-dates-courtes-releve'];
+const NEXUS_BARRE_ENTREES = [
+  { id: 'pulse', libelle: 'Pulse', pulse: true, icone: 'mod-accueil', module: null },
+  { id: 'cockpit', libelle: 'Cockpit', icone: 'mod-cockpit', module: 'mod-cockpit' },
+  { id: 'tempo', libelle: 'Tempo', icone: 'mod-tempo', module: 'mod-tempo' },
+  { id: 'equipe', libelle: 'Équipe', icone: 'mod-planning', module: 'mod-planning' },
+];
+// La barre s'affiche sauf sur les pages de saisie et sur celles que l'employé utilise (accès « tous » dans le registre).
+function nexusBarreMobileVisible(page, registre) {
+  if (!registre) return false;
+  const m = registre.parHref(page);
+  if (m && m.acces === 'tous') return false;
+  return !NEXUS_BARRE_SANS_BARRE.some(id => { const x = registre.parId(id); return x && x.href === page; });
+}
+// Entrées de la barre, avec leur état : verrouillé si le module est Professional et le site ne l'est pas (forfait illisible : rien ne change).
+function nexusBarreMobileEntrees(registre, forfait, estProfessional) {
+  return NEXUS_BARRE_ENTREES.map(e => {
+    const m = e.module ? registre.parId(e.module) : null;
+    const href = e.pulse ? NEXUS_PULSE_HREF : (m && m.href);
+    const verrou = !!m && m.forfait === 'professional' && forfait !== null && forfait !== undefined && !estProfessional(forfait);
+    return { id: e.id, libelle: e.libelle, href, icone: e.icone, verrouille: verrou, actif: false };
+  });
+}
+async function nexusInstallerBarreMobile() {
+  try {
+    if (document.getElementById('nexus-barre-mobile')) return;
+    if (!window.NexusNavigation) await nexusChargerScript('nexus-navigation.js');
+    const page = window.location.pathname.split('/').pop() || 'index.html';
+    if (!nexusBarreMobileVisible(page, window.NexusNavigation)) return;
+    if (typeof NexusForfait === 'undefined') await nexusChargerScript('nexus-forfait.js');
+    let forfait = null;
+    if (nexusEmployeMenu && nexusEmployeMenu.site_id) forfait = await nexusForfaitDuMenu(nexusEmployeMenu.site_id);
+    const entrees = nexusBarreMobileEntrees(window.NexusNavigation, forfait, (f) => NexusForfait.estProfessional(f));
+    const style = document.createElement('style');
+    style.textContent = `
+    #nexus-barre-mobile{position:fixed; left:0; right:0; bottom:0; z-index:8000; display:flex; background:var(--panel,#10161d); border-top:1px solid var(--hairline,#26303b); padding-bottom:env(safe-area-inset-bottom);}
+    #nexus-barre-mobile a,#nexus-barre-mobile button{flex:1; min-width:0; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; background:none; color:var(--text-mid,#8A96A5); font:inherit; font-size:11px; text-decoration:none; cursor:pointer;}
+    #nexus-barre-mobile .nx-bm-emoji{font-size:18px; line-height:1;}
+    #nexus-barre-mobile [aria-current="page"]{color:var(--cyan,#4fc3d9); font-weight:600;}
+    #nexus-barre-mobile [aria-disabled="true"]{opacity:.45; cursor:not-allowed;}
+    #nexus-barre-mobile :focus-visible{outline:2px solid var(--cyan,#4fc3d9); outline-offset:-3px;}
+    body.nexus-barre-mobile{padding-bottom:calc(64px + env(safe-area-inset-bottom));}`;
+    document.head.appendChild(style);
+    const nav = document.createElement('nav'); nav.id = 'nexus-barre-mobile'; nav.setAttribute('aria-label', 'Navigation principale');
+    entrees.forEach(e => {
+      const a = document.createElement(e.verrouille ? 'button' : 'a');
+      if (e.verrouille) { a.type = 'button'; a.setAttribute('aria-disabled', 'true'); a.setAttribute('aria-label', e.libelle + ' : ' + NEXUS_MENTION_FORFAIT); a.addEventListener('click', (ev) => { ev.preventDefault(); nexusMontrerToastForfait(); }); }
+      else { a.href = e.href; if (e.href === page) a.setAttribute('aria-current', 'page'); }
+      const em = document.createElement('span'); em.className = 'nx-bm-emoji'; em.setAttribute('aria-hidden', 'true');
+      if (window.NexusIcones) em.innerHTML = window.NexusIcones.img(e.icone, 22, { decoratif: true, ancien: '' }); // icônes du registre, jamais d'emoji fonctionnel
+      const lb = document.createElement('span'); lb.textContent = e.libelle;
+      a.appendChild(em); a.appendChild(lb); nav.appendChild(a);
+    });
+    const menu = document.createElement('button'); menu.type = 'button'; menu.setAttribute('aria-haspopup', 'dialog');
+    const me = document.createElement('span'); me.className = 'nx-bm-emoji'; me.setAttribute('aria-hidden', 'true');
+    me.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22" focusable="false"><path d="M4 6h14M4 11h14M4 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    const ml = document.createElement('span'); ml.textContent = 'Menu'; menu.appendChild(me); menu.appendChild(ml);
+    menu.addEventListener('click', () => nexusOuvrirMenuMobile(forfait));
+    nav.appendChild(menu);
+    document.body.appendChild(nav); document.body.classList.add('nexus-barre-mobile');
+  } catch (err) { /* barre indisponible : la page reste utilisable */ }
+}
+// Feuille « Menu » : toutes les catégories du registre, mêmes verrous que le menu bureau. Nœuds DOM seulement.
+function nexusOuvrirMenuMobile(forfait) {
+  if (document.getElementById('nexus-menu-mobile')) return;
+  const N = window.NexusNavigation; if (!N) return;
+  const retour = document.activeElement;
+  const fond = document.createElement('div'); fond.id = 'nexus-menu-mobile'; fond.setAttribute('role', 'dialog'); fond.setAttribute('aria-modal', 'true'); fond.setAttribute('aria-label', 'Menu NEXUS');
+  fond.style.cssText = 'position:fixed;inset:0;z-index:9000;background:var(--bg,#0b0f14);color:var(--text,#fff);overflow:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom));';
+  const tete = document.createElement('div'); tete.style.cssText = 'display:flex;align-items:center;justify-content:space-between;min-height:48px;';
+  const titre = document.createElement('strong'); titre.textContent = 'Menu';
+  const fermer = document.createElement('button'); fermer.type = 'button'; fermer.textContent = 'Fermer'; fermer.setAttribute('aria-label', 'Fermer le menu'); fermer.style.cssText = 'min-height:44px;min-width:44px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;';
+  tete.appendChild(titre); tete.appendChild(fermer); fond.appendChild(tete);
+  const verrouilles = nexusHrefsAVerrouiller(N.MODULES.map(m => m.href), (h) => N.parHref(h), forfait, (f) => NexusForfait.estProfessional(f));
+  const recherche = document.createElement('button'); recherche.type = 'button'; recherche.textContent = 'Rechercher un module'; recherche.style.cssText = 'width:100%;min-height:48px;margin:8px 0 4px;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
+  recherche.addEventListener('click', () => { fermerMenu(false); nexusOuvrirRecherche(); });
+  fond.appendChild(recherche);
+  N.groupesMenu().forEach(g => {
+    const h = document.createElement('div'); h.textContent = g.nom; h.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(h);
+    g.items.forEach(it => {
+      const lock = verrouilles.indexOf(it.href) !== -1;
+      const a = document.createElement(lock ? 'button' : 'a'); a.textContent = it.label;
+      a.style.cssText = 'display:flex;align-items:center;width:100%;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hairline,#26303b);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;';
+      if (lock) { a.type = 'button'; a.setAttribute('aria-disabled', 'true'); a.style.opacity = '.45'; a.setAttribute('aria-label', it.label + ' : ' + NEXUS_MENTION_FORFAIT); a.addEventListener('click', () => nexusMontrerToastForfait()); }
+      else a.href = it.href;
+      fond.appendChild(a);
+    });
+  });
+  function fermerMenu(rendreFocus) { document.removeEventListener('keydown', clavier, true); if (fond.parentNode) fond.parentNode.removeChild(fond); if (rendreFocus && retour && retour.focus) retour.focus(); }
+  function clavier(ev) { if (ev.key === 'Escape') { ev.preventDefault(); fermerMenu(true); } }
+  fermer.addEventListener('click', () => fermerMenu(true));
+  document.addEventListener('keydown', clavier, true);
+  document.body.appendChild(fond); fermer.focus();
+}
 function nexusInitVueBureau() {
   const style = document.createElement('style');
   style.textContent = NEXUS_DESKTOP_CSS;
@@ -1053,6 +1151,7 @@ function nexusInitVueBureau() {
       if (estGestion) nexusAppliquerVerrousForfait(sidebar);
     });
   } else {
+    nexusRoleGestion().then((gestion) => { if (gestion) nexusInstallerBarreMobile(); });
     const bouton = document.createElement('button');
     bouton.type = 'button';
     bouton.className = 'nexus-vue-bureau-flottant';

@@ -841,6 +841,9 @@
   }
   /* PULSE-02 : le bandeau réutilise nexus-entete.css (classes de Brief). Ici : uniquement la disposition des informations techniques. */
   .pulse-bandeau{margin:12px 12px 0;}
+  .outil-verrouille{opacity:.5; cursor:not-allowed;}
+  .outil-vide{padding:14px; font-size:12.5px; color:var(--text-dim);}
+  .outil-reessayer{min-height:44px; padding:0 12px; border:1px solid var(--hairline); border-radius:8px; background:transparent; color:var(--cyan); font:inherit; cursor:pointer;}
   .pulse-actions{display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 20px; margin-top:12px;}
   .pulse-actions .pulse-tech{margin-top:0;}
   .pulse-recherche{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; font:inherit; font-size:12.5px; color:var(--text); cursor:pointer;}
@@ -997,7 +1000,7 @@
          compterRappelsUrgents() est conservée : encore appelée pour le
          badge "Urgent" du menu (voir ligne ~2385). -->
 
-    <div class="section-tag">Vos raccourcis</div>
+    <div class="section-tag">Mes favoris</div>
     <div class="outils-grid" id="outilsGrid"></div>
   </div>
 
@@ -1629,7 +1632,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213n3"></script>
+<script defer src="nexus-desktop.js?v=20261213n5"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1679,6 +1682,7 @@
 <script defer src="nexus-app-donnees.js?v=20261204a0"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
+<script defer src="nexus-favoris.js?v=20261213n1"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ------------------------------------------------------------
   // Calendrier fournisseurs partagé — extrait le 24/07/2026 (était
@@ -2042,8 +2046,7 @@
   // Ordre par urgence du jour (11/08/2026, demande de Frédéric — "le
   // raccourci qui nécessite une action peut temporairement passer
   // visuellement devant... sans modifier la configuration du manager").
-  // Ne touche JAMAIS station_config.raccourcis (les favoris choisis par le
-  // manager restent identiques) — uniquement l'ORDRE d'affichage du jour,
+  // Ne touche JAMAIS aux favoris choisis (preferences_utilisateur) — uniquement l'ORDRE d'affichage du jour,
   // recalculé à chaque chargement à partir de signaux déjà chargés
   // ailleurs sur cette page (Article 11 : jamais un second calcul).
   // Chaque raccourci sans signal d'urgence connu reste à 0 (aucun
@@ -2069,38 +2072,53 @@
       .map(x => x.href);
   }
 
-  // `raccourcisSite` : tableau de href venu de station_config.raccourcis
-  // (voir chargerRaccourcisHome), ou null si le site n'a jamais configuré
-  // les siens — repli sur RACCOURCIS_DEFAUT, jamais un écran vide. Une
-  // entrée qui ne correspond plus à rien du catalogue (page renommée,
-  // forfait changé) est silencieusement ignorée plutôt que d'afficher un
-  // lien cassé.
-  function renderOutilsGrid(ctx, raccourcisSite) {
-    const liste = ((raccourcisSite && raccourcisSite.length) ? raccourcisSite : RACCOURCIS_DEFAUT)
-      .filter(href => RACCOURCIS_CATALOGUE[href])
-      .slice(0, MAX_RACCOURCIS);
-    const listeAffichee = trierParUrgenceDuJour(liste.length ? liste : RACCOURCIS_DEFAUT, ctx);
-    document.getElementById('outilsGrid').innerHTML = listeAffichee.map(href => {
-      const cat = RACCOURCIS_CATALOGUE[href];
+  // PULSE-03b : « Mes favoris ». Les favoris sont personnels (table preferences_utilisateur, 8 au plus, identifiants mod-* du registre) ; plus aucune lecture de
+  // station_config.raccourcis. `favorisIds` : tableau d'identifiants, [] (aucun choix : état vide) ou null (lecture impossible : message, jamais un favori inventé).
+  const LIEN_MES_FAVORIS = 'NEXUS-Parametres-Station-v1.html#mes-favoris';
+  let FORFAIT_PRO_HOME = null; // null tant que le forfait n'est pas lu
+  function appliquerForfaitFavoris() {
+    document.querySelectorAll('#outilsGrid .outil-card[data-forfait-pro="1"]').forEach(a => {
+      if (FORFAIT_PRO_HOME === false) {
+        if (a.getAttribute('href')) { a.dataset.hrefVerrouille = a.getAttribute('href'); a.removeAttribute('href'); }
+        a.classList.add('outil-verrouille'); a.setAttribute('aria-disabled', 'true'); a.setAttribute('role', 'link');
+        const d = a.querySelector('.outil-desc'); if (d) d.textContent = NexusFavoris.MENTION_FORFAIT;
+      }
+    });
+  }
+  function renderOutilsGrid(ctx, favorisIds) {
+    const grille = document.getElementById('outilsGrid');
+    const echap = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    if (favorisIds === null) {
+      grille.innerHTML = '<div class="outil-vide" role="status">Vos favoris sont indisponibles pour le moment. <button type="button" class="outil-reessayer" id="favorisReessayer">Réessayer</button></div>';
+      return;
+    }
+    const { modules } = NexusFavoris.normaliser(favorisIds, NexusNavigation, !!ctx.estCreateur);
+    if (!modules.length) {
+      grille.innerHTML = '<a class="outil-card outil-vide-carte" href="' + LIEN_MES_FAVORIS + '"><div class="outil-icon">' + (window.NexusIcones ? window.NexusIcones.img('mod-parametres', 56, { decoratif: true, ancien: '' }) : '') + '</div><div class="outil-title">Configurer mes favoris</div><div class="outil-desc">Choisissez jusqu\'à ' + NexusFavoris.MAX_FAVORIS + ' modules à retrouver ici.</div></a>';
+      return;
+    }
+    const parHref = new Map(modules.map(m => [m.href, m]));
+    const hrefs = trierParUrgenceDuJour(modules.map(m => m.href), ctx);
+    grille.innerHTML = hrefs.map(href => {
+      const m = parHref.get(href);
+      const cat = RACCOURCIS_CATALOGUE[href] || { module: m.iconeV2 ? m.id : undefined, icone: m.icon, emoji: m.emoji };
+      const desc = RACCOURCIS_CATALOGUE[href] ? descriptionRaccourci(href, ctx) : echap(m.desc);
       return `
-        <a class="outil-card" href="${href}">
+        <a class="outil-card" href="${echap(href)}"${m.forfait === 'professional' ? ' data-forfait-pro="1"' : ''}>
           <div class="outil-icon">${iconeRaccourciHTML(cat)}</div>
-          <div class="outil-title">${cat.label}</div>
-          <div class="outil-desc">${descriptionRaccourci(href, ctx)}</div>
+          <div class="outil-title">${echap(m.libelle)}</div>
+          <div class="outil-desc">${desc}</div>
         </a>`;
     }).join('');
+    appliquerForfaitFavoris();
   }
 
-  // Chargée une seule fois par visite (pas besoin de la refaire à chaque
-  // rendu) — voir initPosteManager, en parallèle du reste des données
-  // manager du jour.
-  async function chargerRaccourcisHome(site) {
-    const { data, error } = await nexusClient.from('station_config').select('raccourcis').eq('site', site).maybeSingle();
-    if (error) { console.error('Chargement raccourcis (station_config):', error); return null; }
-    if (!(data && Array.isArray(data.raccourcis) && data.raccourcis.length)) return null;
-    // Ancien raccourci Tempo : on le lit comme la nouvelle version, sans rien écrire en base.
-    const lus = data.raccourcis.map(h => h === 'NEXUS-Tempo-v1.html' ? 'NEXUS-Tempo-v2.html' : h);
-    return lus.filter((h, i) => lus.indexOf(h) === i);
+  // Chargée une seule fois par visite, en parallèle du reste (remplace la lecture de station_config.raccourcis : une requête pour une requête).
+  // Retourne les identifiants, [] si aucun choix, null si la lecture échoue.
+  async function chargerFavorisHome(userId) {
+    const r = await NexusFavoris.lire(nexusClient, userId);
+    if (r.erreur) { console.error('Chargement favoris (preferences_utilisateur):', r.erreur); return null; }
+    return r.favoris;
   }
 
   // Pouls d'activité de l'en-tête (27/07/2026, demande de Frédéric — "le
@@ -2118,6 +2136,7 @@
   // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
   const PULSE_TECH = { recalcul: null, dates: [] };
   (function(){ const k = document.getElementById('pulseRechercheTouche'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || '')) k.textContent = '⌘ K'; })();
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#favorisReessayer')) { e.preventDefault(); location.reload(); } });
   document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('#pulseRecherche'); if (r) { e.preventDefault(); if (window.nexusOuvrirRecherche) window.nexusOuvrirRecherche(); } });
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; });
   function majBandeauTechnique() {
@@ -2171,7 +2190,7 @@
       margePlusResultat,
       constatTempo,
       messagesAdvisor,
-      raccourcisSite,
+      favorisLus,
       statutCarburants,
       alertesFdjNonVues,
     ] = await Promise.all([
@@ -2182,7 +2201,7 @@
       NexusAppDonnees.chargerMargePlusHome(nexusClient, SITE_HOME),
       NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME),
       NexusConseillerDonnees.chargerMessagesAdvisor(nexusClient, SITE_HOME),
-      chargerRaccourcisHome(SITE_HOME),
+      chargerFavorisHome(employee.id),
       NexusAppDonnees.chargerStatutCarburantsHome(nexusClient, SITE_HOME, FUSEAU_STATION),
       NexusAppDonnees.chargerAlertesFdjNonVuesHome(nexusClient, SITE_HOME),
     ]);
@@ -2246,8 +2265,8 @@
       nbPriorites, nbASurveiller, meilleureOpportunite, controlesVerify,
       constatLitresTempo: constatTempo.constatLitres,
       nbRecommandations: nbPriorites,
-      statutCarburants, alertesFdjNonVues,
-    }, raccourcisSite);
+      statutCarburants, alertesFdjNonVues, estCreateur: !!employee.est_createur,
+    }, favorisLus);
   }
 
   // Pointage du manager (24/07/2026, refactoré le 27/07/2026) — voir
@@ -3952,6 +3971,7 @@
       await initPosteManager(employee);
       try { await initParcoursManager(employee, roleDuJour, quartDuJour, serviceCourant); } catch (e) { console.error('Parcours du quart (manager):', e); }
       forfaitProfessional = await verrouillerNavForfait(employee.site_id);
+      FORFAIT_PRO_HOME = forfaitProfessional !== false ? true : false; appliquerForfaitFavoris(); // PULSE-03b : favoris Professional grisés sur Essential
       briefNexusInclus = await verrouillerNavBriefNexus(employee.site_id);
       const pointageActifManager = await chargerPointageActif(employee.site_id);
       monterMenuAccueil({ estNiveauManager: true, enService: false, roleDuJour: employee.role, receptionApplicable: true, fdjApplicable: forfaitProfessional === true, pointageActif: pointageActifManager === true });
