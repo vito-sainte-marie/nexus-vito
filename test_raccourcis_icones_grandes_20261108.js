@@ -20,7 +20,8 @@ const bloc = (src, entete) => {
 };
 const APP = lire('NEXUS-App-v1.html');
 const MOBILE = bloc(APP, '@media (max-width:599px){\n    .outil-icon{');
-const hors = APP.replace(MOBILE, '');
+// PULSE-06 (C) : les favoris de Pulse (#outilsGrid) passent en grille compacte ; les règles de base des icônes agrandies restent celles-ci (mesurées hors #outilsGrid).
+const hors = APP.replace(MOBILE, '').split('\n').filter(l => !/^\s*#outilsGrid/.test(l)).join('\n');
 const px = (c, re) => { const m = c.match(re); return m ? Number(m[1]) : null; };
 
 t('bureau : icône 56 px dans une pastille de 72 px', () => {

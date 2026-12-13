@@ -470,6 +470,11 @@
   body:has(.am-marqueur) .am-poste .ap-poste-texte{box-sizing:border-box; width:100%;}
   body:has(.am-marqueur) .am-poste::after{display:none;}
   body:has(.am-marqueur):has(.am-parcours) .am-poste{height:auto; min-height:104px;}
+  /* PULSE-06 (C) : bouton de service de la gestion réduit (104 px à 60 px), zone tactile conservée ; libellé et règles de la prise de poste inchangés. */
+  body:has(.am-marqueur) .ap-poste.am-poste{height:auto; min-height:60px; margin-bottom:0;}
+  body:has(.am-marqueur) .ap-poste.am-poste .ap-poste-texte{padding:10px 16px; gap:0;}
+  body:has(.am-marqueur) .ap-poste.am-poste .ap-poste-nom{font-size:16px;}
+  body:has(.am-marqueur) .ap-poste.am-poste .am-poste-lien{margin-top:0; font-size:12.5px;}
   body:has(.am-marqueur) .am-parcours{padding:0 0 4px;}
   body:has(.am-marqueur) .am-parcours-bouton{margin-top:10px;}
   body:has(.am-marqueur) .am-parcours-fait{margin-top:10px; font-size:15px; font-weight:600; color:var(--green);}
@@ -756,6 +761,19 @@
   .conseiller-footer b{color:var(--green);}
 
   .outils-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 20px;}
+  /* PULSE-06 (C) : favoris en grille compacte, 3 colonnes à 375 px et 4 dès 430 px : icône du registre, libellé, zone tactile de 44 px au moins.
+     Règles limitées à #outilsGrid : les grandes cartes des autres usages (.outil-card) et les icônes agrandies de la recette du 08/11 sont inchangées. */
+  #outilsGrid{grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:8px;}
+  #outilsGrid .outil-card{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:4px; min-height:88px; padding:10px 6px; text-align:center;}
+  #outilsGrid .outil-card .outil-icon{width:40px; height:40px; margin:0; border-radius:12px;}
+  #outilsGrid .outil-card .outil-icon img{width:36px; height:36px;}
+  #outilsGrid .outil-card .outil-icon > span{font-size:28px;}
+  #outilsGrid .outil-card .outil-title{font-size:12px; line-height:1.25; overflow-wrap:break-word;}
+  /* La description reste dans la page pour les lecteurs d'écran ; elle n'occupe plus de place. */
+  #outilsGrid .outil-card .outil-desc{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;}
+  /* Sans favori : bandeau compact pleine largeur vers les Paramètres. */
+  #outilsGrid .outil-card.outil-vide-carte{grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:flex-start; gap:12px; min-height:56px; padding:10px 14px; text-align:left;}
+  #outilsGrid .outil-card.outil-vide-carte .outil-desc{position:static; width:auto; height:auto; margin:2px 0 0; overflow:visible; clip:auto; white-space:normal;}
   .outil-card{background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:16px; text-decoration:none; color:var(--text); display:block;}
   /* Icônes de « Vos raccourcis » agrandies (Guardian 6721554975, 08/11/2026) : 56 px sur bureau, 48 px sous 600 px, dans une
      pastille de 72 px (64 px). L'icône est déjà une tuile du kit : la pastille n'a plus de fond propre (pas de tuile dans la tuile).
@@ -922,6 +940,7 @@
   #pulseBandeau .pulse-tech summary{min-height:44px; padding:0 10px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel);}
   #pulseBandeau .pulse-tech[open] > :not(summary){position:relative; z-index:4;}
   #pulseBandeau .pulse-tech[open]{position:absolute; top:0; right:0; width:min(320px, calc(100vw - 40px)); padding:0 0 10px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  body.pulse-gestion .nexus-build-estampille{display:none;}   /* PULSE-06 (C) : l'estampille de build est une ligne du profil pour la gestion */
   .pulse-statut{display:flex; align-items:center; gap:8px; margin:4px 16px; font-size:12px; color:var(--text-mid);}
   #pulseAffichage .mm-theme{padding:4px 16px 8px;}
   #pulseAffichage .mm-titre{padding:8px 16px 4px;}
@@ -974,7 +993,7 @@
           <p class="pulse-statut" id="pulseStatut"><span class="statut-dot" aria-hidden="true"></span>Connecté</p>
           <div id="pulseAffichage"></div>
           <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><a id="pulseProgression" href="NEXUS-Progression-v1.html">Ma progression et mes séries</a><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
         </details>
         </div>
       </div>
@@ -1045,14 +1064,7 @@
     <!-- PULSE-03a (b) : les six cartes « Que voulez-vous faire ? » sont retirées (décision du gérant). Leurs intentions sont des mots-clés de la
          recherche universelle (⌘ K) : INTENTIONS dans nexus-navigation.js, chacune mène directement à ses modules de destination.
          « Vous ne savez pas où commencer ? » reste un raccourci vers Brief NEXUS. -->
-    <a class="intention-demarrage" href="NEXUS-Brief-v1.html" data-brief-nexus="1">
-      <span class="id-emoji">🎯</span>
-      <div class="id-corps">
-        <div class="id-titre">Vous ne savez pas où commencer ?</div>
-        <div class="id-texte">Brief NEXUS analyse votre activité et vous montre les priorités du moment.</div>
-      </div>
-      <span class="id-fleche">→</span>
-    </a>
+    <!-- PULSE-06 (C) : « Vous ne savez pas où commencer ? » retiré : Brief reste à « Voir tout dans Brief → » (synthèse), dans la feuille Menu et dans la recherche. -->
 
     <!-- "À retenir aujourd'hui" et "Aujourd'hui" retirés le 10/08/2026
          (demande de Frédéric, "simplifie l'écran") — la carte "Votre
@@ -1218,7 +1230,7 @@
   </div>
   </div>
 
-  <div data-role="manager" style="display:none;">
+  <div data-role="manager" style="display:none;" id="plusBloc">
     <div class="plus-toggle" id="plusToggle">Explorer NEXUS <span id="plusToggleBadge"></span> <span class="chev">▾</span></div>
     <div class="plus-zone" id="plusZone"></div>
   </div>
@@ -1753,7 +1765,7 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
-<script defer src="nexus-pulse-priorites.js?v=20261213f1"></script>
+<script defer src="nexus-pulse-priorites.js?v=20261213g3"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
@@ -2138,6 +2150,7 @@
     if (PULSE_TECH.recalcul) li.push('Dernier chargement de la page : ' + PULSE_TECH.recalcul + ' (heure de l\'appareil).');
     PULSE_TECH.dates.forEach(d => li.push(d.nom + ' : données au ' + (NexusDateDonnees.formater(d.date) || 'date inconnue') + '.'));
     if (!PULSE_TECH.dates.length) li.push('Aucune date de données lue pour le moment.');
+    if (window.NEXUS_BUILD) li.push('NEXUS build ' + window.NEXUS_BUILD.id + ' · commit ' + window.NEXUS_BUILD.commit + '.');
     ul.innerHTML = li.map(t => '<li>' + String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join('');
   }
   // Nom du commerce courant : bandeau et pied de page (le pied de page portait un nom de station écrit en dur).
@@ -3651,14 +3664,6 @@
   // porte est masqué pour eux, et leur fin de service ne passe pas par
   // `termine` sans pointage : on n'attend donc aucun état de service. Ce lien
   // ne lit rien, n'écrit rien et ne dit pas « Votre service est terminé ».
-  function afficherMaProgressionManager(employee) {
-    const hote = document.getElementById('prisePosteHote');
-    if (!hote || employee.consultation_externe || document.getElementById('maProgressionManager')) return;
-    hote.insertAdjacentHTML('beforeend',
-      '<a class="ma-progression-mini" href="NEXUS-Progression-v1.html" id="maProgressionManager">'
-      + '<div class="ma-progression-mini-texte"><b>Ma progression</b></div>'
-      + '<span class="ma-progression-mini-lien">Voir mes séries →</span></a>');
-  }
 
   // Accueil du dirigeant, V1 visuelle : affichage seul, aucune donnée lue ni écrite.
   // La marque ViTO est réservée aux sites de cette liste explicite ; tout autre
@@ -3945,7 +3950,7 @@
     // le bouton de NEXUS-Prise-De-Poste-v1.html, seule écriture de `shifts`
     // du dépôt.
     renderPrisePoste(employee, serviceCourant, estNiveauManager);
-    if (estNiveauManager) afficherMaProgressionManager(employee);
+    // PULSE-06 (C) : « Ma progression » n'est plus un teaser sous le bouton de service : c'est une entrée du profil (#pulseProgression).
 
     // PULSE-06 (A) : pour la gestion, la salutation est sous le titre Pulse et la déconnexion dans le profil : plus de doublon dans l'en-tête.
     if (!estNiveauManager) document.getElementById('sessionInfo').innerHTML =
@@ -4011,6 +4016,8 @@
       // avec ses items partagés (data-role="all") — voir le commentaire du
       // 27/07/2026 au-dessus de ce groupe dans le HTML.
       const plusZone = document.getElementById('plusZone');
+      // PULSE-06 (C) : « Explorer NEXUS » n'est plus affiché sur Pulse : le registre complet est dans la feuille « Menu » de la barre, et l'alerte d'import Decenium y est reprise (événement nexus:import-decenium).
+      const plusBloc = document.getElementById('plusBloc'); if (plusBloc) plusBloc.style.setProperty('display', 'none', 'important');
       ['piloter', 'performer', 'executer', 'equipe', 'administrer', 'aide', 'administrer-createur'].forEach(g => {
         const wrap = document.querySelector(`.groupe-wrap[data-groupe="${g}"]`);
         if (wrap) plusZone.appendChild(wrap);
@@ -4192,6 +4199,9 @@
       badge.innerHTML = html;
       if (html) nav.classList.add('urgent');
       // Le groupe est replié dans « Explorer NEXUS » : la pastille d'import remonte sur le bouton.
+      // PULSE-06 (C) : l'alerte d'import migre vers l'entrée « Menu » de la barre et la feuille (nexus-desktop.js), tant qu'une intervention est nécessaire.
+      window.NEXUS_IMPORT_RAPPEL = IMPORT_DECENIUM_RAPPEL ? { texte: IMPORT_DECENIUM_RAPPEL.texte } : null;
+      window.dispatchEvent(new CustomEvent('nexus:import-decenium'));
       const pastille = document.getElementById('plusToggleBadge');
       if (pastille) pastille.innerHTML = IMPORT_DECENIUM_RAPPEL ? '<span class="badge-urgent">● Import Decenium</span>' : '';
       let ligne = document.getElementById('navRappelsImport');

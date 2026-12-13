@@ -1080,6 +1080,8 @@ async function nexusInstallerBarreMobile() {
     #nexus-barre-mobile .nx-bm-emoji{font-size:18px; line-height:1;}
     #nexus-barre-mobile [aria-current="page"]{color:var(--cyan,#4fc3d9); font-weight:600;}
     #nexus-barre-mobile [aria-disabled="true"]{opacity:.45; cursor:not-allowed;}
+    #nexus-barre-mobile button{position:relative;}
+    #nexus-barre-mobile .nx-bm-pastille{display:none; position:absolute; top:6px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:var(--red,#e5484d); border:2px solid var(--panel,#0b0f14);}
     #nexus-barre-mobile :focus-visible{outline:2px solid var(--cyan,#4fc3d9); outline-offset:-3px;}
     body.nexus-barre-mobile{padding-bottom:calc(64px + env(safe-area-inset-bottom));}
     /* Recette du 13/12 (F4) : le bouton « Vue bureau » restait sous la barre (z-index 80 contre 8000). Au-dessus d'elle, jamais recouvert. */
@@ -1100,6 +1102,10 @@ async function nexusInstallerBarreMobile() {
     me.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22" focusable="false"><path d="M4 6h14M4 11h14M4 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     const ml = document.createElement('span'); ml.textContent = 'Menu'; menu.appendChild(me); menu.appendChild(ml);
     menu.addEventListener('click', () => nexusOuvrirMenuMobile(forfait));
+    // PULSE-06 (C) : l'alerte d'import Decenium (rappel système, seulement quand une intervention est nécessaire) vit désormais ici : pastille sur « Menu » + ligne dans la feuille.
+    const pastille = document.createElement('span'); pastille.className = 'nx-bm-pastille'; pastille.setAttribute('aria-hidden', 'true'); menu.appendChild(pastille);
+    const majPastille = () => { const r = window.NEXUS_IMPORT_RAPPEL; pastille.style.display = r ? 'block' : 'none'; menu.setAttribute('aria-label', r ? 'Menu : ' + r.texte : 'Menu'); };
+    majPastille(); window.addEventListener('nexus:import-decenium', majPastille);
     nav.appendChild(menu);
     document.body.appendChild(nav); document.body.classList.add('nexus-barre-mobile');
     nexusAlignerBarreMobile(); window.addEventListener('resize', nexusAlignerBarreMobile); window.addEventListener('orientationchange', nexusAlignerBarreMobile);
@@ -1120,6 +1126,12 @@ function nexusOuvrirMenuMobile(forfait) {
   const recherche = document.createElement('button'); recherche.type = 'button'; recherche.textContent = 'Rechercher un module'; recherche.style.cssText = 'width:100%;min-height:48px;margin:8px 0 4px;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
   recherche.addEventListener('click', () => { fermerMenu(false); nexusOuvrirRecherche(); });
   fond.appendChild(recherche);
+  if (window.NEXUS_IMPORT_RAPPEL) {
+    const imp = document.createElement('a'); imp.id = 'nexus-menu-import'; imp.setAttribute('role', 'status'); imp.href = 'NEXUS-Parametres-Rappels-v1.html';
+    imp.textContent = '● ' + window.NEXUS_IMPORT_RAPPEL.texte;
+    imp.style.cssText = 'display:flex;align-items:center;min-height:48px;margin:4px 0;padding:0 12px;border:1px solid var(--red,#e5484d);border-radius:10px;color:var(--red,#e5484d);text-decoration:none;font:inherit;';
+    fond.appendChild(imp);
+  }
   // Bascule vue bureau / vue mobile : même fonction que le bouton flottant, aucun nouveau mécanisme (recette du 13/12, F4).
   const bascule = document.createElement('button'); bascule.type = 'button'; bascule.id = 'nexus-menu-vue-bureau';
   bascule.textContent = nexusEstVueBureau() ? 'Passer en vue mobile' : 'Passer en vue bureau';

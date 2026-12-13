@@ -58,7 +58,9 @@ const EPREUVES = {
     let ref; try { ref = execSync('git show origin/production:NEXUS-App-v1.html 2>/dev/null || git show FETCH_HEAD:NEXUS-App-v1.html', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }
     // PULSE-03a (b) : seuls les six liens des cartes « Que voulez-vous faire ? » disparaissent (décision du gérant) ; toute autre destination doit rester.
     const retires = (h) => !/NEXUS-Documentation-v1\.html\?intention=/.test(h);
-    assert.deepStrictEqual(hrefs(blocManager(src)), hrefs(blocManager(ref)).filter(retires));
+    // PULSE-06 (C) : « Vous ne savez pas où commencer ? » est retiré : un des deux liens vers Brief disparaît (l'autre, « Voir tout dans Brief → », reste).
+    const attendu = hrefs(blocManager(ref)).filter(retires); const k = attendu.indexOf('href="NEXUS-Brief-v1.html"'); if (k >= 0 && /<a class="intention-demarrage"/.test(ref)) attendu.splice(k, 1);   // seulement si la référence porte encore ce raccourci
+    assert.deepStrictEqual(hrefs(blocManager(src)), attendu);
   },
   'les deux images existent, poids bornés': () => {
     assert(fs.statSync(path.join(__dirname, 'assets/accueil/accueil-station-vito-1600.webp')).size < 200 * 1024);

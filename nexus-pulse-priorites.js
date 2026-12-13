@@ -69,7 +69,7 @@
     if (e.controlesAValider === null) indispos.push('Contrôles de caisse');
     else if (e.controlesAValider > 0) ajouter('action', 'Verify', e.controlesAValider + ' contrôle' + pl(e.controlesAValider, '', 's') + ' de caisse à valider aujourd\'hui.', LIENS.verify);
     if (e.missionsRestantes === null) indispos.push('Missions');
-    else if (e.missionsRestantes > 0) ajouter('action', 'Missions', e.missionsRestantes + ' mission' + pl(e.missionsRestantes, '', 's') + ' pas encore faite' + pl(e.missionsRestantes, '', 's') + ' aujourd\'hui.', LIENS.missions);
+    else if (e.missionsRestantes > 0) ajouter('action', 'Missions', e.missionsRestantes + ' mission' + pl(e.missionsRestantes, '', 's') + ' pas encore faite' + pl(e.missionsRestantes, '', 's') + ' aujourd\'hui (catalogue du jour).', LIENS.missions);
     if (e.alertesInv === null) indispos.push('Alertes d\'inventaire');
     else {
       const autres = (e.alertesInv || 0) - (e.alertesInvCritiques || 0);   // les critiques sont déjà dans les risques avérés
