@@ -76,3 +76,11 @@ Jouée sur Test avec la migration dans la même transaction, puis avec sept muta
 
 Non éprouvé ici : le refus de lecture à un employé. La lecture passe par `resultats_lire_courant`, inchangée (managers et gérant,
 décision du 01/12) ; les nouvelles lignes n'ont aucune autre voie de lecture.
+
+## 5. RP-1d-bis : jours couverts (migration 20261213100000)
+Défaut constaté en Production (#409, Guardian 7662649024, contrôle 3.1) : RP-1d jugeait « mesure » un mois dont tous les quarts existants sont validés, même si la caisse ne couvre pas tout le mois (juillet : 14 jours). Règle corrigée : « mesure » seulement si le mois est terminé (fuseau du site), si `jours_piste` = jours du mois et si tous les quarts sont validés ; sinon « partiel » (au moins un quart validé) ou « non_mesure ».
+- **Application** : une seule migration, deux fonctions remplacées (`produits_mesurer_bons`, `produits_empreinte_etat`), aucun objet créé. Les mois portant des bons sont redemandés au passage suivant du job (l'empreinte change). Les lignes `jours_piste` et `jours_du_mois_piste` s'ajoutent ; `jours_du_mois_piste` et non `jours_du_mois` pour ne pas entrer en collision avec la ligne de couverture des ventes, déjà publiée sous `@station`.
+- **Épreuve** : `supabase/epreuves/rp1d_bis_bons_jours.sql`, 10 contrôles (31 jours = mesure ; 14 jours = partiel ; 30 jours = partiel ; un quart non validé = partiel ; mois en cours = partiel ; aucun quart validé = non mesuré ; empreinte ; cinq lignes ; droits fermés).
+- **Mutants** (Test, chacun doit rougir) : sans le contrôle des jours (contrôles 2 et 3) ; sans le contrôle de fin de mois (5) ; sans le contrôle des quarts validés (4 et 7) ; empreinte sans le segment RP-1d-bis (7).
+- **Contrôle Production après application** (lecture seule, filtré sur le site) : `resultats_lire_courant('produits', '2026-07')` doit donner les bons en « partiel » avec `jours_piste` = 14 ; un mois terminé et entièrement couvert reste « mesure ». Empreintes md5 des deux fonctions comparées au fichier.
+- **Retour** : `supabase/retours/20261213100000_retour_rp1d_bis.sql`.
