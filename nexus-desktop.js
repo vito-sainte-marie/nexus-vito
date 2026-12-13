@@ -1172,7 +1172,7 @@ function nexusInitVueBureau() {
   style.textContent = NEXUS_DESKTOP_CSS;
   document.head.appendChild(style);
   const styleRecherche = document.createElement('style');
-  styleRecherche.textContent = '.nexus-sb-recherche{min-width:32px; min-height:32px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; font-size:15px;} .nexus-sb-recherche:focus-visible{outline:2px solid var(--cyan,#4fc3d9);}';
+  styleRecherche.textContent = '.nexus-sb-recherche{min-width:32px; min-height:32px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; font-size:15px;} .nexus-sb-recherche:focus-visible{outline:2px solid var(--cyan,#4fc3d9);} body.pulse-gestion .nexus-sb-recherche{display:none;}';
   document.head.appendChild(styleRecherche);
   const styleAccordeon = document.createElement('style');
   styleAccordeon.textContent = `

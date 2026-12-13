@@ -939,6 +939,20 @@
   body.pulse-gestion:not(.nexus-desktop) .header-sitename{font-family:var(--sans); font-size:15px; font-weight:600; color:var(--t-text, var(--text)); line-height:1.2;}
   body.pulse-gestion:not(.nexus-desktop) .pulse-loupe{order:3; margin-left:auto; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; border:1px solid var(--t-hairline, var(--hairline)); background:color-mix(in srgb, var(--panel) 60%, transparent);}
   body.pulse-gestion:not(.nexus-desktop) .pulse-loupe .pulse-loupe-touche{display:none;}
+  .pulse-loupe-texte{display:none;}
+  /* PULSE-07 (D1), retour du gérant : rangée du haut en vue bureau. Une seule rangée de 52 px, bords alignés sur ceux du bandeau (marge de 12 px) ;
+     à gauche la zone de recherche (360 px, bouton fantôme qui ouvre la même fenêtre de recherche), à droite l'identité de la station (logo ViTO et nom).
+     Aucun logo NEXUS dans la rangée : la barre latérale le porte. La loupe de la barre latérale est masquée sur Pulse seulement. Jetons du thème, Jour et Nuit. */
+  body.pulse-gestion.nexus-desktop .header{padding:0 12px;}
+  body.pulse-gestion.nexus-desktop .header-brandrow{padding-left:0; min-height:52px; gap:12px;}
+  body.pulse-gestion.nexus-desktop .header-wordmark, body.pulse-gestion.nexus-desktop .header-mark, body.pulse-gestion.nexus-desktop .header-divider{display:none;}
+  body.pulse-gestion.nexus-desktop .pulse-loupe{order:1; flex:0 1 360px; width:360px; max-width:100%; justify-content:flex-start; gap:8px; padding:0 14px; border-radius:10px; border:1px solid var(--t-hairline, var(--hairline)); background:color-mix(in srgb, var(--panel) 60%, transparent); color:var(--t-text-mid, var(--text-mid)); font-family:var(--sans); font-size:14px;}
+  body.pulse-gestion.nexus-desktop .pulse-loupe-texte{display:inline; flex:1 1 auto; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  body.pulse-gestion.nexus-desktop .pulse-loupe .pulse-loupe-touche{margin-left:auto;}
+  body.pulse-gestion.nexus-desktop .header-brand-right{order:2; flex:0 1 auto; min-width:0; margin-left:auto; justify-content:flex-end;}
+  body.pulse-gestion.nexus-desktop .header-sitewrap{max-width:360px; min-width:0; gap:10px;}
+  body.pulse-gestion.nexus-desktop .logo-frame img{width:24px; height:24px;}
+  body.pulse-gestion.nexus-desktop .header-sitename{font-family:var(--sans); font-size:15px; font-weight:600; color:var(--t-text, var(--text)); line-height:1.2;}
   .pulse-loupe{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 8px; border:1px solid var(--hairline); border-radius:10px; background:none; color:var(--text); cursor:pointer;}
   .pulse-loupe[hidden]{display:none;}
   .pulse-loupe:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
@@ -991,7 +1005,7 @@
       <div class="header-brand-side header-brand-left">
         <button type="button" class="menu-accueil-bouton" id="menuAccueilBouton" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
         <!-- PULSE-06 (A) : la recherche est une loupe de l'en-tête pour la gestion ; le ☰ n'existe plus pour elle (la barre inférieure et sa feuille « Menu » portent la navigation). -->
-        <button type="button" class="pulse-loupe" id="pulseRecherche" aria-label="Rechercher un module" title="Rechercher un module" hidden><svg viewBox="0 0 20 20" width="20" height="20" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><kbd class="pulse-loupe-touche" id="pulseRechercheTouche">Ctrl K</kbd></button>
+        <button type="button" class="pulse-loupe" id="pulseRecherche" aria-label="Rechercher un module" title="Rechercher un module" hidden><svg viewBox="0 0 20 20" width="20" height="20" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="pulse-loupe-texte">Rechercher un module…</span><kbd class="pulse-loupe-touche" id="pulseRechercheTouche">Ctrl K</kbd></button>
         <span class="header-wordmark">NEXUS</span>
         <span class="header-divider"></span>
       </div>
@@ -1753,7 +1767,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213g4"></script>
+<script defer src="nexus-desktop.js?v=20261213h1"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
