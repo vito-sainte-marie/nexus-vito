@@ -654,6 +654,7 @@
      pourrait retomber sur une seule ligne illisible sur un petit écran ou
      sur 3 lignes inégales selon la longueur des libellés. */
   .entreprise-axes{display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:14px;}
+  @supports (width:min(1px,2px)){ .entreprise-axes{grid-template-columns:repeat(auto-fit, minmax(90px, 1fr));} }   /* PULSE-06 (B) : 3 colonnes si elles tiennent, sinon 2, jamais de nom coupé */
   /* Axes entièrement cliquables (11/08/2026, demande de Frédéric — "elles
      sont visuellement assez présentes pour que l'utilisateur ait
      naturellement envie de les toucher"). Passage de <span> à <button> :
@@ -670,7 +671,14 @@
   .axe-point-ok{background:var(--green);} .axe-point-attention{background:var(--amber);} .axe-point-corriger{background:var(--red);} .axe-point-non-mesure{background:none; border:1.5px solid var(--text-dim); box-sizing:border-box;}
   .axe-nom{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis;}
   .axe-etat{flex:0 1 auto; font-size:10px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis;}
-  .axe-etat-ok{color:var(--green);} .axe-etat-attention{color:var(--amber);} .axe-etat-corriger{color:var(--red);}
+  /* PULSE-06 (B) : tuile d'état = ligne d'en-tête (icône, point de niveau, chevron), puis le nom COMPLET, puis l'état écrit. Aucune coupe : ni ellipse ni nowrap. Présentation seule. */
+  .entreprise-axe{flex-wrap:wrap; align-items:center; align-content:flex-start; white-space:normal; overflow:visible; row-gap:3px; padding:8px 6px;}
+  .entreprise-axe .axe-icone{order:1; flex:0 0 auto; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center;}
+  .entreprise-axe .axe-icone img{width:20px; height:20px; object-fit:contain;}
+  .entreprise-axe .axe-point{order:2; flex:0 0 8px;}
+  .entreprise-axe .entreprise-axe-chevron{order:3; margin-left:auto;}
+  .entreprise-axe .axe-nom{order:4; flex:1 1 100%; min-width:0; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--text);}
+  .entreprise-axe .axe-etat{order:5; flex:1 1 100%; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-size:11px;}
   .entreprise-axes-indispo{grid-column:1 / -1; font-size:12.5px; color:var(--text-dim); padding:8px 0;}
   /* Mini-fiche (11/08/2026) : "Pourquoi ?" intermédiaire entre le badge et
      le moteur spécialisé — statut + phrase courte + lien, jamais le détail
@@ -681,16 +689,24 @@
   .fiche-lien{display:inline-block; margin-top:8px; font-family:var(--mono); font-size:12px; font-weight:700; color:var(--cyan); text-decoration:none;}
   .entreprise-footer{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:16px; padding-top:14px; border-top:1px solid var(--hairline); font-size:12.5px; color:var(--text-mid);}
   .priorites-titre{font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); margin:16px 0 6px;}
+  /* PULSE-06 (B) : les priorités sont une section à part de l'état (filet, espace), pas un prolongement de la carte des états. */
+  #entreprisePriorites{border-top:1px solid var(--hairline); padding-top:4px;}
+  #entrepriseCard .priorites-titre{margin-top:22px;}
   .priorites-liste{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px;}
   .priorites-liste li{margin:0;}
-  .priorites-ligne{display:flex; align-items:baseline; gap:8px; min-height:44px; padding:8px 4px; text-decoration:none; color:var(--text-mid); border-radius:var(--r-md, 8px);}
+  .priorites-ligne{display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 4px; text-decoration:none; color:var(--text-mid); border-radius:var(--r-md, 8px);}
   .priorites-ligne:hover, .priorites-ligne:focus-visible{background:var(--panel-hover, rgba(255,255,255,0.06));}
-  .priorites-nature{flex:0 0 auto; font-family:var(--mono); font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; border:1px solid var(--text-dim); color:var(--text-dim);}
-  .priorites-nature-risque{border-color:var(--red); color:var(--red);} .priorites-nature-vigilance{border-color:var(--amber); color:var(--amber);}
+  /* PULSE-06 (B) : la nature n'est plus une pastille encadrée en monospace : un point de couleur (niveau) et le nom du domaine en texte simple. */
+  .priorites-nature{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12.5px; font-weight:600; color:var(--text); max-width:42%;}
+  .priorites-nature::before{content:""; flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--text-dim);}
+  .priorites-nature-risque::before{background:var(--red);} .priorites-nature-vigilance::before{background:var(--amber);} .priorites-nature-action::before{background:var(--cyan);}
+  .priorites-icone{flex:0 0 auto; width:18px; height:18px; display:inline-flex;} .priorites-icone img{width:18px; height:18px; object-fit:contain;}
+  .priorites-chevron{flex:0 0 auto; color:var(--text-dim); font-size:14px;}
+  .priorites-sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;}
   .priorites-texte{flex:1 1 auto; font-size:13px; line-height:1.4;}
-  .priorites-echeance{flex:0 0 auto; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .priorites-echeance{flex:0 0 auto; font-size:11px; color:var(--text-dim);}
   .reprise-bloc[hidden]{display:none;}
-  .reprise-depuis{flex:0 0 auto; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .reprise-depuis{flex:0 0 auto; font-size:11px; color:var(--text-dim);}
   .priorites-vide{font-size:13px; color:var(--text-dim); padding:8px 4px;}
   .entreprise-brief-lien{font-family:var(--mono); font-size:12px; font-weight:700; color:var(--cyan); text-decoration:none;}
 
@@ -1880,6 +1896,13 @@
   // ouvert referme la fiche plutôt que de la rouvrir identique.
   const echapTexte = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+  // PULSE-06 (B) : icône officielle du registre d'icônes pour la destination d'une ligne (état ou priorité). Vide si l'icône n'existe pas : le texte suffit.
+  function iconeModuleParLien(href) {
+    try {
+      const m = window.NexusNavigation && NexusNavigation.parHref(String(href || '').split('?')[0]);
+      return m && window.NexusIcones ? NexusIcones.img(m.id, 20, { decoratif: true, ancien: '' }) : '';
+    } catch (e) { return ''; }
+  }
   function renderAxesEntreprise(axes, indisponible) {
     const axesEl = document.getElementById('entrepriseAxes');
     AXES_COURANTS = axes;
@@ -1888,7 +1911,7 @@
       renderFicheAxe();
       return;
     }
-    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
+    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
     axesEl.querySelectorAll('.entreprise-axe').forEach(btn => {
       btn.addEventListener('click', () => toggleFicheAxe(Number(btn.dataset.idx)));
     });
@@ -1919,7 +1942,7 @@
       plus.textContent = '';
       return;
     }
-    ul.innerHTML = p.lignes.map(l => `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}">${echapTexte(l.natureLibelle)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}</a></li>`).join('');
+    ul.innerHTML = p.lignes.map(l => `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}"><span class="priorites-sr">${echapTexte(l.natureLibelle)} : </span>${echapTexte(l.domaine || l.natureLibelle)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`).join('');
     plus.textContent = p.tronque ? `${p.total - p.lignes.length} autre${p.total - p.lignes.length > 1 ? 's' : ''} dans Brief` : '';
   }
 
@@ -1927,7 +1950,7 @@
     const bloc = document.getElementById('entrepriseReprise');
     const ul = document.getElementById('entrepriseRepriseListe');
     if (r.vide) { bloc.hidden = true; ul.innerHTML = ''; return; }
-    const lignes = r.lignes.map(l => `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature">${echapTexte(l.domaine)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.depuis ? `<span class="reprise-depuis">${echapTexte(l.depuis)}</span>` : ''}</a></li>`);
+    const lignes = r.lignes.map(l => `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature">${echapTexte(l.domaine)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.depuis ? `<span class="reprise-depuis">${echapTexte(l.depuis)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`);
     if (r.indisponibles.length) lignes.push(`<li class="priorites-vide">Reprise indisponible : ${echapTexte(r.indisponibles.join(', '))}.</li>`);
     ul.innerHTML = lignes.join('');
     bloc.hidden = false;
