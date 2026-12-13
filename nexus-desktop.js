@@ -1032,6 +1032,21 @@ function nexusBarreMobileEntrees(registre, forfait, estProfessional) {
     return { id: e.id, libelle: e.libelle, href, icone: e.icone, verrouille: verrou, actif: false };
   });
 }
+// Accès du menu hamburger de l'Accueil (nexus-menu-accueil.js) absents du registre de navigation : repris dans la feuille « Menu » (PULSE-06, A).
+// Ils sont lus dans NexusMenuAccueil (source unique) : aucun lien n'est recopié ici, donc aucune dérive possible.
+let nexusAccesGestion = { terrain: [], poste: null };
+async function nexusChargerAccesGestion() {
+  try {
+    if (!window.NexusMenuAccueil) await nexusChargerScript('nexus-menu-accueil.js');
+    const N = window.NexusNavigation, MA = window.NexusMenuAccueil; if (!MA || !N) return;
+    const gs = MA.groupes({ estNiveauManager: true, enService: false, roleDuJour: 'manager', receptionApplicable: true, fdjApplicable: false, pointageActif: false });
+    const toutes = gs.flatMap(g => g.entrees).filter(e => e.href && e.href !== '#' && !N.parHref(String(e.href).split('?')[0]));
+    nexusAccesGestion = {
+      terrain: toutes.filter(e => e.code === 'jaugeage' || e.code === 'index'),
+      poste: toutes.find(e => e.code === 'changer_poste') || null,
+    };
+  } catch (e) { /* la feuille garde ses entrées du registre */ }
+}
 async function nexusInstallerBarreMobile() {
   try {
     if (document.getElementById('nexus-barre-mobile')) return;
@@ -1042,6 +1057,7 @@ async function nexusInstallerBarreMobile() {
     let forfait = null;
     if (nexusEmployeMenu && nexusEmployeMenu.site_id) forfait = await nexusForfaitDuMenu(nexusEmployeMenu.site_id);
     const entrees = nexusBarreMobileEntrees(window.NexusNavigation, forfait, (f) => NexusForfait.estProfessional(f));
+    await nexusChargerAccesGestion();
     const style = document.createElement('style');
     style.textContent = `
     #nexus-barre-mobile{position:fixed; left:0; right:0; bottom:0; z-index:8000; display:flex; background:var(--panel,#10161d); border-top:1px solid var(--hairline,#26303b); padding-bottom:env(safe-area-inset-bottom);}
@@ -1094,6 +1110,13 @@ function nexusOuvrirMenuMobile(forfait) {
   bascule.style.cssText = 'width:100%;min-height:48px;margin:4px 0;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
   bascule.addEventListener('click', nexusBasculerVueBureau);
   fond.appendChild(bascule);
+  // PULSE-06 (A) : le menu hamburger de l'accueil n'existe plus pour la gestion. Ce que la feuille ne couvrait pas (accès hors registre)
+  // y est : Jaugeage et Relevés d'index (« Terrain »), Changer de poste, Se déconnecter. Mêmes liens que le menu hamburger (NexusMenuAccueil).
+  const styleLigne = 'display:flex;align-items:center;width:100%;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hairline,#26303b);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;';
+  if (nexusAccesGestion.terrain.length) {
+    const hTerrain = document.createElement('div'); hTerrain.textContent = 'Terrain'; hTerrain.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(hTerrain);
+    nexusAccesGestion.terrain.forEach(e => { const a = document.createElement('a'); a.href = e.href; a.textContent = e.libelle; a.setAttribute('data-acces', e.code); a.style.cssText = styleLigne; fond.appendChild(a); });
+  }
   N.groupesMenu().forEach(g => {
     const h = document.createElement('div'); h.textContent = g.nom; h.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(h);
     g.items.forEach(it => {
@@ -1105,6 +1128,11 @@ function nexusOuvrirMenuMobile(forfait) {
       fond.appendChild(a);
     });
   });
+  const hCompte = document.createElement('div'); hCompte.textContent = 'Mon compte'; hCompte.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(hCompte);
+  if (nexusAccesGestion.poste) { const poste = document.createElement('a'); poste.href = nexusAccesGestion.poste.href; poste.textContent = nexusAccesGestion.poste.libelle; poste.setAttribute('data-acces', 'changer_poste'); poste.style.cssText = styleLigne; fond.appendChild(poste); }
+  const sortie = document.createElement('button'); sortie.type = 'button'; sortie.textContent = 'Se déconnecter'; sortie.setAttribute('data-acces', 'deconnexion'); sortie.style.cssText = styleLigne;
+  sortie.addEventListener('click', () => { if (typeof nexusLogout === 'function') nexusLogout(); });
+  fond.appendChild(sortie);
   function fermerMenu(rendreFocus) { document.removeEventListener('keydown', clavier, true); if (fond.parentNode) fond.parentNode.removeChild(fond); if (rendreFocus && retour && retour.focus) retour.focus(); }
   function clavier(ev) { if (ev.key === 'Escape') { ev.preventDefault(); fermerMenu(true); } }
   fermer.addEventListener('click', () => fermerMenu(true));

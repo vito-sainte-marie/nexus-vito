@@ -874,13 +874,41 @@
   .pulse-tech summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pulse-tech ul{margin:0; padding:0 0 4px 16px;}
   .pulse-profil-liens{margin:6px 0 0 16px; display:flex; flex-wrap:wrap; gap:4px 14px;}
-  .pulse-profil-liens button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
-  .pulse-profil-liens button:hover{opacity:.8; text-decoration:underline;}
+  .pulse-profil-liens a, .pulse-profil-liens button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
+  .pulse-profil-liens a:hover, .pulse-profil-liens button:hover{opacity:.8; text-decoration:underline;}
   .pulse-profil-liens button:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pulse-profil-liens button:active{transform:scale(.98);}
   .pulse-sq{display:inline-block; width:7em; height:1em; border-radius:6px; background:var(--hairline); opacity:.6; animation:pulse-sq 1.4s ease-in-out infinite;}
   @keyframes pulse-sq{50%{opacity:.25;}}
   @media (prefers-reduced-motion:reduce){.pulse-sq{animation:none;}}
+
+  /* PULSE-06 (A) : en-tête de la gestion resserré, loupe, bandeau compact avec la photo en fond. Règles limitées à Pulse (body.pulse-gestion, #pulseBandeau). */
+  body.pulse-gestion .header{padding:8px 16px 6px;}
+  body.pulse-gestion .header-statut-row, body.pulse-gestion #sessionInfo{display:none !important;}
+  body.pulse-gestion .header-brandrow{gap:8px;}
+  body.pulse-gestion .header-mark-img{max-height:28px; width:auto;}
+  body.pulse-gestion .header-wordmark{font-size:13px;}
+  .pulse-loupe{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 8px; border:1px solid var(--hairline); border-radius:10px; background:none; color:var(--text); cursor:pointer;}
+  .pulse-loupe[hidden]{display:none;}
+  .pulse-loupe:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-loupe-touche{display:none; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  @media (hover:hover){ .pulse-loupe-touche{display:inline;} }   /* l'indication clavier n'a de sens qu'avec une souris ou un clavier : jamais sur un écran tactile */
+  #pulseBandeau{padding:14px 16px 12px;}
+  #pulseBandeau .nx-signature{margin-top:6px;}
+  #pulseBandeau .pulse-date{margin-top:0;}
+  .pulse-fraicheur{margin:4px 0 0; font-size:12px; line-height:1.4; color:var(--text-dim);}
+  #pulseBandeau > .am-banniere{position:absolute; inset:0; z-index:0; margin:0; height:auto; border:0; border-radius:0; background:none; overflow:hidden; pointer-events:none; -webkit-mask-image:linear-gradient(to right, transparent 0%, color-mix(in srgb, black 40%, transparent) 45%, black 100%); mask-image:linear-gradient(to right, transparent 0%, color-mix(in srgb, black 40%, transparent) 45%, black 100%);}
+  #pulseBandeau > .am-banniere img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 40%;}
+  #pulseBandeau > .am-banniere::after{content:none;}
+  #pulseBandeau > .nx-corps{position:relative; z-index:1;}
+  #pulseBandeau .pulse-actions{margin-top:0; position:absolute; top:6px; right:8px; z-index:3;}
+  #pulseBandeau .pulse-tech{margin-top:0;}
+  #pulseBandeau .pulse-tech summary{min-height:44px; padding:0 10px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel);}
+  #pulseBandeau .pulse-tech[open] > :not(summary){position:relative; z-index:4;}
+  #pulseBandeau .pulse-tech[open]{position:absolute; top:0; right:0; width:min(320px, calc(100vw - 40px)); padding:0 0 10px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  .pulse-statut{display:flex; align-items:center; gap:8px; margin:4px 16px; font-size:12px; color:var(--text-mid);}
+  #pulseAffichage .mm-theme{padding:4px 16px 8px;}
+  #pulseAffichage .mm-titre{padding:8px 16px 4px;}
 </style>
 </head>
 <body class="accueil-attente">
@@ -889,6 +917,8 @@
     <div class="header-brandrow">
       <div class="header-brand-side header-brand-left">
         <button type="button" class="menu-accueil-bouton" id="menuAccueilBouton" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
+        <!-- PULSE-06 (A) : la recherche est une loupe de l'en-tête pour la gestion ; le ☰ n'existe plus pour elle (la barre inférieure et sa feuille « Menu » portent la navigation). -->
+        <button type="button" class="pulse-loupe" id="pulseRecherche" aria-label="Rechercher un module" title="Rechercher un module" hidden><svg viewBox="0 0 20 20" width="20" height="20" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><kbd class="pulse-loupe-touche" id="pulseRechercheTouche">Ctrl K</kbd></button>
         <span class="header-wordmark">NEXUS</span>
         <span class="header-divider"></span>
       </div>
@@ -920,17 +950,15 @@
         <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · Piloter</p>
         <h1 class="nx-titre nx-in" style="--nx-d:100ms">Pulse</h1>
         <p class="nx-signature nx-in" style="--nx-d:150ms" id="pulseSignature"></p>
-        <div class="nx-champs">
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Station</span><span class="nx-val" id="pulseStation"><span class="pulse-sq" aria-hidden="true"></span></span></span>
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Aujourd'hui</span><span class="nx-val" id="pulseDate"><span class="pulse-sq" aria-hidden="true"></span></span></span>
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
-        </div>
+        <p class="nx-signature nx-in pulse-date" style="--nx-d:200ms" id="pulseDate"><span class="pulse-sq" aria-hidden="true"></span></p>
+        <p class="pulse-fraicheur nx-in" style="--nx-d:250ms" id="pulseFraicheur">Fraîcheur inconnue</p>
         <div class="pulse-actions">
-          <button type="button" class="pulse-recherche" id="pulseRecherche" aria-label="Rechercher un module"><span class="pulse-recherche-icone" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> Rechercher <kbd id="pulseRechercheTouche">Ctrl K</kbd></button>
           <details class="pulse-tech" id="pulseTech">
-          <summary>Profil et informations techniques</summary>
+          <summary aria-label="Profil et informations techniques">Profil</summary>
+          <p class="pulse-statut" id="pulseStatut"><span class="statut-dot" aria-hidden="true"></span>Connecté</p>
+          <div id="pulseAffichage"></div>
           <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
         </details>
         </div>
       </div>
@@ -1657,7 +1685,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213f2"></script>
+<script defer src="nexus-desktop.js?v=20261213g1"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -3896,9 +3924,10 @@
     renderPrisePoste(employee, serviceCourant, estNiveauManager);
     if (estNiveauManager) afficherMaProgressionManager(employee);
 
-    document.getElementById('sessionInfo').innerHTML =
+    // PULSE-06 (A) : pour la gestion, la salutation est sous le titre Pulse et la déconnexion dans le profil : plus de doublon dans l'en-tête.
+    if (!estNiveauManager) document.getElementById('sessionInfo').innerHTML =
       `<span class="session-bonjour">Bonjour ${employee.nom} · </span><a href="#" id="logout" style="color:var(--cyan);">Se déconnecter</a>`;
-    document.getElementById('logout').addEventListener('click', (e) => {
+    if (!estNiveauManager) document.getElementById('logout').addEventListener('click', (e) => {
       e.preventDefault();
       nexusLogout();
     });
@@ -3935,6 +3964,13 @@
     // jamais dans #taglineRole directement, sous peine d'effacer les
     // points animés (span.dots-anim) qui vit juste à côté dans le HTML.
     if (estNiveauManager) { const t = document.getElementById('taglineRole'); if (t) t.style.display = 'none'; const hl = document.getElementById('headerLive'); if (hl) hl.style.display = 'none'; }
+    // PULSE-06 (A) : en-tête de la gestion resserré (doublons retirés), loupe de recherche dans l'en-tête, thème dans le profil (il vivait dans le ☰).
+    if (estNiveauManager) {
+      document.body.classList.add('pulse-gestion');
+      const loupe = document.getElementById('pulseRecherche'); if (loupe) loupe.hidden = false;
+      const aff = document.getElementById('pulseAffichage');
+      if (aff && typeof NexusTheme !== 'undefined') { aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff); }
+    }
     document.getElementById('taglineTexte').textContent = estNiveauManager
       ? "Le Centre d'Intelligence NEXUS analyse votre commerce et hiérarchise vos priorités"
       : 'Le Coach NEXUS prépare votre journée et vous aide à donner le meilleur de vous-même';
@@ -3964,7 +4000,8 @@
       FORFAIT_PRO_HOME = forfaitProfessional !== false ? true : false; appliquerForfaitFavoris(); // PULSE-03b : favoris Professional grisés sur Essential
       briefNexusInclus = await verrouillerNavBriefNexus(employee.site_id);
       const pointageActifManager = await chargerPointageActif(employee.site_id);
-      monterMenuAccueil({ estNiveauManager: true, enService: false, roleDuJour: employee.role, receptionApplicable: true, fdjApplicable: forfaitProfessional === true, pointageActif: pointageActifManager === true });
+      // PULSE-06 (A) : le ☰ n'est plus monté pour la gestion (barre inférieure + feuille « Menu » + profil). Seul l'employé le garde.
+      // monterMenuAccueil({ estNiveauManager: true, enService: false, roleDuJour: employee.role, receptionApplicable: true, fdjApplicable: forfaitProfessional === true, pointageActif: pointageActifManager === true });
     } else {
       // Refonte "Apple-like" (20/08/2026) — un seul orchestrateur
       // regroupe désormais tout ce qui était dispersé ici (pointage,
