@@ -8,8 +8,8 @@
 //      catalogue, puis Équipe en sixième (elle n'a plus de constructeur
 //      depuis Brief v4 lot A : affichée « Non noté », tel quel) ;
 //   2. classer chaque statut en quatre familles pour la couleur ;
-//   3. dire « Non mesuré » quand le moteur ne mesure pas (jamais « tout va
-//      bien » par défaut, jamais une pastille grise muette).
+//   3. afficher le mot du moteur tel quel ; « Non mesuré » seulement quand le
+//      secteur n'a pas pu être lu (jamais « tout va bien » par défaut).
 // Le statut brut du moteur est conservé tel quel dans `statut` : c'est lui que
 // l'épreuve compare à Brief.
 //
@@ -18,8 +18,9 @@
 (function (global) {
   'use strict';
 
-  // Familles de statut. Tout statut absent de ces listes est « Non mesuré » :
-  // un statut inconnu n'est jamais présenté comme sain.
+  // Familles de statut. Tout statut absent de ces listes (« Maîtrise non mesurée »,
+  // « Données insuffisantes », « Non évaluée », inconnu) va dans la famille neutre, jamais dans « ok » ;
+  // son mot reste celui du moteur.
   const STATUTS_OK = ['Sous contrôle', 'En progression', 'Cible atteinte', 'Référence certifiée', 'Stable'];
   const STATUTS_ATTENTION = ['À confirmer', 'À relancer', 'À surveiller', 'Sous la cible', 'À actualiser'];
   const STATUTS_CORRIGER = ['À corriger', 'En repli'];
@@ -42,9 +43,10 @@
     return 'non-mesure';
   }
 
-  // Mot affiché : celui du moteur (donc de Brief) quand il mesure, « Non mesuré » sinon.
+  // Mot affiché : toujours le statut du moteur, tel quel, dès qu'il existe (Brief affiche le même mot).
+  // « Non mesuré » est réservé au secteur qui n'a pas pu être lu (aucun statut).
   function libelleStatut(statut) {
-    return classeStatut(statut) === 'non-mesure' ? 'Non mesuré' : statut;
+    return statut ? statut : 'Non mesuré';
   }
 
   function jjmmaaaa(iso) {

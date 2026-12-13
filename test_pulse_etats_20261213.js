@@ -27,8 +27,11 @@ const CAS = {
   surveiller: { jourStation: jour, carburants: null, facteurs: facteurs(-0.04, 0.2), margePlusResultat: { nbEcarts: 4, gainPotentiel: 120, candidatTop: null }, fdjResume: fdj(6), constatTempo: tempo(25, 20), controlesVerifyRestants: 1, nbCritiquesCaisse: 0, siteId: 'site-test' },
   corriger: { jourStation: jour, carburants: null, facteurs: facteurs(-0.2, 0.1), margePlusResultat: { nbEcarts: 9, gainPotentiel: 900, candidatTop: null }, fdjResume: fdj(6), constatTempo: tempo(80, 20), controlesVerifyRestants: 2, nbCritiquesCaisse: 2, siteId: 'site-test' },
   nonMesure: { jourStation: jour, carburants: null, facteurs: null, margePlusResultat: null, fdjResume: null, constatTempo: tempo(0, 0), controlesVerifyRestants: 0, nbCritiquesCaisse: 0, siteId: 'site-test' },
+  // Statuts réellement affichés par Brief en Production le 13/12 : Commerce « Maîtrise non mesurée », Marge « Non évaluée », Carburants « Données insuffisantes ».
+  productionActuelle: { jourStation: jour, carburants: null, facteurs: { evolutionReelle: 0.02, margeReelle: 0.27, margeOfficielle: null, dateFinPaire: jour, cibleMarge: null }, margePlusResultat: { nbEcarts: 0, gainPotentiel: 0, candidatTop: null }, fdjResume: fdj(6), constatTempo: tempo(2, 20), controlesVerifyRestants: 0, nbCritiquesCaisse: 0, siteId: 'site-test' },
   obsolete: { jourStation: jour, carburants: null, facteurs: facteurs(0.01, 0.26), margePlusResultat: null, fdjResume: { nbQuartsControles: 4, fraicheur: { mode: 'perime', dateReference: '2026-11-20', joursEcoules: 23 }, evolutionCa: null }, constatTempo: tempo(3, 20), controlesVerifyRestants: 0, nbCritiquesCaisse: 0, siteId: 'site-test' },
 };
+const bonStatut = (d) => d;
 const brief = d => M.construireSecteurs(ACTIFS.secteurs, d);          // la voix de Brief
 const pulse = d => E.etatsPulse(brief(d), IDS, { jourStation: d.jourStation, equipeDetail: 'x' });
 
@@ -41,11 +44,15 @@ Object.keys(CAS).forEach(nom => {
     const e = p.find(x => x.cle === id);
     assert.ok(e && parId[id], nom + '/' + id + ' : présent');
     assert.strictEqual(e.statut, parId[id].statut, nom + '/' + id + ' : statut de Pulse = statut de Brief');
+    assert.strictEqual(e.libelle, parId[id].statut, nom + '/' + id + ' : mot affiché = mot de Brief');
   });
   const e = p.find(x => x.cle === 'equipe');
   assert.strictEqual(e.statut, 'Non noté', nom + ' : Équipe affichée « Non noté », telle quelle');
   n++; console.log('OK cas « ' + nom + ' » : cinq domaines mesurables identiques à Brief, Équipe « Non noté »');
 });
+
+const pa = pulse(CAS.productionActuelle);
+ok(pa.find(x => x.cle === 'commerce').libelle === 'Maîtrise non mesurée' && pa.find(x => x.cle === 'marge').libelle === 'Non évaluée' && pa.find(x => x.cle === 'carburants').libelle === 'Données insuffisantes' && ['commerce', 'marge', 'carburants'].every(c => pa.find(x => x.cle === c).classe === 'non-mesure'), 'cas des statuts réels de Production : mots de Brief affichés, famille neutre');
 
 // Les entrées de Brief qui ne font que du texte (risques, alertes inventaire, stock, phrases) ne changent pas l'état.
 const enrichi = { ...CAS.corriger, alertesInvOuvertes: 5, alertesInvCritiquesOuvertes: 2, risqueStockTotal: 4000, phrasesRisqueMarge: ['Risque avéré'], phrasesRisqueCaisse: ['Risque caisse'], signauxRisqueMargeQualifies: [{ categorie: 'a', niveau: 'risque_avere' }] };
@@ -59,8 +66,13 @@ const obs = pulse(CAS.obsolete).find(x => x.cle === 'fdj');
 ok(obs.statut === 'À actualiser' && obs.classe === 'attention' && obs.donneesLe === '20/11/2026', 'donnée obsolète : « Données du 20/11/2026 », jamais présentée comme saine');
 
 // Un statut inconnu est « Non mesuré », jamais une pastille muette ni un état sain.
-ok(E.libelleStatut('Inventé') === 'Non mesuré' && E.classeStatut('Inventé') === 'non-mesure', 'statut inconnu : « Non mesuré »');
-ok(E.libelleStatut('Données insuffisantes') === 'Non mesuré' && E.libelleStatut('Non évaluée') === 'Non mesuré', 'données insuffisantes et non évaluée : « Non mesuré »');
+ok(E.classeStatut('Inventé') === 'non-mesure' && E.libelleStatut('Inventé') === 'Inventé', 'statut inconnu : famille neutre, mot du moteur conservé, jamais sain');
+['Maîtrise non mesurée', 'Données insuffisantes', 'Non évaluée'].forEach(st => {
+  assert.strictEqual(E.classeStatut(st), 'non-mesure', st + ' : famille neutre');
+  assert.strictEqual(E.libelleStatut(st), st, st + ' : mot du moteur conservé');
+});
+ok(true, '« Maîtrise non mesurée », « Données insuffisantes » et « Non évaluée » : famille neutre, mot de Brief affiché tel quel');
+ok(E.libelleStatut(null) === 'Non mesuré', '« Non mesuré » réservé au secteur sans statut (non lu)');
 ok(E.libelleStatut('Sous contrôle') === 'Sous contrôle' && E.libelleStatut('À corriger') === 'À corriger', 'un statut mesuré garde le mot de Brief');
 // Un secteur absent du moteur n'est jamais présenté comme sain.
 const sansFdj = E.etatsPulse(brief(CAS.sain).filter(s => s.id !== 'fdj'), IDS, {});
@@ -69,7 +81,7 @@ ok(sansFdj.find(x => x.cle === 'fdj').classe === 'non-mesure' && sansFdj.find(x 
 // MUTANTS : Pulse recalcule son propre statut. L'épreuve doit rougir.
 function egalite(fabrique, d) {
   const b = brief(d); const p = fabrique(d);
-  return b.every(s => { const e = p.find(x => x.cle === s.id); return e && e.statut === s.statut; });
+  return b.every(s => { const e = p.find(x => x.cle === s.id); return e && e.statut === s.statut && e.libelle === s.statut; });
 }
 const vraie = d => pulse(d);
 ok(Object.keys(CAS).every(k => egalite(vraie, CAS[k])), 'voix unique : égalité tenue sur les cinq cas');
@@ -79,6 +91,9 @@ const mutantSain = d => pulse(d).map(x => (x.classe === 'non-mesure' && x.cle !=
 ok(Object.keys(CAS).some(k => !egalite(mutantSain, CAS[k])), 'mutant « non mesuré lu comme sain » : détecté');
 const mutantEquipe = d => pulse(d).map(x => (x.cle === 'fdj' ? { ...x, statut: 'Sous contrôle' } : x));
 ok(Object.keys(CAS).some(k => !egalite(mutantEquipe, CAS[k])), 'mutant « FDJ de Pulse forcé » : détecté');
+
+const mutantLibelle = d => pulse(d).map(x => (x.classe === 'non-mesure' && x.statut ? { ...x, libelle: 'Non mesuré' } : x));
+ok(Object.keys(CAS).some(k => !egalite(mutantLibelle, CAS[k])), 'mutant « libellé réécrit en Non mesuré » : détecté');
 
 // Câblage : la page n'a plus de recomposition de statut par domaine.
 const APP = lire('NEXUS-App-v1.html');
