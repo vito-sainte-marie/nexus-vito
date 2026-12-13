@@ -1689,7 +1689,7 @@
 <script defer src="nexus-app-donnees.js?v=20261213a1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
-<script defer src="nexus-pulse-etats.js?v=20261213a1"></script>
+<script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
 <script defer src="nexus-favoris.js?v=20261213n1"></script>
@@ -1810,33 +1810,9 @@
   // en gardaient chacun une copie locale, "promise" identique par un
   // commentaire mais jamais garantie par le code — cette extraction rend la
   // promesse impossible à casser.
-  const { statutCommerce, statutValeur, statutEquipe, SEUIL_MIN_POINTAGES_EQUIPE } = NexusBoussoleMoteur;
+  const { SEUIL_MIN_POINTAGES_EQUIPE } = NexusBoussoleMoteur;
 
-  // Phrase de synthèse (26/07/2026, conservée telle quelle en V2) : combine
-  // la tendance Commerce avec les points de vigilance réels (marge,
-  // opérations ; plus de jour Tempo, G8) — jamais plus qu'un constat court, jamais
-  // une liste de chiffres. statutStockVal n'est plus fourni par la carte
-  // compacte (Stock ne fait pas partie des 4 axes affichés ici — voir
-  // Brief NEXUS pour le diagnostic complet), la fonction accepte toujours
-  // le paramètre pour ne pas diverger d'un futur appelant.
-  function syntheseEtatGlobal(statutCommerceVal, statutValeurVal, statutOperationsVal, statutStockVal) {
-    const concerns = [];
-    if (statutValeurVal === 'À surveiller') concerns.push('la marge boutique');
-    if (statutOperationsVal === 'À surveiller') concerns.push('les écarts de caisse');
-    if (statutStockVal === 'À surveiller') concerns.push('le stock');
-
-    const debut = statutCommerceVal === 'En progression' ? 'Votre activité progresse'
-      : statutCommerceVal === 'En repli' ? 'Votre activité recule'
-      : statutCommerceVal === 'Stable' ? 'Votre activité reste stable'
-      : null;
-
-    if (!concerns.length) {
-      if (!debut) return "NEXUS n'a pas encore assez de données pour évaluer l'état global de votre commerce.";
-      return `${debut}, sans point de vigilance identifié aujourd'hui.`;
-    }
-    const listeConcerns = concerns.length === 1 ? concerns[0] : concerns.slice(0, -1).join(', ') + ' et ' + concerns[concerns.length - 1];
-    return `${debut || 'NEXUS analyse encore votre activité'}, mais ${listeConcerns} nécessite${concerns.length > 1 ? 'nt' : ''} votre attention.`;
-  }
+  // PULSE-04 (b) : la phrase de synthèse est NexusPulseEtats.synthese(états), qui ne lit que les états rendus (voix unique).
 
   // Mini-fiches interactives par axe (11/08/2026, demande de Frédéric —
   // "elles sont visuellement assez présentes pour que l'utilisateur ait
@@ -1923,14 +1899,12 @@
     const syntheseEl = document.getElementById('entrepriseSynthese');
     const decisionsEl = document.getElementById('entrepriseDecisions');
 
-    const statutCommerceVal = statutCommerce(facteurs);
-    const statutValeurVal = statutValeur(facteurs, margePlusResultat);
-
-    syntheseEl.textContent = syntheseEtatGlobal(statutCommerceVal, statutValeurVal, statutOperationsVal, null);
-
     AXE_OUVERT = null;
     const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation });
     renderAxesEntreprise(domaines.etats, domaines.indisponible);
+    const synth = NexusPulseEtats.synthese(domaines.etats, domaines.indisponible);
+    syntheseEl.textContent = synth.texte;
+    syntheseEl.setAttribute('data-forme', synth.forme);
 
     // "Sujets" vs "décisions" (11/08/2026, demande de Frédéric) : "cela
     // évite de transformer chaque signal en décision." Le Conseiller

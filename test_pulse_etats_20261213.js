@@ -113,4 +113,32 @@ ok(!/innerHTML\s*=\s*[^;]*\ba\.detail\b(?!\))/.test(APP.slice(APP.indexOf('funct
 // Lectures ajoutées : exactement les trois listées dans la PR.
 const lect = APP.slice(APP.indexOf('PULSE-04 (a), voix unique : trois lectures'), APP.indexOf('PULSE-04 (a), voix unique : trois lectures') + 700);
 ok((lect.match(/chargerSecteursSite|chargerCandidatsFdj|chargerCandidatsCaisse/g) || []).length === 3, 'trois lectures ajoutées et seulement trois : sites, résumé FDJ, écarts de caisse');
+
+// ---- PULSE-04 (b) : synthèse honnête ----
+const sy = d => E.synthese(pulse(d));
+const forme = {};
+Object.keys(CAS).forEach(k => { forme[k] = sy(CAS[k]); });
+ok(Object.keys(CAS).every(k => ['sain', 'vigilance', 'non-mesure'].includes(forme[k].forme) && forme[k].texte.length > 0), 'la synthèse produit une forme et une phrase pour chaque cas');
+// Cas construits à la main, indépendants de l'état du moteur : les trois formes.
+const mk = (cle, classe) => ({ cle, nom: { carburants: 'Carburants', commerce: 'Commerce', marge: 'Marge', fdj: 'FDJ', operations: 'Opérations', equipe: 'Équipe' }[cle], classe, libelle: 'x', statut: 'x' });
+const SIX = classes => ['carburants', 'commerce', 'marge', 'fdj', 'operations', 'equipe'].map((c, i) => mk(c, c === 'equipe' ? 'non-mesure' : classes[i]));
+const s1 = E.synthese(SIX(['ok', 'ok', 'ok', 'ok', 'ok']));
+ok(s1.forme === 'sain' && /^Sans point de vigilance/.test(s1.texte), 'forme 1 : tous les domaines notés sont mesurés et sains : « Sans point de vigilance »');
+ok(!/Équipe/.test(s1.texte), 'Équipe (non notée par décision) n\'est ni citée comme non mesurée ni comptée comme saine');
+const s2 = E.synthese(SIX(['ok', 'ok', 'attention', 'ok', 'corriger']));
+ok(s2.forme === 'vigilance' && s2.texte === 'À corriger : Opérations. À regarder : Marge.', 'forme 2 : à corriger d\'abord, puis à regarder (ordre de gravité) : ' + s2.texte);
+const s3 = E.synthese(SIX(['ok', 'non-mesure', 'ok', 'non-mesure', 'ok']));
+ok(s3.forme === 'non-mesure' && s3.texte === 'Non mesuré : Commerce et FDJ.' && !/Sans point de vigilance/.test(s3.texte), 'forme 3 : un domaine non mesuré est cité, jamais « sans point de vigilance » : ' + s3.texte);
+const s4 = E.synthese(SIX(['ok', 'non-mesure', 'corriger', 'ok', 'attention']));
+ok(s4.forme === 'vigilance' && /À corriger : Marge\./.test(s4.texte) && /À regarder : Opérations\./.test(s4.texte) && /Non mesuré : Commerce\./.test(s4.texte), 'vigilance et non mesuré se cumulent dans la phrase : ' + s4.texte);
+ok(E.synthese([], true).forme === 'indisponible' && !/Sans point/.test(E.synthese(null, false).texte), 'lecture en erreur : aucune synthèse inventée');
+const spr = E.synthese(pulse(CAS.productionActuelle));
+ok(spr.forme === 'non-mesure' && /Carburants/.test(spr.texte) && /Commerce/.test(spr.texte) && /Marge/.test(spr.texte) && !/Sans point de vigilance/.test(spr.texte), 'cas des statuts réels de Production : les trois domaines non mesurés sont cités : ' + spr.texte);
+// Mutants.
+function syntheseMutante(etats) { return E.synthese(etats.map(e => (e.classe === 'non-mesure' && e.cle !== 'equipe' ? { ...e, classe: 'ok' } : e))); }
+ok(syntheseMutante(SIX(['ok', 'non-mesure', 'ok', 'ok', 'ok'])).forme === 'sain' && s3.forme !== 'sain', 'mutant « un domaine non mesuré lu comme sain » : la phrase mentirait, l\'épreuve forme 3 le détecte');
+function syntheseSansGravite(etats) { return E.synthese(etats.map(e => (e.classe === 'corriger' ? { ...e, classe: 'attention' } : e))); }
+ok(syntheseSansGravite(SIX(['ok', 'ok', 'attention', 'ok', 'corriger'])).texte !== s2.texte, 'mutant « à corriger traité comme à regarder » : détecté');
+// Câblage.
+ok(!/function syntheseEtatGlobal/.test(APP) && /NexusPulseEtats\.synthese\(domaines\.etats/.test(APP) && !/statutCommerce\(|statutValeur\(|statutEquipe\(/.test(APP), 'la page ne recompose plus aucun statut ni phrase de synthèse');
 console.log(n + ' épreuves OK');

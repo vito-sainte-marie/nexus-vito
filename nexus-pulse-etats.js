@@ -85,5 +85,35 @@
     });
   }
 
-  global.NexusPulseEtats = { etatsPulse, classeStatut, libelleStatut, STATUTS_OK, STATUTS_ATTENTION, STATUTS_CORRIGER, ORDRE };
+  // ------------------------------------------------------------
+  // PULSE-04 (b) : la phrase de synthèse (arbitrage A1, « synthèse honnête »).
+  // Elle ne lit QUE les états déjà rendus (aucun statut recalculé) et ne dit
+  // « Sans point de vigilance » que si tous les domaines notés sont mesurés et sains.
+  // Équipe n'est pas notée par décision (27/11) : elle ne compte ni comme non mesurée ni comme saine.
+  // Trois formes : 'sain', 'vigilance' (au moins un domaine à regarder ou à corriger), 'non-mesure'
+  // (rien à regarder mais au moins un domaine non mesuré). Vigilance et non mesuré se cumulent dans la phrase.
+  // ------------------------------------------------------------
+  function listeNoms(noms) {
+    if (noms.length <= 1) return noms.join('');
+    return noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1];
+  }
+  function synthese(etats, indisponible) {
+    if (indisponible || !etats || !etats.length) {
+      return { forme: 'indisponible', texte: 'Les états par domaine sont indisponibles : aucune synthèse n\'est donnée.' };
+    }
+    const notes = etats.filter(function (e) { return e.cle !== 'equipe'; });
+    const aCorriger = notes.filter(function (e) { return e.classe === 'corriger'; }).map(function (e) { return e.nom; });
+    const aRegarder = notes.filter(function (e) { return e.classe === 'attention'; }).map(function (e) { return e.nom; });
+    const nonMesures = notes.filter(function (e) { return e.classe === 'non-mesure'; }).map(function (e) { return e.nom; });
+    const phrases = [];
+    if (aCorriger.length) phrases.push('À corriger : ' + listeNoms(aCorriger) + '.');
+    if (aRegarder.length) phrases.push('À regarder : ' + listeNoms(aRegarder) + '.');
+    if (nonMesures.length) phrases.push('Non mesuré : ' + listeNoms(nonMesures) + '.');
+    if (phrases.length) {
+      return { forme: aCorriger.length || aRegarder.length ? 'vigilance' : 'non-mesure', texte: phrases.join(' ') };
+    }
+    return { forme: 'sain', texte: 'Sans point de vigilance sur les domaines mesurés.' };
+  }
+
+  global.NexusPulseEtats = { synthese, etatsPulse, classeStatut, libelleStatut, STATUTS_OK, STATUTS_ATTENTION, STATUTS_CORRIGER, ORDRE };
 })(typeof window !== 'undefined' ? window : globalThis);
