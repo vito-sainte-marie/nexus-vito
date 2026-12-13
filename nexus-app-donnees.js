@@ -208,7 +208,35 @@
     return { nbEcarts: ecarts.length, gainPotentiel: ecarts.reduce((s, e) => s + e.gainPotentiel, 0), candidatTop, periodeFin: periodeAffichage.fin };
   }
 
+  // PULSE-04 (c) : rappels non faits du site (table `rappels`, seule source de Pulse : ni le calendrier codé en dur, ni le localStorage).
+  // Lecture en erreur = null (jamais une liste vide qui dirait « rien à rappeler »).
+  async function chargerRappelsPulse(client, siteId) {
+    global.NexusSiteRequis.exiger(siteId, 'chargerRappelsPulse');
+    const { data, error } = await client.from('rappels').select('id, texte, date_echeance').eq('site', siteId).eq('fait', false)
+      .order('date_echeance', { ascending: true, nullsFirst: false });
+    if (error) { console.error('Chargement rappels (Pulse):', error); return null; }
+    return data || [];
+  }
+
+  // PULSE-04 (c) : contrôles de caisse du jour qui existent et ne sont pas validés (même classification que Verify :
+  // NexusVerifyMoteur.statutValidationQuart). Plus de convention « deux contrôles par jour » : on compte les quarts réellement saisis.
+  async function chargerControlesAValiderHome(client, siteId) {
+    global.NexusSiteRequis.exiger(siteId, 'chargerControlesAValiderHome');
+    const aujourdhui = await nexusAujourdhuiStation(siteId);
+    if (!aujourdhui) { console.error('Contrôles à valider (Pulse) : jour de la station indéterminé.'); return null; }
+    const { data, error } = await client.from('audits_caisse')
+      .select('quart, ecart_piste, ecart_boutique, valide_le_piste, valide_le_boutique').eq('site', siteId).eq('date', aujourdhui);
+    if (error) { console.error('Chargement audits_caisse (Pulse, à valider):', error); return null; }
+    const aValider = new Set();
+    (data || []).forEach(function (a) {
+      const st = global.NexusVerifyMoteur.statutValidationQuart(a);
+      if (!st || !(st.etat === 'valide' || st.etat === 'ajuste')) aValider.add(a.quart);
+    });
+    return aValider.size;
+  }
+
   global.NexusAppDonnees = {
+    chargerRappelsPulse, chargerControlesAValiderHome,
     calculerCandidatsHome, chargerValideesHome, chargerDomainesRadarHome,
     chargerStatutCarburantsHome, chargerAlertesFdjNonVuesHome, chargerMargePlusHome,
   };

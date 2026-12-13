@@ -117,7 +117,7 @@ t('arbitrage 10/11 : Tempo hors sélection des décisions (Brief et accueil), pl
   assert.ok(fa && !/tempo/i.test(fa[1]), 'l’accueil ne passe aucun candidat Tempo à la fusion');
   assert.ok(!/normaliserTempo/.test(b) && !/normaliserTempo/.test(a), 'ni Brief ni accueil n’appellent normaliserTempo');
   assert.ok(!/p\.niveau === 'Fait mesuré'/.test(b), 'rendu conditionnel retiré du Brief');
-  assert.ok(/nbDecisions: candidatsConseiller\.length/.test(a) && !/Fait mesuré'\)\.length/.test(a));
+  assert.ok(/nbDecisionsAExaminer: candidatsConseiller\.filter\(c => c\.moteur !== 'advisor'\)\.length/.test(a) && !/Fait mesuré'\)\.length/.test(a)); // PULSE-04 (c) : « décisions à examiner », sans Tempo
   assert.ok(!/tempo: candidatTempoListe/.test(b), 'Tempo ne se déclare plus contributeur de décisions');
 });
 t('revue 6786323566 : raccourci Tempo de l’accueil = constat en litres, urgence 0, aucun jourARenforcer', () => {
