@@ -29,10 +29,19 @@ ok('I5 : virgule décimale, milliers sur les litres, pas de tiret cadratin, sing
 });
 ok('I4 : « marge estimée si vous attendez » négative devient « vous passeriez environ n jour(s) sous la réserve de sécurité »', () => {
   const base = 'Commander maintenant évite de passer sous la réserve de sécurité avant le prochain créneau de livraison (';
-  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -1.2 j).'), base + 'vous passeriez environ 1,2 jour sous la réserve de sécurité).');
-  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -3 j).'), base + 'vous passeriez environ 3 jours sous la réserve de sécurité).');
-  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : −0.5 j).'), base + 'vous passeriez environ 0,5 jour sous la réserve de sécurité).');
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -1.2 j).'), base + 'environ 1,2 jour sous la réserve sinon).');
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : -3 j).'), base + 'environ 3 jours sous la réserve sinon).');
+  assert.strictEqual(textePdf(base + 'marge estimée si vous attendez : −0.5 j).'), base + 'environ 0,5 jour sous la réserve sinon).');
   assert.ok(!/marge estimée si vous attendez/.test(textePdf(base + 'marge estimée si vous attendez : -2.0 j).')));
+});
+ok('R1 : un séparateur final orphelin est retiré après le retrait des évolutions', () => {
+  assert.strictEqual(sansEvolution('Objectifs : 2 sur 3 atteints ; Carburants en hausse de +4,2 % ; objectif à définir ;'), 'Objectifs : 2 sur 3 atteints ; objectif à définir');
+  assert.strictEqual(sansEvolution('Chiffre en baisse de −3,0 %.'), '');
+  assert.strictEqual(sansEvolution('Commerce : 1 200 €.'), 'Commerce : 1 200 €.');
+});
+ok('R2 : la phrase de commande ne répète plus « sous la réserve de sécurité »', () => {
+  const t = textePdf('Commander évite de passer sous la réserve de sécurité (marge estimée si vous attendez : -2.4 j).');
+  assert.strictEqual((t.match(/réserve de sécurité/g) || []).length, 1, t);
 });
 ok('I6 : le nom interne d\'un moteur ne sort pas dans le rapport', () => {
   assert.ok(!/NexusRisques|moteurs actifs/.test(textePdf('2 catégories confirmées par NexusRisques ; moteurs actifs : élevée')));

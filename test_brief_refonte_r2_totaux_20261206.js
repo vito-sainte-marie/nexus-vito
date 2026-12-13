@@ -50,7 +50,11 @@ t('pourcentage, statut, valeur, confiance et détail identiques à origin/produc
   const baisse = base(); baisse.carburants.evolution = -0.12; baisse.fdjResume.evolutionCa = -0.2; baisse.facteurs.evolutionReelle = -0.1;
   for (const d of [base(), perime, baisse]) {
     const a = avant.NexusSecteursMoteur.construireSecteurs(ENTREES, cl(d)), n = construire(d);
-    for (const id of ['carburants', 'commerce', 'marge', 'fdj', 'operations']) for (const k of ['valeur', 'statut', 'activite', 'maitrise', 'couverture', 'confiance', 'detail']) assert.deepStrictEqual(par(n, id)[k], par(a, id)[k], id + '.' + k);
+    for (const id of ['carburants', 'commerce', 'marge', 'fdj', 'operations']) for (const k of ['valeur', 'statut', 'activite', 'maitrise', 'couverture', 'confiance', 'detail']) {
+      // Seule différence admise (décision du gérant du 12/12/2026) : « Sous contrôle » à maîtrise non mesurée devient « Maîtrise non mesurée ».
+      if (k === 'statut' && par(a, id).statut === 'Sous contrôle' && par(n, id).statut === 'Maîtrise non mesurée') { assert.strictEqual(par(n, id).lecture.maitrise.etat, 'non_mesuree', id + ' : maîtrise non mesurée'); continue; }
+      assert.deepStrictEqual(par(n, id)[k], par(a, id)[k], id + '.' + k);
+    }
   }
 });
 t('Carburants et FDJ périmés : même résultat commercial que frais, contrôle à actualiser, statut et confiance inchangés (Article 5)', () => {

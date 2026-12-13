@@ -540,7 +540,8 @@
       changement = `Le CA FDJ ${evolutionCa >= 0 ? 'progresse' : 'recule'} de ${Math.abs(evolutionCa * 100).toFixed(1)} % sur 7 jours.`;
     }
     const force = (evolutionCa != null && evolutionCa >= SEUIL_FDJ_EVOLUTION) ? { titre: 'CA FDJ en forte progression', detail: changement, cible: entree.cible } : null;
-    const frein = !['Sous contrôle', 'En progression'].includes(statut)
+    // « Maîtrise non mesurée » n'est pas un recul : jamais de frein « CA FDJ en recul » inventé (revue Guardian #531).
+    const frein = !['Sous contrôle', 'En progression', 'Maîtrise non mesurée'].includes(statut)
       ? { titre: nbEcarts > 0 ? `${nbEcarts} écart${nbEcarts > 1 ? 's' : ''} de caisse FDJ non nul${nbEcarts > 1 ? 's' : ''}` : 'CA FDJ en recul', detail, cible: entree.cible }
       : null;
     return {
@@ -643,8 +644,10 @@
     }
     if (risqueStockTotal > 0) risques.push(`${Math.round(risqueStockTotal).toLocaleString('fr-FR')} € de risque stock estimé, valorisé au prix de vente, avant comptage.`);
     (phrasesRisqueCaisse || []).forEach(p => risques.push(p));
-    const frein = (statut !== 'Sous contrôle' || risques.length)
-      ? { titre: statut !== 'Sous contrôle' ? 'Écarts de caisse à corriger' : 'Risques opérationnels ouverts', detail: risques.length ? risques.join(' ') : detail, cible: entree.cible }
+    // Opérations : « Maîtrise non mesurée » ne crée pas de frein « Écarts de caisse à corriger » (aucun écart n'est constaté).
+    const sansEcart = statut === 'Sous contrôle' || statut === 'Maîtrise non mesurée';
+    const frein = (!sansEcart || risques.length)
+      ? { titre: !sansEcart ? 'Écarts de caisse à corriger' : 'Risques opérationnels ouverts', detail: risques.length ? risques.join(' ') : detail, cible: entree.cible }
       : null;
     return {
       ...entree, type: 'reel', confiance: 'RÉEL',
@@ -979,13 +982,13 @@
     // titre que 'Données insuffisantes' : un état périmé n'est pas un signal
     // à surveiller, c'est une absence de preuve fraîche — ne doit jamais
     // déclencher la phrase "le signal à surveiller vient du carburant".
-    if (carburants && commerce && !['Sous contrôle', 'Données insuffisantes', 'À actualiser'].includes(carburants.statut) && STATUTS_POSITIFS.includes(commerce.statut)) {
+    if (carburants && commerce && !['Sous contrôle', 'Maîtrise non mesurée', 'Données insuffisantes', 'À actualiser'].includes(carburants.statut) && STATUTS_POSITIFS.includes(commerce.statut)) {
       return "Le signal à surveiller vient du carburant, pas du commerce boutique — la fréquentation et les ventes en magasin restent le point stable de la période.";
     }
     if (operations && ['À confirmer', 'À corriger'].includes(operations.statut) && operations.risques.length) {
       return "L'exploitation reste globalement stable, mais la récurrence des écarts opérationnels fragilise la fiabilité des données remontées — une correction de procédure limiterait ce bruit.";
     }
-    if (secteurs.every(s => STATUTS_POSITIFS.includes(s.statut) || s.statut === 'Données insuffisantes' || s.statut === 'À actualiser')) {
+    if (secteurs.every(s => STATUTS_POSITIFS.includes(s.statut) || s.statut === 'Données insuffisantes' || s.statut === 'À actualiser' || s.statut === 'Maîtrise non mesurée')) {
       return "Aucun signal croisé ne se distingue aujourd'hui — l'exploitation évolue normalement sur l'ensemble des secteurs mesurés.";
     }
     return "Les signaux ne permettent pas encore de dégager une lecture croisée fiable entre secteurs — historique insuffisant pour relier une cause à une conséquence avec confiance.";
