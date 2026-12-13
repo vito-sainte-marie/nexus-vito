@@ -155,7 +155,7 @@
     const { parCarburant, aucunReleve } = carburants.controle;
     const statut = global.NexusCarburantMoteur.statutGlobalControle(aucunReleve ? null : parCarburant);
     const detail = global.NexusCarburantMoteur.texteControleJour(parCarburant, aucunReleve);
-    return { statut, detail, parCarburant, aucunReleve, fraicheur: carburants.fraicheur };
+    return { statut, detail, parCarburant, aucunReleve, fraicheur: carburants.fraicheur, carburants };
   }
 
   // Axe FDJ pour "Votre entreprise aujourd'hui" — réutilise le même signal
@@ -205,7 +205,7 @@
       ca_reference: meilleur.ca, periode_reference_debut: periodeAffichage.debut, periode_reference_fin: periodeAffichage.fin,
     } : null;
 
-    return { nbEcarts: ecarts.length, gainPotentiel: ecarts.reduce((s, e) => s + e.gainPotentiel, 0), candidatTop };
+    return { nbEcarts: ecarts.length, gainPotentiel: ecarts.reduce((s, e) => s + e.gainPotentiel, 0), candidatTop, periodeFin: periodeAffichage.fin };
   }
 
   global.NexusAppDonnees = {

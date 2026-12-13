@@ -898,7 +898,7 @@ function nexusInstallerRechercheUniverselle(sidebar) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'nexus-sb-recherche'; b.setAttribute('aria-label', 'Rechercher un module (Ctrl K)');
     b.setAttribute('data-tooltip', 'Rechercher'); b.setAttribute('data-tooltip-desc', 'Ctrl K ou ⌘ K');
-    b.textContent = '🔍';
+    b.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'; // tracé fixe, sans donnée : jamais d'emoji fonctionnel
     b.addEventListener('click', nexusOuvrirRecherche);
     barre.insertBefore(b, barre.firstChild);
   }

@@ -116,7 +116,7 @@ function charte(page, nom) {
   });
   t(nom + 'U3 : une seule ponctuation finale dans la phrase « Marge non évaluée » de l\'Accueil', () => {
     const app = lire('NEXUS-App-v1.html');
-    assert.ok(/mentionSansCible\(cibleRes, role\)\.replace\(\/\\\.\$\/, ''\) : ''\}\.`/.test(app), 'retouche U3 absente de NEXUS-App-v1.html');
+    assert.ok(!/mentionSansCible/.test(app), 'PULSE-04 (a) : la phrase Marge de l\'Accueil vient désormais du moteur de secteurs (voix unique), plus d\'une phrase écrite dans la page');
     const mention = /MENTION_NON_EVALUE = '((?:[^'\\]|\\.)*)'/.exec(lire('nexus-cible-marge.js'))[1].replace(/\\'/g, "'");
     const phrase = 'Marge réelle : 30,0 %' + ' — ' + mention.replace(/\.$/, '') + '.';
     assert.ok(/par famille\.$/.test(phrase) && !/\.\.$/.test(phrase));

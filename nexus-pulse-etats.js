@@ -1,0 +1,89 @@
+// ============================================================
+// NEXUS PULSE : les six états en voix unique (PULSE-04 a, arbitrage A3)
+//
+// Pulse n'a AUCUN moteur de statut. Les états des six domaines sont ceux des
+// secteurs de Brief, calculés par NexusSecteursMoteur.construireSecteurs sur
+// les mêmes entrées. Ce module ne fait que :
+//   1. ranger la liste des secteurs actifs de la station dans l'ordre du
+//      catalogue, puis Équipe en sixième (elle n'a plus de constructeur
+//      depuis Brief v4 lot A : affichée « Non noté », tel quel) ;
+//   2. classer chaque statut en quatre familles pour la couleur ;
+//   3. afficher le mot du moteur tel quel ; « Non mesuré » seulement quand le
+//      secteur n'a pas pu être lu (jamais « tout va bien » par défaut).
+// Le statut brut du moteur est conservé tel quel dans `statut` : c'est lui que
+// l'épreuve compare à Brief.
+//
+// Aucune écriture, aucun accès au réseau, aucun DOM. Sans effet au chargement.
+// ============================================================
+(function (global) {
+  'use strict';
+
+  // Familles de statut. Tout statut absent de ces listes (« Maîtrise non mesurée »,
+  // « Données insuffisantes », « Non évaluée », inconnu) va dans la famille neutre, jamais dans « ok » ;
+  // son mot reste celui du moteur.
+  const STATUTS_OK = ['Sous contrôle', 'En progression', 'Cible atteinte', 'Référence certifiée', 'Stable'];
+  const STATUTS_ATTENTION = ['À confirmer', 'À relancer', 'À surveiller', 'Sous la cible', 'À actualiser'];
+  const STATUTS_CORRIGER = ['À corriger', 'En repli'];
+
+  const LIEN = {
+    carburants: { href: 'NEXUS-Carburants-Pilotage-v1.html', libelle: 'Voir Carburants Performance' },
+    commerce: { href: 'NEXUS-Produits-v1.html', libelle: 'Voir Produits' },
+    marge: { href: 'NEXUS-Scanner-v1.html', libelle: 'Comprendre pourquoi' },
+    fdj: { href: 'NEXUS-FDJ-Analyse-v1.html', libelle: 'Voir FDJ Performance' },
+    operations: { href: 'NEXUS-Verify-v1.html', libelle: 'Voir Verify' },
+    equipe: { href: 'NEXUS-Resultats-Equipe-v1.html', libelle: 'Voir le détail équipe' },
+  };
+  const ORDRE = ['carburants', 'commerce', 'marge', 'fdj', 'operations', 'equipe'];
+  const NOMS = { carburants: 'Carburants', commerce: 'Commerce', marge: 'Marge', fdj: 'FDJ', operations: 'Opérations', equipe: 'Équipe' };
+
+  function classeStatut(statut) {
+    if (STATUTS_OK.indexOf(statut) !== -1) return 'ok';
+    if (STATUTS_ATTENTION.indexOf(statut) !== -1) return 'attention';
+    if (STATUTS_CORRIGER.indexOf(statut) !== -1) return 'corriger';
+    return 'non-mesure';
+  }
+
+  // Mot affiché : toujours le statut du moteur, tel quel, dès qu'il existe (Brief affiche le même mot).
+  // « Non mesuré » est réservé au secteur qui n'a pas pu être lu (aucun statut).
+  function libelleStatut(statut) {
+    return statut ? statut : 'Non mesuré';
+  }
+
+  function jjmmaaaa(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : null;
+  }
+
+  // secteurs : sortie de NexusSecteursMoteur.construireSecteurs (déjà calculée par l'appelant).
+  // idsActifs : ids des secteurs actifs de la station, dans l'ordre du catalogue (NexusSecteursCatalogue).
+  // options.equipeDetail : phrase de détail d'Équipe (déjà connue de la page, jamais calculée ici).
+  // options.jourStation : 'AAAA-MM-JJ', pour dire « Données du jj/mm/aaaa » quand la donnée est plus ancienne.
+  function etatsPulse(secteurs, idsActifs, options) {
+    const opt = options || {};
+    const parId = {};
+    (secteurs || []).forEach(function (s) { if (s && s.id) parId[s.id] = s; });
+    const ids = (idsActifs && idsActifs.length ? idsActifs : ORDRE).filter(function (id) { return ORDRE.indexOf(id) !== -1; });
+    // Équipe n'est plus dans les secteurs de Brief (lot A) mais reste le sixième domaine de Pulse : « Non noté », en dernier.
+    if (ids.indexOf('equipe') === -1) ids.push('equipe');
+    return ids.map(function (id) {
+      const lien = LIEN[id];
+      const base = { cle: id, nom: NOMS[id], lien: lien.href, libelleLien: lien.libelle };
+      if (id === 'equipe' && !parId.equipe) {
+        // Décision du 27/11/2026 : Équipe n'est plus notée. Affichée telle quelle, jamais complétée.
+        return Object.assign(base, { statut: 'Non noté', classe: 'non-mesure', libelle: 'Non noté', detail: opt.equipeDetail || 'Équipe n\'est pas notée.', donneesLe: null });
+      }
+      const s = parId[id];
+      if (!s) {
+        return Object.assign(base, { statut: null, classe: 'non-mesure', libelle: 'Non mesuré', detail: 'Ce domaine n\'a pas pu être lu pour le moment.', donneesLe: null });
+      }
+      const date = s.lecture && s.lecture.donnees ? s.lecture.donnees.date : null;
+      const ancien = !!(date && opt.jourStation && date < opt.jourStation);
+      return Object.assign(base, {
+        statut: s.statut, classe: classeStatut(s.statut), libelle: libelleStatut(s.statut),
+        detail: s.detail || '', donneesLe: ancien ? jjmmaaaa(date) : null,
+      });
+    });
+  }
+
+  global.NexusPulseEtats = { etatsPulse, classeStatut, libelleStatut, STATUTS_OK, STATUTS_ATTENTION, STATUTS_CORRIGER, ORDRE };
+})(typeof window !== 'undefined' ? window : globalThis);
