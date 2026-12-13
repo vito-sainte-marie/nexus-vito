@@ -32,6 +32,8 @@
     const nomMoteur = typeof o.nomMoteur === 'function' ? o.nomMoteur : (x) => x;
     const provenance = [];
     const deja = new Set();
+    // Phrases déjà imprimées plus haut dans le rapport (Situation opérationnelle) : jamais réimprimées ici.
+    (Array.isArray(o.dejaImprimees) ? o.dejaImprimees : []).forEach((t) => { const k = norm(t); if (k) deja.add(k); });
     // Retient une phrase : propre, non vide, jamais déjà imprimée. Retourne le texte à imprimer, ou null.
     function retenir(texte, source) {
       const propre = T(texte);
@@ -69,6 +71,10 @@
       const base = 'brief.risquesQualifies[' + i + ']';
       const [entete, ...reste] = String(r.phrase || '').split('\n');
       const sansMesureRecente = r.statut === 'non_evalue' || r.nonActualise === true;
+      if (!sansMesureRecente && !HORIZON_DE_URGENCE[r.urgence]) {
+        provenance.push({ texte: '', source: base + ' : écarté, urgence absente' }); // visible au contrôle, jamais imprimé
+        return;
+      }
       const item = {
         entete: retenir(entete, base + '.phrase'),
         motif: retenir(reste.join(' '), base + '.phrase'),

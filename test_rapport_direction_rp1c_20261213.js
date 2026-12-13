@@ -143,6 +143,17 @@ function R(extra) {
     ok('phrase répétée par deux champs : imprimée une seule fois');
   })();
 
+  // 6 ter. Phrases déjà imprimées par la Situation opérationnelle : prérempli, jamais réimprimées ; risque sans urgence : trace, pas de texte.
+  (function () {
+    const ref = R({ dejaImprimees: ['Deux quarts présentent un écart non expliqué.'], brief: Object.assign({}, BRIEF, { synthese: 'Deux quarts présentent un écart non expliqué.' }) });
+    assert(!ref.conclusion.some(x => /Deux quarts/.test(x.texte)), 'phrase déjà imprimée par la Situation : écartée');
+    const sans = Object.assign({}, BRIEF, { risquesQualifies: BRIEF.risquesQualifies.concat([{ urgence: null, statut: 'actif', nonActualise: false, phrase: 'Autre : sans urgence\nMotif.', actionRecommandee: 'Voir.' }]) });
+    const r = R({ brief: sans });
+    assert(r.provenance.some(p => /écarté, urgence absente/.test(p.source) && p.texte === ''));
+    assert(!JSON.stringify(r.plan).includes('sans urgence'));
+    ok('prérempli par la Situation ; risque sans urgence écarté avec trace');
+  })();
+
   // 7. Pages : pas de phrase imprimée deux fois, date et heure imprimées, rubrique vide absente, pas de tiret cadratin.
   (function () {})();
   const journal = { pages: [] }; const g = contexteMoteur(journal);

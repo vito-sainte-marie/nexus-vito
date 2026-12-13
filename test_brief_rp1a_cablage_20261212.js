@@ -40,7 +40,7 @@ function briefFictif(opt) {
     synthese: 'Synthèse fictive : ' + 'la station tient son rythme, avec deux points de vigilance sur la caisse et le stock. '.repeat(3),
     axes: [{ nom: 'Carburants', valeur: null, confiance: 'RÉEL', statut: 'À surveiller', lecture: { donnees: { dateVentes: '2026-12-11', date: '2026-12-10' } } }, { nom: 'Boutique', valeur: null, confiance: 'RÉEL', statut: 'Stable', lecture: { donnees: { date: '2026-12-11' } } }, { nom: 'Marge boutique', valeur: null, confiance: 'RÉEL', statut: 'Sous la cible', lecture: { donnees: { date: '2026-11-30' } } }, { nom: 'Opérations', valeur: null, confiance: 'INSUFFISANT', statut: 'x' }],
     forces: [{ titre: 'Volumes carburant en hausse', detail: 'Volumes carburant en hausse' }],
-    watchlist: [{ action: 'Inventaire de stock en retard de contrôle', pourquoi: 'Inventaire de stock en retard de contrôle' }, { action: 'Écart de caisse à confirmer', pourquoi: 'Deux quarts présentent un écart non expliqué ; confirmer avec le manager.' }],
+    watchlist: [{ action: 'Inventaire de stock en retard de contrôle', pourquoi: 'Inventaire de stock en retard de contrôle' }, { action: 'Écart de caisse à confirmer', pourquoi: 'Deux quarts présentent un écart non expliqué ; confirmer avec le manager.' }, { action: 'Reprendre le contrôle des écarts de la catégorie fictive 1', pourquoi: 'Signal repris mot pour mot de la décision 1.' }],
     decisions,
   };
 }
@@ -68,7 +68,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   g.NexusMoteursRegistre = { nomPublic: m => m }; g.MARGE_PLUS_BRIEF = null; g.OBJECTIFS_ETAT = null; g.chargerObjectifsPotentiel = async () => {};
   g.BRIEF = briefFictif(); g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {};
   vm.createContext(g);
-  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
+  vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('signauxSituationRapport'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
   const r = await g.construire();
   const pages = journal.pages, tout = pages.map(p => corps(p).map(t => t.t).join(' | ')).join(' ## ');
 
@@ -97,6 +97,9 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   assert.ok(/Synthèse fictive/.test(tout) && /Reprendre le contrôle des écarts/.test(tout), 'la synthèse du Brief est dans le rapport');
   if (process.env.DUMP) console.log(pages.map(p => corps(p).map(t => t.t).join(' | ')).find(x => /Indicateur/.test(x)).slice(0, 900));
   assert.ok(tout.includes('98\u00a0700\u00a0€') && tout.includes('101\u00a0300\u00a0€'));
+  // Un signal qui reprend mot pour mot l'action d'une décision n'est imprimé qu'une fois (dans le plan), jamais en plus dans la situation.
+  assert.strictEqual(tout.split('Reprendre le contrôle des écarts de la catégorie fictive 1').length - 1, 1, 'action imprimée une seule fois');
+  assert.ok(!tout.includes('Signal repris mot pour mot'), 'le signal doublon est retiré de la situation');
   ok('document : couverture, sommaire page 2 (synthèse + 5 sections), synthèse du Brief intégrée, CA publié 98 700 € et 101 300 €');
 
   // 4. Mise en page de l'ensemble : aucune sortie de marge, aucune superposition, pied « Page n / N ».
