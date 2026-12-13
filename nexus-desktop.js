@@ -1047,6 +1047,21 @@ async function nexusChargerAccesGestion() {
     };
   } catch (e) { /* la feuille garde ses entrées du registre */ }
 }
+// PULSE-06 (D) : marges de la barre mobile. En vue mobile forcée sur un ordinateur, le contenu est dans un conteneur plus étroit que la fenêtre
+// (ex. .app{max-width:520px} centré) : la barre prend sa largeur et sa position. Sur un vrai téléphone le conteneur occupe la fenêtre : marges nulles,
+// barre pleine largeur (les zones de sécurité iOS restent portées par env(safe-area-inset-*)). Fonction pure, éprouvée sans navigateur.
+function nexusBarreMarges(largeurFenetre, rectConteneur) {
+  if (!rectConteneur || !(rectConteneur.width > 0) || !(largeurFenetre > 0)) return { gauche: 0, droite: 0 };
+  const gauche = Math.max(0, Math.round(rectConteneur.left)), droite = Math.max(0, Math.round(largeurFenetre - rectConteneur.right));
+  if (gauche + droite < 2) return { gauche: 0, droite: 0 };      // conteneur = fenêtre (téléphone) : pleine largeur
+  return { gauche, droite };
+}
+function nexusAlignerBarreMobile() {
+  const c = document.querySelector('.app');
+  const m = nexusBarreMarges(document.documentElement.clientWidth, c ? c.getBoundingClientRect() : null);
+  document.documentElement.style.setProperty('--nx-barre-gauche', m.gauche + 'px');
+  document.documentElement.style.setProperty('--nx-barre-droite', m.droite + 'px');
+}
 async function nexusInstallerBarreMobile() {
   try {
     if (document.getElementById('nexus-barre-mobile')) return;
@@ -1060,7 +1075,7 @@ async function nexusInstallerBarreMobile() {
     await nexusChargerAccesGestion();
     const style = document.createElement('style');
     style.textContent = `
-    #nexus-barre-mobile{position:fixed; left:0; right:0; bottom:0; z-index:8000; display:flex; background:var(--panel,#10161d); border-top:1px solid var(--hairline,#26303b); padding-bottom:env(safe-area-inset-bottom);}
+    #nexus-barre-mobile{position:fixed; left:var(--nx-barre-gauche,0px); right:var(--nx-barre-droite,0px); bottom:0; z-index:8000; display:flex; background:var(--panel,#10161d); border-top:1px solid var(--hairline,#26303b); padding-bottom:env(safe-area-inset-bottom);}
     #nexus-barre-mobile a,#nexus-barre-mobile button{flex:1; min-width:0; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; background:none; color:var(--text-mid,#8A96A5); font:inherit; font-size:11px; text-decoration:none; cursor:pointer;}
     #nexus-barre-mobile .nx-bm-emoji{font-size:18px; line-height:1;}
     #nexus-barre-mobile [aria-current="page"]{color:var(--cyan,#4fc3d9); font-weight:600;}
@@ -1070,7 +1085,7 @@ async function nexusInstallerBarreMobile() {
     #nexus-barre-mobile :focus-visible{outline:2px solid var(--cyan,#4fc3d9); outline-offset:-3px;}
     body.nexus-barre-mobile{padding-bottom:calc(64px + env(safe-area-inset-bottom));}
     /* Recette du 13/12 (F4) : le bouton « Vue bureau » restait sous la barre (z-index 80 contre 8000). Au-dessus d'elle, jamais recouvert. */
-    body.nexus-barre-mobile .nexus-vue-bureau-flottant{bottom:calc(64px + env(safe-area-inset-bottom) + 12px); z-index:8100;}`;
+    body.nexus-barre-mobile .nexus-vue-bureau-flottant{bottom:calc(64px + env(safe-area-inset-bottom) + 12px); z-index:8100; right:calc(var(--nx-barre-droite,0px) + 18px);}`;
     document.head.appendChild(style);
     const nav = document.createElement('nav'); nav.id = 'nexus-barre-mobile'; nav.setAttribute('aria-label', 'Navigation principale');
     entrees.forEach(e => {
@@ -1093,6 +1108,7 @@ async function nexusInstallerBarreMobile() {
     majPastille(); window.addEventListener('nexus:import-decenium', majPastille);
     nav.appendChild(menu);
     document.body.appendChild(nav); document.body.classList.add('nexus-barre-mobile');
+    nexusAlignerBarreMobile(); window.addEventListener('resize', nexusAlignerBarreMobile); window.addEventListener('orientationchange', nexusAlignerBarreMobile);
   } catch (err) { /* barre indisponible : la page reste utilisable */ }
 }
 // Feuille « Menu » : toutes les catégories du registre, mêmes verrous que le menu bureau. Nœuds DOM seulement.

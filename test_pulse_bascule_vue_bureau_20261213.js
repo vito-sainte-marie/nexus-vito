@@ -37,10 +37,10 @@ const bar = /nexus-barre-mobile \.nexus-vue-bureau-flottant\{[^}]*\}/.exec(D);
 ok(bar && /safe-area-inset-bottom/.test(bar[0]), 'la règle suit la zone sûre de l\'écran, comme la barre');
 ok(D.indexOf(bar[0]) > D.indexOf('#nexus-barre-mobile{position:fixed'), 'la règle est posée avec le style de la barre : elle n\'existe que si la barre est installée');
 // MUTANT « bouton recouvert » : on enlève la règle, la géométrie le voit.
-const mutant = D.replace(/\n\s*\/\* Recette du 13\/12 \(F4\)[\s\S]*?z-index:8100;\}/, '');
+const mutant = D.replace(/\n\s*\/\* Recette du 13\/12 \(F4\)[\s\S]*?z-index:8100;[^}]*\}/, '');
 ok(!/nexus-barre-mobile \.nexus-vue-bureau-flottant/.test(mutant) && recouvert(geometrie(mutant), true) === true, 'mutant « bouton recouvert » : détecté');
 // MUTANT « z-index insuffisant »
-const mutantZ = D.replace('z-index:8100;}', 'z-index:100;}');
+const mutantZ = D.replace('z-index:8100;', 'z-index:100;');
 ok(recouvert({ ...geometrie(mutantZ), bottomAvecBarre: 20 }, true) === true, 'mutant « bouton au ras de la barre sous son z-index » : détecté');
 
 // ---- les chemins de bascule ----
