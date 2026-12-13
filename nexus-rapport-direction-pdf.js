@@ -33,7 +33,7 @@
   function suffixePartiel(c) {
     // Jours tous couverts mais ligne partielle pour une autre raison (CA sans taux de TVA) : « partiel » seul, jamais « partiel 30/30 ».
     const ok = c.joursCouverts !== null && c.joursCouverts !== undefined && c.joursDuMois && !(c.couvertureUnite !== 'quarts' && c.joursCouverts >= c.joursDuMois);
-    return 'partiel' + (ok ? NBSP + c.joursCouverts + '/' + c.joursDuMois + (c.couvertureUnite === 'quarts' ? NBSP + 'q' : '') : '');
+    return 'partiel' + (ok ? NBSP + c.joursCouverts + '/' + c.joursDuMois + (c.couvertureUnite === 'quarts' ? NBSP + 'quarts' : '') : '');
   }
   // sansPartiel : la couverture est déjà écrite une fois dans l'en-tête de la colonne. Sinon « partiel » reste toujours sur sa propre ligne.
   function texteCellule(c, options) {
@@ -132,6 +132,65 @@
     });
     return lignes.length ? 'Bons clients en compte (piste), partiel : ' + lignes.join(' ; ') + '. Un mois n\'est complet que s\'il est terminé, couvert tous les jours et tous ses quarts validés.' : '';
   }
+  // RP-1c : conclusion, pistes, plan d'actions, projection. `r` vient de NexusRapportDirectionRp1c.construire : chaque ligne reprend un champ
+  // déjà affiché par le Brief ; rien n'est écrit ici que le moteur ou l'écran n'ait déjà dit. Une rubrique vide n'est pas écrite.
+  function dessinerRp1c(c, r) {
+    const dim = global.NexusPdfMoteur.COULEUR.texteDim;
+    const le = r.genereLe ? ' le ' + r.genereLe : '';
+    c.sectionNumerotee('Conclusion et pistes');
+    c.paragraphe('Établi' + le + ', d\'après l\'ordre de l\'écran du Brief à cet instant.', { taille: 8.5, couleur: dim });
+    if (r.conclusion.length) {
+      c.sousTitre('Conclusion');
+      r.conclusion.forEach(x => c.paragraphe(x.texte, { taille: 9.5 }));
+    }
+    if (r.pistes.length || r.aucuneDecision) c.sousTitre('Pistes');
+    if (r.aucuneDecision) c.paragraphe(r.aucuneDecision, { taille: 9.5 }); // phrase de l'écran, jamais écrite ici sans décision vide
+    r.pistes.forEach((p, i) => {
+      if (i > 0) c.espace(6);
+      c.assurerEspace(70);
+      c.sousTitre('Piste ' + (i + 1) + (p.moteur ? ' · ' + p.moteur : ''), { taille: 10, couleur: global.NexusPdfMoteur.COULEUR.texte });
+      if (p.observe) c.ligneCle('Ce que le Brief observe', p.observe);
+      if (p.compte) c.ligneCle('Pourquoi cela compte', p.compte);
+      if (p.manque) c.ligneCle('Ce qui manque pour confirmer', p.manque);
+      if (p.confiance) c.ligneCle('Confiance', p.confiance);
+    });
+
+    const aPlan = r.plan.some(h => h.actions.length || h.risques.length) || r.sansMesure.length;
+    if (aPlan) {
+      c.sectionNumerotee('Plan d\'actions');
+      c.paragraphe('Plan établi' + le + ' : chaque rubrique reprend le moment d\'agir indiqué par le Brief pour la décision, ou l\'urgence du risque.', { taille: 8.5, couleur: dim });
+      r.plan.forEach(h => {
+        if (!h.actions.length && !h.risques.length) return;
+        c.sousTitre(h.horizon);
+        h.actions.forEach(a => c.paragraphe('• ' + a.texte + (a.moteur ? ' (' + a.moteur + ')' : ''), { taille: 9 }));
+        h.risques.forEach(x => {
+          c.paragraphe('• ' + [x.entete, x.statut].filter(Boolean).join(' · ') + (x.motif ? ' : ' + x.motif : ''), { taille: 9 });
+          if (x.action) c.paragraphe('Action recommandée : ' + x.action, { taille: 8.5, couleur: dim });
+        });
+      });
+      if (r.sansMesure.length) {
+        c.sousTitre('Signaux sans mesure récente');
+        r.sansMesure.forEach(x => {
+          c.paragraphe('• ' + [x.entete, x.statut].filter(Boolean).join(' · ') + (x.motif ? ' : ' + x.motif : ''), { taille: 9 });
+          if (x.action) c.paragraphe('Action recommandée : ' + x.action, { taille: 8.5, couleur: dim });
+        });
+      }
+    }
+
+    if (r.projection) {
+      c.sectionNumerotee('Projection et potentiel');
+      c.paragraphe('Objectifs de la station lus' + le + ' ; fin de période : 31 décembre ' + r.projection.annee + '. Une prévision n\'est jamais une promesse.', { taille: 8.5, couleur: dim });
+      r.projection.lignes.forEach(l => {
+        c.assurerEspace(50);
+        if (l.valeur) c.ligneCle(l.titre, l.valeur);
+        if (l.prevision) c.paragraphe(l.prevision, { taille: 9 });
+      });
+      if (r.projection.potentiel) {
+        c.sousTitre('Potentiel');
+        c.paragraphe(r.projection.potentiel.texte, { taille: 9 });
+      }
+    }
+  }
   function derniers(mois) { return mois.slice(Math.max(0, mois.length - MOIS_AFFICHES)); }
 
   // d : { M (NexusRapportMensuel), nomStation, mensuel (construire), carburant (construireCarburant ou null), dateDonnees 'jj/mm/aaaa', genereLe }
@@ -224,6 +283,8 @@
       c.paragraphe('Aucun résultat par catégorie n\'est publié pour les mois observés : non mesuré.');
     }
 
+    if (d.rp1c) dessinerRp1c(c, d.rp1c);
+
     // ---- 5. Annexes ------------------------------------------------------------------------------------------------------------
     c.sectionNumerotee('Annexes');
     c.sousTitre('A. Méthodes');
@@ -235,7 +296,10 @@
       'Montants arrondis à l\'euro ; un total peut différer d\'un euro de la somme de ses lignes.',
       'Catégorie absente : catégorie absente des ventes importées du mois (le mois a un résultat, la catégorie n\'y figure pas). « Non mesuré » est réservé aux mois sans résultat publié.',
       'Aucun coefficient ni seuil propre au rapport.'
-    ].forEach(t => c.paragraphe(t, { taille: 9 }));
+    ].concat(d.rp1c ? [
+      'Conclusion, pistes et plan d\'actions : reprise de l\'écran du Brief au moment de la génération (synthèse, lecture du directeur, décisions et leur moment d\'agir, risques qualifiés et leur urgence). Aucune phrase ni échéance n\'est écrite par le rapport.',
+      'Projection : phrase des objectifs de la station, telle que l\'écran la donne ; « trop tôt pour dire » n\'est jamais remplacé par une extrapolation.'
+    ] : []).forEach(t => c.paragraphe(t, { taille: 9 }));
     c.sousTitre('B. Sources');
     c.tableau([{ cle: 'a', label: 'Ligne', largeur: 0.3 }, { cle: 'b', label: 'Source', largeur: 0.7 }], [
       { a: 'CA HT boutique, taux de marge, articles vendus', b: 'Résultat officiel du serveur, moteur « produits », station, mois civil' },
@@ -243,9 +307,12 @@
       { a: 'Volumes carburant', b: 'Litrages captés à la clôture de caisse (audits_caisse), somme du moteur carburant' },
       { a: 'Marge carburant', b: 'Non disponible : étude de la marge carburant non tranchée (méthodes M1 à M6, décision D4)' },
       { a: 'Transactions, panier moyen', b: 'Non mesuré : export de tickets de Decenium pas encore importé (version suivante du rapport)' },
-      { a: 'Bons clients en compte (piste)', b: 'Résultat officiel du serveur, moteur « produits » : somme des quarts à zone piste validée, couverture « n quarts sur N » ; non mesuré sans quart validé ; Verify ne saisit que les bons de la piste' },
+      { a: 'Bons clients en compte (piste)', b: 'Résultat officiel du serveur, moteur « produits » : somme des quarts à zone piste validée. Un mois est complet seulement s\'il est terminé, couvert tous les jours et tous ses quarts validés ; sinon partiel, avec sa raison (jours couverts, quarts validés ou mois en cours). Non mesuré sans quart validé. Verify ne saisit que les bons de la piste.' },
       { a: 'CA FDJ grattage', b: 'Vue mensuelle officielle (view_fdj_monthly_summary) : CA grattage, quarts validés' }
-    ]);
+    ].concat(d.rp1c ? [
+      { a: 'Conclusion, pistes, plan d\'actions', b: 'Brief : synthèse, lecture du directeur, décisions (moment d\'agir), risques qualifiés (urgence et statut)' },
+      { a: 'Projection, potentiel', b: 'Objectifs de la station (moteur des objectifs), écarts de marge ; lus seulement avec le droit de lecture des objectifs' }
+    ] : []));
     if (mensuel.categoriesAutres && mensuel.categoriesAutres.length) {
       c.sousTitre('C. Catégories : liste complète');
       tableauMois(c, mensuel.categories, mois, M);
@@ -254,7 +321,7 @@
     const lect = (mensuel.lectures || []).map(l => ({ a: M.libelleMois(l.mois), b: l.etat === 'ok' ? (l.joursCouverts !== null && l.joursDuMois ? l.joursCouverts + ' jours couverts sur ' + l.joursDuMois : 'résultat publié') + (l.publieLe ? ', publié le ' + String(l.publieLe).slice(0, 10).split('-').reverse().join('/') : '') : l.etat === 'refuse' ? 'lecture refusée' : l.etat === 'attente' ? 'aucun résultat publié' : 'indisponible' }));
     if (lect.length) c.tableau([{ cle: 'a', label: 'Mois', largeur: 0.3 }, { cle: 'b', label: 'Résultat officiel', largeur: 0.7 }], lect);
     c.paragraphe('Données au ' + (d.dateDonnees || 'date inconnue') + '.', { taille: 9 });
-    c.remplirSommaire({ note: 'Conclusion, pistes, projection et plan d\'actions : version suivante du rapport.' });
+    c.remplirSommaire(d.rp1c ? {} : { note: 'Conclusion, pistes, projection et plan d\'actions : version suivante du rapport.' });
     c.piedDePageToutesPages('NEXUS OS · Rapport de direction · ' + (d.nomStation || ''));
     return { pages: c.numeroPage };
   }
