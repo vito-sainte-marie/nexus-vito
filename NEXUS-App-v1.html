@@ -1011,7 +1011,7 @@
   #pulseBandeau .pulse-tech summary{min-height:44px; padding:0 10px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel);}
   #pulseBandeau .pulse-tech[open] > :not(summary){position:relative; z-index:4;}
   #pulseBandeau .pulse-tech[open]{position:absolute; top:0; right:0; width:min(320px, calc(100vw - 40px)); padding:0 0 10px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
-  body.pulse-gestion .nexus-build-estampille{display:none;}   /* PULSE-06 (C) : l'estampille de build est une ligne du profil pour la gestion */
+  body.pulse-gestion .nexus-build-estampille{display:none !important;}   /* PULSE-06 (C), recette du 13/12 : l'estampille de build est une ligne du profil pour la gestion ; !important parce que nexus-build.js la révèle par un style en ligne (display:block) qui l'emportait sur cette règle */
   .pulse-statut{display:flex; align-items:center; gap:8px; margin:4px 16px; font-size:12px; color:var(--text-mid);}
   #pulseAffichage .mm-theme{padding:4px 16px 8px;}
   #pulseAffichage .mm-titre{padding:8px 16px 4px;}
@@ -2224,7 +2224,10 @@
     if (PULSE_TECH.recalcul) li.push('Dernier chargement de la page : ' + PULSE_TECH.recalcul + ' (heure de l\'appareil).');
     PULSE_TECH.dates.forEach(d => li.push(d.nom + ' : données au ' + (NexusDateDonnees.formater(d.date) || 'date inconnue') + '.'));
     if (!PULSE_TECH.dates.length) li.push('Aucune date de données lue pour le moment.');
-    if (window.NEXUS_BUILD) li.push('NEXUS build ' + window.NEXUS_BUILD.id + ' · commit ' + window.NEXUS_BUILD.commit + '.');
+    if (window.NEXUS_BUILD) {
+      const nb = window.NEXUS_BUILD;
+      li.push('NEXUS ' + (nb.environnement || 'build') + ' · commit ' + (nb.commitCourt || nb.commit) + ' · génération ' + nb.id + (nb.construitLe ? ' · construit le ' + nb.construitLe : '') + (nb.coherent === false ? ' · ⚠ générations mélangées' : '') + '.');
+    }
     ul.innerHTML = li.map(t => '<li>' + String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join('');
   }
   // Nom du commerce courant : bandeau et pied de page (le pied de page portait un nom de station écrit en dur).
