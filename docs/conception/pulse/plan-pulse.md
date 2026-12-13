@@ -1,3 +1,26 @@
+# Arbitrage du 13/12/2026 : NEXUS Pulse
+
+Arbitrage du gérant, transmis par Guardian (#409, commentaire 7671859090). Cette section est ajoutée en tête ; le reste du plan, recopié tel quel plus bas, n'est pas réécrit.
+
+**Nom.** La nouvelle page d'accueil Manager et Gérant s'appelle **Pulse**. Le chantier NEXUS HOME V2 devient **NEXUS PULSE**. Le dossier est `docs/conception/pulse/` ; la branche reste `claude/home-v2-audit` (le nouveau nom est indiqué dans la PR). HOME-00 et HOME-01 deviennent PULSE-00 et PULSE-01.
+
+**Identité graphique.**
+- Le titre « Pulse » reprend exactement la typographie des titres Brief et Tempo : mêmes classes CSS, composants et jetons (police, graisse, taille, espacement des lettres, couleurs), mêmes proportions, même hiérarchie.
+- Aucun logo spécifique, aucun pictogramme cardiaque, aucun effet graphique supplémentaire.
+- L'audit cite les classes et jetons exacts des titres Brief et Tempo ; les maquettes les réutilisent sans en créer de nouveaux.
+
+**Navigation.**
+- « Accueil » devient « Pulse » partout : barre mobile (Pulse, Cockpit, Tempo, Équipe, Menu), menu latéral bureau, en mobile et en bureau, en Jour et en Nuit.
+- L'icône maison est conservée pour le point d'entrée principal.
+- Les routes techniques existantes sont conservées : aucun fichier renommé, aucune URL changée. Seuls les libellés visibles changent.
+- L'audit liste chaque endroit où le libellé « Accueil » apparaît (pages, menu, barre, aide, Conseiller, vocabulaire), avec la décision prise pour chacun.
+
+**Architecture.**
+- Pulse reste la page d'entrée de NEXUS. Ce n'est pas un nouveau moteur métier.
+- Les favoris ne se configurent que dans les Paramètres NEXUS, sans aucune liste inscrite en dur.
+
+---
+
 # NEXUS HOME V2 : Refonte de l'accueil Manager et Gérant
 
 ## 1. Objet du chantier
