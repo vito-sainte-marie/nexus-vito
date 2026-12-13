@@ -157,7 +157,8 @@ const NEXUS_DESKTOP_CSS = `
     cursor:pointer; touch-action:none;
   }
   .nexus-sidebar-curseur-thumb:hover, .nexus-sidebar-curseur-thumb.glisse{ background:rgba(79,195,217,0.85); }
-  .nexus-sidebar-group{font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; color:#57626F; padding:14px 10px 6px;}
+  /* PULSE-07 (D3, plan 12) : titres de catégories en Plex Sans 600, casse normale, sans interlettrage, texte secondaire de la barre (--text-mid : contraste d'au moins 4,5:1, éprouvé en Nuit et en Jour). */
+  .nexus-sidebar-group{font-family:'IBM Plex Sans',sans-serif; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; color:#8A96A5; padding:14px 10px 6px;}
   /* Lisibilité au survol (07/11/2026, Guardian 6715088867) : la rangée a une HAUTEUR RÉSERVÉE (44 px, 48 px sur grand écran),
      donc agrandir l'icône (16 → 24 px) et le titre (→ 16 px, semi-gras) au survol ou au focus clavier ne déplace aucune autre rangée.
      L'icône v2 ≤ 24 px est déjà le -24.svg simplifié : le passage à 24 px ne l'agrandit pas à partir d'un 16 px flou. */
@@ -377,7 +378,8 @@ const NEXUS_DESKTOP_CSS = `
      test_nexus_desktop_theme_jour_20261104.js. */
   [data-theme="jour"] .nexus-sidebar{background:#FFFFFF; border-right-color:#D5DCE3;}
   [data-theme="jour"] .nexus-sidebar-brand span{color:#0F172A;}
-  [data-theme="jour"] .nexus-sidebar-group{color:#56657A;}
+  [data-theme="jour"] .nexus-sidebar-group{color:#475569;}
+  [data-theme="jour"] .nexus-sidebar-groupe-bouton:hover{color:#0F172A;}
   [data-theme="jour"] .nexus-sidebar-link{color:#475569;}
   [data-theme="jour"] .nexus-sidebar-link:hover, [data-theme="jour"] .nexus-sidebar-link:focus-visible{background:#E3E9EE; color:#0F172A;}
   [data-theme="jour"] .nexus-sidebar-link:focus-visible{outline-color:#0B7285;}
@@ -1177,7 +1179,7 @@ function nexusInitVueBureau() {
   const styleAccordeon = document.createElement('style');
   styleAccordeon.textContent = `
   .nexus-sidebar-groupe-bouton{display:flex; width:100%; box-sizing:border-box; align-items:center; justify-content:space-between; min-height:32px; border:0; background:none; cursor:pointer; text-align:left;}
-  .nexus-sidebar-groupe-bouton:hover{color:#8A96A5;}
+  .nexus-sidebar-groupe-bouton:hover{color:#EDF1F5;}
   .nexus-sidebar-groupe-bouton:focus-visible{outline:2px solid #4fc3d9; outline-offset:-2px;}
   .nexus-sb-chevron{font-size:10px; transition:rotate .18s ease;}
   .nexus-sidebar-groupe-bouton[aria-expanded="false"] .nexus-sb-chevron{rotate:-90deg;}
