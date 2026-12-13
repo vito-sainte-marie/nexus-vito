@@ -135,7 +135,7 @@ t('Documentation : 16 entrées (7 du lot 1, 9 du lot 2), Carburants et Paye abse
 });
 t('les écrans passent par le registre : barre d\'accueil, raccourcis (accueil et Paramètres), tuiles, bureau, Documentation', () => {
   assert.ok(/NexusIcones\.img\(cat\.module, 56/.test(APP) && /NexusIcones\.img\(t\.module, 19/.test(APP));
-  assert.ok(/NexusIcones\.img\(cat\.module, 18/.test(PAR));
+  assert.ok(/NexusIcones\.img\(m\.id, 18/.test(PAR)); // PULSE-03b : l'éditeur de favoris lit le registre
   assert.ok(/NexusIcones\.img\(item\.module, 16/.test(DESK));
   assert.ok(/NexusIcones\.img\(m\.module, taille/.test(DOC));
 });

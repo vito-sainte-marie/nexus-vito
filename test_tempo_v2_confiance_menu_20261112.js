@@ -72,12 +72,12 @@ t('forfait : V2 et V2-Quarts comme V1', () => {
   ['NEXUS-Tempo-v1.html', 'NEXUS-Tempo-v2.html', 'NEXUS-Tempo-v2-Quarts.html'].forEach(p => assert.ok(f.includes("'" + p + "'"), p));
 });
 
-t('raccourci V1 enregistré : redirigé vers V2 à la lecture, sans écriture', () => {
+t('favoris : Tempo V1 n\'existe plus comme module du registre, lecture des favoris sans écriture (PULSE-03b : plus de raccourcis de station)', () => {
   const a = lire('NEXUS-App-v1.html');
-  const i = a.indexOf('async function chargerRaccourcisHome');
+  const i = a.indexOf('async function chargerFavorisHome');
   const corps = a.slice(i, a.indexOf('\n  }\n', i));
-  assert.ok(corps.includes("h === 'NEXUS-Tempo-v1.html' ? 'NEXUS-Tempo-v2.html' : h"));
-  assert.ok(!/\.(insert|update|upsert|delete)\(/.test(corps));
+  assert.ok(i > 0 && !/\.(insert|update|upsert|delete)\(/.test(corps));
+  assert.ok(!lire('nexus-navigation.js').includes("href:'NEXUS-Tempo-v1.html'"));
 });
 
 t('page V1 : bandeau sobre vers la nouvelle version, bouton mission conservé', () => {

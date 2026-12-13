@@ -152,6 +152,11 @@
   .raccourci-item .ri-desc{font-size:11px; color:var(--text-mid); margin-top:2px;}
   .raccourci-item .ri-check{width:20px; height:20px; border-radius:5px; border:1.5px solid var(--hairline); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:transparent;}
   .raccourci-item.selectionne .ri-check{background:var(--cyan); border-color:var(--cyan); color:#04141a;}
+  .perso-bandeau{margin:0 0 12px; padding:8px 10px; border:1px dashed var(--hairline); border-radius:8px; font-size:12px;}
+  .raccourci-item .ri-ordre{display:flex; gap:4px; flex-shrink:0;}
+  .raccourci-item .ri-ordre button{min-width:44px; min-height:44px; border:1px solid var(--hairline); border-radius:8px; background:transparent; color:var(--text); font:inherit; cursor:pointer;}
+  .raccourci-item .ri-ordre button:disabled{opacity:.35; cursor:not-allowed;}
+  .raccourci-item.verrouille{opacity:.5; cursor:not-allowed;}
   .raccourci-compteur{font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-bottom:10px;}
 
   /* Réception carburant — configuration / consignes / contact manager
@@ -271,11 +276,12 @@
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
 <script defer src="nexus-navigation.js?v=20261213n2"></script>
-<script defer src="nexus-desktop.js?v=20261213n3"></script>
+<script defer src="nexus-desktop.js?v=20261213n4"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-calendrier-site.js"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
+<script defer src="nexus-favoris.js?v=20261213n1"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
 <script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
@@ -319,7 +325,7 @@
   </div>
   <div class="pnav-more-panel" id="pnavMorePanel">
     <button type="button" class="pnav-chip" data-target="secComptes" id="chipComptes" style="display:none;">🔑 Comptes de l'équipe</button>
-    <button type="button" class="pnav-chip" data-target="secAccueil">⭐ Accueil &amp; raccourcis</button>
+    <button type="button" class="pnav-chip" data-target="secAccueil">⭐ Personnalisation</button>
     <button type="button" class="pnav-chip" data-target="secProgression">🏅 Progression &amp; récompenses</button>
     <button type="button" class="pnav-chip" data-target="secImports">📥 Imports Decenium</button>
     <button type="button" class="pnav-chip" data-target="secIntegrations">🔗 Intégrations</button>
@@ -612,33 +618,23 @@
       <button type="button" class="psec-head">
         <span class="psec-icon">⭐</span>
         <span class="psec-headtext">
-          <span class="psec-title">Accueil &amp; raccourcis</span>
-          <span class="psec-obj">Personnalise ce que voit le manager à l'accueil, sans toucher au fonctionnement métier.</span>
+          <span class="psec-title">Personnalisation</span>
+          <span class="psec-obj">Réglages personnels, propres à votre compte : ils ne changent rien pour le reste de l'équipe.</span>
         </span>
         <span class="psec-chevron">▾</span>
       </button>
       <div class="psec-body">
-        <!-- ------------------------------------------------------------
-             Raccourcis configurables (10/08/2026, demande de Frédéric, vision
-             "Parcours du manager" : "faire de Vos raccourcis quelque chose de
-             configurable via Paramètres Station"). Choisit jusqu'à
-             NexusRaccourcisCatalogue.MAX_RACCOURCIS (4) outils parmi le
-             catalogue partagé — la même liste que NEXUS-App-v1.html affiche
-             sous "Vos raccourcis". Rien de sélectionné = l'app retombe sur sa
-             liste par défaut (Cockpit/Verify/Tempo/Produits), jamais un écran
-             vide (voir station_config.raccourcis, NULL par défaut). Déplacé
-             ici depuis le début de la page (redesign "grands univers" du
-             20/08/2026) : c'est une personnalisation d'interface, pas un
-             réglage d'exploitation — voir NEXUS-Data-Dictionary-v2.
-             ------------------------------------------------------------ -->
-        <div class="card" id="cardRaccourcis">
-          <div class="section-label">Vos raccourcis</div>
-          <div class="note" style="margin-top:0;">Les outils affichés sous "Vos raccourcis" sur l'accueil NEXUS. Choisissez-en jusqu'à <span id="maxRaccourcisTexte">4</span> — sans choix, l'accueil garde sa sélection par défaut.</div>
-          <div class="raccourci-compteur" id="raccourcisCompteur">0 sélectionné</div>
-          <div id="listeRaccourcis"><div class="liste-vide">Chargement…</div></div>
-          <button class="btn btn-primary" id="sauvegarderRaccourcis" style="margin-top:14px;">Enregistrer mes raccourcis</button>
-          <button class="btn btn-secondary" id="reinitialiserRaccourcis">Revenir à la sélection par défaut</button>
-          <div class="saved-note" id="savedNoteRaccourcis">✓ Raccourcis enregistrés</div>
+        <!-- PULSE-03b : « Mes favoris » remplace les raccourcis de la station (station_config.raccourcis n'est plus lu). Réglage personnel,
+             enregistré dans preferences_utilisateur (une ligne par utilisateur, 8 favoris au plus). Ancre : #mes-favoris. -->
+        <div class="card" id="mes-favoris">
+          <div class="note perso-bandeau">Réglages personnels, propres à votre compte.</div>
+          <div class="section-label">Mes favoris</div>
+          <div class="note" style="margin-top:0;">Les modules affichés sous « Mes favoris » sur Pulse. Choisissez-en jusqu'à <span id="maxFavorisTexte">8</span>, puis classez-les. Sans choix, Pulse affiche « Configurer mes favoris ».</div>
+          <div class="raccourci-compteur" id="favorisCompteur" role="status" aria-live="polite">0 sélectionné</div>
+          <div id="listeFavoris"><div class="liste-vide">Chargement…</div></div>
+          <button class="btn btn-primary" id="sauvegarderFavoris" style="margin-top:14px;">Enregistrer mes favoris</button>
+          <button class="btn btn-secondary" id="reinitialiserFavoris">Tout retirer</button>
+          <div class="saved-note" id="savedNoteFavoris">✓ Favoris enregistrés</div>
         </div>
       </div>
     </section>
@@ -2130,98 +2126,73 @@
   })();
 
   // ------------------------------------------------------------
-  // Raccourcis configurables (10/08/2026) — voir nexus-raccourcis-
-  // catalogue.js pour le catalogue partagé avec NEXUS-App-v1.html, et la
-  // migration ajouter_raccourcis_station_config pour le schéma
-  // (station_config.raccourcis, jsonb, NULL = non configuré).
+  // PULSE-03b : Mes favoris (réglage personnel). Les identifiants sont ceux du registre de navigation (nexus-navigation.js) ;
+  // la liste est enregistrée dans preferences_utilisateur (propriétaire seul). station_config.raccourcis n'est plus lu ni écrit.
   // ------------------------------------------------------------
-  const { RACCOURCIS_CATALOGUE, MAX_RACCOURCIS } = NexusRaccourcisCatalogue;
-  let SELECTION_RACCOURCIS = [];
-
-  function iconeRaccourciMiniHTML(cat) {
-    if (cat.module && window.NexusIcones) {
-      const ancien = cat.icone ? `<img src="${cat.icone}" alt="" ${cat.filtreIcone ? `style="${cat.filtreIcone}"` : ''}>` : (cat.emoji || '🔗');
-      return window.NexusIcones.img(cat.module, 18, { decoratif: true, ancien });
+  (async function initFavoris() {
+    const MAX = NexusFavoris.MAX_FAVORIS;
+    const el = document.getElementById('listeFavoris'); const compteur = document.getElementById('favorisCompteur');
+    document.getElementById('maxFavorisTexte').textContent = String(MAX);
+    const echap = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const forfait = await NexusForfait.chargerForfait(employee.site_id);
+    const forfaitPro = forfait === null ? true : NexusForfait.estProfessional(forfait);
+    const modules = NexusFavoris.eligibles(NexusNavigation, !!employee.est_createur);
+    const parId = new Map(modules.map(m => [m.id, m]));
+    let selection = []; let pleinMessage = false;
+    const lecture = await NexusFavoris.lire(nexusClient, employee.id);
+    if (lecture.erreur) { console.error('Chargement favoris:', lecture.erreur); el.innerHTML = '<div class="liste-vide">Vos favoris sont indisponibles pour le moment. Rechargez la page pour réessayer.</div>'; return; }
+    selection = NexusFavoris.normaliser(lecture.favoris, NexusNavigation, !!employee.est_createur).ids;
+    function icone(m) {
+      if (m.iconeV2 && window.NexusIcones) return window.NexusIcones.img(m.id, 18, { decoratif: true, ancien: m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗') });
+      return m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗');
     }
-    if (cat.icone) return `<img src="${cat.icone}" alt="" ${cat.filtreIcone ? `style="${cat.filtreIcone}"` : ''}>`;
-    return cat.emoji || '🔗';
-  }
-
-  function renderListeRaccourcis(catalogueFiltre) {
-    const el = document.getElementById('listeRaccourcis');
-    const entrees = Object.entries(catalogueFiltre);
-    el.innerHTML = entrees.map(([href, cat]) => {
-      const selectionne = SELECTION_RACCOURCIS.includes(href);
-      const pleinSansCeluiCi = !selectionne && SELECTION_RACCOURCIS.length >= MAX_RACCOURCIS;
-      return `
-        <div class="raccourci-item ${selectionne ? 'selectionne' : ''} ${pleinSansCeluiCi ? 'desactive' : ''}" data-href="${href}">
-          <div class="ri-emoji">${iconeRaccourciMiniHTML(cat)}</div>
+    function rendre() {
+      const ordonnes = selection.map(id => parId.get(id)).filter(Boolean).concat(modules.filter(m => !selection.includes(m.id)));
+      el.innerHTML = ordonnes.map(m => {
+        const choisi = selection.includes(m.id); const rang = selection.indexOf(m.id);
+        const verrou = NexusFavoris.verrouille(m, forfaitPro);
+        const pleinSansCeluiCi = !choisi && selection.length >= MAX;
+        return `
+        <div class="raccourci-item ${choisi ? 'selectionne' : ''} ${pleinSansCeluiCi ? 'desactive' : ''} ${verrou ? 'verrouille' : ''}" data-id="${echap(m.id)}" role="checkbox" aria-checked="${choisi}" aria-disabled="${verrou || pleinSansCeluiCi}" tabindex="0">
+          <div class="ri-emoji">${icone(m)}</div>
           <div class="ri-texte">
-            <div class="ri-label">${cat.label}</div>
-            <div class="ri-desc">${cat.desc}</div>
+            <div class="ri-label">${echap(m.libelle)}</div>
+            <div class="ri-desc">${verrou ? echap(NexusFavoris.MENTION_FORFAIT) : echap(m.desc)}</div>
           </div>
+          ${choisi ? `<div class="ri-ordre"><button type="button" data-ordre="-1" aria-label="Monter ${echap(m.libelle)}"${rang === 0 ? ' disabled' : ''}>↑</button><button type="button" data-ordre="1" aria-label="Descendre ${echap(m.libelle)}"${rang === selection.length - 1 ? ' disabled' : ''}>↓</button></div>` : ''}
           <div class="ri-check">✓</div>
         </div>`;
-    }).join('');
-    document.getElementById('raccourcisCompteur').textContent = `${SELECTION_RACCOURCIS.length} / ${MAX_RACCOURCIS} sélectionné${SELECTION_RACCOURCIS.length > 1 ? 's' : ''}`;
-    el.querySelectorAll('.raccourci-item').forEach(item => {
-      item.addEventListener('click', () => {
-        const href = item.dataset.href;
-        const idx = SELECTION_RACCOURCIS.indexOf(href);
-        if (idx >= 0) {
-          SELECTION_RACCOURCIS.splice(idx, 1);
-        } else {
-          if (SELECTION_RACCOURCIS.length >= MAX_RACCOURCIS) return; // plafond atteint, ignore le clic
-          SELECTION_RACCOURCIS.push(href);
-        }
-        renderListeRaccourcis(catalogueFiltre);
-      });
+      }).join('');
+      compteur.textContent = `${selection.length} / ${MAX} sélectionné${selection.length > 1 ? 's' : ''}` + (pleinMessage ? ` : limite de ${MAX} atteinte, retirez-en un pour en ajouter un autre.` : '');
+    }
+    function basculer(id) {
+      const m = parId.get(id); if (!m) return;
+      if (!selection.includes(id) && NexusFavoris.verrouille(m, forfaitPro)) return;
+      const r = NexusFavoris.basculer(selection, id); pleinMessage = r.plein; selection = r.ids; rendre();
+    }
+    el.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-ordre]');
+      const it = ev.target.closest('.raccourci-item'); if (!it) return;
+      if (b) { selection = NexusFavoris.deplacer(selection, it.dataset.id, Number(b.dataset.ordre)); pleinMessage = false; rendre(); return; }
+      basculer(it.dataset.id);
     });
-  }
+    el.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('raccourci-item')) { ev.preventDefault(); basculer(ev.target.dataset.id); } });
+    rendre();
 
-  (async function initRaccourcis() {
-    document.getElementById('maxRaccourcisTexte').textContent = String(MAX_RACCOURCIS);
-    const siteId = employee.site_id;
-    const [forfait, configRow] = await Promise.all([
-      NexusForfait.chargerForfait(siteId),
-      nexusClient.from('station_config').select('raccourcis').eq('site', siteId).maybeSingle(),
-    ]);
-    // Un site Essential ne peut pas ouvrir les outils Professional — on ne
-    // les propose donc pas comme raccourcis (même logique que le
-    // verrouillage de menu de NEXUS-App-v1.html, voir nexus-forfait.js).
-    const estPro = forfait === 'professional';
-    const catalogueFiltre = {};
-    Object.entries(RACCOURCIS_CATALOGUE).forEach(([href, cat]) => {
-      if (!cat.forfait || cat.forfait === 'essential' || estPro) catalogueFiltre[href] = cat;
-    });
-    const { data, error } = configRow;
-    if (error) console.error('Chargement raccourcis (station_config):', error);
-    SELECTION_RACCOURCIS = (data && Array.isArray(data.raccourcis)) ? data.raccourcis.filter(h => catalogueFiltre[h]) : [];
-    renderListeRaccourcis(catalogueFiltre);
-
-    document.getElementById('sauvegarderRaccourcis').addEventListener('click', async () => {
-      const btn = document.getElementById('sauvegarderRaccourcis');
-      btn.disabled = true;
-      const { error } = await nexusClient.from('station_config').upsert(
-        { site: siteId, raccourcis: SELECTION_RACCOURCIS.length ? SELECTION_RACCOURCIS : null, updated_at: new Date().toISOString() },
-        { onConflict: 'site' }
-      );
+    document.getElementById('sauvegarderFavoris').addEventListener('click', async () => {
+      const btn = document.getElementById('sauvegarderFavoris'); btn.disabled = true;
+      const r = await NexusFavoris.ecrire(nexusClient, employee.id, selection);
       btn.disabled = false;
-      if (error) { console.error('Enregistrement raccourcis:', error); alert('Erreur — réessayez.'); return; }
-      const note = document.getElementById('savedNoteRaccourcis');
-      note.style.display = 'block';
-      setTimeout(() => note.style.display = 'none', 3000);
+      if (r.erreur) { console.error('Enregistrement favoris:', r.erreur); alert('Erreur — réessayez.'); return; }
+      const note = document.getElementById('savedNoteFavoris'); note.style.display = 'block'; setTimeout(() => note.style.display = 'none', 3000);
     });
+    document.getElementById('reinitialiserFavoris').addEventListener('click', () => { selection = []; pleinMessage = false; rendre(); });
 
-    document.getElementById('reinitialiserRaccourcis').addEventListener('click', async () => {
-      const { error } = await nexusClient.from('station_config').upsert(
-        { site: siteId, raccourcis: null, updated_at: new Date().toISOString() },
-        { onConflict: 'site' }
-      );
-      if (error) { console.error('Réinitialisation raccourcis:', error); alert('Erreur — réessayez.'); return; }
-      SELECTION_RACCOURCIS = [];
-      renderListeRaccourcis(catalogueFiltre);
-    });
+    // Ancre #mes-favoris : ouvre la section et amène la carte à l'écran.
+    if (location.hash === '#mes-favoris') {
+      const sec = document.getElementById('secAccueil'); if (sec) sec.classList.add('open');
+      const carte = document.getElementById('mes-favoris'); if (carte && carte.scrollIntoView) carte.scrollIntoView({ block: 'start' });
+    }
   })();
 
   document.getElementById('sauvegarder').addEventListener('click', async () => {
