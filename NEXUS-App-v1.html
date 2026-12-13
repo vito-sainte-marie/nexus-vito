@@ -845,6 +845,14 @@
   .pulse-tech summary::-webkit-details-marker{display:none;}
   .pulse-tech summary:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pulse-tech ul{margin:0; padding:0 0 4px 16px;}
+  .pulse-profil-liens{margin:6px 0 0 16px; display:flex; flex-wrap:wrap; gap:4px 14px;}
+  .pulse-profil-liens button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
+  .pulse-profil-liens button:hover{opacity:.8; text-decoration:underline;}
+  .pulse-profil-liens button:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-profil-liens button:active{transform:scale(.98);}
+  .pulse-sq{display:inline-block; width:7em; height:1em; border-radius:6px; background:var(--hairline); opacity:.6; animation:pulse-sq 1.4s ease-in-out infinite;}
+  @keyframes pulse-sq{50%{opacity:.25;}}
+  @media (prefers-reduced-motion:reduce){.pulse-sq{animation:none;}}
 </style>
 </head>
 <body class="accueil-attente">
@@ -877,6 +885,26 @@
     <div class="subtitle" id="sessionInfo" style="margin-top:6px;"></div>
   </div>
   <nav class="menu-accueil-panneau" id="menuAccueilPanneau" aria-label="Menu de l'Accueil"></nav>
+  <div data-role="manager" style="display:none;">
+    <!-- PULSE-02 : bandeau de la page, mêmes classes que Brief (nexus-entete.css, variante standard). Aucune classe de titre ajoutée. -->
+    <header class="nx-entete nx-entete--grand pulse-bandeau" id="pulseBandeau" aria-label="Pulse">
+      <div class="nx-corps">
+        <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · Piloter</p>
+        <h1 class="nx-titre nx-in" style="--nx-d:100ms">Pulse</h1>
+        <p class="nx-signature nx-in" style="--nx-d:150ms" id="pulseSignature"></p>
+        <div class="nx-champs">
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Station</span><span class="nx-val" id="pulseStation"><span class="pulse-sq" aria-hidden="true"></span></span></span>
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Aujourd'hui</span><span class="nx-val" id="pulseDate"><span class="pulse-sq" aria-hidden="true"></span></span></span>
+          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
+        </div>
+        <details class="pulse-tech" id="pulseTech">
+          <summary>Profil et informations techniques</summary>
+          <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+        </details>
+      </div>
+    </header>
+  </div>
   <div id="banniereConsultation"></div>
   <!-- Prise de poste — rempli par renderPrisePoste(). Vide tant que la
        session n'est pas chargée : jamais un écran bloquant, jamais une
@@ -904,25 +932,6 @@
        puis "Outils" — Recherche et Explorer NEXUS suivent plus bas, hors
        de ce bloc manager-only pour que Recherche reste visible à l'employé
        (voir plus bas). -->
-  <div data-role="manager" style="display:none;">
-    <!-- PULSE-02 : bandeau de la page, mêmes classes que Brief (nexus-entete.css, variante standard). Aucune classe de titre ajoutée. -->
-    <header class="nx-entete nx-entete--standard pulse-bandeau" id="pulseBandeau" aria-label="Pulse">
-      <div class="nx-corps">
-        <p class="nx-surtitre nx-in" style="--nx-d:50ms">NEXUS · Piloter</p>
-        <h1 class="nx-titre nx-in" style="--nx-d:100ms">Pulse</h1>
-        <p class="nx-signature nx-in" style="--nx-d:150ms" id="pulseSignature"></p>
-        <div class="nx-champs">
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Station</span><span class="nx-val" id="pulseStation">—</span></span>
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Aujourd'hui</span><span class="nx-val" id="pulseDate">—</span></span>
-          <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
-        </div>
-        <details class="pulse-tech" id="pulseTech">
-          <summary>Informations techniques</summary>
-          <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-        </details>
-      </div>
-    </header>
-  </div>
   <div data-role="manager" style="display:none;">
     <!-- "Votre entreprise aujourd'hui" (10/08/2026, refonte "Porte NEXUS"
          V2, demande de Frédéric) : remplace les deux cartes précédentes
@@ -2140,6 +2149,7 @@
   }
   // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
   const PULSE_TECH = { recalcul: null, dates: [] };
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; });
   function majBandeauTechnique() {
     const ul = document.getElementById('pulseTechListe');
     if (!ul) return;
@@ -2167,7 +2177,11 @@
     PULSE_TECH.dates = noms;
     const recente = NexusDateDonnees.recente(axes);
     const f = document.getElementById('pulseFraicheur');
-    if (f) f.textContent = recente ? 'Données au ' + NexusDateDonnees.formater(recente) : 'Fraîcheur inconnue';
+    if (f) {
+      // Le bandeau nomme les sources de la date affichée (ventes = Commerce) : jamais deux dates sous un même libellé.
+      const sources = noms.filter(x => String(x.date).slice(0, 10) === recente).map(x => x.nom === 'Commerce' ? 'ventes' : x.nom.toLowerCase());
+      f.textContent = recente ? 'Données au ' + NexusDateDonnees.formater(recente) + (sources.length ? ' (' + sources.join(', ') + ')' : '') : 'Fraîcheur inconnue';
+    }
     majBandeauTechnique();
   }
 

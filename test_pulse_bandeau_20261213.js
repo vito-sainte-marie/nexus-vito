@@ -6,11 +6,11 @@ const app = lire('NEXUS-App-v1.html'), desk = lire('nexus-desktop.js'), ico = li
 let n = 0; const ok = m => { n++; console.log('OK ' + m); };
 
 // 1. Mêmes classes de titre que Brief (variante standard), aucune classe ni règle de titre propre à Pulse.
-assert(/<header class="nx-entete nx-entete--standard pulse-bandeau" id="pulseBandeau"/.test(app)); assert(/<h1 class="nx-titre nx-in"[^>]*>Pulse<\/h1>/.test(app));
+assert(/<header class="nx-entete nx-entete--grand pulse-bandeau" id="pulseBandeau"/.test(app)); assert(/<h1 class="nx-titre nx-in"[^>]*>Pulse<\/h1>/.test(app));
 // Brief porte nx-entete--direction (surcharge 56 px / 700 dans nexus-brief-zones.css), Tempo nx-entete--grand ; les deux partagent la classe de titre .nx-titre.
 assert(/class="header nx-entete nx-entete--direction"/.test(brief) && /class="nx-titre nx-in"/.test(brief));
 assert(/class="header nx-entete nx-entete--grand"/.test(lire('NEXUS-Tempo-v2.html')) && /nx-titre nx-in/.test(lire('NEXUS-Tempo-v2.html')));
-ok('le titre Pulse porte .nx-titre, la classe de titre commune à Brief et Tempo, dans la variante standard de la feuille partagée');
+ok('le titre Pulse porte .nx-titre, la classe de titre commune à Brief et Tempo, dans la variante grand de Tempo');
 const styleApp = (app.match(/<style[\s\S]*?<\/style>/g) || []).join('\n');
 assert(!/\.nx-titre\s*[{,]/.test(styleApp) && !/\.pulse-titre|\.pulse-bandeau\s+\.nx-titre|\.pulse-bandeau\s+h1/.test(styleApp), 'aucune règle de titre ajoutée dans la page');
 assert(!/font-family:[^;]*Manrope/.test(styleApp.split('PULSE-02')[1] || ''), 'aucune police de titre redéfinie');
