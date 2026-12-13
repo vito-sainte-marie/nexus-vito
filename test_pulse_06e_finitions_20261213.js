@@ -10,8 +10,8 @@ const minCommun = Number(/'\.header\{padding:[^']*min-height:(\d+)px/.exec(BAN)[
 const hautPulse = regle('body.pulse-gestion .header');
 ok(minCommun === 150 && minBureau === 260, 'cause relevée : l\'en-tête commun impose ' + minCommun + ' px (' + minBureau + ' px en vue bureau) pour une photo que Pulse ne porte plus dans l\'en-tête');
 ok(/min-height:0 !important/.test(hautPulse), 'Pulse (gestion) annule cette hauteur minimale : ~' + (minCommun - 70) + ' px d\'espace vide en moins');
-// hauteur estimée de l'en-tête : remplissage 8 + 6, rangée de 44 px (loupe) 
-const rangee = 44, remplissage = 8 + 6, hauteur = rangee + remplissage;
+// hauteur estimée de l'en-tête : remplissage 8 + 6, rangée de 52 px (F5)
+const rangee = 52, remplissage = 0, hauteur = rangee + remplissage;   // F5 : une rangée de 52 px, sans remplissage vertical
 ok(hauteur <= 64 && minCommun - hauteur >= 80, 'en-tête estimé à ' + hauteur + ' px au lieu de ' + minCommun + ' px (gain ' + (minCommun - hauteur) + ' px, Guardian relevait ~80 px vides)');
 // la première priorité remonte : le titre « Mes priorités » était à 720 px à 375 px (Guardian) ; il remonte du gain
 const titrePrio = 720 - (minCommun - hauteur);

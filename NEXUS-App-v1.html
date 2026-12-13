@@ -924,6 +924,21 @@
   body.pulse-gestion .header-brandrow{gap:8px;}
   body.pulse-gestion .header-mark-img{max-height:28px; width:auto;}
   body.pulse-gestion .header-wordmark{font-size:13px;}
+  /* PULSE-06 (F5), retour du gérant : rangée du haut en vue mobile (la vue bureau n'est pas touchée). Une seule rangée de 52 px ; identité à gauche en une unité
+     (symbole NEXUS 24 px, filet 1 px, logo ViTO 24 px, nom de la station) ; loupe ronde fantôme de 40 px à droite. Bords alignés sur ceux du bandeau (marge de 12 px).
+     Aucune couleur en dur : jetons du thème, identiques en Jour et en Nuit. */
+  body.pulse-gestion:not(.nexus-desktop) .header{padding:0 12px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brandrow{padding-left:0; min-height:52px; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-wordmark, body.pulse-gestion:not(.nexus-desktop) .header-mark-glow{display:none;}
+  body.pulse-gestion:not(.nexus-desktop) .header-mark{order:1; width:24px; height:24px; flex:0 0 24px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-mark-img{width:24px; height:24px; max-height:none; object-fit:contain;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brand-right{order:2; flex:1 1 0; min-width:0; justify-content:flex-start; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-brand-right .header-divider{display:block; width:1px; height:20px; background:var(--t-hairline, var(--hairline)); flex:0 0 1px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-sitewrap{max-width:100%; min-width:0; gap:10px;}
+  body.pulse-gestion:not(.nexus-desktop) .logo-frame img{width:24px; height:24px;}
+  body.pulse-gestion:not(.nexus-desktop) .header-sitename{font-family:var(--sans); font-size:15px; font-weight:600; color:var(--t-text, var(--text)); line-height:1.2;}
+  body.pulse-gestion:not(.nexus-desktop) .pulse-loupe{order:3; margin-left:auto; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; border:1px solid var(--t-hairline, var(--hairline)); background:color-mix(in srgb, var(--panel) 60%, transparent);}
+  body.pulse-gestion:not(.nexus-desktop) .pulse-loupe .pulse-loupe-touche{display:none;}
   .pulse-loupe{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 8px; border:1px solid var(--hairline); border-radius:10px; background:none; color:var(--text); cursor:pointer;}
   .pulse-loupe[hidden]{display:none;}
   .pulse-loupe:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
