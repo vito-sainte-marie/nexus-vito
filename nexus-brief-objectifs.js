@@ -57,20 +57,22 @@
   // Le même bloc, en texte (rapport PDF) : mêmes mots que l'écran (rendre), jamais un autre calcul. `lisible` est faux sans droit de
   // lecture, sans objectif officiel posé ou sans vue : le rapport n'en écrit alors rien du tout.
   function texteDuBloc(vue, margePlus) {
-    if (!vue || !vue.droits || !vue.droits.lire || !Array.isArray(vue.cartes)) return { lisible: false, lignes: [], potentiel: null };
-    const avec = vue.cartes.filter((c) => c.cible != null);
-    if (!avec.length) return { lisible: false, lignes: [], potentiel: null };
-    const lignes = avec.map((c) => ({
-      id: c.id, titre: c.titre, aFiabiliser: !!c.aFiabiliser,
-      valeur: (c.realise == null ? 'Non mesuré' : avecUnite(c.realise, c)) + ' sur ' + avecUnite(c.cible, c) + ' · ' + c.phrase.trajectoire + (c.aFiabiliser ? ' À fiabiliser.' : ''),
-      prevision: (c.projection.etat !== 'trop_tot' ? 'Prévision à ce rythme, fin d\'année : ' + avecUnite(c.projection.projete, c) + '. ' : '') + c.phrase.projection,
-    }));
+    if (!vue || !Array.isArray(vue.cartes)) return { lisible: false, lignes: [], potentiel: null };
+    // Comme l'écran : le potentiel se lit même sans droit sur les objectifs ou sans objectif posé ; la partie objectifs, non.
     const pot = potentielDepuisMarge(margePlus);
     const texte = pot.etat !== 'ok' ? 'Potentiel non mesuré : la lecture des écarts de marge a échoué ou n\'a pas de période.'
       : pot.articles === 0 ? 'Aucun écart de marge identifié sur la période analysée.'
       : 'Potentiel estimé : ' + nombre(pot.estime, 0) + ' € de marge sur ' + pot.articles + ' article' + (pot.articles > 1 ? 's' : '') +
         ' si leur marge rejoignait la médiane de leur groupe. Une hypothèse à vérifier, pas un gain : le gain réalisé n\'est pas mesuré ici.';
-    return { lisible: true, annee: vue.annee, lignes, potentiel: { etat: pot.etat, texte } };
+    const potentiel = { etat: pot.etat, texte, present: pot.etat === 'ok' && pot.articles > 0 };
+    const avec = vue.droits && vue.droits.lire ? vue.cartes.filter((c) => c.cible != null) : [];
+    if (!avec.length) return { lisible: false, lignes: [], potentiel };
+    const lignes = avec.map((c) => ({
+      id: c.id, titre: c.titre, aFiabiliser: !!c.aFiabiliser,
+      valeur: (c.realise == null ? 'Non mesuré' : avecUnite(c.realise, c)) + ' sur ' + avecUnite(c.cible, c) + ' · ' + c.phrase.trajectoire + (c.aFiabiliser ? ' À fiabiliser.' : ''),
+      prevision: (c.projection.etat !== 'trop_tot' ? 'Prévision à ce rythme, fin d\'année : ' + avecUnite(c.projection.projete, c) + '. ' : '') + c.phrase.projection,
+    }));
+    return { lisible: true, annee: vue.annee, lignes, potentiel };
   }
 
   // « Sert l'objectif » sur les priorités. Table déclarée, prudente : un moteur n'est rattaché qu'à la grandeur qu'il mesure
