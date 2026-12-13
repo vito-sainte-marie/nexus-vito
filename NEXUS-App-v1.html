@@ -1632,7 +1632,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213n4"></script>
+<script defer src="nexus-desktop.js?v=20261213n5"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -2094,7 +2094,7 @@
     }
     const { modules } = NexusFavoris.normaliser(favorisIds, NexusNavigation, !!ctx.estCreateur);
     if (!modules.length) {
-      grille.innerHTML = '<a class="outil-card outil-vide-carte" href="' + LIEN_MES_FAVORIS + '"><div class="outil-icon"><span>⭐</span></div><div class="outil-title">Configurer mes favoris</div><div class="outil-desc">Choisissez jusqu\'à ' + NexusFavoris.MAX_FAVORIS + ' modules à retrouver ici.</div></a>';
+      grille.innerHTML = '<a class="outil-card outil-vide-carte" href="' + LIEN_MES_FAVORIS + '"><div class="outil-icon">' + (window.NexusIcones ? window.NexusIcones.img('mod-parametres', 56, { decoratif: true, ancien: '' }) : '') + '</div><div class="outil-title">Configurer mes favoris</div><div class="outil-desc">Choisissez jusqu\'à ' + NexusFavoris.MAX_FAVORIS + ' modules à retrouver ici.</div></a>';
       return;
     }
     const parHref = new Map(modules.map(m => [m.href, m]));

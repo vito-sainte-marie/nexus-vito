@@ -66,5 +66,12 @@ function client(reponse) { const appels = []; const q = { select(c) { appels.pus
   const dsk = lire('nexus-desktop.js');
   ok(/nexusRoleGestion\(\)\.then\(\(gestion\) => \{ if \(gestion\) nexusInstallerBarreMobile\(\); \}\)/.test(dsk), 'barre : gestion seulement, vue mobile seulement');
   ok(/aria-current/.test(dsk) && /safe-area-inset-bottom/.test(dsk) && /min-height:56px/.test(dsk), 'barre : page courante, zone de sécurité, cibles de 56 px');
+  // Charte : aucun emoji fonctionnel (relevé de Guardian sur #540)
+  const EMOJI = /[\u{1F300}-\u{1FAFF}\u2B50\u23F1\u2600-\u27BF]/u;
+  const blocBarre = dsk.slice(dsk.indexOf('const NEXUS_BARRE_ENTREES'), dsk.indexOf('function nexusInitVueBureau'));
+  ok(!EMOJI.test(blocBarre), 'barre inférieure et feuille Menu : aucun emoji, icônes du registre');
+  const vide = app.slice(app.indexOf("const LIEN_MES_FAVORIS"), app.indexOf('function renderOutilsGrid'));
+  const videRender = app.slice(app.indexOf('function renderOutilsGrid'), app.indexOf('const parHref = new Map'));
+  ok(!EMOJI.test(vide + videRender) && /NexusIcones\.img\('mod-parametres', 56/.test(videRender), 'état vide « Configurer mes favoris » : icône du registre (mod-parametres), pas d\'emoji');
   console.log(n + ' épreuves OK');
 })().catch(e => { console.error(e); process.exit(1); });

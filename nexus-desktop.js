@@ -1011,10 +1011,10 @@ async function nexusAppliquerVerrousForfait(sidebar) {
 const NEXUS_PULSE_HREF = 'NEXUS-App-v1.html';
 const NEXUS_BARRE_SANS_BARRE = ['mod-inventaire', 'mod-fdj', 'mod-reception-carburant', 'mod-missions', 'mod-dates-courtes-releve'];
 const NEXUS_BARRE_ENTREES = [
-  { id: 'pulse', libelle: 'Pulse', pulse: true, emoji: '🏠', module: null },
-  { id: 'cockpit', libelle: 'Cockpit', emoji: '🧭', module: 'mod-cockpit' },
-  { id: 'tempo', libelle: 'Tempo', emoji: '⏱️', module: 'mod-tempo' },
-  { id: 'equipe', libelle: 'Équipe', emoji: '👥', module: 'mod-planning' },
+  { id: 'pulse', libelle: 'Pulse', pulse: true, icone: 'mod-accueil', module: null },
+  { id: 'cockpit', libelle: 'Cockpit', icone: 'mod-cockpit', module: 'mod-cockpit' },
+  { id: 'tempo', libelle: 'Tempo', icone: 'mod-tempo', module: 'mod-tempo' },
+  { id: 'equipe', libelle: 'Équipe', icone: 'mod-planning', module: 'mod-planning' },
 ];
 // La barre s'affiche sauf sur les pages de saisie et sur celles que l'employé utilise (accès « tous » dans le registre).
 function nexusBarreMobileVisible(page, registre) {
@@ -1029,7 +1029,7 @@ function nexusBarreMobileEntrees(registre, forfait, estProfessional) {
     const m = e.module ? registre.parId(e.module) : null;
     const href = e.pulse ? NEXUS_PULSE_HREF : (m && m.href);
     const verrou = !!m && m.forfait === 'professional' && forfait !== null && forfait !== undefined && !estProfessional(forfait);
-    return { id: e.id, libelle: e.libelle, href, emoji: e.emoji, verrouille: verrou, actif: false };
+    return { id: e.id, libelle: e.libelle, href, icone: e.icone, verrouille: verrou, actif: false };
   });
 }
 async function nexusInstallerBarreMobile() {
@@ -1057,12 +1057,14 @@ async function nexusInstallerBarreMobile() {
       const a = document.createElement(e.verrouille ? 'button' : 'a');
       if (e.verrouille) { a.type = 'button'; a.setAttribute('aria-disabled', 'true'); a.setAttribute('aria-label', e.libelle + ' : ' + NEXUS_MENTION_FORFAIT); a.addEventListener('click', (ev) => { ev.preventDefault(); nexusMontrerToastForfait(); }); }
       else { a.href = e.href; if (e.href === page) a.setAttribute('aria-current', 'page'); }
-      const em = document.createElement('span'); em.className = 'nx-bm-emoji'; em.setAttribute('aria-hidden', 'true'); em.textContent = e.emoji;
+      const em = document.createElement('span'); em.className = 'nx-bm-emoji'; em.setAttribute('aria-hidden', 'true');
+      if (window.NexusIcones) em.innerHTML = window.NexusIcones.img(e.icone, 22, { decoratif: true, ancien: '' }); // icônes du registre, jamais d'emoji fonctionnel
       const lb = document.createElement('span'); lb.textContent = e.libelle;
       a.appendChild(em); a.appendChild(lb); nav.appendChild(a);
     });
     const menu = document.createElement('button'); menu.type = 'button'; menu.setAttribute('aria-haspopup', 'dialog');
-    const me = document.createElement('span'); me.className = 'nx-bm-emoji'; me.setAttribute('aria-hidden', 'true'); me.textContent = '☰';
+    const me = document.createElement('span'); me.className = 'nx-bm-emoji'; me.setAttribute('aria-hidden', 'true');
+    me.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22" focusable="false"><path d="M4 6h14M4 11h14M4 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     const ml = document.createElement('span'); ml.textContent = 'Menu'; menu.appendChild(me); menu.appendChild(ml);
     menu.addEventListener('click', () => nexusOuvrirMenuMobile(forfait));
     nav.appendChild(menu);
@@ -1081,7 +1083,7 @@ function nexusOuvrirMenuMobile(forfait) {
   const fermer = document.createElement('button'); fermer.type = 'button'; fermer.textContent = 'Fermer'; fermer.setAttribute('aria-label', 'Fermer le menu'); fermer.style.cssText = 'min-height:44px;min-width:44px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;';
   tete.appendChild(titre); tete.appendChild(fermer); fond.appendChild(tete);
   const verrouilles = nexusHrefsAVerrouiller(N.MODULES.map(m => m.href), (h) => N.parHref(h), forfait, (f) => NexusForfait.estProfessional(f));
-  const recherche = document.createElement('button'); recherche.type = 'button'; recherche.textContent = '🔍 Rechercher un module'; recherche.style.cssText = 'width:100%;min-height:48px;margin:8px 0 4px;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
+  const recherche = document.createElement('button'); recherche.type = 'button'; recherche.textContent = 'Rechercher un module'; recherche.style.cssText = 'width:100%;min-height:48px;margin:8px 0 4px;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
   recherche.addEventListener('click', () => { fermerMenu(false); nexusOuvrirRecherche(); });
   fond.appendChild(recherche);
   N.groupesMenu().forEach(g => {
