@@ -972,13 +972,32 @@
   .pulse-pil-nom{font-family:var(--sans); font-size:14px; font-weight:600; color:var(--text);}
   .pulse-pil-desc{font-family:var(--sans); font-size:12px; line-height:1.35; color:var(--text-mid);}
   .pulse-pil-chevron{flex:0 0 auto; color:var(--text-mid); font-size:18px;}
+  /* PULSE-07 (E) : rangées explicites. Sans elles, la fiche masquée (display:none) n'est pas une cellule : « Mes priorités » montait d'une rangée et « Pilotage » restait en dessous. */
   @media (min-width:1000px){
     body.pulse-gestion.nexus-desktop #entrepriseCard{display:grid; grid-template-columns:minmax(0,1fr) 320px; column-gap:28px; align-items:start;}
     body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseSynthese, body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseAxes, body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseFiche{grid-column:1 / -1;}
     body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-titre, body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-liste, body.pulse-gestion.nexus-desktop #entrepriseCard > .reprise-bloc, body.pulse-gestion.nexus-desktop #entrepriseCard > .entreprise-footer{grid-column:1;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseSynthese{grid-row:1;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseAxes{grid-row:2;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > #entrepriseFiche{grid-row:3;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-titre{grid-row:4;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .priorites-liste{grid-row:5;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .reprise-bloc{grid-row:6;}
+    body.pulse-gestion.nexus-desktop #entrepriseCard > .entreprise-footer{grid-row:7;}
     body.pulse-gestion.nexus-desktop #entrepriseCard > .pulse-pilotage:not([hidden]){display:block; grid-column:2; grid-row:4 / 8; margin-top:22px;}
   }
   #pulseBandeau{padding:14px 16px 12px;}
+  /* PULSE-07 (E), recette du gérant en Production : finitions de la vue bureau (la vue mobile n'est pas touchée).
+     1. Un seul bord gauche : celui du bandeau (marge de 12 px) pour le bouton de service, les titres de section, la carte et la grille des favoris.
+     2. « Mes priorités » et « Pilotage » : même typographie, même ligne de départ.
+     3. Plus de monospace ni de majuscules espacées sur ces libellés : Plex Sans 600, casse normale, texte secondaire (--text-mid) ou cyan, contraste d'au moins 4,5:1 en Jour et en Nuit. */
+  body.pulse-gestion.nexus-desktop .am-poste{margin-left:12px; margin-right:12px;}
+  body.pulse-gestion.nexus-desktop .section-tag{padding-left:12px; padding-right:12px;}
+  body.pulse-gestion.nexus-desktop .entreprise-card{margin-left:12px; margin-right:12px;}
+  body.pulse-gestion.nexus-desktop .outils-grid{padding-left:12px; padding-right:12px;}
+  body.pulse-gestion.nexus-desktop #entrepriseCard .priorites-titre, body.pulse-gestion.nexus-desktop #entrepriseCard .pulse-pil-titre{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.3; color:var(--text-mid);}
+  body.pulse-gestion.nexus-desktop #entrepriseCard .pulse-pil-titre{margin:0 0 8px;}
+  body.pulse-gestion.nexus-desktop #entrepriseCard .entreprise-brief-lien{font-family:var(--sans); font-size:13px; font-weight:600; color:var(--cyan);}
   #pulseBandeau .nx-signature{margin-top:6px;}
   #pulseBandeau .pulse-date{margin-top:0;}
   /* PULSE-06 (E) : la ligne de fraîcheur est posée sur un voile du fond de page (95 %) et en --text-mid : contraste d'au moins 4,5:1 sur n'importe quel point de la photo, en Jour comme en Nuit (éprouvé). */
@@ -1767,7 +1786,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213h2"></script>
+<script defer src="nexus-desktop.js?v=20261213h3"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>

@@ -209,7 +209,7 @@ const NEXUS_DESKTOP_CSS = `
     .nexus-sidebar-loupe .nexus-sidebar-link img, .nexus-sidebar-loupe .nexus-sidebar-link .nexus-sidebar-emoji, .nexus-sidebar-loupe .nexus-sidebar-link > .nexus-sidebar-titre{transform:none; transition:none;}
   }
   .nexus-sidebar-foot{padding:14px 16px 18px; border-top:1px solid #242e38;}
-  .nexus-sidebar-toggle{width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(79,195,217,0.3); background:rgba(79,195,217,0.08); color:#4FC3D9; font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:600; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+  .nexus-sidebar-toggle{width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(79,195,217,0.3); background:rgba(79,195,217,0.08); color:#4FC3D9; font-family:'IBM Plex Sans',sans-serif; font-size:12px; font-weight:600; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent;}
   .nexus-sidebar-toggle:active{background:rgba(79,195,217,0.16);}
 
   /* Menu repliable (07/11/2026, Guardian 6715363735) : « le rideau de verre et le filament ». Trois états posés en classe sur <body> :
