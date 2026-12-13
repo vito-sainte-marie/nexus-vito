@@ -48,7 +48,7 @@
     'mod-parametres':          { libelle: 'Paramètres' },
     'mod-produits':            { libelle: 'Produits' },
     'mod-dates-courtes':       { libelle: 'Dates courtes' },
-    'mod-accueil':             { libelle: 'Accueil' },
+    'mod-accueil':             { libelle: 'Pulse' },
     'mod-cockpit':             { libelle: 'Cockpit' },
     'mod-rapport':             { libelle: 'Rapport NEXUS' },
     'mod-scanner':             { libelle: 'Scanner NEXUS' },

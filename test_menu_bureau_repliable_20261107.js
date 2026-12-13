@@ -255,9 +255,9 @@ t('chaque entrée de #nexus-sidebar-principal a exactement un titre portant la c
     assert.strictEqual((l.match(/<span class="nexus-sidebar-titre">/g) || []).length, 1, l.slice(0, 120));
     assert.ok(!/<span(?![^>]*nexus-sidebar-(titre|emoji))[^>]*>/.test(l.replace(/<span class="nexus-sidebar-dot"[^>]*>/g, '')), 'span sans classe : ' + l.slice(0, 120));
   });
-  assert.ok(liens.some(l => l.includes('href="NEXUS-App-v1.html"') && l.includes('>Accueil</span>')), 'le lien Accueil est bien examiné');
+  assert.ok(liens.some(l => l.includes('href="NEXUS-App-v1.html"') && l.includes('>Pulse</span>')), 'le lien Pulse (ex Accueil) est bien examiné');
 });
-garde('le lien Accueil porte la classe du titre', DESK, h => entreesMenu(h).every(l => /<span class="nexus-sidebar-titre">/.test(l)), '<span class="nexus-sidebar-titre">Accueil</span>', '<span>Accueil</span>');
+garde('le lien Accueil porte la classe du titre', DESK, h => entreesMenu(h).every(l => /<span class="nexus-sidebar-titre">/.test(l)), '<span class="nexus-sidebar-titre">Pulse</span>', '<span>Pulse</span>');
 
 
 // ---- Menu masqué : bouton « Réduire » du panneau inerte invisible, aria-expanded cohérent (Guardian 6715997121) ----

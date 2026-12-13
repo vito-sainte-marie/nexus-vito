@@ -226,14 +226,14 @@ function nexusConstruireSidebarHTML(groupes) {
         <svg viewBox="0 0 18 16" width="16" height="14" aria-hidden="true" focusable="false"><rect x="1.25" y="1.75" width="15.5" height="12.5" rx="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.25 1.75v12.5M12.25 5.5 10 8l2.25 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
-    <a class="nexus-sidebar-brand" href="NEXUS-App-v1.html" title="Retour à l'accueil NEXUS">
+    <a class="nexus-sidebar-brand" href="NEXUS-App-v1.html" title="Retour à Pulse">
       <img src="assets/avatar/nexus-avatar-64.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w" sizes="30px" width="30" height="30" alt="NEXUS">
       <span>NEXUS</span>
     </a>
     <div class="nexus-sidebar-scroll">
       <a class="nexus-sidebar-link${pageActuelle === 'NEXUS-App-v1.html' ? ' active' : ''}" href="NEXUS-App-v1.html" style="margin-bottom:8px;">
         ${window.NexusIcones ? window.NexusIcones.img('mod-accueil', 16, { decoratif: true, ancien: '<img src="assets/icons/icon-home.png" alt="">' }) : '<img src="assets/icons/icon-home.png" alt="">'}
-        <span class="nexus-sidebar-titre">Accueil</span>
+        <span class="nexus-sidebar-titre">Pulse</span>
       </a>
       ${groupesHTML}
     </div>
