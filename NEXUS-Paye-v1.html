@@ -377,6 +377,7 @@ table.sal th,table.sal td{border-bottom:1px solid var(--line)}
 <script src="nexus-build.js"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script src="nexus-auth.js?v=20261204le"></script>
+<script src="nexus-forfait.js?v=20260904-0104"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261213p2"></script>
 <script src="nexus-desktop.js?v=20261213n1"></script>
@@ -1743,5 +1744,5 @@ function partagerDossierPdf(){
 }
 function csvCell(v){const s=String(v??'');return `"${s.replace(/"/g,'""')}"`}
 function exportCSV(){const snap=RAPPORT.periodeEnregistree&&RAPPORT.periodeEnregistree.snapshot;const lignes=snap&&snap.lignes?snap.lignes:NexusPayeMoteur.lignesExport(RAPPORT);const cols=['employe','type','date','source','ecart_initial','ecart_final','statut','quantite_minutes','montant_euros','impact_paye','commentaire','auteur','saisi_le'];const csv='\uFEFF'+[cols.join(';'),...lignes.map(l=>cols.map(c=>csvCell(l[c])).join(';'))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`NEXUS-Paye-${SITE}-${MOIS.slice(0,7)}.csv`;a.click();URL.revokeObjectURL(a.href)}
-nexusRequireAuth().then(async employee=>{if(!employee)return;if(!nexusRequireGestion(employee)){document.getElementById('app').innerHTML='<div class="alert">NEXUS PAYE est réservé aux managers et gérants.</div>';return}EMPLOYEE=employee;SITE=employee.site_id;COMMERCE=SITE;nomDuCommerce().then(n=>{COMMERCE=n;const el=document.querySelector('.topbar .station');if(el)el.textContent=n}).catch(()=>{});await reload()}).catch(e=>{document.getElementById('app').innerHTML=`<div class="alert">Session indisponible : ${ECHAPPE(e.message||e)}</div>`});
+nexusRequireAuth().then(async employee=>{if(!employee)return;if(!nexusRequireGestion(employee)){document.getElementById('app').innerHTML='<div class="alert">NEXUS PAYE est réservé aux managers et gérants.</div>';return}if(!(await NexusForfait.nexusRequireProfessional('NEXUS-Paye-v1.html',employee.site_id)))return;EMPLOYEE=employee;SITE=employee.site_id;COMMERCE=SITE;nomDuCommerce().then(n=>{COMMERCE=n;const el=document.querySelector('.topbar .station');if(el)el.textContent=n}).catch(()=>{});await reload()}).catch(e=>{document.getElementById('app').innerHTML=`<div class="alert">Session indisponible : ${ECHAPPE(e.message||e)}</div>`});
 </script></body></html>

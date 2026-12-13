@@ -57,7 +57,6 @@ N.MODULES.forEach(m => assert(fs.existsSync(path.join(D, m.href)), m.href + ' : 
 
 // ---- cohérence avec les gardes de page : écarts nommés, à retirer quand ils sont résolus ----
 const ECARTS = {
-  'mod-paye': 'pro-sans-garde',                                  // E8 : arbitrage du gérant demandé par Guardian
   'mod-dates-courtes-releve': 'gestion-sans-garde',              // ouverte au renfort et au caissier par la station (commentaire de l'index)
   'mod-aide': 'gestion-sans-garde,garde-pro-sans-forfait-registre', // Documentation : page commune
   'mod-fdj': 'gestion-sans-garde', 'mod-reception-carburant': 'gestion-sans-garde', 'mod-missions': 'gestion-sans-garde', 'mod-inventaire': 'gestion-sans-garde', // pages employé aussi (recherche : all)
