@@ -16,7 +16,7 @@
 <script src="nexus-theme.js"></script>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
-<script defer src="nexus-navigation.js?v=20261213n1"></script>
+<script defer src="nexus-navigation.js?v=20261213n2"></script>
 <script defer src="nexus-banniere-station.js"></script>
 <title>NEXUS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -841,6 +841,11 @@
   }
   /* PULSE-02 : le bandeau réutilise nexus-entete.css (classes de Brief). Ici : uniquement la disposition des informations techniques. */
   .pulse-bandeau{margin:12px 12px 0;}
+  .pulse-actions{display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 20px; margin-top:12px;}
+  .pulse-actions .pulse-tech{margin-top:0;}
+  .pulse-recherche{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; font:inherit; font-size:12.5px; color:var(--text); cursor:pointer;}
+  .pulse-recherche kbd{font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+  .pulse-recherche:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pulse-tech{margin-top:12px; font-size:12px; color:var(--text-dim);}
   .pulse-tech summary{cursor:pointer; min-height:44px; display:flex; align-items:center; list-style:none;}
   .pulse-tech summary::-webkit-details-marker{display:none;}
@@ -898,11 +903,14 @@
           <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Aujourd'hui</span><span class="nx-val" id="pulseDate"><span class="pulse-sq" aria-hidden="true"></span></span></span>
           <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
         </div>
-        <details class="pulse-tech" id="pulseTech">
+        <div class="pulse-actions">
+          <button type="button" class="pulse-recherche" id="pulseRecherche" aria-label="Rechercher un module"><span aria-hidden="true">🔍</span> Rechercher <kbd id="pulseRechercheTouche">Ctrl K</kbd></button>
+          <details class="pulse-tech" id="pulseTech">
           <summary>Profil et informations techniques</summary>
           <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
           <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
         </details>
+        </div>
       </div>
     </header>
   </div>
@@ -962,50 +970,9 @@
       </div>
     </div>
 
-    <!-- "Que voulez-vous faire ?" (10/08/2026, refonte "Porte NEXUS",
-         demande de Frédéric) : jamais un nom de module — l'utilisateur
-         choisit son problème, pas l'outil. Chaque carte est un lien
-         profond direct vers sa fiche recommandations dans
-         NEXUS-Documentation-v1.html (?intention=...), même id/emoji/libellé
-         que le tableau INTENTIONS de ce fichier — à maintenir en cohérence
-         si un objectif change là-bas. Corrigé le 11/08/2026 : les 6 vraies
-         cartes remplacent l'ancien teaser de 4 cartes qui en regroupait 2
-         sans lien profond (voir commentaire CSS ci-dessus pour le détail
-         du problème trouvé). "Vous ne savez pas où commencer ?" reste un
-         raccourci à part, non filtrant, vers Brief NEXUS. -->
-    <div class="section-tag">Que voulez-vous faire ?</div>
-    <div class="intention-grid">
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=comprendre-activite">
-        <div class="intention-icon">🧭</div>
-        <div class="intention-title">Comprendre mon activité</div>
-        <div class="intention-desc">État des lieux, priorités du jour, causes d'un résultat.</div>
-      </a>
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=augmenter-ventes">
-        <div class="intention-icon">📈</div>
-        <div class="intention-title">Augmenter mes ventes</div>
-        <div class="intention-desc">Potentiel par produit, bons créneaux, actions commerciales.</div>
-      </a>
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=ameliorer-marge">
-        <div class="intention-icon">💰</div>
-        <div class="intention-title">Améliorer ma marge</div>
-        <div class="intention-desc">Catégories et produits à corriger, impact suivi.</div>
-      </a>
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=controler-caisses">
-        <div class="intention-icon">🧾</div>
-        <div class="intention-title">Contrôler mes caisses</div>
-        <div class="intention-desc">Contrôle du jour, écarts, déroulé exact d'une journée.</div>
-      </a>
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=maitriser-stocks">
-        <div class="intention-icon">📦</div>
-        <div class="intention-title">Maîtriser mes stocks</div>
-        <div class="intention-desc">Comptages, écarts terrain, priorités, rappels.</div>
-      </a>
-      <a class="intention-card" href="NEXUS-Documentation-v1.html?intention=piloter-equipe">
-        <div class="intention-icon">👥</div>
-        <div class="intention-title">Piloter mon équipe</div>
-        <div class="intention-desc">Planning, missions, résultats, évaluations.</div>
-      </a>
-    </div>
+    <!-- PULSE-03a (b) : les six cartes « Que voulez-vous faire ? » sont retirées (décision du gérant). Leurs intentions sont des mots-clés de la
+         recherche universelle (⌘ K) : INTENTIONS dans nexus-navigation.js, chacune mène directement à ses modules de destination.
+         « Vous ne savez pas où commencer ? » reste un raccourci vers Brief NEXUS. -->
     <a class="intention-demarrage" href="NEXUS-Brief-v1.html" data-brief-nexus="1">
       <span class="id-emoji">🎯</span>
       <div class="id-corps">
@@ -1662,7 +1629,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213n1"></script>
+<script defer src="nexus-desktop.js?v=20261213n2"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1671,7 +1638,7 @@
 <script defer src="nexus-menu-accueil.js?v=20261124-1500"></script>
 <script defer src="nexus-badge-etat.js"></script>
 <script defer src="nexus-prise-de-poste.js"></script>
-<script defer src="nexus-recherche.js?v=20261213n1"></script>
+<script defer src="nexus-recherche.js?v=20261213n2"></script>
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script defer src="nexus-produits-mesure.js?v=20261128mpc2"></script>
@@ -2150,6 +2117,8 @@
   }
   // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
   const PULSE_TECH = { recalcul: null, dates: [] };
+  (function(){ const k = document.getElementById('pulseRechercheTouche'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || '')) k.textContent = '⌘ K'; })();
+  document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('#pulseRecherche'); if (r) { e.preventDefault(); if (window.nexusOuvrirRecherche) window.nexusOuvrirRecherche(); } });
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; });
   function majBandeauTechnique() {
     const ul = document.getElementById('pulseTechListe');
@@ -4191,6 +4160,8 @@
       } catch (e) { console.error('import_cadence_etat:', e); }
     })();
 
+    // PULSE-03a (b) : le manager et le gérant cherchent par ⌘ K ou le bouton du bandeau ; le bloc du bas reste pour l'employé.
+    if (estNiveauManager) { const zr = document.getElementById('zoneRecherche'); if (zr) zr.style.display = 'none'; }
     initRechercheNexus(employee, estNiveauManager, forfaitProfessional, briefNexusInclus, pointageRequisManager, roleDuJour, pointageActif);
     // Les groupes se replient APRES la reponse du rappel d'import (2,5 s au plus) :
     // sinon Rappels est deja cache quand il devient urgent et le rappel reste invisible.

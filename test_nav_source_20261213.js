@@ -11,7 +11,7 @@ function texteMenu() {
   return 'const NEXUS_SIDEBAR_GROUPES = [\n' + N.groupesMenu().map(grp => '  {\n    nom: ' + q(grp.nom) + ',\n    items: [\n' + grp.items.map(i => '      ' + obj(i) + ',').join('\n') + '\n    ],\n  },').join('\n') + '\n];\n';
 }
 function desktop() { return lire('nexus-desktop.js').replace(/function nexusGroupesMenu\(\) \{[^\n]*\n/, texteMenu() + 'function nexusGroupesMenu() { return NEXUS_SIDEBAR_GROUPES; }\n'); }
-function recherche() { return lire('nexus-recherche.js').replace(/  const PAGES_INDEX = [^\n]*\n/, '  const PAGES_INDEX = [\n' + N.indexRecherche().map(i => '    ' + obj(i) + ',').join('\n') + '\n  ];\n'); }
+function recherche() { return lire('nexus-recherche.js').replace(/  const PAGES_INDEX = [^\n]*\n/, '  const PAGES_INDEX = [\n' + N.indexRecherche().map(({ mots, ...i }) => '    ' + obj(i) + ',').join('\n') + '\n  ];\n'); }
 function catalogue() { return lire('nexus-raccourcis-catalogue.js').replace(/  const RACCOURCIS_CATALOGUE = [^\n]*\n/, '  const RACCOURCIS_CATALOGUE = {\n' + Object.entries(N.catalogueRaccourcis()).map(([h, v]) => '    ' + q(h) + ': ' + obj(v) + ',').join('\n') + '\n  };\n'); }
 module.exports = { desktop, recherche, catalogue, texteMenu };
 // Lecture d'un fichier avec les trois listes reconstituées (les autres fichiers sont lus tels quels).

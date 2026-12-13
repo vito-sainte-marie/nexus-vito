@@ -71,6 +71,40 @@
     {id:'mod-boite-reception',libelle:'Boîte de réception',desc:'Centralise les demandes des comptes clients.',href:'NEXUS-Boite-Reception-v1.html',acces:'gestion',forfait:'professional',groupe:'Comptes Clients',icon:null,emoji:'📥',iconeV2:true,rangMenu:30,recherche:'manager',rangRecherche:998},
   ];
 
+
+  // PULSE-03a (b) : mots-clés métier de la recherche, un seul endroit. Aucun mot-clé sans module réel derrière (une épreuve le vérifie) ;
+  // un mot n'est porté que par un module dont l'écran traite réellement du sujet. Le premier mot d'un module est son mot principal : à égalité, il passe devant.
+  const MOTS_CLES = {
+    'mod-verify': ['caisse', 'caisses', 'ecart de caisse', 'controle caisse', 'justificatif'],
+    'mod-produits': ['marge', 'prix de vente', 'rentabilite', 'reference', 'fiche produit'],
+    'mod-scanner': ['marge+', 'marge', 'rentabilite', 'abc', 'potentiel'],
+    'mod-rapport': ['rentabilite', 'marge', 'chiffre d\'affaires', 'ca'],
+    'mod-dates-courtes': ['dlc', 'ddm', 'peremption', 'date limite', 'date courte'],
+    'mod-dates-courtes-releve': ['releve', 'dlc', 'ddm', 'peremption', 'date limite'],
+    'mod-carburants-performance': ['litrage', 'litres', 'volume', 'cuve', 'mix'],
+    'mod-carburants': ['jaugeage', 'litrage', 'litres', 'cuve'],
+    'mod-inventaire': ['stock', 'comptage', 'rupture'],
+    'mod-controle-inventaire': ['stock', 'ecarts', 'comptage', 'rupture'],
+    'mod-scanner-stock': ['stock', 'recompter', 'rupture', 'perte'],
+    'mod-pointage': ['arrivee', 'retard', 'retards', 'ponctualite'],
+    'mod-resultats': ['retard', 'retards', 'ponctualite'],
+  };
+  // Les six intentions de l'ancienne zone « Que voulez-vous faire ? » : chacune mène à ses modules de destination (jamais à une page intermédiaire).
+  const INTENTIONS = [
+    { id: 'comprendre-activite', libelle: 'Comprendre mon activité', cibles: ['mod-brief', 'mod-cockpit', 'mod-centre-intelligence'] },
+    { id: 'augmenter-ventes', libelle: 'Augmenter mes ventes', cibles: ['mod-scanner', 'mod-rayon', 'mod-produits', 'mod-tempo', 'mod-campagnes'] },
+    { id: 'ameliorer-marge', libelle: 'Améliorer ma marge', cibles: ['mod-scanner', 'mod-produits', 'mod-capital'] },
+    { id: 'controler-caisses', libelle: 'Contrôler mes caisses', cibles: ['mod-verify', 'mod-journal', 'mod-cockpit', 'mod-fdj'] },
+    { id: 'maitriser-stocks', libelle: 'Maîtriser mes stocks', cibles: ['mod-inventaire', 'mod-controle-inventaire', 'mod-scanner-stock', 'mod-rappels', 'mod-fdj'] },
+    { id: 'piloter-equipe', libelle: 'Piloter mon équipe', cibles: ['mod-resultats', 'mod-radar', 'mod-planning', 'mod-missions', 'mod-assignations', 'mod-evaluations'] },
+  ];
+  const sansAccent = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function motsDe(m) {
+    const mots = (MOTS_CLES[m.id] || []).slice();
+    INTENTIONS.forEach(i => { if (i.cibles.indexOf(m.id) !== -1) mots.push(sansAccent(i.libelle)); });
+    return mots;
+  }
+
   const ORDRE_GROUPES = ['Piloter', 'Performer', 'Exécuter', 'Équipe', 'Comptes Clients', 'Aide', 'Administrer'];
   const nettoyer = (o) => { Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; };
 
@@ -87,7 +121,7 @@
   function indexRecherche() {
     return MODULES.filter(m => m.recherche).sort((a, b) => a.rangRecherche - b.rangRecherche).map(m => nettoyer({
       label: m.libelleRecherche || m.libelle, desc: m.descRecherche || m.desc, href: m.href, role: m.recherche,
-      forfait: m.forfait || undefined, danger: m.danger ? true : undefined,
+      forfait: m.forfait || undefined, danger: m.danger ? true : undefined, mots: motsDe(m),
     }));
   }
   // Catalogue des raccourcis de la station : objet indexé par href, dans l'ordre historique.
@@ -103,5 +137,5 @@
   const parHref = (href) => MODULES.find(m => m.href === href) || null;
   const parId = (id) => MODULES.find(m => m.id === id) || null;
 
-  global.NexusNavigation = { MODULES, ORDRE_GROUPES, groupesMenu, indexRecherche, catalogueRaccourcis, parHref, parId };
+  global.NexusNavigation = { MODULES, MOTS_CLES, INTENTIONS, ORDRE_GROUPES, groupesMenu, indexRecherche, catalogueRaccourcis, parHref, parId };
 })(typeof window !== 'undefined' ? window : globalThis);

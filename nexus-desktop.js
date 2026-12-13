@@ -857,10 +857,62 @@ async function nexusGroupesPourRole(gestion) {
     }));
   } catch (err) { return []; }
 }
+
+// PULSE-03a (b) : recherche universelle (⌘ K, Ctrl K), gestion seulement. Rien n'est chargé ni lu avant la première ouverture :
+// registre, moteur, fenêtre, puis forfait, brief et pointage de la station (lectures déjà faites par l'accueil, une fois par ouverture).
+let nexusRechercheContexte = null;
+async function nexusOuvrirRecherche() {
+  if (window.NexusRechercheFenetre && window.NexusRechercheFenetre.estOuverte()) return;
+  try {
+    if (!window.NexusNavigation) await nexusChargerScript('nexus-navigation.js');
+    if (!window.NexusRecherche) await nexusChargerScript('nexus-recherche.js');
+    if (!window.NexusRechercheFenetre) await nexusChargerScript('nexus-recherche-fenetre.js');
+    if (typeof NexusForfait === 'undefined') await nexusChargerScript('nexus-forfait.js');
+    if (!nexusRechercheContexte) {
+      const employee = await nexusEmployeConnecte();
+      if (!employee) return;
+      const siteId = employee.site_id;
+      const forfait = await NexusForfait.chargerForfait(siteId);
+      const brief = await NexusForfait.chargerBriefNexusInclus(siteId);
+      let pointageActif = true; let pointageRequisManager = false;
+      try {
+        const { data } = await nexusClient.from('station_config').select('pointage_actif, manager_pointage_requis').eq('site', siteId).maybeSingle();
+        pointageActif = !(data && data.pointage_actif === false);
+        pointageRequisManager = !!(data && data.manager_pointage_requis === true);
+      } catch (e) { /* lecture impossible : pointage proposé, comme l'accueil */ }
+      nexusRechercheContexte = {
+        employee, estNiveauManager: true, forfaitProfessional: forfait === null ? true : NexusForfait.estProfessional(forfait),
+        briefNexusInclus: brief, pointageRequisManager, roleDuJour: null, pointageActif,
+      };
+    }
+    window.NexusRechercheFenetre.ouvrir(nexusRechercheContexte);
+  } catch (err) { console.error('Recherche NEXUS indisponible :', err); }
+}
+if (typeof window !== 'undefined') window.nexusOuvrirRecherche = nexusOuvrirRecherche;
+let nexusRaccourciRechercheInstalle = false;
+function nexusInstallerRechercheUniverselle(sidebar) {
+  const barre = sidebar.querySelector('.nexus-sb-barre');
+  if (barre && !barre.querySelector('.nexus-sb-recherche')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nexus-sb-recherche'; b.setAttribute('aria-label', 'Rechercher un module (Ctrl K)');
+    b.setAttribute('data-tooltip', 'Rechercher'); b.setAttribute('data-tooltip-desc', 'Ctrl K ou ⌘ K');
+    b.textContent = '🔍';
+    b.addEventListener('click', nexusOuvrirRecherche);
+    barre.insertBefore(b, barre.firstChild);
+  }
+  if (nexusRaccourciRechercheInstalle) return;
+  nexusRaccourciRechercheInstalle = true;
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && String(ev.key).toLowerCase() === 'k') { ev.preventDefault(); nexusOuvrirRecherche(); }
+  });
+}
 function nexusInitVueBureau() {
   const style = document.createElement('style');
   style.textContent = NEXUS_DESKTOP_CSS;
   document.head.appendChild(style);
+  const styleRecherche = document.createElement('style');
+  styleRecherche.textContent = '.nexus-sb-recherche{min-width:32px; min-height:32px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; font-size:15px;} .nexus-sb-recherche:focus-visible{outline:2px solid var(--cyan,#4fc3d9);}';
+  document.head.appendChild(styleRecherche);
 
   if (nexusEstVueBureau()) {
     document.body.classList.add('nexus-desktop');
@@ -871,8 +923,10 @@ function nexusInitVueBureau() {
     // un employé (ou une erreur de lecture) reçoit la liste de l'Accueil, jamais les écrans de gestion.
     sidebar.innerHTML = nexusConstruireSidebarHTML([]);
     document.body.insertBefore(sidebar, document.body.firstChild);
-    nexusRoleGestion().then((gestion) => nexusGroupesPourRole(gestion)).then((groupes) => {
+    let estGestion = false;
+    nexusRoleGestion().then((gestion) => { estGestion = gestion; return nexusGroupesPourRole(gestion); }).then((groupes) => {
       sidebar.innerHTML = nexusConstruireSidebarHTML(groupes);
+      if (estGestion) nexusInstallerRechercheUniverselle(sidebar);
       nexusInstallerCurseurSidebar();
       nexusInstallerTooltipsSidebar();
       nexusInstallerReplisIconesSidebar();

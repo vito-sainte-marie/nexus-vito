@@ -7,6 +7,7 @@ const D = __dirname, lire = f => fs.readFileSync(path.join(D, f), 'utf8');
 const REF = JSON.parse(lire('test_navigation_reference_20261213.json'));   // figé : les listes de production avant PULSE-03a
 const g = {}; new Function('window', lire('nexus-navigation.js'))(g); const N = g.NexusNavigation;
 let n = 0; const ok = m => { n++; console.log('OK ' + m); };
+const sansMots = (idx) => idx.map(({ mots, ...r }) => r); // PULSE-03a (b) : les mots-clés s'ajoutent, ils sont éprouvés dans test_recherche_universelle
 const j = x => JSON.stringify(x);
 
 // ---- 1. Équivalence des vues dérivées ----
@@ -21,7 +22,7 @@ const attenduL3 = REF.L3.concat([
   { label: 'Boîte de réception', desc: N.parHref('NEXUS-Boite-Reception-v1.html').desc, href: 'NEXUS-Boite-Reception-v1.html', role: 'manager', forfait: 'professional' },
   { label: 'Objectifs de la station', desc: N.parHref('NEXUS-Objectifs-Station-v1.html').desc, href: 'NEXUS-Objectifs-Station-v1.html', role: 'manager' },
 ]);
-assert.strictEqual(j(N.indexRecherche()), j(attenduL3)); ok('index de recherche : identique à la production, aux écarts E1 près (Boîte de réception, Objectifs)');
+assert.strictEqual(j(sansMots(N.indexRecherche())), j(attenduL3)); ok('index de recherche : identique à la production, aux écarts E1 près (Boîte de réception, Objectifs)');
 assert.strictEqual(j(N.catalogueRaccourcis()), j(REF.L4)); ok('catalogue de raccourcis : identique à la production (E13 : Tempo exige Professional, le catalogue ne le dit pas, non modifié)');
 
 // ---- 2. « Explorer NEXUS » comparé au registre ----
@@ -87,7 +88,7 @@ ok('menu : registre chargé à la demande, repli minimal ; pages à recherche ou
 // ---- mutants ----
 const src = lire('nexus-navigation.js');
 const mutant = (nom, f, test) => { assert.notStrictEqual(f(src), src, 'mutation sans effet : ' + nom); const gm = {}; new Function('window', f(src))(gm); let rouge = false; try { test(gm.NexusNavigation); } catch (e) { rouge = true; } assert(rouge, 'mutant non tué : ' + nom); ok('mutant tué : ' + nom); };
-mutant('un module perd son forfait', s => s.replace(/(href:'NEXUS-Journal-v1\.html',acces:'gestion',)forfait:'professional'/, '$1forfait:null'), M => assert.strictEqual(j(M.indexRecherche()), j(attenduL3)));
+mutant('un module perd son forfait', s => s.replace(/(href:'NEXUS-Journal-v1\.html',acces:'gestion',)forfait:'professional'/, '$1forfait:null'), M => assert.strictEqual(j(sansMots(M.indexRecherche())), j(attenduL3)));
 mutant('l\'ordre du menu change', s => s.replace("'Piloter', 'Performer'", "'Performer', 'Piloter'"), M => assert.strictEqual(j(M.groupesMenu()), j(attenduL1)));
 mutant('un raccourci disparaît', s => s.replace("raccourci:{rang:7,", "raccourciX:{rang:7,"), M => assert.strictEqual(j(M.catalogueRaccourcis()), j(REF.L4)));
 console.log(n + ' épreuves OK');
