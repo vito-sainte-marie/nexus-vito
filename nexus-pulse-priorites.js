@@ -95,5 +95,13 @@
     };
   }
 
-  global.NexusPulsePriorites = { construirePriorites, MAX_LIGNES, NATURES, NOM_NATURE, LIENS };
+  // Badge « Urgent » du menu Rappels : rappels non faits, en retard, du jour ou du lendemain (la table `rappels` seule).
+  // Un rappel sans échéance n'est jamais urgent. `jour` : 'AAAA-MM-JJ', le jour de la station.
+  function compterRappelsUrgents(rappels, jour) {
+    if (!Array.isArray(rappels) || !jour) return 0;
+    const limite = ajouterJours(jour, 1);
+    return rappels.filter(function (r) { return r && !r.fait && r.date_echeance && r.date_echeance <= limite; }).length;
+  }
+
+  global.NexusPulsePriorites = { compterRappelsUrgents, construirePriorites, MAX_LIGNES, NATURES, NOM_NATURE, LIENS };
 })(typeof window !== 'undefined' ? window : globalThis);

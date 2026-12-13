@@ -1016,8 +1016,8 @@
          + debutSemaineISO, chargerMissionsRestantesHome,
          chargerAlertesInventaireHome, chargerMissionsAValiderHome) et
          leurs entrées dans le Promise.all de initPosteManager.
-         compterRappelsUrgents() est conservée : encore appelée pour le
-         badge "Urgent" du menu (voir ligne ~2385). -->
+         le badge « Urgent » du menu lit désormais la table `rappels` (PULSE, 13/12/2026) :
+         voir RAPPELS_URGENTS_COMPTE. -->
 
     <div class="section-tag">Mes favoris</div>
     <div class="outils-grid" id="outilsGrid"></div>
@@ -1702,65 +1702,19 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
-<script defer src="nexus-pulse-priorites.js?v=20261213c1"></script>
+<script defer src="nexus-pulse-priorites.js?v=20261213d1"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
 <script defer src="nexus-favoris.js?v=20261213n1"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ------------------------------------------------------------
-  // Calendrier fournisseurs partagé — extrait le 24/07/2026 (était
-  // recopié en dur dans une IIFE) pour être réutilisé à la fois par le
-  // badge "Urgent" du menu (comportement existant, inchangé) et par le
-  // KPI "Rappels" du nouveau poste de pilotage (compterRappelsUrgents()).
-  // Une seule source, deux affichages.
+  // Badge « Urgent » du menu Rappels : il lit la table `rappels` (comme « Mes priorités »), jamais un calendrier
+  // codé en dur ni le localStorage. Les dates fournisseurs futures y ont été versées par Guardian le 13/12/2026.
+  // Valeur : nombre de rappels non faits en retard, du jour ou du lendemain, ou null tant que la lecture n'a pas répondu
+  // (ou a échoué : pas de badge, jamais un badge inventé). Alimentée par initPosteManager, qui lit déjà `rappels`.
   // ------------------------------------------------------------
-  const CAL_FOURNISSEURS = {
-    "_source": "PLANNING_COMMANDE.xlsx",
-    "_logique": "Passation obligatoire tous les 15 jours, le vendredi",
-    "dates": [
-      { "date_commande": "2026-01-09", "semaine": 2,  "periode_debut": "2026-01-11", "periode_fin": "2026-02-01" },
-      { "date_commande": "2026-01-23", "semaine": 4,  "periode_debut": "2026-01-25", "periode_fin": "2026-02-15" },
-      { "date_commande": "2026-02-06", "semaine": 6,  "periode_debut": "2026-02-08", "periode_fin": "2026-03-01" },
-      { "date_commande": "2026-02-20", "semaine": 8,  "periode_debut": "2026-02-22", "periode_fin": "2026-03-15" },
-      { "date_commande": "2026-03-06", "semaine": 10, "periode_debut": "2026-03-08", "periode_fin": "2026-03-29" },
-      { "date_commande": "2026-03-20", "semaine": 12, "periode_debut": "2026-03-22", "periode_fin": "2026-04-12" },
-      { "date_commande": "2026-04-03", "semaine": 14, "periode_debut": "2026-04-05", "periode_fin": "2026-04-26" },
-      { "date_commande": "2026-04-17", "semaine": 16, "periode_debut": "2026-04-19", "periode_fin": "2026-05-10" },
-      { "date_commande": "2026-05-01", "semaine": 18, "periode_debut": "2026-05-03", "periode_fin": "2026-05-24" },
-      { "date_commande": "2026-05-15", "semaine": 20, "periode_debut": "2026-05-17", "periode_fin": "2026-06-07" },
-      { "date_commande": "2026-05-29", "semaine": 22, "periode_debut": "2026-05-31", "periode_fin": "2026-06-21" },
-      { "date_commande": "2026-06-12", "semaine": 24, "periode_debut": "2026-06-14", "periode_fin": "2026-07-05" },
-      { "date_commande": "2026-06-26", "semaine": 26, "periode_debut": "2026-06-28", "periode_fin": "2026-07-19" },
-      { "date_commande": "2026-07-10", "semaine": 28, "periode_debut": "2026-07-12", "periode_fin": "2026-08-02" },
-      { "date_commande": "2026-07-24", "semaine": 30, "periode_debut": "2026-07-26", "periode_fin": "2026-08-16" },
-      { "date_commande": "2026-08-07", "semaine": 32, "periode_debut": "2026-08-09", "periode_fin": "2026-08-30" },
-      { "date_commande": "2026-08-21", "semaine": 34, "periode_debut": "2026-08-23", "periode_fin": "2026-09-13" },
-      { "date_commande": "2026-09-04", "semaine": 36, "periode_debut": "2026-09-06", "periode_fin": "2026-09-27" },
-      { "date_commande": "2026-09-18", "semaine": 38, "periode_debut": "2026-09-20", "periode_fin": "2026-10-11" },
-      { "date_commande": "2026-10-02", "semaine": 40, "periode_debut": "2026-10-04", "periode_fin": "2026-10-25" },
-      { "date_commande": "2026-10-16", "semaine": 42, "periode_debut": "2026-10-18", "periode_fin": "2026-11-08" },
-      { "date_commande": "2026-10-30", "semaine": 44, "periode_debut": "2026-11-01", "periode_fin": "2026-11-22" },
-      { "date_commande": "2026-11-13", "semaine": 46, "periode_debut": "2026-11-15", "periode_fin": "2026-12-06" },
-      { "date_commande": "2026-11-27", "semaine": 48, "periode_debut": "2026-11-29", "periode_fin": "2026-12-20" },
-      { "date_commande": "2026-12-11", "semaine": 50, "periode_debut": "2026-12-13", "periode_fin": "2027-01-03" },
-      { "date_commande": "2026-12-25", "semaine": 52, "periode_debut": "2026-12-27", "periode_fin": "2027-01-17" },
-      { "date_commande": "2027-01-08", "semaine": 54, "periode_debut": "2027-01-10", "periode_fin": "2027-01-31" },
-      { "date_commande": "2027-01-22", "semaine": 56, "periode_debut": "2027-01-24", "periode_fin": "2027-02-14" },
-      { "date_commande": "2027-02-05", "semaine": 58, "periode_debut": "2027-02-07", "periode_fin": "2027-02-28" }
-    ]
-  };
+  let RAPPELS_URGENTS_COMPTE = null;
   let IMPORT_DECENIUM_RAPPEL = null; // {etat, texte} une fois import_cadence_etat lu
-  function compterRappelsUrgents() {
-    const today = new Date(); today.setHours(0,0,0,0);
-    const jours = d => Math.round((new Date(d) - today) / 86400000);
-    let n = 0;
-    const prochaine = CAL_FOURNISSEURS.dates.find(d => jours(d.date_commande) >= 0);
-    if (prochaine && jours(prochaine.date_commande) <= 1) n++;
-    const rappelsManuels = JSON.parse(localStorage.getItem('nexus_rappels_manuels') || '[]');
-    rappelsManuels.forEach(r => { if (jours(r.date) >= 0 && jours(r.date) <= 1) n++; });
-    if (IMPORT_DECENIUM_RAPPEL) n++; // rappel système d'import Decenium (IMPORT-CADENCE)
-    return n;
-  }
 
   // fetchAllRowsHome / calculerCandidatsHome / chargerValideesHome /
   // chargerDomainesRadarHome / chargerControlesVerifyHome /
@@ -2139,6 +2093,14 @@
     majBandeauTechnique();
   }
 
+  // Compte les rappels urgents (table `rappels`) pour le badge du menu, puis rend le jour de la station à l'appelant.
+  async function publierRappelsUrgents(rappels, siteId) {
+    const jour = await nexusAujourdhuiStation(siteId);
+    RAPPELS_URGENTS_COMPTE = jour && Array.isArray(rappels) ? NexusPulsePriorites.compterRappelsUrgents(rappels, jour) : null;
+    window.dispatchEvent(new CustomEvent('nexus:rappels-urgents'));
+    return jour;
+  }
+
   async function initPosteManager(employee) {
     SITE_HOME = employee.site_id;
     // A3 / C1c-4b : fuseau du commerce résolu une fois, puis transmis.
@@ -2230,7 +2192,7 @@
       cibleRes, role: employee.role,
       siteSecteurs, fdjResume: candidatsFdjObj ? candidatsFdjObj.resume : null,
       nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
-      jourStation: await nexusAujourdhuiStation(SITE_HOME),
+      jourStation: await publierRappelsUrgents(rappelsPulse, SITE_HOME),
       rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques,
     });
 
@@ -4121,7 +4083,7 @@
       const nav = document.getElementById('navRappels');
       const badge = document.getElementById('navRappelsBadge');
       if (!nav || !badge) return;
-      const urgentsHabituels = compterRappelsUrgents() - (IMPORT_DECENIUM_RAPPEL ? 1 : 0);
+      const urgentsHabituels = RAPPELS_URGENTS_COMPTE || 0;
       let html = '';
       if (urgentsHabituels > 0) html += ' <span class="badge-urgent">● Urgent</span>';
       if (IMPORT_DECENIUM_RAPPEL) html += ' <span class="badge-urgent">● Import Decenium</span>';
@@ -4145,9 +4107,10 @@
       }
     }
     majRappelsMenu();
+    window.addEventListener('nexus:rappels-urgents', majRappelsMenu);   // initPosteManager publie le compte une fois `rappels` lue
 
     // IMPORT-CADENCE : rappel système d'import Decenium (managers). Calculé côté
-    // serveur, non supprimable (rien en localStorage), compté dans compterRappelsUrgents().
+    // serveur, non supprimable (rien en localStorage), affiché à côté du badge « Urgent ».
     // Discret si l'appel échoue ou si la station n'est pas évaluable.
     const rappelImportPret = (async function rappelImportDecenium() {
       if (!estNiveauManager) return;
