@@ -29,7 +29,7 @@ Origine : recette de Guardian sur la capture du gérant (Mac, Safari, Nuit), com
 #### Questions pour Guardian
 
 1. **Recherche** : masquer la loupe de la barre latérale sur Pulse seulement (proposé), ou la garder partout ?
-2. **Couleur des titres de la barre** : vous nommez `--t-text-dim`. En Nuit, `--text-dim` (#57626F) donne environ 3,2:1 sur le fond de la barre, sous le seuil de 4,5:1 du référentiel. Je propose le jeton de texte secondaire (`--text-mid`, #8A96A5 en Nuit, #475569 en Jour) ; sinon, `--text-dim` avec le seuil non tenu. Lequel ?
+2. **Couleur des titres de la barre** : vous nommez `--t-text-dim`. En Nuit, `--text-dim` (#57626F) donne environ 3,0:1 sur le fond de la barre (#0d131a), sous le seuil de 4,5:1 du référentiel. Je propose le jeton de texte secondaire (`--text-mid`, #8A96A5 en Nuit, #475569 en Jour) ; sinon, `--text-dim` avec le seuil non tenu. Lequel ?
 3. **Le mot « NEXUS » de la barre latérale** (`.nexus-sidebar-brand span`) est aussi en IBM Plex Mono : je ne le touche pas, sauf demande, puisque vous ne le citez pas.
 4. **Découpage** : une PR par point (D1, D2, D3), dans cet ordre, chacune courte ; D3 touche un composant partagé et se relit à part.
 
