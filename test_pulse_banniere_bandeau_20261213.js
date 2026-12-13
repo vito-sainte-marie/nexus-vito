@@ -57,7 +57,10 @@ const hors = APP.replace(fonction, '');
 ok((hors.match(/NexusBanniereStation\.html\(/g) || []).length === 1, 'une seule fabrique de photo dans la page (la fonction de l\'en-tête ; l\'ancienne est retirée ou inutilisée) : ' + (hors.match(/NexusBanniereStation\.html\(/g) || []).length);
 ok(/'#prisePosteHote \.am-banniere'/.test(APP) || !/querySelector\('\.am-banniere'\)/.test(APP), 'le slogan ne se pose jamais sur la photo du bandeau');
 ok(/poserBanniereBandeau\(SITE_HOME\)/.test(APP) && APP.indexOf('poserBanniereBandeau(SITE_HOME)') < APP.indexOf('Promise.all(['), 'la photo est posée dès l\'arrivée, avant les lectures');
-ok(!/\.pulse-banniere|\.pulse-photo|#pulseBandeau[^{]*am-banniere/.test(APP), 'aucune classe ni aucun style nouveaux pour la photo');
+// PULSE-06 (A), accepté par Guardian (7677463549) : règles de la photo portées par #pulseBandeau, sans toucher `.am-banniere` des autres usages.
+const reglesPhoto = APP.split('\n').filter(l => /pulse-gestion|PULSE-06/.test(l) === false && /\.am-banniere/.test(l) && /#pulseBandeau/.test(l));
+ok(reglesPhoto.length >= 3 && reglesPhoto.every(l => /^\s*#pulseBandeau > \.am-banniere/.test(l)), 'règles de la photo : toutes portées par #pulseBandeau > .am-banniere (' + reglesPhoto.length + ')');
+ok(!/\.pulse-banniere|\.pulse-photo/.test(APP), 'aucune classe nouvelle pour la photo');
 // MUTANTS
 const mutantEnVrac = APP.replace("    poserBanniereBandeau(SITE_HOME);   // dès l'arrivée : la photo n'attend pas les lectures\n", '');
 ok(!/poserBanniereBandeau\(SITE_HOME\)/.test(mutantEnVrac), 'mutant « photo non posée » : détecté');
