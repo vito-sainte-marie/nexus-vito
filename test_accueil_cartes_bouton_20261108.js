@@ -67,8 +67,8 @@ t('thème Jour : ombre plus douce, cyan clair, titre qui ne devient pas blanc', 
   assert.ok(/box-shadow:0 8px 18px rgba\(var\(--shadow-rgb\),0\.14\)/.test(css));
   assert.ok(/\[data-theme="jour"\][^{]*\.intention-title\{color:var\(--text\)/.test(css) || /\.id-titre\{color:var\(--text\)/.test(css));
 });
-t('clavier : chaque carte est une vraie balise <a href> (modèle et gabarit JS)', () => {
-  assert.strictEqual((APP.match(/<a class="intention-card" href="/g) || []).length, 6);
+t('clavier : les six cartes d\'intention sont retirées de Pulse (PULSE-03a b, décision du gérant) ; le raccourci vers Brief reste une vraie balise <a href>', () => {
+  assert.strictEqual((APP.match(/<a class="intention-card" href="/g) || []).length, 0);
   assert.ok(/<a class="intention-demarrage" href="NEXUS-Brief-v1\.html"/.test(APP));
   assert.ok(/<a class="outil-card" href="\$\{href\}">/.test(APP));
   assert.ok(/<a class="outil-quart-card" href="\$\{t\.href\}">/.test(APP));

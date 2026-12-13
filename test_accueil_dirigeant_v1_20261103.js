@@ -56,7 +56,9 @@ const EPREUVES = {
   },
   'destinations du bloc dirigeant identiques à celles de production': (src) => {
     let ref; try { ref = execSync('git show origin/production:NEXUS-App-v1.html 2>/dev/null || git show FETCH_HEAD:NEXUS-App-v1.html', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }
-    assert.deepStrictEqual(hrefs(blocManager(src)), hrefs(blocManager(ref)));
+    // PULSE-03a (b) : seuls les six liens des cartes « Que voulez-vous faire ? » disparaissent (décision du gérant) ; toute autre destination doit rester.
+    const retires = (h) => !/NEXUS-Documentation-v1\.html\?intention=/.test(h);
+    assert.deepStrictEqual(hrefs(blocManager(src)), hrefs(blocManager(ref)).filter(retires));
   },
   'les deux images existent, poids bornés': () => {
     assert(fs.statSync(path.join(__dirname, 'assets/accueil/accueil-station-vito-1600.webp')).size < 200 * 1024);
