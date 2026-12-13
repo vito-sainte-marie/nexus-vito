@@ -32,8 +32,8 @@ create function pg_temp.taches(p_site text, p_per text) returns bigint language 
 select pg_temp.q('rp1d-a', 1, 'matin', 120, 999, true);
 select pg_temp.q('rp1d-a', 1, 'soir', 80, 0, true);
 select pg_temp.q('rp1d-a', 2, 'matin', 0, 0, true);
-select pg_temp.chk('1 trois quarts validés = 200 €, « mesure », 3 quarts sur 3',
-  pg_temp.val('rp1d-a','2026-10','bons_clients_compte_piste') = 200 and pg_temp.etat('rp1d-a','2026-10','bons_clients_compte_piste') = 'mesure'
+select pg_temp.chk('1 trois quarts validés sur 2 jours = 200 €, « partiel » depuis RP-1d-bis (2 jours sur 31), 3 quarts sur 3',
+  pg_temp.val('rp1d-a','2026-10','bons_clients_compte_piste') = 200 and pg_temp.etat('rp1d-a','2026-10','bons_clients_compte_piste') = 'partiel'
   and pg_temp.val('rp1d-a','2026-10','quarts_valides_piste') = 3 and pg_temp.val('rp1d-a','2026-10','quarts_piste') = 3);
 select pg_temp.chk('5 les bons de la boutique (999 €) ne sont jamais lus', pg_temp.val('rp1d-a','2026-10','bons_clients_compte_piste') = 200);
 
