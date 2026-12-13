@@ -19,7 +19,7 @@ assert(/href="nexus-entete\.css\?v=/.test(app) && /href="nexus-mouvement\.css\?v
 
 // 2. Le bandeau n'existe que dans la zone manager et gérant.
 const i = app.indexOf('id="pulseBandeau"'); const avant = app.slice(0, i); const debut = avant.lastIndexOf('data-role="');
-assert(avant.slice(debut, debut + 22) === 'data-role="manager" st', 'bandeau dans une zone data-role="manager"');
+assert(/data-role="manager"/.test(avant.slice(avant.lastIndexOf('<div'), debut + 20)), 'bandeau dans une zone data-role="manager"');
 ok('le bandeau est dans la zone data-role="manager" (zone Employé intacte)');
 
 // 3. Libellés visibles : Pulse pour la gestion ; routes, identifiants et fils employé inchangés.
