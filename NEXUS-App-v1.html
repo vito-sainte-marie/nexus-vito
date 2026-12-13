@@ -1694,7 +1694,7 @@
      classification que NEXUS Verify (Article 11) — jamais un second calcul
      de validation. Aucune autre fonction de ce fichier n'est appelée ici. -->
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
-<script defer src="nexus-conseiller-donnees.js?v=20261128mpc2"></script>
+<script defer src="nexus-conseiller-donnees.js?v=20261213f1"></script>
 <!-- nexus-brief-donnees.js (23/08/2026, v2.224, correctif "règle anti-
      divergence") : nécessaire pour que chargerStatutCarburantsHome
      (nexus-app-donnees.js) délègue à chargerCarburantsBriefAvecFallback,
@@ -1703,14 +1703,15 @@
      de ce fichier n'est appelée depuis cet écran. -->
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
+<script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
-<script defer src="nexus-app-donnees.js?v=20261213e1"></script>
+<script defer src="nexus-app-donnees.js?v=20261213f1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
-<script defer src="nexus-pulse-priorites.js?v=20261213d1"></script>
+<script defer src="nexus-pulse-priorites.js?v=20261213f1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
-<script defer src="nexus-forfait.js?v=20260904-0104"></script>
+<script defer src="nexus-forfait.js?v=20261213f1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
 <script defer src="nexus-favoris.js?v=20261213n1"></script>
 <script type="text/plain" id="nexus-script-principal">
@@ -1807,7 +1808,8 @@
   // PULSE-04 (a), voix unique : plus aucune recomposition de statut ici. Les six états sont ceux des
   // secteurs de Brief (NexusSecteursMoteur.construireSecteurs, mêmes entrées), rangés par NexusPulseEtats.
   async function chargerSecteursSite(siteId) {
-    const { data, error } = await nexusClient.from('sites').select('type_commerce, secteurs').eq('site_id', siteId).maybeSingle();
+    // Même ligne `sites` que le forfait et Brief NEXUS : une seule lecture partagée (recette du 13/12, C2).
+    const { data, error } = await NexusForfait.chargerSite(siteId);
     if (error || !data) { console.error('Secteurs du site (Pulse):', error); return null; }
     const check = NexusSecteursCatalogue.secteursActifsSite({ type_commerce: data.type_commerce, secteurs: data.secteurs });
     return check.statut === 'ok' ? check.secteurs : null;
@@ -2090,6 +2092,17 @@
     const a = document.getElementById('pulseStation'); if (a) a.textContent = nom;
     const b = document.getElementById('pieStation'); if (b) b.textContent = nom;
   }
+  // Photo de la station dans l'en-tête de Pulse : le mécanisme de NEXUS-Tempo-v2.html (décision du gérant du 13/12).
+  // Sans bannière pour le site, `html()` rend '' : le bandeau reste inchangé, sans photo. Une seule fois par page.
+  function poserBanniereBandeau(siteId) {
+    try {
+      const bandeau = document.getElementById('pulseBandeau');
+      if (!bandeau || bandeau.querySelector('.am-banniere')) return;
+      const ban = NexusBanniereStation.html(siteId, { apercu: NexusBanniereStation.apercuDemande(), sizes: '(max-width:820px) 100vw, 50vw' });
+      if (ban) bandeau.insertAdjacentHTML('afterbegin', ban);
+      NexusBanniereStation.suivreTheme();
+    } catch (e) {}
+  }
   function majBandeauPulse(employee, lectures) {
     const sig = document.getElementById('pulseSignature');
     if (sig && employee && employee.nom) sig.textContent = 'Bonjour ' + employee.nom + '.';
@@ -2121,6 +2134,7 @@
 
   async function initPosteManager(employee) {
     SITE_HOME = employee.site_id;
+    poserBanniereBandeau(SITE_HOME);   // dès l'arrivée : la photo n'attend pas les lectures
     // A3 / C1c-4b : fuseau du commerce résolu une fois, puis transmis.
     const fuseauAccueil = await NexusStation.fuseauDeLaStation(SITE_HOME);
     FUSEAU_STATION = fuseauAccueil.timezone || null;
@@ -3615,7 +3629,7 @@
   function sloganSurPhoto() {
     try {
       const s = document.getElementById('taglineRole');
-      const ban = document.querySelector('.am-banniere');
+      const ban = document.querySelector('#prisePosteHote .am-banniere');
       if (s && ban) ban.appendChild(s);
     } catch (e) {}
   }
@@ -3656,7 +3670,7 @@
       // V1 visuelle (03/11/2026) : un marqueur invisible active les règles
       // `body:has(.am-marqueur)` ; le bandeau photo n'existe que pour les sites
       // de la liste explicite. Mêmes textes, mêmes liens, mêmes conditions.
-      const entete = '<span class="am-marqueur" hidden></span>' + dateStationHtml() + banniereAccueilHtml(employee.site_id);
+      const entete = '<span class="am-marqueur" hidden></span>' + dateStationHtml();   // la photo est dans le bandeau de Pulse (#pulseBandeau), plus ici (décision du gérant du 13/12)
       if (serviceCourant) {
         const lib = serviceCourant.role ? (LIBELLE_ROLE_JOUR[serviceCourant.role] || serviceCourant.role) : null;
         hote.innerHTML = entete + '<div class="ap-poste am-poste chemins-rappel"><div class="ap-poste-texte">'

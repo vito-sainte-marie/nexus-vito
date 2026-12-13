@@ -27,7 +27,7 @@
 //      après nexusRequireAuth() — un lien direct copié/collé ne suffit
 //      donc pas à contourner la restriction.
 //
-// Inclure dans une page : <script src="nexus-forfait.js?v=20260904-0104"></script>
+// Inclure dans une page : <script src="nexus-forfait.js?v=20261213f1"></script>
 // (même mécanisme que nexus-auth.js, nexus-tempo.js, nexus-campagnes.js)
 // ============================================================
 
@@ -97,8 +97,29 @@
   // Lit le forfait réel du site depuis Supabase — jamais depuis un cache
   // local, pour qu'un changement du créateur s'applique immédiatement à
   // la prochaine navigation.
+  //
+  // Recette Pulse du 13/12/2026 (C2) : l'accueil lisait `sites` jusqu'à six fois pour le forfait, Brief NEXUS et
+  // les secteurs du commerce. Une seule lecture, partagée entre les appelants de la MÊME page (lecteurs
+  // concurrents : la même requête ; ensuite 3 secondes). La mémoire meurt avec la page : un changement du
+  // créateur s'applique toujours à la navigation suivante. Une erreur n'est jamais gardée.
+  const DUREE_PARTAGE_SITE_MS = 3000;
+  const sitesLus = new Map();   // siteId -> { promesse, lueA }
+  function chargerSite(siteId) {
+    const deja = sitesLus.get(siteId);
+    if (deja && (deja.lueA === null || Date.now() - deja.lueA < DUREE_PARTAGE_SITE_MS)) return deja.promesse;
+    const entree = { lueA: null, promesse: null };
+    entree.promesse = Promise.resolve(nexusClient.from('sites').select('forfait, brief_nexus_inclus, type_commerce, secteurs').eq('site_id', siteId).maybeSingle())
+      .then(({ data, error }) => {
+        if (error) { sitesLus.delete(siteId); return { data: null, error }; }
+        entree.lueA = Date.now();
+        return { data, error: null };
+      }, (error) => { sitesLus.delete(siteId); return { data: null, error }; });
+    sitesLus.set(siteId, entree);
+    return entree.promesse;
+  }
+
   async function chargerForfait(siteId) {
-    const { data, error } = await nexusClient.from('sites').select('forfait').eq('site_id', siteId).maybeSingle();
+    const { data, error } = await chargerSite(siteId);
     if (error) {
       console.error('Chargement forfait site:', error);
       return null; // ne bloque jamais sur une erreur réseau — voir nexusRequireProfessional
@@ -130,7 +151,7 @@
   // peut en être privé). Source de vérité : sites.brief_nexus_inclus
   // (migration ajouter_brief_nexus_inclus_sites, 05/08/2026).
   async function chargerBriefNexusInclus(siteId) {
-    const { data, error } = await nexusClient.from('sites').select('brief_nexus_inclus').eq('site_id', siteId).maybeSingle();
+    const { data, error } = await chargerSite(siteId);
     if (error) {
       console.error('Chargement brief_nexus_inclus site:', error);
       return null; // ne bloque jamais sur une erreur réseau — même logique que chargerForfait
@@ -150,6 +171,7 @@
   }
 
   global.NexusForfait = {
+    chargerSite,
     PAGES_PROFESSIONAL, FORFAIT_LABELS,
     estProfessional, pageEstProfessional, chargerForfait, nexusRequireProfessional,
     chargerBriefNexusInclus, nexusRequireBriefNexus,

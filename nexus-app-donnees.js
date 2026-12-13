@@ -33,8 +33,8 @@
 // si Frédéric confirme vouloir harmoniser les deux affichages.
 //
 // Inclure après nexus-conseiller.js ET nexus-conseiller-donnees.js :
-// <script src="nexus-conseiller-donnees.js?v=20260904-0104"></script>
-// <script src="nexus-app-donnees.js?v=20260904-0104"></script>
+// <script src="nexus-conseiller-donnees.js?v=20261213f1"></script>
+// <script src="nexus-app-donnees.js?v=20261213f1"></script>
 // ------------------------------------------------------------
 
 (function (global) {
@@ -224,8 +224,8 @@
     global.NexusSiteRequis.exiger(siteId, 'chargerControlesAValiderHome');
     const aujourdhui = await nexusAujourdhuiStation(siteId);
     if (!aujourdhui) { console.error('Contrôles à valider (Pulse) : jour de la station indéterminé.'); return null; }
-    const { data, error } = await client.from('audits_caisse')
-      .select('quart, ecart_piste, ecart_boutique, valide_le_piste, valide_le_boutique').eq('site', siteId).eq('date', aujourdhui);
+    // Même requête que « contrôles restants » (Opérations) : lue une seule fois par page, partagée (recette du 13/12, C2).
+    const { data, error } = await global.NexusConseillerDonnees.lireQuartsDuJour(client, siteId, aujourdhui);
     if (error) { console.error('Chargement audits_caisse (Pulse, à valider):', error); return null; }
     const aValider = new Set();
     (data || []).forEach(function (a) {
