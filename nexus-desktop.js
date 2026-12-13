@@ -1050,7 +1050,9 @@ async function nexusInstallerBarreMobile() {
     #nexus-barre-mobile [aria-current="page"]{color:var(--cyan,#4fc3d9); font-weight:600;}
     #nexus-barre-mobile [aria-disabled="true"]{opacity:.45; cursor:not-allowed;}
     #nexus-barre-mobile :focus-visible{outline:2px solid var(--cyan,#4fc3d9); outline-offset:-3px;}
-    body.nexus-barre-mobile{padding-bottom:calc(64px + env(safe-area-inset-bottom));}`;
+    body.nexus-barre-mobile{padding-bottom:calc(64px + env(safe-area-inset-bottom));}
+    /* Recette du 13/12 (F4) : le bouton « Vue bureau » restait sous la barre (z-index 80 contre 8000). Au-dessus d'elle, jamais recouvert. */
+    body.nexus-barre-mobile .nexus-vue-bureau-flottant{bottom:calc(64px + env(safe-area-inset-bottom) + 12px); z-index:8100;}`;
     document.head.appendChild(style);
     const nav = document.createElement('nav'); nav.id = 'nexus-barre-mobile'; nav.setAttribute('aria-label', 'Navigation principale');
     entrees.forEach(e => {
@@ -1086,6 +1088,12 @@ function nexusOuvrirMenuMobile(forfait) {
   const recherche = document.createElement('button'); recherche.type = 'button'; recherche.textContent = 'Rechercher un module'; recherche.style.cssText = 'width:100%;min-height:48px;margin:8px 0 4px;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
   recherche.addEventListener('click', () => { fermerMenu(false); nexusOuvrirRecherche(); });
   fond.appendChild(recherche);
+  // Bascule vue bureau / vue mobile : même fonction que le bouton flottant, aucun nouveau mécanisme (recette du 13/12, F4).
+  const bascule = document.createElement('button'); bascule.type = 'button'; bascule.id = 'nexus-menu-vue-bureau';
+  bascule.textContent = nexusEstVueBureau() ? 'Passer en vue mobile' : 'Passer en vue bureau';
+  bascule.style.cssText = 'width:100%;min-height:48px;margin:4px 0;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
+  bascule.addEventListener('click', nexusBasculerVueBureau);
+  fond.appendChild(bascule);
   N.groupesMenu().forEach(g => {
     const h = document.createElement('div'); h.textContent = g.nom; h.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(h);
     g.items.forEach(it => {
