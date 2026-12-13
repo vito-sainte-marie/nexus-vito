@@ -134,6 +134,13 @@
   }
   // RP-1c : conclusion, pistes, plan d'actions, projection. `r` vient de NexusRapportDirectionRp1c.construire : chaque ligne reprend un champ
   // déjà affiché par le Brief ; rien n'est écrit ici que le moteur ou l'écran n'ait déjà dit. Une rubrique vide n'est pas écrite.
+  // Le motif d'un signal commence souvent par le libellé de son statut : ne l'imprimer qu'une fois.
+  function ligneRisque(x) {
+    const motif = x.motif || '', st = x.statut || '';
+    const redit = st && motif.toLowerCase().indexOf(st.toLowerCase()) === 0;
+    if (redit) return [x.entete, motif].filter(Boolean).join(' · ');
+    return [x.entete, st].filter(Boolean).join(' · ') + (motif ? ' : ' + motif : '');
+  }
   function dessinerRp1c(c, r) {
     const dim = global.NexusPdfMoteur.COULEUR.texteDim;
     const le = r.genereLe ? ' le ' + r.genereLe : '';
@@ -152,7 +159,7 @@
       if (p.observe) c.ligneCle('Ce que le Brief observe', p.observe);
       if (p.compte) c.ligneCle('Pourquoi cela compte', p.compte);
       if (p.manque) c.ligneCle('Ce qui manque pour confirmer', p.manque);
-      if (p.confiance) c.ligneCle('Confiance', p.confiance);
+      if (p.confiance) c.ligneCle('Niveau de confiance', String(p.confiance).toLowerCase());
     });
 
     const aPlan = r.plan.some(h => h.actions.length || h.risques.length) || r.sansMesure.length;
@@ -164,17 +171,22 @@
         c.sousTitre(h.horizon);
         h.actions.forEach(a => c.paragraphe('• ' + a.texte + (a.moteur ? ' (' + a.moteur + ')' : ''), { taille: 9 }));
         h.risques.forEach(x => {
-          c.paragraphe('• ' + [x.entete, x.statut].filter(Boolean).join(' · ') + (x.motif ? ' : ' + x.motif : ''), { taille: 9 });
+          c.paragraphe('• ' + ligneRisque(x), { taille: 9 });
           if (x.action) c.paragraphe('Action recommandée : ' + x.action, { taille: 8.5, couleur: dim });
         });
       });
       if (r.sansMesure.length) {
         c.sousTitre('Signaux sans mesure récente');
         r.sansMesure.forEach(x => {
-          c.paragraphe('• ' + [x.entete, x.statut].filter(Boolean).join(' · ') + (x.motif ? ' : ' + x.motif : ''), { taille: 9 });
+          c.paragraphe('• ' + ligneRisque(x), { taille: 9 });
           if (x.action) c.paragraphe('Action recommandée : ' + x.action, { taille: 8.5, couleur: dim });
         });
       }
+    }
+
+    if (!r.projection && r.potentielSeul) {
+      c.sectionNumerotee('Potentiel');
+      c.paragraphe(r.potentielSeul.texte, { taille: 9 });
     }
 
     if (r.projection) {

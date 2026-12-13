@@ -122,8 +122,14 @@
 
     let aucuneDecision = null;
     if (!decisions.length) { aucuneDecision = PHRASE_AUCUNE_DECISION; provenance.push({ texte: aucuneDecision, source: 'brief.decisions (vide) : phrase de l\'écran' }); }
+    // Sans objectif lisible mais avec un potentiel estimé : le potentiel seul, avec sa réserve (l'écran l'affiche aussi).
+    let potentielSeul = null;
+    if (!projection && ob && ob.potentiel && ob.potentiel.present) {
+      const pt = retenir(ob.potentiel.texte, 'objectifs.potentiel');
+      if (pt) potentielSeul = { texte: pt, source: 'objectifs.potentiel' };
+    }
     const vide = !conclusion.length && !pistes.length;
-    return { aucuneDecision, conclusion, pistes, plan, sansMesure, projection, vide, genereLe: o.genereLe || '', provenance, HORIZONS };
+    return { aucuneDecision, conclusion, pistes, plan, sansMesure, projection, potentielSeul, vide, genereLe: o.genereLe || '', provenance, HORIZONS };
   }
 
   global.NexusRapportDirectionRp1c = { construire, HORIZONS, HORIZON_DE_QUAND, HORIZON_DE_URGENCE };

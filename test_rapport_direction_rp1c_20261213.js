@@ -112,7 +112,9 @@ function R(extra) {
     const sansDroit = g.NexusBriefObjectifs.texteDuBloc(Object.assign({}, VUE_OBJ, { droits: { lire: false } }), MARGE_PLUS);
     assert.strictEqual(sansDroit.lisible, false);
     assert.strictEqual(R({ objectifs: sansDroit }).projection, null, 'sans droit de lecture : ni projection ni potentiel');
-    assert(!/objectif|potentiel|projection/i.test(JSON.stringify(R({ objectifs: sansDroit }).provenance)), 'aucune mention');
+    const rSD = R({ objectifs: sansDroit });
+    assert(!/objectif|projection|cible|trajectoire/i.test(JSON.stringify(rSD.provenance.filter(p => !/potentiel/.test(p.source)))), 'aucune mention des objectifs');
+    assert(rSD.potentielSeul && rSD.potentielSeul.texte.includes('Une hypothèse à vérifier, pas un gain'), 'R3 : le potentiel seul, avec sa réserve');
     ok('projection citée telle quelle ; sans droit de lecture, rien du tout');
   })();
 
@@ -153,6 +155,50 @@ function R(extra) {
     assert(!JSON.stringify(r.plan).includes('sans urgence'));
     ok('prérempli par la Situation ; risque sans urgence écarté avec trace');
   })();
+
+  // R3 bis. Sans objectif lisible et sans potentiel : rien. Potentiel mesuré sans écart : rien non plus.
+  (function () {
+    const g = { console }; g.window = g; charger(g, 'nexus-objectifs-moteur.js'); charger(g, 'nexus-brief-objectifs.js');
+    const vide = g.NexusBriefObjectifs.texteDuBloc(Object.assign({}, VUE_OBJ, { droits: { lire: false } }), { ecartsLignes: [] });
+    assert.strictEqual(vide.potentiel.present, false);
+    const r = R({ objectifs: vide }); assert.strictEqual(r.potentielSeul, null); assert.strictEqual(r.projection, null);
+    const nonMesure = g.NexusBriefObjectifs.texteDuBloc(Object.assign({}, VUE_OBJ, { droits: { lire: false } }), null);
+    assert.strictEqual(R({ objectifs: nonMesure }).potentielSeul, null);
+    assert.strictEqual(R({ objectifs: null }).potentielSeul, null, 'lecture des objectifs en échec : rien');
+    assert.strictEqual(R().potentielSeul, null); assert(R().projection.potentiel);
+    ok('R3 : potentiel seul seulement si estimé ; sinon rien ; jamais en double');
+  })();
+
+  // R1 et R2 : rendu réel.
+  {
+    const b = Object.assign({}, BRIEF, { risquesQualifies: [{ niveau: 'exposition', urgence: 'moyenne', statut: 'non_evalue', labelStatut: 'Sans mesure récente', nonActualise: true, phrase: 'FDJ : écart ancien\nSans mesure récente : délai de 14 jours dépassé', actionRecommandee: 'Refaire un audit.' }] });
+    const jr = { pages: [] }; const gr = contexteMoteur(jr);
+    ['nexus-rapport-mensuel.js', 'nexus-objectifs-moteur.js', 'nexus-brief-objectifs.js', 'nexus-rapport-direction-rp1c.js', 'nexus-rapport-direction-pdf.js'].forEach(f => charger(gr, f));
+    const rr = gr.NexusRapportDirectionRp1c.construire({ brief: b, t: T, nomMoteur, genereLe: 'x' });
+    const c2 = await gr.NexusPdfMoteur.creerRapport({ titre: 'x', entete: { app: 'x', sousTitre: 'y' } });
+    gr.NexusRapportDirectionPdf.dessiner(c2, { M: gr.NexusRapportMensuel, nomStation: 'S', mensuel: gr.NexusRapportMensuel.construire([]), carburant: null, fdj: null, dateDonnees: '11/12/2026', genereLe: 'x', rp1c: rr });
+    const txt = jr.pages.map(p => corps(p).map(t => t.t).join(' ')).join(' ');
+    assert(/FDJ : écart ancien · Sans mesure récente : délai de 14 jours dépassé/.test(txt), 'libellé une seule fois');
+    assert(!/Sans mesure récente\s*:?\s*Sans mesure récente/i.test(txt));
+    assert(/Niveau de confiance/.test(txt) && !/Confiance\s*(Élevé|Moyen)/.test(txt));
+    assert(/Niveau de confiance\s*(élevé|moyen|faible)/.test(txt), 'valeur en minuscules');
+    ok('R1 libellé de statut une seule fois, R2 « Niveau de confiance » élevé / moyen');
+  }
+  {
+    const jp = { pages: [] }; const gp = contexteMoteur(jp);
+    ['nexus-rapport-mensuel.js', 'nexus-objectifs-moteur.js', 'nexus-brief-objectifs.js', 'nexus-rapport-direction-rp1c.js', 'nexus-rapport-direction-pdf.js'].forEach(f => charger(gp, f));
+    const sansObj = gp.NexusBriefObjectifs.texteDuBloc(Object.assign({}, VUE_OBJ, { droits: { lire: false } }), MARGE_PLUS);
+    const rp = gp.NexusRapportDirectionRp1c.construire({ brief: BRIEF, t: T, nomMoteur, genereLe: 'x', objectifs: sansObj });
+    const c3 = await gp.NexusPdfMoteur.creerRapport({ titre: 'x', entete: { app: 'x', sousTitre: 'y' } });
+    gp.NexusRapportDirectionPdf.dessiner(c3, { M: gp.NexusRapportMensuel, nomStation: 'S', mensuel: gp.NexusRapportMensuel.construire([]), carburant: null, fdj: null, dateDonnees: '11/12/2026', genereLe: 'x', rp1c: rp });
+    const pg = jp.pages.map(p => corps(p).map(t => t.t));
+    const txt = pg.map(l => l.join(' | ')).join(' ## ');
+    assert(/\d+\. Potentiel/.test(pg[1].join(' ')), 'sommaire à jour');
+    if (process.env.DBG) console.log(txt.split(' ## ').filter(x => /Potentiel/.test(x)).join('\n@@').slice(0, 900));
+    assert(txt.replace(/ \| /g, ' ').includes('Une hypothèse à vérifier, pas un gain') && !/Projection et potentiel/.test(txt), 'section Potentiel seule');
+    assert(txt.indexOf('Plan d\'actions') < txt.indexOf('Potentiel estimé'), 'à la suite du plan d\'actions');
+    ok('R3 : section « Potentiel » seule, sommaire à jour, réserve imprimée');
+  }
 
   // 7. Pages : pas de phrase imprimée deux fois, date et heure imprimées, rubrique vide absente, pas de tiret cadratin.
   (function () {})();
