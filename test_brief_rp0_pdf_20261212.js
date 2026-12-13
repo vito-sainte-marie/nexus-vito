@@ -50,6 +50,7 @@ function briefFictif(opt) {
 async function produire(brief) {
   const journal = { pages: [] }; const g = contexteMoteur(journal);
   g.BRIEF = brief; g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {}; g.NexusPdfMoteur = g.NexusPdfMoteur;
+  new Function('window', 'global', lire('nexus-date-donnees.js'))(g, g);
   vm.createContext(g);
   vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('signauxSituationRapport'), extraire('dessinerSyntheseBrief'), extraire('construireRapportPdf', true), 'this.construire = construireRapportPdf; this.dateRecente = dateDonneesRecente;'].join('\n'), g);
   const r = await g.construire(); return { journal, r, g };

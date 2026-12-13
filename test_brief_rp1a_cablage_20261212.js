@@ -67,6 +67,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   new Function('window', 'global', lire('nexus-brief-objectifs.js'))(g, g);
   g.NexusMoteursRegistre = { nomPublic: m => m }; g.MARGE_PLUS_BRIEF = null; g.OBJECTIFS_ETAT = null; g.chargerObjectifsPotentiel = async () => {};
   g.BRIEF = briefFictif(); g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {};
+  new Function('window', 'global', lire('nexus-date-donnees.js'))(g, g);
   vm.createContext(g);
   vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('signauxSituationRapport'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
   const r = await g.construire();

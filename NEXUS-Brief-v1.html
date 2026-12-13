@@ -466,6 +466,7 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
 <script defer src="nexus-lectures-brief.js?v=20261204la"></script>
+<script defer src="nexus-date-donnees.js?v=20261213p2"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-risques-moteur.js?v=20261204ld-1500"></script>
@@ -1998,10 +1999,7 @@
   function echapperZ1(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   // Date des données la plus récente parmi les secteurs mesurés (celle que les moteurs rendent déjà) ; jamais l'heure d'affichage.
   // Partagée par l'en-tête de l'écran et le rapport PDF : une seule date de référence (RP-0).
-  function dateDonneesRecente(brief) {
-    const dates = ((brief && brief.axes) || []).filter(x => x.confiance === 'RÉEL').map(x => x.lecture && x.lecture.donnees && (x.lecture.donnees.dateVentes || x.lecture.donnees.date)).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).map(d => d.slice(0, 10)).sort();
-    return dates.length ? dates[dates.length - 1] : null;
-  }
+  function dateDonneesRecente(brief) { return NexusDateDonnees.recente(brief && brief.axes); }
   function majEnteteZ1(brief) {
     const periode = document.getElementById('z1Periode'), maj = document.getElementById('z1Maj'), cov = document.getElementById('z1TxtCouverture'), arc = document.getElementById('z1Arc'), pdf = document.getElementById('btnPdfZ1');
     if (!periode || !brief || !brief.lectures) return;
