@@ -139,14 +139,9 @@ t('revue 6786381726 : plus de jourARenforcer dans App ni Brief, synthèse correc
   const a = lire('NEXUS-App-v1.html'), b = lire('NEXUS-Brief-v1.html');
   assert.ok(!/jourARenforcer/.test(a), 'App sans jourARenforcer');
   assert.ok(!/jourARenforcer/.test(b), 'Brief sans jourARenforcer');
-  const m = a.match(/function syntheseEtatGlobal\([\s\S]*?\n  }\n/);
-  assert.ok(m, 'syntheseEtatGlobal trouvée');
-  const f = new Function(m[0] + '; return syntheseEtatGlobal;')();
-  const ok = f('En progression', 'Stable', 'Stable', null);
-  assert.ok(/progresse/.test(ok) && !/performance du/.test(ok), ok);
-  const autre = f('Stable', 'À surveiller', 'Stable', null);
-  assert.ok(/marge boutique/.test(autre) && !/performance du/.test(autre), autre);
-  assert.ok(/écarts de caisse/.test(f('Stable', 'Stable', 'À surveiller', null)));
+  // PULSE-04 (b) : la phrase de synthèse est NexusPulseEtats.synthese, qui ne lit que les états rendus ; l'ancienne fonction a disparu.
+  assert.ok(!/function syntheseEtatGlobal/.test(a) && /NexusPulseEtats\.synthese\(/.test(a), 'synthèse par NexusPulseEtats');
+  assert.ok(!/performance du/.test(lire('nexus-pulse-etats.js')));
 });
 t('revue 6794341821 : la note du Brief annonce 6 moteurs, sans Tempo', () => {
   const b = lire('NEXUS-Brief-v1.html');
