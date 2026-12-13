@@ -177,3 +177,17 @@ Les 32 questions détaillées sont dans `audit-partie-a.md` section 8 (1 à 16) 
 
 **Avant PULSE-05**
 14. Sens de « Reprendre mon service » (aucun état d'interruption dans `shifts`) et périmètre de « Reprendre mon activité » (A10, A11).
+
+## 13. Décisions du gérant du 13/12/2026 (relayées par Guardian, #409)
+
+| Question | Décision |
+|---|---|
+| A3 voix unique | Les six états de Pulse reprennent les secteurs du Brief (`nexus-secteurs-moteur.js`, boussole pour Commerce, Marge et Équipe). Les recompositions de `construireAxes` disparaissent. Épreuve : pour les mêmes entrées, statut Pulse égal statut Brief. |
+| A1 et A2 synthèse et compteur | La phrase ne dit « sans point de vigilance » que si tous les domaines sont mesurés et sains ; sinon elle cite les domaines non mesurés. Le compteur « N sujets » disparaît au profit de « Mes priorités », classée par nature : risques avérés, vigilance, actions, données indisponibles ou obsolètes. |
+| Favoris | Table `preferences_utilisateur` validée (RLS propriétaire strict, `anon` et `public` révoqués, retour arrière par `drop`). `station_config.raccourcis` retiré : aucun import, départ à l'état vide « Configurer mes favoris ». La lecture de `raccourcis` est retirée du code ; la colonne reste en base jusqu'à un lot de nettoyage distinct. |
+| Barre mobile | Pulse, Cockpit, Tempo, Équipe, Menu. « Équipe » mène au Planning (`NEXUS-Planning-v1.html`). « Tempo » est grisé avec la mention du forfait sur un site Essential, comme la Paye. |
+| Sources des priorités | Rappels : table `rappels` (le calendrier codé en dur et le localStorage ne sont plus sources). Verify : quarts configurés de la station (la convention « 2 par jour » est retirée de la source de Pulse). FDJ (non tranché) : voix unique, écarts de caisse du secteur FDJ du Brief ; les alertes non vues restent dans le module FDJ. Missions (non tranché) : périmètre actuel du Brief, missions pas encore faites aujourd'hui. |
+| Reprise d'activité (PULSE-05) | Seulement les opérations enregistrées comme inachevées (brouillon FDJ, inventaire en cours, tournée Dates courtes). Pas de « modules récents ». |
+| E8 Paye | Réservée au forfait Professional : garde de page, registre `forfait:'professional'`. En navigation, tout module Professional reste visible, grisé et non navigable sur un site Essential, infobulle « Disponible avec le forfait Professional » au survol, même message en toast au toucher. Garde de page : PULSE-03a (a) ; rendu grisé du menu : (c) ; recherche : (b). |
+
+Ordre de travail : 03a (a, b, c), puis PULSE-03b (table sur Test, Mes favoris dans les Paramètres, barre inférieure), puis PULSE-04 (six états, synthèse, priorités), puis PULSE-05. Fiche courte avant le code pour 03b et 04. La migration de 03b est appliquée sur Test d'abord ; Production sur le GO du gérant pour Pulse, après contrôle de Guardian.
