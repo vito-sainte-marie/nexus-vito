@@ -1,5 +1,6 @@
 // Icônes de modules v2 (kit « nexus-icones-modules-v1.1 », 07/11/2026) : 8 modules, un registre unique
 // (nexus-icones.js), 4 surfaces + tuiles employé. ICONES_V2 = false rend chaque surface identique à avant.
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +104,7 @@ t('appliquer() : remplace l\'image, retire le style (filtre) ; remplace l\'emoji
 });
 
 // ---- Les surfaces ----
-const APP = lire('NEXUS-App-v1.html'), DESK = lire('nexus-desktop.js'), CAT = lire('nexus-raccourcis-catalogue.js');
+const APP = lire('NEXUS-App-v1.html'), DESK = NAVSRC.lireNav('nexus-desktop.js'), CAT = NAVSRC.lireNav('nexus-raccourcis-catalogue.js');
 const DOC = lire('NEXUS-Documentation-v1.html'), PAR = lire('NEXUS-Parametres-Station-v1.html');
 t('barre d\'accueil : les 8 modules portent leur identifiant', () => {
   IDS.forEach(id => assert.ok(APP.includes('data-nexus-icone="' + id + '"'), id));

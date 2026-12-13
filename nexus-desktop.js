@@ -49,142 +49,13 @@ function nexusBasculerVueBureau() {
 // Paramètres Comptes Clients, Comprendre NEXUS, Imports, Paramètres,
 // Paramètres Inventaire, Paramètres FDJ, Rappels, FDJ, Accueil) suivent le
 // même registre (une phrase, verbe d'action, jamais un titre).
-const NEXUS_SIDEBAR_GROUPES = [
-  {
-    nom: 'Piloter',
-    items: [
-      { label: 'Brief NEXUS', module: 'mod-brief', href: 'NEXUS-Brief-v1.html', icon: 'assets/icons/icon-brief-nexus.png', desc: 'Synthèse des priorités et décisions du moment.' },
-      // Rapport NEXUS (10/08/2026, cadrage développeur de Frédéric) : rejoint
-      // Piloter juste après Brief NEXUS — Brief est l'instantané "aujourd'hui"
-      // (toujours 1 page), Rapport compare une période calendaire choisie
-      // (semaine/mois/trimestre/année/dates libres) à une référence résolue
-      // automatiquement. V1 : Chapitres 1 (Synthèse dirigeant) + 2 (Santé de
-      // l'entreprise) seulement — les 10 autres chapitres du cadrage restent
-      // à construire.
-      { label: 'Rapport NEXUS', module: 'mod-rapport', href: 'NEXUS-Rapport-v1.html', icon: null, emoji: '📑', desc: 'Compare une période choisie à une référence pour l’entreprise.' },
-      { label: 'Cockpit', module: 'mod-cockpit', href: 'NEXUS-Cockpit-v2.html', icon: 'assets/icons/icon-home.png', desc: 'Votre plan d’action opérationnel du jour.' },
-      { label: 'Journal', module: 'mod-journal', href: 'NEXUS-Journal-v1.html', icon: 'assets/icons/icon-journal-nexus.png', desc: 'Historique des faits, actions et événements NEXUS.' },
-      { label: 'Capital NEXUS', module: 'mod-capital', href: 'NEXUS-Capital-v1.html', icon: 'assets/icons/icon-capital.png', desc: 'Valeur économique générée ou sécurisée par vos décisions.' },
-      { label: 'Objectifs de la station', module: 'mod-objectifs-station', href: 'NEXUS-Objectifs-Station-v1.html', icon: 'assets/icones/v2/mod-capital/mod-capital-24.png', desc: 'Objectifs de l\u2019année, situation à la date et reste à réaliser.' },
-      { label: 'Scanner NEXUS', module: 'mod-scanner', href: 'NEXUS-Scanner-v1.html', icon: 'assets/icons/icon-scanner.png', desc: 'Détecte les anomalies, écarts et opportunités commerciales.' },
-      { label: 'Radar du Manager', module: 'mod-radar', href: 'NEXUS-Radar-Manager-v1.html', icon: 'assets/icons/icon-radar.png', desc: 'Vue rapide des zones qui nécessitent votre attention.' },
-    ],
-  },
-  {
-    nom: 'Performer',
-    items: [
-      { label: 'Produits', module: 'mod-produits', href: 'NEXUS-Produits-v1.html', icon: 'assets/icons/icon-produits.png', desc: 'Analyse les ventes, rotations et performances produits.' },
-      { label: 'Dates courtes', module: 'mod-dates-courtes', href: 'NEXUS-Dates-Courtes-v1.html', icon: 'assets/icones/v2/mod-dates-courtes/mod-dates-courtes-24.png', desc: 'Produits à date proche et pertes à prévenir.' },
-      { label: 'Tempo', module: 'mod-tempo', href: 'NEXUS-Tempo-v2.html', icon: 'assets/icons/icon-nexus-tempo.png', desc: 'Repère les jours et périodes à renforcer.' },
-      { label: 'Campagnes', module: 'mod-campagnes', href: 'NEXUS-Campagne-v2.html', icon: 'assets/icons/icon-campagne-nexus.png', desc: 'Suit la performance de vos actions commerciales.' },
-      { label: 'Scanner Stock', module: 'mod-scanner-stock', href: 'NEXUS-Scanner-Stock-v1.html', icon: 'assets/icons/icon-scanner-stock.png', desc: 'Repère les écarts et références à recompter.' },
-    ],
-  },
-  {
-    nom: 'Exécuter',
-    items: [
-      { label: 'Verify', module: 'mod-verify', href: 'NEXUS-Verify-v1.html', icon: 'assets/icons/icon-nexus-verify.png', desc: 'Contrôle les caisses et rapproche les moyens de paiement.' },
-      // Carburants (10/08/2026, demande de Frédéric) : rejoint Exécuter,
-      // juste à côté de Verify — le litrage vendu qu'il consomme vient de
-      // là (litrage_gazole/sp95/gnr), jamais ressaisi.
-      { label: 'Carburants', module: 'mod-carburants', href: 'NEXUS-Carburants-v1.html', icon: null, emoji: '⛽', desc: 'Saisie et suivi des jaugeages carburant.' },
-      // Réception carburant (14/08/2026, audit "Réceptions, deltas et
-      // effet économique du stock", P1) : parcours employé dédié à la
-      // réception d'une livraison (jaugeage avant/après, BL, calcul NEXUS)
-      // — juste à côté de Carburants, comme FDJ/FDJ Opérations.
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-reception-carburant-24.png
-      { label: 'Réception carburant', module: 'mod-reception-carburant', href: 'NEXUS-Carburant-Reception-v1.html', icon: 'assets/icons/icon-reception-carburant-24.png', desc: 'Contrôle les livraisons et les volumes réellement reçus.' },
-      // Carburants Performance (11/08/2026, Phase 1 de la montée en
-      // puissance demandée par Frédéric ; renommé "Performance" le
-      // 24/08/2026 pour se distinguer nettement de Carburants) : la couche
-      // dirigeant, juste après le Relevé du jour — même position relative
-      // que FDJ Performance après FDJ Opérations.
-      { label: 'Carburants Performance', module: 'mod-carburants-performance', href: 'NEXUS-Carburants-Pilotage-v1.html', icon: null, emoji: '📈', desc: 'Analyse volumes, autonomie, écarts et tendances carburant.' },
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-inventaire-24.png
-      // remplace l'ancienne icon-inventaire.png — même icône réutilisée sur
-      // Contrôle inventaire juste en dessous (même domaine, cf. Article 11).
-      { label: 'Inventaire', module: 'mod-inventaire', href: 'NEXUS-Inventaire-v1.html', icon: 'assets/icons/icon-inventaire-24.png', desc: 'Guide les comptages terrain de l’équipe.' },
-      { label: 'Contrôle inventaire', module: 'mod-controle-inventaire', href: 'NEXUS-Inventaire-Manager-v1.html', icon: 'assets/icons/icon-inventaire-24.png', desc: 'Analyse les écarts, anomalies et comptages à traiter.' },
-      // NEXUS FDJ (09/08/2026, demande de Frédéric) : rejoint Exécuter,
-      // juste à côté d'Inventaire — même logique de comptage de quart.
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-fdj-24.png,
-      // réutilisée sur FDJ (FDJ Opérations a désormais sa propre icône v2, mod-fdj-operations, 07/11/2026).
-      { label: 'FDJ', module: 'mod-fdj', href: 'NEXUS-FDJ-v1.html', icon: 'assets/icons/icon-fdj-24.png', desc: 'Grattage, tirages et caisse FDJ du quart.' },
-      // Contrôle FDJ → FDJ Opérations (24/08/2026, demande de Frédéric) :
-      // "Contrôle FDJ" et "FDJ Pilotage" trop proches lexicalement pour des
-      // fonctions très différentes — Opérations (registre quarts/caisse/
-      // stock/mouvements) vs Performance (analyse/décision), vocabulaire
-      // figé par Frédéric.
-      { label: 'FDJ Opérations', module: 'mod-fdj-operations', href: 'NEXUS-FDJ-Manager-v1.html', icon: 'assets/icons/icon-fdj-24.png', desc: 'Gère quarts, caisse, carnets et mouvements FDJ.' },
-      // FDJ Pilotage → FDJ Performance (24/08/2026, même demande) : NEXUS
-      // FDJ - Analyse (09/08/2026, Phase C de l'audit "Moteur de
-      // clairvoyance manager") : moteur de statistiques/tendances/
-      // décisions, juste après FDJ Opérations.
-      { label: 'FDJ Performance', module: 'mod-fdj-performance', href: 'NEXUS-FDJ-Analyse-v1.html', icon: null, emoji: '📊', desc: 'Analyse ventes, jeux, écarts et tendances FDJ.' },
-      // NEXUS Coach x FDJ Pilotage (09/08/2026, étape "écran employé" de
-      // l'audit "Coach x FDJ Pilotage") : micro-coaching quotidien par
-      // employé, juste après FDJ Performance.
-      // Icône pack NEXUS (20/08/2026, uniformisation) : avatar_coach — sens
-      // littéral "Coach".
-      { label: 'Coach FDJ', module: 'mod-coach-fdj', href: 'NEXUS-Coach-FDJ-v1.html', icon: 'assets/icons/icon-avatar-coach-24.png', desc: 'Donne à l’employé une priorité FDJ claire et contextualisée.' },
-      { label: 'Missions', module: 'mod-missions', href: 'NEXUS-Missions-v1.html', icon: 'assets/icons/icon-missions.png', desc: 'Crée et suit les tâches opérationnelles.' },
-      { label: 'Assignations', module: 'mod-assignations', href: 'NEXUS-Assignations-v1.html', icon: 'assets/icons/icon-assignations.png', desc: 'Répartit les actions entre les membres de l’équipe.' },
-      { label: 'Planning', module: 'mod-planning', href: 'NEXUS-Planning-v1.html', icon: 'assets/icons/icon-planner.png', desc: 'Organise la présence et les horaires de l’équipe.' },
-    ],
-  },
-  {
-    nom: 'Équipe',
-    items: [
-      { label: 'Évaluations', module: 'mod-evaluations', href: 'NEXUS-Evaluation-Employe-v1.html', icon: 'assets/icons/icon-evaluation.png', desc: 'Évalue la réalisation et la qualité du travail.' },
-      { label: 'Résultats', module: 'mod-resultats', href: 'NEXUS-Resultats-Equipe-v1.html', icon: 'assets/icons/icon-resultats-equipe.png', desc: 'Suit la progression et les performances de l’équipe.' },
-      // Paye (09/10/2026, demande de Frédéric) : l'écran n'était joignable que
-      // par le menu ☰ de l'accueil. Pas d'icône dédiée dans assets/icons.
-      { label: 'Paye', module: 'mod-paye', href: 'NEXUS-Paye-v1.html', icon: null, emoji: '💶', desc: 'Prépare les variables de paye du mois pour la comptabilité.' },
-    ],
-  },
-  {
-    // Groupe ajouté le 07/08/2026, demande de Frédéric : les 3 écrans du
-    // module Comptes Clients (accueil, boîte de réception, paramètres)
-    // rejoignent la vue bureau et le menu latéral, comme NEXUS Verify.
-    nom: 'Comptes Clients',
-    items: [
-      // 👥 harmonisé avec le tiroir Explorer NEXUS (qui utilisait 🧾) le
-      // 20/08/2026 — pas d'icône dédiée dans le pack NEXUS pour ce domaine.
-      { label: 'Comptes Clients', module: 'mod-comptes-clients', href: 'NEXUS-Comptes-Clients-v1.html', icon: null, emoji: '👥', desc: 'Gère les comptes clients à crédit et leurs mouvements.' },
-      { label: 'Boîte de réception', module: 'mod-boite-reception', href: 'NEXUS-Boite-Reception-v1.html', icon: null, emoji: '📥', desc: 'Centralise les demandes des comptes clients.' },
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-parametres-24.png.
-      { label: 'Paramètres Comptes Clients', href: 'NEXUS-Parametres-Comptes-Clients-v1.html', icon: 'assets/icons/icon-parametres-24.png', desc: 'Configure les règles et plafonds des comptes clients.' },
-    ],
-  },
-  {
-    // Ajouté 07/08/2026, demande de Frédéric — renommé le même jour
-    // ("Comprendre NEXUS" plutôt que "Documentation" / "Mode d'emploi") :
-    // point d'entrée par intention vers les moteurs NEXUS, avec sa
-    // propre recherche par mots-clés.
-    nom: 'Aide',
-    items: [
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-aide-24.png.
-      { label: 'Comprendre NEXUS', module: 'mod-aide', href: 'NEXUS-Documentation-v1.html', icon: 'assets/icons/icon-aide-24.png', desc: 'Explique à quoi sert chaque écran NEXUS.' },
-    ],
-  },
-  {
-    nom: 'Administrer',
-    items: [
-      { label: 'Imports', module: 'mod-imports', href: 'NEXUS-Import-v1.html', icon: 'assets/icons/icon-import.png', desc: 'Importe vos données externes dans NEXUS.' },
-      // Icône pack NEXUS (20/08/2026, uniformisation) : icon-parametres-24.png,
-      // même icône sur les 4 écrans "Paramètres…" (Station, Comptes Clients,
-      // Inventaire, FDJ) — un seul concept visuel pour un seul concept métier.
-      { label: 'Paramètres', module: 'mod-parametres', href: 'NEXUS-Parametres-Station-v1.html', icon: 'assets/icons/icon-parametres-24.png', desc: 'Configure les réglages généraux de la station.' },
-      // Ajouté 07/08/2026, demande de Frédéric — rejoint aussi le tiroir
-      // "Explorer NEXUS" (NEXUS-App-v1.html, groupe Administrer) le même jour.
-      { label: 'Paramètres Inventaire', href: 'NEXUS-Parametres-Inventaire-v1.html', icon: 'assets/icons/icon-parametres-24.png', desc: 'Configure les règles et seuils de l’inventaire.' },
-      // Paramètres FDJ (10/08/2026, audit "Paramétrage autonome & multi-
-      // site", étape 3) : rejoint Paramètres Inventaire, même logique.
-      { label: 'Paramètres FDJ', href: 'NEXUS-FDJ-Parametres-v1.html', icon: 'assets/icons/icon-parametres-24.png', desc: 'Configure les seuils et réglages du module FDJ.' },
-      { label: 'Rappels', module: 'mod-rappels', href: 'NEXUS-Parametres-Rappels-v1.html', icon: 'assets/icons/icon-rappels.png', desc: 'Gère les rappels officiels FDJ à traiter.' },
-    ],
-  },
-];
+// PULSE-03a : le menu vient du registre canonique (nexus-navigation.js). Registre absent : menu minimal, jamais un menu vide muet.
+const NEXUS_SIDEBAR_REPLI = [{ nom: 'Piloter', items: [
+  { label: 'Cockpit', href: 'NEXUS-Cockpit-v2.html', emoji: '🧭', desc: 'Le brief du matin, en un coup d\'œil.' },
+  { label: 'Paramètres', href: 'NEXUS-Parametres-Station-v1.html', emoji: '⚙️', desc: 'Réglages de la station.' },
+] }];
+// Le registre est chargé à la demande (nexusChargerScript) quand la page ne le porte pas : les 57 pages qui chargent ce script n'ont pas à le déclarer.
+function nexusGroupesMenu() { return (typeof window !== 'undefined' && window.NexusNavigation) ? window.NexusNavigation.groupesMenu() : NEXUS_SIDEBAR_REPLI; }
 
 // Échappement minimal pour les attributs data-* — les libellés/descriptions
 // ci-dessus sont tous des constantes internes (jamais une saisie
@@ -196,7 +67,7 @@ function nexusEchapperAttribut(s) {
 }
 
 function nexusConstruireSidebarHTML(groupes) {
-  const lesGroupes = Array.isArray(groupes) ? groupes : NEXUS_SIDEBAR_GROUPES;
+  const lesGroupes = Array.isArray(groupes) ? groupes : nexusGroupesMenu();
   const pageActuelle = window.location.pathname.split('/').pop();
   const lienIcone = (item) => {
     const ancien = item.icon
@@ -966,7 +837,10 @@ async function nexusEmployeConnecte() {
   } catch (err) { return null; }
 }
 async function nexusGroupesPourRole(gestion) {
-  if (gestion) return NEXUS_SIDEBAR_GROUPES;
+  if (gestion) {
+    try { if (!window.NexusNavigation) await nexusChargerScript('nexus-navigation.js'); } catch (e) { /* registre illisible : menu minimal */ }
+    return nexusGroupesMenu();
+  }
   try {
     await nexusChargerScript('nexus-menu-accueil.js');
     await nexusChargerScript('nexus-menu-faits.js');

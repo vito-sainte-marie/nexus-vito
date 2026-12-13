@@ -1,4 +1,5 @@
 // C6 : intégration (icône officielle, recherche, documentation, lexique du Conseiller, audit V1).
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +15,7 @@ const voc = lire('nexus-vocabulaire.js');
 assert.ok(/cle: 'opportunites-achat', dispo: true, picto: 'opportunites-achat'/.test(voc));
 
 // Recherche : les trois pages sont joignables, réservées au manager.
-const rech = lire('nexus-recherche.js');
+const rech = NAVSRC.lireNav('nexus-recherche.js');
 ['Ventes', 'Livraison', 'Achats'].forEach((n) => {
   const m = rech.match(new RegExp("href: 'NEXUS-Campagne-v2-" + n + "\\.html', role: 'manager', forfait: 'professional'"));
   assert.ok(m, 'recherche ' + n);

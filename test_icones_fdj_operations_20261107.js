@@ -1,5 +1,6 @@
 // Icône de FDJ Opérations (kit « nexus-icones-fdj-operations », 07/11/2026, Guardian 6715719132) : 43e module du registre,
 // câblé sur le menu bureau, la barre d'accueil et la Documentation. L'ancien icon-fdj-24.png reste en repli (data-nexus-ancien-*).
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +18,7 @@ function garde(nom, src, regle, litteral, remplacement) {
 const ID = 'mod-fdj-operations';
 const SRC = lire('nexus-icones.js');
 function charger(src) { const ctx = { window: undefined }; ctx.globalThis = ctx; vm.runInNewContext(src, ctx); return ctx.NexusIcones; }
-const APP = lire('NEXUS-App-v1.html'), DESK = lire('nexus-desktop.js'), CAT = lire('nexus-raccourcis-catalogue.js'), DOC = lire('NEXUS-Documentation-v1.html');
+const APP = lire('NEXUS-App-v1.html'), DESK = NAVSRC.lireNav('nexus-desktop.js'), CAT = NAVSRC.lireNav('nexus-raccourcis-catalogue.js'), DOC = lire('NEXUS-Documentation-v1.html');
 const dossier = path.join(__dirname, 'assets/icones/v2', ID);
 const taille = suf => fs.statSync(path.join(dossier, ID + suf)).size;
 

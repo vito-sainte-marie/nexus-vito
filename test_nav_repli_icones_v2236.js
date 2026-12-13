@@ -14,12 +14,13 @@
 // il se contente d'empêcher le glyphe "image cassée" du navigateur en
 // repliant sur une puce neutre "•" quand une icône ne charge pas.
 
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const path = require('path');
 const vm = require('vm');
 const fs = require('fs');
 const assert = require('assert');
 
-const code = fs.readFileSync(path.join(__dirname, 'nexus-desktop.js'), 'utf8');
+const code = NAVSRC.lireNav('nexus-desktop.js');
 
 let n = 0;
 function ok(label) { n++; console.log('OK —', label); }

@@ -9,6 +9,7 @@
 //  - « Ma progression » reste visible et ne crée ni service, ni pointage, ni retard.
 // Chaque garde est suivie d'une mutation qui doit la faire rougir.
 'use strict';
+const NAVSRC = require('./test_nav_source_20261213.js'); // PULSE-03a : listes de navigation reconstituées depuis le registre
 const fs = require('fs');
 const AVD = require('./aide_page_differee_pour_tests.js').avantDefer;
 const path = require('path');
@@ -217,7 +218,7 @@ for (const [k, src] of Object.entries(mutProg)) {
   const liste = { innerHTML: '', classList: { add() {}, remove() {} }, querySelectorAll() { return []; } };
   const doc = { getElementById: id => (id === 'rechercheNexusInput' ? champ : id === 'rechercheNexusResultats' ? liste : null) };
   const ctx = { document: doc }; ctx.window = ctx; vm.createContext(ctx);
-  vm.runInContext(lire('nexus-recherche.js'), ctx);
+  vm.runInContext(NAVSRC.lireNav('nexus-recherche.js'), ctx);
   ctx.NexusRecherche.initRechercheNexus({ est_createur: false }, false, true, true, false, 'pompiste', false, () => {});
   assert.ok(champ.ecouteurs.input, 'le champ est câblé');
   champ.value = 'progression'; champ.ecouteurs.input();
@@ -234,7 +235,7 @@ for (const [k, src] of Object.entries(mutProg)) {
 {
   const vm = require('vm');
   const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
-  vm.runInContext(lire('nexus-recherche.js'), ctx);
+  vm.runInContext(NAVSRC.lireNav('nexus-recherche.js'), ctx);
   const N = ctx.NexusRecherche;
   const rendu = (pointageActif, q, manager) => {
     const champ = { value: q, placeholder: '', ecouteurs: {}, addEventListener(t, f) { this.ecouteurs[t] = f; } };
