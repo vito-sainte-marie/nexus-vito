@@ -32,7 +32,7 @@ const LONG2 = 'Écarts de caisse confirmés sur deux quarts, inventaire de stock
 const LONG3 = 'Résultat officiel de marge au 30/11 sur vingt et un jours couverts ; boutique et FDJ lus jusqu\'au 11/12 ; couverture partielle du dernier mois, donc comparaison prudente.';
 function briefFictif(opt) {
   const o = opt || {};
-  const decisions = Array.from({ length: o.nbDecisions || 3 }, (_, i) => ({ decision: `Reprendre le contrôle des écarts de la catégorie fictive ${i + 1}`, pourquoi: (`Raison fictive ${i + 1} : ` + 'le rythme constaté sur les derniers jours dépasse le seuil retenu et la dernière vérification date de plus de sept jours, ce qui justifie un point avec l\'équipe avant la fin de la semaine. ').repeat(o.repetitions || 2) }));
+  const decisions = Array.from({ length: o.nbDecisions || 3 }, (_, i) => ({ decision: `Reprendre le contrôle des écarts de la catégorie fictive ${i + 1}`, pourquoi: (`Raison fictive ${i + 1} : ` + 'le rythme constaté sur les derniers jours dépasse le seuil retenu et la dernière vérification date de plus de sept jours, ce qui justifie un point avec l\'équipe avant la fin de la semaine. ').repeat(o.repetitions || 2) })).map((d, i) => Object.assign(d, { moteur: 'marge', ceQueJObserve: d.pourquoi, pourquoiCelaCompte: `Enjeu fictif ${i + 1}.`, ceQuiManquePourConfirmer: 'Aucune réserve identifiée.', ceQueJeRecommande: d.decision, quandAgir: ['Aujourd\'hui', 'Dans les 48 heures', 'Cette semaine'][i % 3], niveauDeConfiance: 'Moyen' }));
   return {
     periodeLabel: 'Période analysée : 10 nov. – 30 nov.', periodeAffichage: { debut: '2026-11-10', fin: '2026-11-30' },
     lectures: { performance: { resume: LONG1 }, maitrise: { resume: LONG2 }, fiabilite: { resume: LONG3 } },
@@ -63,6 +63,9 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   g.NexusCarburantMoteur = { sommerVentesPeriode: ls => { const r = { go: null, sp95: null, gnr: null }; ls.forEach(l => { if (l.litrage_gazole != null) r.go = (r.go || 0) + l.litrage_gazole; if (l.litrage_sp95 != null) r.sp95 = (r.sp95 || 0) + l.litrage_sp95; }); return r; } };
   new Function('window', 'global', lire('nexus-rapport-mensuel.js'))(g, g);
   new Function('window', 'global', lire('nexus-rapport-direction-pdf.js'))(g, g);
+  new Function('window', 'global', lire('nexus-rapport-direction-rp1c.js'))(g, g);
+  new Function('window', 'global', lire('nexus-brief-objectifs.js'))(g, g);
+  g.NexusMoteursRegistre = { nomPublic: m => m }; g.MARGE_PLUS_BRIEF = null; g.OBJECTIFS_ETAT = null; g.chargerObjectifsPotentiel = async () => {};
   g.BRIEF = briefFictif(); g.STATION_CONFIG = { station_nom: 'Station Fictive' }; g.NexusImpactNatures = { MESSAGE_VIDE: 'Aucun impact chiffré.' }; g.nexusChargerPdf = async () => {};
   vm.createContext(g);
   vm.runInContext([extraire('dateDonneesRecente'), extraire('lignesSansRepetition'), extraire('textePdf'), extraire('sansEvolution'), extraire('dessinerSyntheseBrief'), extraire('chargerModulesRapportDirection', true), extraire('construireRapportDirectionPdf', true), 'const DEBUT_RAPPORT_DIRECTION = "2026-07"; this.construire = construireRapportDirectionPdf;'].join('\n'), g);
@@ -89,7 +92,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   // 3. Document : couverture, sommaire page 2, synthèse du Brief puis sections numérotées, valeurs publiées.
   assert.ok(/RAPPORT DE DIRECTION/.test(tout));
   const som = pages[1].textes.map(t => t.t);
-  ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Annexes'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
+  ['1. Évolution globale', '2. Ventes HT par taux de TVA, hors carburant', '3. Carburant', '4. FDJ', '5. Catégories boutique', '6. Conclusion et pistes', '7. Plan d\'actions'].forEach(t => assert.ok(som.includes(t), 'sommaire : ' + t));
   assert.ok(som.some(t => /^Situation opérationnelle au \d\d\/\d\d\/\d{4}$/.test(t)), 'sommaire : Situation opérationnelle au jj/mm/aaaa (plus « Synthèse de direction »)');
   assert.ok(/Synthèse fictive/.test(tout) && /Reprendre le contrôle des écarts/.test(tout), 'la synthèse du Brief est dans le rapport');
   if (process.env.DUMP) console.log(pages.map(p => corps(p).map(t => t.t).join(' | ')).find(x => /Indicateur/.test(x)).slice(0, 900));
