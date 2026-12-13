@@ -69,7 +69,7 @@ t('thème Jour : ombre plus douce, cyan clair, titre qui ne devient pas blanc', 
 });
 t('clavier : les six cartes d\'intention sont retirées de Pulse (PULSE-03a b, décision du gérant) ; le raccourci vers Brief reste une vraie balise <a href>', () => {
   assert.strictEqual((APP.match(/<a class="intention-card" href="/g) || []).length, 0);
-  assert.ok(/<a class="intention-demarrage" href="NEXUS-Brief-v1\.html"/.test(APP));
+  assert.ok(!/<a class="intention-demarrage"/.test(APP), 'PULSE-06 (C) : « Vous ne savez pas où commencer ? » est retiré de Pulse');
   assert.ok(/<a class="outil-card" href="\$\{echap\(href\)\}"/.test(APP));
   assert.ok(/<a class="outil-quart-card" href="\$\{t\.href\}">/.test(APP));
   CARTES.forEach(c => assert.ok(!new RegExp('<div[^>]*class="' + c + '"').test(APP), c + ' en <div>'));
@@ -86,6 +86,5 @@ garde('focus-visible : anneau cyan', css, c => /outline:2px solid var\(--cyan\);
 garde('mouvement réduit : plus de transform', REDUIT, c => /transform:none/.test(c) && !/transform:inherit/.test(c), 'transform:none', 'transform:inherit');
 garde('transition 160 ms', css, c => /transform 160ms ease-out/.test(c) && !/transform 0ms/.test(c), 'transform 160ms ease-out', 'transform 0ms');
 garde('clavier : les raccourcis restent des <a>', APP, c => /<a class="outil-card" href=/.test(c), '<a class="outil-card" href=', '<div class="outil-card" data-href=');
-garde('clavier : le bandeau reste un <a>', APP, c => /<a class="intention-demarrage" href=/.test(c), '<a class="intention-demarrage" href=', '<div class="intention-demarrage" data-href=');
 
 console.log(n + ' épreuves OK');

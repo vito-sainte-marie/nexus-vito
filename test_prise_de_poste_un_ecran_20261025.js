@@ -125,11 +125,8 @@ function gardesApp(app) {
       && /serviceDuJourSeulement\(\s*\(serviceTermineRows/.test(app)
       && /if \(journeeFinie && !serviceCourant\)/.test(app)
       && /const phraseService = journeeFinie/.test(app),
-    progressionManager: /function afficherMaProgressionManager\(employee\)/.test(app)
-      && /id="maProgressionManager"/.test(app)
-      && /if \(estNiveauManager\) afficherMaProgressionManager\(employee\);/.test(app)
-      && !/nexusDernierServiceTermine|nexusServiceCourant|\.from\(/.test(corps(app, 'function afficherMaProgressionManager('))
-      && !/Votre service est terminé/.test(corps(app, 'function afficherMaProgressionManager(')),
+    // PULSE-06 (C) : « Ma progression » de la gestion n'est plus un teaser sous le bouton de service : c'est une entrée du profil.
+    progressionManager: /id="pulseProgression" href="NEXUS-Progression-v1\.html"/.test(app) && !/afficherMaProgressionManager|id="maProgressionManager"/.test(app),
     pasDeRedirection: !/location\.(href|replace)\s*=[^;]*Prise-De-Poste/.test(app),
   };
 }
@@ -155,7 +152,7 @@ const mutApp = {
   libelleProgression: APP.replace('<b>Ma progression</b> · Points', 'Points'),
   termine: APP.replace("hotePdp.style.display = 'none'", 'void 0'),
   manager: APP.replace('cheminService', 'autreId'),
-  progressionManager: APP.replace('if (estNiveauManager) afficherMaProgressionManager(employee);', ''),
+  progressionManager: APP.replace('id="pulseProgression" href="NEXUS-Progression-v1.html"', 'id="pulseProgression" href="#"'),
   termineSansPointage: APP.replace('if (journeeFinie && !serviceCourant)', 'if (journeeTerminee && !serviceCourant)'),
   rechercheApresPremierChoix: APP.replace("zoneRecherche.style.display = 'none';", 'void 0;'),
   sansEcouteurMiniProgression: APP.replace("zoneRecherche.style.display = 'none';", "const miniProgression = 1; zoneRecherche.style.display = 'none';"),
