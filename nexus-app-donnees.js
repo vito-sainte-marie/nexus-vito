@@ -235,7 +235,34 @@
     return aValider.size;
   }
 
+  // PULSE-05 : opérations inachevées de la station, lecture seule, `null` en cas d'échec (jamais « rien en cours »).
+  // Filtres côté serveur larges, bornes précises appliquées par NexusPulseReprise.construireReprise.
+  async function chargerRepriseFdj(client, siteId, jourStation) {
+    global.NexusSiteRequis.exiger(siteId, 'chargerRepriseFdj');
+    if (!jourStation) return null;
+    const { data, error } = await client.from('fdj_shifts').select('id, date, quart, statut, ouvert_le, created_at')
+      .eq('site', siteId).eq('statut', 'brouillon').lt('date', jourStation).order('date', { ascending: false }).limit(10);
+    if (error) { console.error('Reprise FDJ (Pulse):', error); return null; }
+    return data || [];
+  }
+  async function chargerRepriseInventaire(client, siteId, jourStation) {
+    global.NexusSiteRequis.exiger(siteId, 'chargerRepriseInventaire');
+    if (!jourStation) return null;
+    const { data, error } = await client.from('inventaire_quarts').select('id, date, quart, statut, is_simulation, ouvert_le, created_at')
+      .eq('site', siteId).in('statut', ['ouverture_en_cours', 'ouvert', 'cloture_en_cours']).order('date', { ascending: false }).limit(20);
+    if (error) { console.error('Reprise inventaire (Pulse):', error); return null; }
+    return data || [];
+  }
+  async function chargerRepriseTournees(client, siteId) {
+    global.NexusSiteRequis.exiger(siteId, 'chargerRepriseTournees');
+    const { data, error } = await client.from('dates_courtes_tournees').select('id, etat, saisi_le')
+      .eq('site', siteId).eq('etat', 'EN_COURS').order('saisi_le', { ascending: false }).limit(20);
+    if (error) { console.error('Reprise tournées (Pulse):', error); return null; }
+    return data || [];
+  }
+
   global.NexusAppDonnees = {
+    chargerRepriseFdj, chargerRepriseInventaire, chargerRepriseTournees,
     chargerRappelsPulse, chargerControlesAValiderHome,
     calculerCandidatsHome, chargerValideesHome, chargerDomainesRadarHome,
     chargerStatutCarburantsHome, chargerAlertesFdjNonVuesHome, chargerMargePlusHome,
