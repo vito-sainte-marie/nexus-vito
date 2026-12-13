@@ -660,6 +660,13 @@
   .entreprise-axe:hover, .entreprise-axe:active{background:var(--panel-hover, rgba(255,255,255,0.06));}
   .entreprise-axe.actif{border-color:rgba(var(--gold-rgb),0.35); background:var(--panel-hover, rgba(255,255,255,0.06));}
   .entreprise-axe-chevron{color:var(--text-dim); font-size:11px;}
+  .entreprise-axe{display:flex; align-items:center; gap:6px; min-height:44px; text-align:left;}
+  .axe-point{flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--text-dim);}
+  .axe-point-ok{background:var(--green);} .axe-point-attention{background:var(--amber);} .axe-point-corriger{background:var(--red);} .axe-point-non-mesure{background:none; border:1.5px solid var(--text-dim); box-sizing:border-box;}
+  .axe-nom{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis;}
+  .axe-etat{flex:0 1 auto; font-size:10px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis;}
+  .axe-etat-ok{color:var(--green);} .axe-etat-attention{color:var(--amber);} .axe-etat-corriger{color:var(--red);}
+  .entreprise-axes-indispo{grid-column:1 / -1; font-size:12.5px; color:var(--text-dim); padding:8px 0;}
   /* Mini-fiche (11/08/2026) : "Pourquoi ?" intermédiaire entre le badge et
      le moteur spécialisé — statut + phrase courte + lien, jamais le détail
      complet (qui reste dans le moteur spécialisé lui-même). */
@@ -907,7 +914,7 @@
           <span class="nx-champ nx-in" style="--nx-d:200ms"><span class="nx-etiq">Fraîcheur</span><span class="nx-val" id="pulseFraicheur">Fraîcheur inconnue</span></span>
         </div>
         <div class="pulse-actions">
-          <button type="button" class="pulse-recherche" id="pulseRecherche" aria-label="Rechercher un module"><span aria-hidden="true">🔍</span> Rechercher <kbd id="pulseRechercheTouche">Ctrl K</kbd></button>
+          <button type="button" class="pulse-recherche" id="pulseRecherche" aria-label="Rechercher un module"><span class="pulse-recherche-icone" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> Rechercher <kbd id="pulseRechercheTouche">Ctrl K</kbd></button>
           <details class="pulse-tech" id="pulseTech">
           <summary>Profil et informations techniques</summary>
           <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
@@ -1632,7 +1639,7 @@
 <script defer src="nexus-auth.js?v=20261204le"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213n5"></script>
+<script defer src="nexus-desktop.js?v=20261213n6"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1679,7 +1686,10 @@
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
 <script defer src="nexus-brief-donnees.js?v=20261204lf"></script>
-<script defer src="nexus-app-donnees.js?v=20261204a0"></script>
+<script defer src="nexus-app-donnees.js?v=20261213a1"></script>
+<script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
+<script defer src="nexus-pulse-etats.js?v=20261213a1"></script>
 <script defer src="nexus-forfait.js?v=20260904-0104"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
 <script defer src="nexus-favoris.js?v=20261213n1"></script>
@@ -1828,25 +1838,6 @@
     return `${debut || 'NEXUS analyse encore votre activité'}, mais ${listeConcerns} nécessite${concerns.length > 1 ? 'nt' : ''} votre attention.`;
   }
 
-  // Badge par axe — même intention que l'ancien COULEUR_STATUT_DOMAINE
-  // (retiré avec "État global"), mais en émoji directement lisible dans
-  // une ligne compacte plutôt qu'un bloc de couleur CSS par ligne.
-  const EMOJI_STATUT_AXE = {
-    'En progression': '🟢', 'Sous contrôle': '🟢', 'Stable': '⚪',
-    'À surveiller': '🟠', 'En repli': '🔴', 'À corriger': '🔴',
-    // 'Référence certifiée' (14/08/2026) : jour d'une certification de
-    // point zéro carburants, écart=0 par construction — un statut sain,
-    // même famille visuelle que 'Sous contrôle'.
-    'Référence certifiée': '🟢',
-    // ⚫→⚪ (11/08/2026, demande de Frédéric) : le noir se lisait comme "en
-    // panne / mauvais signal", alors que "Données insuffisantes" veut dire
-    // "NEXUS n'a pas encore assez de données", pas "ça va mal". Légende
-    // cible : 🟢 Sous contrôle / 🟠 À surveiller / 🔴 À corriger /
-    // ⚪ Données insuffisantes.
-    'Données insuffisantes': '⚪',
-    'Non évaluée': '⚪',
-  };
-
   // Mini-fiches interactives par axe (11/08/2026, demande de Frédéric —
   // "elles sont visuellement assez présentes pour que l'utilisateur ait
   // naturellement envie de les toucher... je ferais Carburants, Commerce,
@@ -1863,50 +1854,30 @@
   let AXES_COURANTS = [];
   let AXE_OUVERT = null;
 
-  function construireAxes({ facteurs, margePlusResultat, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, statutCarburants, alertesFdjNonVues, cibleRes, role }) {
-    const statutCommerceVal = statutCommerce(facteurs);
-    const statutValeurVal = statutValeur(facteurs, margePlusResultat);
-    const statutEquipeVal = statutEquipe(domainesRadar.equipeScore, domainesRadar.totalPointages);
-    const statutFdjVal = alertesFdjNonVues == null ? 'Données insuffisantes' : (alertesFdjNonVues > 0 ? 'À surveiller' : 'Sous contrôle');
+  // PULSE-04 (a), voix unique : plus aucune recomposition de statut ici. Les six états sont ceux des
+  // secteurs de Brief (NexusSecteursMoteur.construireSecteurs, mêmes entrées), rangés par NexusPulseEtats.
+  async function chargerSecteursSite(siteId) {
+    const { data, error } = await nexusClient.from('sites').select('type_commerce, secteurs').eq('site_id', siteId).maybeSingle();
+    if (error || !data) { console.error('Secteurs du site (Pulse):', error); return null; }
+    const check = NexusSecteursCatalogue.secteursActifsSite({ type_commerce: data.type_commerce, secteurs: data.secteurs });
+    return check.statut === 'ok' ? check.secteurs : null;
+  }
 
-    return [
-      {
-        cle: 'carburants', nom: 'Carburants',
-        statut: statutCarburants.statut,
-        detail: statutCarburants.detail,
-        lien: 'NEXUS-Carburants-Pilotage-v1.html', libelleLien: 'Voir Carburants Performance →',
-      },
-      {
-        cle: 'commerce', nom: 'Commerce',
-        statut: statutCommerceVal,
-        detail: facteurs && facteurs.evolutionReelle != null ? `Évolution du CA : ${facteurs.evolutionReelle >= 0 ? '+' : ''}${(facteurs.evolutionReelle * 100).toFixed(1)} % vs période précédente comparable.` : "Pas encore de paire de périodes comparables.",
-        lien: 'NEXUS-Produits-v1.html', libelleLien: 'Voir Produits →',
-      },
-      {
-        cle: 'marge', nom: 'Marge',
-        statut: statutValeurVal,
-        detail: facteurs && facteurs.margeReelle != null ? `Marge réelle : ${(facteurs.margeReelle * 100).toFixed(1)} %${NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) ? ' (' + NexusMargeOfficielle.phrasePeriode(facteurs.margeOfficielle) + ')' : ''}${margePlusResultat && margePlusResultat.nbEcarts ? ` · ${margePlusResultat.nbEcarts} écart${margePlusResultat.nbEcarts > 1 ? 's' : ''} de marge actif${margePlusResultat.nbEcarts > 1 ? 's' : ''}` : ''}${(facteurs.cibleMarge == null && NexusCibleMarge.mentionSansCible(cibleRes, role)) ? ' — ' + NexusCibleMarge.mentionSansCible(cibleRes, role).replace(/\.$/, '') : ''}.` : (facteurs && facteurs.margeOfficielle ? NexusMargeOfficielle.phraseEtat(facteurs.margeOfficielle) : "Marge non calculable sur les données actuelles."),
-        lien: 'NEXUS-Scanner-v1.html', libelleLien: 'Comprendre pourquoi →',
-      },
-      {
-        cle: 'fdj', nom: 'FDJ',
-        statut: statutFdjVal,
-        detail: alertesFdjNonVues == null ? "Pas encore de compteur d'alertes FDJ disponible." : (alertesFdjNonVues > 0 ? `${alertesFdjNonVues} alerte${alertesFdjNonVues > 1 ? 's' : ''} non vue${alertesFdjNonVues > 1 ? 's' : ''} à traiter.` : 'Aucune alerte FDJ non vue.'),
-        lien: 'NEXUS-FDJ-Analyse-v1.html', libelleLien: 'Voir FDJ Performance →',
-      },
-      {
-        cle: 'operations', nom: 'Opérations',
-        statut: statutOperationsVal,
-        detail: totalJoursOperations ? `Écart de caisse moyen : ${Math.round(detailOperations)} €/jour${controlesVerify ? ` · ${controlesVerify} contrôle${controlesVerify > 1 ? 's' : ''} caisse en attente aujourd'hui` : ''}.` : "Pas encore assez d'audits de caisse enregistrés.",
-        lien: 'NEXUS-Verify-v1.html', libelleLien: 'Voir Verify →',
-      },
-      {
-        cle: 'equipe', nom: 'Équipe',
-        statut: statutEquipeVal,
-        detail: domainesRadar.totalPointages != null && domainesRadar.totalPointages >= SEUIL_MIN_POINTAGES_EQUIPE ? `Ponctualité mesurée sur ${domainesRadar.totalPointages} pointages. Équipe non notée : données de pointage en cours de fiabilisation.` : "Pas encore assez de pointages enregistrés.",
-        lien: 'NEXUS-Resultats-Equipe-v1.html', libelleLien: 'Voir le détail équipe →',
-      },
-    ];
+  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation }) {
+    const equipeDetail = domainesRadar && domainesRadar.totalPointages != null && domainesRadar.totalPointages >= SEUIL_MIN_POINTAGES_EQUIPE
+      ? `Ponctualité mesurée sur ${domainesRadar.totalPointages} pointages. Équipe non notée : données de pointage en cours de fiabilisation.`
+      : 'Pas encore assez de pointages enregistrés.';
+    if (!siteSecteurs || !siteSecteurs.length) return { indisponible: true, etats: [] };
+    let secteurs = [];
+    try {
+      secteurs = NexusSecteursMoteur.construireSecteurs(siteSecteurs, {
+        jourStation, finPeriodeMargePlus: margePlusResultat ? margePlusResultat.periodeFin || null : null,
+        carburants: statutCarburants ? statutCarburants.carburants || null : null,
+        facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants: controlesVerify,
+        nbCritiquesCaisse: nbCritiquesCaisse == null ? 0 : nbCritiquesCaisse, siteId: SITE_HOME,
+      });
+    } catch (e) { console.error('Secteurs (Pulse):', e); return { indisponible: true, etats: [] }; }
+    return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation }) };
   }
 
   // Zone cliquable = toute la cellule (pas seulement le texte), effet de
@@ -1915,22 +1886,22 @@
   // Frédéric : "ce ne seraient pas de gros boutons... mais des axes
   // interactifs discrets"). Comportement accordéon : recliquer sur l'axe
   // ouvert referme la fiche plutôt que de la rouvrir identique.
-  function renderAxesEntreprise(axes) {
+  const echapTexte = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function renderAxesEntreprise(axes, indisponible) {
     const axesEl = document.getElementById('entrepriseAxes');
     AXES_COURANTS = axes;
-    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}">${EMOJI_STATUT_AXE[a.statut] || '⚪'} ${a.nom} <span class="entreprise-axe-chevron">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
+    if (indisponible) {
+      axesEl.innerHTML = '<div class="entreprise-axes-indispo">Les états par domaine sont indisponibles pour le moment.</div>';
+      renderFicheAxe();
+      return;
+    }
+    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
     axesEl.querySelectorAll('.entreprise-axe').forEach(btn => {
       btn.addEventListener('click', () => toggleFicheAxe(Number(btn.dataset.idx)));
     });
     renderFicheAxe();
   }
-
-  const COULEUR_FICHE_STATUT = {
-    'Non évaluée': 'var(--text-dim)',
-    'Sous contrôle': 'var(--green)', 'À surveiller': 'var(--amber)',
-    'À corriger': 'var(--red)', 'Données insuffisantes': 'var(--text-dim)', 'Non noté': 'var(--text-dim)',
-    'Référence certifiée': 'var(--green)',
-  };
 
   function toggleFicheAxe(idx) {
     AXE_OUVERT = AXE_OUVERT === idx ? null : idx;
@@ -1943,12 +1914,12 @@
     const a = AXES_COURANTS[AXE_OUVERT];
     ficheEl.style.display = 'block';
     ficheEl.innerHTML = `
-      <div class="fiche-titre" style="color:${COULEUR_FICHE_STATUT[a.statut] || 'var(--text-dim)'};">${a.nom} — ${a.statut}</div>
-      <div class="fiche-detail">${a.detail}</div>
-      <a class="fiche-lien" href="${a.lien}">${a.libelleLien}</a>`;
+      <div class="fiche-titre axe-etat-${a.classe}">${echapTexte(a.nom)} : ${echapTexte(a.libelle)}</div>
+      <div class="fiche-detail">${echapTexte(a.detail)}${a.donneesLe ? ` Données du ${echapTexte(a.donneesLe)}.` : ''}</div>
+      <a class="fiche-lien" href="${echapTexte(a.lien)}">${echapTexte(a.libelleLien)}</a>`;
   }
 
-  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisions, contientSignalGenerique, statutCarburants, alertesFdjNonVues, cibleRes, role }) {
+  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisions, contientSignalGenerique, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation }) {
     const syntheseEl = document.getElementById('entrepriseSynthese');
     const decisionsEl = document.getElementById('entrepriseDecisions');
 
@@ -1958,7 +1929,8 @@
     syntheseEl.textContent = syntheseEtatGlobal(statutCommerceVal, statutValeurVal, statutOperationsVal, null);
 
     AXE_OUVERT = null;
-    renderAxesEntreprise(construireAxes({ facteurs, margePlusResultat, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, statutCarburants, alertesFdjNonVues, cibleRes, role }));
+    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation });
+    renderAxesEntreprise(domaines.etats, domaines.indisponible);
 
     // "Sujets" vs "décisions" (11/08/2026, demande de Frédéric) : "cela
     // évite de transformer chaque signal en décision." Le Conseiller
@@ -2193,6 +2165,9 @@
       favorisLus,
       statutCarburants,
       alertesFdjNonVues,
+      siteSecteurs,
+      candidatsFdjObj,
+      candidatsCaisseObj,
     ] = await Promise.all([
       NexusAppDonnees.calculerCandidatsHome(nexusClient, SITE_HOME, employee.role),
       NexusAppDonnees.chargerValideesHome(nexusClient, SITE_HOME),
@@ -2204,6 +2179,10 @@
       chargerFavorisHome(employee.id),
       NexusAppDonnees.chargerStatutCarburantsHome(nexusClient, SITE_HOME, FUSEAU_STATION),
       NexusAppDonnees.chargerAlertesFdjNonVuesHome(nexusClient, SITE_HOME),
+      // PULSE-04 (a), voix unique : trois lectures de plus, celles que Brief fait pour les mêmes secteurs.
+      chargerSecteursSite(SITE_HOME),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_HOME).catch(e => { console.error('Résumé FDJ (Pulse):', e); return null; }),
+      NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_HOME).catch(e => { console.error('Écarts de caisse (Pulse):', e); return null; }),
     ]);
     afficherHeureRecalcul();
 
@@ -2235,7 +2214,7 @@
       { nom: 'Commerce', date: facteurs && facteurs.dateFinPaire },
     ]);
     renderEntrepriseAujourdhui({
-      facteurs, margePlusResultat,
+      facteurs, margePlusResultat, constatTempo,
       statutOperationsVal: constatTempo.statutOperations,
       detailOperations: constatTempo.detailOperations,
       totalJoursOperations: constatTempo.totalJours,
@@ -2246,6 +2225,9 @@
       statutCarburants,
       alertesFdjNonVues,
       cibleRes, role: employee.role,
+      siteSecteurs, fdjResume: candidatsFdjObj ? candidatsFdjObj.resume : null,
+      nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
+      jourStation: await nexusAujourdhuiStation(SITE_HOME),
     });
 
     // Priorités / à surveiller / meilleure opportunité (26/07/2026, demande
