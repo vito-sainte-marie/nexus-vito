@@ -23,7 +23,7 @@ function verifierStructure(src) {
   res.push(['synthèse : fantôme de paragraphe ; axes : six fantômes ; priorités : trois fantômes',
     /id="entrepriseSynthese"/.test(carte) && /class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese"/.test(carte)
     && (carte.match(/class="entreprise-axe nsk" data-k="block" aria-hidden="true"/g) || []).length === 6
-    && (carte.match(/<li class="priorites-vide nsk" data-k="block">/g) || []).length === 3]);
+    && (carte.match(/<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">/g) || []).length === 3]);
   res.push(['les fantômes des axes ne sont ni des boutons ni des liens (aucune cible cliquable ajoutée)', !/<button[^>]*nsk/.test(carte) && !/<a [^>]*class="[^"]*nsk/.test(carte)]);
   res.push(['opérations en cours : section de squelette, masquée tant que rien n\'est lu', /<div class="reprise-bloc nsk-sec" id="entrepriseReprise" data-state="wait" aria-busy="true" aria-label="Opérations en cours à la station" hidden>/.test(carte)]);
   res.push(['aucune animation, transition ni image-clé écrite à la main dans la carte (tout vient de nexus-mouvement.css et nexus-skeleton.css)', !/animation|transition|@keyframes|requestAnimationFrame/.test(carte)]);
