@@ -57,7 +57,7 @@ const MUT = [
   ['réserve de 236 px à 1280 px', (s) => ({ ...s, zones: s.zones.replace('min-height:258px; margin', 'min-height:236px; margin') })],
   ['trou entre 481 et 640 px', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:640px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:280px;}', '@media (max-width:480px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:0;}') })],
   ['palier de 480 px supprimé', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:338px;}}', '') })],
-  ['feuille non versionnée', (s) => ({ ...s, brief: s.brief.replace('nexus-brief-zones.css?v=20261214-1400', 'nexus-brief-zones.css') })],
+  ['feuille non versionnée', (s) => ({ ...s, brief: s.brief.replace(/nexus-brief-zones\.css\?v=[^"]+/, 'nexus-brief-zones.css') })],
 ];
 for (const [nom, f] of MUT) { const s2 = f(SRC); if (JSON.stringify(s2) === JSON.stringify(SRC)) throw new Error('mutant sans effet : ' + nom); ok(verifier(s2).some(([, c]) => !c), 'mutant « ' + nom + ' » : détecté'); }
 console.log(n + ' épreuves');
