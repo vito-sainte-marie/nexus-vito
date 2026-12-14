@@ -38,7 +38,7 @@ const sansEtatBrut = c => !/<span class="plan-etat">\$\{p\.etat\}<\/span>/.test(
 });
 t('cockpit : carte via le composant, texte urgence · nature conservé', () => {
   assert.ok(/NexusBadgeEtat\.rendu\(p\.etat\)/.test(S.cockpit));
-  assert.ok(/p\.urgence\.toUpperCase\(\)\} · \$\{p\.nature\}/.test(S.cockpit));
+  assert.ok(/(?:p|ech)\.urgence\.toUpperCase\(\)\} · \$\{p\.nature\}/.test(S.cockpit));
   assert.ok(sansEtatBrut(S.cockpit) && !/\? `\$\{p\.urgence[^`]*`\s*:\s*p\.etat\}/.test(S.cockpit));
 });
 garde('cockpit : garde rendu composant', S.cockpit, c => /: NexusBadgeEtat\.rendu\(p\.etat\)\}/.test(c), ': NexusBadgeEtat.rendu(p.etat)}', ': p.etat}');
