@@ -1049,7 +1049,7 @@
         agir: r.groupes.agir.plans.filter(({ p }) => !planUrgent(p)).length + r.groupes.agir.signaux.filter(s => !signalUrgent(s)).length,
         organiser: r.groupes.organiser.plans.length + ((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0),
         developper: r.groupes.developper.plans.length,
-        suivre: mesuresDecisions().filter(m => m.etat === 'reexaminer').length,
+        suivre: mesuresDecisions().filter(NexusCycle.estAReexaminer).length,
       };
       return r;
     }
@@ -1450,12 +1450,12 @@
       const date = (m) => new Date(m.decision.created_at || m.decision.date);
       const tri = (a, b) => date(b) - date(a);
       const parEtat = (e) => mesures.filter(m => m.etat === e).sort(tri);
-      const reex = parEtat('reexaminer');
+      const reex = mesuresDecisions().filter(NexusCycle.estAReexaminer).sort(tri);
       BOUCLAGE_N = reex.length;
       if (!mesures.length) { el.innerHTML = ''; return; }
       const carte = (m) => {
         const dateDecision = new Date(m.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
-        const mesure = m.etat === 'attente' ? '' : ` — évolution observée : <b>${m.evolution >= 0 ? '+' : ''}${Math.round(m.evolution * 100)} %</b> (${Math.round(m.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(m.caApres).toLocaleString('fr-FR')} €)`;
+        const mesure = m.evolution === null ? '' : ` — évolution observée : <b>${m.evolution >= 0 ? '+' : ''}${Math.round(m.evolution * 100)} %</b> (${Math.round(m.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(m.caApres).toLocaleString('fr-FR')} €)`;
         return `
           <div class="bouclage-card">
             <div class="bouclage-meta">Décision du ${dateDecision} — ${m.decision.article} ${pastilleEtat(NexusCycle.etatDecision(m.decision))} <span class="mesure-etat">${NexusCycle.LIBELLE_MESURE[m.etat]}</span></div>

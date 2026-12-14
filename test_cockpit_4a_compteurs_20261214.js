@@ -23,7 +23,7 @@ function epreuves(dir) {
   ok(par('e').etat === 'attente' && par('e').periodeResultat === null, 'article absent de la période comparable : En attente de mesure');
   ok(Cy.mesurerDecisions([D('z', 1000, '2026-12-01', '2026-12-10')], periodes, ca, AUJ)[0].etat === 'attente', 'aucune période ultérieure comparable : En attente de mesure');
   ok(Cy.mesurerDecisions([D('x', null, '2026-10-01', '2026-10-31')], periodes, ca, AUJ).length === 0 && Cy.mesurerDecisions([D('y', 0, '2026-10-01', '2026-10-31')], periodes, { [cle(periodes[1], 'y')]: 5 }, AUJ)[0].etat === 'attente', 'sans référence : aucun état inventé ; référence nulle : jamais une division par zéro');
-  ok(Cy.mesurerDecisions(dec, periodes, ca, AUJ).filter((x) => x.etat === 'reexaminer').length === 1, 'le compteur de Suivre = le nombre de décisions À réexaminer (1 ici)');
+  ok(Cy.mesurerDecisions(dec, periodes, ca, AUJ).filter(Cy.estAReexaminer).length === 1, 'le compteur de Suivre = le nombre de décisions À réexaminer (1 ici)');
   // ancienneté : fin de période de résultat plus de 21 jours avant le jour de la station
   // période de résultat 01/11 au 30/11 : le 14/12 est à 14 jours
   ok(par('a').ancienne === false, 'mesure finie il y a 14 jours : pas ancienne');
@@ -42,7 +42,7 @@ const R0 = epreuves(__dirname);
 // ---- Câblage statique de la page
 const pc = sansComm(lire('NEXUS-Cockpit-v2.html')), rep = pc.split('function repartition')[1].split('return r;')[0];
 ok(/agir: r\.groupes\.agir\.plans\.filter\(\(\{ p \}\) => !planUrgent\(p\)\)\.length \+ r\.groupes\.agir\.signaux\.filter\(s => !signalUrgent\(s\)\)\.length/.test(rep), 'A1 : une urgence est comptée une fois, dans son bloc, pas dans Agir');
-ok(/suivre: mesuresDecisions\(\)\.filter\(m => m\.etat === 'reexaminer'\)\.length/.test(rep), 'A5 : le compteur de Suivre = les décisions À réexaminer');
+ok(/suivre: mesuresDecisions\(\)\.filter\(NexusCycle\.estAReexaminer\)\.length/.test(rep), 'A5 : le compteur de Suivre = les décisions À réexaminer');
 ok(/horsCockpit\(p, jour0\)\) return;/.test(rep) && /selectionnerDeveloppement\(/.test(rep), 'A2 à A4 : plans hors Cockpit écartés ; Développer par le module de classement');
 ok(!/MEILLEUR_SUCCES/.test(rep) && !/BOUCLAGE_N/.test(rep), 'le succès et le bouclage ne sont plus dans les comptes');
 ok(/PLANS_ACTION\.filter\(p => !p\.validable \|\| \(!actionNotee\(p\) && !enAttente\.has\(p\.candidate_id\)\)\)/.test(pc), 'A2 : écarté seulement tant que la mesure est attendue');

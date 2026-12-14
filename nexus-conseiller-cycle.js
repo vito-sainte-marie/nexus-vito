@@ -68,9 +68,10 @@
     return out;
   }
   // Identifiants de candidat dont une décision attend encore sa mesure : l'article reste écarté tant que c'est vrai, et seulement tant que c'est vrai.
+  const estAReexaminer = (m) => !!m && m.etat === 'reexaminer';
   const candidatsEnAttente = (mesures) => new Set((mesures || []).filter(m => m.etat === 'attente').map(m => m.decision.candidate_id));
   const ddmm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
   const phraseMesure = (m) => m && m.periodeResultat ? `Mesurée sur la période du ${ddmm(m.periodeResultat.debut)} au ${ddmm(m.periodeResultat.fin)}${m.ancienne ? ' (mesure ancienne : à vérifier sur la période actuelle)' : ''}.` : 'Pas encore de période comparable.';
-  global.NexusCycle = { mesurerDecisions, candidatsEnAttente, phraseMesure, LIBELLE_MESURE, SEUIL_REEXAMEN, ANCIENNETE_MESURE_JOURS, LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
+  global.NexusCycle = { estAReexaminer, mesurerDecisions, candidatsEnAttente, phraseMesure, LIBELLE_MESURE, SEUIL_REEXAMEN, ANCIENNETE_MESURE_JOURS, LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCycle;
 })(typeof window !== 'undefined' ? window : globalThis);
