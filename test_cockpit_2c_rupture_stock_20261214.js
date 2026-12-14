@@ -17,8 +17,8 @@ const etat = (id, qte, k, extra) => Object.assign({ produit_id: id, designation:
 
 function monClient(etats, panne) {
   const journal = [];
-  const donnees = { products: [], produits_appel: [], journal_decisions: [], v_caisse_ecart_a_traiter: [], rappels: [{ id: 'r1', texte: 'Appeler le fournisseur', date_echeance: '2026-12-01', fait: false, site: SITE }], nexus_risk_signals: [] };
-  const rpcs = { nexus_stock_lire_etat: etats, stock_releves_derniers: [] };
+  const donnees = { products: [], produits_appel: [], journal_decisions: [], v_caisse_ecart_a_traiter: [], rappels: [{ id: 'r1', texte: 'Appeler le fournisseur', date_echeance: '2026-12-01', fait: false, site: SITE }], nexus_risk_signals: [], dates_courtes_tournees: [{ etat: 'CERTIFIEE', terminee_le: '2026-12-10T12:00:00Z' }] };
+  const rpcs = { nexus_stock_lire_etat: etats, dates_courtes_prevention_pertes: [], stock_releves_derniers: [] };
   function constructeur(type, nom, source, args) {
     const q = { filtres: [], plage: null }, b = {};
     ['order', 'limit', 'neq', 'gte', 'lte', 'is', 'not', 'in'].forEach((m) => { b[m] = () => b; });
@@ -41,7 +41,7 @@ async function ouvrir(dossier, etats, opts) {
   const page = lire('NEXUS-Cockpit-v2.html', dossier);
   const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error, setTimeout });
   g.window = g; g.globalThis = g; g.nexusRequireAuth = true; g.nexusClient = client;
-  const mods = ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js'].concat(opts.sansMoteur ? [] : ['nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js']);
+  const mods = ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js'].concat(opts.sansMoteur ? [] : ['nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js']);
   mods.forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
   Object.assign(g, { SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => AUJ, SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
   if (opts.attenteMs !== undefined) { // le moteur absent : on n'attend pas six secondes dans l'épreuve
@@ -85,7 +85,7 @@ const rpcStock = (j) => j.filter((r) => r.nom === 'nexus_stock_lire_etat').lengt
   const SM = await ouvrir(__dirname, [], { sansMoteur: true, attenteMs: 0 });
   ok(T.journal.filter((r) => r.nom !== 'nexus_stock_lire_etat').length === SM.journal.length && T.journal.length === SM.journal.length + 1, 'total d\'ouverture inchangé : les lectures de données sont celles d\'avant (' + SM.journal.length + ', soit 14 avec les 8 500 lignes de products de 2b) ; seule s\'ajoute la lecture du Stock Engine, que la section Stock de la page faisait déjà');
   ok(!noms.includes('stock_releves_derniers') && !noms.includes('stock_releves') && !noms.includes('controles_stock') && noms.includes('products'), 'aucune lecture du stock par rayon, `products` toujours lu : ' + noms.join(', '));
-  ok(T.journal.every((r) => r.site), 'chaque requête est filtrée par site (la RPC du moteur porte p_site)');
+  ok(T.journal.every((r) => r.site || r.nom === 'dates_courtes_prevention_pertes'), 'chaque requête est filtrée par site (sauf le RPC Dates courtes, qui dérive le site du compte : épreuve 2d) (la RPC du moteur porte p_site)');
   // 4. Valeurs inchangées ailleurs : la même ouverture sans moteur donne les mêmes autres candidats
   const S = await ouvrir(__dirname, [], { sansMoteur: true, attenteMs: 0 });
   const autres = (p) => p.plans.filter((x) => x.ruleId !== 'R-STOCK-REEL-RUPTURE').map((x) => x.candidate_id).join();
@@ -96,7 +96,7 @@ const rpcStock = (j) => j.filter((r) => r.nom === 'nexus_stock_lire_etat').lengt
   ok(P.nonLues.includes('stock') && rup(P.plans).length === 0, 'Stock Engine en panne (RPC en erreur) : « stock » est nommée non lue');
   ok(!A.nonLues.includes('stock'), 'moteur sain : aucune source nommée non lue à tort');
   const page = lire('NEXUS-Cockpit-v2.html'), pc = sansComm(page);
-  ok(/stock: 'Stock réel non lu'/.test(pc) && /agir: \['caisse', 'risques', 'stock', 'journal'\], organiser: \['stock', 'rappels'\]/.test(pc), 'le libellé « Stock réel non lu » est affiché sur les tuiles Agir et Organiser');
+  ok(/stock: 'Stock réel non lu'/.test(pc) && /agir: \['caisse', 'risques', 'stock', 'dates_courtes', 'journal'\], organiser: \['stock', 'rappels', 'dates_courtes'\]/.test(pc), 'le libellé « Stock réel non lu » est affiché sur les tuiles Agir et Organiser');
   ok(/lire\('stock', NexusConseillerDonnees\.chargerCandidatsRuptureReelle\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true \}\)/.test(pc), 'Cockpit appelle la lecture de la rupture réelle');
   ok(!/palier|P1|R-STOCK-REEL-RUPTURE/.test(sansComm(corps(page, 'async function construirePlansAction'))), 'la page ne décide ni du palier ni du groupe : tout est dans le module de classement');
   const cm = sansComm(lire('nexus-conseiller-classement.js'));

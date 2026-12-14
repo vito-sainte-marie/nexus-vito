@@ -233,9 +233,11 @@
   'use strict';
   const racine = document.getElementById('contenu');
   const fiche = document.getElementById('fiche');
-  let DONNEES = null, FILTRE = 'tous';
+  // Lien des alertes de Cockpit (lot 2d) : ?filtre=perimes (date limite dépassée) ou ?filtre=14j (de 0 à 14 jours, périmés exclus). Toute autre valeur : liste entière.
+  const FILTRE_URL = (function(){ try { const v = new URLSearchParams(location.search).get('filtre'); return v === 'perimes' || v === '14j' ? v : null; } catch (e) { return null; } })();
+  let DONNEES = null, FILTRE = FILTRE_URL || 'tous';
   // Liste de priorité (14/12/2026) : horizon, tri, recherche et pagination, rangés par nexus-dates-courtes-liste.js.
-  const LS = {horizon:'2m', tri:'date', rech:'', plus:false};
+  const LS = {horizon: FILTRE_URL ? 'tout' : '2m', tri:'date', rech:'', plus:false};
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const eur = v => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR'}).format(v) + ' HT';
@@ -367,6 +369,8 @@
   function correspond(it, f){
     if (f === 'tous') return true;
     if (f === 'traiter') return it.code === 'retirer' || it.code === 'promo';
+    if (f === 'perimes') return Number(it.jours_restants) < 0;
+    if (f === '14j') return Number(it.jours_restants) >= 0 && Number(it.jours_restants) <= 14;
     if (f === 'verifier') return it.code === 'presence' || it.code === 'recontroler' || it.code === 'releve' || it.code === 'comparer';
     return true;
   }
@@ -420,7 +424,7 @@
 
   function liste(d){
     const lib = L();
-    const noms = {traiter:'À traiter aujourd\'hui', verifier:'À vérifier'};
+    const noms = {traiter:'À traiter aujourd\'hui', verifier:'À vérifier', perimes:'Produits périmés', '14j':'Date limite d\'ici 14 jours'};
     const titre = FILTRE === 'tous' ? 'Liste de priorité' : 'Liste de priorité : ' + noms[FILTRE];
     const f = FILTRE === 'tous' ? '' : '<p class="aide">Filtre actif. Touchez de nouveau le compteur pour tout afficher.</p>';
     let outils = '';

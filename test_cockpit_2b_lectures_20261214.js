@@ -24,9 +24,9 @@ function monClient(panne) {
   const donnees = {
     products: ARTICLES.map((a, i) => ({ categorie: 'C' + (i % 7), article: a, ca: 10 + i, marge: 3, quantite: 2, prix_vente: 5, periode_debut: '2026-11-01', periode_fin: '2026-11-30' })),
     produits_appel: ARTICLES.map((a) => ({ article: a })), // tout est « produit d'appel » : aucune ligne exploitable, le chemin « ventes non lues » est suivi, la pagination est entière
-    journal_decisions: [], v_caisse_ecart_a_traiter: [], rappels: [], nexus_risk_signals: [], controles_stock: [], stock_releves: [],
+    journal_decisions: [], v_caisse_ecart_a_traiter: [], rappels: [], nexus_risk_signals: [], dates_courtes_tournees: [{ etat: 'CERTIFIEE', terminee_le: '2026-12-10T12:00:00Z' }], controles_stock: [], stock_releves: [],
   };
-  const rpcs = { nexus_stock_lire_etat: [], stock_releves_derniers: ARTICLES.map((a) => ({ article: a, categorie: 'C', quantite_theorique: 1, releve_le: '2026-11-01T00:00:00Z' })) };
+  const rpcs = { nexus_stock_lire_etat: [], dates_courtes_prevention_pertes: [], stock_releves_derniers: ARTICLES.map((a) => ({ article: a, categorie: 'C', quantite_theorique: 1, releve_le: '2026-11-01T00:00:00Z' })) };
   function constructeur(type, nom, source) {
     const q = { filtres: [], plage: null };
     const b = {};
@@ -60,7 +60,7 @@ async function ouvrir(dossier, panne) {
   g.window = g; g.globalThis = g;
   let stockAppels = 0;
   g.nexusRequireAuth = true; g.nexusClient = client;
-  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js'].filter((f) => fs.existsSync(path.join(dossier, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
+  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js'].filter((f) => fs.existsSync(path.join(dossier, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
   Object.assign(g, {
     nexusClient: client, SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => '2026-12-14',
     SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
@@ -78,7 +78,7 @@ const par = (journal, nom) => journal.filter((r) => r.nom === nom).length;
     const noms = [...new Set(t.journal.map((r) => r.nom))];
     console.log('Trace d\'ouverture (' + DOSSIER + ') : ' + t.journal.length + ' requêtes de lecture des données du Cockpit');
     noms.forEach((nm) => console.log('  ' + String(par(t.journal, nm)).padStart(3) + '  ' + nm));
-    console.log('  appels au calcul de stock par rayon : ' + t.stockAppels + ' ; sans filtre de site : ' + t.journal.filter((r) => !r.site).length);
+    console.log('  appels au calcul de stock par rayon : ' + t.stockAppels + ' ; sans filtre de site : ' + t.journal.filter((r) => !r.site && r.nom !== 'dates_courtes_prevention_pertes').length);
     return;
   }
   const A = await ouvrir(DOSSIER);
@@ -86,9 +86,9 @@ const par = (journal, nom) => journal.filter((r) => r.nom === nom).length;
   ok(A.journal.length > 0 && par(A.journal, 'products') > 0, 'le banc exécute bien l\'ouverture : des requêtes sont comptées');
   ok(par(A.journal, 'products') === 9, '`products` est lu UNE fois : 9 requêtes de pagination pour 8 500 lignes (avant : 18)');
   ok(par(A.journal, 'stock_releves_derniers') === 0 && par(A.journal, 'stock_releves') === 0 && par(A.journal, 'controles_stock') === 0, 'plus aucune lecture du stock par rayon : ni stock_releves_derniers, ni stock_releves, ni controles_stock (avant : 9 + 1 + 9)');
-  ok(A.journal.every((r) => r.site), 'chaque requête de l\'ouverture est filtrée par site');
-  ok(JSON.stringify(noms) === JSON.stringify(['journal_decisions', 'nexus_risk_signals', 'nexus_stock_lire_etat', 'products', 'produits_appel', 'rappels', 'v_caisse_ecart_a_traiter']), 'les seules tables lues à l\'ouverture sont celles de la liste blanche : ' + noms.join(', '));
-  ok(A.journal.length === 15 && par(A.journal, 'nexus_stock_lire_etat') === 1, 'trace après : 14 requêtes de lecture des données du Cockpit (avant : 33) plus l\'unique lecture du Stock Engine, que la page fait de toute façon pour sa section Stock (lot 2c)');
+  ok(A.journal.every((r) => r.site || r.nom === 'dates_courtes_prevention_pertes'), 'chaque requête de l\'ouverture est filtrée par site (sauf le RPC Dates courtes, qui dérive le site du compte : épreuve 2d)');
+  ok(JSON.stringify(noms) === JSON.stringify(['dates_courtes_prevention_pertes', 'dates_courtes_tournees', 'journal_decisions', 'nexus_risk_signals', 'nexus_stock_lire_etat', 'products', 'produits_appel', 'rappels', 'v_caisse_ecart_a_traiter']), 'les seules tables lues à l\'ouverture sont celles de la liste blanche : ' + noms.join(', '));
+  ok(A.journal.length === 17 && par(A.journal, 'nexus_stock_lire_etat') === 1 && par(A.journal, 'dates_courtes_prevention_pertes') === 1 && par(A.journal, 'dates_courtes_tournees') === 1, 'trace après : 14 requêtes de lecture des données du Cockpit (avant : 33), plus l\'unique lecture du Stock Engine (lot 2c), plus les deux lectures Dates courtes : le RPC et la dernière tournée terminée (lot 2d)');
   ok(!A.nonLues.includes('risques') && !A.nonLues.includes('journal') && !A.nonLues.includes('stock'), 'ouverture saine : aucune source nommée « non lue » à tort');
 
   // Équivalence : les lignes lues par la lecture partagée sont celles de la lecture directe, pour chaque lecteur
@@ -146,7 +146,7 @@ const par = (journal, nom) => journal.filter((r) => r.nom === nom).length;
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
   const vu = async (nom, fichier, a, b, test) => { const r = await avecMutant(fichier, a, b, async (d) => { try { return await test(d); } catch (e) { return true; } }); ok(r === true, 'mutant « ' + nom + ' » : détecté'); };
-  await vu('Cockpit relit le stock par rayon', 'NEXUS-Cockpit-v2.html', "      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([", "      const candidatsStockRayon = await NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL, {});\n      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([", async (d) => { const t = await ouvrir(d); return par(t.journal, 'stock_releves_derniers') > 0; });
+  await vu('Cockpit relit le stock par rayon', 'NEXUS-Cockpit-v2.html', "      const [candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsDatesCourtes] = await Promise.all([", "      const candidatsStockRayon = await NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL, {});\n      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([", async (d) => { const t = await ouvrir(d); return par(t.journal, 'stock_releves_derniers') > 0; });
   await vu('Cockpit abandonne la lecture partagée de `products`', 'NEXUS-Cockpit-v2.html', "{ signalerErreur: true, partage: true }", "{ signalerErreur: true }", async (d) => !/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true, partage: true \}\)/.test(sansComm(lire('NEXUS-Cockpit-v2.html', d))));
   await vu('la lecture partagée n\'est plus mémorisée', 'nexus-conseiller-donnees.js', 'if (!produitsPartages[siteId]) {', 'if (true) {', async (d) => { const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error }); g.window = g; g.globalThis = g; vm.runInContext(lire('nexus-conseiller-donnees.js', d), g); const c = monClient(); await g.NexusConseillerDonnees.chargerProduitsLignes(c.client, SITE, { partage: true }); await g.NexusConseillerDonnees.chargerProduitsLignes(c.client, SITE, { partage: true }); return c.journal.filter((r) => r.nom === 'products').length !== 9; });
   await vu('la panne des signaux redevient muette', 'NEXUS-Cockpit-v2.html', "{ statut: 'surveille', signalerErreur: true }", "{ statut: 'surveille' }", async (d) => { const t = await ouvrir(d, 'nexus_risk_signals'); return !t.nonLues.includes('risques'); });

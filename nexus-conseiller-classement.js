@@ -32,6 +32,10 @@
     { moteur: 'rappel',  ruleId: 'RAPPEL-MANUEL',                    palier: 'P3', groupe: 'organiser', rang: 1 },
     { moteur: 'produits', quand: 'urgent',                           palier: 'P3', groupe: 'developper', rang: 0 },
     { moteur: 'produits',                                            palier: 'P3', groupe: 'developper', rang: 1 },
+    // Dates courtes (lot 2d, Guardian 7710307698) : les périmés sont dans Agir SANS être une urgence (décision du gérant) ; l'échéance proche et le contrôle ancien dans Organiser.
+    { moteur: 'dates_courtes', ruleId: 'DC-PERIMES',        palier: 'P2', groupe: 'agir', rang: 0 },
+    { moteur: 'dates_courtes', ruleId: 'DC-ECHEANCE-14J',   palier: 'P3', groupe: 'organiser', rang: 0 },
+    { moteur: 'dates_courtes', ruleId: 'DC-CONTROLE-ANCIEN', palier: 'P3', groupe: 'organiser', rang: 1 },
     // Moteurs que Cockpit ne charge pas aujourd'hui : rangés dans Suivre, comme avant (groupe par défaut), mais nommés pour que l'épreuve d'exhaustivité les voie.
     { moteur: 'marge',              palier: 'P4', groupe: 'suivre', rang: 2 },
     { moteur: 'scanner_tarifaire',  palier: 'P4', groupe: 'suivre', rang: 2 },
