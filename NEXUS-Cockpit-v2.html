@@ -355,6 +355,48 @@
   #nexus-header.cockpit-bandeau .logo-frame{width:44px; height:44px; border-radius:14px;}
   #nexus-header.cockpit-bandeau .logo{height:32px; width:32px; border-radius:9px;}
   #nexus-header.cockpit-bandeau .greet{font-size:16px; line-height:1.3;}
+
+  /* ============================================================
+     Lot 1b (14/12/2026) : synthèse, urgences, quatre groupes. Jetons seulement ; aucune animation sur les urgences (référentiel v1.2, règle 2).
+     Quatre tuiles en ligne dès que le conteneur est assez large, grille de deux par deux sinon (requête de conteneur, comme les favoris de Pulse).
+     ============================================================ */
+  .cockpit-pleine{width:100%;}
+  body.nexus-desktop .desktop-grid > .cockpit-pleine{column-span:all;}
+  .synthese{padding:18px 20px 4px;}
+  .synthese-phrase{font-size:15px; line-height:1.5; color:var(--text);}
+  .synthese-phrase b{font-family:var(--mono); color:var(--cyan);}
+  .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:1.55; color:var(--text-dim); margin-top:8px;}
+  .urgences{margin:12px 20px 0; padding:12px 14px 4px; border:1px solid rgba(var(--red-rgb),0.3); background:var(--red-dim); border-radius:14px;}
+  .urgences[hidden]{display:none;}
+  .urgences-titre{font-family:var(--mono); font-size:10.5px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--red); margin-bottom:10px;}
+  .urgences-nb{margin-left:6px;}
+  .urgences .plan-chevron{transition:none;}
+  .urgences .risque-item{border-bottom-color:rgba(var(--red-rgb),0.2);}
+  .groupes-wrap{container-type:inline-size; padding:14px 20px 0;}
+  .groupes-tuiles{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  @container (min-width:560px){ .groupes-tuiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
+  .groupe-tuile{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-height:68px; padding:11px 14px; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--text); background:var(--panel); border:1px solid var(--hairline); border-radius:12px;}
+  .groupe-tuile[aria-expanded="true"]{border-color:var(--cyan); background:var(--panel-raised);}
+  .groupe-tuile:focus-visible, .voir-autres:focus-visible, .rappel-ouvrir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .groupe-nom{font-size:13px; font-weight:600;}
+  .groupe-compte{font-family:var(--mono); font-size:22px; font-weight:700; line-height:1.1; color:var(--cyan);}
+  .groupe-tuile.vide .groupe-compte{color:var(--text-dim);}
+  .groupe-alerte{font-family:var(--mono); font-size:9.5px; line-height:1.3; color:var(--amber);}
+  .groupe-alerte:empty{display:none;}
+  .groupe-panneau{padding:14px 20px 8px;}
+  .groupe-panneau[hidden], .groupe-reste[hidden], .rappel-form[hidden]{display:none;}
+  .groupe-vide{padding:14px 0; text-align:center; color:var(--text-dim); font-size:12.5px;}
+  .sources-non-lues{padding:10px 0; text-align:center; color:var(--amber); font-size:12.5px;}
+  .groupe-secondaire{margin-top:14px;}
+  .groupe-secondaire:empty{display:none;}
+  .voir-autres, .rappel-ouvrir{display:block; width:100%; margin:4px 0 10px; padding:11px; min-height:44px; background:transparent; border:1px solid var(--hairline); border-radius:10px; color:var(--cyan); font-family:var(--mono); font-size:11.5px; cursor:pointer;}
+  .plan-meta{display:block; margin-top:3px; font-family:var(--mono); font-size:10px; font-weight:400; color:var(--text-dim);}
+  .plan-head .plan-action-teaser{min-width:0;}
+  .lien-assignations{display:block; margin:6px 0 10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan); text-decoration:none;}
+  /* Recette de 1a à 375 px (Guardian 7705750262) : le libellé et la période se touchaient (« PÉRIODEDU »). Un écart entre les deux ; sous 480 px, la période passe sous le libellé. */
+  #nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}
+  #nouvellesPeriode{letter-spacing:0.04em;}
+  @media (max-width:480px){ #nouvellesTitle{flex-direction:column; align-items:flex-start; gap:4px;} }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -400,63 +442,73 @@
        (remplis ensuite par le JS via .innerHTML) : aucun changement du
        rendu JS n'est nécessaire, juste ce wrapper autour d'eux. -->
   <div class="desktop-grid">
-  <div class="brief-mini" id="briefMini"></div>
-  <div class="section" id="nouvellesWrap">
-    <div class="section-title" id="nouvellesTitle" style="display:none;">Sur la dernière période de ventes <span id="nouvellesPeriode"></span></div>
-    <div id="succesSection"></div>
-    <!-- Bouclage des décisions — "qu'est-ce que ça a donné ?" pour les
-         recommandations déjà validées, une fois qu'une période ultérieure
-         comparable existe. Demande de Frédéric le 23/07/2026 : "il faut
-         que NEXUS ait une mémoire". Voir renderBouclage(). -->
-    <div id="bouclageSection"></div>
-    <div id="risqueSection"></div>
-    <div id="baisseSection"></div>
-    <div class="empty-serein" id="nouvellesVide" style="display:none;">Rien de particulier à signaler sur la dernière période de ventes.</div>
-  </div>
-  <div class="divider"></div>
-  <!-- Signaux de risque qualifiés (moteur de risques, 12/08/2026, pilote
-       Marge+Caisse — déjà branché sur NEXUS-Brief-v1.html) — volontairement
-       en dehors de "Nouvelles" ci-dessus (qui répond à "depuis votre
-       dernière visite") : un signal de risque reste affiché tant qu'il est
-       actif, indépendamment des visites. Volontairement pas nommée
-       "Risques" tout court non plus, pour ne jamais se confondre avec la
-       section #risqueSection existante (renderRisques(), pire produit en
-       baisse — question différente, axe complémentaire, voir Data
-       Dictionary v2.48). -->
-  <div class="section" id="risquesQualifiesSection"></div>
-  <div class="divider"></div>
-  <!-- Services restés ouverts — « fin non enregistrée » (16/09/2026).
-       Exigence du jour, mot pour mot : « le manager peut régulariser
-       plusieurs services obsolètes en une action ». C'est le seul endroit de
-       NEXUS où cette action existe, et le Cockpit a été choisi parce qu'il
-       est le seul écran d'action quotidienne du manager.
-
-       Vide pour un employé : la section ne s'affiche que pour un manager ou
-       un gérant. Ce n'est pas la barrière d'accès — celle-ci est la RLS de
-       `shifts`, qui rendrait de toute façon les seuls services du site —
-       c'est la règle d'affichage, et la garantie que `cloture_par` ne
-       nommera jamais quelqu'un qui n'a pas pris la décision. -->
-  <div class="section" id="servicesOuvertsSection"></div>
-  <div class="divider"></div>
-  <div class="section">
-    <div class="section-title">Plan d'exploitation du jour <span class="badge badge-real">Conseiller NEXUS · toutes catégories</span></div>
-    <div id="plansAction"></div>
-    <a href="NEXUS-Assignations-v1.html" style="display:block; margin-top:10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan); text-decoration:none;">→ Gérer les assignations</a>
-    <!-- Rappels manuels (28/07/2026, retour de Frédéric — "tu aurais dû
-         juste brancher rappels dans produits au cockpit") : un rappel
-         rejoint la liste ci-dessus comme un candidat de plus (moteur
-         'rappel', voir NexusConseiller.normaliserRappel) — ce formulaire
-         ne fait qu'ajouter la donnée brute, il n'affiche plus sa propre
-         liste séparée. -->
-    <div class="rappel-form">
-      <input type="text" id="rappelTexteInput" placeholder="Ex. : passer commande boissons énergétiques">
-      <input type="date" id="rappelDateInput">
-      <button id="rappelAjouterBtn">+ Ajouter un rappel</button>
+  <div class="cockpit-pleine" id="cockpitGroupes">
+    <!-- Lot 1b (14/12/2026, fiche docs/conception/cockpit/fiche-lot-1.md) : une phrase de synthèse, les urgences qualifiées (hors accordéon, sans animation),
+         quatre tuiles, un seul groupe ouvert à la fois. Les conteneurs de chaque composant gardent leur identifiant : seuls leur rangement change. -->
+    <div class="synthese" id="briefMini" aria-live="polite"></div>
+    <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
+    <div class="groupes-wrap">
+      <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
+        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-alerte" id="alerte-agir"></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-alerte" id="alerte-organiser"></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-alerte" id="alerte-developper"></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-alerte" id="alerte-suivre"></span></button>
+      </div>
     </div>
+
+    <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
+      <div id="listeAgir"></div>
+    </section>
+
+    <section class="groupe-panneau" id="groupe-organiser" data-groupe="organiser" aria-labelledby="tuile-organiser" hidden>
+      <!-- Services restés ouverts — « fin non enregistrée » (16/09/2026).
+           Exigence du jour, mot pour mot : « le manager peut régulariser
+           plusieurs services obsolètes en une action ». C'est le seul endroit de
+           NEXUS où cette action existe, et le Cockpit a été choisi parce qu'il
+           est le seul écran d'action quotidienne du manager.
+
+           Vide pour un employé : la section ne s'affiche que pour un manager ou
+           un gérant. Ce n'est pas la barrière d'accès — celle-ci est la RLS de
+           `shifts`, qui rendrait de toute façon les seuls services du site —
+           c'est la règle d'affichage, et la garantie que `cloture_par` ne
+           nommera jamais quelqu'un qui n'a pas pris la décision. -->
+      <div class="section" id="servicesOuvertsSection"></div>
+      <div id="listeOrganiser"></div>
+      <a class="lien-assignations" href="NEXUS-Assignations-v1.html">→ Gérer les assignations</a>
+      <!-- Rappels manuels (28/07/2026) : un rappel rejoint la liste ci-dessus comme un candidat de plus (moteur 'rappel', voir NexusConseiller.normaliserRappel) —
+           ce formulaire ne fait qu'ajouter la donnée brute. Lot 1b : fermé par défaut, ouvert par « Ajouter un rappel ». -->
+      <button type="button" class="rappel-ouvrir" id="rappelOuvrirBtn" aria-expanded="false" aria-controls="rappelForm">Ajouter un rappel</button>
+      <div class="rappel-form" id="rappelForm" hidden>
+        <input type="text" id="rappelTexteInput" placeholder="Ex. : passer commande boissons énergétiques">
+        <input type="date" id="rappelDateInput">
+        <button id="rappelAjouterBtn">Enregistrer le rappel</button>
+      </div>
+    </section>
+
+    <section class="groupe-panneau" id="groupe-developper" data-groupe="developper" aria-labelledby="tuile-developper" hidden>
+      <div id="listeDevelopper"></div>
+      <!-- Résumés d'une ligne, détail dépliable : pire produit en baisse, vue d'ensemble des baisses. -->
+      <div class="groupe-secondaire" id="risqueSection"></div>
+      <div class="groupe-secondaire" id="baisseSection"></div>
+      <!-- Lecture secondaire, sous les actions : Regard du Conseiller (résumé) ou, à défaut de période comparable, Top ventes. -->
+      <div class="groupe-secondaire" id="topVentesSection"></div>
+    </section>
+
+    <section class="groupe-panneau" id="groupe-suivre" data-groupe="suivre" aria-labelledby="tuile-suivre" hidden>
+      <div id="listeSuivre"></div>
+      <div class="groupe-secondaire" id="nouvellesWrap">
+        <div class="section-title" id="nouvellesTitle" style="display:none;">Sur la dernière période de ventes <span id="nouvellesPeriode"></span></div>
+        <div id="succesSection"></div>
+        <!-- Bouclage des décisions — "qu'est-ce que ça a donné ?" pour les
+             recommandations déjà validées, une fois qu'une période ultérieure
+             comparable existe. Demande de Frédéric le 23/07/2026 : "il faut
+             que NEXUS ait une mémoire". Voir renderBouclage(). -->
+        <div id="bouclageSection"></div>
+        <div class="empty-serein" id="nouvellesVide" style="display:none;">Rien de particulier à signaler sur la dernière période de ventes.</div>
+      </div>
+      <div class="groupe-secondaire" id="stockSuivre"></div>
+    </section>
   </div>
-  <div class="divider"></div>
-  <div class="section" id="topVentesSection"></div>
-  <div class="divider"></div>
   </div>
   <footer>Cockpit NEXUS v2</footer>
 <script>
@@ -691,13 +743,15 @@
         lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
       ]);
       const candidatsCaisse = candidatsCaisseObj.normalises;
+      DATE_CAISSE = (candidatsCaisseObj.raw || []).map(x => x && x.date).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null; // date de l'écart le plus récent lu, jamais inventée
       const candidatsProduitsNormalises = candidats.map(NexusConseiller.normaliserProduit);
       const total = candidatsProduitsNormalises.length + candidatsCaisse.length + candidatsStock.length + candidatsRappels.length;
       // Lot 0 bis (14/12/2026, changement 1) : l'ouverture de Cockpit n'écrit plus rien. Elle ne requalifie ni n'enregistre les signaux de risque
       // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
       const signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' }).catch(() => null);
       if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
-      RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts.filter(s => s.niveau !== 'anomalie').slice(0, 4) : [];
+// Lot 1b (accord de Guardian) : les anomalies entrent, elles sont des urgences qualifiées en confiance A ou B ; plus de plafond à 4, les groupes rangent et replient.
+      RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
       return NexusConseiller.fusionnerEtSelectionner(
         [candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels],
         { n: total || 1, site: SITE_ACTUEL, jour: await nexusAujourdhuiStation(SITE_ACTUEL) }
@@ -780,24 +834,61 @@
         .replace(/^Vous sécurisez environ [^€]*€ de chiffre d'affaires déjà généré par cette référence\.$/, "Chiffre d'affaires déjà généré par cette référence sur la période.")
         .replace(/^Vous avez gagné environ [^€]*€ sur cette référence depuis la période précédente\.$/, 'Progression de cette référence depuis la période précédente.');
     }
-    function renderPlansAction() {
-      // Rendu couplé à renderPlansAction() plutôt que dupliqué dans chacun
-      // des 6 sites d'appel de construirePlansAction() (validation rappel,
-      // justification caisse, exclusion produit, init, etc.) — RISQUES_QUALIFIES_SITE
-      // est de toute façon rafraîchie au même rythme que PLANS_ACTION dans
-      // construirePlansAction() (12/08/2026).
-      renderRisquesQualifies();
-      // VALIDEES_SITE vient de journal_decisions (base de données, partagée
-      // par toute l'équipe) depuis le 23/07/2026 — plus de localStorage.
-      const disponibles = PLANS_ACTION.filter(p => !p.validable || !actionNotee(p));
-      const aAfficher = disponibles.slice(0, 5);
-      dernierAffichage = aAfficher;
-      const el = document.getElementById('plansAction');
-      el.innerHTML = aAfficher.map((p, i) => `
+    // ------------------------------------------------------------
+    // Lot 1b (14/12/2026) : quatre groupes d'actions. Aucun calcul n'est déplacé : la page range ce que les moteurs ont déjà produit.
+    // Agir = écarts de caisse, ruptures du Stock Engine, signaux de risque de confiance A et B ; Organiser = services restés ouverts, comptages de rayon, rappels ;
+    // Développer = cartes Produits (R2, R3, R4) ; Suivre = signaux C et D, évolution observée, succès. L'ordre dans un groupe reste celui d'avant.
+    // Urgence qualifiée (Guardian 7704857700) : écart de caisse « critique », rupture observée par le Stock Engine (R-STOCK-REEL-RUPTURE),
+    // signal de risque « anomalie » ou « risque_avere » en confiance A ou B. Rien d'autre : ni R4, ni rappel en retard, ni signal C ou D.
+    // ------------------------------------------------------------
+    const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
+    const NOM_GROUPE = { agir: 'Agir', organiser: 'Organiser', developper: 'Développer', suivre: 'Suivre' };
+    const MAX_VISIBLES = 5;
+    const estCaisseCritique = p => p.ruleId === 'R-CAISSE-ECART' && NexusEtatsConseiller.urgent(p.etat); // pour une carte de caisse, « urgent » = « critique »
+    const estRuptureStock = p => p.ruleId === 'R-STOCK-REEL-RUPTURE';
+    const planUrgent = p => estCaisseCritique(p) || estRuptureStock(p);
+    const GROUPE_PAR_MOTEUR = { caisse: 'agir', stock: 'organiser', rappel: 'organiser', produits: 'developper' };
+    const groupePlan = p => estRuptureStock(p) ? 'agir' : (GROUPE_PAR_MOTEUR[p.moteur] || 'suivre');
+    const confianceAB = s => /^[AB]$/i.test(String(s.niveau_confiance || ''));
+    const signalUrgent = s => confianceAB(s) && (s.niveau === 'anomalie' || s.niveau === 'risque_avere');
+    const groupeSignal = s => confianceAB(s) ? 'agir' : 'suivre';
+    let GROUPE_OUVERT = null;
+    let GROUPE_CHOISI = false;
+    let BOUCLAGE_N = 0;
+    let IMPORT_CADENCE = null;
+    let DATE_CAISSE = null;
+    let DATE_STOCK = null;
+    function plansDisponibles() {
+      // VALIDEES_SITE vient de journal_decisions (base de données, partagée par toute l'équipe) depuis le 23/07/2026 — plus de localStorage.
+      return PLANS_ACTION.filter(p => !p.validable || !actionNotee(p));
+    }
+    // Répartition pure : mêmes plans, mêmes signaux, chacun dans un seul rang (urgences, ou son groupe).
+    function repartition() {
+      const r = { urgences: { plans: [], signaux: [] }, groupes: {} };
+      GROUPES.forEach(g => { r.groupes[g] = { plans: [], signaux: [] }; });
+      plansDisponibles().forEach((p, i) => {
+        const g = groupePlan(p);
+        r.groupes[g].plans.push({ p, i });
+        if (planUrgent(p)) r.urgences.plans.push({ p, i });
+      });
+      (RISQUES_QUALIFIES_SITE || []).forEach(s => {
+        r.groupes[groupeSignal(s)].signaux.push(s);
+        if (signalUrgent(s)) r.urgences.signaux.push(s);
+      });
+      r.comptes = {
+        agir: r.groupes.agir.plans.length + r.groupes.agir.signaux.length,
+        organiser: r.groupes.organiser.plans.length + ((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0),
+        developper: r.groupes.developper.plans.length,
+        suivre: r.groupes.suivre.plans.length + r.groupes.suivre.signaux.length + BOUCLAGE_N + (MEILLEUR_SUCCES ? 1 : 0),
+      };
+      return r;
+    }
+    function carteAction(p, i) {
+      return `
         <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}" id="plan-${i}">
           <div class="plan-head" onclick="document.getElementById('plan-${i}').classList.toggle('open')">
             ${p.urgence && p.nature ? `<span class="plan-etat">${p.urgence.toUpperCase()} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
-            <span class="plan-action-teaser">${p.decision}</span>
+            <span class="plan-action-teaser">${p.decision}<span class="plan-meta">Échéance : ${p.urgence || 'non précisée'} · Source : ${MOTEUR_LABEL[p.moteur] || 'Signal'}</span></span>
             <span class="plan-chevron">›</span>
           </div>
           <div class="plan-body">
@@ -818,10 +909,75 @@
               <span>Justifié — ne plus me signaler cet écart</span>
             </label>` : ''}
           </div>
-        </div>`).join('') || (SOURCES_NON_LUES.size
-          ? `<div class="sources-non-lues" role="status" style="padding:20px; text-align:center; color:var(--text-dim); font-size:12.5px;">${texteSourcesNonLues()}. Les priorités ne peuvent pas être établies sans ces lectures.</div>`
-          : `<div style="padding:20px; text-align:center; color:var(--text-dim); font-size:12.5px;">Aucune priorité à traiter sur les lectures disponibles.</div>`);
-      el.querySelectorAll('.plan-valider').forEach(btn => {
+        </div>`;
+    }
+    // Signal de risque qualifié : même rendu qu'avant (Brief, Cockpit), avec la source dans la ligne de méta.
+    function ligneSignal(s) {
+      // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ternaire binaire marge/caisse remplacé par le mapping partagé
+      // NexusRisques.domaineLabelSignal/sujetSignal — même correctif que Brief/Rapport (Article 11, une seule source).
+      const domaine = NexusRisques.domaineLabelSignal(s);
+      const phrase = NexusRisques.genererPhraseContexte({
+        domaineLabel: domaine,
+        sujet: NexusRisques.sujetSignal(s),
+        niveau: s.niveau,
+        motif: (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '',
+      });
+      const [entete, ...reste] = phrase.split('\n');
+      const motif = reste.join(' ');
+      const depuis = s.premiere_detection_le ? new Date(s.premiere_detection_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
+      const derniere = s.derniere_detection_le ? new Date(s.derniere_detection_le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : null;
+      return { entete, html: `<div class="risque-item">
+            <span class="risque-dot niveau-${s.niveau}"></span>
+            <span class="risque-text">
+              <span class="risque-niveau">${entete}</span>${motif}
+              ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
+              <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''} · Source : ${domaine}</span>
+            </span>
+          </div>` };
+    }
+    // 5 lignes visibles, puis « Voir les N autres » : rien n'est retiré, le reste se déplie.
+    function listeBornee(lignes) {
+      const visibles = lignes.slice(0, MAX_VISIBLES).join('');
+      const reste = lignes.slice(MAX_VISIBLES);
+      if (!reste.length) return visibles;
+      return `${visibles}<div class="groupe-reste" hidden>${reste.join('')}</div><button type="button" class="voir-autres" aria-expanded="false" data-n="${reste.length}">Voir les ${reste.length} autres</button>`;
+    }
+    const SOURCES_PAR_GROUPE = { agir: ['caisse', 'risques'], organiser: ['stock', 'rappels'], developper: ['ventes'], suivre: ['risques', 'ventes'] };
+    function renderGroupes() {
+      const r = repartition();
+      const urgEl = document.getElementById('urgencesSection');
+      if (urgEl) {
+        const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
+        urgEl.hidden = nUrg === 0;
+        urgEl.innerHTML = nUrg === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées <span class="urgences-nb">${nUrg}</span></div>`
+          + r.urgences.plans.map(({ p, i }) => carteAction(p, i)).join('')
+          + r.urgences.signaux.map(s => ligneSignal(s).html).join('');
+      }
+      const lignes = {
+        agir: r.groupes.agir.plans.filter(({ p }) => !planUrgent(p)).map(({ p, i }) => carteAction(p, i))
+          .concat(r.groupes.agir.signaux.filter(s => !signalUrgent(s)).map(s => ligneSignal(s).html)),
+        organiser: r.groupes.organiser.plans.map(({ p, i }) => carteAction(p, i)),
+        developper: r.groupes.developper.plans.map(({ p, i }) => carteAction(p, i)),
+        suivre: r.groupes.suivre.plans.map(({ p, i }) => carteAction(p, i)).concat(r.groupes.suivre.signaux.map(s => ligneSignal(s).html)),
+      };
+      GROUPES.forEach(g => {
+        const el = document.getElementById('liste' + g.charAt(0).toUpperCase() + g.slice(1));
+        if (!el) return;
+        const nonLues = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]);
+        const urgentsDuGroupe = g === 'agir' ? r.urgences.plans.length + r.urgences.signaux.length : 0;
+        let corps = listeBornee(lignes[g]);
+        if (!lignes[g].length) {
+          corps = r.comptes[g] === 0
+            ? (SOURCES_NON_LUES.size && g !== 'suivre'
+              ? `<div class="sources-non-lues groupe-vide" role="status">${texteSourcesNonLues()}. Les priorités ne peuvent pas être établies sans ces lectures.</div>`
+              : `<div class="groupe-vide">${g === 'suivre' ? 'Rien à suivre pour le moment.' : 'Rien à faire ici.'}</div>`)
+            : (urgentsDuGroupe ? `<div class="groupe-vide">${urgentsDuGroupe === 1 ? 'La seule action de ce groupe est affichée' : 'Les actions de ce groupe sont affichées'} dans les urgences, en haut de page.</div>` : '');
+        }
+        el.innerHTML = (nonLues.length && r.comptes[g] > 0 ? `<div class="sources-non-lues" role="status">${nonLues.join(' · ')}.</div>` : '') + corps;
+      });
+    }
+    function attacherActions() {
+      document.querySelectorAll('.plan-valider').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
           btn.disabled = true;
@@ -839,7 +995,7 @@
           }
         });
       });
-      el.querySelectorAll('.plan-rappel-fait').forEach(btn => {
+      document.querySelectorAll('.plan-rappel-fait').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
           btn.disabled = true;
@@ -854,7 +1010,7 @@
           }
         });
       });
-      el.querySelectorAll('.caisse-justifie-checkbox').forEach(cb => {
+      document.querySelectorAll('.caisse-justifie-checkbox').forEach(cb => {
         cb.addEventListener('click', (e) => e.stopPropagation());
         cb.addEventListener('change', async () => {
           if (!cb.checked) return; // ne rien faire si on la décoche par erreur
@@ -872,6 +1028,59 @@
         });
       });
     }
+    function renderPlansAction() {
+      // Les 5 premières actions disponibles servent toujours à la déduplication « baisse déjà en action » (renderProduitsBaisse) : valeurs inchangées.
+      dernierAffichage = plansDisponibles().slice(0, 5);
+      renderGroupes();
+      attacherActions();
+      renderBriefMini();
+    }
+    // Un seul groupe ouvert à la fois. Par défaut : Agir s'il n'est pas vide, sinon le premier groupe non vide ; le choix du manager n'est plus écrasé ensuite.
+    function ouvrirGroupe(nom, parUtilisateur) {
+      if (GROUPES.indexOf(nom) < 0) return;
+      GROUPE_OUVERT = nom;
+      if (parUtilisateur) GROUPE_CHOISI = true;
+      GROUPES.forEach(g => {
+        const tuile = document.getElementById('tuile-' + g), panneau = document.getElementById('groupe-' + g);
+        if (tuile) tuile.setAttribute('aria-expanded', g === nom ? 'true' : 'false');
+        if (panneau) panneau.hidden = g !== nom;
+      });
+    }
+    function groupeParDefaut(comptes) { return GROUPES.find(g => comptes[g] > 0) || 'agir'; }
+    function majTuiles(r) {
+      GROUPES.forEach(g => {
+        const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
+        if (c) c.textContent = String(r.comptes[g]);
+        if (t) t.classList.toggle('vide', r.comptes[g] === 0);
+        if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
+        if (t) t.setAttribute('aria-label', NOM_GROUPE[g] + ' : ' + r.comptes[g] + ' action' + (r.comptes[g] > 1 ? 's' : ''));
+      });
+      if (!GROUPE_CHOISI) ouvrirGroupe(groupeParDefaut(r.comptes), false);
+    }
+    // « ☰ Menu » de l'en-tête (recette de 1a, Guardian 7705750262) : ouvre le même menu que l'onglet « Menu » de la barre du bas (nexus-desktop.js), sans copie :
+    // on active son bouton. Sans barre (page sans barre mobile), le lien vers l'accueil reste le repli.
+    function ouvrirMenuDepuisEntete(e) {
+      const barre = document.querySelector('#nexus-barre-mobile button[aria-haspopup="dialog"]');
+      if (!barre) return false;
+      e.preventDefault();
+      barre.click();
+      return true;
+    }
+    document.addEventListener('click', (e) => {
+      const lienMenu = e.target.closest && e.target.closest('.menu-btn');
+      if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }
+      const tuile = e.target.closest && e.target.closest('.groupe-tuile');
+      if (tuile) { ouvrirGroupe(tuile.dataset.groupe, true); return; }
+      const plus = e.target.closest && e.target.closest('.voir-autres');
+      if (plus) {
+        const reste = plus.previousElementSibling;
+        if (!reste) return;
+        const ouvre = reste.hidden;
+        reste.hidden = !ouvre;
+        plus.setAttribute('aria-expanded', ouvre ? 'true' : 'false');
+        plus.textContent = ouvre ? 'Voir moins' : `Voir les ${plus.dataset.n} autres`;
+      }
+    });
     // État initial avant chargement des données (28/07/2026) — auparavant
     // cet appel invoquait directement renderPlansAction() avec PLANS_ACTION
     // encore vide à ce stade (avant que nexusRequireAuth() ne résolve),
@@ -880,13 +1089,13 @@
     // (Produits, Caisse, Stock, Rappels) étaient encore en train de charger.
     // Un simple message de chargement neutre évite ce faux "tout est traité".
     try {
-      document.getElementById('plansAction').innerHTML =
+      document.getElementById('briefMini').innerHTML =
         `<div class="plans-loading">
           <img class="plans-loading-logo" src="assets/nexus-logo-cyan.png" alt="NEXUS" onerror="this.style.display='none'">
           <div class="plans-loading-text">${phraseChargementDuJour()}<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
         </div>`;
     } catch (err) {
-      document.getElementById('plansAction').innerHTML =
+      document.getElementById('briefMini').innerHTML =
         `<div style="padding:16px; background:var(--red-dim); color:var(--red); border-radius:10px; font-size:11.5px;">Erreur d'affichage : ${err.message}. Rechargez la page.</div>`;
     }
     // ------------------------------------------------------------
@@ -897,33 +1106,76 @@
     // ligne compte uniquement les priorités identifiées, sans jugement sur
     // la santé globale de l'entreprise.
     // ------------------------------------------------------------
+    // ------------------------------------------------------------
+    // Synthèse d'une phrase (lot 1b, remplace la ligne d'état « N priorités identifiées ») : la première action, le nombre d'actions par groupe,
+    // la date de la donnée la plus ancienne utilisée. Mêmes règles de comptage qu'avant : une action R4 est une information, jamais une urgence.
+    // ------------------------------------------------------------
+    const fmtJourMois = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : null; };
+    function datesSources() {
+      const dernier = (RISQUES_QUALIFIES_SITE || []).map(s => s.derniere_detection_le).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null;
+      return { ventes: PERIODE_AFFICHEE_FIN ? String(PERIODE_AFFICHEE_FIN).slice(0, 10) : null, caisse: DATE_CAISSE, stock: DATE_STOCK, risques: dernier };
+    }
+    const NOM_SOURCE_DATE = { ventes: 'ventes', caisse: 'caisse', stock: 'stock', risques: 'signaux de risque' };
+    function premiereAction(r) {
+      const net = t => String(t || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+      const u = r.urgences.plans[0] || null;
+      if (u) return net(u.p.decision);
+      if (r.urgences.signaux[0]) return net(ligneSignal(r.urgences.signaux[0]).entete);
+      for (const g of ['agir', 'organiser', 'developper']) {
+        const h = r.groupes[g];
+        if (h.plans[0]) return net(h.plans[0].p.decision);
+        if (h.signaux[0]) return net(ligneSignal(h.signaux[0]).entete);
+      }
+      return null;
+    }
     function renderBriefMini() {
       const el = document.getElementById('briefMini');
       if (!el) return;
-      const total = dernierAffichage.length;
-      // Lot 0 bis (changement 7) : une action R4 (fort contributeur au chiffre d'affaires de son rayon) est une information, jamais une urgence : elle ne compte pas ici.
-      const estR4 = p => /^R4-/.test(String(p.ruleId || ''));
-      const nbUrgent = dernierAffichage.filter(p => NexusEtatsConseiller.urgent(p.etat) && !estR4(p)).length;
+      const r = repartition();
+      const total = GROUPES.reduce((n, g) => n + r.comptes[g], 0);
+      const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-      let couleur, etatTexte;
+      let phrase;
       if (total === 0 && SOURCES_NON_LUES.size) {
-        couleur = 'var(--amber)';
-        etatTexte = `${texteSourcesNonLues()} : l'état du jour ne peut pas être établi.`;
+        phrase = `${texteSourcesNonLues()} : l'état du jour ne peut pas être établi.`;
       } else if (total === 0) {
-        couleur = 'var(--text-dim)';
-        etatTexte = 'Aucune priorité à traiter sur les lectures disponibles.';
-      } else if (nbUrgent > 0) {
-        couleur = 'var(--red)';
-        etatTexte = `${nbUrgent} priorité${nbUrgent>1?'s':''} urgente${nbUrgent>1?'s':''} sur ${total} à traiter aujourd'hui.`;
+        phrase = 'Aucune priorité à traiter sur les lectures disponibles.';
       } else {
-        couleur = 'var(--amber)';
-        etatTexte = `${total} priorité${total>1?'s':''} identifiée${total>1?'s':''}, aucune urgente.`;
+        const prem = premiereAction(r);
+        phrase = (prem ? `Commencez par : ${prem}.` : 'Aucune action à engager en premier.')
+          + ` ${GROUPES.map(g => `${NOM_GROUPE[g]} <b>${r.comptes[g]}</b>`).join(' · ')}.`
+          + (nbUrgent ? ` ${nbUrgent} urgence${nbUrgent > 1 ? 's' : ''} qualifiée${nbUrgent > 1 ? 's' : ''}.` : '');
+      }
+      const dates = datesSources();
+      const lues = Object.keys(NOM_SOURCE_DATE).filter(k => !SOURCES_NON_LUES.has(k));
+      const connues = lues.filter(k => dates[k]).sort((a, b) => dates[a].localeCompare(dates[b]));
+      const inconnues = lues.filter(k => !dates[k]).map(k => NOM_SOURCE_DATE[k]);
+      const meta = [];
+      if (connues.length) meta.push(`Donnée la plus ancienne : ${fmtJourMois(dates[connues[0]])} (${NOM_SOURCE_DATE[connues[0]]}).`);
+      if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);
+      const etatImport = IMPORT_CADENCE ? String(IMPORT_CADENCE.etat) : '';
+      if (etatImport === 'en_retard' && Number.isFinite(Number(IMPORT_CADENCE.retard_jours))) {
+        const n = Number(IMPORT_CADENCE.retard_jours);
+        meta.push(`${dates.ventes ? 'Ventes au ' + fmtJourMois(dates.ventes) : 'Ventes : date inconnue'}, import en retard de ${n} jour${n > 1 ? 's' : ''}.`);
       }
       el.innerHTML = `
         <div class="brief-date">${dateTexte}</div>
-        <div class="brief-etat"><span class="brief-etat-dot" style="background:${couleur};"></span>${etatTexte}</div>
+        <div class="synthese-phrase">${phrase}</div>
+        ${meta.length ? `<div class="synthese-meta">${meta.join(' ')}</div>` : ''}
       `;
+      majTuiles(r);
     }
+    // État de l'import Decenium : lecture seule (import_cadence_etat), jamais bloquante. Sans réponse, la synthèse n'en dit rien.
+    async function lireImportCadence() {
+      try {
+        if (typeof nexusClient.rpc !== 'function') return;
+        const { data, error } = await nexusClient.rpc('import_cadence_etat');
+        if (error || !data || data.evaluable === false) return;
+        IMPORT_CADENCE = data;
+        renderBriefMini();
+      } catch (e) { console.error('import_cadence_etat:', e); }
+    }
+    document.addEventListener('nexus:stock-date', (e) => { DATE_STOCK = (e.detail && e.detail.date) ? String(e.detail.date).slice(0, 10) : null; renderBriefMini(); });
     function renderSucces() {
       const el = document.getElementById('succesSection');
       if (!el) return;
@@ -973,6 +1225,7 @@
         if (caApres == null || !(d.ca_reference > 0)) return; // article absent de cette période ou référence inexploitable — pas de conclusion fabriquée
         resultats.push({ decision: d, periodeResultat, caApres, evolution: (caApres - d.ca_reference) / d.ca_reference });
       });
+      BOUCLAGE_N = resultats.length;
       if (!resultats.length) { el.innerHTML = ''; return; }
       resultats.sort((a, b) => new Date(b.decision.created_at || b.decision.date) - new Date(a.decision.created_at || a.decision.date));
       const aAfficher = resultats.slice(0, 3);
@@ -1009,7 +1262,7 @@
           : TENDANCE_DISPONIBLE === false
           ? "Pas encore de période précédente de durée comparable pour mesurer une baisse fiable — dès qu'un nouvel import complet sera disponible, NEXUS pourra vérifier."
           : "Aucun produit en forte baisse sur la dernière période de ventes.";
-        el.innerHTML = `<div class="section-title">Risques <span class="badge badge-real">Mesuré</span></div>
+        el.innerHTML = `<div class="section-title">Pire produit en baisse <span class="badge badge-real">Mesuré</span></div>
           <div class="risk-card" style="border-color:var(--hairline); background:var(--panel);">
             <div class="risk-desc" style="color:var(--text-dim);">${texte}</div>
           </div>`;
@@ -1017,10 +1270,14 @@
       }
       const r = PIRE_RISQUE;
       el.innerHTML = `
-        <div class="section-title">Risques <span class="badge badge-real">Mesuré</span></div>
-        <div class="risk-card">
-          <div class="risk-title">${r.article}</div>
-          <div class="risk-desc">${r.analyse} ${r.situation} ${r.contexte}</div>
+        <div class="section-title">Pire produit en baisse <span class="badge badge-real">Mesuré</span></div>
+        <div class="plan-card etat-surveiller" id="cartePireProduit">
+          <div class="plan-head" onclick="document.getElementById('cartePireProduit').classList.toggle('open')">
+            <span class="plan-etat">📉 BAISSE</span>
+            <span class="plan-action-teaser">${r.article}</span>
+            <span class="plan-chevron">›</span>
+          </div>
+          <div class="plan-body"><div class="plan-story">${r.analyse} ${r.situation} ${r.contexte}</div></div>
         </div>`;
     }
     // Signaux de risque qualifiés (moteur de risques, 12/08/2026, pilote
@@ -1034,42 +1291,6 @@
     // .risque-item/.risque-dot/.risque-text, contrat de données identique
     // (sortie de NexusRisquesDonnees.chargerSignauxSite via
     // qualifierEtEnregistrerRisquesPilote).
-    function renderRisquesQualifies() {
-      const el = document.getElementById('risquesQualifiesSection');
-      if (!el) return;
-      if (SOURCES_NON_LUES.has('risques')) {
-        el.innerHTML = `<div class="section-title">Signaux de risque — À surveiller</div><div class="section-note">Signaux de risque non lus : la lecture a échoué, aucun signal n'est affiché.</div>`;
-        return;
-      }
-      if (!RISQUES_QUALIFIES_SITE.length) { el.innerHTML = ''; return; }
-      el.innerHTML = `
-        <div class="section-title">Signaux de risque — À surveiller <span class="badge badge-derived">dérivé</span></div>
-        ${RISQUES_QUALIFIES_SITE.map(s => {
-          // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ternaire
-          // binaire marge/caisse remplacé par le mapping partagé
-          // NexusRisques.domaineLabelSignal/sujetSignal — même correctif
-          // que Brief/Rapport (Article 11, une seule source).
-          const phrase = NexusRisques.genererPhraseContexte({
-            domaineLabel: NexusRisques.domaineLabelSignal(s),
-            sujet: NexusRisques.sujetSignal(s),
-            niveau: s.niveau,
-            motif: (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '',
-          });
-          const [entete, ...reste] = phrase.split('\n');
-          const motif = reste.join(' ');
-          const depuis = s.premiere_detection_le ? new Date(s.premiere_detection_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
-          const derniere = s.derniere_detection_le ? new Date(s.derniere_detection_le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : null;
-          return `<div class="risque-item">
-            <span class="risque-dot niveau-${s.niveau}"></span>
-            <span class="risque-text">
-              <span class="risque-niveau">${entete}</span>${motif}
-              ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
-              <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''}</span>
-            </span>
-          </div>`;
-        }).join('')}
-        <div class="section-note">NEXUS compare chaque signal à sa propre référence historique et ne le qualifie de risque qu'une fois suffisamment d'éléments réunis.</div>`;
-    }
     // Vue d'ensemble des produits en baisse — complète Risques (qui ne montre
     // que le pire cas) sans mélanger ça aux 5 Plans d'action scorés. Repliée
     // par défaut (même mécanique .plan-card/.open que les plans) pour ne pas
@@ -1266,6 +1487,8 @@
       renderProduitsBaisse();
       const zones = ['succesSection', 'bouclageSection', 'risqueSection', 'baisseSection'].map(id => document.getElementById(id));
       const vide = zones.every(el => !el || !el.innerHTML.trim());
+      // Lot 1b : le titre et la période ne parlent que de ce que contient « Suivre » (succès, évolution observée) ; pire produit et baisses sont dans « Développer ».
+      const videSuivi = ['succesSection', 'bouclageSection'].map(id => document.getElementById(id)).every(el => !el || !el.innerHTML.trim());
       const titre = document.getElementById('nouvellesTitle');
       const videEl = document.getElementById('nouvellesVide');
       const fmtJour = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
@@ -1275,8 +1498,9 @@
       if (videEl) {
         videEl.textContent = nonLues ? 'Ventes non lues : rien ne peut être dit sur la dernière période de ventes.' : 'Rien de particulier à signaler sur la dernière période de ventes.';
       }
-      if (titre) titre.style.display = vide && !nonLues ? 'none' : 'flex';
+      if (titre) titre.style.display = videSuivi && !nonLues ? 'none' : 'flex';
       if (videEl) videEl.style.display = vide ? 'block' : 'none';
+      renderBriefMini();
     }
     // renderConseiller() (carte à priorité unique) et ouvrirExplorer() ont
     // été retirés le 28/07/2026 : la carte dupliquait "Le Conseiller" de
@@ -1498,6 +1722,7 @@
         // non selon ce que cet écran espérait.
         await chargerServicesObsoletes(employee);
         renderServicesOuverts(employee);
+        renderBriefMini();
         if (bilan.refuses && bilan.refuses.length) {
           alert(bilan.refuses.length + ' service(s) n’ont pas pu être refermés et restent ouverts. Réessayez, ou signalez-le si cela se reproduit.');
         }
@@ -1574,6 +1799,17 @@
       // ne doit pas retarder ce que le manager vient consulter.
       await chargerServicesObsoletes(employee);
       renderServicesOuverts(employee);
+      renderBriefMini();
+      lireImportCadence(); // lecture seule, non bloquante
+      const rappelOuvrir = document.getElementById('rappelOuvrirBtn'), rappelForm = document.getElementById('rappelForm');
+      if (rappelOuvrir && rappelForm) {
+        rappelOuvrir.addEventListener('click', () => {
+          const ouvre = rappelForm.hidden;
+          rappelForm.hidden = !ouvre;
+          rappelOuvrir.setAttribute('aria-expanded', ouvre ? 'true' : 'false');
+          if (ouvre) { const t = document.getElementById('rappelTexteInput'); if (t) t.focus(); }
+        });
+      }
       const rappelBtn = document.getElementById('rappelAjouterBtn');
       if (rappelBtn) {
         rappelBtn.addEventListener('click', async () => {
@@ -1590,6 +1826,7 @@
             PLANS_ACTION = await construirePlansAction(); // le nouveau rappel rejoint la liste
             renderPlansAction();
             renderBriefMini();
+            if (rappelForm) { rappelForm.hidden = true; if (rappelOuvrir) rappelOuvrir.setAttribute('aria-expanded', 'false'); }
           }
         });
       }
