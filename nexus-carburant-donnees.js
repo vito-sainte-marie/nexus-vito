@@ -33,10 +33,33 @@
   // une mesure de couverture honnête : nbQuartsAvecLitrage / nbQuartsTotal
   // sur la période — pour que l'écran puisse dire "sur 4 quarts, 3 ont un
   // litrage renseigné" plutôt que de laisser croire à une mesure complète.
+  // Lecture PARTAGÉE des litrages de `audits_caisse` (décision du gérant du 13/12/2026, lot 4 : performance de l'accueil).
+  // Mesure Guardian en Production : cinq lectures de fenêtres qui se recouvrent (semaine courante, semaine précédente, deux
+  // fenêtres de contrôle et le jour). L'accueil (seul) demande UNE lecture large (`preparerLitragesPartages`) ; toute lecture de
+  // fenêtre entièrement couverte est alors servie depuis la mémoire, filtrée sur les mêmes bornes que la requête
+  // (gte début ; lt ou lte fin, comparaison de dates ISO). Fenêtre non couverte, lecture large échouée ou tronquée (1000 lignes) :
+  // la requête d'origine part, inchangée. Les autres pages ne préparent rien : leurs lectures restent directes.
+  const litragesPartages = {};
+  function preparerLitragesPartages(client, siteId, depuis, fin) {
+    const promesse = Promise.resolve(client.from('audits_caisse').select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
+      .eq('site', siteId).gte('date', depuis).lte('date', fin).order('date', { ascending: true }).order('quart', { ascending: true }).limit(1000))
+      .then(function (r) { return (r && !r.error && Array.isArray(r.data) && r.data.length < 1000) ? { data: r.data } : null; }, function () { return null; });
+    litragesPartages[siteId] = { depuis: depuis, fin: fin, promesse: promesse };
+    return promesse;
+  }
+  async function litragesAudits(client, siteId, de, a, borneHaute, repli) {
+    const c = litragesPartages[siteId];
+    if (c && typeof de === 'string' && typeof a === 'string' && de >= c.depuis && a <= c.fin) {
+      const r = await c.promesse;
+      if (r) return { data: r.data.filter(function (l) { return l.date >= de && (borneHaute === 'lt' ? l.date < a : l.date <= a); }), error: null };
+    }
+    return repli();
+  }
+
   async function chargerVentesPeriode(client, siteId, debut, fin) {
-    const { data, error } = await client.from('audits_caisse')
+    const { data, error } = await litragesAudits(client, siteId, debut, fin, 'lte', () => client.from('audits_caisse')
       .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-      .eq('site', siteId).gte('date', debut).lte('date', fin);
+      .eq('site', siteId).gte('date', debut).lte('date', fin));
     if (error) { console.error('Chargement ventes carburant (période):', error); return { ventes: { go: null, sp95: null, gnr: null }, nbQuartsTotal: 0, nbQuartsAvecLitrage: 0, lignes: [] }; }
     const lignes = data || [];
     const ventes = global.NexusCarburantMoteur.sommerVentesPeriode(lignes);
@@ -157,9 +180,9 @@
     const debut = new Date(fin);
     debut.setDate(debut.getDate() - jours);
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const { data, error } = await client.from('audits_caisse')
+    const { data, error } = await litragesAudits(client, siteId, iso(debut), dateFinExclusiveISO, 'lt', () => client.from('audits_caisse')
       .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-      .eq('site', siteId).gte('date', iso(debut)).lt('date', dateFinExclusiveISO);
+      .eq('site', siteId).gte('date', iso(debut)).lt('date', dateFinExclusiveISO));
     if (error) { console.error('Chargement moyennes par quart (ventilation carburant):', error); return {}; }
     const champs = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
     const cumul = { '1': {}, '2': {} };
@@ -279,7 +302,7 @@
       client.from('carburant_releves').select('*').eq('site', siteId).eq('date', date).maybeSingle(),
       client.from('carburant_releves').select('*').eq('site', siteId).lt('date', date).order('date', { ascending: false }).limit(1).maybeSingle(),
       chargerDernierPointZero(client, siteId, date),
-      client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle(),
+      (global.NexusStationConfig ? global.NexusStationConfig.colonnes(client, siteId, ['horaires', 'fuseau_horaire']) : client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle()),
     ]);
     if (e1) console.error('Chargement relevé carburant du jour (contrôle):', e1);
     if (e2) console.error('Chargement dernier relevé carburant (contrôle):', e2);
@@ -356,9 +379,9 @@
       // Point zéro anchrant une date ultérieure : fonctionnement date-à-date
       // historique, volontairement inchangé (portée limitée au relevé réel,
       // voir Data Dictionary v2.205).
-      const { data: lignesVentes, error: e3 } = await client.from('audits_caisse')
+      const { data: lignesVentes, error: e3 } = await litragesAudits(client, siteId, dateAncre, date, 'lt', () => client.from('audits_caisse')
         .select('litrage_gazole,litrage_sp95,litrage_gnr')
-        .eq('site', siteId).gte('date', dateAncre).lt('date', date);
+        .eq('site', siteId).gte('date', dateAncre).lt('date', date));
       if (e3) console.error('Chargement ventes depuis dernier relevé (contrôle):', e3);
       ventesDepuis = M.sommerVentesPeriode(lignesVentes || []);
     } else if (dateAncre && dernierReleve && dernierReleve.mesure_le) {
@@ -371,9 +394,9 @@
       // pour le raisonnement complet et le cas réel qui l'a motivé.
       fenetreDebut = M.instantFenetreReleve(dernierReleve, fuseau);
       fenetreFin = releveDuJour ? M.instantFenetreReleve(releveDuJour, fuseau) : new Date();
-      const { data: lignesQuarts, error: e3 } = await client.from('audits_caisse')
+      const { data: lignesQuarts, error: e3 } = await litragesAudits(client, siteId, dateAncre, date, 'lte', () => client.from('audits_caisse')
         .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-        .eq('site', siteId).gte('date', dateAncre).lte('date', date);
+        .eq('site', siteId).gte('date', dateAncre).lte('date', date));
       if (e3) console.error('Chargement ventes (fenêtre horodatée, contrôle):', e3);
       const resolu = M.resoudreVentesFenetre(lignesQuarts || [], horaires, fenetreDebut, fenetreFin, fuseau);
       ventesDepuis = resolu.ventes;
@@ -383,9 +406,9 @@
       // Repli honnête : ancre réelle mais sans mesure_le connu (ne devrait
       // plus arriver après le backfill du 21/08/2026, mais jamais une
       // exception si un cas résiduel existait) — comportement historique.
-      const { data: lignesVentes, error: e3 } = await client.from('audits_caisse')
+      const { data: lignesVentes, error: e3 } = await litragesAudits(client, siteId, dateAncre, date, 'lt', () => client.from('audits_caisse')
         .select('litrage_gazole,litrage_sp95,litrage_gnr')
-        .eq('site', siteId).gte('date', dateAncre).lt('date', date);
+        .eq('site', siteId).gte('date', dateAncre).lt('date', date));
       if (e3) console.error('Chargement ventes depuis dernier relevé (contrôle, repli sans mesure_le):', e3);
       ventesDepuis = M.sommerVentesPeriode(lignesVentes || []);
     }
@@ -406,9 +429,9 @@
       if (!reception || !instantAncreBase || new Date(reception.mesureLe) <= instantAncreBase) return;
       const debut = new Date(reception.mesureLe);
       const dateDebut = reception.date || dateAncre;
-      const { data: lignesQuarts, error: e3 } = await client.from('audits_caisse')
+      const { data: lignesQuarts, error: e3 } = await litragesAudits(client, siteId, dateDebut, date, 'lte', () => client.from('audits_caisse')
         .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-        .eq('site', siteId).gte('date', dateDebut).lte('date', date);
+        .eq('site', siteId).gte('date', dateDebut).lte('date', date));
       if (e3) console.error('Chargement ventes depuis réception (contrôle):', e3);
       const resolu = M.resoudreVentesFenetre(lignesQuarts || [], horaires, debut, instantCible, fuseau);
       fenetresParCarburant[cle] = { reception, debut, fin: instantCible, resolu };
@@ -428,9 +451,9 @@
       if (debutVentilation && instantCible && horaires) {
         const dates = datesDeLaFenetre(debutVentilation, instantCible, fuseau);
         const moyennes = await chargerMoyennesParQuart(client, siteId, date, 14);
-        const { data: lignesVentil } = await client.from('audits_caisse')
+        const { data: lignesVentil } = await litragesAudits(client, siteId, dates[0], dates[dates.length - 1], 'lte', () => client.from('audits_caisse')
           .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-          .eq('site', siteId).gte('date', dates[0]).lte('date', dates[dates.length - 1]);
+          .eq('site', siteId).gte('date', dates[0]).lte('date', dates[dates.length - 1]));
         ventilation = M.ventilerFenetreAvecEstimation(
           lignesVentil || [], horaires, debutVentilation, instantCible, fuseau, moyennes, dates);
         ventilation.fenetreDebut = debutVentilation.toISOString();
@@ -565,7 +588,7 @@
     gnr: { actif: true, label: 'Gasoil non routier (GNR)', cuves: [{ id: 'unique', label: 'Cuve unique', capacite: 30000 }] },
   };
   async function chargerCuvesConfig(client, siteId) {
-    const { data, error } = await client.from('station_config').select('cuves_carburants').eq('site', siteId).maybeSingle();
+    const { data, error } = await (global.NexusStationConfig ? global.NexusStationConfig.colonne(client, siteId, 'cuves_carburants') : client.from('station_config').select('cuves_carburants').eq('site', siteId).maybeSingle());
     if (error) { console.error('Chargement cuves_carburants:', error); return { config: CUVES_PAR_DEFAUT, parDefaut: true }; }
     if (data && data.cuves_carburants) return { config: data.cuves_carburants, parDefaut: false };
     return { config: CUVES_PAR_DEFAUT, parDefaut: true };
@@ -583,9 +606,9 @@
     const debut = new Date(fin);
     debut.setDate(debut.getDate() - joursFenetre);
     const debutISO = `${debut.getFullYear()}-${String(debut.getMonth() + 1).padStart(2, '0')}-${String(debut.getDate()).padStart(2, '0')}`;
-    const { data, error } = await client.from('audits_caisse')
+    const { data, error } = await litragesAudits(client, siteId, debutISO, dateFinExclusive, 'lt', () => client.from('audits_caisse')
       .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-      .eq('site', siteId).gte('date', debutISO).lt('date', dateFinExclusive);
+      .eq('site', siteId).gte('date', debutISO).lt('date', dateFinExclusive));
     if (error) { console.error('Chargement consommation moyenne carburant:', error); return { go: null, sp95: null, gnr: null }; }
     const lignes = data || [];
     // Refonte visuelle Carburants (08/11/2026) : les lignes déjà lues sont rendues
@@ -1067,9 +1090,9 @@
     // relevé chargé à `fin`) — une seule requête, sommée en mémoire, plutôt
     // qu'une requête par relevé.
     const debutVentes = releves[0].date;
-    const { data: lignesVentes, error: e4 } = await client.from('audits_caisse')
+    const { data: lignesVentes, error: e4 } = await litragesAudits(client, siteId, debutVentes, fin, 'lte', () => client.from('audits_caisse')
       .select('date,litrage_gazole,litrage_sp95,litrage_gnr')
-      .eq('site', siteId).gte('date', debutVentes).lte('date', fin);
+      .eq('site', siteId).gte('date', debutVentes).lte('date', fin));
     if (e4) console.error('Chargement ventes (historique relevés):', e4);
     const ventesParJour = {};
     (lignesVentes || []).forEach(l => {
@@ -1553,7 +1576,7 @@
       client.from('carburant_releves').select('*').eq('site', siteId).lt('date', dMin)
         .order('date', { ascending: false }).limit(1).maybeSingle(),
       chargerDernierPointZero(client, siteId, dMin),
-      client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle(),
+      (global.NexusStationConfig ? global.NexusStationConfig.colonnes(client, siteId, ['horaires', 'fuseau_horaire']) : client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle()),
       visitesBase('id,heure_fin').not('heure_fin', 'is', null).lt('heure_fin', tlow)
         .order('heure_fin', { ascending: false }).limit(20),
     ]));
@@ -1579,8 +1602,8 @@
     if (seuilVisites) qVisitesHeure = qVisitesHeure.gte('heure_fin', seuilVisites);
     const [rReleves, rRefs, rAudits, rVisHeure, rVisDate] = await vague('vague 2', Promise.all([
       qReleves, qRefs,
-      client.from('audits_caisse').select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-        .eq('site', siteId).gte('date', basAudits).lte('date', haut),
+      litragesAudits(client, siteId, basAudits, haut, 'lte', () => client.from('audits_caisse').select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
+        .eq('site', siteId).gte('date', basAudits).lte('date', haut)),
       qVisitesHeure,
       visitesBase('id,date_visite,heure_debut,heure_fin,statut').gte('date_visite', minDate),
     ]));
@@ -1649,7 +1672,7 @@
 
   global.NexusCarburantDonnees = {
     chargerControlesRepliEnPlage, creerClientMemoire,
-    CARBURANTS_INFO, chargerVentesPeriode, alignerQuartsComparables, chargerControleJour,
+    CARBURANTS_INFO, preparerLitragesPartages, litragesAudits, chargerVentesPeriode, alignerQuartsComparables, chargerControleJour,
     enregistrerContexteVentilation, chargerJoursSansReleve,
     chargerCuvesConfig, chargerConsommationJournaliereMoyenne, CUVES_PAR_DEFAUT,
     chargerDerniereLivraison, chargerDernierPointZero, certifierPointZero,

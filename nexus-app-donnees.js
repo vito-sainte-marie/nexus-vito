@@ -42,8 +42,8 @@
   // mêmes lignes que Brief/Cockpit (NexusConseillerDonnees.chargerProduitsBrut),
   // puis facteurs (NexusIndice) et candidats (NexusConseiller) propres à
   // l'accueil.
-  async function calculerCandidatsHome(client, siteId, role) {
-    const lignes = await global.NexusConseillerDonnees.chargerProduitsLignes(client, siteId);
+  async function calculerCandidatsHome(client, siteId, role, opts) {
+    const lignes = await global.NexusConseillerDonnees.chargerProduitsLignes(client, siteId, opts);
     const rowsBrut = lignes.sansAppel;
     if (!rowsBrut.length) console.error('Chargement products (accueil) : aucune ligne exploitable.');
     // Fuseau du site : fraîcheur de la paire mesurée dans le jour de la station.
@@ -151,6 +151,12 @@
       console.error('Statut carburants : fuseau de la station indéterminé.');
       return { statut: null, detail: null, parCarburant: {}, aucunReleve: null, fraicheur: null, indetermine: true };
     }
+    // Lecture large unique des litrages (lot 4) : les fenêtres de semaine, de contrôle et du jour qui suivent en sont servies.
+    // 120 jours en arrière, 7 jours en avant (fin de la semaine courante) ; hors de cette plage, la requête d'origine part.
+    if (global.NexusCarburantDonnees && typeof global.NexusCarburantDonnees.preparerLitragesPartages === 'function') {
+      const dec = function (iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+      global.NexusCarburantDonnees.preparerLitragesPartages(client, siteId, dec(aujourdhui, -120), dec(aujourdhui, 7));
+    }
     const carburants = await global.NexusBriefDonnees.chargerCarburantsBriefAvecFallback(client, siteId, aujourdhui, timezone);
     const { parCarburant, aucunReleve } = carburants.controle;
     const statut = global.NexusCarburantMoteur.statutGlobalControle(aucunReleve ? null : parCarburant);
@@ -171,9 +177,9 @@
   // Nexus Marge+ — voir l'écart de comportement documenté en tête de
   // fichier (champ `contexte`, absent côté Brief) : PAS unifié avec
   // NexusBriefDonnees.chargerMargePlus dans ce lot, volontairement.
-  async function chargerMargePlusHome(client, siteId) {
+  async function chargerMargePlusHome(client, siteId, opts) {
     const [{ data, error }, produitsAppelRes, exclusionsRes, valideesRes] = await Promise.all([
-      global.NexusConseillerDonnees.fetchAllRows(() => client.from('products')
+      (opts && opts.partage) ? global.NexusConseillerDonnees.chargerProduitsPartage(client, siteId).then(function (r) { return global.NexusConseillerDonnees.projeter(r, global.NexusConseillerDonnees.COLS_MARGE); }) : global.NexusConseillerDonnees.fetchAllRows(() => client.from('products')
         .select('categorie, article, ca, marge, periode_debut, periode_fin')
         .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })),
       client.from('produits_appel').select('article').eq('site', siteId),

@@ -81,10 +81,10 @@
 
     ND.chargerVentesPeriode = async function (client, siteId, debut, fin) {
       var requetes = await Promise.all([
-        client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle(),
-        client.from('audits_caisse')
+        (window.NexusStationConfig ? window.NexusStationConfig.colonnes(client, siteId, ['horaires', 'fuseau_horaire']) : client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle()),
+        ND.litragesAudits(client, siteId, debut, fin, 'lte', () => client.from('audits_caisse')
           .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-          .eq('site', siteId).gte('date', debut).lte('date', fin),
+          .eq('site', siteId).gte('date', debut).lte('date', fin)),
       ]);
       var qCfg = requetes[0], qData = requetes[1];
       if (qData.error) {
@@ -108,9 +108,9 @@
       if (debut <= today && today <= fin) {
         lignesAujourdhui = lignes.filter(function (l) { return l.date === today; });
       } else {
-        var qToday = await client.from('audits_caisse')
+        var qToday = await ND.litragesAudits(client, siteId, today, today, 'lte', () => client.from('audits_caisse')
           .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
-          .eq('site', siteId).eq('date', today);
+          .eq('site', siteId).eq('date', today));
         lignesAujourdhui = qToday.error ? [] : (qToday.data || []);
       }
       var cutoffQuarts = quartsAttendus.filter(function (q) {

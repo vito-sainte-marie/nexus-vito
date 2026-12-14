@@ -1780,13 +1780,14 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="nexus-build.js"></script>
-<script defer src="nexus-station.js?v=20260904-0104"></script>
+<script defer src="nexus-station-config-lecture.js?v=20261213s1"></script>
+<script defer src="nexus-station.js?v=20261213s1"></script>
 <script defer src="nexus-date-donnees.js?v=20261213p2"></script>
 <script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script defer src="nexus-auth.js?v=20261213m1"></script>
+<script defer src="nexus-auth.js?v=20261213s1"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213h3"></script>
+<script defer src="nexus-desktop.js?v=20261213s1"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1813,7 +1814,7 @@
 <script defer src="nexus-inventaire-moteur.js?v=20261127-1000"></script>
 <script defer src="nexus-inventaire-mission-rules-donnees.js?v=20261124-1200"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
-<script defer src="nexus-carburant-donnees.js?v=20261127-1700"></script>
+<script defer src="nexus-carburant-donnees.js?v=20261213s1"></script>
 <script defer src="nexus-releves-piste.js?v=20261013-2212"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
 <script defer src="nexus-etats-conseiller.js"></script>
@@ -1823,7 +1824,7 @@
      classification que NEXUS Verify (Article 11) — jamais un second calcul
      de validation. Aucune autre fonction de ce fichier n'est appelée ici. -->
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
-<script defer src="nexus-conseiller-donnees.js?v=20261213f1"></script>
+<script defer src="nexus-conseiller-donnees.js?v=20261213s1"></script>
 <!-- nexus-brief-donnees.js (23/08/2026, v2.224, correctif "règle anti-
      divergence") : nécessaire pour que chargerStatutCarburantsHome
      (nexus-app-donnees.js) délègue à chargerCarburantsBriefAvecFallback,
@@ -1835,7 +1836,7 @@
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-missions-dues.js?v=20261213m1"></script>
 <script defer src="nexus-brief-donnees.js?v=20261213m1"></script>
-<script defer src="nexus-app-donnees.js?v=20261213f1"></script>
+<script defer src="nexus-app-donnees.js?v=20261213s1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
@@ -2308,12 +2309,12 @@
       repriseInventaire,
       repriseTournees,
     ] = await Promise.all([
-      NexusAppDonnees.calculerCandidatsHome(nexusClient, SITE_HOME, employee.role),
+      NexusAppDonnees.calculerCandidatsHome(nexusClient, SITE_HOME, employee.role, { partage: true }),
       NexusAppDonnees.chargerValideesHome(nexusClient, SITE_HOME),
       NexusAppDonnees.chargerDomainesRadarHome(nexusClient, SITE_HOME),
       NexusConseillerDonnees.chargerControlesVerifyRestants(nexusClient, SITE_HOME, FUSEAU_STATION),
-      NexusAppDonnees.chargerMargePlusHome(nexusClient, SITE_HOME),
-      NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME),
+      NexusAppDonnees.chargerMargePlusHome(nexusClient, SITE_HOME, { partage: true }),
+      NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true }),
       NexusConseillerDonnees.chargerMessagesAdvisor(nexusClient, SITE_HOME),
       chargerFavorisHome(employee.id),
       NexusAppDonnees.chargerStatutCarburantsHome(nexusClient, SITE_HOME, FUSEAU_STATION),
@@ -2410,7 +2411,7 @@
   // consommé par initRechercheNexus() pour désactiver Pointage dans les
   // résultats de recherche quand un manager le trouve.
   async function chargerPointageRequisManager(siteId) {
-    const { data, error } = await nexusClient.from('station_config').select('manager_pointage_requis').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['manager_pointage_requis']);
     return !error && !!(data && data.manager_pointage_requis);
   }
 
@@ -2425,7 +2426,7 @@
   // jamais bloquer un employé en attente d'un pointage d'arrivée) vit dans
   // nexus-auth.js::nexusPointageArriveeManquant, cohérent avec ce chargeur.
   async function chargerPointageActif(siteId) {
-    const { data, error } = await nexusClient.from('station_config').select('pointage_actif').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['pointage_actif']);
     if (error) { console.error('Chargement pointage_actif:', error); return true; }
     return !(data && data.pointage_actif === false);
   }
@@ -2436,7 +2437,7 @@
   // réseau : préserve le comportement déjà livré (mini-carte employé
   // visible par défaut) plutôt que de tout masquer silencieusement.
   async function chargerReceptionCarburantRole(siteId) {
-    const { data, error } = await nexusClient.from('station_config').select('reception_carburant_role').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['reception_carburant_role']);
     if (error) { console.error('Chargement reception_carburant_role:', error); return 'employe'; }
     return (data && data.reception_carburant_role) || 'employe';
   }
@@ -2444,7 +2445,7 @@
   // Pilote de l'inventaire caisse : lecture seule de station_config.parametres_inventaire, jamais faite hors caissière en service.
   // Lecture en erreur = pas pilote (refus par défaut). Mécanisme de déploiement, pas une frontière d'autorisation.
   async function chargerPiloteCaisse(siteId, employeeId) {
-    const { data, error } = await nexusClient.from('station_config').select('parametres_inventaire').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['parametres_inventaire']);
     if (error) { console.error('Chargement pilotes caisse (accueil):', error); return false; }
     return NexusPilotesInventaire.estPiloteCaisse(data && data.parametres_inventaire, employeeId);
   }
@@ -2452,7 +2453,7 @@
   // Horaires de la station (station_config.horaires) : seule source de la fin de quart pour la fermeture de la piste.
   // Lecture en erreur ou absente = null : aucune fermeture proposée, jamais d'heure inventée.
   async function chargerHorairesStation(siteId) {
-    const { data, error } = await nexusClient.from('station_config').select('horaires').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['horaires']);
     if (error) { console.error('Chargement horaires:', error); return null; }
     return (data && data.horaires) || null;
   }
@@ -2462,7 +2463,7 @@
   // NEXUS-Inventaire-v1.html::chargerJaugeageCarburantActif(), pas un
   // second calcul (Article 11).
   async function chargerJaugeageCarburantActifSite(siteId) {
-    const { data, error } = await nexusClient.from('station_config').select('jaugeage_carburant_actif').eq('site', siteId).maybeSingle();
+    const { data, error } = await nexusLireConfigStation(siteId, ['jaugeage_carburant_actif']);
     if (error) { console.error('Chargement jaugeage_carburant_actif:', error); return false; }
     return !!(data && data.jaugeage_carburant_actif);
   }
@@ -4191,7 +4192,7 @@
       }
 
       async function chargerPrixCarburantsRappel() {
-        const { data, error } = await nexusClient.from('station_config').select('prix_carburants').eq('site', siteId).maybeSingle();
+        const { data, error } = await nexusLireConfigStation(siteId, ['prix_carburants']);
         if (error) { console.error('Chargement prix_carburants:', error); return null; }
         return (data && data.prix_carburants) || null;
       }
@@ -4245,6 +4246,7 @@
               + (error.hint ? '\n' + error.hint : ''));
             return;
           }
+          if (window.NexusStationConfig) NexusStationConfig.invalider(siteId);   // la lecture partagée de la page ne doit pas resservir les anciens prix
           document.getElementById('rappelPrixSaved').style.display = 'block';
           localStorage.removeItem(cleRappel);
           setTimeout(() => { conteneur.innerHTML = ''; }, 1800);

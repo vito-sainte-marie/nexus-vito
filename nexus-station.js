@@ -267,7 +267,7 @@
   // pas dans les écrans.
   async function fenetreReleveDeLaStation(siteId, client, timezone, minutesBascule) {
     try {
-      const { data } = await (client || nexusClient).from('station_config').select('horaires').eq('site', siteId).maybeSingle();
+      const { data } = await (global.NexusStationConfig ? global.NexusStationConfig.colonne(client || nexusClient, siteId, 'horaires') : (client || nexusClient).from('station_config').select('horaires').eq('site', siteId).maybeSingle());
       return fenetreReleve({
         minutesBascule,
         finQuart1Minutes: finDuQuartMinutes(data && data.horaires, 'quart1', timezone),

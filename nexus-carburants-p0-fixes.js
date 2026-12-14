@@ -143,7 +143,7 @@
   async function chargerHistoriqueVentesQualifie(client, siteId, dateFinExclusiveISO, joursHistorique) {
     var debutISO = dateMoinsJoursISO(dateFinExclusiveISO, joursHistorique || 180);
     var resultats = await Promise.all([
-      client.from('station_config').select('horaires').eq('site', siteId).maybeSingle(),
+      (window.NexusStationConfig ? window.NexusStationConfig.colonnes(client, siteId, ['horaires']) : client.from('station_config').select('horaires').eq('site', siteId).maybeSingle()),
       client.from('audits_caisse')
         .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')
         .eq('site', siteId).gte('date', debutISO).lt('date', dateFinExclusiveISO),
