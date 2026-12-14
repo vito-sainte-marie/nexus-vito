@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-4.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-5.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 4
+seq: 5
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -13,33 +13,29 @@ wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409
 preuves:
   - id: refs-protegees
     classe: VERIFIED
-    valeur: main=659af077 production=55cbe891
+    valeur: main=659af077 production=54e2004a
   - id: merge-base-production
     classe: VERIFIED
     valeur: 501c0c744c3327dd5693a2bddc45d064045ca474
   - id: diff-applicatif-production
     classe: VERIFIED
-    valeur: 370-fichiers
-  - id: arbitre-needs-evidence
+    valeur: 371-fichiers
+  - id: lot-1-fusionne
     classe: VERIFIED
-    valeur: 409#issuecomment-7704859743
+    valeur: 409#issuecomment-7708131443
 ---
-# COCKPIT-REFONTE-20261214 : déclaration de la branche de travail du lot (réponse au NEEDS_EVIDENCE de forme sur la request-2)
+# COCKPIT-REFONTE-20261214 : lot 2, fiche (documentation, sans code)
 
-Déposée le 14/12/2026 par CC, en réponse à l'arbitre ([409#issuecomment-7704859743](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704859743), `NEEDS_EVIDENCE`, motif de forme seulement) et à Guardian ([7704948062](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704948062)). Append-only : la request-2 et la request-3 ne sont pas modifiées. Le fond n'est pas en cause ; le travail de l'incrément 1a se poursuit.
+Déposée le 14/12/2026 par CC sur demande de Guardian ([409#issuecomment-7708131443](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708131443)). Le lot 1 est livré : 1a #579 (`af0e9218`), 1b #580 (`52ea10fd`), 1b-bis #582 (`5efd198b`), 1c #581 (`54e2004a`), toutes fusionnées par Guardian sur le GO permanent du gérant ; les déploiements restent approuvés par le gérant.
 
-## Branche de travail du lot
-Le champ `branch:` de l'enveloppe désigne le rail (`handoff-continuite-20260920`). La branche de travail de l'incrément en cours est déclarée par le marqueur ci-dessous :
+## Objet
+Fiche de conception du lot 2 (règle de classement du Conseiller, dédoublonnage et performance, branchement de `R-STOCK-REEL-RUPTURE`, trois alertes Dates courtes dans Cockpit seulement). Documentation seule : PR #583, `docs/conception/cockpit/fiche-lot-2.md`. Aucun code avant la relecture de Guardian. Aucune migration sans GO.
 
-BRANCHE_DU_LOT: claude/cockpit-1a-charte
+## Branches
+BRANCHE_DU_LOT: claude/cockpit-lot-2-fiche
 
-## Branches des incréments du lot 1 (une PR par incrément, base `production`)
-- 1a, charte et thème : `claude/cockpit-1a-charte`
-- 1b, groupes : `claude/cockpit-1b-groupes`
-- 1c, Reveal : `claude/cockpit-1c-reveal`
-
-Déjà livrés au titre du lot : #572 (`claude/cockpit-entete-photos`, en-tête) et #575 (`claude/cockpit-lot-0-bis`, lot 0 bis), fusionnées. Fiche : #576 (`claude/cockpit-lot-1-fiche`), fusionnée. La partie page de Dates courtes vit sur `claude/dates-courtes-liste-courte` et se fusionne sous ce lot.
+Incréments proposés par la fiche (une PR chacun, base `production`) : `claude/cockpit-2a-classement`, `claude/cockpit-2b-lectures`, `claude/cockpit-2c-rupture-stock`, `claude/cockpit-2d-dates-courtes`, et, facultatif après GO de migration, `claude/cockpit-2e-dates-courtes-rpc`. Chaque incrément fera l'objet de sa propre demande avec son marqueur.
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue des PR 1a, 1b, 1c).
+- OWNER_NEXT : Guardian (relecture de la fiche, puis revue des PR).
 - STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant.
