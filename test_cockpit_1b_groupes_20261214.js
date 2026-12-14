@@ -154,7 +154,19 @@ function verifier(CK) {
       v('« ☰ Menu » : le clic sur a.menu-btn ouvre le menu de la barre', clics === 1 && bloque === 1); monde.barre = null; }
     // 7. valeurs identiques : le contenu d'une carte est celui d'avant
     const carte = X.api.carteAction(PLANS[7], 7);
-    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /Échéance : Aujourd'hui · Source : Produits/.test(carte));
+    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /Échéance : cette semaine · Source : ventes</.test(carte) && /CETTE SEMAINE · Traiter/.test(carte) && !/Aujourd'hui/.test(carte));
+    // 4a-bis : la période des ventes réellement lues par la carte, jamais celle de la cadence
+    const R2P = P('R2P', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300, periode_reference_debut: '2026-11-10', periode_reference_fin: '2026-11-30' });
+    v('carte R2 : « Échéance : cette semaine · Source : ventes du 10/11 au 30/11 » et « CETTE SEMAINE · Traiter »', (() => { const c = X.api.carteAction(R2P, 3); return /Échéance : cette semaine · Source : ventes du 10\/11 au 30\/11/.test(c) && /CETTE SEMAINE · Traiter/.test(c); })());
+    v('carte d\'un autre moteur : échéance et source inchangées', /Échéance : Aujourd'hui · Source : Caisse/.test(X.api.carteAction(PLANS[1], 1)));
+    // 4a-bis, A6 : forme RÉELLE de import_cadence_etat (migration 20261129160000), les ventes en retard, la période attendue de la cadence différente de celle des cartes
+    const REEL = (ventes, stock, global) => ({ evaluable: true, jour: 1, heure: '08:00', fuseau: 'Indian/Reunion', exports: 'ventes_stock', echeance: '2026-12-02', premiere_echeance_manquee: '2026-12-02', retard_jours: 13, etat: global, ventes: { etat: ventes, suivi: true, dernier_import: '2026-12-01', periode_debut: '2026-12-02', periode_fin: '2026-12-13' }, stock: { etat: stock, suivi: true, dernier_import: '2026-12-10' } });
+    const bandeau = (imp, plans) => { const A = charger(CK, { PLANS_ACTION: plans || [R2P] }); A.api.setImport(imp); A.api.renderGroupes(); return A.w.el('listeDevelopper').innerHTML; };
+    v('A6 (forme réelle de Guardian, mêmes champs) : ventes en retard, le bandeau dit les ventes lues par les cartes (10/11 au 30/11), pas la période attendue de la cadence', /Recommandations issues des ventes du 10\/11 au 30\/11, à vérifier sur la situation actuelle\./.test(bandeau(REEL('en_retard', 'a_jour', 'en_retard'))) && !/02\/12/.test(bandeau(REEL('en_retard', 'a_jour', 'en_retard'))));
+    v('A6 : seul le stock en retard (état global en retard, ventes à jour) : aucun bandeau', !/Recommandations issues/.test(bandeau(REEL('a_jour', 'en_retard', 'en_retard'))));
+    v('A6 : tout à jour, ou import jamais lu : aucun bandeau', !/Recommandations issues/.test(bandeau(REEL('a_jour', 'a_jour', 'a_jour'))) && !/Recommandations issues/.test(bandeau(null)));
+    v('A6 : ventes jamais importées : le bandeau est écrit ; sans bloc `ventes` (aucune forme tolérée) : aucun bandeau', /Recommandations issues des ventes du 10\/11 au 30\/11/.test(bandeau(REEL('jamais', 'a_jour', 'jamais'))) && !/Recommandations issues/.test(bandeau({ etat: 'en_retard', retard_jours: 3 })));
+    v('A6 : sans période lisible, le bandeau le dit sans inventer de dates', /ventes dont la période est inconnue/.test(bandeau(REEL('en_retard', 'a_jour', 'en_retard'), [P('R2Q', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300 })])));
     v('carte caisse : case « Justifié »', /Justifié — ne plus me signaler cet écart/.test(X.api.carteAction(PLANS[1], 1)));
     v('carte rappel : « Marquer comme fait »', /✓ Marquer comme fait/.test(X.api.carteAction(PLANS[4], 4)));
     v('ligne de signal : source et dernière détection', /Source : Marge/.test(X.api.ligneSignal(SIGNAUX[0]).html) && /dernière détection le 1\d\/12/.test(X.api.ligneSignal(SIGNAUX[0]).html));
@@ -294,6 +306,11 @@ const MUT = [
   ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir"></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
   ['une urgence apparaît aussi dans son groupe (doublon)', rep(".filter(({ p }) => !planUrgent(p))", "")],
   ['la date inconnue est ignorée', rep("if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);", "")],
+  ['A6 : le bandeau lit la période de la cadence au lieu de celle des cartes', rep("const periodes = (plans || []).map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);", "const periodes = [{ periode_reference_debut: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_debut, periode_reference_fin: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_fin }].filter(p => p.periode_reference_debut);")],
+  ['A6 : l\'état global remplace celui des ventes', rep("return !!v && ['en_retard', 'jamais'].includes(v.etat);", "return String(IMPORT_CADENCE.etat) === 'en_retard';")],
+  ['A6 : le bandeau disparaît', rep("if (g === 'developper') corps = noteVentesAnciennes(r.groupes.developper.plans) + corps;", "")],
+  ['la carte R2 redit « Aujourd\'hui »', rep("return { urgence: 'Cette semaine', meta: 'cette semaine',", "return { urgence: p.urgence, meta: 'aujourd\'hui',")],
+  ['la source de la carte oublie la période', rep("source: p.periode_reference_debut && p.periode_reference_fin ?", "source: false ?")],
   ['l\'import en retard n\'est plus dit', rep("if (etatImport === 'en_retard' &&", "if (false &&")],
   ['les services ouverts ne sont plus comptés', rep("((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0)", '0')],
   ['la source non lue n\'est plus nommée sur la tuile', rep("a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k))", "a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => false)")],

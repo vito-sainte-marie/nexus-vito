@@ -1053,15 +1053,23 @@
       };
       return r;
     }
+    // Lot 4a-bis : une recommandation commerciale tirée de ventes de plusieurs jours n'a pas d'échéance « Aujourd'hui » : « Cette semaine », et la source nomme la période des ventes que la carte a lue.
+    // Cockpit seulement : le moteur (et donc Brief et Pulse) garde son libellé.
+    function echeanceEtSource(p) {
+      if (p.moteur !== 'produits') return { urgence: p.urgence, meta: p.urgence || 'non précisée', source: MOTEUR_LABEL[p.moteur] || 'Signal' };
+      const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
+      return { urgence: 'Cette semaine', meta: 'cette semaine', source: p.periode_reference_debut && p.periode_reference_fin ? `ventes du ${jm(p.periode_reference_debut)} au ${jm(p.periode_reference_fin)}` : 'ventes' };
+    }
     function carteAction(p, i, compacte) {
+      const ech = echeanceEtSource(p);
       const nomAction = p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`;
       return `
         <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}${compacte ? ' plan-card--urgence' : ''}" id="plan-${i}">
           <div class="plan-head" onclick="document.getElementById('plan-${i}').classList.toggle('open')">
-            ${p.urgence && p.nature ? `<span class="plan-etat">${p.urgence.toUpperCase()} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
+            ${ech.urgence && p.nature ? `<span class="plan-etat">${ech.urgence.toUpperCase()} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
             <span class="plan-action-teaser">${compacte ? '<span class="urg-pastille" aria-hidden="true"></span>' : ''}${p.decision}${compacte
               ? `${p.impactAttendu ? `<span class="plan-impact-court">Impact attendu : ${p.impactAttendu}</span>` : ''}<span class="plan-action-court">Action : ${p.moteur === 'rappel' ? 'marquer comme fait' : nomAction}</span>`
-              : `<span class="plan-meta">Échéance : ${p.urgence || 'non précisée'} · Source : ${MOTEUR_LABEL[p.moteur] || 'Signal'}</span>`}</span>
+              : `<span class="plan-meta">Échéance : ${ech.meta} · Source : ${ech.source}</span>`}</span>
             <span class="plan-chevron">›</span>
           </div>
           <div class="plan-body">
@@ -1091,12 +1099,21 @@
     }
     // Lot 3b : « Traité aujourd'hui (N) » en fin de Suivre, hors compte, replié : les éléments résolus dont la résolution tombe dans le jour de la station (signaux et rappels ; les écarts de caisse ne sont pas lus par la vue `v_caisse_ecart_a_traiter`).
     // Lot 4a (A6) : si l'import des ventes est en retard, Développer le dit, avec la période réellement lue (ancienneté de la donnée : fin de période), distincte du retard d'import (cadence). Aucun seuil nouveau.
+    // Forme réelle de import_cadence_etat (migration 20261129160000) : { evaluable, etat (global : en_retard si les ventes OU le stock le sont), retard_jours, ventes: { suivi, etat, dernier_import, periode_debut, periode_fin }, stock: {...} }.
+    // Ici seule l'étape des VENTES compte : `ventes.etat`, « en_retard » ou « jamais » (Guardian 7717074824 : une seule forme, aucun repli sur l'état global). `periode_debut/fin` de la cadence désignent la période ATTENDUE :
+    // elles ne sont jamais lues ici ; les dates affichées sont celles des ventes que les cartes ont réellement lues.
+    function ventesEnRetard() {
+      if (!IMPORT_CADENCE) return false;
+      const v = IMPORT_CADENCE.ventes;
+      return !!v && ['en_retard', 'jamais'].includes(v.etat);
+    }
     function noteVentesAnciennes(plans) {
-      if (!IMPORT_CADENCE || String(IMPORT_CADENCE.etat) !== 'en_retard') return '';
-      const avecPeriode = (plans || []).map(x => x.p).find(p => p.periode_reference_debut && p.periode_reference_fin);
+      if (!ventesEnRetard()) return '';
+      const periodes = (plans || []).map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);
       const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
-      const texte = avecPeriode
-        ? `Recommandations issues des ventes du ${jm(avecPeriode.periode_reference_debut)} au ${jm(avecPeriode.periode_reference_fin)}, à vérifier sur la situation actuelle.`
+      const debut = periodes.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0], fin = periodes.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop();
+      const texte = debut
+        ? `Recommandations issues des ventes du ${jm(debut)} au ${jm(fin)}, à vérifier sur la situation actuelle.`
         : 'Recommandations issues de ventes dont la période est inconnue, à vérifier sur la situation actuelle.';
       return `<div class="dev-ventes-anciennes" role="note">${texte}</div>`;
     }
@@ -1410,7 +1427,7 @@
         const { data, error } = await nexusClient.rpc('import_cadence_etat');
         if (error || !data || data.evaluable === false) return;
         IMPORT_CADENCE = data;
-        renderBriefMini();
+        renderPlansAction(); // la réponse arrive après le premier rendu : Développer (bandeau des ventes anciennes) et la synthèse en dépendent
       } catch (e) { console.error('import_cadence_etat:', e); }
     }
     document.addEventListener('nexus:stock-date', (e) => { DATE_STOCK = (e.detail && e.detail.date) ? String(e.detail.date).slice(0, 10) : null; renderBriefMini(); });
