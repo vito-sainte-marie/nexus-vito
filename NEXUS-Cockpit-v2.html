@@ -405,6 +405,19 @@
   .voir-autres, .rappel-ouvrir{display:block; width:100%; margin:4px 0 10px; padding:11px; min-height:44px; background:transparent; border:1px solid var(--hairline); border-radius:10px; color:var(--cyan); font-family:var(--mono); font-size:11.5px; cursor:pointer;}
   .plan-meta{display:block; margin-top:3px; font-family:var(--mono); font-size:10px; font-weight:400; color:var(--text-dim);}
   .plan-head .plan-action-teaser{min-width:0;}
+  /* 1b-bis (recette de Guardian 7706969848) : à 375 px et en vue mobile sur écran large, le badge (« AUJOURD'HUI · Contrôler ») prend sa propre ligne au-dessus du texte,
+     et le texte prend toute la largeur. Sur le bureau (nexus-desktop), la carte garde sa ligne unique. */
+  .plan-head{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"badge badge" "texte chevron"; gap:8px 12px; align-items:start;}
+  .plan-head > :first-child{grid-area:badge; justify-self:start;}
+  .plan-head > .plan-action-teaser{grid-area:texte;}
+  .plan-head > .plan-chevron{grid-area:chevron; align-self:start;}
+  body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}
+  /* Urgences compactes : titre, impact, action ; justification et preuve dépliables. */
+  .plan-impact-court, .plan-action-court, .risque-impact{display:block; margin-top:3px; font-size:12px; font-weight:400; line-height:1.4; color:var(--text-mid);}
+  .urgences .plan-card{margin-bottom:8px;}
+  .ur-detail{display:inline-block; margin:6px 0 0; padding:6px 0; min-height:44px; background:transparent; border:0; color:var(--cyan); font-family:var(--mono); font-size:11px; cursor:pointer;}
+  .ur-detail:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .ur-detail-corps[hidden]{display:none;}
   .lien-assignations{display:block; margin:6px 0 10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan); text-decoration:none;}
   /* Recette de 1a à 375 px (Guardian 7705750262) : le libellé et la période se touchaient (« PÉRIODEDU »). Un écart entre les deux ; sous 480 px, la période passe sous le libellé. */
   #nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}
@@ -869,8 +882,23 @@
     const GROUPE_PAR_MOTEUR = { caisse: 'agir', stock: 'organiser', rappel: 'organiser', produits: 'developper' };
     const groupePlan = p => estRuptureStock(p) ? 'agir' : (GROUPE_PAR_MOTEUR[p.moteur] || 'suivre');
     const confianceAB = s => /^[AB]$/i.test(String(s.niveau_confiance || ''));
-    const signalUrgent = s => confianceAB(s) && (s.niveau === 'anomalie' || s.niveau === 'risque_avere');
-    const groupeSignal = s => confianceAB(s) ? 'agir' : 'suivre';
+    // 1b-bis (Guardian 7706969848, matrice de fraîcheur du dossier 0 bis) : un signal n'est une urgence qualifiée que si sa dernière détection a moins de 30 jours
+    // (J-29 oui, J-30 et au-delà non). Une anomalie ou un risque avéré plus ancien, ou sans date de détection, descend dans Suivre ; les autres conditions sont inchangées.
+    const FRAICHEUR_JOURS = 30;
+    function ageJours(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const n = new Date();
+      return Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
+    }
+    const signalFrais = s => { const a = ageJours(s.derniere_detection_le); return a !== null && a < FRAICHEUR_JOURS; };
+    const signalGraveAB = s => confianceAB(s) && (s.niveau === 'anomalie' || s.niveau === 'risque_avere');
+    const signalUrgent = s => signalGraveAB(s) && signalFrais(s);
+    const groupeSignal = s => (confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre';
+    const MAX_URGENCES = 3;
+    const impactSignal = s => Number(s.impact_mesure_eur) || Number(s.impact_potentiel_eur) || 0;
+    const impactPlan = p => Number(p.impact_eur) || 0;
+    const euros = v => Math.round(v).toLocaleString('fr-FR') + '\u00a0€';
     let GROUPE_OUVERT = null;
     let GROUPE_CHOISI = false;
     let BOUCLAGE_N = 0;
@@ -894,6 +922,9 @@
         r.groupes[groupeSignal(s)].signaux.push(s);
         if (signalUrgent(s)) r.urgences.signaux.push(s);
       });
+      // Ordre d'affichage des urgences : les plans du jour d'abord (lecture du jour, par impact), puis les signaux par dernière détection puis impact.
+      r.urgences.plans.sort((a, b) => impactPlan(b.p) - impactPlan(a.p) || a.i - b.i);
+      r.urgences.signaux.sort((a, b) => String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10)) || impactSignal(b) - impactSignal(a));
       r.comptes = {
         agir: r.groupes.agir.plans.length + r.groupes.agir.signaux.length,
         organiser: r.groupes.organiser.plans.length + ((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0),
@@ -902,12 +933,15 @@
       };
       return r;
     }
-    function carteAction(p, i) {
+    function carteAction(p, i, compacte) {
+      const nomAction = p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`;
       return `
-        <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}" id="plan-${i}">
+        <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}${compacte ? ' plan-card--urgence' : ''}" id="plan-${i}">
           <div class="plan-head" onclick="document.getElementById('plan-${i}').classList.toggle('open')">
             ${p.urgence && p.nature ? `<span class="plan-etat">${p.urgence.toUpperCase()} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
-            <span class="plan-action-teaser">${p.decision}<span class="plan-meta">Échéance : ${p.urgence || 'non précisée'} · Source : ${MOTEUR_LABEL[p.moteur] || 'Signal'}</span></span>
+            <span class="plan-action-teaser">${p.decision}${compacte
+              ? `${p.impactAttendu ? `<span class="plan-impact-court">Impact attendu : ${p.impactAttendu}</span>` : ''}<span class="plan-action-court">Action : ${p.moteur === 'rappel' ? 'marquer comme fait' : nomAction}</span>`
+              : `<span class="plan-meta">Échéance : ${p.urgence || 'non précisée'} · Source : ${MOTEUR_LABEL[p.moteur] || 'Signal'}</span>`}</span>
             <span class="plan-chevron">›</span>
           </div>
           <div class="plan-body">
@@ -931,7 +965,7 @@
         </div>`;
     }
     // Signal de risque qualifié : même rendu qu'avant (Brief, Cockpit), avec la source dans la ligne de méta.
-    function ligneSignal(s) {
+    function ligneSignal(s, compacte) {
       // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ternaire binaire marge/caisse remplacé par le mapping partagé
       // NexusRisques.domaineLabelSignal/sujetSignal — même correctif que Brief/Rapport (Article 11, une seule source).
       const domaine = NexusRisques.domaineLabelSignal(s);
@@ -945,6 +979,19 @@
       const motif = reste.join(' ');
       const depuis = s.premiere_detection_le ? new Date(s.premiere_detection_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
       const derniere = s.derniere_detection_le ? new Date(s.derniere_detection_le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : null;
+      if (compacte) {
+        const imp = impactSignal(s);
+        return { entete, html: `<div class="risque-item risque-item--urgence">
+            <span class="risque-dot niveau-${s.niveau}"></span>
+            <span class="risque-text">
+              <span class="risque-niveau">${entete}</span>
+              ${imp ? `<span class="risque-impact">Impact : ${euros(imp)}</span>` : ''}
+              ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
+              <button type="button" class="ur-detail" aria-expanded="false">Justification et preuve</button>
+              <span class="ur-detail-corps" hidden>${motif}<span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''} · Source : ${domaine}</span></span>
+            </span>
+          </div>` };
+      }
       return { entete, html: `<div class="risque-item">
             <span class="risque-dot niveau-${s.niveau}"></span>
             <span class="risque-text">
@@ -968,9 +1015,11 @@
       if (urgEl) {
         const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
         urgEl.hidden = nUrg === 0;
+        const cartes = r.urgences.plans.map(({ p, i }) => carteAction(p, i, true)).concat(r.urgences.signaux.map(s => ligneSignal(s, true).html));
+        const autres = cartes.slice(MAX_URGENCES);
         urgEl.innerHTML = nUrg === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées <span class="urgences-nb">${nUrg}</span></div>`
-          + r.urgences.plans.map(({ p, i }) => carteAction(p, i)).join('')
-          + r.urgences.signaux.map(s => ligneSignal(s).html).join('');
+          + cartes.slice(0, MAX_URGENCES).join('')
+          + (autres.length ? `<div class="groupe-reste" hidden>${autres.join('')}</div><button type="button" class="voir-autres" aria-expanded="false" data-n="${autres.length}" data-libelle="${autres.length === 1 ? 'Voir 1 autre urgence' : `Voir les ${autres.length} autres urgences`}">${autres.length === 1 ? 'Voir 1 autre urgence' : `Voir les ${autres.length} autres urgences`}</button>` : '');
       }
       const lignes = {
         agir: r.groupes.agir.plans.filter(({ p }) => !planUrgent(p)).map(({ p, i }) => carteAction(p, i))
@@ -1090,6 +1139,12 @@
       if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }
       const tuile = e.target.closest && e.target.closest('.groupe-tuile');
       if (tuile) { ouvrirGroupe(tuile.dataset.groupe, true); return; }
+      const detail = e.target.closest && e.target.closest('.ur-detail');
+      if (detail) {
+        const corps = detail.nextElementSibling;
+        if (corps) { const ouvre = corps.hidden; corps.hidden = !ouvre; detail.setAttribute('aria-expanded', ouvre ? 'true' : 'false'); }
+        return;
+      }
       const plus = e.target.closest && e.target.closest('.voir-autres');
       if (plus) {
         const reste = plus.previousElementSibling;
@@ -1097,7 +1152,7 @@
         const ouvre = reste.hidden;
         reste.hidden = !ouvre;
         plus.setAttribute('aria-expanded', ouvre ? 'true' : 'false');
-        plus.textContent = ouvre ? 'Voir moins' : `Voir les ${plus.dataset.n} autres`;
+        plus.textContent = ouvre ? 'Voir moins' : (plus.dataset.libelle || `Voir les ${plus.dataset.n} autres`);
       }
     });
     // État initial avant chargement des données : le HTML porte déjà les squelettes à la forme finale (lot 1c). Rien n'est écrit ici, pour ne jamais afficher

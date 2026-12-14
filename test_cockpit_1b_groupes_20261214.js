@@ -54,7 +54,9 @@ const PLANS = [
   P('R3', 'produits', 'R3-HAUSSE', '📈 OPPORTUNITÉ'),
   P('R2', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER'),
 ];
-const S = (id, niveau, conf) => ({ id, niveau, niveau_confiance: conf, sujet: id, domaine: 'Marge', derniere_detection_le: '2026-12-1' + (id.length % 5) + 'T08:00:00Z' });
+// Dates relatives à l'horloge (jamais figées) : age = nombre de jours avant aujourd'hui, midi UTC pour ne pas changer de jour selon le fuseau.
+const jourIlYA = (age) => { const n = new Date(); const d = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - age, 12)); return d.toISOString(); };
+const S = (id, niveau, conf, age = 2, impact = 0) => ({ id, niveau, niveau_confiance: conf, sujet: id, domaine: 'Marge', derniere_detection_le: age === null ? null : jourIlYA(age), impact_mesure_eur: impact });
 const SIGNAUX = [S('SA-ANO-A', 'anomalie', 'A'), S('SB-AVERE-B', 'risque_avere', 'B'), S('SC-FAIBLE-A', 'signal_faible', 'A'), S('SD-EXPO-C', 'exposition', 'C'), S('SE-ANO-D', 'anomalie', 'D'), S('SF-AVERE-C', 'risque_avere', 'C')];
 const occ = (txt, re) => (txt.match(re) || []).length;
 const tout = (w) => Object.keys(w.noeuds).map((k) => w.noeuds[k].innerHTML).join('\n');
@@ -178,6 +180,53 @@ function verifier(CK) {
   v('période de ventes : sous 480 px, la période passe sous le libellé', /@media \(max-width:480px\)\{ #nouvellesTitle\{flex-direction:column; align-items:flex-start;/.test(CK));
   v('la ligne d\'état « N priorités identifiées » n\'existe plus', !/priorités? identifiées?, aucune urgente|priorités? urgentes? sur/.test(CK));
   // Le lot 1c (Reveal) est venu après 1b : il pose lui-même Reveal, squelettes et data-racine (test_cockpit_1c_reveal_20261214.js).
+  // ---- 1b-bis : fraîcheur des urgences, présentation compacte, cartes à 375 px (Guardian 7706969848) ----
+  try {
+    const sujets = (html) => [...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1]);
+    // fraîcheur : J-29 urgence ; J-30, J-31 et sans date : Suivre avec « dernière détection le JJ/MM »
+    const F = [S('F29', 'anomalie', 'A', 29), S('F30', 'anomalie', 'A', 30), S('F31', 'anomalie', 'A', 31), S('FSANS', 'risque_avere', 'B', null), S('F31C', 'anomalie', 'C', 31)];
+    const XF = charger(CK, { RISQUES_QUALIFIES_SITE: F }); XF.api.renderGroupes();
+    const uF = XF.w.el('urgencesSection').innerHTML, sF = XF.w.el('listeSuivre').innerHTML, aF = XF.w.el('listeAgir').innerHTML;
+    v('fraîcheur : signal A à J-29 dans les urgences', /SIG-F29 /.test(uF) && !/SIG-F29 /.test(sF) && !/SIG-F29 /.test(aF));
+    v('fraîcheur : signal A à J-31 hors urgences et dans Suivre', !/SIG-F31 /.test(uF) && /SIG-F31 /.test(sF) && !/SIG-F31 /.test(aF));
+    v('fraîcheur : à J-30 déjà hors urgences (moins de 30 jours)', !/SIG-F30 /.test(uF) && /SIG-F30 /.test(sF));
+    v('fraîcheur : sans date de détection, jamais une urgence', !/SIG-FSANS /.test(uF) && /SIG-FSANS /.test(sF));
+    const j31 = new Date(jourIlYA(31)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+    v('fraîcheur : Suivre dit « dernière détection le JJ/MM »', new RegExp('SIG-F31 [\\s\\S]*?dernière détection le ' + j31.replace('/', '\\/')).test(sF));
+    v('fraîcheur : une seule urgence comptée', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(uF) && XF.api.repartition().urgences.signaux.length === 1);
+    v('fraîcheur : les comptes suivent (Suivre 4, Agir 1 : le signal C reste dans Suivre)', XF.api.repartition().comptes.suivre === 4 && XF.api.repartition().comptes.agir === 1);
+    // synthèse et compte
+    XF.api.renderBriefMini(); const sy = XF.w.el('briefMini').innerHTML;
+    v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', /1 urgence qualifiée\./.test(sy) && !/2 urgences/.test(sy) && /Commencez par : SIG-F29 /.test(sy));
+    const XS = charger(CK, { RISQUES_QUALIFIES_SITE: [S('P31', 'anomalie', 'A', 31)] }); XS.api.renderGroupes(); XS.api.renderBriefMini();
+    v('synthèse : sans urgence fraîche, aucune urgence annoncée ni affichée', !/urgence/.test(XS.w.el('briefMini').innerHTML) && XS.w.el('urgencesSection').hidden === true);
+    // présentation : 4 urgences = 3 cartes + « Voir 1 autre urgence »
+    const Q = [S('Q1', 'anomalie', 'A', 5, 10), S('Q2', 'anomalie', 'A', 1, 10), S('Q3', 'risque_avere', 'B', 3, 10), S('Q4', 'anomalie', 'B', 1, 500)];
+    const XQ = charger(CK, { RISQUES_QUALIFIES_SITE: Q }); XQ.api.renderGroupes();
+    const uQ = XQ.w.el('urgencesSection').innerHTML, iReste = uQ.indexOf('class="groupe-reste"');
+    v('quatre urgences : trois cartes visibles puis le reste replié', (uQ.slice(0, iReste).match(/risque-item--urgence/g) || []).length === 3 && (uQ.slice(iReste).match(/risque-item--urgence/g) || []).length === 1 && /<div class="groupe-reste" hidden>/.test(uQ));
+    v('quatre urgences : bouton « Voir 1 autre urgence » (singulier), compte 4', />Voir 1 autre urgence<\/button>/.test(uQ) && /urgences-nb">4</.test(uQ));
+    v('urgences triées par dernière détection puis impact : Q4 (J-1, 500 €), Q2 (J-1), Q3 (J-3), Q1 (J-5)', sujets(uQ).join(',') === 'Q4,Q2,Q3,Q1');
+    const Q5 = Q.concat([S('Q5', 'anomalie', 'A', 7)]);
+    const X5 = charger(CK, { RISQUES_QUALIFIES_SITE: Q5 }); X5.api.renderGroupes();
+    v('cinq urgences : « Voir les 2 autres urgences »', />Voir les 2 autres urgences<\/button>/.test(X5.w.el('urgencesSection').innerHTML));
+    const X3 = charger(CK, { RISQUES_QUALIFIES_SITE: Q.slice(0, 3) }); X3.api.renderGroupes();
+    v('trois urgences : aucun bouton « Voir »', !/voir-autres/.test(X3.w.el('urgencesSection').innerHTML));
+    v('carte d\'urgence compacte : titre, impact (500 € en euros français), action, détail replié', /risque-niveau">SIG-Q4/.test(uQ) && /Impact : 500 €/.test(uQ) && /risque-action|Justification et preuve/.test(uQ) && /<button type="button" class="ur-detail" aria-expanded="false">Justification et preuve<\/button>\s*<span class="ur-detail-corps" hidden>/.test(uQ));
+    XQ.api.renderBriefMini();
+    v('synthèse : 4 urgences, la première action est la plus récente (Q4)', /4 urgences qualifiées\./.test(XQ.w.el('briefMini').innerHTML) && /Commencez par : SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
+    // un plan urgent : carte compacte avec titre, impact, action ; le plan garde son identifiant et son corps dépliable
+    const XP = charger(CK, { PLANS_ACTION: [P('CAISSE-CRIT', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { auditId: 'a1', impactAttendu: '120 €', libelleAction: 'Contrôler la caisse' })] }); XP.api.renderGroupes();
+    const uP = XP.w.el('urgencesSection').innerHTML;
+    v('plan urgent : carte compacte (titre, impact attendu, action), corps dépliable conservé', /plan-card--urgence/.test(uP) && /Décision CAISSE-CRIT<span class="plan-impact-court">Impact attendu : 120 €<\/span><span class="plan-action-court">Action : Contrôler la caisse<\/span>/.test(uP) && /class="plan-body"/.test(uP) && /id="plan-0"/.test(uP));
+    // cartes à 375 px : le badge sur sa propre ligne, le texte pleine largeur, le bureau inchangé
+    v('cartes d\'action : badge au-dessus du texte, sur sa propre ligne', /\.plan-head\{display:grid; grid-template-columns:minmax\(0,1fr\) auto; grid-template-areas:"badge badge" "texte chevron";/.test(CK) && /\.plan-head > :first-child\{grid-area:badge; justify-self:start;\}/.test(CK));
+    v('cartes d\'action : le texte prend toute la largeur (aucune largeur maximale ni colonne étroite)', /\.plan-head > \.plan-action-teaser\{grid-area:texte;\}/.test(CK) && !/\.plan-head > \.plan-action-teaser\{[^}]*(max-width|width:\d)/.test(CK));
+    v('cartes d\'action : chevron à droite du texte ; sur le bureau, la ligne unique d\'avant', /\.plan-head > \.plan-chevron\{grid-area:chevron;/.test(CK) && /body\.nexus-desktop \.plan-head\{display:flex; align-items:center; gap:12px;\}/.test(CK));
+    v('toutes les cartes des quatre groupes passent par .plan-head (pire produit, baisse, conseiller, stock compris)', (CK.match(/class="plan-head"/g) || []).length === 4 && /class="plan-head"/.test(lire('nexus-cockpit-stock-v3.js')));
+    v('bouton « Voir les autres » : libellé propre à chaque liste', /plus\.dataset\.libelle \|\| `Voir les \$\{plus\.dataset\.n\} autres`/.test(CK) && /<button type="button" class="ur-detail"/.test(CK) && /e\.target\.closest\('\.ur-detail'\)/.test(CK));
+    v('1b-bis : aucune couleur ni durée en dur dans les ajouts', !/#[0-9a-fA-F]{3,6}\b|rgba?\(\s*\d/.test((CK.match(/\/\* 1b-bis[\s\S]*?\.ur-detail-corps\[hidden\]\{display:none;\}/) || [''])[0]) && !/\d+m?s\b/.test((CK.match(/\/\* 1b-bis[\s\S]*?\.ur-detail-corps\[hidden\]\{display:none;\}/) || [''])[0]));
+  } catch (e) { v('1b-bis : épreuves exécutables (' + String(e.message).slice(0, 120) + ')', false); }
   v('lecture seule de l\'import Decenium : la seule RPC de la page est import_cadence_etat', [...CK.matchAll(/\.rpc\('([^']+)'/g)].every((m) => m[1] === 'import_cadence_etat') && /async function lireImportCadence/.test(CK));
   return res;
 }
@@ -199,7 +248,23 @@ const MUT = [
   ['le reste est perdu', rep("const reste = lignes.slice(MAX_VISIBLES);\n      if (!reste.length) return visibles;", "const reste = [];\n      if (!reste.length) return visibles;")],
   ['les rappels passent dans Agir', rep("rappel: 'organiser'", "rappel: 'agir'")],
   ['les cartes Produits passent dans Suivre', rep("produits: 'developper'", "produits: 'suivre'")],
-  ['les signaux A et B passent dans Suivre', rep("const groupeSignal = s => confianceAB(s) ? 'agir' : 'suivre';", "const groupeSignal = s => 'suivre';")],
+  ['les signaux A et B passent dans Suivre', rep("const groupeSignal = s => (confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre';", "const groupeSignal = s => 'suivre';")],
+  ['la fraîcheur est ignorée (un signal ancien reste une urgence)', rep('const signalUrgent = s => signalGraveAB(s) && signalFrais(s);', 'const signalUrgent = s => signalGraveAB(s);')],
+  ['la fraîcheur passe à 31 jours', rep('const FRAICHEUR_JOURS = 30;', 'const FRAICHEUR_JOURS = 32;')],
+  ['la fraîcheur tombe à 28 jours', rep('const FRAICHEUR_JOURS = 30;', 'const FRAICHEUR_JOURS = 28;')],
+  ['un signal sans date reste une urgence', rep('return a !== null && a < FRAICHEUR_JOURS;', 'return a === null || a < FRAICHEUR_JOURS;')],
+  ['un signal périmé reste dans Agir', rep("(confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre'", "confianceAB(s) ? 'agir' : 'suivre'")],
+  ['quatre urgences toutes visibles', rep('const MAX_URGENCES = 3;', 'const MAX_URGENCES = 9;')],
+  ['seulement deux urgences visibles', rep('const MAX_URGENCES = 3;', 'const MAX_URGENCES = 2;')],
+  ['« 1 autre urgence » écrit au pluriel', rep("\">${autres.length === 1 ? 'Voir 1 autre urgence' :", "\">${false ? 'Voir 1 autre urgence' :")],
+  ['urgences non triées par dernière détection', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10)) || ", "")],
+  ['urgences triées à l\'envers', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10))", "String(a.derniere_detection_le).slice(0, 10).localeCompare(String(b.derniere_detection_le).slice(0, 10))")],
+  ['égalité de date non départagée par l\'impact', rep(' || impactSignal(b) - impactSignal(a));', ');')],
+  ['le détail des urgences n\'est plus replié', rep('<span class="ur-detail-corps" hidden>', '<span class="ur-detail-corps">')],
+  ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
+  ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
+  ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}', '')],
+  ['le bouton « Voir les autres » oublie son libellé', rep("(plus.dataset.libelle || `Voir les ${plus.dataset.n} autres`)", '`Voir les ${plus.dataset.n} autres`')],
   ['Agir n\'est plus le groupe par défaut', rep("GROUPES.find(g => comptes[g] > 0) || 'agir'", "[...GROUPES].reverse().find(g => comptes[g] > 0) || 'agir'")],
   ['le formulaire de rappel s\'ouvre tout seul', rep('<div class="rappel-form" id="rappelForm" hidden>', '<div class="rappel-form" id="rappelForm">')],
   ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir"></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
