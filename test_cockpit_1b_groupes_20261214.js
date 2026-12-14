@@ -28,7 +28,7 @@ function charger(CK, ctx = {}) {
   const w = monde();
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
-    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
+    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
     SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
     actionNotee: () => false, classeEtat: () => 'etat-x', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '<span class="badge">b</span>' },
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },

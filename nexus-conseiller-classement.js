@@ -119,6 +119,10 @@
   function ordonnerPlans(plans, aujourdhui) {
     return (plans || []).map(x => ({ x, c: classerPlan(x, aujourdhui) })).sort(comparerPlans).map(e => e.x);
   }
+  // 3a : ordre de la ligne « À venir » : échéance croissante, puis identifiant (stable, indépendant de l'ordre de lecture).
+  function ordonnerAVenir(liste) {
+    return (liste || []).slice().sort((a, b) => String(a.dateEcheance || '9999').localeCompare(String(b.dateEcheance || '9999')) || String(a.rappelId).localeCompare(String(b.rappelId)));
+  }
   function comparerPlan(a, b, aujourdhui) { return comparerPlans({ x: a, c: classerPlan(a, aujourdhui) }, { x: b, c: classerPlan(b, aujourdhui) }); }
   function ordonnerSignaux(signaux, aujourdhui) {
     return (signaux || []).map(x => ({ x, c: classerSignal(x, aujourdhui) })).sort(comparerSignaux).map(e => e.x);
@@ -129,7 +133,7 @@
     return TABLEAU.some(r => r.moteur === moteur && (!r.ruleId || r.ruleId === ruleId));
   }
 
-  const API = { PALIERS, GROUPES, FRAICHEUR_JOURS, RUPTURE_FRAICHEUR_JOURS, ruptureRecente, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
+  const API = { ordonnerAVenir, PALIERS, GROUPES, FRAICHEUR_JOURS, RUPTURE_FRAICHEUR_JOURS, ruptureRecente, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
   global.NexusClassement = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

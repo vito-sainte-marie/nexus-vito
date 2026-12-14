@@ -1048,7 +1048,7 @@
   function joursEntreRappel(de, a) { const x = String(de).match(/^(\d{4})-(\d{2})-(\d{2})/), y = String(a).match(/^(\d{4})-(\d{2})-(\d{2})/); return (x && y) ? Math.round((Date.UTC(+x[1], +x[2] - 1, +x[3]) - Date.UTC(+y[1], +y[2] - 1, +y[3])) / 86400000) : null; }
   const RAPPEL_SEUIL_SEMAINE_JOURS = 7, RAPPEL_SEUIL_ORGANISER_JOURS = 14;
   function urgenceRappel(echeance, aujourdhui) {
-    if (!echeance) return 'Cette semaine';   // sans date : comportement inchangé (hors de la demande de Guardian)
+    if (!echeance) return 'Sans échéance';   // 3a (Guardian 7711862050) : « Cette semaine » affirmait une échéance inventée
     if (!aujourdhui) return 'Le ' + frJourRappel(echeance);
     const j = joursEntreRappel(echeance, aujourdhui);
     if (j === null) return 'Le ' + frJourRappel(echeance);
@@ -1085,8 +1085,10 @@
   // 2-bis (Guardian 7710958708) : des rappels de MÊME texte (même site : la lecture est déjà filtrée par site) forment une SÉRIE (par exemple une passation tous les 14 jours), pas des doublons.
   // Cockpit n'en montre que la PROCHAINE échéance (la plus ancienne non faite : un retard passe avant) ; les suivantes sont dites dans le détail (« Puis le JJ/MM, le JJ/MM »)
   // et ne comptent pas. « Marquer comme fait » agit sur l'échéance affichée (son identifiant) ; la suivante s'affiche à la relecture. Rien n'est supprimé ni écrit.
-  // Un rappel affiché à plus de 14 jours, sans retard, ne fait pas de carte (hors des comptes d'Organiser) : il reste dit dans le détail de la série s'il y en a une, sinon dans Paramètres > Rappels.
-  function regrouperRappels(candidats, aujourdhui) {
+  // Un rappel affiché à plus de 14 jours, sans retard, ne fait pas de carte (hors des comptes d'Organiser ; 3a : il est rendu par la ligne « À venir ») : il reste dit dans le détail de la série s'il y en a une, sinon dans Paramètres > Rappels.
+  // 3a : les rappels (ou séries) dont la prochaine échéance est à plus de 14 jours, sans retard, ne font pas de carte : ils vont dans `aVenir` (ligne repliée « À venir (N) » de Cockpit, hors compte).
+  function repartirRappels(candidats, aujourdhui) {
+    const aVenir = [];
     const liste = (candidats || []).filter(Boolean), series = new Map(), sortie = [];
     liste.forEach(c => {
       if (c.moteur !== 'rappel' || c.rappelId == null) { sortie.push(c); return; }
@@ -1095,19 +1097,21 @@
       series.get(cle).membres.push(c);
     });
     const tri = (a, b) => (a.dateEcheance ? 0 : 1) - (b.dateEcheance ? 0 : 1) || String(a.dateEcheance || '').localeCompare(String(b.dateEcheance || '')) || String(a.rappelId).localeCompare(String(b.rappelId));
-    return sortie.map(x => {
+    const plans = sortie.map(x => {
       if (!x.membres) return x;
       const m = x.membres.slice().sort(tri), tete = m[0], suite = m.slice(1);
       const loin = !!(aujourdhui && tete.dateEcheance && joursEntreRappel(tete.dateEcheance, aujourdhui) > RAPPEL_SEUIL_ORGANISER_JOURS);
-      if (loin) return null;
-      if (!suite.length) return tete;
       const dates = suite.map(r => r.dateEcheance ? 'le ' + frJourRappel(r.dateEcheance) : 'sans échéance');
-      return Object.assign({}, tete, {
+      const carte = !suite.length ? tete : Object.assign({}, tete, {
         pourquoi: `${tete.pourquoi} Puis ${dates.join(', ')}.`,
         rappelsSuivants: suite.map(r => ({ id: r.rappelId, dateEcheance: r.dateEcheance || null })),
       });
+      if (loin) { aVenir.push(carte); return null; }
+      return carte;
     }).filter(Boolean);
+    return { plans, aVenir };
   }
+  function regrouperRappels(candidats, aujourdhui) { return repartirRappels(candidats, aujourdhui).plans; }
 
   // Convertit un candidat NexusFdjMoteur.calculerCandidatsFdj() (Phase D
   // FDJ, 09/08/2026, audit "Moteur de clairvoyance manager" §46 items
@@ -1291,7 +1295,7 @@
     niveauRentabilite, niveauRotation, niveauStock, statutProduit,
     analyserProduitsStrategiques, analyserEvolutionsPaire,
     normaliserProduit, normaliserMarge, normaliserScannerTarifaire, normaliserTempo, normaliserAdvisor,
-    normaliserCaissePersonne, normaliserStockRayon, normaliserRuptureReelle, normaliserRappel, regrouperRappels,
+    normaliserCaissePersonne, normaliserStockRayon, normaliserRuptureReelle, normaliserRappel, regrouperRappels, repartirRappels,
     normaliserFdj, normaliserCoach, normaliserCommandeCarburant,
     filtrerBaisseDejaEnAction, repartirBaisseParSeverite, resumerGroupesStrategiques,
     fusionnerEtSelectionner, ordonnerPriorites, genererGraineJour,
