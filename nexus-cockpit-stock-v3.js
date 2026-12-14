@@ -27,11 +27,11 @@
     const s=document.createElement('style');
     s.id='nexusCockpitStockStyles';
     s.textContent=`
-      #nexusCockpitStockSection .ncs-card{background:linear-gradient(145deg,rgba(79,195,217,.06),var(--panel));border:1px solid rgba(79,195,217,.20);border-radius:14px;padding:14px}
+      #nexusCockpitStockSection .ncs-card{background:linear-gradient(145deg,rgba(var(--cyan-rgb),.06),var(--panel));border:1px solid rgba(var(--cyan-rgb),.20);border-radius:14px;padding:14px}
       #nexusCockpitStockSection .ncs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
       #nexusCockpitStockSection .ncs-title{font-size:14px;font-weight:700;color:var(--text)}
       #nexusCockpitStockSection .ncs-sub{font-size:11px;color:var(--text-mid);line-height:1.45;margin-top:3px}
-      #nexusCockpitStockSection .ncs-badge{font-family:var(--mono);font-size:9px;color:var(--cyan);border:1px solid rgba(79,195,217,.25);background:rgba(79,195,217,.07);border-radius:20px;padding:4px 7px;white-space:nowrap}
+      #nexusCockpitStockSection .ncs-badge{font-family:var(--mono);font-size:9px;color:var(--cyan);border:1px solid rgba(var(--cyan-rgb),.25);background:rgba(var(--cyan-rgb),.07);border-radius:20px;padding:4px 7px;white-space:nowrap}
       #nexusCockpitStockSection .ncs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:12px}
       #nexusCockpitStockSection .ncs-kpi{background:var(--panel-raised);border:1px solid var(--hairline);border-radius:10px;padding:10px}
       #nexusCockpitStockSection .ncs-kpi-v{font:700 18px var(--mono);color:var(--text)}
@@ -43,7 +43,7 @@
       #nexusCockpitStockSection .ncs-gap{font:600 12px var(--mono);color:var(--amber);align-self:center}
       #nexusCockpitStockSection .ncs-note{font-size:10px;color:var(--text-dim);line-height:1.45;margin-top:10px}
       #nexusCockpitStockSection .ncs-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
-      #nexusCockpitStockSection .ncs-link{font:600 10.5px var(--mono);color:var(--cyan);text-decoration:none;padding:7px 9px;border:1px solid rgba(79,195,217,.22);border-radius:8px}
+      #nexusCockpitStockSection .ncs-link{font:600 10.5px var(--mono);color:var(--cyan);text-decoration:none;padding:7px 9px;border:1px solid rgba(var(--cyan-rgb),.22);border-radius:8px}
       @media(min-width:900px){#nexusCockpitStockSection .ncs-grid{grid-template-columns:repeat(4,1fr)}}
     `;
     document.head.appendChild(s);
