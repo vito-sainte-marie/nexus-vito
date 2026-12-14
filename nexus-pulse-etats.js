@@ -78,8 +78,17 @@
       }
       const date = s.lecture && s.lecture.donnees ? s.lecture.donnees.date : null;
       const ancien = !!(date && opt.jourStation && date < opt.jourStation);
+      let classe = classeStatut(s.statut), libelle = libelleStatut(s.statut);
+      // Voix unique avec le Brief (14/12/2026) : le Brief lit trois choses d'un secteur (performance, maîtrise, fiabilité) dans `lecture`, Pulse ne lisait que le mot de statut.
+      // Une anomalie confirmée ne se range jamais en « non mesuré » ni en « sain » ; une performance mesurée ne se dit jamais « non mesurée ».
+      // Le statut du moteur (`statut`) reste celui du moteur, jamais recalculé ici.
+      const lec = s.lecture || {};
+      const mait = lec.maitrise || {}, perf = lec.performance || {};
+      const anomalies = mait.etat === 'mesuree' && (mait.anomalies || []).length > 0;
+      if (anomalies && (classe === 'ok' || classe === 'non-mesure')) { classe = 'attention'; libelle = 'Anomalie confirmée'; }
+      else if (classe === 'non-mesure' && s.statut && perf.etat === 'mesuree') { classe = 'mesure'; libelle = 'Performance mesurée'; }
       return Object.assign(base, {
-        statut: s.statut, classe: classeStatut(s.statut), libelle: libelleStatut(s.statut),
+        statut: s.statut, classe, libelle,
         detail: s.detail || '', donneesLe: ancien ? jjmmaaaa(date) : null,
       });
     });
@@ -105,10 +114,12 @@
     const aCorriger = notes.filter(function (e) { return e.classe === 'corriger'; }).map(function (e) { return e.nom; });
     const aRegarder = notes.filter(function (e) { return e.classe === 'attention'; }).map(function (e) { return e.nom; });
     const nonMesures = notes.filter(function (e) { return e.classe === 'non-mesure'; }).map(function (e) { return e.nom; });
+    const maitriseNon = notes.filter(function (e) { return e.classe === 'mesure'; }).map(function (e) { return e.nom; });
     const phrases = [];
     if (aCorriger.length) phrases.push('À corriger : ' + listeNoms(aCorriger) + '.');
     if (aRegarder.length) phrases.push('À regarder : ' + listeNoms(aRegarder) + '.');
     if (nonMesures.length) phrases.push('Non mesuré : ' + listeNoms(nonMesures) + '.');
+    if (maitriseNon.length) phrases.push('Performance mesurée, sans statut : ' + listeNoms(maitriseNon) + '.');
     if (phrases.length) {
       return { forme: aCorriger.length || aRegarder.length ? 'vigilance' : 'non-mesure', texte: phrases.join(' ') };
     }
