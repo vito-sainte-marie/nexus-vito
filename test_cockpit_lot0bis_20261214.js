@@ -56,7 +56,7 @@ ok(f1({ candidate_id: 'A', periode_reference_fin: '2026-11-30' }) === false, 'ch
 ok(actionNotee(codeActionNotee, fin([{ candidate_id: 'A', periode_reference_fin: '2026-11-30' }]))({ candidate_id: 'A', periode_reference_fin: '2026-11-30' }) === true, 'changement 4 : notée pour la même période, elle reste masquée');
 ok(actionNotee(codeActionNotee, fin([{ candidate_id: 'A', periode_reference_fin: null }]))({ candidate_id: 'A' }) === true, 'changement 4 : une décision sans période reste masquée comme aujourd\'hui');
 ok(actionNotee(codeActionNotee, fin([]))({ candidate_id: 'B' }) === false, 'changement 4 : une action jamais notée reste visible');
-ok(/PLANS_ACTION\.filter\(p => !p\.validable \|\| !actionNotee\(p\)\)/.test(CK), 'changement 4 : le filtre de renderPlansAction passe par la période');
+ok(/PLANS_ACTION\.filter\(p => !p\.validable \|\| \(!actionNotee\(p\) && !enAttente\.has\(p\.candidate_id\)\)\)/.test(CK), 'changement 4 : le filtre de renderPlansAction passe par la période');
 
 // ---- Changement 5 : sources nommées --------------------------------------------------------------
 ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock réel non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu', dates_courtes: 'Dates courtes non lues' \}/.test(CK), 'changement 5 : les sept sources ont un nom (lot 2b : le journal)');
@@ -97,7 +97,7 @@ ok(/momentanément indisponible/.test(STOCK) && STOCK.indexOf('moteur-absent\'){
 
 // ---- Changement 7 : R4 pas urgente ---------------------------------------------------------------
 // Lot 1b : la synthèse compte les urgences qualifiées (définition de Guardian 7704857700) ; une action R4 n'en est jamais une, par construction.
-ok(/const planUrgent = p => NexusClassement\.classerPlan\(p, jourDuClassement\(\)\)\.palier === 'P1';/.test(sc) && !/R4/.test(sansCommentaires(corps(CK, 'function repartition'))) && !/R4/.test(sansCommentaires(fs.readFileSync(path.join(__dirname, 'nexus-conseiller-classement.js'), 'utf8')).replace(/\/\/.*$/gm, '').split('TABLEAU = [')[1].split('];')[0]), 'changement 7 (lot 2a) : l\'urgence qualifiée est le palier P1 de la règle unique (caisse critique, rupture Stock Engine, signaux A/B frais) : jamais R4');
+ok(/const planUrgent = p => NexusClassement\.classerPlan\(p, jourDuClassement\(\)\)\.palier === 'P1';/.test(sc) && !/R4/.test(sansCommentaires(corps(CK, 'function repartition'))) && !/R4[^\n]*palier: 'P[12]'/.test(sansCommentaires(fs.readFileSync(path.join(__dirname, 'nexus-conseiller-classement.js'), 'utf8')).replace(/\/\/.*$/gm, '').split('TABLEAU = [')[1].split('];')[0]), 'changement 7 (lot 2a) : l\'urgence qualifiée est le palier P1 de la règle unique (caisse critique, rupture Stock Engine, signaux A/B frais) : jamais R4');
 
 // ---- Changement 8 : évolution observée -----------------------------------------------------------
 const boucl = sansCommentaires(corps(CK, 'function renderBouclage'));

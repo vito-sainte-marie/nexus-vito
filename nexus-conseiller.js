@@ -1058,7 +1058,7 @@
   // « Aujourd'hui » ; « En retard depuis le JJ/MM » ; « Cette semaine » seulement dans les 7 jours ; sinon « Le JJ/MM ». Jour de la station inconnu : la date seule, jamais un délai deviné.
   const frJourRappel = d => String(d).slice(8, 10) + '/' + String(d).slice(5, 7);
   function joursEntreRappel(de, a) { const x = String(de).match(/^(\d{4})-(\d{2})-(\d{2})/), y = String(a).match(/^(\d{4})-(\d{2})-(\d{2})/); return (x && y) ? Math.round((Date.UTC(+x[1], +x[2] - 1, +x[3]) - Date.UTC(+y[1], +y[2] - 1, +y[3])) / 86400000) : null; }
-  const RAPPEL_SEUIL_SEMAINE_JOURS = 7, RAPPEL_SEUIL_ORGANISER_JOURS = 14;
+  const RAPPEL_SEUIL_SEMAINE_JOURS = 7, RAPPEL_SEUIL_ORGANISER_JOURS = 7;
   function urgenceRappel(echeance, aujourdhui) {
     if (!echeance) return 'Sans échéance';   // 3a (Guardian 7711862050) : « Cette semaine » affirmait une échéance inventée
     if (!aujourdhui) return 'Le ' + frJourRappel(echeance);

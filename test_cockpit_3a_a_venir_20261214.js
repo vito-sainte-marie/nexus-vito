@@ -29,13 +29,13 @@ const nb = (h, re) => (h.match(re) || []).length;
 (async () => {
   const g = charger(__dirname), N = g.NexusConseiller;
   // ---- Répartition : carte ou « À venir »
-  const r = repartir(g, [R('a', 'A', J(15)), R('b', 'B', J(14)), R('c', 'C', J(-2)), R('d', 'D', J(3))]);
-  ok(r.plans.map((p) => p.rappelId).sort().join() === 'b,c,d' && r.aVenir.map((p) => p.rappelId).join() === 'a', 'J+15 : « À venir » ; J+14, J+3 et un retard : cartes ordinaires');
-  ok(N.regrouperRappels([N.normaliserRappel(R('a', 'A', J(15)), AUJ)], AUJ).length === 0, 'regrouperRappels (compte d’Organiser) ne contient pas le rappel à J+15 : hors compte');
+  const r = repartir(g, [R('a', 'A', J(8)), R('b', 'B', J(7)), R('c', 'C', J(-2)), R('d', 'D', J(3))]);
+  ok(r.plans.map((p) => p.rappelId).sort().join() === 'b,c,d' && r.aVenir.map((p) => p.rappelId).join() === 'a', 'J+8 : « À venir » ; J+7, J+3 et un retard : cartes ordinaires');
+  ok(N.regrouperRappels([N.normaliserRappel(R('a', 'A', J(8)), AUJ)], AUJ).length === 0, 'regrouperRappels (compte d’Organiser) ne contient pas le rappel à J+8 : hors compte');
   const ser = repartir(g, [R('s1', TX, J(20)), R('s2', TX, J(34)), R('s3', TX, J(48))]);
   ok(ser.plans.length === 0 && ser.aVenir.length === 1 && ser.aVenir[0].rappelId === 's1' && /Puis le/.test(ser.aVenir[0].pourquoi) && ser.aVenir[0].rappelsSuivants.length === 2, 'série lointaine : UNE ligne (la prochaine échéance), les suivantes dites à part');
-  const mix = repartir(g, [R('s1', TX, J(11)), R('s2', TX, J(25))]);
-  ok(mix.plans.length === 1 && mix.aVenir.length === 0, 'série dont la prochaine est à J+11 : une carte, rien dans « À venir » (les suivantes restent dans son détail)');
+  const mix = repartir(g, [R('s1', TX, J(5)), R('s2', TX, J(19))]);
+  ok(mix.plans.length === 1 && mix.aVenir.length === 0, 'série dont la prochaine est à J+5 : une carte, rien dans « À venir » (les suivantes restent dans son détail)');
   ok(repartir(g, [R('r', TX, J(-2)), R('f', TX, J(30))]).aVenir.length === 0, 'un retard n’est jamais dans « À venir »');
   ok(repartir(g, [R('x', 'Sans date', null)]).plans.length === 1, 'un rappel sans date reste une carte (jamais dans « À venir »)');
   // ---- Libellé sans date
@@ -81,14 +81,14 @@ const nb = (h, re) => (h.match(re) || []).length;
     try { fs.readdirSync(__dirname).filter((x) => /^(nexus-.*\.js|NEXUS-Cockpit-v2\.html)$/.test(x)).forEach((x) => fs.copyFileSync(path.join(__dirname, x), path.join(tmp, x))); fs.writeFileSync(path.join(tmp, fichier), rep(lire(fichier), a, b));
       let r; try { r = await test(tmp); } catch (e) { r = true; } ok(r === true, 'mutant « ' + nom + ' » : détecté'); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
-  const j15 = (d) => repartir(charger(d), [R('a', 'A', J(15))]), j14 = (d) => repartir(charger(d), [R('b', 'B', J(14))]);
+  const j15 = (d) => repartir(charger(d), [R('a', 'A', J(8))]), j14 = (d) => repartir(charger(d), [R('b', 'B', J(7))]);
   await vu('J+15 reste perdu', 'nexus-conseiller.js', "if (loin) { aVenir.push(carte); return null; }", "if (loin) { return null; }", async (d) => j15(d).aVenir.length !== 1);
   await vu('J+15 reste une carte (compté)', 'nexus-conseiller.js', "if (loin) { aVenir.push(carte); return null; }", "if (loin) { aVenir.push(carte); return carte; }", async (d) => j15(d).plans.length !== 0);
   await vu('J+14 passe dans « À venir »', 'nexus-conseiller.js', "joursEntreRappel(tete.dateEcheance, aujourdhui) > RAPPEL_SEUIL_ORGANISER_JOURS", "joursEntreRappel(tete.dateEcheance, aujourdhui) >= RAPPEL_SEUIL_ORGANISER_JOURS", async (d) => j14(d).aVenir.length !== 0);
   await vu('un retard va dans « À venir »', 'nexus-conseiller.js', "const loin = !!(aujourdhui && tete.dateEcheance && ", "const loin = !!(aujourdhui && tete.dateEcheance && true || ", async (d) => repartir(charger(d), [R('r', 'R', J(-2))]).aVenir.length !== 0);
   await vu('« Sans échéance » redevient « Cette semaine »', 'nexus-conseiller.js', "return 'Sans échéance';", "return 'Cette semaine';", async (d) => charger(d).NexusConseiller.normaliserRappel(R('x', 'T', null), AUJ).urgence !== 'Sans échéance');
   await vu('tri décroissant', 'nexus-conseiller-classement.js', "String(a.dateEcheance || '9999').localeCompare(String(b.dateEcheance || '9999'))", "String(b.dateEcheance || '9999').localeCompare(String(a.dateEcheance || '9999'))", async (d) => ligne(d, lots).html.indexOf('data-rappel-id="id12"') > ligne(d, lots).html.indexOf('data-rappel-id="id11"'));
-  await vu('pas de départage stable', 'nexus-conseiller-classement.js', "|| String(a.rappelId).localeCompare(String(b.rappelId)));\n  }\n  function comparerPlan", ");\n  }\n  function comparerPlan", async (d) => { const a = ordreAvec(d, [R('b', 'x', J(20)), R('a', 'y', J(20))]), b = ordreAvec(d, [R('a', 'y', J(20)), R('b', 'x', J(20))]); return a !== b; });
+  await vu('pas de départage stable', 'nexus-conseiller-classement.js', "|| String(a.rappelId).localeCompare(String(b.rappelId)));\n  }\n  // Lot 4a, A2", ");\n  }\n  // Lot 4a, A2", async (d) => { const a = ordreAvec(d, [R('b', 'x', J(20)), R('a', 'y', J(20))]), b = ordreAvec(d, [R('a', 'y', J(20)), R('b', 'x', J(20))]); return a !== b; });
   function ordreAvec(d, rows) { return ligne(d, rows).html; }
   await vu('onze lignes visibles', 'NEXUS-Cockpit-v2.html', "const dix = l.slice(0, 10), reste = l.slice(10);", "const dix = l.slice(0, 11), reste = l.slice(11);", async (d) => nb(ligne(d, lots).html.split('<div class="groupe-reste"')[0], /<li /g) !== 10);
   await vu('plus de « Voir les autres »', 'NEXUS-Cockpit-v2.html', "(reste.length ? `<div class=\"groupe-reste\" hidden>", "(false ? `<div class=\"groupe-reste\" hidden>", async (d) => !/voir-autres/.test(ligne(d, lots).html));

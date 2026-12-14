@@ -37,8 +37,14 @@ function verifier(src) {
   v('écart de stock comparable : P3, Organiser', cl(P('s4', 'stock', 'R-STOCK-ECART-COMPARABLE', '📦 ÉCART')) === 'P3/organiser');
   v('rappel en retard : P3, Organiser', cl(P('r1', 'rappel', 'RAPPEL-MANUEL', '⚠️ RAPPEL EN RETARD')) === 'P3/organiser');
   v('rappel à venir : P3, Organiser', cl(P('r2', 'rappel', 'RAPPEL-MANUEL', '📌 RAPPEL')) === 'P3/organiser');
-  v('R4 à agir : P3, Développer (jamais une urgence)', cl(P('p1', 'produits', 'R4-RENFORT-A', '🔥 À AGIR')) === 'P3/developper');
-  v('R3 et R2 : P3, Développer', cl(P('p2', 'produits', 'R3-HAUSSE', '📈 OPPORTUNITÉ')) === 'P3/developper' && cl(P('p3', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER')) === 'P3/developper');
+  const horsC = (p) => { const r = C.classerPlan(p, AUJ); return r.hors === true && r.groupe === null && r.palier === null && r.connu === true; };
+  v('R4 : hors Cockpit (lot 4a, A3), connu du tableau, jamais une urgence', horsC(P('p1', 'produits', 'R4-RENFORT-A', '🔥 À AGIR', { impact_eur: 5000 })) && C.horsCockpit(P('p1', 'produits', 'R4-RENFORT-A', '🔥 À AGIR'), AUJ));
+  v('R3 : hors Cockpit (lot 4a, A4)', horsC(P('p2', 'produits', 'R3-HAUSSE', '📈 OPPORTUNITÉ', { impact_eur: 5000 })));
+  v('R2 d\'au moins 100 € : P3, Développer ; sous 100 € : hors Cockpit (seuil provisoire de 100 €, A2)', cl(P('p3', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 100 })) === 'P3/developper' && cl(P('p3', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 407.5 })) === 'P3/developper' && horsC(P('p4', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 99.99 })) && horsC(P('p5', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER')) && C.SEUIL_DEVELOPPER_EUR === 100 && C.PLAFOND_DEVELOPPER === 5);
+  const sept = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x, i) => P('R2-' + x, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 100 + i * 10 }));
+  const dev = C.selectionnerDeveloppement(sept.concat([P('R3', 'produits', 'R3-HAUSSE', '📈 OPPORTUNITÉ', { impact_eur: 9999 }), P('R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR', { impact_eur: 9999 }), P('R2-petit', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 50 })]), AUJ).map((p) => p.candidate_id).join(',');
+  v('Développer : cinq au plus, R2 d\'au moins 100 € seulement, par montant décroissant (jamais R3, R4 ni une petite baisse)', dev === 'R2-g,R2-f,R2-e,R2-d,R2-c');
+  v('Développer : le résultat ne dépend pas de l\'ordre d\'entrée', C.selectionnerDeveloppement(sept.slice().reverse(), AUJ).map((p) => p.candidate_id).join(',') === dev);
   ['marge', 'scanner_tarifaire', 'tempo', 'advisor', 'fdj', 'coach', 'commande_carburant'].forEach((m) => v('moteur ' + m + ' : P4, Suivre (comme avant)', cl(P('x-' + m, m, 'X', '')) === 'P4/suivre'));
   // 2. signaux : fraîcheur de 30 jours conservée (J-29 oui, J-30 non, sans date non)
   const sg = (s) => { const r = C.classerSignal(s, AUJ); return r.palier + '/' + r.groupe; };
@@ -68,8 +74,8 @@ function verifier(src) {
     P('P-R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR', { impact_eur: 5 }), P('S-U', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE', { stock_date: jourMoins(1) }), P('C-K3', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { impact_eur: 50 }),
   ];
   const ordre = (l) => C.ordonnerPlans(l, AUJ).map((p) => p.candidate_id).join(',');
-  const attendu = 'C-K1,C-K2,C-K3,S-U,C-V1,P-R4,R-B,P-R2,R-A';
-  v('ordre attendu : P1 (rang, impact décroissant, identifiant), P2, puis P3 (rang du tableau puis impact : R4 et rappel en retard avant R2 et rappel à venir)', ordre(jeu) === attendu);
+  const attendu = 'C-K1,C-K2,C-K3,S-U,C-V1,P-R2,R-B,R-A,P-R4';
+  v('ordre attendu : P1 (rang, impact décroissant, identifiant), P2, puis P3 (rang du tableau puis impact : R2 à 900 € avant le rappel en retard, puis le rappel à venir), puis le plan hors Cockpit (R4) en dernier', ordre(jeu) === attendu);
   let stable = true; for (let t = 0; t < 40; t++) { const m = jeu.slice(); for (let i = m.length - 1; i > 0; i--) { const j = (t * 7 + i * 13) % (i + 1); [m[i], m[j]] = [m[j], m[i]]; } if (ordre(m) !== attendu) stable = false; }
   v('l\'ordre ne dépend pas de l\'ordre d\'entrée (40 permutations)', stable);
   const memoDate = Date; let tousJours = true; for (const d of ['2026-12-14T08:00:00Z', '2027-03-02T08:00:00Z']) { const D = class extends memoDate { constructor(...a) { super(...(a.length ? a : [d])); } static now() { return new memoDate(d).getTime(); } }; const sauve = global.Date; global.Date = D; try { if (ordre(jeu) !== attendu) tousJours = false; } finally { global.Date = sauve; } }
@@ -105,7 +111,13 @@ const MUT = [
   ['la rupture réelle sort des urgences', rep("ruleId: 'R-STOCK-REEL-RUPTURE', quand: 'recent7', palier: 'P1'", "ruleId: 'R-STOCK-REEL-RUPTURE', quand: 'recent7', palier: 'P3'")],
   ['un rappel en retard passe dans Agir', rep("quand: 'retard',   palier: 'P3', groupe: 'organiser'", "quand: 'retard',   palier: 'P3', groupe: 'agir'")],
   ['les produits passent dans Suivre', (s) => s.replace(/groupe: 'developper'/g, "groupe: 'suivre'")],
-  ['R4 devient une urgence', rep("{ moteur: 'produits', quand: 'urgent',                           palier: 'P3'", "{ moteur: 'produits', quand: 'urgent',                           palier: 'P1'")],
+  ['R4 revient dans Cockpit', rep("{ moteur: 'produits', ruleId: 'R4-RENFORT-A',                    palier: null, groupe: null, rang: 9 }", "{ moteur: 'produits', ruleId: 'R4-RENFORT-A',                    palier: 'P3', groupe: 'developper', rang: 1 }")],
+  ['R3 revient dans Cockpit', rep("{ moteur: 'produits', ruleId: 'R3-HAUSSE',                       palier: null, groupe: null, rang: 9 }", "{ moteur: 'produits', ruleId: 'R3-HAUSSE',                       palier: 'P3', groupe: 'developper', rang: 1 }")],
+  ['les petites baisses R2 reviennent', rep("{ moteur: 'produits', ruleId: 'R2-BAISSE',                       palier: null, groupe: null, rang: 9 }", "{ moteur: 'produits', ruleId: 'R2-BAISSE',                       palier: 'P3', groupe: 'developper', rang: 1 }")],
+  ['seuil de Développer à 0', rep('const SEUIL_DEVELOPPER_EUR = 100;', 'const SEUIL_DEVELOPPER_EUR = 0;')],
+  ['plafond de Développer à 6', rep('const PLAFOND_DEVELOPPER = 5;', 'const PLAFOND_DEVELOPPER = 6;')],
+  ['Développer sans plafond', rep('.slice(0, PLAFOND_DEVELOPPER)', '')],
+  ['seuil exclusif (100 € exclu)', rep("return (Number(p.impact_eur) || 0) >= SEUIL_DEVELOPPER_EUR;", "return (Number(p.impact_eur) || 0) > SEUIL_DEVELOPPER_EUR;")],
   ['un candidat inconnu entre dans Agir', rep("return { palier: 'P4', groupe: 'suivre', rang: 9, connu: false };", "return { palier: 'P2', groupe: 'agir', rang: 9, connu: false };")],
   ['un candidat inconnu entre sans avertissement', rep("avertir('plan:'", "(function () {})('plan:'")],
   ['fraîcheur de 31 jours', rep('const FRAICHEUR_JOURS = 30;', 'const FRAICHEUR_JOURS = 31;')],
