@@ -44,7 +44,7 @@ function verifier(s) {
   res.push(['640 px : 280 px (hauteur finale relevée en Production)', hauteur(R, 640) === 280 && hauteur(R, 481) === 280]);
   res.push(['375 px : réserve estimée plus haute (320 px), à confirmer à la remesure', hauteur(R, 375) === 320 && hauteur(R, 320) === 320 && hauteur(R, 480) === 320]);
   res.push(['la réserve ne baisse jamais quand la largeur diminue (pas de marche descendante)', (() => { let prec = 0; for (let w = 1600; w >= 320; w--) { const h = hauteur(R, w); if (h < prec) return false; prec = h; } return true; })()]);
-  res.push(['la feuille est versionnée sur la page (?v= à jour)', /nexus-brief-zones\.css\?v=20261214-1400/.test(s.brief)]);
+  res.push(['la feuille est versionnée sur la page (?v= présent ; la valeur est réécrite par le build)', /nexus-brief-zones\.css\?v=[^"]+/.test(s.brief)]);
   return res;
 }
 console.log('En-tête du Brief : réserve de hauteur (14/12/2026)');
@@ -54,7 +54,7 @@ const MUT = [
   ['réserve de 236 px à 1280 px', (s) => ({ ...s, zones: s.zones.replace('min-height:258px; margin', 'min-height:236px; margin') })],
   ['trou entre 481 et 640 px', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:640px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:280px;}', '@media (max-width:480px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:0;}') })],
   ['palier de 480 px supprimé', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:320px;}}', '') })],
-  ['feuille non versionnée', (s) => ({ ...s, brief: s.brief.replace('nexus-brief-zones.css?v=20261214-1400', 'nexus-brief-zones.css?v=20261206r1') })],
+  ['feuille non versionnée', (s) => ({ ...s, brief: s.brief.replace('nexus-brief-zones.css?v=20261214-1400', 'nexus-brief-zones.css') })],
 ];
 for (const [nom, f] of MUT) { const s2 = f(SRC); if (JSON.stringify(s2) === JSON.stringify(SRC)) throw new Error('mutant sans effet : ' + nom); ok(verifier(s2).some(([, c]) => !c), 'mutant « ' + nom + ' » : détecté'); }
 console.log(n + ' épreuves');
