@@ -114,6 +114,9 @@
   // Promise.all + filtre.
   // MP-C2 : chargerProduitsLignes renvoie, pour UNE seule lecture réseau, { toutes, sansAppel }.
   // `toutes` = marge de la station (tout le commerce, produits d'appel compris) ; `sansAppel` = recommandations du Conseiller.
+  // Lot 0 bis de Cockpit (14/12/2026, accord de Guardian) : option `{ signalerErreur: true }` des chargeurs ci-dessous. Par défaut (Brief, Pulse, tous les autres lecteurs),
+  // une erreur de lecture est écrite dans la console et le chargeur rend une liste vide, comme avant. Avec l'option, il LÈVE l'erreur : l'appelant peut alors nommer la source non lue.
+  function erreurLecture(source, error) { const e = new Error('Lecture impossible : ' + source + (error && error.message ? ' (' + error.message + ')' : '')); e.source = source; e.cause = error; return e; }
   async function chargerProduitsLignes(client, siteId, opts) {
     const [{ data, error }, produitsAppel] = await Promise.all([
       (opts && opts.partage) ? chargerProduitsPartage(client, siteId).then(function (r) { return projeter(r, COLONNES_PRODUITS_PARTAGEES.split(', ')); }) : fetchAllRowsParallele(() => client.from('products')
@@ -121,11 +124,11 @@
         .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })),
       chargerProduitsAppel(client, siteId),
     ]);
-    if (error || !data) { console.error('Chargement products:', error); return { toutes: [], sansAppel: [] }; }
+    if (error || !data) { console.error('Chargement products:', error); if (opts && opts.signalerErreur) throw erreurLecture('products', error); return { toutes: [], sansAppel: [] }; }
     return { toutes: data, sansAppel: data.filter(r => !produitsAppel.has(r.article)) };
   }
-  async function chargerProduitsBrut(client, siteId) {
-    return (await chargerProduitsLignes(client, siteId)).sansAppel;
+  async function chargerProduitsBrut(client, siteId, opts) {
+    return (await chargerProduitsLignes(client, siteId, opts && opts.signalerErreur ? { signalerErreur: true } : undefined)).sansAppel;
   }
 
   // Journal des décisions — retourne { journal, validees } plutôt que de
@@ -146,9 +149,9 @@
   // Brief a besoin des deux (raw pour compter les critiques dans le secteur
   // Opérations, sans reformuler la même requête — Article 11), Cockpit ne
   // consomme que normalises.
-  async function chargerCandidatsCaisse(client, siteId) {
+  async function chargerCandidatsCaisse(client, siteId, opts) {
     const { data, error } = await fetchAllRows(() => client.from('v_caisse_ecart_a_traiter').select('*').eq('site', siteId));
-    if (error) { console.error('Chargement v_caisse_ecart_a_traiter:', error); return { raw: [], normalises: [] }; }
+    if (error) { console.error('Chargement v_caisse_ecart_a_traiter:', error); if (opts && opts.signalerErreur) throw erreurLecture('v_caisse_ecart_a_traiter', error); return { raw: [], normalises: [] }; }
     return { raw: data || [], normalises: (data || []).map(global.NexusConseiller.normaliserCaissePersonne) };
   }
 
@@ -185,7 +188,7 @@
   // Candidats Stock — même calcul par référence que
   // NEXUS-Scanner-Stock-v1.html (nexus-stock.js, source unique), agrégé
   // par rayon puis normalisé par NexusConseiller.normaliserStockRayon.
-  async function chargerCandidatsStock(client, siteId) {
+  async function chargerCandidatsStock(client, siteId, opts) {
     // B0-perf-3 : les trois lectures sont indépendantes, on les lance ensemble
     // et chacune pagine en parallèle (même ordre, mêmes lignes qu'en séquentiel).
     const [{ data: releves, error: err1 }, { data: ventes }, { data: controles }] = await Promise.all([
@@ -195,7 +198,7 @@
       fetchAllRowsParallele(() => client.from('controles_stock')
         .select('article, ecart, controle_le').eq('site', siteId).order('controle_le', { ascending: false }).order('article', { ascending: true })),
     ]);
-    if (err1 || !releves || !releves.length) { if (err1) console.error('Chargement stock_releves:', err1); return []; }
+    if (err1 || !releves || !releves.length) { if (err1) { console.error('Chargement stock_releves:', err1); if (opts && opts.signalerErreur) throw erreurLecture('stock_releves', err1); } return []; }
     const analyse = global.NexusStock.calculerAnalyseStock(releves, ventes, controles);
     const parRayon = global.NexusStock.calculerRisqueParRayon(analyse);
     return parRayon.map(global.NexusConseiller.normaliserStockRayon);
@@ -203,10 +206,10 @@
 
   // Candidats Rappels — ne remonte que les rappels non faits du site (voir
   // normaliserRappel() pour le rang, retard ou non).
-  async function chargerCandidatsRappels(client, siteId) {
+  async function chargerCandidatsRappels(client, siteId, opts) {
     const { data, error } = await fetchAllRows(() => client.from('rappels').select('*').eq('site', siteId).eq('fait', false)
       .order('date_echeance', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }));
-    if (error) { console.error('Chargement rappels:', error); return []; }
+    if (error) { console.error('Chargement rappels:', error); if (opts && opts.signalerErreur) throw erreurLecture('rappels', error); return []; }
     const jour = await global.nexusAujourdhuiStation(siteId);
     if (!jour) console.error('Rappels : jour de la station indéterminé (sites.timezone) — aucun retard calculé');
     return (data || []).map(r => global.NexusConseiller.normaliserRappel(r, jour));

@@ -370,7 +370,7 @@
 <script src="nexus-conseiller.js?v=20261128-0900"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-badge-etat.js"></script>
-<script src="nexus-conseiller-donnees.js?v=20261213s1"></script>
+<script src="nexus-conseiller-donnees.js?v=20261214s1"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 </head>
@@ -586,9 +586,20 @@
       // NexusConseillerDonnees.chargerProduitsBrut (Article 11).
       SOURCES_NON_LUES = new Set();
       let rowsBrut = [];
-      try { rowsBrut = await NexusConseillerDonnees.chargerProduitsBrut(nexusClient, SITE_ACTUEL); } catch (e) { console.error('Chargement products (plans action) :', e); }
+      try { rowsBrut = await NexusConseillerDonnees.chargerProduitsBrut(nexusClient, SITE_ACTUEL, { signalerErreur: true }); } catch (e) { console.error('Chargement products (plans action) :', e); }
       const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
-      if (!rowsBrut.length) { console.error('Chargement products (plans action) : aucune ligne exploitable.'); SOURCES_NON_LUES.add('ventes'); return []; }
+      // Lot 0 bis (accord de Guardian) : des ventes absentes n'empêchent plus la lecture de la caisse, du stock, des rappels ni des signaux. « Ventes non lues » est nommé,
+      // et le reste s'affiche quand même ; seuls les calculs qui dépendent des ventes sont sautés.
+      let ventesLues = rowsBrut.length > 0;
+      let candidats = [];
+      const sansVentes = () => {
+        SOURCES_NON_LUES.add('ventes');
+        TENDANCE_DISPONIBLE = null; MEILLEUR_SUCCES = null; PIRE_RISQUE = null; PRODUITS_EN_BAISSE = []; TOP_VENTES = [];
+        PRODUITS_STRATEGIQUES = { disponible: false, tarifaire: [], progressionVolume: [], regressionVolume: [], margeEnProgression: [] };
+        PERIODES_TRIEES_MEMOIRE = []; CA_PAR_PERIODE_ARTICLE = {}; PERIODE_AFFICHEE = null; PERIODE_AFFICHEE_FIN = null;
+      };
+      if (!ventesLues) { console.error('Chargement products (plans action) : aucune ligne exploitable.'); sansVentes(); }
+      if (ventesLues) {
       // ------------------------------------------------------------
       // CORRECTIF 23/07/2026 (audit général NEXUS) : comparer aveuglément
       // les deux périodes les plus récentes fabrique des évolutions fausses
@@ -606,7 +617,8 @@
       // pour la même règle de comparaison de durées.)
       // ------------------------------------------------------------
       const { periodesTriees, periodeAffichage, rowsAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
-      if (!periodeAffichage) { console.error('Aucune période exploitable dans products.'); SOURCES_NON_LUES.add('ventes'); return []; }
+      if (!periodeAffichage) { console.error('Aucune période exploitable dans products.'); sansVentes(); ventesLues = false; }
+      else {
       PERIODE_AFFICHEE = periodeAffichage; PERIODE_AFFICHEE_FIN = periodeAffichage.fin || null;
       TENDANCE_DISPONIBLE = !!paire;
       MEILLEUR_SUCCES = null; // reinitialise a chaque calcul, jamais garde d'une periode perimee
@@ -623,7 +635,7 @@
       // R4-RENFORT-A / R3-HAUSSE / R2-BAISSE viennent désormais de
       // nexus-conseiller.js (26/07/2026, demande de Frédéric — Conseiller
       // cross-moteurs) — seule source du calcul, partagée avec App-v1.
-      const candidats = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
+      candidats = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
       // Succès à féliciter / Vue d'ensemble des produits en baisse — stats
       // propres au Cockpit, sans lien avec le classement des candidats.
       // Extrait le 11/08/2026 (Article 11) dans
@@ -648,6 +660,8 @@
         const cle = `${r.periode_debut}|${r.periode_fin}|${r.categorie || ''}|${r.article}`;
         CA_PAR_PERIODE_ARTICLE[cle] = (CA_PAR_PERIODE_ARTICLE[cle] || 0) + (r.ca || 0);
       });
+      }
+      }
       // ------------------------------------------------------------
       // Distribution du travail cross-domaine (28/07/2026, demande de
       // Frédéric — "le Cockpit doit distribuer du travail... le produit
@@ -667,9 +681,9 @@
       // normalises, comme avant ce refactoring.
       const lire = (cle, promesse, vide) => promesse.catch(e => { console.error('Lecture de la source ' + cle + ' :', e); SOURCES_NON_LUES.add(cle); return vide; });
       const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([
-        lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL), { raw: [], normalises: [] }),
-        lire('stock', NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL), []),
-        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL), []),
+        lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL, { signalerErreur: true }), { raw: [], normalises: [] }),
+        lire('stock', NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
+        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
       ]);
       const candidatsCaisse = candidatsCaisseObj.normalises;
       const candidatsProduitsNormalises = candidats.map(NexusConseiller.normaliserProduit);
@@ -751,6 +765,16 @@
     // (p.cible) au lieu du bouton de validation, et ne comptent jamais
     // dans VALIDEES_SITE (ils disparaissent d'eux-mêmes dès que la donnée
     // sous-jacente change — audit commenté, écart de stock résorbé).
+    // Lot 0 bis (accord de Guardian, 7704002953) : sur les cartes Produits, le montant en euros d'un gain non démontré est retiré, le texte qualitatif reste.
+    // « Vous sécurisez environ X € de chiffre d'affaires déjà généré par cette référence. » et « Vous avez gagné environ X € sur cette référence depuis la période précédente. »
+    // deviennent des constats sans montant. Un écart de caisse mesuré (moteur caisse) garde son montant : c'est un fait.
+    function preuveAffichee(p) {
+      if (!p.preuve) return null;
+      if (p.moteur !== 'produits') return p.preuve;
+      return String(p.preuve)
+        .replace(/^Vous sécurisez environ [^€]*€ de chiffre d'affaires déjà généré par cette référence\.$/, "Chiffre d'affaires déjà généré par cette référence sur la période.")
+        .replace(/^Vous avez gagné environ [^€]*€ sur cette référence depuis la période précédente\.$/, 'Progression de cette référence depuis la période précédente.');
+    }
     function renderPlansAction() {
       // Rendu couplé à renderPlansAction() plutôt que dupliqué dans chacun
       // des 6 sites d'appel de construirePlansAction() (validation rappel,
@@ -777,7 +801,7 @@
               ${p.limites ? `<span class="story-label">À noter</span>${p.limites}` : ''}
             </div>
             ${p.impactAttendu ? `<div class="plan-impact">📊 Impact attendu — <b>${p.impactAttendu}</b></div>` : ''}
-            ${p.preuve ? `<div class="rappel-date">${p.preuve}</div>` : ''}
+            ${preuveAffichee(p) ? `<div class="rappel-date">${preuveAffichee(p)}</div>` : ''}
             ${p.validable
               ? `<button class="plan-valider" data-id="${p.candidate_id}">Noter cette décision</button>${p.libelleActionSecondaire && p.cible ? `<a href="${p.cible}" class="plan-lien">→ ${p.libelleActionSecondaire}</a>` : ''}`
               : p.moteur === 'rappel'
