@@ -66,6 +66,11 @@ ok(/\.role-badge\{[^}]*color:var\(--text-dim\)/.test(CK) && /\.risque-dot\.nivea
 // Structure inchangée : pas de groupes ni de Reveal (1b et 1c).
 ok(!/class="[^"]*groupe-tuile|data-racine|nexus-reveal\.js|nexus-skeleton\.js/.test(CK), '1a ne touche ni la structure ni le mouvement (groupes = 1b, Reveal = 1c)');
 
+// Étiquette ?v= de nexus-theme.js (Guardian 7705174950) : sur toutes les pages qui le chargent, jamais figée ici.
+const pagesTheme = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f)).filter((f) => /<script src="nexus-theme\.js/.test(lire(f)));
+ok(pagesTheme.length >= 28 && pagesTheme.every((f) => /<script src="nexus-theme\.js\?v=[0-9A-Za-z_-]+"><\/script>/.test(lire(f))), 'nexus-theme.js porte une étiquette ?v= sur ses ' + pagesTheme.length + ' pages');
+ok(new Set(pagesTheme.map((f) => (lire(f).match(/nexus-theme\.js\?v=([0-9A-Za-z_-]+)/) || [])[1])).size === 1, 'une seule version déclarée pour nexus-theme.js dans toutes les pages');
+
 // Mutants.
 const MUT = [
   ['thème non chargé', (c) => c.replace(/<script src="nexus-theme\.js[^"]*"><\/script>/, '')],
