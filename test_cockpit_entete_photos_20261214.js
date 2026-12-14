@@ -36,7 +36,11 @@ ok(/NexusBanniereStation\.suivreTheme\(\)/.test(CK) && /<script src="nexus-banni
 ok(/<div class="header nx-entete nx-entete--grand cockpit-bandeau" id="nexus-header"><\/div>/.test(CK), 'composant nx-entete--grand, identifiant #nexus-header conservé');
 ok(/<p class="nx-surtitre">NEXUS · Piloter<\/p>\s*<h1 class="nx-titre">Cockpit<\/h1>/.test(CK), 'titre « Cockpit » en nx-titre (même typographie que Pulse, Brief et Tempo)');
 const gabarit = (CK.match(/header\.innerHTML = `([\s\S]*?)`;/) || [, ''])[1];
-ok(/class="logo-frame"><img class="logo" src="\$\{STATION_CONFIG\.logo_url\}"/.test(gabarit) && /Bonjour \$\{STATION_CONFIG\.manager_prenom\} <span class="role-badge">\$\{STATION_CONFIG\.manager_role\}<\/span>/.test(gabarit) && /<div class="station">\$\{STATION_CONFIG\.station_nom\}<\/div>/.test(gabarit) && /<a href="NEXUS-App-v1\.html" class="menu-btn">☰ Menu<\/a>/.test(gabarit), 'valeurs de l\'en-tête inchangées : logo, Bonjour, poste du jour, nom du commerce, Menu (même lien)');
+ok(/class="logo-frame"><img class="logo" src="\$\{STATION_CONFIG\.logo_url\}"/.test(gabarit) && /Bonjour \$\{STATION_CONFIG\.manager_prenom\}\$\{STATION_CONFIG\.manager_role \? ` <span class="role-badge">\$\{STATION_CONFIG\.manager_role\}<\/span>` : ''\}/.test(gabarit) && /<div class="station">\$\{STATION_CONFIG\.station_nom\}<\/div>/.test(gabarit) && /<a href="NEXUS-App-v1\.html" class="menu-btn">☰ Menu<\/a>/.test(gabarit), 'valeurs de l\'en-tête inchangées : logo, Bonjour, poste du jour, nom du commerce, Menu (même lien)');
+// Badge de poste : jamais un cercle vide quand aucun service n'est en cours (Guardian 7702367127). On évalue le gabarit tel qu'écrit dans la page.
+function gabaritRendu(role) { const STATION_CONFIG = { logo_url: 'x.png', station_nom: 'Station fictive', manager_prenom: 'Camille', manager_role: role }; return eval('`' + gabarit + '`'); }
+ok(!/role-badge/.test(gabaritRendu('')) && /Bonjour Camille<\/div>/.test(gabaritRendu('')), 'sans poste du jour (role vide) : aucun badge, pas de cercle vide');
+ok(/<span class="role-badge">CAISSIER<\/span>/.test(gabaritRendu('CAISSIER')), 'avec un poste du jour : le badge est affiché');
 const bloc = (CK.match(/\/\* En-tête de Cockpit \(décision du gérant[\s\S]*?(?=<\/style>)/) || [''])[0];
 ok(/#nexus-header\.cockpit-bandeau\{[^}]*min-height:176px;/.test(bloc), 'hauteur réservée dès le premier rendu (min-height:176px, avant le remplissage par le JS)');
 ok(bloc.length > 400 && !/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(bloc.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucune couleur en dur dans le CSS ajouté');
@@ -49,11 +53,12 @@ const MUT = [
   ['photo de jour oubliée', (s) => s.replace("jour: 'assets/cockpit/cockpit-entete-jour-1200.webp', ", "jour: 'assets/cockpit/cockpit-entete-nuit-1200.webp', ")],
   ['hauteur non réservée', (s) => s.replace('min-height:176px;', '')],
   ['titre perdu', (s) => s.replace('<h1 class="nx-titre">Cockpit</h1>', '<h1>Cockpit</h1>')],
+  ['badge toujours affiché', (s) => s.replace('${STATION_CONFIG.manager_role ? ` <span class="role-badge">${STATION_CONFIG.manager_role}</span>` : \'\'}', ' <span class="role-badge">${STATION_CONFIG.manager_role}</span>')],
   ['bouton Menu perdu', (s) => s.replace('class="menu-btn">☰ Menu</a>`;', 'class="menu-btn"></a>`;')],
   ['suivi du thème perdu', (s) => s.replace('NexusBanniereStation.suivreTheme();', '')],
   ['couleur en dur', (s) => s.replace('#nexus-header.cockpit-bandeau .greet{font-size:16px;', '#nexus-header.cockpit-bandeau .greet{color:#ffffff; font-size:16px;')],
 ];
-function verifierMut(s) { const b = (s.match(/\/\* En-tête de Cockpit \(décision du gérant[\s\S]*?(?=<\/style>)/) || [''])[0]; return [/jour: 'assets\/cockpit\/cockpit-entete-jour-1200\.webp', nuit: 'assets\/cockpit\/cockpit-entete-nuit-1200\.webp'/.test(s), /min-height:176px;/.test(s), /<h1 class="nx-titre">Cockpit<\/h1>/.test(s), /class="menu-btn">☰ Menu<\/a>`;/.test(s), /NexusBanniereStation\.suivreTheme\(\)/.test(s), !/#[0-9a-fA-F]{3,8}\b/.test(b.replace(/\/\*[\s\S]*?\*\//g, ''))]; }
+function verifierMut(s) { const b = (s.match(/\/\* En-tête de Cockpit \(décision du gérant[\s\S]*?(?=<\/style>)/) || [''])[0]; return [/jour: 'assets\/cockpit\/cockpit-entete-jour-1200\.webp', nuit: 'assets\/cockpit\/cockpit-entete-nuit-1200\.webp'/.test(s), /min-height:176px;/.test(s), /<h1 class="nx-titre">Cockpit<\/h1>/.test(s), /class="menu-btn">☰ Menu<\/a>`;/.test(s), /NexusBanniereStation\.suivreTheme\(\)/.test(s), /manager_role \? ` <span class="role-badge">/.test(s), !/#[0-9a-fA-F]{3,8}\b/.test(b.replace(/\/\*[\s\S]*?\*\//g, ''))]; }
 ok(verifierMut(CK).every(Boolean), 'état de référence des mutants');
 for (const [nom, f] of MUT) { const s2 = f(CK); if (s2 === CK) throw new Error('mutant sans effet : ' + nom); ok(verifierMut(s2).some((c) => !c), 'mutant « ' + nom + ' » : détecté'); }
 console.log(n + ' épreuves');

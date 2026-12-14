@@ -54,9 +54,9 @@
   background:linear-gradient(90deg,var(--panel-raised),var(--hairline),var(--panel-raised)); background-size:200% 100%; animation:z-sq 1.2s linear infinite;}
 @keyframes z-sq{to{background-position:-200% 0;}}
 @media (prefers-reduced-motion: reduce){.squelette{animation:none;}}
-/* Réserve de hauteur de l'en-tête, par gabarit réel (Guardian 7700513864 et 7701067796) : hauteurs finales relevées en Production, 258 px à 1280 px, 362 px à 768 px, 280 px à 640 px, 338 px à 375 px
+/* Réserve de hauteur de l'en-tête, par gabarit réel (Guardian 7700513864 et 7701067796) : hauteurs finales relevées en Production, 258 px à 1280 px, 362 px à 768 px, 280 px à 640 px, 384 px à 375 px
    (avant : 236 px, puis 0 en dessous de 640 px). 1024 px n'a pas été mesuré : il suit le gabarit bureau (258 px) dès 900 px. Une réserve plus haute que le contenu ne décale rien ; plus basse, elle laisse un petit saut. */
-@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:338px;}}
+@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:384px;}}   /* 384 px mesuré en Production à 375 px après la pastille de largeur stable (Guardian 7702299950) */
 /* La pastille de couverture garde la même largeur avant et après la lecture : sinon, à 375 px, le texte final plus court la fait remonter sur la rangée des champs (46 px de moins en fin de chargement). */
 #z1TxtCouverture{display:inline-block; min-width:25ch;}
 

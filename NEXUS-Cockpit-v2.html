@@ -1738,7 +1738,7 @@
           <div class="cockpit-id">
             <div class="logo-frame"><img class="logo" src="${STATION_CONFIG.logo_url}" alt="${STATION_CONFIG.station_nom}" onerror="this.style.display='none'"></div>
             <div class="id">
-              <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom} <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
+              <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom}${STATION_CONFIG.manager_role ? ` <span class="role-badge">${STATION_CONFIG.manager_role}</span>` : ''}</div>
               <div class="station">${STATION_CONFIG.station_nom}</div>
             </div>
           </div>
