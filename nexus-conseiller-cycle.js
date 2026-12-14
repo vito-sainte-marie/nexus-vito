@@ -37,6 +37,41 @@
     (e.rappels || []).forEach(r => { const et = etatRappel(r); if (et && et.le && jourDeStation(et.le, fuseau) === jour) out.push({ source: 'rappel', id: String(r.id), libelle: r.texte || 'Rappel', sujet: r, le: et.le }); });
     return out.sort((a, b) => String(b.le).localeCompare(String(a.le)) || a.id.localeCompare(b.id));
   }
-  global.NexusCycle = { LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
+
+  // ---- Lot 4a (A5, Guardian 7714151986) : l'état d'une DÉCISION notée, d'après la mesure de son résultat. Rien n'est écrit, rien n'est lu : tout est paramètre.
+  // Quatre états : « À réexaminer » (évolution mesurée <= SEUIL_REEXAMEN, le SEUIL_BAISSE du moteur, -30 %), « Favorable » (positive ou nulle), « En observation » (entre les deux),
+  // « En attente de mesure » (la décision a une référence mais aucune période comparable n'existe encore, ou l'article n'y figure pas). Une décision sans CA de référence ni période n'est pas
+  // mesurable : elle n'est dans aucun état (jamais un état inventé). Le compteur de Suivre est le nombre de décisions « À réexaminer ».
+  // Ancienneté (proposition 4a) : une mesure est « ancienne » quand la période qui la porte a fini il y a plus de ANCIENNETE_MESURE_JOURS jours (21, la fraîcheur que le moteur de tendances
+  // exige d'une paire de périodes : NexusPeriodes.FRAICHEUR_MAX_JOURS). Elle est alors dite telle, jamais présentée comme la situation actuelle. Le jour de la station inconnu : pas de jugement.
+  const SEUIL_REEXAMEN = -0.30;
+  const ANCIENNETE_MESURE_JOURS = 21;
+  const ECART_DUREE_MAX = 0.2; // même tolérance que l'ancien bouclage : durée de la période de résultat à 20 % près de la période de référence
+  const LIBELLE_MESURE = { reexaminer: 'À réexaminer', favorable: 'Favorable', observation: 'En observation', attente: 'En attente de mesure' };
+  const jours = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
+  const joursEntre = (debut, fin) => { const a = jours(debut), b = jours(fin); return a === null || b === null ? null : Math.round(b - a) + 1; };
+  // decisions : lignes de journal_decisions ; periodes : [{debut, fin, duree}] ; caParCle : { 'debut|fin|categorie|article': CA } ; aujourdhui : AAAA-MM-JJ du jour de la station.
+  function mesurerDecisions(decisions, periodes, caParCle, aujourdhui, seuil) {
+    const limite = seuil != null ? seuil : SEUIL_REEXAMEN;
+    const ps = (periodes || []).slice().sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
+    const out = [];
+    (decisions || []).forEach(d => {
+      if (!d || d.ca_reference == null || !d.periode_reference_fin || !d.periode_reference_debut) return;
+      const dureeRef = joursEntre(d.periode_reference_debut, d.periode_reference_fin);
+      const p = dureeRef === null ? null : ps.find(x => String(x.debut) > String(d.periode_reference_fin) && Math.max(x.duree, dureeRef) > 0 && Math.abs(x.duree - dureeRef) / Math.max(x.duree, dureeRef) <= ECART_DUREE_MAX);
+      const caApres = p ? (caParCle || {})[`${p.debut}|${p.fin}|${d.categorie || ''}|${d.article}`] : undefined;
+      if (!p || caApres == null || !(Number(d.ca_reference) > 0)) { out.push({ decision: d, etat: 'attente', periodeResultat: null, caApres: null, evolution: null, ancienne: false }); return; }
+      const evolution = (caApres - d.ca_reference) / d.ca_reference;
+      const age = aujourdhui ? (jours(aujourdhui) - jours(p.fin)) : null;
+      out.push({ decision: d, etat: evolution <= limite ? 'reexaminer' : evolution >= 0 ? 'favorable' : 'observation', periodeResultat: p, caApres, evolution, ancienne: age !== null && age > ANCIENNETE_MESURE_JOURS });
+    });
+    return out;
+  }
+  // Identifiants de candidat dont une décision attend encore sa mesure : l'article reste écarté tant que c'est vrai, et seulement tant que c'est vrai.
+  const estAReexaminer = (m) => !!m && m.etat === 'reexaminer';
+  const candidatsEnAttente = (mesures) => new Set((mesures || []).filter(m => m.etat === 'attente').map(m => m.decision.candidate_id));
+  const ddmm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
+  const phraseMesure = (m) => m && m.periodeResultat ? `Mesurée sur la période du ${ddmm(m.periodeResultat.debut)} au ${ddmm(m.periodeResultat.fin)}${m.ancienne ? ' (mesure ancienne : à vérifier sur la période actuelle)' : ''}.` : 'Pas encore de période comparable.';
+  global.NexusCycle = { estAReexaminer, mesurerDecisions, candidatsEnAttente, phraseMesure, LIBELLE_MESURE, SEUIL_REEXAMEN, ANCIENNETE_MESURE_JOURS, LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCycle;
 })(typeof window !== 'undefined' ? window : globalThis);

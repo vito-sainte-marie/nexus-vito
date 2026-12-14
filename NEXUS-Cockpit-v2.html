@@ -294,6 +294,7 @@
   .priorite-temps{margin-top:10px; font-family:var(--mono); font-size:10.5px; color:var(--cyan); text-align:center;}
   .plan-impact{margin-top:12px; padding:10px 12px; background:var(--panel-raised); border-radius:8px; font-size:12px;}
   .plan-impact b{color:var(--green);}
+  .mesure-etat{margin-left:6px; padding:2px 8px; border:1px solid var(--hairline); border-radius:8px; font-family:var(--mono); font-size:10.5px; color:var(--text-mid)} .bouclage-periode{margin-top:4px; font-size:11.5px; color:var(--text-mid)} .dev-ventes-anciennes{margin:0 0 10px; padding:10px 12px; border:1px solid var(--hairline); border-left:3px solid var(--amber); border-radius:8px; font-size:12.5px; color:var(--text)}
   .a-venir{margin:12px 0 0; border:1px solid var(--hairline); border-radius:10px; padding:0 12px; color:var(--text-mid); font-size:12.5px} .a-venir summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600} .a-venir ul{list-style:none; margin:0; padding:0} .a-venir-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--hairline)} .a-venir-texte{display:flex; flex-direction:column; flex:1 1 180px; min-width:0; color:var(--text)} .a-venir-date{font:600 11.5px var(--mono); color:var(--text-mid)} .a-venir-ligne .plan-rappel-fait{width:auto; margin-top:0; min-height:44px; padding:0 12px} .a-venir .voir-autres{margin:4px 0 10px}
   .pastille-etat{display:inline-block; margin:4px 0 0 8px; padding:2px 9px; border:1px solid var(--hairline); border-radius:20px; font:600 11px var(--mono); color:var(--text-mid); white-space:nowrap}
   .signal-gestes{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px} .signal-geste{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--text); font:600 12.5px var(--mono); cursor:pointer} .signal-geste:focus-visible,.geste-dialogue button:focus-visible,.geste-dialogue textarea:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
@@ -448,10 +449,10 @@
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
-<script src="nexus-conseiller.js?v=20261214a4"></script>
+<script src="nexus-conseiller.js?v=20261214a5"></script>
 <script src="nexus-etats-conseiller.js"></script>
-<script src="nexus-conseiller-classement.js?v=20261214-2000"></script>
-<script src="nexus-conseiller-cycle.js?v=20261214e1"></script>
+<script src="nexus-conseiller-classement.js?v=20261214-4a"></script>
+<script src="nexus-conseiller-cycle.js?v=20261214e2"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-dates-courtes-donnees.js?v=20261214d1"></script>
 <script src="nexus-conseiller-donnees.js?v=20261214s4"></script>
@@ -1009,15 +1010,21 @@
     let IMPORT_CADENCE = null;
     let DATE_CAISSE = null;
     let DATE_STOCK = null;
+    // Lot 4a (A5) : état de chaque décision notée d'après la mesure de son résultat (module NexusCycle, pur). Même mesure qu'avant le lot (période de résultat à 20 % de durée près), quatre états.
+    function mesuresDecisions() { return NexusCycle.mesurerDecisions(JOURNAL_DECISIONS, PERIODES_TRIEES_MEMOIRE, CA_PAR_PERIODE_ARTICLE, jourDuClassement()); }
     function plansDisponibles() {
       // VALIDEES_SITE vient de journal_decisions (base de données, partagée par toute l'équipe) depuis le 23/07/2026 — plus de localStorage.
-      return PLANS_ACTION.filter(p => !p.validable || !actionNotee(p));
+      // Lot 4a (A2) : un article n'est écarté que tant qu'une décision qui le concerne attend sa mesure ; une fois mesurée, il peut revenir.
+      const enAttente = NexusCycle.candidatsEnAttente(mesuresDecisions());
+      return PLANS_ACTION.filter(p => !p.validable || (!actionNotee(p) && !enAttente.has(p.candidate_id)));
     }
     // Répartition pure : mêmes plans, mêmes signaux, chacun dans un seul rang (urgences, ou son groupe).
     function repartition() {
       const r = { urgences: { plans: [], signaux: [] }, groupes: {} };
       GROUPES.forEach(g => { r.groupes[g] = { plans: [], signaux: [] }; });
+      const jour0 = jourDuClassement();
       plansDisponibles().forEach((p, i) => {
+        if (NexusClassement.horsCockpit(p, jour0)) return; // lot 4a (A2 à A4) : plans écartés par le tableau, sans carte de remplacement
         const g = groupePlan(p);
         r.groupes[g].plans.push({ p, i });
         if (planUrgent(p)) r.urgences.plans.push({ p, i });
@@ -1034,11 +1041,15 @@
         r.groupes[g].plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p, jour));
         r.groupes[g].signaux = NexusClassement.ordonnerSignaux(r.groupes[g].signaux, jour);
       });
+      // Lot 4a (A2) : Développer = les cinq plus fortes baisses de chiffre d'affaires, par le module de classement.
+      const dev = r.groupes.developper.plans;
+      r.groupes.developper.plans = NexusClassement.selectionnerDeveloppement(dev.map(x => x.p), jour).map(p => dev.find(x => x.p === p));
+      // Lot 4a (A1) : une urgence est comptée UNE fois, dans le bloc des urgences ; Agir ne compte que ce qui n'est pas une urgence. A5 : le compteur de Suivre = les décisions à réexaminer.
       r.comptes = {
-        agir: r.groupes.agir.plans.length + r.groupes.agir.signaux.length,
+        agir: r.groupes.agir.plans.filter(({ p }) => !planUrgent(p)).length + r.groupes.agir.signaux.filter(s => !signalUrgent(s)).length,
         organiser: r.groupes.organiser.plans.length + ((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0),
         developper: r.groupes.developper.plans.length,
-        suivre: r.groupes.suivre.plans.length + r.groupes.suivre.signaux.length + BOUCLAGE_N + (MEILLEUR_SUCCES ? 1 : 0),
+        suivre: mesuresDecisions().filter(NexusCycle.estAReexaminer).length,
       };
       return r;
     }
@@ -1079,6 +1090,26 @@
       return et ? `<span class="pastille-etat" data-etat="${et.code}">${et.libelle}${et.le ? ' le ' + String(et.le).slice(8, 10) + '/' + String(et.le).slice(5, 7) : ''}</span>` : '';
     }
     // Lot 3b : « Traité aujourd'hui (N) » en fin de Suivre, hors compte, replié : les éléments résolus dont la résolution tombe dans le jour de la station (signaux et rappels ; les écarts de caisse ne sont pas lus par la vue `v_caisse_ecart_a_traiter`).
+    // Lot 4a (A6) : si l'import des ventes est en retard, Développer le dit, avec la période réellement lue (ancienneté de la donnée : fin de période), distincte du retard d'import (cadence). Aucun seuil nouveau.
+    function noteVentesAnciennes(plans) {
+      if (!IMPORT_CADENCE || String(IMPORT_CADENCE.etat) !== 'en_retard') return '';
+      const avecPeriode = (plans || []).map(x => x.p).find(p => p.periode_reference_debut && p.periode_reference_fin);
+      const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
+      const texte = avecPeriode
+        ? `Recommandations issues des ventes du ${jm(avecPeriode.periode_reference_debut)} au ${jm(avecPeriode.periode_reference_fin)}, à vérifier sur la situation actuelle.`
+        : 'Recommandations issues de ventes dont la période est inconnue, à vérifier sur la situation actuelle.';
+      return `<div class="dev-ventes-anciennes" role="note">${texte}</div>`;
+    }
+    // Lot 4a (A5) : les signaux en observation (confiance C ou D, ou anciens) forment un espace replié, par domaine, HORS compte.
+    function signauxObservationHtml(signaux) {
+      const l = signaux || [];
+      if (!l.length) return '';
+      const parDomaine = new Map();
+      l.forEach(s => { const d = NexusRisques.domaineLabelSignal(s); if (!parDomaine.has(d)) parDomaine.set(d, []); parDomaine.get(d).push(s); });
+      const blocs = Array.from(parDomaine.entries()).sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0]), 'fr'))
+        .map(([d, ss]) => `<details class="a-venir obs-domaine"><summary>${echapperAVenir(d)} (${ss.length})</summary>${listeBornee(ss.map(x => ligneSignal(x).html))}</details>`).join('');
+      return `<details class="a-venir obs-signaux"><summary>Signaux en observation (${l.length}), hors compte</summary>${blocs}</details>`;
+    }
     function traitesHtml() {
       const l = TRAITES_DU_JOUR || [];
       if (!l.length) return '';
@@ -1171,7 +1202,7 @@
           .concat(r.groupes.agir.signaux.filter(s => !signalUrgent(s)).map(s => ligneSignal(s).html)),
         organiser: r.groupes.organiser.plans.map(({ p, i }) => carteAction(p, i)),
         developper: r.groupes.developper.plans.map(({ p, i }) => carteAction(p, i)),
-        suivre: r.groupes.suivre.plans.map(({ p, i }) => carteAction(p, i)).concat(r.groupes.suivre.signaux.map(s => ligneSignal(s).html)),
+        suivre: r.groupes.suivre.plans.map(({ p, i }) => carteAction(p, i)),
       };
       GROUPES.forEach(g => {
         const el = document.getElementById('liste' + g.charAt(0).toUpperCase() + g.slice(1));
@@ -1180,14 +1211,15 @@
         const urgentsDuGroupe = g === 'agir' ? r.urgences.plans.length + r.urgences.signaux.length : 0;
         let corps = listeBornee(lignes[g]);
         if (!lignes[g].length) {
-          corps = r.comptes[g] === 0
+          corps = (r.comptes[g] === 0 && !urgentsDuGroupe)
             ? (SOURCES_NON_LUES.size && g !== 'suivre'
               ? `<div class="sources-non-lues groupe-vide" role="status">${texteSourcesNonLues()}. Les priorités ne peuvent pas être établies sans ces lectures.</div>`
-              : `<div class="groupe-vide">${g === 'suivre' ? 'Rien à suivre pour le moment.' : 'Rien à faire ici.'}</div>`)
+              : `<div class="groupe-vide">${g === 'suivre' ? 'Aucune décision à réexaminer.' : 'Rien à faire ici.'}</div>`)
             : (urgentsDuGroupe ? `<div class="groupe-vide">${urgentsDuGroupe === 1 ? 'La seule action de ce groupe est affichée' : 'Les actions de ce groupe sont affichées'} dans les urgences, en haut de page.</div>` : '');
         }
         if (g === 'organiser') corps += aVenirHtml();
-        if (g === 'suivre') corps += traitesHtml();
+        if (g === 'developper') corps = noteVentesAnciennes(r.groupes.developper.plans) + corps;
+        if (g === 'suivre') corps += signauxObservationHtml(r.groupes.suivre.signaux) + traitesHtml();
         el.innerHTML = (nonLues.length && r.comptes[g] > 0 ? `<div class="sources-non-lues" role="status">${nonLues.join(' · ')}.</div>` : '') + corps;
       });
     }
@@ -1338,8 +1370,8 @@
       const el = document.getElementById('briefMini');
       if (!el) return;
       const r = repartition();
-      const total = GROUPES.reduce((n, g) => n + r.comptes[g], 0);
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
+      const total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
       let phrase;
       if (total === 0 && SOURCES_NON_LUES.size) {
@@ -1413,42 +1445,31 @@
     function renderBouclage() {
       const el = document.getElementById('bouclageSection');
       if (!el) return;
-      const decisions = JOURNAL_DECISIONS.filter(d => d.ca_reference != null && d.periode_reference_fin && d.periode_reference_debut);
-      const resultats = [];
-      decisions.forEach(d => {
-        const dureeRef = NexusPeriodes.joursEntre(d.periode_reference_debut, d.periode_reference_fin);
-        const periodeResultat = PERIODES_TRIEES_MEMOIRE
-          .filter(p => p.debut > d.periode_reference_fin)
-          .filter(p => {
-            const ecart = Math.max(p.duree, dureeRef) > 0
-              ? Math.abs(p.duree - dureeRef) / Math.max(p.duree, dureeRef) : 1;
-            return ecart <= 0.2;
-          })
-          .sort((a, b) => a.debut.localeCompare(b.debut))[0]; // la plus proche dans le temps d'abord
-        if (!periodeResultat) return; // pas encore assez de recul pour juger
-        const cle = `${periodeResultat.debut}|${periodeResultat.fin}|${d.categorie || ''}|${d.article}`;
-        const caApres = CA_PAR_PERIODE_ARTICLE[cle];
-        if (caApres == null || !(d.ca_reference > 0)) return; // article absent de cette période ou référence inexploitable — pas de conclusion fabriquée
-        resultats.push({ decision: d, periodeResultat, caApres, evolution: (caApres - d.ca_reference) / d.ca_reference });
-      });
-      BOUCLAGE_N = resultats.length;
-      if (!resultats.length) { el.innerHTML = ''; return; }
-      resultats.sort((a, b) => new Date(b.decision.created_at || b.decision.date) - new Date(a.decision.created_at || a.decision.date));
-      const aAfficher = resultats.slice(0, 3);
-      const reste = resultats.length - aAfficher.length;
+      // Lot 4a (A5) : toutes les décisions mesurables, en quatre états. Seules celles « À réexaminer » comptent (compteur de Suivre) et s'affichent d'emblée ; les autres sont repliées, hors compte.
+      const mesures = mesuresDecisions();
+      const date = (m) => new Date(m.decision.created_at || m.decision.date);
+      const tri = (a, b) => date(b) - date(a);
+      const parEtat = (e) => mesures.filter(m => m.etat === e).sort(tri);
+      const reex = mesuresDecisions().filter(NexusCycle.estAReexaminer).sort(tri);
+      BOUCLAGE_N = reex.length;
+      if (!mesures.length) { el.innerHTML = ''; return; }
+      const carte = (m) => {
+        const dateDecision = new Date(m.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
+        const mesure = m.evolution === null ? '' : ` — évolution observée : <b>${m.evolution >= 0 ? '+' : ''}${Math.round(m.evolution * 100)} %</b> (${Math.round(m.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(m.caApres).toLocaleString('fr-FR')} €)`;
+        return `
+          <div class="bouclage-card">
+            <div class="bouclage-meta">Décision du ${dateDecision} — ${m.decision.article} ${pastilleEtat(NexusCycle.etatDecision(m.decision))} <span class="mesure-etat">${NexusCycle.LIBELLE_MESURE[m.etat]}</span></div>
+            <div class="bouclage-texte">« ${m.decision.recommandation} »${mesure}.</div>
+            <div class="bouclage-periode">${NexusCycle.phraseMesure(m)}</div>
+          </div>`;
+      };
+      const replie = (e, titre) => { const l = parEtat(e); return l.length ? `<details class="a-venir"><summary>${titre} (${l.length}), hors compte</summary>${l.map(carte).join('')}</details>` : ''; };
+      const aAfficher = reex.slice(0, 3), reste = reex.length - aAfficher.length;
       el.innerHTML = `
         <div class="section-title">Évolution observée depuis la décision</div>
-        ${aAfficher.map(r => {
-          const positif = r.evolution >= 0;
-          const pct = Math.round(r.evolution * 100);
-          const dateDecision = new Date(r.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
-          return `
-          <div class="bouclage-card">
-            <div class="bouclage-meta">Décision du ${dateDecision} — ${r.decision.article} ${pastilleEtat(NexusCycle.etatDecision(r.decision))}</div>
-            <div class="bouclage-texte">« ${r.decision.recommandation} » — évolution observée : <b>${positif?'+':''}${pct} %</b> (${Math.round(r.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(r.caApres).toLocaleString('fr-FR')} €).</div>
-          </div>`;
-        }).join('')}
-        ${reste > 0 ? `<div style="font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:4px;">+ ${reste} autre${reste>1?'s':''} décision${reste>1?'s':''} déjà bouclée${reste>1?'s':''} — voir le Journal NEXUS pour l'historique complet.</div>` : ''}
+        ${reex.length ? `<div class="bouclage-reexamen">${aAfficher.map(carte).join('')}</div>` : '<div class="groupe-vide">Aucune décision à réexaminer.</div>'}
+        ${reste > 0 ? `<div style="font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:4px;">+ ${reste} autre${reste>1?'s':''} décision${reste>1?'s':''} à réexaminer — voir le Journal NEXUS.</div>` : ''}
+        ${replie('favorable', 'Favorables')}${replie('observation', 'En observation')}${replie('attente', 'En attente de mesure')}
       `;
     }
     // Remplace l'ancien bloc "Risques" fige en dur — celui-ci lit PIRE_RISQUE,

@@ -12,7 +12,7 @@ const CONNUES = [['produits', 'R4-RENFORT-A'], ['produits', 'R3-HAUSSE'], ['prod
 t('libellés validés par Guardian, un par nature', () => {
   const lib = (m, r) => N.nature(d(m, r)).libelle;
   assert.strictEqual(lib('produits', 'R4-RENFORT-A'), "Chiffre d'affaires à sécuriser"); assert.strictEqual(lib('produits', 'R3-HAUSSE'), 'Hausse de CA constatée');
-  assert.strictEqual(lib('marge', 'R5-MARGE-ECART'), 'Marge récupérable (hypothèse)'); assert.strictEqual(lib('produits', 'R2-BAISSE'), 'Perte constatée');
+  assert.strictEqual(lib('marge', 'R5-MARGE-ECART'), 'Marge récupérable (hypothèse)'); assert.strictEqual(lib('produits', 'R2-BAISSE'), "Baisse de chiffre d'affaires");
   assert.strictEqual(lib('caisse', 'R-CAISSE-ECART'), 'Écarts de caisse'); assert.strictEqual(lib('stock', 'R-STOCK-RAYON'), 'Risque stock estimé, valorisé au prix de vente, avant comptage');
   assert.ok(/^Impact FDJ : écart de caisse$/.test(lib('fdj', 'FDJ-ECART-CAISSE')), 'la nature FDJ est écrite');
 });

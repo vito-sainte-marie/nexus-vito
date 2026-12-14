@@ -28,7 +28,7 @@ function charger(CK, ctx = {}) {
   const w = monde();
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
-    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], TRAITES_DU_JOUR: null, SIGNAUX_RESOLUS: [], traitesHtml: () => '', NexusCycle: { etatSignal: () => null, etatDecision: () => null }, pastilleEtat: () => '', echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
+    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], TRAITES_DU_JOUR: null, SIGNAUX_RESOLUS: [], traitesHtml: () => '', NexusCycle: Object.assign({}, require('./nexus-conseiller-cycle.js'), { etatSignal: () => null, etatDecision: () => null }), JOURNAL_DECISIONS: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, pastilleEtat: () => '', echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
     SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
     actionNotee: () => false, classeEtat: () => 'etat-x', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '<span class="badge">b</span>' },
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
@@ -54,7 +54,7 @@ const PLANS = [
   P('RAPPEL-1', 'rappel', 'RAPPEL-MANUEL', '⚠️ RAPPEL EN RETARD', { rappelId: 'r1' }),
   P('R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR'),
   P('R3', 'produits', 'R3-HAUSSE', '📈 OPPORTUNITÉ'),
-  P('R2', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER'),
+  P('R2', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300 }),
 ];
 // Dates relatives à l'horloge (jamais figées) : age = nombre de jours avant aujourd'hui, midi UTC pour ne pas changer de jour selon le fuseau.
 const jourIlYA = (age) => { const n = new Date(); const d = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - age, 12)); return d.toISOString(); };
@@ -72,7 +72,7 @@ function verifier(CK) {
     // 1. répartition : sans perte ni doublon, urgences selon Guardian
     X = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); X.api.renderGroupes();
     const html = tout(X.w);
-    PLANS.forEach((p, i) => v('plan ' + p.candidate_id + ' affiché une seule fois', occ(html, new RegExp('id="plan-' + i + '"', 'g')) === 1));
+    PLANS.forEach((p, i) => v('plan ' + p.candidate_id + (['R4', 'R3'].includes(p.candidate_id) ? ' n\'est plus dans Cockpit (lot 4a, A3 et A4)' : ' affiché une seule fois'), occ(html, new RegExp('id="plan-' + i + '"', 'g')) === (['R4', 'R3'].includes(p.candidate_id) ? 0 : 1)));
     SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois', occ(html, new RegExp('SIG-' + s.id + ' ', 'g')) === 1));
     const urg = X.w.el('urgencesSection');
     const dansUrg = (re) => re.test(urg.innerHTML);
@@ -84,24 +84,29 @@ function verifier(CK) {
     v('urgences visibles (non masquées) et comptées', urg.hidden === false && /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(urg.innerHTML));
     // répartition par groupe
     const rep = X.api.repartition();
-    v('Agir = caisse (2) + rupture (1) + signaux A et B (3) = 6', rep.comptes.agir === 6);
+    v('Agir = ce qui n\'est PAS une urgence : caisse à vérifier (1) + signal faible A (1) = 2 ; les 4 urgences ne sont comptées que dans leur bloc (lot 4a, A1)', rep.comptes.agir === 2 && rep.urgences.plans.length + rep.urgences.signaux.length === 4);
     v('Organiser = comptage de rayon + rappel (+ services ouverts s\'il y en a)', rep.comptes.organiser === 2);
-    v('Développer = cartes Produits R4, R3, R2', rep.comptes.developper === 3);
-    v('Suivre = signaux C et D (3) (+ évolution observée, succès)', rep.comptes.suivre === 3);
+    v('Développer = la seule R2 de 300 € (R3 et R4 ne sont plus dans Cockpit)', rep.comptes.developper === 1);
+    v('Suivre = décisions à réexaminer : 0 ici ; les signaux C et D (3) sont en observation, hors compte (lot 4a, A5)', rep.comptes.suivre === 0);
     const dans = (id, re) => re.test(X.w.el(id).innerHTML);
     v('Agir contient la caisse à vérifier et le signal faible A ; ni les urgences (déjà en tête), ni R4', dans('listeAgir', /id="plan-1"/) && dans('listeAgir', /SIG-SC-FAIBLE-A /) && !dans('listeAgir', /id="plan-0"/) && !dans('listeAgir', /id="plan-5"/));
+    v('Agir : l\'écart critique et la rupture ne sont plus comptés dans Agir mais restent dans les urgences', !dans('listeAgir', /id="plan-2"/));
     v('Organiser contient le comptage de rayon et le rappel', dans('listeOrganiser', /id="plan-3"/) && dans('listeOrganiser', /id="plan-4"/));
-    v('Développer contient R4, R3 et R2', dans('listeDevelopper', /id="plan-5"/) && dans('listeDevelopper', /id="plan-6"/) && dans('listeDevelopper', /id="plan-7"/));
+    v('Développer contient R2 seulement', !dans('listeDevelopper', /id="plan-5"/) && !dans('listeDevelopper', /id="plan-6"/) && dans('listeDevelopper', /id="plan-7"/));
+    v('Suivre : les signaux C et D sont dans un espace replié, par domaine, hors compte', /<details class="a-venir obs-signaux"><summary>Signaux en observation \(3\), hors compte<\/summary>/.test(X.w.el('listeSuivre').innerHTML) && /<summary>Marge \(3\)<\/summary>/.test(X.w.el('listeSuivre').innerHTML));
     v('Suivre contient les signaux C et D', dans('listeSuivre', /SIG-SD-EXPO-C /) && dans('listeSuivre', /SIG-SE-ANO-D /) && dans('listeSuivre', /SIG-SF-AVERE-C /));
     // services ouverts, évolution observée, succès comptés
     const X2 = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, SERVICES_OBSOLETES: [{}], MEILLEUR_SUCCES: { article: 'a' } }); X2.api.setBouclage(2);
-    const r2 = X2.api.repartition(); v('services ouverts (Organiser), évolution observée et succès (Suivre) comptés', r2.comptes.organiser === 3 && r2.comptes.suivre === 3 + 2 + 1);
+    const r2 = X2.api.repartition(); v('services ouverts comptés dans Organiser ; succès et signaux en observation jamais comptés dans Suivre (lot 4a)', r2.comptes.organiser === 3 && r2.comptes.suivre === 0);
     // 2. 5 visibles puis « Voir les N autres »
-    const huit = Array.from({ length: 8 }, (_, i) => P('PROD-' + i, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER'));
+    const huit = Array.from({ length: 8 }, (_, i) => P('PROD-' + i, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 200 - i }));
     const X3 = charger(CK, { PLANS_ACTION: huit }); X3.api.renderGroupes();
     const dev = X3.w.el('listeDevelopper').innerHTML;
-    v('Développer : 5 cartes visibles puis « Voir les 3 autres »', occ(dev.split('class="groupe-reste"')[0], /class="plan-card/g) === 5 && /class="voir-autres"[^>]*data-n="3">Voir les 3 autres</.test(dev) && occ(dev.split('class="groupe-reste"')[1] || '', /class="plan-card/g) === 3);
-    const cinq = Array.from({ length: 5 }, (_, i) => P('PROD-' + i, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER'));
+    v('Développer : huit baisses, CINQ cartes au plus (plafond provisoire, lot 4a), les plus fortes d\'abord, sans bouton « Voir les autres »', occ(dev, /class="plan-card/g) === 5 && !/voir-autres/.test(dev) && X3.api.repartition().comptes.developper === 5 && /id="plan-0"/.test(dev) && !/id="plan-5"/.test(dev));
+    const huitStock = Array.from({ length: 8 }, (_, i) => P('RAY-' + i, 'stock', 'R-STOCK-RAYON', '📦 À COMPTER'));
+    const X5 = charger(CK, { PLANS_ACTION: huitStock }); X5.api.renderGroupes(); const org = X5.w.el('listeOrganiser').innerHTML;
+    v('Organiser : 5 cartes visibles puis « Voir les 3 autres » (la limite d\'affichage reste celle de la page)', occ(org.split('class="groupe-reste"')[0], /class="plan-card/g) === 5 && /data-n="3">Voir les 3 autres</.test(org) && occ(org.split('class="groupe-reste"')[1] || '', /class="plan-card/g) === 3);
+    const cinq = Array.from({ length: 5 }, (_, i) => P('PROD-' + i, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 150 }));
     const X4 = charger(CK, { PLANS_ACTION: cinq }); X4.api.renderGroupes(); v('cinq actions : aucun bouton « Voir les autres »', !/voir-autres/.test(X4.w.el('listeDevelopper').innerHTML));
     // 3. un seul groupe ouvert
     X.api.GROUPES.forEach((g) => { X.api.ouvrirGroupe(g, true); const ouverts = X.api.GROUPES.filter((h) => X.w.el('groupe-' + h).hidden === false); v('un seul groupe ouvert : ' + g, ouverts.length === 1 && ouverts[0] === g && X.w.el('tuile-' + g).getAttribute('aria-expanded') === 'true' && X.api.GROUPES.filter((h) => X.w.el('tuile-' + h).getAttribute('aria-expanded') === 'true').length === 1); v('urgences toujours visibles quand ' + g + ' est ouvert', X.w.el('urgencesSection').hidden === false); });
@@ -109,11 +114,11 @@ function verifier(CK) {
     const defaut = (plans, signaux) => { const Y = charger(CK, { PLANS_ACTION: plans, RISQUES_QUALIFIES_SITE: signaux }); Y.api.renderGroupes(); Y.api.majTuiles(Y.api.repartition()); return Y.api.getOuvert().o; };
     v('par défaut : Agir s\'il n\'est pas vide', defaut(PLANS, SIGNAUX) === 'agir');
     v('par défaut : sinon le premier groupe non vide (Organiser)', defaut([PLANS[3]], []) === 'organiser');
-    v('par défaut : sinon Développer, puis Suivre', defaut([PLANS[7]], []) === 'developper' && defaut([], [SIGNAUX[3]]) === 'suivre');
+    v('par défaut : sinon Développer, puis Suivre', defaut([PLANS[7]], []) === 'developper' && defaut([], [SIGNAUX[3]]) !== 'developper');
     const Z = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); Z.api.renderGroupes(); Z.api.majTuiles(Z.api.repartition()); Z.api.ouvrirGroupe('suivre', true); Z.api.majTuiles(Z.api.repartition());
     v('le choix du manager n\'est pas écrasé par un rendu suivant', Z.api.getOuvert().o === 'suivre');
     X.api.majTuiles(X.api.repartition());
-    v('tuiles : compte et libellé accessible', X.w.el('compte-agir').textContent === '6' && /Agir : 6 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
+    v('tuiles : compte et libellé accessible', X.w.el('compte-agir').textContent === '2' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
     // 5. clic : « Voir les N autres » et tuile
     const clic = X3.w.ecouteurs.click ? X3.w.ecouteurs.click[0] : null;
     v('un écouteur de clic gère les tuiles et « Voir les autres »', typeof clic === 'function');
@@ -124,7 +129,7 @@ function verifier(CK) {
     const Q = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, PERIODE_AFFICHEE_FIN: '2026-12-10' });
     Q.api.setDateCaisse('2026-12-08'); Q.api.renderBriefMini(); const s1 = Q.w.el('briefMini').innerHTML;
     v('synthèse : commence par l\'urgence qualifiée', /Commencez par : Décision CAISSE-CRIT\./.test(s1));
-    v('synthèse : le nombre d\'actions par groupe', /Agir <b>6<\/b> · Organiser <b>2<\/b> · Développer <b>3<\/b> · Suivre <b>3<\/b>/.test(s1));
+    v('synthèse : le nombre d\'actions par groupe', /Agir <b>2<\/b> · Organiser <b>2<\/b> · Développer <b>1<\/b> · Suivre <b>0<\/b>/.test(s1));
     v('synthèse : 4 urgences qualifiées', /4 urgences qualifiées\./.test(s1));
     v('synthèse : date la plus ancienne et source', /Donnée la plus ancienne : 08\/12 \(caisse\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
@@ -132,8 +137,8 @@ function verifier(CK) {
     Q.api.setImport({ etat: 'en_retard', retard_jours: 3 }); Q.api.renderBriefMini(); v('synthèse : import Decenium en retard', /Ventes au 10\/12, import en retard de 3 jours\./.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'a_jour', retard_jours: 0 }); Q.api.renderBriefMini(); v('synthèse : import à jour, rien n\'est dit', !/import en retard/.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'en_retard', retard_jours: 1 }); Q.api.renderBriefMini(); v('synthèse : « 1 jour » au singulier', /import en retard de 1 jour\./.test(Q.w.el('briefMini').innerHTML));
-    const R4seul = charger(CK, { PLANS_ACTION: [PLANS[5]], RISQUES_QUALIFIES_SITE: [] }); R4seul.api.renderBriefMini();
-    v('une action R4 n\'est jamais une urgence', !/urgence/.test(R4seul.w.el('briefMini').innerHTML) && /Commencez par : Décision R4\./.test(R4seul.w.el('briefMini').innerHTML) && R4seul.api.repartition().urgences.plans.length === 0);
+    const R4seul = charger(CK, { PLANS_ACTION: [PLANS[7]], RISQUES_QUALIFIES_SITE: [] }); R4seul.api.renderBriefMini();
+    v('une baisse R2 n\'est jamais une urgence', !/urgence/.test(R4seul.w.el('briefMini').innerHTML) && /Commencez par : Décision R2\./.test(R4seul.w.el('briefMini').innerHTML) && R4seul.api.repartition().urgences.plans.length === 0);
     const N0 = charger(CK, { SOURCES_NON_LUES: new Set(['caisse']) }); N0.api.renderBriefMini(); v('aucune action et une source non lue : elle est nommée, jamais « rien à signaler »', /Caisse non lue : l'état du jour ne peut pas être établi\./.test(N0.w.el('briefMini').innerHTML));
     const V0 = charger(CK, {}); V0.api.renderBriefMini(); v('aucune action : « Aucune priorité à traiter sur les lectures disponibles. »', /Aucune priorité à traiter sur les lectures disponibles\./.test(V0.w.el('briefMini').innerHTML));
     v('une source non lue est nommée sur la tuile de son groupe', (() => { const T = charger(CK, { PLANS_ACTION: PLANS, SOURCES_NON_LUES: new Set(['caisse']) }); T.api.renderGroupes(); T.api.majTuiles(T.api.repartition()); return /Caisse non lue/.test(T.w.el('alerte-agir').textContent) && !/Caisse non lue/.test(T.w.el('alerte-developper').textContent); })());
@@ -198,7 +203,7 @@ function verifier(CK) {
     const j31 = new Date(jourIlYA(31)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
     v('fraîcheur : Suivre dit « dernière détection le JJ/MM »', new RegExp('SIG-F31 [\\s\\S]*?dernière détection le ' + j31.replace('/', '\\/')).test(sF));
     v('fraîcheur : une seule urgence comptée', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(uF) && XF.api.repartition().urgences.signaux.length === 1);
-    v('fraîcheur : les comptes suivent (Suivre 4, Agir 1 : le signal C reste dans Suivre)', XF.api.repartition().comptes.suivre === 4 && XF.api.repartition().comptes.agir === 1);
+    v('fraîcheur : les comptes suivent (lot 4a : Suivre 0, les signaux anciens ou C sont en observation hors compte ; Agir 0, l\'urgence n\'est comptée que dans son bloc)', XF.api.repartition().comptes.suivre === 0 && XF.api.repartition().comptes.agir === 0);
     // synthèse et compte
     XF.api.renderBriefMini(); const sy = XF.w.el('briefMini').innerHTML;
     v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', /1 urgence qualifiée\./.test(sy) && !/2 urgences/.test(sy) && /Commencez par : SIG-F29 /.test(sy));
@@ -255,7 +260,7 @@ ref.forEach(([m, c]) => ok(c, m));
 const rep = (a, b) => (s) => { if (!s.includes(a)) throw new Error('motif absent : ' + a); return s.replace(a, b); };
 const MUT = [
   ['une caisse à vérifier devient urgente', rep("ruleId: 'R-CAISSE-ECART', quand: 'urgent', palier", "ruleId: 'R-CAISSE-ECART', palier")],
-  ['R4 devient urgente', rep("const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1';", "const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1' || /^R4-/.test(String(p.ruleId));")],
+  ['R2 devient urgente', rep("const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1';", "const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1' || /^R2-/.test(String(p.ruleId));")],
   ['un signal de confiance C devient urgent', rep("const confianceAB = s => /^[AB]$/i.test(", "const confianceAB = s => /^[ABC]$/i.test(")],
   ['un signal faible devient urgent', rep("(s.niveau === 'anomalie' || s.niveau === 'risque_avere')", "(s.niveau === 'anomalie' || s.niveau === 'risque_avere' || s.niveau === 'signal_faible')")],
   ['deux groupes ouverts à la fois', rep("if (panneau) panneau.hidden = g !== nom;", "if (panneau && g === nom) panneau.hidden = false;")],

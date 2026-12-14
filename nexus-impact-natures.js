@@ -11,7 +11,7 @@
   const PAR_REGLE = {
     'produits|R4-RENFORT-A': { cle: 'ca_a_securiser', libelle: "Chiffre d'affaires à sécuriser" },
     'produits|R3-HAUSSE': { cle: 'hausse_ca', libelle: 'Hausse de CA constatée' },
-    'produits|R2-BAISSE': { cle: 'perte', libelle: 'Perte constatée' },
+    'produits|R2-BAISSE': { cle: 'perte', libelle: "Baisse de chiffre d'affaires" },
     'scanner_tarifaire|S1-VENTE-PERTE': { cle: 'vente_a_perte', libelle: 'Vente à perte constatée' },
     'scanner_tarifaire|S1-HAUSSE-PA': { cle: 'hausse_pa', libelle: "Hausse du prix d'achat, impact estimé" },
   };

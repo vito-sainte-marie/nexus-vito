@@ -15,6 +15,9 @@
   const PALIERS = ['P1', 'P2', 'P3', 'P4'];
   const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
   const RUPTURE_FRAICHEUR_JOURS = 7; // comptage de 7 jours ou moins (J-7 oui, J-8 non) ; sans date ou sans jour de station : jamais une urgence
+  // Lot 4a (Guardian 7714151986, A2, seuil et plafond PROVISOIRES, à confirmer par le gérant) : Développer ne montre que des baisses de chiffre d'affaires R2 d'au moins 100 € à durée égale, cinq au plus.
+  const SEUIL_DEVELOPPER_EUR = 100;
+  const PLAFOND_DEVELOPPER = 5;
   const FRAICHEUR_JOURS = 30; // un signal n'est une urgence que si sa dernière détection a moins de 30 jours (J-29 oui, J-30 non)
 
   // Tableau de règles, lu de haut en bas : la première ligne dont le moteur, le ruleId (absent = tous) et la condition (absente = toujours) conviennent s'applique.
@@ -30,8 +33,12 @@
     { moteur: 'stock',   ruleId: 'R-STOCK-ECART-COMPARABLE',         palier: 'P3', groupe: 'organiser', rang: 2 },
     { moteur: 'rappel',  ruleId: 'RAPPEL-MANUEL', quand: 'retard',   palier: 'P3', groupe: 'organiser', rang: 0 },
     { moteur: 'rappel',  ruleId: 'RAPPEL-MANUEL',                    palier: 'P3', groupe: 'organiser', rang: 1 },
-    { moteur: 'produits', quand: 'urgent',                           palier: 'P3', groupe: 'developper', rang: 0 },
-    { moteur: 'produits',                                            palier: 'P3', groupe: 'developper', rang: 1 },
+    // Produits (lot 4a, A2 à A4) : seules les baisses de chiffre d'affaires R2 d'au moins SEUIL_DEVELOPPER_EUR vont dans Développer ; R2 plus petites, R3 et R4 ne sont plus dans Cockpit (groupe null : « hors Cockpit »,
+    // jamais une carte de remplacement). Elles restent lisibles dans Produits.
+    { moteur: 'produits', ruleId: 'R2-BAISSE', quand: 'baisse100',    palier: 'P3', groupe: 'developper', rang: 0 },
+    { moteur: 'produits', ruleId: 'R2-BAISSE',                       palier: null, groupe: null, rang: 9 },
+    { moteur: 'produits', ruleId: 'R3-HAUSSE',                       palier: null, groupe: null, rang: 9 },
+    { moteur: 'produits', ruleId: 'R4-RENFORT-A',                    palier: null, groupe: null, rang: 9 },
     // Dates courtes (lot 2d, Guardian 7710307698) : les périmés sont dans Agir SANS être une urgence (décision du gérant) ; l'échéance proche et le contrôle ancien dans Organiser.
     { moteur: 'dates_courtes', ruleId: 'DC-PERIMES',        palier: 'P2', groupe: 'agir', rang: 0 },
     { moteur: 'dates_courtes', ruleId: 'DC-ECHEANCE-14J',   palier: 'P3', groupe: 'organiser', rang: 0 },
@@ -71,6 +78,7 @@
     if (!quand) return true;
     if (quand === 'recent7') return ruptureRecente(p.stock_date, aujourdhui);
     if (quand === 'urgent') { const E = etats(); return !!(E && E.urgent(p.etat)); }
+    if (quand === 'baisse100') return (Number(p.impact_eur) || 0) >= SEUIL_DEVELOPPER_EUR;
     if (quand === 'retard') return /EN RETARD/i.test(String(p.etat || ''));
     return false;
   }
@@ -91,6 +99,7 @@
       avertir('plan:' + (p && p.moteur) + ':' + (p && p.ruleId), '[classement] candidat inconnu du tableau (moteur ' + (p && p.moteur) + ', règle ' + (p && p.ruleId) + ') : rangé dans Suivre.');
       return { palier: 'P4', groupe: 'suivre', rang: 9, connu: false };
     }
+    if (r.groupe === null) return { palier: null, groupe: null, rang: r.rang, connu: true, hors: true };
     return { palier: r.palier, groupe: r.groupe, rang: r.rang, connu: true };
   }
   function classerSignal(s, aujourdhui) {
@@ -106,8 +115,9 @@
   const cmpTexte = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
   // Comparateurs : palier, rang du tableau, fraîcheur (plus récent d'abord ; sans date en dernier), impact décroissant, identifiant croissant.
+  const rangPalier = c => (c.palier === null ? PALIERS.length : PALIERS.indexOf(c.palier)); // un plan « hors Cockpit » passe après tous les autres
   function comparerPlans(a, b) {
-    return PALIERS.indexOf(a.c.palier) - PALIERS.indexOf(b.c.palier) || a.c.rang - b.c.rang
+    return rangPalier(a.c) - rangPalier(b.c) || a.c.rang - b.c.rang
       || impactPlan(b.x) - impactPlan(a.x) || cmpTexte(String(a.x.candidate_id), String(b.x.candidate_id));
   }
   function comparerSignaux(a, b) {
@@ -123,6 +133,12 @@
   function ordonnerAVenir(liste) {
     return (liste || []).slice().sort((a, b) => String(a.dateEcheance || '9999').localeCompare(String(b.dateEcheance || '9999')) || String(a.rappelId).localeCompare(String(b.rappelId)));
   }
+  // Lot 4a, A2 : Développer = les plans classés « developper », dans l'ordre de la règle (montant de baisse décroissant), PLAFOND_DEVELOPPER au plus. Le résultat ne dépend pas de l'ordre d'entrée.
+  function selectionnerDeveloppement(plans, aujourdhui) {
+    return ordonnerPlans((plans || []).filter(p => classerPlan(p, aujourdhui).groupe === 'developper'), aujourdhui).slice(0, PLAFOND_DEVELOPPER);
+  }
+  // Un plan que le tableau écarte de Cockpit (R2 sous le seuil, R3, R4).
+  const horsCockpit = (p, aujourdhui) => !!classerPlan(p, aujourdhui).hors;
   function comparerPlan(a, b, aujourdhui) { return comparerPlans({ x: a, c: classerPlan(a, aujourdhui) }, { x: b, c: classerPlan(b, aujourdhui) }); }
   function ordonnerSignaux(signaux, aujourdhui) {
     return (signaux || []).map(x => ({ x, c: classerSignal(x, aujourdhui) })).sort(comparerSignaux).map(e => e.x);
@@ -133,7 +149,7 @@
     return TABLEAU.some(r => r.moteur === moteur && (!r.ruleId || r.ruleId === ruleId));
   }
 
-  const API = { ordonnerAVenir, PALIERS, GROUPES, FRAICHEUR_JOURS, RUPTURE_FRAICHEUR_JOURS, ruptureRecente, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
+  const API = { selectionnerDeveloppement, horsCockpit, SEUIL_DEVELOPPER_EUR, PLAFOND_DEVELOPPER, ordonnerAVenir, PALIERS, GROUPES, FRAICHEUR_JOURS, RUPTURE_FRAICHEUR_JOURS, ruptureRecente, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
   global.NexusClassement = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
