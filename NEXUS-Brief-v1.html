@@ -469,7 +469,7 @@
 <script defer src="nexus-date-donnees.js?v=20261213p2"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
-<script defer src="nexus-risques-moteur.js?v=20261204ld-1500"></script>
+<script defer src="nexus-risques-moteur.js?v=20261214r8"></script>
 <script defer src="nexus-conseiller.js?v=20261128-0900"></script>
 <script defer src="nexus-impact-natures.js?v=20261206r2b"></script>
 <script defer src="nexus-badge-etat.js"></script>
@@ -696,22 +696,8 @@
     if (window.NexusDiagPerf) window.NexusDiagPerf.joindre('chargeurs', DIAG_FINS.slice());
   }
   // Lot CH-2b : signaux de risque qualifiés par domaine et phrases associées, au même endroit pour l'assemblage complet et pour les cartes Performance affichées avant la fin.
-  function qualifierSignauxRisque(signauxRisqueBruts) {
-    const signauxRisqueMargeQualifies = signauxRisqueBruts
-      .filter(s => s.domaine === 'marge' && s.niveau !== 'anomalie')
-      .map(s => ({ categorie: (s.cle_signal || '').replace('marge:categorie:', ''), niveau: s.niveau,
-        impact_mesure_eur: s.impact_mesure_eur, recurrence_count: s.recurrence_count, premiere_detection_le: s.premiere_detection_le }));
-    const signauxRisqueCaisseQualifies = signauxRisqueBruts
-      .filter(s => s.domaine === 'caisse' && s.niveau !== 'anomalie')
-      .map(s => ({ quart: (s.cle_signal || '').replace('caisse:quart:', ''), niveau: s.niveau }));
-
-    const phrasesRisqueMarge = signauxRisqueMargeQualifies
-      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — ${s.categorie}.`);
-    const phrasesRisqueCaisse = signauxRisqueCaisseQualifies
-      .map(s => `${NexusRisques.LABEL_NIVEAU[s.niveau] || s.niveau} — Quart ${s.quart}.`);
-
-    return { signauxRisqueMargeQualifies, signauxRisqueCaisseQualifies, phrasesRisqueMarge, phrasesRisqueCaisse };
-  }
+  // Voix unique Pulse/Brief : la règle vit dans NexusRisques (nexus-risques-moteur.js), partagée avec l'accueil.
+  function qualifierSignauxRisque(signauxRisqueBruts) { return NexusRisques.qualifierSignauxPourSecteurs(signauxRisqueBruts); }
 
   async function construireBrief() {
     if (DIAG_PERF) {

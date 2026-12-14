@@ -1839,8 +1839,10 @@
 <script defer src="nexus-brief-donnees.js?v=20261214p5"></script>
 <script defer src="nexus-app-donnees.js?v=20261213s1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261204la"></script>
+<script defer src="nexus-risques-moteur.js?v=20261214r8"></script>
+<script defer src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
-<script defer src="nexus-pulse-etats.js?v=20261213b1"></script>
+<script defer src="nexus-pulse-etats.js?v=20261214r8"></script>
 <script defer src="nexus-pulse-priorites.js?v=20261213g4"></script>
 <script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
@@ -1948,7 +1950,7 @@
     return check.statut === 'ok' ? check.secteurs : null;
   }
 
-  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation }) {
+  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque }) {
     const equipeDetail = domainesRadar && domainesRadar.totalPointages != null && domainesRadar.totalPointages >= SEUIL_MIN_POINTAGES_EQUIPE
       ? `Ponctualité mesurée sur ${domainesRadar.totalPointages} pointages. Équipe non notée : données de pointage en cours de fiabilisation.`
       : 'Pas encore assez de pointages enregistrés.';
@@ -1960,6 +1962,9 @@
         carburants: statutCarburants ? statutCarburants.carburants || null : null,
         facteurs, margePlusResultat, fdjResume, constatTempo, controlesVerifyRestants: controlesVerify,
         nbCritiquesCaisse: nbCritiquesCaisse == null ? 0 : nbCritiquesCaisse, siteId: SITE_HOME,
+        // Voix unique avec le Brief : mêmes entrées, même module (NexusRisques.qualifierSignauxPourSecteurs). Sans lecture (null), rien n'est inventé.
+        alertesInvOuvertes: alertesInv, alertesInvCritiquesOuvertes: alertesInvCritiques,
+        ...(signauxRisque ? NexusRisques.qualifierSignauxPourSecteurs(signauxRisque) : {}),
       });
     } catch (e) { console.error('Secteurs (Pulse):', e); return { indisponible: true, etats: [] }; }
     return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation }) };
@@ -2033,11 +2038,11 @@
     bloc.hidden = false;
   }
 
-  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, repriseFdj, repriseInventaire, repriseTournees }) {
+  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque, repriseFdj, repriseInventaire, repriseTournees }) {
     const syntheseEl = document.getElementById('entrepriseSynthese');
 
     AXE_OUVERT = null;
-    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation });
+    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque });
     renderAxesEntreprise(domaines.etats, domaines.indisponible);
     const synth = NexusPulseEtats.synthese(domaines.etats, domaines.indisponible);
     syntheseEl.textContent = synth.texte;
@@ -2306,6 +2311,7 @@
       missionsRestantes,
       alertesInv,
       alertesInvCritiques,
+      signauxRisque,
       repriseFdj,
       repriseInventaire,
       repriseTournees,
@@ -2330,6 +2336,9 @@
       NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_HOME).catch(() => null),
+      // Voix unique Pulse/Brief (14/12/2026) : les signaux de risque déjà qualifiés et enregistrés (une seule lecture de nexus_risk_signals, la même que celle
+      // sur laquelle le Brief s'assemble d'abord). Pulse n'écrit rien : la requalification du jour reste celle du Brief. `null` en cas d'échec : « indisponible ».
+      NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_HOME, { statut: 'surveille' }).catch(() => null),
       // PULSE-05, « Opérations en cours à la station » : trois lectures de plus (voir la PR), `null` en cas d'échec.
       nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, j)).catch(() => null),
       nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseInventaire(nexusClient, SITE_HOME, j)).catch(() => null),
@@ -2378,7 +2387,7 @@
       siteSecteurs, fdjResume: candidatsFdjObj ? candidatsFdjObj.resume : null,
       nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
       jourStation: await publierRappelsUrgents(rappelsPulse, SITE_HOME),
-      rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques,
+      rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque,
       repriseFdj, repriseInventaire, repriseTournees,
     });
 

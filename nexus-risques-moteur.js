@@ -977,7 +977,24 @@
     return brut; // marge, inventaire, equipe, et tout domaine futur non encore mappé : identifiant brut (déjà un nom lisible pour ces 3 domaines).
   }
 
+  // Voix unique Pulse/Brief (14/12/2026) : signaux de risque qualifiés par domaine et phrases associées, au même endroit pour le Brief et pour Pulse
+  // (ces règles vivaient dans NEXUS-Brief-v1.html). Aucun signal de niveau « anomalie » n'est remonté ; la Marge et la Caisse sont séparées.
+  function qualifierSignauxPourSecteurs(signauxRisqueBruts) {
+    const bruts = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
+    const signauxRisqueMargeQualifies = bruts
+      .filter(s => s.domaine === 'marge' && s.niveau !== 'anomalie')
+      .map(s => ({ categorie: (s.cle_signal || '').replace('marge:categorie:', ''), niveau: s.niveau,
+        impact_mesure_eur: s.impact_mesure_eur, recurrence_count: s.recurrence_count, premiere_detection_le: s.premiere_detection_le }));
+    const signauxRisqueCaisseQualifies = bruts
+      .filter(s => s.domaine === 'caisse' && s.niveau !== 'anomalie')
+      .map(s => ({ quart: (s.cle_signal || '').replace('caisse:quart:', ''), niveau: s.niveau }));
+    const phrasesRisqueMarge = signauxRisqueMargeQualifies.map(s => `${LABEL_NIVEAU[s.niveau] || s.niveau} — ${s.categorie}.`);
+    const phrasesRisqueCaisse = signauxRisqueCaisseQualifies.map(s => `${LABEL_NIVEAU[s.niveau] || s.niveau} — Quart ${s.quart}.`);
+    return { signauxRisqueMargeQualifies, signauxRisqueCaisseQualifies, phrasesRisqueMarge, phrasesRisqueCaisse };
+  }
+
   global.NexusRisques = {
+    qualifierSignauxPourSecteurs,
     STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, PRECISION_STATUT_RISQUE, LABEL_RESOLUTION, DELAIS_SANS_MESURE_JOURS, delaiSansMesureJours, seuilMesuresConsecutives, SEUIL_CONFORMES_CONSECUTIFS,
     determinerEtatObservation, evaluerConditionFermeture, calculerRecidive, qualifierSignalPourLecture,
     comparerSignauxPourAffichage, requalifierSignalExistant,
