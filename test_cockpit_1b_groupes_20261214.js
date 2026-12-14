@@ -56,7 +56,9 @@ const PLANS = [
 ];
 // Dates relatives à l'horloge (jamais figées) : age = nombre de jours avant aujourd'hui, midi UTC pour ne pas changer de jour selon le fuseau.
 const jourIlYA = (age) => { const n = new Date(); const d = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - age, 12)); return d.toISOString(); };
-const S = (id, niveau, conf, age = 2, impact = 0) => ({ id, niveau, niveau_confiance: conf, sujet: id, domaine: 'Marge', derniere_detection_le: age === null ? null : jourIlYA(age), impact_mesure_eur: impact });
+const S = (id, niveau, conf, age = 2, impact = 0) => ({ id, niveau, niveau_confiance: conf, sujet: id, domaine: 'Marge', derniere_detection_le: age === null ? null : jourIlYA(age),
+  // impact_mesure_eur est volontairement différent du montant de la phrase de justification (cas réel : 20 € contre 64 €) ; la carte doit suivre la phrase.
+  impact_mesure_eur: impact ? Math.round(impact / 3) : 0, historique_transitions: impact ? [{ motif: 'Impact mesuré (' + impact + ' €) sur 7 occurrences — la répétition démontre le risque.' }] : [] });
 const SIGNAUX = [S('SA-ANO-A', 'anomalie', 'A'), S('SB-AVERE-B', 'risque_avere', 'B'), S('SC-FAIBLE-A', 'signal_faible', 'A'), S('SD-EXPO-C', 'exposition', 'C'), S('SE-ANO-D', 'anomalie', 'D'), S('SF-AVERE-C', 'risque_avere', 'C')];
 const occ = (txt, re) => (txt.match(re) || []).length;
 const tout = (w) => Object.keys(w.noeuds).map((k) => w.noeuds[k].innerHTML).join('\n');
@@ -212,7 +214,16 @@ function verifier(CK) {
     v('cinq urgences : « Voir les 2 autres urgences »', />Voir les 2 autres urgences<\/button>/.test(X5.w.el('urgencesSection').innerHTML));
     const X3 = charger(CK, { RISQUES_QUALIFIES_SITE: Q.slice(0, 3) }); X3.api.renderGroupes();
     v('trois urgences : aucun bouton « Voir »', !/voir-autres/.test(X3.w.el('urgencesSection').innerHTML));
-    v('carte d\'urgence compacte : titre, impact (500 € en euros français), action, détail replié', /risque-niveau">SIG-Q4/.test(uQ) && /Impact : 500 €/.test(uQ) && /risque-action|Justification et preuve/.test(uQ) && /<button type="button" class="ur-detail" aria-expanded="false">Justification et preuve<\/button>\s*<span class="ur-detail-corps" hidden>/.test(uQ));
+    v('carte d\'urgence compacte : titre, impact (500 € sur 7 occurrences, repris de la justification), action, détail replié', /risque-niveau">SIG-Q4/.test(uQ) && /Impact : 500\u00a0€ sur 7 occurrences/.test(uQ) && /risque-action|Justification et preuve/.test(uQ) && /<button type="button" class="ur-detail" aria-expanded="false">Justification et preuve<\/button>\s*<span class="ur-detail-corps" hidden>/.test(uQ));
+    // Guardian 7707531362 : le montant de la carte égale celui de la phrase de justification dépliée, jamais impact_mesure_eur seul.
+    const justif = (html, id) => { const m = html.match(new RegExp('SIG-' + id + ' [\\s\\S]*?Impact mesuré \\((\\d+) €\\) sur (\\d+) occurrences')); return m ? m[1] + '|' + m[2] : null; };
+    const carteMontant = (html, id) => { const m = html.match(new RegExp('SIG-' + id + ' [\\s\\S]*?Impact : (\\d+) € sur (\\d+) occurrences')); return m ? m[1] + '|' + m[2] : null; };
+    v('impact : le montant de la carte égale celui de la phrase de justification (500 | 7), et diffère de impact_mesure_eur (167)', carteMontant(uQ, 'Q4') === '500|7' && justif(uQ, 'Q4') === '500|7' && Q[3].impact_mesure_eur === 167);
+    const XI = charger(CK, { RISQUES_QUALIFIES_SITE: [S('IA', 'anomalie', 'A', 2, 0), Object.assign(S('IB', 'anomalie', 'A', 2, 0), { impact_mesure_eur: 20, historique_transitions: [{ motif: 'Impact mesuré de 12 € — suffisamment matériel.' }] })] }); XI.api.renderGroupes();
+    const uI = XI.w.el('urgencesSection').innerHTML;
+    v('impact : phrase « Impact mesuré de 12 € » reprise telle quelle ; sans montant dans la phrase, aucun impact sur la carte (impact_mesure_eur 20 n\'est pas affiché)', /Impact : 12 €</.test(uI) && !/20 €/.test(uI) && (uI.match(/Impact :/g) || []).length === 1);
+    const uP0 = (() => { const Y = charger(CK, { PLANS_ACTION: [P('CAISSE-CRIT', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { auditId: 'a1' })] }); Y.api.renderGroupes(); return Y.w.el('urgencesSection').innerHTML; })();
+    v('toutes les urgences portent le même repère (pastille rouge), signaux et plans', (uQ.match(/class="urg-pastille"/g) || []).length === 4 && /class="urg-pastille"/.test(uP0) && /\.urg-pastille\{[^}]*background:var\(--red\)/.test(CK) && !/risque-dot/.test(uQ));
     XQ.api.renderBriefMini();
     v('synthèse : 4 urgences, la première action est la plus récente (Q4)', /4 urgences qualifiées\./.test(XQ.w.el('briefMini').innerHTML) && /Commencez par : SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
     // un plan urgent : carte compacte avec titre, impact, action ; le plan garde son identifiant et son corps dépliable
@@ -260,6 +271,10 @@ const MUT = [
   ['urgences non triées par dernière détection', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10)) || ", "")],
   ['urgences triées à l\'envers', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10))", "String(a.derniere_detection_le).slice(0, 10).localeCompare(String(b.derniere_detection_le).slice(0, 10))")],
   ['égalité de date non départagée par l\'impact', rep(' || impactSignal(b) - impactSignal(a));', ');')],
+  ['la carte reprend impact_mesure_eur au lieu de la justification', rep('const imp = impactDeLaJustification(motif);', "const imp = impactSignal(s) ? euros(impactSignal(s)) : '';")],
+  ['portée du montant perdue', rep("return `${nombre(m[1])} sur ${m[2]} occurrence${Number(m[2]) > 1 ? 's' : ''}`;", 'return nombre(m[1]);')],
+  ['la pastille des plans urgents retirée', rep("${compacte ? '<span class=\"urg-pastille\" aria-hidden=\"true\"></span>' : ''}", '')],
+  ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp')],
   ['le détail des urgences n\'est plus replié', rep('<span class="ur-detail-corps" hidden>', '<span class="ur-detail-corps">')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
