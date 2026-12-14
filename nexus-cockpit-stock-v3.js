@@ -17,7 +17,7 @@
       const t=setInterval(()=>{
         n++;
         if(window.NexusStock){clearInterval(t);resolve(window.NexusStock);}
-        else if(n>=max){clearInterval(t);reject(new Error('Stock Engine indisponible'));}
+        else if(n>=max){clearInterval(t);const e=new Error('Stock Engine non chargé');e.code='moteur-absent';reject(e);}
       },100);
     });
   }
@@ -58,7 +58,7 @@
     section=document.createElement('div');
     section.className='section';
     section.id='nexusCockpitStockSection';
-    section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Lecture de la vérité stock centrale…</div></div>';
+    section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Chargement de l’état du stock</div></div>';
     planSection.parentNode.insertBefore(section,planSection);
     const div=document.createElement('div');div.className='divider';
     planSection.parentNode.insertBefore(div,planSection);
@@ -114,6 +114,8 @@
       rendre(section,rows);
     }catch(e){
       console.error('Cockpit Stock Engine:',e);
+      // Lot 0 bis (14/12/2026, changement 6) : « indisponible » seulement sur une erreur de lecture ; un moteur qui n'a pas encore répondu reste un chargement.
+      if(e&&e.code==='moteur-absent'){section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Chargement de l’état du stock : le moteur de stock n’a pas encore répondu. Rechargez la page si cela dure.</div></div>';return;}
       section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">État stock momentanément indisponible. Les autres moteurs du Cockpit restent inchangés.</div><div class="ncs-actions"><a class="ncs-link" href="NEXUS-Inventaire-Manager-v1.html">Ouvrir Inventaire →</a></div></div>';
     }
   }

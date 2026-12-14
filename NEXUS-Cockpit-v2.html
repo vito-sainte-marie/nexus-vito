@@ -231,13 +231,9 @@
     border-radius:12px; padding:14px 16px; margin-bottom:10px; border:1px solid var(--hairline); background:var(--panel-raised, rgba(255,255,255,0.02));
   }
   .bouclage-card:last-child{margin-bottom:0;}
-  .bouclage-card.positif{border-color:rgba(52,211,153,0.35); background:var(--green-dim);}
-  .bouclage-card.negatif{border-color:rgba(240,87,90,0.3); background:var(--red-dim);}
   .bouclage-meta{font-family:var(--mono); font-size:9.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;}
   .bouclage-texte{font-size:12.5px; line-height:1.55; color:var(--text-mid);}
   .bouclage-texte b{color:var(--text);}
-  .bouclage-card.positif .bouclage-texte b{color:var(--green);}
-  .bouclage-card.negatif .bouclage-texte b{color:var(--red);}
   /* TOP VENTES */
   .top-item{
     display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--hairline);
@@ -282,9 +278,6 @@
   .plan-story{font-size:12.5px; line-height:1.75; color:var(--text-mid);}
   .plan-story b{color:var(--text); font-weight:600;}
   .plan-story .story-label{font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-dim); display:block; margin-top:10px; margin-bottom:2px;}
-  .mentor-card{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:20px; text-align:center;}
-  .mentor-quote{font-size:14px; line-height:1.6; font-style:italic; color:var(--text);}
-  .mentor-sign{font-family:var(--mono); font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-top:12px;}
   .conseiller-card{background:linear-gradient(135deg, rgba(79,195,217,0.08), rgba(79,195,217,0.02)); border:1px solid rgba(79,195,217,0.25); border-radius:14px; padding:18px;}
   .conseiller-wrap{display:flex; align-items:flex-start; gap:10px;}
   .conseiller-avatar-standalone{width:52px; height:52px; border-radius:50%; background:var(--panel-raised); border:1.5px solid rgba(79,195,217,0.4); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden;}
@@ -404,7 +397,7 @@
   <div class="desktop-grid">
   <div class="brief-mini" id="briefMini"></div>
   <div class="section" id="nouvellesWrap">
-    <div class="section-title" id="nouvellesTitle" style="display:none;">Nouvelles <span class="badge badge-real">Depuis votre dernière visite</span></div>
+    <div class="section-title" id="nouvellesTitle" style="display:none;">Sur la dernière période de ventes <span id="nouvellesPeriode"></span></div>
     <div id="succesSection"></div>
     <!-- Bouclage des décisions — "qu'est-ce que ça a donné ?" pour les
          recommandations déjà validées, une fois qu'une période ultérieure
@@ -413,7 +406,7 @@
     <div id="bouclageSection"></div>
     <div id="risqueSection"></div>
     <div id="baisseSection"></div>
-    <div class="empty-serein" id="nouvellesVide" style="display:none;">✅ Rien de particulier à signaler depuis votre dernière visite — tout est sous contrôle.</div>
+    <div class="empty-serein" id="nouvellesVide" style="display:none;">Rien de particulier à signaler sur la dernière période de ventes.</div>
   </div>
   <div class="divider"></div>
   <!-- Signaux de risque qualifiés (moteur de risques, 12/08/2026, pilote
@@ -459,190 +452,11 @@
   <div class="divider"></div>
   <div class="section" id="topVentesSection"></div>
   <div class="divider"></div>
-  <div class="section" id="mentorSection"></div>
   </div>
-  <footer>Cockpit NEXUS v2 · Toutes catégories · S1 2026 · Vito Sainte-Marie Usine</footer>
+  <footer>Cockpit NEXUS v2</footer>
 <script>
-    const PHRASES_MENTOR = [
-      "Un client qui revient n'achète pas un produit. Il renouvelle une confiance.",
-      "Chaque bonjour influence davantage le chiffre d'affaires qu'on ne le pense.",
-      "Le sourire ouvre souvent la vente avant le premier mot.",
-      "Un problème bien traité fidélise parfois plus qu'une visite parfaite.",
-      "Le client ne voit pas vos procédures. Il ressent votre organisation.",
-      "Une attente courte est appréciée. Une attente expliquée est acceptée.",
-      "Chaque détail oublié devient visible pour le client.",
-      "L'accueil est le premier rayon de votre commerce.",
-      "Un commerce propre rassure avant même de convaincre.",
-      "La confiance se construit dans les petites attentions répétées.",
-      "Un manager ne contrôle pas tout. Il crée les conditions de la réussite.",
-      "Une équipe progresse lorsque les attentes sont claires.",
-      "Les standards rassurent les équipes.",
-      "Les décisions difficiles deviennent simples lorsqu'elles servent le client.",
-      "La cohérence inspire davantage que l'autorité.",
-      "Le calme est souvent la meilleure réponse à l'urgence.",
-      "Un bon manager corrige les faits, jamais la personne.",
-      "Une équipe copie davantage ce que vous faites que ce que vous dites.",
-      "Le respect se construit chaque jour, jamais par le statut.",
-      "La discipline protège la performance.",
-      "Chaque rupture est une vente offerte à un concurrent.",
-      "Un produit invisible est un produit invendable.",
-      "Le facing prépare la vente avant le client.",
-      "Les meilleures références méritent les meilleurs emplacements.",
-      "Les chiffres racontent toujours une histoire. Encore faut-il les écouter.",
-      "Une marge oubliée coûte souvent plus qu'une vente perdue.",
-      "Les petits gains répétés bâtissent les grandes performances.",
-      "Une bonne commande évite deux problèmes : le manque et le surplus.",
-      "Un rayon vivant vend davantage qu'un rayon rempli.",
-      "Les meilleures ventes d'hier ne sont pas forcément celles de demain.",
-      "L'organisation réduit les urgences.",
-      "Chaque minute préparée évite plusieurs minutes perdues.",
-      "L'ordre accélère le travail.",
-      "Une routine bien conçue libère du temps pour réfléchir.",
-      "L'improvisation ne remplace jamais une méthode.",
-      "Les meilleures journées commencent avant l'ouverture.",
-      "Ce qui est préparé est rarement oublié.",
-      "Une tâche terminée vaut mieux qu'une tâche parfaite jamais finie.",
-      "Les priorités donnent du sens aux efforts.",
-      "Chaque décision économise ou gaspille du temps.",
-      "Aucun objectif commercial ne mérite un risque inutile.",
-      "Une règle de sécurité oubliée finit toujours par coûter cher.",
-      "La prévention est la meilleure économie.",
-      "Les habitudes créent la sécurité.",
-      "Un incident évité est une victoire invisible.",
-      "La vigilance est une compétence quotidienne.",
-      "Les procédures protègent autant les équipes que l'entreprise.",
-      "Un environnement sûr inspire confiance.",
-      "Chaque anomalie mérite d'être comprise.",
-      "La sécurité ne ralentit pas le travail. Elle évite qu'il s'arrête.",
-      "Ce qui se mesure progresse plus facilement.",
-      "Les résultats sont les conséquences de milliers de petites décisions.",
-      "La régularité dépasse souvent le talent.",
-      "Les chiffres récompensent les bonnes habitudes.",
-      "Une amélioration de 1 % répétée change une année entière.",
-      "Chaque journée construit votre prochain trimestre.",
-      "Les meilleures performances sont rarement spectaculaires. Elles sont constantes.",
-      "Le progrès aime la discipline.",
-      "Une bonne décision vaut parfois une semaine de travail.",
-      "Le succès est souvent discret avant d'être visible.",
-      "Une équipe unie travaille plus vite qu'une équipe brillante mais divisée.",
-      "La confiance réduit les contrôles.",
-      "Les encouragements nourrissent l'engagement.",
-      "Chaque collaborateur mérite une attente claire.",
-      "Une victoire partagée renforce toute l'équipe.",
-      "Les conflits ignorés grandissent seuls.",
-      "Les meilleurs managers développent les autres.",
-      "Une équipe progresse lorsque chacun connaît son rôle.",
-      "La reconnaissance coûte peu et rapporte beaucoup.",
-      "Une équipe motivée protège naturellement la qualité.",
-      "Décider, c'est choisir où investir son énergie.",
-      "Reporter une décision est parfois une décision en soi.",
-      "Une décision imparfaite aujourd'hui vaut parfois mieux qu'une décision parfaite demain.",
-      "Cherchez les faits avant les impressions.",
-      "Les données éclairent. Le jugement décide.",
-      "L'expérience guide, les chiffres confirment.",
-      "La meilleure décision est souvent la plus simple.",
-      "Le doute invite à vérifier, pas à deviner.",
-      "Chaque décision doit pouvoir être expliquée.",
-      "Une bonne décision protège l'avenir autant que le présent.",
-      "La qualité est une habitude, pas un événement.",
-      "Chaque détail répété devient votre réputation.",
-      "Les standards créent l'excellence.",
-      "Une station bien tenue inspire confiance avant la première vente.",
-      "Les habitudes d'aujourd'hui construisent les résultats de demain.",
-      "L'excellence est visible dans ce que personne ne demande.",
-      "Les petits écarts deviennent de grands problèmes lorsqu'ils se répètent.",
-      "Le professionnalisme commence lorsque personne ne regarde.",
-      "La rigueur simplifie le quotidien.",
-      "La qualité est le reflet du management.",
-      "Un commerce performant s'améliore chaque jour.",
-      "L'avenir appartient aux équipes qui apprennent vite.",
-      "Chaque difficulté cache une amélioration possible.",
-      "Les meilleures entreprises construisent avant de corriger.",
-      "Chaque journée est une occasion de renforcer la confiance du client.",
-      "La performance durable dépasse les résultats immédiats.",
-      "Les décisions d'aujourd'hui deviennent les habitudes de demain.",
-      "Les commerces qui durent sont ceux qui évoluent.",
-      "Le manager construit aujourd'hui la réputation de demain.",
-      "Le véritable leadership consiste à laisser un commerce meilleur qu'on ne l'a trouvé.",
-      "Une équipe ne manque pas toujours de motivation. Elle manque parfois simplement de direction.",
-      "Les résultats suivent naturellement les standards que vous acceptez.",
-      "Un manager qui explique construit davantage qu'un manager qui impose.",
-      "Les meilleurs leaders ne créent pas des exécutants. Ils développent des décideurs.",
-      "Une équipe regarde moins vos discours que vos habitudes.",
-      "La confiance s'obtient par la constance.",
-      "Le calme est une compétence managériale.",
-      "Chaque décision difficile évite souvent un problème plus grand demain.",
-      "La discipline protège davantage qu'elle ne contraint.",
-      "Les standards rendent les performances prévisibles.",
-      "Chaque produit possède une place. Les meilleures places appartiennent aux meilleures ventes.",
-      "Un rayon propre inspire confiance avant même la première vente.",
-      "Les clients achètent ce qu'ils voient facilement.",
-      "Le merchandising influence avant le vendeur.",
-      "Un facing vide parle plus fort qu'une publicité.",
-      "Une rupture coûte toujours plus cher qu'elle ne paraît.",
-      "Les meilleures ventes d'hier méritent d'être confirmées aujourd'hui.",
-      "Le commerce récompense les détails répétés.",
-      "Une bonne implantation réduit les efforts de vente.",
-      "Chaque centimètre de rayon possède une valeur économique.",
-      "Les données éclairent. Le manager décide.",
-      "Une intuition mérite toujours d'être vérifiée.",
-      "Les chiffres racontent une histoire. À vous de poser les bonnes questions.",
-      "Une bonne décision aujourd'hui évite dix corrections demain.",
-      "Cherchez toujours la cause avant la conséquence.",
-      "L'urgence ne doit jamais remplacer l'analyse.",
-      "Décider, c'est choisir où investir votre énergie.",
-      "Les meilleures décisions sont souvent les plus simples.",
-      "Un problème bien compris est déjà à moitié résolu.",
-      "Chaque décision construit la suivante.",
-      "Le client ne juge pas votre organisation. Il ressent son efficacité.",
-      "Chaque sourire est un investissement invisible.",
-      "La fidélité se mérite quotidiennement.",
-      "Une attente expliquée est mieux acceptée qu'un silence.",
-      "Les clients reviennent là où ils se sentent attendus.",
-      "Une expérience positive dépasse toujours le simple achat.",
-      "La confiance est votre premier produit.",
-      "L'accueil ouvre la vente.",
-      "Le professionnalisme commence dès le premier regard.",
-      "Un client satisfait devient votre meilleure publicité.",
-      "Ce qui est mesuré progresse naturellement.",
-      "Les habitudes produisent les résultats.",
-      "Les grandes performances sont faites de petites décisions répétées.",
-      "Une amélioration de 1 % chaque semaine transforme une année entière.",
-      "Les chiffres récompensent la régularité.",
-      "L'excellence n'est jamais accidentelle.",
-      "Chaque journée prépare le trimestre suivant.",
-      "Les résultats ne mentent jamais longtemps.",
-      "Le progrès est rarement spectaculaire. Il est quotidien.",
-      "Les meilleurs commerces gagnent quelques secondes des centaines de fois par jour.",
-      "Une équipe soudée surpasse souvent une équipe brillante.",
-      "Les encouragements créent l'engagement.",
-      "La reconnaissance nourrit la performance.",
-      "Chacun progresse lorsqu'il connaît clairement son objectif.",
-      "Une équipe grandit lorsque son manager grandit.",
-      "Les succès se célèbrent. Les erreurs s'analysent.",
-      "L'entraide est un accélérateur de performance.",
-      "Les meilleurs collaborateurs rendent les autres meilleurs.",
-      "Le respect est la base de toutes les performances durables.",
-      "Une équipe sereine sert mieux ses clients.",
-      "La qualité est visible dans les détails que personne ne demande.",
-      "L'ordre accélère toujours le travail.",
-      "Une procédure existe pour protéger le résultat.",
-      "Les routines libèrent l'intelligence.",
-      "Les standards simplifient les décisions.",
-      "La rigueur évite les urgences.",
-      "Les habitudes construisent votre réputation.",
-      "Chaque détail compte lorsque personne ne regarde.",
-      "Les commerces performants corrigent avant que les clients remarquent.",
-      "L'excellence est une succession de gestes simples bien exécutés.",
-    ];
-    function phraseDuJour() {
-      const debut = new Date(new Date().getFullYear(), 0, 0);
-      const jourAnnee = Math.floor((new Date() - debut) / 86400000);
-      return PHRASES_MENTOR[jourAnnee % PHRASES_MENTOR.length];
-    }
-
-    // Phrase de chargement des priorités (28/07/2026) — même principe que
-    // phraseDuJour() ci-dessus : stable pour toute une journée, mais change
+    // Phrase de chargement des priorités (28/07/2026) :
+    // une phrase par jour : stable pour toute une journée, mais change
     // chaque jour, plutôt qu'un texte fixe qui se répète à chaque visite.
     const PHRASES_CHARGEMENT_COCKPIT = [
       "NEXUS construit votre plan d'action pour aujourd'hui",
@@ -659,15 +473,6 @@
       const jourAnnee = Math.floor((new Date() - debut) / 86400000);
       return PHRASES_CHARGEMENT_COCKPIT[jourAnnee % PHRASES_CHARGEMENT_COCKPIT.length];
     }
-    // Pensee du jour reservee au manager — pas visible des employes
-    const sessionPourPensee = JSON.parse(localStorage.getItem('nexus_session') || 'null');
-    if (sessionPourPensee && sessionPourPensee.role === 'manager') {
-      document.getElementById('mentorSection').innerHTML = `
-        <div class="mentor-card">
-          <div class="mentor-quote">"${phraseDuJour()}"</div>
-          <div class="mentor-sign">Conseiller NEXUS</div>
-        </div>`;
-    }
     // Moteur R2/R3/R4 déplacé dans nexus-conseiller.js le 26/07/2026
     // (demande de Frédéric — Conseiller cross-moteurs) : ce même moteur
     // vivait ici en copie quasi identique à App-v1 et au Centre
@@ -679,33 +484,6 @@
     // lecture seule vit désormais dans NexusConseillerDonnees.chargerProduitsBrut
     // (voir construirePlansAction ci-dessous) ; seules les actions d'écriture
     // propres au Cockpit restent ici.
-    async function marquerProduitAppel(article) {
-      const { error } = await nexusClient.from('produits_appel').insert({ site: SITE_ACTUEL, article, ajoute_par: employeeCourantId });
-      if (error) { console.error('Ajout produit d’appel:', error); alert('Erreur — réessayez.'); return false; }
-      return true;
-    }
-    // Exclut une reference des recommandations ET laisse une trace dans le
-    // Journal — un commentaire optionnel explique le POURQUOI (ex : "vendu
-    // desormais en pack de 6"), pour que la decision d'exclusion soit
-    // auditable plus tard, pas juste silencieuse. La trace vit dans la meme
-    // table journal_decisions que le reste, lue par Journal NEXUS.
-    async function exclureAvecCommentaire(article) {
-      const commentaire = prompt(`Pourquoi exclure "${article}" des recommandations ? (optionnel)`, '');
-      if (commentaire === null) return false; // annule
-      const ok = await marquerProduitAppel(article);
-      if (ok) {
-        const { error } = await nexusClient.from('journal_decisions').insert({
-          site: SITE_ACTUEL,
-          candidate_id: `EXCLUSION-${article}-${Date.now()}`, rule_id: 'EXCLUSION-MANUELLE', etat: '🚫 EXCLU',
-          recommandation: commentaire ? `Exclu des recommandations — ${commentaire}` : `Exclu des recommandations`,
-          impact_eur: 0, article, categorie: null,
-          date: new Date().toISOString().slice(0,10), heure: new Date().toTimeString().slice(0,5),
-          employee_id: employeeCourantId,
-        });
-        if (error) console.error('Écriture Journal (exclusion):', error);
-      }
-      return ok;
-    }
     let employeeCourantId = null;
 
   // Poste du jour = rôle du SERVICE en cours. Lecture explicite, locale et
@@ -752,6 +530,26 @@
     // les lignes complètes pour renderBouclage() ci-dessous.
     let VALIDEES_SITE = new Set();
     let JOURNAL_DECISIONS = [];
+    // Lot 0 bis (14/12/2026, changement 4) : une décision notée ne masque une action que pour la période de ventes où elle a été notée.
+    // Une décision sans période enregistrée reste masquée comme avant ; avec une période, elle ne masque que la même période.
+    function actionNotee(p) {
+      if (!VALIDEES_SITE.has(p.candidate_id)) return false;
+      const lignes = JOURNAL_DECISIONS.filter(d => d.candidate_id === p.candidate_id);
+      const finsNotees = lignes.map(d => d.periode_reference_fin).filter(Boolean);
+      if (!finsNotees.length || finsNotees.length < lignes.length) return true; // au moins une décision sans période : masquée
+      const finCourante = p.periode_reference_fin || PERIODE_AFFICHEE_FIN;
+      if (!finCourante) return true; // période actuelle inconnue : on ne réaffiche pas à tort
+      return finsNotees.some(f => String(f).slice(0, 10) === String(finCourante).slice(0, 10));
+    }
+    let PERIODE_AFFICHEE_FIN = null;
+    let PERIODE_AFFICHEE = null;
+    // Lot 0 bis (changement 5) : une source vide ou en erreur n'est jamais présentée comme « rien à signaler ». Elle est nommée.
+    // Limite : les chargeurs partagés de nexus-conseiller-donnees.js enregistrent leurs erreurs dans la console et rendent une liste vide ;
+    // seuls sont nommés ici les échecs qui remontent (exception), les ventes absentes et les signaux de risque non lus.
+    const NOM_SOURCE_NON_LUE = { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' };
+    let SOURCES_NON_LUES = new Set();
+    function sourcesNonLues() { return Array.from(SOURCES_NON_LUES).map(k => NOM_SOURCE_NON_LUE[k]); }
+    const texteSourcesNonLues = () => sourcesNonLues().join(' · ');
     // Index reconstruit à chaque construirePlansAction() — permet à
     // renderBouclage() de retrouver le CA d'un article dans une période
     // ULTÉRIEURE à celle d'une décision, sans reformuler sa propre requête
@@ -786,9 +584,11 @@
       // Produits bruts (products moins produits d'appel) — même service que
       // NEXUS-Brief-v1.html, extrait le 11/08/2026 dans
       // NexusConseillerDonnees.chargerProduitsBrut (Article 11).
-      const rowsBrut = await NexusConseillerDonnees.chargerProduitsBrut(nexusClient, SITE_ACTUEL);
+      SOURCES_NON_LUES = new Set();
+      let rowsBrut = [];
+      try { rowsBrut = await NexusConseillerDonnees.chargerProduitsBrut(nexusClient, SITE_ACTUEL); } catch (e) { console.error('Chargement products (plans action) :', e); }
       const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
-      if (!rowsBrut.length) { console.error('Chargement products (plans action) : aucune ligne exploitable.'); return []; }
+      if (!rowsBrut.length) { console.error('Chargement products (plans action) : aucune ligne exploitable.'); SOURCES_NON_LUES.add('ventes'); return []; }
       // ------------------------------------------------------------
       // CORRECTIF 23/07/2026 (audit général NEXUS) : comparer aveuglément
       // les deux périodes les plus récentes fabrique des évolutions fausses
@@ -806,7 +606,8 @@
       // pour la même règle de comparaison de durées.)
       // ------------------------------------------------------------
       const { periodesTriees, periodeAffichage, rowsAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = NexusPeriodes.analyserPeriodes(rowsBrut, { appariement: 'dernieres', fuseau: FUSEAU_TENDANCE });
-      if (!periodeAffichage) { console.error('Aucune période exploitable dans products.'); return []; }
+      if (!periodeAffichage) { console.error('Aucune période exploitable dans products.'); SOURCES_NON_LUES.add('ventes'); return []; }
+      PERIODE_AFFICHEE = periodeAffichage; PERIODE_AFFICHEE_FIN = periodeAffichage.fin || null;
       TENDANCE_DISPONIBLE = !!paire;
       MEILLEUR_SUCCES = null; // reinitialise a chaque calcul, jamais garde d'une periode perimee
       PIRE_RISQUE = null;
@@ -864,28 +665,20 @@
       // NexusConseillerDonnees.chargerCandidatsCaisse retourne { raw,
       // normalises } (Brief a besoin des deux) — Cockpit ne consomme que
       // normalises, comme avant ce refactoring.
-      const [candidatsCaisseObj, candidatsStock, candidatsRappels, agregationCaisseParQuart] = await Promise.all([
-        NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL),
-        NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL),
-        NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL),
-        NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
+      const lire = (cle, promesse, vide) => promesse.catch(e => { console.error('Lecture de la source ' + cle + ' :', e); SOURCES_NON_LUES.add(cle); return vide; });
+      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([
+        lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL), { raw: [], normalises: [] }),
+        lire('stock', NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL), []),
+        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL), []),
       ]);
       const candidatsCaisse = candidatsCaisseObj.normalises;
       const candidatsProduitsNormalises = candidats.map(NexusConseiller.normaliserProduit);
       const total = candidatsProduitsNormalises.length + candidatsCaisse.length + candidatsStock.length + candidatsRappels.length;
-      // Moteur de risques (pilote Marge+Caisse, 12/08/2026) — même
-      // orchestration partagée que NEXUS-Brief-v1.html
-      // (NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote, Article
-      // 11). `categoriesEnEcart: []` car cette page ne calcule pas Marge+
-      // aujourd'hui (nexus-marge.js n'est pas chargé ici) — le volet Marge
-      // de l'orchestration reste donc inactif pour Cockpit tant que Marge+
-      // n'y est pas branché ; seul le volet Caisse est actif. Rafraîchi à
-      // chaque appel de construirePlansAction() (même rythme que
-      // PLANS_ACTION), affiché par renderRisquesQualifies().
-      const signauxRisqueBruts = await NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {
-        rowsBrut, periodeAffichage, categoriesEnEcart: [], agregationCaisseParQuart,
-      });
-      RISQUES_QUALIFIES_SITE = signauxRisqueBruts.filter(s => s.niveau !== 'anomalie').slice(0, 4);
+      // Lot 0 bis (14/12/2026, changement 1) : l'ouverture de Cockpit n'écrit plus rien. Elle ne requalifie ni n'enregistre les signaux de risque
+      // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
+      const signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' }).catch(() => null);
+      if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
+      RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts.filter(s => s.niveau !== 'anomalie').slice(0, 4) : [];
       return NexusConseiller.fusionnerEtSelectionner(
         [candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels],
         { n: total || 1, site: SITE_ACTUEL, jour: await nexusAujourdhuiStation(SITE_ACTUEL) }
@@ -967,7 +760,7 @@
       renderRisquesQualifies();
       // VALIDEES_SITE vient de journal_decisions (base de données, partagée
       // par toute l'équipe) depuis le 23/07/2026 — plus de localStorage.
-      const disponibles = PLANS_ACTION.filter(p => !p.validable || !VALIDEES_SITE.has(p.candidate_id));
+      const disponibles = PLANS_ACTION.filter(p => !p.validable || !actionNotee(p));
       const aAfficher = disponibles.slice(0, 5);
       dernierAffichage = aAfficher;
       const el = document.getElementById('plansAction');
@@ -986,7 +779,7 @@
             ${p.impactAttendu ? `<div class="plan-impact">📊 Impact attendu — <b>${p.impactAttendu}</b></div>` : ''}
             ${p.preuve ? `<div class="rappel-date">${p.preuve}</div>` : ''}
             ${p.validable
-              ? `<button class="plan-valider" data-id="${p.candidate_id}">✓ Valider cette recommandation</button>${p.libelleActionSecondaire && p.cible ? `<a href="${p.cible}" class="plan-lien">→ ${p.libelleActionSecondaire}</a>` : ''}`
+              ? `<button class="plan-valider" data-id="${p.candidate_id}">Noter cette décision</button>${p.libelleActionSecondaire && p.cible ? `<a href="${p.cible}" class="plan-lien">→ ${p.libelleActionSecondaire}</a>` : ''}`
               : p.moteur === 'rappel'
                 ? `<button class="plan-rappel-fait" data-rappel-id="${p.rappelId}">✓ Marquer comme fait</button>`
                 : `<a href="${p.cible}" class="plan-lien">→ ${p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`}</a>`}
@@ -995,11 +788,10 @@
               <input type="checkbox" class="caisse-justifie-checkbox" data-audit-id="${p.auditId}">
               <span>Justifié — ne plus me signaler cet écart</span>
             </label>` : ''}
-            ${p.article ? `<button class="plan-appel" data-article="${p.article}" style="width:100%; margin-top:8px; padding:10px; border:1px solid var(--hairline); border-radius:8px; background:none; color:var(--text-dim); font-size:11.5px; cursor:pointer;">🚫 Produit d'appel — ne plus le recommander</button>` : ''}
           </div>
-        </div>`).join('') || `<div style="padding:20px; text-align:center; color:var(--text-dim); font-size:12.5px;">
-          ✅ Rien ne nécessite votre attention immédiate — toutes les priorités identifiées ont été traitées ou validées.
-        </div>`;
+        </div>`).join('') || (SOURCES_NON_LUES.size
+          ? `<div class="sources-non-lues" role="status" style="padding:20px; text-align:center; color:var(--text-dim); font-size:12.5px;">${texteSourcesNonLues()}. Les priorités ne peuvent pas être établies sans ces lectures.</div>`
+          : `<div style="padding:20px; text-align:center; color:var(--text-dim); font-size:12.5px;">Aucune priorité à traiter sur les lectures disponibles.</div>`);
       el.querySelectorAll('.plan-valider').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
@@ -1008,7 +800,7 @@
           if (!plan) return;
           const ok = await enregistrerJournalDecision(plan);
           if (ok) {
-            afficherToastOr(`✓ Gain sécurisé — ${Math.round(plan.impact_eur).toLocaleString('fr-FR')} €`);
+            afficherToastOr('Décision notée');
             renderPlansAction(); // la suivante du classement prend la place
             renderBriefMini();
             renderNouvelles();
@@ -1050,19 +842,6 @@
           }
         });
       });
-      el.querySelectorAll('.plan-appel').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          const ok = await exclureAvecCommentaire(btn.dataset.article);
-          if (ok) {
-            PLANS_ACTION = await construirePlansAction(); // rafraichi sans ce produit, partout, pour tout le monde
-            renderPlansAction();
-            renderBriefMini();
-            renderNouvelles();
-            renderTopVentes();
-          }
-        });
-      });
     }
     // État initial avant chargement des données (28/07/2026) — auparavant
     // cet appel invoquait directement renderPlansAction() avec PLANS_ACTION
@@ -1093,12 +872,17 @@
       const el = document.getElementById('briefMini');
       if (!el) return;
       const total = dernierAffichage.length;
-      const nbUrgent = dernierAffichage.filter(p => NexusEtatsConseiller.urgent(p.etat)).length;
+      // Lot 0 bis (changement 7) : une action R4 (fort contributeur au chiffre d'affaires de son rayon) est une information, jamais une urgence : elle ne compte pas ici.
+      const estR4 = p => /^R4-/.test(String(p.ruleId || ''));
+      const nbUrgent = dernierAffichage.filter(p => NexusEtatsConseiller.urgent(p.etat) && !estR4(p)).length;
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
       let couleur, etatTexte;
-      if (total === 0) {
-        couleur = 'var(--green)';
-        etatTexte = 'Rien ne nécessite votre attention immédiate ce matin.';
+      if (total === 0 && SOURCES_NON_LUES.size) {
+        couleur = 'var(--amber)';
+        etatTexte = `${texteSourcesNonLues()} : l'état du jour ne peut pas être établi.`;
+      } else if (total === 0) {
+        couleur = 'var(--text-dim)';
+        etatTexte = 'Aucune priorité à traiter sur les lectures disponibles.';
       } else if (nbUrgent > 0) {
         couleur = 'var(--red)';
         etatTexte = `${nbUrgent} priorité${nbUrgent>1?'s':''} urgente${nbUrgent>1?'s':''} sur ${total} à traiter aujourd'hui.`;
@@ -1165,16 +949,15 @@
       const aAfficher = resultats.slice(0, 3);
       const reste = resultats.length - aAfficher.length;
       el.innerHTML = `
-        <div class="section-title">Résultat de vos décisions <span class="badge badge-real">Mesuré</span></div>
+        <div class="section-title">Évolution observée depuis la décision</div>
         ${aAfficher.map(r => {
           const positif = r.evolution >= 0;
           const pct = Math.round(r.evolution * 100);
           const dateDecision = new Date(r.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
-          const tendanceMot = (typeof NexusVocab !== 'undefined' && NexusVocab.tendance) ? NexusVocab.tendance(r.evolution) : '';
           return `
-          <div class="bouclage-card ${positif ? 'positif' : 'negatif'}">
+          <div class="bouclage-card">
             <div class="bouclage-meta">Décision du ${dateDecision} — ${r.decision.article}</div>
-            <div class="bouclage-texte">« ${r.decision.recommandation} » — résultat : <b>${positif?'+':''}${pct} %</b> depuis (${Math.round(r.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(r.caApres).toLocaleString('fr-FR')} €).${tendanceMot ? ' ' + tendanceMot : ''}${positif ? '' : ' À vérifier avant de reproduire cette décision ailleurs.'}</div>
+            <div class="bouclage-texte">« ${r.decision.recommandation} » — évolution observée : <b>${positif?'+':''}${pct} %</b> (${Math.round(r.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(r.caApres).toLocaleString('fr-FR')} €).</div>
           </div>`;
         }).join('')}
         ${reste > 0 ? `<div style="font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:4px;">+ ${reste} autre${reste>1?'s':''} décision${reste>1?'s':''} déjà bouclée${reste>1?'s':''} — voir le Journal NEXUS pour l'historique complet.</div>` : ''}
@@ -1192,9 +975,11 @@
         // comparable pour en juger" — sinon ce message affirme une
         // tranquillité que NEXUS n'a pas les moyens de garantir. Voir
         // correctif du 23/07/2026 (audit général NEXUS).
-        const texte = TENDANCE_DISPONIBLE === false
+        const texte = SOURCES_NON_LUES.has('ventes')
+          ? 'Ventes non lues : les risques sur les produits ne peuvent pas être mesurés.'
+          : TENDANCE_DISPONIBLE === false
           ? "Pas encore de période précédente de durée comparable pour mesurer une baisse fiable — dès qu'un nouvel import complet sera disponible, NEXUS pourra vérifier."
-          : "Aucun risque significatif actif sur les données actuelles.";
+          : "Aucun produit en forte baisse sur la dernière période de ventes.";
         el.innerHTML = `<div class="section-title">Risques <span class="badge badge-real">Mesuré</span></div>
           <div class="risk-card" style="border-color:var(--hairline); background:var(--panel);">
             <div class="risk-desc" style="color:var(--text-dim);">${texte}</div>
@@ -1207,18 +992,7 @@
         <div class="risk-card">
           <div class="risk-title">${r.article}</div>
           <div class="risk-desc">${r.analyse} ${r.situation} ${r.contexte}</div>
-          <button class="plan-appel" data-article="${r.article}" style="width:100%; margin-top:10px; padding:10px; border:1px solid rgba(240,87,90,0.35); border-radius:8px; background:none; color:var(--red); font-size:11.5px; cursor:pointer;">🚫 Je comprends — ne plus me signaler ce produit</button>
         </div>`;
-      el.querySelector('.plan-appel').addEventListener('click', async () => {
-        const ok = await exclureAvecCommentaire(r.article);
-        if (ok) {
-          PLANS_ACTION = await construirePlansAction();
-          renderPlansAction();
-          renderBriefMini();
-          renderNouvelles();
-          renderTopVentes();
-        }
-      });
     }
     // Signaux de risque qualifiés (moteur de risques, 12/08/2026, pilote
     // Marge+Caisse) — délibérément une fonction et une section DOM à part
@@ -1234,6 +1008,10 @@
     function renderRisquesQualifies() {
       const el = document.getElementById('risquesQualifiesSection');
       if (!el) return;
+      if (SOURCES_NON_LUES.has('risques')) {
+        el.innerHTML = `<div class="section-title">Signaux de risque — À surveiller</div><div class="section-note">Signaux de risque non lus : la lecture a échoué, aucun signal n'est affiché.</div>`;
+        return;
+      }
       if (!RISQUES_QUALIFIES_SITE.length) { el.innerHTML = ''; return; }
       el.innerHTML = `
         <div class="section-title">Signaux de risque — À surveiller <span class="badge badge-derived">dérivé</span></div>
@@ -1251,12 +1029,13 @@
           const [entete, ...reste] = phrase.split('\n');
           const motif = reste.join(' ');
           const depuis = s.premiere_detection_le ? new Date(s.premiere_detection_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
+          const derniere = s.derniere_detection_le ? new Date(s.derniere_detection_le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : null;
           return `<div class="risque-item">
             <span class="risque-dot niveau-${s.niveau}"></span>
             <span class="risque-text">
               <span class="risque-niveau">${entete}</span>${motif}
               ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
-              <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}</span>
+              <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''}</span>
             </span>
           </div>`;
         }).join('')}
@@ -1460,7 +1239,14 @@
       const vide = zones.every(el => !el || !el.innerHTML.trim());
       const titre = document.getElementById('nouvellesTitle');
       const videEl = document.getElementById('nouvellesVide');
-      if (titre) titre.style.display = vide ? 'none' : 'flex';
+      const fmtJour = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+      const periode = document.getElementById('nouvellesPeriode');
+      if (periode) periode.textContent = PERIODE_AFFICHEE && PERIODE_AFFICHEE.debut && PERIODE_AFFICHEE.fin ? `du ${fmtJour(PERIODE_AFFICHEE.debut)} au ${fmtJour(PERIODE_AFFICHEE.fin)}` : '';
+      const nonLues = SOURCES_NON_LUES.has('ventes');
+      if (videEl) {
+        videEl.textContent = nonLues ? 'Ventes non lues : rien ne peut être dit sur la dernière période de ventes.' : 'Rien de particulier à signaler sur la dernière période de ventes.';
+      }
+      if (titre) titre.style.display = vide && !nonLues ? 'none' : 'flex';
       if (videEl) videEl.style.display = vide ? 'block' : 'none';
     }
     // renderConseiller() (carte à priorité unique) et ouvrirExplorer() ont
