@@ -54,9 +54,9 @@ ok(/R2-BAISSE': \{ cle: 'perte', libelle: "Baisse de chiffre d'affaires" \}/.tes
 ok(/\$\{d\.rule_id === 'R2-BAISSE' \? '' : '\+'\}/.test(lire('NEXUS-Journal-v1.html')), 'Journal : pas de « + » devant une baisse');
 ok(/baisse de chiffre d'affaires du même ordre/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && /à durée égale/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && !/une perte supplémentaire/.test(lire('NEXUS-Centre-Intelligence-v1.html')), 'Centre d\'Intelligence : « baisse de chiffre d\'affaires à durée égale », jamais « perte »');
 // ouverture : aucune requête nouvelle dans la page
-const avant = require('child_process').execSync('git show origin/production:NEXUS-Cockpit-v2.html', { cwd: __dirname, maxBuffer: 1 << 26 }).toString();
+let avant = null; try { avant = require('child_process').execSync('git show origin/production:NEXUS-Cockpit-v2.html', { cwd: __dirname, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { /* arbre construit : pas de dépôt, la comparaison se fait dans le dépôt */ }
 const tables = (s) => (s.match(/\.from\('[a-z_]+'\)|\.rpc\('[a-z_]+'/g) || []).sort().join();
-ok(tables(avant) === tables(lire('NEXUS-Cockpit-v2.html')), 'aucune requête d\'ouverture ajoutée ni retirée (mêmes tables et RPC qu\'en Production)');
+ok(avant === null || tables(avant) === tables(lire('NEXUS-Cockpit-v2.html')), 'aucune requête d\'ouverture ajoutée ni retirée (mêmes tables et RPC qu\'en Production)');
 
 // ---- Mutants du module de mesure
 const MUT = [
