@@ -16,6 +16,7 @@
 <title>Le Cockpit — NEXUS v2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <style>
   :root{
     --bg:#0B0F14;
@@ -346,6 +347,16 @@
   .service-ouvert-meta{color:var(--text-dim); font-family:var(--mono); font-size:10px; margin-top:4px; display:block;}
   .service-ouvert-btn{margin-top:14px; width:100%; padding:11px; border:none; border-radius:8px; background:var(--amber); color:#2a1f05; font-weight:600; font-size:12.5px; cursor:pointer;}
   .service-ouvert-btn:disabled{opacity:0.5; cursor:default;}
+  /* En-tête de Cockpit (décision du gérant, Guardian 7700406355) : bandeau nx-entete--grand comme Pulse, Brief et Tempo, avec la photo de la station par thème (nexus-banniere-station.js).
+     Référentiel v1.2, règle 7 (décalage 0) : la hauteur est réservée dès le premier rendu, avant que le JS ne remplisse l'en-tête.
+     176 px = marges 18 + 14, surtitre 16, titre 54 + 8, ligne du poste 44 + 3 + 16, avec une marge. Les informations d'avant sont gardées : logo, « Bonjour », poste du jour, nom du commerce, Menu. */
+  #nexus-header.cockpit-bandeau{display:block; position:relative; box-sizing:border-box; min-height:176px; margin:12px 12px 0; padding:18px 18px 14px;}
+  #nexus-header.cockpit-bandeau .entete-texte{position:relative; z-index:1; max-width:none;}
+  #nexus-header.cockpit-bandeau .nx-surtitre{padding-right:96px;}
+  #nexus-header.cockpit-bandeau .cockpit-id{display:flex; align-items:center; gap:12px; margin-top:12px; min-height:44px;}
+  #nexus-header.cockpit-bandeau .logo-frame{width:44px; height:44px; border-radius:14px;}
+  #nexus-header.cockpit-bandeau .logo{height:32px; width:32px; border-radius:9px;}
+  #nexus-header.cockpit-bandeau .greet{font-size:16px; line-height:1.3;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -354,6 +365,7 @@
 <script src="nexus-auth.js?v=20261213s1"></script>
 <script src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
+<script src="nexus-banniere-station.js?v=20261214-1500"></script>
 <script src="nexus-icones.js?v=20261213p2"></script>
 <script src="nexus-desktop.js?v=20261214h4"></script>
 <script src="nexus-vocabulaire.js?v=20260904-0104"></script>
@@ -371,7 +383,7 @@
 </head>
 <body>
 <div class="phone">
-  <div class="header" id="nexus-header"></div>
+  <div class="header nx-entete nx-entete--grand cockpit-bandeau" id="nexus-header"></div>
   <!-- ============================================================
        RESTRUCTURATION 28/07/2026 (demande de Frédéric — clarifier les
        rôles de Cockpit / État Global / Conseiller NEXUS : "Cockpit : Que
@@ -1720,12 +1732,25 @@
       if (siteActuel && siteActuel.logo_url) STATION_CONFIG.logo_url = siteActuel.logo_url;
       const header = document.getElementById('nexus-header');
       header.innerHTML = `
-        <div class="logo-frame"><img class="logo" src="${STATION_CONFIG.logo_url}" alt="${STATION_CONFIG.station_nom}" onerror="this.style.display='none'"></div>
-        <div class="id">
-          <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom} <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
-          <div class="station">${STATION_CONFIG.station_nom}</div>
+        <div class="entete-texte">
+          <p class="nx-surtitre">NEXUS · Piloter</p>
+          <h1 class="nx-titre">Cockpit</h1>
+          <div class="cockpit-id">
+            <div class="logo-frame"><img class="logo" src="${STATION_CONFIG.logo_url}" alt="${STATION_CONFIG.station_nom}" onerror="this.style.display='none'"></div>
+            <div class="id">
+              <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom} <span class="role-badge">${STATION_CONFIG.manager_role}</span></div>
+              <div class="station">${STATION_CONFIG.station_nom}</div>
+            </div>
+          </div>
         </div>
         <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
+      // Photo de l'en-tête : une image par thème (data-photo-jour, data-photo-nuit), comme le bandeau de Pulse. Cockpit n'a aujourd'hui qu'un thème sombre :
+      // la photo de nuit s'affiche, et celle de jour s'activera d'elle-même quand la page portera nexus-theme.js (lot 1 de la refonte).
+      try {
+        const ban = NexusBanniereStation.html(SITE_ACTUEL, { apercu: NexusBanniereStation.apercuDemande(), photos: { jour: 'assets/cockpit/cockpit-entete-jour-1200.webp', nuit: 'assets/cockpit/cockpit-entete-nuit-1200.webp' }, alt: '' });
+        if (ban) header.insertAdjacentHTML('afterbegin', ban);
+        NexusBanniereStation.suivreTheme();
+      } catch (e) {}
       renderBriefMini();
       renderNouvelles();
       renderTopVentes();
