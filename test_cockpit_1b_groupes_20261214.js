@@ -21,9 +21,10 @@ function monde() {
 
 // Extrait de la page : du bloc « groupes » (lot 1b) jusqu'à renderSucces, tel qu'écrit, exécuté sur un faux document.
 function charger(CK, ctx = {}) {
-  const a = CK.indexOf("    const GROUPES = ['agir'"), b = CK.indexOf('    function renderSucces() {');
+  const [PAGE, MODULE] = CK.split(MARQUE);
+  const a = PAGE.indexOf("    const GROUPES = ['agir'"), b = PAGE.indexOf('    function renderSucces() {');
   if (a < 0 || b < 0) throw new Error('bloc 1b introuvable');
-  const bloc = CK.slice(a, b);
+  const bloc = PAGE.slice(a, b);
   const w = monde();
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
@@ -38,6 +39,7 @@ function charger(CK, ctx = {}) {
   };
   const g = Object.assign(base, ctx); g.texteSourcesNonLues = () => Array.from(g.SOURCES_NON_LUES).map(k => g.NOM_SOURCE_NON_LUE[k]).join(' · '); const c = vm.createContext(g);
   // `let` du bloc visibles de l'extérieur : on les relit par des accesseurs.
+  vm.runInContext(MODULE, c);
   vm.runInContext(bloc + '\nthis.__API = { GROUPES, repartition, renderGroupes, renderBriefMini, ouvrirGroupe, majTuiles, listeBornee, carteAction, ligneSignal, groupePlan, ouvrirMenuDepuisEntete, planUrgent, signalUrgent, groupeSignal, setOuvert: (v) => { GROUPE_OUVERT = v.o; GROUPE_CHOISI = v.c; }, getOuvert: () => ({ o: GROUPE_OUVERT, c: GROUPE_CHOISI }), setImport: (v) => { IMPORT_CADENCE = v; }, setDateStock: (v) => { DATE_STOCK = v; }, setDateCaisse: (v) => { DATE_CAISSE = v; }, setBouclage: (v) => { BOUCLAGE_N = v; } };', c);
   return { api: c.__API, w, g, ctx: c };
 }
@@ -243,35 +245,37 @@ function verifier(CK) {
 }
 
 console.log('Cockpit 1b : synthèse, urgences, quatre groupes');
-const CK = lire('NEXUS-Cockpit-v2.html');
+// Lot 2a : la règle de classement vit dans nexus-conseiller-classement.js ; la page et le module voyagent ensemble pour que les mutants atteignent l'un et l'autre.
+const MARQUE = '\n/*@@MODULE@@*/\n';
+const CK = lire('NEXUS-Cockpit-v2.html') + MARQUE + lire('nexus-conseiller-classement.js');
 const ref = verifier(CK);
 ref.forEach(([m, c]) => ok(c, m));
 
 // ---- Mutants : chacun doit faire échouer au moins une épreuve ------------------------------------------
 const rep = (a, b) => (s) => { if (!s.includes(a)) throw new Error('motif absent : ' + a); return s.replace(a, b); };
 const MUT = [
-  ['une caisse à vérifier devient urgente', rep("p.ruleId === 'R-CAISSE-ECART' && NexusEtatsConseiller.urgent(p.etat);", "p.ruleId === 'R-CAISSE-ECART';")],
-  ['R4 devient urgente', rep('const planUrgent = p => estCaisseCritique(p) || estRuptureStock(p);', "const planUrgent = p => estCaisseCritique(p) || estRuptureStock(p) || /^R4-/.test(String(p.ruleId));")],
-  ['un signal de confiance C devient urgent', rep("const confianceAB = s => /^[AB]$/i.test(String(s.niveau_confiance || ''));", "const confianceAB = s => /^[ABC]$/i.test(String(s.niveau_confiance || ''));")],
+  ['une caisse à vérifier devient urgente', rep("ruleId: 'R-CAISSE-ECART', quand: 'urgent', palier", "ruleId: 'R-CAISSE-ECART', palier")],
+  ['R4 devient urgente', rep("const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1';", "const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1' || /^R4-/.test(String(p.ruleId));")],
+  ['un signal de confiance C devient urgent', rep("const confianceAB = s => /^[AB]$/i.test(", "const confianceAB = s => /^[ABC]$/i.test(")],
   ['un signal faible devient urgent', rep("(s.niveau === 'anomalie' || s.niveau === 'risque_avere')", "(s.niveau === 'anomalie' || s.niveau === 'risque_avere' || s.niveau === 'signal_faible')")],
   ['deux groupes ouverts à la fois', rep("if (panneau) panneau.hidden = g !== nom;", "if (panneau && g === nom) panneau.hidden = false;")],
   ['plus de limite à cinq lignes', rep('const visibles = lignes.slice(0, MAX_VISIBLES).join(\'\');', 'const visibles = lignes.join(\'\');')],
   ['le reste est perdu', rep("const reste = lignes.slice(MAX_VISIBLES);\n      if (!reste.length) return visibles;", "const reste = [];\n      if (!reste.length) return visibles;")],
-  ['les rappels passent dans Agir', rep("rappel: 'organiser'", "rappel: 'agir'")],
-  ['les cartes Produits passent dans Suivre', rep("produits: 'developper'", "produits: 'suivre'")],
-  ['les signaux A et B passent dans Suivre', rep("const groupeSignal = s => (confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre';", "const groupeSignal = s => 'suivre';")],
-  ['la fraîcheur est ignorée (un signal ancien reste une urgence)', rep('const signalUrgent = s => signalGraveAB(s) && signalFrais(s);', 'const signalUrgent = s => signalGraveAB(s);')],
+  ['les rappels passent dans Agir', rep("quand: 'retard',   palier: 'P3', groupe: 'organiser'", "quand: 'retard',   palier: 'P3', groupe: 'agir'")],
+  ['les cartes Produits passent dans Suivre', (s) => s.replace(/groupe: 'developper'/g, "groupe: 'suivre'")],
+  ['les signaux A et B passent dans Suivre', rep("agir:     { palier: 'P2', groupe: 'agir'", "agir:     { palier: 'P2', groupe: 'suivre'")],
+  ['la fraîcheur est ignorée (un signal ancien reste une urgence)', rep("signalGraveAB(s) && signalFrais(s, aujourdhui) ?", "signalGraveAB(s) ?")],
   ['la fraîcheur passe à 31 jours', rep('const FRAICHEUR_JOURS = 30;', 'const FRAICHEUR_JOURS = 32;')],
   ['la fraîcheur tombe à 28 jours', rep('const FRAICHEUR_JOURS = 30;', 'const FRAICHEUR_JOURS = 28;')],
   ['un signal sans date reste une urgence', rep('return a !== null && a < FRAICHEUR_JOURS;', 'return a === null || a < FRAICHEUR_JOURS;')],
-  ['un signal périmé reste dans Agir', rep("(confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre'", "confianceAB(s) ? 'agir' : 'suivre'")],
+  ['un signal périmé reste dans Agir', rep(": (confianceAB(s) && !signalGraveAB(s)) ? REGLES_SIGNAL.agir", ": confianceAB(s) ? REGLES_SIGNAL.agir")],
   ['quatre urgences toutes visibles', rep('const MAX_URGENCES = 3;', 'const MAX_URGENCES = 9;')],
   ['seulement deux urgences visibles', rep('const MAX_URGENCES = 3;', 'const MAX_URGENCES = 2;')],
   ['« 1 autre urgence » écrit au pluriel', rep("\">${autres.length === 1 ? 'Voir 1 autre urgence' :", "\">${false ? 'Voir 1 autre urgence' :")],
-  ['urgences non triées par dernière détection', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10)) || ", "")],
-  ['urgences triées à l\'envers', rep("String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10))", "String(a.derniere_detection_le).slice(0, 10).localeCompare(String(b.derniere_detection_le).slice(0, 10))")],
-  ['égalité de date non départagée par l\'impact', rep(' || impactSignal(b) - impactSignal(a));', ');')],
-  ['la carte reprend impact_mesure_eur au lieu de la justification', rep('const imp = impactDeLaJustification(motif);', "const imp = impactSignal(s) ? euros(impactSignal(s)) : '';")],
+  ['urgences non triées par dernière détection', rep("      || cmpTexte(jourDe(b.x.derniere_detection_le), jourDe(a.x.derniere_detection_le))\n", "\n")],
+  ['urgences triées à l\'envers', rep("cmpTexte(jourDe(b.x.derniere_detection_le), jourDe(a.x.derniere_detection_le))", "cmpTexte(jourDe(a.x.derniere_detection_le), jourDe(b.x.derniere_detection_le))")],
+  ['égalité de date non départagée par l\'impact', rep("      || impactSignal(b.x) - impactSignal(a.x) || cmpTexte(String(a.x.id), String(b.x.id));", "      || cmpTexte(String(a.x.id), String(b.x.id));")],
+  ['la carte reprend impact_mesure_eur au lieu de la justification', rep('const imp = impactDeLaJustification(motif);', "const imp = NexusClassement.impactSignal(s) ? euros(NexusClassement.impactSignal(s)) : '';")],
   ['portée du montant perdue', rep("return `${nombre(m[1])} sur ${m[2]} occurrence${Number(m[2]) > 1 ? 's' : ''}`;", 'return nombre(m[1]);')],
   ['la pastille des plans urgents retirée', rep("${compacte ? '<span class=\"urg-pastille\" aria-hidden=\"true\"></span>' : ''}", '')],
   ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp')],

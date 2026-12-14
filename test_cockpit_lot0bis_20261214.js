@@ -69,7 +69,7 @@ ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && c
   const g = vm.createContext({ console: { error() {}, log() {} }, SOURCES_NON_LUES: new Set(), NexusConseillerDonnees: {
       chargerProduitsBrut: async () => [], chargerCandidatsCaisse: async () => { appels.push('caisse'); return { raw: [], normalises: [{ candidate_id: 'C1', rang: 1 }] }; },
       chargerCandidatsStock: async () => { appels.push('stock'); return []; }, chargerCandidatsRappels: async () => { appels.push('rappels'); return []; } },
-    NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { fusionnerEtSelectionner: (l) => [].concat(...l), normaliserProduit: (x) => x },
+    NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { normaliserProduit: (x) => x }, NexusClassement: { ordonnerPlans: (l) => l },
     nexusFuseauSite: async () => null, nexusAujourdhuiStation: async () => '2026-12-14', nexusClient: {}, SITE_ACTUEL: 'site-fictif', RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
     PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
   vm.runInContext(corps(CK, 'async function construirePlansAction') + '\nthis.__r = construirePlansAction();', g);
@@ -97,7 +97,7 @@ ok(/momentanément indisponible/.test(STOCK) && STOCK.indexOf('moteur-absent\'){
 
 // ---- Changement 7 : R4 pas urgente ---------------------------------------------------------------
 // Lot 1b : la synthèse compte les urgences qualifiées (définition de Guardian 7704857700) ; une action R4 n'en est jamais une, par construction.
-ok(/const planUrgent = p => estCaisseCritique\(p\) \|\| estRuptureStock\(p\);/.test(sc) && !/R4/.test(sansCommentaires(corps(CK, 'function repartition'))), 'changement 7 (lot 1b) : l\'urgence qualifiée ne dépend que de la caisse critique, de la rupture Stock Engine et des signaux A/B : jamais R4');
+ok(/const planUrgent = p => NexusClassement\.classerPlan\(p\)\.palier === 'P1';/.test(sc) && !/R4/.test(sansCommentaires(corps(CK, 'function repartition'))) && !/R4/.test(sansCommentaires(fs.readFileSync(path.join(__dirname, 'nexus-conseiller-classement.js'), 'utf8')).replace(/\/\/.*$/gm, '').split('TABLEAU = [')[1].split('];')[0]), 'changement 7 (lot 2a) : l\'urgence qualifiée est le palier P1 de la règle unique (caisse critique, rupture Stock Engine, signaux A/B frais) : jamais R4');
 
 // ---- Changement 8 : évolution observée -----------------------------------------------------------
 const boucl = sansCommentaires(corps(CK, 'function renderBouclage'));
