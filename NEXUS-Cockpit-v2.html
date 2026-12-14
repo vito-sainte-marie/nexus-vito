@@ -447,6 +447,7 @@
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
 <script src="nexus-conseiller.js?v=20261128-0900"></script>
 <script src="nexus-etats-conseiller.js"></script>
+<script src="nexus-conseiller-classement.js?v=20261214-1500"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-conseiller-donnees.js?v=20261214s1"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
@@ -786,19 +787,18 @@
       const candidatsCaisse = candidatsCaisseObj.normalises;
       DATE_CAISSE = (candidatsCaisseObj.raw || []).map(x => x && x.date).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null; // date de l'écart le plus récent lu, jamais inventée
       const candidatsProduitsNormalises = candidats.map(NexusConseiller.normaliserProduit);
-      const total = candidatsProduitsNormalises.length + candidatsCaisse.length + candidatsStock.length + candidatsRappels.length;
       // Lot 0 bis (14/12/2026, changement 1) : l'ouverture de Cockpit n'écrit plus rien. Elle ne requalifie ni n'enregistre les signaux de risque
       // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
       const signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' }).catch(() => null);
       if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
 // Lot 1b (accord de Guardian) : les anomalies entrent, elles sont des urgences qualifiées en confiance A ou B ; plus de plafond à 4, les groupes rangent et replient.
       RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
-      return NexusConseiller.fusionnerEtSelectionner(
-        [candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels],
-        { n: total || 1, site: SITE_ACTUEL, jour: await nexusAujourdhuiStation(SITE_ACTUEL) }
-      );
+      // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
+      JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
+      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels));
     }
     let PLANS_ACTION = [];
+    let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
     let CHARGEMENT_PARTIEL = false; // lot 1c : une lecture secondaire a échoué après le premier rendu
     const classeEtat = etat => NexusEtatsConseiller.classe(etat, 'cockpit');
     const MOTEUR_LABEL = { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' };
@@ -886,28 +886,19 @@
     const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
     const NOM_GROUPE = { agir: 'Agir', organiser: 'Organiser', developper: 'Développer', suivre: 'Suivre' };
     const MAX_VISIBLES = 5;
-    const estCaisseCritique = p => p.ruleId === 'R-CAISSE-ECART' && NexusEtatsConseiller.urgent(p.etat); // pour une carte de caisse, « urgent » = « critique »
-    const estRuptureStock = p => p.ruleId === 'R-STOCK-REEL-RUPTURE';
-    const planUrgent = p => estCaisseCritique(p) || estRuptureStock(p);
-    const GROUPE_PAR_MOTEUR = { caisse: 'agir', stock: 'organiser', rappel: 'organiser', produits: 'developper' };
-    const groupePlan = p => estRuptureStock(p) ? 'agir' : (GROUPE_PAR_MOTEUR[p.moteur] || 'suivre');
-    const confianceAB = s => /^[AB]$/i.test(String(s.niveau_confiance || ''));
-    // 1b-bis (Guardian 7706969848, matrice de fraîcheur du dossier 0 bis) : un signal n'est une urgence qualifiée que si sa dernière détection a moins de 30 jours
-    // (J-29 oui, J-30 et au-delà non). Une anomalie ou un risque avéré plus ancien, ou sans date de détection, descend dans Suivre ; les autres conditions sont inchangées.
-    const FRAICHEUR_JOURS = 30;
-    function ageJours(iso) {
-      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (!m) return null;
-      const n = new Date();
-      return Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
+    // Lot 2a (14/12/2026) : la règle de classement est UNE (nexus-conseiller-classement.js, tableau de règles et paliers P1 à P4) ; la page ne décide plus rien.
+    // P1 = urgence qualifiée (caisse critique, rupture réelle, signal grave A ou B de moins de 30 jours), P2 = Agir sans urgence, P3 = Organiser et Développer, P4 = Suivre.
+    // Ordre stable partout (rang du tableau, fraîcheur, impact, identifiant), sans graine du jour.
+    function jourDuClassement() {
+      if (typeof JOUR_STATION === 'string' && JOUR_STATION) return JOUR_STATION;
+      const n = new Date(); // repli : jour de l'appareil, comme avant le lot 2a
+      return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
     }
-    const signalFrais = s => { const a = ageJours(s.derniere_detection_le); return a !== null && a < FRAICHEUR_JOURS; };
-    const signalGraveAB = s => confianceAB(s) && (s.niveau === 'anomalie' || s.niveau === 'risque_avere');
-    const signalUrgent = s => signalGraveAB(s) && signalFrais(s);
-    const groupeSignal = s => (confianceAB(s) && !(signalGraveAB(s) && !signalFrais(s))) ? 'agir' : 'suivre';
+    const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1';
+    const groupePlan = p => NexusClassement.classerPlan(p).groupe;
+    const signalUrgent = s => NexusClassement.classerSignal(s, jourDuClassement()).palier === 'P1';
+    const groupeSignal = s => NexusClassement.classerSignal(s, jourDuClassement()).groupe;
     const MAX_URGENCES = 3;
-    const impactSignal = s => Number(s.impact_mesure_eur) || Number(s.impact_potentiel_eur) || 0;
-    const impactPlan = p => Number(p.impact_eur) || 0;
     const euros = v => Math.round(v).toLocaleString('fr-FR') + '\u00a0€';
     // Recette de 1b-bis (Guardian 7707531362) : la carte compacte ne montre jamais un montant différent de celui de la justification dépliée. Le chiffre est repris de la phrase
     // de justification elle-même, avec sa portée (« 64 € sur 7 occurrences ») ; sans montant dans la phrase, la carte n'affiche pas d'impact (impact_mesure_eur peut être un autre écart).
@@ -942,9 +933,14 @@
         r.groupes[groupeSignal(s)].signaux.push(s);
         if (signalUrgent(s)) r.urgences.signaux.push(s);
       });
-      // Ordre d'affichage des urgences : les plans du jour d'abord (lecture du jour, par impact), puis les signaux par dernière détection puis impact.
-      r.urgences.plans.sort((a, b) => impactPlan(b.p) - impactPlan(a.p) || a.i - b.i);
-      r.urgences.signaux.sort((a, b) => String(b.derniere_detection_le).slice(0, 10).localeCompare(String(a.derniere_detection_le).slice(0, 10)) || impactSignal(b) - impactSignal(a));
+      // Ordre d'affichage : celui de la règle (palier, rang du tableau, impact, identifiant ; signaux par dernière détection). Les plans passent avant les signaux, comme avant.
+      const jour = jourDuClassement();
+      r.urgences.plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p));
+      r.urgences.signaux = NexusClassement.ordonnerSignaux(r.urgences.signaux, jour);
+      GROUPES.forEach(g => {
+        r.groupes[g].plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p));
+        r.groupes[g].signaux = NexusClassement.ordonnerSignaux(r.groupes[g].signaux, jour);
+      });
       r.comptes = {
         agir: r.groupes.agir.plans.length + r.groupes.agir.signaux.length,
         organiser: r.groupes.organiser.plans.length + ((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0),
