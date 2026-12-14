@@ -503,8 +503,8 @@ t('cas 6 — l\'accueil monte la prise de poste, et la consulter n\'écrit rien'
   // Le manager et le gérant gardent leur phrase : « Commencer mon service
   // opérationnel » est la seule action qui doit l'enregistrer en service, et
   // elle n'est qu'un LIEN vers l'écran de prise de poste.
-  assert.ok(f.corps.includes('Commencer mon service opérationnel'),
-    'libellé manquant pour le manager : « Commencer mon service opérationnel »');
+  assert.ok(f.corps.includes('ap-service-surtitre">Service opérationnel</span><span class="ap-service-titre">Commencer mon service</span>'),
+    'libellé manquant pour le manager : « Service opérationnel / Commencer mon service »');
   assert.ok(/href="NEXUS-Prise-De-Poste-v1\.html"/.test(f.corps),
     'le chemin du manager ne mène plus à l\'écran de prise de poste');
   assert.ok(/NexusPriseDePoste\.monter\(/.test(f.corps),

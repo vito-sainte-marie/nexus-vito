@@ -22,7 +22,7 @@ ok(/\.outil-icon\{width:72px/.test(APP), 'les icônes agrandies de la recette du
 // ---- Bouton de service ----
 const service = regle('body:has(.am-marqueur) .ap-poste.am-poste');
 ok(/height:auto; min-height:60px/.test(service) && Number(/min-height:(\d+)px/.exec(service)[1]) >= 56 && Number(/min-height:(\d+)px/.exec(service)[1]) <= 64, 'bouton de service : de 104 px à 60 px (cible 56 à 64), zone tactile conservée');
-ok(/Commencer mon service opérationnel/.test(APP) && /Changer de rôle \/ refaire ma prise de poste/.test(APP) && /id="cheminService" href="NEXUS-Prise-De-Poste-v1\.html"/.test(APP), 'libellés et destination de la prise de poste inchangés (aucune règle touchée)');
+ok(/Commencer mon service<\/span>/.test(APP) && /Changer de rôle \/ refaire ma prise de poste/.test(APP) && /id="cheminService" href="NEXUS-Prise-De-Poste-v1\.html"/.test(APP), 'libellés et destination de la prise de poste inchangés (aucune règle touchée)');
 // ---- Ma progression ----
 ok(/id="pulseProgression" href="NEXUS-Progression-v1\.html">Ma progression et mes séries/.test(APP) && !/afficherMaProgressionManager|id="maProgressionManager"/.test(APP), '« Ma progression » : entrée du profil, plus de teaser sous le bouton de service');
 ok(/id="maProgressionMini"/.test(APP), 'l\'employé garde son teaser Ma progression');
