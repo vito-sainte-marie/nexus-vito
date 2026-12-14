@@ -1843,7 +1843,7 @@
 <script defer src="nexus-risques-moteur.js?v=20261214r8"></script>
 <script defer src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
-<script defer src="nexus-pulse-etats.js?v=20261214r8"></script>
+<script defer src="nexus-pulse-etats.js?v=20261214s2"></script>
 <script defer src="nexus-pulse-priorites.js?v=20261213g4"></script>
 <script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
@@ -1951,7 +1951,7 @@
     return check.statut === 'ok' ? check.secteurs : null;
   }
 
-  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque }) {
+  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente }) {
     const equipeDetail = domainesRadar && domainesRadar.totalPointages != null && domainesRadar.totalPointages >= SEUIL_MIN_POINTAGES_EQUIPE
       ? `Ponctualité mesurée sur ${domainesRadar.totalPointages} pointages. Équipe non notée : données de pointage en cours de fiabilisation.`
       : 'Pas encore assez de pointages enregistrés.';
@@ -1968,7 +1968,7 @@
         ...(signauxRisque ? NexusRisques.qualifierSignauxPourSecteurs(signauxRisque) : {}),
       });
     } catch (e) { console.error('Secteurs (Pulse):', e); return { indisponible: true, etats: [] }; }
-    return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation }) };
+    return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation, enAttente: signauxEnAttente ? ['marge'] : [] }) };
   }
 
   // Zone cliquable = toute la cellule (pas seulement le texte), effet de
@@ -1994,8 +1994,8 @@
       renderFicheAxe();
       return;
     }
-    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
-    axesEl.querySelectorAll('.entreprise-axe').forEach(btn => {
+    axesEl.innerHTML = axes.map((a, i) => a.classe === 'attente' ? '<span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Lecture en cours</span></span>' : `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
+    axesEl.querySelectorAll('button.entreprise-axe').forEach(btn => {
       btn.addEventListener('click', () => toggleFicheAxe(Number(btn.dataset.idx)));
     });
     renderFicheAxe();
@@ -2061,11 +2061,11 @@
     bloc.hidden = false;
   }
 
-  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques }) {
+  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente, garderAxe }) {
     const syntheseEl = document.getElementById('entrepriseSynthese');
 
-    AXE_OUVERT = null;
-    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque });
+    if (!garderAxe) AXE_OUVERT = null;
+    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente });
     renderAxesEntreprise(domaines.etats, domaines.indisponible);
     const synth = NexusPulseEtats.synthese(domaines.etats, domaines.indisponible);
     syntheseEl.textContent = synth.texte;
@@ -2396,7 +2396,7 @@
       { nom: 'Carburants', date: statutCarburants && statutCarburants.fraicheur && statutCarburants.fraicheur.dateReference },
       { nom: 'Commerce', date: facteurs && facteurs.dateFinPaire },
     ]);
-    renderEntrepriseAujourdhui({
+    const argsEntreprise = {
       facteurs, margePlusResultat, constatTempo,
       statutOperationsVal: constatTempo.statutOperations,
       detailOperations: constatTempo.detailOperations,
@@ -2411,7 +2411,9 @@
       nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
       jourStation: await publierRappelsUrgents(rappelsPulse, SITE_HOME),
       rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques,
-    });
+    };
+    // Voix unique : la maîtrise de la Marge attend la lecture des signaux de risque (second lot). Jusque-là, son axe est un squelette.
+    renderEntrepriseAujourdhui({ ...argsEntreprise, signauxEnAttente: true });
 
     // Priorités / à surveiller / meilleure opportunité (26/07/2026, demande
     // de Frédéric, suite au tableau de critique) : remplace les volumes
@@ -2440,6 +2442,11 @@
     }
     finPremierLot();
     chargerRepriseDifferee();
+    // Second lot, en parallèle des opérations en cours : les signaux enregistrés (une lecture, aucune écriture), puis UNE seule mise à jour de la carte.
+    // Échec de lecture (exception) : on dit ce qu'on sait, sans signal : l'état rendu est celui du moteur sans maîtrise confirmée, comme le Brief.
+    NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_HOME, { statut: 'surveille' }).catch(() => null)
+      .then(signauxRisque => renderEntrepriseAujourdhui({ ...argsEntreprise, signauxRisque, signauxEnAttente: false, garderAxe: true }))
+      .catch(e => console.error('Signaux de risque (Pulse):', e));
     } catch (e) {
       echecPremierLot(e);
       throw e;
