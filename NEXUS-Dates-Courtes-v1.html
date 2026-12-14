@@ -134,6 +134,21 @@
   @media (max-width:599px){.priorites{gap:8px;margin-top:8px}.prio{padding:8px 6px;text-align:center;min-height:56px}.prio .n{font-size:24px;line-height:1.1}.prio .l{font-size:12px}h2{margin-top:14px}}
 
   /* Lot 3 : Suivi des contrôles DLC (panneau secondaire, jetons --t-* uniquement). */
+  /* Liste de priorité : filtre d'horizon (choix unique), tri, recherche. Jetons de la page seulement ; cibles de 44 px. */
+  .lp-horizons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .lp-horizons button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline);background:var(--panel);color:var(--text);font:600 13px var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .lp-horizons button[aria-checked="true"]{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-dim)}
+  .lp-horizons button:focus-visible,.lp-outils input:focus-visible,.lp-outils select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .lp-horizons .h-n{font:700 12px var(--mono);color:var(--text-mid)}
+  .lp-horizons button[aria-checked="true"] .h-n{color:var(--cyan)}
+  .lp-outils{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+  .lp-outils input[type="search"],.lp-outils select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline);background:var(--panel);color:var(--text);font:14px var(--sans)}
+  .lp-outils input[type="search"]{flex:1;min-width:160px}
+  .lp-groupe{font-size:13px;font-weight:700;margin:14px 0 6px;color:var(--text-mid)}
+  .lp-groupe .h-n{font:700 12px var(--mono)}
+  .lp-suite{margin-top:12px}
+  .lp-suite button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--cyan);background:var(--cyan-dim);color:var(--cyan);font:600 13px var(--sans);cursor:pointer}
+  .lp-suite button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .segments{display:flex;gap:8px;margin-top:12px}
   .segments button{flex:1;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline);background:var(--panel);color:var(--text);font:600 13px var(--sans);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .segments button[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-dim)}
@@ -212,12 +227,15 @@
 <script src="nexus-desktop.js?v=20261214h5"></script>
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
 <script src="nexus-badge-etat.js"></script>
+<script src="nexus-dates-courtes-liste.js?v=20261214-1600"></script>
 <script>
 (function(){
   'use strict';
   const racine = document.getElementById('contenu');
   const fiche = document.getElementById('fiche');
   let DONNEES = null, FILTRE = 'tous';
+  // Liste de priorité (14/12/2026) : horizon, tri, recherche et pagination, rangés par nexus-dates-courtes-liste.js.
+  const LS = {horizon:'2m', tri:'date', rech:'', plus:false};
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const eur = v => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR'}).format(v) + ' HT';
@@ -353,22 +371,66 @@
     return true;
   }
 
+  function ligneHtml(it, d, nfOk){
+
+    const idx = d.liste.indexOf(it);
+    const inc = nomArt(it) === INCONNU;
+    const motif = (!['À retirer','À vérifier','Promotion à envisager'].includes(it.action) ? esc(it.action) : '') + (it.etat_age !== 'courante' ? (!['À retirer','À vérifier','Promotion à envisager'].includes(it.action) ? ' · ' : '') + agePhrase(it.age_jours) : '');
+    return '<button type="button" class="ligne" data-i="' + idx + '"><span class="vign">' + vignette(it) + '</span><span class="corps-l">' +
+      '<span class="l1"><span class="nom">' + esc(nomArt(it)) + '</span><span class="badges">' + badgeAction(it) + '</span></span>' +
+      '<span class="l2"><span class="delai">' + esc(delaiRel(it.jours_restants)) + '</span><span class="dlc"> · DLC ' + dateFr(it.date_limite) + '</span>' + (inc && it.ean ? '<span class="ean"> · EAN ' + esc(it.ean) + '</span>' : '') + '</span>' +
+      chiffres(it, nfOk) + (motif ? '<span class="meta">' + motif + '</span>' : '') + '</span></button>';
+  }
+
+  const L = () => window.NexusDatesCourtesListe;
+  function baseListe(d){ return d.liste.filter(it => correspond(it, FILTRE)); }
+
+  function zoneListe(d){
+    const nfOk = d.nature_fiscale.determinee, lib = L();
+    if (!lib) return '<div class="etat" role="status">La liste n\'a pas pu être préparée. Rechargez la page.</div>';
+    const P = lib.preparer(baseListe(d), LS);
+    if (!P.vues.length) {
+      const ailleurs = P.compteurs.tout;
+      return '<div class="etat" role="status">' + (ailleurs > 0 && LS.horizon !== 'tout' ? 'Aucun produit pour cet horizon' + (LS.rech.trim() ? ' et cette recherche' : '') + '. ' + pl(ailleurs, 'produit') + ' dans « Tout ».' : 'Rien à afficher pour cette sélection.') + '</div>';
+    }
+    let h = '<p class="aide" id="lpResume">' + (P.restantes > 0 ? 'Les ' + P.visibles.length + ' premiers sur ' : '') + pl(P.vues.length, 'produit') + '.</p><div class="liste">';
+    let dernier = null;
+    P.visibles.forEach(x => {
+      if (P.avecGroupes) {
+        const g = lib.groupeDe(Number(x.it.jours_restants));
+        if (g !== dernier) { dernier = g; const G = lib.GROUPES.find(y => y.id === g); h += '</div><h3 class="lp-groupe">' + esc(G ? G.libelle : '') + ' <span class="h-n">' + nb(P.nbParGroupe[g] || 0) + '</span></h3><div class="liste">'; }
+      }
+      h += ligneHtml(x.it, d, nfOk);
+    });
+    h += '</div>';
+    if (P.restantes > 0) h += '<div class="lp-suite"><button type="button" data-lplus>Voir les ' + nb(P.restantes) + ' autres</button></div>';
+    return h;
+  }
+
+  function majListe(){
+    if (!DONNEES) return;
+    const zone = document.getElementById('zoneListe'); if (!zone) return;
+    zone.innerHTML = zoneListe(DONNEES);
+    const P = L().preparer(baseListe(DONNEES), LS);
+    document.querySelectorAll('[data-h]').forEach(b => {
+      b.setAttribute('aria-checked', String(b.dataset.h === LS.horizon));
+      const n = b.querySelector('.h-n'); if (n) n.textContent = nb(P.compteurs[b.dataset.h] || 0);
+    });
+  }
+
   function liste(d){
-    const nfOk = d.nature_fiscale.determinee;
-    const items = d.liste.filter(it => correspond(it, FILTRE));
+    const lib = L();
     const noms = {traiter:'À traiter aujourd\'hui', verifier:'À vérifier'};
     const titre = FILTRE === 'tous' ? 'Liste de priorité' : 'Liste de priorité : ' + noms[FILTRE];
     const f = FILTRE === 'tous' ? '' : '<p class="aide">Filtre actif. Touchez de nouveau le compteur pour tout afficher.</p>';
-    const lignes = items.length ? items.map(it => {
-      const idx = d.liste.indexOf(it);
-      const inc = nomArt(it) === INCONNU;
-      const motif = (!['À retirer','À vérifier','Promotion à envisager'].includes(it.action) ? esc(it.action) : '') + (it.etat_age !== 'courante' ? (!['À retirer','À vérifier','Promotion à envisager'].includes(it.action) ? ' · ' : '') + agePhrase(it.age_jours) : '');
-      return '<button type="button" class="ligne" data-i="' + idx + '"><span class="vign">' + vignette(it) + '</span><span class="corps-l">' +
-        '<span class="l1"><span class="nom">' + esc(nomArt(it)) + '</span><span class="badges">' + badgeAction(it) + '</span></span>' +
-        '<span class="l2"><span class="delai">' + esc(delaiRel(it.jours_restants)) + '</span><span class="dlc"> · DLC ' + dateFr(it.date_limite) + '</span>' + (inc && it.ean ? '<span class="ean"> · EAN ' + esc(it.ean) + '</span>' : '') + '</span>' +
-        chiffres(it, nfOk) + (motif ? '<span class="meta">' + motif + '</span>' : '') + '</span></button>';
-    }).join('') : '<div class="etat">Rien à afficher pour cette sélection.</div>';
-    return '<h2 id="titreListe">' + titre + '</h2>' + f + '<div class="liste">' + lignes + '</div>';
+    let outils = '';
+    if (lib) {
+      const P = lib.preparer(baseListe(d), LS);
+      outils = '<div class="lp-horizons" role="radiogroup" aria-label="Horizon de la date limite">' + lib.HORIZONS.map(hz => '<button type="button" role="radio" aria-checked="' + (hz.id === LS.horizon) + '" data-h="' + hz.id + '">' + esc(hz.libelle) + ' <span class="h-n">' + nb(P.compteurs[hz.id] || 0) + '</span></button>').join('') + '</div>' +
+        '<div class="lp-outils"><label class="aide" for="lRech" style="position:absolute;left:-9999px">Rechercher un produit ou un EAN</label><input type="search" id="lRech" placeholder="Rechercher un produit ou un EAN" value="' + esc(LS.rech) + '" autocomplete="off">' +
+        '<label class="aide" for="lTri">Trier par</label><select id="lTri">' + lib.TRIS.map(t => '<option value="' + t.id + '"' + (t.id === LS.tri ? ' selected' : '') + '>' + esc(t.libelle) + '</option>').join('') + '</select></div>';
+    }
+    return '<h2 id="titreListe">' + titre + '</h2>' + f + outils + '<div id="zoneListe">' + zoneListe(d) + '</div>';
   }
 
   function detailPertes(d){
@@ -425,9 +487,13 @@
     const info = e.target.closest('.info');
     if (info && !(window.matchMedia && matchMedia('(hover:hover)').matches)) { const p = document.getElementById(info.getAttribute('aria-controls')); const ouvert = p.hidden; p.hidden = !ouvert; info.setAttribute('aria-expanded', String(ouvert)); return; }
     const f = e.target.closest('[data-f]'); if (f && f.dataset.f === 'certifier') { SV.fe = 'TERMINEE_A_CERTIFIER'; SV.rech = ''; SV.plus = false; afficherVue('suivi'); return; }
-    if (f && DONNEES) { FILTRE = FILTRE === f.dataset.f ? 'tous' : f.dataset.f; rendre(); const l = document.getElementById('titreListe'); if (l) l.scrollIntoView({block:'nearest'}); const bt = document.querySelector('.prio[data-f="' + FILTRE + '"]'); if (bt) bt.focus(); return; }
+    if (f && DONNEES) { FILTRE = FILTRE === f.dataset.f ? 'tous' : f.dataset.f; LS.horizon = FILTRE === 'tous' ? (L() ? L().HORIZON_DEFAUT : '2m') : 'tout'; LS.plus = false; rendre(); const l = document.getElementById('titreListe'); if (l) l.scrollIntoView({block:'nearest'}); const bt = document.querySelector('.prio[data-f="' + FILTRE + '"]'); if (bt) bt.focus(); return; }
+    const hz = e.target.closest('[data-h]'); if (hz && DONNEES) { LS.horizon = hz.dataset.h; LS.plus = false; majListe(); return; }
+    if (e.target.closest('[data-lplus]') && DONNEES) { LS.plus = true; majListe(); return; }
     const l = e.target.closest('[data-i]'); if (l) ouvrirFiche(Number(l.dataset.i));
   });
+  racine.addEventListener('input', e => { if (e.target.id === 'lRech') { LS.rech = e.target.value; LS.plus = false; majListe(); } });
+  racine.addEventListener('change', e => { if (e.target.id === 'lTri') { LS.tri = e.target.value; LS.plus = false; majListe(); } });
 
   async function charger(){
     racine.innerHTML = '<div class="squelette" aria-label="Chargement"></div><div class="squelette"></div><div class="squelette"></div>';
