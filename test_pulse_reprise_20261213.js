@@ -64,7 +64,7 @@ ok(calc({ inventaire: [inv('2026-12-01', 'ouvert')] }).lignes.length === 0, 'mut
 
 // Câblage de la page et des lectures.
 const APP = lire('NEXUS-App-v1.html'), D = lire('nexus-app-donnees.js');
-ok(/NexusPulseReprise\.construireReprise\(/.test(APP) && /function renderReprise/.test(APP) && /id="entrepriseReprise" hidden/.test(APP), 'le bloc est lu dans le module et masqué tant qu\'il est vide');
+ok(/NexusPulseReprise\.construireReprise\(/.test(APP) && /function renderReprise/.test(APP) && /id="entrepriseReprise"[^>]* hidden>/.test(APP), 'le bloc est lu dans le module et masqué tant qu\'il est vide');
 const rend = APP.slice(APP.indexOf('function renderReprise'), APP.indexOf('function renderEntrepriseAujourdhui'));
 ok(!/localStorage|sessionStorage/.test(rend) && /echapTexte\(l\.texte\)/.test(rend) && /echapTexte\(l\.lien\)/.test(rend), 'aucun stockage d\'appareil ; texte et lien échappés');
 const lect = D.slice(D.indexOf('async function chargerRepriseFdj'), D.indexOf('global.NexusAppDonnees = {'));

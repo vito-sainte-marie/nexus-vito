@@ -15,6 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <script src="nexus-theme.js"></script>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261206ch1">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <script defer src="nexus-navigation.js?v=20261213n2"></script>
 <script defer src="nexus-banniere-station.js"></script>
@@ -1113,16 +1114,16 @@
          un résumé qualitatif, pas un second calcul numérique concurrent
          de l'Indice Boussole de Brief. -->
     <div class="section-tag" style="padding-top:10px;">Votre entreprise aujourd'hui</div>
-    <div class="entreprise-card" id="entrepriseCard">
-      <div class="entreprise-synthese" id="entrepriseSynthese">Analyse en cours…</div>
-      <div class="entreprise-axes" id="entrepriseAxes"></div>
+    <div class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait" aria-busy="true" aria-label="Votre entreprise aujourd'hui">
+      <div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">Analyse en cours…</div>
+      <div class="entreprise-axes" id="entrepriseAxes"><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span></div>
       <!-- Mini-fiche (11/08/2026, demande de Frédéric) : panneau inline qui
            s'ouvre sous les 6 axes au clic sur l'un d'eux (voir
            renderFicheAxe) — jamais une navigation immédiate. -->
       <div class="entreprise-fiche" id="entrepriseFiche" style="display:none;"></div>
       <div class="priorites-titre">Mes priorités</div>
-      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li class="priorites-vide">Analyse en cours…</li></ul>
-      <div class="reprise-bloc" id="entrepriseReprise" hidden>
+      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li></ul>
+      <div class="reprise-bloc nsk-sec" id="entrepriseReprise" data-state="wait" aria-busy="true" aria-label="Opérations en cours à la station" hidden>
         <div class="priorites-titre" id="entrepriseRepriseTitre">Opérations en cours à la station</div>
         <ul class="priorites-liste" id="entrepriseRepriseListe"></ul>
       </div>
@@ -2023,6 +2024,28 @@
     plus.textContent = p.tronque ? `${p.total - p.lignes.length} autre${p.total - p.lignes.length > 1 ? 's' : ''} dans Brief` : '';
   }
 
+  // Lot 6 (14/12/2026, fiche 7 du référentiel, option A) : « Opérations en cours à la station » se lit APRÈS la synthèse et les priorités.
+  // Mêmes trois lectures, même construction (NexusPulseReprise.construireReprise), même rendu : seule l'heure d'arrivée change.
+  // Pendant la lecture, une ligne squelette ; sans opération en cours, le bloc se referme comme avant.
+  function chargerRepriseDifferee() {
+    const bloc = document.getElementById('entrepriseReprise');
+    const ul = document.getElementById('entrepriseRepriseListe');
+    if (!bloc || !ul) return Promise.resolve();
+    ul.innerHTML = '<li class="priorites-vide nsk" data-k="block">Chargement des opérations en cours…</li>';
+    bloc.hidden = false;
+    const lire = async () => {
+      const jour = await nexusAujourdhuiStation(SITE_HOME).catch(() => null);
+      const [repriseFdj, repriseInventaire, repriseTournees] = await Promise.all([
+        NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, jour).catch(() => null),
+        NexusAppDonnees.chargerRepriseInventaire(nexusClient, SITE_HOME, jour).catch(() => null),
+        NexusAppDonnees.chargerRepriseTournees(nexusClient, SITE_HOME).catch(() => null),
+      ]);
+      renderReprise(NexusPulseReprise.construireReprise({ jourStation: jour, fuseau: FUSEAU_STATION, maintenantIso: new Date().toISOString(), fdj: repriseFdj, inventaire: repriseInventaire, tournees: repriseTournees }));
+    };
+    return (window.NexusSkeleton ? window.NexusSkeleton.charge(bloc, lire, { min: 0, relancer: () => chargerRepriseDifferee() }) : lire())
+      .catch(e => { console.error('Opérations en cours (Pulse):', e); bloc.hidden = true; });
+  }
+
   function renderReprise(r) {
     const bloc = document.getElementById('entrepriseReprise');
     const ul = document.getElementById('entrepriseRepriseListe');
@@ -2033,7 +2056,7 @@
     bloc.hidden = false;
   }
 
-  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, repriseFdj, repriseInventaire, repriseTournees }) {
+  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques }) {
     const syntheseEl = document.getElementById('entrepriseSynthese');
 
     AXE_OUVERT = null;
@@ -2050,7 +2073,6 @@
       nbDecisions: nbDecisionsAExaminer, plafondDecisions: 3,
     });
     renderPriorites(priorites);
-    renderReprise(NexusPulseReprise.construireReprise({ jourStation, fuseau: FUSEAU_STATION, maintenantIso: new Date().toISOString(), fdj: repriseFdj, inventaire: repriseInventaire, tournees: repriseTournees }));
   }
 
   // Carte Tempo — lot G8 (11/11/2026) : la carte affiche un CONSTAT
@@ -2281,6 +2303,18 @@
   async function initPosteManager(employee) {
     SITE_HOME = employee.site_id;
     poserBanniereBandeau(SITE_HOME);   // dès l'arrivée : la photo n'attend pas les lectures
+    // Lot 6 (14/12/2026, option A de la fiche) : le premier écran (synthèse, axes, priorités) est un squelette à la forme finale dès le
+    // premier rendu (nexus-skeleton.js), révélé UNE fois quand le premier lot est lu. Rien n'est calculé autrement.
+    let finPremierLot = () => {}, echecPremierLot = () => {};
+    const premierLot = new Promise((ok, ko) => { finPremierLot = ok; echecPremierLot = ko; });
+    const carteEntreprise = document.getElementById('entrepriseCard');
+    if (window.NexusSkeleton && carteEntreprise) {
+      window.NexusSkeleton.charge(carteEntreprise, () => premierLot, { page: true, min: 0, relancer: () => location.reload() }).catch(() => { /* l'état erreur est posé par le composant */ });
+    }
+    // Tempo lit tout l'historique de caisse : c'est la lecture la plus longue, elle part la première (avant même le fuseau).
+    const lectureTempo = NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true });
+    lectureTempo.catch(() => { /* l'erreur est relayée par le premier lot */ });
+    try {
     // A3 / C1c-4b : fuseau du commerce résolu une fois, puis transmis.
     const fuseauAccueil = await NexusStation.fuseauDeLaStation(SITE_HOME);
     FUSEAU_STATION = fuseauAccueil.timezone || null;
@@ -2306,16 +2340,13 @@
       missionsRestantes,
       alertesInv,
       alertesInvCritiques,
-      repriseFdj,
-      repriseInventaire,
-      repriseTournees,
     ] = await Promise.all([
       NexusAppDonnees.calculerCandidatsHome(nexusClient, SITE_HOME, employee.role, { partage: true }),
       NexusAppDonnees.chargerValideesHome(nexusClient, SITE_HOME),
       NexusAppDonnees.chargerDomainesRadarHome(nexusClient, SITE_HOME),
       NexusConseillerDonnees.chargerControlesVerifyRestants(nexusClient, SITE_HOME, FUSEAU_STATION),
       NexusAppDonnees.chargerMargePlusHome(nexusClient, SITE_HOME, { partage: true }),
-      NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true }),
+      lectureTempo,
       NexusConseillerDonnees.chargerMessagesAdvisor(nexusClient, SITE_HOME),
       chargerFavorisHome(employee.id),
       NexusAppDonnees.chargerStatutCarburantsHome(nexusClient, SITE_HOME, FUSEAU_STATION),
@@ -2330,10 +2361,6 @@
       NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_HOME).catch(() => null),
-      // PULSE-05, « Opérations en cours à la station » : trois lectures de plus (voir la PR), `null` en cas d'échec.
-      nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, j)).catch(() => null),
-      nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseInventaire(nexusClient, SITE_HOME, j)).catch(() => null),
-      NexusAppDonnees.chargerRepriseTournees(nexusClient, SITE_HOME).catch(() => null),
     ]);
     afficherHeureRecalcul();
 
@@ -2379,7 +2406,6 @@
       nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
       jourStation: await publierRappelsUrgents(rappelsPulse, SITE_HOME),
       rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques,
-      repriseFdj, repriseInventaire, repriseTournees,
     });
 
     // Priorités / à surveiller / meilleure opportunité (26/07/2026, demande
@@ -2401,6 +2427,18 @@
       nbRecommandations: nbPriorites,
       statutCarburants, alertesFdjNonVues, estCreateur: !!employee.est_createur,
     }, favorisLus);
+
+    // Premier écran prêt : on le révèle, puis on lit les opérations en cours (second lot, hors du premier écran).
+    if (window.NexusDiagPerf && window.NexusDiagPerf.actif) {
+      window.NexusDiagPerf.marque('nexus:pulse-synthese');
+      window.NexusDiagPerf.joindre('requetesAvantSynthese', (window.NexusDiagPerf._reqs || []).length);
+    }
+    finPremierLot();
+    chargerRepriseDifferee();
+    } catch (e) {
+      echecPremierLot(e);
+      throw e;
+    }
   }
 
   // Pointage du manager (24/07/2026, refactoré le 27/07/2026) — voir
@@ -4388,6 +4426,8 @@
     });
   }
 </script>
+<script defer src="nexus-skeleton.js?v=20261206ch1"></script>
+<script defer src="nexus-reveal.js?v=20261206ch1"></script>
 <script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>
 </body>
 </html>

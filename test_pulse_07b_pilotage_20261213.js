@@ -30,7 +30,7 @@ const marques = []; const faux = { querySelectorAll: () => [{ hasAttribute: a =>
 ok(P.marquerVerrous(faux) === 2 && marques.some(m => m[1] === 'Brief NEXUS : Brief NEXUS n\'est pas inclus pour votre site') && marques.some(m => m[1] === 'Tempo : Disponible avec le forfait Professional'), 'un lien grisé porte la mention de son motif (forfait Professional, ou Brief non inclus pour le site)');
 ok(P.marquerVerrous(null) === 0, 'sans panneau : rien ne se passe');
 // Page
-const carte = APP.slice(APP.indexOf('<div class="entreprise-card" id="entrepriseCard">'), APP.indexOf('PULSE-03a (b) : les six cartes'));
+const carte = APP.slice(APP.indexOf('<div class="entreprise-card nsk-sec" id="entrepriseCard"'), APP.indexOf('PULSE-03a (b) : les six cartes'));
 const enfants = (carte.match(/^ {6}<(?!\/)(\w+)([^>]*)>/gm) || []).map(l => l.trim());
 ok(enfants.length === 8 && /id="entrepriseSynthese"/.test(enfants[0]) && /id="entrepriseAxes"/.test(enfants[1]) && /id="entrepriseFiche"/.test(enfants[2]) && /class="priorites-titre"/.test(enfants[3]) && /id="entreprisePriorites"/.test(enfants[4]) && /id="entrepriseReprise"/.test(enfants[5]) && /class="entreprise-footer"/.test(enfants[6]) && /id="pulsePilotage"/.test(enfants[7]), 'ordre de rendu conservé (synthèse, états, fiche, priorités, reprise, pied), le panneau Pilotage s\'ajoute en dernier');
 ok(/<aside class="pulse-pilotage" id="pulsePilotage" aria-label="Pilotage" hidden><\/aside>/.test(carte), 'panneau masqué tant qu\'il est vide ; identifiants des priorités et de la reprise inchangés');
