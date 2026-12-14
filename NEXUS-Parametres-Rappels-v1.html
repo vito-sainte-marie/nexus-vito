@@ -98,6 +98,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-auth.js?v=20261213m1"></script>
+<script src="nexus-rappels-import.js?v=20261213r1"></script>
 </head>
 <body>
 <div class="phone">
@@ -114,8 +115,8 @@
     <div id="rappelImportDecenium" style="margin-bottom:12px;"></div>
 
     <div class="card">
-      <div class="section-label">Calendrier fournisseurs boutique — 2026</div>
-      <div style="font-size:11px; color:var(--text-mid); margin-bottom:10px;">Passation obligatoire tous les 15 jours, le vendredi (géré par Decenium — NEXUS rappelle uniquement).</div>
+      <div class="section-label">Calendrier fournisseurs boutique</div>
+      <div style="font-size:11px; color:var(--text-mid); margin-bottom:10px;">Passation obligatoire tous les 15 jours, le vendredi (géré par Decenium — NEXUS rappelle uniquement). Les dates viennent des rappels.</div>
       <div id="calendrierList" style="max-height:280px; overflow-y:auto;"></div>
     </div>
 
@@ -152,25 +153,17 @@
     </div>
 
     <div class="card">
-      <div class="section-label">Ajouter un rappel manuel</div>
+      <div class="section-label">Rappels</div>
+      <div id="rappelsImport"></div>
       <input type="text" id="r_titre" placeholder="Ex: Renouveler assurance véhicule">
-      <div style="display:flex; gap:8px;">
-        <input type="date" id="r_date" style="flex:1;">
-        <input type="time" id="r_heure" style="flex:1;" value="08:00">
-      </div>
-      <select id="r_frequence" style="width:100%; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:10px 12px; color:var(--text); font-family:var(--sans); font-size:13px; margin-bottom:10px;">
-        <option value="une_fois">Une seule fois</option>
-        <option value="journalier">Tous les jours</option>
-        <option value="hebdomadaire">Toutes les semaines</option>
-        <option value="mensuel">Tous les mois</option>
-        <option value="annuel">Tous les ans (ex: anniversaire)</option>
-      </select>
+      <input type="date" id="r_date" style="width:100%;" aria-label="Échéance (facultative)">
       <button class="btn" id="ajouterRappel">+ Ajouter</button>
+      <div id="rappelsMessage" role="status" style="font-size:11.5px; margin-top:8px;"></div>
       <div id="rappelsManuelsListe" style="margin-top:12px;"></div>
     </div>
 
     <div class="info-box">
-      💡 Aujourd'hui, ce calendrier est intégré directement par NEXUS à partir de votre fichier réel. Une future version permettra l'import automatique par photo ou PDF — ça demande une IA de vision connectée (clé API + serveur), pas encore en place.
+      💡 Les rappels sont enregistrés dans NEXUS et partagés avec les Plans d'action : ils ne dépendent plus de cet appareil.
     </div>
   </div>
 
@@ -187,262 +180,142 @@
     const session = { prenom: employee.nom, role: employee.role };
 
 
-  const CALENDRIER = {
-  "_source": "PLANNING_COMMANDE.xlsx",
-  "_logique": "Passation obligatoire tous les 15 jours, le vendredi",
-  "dates": [
-    {
-      "date_commande": "2026-01-09",
-      "semaine": 2,
-      "periode_debut": "2026-01-11",
-      "periode_fin": "2026-02-01"
-    },
-    {
-      "date_commande": "2026-01-23",
-      "semaine": 4,
-      "periode_debut": "2026-01-25",
-      "periode_fin": "2026-02-15"
-    },
-    {
-      "date_commande": "2026-02-06",
-      "semaine": 6,
-      "periode_debut": "2026-02-08",
-      "periode_fin": "2026-03-01"
-    },
-    {
-      "date_commande": "2026-02-20",
-      "semaine": 8,
-      "periode_debut": "2026-02-22",
-      "periode_fin": "2026-03-15"
-    },
-    {
-      "date_commande": "2026-03-06",
-      "semaine": 10,
-      "periode_debut": "2026-03-08",
-      "periode_fin": "2026-03-29"
-    },
-    {
-      "date_commande": "2026-03-20",
-      "semaine": 12,
-      "periode_debut": "2026-03-22",
-      "periode_fin": "2026-04-12"
-    },
-    {
-      "date_commande": "2026-04-03",
-      "semaine": 14,
-      "periode_debut": "2026-04-05",
-      "periode_fin": "2026-04-26"
-    },
-    {
-      "date_commande": "2026-04-17",
-      "semaine": 16,
-      "periode_debut": "2026-04-19",
-      "periode_fin": "2026-05-10"
-    },
-    {
-      "date_commande": "2026-05-01",
-      "semaine": 18,
-      "periode_debut": "2026-05-03",
-      "periode_fin": "2026-05-24"
-    },
-    {
-      "date_commande": "2026-05-15",
-      "semaine": 20,
-      "periode_debut": "2026-05-17",
-      "periode_fin": "2026-06-07"
-    },
-    {
-      "date_commande": "2026-05-29",
-      "semaine": 22,
-      "periode_debut": "2026-05-31",
-      "periode_fin": "2026-06-21"
-    },
-    {
-      "date_commande": "2026-06-12",
-      "semaine": 24,
-      "periode_debut": "2026-06-14",
-      "periode_fin": "2026-07-05"
-    },
-    {
-      "date_commande": "2026-06-26",
-      "semaine": 26,
-      "periode_debut": "2026-06-28",
-      "periode_fin": "2026-07-19"
-    },
-    {
-      "date_commande": "2026-07-10",
-      "semaine": 28,
-      "periode_debut": "2026-07-12",
-      "periode_fin": "2026-08-02"
-    },
-    {
-      "date_commande": "2026-07-24",
-      "semaine": 30,
-      "periode_debut": "2026-07-26",
-      "periode_fin": "2026-08-16"
-    },
-    {
-      "date_commande": "2026-08-07",
-      "semaine": 32,
-      "periode_debut": "2026-08-09",
-      "periode_fin": "2026-08-30"
-    },
-    {
-      "date_commande": "2026-08-21",
-      "semaine": 34,
-      "periode_debut": "2026-08-23",
-      "periode_fin": "2026-09-13"
-    },
-    {
-      "date_commande": "2026-09-04",
-      "semaine": 36,
-      "periode_debut": "2026-09-06",
-      "periode_fin": "2026-09-27"
-    },
-    {
-      "date_commande": "2026-09-18",
-      "semaine": 38,
-      "periode_debut": "2026-09-20",
-      "periode_fin": "2026-10-11"
-    },
-    {
-      "date_commande": "2026-10-02",
-      "semaine": 40,
-      "periode_debut": "2026-10-04",
-      "periode_fin": "2026-10-25"
-    },
-    {
-      "date_commande": "2026-10-16",
-      "semaine": 42,
-      "periode_debut": "2026-10-18",
-      "periode_fin": "2026-11-08"
-    },
-    {
-      "date_commande": "2026-10-30",
-      "semaine": 44,
-      "periode_debut": "2026-11-01",
-      "periode_fin": "2026-11-22"
-    },
-    {
-      "date_commande": "2026-11-13",
-      "semaine": 46,
-      "periode_debut": "2026-11-15",
-      "periode_fin": "2026-12-06"
-    },
-    {
-      "date_commande": "2026-11-27",
-      "semaine": 48,
-      "periode_debut": "2026-11-29",
-      "periode_fin": "2026-12-20"
-    },
-    {
-      "date_commande": "2026-12-11",
-      "semaine": 50,
-      "periode_debut": "2026-12-13",
-      "periode_fin": "2027-01-03"
-    },
-    {
-      "date_commande": "2026-12-25",
-      "semaine": 52,
-      "periode_debut": "2026-12-27",
-      "periode_fin": "2027-01-17"
-    },
-    {
-      "date_commande": "2027-01-08",
-      "semaine": 54,
-      "periode_debut": "2027-01-10",
-      "periode_fin": "2027-01-31"
-    },
-    {
-      "date_commande": "2027-01-22",
-      "semaine": 56,
-      "periode_debut": "2027-01-24",
-      "periode_fin": "2027-02-14"
-    },
-    {
-      "date_commande": "2027-02-05",
-      "semaine": 58,
-      "periode_debut": "2027-02-07",
-      "periode_fin": "2027-02-28"
-    }
-  ]
-};
-  const aujourdhui = new Date(); aujourdhui.setHours(0,0,0,0);
+  // --- Rappels : la table `rappels` est la seule source (décision du gérant du 13/12/2026) ---
+  // Plus de calendrier codé en dur, plus de rappels dans le localStorage (hors importation unique, plus bas).
+  // La table ne porte ni fréquence ni heure : un rappel est ponctuel (texte, échéance facultative, fait ou non).
+  const Rap = NexusRappelsImport;
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const frDate = d => d ? String(d).split('-').reverse().join('/') : '';
+  const CLE_MANUELS = 'nexus_rappels_manuels';
+  const CLE_IMPORT_FAIT = 'nexus_rappels_importes_v1';
+  let jour = null;          // jour de la station, AAAA-MM-JJ ; null = indéterminé
+  let lignes = null;        // contenu de la table pour le site ; null = lecture impossible
+  let echeanceActuelle = null;
 
-  function joursRestants(dateStr) {
-    const d = new Date(dateStr); d.setHours(0,0,0,0);
-    return Math.round((d - aujourdhui) / 86400000);
+  function messageRappels(texte, erreur) {
+    const z = document.getElementById('rappelsMessage');
+    if (z) { z.textContent = texte || ''; z.style.color = erreur ? 'var(--red)' : 'var(--text-mid)'; }
   }
 
-  const prochaine = CALENDRIER.dates.find(d => joursRestants(d.date_commande) >= 0);
+  async function chargerRappelsTable() {
+    const { data, error } = await nexusClient.from('rappels')
+      .select('id, texte, date_echeance, fait, fait_le')
+      .eq('site', employee.site_id)
+      .order('date_echeance', { ascending: true, nullsFirst: false })
+      .limit(500);
+    if (error) { console.error('Chargement rappels:', error); lignes = null; return; }
+    lignes = data || [];
+  }
 
   function afficherBanner() {
-    if (!prochaine) return;
-    const j = joursRestants(prochaine.date_commande);
-    let couleur = 'var(--green-dim)', texteCouleur = 'var(--green)', label = `Dans ${j} jours`;
+    const zone = document.getElementById('nextBanner');
+    if (lignes === null || !jour) { zone.innerHTML = '<div class="next-banner" style="background:var(--panel-raised); color:var(--text-mid);"><div class="next-label">Dates de passation non disponibles pour le moment</div></div>'; return; }
+    const prochaine = Rap.prochainePassation(lignes, jour);
+    if (!prochaine) {
+      zone.innerHTML = '<div class="next-banner" style="background:var(--panel-raised); color:var(--text-mid);"><div class="next-label">Aucune date de passation n\'est enregistrée</div><div class="next-detail">Ajoutez-la dans les rappels ci-dessous : « ' + esc(Rap.TEXTE_PASSATION) + ' ».</div></div>';
+      return;
+    }
+    const j = Rap.joursEntre(jour, prochaine.date_echeance);
+    let couleur = 'var(--green-dim)', texteCouleur = 'var(--green)', label = 'Dans ' + j + ' jours';
     if (j === 0) { couleur = 'var(--red-dim)'; texteCouleur = 'var(--red)'; label = "Aujourd'hui"; }
     else if (j === 1) { couleur = 'var(--amber-dim)'; texteCouleur = 'var(--amber)'; label = 'Demain'; }
-
-    document.getElementById('nextBanner').innerHTML = `
-      <div class="next-banner" style="background:${couleur}; color:${texteCouleur};">
-        <div class="next-days">${j === 0 ? "J" : j === 1 ? "J-1" : "J-"+j}</div>
-        <div class="next-label">${label} — passation commande fournisseurs (semaine ${prochaine.semaine})</div>
-        <div class="next-detail">Période prévisionnelle couverte : ${prochaine.periode_debut} → ${prochaine.periode_fin}</div>
-      </div>`;
+    zone.innerHTML = '<div class="next-banner" style="background:' + couleur + '; color:' + texteCouleur + ';">'
+      + '<div class="next-days">' + (j === 0 ? 'J' : j === 1 ? 'J-1' : 'J-' + j) + '</div>'
+      + '<div class="next-label">' + label + ' — passation commande fournisseurs</div>'
+      + '<div class="next-detail">Échéance du ' + frDate(prochaine.date_echeance) + '</div></div>';
   }
-  afficherBanner();
 
-  document.getElementById('calendrierList').innerHTML = CALENDRIER.dates.map(d => {
-    const j = joursRestants(d.date_commande);
-    return `<div class="cal-row ${j<0?'passe':''}">
-      <div><div class="cal-date">${d.date_commande}</div><div class="cal-periode">Semaine ${d.semaine} · couvre ${d.periode_debut} → ${d.periode_fin}</div></div>
-      <div style="font-family:var(--mono); font-size:11px; color:${j===0?'var(--red)':j===1?'var(--amber)':'var(--text-dim)'};">${j<0?'Passé':j===0?"Aujourd'hui":j===1?'Demain':'J-'+j}</div>
-    </div>`;
-  }).join('');
-
-  // Rappels manuels — pour tout ce qui n'est pas le calendrier fournisseur
-  function chargerRappelsManuels() { return JSON.parse(localStorage.getItem('nexus_rappels_manuels') || '[]'); }
-  function sauvegarderRappelsManuels(r) { localStorage.setItem('nexus_rappels_manuels', JSON.stringify(r)); }
-
-  const LABEL_FREQUENCE = { une_fois: 'Une fois', journalier: 'Tous les jours', hebdomadaire: 'Toutes les semaines', mensuel: 'Tous les mois', annuel: 'Tous les ans' };
-
-  // Determine si un rappel (avec sa recurrence) tombe un jour donne —
-  // reutilisable telle quelle dans NEXUS-App-v1.html pour la cloche de notification.
-  function estRappelDuJour(rappel, jourCible) {
-    const debut = new Date(rappel.date); debut.setHours(0,0,0,0);
-    const cible = new Date(jourCible); cible.setHours(0,0,0,0);
-    if (cible < debut) return false;
-    switch (rappel.frequence) {
-      case 'journalier': return true;
-      case 'hebdomadaire': return cible.getDay() === debut.getDay();
-      case 'mensuel': return cible.getDate() === debut.getDate();
-      case 'annuel': return cible.getDate() === debut.getDate() && cible.getMonth() === debut.getMonth();
-      default: return cible.getTime() === debut.getTime(); // une_fois
-    }
+  function afficherCalendrier() {
+    const zone = document.getElementById('calendrierList');
+    if (lignes === null || !jour) { zone.innerHTML = '<div style="color:var(--text-dim); font-size:11.5px;">Rappels non disponibles pour le moment.</div>'; return; }
+    const a = Rap.passationsAVenir(lignes, jour);
+    zone.innerHTML = a.map(d => {
+      const j = Rap.joursEntre(jour, d.date_echeance);
+      return '<div class="cal-row' + (d.fait ? ' passe' : '') + '"><div><div class="cal-date">' + frDate(d.date_echeance) + '</div></div>'
+        + '<div style="font-family:var(--mono); font-size:11px; color:' + (j === 0 ? 'var(--red)' : j === 1 ? 'var(--amber)' : 'var(--text-dim)') + ';">' + (d.fait ? 'Fait' : j === 0 ? "Aujourd'hui" : j === 1 ? 'Demain' : 'J-' + j) + '</div></div>';
+    }).join('') || '<div style="color:var(--text-dim); font-size:11.5px;">Aucune date de passation enregistrée.</div>';
   }
 
   function afficherRappelsManuels() {
-    const rappels = chargerRappelsManuels();
-    const aujourdhui = new Date();
-    document.getElementById('rappelsManuelsListe').innerHTML = rappels.map((r, i) => {
-      const duJour = estRappelDuJour(r, aujourdhui);
-      return `
-      <div class="rappel-manuel${duJour ? ' rappel-du-jour' : ''}">
-        <span>${r.titre} — ${r.heure || '08:00'} · ${LABEL_FREQUENCE[r.frequence] || 'Une fois'} (depuis le ${r.date})</span>
-        <button data-i="${i}">Supprimer</button>
-      </div>`;
-    }).join('') || '<div style="color:var(--text-dim); font-size:11.5px;">Aucun rappel manuel.</div>';
+    const zone = document.getElementById('rappelsManuelsListe');
+    if (lignes === null) { zone.innerHTML = '<div style="color:var(--text-dim); font-size:11.5px;">Rappels non disponibles pour le moment.</div>'; return; }
+    const manuels = lignes.filter(r => r.texte !== Rap.TEXTE_PASSATION)
+      .sort((a, b) => (a.fait === b.fait ? 0 : a.fait ? 1 : -1) || String(a.date_echeance || '9999').localeCompare(String(b.date_echeance || '9999')));
+    zone.innerHTML = manuels.map(r => {
+      const retard = !r.fait && jour && r.date_echeance && r.date_echeance < jour;
+      return '<div class="rappel-manuel' + (retard ? ' rappel-du-jour' : '') + '">'
+        + '<label style="display:flex; align-items:center; gap:8px; flex:1; min-height:44px;"><input type="checkbox" data-fait="' + esc(r.id) + '"' + (r.fait ? ' checked' : '') + ' style="width:auto; margin:0;">'
+        + '<span' + (r.fait ? ' style="text-decoration:line-through; opacity:.6;"' : '') + '>' + esc(r.texte) + (r.date_echeance ? ' — ' + frDate(r.date_echeance) : '') + (retard ? ' · en retard' : '') + '</span></label>'
+        + '<button data-supprimer="' + esc(r.id) + '">Supprimer</button></div>';
+    }).join('') || '<div style="color:var(--text-dim); font-size:11.5px;">Aucun rappel.</div>';
+  }
 
-    document.querySelectorAll('.rappel-manuel button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const rappels = chargerRappelsManuels();
-        rappels.splice(parseInt(btn.dataset.i), 1);
-        sauvegarderRappelsManuels(rappels);
-        afficherRappelsManuels();
-      });
+  function toutAfficher() { afficherBanner(); afficherCalendrier(); afficherRappelsManuels(); majSuiviEcheance(); }
+  function majSuiviEcheance() {
+    const p = (lignes !== null && jour) ? Rap.prochainePassation(lignes, jour) : null;
+    echeanceActuelle = p ? p.date_echeance : null;
+    afficherFournisseurs();
+  }
+  async function recharger() { await chargerRappelsTable(); toutAfficher(); afficherImport(); }
+
+  document.getElementById('rappelsManuelsListe').addEventListener('change', async ev => {
+    const c = ev.target.closest && ev.target.closest('input[data-fait]');
+    if (!c) return;
+    messageRappels('');
+    const { error } = await nexusClient.from('rappels').update({ fait: c.checked, fait_le: c.checked ? new Date().toISOString() : null }).eq('id', c.dataset.fait);
+    if (error) { console.error('Rappel fait/non fait:', error); messageRappels('Modification impossible pour le moment. Réessayez.', true); }
+    await recharger();
+  });
+  document.getElementById('rappelsManuelsListe').addEventListener('click', async ev => {
+    const b = ev.target.closest && ev.target.closest('button[data-supprimer]');
+    if (!b) return;
+    messageRappels('');
+    const { error } = await nexusClient.from('rappels').delete().eq('id', b.dataset.supprimer);
+    if (error) { console.error('Suppression rappel:', error); messageRappels('Suppression impossible pour le moment. Réessayez.', true); }
+    await recharger();
+  });
+  document.getElementById('ajouterRappel').addEventListener('click', async () => {
+    const texte = document.getElementById('r_titre').value.trim();
+    const date = document.getElementById('r_date').value;
+    if (!texte) { messageRappels('Écrivez le texte du rappel.', true); return; }
+    messageRappels('');
+    const { error } = await nexusClient.from('rappels').insert({ site: employee.site_id, texte: texte, date_echeance: date || null, cree_par: employee.id });
+    if (error) { console.error('Création rappel:', error); messageRappels('Le rappel n\'a pas pu être enregistré. Réessayez.', true); return; }
+    document.getElementById('r_titre').value = '';
+    document.getElementById('r_date').value = '';
+    await recharger();
+  });
+
+  // --- Importation unique des rappels manuels de cet appareil ---
+  function afficherImport() {
+    const zone = document.getElementById('rappelsImport');
+    zone.innerHTML = '';
+    if (lignes === null || !jour) return;                 // sans lecture ni jour fiable, on ne propose rien
+    if (localStorage.getItem(CLE_IMPORT_FAIT) === '1') return;
+    const manuels = Rap.lireManuels(localStorage.getItem(CLE_MANUELS));
+    if (!manuels.length) return;
+    const plan = Rap.planImportRappels(manuels, lignes, jour);
+    const nbRec = plan.aCreer.filter(r => r.recurrent).length;
+    zone.innerHTML = '<div class="info-box" style="margin-bottom:12px;">'
+      + '<b style="color:var(--text);">' + manuels.length + ' rappel' + (manuels.length > 1 ? 's' : '') + ' enregistré' + (manuels.length > 1 ? 's' : '') + ' sur cet appareil.</b> Les ajouter à NEXUS ?<br>'
+      + plan.aCreer.length + ' à ajouter' + (plan.dejaPresents ? ', ' + plan.dejaPresents + ' déjà présent' + (plan.dejaPresents > 1 ? 's' : '') : '') + (plan.passes ? ', ' + plan.passes + ' déjà passé' + (plan.passes > 1 ? 's' : '') + ' (ignoré' + (plan.passes > 1 ? 's' : '') + ')' : '') + (plan.invalides ? ', ' + plan.invalides + ' illisible' + (plan.invalides > 1 ? 's' : '') : '') + '.'
+      + (nbRec ? '<br>Les rappels qui se répétaient (' + nbRec + ') deviennent des rappels ponctuels : seule leur prochaine échéance est créée, sans heure.' : '')
+      + '<div style="display:flex; gap:8px; margin-top:10px;"><button class="btn" id="importerRappels" style="min-height:44px;">Importer</button><button class="btn" id="ignorerImport" style="min-height:44px; background:var(--panel-raised); color:var(--text-mid);">Ignorer</button></div></div>';
+    document.getElementById('importerRappels').addEventListener('click', async () => {
+      messageRappels('');
+      if (plan.aCreer.length) {
+        const { error } = await nexusClient.from('rappels').insert(plan.aCreer.map(r => ({ site: employee.site_id, texte: r.texte, date_echeance: r.date_echeance, cree_par: employee.id })));
+        if (error) { console.error('Importation rappels:', error); messageRappels('L\'importation a échoué : rien n\'a été effacé de cet appareil. Réessayez.', true); return; }
+      }
+      localStorage.removeItem(CLE_MANUELS);               // seulement après le succès de l'insertion
+      localStorage.setItem(CLE_IMPORT_FAIT, '1');
+      await recharger();
+    });
+    document.getElementById('ignorerImport').addEventListener('click', () => {
+      localStorage.setItem(CLE_IMPORT_FAIT, '1');         // rien n'est effacé
+      afficherImport();
     });
   }
-  afficherRappelsManuels();
 
   // --- Rappel systeme : import Decenium (non supprimable, rien en localStorage) ---
   (async function rappelSystemeImport() {
@@ -460,22 +333,6 @@
       + '<span>' + texte + ' · <span style="color:var(--text-dim);">rappel système, non supprimable</span></span>'
       + '<a class="btn" href="NEXUS-Import-v1.html" style="border-radius:8px; text-decoration:none; margin-left:8px;">Ouvrir l\'import</a></div>';
   })();
-
-  document.getElementById('ajouterRappel').addEventListener('click', () => {
-    const titre = document.getElementById('r_titre').value.trim();
-    const date = document.getElementById('r_date').value;
-    const heure = document.getElementById('r_heure').value || '08:00';
-    const frequence = document.getElementById('r_frequence').value;
-    if (!titre || !date) return;
-    const rappels = chargerRappelsManuels();
-    rappels.push({ titre, date, heure, frequence });
-    sauvegarderRappelsManuels(rappels);
-    document.getElementById('r_titre').value = '';
-    document.getElementById('r_date').value = '';
-    document.getElementById('r_heure').value = '08:00';
-    document.getElementById('r_frequence').value = 'une_fois';
-    afficherRappelsManuels();
-  });
 
   // --- Suivi fournisseurs, par echeance de commande ---
   const FOURNISSEURS = {
@@ -542,7 +399,6 @@
     "UNIMPEX"
   ]
 };
-  const echeanceActuelle = prochaine ? prochaine.date_commande : null;
 
   function chargerSuivi() { return JSON.parse(localStorage.getItem('nexus_suivi_fournisseurs') || '{}'); }
   function sauvegarderSuivi(s) { localStorage.setItem('nexus_suivi_fournisseurs', JSON.stringify(s)); }
@@ -594,6 +450,12 @@
     });
   }
   afficherFournisseurs();
+
+  // Premier chargement : jour de la station, puis rappels de la table, puis affichage et proposition d'importation.
+  (async function demarrerRappels() {
+    jour = await nexusAujourdhuiStation(employee.site_id);
+    await recharger();
+  })();
 
   // --- Carburant : jaugeage quotidien + recommandation de commande ---
   const JOURS_FERIES_MARTINIQUE_2026 = ["2026-01-01","2026-04-06","2026-05-01","2026-05-08",
