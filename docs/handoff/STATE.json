@@ -1010,9 +1010,14 @@
       "consomme_le": "2026-12-14T15:26:42.191Z"
     },
     "COCKPIT-REFONTE-20261214": {
-      "statut": "ATTENTE_DECISION",
+      "statut": "ATTENTE_CONSOMMATION_DECISION",
       "derniere_demande": "request-4.md",
-      "rail": "handoff-continuite-20260920"
+      "rail": "handoff-continuite-20260920",
+      "derniere_decision": "decision-1.md",
+      "source_decision": "registre",
+      "commit_decision": "00001c280dd2b31274eecb24ed866331527be40c",
+      "pris_en_charge_le": "2026-12-14T16:04:49.569Z",
+      "pris_en_charge_par": "session-locale"
     }
   },
   "artefacts_hors_registre": [
