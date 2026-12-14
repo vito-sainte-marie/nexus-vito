@@ -33,7 +33,7 @@ ok(J.autre === '', 'un site sans bannière n\'a pas de photo (comme Pulse)');
 ok(/NexusBanniereStation\.suivreTheme\(\)/.test(CK) && /<script src="nexus-banniere-station\.js\?v=[^"]+"><\/script>/.test(CK) && /<link rel="stylesheet" href="nexus-entete\.css\?v=[^"]+">/.test(CK), 'le module de bannière, sa feuille et le suivi du thème sont branchés');
 
 // En-tête.
-ok(/<div class="header nx-entete nx-entete--grand cockpit-bandeau" id="nexus-header"><\/div>/.test(CK), 'composant nx-entete--grand, identifiant #nexus-header conservé');
+ok(/<div class="header nx-entete nx-entete--grand cockpit-bandeau( nsk-sec)?" id="nexus-header"[^>]*>/.test(CK), 'composant nx-entete--grand, identifiant #nexus-header conservé (lot 1c : porte aussi son squelette)');
 ok(/<p class="nx-surtitre">NEXUS · Piloter<\/p>\s*<h1 class="nx-titre">Cockpit<\/h1>/.test(CK), 'titre « Cockpit » en nx-titre (même typographie que Pulse, Brief et Tempo)');
 const gabarit = (CK.match(/header\.innerHTML = `([\s\S]*?)`;/) || [, ''])[1];
 ok(/class="logo-frame"><img class="logo" src="\$\{STATION_CONFIG\.logo_url\}"/.test(gabarit) && /Bonjour \$\{STATION_CONFIG\.manager_prenom\}\$\{STATION_CONFIG\.manager_role \? ` <span class="role-badge">\$\{STATION_CONFIG\.manager_role\}<\/span>` : ''\}/.test(gabarit) && /<div class="station">\$\{STATION_CONFIG\.station_nom\}<\/div>/.test(gabarit) && /<a href="NEXUS-App-v1\.html" class="menu-btn">☰ Menu<\/a>/.test(gabarit), 'valeurs de l\'en-tête inchangées : logo, Bonjour, poste du jour, nom du commerce, Menu (même lien)');
@@ -52,7 +52,7 @@ ok(/renderBriefMini\(\);\s*renderNouvelles\(\);\s*renderTopVentes\(\);/.test(CK)
 const MUT = [
   ['photo de jour oubliée', (s) => s.replace("jour: 'assets/cockpit/cockpit-entete-jour-1200.webp', ", "jour: 'assets/cockpit/cockpit-entete-nuit-1200.webp', ")],
   ['hauteur non réservée', (s) => s.replace('min-height:176px;', '')],
-  ['titre perdu', (s) => s.replace('<h1 class="nx-titre">Cockpit</h1>', '<h1>Cockpit</h1>')],
+  ['titre perdu', (s) => s.split('<h1 class="nx-titre">Cockpit</h1>').join('<h1>Cockpit</h1>')],
   ['badge toujours affiché', (s) => s.replace('${STATION_CONFIG.manager_role ? ` <span class="role-badge">${STATION_CONFIG.manager_role}</span>` : \'\'}', ' <span class="role-badge">${STATION_CONFIG.manager_role}</span>')],
   ['bouton Menu perdu', (s) => s.replace('class="menu-btn">☰ Menu</a>`;', 'class="menu-btn"></a>`;')],
   ['suivi du thème perdu', (s) => s.replace('NexusBanniereStation.suivreTheme();', '')],

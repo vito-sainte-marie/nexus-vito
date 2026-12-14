@@ -53,10 +53,10 @@ function verifier(S) {
 console.log('Chargement CH-1 commun à toutes les pages Reveal (14/12/2026)');
 verifier(SRC).forEach(([m, c]) => ok(c, m));
 
-// Les pages qui chargent nexus-reveal.js ont toutes la ligne et le composant (Pulse, Brief, Produits, Galerie).
+// Les pages qui chargent nexus-reveal.js ont toutes la ligne et le composant (Pulse, Brief, Cockpit, Produits, Galerie).
 const htmls = fs.readdirSync(__dirname).filter((f) => /\.html$/.test(f));
 const reveal = htmls.filter((f) => /nexus-reveal\.js/.test(lire(f)));
-ok(JSON.stringify(reveal.sort()) === JSON.stringify(['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Produits-v1.html', 'Reveal-Galerie-v1.html']), 'pages Reveal d\'aujourd\'hui : ' + reveal.join(', '));
+ok(JSON.stringify(reveal.sort()) === JSON.stringify(['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Cockpit-v2.html', 'NEXUS-Produits-v1.html', 'Reveal-Galerie-v1.html']), 'pages Reveal d\'aujourd\'hui : ' + reveal.join(', '));
 ok(reveal.every((f) => /class="ch-ligne"/.test(lire(f))), 'chacune porte la ligne cyan');
 const versions = (re) => new Set(htmls.flatMap((f) => (lire(f).match(re) || [])));
 ok(versions(/nexus-(mouvement|skeleton)\.css\?v=[^"]+/g).size === 2 && versions(/nexus-reveal\.js\?v=[^"]+/g).size === 1, 'une seule étiquette de version par composant sur toutes les pages (cache invalidé partout)');
