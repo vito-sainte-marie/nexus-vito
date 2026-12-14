@@ -307,7 +307,7 @@ const MUT = [
   ['une urgence apparaît aussi dans son groupe (doublon)', rep(".filter(({ p }) => !planUrgent(p))", "")],
   ['la date inconnue est ignorée', rep("if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);", "")],
   ['A6 : le bandeau lit la période de la cadence au lieu de celle des cartes', rep("const periodes = (plans || []).map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);", "const periodes = [{ periode_reference_debut: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_debut, periode_reference_fin: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_fin }].filter(p => p.periode_reference_debut);")],
-  ['A6 : l\'état global remplace celui des ventes', rep("return !!v && (v.etat === 'en_retard' || v.etat === 'jamais');", "return String(IMPORT_CADENCE.etat) === 'en_retard';")],
+  ['A6 : l\'état global remplace celui des ventes', rep("return !!v && ['en_retard', 'jamais'].includes(v.etat);", "return String(IMPORT_CADENCE.etat) === 'en_retard';")],
   ['A6 : le bandeau disparaît', rep("if (g === 'developper') corps = noteVentesAnciennes(r.groupes.developper.plans) + corps;", "")],
   ['la carte R2 redit « Aujourd\'hui »', rep("return { urgence: 'Cette semaine', meta: 'cette semaine',", "return { urgence: p.urgence, meta: 'aujourd\'hui',")],
   ['la source de la carte oublie la période', rep("source: p.periode_reference_debut && p.periode_reference_fin ?", "source: false ?")],
