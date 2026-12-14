@@ -19,7 +19,7 @@ function monClient(cfg) {
   const donnees = { products: [], produits_appel: [], journal_decisions: [], v_caisse_ecart_a_traiter: [], rappels: [], nexus_risk_signals: [], dates_courtes_tournees: cfg.tournees || [] };
   function constructeur(type, nom, source, args) {
     const q = { filtres: [], ops: [], plage: null, lim: null }, b = {};
-    ['select', 'in', 'gte', 'lte', 'is'].forEach((m) => { b[m] = () => b; });
+    ['select', 'in', 'gte', 'lte', 'is', 'or'].forEach((m) => { b[m] = () => b; });
     b.eq = (c, v) => { q.filtres.push([c, v]); return b; };
     b.neq = (c, v) => { q.ops.push((r) => r[c] !== v); return b; };
     b.not = (c, op, v) => { q.ops.push((r) => (op === 'is' && v === null ? r[c] != null : true)); return b; };
@@ -46,7 +46,7 @@ async function ouvrir(dossier, cfg) {
   const page = lire('NEXUS-Cockpit-v2.html', dossier);
   const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error, setTimeout });
   g.window = g; g.globalThis = g; g.nexusRequireAuth = true; g.nexusClient = client;
-  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js'].filter((f) => fs.existsSync(path.join(dossier || __dirname, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
+  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-conseiller-cycle.js'].filter((f) => fs.existsSync(path.join(dossier || __dirname, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
   Object.assign(g, { SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => AUJ, SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null, NexusStock: undefined });
   const f0 = g.NexusConseillerDonnees.chargerCandidatsRuptureReelle; g.NexusConseillerDonnees = Object.assign({}, g.NexusConseillerDonnees, { chargerCandidatsRuptureReelle: async () => [] }); // le stock réel est l'objet de 2c, pas de ce banc
   vm.runInContext('let JOUR_STATION = null;\n' + corps(page, 'function jourDuClassement') + '\n' + corps(page, 'async function chargerJournalDecisions') + '\n' + corps(page, 'async function construirePlansAction') + '\nthis.__ouvrir = async () => { await chargerJournalDecisions(); return construirePlansAction(); };\nthis.__nonLues = () => Array.from(SOURCES_NON_LUES);', g);

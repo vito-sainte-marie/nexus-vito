@@ -295,6 +295,7 @@
   .plan-impact{margin-top:12px; padding:10px 12px; background:var(--panel-raised); border-radius:8px; font-size:12px;}
   .plan-impact b{color:var(--green);}
   .a-venir{margin:12px 0 0; border:1px solid var(--hairline); border-radius:10px; padding:0 12px; color:var(--text-mid); font-size:12.5px} .a-venir summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600} .a-venir ul{list-style:none; margin:0; padding:0} .a-venir-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--hairline)} .a-venir-texte{display:flex; flex-direction:column; flex:1 1 180px; min-width:0; color:var(--text)} .a-venir-date{font:600 11.5px var(--mono); color:var(--text-mid)} .a-venir-ligne .plan-rappel-fait{width:auto; margin-top:0; min-height:44px; padding:0 12px} .a-venir .voir-autres{margin:4px 0 10px}
+  .pastille-etat{display:inline-block; margin:4px 0 0 8px; padding:2px 9px; border:1px solid var(--hairline); border-radius:20px; font:600 11px var(--mono); color:var(--text-mid); white-space:nowrap}
   .plan-valider, .plan-rappel-fait{width:100%; margin-top:12px; padding:11px; border:none; border-radius:8px; font-size:12.5px; font-weight:600; background:var(--green); color:var(--on-green); cursor:pointer;}
   .plan-validee-note{margin-top:10px; padding:9px; text-align:center; background:var(--green-dim); color:var(--green); border-radius:8px; font-size:11.5px;}
   /* ============================================================
@@ -448,9 +449,10 @@
 <script src="nexus-conseiller.js?v=20261214a3"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-conseiller-classement.js?v=20261214-2000"></script>
+<script src="nexus-conseiller-cycle.js?v=20261214e1"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-dates-courtes-donnees.js?v=20261214d1"></script>
-<script src="nexus-conseiller-donnees.js?v=20261214s3"></script>
+<script src="nexus-conseiller-donnees.js?v=20261214s4"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script src="nexus-risques-donnees.js?v=20261214r2b"></script>
 </head>
@@ -795,7 +797,7 @@
       const [candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsDatesCourtes] = await Promise.all([
         lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL, { signalerErreur: true }), { raw: [], normalises: [] }),
         lire('stock', NexusConseillerDonnees.chargerCandidatsRuptureReelle(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
-        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
+        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true, avecTraitesDuJour: true }), []),
         lire('dates_courtes', NexusDatesCourtesDonnees.chargerAlertesDatesCourtes(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
       ]);
       const rappelsRepartis = NexusConseiller.repartirRappels(candidatsRappels, jourDuClassement());
@@ -807,12 +809,16 @@
       // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
       // Lot 2b : une panne de lecture est nommée (« Signaux de risque non lus »), jamais rendue comme « aucun signal » : la fonction lève avec `signalerErreur` (Cockpit seulement).
       let signauxRisqueBruts = null;
-      try { signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true }); } catch (e) { console.error('Lecture des signaux de risque :', e); }
+      try { signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { signalerErreur: true }); } catch (e) { console.error('Lecture des signaux de risque :', e); }
       if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
 // Lot 1b (accord de Guardian) : les anomalies entrent, elles sont des urgences qualifiées en confiance A ou B ; plus de plafond à 4, les groupes rangent et replient.
-      RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
+      // Lot 3b : la requête des signaux n'est plus filtrée par statut côté serveur (même requête, mêmes colonnes) : les signaux `surveille` font tout ce qu'ils faisaient, les `resolu` ne servent qu'au « Traité aujourd'hui ».
+      const tousSignaux = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
+      RISQUES_QUALIFIES_SITE = tousSignaux.filter(s => s.statut === 'surveille');
+      SIGNAUX_RESOLUS = tousSignaux.filter(s => s.statut === 'resolu');
       // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
       JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
+      TRAITES_DU_JOUR = NexusCycle.traitesDuJour({ signaux: SIGNAUX_RESOLUS, rappels: candidatsRappels.traites || [] }, JOUR_STATION, await nexusFuseauSite(SITE_ACTUEL));   // lot 3b : null si le jour ou le fuseau est inconnu
       RAPPELS_A_VENIR = NexusClassement.ordonnerAVenir(rappelsRepartis.aVenir);   // 3a : hors compte, rendu en fin d'Organiser
       return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, rappelsRepartis.plans, candidatsDatesCourtes), jourDuClassement());
     }
@@ -1000,6 +1006,17 @@
         </div>`;
     }
     // Signal de risque qualifié : même rendu qu'avant (Brief, Cockpit), avec la source dans la ligne de méta.
+    // Lot 3b : pastille d'état, un mot sobre, seulement quand une colonne existante le porte (jamais « Nouveau », jamais d'emoji). Texte, pas couleur seule.
+    function pastilleEtat(et) {
+      return et ? `<span class="pastille-etat" data-etat="${et.code}">${et.libelle}${et.le ? ' le ' + String(et.le).slice(8, 10) + '/' + String(et.le).slice(5, 7) : ''}</span>` : '';
+    }
+    // Lot 3b : « Traité aujourd'hui (N) » en fin de Suivre, hors compte, replié : les éléments résolus dont la résolution tombe dans le jour de la station (signaux et rappels ; les écarts de caisse ne sont pas lus par la vue `v_caisse_ecart_a_traiter`).
+    function traitesHtml() {
+      const l = TRAITES_DU_JOUR || [];
+      if (!l.length) return '';
+      const nom = t => t.source === 'rappel' ? echapperAVenir(t.libelle) : echapperAVenir((() => { try { return ligneSignal(t.sujet).entete; } catch (e) { return t.libelle; } })());
+      return `<details class="a-venir traites"><summary>Traité aujourd'hui (${l.length})</summary><ul>${l.map(t => `<li class="a-venir-ligne"><span class="a-venir-texte">${nom(t)}<span class="a-venir-date">${t.source === 'rappel' ? 'Rappel' : 'Signal de risque'} · Résolu</span></span></li>`).join('')}</ul></details>`;
+    }
     function ligneSignal(s, compacte) {
       // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ternaire binaire marge/caisse remplacé par le mapping partagé
       // NexusRisques.domaineLabelSignal/sujetSignal — même correctif que Brief/Rapport (Article 11, une seule source).
@@ -1012,6 +1029,7 @@
       });
       const [entete, ...reste] = phrase.split('\n');
       const motif = reste.join(' ');
+      const pastille = pastilleEtat(NexusCycle.etatSignal(s));
       const depuis = s.premiere_detection_le ? new Date(s.premiere_detection_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
       const derniere = s.derniere_detection_le ? new Date(s.derniere_detection_le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : null;
       if (compacte) {
@@ -1019,7 +1037,7 @@
         return { entete, html: `<div class="risque-item risque-item--urgence">
             <span class="urg-pastille" aria-hidden="true"></span>
             <span class="risque-text">
-              <span class="risque-niveau">${entete}</span>
+              <span class="risque-niveau">${entete}</span>${pastille}
               ${imp ? `<span class="risque-impact">Impact : ${imp}</span>` : ''}
               ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
               <button type="button" class="ur-detail" aria-expanded="false">Justification et preuve</button>
@@ -1030,7 +1048,7 @@
       return { entete, html: `<div class="risque-item">
             <span class="risque-dot niveau-${s.niveau}"></span>
             <span class="risque-text">
-              <span class="risque-niveau">${entete}</span>${motif}
+              <span class="risque-niveau">${entete}</span>${pastille}${motif}
               ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
               <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''} · Source : ${domaine}</span>
             </span>
@@ -1090,6 +1108,7 @@
             : (urgentsDuGroupe ? `<div class="groupe-vide">${urgentsDuGroupe === 1 ? 'La seule action de ce groupe est affichée' : 'Les actions de ce groupe sont affichées'} dans les urgences, en haut de page.</div>` : '');
         }
         if (g === 'organiser') corps += aVenirHtml();
+        if (g === 'suivre') corps += traitesHtml();
         el.innerHTML = (nonLues.length && r.comptes[g] > 0 ? `<div class="sources-non-lues" role="status">${nonLues.join(' · ')}.</div>` : '') + corps;
       });
     }
@@ -1346,7 +1365,7 @@
           const dateDecision = new Date(r.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
           return `
           <div class="bouclage-card">
-            <div class="bouclage-meta">Décision du ${dateDecision} — ${r.decision.article}</div>
+            <div class="bouclage-meta">Décision du ${dateDecision} — ${r.decision.article} ${pastilleEtat(NexusCycle.etatDecision(r.decision))}</div>
             <div class="bouclage-texte">« ${r.decision.recommandation} » — évolution observée : <b>${positif?'+':''}${pct} %</b> (${Math.round(r.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(r.caApres).toLocaleString('fr-FR')} €).</div>
           </div>`;
         }).join('')}
@@ -1711,6 +1730,7 @@
     // tirée de ces lignes.
     // ========================================================================
     let SERVICES_OBSOLETES = [];
+    let SIGNAUX_RESOLUS = [], TRAITES_DU_JOUR = null;   // lot 3b : lus par les requêtes existantes, jamais écrits
     let RAPPELS_A_VENIR = [];   // 3a : rappels à plus de 14 jours, sans retard (hors compte d'Organiser)
     let CYCLE_CONTEXTE = null;      // { timezone, jourStation, jourDeService, minutesStation, seuilBascule? }
     let CYCLE_INDISPONIBLE = null;  // pourquoi la liste n'a pas pu être établie
