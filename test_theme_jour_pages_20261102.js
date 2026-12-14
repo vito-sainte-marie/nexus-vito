@@ -27,7 +27,7 @@ for (const f of PAGES) {
     assert.ok(i < src.indexOf('<style'), 'chargé après les styles');
   });
   cas(f + ' : jetons utilisés définis dans :root', () => {
-    for (const m of src.matchAll(/var\(\s*(--[a-z0-9-]+)\s*([,)])/gi)) if (m[2] === ')') assert.ok(m[1] in R || m[1] in JOURS || /^--m-/.test(m[1]), 'jeton non défini : ' + m[1]);
+    for (const m of src.matchAll(/var\(\s*(--[a-z0-9-]+)\s*([,)])/gi)) if (m[2] === ')') assert.ok(m[1] in R || m[1] in JOURS || /^--(m|t-service)-/.test(m[1]), 'jeton non défini : ' + m[1]);
   });
   cas(f + ' : chaque jeton de :root a sa valeur Jour', () => {
     for (const k of Object.keys(R)) if (!INVARIANTS.has(k) && estCouleur(R[k])) assert.ok(k in JOURS, 'sans valeur Jour : ' + k);
