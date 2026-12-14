@@ -1,6 +1,6 @@
 # NEXUS · Référentiel de conception et d'expérience
 
-Version 1.1 du 29/11/2026 (ajout de la section 11, Mouvement ; la 1.0 du 16/11/2026 est inchangée par ailleurs). Validé par le gérant le 16/11/2026, section 11 selon ses décisions du 29/11/2026. Règle 2 de la section 11 modifiée le 30/11/2026 sur décision du gérant (suppression du seuil « arrivé tard » de 2 s, #409). Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
+Version 1.2 du 14/12/2026 (section 11, Mouvement : durées par défaut 300 ms, 450 ms et 1 800 ms, ligne cyan et lueur cyan de chargement pour toutes les pages Reveal, décision du gérant du 14/12/2026). Version 1.1 du 29/11/2026 (ajout de la section 11, Mouvement ; la 1.0 du 16/11/2026 est inchangée par ailleurs). Validé par le gérant le 16/11/2026, section 11 selon ses décisions du 29/11/2026. Règle 2 de la section 11 modifiée le 30/11/2026 sur décision du gérant (suppression du seuil « arrivé tard » de 2 s, #409). Toute évolution de ce référentiel est un changement de doctrine : elle passe par l'arbitrage du gérant.
 
 ## 1. Objet
 
@@ -235,13 +235,14 @@ Le mouvement sert à lire la page, pas à la décorer. Il ne retarde jamais une 
 Fichiers : `nexus-mouvement.css` (jetons `--m-*`, importé par `nexus-skeleton.css`), `nexus-reveal.js` (compteurs, apparition des sections, transition d'une valeur), `nexus-mesure-reveal.js` (instrument de mesure). Galerie de référence : `Reveal-Galerie-v1.html`.
 
 1. Squelette posé dès le premier rendu. Seul le balayage attend 300 ms. Jamais de page vide ni de zone blanche.
-2. Compteur, barre et jauge se révèlent toujours, quelle que soit l’heure d’arrivée de la section (départ à 90 %, 600 ms, `--m-ease-out`). Exceptions : mouvement réduit (valeurs finales tout de suite), onglet masqué ou section hors écran (valeur directe), actualisation (ancienne valeur vers la nouvelle), alertes critiques et écrans de saisie (jamais animés).
+2. Compteur, barre et jauge se révèlent toujours, quelle que soit l’heure d’arrivée de la section (départ à 90 %, `--m-d-count`, 450 ms, `--m-ease-out`). Exceptions : mouvement réduit (valeurs finales tout de suite), onglet masqué ou section hors écran (valeur directe), actualisation (ancienne valeur vers la nouvelle), alertes critiques et écrans de saisie (jamais animés).
 2b. Un mouvement par indicateur : la jauge, la barre ou l’arc et leur chiffre sont conduits par la même boucle (même départ à 90 %, même durée, même courbe). À chaque image, la longueur affichée correspond au chiffre affiché ; plusieurs jauges d’une section avancent ensemble, avec au plus le décalage --m-stagger.
-3. Une section se révèle en 600 ms par défaut, une seule fois. Le fondu d'un bloc peut aller jusqu'à 900 ms.
-4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 600 ms au plus. La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.
+3. Une section se révèle en 300 ms par défaut (`--m-d-reveal`), une seule fois. Le fondu d'un bloc peut aller jusqu'à 900 ms.
+4. Un compteur part de 90 % de la valeur officielle, jamais de zéro, et dure 450 ms au plus (`--m-d-count`). La valeur officielle reste lisible par les lecteurs d'écran et s'affiche telle quelle si l'onglet est masqué, si le mouvement réduit est demandé ou s'il y a plus de 24 compteurs.
 5. Survol : bouton 1 px, carte 2 px, flèche 3 px, appui à 0,98, ombre légère. Uniquement là où le survol existe. Pas de rebond, pas de halo.
 6. Mouvement réduit et impression : aucune animation, la valeur finale tout de suite.
 7. Une animation qui allonge la page complète de plus de 600 ms est refusée. Seuils de l'instrument : première structure peinte ≤ 200 ms après la fin de réception du HTML (responseEnd), sans compter le réseau ; au rejeu, ≤ 200 ms après le départ du rejeu, indicateur révélé < 1 s, décalage de mise en page 0, aucune tâche longue ajoutée.
+7b. Chargement : pendant `wait`, `loading` et `refresh` de sa section racine (`data-racine`), une page Reveal montre la ligne cyan d'en-tête (`.ch-ligne`, composant commun de `nexus-skeleton.css`, reflet `--m-d-sweep` de 1 800 ms) et la lueur cyan de ses squelettes (`--sk-hi`). Mouvement réduit : ligne fixe, sans animation. Aucune durée ni couleur en dur dans les pages : tout passe par les jetons. Décision du gérant du 14/12/2026 ; elle étend à toutes les pages Reveal le traitement CH-1 du Brief (exception du 06/12, Guardian 7464316128, désormais sans objet). Le seuil de la règle 7 (600 ms ajoutées au plus à la page complète) ne change pas.
 8. Une page n'adopte le mouvement que par une vague bornée, avec ses mesures avant et après : V0 socle, V1 Produits (pilote), V2 Brief, Cockpit, Rapport, Accueil, V3 analyse, V4 interaction, V5 entrée, V6 le reste.
 
 Toute modification de ces règles est un changement de doctrine : elle passe par le gérant.

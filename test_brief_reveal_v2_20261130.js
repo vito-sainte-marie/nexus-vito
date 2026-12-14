@@ -4,7 +4,7 @@ const assert = require('assert'); const fs = require('fs'); const path = require
 const h = fs.readFileSync(path.join(__dirname, 'NEXUS-Brief-v1.html'), 'utf8');
 let n = 0; function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 t('#briefRoot est une section Skeleton en attente, avec espace réservé', () => {
-  assert.ok(/<div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true"/.test(h));
+  assert.ok(/<div id="briefRoot" class="nsk-sec" data-racine data-state="wait" aria-busy="true"/.test(h));
   assert.ok(/#briefRoot\.nsk-sec\[data-state="wait"\][^{]*\{min-height:70vh;\}/.test(h));
   assert.ok(h.includes('ch-squelette') && !h.includes('briefLoadingMsg') && !h.includes('briefLoadingChecklist'), 'squelette de structure à la place de l\'écran d\'attente (lot CH-1)');
 });

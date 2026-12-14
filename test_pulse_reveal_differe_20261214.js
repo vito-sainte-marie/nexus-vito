@@ -19,7 +19,7 @@ function verifierStructure(src) {
     /nexus-mouvement\.css/.test(tete) && iCss > 0 && iCss < src.indexOf('</head>') && iSk > 0 && iRv > iSk && iDem > iRv]);
   const carte = src.slice(src.indexOf('<div class="entreprise-card'), src.indexOf('<aside class="pulse-pilotage"'));
   res.push(['la carte est une section de squelette posée dès le premier rendu (data-state="wait", aria-busy, nom pour les lecteurs d\'écran)',
-    /<div class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait" aria-busy="true" aria-label="[^"]+">/.test(carte)]);
+    /<div class="entreprise-card nsk-sec" id="entrepriseCard" data-racine data-state="wait" aria-busy="true" aria-label="[^"]+">/.test(carte)]);
   res.push(['synthèse : fantôme de paragraphe ; axes : six fantômes ; priorités : trois fantômes',
     /id="entrepriseSynthese"/.test(carte) && /class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese"/.test(carte)
     && (carte.match(/class="entreprise-axe nsk" data-k="block" aria-hidden="true"/g) || []).length === 6
@@ -118,7 +118,7 @@ function essai(options) {
     ['le bloc est montré pendant la lecture', (s) => s.replace('bloc.hidden = true;\n    const lire', 'bloc.hidden = false;\n    const lire'), verifierChargement],
     ['les signaux reviennent dans le premier lot', (s) => s.replace('      lectureTempo,\n', '      lectureTempo,\n      NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_HOME, {}),\n'), verifierChargement],
     ['plus de rendu en attente de la Marge', (s) => s.replace('signauxEnAttente: true }', 'signauxEnAttente: false }'), verifierChargement],
-    ['la carte n\'a plus son squelette posé au premier rendu', (s) => s.replace('class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait"', 'class="entreprise-card nsk-sec" id="entrepriseCard"'), verifierStructure],
+    ['la carte n\'a plus son squelette posé au premier rendu', (s) => s.replace('class="entreprise-card nsk-sec" id="entrepriseCard" data-racine data-state="wait"', 'class="entreprise-card nsk-sec" id="entrepriseCard"'), verifierStructure],
     ['animation écrite à la main dans la carte', (s) => s.replace('<div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">', '<div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese" style="transition:opacity 1s">'), verifierStructure],
     ['un fantôme d\'axe devient un bouton', (s) => s.replace('<span class="entreprise-axe nsk" data-k="block" aria-hidden="true">', '<button class="entreprise-axe nsk" data-k="block" aria-hidden="true">'), verifierStructure],
   ];

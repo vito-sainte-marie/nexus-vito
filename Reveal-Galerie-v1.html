@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS Reveal, galerie V0</title>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261130-0400">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261130-0400">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 <style>
 /* Jetons Tempo (même vocabulaire que les pages NEXUS) */
 :root{--bg:#f4f6f9;--surf:#fff;--surf2:#eef2f7;--line:#d9e0ea;--tx:#14202e;--tx2:#4b5b6e;--cy:#0b7fa6;--grn:#13805a;--amb:#b26a00;--red:#c0392b;--r:12px;--nsk-base:#e3e8ef;--nsk-hi:#f3f6fa;--t-amber:#b26a00;--t-red:#c0392b}
@@ -79,6 +79,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <div class="wrap">
+  <div class="ch-ligne" aria-hidden="true"></div>
   <h1>NEXUS Reveal, galerie de la vague V0 <span class="demo-badge">Données de démonstration</span></h1>
   <p class="hint">Cette page charge les vrais fichiers : <code>nexus-mouvement.css</code> , <code>nexus-skeleton.js</code>, <code>nexus-reveal.js</code>, <code>nexus-mesure-reveal.js</code>. Tous les chiffres sont inventés.</p>
 
@@ -160,7 +161,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="deux" style="margin-top:12px">
       <div class="card"><h3>Ce que fait Reveal</h3><ul>
         <li>Pose le squelette dès le premier rendu, puis révèle la donnée sans la retarder.</li>
-        <li>Compte de 90 % vers le chiffre officiel, 600 ms au plus.</li>
+        <li>Compte de 90 % vers le chiffre officiel, 450 ms au plus.</li>
         <li>Échelonne l'arrivée de 60 ms par bloc, 360 ms au plus.</li>
         <li>Ne touche que opacity et transform.</li>
         <li>Garde le chiffre officiel dans le DOM pour les lecteurs d'écran.</li></ul></div>
@@ -174,7 +175,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 
 <script src="nexus-skeleton.js?v=20261130-0400"></script>
-<script src="nexus-reveal.js?v=20261130-0400"></script>
+<script src="nexus-reveal.js?v=20261214-1200"></script>
 <script src="nexus-mesure-reveal.js?v=20261130-0400"></script>
 <script>
 (function () {
@@ -221,7 +222,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 
   /* ---------- fabrique de sections ---------- */
   function sec(id, classe, corps) {
-    return '<div class="nsk-sec ' + (classe || '') + '" id="' + id + '" data-state="wait" aria-busy="true"><div class="nsk-body">' + corps + '</div></div>';
+    return '<div class="nsk-sec ' + (classe || '') + '" id="' + id + '" data-racine data-state="wait" aria-busy="true"><div class="nsk-body">' + corps + '</div></div>';
   }
   var SK = {
     kpi: function (lib) { return '<div class="kpi"><div class="lib">' + lib + '</div><div class="val"><span class="nsk" data-k="num" style="width:6ch;height:1.2em"></span></div><div class="sub"><span class="nsk" data-k="txt" style="width:9ch;height:1em"></span></div></div>'; },

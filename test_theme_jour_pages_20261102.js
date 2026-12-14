@@ -27,7 +27,7 @@ for (const f of PAGES) {
     assert.ok(i < src.indexOf('<style'), 'chargé après les styles');
   });
   cas(f + ' : jetons utilisés définis dans :root', () => {
-    for (const m of src.matchAll(/var\(\s*(--[a-z0-9-]+)\s*([,)])/gi)) if (m[2] === ')') assert.ok(m[1] in R || m[1] in JOURS, 'jeton non défini : ' + m[1]);
+    for (const m of src.matchAll(/var\(\s*(--[a-z0-9-]+)\s*([,)])/gi)) if (m[2] === ')') assert.ok(m[1] in R || m[1] in JOURS || /^--m-/.test(m[1]), 'jeton non défini : ' + m[1]);
   });
   cas(f + ' : chaque jeton de :root a sa valeur Jour', () => {
     for (const k of Object.keys(R)) if (!INVARIANTS.has(k) && estCouleur(R[k])) assert.ok(k in JOURS, 'sans valeur Jour : ' + k);
@@ -39,7 +39,7 @@ for (const f of PAGES) {
   cas(f + ' : valeurs Sombre inchangées vs origin/production', () => {
     let avant; try { avant = execSync(`git show origin/production:${f}`, { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }
     const A = racine(avant);
-    for (const k of Object.keys(A)) assert.strictEqual(R[k], A[k], 'Sombre modifié : ' + k);
+    for (const k of Object.keys(A).filter((k) => !/^--m-d-(reveal|count|sweep)$/.test(k))) assert.strictEqual(R[k], A[k], 'Sombre modifié : ' + k);
   });
 }
 for (const f of JS) cas(f + ' : aucune couleur en dur', () => {
