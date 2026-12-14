@@ -14,6 +14,7 @@
 
   const PALIERS = ['P1', 'P2', 'P3', 'P4'];
   const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
+  const RUPTURE_FRAICHEUR_JOURS = 7; // comptage de 7 jours ou moins (J-7 oui, J-8 non) ; sans date ou sans jour de station : jamais une urgence
   const FRAICHEUR_JOURS = 30; // un signal n'est une urgence que si sa dernière détection a moins de 30 jours (J-29 oui, J-30 non)
 
   // Tableau de règles, lu de haut en bas : la première ligne dont le moteur, le ruleId (absent = tous) et la condition (absente = toujours) conviennent s'applique.
@@ -21,7 +22,9 @@
   const TABLEAU = [
     { moteur: 'caisse',  ruleId: 'R-CAISSE-ECART', quand: 'urgent', palier: 'P1', groupe: 'agir', rang: 0 },
     { moteur: 'caisse',  ruleId: 'R-CAISSE-ECART',                   palier: 'P2', groupe: 'agir', rang: 1 },
-    { moteur: 'stock',   ruleId: 'R-STOCK-REEL-RUPTURE',             palier: 'P1', groupe: 'agir', rang: 0 },
+    // Rupture réelle (lot 2c, Guardian 7709709093) : comptage physique de 7 jours ou moins = urgence ; au-delà, la même carte passe dans Organiser (« à recompter »).
+    { moteur: 'stock',   ruleId: 'R-STOCK-REEL-RUPTURE', quand: 'recent7', palier: 'P1', groupe: 'agir', rang: 0 },
+    { moteur: 'stock',   ruleId: 'R-STOCK-REEL-RUPTURE',             palier: 'P3', groupe: 'organiser', rang: 0 },
     { moteur: 'stock',   ruleId: 'R-STOCK-RAYON',                    palier: 'P3', groupe: 'organiser', rang: 2 },
     { moteur: 'stock',   ruleId: 'R-STOCK-THEORIQUE-VERIFIER',       palier: 'P3', groupe: 'organiser', rang: 2 },
     { moteur: 'stock',   ruleId: 'R-STOCK-ECART-COMPARABLE',         palier: 'P3', groupe: 'organiser', rang: 2 },
@@ -59,25 +62,27 @@
   const confianceAB = s => /^[AB]$/i.test(String((s && s.niveau_confiance) || ''));
   const signalGraveAB = s => confianceAB(s) && (s.niveau === 'anomalie' || s.niveau === 'risque_avere');
 
-  function condition(quand, p) {
+  const ruptureRecente = (date, aujourdhui) => { const a = ageJours(date, aujourdhui); return a !== null && a >= 0 && a <= RUPTURE_FRAICHEUR_JOURS; };
+  function condition(quand, p, aujourdhui) {
     if (!quand) return true;
+    if (quand === 'recent7') return ruptureRecente(p.stock_date, aujourdhui);
     if (quand === 'urgent') { const E = etats(); return !!(E && E.urgent(p.etat)); }
     if (quand === 'retard') return /EN RETARD/i.test(String(p.etat || ''));
     return false;
   }
-  function regle(p) {
+  function regle(p, aujourdhui) {
     for (let i = 0; i < TABLEAU.length; i++) {
       const r = TABLEAU[i];
       if (r.moteur !== p.moteur) continue;
       if (r.ruleId && r.ruleId !== p.ruleId) continue;
-      if (!condition(r.quand, p)) continue;
+      if (!condition(r.quand, p, aujourdhui)) continue;
       return r;
     }
     return null;
   }
   // Un candidat que le tableau ne connaît pas n'entre jamais dans Agir ni dans les urgences : il tombe dans Suivre, avec un avertissement.
-  function classerPlan(p) {
-    const r = regle(p || {});
+  function classerPlan(p, aujourdhui) {
+    const r = regle(p || {}, aujourdhui);
     if (!r) {
       avertir('plan:' + (p && p.moteur) + ':' + (p && p.ruleId), '[classement] candidat inconnu du tableau (moteur ' + (p && p.moteur) + ', règle ' + (p && p.ruleId) + ') : rangé dans Suivre.');
       return { palier: 'P4', groupe: 'suivre', rang: 9, connu: false };
@@ -107,10 +112,10 @@
       || impactSignal(b.x) - impactSignal(a.x) || cmpTexte(String(a.x.id), String(b.x.id));
   }
   // Rend les plans dans l'ordre de la règle, indépendamment de l'ordre d'entrée (tri sur une copie).
-  function ordonnerPlans(plans) {
-    return (plans || []).map(x => ({ x, c: classerPlan(x) })).sort(comparerPlans).map(e => e.x);
+  function ordonnerPlans(plans, aujourdhui) {
+    return (plans || []).map(x => ({ x, c: classerPlan(x, aujourdhui) })).sort(comparerPlans).map(e => e.x);
   }
-  function comparerPlan(a, b) { return comparerPlans({ x: a, c: classerPlan(a) }, { x: b, c: classerPlan(b) }); }
+  function comparerPlan(a, b, aujourdhui) { return comparerPlans({ x: a, c: classerPlan(a, aujourdhui) }, { x: b, c: classerPlan(b, aujourdhui) }); }
   function ordonnerSignaux(signaux, aujourdhui) {
     return (signaux || []).map(x => ({ x, c: classerSignal(x, aujourdhui) })).sort(comparerSignaux).map(e => e.x);
   }
@@ -120,7 +125,7 @@
     return TABLEAU.some(r => r.moteur === moteur && (!r.ruleId || r.ruleId === ruleId));
   }
 
-  const API = { PALIERS, GROUPES, FRAICHEUR_JOURS, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
+  const API = { PALIERS, GROUPES, FRAICHEUR_JOURS, RUPTURE_FRAICHEUR_JOURS, ruptureRecente, TABLEAU, REGLES_SIGNAL, ageJours, signalFrais, signalGraveAB, confianceAB, classerPlan, classerSignal, comparerPlan, ordonnerPlans, ordonnerSignaux, impactPlan, impactSignal, connu };
   global.NexusClassement = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

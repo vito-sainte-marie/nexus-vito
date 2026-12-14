@@ -49,7 +49,7 @@ const P = (id, moteur, ruleId, etat, extra = {}) => Object.assign({ candidate_id
 const PLANS = [
   P('CAISSE-CRIT', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { auditId: 'a1' }),
   P('CAISSE-VERIF', 'caisse', 'R-CAISSE-ECART', '🟡 À VÉRIFIER', { auditId: 'a2' }),
-  P('STOCK-RUPT', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE'),
+  P('STOCK-RUPT', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE', { stock_date: new Date(Date.now() - 86400000).toISOString() }),
   P('STOCK-RAYON', 'stock', 'R-STOCK-RAYON', '📦 À COMPTER'),
   P('RAPPEL-1', 'rappel', 'RAPPEL-MANUEL', '⚠️ RAPPEL EN RETARD', { rappelId: 'r1' }),
   P('R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR'),
@@ -255,7 +255,7 @@ ref.forEach(([m, c]) => ok(c, m));
 const rep = (a, b) => (s) => { if (!s.includes(a)) throw new Error('motif absent : ' + a); return s.replace(a, b); };
 const MUT = [
   ['une caisse à vérifier devient urgente', rep("ruleId: 'R-CAISSE-ECART', quand: 'urgent', palier", "ruleId: 'R-CAISSE-ECART', palier")],
-  ['R4 devient urgente', rep("const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1';", "const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1' || /^R4-/.test(String(p.ruleId));")],
+  ['R4 devient urgente', rep("const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1';", "const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1' || /^R4-/.test(String(p.ruleId));")],
   ['un signal de confiance C devient urgent', rep("const confianceAB = s => /^[AB]$/i.test(", "const confianceAB = s => /^[ABC]$/i.test(")],
   ['un signal faible devient urgent', rep("(s.niveau === 'anomalie' || s.niveau === 'risque_avere')", "(s.niveau === 'anomalie' || s.niveau === 'risque_avere' || s.niveau === 'signal_faible')")],
   ['deux groupes ouverts à la fois', rep("if (panneau) panneau.hidden = g !== nom;", "if (panneau && g === nom) panneau.hidden = false;")],

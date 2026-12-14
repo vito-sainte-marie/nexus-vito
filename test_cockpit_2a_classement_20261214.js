@@ -25,11 +25,13 @@ const jourMoins = (k) => { const d = new Date(Date.UTC(2026, 11, 14 - k)); retur
 function verifier(src) {
   const { C, avert } = charger(src);
   const res = []; const v = (m, c) => res.push([m, !!c]);
-  const cl = (p) => { const r = C.classerPlan(p); return r.palier + '/' + r.groupe; };
+  const cl = (p) => { const r = C.classerPlan(p, AUJ); return r.palier + '/' + r.groupe; };
   // 1. matrice moteur × état → palier / groupe
   v('caisse critique : P1, Agir', cl(P('c1', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE')) === 'P1/agir');
   v('caisse à vérifier : P2, Agir (pas une urgence)', cl(P('c2', 'caisse', 'R-CAISSE-ECART', '🟡 À VÉRIFIER')) === 'P2/agir');
-  v('rupture réelle de stock : P1, Agir', cl(P('s1', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE')) === 'P1/agir');
+  v('rupture réelle comptée il y a 7 jours : P1, Agir', cl(P('s1', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE', { stock_date: jourMoins(7) })) === 'P1/agir');
+  v('rupture réelle comptée il y a 8 jours : P3, Organiser', cl(P('s1b', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 À COMPTER', { stock_date: jourMoins(8) })) === 'P3/organiser');
+  v('rupture réelle sans date de comptage : jamais une urgence', cl(P('s1c', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE')) === 'P3/organiser');
   v('comptage de rayon : P3, Organiser', cl(P('s2', 'stock', 'R-STOCK-RAYON', '📦 À COMPTER')) === 'P3/organiser');
   v('stock théorique à vérifier : P3, Organiser', cl(P('s3', 'stock', 'R-STOCK-THEORIQUE-VERIFIER', '📦 À VÉRIFIER')) === 'P3/organiser');
   v('écart de stock comparable : P3, Organiser', cl(P('s4', 'stock', 'R-STOCK-ECART-COMPARABLE', '📦 ÉCART')) === 'P3/organiser');
@@ -63,9 +65,9 @@ function verifier(src) {
   const jeu = [
     P('P-R2', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 900 }), P('C-V1', 'caisse', 'R-CAISSE-ECART', '🟡 À VÉRIFIER', { impact_eur: 10 }), P('C-K2', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { impact_eur: 50 }),
     P('C-K1', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { impact_eur: 200 }), P('R-A', 'rappel', 'RAPPEL-MANUEL', '📌 RAPPEL'), P('R-B', 'rappel', 'RAPPEL-MANUEL', '⚠️ RAPPEL EN RETARD'),
-    P('P-R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR', { impact_eur: 5 }), P('S-U', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE'), P('C-K3', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { impact_eur: 50 }),
+    P('P-R4', 'produits', 'R4-RENFORT-A', '🔥 À AGIR', { impact_eur: 5 }), P('S-U', 'stock', 'R-STOCK-REEL-RUPTURE', '📦 RUPTURE OBSERVÉE', { stock_date: jourMoins(1) }), P('C-K3', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { impact_eur: 50 }),
   ];
-  const ordre = (l) => C.ordonnerPlans(l).map((p) => p.candidate_id).join(',');
+  const ordre = (l) => C.ordonnerPlans(l, AUJ).map((p) => p.candidate_id).join(',');
   const attendu = 'C-K1,C-K2,C-K3,S-U,C-V1,P-R4,R-B,P-R2,R-A';
   v('ordre attendu : P1 (rang, impact décroissant, identifiant), P2, puis P3 (rang du tableau puis impact : R4 et rappel en retard avant R2 et rappel à venir)', ordre(jeu) === attendu);
   let stable = true; for (let t = 0; t < 40; t++) { const m = jeu.slice(); for (let i = m.length - 1; i > 0; i--) { const j = (t * 7 + i * 13) % (i + 1); [m[i], m[j]] = [m[j], m[i]]; } if (ordre(m) !== attendu) stable = false; }
@@ -87,10 +89,10 @@ const ref = verifier(MOD); ref.forEach(([m, c]) => ok(c, m));
 const pc = sansComm(PAGE);
 const entete = PAGE.slice(0, PAGE.indexOf('<body>'));
 ok(/<script src="nexus-conseiller-classement\.js\?v=[^"]+"><\/script>/.test(PAGE) && PAGE.indexOf('nexus-conseiller-classement.js') > PAGE.indexOf('nexus-etats-conseiller.js') && PAGE.indexOf('nexus-conseiller-classement.js') < PAGE.indexOf('const GROUPES = ['), 'la page charge le module de classement après les états du Conseiller et avant son premier usage');
-ok(/const planUrgent = p => NexusClassement\.classerPlan\(p\)\.palier === 'P1';/.test(pc) && /const groupePlan = p => NexusClassement\.classerPlan\(p\)\.groupe;/.test(pc) && /const signalUrgent = s => NexusClassement\.classerSignal\(s, jourDuClassement\(\)\)\.palier === 'P1';/.test(pc) && /const groupeSignal = s => NexusClassement\.classerSignal\(s, jourDuClassement\(\)\)\.groupe;/.test(pc), 'urgence et groupe de la page = palier et groupe de la règle unique');
+ok(/const planUrgent = p => NexusClassement\.classerPlan\(p, jourDuClassement\(\)\)\.palier === 'P1';/.test(pc) && /const groupePlan = p => NexusClassement\.classerPlan\(p, jourDuClassement\(\)\)\.groupe;/.test(pc) && /const signalUrgent = s => NexusClassement\.classerSignal\(s, jourDuClassement\(\)\)\.palier === 'P1';/.test(pc) && /const groupeSignal = s => NexusClassement\.classerSignal\(s, jourDuClassement\(\)\)\.groupe;/.test(pc), 'urgence et groupe de la page = palier et groupe de la règle unique');
 ok(!/GROUPE_PAR_MOTEUR|estCaisseCritique|estRuptureStock|FRAICHEUR_JOURS|function ageJours|signalFrais|signalGraveAB/.test(pc), 'la page ne porte plus aucune règle de classement : ni groupe par moteur, ni périmètre d\'urgence, ni fraîcheur');
 ok(!/fusionnerEtSelectionner|genererGraineJour|ordonnerPriorites/.test(pc), 'Cockpit n\'utilise plus la fusion à graine du jour');
-ok(/return NexusClassement\.ordonnerPlans\(\[\]\.concat\(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels\)\);/.test(pc), 'les plans sont rendus dans l\'ordre de la règle : produits, caisse, stock et rappels y entrent tous');
+ok(/return NexusClassement\.ordonnerPlans\(\[\]\.concat\(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels\), jourDuClassement\(\)\);/.test(pc), 'les plans sont rendus dans l\'ordre de la règle : produits, caisse, stock et rappels y entrent tous');
 ok(/JOUR_STATION = await nexusAujourdhuiStation\(SITE_ACTUEL\);/.test(pc), 'la fraîcheur se compte sur le jour de la station, avec le jour de l\'appareil en repli');
 ok(/MAX_URGENCES = 3;/.test(pc), 'les urgences restent bornées à trois cartes');
 ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html'].forEach((f) => ok(!/nexus-conseiller-classement|NexusClassement/.test(lire(f)), f + ' ne charge pas la règle (Pulse et Brief gardent leur classement jusqu\'à leur lot)'));
@@ -100,7 +102,7 @@ ok(lire('test_cockpit_isolation_site_20261214.js').includes("'NEXUS-Cockpit-v2.h
 const rep = (a, b) => (s) => { if (!s.includes(a)) throw new Error('motif absent : ' + a); return s.replace(a, b); };
 const MUT = [
   ['une caisse à vérifier devient urgente', rep("ruleId: 'R-CAISSE-ECART', quand: 'urgent', palier", "ruleId: 'R-CAISSE-ECART', palier")],
-  ['la rupture réelle sort des urgences', rep("ruleId: 'R-STOCK-REEL-RUPTURE',             palier: 'P1'", "ruleId: 'R-STOCK-REEL-RUPTURE',             palier: 'P3'")],
+  ['la rupture réelle sort des urgences', rep("ruleId: 'R-STOCK-REEL-RUPTURE', quand: 'recent7', palier: 'P1'", "ruleId: 'R-STOCK-REEL-RUPTURE', quand: 'recent7', palier: 'P3'")],
   ['un rappel en retard passe dans Agir', rep("quand: 'retard',   palier: 'P3', groupe: 'organiser'", "quand: 'retard',   palier: 'P3', groupe: 'agir'")],
   ['les produits passent dans Suivre', (s) => s.replace(/groupe: 'developper'/g, "groupe: 'suivre'")],
   ['R4 devient une urgence', rep("{ moteur: 'produits', quand: 'urgent',                           palier: 'P3'", "{ moteur: 'produits', quand: 'urgent',                           palier: 'P1'")],
@@ -118,17 +120,17 @@ const MUT = [
   ['l\'identifiant n\'est plus le dernier départage', rep("|| cmpTexte(String(a.x.candidate_id), String(b.x.candidate_id));", '|| 0;')],
   ['signaux : la détection la plus ancienne d\'abord', rep('cmpTexte(jourDe(b.x.derniere_detection_le), jourDe(a.x.derniere_detection_le))', 'cmpTexte(jourDe(a.x.derniere_detection_le), jourDe(b.x.derniere_detection_le))')],
   ['une graine du jour revient', rep("const impactPlan = p =>", "const alea = () => Math.random();\n  const impactPlan = p =>")],
-  ['le tri modifie la liste d\'entrée', rep("return (plans || []).map(x => ({ x, c: classerPlan(x) }))", "return (plans || []).map(x => ({ x, c: classerPlan(x) }))".replace('(plans || [])', '(plans || [])') + ";plans.reverse();return (plans || []).map(x => ({ x, c: classerPlan(x) }))")],
+  ['le tri modifie la liste d\'entrée', rep("return (plans || []).map(x => ({ x, c: classerPlan(x, aujourdhui) }))", "plans.reverse(); return (plans || []).map(x => ({ x, c: classerPlan(x, aujourdhui) }))")],
   ['un moteur est retiré du tableau', rep("    { moteur: 'tempo',              palier: 'P4', groupe: 'suivre', rang: 2 },\n", '')],
   ['le module lit la base', rep("const PALIERS = ['P1'", "const lecture = (c) => c.from('products');\n  const PALIERS = ['P1'")],
 ];
 MUT.forEach(([nom, f]) => { const s2 = f(MOD); ok(s2 !== MOD && (() => { try { return verifier(s2).some(([, c]) => !c); } catch (e) { return true; } })(), 'mutant « ' + nom + ' » : détecté'); });
 // Mutants de câblage (page)
 const MUTP = [
-  ['la page réintroduit la fusion à graine du jour', rep('return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels));', 'return NexusConseiller.fusionnerEtSelectionner([candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels], { n: 99, site: SITE_ACTUEL, jour: JOUR_STATION });')],
-  ['la page redécide du groupe', rep("const groupePlan = p => NexusClassement.classerPlan(p).groupe;", "const GROUPE_PAR_MOTEUR = {}; const groupePlan = p => GROUPE_PAR_MOTEUR[p.moteur] || 'suivre';")],
-  ['les stocks sortent de la liste', rep('candidatsCaisse, candidatsStock, candidatsRappels));', 'candidatsCaisse, candidatsRappels));')],
+  ['la page réintroduit la fusion à graine du jour', rep('return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels), jourDuClassement());', 'return NexusConseiller.fusionnerEtSelectionner([candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels], { n: 99, site: SITE_ACTUEL, jour: JOUR_STATION });')],
+  ['la page redécide du groupe', rep("const groupePlan = p => NexusClassement.classerPlan(p, jourDuClassement()).groupe;", "const GROUPE_PAR_MOTEUR = {}; const groupePlan = p => GROUPE_PAR_MOTEUR[p.moteur] || 'suivre';")],
+  ['les stocks sortent de la liste', rep('candidatsCaisse, candidatsStock, candidatsRappels), jourDuClassement());', 'candidatsCaisse, candidatsRappels), jourDuClassement());')],
 ];
 MUTP.forEach(([nom, f]) => { const s2 = f(PAGE); ok(s2 !== PAGE && (() => { const pc2 = sansComm(s2);
-  return !(/const groupePlan = p => NexusClassement\.classerPlan\(p\)\.groupe;/.test(pc2) && !/GROUPE_PAR_MOTEUR|fusionnerEtSelectionner/.test(pc2) && /candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels\)\);/.test(pc2)); })(), 'mutant de câblage « ' + nom + ' » : détecté'); });
+  return !(/const groupePlan = p => NexusClassement\.classerPlan\(p, jourDuClassement\(\)\)\.groupe;/.test(pc2) && !/GROUPE_PAR_MOTEUR|fusionnerEtSelectionner/.test(pc2) && /candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels\), jourDuClassement\(\)\);/.test(pc2)); })(), 'mutant de câblage « ' + nom + ' » : détecté'); });
 console.log('\n' + n + ' épreuves');

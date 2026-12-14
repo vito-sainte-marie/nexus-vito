@@ -996,6 +996,38 @@
     };
   }
 
+  // Rupture réelle de stock (lot 2c, Guardian 7709709093) : UNE carte agrégée « N références comptées à zéro » par groupe de fraîcheur, jamais une carte par référence.
+  // `lignes` : candidats par référence du Stock Engine (R-STOCK-REEL-RUPTURE, références actives) ; `recent` : le comptage a 7 jours ou moins (urgence) ou non (« à recompter »).
+  // Le palier et le groupe ne sont pas décidés ici mais par nexus-conseiller-classement.js, à partir de `stock_date`.
+  const echapperRupture = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MAX_REFERENCES_DETAIL = 20;
+  function normaliserRuptureReelle(lignes, recent) {
+    const l = (lignes || []).filter(Boolean);
+    if (!l.length) return null;
+    const dates = l.map(x => String(x.stock_date || '').slice(0, 10)).filter(Boolean).sort();
+    const fr = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+    const quand = !dates.length ? null : dates[0] === dates[dates.length - 1] ? `le ${fr(dates[0])}` : `du ${fr(dates[0])} au ${fr(dates[dates.length - 1])}`;
+    const n = l.length;
+    const refs = l.map(x => echapperRupture(x.article) + (x.categorie ? ' (' + echapperRupture(x.categorie) + ')' : '')).sort((a, b) => a.localeCompare(b, 'fr'));
+    const detail = refs.slice(0, MAX_REFERENCES_DETAIL).join(' · ') + (refs.length > MAX_REFERENCES_DETAIL ? ` · et ${refs.length - MAX_REFERENCES_DETAIL} autres` : '');
+    const titre = `${n} référence${n > 1 ? 's' : ''} comptée${n > 1 ? 's' : ''} à zéro`;
+    return {
+      candidate_id: recent ? 'STOCK-REEL-RUPTURE-AGREGE-RECENT' : 'STOCK-REEL-RUPTURE-AGREGE-ANCIEN', ruleId: 'R-STOCK-REEL-RUPTURE', rang: 1, moteur: 'stock',
+      etat: recent ? '📦 RUPTURE OBSERVÉE' : '📦 À COMPTER', impact_eur: 0, article: null, categorie: null, confiance: 'A',
+      stock_date: dates.length ? dates[dates.length - 1] : null, stock_source: 'reel', references: n,
+      decision: recent ? `${titre}.` : `${titre} : à recompter.`,
+      pourquoi: recent
+        ? `${titre}${quand ? ' ' + quand : ''}, d'après un comptage physique : références actives dont le stock observé est nul.`
+        : `${titre}${quand ? ' ' + quand : ''}, d'après un comptage physique de plus de 7 jours : la situation a pu changer depuis, ce comptage est à refaire.`,
+      impactAttendu: 'Éviter qu\u2019une indisponibilité physique connue interrompe les ventes.',
+      preuve: `Références : ${detail}.`,
+      limites: 'Seules les références actives sont comptées. Un comptage à zéro n\u2019est pas une vente perdue mesurée.',
+      cible: 'NEXUS-Stock-Localise-v1.html', validable: false,
+      libelleAction: recent ? 'Vérifier ces références' : 'Recompter ces références',
+      urgence: recent ? 'Maintenant' : 'Cette semaine', nature: recent ? 'Vérifier' : 'Recompter',
+    };
+  }
+
   // Convertit un rappel manuel (table `rappels`) en candidat du même
   // schéma que les autres moteurs — ajouté le 28/07/2026 sur retour de
   // Frédéric : "tu aurais dû juste brancher rappels dans produits au
@@ -1218,7 +1250,7 @@
     niveauRentabilite, niveauRotation, niveauStock, statutProduit,
     analyserProduitsStrategiques, analyserEvolutionsPaire,
     normaliserProduit, normaliserMarge, normaliserScannerTarifaire, normaliserTempo, normaliserAdvisor,
-    normaliserCaissePersonne, normaliserStockRayon, normaliserRappel,
+    normaliserCaissePersonne, normaliserStockRayon, normaliserRuptureReelle, normaliserRappel,
     normaliserFdj, normaliserCoach, normaliserCommandeCarburant,
     filtrerBaisseDejaEnAction, repartirBaisseParSeverite, resumerGroupesStrategiques,
     fusionnerEtSelectionner, ordonnerPriorites, genererGraineJour,
