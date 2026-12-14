@@ -53,6 +53,11 @@
     // 2. Vigilance
     const anomaliesConfirmees = etats.filter(function (x) { return x.classe === 'attention' && x.libelle === 'Anomalie confirmée'; });
     if (anomaliesConfirmees.length) ajouter('vigilance', liste(anomaliesConfirmees.map(function (x) { return x.nom; })), liste(anomaliesConfirmees.map(function (x) { return x.nom; })) + ' : anomalie confirmée.', lienDomaines(anomaliesConfirmees));
+    // Recette de Guardian (7702840683) : tant qu'un domaine est « en attente » (la Marge), la liste provisoire réserve sa place par une ligne squelette, à son rang
+    // (après les anomalies confirmées, avant les points à regarder). Sans elle, une ligne qui n'a pas sa place dans la composition finale (« Données », 176 px) entre dans
+    // le plafond de cinq lignes, puis en sort à l'arrivée de la Marge : un saut de 131 px. Le squelette n'est jamais un résultat : le rendu le dessine en fantôme.
+    const enAttente = etats.filter(function (x) { return x.classe === 'attente'; });
+    if (enAttente.length) { ajouter('vigilance', liste(enAttente.map(function (x) { return x.nom; })), 'Lecture en cours : ' + liste(enAttente.map(function (x) { return x.nom; })) + '.', BRIEF); lignes[lignes.length - 1].attente = true; }
     const aRegarder = etats.filter(function (x) { return x.classe === 'attention' && x.libelle !== 'Anomalie confirmée'; });
     if (aRegarder.length) ajouter('vigilance', liste(aRegarder.map(function (x) { return x.nom; })), liste(aRegarder.map(function (x) { return x.nom; })) + ' : à regarder.', lienDomaines(aRegarder));
 

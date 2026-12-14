@@ -1916,7 +1916,7 @@
 <script defer src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-pulse-etats.js?v=20261214v3"></script>
-<script defer src="nexus-pulse-priorites.js?v=20261214v3"></script>
+<script defer src="nexus-pulse-priorites.js?v=20261214v4"></script>
 <script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
@@ -2097,7 +2097,8 @@
       plus.textContent = '';
       return;
     }
-    ul.innerHTML = p.lignes.map(l => `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}"><span class="priorites-sr">${echapTexte(l.natureLibelle)} : </span>${echapTexte(l.domaine || l.natureLibelle)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`).join('');
+    // Ligne squelette (domaine en attente) : un fantôme de la hauteur d'une ligne, jamais un lien ni un texte lu par un lecteur d'écran (voir nexus-pulse-priorites.js).
+    ul.innerHTML = p.lignes.map(l => l.attente ? '<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Lecture en cours…</span></li>' : `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}"><span class="priorites-sr">${echapTexte(l.natureLibelle)} : </span>${echapTexte(l.domaine || l.natureLibelle)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`).join('');
     plus.textContent = p.tronque ? `${p.total - p.lignes.length} autre${p.total - p.lignes.length > 1 ? 's' : ''} dans Brief` : '';
   }
 
