@@ -28,7 +28,7 @@ function charger(CK, ctx = {}) {
   const w = monde();
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
-    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
+    PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], TRAITES_DU_JOUR: null, SIGNAUX_RESOLUS: [], traitesHtml: () => '', NexusCycle: { etatSignal: () => null, etatDecision: () => null }, pastilleEtat: () => '', echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
     SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
     actionNotee: () => false, classeEtat: () => 'etat-x', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '<span class="badge">b</span>' },
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
@@ -278,7 +278,7 @@ const MUT = [
   ['la carte reprend impact_mesure_eur au lieu de la justification', rep('const imp = impactDeLaJustification(motif);', "const imp = NexusClassement.impactSignal(s) ? euros(NexusClassement.impactSignal(s)) : '';")],
   ['portée du montant perdue', rep("return `${nombre(m[1])} sur ${m[2]} occurrence${Number(m[2]) > 1 ? 's' : ''}`;", 'return nombre(m[1]);')],
   ['la pastille des plans urgents retirée', rep("${compacte ? '<span class=\"urg-pastille\" aria-hidden=\"true\"></span>' : ''}", '')],
-  ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>\n              ${imp')],
+  ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${imp')],
   ['le détail des urgences n\'est plus replié', rep('<span class="ur-detail-corps" hidden>', '<span class="ur-detail-corps">')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],

@@ -21,7 +21,7 @@ function monClient(etats, panne) {
   const rpcs = { nexus_stock_lire_etat: etats, dates_courtes_prevention_pertes: [], stock_releves_derniers: [] };
   function constructeur(type, nom, source, args) {
     const q = { filtres: [], plage: null }, b = {};
-    ['order', 'limit', 'neq', 'gte', 'lte', 'is', 'not', 'in'].forEach((m) => { b[m] = () => b; });
+    ['order', 'limit', 'neq', 'gte', 'lte', 'is', 'not', 'in', 'or'].forEach((m) => { b[m] = () => b; });
     b.select = () => b; b.eq = (c, v) => { q.filtres.push([c, v]); return b; }; b.range = (a, z) => { q.plage = [a, z]; return b; };
     b.then = (res, rej) => {
       const site = q.filtres.some(([c, v]) => (c === 'site' || c === 'site_id') && v === SITE) || (type === 'rpc' && args && args.p_site === SITE);
@@ -41,7 +41,7 @@ async function ouvrir(dossier, etats, opts) {
   const page = lire('NEXUS-Cockpit-v2.html', dossier);
   const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error, setTimeout });
   g.window = g; g.globalThis = g; g.nexusRequireAuth = true; g.nexusClient = client;
-  const mods = ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js'].concat(opts.sansMoteur ? [] : ['nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js']);
+  const mods = ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-conseiller-cycle.js'].concat(opts.sansMoteur ? [] : ['nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js']);
   mods.forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
   Object.assign(g, { SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => AUJ, SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
   if (opts.attenteMs !== undefined) { // le moteur absent : on n'attend pas six secondes dans l'épreuve

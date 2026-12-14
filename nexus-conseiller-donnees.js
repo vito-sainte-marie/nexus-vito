@@ -232,13 +232,23 @@
 
   // Candidats Rappels — ne remonte que les rappels non faits du site (voir
   // normaliserRappel() pour le rang, retard ou non).
+  // Lot 3b (Cockpit seulement, option `avecTraitesDuJour`) : la MÊME requête, avec le filtre élargi aux rappels faits depuis la veille (borne large, le jour exact de la station est tranché en mémoire par NexusCycle) ;
+  // les rappels faits sont rendus à part dans `.traites` et ne deviennent jamais des candidats. Sans l'option (Brief, Pulse) : exactement la requête d'avant.
   async function chargerCandidatsRappels(client, siteId, opts) {
-    const { data, error } = await fetchAllRows(() => client.from('rappels').select('*').eq('site', siteId).eq('fait', false)
-      .order('date_echeance', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }));
+    const jour0 = opts && opts.avecTraitesDuJour ? await global.nexusAujourdhuiStation(siteId) : null;
+    const veille = jour0 ? new Date(Date.parse(jour0 + 'T00:00:00Z') - 86400000).toISOString() : null;
+    const { data, error } = await fetchAllRows(() => {
+      const q = client.from('rappels').select('*').eq('site', siteId);
+      return (veille ? q.or('fait.eq.false,fait_le.gte.' + veille) : q.eq('fait', false))
+        .order('date_echeance', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true });
+    });
     if (error) { console.error('Chargement rappels:', error); if (opts && opts.signalerErreur) throw erreurLecture('rappels', error); return []; }
     const jour = await global.nexusAujourdhuiStation(siteId);
     if (!jour) console.error('Rappels : jour de la station indéterminé (sites.timezone) — aucun retard calculé');
-    return (data || []).map(r => global.NexusConseiller.normaliserRappel(r, jour));
+    const lignes = data || [];
+    const candidats = lignes.filter(r => !(r.fait === true)).map(r => global.NexusConseiller.normaliserRappel(r, jour));
+    if (opts && opts.avecTraitesDuJour) candidats.traites = lignes.filter(r => r.fait === true);
+    return candidats;
   }
 
   // MISE À JOUR 11/08/2026 (3e page du refactoring, NEXUS-App-v1.html) : 5

@@ -30,7 +30,7 @@ function monClient(panne) {
   function constructeur(type, nom, source) {
     const q = { filtres: [], plage: null };
     const b = {};
-    ['order', 'limit', 'neq', 'gte', 'lte', 'is', 'not', 'in'].forEach((m) => { b[m] = () => b; });
+    ['order', 'limit', 'neq', 'gte', 'lte', 'is', 'not', 'in', 'or'].forEach((m) => { b[m] = () => b; });
     b.select = (cols) => { q.cols = (cols && cols !== '*') ? String(cols).split(',').map((x) => x.trim()) : null; return b; }; // le serveur ne rend que les colonnes demandées
     b.eq = (c, v) => { q.filtres.push([c, v]); return b; };
     b.range = (a, z) => { q.plage = [a, z]; return b; };
@@ -60,7 +60,7 @@ async function ouvrir(dossier, panne) {
   g.window = g; g.globalThis = g;
   let stockAppels = 0;
   g.nexusRequireAuth = true; g.nexusClient = client;
-  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js'].filter((f) => fs.existsSync(path.join(dossier, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
+  ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-conseiller-cycle.js', 'nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js'].filter((f) => fs.existsSync(path.join(dossier, f))).forEach((f) => vm.runInContext(lire(f, dossier), g, { filename: f }));
   Object.assign(g, {
     nexusClient: client, SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => '2026-12-14',
     SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
@@ -149,7 +149,7 @@ const par = (journal, nom) => journal.filter((r) => r.nom === nom).length;
   await vu('Cockpit relit le stock par rayon', 'NEXUS-Cockpit-v2.html', "      const [candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsDatesCourtes] = await Promise.all([", "      const candidatsStockRayon = await NexusConseillerDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL, {});\n      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([", async (d) => { const t = await ouvrir(d); return par(t.journal, 'stock_releves_derniers') > 0; });
   await vu('Cockpit abandonne la lecture partagée de `products`', 'NEXUS-Cockpit-v2.html', "{ signalerErreur: true, partage: true }", "{ signalerErreur: true }", async (d) => !/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true, partage: true \}\)/.test(sansComm(lire('NEXUS-Cockpit-v2.html', d))));
   await vu('la lecture partagée n\'est plus mémorisée', 'nexus-conseiller-donnees.js', 'if (!produitsPartages[siteId]) {', 'if (true) {', async (d) => { const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error }); g.window = g; g.globalThis = g; vm.runInContext(lire('nexus-conseiller-donnees.js', d), g); const c = monClient(); await g.NexusConseillerDonnees.chargerProduitsLignes(c.client, SITE, { partage: true }); await g.NexusConseillerDonnees.chargerProduitsLignes(c.client, SITE, { partage: true }); return c.journal.filter((r) => r.nom === 'products').length !== 9; });
-  await vu('la panne des signaux redevient muette', 'NEXUS-Cockpit-v2.html', "{ statut: 'surveille', signalerErreur: true }", "{ statut: 'surveille' }", async (d) => { const t = await ouvrir(d, 'nexus_risk_signals'); return !t.nonLues.includes('risques'); });
+  await vu('la panne des signaux redevient muette', 'NEXUS-Cockpit-v2.html', "chargerSignauxSite(nexusClient, SITE_ACTUEL, { signalerErreur: true })", "chargerSignauxSite(nexusClient, SITE_ACTUEL, {})", async (d) => { const t = await ouvrir(d, 'nexus_risk_signals'); return !t.nonLues.includes('risques'); });
   await vu('la panne du journal redevient muette', 'NEXUS-Cockpit-v2.html', "chargerJournalDecisions(nexusClient, SITE_ACTUEL, { signalerErreur: true })", "chargerJournalDecisions(nexusClient, SITE_ACTUEL)", async (d) => { const t = await ouvrir(d, 'journal_decisions'); return !t.nonLues.includes('journal'); });
   await vu('le journal non lu est oublié par la remise à zéro des sources', 'NEXUS-Cockpit-v2.html', "if (JOURNAL_NON_LU) SOURCES_NON_LUES.add('journal');", "", async (d) => { const t = await ouvrir(d, 'journal_decisions'); return !t.nonLues.includes('journal'); });
   await vu('le défaut de chargerSignauxSite lève (Brief et Pulse changés)', 'nexus-risques-donnees.js', "if (f.signalerErreur) {", "if (true) {", async (d) => { const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error }); g.window = g; g.globalThis = g; vm.runInContext(lire('nexus-risques-donnees.js', d), g); try { await g.NexusRisquesDonnees.chargerSignauxSite(monClient('nexus_risk_signals').client, SITE, {}); return false; } catch (e) { return true; } });
