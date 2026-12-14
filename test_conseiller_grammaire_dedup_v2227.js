@@ -83,7 +83,7 @@ function ok(label) { n++; console.log('OK —', label); }
   ok('normaliserStockRayon — urgence "Aujourd\'hui", nature "Compter" (exemple exact de l\'audit)');
 
   const rappelEnRetard = C.normaliserRappel({ id: 'R1', texte: 'Appeler le fournisseur', date_echeance: '2020-01-01' }, '2026-08-20');
-  assert.strictEqual(rappelEnRetard.urgence, 'Maintenant');
+  assert.strictEqual(rappelEnRetard.urgence, 'En retard depuis le 01/01');   // 2-bis : l'échéance réelle
   assert.strictEqual(rappelEnRetard.nature, 'Traiter');
   const rappelNormal = C.normaliserRappel({ id: 'R2', texte: 'Commander des gobelets', date_echeance: null });
   assert.strictEqual(rappelNormal.urgence, 'Cette semaine');

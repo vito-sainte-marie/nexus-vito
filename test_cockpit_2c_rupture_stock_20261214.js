@@ -64,14 +64,14 @@ const rpcStock = (j) => j.filter((r) => r.nom === 'nexus_stock_lire_etat').lengt
   const A = await ouvrir(__dirname, neuf.concat(bruit));
   const cartes = rup(A.plans); 
   ok(cartes.length === 1, '9 ruptures donnent UNE seule carte agrégée');
-  ok(cartes[0].decision === '9 références comptées à zéro : à recompter.' && cartes[0].references === 9, 'la carte dit « 9 références comptées à zéro : à recompter » (et pas 10 ou 12 : stock positif, zéro théorique et référence inactive écartés)');
+  ok(cartes[0].decision === '9 références comptées à zéro le 25/11 : à recompter.' && cartes[0].references === 9, 'la carte dit « 9 références comptées à zéro le 25/11 : à recompter » (2-bis : avec la date) (et pas 10 ou 12 : stock positif, zéro théorique et référence inactive écartés)');
   ok(classe(A.g, cartes[0]) === 'P3/organiser', 'comptage à 19 jours : Organiser (palier P3), pas dans les urgences');
   ok(/le 25\/11/.test(cartes[0].pourquoi) && cartes[0].stock_date === '2026-11-25', 'la date du comptage est donnée : le 25/11');
   ok(cartes[0].cible === 'NEXUS-Stock-Localise-v1.html' && cartes[0].libelleAction === 'Recompter ces références', 'lien vers NEXUS-Stock-Localise-v1.html');
   ok(/Article 100/.test(cartes[0].preuve) && /Article 108/.test(cartes[0].preuve) && !/Article 3\b/.test(cartes[0].preuve) && !/Article 1 /.test(cartes[0].preuve), 'le détail (preuve dépliable) nomme les 9 références actives comptées à zéro, et elles seulement');
   // 2. Bords : J-7 urgence, J-8 à recompter
   const B7 = await ouvrir(__dirname, [etat(10, 0, 7)]); const B8 = await ouvrir(__dirname, [etat(11, 0, 8)]);
-  ok(rup(B7.plans).length === 1 && classe(B7.g, rup(B7.plans)[0]) === 'P1/agir' && rup(B7.plans)[0].decision === '1 référence comptée à zéro.', 'comptage à J-7 : P1, Agir (urgences) ; une référence est au singulier');
+  ok(rup(B7.plans).length === 1 && classe(B7.g, rup(B7.plans)[0]) === 'P1/agir' && rup(B7.plans)[0].decision === '1 référence comptée à zéro le 07/12.', 'comptage à J-7 : P1, Agir (urgences) ; une référence est au singulier');
   ok(rup(B8.plans).length === 1 && classe(B8.g, rup(B8.plans)[0]) === 'P3/organiser' && /à recompter/.test(rup(B8.plans)[0].decision) && /le 06\/12/.test(rup(B8.plans)[0].pourquoi), 'comptage à J-8 : Organiser, « à recompter », avec sa date');
   const Mx = await ouvrir(__dirname, [etat(20, 0, 2), etat(21, 0, 2), etat(22, 0, 30)]);
   ok(rup(Mx.plans).length === 2 && rup(Mx.plans).filter((p) => classe(Mx.g, p) === 'P1/agir').length === 1 && rup(Mx.plans).filter((p) => classe(Mx.g, p) === 'P3/organiser').length === 1, 'comptages récents et anciens mêlés : une carte agrégée de chaque, au plus deux');
@@ -112,7 +112,7 @@ const rpcStock = (j) => j.filter((r) => r.nom === 'nexus_stock_lire_etat').lengt
   await vu('seuil à 6 jours', 'nexus-conseiller-classement.js', 'RUPTURE_FRAICHEUR_JOURS = 7', 'RUPTURE_FRAICHEUR_JOURS = 6', bords);
   await vu('un comptage sans date devient une urgence', 'nexus-conseiller-classement.js', 'return a !== null && a >= 0 && a <= RUPTURE_FRAICHEUR_JOURS;', 'return a === null || a <= RUPTURE_FRAICHEUR_JOURS;', async (d) => { const x = await ouvrir(d, [etat(23, 0, 1, { stock_reference_le: null, stock_reel_observe_le: null })]); return rup(x.plans).some((p) => classe(x.g, p) === 'P1/agir'); });
   await vu('une carte par référence', 'nexus-conseiller-donnees.js', "return [global.NexusConseiller.normaliserRuptureReelle(recentes, true), global.NexusConseiller.normaliserRuptureReelle(anciennes, false)].filter(Boolean);", "return ruptures.map(c => global.NexusConseiller.normaliserRuptureReelle([c], ruptures.indexOf(c) < 0));", async (d) => (rup((await ouvrir(d, neuf)).plans)).length !== 1);
-  await vu('« à recompter » n\'est plus dit', 'nexus-conseiller.js', "`${titre} : à recompter.`", "`${titre}.`", async (d) => !/à recompter/.test(rup((await ouvrir(d, neuf)).plans)[0].decision));
+  await vu('« à recompter » n\'est plus dit', 'nexus-conseiller.js', "`${titre}${quand ? ' ' + quand : ''} : à recompter.`", "`${titre}.`", async (d) => !/à recompter/.test(rup((await ouvrir(d, neuf)).plans)[0].decision));
   await vu('la date du comptage disparaît', 'nexus-conseiller.js', "const quand = !dates.length ? null :", "const quand = true ? null :", async (d) => !/le 25\/11/.test(rup((await ouvrir(d, neuf)).plans)[0].pourquoi));
   await vu('le lien change', 'nexus-conseiller.js', "cible: 'NEXUS-Stock-Localise-v1.html'", "cible: 'NEXUS-Scanner-Stock-v1.html'", async (d) => rup((await ouvrir(d, neuf)).plans)[0].cible !== 'NEXUS-Stock-Localise-v1.html');
   await vu('les références inactives sont comptées', 'nexus-conseiller-donnees.js', 'global.NexusStock.chargerEtat(siteId)', 'global.NexusStock.chargerEtat(siteId, { actifsSeulement: false })', async (d) => rup((await ouvrir(d, neuf.concat(bruit))).plans)[0].references !== 9);

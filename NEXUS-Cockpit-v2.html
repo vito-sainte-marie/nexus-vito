@@ -444,7 +444,7 @@
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
-<script src="nexus-conseiller.js?v=20261214c2"></script>
+<script src="nexus-conseiller.js?v=20261214b1"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-conseiller-classement.js?v=20261214-1900"></script>
 <script src="nexus-badge-etat.js"></script>
@@ -811,7 +811,7 @@
       RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
       // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
       JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
-      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels, candidatsDatesCourtes), jourDuClassement());
+      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, NexusConseiller.regrouperRappels(candidatsRappels, jourDuClassement()), candidatsDatesCourtes), jourDuClassement());
     }
     let PLANS_ACTION = [];
     let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
