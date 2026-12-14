@@ -57,7 +57,7 @@ cas('Accueil : modules chargés, lecture seule du pilote, rôle caissière exig�
   assert.ok(/<script src="nexus-fil-caisse\.js/.test(HTML));
   assert.ok(/const piloteCaisse = \(enService && roleDuJour === NexusFilCaisse\.ROLE\) \? await chargerPiloteCaisse\(employee\.site_id, employee\.id\) : false;/.test(HTML));
   const f = HTML.slice(HTML.indexOf('async function chargerPiloteCaisse'), HTML.indexOf('// Horaires de la station (station_config.horaires)'));
-  assert.ok(/\.from\('station_config'\)\.select\('parametres_inventaire'\)\.eq\('site', siteId\)/.test(f), 'lecture filtrée par site');
+  assert.ok(/\.from\('station_config'\)\.select\('parametres_inventaire'\)\.eq\('site', siteId\)/.test(f) || /nexusLireConfigStation\(siteId, \['parametres_inventaire'\]\)/.test(f), 'lecture filtrée par site (lecture directe, ou lecture partagée de la page : le site est son premier argument)');
   assert.ok(!/\.(insert|update|upsert|delete|rpc)\(/.test(f), 'aucune écriture');
   assert.ok(/if \(error\)[^\n]*return false;/.test(f), 'erreur = pas pilote');
 });

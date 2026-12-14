@@ -43,7 +43,7 @@
     if (!service) return { service: null };
     const site = employee.site_id;
     const sc = async (colonne) => {
-      const { data, error } = await c.from('station_config').select(colonne).eq('site', site).maybeSingle();
+      const { data, error } = await (root && root.NexusStationConfig ? root.NexusStationConfig.colonne(c, site, colonne) : c.from('station_config').select(colonne).eq('site', site).maybeSingle());
       return error ? { ok: false } : { ok: true, v: data ? data[colonne] : null };
     };
     const [forfaitBrut, rec, pt, dc] = await Promise.all([

@@ -41,7 +41,7 @@ function extraireSync(source, nomFonction) {
 async function testApp() {
   const html = fs.readFileSync(path.join(DIR, 'NEXUS-App-v1.html'), 'utf8');
   const fnSrc = extraire(html, 'chargerReceptionCarburantRole');
-  assert.ok(fnSrc.includes("select('reception_carburant_role')"), 'App: doit lire la bonne colonne');
+  assert.ok(fnSrc.includes("select('reception_carburant_role')") || fnSrc.includes("nexusLireConfigStation(siteId, ['reception_carburant_role'])"), 'App: doit lire la bonne colonne (lecture directe ou lecture partagée de la page, lot 4)');
   assert.ok(fnSrc.includes("|| 'employe'"), 'App: doit retomber sur employe par défaut');
 
   const cas = [
@@ -64,7 +64,9 @@ async function testApp() {
       },
     };
     // eslint-disable-next-line no-new-func
-    const fn = new Function('nexusClient', 'console', `return (${fnSrc.replace(/^async function \w+/, 'async function chargerReceptionCarburantRole')});`)(nexusClient, { error: () => {} });
+    // Lot performance (13/12/2026) : l'accueil lit via nexusLireConfigStation (nexus-auth.js) ; ici, la lecture directe équivalente.
+    const nexusLireConfigStation = (site, cols) => nexusClient.from('station_config').select(cols.join(', ')).eq('site', site).maybeSingle();
+    const fn = new Function('nexusClient', 'nexusLireConfigStation', 'console', `return (${fnSrc.replace(/^async function \w+/, 'async function chargerReceptionCarburantRole')});`)(nexusClient, nexusLireConfigStation, { error: () => {} });
     const resultat = await fn('site-test');
     assert.strictEqual(resultat, c.attendu, `App / ${c.desc} : attendu ${c.attendu}, obtenu ${resultat}`);
   }

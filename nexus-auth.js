@@ -449,7 +449,13 @@ function nexusAfficherMessageGarde(){
 }
 document.addEventListener('DOMContentLoaded', nexusAfficherMessageGarde);
 
-async function nexusPointageArriveeManquant(employee){const page=NexusPage.identifiant();if(!nexusPageExigeServiceOperationnel(page)||employee.consultation_externe)return false;const siteId=employee.site_id;const manager=nexusEstManager(employee);const {data:config}=await nexusClient.from('station_config').select('pointage_actif, manager_pointage_requis').eq('site',siteId).maybeSingle();if(config&&config.pointage_actif===false)return false;if(manager&&(!config||!config.manager_pointage_requis))return false;
+// Lecture de station_config pour les colonnes demandées : la lecture PARTAGÉE de la page si nexus-station-config-lecture.js
+// est chargé (accueil : une requête pour toute la page), sinon la lecture directe d'avant. Même contrat { data, error }.
+function nexusLireConfigStation(siteId, colonnes){
+  if(typeof NexusStationConfig!=='undefined') return NexusStationConfig.colonnes(nexusClient,siteId,colonnes);
+  return nexusClient.from('station_config').select(colonnes.join(', ')).eq('site',siteId).maybeSingle();
+}
+async function nexusPointageArriveeManquant(employee){const page=NexusPage.identifiant();if(!nexusPageExigeServiceOperationnel(page)||employee.consultation_externe)return false;const siteId=employee.site_id;const manager=nexusEstManager(employee);const {data:config}=await (typeof NexusStationConfig!=='undefined'?NexusStationConfig.colonnes(nexusClient,siteId,['pointage_actif','manager_pointage_requis']):nexusClient.from('station_config').select('pointage_actif, manager_pointage_requis').eq('site',siteId).maybeSingle());if(config&&config.pointage_actif===false)return false;if(manager&&(!config||!config.manager_pointage_requis))return false;
   // 19/09/2026 — LE FUSEAU NE VIENT PLUS DE CETTE REQUETE. Il venait de la
   // meme lecture `station_config`, ce qui coutait zero requete mais lisait la
   // colonne DEPRECIEE, dont la ligne peut manquer. L'autorite est

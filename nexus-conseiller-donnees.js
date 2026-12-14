@@ -75,6 +75,30 @@
     }
   }
 
+  // Lecture PARTAGÉE de `products` (décision du gérant du 13/12/2026, lot 4 : performance de l'accueil).
+  // Trois lecteurs de l'accueil lisaient la table ENTIÈRE, chacun avec ses colonnes (23 requêtes en Production, mesure Guardian) :
+  // les lignes pour les candidats Produits (avec `quantite`), la marge de l'accueil (sans `quantite`) et le constat Tempo (sans `marge`
+  // ni `quantite`, sans tri). La première lecture contient les deux autres : UNE lecture avec l'union des colonnes, même tri que les deux
+  // lecteurs triés, mémorisée pour la durée de la page et par station ; chaque lecteur projette SES colonnes (mêmes objets qu'avant).
+  // Un lecteur n'y passe que s'il le demande (`opts.partage`) : Brief, Cockpit et les autres pages gardent leur lecture directe.
+  const COLONNES_PRODUITS_PARTAGEES = 'categorie, article, ca, marge, quantite, periode_debut, periode_fin';
+  const produitsPartages = {};
+  function chargerProduitsPartage(client, siteId) {
+    if (!produitsPartages[siteId]) {
+      produitsPartages[siteId] = fetchAllRowsParallele(() => client.from('products')
+        .select(COLONNES_PRODUITS_PARTAGEES)
+        .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true }))
+        .then(function (r) { if (r.error) delete produitsPartages[siteId]; return r; }, function (e) { delete produitsPartages[siteId]; throw e; });
+    }
+    return produitsPartages[siteId];
+  }
+  function projeter(res, colonnes) {
+    if (!res || res.error || !res.data) return res;
+    return { data: res.data.map(function (l) { const o = {}; colonnes.forEach(function (c) { o[c] = l[c]; }); return o; }), error: null };
+  }
+  const COLS_MARGE = ['categorie', 'article', 'ca', 'marge', 'periode_debut', 'periode_fin'];
+  const COLS_TEMPO = ['categorie', 'article', 'ca', 'periode_debut', 'periode_fin'];
+
   async function chargerProduitsAppel(client, siteId) {
     const { data, error } = await client.from('produits_appel').select('article').eq('site', siteId);
     if (error) { console.error('Chargement produits d’appel:', error); return new Set(); }
@@ -90,9 +114,9 @@
   // Promise.all + filtre.
   // MP-C2 : chargerProduitsLignes renvoie, pour UNE seule lecture réseau, { toutes, sansAppel }.
   // `toutes` = marge de la station (tout le commerce, produits d'appel compris) ; `sansAppel` = recommandations du Conseiller.
-  async function chargerProduitsLignes(client, siteId) {
+  async function chargerProduitsLignes(client, siteId, opts) {
     const [{ data, error }, produitsAppel] = await Promise.all([
-      fetchAllRowsParallele(() => client.from('products')
+      (opts && opts.partage) ? chargerProduitsPartage(client, siteId).then(function (r) { return projeter(r, COLONNES_PRODUITS_PARTAGEES.split(', ')); }) : fetchAllRowsParallele(() => client.from('products')
         .select('categorie, article, ca, marge, quantite, periode_debut, periode_fin')
         .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })),
       chargerProduitsAppel(client, siteId),
@@ -207,12 +231,13 @@
   // NexusTempo.calculerConstatTempo() (Article 11) ; cette fonction ne fait
   // que charger les lignes et calculer le statut opérations. Identique
   // entre App-v1 (chargerConstatTempoHome) et Brief (chargerConstatTempo).
-  async function chargerConstatTempo(client, siteId) {
+  async function chargerConstatTempo(client, siteId, opts) {
     const [{ data, error }, produitsRes] = await Promise.all([
       fetchAllRows(() => client.from('audits_caisse')
         .select('date, quart, vente_piste, vente_boutique, ecart_piste, ecart_boutique, employes_piste, employes_boutique')
         .eq('site', siteId).order('date', { ascending: true })),
-      fetchAllRows(() => client.from('products').select('categorie, article, ca, periode_debut, periode_fin').eq('site', siteId)),
+      (opts && opts.partage) ? chargerProduitsPartage(client, siteId).then(function (r) { return projeter(r, COLS_TEMPO); })
+        : fetchAllRows(() => client.from('products').select('categorie, article, ca, periode_debut, periode_fin').eq('site', siteId)),
     ]);
     if (error || !data) {
       console.error('Chargement audits_caisse (constat Tempo):', error);
@@ -310,7 +335,7 @@
 
   global.NexusConseillerDonnees = {
     fetchAllRows,
-    chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes,
+    chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes, chargerProduitsPartage, projeter, COLS_MARGE, COLS_TEMPO,
     chargerJournalDecisions,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRappels,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,

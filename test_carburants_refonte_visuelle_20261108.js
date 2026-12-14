@@ -96,7 +96,8 @@ t('aucune requête ni écriture ajoutée : un seul callback, mêmes filtres site
   // Valeurs figées (CI sans origin/production) : décomptes du fichier de données à la base de cette PR.
   const nb = re => (D.match(re) || []).length;
   // 49 + 9 lectures en plage du repli Brief (B0-perf-4b) : aucune écriture ajoutée (insert/update/upsert inchangés).
-  assert.strictEqual(nb(/\.from\(/g), 58);
+  // + 1 : la lecture large des litrages de l'accueil (lot performance du 13/12/2026), lecture seule ; les requêtes d'origine restent en repli.
+  assert.strictEqual(nb(/\.from\(/g), 59);
   assert.strictEqual(nb(/\.insert\(/g), 6);
   assert.strictEqual(nb(/\.update\(/g), 3);
   assert.strictEqual(nb(/\.upsert\(/g), 4);

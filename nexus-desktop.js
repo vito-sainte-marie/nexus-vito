@@ -880,7 +880,8 @@ async function nexusOuvrirRecherche() {
       const brief = await NexusForfait.chargerBriefNexusInclus(siteId);
       let pointageActif = true; let pointageRequisManager = false;
       try {
-        const { data } = await nexusClient.from('station_config').select('pointage_actif, manager_pointage_requis').eq('site', siteId).maybeSingle();
+        const cols = ['pointage_actif', 'manager_pointage_requis'];   // lecture partagée de la page si elle est chargée (accueil), sinon lecture directe d'avant
+        const { data } = await (window.NexusStationConfig ? window.NexusStationConfig.colonnes(nexusClient, siteId, cols) : nexusClient.from('station_config').select(cols.join(', ')).eq('site', siteId).maybeSingle());
         pointageActif = !(data && data.pointage_actif === false);
         pointageRequisManager = !!(data && data.manager_pointage_requis === true);
       } catch (e) { /* lecture impossible : pointage proposé, comme l'accueil */ }
