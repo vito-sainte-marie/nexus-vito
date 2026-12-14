@@ -659,6 +659,10 @@
      Les fantômes et les vrais axes partagent la même hauteur minimale : l'arrivée du texte ne déplace rien, quelle que soit sa longueur. */
   body:not(.nexus-desktop) #entreprisePriorites{min-height:calc(3 * 48px + 2 * 2px);}
   body:not(.nexus-desktop) .priorites-ligne.nsk{min-height:48px;}
+  /* Remesure de la PR 567 (Guardian 7700121228) : le moteur peut montrer jusqu'à cinq lignes (MAX_LIGNES) et la mise à jour de la Marge peut en ajouter une. Tant que cette mise à jour n'est pas arrivée,
+     la liste réserve le plafond (cinq lignes) ; à son arrivée, la classe tombe et le bloc se resserre une seule fois si le nombre réel est plus petit. */
+  #entreprisePriorites.priorites-reservees{min-height:calc(5 * 44px + 4 * 2px);}
+  body:not(.nexus-desktop) #entreprisePriorites.priorites-reservees{min-height:calc(5 * 48px + 4 * 2px);}
   body:not(.nexus-desktop) .entreprise-axes .entreprise-axe{min-height:92px;}
   .entreprise-axe .axe-icone-fantome{display:block; width:20px; height:20px;}
   body:has(.am-marqueur) .ap-poste.am-poste.am-parcours-attendu{min-height:104px;}   /* hauteur finale quand le parcours du quart s'ajoute (voir body:has(.am-parcours) .am-poste) */
@@ -1135,7 +1139,7 @@
            renderFicheAxe) — jamais une navigation immédiate. -->
       <div class="entreprise-fiche" id="entrepriseFiche" style="display:none;"></div>
       <div class="priorites-titre">Mes priorités</div>
-      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li></ul>
+      <ul class="priorites-liste priorites-reservees" id="entreprisePriorites" aria-live="polite"><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li></ul>
       <div class="reprise-bloc nsk-sec" id="entrepriseReprise" data-state="wait" aria-busy="true" aria-label="Opérations en cours à la station" hidden>
         <div class="priorites-titre" id="entrepriseRepriseTitre">Opérations en cours à la station</div>
         <ul class="priorites-liste" id="entrepriseRepriseListe"></ul>
@@ -2091,6 +2095,7 @@
       nbDecisions: nbDecisionsAExaminer, plafondDecisions: 3,
     });
     renderPriorites(priorites);
+    document.getElementById('entreprisePriorites').classList.toggle('priorites-reservees', !!signauxEnAttente);   // cinq lignes réservées jusqu'à la mise à jour de la Marge
   }
 
   // Carte Tempo — lot G8 (11/11/2026) : la carte affiche un CONSTAT
