@@ -1218,13 +1218,17 @@ function nexusInitVueBureau() {
       if (estGestion) nexusAppliquerVerrousForfait(sidebar);
     });
   } else {
-    nexusRoleGestion().then((gestion) => { if (gestion) nexusInstallerBarreMobile(); });
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'nexus-vue-bureau-flottant';
-    bouton.innerHTML = '🖥️ Vue bureau';
-    bouton.addEventListener('click', nexusBasculerVueBureau);
-    document.body.appendChild(bouton);
+    // Recette du 14/12/2026 (décalage de mise en page 0,0091 sur Pulse) : le bouton flottant est posé APRÈS la barre mobile. Posé avant, il montait de
+    // « bottom:18px » à « bottom:calc(64px + …) » quand la barre arrivait : un déplacement compté comme décalage. Il naît donc à sa place finale.
+    const poserBoutonVueBureau = () => {
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.className = 'nexus-vue-bureau-flottant';
+      bouton.innerHTML = '🖥️ Vue bureau';
+      bouton.addEventListener('click', nexusBasculerVueBureau);
+      document.body.appendChild(bouton);
+    };
+    nexusRoleGestion().then((gestion) => (gestion ? nexusInstallerBarreMobile() : null)).catch(() => {}).then(poserBoutonVueBureau);
   }
 }
 

@@ -64,7 +64,7 @@ function client(reponse) { const appels = []; const q = { select(c) { appels.pus
   ok(['NEXUS-Inventaire-v1.html', 'NEXUS-FDJ-v1.html', 'NEXUS-Carburant-Reception-v1.html', 'NEXUS-Missions-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'NEXUS-Pointage-v1.html', 'NEXUS-Mon-Planning-v1.html', 'NEXUS-Progression-v1.html'].every(p => !B.nexusBarreMobileVisible(p, NN)), 'barre absente des pages de saisie et des pages employé');
   ok(!B.nexusBarreMobileVisible('NEXUS-Cockpit-v2.html', null), 'registre absent : pas de barre');
   const dsk = lire('nexus-desktop.js');
-  ok(/nexusRoleGestion\(\)\.then\(\(gestion\) => \{ if \(gestion\) nexusInstallerBarreMobile\(\); \}\)/.test(dsk), 'barre : gestion seulement, vue mobile seulement');
+  ok(/nexusRoleGestion\(\)\.then\(\(gestion\) => \(gestion \? nexusInstallerBarreMobile\(\) : null\)\)/.test(dsk), 'barre : gestion seulement, vue mobile seulement');
   ok(/aria-current/.test(dsk) && /safe-area-inset-bottom/.test(dsk) && /min-height:56px/.test(dsk), 'barre : page courante, zone de sécurité, cibles de 56 px');
   // Charte : aucun emoji fonctionnel (relevé de Guardian sur #540)
   const EMOJI = /[\u{1F300}-\u{1FAFF}\u2B50\u23F1\u2600-\u27BF]/u;

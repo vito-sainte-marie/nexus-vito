@@ -650,6 +650,13 @@
      détail plutôt que de le reconstruire ici. */
   .entreprise-card{margin:0 20px; padding:22px; border-radius:18px; background:radial-gradient(120% 140% at 50% -10%, rgba(var(--gold-rgb),0.12), rgba(var(--cyan-rgb),0.05) 55%, transparent 80%), var(--panel); border:1px solid rgba(var(--gold-rgb),0.2); box-shadow:0 12px 30px rgba(var(--shadow-rgb),0.28);}
   .entreprise-synthese{font-size:14px; line-height:1.65; color:var(--text);}
+  /* Lot 6, hauteurs réservées (recette du 14/12, règle 7 : décalage 0) : le squelette a la hauteur du contenu final. */
+  #pulseSignature, #pulseDate{min-height:1.5em;}   /* ligne du bandeau (15px, interligne 1,5) posée avant que le texte n'arrive */
+  #entrepriseSynthese{min-height:calc(14px * 1.65 * 3);}   /* trois lignes sur mobile ; deux sur bureau */
+  body.nexus-desktop #entrepriseSynthese{min-height:calc(14px * 1.65 * 2);}
+  #entreprisePriorites{min-height:calc(3 * 44px + 2 * 2px);}   /* trois lignes de priorité (44 px) et leurs deux interstices */
+  .entreprise-axe .axe-icone-fantome{display:block; width:20px; height:20px;}
+  body:has(.am-marqueur) .ap-poste.am-poste.am-parcours-attendu{min-height:104px;}   /* hauteur finale quand le parcours du quart s'ajoute (voir body:has(.am-parcours) .am-poste) */
   /* Grille fixe 3 colonnes × 2 lignes (11/08/2026, demande de Frédéric —
      passage à 6 axes) : toujours 2 lignes de 3, jamais un flex-wrap qui
      pourrait retomber sur une seule ligne illisible sur un petit écran ou
@@ -1115,14 +1122,14 @@
          de l'Indice Boussole de Brief. -->
     <div class="section-tag" style="padding-top:10px;">Votre entreprise aujourd'hui</div>
     <div class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait" aria-busy="true" aria-label="Votre entreprise aujourd'hui">
-      <div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">Analyse en cours…</div>
-      <div class="entreprise-axes" id="entrepriseAxes"><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span></div>
+      <div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">Analyse en cours de l'état de chaque domaine de la station : anomalies confirmées, points à regarder et domaines mesurés, avant la synthèse du jour.</div>
+      <div class="entreprise-axes" id="entrepriseAxes"><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Carburants</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span></div>
       <!-- Mini-fiche (11/08/2026, demande de Frédéric) : panneau inline qui
            s'ouvre sous les 6 axes au clic sur l'un d'eux (voir
            renderFicheAxe) — jamais une navigation immédiate. -->
       <div class="entreprise-fiche" id="entrepriseFiche" style="display:none;"></div>
       <div class="priorites-titre">Mes priorités</div>
-      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li></ul>
+      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li><li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Analyse en cours…</span></li></ul>
       <div class="reprise-bloc nsk-sec" id="entrepriseReprise" data-state="wait" aria-busy="true" aria-label="Opérations en cours à la station" hidden>
         <div class="priorites-titre" id="entrepriseRepriseTitre">Opérations en cours à la station</div>
         <ul class="priorites-liste" id="entrepriseRepriseListe"></ul>
@@ -1789,7 +1796,7 @@
 <script defer src="nexus-lecture-partagee.js?v=20261214p5"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script defer src="nexus-icones.js?v=20261213p2"></script>
-<script defer src="nexus-desktop.js?v=20261213s1"></script>
+<script defer src="nexus-desktop.js?v=20261214h4"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
@@ -1994,7 +2001,7 @@
       renderFicheAxe();
       return;
     }
-    axesEl.innerHTML = axes.map((a, i) => a.classe === 'attente' ? '<span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Lecture en cours</span></span>' : `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
+    axesEl.innerHTML = axes.map((a, i) => a.classe === 'attente' ? '<span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">Lecture en cours</span><span class="axe-etat">Lecture en cours</span><span class="entreprise-axe-chevron">›</span></span>' : `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
     axesEl.querySelectorAll('button.entreprise-axe').forEach(btn => {
       btn.addEventListener('click', () => toggleFicheAxe(Number(btn.dataset.idx)));
     });
@@ -3861,7 +3868,7 @@
       const entete = '<span class="am-marqueur" hidden></span>' + dateStationHtml();   // la photo est dans le bandeau de Pulse (#pulseBandeau), plus ici (décision du gérant du 13/12)
       if (serviceCourant) {
         const lib = serviceCourant.role ? (LIBELLE_ROLE_JOUR[serviceCourant.role] || serviceCourant.role) : null;
-        hote.innerHTML = entete + '<div class="ap-poste am-poste chemins-rappel"><div class="ap-poste-texte">'
+        hote.innerHTML = entete + '<div class="ap-poste am-poste chemins-rappel' + ((serviceCourant.role === 'pompiste' || serviceCourant.role === 'caissiere') && !employee.consultation_externe ? ' am-parcours-attendu' : '') + '"><div class="ap-poste-texte">'
           + '<div class="ap-poste-nom"><span class="chemins-point" aria-hidden="true"></span>Service en cours'
           + (lib ? ' — ' + (typeof iconeRole === 'function' ? iconeRole(serviceCourant.role, 20) : '') + lib : '')
           + (serviceCourant.quart ? ' · ' + serviceCourant.quart : '') + '</div>'
