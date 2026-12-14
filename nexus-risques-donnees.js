@@ -61,7 +61,12 @@
     if (f.domaine) requete = requete.eq('domaine', f.domaine);
     if (f.niveau) requete = requete.eq('niveau', f.niveau);
     const { data, error } = await requete;
-    if (error) { console.error('Chargement signaux de risque du site:', error); return []; }
+    // Lot 2b : avec `signalerErreur` (Cockpit seulement), une panne est levée au lieu d'être rendue comme « aucun signal ». Par défaut (Brief, Pulse, Rapport), comme avant.
+    if (error) {
+      console.error('Chargement signaux de risque du site:', error);
+      if (f.signalerErreur) { const e = new Error('Lecture impossible : nexus_risk_signals' + (error.message ? ' (' + error.message + ')' : '')); e.source = 'nexus_risk_signals'; e.cause = error; throw e; }
+      return [];
+    }
     const R = global.NexusRisques;
     // Décision du gérant (27/11/2026) : les signaux nominaux de ponctualité
     // déjà enregistrés ne sont pas remontés au premier niveau.

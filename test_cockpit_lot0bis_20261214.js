@@ -16,7 +16,7 @@ const sansCommentaires = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*
 const construire = sansCommentaires(corps(CK, 'async function construirePlansAction'));
 ok(construire.length > 1500, 'construirePlansAction trouvée');
 ok(!/qualifierEtEnregistrerRisquesPilote|enregistrerObservation|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(construire), 'changement 1 : construirePlansAction n\'écrit rien (ni requalification, ni enregistrement des signaux)');
-ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ statut: 'surveille' \}\)\.catch\(\(\) => null\)/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : null)');
+ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ statut: 'surveille', signalerErreur: true \}\)/.test(construire) && /catch \(e\) \{ console\.error\('Lecture des signaux de risque :', e\); \}/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : source nommée, lot 2b)');
 ok(!/qualifierEtEnregistrerRisquesPilote/.test(sansCommentaires(CK)), 'changement 1 : plus aucun appel à qualifierEtEnregistrerRisquesPilote dans la page');
 // Toute écriture atteignable sans clic : on recense les fonctions qui écrivent, puis chacun de leurs appels.
 // Lot 1b : la seule lecture par RPC est l'état de l'import Decenium (import_cadence_etat, lecture seule : migration 20261129160000). Toute autre RPC reste comptée comme une écriture.
@@ -36,7 +36,7 @@ ok(!/\.(insert|update|upsert|delete)\(|\.rpc\(/.test(sansCommentaires(STOCK)), '
 const risquesQualifies = sansCommentaires(corps(CK, 'function ligneSignal'));
 ok(/derniere_detection_le/.test(risquesQualifies) && /dernière détection le/.test(risquesQualifies) && /suivi depuis le/.test(risquesQualifies), 'changement 1 : la date de dernière détection est affichée à côté du suivi');
 const groupes = sansCommentaires(corps(CK, 'function renderGroupes'));
-ok(/agir: \['caisse', 'risques'\]/.test(sansCommentaires(CK)) && /SOURCES_NON_LUES\.has\(k\)/.test(groupes) && /risques: 'Signaux de risque non lus'/.test(CK), 'changement 5 (lot 1b) : un échec de lecture des signaux est nommé dans le groupe Agir (tuile et liste), jamais une liste vide muette');
+ok(/agir: \['caisse', 'risques', 'journal'\]/.test(sansCommentaires(CK)) && /SOURCES_NON_LUES\.has\(k\)/.test(groupes) && /risques: 'Signaux de risque non lus'/.test(CK), 'changement 5 (lot 1b) : un échec de lecture des signaux est nommé dans le groupe Agir (tuile et liste), jamais une liste vide muette');
 
 // ---- Changement 2 : plus d'écriture dans produits_appel ------------------------------------------
 ok(!/produits_appel/.test(sc) && !/plan-appel|marquerProduitAppel|exclureAvecCommentaire/.test(sc), 'changement 2 : aucun accès à produits_appel, plus de bouton ni de fonction d\'exclusion');
@@ -59,23 +59,23 @@ ok(actionNotee(codeActionNotee, fin([]))({ candidate_id: 'B' }) === false, 'chan
 ok(/PLANS_ACTION\.filter\(p => !p\.validable \|\| !actionNotee\(p\)\)/.test(CK), 'changement 4 : le filtre de renderPlansAction passe par la période');
 
 // ---- Changement 5 : sources nommées --------------------------------------------------------------
-ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' \}/.test(CK), 'changement 5 : les cinq sources ont un nom');
+ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu' \}/.test(CK), 'changement 5 : les six sources ont un nom (lot 2b : le journal)');
 ok(/SOURCES_NON_LUES\.add\('ventes'\)/.test(construire) && /sansVentes\(\)/.test(construire), 'changement 5 : `products` vide ou sans période est nommé « Ventes non lues », plus un `return []` muet');
 // Accord de Guardian 7704002953, point 3 : des ventes absentes ne coupent plus la lecture des autres sources.
 ok(!/return \[\];/.test(construire), 'ventes absentes : plus aucun retour anticipé dans construirePlansAction');
-ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && construire.indexOf("lire('caisse'") < construire.indexOf('chargerSignauxSite'), 'ventes absentes : la caisse, le stock, les rappels et les signaux sont lus après le constat');
+ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && construire.indexOf("lire('caisse'") < construire.indexOf('chargerSignauxSite'), 'ventes absentes : la caisse, les rappels et les signaux sont lus après le constat');
 { // Rejeu : sans ventes, les autres sources arrivent quand même et « Ventes non lues » est nommé.
   const appels = [];
-  const g = vm.createContext({ console: { error() {}, log() {} }, SOURCES_NON_LUES: new Set(), NexusConseillerDonnees: {
+  const g = vm.createContext({ console: { error() {}, log() {} }, JOURNAL_NON_LU: false, SOURCES_NON_LUES: new Set(), NexusConseillerDonnees: {
       chargerProduitsBrut: async () => [], chargerCandidatsCaisse: async () => { appels.push('caisse'); return { raw: [], normalises: [{ candidate_id: 'C1', rang: 1 }] }; },
-      chargerCandidatsStock: async () => { appels.push('stock'); return []; }, chargerCandidatsRappels: async () => { appels.push('rappels'); return []; } },
+      chargerCandidatsRappels: async () => { appels.push('rappels'); return []; } },
     NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { normaliserProduit: (x) => x }, NexusClassement: { ordonnerPlans: (l) => l },
     nexusFuseauSite: async () => null, nexusAujourdhuiStation: async () => '2026-12-14', nexusClient: {}, SITE_ACTUEL: 'site-fictif', RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
     PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
   vm.runInContext(corps(CK, 'async function construirePlansAction') + '\nthis.__r = construirePlansAction();', g);
-  g.__r.then((plans) => { ok(appels.join(',') === 'caisse,stock,rappels,signaux' && g.SOURCES_NON_LUES.has('ventes') && plans.length === 1 && plans[0].candidate_id === 'C1', 'ventes absentes : « Ventes non lues » est nommé ET la caisse, le stock, les rappels et les signaux sont lus et rendus'); console.log(n + ' épreuves (fin asynchrone)'); });
+  g.__r.then((plans) => { ok(appels.join(',') === 'caisse,rappels,signaux' && g.SOURCES_NON_LUES.has('ventes') && plans.length === 1 && plans[0].candidate_id === 'C1', 'ventes absentes : « Ventes non lues » est nommé ET la caisse, le stock, les rappels et les signaux sont lus et rendus'); console.log(n + ' épreuves (fin asynchrone)'); });
 }
-ok(/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true \}\)/.test(construire) && ['Caisse', 'Stock', 'Rappels'].every((x) => new RegExp('chargerCandidats' + x + '\\(nexusClient, SITE_ACTUEL, \\{ signalerErreur: true \\}\\)').test(construire)), 'accord de Guardian : Cockpit passe l\'option `signalerErreur` aux quatre chargeurs, une source en échec est nommée');
+ok(/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true, partage: true \}\)/.test(construire) && ['Caisse', 'Rappels'].every((x) => new RegExp('chargerCandidats' + x + '\\(nexusClient, SITE_ACTUEL, \\{ signalerErreur: true \\}\\)').test(construire)), 'accord de Guardian : Cockpit passe l\'option `signalerErreur` aux chargeurs (lot 2b : plus de stock par rayon), une source en échec est nommée');
 { // Libellés qui changent sur les cartes Produits (point 1) : le montant en euros d'un gain non démontré disparaît ; la caisse garde le sien.
   const g = vm.createContext({}); vm.runInContext(corps(CK, 'function preuveAffichee'), g); const f = g.preuveAffichee;
   ok(f({ moteur: 'produits', preuve: 'Vous sécurisez environ 1 234 € de chiffre d\'affaires déjà généré par cette référence.' }) === 'Chiffre d\'affaires déjà généré par cette référence sur la période.', 'point 1 : « Vous sécurisez environ X € … » devient « Chiffre d\'affaires déjà généré par cette référence sur la période. »');
@@ -84,7 +84,7 @@ ok(/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true \}\)/
   ok(f({ moteur: 'caisse', preuve: 'Écart de 42 € constaté sur le quart.' }) === 'Écart de 42 € constaté sur le quart.', 'point 1 : un écart de caisse mesuré garde son montant'); }
 ok(!/\$\{p\.preuve\}/.test(CK) && /\$\{preuveAffichee\(p\)\}/.test(CK), 'point 1 : la page n\'affiche la preuve des cartes qu\'à travers preuveAffichee');
 ok(/nexus-conseiller-donnees\.js\?v=[^"]+/.test(CK) && /nexus-conseiller-donnees\.js\?v=[^"]+/.test(lire('NEXUS-Brief-v1.html')) && /nexus-conseiller-donnees\.js\?v=[^"]+/.test(lire('NEXUS-App-v1.html')), 'nexus-conseiller-donnees.js reste versionné sur Cockpit, Brief et Pulse (la valeur est relevée, réécrite par le build)');
-ok(/lire\('caisse'/.test(construire) && /lire\('stock'/.test(construire) && /lire\('rappels'/.test(construire), 'changement 5 : une défaillance de la caisse, du stock ou des rappels est nommée');
+ok(/lire\('caisse'/.test(construire) && /lire\('rappels'/.test(construire) && !/chargerCandidatsStock/.test(construire), 'changement 5 : une défaillance de la caisse ou des rappels est nommée (lot 2b : le stock par rayon n\'est plus lu ; sa source reviendra avec la rupture réelle, lot 2c)');
 ok(!/Rien ne nécessite votre attention/.test(sc), 'changement 5 : plus aucun « Rien ne nécessite votre attention » à l\'écran');
 const mini = sansCommentaires(corps(CK, 'function renderBriefMini'));
 ok(/total === 0 && SOURCES_NON_LUES\.size/.test(mini) && /texteSourcesNonLues\(\)/.test(mini), 'changement 5 : la ligne d\'état nomme les sources non lues');
@@ -120,7 +120,7 @@ ok(/nexus-cockpit-stock-v3\.js/.test(lire('nexus-auth.js')), 'le script de stock
 
 // ---- Mutants -------------------------------------------------------------------------------------
 const MUT = [
-  ['requalification remise à l\'ouverture', (s) => s.replace("NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' }).catch(() => null)", "NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {}).catch(() => null)"), (s) => !/qualifierEtEnregistrerRisquesPilote/.test(s)],
+  ['requalification remise à l\'ouverture', (s) => s.replace("NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true })", "NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {}).catch(() => null)"), (s) => !/qualifierEtEnregistrerRisquesPilote/.test(s)],
   ['bouton produit d\'appel remis', (s) => s.replace("    function renderRisques() {", "    function renderRisques() { /* plan-appel */"), (s) => !/plan-appel/.test(s)],
   ['Gain sécurisé remis', (s) => s.replace("afficherToastOr('Décision notée')", "afficherToastOr('✓ Gain sécurisé — 0 €')"), (s) => !/Gain sécurisé/.test(s)],
   ['filtre sans période', (s) => s.replace('!actionNotee(p)', '!VALIDEES_SITE.has(p.candidate_id)'), (s) => /!actionNotee\(p\)/.test(s)],

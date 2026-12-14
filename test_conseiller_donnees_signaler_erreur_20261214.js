@@ -37,7 +37,7 @@ async function essayer(D, nom, opts) {
   }
   const chargeGlobal = await D.chargerCandidatsRappels(enCharge(), 'site-fictif', { signalerErreur: true });
   ok(Array.isArray(chargeGlobal) && chargeGlobal.length === 0, 'une lecture réussie mais vide ne lève rien, même avec l\'option : « vide » reste distinct de « en erreur »');
-  ok(/chargerProduitsBrut\(client, siteId, opts\)/.test(SRC) && /opts && opts\.signalerErreur \? \{ signalerErreur: true \} : undefined/.test(SRC), 'chargerProduitsBrut ne transmet que l\'option, jamais `partage`');
+  ok(/chargerProduitsBrut\(client, siteId, opts\)/.test(SRC) && /if \(opts && opts\.signalerErreur\) o\.signalerErreur = true;/.test(SRC) && /if \(opts && opts\.partage\) o\.partage = true;/.test(SRC), 'chargerProduitsBrut ne transmet `partage` que si l\'appelant le demande (lot 2b : Cockpit seulement ; Brief et Pulse inchangés)');
   ok(!/signalerErreur/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-Brief-v1.html'), 'utf8')) && !/signalerErreur/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-App-v1.html'), 'utf8')), 'Brief et Pulse n\'utilisent pas l\'option : leur comportement est inchangé');
   // Mutants.
   const M = [

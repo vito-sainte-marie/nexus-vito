@@ -128,16 +128,21 @@
     return { toutes: data, sansAppel: data.filter(r => !produitsAppel.has(r.article)) };
   }
   async function chargerProduitsBrut(client, siteId, opts) {
-    return (await chargerProduitsLignes(client, siteId, opts && opts.signalerErreur ? { signalerErreur: true } : undefined)).sansAppel;
+    // Lot 2b : `partage` (lecture complète mémorisée, mêmes colonnes et même tri que la lecture directe) est transmis tel quel ; sans lui, rien ne change pour Brief et les autres.
+    const o = {};
+    if (opts && opts.signalerErreur) o.signalerErreur = true;
+    if (opts && opts.partage) o.partage = true;
+    return (await chargerProduitsLignes(client, siteId, Object.keys(o).length ? o : undefined)).sansAppel;
   }
 
   // Journal des décisions — retourne { journal, validees } plutôt que de
   // modifier un état de page par effet de bord (voir note en tête de
   // fichier).
-  async function chargerJournalDecisions(client, siteId) {
+  async function chargerJournalDecisions(client, siteId, opts) {
     const { data, error } = await fetchAllRows(() => client
       .from('journal_decisions').select('*').eq('site', siteId).order('created_at', { ascending: false }));
-    if (error) { console.error('Chargement journal_decisions:', error); return { journal: [], validees: new Set() }; }
+    // Lot 2b : avec `signalerErreur` (Cockpit seulement), une panne est levée au lieu d'être rendue comme « aucune décision notée ». Par défaut, comme avant.
+    if (error) { console.error('Chargement journal_decisions:', error); if (opts && opts.signalerErreur) throw erreurLecture('journal_decisions', error); return { journal: [], validees: new Set() }; }
     const journal = data || [];
     return { journal, validees: new Set(journal.map(d => d.candidate_id)) };
   }
