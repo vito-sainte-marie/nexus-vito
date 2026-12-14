@@ -1267,7 +1267,59 @@
   // MESURÉE par jaugeage (vérité terrain), jamais le BL documentaire
   // (Article 5 — le CMP doit refléter ce qui est réellement entré en
   // cuve, pas ce qui était annoncé).
+  // Lecture PARTAGÉE des livraisons coûtées (décision du gérant du 14/12/2026, lot 5) : le Brief de l'accueil lit les trois carburants
+  // l'un après l'autre (trois fois lignes, visites, mesures). `preparerLivraisonsCoutees` fait UNE lecture de chaque table pour tous les
+  // carburants actifs ; `chargerLivraisonsCouteesCarburant` en tire ce qu'il aurait lu seul. Égalité garantie seulement si chaque
+  // carburant a au plus `limite` lignes (la requête d'origine n'a pas de tri : au-delà, elle rend 60 lignes quelconques) et si la
+  // lecture n'est pas tronquée ; sinon, erreur ou trop de visites pour une seule adresse : la requête d'origine part, inchangée.
+  // Seul l'appelant qui prépare (page dont le client a installé les lectures partagées) en profite ; les autres pages ne préparent rien.
+  const livraisonsPartagees = {};
+  const MAX_VISITES_PARTAGEES = 100;
+  const DUREE_LIVRAISONS_MS = 30000;
+  function preparerLivraisonsCoutees(client, siteId, cles, limite) {
+    const lim = limite || 60;
+    const total = cles.length * lim + 1;
+    const promesse = (async function () {
+      const rL = await client.from('carburant_reception_visite_lignes')
+        .select('visite_id, quantite_mesuree_l, cout_achat_par_litre, carburant')
+        .eq('site', siteId).in('carburant', cles).not('cout_achat_par_litre', 'is', null).limit(total);
+      if (!rL || rL.error || !Array.isArray(rL.data) || rL.data.length >= total) return null;
+      const parCarb = {};
+      rL.data.forEach(function (l) { parCarb[l.carburant] = (parCarb[l.carburant] || 0) + 1; });
+      if (Object.keys(parCarb).some(function (c) { return parCarb[c] > lim; })) return null;
+      const ids = Array.from(new Set(rL.data.map(function (l) { return l.visite_id; })));
+      if (ids.length > MAX_VISITES_PARTAGEES) return null;
+      if (!ids.length) return { lignes: rL.data, visites: [], mesures: [] };
+      const [rV, rM] = await Promise.all([
+        client.from('carburant_reception_visites').select('id, date_visite').in('id', ids),
+        client.from('carburant_reception_mesures').select('visite_id, jaugeage_avant_l, carburant').in('carburant', cles).in('visite_id', ids),
+      ]);
+      if (!rV || rV.error || !rM || rM.error) return null;
+      return { lignes: rL.data, visites: rV.data || [], mesures: rM.data || [] };
+    })().catch(function () { return null; });
+    livraisonsPartagees[siteId] = { cles: cles.slice(), limite: lim, t: Date.now(), promesse: promesse };
+    return promesse;
+  }
+
   async function chargerLivraisonsCouteesCarburant(client, siteId, carburant, limite = 60) {
+    const prep = livraisonsPartagees[siteId];
+    if (prep && prep.limite === limite && prep.cles.indexOf(carburant) >= 0 && Date.now() - prep.t < DUREE_LIVRAISONS_MS) {
+      const lu = await prep.promesse;
+      if (lu) {
+        const lignes = lu.lignes.filter(function (l) { return l.carburant === carburant; });
+        const dateParVisite = {};
+        lu.visites.forEach(function (v) { dateParVisite[v.id] = v.date_visite; });
+        const stockAvantParVisite = {};
+        lu.mesures.filter(function (m) { return m.carburant === carburant; }).forEach(function (m) {
+          if (m.jaugeage_avant_l == null) return;
+          stockAvantParVisite[m.visite_id] = (stockAvantParVisite[m.visite_id] || 0) + Number(m.jaugeage_avant_l);
+        });
+        return lignes
+          .map(function (l) { return { date: dateParVisite[l.visite_id] || null, stockAvantL: stockAvantParVisite[l.visite_id] != null ? stockAvantParVisite[l.visite_id] : null, quantiteLivreeL: l.quantite_mesuree_l, coutAchatParLitre: l.cout_achat_par_litre }; })
+          .filter(function (l) { return l.date; })
+          .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+      }
+    }
     const { data: lignes, error: eLignes } = await client.from('carburant_reception_visite_lignes')
       .select('visite_id, quantite_mesuree_l, cout_achat_par_litre')
       .eq('site', siteId).eq('carburant', carburant)
@@ -1682,7 +1734,7 @@
     enregistrerReleveDepuisReceptionLivraison,
     chargerDerniersControles, chargerVersionsControleCarburant,
     chargerHistoriqueControlesCarburant,
-    chargerLivraisonsCouteesCarburant, chargerPrixCarburantsCourant, enregistrerCoutAchatLigne,
+    chargerLivraisonsCouteesCarburant, preparerLivraisonsCoutees, chargerPrixCarburantsCourant, enregistrerCoutAchatLigne,
     chargerHistoriqueTarifsAchat, chargerHistoriqueTarifsAchatTousCarburants,
     enregistrerTarifAchat, enregistrerOverridePrixLigne,
   };
