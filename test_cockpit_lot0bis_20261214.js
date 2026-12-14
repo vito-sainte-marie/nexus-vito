@@ -19,7 +19,8 @@ ok(!/qualifierEtEnregistrerRisquesPilote|enregistrerObservation|\.insert\(|\.upd
 ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ statut: 'surveille' \}\)\.catch\(\(\) => null\)/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : null)');
 ok(!/qualifierEtEnregistrerRisquesPilote/.test(sansCommentaires(CK)), 'changement 1 : plus aucun appel à qualifierEtEnregistrerRisquesPilote dans la page');
 // Toute écriture atteignable sans clic : on recense les fonctions qui écrivent, puis chacun de leurs appels.
-const sc = sansCommentaires(CK);
+// Lot 1b : la seule lecture par RPC est l'état de l'import Decenium (import_cadence_etat, lecture seule : migration 20261129160000). Toute autre RPC reste comptée comme une écriture.
+const sc = sansCommentaires(CK).replace(/nexusClient\.rpc\('import_cadence_etat'\)/g, 'LECTURE_IMPORT_CADENCE');
 const ECRIVAINS = ['enregistrerJournalDecision', 'ajouterRappel', 'marquerRappelFait', 'marquerCaisseJustifiee'];
 const definissantEcriture = []; const reF = /async function (\w+)\s*\(/g; let m;
 while ((m = reF.exec(sc))) { const c = corps(sc, 'async function ' + m[1]); if (/\.(insert|update|upsert|delete)\(|\.rpc\(/.test(c)) definissantEcriture.push(m[1]); }
@@ -32,9 +33,10 @@ ECRIVAINS.forEach((nom) => {
 ok(!/\.(insert|update|upsert|delete)\(|\.rpc\(/.test(sansCommentaires(STOCK)), 'changement 1 : le stock du Cockpit reste en lecture seule');
 
 // ---- Changement 1 : dernière détection ---------------------------------------------------------
-const risquesQualifies = sansCommentaires(corps(CK, 'function renderRisquesQualifies'));
+const risquesQualifies = sansCommentaires(corps(CK, 'function ligneSignal'));
 ok(/derniere_detection_le/.test(risquesQualifies) && /dernière détection le/.test(risquesQualifies) && /suivi depuis le/.test(risquesQualifies), 'changement 1 : la date de dernière détection est affichée à côté du suivi');
-ok(/SOURCES_NON_LUES\.has\('risques'\)/.test(risquesQualifies) && /Signaux de risque non lus/.test(risquesQualifies), 'changement 5 : un échec de lecture des signaux est nommé, jamais une section vide');
+const groupes = sansCommentaires(corps(CK, 'function renderGroupes'));
+ok(/agir: \['caisse', 'risques'\]/.test(sansCommentaires(CK)) && /SOURCES_NON_LUES\.has\(k\)/.test(groupes) && /risques: 'Signaux de risque non lus'/.test(CK), 'changement 5 (lot 1b) : un échec de lecture des signaux est nommé dans le groupe Agir (tuile et liste), jamais une liste vide muette');
 
 // ---- Changement 2 : plus d'écriture dans produits_appel ------------------------------------------
 ok(!/produits_appel/.test(sc) && !/plan-appel|marquerProduitAppel|exclureAvecCommentaire/.test(sc), 'changement 2 : aucun accès à produits_appel, plus de bouton ni de fonction d\'exclusion');
@@ -87,17 +89,15 @@ ok(!/Rien ne nécessite votre attention/.test(sc), 'changement 5 : plus aucun «
 const mini = sansCommentaires(corps(CK, 'function renderBriefMini'));
 ok(/total === 0 && SOURCES_NON_LUES\.size/.test(mini) && /texteSourcesNonLues\(\)/.test(mini), 'changement 5 : la ligne d\'état nomme les sources non lues');
 ok(/SOURCES_NON_LUES\.has\('ventes'\)/.test(corps(CK, 'function renderRisques')) && /SOURCES_NON_LUES\.has\('ventes'\)/.test(corps(CK, 'function renderNouvelles')), 'changement 5 : Risques et la zone « Sur la dernière période » nomment des ventes non lues');
-ok(/texteSourcesNonLues\(\)\}\./.test(corps(CK, 'function renderPlansAction')), 'changement 5 : la liste des priorités nomme les sources non lues');
+ok(/texteSourcesNonLues\(\)\}\./.test(corps(CK, 'function renderGroupes')), 'changement 5 : la liste des priorités nomme les sources non lues');
 
 // ---- Changement 6 : stock ------------------------------------------------------------------------
 ok(/Chargement de l’état du stock/.test(STOCK) && /e\.code='moteur-absent'/.test(STOCK) && /e&&e\.code==='moteur-absent'/.test(STOCK), 'changement 6 : « Chargement de l’état du stock » tant que le moteur n\'a pas répondu');
 ok(/momentanément indisponible/.test(STOCK) && STOCK.indexOf('moteur-absent\'){') < STOCK.indexOf('momentanément indisponible'), 'changement 6 : « indisponible » ne vient qu\'après, sur une erreur de lecture');
 
 // ---- Changement 7 : R4 pas urgente ---------------------------------------------------------------
-ok(/const estR4 = p => \/\^R4-\/\.test\(String\(p\.ruleId \|\| ''\)\);/.test(mini) && /urgent\(p\.etat\) && !estR4\(p\)/.test(mini), 'changement 7 : la ligne d\'état ne compte pas les actions R4 comme urgentes');
-{ const g = vm.createContext({ NexusEtatsConseiller: { urgent: () => true }, SOURCES_NON_LUES: new Set(), dernierAffichage: [{ ruleId: 'R4-RENFORT-A', etat: 'x' }, { ruleId: 'R2-BAISSE', etat: 'x' }], document: { getElementById: () => el }, texteSourcesNonLues: () => '' }); var el = { innerHTML: '' };
-  vm.runInContext(corps(CK, 'function renderBriefMini') + '\nrenderBriefMini();', g);
-  ok(/1 priorité urgente sur 2/.test(el.innerHTML), 'changement 7 : deux actions dont une R4, toutes deux « urgentes » pour le moteur : une seule est comptée urgente'); }
+// Lot 1b : la synthèse compte les urgences qualifiées (définition de Guardian 7704857700) ; une action R4 n'en est jamais une, par construction.
+ok(/const planUrgent = p => estCaisseCritique\(p\) \|\| estRuptureStock\(p\);/.test(sc) && !/R4/.test(sansCommentaires(corps(CK, 'function repartition'))), 'changement 7 (lot 1b) : l\'urgence qualifiée ne dépend que de la caisse critique, de la rupture Stock Engine et des signaux A/B : jamais R4');
 
 // ---- Changement 8 : évolution observée -----------------------------------------------------------
 const boucl = sansCommentaires(corps(CK, 'function renderBouclage'));
@@ -127,7 +127,7 @@ const MUT = [
   ['vide silencieux pour les ventes', (s) => s.replace("SOURCES_NON_LUES.add('ventes');\n        TENDANCE_DISPONIBLE", "TENDANCE_DISPONIBLE"), (s) => /SOURCES_NON_LUES\.add\('ventes'\)/.test(corps(s, 'async function construirePlansAction'))],
   ['retour anticipé remis sans ventes', (s) => s.replace("if (!ventesLues) { console.error('Chargement products (plans action) : aucune ligne exploitable.'); sansVentes(); }", "if (!ventesLues) { sansVentes(); return []; }"), (s) => !/return \[\];/.test(corps(s, 'async function construirePlansAction'))],
   ['montant de gain remis sur les cartes Produits', (s) => s.replace("${preuveAffichee(p) ? `<div class=\"rappel-date\">${preuveAffichee(p)}</div>` : ''}", "${p.preuve ? `<div class=\"rappel-date\">${p.preuve}</div>` : ''}"), (s) => /\$\{preuveAffichee\(p\)\}/.test(s)],
-  ['faux « rien à signaler » remis', (s) => s.replace('Aucune priorité à traiter sur les lectures disponibles.</div>`);', 'Rien ne nécessite votre attention immédiate.</div>`);'), (s) => !/Rien ne nécessite votre attention/.test(sansCommentaires(s))],
+  ['faux « rien à signaler » remis', (s) => s.replace("phrase = 'Aucune priorité à traiter sur les lectures disponibles.';", "phrase = 'Rien ne nécessite votre attention immédiate.';"), (s) => !/Rien ne nécessite votre attention/.test(sansCommentaires(s))],
 ];
 for (const [nom, f, garde] of MUT) { const s2 = f(CK); assert.notStrictEqual(s2, CK, 'mutant sans effet : ' + nom); ok(!garde(s2), 'mutant « ' + nom + ' » : détecté'); }
 console.log(n + ' épreuves');

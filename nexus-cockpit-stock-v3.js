@@ -52,16 +52,13 @@
   function monterSection(){
     let section=document.getElementById('nexusCockpitStockSection');
     if(section) return section;
-    const plans=document.getElementById('plansAction');
-    const planSection=plans&&plans.closest('.section');
-    if(!planSection||!planSection.parentNode) return null;
+    // Lot 1b : l'état du stock vit dans le groupe « Suivre », en une ligne dépliable.
+    const hote=document.getElementById('stockSuivre');
+    if(!hote) return null;
     section=document.createElement('div');
-    section.className='section';
     section.id='nexusCockpitStockSection';
     section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Chargement de l’état du stock</div></div>';
-    planSection.parentNode.insertBefore(section,planSection);
-    const div=document.createElement('div');div.className='divider';
-    planSection.parentNode.insertBefore(div,planSection);
+    hote.appendChild(section);
     return section;
   }
 
@@ -86,7 +83,7 @@
       detail='<div class="ncs-note">Aucun écart n’est interprété pour l’instant : NEXUS attend des sources réel/théorique suffisamment proches dans le temps.</div>';
     }
 
-    section.innerHTML=`
+    const carte=`
       <div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div>
       <div class="ncs-card">
         <div class="ncs-head"><div><div class="ncs-title">Une seule vérité stock, deux natures distinctes</div><div class="ncs-sub">Le réel vient du terrain. Le théorique vient des imports/Decenium. NEXUS ne les additionne jamais.</div></div><span class="ncs-badge">Lecture seule</span></div>
@@ -100,6 +97,11 @@
         <div class="ncs-note">${localises.length?`${localises.length} référence${localises.length>1?'s':''} intègre${localises.length>1?'nt':' '} les transferts internes dans le stock réel localisé, sans modifier le total global.`:'Les transferts internes seront intégrés dès qu’un stock réel localisé complet existe.'}</div>
         <div class="ncs-actions"><a class="ncs-link" href="NEXUS-Inventaire-Manager-v1.html">Contrôle inventaire →</a><a class="ncs-link" href="NEXUS-Stock-Localise-v1.html">Stock par emplacement →</a></div>
       </div>`;
+    const dates=rows.map(r=>window.NexusStock.stockPourUsage(r,'reference').date).filter(Boolean).map(d=>String(d).slice(0,10)).sort();
+    const dernier=dates.length?dates[dates.length-1]:null;
+    const ligne=`${reels.length} référence${reels.length>1?'s':''} avec stock réel · ${comparables.length} comparable${comparables.length>1?'s':''} · ${ecarts.length?`${ecarts.length} écart${ecarts.length>1?'s':''} à expliquer`:'aucun écart mesurable'}${dernier?` · relevé du ${dernier.split('-').reverse().slice(0,2).join('/')}`:''}`;
+    section.innerHTML=`<div class="plan-card etat-surveiller" id="carteStock"><div class="plan-head" onclick="document.getElementById('carteStock').classList.toggle('open')"><span class="plan-etat">STOCK</span><span class="plan-action-teaser">${esc(ligne)}</span><span class="plan-chevron">›</span></div><div class="plan-body">${carte}</div></div>`;
+    try{document.dispatchEvent(new CustomEvent('nexus:stock-date',{detail:{date:dernier}}));}catch(e){}
   }
 
   async function init(){

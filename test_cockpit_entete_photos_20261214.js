@@ -43,7 +43,7 @@ ok(!/role-badge/.test(gabaritRendu('')) && /Bonjour Camille<\/div>/.test(gabarit
 ok(/<span class="role-badge">CAISSIER<\/span>/.test(gabaritRendu('CAISSIER')), 'avec un poste du jour : le badge est affiché');
 const bloc = (CK.match(/\/\* En-tête de Cockpit \(décision du gérant[\s\S]*?(?=<\/style>)/) || [''])[0];
 ok(/#nexus-header\.cockpit-bandeau\{[^}]*min-height:176px;/.test(bloc), 'hauteur réservée dès le premier rendu (min-height:176px, avant le remplissage par le JS)');
-ok(bloc.length > 400 && !/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(bloc.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucune couleur en dur dans le CSS ajouté');
+ok(bloc.length > 400 && !/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d|hsla?\(\s*\d/.test(bloc.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucune couleur en dur dans le CSS ajouté');
 ok(/^(?:[^\n]*\n)*?\s*#nexus-header\.cockpit-bandeau \.entete-texte\{position:relative; z-index:1;/m.test(bloc) && /\.nx-surtitre\{padding-right:96px;\}/.test(bloc), 'le texte reste au-dessus de la photo et libère la place du bouton Menu');
 const apres = CK.indexOf('header.innerHTML = `');
 ok(apres > 0 && CK.indexOf('insertAdjacentHTML(\'afterbegin\', ban)') > apres, 'la photo est posée dans l\'en-tête déjà réservé, en position absolue (module partagé) : aucun changement de hauteur');

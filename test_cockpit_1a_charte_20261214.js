@@ -57,14 +57,13 @@ ok(/<meta name="theme-color" content="#0B0F14">/.test(CK), 'meta theme-color con
 // Valeurs Nuit inchangées : chaque règle de la page et du rendu Stock, jetons remplacés, égale celle d'avant 1a (empreinte figée).
 const R = racine(CK);
 const A = regles(CK, R), AS = regles(gabaritStock(ST), R);
-ok(A.length === FIXTURE.page.length && A.every((x, i) => x === FIXTURE.page[i]), 'valeurs Nuit affichées inchangées : ' + A.length + ' règles de la page identiques à celles d\'avant');
+const contient = (liste, ref) => { const reste = liste.slice(); return ref.every((x) => { const i = reste.indexOf(x); if (i < 0) return false; reste.splice(i, 1); return true; }); };
+// Lot 1b ajoute des règles ; aucune règle d'avant 1a ne change de valeur Nuit (chacune est retrouvée à l'identique).
+ok(contient(A, FIXTURE.page), 'valeurs Nuit affichées inchangées : les ' + FIXTURE.page.length + ' règles de la page d\'avant 1a sont retrouvées à l\'identique');
 ok(AS.length === FIXTURE.stock.length && AS.every((x, i) => x === FIXTURE.stock[i]), 'valeurs Nuit affichées inchangées : ' + AS.length + ' règles du rendu Stock identiques');
 const etats = (src) => ['agir', 'opportunite', 'surveiller', 'decider', 'recommandation'].map((k) => (src.match(new RegExp('\\.etat-' + k + ' \\.plan-etat\\{([^}]*)\\}')) || [, ''])[1]);
 ok(etats(CK).every((x) => /var\(--/.test(x)), 'les cinq états (agir, opportunité, surveiller, décider, recommandation) passent aux jetons');
 ok(/\.role-badge\{[^}]*color:var\(--text-dim\)/.test(CK) && /\.risque-dot\.niveau-risque_avere\{background:var\(--red\); box-shadow:0 0 8px rgba\(var\(--red-rgb\),0\.6\)/.test(CK), 'role-badge et risque-dot sur jetons');
-
-// Structure inchangée : pas de groupes ni de Reveal (1b et 1c).
-ok(!/class="[^"]*groupe-tuile|data-racine|nexus-reveal\.js|nexus-skeleton\.js/.test(CK), '1a ne touche ni la structure ni le mouvement (groupes = 1b, Reveal = 1c)');
 
 // Étiquette ?v= de nexus-theme.js (Guardian 7705174950) : sur toutes les pages qui le chargent, jamais figée ici.
 const pagesTheme = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f)).filter((f) => /<script src="nexus-theme\.js/.test(lire(f)));
@@ -83,5 +82,5 @@ const MUT = [
 MUT.forEach(([nom, f]) => { const c2 = f(CK); if (c2 === CK) throw new Error('mutant sans effet : ' + nom); ok(verifier(c2, ST, T).some(([, v]) => !v), 'mutant « ' + nom + ' » : détecté'); });
 const st2 = ST.replace('rgba(var(--cyan-rgb),.06)', 'rgba(79,195,217,.06)'); if (st2 === ST) throw new Error('mutant Stock sans effet');
 ok(verifier(CK, st2, T).some(([, v]) => !v), 'mutant « couleur en dur dans le rendu Stock » : détecté');
-const c3 = CK.replace('--green:#34D399;', '--green:#34D398;'); ok(regles(c3, racine(c3)).some((x, i) => x !== FIXTURE.page[i]), 'mutant « valeur Nuit modifiée » : détecté par l\'empreinte');
+const c3 = CK.replace('--green:#34D399;', '--green:#34D398;'); ok(!contient(regles(c3, racine(c3)), FIXTURE.page), 'mutant « valeur Nuit modifiée » : détecté par l\'empreinte');
 console.log('\n' + n + ' épreuves');
