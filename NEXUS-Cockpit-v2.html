@@ -296,7 +296,8 @@
   .plan-impact b{color:var(--green);}
   .a-venir{margin:12px 0 0; border:1px solid var(--hairline); border-radius:10px; padding:0 12px; color:var(--text-mid); font-size:12.5px} .a-venir summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600} .a-venir ul{list-style:none; margin:0; padding:0} .a-venir-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--hairline)} .a-venir-texte{display:flex; flex-direction:column; flex:1 1 180px; min-width:0; color:var(--text)} .a-venir-date{font:600 11.5px var(--mono); color:var(--text-mid)} .a-venir-ligne .plan-rappel-fait{width:auto; margin-top:0; min-height:44px; padding:0 12px} .a-venir .voir-autres{margin:4px 0 10px}
   .pastille-etat{display:inline-block; margin:4px 0 0 8px; padding:2px 9px; border:1px solid var(--hairline); border-radius:20px; font:600 11px var(--mono); color:var(--text-mid); white-space:nowrap}
-  .signal-gestes{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px} .signal-geste{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--text); font:600 12.5px var(--mono); cursor:pointer} .signal-geste:focus-visible,.geste-dialogue button:focus-visible,.geste-dialogue textarea:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+  /* Lot 4-bis : les gestes d'un signal reprennent le bouton secondaire de la page (.plan-lien : contour, rayon 8 px, jetons --t-*, mono) ; seule la taille de la cible (44 px) et le focus visible sont propres aux gestes. */
+  .signal-gestes{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px} .signal-geste{box-sizing:border-box; min-height:44px; padding:0 12px; border:1px solid var(--t-line); border-radius:8px; background:transparent; color:var(--t-cyan); font-family:var(--mono); font-size:11.5px; font-weight:600; cursor:pointer} .signal-geste:focus-visible,.geste-dialogue button:focus-visible,.geste-dialogue textarea:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
   .geste-fond{position:fixed; inset:0; background:var(--bg); opacity:0.85; z-index:90} .geste-dialogue{position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92vw,420px); max-height:90vh; overflow:auto; z-index:91; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:18px; color:var(--text)} .geste-dialogue[hidden],.geste-fond[hidden]{display:none} .geste-dialogue h2{margin:0 0 6px; font-size:16px} .geste-dialogue p{margin:0 0 10px; font-size:13px; color:var(--text-mid)} .geste-dialogue label{display:block; font-size:12.5px; margin-bottom:4px} .geste-dialogue textarea{width:100%; box-sizing:border-box; min-height:88px; background:var(--panel-raised,var(--panel)); color:var(--text); border:1px solid var(--hairline); border-radius:8px; padding:10px; font:inherit} .geste-statut{min-height:18px; color:var(--red)} .geste-actions{display:flex; gap:8px; justify-content:flex-end} .geste-actions button{min-height:44px; padding:0 16px; border-radius:10px; border:1px solid var(--hairline); background:transparent; color:var(--text); font:600 13px var(--mono); cursor:pointer} .geste-actions button:disabled{opacity:0.5; cursor:not-allowed}
   .plan-valider, .plan-rappel-fait{width:100%; margin-top:12px; padding:11px; border:none; border-radius:8px; font-size:12.5px; font-weight:600; background:var(--green); color:var(--on-green); cursor:pointer;}
   .plan-validee-note{margin-top:10px; padding:9px; text-align:center; background:var(--green-dim); color:var(--green); border-radius:8px; font-size:11.5px;}
@@ -377,6 +378,7 @@
   .ck-sq-stock{display:block; width:100%; height:48px; border-radius:12px; background:color-mix(in srgb, var(--text-mid) 15%, transparent);}
   .urg-reserve{display:none;}
   .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{display:block; height:var(--urg-reserve,0px);}
+  @media (max-width:520px){ .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{height:var(--urg-reserve-etroit,var(--urg-reserve,0px));} }
   /* Les urgences et alertes critiques ne sont jamais animées (référentiel § 11, règle 2). */
   #urgencesSection, #urgencesSection *{animation:none !important; transition:none !important;}
   .groupe-alerte, .groupe-alerte *{animation:none !important; transition:none !important;}
@@ -515,8 +517,9 @@
     <script>
       /* Lot 1c, réserve des urgences (Guardian 7707452515) : la région compte 3 cartes compactes au plus, donc sa hauteur est bornée. Dès le HTML, si la dernière visite avait n urgences,
          on réserve la hauteur de min(n, 3) cartes (+ le bouton « Voir les autres » au-delà de 3) pendant le chargement. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
-      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
-        if (n > 0) document.getElementById('urgencesReserve').style.setProperty('--urg-reserve', (12 + 16 + 28 + Math.min(n, 3) * 112 + (n > 3 ? 54 : 0)) + 'px'); } catch (e) {}
+      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n)), e1 = Math.max(0, Math.floor(Number(h && h.e1)) || 0), e2 = Math.max(0, Math.floor(Number(h && h.e2)) || 0), base = 12 + 16 + 28 + Math.min(n, 3) * 112 + (n > 3 ? 54 : 0);
+        /* Lot 4-bis : e1 = hauteur des gestes d'un signal sur une ligne (44 + 8 px par carte concernée), e2 = ligne en plus quand les boutons passent à la ligne sur écran étroit. */
+        if (n > 0) { var r = document.getElementById('urgencesReserve'); r.style.setProperty('--urg-reserve', (base + e1) + 'px'); r.style.setProperty('--urg-reserve-etroit', (base + e1 + e2) + 'px'); } } catch (e) {}
     </script>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
@@ -1158,7 +1161,11 @@
       const urgEl = document.getElementById('urgencesSection');
       if (urgEl) {
         const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
-        try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} // simple repère de hauteur pour le prochain chargement, aucun envoi
+        // Lot 4-bis : hauteur des gestes des (trois au plus) cartes visibles : 52 px par carte portant des boutons (44 + 8), plus 52 px sur écran étroit quand elle en porte trois.
+        const visiblesUrg = r.urgences.signaux.filter((s, k) => r.urgences.plans.length + k < 3);
+        const nbBoutons = (s) => (gestesSignalHtml(s).match(/class="signal-geste"/g) || []).length;
+        const e1 = visiblesUrg.filter((s) => nbBoutons(s) > 0).length * 52, e2 = visiblesUrg.filter((s) => nbBoutons(s) > 2).length * 52;
+        try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg, e1, e2 })); } catch (e) {} // simple repère de hauteur pour le prochain chargement, aucun envoi
         urgEl.hidden = nUrg === 0;
         const cartes = r.urgences.plans.map(({ p, i }) => carteAction(p, i, true)).concat(r.urgences.signaux.map(s => ligneSignal(s, true).html));
         const autres = cartes.slice(MAX_URGENCES);

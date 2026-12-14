@@ -157,7 +157,8 @@ const attendre = () => new Promise((r) => setImmediate(r));
   { const page = lire('NEXUS-Cockpit-v2.html'); const css = (page.match(/\.signal-gestes\{[\s\S]*?(?=\n\s*\.plan-valider, \.plan-rappel-fait\{)/) || [''])[0];
     ok(/id="gesteDialogue" role="alertdialog" aria-modal="true" aria-labelledby="gesteTitre" aria-describedby="gesteTexte" hidden/.test(page), 'la confirmation est un alertdialog modal nommé et décrit');
     ok(/<label for="gesteMotif">Motif \(obligatoire\)<\/label>\s*<textarea id="gesteMotif"[^>]*required aria-required="true"/.test(page) && /id="gesteStatut" class="geste-statut" role="alert"/.test(page), 'motif : libellé relié, champ requis, erreur annoncée (role alert)');
-    ok(/\.signal-geste\{min-height:44px/.test(css) && /\.geste-actions button\{min-height:44px/.test(css) && /focus-visible/.test(css), 'cibles de 44 px et focus visible');
+    ok(/\.signal-geste\{[^}]*min-height:44px/.test(css) && /\.geste-actions button\{min-height:44px/.test(css) && /focus-visible/.test(css), 'cibles de 44 px et focus visible');
+    ok(/\.signal-geste\{[^}]*border:1px solid var\(--t-line\); border-radius:8px[^}]*color:var\(--t-cyan\)/.test(css) && /\.plan-lien\{[^}]*border:1px solid var\(--hairline\); border-radius:8px/.test(page), 'lot 4-bis : les gestes ont l’allure du bouton secondaire de la page (contour, rayon 8 px, jetons --t-*), comme .plan-lien');
     ok(css.length > 200 && !/#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(css), 'la feuille de 3c n’emploie que des jetons');
     ok(!/<button[^>]*signal-geste[^>]*onclick/.test(page), 'aucun bouton de geste ne porte de gestionnaire en ligne'); }
 
