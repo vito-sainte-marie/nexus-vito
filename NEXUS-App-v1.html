@@ -821,6 +821,38 @@
      (.entreprise-card) remplace les deux colonnes, plus besoin de grille
      dédiée ici en vue bureau. */
   body.nexus-desktop .outils-grid{grid-template-columns:repeat(4,1fr);}
+  /* Favoris de Pulse en vue bureau (décision du gérant, Guardian 7699310496) : raccourcis rectangulaires horizontaux, icône à gauche, nom à droite, chevron discret.
+     Le nombre de colonnes suit la largeur réelle du conteneur (requêtes de conteneur), menu latéral ouvert ou réduit : 2 colonnes sous 700 px, 3 de 700 à 899 px, 4 dès 900 px.
+     Quatre pistes de même largeur en bureau large : un favori seul garde la largeur d'une colonne, jamais étiré sur la ligne, sans carte vide.
+     Vue mobile inchangée : toutes ces règles sont limitées à body.nexus-desktop ; le chevron et « Personnaliser » restent cachés ailleurs. */
+  .outil-chevron{display:none;}
+  .favoris-perso{display:none;}
+  body.nexus-desktop .favoris-zone{container-type:inline-size; container-name:favoris;}
+  body.nexus-desktop .favoris-tete{justify-content:space-between;}
+  body.nexus-desktop .favoris-perso{display:inline-block; font-size:12px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--text-mid); text-decoration:none; padding:6px 8px; border-radius:8px; min-height:32px; line-height:20px;}
+  body.nexus-desktop .favoris-perso:hover{color:var(--text);}
+  body.nexus-desktop .favoris-perso:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  body.nexus-desktop #outilsGrid{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; justify-content:start;}
+  @container favoris (min-width:700px){ body.nexus-desktop #outilsGrid{grid-template-columns:repeat(3, minmax(0, 1fr));} }
+  @container favoris (min-width:900px){ body.nexus-desktop #outilsGrid{grid-template-columns:repeat(4, minmax(0, 1fr));} }
+  body.nexus-desktop #outilsGrid .outil-card{flex-direction:row; align-items:center; justify-content:flex-start; gap:12px; min-height:64px; padding:10px 14px; text-align:left;}
+  body.nexus-desktop #outilsGrid .outil-card .outil-icon{flex:none; width:40px; height:40px;}
+  body.nexus-desktop #outilsGrid .outil-card .outil-title{flex:1 1 auto; min-width:0; font-size:13px; font-weight:600; line-height:1.3; white-space:normal; overflow-wrap:break-word; overflow:visible; text-overflow:clip;}
+  body.nexus-desktop #outilsGrid .outil-card .outil-chevron{display:inline-block; flex:none; color:var(--text-dim); font-size:16px; line-height:1; transition:transform var(--m-d-micro,180ms) var(--m-ease-out,ease-out), color var(--m-d-micro,180ms) var(--m-ease-std,ease-out);}
+  body.nexus-desktop #outilsGrid .outil-card::after{display:none;}
+  body.nexus-desktop #outilsGrid .outil-card.outil-vide-carte{grid-column:1 / -1;}
+  body.nexus-desktop #outilsGrid .outil-card{transition:transform var(--m-d-micro,180ms) var(--m-ease-out,ease-out), box-shadow var(--m-d-micro,180ms) var(--m-ease-std,ease-out), border-color var(--m-d-micro,180ms) var(--m-ease-std,ease-out), background-color var(--m-d-micro,180ms) var(--m-ease-std,ease-out);}
+  @media (hover:hover){
+    body.nexus-desktop #outilsGrid .outil-card:hover{transform:translateY(calc(-1 * var(--m-lift-card,2px))); border-color:color-mix(in srgb, var(--cyan) 35%, var(--hairline)); box-shadow:var(--m-shadow);}
+    body.nexus-desktop #outilsGrid .outil-card:hover .outil-icon{transform:none;}
+    body.nexus-desktop #outilsGrid .outil-card:hover .outil-chevron{transform:translateX(var(--m-arrow,3px)); color:var(--text-mid);}
+  }
+  body.nexus-desktop #outilsGrid .outil-card:focus-visible{transform:none; border-color:color-mix(in srgb, var(--cyan) 35%, var(--hairline)); box-shadow:none; outline:2px solid var(--cyan); outline-offset:2px;}
+  body.nexus-desktop #outilsGrid .outil-card:focus-visible .outil-icon{transform:none;}
+  @media (prefers-reduced-motion:reduce){
+    body.nexus-desktop #outilsGrid .outil-card, body.nexus-desktop #outilsGrid .outil-card .outil-chevron{transition:none;}
+    body.nexus-desktop #outilsGrid .outil-card:hover, body.nexus-desktop #outilsGrid .outil-card:hover .outil-chevron{transform:none;}
+  }
   /* Accueil du pompiste en service (lot ACCUEIL-EN-SERVICE-20261030) : une seule police, une seule colonne. */
   #accueilPisteHote{display:none;}
   body.accueil-piste{font-family:var(--sans),-apple-system,sans-serif;font-variant-numeric:tabular-nums;}
@@ -1162,8 +1194,10 @@
          le badge « Urgent » du menu lit désormais la table `rappels` (PULSE, 13/12/2026) :
          voir RAPPELS_URGENTS_COMPTE. -->
 
-    <div class="section-tag">Mes favoris</div>
-    <div class="outils-grid" id="outilsGrid"></div>
+    <div class="favoris-zone" id="favorisZone">
+      <div class="section-tag favoris-tete"><span>Mes favoris</span><a class="favoris-perso" href="NEXUS-Parametres-Station-v1.html#mes-favoris">Personnaliser</a></div>
+      <div class="outils-grid" id="outilsGrid"></div>
+    </div>
   </div>
 
   <!-- Carte Conseiller employé (27/07/2026, demande de Frédéric) —
@@ -2221,6 +2255,7 @@
           <div class="outil-icon">${iconeRaccourciHTML(cat)}</div>
           <div class="outil-title">${echap(m.libelle)}</div>
           <div class="outil-desc">${desc}</div>
+          <span class="outil-chevron" aria-hidden="true">›</span>
         </a>`;
     }).join('');
     appliquerForfaitFavoris();
