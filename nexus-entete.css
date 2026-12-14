@@ -17,6 +17,10 @@
   --h-grille:color-mix(in srgb, var(--h-trait) 70%, transparent);
   --h-verre:color-mix(in srgb, var(--h-panneau) 55%, transparent);
   --h-police-titre:'Manrope', 'IBM Plex Sans', system-ui, sans-serif;
+  /* Action principale de Pulse (« Commencer mon service ») : dégradé turquoise sombre discret et bordure légèrement lumineuse, dérivés des jetons de page : Jour et Nuit suivent. */
+  --t-service-fond:linear-gradient(135deg, color-mix(in srgb, var(--h-cyan) 20%, var(--h-panneau)) 0%, color-mix(in srgb, var(--h-cyan) 6%, var(--h-panneau)) 100%);
+  --t-service-bord:color-mix(in srgb, var(--h-cyan) 42%, var(--h-trait));
+  --t-service-bord-fort:color-mix(in srgb, var(--h-cyan) 85%, var(--h-trait));
 }
 
 .nx-entete{position:relative; overflow:hidden; isolation:isolate; box-sizing:border-box; border:1px solid var(--h-bord); border-radius:16px; background:var(--h-lueur), var(--h-fond); padding:28px 28px 22px; margin-top:12px;}

@@ -16,7 +16,7 @@
 <script src="nexus-theme.js"></script>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
-<link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <script defer src="nexus-navigation.js?v=20261213n2"></script>
 <script defer src="nexus-banniere-station.js"></script>
 <title>NEXUS</title>
@@ -474,6 +474,25 @@
   /* PULSE-06 (C) : bouton de service de la gestion réduit (104 px à 60 px), zone tactile conservée ; libellé et règles de la prise de poste inchangés. */
   body:has(.am-marqueur) .ap-poste.am-poste{height:auto; min-height:60px; margin-bottom:0;}
   body:has(.am-marqueur) .ap-poste.am-poste .ap-poste-texte{padding:10px 16px; gap:0;}
+  /* Action principale « Commencer mon service » (Guardian 7699833400) : se lit cliquable dès le repos, sans survol. Référentiel § 11, règles 5 et 6 ; jetons --t-service-* (nexus-entete.css) et --m-* seulement. */
+  body:has(.am-marqueur) a.ap-service.am-poste{display:flex; align-items:center; gap:14px; min-height:64px; padding:10px 16px; box-sizing:border-box; border-radius:var(--r-lg, 14px); background:var(--t-service-fond); border:1px solid var(--t-service-bord); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:transform var(--m-d-micro,180ms) var(--m-ease-out,ease-out), border-color var(--m-d-micro,180ms) var(--m-ease-std,ease-out), box-shadow var(--m-d-micro,180ms) var(--m-ease-std,ease-out);}
+  body:has(.am-marqueur) a.ap-service .ap-service-icone{flex:none; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px;}
+  body:has(.am-marqueur) a.ap-service .ap-service-icone img{width:28px; height:28px; object-fit:contain;}
+  body:has(.am-marqueur) a.ap-service .ap-service-texte{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; text-align:left;}
+  body:has(.am-marqueur) a.ap-service .ap-service-surtitre{font-family:var(--t-sans, var(--sans)); font-size:10.5px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--t-mid, var(--text-mid)); line-height:1.2;}
+  body:has(.am-marqueur) a.ap-service .ap-service-titre{font-family:var(--h-police-titre); font-size:16px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.2; color:var(--t-text, var(--text)); white-space:normal; overflow-wrap:break-word;}
+  body:has(.am-marqueur) a.ap-service .ap-service-fleche{flex:none; font-size:20px; line-height:1; color:var(--t-cyan, var(--cyan)); transition:transform var(--m-d-micro,180ms) var(--m-ease-out,ease-out);}
+  @media (hover:hover){
+    body:has(.am-marqueur) a.ap-service.am-poste:hover{transform:translateY(calc(-1 * var(--m-lift-card,2px))); border-color:var(--t-service-bord-fort); background:var(--t-service-fond); box-shadow:var(--m-shadow);}
+    body:has(.am-marqueur) a.ap-service:hover .ap-service-fleche{transform:translateX(var(--m-arrow,3px));}
+  }
+  body:has(.am-marqueur) a.ap-service.am-poste:focus-visible{outline:2px solid var(--t-cyan, var(--cyan)); outline-offset:2px; border-color:var(--t-service-bord-fort); background:var(--t-service-fond); box-shadow:none;}
+  body:has(.am-marqueur) a.ap-service.am-poste:active{transform:scale(var(--m-press,.98)); transition-duration:var(--m-d-press,110ms);}
+  @media (max-width:420px){ body:has(.am-marqueur) a.ap-service .ap-service-titre{font-size:14.5px; letter-spacing:.05em;} }
+  @media (prefers-reduced-motion:reduce){
+    body:has(.am-marqueur) a.ap-service.am-poste, body:has(.am-marqueur) a.ap-service .ap-service-fleche{transition:none;}
+    body:has(.am-marqueur) a.ap-service.am-poste:hover, body:has(.am-marqueur) a.ap-service.am-poste:active, body:has(.am-marqueur) a.ap-service:hover .ap-service-fleche{transform:none;}
+  }
   body:has(.am-marqueur) .ap-poste.am-poste .ap-poste-nom{font-size:16px;}
   body:has(.am-marqueur) .ap-poste.am-poste .am-poste-lien{margin-top:0; font-size:12.5px;}
   body:has(.am-marqueur) .am-parcours{padding:0 0 4px;}
@@ -3922,8 +3941,12 @@
           + 'Changer de rôle / refaire ma prise de poste</a></div>'
           + '</div>';
       } else {
-        hote.innerHTML = entete + '<a class="ap-poste am-poste" id="cheminService" href="NEXUS-Prise-De-Poste-v1.html">'
-          + '<div class="ap-poste-texte"><div class="ap-poste-nom">Commencer mon service opérationnel</div></div>'
+        // Action principale (décision du gérant, 14/12/2026) : un seul élément cliquable, couvrant toute la surface. Destination inchangée.
+        // Seul état où ce bouton existe : sans service en cours. Avec un service en cours, la carte « Service en cours » ci-dessus (autre composant, autre lien) reste telle quelle.
+        hote.innerHTML = entete + '<a class="ap-poste am-poste ap-service" id="cheminService" href="NEXUS-Prise-De-Poste-v1.html">'
+          + '<span class="ap-service-icone" aria-hidden="true">' + (typeof window !== 'undefined' && window.NexusIcones ? window.NexusIcones.img('mod-prise-de-poste', 28, { decoratif: true, ancien: '' }) : '') + '</span>'
+          + '<span class="ap-service-texte"><span class="ap-service-surtitre">Service opérationnel</span><span class="ap-service-titre">Commencer mon service</span></span>'
+          + '<span class="ap-service-fleche" aria-hidden="true">→</span>'
           + '</a>';
       }
       sloganSurPhoto();
