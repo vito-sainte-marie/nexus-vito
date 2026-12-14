@@ -378,7 +378,7 @@
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
-<link rel="stylesheet" href="nexus-brief-zones.css?v=20261206r1">
+<link rel="stylesheet" href="nexus-brief-zones.css?v=20261214-1400">
 <link rel="stylesheet" href="nexus-brief-performance.css?v=20261206r4">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 <style>
@@ -2456,7 +2456,7 @@
         <div class="z1-champ"><span class="z1-lib">Station</span><span class="z1-val" id="z1Station">${echapperZ1(STATION_CONFIG.station_nom)}</span></div>
         <div class="z1-champ"><span class="z1-lib">Période</span><span class="z1-val" id="z1Periode"><span class="squelette" aria-hidden="true"></span></span></div>
         <div class="z1-champ"><span class="z1-lib">Données au</span><span class="z1-val" id="z1Maj"><span class="squelette" aria-hidden="true"></span></span></div>
-        <span class="z1-couverture" id="z1Couverture"><svg class="z1-anneau" viewBox="0 0 36 36" aria-hidden="true"><circle class="z1-piste" cx="18" cy="18" r="14" fill="none" stroke-width="4"/><circle id="z1Arc" class="z1-arc" cx="18" cy="18" r="14" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 88" transform="rotate(-90 18 18)"/></svg><span id="z1TxtCouverture">Données : en cours de lecture</span></span>
+        <span class="z1-couverture" id="z1Couverture"><svg class="z1-anneau" viewBox="0 0 36 36" aria-hidden="true"><circle class="z1-piste" cx="18" cy="18" r="14" fill="none" stroke-width="4"/><circle id="z1Arc" class="z1-arc" cx="18" cy="18" r="14" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 88" transform="rotate(-90 18 18)"/></svg><span id="z1TxtCouverture">Données : lecture en cours</span></span>
       </div>`;
     JOURNAL_PROMISE = lancerJournalDecisions();
     await rafraichir();
