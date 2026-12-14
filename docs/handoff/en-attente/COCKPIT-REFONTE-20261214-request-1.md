@@ -4,7 +4,7 @@
 Déposée le 14/12/2026 par CC, sur ordre du gérant relayé par Guardian (#409, [7702420164](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7702420164), GO du 14/12/2026 à 10:29). Ouvre le lot de refonte de Cockpit ; seul le **lot 0 bis** est autorisé à ce stade.
 
 ## Source de la demande
-- L'audit du lot 0 de Cockpit (page `NEXUS-Cockpit-v2.html` : ouverture qui écrit des signaux de risque, boutons qui écrivent dans `produits_appel`, « Gain sécurisé », pensée du jour) est cité par Guardian ; **son texte n'est pas dans le dépôt et je ne l'ai pas retrouvé dans #409** : je le cite sans le reconstituer. À rattacher par Guardian.
+- Audit complet remis au gérant le 14/12/2026, hors dépôt (précision de Guardian, [409#issuecomment-7702913736](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7702913736)). Il n'est pas reconstitué ici : la demande cite ce qui est dans #409, l'ordre 7702420164, qui reprend les 11 changements, les hors-périmètres et les arbitrages.
 - Les arbitrages du gérant du 14/12/2026 sont ceux de la table de 7702420164, reprise ci-dessous.
 
 ## Périmètre du lot 0 bis (une PR, présentation et comportement)
