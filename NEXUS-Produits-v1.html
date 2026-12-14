@@ -184,6 +184,8 @@
   .cycle-tag{font-size:10px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-right:6px;}
   .cycle-tag.tag-decision{color:var(--amber);}
 
+  /* Remesure de la PR 567 (Guardian 7700121228) : le pied de page ne se montre qu'une fois la place définitive prise (il sautait de 0,0813 au passage à « ready »). Invisible, il n'est pas compté ; même règle que le Brief. */
+  body:has(#syntheseAccueil[data-state="wait"], #syntheseAccueil[data-state="loading"]) footer{visibility:hidden;}
   footer{margin-top:auto; padding:16px 0 24px; font-family:var(--sans); font-size:10px; color:var(--text-dim); text-align:center; border-top:1px solid var(--hairline);}
 
 /* ===== Refonte visuelle phase 1 (presentation uniquement) ===== */
