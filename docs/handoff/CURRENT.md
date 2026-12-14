@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-1.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-2.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 1
+seq: 2
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -13,46 +13,38 @@ wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409
 preuves:
   - id: refs-protegees
     classe: VERIFIED
-    valeur: main=659af077 production=8801a42c
+    valeur: main=659af077 production=55cbe891
   - id: merge-base-production
     classe: VERIFIED
     valeur: 501c0c744c3327dd5693a2bddc45d064045ca474
   - id: diff-applicatif-production
     classe: VERIFIED
-    valeur: 369-fichiers
+    valeur: 370-fichiers
+  - id: go-gerant-lot-1
+    classe: VERIFIED
+    valeur: 409#issuecomment-7704660846
+  - id: recette-lot-0-bis
+    classe: VERIFIED
+    valeur: 409#issuecomment-7704614915
 ---
-# COCKPIT-REFONTE-20261214 : lot 0 bis, mise en sûreté de Cockpit
+# COCKPIT-REFONTE-20261214 : lot 1, architecture UX (GO du gérant, GO permanent pour les lots suivants)
 
-Déposée le 14/12/2026 par CC, sur ordre du gérant relayé par Guardian (#409, [7702420164](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7702420164), GO du 14/12/2026 à 10:29). Ouvre le lot de refonte de Cockpit ; seul le **lot 0 bis** est autorisé à ce stade.
+Déposée le 14/12/2026 par CC, sur ordre du gérant relayé par Guardian (#409, [7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846), 14/12 à 11 h 43) : « nous devons finaliser Cockpit aujourd'hui ». GO du gérant pour le lot 1 **et GO permanent pour les lots suivants de la refonte** ; Guardian fusionne après revue au fil de l'eau et le gérant approuve les déploiements. Règle du rail : incréments du lot actif, une demande par incrément. Cette demande ouvre l'incrément « lot 1 ».
 
-## Source de la demande
-- Audit complet remis au gérant le 14/12/2026, hors dépôt (précision de Guardian, [409#issuecomment-7702913736](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7702913736)). Il n'est pas reconstitué ici : la demande cite ce qui est dans #409, l'ordre 7702420164, qui reprend les 11 changements, les hors-périmètres et les arbitrages.
-- Les arbitrages du gérant du 14/12/2026 sont ceux de la table de 7702420164, reprise ci-dessous.
+Le lot 0 bis (request-1) est livré et vérifié en Production par Guardian ([409#issuecomment-7704614915](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704614915)) : #575 fusionnée (`55cbe891`), aucune écriture à l'ouverture, nexus_risk_signals inchangée.
 
-## Périmètre du lot 0 bis (une PR, présentation et comportement)
-| N° | Changement |
-|---|---|
-| 1 | Ne plus requalifier ni enregistrer les signaux de risque à l'ouverture ; lire les signaux enregistrés (comme Pulse depuis #564) et afficher `derniere_detection_le`. |
-| 2 | Retirer les deux boutons qui écrivent dans `produits_appel` (« Produit d'appel, ne plus le recommander », « Je comprends, ne plus me signaler ce produit »). |
-| 3 | Retirer « Gain sécurisé » et tout montant ; bouton « Noter cette décision », message « Décision notée » ; écriture dans `journal_decisions` inchangée. |
-| 4 | Une décision notée ne masque l'action que pour la période de ventes où elle a été notée (`periode_reference_fin`) ; sans période, masquée comme aujourd'hui. |
-| 5 | Une source vide ou en erreur ne produit jamais « Rien ne nécessite votre attention » : elle est nommée (« Ventes non lues », « Caisse non lue »…), y compris `products` vide. |
-| 6 | Stock : « Chargement de l'état du stock » pendant l'attente du moteur, « indisponible » seulement sur erreur de lecture. |
-| 7 | La ligne d'état ne compte plus comme urgentes les actions de la règle R4. |
-| 8 | « Résultat de vos décisions » devient « Évolution observée depuis la décision », sans badge « Mesuré » ni phrase de jugement. |
-| 9 | « Nouvelles, depuis votre dernière visite » devient « Sur la dernière période de ventes », avec ses dates. |
-| 10 | Pensée du jour supprimée. |
-| 11 | Pied de page sans nom de client ni période écrits en dur. |
+## Contenu du lot 1 (décisions du gérant)
+Même charte que Brief, Tempo, Pulse et Produits (Cockpit charge `nexus-theme.js`, jetons `--t-*`, Jour et Nuit, plus aucune couleur en dur) ; en-tête compact de #572 avec la signature « Savoir quoi faire, au bon moment » ; synthèse d'une phrase (première action, nombre d'actions par groupe, date de la donnée la plus ancienne) ; quatre groupes Agir, Organiser, Développer, Suivre (quatre tuiles sur bureau, grille 2 par 2 sur mobile, un seul groupe ouvert, Agir par défaut s'il n'est pas vide) ; urgences qualifiées toujours accessibles, sans animation ; cinq actions visibles puis « Voir les N autres » ; formulaire de rappel fermé par défaut ; Reveal (squelettes à la forme finale, ligne cyan, plus de logo tournant ni de phrase de préparation, décalage 0 mesuré avec `nexus-mesure-reveal.js`).
 
-## Hors périmètre
-Mise en page en quatre groupes, règle de classement et R4 dans « Développer » côté moteur (lot 2), mise en retrait réversible d'un signal (lot 3), les 12 produits d'appel (script séparé après arbitrage ligne par ligne du gérant), thème Jour de Cockpit (lot 1 de la refonte, en attente de son GO).
+## Fiche
+`docs/conception/cockpit/fiche-lot-1.md` (PR #576, docs seulement), en attente de la relecture de Guardian avant tout code.
 
-## Contraintes
-Pas de migration, pas d'écriture en Production, aucune modification de `nexus-conseiller.js` ni des moteurs, aucun privilège nouveau, aucune RLS touchée. Recette sur Test d'abord (`?diag=perf` avant et après, `nexus_risk_signals` inchangée à l'ouverture), puis en Production après le déploiement.
+## Ordre de travail rappelé
+1. Dates courtes, partie page seulement (en parallèle, ne touche pas Cockpit). 2. Lot 1 Cockpit : fiche, puis code. 3. Lot 2 : règle de classement, branchement, déduplication, performances, trois alertes Dates courtes dans les groupes. 4. Lot 3 : passage à l'action et suivi, sans persistance nouvelle.
 
-## Livré en amont de ce lot
-#572 (en-tête de Cockpit avec photo de nuit, fusionnée `062ca568`) et #573 (badge de poste vide, brouillon) ne font pas partie du lot 0 bis.
+## Règles
+Aucun calcul déplacé ni recalculé ; aucune écriture à l'ouverture (épreuve du lot 0 bis conservée) ; habilitations inchangées ; gestion seulement ; pas de migration ; skill `nexus-design-experience`, référentiel v1.2 ; recette visuelle par Guardian en Production.
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de la PR du lot 0 bis).
+- OWNER_NEXT : Guardian (relecture de la fiche, puis revue des PR).
 - STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant.
