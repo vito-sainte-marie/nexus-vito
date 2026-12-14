@@ -117,18 +117,21 @@
     }
     const notes = etats.filter(function (e) { return e.cle !== 'equipe'; });
     const aCorriger = notes.filter(function (e) { return e.classe === 'corriger'; }).map(function (e) { return e.nom; });
-    const aRegarder = notes.filter(function (e) { return e.classe === 'attention'; }).map(function (e) { return e.nom; });
+    // Voix unique : une anomalie confirmée se dit comme le Brief (« Anomalie confirmée : Marge »), jamais rangée sous « À regarder ».
+    const anomalies = notes.filter(function (e) { return e.classe === 'attention' && e.libelle === 'Anomalie confirmée'; }).map(function (e) { return e.nom; });
+    const aRegarder = notes.filter(function (e) { return e.classe === 'attention' && e.libelle !== 'Anomalie confirmée'; }).map(function (e) { return e.nom; });
     const nonMesures = notes.filter(function (e) { return e.classe === 'non-mesure'; }).map(function (e) { return e.nom; });
     const enAttente = notes.filter(function (e) { return e.classe === 'attente'; }).map(function (e) { return e.nom; });
     const maitriseNon = notes.filter(function (e) { return e.classe === 'mesure'; }).map(function (e) { return e.nom; });
     const phrases = [];
     if (aCorriger.length) phrases.push('À corriger : ' + listeNoms(aCorriger) + '.');
+    if (anomalies.length) phrases.push('Anomalie confirmée : ' + listeNoms(anomalies) + '.');
     if (aRegarder.length) phrases.push('À regarder : ' + listeNoms(aRegarder) + '.');
     if (nonMesures.length) phrases.push('Non mesuré : ' + listeNoms(nonMesures) + '.');
     if (enAttente.length) phrases.push('Lecture en cours : ' + listeNoms(enAttente) + '.');
     if (maitriseNon.length) phrases.push('Performance mesurée, sans statut : ' + listeNoms(maitriseNon) + '.');
     if (phrases.length) {
-      return { forme: aCorriger.length || aRegarder.length ? 'vigilance' : 'non-mesure', texte: phrases.join(' ') };
+      return { forme: aCorriger.length || aRegarder.length || anomalies.length ? 'vigilance' : 'non-mesure', texte: phrases.join(' ') };
     }
     return { forme: 'sain', texte: 'Sans point de vigilance sur les domaines mesurés.' };
   }

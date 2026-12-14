@@ -51,7 +51,9 @@
     if (e.alertesInvCritiques > 0) ajouter('risque', 'Inventaire', e.alertesInvCritiques + ' alerte' + pl(e.alertesInvCritiques, '', 's') + ' d\'inventaire critique' + pl(e.alertesInvCritiques, '', 's') + ' ouverte' + pl(e.alertesInvCritiques, '', 's') + '.', LIENS.inventaire);
 
     // 2. Vigilance
-    const aRegarder = etats.filter(function (x) { return x.classe === 'attention'; });
+    const anomaliesConfirmees = etats.filter(function (x) { return x.classe === 'attention' && x.libelle === 'Anomalie confirmée'; });
+    if (anomaliesConfirmees.length) ajouter('vigilance', liste(anomaliesConfirmees.map(function (x) { return x.nom; })), liste(anomaliesConfirmees.map(function (x) { return x.nom; })) + ' : anomalie confirmée.', lienDomaines(anomaliesConfirmees));
+    const aRegarder = etats.filter(function (x) { return x.classe === 'attention' && x.libelle !== 'Anomalie confirmée'; });
     if (aRegarder.length) ajouter('vigilance', liste(aRegarder.map(function (x) { return x.nom; })), liste(aRegarder.map(function (x) { return x.nom; })) + ' : à regarder.', lienDomaines(aRegarder));
 
     // 3. Actions (une ligne par source)

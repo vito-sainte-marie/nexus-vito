@@ -9,7 +9,7 @@ let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 
 global.window = global;
-['nexus-boussole-moteur.js', 'nexus-carburant-moteur.js', 'nexus-risques-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js', 'nexus-pulse-etats.js', 'nexus-lectures-brief.js']
+['nexus-boussole-moteur.js', 'nexus-carburant-moteur.js', 'nexus-risques-moteur.js', 'nexus-secteurs-catalogue.js', 'nexus-secteurs-moteur.js', 'nexus-pulse-etats.js', 'nexus-lectures-brief.js', 'nexus-pulse-priorites.js']
   .forEach((f) => { require(path.join(__dirname, f)); });
 const S = global.NexusSecteursMoteur, E = global.NexusPulseEtats, R = global.NexusRisques, L = global.NexusLecturesBrief;
 const APP = lire('NEXUS-App-v1.html'), BRIEF = lire('NEXUS-Brief-v1.html');
@@ -59,7 +59,10 @@ for (const [nom, k] of [['sans signal de risque lu', null], ['avec 0 signal conf
   const marge = c.brief.find((x) => x.id === 'marge');
   if (k === 22) {
     ok(c.lectures.maitrise.anomalies.some((a) => a.secteur === 'marge' && a.nombre === 22), nom + ' : le Brief confirme 22 catégories tarifaires sur la Marge (lecture Maîtrise)');
-    ok(c.pulse.etats.find((x) => x.cle === 'marge').libelle === 'Anomalie confirmée' && /Marge/.test(E.synthese(c.pulse.etats).texte.split('À regarder : ')[1] || ''), nom + ' : Pulse dit « Anomalie confirmée » pour la Marge et la cite dans la synthèse : ' + E.synthese(c.pulse.etats).texte);
+    const synthP = E.synthese(c.pulse.etats).texte, nomsBrief = c.lectures.maitrise.anomalies.map((x) => x.secteur).filter((v, i, t) => t.indexOf(v) === i).map((id) => E.ORDRE.includes(id) ? id.charAt(0).toUpperCase() + id.slice(1) : id);
+    ok(c.pulse.etats.find((x) => x.cle === 'marge').libelle === 'Anomalie confirmée' && new RegExp('Anomalie confirmée : ' + nomsBrief.join(' et ') + '\\.').test(synthP) && !/À regarder : [^.]*marge/i.test(synthP), nom + ' : la synthèse dit « Anomalie confirmée : ' + nomsBrief.join(', ') + ' » comme le Brief, jamais sous « À regarder » : ' + synthP);
+    const prio = global.NexusPulsePriorites.construirePriorites({ etats: c.pulse.etats, jourStation: JOUR, rappels: [], controlesAValider: 0, missionsRestantes: 0, alertesInv: 0, alertesInvCritiques: 0, nbDecisions: 0, plafondDecisions: 3 });
+    ok(prio.lignes.some((l) => /marge : anomalie confirmée\./i.test(l.texte)) && !prio.lignes.some((l) => /marge[^.]*: à regarder\./i.test(l.texte)), nom + ' : « Mes priorités » dit aussi « anomalie confirmée », pas « à regarder »');
   } else {
     ok(marge.lecture.maitrise.etat !== 'mesuree' || (marge.lecture.maitrise.anomalies || []).length === 0, nom + ' : aucune anomalie de Marge sans signal confirmé');
   }
