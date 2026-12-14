@@ -50,6 +50,9 @@ ok(/en_retard/.test(pc.split('function noteVentesAnciennes')[1].split('function 
 ok(/if \(g === 'developper'\) corps = noteVentesAnciennes/.test(pc) && /Signaux en observation \(\$\{l\.length\}\), hors compte/.test(pc), 'A5 : signaux C/D/anciens repliés, hors compte ; A6 posé dans Développer');
 ok(/RAPPEL_SEUIL_ORGANISER_JOURS = 7/.test(lire('nexus-conseiller.js')), 'A1 : un rappel à plus de 7 jours va dans « À venir »');
 ok(!/\.from\(|\.rpc\(|insert\(|update\(|upsert\(|delete\(/.test(sansComm(lire('nexus-conseiller-cycle.js'))), 'le module de mesure ne lit ni n\'écrit rien');
+ok(/R2-BAISSE': \{ cle: 'perte', libelle: "Baisse de chiffre d'affaires" \}/.test(lire('nexus-impact-natures.js')) && !/Perte constat/.test(lire('nexus-impact-natures.js')), 'libellé R2 : « Baisse de chiffre d\'affaires », jamais « Perte constatée »');
+ok(/\$\{d\.rule_id === 'R2-BAISSE' \? '' : '\+'\}/.test(lire('NEXUS-Journal-v1.html')), 'Journal : pas de « + » devant une baisse');
+ok(/baisse de chiffre d'affaires du même ordre/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && /à durée égale/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && !/une perte supplémentaire/.test(lire('NEXUS-Centre-Intelligence-v1.html')), 'Centre d\'Intelligence : « baisse de chiffre d\'affaires à durée égale », jamais « perte »');
 // ouverture : aucune requête nouvelle dans la page
 const avant = require('child_process').execSync('git show origin/production:NEXUS-Cockpit-v2.html', { cwd: __dirname, maxBuffer: 1 << 26 }).toString();
 const tables = (s) => (s.match(/\.from\('[a-z_]+'\)|\.rpc\('[a-z_]+'/g) || []).sort().join();

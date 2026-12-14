@@ -234,7 +234,7 @@
         meta: estExclusion
           ? (d.recommandation.includes('—') ? d.recommandation.split('—')[1].trim() : 'Sans commentaire')
           : `Règle ${d.rule_id}`,
-        valeur: estExclusion ? '' : `+${Math.round(d.impact_eur).toLocaleString('fr-FR')}€`,
+        valeur: estExclusion ? '' : `${d.rule_id === 'R2-BAISSE' ? '' : '+'}${Math.round(d.impact_eur).toLocaleString('fr-FR')}€`, // lot 4a : une baisse de chiffre d'affaires ne porte pas de « + »
         valClasse: 'val-gold',
       });
     });
