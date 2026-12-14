@@ -75,7 +75,7 @@ IDS.forEach((id) => ok(avecInv.pulse.etats.find((x) => x.cle === id).statut === 
 ok(/function qualifierSignauxRisque\(signauxRisqueBruts\) \{ return NexusRisques\.qualifierSignauxPourSecteurs\(signauxRisqueBruts\); \}/.test(BRIEF) && !/signauxRisqueMargeQualifies = signauxRisqueBruts\s*\n\s*\.filter/.test(BRIEF), 'le Brief ne garde plus sa propre copie de la règle : il appelle NexusRisques.qualifierSignauxPourSecteurs');
 ok((APP.match(/chargerSignauxSite\(/g) || []).length === 1 && /chargerSignauxSite\(nexusClient, SITE_HOME, \{ statut: 'surveille' \}\)\.catch\(\(\) => null\)/.test(APP), 'l\'accueil lit les signaux une seule fois, comme le Brief (statut surveille), null en cas d\'échec');
 ok(!/qualifierEtEnregistrerRisquesPilote|enregistrerObservation|resoudreSignal/.test(APP), 'l\'accueil n\'écrit aucun signal (la requalification du jour reste celle du Brief)');
-ok(/nexus-risques-moteur\.js\?v=20261214r8/.test(APP) && /nexus-risques-donnees\.js\?v=/.test(APP), 'la page charge les modules de risques');
+ok(/nexus-risques-moteur\.js\?v=[^"]+/.test(APP) && /nexus-risques-donnees\.js\?v=/.test(APP), 'la page charge les modules de risques');
 
 // ---- mutants ----
 function avecApp(mut) { return pulseDeLaPage(mut); }
