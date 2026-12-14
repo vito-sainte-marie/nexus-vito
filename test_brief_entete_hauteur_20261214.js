@@ -42,7 +42,7 @@ function verifier(s) {
   res.push(['bureau, 900 à 1600 px (dont 1280 px mesuré) : 258 px', [900, 1024, 1280, 1600].every((w) => hauteur(R, w) === 258)]);
   res.push(['gabarit intermédiaire, 641 à 899 px (768 px mesuré à 362 px) : 362 px', [641, 768, 899].every((w) => hauteur(R, w) === 362)]);
   res.push(['640 px (mesuré) et 481 à 640 px : 280 px', hauteur(R, 640) === 280 && hauteur(R, 481) === 280]);
-  res.push(['375 px (mesuré à 338 px en fin de chargement) et 320 à 480 px : 338 px', [320, 375, 480].every((w) => hauteur(R, w) === 338)]);
+  res.push(['375 px (mesuré à 384 px en fin de chargement) et 320 à 480 px : 384 px', [320, 375, 480].every((w) => hauteur(R, w) === 384)]);
   res.push(['la pastille de couverture garde la même largeur avant et après la lecture (min-width:25ch), texte initial de longueur voisine du texte final', /#z1TxtCouverture\{display:inline-block; min-width:25ch;\}/.test(s.zones) && /<span id="z1TxtCouverture">Données : lecture en cours<\/span>/.test(s.brief)]);
   res.push(['la feuille est versionnée sur la page (?v= présent ; la valeur est réécrite par le build)', /nexus-brief-zones\.css\?v=[^"]+/.test(s.brief)]);
   return res;
@@ -56,7 +56,7 @@ const MUT = [
   ['texte initial de couverture long à nouveau', (s) => ({ ...s, brief: s.brief.replace('Données : lecture en cours</span>', 'Données : en cours de lecture</span>') })],
   ['réserve de 236 px à 1280 px', (s) => ({ ...s, zones: s.zones.replace('min-height:258px; margin', 'min-height:236px; margin') })],
   ['trou entre 481 et 640 px', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:640px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:280px;}', '@media (max-width:480px){\n  #nexus-header.nx-entete.nx-entete--direction{padding:20px 18px 16px; min-height:0;}') })],
-  ['palier de 480 px supprimé', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:338px;}}', '') })],
+  ['palier de 480 px supprimé', (s) => ({ ...s, zones: s.zones.replace('@media (max-width:480px){#nexus-header.nx-entete.nx-entete--direction{min-height:384px;}}', '') })],
   ['feuille non versionnée', (s) => ({ ...s, brief: s.brief.replace(/nexus-brief-zones\.css\?v=[^"]+/, 'nexus-brief-zones.css') })],
 ];
 for (const [nom, f] of MUT) { const s2 = f(SRC); if (JSON.stringify(s2) === JSON.stringify(SRC)) throw new Error('mutant sans effet : ' + nom); ok(verifier(s2).some(([, c]) => !c), 'mutant « ' + nom + ' » : détecté'); }
