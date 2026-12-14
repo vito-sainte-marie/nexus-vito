@@ -15,6 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <script src="nexus-theme.js"></script>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261206ch1">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <script defer src="nexus-navigation.js?v=20261213n2"></script>
 <script defer src="nexus-banniere-station.js"></script>
@@ -1113,16 +1114,16 @@
          un résumé qualitatif, pas un second calcul numérique concurrent
          de l'Indice Boussole de Brief. -->
     <div class="section-tag" style="padding-top:10px;">Votre entreprise aujourd'hui</div>
-    <div class="entreprise-card" id="entrepriseCard">
-      <div class="entreprise-synthese" id="entrepriseSynthese">Analyse en cours…</div>
-      <div class="entreprise-axes" id="entrepriseAxes"></div>
+    <div class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait" aria-busy="true" aria-label="Votre entreprise aujourd'hui">
+      <div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">Analyse en cours…</div>
+      <div class="entreprise-axes" id="entrepriseAxes"><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span><span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Chargement</span></span></div>
       <!-- Mini-fiche (11/08/2026, demande de Frédéric) : panneau inline qui
            s'ouvre sous les 6 axes au clic sur l'un d'eux (voir
            renderFicheAxe) — jamais une navigation immédiate. -->
       <div class="entreprise-fiche" id="entrepriseFiche" style="display:none;"></div>
       <div class="priorites-titre">Mes priorités</div>
-      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li class="priorites-vide">Analyse en cours…</li></ul>
-      <div class="reprise-bloc" id="entrepriseReprise" hidden>
+      <ul class="priorites-liste" id="entreprisePriorites" aria-live="polite"><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li><li class="priorites-vide nsk" data-k="block">Analyse en cours…</li></ul>
+      <div class="reprise-bloc nsk-sec" id="entrepriseReprise" data-state="wait" aria-busy="true" aria-label="Opérations en cours à la station" hidden>
         <div class="priorites-titre" id="entrepriseRepriseTitre">Opérations en cours à la station</div>
         <ul class="priorites-liste" id="entrepriseRepriseListe"></ul>
       </div>
@@ -1842,7 +1843,7 @@
 <script defer src="nexus-risques-moteur.js?v=20261214r8"></script>
 <script defer src="nexus-risques-donnees.js?v=20261204ld-1830"></script>
 <script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
-<script defer src="nexus-pulse-etats.js?v=20261214r8"></script>
+<script defer src="nexus-pulse-etats.js?v=20261214s2"></script>
 <script defer src="nexus-pulse-priorites.js?v=20261213g4"></script>
 <script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
@@ -1950,7 +1951,7 @@
     return check.statut === 'ok' ? check.secteurs : null;
   }
 
-  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque }) {
+  function construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente }) {
     const equipeDetail = domainesRadar && domainesRadar.totalPointages != null && domainesRadar.totalPointages >= SEUIL_MIN_POINTAGES_EQUIPE
       ? `Ponctualité mesurée sur ${domainesRadar.totalPointages} pointages. Équipe non notée : données de pointage en cours de fiabilisation.`
       : 'Pas encore assez de pointages enregistrés.';
@@ -1967,7 +1968,7 @@
         ...(signauxRisque ? NexusRisques.qualifierSignauxPourSecteurs(signauxRisque) : {}),
       });
     } catch (e) { console.error('Secteurs (Pulse):', e); return { indisponible: true, etats: [] }; }
-    return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation }) };
+    return { indisponible: false, etats: NexusPulseEtats.etatsPulse(secteurs, siteSecteurs.map(x => x.id), { equipeDetail, jourStation, enAttente: signauxEnAttente ? ['marge'] : [] }) };
   }
 
   // Zone cliquable = toute la cellule (pas seulement le texte), effet de
@@ -1993,8 +1994,8 @@
       renderFicheAxe();
       return;
     }
-    axesEl.innerHTML = axes.map((a, i) => `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
-    axesEl.querySelectorAll('.entreprise-axe').forEach(btn => {
+    axesEl.innerHTML = axes.map((a, i) => a.classe === 'attente' ? '<span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"></span><span class="axe-nom">Lecture en cours</span></span>' : `<button type="button" class="entreprise-axe${AXE_OUVERT === i ? ' actif' : ''}" data-idx="${i}"><span class="axe-icone" aria-hidden="true">${iconeModuleParLien(a.lien)}</span><span class="axe-point axe-point-${a.classe}" aria-hidden="true"></span><span class="axe-nom">${echapTexte(a.nom)}</span><span class="axe-etat axe-etat-${a.classe}">${echapTexte(a.libelle)}</span><span class="entreprise-axe-chevron" aria-hidden="true">${AXE_OUVERT === i ? '⌄' : '›'}</span></button>`).join('');
+    axesEl.querySelectorAll('button.entreprise-axe').forEach(btn => {
       btn.addEventListener('click', () => toggleFicheAxe(Number(btn.dataset.idx)));
     });
     renderFicheAxe();
@@ -2028,6 +2029,28 @@
     plus.textContent = p.tronque ? `${p.total - p.lignes.length} autre${p.total - p.lignes.length > 1 ? 's' : ''} dans Brief` : '';
   }
 
+  // Lot 6 (14/12/2026, fiche 7 du référentiel, option A) : « Opérations en cours à la station » se lit APRÈS la synthèse et les priorités.
+  // Mêmes trois lectures, même construction (NexusPulseReprise.construireReprise), même rendu : seule l'heure d'arrivée change.
+  // Pendant la lecture, le bloc reste caché ; il n'apparaît que s'il y a une opération à montrer.
+  function chargerRepriseDifferee() {
+    const bloc = document.getElementById('entrepriseReprise');
+    const ul = document.getElementById('entrepriseRepriseListe');
+    if (!bloc || !ul) return Promise.resolve();
+    // Le bloc reste caché pendant la lecture et n'apparaît que s'il y a au moins une opération : le cas le plus fréquent (rien à reprendre) ne déplace rien (règle 7, décalage nul).
+    bloc.hidden = true;
+    const lire = async () => {
+      const jour = await nexusAujourdhuiStation(SITE_HOME).catch(() => null);
+      const [repriseFdj, repriseInventaire, repriseTournees] = await Promise.all([
+        NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, jour).catch(() => null),
+        NexusAppDonnees.chargerRepriseInventaire(nexusClient, SITE_HOME, jour).catch(() => null),
+        NexusAppDonnees.chargerRepriseTournees(nexusClient, SITE_HOME).catch(() => null),
+      ]);
+      renderReprise(NexusPulseReprise.construireReprise({ jourStation: jour, fuseau: FUSEAU_STATION, maintenantIso: new Date().toISOString(), fdj: repriseFdj, inventaire: repriseInventaire, tournees: repriseTournees }));
+    };
+    return (window.NexusSkeleton ? window.NexusSkeleton.charge(bloc, lire, { min: 0, relancer: () => chargerRepriseDifferee() }) : lire())
+      .catch(e => { console.error('Opérations en cours (Pulse):', e); bloc.hidden = true; });
+  }
+
   function renderReprise(r) {
     const bloc = document.getElementById('entrepriseReprise');
     const ul = document.getElementById('entrepriseRepriseListe');
@@ -2038,11 +2061,11 @@
     bloc.hidden = false;
   }
 
-  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque, repriseFdj, repriseInventaire, repriseTournees }) {
+  function renderEntrepriseAujourdhui({ facteurs, margePlusResultat, constatTempo, statutOperationsVal, detailOperations, totalJoursOperations, controlesVerify, domainesRadar, nbDecisionsAExaminer, statutCarburants, alertesFdjNonVues, cibleRes, role, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente, garderAxe }) {
     const syntheseEl = document.getElementById('entrepriseSynthese');
 
-    AXE_OUVERT = null;
-    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque });
+    if (!garderAxe) AXE_OUVERT = null;
+    const domaines = construireEtatsDomaines({ facteurs, margePlusResultat, constatTempo, controlesVerify, domainesRadar, statutCarburants, siteSecteurs, fdjResume, nbCritiquesCaisse, jourStation, alertesInv, alertesInvCritiques, signauxRisque, signauxEnAttente });
     renderAxesEntreprise(domaines.etats, domaines.indisponible);
     const synth = NexusPulseEtats.synthese(domaines.etats, domaines.indisponible);
     syntheseEl.textContent = synth.texte;
@@ -2055,7 +2078,6 @@
       nbDecisions: nbDecisionsAExaminer, plafondDecisions: 3,
     });
     renderPriorites(priorites);
-    renderReprise(NexusPulseReprise.construireReprise({ jourStation, fuseau: FUSEAU_STATION, maintenantIso: new Date().toISOString(), fdj: repriseFdj, inventaire: repriseInventaire, tournees: repriseTournees }));
   }
 
   // Carte Tempo — lot G8 (11/11/2026) : la carte affiche un CONSTAT
@@ -2286,6 +2308,18 @@
   async function initPosteManager(employee) {
     SITE_HOME = employee.site_id;
     poserBanniereBandeau(SITE_HOME);   // dès l'arrivée : la photo n'attend pas les lectures
+    // Lot 6 (14/12/2026, option A de la fiche) : le premier écran (synthèse, axes, priorités) est un squelette à la forme finale dès le
+    // premier rendu (nexus-skeleton.js), révélé UNE fois quand le premier lot est lu. Rien n'est calculé autrement.
+    let finPremierLot = () => {}, echecPremierLot = () => {};
+    const premierLot = new Promise((ok, ko) => { finPremierLot = ok; echecPremierLot = ko; });
+    const carteEntreprise = document.getElementById('entrepriseCard');
+    if (window.NexusSkeleton && carteEntreprise) {
+      window.NexusSkeleton.charge(carteEntreprise, () => premierLot, { page: true, min: 0, relancer: () => location.reload() }).catch(() => { /* l'état erreur est posé par le composant */ });
+    }
+    // Tempo lit tout l'historique de caisse : c'est la lecture la plus longue, elle part la première (avant même le fuseau).
+    const lectureTempo = NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true });
+    lectureTempo.catch(() => { /* l'erreur est relayée par le premier lot */ });
+    try {
     // A3 / C1c-4b : fuseau du commerce résolu une fois, puis transmis.
     const fuseauAccueil = await NexusStation.fuseauDeLaStation(SITE_HOME);
     FUSEAU_STATION = fuseauAccueil.timezone || null;
@@ -2311,17 +2345,13 @@
       missionsRestantes,
       alertesInv,
       alertesInvCritiques,
-      signauxRisque,
-      repriseFdj,
-      repriseInventaire,
-      repriseTournees,
     ] = await Promise.all([
       NexusAppDonnees.calculerCandidatsHome(nexusClient, SITE_HOME, employee.role, { partage: true }),
       NexusAppDonnees.chargerValideesHome(nexusClient, SITE_HOME),
       NexusAppDonnees.chargerDomainesRadarHome(nexusClient, SITE_HOME),
       NexusConseillerDonnees.chargerControlesVerifyRestants(nexusClient, SITE_HOME, FUSEAU_STATION),
       NexusAppDonnees.chargerMargePlusHome(nexusClient, SITE_HOME, { partage: true }),
-      NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true }),
+      lectureTempo,
       NexusConseillerDonnees.chargerMessagesAdvisor(nexusClient, SITE_HOME),
       chargerFavorisHome(employee.id),
       NexusAppDonnees.chargerStatutCarburantsHome(nexusClient, SITE_HOME, FUSEAU_STATION),
@@ -2336,13 +2366,6 @@
       NexusBriefDonnees.chargerMissionsRestantes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_HOME).catch(() => null),
       NexusBriefDonnees.chargerAlertesInventaireCritiquesOuvertes(nexusClient, SITE_HOME).catch(() => null),
-      // Voix unique Pulse/Brief (14/12/2026) : les signaux de risque déjà qualifiés et enregistrés (une seule lecture de nexus_risk_signals, la même que celle
-      // sur laquelle le Brief s'assemble d'abord). Pulse n'écrit rien : la requalification du jour reste celle du Brief. `null` en cas d'échec : « indisponible ».
-      NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_HOME, { statut: 'surveille' }).catch(() => null),
-      // PULSE-05, « Opérations en cours à la station » : trois lectures de plus (voir la PR), `null` en cas d'échec.
-      nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, j)).catch(() => null),
-      nexusAujourdhuiStation(SITE_HOME).then(j => NexusAppDonnees.chargerRepriseInventaire(nexusClient, SITE_HOME, j)).catch(() => null),
-      NexusAppDonnees.chargerRepriseTournees(nexusClient, SITE_HOME).catch(() => null),
     ]);
     afficherHeureRecalcul();
 
@@ -2373,7 +2396,7 @@
       { nom: 'Carburants', date: statutCarburants && statutCarburants.fraicheur && statutCarburants.fraicheur.dateReference },
       { nom: 'Commerce', date: facteurs && facteurs.dateFinPaire },
     ]);
-    renderEntrepriseAujourdhui({
+    const argsEntreprise = {
       facteurs, margePlusResultat, constatTempo,
       statutOperationsVal: constatTempo.statutOperations,
       detailOperations: constatTempo.detailOperations,
@@ -2387,9 +2410,10 @@
       siteSecteurs, fdjResume: candidatsFdjObj ? candidatsFdjObj.resume : null,
       nbCritiquesCaisse: candidatsCaisseObj ? candidatsCaisseObj.raw.filter(c => c.statut === 'critique').length : null,
       jourStation: await publierRappelsUrgents(rappelsPulse, SITE_HOME),
-      rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques, signauxRisque,
-      repriseFdj, repriseInventaire, repriseTournees,
-    });
+      rappelsPulse, controlesAValider, missionsRestantes, alertesInv, alertesInvCritiques,
+    };
+    // Voix unique : la maîtrise de la Marge attend la lecture des signaux de risque (second lot). Jusque-là, son axe est un squelette.
+    renderEntrepriseAujourdhui({ ...argsEntreprise, signauxEnAttente: true });
 
     // Priorités / à surveiller / meilleure opportunité (26/07/2026, demande
     // de Frédéric, suite au tableau de critique) : remplace les volumes
@@ -2410,6 +2434,23 @@
       nbRecommandations: nbPriorites,
       statutCarburants, alertesFdjNonVues, estCreateur: !!employee.est_createur,
     }, favorisLus);
+
+    // Premier écran prêt : on le révèle, puis on lit les opérations en cours (second lot, hors du premier écran).
+    if (window.NexusDiagPerf && window.NexusDiagPerf.actif) {
+      window.NexusDiagPerf.marque('nexus:pulse-synthese');
+      window.NexusDiagPerf.joindre('requetesAvantSynthese', (window.NexusDiagPerf._reqs || []).length);
+    }
+    finPremierLot();
+    chargerRepriseDifferee();
+    // Second lot, en parallèle des opérations en cours : les signaux enregistrés (une lecture, aucune écriture), puis UNE seule mise à jour de la carte.
+    // Échec de lecture (exception) : on dit ce qu'on sait, sans signal : l'état rendu est celui du moteur sans maîtrise confirmée, comme le Brief.
+    NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_HOME, { statut: 'surveille' }).catch(() => null)
+      .then(signauxRisque => renderEntrepriseAujourdhui({ ...argsEntreprise, signauxRisque, signauxEnAttente: false, garderAxe: true }))
+      .catch(e => console.error('Signaux de risque (Pulse):', e));
+    } catch (e) {
+      echecPremierLot(e);
+      throw e;
+    }
   }
 
   // Pointage du manager (24/07/2026, refactoré le 27/07/2026) — voir
@@ -4397,6 +4438,8 @@
     });
   }
 </script>
+<script defer src="nexus-skeleton.js?v=20261206ch1"></script>
+<script defer src="nexus-reveal.js?v=20261206ch1"></script>
 <script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>
 </body>
 </html>
