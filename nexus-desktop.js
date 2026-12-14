@@ -934,6 +934,21 @@ function nexusHrefsAVerrouiller(hrefs, parHref, forfait, estProfessional) {
   if (forfait === null || forfait === undefined || estProfessional(forfait)) return [];
   return hrefs.filter(h => { const m = parHref(h); return !!m && m.forfait === 'professional'; });
 }
+// Sélecteur Sombre / Jour / Auto dans le menu partagé (barre latérale et feuille « Menu »), demande du gérant du 14/12/2026 (Guardian 409, 7704698553).
+// Une seule implémentation : NexusTheme.menuHtml / brancherMenu (nexus-theme.js), la même que celle du menu de Pulse. Sur une page sans nexus-theme.js,
+// `NexusTheme` n'existe pas : rien n'est montré, jamais un réglage sans effet.
+function nexusSelecteurThemeHtml() {
+  if (typeof window === 'undefined' || !window.NexusTheme || typeof window.NexusTheme.menuHtml !== 'function') return '';
+  return '<div class="nexus-selecteur-theme">' + window.NexusTheme.menuHtml() + '</div>';
+}
+function nexusInstallerSelecteurTheme(sidebar) {
+  try {
+    const html = nexusSelecteurThemeHtml();
+    if (!html || !sidebar || sidebar.querySelector('.nexus-selecteur-theme')) return;
+    sidebar.insertAdjacentHTML('beforeend', html);
+    window.NexusTheme.brancherMenu(sidebar.querySelector('.nexus-selecteur-theme'));
+  } catch (e) { /* le menu reste utilisable sans le sélecteur */ }
+}
 function nexusInstallerAccordeonSidebar(sidebar) {
   const defil = sidebar.querySelector('.nexus-sidebar-scroll');
   if (!defil) return;
@@ -1141,6 +1156,8 @@ function nexusOuvrirMenuMobile(forfait) {
   bascule.style.cssText = 'width:100%;min-height:48px;margin:4px 0;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
   bascule.addEventListener('click', nexusBasculerVueBureau);
   fond.appendChild(bascule);
+  const selecteurHtml = nexusSelecteurThemeHtml();
+  if (selecteurHtml) { const zone = document.createElement('div'); zone.innerHTML = selecteurHtml; const bloc = zone.firstChild; fond.appendChild(bloc); window.NexusTheme.brancherMenu(bloc); }
   // PULSE-06 (A) : le menu hamburger de l'accueil n'existe plus pour la gestion. Ce que la feuille ne couvrait pas (accès hors registre)
   // y est : Jaugeage et Relevés d'index (« Terrain »), Changer de poste, Se déconnecter. Mêmes liens que le menu hamburger (NexusMenuAccueil).
   const styleLigne = 'display:flex;align-items:center;width:100%;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hairline,#26303b);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;';
@@ -1207,6 +1224,7 @@ function nexusInitVueBureau() {
     nexusRoleGestion().then((gestion) => { estGestion = gestion; return nexusGroupesPourRole(gestion); }).then((groupes) => {
       sidebar.innerHTML = nexusConstruireSidebarHTML(groupes);
       if (estGestion) nexusInstallerRechercheUniverselle(sidebar);
+      nexusInstallerSelecteurTheme(sidebar);
       if (estGestion) nexusInstallerAccordeonSidebar(sidebar);
       nexusInstallerCurseurSidebar();
       nexusInstallerTooltipsSidebar();

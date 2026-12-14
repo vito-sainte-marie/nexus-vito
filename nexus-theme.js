@@ -183,8 +183,24 @@
     if (doc.addEventListener) doc.addEventListener('visibilitychange', appliquer);
   }
 
+  // Sélecteur Sombre / Jour / Auto : UNE seule implémentation (Guardian 409, 7704698553, demande du gérant du 14/12/2026). Le menu de Pulse, la barre latérale
+  // et la feuille « Menu » des autres pages l'appellent ; aucune copie du balisage ni du style. Jetons seulement (--hairline, --cyan), aucune couleur en dur.
+  // Une page sans nexus-theme.js n'a pas `NexusTheme` : l'appelant ne montre alors rien (on ne montre jamais un réglage sans effet).
+  const CSS_SELECTEUR = '.mm-theme{display:flex;gap:6px;padding:4px 12px 8px;}'
+    + '.mm-theme-btn{flex:1;min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--hairline);background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer;}'
+    + '.mm-theme-btn.mm-theme-actif{border-color:var(--cyan);color:var(--cyan);}'
+    + '.mm-theme-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}'
+    + '.nexus-selecteur-theme .mm-titre{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;padding:0 12px;}'
+    + 'body.nexus-menu-rail .nexus-selecteur-theme{display:none;}';
+  function injecterCss(doc) {
+    if (etat.cssSelecteur || !doc || !doc.createElement || !doc.head || !doc.head.appendChild) return;
+    etat.cssSelecteur = true;
+    const st = doc.createElement('style'); st.setAttribute && st.setAttribute('data-nexus-selecteur-theme', '1'); st.textContent = CSS_SELECTEUR;
+    doc.head.appendChild(st);
+  }
   // Bloc du menu ☰ (rendu côté page, aucune logique métier).
   function menuHtml() {
+    injecterCss(root && root.document);
     const libelle = { sombre: 'Sombre', jour: 'Jour', auto: 'Auto' };
     // Sans choix explicite en vue bureau, c'est Sombre qui est actif.
     const actif = !etat.explicite && etat.bureau ? 'sombre' : etat.reglage;
@@ -200,8 +216,11 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         definirReglage(b.getAttribute('data-theme-reglage'));
-        conteneur.querySelectorAll('[data-theme-reglage]').forEach((x) => {
-          const actif = x === b;
+        // Tous les sélecteurs de la page (menu, barre latérale, feuille) suivent le même choix, sans rechargement.
+        const doc = (conteneur.ownerDocument && conteneur.ownerDocument.querySelectorAll) ? conteneur.ownerDocument : conteneur;
+        const reglage = b.getAttribute('data-theme-reglage');
+        doc.querySelectorAll('[data-theme-reglage]').forEach((x) => {
+          const actif = x.getAttribute('data-theme-reglage') === reglage;
           x.classList.toggle('mm-theme-actif', actif);
           x.setAttribute('aria-pressed', actif ? 'true' : 'false');
         });
@@ -212,7 +231,7 @@
   const api = {
     CLE_REGLAGE, CLE_FUSEAU, CLE_VUE_BUREAU, REGLAGES, DEBUT_JOUR, FIN_JOUR, SOMBRE, JOUR, JOUR_COMPLEMENT,
     reglageValide, lireReglageExplicite, lireVueBureau, themeAuto, calculerTheme, heureDansFuseau, lireReglage, cssJour,
-    definirReglage, definirFuseau, reglageCourant: () => etat.reglage, menuHtml, brancherMenu,
+    definirReglage, definirFuseau, reglageCourant: () => etat.reglage, menuHtml, brancherMenu, CSS_SELECTEUR,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) {
