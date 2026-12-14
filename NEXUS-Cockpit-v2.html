@@ -1100,12 +1100,12 @@
     // Lot 3b : « Traité aujourd'hui (N) » en fin de Suivre, hors compte, replié : les éléments résolus dont la résolution tombe dans le jour de la station (signaux et rappels ; les écarts de caisse ne sont pas lus par la vue `v_caisse_ecart_a_traiter`).
     // Lot 4a (A6) : si l'import des ventes est en retard, Développer le dit, avec la période réellement lue (ancienneté de la donnée : fin de période), distincte du retard d'import (cadence). Aucun seuil nouveau.
     // Forme réelle de import_cadence_etat (migration 20261129160000) : { evaluable, etat (global : en_retard si les ventes OU le stock le sont), retard_jours, ventes: { suivi, etat, dernier_import, periode_debut, periode_fin }, stock: {...} }.
-    // Ici seule l'étape des VENTES compte : `ventes.etat`. Repli sur l'état global seulement si la réponse n'a pas de bloc `ventes` (forme plate des anciennes épreuves). `periode_debut/fin` de la cadence désignent la période ATTENDUE :
+    // Ici seule l'étape des VENTES compte : `ventes.etat`, « en_retard » ou « jamais » (Guardian 7717074824 : une seule forme, aucun repli sur l'état global). `periode_debut/fin` de la cadence désignent la période ATTENDUE :
     // elles ne sont jamais lues ici ; les dates affichées sont celles des ventes que les cartes ont réellement lues.
     function ventesEnRetard() {
       if (!IMPORT_CADENCE) return false;
       const v = IMPORT_CADENCE.ventes;
-      return String(v && typeof v === 'object' && v.etat != null ? v.etat : IMPORT_CADENCE.etat) === 'en_retard';
+      return !!v && (v.etat === 'en_retard' || v.etat === 'jamais');
     }
     function noteVentesAnciennes(plans) {
       if (!ventesEnRetard()) return '';
