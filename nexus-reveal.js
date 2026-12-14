@@ -2,12 +2,12 @@
    Trois outils : Count (compteur), Motion (apparition d'une section, barres), Transition (ancienne valeur vers la nouvelle).
    Déclenché par l'événement nsk-ready de nexus-skeleton.js. Une seule boucle requestAnimationFrame, 24 compteurs au plus,
    opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
-   part de 90 % de la valeur et ne dure jamais plus de 600 ms. Quelle que soit l'heure d'arrivée, compteur, barre et jauge se révèlent toujours.
+   part de 90 % de la valeur et ne dure jamais plus de 450 ms (jeton --m-d-count, référentiel v1.2). Quelle que soit l'heure d'arrivée, compteur, barre et jauge se révèlent toujours.
    Balisage : <span data-count="1234.5" data-dec="1">1 234,5</span> (la valeur officielle est dans data-count, sans unité ; le marqueur doit déjà porter le chiffre formaté
    au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
 (function (root) {
   'use strict';
-  var D = { REVEAL: 600, COUNT: 600, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
+  var D = { REVEAL: 300, COUNT: 450, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
   var doc = typeof document !== 'undefined' ? document : null;
 
   /* Les durées viennent des jetons --m-* quand la page les porte ; les valeurs ci-dessus ne sont que le repli de test. */
@@ -98,7 +98,7 @@
   }
   /* La fin est calée sur l'instant d'arrivée de la section (opt.fin, en ms performance.now) : le décalage entre indicateurs
      et le départ tardif (observeur) se retranchent de la durée au lieu de s'y ajouter. Budget = REVEAL moins une image,
-     pour que la dernière image animée tombe au plus à 600 ms. */
+     pour que la dernière image animée tombe au plus à 450 ms (jeton --m-d-count). */
   function lancer(el, de, a, dec, barres, opt) {
     var debut = maintenant(), duree = Math.min(D.COUNT, opt.duree || D.COUNT);
     if (opt.fin != null) duree = Math.min(duree, Math.max(D.MICRO, opt.fin - debut - (opt.delai || 0)));

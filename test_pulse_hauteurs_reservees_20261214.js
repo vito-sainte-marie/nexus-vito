@@ -17,6 +17,7 @@ function verifier(src, dsk) {
   res.push(['bandeau : la ligne de signature et la ligne de date gardent leur hauteur (1,5 em, l\'interligne de .nx-signature) avant l\'arrivée du texte', /#pulseSignature, #pulseDate\{min-height:1\.5em;\}/.test(src)]);
   res.push(['synthèse : trois lignes réservées sur mobile, deux sur bureau', /#entrepriseSynthese\{min-height:calc\(14px \* 1\.65 \* 3\);\}/.test(src) && /body\.nexus-desktop #entrepriseSynthese\{min-height:calc\(14px \* 1\.65 \* 2\);\}/.test(src)]);
   res.push(['priorités : trois lignes de 44 px et leurs deux interstices réservés', /#entreprisePriorites\{min-height:calc\(3 \* 44px \+ 2 \* 2px\);\}/.test(src)]);
+  res.push(['mobile : priorités à 48 px par ligne et axes à 92 px minimum, fantômes et vrais axes ensemble (remesure 7699681262)', /body:not\(\.nexus-desktop\) #entreprisePriorites\{min-height:calc\(3 \* 48px \+ 2 \* 2px\);\}/.test(src) && /body:not\(\.nexus-desktop\) \.priorites-ligne\.nsk\{min-height:48px;\}/.test(src) && /body:not\(\.nexus-desktop\) \.entreprise-axes \.entreprise-axe\{min-height:92px;\}/.test(src)]);
   res.push(['les trois fantômes de priorité utilisent la ligne réelle (.priorites-ligne, 44 px minimum)', (carte.match(/<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">/g) || []).length === 3 && /\.priorites-ligne\{[^}]*min-height:44px/.test(src)]);
   const ghost = '<span class="entreprise-axe nsk" data-k="block" aria-hidden="true"><span class="axe-icone"><span class="axe-icone-fantome"></span></span><span class="axe-point"></span><span class="axe-nom">';
   res.push(['les six fantômes d\'axe portent la structure d\'un vrai axe (icône 20 px, point, nom, état, chevron)', carte.split(ghost).length - 1 === 6 && /axe-etat">Lecture en cours<\/span><span class="entreprise-axe-chevron">›<\/span><\/span>/.test(carte) && /\.entreprise-axe \.axe-icone-fantome\{display:block; width:20px; height:20px;\}/.test(src) && /\.entreprise-axe \.axe-icone\{[^}]*width:20px; height:20px/.test(src)]);
@@ -35,6 +36,7 @@ const mutants = [
   ['les priorités ne sont plus réservées', (s) => s.replace('#entreprisePriorites{min-height:calc(3 * 44px + 2 * 2px);}', '')],
   ['un fantôme d\'axe sans icône', (s) => s.replace('<span class="axe-icone"><span class="axe-icone-fantome"></span></span>', '<span class="axe-icone"></span>')],
   ['les fantômes de priorité redeviennent des lignes basses', (s) => s.split('<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">').join('<li class="priorites-vide nsk" data-k="block"><span>')],
+  ['les axes mobiles ne partagent plus une hauteur minimale', (s) => s.replace('.entreprise-axes .entreprise-axe{min-height:92px;}', '.entreprise-axes .entreprise-axe{}')],
   ['le parcours n\'est plus réservé', (s) => s.replace('am-parcours-attendu{min-height:104px;}', 'am-parcours-attendu{}')],
 ];
 {

@@ -110,10 +110,9 @@
   .legend-line b{font-weight:700;}
 
   @font-face{font-family:'Plex Sans Secours'; font-weight:400; src:local('Liberation Sans'), local('Arial'), local('Helvetica Neue'), local('DejaVu Sans'); ascent-override:102.5%; descent-override:27.5%; line-gap-override:0%; size-adjust:100%;}
-  /* Lot CH-1 (chargement premium) : squelettes à la forme finale (composant nexus-skeleton.css), ligne cyan d'en-tête, durées propres à Brief.
-     Exception à la doctrine § 11, décision du gérant (06/12) validée par Guardian (7464316128) : apparition 300 ms, compteur 450 ms, reflet 1 800 ms,
-     pour Brief seulement ; les autres pages gardent 600 ms, 600 ms et 2 200 ms jusqu'à leur propre lot. */
-  :root{--m-d-reveal:300ms; --m-d-count:450ms; --m-d-sweep:1800ms;}
+  /* Lot CH-1 (chargement premium) : squelettes à la forme finale (composant nexus-skeleton.css), ligne cyan d'en-tête (composant commun, nexus-skeleton.css).
+     Les durées propres à Brief (apparition 300 ms, compteur 450 ms, reflet 1 800 ms) sont désormais les jetons par défaut de nexus-mouvement.css pour toutes les pages
+     Reveal : décision du gérant du 14/12/2026, référentiel v1.2. Brief n'a plus d'exception locale. */
   .ch-squelette .z2{margin-top:22px;}
   .ch-lectures{display:grid; gap:10px;}
   .ch-bloc{display:block; width:100%; height:64px;}
@@ -124,16 +123,9 @@
   .rubrique em{font-style:normal; border-radius:999px; padding:1px 8px; background:color-mix(in srgb, var(--cyan) 14%, transparent); color:var(--cyan); letter-spacing:.06em;}
   .ch-squelette .z2-pied{transition:min-height var(--m-d-reveal) var(--m-ease-std, cubic-bezier(.2,0,0,1));}
   @media (prefers-reduced-motion:reduce){.ch-squelette .z2-pied{transition:none;}}
-  .ch-ligne{position:relative; z-index:2; height:2px; margin:-2px 28px 0; border-radius:2px; overflow:hidden; background:transparent; pointer-events:none;}
-  .ch-ligne::after{content:""; position:absolute; top:0; bottom:0; left:0; width:34%; background:var(--cyan); opacity:0; transform:translateX(-100%);}
-  body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne{background:color-mix(in srgb, var(--cyan) 18%, transparent);}
-  body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne::after{opacity:1; animation:ch-ligne var(--m-d-sweep) var(--m-ease-bar, cubic-bezier(.5,0,.5,1)) infinite;}
   .ch-arrivee{animation:ch-arrivee var(--m-d-reveal) var(--m-ease-out, cubic-bezier(.22,1,.36,1)) backwards;}
   @keyframes ch-arrivee{from{opacity:0;} to{opacity:1;}}
   @media (prefers-reduced-motion:reduce){.ch-arrivee{animation:none;}}
-  @keyframes ch-ligne{from{transform:translateX(-100%);} to{transform:translateX(300%);}}
-  @media (prefers-reduced-motion:reduce){body:has(#briefRoot[data-state="wait"], #briefRoot[data-state="loading"], #briefRoot[data-state="refresh"]) .ch-ligne::after{animation:none; transform:none; width:100%; opacity:.5;}}
-  @media print{.ch-ligne{display:none;}}
 
   /* LOT B (Brief v4) : en-tête, trois lectures, grille de secteurs. Jetons de page uniquement, Jour et Nuit par nexus-theme.js. */
   .visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
@@ -384,11 +376,11 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261205t11">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-entete.css?v=20261205t11">
 <link rel="stylesheet" href="nexus-brief-zones.css?v=20261206r1">
 <link rel="stylesheet" href="nexus-brief-performance.css?v=20261206r4">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261206ch1">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
@@ -404,7 +396,7 @@
   <div class="header nx-entete nx-entete--direction" id="nexus-header"></div>
   <div class="ch-ligne" aria-hidden="true"></div>
   <div class="divider"></div>
-  <div id="briefRoot" class="nsk-sec" data-state="wait" aria-busy="true" aria-label="Brief">
+  <div id="briefRoot" class="nsk-sec" data-racine data-state="wait" aria-busy="true" aria-label="Brief">
    <div class="nsk-body">
     <div class="ch-squelette" aria-hidden="true">
       <section class="z2">
@@ -485,8 +477,8 @@
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script defer src="nexus-brief-objectifs.js?v=20261213rp1d"></script>
-<script defer src="nexus-skeleton.js?v=20261206ch1"></script>
-<script defer src="nexus-reveal.js?v=20261206ch1"></script>
+<script defer src="nexus-skeleton.js?v=20261214-1200"></script>
+<script defer src="nexus-reveal.js?v=20261214-1200"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ============================================================

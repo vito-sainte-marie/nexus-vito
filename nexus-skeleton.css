@@ -47,9 +47,9 @@
 .nsk-sec[data-state=loading] .nsk img{visibility:hidden}
 
 /* A : squelette de page. Posé dès le premier rendu (wait) ; la lueur ne part qu'après 300 ms (loading). */
-.nsk-sec[data-state=loading] .nsk::before{background:linear-gradient(100deg,var(--sk-base) 30%,var(--sk-hi) 50%,var(--sk-base) 70%);background-size:260% 100%;animation:nsk-a var(--m-d-sweep,2200ms) linear infinite}
+.nsk-sec[data-state=loading] .nsk::before{background:linear-gradient(100deg,var(--sk-base) 30%,var(--sk-hi) 50%,var(--sk-base) 70%);background-size:260% 100%;animation:nsk-a var(--m-d-sweep,1800ms) linear infinite}
 @keyframes nsk-a{from{background-position:130% 0}to{background-position:-130% 0}}
-.nsk-sec[data-state=partial] .nsk::before,.nsk-sec[data-state=ready] .nsk::before{opacity:0;transition:opacity max(var(--m-d-min,180ms),calc(var(--m-d-reveal,600ms) - var(--m-frame,17ms) - var(--d,0ms))) var(--m-ease-std,cubic-bezier(.2,0,0,1)) var(--d,0ms)}
+.nsk-sec[data-state=partial] .nsk::before,.nsk-sec[data-state=ready] .nsk::before{opacity:0;transition:opacity max(var(--m-d-min,180ms),calc(var(--m-d-reveal,300ms) - var(--m-frame,17ms) - var(--d,0ms))) var(--m-ease-std,cubic-bezier(.2,0,0,1)) var(--d,0ms)}
 .nsk-sec[data-state=partial] .nsk,.nsk-sec[data-state=partial] .nsk>*,.nsk-sec[data-state=ready] .nsk,.nsk-sec[data-state=ready] .nsk>*{animation:nsk-in max(120ms,calc(var(--m-d-fade,320ms) - var(--d,0ms))) var(--m-ease-out,cubic-bezier(.22,1,.36,1)) backwards;animation-delay:var(--d,0ms)}
 @keyframes nsk-fade{from{opacity:0}to{opacity:1}}
 @keyframes nsk-in{from{opacity:0;transform:translateY(var(--m-lift-card,2px))}to{opacity:1;transform:none}}
@@ -78,3 +78,14 @@
 }
 
 @media print{.nsk-sec,.nsk-sec *,.nsk-sec *::before,.nsk-sec *::after{animation:none!important;transition:none!important}}
+
+/* Ligne cyan d'en-tête de chargement (lot CH-1, étendue à toutes les pages Reveal le 14/12/2026, décision du gérant, référentiel v1.2).
+   Une page pose <div class="ch-ligne" aria-hidden="true"></div> sous son en-tête et marque sa section racine par data-racine : la ligne est active tant que
+   cette section est en wait, loading ou refresh. Aucune durée ni couleur en dur : jetons --m-d-sweep, --m-ease-bar et --cyan. Mouvement réduit : ligne fixe. */
+.ch-ligne{position:relative;z-index:2;height:2px;margin:-2px 28px 0;border-radius:2px;overflow:hidden;background:transparent;pointer-events:none}
+.ch-ligne::after{content:"";position:absolute;top:0;bottom:0;left:0;width:34%;background:var(--cyan);opacity:0;transform:translateX(-100%)}
+body:has([data-racine][data-state="wait"],[data-racine][data-state="loading"],[data-racine][data-state="refresh"]) .ch-ligne{background:color-mix(in srgb,var(--cyan) 18%,transparent)}
+body:has([data-racine][data-state="wait"],[data-racine][data-state="loading"],[data-racine][data-state="refresh"]) .ch-ligne::after{opacity:1;animation:ch-ligne var(--m-d-sweep,1800ms) var(--m-ease-bar,cubic-bezier(.5,0,.5,1)) infinite}
+@keyframes ch-ligne{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){body:has([data-racine][data-state="wait"],[data-racine][data-state="loading"],[data-racine][data-state="refresh"]) .ch-ligne::after{animation:none;transform:none;width:100%;opacity:.5}}
+@media print{.ch-ligne{display:none}}

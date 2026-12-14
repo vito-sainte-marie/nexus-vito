@@ -8,9 +8,10 @@
   --m-d-fade:320ms;
   --m-frame:17ms;
   --m-d-min:180ms;
-  --m-d-reveal:600ms;
+  --m-d-reveal:300ms;   /* décision du gérant du 14/12/2026 (référentiel v1.2) : 300 ms, avant 600 ms ; le Brief les portait déjà (CH-1) */
+  --m-d-count:450ms;    /* compteur : 450 ms, avant 600 ms */
   --m-d-bar:1000ms;
-  --m-d-sweep:2200ms;
+  --m-d-sweep:1800ms;   /* reflet : 1 800 ms, avant 2 200 ms */
   --m-d-trace:1600ms;
   --m-stagger:60ms;
   --m-stagger-max:360ms;

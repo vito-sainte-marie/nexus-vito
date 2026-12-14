@@ -13,11 +13,12 @@ t('ancien écran d\'attente, liste de contrôle et délais fixes supprimés', ()
   ['plans-loading', 'nexusSpin', 'loading-dots', 'brief-loading-checklist', 'briefLoadingMsg', 'briefLoadingChecklist', 'demarrerAnimationChargement', 'ANIMATION_CHARGEMENT', 'demarrerSequenceFinale', 'surResolutionSecteur', 'onMargeResolue', 'onOperationsResolue', 'onFdjResolue', 'onCarburantsResolue'].forEach(m => assert.ok(!P.includes(m), 'reste : ' + m));
 });
 t('aucun plancher d\'affichage pour le Brief (min: 0)', () => assert.ok(/NexusSkeleton\.charge\(racine, premiereCharge, \{ page: true, min: 0,/.test(P)));
-t('durées propres au Brief : 300 / 450 / 1800 ms', () => assert.ok(/--m-d-reveal:300ms;\s*--m-d-count:450ms;\s*--m-d-sweep:1800ms;/.test(P)));
+t('durées 300 / 450 / 1800 ms : jetons par défaut communs (référentiel v1.2), plus d\'exception locale au Brief', () => { assert.ok(/--m-d-reveal:300ms;[^\n]*\n\s*--m-d-count:450ms;[^\n]*\n[^\n]*\n\s*--m-d-sweep:1800ms;/.test(lire('nexus-mouvement.css')) || (/--m-d-reveal:300ms/.test(lire('nexus-mouvement.css')) && /--m-d-count:450ms/.test(lire('nexus-mouvement.css')) && /--m-d-sweep:1800ms/.test(lire('nexus-mouvement.css')))); assert.ok(!/--m-d-(reveal|count|sweep)\s*:/.test(P.replace(/\/\*[\s\S]*?\*\//g, ''))); });
 t('ligne cyan : animée en chargement, statique en mouvement réduit, absente à l\'impression', () => {
-  assert.ok(/\.ch-ligne::after[^}]*animation:ch-ligne var\(--m-d-sweep\)/.test(P));
-  assert.ok(/prefers-reduced-motion:\s*reduce\)[\s\S]{0,400}\.ch-ligne::after[^}]*animation:none/.test(P));
-  assert.ok(/@media print[\s\S]{0,400}\.ch-ligne/.test(P));
+  const C0 = lire('nexus-skeleton.css'); // composant commun depuis le 14/12/2026
+  assert.ok(/\.ch-ligne::after\{[^}]*animation:ch-ligne var\(--m-d-sweep[,)]/.test(C0));
+  assert.ok(/prefers-reduced-motion:\s*reduce\)\{[^}]*\.ch-ligne::after\{[^}]*animation:none/.test(C0));
+  assert.ok(/@media print\{\.ch-ligne/.test(C0));
   assert.ok(/<div class="ch-ligne" aria-hidden="true"><\/div>/.test(P));
 });
 t('état « partial » ajouté au composant, huit états', () => {
@@ -45,11 +46,11 @@ t('accessibilité : région annoncée par le composant, squelette masqué', () =
   assert.ok(/aria-busy/.test(S) && /annoncer/.test(S), 'annonce et aria-busy portés par le composant');
   assert.ok(/class="ch-squelette" aria-hidden="true"/.test(P));
 });
-t('Produits ne bouge pas : mêmes durées et même plancher qu\'avant', () => {
+t('Produits : même plancher qu\'avant ; durées par défaut communes (v1.2, 14/12/2026)', () => {
   const PR = lire('NEXUS-Produits-v1.html'), S = lire('nexus-skeleton.js'), R = lire('nexus-reveal.js');
   assert.ok(!/--m-d-count/.test(PR) && !/--m-d-reveal/.test(PR), 'Produits ne redéfinit aucun jeton de durée');
   assert.ok(!/min:\s*0/.test(PR.match(/NexusSkeleton\.charge\([^\n]*/g).join('\n')), 'Produits garde le plancher par défaut');
   assert.ok(/T = \{ APPEAR: 300, MIN: 320, LONG: 5000 \}/.test(S) && /options\.min != null \? options\.min : T\.MIN/.test(S));
-  assert.ok(/COUNT: 600/.test(R) && /D\.COUNT = jeton\('--m-d-count', D\.REVEAL\)/.test(R) && /REVEAL: 600/.test(R), 'compteur = apparition = 600 ms par défaut');
+  assert.ok(/COUNT: 450/.test(R) && /D\.COUNT = jeton\('--m-d-count', D\.REVEAL\)/.test(R) && /REVEAL: 300/.test(R), 'repli : apparition 300 ms, compteur 450 ms (jetons communs)');
 });
 console.log(n + ' vérifications.');
