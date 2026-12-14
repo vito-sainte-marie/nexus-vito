@@ -56,7 +56,8 @@ cas('--cyan-tint et --retour-* : Jour seulement (aucune page ne les définit en 
   for (const f of PAGES) { const R = racine(fs.readFileSync(path.join(__dirname, f), 'utf8')); for (const k of ['--cyan-tint', '--retour-fg', '--retour-rgb']) assert.ok(!(k in R), f + ' définit ' + k); }
 });
 cas('boutons Sombre / Jour / Auto : 44 px minimum', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'NEXUS-App-v1.html'), 'utf8');
+  // Le style du sélecteur vit dans nexus-theme.js (une seule source pour toutes les pages, 14/12/2026).
+  const src = fs.readFileSync(path.join(__dirname, 'nexus-theme.js'), 'utf8');
   const m = src.match(/\.mm-theme-btn\{[^}]*min-height:(\d+)px/);
   assert.ok(m && Number(m[1]) >= 44, 'hauteur : ' + (m && m[1]));
 });
