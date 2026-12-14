@@ -718,6 +718,36 @@ async function nexusServicesOuvertsDuSite(employee){
 }
 
 /**
+ * Rôles TENUS aujourd'hui sur le site (13/12/2026, lot « missions du jour »).
+ * Lecture d'équipe, bornée au site, qui ne filtre PAS sur l'employé : elle ne
+ * peut donc répondre « quel est mon service » à personne (voir
+ * test_service_courant_unique_20260905). Elle rend l'ensemble des rôles des
+ * quarts dont l'heure de début tombe dans le jour de la station, quel que soit
+ * leur statut (un quart déjà terminé aujourd'hui a bien été tenu).
+ * Lecture échouée ou jour de la station indéterminé : { erreur: true }, jamais
+ * une liste vide qui ferait croire que personne ne travaille.
+ */
+async function nexusRolesTenusDuJour(siteId){
+  if(!siteId) return { erreur: true };
+  const fuseau = await nexusFuseauSite(siteId);
+  const jour = nexusJourDansFuseau(new Date(), fuseau);
+  if(!jour) return { erreur: true };
+  const depuis = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+  const { data, error } = await nexusClient
+    .from('shifts')
+    .select('role, heure_debut')
+    .eq('site_id', siteId)
+    .gte('heure_debut', depuis)
+    .limit(1000);
+  if(error){ console.error('Rôles tenus du jour : lecture impossible \u2014', error); return { erreur: true }; }
+  const roles = new Set();
+  (data || []).forEach(function(sv){
+    if(sv.role && nexusJourDansFuseau(sv.heure_debut, fuseau) === jour) roles.add(sv.role);
+  });
+  return { roles: Array.from(roles), jour: jour };
+}
+
+/**
  * Le manager régularise plusieurs services obsolètes en une action.
  * ─────────────────────────────────────────────────────
  * Exigence du 16/09/2026, mot pour mot : « le manager peut régulariser
