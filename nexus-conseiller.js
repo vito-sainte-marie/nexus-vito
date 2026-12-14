@@ -308,6 +308,16 @@
     return { cle: 'aucune-vente', label: 'Aucune vente récente', niveau: null, action: null };
   }
 
+  // Lot 4a-0 (GO du gérant, Guardian 7714151986 et 7714415915) : baisse de CA « à durée égale ». La DÉCISION de baisse compare déjà des ventes moyennes par jour ;
+  // le MONTANT, lui, soustrayait des CA bruts de durées différentes (1 146 € sur 36 jours contre 261 € sur 21 jours donnait 885 € au lieu de 407,50 €). On ramène le CA précédent
+  // à la durée actuelle (caPrec × durée actuelle / durée précédente), puis on retire le CA actuel. Durée absente, nulle ou illisible : null (aucun montant inventé) ; CA précédent absent ou non positif, ou pas de baisse à durée égale : null aussi (le résultat doit être strictement positif).
+  // Pour une évolution négative le résultat est strictement positif. R3 (`gain`) garde volontairement son calcul brut (dette nommée, hors de ce lot).
+  function baisseCAMemeDuree(caPrec, dureePrec, caActuel, dureeActuelle) {
+    const c1 = Number(caPrec), d1 = Number(dureePrec), c2 = Number(caActuel) || 0, d2 = Number(dureeActuelle);
+    if (!(d1 > 0) || !(d2 > 0)) return null;
+    const ecart = c1 * d2 / d1 - c2;
+    return ecart > 0 ? ecart : null;
+  }
   // rowsBrut : lignes `products` déjà filtrées des produits d'appel (même
   // filtrage que partout ailleurs). Retourne le tableau de candidats — la
   // page appelante gère elle-même sa propre exclusion des candidate_id
@@ -395,7 +405,8 @@
           });
         }
         if (evolution <= SEUIL_BAISSE) {
-          const perte = Math.max(caPrec - p.ca, 0);
+          const perte = baisseCAMemeDuree(caPrec, paire.precedente.duree, p.ca, paire.actuelle.duree);
+          if (perte === null) return; // durées inexploitables : aucune carte, aucun montant inventé
           const lang = LANGAGE_ACTION[typeActionPourCategorie(p.categorie)];
           candidats.push({
             etat: '🟡 À SURVEILLER', rule_id: 'R2-BAISSE', article: p.article,
@@ -472,7 +483,8 @@
         }
       }
       if (evolution < 0) {
-        produitsEnBaisse.push({ article: p.article, categorie: p.categorie, evolution, perte: Math.max(caPrec - p.ca, 0) });
+        const perte = baisseCAMemeDuree(caPrec, paire.precedente.duree, p.ca, paire.actuelle.duree);
+        if (perte !== null) produitsEnBaisse.push({ article: p.article, categorie: p.categorie, evolution, perte });
       }
     });
     produitsEnBaisse.sort((a, b) => a.evolution - b.evolution);
@@ -1290,7 +1302,7 @@
 
   global.NexusConseiller = {
     typeActionPourCategorie, LANGAGE_ACTION, calculerCandidatsProduits,
-    SEUIL_CONTRIBUTION_FORTE, SEUIL_HAUSSE, SEUIL_BAISSE, SEUIL_VOLUME_CA_EUR,
+    baisseCAMemeDuree, SEUIL_CONTRIBUTION_FORTE, SEUIL_HAUSSE, SEUIL_BAISSE, SEUIL_VOLUME_CA_EUR,
     DUREE_DORMANT_PERIODES, DUREE_RELEVE_STOCK_JOURS, SEUILS_PRODUITS_MESURE, SEUILS_SCANNER_TARIFAIRE, SEUILS_ROTATION_JOURS, SEUILS_STOCK_JOURS,
     niveauRentabilite, niveauRotation, niveauStock, statutProduit,
     analyserProduitsStrategiques, analyserEvolutionsPaire,
