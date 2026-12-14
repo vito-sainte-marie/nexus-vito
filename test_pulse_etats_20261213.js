@@ -44,7 +44,11 @@ Object.keys(CAS).forEach(nom => {
     const e = p.find(x => x.cle === id);
     assert.ok(e && parId[id], nom + '/' + id + ' : présent');
     assert.strictEqual(e.statut, parId[id].statut, nom + '/' + id + ' : statut de Pulse = statut de Brief');
-    assert.strictEqual(e.libelle, parId[id].statut, nom + '/' + id + ' : mot affiché = mot de Brief');
+    // Voix unique (14/12/2026) : le mot du moteur est affiché tel quel, sauf quand le moteur ne dit rien de plus que « non mesuré » alors que le Brief lit une performance
+    // mesurée ou une anomalie confirmée : Pulse dit alors la même chose que la lecture du Brief (voir test_pulse_voix_unique_20261214).
+    const lec = parId[id].lecture || {}, anom = lec.maitrise && lec.maitrise.etat === 'mesuree' && (lec.maitrise.anomalies || []).length > 0;
+    const attendu = ['Performance mesurée', 'Anomalie confirmée'].includes(e.libelle) && (anom || (lec.performance && lec.performance.etat === 'mesuree')) ? e.libelle : parId[id].statut;
+    assert.strictEqual(e.libelle, attendu, nom + '/' + id + ' : mot affiché = mot de Brief (ou sa lecture mesurée)');
   });
   const e = p.find(x => x.cle === 'equipe');
   assert.strictEqual(e.statut, 'Non noté', nom + ' : Équipe affichée « Non noté », telle quelle');
@@ -52,7 +56,9 @@ Object.keys(CAS).forEach(nom => {
 });
 
 const pa = pulse(CAS.productionActuelle);
-ok(pa.find(x => x.cle === 'commerce').libelle === 'Maîtrise non mesurée' && pa.find(x => x.cle === 'marge').libelle === 'Non évaluée' && pa.find(x => x.cle === 'carburants').libelle === 'Données insuffisantes' && ['commerce', 'marge', 'carburants'].every(c => pa.find(x => x.cle === c).classe === 'non-mesure'), 'cas des statuts réels de Production : mots de Brief affichés, famille neutre');
+ok(pa.find(x => x.cle === 'commerce').statut === 'Maîtrise non mesurée' && pa.find(x => x.cle === 'marge').statut === 'Non évaluée' && pa.find(x => x.cle === 'carburants').libelle === 'Données insuffisantes' && pa.find(x => x.cle === 'carburants').classe === 'non-mesure', 'cas des statuts réels de Production : statuts du moteur inchangés, Carburants reste non mesuré');
+// Voix unique (14/12/2026) : Commerce et Marge ont une performance mesurée dans le Brief ; Pulse ne les dit plus « non mesurés » (l'ancienne épreuve encodait ce défaut).
+ok(['commerce', 'marge'].every(c => pa.find(x => x.cle === c).classe === 'mesure' && pa.find(x => x.cle === c).libelle === 'Performance mesurée'), 'cas des statuts réels de Production : Commerce et Marge disent « Performance mesurée », comme la lecture du Brief');
 
 // Les entrées de Brief qui ne font que du texte (risques, alertes inventaire, stock, phrases) ne changent pas l'état.
 const enrichi = { ...CAS.corriger, alertesInvOuvertes: 5, alertesInvCritiquesOuvertes: 2, risqueStockTotal: 4000, phrasesRisqueMarge: ['Risque avéré'], phrasesRisqueCaisse: ['Risque caisse'], signauxRisqueMargeQualifies: [{ categorie: 'a', niveau: 'risque_avere' }] };
@@ -81,7 +87,8 @@ ok(sansFdj.find(x => x.cle === 'fdj').classe === 'non-mesure' && sansFdj.find(x 
 // MUTANTS : Pulse recalcule son propre statut. L'épreuve doit rougir.
 function egalite(fabrique, d) {
   const b = brief(d); const p = fabrique(d);
-  return b.every(s => { const e = p.find(x => x.cle === s.id); return e && e.statut === s.statut && e.libelle === s.statut; });
+  return b.every(s => { const e = p.find(x => x.cle === s.id); const lec = s.lecture || {}; const surcharge = e && ((e.libelle === 'Anomalie confirmée' && lec.maitrise && lec.maitrise.etat === 'mesuree') || (e.libelle === 'Performance mesurée' && lec.performance && lec.performance.etat === 'mesuree'));
+    return e && e.statut === s.statut && (e.libelle === s.statut || surcharge); });
 }
 const vraie = d => pulse(d);
 ok(Object.keys(CAS).every(k => egalite(vraie, CAS[k])), 'voix unique : égalité tenue sur les cinq cas');
@@ -133,7 +140,7 @@ const s4 = E.synthese(SIX(['ok', 'non-mesure', 'corriger', 'ok', 'attention']));
 ok(s4.forme === 'vigilance' && /À corriger : Marge\./.test(s4.texte) && /À regarder : Opérations\./.test(s4.texte) && /Non mesuré : Commerce\./.test(s4.texte), 'vigilance et non mesuré se cumulent dans la phrase : ' + s4.texte);
 ok(E.synthese([], true).forme === 'indisponible' && !/Sans point/.test(E.synthese(null, false).texte), 'lecture en erreur : aucune synthèse inventée');
 const spr = E.synthese(pulse(CAS.productionActuelle));
-ok(spr.forme === 'non-mesure' && /Carburants/.test(spr.texte) && /Commerce/.test(spr.texte) && /Marge/.test(spr.texte) && !/Sans point de vigilance/.test(spr.texte), 'cas des statuts réels de Production : les trois domaines non mesurés sont cités : ' + spr.texte);
+ok(spr.forme === 'non-mesure' && /Non mesuré : Carburants\./.test(spr.texte) && /Performance mesurée, sans statut : Commerce, Marge et FDJ\./.test(spr.texte) && !/Sans point de vigilance/.test(spr.texte), 'cas des statuts réels de Production : Carburants non mesuré, Commerce et Marge à performance mesurée : ' + spr.texte);
 // Mutants.
 function syntheseMutante(etats) { return E.synthese(etats.map(e => (e.classe === 'non-mesure' && e.cle !== 'equipe' ? { ...e, classe: 'ok' } : e))); }
 ok(syntheseMutante(SIX(['ok', 'non-mesure', 'ok', 'ok', 'ok'])).forme === 'sain' && s3.forme !== 'sain', 'mutant « un domaine non mesuré lu comme sain » : la phrase mentirait, l\'épreuve forme 3 le détecte');
