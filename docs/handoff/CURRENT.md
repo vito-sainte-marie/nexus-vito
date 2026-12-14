@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-14.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-15.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 14
+seq: 15
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -13,65 +13,60 @@ wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409
 preuves:
   - id: refs-protegees
     classe: VERIFIED
-    valeur: main=659af077 production=137cd487
+    valeur: main=659af077 production=b558bc2d
   - id: merge-base-production
     classe: VERIFIED
     valeur: 501c0c744c3327dd5693a2bddc45d064045ca474
   - id: diff-applicatif-production
     classe: VERIFIED
-    valeur: 373-fichiers
-  - id: 3b-fusionnee-conforme
+    valeur: 374-fichiers
+  - id: 3c-fusionnee
     classe: VERIFIED
-    valeur: 409#issuecomment-7713047553
-  - id: ordre-3c
+    valeur: 409#issuecomment-7713571205
+  - id: ordre-lot-4
     classe: VERIFIED
-    valeur: 409#issuecomment-7712971934
+    valeur: 409#issuecomment-7713571205
 ---
-# COCKPIT-REFONTE-20261214 : lot 3, incrément 3c (geste « Traiter » via risque_traiter), demande distincte
+# COCKPIT-REFONTE-20261214 : lot 4, grille de recette de Cockpit (documentation, sans code)
 
-Déposée le 14/12/2026 par CC. 3b est livré : #591 fusionnée (`b558bc2d`), recette conforme en Production ([409#issuecomment-7713047553](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7713047553)) ; Guardian ouvre 3c ([7712971934](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7712971934)).
+Déposée le 14/12/2026 par CC sur demande de Guardian ([409#issuecomment-7713571205](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7713571205)) : le lot 3 est terminé (3c, #592, fusionnée `78ed0ee4`) ; lot 4 = préparer la grille de recette de Cockpit complète, à 375 et 1280 px, Jour et Nuit, avec les cibles cliquables et les mesures (requêtes, CLS, aucune écriture à l'ouverture). Guardian l'exécutera.
 
-## Contenu de 3c
-- Brancher la RPC existante `risque_traiter` : le geste d'écriture n'a lieu **que sur clic explicite**, avec le **motif obligatoire** et une **confirmation visible** ; droits inchangés (manager et gérant du site, bornés par la fonction et la RLS) ; aucune écriture à l'ouverture, aucune migration, aucune table ni colonne nouvelle.
-- Remettre un filtre serveur borné sur les signaux : `.or('statut.eq.surveille,resolu_le.gte.<veille>')`, avec le jour de la station comme pour les rappels ; épreuve : un signal résolu il y a 3 jours n'est pas rapatrié.
-- Seuil de requêtes : aucune table nouvelle et aucune lecture de données en plus (27 réelles en Production, la porte d'accès variant).
+## Contenu
+Document `docs/conception/cockpit/grille-recette-lot-4.md` (PR de documentation seule) : cas de recette numérotés pour les lots 0 bis à 3 (en-tête, synthèse, urgences, quatre groupes, rupture réelle, Dates courtes, rappels et « À venir », pastilles d'état, « Traité aujourd'hui », gestes `risque_traiter` sans confirmation), cibles cliquables, mesures (requêtes à l'ouverture, CLS, aucune écriture à l'ouverture), Jour et Nuit, 375 et 1280 px. Aucun code, aucune lecture Production par CC, aucune écriture.
+
+## Preuve des conditions de decision-11
+Conditions de la decision-11 (sur request-14, incrément 3c) : périmètre limité à 3c ; `risque_traiter` seulement sur clic explicite avec motif obligatoire et confirmation visible ; aucune écriture à l'ouverture, migration ni modification de schéma ; droits, RLS et isolation inchangés et testés ; filtre serveur borné selon le jour de la station avec épreuve d'exclusion à J-3 ; aucune table ni lecture supplémentaire ; tests et CI verts avant revue ; aucune fusion, promotion ou opération Production. Tout est livré par #592 (76 épreuves, 22 mutants, faux client seulement, CI verte), revu et fusionné par Guardian (7713571205) : seul appel d'écriture `risque_traiter` sur confirmation, borne serveur en place, droits inchangés. Aucune fusion ni opération Production de ma part.
 
 ## Preuve des conditions de decision-10
-Conditions de la decision-10 (sur request-13, incrément 3b) : « périmètre strictement limité à 3b en lecture seule ; lectures filtrées par site ; aucune requête supplémentaire à l'ouverture et plafond de 26 respecté ; aucune écriture, notamment displayed_at ou acknowledged_at, et aucune migration ; épreuve « aucune écriture à l'ouverture », tests et CI applicables verts avant revue ; aucune fusion, promotion ni opération Production » :
-- périmètre et lecture seule : #591 ne contient que le module de lecture de l'état, les pastilles et « Traité aujourd'hui » ; rien n'écrit `displayed_at` ni `acknowledged_at` ;
-- lectures filtrées par site : test d'isolation vert ;
-- **requêtes : écart assumé** : le banc complet est resté à 17 requêtes et aucune table n'a été ajoutée, mais « le plafond de 26 » a été remplacé par Guardian par « aucune table nouvelle et aucune lecture de données en plus » (27 réelles, la porte d'accès variant, 7712796949) ; et **j'ai élargi deux requêtes existantes** (rappels : `.or('fait.eq.false,fait_le.gte.<veille>')` ; signaux : retrait du filtre `statut`), déclaré dans #591 et accepté par Guardian, qui a mesuré le volume en Production et demande de remettre une borne serveur sur les signaux dans 3c ;
-- épreuve « aucune écriture à l'ouverture » verte, tests (66 épreuves, 28 mutants) et CI verts avant revue ;
-- aucune fusion, promotion ni opération Production de ma part.
-3c a sa propre demande, la présente.
+decision-10 bornait 3b (lecture seule) : livré par #591 ; écart assumé (plafond de 26 remplacé par la règle de Guardian, deux requêtes élargies) déclaré dans la request-14 et accepté.
 
 ## Preuve des conditions de decision-9
-decision-9 bornait 3a (« À venir », « Sans échéance », aucune requête, écriture ni migration) : livré par #590, recette conforme en Production (7712796949 : 27 requêtes, même liste de tables).
+decision-9 bornait 3a : livré par #590, recette conforme.
 
 ## Preuve des conditions de decision-8
-decision-8 bornait la fiche #589 (documentaire) et exigeait une demande distincte par incrément : faite pour chaque incrément.
+decision-8 bornait la fiche #589 : livrée, demande distincte par incrément faite.
 
 ## Preuve des conditions de decision-7
-decision-7 bornait 2-bis : livré par #588 ; deux écarts assumés déclarés et acceptés par Guardian.
+decision-7 bornait 2-bis : livré par #588 ; deux écarts assumés acceptés.
 
 ## Preuve des conditions de decision-6
-decision-6 bornait 2d (alertes Dates courtes via le RPC existant) : livré par #587.
+decision-6 bornait 2d : livré par #587.
 
 ## Preuve des conditions de decision-5
-decision-5 bornait 2c (rupture réelle sans requête de plus) : livré par #586.
+decision-5 bornait 2c : livré par #586.
 
 ## Preuve des conditions de decision-4
-decision-4 bornait 2b (retraits de lectures, partage de `products`) : livré par #585.
+decision-4 bornait 2b : livré par #585.
 
 ## Preuve des conditions de decision-3
-decision-3 bornait 2a (classement pur) : livré par #584.
+decision-3 bornait 2a : livré par #584.
 
 ## Preuve des conditions de decision-2
-decision-2 bornait la fiche #583 (documentaire) : livrée. Aucune fusion ni déploiement de ma part : Guardian fusionne sur le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)).
+decision-2 bornait la fiche #583 : livrée. Aucune fusion ni déploiement de ma part : Guardian fusionne sur le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)).
 
-## Branche de travail de l'incrément
-BRANCHE_DU_LOT: claude/cockpit-3c-gestes
+## Branche de travail
+BRANCHE_DU_LOT: claude/cockpit-lot-4-recette
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de la PR 3c).
-- STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant. Le geste d'écriture de 3c n'est exécutable que par un manager ou un gérant sur clic explicite ; aucune écriture n'est exécutée par CC, ni en test, ni en recette.
+- OWNER_NEXT : Guardian (exécution de la recette).
+- STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant ; aucun geste réel `risque_traiter` sans GO écrit du gérant.
