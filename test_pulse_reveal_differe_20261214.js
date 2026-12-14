@@ -40,6 +40,8 @@ function verifierChargement(src) {
   res.push(['le premier écran est révélé après son rendu, puis seulement les opérations en cours sont lues', iRend > 0 && iFin > iRend && iDiff > iFin]);
   res.push(['échec du premier lot : l\'état erreur du composant est posé (jamais un squelette éternel)', /echecPremierLot\(e\);\s*throw e;/.test(corps)]);
   res.push(['les jalons du rapport ?diag=perf portent le nombre de requêtes parties avant la synthèse', /marque\('nexus:pulse-synthese'\)/.test(corps) && /joindre\('requetesAvantSynthese'/.test(corps)]);
+  const diff = src.slice(src.indexOf('function chargerRepriseDifferee'), src.indexOf('function renderReprise'));
+  res.push(['le bloc des opérations en cours n\'est jamais montré avant qu\'on sache s\'il y a quelque chose à dire', /bloc\.hidden = true;/.test(diff) && !/bloc\.hidden = false/.test(diff)]);
   const rEntreprise = src.slice(src.indexOf('function renderEntrepriseAujourdhui'), src.indexOf('// Carte Tempo — lot G8'));
   res.push(['le rendu de la synthèse ne reçoit ni ne rend plus aucune reprise', !/repris/i.test(rEntreprise) || !/construireReprise|renderReprise\(/.test(rEntreprise)]);
   return res;
@@ -55,9 +57,10 @@ function essai(options) {
   const o = Object.assign({ fdj: [], inv: [], tour: [], jour: '2026-12-14', panne: null }, options || {});
   const g = {}; new Function('window', 'globalThis', lire('nexus-pulse-reprise.js')).call(g, g, g);
   const appels = [];
-  const ul = { innerHTML: '' }, bloc = { hidden: true };
+  const ul = { innerHTML: '' }, bloc = {};
   const doc = { getElementById: (id) => (id === 'entrepriseReprise' ? bloc : id === 'entrepriseRepriseListe' ? ul : null) };
-  const etatsUl = [];
+  const etatsUl = []; const visibilites = [];
+  Object.defineProperty(bloc, 'hidden', { get() { return this._h; }, set(v) { this._h = v; visibilites.push(v); }, configurable: true }); bloc._h = true;
   const sk = { charge: (el, f) => { etatsUl.push(ul.innerHTML); return Promise.resolve().then(f); } };
   const charge = (nom, val) => async (c, site, jour) => { appels.push([nom, site, jour]); if (o.panne === nom || (nom !== 'tour' && jour == null)) return null; return val; };
   const NexusAppDonnees = { chargerRepriseFdj: charge('fdj', o.fdj), chargerRepriseInventaire: charge('inv', o.inv), chargerRepriseTournees: charge('tour', o.tour) };
@@ -65,14 +68,14 @@ function essai(options) {
   const echapTexte = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const f = new Function('document', 'window', 'NexusAppDonnees', 'NexusPulseReprise', 'nexusAujourdhuiStation', 'nexusClient', 'SITE_HOME', 'FUSEAU_STATION', 'echapTexte', 'iconeModuleParLien', 'console', src + '\nreturn chargerRepriseDifferee;')(
     doc, { NexusSkeleton: sk }, NexusAppDonnees, g.NexusPulseReprise, async () => o.jour, {}, 'S1', 'America/Martinique', echapTexte, () => '', { error(...a) { throw new Error(a.map(String).join(' ')); } });
-  return { f, appels, ul, bloc, etatsUl };
+  return { f, appels, ul, bloc, etatsUl, visibilites };
 }
 (async () => {
   let e = essai();
   await e.f();
-  ok(e.etatsUl[0].includes('nsk') && /Chargement/.test(e.etatsUl[0]), 'pendant la lecture, une ligne squelette occupe le bloc');
+  ok(e.bloc.hidden === true && e.etatsUl[0] === '', 'pendant la lecture, le bloc reste caché (aucune place prise)');
   ok(e.appels.length === 3 && e.appels.every((a) => a[1] === 'S1') && e.appels.filter((a) => a[0] !== 'tour').every((a) => a[2] === '2026-12-14'), 'les trois mêmes lectures partent, pour la même station et le même jour');
-  ok(e.bloc.hidden === true && e.ul.innerHTML === '', 'aucune opération en cours : le bloc se referme comme avant');
+  ok(e.bloc.hidden === true && e.ul.innerHTML === '' && e.visibilites.every((v) => v === true), 'rien à reprendre : le bloc n\'est jamais rendu visible (aucun décalage de mise en page)');
 
   e = essai({ fdj: [{ id: 'f1', date: '2026-12-12', quart: 'quart1', statut: 'brouillon', ouvert_le: '2026-12-12T10:00:00.000Z', created_at: '2026-12-12T09:00:00.000Z' }] });
   await e.f();
@@ -91,6 +94,7 @@ function essai(options) {
     ['les reprises reviennent dans le premier lot', (s) => s.replace('      lectureTempo,\n', '      lectureTempo,\n      NexusAppDonnees.chargerRepriseFdj(nexusClient, SITE_HOME, null),\n'), verifierChargement],
     ['Tempo part après le fuseau', (s) => s.replace('const lectureTempo = NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true });', '').replace('const [\n      { candidats, facteurs, cibleRes },', 'const lectureTempo = NexusConseillerDonnees.chargerConstatTempo(nexusClient, SITE_HOME, { partage: true });\n    const [\n      { candidats, facteurs, cibleRes },'), verifierChargement],
     ['le premier lot n\'est jamais révélé', (s) => s.replace('    finPremierLot();\n', ''), verifierChargement],
+    ['le bloc est montré pendant la lecture', (s) => s.replace('bloc.hidden = true;\n    const lire', 'bloc.hidden = false;\n    const lire'), verifierChargement],
     ['la carte n\'a plus son squelette posé au premier rendu', (s) => s.replace('class="entreprise-card nsk-sec" id="entrepriseCard" data-state="wait"', 'class="entreprise-card nsk-sec" id="entrepriseCard"'), verifierStructure],
     ['animation écrite à la main dans la carte', (s) => s.replace('<div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese">', '<div class="entreprise-synthese nsk" data-k="para" id="entrepriseSynthese" style="transition:opacity 1s">'), verifierStructure],
     ['un fantôme d\'axe devient un bouton', (s) => s.replace('<span class="entreprise-axe nsk" data-k="block" aria-hidden="true">', '<button class="entreprise-axe nsk" data-k="block" aria-hidden="true">'), verifierStructure],

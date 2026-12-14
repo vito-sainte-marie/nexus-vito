@@ -2026,13 +2026,13 @@
 
   // Lot 6 (14/12/2026, fiche 7 du référentiel, option A) : « Opérations en cours à la station » se lit APRÈS la synthèse et les priorités.
   // Mêmes trois lectures, même construction (NexusPulseReprise.construireReprise), même rendu : seule l'heure d'arrivée change.
-  // Pendant la lecture, une ligne squelette ; sans opération en cours, le bloc se referme comme avant.
+  // Pendant la lecture, le bloc reste caché ; il n'apparaît que s'il y a une opération à montrer.
   function chargerRepriseDifferee() {
     const bloc = document.getElementById('entrepriseReprise');
     const ul = document.getElementById('entrepriseRepriseListe');
     if (!bloc || !ul) return Promise.resolve();
-    ul.innerHTML = '<li class="priorites-vide nsk" data-k="block">Chargement des opérations en cours…</li>';
-    bloc.hidden = false;
+    // Le bloc reste caché pendant la lecture et n'apparaît que s'il y a au moins une opération : le cas le plus fréquent (rien à reprendre) ne déplace rien (règle 7, décalage nul).
+    bloc.hidden = true;
     const lire = async () => {
       const jour = await nexusAujourdhuiStation(SITE_HOME).catch(() => null);
       const [repriseFdj, repriseInventaire, repriseTournees] = await Promise.all([
