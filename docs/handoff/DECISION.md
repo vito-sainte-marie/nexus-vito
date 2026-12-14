@@ -1,30 +1,30 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/INVENTAIRE-CAISSE-RENFORT-20261102/decision-5.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/decision-1.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: decision
-lot_id: INVENTAIRE-CAISSE-RENFORT-20261102
-seq: 5
+lot_id: COCKPIT-REFONTE-20261214
+seq: 1
 author: ChatGPT
 branch: handoff-continuite-20260920
 decision: APPROVED
 closes: false
-in_reply_to: request-7.md
+in_reply_to: request-4.md
 provenance:
   niveau: 2
   mode: github_actions_relay
-  reference: https://github.com/vito-sainte-marie/nexus-vito/issues/28#issuecomment-6607988687
+  reference: https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7705133252
 ---
-# Décision sur request-7.md — APPROVED
+# Décision sur request-4.md — APPROVED
 
-_Provenance : verdict rendu par ChatGPT via l'API OpenAI (run 41664634234), posté sur https://github.com/vito-sainte-marie/nexus-vito/issues/28#issuecomment-6607988687. Matérialisé par la CI (stade (a), autorisé par Frédéric Bragance le 09/10/2026), sans session Claude ni recopie humaine. Le verdict est reproduit tel quel ; seul le contrat a été contrôlé._
+_Provenance : verdict rendu par ChatGPT via l'API OpenAI (run 49328065473), posté sur https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7705133252. Matérialisé par la CI (stade (a), autorisé par Frédéric Bragance le 09/10/2026), sans session Claude ni recopie humaine. Le verdict est reproduit tel quel ; seul le contrat a été contrôlé._
 
 ## Ce que la CI a contrôlé
 
 - `NEXT_ACTION_CONTRACT` conforme (mêmes règles que le relais : vocabulaire, palier Frédéric, aucune mention qui relance Claude).
-- `LOT` = `INVENTAIRE-CAISSE-RENFORT-20261102`, `REQUEST` = `request-7.md` : c'est la demande en attente au registre (`ATTENTE_DECISION`).
+- `LOT` = `COCKPIT-REFONTE-20261214`, `REQUEST` = `request-4.md` : c'est la demande en attente au registre (`ATTENTE_DECISION`).
 - Rail `handoff-continuite-20260920` : celui du lot au registre, de forme `handoff-*` ; ni `main` ni `production`.
-- Lecture du rail : `RAIL_LU` = `86e9c4de1fe8362cf9d76144167262a06b8e462b`, `HEAD` = `86e9c4de1fe8362cf9d76144167262a06b8e462b`, SHA du run `86e9c4de1fe8362cf9d76144167262a06b8e462b`, tête du rail `86e9c4de1fe8362cf9d76144167262a06b8e462b`. Un SHA doit être celui du run ; `INACCESSIBLE` (relais intégral) n'est admis que si le run est la tête du rail.
+- Lecture du rail : `RAIL_LU` = `0cebad2daf0e1b1cc7e74219b939889fccacb772`, `HEAD` = `0cebad2daf0e1b1cc7e74219b939889fccacb772`, SHA du run `0cebad2daf0e1b1cc7e74219b939889fccacb772`, tête du rail `0cebad2daf0e1b1cc7e74219b939889fccacb772`. Un SHA doit être celui du run ; `INACCESSIBLE` (relais intégral) n'est admis que si le run est la tête du rail.
 - Aucun palier humain : ni `DECISION: BLOCKED`, ni `OWNER_NEXT: Frédéric`, ni `STOP_REQUIRED` renseigné.
 
 ## Ce que la CI n'a PAS contrôlé
@@ -34,22 +34,20 @@ _Provenance : verdict rendu par ChatGPT via l'API OpenAI (run 41664634234), post
 
 ## Texte de l'arbitre
 
-**APPROVED.** L’incrément 2 L1 est validé à la tête `ac934e7d`. La recette Test et la CI sont vertes. Les échecs résiduels sont diagnostiqués et ne constituent pas une régression produit inexpliquée, conformément à l’acquis `REGRESSION_PRODUIT_VS_BANC`.
+La déclaration de branche corrige le défaut de forme précédemment relevé. La demande n’autorise aucune fusion, migration, écriture ou promotion en Production. Conformément à `DELEGATION_ARBITRE` et `COMMIT_PUSH_RAIL_SANS_GO`, sa matérialisation sur le rail ne nécessite aucun GO humain supplémentaire.
 
-La décision métier de Frédéric citée dans la demande lève le précédent motif `DECISION_METIER_NON_ARBITREE`. Cette approbation ne clôt pas le lot et n’autorise aucune opération en Production.
+Verdict : **APPROVED**. Le lot reste ouvert pour la poursuite de l’incrément 1a.
 
-BRANCHE_DU_LOT: handoff-continuite-20260920
-
-RAIL_LU: 86e9c4de1fe8362cf9d76144167262a06b8e462b
-
+RAIL_LU: 0cebad2daf0e1b1cc7e74219b939889fccacb772
 NEXT_ACTION_CONTRACT
 DECISION: APPROVED
 CLOSES: false
-LOT: INVENTAIRE-CAISSE-RENFORT-20261102
-REQUEST: request-7.md
-HEAD: 86e9c4de1fe8362cf9d76144167262a06b8e462b
+LOT: COCKPIT-REFONTE-20261214
+REQUEST: request-4.md
+BRANCHE_DU_LOT: claude/cockpit-1a-charte
+HEAD: 0cebad2daf0e1b1cc7e74219b939889fccacb772
 LEASE: aucun
-GATE_STATE: G2, CI verte
+GATE_STATE: G0, CI non requise pour cette régularisation de forme
 PROOF_STATE: PROOF_VALID
 CONDITIONS: aucune
 BLOCKER: aucun
