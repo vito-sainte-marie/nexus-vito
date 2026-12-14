@@ -53,7 +53,7 @@
   const JOUR_COMPLEMENT = {
     '--cyan-rgb': '11,114,133', '--red-rgb': '185,28,28', '--green-rgb': '4,120,87',
     '--amber-rgb': '180,83,9', '--gold-rgb': '138,106,0',
-    '--on-cyan-alt': '#FFFFFF', '--on-green': '#FFFFFF', '--on-red': '#FFFFFF', '--on-amber': '#FFFFFF',
+    '--on-cyan-alt': '#FFFFFF', '--on-gold': '#FFFFFF', '--on-green': '#FFFFFF', '--on-red': '#FFFFFF', '--on-amber': '#FFFFFF',
     '--red-text': '#7F1D1D', '--amber-text': '#78350F', '--green-text': '#064E3B',
     '--panel-hover': 'rgba(15,23,42,0.05)', '--ghost': 'rgba(15,23,42,0.035)',
     '--ghost-line': 'rgba(15,23,42,0.10)', '--ghost-faint': 'rgba(15,23,42,0.02)', '--veil': 'rgba(15,23,42,0.45)',
