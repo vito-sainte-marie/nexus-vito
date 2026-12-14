@@ -47,7 +47,7 @@ function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls d
   ok(urg(3) === 'Cette semaine' && urg(7) === 'Cette semaine', 'rappel à J+3 et à J+7 : « Cette semaine »');
   ok(urg(8) === 'Le ' + fr(8) && urg(11) === 'Le ' + fr(11), 'à J+8 et J+11 : « Le JJ/MM », jamais « Cette semaine »');
   ok(g.NexusConseiller.normaliserRappel(R('x', TX, J(5)), null).urgence === 'Le ' + fr(5), 'jour de la station inconnu : la date seule, aucun délai deviné');
-  ok(g.NexusConseiller.normaliserRappel(R('x', TX, null), AUJ).urgence === 'Cette semaine', 'sans échéance : libellé inchangé (« Cette semaine »)');
+  ok(g.NexusConseiller.normaliserRappel(R('x', TX, null), AUJ).urgence === 'Sans échéance', 'sans échéance : « Sans échéance » (3a), jamais « Cette semaine »');
   const serie = cartes(g, [R('s4', TX, J(53)), R('s1', TX, J(11)), R('s3', TX, J(39)), R('s2', TX, J(25))]);
   ok(serie.length === 1 && serie[0].urgence === 'Le ' + fr(11) && serie[0].rappelId === 's1' && serie[0].decision === TX, 'série à J+11, J+25, J+39, J+53 : UNE carte « Le ' + fr(11) + ' », sans « × N »');
   ok(serie[0].pourquoi.includes('Puis le ' + fr(25) + ', le ' + fr(39) + ', le ' + fr(53) + '.') && serie[0].rappelsSuivants.map((x) => x.id).join() === 's2,s3,s4', 'le détail dit « Puis le JJ/MM, le JJ/MM, le JJ/MM » et garde les identifiants des suivants');
@@ -72,8 +72,8 @@ function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls d
 
   // ---- Câblage : aucune requête de plus, aucune écriture
   const page = lire('NEXUS-Cockpit-v2.html'), pc = sansComm(page);
-  ok(/candidatsStock, NexusConseiller\.regrouperRappels\(candidatsRappels, jourDuClassement\(\)\), candidatsDatesCourtes\), jourDuClassement\(\)\);/.test(pc), 'Cockpit regroupe les rappels après la lecture existante, avant le classement');
-  const fn = sansComm(lire('nexus-conseiller.js')), rg = corps(fn, 'function regrouperRappels');
+  ok(/candidatsStock, rappelsRepartis\.plans, candidatsDatesCourtes\), jourDuClassement\(\)\);/.test(pc), 'Cockpit regroupe les rappels après la lecture existante, avant le classement');
+  const fn = sansComm(lire('nexus-conseiller.js')), rg = corps(fn, 'function repartirRappels');
   ok(rg && !/client|\.from\(|\.rpc\(|nexusClient|insert|update|delete/.test(rg), 'le regroupement est pur : ni lecture ni écriture');
   ok(!/regrouperRappels/.test(lire('NEXUS-Brief-v1.html') + lire('NEXUS-App-v1.html') + lire('nexus-conseiller-donnees.js')), 'Pulse, Brief et les chargeurs partagés ne regroupent rien');
 
@@ -103,7 +103,7 @@ function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls d
   await vu('un rappel à 14 jours disparaît', 'nexus-conseiller.js', C0, 'joursEntreRappel(tete.dateEcheance, aujourdhui) > 13', async (d) => cartes(charger(d), [R('1', TX, J(14))]).length !== 1);
   await vu('un retard est caché derrière la suite', 'nexus-conseiller.js', "|| String(a.dateEcheance || '').localeCompare(String(b.dateEcheance || ''))", "|| String(b.dateEcheance || '').localeCompare(String(a.dateEcheance || ''))", async (d) => cartes(charger(d), [R('r', TX, J(-2)), R('f1', TX, J(12))])[0].rappelId !== 'r');
   await vu('le bouton agit sur un autre rappel', 'NEXUS-Cockpit-v2.html', 'data-rappel-id="${p.rappelId}">✓ Marquer', 'data-rappel-id="${(p.rappelsSuivants || [{ id: p.rappelId }])[0].id}">✓ Marquer', async (d) => !rendu(d).html(cartes(charger(d), SER)[0]).includes('data-rappel-id="s1"'));
-  await vu('Cockpit ne regroupe plus', 'NEXUS-Cockpit-v2.html', 'NexusConseiller.regrouperRappels(candidatsRappels, jourDuClassement())', 'candidatsRappels', async (d) => !/regrouperRappels\(candidatsRappels, jourDuClassement\(\)\)/.test(lire('NEXUS-Cockpit-v2.html', d)));
-  await vu('le regroupement lit la base', 'nexus-conseiller.js', "const liste = (candidats || []).filter(Boolean), series", "nexusClient.from('rappels'); const liste = (candidats || []).filter(Boolean), series", async (d) => /nexusClient|\.from\(/.test(corps(sansComm(lire('nexus-conseiller.js', d)), 'function regrouperRappels')));
+  await vu('Cockpit ne regroupe plus', 'NEXUS-Cockpit-v2.html', 'NexusConseiller.repartirRappels(candidatsRappels, jourDuClassement())', 'NexusConseiller.regrouperRappels(candidatsRappels, 0)', async (d) => !/repartirRappels\(candidatsRappels, jourDuClassement\(\)\)/.test(lire('NEXUS-Cockpit-v2.html', d)));
+  await vu('le regroupement lit la base', 'nexus-conseiller.js', "const liste = (candidats || []).filter(Boolean), series", "nexusClient.from('rappels'); const liste = (candidats || []).filter(Boolean), series", async (d) => /nexusClient|\.from\(/.test(corps(sansComm(lire('nexus-conseiller.js', d)), 'function repartirRappels')));
   console.log('\n' + n + ' épreuves');
 })().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });

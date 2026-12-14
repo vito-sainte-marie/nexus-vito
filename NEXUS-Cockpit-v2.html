@@ -294,6 +294,7 @@
   .priorite-temps{margin-top:10px; font-family:var(--mono); font-size:10.5px; color:var(--cyan); text-align:center;}
   .plan-impact{margin-top:12px; padding:10px 12px; background:var(--panel-raised); border-radius:8px; font-size:12px;}
   .plan-impact b{color:var(--green);}
+  .a-venir{margin:12px 0 0; border:1px solid var(--hairline); border-radius:10px; padding:0 12px; color:var(--text-mid); font-size:12.5px} .a-venir summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600} .a-venir ul{list-style:none; margin:0; padding:0} .a-venir-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--hairline)} .a-venir-texte{display:flex; flex-direction:column; flex:1 1 180px; min-width:0; color:var(--text)} .a-venir-date{font:600 11.5px var(--mono); color:var(--text-mid)} .a-venir-ligne .plan-rappel-fait{width:auto; margin-top:0; min-height:44px; padding:0 12px} .a-venir .voir-autres{margin:4px 0 10px}
   .plan-valider, .plan-rappel-fait{width:100%; margin-top:12px; padding:11px; border:none; border-radius:8px; font-size:12.5px; font-weight:600; background:var(--green); color:var(--on-green); cursor:pointer;}
   .plan-validee-note{margin-top:10px; padding:9px; text-align:center; background:var(--green-dim); color:var(--green); border-radius:8px; font-size:11.5px;}
   /* ============================================================
@@ -444,9 +445,9 @@
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
-<script src="nexus-conseiller.js?v=20261214b1"></script>
+<script src="nexus-conseiller.js?v=20261214a3"></script>
 <script src="nexus-etats-conseiller.js"></script>
-<script src="nexus-conseiller-classement.js?v=20261214-1900"></script>
+<script src="nexus-conseiller-classement.js?v=20261214-2000"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-dates-courtes-donnees.js?v=20261214d1"></script>
 <script src="nexus-conseiller-donnees.js?v=20261214s3"></script>
@@ -797,6 +798,7 @@
         lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
         lire('dates_courtes', NexusDatesCourtesDonnees.chargerAlertesDatesCourtes(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
       ]);
+      const rappelsRepartis = NexusConseiller.repartirRappels(candidatsRappels, jourDuClassement());
       if (candidatsDatesCourtes.incomplet) SOURCES_NON_LUES.add('dates_courtes');
       const candidatsCaisse = candidatsCaisseObj.normalises;
       DATE_CAISSE = (candidatsCaisseObj.raw || []).map(x => x && x.date).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null; // date de l'écart le plus récent lu, jamais inventée
@@ -811,7 +813,8 @@
       RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
       // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
       JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
-      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, NexusConseiller.regrouperRappels(candidatsRappels, jourDuClassement()), candidatsDatesCourtes), jourDuClassement());
+      RAPPELS_A_VENIR = NexusClassement.ordonnerAVenir(rappelsRepartis.aVenir);   // 3a : hors compte, rendu en fin d'Organiser
+      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, rappelsRepartis.plans, candidatsDatesCourtes), jourDuClassement());
     }
     let PLANS_ACTION = [];
     let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
@@ -1041,6 +1044,18 @@
       return `${visibles}<div class="groupe-reste" hidden>${reste.join('')}</div><button type="button" class="voir-autres" aria-expanded="false" data-n="${reste.length}">Voir les ${reste.length} autres</button>`;
     }
     const SOURCES_PAR_GROUPE = { agir: ['caisse', 'risques', 'stock', 'dates_courtes', 'journal'], organiser: ['stock', 'rappels', 'dates_courtes'], developper: ['ventes', 'journal'], suivre: ['risques', 'ventes'] };
+    // 3a : « À venir (N) », en fin d'Organiser, HORS compte : les rappels à plus de 14 jours sans retard (et les séries dont la prochaine échéance est lointaine). Replié ; dix lignes puis « Voir les autres ».
+    // Chaque ligne garde son « Marquer comme fait » (même bouton que la carte, même identifiant). Texte échappé. Aucune lecture : la liste vient de la lecture des rappels déjà faite.
+    const echapperAVenir = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function aVenirHtml() {
+      const l = RAPPELS_A_VENIR || [];
+      if (!l.length) return '';
+      const ligne = p => `<li class="a-venir-ligne"><span class="a-venir-texte">${echapperAVenir(p.decision)}<span class="a-venir-date">${echapperAVenir(p.urgence)}${p.rappelsSuivants ? ` · puis ${p.rappelsSuivants.map(s => 'le ' + String(s.dateEcheance || '').slice(8, 10) + '/' + String(s.dateEcheance || '').slice(5, 7)).join(', ')}` : ''}</span></span>`
+        + `<button class="plan-rappel-fait" data-rappel-id="${String(p.rappelId).replace(/[^\w-]/g, '')}">✓ Marquer comme fait</button></li>`;
+      const dix = l.slice(0, 10), reste = l.slice(10);
+      return `<details class="a-venir"><summary>À venir (${l.length})</summary><ul>${dix.map(ligne).join('')}</ul>`
+        + (reste.length ? `<div class="groupe-reste" hidden><ul>${reste.map(ligne).join('')}</ul></div><button type="button" class="voir-autres" aria-expanded="false" data-n="${reste.length}" data-libelle="Voir les ${reste.length} autres">Voir les ${reste.length} autres</button>` : '') + '</details>';
+    }
     function renderGroupes() {
       const r = repartition();
       const urgEl = document.getElementById('urgencesSection');
@@ -1074,6 +1089,7 @@
               : `<div class="groupe-vide">${g === 'suivre' ? 'Rien à suivre pour le moment.' : 'Rien à faire ici.'}</div>`)
             : (urgentsDuGroupe ? `<div class="groupe-vide">${urgentsDuGroupe === 1 ? 'La seule action de ce groupe est affichée' : 'Les actions de ce groupe sont affichées'} dans les urgences, en haut de page.</div>` : '');
         }
+        if (g === 'organiser') corps += aVenirHtml();
         el.innerHTML = (nonLues.length && r.comptes[g] > 0 ? `<div class="sources-non-lues" role="status">${nonLues.join(' · ')}.</div>` : '') + corps;
       });
     }
@@ -1695,6 +1711,7 @@
     // tirée de ces lignes.
     // ========================================================================
     let SERVICES_OBSOLETES = [];
+    let RAPPELS_A_VENIR = [];   // 3a : rappels à plus de 14 jours, sans retard (hors compte d'Organiser)
     let CYCLE_CONTEXTE = null;      // { timezone, jourStation, jourDeService, minutesStation, seuilBascule? }
     let CYCLE_INDISPONIBLE = null;  // pourquoi la liste n'a pas pu être établie
 

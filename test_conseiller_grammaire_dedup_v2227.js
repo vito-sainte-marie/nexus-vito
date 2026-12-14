@@ -86,7 +86,7 @@ function ok(label) { n++; console.log('OK —', label); }
   assert.strictEqual(rappelEnRetard.urgence, 'En retard depuis le 01/01');   // 2-bis : l'échéance réelle
   assert.strictEqual(rappelEnRetard.nature, 'Traiter');
   const rappelNormal = C.normaliserRappel({ id: 'R2', texte: 'Commander des gobelets', date_echeance: null });
-  assert.strictEqual(rappelNormal.urgence, 'Cette semaine');
+  assert.strictEqual(rappelNormal.urgence, 'Sans échéance');   // 3a : jamais une échéance inventée
   ok('normaliserRappel — urgence dépend du retard, nature "Traiter" (honnête : NEXUS ne connaît pas la vraie nature d\'un texte libre)');
 }
 
