@@ -151,7 +151,7 @@ function verifier(CK) {
     v('ligne de signal : source et dernière détection', /Source : Marge/.test(X.api.ligneSignal(SIGNAUX[0]).html) && /dernière détection le 1\d\/12/.test(X.api.ligneSignal(SIGNAUX[0]).html));
   } catch (e) { v('exécution du bloc 1b : ' + (e && e.message), false); }
   // ---- Structure de la page : chaque composant dans son groupe ---------------------------------------------
-  const corpsHtml = CK.slice(CK.indexOf('<body>'), CK.indexOf('<script>', CK.indexOf('<body>')));
+  const corpsHtml = CK.slice(CK.indexOf('<body>'), CK.indexOf('<footer>', CK.indexOf('<body>')));  // jusqu'au pied de page : le script de réserve des urgences (1c) est dans le corps
   const panneau = (g) => { const i = corpsHtml.indexOf('id="groupe-' + g + '"'); if (i < 0) return ''; const j = corpsHtml.indexOf('</section>', i); return corpsHtml.slice(i, j); };
   const ATTENDU = {
     agir: ['listeAgir'],
@@ -162,7 +162,7 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr'); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
