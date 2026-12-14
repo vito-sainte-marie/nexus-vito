@@ -45,7 +45,7 @@ ok(/nx-bm-pastille/.test(D) && /addEventListener\('nexus:import-decenium', majPa
 ok(/pastille\.style\.display = r \? 'block' : 'none'/.test(D), 'sans alerte, aucune pastille');
 
 // ---- Estampille de build ----
-ok(/NEXUS build ' \+ window\.NEXUS_BUILD\.id \+ ' · commit '/.test(APP) && /body\.pulse-gestion \.nexus-build-estampille\{display:none;\}/.test(APP), 'l\'estampille de build est une ligne des informations techniques du profil, plus du pied de page (gestion)');
+ok(/' · génération ' \+ nb\.id/.test(APP) && /body\.pulse-gestion \.nexus-build-estampille\{display:none !important;\}/.test(APP), 'l\'estampille de build est une ligne des informations techniques du profil, plus du pied de page (gestion)');
 ok(!/NEXUS_BUILD/.test(D), 'nexus-build.js (fichier généré) n\'est pas modifié et nexus-desktop.js ne le lit pas');
 
 // ---- Missions : précision de lecture demandée par Guardian (7677268129), sans calcul nouveau ----
