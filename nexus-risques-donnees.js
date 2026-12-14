@@ -58,6 +58,8 @@
     const f = filtres || {};
     let requete = client.from('nexus_risk_signals').select('*').eq('site_id', siteId);
     if (f.statut) requete = requete.eq('statut', f.statut);
+    // Lot 3c : borne serveur (Guardian 7712971934) : les signaux à surveiller TOUJOURS, plus les résolus depuis `resoluDepuis` (ISO, la veille du jour de la station) seulement.
+    else if (f.surveilleOuResoluDepuis) requete = requete.or('statut.eq.surveille,resolu_le.gte.' + f.surveilleOuResoluDepuis);
     if (f.domaine) requete = requete.eq('domaine', f.domaine);
     if (f.niveau) requete = requete.eq('niveau', f.niveau);
     const { data, error } = await requete;
@@ -285,6 +287,23 @@
     if (error) {
       if (error.code !== '42501' && error.code !== '55000') console.error('Résolution signal de risque:', error);
       return { signal: null, refus: { code: error.code || null, message: String(error.message || '').replace(/^risque_traiter\s*:\s*/, '') } };
+    }
+    return { signal: data, refus: null };
+  }
+
+  // Lot 3c : le geste du manager sur un signal, par la RPC existante `risque_traiter(p_id, p_action, p_motif)` (aucune écriture directe). La RPC refuse hors manager ou gérant, hors site (42501), sans motif (22023),
+  // et refuse `resoudre` hors FDJ (55000). Rien n'est tenté ici sans motif, sans identifiant, avec une action inconnue ou pour un signal d'un autre site. Rend { signal, refus } : jamais un faux succès.
+  const ACTIONS_GESTE = ['prendre_en_charge', 'declarer_action_ponctuelle', 'resoudre'];
+  async function traiterSignal(client, siteId, signal, action, motif) {
+    const refus = (code, message) => ({ signal: null, refus: { code, message } });
+    if (!siteId || !signal || !signal.id) return refus(null, 'Signal introuvable.');
+    if (signal.site_id && signal.site_id !== siteId) return refus('42501', 'Ce signal n\u2019appartient pas à ce site.');
+    if (ACTIONS_GESTE.indexOf(action) === -1) return refus('22023', 'Action inconnue.');
+    if (!motif || !String(motif).trim()) return refus('22023', 'Le motif est obligatoire.');
+    const { data, error } = await client.rpc('risque_traiter', { p_id: signal.id, p_action: action, p_motif: String(motif).trim() });
+    if (error) {
+      if (error.code !== '42501' && error.code !== '55000' && error.code !== '22023') console.error('Geste sur un signal de risque:', error);
+      return refus(error.code || null, String(error.message || '').replace(/^risque_traiter\s*:\s*/, '') || 'Le geste n\u2019a pas pu être enregistré.');
     }
     return { signal: data, refus: null };
   }
@@ -1080,7 +1099,7 @@
 
   global.NexusRisquesDonnees = {
     chargerSignalExistant, chargerSignauxSite, enregistrerObservation, resoudreSignal,
-    resoudreSignalDetail, fermetureVerifiable, serieFdjConforme, LIBELLE_FERMETURE_NON_VERIFIABLE,
+    resoudreSignalDetail, traiterSignal, ACTIONS_GESTE, fermetureVerifiable, serieFdjConforme, LIBELLE_FERMETURE_NON_VERIFIABLE,
     chargerSignauxExistantsParCles, construireLigneSignal, enregistrerObservationsEnLot,
     chargerAgregationCaisseQuart, chargerAgregationCaisseTousQuarts,
     chargerPeriodesAnterieures, chargerMargeCategoriePeriode, chargerHistoriqueMargeCategorie,

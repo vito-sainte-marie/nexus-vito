@@ -16,7 +16,7 @@ const sansCommentaires = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*
 const construire = sansCommentaires(corps(CK, 'async function construirePlansAction'));
 ok(construire.length > 1500, 'construirePlansAction trouvée');
 ok(!/qualifierEtEnregistrerRisquesPilote|enregistrerObservation|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(construire), 'changement 1 : construirePlansAction n\'écrit rien (ni requalification, ni enregistrement des signaux)');
-ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true \}\)/.test(construire) && /catch \(e\) \{ console\.error\('Lecture des signaux de risque :', e\); \}/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : source nommée, lot 2b)');
+ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, filtreSignaux\)/.test(construire) && /catch \(e\) \{ console\.error\('Lecture des signaux de risque :', e\); \}/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : source nommée, lot 2b)');
 ok(!/qualifierEtEnregistrerRisquesPilote/.test(sansCommentaires(CK)), 'changement 1 : plus aucun appel à qualifierEtEnregistrerRisquesPilote dans la page');
 // Toute écriture atteignable sans clic : on recense les fonctions qui écrivent, puis chacun de leurs appels.
 // Lot 1b : la seule lecture par RPC est l'état de l'import Decenium (import_cadence_etat, lecture seule : migration 20261129160000). Toute autre RPC reste comptée comme une écriture.
@@ -120,7 +120,7 @@ ok(/nexus-cockpit-stock-v3\.js/.test(lire('nexus-auth.js')), 'le script de stock
 
 // ---- Mutants -------------------------------------------------------------------------------------
 const MUT = [
-  ['requalification remise à l\'ouverture', (s) => s.replace("NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { signalerErreur: true })", "NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {}).catch(() => null)"), (s) => !/qualifierEtEnregistrerRisquesPilote/.test(s)],
+  ['requalification remise à l\'ouverture', (s) => s.replace("NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, filtreSignaux)", "NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {}).catch(() => null)"), (s) => !/qualifierEtEnregistrerRisquesPilote/.test(s)],
   ['bouton produit d\'appel remis', (s) => s.replace("    function renderRisques() {", "    function renderRisques() { /* plan-appel */"), (s) => !/plan-appel/.test(s)],
   ['Gain sécurisé remis', (s) => s.replace("afficherToastOr('Décision notée')", "afficherToastOr('✓ Gain sécurisé — 0 €')"), (s) => !/Gain sécurisé/.test(s)],
   ['filtre sans période', (s) => s.replace('!actionNotee(p)', '!VALIDEES_SITE.has(p.candidate_id)'), (s) => /!actionNotee\(p\)/.test(s)],

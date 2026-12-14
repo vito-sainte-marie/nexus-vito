@@ -296,6 +296,8 @@
   .plan-impact b{color:var(--green);}
   .a-venir{margin:12px 0 0; border:1px solid var(--hairline); border-radius:10px; padding:0 12px; color:var(--text-mid); font-size:12.5px} .a-venir summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600} .a-venir ul{list-style:none; margin:0; padding:0} .a-venir-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--hairline)} .a-venir-texte{display:flex; flex-direction:column; flex:1 1 180px; min-width:0; color:var(--text)} .a-venir-date{font:600 11.5px var(--mono); color:var(--text-mid)} .a-venir-ligne .plan-rappel-fait{width:auto; margin-top:0; min-height:44px; padding:0 12px} .a-venir .voir-autres{margin:4px 0 10px}
   .pastille-etat{display:inline-block; margin:4px 0 0 8px; padding:2px 9px; border:1px solid var(--hairline); border-radius:20px; font:600 11px var(--mono); color:var(--text-mid); white-space:nowrap}
+  .signal-gestes{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px} .signal-geste{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--text); font:600 12.5px var(--mono); cursor:pointer} .signal-geste:focus-visible,.geste-dialogue button:focus-visible,.geste-dialogue textarea:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+  .geste-fond{position:fixed; inset:0; background:var(--bg); opacity:0.85; z-index:90} .geste-dialogue{position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92vw,420px); max-height:90vh; overflow:auto; z-index:91; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:18px; color:var(--text)} .geste-dialogue[hidden],.geste-fond[hidden]{display:none} .geste-dialogue h2{margin:0 0 6px; font-size:16px} .geste-dialogue p{margin:0 0 10px; font-size:13px; color:var(--text-mid)} .geste-dialogue label{display:block; font-size:12.5px; margin-bottom:4px} .geste-dialogue textarea{width:100%; box-sizing:border-box; min-height:88px; background:var(--panel-raised,var(--panel)); color:var(--text); border:1px solid var(--hairline); border-radius:8px; padding:10px; font:inherit} .geste-statut{min-height:18px; color:var(--red)} .geste-actions{display:flex; gap:8px; justify-content:flex-end} .geste-actions button{min-height:44px; padding:0 16px; border-radius:10px; border:1px solid var(--hairline); background:transparent; color:var(--text); font:600 13px var(--mono); cursor:pointer} .geste-actions button:disabled{opacity:0.5; cursor:not-allowed}
   .plan-valider, .plan-rappel-fait{width:100%; margin-top:12px; padding:11px; border:none; border-radius:8px; font-size:12.5px; font-weight:600; background:var(--green); color:var(--on-green); cursor:pointer;}
   .plan-validee-note{margin-top:10px; padding:9px; text-align:center; background:var(--green-dim); color:var(--green); border-radius:8px; font-size:11.5px;}
   /* ============================================================
@@ -454,7 +456,7 @@
 <script src="nexus-dates-courtes-donnees.js?v=20261214d1"></script>
 <script src="nexus-conseiller-donnees.js?v=20261214s4"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
-<script src="nexus-risques-donnees.js?v=20261214r2b"></script>
+<script src="nexus-risques-donnees.js?v=20261214g1"></script>
 </head>
 <body>
 <div class="phone">
@@ -495,6 +497,15 @@
    <div class="nsk-body">
     <!-- Lot 1b (14/12/2026, fiche docs/conception/cockpit/fiche-lot-1.md) : une phrase de synthèse, les urgences qualifiées (hors accordéon, sans animation),
          quatre tuiles, un seul groupe ouvert à la fois. Les conteneurs de chaque composant gardent leur identifiant : seuls leur rangement change. -->
+    <div class="geste-fond" id="gesteFond" hidden></div>
+    <div class="geste-dialogue" id="gesteDialogue" role="alertdialog" aria-modal="true" aria-labelledby="gesteTitre" aria-describedby="gesteTexte" hidden>
+      <h2 id="gesteTitre"></h2>
+      <p id="gesteTexte"></p>
+      <label for="gesteMotif">Motif (obligatoire)</label>
+      <textarea id="gesteMotif" rows="3" required aria-required="true"></textarea>
+      <p id="gesteStatut" class="geste-statut" role="alert"></p>
+      <div class="geste-actions"><button type="button" id="gesteAnnuler">Annuler</button><button type="button" id="gesteConfirmer" disabled>Confirmer</button></div>
+    </div>
     <div class="synthese" id="briefMini" aria-live="polite">
       <div class="brief-date"><span class="nsk ck-sq-date" data-k="txt">&nbsp;</span></div>
       <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
@@ -809,7 +820,10 @@
       // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
       // Lot 2b : une panne de lecture est nommée (« Signaux de risque non lus »), jamais rendue comme « aucun signal » : la fonction lève avec `signalerErreur` (Cockpit seulement).
       let signauxRisqueBruts = null;
-      try { signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { signalerErreur: true }); } catch (e) { console.error('Lecture des signaux de risque :', e); }
+      // Lot 3c : borne serveur : les `surveille` toujours, les résolus depuis la veille du jour de la station seulement (même calcul que les rappels) ; sans jour de station, seulement les `surveille`.
+      const jourSignaux = await nexusAujourdhuiStation(SITE_ACTUEL);
+      const filtreSignaux = jourSignaux ? { surveilleOuResoluDepuis: new Date(Date.parse(jourSignaux + 'T00:00:00Z') - 86400000).toISOString(), signalerErreur: true } : { statut: 'surveille', signalerErreur: true };
+      try { signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, filtreSignaux); } catch (e) { console.error('Lecture des signaux de risque :', e); }
       if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
 // Lot 1b (accord de Guardian) : les anomalies entrent, elles sont des urgences qualifiées en confiance A ou B ; plus de plafond à 4, les groupes rangent et replient.
       // Lot 3b : la requête des signaux n'est plus filtrée par statut côté serveur (même requête, mêmes colonnes) : les signaux `surveille` font tout ce qu'ils faisaient, les `resolu` ne servent qu'au « Traité aujourd'hui ».
@@ -908,6 +922,60 @@
     // Urgence qualifiée (Guardian 7704857700) : écart de caisse « critique », rupture observée par le Stock Engine (R-STOCK-REEL-RUPTURE),
     // signal de risque « anomalie » ou « risque_avere » en confiance A ou B. Rien d'autre : ni R4, ni rappel en retard, ni signal C ou D.
     // ------------------------------------------------------------
+    // Lot 3c : confirmation visible, motif obligatoire (bouton désactivé tant que le champ est vide), focus piégé dans la boîte, Échap pour annuler, retour du focus au bouton d'origine.
+    const GESTES = { prendre_en_charge: ['Prendre en charge ce signal', 'Le signal passe « Pris en charge ». Indiquez pourquoi.', 'Signal pris en charge.'], declarer_action_ponctuelle: ['Déclarer une action sur ce signal', 'Le signal passe « Converti en action ». Indiquez l\u2019action menée.', 'Action déclarée sur le signal.'], resoudre: ['Résoudre ce signal', 'Le signal passe « Résolu ». Le serveur vérifie la série de contrôles conformes. Indiquez pourquoi.', 'Signal résolu.'] };
+    let gesteEnCours = null, gesteOccupe = false;
+    function fermerGeste() {
+      const d = document.getElementById('gesteDialogue'), f = document.getElementById('gesteFond');
+      if (d) d.hidden = true; if (f) f.hidden = true;
+      const origine = gesteEnCours && gesteEnCours.origine; gesteEnCours = null; gesteOccupe = false;
+      if (origine && origine.isConnected) origine.focus();
+    }
+    function ouvrirGeste(signal, action, origine) {
+      const g = GESTES[action]; if (!g || !signal) return;
+      gesteEnCours = { signal, action, origine };
+      document.getElementById('gesteTitre').textContent = g[0]; document.getElementById('gesteTexte').textContent = g[1];
+      const m = document.getElementById('gesteMotif'); m.value = '';
+      document.getElementById('gesteStatut').textContent = '';
+      document.getElementById('gesteConfirmer').disabled = true;
+      document.getElementById('gesteFond').hidden = false; document.getElementById('gesteDialogue').hidden = false;
+      m.focus();
+    }
+    async function confirmerGeste() {
+      if (!gesteEnCours || gesteOccupe) return;                       // double clic : une seule écriture
+      const motif = document.getElementById('gesteMotif').value.trim();
+      if (!motif) return;                                              // motif obligatoire
+      gesteOccupe = true;
+      const btn = document.getElementById('gesteConfirmer'), st = document.getElementById('gesteStatut');
+      btn.disabled = true; st.textContent = 'Enregistrement en cours.';
+      const { signal, refus } = await NexusRisquesDonnees.traiterSignal(nexusClient, SITE_ACTUEL, gesteEnCours.signal, gesteEnCours.action, motif);
+      if (refus || !signal) {                                          // jamais un faux succès : l'échec est nommé, la boîte reste ouverte
+        st.textContent = 'Échec : ' + ((refus && refus.message) || 'le geste n\u2019a pas été enregistré') + '.';
+        gesteOccupe = false; btn.disabled = !document.getElementById('gesteMotif').value.trim(); return;
+      }
+      const message = GESTES[gesteEnCours.action][2];
+      fermerGeste();
+      PLANS_ACTION = await construirePlansAction();                    // relecture : la pastille de 3b vient de la base, pas d'une écriture optimiste
+      renderPlansAction();
+      afficherToastOr(message);
+    }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.signal-geste');
+      if (b) { e.stopPropagation(); const s = (RISQUES_QUALIFIES_SITE || []).find(x => String(x.id).replace(/[^\w-]/g, '') === b.dataset.signalId); ouvrirGeste(s, b.dataset.action, b); return; }
+      if (e.target.id === 'gesteAnnuler' || e.target.id === 'gesteFond') { fermerGeste(); return; }
+      if (e.target.id === 'gesteConfirmer') confirmerGeste();
+    }, true);
+    document.addEventListener('input', (e) => { if (e.target.id === 'gesteMotif') document.getElementById('gesteConfirmer').disabled = gesteOccupe || !e.target.value.trim(); });
+    document.addEventListener('keydown', (e) => {
+      const d = document.getElementById('gesteDialogue'); if (!d || d.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); fermerGeste(); return; }
+      if (e.key === 'Tab') {
+        const f = Array.from(d.querySelectorAll('textarea, button')).filter(x => !x.disabled);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    });
     const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
     const NOM_GROUPE = { agir: 'Agir', organiser: 'Organiser', developper: 'Développer', suivre: 'Suivre' };
     const MAX_VISIBLES = 5;
@@ -1017,6 +1085,15 @@
       const nom = t => t.source === 'rappel' ? echapperAVenir(t.libelle) : echapperAVenir((() => { try { return ligneSignal(t.sujet).entete; } catch (e) { return t.libelle; } })());
       return `<details class="a-venir traites"><summary>Traité aujourd'hui (${l.length})</summary><ul>${l.map(t => `<li class="a-venir-ligne"><span class="a-venir-texte">${nom(t)}<span class="a-venir-date">${t.source === 'rappel' ? 'Rappel' : 'Signal de risque'} · Résolu</span></span></li>`).join('')}</ul></details>`;
     }
+    // Lot 3c : boutons de geste sur une carte de signal. Aucun appel ici : un clic ouvre la confirmation, l'écriture n'a lieu qu'à la confirmation. « Résoudre » seulement pour la FDJ (la RPC refuse les autres domaines).
+    function gestesSignalHtml(s) {
+      if (!s || !s.id) return '';
+      const et = NexusCycle.etatSignal(s);
+      if (et && et.code === 'resolu') return '';
+      const id = String(s.id).replace(/[^\w-]/g, '');
+      const b = (action, lib) => `<button type="button" class="signal-geste" data-signal-id="${id}" data-action="${action}">${lib}</button>`;
+      return `<span class="signal-gestes">${!et ? b('prendre_en_charge', 'Prendre en charge') : ''}${et && et.code === 'converti' ? '' : b('declarer_action_ponctuelle', 'Déclarer une action')}${s.domaine === 'fdj' ? b('resoudre', 'Résoudre') : ''}</span>`;
+    }
     function ligneSignal(s, compacte) {
       // Cadrage risques Phase 5 (18/08/2026, tâche #234) : ternaire binaire marge/caisse remplacé par le mapping partagé
       // NexusRisques.domaineLabelSignal/sujetSignal — même correctif que Brief/Rapport (Article 11, une seule source).
@@ -1038,6 +1115,7 @@
             <span class="urg-pastille" aria-hidden="true"></span>
             <span class="risque-text">
               <span class="risque-niveau">${entete}</span>${pastille}
+              ${gestesSignalHtml(s)}
               ${imp ? `<span class="risque-impact">Impact : ${imp}</span>` : ''}
               ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
               <button type="button" class="ur-detail" aria-expanded="false">Justification et preuve</button>
@@ -1049,6 +1127,7 @@
             <span class="risque-dot niveau-${s.niveau}"></span>
             <span class="risque-text">
               <span class="risque-niveau">${entete}</span>${pastille}${motif}
+              ${gestesSignalHtml(s)}
               ${s.action_recommandee ? `<span class="risque-action">${s.action_recommandee}</span>` : ''}
               <span class="risque-meta">Confiance ${s.niveau_confiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}${derniere ? ` · dernière détection le ${derniere}` : ''} · Source : ${domaine}</span>
             </span>

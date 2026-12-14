@@ -83,7 +83,7 @@ const S = (id, extra) => Object.assign({ id, site_id: SITE, statut: 'surveille',
   const rq = O.journal.find((r) => r.nom === 'rappels');
   ok(rq.appels.some((a) => /^or:fait\.eq\.false,fait_le\.gte\.2026-12-13T00:00:00\.000Z$/.test(a)) && !rq.appels.includes('eq:fait'), 'rappels : la même requête, filtre élargi aux faits depuis la veille (borne large, jour exact tranché en mémoire)');
   const sq = O.journal.find((r) => r.nom === 'nexus_risk_signals');
-  ok(!sq.appels.includes('eq:statut'), 'signaux : la même requête, sans filtre de statut côté serveur (le tri se fait ensuite)');
+  ok(!sq.appels.includes('eq:statut'), 'signaux : pas de filtre de statut simple côté serveur (le tri se fait ensuite ; la borne de 3c est un « ou » nommé, gardé par l’épreuve 3c)');
   const SF = await ouvrir(__dirname, Object.assign({}, cfg, { fuseau: null }));
   ok(SF.etat.traites === null, 'fuseau inconnu à l’ouverture : pas de « Traité aujourd’hui »');
   // Brief et Pulse : requête de rappels inchangée (sans l'option, `eq fait false`).
@@ -100,7 +100,7 @@ const S = (id, extra) => Object.assign({ id, site_id: SITE, statut: 'surveille',
     const page = lire('NEXUS-Cockpit-v2.html', dossier);
     vm.runInContext(lire('nexus-conseiller-cycle.js', dossier), g);
     g.TRAITES_DU_JOUR = traites; g.NexusRisques = { domaineLabelSignal: () => 'Caisse', sujetSignal: () => 'écart', genererPhraseContexte: () => 'Écart de caisse\nmotif' }; g.impactDeLaJustification = () => null;
-    vm.runInContext('const echapperAVenir = ' + page.match(/const echapperAVenir = [^\n]+/)[0].replace(/^const echapperAVenir = /, '') + '\n' + corps(page, 'function pastilleEtat') + '\n' + corps(page, 'function traitesHtml') + '\n' + corps(page, 'function ligneSignal') + '\nthis.__p = pastilleEtat; this.__t = traitesHtml; this.__l = ligneSignal;', g);
+    vm.runInContext('const echapperAVenir = ' + page.match(/const echapperAVenir = [^\n]+/)[0].replace(/^const echapperAVenir = /, '') + '\n' + corps(page, 'function pastilleEtat') + '\n' + corps(page, 'function traitesHtml') + '\n' + corps(page, 'function gestesSignalHtml') + '\n' + corps(page, 'function ligneSignal') + '\nthis.__p = pastilleEtat; this.__t = traitesHtml; this.__l = ligneSignal;', g);
     return g;
   };
   const rd = rg(__dirname, T);

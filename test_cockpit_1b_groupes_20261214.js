@@ -168,7 +168,7 @@ function verifier(CK) {
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
   const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
-  const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr'); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
+  const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
   const iU = corpsHtml.indexOf('id="urgencesSection"'), iT = corpsHtml.indexOf('id="groupesTuiles"'), iA = corpsHtml.indexOf('id="groupe-agir"');
   v('urgences hors accordéon : avant les tuiles et avant tout panneau', iU > 0 && iU < iT && iT < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
@@ -278,7 +278,7 @@ const MUT = [
   ['la carte reprend impact_mesure_eur au lieu de la justification', rep('const imp = impactDeLaJustification(motif);', "const imp = NexusClassement.impactSignal(s) ? euros(NexusClassement.impactSignal(s)) : '';")],
   ['portée du montant perdue', rep("return `${nombre(m[1])} sur ${m[2]} occurrence${Number(m[2]) > 1 ? 's' : ''}`;", 'return nombre(m[1]);')],
   ['la pastille des plans urgents retirée', rep("${compacte ? '<span class=\"urg-pastille\" aria-hidden=\"true\"></span>' : ''}", '')],
-  ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${imp')],
+  ['la pastille des signaux redevient variable', rep('<span class="urg-pastille" aria-hidden="true"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${gestesSignalHtml(s)}\n              ${imp', '<span class="risque-dot niveau-${s.niveau}"></span>\n            <span class="risque-text">\n              <span class="risque-niveau">${entete}</span>${pastille}\n              ${imp')],
   ['le détail des urgences n\'est plus replié', rep('<span class="ur-detail-corps" hidden>', '<span class="ur-detail-corps">')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
