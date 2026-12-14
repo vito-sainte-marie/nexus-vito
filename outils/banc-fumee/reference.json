@@ -88,6 +88,11 @@
   "globauxExclus": [
     {
       "page": "NEXUS-Missions-v1.html",
+      "global": "NexusMissionsDues",
+      "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Même cause que les quatre globaux ci-dessous ; module des missions dues (lot du 13/12/2026), chargé et éprouvé par test_missions_dues_20261213."
+    },
+    {
+      "page": "NEXUS-Missions-v1.html",
       "global": "NexusConseiller",
       "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Existant, hors périmètre de #466."
     },
