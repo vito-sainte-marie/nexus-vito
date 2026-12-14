@@ -36,7 +36,7 @@ ok(!/\.(insert|update|upsert|delete)\(|\.rpc\(/.test(sansCommentaires(STOCK)), '
 const risquesQualifies = sansCommentaires(corps(CK, 'function ligneSignal'));
 ok(/derniere_detection_le/.test(risquesQualifies) && /dernière détection le/.test(risquesQualifies) && /suivi depuis le/.test(risquesQualifies), 'changement 1 : la date de dernière détection est affichée à côté du suivi');
 const groupes = sansCommentaires(corps(CK, 'function renderGroupes'));
-ok(/agir: \['caisse', 'risques', 'stock', 'journal'\]/.test(sansCommentaires(CK)) && /SOURCES_NON_LUES\.has\(k\)/.test(groupes) && /risques: 'Signaux de risque non lus'/.test(CK), 'changement 5 (lot 1b) : un échec de lecture des signaux est nommé dans le groupe Agir (tuile et liste), jamais une liste vide muette');
+ok(/agir: \['caisse', 'risques', 'stock', 'dates_courtes', 'journal'\]/.test(sansCommentaires(CK)) && /SOURCES_NON_LUES\.has\(k\)/.test(groupes) && /risques: 'Signaux de risque non lus'/.test(CK), 'changement 5 (lot 1b) : un échec de lecture des signaux est nommé dans le groupe Agir (tuile et liste), jamais une liste vide muette');
 
 // ---- Changement 2 : plus d'écriture dans produits_appel ------------------------------------------
 ok(!/produits_appel/.test(sc) && !/plan-appel|marquerProduitAppel|exclureAvecCommentaire/.test(sc), 'changement 2 : aucun accès à produits_appel, plus de bouton ni de fonction d\'exclusion');
@@ -59,7 +59,7 @@ ok(actionNotee(codeActionNotee, fin([]))({ candidate_id: 'B' }) === false, 'chan
 ok(/PLANS_ACTION\.filter\(p => !p\.validable \|\| !actionNotee\(p\)\)/.test(CK), 'changement 4 : le filtre de renderPlansAction passe par la période');
 
 // ---- Changement 5 : sources nommées --------------------------------------------------------------
-ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock réel non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu' \}/.test(CK), 'changement 5 : les six sources ont un nom (lot 2b : le journal)');
+ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock réel non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu', dates_courtes: 'Dates courtes non lues' \}/.test(CK), 'changement 5 : les sept sources ont un nom (lot 2b : le journal)');
 ok(/SOURCES_NON_LUES\.add\('ventes'\)/.test(construire) && /sansVentes\(\)/.test(construire), 'changement 5 : `products` vide ou sans période est nommé « Ventes non lues », plus un `return []` muet');
 // Accord de Guardian 7704002953, point 3 : des ventes absentes ne coupent plus la lecture des autres sources.
 ok(!/return \[\];/.test(construire), 'ventes absentes : plus aucun retour anticipé dans construirePlansAction');
@@ -69,7 +69,7 @@ ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && c
   const g = vm.createContext({ console: { error() {}, log() {} }, JOURNAL_NON_LU: false, SOURCES_NON_LUES: new Set(), NexusConseillerDonnees: {
       chargerProduitsBrut: async () => [], chargerCandidatsCaisse: async () => { appels.push('caisse'); return { raw: [], normalises: [{ candidate_id: 'C1', rang: 1 }] }; },
       chargerCandidatsRuptureReelle: async () => { appels.push('stock'); return []; }, chargerCandidatsRappels: async () => { appels.push('rappels'); return []; } },
-    NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { normaliserProduit: (x) => x }, NexusClassement: { ordonnerPlans: (l) => l }, jourDuClassement: () => '2026-12-14',
+    NexusDatesCourtesDonnees: { chargerAlertesDatesCourtes: async () => [] }, NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { normaliserProduit: (x) => x }, NexusClassement: { ordonnerPlans: (l) => l }, jourDuClassement: () => '2026-12-14',
     nexusFuseauSite: async () => null, nexusAujourdhuiStation: async () => '2026-12-14', nexusClient: {}, SITE_ACTUEL: 'site-fictif', RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
     PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
   vm.runInContext(corps(CK, 'async function construirePlansAction') + '\nthis.__r = construirePlansAction();', g);

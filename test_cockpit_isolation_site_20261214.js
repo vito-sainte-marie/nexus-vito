@@ -7,7 +7,7 @@ const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 
-const FICHIERS = ['NEXUS-Cockpit-v2.html', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-station.js', 'nexus-ecarts-donnees.js', 'nexus-stock-moteur.js', 'nexus-reappro-stock-v1.js'];
+const FICHIERS = ['NEXUS-Cockpit-v2.html', 'nexus-dates-courtes-donnees.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-station.js', 'nexus-ecarts-donnees.js', 'nexus-stock-moteur.js', 'nexus-reappro-stock-v1.js'];
 // Filtre de site : .eq/.match/.in/.filter sur site ou site_id, argument p_site d'une RPC, ou site / site_id dans la charge utile d'une écriture.
 const FILTRE = /\.(eq|match|in|filter)\(\s*['"](site|site_id)['"]|p_site|\bsite(_id)?\s*[:,}]/;
 
@@ -37,6 +37,7 @@ const LISTE_BLANCHE = [
   { fichier: 'NEXUS-Cockpit-v2.html', nom: 'import_cadence_etat', marque: "rpc('import_cadence_etat')", raison: "RPC SECURITY DEFINER sans argument : elle lit le site de l'employé (current_employee_site_id) et réserve la lecture aux managers (vérifié ci-dessous)" },
   { fichier: 'NEXUS-Cockpit-v2.html', nom: 'rappels', marque: ".update({ fait: true", raison: "mise à jour par `id` sous RLS (écriture manager ou gérant du site)" },
   { fichier: 'NEXUS-Cockpit-v2.html', nom: 'audits_caisse', marque: ".update({ commentaire", raison: "mise à jour par `id` sous RLS (justification d'un écart de caisse du site)" },
+  { fichier: 'nexus-dates-courtes-donnees.js', nom: 'dates_courtes_prevention_pertes', marque: "rpc('dates_courtes_prevention_pertes')", raison: "RPC SECURITY DEFINER sans argument : elle dérive le site du compte (auth.uid puis employees) et refuse hors gestion (vérifié plus bas, RPC_SITE_DU_COMPTE)" },
   { fichier: 'nexus-risques-donnees.js', nom: 'risque_traiter', marque: "rpc('risque_traiter'", raison: "RPC SECURITY DEFINER par `id` de signal : refuse un signal d'un autre site (vérifié ci-dessous)" },
   { fichier: 'nexus-risques-donnees.js', nom: 'fdj_cash_controls', marque: ".in('shift_id'", raison: "lecture par `shift_id` issus de fdj_shifts déjà filtrés par site ; RLS `site = current_employee_site_id()` sur fdj_cash_controls" },
   { fichier: 'nexus-station.js', nom: 'v_planning_officiel', marque: ".eq('employee_id'", raison: "vue `security_invoker` (droits de l'appelant), filtrée par l'employé authentifié et le jour" },
@@ -53,16 +54,18 @@ function analyser(sources) {
 }
 
 // Fonctions SECURITY DEFINER appelées : leur dernière définition contrôle le site.
+// Lot 2d : RPC SECURITY DEFINER sans argument de site, qui dérive le site du COMPTE par `auth.uid()` puis `employees` et refuse hors gestion ; vérifiée par son corps plus bas.
+const RPC_SITE_DU_COMPTE = ['dates_courtes_prevention_pertes'];
 function definerControle(sqlParNom) {
   const fautes = [];
-  Object.keys(sqlParNom).forEach((nom) => { const sql = sqlParNom[nom]; if (!/security definer/i.test(sql)) return; if (!/current_employee_site_id\(\)|nexus_site_autorise\(/.test(sql)) fautes.push(nom); });
+  Object.keys(sqlParNom).forEach((nom) => { const sql = sqlParNom[nom]; if (!/security definer/i.test(sql)) return; if (RPC_SITE_DU_COMPTE.includes(nom)) return; if (!/current_employee_site_id\(\)|nexus_site_autorise\(/.test(sql)) fautes.push(nom); });
   return fautes;
 }
 function derniereDefinition(nom) {
   const dir = path.join(__dirname, 'supabase/migrations');
   const fichiers = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().reverse();
   for (const f of fichiers) {
-    const t = fs.readFileSync(path.join(dir, f), 'utf8'); const i = t.search(new RegExp('function\\s+public\\.' + nom + '\\s*\\(', 'i'));
+    const t = fs.readFileSync(path.join(dir, f), 'utf8'); const i = t.search(new RegExp('function\\s+(?:public\\.)?' + nom + '\\s*\\(', 'i'));
     if (i < 0) continue;
     const fin = t.indexOf('$$;', t.indexOf('$$', i) + 2); return { fichier: f, sql: t.slice(i, fin > 0 ? fin : undefined) };
   }
@@ -84,6 +87,7 @@ const RPC_APPELEES = [...new Set(Object.keys(SRC).flatMap((f) => appels(SRC[f]).
 const SQL = {}; RPC_APPELEES.forEach((nom) => { const d = derniereDefinition(nom); if (d) SQL[nom] = d.sql; });
 ok(Object.keys(SQL).length >= 5, Object.keys(SQL).length + ' RPC appelées retrouvées dans les migrations : ' + Object.keys(SQL).join(', '));
 ['import_cadence_etat', 'risque_traiter', 'risque_enregistrer_observations', 'nexus_stock_lire_etat'].forEach((nom) => ok(SQL[nom] && /security definer/i.test(SQL[nom]), nom + ' est SECURITY DEFINER et appelée par Cockpit ou ses modules'));
+RPC_SITE_DU_COMPTE.forEach((nom) => ok(SQL[nom] && /auth\.uid\(\)/.test(SQL[nom]) && /from employees e where e\.id = auth\.uid\(\)/.test(SQL[nom]) && /dates_courtes_gestion\(\)/.test(SQL[nom]) && !/\bp_site\b/.test(SQL[nom].split('begin')[0]), nom + ' : site dérivé du compte (auth.uid puis employees), réservée à la gestion, sans argument de site : aucun site ne peut être forcé par l\'appelant'));
 ok(definerControle(SQL).length === 0, 'toute RPC SECURITY DEFINER appelée contrôle le site (current_employee_site_id ou nexus_site_autorise) : manquent ' + definerControle(SQL).join(', '));
 ok(/role[^;]*'manager'[^;]*'gerant'|'manager', 'gerant'/.test(SQL.import_cadence_etat || ''), 'import_cadence_etat est réservée aux managers et gérants');
 ok(!/security definer/i.test(SQL.stock_releves_derniers || 'security definer') && /p_site/.test(SQL.stock_releves_derniers || ''), 'stock_releves_derniers : SECURITY INVOKER, filtrée par p_site');
