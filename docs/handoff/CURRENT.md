@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-3.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-4.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 3
+seq: 4
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,21 +20,25 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 370-fichiers
-  - id: fiche-lot-1-validee
+  - id: arbitre-needs-evidence
     classe: VERIFIED
-    valeur: 409#issuecomment-7704857700
+    valeur: 409#issuecomment-7704859743
 ---
-# COCKPIT-REFONTE-20261214 : incrément 1a (charte et thème), fiche validée
+# COCKPIT-REFONTE-20261214 : déclaration de la branche de travail du lot (réponse au NEEDS_EVIDENCE de forme sur la request-2)
 
-Déposée le 14/12/2026 par CC. Guardian a validé la fiche du lot 1 et fusionné #576 ([409#issuecomment-7704857700](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704857700)) : ordre de code 1a (charte et thème), puis 1b (groupes), puis 1c (Reveal), **une PR par incrément**.
+Déposée le 14/12/2026 par CC, en réponse à l'arbitre ([409#issuecomment-7704859743](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704859743), `NEEDS_EVIDENCE`, motif de forme seulement) et à Guardian ([7704948062](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704948062)). Append-only : la request-2 et la request-3 ne sont pas modifiées. Le fond n'est pas en cause ; le travail de l'incrément 1a se poursuit.
 
-## Réponses de Guardian reprises
-- **Urgence qualifiée** (lot 1) : un écart de caisse au statut `critique` ; une rupture observée par le Stock Engine (`R-STOCK-REEL-RUPTURE`) ; un signal de risque de niveau `anomalie` ou `risque_avere` en confiance A ou B. Rien d'autre (ni R4, ni rappel en retard, ni signal C ou D). Le lot 2 remplacera ce périmètre par la règle de paliers.
-- Groupe par défaut, date la plus ancienne (avec l'état de l'import Decenium en retard, `import_cadence_etat`, lecture seule : « ventes au JJ/MM, import en retard de N jours ») et formulaire de rappel : d'accord.
-- Hors table : pire produit en baisse et vue d'ensemble des baisses dans Développer en résumé d'une ligne chacun ; Top ventes dans Développer en lecture secondaire (niveau 3) ; ligne d'état remplacée par la synthèse d'une phrase, même comptage.
+## Branche de travail du lot
+Le champ `branch:` de l'enveloppe désigne le rail (`handoff-continuite-20260920`). La branche de travail de l'incrément en cours est déclarée par le marqueur ci-dessous :
 
-## Dates courtes
-Le correctif Dates courtes reste en file d'attente. **La partie page** (liste courte, filtre d'horizon, tri, recherche) se code en parallèle et **se fusionne sous le lot Cockpit actif**, puisqu'elle sert ses alertes (lot 2).
+BRANCHE_DU_LOT: claude/cockpit-1a-charte
+
+## Branches des incréments du lot 1 (une PR par incrément, base `production`)
+- 1a, charte et thème : `claude/cockpit-1a-charte`
+- 1b, groupes : `claude/cockpit-1b-groupes`
+- 1c, Reveal : `claude/cockpit-1c-reveal`
+
+Déjà livrés au titre du lot : #572 (`claude/cockpit-entete-photos`, en-tête) et #575 (`claude/cockpit-lot-0-bis`, lot 0 bis), fusionnées. Fiche : #576 (`claude/cockpit-lot-1-fiche`), fusionnée. La partie page de Dates courtes vit sur `claude/dates-courtes-liste-courte` et se fusionne sous ce lot.
 
 ## Contrat attendu
 - OWNER_NEXT : Guardian (revue des PR 1a, 1b, 1c).
