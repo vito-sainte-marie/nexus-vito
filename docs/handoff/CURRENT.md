@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-6.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-7.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 6
+seq: 7
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,28 +20,36 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 371-fichiers
-  - id: fiche-lot-2-approuvee
+  - id: 2a-fusionnee
+    classe: VERIFIED
+    valeur: 409#issuecomment-7709102259
+  - id: ordre-2b
     classe: VERIFIED
     valeur: 409#issuecomment-7708564110
-  - id: go-permanent-gerant
-    classe: VERIFIED
-    valeur: 409#issuecomment-7704660846
 ---
-# COCKPIT-REFONTE-20261214 : lot 2, incrément 2a (règle de classement), demande distincte
+# COCKPIT-REFONTE-20261214 : lot 2, incrément 2b (lectures), demande distincte
 
-Déposée le 14/12/2026 par CC, en application de la condition de la decision-2 (« chaque incrément annoncé doit faire l'objet de sa propre demande avant exécution »). Guardian a approuvé la fiche du lot 2 (#583) et ordonné le code de 2a, puis 2b, 2c, 2d, une PR par incrément ; 2e attend un GO de migration du gérant ([409#issuecomment-7708564110](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708564110)). Les arbitrages de la fiche (paliers P1 à P4, périmés en P2, ordre stable, rupture réelle en carte agrégée, retrait des lectures du stock par rayon, Dates courtes via le RPC existant) sont repris tels quels.
+Déposée le 14/12/2026 par CC. 2a est livré : #584 fusionnée (`091d64a4`), recette de Guardian conforme ([409#issuecomment-7709194755](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7709194755)) ; Guardian ouvre 2b ([7709102259](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7709102259)). Référence mesurée à l'ouverture de Cockpit : 43 requêtes `/rest/v1/`.
+
+## Contenu de 2b (arbitrages de la fiche, [7708564110](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708564110))
+Retrait des lectures du stock par rayon (19 requêtes, 0 candidat, aucune valeur affichée ne change) et du doublon `window.NexusStock` de `nexus-stock.js` dans Cockpit s'il n'est plus utilisé (preuve par grep) ; `products` lu une fois et partagé (lecture complète, preuve d'équivalence) ; erreurs de signaux et du journal visibles dans Cockpit seulement (Brief et Pulse : lot à part, dette tenue par Guardian). Trace avant et après du nombre de requêtes. Toute lecture filtrée par site ; aucune migration ; aucune écriture à l'ouverture.
+
+## Preuve des conditions de decision-3
+La decision-3 (APPROVED_WITH_CONDITIONS, sur request-6) borne l'incrément 2a ; ses conditions sont satisfaites et ne s'étendent pas à 2b :
+- « Limiter 2a au module de classement pur et à son câblage » : respecté, #584 ne contient que `nexus-conseiller-classement.js`, son câblage dans la page et des tests (72 épreuves) ; fusionnée par Guardian.
+- « paliers P1 à P4, périmés en P2, ordre stable » : respectés (recette de Guardian conforme, 7709194755 : comptes identiques, même première action, CLS 0).
+- « tests ciblés » : `test_cockpit_2a_classement_20261214.js`.
+- « aucune migration, écriture, fusion, promotion ou déploiement Production » : aucune de ma part ; Guardian a fusionné sur le GO permanent du gérant, le déploiement reste approuvé par le gérant.
+2b a sa propre demande (la présente), sans migration ni écriture : retraits de lectures, partage d'une lecture, messages d'erreur.
 
 ## Preuve des conditions de decision-2
-- « Autorisation limitée à la fiche documentaire de PR #583 » : respectée, la fiche (#583) est un document seul ; la présente demande ne s'appuie pas sur la decision-2 pour coder, mais sur l'ordre de Guardian relayant le GO du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846), GO du lot 1 et GO permanent pour les lots suivants) et sur son approbation de la fiche ([7708564110](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708564110)).
-- « aucune migration, aucune écriture Production » : 2a ne contient aucune migration ni aucune écriture ; module de classement pur et câblage de la page, aucune lecture nouvelle.
-- « aucune fusion, promotion ou déploiement Production n'est autorisé par cette décision » : CC ne fusionne ni ne déploie ; Guardian fusionne après revue sur le GO du gérant, et les déploiements restent approuvés par le gérant.
-- « chaque incrément doit faire l'objet de sa propre demande avant exécution » : la présente demande est celle de 2a ; 2b, 2c et 2d auront chacun la leur avant leur code applicatif.
+Limitée à la fiche #583 (documentaire) ; 2b ne s'appuie pas dessus mais sur l'ordre de Guardian relayant le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)). Aucune migration, aucune écriture, aucune fusion ni déploiement de ma part.
 
 ## Branche de travail de l'incrément
-BRANCHE_DU_LOT: claude/cockpit-2a-classement
+BRANCHE_DU_LOT: claude/cockpit-2b-lectures
 
-Suivants : `claude/cockpit-2b-lectures`, `claude/cockpit-2c-rupture-stock`, `claude/cockpit-2d-dates-courtes`.
+Suivants : `claude/cockpit-2c-rupture-stock`, `claude/cockpit-2d-dates-courtes`.
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de la PR 2a).
+- OWNER_NEXT : Guardian (revue de la PR 2b).
 - STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant.
