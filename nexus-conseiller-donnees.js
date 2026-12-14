@@ -209,6 +209,27 @@
     return parRayon.map(global.NexusConseiller.normaliserStockRayon);
   }
 
+  // Rupture réelle de stock (lot 2c) : lue dans le Stock Engine (`NexusStock.chargerEtat`, RPC `nexus_stock_lire_etat` protégée par `nexus_site_autorise(p_site)`), dont la réponse est
+  // mémorisée 15 s et partagée avec le module de stock de la page : AUCUNE requête de plus. Références actives seulement (défaut du moteur). Rend 0, 1 ou 2 cartes agrégées :
+  // comptage de 7 jours ou moins (urgence) et comptages plus anciens (« à recompter »). Le moteur absent ou en panne LÈVE : la source est nommée « Stock réel non lu », jamais un faux zéro.
+  async function chargerCandidatsRuptureReelle(client, siteId, opts) {
+    const attenteMs = opts && opts.attenteMs != null ? opts.attenteMs : 6000; // le moteur est injecté après la connexion
+    const debut = Date.now();
+    while (!(global.NexusStock && typeof global.NexusStock.chargerEtat === 'function' && global.NexusConseillerStock && typeof global.NexusConseillerStock.candidatDepuisEtat === 'function')) {
+      if (Date.now() - debut >= attenteMs) throw erreurLecture('stock_reel', { message: 'Stock Engine non chargé' });
+      await new Promise(r => setTimeout(r, 100));
+    }
+    let etats;
+    try { etats = await global.NexusStock.chargerEtat(siteId); } catch (e) { console.error('Chargement du Stock Engine:', e); throw erreurLecture('stock_reel', e); }
+    const ruptures = (etats || []).map(global.NexusConseillerStock.candidatDepuisEtat).filter(c => c && c.ruleId === 'R-STOCK-REEL-RUPTURE');
+    if (!ruptures.length) return [];
+    const jour = await global.nexusAujourdhuiStation(siteId); // null si le fuseau est indéterminé : alors aucun comptage n'est jugé récent
+    const C = global.NexusClassement;
+    const recentes = ruptures.filter(c => C.ruptureRecente(c.stock_date, jour));
+    const anciennes = ruptures.filter(c => !C.ruptureRecente(c.stock_date, jour));
+    return [global.NexusConseiller.normaliserRuptureReelle(recentes, true), global.NexusConseiller.normaliserRuptureReelle(anciennes, false)].filter(Boolean);
+  }
+
   // Candidats Rappels — ne remonte que les rappels non faits du site (voir
   // normaliserRappel() pour le rang, retard ou non).
   async function chargerCandidatsRappels(client, siteId, opts) {
@@ -345,7 +366,7 @@
     fetchAllRows,
     chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes, chargerProduitsPartage, projeter, COLS_MARGE, COLS_TEMPO,
     chargerJournalDecisions,
-    chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRappels,
+    chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRuptureReelle, chargerCandidatsRappels,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,
     chargerMessagesAdvisor, chargerControlesVerifyRestants, lireQuartsDuJour,
   };

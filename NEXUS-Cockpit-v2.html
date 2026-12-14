@@ -444,11 +444,11 @@
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
-<script src="nexus-conseiller.js?v=20261128-0900"></script>
+<script src="nexus-conseiller.js?v=20261214c2"></script>
 <script src="nexus-etats-conseiller.js"></script>
-<script src="nexus-conseiller-classement.js?v=20261214-1500"></script>
+<script src="nexus-conseiller-classement.js?v=20261214-1700"></script>
 <script src="nexus-badge-etat.js"></script>
-<script src="nexus-conseiller-donnees.js?v=20261214s2"></script>
+<script src="nexus-conseiller-donnees.js?v=20261214s3"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script src="nexus-risques-donnees.js?v=20261214r2b"></script>
 </head>
@@ -644,7 +644,7 @@
     // Lot 0 bis (changement 5) : une source vide ou en erreur n'est jamais présentée comme « rien à signaler ». Elle est nommée.
     // Limite : les chargeurs partagés de nexus-conseiller-donnees.js enregistrent leurs erreurs dans la console et rendent une liste vide ;
     // seuls sont nommés ici les échecs qui remontent (exception), les ventes absentes et les signaux de risque non lus.
-    const NOM_SOURCE_NON_LUE = { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu' };
+    const NOM_SOURCE_NON_LUE = { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock réel non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus', journal: 'Journal non lu' };
     let SOURCES_NON_LUES = new Set();
     let JOURNAL_NON_LU = false; // lot 2b : lu avant les plans, donc mémorisé hors de SOURCES_NON_LUES, que construirePlansAction remet à zéro
     function sourcesNonLues() { return Array.from(SOURCES_NON_LUES).map(k => NOM_SOURCE_NON_LUE[k]); }
@@ -787,11 +787,11 @@
       // normalises } (Brief a besoin des deux) — Cockpit ne consomme que
       // normalises, comme avant ce refactoring.
       const lire = (cle, promesse, vide) => promesse.catch(e => { console.error('Lecture de la source ' + cle + ' :', e); SOURCES_NON_LUES.add(cle); return vide; });
-      // Lot 2b (Guardian 7708564110, réponse 4) : les comptages de rayon ne sont plus lus. `chargerCandidatsStock` rendait 0 candidat pour 19 requêtes (9 `stock_releves_derniers`,
-      // 9 `products`, 1 `controles_stock`) : le Stock Engine remplace `NexusStock` par une version qui n'agrège plus par rayon. Le besoin sera rouvert à part ; la rupture réelle revient en 2c.
-      const candidatsStock = [];
-      const [candidatsCaisseObj, candidatsRappels] = await Promise.all([
+      // Lot 2b (Guardian 7708564110, réponse 4) : les comptages de rayon ne sont plus lus (`chargerCandidatsStock` rendait 0 candidat pour 19 requêtes). Le besoin sera rouvert à part.
+      // Lot 2c : la rupture réelle vient du Stock Engine, déjà en mémoire (aucune requête de plus), en cartes agrégées ; le moteur absent nomme « Stock réel non lu ».
+      const [candidatsCaisseObj, candidatsStock, candidatsRappels] = await Promise.all([
         lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL, { signalerErreur: true }), { raw: [], normalises: [] }),
+        lire('stock', NexusConseillerDonnees.chargerCandidatsRuptureReelle(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
         lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
       ]);
       const candidatsCaisse = candidatsCaisseObj.normalises;
@@ -807,7 +807,7 @@
       RISQUES_QUALIFIES_SITE = Array.isArray(signauxRisqueBruts) ? signauxRisqueBruts : [];
       // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
       JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
-      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels));
+      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, candidatsRappels), jourDuClassement());
     }
     let PLANS_ACTION = [];
     let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
@@ -906,8 +906,8 @@
       const n = new Date(); // repli : jour de l'appareil, comme avant le lot 2a
       return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
     }
-    const planUrgent = p => NexusClassement.classerPlan(p).palier === 'P1';
-    const groupePlan = p => NexusClassement.classerPlan(p).groupe;
+    const planUrgent = p => NexusClassement.classerPlan(p, jourDuClassement()).palier === 'P1';
+    const groupePlan = p => NexusClassement.classerPlan(p, jourDuClassement()).groupe;
     const signalUrgent = s => NexusClassement.classerSignal(s, jourDuClassement()).palier === 'P1';
     const groupeSignal = s => NexusClassement.classerSignal(s, jourDuClassement()).groupe;
     const MAX_URGENCES = 3;
@@ -947,10 +947,10 @@
       });
       // Ordre d'affichage : celui de la règle (palier, rang du tableau, impact, identifiant ; signaux par dernière détection). Les plans passent avant les signaux, comme avant.
       const jour = jourDuClassement();
-      r.urgences.plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p));
+      r.urgences.plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p, jour));
       r.urgences.signaux = NexusClassement.ordonnerSignaux(r.urgences.signaux, jour);
       GROUPES.forEach(g => {
-        r.groupes[g].plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p));
+        r.groupes[g].plans.sort((a, b) => NexusClassement.comparerPlan(a.p, b.p, jour));
         r.groupes[g].signaux = NexusClassement.ordonnerSignaux(r.groupes[g].signaux, jour);
       });
       r.comptes = {
@@ -1036,7 +1036,7 @@
       if (!reste.length) return visibles;
       return `${visibles}<div class="groupe-reste" hidden>${reste.join('')}</div><button type="button" class="voir-autres" aria-expanded="false" data-n="${reste.length}">Voir les ${reste.length} autres</button>`;
     }
-    const SOURCES_PAR_GROUPE = { agir: ['caisse', 'risques', 'journal'], organiser: ['stock', 'rappels'], developper: ['ventes', 'journal'], suivre: ['risques', 'ventes'] };
+    const SOURCES_PAR_GROUPE = { agir: ['caisse', 'risques', 'stock', 'journal'], organiser: ['stock', 'rappels'], developper: ['ventes', 'journal'], suivre: ['risques', 'ventes'] };
     function renderGroupes() {
       const r = repartition();
       const urgEl = document.getElementById('urgencesSection');
