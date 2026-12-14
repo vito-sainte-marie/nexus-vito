@@ -17,7 +17,9 @@ Recette de Guardian sur la version servie, condition 1 de la decision-1 du lot 5
 Quand le dernier relevé compte au moins un produit dont la date limite est dépassée, une priorité remonte dans Pulse (« Mes priorités ») et une action dans Cockpit : « N produits périmés à retirer ou vérifier ». Le lien mène à la liste filtrée sur les périmés. Règle du CDC : un relevé de plus de 7 jours donne « présence à vérifier », jamais une demande de retrait. **Une seule fonction pour Pulse et Cockpit** (une seule voix), avec la source et la date du relevé.
 
 ## 3. Alerte « contrôle ancien »
-Quand le dernier relevé date de plus de **7 jours** (seuil proposé au gérant, **à confirmer avant fusion**), une priorité remonte : « Dernier contrôle des dates courtes le JJ/MM : à refaire ».
+Décision du gérant ([409#issuecomment-7704501357](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704501357)) : rappel **tous les 15 jours**, à la cadence des passations de commande fournisseurs (elle remplace le seuil de 7 jours proposé d'abord). L'alerte se déclenche quand **aucune tournée n'a été terminée depuis 15 jours** : une priorité remonte, « Dernier contrôle des dates courtes le JJ/MM : à refaire ». L'alerte « produits périmés » (point 2) reste **indépendante de ce délai** : elle se calcule chaque jour sur les dates limites du dernier relevé.
+
+Complément facultatif soumis au gérant par Guardian, **pas codé tant qu'il n'a pas répondu** : un rappel daté avant chaque passation, lu dans la table `rappels` (« passation de commande fournisseurs »).
 
 ## Cadre
 - Lecture seule pour les alertes. Si une RPC de lecture est nécessaire : migration revue, `security invoker`, filtrée par site, sans privilège nouveau.
