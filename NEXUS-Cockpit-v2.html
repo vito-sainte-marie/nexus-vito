@@ -17,6 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 <!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu (la photo de jour de l'en-tête s'active avec lui). -->
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <style>
@@ -127,17 +129,9 @@
   }
   @keyframes succesIn{ to{ opacity:1; transform:translateY(0); } }
 
-  /* Chargement des priorités (28/07/2026) — logo NEXUS qui tourne pendant
-     que les données réelles (Produits, Caisse, Stock, Rappels) arrivent,
-     à la place d'un message de succès prématuré. Voir renderPlansAction(). */
-  .plans-loading{padding:30px 20px; text-align:center;}
-  .plans-loading-logo{width:38px; height:38px; margin-bottom:12px; animation:nexusSpin 1.3s linear infinite; filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),0.4));}
-  @keyframes nexusSpin{ to{ transform:rotate(360deg); } }
-  .plans-loading-text{font-size:12.5px; color:var(--text-dim);}
-  .loading-dots span{animation:loadingDot 1.4s infinite; opacity:0;}
-  .loading-dots span:nth-child(2){animation-delay:0.2s;}
-  .loading-dots span:nth-child(3){animation-delay:0.4s;}
-  @keyframes loadingDot{ 0%,80%,100%{opacity:0;} 40%{opacity:1;} }
+  /* Lot 1c (14/12/2026, référentiel v1.2 § 11) : le logo tournant et les phrases de préparation sont retirés. Le chargement se lit par des squelettes à la forme finale
+     (composant nexus-skeleton.css), la ligne cyan d'en-tête (.ch-ligne) et la lueur des squelettes. Jetons de page seulement : aucune durée ni couleur en dur. */
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red);}
 
   .succes-icon{font-size:26px; flex-shrink:0;}
   .succes-title{font-size:14.5px; font-weight:700; color:var(--gold);}
@@ -361,6 +355,25 @@
      Quatre tuiles en ligne dès que le conteneur est assez large, grille de deux par deux sinon (requête de conteneur, comme les favoris de Pulse).
      ============================================================ */
   .cockpit-pleine{width:100%;}
+  /* Réserves de hauteur dès le HTML (décalage de mise en page 0) : la racine garde 70 vh tant qu'elle charge, le pied de page reste invisible jusque-là,
+     la synthèse garde sa hauteur de lecture et la liste d'actions a son squelette. */
+  #cockpitGroupes.nsk-sec[data-state="wait"], #cockpitGroupes.nsk-sec[data-state="loading"]{min-height:70vh;}
+  body:has(#cockpitGroupes[data-state="wait"], #cockpitGroupes[data-state="loading"]) footer{visibility:hidden;}
+  #briefMini{min-height:150px; box-sizing:border-box;}
+  body.nexus-desktop #briefMini{min-height:120px;}
+  .ck-sq-date{display:block; width:150px; max-width:60%;}
+  .ck-sq-phrase{display:block; width:100%; height:4.5em;}
+  .ck-sq-meta{display:block; width:70%; height:2.2em;}
+  .ck-sq-liste{display:none; padding:14px 20px 8px;}
+  .nsk-sec[data-state="wait"] .ck-sq-liste, .nsk-sec[data-state="loading"] .ck-sq-liste{display:block;}
+  .ck-sq-carte{display:block; width:100%; height:84px; margin:0 0 10px;}
+  .ck-sq-logo{display:block; width:32px; height:32px;}
+  .ck-sq-greet{width:150px; max-width:60vw;}
+  .ck-sq-station{width:190px; max-width:70vw;}
+  .ck-sq-stock{display:block; width:100%; height:48px; border-radius:12px; background:color-mix(in srgb, var(--text-mid) 15%, transparent);}
+  /* Les urgences et alertes critiques ne sont jamais animées (référentiel § 11, règle 2). */
+  #urgencesSection, #urgencesSection *{animation:none !important; transition:none !important;}
+  .groupe-alerte, .groupe-alerte *{animation:none !important; transition:none !important;}
   body.nexus-desktop .desktop-grid > .cockpit-pleine{column-span:all;}
   .synthese{padding:18px 20px 4px;}
   .synthese-phrase{font-size:15px; line-height:1.5; color:var(--text);}
@@ -400,6 +413,8 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
+<script src="nexus-skeleton.js?v=20261214-1200"></script>
+<script src="nexus-reveal.js?v=20261214-1200"></script>
 <script src="nexus-station.js?v=20261213s1"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
 <script src="nexus-auth.js?v=20261213s1"></script>
@@ -423,7 +438,21 @@
 </head>
 <body>
 <div class="phone">
-  <div class="header nx-entete nx-entete--grand cockpit-bandeau" id="nexus-header"></div>
+  <div class="header nx-entete nx-entete--grand cockpit-bandeau nsk-sec" id="nexus-header" data-state="wait" aria-busy="true" aria-label="En-tête du Cockpit">
+    <div class="entete-texte">
+      <p class="nx-surtitre">NEXUS · Piloter</p>
+      <h1 class="nx-titre">Cockpit</h1>
+      <div class="cockpit-id">
+        <div class="logo-frame"><span class="nsk ck-sq-logo" data-k="block"></span></div>
+        <div class="id">
+          <div class="greet"><span class="nsk ck-sq-greet" data-k="txt">&nbsp;</span></div>
+          <div class="station"><span class="nsk ck-sq-station" data-k="txt">&nbsp;</span></div>
+        </div>
+      </div>
+    </div>
+    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
+  </div>
+  <div class="ch-ligne" aria-hidden="true"></div>
   <!-- ============================================================
        RESTRUCTURATION 28/07/2026 (demande de Frédéric — clarifier les
        rôles de Cockpit / État Global / Conseiller NEXUS : "Cockpit : Que
@@ -442,10 +471,15 @@
        (remplis ensuite par le JS via .innerHTML) : aucun changement du
        rendu JS n'est nécessaire, juste ce wrapper autour d'eux. -->
   <div class="desktop-grid">
-  <div class="cockpit-pleine" id="cockpitGroupes">
+  <div class="cockpit-pleine nsk-sec" id="cockpitGroupes" data-racine data-state="wait" aria-busy="true" aria-label="Cockpit">
+   <div class="nsk-body">
     <!-- Lot 1b (14/12/2026, fiche docs/conception/cockpit/fiche-lot-1.md) : une phrase de synthèse, les urgences qualifiées (hors accordéon, sans animation),
          quatre tuiles, un seul groupe ouvert à la fois. Les conteneurs de chaque composant gardent leur identifiant : seuls leur rangement change. -->
-    <div class="synthese" id="briefMini" aria-live="polite"></div>
+    <div class="synthese" id="briefMini" aria-live="polite">
+      <div class="brief-date"><span class="nsk ck-sq-date" data-k="txt">&nbsp;</span></div>
+      <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
+      <div class="synthese-meta"><span class="nsk ck-sq-meta" data-k="para">&nbsp;</span></div>
+    </div>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
@@ -456,6 +490,7 @@
       </div>
     </div>
 
+    <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
       <div id="listeAgir"></div>
     </section>
@@ -508,28 +543,11 @@
       </div>
       <div class="groupe-secondaire" id="stockSuivre"></div>
     </section>
+   </div>
   </div>
   </div>
   <footer>Cockpit NEXUS v2</footer>
 <script>
-    // Phrase de chargement des priorités (28/07/2026) :
-    // une phrase par jour : stable pour toute une journée, mais change
-    // chaque jour, plutôt qu'un texte fixe qui se répète à chaque visite.
-    const PHRASES_CHARGEMENT_COCKPIT = [
-      "NEXUS construit votre plan d'action pour aujourd'hui",
-      "NEXUS croise les données du jour",
-      "NEXUS rassemble vos priorités",
-      "NEXUS analyse la situation de la station",
-      "NEXUS prépare votre briefing",
-      "NEXUS vérifie les données disponibles",
-      "NEXUS trie les priorités du jour",
-      "NEXUS met à jour votre tableau de bord",
-    ];
-    function phraseChargementDuJour() {
-      const debut = new Date(new Date().getFullYear(), 0, 0);
-      const jourAnnee = Math.floor((new Date() - debut) / 86400000);
-      return PHRASES_CHARGEMENT_COCKPIT[jourAnnee % PHRASES_CHARGEMENT_COCKPIT.length];
-    }
     // Moteur R2/R3/R4 déplacé dans nexus-conseiller.js le 26/07/2026
     // (demande de Frédéric — Conseiller cross-moteurs) : ce même moteur
     // vivait ici en copie quasi identique à App-v1 et au Centre
@@ -758,6 +776,7 @@
       );
     }
     let PLANS_ACTION = [];
+    let CHARGEMENT_PARTIEL = false; // lot 1c : une lecture secondaire a échoué après le premier rendu
     const classeEtat = etat => NexusEtatsConseiller.classe(etat, 'cockpit');
     const MOTEUR_LABEL = { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' };
     // Trace datee et chiffree de chaque decision validee — lue par Journal
@@ -1081,23 +1100,8 @@
         plus.textContent = ouvre ? 'Voir moins' : `Voir les ${plus.dataset.n} autres`;
       }
     });
-    // État initial avant chargement des données (28/07/2026) — auparavant
-    // cet appel invoquait directement renderPlansAction() avec PLANS_ACTION
-    // encore vide à ce stade (avant que nexusRequireAuth() ne résolve),
-    // ce qui affichait par erreur "Rien ne nécessite votre attention" —
-    // un message de succès trompeur pendant que les vraies priorités
-    // (Produits, Caisse, Stock, Rappels) étaient encore en train de charger.
-    // Un simple message de chargement neutre évite ce faux "tout est traité".
-    try {
-      document.getElementById('briefMini').innerHTML =
-        `<div class="plans-loading">
-          <img class="plans-loading-logo" src="assets/nexus-logo-cyan.png" alt="NEXUS" onerror="this.style.display='none'">
-          <div class="plans-loading-text">${phraseChargementDuJour()}<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
-        </div>`;
-    } catch (err) {
-      document.getElementById('briefMini').innerHTML =
-        `<div style="padding:16px; background:var(--red-dim); color:var(--red); border-radius:10px; font-size:11.5px;">Erreur d'affichage : ${err.message}. Rechargez la page.</div>`;
-    }
+    // État initial avant chargement des données : le HTML porte déjà les squelettes à la forme finale (lot 1c). Rien n'est écrit ici, pour ne jamais afficher
+    // un faux « tout est traité » pendant que les lectures arrivent ; la page sort de l'attente quand le premier chargement est terminé (NexusSkeleton.charge, plus bas).
     // ------------------------------------------------------------
     // Ligne d'état minimale (28/07/2026, remplace renderBriefHero) — le
     // score Indice NEXUS n'est plus affiché ici (exclusif à État Global,
@@ -1729,7 +1733,7 @@
       });
     }
 
-    nexusRequireAuth().then(async employee => {
+    const CHARGEMENT_COCKPIT = nexusRequireAuth().then(async employee => {
       if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
       if (!nexusRequireGestion(employee, { createur: true })) return; // garde partagée, avant tout chargement de données
       employeeCourantId = employee.id;
@@ -1784,6 +1788,7 @@
           </div>
         </div>
         <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>`;
+      if (window.NexusSkeleton) window.NexusSkeleton.setState(header, 'ready');
       // Photo de l'en-tête : une image par thème (data-photo-jour, data-photo-nuit), comme le bandeau de Pulse. Cockpit n'a aujourd'hui qu'un thème sombre :
       // la photo de nuit s'affiche, et celle de jour s'activera d'elle-même quand la page portera nexus-theme.js (lot 1 de la refonte).
       try {
@@ -1797,8 +1802,10 @@
       // Après le premier rendu, volontairement : la liste demande deux
       // lectures supplémentaires (réglages du commerce, services du site) et
       // ne doit pas retarder ce que le manager vient consulter.
-      await chargerServicesObsoletes(employee);
-      renderServicesOuverts(employee);
+      try {
+        await chargerServicesObsoletes(employee);
+        renderServicesOuverts(employee);
+      } catch (e) { console.error('Services ouverts :', e); CHARGEMENT_PARTIEL = true; } // la page déjà rendue reste lisible, l'état devient « partiel »
       renderBriefMini();
       lireImportCadence(); // lecture seule, non bloquante
       const rappelOuvrir = document.getElementById('rappelOuvrirBtn'), rappelForm = document.getElementById('rappelForm');
@@ -1831,6 +1838,18 @@
         });
       }
     });
+    // Lot 1c : sortie de l'état d'attente. Seule la première lecture décide ; erreur = « Lecture impossible » avec Réessayer (rechargement) ; sources non lues ou
+    // services non lus = état « partiel » (les mentions « non lue » restent dans la synthèse). Jamais d'écriture ici.
+    (function sortirDeLAttente() {
+      const racine = document.getElementById('cockpitGroupes'), entete = document.getElementById('nexus-header');
+      const fin = (st) => { if (entete && window.NexusSkeleton) window.NexusSkeleton.setState(entete, st); };
+      if (!window.NexusSkeleton || !racine) { CHARGEMENT_COCKPIT.catch(() => {}); return; }
+      window.NexusSkeleton.charge(racine, () => CHARGEMENT_COCKPIT, { page: true, min: 0, relancer: () => location.reload() })
+        .then(() => {
+          if (SOURCES_NON_LUES.size || CHARGEMENT_PARTIEL) window.NexusSkeleton.setState(racine, 'partial');
+          fin('ready');
+        }, () => { fin('ready'); });
+    })();
   </script>
 </div>
 </body>

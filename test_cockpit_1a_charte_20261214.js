@@ -59,7 +59,11 @@ const R = racine(CK);
 const A = regles(CK, R), AS = regles(gabaritStock(ST), R);
 const contient = (liste, ref) => { const reste = liste.slice(); return ref.every((x) => { const i = reste.indexOf(x); if (i < 0) return false; reste.splice(i, 1); return true; }); };
 // Lot 1b ajoute des règles ; aucune règle d'avant 1a ne change de valeur Nuit (chacune est retrouvée à l'identique).
-ok(contient(A, FIXTURE.page), 'valeurs Nuit affichées inchangées : les ' + FIXTURE.page.length + ' règles de la page d\'avant 1a sont retrouvées à l\'identique');
+// Lot 1c retire le logo tournant et les points de chargement : ces six règles et les trois étapes de leurs deux animations (rotation, points), et elles seules, disparaissent (le squelette les remplace).
+const ETAPES_1C = ['0%,80%,100%{opacity:0;}', '40%{opacity:1;}', 'to{transform:rotate(360deg);}'];
+const RETIREES_1C = FIXTURE.page.filter((r) => /plans-loading|loading-dots/.test(r) || ETAPES_1C.includes(r));
+ok(RETIREES_1C.length === 9, 'lot 1c : exactement neuf règles d\'avant 1a sont retirées (logo tournant, texte, points de chargement et leurs animations) : ' + RETIREES_1C.length);
+ok(contient(A, FIXTURE.page.filter((r) => !RETIREES_1C.includes(r))), 'valeurs Nuit affichées inchangées : les ' + (FIXTURE.page.length - RETIREES_1C.length) + ' autres règles de la page d\'avant 1a sont retrouvées à l\'identique');
 ok(AS.length === FIXTURE.stock.length && AS.every((x, i) => x === FIXTURE.stock[i]), 'valeurs Nuit affichées inchangées : ' + AS.length + ' règles du rendu Stock identiques');
 const etats = (src) => ['agir', 'opportunite', 'surveiller', 'decider', 'recommandation'].map((k) => (src.match(new RegExp('\\.etat-' + k + ' \\.plan-etat\\{([^}]*)\\}')) || [, ''])[1]);
 ok(etats(CK).every((x) => /var\(--/.test(x)), 'les cinq états (agir, opportunité, surveiller, décider, recommandation) passent aux jetons');

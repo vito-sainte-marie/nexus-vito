@@ -92,7 +92,7 @@ ok(/SOURCES_NON_LUES\.has\('ventes'\)/.test(corps(CK, 'function renderRisques'))
 ok(/texteSourcesNonLues\(\)\}\./.test(corps(CK, 'function renderGroupes')), 'changement 5 : la liste des priorités nomme les sources non lues');
 
 // ---- Changement 6 : stock ------------------------------------------------------------------------
-ok(/Chargement de l’état du stock/.test(STOCK) && /e\.code='moteur-absent'/.test(STOCK) && /e&&e\.code==='moteur-absent'/.test(STOCK), 'changement 6 : « Chargement de l’état du stock » tant que le moteur n\'a pas répondu');
+ok(/Le moteur de stock n’a pas encore répondu/.test(STOCK) && !/Chargement de l’état du stock/.test(STOCK) && /e\.code='moteur-absent'/.test(STOCK) && /e&&e\.code==='moteur-absent'/.test(STOCK), 'changement 6 (lot 1c) : tant que le moteur n\'a pas répondu, le module le dit sans phrase de chargement (le squelette tient la place)');
 ok(/momentanément indisponible/.test(STOCK) && STOCK.indexOf('moteur-absent\'){') < STOCK.indexOf('momentanément indisponible'), 'changement 6 : « indisponible » ne vient qu\'après, sur une erreur de lecture');
 
 // ---- Changement 7 : R4 pas urgente ---------------------------------------------------------------
@@ -110,7 +110,7 @@ ok(/id="nouvellesTitle"[^>]*>Sur la dernière période de ventes <span id="nouve
 ok(/du \$\{fmtJour\(PERIODE_AFFICHEE\.debut\)\} au \$\{fmtJour\(PERIODE_AFFICHEE\.fin\)\}/.test(CK), 'changement 9 : les dates de la période affichée (jj/mm/aaaa)');
 
 // ---- Changement 10 et 11 -------------------------------------------------------------------------
-ok(!/mentorSection|PHRASES_MENTOR|phraseDuJour|mentor-/.test(CK) && /PHRASES_CHARGEMENT_COCKPIT/.test(CK), 'changement 10 : pensée du jour supprimée, phrases de chargement conservées');
+ok(!/mentorSection|PHRASES_MENTOR|phraseDuJour|mentor-/.test(CK) && !/PHRASES_CHARGEMENT_COCKPIT|phraseChargementDuJour/.test(CK), 'changement 10 (lot 1c) : pensée du jour supprimée, phrases de chargement retirées au profit des squelettes');
 ok(/<footer>Cockpit NEXUS v2<\/footer>/.test(CK), 'changement 11 : pied de page sans client ni période');
 ok(!/Vito Sainte-Marie|S1 2026|Toutes catégories/.test(CK.slice(CK.indexOf('<footer>'), CK.indexOf('</footer>'))), 'changement 11 : rien en dur');
 

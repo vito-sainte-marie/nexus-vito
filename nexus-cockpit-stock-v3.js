@@ -57,7 +57,8 @@
     if(!hote) return null;
     section=document.createElement('div');
     section.id='nexusCockpitStockSection';
-    section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Chargement de l’état du stock</div></div>';
+    section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><span class="ck-sq-stock" aria-hidden="true"></span></div>';
+    section.setAttribute('data-state','wait');section.setAttribute('aria-busy','true');
     hote.appendChild(section);
     return section;
   }
@@ -104,6 +105,9 @@
     try{document.dispatchEvent(new CustomEvent('nexus:stock-date',{detail:{date:dernier}}));}catch(e){}
   }
 
+  /* Lot 1c : état de la section (wait, ready, partial) ; l'hôte lit data-state, le squelette disparaît avec le premier rendu. */
+  function etat(section,st){section.setAttribute('data-state',st);section.setAttribute('aria-busy',st==='wait'?'true':'false');}
+
   async function init(){
     ajouterStyles();
     const section=monterSection();
@@ -114,11 +118,13 @@
       if(!emp) return;
       const rows=await moteur.chargerEtat(emp.site_id);
       rendre(section,rows);
+      etat(section,'ready');
     }catch(e){
       console.error('Cockpit Stock Engine:',e);
       // Lot 0 bis (14/12/2026, changement 6) : « indisponible » seulement sur une erreur de lecture ; un moteur qui n'a pas encore répondu reste un chargement.
-      if(e&&e.code==='moteur-absent'){section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Chargement de l’état du stock : le moteur de stock n’a pas encore répondu. Rechargez la page si cela dure.</div></div>';return;}
+      if(e&&e.code==='moteur-absent'){section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">Le moteur de stock n’a pas encore répondu. Rechargez la page si cela dure.</div></div>';etat(section,'partial');return;}
       section.innerHTML='<div class="section-title">État du stock <span class="badge badge-derived">Stock Engine NEXUS</span></div><div class="ncs-card"><div class="ncs-sub">État stock momentanément indisponible. Les autres moteurs du Cockpit restent inchangés.</div><div class="ncs-actions"><a class="ncs-link" href="NEXUS-Inventaire-Manager-v1.html">Ouvrir Inventaire →</a></div></div>';
+      etat(section,'partial');
     }
   }
 

@@ -177,7 +177,7 @@ function verifier(CK) {
   v('période de ventes : écart entre le libellé et la période', /#nouvellesTitle\{[^}]*flex-wrap:wrap; gap:2px 10px;\}/.test(CK));
   v('période de ventes : sous 480 px, la période passe sous le libellé', /@media \(max-width:480px\)\{ #nouvellesTitle\{flex-direction:column; align-items:flex-start;/.test(CK));
   v('la ligne d\'état « N priorités identifiées » n\'existe plus', !/priorités? identifiées?, aucune urgente|priorités? urgentes? sur/.test(CK));
-  v('1b ne touche pas au mouvement : ni Reveal, ni squelettes, ni data-racine', !/nexus-reveal\.js|nexus-skeleton\.js|data-racine/.test(CK));
+  // Le lot 1c (Reveal) est venu après 1b : il pose lui-même Reveal, squelettes et data-racine (test_cockpit_1c_reveal_20261214.js).
   v('lecture seule de l\'import Decenium : la seule RPC de la page est import_cadence_etat', [...CK.matchAll(/\.rpc\('([^']+)'/g)].every((m) => m[1] === 'import_cadence_etat') && /async function lireImportCadence/.test(CK));
   return res;
 }
