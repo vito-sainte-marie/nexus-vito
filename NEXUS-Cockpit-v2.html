@@ -371,6 +371,8 @@
   .ck-sq-greet{width:150px; max-width:60vw;}
   .ck-sq-station{width:190px; max-width:70vw;}
   .ck-sq-stock{display:block; width:100%; height:48px; border-radius:12px; background:color-mix(in srgb, var(--text-mid) 15%, transparent);}
+  .urg-reserve{display:none;}
+  .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{display:block; height:var(--urg-reserve,0px);}
   /* Les urgences et alertes critiques ne sont jamais animées (référentiel § 11, règle 2). */
   #urgencesSection, #urgencesSection *{animation:none !important; transition:none !important;}
   .groupe-alerte, .groupe-alerte *{animation:none !important; transition:none !important;}
@@ -493,6 +495,13 @@
       <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
       <div class="synthese-meta"><span class="nsk ck-sq-meta" data-k="para">&nbsp;</span></div>
     </div>
+    <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
+    <script>
+      /* Lot 1c, réserve des urgences (Guardian 7707452515) : la région compte 3 cartes compactes au plus, donc sa hauteur est bornée. Dès le HTML, si la dernière visite avait n urgences,
+         on réserve la hauteur de min(n, 3) cartes (+ le bouton « Voir les autres » au-delà de 3) pendant le chargement. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
+      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
+        if (n > 0) document.getElementById('urgencesReserve').style.setProperty('--urg-reserve', (12 + 16 + 28 + Math.min(n, 3) * 112 + (n > 3 ? 54 : 0)) + 'px'); } catch (e) {}
+    </script>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
@@ -1014,6 +1023,7 @@
       const urgEl = document.getElementById('urgencesSection');
       if (urgEl) {
         const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
+        try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} // simple repère de hauteur pour le prochain chargement, aucun envoi
         urgEl.hidden = nUrg === 0;
         const cartes = r.urgences.plans.map(({ p, i }) => carteAction(p, i, true)).concat(r.urgences.signaux.map(s => ligneSignal(s, true).html));
         const autres = cartes.slice(MAX_URGENCES);

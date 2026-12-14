@@ -92,6 +92,15 @@ async function verifier(CK, ST) {
   v('urgences : la région ne porte ni nsk, ni data-state, ni data-count', /<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden><\/div>/.test(CK) && !/urgencesSection[^\n]*\b(nsk|data-count|data-bar)\b/.test(C));
   v('aucun compteur animé ni valeur recalculée : pas de data-count ni data-bar dans la page', !/data-count|data-bar/.test(C));
 
+  // Réserve de la région Urgences : bornée (3 cartes), posée dès le HTML, sans trou quand elle est vide.
+  v('urgences : espace réservé #urgencesReserve avant la région, aria-hidden', /<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"><\/div>\s*<script>[\s\S]*?<\/script>\s*<div class="urgences" id="urgencesSection"/.test(CK));
+  v('urgences : la réserve n\'existe qu\'en wait et loading, hauteur lue de --urg-reserve (0 par défaut : pas de trou)', /\.urg-reserve\{display:none;\}/.test(CK) && /\.nsk-sec\[data-state="wait"\] \.urg-reserve, \.nsk-sec\[data-state="loading"\] \.urg-reserve\{display:block; height:var\(--urg-reserve,0px\);\}/.test(CK));
+  const sc = (CK.match(/id="urgencesReserve"[\s\S]*?<script>([\s\S]*?)<\/script>/) || [, ''])[1];
+  const calc = (hint) => { const st = {}; const ctx = { localStorage: { getItem: () => hint }, document: { getElementById: () => ({ style: { setProperty: (k, val) => { st[k] = val; } } }) }, JSON, Math, Number }; try { vm.runInNewContext(sc, ctx); } catch (e) { return 'ERR'; } return st['--urg-reserve'] || null; };
+  v('urgences : sans repère ou sans urgence, aucune réserve', calc(null) === null && calc('{"n":0}') === null && calc('pas du json') === null);
+  v('urgences : 1 urgence = 1 carte réservée, 3 = 3 cartes, 9 = 3 cartes et le bouton (hauteur bornée)', calc('{"n":1}') === '168px' && calc('{"n":3}') === '392px' && calc('{"n":4}') === '446px' && calc('{"n":9}') === '446px');
+  v('urgences : le repère est écrit au rendu (nombre seulement, aucun envoi)', /localStorage\.setItem\('nexus\.cockpit\.urgences', JSON\.stringify\(\{ n: nUrg \}\)\)/.test(CK) && !/localStorage\.setItem\('nexus\.cockpit\.urgences'[^;]*(SITE_ACTUEL|employee)/.test(CK));
+
   // Sortie de l'attente et états.
   v('première lecture suivie par NexusSkeleton.charge (page, sans durée minimale, relance par rechargement)', /NexusSkeleton\.charge\(racine, \(\) => CHARGEMENT_COCKPIT, \{ page: true, min: 0, relancer: \(\) => location\.reload\(\) \}\)/.test(CK));
   v('le flux d\'ouverture est une promesse unique CHARGEMENT_COCKPIT', /const CHARGEMENT_COCKPIT = nexusRequireAuth\(\)\.then\(async employee => \{/.test(CK));
@@ -140,6 +149,11 @@ async function verifier(CK, ST) {
     ['échec de la lecture secondaire non contenu', (c) => c.replace("catch (e) { console.error('Services ouverts :', e); CHARGEMENT_PARTIEL = true; }", 'catch (e) { throw e; }')],
     ['écriture dans la sortie de l\'attente', (c) => c.replace("if (!window.NexusSkeleton || !racine) {", "nexusClient.from('x').insert({}); if (!window.NexusSkeleton || !racine) {")],
     ['durée en dur dans la page', (c) => c.replace('.ck-sq-date{', '.ck-sq-date{transition:opacity 200ms ease;')],
+    ['réserve des urgences retirée', (c) => c.replace('<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>', '')],
+    ['réserve non bornée à 3 cartes', (c) => c.replace('Math.min(n, 3) * 112', 'n * 112')],
+    ['réserve permanente (trou quand la région est vide)', (c) => c.replace('.urg-reserve{display:none;}', '.urg-reserve{display:block; height:var(--urg-reserve,300px);}')],
+    ['réserve sans repère (toujours 3 cartes)', (c) => c.replace('if (n > 0) document', 'if (true) document')],
+    ['repère jamais écrit', (c) => c.replace("localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg }));", '')],
     ['scripts du composant absents', (c) => c.replace(/<script src="nexus-skeleton\.js[^"]*"><\/script>\n/, '')],
   ];
   for (const [nom, f] of MUT) {
