@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-5.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-6.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 5
+seq: 6
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,22 +20,28 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 371-fichiers
-  - id: lot-1-fusionne
+  - id: fiche-lot-2-approuvee
     classe: VERIFIED
-    valeur: 409#issuecomment-7708131443
+    valeur: 409#issuecomment-7708564110
+  - id: go-permanent-gerant
+    classe: VERIFIED
+    valeur: 409#issuecomment-7704660846
 ---
-# COCKPIT-REFONTE-20261214 : lot 2, fiche (documentation, sans code)
+# COCKPIT-REFONTE-20261214 : lot 2, incrément 2a (règle de classement), demande distincte
 
-Déposée le 14/12/2026 par CC sur demande de Guardian ([409#issuecomment-7708131443](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708131443)). Le lot 1 est livré : 1a #579 (`af0e9218`), 1b #580 (`52ea10fd`), 1b-bis #582 (`5efd198b`), 1c #581 (`54e2004a`), toutes fusionnées par Guardian sur le GO permanent du gérant ; les déploiements restent approuvés par le gérant.
+Déposée le 14/12/2026 par CC, en application de la condition de la decision-2 (« chaque incrément annoncé doit faire l'objet de sa propre demande avant exécution »). Guardian a approuvé la fiche du lot 2 (#583) et ordonné le code de 2a, puis 2b, 2c, 2d, une PR par incrément ; 2e attend un GO de migration du gérant ([409#issuecomment-7708564110](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708564110)). Les arbitrages de la fiche (paliers P1 à P4, périmés en P2, ordre stable, rupture réelle en carte agrégée, retrait des lectures du stock par rayon, Dates courtes via le RPC existant) sont repris tels quels.
 
-## Objet
-Fiche de conception du lot 2 (règle de classement du Conseiller, dédoublonnage et performance, branchement de `R-STOCK-REEL-RUPTURE`, trois alertes Dates courtes dans Cockpit seulement). Documentation seule : PR #583, `docs/conception/cockpit/fiche-lot-2.md`. Aucun code avant la relecture de Guardian. Aucune migration sans GO.
+## Preuve des conditions de decision-2
+- « Autorisation limitée à la fiche documentaire de PR #583 » : respectée, la fiche (#583) est un document seul ; la présente demande ne s'appuie pas sur la decision-2 pour coder, mais sur l'ordre de Guardian relayant le GO du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846), GO du lot 1 et GO permanent pour les lots suivants) et sur son approbation de la fiche ([7708564110](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7708564110)).
+- « aucune migration, aucune écriture Production » : 2a ne contient aucune migration ni aucune écriture ; module de classement pur et câblage de la page, aucune lecture nouvelle.
+- « aucune fusion, promotion ou déploiement Production n'est autorisé par cette décision » : CC ne fusionne ni ne déploie ; Guardian fusionne après revue sur le GO du gérant, et les déploiements restent approuvés par le gérant.
+- « chaque incrément doit faire l'objet de sa propre demande avant exécution » : la présente demande est celle de 2a ; 2b, 2c et 2d auront chacun la leur avant leur code applicatif.
 
-## Branches
-BRANCHE_DU_LOT: claude/cockpit-lot-2-fiche
+## Branche de travail de l'incrément
+BRANCHE_DU_LOT: claude/cockpit-2a-classement
 
-Incréments proposés par la fiche (une PR chacun, base `production`) : `claude/cockpit-2a-classement`, `claude/cockpit-2b-lectures`, `claude/cockpit-2c-rupture-stock`, `claude/cockpit-2d-dates-courtes`, et, facultatif après GO de migration, `claude/cockpit-2e-dates-courtes-rpc`. Chaque incrément fera l'objet de sa propre demande avec son marqueur.
+Suivants : `claude/cockpit-2b-lectures`, `claude/cockpit-2c-rupture-stock`, `claude/cockpit-2d-dates-courtes`.
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (relecture de la fiche, puis revue des PR).
+- OWNER_NEXT : Guardian (revue de la PR 2a).
 - STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant.
