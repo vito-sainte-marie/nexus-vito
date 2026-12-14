@@ -179,6 +179,23 @@ function charger(fichier, extra) {
   ok(/preparerLitragesPartages\(client, siteId, dec\(aujourdhui, -120\), dec\(aujourdhui, 7\)\)/.test(APPD), 'seul l\'accueil prépare la lecture large (120 jours en arrière, 7 en avant)');
   ok(!/preparerLitragesPartages/.test(lire('nexus-brief-donnees.js') + lire('NEXUS-Brief-v1.html') + lire('NEXUS-Carburants-Pilotage-v1.html')), 'Brief et Carburants ne préparent rien : lectures directes, inchangées');
 
+  // =============== 3 bis. Toute écriture de station_config par une page ou un module chargé par l'accueil invalide la lecture partagée
+  // (relevé Guardian, revue de #561) : sinon, après l'enregistrement des prix, une nouvelle vérification relirait les anciens.
+  const pagesAvecModule = fs.readdirSync('.').filter(f => /\.html$/.test(f) && /nexus-station-config-lecture\.js/.test(lire(f)));
+  const fichiersChargesParAccueil = new Set(pagesAvecModule);
+  pagesAvecModule.forEach(pg => (lire(pg).match(/src="(nexus-[a-z0-9-]+\.js)/g) || []).forEach(m => fichiersChargesParAccueil.add(m.slice(5))));
+  const ecritures = [];
+  fichiersChargesParAccueil.forEach(f => { if (!fs.existsSync(f)) return; const t = lire(f); const re = /from\('station_config'\)\s*\.(upsert|update)\(/g; let m;
+    while ((m = re.exec(t))) { const suite = t.slice(m.index, m.index + 1200); ecritures.push({ f, invalide: /NexusStationConfig\.invalider\(/.test(suite) }); } });
+  ok(ecritures.length >= 1 && ecritures.every(e => e.invalide), 'chaque écriture de station_config par l\'accueil et ses modules (' + ecritures.length + ' recensée(s) : ' + ecritures.map(e => e.f).join(', ') + ') est suivie de NexusStationConfig.invalider');
+  // Comportement : après invalidation, la lecture suivante voit la nouvelle valeur
+  SC.invalider();
+  let prix = { sp: 1 }; const cPrix = { appels: 0, from() { const self = this; return { select() { return { eq() { return { async maybeSingle() { self.appels++; return { data: { prix_carburants: prix }, error: null }; } }; } }; } }; } };
+  const avantEcriture = await SC.colonne(cPrix, 'SP', 'prix_carburants'); prix = { sp: 2 };
+  const memoire = await SC.colonne(cPrix, 'SP', 'prix_carburants'); SC.invalider('SP');
+  const apresInvalidation = await SC.colonne(cPrix, 'SP', 'prix_carburants');
+  ok(avantEcriture.data.prix_carburants.sp === 1 && memoire.data.prix_carburants.sp === 1 && apresInvalidation.data.prix_carburants.sp === 2 && cPrix.appels === 2, 'prix : la mémoire resservirait l\'ancienne valeur sans invalidation ; après invalidation la lecture voit la nouvelle');
+
   // =============== 4. Mutants
   const mut = (nom, fichier, de, vers, test) => {
     const src = lire(fichier); assert.notStrictEqual(src.replace(de, vers), src, 'mutant inopérant : ' + nom);
@@ -198,5 +215,7 @@ function charger(fichier, extra) {
     const g = { console, Promise, Date, Set, Map, Math, JSON, Object, Array, NexusCarburantMoteur: {}, nexusFuseauSite: async () => 'x' }; g.window = g; g.globalThis = g; vm.createContext(g); vm.runInContext(code, g);
     const cc = clientAudits(AUD); await g.NexusCarburantDonnees.preparerLitragesPartages(cc, 'S', '2026-12-01', '2026-12-10');
     let repli = 0; await g.NexusCarburantDonnees.litragesAudits(cc, 'S', '2026-08-01', '2026-08-31', 'lte', () => { repli++; return { data: [] }; }); return repli === 0; });
+  const appSansInval = lire('NEXUS-App-v1.html').replace("if (window.NexusStationConfig) NexusStationConfig.invalider(siteId);", '');
+  ok(appSansInval !== lire('NEXUS-App-v1.html') && !(/from\('station_config'\)\s*\.upsert\([\s\S]{0,1200}NexusStationConfig\.invalider\(/.test(appSansInval)), 'mutant « écriture des prix sans invalidation » : détecté');
   console.log(n + ' épreuves');
 })().catch(e => { console.error(e); process.exit(1); });

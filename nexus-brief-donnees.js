@@ -817,18 +817,23 @@
     return global.NexusConseillerDonnees.chargerControlesVerifyRestants(client, siteId);
   }
 
+  // Missions DUES aujourd'hui pour la station (décision du gérant du 13/12/2026) : voix unique de Brief et de Pulse.
+  // La règle est dans nexus-missions-dues.js (obligatoires, rôle tenu aujourd'hui, fenêtre non close, pas faite) ;
+  // ici, seulement les lectures. Toute lecture échouée donne null (« non mesuré »), jamais 0.
   async function chargerMissionsRestantes(client, siteId) {
+    const Dues = global.NexusMissionsDues;
+    if (!Dues || typeof global.nexusRolesTenusDuJour !== 'function') { console.error('Missions restantes (Brief) : module des missions dues absent.'); return null; }
     const aujourdhui = await nexusAujourdhuiStation(siteId);
     if (!aujourdhui) { console.error('Missions restantes (Brief) : fuseau de la station indéterminé.'); return null; }
-    const [catalogueRes, completionsRes] = await Promise.all([
-      client.from('mission_catalog').select('mission_id', { count: 'exact', head: true }).eq('actif', true).eq('ponctuelle', false).eq('site_id', siteId),
+    const [catalogueRes, completionsRes, rolesRes] = await Promise.all([
+      client.from('mission_catalog').select('mission_id, actif, ponctuelle, disponibilite, role_required, time_window').eq('actif', true).eq('ponctuelle', false).eq('site_id', siteId),
       client.from('mission_completions').select('mission_id').eq('site_id', siteId).eq('date', aujourdhui),
+      global.nexusRolesTenusDuJour(siteId),
     ]);
     if (catalogueRes.error) { console.error('Chargement mission_catalog (Brief):', catalogueRes.error); return null; }
-    const total = catalogueRes.count != null ? catalogueRes.count : null;
-    if (total == null) return null;
-    const faitesAujourdhui = new Set((completionsRes.data || []).map(r => r.mission_id)).size;
-    return Math.max(0, total - faitesAujourdhui);
+    if (completionsRes.error) { console.error('Chargement mission_completions (Brief):', completionsRes.error); return null; }
+    if (!rolesRes || rolesRes.erreur) return null;
+    return Dues.missionsDuesRestantes(catalogueRes.data || [], rolesRes.roles, (completionsRes.data || []).map(r => r.mission_id), new Date());
   }
 
   // Journal des décisions — extrait vers nexus-conseiller-donnees.js

@@ -7,7 +7,9 @@ const F = 'NEXUS-Missions-v1.html';
 // La CI lit l'arbre CONSTRUIT (outils/build.sh réécrit les épingles ?v= et injecte trois scripts d'environnement) :
 // on neutralise les deux, des deux côtés, avant toute comparaison (le build épingle aussi des scripts que la source laisse nus : l'épingle est retirée, pas remplacée).
 const norm = t => t.replace(/<script src="nexus-(?:config|page|bandeau-environnement)\.js[^"]*"><\/script>\n?/g, '').replace(/\?v=[^"']*/g, '');
-const nouveau = norm(fs.readFileSync(F, 'utf8'));
+// Lot « missions du jour » (13/12/2026) : la fenêtre horaire est déplacée dans nexus-missions-dues.js et la page l'appelle. Ces deux seuls changements sont ramenés à l'état d'origine avant comparaison (le thème, lui, est intact).
+const FENETRE_ORIGINE = "  function missionDansSaFenetreHoraire(m, maintenant) {\n    if (!m.time_window) return true;\n    const match = /^avant-(\\d{2}):(\\d{2})$/.exec(m.time_window);\n    if (!match) return true;\n    const limite = new Date(maintenant);\n    limite.setHours(Number(match[1]), Number(match[2]), 0, 0);\n    return maintenant < limite;\n  }\n";
+const nouveau = norm(fs.readFileSync(F, 'utf8')).replace(/<script src="nexus-missions-dues\.js"><\/script>\n?/, '').replace(/  \/\/ La règle vit dans nexus-missions-dues\.js[^\n]*\n  function missionDansSaFenetreHoraire\(m, maintenant\) \{\n    return NexusMissionsDues[^\n]*\n  \}\n/, FENETRE_ORIGINE);
 // Référence FIGÉE : la page Missions telle qu'elle était juste avant le Mode Jour (parent du commit 0e02a25e, #484). Depuis la fusion de #484,
 // origin/production contient déjà le Mode Jour : s'y comparer reviendrait à comparer la page à elle-même (Guardian 7412032907).
 let avant = null; try { avant = norm(fs.readFileSync(require('path').join(__dirname, 'test_missions_theme_20261204_avant_missions.txt'), 'utf8')); } catch (e) { console.log('  (référence figée introuvable : comparaison au Sombre ignorée)'); }

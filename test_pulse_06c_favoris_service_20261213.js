@@ -50,8 +50,7 @@ ok(!/NEXUS_BUILD/.test(D), 'nexus-build.js (fichier généré) n\'est pas modifi
 
 // ---- Missions : précision de lecture demandée par Guardian (7677268129), sans calcul nouveau ----
 const P = fs.readFileSync('nexus-pulse-priorites.js', 'utf8');
-ok(/aujourd\\'hui \(catalogue du jour\)\.'/.test(P), 'la ligne des missions précise « (catalogue du jour) » : le volume est celui du catalogue, pas du poste ni du rôle');
-ok(!/catalogue du jour/.test(P.replace(/aujourd\\'hui \(catalogue du jour\)/, '')), 'précision posée à un seul endroit, aucun chiffre ni lecture modifiés');
+ok(/' obligatoire' \+ pl\(e\.missionsRestantes, '', 's'\) \+ ' pas encore faite'/.test(P) && !/catalogue du jour/.test(P), 'la ligne des missions dit « obligatoires » (décision du gérant du 13/12 : missions dues aujourd\'hui, voir test_missions_dues_20261213)');
 // MUTANTS
 const mut = (m, re, rep, test) => { const M = APP.replace(re, rep); assert.notStrictEqual(M, APP, 'mutant sans effet : ' + m); ok(test(M), 'mutant « ' + m + ' » : détecté'); };
 mut('favoris en 2 colonnes', /minmax\(88px, 1fr\)\); gap:8px;\}\n  #outilsGrid \.outil-card\{/, 'minmax(150px, 1fr)); gap:8px;}\n  #outilsGrid .outil-card{', (M) => Math.floor((375 - 40 + 8) / (Number(/#outilsGrid\{grid-template-columns:repeat\(auto-fill, minmax\((\d+)px/.exec(M)[1]) + 8)) < 3);
