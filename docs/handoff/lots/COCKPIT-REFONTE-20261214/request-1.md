@@ -1,4 +1,24 @@
-<!-- en-attente wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409 -->
+---
+protocol: nexus-handoff/2
+kind: request
+lot_id: COCKPIT-REFONTE-20261214
+seq: 1
+author: Claude
+branch: handoff-continuite-20260920
+status: AWAITING_DECISION
+token_mode: STANDARD
+wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409
+preuves:
+  - id: refs-protegees
+    classe: VERIFIED
+    valeur: main=659af077 production=8801a42c
+  - id: merge-base-production
+    classe: VERIFIED
+    valeur: 501c0c744c3327dd5693a2bddc45d064045ca474
+  - id: diff-applicatif-production
+    classe: VERIFIED
+    valeur: 369-fichiers
+---
 # COCKPIT-REFONTE-20261214 : lot 0 bis, mise en sûreté de Cockpit
 
 Déposée le 14/12/2026 par CC, sur ordre du gérant relayé par Guardian (#409, [7702420164](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7702420164), GO du 14/12/2026 à 10:29). Ouvre le lot de refonte de Cockpit ; seul le **lot 0 bis** est autorisé à ce stade.
