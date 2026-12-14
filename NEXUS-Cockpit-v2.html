@@ -403,8 +403,8 @@
   .urgences[hidden]{display:none;}
   .urgences-titre{height:16px; line-height:16px; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
   .urgences-nb{margin-left:6px; color:var(--t-text);}
-  .urg-grille{--urg-carte-h:184px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:var(--urg-carte-h); gap:8px;}
-  @media (min-width:700px){ .urg-grille{--urg-carte-h:176px; grid-template-columns:repeat(3,minmax(0,1fr));} }
+  .urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:184px; gap:8px;}
+  @media (min-width:700px){ .urg-grille{grid-auto-rows:176px; grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media (min-width:1100px){
     .urg-grille[data-n="1"]{grid-template-columns:minmax(0,420px);}
     .urg-grille[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -1218,7 +1218,7 @@
     // Lot 4b : urgences en cartes compactes, TOUTES visibles (plus de plafond, plus de « Voir les autres urgences »). Chaque carte est un bouton entier : il ouvre le volet de détail
     // (justification, preuve, gestes de 3c). Les droits, les règles de résolution et les gestes sont ceux d'avant : seul leur emplacement change.
     // ------------------------------------------------------------
-    const ICONE_URGENCE_PLAN = { caisse: ['mod-verify', 'Caisse'], stock: ['mod-scanner-stock', 'Stock'] };
+    const ICONE_URGENCE_PLAN = { caisse: ['mod-verify', 'Caisse'], stock: ['mod-scanner-stock', 'Stock'], dates_courtes: ['mod-dates-courtes', 'Dates courtes'] };
     const ICONE_URGENCE_SIGNAL = { caisse: 'mod-verify', fdj: 'mod-fdj', inventaire: 'mod-inventaire', carburant: 'mod-carburants' };
     const NIVEAU_URGENCE = { risque_avere: 'Risque avéré', anomalie: 'Anomalie', signal_faible: 'Signal faible', exposition: 'Exposition' };
     const iconeUrgence = (id) => (id && typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 20, { decoratif: true, ancien: '' }) : '';
