@@ -1015,7 +1015,7 @@
       candidate_id: recent ? 'STOCK-REEL-RUPTURE-AGREGE-RECENT' : 'STOCK-REEL-RUPTURE-AGREGE-ANCIEN', ruleId: 'R-STOCK-REEL-RUPTURE', rang: 1, moteur: 'stock',
       etat: recent ? '📦 RUPTURE OBSERVÉE' : '📦 À COMPTER', impact_eur: 0, article: null, categorie: null, confiance: 'A',
       stock_date: dates.length ? dates[dates.length - 1] : null, stock_source: 'reel', references: n,
-      decision: recent ? `${titre}.` : `${titre} : à recompter.`,
+      decision: recent ? `${titre}${quand ? ' ' + quand : ''}.` : `${titre}${quand ? ' ' + quand : ''} : à recompter.`,   // 2-bis : la date du comptage est sur la carte (« du JJ/MM au JJ/MM » si elles varient)
       pourquoi: recent
         ? `${titre}${quand ? ' ' + quand : ''}, d'après un comptage physique : références actives dont le stock observé est nul.`
         : `${titre}${quand ? ' ' + quand : ''}, d'après un comptage physique de plus de 7 jours : la situation a pu changer depuis, ce comptage est à refaire.`,
@@ -1042,6 +1042,20 @@
   // `aujourdhui` : jour de la station (nexusAujourdhuiStation), fourni par
   // l'appelant. Indéterminé (null) : aucun rappel n'est déclaré en retard —
   // jamais un retard calculé sur l'horloge UTC (Article 5).
+  // 2-bis : l'échéance réelle, jamais « Cette semaine » pour un rappel qui tombe dans six semaines (Guardian 7710958708).
+  // « Aujourd'hui » ; « En retard depuis le JJ/MM » ; « Cette semaine » seulement dans les 7 jours ; sinon « Le JJ/MM ». Jour de la station inconnu : la date seule, jamais un délai deviné.
+  const frJourRappel = d => String(d).slice(8, 10) + '/' + String(d).slice(5, 7);
+  function joursEntreRappel(de, a) { const x = String(de).match(/^(\d{4})-(\d{2})-(\d{2})/), y = String(a).match(/^(\d{4})-(\d{2})-(\d{2})/); return (x && y) ? Math.round((Date.UTC(+x[1], +x[2] - 1, +x[3]) - Date.UTC(+y[1], +y[2] - 1, +y[3])) / 86400000) : null; }
+  const RAPPEL_SEUIL_SEMAINE_JOURS = 7, RAPPEL_SEUIL_ORGANISER_JOURS = 14;
+  function urgenceRappel(echeance, aujourdhui) {
+    if (!echeance) return 'Cette semaine';   // sans date : comportement inchangé (hors de la demande de Guardian)
+    if (!aujourdhui) return 'Le ' + frJourRappel(echeance);
+    const j = joursEntreRappel(echeance, aujourdhui);
+    if (j === null) return 'Le ' + frJourRappel(echeance);
+    if (j < 0) return 'En retard depuis le ' + frJourRappel(echeance);
+    if (j === 0) return 'Aujourd\u2019hui';
+    return j <= RAPPEL_SEUIL_SEMAINE_JOURS ? 'Cette semaine' : 'Le ' + frJourRappel(echeance);
+  }
   function normaliserRappel(r, aujourdhui) {
     const enRetard = !!(aujourdhui && r.date_echeance && r.date_echeance < aujourdhui);
     // 'T00:00:00' évite le décalage d'un jour en heure locale Martinique.
@@ -1063,9 +1077,36 @@
       // honnête sur ce que NEXUS sait réellement (Article 5), et reprend
       // le vocabulaire déjà utilisé par le bouton "Marquer comme fait"
       // (proche de "Marquer comme traité", §4 de l'audit).
-      urgence: enRetard ? 'Maintenant' : 'Cette semaine', nature: 'Traiter',
-      rappelId: r.id,
+      urgence: urgenceRappel(r.date_echeance, aujourdhui), nature: 'Traiter',
+      rappelId: r.id, dateEcheance: r.date_echeance || null,
     };
+  }
+
+  // 2-bis (Guardian 7710958708) : des rappels de MÊME texte (même site : la lecture est déjà filtrée par site) forment une SÉRIE (par exemple une passation tous les 14 jours), pas des doublons.
+  // Cockpit n'en montre que la PROCHAINE échéance (la plus ancienne non faite : un retard passe avant) ; les suivantes sont dites dans le détail (« Puis le JJ/MM, le JJ/MM »)
+  // et ne comptent pas. « Marquer comme fait » agit sur l'échéance affichée (son identifiant) ; la suivante s'affiche à la relecture. Rien n'est supprimé ni écrit.
+  // Un rappel affiché à plus de 14 jours, sans retard, ne fait pas de carte (hors des comptes d'Organiser) : il reste dit dans le détail de la série s'il y en a une, sinon dans Paramètres > Rappels.
+  function regrouperRappels(candidats, aujourdhui) {
+    const liste = (candidats || []).filter(Boolean), series = new Map(), sortie = [];
+    liste.forEach(c => {
+      if (c.moteur !== 'rappel' || c.rappelId == null) { sortie.push(c); return; }
+      const cle = String(c.decision);
+      if (!series.has(cle)) { const g = { membres: [] }; series.set(cle, g); sortie.push(g); }
+      series.get(cle).membres.push(c);
+    });
+    const tri = (a, b) => (a.dateEcheance ? 0 : 1) - (b.dateEcheance ? 0 : 1) || String(a.dateEcheance || '').localeCompare(String(b.dateEcheance || '')) || String(a.rappelId).localeCompare(String(b.rappelId));
+    return sortie.map(x => {
+      if (!x.membres) return x;
+      const m = x.membres.slice().sort(tri), tete = m[0], suite = m.slice(1);
+      const loin = !!(aujourdhui && tete.dateEcheance && joursEntreRappel(tete.dateEcheance, aujourdhui) > RAPPEL_SEUIL_ORGANISER_JOURS);
+      if (loin) return null;
+      if (!suite.length) return tete;
+      const dates = suite.map(r => r.dateEcheance ? 'le ' + frJourRappel(r.dateEcheance) : 'sans échéance');
+      return Object.assign({}, tete, {
+        pourquoi: `${tete.pourquoi} Puis ${dates.join(', ')}.`,
+        rappelsSuivants: suite.map(r => ({ id: r.rappelId, dateEcheance: r.dateEcheance || null })),
+      });
+    }).filter(Boolean);
   }
 
   // Convertit un candidat NexusFdjMoteur.calculerCandidatsFdj() (Phase D
@@ -1250,7 +1291,7 @@
     niveauRentabilite, niveauRotation, niveauStock, statutProduit,
     analyserProduitsStrategiques, analyserEvolutionsPaire,
     normaliserProduit, normaliserMarge, normaliserScannerTarifaire, normaliserTempo, normaliserAdvisor,
-    normaliserCaissePersonne, normaliserStockRayon, normaliserRuptureReelle, normaliserRappel,
+    normaliserCaissePersonne, normaliserStockRayon, normaliserRuptureReelle, normaliserRappel, regrouperRappels,
     normaliserFdj, normaliserCoach, normaliserCommandeCarburant,
     filtrerBaisseDejaEnAction, repartirBaisseParSeverite, resumerGroupesStrategiques,
     fusionnerEtSelectionner, ordonnerPriorites, genererGraineJour,
