@@ -1,0 +1,8 @@
+/* COPIE VERBATIM de NEXUS-Cockpit-v2.html, lignes 353 à 359 (règles réelles de l en-tête de Cockpit : hauteur minimale 176 px, marges, rangée d identité). */
+  #nexus-header.cockpit-bandeau{display:block; position:relative; box-sizing:border-box; min-height:176px; margin:12px 12px 0; padding:18px 18px 14px;}
+  #nexus-header.cockpit-bandeau .entete-texte{position:relative; z-index:1; max-width:none;}
+  #nexus-header.cockpit-bandeau .nx-surtitre{padding-right:96px;}
+  #nexus-header.cockpit-bandeau .cockpit-id{display:flex; align-items:center; gap:12px; margin-top:12px; min-height:44px;}
+  #nexus-header.cockpit-bandeau .logo-frame{width:44px; height:44px; border-radius:14px;}
+  #nexus-header.cockpit-bandeau .logo{height:32px; width:32px; border-radius:9px;}
+  #nexus-header.cockpit-bandeau .greet{font-size:16px; line-height:1.3;}
