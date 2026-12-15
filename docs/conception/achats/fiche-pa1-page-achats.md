@@ -13,7 +13,7 @@ Base de lecture : `origin/production` à 497f9f5f. Les chemins et lignes cités 
 | Sujet | Proposition |
 |---|---|
 | Nom de la page | `NEXUS-Achats-v1.html` (convention `NEXUS-<Nom>-v<n>.html`, § 2) |
-| Identifiant de registre | `mod-achats`, libellé de menu « Achats », titre de page « Pilotage des achats » |
+| Identifiant de registre | `mod-achats`, libellé de menu et titre de page : « Pilotage des achats » |
 | Structure | trois onglets (Vue d'ensemble, Assortiment, Simulateur) ; quatre zones sur la Vue d'ensemble |
 | Données | un jeu local nommé `JEU_FICTIF_ACHATS_V1`, bandeau permanent « Données fictives » |
 | Menu | une entrée dans `nexus-navigation.js`, groupe Performer, juste après Produits (`rangMenu` 8,5) |
@@ -35,7 +35,7 @@ Conventions relevées sur les pages existantes (`ls NEXUS-*.html`) :
 
 Proposition : **`NEXUS-Achats-v1.html`**. Aucune collision : le seul fichier voisin est `NEXUS-Campagne-v2-Achats.html` (« Campagnes : opportunités d'achat », `mod-campagnes-achats`), qui est une sous-page des campagnes et garde son identifiant. Le registre exige des `href` et des `id` uniques (`test_navigation_registre_20261213.js`, ligne 50) : `mod-achats` est libre.
 
-Point à confirmer par le gérant : le libellé de menu court « Achats » et le titre « Pilotage des achats » (le menu latéral montre des libellés d'un à deux mots : « Produits », « Rayon », « Tempo »).
+**Décidé (Guardian 7753928842, point 8)** : le libellé est « Pilotage des achats » partout, au menu et en titre, jamais « Achats » seul (confusion avec Campagnes : opportunités d'achat).
 
 ---
 
@@ -74,7 +74,7 @@ Point à confirmer par le gérant : le libellé de menu court « Achats » et le
 - (a) l'extraire dans un module partagé `nexus-montant.js`, que Cockpit et Achats chargent (un script de plus, `?v=` à incrémenter partout, épreuve R3b à adapter) ;
 - (b) le copier, ce que l'épreuve R3b interdit dans son esprit (« une seconde fonction de montant » est un de ses mutants).
 
-**Proposition : (a), mais dans un commit séparé et d'abord**, sans changement de comportement de Cockpit, avec les épreuves de Cockpit rejouées. À valider par Guardian avant le code (question 3, § 13).
+**Décidé (Guardian, point 3) : (a)**, dans un commit séparé et en premier, sans changement de comportement de Cockpit, rendu prouvé identique avant et après sur le banc ; l'épreuve R3b devient « une seule définition, dans `nexus-montant.js`, chargée par Cockpit et Achats », avec un mutant « copie locale ».
 
 ---
 
@@ -197,9 +197,9 @@ Les données fictives sont locales, donc connues au premier rendu ; la page est 
 
 Entrée proposée dans `MODULES` (lignes 28 à 87 environ), juste après `mod-produits` (ligne 40, `rangMenu:8`) :
 ```js
-{id:'mod-achats', libelle:'Achats', desc:'Comprendre, simuler et décider vos achats.',
+{id:'mod-achats', libelle:'Pilotage des achats', desc:'Comprendre, simuler et décider vos achats.',
  href:'NEXUS-Achats-v1.html', acces:'gestion', forfait:null, groupe:'Performer',
- emoji:'🧾' /* repli ; icône v2 à fournir, § 6.3 */, iconeV2:false, rangMenu:8.5}
+ icon:'assets/icons/icon-produits.png' /* temporaire ; icône v2 dédiée à demander sur #409 */, iconeV2:true, rangMenu:8.5}
 ```
 - Groupe `Performer` (`ORDRE_GROUPES`, ligne de `ORDRE_GROUPES`).
 - **Pas de `recherche`, pas de `raccourci`, pas d'`explorer`** en PA-1. Raison : `recherche:'manager'` exposerait la page aux managers dans l'index, ce que la phase fictive interdit ; `explorer` doit correspondre champ par champ à un bloc HTML écrit à la main dans `NEXUS-App-v1.html` (`test_navigation_registre_20261213.js`, lignes 38 et 41). Ils s'ajoutent à PA-3, avec l'ouverture aux managers. Les mots-clés de recherche (`MOTS_CLES`) idem.
@@ -211,7 +211,7 @@ Entrée proposée dans `MODULES` (lignes 28 à 87 environ), juste après `mod-pr
 
 ### 6.3 Icône
 
-Le contrat du registre dit : « icône manquante = la demander sur #383 » (skill). PA-1 démarre avec un emoji de repli (`emoji`, comme `mod-rayon`, `mod-paye`) et `iconeV2:false`. Une icône v2 `assets/icones/v2/mod-achats` est à demander ; ce n'est pas bloquant. Question 4, § 13.
+Le contrat du registre dit : « icône manquante = la demander sur #383 » (skill). **Décidé** : pas d'emoji (le référentiel les proscrit) ; `assets/icons/icon-produits.png` avec `iconeV2:true`, temporairement. L'icône v2 dédiée est demandée par Guardian sur #409.
 
 ### 6.4 Accès « gérant et créateur seulement » : lecture du code
 
@@ -234,16 +234,16 @@ if (!nexusRequireGestion(employee, { createur: true })) return;          // empl
 const gerantOuCreateur = employee.role_reel === 'gerant' || employee.est_createur === true;
 if (!gerantOuCreateur) { /* manager : écran refusé, texte écrit, aucune donnée chargée */ return; }
 ```
-- Le manager voit la même sobre page de refus que `.locked` (« Cet écran est réservé au gérant et au créateur pendant la phase de test. »), **avant tout chargement du jeu** ; le jeu est local mais le principe (« garde avant données ») est celui de la garde des écrans de gestion (commentaire de `nexus-auth.js` ligne 426).
+- Le manager voit un texte écrit et calme (« Pilotage des achats est en préparation. Il s'ouvrira aux managers avec les données de la station. »), **avant tout chargement du jeu** ; le jeu est local mais le principe (« garde avant données ») est celui de la garde des écrans de gestion (commentaire de `nexus-auth.js` ligne 426).
 - La règle tient dans une petite fonction **pure de la page** (`peutVoirAchats(employee)`), testable sans navigateur, qui deviendra `nexusEstManager(employee)` quand les managers y seront admis (PA-3) : une ligne à changer.
 - **Ce n'est pas une habilitation** : la RLS reste la seule vraie porte (commentaire de `nexus-auth.js` 417 à 419). En PA-1 la page ne lit rien, donc rien n'est à protéger côté base ; en PA-3 les lectures passeront par les politiques existantes.
 
 **Visibilité de l'entrée de menu pour un manager.** Aucun mécanisme existant ne filtre le menu par rôle : `groupesMenu()` (`nexus-navigation.js`) ne reçoit aucun rôle, et le seul filtre du menu latéral est le forfait (`nexus-desktop.js` lignes 1167 et 1195). Deux options :
-- **A (recommandée pour PA-1)** : l'entrée est visible de tout manager ; le clic mène à l'écran refusé (texte écrit). Zéro changement de code partagé. Défaut : une entrée qui refuse.
+- **A (retenue)** : l'entrée est visible de tout manager ; le clic mène à l'écran refusé (texte écrit). Zéro changement de code partagé. Défaut : une entrée qui refuse.
 - **B** : champ de registre optionnel `reserve:'gerant'`, lu par `groupesMenu()` et par `nexus-desktop.js` pour masquer l'entrée. Plus propre, mais touche trois fichiers partagés (menu, desktop, épreuve du registre) pour un état provisoire.
 Question 2, § 13.
 
-**Classement d'accès (`nexus-auth.js`).** `NEXUS_PAGES_OPERATIONNELLES` (ligne 293, défaut ; Produits y est, ligne 302) exige un service ouvert et le pointage du jour ; `NEXUS_PAGES_CONSULTATION` (ligne 238 ; Capital ligne 261, Paye, Campagnes) ne l'exige pas. Un écran de pilotage de gérant qui ne crée ni service ni shift ni pointage relève de la **consultation** : proposition `NEXUS_PAGES_CONSULTATION`. À confirmer (question 1, § 13) ; c'est un choix de gérant, pas un détail.
+**Classement d'accès (`nexus-auth.js`).** **Décidé : consultation.** `NEXUS_PAGES_OPERATIONNELLES` (ligne 293, défaut ; Produits y est, ligne 302) exige un service ouvert et le pointage du jour ; `NEXUS_PAGES_CONSULTATION` (ligne 238 ; Capital ligne 261, Paye, Campagnes) ne l'exige pas. Un écran de pilotage de gérant qui ne crée ni service ni shift ni pointage relève de la **consultation** : proposition `NEXUS_PAGES_CONSULTATION`. À confirmer (question 1, § 13) ; c'est un choix de gérant, pas un détail.
 
 ---
 
@@ -266,7 +266,23 @@ Contenu (valeurs fictives, pseudonymes génériques, aucun nom d'article ou de p
 
 **Calculs en PA-1 : aucun moteur.** Les formules sont celles du cahier (PA-2). Pour ne pas bâtir un calcul parallèle, la page de PA-1 **ne calcule pas** : les résultats du jeu sont des **valeurs écrites dans le jeu** (cohérentes entre elles, vérifiées par une épreuve d'arithmétique dans la PR), y compris pour le simulateur, où les scénarios sont des tables pré-calculées (voir § 7.1). Quand PA-2 sera livré, la page l'appellera ; c'est le seul changement. Question 6, § 13 : acceptable, ou PA-1 doit-il attendre le moteur ?
 
-**Alignement sur le cahier.** Je n'ai pas le texte intégral du cahier (le résumé donne l'exemple « 100 unités : seuil 50, couverture 140 %, marge 105 €, stock 30 et 45 € ; scénarios 60, 100 et 150 unités »). Le jeu fictif reprendra ces exemples dès que le passage sera transmis, pour que PA-1 et PA-2 partagent les mêmes témoins (question 7).
+**Alignement sur le cahier (extraits exacts, Guardian, commentaire 7753733823 sur #409).** Le jeu fictif porte les témoins du cahier :
+- **Exemple de la section 2** : 100 unités commandées, prix d'achat HT 1,50 €, prix de vente HT 3,00 €, commande 150,00 € HT, délai fournisseur 30 jours (hypothèse), 70 unités vendues à 30 jours, CA HT 210,00 €, coût des marchandises vendues 105,00 €, marge brute réalisée 105,00 €, stock restant 30, valeur du stock restant 45,00 €, marge potentielle restante 45,00 € (non additionnée à la marge réalisée), seuil de couverture atteint à la 50e unité, couverture 140 %. La date de couverture « J22 » de la maquette du gérant n'est pas dans le cahier : elle n'est pas utilisée.
+- **Scénarios de la section 12** (prix d'achat 1,50 €, prix de vente 3,00 €, 60 ventes prévisionnelles sur 30 jours, stock initial nul) :
+
+| Indicateur | 60 unités | 100 unités | 150 unités |
+|---|---|---|---|
+| Achat HT | 90,00 € | 150,00 € | 225,00 € |
+| CA HT à 30 jours | 180,00 € | 180,00 € | 180,00 € |
+| Couverture | 200 % | 120 % | 80 % |
+| Marge réalisée | 90,00 € | 90,00 € | 90,00 € |
+| Stock restant | 0 | 40 | 90 |
+| Valeur restante | 0,00 € | 60,00 € | 135,00 € |
+| Besoin résiduel | 0,00 € | 0,00 € | 45,00 € |
+
+Vocabulaire retenu pour les textes de la page, tiré de la section 10 du cahier : « Achat couvert par les ventes », « Couverture commerciale atteinte », « Besoin de financement commercial estimé », « Échéance fournisseur couverte en projection ». La page n'annonce jamais une trésorerie disponible ni un bénéfice net.
+
+**Arbitrages de Guardian (commentaire 7753928842), appliqués par cette mise à jour et par le code** : classement d'accès consultation ; menu option A avec texte écrit calme pour un manager ; `montantHtml` extrait dans `nexus-montant.js` en commit séparé et en premier ; icône `assets/icons/icon-produits.png` (`iconeV2:true`), pas d'emoji ; action prioritaire au libellé neutre « à examiner » ; trois scénarios pré-calculés, ailleurs « Non disponible en PA-1 » ; libellé « Pilotage des achats » partout ; trois périodes ; photo par défaut = bannière Produits ; pastille de fiabilité locale à la page, `nexus-badge-etat.js` non modifié ; canal #409.
 
 ### 7.1 Simulateur (onglet)
 
@@ -279,7 +295,7 @@ Deux colonnes sur bureau, une sous 700 px : paramètres, puis résultats.
 - **Rien n'est enregistré** : aucun `localStorage`, aucun envoi, aucun brouillon. Une ligne écrite en permanence : « Simulation non enregistrée. Elle disparaît quand vous quittez la page. » (La mesure de hauteur du § 5.6 est un repère de rendu, pas une donnée de simulation.)
 - **Un délai fournisseur supposé est une hypothèse affichée** : le champ porte la mention écrite « Hypothèse » tant qu'il ne vient pas d'une condition fournisseur lue.
 - **Aucune hausse de ventes n'est supposée après une baisse de prix** : la variation de volume est une hypothèse saisie par l'utilisateur, jamais calculée par la page.
-- Pour PA-1, **trois scénarios** (60, 100 et 150 unités) sont des tables pré-calculées ; une saisie hors de ces trois valeurs affiche un résultat **« Non disponible en PA-1 » écrit**, pas un calcul inventé. C'est la conséquence directe de ne pas calculer avant PA-2 (question 6).
+- Pour PA-1, **trois scénarios** (60, 100 et 150 unités ; témoins du cahier ci-dessus) sont des tables pré-calculées ; une saisie hors de ces trois valeurs affiche un résultat **« Non disponible en PA-1 » écrit**, pas un calcul inventé. C'est la conséquence directe de ne pas calculer avant PA-2 (question 6).
 
 ---
 
@@ -318,7 +334,7 @@ Composants nouveaux (à déclarer dans la PR du code) :
 3. **Tableau en cartes sous 700 px** : composant propre à Achats, sur la base de `.carte-op`.
 4. **Onglets** : `role="tablist"` écrit pour la page ; si un composant d'onglets existe déjà dans une page de référence, il est préféré (à vérifier à l'écriture du code et annoncé).
 
-Exceptions à la charte : **aucune demandée**, à l'exception du défaut de l'emoji de menu (§ 6.3), identique à `mod-rayon` et `mod-paye`.
+Exceptions à la charte : **aucune demandée** (icône de Produits reprise temporairement, § 6.3).
 
 ---
 
@@ -347,7 +363,7 @@ Toutes sur l'arbre construit (`outils/build-isole.sh`) ; aucune lecture réseau 
 **Jeu fictif** : aucun appel `fetch`, aucune adresse Supabase, aucun identifiant de station, aucun nom d'article ou de personne ; cohérence arithmétique des valeurs entre elles ; cas limites présents (§ 7).
 - Mutants : une adresse réseau dans le jeu ; un identifiant de site écrit.
 
-**Simulateur** : saisie exacte (virgule), réinitialisation (retour au jeu), rien d'écrit dans `localStorage` (hors la clé de hauteur du § 5.6), hors des trois scénarios « Non disponible en PA-1 ».
+**Simulateur** : saisie exacte (virgule), réinitialisation (retour au jeu), rien d'écrit dans `localStorage` (hors la clé de hauteur du § 5.6), hors des trois scénarios, « Non disponible en PA-1 ».
 - Mutants : valeur arrondie à la saisie ; `localStorage` écrit ; réinitialisation sans effet.
 
 **Mouvement** : survol 180 ms ; `prefers-reduced-motion` : aucun déplacement.
@@ -367,6 +383,8 @@ Toutes sur l'arbre construit (`outils/build-isole.sh`) ; aucune lecture réseau 
 ---
 
 ## 13. Points ouverts et questions pour le gérant
+
+**Réponses de Guardian (commentaire 7753928842) : points 1 à 10 tranchés ; la fiche est acceptée.** Le texte ci-dessous est conservé tel que revu ; les réponses sont reportées aux endroits concernés (§ 1, § 2, § 4, § 6, § 7).
 
 1. **Classement d'accès** : `NEXUS_PAGES_CONSULTATION` (recommandé : gérant sans service ouvert) ou `NEXUS_PAGES_OPERATIONNELLES` (comme Produits : service ouvert et pointage exigés) ?
 2. **Menu pour un manager** : option A (entrée visible, écran refusé, aucun code partagé) ou option B (entrée masquée par un champ de registre, trois fichiers partagés touchés pour un état provisoire) ?
