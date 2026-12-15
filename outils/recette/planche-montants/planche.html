@@ -26,10 +26,13 @@
   .cas .etiquette{font-size:12px; color:var(--mid); margin-bottom:6px;}
   .cas .brut{font-family:var(--mono); font-size:11px; color:var(--mid); margin-top:6px; overflow-wrap:anywhere;}
   /* ---- Le composant : une classe racine, trois sous-éléments. Taille fournie par le conteneur (font-size), jamais par le composant. ---- */
-  .mnt{display:inline-block; white-space:nowrap; font-family:var(--sans); font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; font-weight:600; line-height:1.1; vertical-align:baseline;}
+  .mnt{display:inline-block; max-width:100%; white-space:normal; font-family:var(--sans); font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; font-weight:600; line-height:1.1; vertical-align:baseline;}
   .mnt .mnt-dec{font-size:.72em; font-weight:500; color:var(--mid);}
   .mnt .mnt-dev{font-size:.72em; font-weight:500; color:var(--mid);}
-  .mnt.mnt-neg .mnt-ent{color:var(--red);}
+  .mnt .mnt-dec, .mnt .mnt-dev{white-space:nowrap;}
+  /* la couleur vient de la signification métier fournie par l'appelant (data-sens), jamais du signe */
+  .mnt[data-sens="favorable"] .mnt-ent{color:var(--green);} .mnt[data-sens="defavorable"] .mnt-ent{color:var(--red);}
+  .colonne{border:1px dashed var(--line); padding:6px;} .carte-etroite{width:150px; max-width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; padding:8px; margin:0 6px 6px 0; display:inline-block; vertical-align:top;}
   .mnt.mnt-nd{font-weight:500; color:var(--mid);}
   /* montant approché : repéré par « ≈ » et un soulignement pointillé ; valeur exacte au survol (bureau) et à l'appui (mobile) */
   .mnt-approche{display:inline-block; position:relative; white-space:nowrap; font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:help; border-bottom:1px dotted var(--mid); min-height:0;}
@@ -47,72 +50,87 @@
 </head>
 <body>
 <h1>Composant montants : planche de proposition</h1>
-<div class="bandeau">PLANCHE DE PROPOSITION, valeurs fictives. Aucune page NEXUS n'utilise ce composant. Décision du gérant (7738965501) : partie entière en taille et graisse principales, centimes plus petits, € insécable, même ligne de base, chiffres tabulaires.</div>
+<div class="bandeau">PLANCHE DE PROPOSITION, valeurs fictives. Aucune page NEXUS n'utilise ce composant. Décisions du gérant (7738965501, 7740158572) : partie entière en taille et graisse principales, centimes plus petits, € insécable, même ligne de base, chiffres tabulaires, centimes conservés, sens explicite, précision explicite.</div>
 <div class="bascule" role="group" aria-label="Thème"><a href="?theme=nuit" id="lienNuit">Nuit</a><a href="?theme=jour" id="lienJour">Jour</a></div>
 
 <h2>1. Cas courants (carte-compteur, 28 px)</h2>
 <div class="grille" id="g1"></div>
-<h2>2. Négatif, nul, valeur absente, très petit, grande amplitude</h2>
+<h2>2. Négatif, sens explicite, nul, absent et invalide, précision configurable</h2>
 <div class="grille" id="g2"></div>
-<h2>3. Abrégé et approché (grands indicateurs de synthèse et graphiques seulement) : survol au bureau, appui sur mobile</h2>
+<h2>3. Sous le centime, abrégé M€ et approché : valeur exacte au survol (bureau), au clavier (focus) et au toucher (appui)</h2>
 <div class="grille" id="g3"></div>
 <h2>4. Alignement par rangée (chiffres tabulaires, même ligne de base)</h2>
 <div class="cas" id="g4"></div>
 <h2>5. Dans une phrase de moteur : une seule taille, format français (le composant hiérarchisé n'y est PAS appliqué)</h2>
 <div class="cas ctx-phrase" id="g5"></div>
+<h2>6. Grandes amplitudes à 320 et 390 px (sans troncature ni débordement)</h2>
+<div class="grille" id="g6"></div>
 
 <script>
 (function () {
   'use strict';
   var NB = ' ', NN = ' ', MOINS = '−';
-  // ---- API proposée (maquette) -------------------------------------------------------------------------------
-  // texte(v, o)  -> chaîne : « 119,63 € » (phrases, aria-label, exports) ; jamais d'arrondi de la valeur, seulement du rendu au centime.
-  // html(v, o)   -> balisage hiérarchisé : <span class="mnt"><span class="mnt-ent">119</span><span class="mnt-dec">,63</span><span class="mnt-dev"> €</span></span>
-  // o = { signe: false|true (« + » explicite), abrege: false|true (k€, M€ : indicateurs de synthèse seulement) }
-  function decomposer(v) {
-    var c = Math.round(Math.abs(v) * 100), ent = Math.floor(c / 100), cts = c % 100;
-    return { neg: v < 0 && c > 0, entier: String(ent).replace(/\B(?=(\d{3})+(?!\d))/g, NN), cts: (cts < 10 ? '0' : '') + cts };
+  // ---- API proposée (maquette), décisions du gérant du 15/12 (7740158572) --------------------------------------------
+  // texte(v, o) -> chaîne : « 119,63 € » (phrases, aria-label, exports) ; jamais d'arrondi de la valeur, seulement du rendu.
+  // html(v, o)  -> balisage hiérarchisé : <span class="mnt" data-etat="valeur" data-sens="neutre"><span class="mnt-ent">119</span><span class="mnt-dec">,63</span><span class="mnt-dev"> €</span></span>
+  // o = {
+  //   decimales : OBLIGATOIRE (0 à 6) : 2 pour un montant, 3 pour un prix au litre ; aucune valeur par défaut cachée (le composant refuse sans elle),
+  //   sens      : 'neutre' (défaut explicite) | 'favorable' | 'defavorable' : fourni par l'appelant à partir de la qualification, JAMAIS déduit du signe,
+  //   infraCentime : true pour écrire « < 0,01 € » (valeur exacte accessible) un non nul inférieur à la précision ; sinon 0,00 € comme avant,
+  //   abrege    : true pour « ≈ 1,23 M€ » à partir d'un million (valeur exacte accessible) ; jamais de k€ ; Cockpit ne l'active pas,
+  //   signe     : true pour un « + » explicite devant un positif }
+  // États : absent (rien reçu : null, undefined, '') et invalide (reçu mais pas un nombre) sont DEUX états (data-etat="absent" | "invalide"), au rendu visuel identique « — ».
+  function fmt(x, d) { return x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function exigerDecimales(o) { if (!o || !(o.decimales >= 0 && o.decimales <= 6)) throw new Error('montant : « decimales » est obligatoire (0 à 6)'); }
+  function etat(v) {
+    if (v === null || v === undefined || v === '') return 'absent';
+    var n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*-?\d+(?:[.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : NaN);
+    return isFinite(n) ? { n: n } : 'invalide';
   }
-  function valide(v) { return typeof v === 'number' && isFinite(v); }
   function texte(v, o) {
-    o = o || {};
-    if (!valide(v)) return 'non disponible';
-    if (o.abrege) return abrege(v).texte;
-    var d = decomposer(v), s = d.neg ? MOINS : (o.signe && (v > 0) ? '+' : '');
-    return s + d.entier + ',' + d.cts + NB + '€';
+    exigerDecimales(o);
+    var e = etat(v); if (typeof e === 'string') return 'non disponible';
+    var a = Math.abs(e.n), t = fmt(a, o.decimales), nul = !/[1-9]/.test(t), neg = e.n < 0 && !nul;
+    if (o.infraCentime && a > 0 && a < Math.pow(10, -o.decimales)) return '<' + NB + fmt(Math.pow(10, -o.decimales), o.decimales) + NB + '€';
+    if (o.abrege && a >= 1e6) return '≈' + NB + (neg ? MOINS : '') + fmt(a / 1e6, 2) + NB + 'M€';
+    return (neg ? MOINS : (o.signe && e.n > 0 ? '+' : '')) + t + NB + '€';
   }
-  function abrege(v) {
-    var a = Math.abs(v), neg = v < 0, u, n;
-    if (a >= 1e6) { n = a / 1e6; u = 'M€'; } else if (a >= 1e3) { n = a / 1e3; u = 'k€'; } else { return { texte: texte(v), approche: false }; }
-    var r = (Math.round(n * 10) / 10).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
-    return { texte: (neg ? MOINS : '') + r + NB + u, approche: true };
-  }
+  function exact(v, o) { var e = etat(v), a = Math.abs(e.n), t = fmt(a, Math.max(o.decimales, 2)); var neg = e.n < 0 && /[1-9]/.test(t); return (neg ? MOINS : '') + (a > 0 && a < Math.pow(10, -Math.max(o.decimales, 2)) ? fmt(a, 6).replace(/0+$/, '').replace(/,$/, '') : t) + NB + '€'; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var compteur = 0;
   function html(v, o) {
-    o = o || {};
-    if (!valide(v)) return '<span class="mnt mnt-nd" role="text" aria-label="montant non disponible">—</span>';
-    if (o.abrege) {
-      var a = abrege(v), id = 'mnt-ex-' + (++compteur);
-      if (!a.approche) return html(v, {});
-      // montant approché : bouton (focus clavier, appui mobile), « ≈ », valeur exacte dans une bulle, aria-label complet
-      return '<button type="button" class="mnt-approche" aria-expanded="false" aria-controls="' + id + '" aria-label="environ ' + esc(a.texte) + ', valeur exacte ' + esc(texte(v)) + '">'
-        + '<span class="mnt-signe" aria-hidden="true">≈</span><span class="mnt">' + esc(a.texte) + '</span>'
-        + '<span class="mnt-exact" id="' + id + '" role="tooltip" hidden>Valeur exacte : ' + esc(texte(v)) + '</span></button>';
+    exigerDecimales(o);
+    var e = etat(v);
+    if (typeof e === 'string') return '<span class="mnt mnt-nd" data-etat="' + e + '" role="text" aria-label="montant non disponible">—</span>';
+    var sens = o.sens === 'favorable' || o.sens === 'defavorable' ? o.sens : 'neutre';
+    var a = Math.abs(e.n), t = fmt(a, o.decimales), nul = !/[1-9]/.test(t), neg = e.n < 0 && !nul;
+    var infra = o.infraCentime && a > 0 && a < Math.pow(10, -o.decimales), abr = o.abrege && a >= 1e6;
+    if (infra || abr) {
+      var id = 'mnt-ex-' + (++compteur), ex = exact(v, o);
+      var corps = infra ? '<span class="mnt-signe" aria-hidden="true">&lt;</span><span class="mnt">' + esc(fmt(Math.pow(10, -o.decimales), o.decimales)) + NB + '€</span>'
+                        : '<span class="mnt-signe" aria-hidden="true">≈</span><span class="mnt">' + esc((neg ? MOINS : '') + fmt(a / 1e6, 2)) + NB + 'M€</span>';
+      // approché ou inférieur au centime : bouton (focus clavier, appui au toucher, survol au bureau), valeur exacte dans une bulle, aria-label complet
+      return '<button type="button" class="mnt-approche" data-etat="' + (infra ? 'infra-centime' : 'abrege') + '" data-sens="' + sens + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + (infra ? 'moins de ' + esc(fmt(Math.pow(10, -o.decimales), o.decimales)) + ' euro' : 'environ ' + esc(texte(v, o))) + ', valeur exacte ' + esc(ex) + '">'
+        + corps + '<span class="mnt-exact" id="' + id + '" role="tooltip" hidden>Valeur exacte : ' + esc(ex) + '</span></button>';
     }
-    var d = decomposer(v), s = d.neg ? MOINS : (o.signe && v > 0 ? '+' : '');
-    return '<span class="mnt' + (d.neg ? ' mnt-neg' : '') + '" role="text" aria-label="' + esc(texte(v, o)) + '"><span class="mnt-ent">' + s + d.entier + '</span><span class="mnt-dec">,' + d.cts + '</span><span class="mnt-dev">' + NB + '€</span></span>';
+    var parts = t.split(','), s = neg ? MOINS : (o.signe && e.n > 0 ? '+' : '');
+    return '<span class="mnt" data-etat="valeur" data-sens="' + sens + '" role="text" aria-label="' + esc(texte(v, o)) + '"><span class="mnt-ent">' + s + parts[0].split(NN).join(NN + '<wbr>') + '</span>' + (parts.length > 1 ? '<span class="mnt-dec">,' + parts[1] + '</span>' : '') + '<span class="mnt-dev">' + NB + '€</span></span>';
   }
-  window.NexusMontantMaquette = { texte: texte, html: html };
+  window.NexusMontantMaquette = { texte: texte, html: html, etat: function (v) { var e = etat(v); return typeof e === 'string' ? e : 'valeur'; } };
 
   // ---- Planche ------------------------------------------------------------------------------------------------
-  function cas(etiquette, v, o, ctx) { return '<div class="cas"><div class="etiquette">' + etiquette + '</div><div class="' + (ctx || 'ctx-carte') + '">' + html(v, o) + '</div><div class="brut">valeur : ' + (valide(v) ? String(v) : String(v)) + ' | texte : ' + esc(texte(v, o)) + '</div></div>'; }
-  document.getElementById('g1').innerHTML = [cas('Décimal courant', 119.63), cas('Entier (centimes conservés)', 120), cas('Milliers', 1234.5), cas('Avec « + » explicite', 48.5, { signe: true }), cas('Écart de caisse', -48.5), cas('Tuile (26 px)', 1850, null, 'ctx-tuile')].join('');
-  document.getElementById('g2').innerHTML = [cas('Négatif', -1234.56), cas('Nul', 0), cas('Moins de un centime (affiché 0,00 ; la valeur n’est pas modifiée)', 0.004), cas('Un centime', 0.01), cas('Grande amplitude', 12345678.9), cas('Négatif, grande amplitude', -98765432.1), cas('Valeur absente : jamais présentée comme zéro', null), cas('Valeur non numérique (NaN)', NaN)].join('');
-  document.getElementById('g3').innerHTML = [cas('Abrégé en M€, approché', 1234567.89, { abrege: true }), cas('Abrégé en k€, approché', 48210.4, { abrege: true }), cas('Négatif abrégé', -2750000, { abrege: true }), cas('Sous le seuil d’abréviation : exact, pas d’approximation', 842.1, { abrege: true })].join('');
+  var D2 = { decimales: 2 };
+  function opt(o, d) { var r = { decimales: d || 2 }; for (var k in (o || {})) r[k] = o[k]; return r; }
+  function cas(etiquette, v, o, ctx) { o = opt(o, o && o.decimales); return '<div class="cas"><div class="etiquette">' + etiquette + '</div><div class="' + (ctx || 'ctx-carte') + '">' + html(v, o) + '</div><div class="brut">valeur : ' + esc(String(v)) + ' | texte : ' + esc(texte(v, o)) + '</div></div>'; }
+  document.getElementById('g1').innerHTML = [cas('Décimal courant', 119.63), cas('Entier (centimes conservés)', 120), cas('Milliers', 1234.5), cas('Avec « + » explicite', 48.5, { signe: true }), cas('Tuile (26 px)', 1850, null, 'ctx-tuile')].join('');
+  document.getElementById('g2').innerHTML = [cas('Négatif : texte neutre (la couleur ne vient jamais du signe)', -1234.56), cas('Négatif défavorable (sens fourni par l’appelant : écart de caisse)', -48.5, { sens: 'defavorable' }), cas('Positif défavorable (sens explicite)', 48.5, { sens: 'defavorable' }), cas('Négatif favorable (sens explicite)', -12.4, { sens: 'favorable' }), cas('Nul (une valeur : 0,00 €)', 0), cas('Absent (rien reçu)', null), cas('Invalide (reçu, pas un nombre)', 'abc'), cas('Prix au litre : trois décimales', 1.847, { decimales: 3 }), cas('Marge unitaire : trois décimales', 0.412, { decimales: 3 })].join('');
+  document.getElementById('g3').innerHTML = [cas('Moins de un centime, SANS le paramètre : 0,00 €', 0.004), cas('Moins de un centime, AVEC `infraCentime` : « < 0,01 € », valeur exacte au survol, au clavier, au toucher', 0.004, { infraCentime: true }), cas('Un centime exactement', 0.01, { infraCentime: true }), cas('Abrégé M€, deux décimales, approché', 1234567.89, { abrege: true }), cas('Négatif abrégé', -2750000, { abrege: true }), cas('Sous le million : exact, jamais d’approximation', 842.1, { abrege: true })].join('');
   var rangees = [['Caisse piste', 119.63], ['Caisse boutique', -48.5], ['Écart carburant', 0], ['Stock théorique', 12345.07], ['Marge', 1850]];
-  document.getElementById('g4').innerHTML = rangees.map(function (r) { return '<div class="rangee"><span class="lib">' + r[0] + '</span><span class="ctx-ligne">' + html(r[1]) + '</span></div>'; }).join('');
-  document.getElementById('g5').innerHTML = '<p>Un écart de ' + texte(48.5) + ' reste non justifié sur le quart du lundi ; le stock s’élève à ' + texte(1234567.89) + ' et la marge à ' + texte(-12.4) + '.</p>';
+  document.getElementById('g4').innerHTML = rangees.map(function (r) { return '<div class="rangee"><span class="lib">' + r[0] + '</span><span class="ctx-ligne">' + html(r[1], D2) + '</span></div>'; }).join('');
+  document.getElementById('g5').innerHTML = '<p>Un écart de ' + texte(48.5, D2) + ' reste non justifié sur le quart du lundi ; le stock s’élève à ' + texte(1234567.89, D2) + ' et la marge à ' + texte(-12.4, D2) + '.</p>';
+  // Grandes amplitudes : colonnes de 320 et 390 px, aucun débordement ni troncature (l'entier se coupe seulement entre deux groupes de chiffres)
+  var grands = [12345678.9, -98765432.1, 1234567890.12, 999999999999.99];
+  document.getElementById('g6').innerHTML = [320, 390].map(function (w) { return '<div class="cas"><div class="etiquette">Colonne de ' + w + ' px (deux cartes de 150 px côte à côte en mobile)</div><div class="colonne" style="width:' + w + 'px;max-width:100%">' + grands.map(function (v) { return '<div class="carte-etroite ctx-carte">' + html(v, D2) + '</div>'; }).join('') + '</div></div>'; }).join('');
 
   // appui (mobile) et clavier : bascule de la bulle ; Échap ferme
   document.addEventListener('click', function (e) {
