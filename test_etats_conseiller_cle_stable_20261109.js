@@ -135,7 +135,8 @@ Object.keys(LEC).forEach(p => {
   t(LEC[p] + ' : charge le module avant le premier script inline', () => {
     const m = /<script[^>]*src="nexus-etats-conseiller\.js(?:\?[^"]*)?"[^>]*>\s*<\/script>/.exec(src[p]);
     assert.ok(m, 'balise absente');
-    const inline = /<script(?![^>]*\bsrc=)[^>]*>/.exec(src[p]);
+    // Cockpit 4b-quinquies : les deux scripts de vue bureau (lecture de localStorage, aucune donnée de conseiller) précèdent par nécessité le premier rendu : ils ne comptent pas.
+    const inline = /<script(?![^>]*\bsrc=)[^>]*>(?!\s*(?:try\{var d=document\.documentElement|\/\* Lot 4b-quinquies))/.exec(src[p]);
     assert.ok(!inline || m.index < inline.index, 'balise après un script inline');
   });
   t(LEC[p] + ' : ne compare plus la chaîne d\'état (table, includes ou égalité)', () => {

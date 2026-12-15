@@ -117,7 +117,7 @@ const classe = (g, p) => { const c = g.NexusClassement.classerPlan(p, AUJ); retu
     ['bandeau dans l\'en-tête', '<div id="cockpitLongue" aria-live="polite"></div>', '', 'NEXUS-Cockpit-v2.html'],
     ['bandeau non rangé', "if (n && n.classList && n.classList.contains('nsk-longload') && n.parentNode !== place) place.appendChild(n);", 'void 0;'],
     ['réserve non retirée (vide de 300 px)', "if (reserve) reserve.hidden = true;", ''],
-    ['urgence tardive qui décale (plus de case d\'attente)', 'const attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;', 'const attente = 0;'],
+    ['urgence tardive qui décale (plus de case d\'attente)', 'let attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;', 'let attente = 0;'],
     ['total présenté comme final pendant la lecture', "STOCK_EN_COURS ? { n: pt0.n,", "false ? { n: pt0.n,"],
     ['repère partiel écrit pendant la lecture', "if (!STOCK_EN_COURS) { try { localStorage.setItem", "if (true) { try { localStorage.setItem"],
     ['badge non empilé en bureau étroit', '@container (min-width:700px){ body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;} }', 'body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}'],
