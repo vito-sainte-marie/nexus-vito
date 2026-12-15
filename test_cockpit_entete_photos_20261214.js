@@ -46,7 +46,7 @@ ok(/#nexus-header\.cockpit-bandeau\{[^}]*min-height:176px;/.test(bloc), 'hauteur
 ok(bloc.length > 400 && !/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d|hsla?\(\s*\d/.test(bloc.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucune couleur en dur dans le CSS ajouté');
 ok(/^(?:[^\n]*\n)*?\s*#nexus-header\.cockpit-bandeau \.entete-texte\{position:relative; z-index:1;/m.test(bloc) && /\.nx-surtitre\{padding-right:96px;\}/.test(bloc), 'le texte reste au-dessus de la photo et libère la place du bouton Menu');
 const apres = CK.indexOf('header.innerHTML = `');
-ok(apres > 0 && CK.indexOf('insertAdjacentHTML(\'afterbegin\', ban)') > apres, 'la photo est posée dans l\'en-tête déjà réservé, en position absolue (module partagé) : aucun changement de hauteur');
+ok(apres > 0 && /poserPhotoEntete\(\);/.test(CK) && CK.indexOf('insertAdjacentHTML(\'afterbegin\', ban)') > 0 && CK.indexOf('header.insertAdjacentElement(\'afterbegin\', photoEntete)') > apres, 'la photo est posée dans l\'en-tête déjà réservé, en position absolue (module partagé) : aucun changement de hauteur');
 ok(/renderBriefMini\(\);\s*renderNouvelles\(\);\s*renderTopVentes\(\);/.test(CK), 'les lectures et le reste de la page sont inchangés');
 
 const MUT = [

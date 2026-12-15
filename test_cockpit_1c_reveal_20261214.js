@@ -109,7 +109,7 @@ async function verifier(CK, ST) {
   v('première lecture suivie par NexusSkeleton.charge (page, sans durée minimale, relance par rechargement)', /NexusSkeleton\.charge\(racine, \(\) => CHARGEMENT_COCKPIT, \{ page: true, min: 0, relancer: \(\) => location\.reload\(\) \}\)/.test(CK));
   v('le flux d\'ouverture est une promesse unique CHARGEMENT_COCKPIT', /const CHARGEMENT_COCKPIT = nexusRequireAuth\(\)\.then\(async employee => \{/.test(CK));
   v('état partiel : sources non lues ou lecture secondaire échouée', /if \(SOURCES_NON_LUES\.size \|\| CHARGEMENT_PARTIEL\) window\.NexusSkeleton\.setState\(racine, 'partial'\)/.test(CK) && /CHARGEMENT_PARTIEL = true;/.test(CK));
-  v('lecture secondaire (services ouverts) : un échec n\'efface pas la page déjà rendue', /try \{\s*await chargerServicesObsoletes\(employee\);\s*renderServicesOuverts\(employee\);\s*\} catch \(e\)/.test(CK));
+  v('lecture secondaire (services ouverts) : un échec n\'efface pas la page déjà rendue', /try \{\s*const errServices = await pServices;\s*if \(errServices\) throw errServices;\s*renderServicesOuverts\(employee\);\s*\} catch \(e\)/.test(CK));
   v('en-tête prêt dès qu\'il est écrit', /<\/a>`;\s*if \(window\.NexusSkeleton\) window\.NexusSkeleton\.setState\(header, 'ready'\);/.test(CK));
   const sortie = bloc(CK, '(function sortirDeLAttente()', '})();');
   v('aucune écriture à l\'ouverture : la sortie de l\'attente ne lit ni n\'écrit en base', sortie.length > 30 && !/\.from\(|\.rpc\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(sortie));
@@ -149,7 +149,7 @@ async function verifier(CK, ST) {
     ['urgences en squelette', (c) => c.replace('id="urgencesSection" role="region"', 'id="urgencesSection" class="nsk" role="region"')],
     ['compteur animé ajouté', (c) => c.replace('<div class="synthese-phrase">', '<div class="synthese-phrase" data-count="3">')],
     ['relance par rechargement retirée', (c) => c.replace('relancer: () => location.reload()', 'relancer: null')],
-    ['état partiel retiré', (c) => c.replace("window.NexusSkeleton.setState(racine, 'partial')", 'void 0')],
+    ['état partiel retiré', (c) => c.split("window.NexusSkeleton.setState(racine, 'partial')").join('void 0')],
     ['échec de la lecture secondaire non contenu', (c) => c.replace("catch (e) { console.error('Services ouverts :', e); CHARGEMENT_PARTIEL = true; }", 'catch (e) { throw e; }')],
     ['écriture dans la sortie de l\'attente', (c) => c.replace("if (!window.NexusSkeleton || !racine) {", "nexusClient.from('x').insert({}); if (!window.NexusSkeleton || !racine) {")],
     ['durée en dur dans la page', (c) => c.replace('.ck-sq-date{', '.ck-sq-date{transition:opacity 200ms ease;')],

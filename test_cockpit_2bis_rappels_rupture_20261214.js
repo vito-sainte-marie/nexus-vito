@@ -72,7 +72,7 @@ function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls d
 
   // ---- Câblage : aucune requête de plus, aucune écriture
   const page = lire('NEXUS-Cockpit-v2.html'), pc = sansComm(page);
-  ok(/candidatsStock, rappelsRepartis\.plans, candidatsDatesCourtes\), jourDuClassement\(\)\);/.test(pc), 'Cockpit regroupe les rappels après la lecture existante, avant le classement');
+  ok(/cStock, rappelsRepartis\.plans, candidatsDatesCourtes\), jourDuClassement\(\)\);/.test(pc), 'Cockpit regroupe les rappels après la lecture existante, avant le classement');
   const fn = sansComm(lire('nexus-conseiller.js')), rg = corps(fn, 'function repartirRappels');
   ok(rg && !/client|\.from\(|\.rpc\(|nexusClient|insert|update|delete/.test(rg), 'le regroupement est pur : ni lecture ni écriture');
   ok(!/regrouperRappels/.test(lire('NEXUS-Brief-v1.html') + lire('NEXUS-App-v1.html') + lire('nexus-conseiller-donnees.js')), 'Pulse, Brief et les chargeurs partagés ne regroupent rien');

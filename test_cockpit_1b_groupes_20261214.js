@@ -29,7 +29,7 @@ function charger(CK, ctx = {}) {
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
     PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], TRAITES_DU_JOUR: null, SIGNAUX_RESOLUS: [], traitesHtml: () => '', NexusCycle: Object.assign({}, require('./nexus-conseiller-cycle.js'), { etatSignal: () => null, etatDecision: () => null }), JOURNAL_DECISIONS: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, pastilleEtat: () => '', echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
-    SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
+    STOCK_EN_COURS: false, SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
     actionNotee: () => false, classeEtat: () => 'etat-x', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '<span class="badge">b</span>' },
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
     preuveAffichee: (p) => p.preuve || null, dernierAffichage: [], BOUCLAGE_N: 0,
@@ -109,6 +109,17 @@ function verifier(CK) {
     v('Organiser : 5 cartes visibles puis « Voir les 3 autres » (la limite d\'affichage reste celle de la page)', occ(org.split('class="groupe-reste"')[0], /class="plan-card/g) === 5 && /data-n="3">Voir les 3 autres</.test(org) && occ(org.split('class="groupe-reste"')[1] || '', /class="plan-card/g) === 3);
     const cinq = Array.from({ length: 5 }, (_, i) => P('PROD-' + i, 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 150 }));
     const X4 = charger(CK, { PLANS_ACTION: cinq }); X4.api.renderGroupes(); v('cinq actions : aucun bouton « Voir les autres »', !/voir-autres/.test(X4.w.el('listeDevelopper').innerHTML));
+    // 2 bis (lot 4b-quater). Stock en cours de lecture : le total n'est pas présenté comme final, des places tiennent les urgences attendues, le repère n'est pas écrit.
+    const ecrit = []; const memoire = { 'nexus.cockpit.urgences': JSON.stringify({ n: 5 }) };
+    const stockage = { getItem: (k) => memoire[k] || null, setItem: (k, x) => { ecrit.push([k, x]); memoire[k] = x; } };
+    const XE = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: true, localStorage: stockage }); XE.api.renderGroupes(); XE.api.renderBriefMini();
+    const uE = XE.w.el('urgencesSection').innerHTML, sE = XE.w.el('briefMini').innerHTML;
+    v('stock en cours : le titre de la synthèse dit « en cours » et « pour l\'instant », jamais un total présenté comme final', /en cours, \d+ pour l'instant \(stock en lecture\)/.test(sE) && !/Vos priorités opérationnelles : \d+ \(/.test(sE));
+    v('stock en cours : les places des urgences attendues sont tenues (cases « Lecture du stock en cours »), la grille a déjà son nombre de colonnes final', /class="urg-attente"/.test(uE) && occ(uE, /class="urg-attente"/g) === 5 - occ(uE, /<button type="button" class="urg-carte"/g) && new RegExp('data-n="5"').test(uE) && /stock en cours de lecture/.test(uE));
+    v('stock en cours : le repère de hauteur n\'est pas réécrit avec un compte partiel', ecrit.length === 0);
+    const XF = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: false, localStorage: stockage }); XF.api.renderGroupes(); XF.api.renderBriefMini();
+    const sF = XF.w.el('briefMini').innerHTML, uF = XF.w.el('urgencesSection').innerHTML;
+    v('stock lu : plus de case d\'attente, le titre porte le total, le repère de hauteur est écrit', !/urg-attente/.test(uF) && /Vos priorités opérationnelles : 8 \(/.test(sF) && ecrit.length === 1 && JSON.parse(ecrit[0][1]).n === 4);
     // 3. un seul groupe ouvert
     X.api.GROUPES.forEach((g) => { X.api.ouvrirGroupe(g, true); const ouverts = X.api.GROUPES.filter((h) => X.w.el('groupe-' + h).hidden === false); v('un seul groupe ouvert : ' + g, ouverts.length === 1 && ouverts[0] === g && X.w.el('tuile-' + g).getAttribute('aria-expanded') === 'true' && X.api.GROUPES.filter((h) => X.w.el('tuile-' + h).getAttribute('aria-expanded') === 'true').length === 1); v('urgences toujours visibles quand ' + g + ' est ouvert', X.w.el('urgencesSection').hidden === false); });
     // 4. groupe par défaut
@@ -184,7 +195,7 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));

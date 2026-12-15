@@ -379,6 +379,15 @@
   .ck-sq-station{width:190px; max-width:70vw;}
   .ck-sq-stock{display:block; width:100%; height:48px; border-radius:12px; background:color-mix(in srgb, var(--text-mid) 15%, transparent);}
   .urg-reserve{display:none;}
+  .urg-reserve[hidden]{display:none !important;}
+  .urg-attente{display:flex; align-items:center; justify-content:center; height:100%; box-sizing:border-box; padding:10px 12px; border:1px dashed var(--t-line); border-radius:12px; background:var(--t-panel); font-family:var(--mono); font-size:10.5px; color:var(--t-mid); text-align:center;}
+  .urgences-suite{color:var(--t-mid);}
+  /* Lot 4b-quater : le bandeau « chargement plus long que prévu » a SA place dans le flux, sous la synthèse, sur la largeur du contenu, une ligne, boutons à droite ; jamais dans l'en-tête ni dans la grille. */
+  #cockpitLongue{display:block;}
+  #cockpitLongue .nsk-longload{margin:8px 20px 0; flex-wrap:nowrap; justify-content:space-between;}
+  #cockpitLongue .nsk-longload > span{flex:1 1 auto; min-width:0;}
+  #cockpitLongue .nsk-longload button{flex:none;}
+  @media (max-width:520px){ #cockpitLongue .nsk-longload{flex-wrap:wrap;} }
   .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{display:block; height:var(--urg-reserve,0px);}
   /* Lot 4b : trois gabarits, comme la grille des urgences (2 colonnes, 3 colonnes dès 700 px, une rangée de 4 au plus dès 1100 px). */
   @media (min-width:700px){ .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{height:var(--urg-reserve-moyen,var(--urg-reserve,0px));} }
@@ -499,7 +508,9 @@
   .plan-head > :first-child{grid-area:badge; justify-self:start;}
   .plan-head > .plan-action-teaser{grid-area:texte;}
   .plan-head > .plan-chevron{grid-area:chevron; align-self:start;}
-  body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}
+  /* Lot 4b-quater : en vue bureau la carte garde sa ligne unique seulement si le contenu mesure 700 px ou plus ; en dessous (contenu d'environ 560 px) le badge reprend sa ligne, comme sur mobile. */
+  .groupe-panneau{container-type:inline-size;}
+  @container (min-width:700px){ body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;} }
   .lien-assignations{display:block; margin:6px 0 10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan); text-decoration:none;}
   /* Recette de 1a à 375 px (Guardian 7705750262) : le libellé et la période se touchaient (« PÉRIODEDU »). Un écart entre les deux ; sous 480 px, la période passe sous le libellé. */
   #nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}
@@ -587,6 +598,7 @@
       <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
       <div class="synthese-meta"><span class="nsk ck-sq-meta" data-k="para">&nbsp;</span></div>
     </div>
+    <div id="cockpitLongue" aria-live="polite"></div>
     <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
     <script>
       /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (2 colonnes, 3 dès 700 px, 4 au plus dès 1100 px).
@@ -790,12 +802,30 @@
         JOURNAL_NON_LU = true;
       }
     }
-    async function construirePlansAction() {
+    // Lot 4b-quater : `differerStock` (premier chargement seulement) rend les plans SANS attendre le Stock Engine ; la rupture réelle arrive ensuite (STOCK_EN_COURS),
+    // via `completerStock`, avec le même classement. Les relectures (geste, rappel) attendent le stock comme avant.
+    let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = Promise.resolve();
+    async function construirePlansAction(opts) {
+      const differerStock = !!(opts && opts.differerStock);
+      const gen = ++STOCK_GEN;
       // Produits bruts (products moins produits d'appel) — même service que
       // NEXUS-Brief-v1.html, extrait le 11/08/2026 dans
       // NexusConseillerDonnees.chargerProduitsBrut (Article 11).
       SOURCES_NON_LUES = new Set();
       if (JOURNAL_NON_LU) SOURCES_NON_LUES.add('journal');
+      // Lot 4b-quater : toutes les lectures indépendantes partent ICI, en parallèle, avant la lecture des ventes (elles ne dépendent pas d'elle). Mêmes requêtes qu'avant, même nombre.
+      const lire = (cle, promesse, vide) => promesse.catch(e => { console.error('Lecture de la source ' + cle + ' :', e); SOURCES_NON_LUES.add(cle); return vide; });
+      const pCaisse = lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL, { signalerErreur: true }), { raw: [], normalises: [] });
+      const pStock = lire('stock', NexusConseillerDonnees.chargerCandidatsRuptureReelle(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []);
+      const pRappels = lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true, avecTraitesDuJour: true }), []);
+      const pDates = lire('dates_courtes', NexusDatesCourtesDonnees.chargerAlertesDatesCourtes(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []);
+      const pSignaux = (async () => {
+        // Lot 3c : borne serveur : les `surveille` toujours, les résolus depuis la veille du jour de la station seulement ; sans jour de station, seulement les `surveille`.
+        const jourSignaux = await nexusAujourdhuiStation(SITE_ACTUEL);
+        const filtreSignaux = jourSignaux ? { surveilleOuResoluDepuis: new Date(Date.parse(jourSignaux + 'T00:00:00Z') - 86400000).toISOString(), signalerErreur: true } : { statut: 'surveille', signalerErreur: true };
+        try { return await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, filtreSignaux); } catch (e) { console.error('Lecture des signaux de risque :', e); return null; }
+      })();
+      const pJour = nexusAujourdhuiStation(SITE_ACTUEL), pFuseau = nexusFuseauSite(SITE_ACTUEL);
       let rowsBrut = [];
       try { rowsBrut = await NexusConseillerDonnees.chargerProduitsBrut(nexusClient, SITE_ACTUEL, { signalerErreur: true, partage: true }); } catch (e) { console.error('Chargement products (plans action) :', e); }
       const FUSEAU_TENDANCE = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
@@ -890,16 +920,10 @@
       // NexusConseillerDonnees.chargerCandidatsCaisse retourne { raw,
       // normalises } (Brief a besoin des deux) — Cockpit ne consomme que
       // normalises, comme avant ce refactoring.
-      const lire = (cle, promesse, vide) => promesse.catch(e => { console.error('Lecture de la source ' + cle + ' :', e); SOURCES_NON_LUES.add(cle); return vide; });
       // Lot 2b (Guardian 7708564110, réponse 4) : les comptages de rayon ne sont plus lus (`chargerCandidatsStock` rendait 0 candidat pour 19 requêtes). Le besoin sera rouvert à part.
       // Lot 2c : la rupture réelle vient du Stock Engine, déjà en mémoire (aucune requête de plus), en cartes agrégées ; le moteur absent nomme « Stock réel non lu ».
       // Lot 2d : les trois alertes Dates courtes (UNE fonction en lecture seule, module de données Dates courtes, Cockpit seulement). Un échec ou une lecture incomplète nomme « Dates courtes non lues ».
-      const [candidatsCaisseObj, candidatsStock, candidatsRappels, candidatsDatesCourtes] = await Promise.all([
-        lire('caisse', NexusConseillerDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL, { signalerErreur: true }), { raw: [], normalises: [] }),
-        lire('stock', NexusConseillerDonnees.chargerCandidatsRuptureReelle(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
-        lire('rappels', NexusConseillerDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL, { signalerErreur: true, avecTraitesDuJour: true }), []),
-        lire('dates_courtes', NexusDatesCourtesDonnees.chargerAlertesDatesCourtes(nexusClient, SITE_ACTUEL, { signalerErreur: true }), []),
-      ]);
+      const [candidatsCaisseObj, candidatsRappels, candidatsDatesCourtes, signauxRisqueBruts] = await Promise.all([pCaisse, pRappels, pDates, pSignaux]);
       const rappelsRepartis = NexusConseiller.repartirRappels(candidatsRappels, jourDuClassement());
       if (candidatsDatesCourtes.incomplet) SOURCES_NON_LUES.add('dates_courtes');
       const candidatsCaisse = candidatsCaisseObj.normalises;
@@ -908,11 +932,6 @@
       // Lot 0 bis (14/12/2026, changement 1) : l'ouverture de Cockpit n'écrit plus rien. Elle ne requalifie ni n'enregistre les signaux de risque
       // (qualifierEtEnregistrerRisquesPilote) : elle lit les signaux déjà enregistrés, comme Pulse depuis la PR 564. Un échec de lecture est nommé.
       // Lot 2b : une panne de lecture est nommée (« Signaux de risque non lus »), jamais rendue comme « aucun signal » : la fonction lève avec `signalerErreur` (Cockpit seulement).
-      let signauxRisqueBruts = null;
-      // Lot 3c : borne serveur : les `surveille` toujours, les résolus depuis la veille du jour de la station seulement (même calcul que les rappels) ; sans jour de station, seulement les `surveille`.
-      const jourSignaux = await nexusAujourdhuiStation(SITE_ACTUEL);
-      const filtreSignaux = jourSignaux ? { surveilleOuResoluDepuis: new Date(Date.parse(jourSignaux + 'T00:00:00Z') - 86400000).toISOString(), signalerErreur: true } : { statut: 'surveille', signalerErreur: true };
-      try { signauxRisqueBruts = await NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, filtreSignaux); } catch (e) { console.error('Lecture des signaux de risque :', e); }
       if (!Array.isArray(signauxRisqueBruts)) SOURCES_NON_LUES.add('risques');
 // Lot 1b (accord de Guardian) : les anomalies entrent, elles sont des urgences qualifiées en confiance A ou B ; plus de plafond à 4, les groupes rangent et replient.
       // Lot 3b : la requête des signaux n'est plus filtrée par statut côté serveur (même requête, mêmes colonnes) : les signaux `surveille` font tout ce qu'ils faisaient, les `resolu` ne servent qu'au « Traité aujourd'hui ».
@@ -920,10 +939,22 @@
       RISQUES_QUALIFIES_SITE = tousSignaux.filter(s => s.statut === 'surveille');
       SIGNAUX_RESOLUS = tousSignaux.filter(s => s.statut === 'resolu');
       // Lot 2a : plus de fusion à graine du jour ; l'ordre est celui de la règle unique (NexusClassement), identique d'un jour à l'autre tant que les données ne changent pas.
-      JOUR_STATION = await nexusAujourdhuiStation(SITE_ACTUEL);
-      TRAITES_DU_JOUR = NexusCycle.traitesDuJour({ signaux: SIGNAUX_RESOLUS, rappels: candidatsRappels.traites || [] }, JOUR_STATION, await nexusFuseauSite(SITE_ACTUEL));   // lot 3b : null si le jour ou le fuseau est inconnu
+      JOUR_STATION = await pJour;
+      TRAITES_DU_JOUR = NexusCycle.traitesDuJour({ signaux: SIGNAUX_RESOLUS, rappels: candidatsRappels.traites || [] }, JOUR_STATION, await pFuseau);   // lot 3b : null si le jour ou le fuseau est inconnu
       RAPPELS_A_VENIR = NexusClassement.ordonnerAVenir(rappelsRepartis.aVenir);   // 3a : hors compte, rendu en fin d'Organiser
-      return NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, rappelsRepartis.plans, candidatsDatesCourtes), jourDuClassement());
+      const assembler = (cStock) => NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, cStock, rappelsRepartis.plans, candidatsDatesCourtes), jourDuClassement());
+      if (!differerStock) { STOCK_EN_COURS = false; return assembler(await pStock); }
+      // Premier chargement : le stock (lecture lente du Stock Engine) ne retient plus ni les groupes, ni la synthèse, ni les urgences. Il se complète ensuite, même classement, une seule fois.
+      STOCK_EN_COURS = true;
+      CHARGEMENT_STOCK = pStock.then(cStock => {
+        if (gen !== STOCK_GEN) return; // une relecture plus récente (geste, rappel) a pris le relais : on n'écrase rien
+        STOCK_EN_COURS = false;
+        PLANS_ACTION = assembler(cStock);
+        renderPlansAction();
+        const racine = document.getElementById('cockpitGroupes');
+        if (racine && window.NexusSkeleton && SOURCES_NON_LUES.size) window.NexusSkeleton.setState(racine, 'partial');
+      });
+      return assembler([]);
     }
     let PLANS_ACTION = [];
     let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
@@ -1320,11 +1351,18 @@
       const urgEl = document.getElementById('urgencesSection');
       if (urgEl) {
         const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
-        try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} // simple repère de hauteur pour le prochain chargement, aucun envoi
-        urgEl.hidden = nUrg === 0;
+        // Lot 4b-quater : tant que le stock se lit, une urgence de rupture réelle peut encore arriver. Le repère de hauteur n'est écrit qu'une fois le stock lu (jamais un total partiel),
+        // et les places des urgences attendues (repère du dernier chargement) sont tenues par des cases « lecture du stock » : l'arrivée d'une urgence prend sa place, sans rien décaler.
+        let repere = 0;
+        try { const h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'); repere = (h && Math.floor(Number(h.n))) || 0; } catch (e) {}
+        if (!STOCK_EN_COURS) { try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} } // simple repère de hauteur pour le prochain chargement, aucun envoi
+        const attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;
+        urgEl.hidden = nUrg + attente === 0;
+        const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
-        urgEl.innerHTML = nUrg === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées <span class="urgences-nb">${nUrg}</span></div>`
-          + `<div class="urg-grille" data-n="${nUrg}">${items.map(x => x.carte).join('')}</div>`
+        const cases = Array.from({ length: attente }, () => '<div class="urg-attente" role="status"><span>Lecture du stock en cours</span></div>').join('');
+        urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées <span class="urgences-nb">${nUrg}</span>${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
+          + `<div class="urg-grille" data-n="${nUrg + attente}">${items.map(x => x.carte).join('')}${cases}</div>`
           + `<div class="urg-details">${items.map(x => x.detail).join('')}</div>`;
       }
       const lignes = {
@@ -1524,7 +1562,7 @@
       if (!el) return;
       const r = repartition();
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
-      const pt = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
+      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? `Vos priorités opérationnelles : en cours, ${pt0.n} pour l'instant (stock en lecture)` : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
       let phrase = '', pourquoi = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
@@ -2111,13 +2149,30 @@
       });
     }
 
+    // Lot 4b-quater : photo de l'en-tête posée AVANT les lectures (elle ne dépend que du site et du thème). Le conteneur `.am-banniere` est absolu et de même cadrage qu'à l'arrivée :
+    // pendant le chargement, l'en-tête n'est plus nu.
+    function poserPhotoEntete() {
+      try {
+        const header = document.getElementById('nexus-header');
+        const ban = NexusBanniereStation.html(SITE_ACTUEL, { apercu: NexusBanniereStation.apercuDemande(), photos: { jour: 'assets/cockpit/cockpit-entete-jour-1200.webp', nuit: 'assets/cockpit/cockpit-entete-nuit-1200.webp' }, alt: '' });
+        if (ban && header && !header.querySelector('.am-banniere')) header.insertAdjacentHTML('afterbegin', ban);
+        NexusBanniereStation.suivreTheme();
+      } catch (e) {}
+    }
     const CHARGEMENT_COCKPIT = nexusRequireAuth().then(async employee => {
       if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
       if (!nexusRequireGestion(employee, { createur: true })) return; // garde partagée, avant tout chargement de données
       employeeCourantId = employee.id;
       SITE_ACTUEL = employee.site_id;
-      await chargerJournalDecisions();
-      PLANS_ACTION = await construirePlansAction();
+      // Lot 4b-quater : la photo de l'en-tête ne dépend que du site et du thème : elle se pose tout de suite, avant toute lecture.
+      poserPhotoEntete();
+      // Les lectures sans lien entre elles partent ensemble : plans (journal, ventes, caisse, rappels, Dates courtes, signaux ; le stock suit), poste du jour (shifts),
+      // identité du commerce (sites), services restés ouverts (shifts, horaires du quart). Mêmes requêtes qu'avant, plus en série.
+      const pPlans = (async () => { await chargerJournalDecisions(); return construirePlansAction({ differerStock: true }); })();
+      const pPoste = lirePosteDuJour(employee).catch(e => { console.error('Poste du jour :', e); return ''; });
+      const pSite = nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL).maybeSingle();
+      const pServices = chargerServicesObsoletes(employee).then(() => null, e => e);
+      PLANS_ACTION = await pPlans;
       renderPlansAction();
       STATION_CONFIG.manager_prenom = employee.nom;
       // Ce badge décrit l'ACTIVITÉ EN COURS, pas le statut administratif : il
@@ -2127,7 +2182,7 @@
       // l'Accueil et Missions disaient « pompiste ». Aucune permission ne
       // dépend de ce badge — les habilitations restent lues sur la fiche.
       // À défaut de service du jour, on n'invente rien : le badge reste vide.
-      STATION_CONFIG.manager_role = await lirePosteDuJour(employee) || '';
+      STATION_CONFIG.manager_role = await pPoste || '';
       // A3 / B1 (05/09/2026) — le nom d'un autre commerce ne sert plus de
       // valeur de secours.
       //
@@ -2141,7 +2196,7 @@
       // panne technique (error) ; une lecture réussie sans nom est une
       // configuration incomplète (warn). Le repli est l'identifiant du
       // commerce COURANT — jamais celui d'un autre, jamais une chaîne vide.
-      const { data: siteActuel, error: erreurSite } = await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL).maybeSingle();
+      const { data: siteActuel, error: erreurSite } = await pSite;
       if (erreurSite) {
         console.error('Lecture identité du commerce :', erreurSite);
         STATION_CONFIG.station_nom = SITE_ACTUEL || 'Commerce non identifié';
@@ -2153,6 +2208,7 @@
       }
       if (siteActuel && siteActuel.logo_url) STATION_CONFIG.logo_url = siteActuel.logo_url;
       const header = document.getElementById('nexus-header');
+      const photoEntete = header.querySelector('.am-banniere');
       header.innerHTML = `
         <div class="entete-texte">
           <p class="nx-surtitre">NEXUS · Piloter</p>
@@ -2169,11 +2225,7 @@
       if (window.NexusSkeleton) window.NexusSkeleton.setState(header, 'ready');
       // Photo de l'en-tête : une image par thème (data-photo-jour, data-photo-nuit), comme le bandeau de Pulse. Cockpit n'a aujourd'hui qu'un thème sombre :
       // la photo de nuit s'affiche, et celle de jour s'activera d'elle-même quand la page portera nexus-theme.js (lot 1 de la refonte).
-      try {
-        const ban = NexusBanniereStation.html(SITE_ACTUEL, { apercu: NexusBanniereStation.apercuDemande(), photos: { jour: 'assets/cockpit/cockpit-entete-jour-1200.webp', nuit: 'assets/cockpit/cockpit-entete-nuit-1200.webp' }, alt: '' });
-        if (ban) header.insertAdjacentHTML('afterbegin', ban);
-        NexusBanniereStation.suivreTheme();
-      } catch (e) {}
+      if (photoEntete) header.insertAdjacentElement('afterbegin', photoEntete); // l'innerHTML ci-dessus a vidé l'en-tête : la photo déjà posée y revient (même cadrage, aucun clignotement)
       renderBriefMini();
       renderNouvelles();
       renderTopVentes();
@@ -2181,7 +2233,8 @@
       // lectures supplémentaires (réglages du commerce, services du site) et
       // ne doit pas retarder ce que le manager vient consulter.
       try {
-        await chargerServicesObsoletes(employee);
+        const errServices = await pServices;
+        if (errServices) throw errServices;
         renderServicesOuverts(employee);
       } catch (e) { console.error('Services ouverts :', e); CHARGEMENT_PARTIEL = true; } // la page déjà rendue reste lisible, l'état devient « partiel »
       renderBriefMini();
@@ -2218,6 +2271,15 @@
     });
     // Lot 1c : sortie de l'état d'attente. Seule la première lecture décide ; erreur = « Lecture impossible » avec Réessayer (rechargement) ; sources non lues ou
     // services non lus = état « partiel » (les mentions « non lue » restent dans la synthèse). Jamais d'écriture ici.
+    // Lot 4b-quater : le composant partagé (nexus-skeleton.js, 5 pages) pose son bandeau avant la première section en attente, donc contre l'en-tête en vue bureau. On ne le modifie pas :
+    // dès qu'il est inséré, Cockpit le range dans son emplacement réservé sous la synthèse (#cockpitLongue). Le délai (T.LONG) n'est pas touché : le bandeau ne vient que si une lecture est réellement longue.
+    (function rangerLeBandeau() {
+      const place = document.getElementById('cockpitLongue');
+      if (!place || typeof MutationObserver === 'undefined') return;
+      const ranger = (n) => { if (n && n.classList && n.classList.contains('nsk-longload') && n.parentNode !== place) place.appendChild(n); };
+      document.querySelectorAll('.nsk-longload').forEach(ranger);
+      new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(ranger))).observe(document.body, { childList: true, subtree: true });
+    })();
     (function sortirDeLAttente() {
       const racine = document.getElementById('cockpitGroupes'), entete = document.getElementById('nexus-header');
       const fin = (st) => { if (entete && window.NexusSkeleton) window.NexusSkeleton.setState(entete, st); };
