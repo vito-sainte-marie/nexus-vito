@@ -48,7 +48,7 @@ Règles appliquées : référentiel de conception v1.2 (`docs/conception/NEXUS-R
 
 ## 5. Chargement, mouvement, vocabulaire
 
-Voir A4 : quatre états (planche `etats-chargement-*.html`), survol bureau -2 px en 150 à 220 ms, appui mobile 0,98, `prefers-reduced-motion` respecté, infobulles au survol et au toucher.
+Voir A4 (dont la section 2 bis : les deux résidus de CLS mobile mesurés par Guardian, causes probables et corrections, cible CLS 0) : quatre états (planche `etats-chargement-*.html`), survol bureau -2 px en 150 à 220 ms, appui mobile 0,98, `prefers-reduced-motion` respecté, infobulles au survol et au toucher.
 
 ## 6. Lots, mesures, risques
 
