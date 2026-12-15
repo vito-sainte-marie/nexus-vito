@@ -19,7 +19,7 @@ function epreuves(dir) {
   ok(/\.urg-carte:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'focus visible sur la carte');
   ok(/\.urg-qualif-texte\{[^}]*border:1px solid var\(--t-mid\)[^}]*text-transform:uppercase/.test(CK) && !/\.urg-qualif-texte\{[^}]*(font-size:0|display:none|visibility:hidden)/.test(CK) && /\[data-niveau="risque_avere"\]\{border-color:var\(--t-red\); color:var\(--t-red\);\}/.test(CK), 'le rouge ne marque que la criticité, écrite : le texte porte le sens, la couleur ne fait que le renforcer');
   // grille : 2 colonnes téléphone, 3 dès 700, une rangée de 4 au plus dès 1100, jamais de carrousel
-  ok(/\.urg-grille\{display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\);/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{[^}]*repeat\(3,minmax\(0,1fr\)\)/.test(CK) && /@media \(min-width:1100px\)\{[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/.test(CK), 'grille : 2 colonnes sur téléphone, 3 dès 700 px, jusqu\'à 4 en une rangée dès 1100 px');
+  ok(/\.urg-grille\{display:grid; grid-template-columns:minmax\(0,1fr\);/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{[^}]*repeat\(3,minmax\(0,1fr\)\)/.test(CK) && /@media \(min-width:1100px\)\{[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/.test(CK), 'grille : une colonne pleine largeur sur téléphone (V3), 3 dès 700 px, jusqu\'à 4 en une rangée dès 1100 px');
   ok(!/scroll-snap|overflow-x:\s*(auto|scroll)|carrousel/i.test(sansComm(CK)), 'aucun carrousel');
   // tuiles à l'identité Tempo
   ok(/\.groupe-tuile\{[^}]*min-height:76px[^}]*padding:12px 28px 12px 12px[^}]*background:var\(--t-panel\); border:1px solid var\(--t-line\); border-radius:12px;\}/.test(CK) && /\.groupe-nom\{font-family:var\(--mono\); font-size:10px; font-weight:700; letter-spacing:0\.05em; text-transform:uppercase;/.test(CK), 'tuiles : cartes à la manière de Tempo (fond --t-panel, bordure --t-line, 12 px, étiquette Plex Mono en capitales ; lot 4b-bis : pictogramme 48 px à gauche)');
@@ -55,7 +55,7 @@ const MUT = [
   ['l\'icône du caisse change', rep("caisse: ['mod-verify', 'Caisse']", "caisse: ['mod-fdj', 'Caisse']")],
   ['l\'icône FDJ change', rep("fdj: 'mod-fdj'", "fdj: 'mod-verify'")],
   ['l\'icône devient informative', rep('img(id, 20, { decoratif: true', 'img(id, 20, { decoratif: false')],
-  ['une seule colonne sur téléphone', rep('.urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));', '.urg-grille{display:grid; grid-template-columns:repeat(1,minmax(0,1fr));')],
+  ['deux colonnes sur téléphone (retour au défaut)', rep('.urg-grille{display:grid; grid-template-columns:minmax(0,1fr);', '.urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));')],
   ['un carrousel apparaît', rep('.urg-detail[hidden]{display:none;}', '.urg-detail[hidden]{display:none;} .urg-grille{overflow-x:auto; scroll-snap-type:x mandatory;}')],
   ['la tuile quitte l\'identité de Tempo (rayon)', rep('background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}\n  .groupe-tuile::after', 'background:var(--t-panel); border:1px solid var(--t-line); border-radius:4px;}\n  .groupe-tuile::after')],
   ['la justification du rang disparaît', rep('<summary>Pourquoi cette priorité ?</summary>', '<summary>Détail</summary>')],

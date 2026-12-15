@@ -398,8 +398,8 @@
   .urg-reserve{display:none;}
   .urg-reserve[hidden]{display:none !important;}
   .urg-attente{display:flex; align-items:center; justify-content:center; height:100%; box-sizing:border-box; padding:10px 12px; border:1px dashed var(--t-line); border-radius:12px; background:var(--t-panel); font-family:var(--mono); font-size:10.5px; color:var(--t-mid); text-align:center;}
-  /* Lot 4b-quinquies : une case d'attente a EXACTEMENT la hauteur d'une carte (168 px, 136 px dès 700 px) : la rangée est tenue même si la grille change de gabarit. */
-  .urg-attente{min-height:168px;}
+  /* Lot 4b-quinquies : une case d'attente tient une hauteur MINIMALE égale à l'estimation de la réserve (150 px, 136 px dès 700 px) ; les cartes, elles, ont leur hauteur naturelle (recette V3 : plus de lignes fixes). */
+  .urg-attente{min-height:150px;}
   @media (min-width:700px){ .urg-attente{min-height:136px;} }
   .urgences-suite{color:var(--t-mid);}
   /* Lot 4b-quater : le bandeau « chargement plus long que prévu » a SA place dans le flux, sous la synthèse, sur la largeur du contenu, une ligne, boutons à droite ; jamais dans l'en-tête ni dans la grille. */
@@ -438,8 +438,9 @@
   .urgences[hidden]{display:none;}
   .urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
   .urgences-nb{margin-left:6px; color:var(--t-text);}
-  .urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:168px; gap:8px;}
-  @media (min-width:700px){ .urg-grille{grid-auto-rows:136px; grid-template-columns:repeat(3,minmax(0,1fr));} }
+  /* Recette V3 (R3b) : une colonne pleine largeur sous 700 px. Cause du chevauchement corrigée : les lignes de la grille avaient une hauteur FIXE (lignes en pixels, 168 puis 136) alors que la carte a sa hauteur naturelle (height:auto) : la carte débordait sur la ligne suivante. Lignes automatiques : chaque ligne prend la hauteur de sa plus haute carte. */
+  .urg-grille{display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-items:start; gap:8px;}
+  @media (min-width:700px){ .urg-grille{grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media (min-width:1100px){
     .urg-grille[data-n="1"]{grid-template-columns:minmax(0,420px);}
     .urg-grille[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -611,19 +612,28 @@
   .ap-contexte{margin:2px 0 0; font-size:12.5px; line-height:1.4; color:var(--t-mid); overflow-wrap:anywhere;}
   .ap-chiffre{flex:0 1 auto; max-width:100%; text-align:right; font-size:28px; line-height:1.1; color:var(--t-text);}
   .ap-echeance{margin:0; font-size:12.5px; color:var(--t-mid);} .ap-echeance strong{color:var(--t-text); font-weight:600;}
-  .ap-pied{display:grid; gap:0;}
-  .ap-det, .action-carte .synthese-pourquoi{border-top:1px solid var(--t-line); padding:0;}
+  .ap-pied{display:flex; flex-wrap:wrap; align-items:center; gap:0 22px; border-top:1px solid var(--t-line);}
+  .ap-det, .action-carte .synthese-pourquoi{border:0; padding:0;}
+  .ap-det[open], .action-carte .synthese-pourquoi[open]{flex:1 1 100%;}
   .ap-det summary, .action-carte .synthese-pourquoi summary{min-height:44px; display:flex; align-items:center; margin:0; padding:0; font:600 13px var(--sans); color:var(--t-cyan); cursor:pointer; text-decoration:none;}
   .ap-det .synthese-phrase{font-size:13px; line-height:1.5; margin:0 0 8px; overflow-wrap:anywhere;}
-  body.nexus-desktop .action-carte{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); column-gap:28px;}
-  body.nexus-desktop .action-carte > .ap-etiq{grid-column:1/-1;} body.nexus-desktop .action-carte > .ap-corps{grid-column:1;} body.nexus-desktop .action-carte > .ap-echeance{grid-column:2; grid-row:2; align-self:end;}
-  body.nexus-desktop .action-carte > .ap-pied{grid-column:1/-1;}
   /* Pilotage opérationnel (V3) : même hiérarchie dans les quatre tuiles : intitulé en blanc gras, chiffre en grand, sous-libellé. */
   .groupe-tuile .groupe-nom, .groupe-tuile[data-groupe="agir"] .groupe-nom, .groupe-tuile[data-groupe="developper"] .groupe-nom, .groupe-tuile[data-groupe="suivre"] .groupe-nom{font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--t-text);}
   .groupe-tuile .groupe-compte{font-family:var(--sans); font-size:28px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums;}
   .groupe-tuile .groupe-aide{font-size:12px; line-height:1.3;}
   /* Carte d'urgence (V3) : domaine et qualification, chiffre principal, contexte court, action attendue, « Voir le détail » ; le texte long est dans le détail. */
   .urg-voir{font:600 12px var(--sans); color:var(--t-cyan);}
+  .urg-ctx{display:block; overflow-wrap:anywhere; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
+  .urgences-titre .urgences-nb{font-weight:400; color:var(--t-mid);}
+  .titre-section{margin:20px 0 8px; font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--t-text);}
+  .titre-section .urgences-nb{margin-left:4px; font-weight:400; color:var(--t-mid);}
+  .groupes-wrap > .titre-section{margin-top:4px;} .titre-agir{margin-top:6px;}
+  .plan-titre{display:block; font-size:14px; font-weight:600; line-height:1.35;}
+  .plan-head .plan-meta{margin-top:4px; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--t-mid);}
+  .plan-etat{text-transform:none;}
+  .plan-phrase{margin:0 0 10px; font-size:13px; line-height:1.5; color:var(--t-text);}
+  /* En-tête de date : espace de section entre la date, la ligne de fraîcheur et « Vos priorités opérationnelles ». */
+  #briefMini .synthese-meta{margin:4px 0 0;} #briefMini .synthese-entete{margin-top:18px;}
   /* Ligne d'actualité : casse normale, passe à la ligne (aucune troncature). */
   #briefMini .brief-date{font-family:var(--sans); font-size:12.5px; letter-spacing:0; text-transform:none; color:var(--t-mid);}
   .synthese-meta{white-space:normal; overflow:visible; text-overflow:clip;}
@@ -721,6 +731,7 @@
     <div id="cockpitLongue" aria-live="polite"></div>
     <div class="ck-corps">
     <div class="groupes-wrap">
+      <h2 class="titre-section" id="titrePilotage">Pilotage opérationnel</h2>
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
         <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
@@ -747,11 +758,12 @@
       try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
         if (n > 0) { var r = document.getElementById('urgencesReserve');
           var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
-          r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
+          r.style.setProperty('--urg-reserve', px(1, 150)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
     </script>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
+      <h3 class="titre-section titre-agir" id="titreAgir">Agir <span class="urgences-nb" id="titreAgirNb">0</span> <span id="titreAgirMot">intervention</span></h3>
       <div id="listeAgir" data-texte-moteur></div>
     </section>
 
@@ -809,7 +821,7 @@
          pour que la tabulation suive l'ordre visuel. Rejoué si la classe de vue change. Le nom accessible du bouton Précédent (injecté par nexus-header-nav.js) est « Précédent » (réduit au chevron sous 400 px). */
       function ordreCorps(corps, bureau) {
         var g = corps.querySelector('.groupes-wrap'), p = corps.querySelector('.groupe-panneau'); if (!g || !p) return;
-        if (bureau) corps.insertBefore(g, p); else corps.insertBefore(g, corps.firstChild);
+        if (bureau) { if (g.nextElementSibling !== p) corps.insertBefore(g, p); } else if (corps.firstElementChild !== g) corps.insertBefore(g, corps.firstChild); // déjà en place : aucun déplacement (en mobile, rien ne bouge)
       }
       (function () {
         var corps = document.querySelector('.ck-corps'); if (!corps) return;
@@ -1403,11 +1415,11 @@
       return `
         <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}" id="plan-${i}">
           <div class="plan-head" onclick="document.getElementById('plan-${i}').classList.toggle('open')">
-            ${ech.urgence && p.nature ? `<span class="plan-etat">${ech.urgence.toUpperCase()} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
-            <span class="plan-action-teaser">${p.decision}<span class="plan-meta">Échéance : ${ech.meta} · Source : ${ech.source}</span></span>
+            ${ech.urgence && p.nature ? `<span class="plan-etat">${ech.urgence} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
+            <span class="plan-action-teaser"><span class="plan-titre">${actionBrevePlan(p)}</span><span class="plan-meta">${p.libelleAction && p.libelleAction !== actionBrevePlan(p) ? 'Action attendue : ' + p.libelleAction + ' · ' : ''}Échéance : ${ech.meta} · Source : ${ech.source}</span></span>
             <span class="plan-chevron">›</span>
           </div>
-          <div class="plan-body">${corpsPlan(p)}
+          <div class="plan-body"><p class="plan-phrase">${p.decision}</p>${corpsPlan(p)}
           </div>
         </div>`;
     }
@@ -1538,7 +1550,8 @@
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
         icone = ICONE_URGENCE_SIGNAL[s.domaine]; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
-        intitule = NexusRisques.sujetSignal(s) || domaine; contexte = intitule; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
+        contexte = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
+        intitule = `Écart constaté${occ > 1 ? ', ' + occ + ' fois' : ''}`; // phrase courte du signal ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1546,8 +1559,9 @@
         carte: `<button type="button" class="urg-carte" id="${id}" data-secteur="${secteur}" aria-expanded="false" aria-controls="${det}">
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
+          ${u.p ? '' : `<span class="urg-intitule">${texteFrHtml(intitule)}</span>`}
           <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
-          ${contexte && contexte !== domaine ? `<span class="urg-intitule">${texteFrHtml(contexte)}</span>` : ''}
+          ${contexte && contexte !== domaine ? `<span class="urg-ctx">${texteFrHtml(contexte)}</span>` : ''}
           ${action ? `<span class="urg-action">${texteFrHtml(action)}</span>` : ''}
           <span class="urg-voir">Voir le détail</span>
         </button>`,
@@ -1559,11 +1573,13 @@
       document.querySelectorAll('.urg-carte').forEach(c => { c.setAttribute('aria-expanded', 'false'); const d = document.getElementById(c.getAttribute('aria-controls')); if (d) d.hidden = true; });
       if (ouvre) { carte.setAttribute('aria-expanded', 'true'); const d = document.getElementById(carte.getAttribute('aria-controls')); if (d) d.hidden = false; }
     }
+    // Un seul nombre d'urgences : lu par la carte-compteur ET par le titre « Urgences N » (aucun calcul parallèle).
+    const nombreUrgences = (r) => r.urgences.plans.length + r.urgences.signaux.length;
     function renderGroupes() {
       const r = repartition();
       const urgEl = document.getElementById('urgencesSection');
       if (urgEl) {
-        const nUrg = r.urgences.plans.length + r.urgences.signaux.length;
+        const nUrg = nombreUrgences(r);
         // Lot 4b-quater : tant que le stock se lit, une urgence de rupture réelle peut encore arriver. Le repère de hauteur n'est écrit qu'une fois le stock lu (jamais un total partiel),
         // et les places des urgences attendues (repère du dernier chargement) sont tenues par des cases « lecture du stock » : l'arrivée d'une urgence prend sa place, sans rien décaler.
         let repere = 0;
@@ -1579,7 +1595,7 @@
         const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
         const cases = Array.from({ length: attente }, () => '<div class="urg-attente" role="status"><span>Lecture du stock en cours</span></div>').join('');
-        urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
+        urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre" role="heading" aria-level="2">Urgences <span class="urgences-nb">${nUrg}</span>${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
           + `<div class="urg-grille" data-n="${nUrg + attente}">${items.map(x => x.carte).join('')}${cases}</div>`
           + `<div class="urg-details">${items.map(x => x.detail).join('')}</div>`;
       }
@@ -1694,6 +1710,7 @@
       GROUPES.forEach(g => {
         const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
         const h = document.getElementById('aide-' + g); if (h) h.textContent = aideTuile(g, r);
+        if (g === 'agir') { const tn = document.getElementById('titreAgirNb'), tm = document.getElementById('titreAgirMot'); if (tn) tn.textContent = String(r.comptes[g]); if (tm) tm.textContent = r.comptes[g] > 1 ? 'interventions' : 'intervention'; } // le titre lit la MÊME variable que la tuile et la carte
         if (c) c.textContent = String(r.comptes[g]); // la tuile Agir et la carte Interventions (idem Organiser) lisent la MÊME variable r.comptes : aucun calcul parallèle
         if (t) t.classList.toggle('vide', r.comptes[g] === 0);
         if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
@@ -1805,8 +1822,7 @@
       const pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette priorité ?</summary><p>${prem.raison}</p></details>`;
       return `<article class="action-carte" aria-label="Action prioritaire">
           <div class="ap-etiq">Action prioritaire</div>
-          <div class="ap-corps"><div class="ap-texte"><p class="ap-decision">${titre}</p><p class="ap-contexte">${texteFrHtml(contexte)}</p></div>${valeur !== null && valeur !== undefined ? `<div class="ap-chiffre action-prio-ind">${montantHtml(valeur, { decimales: 2 })}</div>` : ''}</div>
-          <p class="ap-echeance">${echeance}</p>
+          <div class="ap-corps"><div class="ap-texte"><p class="ap-decision">${titre}</p><p class="ap-contexte">${texteFrHtml(contexte)}</p><p class="ap-echeance">${echeance}</p></div>${valeur !== null && valeur !== undefined ? `<div class="ap-chiffre action-prio-ind">${montantHtml(valeur, { decimales: 2 })}</div>` : ''}</div>
           <div class="ap-pied">
             <details class="ap-det"><summary>Voir le détail</summary><div class="synthese-phrase">${texteFrHtml(prem.texte)}.</div>${prem.ref.id ? `<button type="button" class="action-voir" data-voir="${prem.ref.id}">Aller à la carte</button>` : ''}</details>
             ${pourquoi}
@@ -1837,7 +1853,7 @@
       const el = document.getElementById('briefMini');
       if (!el) return;
       const r = repartition();
-      const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
+      const nbUrgent = nombreUrgences(r);
       const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? 'Vos priorités opérationnelles : en cours, comptes provisoires (stock en lecture)' : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = (d => d.charAt(0).toUpperCase() + d.slice(1))(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
       let phrase = '', carte = '';

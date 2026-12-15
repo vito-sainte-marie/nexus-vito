@@ -10,7 +10,9 @@ function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode =
 const ETATS = require('./nexus-etats-conseiller.js');
 // Lot R3a : les compteurs Urgences, Interventions (Agir) et À organiser sont écrits sur les trois cartes-compteurs ET (Agir, Organiser) dans leur tuile, depuis la MÊME variable r.comptes ; ni le titre des urgences ni la phrase ne répètent les chiffres.
 const carteCompteur = (html, cible) => { const m = String(html).match(new RegExp('data-cible="' + cible + '"[^>]*>(?:(?!</button>).)*?<span class="nb">(\\d+)</span>')); return m ? Number(m[1]) : null; };
-const titreUrgencesSansNombre = (html) => /Urgences qualifiées(?! <span class="urgences-nb")/.test(html) && !/urgences-nb/.test(html);
+// Recette V3 : le titre est « Urgences N » ; N est lu dans la MÊME variable que la carte-compteur (nombreUrgences) : on compare, jamais de calcul parallèle.
+const titreUrgencesNb = (html) => { const m = /role="heading" aria-level="2">Urgences <span class="urgences-nb">(\d+)<\/span>/.exec(html); return m ? Number(m[1]) : null; };
+const titreUrgencesSansNombre = (html) => titreUrgencesNb(html) !== null;
 
 // ---- Faux DOM minimal -------------------------------------------------------------------------------------
 function monde() {
@@ -77,7 +79,7 @@ function verifier(CK) {
     const html = tout(X.w);
     PLANS.forEach((p, i) => v('plan ' + p.candidate_id + (['R4', 'R3'].includes(p.candidate_id) ? ' n\'est plus dans Cockpit (lot 4a, A3 et A4)' : ' affiché une seule fois'), occ(html, new RegExp('id="plan-' + i + '"', 'g')) === (['R4', 'R3'].includes(p.candidate_id) ? 0 : 1)));
     const sansVolets = html.replace(/<section class="urg-detail"[\s\S]*?<\/section>/g, '');
-    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) + occ(sansVolets, new RegExp('class="urg-intitule">' + s.id + '<', 'g')) === 1));
+    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) + occ(sansVolets, new RegExp('class="urg-ctx">' + s.id + '<', 'g')) === 1));
     const urg = X.w.el('urgencesSection');
     const dansUrg = (re) => re.test(urg.innerHTML);
     v('urgences : écart de caisse critique', dansUrg(/id="plan-0"/));
@@ -86,7 +88,7 @@ function verifier(CK) {
     v('urgences : rien d\'autre (ni caisse à vérifier, ni comptage, ni rappel en retard, ni R4, ni signal faible, ni confiance C ou D)',
       !dansUrg(/id="plan-1"/) && !dansUrg(/id="plan-3"/) && !dansUrg(/id="plan-4"/) && !dansUrg(/id="plan-5"/) && !dansUrg(/id="plan-6"/) && !dansUrg(/id="plan-7"/) && !dansUrg(/SIG-SC-FAIBLE-A |SIG-SD-EXPO-C |SIG-SE-ANO-D |SIG-SF-AVERE-C /));
     X.api.renderBriefMini();
-    v('urgences visibles (non masquées) et comptées', urg.hidden === false && titreUrgencesSansNombre(urg.innerHTML) && carteCompteur(X.w.el('briefMini').innerHTML, 'urgences') === 4);
+    v('urgences visibles (non masquées) et comptées', urg.hidden === false && titreUrgencesNb(urg.innerHTML) === 4 && carteCompteur(X.w.el('briefMini').innerHTML, 'urgences') === 4);
     // répartition par groupe
     const rep = X.api.repartition();
     v('Agir = ce qui n\'est PAS une urgence : caisse à vérifier (1) + signal faible A (1) = 2 ; les 4 urgences ne sont comptées que dans leur bloc (lot 4a, A1)', rep.comptes.agir === 2 && rep.urgences.plans.length + rep.urgences.signaux.length === 4);
@@ -146,7 +148,7 @@ function verifier(CK) {
     Q.api.setDateCaisse('2026-12-08'); Q.api.renderBriefMini(); const s1 = Q.w.el('briefMini').innerHTML;
     v('synthèse : « Vos priorités opérationnelles », action prioritaire en carte (action brève de l\'urgence qualifiée, sa phrase dans le détail), justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /<article class="action-carte" aria-label="Action prioritaire">/.test(s1) && /<p class="ap-decision">Recompter la caisse<\/p>/.test(s1) && /<details class="ap-det"><summary>Voir le détail<\/summary><div class="synthese-phrase">Décision CAISSE-CRIT\.<\/div>/.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette priorité \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
     v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus) sur les trois cartes seulement, aucun compteur répété dans le titre', carteCompteur(s1, 'urgences') === 4 && carteCompteur(s1, 'agir') === 2 && carteCompteur(s1, 'organiser') === 2 && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 0 /* la phrase ne répète plus les chiffres (R3a) */);
-    v('le nombre d\'urgences n\'est écrit qu\'à un endroit : la carte-compteur (ni la phrase, ni le titre du bloc des urgences)', carteCompteur(s1, 'urgences') === 4 && (s1.match(/>4</g) || []).length === 1 && (Q.api.renderGroupes(), titreUrgencesSansNombre(Q.w.el('urgencesSection').innerHTML)));
+    v('le nombre d\'urgences : une seule variable ; écrit sur la carte-compteur et dans le titre « Urgences N » (égaux), jamais dans la phrase', carteCompteur(s1, 'urgences') === 4 && (s1.match(/>4</g) || []).length === 1 && (Q.api.renderGroupes(), titreUrgencesNb(Q.w.el('urgencesSection').innerHTML) === carteCompteur(s1, 'urgences')));
     v('synthèse : la donnée la plus ancienne, avec sa source, dans la ligne d\'actualité et nommée comme globale', /Données : caisse au 08\/12 \(la plus ancienne lue\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
     Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Données : stock au 05\/12 \(la plus ancienne lue\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
@@ -170,10 +172,10 @@ function verifier(CK) {
       v('« ☰ Menu » : le clic sur a.menu-btn ouvre le menu de la barre', clics === 1 && bloque === 1); monde.barre = null; }
     // 7. valeurs identiques : le contenu d'une carte est celui d'avant
     const carte = X.api.carteAction(PLANS[7], 7);
-    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /Échéance : cette semaine · Source : ventes</.test(carte) && /CETTE SEMAINE · Traiter/.test(carte) && !/Aujourd'hui/.test(carte));
+    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /Échéance : cette semaine · Source : ventes</.test(carte) && /Cette semaine · Traiter/.test(carte) && !/Aujourd'hui/.test(carte));
     // 4a-bis : la période des ventes réellement lues par la carte, jamais celle de la cadence
     const R2P = P('R2P', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300, periode_reference_debut: '2026-11-10', periode_reference_fin: '2026-11-30' });
-    v('carte R2 : « Échéance : cette semaine · Source : ventes du 10/11 au 30/11 » et « CETTE SEMAINE · Traiter »', (() => { const c = X.api.carteAction(R2P, 3); return /Échéance : cette semaine · Source : ventes du 10\/11 au 30\/11/.test(c) && /CETTE SEMAINE · Traiter/.test(c); })());
+    v('carte R2 : « Échéance : cette semaine · Source : ventes du 10/11 au 30/11 » et « Cette semaine · Traiter »', (() => { const c = X.api.carteAction(R2P, 3); return /Échéance : cette semaine · Source : ventes du 10\/11 au 30\/11/.test(c) && /Cette semaine · Traiter/.test(c); })());
     v('carte d\'un autre moteur : échéance et source inchangées', /Échéance : Aujourd'hui · Source : Caisse/.test(X.api.carteAction(PLANS[1], 1)));
     // 4a-bis, A6 : forme RÉELLE de import_cadence_etat (migration 20261129160000), les ventes en retard, la période attendue de la cadence différente de celle des cartes
     const REEL = (ventes, stock, global) => ({ evaluable: true, jour: 1, heure: '08:00', fuseau: 'Indian/Reunion', exports: 'ventes_stock', echeance: '2026-12-02', premiere_echeance_manquee: '2026-12-02', retard_jours: 13, etat: global, ventes: { etat: ventes, suivi: true, dernier_import: '2026-12-01', periode_debut: '2026-12-02', periode_fin: '2026-12-13' }, stock: { etat: stock, suivi: true, dernier_import: '2026-12-10' } });
@@ -199,7 +201,7 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue', 'titrePilotage', 'titreAgir', 'titreAgirNb', 'titreAgirMot'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
@@ -220,7 +222,7 @@ function verifier(CK) {
   // Le lot 1c (Reveal) est venu après 1b : il pose lui-même Reveal, squelettes et data-racine (test_cockpit_1c_reveal_20261214.js).
   // ---- 1b-bis : fraîcheur des urgences, présentation compacte, cartes à 375 px (Guardian 7706969848) ----
   try {
-    const sujets = (html) => [...html.matchAll(/class="urg-intitule">([A-Z0-9-]+)</g)].map((m) => m[1]).concat([...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1])); // lot 4b-bis : la carte porte le sujet court
+    const sujets = (html) => [...html.matchAll(/class="urg-ctx">([A-Z0-9-]+)</g)].map((m) => m[1]).concat([...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1])); // lot 4b-bis : la carte porte le sujet court
     // fraîcheur : J-29 urgence ; J-30, J-31 et sans date : Suivre avec « dernière détection le JJ/MM »
     const F = [S('F29', 'anomalie', 'A', 29), S('F30', 'anomalie', 'A', 30), S('F31', 'anomalie', 'A', 31), S('FSANS', 'risque_avere', 'B', null), S('F31C', 'anomalie', 'C', 31)];
     const XF = charger(CK, { RISQUES_QUALIFIES_SITE: F }); XF.api.renderGroupes();
@@ -325,7 +327,7 @@ const MUT = [
   ['période collée au libellé', rep('#nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}', '#nouvellesTitle{justify-content:flex-start;}')],
   ['période non repliée sous 480 px', rep('@media (max-width:480px){ #nouvellesTitle{flex-direction:column;', '@media (max-width:480px){ #nouvellesTitleX{flex-direction:column;')],
   ['compteur réécrit dans la phrase de synthèse', rep("return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles' };", "return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles : ' + (nbUrgent + agir + organiser) + ' (' + nbUrgent + ' urgences)' };")],
-  ['compteur des urgences réécrit dans le titre du bloc', rep("Urgences qualifiées${STOCK", "Urgences qualifiées <span class=\"urgences-nb\">${nUrg}</span>${STOCK")],
+  ['le titre « Urgences N » calcule son nombre à part de la carte-compteur', rep('Urgences <span class="urgences-nb">${nUrg}</span>${STOCK', 'Urgences <span class="urgences-nb">${nUrg + 1}</span>${STOCK')],
   ['la tuile Agir calcule son nombre autrement que la carte Interventions', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] + (g === 'agir' ? 1 : 0));")],
   ['la tuile Organiser calcule son nombre autrement que la carte À organiser', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] - (g === 'organiser' ? 1 : 0));")],
   ['la carte Interventions ne lit plus la même répartition', rep("${carte('agir', agir, 'Interventions')}", "${carte('agir', agir + 1, 'Interventions')}")],

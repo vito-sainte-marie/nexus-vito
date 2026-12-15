@@ -118,10 +118,10 @@ async function epreuves(dir) {
   ok(/const AUTH_COCKPIT = nexusRequireAuth\(\);\s*window\.NEXUS_EMPLOYE_PAGE = AUTH_COCKPIT;/.test(CKs.replace(/\s+\/\/[^\n]*/g, '')) || /window\.NEXUS_EMPLOYE_PAGE = AUTH_COCKPIT/.test(CK), 'le Cockpit publie la fiche lue par nexusRequireAuth (la même promesse, aucune lecture de plus)');
 
   // 4. mobile : cases d'attente, réserve et titre de synthèse à hauteur stable
-  const grille = /\.urg-grille\{[^}]*grid-auto-rows:(\d+)px;/.exec(CK), grilleMoy = /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:(\d+)px;/.exec(CK);
+  const grille = /px\(1, (\d+)\)/.exec(CK), grilleMoy = /px\(3, (\d+)\)/.exec(CK);
   const caseM = /\.urg-attente\{min-height:(\d+)px;\}/.exec(CK), caseL = /@media \(min-width:700px\)\{ \.urg-attente\{min-height:(\d+)px;\} \}/.exec(CK);
-  ok(grille && caseM && caseM[1] === grille[1], 'une case d\'attente a la hauteur exacte d\'une carte en 2 colonnes (' + (grille && grille[1]) + ' px)');
-  ok(grilleMoy && caseL && caseL[1] === grilleMoy[1], 'une case d\'attente a la hauteur exacte d\'une carte dès 700 px (' + (grilleMoy && grilleMoy[1]) + ' px)');
+  ok(grille && caseM && caseM[1] === grille[1], 'une case d\'attente tient la hauteur minimale estimée par la réserve, en 1 colonne (' + (grille && grille[1]) + ' px)');
+  ok(grilleMoy && caseL && caseL[1] === grilleMoy[1], 'une case d\'attente tient la hauteur minimale estimée par la réserve dès 700 px (' + (grilleMoy && grilleMoy[1]) + ' px)');
   const aj = /let attente = [^\n]*\n[\s\S]*?const largeurEcran = [^\n]*\n\s*const colonnes = [^\n]*\n\s*if \(STOCK_EN_COURS && colonnes && nUrg \+ attente > 0\) attente = [^\n]*\n/.exec(CK);
   ok(!!aj, 'les places attendues sont complétées jusqu\'à la rangée entière');
   const plan = (largeur, repere, nUrg) => { const c = vm.createContext({ window: { innerWidth: largeur }, STOCK_EN_COURS: true, repere, nUrg }); vm.runInContext('let ' + aj[0].replace(/^\s*let /, '').replace(/\/\/[^\n]*/g, ''), c); return vm.runInContext('attente', c); };
@@ -148,7 +148,7 @@ async function epreuves(dir) {
     ['requête doublon revenue (alerte Achats relit la fiche)', 'nexus-desktop.js', "const employee = nexusEmployeMenu && nexusEmployeMenu.site_id && nexusEmployeMenu.role\n      ? nexusEmployeMenu\n      : (await", "const employee = (await"],
     ['requête doublon revenue (le menu ignore la fiche de la page)', 'nexus-desktop.js', "const dePage = await nexusEmployeDeLaPage();", "const dePage = undefined;"],
     ['réglages d\'achat lus sans campagne', 'nexus-desktop.js', "if (!(camps || []).length) return;\n", ""],
-    ['case d\'attente plus courte que la carte', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:168px;}', '.urg-attente{min-height:100px;}'],
+    ['case d\'attente plus courte que la carte', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:150px;}', '.urg-attente{min-height:100px;}'],
     ['case d\'attente plus courte que la carte dès 700 px', 'NEXUS-Cockpit-v2.html', '@media (min-width:700px){ .urg-attente{min-height:136px;} }', '@media (min-width:700px){ .urg-attente{min-height:120px;} }'],
     ['places non complétées à la rangée', 'NEXUS-Cockpit-v2.html', 'if (STOCK_EN_COURS && colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;', ''],
     ['titre des urgences sur deux lignes', 'NEXUS-Cockpit-v2.html', '.urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;', '.urgences-titre{height:16px; line-height:16px;'],

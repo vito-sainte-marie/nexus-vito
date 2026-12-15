@@ -100,9 +100,9 @@ async function verifier(CK, ST) {
   v('urgences : sans repère ou sans urgence, aucune réserve', Object.keys(calc(null)).length === 0 && Object.keys(calc('{"n":0}')).length === 0 && Object.keys(calc('pas du json')).length === 0);
   // 38 px de titre et de marge, cartes de 168 px (2 colonnes) ou 136 px (3 colonnes, puis une rangée de 4 au plus), écart de 8 px
   const r1 = calc('{"n":1}'), r4 = calc('{"n":4}'), r9 = calc('{"n":9}');
-  v('urgences : 1 urgence = 1 carte (206 px, 174 px, 174 px) ; 4 = 2 rangées en 2 colonnes (382 px), 2 en 3 colonnes (318 px), une seule en 4 (174 px)', r1['--urg-reserve'] === '206px' && r1['--urg-reserve-moyen'] === '174px' && r1['--urg-reserve-large'] === '174px' && r4['--urg-reserve'] === '382px' && r4['--urg-reserve-moyen'] === '318px' && r4['--urg-reserve-large'] === '174px');
-  v('urgences : 9 = 5 rangées en 2 colonnes, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '910px' && r9['--urg-reserve-moyen'] === '462px' && r9['--urg-reserve-large'] === '462px');
-  v('urgences : les hauteurs de carte de la réserve (168, 136, écart 8, titre 16 + 10 + 12) sont celles de la feuille de style', /\.urg-grille\{[^}]*grid-auto-rows:168px; gap:8px;\}/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:136px;/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0;\}/.test(CK) && /px = function \(cols, hc\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* hc \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
+  v('urgences : 1 urgence = 1 carte (188 px, 174 px, 174 px) ; 4 = 4 rangées en 1 colonne (662 px), 2 en 3 colonnes (318 px), une seule en 4 (174 px)', r1['--urg-reserve'] === '188px' && r1['--urg-reserve-moyen'] === '174px' && r1['--urg-reserve-large'] === '174px' && r4['--urg-reserve'] === '662px' && r4['--urg-reserve-moyen'] === '318px' && r4['--urg-reserve-large'] === '174px');
+  v('urgences : 9 = 9 rangées en 1 colonne, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '1452px' && r9['--urg-reserve-moyen'] === '462px' && r9['--urg-reserve-large'] === '462px');
+  v('urgences : les hauteurs de carte de la réserve (150 estimé, 136 estimé, écart 8, titre 16 + 10 + 12) sont celles de la feuille de style', /\.urg-grille\{[^}]*grid-auto-rows:auto; align-items:start; gap:8px;\}/.test(CK) && /px\(1, 150\)/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0;\}/.test(CK) && /px = function \(cols, hc\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* hc \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
   v('urgences : le repère est écrit au rendu (nombre seulement, aucun envoi)', /localStorage\.setItem\('nexus\.cockpit\.urgences', JSON\.stringify\(\{ n: nUrg \}\)\)/.test(CK) && !/localStorage\.setItem\('nexus\.cockpit\.urgences'[^;]*(SITE_ACTUEL|employee)/.test(CK));
 
   // Sortie de l'attente et états.
@@ -156,7 +156,7 @@ async function verifier(CK, ST) {
     ['réserve des urgences retirée', (c) => c.replace('<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>', '')],
     ['réserve qui ignore le nombre d\'urgences', (c) => c.replace('var rows = Math.ceil(n / cols);', 'var rows = 1;')],
     ['réserve large à 3 colonnes seulement', (c) => c.replace('px(Math.min(n, 4), 136)', 'px(3, 136)')],
-    ['réserve de carte à 180 px', (c) => c.replace('px(2, 168)', 'px(2, 180)')],
+    ['réserve de carte à 180 px', (c) => c.replace('px(1, 150)', 'px(1, 180)')],
     ['réserve permanente (trou quand la région est vide)', (c) => c.replace('.urg-reserve{display:none;}', '.urg-reserve{display:block; height:var(--urg-reserve,300px);}')],
     ['réserve sans repère (toujours 3 cartes)', (c) => c.replace('if (n > 0) { var r', 'if (true) { var r')],
     ['repère jamais écrit', (c) => c.replace("localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg }));", '')],
