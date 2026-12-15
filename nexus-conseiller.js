@@ -1037,7 +1037,20 @@
       cible: 'NEXUS-Stock-Localise-v1.html', validable: false,
       libelleAction: recent ? 'Vérifier ces références' : 'Recompter ces références',
       urgence: recent ? 'Maintenant' : 'Cette semaine', nature: recent ? 'Vérifier' : 'Recompter',
+      sources: sourcesRuptureReelle(dates, recent),
     };
+  }
+  // Lot moteur, incrément 2 (fiche #613, request-47) : dépendances de la carte rupture. Une seule donnée lue, le relevé physique du Stock Engine, décrite par
+  // deux entrées au schéma de la fiche (§1, huit clés exactement) : la date la plus RÉCENTE du groupe (celle de `stock_date`, déjà exposée) et la plus ANCIENNE
+  // (arbitrage A5). `fraicheur` reprend le verdict déjà rendu par le chargeur (`recent`, issu de NexusClassement.ruptureRecente) : tout le groupe l'a reçu,
+  // ses deux bornes comprises ; 'inconnue' seulement si aucune date n'est lue (le référentiel existe, la date manque). La date de lecture n'est pas connue
+  // ici : null, recopiée par le chargeur depuis l'incrément 1. Aucune règle, aucun seuil, aucun libellé ne lit ce champ.
+  // Le référentiel est lu sur la constante existante (NexusClassement.RUPTURE_FRAICHEUR_JOURS), jamais recopié : module absent, ni référentiel ni fraîcheur (règle 2).
+  function sourcesRuptureReelle(dates, recent) {
+    const K = global.NexusClassement, jours = K && typeof K.RUPTURE_FRAICHEUR_JOURS === 'number' ? K.RUPTURE_FRAICHEUR_JOURS : null;
+    const entree = (cle, date) => ({ cle, source: 'nexus_stock_lire_etat', nature: 'determinante', date_donnee: date || null, date_lecture: null, disponibilite: 'lue',
+      fraicheur: jours === null ? null : !date ? 'inconnue' : recent ? 'fraiche' : 'ancienne', referentiel: jours === null ? null : { nom: 'RUPTURE_FRAICHEUR_JOURS', jours } });
+    return [entree('releve_stock', dates[dates.length - 1]), entree('releve_stock_plus_ancien', dates[0])];
   }
 
   // Convertit un rappel manuel (table `rappels`) en candidat du même

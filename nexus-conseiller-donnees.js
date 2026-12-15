@@ -234,7 +234,10 @@
   // Incrément 1 du lot moteur : l'enveloppe pose la date de lecture du Stock Engine (rapportée par la lecture dans `porteur`) ; le corps de la lecture est inchangé.
   async function chargerCandidatsRuptureReelle(client, siteId, opts) {
     const porteur = { date_lecture: null };
-    return poserDatesLecture(await lireRuptureReelle(client, siteId, opts, porteur), { nexus_stock_lire_etat: porteur.date_lecture });
+    const cartes = await lireRuptureReelle(client, siteId, opts, porteur);
+    // Incrément 2 : la date de lecture est recopiée dans les entrées `sources` du Stock Engine (la seule valeur que le normaliseur ne peut pas connaître).
+    cartes.forEach(c => (c.sources || []).forEach(s => { if (s.source === 'nexus_stock_lire_etat') s.date_lecture = porteur.date_lecture; }));
+    return poserDatesLecture(cartes, { nexus_stock_lire_etat: porteur.date_lecture });
   }
   async function lireRuptureReelle(client, siteId, opts, porteur) {
     const attenteMs = opts && opts.attenteMs != null ? opts.attenteMs : 6000; // le moteur est injecté après la connexion
