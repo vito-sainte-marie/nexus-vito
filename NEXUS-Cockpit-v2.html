@@ -417,8 +417,7 @@
   .synthese-pourquoi p{margin:8px 0 8px; font-size:12.5px; line-height:1.5; color:var(--t-text);}
   .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:15px; color:var(--text-dim); margin-top:4px;}
   body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  /* Lot 4b-quinquies : hors vue bureau le titre tient sur deux lignes au plus, hauteur FIXE (34 px) : « en cours, N pour l'instant (stock en lecture) » et le total final occupent la même hauteur, rien ne bouge à l'arrivée du stock. Le texte entier reste dans le titre (title). */
-  body:not(.nexus-desktop) .synthese-titre{height:34px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;}
+  /* Lot 4b-sexies : le titre garde sa hauteur NATURELLE (une ou deux lignes selon la largeur et le texte). Une hauteur fixe de deux lignes coûtait une ligne de plus partout où le texte tient sur une seule (vue mobile sur grand écran). */
   /* Lot 4b (référentiel v1.2) : plus de grand conteneur rouge. Une carte compacte par urgence (§ 5 : bordure fine --t-line, fond --t-panel, rayon 12 px, sans lueur) ; le rouge ne marque que la criticité,
      écrite en toutes lettres (§ 5 : la couleur ne porte jamais seule l'information). Hauteur de carte fixe : la réserve du HTML (#urgencesReserve) calcule exactement la même hauteur. */
   .urgences{margin:12px 20px 0;}
@@ -1382,7 +1381,7 @@
         // Dès 1100 px le nombre de colonnes suit le nombre d'urgences (data-n) : pas de complément.
         const largeurEcran = (typeof window !== 'undefined' && Number(window.innerWidth)) || 0;
         const colonnes = largeurEcran <= 0 || largeurEcran >= 1100 ? 0 : (largeurEcran >= 700 ? 3 : 2);
-        if (colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;
+        if (STOCK_EN_COURS && colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;
         urgEl.hidden = nUrg + attente === 0;
         const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
