@@ -38,7 +38,7 @@ ok(N['--secteur-caisse'] === 'var(--hairline)', 'Caisse : secteur neutre (bordur
 const JOUR_TEMPO = { '--bg': '--t-bg', '--panel': '--t-panel', '--panel-raised': '--t-raised', '--hairline': '--t-line', '--text': '--t-text', '--text-mid': '--t-mid', '--cyan': '--t-cyan', '--green': '--t-green', '--amber': '--t-amber' };
 for (const [k, t] of Object.entries(JOUR_TEMPO)) ok(maj(T.JOUR[k]) === maj(TJ[t]), 'Jour : ' + k + ' (nexus-theme.js) = Tempo ' + t + ' : aucun changement nécessaire');
 ok(['--piste', '--boutique', '--fdj', '--piste-rgb', '--boutique-rgb', '--fdj-rgb'].every((k) => maj(JC[k]) === maj(TJ[k])) && Object.keys(JC).length === 6, 'Jour : bloc propre au Cockpit de six jetons de secteur, égaux à ceux de Tempo');
-ok(!/data-theme="jour"\][^}]*--(bg|panel|text|cyan|green|amber|red|hairline)\b/.test(CK), 'Jour : le Cockpit ne redéfinit aucun jeton de surface ni de texte (nexus-theme.js reste la source)');
+ok(!/data-theme="jour"\][^{}]*\{[^}]*--(bg|panel|text|cyan|green|amber|red|hairline)\s*:/.test(CK), 'Jour : le Cockpit ne redéfinit aucun jeton de surface ni de texte (nexus-theme.js reste la source)');
 
 // ---- 3. Secteurs distincts des qualifications
 for (const [nom, S, Q] of [['Nuit', N, ['--red', '--amber', '--green', '--cyan', '--gold']], ['Jour', Object.assign({}, JOUR), ['--red', '--amber', '--green', '--cyan', '--gold']]]) {
