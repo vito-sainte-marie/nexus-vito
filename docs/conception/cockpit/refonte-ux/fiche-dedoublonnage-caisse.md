@@ -1,10 +1,97 @@
 # Fiche de dédoublonnage : signal Caisse et plan d'audit
 
-**Demande** : request-42. **Branche** : `claude/cockpit-b3-fiche-dedoublonnage`.
+**Demande** : request-42, reprise après les arbitrages du gérant (request-45). **Branche** : `claude/cockpit-b3-fiche-dedoublonnage`.
 **Nature** : document seul. Pas de code, pas de migration, pas de lecture de Production, pas de modification du moteur.
-**Sources** : arbitrages du gérant D5 et constat de Production relayés par Guardian (commentaires 7735793845 et 7735736071, comptes seulement), fiche B3 (#615, §4 famille A, §5.7, B3-5, points 8.7 et 8.8), lot moteur des dépendances (#613), fiche de migration de la vue (request-41).
+**Sources** : arbitrages définitifs du gérant sur cette fiche (D1 à D3 de la fiche 2, relayés par Guardian dans le commentaire 7738290087) ; arbitrages D5 et constat de Production antérieurs (7735793845 et 7735736071, comptes seulement) ; fiche B3 (#615, §4 famille A, §5.7, B3-5, points 8.7 et 8.8) ; lot moteur des dépendances (#613) ; fiche de migration de la vue (#618) ; fiche des droits de validation (#623).
 
 Toutes les lignes citées renvoient à `origin/production` (`dbd88a3b`).
+
+**Ce que change cette version.** Le gérant a tranché (7738290087). Le §A ci-dessous en donne la traduction et **prime** sur les propositions des §4, §6 et §9, qui restent comme trace de l'instruction. En bref :
+
+- le **regroupement visuel « Audits du quart »** (l'ancienne option (e)) est retenu, dans le Cockpit **et** le Brief ;
+- le masquage du Brief est **supprimé** ;
+- l'enrichissement du moteur Risques (l'ancienne option d1) devient un **lot moteur séparé**, déjà inscrit en file d'attente du Handoff ; rien n'est fait ici ;
+- l'ordre de livraison suit les **six étapes** de D3 (§A.4).
+
+---
+
+## A. Arbitrages du gérant (7738290087) et traduction
+
+### A.1 Principe
+
+Un seul calcul, une seule voix. La **constatation** d'un écart (l'audit), sa **justification**, sa **validation** par une personne habilitée, la **résolution** du risque et la **régularisation** financière sont distinctes (fiche #618 §0). Le signal du moteur est une **analyse** d'un motif ; un audit est une **constatation**. Le regroupement ne fait pas de l'un la preuve de l'autre.
+
+### A.2 D1, regroupement immédiat : « Audits du quart »
+
+**Règle d'affichage, Cockpit et Brief.**
+
+1. **Aucun audit n'est masqué parce qu'un signal existe.** Le filtre `NEXUS-Brief-v1.html:1041-1043` est supprimé. Tout audit à traiter rendu par `v_caisse_ecart_a_traiter` est affiché.
+2. **Regroupement par quart.** Quand un signal caisse qualifié existe pour un quart, les audits à traiter de ce quart s'affichent **dans un même bloc**, sous un intitulé neutre : **« Audits du quart »**. Chaque audit garde sa propre ligne, avec :
+   - sa **date** ;
+   - son **montant** (le montant dominant de la vue, au format de l'écran) ;
+   - son **état de traitement** : « à valider », « côté piste validé, côté boutique à traiter », « nouvelle validation requise », « à examiner » (colonnes `etat_piste` et `etat_boutique` de #618, P8) ;
+   - son lien vers Verify.
+3. **Formulation neutre.** Le bloc ne dit ni « preuves du signal », ni « à l'origine de », ni « causes ». Il dit « Audits du quart *N* ». Un audit peut appartenir au même quart sans avoir fondé le signal (§1, §2.3), et la base ne le sait pas tant que le lot moteur (A.3) n'est pas livré.
+4. **Pas de quart sans signal ?** Les audits d'un quart sans signal qualifié restent des plans autonomes, à leur place actuelle (R6). On ne crée pas de bloc vide ni de bloc pour un seul audit sans signal.
+5. **Trois nombres distincts, jamais mélangés** :
+   - **risques** : les signaux qualifiés (un par quart touché) ;
+   - **audits** : les lignes d'audit à traiter ;
+   - **actions** : les gestes proposés (« Contrôler cet écart », un par audit à traiter ; « Ouvrir le suivi » pour le signal).
+   Le bloc affiche par exemple « 1 risque · 2 audits · 3 actions ». Un même nombre ne sert jamais pour deux de ces notions.
+6. **Jamais d'addition de montants potentiellement redondants.** Le bloc n'affiche **aucun total** qui ajouterait le montant du signal (`ecartCumule`, `manquesNonJustifiesEur`, `pireManqueEur` de la preuve) à ceux des audits, ni la somme des montants des audits sous le signal : le signal compte déjà ces audits, traités ou non (§1). Chaque montant reste à sa ligne, avec sa nature (« cumul 30 jours du signal », « écart de l'audit du *date* »).
+7. **Compteurs de l'écran.** Les urgences et l'Agir comptent les **actions** comme aujourd'hui ; le regroupement ne retire aucune action. Le double compte du Cockpit (une carte d'audit et une ligne de risque pour un même quart, B3-5) devient **visible et nommé** : les deux sont dans le même bloc, comptées à part, sous leurs noms. Le compte unique (R4) n'est possible qu'avec un lien par identifiant, donc après le lot moteur.
+8. **`nbCritiquesCaisse`** (Brief `:909`, Accueil `:2484`) compte les critiques **non résolus** de la vue (D6 de #618). Le regroupement n'y change rien ; il supprime l'incohérence du §2.3 (un audit compté mais masqué).
+9. **Solution transitoire.** Ce n'est **pas** un dédoublonnage comptable. Elle cesse d'être nécessaire, pour le compte, quand le lot moteur livre les identifiants (A.3).
+
+**Âge.** Sous le regroupement, chaque audit garde **son propre** classement d'âge (D1 de B3 : grave ancien en Urgences, non-grave ancien dans Suivre « À recontrôler »). Il n'hérite pas de celui du signal.
+
+### A.3 D2, enrichissement du moteur Risques : lot séparé
+
+**Hors de ce lot et de cette fiche.** Le lot est inscrit en file d'attente du Handoff (traçabilité des signaux de récurrence). Le gérant en fixe le contenu ; cette fiche ne fait que le reporter pour que l'écran sache ce qu'il consommera.
+
+Chaque signal exposera, quand c'est applicable :
+
+- un **identifiant canonique** ;
+- les **identifiants des audits ou observations constitutifs** ;
+- la **période** ;
+- la **règle de qualification** ;
+- les **montants retenus** ;
+- le **nombre d'occurrences** ;
+- l'**état de traitement** ;
+- les **sources** et les **dates**.
+
+Exigences :
+
+- Cockpit, Brief et Accueil **consomment sans reconstruire** : aucun écran ne recalcule le lien signal-audit par le quart ou la date.
+- Un audit peut appartenir à **plusieurs analyses** sans être compté deux fois dans **un même agrégat**.
+- **Seuils et règles inchangés** : le lot enrichit la preuve, il ne requalifie rien.
+
+Ce lot répond aux anciennes questions Q3 et Q4 (§9) : d1 au sens large, contenu fixé par le gérant. La question « tous les audits ou les seuls non traités » (Q4) se règle par l'état de traitement exposé avec chaque identifiant.
+
+### A.4 D3, ordre de livraison
+
+Livraison coordonnée, modifications et recettes distinctes :
+
+| Étape | Contenu | Où | État |
+|---|---|---|---|
+| 1 | Audit des droits de validation de Verify | Guardian (7738290087) et lecture du code et des RPC de Verify, fiche #623 §1 | fait, à arbitrer |
+| 2 | Correction des autorisations si nécessaire, **après validation du périmètre par le gérant** : garde serveur de séparation des responsabilités et garde d'interface | fiche #623 (déclencheur et `peutValiderEcart`) | fiche en revue, aucun code |
+| 3 | **Regroupement visuel des audits** dans Cockpit et Brief (A.2) | **cette fiche** | à réaliser après l'étape 2 |
+| 4 | Retrait de la borne de 14 jours | fiche #618 (migration de la vue) | à réaliser après l'étape 3 |
+| 5 | Recette croisée Verify, Cockpit, Brief et Accueil | #618 §7.5 et §7 ci-dessous | après l'étape 4, sur Test |
+| 6 | Arbitrage de mise en Production | le gérant | — |
+
+**Pourquoi l'étape 3 avant l'étape 4.** Retirer la borne alors que le filtre du Brief existe encore ferait masquer des audits anciens par un signal qui ne les a jamais vus (§2.3). Le regroupement supprime le filtre d'abord.
+
+### A.5 UX
+
+- **Direction V3, qualité de Tempo.** L'essentiel au premier niveau : le quart, le niveau du risque, « *n* audits à traiter », l'action principale. Les audits, leurs justificatifs et leurs preuves sont dans des **détails repliables** du bloc.
+- **Pas de cartes répétées** pour un même sujet : un quart à signal donne **un** bloc, qui contient la ligne du risque et les lignes d'audit. Aucune information métier n'est supprimée (date, montant, état, lien vers Verify restent à un clic).
+- **Rendus à vérifier** : Jour et Nuit, mobile et bureau, sur iPhone et MacBook Air.
+
+### A.6 Hors périmètre
+
+Relevés et index, Ponctualité.
 
 ---
 
@@ -114,7 +201,9 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
 - (e) supprime la perte d'information sans régler le double compte.
 - **Seule (d) donne un identifiant canonique** (R1). Elle touche le moteur et demande donc un arbitrage.
 
-**Proposition.**
+**Décision du gérant (D1 et D2, 7738290087).** (e) est retenue sous le nom « Audits du quart » (§A.2). (d) devient un lot moteur séparé (§A.3). La proposition ci-dessous reste comme trace de l'instruction.
+
+**Proposition (avant arbitrage).**
 1. **Tout de suite (sans moteur) : (e)** dans Brief et Cockpit. Elle remplace le filtre du Brief :1041-1043 : plus aucun audit n'est masqué, et chaque audit est rendu sous le signal de son quart avec sa date. Le double compte du Cockpit reste visible et nommé.
 2. **Ensuite, si le gérant retient (d1) ou (d2) au §6** : on passe à R4. L'audit dont l'`id` figure dans la preuve est compté au titre du signal. Les autres restent des plans autonomes (R6).
 3. **Pas de (b) ni de (c)** comme règle de compte : ce sont des indices, que R2 interdit d'employer pour décider.
@@ -132,14 +221,18 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
   - La ligne `ecart_caisse` y a pour source `v_caisse_ecart_a_traiter`.
   - #613 **ne crée pas** de `sources` pour les signaux. Son arbitrage A3 dit que ce lien naîtrait dans le module de risques.
   - (d) est exactement ce lien. Il doit naître **dans le moteur Risques**, pas dans les dépendances. Pas de conflit tant que #613 ne déduit aucune relation signal-audit.
-- **Migration de la vue (request-41).**
+- **Migration de la vue (#618).**
   - Retirer la borne de 14 jours **aggrave** le défaut du filtre actuel (§2.3) : des audits plus anciens que la fenêtre du signal seraient masqués.
-  - **Ordre conseillé** : remplacer le filtre (option (e)) **avant ou avec** la migration sans borne.
+  - **Ordre décidé** (D3, §A.4) : le regroupement (étape 3) **avant** la migration sans borne (étape 4).
+  - #618 ajoute à la vue `etat_piste` et `etat_boutique` (P8). Le regroupement les lit pour l'état de traitement de chaque audit (§A.2). Si P8 est refusé, l'état se réduit à « à traiter ».
+- **Droits de validation (#623).** L'étape 2 précède le regroupement. Un audit « à examiner » (validation non reconnue) s'affiche comme tel dans le bloc, sans être masqué.
 - **D1 (B3).** Un audit grave ancien va en Urgences, un non-grave ancien en Suivre « À recontrôler ». Sous (e), l'audit rendu sous un signal garde **son propre** classement d'âge. Il n'hérite pas de celui du signal.
 
 ---
 
 ## 6. Arbitrage du gérant : le moteur doit-il exposer les identifiants d'audit ?
+
+> **Tranché (D2, 7738290087)** : oui, dans un lot moteur séparé dont le gérant a fixé le contenu (§A.3). Le tableau ci-dessous reste comme trace de l'instruction.
 
 | | Option | Ce qui change | Avantage | Limite |
 |---|---|---|---|---|
@@ -168,6 +261,15 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
    - Attendu : l'urgence est comptée 1 fois. Sans l'`id`, elle est comptée 2 fois et nommée comme telle.
 6. **Propriété de conservation (B3 5.9).** Pour chaque jeu : le nombre d'audits non traités en entrée est égal au nombre d'audits rendus.
 7. **Oracle indépendant.** Les compteurs sont recalculés à partir des identifiants, jamais à partir des libellés.
+8. **`audits-du-quart`** (D1). Données : un signal `caisse:quart:1` de niveau A, trois audits à traiter du quart 1 (deux récents, un de 60 jours, montants fictifs distincts), un audit à traiter du quart 2 sans signal.
+   - Attendu, Cockpit **et** Brief : un bloc « Audits du quart 1 » qui contient la ligne du risque et trois lignes d'audit, chacune avec sa date, son montant et son état ; l'audit du quart 2 reste un plan autonome.
+   - Attendu : le libellé du bloc ne contient ni « preuve », ni « cause », ni « à l'origine ».
+   - Attendu : « 1 risque », « 3 audits » dans le bloc, et le nombre d'actions égal au nombre de gestes proposés.
+9. **`aucun-total-redondant`** (D1). Même jeu, avec une preuve de signal qui porte un `ecartCumule`.
+   - Attendu : aucun texte du bloc n'affiche une somme des montants des audits, ni une somme du cumul du signal et d'un montant d'audit. Le test cherche tout montant affiché qui n'est pas exactement l'un des montants d'entrée.
+10. **`etat-de-traitement`** (#618 P8). Un audit dont `etat_piste` vaut `valide` et `etat_boutique` vaut `non_valide`.
+   - Attendu : la ligne dit que le côté piste est validé et que le côté boutique reste à traiter. Elle n'est ni masquée ni marquée résolue.
+11. **Recette navigateur** (étape 5) : Jour et Nuit, mobile et bureau, iPhone et MacBook Air ; détails repliables ouverts et fermés ; aucune carte répétée pour un même quart.
 
 ---
 
@@ -183,6 +285,8 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
 ---
 
 ## 9. Points à arbitrer
+
+> **État après 7738290087.** Q2 : (e) retenue, sous le nom « Audits du quart » (D1). Q3 et Q4 : lot moteur séparé, contenu fixé par le gérant (D2). Q6 : **avant** (D3, étape 3 avant étape 4). Q1, Q5 et Q7 restent ouvertes, mais Q5 ne se pose qu'après le lot moteur. Proposition pour Q7 : sous le regroupement transitoire, la fraîcheur du signal ne conditionne que la présence de la ligne de risque dans le bloc, jamais l'affichage des audits.
 
 | # | Question | Options | Proposition |
 |---|---|---|---|
