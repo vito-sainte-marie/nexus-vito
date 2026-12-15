@@ -366,6 +366,10 @@
   #nexus-header.cockpit-bandeau .cockpit-id{display:flex; align-items:center; gap:12px; margin-top:12px; min-height:44px;}
   #nexus-header.cockpit-bandeau .logo-frame{width:44px; height:44px; border-radius:14px;}
   #nexus-header.cockpit-bandeau .logo{height:32px; width:32px; border-radius:9px;}
+  /* Recette V3 (R3a) : pastille du logo (bordure fine, fond du panneau à 70 %) et badge de rôle lisible (11 px, --text-mid, hauteur de ligne propre) ; le logo se voit dans sa pastille, jamais coupé. */
+  #nexus-header.cockpit-bandeau .logo-frame{border:1px solid var(--t-line); background:color-mix(in srgb, var(--t-panel) 70%, transparent); overflow:hidden;}
+  #nexus-header.cockpit-bandeau .logo-frame .logo{object-fit:cover;}
+  #nexus-header.cockpit-bandeau .role-badge{font-size:11px; line-height:1.4; color:var(--text-mid); margin-left:6px; white-space:nowrap;}
   #nexus-header.cockpit-bandeau .greet{font-size:16px; line-height:1.3;}
 
   /* ============================================================
@@ -473,12 +477,14 @@
   @container (min-width:560px){ .groupes-tuiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
   /* Lot 4b : les quatre tuiles reprennent l'identité des cartes de Tempo (`.revele-card` : fond --t-panel, bordure fine --t-line, rayon 12 px, étiquette en Plex Mono capitales, chiffre en gras), même rythme 8 px.
      Chaque compteur n'est écrit qu'ici ; la synthèse et les panneaux ne le répètent pas. */
-  .groupe-tuile{position:relative; display:flex; flex-direction:row; align-items:center; gap:12px; min-height:76px; padding:12px 28px 12px 12px; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .groupe-tuile{position:relative; display:flex; flex-direction:row; align-items:flex-start; gap:12px; min-height:76px; padding:12px 28px 12px 12px; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
   .groupe-tuile::after{content:"\203A"; position:absolute; right:12px; bottom:8px; font-size:22px; line-height:1; color:var(--t-mid); opacity:0.8;}
   .groupe-tuile[aria-expanded="true"]::after{transform:rotate(90deg);}
   .groupe-picto{display:block; flex:none; width:48px; height:48px;}
   .groupe-picto > img{display:block; width:48px; height:48px;}
-  .groupe-texte{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0;}
+  .groupe-texte{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; align-self:stretch; justify-content:flex-start;}
+  /* Recette V3 (R3a), équilibre des piliers : mêmes quatre lignes dans chaque tuile (intitulé, chiffre, sous-libellé), alignées en haut : les chiffres sont à la même hauteur d'une tuile à l'autre, même quand une alerte allonge l'une d'elles. */
+  .groupe-picto{align-self:center;}
   .groupe-tuile[data-groupe="agir"][aria-expanded="true"]{border-color:var(--t-amber); background:color-mix(in srgb, var(--t-amber) 10%, var(--t-panel));}
   .groupe-tuile[data-groupe="organiser"][aria-expanded="true"]{border-color:var(--t-cyan); background:color-mix(in srgb, var(--t-cyan) 10%, var(--t-panel));}
   .groupe-tuile[data-groupe="developper"][aria-expanded="true"]{border-color:var(--green); background:color-mix(in srgb, var(--green) 10%, var(--t-panel));}
@@ -574,7 +580,8 @@
   body.nexus-desktop .kpis{gap:12px;}
   body.nexus-desktop .kpi{grid-template-columns:auto 1fr auto; grid-template-areas:"ico lib nb"; min-height:64px; padding:10px 16px; column-gap:12px;}
   body.nexus-desktop .kpi .lib{font-size:13px;}
-  #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:72px;}
+  #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom));}
+  html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom));}
   #urgencesSection:focus, .groupe-panneau:focus{outline:none;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
