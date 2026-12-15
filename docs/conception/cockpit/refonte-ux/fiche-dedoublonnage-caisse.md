@@ -17,7 +17,7 @@ Toutes les lignes citées renvoient à `origin/production` (`dbd88a3b`).
 
 - **Q1** : un même événement est **un audit**. Le signal est un motif qui regroupe des audits.
 - **Q5** : un audit est compté **une seule fois** au titre du signal, **seulement** sur un lien par identifiant (R4, après le lot moteur). Jamais sur le quart, la date ou le poste.
-- **Q7** : un signal **récent** est exigé pour la mention « lien établi », **sans masquage** dans aucun cas.
+- **Q7** : un signal **récent** est exigé pour la mention « lien établi », **sans masquage** dans aucun cas. « Récent » au sens du moteur Risques, sans nouveau seuil : voir §9 (Guardian 7740847084).
 - **Exigence 3** : le rapprochement **visuel** par quart (« Audits du quart ») et le rattachement **formel** par identifiant (après le lot moteur) sont deux choses distinctes. Aucun libellé, total ni compteur ne laisse entendre que les audits du bloc sont la preuve du signal ou lui appartiennent. Une épreuve le vérifie (§A.7, §7 tests 11 et 12).
 
 ---
@@ -122,7 +122,7 @@ Deux opérations distinctes, qui ne partagent ni libellé ni compteur.
 5. **Totaux** : aucun (règle 6 de §A.2). En particulier, aucun montant du bloc n'est présenté comme la décomposition du cumul du signal.
 6. **Ordre visuel** : la ligne du risque et les lignes d'audit sont **sœurs** dans le bloc, au même niveau. Aucune indentation ni puce ne place les audits **sous** le risque comme ses enfants.
 
-**Après le lot moteur.** Le bloc peut alors distinguer, pour chaque audit, « lien établi » (son `id` est dans la preuve **et** le signal est récent) et « lien non établi » (tous les autres, rendus quand même). Seuls les premiers sortent du compte des plans (R4). Les mots de la règle 3 restent interdits sauf « lien établi », qui n'apparaît que sur ces lignes. Cette suite relève d'un incrément distinct, à fiche à jour.
+**Après le lot moteur.** Le bloc peut alors distinguer, pour chaque audit, « lien établi » (son `id` est dans la preuve **et** le signal est récent, c'est-à-dire que sa lecture du moteur Risques n'est pas « Sans mesure récente », voir §9) et « lien non établi » (tous les autres, rendus quand même). Seuls les premiers sortent du compte des plans (R4). Les mots de la règle 3 restent interdits sauf « lien établi », qui n'apparaît que sur ces lignes. Cette suite relève d'un incrément distinct, à fiche à jour.
 
 ---
 
@@ -286,7 +286,7 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
    - Attendu : deux détails distincts (R5), jamais une ligne fusionnée.
 3. **`signal-anomalie`.** Données : un signal de niveau `anomalie` et un audit du quart.
    - Attendu : l'audit est un plan autonome (R6), car le signal n'est pas qualifié.
-4. **`signal-perime`.** Données : un signal `surveille` dont `derniere_detection_le` a plus de 30 jours.
+4. **`signal-perime`.** Données : un signal caisse `surveille` dont la dernière observation dépasse le délai canonique du domaine (`DELAIS_SANS_MESURE_JOURS.caisse`, lu sur le moteur, jamais recopié), donc lu « Sans mesure récente » (`s.lecture.nonActualise === true`, `s.lecture.statut === 'non_evalue'`).
    - Attendu : sous (e), l'audit est rendu, avec la mention fixe du bloc (« Le lien avec le risque n'est pas établi »), jamais masqué.
    - Attendu, après le lot moteur (Q7) : même si l'`id` de l'audit figure dans la preuve, la ligne ne porte **pas** « lien établi » tant que le signal n'est pas récent. L'audit reste rendu et compté comme plan.
 5. **`compte-une-fois`** (seulement sous d1). Données : l'`id` de l'audit figure dans `preuve.auditIds`.
@@ -308,7 +308,7 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
    - Attendu : le nombre d'audits affiché est égal au nombre de lignes d'audit rendues, et ne change pas si l'on modifie la preuve du signal (par exemple son nombre d'occurrences).
    - Attendu : les lignes d'audit et la ligne du risque ont le même parent dans le DOM.
    - **Mutant obligatoire** : remettre l'intitulé « Audits à l'origine du risque » ou ajouter « lien établi » sur une ligne doit faire rougir le test.
-12. **`lien-etabli-exige-id-et-fraicheur`** (Q5, Q7 ; écrit avec l'incrément qui suivra le lot moteur, pas avant). Quatre audits du quart 1 : `id` dans la preuve et signal récent ; `id` dans la preuve et signal ancien ; `id` absent et signal récent ; `id` absent et signal ancien.
+12. **`lien-etabli-exige-id-et-fraicheur`** (Q5, Q7 ; écrit avec l'incrément qui suivra le lot moteur, pas avant). Quatre audits du quart 1 : `id` dans la preuve et signal récent ; `id` dans la preuve et signal ancien ; `id` absent et signal récent ; `id` absent et signal ancien. « Récent » : `s.lecture.nonActualise === false` ; « ancien » : lecture « Sans mesure récente », au-delà du délai canonique du domaine caisse lu sur le moteur (§9).
    - Attendu : seul le premier porte « lien établi » et sort du compte des plans ; les trois autres sont rendus, comptés comme plans, sans la mention.
 13. **Recette navigateur** (étape 5) : Jour et Nuit, mobile et bureau, iPhone et MacBook Air ; détails repliables ouverts et fermés ; aucune carte répétée pour un même quart.
 
@@ -330,7 +330,7 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
 
 > **État après 7739892748.** Toutes les questions sont tranchées. Q1 : **un audit**. Q2 : (e), sous le nom « Audits du quart » (D1). Q3 et Q4 : lot moteur séparé, contenu fixé par le gérant (D2). Q5 : **une fois, seulement sur un lien par identifiant**. Q6 : **avant** (D3, étape 3 avant étape 4). Q7 : signal **récent** exigé pour « lien établi », **sans masquage**. Exigence 3 : §A.7.
 >
-> **Reste à fixer, sans nouvelle règle.** Ce que « récent » veut dire pour Q7. Proposition : un signal dont `derniere_detection_le` date de moins de 30 jours, soit la fenêtre que le moteur emploie déjà pour son cumul, sans créer de seuil (c'est aussi la borne du test 4). La question ne se pose qu'avec l'incrément qui suivra le lot moteur : sous le rapprochement visuel, « lien établi » n'apparaît jamais.
+> **« Récent » pour Q7 : fixé par Guardian (7740847084), sans nouveau seuil.** Il n'y a **pas** de fenêtre de 30 jours : B3 a retiré ce délai autonome de Cockpit, et la fenêtre de 30 jours de `nexus-risques-donnees.js` reste un paramètre de cumul, jamais un critère de fraîcheur. Un signal est **récent** au sens du **moteur Risques** : sa lecture n'est pas « Sans mesure récente ». Concrètement, l'écran lit `s.lecture` (rendu par `qualifierSignalPourLecture`, la fonction de lecture unique de `nexus-risques-moteur.js`) et exige `s.lecture.nonActualise === false` ; le délai est le délai canonique du domaine (`delaiSansMesureJours`, aujourd'hui `DELAIS_SANS_MESURE_JOURS.caisse`), jamais recalculé ni recopié par l'écran. Un signal sans lecture (`s.lecture` absente) n'est pas récent : pas de « lien établi », l'audit reste rendu et compté. La question ne se pose qu'avec l'incrément qui suivra le lot moteur : sous le rapprochement visuel, « lien établi » n'apparaît jamais.
 
 | # | Question | Options | Décision |
 |---|---|---|---|
@@ -340,4 +340,4 @@ Les compteurs utilisent le constat de Guardian : 2 signaux caisse A, 2 audits vi
 | Q4 | Avec d1 : quels audits exposer ? | tous les non conformes de la fenêtre ; les non traités seulement | **tous**, avec leur état de traitement (D2, 7738290087) |
 | Q5 | Compte d'un audit rattaché | une fois au titre du signal (R4) ; deux fois | **une fois**, **seulement** sur un lien par identifiant (7739892748) |
 | Q6 | Ordre par rapport à la migration sans borne (request-41) | avant ; avec ; après | **avant** (D3, 7738290087) |
-| Q7 | Fraîcheur du signal comme condition de rattachement | exiger `derniere_detection_le` récente ; ne pas l'exiger | **l'exiger** pour « lien établi », **sans masquage** dans aucun cas (7739892748) |
+| Q7 | Fraîcheur du signal comme condition de rattachement | exiger un signal récent ; ne pas l'exiger | **l'exiger** pour « lien établi », **sans masquage** dans aucun cas (7739892748) ; « récent » = lecture du moteur Risques autre que « Sans mesure récente » (`s.lecture.nonActualise === false`, délai canonique par domaine), aucun nouveau seuil (7740847084) |
