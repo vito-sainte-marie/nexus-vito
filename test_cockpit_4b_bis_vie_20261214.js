@@ -16,7 +16,7 @@ function epreuves(dir) {
   ok(f(4, 2, 3).n === 9 && f(4, 2, 3).texte === 'Vos priorités opérationnelles : 9 (4 urgences, 2 interventions, 3 actions à organiser)', 'le total est 9 = 4 urgences + 2 interventions + 3 actions à organiser (Développer et Suivre exclus, pas 15)');
   ok(f(1, 1, 1).texte === 'Vos priorités opérationnelles : 3 (1 urgence, 1 intervention, 1 action à organiser)', 'le singulier est respecté');
   ok(f(0, 2, 0).texte === 'Vos priorités opérationnelles : 2 (2 interventions)' && f(0, 0, 0).texte === 'Vos priorités opérationnelles' && f(0, 0, 0).n === 0, 'un groupe à zéro n\'est pas écrit ; tout à zéro : pas de nombre');
-  ok(/const pt0 = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{pt\.texte\}<\/h2>/.test(CK), 'le titre de la synthèse porte le total, une seule fois');
+  ok(/const pt0 = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{(?:pt\.texte|titreCompteurs\(pt\))\}<\/h2>/.test(CK), 'le titre de la synthèse porte le total, une seule fois');
   ok(!/Elles regroupent|synthese-types|sortesDePriorites|synthese-total/.test(CK), 'plus de paragraphe « Elles regroupent… », plus de second total');
   ok(/Première action recommandée : <b>/.test(CK) && /Pourquoi cette action en premier \?/.test(CK), 'première action et justification dépliable conservées');
   // 2. carte sans doublon

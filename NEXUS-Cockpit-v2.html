@@ -535,6 +535,11 @@
   html.nexus-bureau-pre-rail body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:68px;}
   html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
   html.nexus-bureau-pre-cache body.nexus-desktop > .phone{margin-left:16px;}
+  /* Lot R3a : compteurs de la synthèse cliquables (zone d'appui de 44 px, soulignés), cibles de défilement à marge haute et basse (barre du bas), pas de contour de focus sur la cible elle-même. */
+  .compteur-lien{display:inline; padding:0; margin:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; touch-action:manipulation;}
+  .compteur-lien:focus-visible{outline:2px solid var(--cyan); outline-offset:2px; border-radius:4px;}
+  #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:72px;}
+  #urgencesSection:focus, .groupe-panneau:focus{outline:none;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -619,16 +624,6 @@
       <div class="synthese-meta"><span class="nsk ck-sq-meta" data-k="para">&nbsp;</span></div>
     </div>
     <div id="cockpitLongue" aria-live="polite"></div>
-    <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
-    <script>
-      /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (2 colonnes, 3 dès 700 px, 4 au plus dès 1100 px).
-         Titre 16 px + 10 px + marge haute 12 px = 38 px, cartes de 168 px (2 colonnes) ou 136 px, écart 8 px : mêmes valeurs que la feuille de style. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
-      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
-        if (n > 0) { var r = document.getElementById('urgencesReserve');
-          var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
-          r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
-    </script>
-    <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
         <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
@@ -649,6 +644,16 @@
         });
       })();
     </script>
+    <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
+    <script>
+      /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (2 colonnes, 3 dès 700 px, 4 au plus dès 1100 px).
+         Titre 16 px + 10 px + marge haute 12 px = 38 px, cartes de 168 px (2 colonnes) ou 136 px, écart 8 px : mêmes valeurs que la feuille de style. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
+      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
+        if (n > 0) { var r = document.getElementById('urgencesReserve');
+          var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
+          r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
+    </script>
+    <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
       <div id="listeAgir"></div>
@@ -1518,6 +1523,8 @@
       return true;
     }
     document.addEventListener('click', (e) => {
+      const compteur = e.target.closest && e.target.closest('.compteur-lien');
+      if (compteur) { allerA(compteur.dataset.cible); return; }
       const lienMenu = e.target.closest && e.target.closest('.menu-btn');
       if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }
       const tuile = e.target.closest && e.target.closest('.groupe-tuile');
@@ -1558,12 +1565,12 @@
     function premiereAction(r) {
       const net = t => String(t || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
       const u = r.urgences.plans[0] || null;
-      if (u) return { texte: net(u.p.decision), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, la plus grave vient d'abord, puis le montant le plus élevé." };
-      if (r.urgences.signaux[0]) return { texte: net(ligneSignal(r.urgences.signaux[0]).entete), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, les signaux sont classés par détection la plus récente, puis par impact mesuré." };
+      if (u) return { texte: net(u.p.decision), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre est celui du tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant. Aucune fraîcheur n'intervient dans le tri des plans." };
+      if (r.urgences.signaux[0]) return { texte: net(ligneSignal(r.urgences.signaux[0]).entete), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre des signaux est celui du tri réel : palier, rang dans le tableau des règles, détection la plus récente, impact en euros décroissant, puis identifiant." };
       const RAISON = {
-        agir: "Aucune urgence qualifiée : c'est la première intervention à engager dans Agir, la plus grave d'abord.",
-        organiser: "Ni urgence ni intervention à engager : c'est la première action à organiser, la plus proche de son échéance d'abord.",
-        developper: "Ni urgence ni intervention ni action à organiser : c'est la baisse de chiffre d'affaires la plus forte à durée égale.",
+        agir: "Aucune urgence qualifiée : c'est la première intervention à engager dans Agir, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
+        organiser: "Ni urgence ni intervention à engager : c'est la première action à organiser, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
+        developper: "Ni urgence ni intervention ni action à organiser : c'est la baisse de chiffre d'affaires dont l'impact en euros est le plus élevé, selon le tri réel : palier, rang dans le tableau des règles, impact décroissant, puis identifiant.",
       };
       for (const g of ['agir', 'organiser', 'developper']) {
         const h = r.groupes[g];
@@ -1580,14 +1587,36 @@
       if (nbUrgent) part.push(`${nbUrgent} urgence${nbUrgent > 1 ? 's' : ''}`);
       if (agir) part.push(`${agir} intervention${agir > 1 ? 's' : ''}`);
       if (organiser) part.push(`${organiser} action${organiser > 1 ? 's' : ''} à organiser`);
-      return { n, texte: n ? `Vos priorités opérationnelles : ${n} (${part.join(', ')})` : 'Vos priorités opérationnelles' };
+      // Lot R3a : les mêmes parties, nommées, pour que chaque compteur de la synthèse mène à sa section (aucun calcul de plus : mêmes nombres, mêmes mots).
+      const cibles = [];
+      if (nbUrgent) cibles.push({ cible: 'urgences', texte: part[0] });
+      if (agir) cibles.push({ cible: 'agir', texte: part[cibles.length] });
+      if (organiser) cibles.push({ cible: 'organiser', texte: part[cibles.length] });
+      return { n, texte: n ? `Vos priorités opérationnelles : ${n} (${part.join(', ')})` : 'Vos priorités opérationnelles', cibles };
+    }
+    // Lot R3a : « Vos priorités opérationnelles : 13 (5 urgences, 4 interventions, 4 actions à organiser) » ; chaque compteur est un bouton qui mène à sa section.
+    function titreCompteurs(pt) {
+      if (!pt.n || !pt.cibles.length) return pt.texte;
+      const liens = pt.cibles.map(c => `<button type="button" class="compteur-lien" data-cible="${c.cible}">${c.texte}</button>`).join(', ');
+      return `Vos priorités opérationnelles : ${pt.n} (${liens})`;
+    }
+    // Défilement vers la cible : doux, sauf si l'utilisateur demande moins de mouvement ; la marge haute est portée par scroll-margin-top (feuille de style), la barre du bas par scroll-margin-bottom.
+    function allerA(cible) {
+      const el = cible === 'urgences' ? document.getElementById('urgencesSection') : document.getElementById('groupe-' + cible);
+      if (!el) return;
+      if (cible !== 'urgences') ouvrirGroupe(cible, true);
+      if (el.hidden) return;
+      const reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      el.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' });
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     }
     function renderBriefMini() {
       const el = document.getElementById('briefMini');
       if (!el) return;
       const r = repartition();
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
-      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? `Vos priorités opérationnelles : en cours, ${pt0.n} pour l'instant (stock en lecture)` : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
+      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, cibles: [], texte: pt0.n ? `Vos priorités opérationnelles : en cours, ${pt0.n} pour l'instant (stock en lecture)` : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
       let phrase = '', pourquoi = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
@@ -1613,7 +1642,7 @@
       }
       el.innerHTML = `
         <div class="brief-date">${dateTexte}</div>
-        <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
+        <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${titreCompteurs(pt)}</h2></div>
         <div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>
         ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
       `;
