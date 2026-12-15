@@ -24,7 +24,7 @@
   function caisse(n, o, t0) {
     o = o || {};
     return Array.from({ length: n }, (_, i) => ({
-      site: SITE, audit_id: 'audit-banc-' + (i + 1), date: ymd(t0 - (i + 1) * JOUR), quart: ['matin', 'apres-midi', 'soir'][i % 3],
+      site: SITE, audit_id: 'audit-banc-' + (i + 1), date: ymd(t0 - (i + 1) * JOUR), quart: ['quart1', 'quart2'][i % 2], // format réel : convention 2 quarts par jour (quart1, quart2), cf. nexus-conseiller-donnees.js
       statut: i < (o.critiques != null ? o.critiques : n) ? 'critique' : 'anomalie', ecart_total: o.montants ? [1234567.891, 0.5, 98765.4321, 12.05][i % 4] : [48.5, 12.2, 130.75, 9.9][i % 4],
       montant_dominant: o.montants ? [null, 120, 48.5, 1234.5, null][i % 5] : null, cote_dominant: ['piste', 'boutique'][i % 2], employee_nom: i % 3 === 0 ? 'Employé Test ' + String.fromCharCode(65 + (i % 26)) : null,
     }));
