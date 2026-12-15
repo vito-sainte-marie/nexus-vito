@@ -1119,6 +1119,10 @@
       if (!differerStock) { STOCK_EN_COURS = false; const plansLus = assembler(await pStock); HEURE_LECTURE = new Date(); return plansLus; }
       // Premier chargement : le stock (lecture lente du Stock Engine) ne retient plus ni les groupes, ni la synthèse, ni les urgences. Il se complète ensuite, même classement, une seule fois.
       STOCK_EN_COURS = true;
+      // Les plans sans stock sont posés ICI, avant d'accrocher la suite : si le stock est déjà lu (lecture plus rapide que les ventes), la suite les remplace
+      // au tour suivant et plus rien ne la recouvre. L'ouverture n'affecte plus le résultat (elle écrasait l'urgence de rupture par un compte final sans stock).
+      const plansSansStock = assembler([]);
+      PLANS_ACTION = plansSansStock;
       CHARGEMENT_STOCK = pStock.then(cStock => {
         if (gen !== STOCK_GEN) return; // une relecture plus récente (geste, rappel) a pris le relais : on n'écrase rien
         STOCK_EN_COURS = false;
@@ -1128,7 +1132,7 @@
         const racine = document.getElementById('cockpitGroupes');
         if (racine && window.NexusSkeleton && SOURCES_NON_LUES.size) window.NexusSkeleton.setState(racine, 'partial');
       });
-      return assembler([]);
+      return plansSansStock;
     }
     let PLANS_ACTION = [];
     let JOUR_STATION = null; // jour de la station (fuseau du site), lu avec les plans ; sert à la fraîcheur des signaux
@@ -2513,7 +2517,7 @@
       const pPoste = lirePosteDuJour(employee).catch(e => { console.error('Poste du jour :', e); return ''; });
       const pSite = nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL).maybeSingle();
       const pServices = chargerServicesObsoletes(employee).then(() => null, e => e);
-      PLANS_ACTION = await pPlans;
+      await pPlans;   // PLANS_ACTION est déjà posé par construirePlansAction (ou complété par le stock) : ne pas le réécrire ici
       renderPlansAction();
       STATION_CONFIG.manager_prenom = employee.nom;
       // Ce badge décrit l'ACTIVITÉ EN COURS, pas le statut administratif : il
