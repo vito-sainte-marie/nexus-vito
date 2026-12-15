@@ -17,15 +17,16 @@ body.nexus-desktop .contenu{padding:0}
 .date-jour{margin:16px 2px 0;font-size:12.5px;color:var(--t-mid)}
 /* Synthèse : trois indicateurs, hauteur contenue (72 px) */
 .zone-synthese{display:grid;gap:12px;margin-top:8px}
-body.nexus-desktop .zone-synthese{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:stretch}
+body.nexus-desktop .zone-synthese{grid-template-columns:1fr}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-body.nexus-desktop .kpis{grid-template-columns:1fr;gap:8px}
-.kpi{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;min-height:72px;padding:10px 12px;background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;color:inherit;text-decoration:none;position:relative}
-.kpi img{width:28px;height:28px;grid-row:1/3}
-.kpi .nb{font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
-.kpi .lib{font-size:12px;color:var(--t-mid);line-height:1.25}
-body.nexus-desktop .kpi{grid-template-columns:auto auto 1fr;min-height:64px}
-body.nexus-desktop .kpi img{grid-row:auto}
+.kpi{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ico nb" "lib lib";align-items:center;row-gap:2px;min-height:72px;padding:10px 8px;background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;color:inherit;text-decoration:none;position:relative}
+.kpi img{grid-area:ico;width:24px;height:24px}
+.kpi .nb{grid-area:nb;justify-self:end;font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .lib{grid-area:lib;font-size:12px;color:var(--t-mid);line-height:1.25;white-space:nowrap}
+/* largeur réelle de la carte à 360 px : (360 - 24 - 16) / 3 = 107 px, soit 91 px utiles ; « Interventions » (13 caractères, environ 82 px à 12 px) tient. En dessous de 360 px la rangée passe en trois lignes (voir le dossier). */
+@media (max-width:359px){.kpis{grid-template-columns:1fr}.kpi{grid-template-columns:auto 1fr auto;grid-template-areas:"ico lib nb";min-height:48px;padding:6px 12px}.kpi .lib{white-space:normal}}
+body.nexus-desktop .kpis{gap:12px}
+body.nexus-desktop .kpi{grid-template-columns:auto 1fr auto;grid-template-areas:"ico lib nb";min-height:64px;padding:10px 16px;column-gap:12px}
 body.nexus-desktop .kpi .lib{font-size:13px}
 .kpi.urgent{border-color:var(--nbe-critique)}
 .kpi[data-etat="inconnu"] .nb{color:var(--t-mid)}
@@ -117,3 +118,24 @@ body.nexus-desktop .planche{grid-template-columns:repeat(2,minmax(0,1fr))}
 .rangee{display:grid;gap:8px}
 html[data-theme="jour"] .am-banniere .photo-nuit{display:none}
 html:not([data-theme="jour"]) .am-banniere .photo-jour{display:none}
+
+/* Correction 2 : le badge de poste prend la surface du bandeau (jeton --t-panel, texte --t-text), lisible sur la photo */
+.header.cockpit-bandeau .role-badge{background:var(--t-panel);color:var(--t-text);border-color:var(--t-line)}
+/* Correction 4 : la couleur de secteur de Tempo (.act + .a-*) l emporte sur la bordure neutre de .urg ; le survol garde la couleur du secteur */
+.urg.act{border:1.5px solid rgba(var(--c-rgb),.85);padding:13.5px}
+@media (hover:hover) and (pointer:fine){.urg.act:hover{border-color:rgb(var(--c-rgb))}}
+/* Correction 5 : au bureau, indicateurs en ligne au-dessus, action prioritaire sur deux colonnes (pas de vide) */
+body.nexus-desktop .prioritaire{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:28px;align-items:start}
+body.nexus-desktop .prioritaire>.etiq,body.nexus-desktop .prioritaire>.decision,body.nexus-desktop .prioritaire>.repere{grid-column:1}
+body.nexus-desktop .prioritaire>.meta,body.nexus-desktop .prioritaire>.pied-carte{grid-column:2}
+body.nexus-desktop .prioritaire>.etiq{grid-row:1}
+body.nexus-desktop .prioritaire>.decision{grid-row:2}
+body.nexus-desktop .prioritaire>.repere{grid-row:3}
+body.nexus-desktop .prioritaire>.meta{grid-row:2}
+body.nexus-desktop .prioritaire>.pied-carte{grid-row:3}
+body.nexus-desktop .prioritaire>details.pourquoi{grid-column:1/-1;grid-row:4}
+/* Correction 6 : emplacement neutre quand un pictogramme du registre n existe pas */
+.icone-manquante{display:inline-block;width:16px;height:16px;border:1px dashed var(--t-mid);border-radius:4px;flex:none;box-sizing:border-box}
+/* Correction 1 : le contenu reste accessible au-dessus de la barre (la feuille réelle ajoute déjà le padding bas du body) */
+body.nexus-barre-mobile .cockpit-cadre{padding-bottom:16px}
+#nexus-barre-mobile{--panel:var(--t-panel);--hairline:var(--t-line);--text-mid:var(--t-mid);--cyan:var(--t-cyan);--red:var(--nbe-critique)}

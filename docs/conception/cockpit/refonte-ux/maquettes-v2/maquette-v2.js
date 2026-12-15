@@ -14,7 +14,9 @@
   if (cadre) h.setAttribute('data-cadre', cadre);
   var RACINE = '../../../../../';
   function echapper(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+  var SANS_ICONE = ['mod-objectifs-station']; /* absent de assets/icones/v2 : emplacement neutre (demande d icône dans le dossier) */
   function icone(item) {
+    if (item.module && SANS_ICONE.indexOf(item.module) !== -1) return '<span class="icone-manquante" aria-hidden="true"></span>';
     if (item.module) return '<img src="' + RACINE + 'assets/icones/v2/' + item.module + '/' + item.module + '-24.svg" width="16" height="16" alt="" aria-hidden="true">';
     return '<span class="nexus-sidebar-emoji" style="font-size:15px;">' + (item.emoji || '•') + '</span>';
   }
@@ -33,8 +35,15 @@
       + '<div class="nexus-sidebar-scroll"><a class="nexus-sidebar-link" href="#" style="margin-bottom:8px;"><img src="' + RACINE + 'assets/icones/v2/mod-accueil/mod-accueil-24.svg" width="16" height="16" alt="" aria-hidden="true"><span class="nexus-sidebar-titre">Pulse</span></a>' + g + '</div>'
       + '<div class="nexus-sidebar-foot"><button type="button" class="nexus-sidebar-toggle">📱 Repasser en vue mobile</button></div>';
   }
+  /* marges de la barre mobile : même règle que nexusBarreMarges (conteneur plus étroit que la fenêtre) */
+  function aligner() {
+    var c = document.querySelector('.cockpit-cadre'); if (!c || document.body.classList.contains('nexus-desktop')) return;
+    var r = c.getBoundingClientRect(), w = document.documentElement.clientWidth, g = Math.max(0, Math.round(r.left)), d = Math.max(0, Math.round(w - r.right));
+    if (g + d < 2) { g = 0; d = 0; }
+    h.style.setProperty('--nx-barre-gauche', g + 'px'); h.style.setProperty('--nx-barre-droite', d + 'px');
+  }
   document.addEventListener('DOMContentLoaded', function () {
-    barre();
+    barre(); aligner(); window.addEventListener('resize', aligner);
     if (etat === 'deplie') {
       document.querySelectorAll('details[data-deplie]').forEach(function (d) { d.open = true; });
       document.querySelectorAll('[data-axe-ouvert]').forEach(function (b) { b.setAttribute('aria-expanded', 'true'); });

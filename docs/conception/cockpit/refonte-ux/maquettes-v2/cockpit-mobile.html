@@ -12,13 +12,14 @@
 <script src="../../../../../nexus-theme.js"></script>
 <link rel="stylesheet" href="tempo-reel.css">
 <link rel="stylesheet" href="cockpit-entete-reel.css">
+<link rel="stylesheet" href="barre-mobile-reelle.css">
 <link rel="stylesheet" href="maquette-v2.css">
 <script src="../../../../../nexus-banniere-station.js"></script>
 <script src="../../../../../nexus-badge-etat.js"></script>
 <script src="../../../../../nexus-navigation.js"></script>
 <script src="maquette-v2.js"></script>
 </head>
-<body>
+<body class="nexus-barre-mobile">
 <main class="cockpit-cadre phone">
 <p class="bandeau-test">DONNÉES DE TEST : maquette statique, aucune donnée réelle (montants, noms et articles fictifs)</p>
 <div class="contenu">
@@ -42,7 +43,7 @@
 </header>
 <p class="date-jour">Mardi 15 décembre</p>
 <div class="zone-synthese">
-  <div><div class="kpis" role="list"><a class="kpi urgent" href="#urgences" role="listitem"><img src="../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@1x.webp" srcset="../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@1x.webp 1x, ../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@2x.webp 2x, ../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@3x.webp 3x" width="28" height="28" alt="" aria-hidden="true" decoding="async"><span class="nb">5</span><span class="lib">Urgences</span></a><a class="kpi " href="#axes" role="listitem"><img src="../../../../../assets/icones/v2/mod-missions/mod-missions@1x.webp" srcset="../../../../../assets/icones/v2/mod-missions/mod-missions@1x.webp 1x, ../../../../../assets/icones/v2/mod-missions/mod-missions@2x.webp 2x, ../../../../../assets/icones/v2/mod-missions/mod-missions@3x.webp 3x" width="28" height="28" alt="" aria-hidden="true" decoding="async"><span class="nb">6</span><span class="lib">Interventions</span></a><a class="kpi " href="#axes" role="listitem"><img src="../../../../../assets/icones/v2/mod-planning/mod-planning@1x.webp" srcset="../../../../../assets/icones/v2/mod-planning/mod-planning@1x.webp 1x, ../../../../../assets/icones/v2/mod-planning/mod-planning@2x.webp 2x, ../../../../../assets/icones/v2/mod-planning/mod-planning@3x.webp 3x" width="28" height="28" alt="" aria-hidden="true" decoding="async"><span class="nb">8</span><span class="lib">À organiser</span></a></div><div class="fraicheur"><span>Données lues aujourd’hui à 08:12.</span><span class="pill ambre">Ventes au 10/12 : import en retard de 3 jours</span></div></div>
+  <div><div class="kpis" role="list"><a class="kpi urgent" href="#urgences" role="listitem"><img src="../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@1x.webp" srcset="../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@1x.webp 1x, ../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@2x.webp 2x, ../../../../../assets/icones/v2/mod-cockpit/mod-cockpit@3x.webp 3x" width="24" height="24" alt="" aria-hidden="true" decoding="async"><span class="nb">5</span><span class="lib">Urgences</span></a><a class="kpi " href="#axes" role="listitem"><img src="../../../../../assets/icones/v2/mod-missions/mod-missions@1x.webp" srcset="../../../../../assets/icones/v2/mod-missions/mod-missions@1x.webp 1x, ../../../../../assets/icones/v2/mod-missions/mod-missions@2x.webp 2x, ../../../../../assets/icones/v2/mod-missions/mod-missions@3x.webp 3x" width="24" height="24" alt="" aria-hidden="true" decoding="async"><span class="nb">6</span><span class="lib">Interventions</span></a><a class="kpi " href="#axes" role="listitem"><img src="../../../../../assets/icones/v2/mod-planning/mod-planning@1x.webp" srcset="../../../../../assets/icones/v2/mod-planning/mod-planning@1x.webp 1x, ../../../../../assets/icones/v2/mod-planning/mod-planning@2x.webp 2x, ../../../../../assets/icones/v2/mod-planning/mod-planning@3x.webp 3x" width="24" height="24" alt="" aria-hidden="true" decoding="async"><span class="nb">8</span><span class="lib">À organiser</span></a></div><div class="fraicheur"><span>Données lues aujourd’hui à 08:12.</span><span class="pill ambre">Ventes au 10/12 : import en retard de 3 jours</span></div></div>
   <article class="carte prioritaire" aria-labelledby="prio-t">
   <div class="etiq" id="prio-t">Action prioritaire</div>
   <p class="decision">Recompter la caisse du poste Exemple 2 après l’écart constaté sur le quart de clôture.</p>
@@ -72,6 +73,7 @@
 <p class="legende">Légende : Maquette Cockpit v2 : mobile. Compteurs, ordre, montants et textes fictifs. Photo et logo : ressources réelles du dépôt. Aucun aperçu navigateur n’a servi à produire ce fichier. Paramètres : ?theme=jour|nuit, ?etat=replie|deplie.</p>
 </div>
 </main>
+<nav id="nexus-barre-mobile" aria-label="Navigation principale"><a href="#"><span class="nx-bm-emoji" aria-hidden="true"><img src="../../../../../assets/icones/v2/mod-accueil/mod-accueil-24.svg" width="22" height="22" alt=""></span><span>Pulse</span></a><a href="#" aria-current="page"><span class="nx-bm-emoji" aria-hidden="true"><img src="../../../../../assets/icones/v2/mod-cockpit/mod-cockpit-24.svg" width="22" height="22" alt=""></span><span>Cockpit</span></a><a href="#"><span class="nx-bm-emoji" aria-hidden="true"><img src="../../../../../assets/icones/v2/mod-tempo/mod-tempo-24.svg" width="22" height="22" alt=""></span><span>Tempo</span></a><a href="#"><span class="nx-bm-emoji" aria-hidden="true"><img src="../../../../../assets/icones/v2/mod-planning/mod-planning-24.svg" width="22" height="22" alt=""></span><span>Équipe</span></a><button type="button" aria-haspopup="dialog"><span class="nx-bm-emoji" aria-hidden="true"><svg viewBox="0 0 22 22" width="22" height="22" focusable="false"><path d="M4 6h14M4 11h14M4 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>Menu</span></button></nav>
 <script>
 document.querySelectorAll('[data-badge]').forEach(function(e){try{e.outerHTML=NexusBadgeEtat.gravite(e.getAttribute('data-badge'),{libelle:e.getAttribute('data-lib')});}catch(x){e.textContent=e.getAttribute('data-lib');}});
 </script>
