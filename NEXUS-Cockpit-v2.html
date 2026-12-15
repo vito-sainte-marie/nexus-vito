@@ -662,13 +662,13 @@
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script src="nexus-risques-moteur.js?v=20261214r8"></script>
-<script src="nexus-conseiller.js?v=20261214a5"></script>
+<script src="nexus-conseiller.js?v=20261215m3"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-conseiller-classement.js?v=20261214-4a"></script>
 <script src="nexus-conseiller-cycle.js?v=20261214e2"></script>
 <script src="nexus-badge-etat.js"></script>
-<script src="nexus-dates-courtes-donnees.js?v=20261214d1"></script>
-<script src="nexus-conseiller-donnees.js?v=20261214s4"></script>
+<script src="nexus-dates-courtes-donnees.js?v=20261215m1"></script>
+<script src="nexus-conseiller-donnees.js?v=20261215m3"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script src="nexus-risques-donnees.js?v=20261214g1"></script>
 </head>
@@ -1027,6 +1027,9 @@
       // nexus-conseiller.js (26/07/2026, demande de Frédéric — Conseiller
       // cross-moteurs) — seule source du calcul, partagée avec App-v1.
       candidats = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau: FUSEAU_TENDANCE });
+      // Incrément 3 du lot moteur : la date de lecture des ventes et de la liste d'exclusion est recopiée par le chargeur dans les entrées `sources`
+      // (le moteur ne la lit pas). Les autres pages ne l'appellent pas : leurs entrées gardent une date nulle.
+      if (typeof NexusConseillerDonnees.recopierDatesLectureProduits === 'function') NexusConseillerDonnees.recopierDatesLectureProduits(candidats, rowsBrut);
       // Succès à féliciter / Vue d'ensemble des produits en baisse — stats
       // propres au Cockpit, sans lien avec le classement des candidats.
       // Extrait le 11/08/2026 (Article 11) dans

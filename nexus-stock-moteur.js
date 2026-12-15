@@ -30,7 +30,9 @@
     const promise=(async()=>{
       const {data,error}=await nexusClient.rpc(RPC,{p_site:site});
       if(error) throw new Error(`NEXUS Stock Engine — lecture centrale indisponible (${error.message||error.code||'RPC'})`);
+      const lu=new Date().toISOString(); // lot moteur, incrément 1 : fin réelle de la lecture, gardée avec la réponse mémorisée
       const rows=(Array.isArray(data)?data:[]).map(normaliserEtat);
+      Object.defineProperty(rows,'date_lecture',{value:lu,enumerable:false});
       cache.set(site,{data:rows,at:Date.now(),promise:null});
       return rows;
     })();
@@ -42,7 +44,10 @@
     assertClient();
     if(!site) throw new Error('NEXUS Stock Engine: site requis');
     const rows=await chargerBrut(site);
-    return filtrerLocal(rows,options);
+    const out=filtrerLocal(rows,options);
+    // Date de la lecture réelle (non énumérable : invisible à JSON, Object.keys et aux copies) ; une réponse servie depuis le cache garde la date de SA lecture.
+    if(out!==rows&&rows&&typeof rows.date_lecture==='string') Object.defineProperty(out,'date_lecture',{value:rows.date_lecture,enumerable:false});
+    return out;
   }
 
   async function chargerProduit(site,produitId){

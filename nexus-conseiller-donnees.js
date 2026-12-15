@@ -75,6 +75,16 @@
     }
   }
 
+  // Incrément 1 du lot moteur (fiche #613, arbitrage A2 de Guardian, request-44) : chaque chargeur des moteurs du plan Cockpit note la date de LECTURE de chaque source,
+  // prise à la fin réelle de la lecture (horodatage ISO, une seule valeur par source et par chargement ; null si la lecture a échoué). Elle est posée sur le résultat en
+  // propriété NON ÉNUMÉRABLE `dates_lecture` ({ <source>: ISO | null }) : JSON.stringify, Object.keys, la décomposition `...` et assert.deepStrictEqual ne la voient pas,
+  // donc ni le classement, ni les montants, ni les libellés, ni le rendu de Brief, Pulse et Tempo ne changent. Les incréments 2 à 5 la recopient dans les entrées `sources`.
+  function horodaterLecture() { return new Date().toISOString(); }
+  function poserDatesLecture(cible, dates) {
+    Object.defineProperty(cible, 'dates_lecture', { value: Object.freeze(Object.assign({}, dates)), enumerable: false, configurable: true, writable: false });
+    return cible;
+  }
+
   // Lecture PARTAGÉE de `products` (décision du gérant du 13/12/2026, lot 4 : performance de l'accueil).
   // Trois lecteurs de l'accueil lisaient la table ENTIÈRE, chacun avec ses colonnes (23 requêtes en Production, mesure Guardian) :
   // les lignes pour les candidats Produits (avec `quantite`), la marge de l'accueil (sans `quantite`) et le constat Tempo (sans `marge`
@@ -83,12 +93,13 @@
   // Un lecteur n'y passe que s'il le demande (`opts.partage`) : Brief, Cockpit et les autres pages gardent leur lecture directe.
   const COLONNES_PRODUITS_PARTAGEES = 'categorie, article, ca, marge, quantite, periode_debut, periode_fin';
   const produitsPartages = {};
+  const produitsPartagesLus = {}; // incrément 1 du lot moteur : fin réelle de la lecture partagée, par station (la lecture est mémorisée : sa date aussi)
   function chargerProduitsPartage(client, siteId) {
     if (!produitsPartages[siteId]) {
       produitsPartages[siteId] = fetchAllRowsParallele(() => client.from('products')
         .select(COLONNES_PRODUITS_PARTAGEES)
         .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true }))
-        .then(function (r) { if (r.error) delete produitsPartages[siteId]; return r; }, function (e) { delete produitsPartages[siteId]; throw e; });
+        .then(function (r) { if (r.error) { delete produitsPartages[siteId]; delete produitsPartagesLus[siteId]; } else produitsPartagesLus[siteId] = horodaterLecture(); return r; }, function (e) { delete produitsPartages[siteId]; delete produitsPartagesLus[siteId]; throw e; });
     }
     return produitsPartages[siteId];
   }
@@ -99,10 +110,14 @@
   const COLS_MARGE = ['categorie', 'article', 'ca', 'marge', 'periode_debut', 'periode_fin'];
   const COLS_TEMPO = ['categorie', 'article', 'ca', 'periode_debut', 'periode_fin'];
 
-  async function chargerProduitsAppel(client, siteId) {
+  async function lireProduitsAppel(client, siteId) {
     const { data, error } = await client.from('produits_appel').select('article').eq('site', siteId);
-    if (error) { console.error('Chargement produits d’appel:', error); return new Set(); }
-    return new Set((data || []).map(r => r.article));
+    const fin = error ? null : horodaterLecture();
+    if (error) { console.error('Chargement produits d’appel:', error); return { articles: new Set(), date_lecture: null }; }
+    return { articles: new Set((data || []).map(r => r.article)), date_lecture: fin };
+  }
+  async function chargerProduitsAppel(client, siteId) {
+    return (await lireProduitsAppel(client, siteId)).articles;
   }
 
   // Lignes `products` brutes de la période, MOINS les produits d'appel
@@ -118,21 +133,24 @@
   // une erreur de lecture est écrite dans la console et le chargeur rend une liste vide, comme avant. Avec l'option, il LÈVE l'erreur : l'appelant peut alors nommer la source non lue.
   function erreurLecture(source, error) { const e = new Error('Lecture impossible : ' + source + (error && error.message ? ' (' + error.message + ')' : '')); e.source = source; e.cause = error; return e; }
   async function chargerProduitsLignes(client, siteId, opts) {
-    const [{ data, error }, produitsAppel] = await Promise.all([
-      (opts && opts.partage) ? chargerProduitsPartage(client, siteId).then(function (r) { return projeter(r, COLONNES_PRODUITS_PARTAGEES.split(', ')); }) : fetchAllRowsParallele(() => client.from('products')
+    let finProducts = null;
+    const [{ data, error }, appel] = await Promise.all([
+      (opts && opts.partage) ? chargerProduitsPartage(client, siteId).then(function (r) { finProducts = (r && !r.error && produitsPartagesLus[siteId]) || null; return projeter(r, COLONNES_PRODUITS_PARTAGEES.split(', ')); }) : fetchAllRowsParallele(() => client.from('products')
         .select('categorie, article, ca, marge, quantite, periode_debut, periode_fin')
-        .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })),
-      chargerProduitsAppel(client, siteId),
+        .eq('site', siteId).order('periode_debut', { ascending: false }).order('article', { ascending: true })).then(function (r) { if (r && !r.error) finProducts = horodaterLecture(); return r; }),
+      lireProduitsAppel(client, siteId),
     ]);
-    if (error || !data) { console.error('Chargement products:', error); if (opts && opts.signalerErreur) throw erreurLecture('products', error); return { toutes: [], sansAppel: [] }; }
-    return { toutes: data, sansAppel: data.filter(r => !produitsAppel.has(r.article)) };
+    const produitsAppel = appel.articles;
+    const dates = { products: (error || !data) ? null : finProducts, produits_appel: appel.date_lecture };
+    if (error || !data) { console.error('Chargement products:', error); if (opts && opts.signalerErreur) throw erreurLecture('products', error); return poserDatesLecture({ toutes: [], sansAppel: poserDatesLecture([], dates) }, dates); }
+    return poserDatesLecture({ toutes: data, sansAppel: poserDatesLecture(data.filter(r => !produitsAppel.has(r.article)), dates) }, dates);
   }
   async function chargerProduitsBrut(client, siteId, opts) {
     // Lot 2b : `partage` (lecture complète mémorisée, mêmes colonnes et même tri que la lecture directe) est transmis tel quel ; sans lui, rien ne change pour Brief et les autres.
     const o = {};
     if (opts && opts.signalerErreur) o.signalerErreur = true;
     if (opts && opts.partage) o.partage = true;
-    return (await chargerProduitsLignes(client, siteId, Object.keys(o).length ? o : undefined)).sansAppel;
+    return (await chargerProduitsLignes(client, siteId, Object.keys(o).length ? o : undefined)).sansAppel; // porte `dates_lecture` (non énumérable)
   }
 
   // Journal des décisions — retourne { journal, validees } plutôt que de
@@ -156,8 +174,9 @@
   // consomme que normalises.
   async function chargerCandidatsCaisse(client, siteId, opts) {
     const { data, error } = await fetchAllRows(() => client.from('v_caisse_ecart_a_traiter').select('*').eq('site', siteId));
-    if (error) { console.error('Chargement v_caisse_ecart_a_traiter:', error); if (opts && opts.signalerErreur) throw erreurLecture('v_caisse_ecart_a_traiter', error); return { raw: [], normalises: [] }; }
-    return { raw: data || [], normalises: (data || []).map(global.NexusConseiller.normaliserCaissePersonne) };
+    const dates = { v_caisse_ecart_a_traiter: error ? null : horodaterLecture() };
+    if (error) { console.error('Chargement v_caisse_ecart_a_traiter:', error); if (opts && opts.signalerErreur) throw erreurLecture('v_caisse_ecart_a_traiter', error); return poserDatesLecture({ raw: [], normalises: [] }, dates); }
+    return poserDatesLecture({ raw: data || [], normalises: (data || []).map(global.NexusConseiller.normaliserCaissePersonne) }, dates);
   }
 
   // Brief perf-8 : les relevés de stock viennent de stock_releves_derniers (les
@@ -212,7 +231,21 @@
   // Rupture réelle de stock (lot 2c) : lue dans le Stock Engine (`NexusStock.chargerEtat`, RPC `nexus_stock_lire_etat` protégée par `nexus_site_autorise(p_site)`), dont la réponse est
   // mémorisée 15 s et partagée avec le module de stock de la page : AUCUNE requête de plus. Références actives seulement (défaut du moteur). Rend 0, 1 ou 2 cartes agrégées :
   // comptage de 7 jours ou moins (urgence) et comptages plus anciens (« à recompter »). Le moteur absent ou en panne LÈVE : la source est nommée « Stock réel non lu », jamais un faux zéro.
+  // Incrément 1 du lot moteur : l'enveloppe pose la date de lecture du Stock Engine (rapportée par la lecture dans `porteur`) ; le corps de la lecture est inchangé.
   async function chargerCandidatsRuptureReelle(client, siteId, opts) {
+    const porteur = { date_lecture: null };
+    const cartes = await lireRuptureReelle(client, siteId, opts, porteur);
+    // Incrément 2 : la date de lecture est recopiée dans les entrées `sources` du Stock Engine (la seule valeur que le normaliseur ne peut pas connaître).
+    // Jour de la station inconnu (fuseau indéterminé) : le classement existant range tout en « ancien » et n'est pas touché, mais l'entrée `sources` ne rend
+    // aucun verdict inventé : sa fraîcheur dit 'inconnue', jamais 'ancienne' (décision 1 du gérant, arbitrage Guardian 7740847084). Sans référentiel, elle reste null (règle 2).
+    cartes.forEach(c => (c.sources || []).forEach(s => {
+      if (s.source !== 'nexus_stock_lire_etat') return;
+      s.date_lecture = porteur.date_lecture;
+      if (!porteur.jour_connu && s.fraicheur !== null) s.fraicheur = 'inconnue';
+    }));
+    return poserDatesLecture(cartes, { nexus_stock_lire_etat: porteur.date_lecture });
+  }
+  async function lireRuptureReelle(client, siteId, opts, porteur) {
     const attenteMs = opts && opts.attenteMs != null ? opts.attenteMs : 6000; // le moteur est injecté après la connexion
     const debut = Date.now();
     while (!(global.NexusStock && typeof global.NexusStock.chargerEtat === 'function' && global.NexusConseillerStock && typeof global.NexusConseillerStock.candidatDepuisEtat === 'function')) {
@@ -221,9 +254,12 @@
     }
     let etats;
     try { etats = await global.NexusStock.chargerEtat(siteId); } catch (e) { console.error('Chargement du Stock Engine:', e); throw erreurLecture('stock_reel', e); }
+    // La lecture réelle est celle du Stock Engine (réponse mémorisée 15 s) : sa date vient du moteur, jamais de l'heure de ce chargeur. Moteur sans date : null.
+    porteur.date_lecture = (etats && typeof etats.date_lecture === 'string') ? etats.date_lecture : null;
     const ruptures = (etats || []).map(global.NexusConseillerStock.candidatDepuisEtat).filter(c => c && c.ruleId === 'R-STOCK-REEL-RUPTURE');
     if (!ruptures.length) return [];
     const jour = await global.nexusAujourdhuiStation(siteId); // null si le fuseau est indéterminé : alors aucun comptage n'est jugé récent
+    porteur.jour_connu = !!jour; // incrément 2 : l'enveloppe en déduit la fraîcheur des entrées `sources` (inconnue si le jour manque)
     const C = global.NexusClassement;
     const recentes = ruptures.filter(c => C.ruptureRecente(c.stock_date, jour));
     const anciennes = ruptures.filter(c => !C.ruptureRecente(c.stock_date, jour));
@@ -242,13 +278,14 @@
       return (veille ? q.or('fait.eq.false,fait_le.gte.' + veille) : q.eq('fait', false))
         .order('date_echeance', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true });
     });
-    if (error) { console.error('Chargement rappels:', error); if (opts && opts.signalerErreur) throw erreurLecture('rappels', error); return []; }
+    const dates = { rappels: error ? null : horodaterLecture() };
+    if (error) { console.error('Chargement rappels:', error); if (opts && opts.signalerErreur) throw erreurLecture('rappels', error); return poserDatesLecture([], dates); }
     const jour = await global.nexusAujourdhuiStation(siteId);
     if (!jour) console.error('Rappels : jour de la station indéterminé (sites.timezone) — aucun retard calculé');
     const lignes = data || [];
     const candidats = lignes.filter(r => !(r.fait === true)).map(r => global.NexusConseiller.normaliserRappel(r, jour));
     if (opts && opts.avecTraitesDuJour) candidats.traites = lignes.filter(r => r.fait === true);
-    return candidats;
+    return poserDatesLecture(candidats, dates);
   }
 
   // MISE À JOUR 11/08/2026 (3e page du refactoring, NEXUS-App-v1.html) : 5
@@ -372,11 +409,29 @@
     return Math.max(0, 2 - quartsValides.size);
   }
 
+  // Incrément 3 du lot moteur (arbitrage Guardian 7743970198, option A) : le moteur des cartes Produits pose `date_lecture: null` dans ses entrées `sources` et
+  // ne lit jamais la date ; c'est ici, côté chargeur, que les dates de lecture portées par `rowsBrut` (incrément 1, propriété non énumérable) sont recopiées
+  // dans les entrées : `products` pour les ventes, `produits_appel` pour la liste d'exclusion (passée à 'non_lue' si sa lecture a échoué). Sans dates portées
+  // (lecture en échec, tableau vide de repli), rien n'est touché : la date reste null, aucune fraîcheur n'est inventée. Seul le Cockpit l'appelle.
+  function recopierDatesLectureProduits(plans, rowsBrut) {
+    const lus = rowsBrut && rowsBrut.dates_lecture;
+    if (!lus || !Array.isArray(plans)) return plans;
+    plans.forEach(c => (c && Array.isArray(c.sources) ? c.sources : []).forEach(s => {
+      if (s.source === 'products') s.date_lecture = typeof lus.products === 'string' ? lus.products : null;
+      else if (s.source === 'produits_appel') {
+        s.date_lecture = typeof lus.produits_appel === 'string' ? lus.produits_appel : null;
+        if (lus.produits_appel === null) s.disponibilite = 'non_lue';
+      }
+    }));
+    return plans;
+  }
+
   global.NexusConseillerDonnees = {
     fetchAllRows,
     chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes, chargerProduitsPartage, projeter, COLS_MARGE, COLS_TEMPO,
     chargerJournalDecisions,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRuptureReelle, chargerCandidatsRappels,
+    recopierDatesLectureProduits,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,
     chargerMessagesAdvisor, chargerControlesVerifyRestants, lireQuartsDuJour,
   };
