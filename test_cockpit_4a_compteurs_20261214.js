@@ -7,6 +7,8 @@ const lire = (f, d) => fs.readFileSync(path.join(d || __dirname, f), 'utf8');
 const sansComm = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 function epreuves(dir) {
+  // La valeur 21 vit dans nexus-periodes.js seul (lot R3c) : le module de périodes est chargé avant le cycle, comme dans la page.
+  const hadWin = 'window' in globalThis; if (!hadWin) globalThis.window = globalThis; require(path.join(dir, 'nexus-periodes.js')); if (!hadWin) delete globalThis.window;
   const Cy = require(path.join(dir, 'nexus-conseiller-cycle.js'));
   const AUJ = '2026-12-14';
   const periodes = [{ debut: '2026-09-01', fin: '2026-09-30', duree: 30 }, { debut: '2026-11-01', fin: '2026-11-30', duree: 30 }, { debut: '2026-12-01', fin: '2026-12-10', duree: 10 }];
@@ -64,8 +66,7 @@ const MUT = [
   ['seuil de réexamen à -29 %', ['const SEUIL_REEXAMEN = -0.30;', 'const SEUIL_REEXAMEN = -0.29;']],
   ['seuil de réexamen strict', ['evolution <= limite', 'evolution < limite']],
   ['une évolution nulle devient observation', ['evolution >= 0 ?', 'evolution > 0 ?']],
-  ['ancienneté à 20 jours', ['const ANCIENNETE_MESURE_JOURS = 21;', 'const ANCIENNETE_MESURE_JOURS = 20;']],
-  ['ancienneté inclusive', ['age > ANCIENNETE_MESURE_JOURS', 'age >= ANCIENNETE_MESURE_JOURS']],
+  ['ancienneté inclusive', ['age > ancienneteMax()', 'age >= ancienneteMax()']],
   ['l\'attente est comptée à réexaminer', ["out.push({ decision: d, etat: 'attente'", "out.push({ decision: d, etat: 'reexaminer'"]],
   ['candidatsEnAttente prend les mesurées', ["m.etat === 'attente').map", "m.etat !== 'attente').map"]],
   ['référence nulle acceptée', ['!(Number(d.ca_reference) > 0)', 'false']],
@@ -73,10 +74,18 @@ const MUT = [
   ['la période est la même que celle de référence', ["String(x.debut) > String(d.periode_reference_fin) &&", '']],
 ];
 let tue = 0;
+// Lot R3c, B9 : la constante de 21 jours est écrite UNE fois (nexus-periodes.js) et lue par le cycle. Deux mutants en plus : la valeur du module de périodes diverge, et le cycle recopie une valeur.
+const FICHIER_MUT = { 'ancienneté du module de périodes à 20 jours': 'nexus-periodes.js', 'le cycle recopie la valeur 21': 'nexus-conseiller-cycle.js' };
+MUT.push(['ancienneté du module de périodes à 20 jours', ['const FRAICHEUR_MAX_JOURS = 21;', 'const FRAICHEUR_MAX_JOURS = 20;']]);
+MUT.push(['le cycle recopie la valeur 21', ['const ancienneteMax = () => {', 'const ancienneteMax = () => { return 20; };\n  const ancienneteMaxLue = () => {']]);
+ok(!/\b21\b/.test(sansComm(lire('nexus-conseiller-cycle.js'))), 'B9 : la valeur 21 n\'est écrite nulle part dans le cycle (code hors commentaires) ; elle vit dans nexus-periodes.js seul');
+ok(/const FRAICHEUR_MAX_JOURS = 21;/.test(lire('nexus-periodes.js')), 'B9 : la source unique de la valeur est nexus-periodes.js');
 for (const [nom, [a, b]] of MUT) {
-  const src = lire('nexus-conseiller-cycle.js');
+  const fichier = FICHIER_MUT[nom] || 'nexus-conseiller-cycle.js';
+  const src = lire(fichier);
   if (!src.includes(a)) throw new Error('motif absent : ' + nom);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mut4a-')); fs.writeFileSync(path.join(tmp, 'nexus-conseiller-cycle.js'), src.replace(a, b));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mut4a-'));
+  for (const f of ['nexus-conseiller-cycle.js', 'nexus-periodes.js']) fs.writeFileSync(path.join(tmp, f), f === fichier ? src.replace(a, b) : lire(f));
   let rouge = false; const log = console.log; console.log = () => {}; try { epreuves(tmp); } catch (e) { rouge = true; } console.log = log;
   fs.rmSync(tmp, { recursive: true, force: true });
   ok(rouge, 'mutant « ' + nom + ' » : détecté'); tue++;

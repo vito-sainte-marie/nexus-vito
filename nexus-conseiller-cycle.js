@@ -42,10 +42,11 @@
   // Quatre états : « À réexaminer » (évolution mesurée <= SEUIL_REEXAMEN, le SEUIL_BAISSE du moteur, -30 %), « Favorable » (positive ou nulle), « En observation » (entre les deux),
   // « En attente de mesure » (la décision a une référence mais aucune période comparable n'existe encore, ou l'article n'y figure pas). Une décision sans CA de référence ni période n'est pas
   // mesurable : elle n'est dans aucun état (jamais un état inventé). Le compteur de Suivre est le nombre de décisions « À réexaminer ».
-  // Ancienneté (proposition 4a) : une mesure est « ancienne » quand la période qui la porte a fini il y a plus de ANCIENNETE_MESURE_JOURS jours (21, la fraîcheur que le moteur de tendances
+  // Ancienneté (proposition 4a) : une mesure est « ancienne » quand la période qui la porte a fini il y a plus de ANCIENNETE_MESURE_JOURS jours (la fraîcheur que le moteur de tendances
   // exige d'une paire de périodes : NexusPeriodes.FRAICHEUR_MAX_JOURS). Elle est alors dite telle, jamais présentée comme la situation actuelle. Le jour de la station inconnu : pas de jugement.
   const SEUIL_REEXAMEN = -0.30;
-  const ANCIENNETE_MESURE_JOURS = 21;
+  // Recette 15/12 (arbitrage 7734807966, constante mutualisée) : la valeur 21 est écrite à UN SEUL endroit, nexus-periodes.js (FRAICHEUR_MAX_JOURS), lue ici à l'appel et jamais recopiée. Module absent : aucune valeur, donc aucun jugement d'ancienneté.
+  const ancienneteMax = () => { const K = global.NexusPeriodes; return K && typeof K.FRAICHEUR_MAX_JOURS === 'number' ? K.FRAICHEUR_MAX_JOURS : null; };
   const ECART_DUREE_MAX = 0.2; // même tolérance que l'ancien bouclage : durée de la période de résultat à 20 % près de la période de référence
   const LIBELLE_MESURE = { reexaminer: 'À réexaminer', favorable: 'Favorable', observation: 'En observation', attente: 'En attente de mesure' };
   const jours = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
@@ -63,7 +64,7 @@
       if (!p || caApres == null || !(Number(d.ca_reference) > 0)) { out.push({ decision: d, etat: 'attente', periodeResultat: null, caApres: null, evolution: null, ancienne: false }); return; }
       const evolution = (caApres - d.ca_reference) / d.ca_reference;
       const age = aujourdhui ? (jours(aujourdhui) - jours(p.fin)) : null;
-      out.push({ decision: d, etat: evolution <= limite ? 'reexaminer' : evolution >= 0 ? 'favorable' : 'observation', periodeResultat: p, caApres, evolution, ancienne: age !== null && age > ANCIENNETE_MESURE_JOURS });
+      out.push({ decision: d, etat: evolution <= limite ? 'reexaminer' : evolution >= 0 ? 'favorable' : 'observation', periodeResultat: p, caApres, evolution, ancienne: age !== null && ancienneteMax() !== null && age > ancienneteMax() });
     });
     return out;
   }
@@ -72,6 +73,6 @@
   const candidatsEnAttente = (mesures) => new Set((mesures || []).filter(m => m.etat === 'attente').map(m => m.decision.candidate_id));
   const ddmm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
   const phraseMesure = (m) => m && m.periodeResultat ? `Mesurée sur la période du ${ddmm(m.periodeResultat.debut)} au ${ddmm(m.periodeResultat.fin)}${m.ancienne ? ' (mesure ancienne : à vérifier sur la période actuelle)' : ''}.` : 'Pas encore de période comparable.';
-  global.NexusCycle = { estAReexaminer, mesurerDecisions, candidatsEnAttente, phraseMesure, LIBELLE_MESURE, SEUIL_REEXAMEN, ANCIENNETE_MESURE_JOURS, LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
+  global.NexusCycle = { estAReexaminer, mesurerDecisions, candidatsEnAttente, phraseMesure, LIBELLE_MESURE, SEUIL_REEXAMEN, get ANCIENNETE_MESURE_JOURS() { return ancienneteMax(); }, LIBELLE, RANG, etatSignal, etatRappel, etatCaisse, etatDecision, jourDeStation, traitesDuJour };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCycle;
 })(typeof window !== 'undefined' ? window : globalThis);
