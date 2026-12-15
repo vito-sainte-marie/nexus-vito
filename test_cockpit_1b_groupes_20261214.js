@@ -262,7 +262,7 @@ function verifier(CK) {
     // cartes à 375 px : le badge sur sa propre ligne, le texte pleine largeur, le bureau inchangé
     v('cartes d\'action : badge au-dessus du texte, sur sa propre ligne', /\.plan-head\{display:grid; grid-template-columns:minmax\(0,1fr\) auto; grid-template-areas:"badge badge" "texte chevron";/.test(CK) && /\.plan-head > :first-child\{grid-area:badge; justify-self:start;\}/.test(CK));
     v('cartes d\'action : le texte prend toute la largeur (aucune largeur maximale ni colonne étroite)', /\.plan-head > \.plan-action-teaser\{grid-area:texte;\}/.test(CK) && !/\.plan-head > \.plan-action-teaser\{[^}]*(max-width|width:\d)/.test(CK));
-    v('cartes d\'action : chevron à droite du texte ; sur le bureau, la ligne unique d\'avant', /\.plan-head > \.plan-chevron\{grid-area:chevron;/.test(CK) && /body\.nexus-desktop \.plan-head\{display:flex; align-items:center; gap:12px;\}/.test(CK));
+    v('cartes d\'action : chevron à droite du texte ; sur le bureau aussi la pastille est au-dessus du titre (recette du 15/12 : plus de ligne unique avec colonne de pastille)', /\.plan-head > \.plan-chevron\{grid-area:chevron;/.test(CK) && /body\.nexus-desktop \.plan-head\{display:grid; align-items:start;\}/.test(CK));
     v('toutes les cartes des quatre groupes passent par .plan-head (pire produit, baisse, conseiller, stock compris)', (CK.match(/class="plan-head"/g) || []).length === 4 && /class="plan-head"/.test(lire('nexus-cockpit-stock-v3.js')));
     v('bouton « Voir les autres » : libellé propre à chaque liste', /plus\.dataset\.libelle \|\| `Voir les \$\{plus\.dataset\.n\} autres`/.test(CK) && /e\.target\.closest && e\.target\.closest\('\.urg-carte'\)/.test(CK));
     v('4b : aucune couleur ni durée en dur dans les ajouts, rouge réservé à la qualification écrite (jamais le fond ou la bordure de la carte), aucune animation', (() => { const css = (CK.match(/\/\* Lot 4b \(référentiel v1\.2\) : plus de grand conteneur rouge[\s\S]*?\.urg-detail-titre\{[^}]*\}/) || [''])[0]; return css.length > 500 && !/#[0-9a-fA-F]{3,6}\b|rgba?\(\s*\d/.test(css) && !/\d+m?s\b/.test(css.replace(/\d+px/g, '')) && !/\.urg-carte\{[^}]*(--t-red|--red)/.test(css) && /\.urg-qualif-texte\[data-niveau="risque_avere"\]\{[^}]*--t-red/.test(css) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(css); })());
@@ -305,7 +305,7 @@ const MUT = [
   ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : \'\'}', '')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
-  ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}', '')],
+  ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:grid; align-items:start;}', '')],
   ['le bouton « Voir les autres » oublie son libellé', rep("(plus.dataset.libelle || `Voir les ${plus.dataset.n} autres`)", '`Voir les ${plus.dataset.n} autres`')],
   ['Agir n\'est plus le groupe par défaut', rep("GROUPES.find(g => comptes[g] > 0) || 'agir'", "[...GROUPES].reverse().find(g => comptes[g] > 0) || 'agir'")],
   ['le formulaire de rappel s\'ouvre tout seul', rep('<div class="rappel-form" id="rappelForm" hidden>', '<div class="rappel-form" id="rappelForm">')],

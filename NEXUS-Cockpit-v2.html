@@ -472,7 +472,7 @@
   @container urgences (min-width:560px){
     .urg-carte{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto auto; align-content:start; column-gap:6px; row-gap:4px;}
     .urg-tete{grid-column:1; grid-row:1;} .urg-qualif{grid-column:2; grid-row:1;}
-    .urg-intitule, .urg-chiffres, .urg-action{grid-column:1 / -1;}
+    .urg-intitule, .urg-chiffres, .urg-ctx, .urg-action, .urg-voir{grid-column:1 / -1;}
     .urg-chiffres{flex-direction:row; align-items:baseline; justify-content:space-between; gap:8px;}
     .urg-montant{flex:none;}
   }
@@ -540,7 +540,8 @@
   .plan-head > .plan-chevron{grid-area:chevron; align-self:start;}
   /* Lot 4b-quater : en vue bureau la carte garde sa ligne unique seulement si le contenu mesure 700 px ou plus ; en dessous (contenu d'environ 560 px) le badge reprend sa ligne, comme sur mobile. */
   .groupe-panneau{container-type:inline-size;}
-  @container (min-width:700px){ body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;} }
+  /* Recette 15/12 : au bureau aussi, la pastille est AU-DESSUS du titre (comme en mobile) : plus de colonne à part centrée. */
+  @container (min-width:700px){ body.nexus-desktop .plan-head{display:grid; align-items:start;} }
   .lien-assignations{display:block; margin:6px 0 10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan); text-decoration:none;}
   /* Recette de 1a à 375 px (Guardian 7705750262) : le libellé et la période se touchaient (« PÉRIODEDU »). Un écart entre les deux ; sous 480 px, la période passe sous le libellé. */
   #nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}
@@ -624,7 +625,7 @@
   .groupe-tuile .groupe-compte{font-family:var(--sans); font-size:28px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums;}
   .groupe-tuile .groupe-aide{font-size:12px; line-height:1.3;}
   /* Carte d'urgence (V3) : domaine et qualification, chiffre principal, contexte court, action attendue, « Voir le détail » ; le texte long est dans le détail. */
-  .urg-voir{font:600 12px var(--sans); color:var(--t-cyan);}
+  .urg-voir{display:block; font:600 12px var(--sans); color:var(--t-cyan);}
   .urg-ctx{display:block; overflow-wrap:anywhere; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
   .urgences-titre .urgences-nb{font-weight:400; color:var(--t-mid);}
   .titre-section{margin:20px 0 8px; font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--t-text);}
@@ -633,7 +634,7 @@
   .plan-ligne{display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:4px 12px;}
   .plan-titre{display:block; flex:1 1 150px; min-width:0; font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere;}
   .plan-montant{flex:0 1 auto; max-width:100%; text-align:right; font-size:18px; font-weight:600; line-height:1.2; color:var(--t-text);}
-  .plan-ctx{display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--t-mid); overflow-wrap:anywhere;}
+  .plan-ctx{display:block; margin-top:2px; font-weight:400; font-size:12px; line-height:1.4; color:var(--t-mid); overflow-wrap:anywhere;}
   .info-tech{margin-top:10px; border-top:1px solid var(--t-line);} .info-tech summary{min-height:44px; display:flex; align-items:center; font:600 12.5px var(--sans); color:var(--t-mid); cursor:pointer;}
   .info-tech dl{margin:0 0 8px; font-size:12px; line-height:1.5; color:var(--t-mid);} .info-tech dt{font-weight:600; color:var(--t-text);} .info-tech dd{margin:0 0 6px; overflow-wrap:anywhere;} .dep-liste{margin:0; padding-left:16px;}
   .plan-head .plan-meta{margin-top:4px; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--t-mid);}
@@ -645,9 +646,9 @@
   #briefMini .brief-date{font-family:var(--sans); font-size:12.5px; letter-spacing:0; text-transform:none; color:var(--t-mid);}
   .synthese-meta{white-space:normal; overflow:visible; text-overflow:clip;}
   /* Bouton Précédent : traitement V3 du bouton Menu (sans, 13 px, 44 px de haut), plus de monospace en capitales sur une ligne à lui. */
-  #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:18px; right:calc(18px + 104px); margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
+  #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:70px; right:18px; margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
   /* Sous 400 px, le bouton Précédent se réduit à son chevron (zone de 44 px, libellé conservé pour les lecteurs d'écran) : il ne recouvre plus « NEXUS · Piloter ». */
-  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0; right:calc(18px + 75px);} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
+  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0;} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
   /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Les nœuds sont DÉPLACÉS dans le DOM (script ordreCorps, après .ck-corps) : l'ordre de tabulation suit l'ordre visuel (WCAG 2.4.3) ; aucun CSS order. */
   .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
   .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}

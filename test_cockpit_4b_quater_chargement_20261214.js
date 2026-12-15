@@ -38,7 +38,7 @@ function statique(dir) {
   ok(/STOCK_EN_COURS \? \{ n: pt0\.n, texte: pt0\.n \? 'Vos priorités opérationnelles : en cours, comptes provisoires \(stock en lecture\)'/.test(CK), 'synthèse : les comptes sont marqués « en cours, comptes provisoires » tant que le stock se lit');
   ok(/\.urg-attente\{[^}]*height:100%;[^}]*border:1px dashed var\(--t-line\)/.test(CK), 'une case d\'attente a la hauteur d\'une carte (la grille garde ses lignes) : aucune urgence tardive ne décale');
   // badge
-  ok(/\.groupe-panneau\{container-type:inline-size;\}/.test(CK) && /@container \(min-width:700px\)\{ body\.nexus-desktop \.plan-head\{display:flex; align-items:center; gap:12px;\} \}/.test(CK) && !/\n  body\.nexus-desktop \.plan-head\{display:flex/.test(CK), 'carte d\'action : la ligne unique n\'est gardée en bureau que si le contenu mesure 700 px ou plus ; en dessous le badge a sa propre ligne');
+  ok(/\.groupe-panneau\{container-type:inline-size;\}/.test(CK) && /@container \(min-width:700px\)\{ body\.nexus-desktop \.plan-head\{display:grid; align-items:start;\} \}/.test(CK) && !/\n  body\.nexus-desktop \.plan-head\{display:/.test(CK), 'carte d\'action : la disposition bureau n\'est posée que si le contenu mesure 700 px ou plus (requête de conteneur, jamais l\'écran) ; en dessous le badge a sa propre ligne');
   ok(/\.urg-reserve\[hidden\]/.test(CK) && !/#[0-9a-fA-F]{3,8}\b/.test((CK.match(/\.urg-reserve\[hidden\][\s\S]*?#cockpitLongue \.nsk-longload button\{[^}]*\}/) || [''])[0]), 'aucun #hex dans les ajouts de 4b-quater, commentaires compris');
 }
 statique(__dirname);
@@ -120,7 +120,7 @@ const classe = (g, p) => { const c = g.NexusClassement.classerPlan(p, AUJ); retu
     ['urgence tardive qui décale (plus de case d\'attente)', 'let attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;', 'let attente = 0;'],
     ['total présenté comme final pendant la lecture', "STOCK_EN_COURS ? { n: pt0.n,", "false ? { n: pt0.n,"],
     ['repère partiel écrit pendant la lecture', "if (!STOCK_EN_COURS) { try { localStorage.setItem", "if (true) { try { localStorage.setItem"],
-    ['badge non empilé en bureau étroit', '@container (min-width:700px){ body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;} }', 'body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}'],
+    ['badge non empilé en bureau étroit', '@container (min-width:700px){ body.nexus-desktop .plan-head{display:grid; align-items:start;} }', 'body.nexus-desktop .plan-head{display:grid; align-items:start;}'],
     ['la photo n\'est plus posée tout de suite', '      poserPhotoEntete();\n', ''],
     ['un #hex se glisse', '.urgences-suite{color:var(--t-mid);}', '.urgences-suite{color:#ff0000;}'],
   ];
