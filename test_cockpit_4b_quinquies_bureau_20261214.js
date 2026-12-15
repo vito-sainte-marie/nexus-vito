@@ -122,7 +122,7 @@ async function epreuves(dir) {
   const caseM = /\.urg-attente\{min-height:(\d+)px;\}/.exec(CK), caseL = /@media \(min-width:700px\)\{ \.urg-attente\{min-height:(\d+)px;\} \}/.exec(CK);
   ok(grille && caseM && caseM[1] === grille[1], 'une case d\'attente a la hauteur exacte d\'une carte en 2 colonnes (' + (grille && grille[1]) + ' px)');
   ok(grilleMoy && caseL && caseL[1] === grilleMoy[1], 'une case d\'attente a la hauteur exacte d\'une carte dès 700 px (' + (grilleMoy && grilleMoy[1]) + ' px)');
-  const aj = /let attente = [^\n]*\n[\s\S]*?const largeurEcran = [^\n]*\n\s*const colonnes = [^\n]*\n\s*if \(colonnes && nUrg \+ attente > 0\) attente = [^\n]*\n/.exec(CK);
+  const aj = /let attente = [^\n]*\n[\s\S]*?const largeurEcran = [^\n]*\n\s*const colonnes = [^\n]*\n\s*if \(STOCK_EN_COURS && colonnes && nUrg \+ attente > 0\) attente = [^\n]*\n/.exec(CK);
   ok(!!aj, 'les places attendues sont complétées jusqu\'à la rangée entière');
   const plan = (largeur, repere, nUrg) => { const c = vm.createContext({ window: { innerWidth: largeur }, STOCK_EN_COURS: true, repere, nUrg }); vm.runInContext('let ' + aj[0].replace(/^\s*let /, '').replace(/\/\/[^\n]*/g, ''), c); return vm.runInContext('attente', c); };
   if (aj) {
@@ -131,11 +131,7 @@ async function epreuves(dir) {
     ok(plan(1280, 5, 2) === 3 && plan(0, 5, 2) === 3 && plan(390, 0, 0) === 0, 'dès 1100 px la grille suit le nombre d\'urgences (aucun complément) ; largeur inconnue ou rien d\'attendu : rien d\'ajouté');
   }
   ok(/\.urgences-titre\{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;/.test(CK), 'le titre des urgences reste sur une ligne de 16 px, même avec « stock en cours de lecture » à 390 px');
-  const titre = /body:not\(\.nexus-desktop\) \.synthese-titre\{height:34px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;\}/.test(CK), ligne = /\.synthese-titre\{[^}]*line-height:(\d+)px;/.exec(CK);
-  ok(titre && ligne && Number(ligne[1]) * 2 === 34, 'hors vue bureau le titre de la synthèse mesure 2 lignes fixes (2 × ' + (ligne && ligne[1]) + ' = 34 px) : « en cours, N pour l\'instant (stock en lecture) » et le total final occupent la même hauteur');
-  ok(/body\.nexus-desktop \.synthese-titre, body\.nexus-desktop \.synthese-meta\{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\}/.test(CK), 'en vue bureau le titre reste sur une ligne (inchangé)');
-  const tit = /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{pt\.texte\}<\/h2>/.test(CK);
-  ok(tit, 'le texte entier reste disponible dans le titre (title) si la deuxième ligne est coupée');
+  // (titre de la synthèse : hauteur fixe de deux lignes retirée au lot 4b-sexies ; voir test_cockpit_4b_sexies_mobile_20261214.js)
   // garde-fous : rien d'autre ne bouge
   ok(/var T = \{ APPEAR: 300, MIN: 320, LONG: 5000 \};/.test(lire('nexus-skeleton.js', dir)), 'T.LONG (5000 ms) n\'est pas touché');
   ok(!/\.(insert|update|upsert|delete)\(/.test(DJ.slice(DJ.indexOf('async function nexusEmployeDeLaPage'), DJ.indexOf('async function nexusEmployeDeLaPage') + 2500)), 'aucune écriture dans le code ajouté');
@@ -154,8 +150,7 @@ async function epreuves(dir) {
     ['réglages d\'achat lus sans campagne', 'nexus-desktop.js', "if (!(camps || []).length) return;\n", ""],
     ['case d\'attente plus courte que la carte', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:168px;}', '.urg-attente{min-height:100px;}'],
     ['case d\'attente plus courte que la carte dès 700 px', 'NEXUS-Cockpit-v2.html', '@media (min-width:700px){ .urg-attente{min-height:136px;} }', '@media (min-width:700px){ .urg-attente{min-height:120px;} }'],
-    ['places non complétées à la rangée', 'NEXUS-Cockpit-v2.html', 'if (colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;', ''],
-    ['synthèse « en cours » de hauteur différente du final', 'NEXUS-Cockpit-v2.html', 'body:not(.nexus-desktop) .synthese-titre{height:34px;', 'body:not(.nexus-desktop) .synthese-titre{min-height:17px;'],
+    ['places non complétées à la rangée', 'NEXUS-Cockpit-v2.html', 'if (STOCK_EN_COURS && colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;', ''],
     ['titre des urgences sur deux lignes', 'NEXUS-Cockpit-v2.html', '.urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;', '.urgences-titre{height:16px; line-height:16px;'],
     ['un #hex se glisse', 'NEXUS-Cockpit-v2.html', 'html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important;}', 'html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important; color:#ff0000;}'],
   ];
