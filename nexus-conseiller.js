@@ -1011,7 +1011,15 @@
       urgence: c.statut === 'critique' ? 'Maintenant' : 'Aujourd\'hui',
       nature: 'Contrôler',
       auditId: c.audit_id,
+      sources: sourcesCaisse(c),
     };
+  }
+  // Incrément 4 du lot moteur (fiche #613, arbitrage Guardian 7746142873) : une entrée `sources` pour la carte Caisse. `date_donnee` recopie `c.date` TELLE QUE
+  // la vue la donne (jour de la station, aucune conversion de fuseau, jamais reconstruite depuis le texte) ; null si absente. La date de lecture reste nulle ici :
+  // seul le chargeur `chargerCandidatsCaisse` la recopie. Pas de référentiel de fraîcheur pour les écarts de caisse : fraîcheur et référentiel null (règle 2).
+  function sourcesCaisse(c) {
+    return [{ cle: 'ecart_caisse', source: 'v_caisse_ecart_a_traiter', nature: 'determinante', date_donnee: typeof c.date === 'string' ? c.date : null,
+      date_lecture: null, disponibilite: 'lue', fraicheur: null, referentiel: null }];
   }
 
   // Convertit une entrée de NexusStock.calculerRisqueParRayon() (agrégation

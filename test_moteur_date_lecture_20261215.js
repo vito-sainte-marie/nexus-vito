@@ -159,7 +159,7 @@ function neutraliser(t, fonction, litteral) {
   const i = t.indexOf('function ' + fonction + '('); if (i < 0) return t; const fin = t.indexOf('\n  }\n', i); const corps = t.slice(i, fin);
   return t.slice(0, i) + corps.replace(litteral, 'X') + t.slice(fin);
 }
-const fabriques = (t) => neutraliser(neutraliser(t, 'sourcesRuptureReelle', 'date_lecture: null, disponibilite:'), 'sourcesProduit', 'date_lecture: null');
+const fabriques = (t) => neutraliser(neutraliser(neutraliser(t, 'sourcesRuptureReelle', 'date_lecture: null, disponibilite:'), 'sourcesProduit', 'date_lecture: null'), 'sourcesCaisse', 'date_lecture: null');
 function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /dates?_lecture/.test(f === 'nexus-conseiller.js' ? fabriques(texte(f)) : texte(f))).sort(); }
 
 (async () => {
@@ -189,6 +189,8 @@ function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /date
     const mutantsLecture = [
       ['valeur non nulle dans `sourcesProduit`', [["source, nature, date_donnee: jour, date_lecture: null, disponibilite: 'lue',", "source, nature, date_donnee: jour, date_lecture: '2026-12-14T06:00:00.000Z', disponibilite: 'lue',"]]],
       ['lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`', [["    if (!periodeAffichage) return [];\n    // Incrément 3 du lot moteur", "    if (!periodeAffichage) return [];\n    const lus = rowsBrut.dates_lecture;\n    // Incrément 3 du lot moteur"]]],
+      ['valeur non nulle dans `sourcesCaisse`', [["      date_lecture: null, disponibilite: 'lue', fraicheur: null, referentiel: null }];", "      date_lecture: '2026-12-14T06:00:00.000Z', disponibilite: 'lue', fraicheur: null, referentiel: null }];"]]],
+      ['lecture de `dates_lecture` dans `normaliserCaissePersonne`', [["  function normaliserCaissePersonne(c) {\n", "  function normaliserCaissePersonne(c) {\n    const lus = c.dates_lecture;\n"]]],
     ];
     for (const [nom, r] of mutantsLecture) {
       const mute = variante({ 'nexus-conseiller.js': lire('nexus-conseiller.js') }, { 'nexus-conseiller.js': r })['nexus-conseiller.js'];
