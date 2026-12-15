@@ -657,7 +657,7 @@
   /* Bouton Précédent : traitement V3 du bouton Menu (sans, 13 px, 44 px de haut), plus de monospace en capitales sur une ligne à lui. */
   #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:70px; right:18px; margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
   /* Sous 400 px, le bouton Précédent se réduit à son chevron (zone de 44 px, libellé conservé pour les lecteurs d'écran) : il ne recouvre plus « NEXUS · Piloter ». */
-  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0;} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
+  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{top:48px; width:44px; padding:0; justify-content:center; font-size:0;} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
   /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Les nœuds sont DÉPLACÉS dans le DOM (script ordreCorps, après .ck-corps) : l'ordre de tabulation suit l'ordre visuel (WCAG 2.4.3) ; aucun CSS order. */
   .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
   .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
@@ -1576,7 +1576,7 @@
         icone = ICONE_URGENCE_SIGNAL[s.domaine] || 'mod-radar'; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
         contexte = NexusRisques.sujetSignal(s) || domaine; valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure'; occ = Number(s.recurrence_count) || 0;
-        { const rec = Number(s.recurrence_count) || 0; intitule = `Écart constaté${rec > 1 ? ', ' + rec + ' fois' : ''}`; } // récurrence = champ structuré du signal (jamais le texte du motif) // phrase courte du signal ; l'identifiant passe en contexte
+        intitule = 'Écart constaté'; // recette 15/12 : le nombre d'occurrences (champ structuré recurrence_count) n'est dit qu'une fois, dans la ligne « N occurrences » ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1729,7 +1729,8 @@
       const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
       const per = r.groupes.developper.plans.map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);
       if (!per.length) return 'baisses de chiffre d\'affaires';
-      return `ventes du ${jm(per.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0])} au ${jm(per.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop())}`;
+      // Recette 15/12 : le nombre de la tuile compte des RECOMMANDATIONS (une par plan Développer), pas des ventes ; la ligne le dit, puis donne la période des ventes lues.
+      return `recommandations d'après les ventes du ${jm(per.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0])} au ${jm(per.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop())}`;
     }
     function majTuiles(r) {
       GROUPES.forEach(g => {
@@ -1920,7 +1921,9 @@
       const etatImport = IMPORT_CADENCE ? String(IMPORT_CADENCE.etat) : '';
       if (etatImport === 'en_retard' && Number.isFinite(Number(IMPORT_CADENCE.retard_jours))) {
         const n = Number(IMPORT_CADENCE.retard_jours);
-        meta.push(`${dates.ventes ? 'Ventes au ' + fmtJourMois(dates.ventes) : 'Ventes : date inconnue'}, import en retard de ${n} jour${n > 1 ? 's' : ''}.`);
+        // Recette 15/12 (gérant) : la date des ventes n'est dite qu'une fois (ligne « Données : »). Le retard dit À PARTIR DE QUOI il est compté : la référence que la RPC import_cadence_etat calcule (`premiere_echeance_manquee`, migration 20261129160000), jamais recalculée ici ; absente, rien n'est inventé.
+        const ref = String(IMPORT_CADENCE.premiere_echeance_manquee || '');
+        meta.push(`Import en retard de ${n} jour${n > 1 ? 's' : ''}${/^\d{4}-\d{2}-\d{2}/.test(ref) ? ', compté depuis l\'échéance du ' + fmtJourMois(ref.slice(0, 10)) : ''}.`);
       }
       el.innerHTML = `
         ${cartesCompteurs(nbUrgent, r.comptes.agir, r.comptes.organiser)}
