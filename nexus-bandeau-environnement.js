@@ -42,7 +42,9 @@
   }
 
   function poser() {
-    if (!document.body || document.getElementById(ID)) return;
+    // Cockpit R4 (CLS à 0) : le script est chargé en <head>, avant le corps. Attendre DOMContentLoaded posait la marge de <html> APRÈS le premier rendu et décalait toute la page d'un coup
+    // (0,05 de CLS mesuré sur Cockpit à 390 px). Le bandeau se pose donc tout de suite, sur <html> faute de corps, et rejoint le corps dès qu'il existe (aucun changement visible : il est en `fixed`).
+    if (!document.documentElement || document.getElementById(ID)) return;
 
     var bandeau = document.createElement('div');
     bandeau.id = ID;
@@ -60,7 +62,8 @@
       'pointer-events:none', 'user-select:none'
     ].join(';') + ';';
 
-    document.body.appendChild(bandeau);
+    (document.body || document.documentElement).appendChild(bandeau);
+    if (!document.body) document.addEventListener('DOMContentLoaded', function () { if (document.body && bandeau.parentNode !== document.body) document.body.appendChild(bandeau); }, { once: true });
 
     // Le bandeau est en `fixed` : sans compensation il recouvrirait le haut
     // de l'écran. La compensation est posée sur <html>, jamais sur <body> —
@@ -76,9 +79,5 @@
     window.addEventListener('resize', remesurer);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', poser, { once: true });
-  } else {
-    poser();
-  }
+  poser();
 })();

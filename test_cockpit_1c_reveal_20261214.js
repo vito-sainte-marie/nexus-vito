@@ -59,7 +59,7 @@ async function verifier(CK, ST) {
 
   // Ligne cyan et racine.
   v('ligne cyan .ch-ligne posée juste sous l\'en-tête', /id="nexus-header"[\s\S]*?<\/div>\s*<div class="ch-ligne" aria-hidden="true"><\/div>\s*<!--|id="nexus-header"[\s\S]*?<div class="ch-ligne" aria-hidden="true"><\/div>/.test(CK) && (CK.match(/class="ch-ligne"/g) || []).length === 1);
-  v('la racine #cockpitGroupes porte nsk-sec, data-racine, data-state="wait" et aria-busy dès le HTML', /<div class="cockpit-pleine nsk-sec" id="cockpitGroupes" data-racine data-state="wait" aria-busy="true" aria-label="Cockpit">\s*<div class="nsk-body">/.test(CK));
+  v('la racine #cockpitGroupes porte nsk-sec, data-racine, data-state="wait" et aria-busy dès le HTML', /<div class="cockpit-pleine nsk-sec" id="cockpitGroupes" data-racine data-state="wait" data-synthese="attente" aria-busy="true" aria-label="Cockpit">\s*<div class="nsk-body">/.test(CK));
   v('une seule racine data-racine', (CK.match(/data-racine/g) || []).length === 1);
 
   // Squelettes à la forme finale, dès le HTML.
@@ -96,14 +96,14 @@ async function verifier(CK, ST) {
   v('urgences : espace réservé #urgencesReserve avant la région, aria-hidden', /<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"><\/div>\s*<script>[\s\S]*?<\/script>\s*<div class="urgences" id="urgencesSection"/.test(CK));
   v('urgences : la réserve n\'existe qu\'en wait et loading, hauteur lue de --urg-reserve (0 par défaut : pas de trou), trois gabarits (2, 3 puis 4 colonnes)', /\.urg-reserve\{display:none;\}/.test(CK) && /\.nsk-sec\[data-state="wait"\] \.urg-reserve, \.nsk-sec\[data-state="loading"\] \.urg-reserve\{display:block; height:var\(--urg-reserve,0px\);\}/.test(CK) && /@media \(min-width:700px\)\{ \.nsk-sec\[data-state="wait"\] \.urg-reserve, \.nsk-sec\[data-state="loading"\] \.urg-reserve\{height:var\(--urg-reserve-moyen,var\(--urg-reserve,0px\)\);\} \}/.test(CK) && /@media \(min-width:1100px\)\{ \.nsk-sec\[data-state="wait"\] \.urg-reserve, \.nsk-sec\[data-state="loading"\] \.urg-reserve\{height:var\(--urg-reserve-large,var\(--urg-reserve,0px\)\);\} \}/.test(CK));
   const sc = (CK.match(/id="urgencesReserve"[\s\S]*?<script>([\s\S]*?)<\/script>/) || [, ''])[1];
-  const calc = (hint) => { const st = {}; const ctx = { localStorage: { getItem: () => hint }, document: { getElementById: () => ({ style: { setProperty: (k, val) => { st[k] = val; } } }) }, JSON, Math, Number }; try { vm.runInNewContext(sc, ctx); } catch (e) { return { err: true }; } return st; };
-  v('urgences : sans repère ou sans urgence, aucune réserve', Object.keys(calc(null)).length === 0 && Object.keys(calc('{"n":0}')).length === 0 && Object.keys(calc('pas du json')).length === 0);
+  const calc = (hint) => { const st = {}; const ctx = { window: { innerWidth: 390 }, localStorage: { getItem: () => hint }, document: { getElementById: () => ({ style: { setProperty: (k, val) => { st[k] = val; } } }) }, JSON, Math, Number }; try { vm.runInNewContext(sc, ctx); } catch (e) { return { err: true }; } return st; };
+  v('urgences : sans repère, sans urgence, sans hauteur mesurée ou à une autre largeur, aucune réserve (R4 : jamais une estimation)', Object.keys(calc(null)).length === 0 && Object.keys(calc('{"n":0,"h":150,"w":390}')).length === 0 && Object.keys(calc('pas du json')).length === 0 && Object.keys(calc('{"n":4}')).length === 0 && Object.keys(calc('{"n":4,"h":150,"w":800}')).length === 0);
   // 38 px de titre et de marge, cartes de 168 px (2 colonnes) ou 136 px (3 colonnes, puis une rangée de 4 au plus), écart de 8 px
-  const r1 = calc('{"n":1}'), r4 = calc('{"n":4}'), r9 = calc('{"n":9}');
-  v('urgences : 1 urgence = 1 carte (188 px, 174 px, 174 px) ; 4 = 4 rangées en 1 colonne (662 px), 2 en 3 colonnes (318 px), une seule en 4 (174 px)', r1['--urg-reserve'] === '188px' && r1['--urg-reserve-moyen'] === '174px' && r1['--urg-reserve-large'] === '174px' && r4['--urg-reserve'] === '662px' && r4['--urg-reserve-moyen'] === '318px' && r4['--urg-reserve-large'] === '174px');
-  v('urgences : 9 = 9 rangées en 1 colonne, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '1452px' && r9['--urg-reserve-moyen'] === '462px' && r9['--urg-reserve-large'] === '462px');
-  v('urgences : les hauteurs de carte de la réserve (150 estimé, 136 estimé, écart 8, titre 16 + 10 + 12) sont celles de la feuille de style', /\.urg-grille\{[^}]*grid-auto-rows:auto; align-items:stretch; gap:8px;\}/.test(CK) && /px\(1, 150\)/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0; container-type:inline-size; container-name:urgences;\}/.test(CK) && /px = function \(cols, hc\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* hc \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
-  v('urgences : le repère est écrit au rendu (nombre seulement, aucun envoi)', /localStorage\.setItem\('nexus\.cockpit\.urgences', JSON\.stringify\(\{ n: nUrg \}\)\)/.test(CK) && !/localStorage\.setItem\('nexus\.cockpit\.urgences'[^;]*(SITE_ACTUEL|employee)/.test(CK));
+  const r1 = calc('{"n":1,"h":150,"w":390}'), r4 = calc('{"n":4,"h":150,"w":390}'), r9 = calc('{"n":9,"h":150,"w":390}');
+  v('urgences : avec une carte MESURÉE de 150 px à 390 px : 1 urgence = 188 px partout ; 4 = 4 rangées en 1 colonne (662 px), 2 en 3 colonnes (346 px), une seule en 4 (188 px)', r1['--urg-reserve'] === '188px' && r1['--urg-reserve-moyen'] === '188px' && r1['--urg-reserve-large'] === '188px' && r4['--urg-reserve'] === '662px' && r4['--urg-reserve-moyen'] === '346px' && r4['--urg-reserve-large'] === '188px');
+  v('urgences : 9 = 9 rangées en 1 colonne, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '1452px' && r9['--urg-reserve-moyen'] === '504px' && r9['--urg-reserve-large'] === '504px');
+  v('urgences : la réserve est bâtie sur la hauteur de carte MESURÉE (écart 8, titre 16 + 10 + 12, valeurs de la feuille de style), plus sur une estimation', /\.urg-grille\{[^}]*grid-auto-rows:auto; align-items:stretch; gap:8px;\}/.test(CK) && !/px\(1, 150\)/.test(CK) && /px\(1\)/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0; container-type:inline-size; container-name:urgences;\}/.test(CK) && /px = function \(cols\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* ch \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
+  v('urgences : le repère est écrit au rendu (nombre, hauteur de carte mesurée et largeur seulement, aucun envoi)', /localStorage\.setItem\('nexus\.cockpit\.urgences', JSON\.stringify\(\{ n: nUrg, h: hMesuree \|\| hStockee, w: largeurEcran \}\)\)/.test(CK) && !/localStorage\.setItem\('nexus\.cockpit\.urgences'[^;]*(SITE_ACTUEL|employee)/.test(CK));
 
   // Sortie de l'attente et états.
   v('première lecture suivie par NexusSkeleton.charge (page, sans durée minimale, relance par rechargement)', /NexusSkeleton\.charge\(racine, \(\) => CHARGEMENT_COCKPIT, \{ page: true, min: 0, relancer: \(\) => location\.reload\(\) \}\)/.test(CK));
@@ -155,11 +155,11 @@ async function verifier(CK, ST) {
     ['durée en dur dans la page', (c) => c.replace('.ck-sq-date{', '.ck-sq-date{transition:opacity 200ms ease;')],
     ['réserve des urgences retirée', (c) => c.replace('<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>', '')],
     ['réserve qui ignore le nombre d\'urgences', (c) => c.replace('var rows = Math.ceil(n / cols);', 'var rows = 1;')],
-    ['réserve large à 3 colonnes seulement', (c) => c.replace('px(Math.min(n, 4), 136)', 'px(3, 136)')],
-    ['réserve de carte à 180 px', (c) => c.replace('px(1, 150)', 'px(1, 180)')],
+    ['réserve large à 3 colonnes seulement', (c) => c.replace('px(Math.min(n, 4))', 'px(3)')],
+    ['réserve de carte estimée à 180 px au lieu de la hauteur mesurée', (c) => c.replace('rows * ch +', 'rows * 180 +')],
     ['réserve permanente (trou quand la région est vide)', (c) => c.replace('.urg-reserve{display:none;}', '.urg-reserve{display:block; height:var(--urg-reserve,300px);}')],
-    ['réserve sans repère (toujours 3 cartes)', (c) => c.replace('if (n > 0) { var r', 'if (true) { var r')],
-    ['repère jamais écrit', (c) => c.replace("localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg }));", '')],
+    ['réserve sans repère (toujours 3 cartes)', (c) => c.replace('if (n > 0 && ch > 0', 'if (true || ch > 0')],
+    ['repère jamais écrit', (c) => c.replace("localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg, h: hMesuree || hStockee, w: largeurEcran }));", '')],
     ['scripts du composant absents', (c) => c.replace(/<script src="nexus-skeleton\.js[^"]*"><\/script>\n/, '')],
   ];
   for (const [nom, f] of MUT) {

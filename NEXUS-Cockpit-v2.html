@@ -381,6 +381,12 @@
      la synthèse garde sa hauteur de lecture et la liste d'actions a son squelette. */
   #cockpitGroupes.nsk-sec[data-state="wait"], #cockpitGroupes.nsk-sec[data-state="loading"]{min-height:70vh;}
   body:has(#cockpitGroupes[data-state="wait"], #cockpitGroupes[data-state="loading"]) footer{visibility:hidden;}
+  /* R4 (CLS) : tant que la synthèse (compteurs, action prioritaire) n'est pas rendue, ce qui est SOUS elle reste invisible (la place est gardée) : sa hauteur finale dépend du contenu, et les tuiles
+     ne sautent plus quand la carte prend sa place. Aucune estimation de hauteur : rien de visible ne bouge. Hors attente (erreur, prêt), la règle ne s'applique pas. */
+  #cockpitGroupes[data-synthese="attente"][data-state="wait"] .ck-corps, #cockpitGroupes[data-synthese="attente"][data-state="loading"] .ck-corps,
+  #cockpitGroupes[data-synthese="attente"][data-state="wait"] .ck-sq-liste, #cockpitGroupes[data-synthese="attente"][data-state="loading"] .ck-sq-liste{visibility:hidden;}
+  /* R4 : état « refresh » (relecture au retour) discret : le contenu reste lisible, seule la barre fine partagée signale la mise à jour. */
+  #cockpitGroupes[data-state="refresh"] > .nsk-body{opacity:.85;}
   #briefMini{min-height:160px; box-sizing:border-box;}
   body.nexus-desktop #briefMini{min-height:84px;}
   .ck-sq-date{display:block; width:150px; max-width:60%;}
@@ -399,8 +405,8 @@
   .urg-reserve[hidden]{display:none !important;}
   .urg-attente{display:flex; align-items:center; justify-content:center; height:100%; box-sizing:border-box; padding:10px 12px; border:1px dashed var(--t-line); border-radius:12px; background:var(--t-panel); font-family:var(--mono); font-size:10.5px; color:var(--t-mid); text-align:center;}
   /* Lot 4b-quinquies : une case d'attente tient une hauteur MINIMALE égale à l'estimation de la réserve (150 px, 136 px dès 700 px) ; les cartes, elles, ont leur hauteur naturelle (recette V3 : plus de lignes fixes). */
-  .urg-attente{min-height:150px;}
-  @media (min-width:700px){ .urg-attente{min-height:136px;} }
+  /* R4 : plus aucune estimation fixe (150 / 136 px) : une case d'attente prend la hauteur MESURÉE des cartes d'urgence (la plus haute rendue, ou celle du dernier chargement à la même largeur), posée en --urg-attente-h par le script. Sans mesure : aucune réserve. */
+  .urg-attente{min-height:var(--urg-attente-h, 0px);}
   .urgences-suite{color:var(--t-mid);}
   /* Lot 4b-quater : le bandeau « chargement plus long que prévu » a SA place dans le flux, sous la synthèse, sur la largeur du contenu, une ligne, boutons à droite ; jamais dans l'en-tête ni dans la grille. */
   #cockpitLongue{display:block;}
@@ -651,6 +657,8 @@
   .plan-etat{text-transform:none;}
   .plan-phrase{margin:0 0 10px; font-size:13px; line-height:1.5; color:var(--t-text);}
   /* En-tête de date : espace de section entre la date, la ligne de fraîcheur et « Vos priorités opérationnelles ». */
+  /* R4 (CLS) : la ligne de fraîcheur tient DEUX lignes en vue mobile dès le premier rendu (la phrase d'attente du stock puis la phrase finale ne décalent plus rien). */
+  @media (max-width:699px){ #briefMini .synthese-meta{min-height:30px;} }
   #briefMini .synthese-meta{margin:4px 0 0;} #briefMini .synthese-entete{margin-top:18px;}
   /* Ligne d'actualité : casse normale, passe à la ligne (aucune troncature). */
   #briefMini .brief-date{font-family:var(--sans); font-size:12.5px; letter-spacing:0; text-transform:none; color:var(--t-mid);}
@@ -726,7 +734,7 @@
        (remplis ensuite par le JS via .innerHTML) : aucun changement du
        rendu JS n'est nécessaire, juste ce wrapper autour d'eux. -->
   <div class="desktop-grid">
-  <div class="cockpit-pleine nsk-sec" id="cockpitGroupes" data-racine data-state="wait" aria-busy="true" aria-label="Cockpit">
+  <div class="cockpit-pleine nsk-sec" id="cockpitGroupes" data-racine data-state="wait" data-synthese="attente" aria-busy="true" aria-label="Cockpit">
    <div class="nsk-body">
     <!-- Lot 1b (14/12/2026, fiche docs/conception/cockpit/fiche-lot-1.md) : une phrase de synthèse, les urgences qualifiées (hors accordéon, sans animation),
          quatre tuiles, un seul groupe ouvert à la fois. Les conteneurs de chaque composant gardent leur identifiant : seuls leur rangement change. -->
@@ -771,12 +779,13 @@
     </script>
     <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
     <script>
-      /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (2 colonnes, 3 dès 700 px, 4 au plus dès 1100 px).
-         Titre 16 px + 10 px + marge haute 12 px = 38 px, cartes de 168 px (2 colonnes) ou 136 px, écart 8 px : mêmes valeurs que la feuille de style. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
-      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
-        if (n > 0) { var r = document.getElementById('urgencesReserve');
-          var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
-          r.style.setProperty('--urg-reserve', px(1, 150)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
+      /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (1 colonne, 3 dès 700 px, 4 au plus dès 1100 px).
+         Titre 16 px + 10 px + marge haute 12 px = 38 px, écart 8 px : mêmes valeurs que la feuille de style ; la hauteur d'une carte est celle MESURÉE (R4). Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
+      try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n)), ch = h && Number(h.h), w = h && Number(h.w);
+        // R4 : la hauteur d'une carte est celle MESURÉE au dernier chargement (même largeur à 40 px près) ; sans mesure, aucune réserve (jamais d'estimation fixe).
+        if (n > 0 && ch > 0 && Math.abs(w - window.innerWidth) <= 40) { var r = document.getElementById('urgencesReserve');
+          var px = function (cols) { var rows = Math.ceil(n / cols); return (38 + rows * ch + (rows - 1) * 8) + 'px'; };
+          r.style.setProperty('--urg-reserve', px(1)); r.style.setProperty('--urg-reserve-moyen', px(3)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4))); } } catch (e) {}
     </script>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
@@ -843,7 +852,8 @@
       }
       (function () {
         var corps = document.querySelector('.ck-corps'); if (!corps) return;
-        var applique = function () { ordreCorps(corps, document.body.classList.contains('nexus-desktop')); };
+        // R4 (CLS) : la vue bureau est connue AVANT le premier rendu (classe nexus-bureau-pre posée en <head> d'après le choix mémorisé) ; la classe nexus-desktop du corps n'arrive qu'après. Sans ce repère, les nœuds étaient déplacés après le premier rendu.
+        var applique = function () { ordreCorps(corps, document.body.classList.contains('nexus-desktop') || document.documentElement.classList.contains('nexus-bureau-pre')); };
         applique();
         if (window.MutationObserver) new MutationObserver(applique).observe(document.body, { attributes: true, attributeFilter: ['class'] });
         var nommer = function () { var b = document.querySelector('.nexus-retour-btn'); if (b && b.getAttribute('aria-label') !== 'Précédent') b.setAttribute('aria-label', 'Précédent'); return !!b; };
@@ -974,6 +984,7 @@
     // via `completerStock`, avec le même classement. Les relectures (geste, rappel) attendent le stock comme avant.
     // Heure de lecture des données : capturée côté PAGE à la fin réelle des lectures (le plan est assemblé, stock compris). Jamais l'horloge au moment d'un simple affichage ; absente tant que le stock est en lecture.
     let HEURE_LECTURE = null;
+    let PLANS_LUS = false; // R4 : posé à la première lecture des plans ; avant, la synthèse garde son squelette
     let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = Promise.resolve();
     async function construirePlansAction(opts) {
       const differerStock = !!(opts && opts.differerStock);
@@ -1620,7 +1631,6 @@
         // et les places des urgences attendues (repère du dernier chargement) sont tenues par des cases « lecture du stock » : l'arrivée d'une urgence prend sa place, sans rien décaler.
         let repere = 0;
         try { const h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'); repere = (h && Math.floor(Number(h.n))) || 0; } catch (e) {}
-        if (!STOCK_EN_COURS) { try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} } // simple repère de hauteur pour le prochain chargement, aucun envoi
         let attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;
         // Les places attendues sont comptées par RANGÉE entière (2 colonnes sous 700 px, 3 dès 700 px) : une urgence de plus qui arrive remplit une case libre de la dernière rangée au lieu d'en ouvrir une.
         // Dès 1100 px le nombre de colonnes suit le nombre d'urgences (data-n) : pas de complément.
@@ -1631,9 +1641,14 @@
         const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
         const cases = Array.from({ length: attente }, () => '<div class="urg-attente" role="status"><span>Lecture du stock en cours</span></div>').join('');
+        const hStockee = (() => { try { const h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'); return h && Number(h.h) > 0 && Math.abs(Number(h.w) - largeurEcran) <= 40 ? Number(h.h) : 0; } catch (e) { return 0; } })();
         urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre" role="heading" aria-level="2">Urgences <span class="urgences-nb">${nUrg}</span>${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
           + `<div class="urg-grille" data-n="${nUrg + attente}">${items.map(x => x.carte).join('')}${cases}</div>`
           + `<div class="urg-details">${items.map(x => x.detail).join('')}</div>`;
+        // R4 : la hauteur d'une carte d'urgence est LUE sur les cartes rendues (la plus haute), jamais estimée ; mémorisée avec la largeur pour tenir les places au prochain chargement.
+        const hMesuree = typeof urgEl.querySelectorAll === 'function' ? Math.max(0, ...Array.from(urgEl.querySelectorAll('.urg-carte')).map(c => c.offsetHeight || 0)) : 0;
+        if (urgEl.style && typeof urgEl.style.setProperty === 'function') urgEl.style.setProperty('--urg-attente-h', ((hMesuree || hStockee) ? (hMesuree || hStockee) + 'px' : '0px'));
+        if (!STOCK_EN_COURS) { try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg, h: hMesuree || hStockee, w: largeurEcran })); } catch (e) {} }
       }
       const lignes = {
         agir: r.groupes.agir.plans.filter(({ p }) => !planUrgent(p)).map(({ p, i }) => carteAction(p, i))
@@ -1802,6 +1817,14 @@
     // la date de la donnée la plus ancienne utilisée. Mêmes règles de comptage qu'avant : une action R4 est une information, jamais une urgence.
     // ------------------------------------------------------------
     const fmtJourMois = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : null; };
+    // R4 : la date du stock vient d'une lecture à part (la section « État du stock », événement `nexus:stock-date`). Tant que cette section n'a pas répondu, la date est EN ATTENTE, jamais « non renseignée » :
+    // sinon la ligne de fraîcheur dirait faux un instant, puis changerait de forme (saut de mise en page).
+    function stockEnAttente() { const sec = document.getElementById('nexusCockpitStockSection'); const st = sec ? sec.getAttribute('data-state') : null; return !sec || st === 'wait' || st === 'loading'; }
+    (function suivreSectionStock() {
+      if (typeof MutationObserver === 'undefined') return;
+      const brancher = () => { const sec = document.getElementById('nexusCockpitStockSection'); if (!sec) return false; new MutationObserver(() => renderBriefMini()).observe(sec, { attributes: true, attributeFilter: ['data-state'] }); return true; };
+      if (brancher()) return; const o = new MutationObserver(() => { if (brancher()) o.disconnect(); }); o.observe(document.documentElement, { childList: true, subtree: true });
+    })();
     function datesSources() {
       const dernier = (RISQUES_QUALIFIES_SITE || []).map(s => s.derniere_detection_le).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null;
       return { ventes: PERIODE_AFFICHEE_FIN ? String(PERIODE_AFFICHEE_FIN).slice(0, 10) : null, caisse: DATE_CAISSE, stock: DATE_STOCK, risques: dernier };
@@ -1909,9 +1932,10 @@
     function renderBriefMini() {
       const el = document.getElementById('briefMini');
       if (!el) return;
+      if (typeof PLANS_LUS !== 'undefined' && !PLANS_LUS) return; // R4 : jamais une synthèse « vide » avant la première lecture des plans (squelette conservé)
       const r = repartition();
       const nbUrgent = nombreUrgences(r);
-      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? 'Vos priorités opérationnelles : en cours, comptes provisoires (stock en lecture)' : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
+      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? 'Provisoire : stock en lecture' : 'Stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = (d => d.charAt(0).toUpperCase() + d.slice(1))(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
       let phrase = '', carte = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
@@ -1927,7 +1951,7 @@
       const connues = lues.filter(k => dates[k]).sort((a, b) => dates[a].localeCompare(dates[b]));
       // Recette 15/12 (arbitrage du gérant 7734807966, A3) : cinq libellés distincts, une donnée inaccessible ou non datée n'est JAMAIS présentée comme inexistante.
       const motifSansDate = (k) => {
-        if (k === 'stock') return STOCK_EN_COURS ? 'chargement en cours' : 'date non renseignée'; // stock LU sans date : jamais « indisponible » (recette 15/12) ; « données indisponibles » est réservé aux sources de SOURCES_NON_LUES (plus bas) ; « lecture impossible » est l'état de la page entière
+        if (k === 'stock') return STOCK_EN_COURS || stockEnAttente() ? 'chargement en cours' : 'date non renseignée'; // stock LU sans date : jamais « indisponible » (recette 15/12) ; « données indisponibles » est réservé aux sources de SOURCES_NON_LUES (plus bas) ; « lecture impossible » est l'état de la page entière
         if (k === 'caisse') return NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
         if (k === 'risques') return (RISQUES_QUALIFIES_SITE || []).length === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
         return 'date non renseignée';
@@ -1937,6 +1961,9 @@
       const meta = [];
       if (connues.length) meta.push(`Données : ${NOM_SOURCE_DATE[connues[0]]} au ${fmtJourMois(dates[connues[0]])} (la plus ancienne lue).`);
       if (sansDate.length) meta.push(`Date non établie : ${sansDate.join(', ')}.`);
+      // R4 (état partiel) : une lecture manquante est NOMMÉE dans la ligne de fraîcheur. Les quatre sources datées le sont déjà plus haut (« données indisponibles ») ; les autres (rappels, journal, Dates courtes) le sont ici.
+      const autresNonLues = Array.from(SOURCES_NON_LUES).filter(k => !(k in NOM_SOURCE_DATE)).map(k => NOM_SOURCE_NON_LUE[k]);
+      if (autresNonLues.length) meta.push(`Lecture manquante : ${autresNonLues.join(' · ')}.`);
       const etatImport = IMPORT_CADENCE ? String(IMPORT_CADENCE.etat) : '';
       if (etatImport === 'en_retard' && Number.isFinite(Number(IMPORT_CADENCE.retard_jours))) {
         const n = Number(IMPORT_CADENCE.retard_jours);
@@ -1955,6 +1982,7 @@
         ${carte}
       `;
       majTuiles(r);
+      const racineSynthese = document.getElementById('cockpitGroupes'); if (racineSynthese && racineSynthese.getAttribute('data-synthese') !== 'pret') racineSynthese.setAttribute('data-synthese', 'pret');
     }
     // État de l'import Decenium : lecture seule (import_cadence_etat), jamais bloquante. Sans réponse, la synthèse n'en dit rien.
     async function lireImportCadence() {
@@ -2537,7 +2565,7 @@
       const pPoste = lirePosteDuJour(employee).catch(e => { console.error('Poste du jour :', e); return ''; });
       const pSite = nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL).maybeSingle();
       const pServices = chargerServicesObsoletes(employee).then(() => null, e => e);
-      await pPlans;   // PLANS_ACTION est déjà posé par construirePlansAction (ou complété par le stock) : ne pas le réécrire ici
+      await pPlans; PLANS_LUS = true;   // PLANS_ACTION est déjà posé par construirePlansAction (ou complété par le stock) : ne pas le réécrire ici ; PLANS_LUS (R4) lève la garde de la synthèse
       renderPlansAction();
       STATION_CONFIG.manager_prenom = employee.nom;
       // Ce badge décrit l'ACTIVITÉ EN COURS, pas le statut administratif : il
@@ -2644,6 +2672,44 @@
       const ranger = (n) => { if (n && n.classList && n.classList.contains('nsk-longload') && n.parentNode !== place) place.appendChild(n); };
       document.querySelectorAll('.nsk-longload').forEach(ranger);
       new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(ranger))).observe(document.body, { childList: true, subtree: true });
+    })();
+    // ---- R4 : relecture au retour. Lecture seule (aucune écriture), même chemin que les gestes (construirePlansAction), sans Realtime.
+    // Déclencheurs : `visibilitychange` vers visible et `pageshow` (y compris depuis le cache arrière, la sortie étant notée par `pagehide`). Conditions : AU MOINS 30 s d'absence, AU PLUS une relecture par 60 s,
+    // première lecture terminée, aucun geste en cours. L'écran n'est jamais vidé : état `refresh` (partagé, nexus-skeleton), contenu précédent conservé, défilement et carte ouverte conservés.
+    const RELECTURE_ABSENCE_MIN_MS = 30000, RELECTURE_ECART_MIN_MS = 60000;
+    let RELECTURE_EN_COURS = false;
+    async function relireAuRetour() {
+      const racine = document.getElementById('cockpitGroupes');
+      if (RELECTURE_EN_COURS || !racine || !PLANS_LUS || STOCK_EN_COURS || gesteOccupe) return false;
+      RELECTURE_EN_COURS = true;
+      const y = window.scrollY, ouverte = document.querySelector('.urg-carte[aria-expanded="true"]'), idOuverte = ouverte ? ouverte.getAttribute('data-source-id') : null;
+      if (window.NexusSkeleton) window.NexusSkeleton.setState(racine, 'refresh');
+      try {
+        await chargerJournalDecisions();                 // lectures seules, dans le même ordre qu'à l'ouverture
+        PLANS_ACTION = await construirePlansAction();
+        await lireImportCadence();
+        renderPlansAction(); renderBriefMini();
+        if (idOuverte) { const c = Array.from(document.querySelectorAll('.urg-carte')).find(x => x.getAttribute('data-source-id') === idOuverte); if (c) ouvrirUrgence(c); }
+        if (window.scrollY !== y) window.scrollTo(0, y);
+      } catch (e) { console.error('Relecture au retour :', e); }
+      finally {
+        RELECTURE_EN_COURS = false;
+        if (window.NexusSkeleton) { window.NexusSkeleton.setState(racine, (SOURCES_NON_LUES.size || CHARGEMENT_PARTIEL) ? 'partial' : 'ready'); window.NexusSkeleton.say('Données mises à jour'); }
+      }
+      return true;
+    }
+    (function brancherRelectureAuRetour() {
+      let absentDepuis = null;
+      const sortir = () => { if (absentDepuis === null) absentDepuis = Date.now(); };
+      const revenir = () => {
+        const depuis = absentDepuis; absentDepuis = null; if (depuis === null) return;
+        const maintenant = Date.now(), derniere = HEURE_LECTURE ? HEURE_LECTURE.getTime() : null;
+        if (derniere === null || maintenant - depuis < RELECTURE_ABSENCE_MIN_MS || maintenant - derniere < RELECTURE_ECART_MIN_MS) return;
+        relireAuRetour();
+      };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sortir(); else revenir(); });
+      window.addEventListener('pagehide', sortir);
+      window.addEventListener('pageshow', (e) => { if (e.persisted) revenir(); });
     })();
     (function sortirDeLAttente() {
       const racine = document.getElementById('cockpitGroupes'), entete = document.getElementById('nexus-header');
