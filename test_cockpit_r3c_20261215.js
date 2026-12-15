@@ -16,7 +16,7 @@ const pts = {
   libelles: (c) => MAP.test(c) && !/LIBELLE_MONTANT_SIGNAL\s*=\s*\{[^}]*(carburant|inventaire|equipe)/.test(c),
   rendu: (c) => /libMontant = LIBELLE_MONTANT_SIGNAL\[s\.domaine\] \|\| '';/.test(c) && /\$\{montant \? `<span class="urg-montant">\$\{montantHtml\(valeur, \{ decimales: 2 \}\)\}<\/span>\$\{libMontant \?/.test(c),
   cinq: (c) => ['aucune donnée enregistrée', 'date non renseignée', 'données indisponibles', 'lecture impossible', 'chargement en cours'].every((l) => c.includes(`'${l}'`) || c.includes(`(${l})`) || c.includes(`${l}`)) && /Date non établie : \$\{sansDate\.join\(', '\)\}\./.test(c),
-  motifs: (c) => /if \(k === 'stock'\) return STOCK_EN_COURS \? 'chargement en cours' : 'données indisponibles';/.test(c) && /NB_CAISSE_LUS === 0 \? 'aucune donnée enregistrée' : NB_CAISSE_LUS > 0 \? 'date non renseignée' : 'données indisponibles'/.test(c) && /\(RISQUES_QUALIFIES_SITE \|\| \[\]\)\.length === 0 \? 'aucune donnée enregistrée' : 'date non renseignée'/.test(c) && /\(lecture impossible\)/.test(c),
+  motifs: (c) => /if \(k === 'stock'\) return STOCK_EN_COURS \? 'chargement en cours' : 'date non renseignée';/.test(c) && /NB_CAISSE_LUS === 0 \? 'aucune donnée enregistrée' : 'date non renseignée';/.test(c) && !/return[^;\n]*'données indisponibles'/.test(c) && /\(RISQUES_QUALIFIES_SITE \|\| \[\]\)\.length === 0 \? 'aucune donnée enregistrée' : 'date non renseignée'/.test(c) && /SOURCES_NON_LUES\.has\(k\)\)\.map\(k => `\$\{NOM_SOURCE_DATE\[k\]\} \(données indisponibles\)`\)/.test(c),
 };
 for (const [k, g] of Object.entries(pts)) ok(g(CK), 'point « ' + k + ' » : en place');
 const MUT = [
@@ -25,8 +25,9 @@ const MUT = [
   ['rendu', 'le libellé n\'est plus rendu', (c) => c.replace('${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : \'\'}', '')],
   ['rendu', 'le libellé est deviné pour tout domaine', (c) => c.replace("LIBELLE_MONTANT_SIGNAL[s.domaine] || ''", "LIBELLE_MONTANT_SIGNAL[s.domaine] || 'Montant'")],
   ['motifs', 'une caisse sans écart devient « date non renseignée »', (c) => c.replace("NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée'", "NB_CAISSE_LUS === 0 ? 'date non renseignée'")],
-  ['motifs', 'un stock en cours de lecture devient « données indisponibles »', (c) => c.replace("STOCK_EN_COURS ? 'chargement en cours' : 'données indisponibles'", "STOCK_EN_COURS ? 'données indisponibles' : 'données indisponibles'")],
-  ['motifs', 'une source non lue n\'est plus dite « lecture impossible »', (c) => c.replace('(lecture impossible)', '(aucune donnée enregistrée)')],
+  ['motifs', 'un stock en cours de lecture devient « données indisponibles »', (c) => c.replace("STOCK_EN_COURS ? 'chargement en cours' : 'date non renseignée'", "STOCK_EN_COURS ? 'données indisponibles' : 'date non renseignée'")],
+  ['motifs', 'un stock LU sans date est dit « données indisponibles »', (c) => c.replace("STOCK_EN_COURS ? 'chargement en cours' : 'date non renseignée'", "STOCK_EN_COURS ? 'chargement en cours' : 'données indisponibles'")],
+  ['motifs', 'une source non lue n\'est plus dite « données indisponibles »', (c) => c.replace('(données indisponibles)`)', '(aucune donnée enregistrée)`)')],
   ['cinq', 'les sources sans date ne sont plus dites', (c) => c.replace("if (sansDate.length) meta.push(`Date non établie : ${sansDate.join(', ')}.`);", '')],
 ];
 for (const [k, nom, f] of MUT) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!pts[k](c2), 'mutant détecté : ' + nom); }

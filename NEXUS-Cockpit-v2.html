@@ -1923,13 +1923,13 @@
       const connues = lues.filter(k => dates[k]).sort((a, b) => dates[a].localeCompare(dates[b]));
       // Recette 15/12 (arbitrage du gérant 7734807966, A3) : cinq libellés distincts, une donnée inaccessible ou non datée n'est JAMAIS présentée comme inexistante.
       const motifSansDate = (k) => {
-        if (k === 'stock') return STOCK_EN_COURS ? 'chargement en cours' : 'données indisponibles';
-        if (k === 'caisse') return NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée' : NB_CAISSE_LUS > 0 ? 'date non renseignée' : 'données indisponibles';
+        if (k === 'stock') return STOCK_EN_COURS ? 'chargement en cours' : 'date non renseignée'; // stock LU sans date : jamais « indisponible » (recette 15/12) ; « données indisponibles » est réservé aux sources de SOURCES_NON_LUES (plus bas) ; « lecture impossible » est l'état de la page entière
+        if (k === 'caisse') return NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
         if (k === 'risques') return (RISQUES_QUALIFIES_SITE || []).length === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
         return 'date non renseignée';
       };
       const sansDate = lues.filter(k => !dates[k]).map(k => `${NOM_SOURCE_DATE[k]} (${motifSansDate(k)})`)
-        .concat(Object.keys(NOM_SOURCE_DATE).filter(k => SOURCES_NON_LUES.has(k)).map(k => `${NOM_SOURCE_DATE[k]} (lecture impossible)`));
+        .concat(Object.keys(NOM_SOURCE_DATE).filter(k => SOURCES_NON_LUES.has(k)).map(k => `${NOM_SOURCE_DATE[k]} (données indisponibles)`));
       const meta = [];
       if (connues.length) meta.push(`Données : ${NOM_SOURCE_DATE[connues[0]]} au ${fmtJourMois(dates[connues[0]])} (la plus ancienne lue).`);
       if (sansDate.length) meta.push(`Date non établie : ${sansDate.join(', ')}.`);
