@@ -16,7 +16,7 @@ function epreuves(dir) {
   ok(f(4, 2, 3).n === 9 && f(4, 2, 3).texte === 'Vos priorités opérationnelles : 9 (4 urgences, 2 interventions, 3 actions à organiser)', 'le total est 9 = 4 urgences + 2 interventions + 3 actions à organiser (Développer et Suivre exclus, pas 15)');
   ok(f(1, 1, 1).texte === 'Vos priorités opérationnelles : 3 (1 urgence, 1 intervention, 1 action à organiser)', 'le singulier est respecté');
   ok(f(0, 2, 0).texte === 'Vos priorités opérationnelles : 2 (2 interventions)' && f(0, 0, 0).texte === 'Vos priorités opérationnelles' && f(0, 0, 0).n === 0, 'un groupe à zéro n\'est pas écrit ; tout à zéro : pas de nombre');
-  ok(/const pt = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre">\$\{pt\.texte\}<\/h2>/.test(CK), 'le titre de la synthèse porte le total, une seule fois');
+  ok(/const pt = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{pt\.texte\}<\/h2>/.test(CK), 'le titre de la synthèse porte le total, une seule fois');
   ok(!/Elles regroupent|synthese-types|sortesDePriorites|synthese-total/.test(CK), 'plus de paragraphe « Elles regroupent… », plus de second total');
   ok(/Première action recommandée : <b>/.test(CK) && /Pourquoi cette action en premier \?/.test(CK), 'première action et justification dépliable conservées');
   // 2. carte sans doublon
@@ -31,8 +31,8 @@ function epreuves(dir) {
     ok(new RegExp('\\.groupe-tuile\\[data-groupe="' + g + '"\\]\\[aria-expanded="true"\\]\\{border-color:[^;]+; background:color-mix').test(CK), 'tuile ' + g + ' ouverte : fond légèrement teinté et bordure de sa couleur');
   });
   ok(/\.groupe-picto\{display:block; flex:none; width:48px; height:48px;\}/.test(CK), 'pictogramme de 48 px, place réservée (CLS 0)');
-  ok(/var P = \{ agir: \['svg', 'list-checks'\], organiser: \['svg', 'clipboard-list'\], developper: \['img', 'mod-evolution'\], suivre: \['img', 'mod-radar'\] \}/.test(CK), 'association pictogrammes : list-checks, clipboard-list, mod-evolution, mod-radar');
-  ok(/'list-checks':/.test(ic) && /'clipboard-list':/.test(ic) && /'mod-evolution':/.test(ic) && /'mod-radar':/.test(ic), 'les quatre pictogrammes existent dans nexus-icones.js');
+  ok(/var P = \{ agir: \['img', 'mod-missions'\], organiser: \['img', 'mod-planning'\], developper: \['img', 'mod-evolution'\], suivre: \['img', 'mod-radar'\] \}/.test(CK), 'association pictogrammes : mod-missions, mod-planning, mod-evolution, mod-radar (4b-ter)');
+  ok(/'mod-missions':/.test(ic) && /'mod-planning':/.test(ic) && /'mod-evolution':/.test(ic) && /'mod-radar':/.test(ic), 'les quatre pictogrammes existent dans nexus-icones.js');
   ok(/function aideTuile/.test(CK) && /à traiter aujourd\\'hui/.test(CK) && /cette semaine/.test(CK) && /à réexaminer/.test(CK) && /ventes du \$\{jm/.test(CK), 'lignes d\'aide : aujourd\'hui, cette semaine, ventes du JJ/MM au JJ/MM, à réexaminer');
   // 4. vie au survol : référence exacte de Tempo
   const surv = bloc(CK, '@media (hover: hover) and (pointer: fine)');
@@ -67,7 +67,7 @@ const MUT = [
   ['survol actif sous mouvement réduit', rep(".urg-carte:hover, .urg-carte:active, .groupe-tuile:hover, .groupe-tuile:active, .plan-card:hover, .plan-card:active, .plan-card:not(.open):hover .plan-chevron{transform:none;}", ".urg-carte:active{transform:none;}")],
   ['transition maintenue sous mouvement réduit', rep(".urg-carte, .groupe-tuile, .plan-card{transition:none;}", "")],
   ['le survol change la taille', rep("border-color:var(--t-cyan);}\n    .urg-carte:hover{border-color:var(--t-red);}", "border-color:var(--t-cyan); padding:14px;}\n    .urg-carte:hover{border-color:var(--t-red);}")],
-  ['le pictogramme disparaît', rep("var P = { agir: ['svg', 'list-checks']", "var P = { agir: ['svg', 'absent-icone']")],
+  ['le pictogramme disparaît', rep("var P = { agir: ['img', 'mod-missions']", "var P = { agir: ['img', 'absent-icone']")],
   ['le pictogramme n\'a plus de place réservée', rep(".groupe-picto{display:block; flex:none; width:48px; height:48px;}", ".groupe-picto{display:block;}")],
   ['la ligne d\'aide disparaît d\'une tuile', rep('id="aide-suivre"', 'id="aide-x"')],
   ['la tuile ouverte n\'est plus teintée', rep('.groupe-tuile[data-groupe="agir"][aria-expanded="true"]{border-color:var(--t-amber); background:color-mix(in srgb, var(--t-amber) 10%, var(--t-panel));}', '.groupe-tuile[data-groupe="agir"][aria-expanded="true"]{border-color:var(--t-amber);}')],

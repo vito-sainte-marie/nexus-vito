@@ -31,7 +31,7 @@ function epreuves(dir) {
   ok(comptes === 4 && !/comptes\.(agir|organiser|developper|suivre)[^;\n]*<b>|<b>\$\{r\.comptes/.test(sansComm(CK)), 'chaque compteur de groupe est écrit une seule fois (sa tuile) ; la synthèse n\'écrit que le total');
   // synthèse
   ok(/Vos priorités opérationnelles/.test(CK) && /Pourquoi cette action en premier \?/.test(CK) && /<details class="synthese-pourquoi">/.test(CK), 'synthèse : « Vos priorités opérationnelles » et justification dépliable du rang');
-  ok(/#briefMini\{min-height:180px; box-sizing:border-box;\}/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:150px;\}/.test(CK), 'la synthèse garde sa hauteur de réserve');
+  ok(/#briefMini\{min-height:160px; box-sizing:border-box;\}/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:84px;\}/.test(CK), 'la synthèse garde sa hauteur de réserve');
   // 4a et 4a-bis conservés
   ok(/ventesEnRetard\(\)/.test(CK) && /IMPORT_CADENCE = data;\s*renderPlansAction\(\);/.test(CK) && /Cette semaine/.test(CK) && /function echeanceEtSource/.test(CK), '4a-bis conservé : bandeau A6 relancé par le rendu complet, échéance « cette semaine »');
   ok(/suivre: mesuresDecisions\(\)\.filter\(NexusCycle\.estAReexaminer\)\.length/.test(CK) && /agir: r\.groupes\.agir\.plans\.filter\(\(\{ p \}\) => !planUrgent\(p\)\)\.length/.test(CK), '4a conservé : comptes inchangés (le filtre de comptage n\'est pas touché)');

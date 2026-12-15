@@ -82,7 +82,7 @@ async function verifier(CK, ST) {
   // Réserves de hauteur (décalage de mise en page 0).
   v('réserve : la racine garde 70 vh en wait et loading', /#cockpitGroupes\.nsk-sec\[data-state="wait"\], #cockpitGroupes\.nsk-sec\[data-state="loading"\]\{min-height:70vh;\}/.test(CK));
   v('réserve : le pied de page reste invisible tant que la racine charge', /body:has\(#cockpitGroupes\[data-state="wait"\], #cockpitGroupes\[data-state="loading"\]\) footer\{visibility:hidden;\}/.test(CK));
-  v('réserve : la synthèse garde sa hauteur (mobile et bureau) après le chargement', /#briefMini\{min-height:180px;/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:150px;\}/.test(CK));
+  v('réserve : la synthèse garde sa hauteur (mobile et bureau) après le chargement', /#briefMini\{min-height:160px;/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:84px;\}/.test(CK));
   v('réserve : l\'en-tête garde sa hauteur de 176 px dès le HTML', /#nexus-header\.cockpit-bandeau\{[^}]*min-height:176px/.test(CK));
   v('aucune durée ni courbe en dur dans les ajouts de la page (jetons --m-* seulement)', !/\b\d+(\.\d+)?m?s\b[^;}]*(ease|linear|cubic)|cubic-bezier\(/.test(bloc(CK, '/* Réserves de hauteur dès le HTML', '.groupe-alerte, .groupe-alerte *{')));
 
@@ -141,7 +141,7 @@ async function verifier(CK, ST) {
     ['écriture dans #briefMini avant l\'authentification', (c) => c.replace('const CHARGEMENT_COCKPIT', 'document.getElementById(\'briefMini\').innerHTML = "x"; const CHARGEMENT_COCKPIT')],
     ['réserve de 70 vh retirée', (c) => c.replace('{min-height:70vh;}', '{}')],
     ['pied de page visible pendant le chargement', (c) => c.replace('footer{visibility:hidden;}', 'footer{}')],
-    ['synthèse sans réserve de hauteur', (c) => c.replace('#briefMini{min-height:180px;', '#briefMini{')],
+    ['synthèse sans réserve de hauteur', (c) => c.replace('#briefMini{min-height:160px;', '#briefMini{')],
     ['squelette de synthèse retiré', (c) => c.replace('<span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span>', '&nbsp;')],
     ['squelette de liste retiré', (c) => c.replace('<span class="nsk ck-sq-carte" data-k="block"></span>', '')],
     ['squelette d\'en-tête incomplet', (c) => c.replace('<span class="nsk ck-sq-greet" data-k="txt">&nbsp;</span>', '')],
