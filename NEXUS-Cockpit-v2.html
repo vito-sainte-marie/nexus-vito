@@ -1174,7 +1174,7 @@
     const signalUrgent = s => NexusClassement.classerSignal(s, jourDuClassement()).palier === 'P1';
     const groupeSignal = s => NexusClassement.classerSignal(s, jourDuClassement()).groupe;
     // Montant en euros à la française : entier sans décimale (120 €), sinon deux décimales (48,50 €). Affichage seulement ; la valeur n'est pas modifiée.
-    const euros = v => { const c = Math.round(v * 100); const e = c % 100 === 0; return (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: e ? 0 : 2, maximumFractionDigits: e ? 0 : 2 }) + '\u00a0€'; };
+    const euros = v => { const c = Math.round(v * 100); return (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0€'; }; // décision du gérant (15/12) : centimes toujours conservés, « 120,00 € », partout où un montant financier est écrit
     // Lot R2 : format français des nombres, AFFICHAGE seulement (aucune valeur, aucun calcul ni seuil ne change). Un seul jeu de fonctions : `euros` (ci-dessus), `pctFr`, `texteFr`.
     // Espace insécable U+00A0 entre le chiffre et l'unité, séparateur de milliers U+202F (celui de toLocaleString('fr-FR')), virgule décimale, vrai signe moins (comme Tempo).
     // BLOC-FORMAT-FR-DEBUT
@@ -1190,7 +1190,7 @@
     // Remet en forme française les « nombre + unité » d'un texte déjà composé (texte des moteurs partagés, laissés intacts) : même nombre, autre rendu.
     const texteFr = t => String(t).replace(RE_NOMBRE_UNITE, (m, av, ent, dec, u) => {
       let chiffres = ent.replace(/[\u202f\u00a0]/g, ''), d = dec;
-      if (u === '€' && d !== undefined) { const c = Math.round(Number(chiffres + '.' + d) * 100); const e = c % 100; chiffres = String(Math.floor(c / 100)); d = e ? String(e).padStart(2, '0') : undefined; }
+      if (u === '€') { const c = Math.round(Number(chiffres + '.' + (d === undefined ? '0' : d)) * 100); chiffres = String(Math.floor(c / 100)); d = String(c % 100).padStart(2, '0'); } // centimes toujours conservés (« 120,00 € »)
       return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (d !== undefined ? ',' + d : '') + '\u00a0' + u;
     });
     // BLOC-FORMAT-FR-FIN
