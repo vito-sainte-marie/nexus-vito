@@ -24,7 +24,7 @@ function epreuves(dir) {
   ok(/body\.nexus-desktop \.ck-sq-phrase\{height:1\.5em;\}/.test(CK) && /body\.nexus-desktop \.ck-sq-meta\{height:1\.2em;\}/.test(CK), 'le squelette suit la synthèse resserrée (bureau)');
   ok(/#briefMini \.brief-date\{margin-bottom:6px;\}/.test(CK), 'date : 6 px sous elle au lieu de 16');
   // cartes inchangées (mesurées conformes)
-  ok(/grid-auto-rows:auto; align-items:start; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'cartes d\'urgence : lignes automatiques (hauteur naturelle, plus de ligne fixe), réserve estimée à 150 px (1 colonne) et 136 px (dès 700 px)');
+  ok(/grid-auto-rows:auto; align-items:stretch; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'cartes d\'urgence : lignes automatiques (hauteur naturelle, plus de ligne fixe), réserve estimée à 150 px (1 colonne) et 136 px (dès 700 px)');
   // pictogrammes
   ok(/var P = \{ agir: \['img', 'mod-missions'\], organiser: \['img', 'mod-planning'\], developper: \['img', 'mod-evolution'\], suivre: \['img', 'mod-radar'\] \}/.test(CK), 'pictogrammes : mod-missions, mod-planning, mod-evolution, mod-radar (modules illustrés, rien de dessiné)');
   ok(!/list-checks|clipboard-list/.test(CK), 'les anciens tracés au trait ne sont plus utilisés');
@@ -44,7 +44,7 @@ const MUT = [
   ['ancien pictogramme d\'Organiser', rep("organiser: ['img', 'mod-planning']", "organiser: ['svg', 'clipboard-list']")],
   ['réserve de la synthèse figée à l\'ancienne hauteur', rep('body.nexus-desktop #briefMini{min-height:84px;}', 'body.nexus-desktop #briefMini{min-height:150px;}')],
   ['squelette de phrase figé à l\'ancienne hauteur', rep('body.nexus-desktop .ck-sq-phrase{height:1.5em;}', 'body.nexus-desktop .ck-sq-phrase{height:4.5em;}')],
-  ['lignes de grille de nouveau fixes (cause du chevauchement)', rep('grid-auto-rows:auto; align-items:start; gap:8px', 'grid-auto-rows:150px; gap:8px')],
+  ['lignes de grille de nouveau fixes (cause du chevauchement)', rep('grid-auto-rows:auto; align-items:stretch; gap:8px', 'grid-auto-rows:150px; gap:8px')],
   ['un #hex se glisse', rep('#briefMini .brief-date{margin-bottom:6px;}', '#briefMini .brief-date{margin-bottom:6px; color:#ff0000;}')],
 ];
 let tue = 0;

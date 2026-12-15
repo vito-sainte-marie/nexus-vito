@@ -20,11 +20,11 @@ function epreuves(dir) {
   ok(!/Elles regroupent|synthese-types|sortesDePriorites|synthese-total/.test(CK), 'plus de paragraphe « Elles regroupent… », plus de second total');
   ok(/class="ap-decision"/.test(CK) && /Pourquoi cette priorité \?/.test(CK), 'première action et justification dépliable conservées');
   // 2. carte sans doublon
-  ok(/contexte = NexusRisques\.sujetSignal\(s\) \|\| domaine/.test(CK) && /intitule = `Écart constaté\$\{occ > 1 \?/.test(CK) && !/intitule = lg\.entete/.test(CK), 'carte d\'un signal : titre = phrase courte du signal (« Écart constaté, 7 fois »), l\'identifiant (« Quart 1 ») passe en contexte ; le domaine et la qualification ne sont pas répétés dans le titre');
+  ok(/contexte = NexusRisques\.sujetSignal\(s\) \|\| domaine/.test(CK) && /intitule = `Écart constaté\$\{rec > 1 \?/.test(CK) && !/intitule = lg\.entete/.test(CK), 'carte d\'un signal : titre = phrase courte du signal (« Écart constaté, 7 fois »), l\'identifiant (« Quart 1 ») passe en contexte ; le domaine et la qualification ne sont pas répétés dans le titre');
   ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{texteFrHtml\(intitule\)\}<\/div>` : ''\}\$\{texteFrHtml\(detail\)\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
   ok(/<span class="urg-chiffres">/.test(CK) && /\.urg-montant\{[^}]*font-size:22px/.test(CK), 'montant à 22 px au moins, avec les occurrences');
   // hauteurs de carte (la réserve doit suivre : voir test 1c)
-  ok(/grid-auto-rows:auto; align-items:start; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte naturelles (lignes automatiques) ; réserve estimée à 150 px (1 colonne) et 136 px (3 et 4 colonnes)');
+  ok(/grid-auto-rows:auto; align-items:stretch; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte naturelles (lignes automatiques) ; réserve estimée à 150 px (1 colonne) et 136 px (3 et 4 colonnes)');
   // 3. tuiles : pictogramme 48 px, aide, fond teinté ouvert
   ['agir', 'organiser', 'developper', 'suivre'].forEach((g) => {
     ok(new RegExp('id="tuile-' + g + '"[^>]*><span class="groupe-picto" data-picto="' + g + '"').test(CK) && new RegExp('id="aide-' + g + '"').test(CK), 'tuile ' + g + ' : pictogramme, nom, compteur et ligne d\'aide');
@@ -61,7 +61,7 @@ const MUT = [
   ['total faux (15 : tout compté)', rep("return { n: nbUrgent + agir + organiser, texte:", "return { n: nbUrgent + agir + organiser + 6, texte:")],
   ['Développer compté dans le total', rep("phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser)", "phraseTotal(nbUrgent, r.comptes.agir + r.comptes.developper, r.comptes.organiser)")],
   ['la phrase longue revient', rep("<div class=\"synthese-phrase\">${phrase}</div>", "<div class=\"synthese-phrase\">${phrase}</div><div class=\"synthese-types\">Elles regroupent des urgences</div>")],
-  ['le titre doublon revient (entête du signal)', rep("intitule = `Écart constaté${occ > 1", "intitule = lg.entete; void `${occ > 1")],
+  ['le titre doublon revient (entête du signal)', rep("intitule = `Écart constaté${rec > 1", "intitule = lg.entete; void `${rec > 1")],
   ['le titre est doublé dans le volet', rep("${u.p ? `<div class=\"urg-detail-titre\">", "${true ? `<div class=\"urg-detail-titre\">")],
   ['survol hors du media', rep("@media (hover: hover) and (pointer: fine){", "@media all{")],
   ['survol actif sous mouvement réduit', rep(".urg-carte:hover, .urg-carte:active, .groupe-tuile:hover, .groupe-tuile:active, .plan-card:hover, .plan-card:active, .plan-card:not(.open):hover .plan-chevron{transform:none;}", ".urg-carte:active{transform:none;}")],

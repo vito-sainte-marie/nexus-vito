@@ -426,7 +426,14 @@
     return plans;
   }
 
+  // Affichage seul (recette V3, correction 3) : dépendances propres à une action, telles que les incréments 1 à 3 les exposent dans `sources`. Aucune règle, aucune qualification :
+  // la fonction recopie ce qui est exposé (jamais d'entrée inventée) ; une action sans `sources` (la caisse, incrément 4) donne une liste vide. Elle vit ici, avec les chargeurs, parce que
+  // seuls les chargeurs nomment la date de lecture (épreuve du lot moteur) : les pages n'en lisent aucune.
+  function dependancesAffichables(sources) {
+    return (Array.isArray(sources) ? sources : []).map(x => ({ source: x.source, nature: x.nature || null, jourDonnee: x.date_donnee || null, lueLe: x.date_lecture || null, fraicheur: x.fraicheur || null, disponibilite: x.disponibilite || null }));
+  }
   global.NexusConseillerDonnees = {
+    dependancesAffichables,
     fetchAllRows,
     chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes, chargerProduitsPartage, projeter, COLS_MARGE, COLS_TEMPO,
     chargerJournalDecisions,

@@ -22,8 +22,8 @@ const TX = 'Passation de commande fournisseurs';
 
 function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls décors dont elle a besoin
   const g = charger(dossier), page = lire('NEXUS-Cockpit-v2.html', dossier);
-  Object.assign(g, { MOTEUR_LABEL: { rappel: 'Rappel' }, classeEtat: () => '', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, preuveAffichee: (p) => p.preuve || '', actionBrevePlan: (p) => p.libelleAction || 'Traiter cette action' });
-  vm.runInContext(corps(page, 'function echeanceEtSource') + '\n' + corps(page, 'function corpsPlan') + '\n' + corps(page, 'function carteAction') + '\nthis.__carte = carteAction;', g);
+  Object.assign(g, { MOTEUR_LABEL: { rappel: 'Rappel' }, classeEtat: () => '', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, preuveAffichee: (p) => p.preuve || '', actionBrevePlan: (p) => p.libelleAction || 'Traiter cette action', NexusConseillerDonnees: { dependancesAffichables: () => [] }, valeurPlan: () => null, montantHtml: () => '', texteFrHtml: (x) => x, contextePlan: () => '' });
+  vm.runInContext(corps(page, 'function echeanceEtSource') + '\n' + corps(page, 'function corpsPlan') + '\n' + corps(page, 'function infosTechniques') + '\n' + corps(page, 'function carteAction') + '\nthis.__carte = carteAction;', g);
   return { g, html: (p) => g.__carte(p, 0, false) };
 }
 

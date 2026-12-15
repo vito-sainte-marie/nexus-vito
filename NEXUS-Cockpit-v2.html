@@ -434,20 +434,22 @@
   /* Lot 4b-sexies : le titre garde sa hauteur NATURELLE (une ou deux lignes selon la largeur et le texte). Une hauteur fixe de deux lignes coûtait une ligne de plus partout où le texte tient sur une seule (vue mobile sur grand écran). */
   /* Lot 4b (référentiel v1.2) : plus de grand conteneur rouge. Une carte compacte par urgence (§ 5 : bordure fine --t-line, fond --t-panel, rayon 12 px, sans lueur) ; le rouge ne marque que la criticité,
      écrite en toutes lettres (§ 5 : la couleur ne porte jamais seule l'information). Hauteur de carte fixe : la réserve du HTML (#urgencesReserve) calcule exactement la même hauteur. */
-  .urgences{margin:12px 20px 0;}
+  .urgences{margin:12px 20px 0; container-type:inline-size; container-name:urgences;}
   .urgences[hidden]{display:none;}
   .urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
   .urgences-nb{margin-left:6px; color:var(--t-text);}
   /* Recette V3 (R3b) : une colonne pleine largeur sous 700 px. Cause du chevauchement corrigée : les lignes de la grille avaient une hauteur FIXE (lignes en pixels, 168 puis 136) alors que la carte a sa hauteur naturelle (height:auto) : la carte débordait sur la ligne suivante. Lignes automatiques : chaque ligne prend la hauteur de sa plus haute carte. */
-  .urg-grille{display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-items:start; gap:8px;}
-  @media (min-width:700px){ .urg-grille{grid-template-columns:repeat(3,minmax(0,1fr));} }
-  @media (min-width:1100px){
+  .urg-grille{display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-items:stretch; gap:8px;}
+  /* Colonnes selon la LARGEUR RÉELLE du bloc (requête de conteneur) et non celle de l'écran : en vue mobile sur un grand écran, le bloc reste étroit (recette 15/12, 768 et 1024 px). */
+  @container urgences (min-width:560px){ .urg-grille{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @container urgences (min-width:840px){ .urg-grille{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  @container urgences (min-width:1000px){
     .urg-grille[data-n="1"]{grid-template-columns:minmax(0,420px);}
     .urg-grille[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
     .urg-grille[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
     .urg-grille[data-n="4"], .urg-grille[data-n="5"], .urg-grille[data-n="6"], .urg-grille[data-n="7"], .urg-grille[data-n="8"], .urg-grille[data-n="9"]{grid-template-columns:repeat(4,minmax(0,1fr));}
   }
-  .urg-carte{position:relative; display:flex; flex-direction:column; align-items:stretch; align-self:start; gap:4px; width:100%; height:auto; box-sizing:border-box; padding:10px 12px 26px; overflow:visible; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .urg-carte{position:relative; display:flex; flex-direction:column; align-items:stretch; align-self:stretch; gap:4px; width:100%; height:auto; box-sizing:border-box; padding:10px 12px 26px; overflow:visible; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
   .urg-carte[aria-expanded="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
   /* Secteur : trait de repère à gauche (jetons de secteur de R1) ; distinct de la qualification, qui reste écrite en toutes lettres. Neutre pour Caisse et le reste. */
   .urg-carte[data-secteur="piste"]{border-left:4px solid var(--piste);}
@@ -467,7 +469,7 @@
   .urg-montant{display:block; font-family:var(--mono); font-size:22px; font-weight:700; line-height:1.15; color:var(--t-text);}
   .urg-occ{display:block; overflow-wrap:anywhere; white-space:normal; font-family:var(--mono); font-size:10px; line-height:1.3; color:var(--t-mid);}
   .urg-action{padding-right:18px; display:block; overflow-wrap:anywhere; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
-  @media (min-width:700px){
+  @container urgences (min-width:560px){
     .urg-carte{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto auto; align-content:start; column-gap:6px; row-gap:4px;}
     .urg-tete{grid-column:1; grid-row:1;} .urg-qualif{grid-column:2; grid-row:1;}
     .urg-intitule, .urg-chiffres, .urg-action{grid-column:1 / -1;}
@@ -628,7 +630,12 @@
   .titre-section{margin:20px 0 8px; font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--t-text);}
   .titre-section .urgences-nb{margin-left:4px; font-weight:400; color:var(--t-mid);}
   .groupes-wrap > .titre-section{margin-top:4px;} .titre-agir{margin-top:6px;}
-  .plan-titre{display:block; font-size:14px; font-weight:600; line-height:1.35;}
+  .plan-ligne{display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:4px 12px;}
+  .plan-titre{display:block; flex:1 1 150px; min-width:0; font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere;}
+  .plan-montant{flex:0 1 auto; max-width:100%; text-align:right; font-size:18px; font-weight:600; line-height:1.2; color:var(--t-text);}
+  .plan-ctx{display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--t-mid); overflow-wrap:anywhere;}
+  .info-tech{margin-top:10px; border-top:1px solid var(--t-line);} .info-tech summary{min-height:44px; display:flex; align-items:center; font:600 12.5px var(--sans); color:var(--t-mid); cursor:pointer;}
+  .info-tech dl{margin:0 0 8px; font-size:12px; line-height:1.5; color:var(--t-mid);} .info-tech dt{font-weight:600; color:var(--t-text);} .info-tech dd{margin:0 0 6px; overflow-wrap:anywhere;} .dep-liste{margin:0; padding-left:16px;}
   .plan-head .plan-meta{margin-top:4px; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--t-mid);}
   .plan-etat{text-transform:none;}
   .plan-phrase{margin:0 0 10px; font-size:13px; line-height:1.5; color:var(--t-text);}
@@ -954,6 +961,8 @@
     }
     // Lot 4b-quater : `differerStock` (premier chargement seulement) rend les plans SANS attendre le Stock Engine ; la rupture réelle arrive ensuite (STOCK_EN_COURS),
     // via `completerStock`, avec le même classement. Les relectures (geste, rappel) attendent le stock comme avant.
+    // Heure de lecture des données : capturée côté PAGE à la fin réelle des lectures (le plan est assemblé, stock compris). Jamais l'horloge au moment d'un simple affichage ; absente tant que le stock est en lecture.
+    let HEURE_LECTURE = null;
     let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = Promise.resolve();
     async function construirePlansAction(opts) {
       const differerStock = !!(opts && opts.differerStock);
@@ -1096,12 +1105,13 @@
       TRAITES_DU_JOUR = NexusCycle.traitesDuJour({ signaux: SIGNAUX_RESOLUS, rappels: candidatsRappels.traites || [] }, JOUR_STATION, await pFuseau);   // lot 3b : null si le jour ou le fuseau est inconnu
       RAPPELS_A_VENIR = NexusClassement.ordonnerAVenir(rappelsRepartis.aVenir);   // 3a : hors compte, rendu en fin d'Organiser
       const assembler = (cStock) => NexusClassement.ordonnerPlans([].concat(candidatsProduitsNormalises, candidatsCaisse, cStock, rappelsRepartis.plans, candidatsDatesCourtes), jourDuClassement());
-      if (!differerStock) { STOCK_EN_COURS = false; return assembler(await pStock); }
+      if (!differerStock) { STOCK_EN_COURS = false; const plansLus = assembler(await pStock); HEURE_LECTURE = new Date(); return plansLus; }
       // Premier chargement : le stock (lecture lente du Stock Engine) ne retient plus ni les groupes, ni la synthèse, ni les urgences. Il se complète ensuite, même classement, une seule fois.
       STOCK_EN_COURS = true;
       CHARGEMENT_STOCK = pStock.then(cStock => {
         if (gen !== STOCK_GEN) return; // une relecture plus récente (geste, rappel) a pris le relais : on n'écrase rien
         STOCK_EN_COURS = false;
+        HEURE_LECTURE = new Date();
         PLANS_ACTION = assembler(cStock);
         renderPlansAction();
         const racine = document.getElementById('cockpitGroupes');
@@ -1413,16 +1423,25 @@
               <span>Justifié — ne plus me signaler cet écart</span>
             </label>` : ''}`;
     }
+    // Informations techniques d'une action (section dépliable) : identifiant, règle, moteur et, quand le moteur les expose (incréments 1 à 3 : `sources`), les DÉPENDANCES propres à cette action
+    // (source, nature, jour de la donnée, heure de lecture, fraîcheur). Rien n'est déduit : une action sans `sources` (la caisse, incrément 4) n'affiche aucune dépendance.
+    function infosTechniques(p) {
+      const FRAICHEUR = { fraiche: 'fraîche', ancienne: 'ancienne', inconnue: 'inconnue' }, DISPO = { lue: 'lue', non_lue: 'non lue' };
+      const jour = (d) => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : 'non renseigné';
+      const heure = (d) => { const t = d ? new Date(d) : null; return t && !isNaN(t) ? t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'non renseignée'; };
+      const dep = NexusConseillerDonnees.dependancesAffichables(p.sources).map(x => `<li class="dep-ligne"><span class="dep-nom">${x.source}</span> · ${x.nature || 'nature non précisée'} · donnée du ${jour(x.jourDonnee)} · lue à ${heure(x.lueLe)} · ${FRAICHEUR[x.fraicheur] || 'fraîcheur non renseignée'}${x.disponibilite && DISPO[x.disponibilite] !== 'lue' ? ' · ' + (DISPO[x.disponibilite] || x.disponibilite) : ''}</li>`).join('');
+      return `<details class="info-tech"><summary>Informations techniques</summary><dl><dt>Identifiant</dt><dd>${p.candidate_id}</dd><dt>Règle</dt><dd>${p.ruleId || 'non renseignée'}</dd><dt>Moteur</dt><dd>${p.moteur || 'non renseigné'}</dd>${dep ? `<dt>Dépendances de cette action</dt><dd><ul class="dep-liste">${dep}</ul></dd>` : ''}</dl></details>`;
+    }
     function carteAction(p, i) {
       const ech = echeanceEtSource(p);
       return `
         <div class="plan-card ${classeEtat(p.etat)} ${NexusBadgeEtat.classeCarte(p.etat)}" id="plan-${i}">
           <div class="plan-head" onclick="document.getElementById('plan-${i}').classList.toggle('open')">
             ${ech.urgence && p.nature ? `<span class="plan-etat">${ech.urgence} · ${p.nature}</span>` : NexusBadgeEtat.rendu(p.etat)}
-            <span class="plan-action-teaser"><span class="plan-titre">${actionBrevePlan(p)}</span><span class="plan-meta">${p.libelleAction && p.libelleAction !== actionBrevePlan(p) ? 'Action attendue : ' + p.libelleAction + ' · ' : ''}Échéance : ${ech.meta} · Source : ${ech.source}</span></span>
+            <span class="plan-action-teaser"><span class="plan-ligne"><span class="plan-titre">${actionBrevePlan(p)}</span>${valeurPlan(p) !== null ? `<span class="plan-montant">${montantHtml(valeurPlan(p), { decimales: 2 })}</span>` : ''}</span><span class="plan-ctx">${texteFrHtml(contextePlan(p))}</span><span class="plan-meta">${p.libelleAction && p.libelleAction !== actionBrevePlan(p) ? 'Action attendue : ' + p.libelleAction + ' · ' : ''}Échéance : ${ech.meta} · Source : ${ech.source}</span></span>
             <span class="plan-chevron">›</span>
           </div>
-          <div class="plan-body"><p class="plan-phrase">${p.decision}</p>${corpsPlan(p)}
+          <div class="plan-body"><p class="plan-phrase">${p.decision}</p>${corpsPlan(p)}${infosTechniques(p)}
           </div>
         </div>`;
     }
@@ -1548,13 +1567,13 @@
         icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
         valeur = valeurPlan(p); montant = valeur === null ? '' : 'structure'; occ = 0; // champ structuré du plan (impact_eur), jamais le texte
         action = p.moteur === 'rappel' ? 'Marquer comme fait' : actionBrevePlan(p); contexte = contextePlan(p);
-        id = `plan-${u.i}`; detail = corpsPlan(p);
+        id = `plan-${u.i}`; detail = corpsPlan(p) + infosTechniques(p);
       } else {
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
         icone = ICONE_URGENCE_SIGNAL[s.domaine]; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
         contexte = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
-        intitule = `Écart constaté${occ > 1 ? ', ' + occ + ' fois' : ''}`; // phrase courte du signal ; l'identifiant passe en contexte
+        { const rec = Number(s.recurrence_count) || 0; intitule = `Écart constaté${rec > 1 ? ', ' + rec + ' fois' : ''}`; } // récurrence = champ structuré du signal (jamais le texte du motif) // phrase courte du signal ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1882,7 +1901,7 @@
       }
       el.innerHTML = `
         ${cartesCompteurs(nbUrgent, r.comptes.agir, r.comptes.organiser)}
-        <div class="brief-date">${dateTexte}</div>
+        <div class="brief-date">${dateTexte}${HEURE_LECTURE && !STOCK_EN_COURS ? ' · données lues à ' + HEURE_LECTURE.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
         ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
         <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
         ${phrase ? `<div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div></div>` : ''}

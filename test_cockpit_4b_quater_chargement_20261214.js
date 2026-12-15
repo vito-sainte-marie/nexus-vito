@@ -18,7 +18,7 @@ function statique(dir) {
   const iPC = pc.indexOf('const pCaisse'), iProd = pc.indexOf('chargerProduitsBrut'), iAll = pc.indexOf('await Promise.all([pCaisse');
   ok(iPC > 0 && iPC < iProd && pc.indexOf('const pStock') < iProd && pc.indexOf('const pRappels') < iProd && pc.indexOf('const pDates') < iProd && pc.indexOf('const pSignaux') < iProd, 'les lectures indépendantes (caisse, stock, rappels, Dates courtes, signaux) partent AVANT la lecture des ventes, en parallèle');
   ok(iAll > 0 && !/Promise\.all\(\[[^\]]*pStock/.test(pc), 'le stock n\'est PAS dans l\'attente commune : il ne retient plus ni les groupes, ni la synthèse, ni les urgences');
-  ok(/return assembler\(await pStock\)/.test(pc) && /CHARGEMENT_STOCK = pStock\.then/.test(pc) && /return assembler\(\[\]\)/.test(pc), 'la relecture (geste, rappel) attend le stock comme avant ; le premier chargement le complète ensuite avec le même classement');
+  ok(/const plansLus = assembler\(await pStock\); HEURE_LECTURE = new Date\(\); return plansLus/.test(pc) && /CHARGEMENT_STOCK = pStock\.then/.test(pc) && /return assembler\(\[\]\)/.test(pc), 'la relecture (geste, rappel) attend le stock comme avant ; le premier chargement le complète ensuite avec le même classement');
   ok(/if \(gen !== STOCK_GEN\) return;/.test(pc), 'une relecture plus récente n\'est jamais écrasée par une arrivée tardive du stock');
   const flux = sansComm(corps(CK, 'const CHARGEMENT_COCKPIT = AUTH_COCKPIT.then(async employee =>').length ? CK.slice(CK.indexOf('const CHARGEMENT_COCKPIT')) : '');
   const iPlans = flux.indexOf('PLANS_ACTION = await pPlans');

@@ -46,7 +46,7 @@ ok(/<wbr>/.test(M(1234567890.12, { decimales: 2 })) && lisible(M(1234567890.12, 
 const fonctionDe = (src, idx) => { const m = [...src.slice(0, idx).matchAll(/function (\w+)\(/g)]; return m.length ? m[m.length - 1][1] : null; };
 const appels = [...CK.matchAll(/montantHtml\(/g)].map((m) => m.index).filter((i) => !/const montantHtml/.test(CK.slice(i - 6, i + 12)));
 const fonctions = [...new Set(appels.map((i) => fonctionDe(CK, i)))].sort();
-ok(JSON.stringify(fonctions) === JSON.stringify(['blocActionPrioritaire', 'carteUrgence']), 'le composant n\'est appelé que par la carte d\'urgence et l\'action prioritaire : ' + fonctions.join(', '));
+ok(JSON.stringify(fonctions) === JSON.stringify(['blocActionPrioritaire', 'carteAction', 'carteUrgence']), 'le composant n\'est appelé que par l\'action prioritaire, la carte de la liste des interventions et la carte d\'urgence (recette 15/12) : ' + fonctions.join(', '));
 ok(!/id="urgencesSection"[^>]*data-texte-moteur/.test(CK) && !/id="briefMini"[^>]*data-texte-moteur/.test(CK) && /id="urgencesSection"/.test(CK) && /id="briefMini"/.test(CK), 'les deux conteneurs qui reçoivent le composant ne sont pas des conteneurs data-texte-moteur');
 const marques = [...CK.matchAll(/id="(\w+)"[^>]*data-texte-moteur/g)].map((m) => m[1]);
 ok(marques.length >= 11 && !marques.includes('urgencesSection') && !marques.includes('briefMini'), 'les conteneurs de textes de moteurs (' + marques.length + ') ne contiennent aucune sortie du composant');
@@ -60,7 +60,7 @@ const MUT = [
 function verifier(c) {
   const ap = [...c.matchAll(/montantHtml\(/g)].map((m) => m.index).filter((i) => !/const montantHtml/.test(c.slice(i - 6, i + 12)));
   const f = [...new Set(ap.map((i) => fonctionDe(c, i)))].sort();
-  return JSON.stringify(f) === JSON.stringify(['blocActionPrioritaire', 'carteUrgence']) && !/id="urgencesSection"[^>]*data-texte-moteur/.test(c) && !/id="briefMini"[^>]*data-texte-moteur/.test(c);
+  return JSON.stringify(f) === JSON.stringify(['blocActionPrioritaire', 'carteAction', 'carteUrgence']) && !/id="urgencesSection"[^>]*data-texte-moteur/.test(c) && !/id="briefMini"[^>]*data-texte-moteur/.test(c);
 }
 ok(verifier(CK), 'référence : la garde est verte sur la page réelle');
 for (const [nom, f] of MUT) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!verifier(c2), 'mutant détecté : ' + nom); }
@@ -75,13 +75,13 @@ ok(/const texteFrHtml = \(h\) => String\(h\)\.replace\(\/\(<\[\^>\]\*>\)\|\(\[\^
 
 // ---- 4. Cartes d'urgence : hauteur selon le contenu, aucune troncature
 const cssUrg = (CK.match(/\.urg-carte\{[^}]*\}/) || [''])[0];
-ok(/align-self:start/.test(cssUrg) && /height:auto/.test(cssUrg) && !/overflow:hidden/.test(cssUrg) && !/\bheight:\d+px|min-height:\d+px/.test(cssUrg), 'carte d\'urgence : hauteur automatique, alignée en haut, aucun espace mort ni hauteur fixe');
+ok(/align-self:stretch/.test(cssUrg) && /height:auto/.test(cssUrg) && !/overflow:hidden/.test(cssUrg) && !/\bheight:\d+px|min-height:\d+px/.test(cssUrg), 'carte d\'urgence : hauteur automatique, alignée en haut, aucun espace mort ni hauteur fixe');
 const blocUrg = CK.slice(CK.indexOf('.urg-tete{'), CK.indexOf('.urg-detail{'));
 ok(!/line-clamp|text-overflow|white-space:nowrap/.test(blocUrg), 'aucune troncature dans une carte d\'urgence (ni ellipse, ni lignes limitées, ni ligne forcée)');
 ok(/\.urg-intitule\{display:block; overflow-wrap:anywhere;/.test(CK) && /\.urg-action\{padding-right:18px; display:block; overflow-wrap:anywhere;/.test(CK), 'l\'intitulé et l\'intervention passent à la ligne');
 ok(/<span class="urg-ctx">\$\{texteFrHtml\(contexte\)\}<\/span>/.test(CK) && /\$\{u\.p \? '' : `<span class="urg-intitule">\$\{texteFrHtml\(intitule\)\}<\/span>`\}/.test(CK) && /\$\{u\.p \? `<div class="urg-detail-titre">\$\{texteFrHtml\(intitule\)\}/.test(CK) && /<span class="urg-voir">Voir le détail<\/span>/.test(CK), 'carte V3 : le contexte court est sur la carte, la phrase longue du moteur est dans le détail ; « Voir le détail »');
-const MUT4 = [['ellipse revenue sur l\'intitulé', (c) => c.replace('.urg-intitule{display:block; overflow-wrap:anywhere;', '.urg-intitule{display:-webkit-box; -webkit-line-clamp:1; overflow:hidden;')], ['carte à hauteur imposée', (c) => c.replace('align-self:start; gap:4px; width:100%; height:auto;', 'align-self:stretch; gap:4px; width:100%; height:100%;')]];
-for (const [nom, f] of MUT4) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); const css2 = (c2.match(/\.urg-carte\{[^}]*\}/) || [''])[0]; const b2 = c2.slice(c2.indexOf('.urg-tete{'), c2.indexOf('.urg-detail{')); ok(!( /align-self:start/.test(css2) && /height:auto/.test(css2) && !/line-clamp/.test(b2)), 'mutant détecté : ' + nom); }
+const MUT4 = [['ellipse revenue sur l\'intitulé', (c) => c.replace('.urg-intitule{display:block; overflow-wrap:anywhere;', '.urg-intitule{display:-webkit-box; -webkit-line-clamp:1; overflow:hidden;')], ['carte à hauteur imposée', (c) => c.replace('align-self:stretch; gap:4px; width:100%; height:auto;', 'align-self:stretch; gap:4px; width:100%; height:100%;')]];
+for (const [nom, f] of MUT4) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); const css2 = (c2.match(/\.urg-carte\{[^}]*\}/) || [''])[0]; const b2 = c2.slice(c2.indexOf('.urg-tete{'), c2.indexOf('.urg-detail{')); ok(!( /align-self:stretch/.test(css2) && /height:auto/.test(css2) && !/line-clamp/.test(b2)), 'mutant détecté : ' + nom); }
 
 // ---- 5. Action prioritaire en carte structurée
 const brief = (() => { const i = CK.indexOf('function renderBriefMini'); return CK.slice(i, CK.indexOf('async function lireImportCadence')); })();
@@ -104,6 +104,32 @@ ok(/const SECTEUR_URGENCE = \{ carburant: 'piste', stock: 'boutique', inventaire
 ok(/\.urg-carte\[data-secteur="piste"\]\{border-left:4px solid var\(--piste\);\}/.test(CK) && /\.urg-carte\[data-secteur="boutique"\]\{border-left:4px solid var\(--boutique\);\}/.test(CK) && /\.urg-carte\[data-secteur="fdj"\]\{border-left:4px solid var\(--fdj\);\}/.test(CK) && !/data-secteur="neutre"\]\{[^}]*(?:piste|boutique|fdj)/.test(CK), 'couleurs de secteur : uniquement les jetons de R1, aucune couleur inventée, la qualification reste écrite en toutes lettres');
 const MUT7 = [['stock repassé en piste', (c) => c.replace("stock: 'boutique'", "stock: 'piste'")], ['couleur inventée', (c) => c.replace('border-left:4px solid var(--fdj);', 'border-left:4px solid #ff00ff;')]];
 for (const [nom, f] of MUT7) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!(/stock: 'boutique'/.test(c2) && /data-secteur="fdj"\]\{border-left:4px solid var\(--fdj\);\}/.test(c2)), 'mutant détecté : ' + nom); }
+// ---- 9. Contre-audit du gérant (15/12) : cartes Agir structurées, heure de lecture, informations techniques, aucune lecture de chiffre supplémentaire dans un texte de moteur
+const ligneConst = (nom) => { const i = CK.indexOf('const ' + nom + ' ='); return CK.slice(i, CK.indexOf('\n', i)); };
+const srcAction = corps2('function carteAction'), srcInfos = corps2('function infosTechniques');
+ok(/class="plan-titre">\$\{actionBrevePlan\(p\)\}/.test(srcAction) && /valeurPlan\(p\) !== null \? `<span class="plan-montant">\$\{montantHtml\(valeurPlan\(p\), \{ decimales: 2 \}\)\}/.test(srcAction) && /class="plan-ctx">\$\{texteFrHtml\(contextePlan\(p\)\)\}/.test(srcAction) && /Action attendue : /.test(srcAction) && /Échéance : \$\{ech\.meta\} · Source : \$\{ech\.source\}/.test(srcAction), 'carte Agir : titre bref, montant (composant, champ impact_eur), contexte, action attendue, échéance, source (champs structurés)');
+ok(/<p class="plan-phrase">\$\{p\.decision\}<\/p>\$\{corpsPlan\(p\)\}\$\{infosTechniques\(p\)\}/.test(srcAction) && !/texteFr|replace\(|slice\(/.test(srcAction.slice(srcAction.indexOf('plan-body'))), 'la phrase du moteur est écrite en entier et inchangée dans le détail (aucun traitement avant elle)');
+ok(!/montantEtOccurrences|\.match\(|\.test\(|RegExp/.test(srcAction + srcInfos + ligneConst('contextePlan') + ligneConst('valeurPlan')), 'aucune information reconstruite en analysant une phrase du moteur : seulement des champs structurés');
+const srcEtat = ligneConst('valeurPlan');
+ok(/impact_eur/.test(srcEtat) && !/impactAttendu|decision|pourquoi/.test(srcEtat), 'le montant d\'une carte Agir vient de impact_eur seulement');
+// lectures de chiffres dans un texte de moteur : liste fermée (la liste est dans la PR)
+const lectures = (CK.match(/montantEtOccurrences\(/g) || []).length;
+ok(lectures === 3, 'lectures du montant dans un texte de moteur : 3 appels exactement (carte d\'urgence d\'un signal, action prioritaire d\'un signal, définition) ; aucun nouvel usage (' + lectures + ')');
+// informations techniques et dépendances propres à l'action
+const gI = vm.createContext({ NexusConseillerDonnees: { dependancesAffichables: (x) => (x || []).map((y) => ({ source: y.source, nature: y.nature, jourDonnee: y.jour, lueLe: y.lue, fraicheur: y.fraicheur, disponibilite: y.dispo })) } });
+vm.runInContext(srcInfos.replace('function infosTechniques', 'var infosTechniques = function') + '\n}', gI);
+const avecSources = vm.runInContext("infosTechniques({ candidate_id: 'C1', ruleId: 'R-X', moteur: 'stock', sources: [{ source: 'nexus_stock_lire_etat', nature: 'determinante', jour: '2026-12-13', lue: '2026-12-15T08:12:00Z', fraicheur: 'ancienne', dispo: 'lue' }] })", gI);
+const sansSources = vm.runInContext("infosTechniques({ candidate_id: 'CAISSE-1', ruleId: 'R-CAISSE-ECART', moteur: 'caisse' })", gI);
+ok(/<details class="info-tech"><summary>Informations techniques<\/summary>/.test(avecSources) && /Dépendances de cette action/.test(avecSources) && /donnée du 13\/12/.test(avecSources) && /ancienne/.test(avecSources), 'informations techniques repliées : identifiant, règle, moteur et dépendances exposées (source, jour de la donnée, heure de lecture, fraîcheur)');
+ok(/<dt>Identifiant<\/dt><dd>CAISSE-1/.test(sansSources) && !/Dépendances/.test(sansSources), 'une action sans `sources` (la caisse, incrément 4) n\'affiche AUCUNE dépendance');
+ok(/function dependancesAffichables\(sources\)/.test(fs.readFileSync(path.join(__dirname, 'nexus-conseiller-donnees.js'), 'utf8')) && !/date_lecture|dates_lecture/.test(CK), 'la date de lecture n\'est nommée que dans le chargeur (épreuve du lot moteur) : la page passe par dependancesAffichables');
+// heure de lecture : capturée côté page à la fin réelle des lectures
+ok(/HEURE_LECTURE = new Date\(\);/.test(CK) && (CK.match(/HEURE_LECTURE = new Date\(\)/g) || []).length === 2 && /HEURE_LECTURE && !STOCK_EN_COURS \? ' · données lues à ' \+ HEURE_LECTURE\.toLocaleTimeString\('fr-FR', \{ hour: '2-digit', minute: '2-digit' \}\)/.test(CK), 'heure de lecture : posée à la fin réelle des lectures (deux endroits), affichée seulement quand le stock est lu');
+const MUT10 = [['heure affichée pendant la lecture du stock', (c) => c.replace("HEURE_LECTURE && !STOCK_EN_COURS ?", "HEURE_LECTURE ?")], ['heure prise à l\'affichage', (c) => c.replace("${HEURE_LECTURE && !STOCK_EN_COURS ? ' · données lues à ' + HEURE_LECTURE.toLocaleTimeString", "${!STOCK_EN_COURS ? ' · données lues à ' + new Date().toLocaleTimeString")], ['montant Agir relu dans le texte', (c) => c.replace("valeurPlan(p) !== null ? `<span class=\"plan-montant\">", "montantEtOccurrences(p.impactAttendu).valeur ? `<span class=\"plan-montant\">")], ['dépendance inventée pour la caisse', (c) => c.replace("${dep ? `<dt>Dépendances de cette action</dt>", "${true ? `<dt>Dépendances de cette action</dt>")]];
+const gardes10 = (c) => { const sA = (() => { const i = c.indexOf('function carteAction'); return c.slice(i, c.indexOf('\n    }\n', i)); })(); const sI = (() => { const i = c.indexOf('function infosTechniques'); return c.slice(i, c.indexOf('\n    }\n', i)); })(); const g = vm.createContext({ NexusConseillerDonnees: { dependancesAffichables: () => [] } }); vm.runInContext(sI.replace('function infosTechniques', 'var infosTechniques = function') + '\n}', g); return /HEURE_LECTURE && !STOCK_EN_COURS \? ' · données lues à '/.test(c) && !/montantEtOccurrences/.test(sA) && !/Dépendances/.test(vm.runInContext("infosTechniques({ candidate_id: 'C' })", g)) && /HEURE_LECTURE\.toLocaleTimeString/.test(c); };
+ok(gardes10(CK), 'référence : les gardes du contre-audit sont vertes sur la page réelle');
+for (const [nom, f] of MUT10) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!gardes10(c2), 'mutant détecté : ' + nom); }
+
 console.log('\n' + n + ' vérification(s).');
 
 // ---- 8. Recette V3 du 15/12 : action brève par règle, indicateur structuré, carte d'urgence, tuiles, en-tête, actualité, ordre au bureau
