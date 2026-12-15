@@ -4,6 +4,15 @@ Request-45, partie A. Décision du gérant 7738290087, D4 de la fiche 1 et étap
 
 **Document seul.** Aucun code applicatif, aucune migration, aucune lecture de Production. Les comptes de Production viennent tous de Guardian (lecture seule, comptes seulement). Je ne les ai pas relus. Le dépôt est public : aucun nom, aucun montant.
 
+### Ce que change cette version (request-48, arbitrage du gérant 7739892748)
+
+Consigne **Test seulement** : aucun GO Production, aucune migration Production.
+
+- **Tranché** : Q1 déclencheur ; Q2/C1 le gérant, sinon « à examiner » ; Q3/C2 R3 vaut aussi pour le gérant ; Q4/C3 le créateur valide seulement s'il est manager ou gérant **du site** ; Q5/C5 l'auteur de l'audit est autorisé ; C10 FDJ : lot séparé, même principe. Voir §5 et §9.
+- **Exigence 1** : l'habilitation se vérifie côté base au moment de la validation, et la signature vient de `auth.uid()`, jamais d'une valeur transmise. Le déclencheur refuse une signature différente et écrase celle qui n'a pas été transmise. §2 (R4, R6), §3.3 (projet SQL corrigé), §7.2 (V6, V11 à V15).
+- **Exigence 4** : restaurer une ancienne version fait perdre leur effet aux validations précédentes ; elles restent consultables. Nouveau §6 bis : où l'historique est conservé, et ses limites. Aucune table ni colonne nouvelle n'est proposée.
+- **Faille corrigée dans le projet SQL** : la version précédente ne contrôlait `valide_par_<c>` que si cette colonne changeait. Un `update` qui renouvelait `valide_le_<c>` sans transmettre `valide_par_<c>` gardait la signature d'une autre personne. Le projet corrigé l'écrase par `auth.uid()` (V11).
+
 ---
 
 ## 0. Le principe
@@ -83,11 +92,17 @@ Une validation mal placée a donc deux effets : un écart disparaît des écrans
 
 **R3.** Un manager ou un gérant **présent sur le quart** ne valide pas l'écart de ce quart. « Présent » veut dire : son identifiant figure dans `employes_piste`, `employes_boutique` **ou** `employes_renfort` de **la ligne**. La présence se lit dans la ligne, pas dans `shifts.role` (le rôle du jour n'est pas contrôlé en base). La règle vaut pour les deux côtés : un manager présent en boutique ne valide pas non plus la piste du même quart.
 
-**R4.** La signature est celle de la personne connectée : `valide_par_<c>` et `valide_par` valent `auth.uid()` quand ils sont posés ou changés.
+**R4 (Exigence 1).** La signature est celle de la personne connectée, **lue par la base**, jamais reçue du client. Chaque fois qu'une validation est posée ou renouvelée (`valide_le_<c>` ou `valide_le` posé, ou changé vers une valeur non nulle) :
+- si le client a transmis une signature (`valide_par_<c>` ou `valide_par` différent de l'ancienne valeur) et qu'elle n'est pas `auth.uid()`, l'écriture est **refusée** (`VALIDATION_SIGNATURE_AUTRUI`) ;
+- sinon la base **écrase** `valide_par_<c>` (ou `valide_par`) par `auth.uid()`. Une ancienne signature restée dans la ligne ne survit donc jamais à un renouvellement.
+
+Changer une signature sans poser de validation (`valide_par_<c>` modifié, `valide_le_<c>` inchangé et non nul) est refusé (`VALIDATION_SIGNATURE_SANS_VALIDATION`) : ce serait attribuer après coup une validation à une autre personne, ou à soi.
+
+Le refus est préféré à l'écrasement quand une valeur différente est transmise : un écrasement silencieux masquerait un écran ou un script qui signe au nom d'un autre.
 
 **R5.** Les écritures de maintenance (migrations, `service_role`, `postgres`), où `auth.uid()` est nul, passent. Elles sont tracées par la migration elle-même.
 
-**R6.** Retirer une validation (remettre `valide_le_<c>` à nul) suit R1 et R3. R4 ne s'applique pas, puisque la signature disparaît.
+**R6.** Retirer une validation (remettre `valide_le_<c>` ou `valide_le` à nul) suit R1 et R3. La base remet alors la signature correspondante à nul : une signature sans validation n'a pas de sens. L'ancienne signature reste dans l'historique (§6 bis).
 
 **Ce que la règle ne fait pas** : elle ne touche ni aux seuils, ni aux qualifications, ni à la revalidation, ni à la régularisation, ni aux écarts FDJ (`fdj_cash_controls`, qui ont leur propre chemin de validation).
 
@@ -129,6 +144,7 @@ declare
   v_presents text[];
   v_change  boolean;
   v_pose    boolean;
+  v_transmis boolean;
 begin
   -- R5 : maintenance (migration, service_role) : pas d'utilisateur connecté.
   if v_uid is null then
@@ -177,21 +193,60 @@ begin
             hint = 'Une personne présente sur le quart ne valide pas son propre écart.';
   end if;
 
-  -- R4 : la signature posée ou changée est celle de la personne connectée.
-  v_pose := (tg_op = 'INSERT' and new.valide_par_piste is not null)
-         or (tg_op = 'UPDATE' and new.valide_par_piste is distinct from old.valide_par_piste and new.valide_par_piste is not null);
-  if v_pose and new.valide_par_piste <> v_uid then
-    raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+  -- R4 (Exigence 1) : la signature vient de auth.uid(), jamais du client.
+  -- Même traitement pour les trois paires (piste, boutique, globale).
+  -- Écrit en clair, paire par paire, pour que l'épreuve de dépôt (§7.3)
+  -- puisse lire chaque branche.
+
+  -- Piste.
+  v_pose := new.valide_le_piste is not null
+        and (tg_op = 'INSERT' or new.valide_le_piste is distinct from old.valide_le_piste);
+  v_transmis := new.valide_par_piste is not null
+        and (tg_op = 'INSERT' or new.valide_par_piste is distinct from old.valide_par_piste);
+  if v_pose then
+    if v_transmis and new.valide_par_piste <> v_uid then
+      raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+    end if;
+    new.valide_par_piste := v_uid;                       -- écrase toute signature restée
+  elsif new.valide_le_piste is null then
+    new.valide_par_piste := null;                        -- R6 : retrait
+  elsif v_transmis or (tg_op = 'UPDATE' and new.valide_par_piste is null
+                       and old.valide_par_piste is not null) then
+    raise exception 'VALIDATION_SIGNATURE_SANS_VALIDATION' using errcode = 'insufficient_privilege';
   end if;
-  v_pose := (tg_op = 'INSERT' and new.valide_par_boutique is not null)
-         or (tg_op = 'UPDATE' and new.valide_par_boutique is distinct from old.valide_par_boutique and new.valide_par_boutique is not null);
-  if v_pose and new.valide_par_boutique <> v_uid then
-    raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+
+  -- Boutique.
+  v_pose := new.valide_le_boutique is not null
+        and (tg_op = 'INSERT' or new.valide_le_boutique is distinct from old.valide_le_boutique);
+  v_transmis := new.valide_par_boutique is not null
+        and (tg_op = 'INSERT' or new.valide_par_boutique is distinct from old.valide_par_boutique);
+  if v_pose then
+    if v_transmis and new.valide_par_boutique <> v_uid then
+      raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+    end if;
+    new.valide_par_boutique := v_uid;
+  elsif new.valide_le_boutique is null then
+    new.valide_par_boutique := null;
+  elsif v_transmis or (tg_op = 'UPDATE' and new.valide_par_boutique is null
+                       and old.valide_par_boutique is not null) then
+    raise exception 'VALIDATION_SIGNATURE_SANS_VALIDATION' using errcode = 'insufficient_privilege';
   end if;
-  v_pose := (tg_op = 'INSERT' and new.valide_par is not null)
-         or (tg_op = 'UPDATE' and new.valide_par is distinct from old.valide_par and new.valide_par is not null);
-  if v_pose and new.valide_par <> v_uid then
-    raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+
+  -- Globale (colonnes atomiques, posées par Verify quand les deux côtés sont validés).
+  v_pose := new.valide_le is not null
+        and (tg_op = 'INSERT' or new.valide_le is distinct from old.valide_le);
+  v_transmis := new.valide_par is not null
+        and (tg_op = 'INSERT' or new.valide_par is distinct from old.valide_par);
+  if v_pose then
+    if v_transmis and new.valide_par <> v_uid then
+      raise exception 'VALIDATION_SIGNATURE_AUTRUI' using errcode = 'insufficient_privilege';
+    end if;
+    new.valide_par := v_uid;
+  elsif new.valide_le is null then
+    new.valide_par := null;
+  elsif v_transmis or (tg_op = 'UPDATE' and new.valide_par is null
+                       and old.valide_par is not null) then
+    raise exception 'VALIDATION_SIGNATURE_SANS_VALIDATION' using errcode = 'insufficient_privilege';
   end if;
 
   return new;
@@ -209,12 +264,15 @@ for each row execute function public.audits_caisse_droits_validation();
 comment on function public.audits_caisse_droits_validation() is
   'Gérant 7738290087 D4 : seul un manager ou un gérant du site, absent du quart '
   '(employes_piste, employes_boutique, employes_renfort), pose ou retire une validation, '
-  'et la signe de son propre identifiant. auth.uid() nul (maintenance) : laissé passer.';
+  'et la signature est lue par la base (auth.uid()) : signature transmise différente refusée, '
+  'signature restée écrasée, signature retirée avec la validation. auth.uid() nul (maintenance) : laissé passer.';
 ```
 
 **Notes sur le projet.**
 
-- L'ordre des déclencheurs `before` est alphabétique. `trg_audits_caisse_droits_validation` passe avant `trg_audits_caisse_revalidation`. Il ne modifie pas `new` ; l'ordre ne change donc rien au calcul de la revalidation.
+- L'ordre des déclencheurs `before` est alphabétique. `trg_audits_caisse_droits_validation` passe avant `trg_audits_caisse_revalidation`. Il modifie `new`, mais **seulement les colonnes `valide_par*`**. Le déclencheur de revalidation ne lit que `valide_le_<c>` et les écarts (`20261008150000`, lignes 58 à 80, relu dans le dépôt) : l'ordre ne change donc rien au calcul de la revalidation.
+- **Les six validations sans signature** (comptes de Guardian, §6) : une écriture qui ne touche aucune colonne de validation sort au premier test (`v_change` faux). Le déclencheur ne leur attribue donc jamais une signature après coup. Si quelqu'un renouvelle l'une d'elles, la signature posée est la sienne, à la date de son geste : c'est une nouvelle validation, pas une régularisation de l'ancienne.
+- Un renouvellement sans signature transmise est accepté et signé par la base : c'est le cas où Verify, un jour, n'enverrait plus `valide_par_<c>`. Aujourd'hui Verify envoie toujours `EMPLOYEE_ID` (`NEXUS-Verify-v1.html:3980`, `:3994`), qui vaut `auth.uid()` pour un compte connecté.
 - `raise exception` dans un déclencheur annule bien l'écriture : c'est l'instruction SQL qui échoue, pas un script psql. (Le piège de `ON_ERROR_STOP` ne concerne que les scripts d'épreuve, §7.)
 - Le déclencheur lit `employees` en `security definer`, comme `current_employee_role()`. Il ne s'appuie pas sur la RLS d'`employees`.
 - **Pas de `revoke` ni de `grant`** sur la table : la RLS reste celle d'aujourd'hui.
@@ -234,8 +292,8 @@ Le serveur tient la règle. L'écran ne fait que l'annoncer, pour qu'on ne déco
 | Habilité | les boutons d'aujourd'hui, inchangés |
 
 - La condition se calcule par une **fonction pure** dans `nexus-verify-moteur.js` (par exemple `peutValiderEcart(employe, audit)`), éprouvée sans DOM, et appelée par `renderBlocValidationCaisse`. Elle reprend R1 et R3, rien de plus.
-- Si le serveur refuse quand même (`VALIDATION_ROLE_REFUSE`, `VALIDATION_QUART_TRAVAILLE`, `VALIDATION_SIGNATURE_AUTRUI`), le message d'erreur nomme la règle et non « erreur inconnue ». Aujourd'hui le refus de RLS d'un UPDATE est **muet** (0 ligne, pas d'erreur) : l'écran doit relire la ligne après écriture et dire « non enregistrée » si `valide_le_<c>` n'a pas bougé.
-- La restauration (`restaurerVersion`) doit annoncer, avant d'écrire, qu'elle remet une validation signée par une autre personne. Voir C7.
+- Si le serveur refuse quand même (`VALIDATION_ROLE_REFUSE`, `VALIDATION_QUART_TRAVAILLE`, `VALIDATION_SIGNATURE_AUTRUI`, `VALIDATION_SIGNATURE_SANS_VALIDATION`), le message d'erreur nomme la règle et non « erreur inconnue ». Aujourd'hui le refus de RLS d'un UPDATE est **muet** (0 ligne, pas d'erreur) : l'écran doit relire la ligne après écriture et dire « non enregistrée » si `valide_le_<c>` n'a pas bougé.
+- La restauration (`restaurerVersion`) annonce, avant d'écrire, que les validations de la version restaurée ne seront pas reprises et qu'une nouvelle validation sera nécessaire. Voir C7 et §6 bis.
 - Aucune autre page n'écrit les colonnes de validation : le Cockpit et le Brief n'écrivent que `commentaire` et `commentaire_le` (`NEXUS-Cockpit-v2.html:2015`, `NEXUS-Brief-v1.html:2390`). Ce motif « Justifié » n'est pas une validation et n'est pas touché par cette fiche. **Point à arbitrer Q8.**
 
 ---
@@ -259,6 +317,19 @@ Chaque conflit est une question au gérant. Aucune réponse n'est présumée dan
 | C11 | **Rôle du jour** | `shifts.role` n'est pas contrôlé en base (dette connue) | doit-on lire la présence dans `shifts` plutôt que dans l'audit ? | non : l'audit est la source de la présence, elle est saisie à la clôture |
 | C12 | **Validations rétroactives** | la migration `20260803152742` a posé des `valide_le` sans `valide_par` | que deviennent-elles ? | rien d'automatique, voir §6 |
 
+**Décisions du gérant (7739892748, Test seulement).**
+
+| # | Décision |
+|---|---|
+| C1 | **Le gérant** valide quand aucun manager n'est éligible ; s'il ne l'est pas non plus, l'écart reste **« à examiner »**. Aucun repli automatique. |
+| C2 | **R3 vaut aussi pour le gérant.** Le projet SQL ne fait aucune exception de rôle à R3. |
+| C3 | Le créateur valide **seulement s'il est `manager` ou `gerant` du site**. Le projet SQL ne lit ni `est_createur` ni `acces_createur_autorise`. |
+| C5 | **L'auteur de l'audit est autorisé.** Pas de R3 bis ; les 89 validations de ce type (compte de Guardian) restent dans la règle. |
+| C7 | Sortie **(a)** : la restauration retire les validations ; elles restent consultables. Exigence 4, §6 bis. |
+| C10 | **FDJ : lot séparé, même principe** (habilitation vérifiée en base, signature lue par la base, présence sur le quart). Aucun texte de cette fiche ne s'applique à `fdj_cash_controls`. |
+
+C4, C6, C8, C9, C11 et C12 n'ont pas reçu de décision nouvelle : les propositions restent celles du tableau. C8 reste renvoyé à la fiche 1 (Q8).
+
 ---
 
 ## 6. Les validations existantes
@@ -268,9 +339,42 @@ Chaque conflit est une question au gérant. Aucune réponse n'est présumée dan
 - Selon Guardian, **0** validation de Production n'a été faite par une personne présente sur le quart, **0** par un rôle autre que `manager`. Aucune ne viole R1 ou R3.
 - R4 (signature) ne se vérifie pas après coup : on ne sait pas qui était connecté. On ne peut que constater que chaque `valide_par` désigne un manager.
 - Les **89 validations faites par l'auteur de l'audit** restent valides selon la proposition C5. Si le gérant choisit R3 bis, leur sort lui revient : les garder (règle non rétroactive), ou les marquer « à revoir » sans les effacer.
-- Les **validations rétroactives** sans `valide_par` (C12) : les compter sur Test (requête R3 de la fiche 1), puis les montrer au gérant. Elles ne se suppriment pas.
+- Les **validations rétroactives** sans `valide_par` (C12) : Guardian en compte **6** en Production (7739760176), toutes des anomalies, aucune critique. La fiche de la vue (#618, Exigence 2) les présente une par une au gérant, à l'état « validation sans signature, à statuer ». Elles ne se suppriment pas, ne se régularisent pas, et **aucune signature ne leur est attribuée après coup** : le déclencheur ne s'active pas tant qu'on ne touche pas à leurs colonnes de validation (§3.3, notes).
 
 Le gérant arbitre ; rien ne s'efface.
+
+---
+
+## 6 bis. Restauration et historique des validations (Exigence 4)
+
+### Ce qui est décidé
+
+Restaurer une ancienne version d'un audit **fait perdre leur effet** aux validations, celles de la version restaurée comme celles de la version remplacée. Après la restauration, l'écart des deux côtés est « non validé » ; il faut une nouvelle validation, par une personne habilitée au moment de son geste (R1, R3), signée par la base (R4).
+
+Les validations précédentes **restent consultables** : qui, quand, quel côté. Rien n'est effacé.
+
+### Où l'historique est conservé : la table existante `audits_caisse_versions`
+
+Aucune table ni colonne nouvelle. Relu dans le dépôt (`20260829114753_audits_caisse_versions_snapshot_restauration.sql`, `NEXUS-Verify-v1.html` autour de `:1387`, `nexus-verify-moteur.js:225`) :
+
+- `audits_caisse_versions` garde, pour chaque écriture de Verify, la **ligne complète avant l'écriture** dans `valeurs` (jsonb), avec `action` (`modification`, `validation_piste`, `validation_boutique`, `restauration`), `acteur_id`, `motif`, `created_at`, et le chaînage `version_precedente_id`.
+- Avant une restauration, `restaurerVersion` exige un motif, relit la ligne actuelle et l'enregistre avec `action = 'restauration'`. Les validations en vigueur juste avant la restauration sont donc dans cette ligne : `valeurs->>'valide_par_piste'` et `valeurs->>'valide_le_piste'` (qui, quand, côté piste), idem boutique et global.
+- Les validations plus anciennes sont dans les lignes `validation_piste` et `validation_boutique` qui suivent chaque validation, et dans les lignes de la version restaurée.
+- Lecture : politique `select_audits_caisse_versions`, managers et gérant du site. Verify l'affiche déjà en chronologie (`construireTimelineVersions`).
+
+### Ce qui change dans la restauration (étape 2, pas dans ce lot)
+
+- `construirePatchRestauration` ne recopie plus les colonnes de validation de l'instantané : `valide_le_piste`, `valide_par_piste`, `valide_le_boutique`, `valide_par_boutique`, `valide_le` et `valide_par` passent à nul. C'est un **retrait** au sens de R6 : R1 et R3 s'appliquent à la personne qui restaure, et la base remet les signatures à nul de toute façon.
+- `revalidation_requise_<c>_le` passe à nul par le déclencheur existant, puisque `valide_le_<c>` change. Il n'y a plus de validation à revalider ; l'état affiché est « non validé ».
+- Les autres colonnes qui décrivent la validation (`ecart_<c>_valide`, `commentaire_validation_<c>`, `cause_code_<c>`, `premiere_validation_le_<c>`) : **à fixer à la réalisation**, colonne par colonne. Point d'attention : `ecart_<c>_valide` est lu par plusieurs moteurs (`nexus-caisse-source.js`, `nexus-progression.js`, `nexus-risques-moteur.js`) et par le déclencheur de revalidation, parfois sans regarder `valide_le_<c>`. Une restauration qui le laisse en place pourrait faire retenir un montant validé sans validation. Je ne l'ai pas tranché ; l'épreuve V15 le mesure.
+
+### Limites de cet historique (dites, pas corrigées)
+
+1. **L'instantané est écrit par le client**, avant l'écriture et sans la bloquer (`snapshotAuditAvantEcriture`). Si l'instantané échoue, l'écriture passe quand même et l'état précédent n'est pas gardé. Si l'écriture est refusée (par la RLS ou par le futur déclencheur), un instantané a pu être écrit pour une écriture qui n'a pas eu lieu.
+2. **Le contenu est déclaratif.** La politique d'insertion ne contrôle que le site (`with check site = current_employee_site_id()`). `valeurs` et `acteur_id` sont transmis par le client : un compte du site peut insérer une ligne d'historique qui ne correspond à aucun état réel. Il n'y a pas de politique `update` ni `delete` : une ligne écrite ne se modifie pas par l'API.
+3. Les écritures faites hors de Verify (console, scripts) ne laissent pas d'instantané.
+
+Ces limites existent déjà ; la restauration selon (a) ne les aggrave pas, puisqu'elle **retire** des validations au lieu d'en recopier. Les corriger demanderait un instantané **écrit par la base** (déclencheur `after update` qui insère `old` dans `audits_caisse_versions`, `acteur_id = auth.uid()`). Ce serait une migration, sans nouvelle table ni colonne ; elle se justifierait si le gérant veut que l'historique des validations soit une preuve et non un journal d'écran. **Non proposée dans ce lot** ; à arbitrer (Q9).
 
 ---
 
@@ -354,18 +458,30 @@ Sur un site de recette, montants fictifs ronds, comptes de recette seulement. Da
 | V3 | manager du site, présent en piste | valide la piste | `VALIDATION_QUART_TRAVAILLE` |
 | V4 | manager du site, présent en boutique | valide la piste | `VALIDATION_QUART_TRAVAILLE` |
 | V5 | manager du site, présent en renfort | valide la boutique | `VALIDATION_QUART_TRAVAILLE` |
-| V6 | manager du site, absent | signe avec l'id d'un autre | `VALIDATION_SIGNATURE_AUTRUI` |
+| V6 | manager du site, absent | pose `valide_le_piste` en transmettant `valide_par_piste` = id d'un autre manager du site, habilité | `VALIDATION_SIGNATURE_AUTRUI` ; ligne relue inchangée. **C'est l'épreuve d'Exigence 1** : une signature au nom d'un autre est refusée, même si cet autre aurait eu le droit de valider |
 | V7 | manager d'un autre site | valide | refus (RLS) |
 | V8 | gérant du site, absent | valide | accepté |
 | V9 | manager présent | corrige `ecart_piste` sans toucher la validation | accepté, revalidation posée par le déclencheur existant |
 | V10 | aucun (`auth.uid()` nul, rôle `postgres`) | pose une validation | accepté (R5) |
+| V11 | manager B du site, absent ; la piste a été validée par le manager A | renouvelle `valide_le_piste` **sans transmettre** `valide_par_piste` | accepté ; `valide_par_piste` relu = B (la signature de A n'a pas survécu) |
+| V12 | manager du site, absent | change `valide_par_piste` seul (vers son id ou celui d'un autre), `valide_le_piste` inchangé | `VALIDATION_SIGNATURE_SANS_VALIDATION` |
+| V13 | manager du site, absent | pose `valide_le` global en transmettant `valide_par` = id d'un autre | `VALIDATION_SIGNATURE_AUTRUI` |
+| V14 | manager du site, absent | retire la validation piste (`valide_le_piste` à nul) en laissant `valide_par_piste` | accepté ; `valide_par_piste` relu nul |
+| V15 | manager du site, absent | restauration d'une version validée par un autre (patch de `construirePatchRestauration` après l'étape 2) | accepté ; les six colonnes `valide_le*`/`valide_par*` relues nulles ; la ligne `restauration` d'`audits_caisse_versions` contient les signatures d'avant (qui, quand, côté) ; mesure de ce que les moteurs retiennent quand `ecart_<c>_valide` reste en place |
+| V16 | gérant du site, **présent** sur le quart | valide | `VALIDATION_QUART_TRAVAILLE` (C2) |
+| V17 | créateur sans rôle `manager`/`gerant` | valide | refus (RLS, 0 ligne) ou `VALIDATION_ROLE_REFUSE` (C3) |
+| V18 | manager auteur de l'audit, absent du quart | valide | accepté (C5) |
+| V19 | ligne fictive validée sans signature (`valide_le_piste` posé, `valide_par_piste` nul, comme les six de C12) | un manager corrige un champ qui n'est pas de validation | accepté ; `valide_par_piste` relu **nul** (aucune signature attribuée après coup) |
+
+La ligne fictive de V19 se pose en rôle `postgres` (R5), comme une donnée de recette : posée par un compte connecté, le déclencheur la signerait. **Mutants à faire rougir** : retirer l'écrasement `new.valide_par_piste := v_uid` doit faire rougir V11 ; remplacer la condition `v_transmis` par `false` doit faire rougir V6 et V13.
 
 Chaque cas est une ligne de verdict. Les cas V1 et V7 se lisent en nombre de lignes modifiées, pas en erreur : **un refus de RLS sur UPDATE est muet**. Cela demande des comptes Auth de recette de chaque rôle sur Test, que je n'ai pas vérifiés.
 
 ### 7.3 Épreuve de dépôt (Node, sans base)
 
 - La fonction pure `peutValiderEcart` : les mêmes cas que 7.2, sans base.
-- Le texte de la migration : présence des trois colonnes `employes_*`, de `auth.uid()`, des trois codes ; absence de `update`, `insert`, `delete`, `grant` et `revoke ... on table`.
+- Le texte de la migration : présence des trois colonnes `employes_*`, de `auth.uid()`, des quatre codes, et des trois écrasements `new.valide_par_piste := v_uid`, `new.valide_par_boutique := v_uid`, `new.valide_par := v_uid` ; absence de `update`, `insert`, `delete`, `grant` et `revoke ... on table`.
+- `construirePatchRestauration` (après l'étape 2) : sur un instantané validé des deux côtés, le patch porte les six colonnes `valide_le*`/`valide_par*` à nul et ne touche à aucun champ d'identité. Mutant : recopier `valide_par_piste` de l'instantané doit rougir.
 
 ---
 
@@ -375,22 +491,27 @@ Chaque cas est une ligne de verdict. Les cas V1 et V7 se lisent en nombre de lig
 - **La forme exacte de `pg_get_expr`** pour les politiques actuelles : D2 à D4 sont écrites d'après le texte des migrations. Il faudra les caler sur Test avant de les tenir pour vertes.
 - **Les comptes Auth de recette** de chaque rôle sur Test, nécessaires à 7.2.
 - **Le comportement d'un refus de déclencheur dans Verify** : le message que reçoit l'écran n'a pas été observé.
-- **Le nombre de validations rétroactives** sans `valide_par` (C12).
+- **Le nombre de validations rétroactives** sans `valide_par` (C12) : 6 selon Guardian (7739760176) ; je ne l'ai pas mesuré.
+- **Les lecteurs de `ecart_<c>_valide`** quand `valide_le_<c>` est nul (§6 bis) : repérés par recherche de texte, pas analysés.
+- **Le projet SQL corrigé n'a pas été exécuté**, même sur Test. Sa syntaxe n'est pas éprouvée.
 - **Les autres chemins d'écriture hors dépôt** (console, scripts locaux) : le déclencheur les couvre tous dès qu'un utilisateur est connecté, mais pas les écritures en `service_role`, par construction (R5).
 
 ---
 
 ## 9. Points à arbitrer
 
-| # | Question | Proposition |
+| # | Question | État |
 |---|---|---|
-| Q1 | Option : déclencheur (§3.1) ou RPC avec retrait par colonne (§3.2) | déclencheur |
-| Q2 | C1, aucun validateur éligible | le gérant ; sinon « à examiner » |
-| Q3 | C2, le gérant présent sur le quart | R3 s'applique |
-| Q4 | C3, créateur | seulement s'il est manager ou gérant du site |
-| Q5 | C5, l'auteur de l'audit | autorisé |
-| Q6 | C7, restauration | retire les validations et demande une nouvelle validation |
-| Q7 | §6, validations existantes | aucune invalidation ; rétroactives montrées au gérant |
-| Q8 | C8, le motif « Justifié » vaut-il résolution, et R3 s'y applique-t-il | renvoyé à la fiche 1 |
+| Q1 | Option : déclencheur (§3.1) ou RPC avec retrait par colonne (§3.2) | **tranché : déclencheur** |
+| Q2 | C1, aucun validateur éligible | **tranché : le gérant ; sinon « à examiner »** |
+| Q3 | C2, le gérant présent sur le quart | **tranché : R3 s'applique** |
+| Q4 | C3, créateur | **tranché : seulement s'il est manager ou gérant du site** |
+| Q5 | C5, l'auteur de l'audit | **tranché : autorisé** |
+| Q6 | C7, restauration | **tranché (Exigence 4)** : retire les validations, qui restent consultables dans `audits_caisse_versions` (§6 bis) |
+| Q7 | §6, validations existantes | aucune invalidation ; les six sans signature sont présentées une par une par la fiche de la vue (#618, Exigence 2) |
+| Q8 | C8, le motif « Justifié » vaut-il résolution, et R3 s'y applique-t-il | ouvert, renvoyé à la fiche 1 |
+| Q9 | Instantané écrit par la base (§6 bis, limites) : faut-il que l'historique des validations soit une preuve ? | ouvert ; si oui, une migration sans table ni colonne nouvelle, à justifier |
+| — | C10, FDJ | **tranché : lot séparé, même principe** |
+| — | Exigence 1, signature | **tranché** : lue par la base ; refus d'une signature transmise différente, écrasement sinon (R4) |
 
 **Ordre** (D3 du gérant, fiche 2) : cette fiche est l'étape 1. L'étape 2, la correction serveur et l'interface, ne commence qu'après la validation du périmètre par le gérant.
