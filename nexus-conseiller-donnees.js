@@ -176,7 +176,10 @@
     const { data, error } = await fetchAllRows(() => client.from('v_caisse_ecart_a_traiter').select('*').eq('site', siteId));
     const dates = { v_caisse_ecart_a_traiter: error ? null : horodaterLecture() };
     if (error) { console.error('Chargement v_caisse_ecart_a_traiter:', error); if (opts && opts.signalerErreur) throw erreurLecture('v_caisse_ecart_a_traiter', error); return poserDatesLecture({ raw: [], normalises: [] }, dates); }
-    return poserDatesLecture({ raw: data || [], normalises: (data || []).map(global.NexusConseiller.normaliserCaissePersonne) }, dates);
+    const normalises = (data || []).map(global.NexusConseiller.normaliserCaissePersonne);
+    // Incrément 4 du lot moteur : la date de lecture de la vue est recopiée dans l'entrée `sources` de chaque carte Caisse (ici SEULEMENT ; le remappage du Brief la garde à null).
+    normalises.forEach(n => (n.sources || []).forEach(s => { if (s.source === 'v_caisse_ecart_a_traiter') s.date_lecture = dates.v_caisse_ecart_a_traiter; }));
+    return poserDatesLecture({ raw: data || [], normalises }, dates);
   }
 
   // Brief perf-8 : les relevés de stock viennent de stock_releves_derniers (les
@@ -284,6 +287,8 @@
     if (!jour) console.error('Rappels : jour de la station indéterminé (sites.timezone) — aucun retard calculé');
     const lignes = data || [];
     const candidats = lignes.filter(r => !(r.fait === true)).map(r => global.NexusConseiller.normaliserRappel(r, jour));
+    // Incrément 5 du lot moteur : la date de lecture de `rappels` est recopiée dans l'entrée `sources` de chaque rappel (ici SEULEMENT).
+    candidats.forEach(n => (n.sources || []).forEach(s => { if (s.source === 'rappels') s.date_lecture = dates.rappels; }));
     if (opts && opts.avecTraitesDuJour) candidats.traites = lignes.filter(r => r.fait === true);
     return poserDatesLecture(candidats, dates);
   }

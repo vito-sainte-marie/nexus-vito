@@ -33,6 +33,22 @@
   const base = (id, rule, rang, extra) => Object.assign({ candidate_id: id, ruleId: rule, rang, moteur: 'dates_courtes', etat: '🟡 À VÉRIFIER', impact_eur: 0, article: null, categorie: null, impactAttendu: null,
     cible: CIBLE, validable: false, urgence: 'Aujourd’hui', nature: 'Vérifier', limites: 'Lecture seule : NEXUS ne retire rien et ne décide rien à votre place.' }, extra);
 
+  // Incrément 5 du lot moteur (fiche #613, arbitrage A7, Guardian 7746653120 et 7746772201) : entrées `sources` des trois alertes, calculées ici. `date_donnee`
+  // recopie la partie jour (AAAA-MM-JJ) de la valeur lue, celle que `frJour` et `ageJours` lisent déjà (aucune conversion de fuseau, jamais reconstruite depuis
+  // le texte) ; null si elle manque. La date de lecture reste nulle ici : seul le chargeur `chargerAlertesDatesCourtes` la recopie, et il marque `non_lue`
+  // l'entrée complémentaire des tournées quand leur lecture a échoué. Aucun seuil ni aucune règle ne change : la fraîcheur du contrôle reformule le verdict existant.
+  const jourDe = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : null; };
+  const entree = (cle, source, nature, dateDonnee, fraicheur, referentiel) => ({ cle, source, nature, date_donnee: jourDe(dateDonnee), date_lecture: null,
+    disponibilite: 'lue', fraicheur, referentiel });
+  const sourcesReleve = (rpc, derniereTourneeLe) => [
+    entree('releve_dates', 'dates_courtes_prevention_pertes', 'determinante', rpc && rpc.dernier_releve, null, null),   // A1 : pas de fraîcheur par défaut
+    entree('tournees', 'dates_courtes_tournees', 'complementaire', derniereTourneeLe, null, null),
+  ];
+  // `ancienne` seulement quand l'âge a vraiment été calculé (date de tournée et jour de la station connus, âge >= 15) ; sinon, « Aucun contrôle enregistré »
+  // compris : `inconnue`, jamais `ancienne` devinée.
+  const sourcesControle = (derniereTourneeLe, age) => [entree('tournees', 'dates_courtes_tournees', 'determinante', age !== null ? derniereTourneeLe : null,
+    age !== null && age >= SEUIL_CONTROLE_JOURS ? 'ancienne' : 'inconnue', { nom: 'SEUIL_CONTROLE_JOURS', jours: SEUIL_CONTROLE_JOURS })];
+
   // Calcul pur des trois candidats à partir de la réponse du RPC, de la dernière tournée terminée et du jour de la station.
   function calculerAlertes(rpc, derniereTourneeLe, aujourdhui) {
     const liste = (rpc && Array.isArray(rpc.liste)) ? rpc.liste : [];
@@ -49,6 +65,7 @@
           ? `Date limite dépassée dans le dernier relevé, mais ${pluriel(n, 'ce relevé a', 'ces relevés ont')} plus de 7 jours : la présence en rayon est à vérifier avant tout retrait.`
           : `Date limite dépassée dans le dernier relevé${aRetirer < n ? ` (${aRetirer} relevé${pluriel(aRetirer, '', 's')} de 7 jours ou moins : à retirer ; les autres, plus anciens : présence à vérifier)` : ' de 7 jours ou moins : à retirer'}.`,
         preuve: source, cible: LIEN.perimes, libelleAction: 'Voir la liste des produits périmés', urgence: 'Aujourd’hui', nature: verifierSeul ? 'Vérifier' : 'Retirer',
+        sources: sourcesReleve(rpc, derniereTourneeLe),
       }));
     }
     const proches = liste.filter((l) => jours(l) >= 0 && jours(l) <= SEUIL_PROCHE_JOURS);
@@ -59,6 +76,7 @@
         decision: `${n} produit${pluriel(n, ' arrive', 's arrivent')} à date limite d’ici 14 jours.`,
         pourquoi: `Date limite dans les 14 prochains jours, produits déjà périmés exclus${plusProche ? ` ; la plus proche le ${frJour(plusProche)}` : ''}.${tousAnciens ? ' Le relevé a plus de 7 jours : présence à vérifier.' : ''}`,
         preuve: source, cible: LIEN.j14, libelleAction: 'Voir les produits à date limite proche', urgence: 'Cette semaine', nature: 'Vérifier',
+        sources: sourcesReleve(rpc, derniereTourneeLe),
       }));
     }
     const age = derniereTourneeLe ? ageJours(derniereTourneeLe, aujourdhui) : null;
@@ -67,6 +85,7 @@
         decision: derniereTourneeLe ? `Contrôle des dates courtes à faire. Dernier contrôle des dates courtes le ${frJour(derniereTourneeLe)} : à refaire.` : 'Contrôle des dates courtes à faire. Aucun contrôle enregistré : à faire.',
         pourquoi: derniereTourneeLe ? `Aucune tournée terminée depuis ${age} jours (seuil : 15 jours, à la cadence des passations de commande fournisseurs).` : 'Aucune tournée terminée n’est enregistrée pour cette station.',
         preuve: derniereTourneeLe ? `Dernière tournée terminée le ${frJour(derniereTourneeLe)}.` : null, libelleAction: 'Lancer un contrôle des dates courtes', urgence: 'Cette semaine', nature: 'Contrôler',
+        sources: sourcesControle(derniereTourneeLe, age),
       }));
     }
     return out;
@@ -102,6 +121,11 @@
     let alertes = calculerAlertes(rpcOk ? rpc.value.data : null, derniere, jour);
     if (!tourOk || jour === null) alertes = alertes.filter((a) => a.ruleId !== 'DC-CONTROLE-ANCIEN'); // sans tournées ou sans jour de station, jamais un contrôle « ancien » deviné
     alertes.incomplet = !rpcOk || !tourOk || jour === null;
+    // Incrément 5 du lot moteur : chaque entrée `sources` reçoit la date de lecture de SA source (null si elle a échoué) ; tournées non lues : `non_lue`.
+    alertes.forEach((a) => (a.sources || []).forEach((s) => {
+      s.date_lecture = lus[s.source] !== undefined ? lus[s.source] : null;
+      if (s.source === 'dates_courtes_tournees' && !tourOk) s.disponibilite = 'non_lue';
+    }));
     return alertes;
   }
 
