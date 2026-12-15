@@ -1,6 +1,6 @@
 // Cockpit, lot R1 (refonte UX, jetons ; Guardian 7734170193, request-36) : les JETONS de NEXUS-Cockpit-v2.html seulement.
 // Prouve : (1) les jetons de Nuit repris de Tempo sont ceux de Tempo, (2) le Jour est celui de nexus-theme.js et déjà celui de Tempo, (3) les couleurs de secteur sont celles de Tempo, distinctes des qualifications,
-// (4) les contrastes, calculés ICI à partir des jetons réels, atteignent WCAG 2.2 AA (4,5:1 le texte, 3:1 les composants), (5) seuls les jetons annoncés ont changé (comparé à origin/production quand git est présent),
+// (4) les contrastes, calculés ICI à partir des jetons réels, atteignent WCAG 2.2 AA (4,5:1 le texte, 3:1 les composants), (5) seuls les jetons annoncés ont changé (comparé à deux commits d'ancrage nommés, plus à origin/production qui bouge),
 // (6) aucune feuille ni script partagé n'a été touché : le Cockpit garde les mêmes balises de feuille et de script. Aucun ?v= figé. Aucun navigateur : rien de visuel n'est vérifié ici.
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -76,19 +76,35 @@ console.log('  info  contrastes (texte) : ' + tableau.join(' | '));
 // ---- 5. Rien d'autre n'a changé
 const balises = (s) => (s.match(/<(?:script|link)\b[^>]*>/g) || []).join('\n');
 const sansJetons = (s) => s.replace(/\/\* Lot R1[\s\S]*?\*\/\s*:root\s*\{[^}]*\}\s*\/\* Jour : valeurs de secteur[\s\S]*?\*\/\s*:root\[data-theme="jour"\]\s*\{[^}]*\}/, '__JETONS__');
-let avant = null; try { avant = cp.execSync('git show origin/production:NEXUS-Cockpit-v2.html', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch (e) { avant = null; }
-if (avant === null) {
-  console.log('  SAUTÉ  comparaison au fichier d\'origin/production : git absent de cet arbre (arbre construit). Elle est jouée dans le dépôt de travail ; ici seules les épreuves 1 à 4 et l\'empreinte des règles de test_cockpit_1a_charte_20261214.js tiennent.');
+// Depuis la mise en Production de R1 (24790a78), « origin/production » n'est plus l'état d'avant R1 : la comparaison est ANCRÉE sur deux commits nommés et immuables, jamais sur une branche mouvante.
+//   ANCRE_AVANT = dbd88a3b (origine de production juste avant R1, aussi nommée dans le fichier .avant.json) ; ANCRE_R1 = a9784f5e (tête de #614, le lot R1 terminé).
+// Épreuve 5a : entre ces deux ancres, seuls les blocs de jetons ont changé (page identique octet pour octet ailleurs, mêmes balises, seul le Cockpit modifié hors tests et documentation).
+// Épreuve 5b : les blocs de jetons de la page courante sont EUX-MÊMES ceux de l'ancre R1 (aucune dérive des jetons depuis, ce que l'ancien test ne pouvait plus dire).
+const ANCRE_AVANT = 'dbd88a3b96715552ad51d8546cfb004b67461497', ANCRE_R1 = 'a9784f5eb7ac617b370d28151395df5a66203cb2';
+const git = (args) => { try { return cp.execFileSync('git', args, { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch (e) { return null; } };
+const avant = git(['show', ANCRE_AVANT + ':NEXUS-Cockpit-v2.html']), r1 = git(['show', ANCRE_R1 + ':NEXUS-Cockpit-v2.html']);
+const BLOCS = /\/\* Lot R1[\s\S]*?\*\/\s*:root\s*\{[^}]*\}\s*\/\* Jour : valeurs de secteur[\s\S]*?\*\/\s*:root\[data-theme="jour"\]\s*\{[^}]*\}/;
+function comparerAuxAncres(CKx, avantx, r1x) {
+  const avantSans = avantx.replace(/:root\{\s*--bg:#0B0F14;[\s\S]*?--sans:'IBM Plex Sans',sans-serif;\s*\}/, '__JETONS__');
+  const r1Sans = sansJetons(r1x);
+  return { reperes: avantSans.indexOf('__JETONS__') > 0 && r1Sans.indexOf('__JETONS__') > 0, identiqueHorsJetons: avantSans === r1Sans, balises: balises(avantx) === balises(r1x),
+    jetonsInchanges: (CKx.match(BLOCS) || [null])[0] !== null && (CKx.match(BLOCS) || [null])[0] === (r1x.match(BLOCS) || [undefined])[0] };
+}
+if (avant === null || r1 === null) {
+  console.log('  SAUTÉ  comparaison aux commits d\'ancrage (' + ANCRE_AVANT.slice(0, 8) + ', ' + ANCRE_R1.slice(0, 8) + ') : git ou l\'historique est absent de cet arbre (arbre construit). Elle est jouée dans le dépôt de travail et en CI (historique complet) ; ici seules les épreuves 1 à 4 et l\'empreinte des règles de test_cockpit_1a_charte_20261214.js tiennent.');
 } else {
-  const avantSans = avant.replace(/:root\{\s*--bg:#0B0F14;[\s\S]*?--sans:'IBM Plex Sans',sans-serif;\s*\}/, '__JETONS__');
-  ok(avantSans.indexOf('__JETONS__') > 0, 'repère : le bloc :root d\'avant R1 est retrouvé dans origin/production');
-  const apresSans = sansJetons(CK);
-  ok(apresSans.indexOf('__JETONS__') > 0, 'repère : les deux blocs de jetons de R1 sont retrouvés dans la page');
-  ok(avantSans === apresSans, 'hors des blocs de jetons, la page est identique octet pour octet à celle d\'origin/production (structure, ordre, comptage, moteurs, seuils, requêtes, ?v=)');
-  ok(balises(avant) === balises(CK), 'mêmes balises <script> et <link> (aucune feuille ni aucun script ajouté, retiré ou re-versionné)');
-  const diff = cp.execSync('git diff --name-only origin/production -- . ":(exclude)test_*" ', { cwd: __dirname, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const c = comparerAuxAncres(CK, avant, r1);
+  ok(c.reperes, 'repères : le bloc :root d\'avant R1 (ancre dbd88a3b) et les deux blocs de jetons de R1 (ancre a9784f5e) sont retrouvés');
+  ok(c.identiqueHorsJetons, 'entre les deux ancres, hors des blocs de jetons, la page est identique octet pour octet (structure, ordre, comptage, moteurs, seuils, requêtes, ?v=)');
+  ok(c.balises, 'entre les deux ancres, mêmes balises <script> et <link> (aucune feuille ni aucun script ajouté, retiré ou re-versionné)');
+  const diff = (git(['diff', '--name-only', ANCRE_AVANT, ANCRE_R1, '--', '.', ':(exclude)test_*']) || '').split('\n').filter(Boolean);
   const hors = diff.filter((f) => f !== 'NEXUS-Cockpit-v2.html' && !/^docs\//.test(f));
-  ok(hors.length === 0, 'seul NEXUS-Cockpit-v2.html est modifié hors tests et documentation (écarts : ' + (hors.join(', ') || 'aucun') + ')');
+  ok(hors.length === 0, 'entre les deux ancres, seul NEXUS-Cockpit-v2.html est modifié hors tests et documentation (écarts : ' + (hors.join(', ') || 'aucun') + ')');
+  ok(c.jetonsInchanges, 'les deux blocs de jetons de la page courante sont identiques à ceux de l\'ancre R1 (aucun jeton retiré, ajouté ou altéré depuis)');
+  // Mutants de l'épreuve elle-même : un jeton altéré dans la page courante, ou un écart hors jetons entre les ancres, doit rougir la comparaison.
+  const alt = CK.replace('--piste:#22C7B8;', '--piste:#22C7B9;'); ok(alt !== CK && !comparerAuxAncres(alt, avant, r1).jetonsInchanges, 'mutant « jeton altéré dans la page courante » : la dérive est vue');
+  const ret = CK.replace('--cyan-rgb:36,216,227;', ''); ok(ret !== CK && !comparerAuxAncres(ret, avant, r1).jetonsInchanges, 'mutant « jeton retiré de la page courante » : la dérive est vue');
+  const horsJ = r1.replace('<title>', '<title> '); ok(horsJ !== r1 && !comparerAuxAncres(CK, avant, horsJ).identiqueHorsJetons, 'mutant « écart hors jetons entre les ancres » : il est vu');
 }
 // Mutants : le test rougit si un jeton diverge de Tempo, si un contraste passe sous le seuil, si un secteur prend une couleur de qualification.
 const mut = (nom, f) => { const c = f(CK); if (c === CK) throw new Error('mutant sans effet : ' + nom); return c; };
