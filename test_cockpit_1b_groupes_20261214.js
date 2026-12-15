@@ -8,6 +8,11 @@ const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 const ETATS = require('./nexus-etats-conseiller.js');
+// Lot R3a : les compteurs Urgences, Interventions (Agir) et À organiser sont écrits sur les trois cartes-compteurs ET (Agir, Organiser) dans leur tuile, depuis la MÊME variable r.comptes ; ni le titre des urgences ni la phrase ne répètent les chiffres.
+const carteCompteur = (html, cible) => { const m = String(html).match(new RegExp('data-cible="' + cible + '"[^>]*>(?:(?!</button>).)*?<span class="nb">(\\d+)</span>')); return m ? Number(m[1]) : null; };
+// Recette V3 : le titre est « Urgences N » ; N est lu dans la MÊME variable que la carte-compteur (nombreUrgences) : on compare, jamais de calcul parallèle.
+const titreUrgencesNb = (html) => { const m = /role="heading" aria-level="2">Urgences <span class="urgences-nb">(\d+)<\/span>/.exec(html); return m ? Number(m[1]) : null; };
+const titreUrgencesSansNombre = (html) => titreUrgencesNb(html) !== null;
 
 // ---- Faux DOM minimal -------------------------------------------------------------------------------------
 function monde() {
@@ -29,7 +34,7 @@ function charger(CK, ctx = {}) {
   const base = {
     document: w.document, console, Number, String, Set, Date, Array, Object, Math, RegExp,
     PLANS_ACTION: [], RISQUES_QUALIFIES_SITE: [], SERVICES_OBSOLETES: [], RAPPELS_A_VENIR: [], TRAITES_DU_JOUR: null, SIGNAUX_RESOLUS: [], traitesHtml: () => '', NexusCycle: Object.assign({}, require('./nexus-conseiller-cycle.js'), { etatSignal: () => null, etatDecision: () => null }), JOURNAL_DECISIONS: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, pastilleEtat: () => '', echapperAVenir: (t) => t, aVenirHtml: () => "", MEILLEUR_SUCCES: null, PERIODE_AFFICHEE_FIN: null,
-    STOCK_EN_COURS: false, SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
+    STOCK_EN_COURS: false, HEURE_LECTURE: null, NexusConseillerDonnees: { dependancesAffichables: () => [] }, SOURCES_NON_LUES: new Set(), NOM_SOURCE_NON_LUE: { ventes: 'Ventes non lues', caisse: 'Caisse non lue', stock: 'Stock non lu', rappels: 'Rappels non lus', risques: 'Signaux de risque non lus' },
     actionNotee: () => false, classeEtat: () => 'etat-x', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '<span class="badge">b</span>' },
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
     preuveAffichee: (p) => p.preuve || null, dernierAffichage: [], BOUCLAGE_N: 0,
@@ -60,7 +65,8 @@ const PLANS = [
 const jourIlYA = (age) => { const n = new Date(); const d = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - age, 12)); return d.toISOString(); };
 const S = (id, niveau, conf, age = 2, impact = 0) => ({ id, niveau, niveau_confiance: conf, sujet: id, domaine: 'Marge', derniere_detection_le: age === null ? null : jourIlYA(age),
   // impact_mesure_eur est volontairement différent du montant de la phrase de justification (cas réel : 20 € contre 64 €) ; la carte doit suivre la phrase.
-  impact_mesure_eur: impact ? Math.round(impact / 3) : 0, historique_transitions: impact ? [{ motif: 'Impact mesuré (' + impact + ' €) sur 7 occurrences — la répétition démontre le risque.' }] : [] });
+  impact_mesure_eur: impact ? Math.round(impact / 3) : 0, recurrence_count: impact ? 7 : 0, // GO 7746809779 : montant et occurrences se lisent dans les champs structurés (retouche déclarée)
+   historique_transitions: impact ? [{ motif: 'Impact mesuré (' + impact + ' €) sur 7 occurrences — la répétition démontre le risque.' }] : [] });
 const SIGNAUX = [S('SA-ANO-A', 'anomalie', 'A'), S('SB-AVERE-B', 'risque_avere', 'B'), S('SC-FAIBLE-A', 'signal_faible', 'A'), S('SD-EXPO-C', 'exposition', 'C'), S('SE-ANO-D', 'anomalie', 'D'), S('SF-AVERE-C', 'risque_avere', 'C')];
 const occ = (txt, re) => (txt.match(re) || []).length;
 const tout = (w) => Object.keys(w.noeuds).map((k) => w.noeuds[k].innerHTML).join('\n');
@@ -74,7 +80,7 @@ function verifier(CK) {
     const html = tout(X.w);
     PLANS.forEach((p, i) => v('plan ' + p.candidate_id + (['R4', 'R3'].includes(p.candidate_id) ? ' n\'est plus dans Cockpit (lot 4a, A3 et A4)' : ' affiché une seule fois'), occ(html, new RegExp('id="plan-' + i + '"', 'g')) === (['R4', 'R3'].includes(p.candidate_id) ? 0 : 1)));
     const sansVolets = html.replace(/<section class="urg-detail"[\s\S]*?<\/section>/g, '');
-    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) + occ(sansVolets, new RegExp('class="urg-intitule">' + s.id + '<', 'g')) === 1));
+    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) + occ(sansVolets, new RegExp('class="urg-ctx">' + s.id + '<', 'g')) === 1));
     const urg = X.w.el('urgencesSection');
     const dansUrg = (re) => re.test(urg.innerHTML);
     v('urgences : écart de caisse critique', dansUrg(/id="plan-0"/));
@@ -82,7 +88,8 @@ function verifier(CK) {
     v('urgences : anomalie confiance A et risque avéré confiance B', dansUrg(/SIG-SA-ANO-A /) && dansUrg(/SIG-SB-AVERE-B /));
     v('urgences : rien d\'autre (ni caisse à vérifier, ni comptage, ni rappel en retard, ni R4, ni signal faible, ni confiance C ou D)',
       !dansUrg(/id="plan-1"/) && !dansUrg(/id="plan-3"/) && !dansUrg(/id="plan-4"/) && !dansUrg(/id="plan-5"/) && !dansUrg(/id="plan-6"/) && !dansUrg(/id="plan-7"/) && !dansUrg(/SIG-SC-FAIBLE-A |SIG-SD-EXPO-C |SIG-SE-ANO-D |SIG-SF-AVERE-C /));
-    v('urgences visibles (non masquées) et comptées', urg.hidden === false && /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(urg.innerHTML));
+    X.api.renderBriefMini();
+    v('urgences visibles (non masquées) et comptées', urg.hidden === false && titreUrgencesNb(urg.innerHTML) === 4 && carteCompteur(X.w.el('briefMini').innerHTML, 'urgences') === 4);
     // répartition par groupe
     const rep = X.api.repartition();
     v('Agir = ce qui n\'est PAS une urgence : caisse à vérifier (1) + signal faible A (1) = 2 ; les 4 urgences ne sont comptées que dans leur bloc (lot 4a, A1)', rep.comptes.agir === 2 && rep.urgences.plans.length + rep.urgences.signaux.length === 4);
@@ -114,12 +121,12 @@ function verifier(CK) {
     const stockage = { getItem: (k) => memoire[k] || null, setItem: (k, x) => { ecrit.push([k, x]); memoire[k] = x; } };
     const XE = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: true, localStorage: stockage }); XE.api.renderGroupes(); XE.api.renderBriefMini();
     const uE = XE.w.el('urgencesSection').innerHTML, sE = XE.w.el('briefMini').innerHTML;
-    v('stock en cours : le titre de la synthèse dit « en cours » et « pour l\'instant », jamais un total présenté comme final', /en cours, \d+ pour l'instant \(stock en lecture\)/.test(sE) && !/Vos priorités opérationnelles : \d+ \(/.test(sE));
-    v('stock en cours : les places des urgences attendues sont tenues (cases « Lecture du stock en cours »), la grille a déjà son nombre de colonnes final', /class="urg-attente"/.test(uE) && occ(uE, /class="urg-attente"/g) === 5 - occ(uE, /<button type="button" class="urg-carte"/g) && new RegExp('data-n="5"').test(uE) && /stock en cours de lecture/.test(uE));
+    v('stock en cours : le titre de la synthèse dit « en cours » et « pour l\'instant », jamais un total présenté comme final (les cartes-compteurs se disent provisoires)', /en cours, comptes provisoires \(stock en lecture\)/.test(sE) && !/Vos priorités opérationnelles : \d+ \(/.test(sE) && /aria-label="Urgences : \d+ \(provisoire, stock en lecture\)"/.test(sE));
+    v('stock en cours : les places des urgences attendues sont tenues (cases « Lecture du stock en cours »), la grille a déjà son nombre de colonnes final', /class="urg-attente"/.test(uE) && occ(uE, /class="urg-attente"/g) === 5 - occ(uE, /<button type="button" class="urg-carte carte-op"/g) && new RegExp('data-n="5"').test(uE) && /stock en cours de lecture/.test(uE));
     v('stock en cours : le repère de hauteur n\'est pas réécrit avec un compte partiel', ecrit.length === 0);
     const XF = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: false, localStorage: stockage }); XF.api.renderGroupes(); XF.api.renderBriefMini();
     const sF = XF.w.el('briefMini').innerHTML, uF = XF.w.el('urgencesSection').innerHTML;
-    v('stock lu : plus de case d\'attente, le titre porte le total, le repère de hauteur est écrit', !/urg-attente/.test(uF) && /Vos priorités opérationnelles : 8 \(/.test(sF) && ecrit.length === 1 && JSON.parse(ecrit[0][1]).n === 4);
+    v('stock lu : plus de case d\'attente, le titre ne porte plus de chiffre et les trois cartes font le total (8), le repère de hauteur est écrit', !/urg-attente/.test(uF) && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(sF) && carteCompteur(sF, 'urgences') + carteCompteur(sF, 'agir') + carteCompteur(sF, 'organiser') === 8 && ecrit.length === 1 && JSON.parse(ecrit[0][1]).n === 4);
     // 3. un seul groupe ouvert
     X.api.GROUPES.forEach((g) => { X.api.ouvrirGroupe(g, true); const ouverts = X.api.GROUPES.filter((h) => X.w.el('groupe-' + h).hidden === false); v('un seul groupe ouvert : ' + g, ouverts.length === 1 && ouverts[0] === g && X.w.el('tuile-' + g).getAttribute('aria-expanded') === 'true' && X.api.GROUPES.filter((h) => X.w.el('tuile-' + h).getAttribute('aria-expanded') === 'true').length === 1); v('urgences toujours visibles quand ' + g + ' est ouvert', X.w.el('urgencesSection').hidden === false); });
     // 4. groupe par défaut
@@ -130,7 +137,7 @@ function verifier(CK) {
     const Z = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); Z.api.renderGroupes(); Z.api.majTuiles(Z.api.repartition()); Z.api.ouvrirGroupe('suivre', true); Z.api.majTuiles(Z.api.repartition());
     v('le choix du manager n\'est pas écrasé par un rendu suivant', Z.api.getOuvert().o === 'suivre');
     X.api.majTuiles(X.api.repartition());
-    v('tuiles : compte et libellé accessible', X.w.el('compte-agir').textContent === '2' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
+    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'agir')) && X.w.el('compte-organiser').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'organiser')) && X.w.el('compte-suivre').textContent !== '' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
     // 5. clic : « Voir les N autres » et tuile
     const clic = X3.w.ecouteurs.click ? X3.w.ecouteurs.click[0] : null;
     v('un écouteur de clic gère les tuiles et « Voir les autres »', typeof clic === 'function');
@@ -140,17 +147,17 @@ function verifier(CK) {
     // 6. synthèse
     const Q = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, PERIODE_AFFICHEE_FIN: '2026-12-10' });
     Q.api.setDateCaisse('2026-12-08'); Q.api.renderBriefMini(); const s1 = Q.w.el('briefMini').innerHTML;
-    v('synthèse : « Vos priorités opérationnelles », première action recommandée = l\'urgence qualifiée, justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /Première action recommandée : <b>Décision CAISSE-CRIT<\/b>\./.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
-    v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus), aucun compteur de tuile ni d\'urgences répété', /Vos priorités opérationnelles : 8 \(4 urgences, 2 interventions, 2 actions à organiser\)/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 2 /* le titre et son attribut title (lot 4b-ter) */);
-    v('synthèse : le nombre d\'urgences n\'est écrit que dans le titre du bloc des urgences (un seul endroit)', (s1.match(/>4</g) || []).length === 0 && (Q.api.renderGroupes(), /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(Q.w.el('urgencesSection').innerHTML)));
-    v('synthèse : date la plus ancienne et source', /Donnée la plus ancienne : 08\/12 \(caisse\)\./.test(s1));
+    v('synthèse : « Vos priorités opérationnelles », action prioritaire en carte (action brève de l\'urgence qualifiée, sa phrase dans le détail), justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /<article class="action-carte" aria-label="Action prioritaire">/.test(s1) && /<p class="ap-decision">Recompter la caisse<\/p>/.test(s1) && /<details class="ap-det"><summary>Voir le détail<\/summary><div class="synthese-phrase">Décision CAISSE-CRIT\.<\/div>/.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette priorité \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
+    v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus) sur les trois cartes seulement, aucun compteur répété dans le titre', carteCompteur(s1, 'urgences') === 4 && carteCompteur(s1, 'agir') === 2 && carteCompteur(s1, 'organiser') === 2 && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 0 /* la phrase ne répète plus les chiffres (R3a) */);
+    v('le nombre d\'urgences : une seule variable ; écrit sur la carte-compteur et dans le titre « Urgences N » (égaux), jamais dans la phrase', carteCompteur(s1, 'urgences') === 4 && (s1.match(/>4</g) || []).length === 1 && (Q.api.renderGroupes(), titreUrgencesNb(Q.w.el('urgencesSection').innerHTML) === carteCompteur(s1, 'urgences')));
+    v('synthèse : la donnée la plus ancienne, avec sa source, dans la ligne d\'actualité et nommée comme globale', /Données : caisse au 08\/12 \(la plus ancienne lue\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
-    Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Donnée la plus ancienne : 05\/12 \(stock\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
+    Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Données : stock au 05\/12 \(la plus ancienne lue\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'en_retard', retard_jours: 3 }); Q.api.renderBriefMini(); v('synthèse : import Decenium en retard', /Ventes au 10\/12, import en retard de 3 jours\./.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'a_jour', retard_jours: 0 }); Q.api.renderBriefMini(); v('synthèse : import à jour, rien n\'est dit', !/import en retard/.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'en_retard', retard_jours: 1 }); Q.api.renderBriefMini(); v('synthèse : « 1 jour » au singulier', /import en retard de 1 jour\./.test(Q.w.el('briefMini').innerHTML));
     const R4seul = charger(CK, { PLANS_ACTION: [PLANS[7]], RISQUES_QUALIFIES_SITE: [] }); R4seul.api.renderBriefMini();
-    v('une baisse R2 n\'est jamais une urgence', !/des urgences qualifiées/.test(R4seul.w.el('briefMini').innerHTML) && /Première action recommandée : <b>Décision R2<\/b>\./.test(R4seul.w.el('briefMini').innerHTML) && R4seul.api.repartition().urgences.plans.length === 0);
+    v('une baisse R2 n\'est jamais une urgence', !/des urgences qualifiées/.test(R4seul.w.el('briefMini').innerHTML) && /class="synthese-phrase">Décision R2\./.test(R4seul.w.el('briefMini').innerHTML) && R4seul.api.repartition().urgences.plans.length === 0);
     const N0 = charger(CK, { SOURCES_NON_LUES: new Set(['caisse']) }); N0.api.renderBriefMini(); v('aucune action et une source non lue : elle est nommée, jamais « rien à signaler »', /Caisse non lue : l'état du jour ne peut pas être établi\./.test(N0.w.el('briefMini').innerHTML));
     const V0 = charger(CK, {}); V0.api.renderBriefMini(); v('aucune action : « Aucune priorité à traiter sur les lectures disponibles. »', /Aucune priorité à traiter sur les lectures disponibles\./.test(V0.w.el('briefMini').innerHTML));
     v('une source non lue est nommée sur la tuile de son groupe', (() => { const T = charger(CK, { PLANS_ACTION: PLANS, SOURCES_NON_LUES: new Set(['caisse']) }); T.api.renderGroupes(); T.api.majTuiles(T.api.repartition()); return /Caisse non lue/.test(T.w.el('alerte-agir').textContent) && !/Caisse non lue/.test(T.w.el('alerte-developper').textContent); })());
@@ -166,11 +173,11 @@ function verifier(CK) {
       v('« ☰ Menu » : le clic sur a.menu-btn ouvre le menu de la barre', clics === 1 && bloque === 1); monde.barre = null; }
     // 7. valeurs identiques : le contenu d'une carte est celui d'avant
     const carte = X.api.carteAction(PLANS[7], 7);
-    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /Échéance : cette semaine · Source : ventes</.test(carte) && /CETTE SEMAINE · Traiter/.test(carte) && !/Aujourd'hui/.test(carte));
+    v('carte : mêmes champs que l\'ancienne liste (décision, pourquoi, bouton, lien)', /Décision R2/.test(carte) && /Pourquoi R2/.test(carte) && /Noter cette décision/.test(carte) && /class="plan-meta">Source : ventes</.test(carte) && /Cette semaine · Traiter/.test(carte) && !/Aujourd'hui/.test(carte));
     // 4a-bis : la période des ventes réellement lues par la carte, jamais celle de la cadence
     const R2P = P('R2P', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300, periode_reference_debut: '2026-11-10', periode_reference_fin: '2026-11-30' });
-    v('carte R2 : « Échéance : cette semaine · Source : ventes du 10/11 au 30/11 » et « CETTE SEMAINE · Traiter »', (() => { const c = X.api.carteAction(R2P, 3); return /Échéance : cette semaine · Source : ventes du 10\/11 au 30\/11/.test(c) && /CETTE SEMAINE · Traiter/.test(c); })());
-    v('carte d\'un autre moteur : échéance et source inchangées', /Échéance : Aujourd'hui · Source : Caisse/.test(X.api.carteAction(PLANS[1], 1)));
+    v('carte R2 : « Source : ventes du 10/11 au 30/11 » (l\'échéance n\'est plus répétée : elle est dans la pastille « Cette semaine · Traiter »)', (() => { const c = X.api.carteAction(R2P, 3); return /class="plan-meta">Source : ventes du 10\/11 au 30\/11/.test(c) && !/Échéance : cette semaine/.test(c) && /Cette semaine · Traiter/.test(c); })());
+    v('carte d\'un autre moteur : échéance et source inchangées', /class="plan-meta">Source : Caisse</.test(X.api.carteAction(PLANS[1], 1)) && /Aujourd'hui/.test(X.api.carteAction(PLANS[1], 1)));
     // 4a-bis, A6 : forme RÉELLE de import_cadence_etat (migration 20261129160000), les ventes en retard, la période attendue de la cadence différente de celle des cartes
     const REEL = (ventes, stock, global) => ({ evaluable: true, jour: 1, heure: '08:00', fuseau: 'Indian/Reunion', exports: 'ventes_stock', echeance: '2026-12-02', premiere_echeance_manquee: '2026-12-02', retard_jours: 13, etat: global, ventes: { etat: ventes, suivi: true, dernier_import: '2026-12-01', periode_debut: '2026-12-02', periode_fin: '2026-12-13' }, stock: { etat: stock, suivi: true, dernier_import: '2026-12-10' } });
     const bandeau = (imp, plans) => { const A = charger(CK, { PLANS_ACTION: plans || [R2P] }); A.api.setImport(imp); A.api.renderGroupes(); return A.w.el('listeDevelopper').innerHTML; };
@@ -195,12 +202,12 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue', 'titrePilotage', 'titreAgir', 'titreAgirNb', 'titreAgirMot'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
   const iU = corpsHtml.indexOf('id="urgencesSection"'), iT = corpsHtml.indexOf('id="groupesTuiles"'), iA = corpsHtml.indexOf('id="groupe-agir"');
-  v('urgences hors accordéon : avant les tuiles et avant tout panneau', iU > 0 && iU < iT && iT < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
+  v('urgences hors accordéon : après le Pilotage opérationnel (les tuiles, ordre mobile de la V3 validée) et avant tout panneau', iT > 0 && iT < iU && iU < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection"(?: data-texte-moteur)? role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
   const CKsansSurvol = CK.replace(/@media \(hover: hover\) and \(pointer: fine\)\{[\s\S]*?\n  \}\n/, '').replace(/@media \(prefers-reduced-motion: reduce\)\{[\s\S]*?\n  \}\n/, '');
   v('urgences sans animation (la seule transition permise est le survol à la souris, lot 4b-bis)', !/\.urgences[^{]*\{[^}]*(animation|transition:(?!none))/.test(CKsansSurvol) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(CKsansSurvol) && /#urgencesSection, #urgencesSection \*\{animation:none !important;\}/.test(CK));
   v('formulaire de rappel fermé par défaut, bouton « Ajouter un rappel »', /<button type="button" class="rappel-ouvrir" id="rappelOuvrirBtn" aria-expanded="false" aria-controls="rappelForm">Ajouter un rappel<\/button>/.test(corpsHtml) && /<div class="rappel-form" id="rappelForm" hidden>/.test(corpsHtml));
@@ -216,7 +223,7 @@ function verifier(CK) {
   // Le lot 1c (Reveal) est venu après 1b : il pose lui-même Reveal, squelettes et data-racine (test_cockpit_1c_reveal_20261214.js).
   // ---- 1b-bis : fraîcheur des urgences, présentation compacte, cartes à 375 px (Guardian 7706969848) ----
   try {
-    const sujets = (html) => [...html.matchAll(/class="urg-intitule">([A-Z0-9-]+)</g)].map((m) => m[1]).concat([...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1])); // lot 4b-bis : la carte porte le sujet court
+    const sujets = (html) => [...html.matchAll(/class="urg-ctx">([A-Z0-9-]+)</g)].map((m) => m[1]).concat([...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1])); // lot 4b-bis : la carte porte le sujet court
     // fraîcheur : J-29 urgence ; J-30, J-31 et sans date : Suivre avec « dernière détection le JJ/MM »
     const F = [S('F29', 'anomalie', 'A', 29), S('F30', 'anomalie', 'A', 30), S('F31', 'anomalie', 'A', 31), S('FSANS', 'risque_avere', 'B', null), S('F31C', 'anomalie', 'C', 31)];
     const XF = charger(CK, { RISQUES_QUALIFIES_SITE: F }); XF.api.renderGroupes();
@@ -227,36 +234,38 @@ function verifier(CK) {
     v('fraîcheur : sans date de détection, jamais une urgence', !/SIG-FSANS /.test(uF) && /SIG-FSANS /.test(sF));
     const j31 = new Date(jourIlYA(31)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
     v('fraîcheur : Suivre dit « dernière détection le JJ/MM »', new RegExp('SIG-F31 [\\s\\S]*?dernière détection le ' + j31.replace('/', '\\/')).test(sF));
-    v('fraîcheur : une seule urgence comptée', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(uF) && XF.api.repartition().urgences.signaux.length === 1);
+    v('fraîcheur : une seule urgence comptée', titreUrgencesSansNombre(uF) && (XF.api.renderBriefMini(), carteCompteur(XF.w.el('briefMini').innerHTML, 'urgences')) === 1 && XF.api.repartition().urgences.signaux.length === 1);
     v('fraîcheur : les comptes suivent (lot 4a : Suivre 0, les signaux anciens ou C sont en observation hors compte ; Agir 0, l\'urgence n\'est comptée que dans son bloc)', XF.api.repartition().comptes.suivre === 0 && XF.api.repartition().comptes.agir === 0);
     // synthèse et compte
     XF.api.renderBriefMini(); const sy = XF.w.el('briefMini').innerHTML;
-    v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(XF.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-F29 /.test(sy));
+    v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', carteCompteur(XF.w.el('briefMini').innerHTML, 'urgences') === 1 && titreUrgencesSansNombre(XF.w.el('urgencesSection').innerHTML) && /class="synthese-phrase">SIG-F29 /.test(sy));
     const XS = charger(CK, { RISQUES_QUALIFIES_SITE: [S('P31', 'anomalie', 'A', 31)] }); XS.api.renderGroupes(); XS.api.renderBriefMini();
     v('synthèse : sans urgence fraîche, aucune urgence annoncée ni affichée', !/des urgences qualifiées/.test(XS.w.el('briefMini').innerHTML) && XS.w.el('urgencesSection').hidden === true);
     // Lot 4b : TOUTES les urgences visibles, une carte entière cliquable par urgence, détail secondaire
     const Q = [S('Q1', 'anomalie', 'A', 5, 10), S('Q2', 'anomalie', 'A', 1, 10), S('Q3', 'risque_avere', 'B', 3, 10), S('Q4', 'anomalie', 'B', 1, 500)];
     const XQ = charger(CK, { RISQUES_QUALIFIES_SITE: Q }); XQ.api.renderGroupes();
     const uQ = XQ.w.el('urgencesSection').innerHTML, grilleQ = uQ.split('<div class="urg-details">')[0], voletsQ = uQ.split('<div class="urg-details">')[1] || '';
-    v('quatre urgences : les QUATRE cartes sont visibles, aucun « Voir les autres », aucun repli, aucun carrousel', (grilleQ.match(/<button type="button" class="urg-carte"/g) || []).length === 4 && !/voir-autres|groupe-reste/.test(uQ) && !/carrousel|scroll-snap|overflow-x/.test(CK) && /<div class="urg-grille" data-n="4">/.test(uQ) && /urgences-nb">4</.test(uQ));
+    v('quatre urgences : les QUATRE cartes sont visibles, aucun « Voir les autres », aucun repli, aucun carrousel', (grilleQ.match(/<button type="button" class="urg-carte carte-op"/g) || []).length === 4 && !/voir-autres|groupe-reste/.test(uQ) && !/carrousel|scroll-snap|overflow-x/.test(CK) && /<div class="urg-grille" data-n="4">/.test(uQ) && titreUrgencesSansNombre(uQ) && (XQ.api.renderBriefMini(), carteCompteur(XQ.w.el('briefMini').innerHTML, 'urgences')) === 4);
     v('urgences triées par dernière détection puis impact : Q4 (J-1, 500 €), Q2 (J-1), Q3 (J-3), Q1 (J-5)', sujets(grilleQ).join(',') === 'Q4,Q2,Q3,Q1');
     const X9 = charger(CK, { RISQUES_QUALIFIES_SITE: Q.concat([S('Q5', 'anomalie', 'A', 7), S('Q6', 'anomalie', 'A', 8)]) }); X9.api.renderGroupes();
-    v('six urgences : six cartes visibles (plus de plafond de trois)', (X9.w.el('urgencesSection').innerHTML.match(/<button type="button" class="urg-carte"/g) || []).length === 6);
-    v('carte entière cliquable : un seul bouton, qualification écrite (« Anomalie », « Risque avéré »), domaine en texte, intitulé, montant mesuré, occurrences, intervention', /<button type="button" class="urg-carte" id="sig-0" aria-expanded="false" aria-controls="urg-det-0">/.test(grilleQ) && /class="urg-qualif-texte" data-niveau="anomalie">Anomalie</.test(grilleQ) && /data-niveau="risque_avere">Risque avéré</.test(grilleQ) && /class="urg-domaine">Marge</.test(grilleQ) && /class="urg-montant">500 €</.test(grilleQ) && /class="urg-occ">7 occurrences</.test(grilleQ));
-    v('le montant de la carte est celui de la phrase de justification du volet (500 | 7), et diffère de impact_mesure_eur (167)', /class="urg-montant">500 €/.test(grilleQ) && /Impact mesuré \(500 €\) sur 7 occurrences/.test(voletsQ) && Q[3].impact_mesure_eur === 167);
+    v('six urgences : six cartes visibles (plus de plafond de trois)', (X9.w.el('urgencesSection').innerHTML.match(/<button type="button" class="urg-carte carte-op"/g) || []).length === 6);
+    v('carte entière cliquable : un seul bouton, qualification écrite (« Anomalie », « Risque avéré »), domaine en texte, intitulé, montant mesuré, occurrences, intervention', /<button type="button" class="urg-carte carte-op" id="sig-0"(?: data-source-id="[^"]*")?(?: data-secteur="\w+")? aria-expanded="false" aria-controls="urg-det-0">/.test(grilleQ) && /class="urg-qualif-texte" data-niveau="anomalie">Anomalie</.test(grilleQ) && /data-niveau="risque_avere">Risque avéré</.test(grilleQ) && /class="urg-domaine">Marge</.test(grilleQ) && /class="urg-montant"><span class="mnt"[^>]*aria-label="167,00 €"/.test(grilleQ) && /class="urg-occ">7 occurrences</.test(grilleQ));
+    // RETOUCHE DÉCLARÉE (GO du gérant 7746809779, ce point seul) : la carte exigeait la lecture du motif (500) ; elle exige désormais le CHAMP STRUCTURÉ impact_mesure_eur (167). Le volet garde la phrase du moteur, inchangée (500).
+    v('le montant de la carte est le champ structuré impact_mesure_eur (167), jamais le nombre de la phrase du volet (500)', /class="urg-montant"><span class="mnt"[^>]*aria-label="167,00 €"/.test(grilleQ) && !/aria-label="500,00 €"/.test(grilleQ) && /Impact mesuré \(500,00 €\) sur 7 occurrences/.test(voletsQ) && Q[3].impact_mesure_eur === 167);
     v('volet de détail secondaire : replié, un par urgence, avec la justification ; les gestes de 3c y sont (jamais dans la carte, jamais un bouton dans un bouton)', (voletsQ.match(/<section class="urg-detail"[^>]*hidden>/g) || []).length === 4 && !/signal-geste|<button[^>]*signal-geste/.test(grilleQ));
     const XI = charger(CK, { RISQUES_QUALIFIES_SITE: [S('IA', 'anomalie', 'A', 2, 0), Object.assign(S('IB', 'anomalie', 'A', 2, 0), { impact_mesure_eur: 20, historique_transitions: [{ motif: 'Impact mesuré de 12 € — suffisamment matériel.' }] })] }); XI.api.renderGroupes();
     const uI = XI.w.el('urgencesSection').innerHTML.split('<div class="urg-details">')[0];
-    v('montant : « Impact mesuré de 12 € » repris tel quel ; sans montant dans la phrase, aucun montant sur la carte (impact_mesure_eur 20 n\'est pas affiché)', /class="urg-montant">12 €</.test(uI) && !/20 €|20 €/.test(uI) && (uI.match(/class="urg-montant"/g) || []).length === 1);
+    // RETOUCHE DÉCLARÉE (GO 7746809779) : la carte affiche le champ structuré (20), jamais le « 12 € » de la phrase ; un signal sans champ (IA, 0) n'affiche aucun montant.
+    v('montant : le champ impact_mesure_eur (20) est affiché ; le « 12 € » de la phrase n\'est pas lu ; sans champ, aucun montant sur la carte', /class="urg-montant"><span class="mnt"[^>]*aria-label="20,00 €"/.test(uI) && !/aria-label="12,00 €"/.test(uI) && (uI.match(/class="urg-montant"/g) || []).length === 1);
     const uP0 = (() => { const Y = charger(CK, { PLANS_ACTION: [P('CAISSE-CRIT', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { auditId: 'a1' })] }); Y.api.renderGroupes(); return Y.w.el('urgencesSection').innerHTML; })();
     v('un plan urgent : icône NEXUS de la caisse (mod-verify), domaine écrit, qualification du composant, identifiant de plan conservé, corps dans le volet', /id="plan-0"/.test(uP0) && /class="urg-domaine">Caisse</.test(uP0) && /<span class="badge">b<\/span>/.test(uP0) && /class="urg-detail"/.test(uP0) && /Pourquoi CAISSE-CRIT/.test(uP0));
     XQ.api.renderBriefMini();
-    v('synthèse : 4 urgences, la première action est la plus récente (Q4)', /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(XQ.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
+    v('synthèse : 4 urgences, la première action est la plus récente (Q4)', carteCompteur(XQ.w.el('briefMini').innerHTML, 'urgences') === 4 && titreUrgencesSansNombre(XQ.w.el('urgencesSection').innerHTML) && /class="synthese-phrase">SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
     v('clic sur une carte : ouvre son volet (aria-expanded, hidden) et referme les autres, un seul volet à la fois', /const urg = e\.target\.closest && e\.target\.closest\('\.urg-carte'\);\s*if \(urg\) \{ ouvrirUrgence\(urg\); return; \}/.test(CK) && /function ouvrirUrgence\(carte\) \{[\s\S]*?c\.setAttribute\('aria-expanded', 'false'\)[\s\S]*?d\.hidden = true;[\s\S]*?carte\.setAttribute\('aria-expanded', 'true'\)[\s\S]*?d\.hidden = false;/.test(CK));
     // cartes à 375 px : le badge sur sa propre ligne, le texte pleine largeur, le bureau inchangé
     v('cartes d\'action : badge au-dessus du texte, sur sa propre ligne', /\.plan-head\{display:grid; grid-template-columns:minmax\(0,1fr\) auto; grid-template-areas:"badge badge" "texte chevron";/.test(CK) && /\.plan-head > :first-child\{grid-area:badge; justify-self:start;\}/.test(CK));
     v('cartes d\'action : le texte prend toute la largeur (aucune largeur maximale ni colonne étroite)', /\.plan-head > \.plan-action-teaser\{grid-area:texte;\}/.test(CK) && !/\.plan-head > \.plan-action-teaser\{[^}]*(max-width|width:\d)/.test(CK));
-    v('cartes d\'action : chevron à droite du texte ; sur le bureau, la ligne unique d\'avant', /\.plan-head > \.plan-chevron\{grid-area:chevron;/.test(CK) && /body\.nexus-desktop \.plan-head\{display:flex; align-items:center; gap:12px;\}/.test(CK));
+    v('cartes d\'action : chevron à droite du texte ; sur le bureau aussi la pastille est au-dessus du titre (recette du 15/12 : plus de ligne unique avec colonne de pastille)', /\.plan-head > \.plan-chevron\{grid-area:chevron;/.test(CK) && /body\.nexus-desktop \.plan-head\{display:grid; align-items:start;\}/.test(CK));
     v('toutes les cartes des quatre groupes passent par .plan-head (pire produit, baisse, conseiller, stock compris)', (CK.match(/class="plan-head"/g) || []).length === 4 && /class="plan-head"/.test(lire('nexus-cockpit-stock-v3.js')));
     v('bouton « Voir les autres » : libellé propre à chaque liste', /plus\.dataset\.libelle \|\| `Voir les \$\{plus\.dataset\.n\} autres`/.test(CK) && /e\.target\.closest && e\.target\.closest\('\.urg-carte'\)/.test(CK));
     v('4b : aucune couleur ni durée en dur dans les ajouts, rouge réservé à la qualification écrite (jamais le fond ou la bordure de la carte), aucune animation', (() => { const css = (CK.match(/\/\* Lot 4b \(référentiel v1\.2\) : plus de grand conteneur rouge[\s\S]*?\.urg-detail-titre\{[^}]*\}/) || [''])[0]; return css.length > 500 && !/#[0-9a-fA-F]{3,6}\b|rgba?\(\s*\d/.test(css) && !/\d+m?s\b/.test(css.replace(/\d+px/g, '')) && !/\.urg-carte\{[^}]*(--t-red|--red)/.test(css) && /\.urg-qualif-texte\[data-niveau="risque_avere"\]\{[^}]*--t-red/.test(css) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(css); })());
@@ -296,14 +305,14 @@ const MUT = [
   ['le volet de détail est ouvert d\'office', rep('aria-label="Détail de l\'urgence" hidden>', 'aria-label="Détail de l\'urgence">')],
   ['plusieurs volets restent ouverts', rep("c.setAttribute('aria-expanded', 'false'); const d =", "c.setAttribute('data-x', 'false'); const d =")],
   ['la carte perd son domaine écrit', rep('<span class="urg-domaine">${domaine}</span>', '')],
-  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montant}</span>` : \'\'}', '')],
+  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : \'\'}', '')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
-  ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}', '')],
+  ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:grid; align-items:start;}', '')],
   ['le bouton « Voir les autres » oublie son libellé', rep("(plus.dataset.libelle || `Voir les ${plus.dataset.n} autres`)", '`Voir les ${plus.dataset.n} autres`')],
   ['Agir n\'est plus le groupe par défaut', rep("GROUPES.find(g => comptes[g] > 0) || 'agir'", "[...GROUPES].reverse().find(g => comptes[g] > 0) || 'agir'")],
   ['le formulaire de rappel s\'ouvre tout seul', rep('<div class="rappel-form" id="rappelForm" hidden>', '<div class="rappel-form" id="rappelForm">')],
-  ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir"></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
+  ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir" data-texte-moteur></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
   ['une urgence apparaît aussi dans son groupe (doublon)', rep(".filter(({ p }) => !planUrgent(p))", "")],
   ['la date inconnue est ignorée', rep("if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);", "")],
   ['A6 : le bandeau lit la période de la cadence au lieu de celle des cartes', rep("const periodes = (plans || []).map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);", "const periodes = [{ periode_reference_debut: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_debut, periode_reference_fin: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_fin }].filter(p => p.periode_reference_debut);")],
@@ -314,12 +323,18 @@ const MUT = [
   ['l\'import en retard n\'est plus dit', rep("if (etatImport === 'en_retard' &&", "if (false &&")],
   ['les services ouverts ne sont plus comptés', rep("((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0)", '0')],
   ['la source non lue n\'est plus nommée sur la tuile', rep("a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k))", "a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => false)")],
-  ['un composant perd son groupe (stock hors Suivre)', rep('<div class="groupe-secondaire" id="stockSuivre"></div>', '')],
+  ['un composant perd son groupe (stock hors Suivre)', rep('<div class="groupe-secondaire" id="stockSuivre" data-texte-moteur></div>', '')],
   ['« ☰ Menu » suit de nouveau le lien', rep('e.preventDefault();\n      barre.click();', 'barre.click();')],
   ['« ☰ Menu » copie la feuille au lieu de réutiliser la barre', rep("'#nexus-barre-mobile button[aria-haspopup=\"dialog\"]'", "'#nexus-menu-mobile'")],
   ['« ☰ Menu » ne branche plus rien', rep("if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }", "if (lienMenu) { return; }")],
   ['période collée au libellé', rep('#nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}', '#nouvellesTitle{justify-content:flex-start;}')],
   ['période non repliée sous 480 px', rep('@media (max-width:480px){ #nouvellesTitle{flex-direction:column;', '@media (max-width:480px){ #nouvellesTitleX{flex-direction:column;')],
+  ['compteur réécrit dans la phrase de synthèse', rep("return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles' };", "return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles : ' + (nbUrgent + agir + organiser) + ' (' + nbUrgent + ' urgences)' };")],
+  ['le titre « Urgences N » calcule son nombre à part de la carte-compteur', rep('Urgences <span class="urgences-nb">${nUrg}</span>${STOCK', 'Urgences <span class="urgences-nb">${nUrg + 1}</span>${STOCK')],
+  ['la tuile Agir calcule son nombre autrement que la carte Interventions', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] + (g === 'agir' ? 1 : 0));")],
+  ['la tuile Organiser calcule son nombre autrement que la carte À organiser', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] - (g === 'organiser' ? 1 : 0));")],
+  ['la carte Interventions ne lit plus la même répartition', rep("${carte('agir', agir, 'Interventions')}", "${carte('agir', agir + 1, 'Interventions')}")],
+  ['montant lu dans le motif (phrase du moteur)', rep("valeur = montantStructure(s.impact_mesure_eur);", "valeur = Number(((s.historique_transitions || [{}])[0].motif || '').replace(/[^0-9]/g, '').slice(0, 2)) || null;")],
   ['animation sur les cartes d\'urgence', rep('.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}', '.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;} .urg-carte{transition:0.15s;}')],
 ];
 MUT.forEach(([nom, f]) => { const s2 = f(CK); ok(s2 !== CK && (() => { try { return verifier(s2).some(([, c]) => !c); } catch (e) { return true; } })(), 'mutant « ' + nom + ' » : détecté'); });

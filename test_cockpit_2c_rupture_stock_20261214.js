@@ -48,7 +48,7 @@ async function ouvrir(dossier, etats, opts) {
     const f = g.NexusConseillerDonnees.chargerCandidatsRuptureReelle; g.NexusConseillerDonnees = Object.assign({}, g.NexusConseillerDonnees, { chargerCandidatsRuptureReelle: (c, s, o) => f(c, s, Object.assign({}, o, { attenteMs: opts.attenteMs })) });
   }
   if (opts.sansMoteur) { g.NexusStock = undefined; }
-  vm.runInContext('let JOUR_STATION = null; let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = null;\n' + corps(page, 'function jourDuClassement') + '\n' + corps(page, 'async function chargerJournalDecisions') + '\n' + corps(page, 'async function construirePlansAction') + '\nthis.__ouvrir = async () => { await chargerJournalDecisions(); return construirePlansAction(); };\nthis.__nonLues = () => Array.from(SOURCES_NON_LUES);', g);
+  vm.runInContext('let JOUR_STATION = null; let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = null, HEURE_LECTURE = null;\n' + corps(page, 'function jourDuClassement') + '\n' + corps(page, 'async function chargerJournalDecisions') + '\n' + corps(page, 'async function construirePlansAction') + '\nthis.__ouvrir = async () => { await chargerJournalDecisions(); return construirePlansAction(); };\nthis.__nonLues = () => Array.from(SOURCES_NON_LUES);', g);
   if (opts.sectionStock && g.NexusStock) await g.NexusStock.chargerEtat(SITE); // la section Stock de la page lit la même réponse (nexus-cockpit-stock-v3.js)
   const plans = await g.__ouvrir();
   return { plans, journal, nonLues: g.__nonLues(), g };

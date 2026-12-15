@@ -77,10 +77,19 @@
   // UNE fonction de lecture. Rend un tableau de candidats ; `.incomplet` vaut true si une des deux lectures a échoué (l'appelant nomme alors « Dates courtes non lues »,
   // les alertes que l'autre lecture a permis de calculer sont conservées). `droit_refuse` (compte hors gestion) : aucune alerte et aucune panne nommée, ce compte n'a pas accès à Dates courtes.
   async function chargerAlertesDatesCourtes(client, siteId, opts) {
+    // Lot moteur, incrément 1 : l'enveloppe pose les dates de lecture rapportées par la lecture dans `lus` ; le corps de la lecture est inchangé (une panne double lève toujours).
+    const lus = { dates_courtes_prevention_pertes: null, dates_courtes_tournees: null };
+    const alertes = await lireAlertesDatesCourtes(client, siteId, opts, lus);
+    return Object.defineProperty(alertes, 'dates_lecture', { value: Object.freeze(Object.assign({}, lus)), enumerable: false, configurable: true, writable: false });
+  }
+  async function lireAlertesDatesCourtes(client, siteId, opts, lus) {
     if (global.NexusSiteRequis && global.NexusSiteRequis.exiger) global.NexusSiteRequis.exiger(siteId, 'chargerAlertesDatesCourtes');
+    // Lot moteur, incrément 1 (fiche #613, A2) : date de lecture de CHAQUE source, prise à la fin réelle de sa lecture (ISO ; null si elle a échoué), posée sur le tableau rendu
+    // en propriété NON ÉNUMÉRABLE `dates_lecture` : invisible à JSON, Object.keys et aux comparaisons profondes ; elle ne touche ni le filtrage ni les alertes.
+    const finLecture = (cle) => (v) => { if (v && !v.error) lus[cle] = new Date().toISOString(); return v; };
     const [rpc, tournee] = await Promise.allSettled([
-      client.rpc('dates_courtes_prevention_pertes'),
-      client.from('dates_courtes_tournees').select('etat, terminee_le').eq('site', siteId).neq('etat', 'ANNULEE').not('terminee_le', 'is', null).order('terminee_le', { ascending: false }).limit(1),
+      Promise.resolve(client.rpc('dates_courtes_prevention_pertes')).then(finLecture('dates_courtes_prevention_pertes')),
+      Promise.resolve(client.from('dates_courtes_tournees').select('etat, terminee_le').eq('site', siteId).neq('etat', 'ANNULEE').not('terminee_le', 'is', null).order('terminee_le', { ascending: false }).limit(1)).then(finLecture('dates_courtes_tournees')),
     ]);
     const rpcOk = rpc.status === 'fulfilled' && !rpc.value.error, tourOk = tournee.status === 'fulfilled' && !tournee.value.error;
     const refus = rpc.status === 'fulfilled' && rpc.value.error && /droit_refuse/.test(rpc.value.error.message || '');

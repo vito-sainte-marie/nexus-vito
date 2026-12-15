@@ -21,7 +21,7 @@ async function epreuves(dir) {
 
   // A. cause 1 : la hauteur fixe de deux lignes du titre n'existe plus ; la vue bureau garde sa ligne unique
   ok(!/\.synthese-titre\{[^}]*height:\s*34px/.test(css) && !/body:not\(\.nexus-desktop\) \.synthese-titre\{[^}]*(height|line-clamp)/.test(css), 'le titre de la synthèse n\'a plus de hauteur fixe de deux lignes (hauteur naturelle : une ligne quand le texte tient sur une ligne)');
-  ok(/body\.nexus-desktop \.synthese-titre, body\.nexus-desktop \.synthese-meta\{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\}/.test(css), 'vue bureau : titre sur une ligne, inchangé');
+  ok(/body\.nexus-desktop \.synthese-titre\{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\}/.test(css) && /\.synthese-meta\{white-space:normal; overflow:visible; text-overflow:clip;\}/.test(css), 'vue bureau : le titre reste sur une ligne ; la ligne d\'actualité passe à la ligne (aucune troncature d\'information métier, recette V3 du 15/12)');
 
   // B. cause 2 : les places « Lecture du stock en cours » ne servent QUE pendant la lecture (jamais de case fantôme dans l'état final)
   const aj = /let attente = [^\n]*\n[\s\S]*?const largeurEcran = [^\n]*\n\s*const colonnes = [^\n]*\n\s*if \([^\n]*\) attente = [^\n]*\n/.exec(CK);
@@ -62,7 +62,7 @@ async function epreuves(dir) {
 (async () => {
   await epreuves(__dirname);
   const MUT = [
-    ['titre à deux lignes réservées partout', 'NEXUS-Cockpit-v2.html', '  body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{', '  body:not(.nexus-desktop) .synthese-titre{height:34px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;}\n  body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{'],
+    ['titre à deux lignes réservées partout', 'NEXUS-Cockpit-v2.html', '  body.nexus-desktop .synthese-titre{', '  body:not(.nexus-desktop) .synthese-titre{height:34px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;}\n  body.nexus-desktop .synthese-titre{'],
     ['réserve du titre plus haute que le texte final', 'NEXUS-Cockpit-v2.html', '  .synthese-titre{margin:0;', '  .synthese-titre{min-height:34px; margin:0;'],
     ['case fantôme dans l\'état final', 'NEXUS-Cockpit-v2.html', 'if (STOCK_EN_COURS && colonnes && nUrg + attente > 0)', 'if (colonnes && nUrg + attente > 0)'],
     ['en-tête qui change de hauteur au premier rendu', 'NEXUS-Cockpit-v2.html', 'margin-top:12px; min-height:44px;}', 'margin-top:12px;}'],

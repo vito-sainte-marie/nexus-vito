@@ -13,18 +13,18 @@ function epreuves(dir) {
   const fn = bloc(CK, 'function phraseTotal');
   ok(fn.length > 50, 'phraseTotal existe');
   const ctx = {}; vm.runInNewContext(fn + ';this.f=phraseTotal;', ctx); const f = ctx.f;
-  ok(f(4, 2, 3).n === 9 && f(4, 2, 3).texte === 'Vos priorités opérationnelles : 9 (4 urgences, 2 interventions, 3 actions à organiser)', 'le total est 9 = 4 urgences + 2 interventions + 3 actions à organiser (Développer et Suivre exclus, pas 15)');
-  ok(f(1, 1, 1).texte === 'Vos priorités opérationnelles : 3 (1 urgence, 1 intervention, 1 action à organiser)', 'le singulier est respecté');
-  ok(f(0, 2, 0).texte === 'Vos priorités opérationnelles : 2 (2 interventions)' && f(0, 0, 0).texte === 'Vos priorités opérationnelles' && f(0, 0, 0).n === 0, 'un groupe à zéro n\'est pas écrit ; tout à zéro : pas de nombre');
-  ok(/const pt0 = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{pt\.texte\}<\/h2>/.test(CK), 'le titre de la synthèse porte le total, une seule fois');
+  ok(f(4, 2, 3).n === 9 && f(4, 2, 3).texte === 'Vos priorités opérationnelles', 'le total est 9 = 4 urgences + 2 interventions + 3 actions à organiser (Développer et Suivre exclus, pas 15)');
+  ok(f(1, 1, 1).n === 3 && f(1, 1, 1).texte === 'Vos priorités opérationnelles', 'le total 1 + 1 + 1 = 3 reste calculé ; la phrase ne répète plus les chiffres (les cartes-compteurs les portent)');
+  ok(f(0, 2, 0).n === 2 && f(0, 0, 0).texte === 'Vos priorités opérationnelles' && f(0, 0, 0).n === 0, 'tout à zéro : total nul, phrase sans nombre');
+  ok(/const pt0 = phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(CK) && /<h2 class="synthese-titre" title="\$\{pt\.texte\}">\$\{pt\.texte\}<\/h2>/.test(CK), 'le titre de la synthèse ne porte plus de chiffre (les cartes-compteurs les portent)');
   ok(!/Elles regroupent|synthese-types|sortesDePriorites|synthese-total/.test(CK), 'plus de paragraphe « Elles regroupent… », plus de second total');
-  ok(/Première action recommandée : <b>/.test(CK) && /Pourquoi cette action en premier \?/.test(CK), 'première action et justification dépliable conservées');
+  ok(/class="ap-decision"/.test(CK) && /Pourquoi cette priorité \?/.test(CK), 'première action et justification dépliable conservées');
   // 2. carte sans doublon
-  ok(/intitule = NexusRisques\.sujetSignal\(s\) \|\| domaine/.test(CK) && !/intitule = lg\.entete/.test(CK), 'carte d\'un signal : titre court (« Quart 1 »), le domaine et la qualification ne sont pas répétés dans le titre');
-  ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{intitule\}<\/div>` : ''\}\$\{detail\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
+  ok(/contexte = NexusRisques\.sujetSignal\(s\) \|\| domaine/.test(CK) && /intitule = `Écart constaté\$\{rec > 1 \?/.test(CK) && !/intitule = lg\.entete/.test(CK), 'carte d\'un signal : titre = phrase courte du signal (« Écart constaté, 7 fois »), l\'identifiant (« Quart 1 ») passe en contexte ; le domaine et la qualification ne sont pas répétés dans le titre');
+  ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{texteFrHtml\(intitule\)\}<\/div>` : ''\}\$\{texteFrHtml\(detail\)\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
   ok(/<span class="urg-chiffres">/.test(CK) && /\.urg-montant\{[^}]*font-size:22px/.test(CK), 'montant à 22 px au moins, avec les occurrences');
   // hauteurs de carte (la réserve doit suivre : voir test 1c)
-  ok(/grid-auto-rows:168px; gap:8px/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:136px;/.test(CK) && /px\(2, 168\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte : 168 px (2 colonnes), 136 px (3 et 4 colonnes), réserve alignée');
+  ok(/grid-auto-rows:auto; align-items:stretch; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte naturelles (lignes automatiques) ; réserve estimée à 150 px (1 colonne) et 136 px (3 et 4 colonnes)');
   // 3. tuiles : pictogramme 48 px, aide, fond teinté ouvert
   ['agir', 'organiser', 'developper', 'suivre'].forEach((g) => {
     ok(new RegExp('id="tuile-' + g + '"[^>]*><span class="groupe-picto" data-picto="' + g + '"').test(CK) && new RegExp('id="aide-' + g + '"').test(CK), 'tuile ' + g + ' : pictogramme, nom, compteur et ligne d\'aide');
@@ -41,7 +41,7 @@ function epreuves(dir) {
   ok(/\.urg-carte:hover\{border-color:var\(--t-red\);\}/.test(surv) && /\.groupe-tuile\[data-groupe="agir"\]:hover\{border-color:var\(--t-amber\)/.test(surv) && /\.groupe-tuile\[data-groupe="developper"\]:hover\{border-color:var\(--green\)/.test(surv), 'bordure de survol à la couleur de l\'élément (urgence critique, couleur du groupe)');
   ok(/\.urg-carte:hover::after, \.groupe-tuile:hover::after\{opacity:1;/.test(surv) && /\.plan-card:not\(\.open\):hover \.plan-chevron\{transform:translateX\(2px\);\}/.test(surv), 'le chevron s\'allume ; celui des lignes d\'action avance de 2 px');
   ok(/transition:transform \.2s ease, box-shadow \.2s ease, border-color \.2s ease/.test(surv), 'transition de 0,2 s, seulement dans le media de survol');
-  ok(!/:hover[^{]*\{[^}]*transform:(?!none)/.test(CK.replace(surv, '')), 'aucun survol hors du media (souris seulement)');
+  ok(!/:hover[^{]*\{[^}]*transform:(?!none)/.test(CK.replace(surv, '').replace(/\/\* CONVENTION DES CARTES OPÉRATIONNELLES[\s\S]*?\.carte-op:hover\{[^}]*\} \}/, '')), 'aucun survol hors du media (souris seulement)');
   ok(/\.urg-carte:active, \.groupe-tuile:active, \.plan-card:active\{transform:scale\(\.99\);\}/.test(CK) && /\.groupe-tuile:focus-visible[^{]*\{outline:2px solid var\(--t-cyan\); outline-offset:2px;\}/.test(CK), ':active à .99, focus visible cerclé');
   const rm = bloc(CK.slice(CK.indexOf('Lot 4b-bis (référence exacte')), '@media (prefers-reduced-motion: reduce)');
   ok(/transition:none/.test(rm) && /\.urg-carte:hover[^{]*\{[^}]*transform:none/.test(rm) && /\.urg-carte:active/.test(rm), 'mouvement réduit : ni transition ni transformation (survol et :active)');
@@ -58,10 +58,10 @@ ok(avant === null || tables(avant) === tables(lire('NEXUS-Cockpit-v2.html')), 'm
 // ---- Mutants
 const rep = (a, b) => ({ a, b });
 const MUT = [
-  ['total faux (15 : tout compté)', rep("const n = nbUrgent + agir + organiser;", "const n = nbUrgent + agir + organiser + 6;")],
+  ['total faux (15 : tout compté)', rep("return { n: nbUrgent + agir + organiser, texte:", "return { n: nbUrgent + agir + organiser + 6, texte:")],
   ['Développer compté dans le total', rep("phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser)", "phraseTotal(nbUrgent, r.comptes.agir + r.comptes.developper, r.comptes.organiser)")],
   ['la phrase longue revient', rep("<div class=\"synthese-phrase\">${phrase}</div>", "<div class=\"synthese-phrase\">${phrase}</div><div class=\"synthese-types\">Elles regroupent des urgences</div>")],
-  ['le titre doublon revient (entête du signal)', rep("intitule = NexusRisques.sujetSignal(s) || domaine;", "intitule = lg.entete;")],
+  ['le titre doublon revient (entête du signal)', rep("intitule = `Écart constaté${rec > 1", "intitule = lg.entete; void `${rec > 1")],
   ['le titre est doublé dans le volet', rep("${u.p ? `<div class=\"urg-detail-titre\">", "${true ? `<div class=\"urg-detail-titre\">")],
   ['survol hors du media', rep("@media (hover: hover) and (pointer: fine){", "@media all{")],
   ['survol actif sous mouvement réduit', rep(".urg-carte:hover, .urg-carte:active, .groupe-tuile:hover, .groupe-tuile:active, .plan-card:hover, .plan-card:active, .plan-card:not(.open):hover .plan-chevron{transform:none;}", ".urg-carte:active{transform:none;}")],
