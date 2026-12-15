@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-53.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-54.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 53
+seq: 54
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,19 +20,20 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 376-fichiers
-  - id: gel-lot-r3c
+  - id: defaut-stock
     classe: VERIFIED
-    valeur: 409#issuecomment-7748978631
+    valeur: 409#issuecomment-7749705555
 ---
-# COCKPIT-REFONTE-20261214 : lot « correctifs de recette et R3c » (une seule PR brouillon)
+# COCKPIT-REFONTE-20261214 : défaut produit, urgence Stock « Rupture observée » qui disparaît sans signal (lot nommé, priorité haute)
 
-Déposée le 15/12/2026 par CC. Décision du gérant relayée par Guardian ([409#issuecomment-7748978631](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7748978631)) : les correctifs de recette et R3c forment un seul lot, une seule PR brouillon vers `production`, branche `claude/cockpit-correctifs-r3c`, partie de `production` au commit `1bca66e2`. Réalisation sur Test uniquement ; mise en Production par GO distinct du gérant après recette de Guardian ; skill `nexus-design-experience` et référentiel v1.2 obligatoires. R4 suit dans un lot séparé. Remplace la request-52 (PR #630, branche `claude/cockpit-correctifs-recette-320-banc`) pour le périmètre ; le correctif du banc reste sur #611.
+Déposée le 15/12/2026 par CC. Recette de #631 par Guardian ([409#issuecomment-7749705555](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7749705555)) : défaut de produit **antérieur au lot R3c**, reproduit dans la page elle-même (12 pages en parallèle, processeur ralenti six fois, jeu 5, lecture 40 s après le chargement) : #631 3 à 5 pages sur 12 en état `ready` avec 4 urgences au lieu de 5 ; Production 24790a78 : 6 sur 12 ; avant la refonte `dbd88a3b` : 2 sur 12. C'est toujours l'urgence Stock « Rupture observée » qui manque, alors que la ligne de fraîcheur indique « stock au 13/12 », que le compteur n'est pas marqué provisoire et que l'état final est `ready` et non `partial`. Une urgence disparaît sans signal : contraire à « aucune dissimulation des risques graves ».
 
-## Contenu fermé (dix points)
-A. Correctifs : 1 ligne de fraîcheur (une seule mention de la date, référence du retard nommée, celle de la RPC, sans recalcul) ; 2 montant d'un signal récurrent (nommer `impact_mesure_eur` d'après la définition du moteur, plus de répétition des occurrences ; arrêt si la définition n'est pas lisible) ; 3 tuile Développer (ce que compte N, puis la période) ; 4 « Précédent » (une seule forme cohérente de 320 à 1024 px, nom accessible conservé, épreuve de géométrie à 320, 375, 390, 430, 768, 1024 px) ; 5 dédoublonnage action prioritaire / urgence : réponse seule ; 6 épreuves : fiabiliser le test du banc (attendre l'état final), mettre à jour `test_cockpit_r1_jetons_20261215.js`, sans rien affaiblir.
-B. R3c : 7 C1 (la source nommée dans la ligne de fraîcheur, fondue avec le point 1) ; 8 A3 (cinq libellés arbitrés) ; 9 constante de 21 jours écrite à un seul endroit ; 10 « d'ici N jours » calculé depuis `SEUIL_PROCHE_JOURS`.
+## Périmètre (Test uniquement, branche depuis `origin/production` au commit `1bca66e2`)
+1. **Cause**, lue dans le code avant tout correctif (course entre le moteur de stock et l'assemblage des urgences ? délai d'attente ?) ; dire si le jeu du banc peut provoquer ce cas sans que la Production le puisse.
+2. **Correctif** : soit l'urgence arrive, soit la page dit que le stock n'a pas pu être pris en compte (état `partial`, compteur provisoire). Jamais un compte final faux et silencieux.
+3. **Épreuve** sous ralentissement du processeur et en parallèle, avec un mutant qui réintroduit la course.
 
-Règles : présentation seule ; aucun calcul, seuil, qualification, priorité ni règle modifiés ; champs structurés uniquement (épreuve des lectures dans les phrases à 0) ; arbitrages #618, #619, #623 respectés ; aucune migration, aucune lecture Production ; rien hors de ces dix points.
+Règles : aucun calcul, seuil, qualification, priorité ni règle métier modifiés ; aucune migration, aucune lecture Production ; aucune requête hors banc ; PR brouillon base `production`, sans fusion ; mise en Production par GO distinct du gérant.
 
 ## Preuve des conditions de decision-26
 Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; aucune correction hors périmètre dans cette demande.
@@ -41,7 +42,7 @@ Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b84
 Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (cible du lot R4) ; les request-29, 31 à 42 n'ont pas encore de decision matérialisée sur le rail. Livrés et acceptés par Guardian sur la voie Test, sans fusion de ma part : R1 (#614, `a9784f5eb7ac617b370d28151395df5a66203cb2`), R2 (#617, `cd992d4eb881022124cca08e3ea8017d45f22b93`, accepté sous réserve de deux corrections, [409#issuecomment-7737693174](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7737693174)), incrément 0 du lot moteur (#616, `0bc74cd062fae174069830e51b7bb0593883fe0c`, [409#issuecomment-7735971418](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735971418)). Aucune lecture ni écriture Production de ma part.
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-correctifs-r3c
+BRANCHE_DU_LOT: claude/cockpit-urgence-stock-silencieuse
 
 ## Contrat attendu
 - OWNER_NEXT : Guardian (recette du brouillon).
