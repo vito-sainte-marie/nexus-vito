@@ -9,9 +9,14 @@
 //   - témoin : les mêmes chargeurs, la pose neutralisée, rendent des résultats identiques (JSON et deepStrictEqual), sous deux horloges : la date n'influence ni le
 //     classement, ni les montants, ni les libellés de ce que lisent Cockpit, Brief, Pulse et Tempo ;
 //   - aucun fichier servi, hors les trois chargeurs, ne lit `date_lecture` ou `dates_lecture` : aucun rendu ne peut en dépendre ;
-//   - trois mutants (propriété énumérable, date du moteur prise AVANT la lecture, date des rappels prise APRÈS le jour de station) doivent faire rougir l'épreuve.
+//   - quatre mutants (propriété énumérable, date posée sur la carte hors de `sources`, date du moteur prise AVANT la lecture, date des rappels prise APRÈS le jour de station) doivent faire rougir l'épreuve.
 // Ce qu'elle ne couvre pas : le rendu réel des pages (aucun navigateur), une vraie base (client simulé), les lecteurs hors du plan Cockpit (Radar, Stock, Paye…),
-// la recopie dans les entrées `sources` (incréments 2 à 5), la latence réelle du réseau. Aucune épreuve ne fige un ?v=.
+// la latence réelle du réseau. Aucune épreuve ne fige un ?v=.
+// RETOUCHE DÉCLARÉE (incrément 2, request-47, GO explicite de Guardian 7740847084) : depuis l'incrément 2, la carte rupture porte des entrées `sources`
+// (schéma de la fiche #613 §1) dont la clé `date_lecture` recopie la date de lecture du Stock Engine (arbitrage A2). `date_lecture` est donc autorisée
+// UNIQUEMENT à l'intérieur de `sources` : l'invisibilité, le témoin et les deux horloges portent sur la sortie SANS `sources` (comparaisons inchangées par
+// ailleurs) ; dans `nexus-conseiller.js`, seule la clé `date_lecture: null` de la fabrique des entrées est admise. Toute apparition de `date_lecture` hors
+// de `sources` ou hors des chargeurs fait toujours rougir : quatrième mutant (la date posée sur la carte, hors de `sources`).
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const outil = require('./outils/fixtures/moteur-dependances-identite-20261215.js');
@@ -21,6 +26,8 @@ function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode =
 
 const SITE = 'site-fictif', AUJ = '2026-12-14';
 const SCRIPTS = outil.FICHIERS.concat(['nexus-conseiller-donnees.js', 'nexus-conseiller-stock-v3.js', 'nexus-stock-moteur.js']);
+// Sortie SANS `sources` (retouche de l'incrément 2) : les entrées `sources` sont retirées, le reste est comparé tel quel.
+const horsSources = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'sources' && Array.isArray(v) ? undefined : v)));
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const etat = (id, qte, k) => ({ produit_id: id, designation: 'Article ' + id, categorie: 'Rayon ' + (id % 3), actif: true, stock_reference_nature: 'reel', stock_reference: qte, stock_reel_observe: qte,
   stock_reel_observe_le: new Date(Date.UTC(2026, 11, 14 - k, 10)).toISOString(), stock_reference_le: new Date(Date.UTC(2026, 11, 14 - k, 10)).toISOString(), stock_reel_source: 'inventaire' });
@@ -102,7 +109,7 @@ async function controles(sources) {
   const toutes = [o.lignes, o.caisse, o.rupture, o.rappels, o.dc].map((x) => Object.values(x.dates_lecture)).flat();
   verif(toutes.every((v) => ISO.test(v)), 'toutes les dates sont des horodatages ISO (UTC, millisecondes)');
   // 2. Invisibilité
-  const invisible = (x) => !Object.keys(x).includes('dates_lecture') && !JSON.stringify(x).includes('lecture') && !Object.prototype.propertyIsEnumerable.call(x, 'dates_lecture')
+  const invisible = (x) => !Object.keys(x).includes('dates_lecture') && !JSON.stringify(horsSources(x)).includes('lecture') && !Object.prototype.propertyIsEnumerable.call(x, 'dates_lecture')
     && !('dates_lecture' in Object.assign({}, x)) && (() => { for (const k in x) if (k === 'dates_lecture') return false; return true; })() && Object.isFrozen(x.dates_lecture);
   verif([o.lignes, o.lignes.sansAppel, o.brut, o.caisse, o.rupture, o.rappels, o.dc].every(invisible), 'non énumérable et gelée : Object.keys, JSON, for..in, Object.assign/décomposition ne la voient pas');
   verif(Array.isArray(o.rupture) && !('date_lecture' in Object.assign({}, await c.g.NexusStock.chargerEtat(SITE))) && JSON.stringify(await c.g.NexusStock.chargerEtat(SITE)).indexOf('date_lecture') < 0, 'Stock Engine : `date_lecture` absente de JSON et des copies');
@@ -137,7 +144,7 @@ function variante(base, remplacements) {
 // Les résultats viennent d'un contexte vm : assert.deepStrictEqual refuse deux royaumes différents (prototypes distincts). On les rapatrie donc en recopiant
 // leurs propriétés PROPRES ÉNUMÉRABLES (exactement ce que deepStrictEqual compare ; une propriété non énumérable n'est pas recopiée, comme elle n'est pas comparée).
 const rapatrier = (x) => { if (x === null || typeof x !== 'object') return x; if (Object.prototype.toString.call(x) === '[object Date]') return new Date(x.getTime());
-  if (Object.prototype.toString.call(x) === '[object Set]') return new Set([...x].map(rapatrier)); const c = Array.isArray(x) ? [] : {}; Object.keys(x).forEach((k) => { c[k] = rapatrier(x[k]); }); return c; };
+  if (Object.prototype.toString.call(x) === '[object Set]') return new Set([...x].map(rapatrier)); const c = Array.isArray(x) ? [] : {}; Object.keys(x).forEach((k) => { if (k === 'sources' && Array.isArray(x[k])) return; c[k] = rapatrier(x[k]); }); return c; }; // sortie SANS `sources`
 const resume = (o) => rapatrier({ lignes: o.lignes, brut: o.brut, caisse: o.caisse, rupture: o.rupture, rappels: o.rappels, traites: o.rappels.traites, dc: o.dc, incomplet: o.dc.incomplet });
 
 (async () => {
@@ -160,13 +167,17 @@ const resume = (o) => rapatrier({ lignes: o.lignes, brut: o.brut, caisse: o.cais
 
   console.log('Aucun lecteur de la date hors des chargeurs');
   const servis = fs.readdirSync(__dirname).filter((f) => /\.(js|html)$/.test(f) && !/^test_/.test(f) && f !== 'run-tests.js');
-  const lecteurs = servis.filter((f) => /dates?_lecture/.test(lire(f))).sort();
-  ok(JSON.stringify(lecteurs) === JSON.stringify(['nexus-conseiller-donnees.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js']), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture` (trouvés : ' + lecteurs.join(', ') + ')');
+  // nexus-conseiller.js : seule la clé `date_lecture: null` de la fabrique des entrées `sources` (sourcesRuptureReelle) est admise ; toute autre mention le fait compter.
+  const fabrique = (t) => { const i = t.indexOf('function sourcesRuptureReelle('); if (i < 0) return t; const fin = t.indexOf('\n  }\n', i); const corps = t.slice(i, fin);
+    return t.slice(0, i) + corps.replace("date_lecture: null, disponibilite:", 'X') + t.slice(fin); };
+  const lecteurs = servis.filter((f) => /dates?_lecture/.test(f === 'nexus-conseiller.js' ? fabrique(lire(f)) : lire(f))).sort();
+  ok(JSON.stringify(lecteurs) === JSON.stringify(['nexus-conseiller-donnees.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js']), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture`, hors la clé `date_lecture: null` des entrées `sources` (trouvés : ' + lecteurs.join(', ') + ')');
 
   console.log('Mutants : l\'épreuve doit rougir');
   const mutants = [
     ['propriété énumérable', { 'nexus-conseiller-donnees.js': [["value: Object.freeze(Object.assign({}, dates)), enumerable: false", "value: Object.freeze(Object.assign({}, dates)), enumerable: true"]] }],
     ['date du moteur prise AVANT la lecture', { 'nexus-stock-moteur.js': [["const lu=new Date().toISOString();", 'const lu=lu0;'], ["const {data,error}=await nexusClient.rpc(", 'const lu0=new Date().toISOString(); const {data,error}=await nexusClient.rpc(']] }],
+    ['date posée sur la carte, hors de `sources`', { 'nexus-conseiller-donnees.js': [['      s.date_lecture = porteur.date_lecture;\n', '      s.date_lecture = porteur.date_lecture; c.date_lecture = porteur.date_lecture;\n']] }],
     ['date des rappels prise APRÈS le jour de station', { 'nexus-conseiller-donnees.js': [["const dates = { rappels: error ? null : horodaterLecture() };", 'let dates = { rappels: null };'], ["if (!jour) console.error('Rappels", "if (!error) dates = { rappels: horodaterLecture() }; if (!jour) console.error('Rappels"]] }],
   ];
   for (const [nom, r] of mutants) {

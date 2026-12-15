@@ -5,11 +5,11 @@
 //   - chaque carte porte DEUX entrées au schéma de la fiche (§1, huit clés exactement, rien d'autre) : `releve_stock`, date la plus récente du groupe
 //     (celle de `stock_date`), et `releve_stock_plus_ancien`, date la plus ancienne du groupe (arbitrage A5) ;
 //   - `fraicheur` reprend le verdict existant (NexusClassement.ruptureRecente, rendu par le chargeur) : 'fraiche' sur la carte récente, 'ancienne' sur
-//     l'autre ; 'inconnue' si aucune date n'est lue ; null avec un référentiel null si le module de classement manque (règle 2) ;
+//     l'autre ; 'inconnue' si aucune date n'est lue, ou si le jour de la station est inconnu (jamais 'ancienne', classement inchangé) ; null avec un référentiel null si le module de classement manque (règle 2) ;
 //   - le référentiel est LU sur la constante existante RUPTURE_FRAICHEUR_JOURS (la changer dans le contexte change le référentiel), jamais recopié ;
 //   - `date_lecture` est celle de l'incrément 1 (réponse de nexus_stock_lire_etat), recopiée par le chargeur sur les deux entrées des deux cartes ;
 //   - témoin : retirer la ligne `sources` du normaliseur laisse toutes les autres clés de la carte identiques, octet pour octet.
-// Ce qu'elle NE mesure PAS : le rendu de Cockpit (aucun écran ne lit encore `sources`), le jour de la station (fixé ici), la lecture réelle du Stock Engine
+// Ce qu'elle NE mesure PAS : le rendu de Cockpit (aucun écran ne lit encore `sources`), le calcul du jour de la station (simulé ici : fixe, ou inconnu), la lecture réelle du Stock Engine
 // en base. L'identité à l'octet des autres champs sur la référence `.avant.json` est éprouvée par test_moteur_dependances_identite_20261215.js.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
@@ -25,11 +25,11 @@ const MODS = ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseil
 const CLES = 'cle,date_donnee,date_lecture,disponibilite,fraicheur,nature,referentiel,source';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-function contexte(sources, sansClassement) {
+function contexte(sources, sansClassement, jourInconnu) {
   const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error, setTimeout });
   g.window = g; g.globalThis = g;
   MODS.filter((f) => !(sansClassement && f === 'nexus-conseiller-classement.js')).forEach((f) => vm.runInContext(sources[f], g, { filename: f }));
-  Object.assign(g, { SITE_ACTUEL: SITE, nexusAujourdhuiStation: async () => AUJ, nexusFuseauSite: async () => 'America/Martinique' });
+  Object.assign(g, { SITE_ACTUEL: SITE, nexusAujourdhuiStation: async () => (jourInconnu ? null : AUJ), nexusFuseauSite: async () => 'America/Martinique' });
   return g;
 }
 function client(etats) {
@@ -74,6 +74,12 @@ async function controles(sources) {
   const gl = contexte(sources); const jours0 = gl.NexusClassement.RUPTURE_FRAICHEUR_JOURS;
   let lu = true; try { gl.NexusClassement.RUPTURE_FRAICHEUR_JOURS = jours0 + 2; lu = gl.NexusConseiller.normaliserRuptureReelle([{ article: 'A', stock_date: jour(1) }], true).sources[0].referentiel.jours === jours0 + 2; } catch (e) { lu = false; }
   verif(lu, 'référentiel lu sur la constante existante (la changer dans le contexte le change)');
+  // 6. Jour de la station inconnu (fuseau indéterminé) : le classement existant range tout en « à compter », inchangé ; `sources` ne dit pas 'ancienne'
+  const gi = contexte(sources, false, true);
+  const ci = await lireRupture(gi, [etat(1, 5), etat(2, 2), etat(3, 30)]);
+  const ti = ci.map((c) => c.sources || []).flat();
+  verif(ci.length === 1 && ci[0].candidate_id === 'STOCK-REEL-RUPTURE-AGREGE-ANCIEN', 'jour de la station inconnu : classement existant inchangé (une carte « ancienne »)');
+  verif(ti.length === 2 && ti.every((s) => s.fraicheur === 'inconnue' && s.referentiel && s.referentiel.nom === 'RUPTURE_FRAICHEUR_JOURS'), 'jour de la station inconnu : fraîcheur inconnue sur les deux entrées, jamais ancienne (référentiel conservé)');
   return { echecs, verifies };
 }
 function variante(base, remplacements) {
@@ -104,7 +110,8 @@ const rapatrier = (x) => JSON.parse(JSON.stringify(x));
     ['bornes inversées (A5)', { 'nexus-conseiller.js': [["entree('releve_stock', dates[dates.length - 1]), entree('releve_stock_plus_ancien', dates[0])", "entree('releve_stock', dates[0]), entree('releve_stock_plus_ancien', dates[dates.length - 1])"]] }],
     ['fraîcheur sans le verdict existant', { 'nexus-conseiller.js': [[": recent ? 'fraiche' : 'ancienne'", ": 'fraiche'"]] }],
     ['référentiel recopié', { 'nexus-conseiller.js': [["typeof K.RUPTURE_FRAICHEUR_JOURS === 'number' ? K.RUPTURE_FRAICHEUR_JOURS : null", "typeof K.RUPTURE_FRAICHEUR_JOURS === 'number' ? 7 : null"]] }],
-    ['date de lecture non recopiée', { 'nexus-conseiller-donnees.js': [["if (s.source === 'nexus_stock_lire_etat') s.date_lecture = porteur.date_lecture;", '']] }],
+    ['date de lecture non recopiée', { 'nexus-conseiller-donnees.js': [['      s.date_lecture = porteur.date_lecture;\n', '']] }],
+    ['jour inconnu jugé ancien', { 'nexus-conseiller-donnees.js': [["if (!porteur.jour_connu && s.fraicheur !== null) s.fraicheur = 'inconnue';", '']] }],
   ];
   for (const [nom, r] of mutants) {
     const m = await controles(variante(sources, r));

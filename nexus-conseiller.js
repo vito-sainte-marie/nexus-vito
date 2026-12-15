@@ -1043,7 +1043,8 @@
   // Lot moteur, incrément 2 (fiche #613, request-47) : dépendances de la carte rupture. Une seule donnée lue, le relevé physique du Stock Engine, décrite par
   // deux entrées au schéma de la fiche (§1, huit clés exactement) : la date la plus RÉCENTE du groupe (celle de `stock_date`, déjà exposée) et la plus ANCIENNE
   // (arbitrage A5). `fraicheur` reprend le verdict déjà rendu par le chargeur (`recent`, issu de NexusClassement.ruptureRecente) : tout le groupe l'a reçu,
-  // ses deux bornes comprises ; 'inconnue' seulement si aucune date n'est lue (le référentiel existe, la date manque). La date de lecture n'est pas connue
+  // ses deux bornes comprises ; 'inconnue' si aucune date n'est lue (le référentiel existe, la date manque). Jour de la station inconnu : le chargeur remplace la
+  // fraîcheur par 'inconnue' (jamais 'ancienne'), le classement restant inchangé. La date de lecture n'est pas connue
   // ici : null, recopiée par le chargeur depuis l'incrément 1. Aucune règle, aucun seuil, aucun libellé ne lit ce champ.
   // Le référentiel est lu sur la constante existante (NexusClassement.RUPTURE_FRAICHEUR_JOURS), jamais recopié : module absent, ni référentiel ni fraîcheur (règle 2).
   function sourcesRuptureReelle(dates, recent) {

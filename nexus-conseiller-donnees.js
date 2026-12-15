@@ -236,7 +236,13 @@
     const porteur = { date_lecture: null };
     const cartes = await lireRuptureReelle(client, siteId, opts, porteur);
     // Incrément 2 : la date de lecture est recopiée dans les entrées `sources` du Stock Engine (la seule valeur que le normaliseur ne peut pas connaître).
-    cartes.forEach(c => (c.sources || []).forEach(s => { if (s.source === 'nexus_stock_lire_etat') s.date_lecture = porteur.date_lecture; }));
+    // Jour de la station inconnu (fuseau indéterminé) : le classement existant range tout en « ancien » et n'est pas touché, mais l'entrée `sources` ne rend
+    // aucun verdict inventé : sa fraîcheur dit 'inconnue', jamais 'ancienne' (décision 1 du gérant, arbitrage Guardian 7740847084). Sans référentiel, elle reste null (règle 2).
+    cartes.forEach(c => (c.sources || []).forEach(s => {
+      if (s.source !== 'nexus_stock_lire_etat') return;
+      s.date_lecture = porteur.date_lecture;
+      if (!porteur.jour_connu && s.fraicheur !== null) s.fraicheur = 'inconnue';
+    }));
     return poserDatesLecture(cartes, { nexus_stock_lire_etat: porteur.date_lecture });
   }
   async function lireRuptureReelle(client, siteId, opts, porteur) {
@@ -253,6 +259,7 @@
     const ruptures = (etats || []).map(global.NexusConseillerStock.candidatDepuisEtat).filter(c => c && c.ruleId === 'R-STOCK-REEL-RUPTURE');
     if (!ruptures.length) return [];
     const jour = await global.nexusAujourdhuiStation(siteId); // null si le fuseau est indéterminé : alors aucun comptage n'est jugé récent
+    porteur.jour_connu = !!jour; // incrément 2 : l'enveloppe en déduit la fraîcheur des entrées `sources` (inconnue si le jour manque)
     const C = global.NexusClassement;
     const recentes = ruptures.filter(c => C.ruptureRecente(c.stock_date, jour));
     const anciennes = ruptures.filter(c => !C.ruptureRecente(c.stock_date, jour));
