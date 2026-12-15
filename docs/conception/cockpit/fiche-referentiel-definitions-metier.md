@@ -1,6 +1,6 @@
 # Fiche d'architecture : référentiel commun de définitions métier (futur lot R5)
 
-Document seul. Aucun code, aucune migration, aucune lecture de Production, aucun outil Supabase. Valeurs fictives, dépôt public. Établie le 15/12/2026 par CC à la demande de Guardian (request-57), sur la tête de `production` `f74af0c6`. Cadrage du gérant : commentaires 7752077591 (cadrage R5), 7752117029 (dix définitions validées, forme du référentiel) et 7752119832 (trois textes complémentaires). Les numéros de ligne cités valent **à la date de rédaction** et sur cette tête : ils servent à retrouver le code, jamais de garde (voir 4).
+Document seul. Aucun code, aucune migration, aucune lecture de Production, aucun outil Supabase. Valeurs fictives, dépôt public. Établie le 15/12/2026 par CC à la demande de Guardian (request-57), sur la tête de `production` `f74af0c6`, **finalisée le 15/12/2026 avec les arbitrages du gérant** (commentaire 7752500397). Cadrage du gérant : commentaires 7752077591 (cadrage R5), 7752117029 (dix définitions validées, forme du référentiel), 7752119832 (trois textes complémentaires) et 7752500397 (textes corrigés et réponses aux huit questions). Publication des fiches de conception : canal #409 (il remplace #160, décision du gérant) ; la continuité des références Handoff est assurée par les identifiants de commentaires cités ici. Les numéros de ligne cités valent **à la date de rédaction** et sur cette tête : ils servent à retrouver le code, jamais de garde (voir 4).
 
 Skill `nexus-design-experience` consulté pour les seuls jetons des futures bulles (section 9). Rien de visuel n'est conçu ici.
 
@@ -11,7 +11,8 @@ Skill `nexus-design-experience` consulté pour les seuls jetons des futures bull
 - **API minimale** : `definition(id, contexte)`. Un identifiant inconnu rend `null`, jamais un texte de repli.
 - **Version** : une version du référentiel et une révision par entrée. La dérive est détectée par une **épreuve de proximité** qui exécute, sur le vrai moteur, un fait garant par entrée, puis prouve par un mutant que l'épreuve rougirait si le moteur changeait de sens.
 - **Aucun seuil numérique dans les textes** : éprouvé par une expression régulière sur chaque texte, avec son mutant (section 8).
-- **Ce que la lecture du code révèle** : sur les dix définitions validées, trois ne correspondent pas à ce que le moteur fait réellement (`manques_cumules`, `rupture_observee`, `anomalie_risques` par son libellé et son usage), et quatre appellent une précision (section 6). **Je ne corrige aucun texte** : les écarts sont signalés, les questions au gérant sont en section 11.
+- **Ce que la lecture du code a révélé, et ce que le gérant a tranché** : trois définitions ne correspondaient pas au moteur (`manques_cumules`, `critique` et `anomalie_verify`, et la précision caisse de `occurrence`). Le gérant les a corrigées (7752500397) ; la fiche reprend les textes corrigés mot pour mot. Les écarts sont devenus des **décisions** (section 6.1 et section 11). Il reste peu de points ouverts, listés en section 11.2.
+- **Garde contre l'oubli** : toute modification future d'une règle métier citée par une entrée impose de vérifier la définition correspondante (section 4.5).
 
 ## 1. Les contraintes qui s'imposent
 
@@ -48,6 +49,8 @@ Chaque entrée est un objet figé :
 | `valideePar` | Référence du commentaire de validation (`409#7752117029`). | Un texte ne change pas sans nouvelle référence. |
 | `fait` | Nom du **fait garant** exécuté par l'épreuve de proximité (section 4). | Un fait par entrée au moins. |
 
+**Identifiants contextuels réservés.** Le gérant réserve des identifiants pour la rupture du réassort et celle du carburant, **sans définition pour l'instant** (7752500397). Je propose `rupture_observee_reappro` et `rupture_observee_carburant` : ces noms sont une proposition, à confirmer. Une entrée réservée porte `reserve: true`, aucun texte, et `definition(id)` rend `null` tant qu'elle n'est pas validée ; l'épreuve vérifie qu'elle n'a pas de texte.
+
 Le module expose aussi `VERSION` (par exemple `20261215-1`), incrémentée à chaque modification de n'importe quelle entrée.
 
 Exemple de forme avec des valeurs fictives (la vraie table reprend les textes validés, section 10) :
@@ -83,6 +86,12 @@ Object.freeze({
 
 **Versionner.** `VERSION` du fichier et `revision` d'entrée. Toute modification de texte exige les trois : nouvelle `revision`, nouvelle `valideePar`, nouvelle empreinte dans le test. Toute modification d'un moteur citée dans une entrée qui rougit un fait garant impose de **relire la définition**, pas seulement de réparer l'épreuve.
 
+**4.5 Liste de contrôle de modification de règle (décision 8 du gérant).** Toute modification d'une règle métier citée par une entrée du référentiel entraîne la vérification de la définition correspondante. Cela s'applique à toute PR qui touche un fichier ou une fonction cités dans une entrée :
+1. Chercher dans le référentiel les entrées dont `moteur` cite ce fichier ou cette fonction.
+2. Relire la définition et ses précisions contre le nouveau comportement. Si le sens a changé, la définition ne se corrige pas dans la PR du moteur : elle revient au gérant, qui valide un nouveau texte (nouvelle `revision` et `valideePar`).
+3. Si le sens n'a pas changé, le dire dans la PR en une ligne (« définition de `<id>` relue, inchangée »).
+4. L'épreuve de proximité rougit automatiquement tant qu'un fait garant n'est pas satisfait : elle impose le point 2 aux changements de sens déjà identifiés. La liste de contrôle couvre ce que l'épreuve ne voit pas, et se pose comme case à cocher du modèle de PR du dépôt, au lot R5-0.
+
 **Limite assumée.** L'épreuve garde les faits choisis, pas toute la sémantique du moteur. Elle ne remplace pas la relecture de la définition par le gérant ; elle garantit qu'un changement de sens sur un fait déjà identifié ne passe pas sans bruit.
 
 ## 5. API minimale et réutilisation
@@ -109,75 +118,58 @@ La migration des textes en dur vers le référentiel est un lot distinct et ne c
 
 ## 6. Les dix entrées contre le code : ce que le moteur fait réellement
 
-Légende : **Conforme**, **Précision** (conforme mais le texte dit moins que le moteur), **Écart** (le texte validé ne décrit pas ce que le moteur fait). Je ne corrige aucun texte.
+Légende : **Conforme**, **Décision** (écart ou question tranchée par le gérant le 15/12/2026, 7752500397), **Précision** (le texte est conforme, le moteur fait un peu plus).
 
 | Id | Moteur canonique (fichier, fonction, ligne au 15/12/2026) | Verdict |
 |---|---|---|
 | `risque_avere` | `nexus-risques-moteur.js`, `classifierNiveau` (l. 171 ; règle A l. 176-189 ; règles qualitatives l. 216-228), `qualifierEcartCaisse` (l. 325-331), `qualifierEcartFdj` (l. 365-375), `qualifierAutonomieCarburant` (l. 586-623) | Précision |
-| `anomalie_risques` | `classifierNiveau` (règle D, l. 250-256) ; `LABEL_NIVEAU` (l. 67-72) | **Écart** |
-| `anomalie_verify` | `nexus-verify-moteur.js`, `classifierEcart` (l. 16-21), `STATUT_LABEL` (l. 23) | Conforme (point à confirmer) |
-| `critique` | `nexus-verify-moteur.js`, `classifierEcart` (l. 16-21), `STATUT_LABEL` (l. 23) | Conforme (point à confirmer) |
-| `manques_cumules` | `nexus-ecarts-moteur.js`, `cumulEcartsCaisseMois` (l. 331-342) ; `nexus-risques-donnees.js` (assemblage l. 470-485) ; `nexus-risques-moteur.js`, `decomposerManquesExcedents` (l. 301-322) | **Écart** |
-| `rupture_observee` | `nexus-conseiller-stock-v3.js`, `candidatDepuisEtat` (l. 16-35, règle `R-STOCK-REEL-RUPTURE`) ; `nexus-stock-moteur.js`, `stockPourUsage` (l. 76-81), filtre « actif » (l. 17) ; fraîcheur dans `nexus-conseiller-classement.js` (l. 17) | **Écart** |
+| `anomalie_risques` | `classifierNiveau` (règle D, l. 250-256) ; `LABEL_NIVEAU` (l. 67-72) | Décision (libellé « Anomalie » conservé) |
+| `anomalie_verify` | `nexus-verify-moteur.js`, `classifierEcart` (l. 16-21), `STATUT_LABEL` (l. 23) ; application par côté `NEXUS-Verify-v1.html` (l. 3385-3386) | Conforme au texte corrigé |
+| `critique` | `nexus-verify-moteur.js`, `classifierEcart` (l. 16-21), `STATUT_LABEL` (l. 23) ; application par côté `NEXUS-Verify-v1.html` (l. 3385-3386) | Conforme au texte corrigé |
+| `manques_cumules` | `nexus-ecarts-moteur.js`, `cumulEcartsCaisseMois` (l. 331-342) ; `nexus-risques-donnees.js` (assemblage l. 470-485) ; `nexus-risques-moteur.js`, `decomposerManquesExcedents` (l. 301-322) | Conforme au texte corrigé |
+| `rupture_observee` | **Référence conjointe** : `nexus-conseiller-stock-v3.js`, `candidatDepuisEtat` (l. 16-35, règle `R-STOCK-REEL-RUPTURE`) ; `nexus-stock-moteur.js`, `stockPourUsage` (l. 76-81) et filtre « actif » (l. 17) ; **et** `nexus-conseiller-classement.js`, `RUPTURE_FRAICHEUR_JOURS` (l. 17) et `ruptureRecente` (l. 76) | Décision (référence conjointe) |
 | `occurrence` | `nexus-risques-moteur.js`, `recurrenceCount` de `classifierNiveau` (l. 174), calculé par domaine (section 7) | Précision |
 | `signal_faible` | `classifierNiveau` (règle C, l. 240-247 ; récurrence minimale l. 133) | Précision |
 | `exposition` | `classifierNiveau` (règle B, l. 193-199 ; règles qualitatives l. 229-238) | Conforme |
 | `attribution_non_confirmee` | `nexus-ecarts-moteur.js`, `resoudreEmployeCaisseVerify` (l. 294-301) ; vue `v_caisse_ecart_a_traiter` (`supabase/migrations/20260731174437_remote_schema.sql`, l. 28-38) | Précision |
 
-### 6.1 Écarts
+### 6.1 Écarts constatés, devenus décisions
 
-**E1. `manques_cumules` : « non justifiés » n'est pas ce que le moteur filtre.**
-- Texte validé : « Total des manques de caisse non justifiés retenus sur la période, sans déduction des excédents. »
-- Moteur : `cumulEcartsCaisseMois` (`nexus-ecarts-moteur.js:331-342`) additionne **tous** les manques (écart final négatif, à défaut l'initial) par côté, piste et boutique. Il ne regarde ni commentaire ni justification ni statut de vérification. La FDJ est exclue. Il n'y a pas non plus de notion de « retenu » (le montant retenu est un concept de Paye, `calculerMontantRetenuLigne`, qui n'intervient pas ici). La preuve du signal porte pourtant un champ nommé `manquesNonJustifiesEur` (`nexus-risques-moteur.js`, `qualifierEcartCaisse`), alimenté par ce cumul sans filtre.
-- La notion « non justifié » existe ailleurs sous une autre forme : la vue `v_caisse_ecart_a_traiter` retient les audits à statut anomalie ou critique **sans commentaire** (`remote_schema.sql`, fin de la vue, `commentaire IS NULL OR btrim(commentaire) = ''`). Ce n'est pas le cumul des manques.
-- Deux autres constats : (a) si le moteur n'a ni résultat officiel ni liste d'audits, `qualifierEcartCaisse` retombe sur `agregation.ecartCumule` (`:321`, somme de |piste| + |boutique|, donc excédents compris), ce qui contredit « sans déduction des excédents » ; `agregerAudits` renvoie toujours la liste d'audits, le repli est donc théorique aujourd'hui. (b) Pour la FDJ, le montant en jeu est le solde après compensation, pas un cumul de manques ; ce point est celui du petit lot FDJ séparé que le gérant a autorisé (7752117029).
+**D-1. `manques_cumules`.** Le texte validé initialement disait « non justifiés », que le moteur n'applique pas : `cumulEcartsCaisseMois` (`nexus-ecarts-moteur.js:331-342`) additionne tous les manques (écart final négatif, à défaut l'initial) par côté, hors FDJ, sans regarder aucune justification. L'origine était un commentaire de `nexus-risques-moteur.js` (nom du champ `manquesNonJustifiesEur`) que le calcul n'applique pas. **Décision du gérant** : « non justifiés » est retiré, aucune condition de justification. Texte repris en section 10. Deux notes pour la suite, sans demande de décision : (a) le champ de preuve garde son nom `manquesNonJustifiesEur` : le référentiel n'y touche pas, et le moteur non plus (aucun code dans ce lot) ; (b) le repli `agregation.ecartCumule` (`nexus-risques-moteur.js:321`, somme de |piste| + |boutique|, excédents compris) contredirait « sans déduction des excédents » ; il est théorique aujourd'hui (`agregerAudits` rend toujours la liste d'audits) et le fait garant le surveillera. Pour la FDJ le montant en jeu est le solde après compensation : c'est le lot FDJ séparé.
 
-**E2. `rupture_observee` : « récent » et « transferts » ne sont pas dans la règle du moteur de stock, et trois objets portent les mêmes mots.**
-- Texte validé : « Produit actif dont le stock réel est nul ou négatif, selon le dernier comptage physique récent et les transferts internes enregistrés depuis. »
-- Règle du moteur (`candidatDepuisEtat`, `nexus-conseiller-stock-v3.js:16-35`) : le stock de référence est de nature « réel » et sa quantité est inférieure ou égale à zéro. **Aucun critère de fraîcheur dans la règle.** Un comptage ancien reste un stock réel (la confiance « ancienne » est calculée dans la vue SQL, `20260831014759_nexus_stock_etat_v2_semantique_temporelle.sql`, mais ne bloque pas la règle). La notion de « récent » est appliquée **après**, par Cockpit : `RUPTURE_FRAICHEUR_JOURS` (`nexus-conseiller-classement.js:17`) range la rupture en urgence si le comptage est assez récent, en « à recompter » sinon. « Récent » est donc une règle de classement du Cockpit, pas du moteur de stock.
-- « Transferts internes enregistrés depuis » : le moteur de lecture ne fait que rapporter un indicateur (`transfertsInternesIntegres`, `nexus-stock-moteur.js:79-81`). L'intégration elle-même est faite par la fonction de base `nexus_stock_lire_etat`, que cette fiche n'a pas relue (code SQL, hors portée du document sans lecture de la base).
-- « Produit actif » : conforme (`nexus-stock-moteur.js:17`, filtre `actifsSeulement` par défaut).
-- Trois objets partagent « rupture observée » :
-  1. le Stock Engine ci-dessus (règle `R-STOCK-REEL-RUPTURE`) ;
-  2. le réassort, `nexus-reappro-stock-v1.js:121` (`rupture_reelle`), affichée avec le même libellé « RUPTURE OBSERVÉE » (`:162`) mais avec **une autre fraîcheur** (comptage de moins de 72 h, `:97`) et en exigeant qu'une rotation de ventes existe (`vitesse > 0`, avant la règle de rupture, `:117-121`) ;
-  3. le carburant, `ruptureObservee` (`nexus-risques-moteur.js:619-623` ; `nexus-risques-donnees.js:412-417`) : relevé du jour inférieur ou égal à zéro d'un carburant, qui force le niveau « risque avéré ». Ce n'est pas le stock produit.
-- Conséquence : l'entrée `rupture_observee` (domaine Stock) décrit l'objet 1. Les objets 2 et 3 ont besoin chacun de leur propre définition ou d'un autre libellé, sinon une bulle « Rupture observée » promettrait la mauvaise règle.
+**D-2. `rupture_observee`.** La règle du moteur de stock (`candidatDepuisEtat`) n'a aucun critère de fraîcheur ; « récent » est appliqué par le classement du Cockpit (`RUPTURE_FRAICHEUR_JOURS`, `nexus-conseiller-classement.js:17`) ; le moteur de lecture ne fait que rapporter l'indicateur `transfertsInternesIntegres` (`nexus-stock-moteur.js:79-81`). **Décision du gérant** : la définition validée est conservée, et l'entrée porte une **référence conjointe** au moteur Stock et à la règle de classement du Cockpit (tableau ci-dessus). Pour le réassort (`nexus-reappro-stock-v1.js:121`, fraîcheur de 72 h, rotation exigée, même libellé « RUPTURE OBSERVÉE » à `:162`) et le carburant (`nexus-risques-moteur.js:619-623`, force « risque avéré ») : identifiants contextuels **réservés, sans définition** (section 3). Tant qu'ils n'ont pas de texte, une bulle ne peut pas les afficher, ce qui empêche qu'un même libellé promette la mauvaise règle.
 
-**E3. `anomalie_risques` : le libellé affiché et l'usage du niveau diffèrent du texte validé.**
-- Texte validé : « Fait inhabituel observé, pour lequel les éléments disponibles ne suffisent pas encore à établir un risque. » Libellé validé : « Anomalie ».
-- Libellé du moteur : `LABEL_NIVEAU.anomalie = 'Anomalie à expliquer'` (`nexus-risques-moteur.js:67-72`), repris dans les phrases construites (`:279`, `:991-992`). Le libellé visible validé (« Anomalie ») n'est pas celui que le moteur produit aujourd'hui.
-- Le niveau `anomalie` du moteur sert aussi à dire **qu'il n'y a pas assez de données pour conclure** : marge non calculable (`:413`), aucun historique (`:421`), autonomie carburant non calculable (`:590`), avec confiance « D » et état `donnees_insuffisantes` ou `mesure_absente`. Dans ces cas, aucun « fait inhabituel » n'a été observé : c'est l'absence de mesure. La définition validée ne décrit pas ce cas, qui est pourtant affiché comme une anomalie (le statut associé `non_evalue` s'affiche « Sans mesure récente », `nexus-risques-moteur.js:728`, mais le niveau stocké reste `anomalie`).
+**D-3. `anomalie_risques`.** Le libellé du moteur est « Anomalie à expliquer » (`nexus-risques-moteur.js:67-72`) et le niveau sert aussi à dire « pas assez de données » (`:413`, `:421`, `:590`). **Décision du gérant** : libellé « Anomalie » conservé, pas d'entrée propre à l'absence de mesure, la définition validée la couvre. La fiche note que le libellé affiché par le moteur (« Anomalie à expliquer ») diffère encore du libellé du référentiel : ce sera à traiter lors d'une migration de textes (lot ultérieur, avec validation), pas dans le moteur ici.
 
-**E4. `anomalie_verify` et `critique` : concordance, avec un point à confirmer.**
-- Le moteur Verify range un écart absolu en conforme, « À surveiller », « Anomalie », « Critique » par trois bornes (`nexus-verify-moteur.js:16-21`) : « Anomalie » est bien intermédiaire entre « À surveiller » et « Critique », et la comparaison porte sur la valeur absolue (« manque ou excédent »). Les bornes ne sont pas dans les textes, conformément à la règle.
-- À confirmer : la page Verify applique le classement **par côté**, piste et boutique séparément (`NEXUS-Verify-v1.html:3385-3386`), alors que la mesure d'un quart pour les cumuls et les comparaisons est la somme des deux valeurs absolues (`ecartMesureQuart`, `nexus-ecarts-moteur.js:323`). Un quart peut donc compter deux côtés « À surveiller » et une somme au-dessus d'une borne. Je n'ai pas relu comment le statut d'ensemble du quart est stocké ; « Écart de caisse classé à un niveau » est exact par côté.
+**D-4. `critique` et `anomalie_verify`.** Le classement est appliqué par côté du quart (`NEXUS-Verify-v1.html:3385-3386`), alors que la mesure d'un quart est la somme des deux valeurs absolues (`ecartMesureQuart`, `nexus-ecarts-moteur.js:323`). **Décision du gérant** : « écart de caisse » désigne l'écart d'un côté du quart (piste ou boutique). Les textes corrigés disent exactement cela (section 10) et correspondent au code.
 
-### 6.2 Précisions (le texte dit moins que le moteur, ou plus prudemment)
+**D-5. Occurrence caisse.** Le moteur compte les audits de statut `anomalie` ou `critique` (`nexus-risques-moteur.js:326`) : « À surveiller » n'est pas une occurrence. **Décision du gérant** : précision caisse reformulée en « Un audit classé Anomalie ou Critique dans la période analysée. », qui correspond au code.
 
-**P1. `risque_avere`.** Le texte est conforme. Le moteur y ajoute : « répété » veut dire un nombre d'occurrences élevé **avec un impact déjà mesuré** (règle A, `:176-189`) ; un événement unique au-delà d'un seuil de gravité suffit pour la caisse et la FDJ (`:331-337`, `:374`) ; la rupture observée de carburant le force (`:623`). En revanche, pour le carburant, une situation « grave » **non observée** est plafonnée à « exposition » (`:620-622`) : « ou par une situation grave » est exact pour la caisse, la FDJ et la marge, pas pour une rupture seulement prévue.
+**D-6. Occurrence carburant.** Le jour courant compte toujours pour 1 (`recurrence = 1 + …`, `nexus-risques-moteur.js:609`). **Décision du gérant** : la précision le dit explicitement et le moteur n'est pas touché.
 
-**P2. `occurrence`.** Voir section 7 : trois des quatre précisions validées demandent une nuance.
+### 6.2 Précisions restantes (conformes, le moteur fait un peu plus que le texte)
 
-**P3. `signal_faible`.** « Plusieurs observations vont dans le même sens » : le classeur ne vérifie pas le sens, il reçoit un nombre d'occurrences déjà calculé par domaine (`recurrenceCount`, l. 174) et applique la récurrence minimale (l. 133). Le « même sens » est donc garanti par la façon dont chaque domaine compte (marge sous sa moyenne, carburant sous la vigilance, caisse non conforme), pas par le classeur.
+**P1. `risque_avere`.** Conforme. Le moteur ajoute : « répété » suppose un impact déjà mesuré (règle A, `:176-189`) ; un événement unique au-delà d'un seuil de gravité suffit pour la caisse et la FDJ (`:331-337`, `:374`) ; la rupture observée de carburant le force (`:623`). Pour le carburant, une situation « grave » non observée est plafonnée à « exposition » (`:620-622`) : « ou par une situation grave » est exact pour la caisse, la FDJ et la marge, pas pour une rupture seulement prévue.
 
-**P4. `attribution_non_confirmee`.** Le moteur (`resoudreEmployeCaisseVerify`) ne confirme l'attribution que si **exactement une** personne est affectée à la caisse (zéro et plusieurs donnent « non confirmée »). Pour le plan affiché par Cockpit, la vue SQL ne regarde que la caisse **dominante** (celle dont l'écart absolu est le plus grand, `remote_schema.sql:28-38`), pas toutes les caisses du quart. « Les informations du quart » est donc un peu large : c'est la liste des personnes de la caisse dominante.
+**P2. `signal_faible`.** Le classeur ne vérifie pas le sens : il reçoit un nombre d'occurrences déjà calculé par domaine (`recurrenceCount`, l. 174) et applique la récurrence minimale (l. 133). Le « même sens » est garanti par la façon dont chaque domaine compte.
 
-**Textes en dur actuels équivalents (pour mémoire, non modifiés).** « Attribution individuelle non confirmée » est écrit à la main dans `NEXUS-Cockpit-v2.html:1858` ; « Manques cumulés » dans `NEXUS-Cockpit-v2.html:1576` ; Verify et le Conseiller portent leur propre formulation de l'attribution impossible (`nexus-vocabulaire.js:1246`, `nexus-conseiller.js:978`). Ces quatre copies sont ce que le référentiel doit remplacer, dans un lot ultérieur.
+**P3. `attribution_non_confirmee`.** Le moteur ne confirme l'attribution que si **exactement une** personne est affectée à la caisse (zéro et plusieurs donnent « non confirmée »). Pour le plan affiché par Cockpit, la vue SQL ne regarde que la caisse **dominante** (`remote_schema.sql:28-38`). « Les informations du quart » est donc un peu large.
+
+**Textes en dur actuels équivalents (pour mémoire, non modifiés).** « Attribution individuelle non confirmée » : `NEXUS-Cockpit-v2.html:1858` ; « Manques cumulés » : `NEXUS-Cockpit-v2.html:1576` ; formulations propres à Verify et au Conseiller : `nexus-vocabulaire.js:1246`, `nexus-conseiller.js:978`. Ces copies sont ce que le référentiel doit remplacer, dans un lot ultérieur.
 
 ## 7. Précisions par domaine de l'occurrence
 
-L'entrée `occurrence` porte le texte générique validé et quatre précisions validées (section 10). Ce que le moteur compte réellement, par domaine :
+L'entrée `occurrence` porte le texte générique validé et **quatre précisions** (section 10). Ce que le moteur compte réellement, par domaine :
 
-| Domaine | Précision validée | Ce que le moteur compte (fichier, ligne au 15/12) | Verdict |
+| Domaine | Précision (texte validé, 7752500397) | Ce que le moteur compte (fichier, ligne au 15/12) | Verdict |
 |---|---|---|---|
-| Caisse | « un audit non conforme » | Les audits de statut `anomalie` ou `critique` (`nexus-risques-moteur.js:326`, `parStatut.anomalie + parStatut.critique`). Le statut « À surveiller » n'est **pas** compté. | Précision : « non conforme » exclut « À surveiller » alors que l'audit n'est pas « Conforme ». À trancher. |
-| FDJ | « un audit non conforme » | `qualifierEcartFdj` reprend `base.recurrenceCount` (`:371`), donc les audits FDJ de statut anomalie ou critique de l'agrégat FDJ (`nexus-risques-donnees.js`, `chargerAgregationCaisseFdjTousQuarts`, non relue en détail). Le **montant** en jeu est le solde après compensation, pas le cumul. | Conforme pour l'occurrence, à confirmer sur l'agrégat. |
-| Marge | « une période où la marge est sous sa moyenne habituelle » | Le nombre de périodes historiques sous **la moyenne de la fenêtre historique**, plus la période courante si elle est en recul (`:428-434`). La moyenne est celle de la fenêtre, pas une moyenne « habituelle » indépendante. | Conforme dans l'esprit ; la référence est la moyenne de la fenêtre. |
-| Carburant | « un jour sous le seuil de vigilance » | `1 +` le nombre de jours récents dont l'autonomie est sous la vigilance (`:609`). Le jour courant compte **toujours** pour 1, qu'il soit ou non sous la vigilance. L'autonomie des jours passés est recalculée avec la consommation moyenne récente appliquée rétroactivement (approximation documentée dans le moteur). | Précision : l'occurrence minimale vaut 1 même sans jour sous la vigilance ; ce n'est pas « un jour sous le seuil » au sens strict. |
-| Inventaire | non validée | `nbAlertesRecentes` (`:672`). | Question au gérant. |
-| Équipe, Stock | non validée | Aucun classement par `classifierNiveau` dans `nexus-risques-moteur.js` (délai nul, `DELAIS_SANS_MESURE_JOURS`, l. 740). | Question au gérant. |
+| Caisse | « Un audit classé Anomalie ou Critique dans la période analysée. » | Les audits de statut `anomalie` ou `critique` (`nexus-risques-moteur.js:326`). « À surveiller » n'est pas compté. | Conforme |
+| FDJ | « un audit non conforme » (inchangée) | `qualifierEcartFdj` reprend `base.recurrenceCount` (`:371`) : les audits FDJ de statut anomalie ou critique de l'agrégat FDJ (`nexus-risques-donnees.js`, `chargerAgregationCaisseFdjTousQuarts`, non relue en détail). | Conforme pour le comptage, à confirmer sur l'agrégat. Voir 11.2 |
+| Marge | « une période où la marge est sous sa moyenne habituelle » (inchangée) | Les périodes historiques sous la moyenne de la fenêtre historique, plus la période courante si elle est en recul (`:428-434`). | Conforme dans l'esprit ; la référence est la moyenne de la fenêtre |
+| Carburant | « Un jour sous le seuil de vigilance. Le moteur compte également le jour en cours comme une occurrence. » | `1 +` le nombre de jours récents sous la vigilance (`:609`) : le jour courant compte toujours. L'autonomie des jours passés est recalculée avec la consommation récente appliquée rétroactivement (approximation documentée dans le moteur). | Conforme au texte corrigé ; moteur non touché |
+| Inventaire, Équipe, Stock | **Aucune précision** (décision 6 du gérant) | Inventaire : `nbAlertesRecentes` (`:672`). Équipe, Stock : pas de classement par `classifierNiveau` (délai nul, `DELAIS_SANS_MESURE_JOURS`, l. 740). | Décision : aucune précision tant que ces domaines n'affichent pas d'occurrences dans le Cockpit |
 
-Pour un domaine sans précision validée, `definition('occurrence', { domaine })` rend le texte générique et `precision: null`. Aucun texte n'est inventé.
+Pour un domaine sans précision, `definition('occurrence', { domaine })` rend le texte générique et `precision: null`. Aucun texte n'est inventé. **Condition de réouverture** : dès qu'un de ces domaines affiche une occurrence dans le Cockpit, une précision doit être validée avant l'affichage ; l'épreuve de proximité (section 4) listera les domaines qui affichent une occurrence et exigera une précision pour chacun.
 
 ## 8. Règle « aucun seuil numérique écrit en dur dans les textes » : comment l'éprouver
 
@@ -200,40 +192,54 @@ Contraintes de présentation rappelées par le gérant (7752077591) et par le sk
 
 ## 10. Les dix entrées, textes validés mot pour mot
 
-Source : commentaires 7752117029 et 7752119832. Ces textes sont repris sans modification ; je n'ai rien réécrit. Les identifiants sont ceux proposés par le gérant.
+Sources : commentaires 7752117029 et 7752119832 pour les textes inchangés ; **7752500397 pour les trois textes corrigés** (`manques_cumules`, `critique`, `anomalie_verify`) et les deux précisions corrigées (caisse, carburant). Ces textes sont repris sans modification ; je n'ai rien réécrit. Les identifiants sont ceux du gérant.
 
-| Identifiant | Domaine | Libellé | Définition |
-|---|---|---|---|
-| `risque_avere` | Risques | Risque avéré | Risque établi par un impact constaté, soit important, soit répété, ou par une situation grave. |
-| `anomalie_risques` | Risques | Anomalie | Fait inhabituel observé, pour lequel les éléments disponibles ne suffisent pas encore à établir un risque. |
-| `anomalie_verify` | Caisse (Verify) | Anomalie | Écart de caisse classé à un niveau de gravité intermédiaire entre « À surveiller » et « Critique ». |
-| `critique` | Caisse (Verify) | Critique | Écart de caisse, manque ou excédent, classé au niveau de gravité le plus élevé selon les règles de contrôle. |
-| `manques_cumules` | Caisse | Manques cumulés | Total des manques de caisse non justifiés retenus sur la période, sans déduction des excédents. |
-| `rupture_observee` | Stock | Rupture observée | Produit actif dont le stock réel est nul ou négatif, selon le dernier comptage physique récent et les transferts internes enregistrés depuis. |
-| `occurrence` | Transverse | Occurrence | Une observation retenue par le moteur dans la période analysée. Ce qui compte comme une observation dépend du domaine. |
-| `signal_faible` | Risques | Signal faible | Plusieurs observations vont dans le même sens, mais ne suffisent pas encore à établir un risque avéré. |
-| `exposition` | Risques | Exposition | Situation susceptible de provoquer une perte ou une difficulté si elle persiste. |
-| `attribution_non_confirmee` | Caisse | Attribution individuelle non confirmée | Les informations du quart ne permettent pas d'identifier une seule personne avec certitude. |
+| Identifiant | Domaine | Libellé | Définition | Source |
+|---|---|---|---|---|
+| `risque_avere` | Risques | Risque avéré | Risque établi par un impact constaté, soit important, soit répété, ou par une situation grave. | 7752117029 |
+| `anomalie_risques` | Risques | Anomalie | Fait inhabituel observé, pour lequel les éléments disponibles ne suffisent pas encore à établir un risque. | 7752117029 |
+| `anomalie_verify` | Caisse (Verify) | Anomalie | Écart d'un côté du quart (piste ou boutique), classé à un niveau de gravité intermédiaire entre « À surveiller » et « Critique ». | 7752500397 (corrigé) |
+| `critique` | Caisse (Verify) | Critique | Écart d'un côté du quart (piste ou boutique), manque ou excédent, classé au niveau de gravité le plus élevé. | 7752500397 (corrigé) |
+| `manques_cumules` | Caisse | Manques cumulés | Total des manques de caisse retenus sur la période, sans déduction des excédents. | 7752500397 (corrigé) |
+| `rupture_observee` | Stock | Rupture observée | Produit actif dont le stock réel est nul ou négatif, selon le dernier comptage physique récent et les transferts internes enregistrés depuis. | 7752117029 |
+| `occurrence` | Transverse | Occurrence | Une observation retenue par le moteur dans la période analysée. Ce qui compte comme une observation dépend du domaine. | 7752117029 |
+| `signal_faible` | Risques | Signal faible | Plusieurs observations vont dans le même sens, mais ne suffisent pas encore à établir un risque avéré. | 7752119832 |
+| `exposition` | Risques | Exposition | Situation susceptible de provoquer une perte ou une difficulté si elle persiste. | 7752119832 |
+| `attribution_non_confirmee` | Caisse | Attribution individuelle non confirmée | Les informations du quart ne permettent pas d'identifier une seule personne avec certitude. | 7752119832 |
 
-Précisions validées de l'entrée `occurrence` (7752117029) :
+Entrées **réservées sans définition** (section 3) : `rupture_observee_reappro`, `rupture_observee_carburant` (noms proposés).
 
-| Domaine | Précision |
-|---|---|
-| Caisse | un audit non conforme |
-| FDJ | un audit non conforme |
-| Marge | une période où la marge est sous sa moyenne habituelle |
-| Carburant | un jour sous le seuil de vigilance |
+Précisions de l'entrée `occurrence` :
 
-## 11. Questions pour le gérant
+| Domaine | Précision | Source |
+|---|---|---|
+| Caisse | Un audit classé Anomalie ou Critique dans la période analysée. | 7752500397 (corrigée) |
+| FDJ | un audit non conforme | 7752117029 (inchangée) |
+| Marge | une période où la marge est sous sa moyenne habituelle | 7752117029 (inchangée) |
+| Carburant | Un jour sous le seuil de vigilance. Le moteur compte également le jour en cours comme une occurrence. | 7752500397 (corrigée) |
 
-1. **`manques_cumules`.** Le moteur additionne tous les manques sans tenir compte d'une justification. Voulez-vous que (a) le texte dise « manques de caisse » sans « non justifiés » (le moteur reste), ou (b) le moteur ne compte que les manques non justifiés (changement de calcul, hors de ce lot), ou (c) un autre mot pour ce que le moteur compte ? Je ne tranche pas.
-2. **`rupture_observee`.** « Récent » n'est pas dans le moteur de stock mais dans le classement du Cockpit (une borne en jours). Le réassort en applique une autre (72 h). Voulez-vous une seule définition de « récent », et faut-il deux autres entrées ou deux autres libellés pour la rupture de réassort et la rupture de carburant ?
-3. **`anomalie_risques`.** Le libellé visible du moteur est « Anomalie à expliquer », le libellé validé « Anomalie ». Lequel s'affiche ? Et l'absence de mesure (marge non calculable, autonomie non calculable) doit-elle avoir sa propre entrée plutôt que de relever d'« Anomalie » ?
-4. **« Non conforme » en caisse.** L'occurrence compte les audits en « Anomalie » ou « Critique ». Un audit « À surveiller » est-il « non conforme » ? Aujourd'hui il n'est pas compté.
-5. **Carburant.** Le jour courant compte toujours pour une occurrence même au-dessus de la vigilance. La précision validée doit-elle le dire, ou le moteur doit-il changer (hors de ce lot) ?
-6. **Domaines sans précision.** Inventaire, Équipe et Stock : voulez-vous une précision de l'occurrence pour chacun, ou le texte générique seul ?
-7. **`anomalie_verify` et `critique`.** Le classement est par côté, la mesure d'un quart est une somme : confirmez-vous que « écart de caisse » désigne l'écart d'un côté ?
-8. **Emplacement.** Validez-vous le fichier dédié `nexus-definitions.js` plutôt qu'un ajout à `nexus-vocabulaire.js` ?
+Aucun texte ci-dessus ne contient de nombre, de symbole monétaire ni de pourcentage (section 8).
+
+## 11. Arbitrages du gérant (15/12/2026, 7752500397) et points restés ouverts
+
+### 11.1 Les huit arbitrages
+
+1. `manques_cumules` : « non justifiés » retiré, aucune condition de justification. Texte corrigé en section 10.
+2. `rupture_observee` : définition validée conservée, **référence conjointe** au moteur Stock (`nexus-conseiller-stock-v3.js`) et à la règle de classement du Cockpit (`RUPTURE_FRAICHEUR_JOURS`, `nexus-conseiller-classement.js`). Réassort et carburant : identifiants contextuels réservés, sans définition pour l'instant.
+3. `anomalie_risques` : libellé « Anomalie » conservé ; pas d'entrée propre à l'absence de mesure, la définition validée la couvre.
+4. « À surveiller » n'est pas une occurrence (précision caisse corrigée).
+5. Carburant : la précision documente que le jour en cours compte ; moteur non touché.
+6. Inventaire, Équipe, Stock : aucune précision d'occurrence tant qu'ils n'affichent pas d'occurrences dans le Cockpit.
+7. « Écart de caisse » = écart d'un côté du quart (textes `critique` et `anomalie_verify` corrigés).
+8. GO pour la **conception** de `nexus-definitions.js` : transversal, réutilisable, indépendant des interfaces, **aucun calcul ni règle décisionnelle**, organisé par identifiants stables et contextes métier, versionné, chaque entrée porte sa référence canonique. Toute modification future d'une règle métier entraîne la vérification de la définition correspondante (section 4.5). Aucun GO de réalisation de R5 ni de mise en Production.
+
+### 11.2 Ce qui reste réellement ouvert
+
+1. **Noms des identifiants réservés.** `rupture_observee_reappro` et `rupture_observee_carburant` sont ma proposition ; le gérant n'en a pas fixé le nom.
+2. **Mot « retenus » dans `manques_cumules`.** Le texte dit « retenus sur la période » ; le moteur n'a aucun filtre de rétention (il prend tous les manques). Le mot est conforme au sens « pris en compte par le cumul ». Il peut toutefois être confondu avec le « montant retenu » de Paye, concept distinct. Aucune action demandée ; à garder en tête pour la bulle.
+3. **FDJ, précision « un audit non conforme ».** Elle reste inchangée, alors que la précision caisse est devenue « Anomalie ou Critique ». Le moteur compte les mêmes statuts pour la FDJ (`nexus-risques-moteur.js:371`), mais l'agrégat FDJ n'a pas été relu en détail (section 13). Question : aligner le texte FDJ sur celui de la caisse une fois l'agrégat confirmé ?
+4. **Libellé affiché par le moteur.** Le moteur affiche encore « Anomalie à expliquer » (D-3) : la migration des textes en dur vers le référentiel (R5-1 et suivants) devra trancher quand ce libellé est remplacé.
+5. **Rupture, « récent ».** La référence conjointe documente la borne du Cockpit sans l'écrire dans le texte. Aucune question tant que la borne reste en jours dans le classement ; à relire si elle change (section 4.5).
 
 ## 12. Découpage proposé du futur lot R5, pour cadrage (rien n'est lancé)
 
@@ -244,12 +250,12 @@ Aucun GO Production implicite ; Test uniquement. Dans l'ordre :
 3. **R5-2 : Brief et Tempo.** Tempo charge seulement le référentiel.
 4. **R5-3 : les bulles**, après la fiche de conception de Guardian.
 
-Ce découpage et chaque question de la section 11 attendent le gérant.
+Ce découpage attend le GO de réalisation du gérant : le GO du 15/12/2026 porte sur la conception et sur la finalisation de cette fiche, pas sur R5. Le canal de publication des fiches est #409.
 
 ## 13. Ce que cette fiche n'a pas vérifié
 
 - Le code de la fonction de base `nexus_stock_lire_etat` (intégration des transferts internes) : hors du périmètre d'un document sans lecture de la base.
-- La façon dont le statut d'ensemble d'un quart est stocké à partir des deux côtés (E4).
+- La façon dont le statut d'ensemble d'un quart est stocké à partir des deux côtés (D-4 : l'écart d'un côté est tranché, le statut d'ensemble du quart n'est pas relu).
 - L'agrégat FDJ `chargerAgregationCaisseFdjTousQuarts` en détail (section 7).
-- Aucune exécution des faits garants ni des mutants : ils sont décrits, pas écrits.
+- Aucune exécution des faits garants ni des mutants : ils sont décrits, pas écrits (document seul, confirmé par le gérant).
 - Aucune lecture de Production, aucune donnée réelle : les exemples sont fictifs.
