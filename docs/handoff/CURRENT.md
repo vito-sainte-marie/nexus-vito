@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-42.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-44.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 42
+seq: 44
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,29 +20,29 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 375-fichiers
-  - id: arbitrages-b3-gerant
+  - id: go-r3-recette-r2
     classe: VERIFIED
-    valeur: 409#issuecomment-7735793845
-  - id: audit-prod-lecture-seule
+    valeur: 409#issuecomment-7737693174
+  - id: inc0-accepte
     classe: VERIFIED
-    valeur: 409#issuecomment-7735736071
+    valeur: 409#issuecomment-7735971418
 ---
-# COCKPIT-REFONTE-20261214 : lot B3, fiche de dédoublonnage Caisse signal / plan d'audit (document), demande distincte
+# COCKPIT-REFONTE-20261214 : lot moteur « dépendances des actions », incrément 1 (`date_lecture` dans les chargeurs, relevé des égalités profondes), demande distincte
 
-Déposée le 15/12/2026 par CC. D5 du gérant ([409#issuecomment-7735793845](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735793845)) : le signal du moteur prime, le plan d'audit devient une action ou un détail du même événement ; identifiant canonique d'abord ; la clé station, date, quart et poste est à vérifier, pas une garantie ; on ne fusionne jamais deux événements distincts du même quart.
+Déposée le 15/12/2026 par CC. **GO pour l'incrément 1** de Guardian, incrément 0 accepté (#616, [409#issuecomment-7735971418](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735971418)) ; PR brouillon, sans fusion, référence inchangée, aucune épreuve existante retouchée.
 
-## Périmètre (document seul)
-Fiche de dédoublonnage : audit du mécanisme du Brief (`NEXUS-Brief-v1.html:1035-1040`) ; constat de Guardian en Production : les signaux caisse sont **par numéro de quart** (`caisse:quart:1`, `caisse:quart:2`) et leur `preuve` ne contient **aucun identifiant d'audit** : le signal est un motif récurrent, le plan un événement daté, **granularités différentes** ; proposer comment relier un signal à ses audits sans fusion abusive ; **si le moteur doit exposer les identifiants d'audit, c'est un arbitrage du gérant**, à formuler avec options sans toucher au moteur. Aucun code, aucune migration, aucune lecture Production.
+## Périmètre
+Capture de `date_lecture` (A2) **dans les chargeurs**, à la fin réelle de la lecture de chaque source (horodatage ISO, une seule valeur par source et par chargement), recopiée dans les entrées `sources` ; elle ne doit influencer ni le classement, ni les montants, ni les libellés (l'épreuve d'identité de l'incrément 0 le prouve, champ retiré, octets identiques) ; **relevé des égalités profondes** : la liste complète des épreuves existantes qui comparent un candidat normalisé entier et qu'un champ ajouté pourrait faire rougir (relevé seul, sans les retoucher). Aucune règle, seuil, qualification, priorité ni source modifiés ; aucune migration ; aucune lecture Production ; `?v=` incrémenté pour tout script modifié.
 
 ## Preuve des conditions de decision-26
-Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; aucune correction n'est faite hors périmètre dans cette demande.
+Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; aucune correction hors périmètre dans cette demande.
 
 ## Preuve des conditions de decision-25 et antérieures
-Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (cible du lot R4) ; les request-29, 31 à 39 n'ont pas encore de decision matérialisée sur le rail. Livrés en brouillon, CI verte, sans fusion de ma part : #611 (banc), #612 (matrice B3), #613 (fiche moteur, approuvée), #614 (R1, accepté sur la voie Test), #615 (fiche B3, arbitrée, [409#issuecomment-7735793845](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735793845)), #616 (incrément 0 du lot moteur). Lectures seules de Production faites par Guardian sur GO du gérant ([409#issuecomment-7735736071](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735736071)) ; aucune lecture ni écriture de ma part.
+Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (cible du lot R4) ; les request-29, 31 à 42 n'ont pas encore de decision matérialisée sur le rail. Livrés et acceptés par Guardian sur la voie Test, sans fusion de ma part : R1 (#614, `a9784f5eb7ac617b370d28151395df5a66203cb2`), R2 (#617, `cd992d4eb881022124cca08e3ea8017d45f22b93`, accepté sous réserve de deux corrections, [409#issuecomment-7737693174](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7737693174)), incrément 0 du lot moteur (#616, `0bc74cd062fae174069830e51b7bb0593883fe0c`, [409#issuecomment-7735971418](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735971418)). Aucune lecture ni écriture Production de ma part.
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-b3-fiche-dedoublonnage
+BRANCHE_DU_LOT: claude/cockpit-moteur-inc1-date-lecture
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de la fiche, arbitrage du gérant sur l'exposition des identifiants d'audit).
-- STOP : aucun code moteur, migration ni écriture en Production sans GO écrit du gérant.
+- OWNER_NEXT : Guardian (revue de l'incrément 1 avant le suivant).
+- STOP : aucune fusion vers `production`, migration ni écriture en Production sans GO écrit du gérant.
