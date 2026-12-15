@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-38.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-39.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 38
+seq: 39
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,29 +20,30 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 375-fichiers
-  - id: fiche-613-approuvee
+  - id: go-r2
     classe: VERIFIED
-    valeur: 409#issuecomment-7735297779
-  - id: lecture-prod-definitions
+    valeur: 409#issuecomment-7735586658
+  - id: r1
     classe: VERIFIED
-    valeur: 409#issuecomment-7735318340
+    valeur: pull/614
 ---
-# COCKPIT-REFONTE-20261214 : lot moteur « dépendances des actions », incrément 0 (épreuve d'identité seule), demande distincte
+# COCKPIT-REFONTE-20261214 : refonte UX/UI de Cockpit, lot R2 (typographie et format des montants), réalisation sur Test, demande distincte
 
-Déposée le 15/12/2026 par CC. Fiche #613 (`d66cb834a041048f507f702046c8c7479c068c14`) **approuvée** par Guardian avec ses réponses techniques A1 à A7 ([409#issuecomment-7735297779](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735297779)) ; **GO pour l'incrément 0 seulement** : un incrément à la fois, une PR brouillon chacun, sans fusion, tête annoncée et revue de Guardian avant le suivant. L'incrément 6 (affichage contextuel) attend R3.
+Déposée le 15/12/2026 par CC. R1 accepté sur la voie Test, sans fusion (#614, `a9784f5eb7ac617b370d28151395df5a66203cb2`) et **GO R2** de Guardian ([409#issuecomment-7735586658](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735586658)). Un lot par PR brouillon, base `production`, sans fusion ; aucune Production.
 
-## Périmètre de l'incrément 0 (épreuve seule, aucun code moteur)
-L'épreuve d'identité de la fiche : jeux fictifs et jour fixe, référence `.avant.json` **figée sur `production` dans un commit séparé**, **avant** l'incrément 1, comparaison à l'octet avec le champ `sources` retiré, vérification que `sources` (absent à ce stade) est traité conformément à la fiche, un mutant manuel fait rougir l'épreuve, aucune épreuve existante retouchée (si une retouche devient nécessaire : arrêt et signalement). Aucun code de moteur, aucune migration, aucune lecture Production, aucune modification de règle, seuil, qualification, priorité ni source.
+## Périmètre de R2 (code de production, branche `claude/cockpit-refonte-r2-typo-montants`)
+**Typographie** de Cockpit, d'après la V3 validée : monospace réservé au technique (identifiants, SHA, diagnostics), chiffres tabulaires en police de texte, moins de majuscules espacées, tailles et graisses alignées sur Tempo, **sans réduire la taille des caractères courants**. **Format des montants et unités** selon les conventions françaises, comme Tempo : espace insécable entre le chiffre et l'unité, aucune coupure entre montant et unité, virgule décimale, séparateur de milliers, y compris les endroits formatés à la main relevés par le contrôle L5 (`NEXUS-Cockpit-v2.html:1644, 1674, 1812, 1774, 1198` ; `nexus-conseiller.js:329, 358, 987, 989` ; `nexus-risques-moteur.js:186-198`) **dans la seule mesure où ils s'affichent dans Cockpit** et sans toucher aux règles, seuils, qualifications ni calculs ; un formatage commun est préférable à une copie locale. Contrainte de Guardian : en Jour, **aucun texte ambre sur `--panel-raised`** (panneau simple ou pastille avec son `--on-*`). Aucune modification de structure, d'ordre, de comptage, de moteur, de requête ; CLS non dégradé ; tout script ou feuille modifié voit son `?v=` incrémenté sur toutes les pages qui le chargent ; banc #611 pour la recette ; aucune migration.
+**Hors périmètre de R2** : structure, ordre, compteurs interactifs, libellés de fraîcheur (R3), chargement et CLS (R4), mouvement et infobulles (R5), jeton ambre partagé et `meta theme-color` (lot séparé, noté par Guardian).
 
 ## Preuve des conditions de decision-26
-Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; cette demande ne corrige rien dans le code applicatif.
+Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; le point L5 (formatage des montants) est repris dans R2 sans correction de règle ni de calcul.
 
 ## Preuve des conditions de decision-25 et antérieures
-Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (résidus sous 0,02, repris par le lot R4) ; les request-29, 31 à 37 n'ont pas encore de decision matérialisée sur le rail. Fiche #613 approuvée par Guardian, brouillon, CI verte, aucune fusion de ma part. La réserve sur la migration `20261204150000` est levée par la lecture seule de définitions de fonctions faite par Guardian sur GO du gérant ([409#issuecomment-7735318340](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735318340)) : migration appliquée en Production sous la version `20261204163018`, délais identiques au dépôt.
+Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (résidus sous 0,02 ; sur le banc, 0,02 à 0,36 selon l'arrivée du stock : cible du lot R4). Les request-29, 31 à 38 n'ont pas encore de decision matérialisée sur le rail. R1 livré et accepté sur la voie Test par Guardian, géométrie identique avant et après, sans fusion ([409#issuecomment-7735586658](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735586658)).
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-moteur-inc0-epreuve
+BRANCHE_DU_LOT: claude/cockpit-refonte-r2-typo-montants
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de l'épreuve avant l'incrément 1).
-- STOP : aucun code moteur, migration ni écriture en Production sans GO écrit du gérant.
+- OWNER_NEXT : Guardian (recette sur le banc).
+- STOP : aucune fusion vers `production`, migration ni écriture en Production sans GO écrit du gérant.
