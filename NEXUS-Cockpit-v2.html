@@ -535,6 +535,19 @@
   html.nexus-bureau-pre-rail body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:68px;}
   html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
   html.nexus-bureau-pre-cache body.nexus-desktop > .phone{margin-left:16px;}
+  /* Lot R2 (refonte UX, typographie et format) : direction de la V3 validée. Le monospace reste réservé au technique (identifiants, estampille de version, diagnostics) ; les chiffres passent en Plex Sans à chiffres
+     tabulaires, graisse 600 comme Tempo ; les intitulés perdent majuscules et espacement large ; liens et boutons d'action en Plex Sans. Aucune taille réduite, aucune hauteur ni structure modifiées. */
+  .nb{white-space:nowrap;}
+  .groupe-compte, .urg-montant, .urg-occ, .top-val, .top-rank, .opp-value, .mission .mscore, .sante-score, .story-indice-value, .brief-indice-value, .indice-valeur, .mscore, #nexusCockpitStockSection .ncs-kpi .ncs-kpi-v, #nexusCockpitStockSection .ncs-gap{font-family:var(--sans); font-variant-numeric:tabular-nums;}
+  .groupe-compte, .urg-montant, .opp-value, .sante-score, .story-indice-value, .brief-indice-value, .indice-valeur{font-weight:600;}
+  .section-title, .urgences-titre, .strategique-groupe-titre, .sante-label, .story-indice-label, .brief-date, .brief-indice-label, .bouclage-meta, .plan-story .story-label, .groupe-nom, .urg-domaine{font-family:var(--sans); text-transform:none; letter-spacing:0; font-weight:600;}
+  .urgences-titre{font-size:14px;}
+  .section-title .badge, .urg-qualif-texte, .plan-etat, .role-badge, .pastille-etat{font-family:var(--sans); letter-spacing:0.02em;}
+  .station, .plan-meta, .risque-meta, .service-ouvert-meta, .synthese-meta, .conseiller-sub, .rappel-date, .risk-caveat, .mesure-etat, .conseiller-name, .priorite-temps, .urg-attente, .groupe-alerte, .strategique-indics, .synthese-phrase b{font-family:var(--sans); font-variant-numeric:tabular-nums;}
+  .plan-lien, .voir-autres, .rappel-ouvrir, .lien-assignations, .signal-geste, .conseiller-more, .strategique-action, .synthese-pourquoi summary, .menu-btn{font-family:var(--sans); font-weight:600;}
+  .synthese-phrase b{font-weight:600;}
+  /* Jour : aucun texte ambre sur le panneau relevé ni sur la teinte ambre (4,46:1 et 4,39:1 avec le jeton partagé) : le texte prend l'ambre foncé du thème, la bordure reste ambre (contrainte de Guardian, 7735586658). */
+  :root[data-theme="jour"] .urg-carte[aria-expanded="true"] .urg-qualif-texte[data-niveau="anomalie"], :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-nom, :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-alerte{color:var(--amber-text, var(--t-amber));}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -1132,6 +1145,38 @@
     const signalUrgent = s => NexusClassement.classerSignal(s, jourDuClassement()).palier === 'P1';
     const groupeSignal = s => NexusClassement.classerSignal(s, jourDuClassement()).groupe;
     const euros = v => Math.round(v).toLocaleString('fr-FR') + '\u00a0€';
+    // Lot R2 : format français des nombres, AFFICHAGE seulement (aucune valeur, aucun calcul ni seuil ne change). Un seul jeu de fonctions : `euros` (ci-dessus), `pctFr`, `texteFr`.
+    // Espace insécable U+00A0 entre le chiffre et l'unité, séparateur de milliers U+202F (celui de toLocaleString('fr-FR')), virgule décimale, vrai signe moins (comme Tempo).
+    // BLOC-FORMAT-FR-DEBUT
+    // Arrondi identique à l'ancien rendu : toFixed pour une ou plusieurs décimales (et pour `commeToFixed`), Math.round pour un entier ; le résultat est ensuite seulement mis en forme.
+    const pctFr = (x, decimales, avecPlus, commeToFixed) => {
+      const d = decimales || 0;
+      const t = (d || commeToFixed) ? Math.abs(x).toFixed(d) : String(Math.abs(Math.round(x)));
+      const nul = !/[1-9]/.test(t);
+      const signe = (d || commeToFixed) ? (x < 0 && !nul ? '\u2212' : (avecPlus && x >= 0 ? '+' : '')) : (Math.round(x) < 0 ? '\u2212' : (avecPlus && x >= 0 ? '+' : ''));
+      return signe + Number(t).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '\u00a0%';
+    };
+    const RE_NOMBRE_UNITE = /(^|[^\d.,\u202f\u00a0])(\d+(?:[\u202f\u00a0]\d{3})*)(?:[.,](\d+))?[ \u00a0\u202f]?(€|%|kg|L)(?![A-Za-zÀ-ÿ0-9])/g;
+    // Remet en forme française les « nombre + unité » d'un texte déjà composé (texte des moteurs partagés, laissés intacts) : même nombre, autre rendu.
+    const texteFr = t => String(t).replace(RE_NOMBRE_UNITE, (m, av, ent, dec, u) => {
+      const chiffres = ent.replace(/[\u202f\u00a0]/g, '');
+      return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (dec !== undefined ? ',' + dec : '') + '\u00a0' + u;
+    });
+    // BLOC-FORMAT-FR-FIN
+    // Application à l'affichage : chaque nœud texte posé dans la page passe par texteFr (une seule fois : le résultat ne change plus au second passage).
+    (function formaterAffichage() {
+      const IGNORES = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
+      const passer = (racine) => {
+        if (!racine) return;
+        if (racine.nodeType === 3) { const v = racine.nodeValue, w = texteFr(v); if (w !== v) racine.nodeValue = w; return; }
+        if (racine.nodeType !== 1 || IGNORES[racine.nodeName]) return;
+        const it = document.createTreeWalker(racine, 4, { acceptNode: n => (n.parentNode && IGNORES[n.parentNode.nodeName]) ? 2 : 1 });
+        let n; while ((n = it.nextNode())) { const v = n.nodeValue; if (/[€%]|\d\s?(?:kg|L)/.test(v)) { const w = texteFr(v); if (w !== v) n.nodeValue = w; } }
+      };
+      if (typeof MutationObserver === 'undefined' || !document.body) return;
+      new MutationObserver(ms => ms.forEach(m => { if (m.type === 'characterData') passer(m.target); else m.addedNodes.forEach(passer); })).observe(document.body, { childList: true, subtree: true, characterData: true });
+      passer(document.body);
+    })();
     let GROUPE_OUVERT = null;
     let GROUPE_CHOISI = false;
     let BOUCLAGE_N = 0;
@@ -1641,7 +1686,7 @@
           <div class="succes-icon">🏆</div>
           <div>
             <div class="succes-title">Bravo ${prenom} — ${MEILLEUR_SUCCES.article} progresse de +${pct} %</div>
-            <div class="succes-detail">Soit environ <b>+${Math.round(MEILLEUR_SUCCES.gain).toLocaleString('fr-FR')} €</b> depuis la période précédente. Continuez sur cette voie.</div>
+            <div class="succes-detail">Soit environ <b class="nb">+${euros(MEILLEUR_SUCCES.gain)}</b> depuis la période précédente. Continuez sur cette voie.</div>
           </div>
         </div>`;
     }
@@ -1671,7 +1716,7 @@
       if (!mesures.length) { el.innerHTML = ''; return; }
       const carte = (m) => {
         const dateDecision = new Date(m.decision.date + 'T00:00:00').toLocaleDateString('fr-FR');
-        const mesure = m.evolution === null ? '' : ` — évolution observée : <b>${m.evolution >= 0 ? '+' : ''}${Math.round(m.evolution * 100)} %</b> (${Math.round(m.decision.ca_reference).toLocaleString('fr-FR')} € → ${Math.round(m.caApres).toLocaleString('fr-FR')} €)`;
+        const mesure = m.evolution === null ? '' : ` — évolution observée : <b>${pctFr(m.evolution * 100, 0, m.evolution >= 0)}</b> (<span class="nb">${euros(m.decision.ca_reference)}</span> → <span class="nb">${euros(m.caApres)}</span>)`;
         return `
           <div class="bouclage-card">
             <div class="bouclage-meta">Décision du ${dateDecision} — ${m.decision.article} ${pastilleEtat(NexusCycle.etatDecision(m.decision))} <span class="mesure-etat">${NexusCycle.LIBELLE_MESURE[m.etat]}</span></div>
@@ -1684,7 +1729,7 @@
       el.innerHTML = `
         <div class="section-title">Évolution observée depuis la décision</div>
         ${reex.length ? `<div class="bouclage-reexamen">${aAfficher.map(carte).join('')}</div>` : '<div class="groupe-vide">Aucune décision à réexaminer.</div>'}
-        ${reste > 0 ? `<div style="font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:4px;">+ ${reste} autre${reste>1?'s':''} décision${reste>1?'s':''} à réexaminer — voir le Journal NEXUS.</div>` : ''}
+        ${reste > 0 ? `<div style="font-family:var(--sans); font-size:10.5px; color:var(--text-dim); margin-top:4px;">+ ${reste} autre${reste>1?'s':''} décision${reste>1?'s':''} à réexaminer — voir le Journal NEXUS.</div>` : ''}
         ${replie('favorable', 'Favorables')}${replie('observation', 'En observation')}${replie('attente', 'En attente de mesure')}
       `;
     }
@@ -1771,7 +1816,7 @@
           <div class="plan-body">
             <div class="plan-story">
               <span class="story-label">Détail</span>
-              ${pires.length ? pires.map(p => `${p.article} (${p.categorie}) — ${(p.evolution*100).toFixed(1)} %`).join('<br>') : 'Tous déjà dans votre Plan d\'exploitation ci-dessus.'}
+              ${pires.length ? pires.map(p => `${p.article} (${p.categorie}) — <span class="nb">${pctFr(p.evolution * 100, 1)}</span>`).join('<br>') : 'Tous déjà dans votre Plan d\'exploitation ci-dessus.'}
               ${reste > 0 ? `<br><span style="color:var(--text-dim);">+ ${reste} autre${reste>1?'s':''} — voir Produits pour le détail complet.</span>` : ''}
             </div>
           </div>
@@ -1785,7 +1830,7 @@
     // voir analyserProduitsStrategiques, jamais un "0 %" fabriqué à la place).
     function formatPctSigne(v) {
       if (v == null) return null;
-      return `${v >= 0 ? '+' : ''}${(v * 100).toFixed(0)} %`;
+      return pctFr(v * 100, 0, v >= 0, true);
     }
 
     // Regard du Conseiller sur les produits stratégiques (28/07/2026,
@@ -1809,7 +1854,7 @@
             <div class="top-item">
               <span class="top-rank">0${i+1}</span>
               <span class="top-name">${p.article}</span>
-              <span class="top-val">${Math.round(p.ca).toLocaleString('fr-FR')} €</span>
+              <span class="top-val nb">${euros(p.ca)}</span>
             </div>`).join('')}`;
         return;
       }
