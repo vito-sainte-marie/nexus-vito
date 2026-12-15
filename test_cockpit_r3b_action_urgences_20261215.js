@@ -40,6 +40,8 @@ let nv = 0;
 for (let i = 0; i < 2000; i++) { const v = (alea() - 0.5) * Math.pow(10, Math.floor(alea() * 9)); const t = lisible(M(v, { decimales: 2 })).replace(/[  €]/g, '').replace('−', '-').replace(',', '.'); if (Math.abs(Number(t) - v) <= 0.005 + 1e-9) nv++; else throw new Error('valeur différente : ' + v + ' ' + t); }
 ok(nv === 2000, 'la valeur affichée est celle de la source, au centime près (2 000 valeurs)');
 
+ok(/<wbr>/.test(M(1234567890.12, { decimales: 2 })) && lisible(M(1234567890.12, { decimales: 2 })) === '1' + NN + '234' + NN + '567' + NN + '890,12' + NB + '€' && /\.mnt \.mnt-dec, \.mnt \.mnt-dev\{white-space:nowrap;\}/.test(CK) && /\.mnt\{display:inline-block; max-width:100%; white-space:normal;/.test(CK), 'grandes amplitudes à 320 px : l\'entier se coupe seulement entre deux groupes de chiffres, les centimes et l\'unité restent solidaires (texte lu inchangé)');
+
 // ---- 2. Jamais dans un conteneur data-texte-moteur
 const fonctionDe = (src, idx) => { const m = [...src.slice(0, idx).matchAll(/function (\w+)\(/g)]; return m.length ? m[m.length - 1][1] : null; };
 const appels = [...CK.matchAll(/montantHtml\(/g)].map((m) => m.index).filter((i) => !/const montantHtml/.test(CK.slice(i - 6, i + 12)));
