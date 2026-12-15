@@ -18,10 +18,10 @@ function statique(dir) {
   const iPC = pc.indexOf('const pCaisse'), iProd = pc.indexOf('chargerProduitsBrut'), iAll = pc.indexOf('await Promise.all([pCaisse');
   ok(iPC > 0 && iPC < iProd && pc.indexOf('const pStock') < iProd && pc.indexOf('const pRappels') < iProd && pc.indexOf('const pDates') < iProd && pc.indexOf('const pSignaux') < iProd, 'les lectures indépendantes (caisse, stock, rappels, Dates courtes, signaux) partent AVANT la lecture des ventes, en parallèle');
   ok(iAll > 0 && !/Promise\.all\(\[[^\]]*pStock/.test(pc), 'le stock n\'est PAS dans l\'attente commune : il ne retient plus ni les groupes, ni la synthèse, ni les urgences');
-  ok(/const plansLus = assembler\(await pStock\); HEURE_LECTURE = new Date\(\); return plansLus/.test(pc) && /CHARGEMENT_STOCK = pStock\.then/.test(pc) && /return assembler\(\[\]\)/.test(pc), 'la relecture (geste, rappel) attend le stock comme avant ; le premier chargement le complète ensuite avec le même classement');
+  ok(/const plansLus = assembler\(await pStock\); HEURE_LECTURE = new Date\(\); return plansLus/.test(pc) && /CHARGEMENT_STOCK = pStock\.then/.test(pc) && /PLANS_ACTION = plansSansStock;\s*CHARGEMENT_STOCK = pStock\.then/.test(pc) && /return plansSansStock;/.test(pc), 'la relecture (geste, rappel) attend le stock comme avant ; le premier chargement le complète ensuite avec le même classement');
   ok(/if \(gen !== STOCK_GEN\) return;/.test(pc), 'une relecture plus récente n\'est jamais écrasée par une arrivée tardive du stock');
   const flux = sansComm(corps(CK, 'const CHARGEMENT_COCKPIT = AUTH_COCKPIT.then(async employee =>').length ? CK.slice(CK.indexOf('const CHARGEMENT_COCKPIT')) : '');
-  const iPlans = flux.indexOf('PLANS_ACTION = await pPlans');
+  const iPlans = flux.indexOf('await pPlans;');
   ok(iPlans > 0 && flux.indexOf('construirePlansAction({ differerStock: true })') > 0 && flux.indexOf('const pPoste') < iPlans && flux.indexOf('const pSite') < iPlans && flux.indexOf('const pServices') < iPlans, 'plans, poste du jour, identité du commerce et services ouverts partent ensemble, avant l\'attente des plans');
   ok(flux.indexOf('poserPhotoEntete();') > 0 && flux.indexOf('poserPhotoEntete();') < flux.indexOf('const pPlans') && /insertAdjacentElement\('afterbegin', photoEntete\)/.test(flux), 'la photo de l\'en-tête est posée avant toute lecture et reprise après la réécriture de l\'en-tête');
   ok(!/await lirePosteDuJour|await nexusClient\.from\('sites'\)|await chargerServicesObsoletes/.test(flux), 'plus de lecture en série dans le flux d\'ouverture');
@@ -68,14 +68,21 @@ function monClient(etats, porte, panneRpc) {
 function ouvrir(etats, opts) {
   opts = opts || {};
   const { client, journal } = monClient(etats, opts.porte, opts.panneRpc);
-  const page = lire('NEXUS-Cockpit-v2.html');
+  const page = opts.page || lire('NEXUS-Cockpit-v2.html');
   const g = vm.createContext({ console: { error() {}, log() {}, warn() {} }, Set, Map, Date, Math, JSON, Number, String, Array, Object, Promise, RegExp, Error, setTimeout });
   g.window = g; g.globalThis = g; g.nexusClient = client;
   ['nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-donnees.js', 'nexus-risques-donnees.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js', 'nexus-conseiller-cycle.js', 'nexus-stock-moteur.js', 'nexus-conseiller-stock-v3.js'].forEach((f) => vm.runInContext(lire(f), g, { filename: f }));
   Object.assign(g, { SITE_ACTUEL: SITE, nexusFuseauSite: async () => 'America/Martinique', nexusAujourdhuiStation: async () => AUJ, SOURCES_NON_LUES: new Set(), JOURNAL_NON_LU: false, JOURNAL_DECISIONS: [], VALIDEES_SITE: new Set(), NexusPeriodes: {}, RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {}, PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null, rendus: 0, renderPlansAction: () => { g.rendus++; }, document: { getElementById: () => null } });
   vm.runInContext('let JOUR_STATION = null, PLANS_ACTION = []; let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = Promise.resolve();\n' + corps(page, 'function jourDuClassement') + '\n' + corps(page, 'async function chargerJournalDecisions') + '\n' + corps(page, 'async function construirePlansAction')
-    + '\nthis.__diff = () => construirePlansAction({ differerStock: true }); this.__plein = () => construirePlansAction(); this.__etat = () => ({ enCours: STOCK_EN_COURS, plans: PLANS_ACTION, suite: CHARGEMENT_STOCK, nonLues: Array.from(SOURCES_NON_LUES) });', g);
+    + '\n' + ouverture(page) + '\nthis.__diff = () => construirePlansAction({ differerStock: true }); this.__plein = () => construirePlansAction(); this.__etat = () => ({ enCours: STOCK_EN_COURS, plans: PLANS_ACTION, suite: CHARGEMENT_STOCK, nonLues: Array.from(SOURCES_NON_LUES) });', g);
   return { g, journal };
+}
+// Séquence d'ouverture telle que la page l'écrit : lancement des plans, attente, rendu (lot cockpit-urgence-stock-silencieuse).
+function ouverture(page) {
+  const lance = (page.match(/\n\s*(const pPlans = \(async \(\) => \{ await chargerJournalDecisions\(\); return construirePlansAction\(\{ differerStock: true \}\); \}\)\(\);)/) || [])[1];
+  const attend = (page.match(/\n\s*((?:PLANS_ACTION = )?await pPlans;)[^\n]*\n\s*renderPlansAction\(\);/) || [])[1];
+  if (!lance || !attend) throw new Error('séquence d\'ouverture introuvable');
+  return 'this.__ouverture = async () => { ' + lance + ' ' + attend + ' renderPlansAction(); };';
 }
 const rup = (plans) => plans.filter((p) => p.ruleId === 'R-STOCK-REEL-RUPTURE');
 const ids = (plans) => plans.map((p) => p.candidate_id).join(',');
@@ -106,9 +113,19 @@ const classe = (g, p) => { const c = g.NexusClassement.classerPlan(p, AUJ); retu
     ok(f.enCours === false && rup(f.plans).length === 0 && f.nonLues.includes('stock'), 'stock en erreur : « Stock non lu » est nommé, aucune rupture inventée, l\'état « en cours » est levé'); }
   // E. une relecture (geste) passée entre-temps n'est pas écrasée par l'arrivée tardive
   { let libere; const porte = { nexus_stock_lire_etat: new Promise((r) => { libere = r; }) };
-    const { g } = ouvrir(ETATS, { porte }); await g.__diff(); const suite = g.__etat().suite; libere();
+    const { g } = ouvrir(ETATS, { porte }); const sansStock = await g.__diff(); const suite = g.__etat().suite; libere();
     const rel = await g.__plein(); await suite; const e = g.__etat();
-    ok(Array.isArray(rel) && rel.length > 0 && e.plans.length === 0 && g.rendus === 0, 'la relecture complète garde la main : l\'arrivée tardive du stock ne l\'écrase pas'); ok(g.__etat().enCours === false, 'la relecture complète lève l\'état « en cours »'); }
+    ok(Array.isArray(rel) && rel.length > 0 && e.plans === sansStock && rup(e.plans).length === 0 && g.rendus === 0, 'la relecture complète garde la main : l\'arrivée tardive du stock ne l\'écrase pas'); ok(g.__etat().enCours === false, 'la relecture complète lève l\'état « en cours »'); }
+  // F. stock lu AVANT les ventes (Guardian, recette #631) : l'ouverture ne doit jamais recouvrir l'urgence de rupture par un compte final sans stock
+  const course = async (page) => { let ouvre; const porte = { products: new Promise((r) => { ouvre = r; }) };
+    const { g } = ouvrir(ETATS, { porte, page }); const p = g.__ouverture();
+    await new Promise((r) => setTimeout(r, 30)); ouvre(); await p; await g.__etat().suite; await new Promise((r) => setTimeout(r, 0));
+    return g.__etat(); };
+  { const f = await course();
+    ok(f.enCours === false && rup(f.plans).length === 1 && !f.nonLues.includes('stock'), 'stock lu avant les ventes : à la fin de l\'ouverture, l\'urgence de rupture est là (jamais un compte final silencieux sans elle)');
+    const pageMutee = lire('NEXUS-Cockpit-v2.html').replace(/\n(\s*)await pPlans;/, '\n$1PLANS_ACTION = await pPlans;');
+    const m = await course(pageMutee);
+    ok(m.enCours === false && rup(m.plans).length === 0 && !m.nonLues.includes('stock'), 'mutant « l\'ouverture réécrit PLANS_ACTION » (la course d\'origine) : le banc reproduit le défaut silencieux (4 urgences, stock dit lu)'); }
   // mutants
   const MUT = [
     ['le stock bloque de nouveau le rendu', 'await Promise.all([pCaisse, pRappels, pDates, pSignaux]);', 'await Promise.all([pCaisse, pRappels, pDates, pSignaux, pStock]);'],
