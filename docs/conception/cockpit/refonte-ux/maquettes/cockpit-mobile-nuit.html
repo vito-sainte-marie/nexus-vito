@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette Cockpit : mobile Nuit (DONNÉES DE TEST)</title>
+<link rel="stylesheet" href="maquette.css">
+</head>
+<body class="mobile">
+<div class="cadre">
+<div class="test">DONNÉES DE TEST : maquette statique, aucune donnée réelle, aucun script</div>
+<div class="page">
+
+<div class="contenu">
+<header class="bandeau">
+  <div>
+    <p class="surtitre">NEXUS · Piloter</p>
+    <h1 class="titre">Cockpit</h1>
+    <p class="id">Bonjour Responsable</p>
+    <p class="station">Station Exemple</p>
+  </div>
+  <a class="btn-menu" href="#">Menu</a>
+</header>
+
+<section class="synthese" aria-label="Synthèse">
+  <div class="compteurs">
+    <div class="compteur urgent"><div class="nb">2</div><div class="lib">Urgences</div></div>
+    <div class="compteur"><div class="nb">3</div><div class="lib">Interventions</div></div>
+    <div class="compteur"><div class="nb">4</div><div class="lib">À organiser</div></div>
+  </div>
+  <p class="fraicheur">Données lues aujourd’hui à 08:12. Ventes au 10/12 : import en retard de 3 jours.</p>
+  <div class="premiere">
+    <div class="etiq">Par quoi commencer</div>
+    <div class="decision">Retirer du rayon les 6 unités de l’Article B dont la date est dépassée.</div>
+    <div class="meta">Échéance : aujourd’hui · Source : contrôle des dates courtes</div>
+    <details class="pourquoi" open>
+      <summary>Pourquoi cette priorité ?</summary>
+      <ol>
+        <li>C’est une urgence qualifiée : les urgences passent avant le reste.</li>
+        <li>Dans ce palier, l’ordre est celui du moteur : rang de la règle, puis donnée la plus récente, puis impact le plus élevé.</li>
+      </ol>
+      <p>Texte provisoire de la maquette : la réalisation reprendra les critères RÉELS que le moteur expose (voir le document principal, décision 4).</p>
+    </details>
+  </div>
+</section>
+
+<h2 class="titre-section">Urgences <span class="n">2</span></h2>
+<section class="urgences" aria-label="Urgences qualifiées"><div class="urg"><img src="../../../../../assets/icones/v2/mod-scanner-stock/mod-scanner-stock@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div class="corps"><div class="dom">Stock<span class="badge anomalie">Rupture observée</span><button class="info" type="button" popovertarget="def-0" aria-label="Définition : Rupture observée">i</button><div class="bulle" id="def-0" popover>[Définition à valider : voir annexe A6 du dossier de conception. Aucun texte canonique n’existe aujourd’hui pour « Rupture observée ».]</div></div><a class="lien" href="#"><span class="intitule">Article A (exemple) : rupture observée au comptage du jour</span></a><div class="action">Recompter le rayon et décider de la commande.</div></div><span class="chev" aria-hidden="true">›</span></div><div class="urg"><img src="../../../../../assets/icones/v2/mod-dates-courtes/mod-dates-courtes@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div class="corps"><div class="dom">Dates courtes<span class="badge avere">Risque avéré</span><button class="info" type="button" popovertarget="def-787" aria-label="Définition : Risque avéré">i</button><div class="bulle" id="def-787" popover>[Définition à valider : voir annexe A6 du dossier de conception. Aucun texte canonique n’existe aujourd’hui pour « Risque avéré ».]</div></div><a class="lien" href="#"><span class="intitule">Article B (exemple) : 6 unités avec une date dépassée</span></a><div class="chiffre"><span class="nb">6</span><span class="u">unités · 1 occurrence</span></div><div class="action">Retirer les unités du rayon, puis confirmer en caisse.</div></div><span class="chev" aria-hidden="true">›</span></div></section>
+
+<h2 class="titre-section">Mes quatre piliers</h2>
+<section class="piliers" aria-label="Piliers"><a class="pilier ouvert" href="#"><img src="../../../../../assets/icones/v2/mod-missions/mod-missions@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div><div class="nom">Agir</div><div class="nb">3</div><div class="aide">à engager aujourd’hui</div></div></a><a class="pilier" href="#"><img src="../../../../../assets/icones/v2/mod-planning/mod-planning@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div><div class="nom">Organiser</div><div class="nb">4</div><div class="aide">à planifier</div></div></a><a class="pilier" href="#"><img src="../../../../../assets/icones/v2/mod-evolution/mod-evolution@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div><div class="nom">Développer</div><div class="nb">2</div><div class="aide">pistes de progression</div></div></a><a class="pilier" href="#"><img src="../../../../../assets/icones/v2/mod-radar/mod-radar@1x.webp" alt="" aria-hidden="true" width="32" height="32"><div><div class="nom">Suivre</div><div class="nb">5</div><div class="aide">à réexaminer</div></div></a></section>
+
+<h2 class="titre-section">Agir <span class="n">3 interventions</span></h2>
+<article class="action-carte">
+  <h3>Recompter le rayon de l’Article A et décider de la commande.</h3>
+  <dl>
+    <dt>Action attendue</dt><dd>Recompter, puis commander ou écarter l’article.</dd>
+    <dt>Fait constaté</dt><dd>Comptage du jour : quantité observée à zéro.</dd>
+    <dt>Contexte</dt><dd>Dernier comptage précédent : quantité positive (hypothèse non retenue comme un fait).</dd>
+    <dt>Échéance</dt><dd>Aujourd’hui</dd>
+    <dt>Source</dt><dd>Comptage de stock</dd>
+    <dt>Statut</dt><dd>À faire</dd>
+  </dl>
+  <p class="alerte">Donnée fragile : les ventes datent du 10/12. La priorité de cette action est à vérifier sur la situation actuelle.</p>
+</article>
+
+<details class="technique-niv2"><summary>Informations techniques</summary><div class="technique">Identifiant de la recommandation : exemple-0001 · Règle : R-STOCK-REEL-RUPTURE · Version : exemple</div></details>
+
+<p class="legende">Légende de la maquette : mobile Nuit. Compteurs, ordre et textes sont fictifs. Le texte de « Pourquoi cette priorité ? » est provisoire. Aucun aperçu navigateur n’a servi à la produire.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
