@@ -364,11 +364,13 @@
      la synthèse garde sa hauteur de lecture et la liste d'actions a son squelette. */
   #cockpitGroupes.nsk-sec[data-state="wait"], #cockpitGroupes.nsk-sec[data-state="loading"]{min-height:70vh;}
   body:has(#cockpitGroupes[data-state="wait"], #cockpitGroupes[data-state="loading"]) footer{visibility:hidden;}
-  #briefMini{min-height:180px; box-sizing:border-box;}
-  body.nexus-desktop #briefMini{min-height:150px;}
+  #briefMini{min-height:160px; box-sizing:border-box;}
+  body.nexus-desktop #briefMini{min-height:84px;}
   .ck-sq-date{display:block; width:150px; max-width:60%;}
   .ck-sq-phrase{display:block; width:100%; height:4.5em;}
+  body.nexus-desktop .ck-sq-phrase{height:1.5em;}
   .ck-sq-meta{display:block; width:70%; height:2.2em;}
+  body.nexus-desktop .ck-sq-meta{height:1.2em;}
   .ck-sq-liste{display:none; padding:14px 20px 8px;}
   .nsk-sec[data-state="wait"] .ck-sq-liste, .nsk-sec[data-state="loading"] .ck-sq-liste{display:block;}
   .ck-sq-carte{display:block; width:100%; height:84px; margin:0 0 10px;}
@@ -388,13 +390,18 @@
   .synthese{padding:18px 20px 4px;}
   .synthese-phrase{font-size:15px; line-height:1.5; color:var(--text);}
   .synthese-phrase b{font-family:var(--mono); color:var(--cyan);}
-  .synthese-entete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px;}
-  .synthese-titre{margin:0; font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid);}
-  .synthese-pourquoi{margin-top:8px; border:1px solid var(--t-line); border-radius:12px; padding:0 12px; background:var(--t-panel);}
-  .synthese-pourquoi summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-family:var(--mono); font-size:11px; color:var(--t-cyan);}
+  .synthese-entete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:4px;}
+  /* Lot 4b-ter : titre en minuscules, sur une ligne au bureau ; « Pourquoi… » en lien dans la ligne de la première action, sans encadré ; fraîcheur des données sur une ligne au bureau. */
+  .synthese-titre{margin:0; font-family:var(--sans); font-size:13px; font-weight:700; line-height:17px; letter-spacing:0; text-transform:none; color:var(--t-mid);}
+  #briefMini .brief-date{margin-bottom:6px;}
+  .synthese-premiere{display:flex; flex-wrap:wrap; align-items:center; column-gap:12px;}
+  .synthese-pourquoi{margin:0; padding:0; border:0; background:none;}
+  .synthese-pourquoi[open]{flex:1 1 100%;}
+  .synthese-pourquoi summary{min-height:24px; padding:10px 0; margin:-10px 0; display:inline-flex; align-items:center; cursor:pointer; font-family:var(--mono); font-size:11px; text-decoration:underline; color:var(--t-cyan);}
   .synthese-pourquoi summary:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
-  .synthese-pourquoi p{margin:0 0 12px; font-size:12.5px; line-height:1.5; color:var(--t-text);}
-  .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:1.55; color:var(--text-dim); margin-top:8px;}
+  .synthese-pourquoi p{margin:8px 0 8px; font-size:12.5px; line-height:1.5; color:var(--t-text);}
+  .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:15px; color:var(--text-dim); margin-top:4px;}
+  body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   /* Lot 4b (référentiel v1.2) : plus de grand conteneur rouge. Une carte compacte par urgence (§ 5 : bordure fine --t-line, fond --t-panel, rayon 12 px, sans lueur) ; le rouge ne marque que la criticité,
      écrite en toutes lettres (§ 5 : la couleur ne porte jamais seule l'information). Hauteur de carte fixe : la réserve du HTML (#urgencesReserve) calcule exactement la même hauteur. */
   .urgences{margin:12px 20px 0;}
@@ -444,11 +451,7 @@
   .groupe-tuile::after{content:"\203A"; position:absolute; right:12px; bottom:8px; font-size:22px; line-height:1; color:var(--t-mid); opacity:0.8;}
   .groupe-tuile[aria-expanded="true"]::after{transform:rotate(90deg);}
   .groupe-picto{display:block; flex:none; width:48px; height:48px;}
-  .groupe-picto > img, .groupe-picto > svg{display:block; width:48px; height:48px;}
-  .groupe-tuile[data-groupe="agir"] .groupe-picto{color:var(--t-amber);}
-  .groupe-tuile[data-groupe="organiser"] .groupe-picto{color:var(--t-cyan);}
-  .groupe-tuile[data-groupe="developper"] .groupe-picto{color:var(--green);}
-  .groupe-tuile[data-groupe="suivre"] .groupe-picto{color:var(--gold);}
+  .groupe-picto > img{display:block; width:48px; height:48px;}
   .groupe-texte{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0;}
   .groupe-tuile[data-groupe="agir"][aria-expanded="true"]{border-color:var(--t-amber); background:color-mix(in srgb, var(--t-amber) 10%, var(--t-panel));}
   .groupe-tuile[data-groupe="organiser"][aria-expanded="true"]{border-color:var(--t-cyan); background:color-mix(in srgb, var(--t-cyan) 10%, var(--t-panel));}
@@ -604,9 +607,9 @@
     </div>
 
     <script>
-      /* Lot 4b-bis : un pictogramme NEXUS de 48 px par groupe (nexus-icones.js : tracés list-checks et clipboard-list, modules mod-evolution et mod-radar). Décoratifs : le nom du groupe est écrit. La place de 48 px est réservée par la feuille de style. */
+      /* Lot 4b-bis : un pictogramme NEXUS de 48 px par groupe (nexus-icones.js : modules illustrés mod-missions, mod-planning, mod-evolution et mod-radar). Décoratifs : le nom du groupe est écrit. La place de 48 px est réservée par la feuille de style. */
       (function () {
-        var P = { agir: ['svg', 'list-checks'], organiser: ['svg', 'clipboard-list'], developper: ['img', 'mod-evolution'], suivre: ['img', 'mod-radar'] };
+        var P = { agir: ['img', 'mod-missions'], organiser: ['img', 'mod-planning'], developper: ['img', 'mod-evolution'], suivre: ['img', 'mod-radar'] };
         if (typeof NexusIcones === 'undefined') return;
         document.querySelectorAll('.groupe-picto[data-picto]').forEach(function (el) {
           var p = P[el.getAttribute('data-picto')]; if (!p) return;
@@ -1547,10 +1550,9 @@
       }
       el.innerHTML = `
         <div class="brief-date">${dateTexte}</div>
-        <div class="synthese-entete"><h2 class="synthese-titre">${pt.texte}</h2></div>
-        <div class="synthese-phrase">${phrase}</div>
-        ${pourquoi}
-        ${meta.length ? `<div class="synthese-meta">${meta.join(' ')}</div>` : ''}
+        <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
+        <div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>
+        ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
       `;
       majTuiles(r);
     }
