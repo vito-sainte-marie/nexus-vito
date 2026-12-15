@@ -3,6 +3,8 @@
 // Les dates sont relatives à `maintenant` : un jeu reste « du jour » quel que soit le jour où on l'ouvre.
 (function (global) {
   'use strict';
+  // Logo FICTIF (carré vert à initiales) : aucun logo réel, pour que la recette voie la pastille du logo de l'en-tête.
+  const LOGO_FICTIF = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMxZjdhNWEiLz48dGV4dCB4PSIzMiIgeT0iNDIiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIyOCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iI2ZmZmZmZiI+U0Y8L3RleHQ+PC9zdmc+';
   const SITE = 'site-test-banc', AUTRE_SITE = 'site-autre-banc';
   const JOUR = 86400000;
   const iso = (t) => new Date(t).toISOString();
@@ -96,7 +98,7 @@
     if (!d) return null;
     const r = repartir(d.n), oo = { montants: d.montants, longs: d.longs, anciens: d.anciennes };
     const tables = {
-      sites: [{ site_id: SITE, nom_entreprise: 'Station Test Fictive', logo_url: null, timezone: 'America/Martinique' }, { site_id: AUTRE_SITE, nom_entreprise: 'Station Autre Fictive', logo_url: null, timezone: 'America/Martinique' }],
+      sites: [{ site_id: SITE, nom_entreprise: 'Station Test Fictive', logo_url: LOGO_FICTIF, timezone: 'America/Martinique' }, { site_id: AUTRE_SITE, nom_entreprise: 'Station Autre Fictive', logo_url: null, timezone: 'America/Martinique' }],
       station_config: [{ site: SITE, pointage_actif: false, manager_pointage_requis: false, horaires: {} }],
       shifts: [], pointages: [], employees: Object.keys(ROLES).map((k) => ROLES[k]),
       journal_decisions: [], products: ventes(t0, { longs: d.longs, anciennes: d.anciennes }).map((x) => Object.assign({ site: SITE }, x)),
