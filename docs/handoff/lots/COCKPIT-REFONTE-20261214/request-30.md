@@ -1,0 +1,52 @@
+---
+protocol: nexus-handoff/2
+kind: request
+lot_id: COCKPIT-REFONTE-20261214
+seq: 30
+author: Claude
+branch: handoff-continuite-20260920
+status: AWAITING_DECISION
+token_mode: STANDARD
+wake_to: https://github.com/vito-sainte-marie/nexus-vito/issues/409
+preuves:
+  - id: refs-protegees
+    classe: VERIFIED
+    valeur: main=659af077 production=d6e0633e
+  - id: merge-base-production
+    classe: VERIFIED
+    valeur: 501c0c744c3327dd5693a2bddc45d064045ca474
+  - id: diff-applicatif-production
+    classe: VERIFIED
+    valeur: 375-fichiers
+  - id: chantier-refonte-ux-gerant
+    classe: VERIFIED
+    valeur: 409#issuecomment-7732171497
+  - id: go-gerant-densite
+    classe: VERIFIED
+    valeur: 409#issuecomment-7714151986
+---
+# COCKPIT-REFONTE-20261214 : chantier de refonte UX/UI de Cockpit, rapport séparé des contrôles de légitimité L1 à L5, demande distincte
+
+Déposée le 15/12/2026 par CC. Livrable 9 du chantier relayé par Guardian ([409#issuecomment-7732171497](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7732171497)) : un **rapport séparé**, **en lecture du code seulement, sans correction**, distinct de la conception (request-29).
+
+## Contenu
+- **L1** : retard d'import affiché comparé à l'ancienneté calendaire, avec la date de référence, la fréquence attendue, et la distinction ancienneté / retard.
+- **L2** : critères qui placent une rupture en première action (rotation, marge, poids commercial, gravité des autres risques).
+- **L3** : périmètres et recouvrements entre le total de la synthèse et la somme des quatre piliers, et comment l'interface rend l'écart compréhensible.
+- **L4** : distinction entre périmé confirmé, date dépassée à confirmer, déjà résolu et donnée ancienne à recontrôler.
+- **L5** : format français des montants via le formateur commun.
+L6 et L7 (cohérence FDJ et marge boutique dans Tempo) sont hors périmètre de réalisation : rapport seulement, si le temps le permet, sans correction.
+Chaque constat cite le fichier et la ligne, sépare le fait lu dans le code de l'hypothèse, et classe l'écart (conforme, ambigu, anomalie) **sans rien corriger**. Dépôt public : aucun montant réel, aucun nom de personne ni d'article. Aucune lecture Production, aucune migration, aucune écriture, aucune requête ; aucun code modifié.
+
+## Preuve des conditions de decision-25
+Conditions de la decision-25 (sur request-28, 4b-sexies) : « corriger uniquement les deux régressions mobiles attribuées à 4b-quinquies ; viser CLS 0 à 390 × 844 et un bas des tuiles à 800 px au plus en vue mobile 1280 × 800 ; conserver CLS 0 en bureau, 27 requêtes au plus en mobile et 29 à 31 en bureau, sans changement de comptage, règle métier, `T.LONG`, droits, RLS, `site_id`, isolation, table, migration, permission ou écriture ; conserver les jetons `--t-*`, Jour et Nuit et les incréments 4a à 4b-quinquies ; compléter la grille #603 avant son exécution et faire contre-auditer puis remesurer » : #606 est limitée à Cockpit (diff relu par Guardian), sans lecture ni couleur nouvelle, fusionnée (`dbd88a3b`). **Non démontré à ce jour** : la cible de 800 px à 1280 × 800 en vue mobile et le CLS 0 à 390 px : CC n'a corrigé que ce qu'il a pu identifier (hauteur de titre, 17 px au plus, calculés) et a déclaré les deux causes non identifiées ; la remesure de Guardian après déploiement tranchera. **Grille #603** : non exécutée en l'état, elle sera reprise comme grille de réception du chantier de refonte (Guardian, 7732171497). Aucune opération Production de ma part.
+
+## Preuve des conditions de decision-24 à decision-2
+decision-24 (4b-quinquies, #605, `d6e0633e`, 30 requêtes en bureau acceptées par Guardian) ; decision-23 (4b-quater, #604, `6fb8b9b2`) ; decision-22 (4c, #603, brouillon) ; decision-21 (4b-ter, #602) ; decision-20 (4b-bis, #601) ; decision-19 (4a-bis, #599) ; decision-18 (4b, #600) ; decision-17 (#598, correction de l'historique R2 appliquée en Production par Guardian sur GO du gérant) ; decision-16 (4a, #597) ; decision-15 (4a-0, #596) ; decision-14 (inventaire #595) ; decision-13 (4-bis #594, fermée) ; decision-12 (grille #593, remplacée par #603) ; decision-11 (3c #592) ; decision-10 (3b #591) ; decision-9 (3a #590) ; decision-8 (fiche #589) ; decision-7 (2-bis #588) ; decision-6 (2d #587) ; decision-5 (2c #586) ; decision-4 (2b #585) ; decision-3 (2a #584) ; decision-2 (fiche #583) : livrées ou clôturées comme déclaré. Aucune fusion ni déploiement de ma part : Guardian fusionne sur le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)).
+
+## Branche de travail
+BRANCHE_DU_LOT: claude/cockpit-refonte-legitimite-l1-l5
+
+## Contrat attendu
+- OWNER_NEXT : Guardian (relecture du rapport ; toute anomalie est arbitrée à part par lui et le gérant).
+- STOP : aucune correction, fusion, migration ni écriture en Production sans GO écrit du gérant.
