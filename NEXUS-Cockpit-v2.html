@@ -631,10 +631,7 @@
   #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:18px; right:calc(18px + 104px); margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
   /* Sous 400 px, le bouton Précédent se réduit à son chevron (zone de 44 px, libellé conservé pour les lecteurs d'écran) : il ne recouvre plus « NEXUS · Piloter ». */
   @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0; right:calc(18px + 75px);} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
-  /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Le DOM garde l'ordre mobile (Pilotage avant Urgences) ; au bureau, `order` dans .ck-corps. */
-  body.nexus-desktop .ck-corps{display:flex; flex-direction:column;}
-  body.nexus-desktop .ck-corps > .urg-reserve, body.nexus-desktop .ck-corps > #urgencesSection, body.nexus-desktop .ck-corps > .ck-sq-liste{order:1;}
-  body.nexus-desktop .ck-corps > .groupes-wrap{order:2;} body.nexus-desktop .ck-corps > .groupe-panneau{order:3;}
+  /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Les nœuds sont DÉPLACÉS dans le DOM (script ordreCorps, après .ck-corps) : l'ordre de tabulation suit l'ordre visuel (WCAG 2.4.3) ; aucun CSS order. */
   .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
   .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
 </style>
@@ -807,6 +804,22 @@
       <div class="groupe-secondaire" id="stockSuivre" data-texte-moteur></div>
     </section>
     </div>
+    <script>
+      /* Ordre du corps (recette V3, WCAG 2.4.3) : en vue mobile, Pilotage (compteurs puis panneaux) avant Urgences ; en vue bureau, Urgences avant Pilotage. Les nœuds sont déplacés (jamais seulement réordonnés en CSS),
+         pour que la tabulation suive l'ordre visuel. Rejoué si la classe de vue change. Le nom accessible du bouton Précédent (injecté par nexus-header-nav.js) est « Précédent » (réduit au chevron sous 400 px). */
+      function ordreCorps(corps, bureau) {
+        var g = corps.querySelector('.groupes-wrap'), p = corps.querySelector('.groupe-panneau'); if (!g || !p) return;
+        if (bureau) corps.insertBefore(g, p); else corps.insertBefore(g, corps.firstChild);
+      }
+      (function () {
+        var corps = document.querySelector('.ck-corps'); if (!corps) return;
+        var applique = function () { ordreCorps(corps, document.body.classList.contains('nexus-desktop')); };
+        applique();
+        if (window.MutationObserver) new MutationObserver(applique).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        var nommer = function () { var b = document.querySelector('.nexus-retour-btn'); if (b && b.getAttribute('aria-label') !== 'Précédent') b.setAttribute('aria-label', 'Précédent'); return !!b; };
+        if (window.MutationObserver && !nommer()) { var o = new MutationObserver(function () { if (nommer()) o.disconnect(); }); o.observe(document.body, { childList: true, subtree: true }); setTimeout(function () { o.disconnect(); }, 10000); }
+      })();
+    </script>
    </div>
   </div>
   </div>
