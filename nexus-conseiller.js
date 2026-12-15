@@ -1011,7 +1011,15 @@
       urgence: c.statut === 'critique' ? 'Maintenant' : 'Aujourd\'hui',
       nature: 'Contrôler',
       auditId: c.audit_id,
+      sources: sourcesCaisse(c),
     };
+  }
+  // Incrément 4 du lot moteur (fiche #613, arbitrage Guardian 7746142873) : une entrée `sources` pour la carte Caisse. `date_donnee` recopie `c.date` TELLE QUE
+  // la vue la donne (jour de la station, aucune conversion de fuseau, jamais reconstruite depuis le texte) ; null si absente. La date de lecture reste nulle ici :
+  // seul le chargeur `chargerCandidatsCaisse` la recopie. Pas de référentiel de fraîcheur pour les écarts de caisse : fraîcheur et référentiel null (règle 2).
+  function sourcesCaisse(c) {
+    return [{ cle: 'ecart_caisse', source: 'v_caisse_ecart_a_traiter', nature: 'determinante', date_donnee: typeof c.date === 'string' ? c.date : null,
+      date_lecture: null, disponibilite: 'lue', fraicheur: null, referentiel: null }];
   }
 
   // Convertit une entrée de NexusStock.calculerRisqueParRayon() (agrégation
@@ -1152,7 +1160,15 @@
       // (proche de "Marquer comme traité", §4 de l'audit).
       urgence: urgenceRappel(r.date_echeance, aujourdhui), nature: 'Traiter',
       rappelId: r.id, dateEcheance: r.date_echeance || null,
+      sources: sourcesRappel(),
     };
+  }
+  // Incrément 5 du lot moteur (fiche #613, arbitrage A6, Guardian 7746653120 et 7746772201) : une entrée `sources` pour un rappel. Un rappel est une saisie
+  // manuelle : `date_donnee` reste nulle (l'échéance est dans `dateEcheance`, sans être dupliquée), fraîcheur et référentiel null. La date de lecture reste nulle
+  // ici : seul le chargeur `chargerCandidatsRappels` la recopie.
+  function sourcesRappel() {
+    return [{ cle: 'rappel_manuel', source: 'rappels', nature: 'determinante', date_donnee: null,
+      date_lecture: null, disponibilite: 'lue', fraicheur: null, referentiel: null }];
   }
 
   // 2-bis (Guardian 7710958708) : des rappels de MÊME texte (même site : la lecture est déjà filtrée par site) forment une SÉRIE (par exemple une passation tous les 14 jours), pas des doublons.
