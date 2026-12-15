@@ -20,6 +20,8 @@ const CONFIG_BANC = '// Banc de recette : aucune URL ni clé Supabase.\n(functio
 
 function reecrire(html, horsLigne, id) {
   let out = html.replace(CDN_SUPABASE, balisesBanc(id));
+  // Le site fictif du banc n'est pas dans SITES_BANNIERE_VITO : le banc l'ajoute (au vol, dans la page servie, jamais dans le fichier) pour que l'en-tête réel, photo par défaut de Cockpit comprise, soit recetté.
+  out = out.replace(/(<script\b[^>]*\bsrc=["']nexus-banniere-station\.js[^"']*["'][^>]*>\s*<\/script>)/i, '$1<script>try{NexusBanniereStation.SITES_BANNIERE_VITO.push("site-test-banc");}catch(e){}</script>');
   if (horsLigne) out = out.replace(/<link\b[^>]*(fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>/gi, '');
   return out;
 }
