@@ -95,7 +95,7 @@ ok(!/security definer/i.test(SQL.stock_releves_derniers || 'security definer') &
 // Mutants : une lecture sans filtre doit rougir.
 const mut = (f, a, b) => { const s = Object.assign({}, SRC); if (!s[f].includes(a)) throw new Error('motif absent : ' + a); s[f] = s[f].replace(a, b); return s; };
 const rouge = (s) => analyser(s).sans.length > 0 || analyser(s).blanchesInutiles.length > 0;
-ok(rouge(mut('NEXUS-Cockpit-v2.html', "await nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL)", "await nexusClient.from('sites').select('nom_entreprise, logo_url')")), 'mutant « lecture de sites sans filtre » : détecté');
+ok(rouge(mut('NEXUS-Cockpit-v2.html', "nexusClient.from('sites').select('nom_entreprise, logo_url').eq('site_id', SITE_ACTUEL)", "nexusClient.from('sites').select('nom_entreprise, logo_url')")), 'mutant « lecture de sites sans filtre » : détecté');
 ok(rouge(mut('nexus-conseiller-donnees.js', ".from('journal_decisions').select('*').eq('site', siteId)", ".from('journal_decisions').select('*')")), 'mutant « journal_decisions sans filtre de site » : détecté');
 ok(rouge(mut('nexus-conseiller-donnees.js', "client.rpc('stock_releves_derniers', { p_site: siteId })", "client.rpc('stock_releves_derniers', {})")), 'mutant « RPC sans p_site » : détecté');
 ok(rouge(mut('nexus-risques-donnees.js', ".from('nexus_risk_signals').select('*').eq('site_id', siteId).neq('statut', 'resolu')", ".from('nexus_risk_signals').select('*').neq('statut', 'resolu')")), 'mutant « signaux de risque sans filtre » : détecté');

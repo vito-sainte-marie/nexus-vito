@@ -117,7 +117,10 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
       /manager_role = await lirePosteDuJour\(employee\) \|\| ''/.test(code)
       // B0-perf-4a : le Brief lance la lecture tôt puis l'attend après la garde.
       || (/const lecturePoste = lirePosteDuJour\(employee\)/.test(code)
-        && /manager_role = await lecturePoste \|\| ''/.test(code)));
+        && /manager_role = await lecturePoste \|\| ''/.test(code))
+      // Cockpit 4b-quater : la lecture part avec les autres, le badge l'attend.
+      || (/const pPoste = lirePosteDuJour\(employee\)/.test(code)
+        && /manager_role = await pPoste \|\| ''/.test(code)));
     verifier(`${f} : le badge ne lit plus la fiche`,
       !/manager_role = employee\.role/.test(code));
     verifier(`${f} : le badge passe par la primitive unique`,

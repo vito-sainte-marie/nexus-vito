@@ -16,7 +16,7 @@ const sansCommentaires = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*
 const construire = sansCommentaires(corps(CK, 'async function construirePlansAction'));
 ok(construire.length > 1500, 'construirePlansAction trouvée');
 ok(!/qualifierEtEnregistrerRisquesPilote|enregistrerObservation|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(construire), 'changement 1 : construirePlansAction n\'écrit rien (ni requalification, ni enregistrement des signaux)');
-ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, filtreSignaux\)/.test(construire) && /catch \(e\) \{ console\.error\('Lecture des signaux de risque :', e\); \}/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : source nommée, lot 2b)');
+ok(/NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, filtreSignaux\)/.test(construire) && /catch \(e\) \{ console\.error\('Lecture des signaux de risque :', e\); return null; \}/.test(construire), 'changement 1 : lit les signaux enregistrés, comme Pulse (échec : source nommée, lot 2b)');
 ok(!/qualifierEtEnregistrerRisquesPilote/.test(sansCommentaires(CK)), 'changement 1 : plus aucun appel à qualifierEtEnregistrerRisquesPilote dans la page');
 // Toute écriture atteignable sans clic : on recense les fonctions qui écrivent, puis chacun de leurs appels.
 // Lot 1b : la seule lecture par RPC est l'état de l'import Decenium (import_cadence_etat, lecture seule : migration 20261129160000). Toute autre RPC reste comptée comme une écriture.
@@ -63,7 +63,7 @@ ok(/NOM_SOURCE_NON_LUE = \{ ventes: 'Ventes non lues', caisse: 'Caisse non lue',
 ok(/SOURCES_NON_LUES\.add\('ventes'\)/.test(construire) && /sansVentes\(\)/.test(construire), 'changement 5 : `products` vide ou sans période est nommé « Ventes non lues », plus un `return []` muet');
 // Accord de Guardian 7704002953, point 3 : des ventes absentes ne coupent plus la lecture des autres sources.
 ok(!/return \[\];/.test(construire), 'ventes absentes : plus aucun retour anticipé dans construirePlansAction');
-ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && construire.indexOf("lire('caisse'") < construire.indexOf('chargerSignauxSite'), 'ventes absentes : la caisse, le stock réel, les rappels et les signaux sont lus après le constat');
+ok(construire.indexOf("const pCaisse = lire('caisse'") < construire.indexOf('chargerProduitsBrut') && construire.indexOf('sansVentes()') < construire.indexOf('await Promise.all([pCaisse') && construire.indexOf('chargerSignauxSite') < construire.indexOf('chargerProduitsBrut'), 'ventes absentes : la caisse, le stock réel, les rappels et les signaux sont lancés avant la lecture des ventes et rendus après le constat (jamais conditionnés par elle)');
 { // Rejeu : sans ventes, les autres sources arrivent quand même et « Ventes non lues » est nommé.
   const appels = [];
   const g = vm.createContext({ console: { error() {}, log() {} }, JOURNAL_NON_LU: false, SOURCES_NON_LUES: new Set(), NexusConseillerDonnees: {
@@ -72,7 +72,7 @@ ok(construire.indexOf('sansVentes()') < construire.indexOf("lire('caisse'") && c
     NexusDatesCourtesDonnees: { chargerAlertesDatesCourtes: async () => [] }, NexusCycle: { traitesDuJour: () => null }, nexusFuseauSite: async () => 'America/Martinique', NexusRisquesDonnees: { chargerSignauxSite: async () => { appels.push('signaux'); return []; } }, NexusPeriodes: {}, NexusConseiller: { normaliserProduit: (x) => x, regrouperRappels: (x) => x, repartirRappels: (x) => ({ plans: x, aVenir: [] }) }, NexusClassement: { ordonnerPlans: (l) => l, ordonnerAVenir: (l) => l }, jourDuClassement: () => '2026-12-14',
     nexusFuseauSite: async () => null, nexusAujourdhuiStation: async () => '2026-12-14', nexusClient: {}, SITE_ACTUEL: 'site-fictif', RISQUES_QUALIFIES_SITE: [], PERIODES_TRIEES_MEMOIRE: [], CA_PAR_PERIODE_ARTICLE: {},
     PERIODE_AFFICHEE: null, PERIODE_AFFICHEE_FIN: null, TENDANCE_DISPONIBLE: null, MEILLEUR_SUCCES: null, PIRE_RISQUE: null, PRODUITS_EN_BAISSE: [], TOP_VENTES: [], PRODUITS_STRATEGIQUES: null });
-  vm.runInContext(corps(CK, 'async function construirePlansAction') + '\nthis.__r = construirePlansAction();', g);
+  vm.runInContext('let STOCK_EN_COURS = false, STOCK_GEN = 0, CHARGEMENT_STOCK = null;\n' + corps(CK, 'async function construirePlansAction') + '\nthis.__r = construirePlansAction();', g);
   g.__r.then((plans) => { ok(appels.join(',') === 'caisse,stock,rappels,signaux' && g.SOURCES_NON_LUES.has('ventes') && plans.length === 1 && plans[0].candidate_id === 'C1', 'ventes absentes : « Ventes non lues » est nommé ET la caisse, le stock, les rappels et les signaux sont lus et rendus'); console.log(n + ' épreuves (fin asynchrone)'); });
 }
 ok(/chargerProduitsBrut\(nexusClient, SITE_ACTUEL, \{ signalerErreur: true, partage: true \}\)/.test(construire) && ['Caisse', 'RuptureReelle', 'Rappels'].every((x) => new RegExp('chargerCandidats' + x + '\\(nexusClient, SITE_ACTUEL, \\{ signalerErreur: true(, avecTraitesDuJour: true)? \\}\\)').test(construire)), 'accord de Guardian : Cockpit passe l\'option `signalerErreur` aux chargeurs (lot 2b : plus de stock par rayon), une source en échec est nommée');
