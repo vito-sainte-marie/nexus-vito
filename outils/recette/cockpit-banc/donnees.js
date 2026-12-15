@@ -42,7 +42,7 @@
     const domaines = ['fdj', 'marge', 'carburant', 'stock', 'caisse'];
     return Array.from({ length: n }, (_, i) => ({
       id: 'signal-banc-' + (i + 1), site_id: SITE, statut: 'surveille', statut_risque: 'actif', niveau: i % 2 ? 'risque_avere' : 'anomalie', niveau_confiance: 'A',
-      domaine: domaines[i % domaines.length], cle_signal: 'cle-banc-' + (i + 1), type_signal: 'ecart_caisse', preuve: {}, historique_transitions: [],
+      domaine: domaines[i % domaines.length], cle_signal: 'cle-banc-' + (i + 1), type_signal: 'ecart_caisse', preuve: {}, historique_transitions: o.montants ? [{ motif: 'Impact mesuré (' + [48, 120, 1235, 35, 62][i % 5] + ' €) sur ' + (3 + i) + ' occurrences — la répétition démontre le risque.' }] : [],
       derniere_detection_le: iso(o.anciens ? t0 - 40 * JOUR : t0 - 3600000), premiere_detection_le: iso(t0 - 45 * JOUR), action_declaree_le: null, resolu_le: null,
     }));
   }

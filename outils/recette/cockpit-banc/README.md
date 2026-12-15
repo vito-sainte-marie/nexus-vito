@@ -93,3 +93,9 @@ node outils/recette/cockpit-banc/ecarts-montant-signaux.js
 ```
 
 Liste, sur des signaux fictifs, ceux où le montant lu dans le motif (ce que la carte affiche) diffère de `impact_mesure_eur`, avec la cause : arrondi à l'euro du motif, motif périmé (montant changé depuis la dernière transition), motif sans montant. Question de moteur, tranchée à part ; aucune lecture de base.
+
+## Recette responsive (préparation)
+
+Largeurs : 320, 375, 390, 430, 768, 1024, 1280, 1440 px, Jour et Nuit (`localStorage.nexus_theme`), jeux `zero`, `un`, `cinq`, `quinze`, `montants`, `libelles`. La vue bureau se pose avec `localStorage.nexus_vue_bureau = "on"` (dès 1280 px). Navigation fixe : à vérifier en défilement réel (`scrollTo` puis position de `#nexus-barre-mobile`), jamais sur une capture pleine page.
+
+La partie 6 du test automatique lit la géométrie (`getBoundingClientRect`) des cartes d'urgence du jeu `montants` aux huit largeurs : aucune intersection entre cartes, « Voir le détail » entièrement visible et non recouvert, aucun débordement horizontal. C'est de la géométrie lue, pas un jugement d'apparence. Elle est annoncée « SAUTÉ » tant que la page ne porte pas les cartes V3.

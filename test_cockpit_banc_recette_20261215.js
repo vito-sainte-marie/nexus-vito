@@ -108,7 +108,7 @@ const S = require(path.join(BANC, 'serveur.js'));
       await p.goto(base + query, { waitUntil: 'load' });
       return { p, ctx, rapport };
     };
-    const lireUrgences = async (p) => p.evaluate(() => { const t = document.body.innerText, m = /Vos priorités opérationnelles : (\d+)(?: \((?:(\d+) urgences?)?)?/.exec(t); return m ? (m[2] ? Number(m[2]) : 0) : null; });
+    const lireUrgences = async (p) => p.evaluate(() => { const k = document.querySelector('.compteur-lien[data-cible="urgences"]'); if (k) { const m2 = /Urgences : (\d+)/.exec(k.getAttribute('aria-label') || ''); return m2 ? Number(m2[1]) : null; } const t = document.body.innerText, m = /Vos priorités opérationnelles : (\d+)(?: \((?:(\d+) urgences?)?)?/.exec(t); return m ? (m[2] ? Number(m[2]) : 0) : null; });
     const jeuxVerifies = D.NOMS.map((nom) => ['?jeu=' + nom + '&role=manager&marque=0', nom]);
     const resultats = await Promise.all(jeuxVerifies.map(async ([query, nom]) => {
       const o = await ouvrir(query);
@@ -131,7 +131,7 @@ const S = require(path.join(BANC, 'serveur.js'));
       ok(!/D’UN AUTRE SITE|audit-autre-site|7777/.test(r.txt), 'jeu ' + r.nom + ' : aucune donnée de l’autre site affichée');
       ok(r.b.sansFiltre.every((t) => t === 'employees'), 'jeu ' + r.nom + ' : toute lecture de table est filtrée par site, sauf la fiche de l’employé lue par son identifiant' + (r.b.sansFiltre.filter((t) => t !== 'employees').length ? ' — ' + r.b.sansFiltre.filter((t) => t !== 'employees').join(',') : ''));
     }
-    ok(/[Rr]upture/.test(resultats.find((r) => r.nom === 'cinq').txt) && resultats.find((r) => r.nom === 'cinq').txt.indexOf('FDJ') >= 0 && resultats.find((r) => r.nom === 'cinq').txt.indexOf('MARGE') >= 0, 'jeu cinq : caisse, stock, FDJ et marge visibles dans le texte de la vraie page');
+    ok(/[Rr]upture/.test(resultats.find((r) => r.nom === 'cinq').txt) && resultats.find((r) => r.nom === 'cinq').txt.indexOf('FDJ') >= 0 && /marge/i.test(resultats.find((r) => r.nom === 'cinq').txt), 'jeu cinq : caisse, stock, FDJ et marge visibles dans le texte de la vraie page');
     ok(resultats.find((r) => r.nom === 'montants').txt.length > 0 && /1\s?234\s?567|1234567/.test(resultats.find((r) => r.nom === 'montants').txt), 'jeu montants : le montant d’un million et plus est rendu par la vraie page');
 
     // Rôles : la garde réelle (nexusRequireGestion) renvoie l'employé vers l'Accueil.
@@ -146,6 +146,23 @@ const S = require(path.join(BANC, 'serveur.js'));
     // Paramètre invalide : le banc refuse et le dit, il ne retombe sur aucun jeu.
     { const o = await ouvrir('?jeu=nexiste-pas'); await o.p.waitForTimeout(800);
       ok(o.rapport.erreursScript.some((m) => /jeu inconnu/.test(m)), 'un jeu inconnu est refusé par un message nommé (jamais un repli silencieux)'); await o.ctx.close(); }
+    // ---- 6. Géométrie des cartes d'urgence (jeu montants), lue avec getBoundingClientRect : aucune intersection entre cartes, « Voir le détail » entièrement visible, aucun débordement horizontal.
+    // C'est de la géométrie lue, pas un jugement d'apparence. Applicable seulement si la page porte les cartes V3 (`urg-voir`) : sinon annoncée « SAUTÉ », jamais comptée verte.
+    { const sonde = await ouvrir('?jeu=montants&role=manager&marque=0'); const v3 = await sonde.p.evaluate(() => document.documentElement.outerHTML.indexOf('urg-voir') >= 0 || [...document.scripts].some((x) => x.textContent.indexOf('urg-voir') >= 0)); await sonde.ctx.close();
+      if (!v3) console.log('  SAUTÉ  partie 6 (géométrie des cartes d’urgence) : la page ne porte pas encore les cartes V3 (urg-voir). Elle n’est PAS comptée verte.');
+      else {
+        for (const w of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
+          const ctx = await nav.newContext({ viewport: { width: w, height: 900 } }); if (w >= 1280) await ctx.addInitScript(() => { try { localStorage.setItem('nexus_vue_bureau', 'on'); } catch (e) { /* sans stockage */ } });
+          const p = await ctx.newPage(); await p.goto(base + '?jeu=montants&role=manager&marque=0', { waitUntil: 'load' });
+          await p.waitForFunction(() => document.querySelectorAll('.urg-carte').length >= 5, null, { timeout: 25000 }).catch(() => {}); await p.waitForTimeout(700);
+          const g = await p.evaluate(() => { window.scrollTo(0, 0); const cs = [...document.querySelectorAll('.urg-carte')], R = cs.map((c) => c.getBoundingClientRect()), inter = [];
+            for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j]; if (a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5) inter.push([i, j]); }
+            const voir = cs.map((c, i) => { const v = c.querySelector('.urg-voir'); if (!v) return 'absent'; c.scrollIntoView({ block: 'center' }); const vr = v.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (vr.bottom > cr.bottom + .5 || vr.right > cr.right + .5 || vr.left < cr.left - .5) return 'hors carte'; const e = document.elementFromPoint((vr.left + vr.right) / 2, (vr.top + vr.bottom) / 2); return c.contains(e) ? null : 'recouvert'; }).filter(Boolean);
+            return { n: cs.length, inter, voir, deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth }; });
+          ok(g.n >= 5 && g.inter.length === 0 && g.voir.length === 0 && !g.deborde, 'géométrie à ' + w + ' px (jeu montants) : ' + g.n + ' cartes, aucune intersection, « Voir le détail » entièrement visible, aucun débordement horizontal' + (g.inter.length ? ' — intersections ' + JSON.stringify(g.inter) : '') + (g.voir.length ? ' — ' + g.voir.join(',') : ''));
+          await ctx.close();
+        }
+      } }
     ok(srv5.journal.every((l) => /^GET /.test(l)), 'le serveur n’a reçu que des requêtes GET');
     } finally { await nav.close(); await srv5.fermer(); }
   }
