@@ -11,9 +11,9 @@ function epreuves(dir) {
   // titre : minuscules, une ligne (au bureau)
   const t = regle(CK, '.synthese-titre');
   ok(/text-transform:none/.test(t) && !/text-transform:uppercase/.test(t) && /letter-spacing:0;/.test(t) && /line-height:17px/.test(t), 'titre de synthèse : casse normale, sans espacement de capitales, 17 px de ligne');
-  ok(/body\.nexus-desktop \.synthese-titre, body\.nexus-desktop \.synthese-meta\{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\}/.test(CK) && /<h2 class="synthese-titre" title=/.test(CK), 'au bureau, le titre et la fraîcheur des données tiennent sur une ligne (texte complet en infobulle)');
+  ok(/body\.nexus-desktop \.synthese-titre\{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\}/.test(CK) && /\.synthese-meta\{white-space:normal; overflow:visible; text-overflow:clip;\}/.test(CK) && /<h2 class="synthese-titre" title=/.test(CK), 'au bureau, le titre tient sur une ligne (texte complet en infobulle) ; la fraîcheur des données passe à la ligne : aucune troncature');
   // lien « Pourquoi… » dans la ligne de la première action, sans encadré
-  ok(/<div class="synthese-premiere"><div class="synthese-phrase">\$\{phrase\}<\/div>\$\{pourquoi\}<\/div>/.test(CK), 'la justification est dans la ligne de la première action');
+  ok(/const pourquoi = `<details class="synthese-pourquoi"><summary>/.test(CK) && /<div class="ap-pied">[\s\S]*?\$\{pourquoi\}\s*<\/div>\s*<\/article>/.test(CK), 'la justification est dans le pied de la carte de la première action (V3)');
   const p = regle(CK, '.synthese-pourquoi');
   ok(/border:0/.test(p) && /background:none/.test(p) && !/border:1px/.test(p) && !/border-radius/.test(p), 'la justification n\'est plus dans un encadré');
   const sm = regle(CK, '.synthese-pourquoi summary');
@@ -36,9 +36,9 @@ epreuves(__dirname);
 const rep = (a, b) => ({ a, b });
 const MUT = [
   ['le titre revient en capitales (deux lignes)', rep('letter-spacing:0; text-transform:none; color:var(--t-mid);}', 'letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid);}')],
-  ['le titre n\'est plus sur une ligne au bureau', rep('body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{white-space:nowrap;', 'body.nexus-desktop .synthese-meta{white-space:nowrap;')],
+  ['le titre n\'est plus sur une ligne au bureau', rep('body.nexus-desktop .synthese-titre{white-space:nowrap;', 'body.nexus-desktop .synthese-meta{white-space:nowrap;')],
   ['la justification est de nouveau encadrée', rep('.synthese-pourquoi{margin:0; padding:0; border:0; background:none;}', '.synthese-pourquoi{margin:8px 0 0; padding:0 12px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-panel);}')],
-  ['la justification quitte la ligne de la première action', rep('<div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>', '<div class="synthese-phrase">${phrase}</div>${pourquoi}')],
+  ['la justification quitte la ligne de la première action', rep('            ${pourquoi}\n          </div>\n        </article>`', '          </div>\n          ${pourquoi}\n        </article>`')],
   ['la zone tactile du lien tombe à 24 px', rep('padding:10px 0; margin:-10px 0;', 'padding:0; margin:0;')],
   ['ancien pictogramme d\'Agir', rep("agir: ['img', 'mod-missions']", "agir: ['svg', 'list-checks']")],
   ['ancien pictogramme d\'Organiser', rep("organiser: ['img', 'mod-planning']", "organiser: ['svg', 'clipboard-list']")],

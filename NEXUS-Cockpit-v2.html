@@ -369,7 +369,7 @@
   /* Recette V3 (R3a) : pastille du logo (bordure fine, fond du panneau à 70 %) et badge de rôle lisible (11 px, --text-mid, hauteur de ligne propre) ; le logo se voit dans sa pastille, jamais coupé. */
   #nexus-header.cockpit-bandeau .logo-frame{border:1px solid var(--t-line); background:color-mix(in srgb, var(--t-panel) 70%, transparent); overflow:hidden;}
   #nexus-header.cockpit-bandeau .logo-frame .logo{object-fit:cover;}
-  #nexus-header.cockpit-bandeau .role-badge{font-size:11px; line-height:1.4; color:var(--text-mid); margin-left:6px; white-space:nowrap;}
+  #nexus-header.cockpit-bandeau .role-badge{margin-left:8px; font-size:11px; font-weight:600; line-height:1.4; padding:2px 8px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); vertical-align:middle; white-space:nowrap;}
   #nexus-header.cockpit-bandeau .greet{font-size:16px; line-height:1.3;}
 
   /* ============================================================
@@ -430,7 +430,7 @@
   .synthese-pourquoi summary:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
   .synthese-pourquoi p{margin:8px 0 8px; font-size:12.5px; line-height:1.5; color:var(--t-text);}
   .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:15px; color:var(--text-dim); margin-top:4px;}
-  body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  body.nexus-desktop .synthese-titre{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   /* Lot 4b-sexies : le titre garde sa hauteur NATURELLE (une ou deux lignes selon la largeur et le texte). Une hauteur fixe de deux lignes coûtait une ligne de plus partout où le texte tient sur une seule (vue mobile sur grand écran). */
   /* Lot 4b (référentiel v1.2) : plus de grand conteneur rouge. Une carte compacte par urgence (§ 5 : bordure fine --t-line, fond --t-panel, rayon 12 px, sans lueur) ; le rouge ne marque que la criticité,
      écrite en toutes lettres (§ 5 : la couleur ne porte jamais seule l'information). Hauteur de carte fixe : la réserve du HTML (#urgencesReserve) calcule exactement la même hauteur. */
@@ -602,11 +602,39 @@
   .mnt.mnt-nd{font-weight:500; color:var(--text-mid);}
   .urg-montant .mnt{font-size:inherit;}
   /* Action prioritaire compacte : contexte, indicateur, échéance et accès au détail sur des lignes naturelles (aucune hauteur fixe). */
-  .action-carte{padding:12px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-panel); margin-top:8px; display:flex; flex-direction:column; gap:4px;}
-  .action-prio{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-top:8px;}
-  .action-prio-ctx{font-size:12px; font-weight:600; color:var(--text-mid);}
-  .action-prio-ind{font-size:28px; line-height:1.1; color:var(--text);}
-  .action-prio-ech{font-size:12px; color:var(--text-mid);}
+  /* Action prioritaire (V3) : carte à bordure cyan ; action brève, contexte, indicateur à droite, échéance, liens. */
+  .action-carte{display:grid; gap:8px; align-content:start; margin-top:8px; padding:16px; border:1px solid var(--t-cyan); border-radius:12px; background:var(--t-panel);}
+  .ap-etiq{font-size:12.5px; font-weight:600; color:var(--t-cyan);}
+  .ap-corps{display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:6px 14px;}
+  .ap-texte{min-width:0; flex:1 1 160px;}
+  .ap-decision{margin:0; font-size:17px; font-weight:600; line-height:1.35; color:var(--t-text); overflow-wrap:anywhere;}
+  .ap-contexte{margin:2px 0 0; font-size:12.5px; line-height:1.4; color:var(--t-mid); overflow-wrap:anywhere;}
+  .ap-chiffre{flex:0 1 auto; max-width:100%; text-align:right; font-size:28px; line-height:1.1; color:var(--t-text);}
+  .ap-echeance{margin:0; font-size:12.5px; color:var(--t-mid);} .ap-echeance strong{color:var(--t-text); font-weight:600;}
+  .ap-pied{display:grid; gap:0;}
+  .ap-det, .action-carte .synthese-pourquoi{border-top:1px solid var(--t-line); padding:0;}
+  .ap-det summary, .action-carte .synthese-pourquoi summary{min-height:44px; display:flex; align-items:center; margin:0; padding:0; font:600 13px var(--sans); color:var(--t-cyan); cursor:pointer; text-decoration:none;}
+  .ap-det .synthese-phrase{font-size:13px; line-height:1.5; margin:0 0 8px; overflow-wrap:anywhere;}
+  body.nexus-desktop .action-carte{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); column-gap:28px;}
+  body.nexus-desktop .action-carte > .ap-etiq{grid-column:1/-1;} body.nexus-desktop .action-carte > .ap-corps{grid-column:1;} body.nexus-desktop .action-carte > .ap-echeance{grid-column:2; grid-row:2; align-self:end;}
+  body.nexus-desktop .action-carte > .ap-pied{grid-column:1/-1;}
+  /* Pilotage opérationnel (V3) : même hiérarchie dans les quatre tuiles : intitulé en blanc gras, chiffre en grand, sous-libellé. */
+  .groupe-tuile .groupe-nom, .groupe-tuile[data-groupe="agir"] .groupe-nom, .groupe-tuile[data-groupe="developper"] .groupe-nom, .groupe-tuile[data-groupe="suivre"] .groupe-nom{font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--t-text);}
+  .groupe-tuile .groupe-compte{font-family:var(--sans); font-size:28px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums;}
+  .groupe-tuile .groupe-aide{font-size:12px; line-height:1.3;}
+  /* Carte d'urgence (V3) : domaine et qualification, chiffre principal, contexte court, action attendue, « Voir le détail » ; le texte long est dans le détail. */
+  .urg-voir{font:600 12px var(--sans); color:var(--t-cyan);}
+  /* Ligne d'actualité : casse normale, passe à la ligne (aucune troncature). */
+  #briefMini .brief-date{font-family:var(--sans); font-size:12.5px; letter-spacing:0; text-transform:none; color:var(--t-mid);}
+  .synthese-meta{white-space:normal; overflow:visible; text-overflow:clip;}
+  /* Bouton Précédent : traitement V3 du bouton Menu (sans, 13 px, 44 px de haut), plus de monospace en capitales sur une ligne à lui. */
+  #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:18px; right:calc(18px + 104px); margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
+  /* Sous 400 px, le bouton Précédent se réduit à son chevron (zone de 44 px, libellé conservé pour les lecteurs d'écran) : il ne recouvre plus « NEXUS · Piloter ». */
+  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0; right:calc(18px + 75px);} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
+  /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Le DOM garde l'ordre mobile (Pilotage avant Urgences) ; au bureau, `order` dans .ck-corps. */
+  body.nexus-desktop .ck-corps{display:flex; flex-direction:column;}
+  body.nexus-desktop .ck-corps > .urg-reserve, body.nexus-desktop .ck-corps > #urgencesSection, body.nexus-desktop .ck-corps > .ck-sq-liste{order:1;}
+  body.nexus-desktop .ck-corps > .groupes-wrap{order:2;} body.nexus-desktop .ck-corps > .groupe-panneau{order:3;}
   .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
   .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
 </style>
@@ -694,6 +722,7 @@
       <div class="synthese-meta"><span class="nsk ck-sq-meta" data-k="para">&nbsp;</span></div>
     </div>
     <div id="cockpitLongue" aria-live="polite"></div>
+    <div class="ck-corps">
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
         <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
@@ -777,6 +806,7 @@
       </div>
       <div class="groupe-secondaire" id="stockSuivre" data-texte-moteur></div>
     </section>
+    </div>
    </div>
   </div>
   </div>
@@ -1484,18 +1514,18 @@
       return m ? { montant: euros(Number(m[1].replace(/[\s  ]/g, '').replace(',', '.'))), valeur: Number(m[1].replace(/[\s  ]/g, '').replace(',', '.')), occ: 0 } : { montant: '', valeur: null, occ: 0 };
     }
     function carteUrgence(u, k) {
-      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur;
+      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte;
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
         icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
-        const m = montantEtOccurrences(p.impactAttendu); montant = m.montant; valeur = m.valeur; occ = m.occ;
-        action = p.moteur === 'rappel' ? 'Marquer comme fait' : (p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`);
+        valeur = valeurPlan(p); montant = valeur === null ? '' : 'structure'; occ = 0; // champ structuré du plan (impact_eur), jamais le texte
+        action = p.moteur === 'rappel' ? 'Marquer comme fait' : actionBrevePlan(p); contexte = contextePlan(p);
         id = `plan-${u.i}`; detail = corpsPlan(p);
       } else {
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
         icone = ICONE_URGENCE_SIGNAL[s.domaine]; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
-        intitule = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
+        intitule = NexusRisques.sujetSignal(s) || domaine; contexte = intitule; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1503,9 +1533,10 @@
         carte: `<button type="button" class="urg-carte" id="${id}" data-secteur="${secteur}" aria-expanded="false" aria-controls="${det}">
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
-          <span class="urg-intitule">${texteFrHtml(intitule)}</span>
           <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
+          ${contexte && contexte !== domaine ? `<span class="urg-intitule">${texteFrHtml(contexte)}</span>` : ''}
           ${action ? `<span class="urg-action">${texteFrHtml(action)}</span>` : ''}
+          <span class="urg-voir">Voir le détail</span>
         </button>`,
         detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden>${u.p ? `<div class="urg-detail-titre">${texteFrHtml(intitule)}</div>` : ''}${texteFrHtml(detail)}</section>`,
       };
@@ -1740,19 +1771,34 @@
       const carte = (cible, n, lib) => `<button type="button" class="kpi compteur-lien${cible === 'urgences' && n > 0 ? ' urgent' : ''}" data-cible="${cible}" role="listitem" aria-label="${lib} : ${n}${STOCK_EN_COURS ? ' (provisoire, stock en lecture)' : ''}"><span class="kpi-ico" aria-hidden="true">${icone(ICONE_COMPTEUR[cible])}</span><span class="nb">${n}</span><span class="lib">${lib}</span></button>`;
       return `<div class="kpis" role="list">${carte('urgences', nbUrgent, 'Urgences')}${carte('agir', agir, 'Interventions')}${carte('organiser', organiser, 'À organiser')}</div>`;
     }
-    // Lot R3b : action prioritaire compacte = action brève (la phrase), contexte, indicateur principal (composant des montants), échéance, « Voir le détail ». Aucun tri ni calcul : lecture de la carte déjà choisie par premiereAction.
+    // Lot R3b (V3) : action prioritaire = carte structurée : action BRÈVE (libellé par règle, jamais une troncature de la phrase), contexte, indicateur à droite (composant, champ STRUCTURÉ du plan : impact_eur),
+    // échéance, puis « Voir le détail » (la phrase du moteur y est écrite en entier) et « Pourquoi cette priorité ? » replié. Aucun tri, aucun calcul : lecture de la carte déjà choisie par premiereAction.
+    const LIBELLE_ACTION_BREVE = { 'R-CAISSE-ECART': 'Recompter la caisse', 'R-STOCK-RAYON': 'Compter le rayon', 'R6-TEMPO-JOUR': 'Renforcer le jour Tempo', 'R5-MARGE-ECART': 'Revoir la marge' };
+    const actionBrevePlan = (p) => LIBELLE_ACTION_BREVE[p.ruleId] || p.libelleAction || 'Traiter cette action';
+    const contextePlan = (p) => p.moteur === 'caisse' ? String(p.preuve || 'Caisse').replace(/\.$/, '') : [MOTEUR_LABEL[p.moteur] || 'Signal', p.article || p.categorie].filter(Boolean).join(' · ');
+    const valeurPlan = (p) => (typeof p.impact_eur === 'number' && isFinite(p.impact_eur) && p.impact_eur !== 0) ? p.impact_eur : null; // sans champ chiffré : pas d'indicateur, pas d'espace vide
     function blocActionPrioritaire(prem) {
       if (!prem || !prem.ref) return '';
-      let contexte, valeur = null, echeance;
+      let titre, contexte, valeur = null, echeance;
       if (prem.ref.plan) {
         const p = prem.ref.plan;
-        contexte = MOTEUR_LABEL[p.moteur] || 'Signal'; valeur = montantEtOccurrences(p.impactAttendu).valeur; echeance = 'Échéance : ' + echeanceEtSource(p).meta;
+        titre = actionBrevePlan(p); contexte = contextePlan(p); valeur = valeurPlan(p);
+        echeance = 'Échéance : <strong>' + echeanceEtSource(p).meta + '</strong>';
       } else {
-        const sg = prem.ref.signal, h = sg.historique_transitions;
-        contexte = NexusRisques.domaineLabelSignal(sg); valeur = montantEtOccurrences((h && h.length) ? h[h.length - 1].motif : '').valeur;
-        const jm = fmtJourMois(sg.derniere_detection_le); echeance = jm ? 'Dernière détection le ' + jm : 'Date de détection non renseignée';
+        const sg = prem.ref.signal, h = sg.historique_transitions, dom = NexusRisques.domaineLabelSignal(sg);
+        titre = 'Vérifier ' + dom; contexte = NexusRisques.sujetSignal(sg) || dom; valeur = montantEtOccurrences((h && h.length) ? h[h.length - 1].motif : '').valeur;
+        const jm = fmtJourMois(sg.derniere_detection_le); echeance = jm ? 'Dernière détection le <strong>' + jm + '</strong>' : 'Date de détection non renseignée';
       }
-      return `<div class="action-prio"><span class="action-prio-ctx">${texteFrHtml(contexte)}</span>${valeur !== null && valeur !== undefined ? `<span class="action-prio-ind">${montantHtml(valeur, { decimales: 2 })}</span>` : ''}<span class="action-prio-ech">${echeance}</span>${prem.ref.id ? `<button type="button" class="action-voir" data-voir="${prem.ref.id}">Voir le détail</button>` : ''}</div>`;
+      const pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette priorité ?</summary><p>${prem.raison}</p></details>`;
+      return `<article class="action-carte" aria-label="Action prioritaire">
+          <div class="ap-etiq">Action prioritaire</div>
+          <div class="ap-corps"><div class="ap-texte"><p class="ap-decision">${titre}</p><p class="ap-contexte">${texteFrHtml(contexte)}</p></div>${valeur !== null && valeur !== undefined ? `<div class="ap-chiffre action-prio-ind">${montantHtml(valeur, { decimales: 2 })}</div>` : ''}</div>
+          <p class="ap-echeance">${echeance}</p>
+          <div class="ap-pied">
+            <details class="ap-det"><summary>Voir le détail</summary><div class="synthese-phrase">${texteFrHtml(prem.texte)}.</div>${prem.ref.id ? `<button type="button" class="action-voir" data-voir="${prem.ref.id}">Aller à la carte</button>` : ''}</details>
+            ${pourquoi}
+          </div>
+        </article>`;
     }
     // « Voir le détail » : ouvre la carte de l'action (son pilier si elle y est, ou l'urgence) et y mène, même défilement que les compteurs.
     function voirDetail(id) {
@@ -1780,16 +1826,15 @@
       const r = repartition();
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
       const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? 'Vos priorités opérationnelles : en cours, comptes provisoires (stock en lecture)' : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
-      const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-      let phrase = '', pourquoi = '';
+      const dateTexte = (d => d.charAt(0).toUpperCase() + d.slice(1))(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+      let phrase = '', carte = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
         phrase = `${texteSourcesNonLues()} : l'état du jour ne peut pas être établi.`;
       } else if (total === 0) {
         phrase = 'Aucune priorité à traiter sur les lectures disponibles.';
       } else {
         const prem = premiereAction(r);
-        phrase = prem ? `Première action recommandée : <b>${texteFrHtml(prem.texte)}</b>.` : 'Aucune action à engager en premier.';
-        if (prem) pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette priorité ?</summary><p>${prem.raison}</p></details>`;
+        if (prem) carte = blocActionPrioritaire(prem); else phrase = 'Aucune action à engager en premier.';
       }
       const dates = datesSources();
       const lues = Object.keys(NOM_SOURCE_DATE).filter(k => !SOURCES_NON_LUES.has(k));
@@ -1808,10 +1853,8 @@
         <div class="brief-date">${dateTexte}</div>
         ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
         <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
-        <article class="action-carte" aria-label="Action prioritaire">
-          <div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>
-          ${total === 0 ? '' : blocActionPrioritaire(premiereAction(r))}
-        </article>
+        ${phrase ? `<div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div></div>` : ''}
+        ${carte}
       `;
       majTuiles(r);
     }
@@ -2440,8 +2483,8 @@
           <div class="cockpit-id">
             <div class="logo-frame"><img class="logo" src="${STATION_CONFIG.logo_url}" alt="${STATION_CONFIG.station_nom}" onerror="this.style.display='none'"></div>
             <div class="id">
-              <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom}${STATION_CONFIG.manager_role ? ` <span class="role-badge">${STATION_CONFIG.manager_role}</span>` : ''}</div>
-              <div class="station">${STATION_CONFIG.station_nom}</div>
+              <div class="greet">Bonjour ${STATION_CONFIG.manager_prenom}</div>
+              <div class="station">${STATION_CONFIG.station_nom}${STATION_CONFIG.manager_role ? ` <span class="role-badge">${STATION_CONFIG.manager_role}</span>` : ''}</div>
             </div>
           </div>
         </div>

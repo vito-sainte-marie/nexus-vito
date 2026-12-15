@@ -30,7 +30,7 @@ function epreuves(dir) {
   const comptes = (CK.match(/id="compte-(agir|organiser|developper|suivre)"/g) || []).length;
   ok(comptes === 4 && !/comptes\.(agir|organiser|developper|suivre)[^;\n]*<b>|<b>\$\{r\.comptes/.test(sansComm(CK)), 'chaque compteur de groupe est écrit une seule fois (sa tuile) ; la synthèse n\'écrit que le total');
   // synthèse
-  ok(/Vos priorités opérationnelles/.test(CK) && /Pourquoi cette priorité \?/.test(CK) && /<details class="synthese-pourquoi">/.test(CK), 'synthèse : « Vos priorités opérationnelles » et justification dépliable du rang');
+  ok(/Vos priorités opérationnelles/.test(CK) && /<summary>Pourquoi cette priorité \?<\/summary>/.test(CK) && /<details class="synthese-pourquoi">/.test(CK), 'synthèse : « Vos priorités opérationnelles » et justification dépliable du rang');
   ok(/#briefMini\{min-height:160px; box-sizing:border-box;\}/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:84px;\}/.test(CK), 'la synthèse garde sa hauteur de réserve');
   // 4a et 4a-bis conservés
   ok(/ventesEnRetard\(\)/.test(CK) && /IMPORT_CADENCE = data;\s*renderPlansAction\(\);/.test(CK) && /Cette semaine/.test(CK) && /function echeanceEtSource/.test(CK), '4a-bis conservé : bandeau A6 relancé par le rendu complet, échéance « cette semaine »');
@@ -58,7 +58,7 @@ const MUT = [
   ['une seule colonne sur téléphone', rep('.urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));', '.urg-grille{display:grid; grid-template-columns:repeat(1,minmax(0,1fr));')],
   ['un carrousel apparaît', rep('.urg-detail[hidden]{display:none;}', '.urg-detail[hidden]{display:none;} .urg-grille{overflow-x:auto; scroll-snap-type:x mandatory;}')],
   ['la tuile quitte l\'identité de Tempo (rayon)', rep('background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}\n  .groupe-tuile::after', 'background:var(--t-panel); border:1px solid var(--t-line); border-radius:4px;}\n  .groupe-tuile::after')],
-  ['la justification du rang disparaît', rep('Pourquoi cette priorité ?', 'Détail')],
+  ['la justification du rang disparaît', rep('<summary>Pourquoi cette priorité ?</summary>', '<summary>Détail</summary>')],
   ['le montant n\'est plus en Plex Mono', rep('.urg-montant{display:block; font-family:var(--mono);', '.urg-montant{display:block; font-family:var(--sans);')],
   ['le focus visible disparaît', rep('.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}', '')],
   ['un #hex se glisse dans les ajouts', rep('.urg-detail-titre{font-size:13px;', '.urg-detail-titre{color:#ff0000; font-size:13px;')],
