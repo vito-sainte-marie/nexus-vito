@@ -9,7 +9,8 @@
 //   - témoin : les mêmes chargeurs, la pose neutralisée, rendent des résultats identiques (JSON et deepStrictEqual), sous deux horloges : la date n'influence ni le
 //     classement, ni les montants, ni les libellés de ce que lisent Cockpit, Brief, Pulse et Tempo ;
 //   - aucun fichier servi, hors les trois chargeurs, ne lit `date_lecture` ou `dates_lecture` : aucun rendu ne peut en dépendre ;
-//   - quatre mutants (propriété énumérable, date posée sur la carte hors de `sources`, date du moteur prise AVANT la lecture, date des rappels prise APRÈS le jour de station) doivent faire rougir l'épreuve.
+//   - quatre mutants (propriété énumérable, date posée sur la carte hors de `sources`, date du moteur prise AVANT la lecture, date des rappels prise APRÈS le jour de station) doivent faire rougir l'épreuve ;
+//     deux de plus depuis l'incrément 3 (valeur non nulle dans `sourcesProduit`, lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`).
 // Ce qu'elle ne couvre pas : le rendu réel des pages (aucun navigateur), une vraie base (client simulé), les lecteurs hors du plan Cockpit (Radar, Stock, Paye…),
 // la latence réelle du réseau. Aucune épreuve ne fige un ?v=.
 // RETOUCHE DÉCLARÉE (incrément 2, request-47, GO explicite de Guardian 7740847084) : depuis l'incrément 2, la carte rupture porte des entrées `sources`
@@ -17,6 +18,10 @@
 // UNIQUEMENT à l'intérieur de `sources` : l'invisibilité, le témoin et les deux horloges portent sur la sortie SANS `sources` (comparaisons inchangées par
 // ailleurs) ; dans `nexus-conseiller.js`, seule la clé `date_lecture: null` de la fabrique des entrées est admise. Toute apparition de `date_lecture` hors
 // de `sources` ou hors des chargeurs fait toujours rougir : quatrième mutant (la date posée sur la carte, hors de `sources`).
+// RETOUCHE DÉCLARÉE (incrément 3, option A de Guardian 7743970198, GO limité à cette retouche) : l'exception de `nexus-conseiller.js` s'étend au SEUL
+// constructeur `sourcesProduit` (entrées `sources` des cartes Produits) et SEULEMENT pour le littéral `date_lecture: null`. Le moteur ne lit toujours pas
+// la date : c'est le chargeur (`recopierDatesLectureProduits`, dans nexus-conseiller-donnees.js) qui la recopie. Deux mutants doivent rougir : une valeur
+// non nulle dans `sourcesProduit`, une lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const outil = require('./outils/fixtures/moteur-dependances-identite-20261215.js');
@@ -147,6 +152,16 @@ const rapatrier = (x) => { if (x === null || typeof x !== 'object') return x; if
   if (Object.prototype.toString.call(x) === '[object Set]') return new Set([...x].map(rapatrier)); const c = Array.isArray(x) ? [] : {}; Object.keys(x).forEach((k) => { if (k === 'sources' && Array.isArray(x[k])) return; c[k] = rapatrier(x[k]); }); return c; }; // sortie SANS `sources`
 const resume = (o) => rapatrier({ lignes: o.lignes, brut: o.brut, caisse: o.caisse, rupture: o.rupture, rappels: o.rappels, traites: o.rappels.traites, dc: o.dc, incomplet: o.dc.incomplet });
 
+// Règle de lecture : hors des trois chargeurs, aucun fichier servi ne nomme `date_lecture`/`dates_lecture`. Dans `nexus-conseiller.js`, seul le littéral
+// `date_lecture: null` des deux fabriques d'entrées `sources` est neutralisé (une occurrence chacune, dans le corps de la fonction) ; toute autre mention compte.
+const CHARGEURS = ['nexus-conseiller-donnees.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js'];
+function neutraliser(t, fonction, litteral) {
+  const i = t.indexOf('function ' + fonction + '('); if (i < 0) return t; const fin = t.indexOf('\n  }\n', i); const corps = t.slice(i, fin);
+  return t.slice(0, i) + corps.replace(litteral, 'X') + t.slice(fin);
+}
+const fabriques = (t) => neutraliser(neutraliser(t, 'sourcesRuptureReelle', 'date_lecture: null, disponibilite:'), 'sourcesProduit', 'date_lecture: null');
+function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /dates?_lecture/.test(f === 'nexus-conseiller.js' ? fabriques(texte(f)) : texte(f))).sort(); }
+
 (async () => {
   const sources = {}; SCRIPTS.forEach((f) => { sources[f] = lire(f); });
   console.log('Incrément 1 : date de lecture par source');
@@ -167,11 +182,20 @@ const resume = (o) => rapatrier({ lignes: o.lignes, brut: o.brut, caisse: o.cais
 
   console.log('Aucun lecteur de la date hors des chargeurs');
   const servis = fs.readdirSync(__dirname).filter((f) => /\.(js|html)$/.test(f) && !/^test_/.test(f) && f !== 'run-tests.js');
-  // nexus-conseiller.js : seule la clé `date_lecture: null` de la fabrique des entrées `sources` (sourcesRuptureReelle) est admise ; toute autre mention le fait compter.
-  const fabrique = (t) => { const i = t.indexOf('function sourcesRuptureReelle('); if (i < 0) return t; const fin = t.indexOf('\n  }\n', i); const corps = t.slice(i, fin);
-    return t.slice(0, i) + corps.replace("date_lecture: null, disponibilite:", 'X') + t.slice(fin); };
-  const lecteurs = servis.filter((f) => /dates?_lecture/.test(f === 'nexus-conseiller.js' ? fabrique(lire(f)) : lire(f))).sort();
-  ok(JSON.stringify(lecteurs) === JSON.stringify(['nexus-conseiller-donnees.js', 'nexus-dates-courtes-donnees.js', 'nexus-stock-moteur.js']), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture`, hors la clé `date_lecture: null` des entrées `sources` (trouvés : ' + lecteurs.join(', ') + ')');
+  const lecteurs = lecteursDeLaDate(servis, (f) => lire(f));
+  ok(JSON.stringify(lecteurs) === JSON.stringify(CHARGEURS), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture`, hors le littéral `date_lecture: null` des fabriques `sourcesRuptureReelle` et `sourcesProduit` (trouvés : ' + lecteurs.join(', ') + ')');
+  {
+    // Les deux mutants de l'incrément 3 jugés par la MÊME règle de lecture, sur le texte muté de nexus-conseiller.js (les autres fichiers lus sur le disque).
+    const mutantsLecture = [
+      ['valeur non nulle dans `sourcesProduit`', [["source, nature, date_donnee: jour, date_lecture: null, disponibilite: 'lue',", "source, nature, date_donnee: jour, date_lecture: '2026-12-14T06:00:00.000Z', disponibilite: 'lue',"]]],
+      ['lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`', [["    if (!periodeAffichage) return [];\n    // Incrément 3 du lot moteur", "    if (!periodeAffichage) return [];\n    const lus = rowsBrut.dates_lecture;\n    // Incrément 3 du lot moteur"]]],
+    ];
+    for (const [nom, r] of mutantsLecture) {
+      const mute = variante({ 'nexus-conseiller.js': lire('nexus-conseiller.js') }, { 'nexus-conseiller.js': r })['nexus-conseiller.js'];
+      const l = lecteursDeLaDate(servis, (f) => (f === 'nexus-conseiller.js' ? mute : lire(f)));
+      ok(JSON.stringify(l) !== JSON.stringify(CHARGEURS) && l.indexOf('nexus-conseiller.js') >= 0, 'mutant « ' + nom + ' » : rouge (nexus-conseiller.js compté parmi les lecteurs : ' + l.join(', ') + ')');
+    }
+  }
 
   console.log('Mutants : l\'épreuve doit rougir');
   const mutants = [

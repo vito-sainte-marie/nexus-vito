@@ -325,6 +325,9 @@
   function calculerCandidatsProduits(rowsBrut, options) {
     const { periodeAffichage, rowsAffichage, paire, rowsPaireActuelle, rowsPairePrecedente } = global.NexusPeriodes.analyserPeriodes(rowsBrut, { ...options, appariement: 'dernieres' });
     if (!periodeAffichage) return [];
+    // Incrément 3 du lot moteur : fraîcheur de la paire, calculée une fois (le moteur ne lit aucune date de lecture : le chargeur la recopie après coup).
+    let fraicheurPaireMemo;
+    const fraicheurPaire = () => (fraicheurPaireMemo === undefined ? (fraicheurPaireMemo = fraicheurPaireProduits(paire, options)) : fraicheurPaireMemo);
 
     const fmt = v => Math.round(v).toLocaleString('fr-FR');
     const caTotalParRayon = {};
@@ -364,6 +367,7 @@
           // confirmation) et ne doit plus les recalculer lui-même.
           contribution, evolution: null,
           ca_reference: p.ca, periode_reference_debut: periodeAffichage.debut, periode_reference_fin: periodeAffichage.fin,
+          sources: sourcesProduit('R4-RENFORT-A', periodeAffichage.fin, null, null),
         });
       }
     });
@@ -402,6 +406,7 @@
             categorie: p.categorie,
             contribution: null, evolution,
             ca_reference: p.ca, periode_reference_debut: paire.actuelle.debut, periode_reference_fin: paire.actuelle.fin,
+            sources: sourcesProduit('R3-HAUSSE', paire.actuelle.fin, paire.precedente.fin, fraicheurPaire()),
           });
         }
         if (evolution <= SEUIL_BAISSE) {
@@ -435,6 +440,7 @@
             // applique la même prudence partout (Article 11 — une seule
             // règle de lecture saisonnière, pas une par écran).
             motCleSaisonnier: detecterMotCleSaisonnier(p.article),
+            sources: sourcesProduit('R2-BAISSE', paire.actuelle.fin, paire.precedente.fin, fraicheurPaire()),
           });
         }
       });
@@ -789,7 +795,48 @@
       // de navigation.
       libelleActionSecondaire: 'Voir le produit',
       ca_reference: c.ca_reference, periode_reference_debut: c.periode_reference_debut, periode_reference_fin: c.periode_reference_fin,
+      // Incrément 3 : recopie des dépendances calculées par calculerCandidatsProduits (là où la période précédente est connue) ; candidat qui n'en porte pas :
+      // mêmes entrées, période précédente sans date et fraîcheur « inconnue » (jamais une date ni un verdict inventés).
+      sources: Array.isArray(c.sources)
+        ? c.sources.map(s => Object.assign({}, s, { referentiel: s.referentiel ? Object.assign({}, s.referentiel) : null }))
+        : sourcesProduit(c.rule_id, c.periode_reference_fin, null, null),
     };
+  }
+  // Lot moteur, incrément 3 (fiche #613, request-49) : dépendances des cartes Produits, au schéma de la fiche (§1, huit clés exactement).
+  //   - `ventes_periode` (products, déterminante) : fin de la période affichée (R4) ou de la période actuelle de la paire (R3, R2) ;
+  //   - `ventes_periode_precedente` (products, déterminante ; R3 et R2 seulement) : fin de la période précédente de la paire ;
+  //   - `produits_appel` (complémentaire : la liste d'exclusion), sans date de donnée ; 'lue' ici, le chargeur la passe à 'non_lue' si sa lecture a échoué.
+  // Fraîcheur (A1) : R4 ne compare rien, aucune fonction existante ne la décide → référentiel null, fraîcheur null. R3 et R2 : le verdict existant
+  // NexusPeriodes.paireFraiche, référentiel lu sur la constante FRAICHEUR_MAX_JOURS (jamais recopiée ; module absent : null et null) ; jour de la station
+  // inconnu ou date absente : 'inconnue', jamais 'ancienne'. Date de lecture : TOUJOURS nulle ici (arbitrage Guardian 7743970198, option A : le moteur ne
+  // lit pas la date) ; seul NexusConseillerDonnees.recopierDatesLectureProduits la recopie, appelé par le Cockpit. Les autres pages la gardent nulle.
+  // Aucune règle, aucun seuil, aucun libellé, aucun classement ne lit ce champ.
+  const DATE_JOUR_SOURCE = /^\d{4}-\d{2}-\d{2}$/;
+  function jourSource(d) { const j = d ? String(d).slice(0, 10) : null; return j && DATE_JOUR_SOURCE.test(j) ? j : null; }
+  function fraicheurPaireProduits(paire, options) {
+    const K = global.NexusPeriodes;
+    if (!K || typeof K.paireFraiche !== 'function' || typeof K.agePaireJours !== 'function') return null;
+    try {
+      // Même jour que paireFraiche (options.dateDuJour, sinon le jour de la station) : sans jour, aucun âge, donc 'inconnue'.
+      const jour = options && options.dateDuJour ? options.dateDuJour : (typeof K.dateDuJourStation === 'function' ? K.dateDuJourStation(options && options.instant, options && options.fuseau) : null);
+      if (K.agePaireJours(paire, jour) === null) return 'inconnue';
+      return K.paireFraiche(paire, options) ? 'fraiche' : 'ancienne';
+    } catch (e) { return 'inconnue'; }
+  }
+  function sourcesProduit(ruleId, dateActuelle, datePrecedente, fraicheur) {
+    const K = global.NexusPeriodes, jours = K && typeof K.FRAICHEUR_MAX_JOURS === 'number' ? K.FRAICHEUR_MAX_JOURS : null;
+    const comparee = ruleId === 'R3-HAUSSE' || ruleId === 'R2-BAISSE';
+    const ref = comparee && jours !== null ? { nom: 'FRAICHEUR_MAX_JOURS', jours } : null;
+    const entree = (cle, source, nature, jour, verdict, referentiel) =>
+      ({ cle, source, nature, date_donnee: jour, date_lecture: null, disponibilite: 'lue', fraicheur: verdict, referentiel });
+    const ventes = (cle, date) => {
+      const jour = jourSource(date);
+      return entree(cle, 'products', 'determinante', jour, ref === null ? null : (!jour || !fraicheur) ? 'inconnue' : fraicheur, ref ? Object.assign({}, ref) : null);
+    };
+    const out = [ventes('ventes_periode', dateActuelle)];
+    if (comparee) out.push(ventes('ventes_periode_precedente', datePrecedente));
+    out.push(entree('produits_appel', 'produits_appel', 'complementaire', null, null, null));
+    return out;
   }
 
   // Convertit un candidat Marge+ (même schéma que NEXUS-Scanner-v1.html,

@@ -409,11 +409,29 @@
     return Math.max(0, 2 - quartsValides.size);
   }
 
+  // Incrément 3 du lot moteur (arbitrage Guardian 7743970198, option A) : le moteur des cartes Produits pose `date_lecture: null` dans ses entrées `sources` et
+  // ne lit jamais la date ; c'est ici, côté chargeur, que les dates de lecture portées par `rowsBrut` (incrément 1, propriété non énumérable) sont recopiées
+  // dans les entrées : `products` pour les ventes, `produits_appel` pour la liste d'exclusion (passée à 'non_lue' si sa lecture a échoué). Sans dates portées
+  // (lecture en échec, tableau vide de repli), rien n'est touché : la date reste null, aucune fraîcheur n'est inventée. Seul le Cockpit l'appelle.
+  function recopierDatesLectureProduits(plans, rowsBrut) {
+    const lus = rowsBrut && rowsBrut.dates_lecture;
+    if (!lus || !Array.isArray(plans)) return plans;
+    plans.forEach(c => (c && Array.isArray(c.sources) ? c.sources : []).forEach(s => {
+      if (s.source === 'products') s.date_lecture = typeof lus.products === 'string' ? lus.products : null;
+      else if (s.source === 'produits_appel') {
+        s.date_lecture = typeof lus.produits_appel === 'string' ? lus.produits_appel : null;
+        if (lus.produits_appel === null) s.disponibilite = 'non_lue';
+      }
+    }));
+    return plans;
+  }
+
   global.NexusConseillerDonnees = {
     fetchAllRows,
     chargerProduitsAppel, chargerProduitsBrut, chargerProduitsLignes, chargerProduitsPartage, projeter, COLS_MARGE, COLS_TEMPO,
     chargerJournalDecisions,
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRuptureReelle, chargerCandidatsRappels,
+    recopierDatesLectureProduits,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,
     chargerMessagesAdvisor, chargerControlesVerifyRestants, lireQuartsDuJour,
   };
