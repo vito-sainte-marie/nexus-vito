@@ -38,7 +38,8 @@ const sansEtatBrut = c => !/<span class="plan-etat">\$\{p\.etat\}<\/span>/.test(
 });
 t('cockpit : carte via le composant, texte urgence · nature conservé', () => {
   assert.ok(/NexusBadgeEtat\.rendu\(p\.etat\)/.test(S.cockpit));
-  assert.ok(/(?:p|ech)\.urgence\.toUpperCase\(\)\} · \$\{p\.nature\}/.test(S.cockpit));
+  // Recette du 15/12 : la pastille est en casse normale (« Aujourd'hui · Contrôler »), le texte urgence · nature est conservé.
+  assert.ok(/<span class="plan-etat">\$\{(?:p|ech)\.urgence\} · \$\{p\.nature\}<\/span>/.test(S.cockpit) && !/(?:p|ech)\.urgence\.toUpperCase\(\)/.test(S.cockpit));
   assert.ok(sansEtatBrut(S.cockpit) && !/\? `\$\{p\.urgence[^`]*`\s*:\s*p\.etat\}/.test(S.cockpit));
 });
 garde('cockpit : garde rendu composant', S.cockpit, c => /: NexusBadgeEtat\.rendu\(p\.etat\)\}/.test(c), ': NexusBadgeEtat.rendu(p.etat)}', ': p.etat}');
