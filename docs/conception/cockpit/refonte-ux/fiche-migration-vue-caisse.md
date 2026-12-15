@@ -6,7 +6,7 @@ Le SQL de l'annexe A est un **projet, non exécuté**.
 
 **Sources lues**
 
-- Guardian, commentaires 7735793845 (D4, D5), 7735809139 (règle métier confirmée) et 7735736071 (audit en lecture seule de Production). Cette fiche n'en reprend que des **comptes**, jamais un montant ni un nom.
+- Guardian, commentaires 7735793845 (D4, D5), 7735809139 (règle métier confirmée), 7735736071 (audit en lecture seule de Production) et 7738025454 (contrôle de la garde de rôle, P4). Cette fiche n'en reprend que des **comptes**, jamais un montant ni un nom.
 - Fiche B3 (#615) : §3 (borne de 14 jours), §4 famille A, §6.1 B3-4 et B3-4bis, points 8.4, 8.6, 8.7 et 8.8.
 - Fiche du lot moteur des dépendances (#613) : ligne `ecart_caisse` de §1.
 - Le dépôt à `origin/production` dbd88a3b96715552ad51d8546cfb004b67461497.
@@ -97,7 +97,15 @@ cote_traite := valide_c is not null and (reval_c is null or reval_c <= valide_c)
 
 **Le repli sur `valide_le` global** ne s'applique qu'aux lignes où la colonne du côté est nulle alors que le global ne l'est pas. Verify ne produit pas cette combinaison : il écrit toujours le côté avant le global. La recopie de `20260824131251` l'a comblée pour le passé. Le repli est une ceinture de sécurité, pas un chemin normal. Sur Test, son effectif doit être compté (§5.3, requête R3) et doit valoir 0. **Point à arbitrer P3** : garder le repli ou le retirer.
 
-**Qui a validé.** La règle dit « validé par le manager ou le gérant ». La vue ne contrôle pas le rôle de `valide_par_<c>`. Elle se fie au fait qu'une validation existe, comme `_ecarts_regul_origine` et RP-1d. Dans le dépôt, je n'ai pas trouvé de garde de rôle propre au bouton « Valider » de Verify (voir §8, non vérifié). **Point à arbitrer P4** : faut-il une jointure sur le rôle de `valide_par_<c>`, ou la RLS d'écriture d'`audits_caisse` suffit-elle ?
+**Qui a validé.** La règle dit « validé par le manager ou le gérant ». La vue ne contrôle pas le rôle de `valide_par_<c>`. Elle se fie au fait qu'une validation existe, comme `_ecarts_regul_origine` et RP-1d.
+
+La garde est dans la base, pas dans Verify. Guardian l'a contrôlée en lecture seule de Production (7738025454) :
+
+- sur `audits_caisse`, la politique UPDATE `modification_manager_meme_site` n'autorise que `current_employee_role()` dans (`manager`, `gerant`) **et** le même site ;
+- l'INSERT (`ecriture_manager_meme_site`) est restreint de la même façon ;
+- le SELECT est réservé au manager et au gérant du site, ou au créateur sur un site qui l'autorise.
+
+Un employé ne peut donc ni lire ni valider un écart, quel que soit le bouton affiché. Les comptes vont dans le même sens : 38 audits validés sur le site, tous par des comptes `manager`, aucun validateur d'un autre rôle ni inconnu. **P4 (a), « toute validation présente compte », est donc acceptable.** Cette confiance dans la RLS d'écriture est une dépendance : l'épreuve 7.6 la rend visible, et doit rougir si cette RLS change.
 
 ---
 
@@ -288,14 +296,79 @@ La forme de la vue étant inchangée, ils doivent rester verts sans modification
 3. Revalider : la carte disparaît.
 4. Cocher « Justifié » dans le Cockpit : la carte disparaît, comme aujourd'hui.
 
+### 7.6 Épreuve de la garde de rôle : la vue s'appuie sur la RLS d'écriture
+
+La vue ne vérifie pas le rôle de `valide_par_<c>` (P4 a). Elle tient pour vrai que seul un manager ou un gérant du site a pu écrire une validation. Cette vérité ne vit que dans la RLS d'écriture d'`audits_caisse`. L'épreuve ci-dessous le rappelle et **doit rougir si cette RLS change** : une politique d'écriture ajoutée, retirée, rendue plus large, ou une RLS désactivée.
+
+Outil proposé : `outils/epreuve-vue-caisse-a-traiter/garde-role.sql`, joué par le même `executer.sh` que 7.1, **sur Test seulement**. Lecture du catalogue, aucune écriture.
+
+> **PROJET, NON EXÉCUTÉ.** Ni sur Test, ni en Production. Le texte est écrit d'après les migrations du dépôt (`20260728140338`, `20260914210000`, `20261125140000`), pas d'après une lecture de la base.
+
+```sql
+\set ON_ERROR_STOP on
+begin transaction read only;
+
+-- Chaque ligne est un contrôle nommé ; le verdict final est une ligne lisible, jamais un raise seul.
+with ecriture as (
+  select polname, polcmd, polpermissive,
+         array(select rolname from pg_roles r where r.oid = any(p.polroles) order by 1) as roles,
+         coalesce(pg_get_expr(polqual, polrelid), '')      as using_,
+         coalesce(pg_get_expr(polwithcheck, polrelid), '') as check_
+    from pg_policy p
+   where polrelid = 'public.audits_caisse'::regclass
+     and polcmd in ('a', 'w', '*')            -- INSERT, UPDATE, ALL
+     and polname <> 'recette_ci_site_test'    -- rôle nexus_ci_recette, Test seulement (contrôlé à part, G5)
+),
+garde as (
+  select polname,
+         (case polcmd when 'a' then check_ else using_ end) as expr
+    from ecriture
+),
+controles as (
+  select 'G1 RLS active sur audits_caisse' as controle,
+         (select relrowsecurity from pg_class where oid = 'public.audits_caisse'::regclass) as ok
+  union all
+  select 'G2 exactement deux politiques d''écriture, nommées',
+         (select array_agg(polname || ':' || polcmd order by polname) from ecriture)
+           = array['ecriture_manager_meme_site:a', 'modification_manager_meme_site:w']
+  union all
+  select 'G3 aucune politique d''écriture permissive sans garde de rôle',
+         not exists (select 1 from garde
+                      where expr not like '%current_employee_role()%'
+                         or expr not like '%manager%' or expr not like '%gerant%')
+  union all
+  select 'G4 aucune politique d''écriture sans garde de site',
+         not exists (select 1 from garde where expr not like '%current_employee_site_id()%')
+  union all
+  select 'G5 recette_ci_site_test réservée à nexus_ci_recette',
+         not exists (select 1 from pg_policy p
+                      where polrelid = 'public.audits_caisse'::regclass and polname = 'recette_ci_site_test'
+                        and exists (select 1 from pg_roles r where r.oid = any(p.polroles) and r.rolname <> 'nexus_ci_recette'))
+  union all
+  select 'G6 aucune politique d''écriture ouverte à public, anon ou authenticated sans garde',
+         not exists (select 1 from ecriture e join garde g using (polname)
+                      where e.polpermissive and g.expr = '')
+)
+select controle, ok from controles
+union all
+select 'VERDICT ' || case when bool_and(ok) then 'GARDE_ROLE_OK' else 'GARDE_ROLE_ROUGE' end, bool_and(ok) from controles;
+
+rollback;
+```
+
+- **Il doit rougir** si l'on ajoute une politique d'INSERT ou d'UPDATE (G2), si l'on retire la condition de rôle ou de site d'une des deux (G3, G4), si l'on désactive la RLS (G1), ou si la politique de recette de Test s'ouvre à un autre rôle (G5).
+- **Pour l'éprouver**, dans la même transaction (qu'il faut alors ouvrir en écriture, puis annuler) : `create policy essai on public.audits_caisse for update to authenticated using (true);` doit faire passer G2 et G3 au rouge, et le verdict à `GARDE_ROLE_ROUGE`.
+- **Ce qu'il ne couvre pas** : le contenu de `current_employee_role()` lui-même, les fonctions `security definer` qui écriraient dans `audits_caisse` sans passer par la RLS, et les déclencheurs de revalidation et de régularisations (Guardian les dit gardés par le rôle ; cette fiche ne les a pas relus). Une comparaison de texte sur `pg_get_expr` est une épreuve de forme : elle complète la recette 7.5, elle ne prouve pas qu'un employé est refusé.
+- **Variante de comportement, plus forte** (à décider) : sur Test, se faire passer pour un compte `employe` du site de recette (`set local role authenticated` et `request.jwt.claims`), tenter `update audits_caisse set valide_le_piste = now() where …` et affirmer **0 ligne** modifiée. Elle demande un compte Auth `employe` sur Test, que je n'ai pas vérifié.
+
 ---
 
 ## 8. Ce que cette fiche n'a pas vérifié
 
-- **Aucune donnée réelle.** Tous les comptes de Production viennent de Guardian (7735736071, 7735793845). Je ne les ai pas relus.
+- **Aucune donnée réelle.** Tous les comptes de Production viennent de Guardian (7735736071, 7735793845, 7738025454). Je ne les ai pas relus.
 - **Le côté de la ligne en revalidation** (dominant ou non) : inconnu, et décisif pour §5.4.
 - **R3, l'effectif du repli global** : non mesuré, attendu 0.
-- **La garde de rôle de la validation dans Verify** : je n'ai pas trouvé de contrôle propre au bouton « Valider » dans `NEXUS-Verify-v1.html`. Je n'ai pas relu la RLS d'écriture d'`audits_caisse` en base. Le « validé par le manager ou le gérant » repose aujourd'hui sur qui peut ouvrir Verify et écrire dans la table.
+- **La garde de rôle de la validation** : levée par Guardian (7738025454, lecture seule de Production, comptes seulement). La garde est dans la RLS d'écriture d'`audits_caisse` (§3). Je n'ai relu ni la base ni les déclencheurs de revalidation et de régularisations ; l'épreuve 7.6 n'a été jouée nulle part.
 - **Le comportement de `create or replace view` sur les `reloptions`** : d'après la documentation de Postgres, les options absentes de la clause `with` sont **remises à zéro**. Le projet répète donc `with (security_invoker = true)`. À confirmer par l'épreuve 7.1, qui lit `pg_class.reloptions`.
 - **Les privilèges après remplacement** : ils sont conservés par `create or replace view`. Le projet n'en accorde ni n'en retire aucun. À confirmer par 7.1.
 - **Aucune suite applicative** n'a été jouée contre une vraie vue. Seuls les doubles existent.
@@ -309,15 +382,21 @@ La forme de la vue étant inchangée, ils doivent rester verts sans modification
 | P1 | Borne de 14 jours | (a) retirer ; (b) garder ; (c) élargir à 90 jours | **(a)**, appliquée avec ou après B3-4, pour que l'ancien non-grave aille dans « À recontrôler » (D1) |
 | P2 | Revalidation sur le côté **non** dominant | (a) ne compte pas, seul le côté dominant décide ; (b) compte, toute revalidation rend la ligne à traiter | **(a)**, la vue affiche le côté dominant |
 | P3 | Repli sur `valide_le` global | (a) garder en repli seulement ; (b) retirer | **(a)** si R3 = 0 sur Test ; sinon, regarder les lignes avant de choisir |
-| P4 | Rôle de la personne qui valide | (a) toute validation présente compte ; (b) jointure sur le rôle de `valide_par_<c>` | **(a)**, comme `_ecarts_regul_origine` et RP-1d, sous réserve du §8 |
+| P4 | Rôle de la personne qui valide | (a) toute validation présente compte ; (b) jointure sur le rôle de `valide_par_<c>` | **(a)**, acceptable selon Guardian (7738025454) : la garde est dans la RLS d'écriture d'`audits_caisse`. L'épreuve 7.6 doit rougir si cette RLS change |
 | P5 | Vue sœur `v_caisse_ecart_non_justifie` | (a) hors lot ; (b) même règle dans le même lot | **(a)** : aucune page applicative ne la lit dans les fichiers relus. À confirmer avant de la toucher |
 | P6 | Effet sur Opérations et la boussole | (a) accepter que `nbCritiquesCaisse` compte les critiques non traités de tout âge ; (b) borner ce compte à l'écran | **(a)**, cohérent avec D1 (le grave va dans Urgences) |
 
 ---
 
+### Défaut d'ergonomie, hors lot
+
+Verify montre le bouton « Valider » à un employé qui ne peut pas l'utiliser : la RLS refuse son écriture (§3). Ce n'est pas une faille, la base tient la garde. Mais un employé ne devrait pas voir un bouton qu'il ne peut pas utiliser. À traiter dans un lot de Verify, pas dans celui-ci.
+
+---
+
 ## Annexe A : texte SQL proposé
 
-> **PROJET, NON EXÉCUTÉ.** Ce texte n'est appliqué nulle part : ni sur Test, ni en Production. Il ne doit pas être copié dans `supabase/migrations/` avant l'accord de Guardian sur P1 à P4. Il retire la borne de 14 jours (P1 a) et garde le repli global (P3 a).
+> **PROJET, NON EXÉCUTÉ.** Ce texte n'est appliqué nulle part : ni sur Test, ni en Production. Il ne doit pas être copié dans `supabase/migrations/` avant l'accord sur P1 à P3 (P4 est levé par Guardian, 7738025454). Il retire la borne de 14 jours (P1 a) et garde le repli global (P3 a).
 
 ```sql
 -- PROJET, NON EXÉCUTÉ — fiche request-41, docs/conception/cockpit/refonte-ux/fiche-migration-vue-caisse.md
