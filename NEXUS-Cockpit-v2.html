@@ -461,6 +461,7 @@
   .urg-intitule{display:block; overflow-wrap:anywhere; font-size:12.5px; font-weight:600; line-height:1.3;}
   .urg-chiffres{display:flex; flex-direction:column; gap:4px; min-width:0;}
   .urg-montant{display:block; font-family:var(--mono); font-size:22px; font-weight:700; line-height:1.15; color:var(--t-text);}
+  .urg-montant-lib{display:block; overflow-wrap:anywhere; white-space:normal; font-family:var(--sans); font-size:11px; line-height:1.3; color:var(--t-mid);}
   .urg-occ{display:block; overflow-wrap:anywhere; white-space:normal; font-family:var(--mono); font-size:10px; line-height:1.3; color:var(--t-mid);}
   .urg-action{padding-right:18px; display:block; overflow-wrap:anywhere; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
   @container urgences (min-width:560px){
@@ -656,8 +657,8 @@
   .synthese-meta{white-space:normal; overflow:visible; text-overflow:clip;}
   /* Bouton Précédent : traitement V3 du bouton Menu (sans, 13 px, 44 px de haut), plus de monospace en capitales sur une ligne à lui. */
   #nexus-header.cockpit-bandeau .nexus-retour-btn{position:absolute; top:70px; right:18px; margin:0; display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-panel); color:var(--t-text); font:600 13px var(--sans); letter-spacing:0; text-transform:none; z-index:5;}
-  /* Sous 400 px, le bouton Précédent se réduit à son chevron (zone de 44 px, libellé conservé pour les lecteurs d'écran) : il ne recouvre plus « NEXUS · Piloter ». */
-  @media (max-width:399px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{width:44px; padding:0; justify-content:center; font-size:0;} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
+  /* Vue mobile (jusqu'à 1024 px) : UNE SEULE forme du bouton Précédent à toutes les largeurs, le chevron (zone de 44 px sous Menu, nom accessible « Précédent » conservé) : il ne recouvre ni le surtitre, ni Menu, ni le nom. */
+  @media (max-width:1024px){ #nexus-header.cockpit-bandeau .nexus-retour-btn{top:48px; width:44px; padding:0; justify-content:center; font-size:0;} #nexus-header.cockpit-bandeau .nexus-retour-btn::before{content:"\2039"; font:600 22px var(--sans);} }
   /* Ordre au bureau (V3) : compteurs, action prioritaire, Urgences, puis Pilotage opérationnel. Les nœuds sont DÉPLACÉS dans le DOM (script ordreCorps, après .ck-corps) : l'ordre de tabulation suit l'ordre visuel (WCAG 2.4.3) ; aucun CSS order. */
   .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
   .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
@@ -682,9 +683,9 @@
 <script src="nexus-conseiller.js?v=20261215m5"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-conseiller-classement.js?v=20261214-4a"></script>
-<script src="nexus-conseiller-cycle.js?v=20261214e2"></script>
+<script src="nexus-conseiller-cycle.js?v=20261215r3c"></script>
 <script src="nexus-badge-etat.js"></script>
-<script src="nexus-dates-courtes-donnees.js?v=20261215m5"></script>
+<script src="nexus-dates-courtes-donnees.js?v=20261215r3c"></script>
 <script src="nexus-conseiller-donnees.js?v=20261215m5"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script src="nexus-risques-donnees.js?v=20261214g1"></script>
@@ -1100,6 +1101,7 @@
       if (candidatsDatesCourtes.incomplet) SOURCES_NON_LUES.add('dates_courtes');
       const candidatsCaisse = candidatsCaisseObj.normalises;
       CAISSE_PAR_AUDIT = new Map((candidatsCaisseObj.raw || []).filter(x => x && x.audit_id != null).map(x => [String(x.audit_id), x]));
+      NB_CAISSE_LUS = (candidatsCaisseObj.raw || []).length;
       DATE_CAISSE = (candidatsCaisseObj.raw || []).map(x => x && x.date).filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null; // date de l'écart le plus récent lu, jamais inventée
       const candidatsProduitsNormalises = candidats.map(NexusConseiller.normaliserProduit);
       // Lot 0 bis (14/12/2026, changement 1) : l'ouverture de Cockpit n'écrit plus rien. Elle ne requalifie ni n'enregistre les signaux de risque
@@ -1363,6 +1365,7 @@
     let BOUCLAGE_N = 0;
     let IMPORT_CADENCE = null;
     let DATE_CAISSE = null;
+    let NB_CAISSE_LUS = null; // nombre d'écarts de caisse lus (null : pas encore lu) : distingue « aucune donnée enregistrée » de « date non renseignée »
     let DATE_STOCK = null;
     // Lot 4a (A5) : état de chaque décision notée d'après la mesure de son résultat (module NexusCycle, pur). Même mesure qu'avant le lot (période de résultat à 20 % de durée près), quatre états.
     function mesuresDecisions() { return NexusCycle.mesurerDecisions(JOURNAL_DECISIONS, PERIODES_TRIEES_MEMOIRE, CA_PAR_PERIODE_ARTICLE, jourDuClassement()); }
@@ -1563,8 +1566,12 @@
     const iconeUrgence = (id) => (id && typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 20, { decoratif: true, ancien: '' }) : '';
     // Décision du gérant (15/12) : un montant de carte se lit dans un CHAMP STRUCTURÉ du moteur (impact_mesure_eur pour un signal), jamais dans une phrase ; valeur absente = aucun chiffre (jamais 0,00 €), aucun arrondi ici.
     const montantStructure = (v) => (v === null || v === undefined || v === '' || !isFinite(Number(v)) || Number(v) === 0) ? null : Number(v); // 0 = pas de mesure (même convention que valeurPlan)
+    // Recette 15/12, point 2 : ce que représente `impact_mesure_eur` dépend du domaine, et se lit dans la définition du MOTEUR, jamais deviné :
+    //   caisse : cumul des manques constatés (nexus-risques-moteur.js l. 325-331, `decomposerManquesExcedents`) ; fdj : solde mensuel négatif après compensation (l. 365-375) ;
+    //   marge : perte de marge estimée, (deltaPoints / 100) × CA actuel (l. 440). Carburants, inventaire : impact mesuré nul (l. 415, 423, 592, 626) donc aucun chiffre ; équipe : définition non établie, aucun libellé.
+    const LIBELLE_MONTANT_SIGNAL = { caisse: 'Manques cumulés', fdj: 'Solde négatif après compensation', marge: 'Perte de marge estimée' };
     function carteUrgence(u, k) {
-      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte;
+      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte, libMontant = '';
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
         icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
@@ -1575,8 +1582,8 @@
         const s = u.s, lg = ligneSignal(s);
         icone = ICONE_URGENCE_SIGNAL[s.domaine] || 'mod-radar'; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
-        contexte = NexusRisques.sujetSignal(s) || domaine; valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure'; occ = Number(s.recurrence_count) || 0;
-        { const rec = Number(s.recurrence_count) || 0; intitule = `Écart constaté${rec > 1 ? ', ' + rec + ' fois' : ''}`; } // récurrence = champ structuré du signal (jamais le texte du motif) // phrase courte du signal ; l'identifiant passe en contexte
+        contexte = NexusRisques.sujetSignal(s) || domaine; valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure'; occ = Number(s.recurrence_count) || 0; libMontant = LIBELLE_MONTANT_SIGNAL[s.domaine] || '';
+        intitule = 'Écart constaté'; // recette 15/12 : le nombre d'occurrences (champ structuré recurrence_count) n'est dit qu'une fois, dans la ligne « N occurrences » ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1585,7 +1592,7 @@
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
           ${u.p ? '' : `<span class="urg-intitule">${texteFrHtml(intitule)}</span>`}
-          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
+          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : ''}` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
           ${contexte && contexte !== domaine ? `<span class="urg-ctx">${texteFrHtml(contexte)}</span>` : ''}${u.p ? quiHtml(u.p, 'urg-qui') : ''}
           ${action ? `<span class="urg-action">${texteFrHtml(action)}</span>` : ''}
           <span class="urg-voir">Voir le détail</span>
@@ -1729,7 +1736,8 @@
       const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
       const per = r.groupes.developper.plans.map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);
       if (!per.length) return 'baisses de chiffre d\'affaires';
-      return `ventes du ${jm(per.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0])} au ${jm(per.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop())}`;
+      // Recette 15/12 : le nombre de la tuile compte des RECOMMANDATIONS (une par plan Développer), pas des ventes ; la ligne le dit, puis donne la période des ventes lues.
+      return `recommandations d'après les ventes du ${jm(per.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0])} au ${jm(per.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop())}`;
     }
     function majTuiles(r) {
       GROUPES.forEach(g => {
@@ -1913,14 +1921,26 @@
       const dates = datesSources();
       const lues = Object.keys(NOM_SOURCE_DATE).filter(k => !SOURCES_NON_LUES.has(k));
       const connues = lues.filter(k => dates[k]).sort((a, b) => dates[a].localeCompare(dates[b]));
-      const inconnues = lues.filter(k => !dates[k]).map(k => NOM_SOURCE_DATE[k]);
+      // Recette 15/12 (arbitrage du gérant 7734807966, A3) : cinq libellés distincts, une donnée inaccessible ou non datée n'est JAMAIS présentée comme inexistante.
+      const motifSansDate = (k) => {
+        if (k === 'stock') return STOCK_EN_COURS ? 'chargement en cours' : 'date non renseignée'; // stock LU sans date : jamais « indisponible » (recette 15/12) ; « données indisponibles » est réservé aux sources de SOURCES_NON_LUES (plus bas) ; « lecture impossible » est l'état de la page entière
+        if (k === 'caisse') return NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
+        if (k === 'risques') return (RISQUES_QUALIFIES_SITE || []).length === 0 ? 'aucune donnée enregistrée' : 'date non renseignée';
+        return 'date non renseignée';
+      };
+      const sansDate = lues.filter(k => !dates[k]).map(k => `${NOM_SOURCE_DATE[k]} (${motifSansDate(k)})`)
+        .concat(Object.keys(NOM_SOURCE_DATE).filter(k => SOURCES_NON_LUES.has(k)).map(k => `${NOM_SOURCE_DATE[k]} (données indisponibles)`));
       const meta = [];
       if (connues.length) meta.push(`Données : ${NOM_SOURCE_DATE[connues[0]]} au ${fmtJourMois(dates[connues[0]])} (la plus ancienne lue).`);
-      if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);
+      if (sansDate.length) meta.push(`Date non établie : ${sansDate.join(', ')}.`);
       const etatImport = IMPORT_CADENCE ? String(IMPORT_CADENCE.etat) : '';
       if (etatImport === 'en_retard' && Number.isFinite(Number(IMPORT_CADENCE.retard_jours))) {
         const n = Number(IMPORT_CADENCE.retard_jours);
-        meta.push(`${dates.ventes ? 'Ventes au ' + fmtJourMois(dates.ventes) : 'Ventes : date inconnue'}, import en retard de ${n} jour${n > 1 ? 's' : ''}.`);
+        // Recette 15/12 (gérant 7748517536 point 1, arbitrage 7734807966 C1) : UNE seule ligne de fraîcheur. La date des ventes n'est dite qu'une fois (« Données : »). Le retard dit sa SOURCE (champs `ventes.etat` et `stock.etat` de la RPC import_cadence_etat, migration 20261129160000)
+        // et À PARTIR DE QUOI il est compté (`premiere_echeance_manquee`, que la RPC calcule : jamais recalculée ici). Un champ absent n'est jamais inventé : pas de source nommée, pas de référence.
+        const ref = String(IMPORT_CADENCE.premiere_echeance_manquee || '');
+        const srcs = ['ventes', 'stock'].filter(k => IMPORT_CADENCE[k] && String(IMPORT_CADENCE[k].etat) === 'en_retard');
+        meta.push(`Import en retard de ${n} jour${n > 1 ? 's' : ''}${srcs.length ? ' (' + srcs.join(' et ') + ')' : ''}${/^\d{4}-\d{2}-\d{2}/.test(ref) ? ', compté depuis l\'échéance du ' + fmtJourMois(ref.slice(0, 10)) : ''}.`);
       }
       el.innerHTML = `
         ${cartesCompteurs(nbUrgent, r.comptes.agir, r.comptes.organiser)}

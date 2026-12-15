@@ -73,8 +73,8 @@
       const n = distincts(proches), plusProche = proches.map((l) => String(l.date_limite || '').slice(0, 10)).filter(Boolean).sort()[0];
       const tousAnciens = proches.every(releveAncien);
       out.push(base('DATES-COURTES-PROCHES', 'DC-ECHEANCE-14J', 1, {
-        decision: `${n} produit${pluriel(n, ' arrive', 's arrivent')} à date limite d’ici 14 jours.`,
-        pourquoi: `Date limite dans les 14 prochains jours, produits déjà périmés exclus${plusProche ? ` ; la plus proche le ${frJour(plusProche)}` : ''}.${tousAnciens ? ' Le relevé a plus de 7 jours : présence à vérifier.' : ''}`,
+        decision: `${n} produit${pluriel(n, ' arrive', 's arrivent')} à date limite d’ici ${SEUIL_PROCHE_JOURS} jours.`,
+        pourquoi: `Date limite dans les ${SEUIL_PROCHE_JOURS} prochains jours, produits déjà périmés exclus${plusProche ? ` ; la plus proche le ${frJour(plusProche)}` : ''}.${tousAnciens ? ' Le relevé a plus de 7 jours : présence à vérifier.' : ''}`,
         preuve: source, cible: LIEN.j14, libelleAction: 'Voir les produits à date limite proche', urgence: 'Cette semaine', nature: 'Vérifier',
         sources: sourcesReleve(rpc, derniereTourneeLe),
       }));
