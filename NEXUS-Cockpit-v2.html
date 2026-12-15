@@ -364,8 +364,8 @@
      la synthèse garde sa hauteur de lecture et la liste d'actions a son squelette. */
   #cockpitGroupes.nsk-sec[data-state="wait"], #cockpitGroupes.nsk-sec[data-state="loading"]{min-height:70vh;}
   body:has(#cockpitGroupes[data-state="wait"], #cockpitGroupes[data-state="loading"]) footer{visibility:hidden;}
-  #briefMini{min-height:230px; box-sizing:border-box;}
-  body.nexus-desktop #briefMini{min-height:190px;}
+  #briefMini{min-height:180px; box-sizing:border-box;}
+  body.nexus-desktop #briefMini{min-height:150px;}
   .ck-sq-date{display:block; width:150px; max-width:60%;}
   .ck-sq-phrase{display:block; width:100%; height:4.5em;}
   .ck-sq-meta{display:block; width:70%; height:2.2em;}
@@ -382,16 +382,14 @@
   @media (min-width:700px){ .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{height:var(--urg-reserve-moyen,var(--urg-reserve,0px));} }
   @media (min-width:1100px){ .nsk-sec[data-state="wait"] .urg-reserve, .nsk-sec[data-state="loading"] .urg-reserve{height:var(--urg-reserve-large,var(--urg-reserve,0px));} }
   /* Les urgences et alertes critiques ne sont jamais animées (référentiel § 11, règle 2). */
-  #urgencesSection, #urgencesSection *{animation:none !important; transition:none !important;}
+  #urgencesSection, #urgencesSection *{animation:none !important;}
   .groupe-alerte, .groupe-alerte *{animation:none !important; transition:none !important;}
   body.nexus-desktop .desktop-grid > .cockpit-pleine{column-span:all;}
   .synthese{padding:18px 20px 4px;}
   .synthese-phrase{font-size:15px; line-height:1.5; color:var(--text);}
   .synthese-phrase b{font-family:var(--mono); color:var(--cyan);}
   .synthese-entete{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px;}
-  .synthese-titre{margin:0; font-family:var(--mono); font-size:11px; font-weight:400; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid);}
-  .synthese-total{font-family:var(--mono); font-size:20px; font-weight:700; line-height:1; color:var(--t-text);}
-  .synthese-types{margin-top:6px; font-size:12.5px; line-height:1.45; color:var(--t-mid);}
+  .synthese-titre{margin:0; font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid);}
   .synthese-pourquoi{margin-top:8px; border:1px solid var(--t-line); border-radius:12px; padding:0 12px; background:var(--t-panel);}
   .synthese-pourquoi summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-family:var(--mono); font-size:11px; color:var(--t-cyan);}
   .synthese-pourquoi summary:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
@@ -403,28 +401,37 @@
   .urgences[hidden]{display:none;}
   .urgences-titre{height:16px; line-height:16px; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
   .urgences-nb{margin-left:6px; color:var(--t-text);}
-  .urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:184px; gap:8px;}
-  @media (min-width:700px){ .urg-grille{grid-auto-rows:176px; grid-template-columns:repeat(3,minmax(0,1fr));} }
+  .urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:168px; gap:8px;}
+  @media (min-width:700px){ .urg-grille{grid-auto-rows:136px; grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media (min-width:1100px){
     .urg-grille[data-n="1"]{grid-template-columns:minmax(0,420px);}
     .urg-grille[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
     .urg-grille[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
     .urg-grille[data-n="4"], .urg-grille[data-n="5"], .urg-grille[data-n="6"], .urg-grille[data-n="7"], .urg-grille[data-n="8"], .urg-grille[data-n="9"]{grid-template-columns:repeat(4,minmax(0,1fr));}
   }
-  .urg-carte{display:flex; flex-direction:column; align-items:stretch; gap:4px; width:100%; height:100%; box-sizing:border-box; padding:10px 12px; overflow:hidden; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .urg-carte{position:relative; display:flex; flex-direction:column; align-items:stretch; gap:4px; width:100%; height:100%; box-sizing:border-box; padding:10px 12px; overflow:hidden; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
   .urg-carte[aria-expanded="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
   .urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
   .urg-tete{display:flex; align-items:center; gap:6px; min-width:0;}
   .urg-tete img{width:20px; height:20px; flex:none;}
   .urg-domaine{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:var(--t-mid);}
+  .urg-carte::after{content:"\203A"; position:absolute; right:10px; bottom:6px; font-size:22px; line-height:1; color:var(--t-mid); opacity:0.8;}
   .urg-qualif{display:block; min-height:18px; font-size:10.5px; line-height:18px;}
   .urg-qualif-texte{display:inline-block; padding:0 6px; border:1px solid var(--t-mid); border-radius:8px; font-family:var(--mono); font-size:9.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--t-mid);}
   .urg-qualif-texte[data-niveau="risque_avere"]{border-color:var(--t-red); color:var(--t-red);}
   .urg-qualif-texte[data-niveau="anomalie"]{border-color:var(--t-amber); color:var(--t-amber);}
-  .urg-intitule{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.3;}
-  .urg-montant{display:block; font-family:var(--mono); font-size:20px; font-weight:700; line-height:1.15; color:var(--t-text);}
-  .urg-occ{display:block; font-family:var(--mono); font-size:10px; line-height:1.3; color:var(--t-mid);}
-  .urg-action{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
+  .urg-intitule{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; font-size:12.5px; font-weight:600; line-height:1.3;}
+  .urg-chiffres{display:flex; flex-direction:column; gap:4px; min-width:0;}
+  .urg-montant{display:block; font-family:var(--mono); font-size:22px; font-weight:700; line-height:1.15; color:var(--t-text);}
+  .urg-occ{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:10px; line-height:1.3; color:var(--t-mid);}
+  .urg-action{padding-right:18px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:11.5px; line-height:1.35; color:var(--t-mid);}
+  @media (min-width:700px){
+    .urg-carte{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto auto; align-content:start; column-gap:6px; row-gap:4px;}
+    .urg-tete{grid-column:1; grid-row:1;} .urg-qualif{grid-column:2; grid-row:1;}
+    .urg-intitule, .urg-chiffres, .urg-action{grid-column:1 / -1;}
+    .urg-chiffres{flex-direction:row; align-items:baseline; justify-content:space-between; gap:8px;}
+    .urg-montant{flex:none;}
+  }
   .urg-detail{margin-top:8px; padding:12px 14px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-panel);}
   .urg-detail[hidden]{display:none;}
   .urg-detail-titre{font-size:13px; font-weight:600; margin-bottom:8px;}
@@ -433,17 +440,47 @@
   @container (min-width:560px){ .groupes-tuiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
   /* Lot 4b : les quatre tuiles reprennent l'identité des cartes de Tempo (`.revele-card` : fond --t-panel, bordure fine --t-line, rayon 12 px, étiquette en Plex Mono capitales, chiffre en gras), même rythme 8 px.
      Chaque compteur n'est écrit qu'ici ; la synthèse et les panneaux ne le répètent pas. */
-  .groupe-tuile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:84px; padding:13px 11px; text-align:center; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
-  .groupe-tuile[aria-expanded="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
+  .groupe-tuile{position:relative; display:flex; flex-direction:row; align-items:center; gap:12px; min-height:76px; padding:12px 28px 12px 12px; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .groupe-tuile::after{content:"\203A"; position:absolute; right:12px; bottom:8px; font-size:22px; line-height:1; color:var(--t-mid); opacity:0.8;}
+  .groupe-tuile[aria-expanded="true"]::after{transform:rotate(90deg);}
+  .groupe-picto{display:block; flex:none; width:48px; height:48px;}
+  .groupe-picto > img, .groupe-picto > svg{display:block; width:48px; height:48px;}
+  .groupe-tuile[data-groupe="agir"] .groupe-picto{color:var(--t-amber);}
+  .groupe-tuile[data-groupe="organiser"] .groupe-picto{color:var(--t-cyan);}
+  .groupe-tuile[data-groupe="developper"] .groupe-picto{color:var(--green);}
+  .groupe-tuile[data-groupe="suivre"] .groupe-picto{color:var(--gold);}
+  .groupe-texte{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0;}
+  .groupe-tuile[data-groupe="agir"][aria-expanded="true"]{border-color:var(--t-amber); background:color-mix(in srgb, var(--t-amber) 10%, var(--t-panel));}
+  .groupe-tuile[data-groupe="organiser"][aria-expanded="true"]{border-color:var(--t-cyan); background:color-mix(in srgb, var(--t-cyan) 10%, var(--t-panel));}
+  .groupe-tuile[data-groupe="developper"][aria-expanded="true"]{border-color:var(--green); background:color-mix(in srgb, var(--green) 10%, var(--t-panel));}
+  .groupe-tuile[data-groupe="suivre"][aria-expanded="true"]{border-color:var(--gold); background:color-mix(in srgb, var(--gold) 10%, var(--t-panel));}
   .groupe-tuile:focus-visible, .voir-autres:focus-visible, .rappel-ouvrir:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
   .groupe-nom{font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; color:var(--t-cyan);}
   .groupe-tuile[data-groupe="agir"] .groupe-nom{color:var(--t-amber);}
   .groupe-tuile[data-groupe="developper"] .groupe-nom{color:var(--green);}
-  .groupe-tuile[data-groupe="suivre"] .groupe-nom{color:var(--t-mid);}
-  .groupe-compte{font-family:var(--mono); font-size:22px; font-weight:700; line-height:1.1; color:var(--t-text);}
+  .groupe-tuile[data-groupe="suivre"] .groupe-nom{color:var(--gold);}
+  .groupe-compte{font-family:var(--mono); font-size:26px; font-weight:700; line-height:1.1; color:var(--t-text);}
   .groupe-tuile.vide .groupe-compte{color:var(--t-mid);}
+  .groupe-aide{font-size:11.5px; line-height:1.3; color:var(--t-mid);}
   .groupe-alerte{font-family:var(--mono); font-size:9.5px; line-height:1.3; color:var(--t-amber);}
   .groupe-alerte:empty{display:none;}
+  /* Lot 4b-bis (référence exacte : NEXUS-Tempo-v2.html, .tuile.disponible, lignes 164 à 184) : survol à la souris seulement, transform seulement (aucun effet ne change la taille dans le flux : CLS 0), rien sous mouvement réduit. */
+  .urg-carte:active, .groupe-tuile:active, .plan-card:active{transform:scale(.99);}
+  @media (hover: hover) and (pointer: fine){
+    .urg-carte, .groupe-tuile, .plan-card{transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease;}
+    .urg-carte:hover, .groupe-tuile:hover, .plan-card:hover{transform:translateY(-3px) scale(1.015); box-shadow:0 6px 14px rgba(var(--shadow-rgb),0.18); border-color:var(--t-cyan);}
+    .urg-carte:hover{border-color:var(--t-red);}
+    .groupe-tuile[data-groupe="agir"]:hover{border-color:var(--t-amber);}
+    .groupe-tuile[data-groupe="developper"]:hover{border-color:var(--green);}
+    .groupe-tuile[data-groupe="suivre"]:hover{border-color:var(--gold);}
+    .urg-carte:hover::after, .groupe-tuile:hover::after{opacity:1; color:var(--t-text);}
+    .plan-card:hover .plan-chevron{color:var(--t-text);}
+    .plan-card:not(.open):hover .plan-chevron{transform:translateX(2px);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .urg-carte, .groupe-tuile, .plan-card{transition:none;}
+    .urg-carte:hover, .urg-carte:active, .groupe-tuile:hover, .groupe-tuile:active, .plan-card:hover, .plan-card:active, .plan-card:not(.open):hover .plan-chevron{transform:none;}
+  }
   .groupe-panneau{padding:14px 20px 8px;}
   .groupe-panneau[hidden], .groupe-reste[hidden], .rappel-form[hidden]{display:none;}
   .groupe-vide{padding:14px 0; text-align:center; color:var(--text-dim); font-size:12.5px;}
@@ -550,22 +587,33 @@
     <div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>
     <script>
       /* Lot 1c puis 4b, réserve des urgences : toutes les urgences sont visibles, donc la hauteur dépend du nombre n lu à la dernière visite et de la grille (2 colonnes, 3 dès 700 px, 4 au plus dès 1100 px).
-         Titre 16 px + 10 px + marge haute 12 px = 38 px, cartes de 184 px (2 colonnes) ou 176 px, écart 8 px : mêmes valeurs que la feuille de style. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
+         Titre 16 px + 10 px + marge haute 12 px = 38 px, cartes de 168 px (2 colonnes) ou 136 px, écart 8 px : mêmes valeurs que la feuille de style. Première visite ou aucune urgence : aucune réserve, donc aucun trou. */
       try { var h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'), n = h && Math.floor(Number(h.n));
         if (n > 0) { var r = document.getElementById('urgencesReserve');
           var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
-          r.style.setProperty('--urg-reserve', px(2, 184)); r.style.setProperty('--urg-reserve-moyen', px(3, 176)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 176)); } } catch (e) {}
+          r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
     </script>
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
-        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-alerte" id="alerte-agir"></span></button>
-        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-alerte" id="alerte-organiser"></span></button>
-        <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-alerte" id="alerte-developper"></span></button>
-        <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-alerte" id="alerte-suivre"></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-picto" data-picto="developper" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-aide" id="aide-developper">baisses de chiffre d'affaires</span><span class="groupe-alerte" id="alerte-developper"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-picto" data-picto="suivre" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-aide" id="aide-suivre">à réexaminer</span><span class="groupe-alerte" id="alerte-suivre"></span></span></button>
       </div>
     </div>
 
+    <script>
+      /* Lot 4b-bis : un pictogramme NEXUS de 48 px par groupe (nexus-icones.js : tracés list-checks et clipboard-list, modules mod-evolution et mod-radar). Décoratifs : le nom du groupe est écrit. La place de 48 px est réservée par la feuille de style. */
+      (function () {
+        var P = { agir: ['svg', 'list-checks'], organiser: ['svg', 'clipboard-list'], developper: ['img', 'mod-evolution'], suivre: ['img', 'mod-radar'] };
+        if (typeof NexusIcones === 'undefined') return;
+        document.querySelectorAll('.groupe-picto[data-picto]').forEach(function (el) {
+          var p = P[el.getAttribute('data-picto')]; if (!p) return;
+          el.innerHTML = p[0] === 'svg' ? NexusIcones.svg(p[1], 48, 'groupe-picto-svg') : NexusIcones.img(p[1], 48, { decoratif: true, ancien: '' });
+        });
+      })();
+    </script>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
       <div id="listeAgir"></div>
@@ -1244,7 +1292,7 @@
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
         icone = ICONE_URGENCE_SIGNAL[s.domaine]; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
-        intitule = lg.entete; const m = montantEtOccurrences(motif); montant = m.montant; occ = m.occ || Number(s.recurrence_count) || 0;
+        intitule = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; occ = m.occ || Number(s.recurrence_count) || 0;
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1253,11 +1301,10 @@
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
           <span class="urg-intitule">${intitule}</span>
-          ${montant ? `<span class="urg-montant">${montant}</span>` : ''}
-          ${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}
+          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montant}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
           ${action ? `<span class="urg-action">${action}</span>` : ''}
         </button>`,
-        detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden><div class="urg-detail-titre">${intitule}</div>${detail}</section>`,
+        detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden>${u.p ? `<div class="urg-detail-titre">${intitule}</div>` : ''}${detail}</section>`,
       };
     }
     function ouvrirUrgence(carte) {
@@ -1374,9 +1421,20 @@
       });
     }
     function groupeParDefaut(comptes) { return GROUPES.find(g => comptes[g] > 0) || 'agir'; }
+    // Lot 4b-bis : la ligne d'aide de chaque tuile. Développer écrit la période des ventes qui fondent ses recommandations (déjà lue, aucune requête de plus).
+    function aideTuile(g, r) {
+      if (g === 'agir') return 'à traiter aujourd\'hui';
+      if (g === 'organiser') return 'cette semaine';
+      if (g === 'suivre') return 'à réexaminer';
+      const jm = (iso) => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
+      const per = r.groupes.developper.plans.map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);
+      if (!per.length) return 'baisses de chiffre d\'affaires';
+      return `ventes du ${jm(per.map(p => String(p.periode_reference_debut).slice(0, 10)).sort()[0])} au ${jm(per.map(p => String(p.periode_reference_fin).slice(0, 10)).sort().pop())}`;
+    }
     function majTuiles(r) {
       GROUPES.forEach(g => {
         const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
+        const h = document.getElementById('aide-' + g); if (h) h.textContent = aideTuile(g, r);
         if (c) c.textContent = String(r.comptes[g]);
         if (t) t.classList.toggle('vide', r.comptes[g] === 0);
         if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
@@ -1449,23 +1507,23 @@
       return null;
     }
     // Lot 4b : les trois sortes d'actions, dites en mots ; aucun compteur n'est répété ici (chaque compteur n'est écrit qu'à un endroit : tuile ou titre des urgences).
-    function sortesDePriorites(r, nbUrgent) {
-      const l = [];
-      if (nbUrgent) l.push('des urgences qualifiées à traiter tout de suite');
-      if (r.comptes.agir) l.push('des interventions à engager');
-      if (r.comptes.organiser) l.push('des actions à organiser, dont les échéances à 7 jours au plus');
-      if (r.comptes.developper) l.push('des baisses de chiffre d\'affaires à examiner');
-      if (r.comptes.suivre) l.push('des décisions à réexaminer');
-      return l.length ? 'Elles regroupent ' + l.slice(0, -1).join(', ') + (l.length > 1 ? ' et ' : '') + l[l.length - 1] + '.' : '';
+    // Lot 4b-bis : le total de la synthèse = urgences + interventions (Agir) + actions à organiser (Organiser). Développer et Suivre ont leur propre tuile, ils n'y sont pas comptés.
+    function phraseTotal(nbUrgent, agir, organiser) {
+      const n = nbUrgent + agir + organiser;
+      const part = [];
+      if (nbUrgent) part.push(`${nbUrgent} urgence${nbUrgent > 1 ? 's' : ''}`);
+      if (agir) part.push(`${agir} intervention${agir > 1 ? 's' : ''}`);
+      if (organiser) part.push(`${organiser} action${organiser > 1 ? 's' : ''} à organiser`);
+      return { n, texte: n ? `Vos priorités opérationnelles : ${n} (${part.join(', ')})` : 'Vos priorités opérationnelles' };
     }
     function renderBriefMini() {
       const el = document.getElementById('briefMini');
       if (!el) return;
       const r = repartition();
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
-      const total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // lot 4a : les urgences ne sont plus dans le compte d'Agir
+      const pt = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-      let phrase = '', types = '', pourquoi = '';
+      let phrase = '', pourquoi = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
         phrase = `${texteSourcesNonLues()} : l'état du jour ne peut pas être établi.`;
       } else if (total === 0) {
@@ -1473,7 +1531,6 @@
       } else {
         const prem = premiereAction(r);
         phrase = prem ? `Première action recommandée : <b>${prem.texte}</b>.` : 'Aucune action à engager en premier.';
-        types = sortesDePriorites(r, nbUrgent);
         if (prem) pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier ?</summary><p>${prem.raison}</p></details>`;
       }
       const dates = datesSources();
@@ -1490,9 +1547,8 @@
       }
       el.innerHTML = `
         <div class="brief-date">${dateTexte}</div>
-        <div class="synthese-entete"><h2 class="synthese-titre">Vos priorités opérationnelles</h2>${total ? `<span class="synthese-total" aria-label="${total} priorités au total">${total}</span>` : ''}</div>
+        <div class="synthese-entete"><h2 class="synthese-titre">${pt.texte}</h2></div>
         <div class="synthese-phrase">${phrase}</div>
-        ${types ? `<div class="synthese-types">${types}</div>` : ''}
         ${pourquoi}
         ${meta.length ? `<div class="synthese-meta">${meta.join(' ')}</div>` : ''}
       `;

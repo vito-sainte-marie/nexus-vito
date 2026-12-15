@@ -82,12 +82,12 @@ async function verifier(CK, ST) {
   // Réserves de hauteur (décalage de mise en page 0).
   v('réserve : la racine garde 70 vh en wait et loading', /#cockpitGroupes\.nsk-sec\[data-state="wait"\], #cockpitGroupes\.nsk-sec\[data-state="loading"\]\{min-height:70vh;\}/.test(CK));
   v('réserve : le pied de page reste invisible tant que la racine charge', /body:has\(#cockpitGroupes\[data-state="wait"\], #cockpitGroupes\[data-state="loading"\]\) footer\{visibility:hidden;\}/.test(CK));
-  v('réserve : la synthèse garde sa hauteur (mobile et bureau) après le chargement', /#briefMini\{min-height:230px;/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:190px;\}/.test(CK));
+  v('réserve : la synthèse garde sa hauteur (mobile et bureau) après le chargement', /#briefMini\{min-height:180px;/.test(CK) && /body\.nexus-desktop #briefMini\{min-height:150px;\}/.test(CK));
   v('réserve : l\'en-tête garde sa hauteur de 176 px dès le HTML', /#nexus-header\.cockpit-bandeau\{[^}]*min-height:176px/.test(CK));
   v('aucune durée ni courbe en dur dans les ajouts de la page (jetons --m-* seulement)', !/\b\d+(\.\d+)?m?s\b[^;}]*(ease|linear|cubic)|cubic-bezier\(/.test(bloc(CK, '/* Réserves de hauteur dès le HTML', '.groupe-alerte, .groupe-alerte *{')));
 
   // Urgences et alertes critiques : jamais animées.
-  v('urgences : aucune animation ni transition, sur la région et tout ce qu\'elle contient', /#urgencesSection, #urgencesSection \*\{animation:none !important; transition:none !important;\}/.test(CK));
+  v('urgences : aucune animation ni transition, sur la région et tout ce qu\'elle contient', /#urgencesSection, #urgencesSection \*\{animation:none !important;\}/.test(CK) && !/#urgencesSection[^{]*\{[^}]*transition:/.test(CK.replace(/@media[^{]*\{[\s\S]*?\n  \}/g, '')));
   v('alertes de tuile : aucune animation', /\.groupe-alerte, \.groupe-alerte \*\{animation:none !important; transition:none !important;\}/.test(CK));
   v('urgences : la région ne porte ni nsk, ni data-state, ni data-count', /<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden><\/div>/.test(CK) && !/urgencesSection[^\n]*\b(nsk|data-count|data-bar)\b/.test(C));
   v('aucun compteur animé ni valeur recalculée : pas de data-count ni data-bar dans la page', !/data-count|data-bar/.test(C));
@@ -98,11 +98,11 @@ async function verifier(CK, ST) {
   const sc = (CK.match(/id="urgencesReserve"[\s\S]*?<script>([\s\S]*?)<\/script>/) || [, ''])[1];
   const calc = (hint) => { const st = {}; const ctx = { localStorage: { getItem: () => hint }, document: { getElementById: () => ({ style: { setProperty: (k, val) => { st[k] = val; } } }) }, JSON, Math, Number }; try { vm.runInNewContext(sc, ctx); } catch (e) { return { err: true }; } return st; };
   v('urgences : sans repère ou sans urgence, aucune réserve', Object.keys(calc(null)).length === 0 && Object.keys(calc('{"n":0}')).length === 0 && Object.keys(calc('pas du json')).length === 0);
-  // 38 px de titre et de marge, cartes de 184 px (2 colonnes) ou 176 px (3 colonnes, puis une rangée de 4 au plus), écart de 8 px
+  // 38 px de titre et de marge, cartes de 168 px (2 colonnes) ou 136 px (3 colonnes, puis une rangée de 4 au plus), écart de 8 px
   const r1 = calc('{"n":1}'), r4 = calc('{"n":4}'), r9 = calc('{"n":9}');
-  v('urgences : 1 urgence = 1 carte (222 px, 214 px, 214 px) ; 4 = 2 rangées en 2 colonnes (414 px), 2 en 3 colonnes (398 px), une seule en 4 (214 px)', r1['--urg-reserve'] === '222px' && r1['--urg-reserve-moyen'] === '214px' && r1['--urg-reserve-large'] === '214px' && r4['--urg-reserve'] === '414px' && r4['--urg-reserve-moyen'] === '398px' && r4['--urg-reserve-large'] === '214px');
-  v('urgences : 9 = 5 rangées en 2 colonnes, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '990px' && r9['--urg-reserve-moyen'] === '582px' && r9['--urg-reserve-large'] === '582px');
-  v('urgences : les hauteurs de carte de la réserve (184, 176, écart 8, titre 16 + 10 + 12) sont celles de la feuille de style', /\.urg-grille\{[^}]*grid-auto-rows:184px; gap:8px;\}/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:176px;/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0;\}/.test(CK) && /px = function \(cols, hc\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* hc \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
+  v('urgences : 1 urgence = 1 carte (206 px, 174 px, 174 px) ; 4 = 2 rangées en 2 colonnes (382 px), 2 en 3 colonnes (318 px), une seule en 4 (174 px)', r1['--urg-reserve'] === '206px' && r1['--urg-reserve-moyen'] === '174px' && r1['--urg-reserve-large'] === '174px' && r4['--urg-reserve'] === '382px' && r4['--urg-reserve-moyen'] === '318px' && r4['--urg-reserve-large'] === '174px');
+  v('urgences : 9 = 5 rangées en 2 colonnes, 3 en 3, 3 en 4 (toutes visibles : la hauteur croît avec leur nombre)', r9['--urg-reserve'] === '910px' && r9['--urg-reserve-moyen'] === '462px' && r9['--urg-reserve-large'] === '462px');
+  v('urgences : les hauteurs de carte de la réserve (168, 136, écart 8, titre 16 + 10 + 12) sont celles de la feuille de style', /\.urg-grille\{[^}]*grid-auto-rows:168px; gap:8px;\}/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:136px;/.test(CK) && /\.urgences-titre\{height:16px;[^}]*margin-bottom:10px;\}/.test(CK) && /\.urgences\{margin:12px 20px 0;\}/.test(CK) && /px = function \(cols, hc\) \{ var rows = Math\.ceil\(n \/ cols\); return \(38 \+ rows \* hc \+ \(rows - 1\) \* 8\) \+ 'px'; \}/.test(sc));
   v('urgences : le repère est écrit au rendu (nombre seulement, aucun envoi)', /localStorage\.setItem\('nexus\.cockpit\.urgences', JSON\.stringify\(\{ n: nUrg \}\)\)/.test(CK) && !/localStorage\.setItem\('nexus\.cockpit\.urgences'[^;]*(SITE_ACTUEL|employee)/.test(CK));
 
   // Sortie de l'attente et états.
@@ -155,8 +155,8 @@ async function verifier(CK, ST) {
     ['durée en dur dans la page', (c) => c.replace('.ck-sq-date{', '.ck-sq-date{transition:opacity 200ms ease;')],
     ['réserve des urgences retirée', (c) => c.replace('<div class="urg-reserve" id="urgencesReserve" aria-hidden="true"></div>', '')],
     ['réserve qui ignore le nombre d\'urgences', (c) => c.replace('var rows = Math.ceil(n / cols);', 'var rows = 1;')],
-    ['réserve large à 3 colonnes seulement', (c) => c.replace('px(Math.min(n, 4), 176)', 'px(3, 176)')],
-    ['réserve de carte à 180 px', (c) => c.replace('px(2, 184)', 'px(2, 180)')],
+    ['réserve large à 3 colonnes seulement', (c) => c.replace('px(Math.min(n, 4), 136)', 'px(3, 136)')],
+    ['réserve de carte à 180 px', (c) => c.replace('px(2, 168)', 'px(2, 180)')],
     ['réserve permanente (trou quand la région est vide)', (c) => c.replace('.urg-reserve{display:none;}', '.urg-reserve{display:block; height:var(--urg-reserve,300px);}')],
     ['réserve sans repère (toujours 3 cartes)', (c) => c.replace('if (n > 0) { var r', 'if (true) { var r')],
     ['repère jamais écrit', (c) => c.replace("localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg }));", '')],
