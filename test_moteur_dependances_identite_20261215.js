@@ -19,6 +19,11 @@
 // écrans (Brief, Pulse), ni la PRÉSENCE de `sources` sur les moteurs touchés (à ajouter avec l'incrément qui
 // les touche). Le mutant manuel qui démontre qu'elle rougit est décrit dans la PR de l'incrément 0.
 //
+// Incrément 1 (request-44, A2 : `date_lecture` capturée dans les chargeurs) : la même identité à l'octet est exigée sous DEUX horloges
+// injectées très éloignées (2026 et 2031) : l'heure de lecture n'atteint ni l'ordre, ni les montants, ni les libellés, ni les paliers.
+// La capture elle-même (date prise à la fin réelle de chaque lecture, une par source, non énumérable) est éprouvée dans
+// test_moteur_date_lecture_20261215.js, sur les chargeurs réels et un client simulé.
+//
 // RÈGLE DE MISE À JOUR : la référence ne se régénère (node outils/fixtures/moteur-dependances-identite-20261215.js)
 // QUE dans le commit qui change délibérément une règle, un seuil, un libellé ou un ordre, et ce commit le dit.
 // Jamais dans le lot « moteur de dépendances » : s'il fait rougir cette épreuve, on corrige le code, pas la référence.
@@ -88,6 +93,13 @@ function premiereDifference(a, b) {
   ok(courant === brut, 'identité à l’octet : plans, libellés, montants, paliers, groupes et ordre inchangés (champ `sources` retiré)');
   const deuxieme = outil.serialiser(await outil.executer(__dirname));
   ok(deuxieme === courant, 'deux exécutions successives rendent les mêmes octets (aucune dépendance à l’horloge)');
+  // Incrément 1 (A2) : l'horloge injectée change l'heure de lecture de chargerAlertesDatesCourtes, jamais un octet de l'instantané.
+  const horlogeA = { ms: Date.UTC(2026, 11, 14, 6, 0, 0) }, horlogeB = { ms: Date.UTC(2031, 6, 1, 23, 59, 59) };
+  const sousA = outil.serialiser(await outil.executer(__dirname, { horloge: horlogeA }));
+  const sousB = outil.serialiser(await outil.executer(__dirname, { horloge: horlogeB }));
+  if (sousA !== brut) console.error('  première différence (horloge A) : ' + premiereDifference(brut, sousA));
+  if (sousB !== brut) console.error('  première différence (horloge B) : ' + premiereDifference(brut, sousB));
+  ok(sousA === brut && sousB === brut, 'A2 : sous deux horloges injectées (2026 et 2031), mêmes octets que la référence : l’heure de lecture n’influence ni l’ordre, ni les montants, ni les libellés');
 
   // ---- `sources` : absent à ce stade ; s'il apparaît, il doit suivre le schéma de la fiche (jamais fabriqué ici).
   const complet = await outil.executer(__dirname, { garderSources: true });

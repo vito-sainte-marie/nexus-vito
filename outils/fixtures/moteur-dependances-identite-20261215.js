@@ -25,9 +25,20 @@ const JOUR = '2026-12-14';
 const REFERENCE = 'test_moteur_dependances_identite_20261215.avant.json';
 const FICHIERS = ['nexus-periodes.js', 'nexus-etats-conseiller.js', 'nexus-conseiller.js', 'nexus-conseiller-classement.js', 'nexus-dates-courtes-donnees.js'];
 
-function charger(dossier) {
+// Incrément 1 (request-44, A2) : horloge injectable. `dateHorloge(h)` rend un `Date` dont l'instant « maintenant » (constructeur sans
+// argument, `Date.now()`) est `h.ms`, que l'épreuve fait avancer à volonté ; tout le reste (Date.parse, Date.UTC, dates explicites) est
+// celui de `Date`. Sans l'option `horloge`, le contexte reçoit le `Date` de Node : la référence se génère exactement comme avant.
+function dateHorloge(horloge) {
+  class DateHorloge extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(horloge.ms); }
+    static now() { return horloge.ms; }
+  }
+  return DateHorloge;
+}
+
+function charger(dossier, horloge) {
   const muet = { log() {}, warn() {}, error() {}, info() {} };
-  const g = vm.createContext({ console: muet, Date, Math, JSON, Number, String, Array, Object, Set, Map, RegExp, Intl, Error, Promise });
+  const g = vm.createContext({ console: muet, Date: horloge ? dateHorloge(horloge) : Date, Math, JSON, Number, String, Array, Object, Set, Map, RegExp, Intl, Error, Promise });
   g.window = g; g.globalThis = g;
   FICHIERS.forEach((f) => vm.runInContext(fs.readFileSync(path.join(dossier, f), 'utf8'), g, { filename: f }));
   g.nexusAujourdhuiStation = async () => JOUR;   // jour de la station figé (lu seulement par chargerAlertesDatesCourtes)
@@ -114,7 +125,7 @@ const sansSources = (c) => { if (!c || typeof c !== 'object') return c; const { 
 const copie = (x) => JSON.parse(JSON.stringify(x === undefined ? null : x));
 
 async function executer(dossier, options) {
-  const g = charger(dossier || path.join(__dirname, '..', '..'));
+  const g = charger(dossier || path.join(__dirname, '..', '..'), options && options.horloge);
   const C = g.NexusConseiller, K = g.NexusClassement, D = g.NexusDatesCourtesDonnees;
   const garderSources = !!(options && options.garderSources);
   const net = (c) => (garderSources ? c : sansSources(c));
@@ -163,7 +174,7 @@ function trier(x) {
 }
 const serialiser = (x) => JSON.stringify(trier(x), null, 2) + '\n';
 
-module.exports = { executer, serialiser, trier, JOUR, REFERENCE };
+module.exports = { executer, serialiser, trier, dateHorloge, JOUR, REFERENCE, FICHIERS };
 
 if (require.main === module) {
   const racine = path.join(__dirname, '..', '..');
