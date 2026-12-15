@@ -14,7 +14,7 @@ function epreuves(dir) {
   ok(/NexusIcones\.img\(id, 20, \{ decoratif: true/.test(CK), 'l\'icône est décorative (aria-hidden) : le domaine est écrit en texte à côté');
   ok(/<script src="nexus-icones\.js/.test(CK), 'nexus-icones.js est chargé par la page');
   // une carte = un bouton entier ; qualification écrite ; montant en Plex Mono dominant
-  ok(/<button type="button" class="urg-carte" id="\$\{id\}" aria-expanded="false" aria-controls="\$\{det\}">/.test(CK) && /<span class="urg-qualif">\$\{qualif\}<\/span>/.test(CK), 'la carte est un bouton entier (aria-expanded, aria-controls) avec sa qualification écrite');
+  ok(/<button type="button" class="urg-carte" id="\$\{id\}"(?: data-secteur="\$\{secteur\}")? aria-expanded="false" aria-controls="\$\{det\}">/.test(CK) && /<span class="urg-qualif">\$\{qualif\}<\/span>/.test(CK), 'la carte est un bouton entier (aria-expanded, aria-controls) avec sa qualification écrite');
   ok(/\.urg-montant\{[^}]*font-family:var\(--mono\); font-size:22px; font-weight:700/.test(CK) && /\.urg-intitule\{[^}]*font-size:12\.5px/.test(CK), 'le montant mesuré est le plus grand texte de la carte, en Plex Mono (règle 2)');
   ok(/\.urg-carte:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'focus visible sur la carte');
   ok(/\.urg-qualif-texte\{[^}]*border:1px solid var\(--t-mid\)[^}]*text-transform:uppercase/.test(CK) && !/\.urg-qualif-texte\{[^}]*(font-size:0|display:none|visibility:hidden)/.test(CK) && /\[data-niveau="risque_avere"\]\{border-color:var\(--t-red\); color:var\(--t-red\);\}/.test(CK), 'le rouge ne marque que la criticité, écrite : le texte porte le sens, la couleur ne fait que le renforcer');

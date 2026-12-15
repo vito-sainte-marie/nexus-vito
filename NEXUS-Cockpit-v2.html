@@ -448,6 +448,10 @@
   }
   .urg-carte{position:relative; display:flex; flex-direction:column; align-items:stretch; align-self:start; gap:4px; width:100%; height:auto; box-sizing:border-box; padding:10px 12px 26px; overflow:visible; text-align:left; cursor:pointer; font-family:var(--sans); color:var(--t-text); background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
   .urg-carte[aria-expanded="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
+  /* Secteur : trait de repère à gauche (jetons de secteur de R1) ; distinct de la qualification, qui reste écrite en toutes lettres. Neutre pour Caisse et le reste. */
+  .urg-carte[data-secteur="piste"]{border-left:4px solid var(--piste);}
+  .urg-carte[data-secteur="boutique"]{border-left:4px solid var(--boutique);}
+  .urg-carte[data-secteur="fdj"]{border-left:4px solid var(--fdj);}
   .urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
   .urg-tete{display:flex; align-items:center; gap:6px; min-width:0;}
   .urg-tete img{width:20px; height:20px; flex:none;}
@@ -1464,6 +1468,8 @@
     // (justification, preuve, gestes de 3c). Les droits, les règles de résolution et les gestes sont ceux d'avant : seul leur emplacement change.
     // ------------------------------------------------------------
     const ICONE_URGENCE_PLAN = { caisse: ['mod-verify', 'Caisse'], stock: ['mod-scanner-stock', 'Stock'], dates_courtes: ['mod-dates-courtes', 'Dates courtes'] };
+    // Lot R3b : secteur de la carte d'urgence (couleur de repère, distincte de la qualification) ; Caisse, y compris l'origine Piste, et tout autre domaine restent neutres. Aucune couleur inventée : jetons de R1.
+    const SECTEUR_URGENCE = { carburant: 'piste', stock: 'boutique', inventaire: 'boutique', fdj: 'fdj' };
     const ICONE_URGENCE_SIGNAL = { caisse: 'mod-verify', fdj: 'mod-fdj', inventaire: 'mod-inventaire', carburant: 'mod-carburants' };
     const NIVEAU_URGENCE = { risque_avere: 'Risque avéré', anomalie: 'Anomalie', signal_faible: 'Signal faible', exposition: 'Exposition' };
     const iconeUrgence = (id) => (id && typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 20, { decoratif: true, ancien: '' }) : '';
@@ -1478,23 +1484,23 @@
       return m ? { montant: euros(Number(m[1].replace(/[\s  ]/g, '').replace(',', '.'))), valeur: Number(m[1].replace(/[\s  ]/g, '').replace(',', '.')), occ: 0 } : { montant: '', valeur: null, occ: 0 };
     }
     function carteUrgence(u, k) {
-      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone;
+      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur;
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
-        icone = ic[0]; domaine = ic[1]; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
+        icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
         const m = montantEtOccurrences(p.impactAttendu); montant = m.montant; valeur = m.valeur; occ = m.occ;
         action = p.moteur === 'rappel' ? 'Marquer comme fait' : (p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`);
         id = `plan-${u.i}`; detail = corpsPlan(p);
       } else {
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
-        icone = ICONE_URGENCE_SIGNAL[s.domaine]; domaine = NexusRisques.domaineLabelSignal(s);
+        icone = ICONE_URGENCE_SIGNAL[s.domaine]; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
         intitule = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
       return {
-        carte: `<button type="button" class="urg-carte" id="${id}" aria-expanded="false" aria-controls="${det}">
+        carte: `<button type="button" class="urg-carte" id="${id}" data-secteur="${secteur}" aria-expanded="false" aria-controls="${det}">
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
           <span class="urg-intitule">${texteFrHtml(intitule)}</span>
