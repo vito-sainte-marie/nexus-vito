@@ -107,7 +107,7 @@ async function verifier(CK, ST) {
 
   // Sortie de l'attente et états.
   v('première lecture suivie par NexusSkeleton.charge (page, sans durée minimale, relance par rechargement)', /NexusSkeleton\.charge\(racine, \(\) => CHARGEMENT_COCKPIT, \{ page: true, min: 0, relancer: \(\) => location\.reload\(\) \}\)/.test(CK));
-  v('le flux d\'ouverture est une promesse unique CHARGEMENT_COCKPIT', /const CHARGEMENT_COCKPIT = nexusRequireAuth\(\)\.then\(async employee => \{/.test(CK));
+  v('le flux d\'ouverture est une promesse unique CHARGEMENT_COCKPIT', /const CHARGEMENT_COCKPIT = AUTH_COCKPIT\.then\(async employee => \{/.test(CK));
   v('état partiel : sources non lues ou lecture secondaire échouée', /if \(SOURCES_NON_LUES\.size \|\| CHARGEMENT_PARTIEL\) window\.NexusSkeleton\.setState\(racine, 'partial'\)/.test(CK) && /CHARGEMENT_PARTIEL = true;/.test(CK));
   v('lecture secondaire (services ouverts) : un échec n\'efface pas la page déjà rendue', /try \{\s*const errServices = await pServices;\s*if \(errServices\) throw errServices;\s*renderServicesOuverts\(employee\);\s*\} catch \(e\)/.test(CK));
   v('en-tête prêt dès qu\'il est écrit', /<\/a>`;\s*if \(window\.NexusSkeleton\) window\.NexusSkeleton\.setState\(header, 'ready'\);/.test(CK));
