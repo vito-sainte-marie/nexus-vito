@@ -147,9 +147,9 @@ function verifier(CK) {
     v('synthèse : « Vos priorités opérationnelles », première action recommandée = l\'urgence qualifiée, justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /Première action recommandée : <b>Décision CAISSE-CRIT<\/b>\./.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette priorité \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
     v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus) sur les trois cartes seulement, aucun compteur répété dans le titre', carteCompteur(s1, 'urgences') === 4 && carteCompteur(s1, 'agir') === 2 && carteCompteur(s1, 'organiser') === 2 && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 0 /* la phrase ne répète plus les chiffres (R3a) */);
     v('le nombre d\'urgences n\'est écrit qu\'à un endroit : la carte-compteur (ni la phrase, ni le titre du bloc des urgences)', carteCompteur(s1, 'urgences') === 4 && (s1.match(/>4</g) || []).length === 1 && (Q.api.renderGroupes(), titreUrgencesSansNombre(Q.w.el('urgencesSection').innerHTML)));
-    v('synthèse : date la plus ancienne et source', /Donnée la plus ancienne : 08\/12 \(caisse\)\./.test(s1));
+    v('synthèse : la donnée la plus ancienne, avec sa source, dans la ligne d\'actualité et nommée comme globale', /Données : caisse au 08\/12 \(la plus ancienne lue\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
-    Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Donnée la plus ancienne : 05\/12 \(stock\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
+    Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Données : stock au 05\/12 \(la plus ancienne lue\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'en_retard', retard_jours: 3 }); Q.api.renderBriefMini(); v('synthèse : import Decenium en retard', /Ventes au 10\/12, import en retard de 3 jours\./.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'a_jour', retard_jours: 0 }); Q.api.renderBriefMini(); v('synthèse : import à jour, rien n\'est dit', !/import en retard/.test(Q.w.el('briefMini').innerHTML));
     Q.api.setImport({ etat: 'en_retard', retard_jours: 1 }); Q.api.renderBriefMini(); v('synthèse : « 1 jour » au singulier', /import en retard de 1 jour\./.test(Q.w.el('briefMini').innerHTML));
@@ -300,7 +300,7 @@ const MUT = [
   ['le volet de détail est ouvert d\'office', rep('aria-label="Détail de l\'urgence" hidden>', 'aria-label="Détail de l\'urgence">')],
   ['plusieurs volets restent ouverts', rep("c.setAttribute('aria-expanded', 'false'); const d =", "c.setAttribute('data-x', 'false'); const d =")],
   ['la carte perd son domaine écrit', rep('<span class="urg-domaine">${domaine}</span>', '')],
-  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur)}</span>` : \'\'}', '')],
+  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>` : \'\'}', '')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
   ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}', '')],

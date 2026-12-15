@@ -1,0 +1,99 @@
+// Cockpit, lot R3b (action prioritaire en carte structurée, urgences selon leur contenu, composant unique des chiffres principaux) : refonte UX, V3 validée, décisions du gérant du 15/12.
+// Prouve : (1) le composant `montantHtml` (centimes conservés, sens explicite jamais déduit du signe, précision explicite, non nul sous le centime, M€ abrégé avec valeur exacte, absent distinct d'invalide) ;
+// (2) il n'est JAMAIS appliqué dans un conteneur data-texte-moteur (mutants) ; (3) une seule fonction et une seule classe, aucun k€/M€ dans Cockpit ; (4) cartes d'urgence sans hauteur fixe ni troncature ;
+// (5) carte d'action structurée, justification repliée « Pourquoi cette priorité ? » ; (6) la fraîcheur la plus ancienne est GLOBALE, dans la ligne d'actualité. Aucun navigateur : rien de visuel n'est vérifié ici.
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const CK = fs.readFileSync(path.join(__dirname, 'NEXUS-Cockpit-v2.html'), 'utf8');
+let n = 0;
+function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
+const NB = ' ', NN = ' ';
+
+// ---- 1. Le composant
+const deb = CK.indexOf('const montantHtml = (v, o) => {'), fin = CK.indexOf('// Texte de moteur composé d\'HTML');
+ok(deb > 0 && fin > deb, 'le composant montantHtml est défini une fois, dans le bloc de format français');
+const g = vm.createContext({});
+vm.runInContext(CK.slice(deb, fin) + '\nthis.montantHtml = montantHtml;', g);
+const M = (v, o) => g.montantHtml(v, o);
+const lisible = (h) => h.replace(/<span class="mnt-bulle"[\s\S]*$/, '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<');
+ok(lisible(M(120, { decimales: 2 })) === '120,00' + NB + '€', 'un montant entier garde ses centimes : 120,00 €');
+ok(lisible(M(0, { decimales: 2 })) === '0,00' + NB + '€' && /data-etat="valeur"/.test(M(0, { decimales: 2 })), 'zéro est une valeur : 0,00 € (distinct de « non disponible »)');
+ok(lisible(M(12.345, { decimales: 2 })) === '12,35' + NB + '€' && lisible(M('48,5', { decimales: 2 })) === '48,50' + NB + '€', 'décimales : 12,35 € et chaîne « 48,5 » lue sans changer de valeur');
+ok(lisible(M(1234567890.12, { decimales: 2 })) === '1' + NN + '234' + NN + '567' + NN + '890,12' + NB + '€' && !/k€|M€/.test(M(1234567890.12, { decimales: 2 })), 'grande amplitude : milliers en espace fine insécable, jamais abrégée sans demande');
+ok(lisible(M(-3.5, { decimales: 2 })) === '−3,50' + NB + '€' && /data-sens="neutre"/.test(M(-3.5, { decimales: 2 })) && /data-sens="neutre"/.test(M(3.5, { decimales: 2 })), 'négatif : vrai signe moins, texte NEUTRE (la couleur ne vient jamais du signe)');
+ok(/data-sens="defavorable"/.test(M(3.5, { decimales: 2, sens: 'defavorable' })) && /data-sens="favorable"/.test(M(-3.5, { decimales: 2, sens: 'favorable' })) && /data-sens="neutre"/.test(M(5, { decimales: 2, sens: 'rouge' })), 'la couleur vient du paramètre explicite `sens` (un positif peut être défavorable, un négatif favorable) ; une valeur inconnue reste neutre');
+ok(!/\.mnt[^{]*\{[^}]*color:var\(--(?:t-)?red\)[^}]*\}/.test(CK.replace(/\.mnt\[data-sens="defavorable"\] \.mnt-ent\{[^}]*\}/, '')) && !/mnt-neg\{[^}]*color/.test(CK), 'aucune règle de couleur ne dépend du signe (seul data-sens colore)');
+ok(lisible(M(1.234, { decimales: 3 })) === '1,234' + NB + '€' && lisible(M(1.5, { decimales: 3 })) === '1,500' + NB + '€', 'précision configurable : prix au litre à trois décimales');
+let leve = false; try { M(1, {}); } catch (e) { leve = true; } let leve2 = false; try { M(1); } catch (e) { leve2 = true; }
+ok(leve && leve2, 'aucune précision par défaut cachée : sans `decimales` le composant refuse');
+const pet = M(0.004, { decimales: 2, infraCentime: true });
+ok(lisible(pet) === '<' + NB + '0,01' + NB + '€' && /data-etat="infra-centime"/.test(pet) && /data-valeur-exacte="0,004 €"/.test(pet) && lisible(M(0.004, { decimales: 2 })) === '0,00' + NB + '€' && lisible(M(0, { decimales: 2, infraCentime: true })) === '0,00' + NB + '€', 'non nul sous le centime : « < 0,01 € » avec valeur exacte, seulement si le paramètre est activé ; zéro reste 0,00 €');
+const gros = M(1234567.89, { decimales: 2, abrege: true });
+ok(lisible(gros) === '≈' + NB + '1,23' + NB + 'M€' && /data-valeur-exacte="1 234 567,89 €"/.test(gros) && lisible(M(999999.99, { decimales: 2, abrege: true })) === '999' + NN + '999,99' + NB + '€', 'abrégé M€ à deux décimales (≈ 1,23 M€) avec valeur exacte, seulement à partir du million');
+ok(/tabindex="0"/.test(gros) && /<span class="mnt-bulle" role="status" hidden>/.test(gros) && /role="text" aria-label="environ 1,23 million d'euros"/.test(gros), 'valeur exacte accessible au clavier (focus), au toucher et au clic (bulle) et en lecture d\'écran');
+ok(/\.mnt\[data-valeur-exacte\]:focus-visible/.test(CK) && /const exact = e\.target\.closest && e\.target\.closest\('\.mnt\[data-valeur-exacte\]'\)/.test(CK), 'la bulle de valeur exacte s\'ouvre au clic et au toucher (gestionnaire du document) et le focus clavier est visible');
+const ab = M(null, { decimales: 2 }), inv = M('abc', { decimales: 2 }), inv2 = M(NaN, { decimales: 2 });
+ok(/data-etat="absent"/.test(ab) && /data-etat="invalide"/.test(inv) && /data-etat="invalide"/.test(inv2) && lisible(ab) === lisible(inv) && M(undefined, { decimales: 2 }).includes('absent') && M('', { decimales: 2 }).includes('absent'), 'absent et invalide : deux états distincts (data-etat), même rendu visuel « — »');
+// La valeur affichée est la valeur reçue, à l'arrondi du centime près.
+let graine = 7; const alea = () => { graine = (graine * 1103515245 + 12345) % 2147483648; return graine / 2147483648; };
+let nv = 0;
+for (let i = 0; i < 2000; i++) { const v = (alea() - 0.5) * Math.pow(10, Math.floor(alea() * 9)); const t = lisible(M(v, { decimales: 2 })).replace(/[  €]/g, '').replace('−', '-').replace(',', '.'); if (Math.abs(Number(t) - v) <= 0.005 + 1e-9) nv++; else throw new Error('valeur différente : ' + v + ' ' + t); }
+ok(nv === 2000, 'la valeur affichée est celle de la source, au centime près (2 000 valeurs)');
+
+// ---- 2. Jamais dans un conteneur data-texte-moteur
+const fonctionDe = (src, idx) => { const m = [...src.slice(0, idx).matchAll(/function (\w+)\(/g)]; return m.length ? m[m.length - 1][1] : null; };
+const appels = [...CK.matchAll(/montantHtml\(/g)].map((m) => m.index).filter((i) => !/const montantHtml/.test(CK.slice(i - 6, i + 12)));
+const fonctions = [...new Set(appels.map((i) => fonctionDe(CK, i)))].sort();
+ok(JSON.stringify(fonctions) === JSON.stringify(['blocActionPrioritaire', 'carteUrgence']), 'le composant n\'est appelé que par la carte d\'urgence et l\'action prioritaire : ' + fonctions.join(', '));
+ok(!/id="urgencesSection"[^>]*data-texte-moteur/.test(CK) && !/id="briefMini"[^>]*data-texte-moteur/.test(CK) && /id="urgencesSection"/.test(CK) && /id="briefMini"/.test(CK), 'les deux conteneurs qui reçoivent le composant ne sont pas des conteneurs data-texte-moteur');
+const marques = [...CK.matchAll(/id="(\w+)"[^>]*data-texte-moteur/g)].map((m) => m[1]);
+ok(marques.length >= 11 && !marques.includes('urgencesSection') && !marques.includes('briefMini'), 'les conteneurs de textes de moteurs (' + marques.length + ') ne contiennent aucune sortie du composant');
+const corpsPlanSrc = (() => { const i = CK.indexOf('function corpsPlan'); return CK.slice(i, CK.indexOf('\n    }\n', i)); })();
+ok(!/montantHtml/.test(corpsPlanSrc) && /impactAttendu/.test(corpsPlanSrc), 'le corps d\'un plan (texte du moteur, rendu dans les conteneurs marqués) reste en une seule taille');
+const MUT = [
+  ['le composant revient dans un conteneur marqué (urgences)', (c) => c.replace('id="urgencesSection" role="region"', 'id="urgencesSection" data-texte-moteur role="region"')],
+  ['le composant revient dans un conteneur marqué (synthèse)', (c) => c.replace('id="briefMini" aria-live="polite"', 'id="briefMini" data-texte-moteur aria-live="polite"')],
+  ['le composant est appliqué à un texte de moteur (corps de plan)', (c) => c.replace('<div class="plan-impact">📊 Impact attendu — <b>${p.impactAttendu}</b></div>', '<div class="plan-impact">📊 Impact attendu — <b>${montantHtml(1, { decimales: 2 })}</b></div>')],
+];
+function verifier(c) {
+  const ap = [...c.matchAll(/montantHtml\(/g)].map((m) => m.index).filter((i) => !/const montantHtml/.test(c.slice(i - 6, i + 12)));
+  const f = [...new Set(ap.map((i) => fonctionDe(c, i)))].sort();
+  return JSON.stringify(f) === JSON.stringify(['blocActionPrioritaire', 'carteUrgence']) && !/id="urgencesSection"[^>]*data-texte-moteur/.test(c) && !/id="briefMini"[^>]*data-texte-moteur/.test(c);
+}
+ok(verifier(CK), 'référence : la garde est verte sur la page réelle');
+for (const [nom, f] of MUT) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!verifier(c2), 'mutant détecté : ' + nom); }
+
+// ---- 3. Une seule fonction, une seule classe, aucun k€ / M€ dans Cockpit
+ok((CK.match(/const montantHtml = /g) || []).length === 1 && [...CK.matchAll(/class="mnt[ "]/g), ...CK.matchAll(/'<span class="mnt/g)].every((m) => m.index > deb && m.index < fin) && (CK.match(/\n  \.mnt\{/g) || []).length === 1, 'une seule fonction de rendu, une seule règle `.mnt` : aucune copie du composant');
+ok(!/abrege\s*:\s*true/.test(CK.replace(/\/\/[^\n]*/g, '')) && !/k€|\bM€\b(?!['"]\))/.test(CK.replace(/\/\/[^\n]*/g, '').replace(/<span class="mnt-dev">[^<]*M[^<]*<\/span>/g, '').replace(/'\\u00a0M\\u20ac'/g, '')) , 'aucun appel du composant en mode abrégé et aucun « k€ » écrit en dur : jamais de k€ ni de M€ dans Cockpit');
+const MUT3 = [['un appel abrégé apparaît', (c) => c.replace('montantHtml(valeur, { decimales: 2 })', 'montantHtml(valeur, { decimales: 2, abrege: true })')], ['une seconde fonction de montant', (c) => c.replace('const texteFrHtml =', 'const montantHtml2 = (v) => \'<span class="mnt">\' + v + \'</span>\'; const montantHtml = (v) => 1;\n    const texteFrHtml =')]];
+for (const [nom, f] of MUT3) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(/abrege\s*:\s*true/.test(c2) || (c2.match(/const montantHtml = /g) || []).length !== 1, 'mutant détecté : ' + nom); }
+// Texte de moteur : une taille, format R2 (centimes conservés).
+ok(/const texteFrHtml = \(h\) => String\(h\)\.replace\(\/\(<\[\^>\]\*>\)\|\(\[\^<\]\+\)\/g/.test(CK), 'les textes de moteurs rendus hors conteneur marqué passent par texteFr texte par texte, jamais sur le balisage');
+
+// ---- 4. Cartes d'urgence : hauteur selon le contenu, aucune troncature
+const cssUrg = (CK.match(/\.urg-carte\{[^}]*\}/) || [''])[0];
+ok(/align-self:start/.test(cssUrg) && /height:auto/.test(cssUrg) && !/overflow:hidden/.test(cssUrg) && !/\bheight:\d+px|min-height:\d+px/.test(cssUrg), 'carte d\'urgence : hauteur automatique, alignée en haut, aucun espace mort ni hauteur fixe');
+const blocUrg = CK.slice(CK.indexOf('.urg-tete{'), CK.indexOf('.urg-detail{'));
+ok(!/line-clamp|text-overflow|white-space:nowrap/.test(blocUrg), 'aucune troncature dans une carte d\'urgence (ni ellipse, ni lignes limitées, ni ligne forcée)');
+ok(/\.urg-intitule\{display:block; overflow-wrap:anywhere;/.test(CK) && /\.urg-action\{padding-right:18px; display:block; overflow-wrap:anywhere;/.test(CK), 'l\'intitulé et l\'intervention passent à la ligne');
+ok(/<span class="urg-intitule">\$\{texteFrHtml\(intitule\)\}<\/span>/.test(CK) && /\$\{u\.p \? `<div class="urg-detail-titre">/.test(CK), 'l\'intitulé complet est écrit sur la carte et dans le détail');
+const MUT4 = [['ellipse revenue sur l\'intitulé', (c) => c.replace('.urg-intitule{display:block; overflow-wrap:anywhere;', '.urg-intitule{display:-webkit-box; -webkit-line-clamp:1; overflow:hidden;')], ['carte à hauteur imposée', (c) => c.replace('align-self:start; gap:4px; width:100%; height:auto;', 'align-self:stretch; gap:4px; width:100%; height:100%;')]];
+for (const [nom, f] of MUT4) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); const css2 = (c2.match(/\.urg-carte\{[^}]*\}/) || [''])[0]; const b2 = c2.slice(c2.indexOf('.urg-tete{'), c2.indexOf('.urg-detail{')); ok(!( /align-self:start/.test(css2) && /height:auto/.test(css2) && !/line-clamp/.test(b2)), 'mutant détecté : ' + nom); }
+
+// ---- 5. Action prioritaire en carte structurée
+const brief = (() => { const i = CK.indexOf('function renderBriefMini'); return CK.slice(i, CK.indexOf('async function lireImportCadence')); })();
+ok(/<article class="action-carte" aria-label="Action prioritaire">\s*<div class="synthese-premiere">[\s\S]*?blocActionPrioritaire\(premiereAction\(r\)\)[\s\S]*?<\/article>/.test(brief), 'la première action est une carte : phrase d\'action, contexte, indicateur, échéance, « Voir le détail », justification repliée');
+const bloc = (() => { const i = CK.indexOf('function blocActionPrioritaire'); return CK.slice(i, CK.indexOf('function voirDetail')); })();
+ok(/action-prio-ctx/.test(bloc) && /action-prio-ind/.test(bloc) && /montantHtml\(valeur, \{ decimales: 2 \}\)/.test(bloc) && /action-prio-ech/.test(bloc) && />Voir le détail</.test(bloc) && /montantEtOccurrences\(p\.impactAttendu\)\.valeur/.test(bloc), 'contexte, indicateur (composant, valeur de la source), échéance et « Voir le détail » ; aucun calcul');
+ok(!/\.sort\(|\.filter\(|\.reduce\(|Math\./.test(bloc), 'l\'action prioritaire ne trie, ne compte et n\'arrondit rien : elle lit la carte déjà choisie');
+ok(/<summary>Pourquoi cette priorité \?<\/summary>/.test(brief) && !/Pourquoi cette action en premier/.test(CK) && !/<details class="synthese-pourquoi" open/.test(CK), '« Pourquoi cette priorité ? » replié par défaut');
+ok(/ref: \{ plan: u\.p, id: 'plan-' \+ u\.i \}/.test(CK) && /function voirDetail\(id\)/.test(CK) && /ouvrirUrgence\(el\)/.test(corps2('function voirDetail')), '« Voir le détail » mène à la carte de l\'action et l\'ouvre');
+function corps2(d) { const i = CK.indexOf(d); return CK.slice(i, CK.indexOf('\n    }\n', i)); }
+// ---- 6. Fraîcheur globale
+ok(/Données : \$\{NOM_SOURCE_DATE\[connues\[0\]\]\} au \$\{fmtJourMois\(dates\[connues\[0\]\]\)\} \(la plus ancienne lue\)\./.test(CK) && !/Donnée la plus ancienne/.test(CK), 'la mention est explicitement globale : « Données : stock au 13/12 (la plus ancienne lue) »');
+const iMeta = brief.indexOf('class="synthese-meta"'), iCarte = brief.indexOf('<article class="action-carte"');
+ok(iMeta > 0 && iCarte > iMeta && !/synthese-meta/.test(brief.slice(iCarte)) && !/dates\[|datesSources/.test(bloc), 'elle est dans la ligne d\'actualité, avant la carte d\'action, et plus dans le contexte de l\'action');
+const MUT6 = [['la mention redescend sous l\'action', (c) => c.replace("        ${meta.length ? `<div class=\"synthese-meta\" title=\"${meta.join(' ')}\">${meta.join(' ')}</div>` : ''}\n        <div class=\"synthese-entete\">", '        <div class="synthese-entete">').replace('</article>\n', '</article>\n        ${meta.length ? `<div class="synthese-meta">${meta.join(\' \')}</div>` : \'\'}\n')]];
+for (const [nom, f] of MUT6) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); const b2 = c2.slice(c2.indexOf('function renderBriefMini'), c2.indexOf('async function lireImportCadence')); ok(!(b2.indexOf('class="synthese-meta"') < b2.indexOf('<article class="action-carte"')), 'mutant détecté : ' + nom); }
+console.log('\n' + n + ' vérification(s).');
