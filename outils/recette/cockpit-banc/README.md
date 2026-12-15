@@ -86,16 +86,37 @@ bash outils/build-isole.sh /tmp/bldBanc true && cd /tmp/bldBanc && node test_coc
 Parties 1 à 4 (jeux, sources sans adresse ni clé, réécriture, absence de l'artefact public) : toujours jouées. Partie 5 (chargement de la vraie page avec chaque jeu, rôles) : jouée **si Playwright et un arbre construit** sont disponibles, sinon annoncée « SAUTÉ » (jamais comptée verte).
 Ce banc ne mesure ni le rendu, ni le décalage de mise en page, ni les temps : il fournit la page que Guardian mesure dans son navigateur (320, 375, 390, 430 px, tablette, 1440 × 900, 1920 px, Jour et Nuit).
 
-## Écarts de montant des signaux (lecture du motif ou `impact_mesure_eur`)
+## Montants des cartes : concordance et écarts
 
 ```bash
-node outils/recette/cockpit-banc/ecarts-montant-signaux.js
+node outils/recette/cockpit-banc/ecarts-montant-signaux.js [chemin de la page]
 ```
 
-Liste, sur des signaux fictifs, ceux où le montant lu dans le motif (ce que la carte affiche) diffère de `impact_mesure_eur`, avec la cause : arrondi à l'euro du motif, motif périmé (montant changé depuis la dernière transition), motif sans montant. Question de moteur, tranchée à part ; aucune lecture de base.
+Depuis la décision du gérant du 15/12 (GO 7746809779), la carte d'urgence lit le champ structuré `impact_mesure_eur` (signal) ou `impact_eur` (plan), jamais une phrase du moteur. Le script rejoue la fonction réelle de la page sur des signaux fictifs et liste les écarts entre le montant affiché et le champ : il doit en rendre **0**. Un champ absent (ou nul) n'affiche aucun chiffre. La partie 7 du test automatique prouve la même égalité dans le DOM, carte par carte, aux jeux `cinq`, `quinze` et `montants` (centimes non nuls, un signal sans champ), et vérifie que deux mutants de la page (arrondi à l'euro, absent rendu « 0,00 € ») sont détectés.
 
 ## Recette responsive (préparation)
 
 Largeurs : 320, 375, 390, 430, 768, 1024, 1280, 1440 px, Jour et Nuit (`localStorage.nexus_theme`), jeux `zero`, `un`, `cinq`, `quinze`, `montants`, `libelles`. La vue bureau se pose avec `localStorage.nexus_vue_bureau = "on"` (dès 1280 px). Navigation fixe : à vérifier en défilement réel (`scrollTo` puis position de `#nexus-barre-mobile`), jamais sur une capture pleine page.
 
 La partie 6 du test automatique lit la géométrie (`getBoundingClientRect`) des cartes d'urgence du jeu `montants` aux huit largeurs : aucune intersection entre cartes, « Voir le détail » entièrement visible et non recouvert, aucun débordement horizontal. C'est de la géométrie lue, pas un jugement d'apparence. Elle est annoncée « SAUTÉ » tant que la page ne porte pas les cartes V3.
+
+## Liste rejouable de la recette finale
+
+Chaque case se rejoue avec l'adresse `…/NEXUS-Cockpit-v2.html?jeu=<nom>&role=manager&marque=0`.
+
+| Axe | Cas |
+|---|---|
+| Thème | Jour et Nuit (`localStorage.nexus_theme`) |
+| Mobiles | 320, 375, 390 et 430 px |
+| Tablettes et bureau | 768, 1024 px (vue mobile), 1280 et 1440 px (vue bureau : `localStorage.nexus_vue_bureau = "on"`) |
+| Jeux | `zero` (0), `un` (1), `cinq` (5), `quinze` (15), `montants`, `libelles` |
+| Compteurs | les trois cartes-compteurs (Urgences, Interventions, À organiser) : le lien mène à la bonne section |
+| Détails | « Voir le détail » d'une carte d'urgence et de l'action prioritaire : ouvre la bonne carte |
+| Navigation fixe | en défilement réel (`scrollTo`, puis position de `#nexus-barre-mobile`), jamais sur une capture pleine page |
+| Informations métier | rien ne disparaît : décision, justification, impact, preuve, gestes et informations techniques restent lisibles |
+| Compteurs et moteurs | chaque compteur est égal au nombre produit par le moteur canonique (partie 5 du test) |
+| Montants | égaux au champ source au centime près (partie 7), aucun chiffre sans champ |
+| En-tête | « Précédent » ne recouvre ni le surtitre, ni le titre, ni Menu, jusqu'à 1024 px (partie 6) |
+| Cartes | une position de « Voir le détail », contexte pleine largeur, pastille au-dessus du titre, contour uniforme (convention `.carte-op`) |
+
+Le format réel du quart dans `audits_caisse.quart` est `'1'` ou `'2'` (menu « Quart 1 / Quart 2 » de Verify) : le jeu l'emploie tel quel.

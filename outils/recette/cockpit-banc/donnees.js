@@ -24,9 +24,9 @@
   function caisse(n, o, t0) {
     o = o || {};
     return Array.from({ length: n }, (_, i) => ({
-      site: SITE, audit_id: 'audit-banc-' + (i + 1), date: ymd(t0 - (i + 1) * JOUR), quart: ['quart1', 'quart2'][i % 2], // format réel : convention 2 quarts par jour (quart1, quart2), cf. nexus-conseiller-donnees.js
+      site: SITE, audit_id: 'audit-banc-' + (i + 1), date: ymd(t0 - (i + 1) * JOUR), quart: ['1', '2'][i % 2], // format réel de audits_caisse.quart : '1' ou '2' (menu « Quart 1 / Quart 2 » de Verify)
       statut: i < (o.critiques != null ? o.critiques : n) ? 'critique' : 'anomalie', ecart_total: o.montants ? [1234567.891, 0.5, 98765.4321, 12.05][i % 4] : [48.5, 12.2, 130.75, 9.9][i % 4],
-      montant_dominant: o.montants ? [null, 120, 48.5, 1234.5, null][i % 5] : null, cote_dominant: ['piste', 'boutique'][i % 2], employee_nom: i % 3 === 0 ? 'Employé Test ' + String.fromCharCode(65 + (i % 26)) : null,
+      montant_dominant: o.montants ? [null, 120, 48.5, 1234.5, null][i % 5] : null, cote_dominant: ['piste', 'boutique'][i % 2], employee_id: i % 3 === 0 ? 'employe-banc-' + (i + 1) : null, employee_nom: i % 3 === 0 ? 'Employé Test ' + String.fromCharCode(65 + (i % 26)) : null,
     }));
   }
   function rappels(n, o, t0) {
@@ -37,12 +37,14 @@
       date_echeance: ymd(t0 + (i % 5 - 2) * JOUR),
     }));
   }
+  // Champ structuré `impact_mesure_eur` : centimes non nuls, un grand montant, et UN signal sans champ (null : aucun chiffre affiché). Les phrases (motif) portent d'AUTRES nombres : la page ne doit jamais les lire.
+  const IMPACTS_SIGNAUX = [48.5, null, 1234.56, 35.07, 120.07];
   function signaux(n, o, t0) {
     o = o || {};
     const domaines = ['fdj', 'marge', 'carburant', 'stock', 'caisse'];
     return Array.from({ length: n }, (_, i) => ({
       id: 'signal-banc-' + (i + 1), site_id: SITE, statut: 'surveille', statut_risque: 'actif', niveau: i % 2 ? 'risque_avere' : 'anomalie', niveau_confiance: 'A',
-      domaine: domaines[i % domaines.length], cle_signal: 'cle-banc-' + (i + 1), type_signal: 'ecart_caisse', preuve: {}, historique_transitions: o.montants ? [{ motif: 'Impact mesuré (' + [48, 120, 1235, 35, 62][i % 5] + ' €) sur ' + (3 + i) + ' occurrences — la répétition démontre le risque.' }] : [],
+      domaine: domaines[i % domaines.length], cle_signal: 'cle-banc-' + (i + 1), impact_mesure_eur: IMPACTS_SIGNAUX[i % IMPACTS_SIGNAUX.length], recurrence_count: [3, 1, 7, 2, 5][i % 5], type_signal: 'ecart_caisse', preuve: {}, historique_transitions: o.montants ? [{ motif: 'Impact mesuré (' + [48, 120, 1235, 35, 62][i % 5] + ' €) sur ' + (3 + i) + ' occurrences — la répétition démontre le risque.' }] : [],
       derniere_detection_le: iso(o.anciens ? t0 - 40 * JOUR : t0 - 3600000), premiere_detection_le: iso(t0 - 45 * JOUR), action_declaree_le: null, resolu_le: null,
     }));
   }

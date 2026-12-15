@@ -166,6 +166,33 @@ const S = require(path.join(BANC, 'serveur.js'));
           await ctx.close();
         }
       } }
+    // ---- 7. Concordance des montants (GO du gérant 7746809779, « un seul calcul, une seule voix ») : pour CHAQUE carte d'urgence affichée, le montant du DOM est égal au champ source au centime près
+    // (signal : impact_mesure_eur ; plan : impact_eur) ; un champ absent n'affiche AUCUN chiffre (jamais « 0,00 € »). Applicable si la page porte `data-source-id` ; sinon « SAUTÉ ».
+    const lireConcordance = async (adresse, jeu) => {
+      const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript(() => { try { localStorage.setItem('nexus_vue_bureau', 'on'); } catch (e) { /* sans stockage */ } });
+      const p = await ctx.newPage(); await p.goto(adresse + '?jeu=' + jeu + '&role=manager&marque=0', { waitUntil: 'load' });
+      await p.waitForFunction(() => document.querySelectorAll('.urg-carte').length >= 1, null, { timeout: 25000 }).catch(() => {}); await p.waitForTimeout(700);
+      const r = await p.evaluate(() => { const lire = (t) => Number(String(t).replace(/[^0-9,.-]/g, '').replace(',', '.')); const sortie = { n: 0, ecarts: [], sansChamp: 0, avecChamp: 0 };
+        for (const c of document.querySelectorAll('.urg-carte')) { const id = c.getAttribute('data-source-id'); const sig = RISQUES_QUALIFIES_SITE.find((x) => x.id === id), pl = PLANS_ACTION.find((x) => x.candidate_id === id);
+          const champ = sig ? sig.impact_mesure_eur : pl ? pl.impact_eur : undefined; const m = c.querySelector('.urg-montant .mnt'); const attendu = (champ === null || champ === undefined || champ === '' || Number(champ) === 0) ? null : Number(champ);
+          sortie.n++; if (attendu === null) { sortie.sansChamp++; if (c.querySelector('.urg-montant')) sortie.ecarts.push(id + ' : un chiffre est affiché sans champ source'); } else { sortie.avecChamp++; const aff = m ? lire(m.getAttribute('aria-label') || m.textContent) : null; if (aff === null || Math.abs(aff - attendu) >= 0.005) sortie.ecarts.push(id + ' : affiché ' + aff + ' pour le champ ' + attendu); } }
+        return sortie; });
+      await ctx.close(); return r;
+    };
+    { const sonde7 = await ouvrir('?jeu=montants&role=manager&marque=0'); const v7 = await sonde7.p.evaluate(() => document.documentElement.outerHTML.indexOf('data-source-id') >= 0); await sonde7.ctx.close();
+      if (!v7) console.log('  SAUTÉ  partie 7 (concordance des montants) : la page ne porte pas data-source-id. Elle n’est PAS comptée verte.');
+      else {
+        for (const jeu of ['cinq', 'quinze', 'montants']) { const r7 = await lireConcordance(base, jeu); ok(r7.n >= 1 && r7.ecarts.length === 0, 'concordance (jeu ' + jeu + ') : ' + r7.n + ' cartes, ' + r7.avecChamp + ' avec champ, ' + r7.sansChamp + ' sans champ (aucun chiffre), aucun écart' + (r7.ecarts.length ? ' — ' + r7.ecarts.slice(0, 3).join(' ; ') : '')); }
+        const rm = await lireConcordance(base, 'montants'); ok(rm.sansChamp >= 1 && rm.avecChamp >= 1, 'le jeu montants porte des cartes avec champ (dont des centimes non nuls) et au moins une carte SANS champ');
+        // mutants de la page : arrondi à l'euro ; valeur absente rendue « 0,00 € ». Chacun doit être DÉTECTÉ par la même lecture.
+        const mutants7 = [['arrondi à l\'euro', (h) => h.replace("valeur = montantStructure(s.impact_mesure_eur);", "valeur = montantStructure(s.impact_mesure_eur); if (valeur !== null) valeur = Math.round(valeur);")], ['valeur absente rendue 0,00 €', (h) => h.replace("valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure';", "valeur = montantStructure(s.impact_mesure_eur) || 0; montant = 'structure';")]];
+        for (const [nom, f] of mutants7) {
+          const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'banc-mut-')); fs.cpSync(__dirname, tmp, { recursive: true });
+          const pf = path.join(tmp, 'NEXUS-Cockpit-v2.html'), h0 = fs.readFileSync(pf, 'utf8'), h1 = f(h0); ok(h1 !== h0, 'mutant de la page appliqué : ' + nom); fs.writeFileSync(pf, h1);
+          const srvM = await S.demarrer({ dir: tmp, horsLigne: true });
+          try { const rM = await lireConcordance('http://127.0.0.1:' + srvM.port + '/NEXUS-Cockpit-v2.html', 'montants'); ok(rM.ecarts.length > 0, 'mutant détecté par la concordance : ' + nom + ' (' + rM.ecarts.length + ' écart(s))'); } finally { await srvM.fermer(); fs.rmSync(tmp, { recursive: true, force: true }); }
+        }
+      } }
     ok(srv5.journal.every((l) => /^GET /.test(l)), 'le serveur n’a reçu que des requêtes GET');
     } finally { await nav.close(); await srv5.fermer(); }
   }
