@@ -10,13 +10,15 @@ function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode =
 const T = require('./nexus-theme.js');
 const JOURS = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT);
 const FIXTURE = JSON.parse(lire('test_cockpit_1a_charte_20261214.avant.json'));
+// Lot R1 : valeurs de Nuit de 12 jetons changées exprès (refonte UX). Les règles de la page restent comparées à l'empreinte d'avant 1a en résolvant ces jetons avec leur ancienne valeur ; leurs nouvelles valeurs sont prouvées par test_cockpit_r1_jetons_20261215.js.
+const AVANT_R1 = (() => { const o = JSON.parse(lire('test_cockpit_r1_jetons_20261215.avant.json')); delete o._; return o; })();
 
 const LIT = /(?<![&\w])#[0-9A-Fa-f]{3,8}\b|rgba?\(\s*\d|\b(?:white|black|red|blue|green|gold|orange|yellow|gray|grey)\s*[;}'"]/;
 const sansMeta = (s) => s.replace(/<meta name="theme-color"[^>]*>/g, '');
-const sansRoot = (s) => s.replace(/:root\s*\{[^}]*\}/g, '');
+const sansRoot = (s) => s.replace(/:root(?:\[data-theme="jour"\])?\s*\{[^}]*\}/g, '');
 const sansRepli = (s) => s.replace(/var\(\s*--[a-z0-9-]+\s*,\s*[^)]*\)/gi, 'var(--x)');
 const sansCommentaires = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-const racine = (s) => { const o = {}; for (const m of s.matchAll(/:root\s*\{([^}]*)\}/g)) for (const d of m[1].split(';')) { const i = d.indexOf(':'); if (i > 0 && d.trim().startsWith('--')) o[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } return o; };
+const racine = (s, jour) => { const o = {}; for (const m of s.matchAll(jour ? /:root\[data-theme="jour"\]\s*\{([^}]*)\}/g : /:root\s*\{([^}]*)\}/g)) for (const d of m[1].split(';')) { const i = d.indexOf(':'); if (i > 0 && d.trim().startsWith('--')) o[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } return o; };
 const estCouleur = (v) => /#[0-9a-f]{3,8}\b|rgba?\(|^\d+,\s*\d+,\s*\d+$/i.test(v);
 
 // Valeurs Nuit affichées : chaque var() est remplacée par sa valeur de :root, rgba(var(--x-rgb),a) devient rgba(r,g,b,a).
@@ -32,7 +34,7 @@ function regles(src, R) {
 function gabaritStock(src) { return (src.match(/s\.textContent=`([\s\S]*?)`;/) || [, ''])[1]; }
 
 function verifier(CK, ST, TH) {
-  const R = racine(CK); const J = Object.assign({}, TH.JOUR, TH.JOUR_COMPLEMENT); const res = [];
+  const R = racine(CK); const J = Object.assign({}, TH.JOUR, TH.JOUR_COMPLEMENT, racine(CK, true)); const res = [];
   const i = CK.search(/<script src="nexus-theme\.js(\?v=[0-9A-Za-z_-]+)?"><\/script>/), e = CK.search(/<link rel="stylesheet" href="nexus-entete\.css/);
   res.push(['nexus-theme.js chargé dans le <head>, avant les styles', i > 0 && i < CK.indexOf('<style') && i > e]);
   const reste = sansRepli(sansMeta(sansRoot(sansCommentaires(CK)))).split('\n').filter((l) => LIT.test(l));
@@ -41,7 +43,7 @@ function verifier(CK, ST, TH) {
   res.push(['aucune couleur en dur dans les rendus JS (nexus-cockpit-stock-v3.js)', reste2.length === 0]);
   res.push(['jeton utilisé défini dans :root (valeur Nuit) ou par l\'en-tête', [...(CK + gabaritStock(ST)).matchAll(/var\(\s*(--[a-z0-9-]+)\s*\)/gi)].every((m) => m[1] in R || /^--(m|t-service|h)-/.test(m[1]))]);
   res.push(['chaque jeton couleur de :root a sa valeur Jour', Object.keys(R).filter((k) => estCouleur(R[k])).every((k) => k in J)]);
-  res.push(['les jetons Nuit de base sont ceux du thème (Sombre)', Object.keys(TH.SOMBRE || {}).filter((k) => k in R).every((k) => R[k].toLowerCase() === TH.SOMBRE[k].toLowerCase())]);
+  res.push(['les jetons Nuit de base sont ceux du thème (Sombre)', Object.keys(TH.SOMBRE || {}).filter((k) => k in R && !(k in AVANT_R1)).every((k) => R[k].toLowerCase() === TH.SOMBRE[k].toLowerCase())]);
   return res;
 }
 
@@ -55,7 +57,7 @@ ok(/:root\[data-theme="jour"\]/.test(T.cssJour ? T.cssJour() : '') && /--on-gold
 ok(/<meta name="theme-color" content="#0B0F14">/.test(CK), 'meta theme-color conservée (le thème la met à jour)');
 
 // Valeurs Nuit inchangées : chaque règle de la page et du rendu Stock, jetons remplacés, égale celle d'avant 1a (empreinte figée).
-const R = racine(CK);
+const R = Object.assign(racine(CK), AVANT_R1);
 const A = regles(CK, R), AS = regles(gabaritStock(ST), R);
 const contient = (liste, ref) => { const reste = liste.slice(); return ref.every((x) => { const i = reste.indexOf(x); if (i < 0) return false; reste.splice(i, 1); return true; }); };
 // Lot 1b ajoute des règles ; aucune règle d'avant 1a ne change de valeur Nuit (chacune est retrouvée à l'identique).
@@ -86,5 +88,5 @@ const MUT = [
 MUT.forEach(([nom, f]) => { const c2 = f(CK); if (c2 === CK) throw new Error('mutant sans effet : ' + nom); ok(verifier(c2, ST, T).some(([, v]) => !v), 'mutant « ' + nom + ' » : détecté'); });
 const st2 = ST.replace('rgba(var(--cyan-rgb),.06)', 'rgba(79,195,217,.06)'); if (st2 === ST) throw new Error('mutant Stock sans effet');
 ok(verifier(CK, st2, T).some(([, v]) => !v), 'mutant « couleur en dur dans le rendu Stock » : détecté');
-const c3 = CK.replace('--green:#34D399;', '--green:#34D398;'); ok(!contient(regles(c3, racine(c3)), FIXTURE.page), 'mutant « valeur Nuit modifiée » : détecté par l\'empreinte');
+const c3 = CK.replace('--red:#F0575A;', '--red:#F0575B;'); ok(!contient(regles(c3, racine(c3)), FIXTURE.page), 'mutant « valeur Nuit modifiée » : détecté par l\'empreinte');
 console.log('\n' + n + ' épreuves');

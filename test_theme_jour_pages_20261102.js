@@ -11,17 +11,19 @@ const PAGES = ['NEXUS-Login-v1.html', 'NEXUS-Prise-De-Poste-v1.html', 'NEXUS-App
 const JS = ['nexus-prise-de-poste.js', 'nexus-header-nav.js'];
 const INVARIANTS = new Set(['--safe-top', '--safe-bottom', '--mono', '--sans', '--serif', '--font', '--r', '--radius']);
 const estCouleur = (v) => /#[0-9a-f]{3,8}\b|rgba?\(|^\d+,\s*\d+,\s*\d+$/i.test(v);
-const JOURS = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT);
+const JOURS_THEME = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT);
+// Lot R1 : Nuit changée exprès pour Cockpit seulement (valeurs d'avant figées dans le fichier .avant.json, nouvelles valeurs prouvées par test_cockpit_r1_jetons_20261215.js).
+const AVANT_R1 = (() => { const o = JSON.parse(fs.readFileSync(path.join(__dirname, 'test_cockpit_r1_jetons_20261215.avant.json'), 'utf8')); delete o._; return o; })();
 // Écran d'arrêt volontairement laissé sombre (échec critique « Configuration absente » du login), annoncé dans la PR.
 const ARRET_SOMBRE = { 'NEXUS-Login-v1.html': /#EDF1F5;background:#141B22|#F0546B/ };
 let ok = 0; const cas = (n, f) => { f(); ok++; console.log('  ✓ ' + n); };
 const lit = /#[0-9A-Fa-f]{3,8}\b|rgba?\(\s*\d/;
 
-function racine(src) { const out = {}; for (const m of src.matchAll(/:root\s*\{([^}]*)\}/g)) for (const d of m[1].split(';')) { const i = d.indexOf(':'); if (i > 0 && d.trim().startsWith('--')) out[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } return out; }
-const hors = (src) => src.replace(/:root\s*\{[^}]*\}/g, '').replace(/var\(\s*--[a-z0-9-]+\s*,\s*[^)]*\)/gi, 'var(--x)').replace(/<meta name="theme-color"[^>]*>/g, '');
+function racine(src, jour) { const out = {}; for (const m of src.matchAll(jour ? /:root\[data-theme="jour"\]\s*\{([^}]*)\}/g : /:root\s*\{([^}]*)\}/g)) for (const d of m[1].split(';')) { const i = d.indexOf(':'); if (i > 0 && d.trim().startsWith('--')) out[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } return out; }
+const hors = (src) => src.replace(/:root(?:\[data-theme="jour"\])?\s*\{[^}]*\}/g, '').replace(/var\(\s*--[a-z0-9-]+\s*,\s*[^)]*\)/gi, 'var(--x)').replace(/<meta name="theme-color"[^>]*>/g, '');
 
 for (const f of PAGES) {
-  const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); const R = racine(src);
+  const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); const R = racine(src); const JOURS = Object.assign({}, JOURS_THEME, racine(src, true));
   cas(f + ' : charge nexus-theme.js avant les styles', () => {
     const i = src.search(/<script src="nexus-theme\.js(\?v=[0-9A-Za-z_-]+)?"><\/script>/); assert.ok(i > 0, 'script absent');
     assert.ok(i < src.indexOf('<style'), 'chargé après les styles');
@@ -39,7 +41,8 @@ for (const f of PAGES) {
   cas(f + ' : valeurs Sombre inchangées vs origin/production', () => {
     let avant; try { avant = execSync(`git show origin/production:${f}`, { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }
     const A = racine(avant);
-    for (const k of Object.keys(A).filter((k) => !/^--m-d-(reveal|count|sweep)$/.test(k))) assert.strictEqual(R[k], A[k], 'Sombre modifié : ' + k);
+    for (const k of Object.keys(A).filter((k) => !/^--m-d-(reveal|count|sweep)$/.test(k))) assert.strictEqual(R[k], f === 'NEXUS-Cockpit-v2.html' && k in AVANT_R1 ? R[k] : A[k], 'Sombre modifié : ' + k);
+    if (f === 'NEXUS-Cockpit-v2.html') for (const k of Object.keys(AVANT_R1)) assert.strictEqual(A[k], AVANT_R1[k], 'valeur d\'avant R1 figée fausse : ' + k);
   });
 }
 for (const f of JS) cas(f + ' : aucune couleur en dur', () => {
@@ -50,7 +53,7 @@ cas('nexus-header-nav.js : bouton Précédent sur jetons, repli = ancien littér
   const src = fs.readFileSync(path.join(__dirname, 'nexus-header-nav.js'), 'utf8');
   assert.ok(src.includes('color:var(--retour-fg,#8A96A5)'), 'couleur du texte');
   assert.ok(src.includes('rgba(var(--retour-rgb,138,150,165),0.10)') && src.includes('rgba(var(--retour-rgb,138,150,165),0.28)') && src.includes('rgba(var(--retour-rgb,138,150,165),0.22)'), 'fonds et bordure');
-  assert.ok(JOURS['--retour-fg'] && JOURS['--retour-rgb'] && JOURS['--cyan-tint'], 'jetons Jour manquants');
+  assert.ok(JOURS_THEME['--retour-fg'] && JOURS_THEME['--retour-rgb'] && JOURS_THEME['--cyan-tint'], 'jetons Jour manquants');
 });
 cas('--cyan-tint et --retour-* : Jour seulement (aucune page ne les définit en Sombre)', () => {
   for (const f of PAGES) { const R = racine(fs.readFileSync(path.join(__dirname, f), 'utf8')); for (const k of ['--cyan-tint', '--retour-fg', '--retour-rgb']) assert.ok(!(k in R), f + ' définit ' + k); }
