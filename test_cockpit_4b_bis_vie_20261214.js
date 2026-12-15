@@ -24,7 +24,7 @@ function epreuves(dir) {
   ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{texteFrHtml\(intitule\)\}<\/div>` : ''\}\$\{texteFrHtml\(detail\)\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
   ok(/<span class="urg-chiffres">/.test(CK) && /\.urg-montant\{[^}]*font-size:22px/.test(CK), 'montant à 22 px au moins, avec les occurrences');
   // hauteurs de carte (la réserve doit suivre : voir test 1c)
-  ok(/grid-auto-rows:auto; align-items:stretch; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && /px\(1, 150\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte naturelles (lignes automatiques) ; réserve estimée à 150 px (1 colonne) et 136 px (3 et 4 colonnes)');
+  ok(/grid-auto-rows:auto; align-items:stretch; gap:8px/.test(CK) && !/grid-auto-rows:\d+px/.test(CK) && !/px\(1, 150\)|px\(3, 136\)|, 136\)/.test(CK) && /px\(1\)/.test(CK) && /px\(3\)/.test(CK) && /px\(Math\.min\(n, 4\)\)/.test(CK) && /ch = h && Number\(h\.h\)/.test(CK), 'hauteurs de carte naturelles (lignes automatiques) ; réserve tirée de la hauteur de carte MESURÉE au dernier chargement (R4), plus aucune estimation à 150 ou 136 px');
   // 3. tuiles : pictogramme 48 px, aide, fond teinté ouvert
   ['agir', 'organiser', 'developper', 'suivre'].forEach((g) => {
     ok(new RegExp('id="tuile-' + g + '"[^>]*><span class="groupe-picto" data-picto="' + g + '"').test(CK) && new RegExp('id="aide-' + g + '"').test(CK), 'tuile ' + g + ' : pictogramme, nom, compteur et ligne d\'aide');

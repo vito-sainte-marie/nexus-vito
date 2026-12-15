@@ -35,7 +35,7 @@ function statique(dir) {
   // vide de réserve et cases d'attente
   ok(/const reserve = document\.getElementById\('urgencesReserve'\); if \(reserve\) reserve\.hidden = true;/.test(CK) && /\.urg-reserve\[hidden\]\{display:none !important;\}/.test(CK), 'la réserve du chargement est retirée dès que les urgences (ou leurs places) sont rendues : elle ne double plus la hauteur');
   ok(/let attente = STOCK_EN_COURS \? Math\.max\(0, repere - nUrg\) : 0;/.test(CK) && /if \(!STOCK_EN_COURS\) \{ try \{ localStorage\.setItem/.test(CK), 'tant que le stock se lit : des places tiennent les urgences attendues et le repère n\'est pas écrit avec un compte partiel');
-  ok(/STOCK_EN_COURS \? \{ n: pt0\.n, texte: pt0\.n \? 'Vos priorités opérationnelles : en cours, comptes provisoires \(stock en lecture\)'/.test(CK), 'synthèse : les comptes sont marqués « en cours, comptes provisoires » tant que le stock se lit');
+  ok(/STOCK_EN_COURS \? \{ n: pt0\.n, texte: pt0\.n \? 'Provisoire : stock en lecture'/.test(CK), 'synthèse : les comptes sont marqués « Provisoire : stock en lecture » (une ligne) tant que le stock se lit');
   ok(/\.urg-attente\{[^}]*height:100%;[^}]*border:1px dashed var\(--t-line\)/.test(CK), 'une case d\'attente a la hauteur d\'une carte (la grille garde ses lignes) : aucune urgence tardive ne décale');
   // badge
   ok(/\.groupe-panneau\{container-type:inline-size;\}/.test(CK) && /@container \(min-width:700px\)\{ body\.nexus-desktop \.plan-head\{display:grid; align-items:start;\} \}/.test(CK) && !/\n  body\.nexus-desktop \.plan-head\{display:/.test(CK), 'carte d\'action : la disposition bureau n\'est posée que si le contenu mesure 700 px ou plus (requête de conteneur, jamais l\'écran) ; en dessous le badge a sa propre ligne');

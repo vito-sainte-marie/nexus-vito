@@ -118,10 +118,9 @@ async function epreuves(dir) {
   ok(/const AUTH_COCKPIT = nexusRequireAuth\(\);\s*window\.NEXUS_EMPLOYE_PAGE = AUTH_COCKPIT;/.test(CKs.replace(/\s+\/\/[^\n]*/g, '')) || /window\.NEXUS_EMPLOYE_PAGE = AUTH_COCKPIT/.test(CK), 'le Cockpit publie la fiche lue par nexusRequireAuth (la même promesse, aucune lecture de plus)');
 
   // 4. mobile : cases d'attente, réserve et titre de synthèse à hauteur stable
-  const grille = /px\(1, (\d+)\)/.exec(CK), grilleMoy = /px\(3, (\d+)\)/.exec(CK);
-  const caseM = /\.urg-attente\{min-height:(\d+)px;\}/.exec(CK), caseL = /@media \(min-width:700px\)\{ \.urg-attente\{min-height:(\d+)px;\} \}/.exec(CK);
-  ok(grille && caseM && caseM[1] === grille[1], 'une case d\'attente tient la hauteur minimale estimée par la réserve, en 1 colonne (' + (grille && grille[1]) + ' px)');
-  ok(grilleMoy && caseL && caseL[1] === grilleMoy[1], 'une case d\'attente tient la hauteur minimale estimée par la réserve dès 700 px (' + (grilleMoy && grilleMoy[1]) + ' px)');
+  // R4 : plus d'estimation fixe. Une case d'attente prend la hauteur MESURÉE des cartes d'urgence (variable --urg-attente-h posée par le script), la même à toutes les largeurs.
+  ok(/\.urg-attente\{min-height:var\(--urg-attente-h, 0px\);\}/.test(CK) && !/\.urg-attente\{min-height:\d+px;\}/.test(CK), 'une case d\'attente tient la hauteur MESURÉE des cartes (variable --urg-attente-h), jamais une estimation en pixels');
+  ok(/urgEl\.style\.setProperty\('--urg-attente-h'/.test(CK) && /c\.offsetHeight/.test(CK), 'la variable --urg-attente-h est posée à partir de la hauteur lue (offsetHeight) des cartes rendues ou de celle du dernier chargement');
   const aj = /let attente = [^\n]*\n[\s\S]*?const largeurEcran = [^\n]*\n\s*const colonnes = [^\n]*\n\s*if \(STOCK_EN_COURS && colonnes && nUrg \+ attente > 0\) attente = [^\n]*\n/.exec(CK);
   ok(!!aj, 'les places attendues sont complétées jusqu\'à la rangée entière');
   const plan = (largeur, repere, nUrg) => { const c = vm.createContext({ window: { innerWidth: largeur }, STOCK_EN_COURS: true, repere, nUrg }); vm.runInContext('let ' + aj[0].replace(/^\s*let /, '').replace(/\/\/[^\n]*/g, ''), c); return vm.runInContext('attente', c); };
@@ -148,8 +147,8 @@ async function epreuves(dir) {
     ['requête doublon revenue (alerte Achats relit la fiche)', 'nexus-desktop.js', "const employee = nexusEmployeMenu && nexusEmployeMenu.site_id && nexusEmployeMenu.role\n      ? nexusEmployeMenu\n      : (await", "const employee = (await"],
     ['requête doublon revenue (le menu ignore la fiche de la page)', 'nexus-desktop.js', "const dePage = await nexusEmployeDeLaPage();", "const dePage = undefined;"],
     ['réglages d\'achat lus sans campagne', 'nexus-desktop.js', "if (!(camps || []).length) return;\n", ""],
-    ['case d\'attente plus courte que la carte', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:150px;}', '.urg-attente{min-height:100px;}'],
-    ['case d\'attente plus courte que la carte dès 700 px', 'NEXUS-Cockpit-v2.html', '@media (min-width:700px){ .urg-attente{min-height:136px;} }', '@media (min-width:700px){ .urg-attente{min-height:120px;} }'],
+    ['case d\'attente sans la hauteur mesurée des cartes', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:var(--urg-attente-h, 0px);}', '.urg-attente{min-height:0;}'],
+    ['case d\'attente à nouveau estimée en pixels', 'NEXUS-Cockpit-v2.html', '.urg-attente{min-height:var(--urg-attente-h, 0px);}', '.urg-attente{min-height:150px;}'],
     ['places non complétées à la rangée', 'NEXUS-Cockpit-v2.html', 'if (STOCK_EN_COURS && colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;', ''],
     ['titre des urgences sur deux lignes', 'NEXUS-Cockpit-v2.html', '.urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;', '.urgences-titre{height:16px; line-height:16px;'],
     ['un #hex se glisse', 'NEXUS-Cockpit-v2.html', 'html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important;}', 'html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important; color:#ff0000;}'],
