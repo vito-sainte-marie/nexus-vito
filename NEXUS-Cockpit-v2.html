@@ -25,7 +25,7 @@
      Le Cockpit naît donc dans sa mise en page finale ; nexus-desktop.js, chargé plus bas, ne fait plus que poser la barre latérale à la place déjà réservée. -->
 <script>try{var d=document.documentElement;if(localStorage.getItem('nexus_vue_bureau')==='on'){d.classList.add('nexus-bureau-pre');var m=localStorage.getItem('nexus_menu_etat_v1');if(m==='rail'||m==='cache')d.classList.add('nexus-bureau-pre-'+m);}}catch(e){}</script>
 <style>
-  /* Lot R1 (refonte UX, jetons) - surfaces, texte secondaire, accents et bordures de Nuit repris de ceux de Tempo (NEXUS-Tempo-v2.html, :root, jetons --t-). --text-dim relevé à 4,5:1 au moins.
+  /* Lot R1 (refonte UX, jetons) - surfaces, texte secondaire, accents et bordures de Nuit repris de ceux de la page Tempo (jetons --t- de son :root). --text-dim relevé à 4,5:1 au moins.
      Jour : valeurs de nexus-theme.js, déjà identiques à Tempo. Couleurs de secteur : celles de Tempo, distinctes des qualifications ; la Caisse reste neutre tant qu'aucun secteur n'est établi pour elle.
      Les anciennes valeurs de Nuit sont figées dans test_cockpit_r1_jetons_20261215.js. */
   :root{
@@ -52,7 +52,7 @@
     --mono:'IBM Plex Mono',monospace;
     --sans:'IBM Plex Sans',sans-serif;
   }
-  /* Jour : valeurs de secteur de Tempo (NEXUS-Tempo-v2.html, :root[data-theme="jour"]) ; les autres jetons de Jour viennent de nexus-theme.js. */
+  /* Jour : valeurs de secteur de la page Tempo ; les autres jetons de Jour viennent de nexus-theme.js. */
   :root[data-theme="jour"]{
     --piste:#0F766E; --boutique:#7A4A3A; --fdj:#6246C9;
     --piste-rgb:15,118,110; --boutique-rgb:122,74,58; --fdj-rgb:98,70,201;
