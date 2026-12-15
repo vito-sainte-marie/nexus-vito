@@ -19,22 +19,28 @@ ok(!/id="urgencesSection"[^>]*display:none/.test(CK) && /rendu des urgences|rend
 const rg = corps(CK, 'function renderGroupes');
 ok(/urgences\.plans/.test(rg) && /urgences\.signaux/.test(rg) && !/\.slice\(0,\s*\d/.test(rg), 'toutes les urgences restent rendues (aucune coupure ajoutée par le lot)');
 
-// ---- 2. Compteurs
-const g = vm.createContext({});
-vm.runInContext(corps(CK, 'function phraseTotal') + '\n' + corps(CK, 'function titreCompteurs') + '\nthis.phraseTotal = phraseTotal; this.titreCompteurs = titreCompteurs;', g);
-const sansBalises = (h) => h.replace(/<[^>]+>/g, '');
+// ---- 2. Compteurs : trois cartes (pictogramme, chiffre, libellé), seul endroit où les nombres sont écrits
+const g = vm.createContext({ STOCK_EN_COURS: false, NexusIcones: { img: (id) => '<img data-id="' + id + '">' } });
+vm.runInContext('const ICONE_COMPTEUR = { urgences: \'mod-cockpit\', agir: \'mod-missions\', organiser: \'mod-planning\' };\n' + corps(CK, 'function phraseTotal') + '\n' + corps(CK, 'function cartesCompteurs') + '\nthis.phraseTotal = phraseTotal; this.cartesCompteurs = cartesCompteurs;', g);
 let cas = 0;
 for (const u of [0, 1, 2, 5, 12]) for (const a of [0, 1, 3, 9]) for (const o of [0, 1, 4]) {
-  const pt = g.phraseTotal(u, a, o), h = g.titreCompteurs(pt);
-  const boutons = [...h.matchAll(/<button type="button" class="compteur-lien" data-cible="(\w+)">([^<]+)<\/button>/g)];
-  const attendu = [u && ['urgences', u], a && ['agir', a], o && ['organiser', o]].filter(Boolean);
-  ok(pt.n === u + a + o && sansBalises(h) === pt.texte && boutons.length === attendu.length && boutons.every((b, i) => b[1] === attendu[i][0] && parseInt(b[2], 10) === attendu[i][1]), 'u=' + u + ' a=' + a + ' o=' + o + ' : le texte est celui d\'avant, chaque bouton porte exactement son nombre et sa cible'); cas++;
+  const pt = g.phraseTotal(u, a, o), h = g.cartesCompteurs(u, a, o);
+  const cartes = [...h.matchAll(/<button type="button" class="kpi compteur-lien( urgent)?" data-cible="(\w+)" role="listitem" aria-label="([^"]+)"><span class="kpi-ico" aria-hidden="true"><img data-id="([\w-]+)"><\/span><span class="nb">(\d+)<\/span><span class="lib">([^<]+)<\/span><\/button>/g)];
+  const attendu = [['urgences', u, 'Urgences', 'mod-cockpit'], ['agir', a, 'Interventions', 'mod-missions'], ['organiser', o, 'À organiser', 'mod-planning']];
+  ok(pt.n === u + a + o && !/\d/.test(pt.texte) && cartes.length === 3 && cartes.every((c, i) => c[2] === attendu[i][0] && Number(c[5]) === attendu[i][1] && c[6] === attendu[i][2] && c[4] === attendu[i][3] && c[3] === attendu[i][2] + ' : ' + attendu[i][1]) && (cartes[0][1] === ' urgent') === (u > 0) && !cartes[1][1] && !cartes[2][1], 'u=' + u + ' a=' + a + ' o=' + o + ' : phrase sans chiffre, trois cartes avec pictogramme, chiffre exact, libellé, cible') ; cas++;
 }
-ok(cas === 60, '60 combinaisons : même total, même texte, un bouton par compteur non nul');
+ok(cas === 60, '60 combinaisons : le total reste calculé comme avant (n), la phrase n\'écrit aucun chiffre, chaque carte porte exactement son nombre');
 const brief = corps(CK, 'function renderBriefMini');
-ok(/const r = repartition\(\)/.test(brief) && /phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(brief) && /nbUrgent = r\.urgences\.plans\.length \+ r\.urgences\.signaux\.length/.test(brief) && /majTuiles\(r\)/.test(brief), 'la synthèse lit la même répartition que les tuiles (r.comptes, urgences) et les passe à majTuiles : aucun calcul parallèle');
-ok(!/filter|reduce|\.length/.test(corps(CK, 'function titreCompteurs')) || !/(?<!pt\.cibles)\.length\s*[+\-]/.test(corps(CK, 'function titreCompteurs')), 'titreCompteurs ne compte rien lui-même (il met en forme les parties de phraseTotal)');
-ok(/STOCK_EN_COURS \? \{ n: pt0\.n, cibles: \[\], texte:/.test(CK), 'tant que le stock se lit, le titre « en cours, N pour l\'instant » reste du texte (aucun compteur cliquable présenté comme final)');
+ok(/const r = repartition\(\)/.test(brief) && /phraseTotal\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(brief) && /nbUrgent = r\.urgences\.plans\.length \+ r\.urgences\.signaux\.length/.test(brief) && /cartesCompteurs\(nbUrgent, r\.comptes\.agir, r\.comptes\.organiser\)/.test(brief) && /majTuiles\(r\)/.test(brief), 'les cartes lisent la même répartition que le total et les tuiles (r.comptes, urgences) : aucun calcul parallèle');
+ok(!/filter|reduce|\.length|Math\./.test(corps(CK, 'function cartesCompteurs')), 'cartesCompteurs ne compte rien lui-même : il met en forme les trois nombres reçus');
+ok(/id="compte-agir" hidden>/.test(CK) && /id="compte-organiser" hidden>/.test(CK) && !/urgences-nb/.test(CK.replace(/\.urgences-nb\{[^}]*\}/, '')), 'les nombres Agir, À organiser et Urgences ne sont plus écrits dans leurs tuiles ni dans le titre du bloc des urgences (un seul endroit : les cartes)');
+ok(/STOCK_EN_COURS \? \{ n: pt0\.n, texte: pt0\.n \? 'Vos priorités opérationnelles : en cours, comptes provisoires/.test(CK) && /\$\{STOCK_EN_COURS \? ' \(provisoire, stock en lecture\)' : ''\}/.test(CK), 'tant que le stock se lit, le titre dit « en cours, comptes provisoires » et chaque carte se dit provisoire');
+// Forme : zone d'appui, 320 px, aucune couleur inventée
+const regle = (sel) => { const m = CK.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); return m ? m[1] : ''; };
+ok(/min-height:72px/.test(regle('.kpi')) && /min-height:48px/.test(CK.match(/@media \(max-width:359px\)\{[^\n]*\}/)[0]) && /grid-template-columns:1fr/.test(CK.match(/@media \(max-width:359px\)\{[^\n]*\}/)[0]), 'zone d\'appui de 72 px (48 px minimum sous 360 px, une carte par ligne), au moins 44 px dans tous les cas');
+const cssCartes = CK.slice(CK.indexOf('  .kpis{display:grid'), CK.indexOf('#urgencesSection, .groupe-panneau{scroll-margin-top'));
+ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(cssCartes) && /var\(--nbe-critique, var\(--red\)\)/.test(cssCartes) && !/amber/.test(cssCartes) && /background:var\(--panel\)/.test(cssCartes) && !/raised/.test(cssCartes), 'cartes : uniquement des jetons existants, fond --panel (jamais --panel-raised), aucun ambre : lisible en Jour comme en Nuit');
+ok(/<div class="kpis" aria-hidden="true"><span class="kpi"><\/span><span class="kpi"><\/span><span class="kpi"><\/span><\/div>/.test(CK), 'trois cartes de même forme déjà dans le HTML (aucun décalage quand les nombres arrivent)');
 
 // ---- 3. Défilement
 const apl = corps(CK, 'function allerA');
@@ -59,7 +65,7 @@ ok(r1.E.urgencesSection.attrs.tabindex === undefined, 'aucun focus ni tabindex p
 r1 = essai('agir', false, false); ok(r1.E['groupe-agir'].attrs.tabindex === '-1' && r1.E['groupe-agir'].appels[1][0] === 'focus' && r1.E['groupe-agir'].appels[1][1].preventScroll === true, 'le focus suit la cible sans second défilement (preventScroll)');
 ok(/\.compteur-lien\)\s*\{\s*allerA|const compteur = e\.target\.closest && e\.target\.closest\('\.compteur-lien'\);\s*if \(compteur\) \{ allerA\(compteur\.dataset\.cible\); return; \}/.test(CK), 'un clic sur un compteur appelle allerA avec sa cible (écouteur unique du document)');
 ok(/#urgencesSection, \.groupe-panneau\{scroll-margin-top:\d+px; scroll-margin-bottom:\d+px;\}/.test(CK) && /scroll-margin-bottom:(6[4-9]|[7-9]\d)px/.test(CK), 'marges de défilement : haut et bas (barre fixe de 64 px au moins)');
-ok(/\.compteur-lien:focus-visible\{outline:2px solid var\(--cyan\)/.test(CK) && /\.compteur-lien\{[^}]*font:inherit/.test(CK), 'le compteur garde la taille du titre et un contour de focus visible (aucune taille réduite)');
+ok(/\.kpi:focus-visible\{outline:2px solid var\(--cyan\)/.test(CK), 'contour de focus visible sur chaque carte');
 
 // ---- 4. « Pourquoi » : le tri réel
 const prem = corps(CK, 'function premiereAction');

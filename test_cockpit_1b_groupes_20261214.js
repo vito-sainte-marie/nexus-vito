@@ -8,6 +8,9 @@ const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 const ETATS = require('./nexus-etats-conseiller.js');
+// Lot R3a : les compteurs Urgences, Interventions (Agir) et À organiser sont écrits UNE fois, sur les trois cartes-compteurs de la synthèse ; ni le titre des urgences, ni la phrase, ni les tuiles Agir/Organiser ne les répètent.
+const carteCompteur = (html, cible) => { const m = String(html).match(new RegExp('data-cible="' + cible + '"[^>]*>(?:(?!</button>).)*?<span class="nb">(\\d+)</span>')); return m ? Number(m[1]) : null; };
+const titreUrgencesSansNombre = (html) => /Urgences qualifiées(?! <span class="urgences-nb")/.test(html) && !/urgences-nb/.test(html);
 
 // ---- Faux DOM minimal -------------------------------------------------------------------------------------
 function monde() {
@@ -82,7 +85,8 @@ function verifier(CK) {
     v('urgences : anomalie confiance A et risque avéré confiance B', dansUrg(/SIG-SA-ANO-A /) && dansUrg(/SIG-SB-AVERE-B /));
     v('urgences : rien d\'autre (ni caisse à vérifier, ni comptage, ni rappel en retard, ni R4, ni signal faible, ni confiance C ou D)',
       !dansUrg(/id="plan-1"/) && !dansUrg(/id="plan-3"/) && !dansUrg(/id="plan-4"/) && !dansUrg(/id="plan-5"/) && !dansUrg(/id="plan-6"/) && !dansUrg(/id="plan-7"/) && !dansUrg(/SIG-SC-FAIBLE-A |SIG-SD-EXPO-C |SIG-SE-ANO-D |SIG-SF-AVERE-C /));
-    v('urgences visibles (non masquées) et comptées', urg.hidden === false && /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(urg.innerHTML));
+    X.api.renderBriefMini();
+    v('urgences visibles (non masquées) et comptées', urg.hidden === false && titreUrgencesSansNombre(urg.innerHTML) && carteCompteur(X.w.el('briefMini').innerHTML, 'urgences') === 4);
     // répartition par groupe
     const rep = X.api.repartition();
     v('Agir = ce qui n\'est PAS une urgence : caisse à vérifier (1) + signal faible A (1) = 2 ; les 4 urgences ne sont comptées que dans leur bloc (lot 4a, A1)', rep.comptes.agir === 2 && rep.urgences.plans.length + rep.urgences.signaux.length === 4);
@@ -114,12 +118,12 @@ function verifier(CK) {
     const stockage = { getItem: (k) => memoire[k] || null, setItem: (k, x) => { ecrit.push([k, x]); memoire[k] = x; } };
     const XE = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: true, localStorage: stockage }); XE.api.renderGroupes(); XE.api.renderBriefMini();
     const uE = XE.w.el('urgencesSection').innerHTML, sE = XE.w.el('briefMini').innerHTML;
-    v('stock en cours : le titre de la synthèse dit « en cours » et « pour l\'instant », jamais un total présenté comme final', /en cours, \d+ pour l'instant \(stock en lecture\)/.test(sE) && !/Vos priorités opérationnelles : \d+ \(/.test(sE));
+    v('stock en cours : le titre de la synthèse dit « en cours » et « pour l\'instant », jamais un total présenté comme final (les cartes-compteurs se disent provisoires)', /en cours, comptes provisoires \(stock en lecture\)/.test(sE) && !/Vos priorités opérationnelles : \d+ \(/.test(sE) && /aria-label="Urgences : \d+ \(provisoire, stock en lecture\)"/.test(sE));
     v('stock en cours : les places des urgences attendues sont tenues (cases « Lecture du stock en cours »), la grille a déjà son nombre de colonnes final', /class="urg-attente"/.test(uE) && occ(uE, /class="urg-attente"/g) === 5 - occ(uE, /<button type="button" class="urg-carte"/g) && new RegExp('data-n="5"').test(uE) && /stock en cours de lecture/.test(uE));
     v('stock en cours : le repère de hauteur n\'est pas réécrit avec un compte partiel', ecrit.length === 0);
     const XF = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, STOCK_EN_COURS: false, localStorage: stockage }); XF.api.renderGroupes(); XF.api.renderBriefMini();
     const sF = XF.w.el('briefMini').innerHTML, uF = XF.w.el('urgencesSection').innerHTML;
-    v('stock lu : plus de case d\'attente, le titre porte le total, le repère de hauteur est écrit', !/urg-attente/.test(uF) && /Vos priorités opérationnelles : 8 \(/.test(sF) && ecrit.length === 1 && JSON.parse(ecrit[0][1]).n === 4);
+    v('stock lu : plus de case d\'attente, le titre ne porte plus de chiffre et les trois cartes font le total (8), le repère de hauteur est écrit', !/urg-attente/.test(uF) && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(sF) && carteCompteur(sF, 'urgences') + carteCompteur(sF, 'agir') + carteCompteur(sF, 'organiser') === 8 && ecrit.length === 1 && JSON.parse(ecrit[0][1]).n === 4);
     // 3. un seul groupe ouvert
     X.api.GROUPES.forEach((g) => { X.api.ouvrirGroupe(g, true); const ouverts = X.api.GROUPES.filter((h) => X.w.el('groupe-' + h).hidden === false); v('un seul groupe ouvert : ' + g, ouverts.length === 1 && ouverts[0] === g && X.w.el('tuile-' + g).getAttribute('aria-expanded') === 'true' && X.api.GROUPES.filter((h) => X.w.el('tuile-' + h).getAttribute('aria-expanded') === 'true').length === 1); v('urgences toujours visibles quand ' + g + ' est ouvert', X.w.el('urgencesSection').hidden === false); });
     // 4. groupe par défaut
@@ -130,7 +134,7 @@ function verifier(CK) {
     const Z = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); Z.api.renderGroupes(); Z.api.majTuiles(Z.api.repartition()); Z.api.ouvrirGroupe('suivre', true); Z.api.majTuiles(Z.api.repartition());
     v('le choix du manager n\'est pas écrasé par un rendu suivant', Z.api.getOuvert().o === 'suivre');
     X.api.majTuiles(X.api.repartition());
-    v('tuiles : compte et libellé accessible', X.w.el('compte-agir').textContent === '2' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
+    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === '' && X.w.el('compte-organiser').textContent === '' && X.w.el('compte-suivre').textContent !== '' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
     // 5. clic : « Voir les N autres » et tuile
     const clic = X3.w.ecouteurs.click ? X3.w.ecouteurs.click[0] : null;
     v('un écouteur de clic gère les tuiles et « Voir les autres »', typeof clic === 'function');
@@ -141,8 +145,8 @@ function verifier(CK) {
     const Q = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, PERIODE_AFFICHEE_FIN: '2026-12-10' });
     Q.api.setDateCaisse('2026-12-08'); Q.api.renderBriefMini(); const s1 = Q.w.el('briefMini').innerHTML;
     v('synthèse : « Vos priorités opérationnelles », première action recommandée = l\'urgence qualifiée, justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /Première action recommandée : <b>Décision CAISSE-CRIT<\/b>\./.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
-    v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus), aucun compteur de tuile ni d\'urgences répété', /Vos priorités opérationnelles : 8 \(4 urgences, 2 interventions, 2 actions à organiser\)/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 2 /* le titre et son attribut title (lot 4b-ter) */);
-    v('synthèse : le nombre d\'urgences n\'est écrit que dans le titre du bloc des urgences (un seul endroit)', (s1.match(/>4</g) || []).length === 0 && (Q.api.renderGroupes(), /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(Q.w.el('urgencesSection').innerHTML)));
+    v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus) sur les trois cartes seulement, aucun compteur répété dans le titre', carteCompteur(s1, 'urgences') === 4 && carteCompteur(s1, 'agir') === 2 && carteCompteur(s1, 'organiser') === 2 && /<h2 class="synthese-titre" title="Vos priorités opérationnelles">Vos priorités opérationnelles<\/h2>/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 0 /* la phrase ne répète plus les chiffres (R3a) */);
+    v('le nombre d\'urgences n\'est écrit qu\'à un endroit : la carte-compteur (ni la phrase, ni le titre du bloc des urgences)', carteCompteur(s1, 'urgences') === 4 && (s1.match(/>4</g) || []).length === 1 && (Q.api.renderGroupes(), titreUrgencesSansNombre(Q.w.el('urgencesSection').innerHTML)));
     v('synthèse : date la plus ancienne et source', /Donnée la plus ancienne : 08\/12 \(caisse\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
     Q.api.setDateStock('2026-12-05'); Q.api.renderBriefMini(); v('synthèse : la date du stock, une fois connue, devient la plus ancienne', /Donnée la plus ancienne : 05\/12 \(stock\)\./.test(Q.w.el('briefMini').innerHTML) && !/Date inconnue/.test(Q.w.el('briefMini').innerHTML));
@@ -227,18 +231,18 @@ function verifier(CK) {
     v('fraîcheur : sans date de détection, jamais une urgence', !/SIG-FSANS /.test(uF) && /SIG-FSANS /.test(sF));
     const j31 = new Date(jourIlYA(31)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
     v('fraîcheur : Suivre dit « dernière détection le JJ/MM »', new RegExp('SIG-F31 [\\s\\S]*?dernière détection le ' + j31.replace('/', '\\/')).test(sF));
-    v('fraîcheur : une seule urgence comptée', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(uF) && XF.api.repartition().urgences.signaux.length === 1);
+    v('fraîcheur : une seule urgence comptée', titreUrgencesSansNombre(uF) && (XF.api.renderBriefMini(), carteCompteur(XF.w.el('briefMini').innerHTML, 'urgences')) === 1 && XF.api.repartition().urgences.signaux.length === 1);
     v('fraîcheur : les comptes suivent (lot 4a : Suivre 0, les signaux anciens ou C sont en observation hors compte ; Agir 0, l\'urgence n\'est comptée que dans son bloc)', XF.api.repartition().comptes.suivre === 0 && XF.api.repartition().comptes.agir === 0);
     // synthèse et compte
     XF.api.renderBriefMini(); const sy = XF.w.el('briefMini').innerHTML;
-    v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', /Urgences qualifiées <span class="urgences-nb">1<\/span>/.test(XF.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-F29 /.test(sy));
+    v('synthèse : 1 urgence qualifiée (le signal périmé n\'est plus compté)', carteCompteur(XF.w.el('briefMini').innerHTML, 'urgences') === 1 && titreUrgencesSansNombre(XF.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-F29 /.test(sy));
     const XS = charger(CK, { RISQUES_QUALIFIES_SITE: [S('P31', 'anomalie', 'A', 31)] }); XS.api.renderGroupes(); XS.api.renderBriefMini();
     v('synthèse : sans urgence fraîche, aucune urgence annoncée ni affichée', !/des urgences qualifiées/.test(XS.w.el('briefMini').innerHTML) && XS.w.el('urgencesSection').hidden === true);
     // Lot 4b : TOUTES les urgences visibles, une carte entière cliquable par urgence, détail secondaire
     const Q = [S('Q1', 'anomalie', 'A', 5, 10), S('Q2', 'anomalie', 'A', 1, 10), S('Q3', 'risque_avere', 'B', 3, 10), S('Q4', 'anomalie', 'B', 1, 500)];
     const XQ = charger(CK, { RISQUES_QUALIFIES_SITE: Q }); XQ.api.renderGroupes();
     const uQ = XQ.w.el('urgencesSection').innerHTML, grilleQ = uQ.split('<div class="urg-details">')[0], voletsQ = uQ.split('<div class="urg-details">')[1] || '';
-    v('quatre urgences : les QUATRE cartes sont visibles, aucun « Voir les autres », aucun repli, aucun carrousel', (grilleQ.match(/<button type="button" class="urg-carte"/g) || []).length === 4 && !/voir-autres|groupe-reste/.test(uQ) && !/carrousel|scroll-snap|overflow-x/.test(CK) && /<div class="urg-grille" data-n="4">/.test(uQ) && /urgences-nb">4</.test(uQ));
+    v('quatre urgences : les QUATRE cartes sont visibles, aucun « Voir les autres », aucun repli, aucun carrousel', (grilleQ.match(/<button type="button" class="urg-carte"/g) || []).length === 4 && !/voir-autres|groupe-reste/.test(uQ) && !/carrousel|scroll-snap|overflow-x/.test(CK) && /<div class="urg-grille" data-n="4">/.test(uQ) && titreUrgencesSansNombre(uQ) && (XQ.api.renderBriefMini(), carteCompteur(XQ.w.el('briefMini').innerHTML, 'urgences')) === 4);
     v('urgences triées par dernière détection puis impact : Q4 (J-1, 500 €), Q2 (J-1), Q3 (J-3), Q1 (J-5)', sujets(grilleQ).join(',') === 'Q4,Q2,Q3,Q1');
     const X9 = charger(CK, { RISQUES_QUALIFIES_SITE: Q.concat([S('Q5', 'anomalie', 'A', 7), S('Q6', 'anomalie', 'A', 8)]) }); X9.api.renderGroupes();
     v('six urgences : six cartes visibles (plus de plafond de trois)', (X9.w.el('urgencesSection').innerHTML.match(/<button type="button" class="urg-carte"/g) || []).length === 6);
@@ -251,7 +255,7 @@ function verifier(CK) {
     const uP0 = (() => { const Y = charger(CK, { PLANS_ACTION: [P('CAISSE-CRIT', 'caisse', 'R-CAISSE-ECART', '🔴 CRITIQUE', { auditId: 'a1' })] }); Y.api.renderGroupes(); return Y.w.el('urgencesSection').innerHTML; })();
     v('un plan urgent : icône NEXUS de la caisse (mod-verify), domaine écrit, qualification du composant, identifiant de plan conservé, corps dans le volet', /id="plan-0"/.test(uP0) && /class="urg-domaine">Caisse</.test(uP0) && /<span class="badge">b<\/span>/.test(uP0) && /class="urg-detail"/.test(uP0) && /Pourquoi CAISSE-CRIT/.test(uP0));
     XQ.api.renderBriefMini();
-    v('synthèse : 4 urgences, la première action est la plus récente (Q4)', /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(XQ.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
+    v('synthèse : 4 urgences, la première action est la plus récente (Q4)', carteCompteur(XQ.w.el('briefMini').innerHTML, 'urgences') === 4 && titreUrgencesSansNombre(XQ.w.el('urgencesSection').innerHTML) && /Première action recommandée : <b>SIG-Q4 /.test(XQ.w.el('briefMini').innerHTML));
     v('clic sur une carte : ouvre son volet (aria-expanded, hidden) et referme les autres, un seul volet à la fois', /const urg = e\.target\.closest && e\.target\.closest\('\.urg-carte'\);\s*if \(urg\) \{ ouvrirUrgence\(urg\); return; \}/.test(CK) && /function ouvrirUrgence\(carte\) \{[\s\S]*?c\.setAttribute\('aria-expanded', 'false'\)[\s\S]*?d\.hidden = true;[\s\S]*?carte\.setAttribute\('aria-expanded', 'true'\)[\s\S]*?d\.hidden = false;/.test(CK));
     // cartes à 375 px : le badge sur sa propre ligne, le texte pleine largeur, le bureau inchangé
     v('cartes d\'action : badge au-dessus du texte, sur sa propre ligne', /\.plan-head\{display:grid; grid-template-columns:minmax\(0,1fr\) auto; grid-template-areas:"badge badge" "texte chevron";/.test(CK) && /\.plan-head > :first-child\{grid-area:badge; justify-self:start;\}/.test(CK));
@@ -320,6 +324,10 @@ const MUT = [
   ['« ☰ Menu » ne branche plus rien', rep("if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }", "if (lienMenu) { return; }")],
   ['période collée au libellé', rep('#nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}', '#nouvellesTitle{justify-content:flex-start;}')],
   ['période non repliée sous 480 px', rep('@media (max-width:480px){ #nouvellesTitle{flex-direction:column;', '@media (max-width:480px){ #nouvellesTitleX{flex-direction:column;')],
+  ['compteur réécrit dans la phrase de synthèse', rep("return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles' };", "return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles : ' + (nbUrgent + agir + organiser) + ' (' + nbUrgent + ' urgences)' };")],
+  ['compteur des urgences réécrit dans le titre du bloc', rep("Urgences qualifiées${STOCK", "Urgences qualifiées <span class=\"urgences-nb\">${nUrg}</span>${STOCK")],
+  ['compteurs Agir et À organiser réécrits dans leurs tuiles', rep("if (c && g !== 'agir' && g !== 'organiser') c.textContent", "if (c) c.textContent")],
+  ['la carte Interventions ne lit plus la même répartition', rep("${carte('agir', agir, 'Interventions')}", "${carte('agir', agir + 1, 'Interventions')}")],
   ['animation sur les cartes d\'urgence', rep('.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}', '.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;} .urg-carte{transition:0.15s;}')],
 ];
 MUT.forEach(([nom, f]) => { const s2 = f(CK); ok(s2 !== CK && (() => { try { return verifier(s2).some(([, c]) => !c); } catch (e) { return true; } })(), 'mutant « ' + nom + ' » : détecté'); });

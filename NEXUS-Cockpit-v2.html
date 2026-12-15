@@ -558,9 +558,19 @@
   .synthese-phrase b{font-weight:600;}
   /* Jour : aucun texte ambre sur le panneau relevé ni sur la teinte ambre (4,46:1 et 4,39:1 avec le jeton partagé) : le texte prend l'ambre foncé du thème, la bordure reste ambre (contrainte de Guardian, 7735586658). */
   :root[data-theme="jour"] .urg-carte[aria-expanded="true"] .urg-qualif-texte[data-niveau="anomalie"], :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-nom, :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-alerte{color:var(--amber-text, var(--t-amber));}
-  /* Lot R3a : compteurs de la synthèse cliquables (zone d'appui de 44 px, soulignés), cibles de défilement à marge haute et basse (barre du bas), pas de contour de focus sur la cible elle-même. */
-  .compteur-lien{display:inline; padding:0; margin:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; touch-action:manipulation;}
-  .compteur-lien:focus-visible{outline:2px solid var(--cyan); outline-offset:2px; border-radius:4px;}
+  /* Lot R3a : trois cartes-compteurs cliquables (zone d'appui de 72 px mobile, 48 px sous 360 px), cibles de défilement à marge haute et basse (barre du bas), pas de contour de focus sur la cible elle-même. */
+  .kpis{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 12px;}
+  .kpi{display:grid; grid-template-columns:auto 1fr; grid-template-areas:"ico nb" "lib lib"; align-items:center; row-gap:2px; min-height:72px; padding:10px 8px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; color:var(--text); font:inherit; text-align:left; cursor:pointer; touch-action:manipulation;}
+  .kpi.urgent{border-color:var(--nbe-critique, var(--red));}
+  .kpi .kpi-ico{grid-area:ico; display:flex; width:24px; height:24px;}
+  .kpi .kpi-ico img{width:24px; height:24px;}
+  .kpi .nb{grid-area:nb; justify-self:end; font-family:var(--sans); font-size:26px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums;}
+  .kpi .lib{grid-area:lib; font-size:12px; color:var(--text-mid); line-height:1.25; white-space:nowrap;}
+  .kpi:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  @media (max-width:359px){ .kpis{grid-template-columns:1fr;} .kpi{grid-template-columns:auto 1fr auto; grid-template-areas:"ico lib nb"; min-height:48px; padding:6px 12px; column-gap:10px;} .kpi .lib{white-space:normal;} }
+  body.nexus-desktop .kpis{gap:12px;}
+  body.nexus-desktop .kpi{grid-template-columns:auto 1fr auto; grid-template-areas:"ico lib nb"; min-height:64px; padding:10px 16px; column-gap:12px;}
+  body.nexus-desktop .kpi .lib{font-size:13px;}
   #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:72px;}
   #urgencesSection:focus, .groupe-panneau:focus{outline:none;}
 </style>
@@ -641,6 +651,7 @@
       <div class="geste-actions"><button type="button" id="gesteAnnuler">Annuler</button><button type="button" id="gesteConfirmer" disabled>Confirmer</button></div>
     </div>
     <div class="synthese" id="briefMini" data-texte-moteur aria-live="polite">
+      <div class="kpis" aria-hidden="true"><span class="kpi"></span><span class="kpi"></span><span class="kpi"></span></div>
       <div class="brief-date"><span class="nsk ck-sq-date" data-k="txt">&nbsp;</span></div>
       <div class="synthese-entete"><h2 class="synthese-titre">Vos priorités opérationnelles</h2></div>
       <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
@@ -649,8 +660,8 @@
     <div id="cockpitLongue" aria-live="polite"></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
-        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
-        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir" hidden></span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser" hidden></span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-picto" data-picto="developper" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-aide" id="aide-developper">baisses de chiffre d'affaires</span><span class="groupe-alerte" id="alerte-developper"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-picto" data-picto="suivre" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-aide" id="aide-suivre">à réexaminer</span><span class="groupe-alerte" id="alerte-suivre"></span></span></button>
       </div>
@@ -1453,7 +1464,7 @@
         const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
         const cases = Array.from({ length: attente }, () => '<div class="urg-attente" role="status"><span>Lecture du stock en cours</span></div>').join('');
-        urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées <span class="urgences-nb">${nUrg}</span>${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
+        urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre">Urgences qualifiées${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
           + `<div class="urg-grille" data-n="${nUrg + attente}">${items.map(x => x.carte).join('')}${cases}</div>`
           + `<div class="urg-details">${items.map(x => x.detail).join('')}</div>`;
       }
@@ -1568,7 +1579,7 @@
       GROUPES.forEach(g => {
         const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
         const h = document.getElementById('aide-' + g); if (h) h.textContent = aideTuile(g, r);
-        if (c) c.textContent = String(r.comptes[g]);
+        if (c && g !== 'agir' && g !== 'organiser') c.textContent = String(r.comptes[g]); // Agir et Organiser : leur nombre est écrit sur la carte-compteur (un seul endroit)
         if (t) t.classList.toggle('vide', r.comptes[g] === 0);
         if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
         if (t) t.setAttribute('aria-label', NOM_GROUPE[g] + ' : ' + r.comptes[g] + ' action' + (r.comptes[g] > 1 ? 's' : ''));
@@ -1644,23 +1655,15 @@
     // Lot 4b : les trois sortes d'actions, dites en mots ; aucun compteur n'est répété ici (chaque compteur n'est écrit qu'à un endroit : tuile ou titre des urgences).
     // Lot 4b-bis : le total de la synthèse = urgences + interventions (Agir) + actions à organiser (Organiser). Développer et Suivre ont leur propre tuile, ils n'y sont pas comptés.
     function phraseTotal(nbUrgent, agir, organiser) {
-      const n = nbUrgent + agir + organiser;
-      const part = [];
-      if (nbUrgent) part.push(`${nbUrgent} urgence${nbUrgent > 1 ? 's' : ''}`);
-      if (agir) part.push(`${agir} intervention${agir > 1 ? 's' : ''}`);
-      if (organiser) part.push(`${organiser} action${organiser > 1 ? 's' : ''} à organiser`);
-      // Lot R3a : les mêmes parties, nommées, pour que chaque compteur de la synthèse mène à sa section (aucun calcul de plus : mêmes nombres, mêmes mots).
-      const cibles = [];
-      if (nbUrgent) cibles.push({ cible: 'urgences', texte: part[0] });
-      if (agir) cibles.push({ cible: 'agir', texte: part[cibles.length] });
-      if (organiser) cibles.push({ cible: 'organiser', texte: part[cibles.length] });
-      return { n, texte: n ? `Vos priorités opérationnelles : ${n} (${part.join(', ')})` : 'Vos priorités opérationnelles', cibles };
+      // Lot R3a : la phrase ne répète plus les chiffres ; les trois cartes-compteurs (rendues par renderBriefMini) les portent, à cet endroit seulement.
+      return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles' };
     }
-    // Lot R3a : « Vos priorités opérationnelles : 13 (5 urgences, 4 interventions, 4 actions à organiser) » ; chaque compteur est un bouton qui mène à sa section.
-    function titreCompteurs(pt) {
-      if (!pt.n || !pt.cibles.length) return pt.texte;
-      const liens = pt.cibles.map(c => `<button type="button" class="compteur-lien" data-cible="${c.cible}">${c.texte}</button>`).join(', ');
-      return `Vos priorités opérationnelles : ${pt.n} (${liens})`;
+    // Lot R3a : trois cartes-compteurs sous le bandeau (pictogramme, chiffre, libellé), seul endroit où Urgences, Interventions et À organiser sont écrits ; chaque carte mène à sa section.
+    const ICONE_COMPTEUR = { urgences: 'mod-cockpit', agir: 'mod-missions', organiser: 'mod-planning' };
+    function cartesCompteurs(nbUrgent, agir, organiser) {
+      const icone = (id) => (typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 24, { decoratif: true, ancien: '' }) : '';
+      const carte = (cible, n, lib) => `<button type="button" class="kpi compteur-lien${cible === 'urgences' && n > 0 ? ' urgent' : ''}" data-cible="${cible}" role="listitem" aria-label="${lib} : ${n}${STOCK_EN_COURS ? ' (provisoire, stock en lecture)' : ''}"><span class="kpi-ico" aria-hidden="true">${icone(ICONE_COMPTEUR[cible])}</span><span class="nb">${n}</span><span class="lib">${lib}</span></button>`;
+      return `<div class="kpis" role="list">${carte('urgences', nbUrgent, 'Urgences')}${carte('agir', agir, 'Interventions')}${carte('organiser', organiser, 'À organiser')}</div>`;
     }
     // Défilement vers la cible : doux, sauf si l'utilisateur demande moins de mouvement ; la marge haute est portée par scroll-margin-top (feuille de style), la barre du bas par scroll-margin-bottom.
     function allerA(cible) {
@@ -1678,7 +1681,7 @@
       if (!el) return;
       const r = repartition();
       const nbUrgent = r.urgences.plans.length + r.urgences.signaux.length;
-      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, cibles: [], texte: pt0.n ? `Vos priorités opérationnelles : en cours, ${pt0.n} pour l'instant (stock en lecture)` : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
+      const pt0 = phraseTotal(nbUrgent, r.comptes.agir, r.comptes.organiser), pt = STOCK_EN_COURS ? { n: pt0.n, texte: pt0.n ? 'Vos priorités opérationnelles : en cours, comptes provisoires (stock en lecture)' : 'Vos priorités opérationnelles : stock en cours de lecture' } : pt0, total = nbUrgent + GROUPES.reduce((n, g) => n + r.comptes[g], 0); // total = tout ce qui est à dire ; pt.n = le nombre affiché (urgences, interventions, actions à organiser) // lot 4a : les urgences ne sont plus dans le compte d'Agir
       const dateTexte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
       let phrase = '', pourquoi = '';
       if (total === 0 && SOURCES_NON_LUES.size) {
@@ -1703,8 +1706,9 @@
         meta.push(`${dates.ventes ? 'Ventes au ' + fmtJourMois(dates.ventes) : 'Ventes : date inconnue'}, import en retard de ${n} jour${n > 1 ? 's' : ''}.`);
       }
       el.innerHTML = `
+        ${cartesCompteurs(nbUrgent, r.comptes.agir, r.comptes.organiser)}
         <div class="brief-date">${dateTexte}</div>
-        <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${titreCompteurs(pt)}</h2></div>
+        <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
         <div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>
         ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
       `;
