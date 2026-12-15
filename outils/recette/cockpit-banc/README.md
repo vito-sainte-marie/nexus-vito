@@ -85,3 +85,11 @@ bash outils/build-isole.sh /tmp/bldBanc true && cd /tmp/bldBanc && node test_coc
 
 Parties 1 à 4 (jeux, sources sans adresse ni clé, réécriture, absence de l'artefact public) : toujours jouées. Partie 5 (chargement de la vraie page avec chaque jeu, rôles) : jouée **si Playwright et un arbre construit** sont disponibles, sinon annoncée « SAUTÉ » (jamais comptée verte).
 Ce banc ne mesure ni le rendu, ni le décalage de mise en page, ni les temps : il fournit la page que Guardian mesure dans son navigateur (320, 375, 390, 430 px, tablette, 1440 × 900, 1920 px, Jour et Nuit).
+
+## Écarts de montant des signaux (lecture du motif ou `impact_mesure_eur`)
+
+```bash
+node outils/recette/cockpit-banc/ecarts-montant-signaux.js
+```
+
+Liste, sur des signaux fictifs, ceux où le montant lu dans le motif (ce que la carte affiche) diffère de `impact_mesure_eur`, avec la cause : arrondi à l'euro du motif, motif périmé (montant changé depuis la dernière transition), motif sans montant. Question de moteur, tranchée à part ; aucune lecture de base.
