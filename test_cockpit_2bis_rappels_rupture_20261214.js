@@ -22,7 +22,7 @@ const TX = 'Passation de commande fournisseurs';
 
 function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls décors dont elle a besoin
   const g = charger(dossier), page = lire('NEXUS-Cockpit-v2.html', dossier);
-  Object.assign(g, { MOTEUR_LABEL: { rappel: 'Rappel' }, classeEtat: () => '', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, preuveAffichee: (p) => p.preuve || '', actionBrevePlan: (p) => p.libelleAction || 'Traiter cette action', NexusConseillerDonnees: { dependancesAffichables: () => [] }, valeurPlan: () => null, montantHtml: () => '', texteFrHtml: (x) => x, contextePlan: () => '' });
+  Object.assign(g, { MOTEUR_LABEL: { rappel: 'Rappel' }, classeEtat: () => '', NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, preuveAffichee: (p) => p.preuve || '', actionBrevePlan: (p) => p.libelleAction || 'Traiter cette action', NexusConseillerDonnees: { dependancesAffichables: () => [] }, valeurPlan: () => null, montantHtml: () => '', texteFrHtml: (x) => x, contextePlan: () => '', quiHtml: () => '', metaPlan: () => '' });
   vm.runInContext(corps(page, 'function echeanceEtSource') + '\n' + corps(page, 'function corpsPlan') + '\n' + corps(page, 'function infosTechniques') + '\n' + corps(page, 'function carteAction') + '\nthis.__carte = carteAction;', g);
   return { g, html: (p) => g.__carte(p, 0, false) };
 }
@@ -67,7 +67,7 @@ function rendu(dossier) {   // la vraie carteAction de Cockpit, avec les seuls d
   ok(ord([R('b', TX, J(5)), R('a', 'Z', J(5)), R('c', TX, J(19))]) === ord([R('c', TX, J(19)), R('a', 'Z', J(5)), R('b', TX, J(5))]), 'ordre stable : le même résultat quel que soit l\u2019ordre de lecture');
   const rd = rendu(__dirname), html = rd.html(serie[0]);
   ok((html.match(/class="plan-rappel-fait"/g) || []).length === 1 && html.includes('data-rappel-id="s1"'), '« Marquer comme fait » agit sur l\u2019échéance affichée (son identifiant), un seul bouton');
-  ok(/Échéance : Le \d\d\/\d\d/.test(rd.html(serie[0]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace('Échéance :  ', 'Échéance : ')) || html.includes('Échéance : ' + serie[0].urgence), 'la carte affiche l\u2019échéance réelle');
+  ok(/Échéance : Le \d\d\/\d\d/.test(rd.html(serie[0]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace('Échéance :  ', 'Échéance : ')) || html.includes('Échéance : ' + serie[0].urgence) || html.includes('class="plan-etat">' + serie[0].urgence), 'la carte affiche l\u2019échéance réelle (une seule fois : dans la pastille quand elle y est, sans la répéter dans la méta)');
   ok(html.includes('Puis le ' + fr(19)), 'le détail dépliable de la carte porte la suite de la série');
 
   // ---- Câblage : aucune requête de plus, aucune écriture

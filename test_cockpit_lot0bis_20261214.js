@@ -111,7 +111,7 @@ ok(/du \$\{fmtJour\(PERIODE_AFFICHEE\.debut\)\} au \$\{fmtJour\(PERIODE_AFFICHEE
 
 // ---- Changement 10 et 11 -------------------------------------------------------------------------
 ok(!/mentorSection|PHRASES_MENTOR|phraseDuJour|mentor-/.test(CK) && !/PHRASES_CHARGEMENT_COCKPIT|phraseChargementDuJour/.test(CK), 'changement 10 (lot 1c) : pensée du jour supprimée, phrases de chargement retirées au profit des squelettes');
-ok(/<footer>Cockpit NEXUS v2<\/footer>/.test(CK), 'changement 11 : pied de page sans client ni période');
+ok(/<footer><details class="pied-tech"><summary>Informations techniques<\/summary><div class="pied-tech-page">Cockpit NEXUS v2<\/div><\/details><\/footer>/.test(CK), "changement 11 : pied de page sans client ni période (le libellé de la page et la génération sont dans la section dépliable fermée)");
 ok(!/Vito Sainte-Marie|S1 2026|Toutes catégories/.test(CK.slice(CK.indexOf('<footer>'), CK.indexOf('</footer>'))), 'changement 11 : rien en dur');
 
 // ---- Charte et périmètre -------------------------------------------------------------------------

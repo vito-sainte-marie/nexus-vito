@@ -10,16 +10,16 @@ function epreuves(dir) {
   const CK = lire('NEXUS-Cockpit-v2.html', dir), ic = lire('nexus-icones.js', dir);
   // symboles d'icônes officiels : ils existent dans nexus-icones.js
   ['mod-verify', 'mod-fdj', 'mod-scanner-stock', 'mod-dates-courtes', 'mod-inventaire', 'mod-carburants'].forEach((id) => ok(new RegExp("'" + id + "':").test(ic), 'icône officielle existante : ' + id));
-  ok(/ICONE_URGENCE_PLAN = \{ caisse: \['mod-verify', 'Caisse'\], stock: \['mod-scanner-stock', 'Stock'\], dates_courtes: \['mod-dates-courtes', 'Dates courtes'\] \}/.test(CK) && /ICONE_URGENCE_SIGNAL = \{ caisse: 'mod-verify', fdj: 'mod-fdj', inventaire: 'mod-inventaire', carburant: 'mod-carburants' \}/.test(CK), 'domaines → icônes NEXUS : caisse, FDJ, stock, Dates courtes, inventaire, carburants');
+  ok(/ICONE_URGENCE_PLAN = \{ caisse: \['mod-verify', 'Caisse'\], stock: \['mod-scanner-stock', 'Stock'\], dates_courtes: \['mod-dates-courtes', 'Dates courtes'\] \}/.test(CK) && /ICONE_URGENCE_SIGNAL = \{ caisse: 'mod-verify', fdj: 'mod-fdj', inventaire: 'mod-inventaire', carburant: 'mod-carburants', marge: 'mod-produits', stock: 'mod-scanner-stock', equipe: 'mod-planning' \}/.test(CK), 'domaines → icônes NEXUS : caisse, FDJ, stock, Dates courtes, inventaire, carburants');
   ok(/NexusIcones\.img\(id, 20, \{ decoratif: true/.test(CK), 'l\'icône est décorative (aria-hidden) : le domaine est écrit en texte à côté');
   ok(/<script src="nexus-icones\.js/.test(CK), 'nexus-icones.js est chargé par la page');
   // une carte = un bouton entier ; qualification écrite ; montant en Plex Mono dominant
-  ok(/<button type="button" class="urg-carte" id="\$\{id\}"(?: data-secteur="\$\{secteur\}")? aria-expanded="false" aria-controls="\$\{det\}">/.test(CK) && /<span class="urg-qualif">\$\{qualif\}<\/span>/.test(CK), 'la carte est un bouton entier (aria-expanded, aria-controls) avec sa qualification écrite');
+  ok(/<button type="button" class="urg-carte carte-op" id="\$\{id\}"(?: data-secteur="\$\{secteur\}")? aria-expanded="false" aria-controls="\$\{det\}">/.test(CK) && /<span class="urg-qualif">\$\{qualif\}<\/span>/.test(CK), 'la carte est un bouton entier (aria-expanded, aria-controls) avec sa qualification écrite');
   ok(/\.urg-montant\{[^}]*font-family:var\(--mono\); font-size:22px; font-weight:700/.test(CK) && /\.urg-intitule\{[^}]*font-size:12\.5px/.test(CK), 'le montant mesuré est le plus grand texte de la carte, en Plex Mono (règle 2)');
   ok(/\.urg-carte:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'focus visible sur la carte');
   ok(/\.urg-qualif-texte\{[^}]*border:1px solid var\(--t-mid\)[^}]*text-transform:uppercase/.test(CK) && !/\.urg-qualif-texte\{[^}]*(font-size:0|display:none|visibility:hidden)/.test(CK) && /\[data-niveau="risque_avere"\]\{border-color:var\(--t-red\); color:var\(--t-red\);\}/.test(CK), 'le rouge ne marque que la criticité, écrite : le texte porte le sens, la couleur ne fait que le renforcer');
   // grille : 2 colonnes téléphone, 3 dès 700, une rangée de 4 au plus dès 1100, jamais de carrousel
-  ok(/\.urg-grille\{display:grid; grid-template-columns:minmax\(0,1fr\);/.test(CK) && /@container urgences \(min-width:840px\)\{ \.urg-grille\{[^}]*repeat\(3,minmax\(0,1fr\)\)/.test(CK) && /@container urgences \(min-width:1000px\)\{[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/.test(CK), 'grille : une colonne pleine largeur sur téléphone (V3), 2 puis 3 colonnes selon la largeur réelle du bloc (requête de conteneur), jusqu\'à 4 en une rangée');
+  ok(/\.urg-grille\{display:grid; grid-template-columns:minmax\(0,1fr\);/.test(CK) && /@container urgences \(min-width:736px\)\{ \.urg-grille\{[^}]*repeat\(3,minmax\(0,1fr\)\)/.test(CK) && /@container urgences \(min-width:984px\)\{[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/.test(CK) && /@container urgences \(min-width:1232px\)\{[\s\S]*?repeat\(5,minmax\(0,1fr\)\)/.test(CK), 'grille : une colonne pleine largeur sur téléphone (V3), 2 puis 3 colonnes selon la largeur réelle du bloc (requête de conteneur ; carte de 240 px au moins), 4 ou 5 seulement si la largeur le permet');
   ok(!/scroll-snap|overflow-x:\s*(auto|scroll)|carrousel/i.test(sansComm(CK)), 'aucun carrousel');
   // tuiles à l'identité Tempo
   ok(/\.groupe-tuile\{[^}]*min-height:76px[^}]*padding:12px 28px 12px 12px[^}]*background:var\(--t-panel\); border:1px solid var\(--t-line\); border-radius:12px;\}/.test(CK) && /\.groupe-nom\{font-family:var\(--mono\); font-size:10px; font-weight:700; letter-spacing:0\.05em; text-transform:uppercase;/.test(CK), 'tuiles : cartes à la manière de Tempo (fond --t-panel, bordure --t-line, 12 px, étiquette Plex Mono en capitales ; lot 4b-bis : pictogramme 48 px à gauche)');
@@ -51,7 +51,7 @@ ok(avant === null || tables(avant) === tables(lire('NEXUS-Cockpit-v2.html')), 'm
 // ---- Mutants
 const rep = (a, b) => ({ a, b });
 const MUT = [
-  ['la carte n\'est plus un bouton', rep('<button type="button" class="urg-carte" id="${id}"', '<div class="urg-carte" id="${id}"')],
+  ['la carte n\'est plus un bouton', rep('<button type="button" class="urg-carte carte-op" id="${id}"', '<div class="urg-carte carte-op" id="${id}"')],
   ['l\'icône du caisse change', rep("caisse: ['mod-verify', 'Caisse']", "caisse: ['mod-fdj', 'Caisse']")],
   ['l\'icône FDJ change', rep("fdj: 'mod-fdj'", "fdj: 'mod-verify'")],
   ['l\'icône devient informative', rep('img(id, 20, { decoratif: true', 'img(id, 20, { decoratif: false')],

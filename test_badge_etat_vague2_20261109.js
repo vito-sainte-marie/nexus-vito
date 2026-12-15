@@ -102,7 +102,7 @@ console.log(n + ' épreuves OK');
     const H = lireL(p);
     console.log('OK ' + p + ' : aucune bordure locale rouge ou verte sur une carte d\'état');
     assertL.ok(!/\.(?:plan|decision)-card\.etat-[a-z]+\s*\{/.test(H), p + ' : règle locale de bordure par état');
-    assertL.ok(/classeCarte\(/.test(H) || /nbe-carte-/.test(H), p + ' : couleur de bordure du composant absente');
+    assertL.ok(/classeCarte\(/.test(H) || /nbe-carte-/.test(H) || (/NEXUS-Cockpit-v2\.html$/.test(p) && /class="plan-card carte-op /.test(H) && /\.plan-card\.carte-op\{border-left:1px solid var\(--carte-op-contour\);\}/.test(H)), p + ' : couleur de bordure du composant absente (le Cockpit porte la convention .carte-op depuis la décision du gérant du 15/12 : contour uniforme, plus de bordure latérale colorée)');
   });
   const ok = (e, c) => assertL.strictEqual(BADGE.classeCarte(e), c);
   ok('🔴 CRITIQUE', 'nbe-carte-critique'); console.log('OK une carte critique reste rouge');

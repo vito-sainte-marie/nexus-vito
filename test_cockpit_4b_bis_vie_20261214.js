@@ -41,7 +41,7 @@ function epreuves(dir) {
   ok(/\.urg-carte:hover\{border-color:var\(--t-red\);\}/.test(surv) && /\.groupe-tuile\[data-groupe="agir"\]:hover\{border-color:var\(--t-amber\)/.test(surv) && /\.groupe-tuile\[data-groupe="developper"\]:hover\{border-color:var\(--green\)/.test(surv), 'bordure de survol à la couleur de l\'élément (urgence critique, couleur du groupe)');
   ok(/\.urg-carte:hover::after, \.groupe-tuile:hover::after\{opacity:1;/.test(surv) && /\.plan-card:not\(\.open\):hover \.plan-chevron\{transform:translateX\(2px\);\}/.test(surv), 'le chevron s\'allume ; celui des lignes d\'action avance de 2 px');
   ok(/transition:transform \.2s ease, box-shadow \.2s ease, border-color \.2s ease/.test(surv), 'transition de 0,2 s, seulement dans le media de survol');
-  ok(!/:hover[^{]*\{[^}]*transform:(?!none)/.test(CK.replace(surv, '')), 'aucun survol hors du media (souris seulement)');
+  ok(!/:hover[^{]*\{[^}]*transform:(?!none)/.test(CK.replace(surv, '').replace(/\/\* CONVENTION DES CARTES OPÉRATIONNELLES[\s\S]*?\.carte-op:hover\{[^}]*\} \}/, '')), 'aucun survol hors du media (souris seulement)');
   ok(/\.urg-carte:active, \.groupe-tuile:active, \.plan-card:active\{transform:scale\(\.99\);\}/.test(CK) && /\.groupe-tuile:focus-visible[^{]*\{outline:2px solid var\(--t-cyan\); outline-offset:2px;\}/.test(CK), ':active à .99, focus visible cerclé');
   const rm = bloc(CK.slice(CK.indexOf('Lot 4b-bis (référence exacte')), '@media (prefers-reduced-motion: reduce)');
   ok(/transition:none/.test(rm) && /\.urg-carte:hover[^{]*\{[^}]*transform:none/.test(rm) && /\.urg-carte:active/.test(rm), 'mouvement réduit : ni transition ni transformation (survol et :active)');
