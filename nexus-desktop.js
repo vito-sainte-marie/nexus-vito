@@ -416,8 +416,13 @@ async function nexusVerifierAlertesFdj() {
     if (typeof nexusClient === 'undefined') return;
     const { data: { session } } = await nexusClient.auth.getSession();
     if (!session) return;
-    const { data: employee, error: eEmp } = await nexusClient.from('employees').select('site_id').eq('id', session.user.id).maybeSingle();
-    if (eEmp || !employee) return;
+    // Lot 4b-quinquies : la fiche est déjà lue par le menu (nexusRoleGestion) : on la reprend ; absente (menu non installé), lecture directe d'avant.
+    let employee = nexusEmployeMenu && nexusEmployeMenu.site_id ? nexusEmployeMenu : null;
+    if (!employee) {
+      const { data: lu, error: eEmp } = await nexusClient.from('employees').select('site_id').eq('id', session.user.id).maybeSingle();
+      if (eEmp || !lu) return;
+      employee = lu;
+    }
     const { count, error } = await nexusClient.from('fdj_alertes')
       .select('id', { count: 'exact', head: true }).eq('site', employee.site_id).eq('vue', false).eq('resolue_automatiquement', false);
     if (error) { console.error('Vérification alertes FDJ (sidebar):', error); return; }
@@ -448,7 +453,10 @@ async function nexusVerifierAlerteAchats() {
     if (typeof nexusClient === 'undefined') return;
     const { data: { session } } = await nexusClient.auth.getSession();
     if (!session) return;
-    const { data: employee } = await nexusClient.from('employees').select('site_id, role').eq('id', session.user.id).maybeSingle();
+    // Lot 4b-quinquies : même fiche que le menu (rôle et site déjà lus) ; absente, lecture directe d'avant.
+    const employee = nexusEmployeMenu && nexusEmployeMenu.site_id && nexusEmployeMenu.role
+      ? nexusEmployeMenu
+      : (await nexusClient.from('employees').select('site_id, role').eq('id', session.user.id).maybeSingle()).data;
     if (!employee || !['manager', 'gerant'].includes(employee.role)) return;
     const lien = document.querySelector('.nexus-sidebar-link[href="NEXUS-Campagne-v2.html"]');
     if (!lien) return;
@@ -456,6 +464,8 @@ async function nexusVerifierAlerteAchats() {
     const jour = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const { data: camps } = await nexusClient.from('campagnes_nexus').select('id, date_debut, date_fin').eq('site', employee.site_id).gte('date_fin', jour);
     // Délai de commande du site (dernière version des réglages d'achat), comme le moteur ; 7 jours à défaut.
+    // Lot 4b-quinquies : le délai ne sert qu'à juger une campagne : sans campagne à venir, aucune lecture des réglages.
+    if (!(camps || []).length) return;
     const { data: regs } = await nexusClient.from('campagne_achats_reglages').select('version, delai_commande_jours').eq('site', employee.site_id);
     const dernier = (regs || []).reduce((m, r) => (!m || r.version > m.version ? r : m), null);
     const delai = dernier && Number(dernier.delai_commande_jours) >= 0 ? Number(dernier.delai_commande_jours) : 7;
@@ -818,12 +828,26 @@ function nexusInstallerPliMenuSidebar() {
 }
 
 // Vrai pour le manager, le gérant et le créateur ; faux pour tout autre cas (employé, session absente, erreur).
+// Lot 4b-quinquies : une page qui a DÉJÀ lu la fiche de l'employé (nexusRequireAuth) la publie dans `window.NEXUS_EMPLOYE_PAGE` (promesse). Le menu en reprend le rôle et le site au lieu de relire
+// la même ligne `employees` (jusqu'à quatre lectures identiques en vue bureau). Garde-fous : promesse absente, refusée, ou consultation d'un autre site par le créateur (le site de la page n'est alors pas
+// celui de la fiche) : lecture directe d'avant, inchangée. Aucune page qui ne publie rien n'est touchée.
+async function nexusEmployeDeLaPage() {
+  try {
+    if (typeof window === 'undefined' || !window.NEXUS_EMPLOYE_PAGE || typeof window.NEXUS_EMPLOYE_PAGE.then !== 'function') return undefined;
+    const e = await window.NEXUS_EMPLOYE_PAGE;
+    if (!e) return null;                                   // redirection de connexion en cours : aucune fiche, aucune lecture
+    if (e.consultation_externe) return undefined;
+    return { role: e.role_reel || e.role, est_createur: e.est_createur, site_id: e.site_id };
+  } catch (err) { return undefined; }
+}
 async function nexusRoleGestion() {
   try {
     if (typeof nexusClient === 'undefined') return false;
     const { data: { session } } = await nexusClient.auth.getSession();
     if (!session) return false;
-    const { data: e } = await nexusClient.from('employees').select('role, est_createur, site_id').eq('id', session.user.id).maybeSingle();
+    const dePage = await nexusEmployeDeLaPage();
+    if (dePage === null) return false;
+    const e = dePage !== undefined ? dePage : (await nexusClient.from('employees').select('role, est_createur, site_id').eq('id', session.user.id).maybeSingle()).data;
     nexusEmployeMenu = e || null;
     return !!e && (e.role === 'manager' || e.role === 'gerant' || e.est_createur === true);
   } catch (err) { return false; }

@@ -21,6 +21,9 @@
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 <!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu (la photo de jour de l'en-tête s'active avec lui). -->
 <script src="nexus-theme.js?v=20261214-1600"></script>
+<!-- Lot 4b-quinquies : la vue bureau est lue ICI, de façon synchrone, avant le premier rendu (même clé que nexus-desktop.js : nexus_vue_bureau, état du menu : nexus_menu_etat_v1).
+     Le Cockpit naît donc dans sa mise en page finale ; nexus-desktop.js, chargé plus bas, ne fait plus que poser la barre latérale à la place déjà réservée. -->
+<script>try{var d=document.documentElement;if(localStorage.getItem('nexus_vue_bureau')==='on'){d.classList.add('nexus-bureau-pre');var m=localStorage.getItem('nexus_menu_etat_v1');if(m==='rail'||m==='cache')d.classList.add('nexus-bureau-pre-'+m);}}catch(e){}</script>
 <style>
   :root{
     --bg:#0B0F14;
@@ -381,6 +384,9 @@
   .urg-reserve{display:none;}
   .urg-reserve[hidden]{display:none !important;}
   .urg-attente{display:flex; align-items:center; justify-content:center; height:100%; box-sizing:border-box; padding:10px 12px; border:1px dashed var(--t-line); border-radius:12px; background:var(--t-panel); font-family:var(--mono); font-size:10.5px; color:var(--t-mid); text-align:center;}
+  /* Lot 4b-quinquies : une case d'attente a EXACTEMENT la hauteur d'une carte (168 px, 136 px dès 700 px) : la rangée est tenue même si la grille change de gabarit. */
+  .urg-attente{min-height:168px;}
+  @media (min-width:700px){ .urg-attente{min-height:136px;} }
   .urgences-suite{color:var(--t-mid);}
   /* Lot 4b-quater : le bandeau « chargement plus long que prévu » a SA place dans le flux, sous la synthèse, sur la largeur du contenu, une ligne, boutons à droite ; jamais dans l'en-tête ni dans la grille. */
   #cockpitLongue{display:block;}
@@ -411,11 +417,13 @@
   .synthese-pourquoi p{margin:8px 0 8px; font-size:12.5px; line-height:1.5; color:var(--t-text);}
   .synthese-meta{font-family:var(--mono); font-size:10.5px; line-height:15px; color:var(--text-dim); margin-top:4px;}
   body.nexus-desktop .synthese-titre, body.nexus-desktop .synthese-meta{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  /* Lot 4b-quinquies : hors vue bureau le titre tient sur deux lignes au plus, hauteur FIXE (34 px) : « en cours, N pour l'instant (stock en lecture) » et le total final occupent la même hauteur, rien ne bouge à l'arrivée du stock. Le texte entier reste dans le titre (title). */
+  body:not(.nexus-desktop) .synthese-titre{height:34px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;}
   /* Lot 4b (référentiel v1.2) : plus de grand conteneur rouge. Une carte compacte par urgence (§ 5 : bordure fine --t-line, fond --t-panel, rayon 12 px, sans lueur) ; le rouge ne marque que la criticité,
      écrite en toutes lettres (§ 5 : la couleur ne porte jamais seule l'information). Hauteur de carte fixe : la réserve du HTML (#urgencesReserve) calcule exactement la même hauteur. */
   .urgences{margin:12px 20px 0;}
   .urgences[hidden]{display:none;}
-  .urgences-titre{height:16px; line-height:16px; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
+  .urgences-titre{height:16px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--t-mid); margin-bottom:10px;}
   .urgences-nb{margin-left:6px; color:var(--t-text);}
   .urg-grille{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:168px; gap:8px;}
   @media (min-width:700px){ .urg-grille{grid-auto-rows:136px; grid-template-columns:repeat(3,minmax(0,1fr));} }
@@ -516,6 +524,18 @@
   #nouvellesTitle{justify-content:flex-start; flex-wrap:wrap; gap:2px 10px;}
   #nouvellesPeriode{letter-spacing:0.04em;}
   @media (max-width:480px){ #nouvellesTitle{flex-direction:column; align-items:flex-start; gap:4px;} }
+  /* Lot 4b-quinquies : mise en page de la vue bureau dès le premier rendu (aucun décalage quand nexus-desktop.js arrive). Mêmes valeurs que la coquille partagée : la barre latérale réserve 230 px
+     (270 dès 1600 px, 68 px en rail, 0 masquée avec 16 px de marge) ; sa place est tenue par un bloc vide jusqu'à ce que la vraie barre soit posée. */
+  html.nexus-bureau-pre body.nexus-desktop{justify-content:flex-start !important; align-items:stretch;}
+  html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important;}
+  html.nexus-bureau-pre body.nexus-desktop > .phone{max-width:none !important; flex:1; min-width:0; border-left:none !important;}
+  html.nexus-bureau-pre body.nexus-desktop .desktop-grid{column-count:2; column-gap:20px; column-fill:balance;}
+  html.nexus-bureau-pre body.nexus-desktop .desktop-grid > *{break-inside:avoid;}
+  html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{content:""; flex:0 0 230px; min-height:100vh;}
+  @media (min-width:1600px){ html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:270px;} }
+  html.nexus-bureau-pre-rail body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:68px;}
+  html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
+  html.nexus-bureau-pre-cache body.nexus-desktop > .phone{margin-left:16px;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -528,7 +548,7 @@
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-banniere-station.js?v=20261214-1500"></script>
 <script src="nexus-icones.js?v=20261213p2"></script>
-<script src="nexus-desktop.js?v=20261214h5"></script>
+<script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-vocabulaire.js?v=20260904-0104"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
@@ -545,6 +565,7 @@
 <script src="nexus-risques-donnees.js?v=20261214g1"></script>
 </head>
 <body>
+<script>/* Lot 4b-quinquies : classe de vue bureau posée avant tout contenu (avant le premier rendu) */(function(){if(document.documentElement.classList.contains('nexus-bureau-pre'))document.body.classList.add('nexus-desktop');})();</script>
 <div class="phone">
   <div class="header nx-entete nx-entete--grand cockpit-bandeau nsk-sec" id="nexus-header" data-state="wait" aria-busy="true" aria-label="En-tête du Cockpit">
     <div class="entete-texte">
@@ -1356,7 +1377,12 @@
         let repere = 0;
         try { const h = JSON.parse(localStorage.getItem('nexus.cockpit.urgences') || 'null'); repere = (h && Math.floor(Number(h.n))) || 0; } catch (e) {}
         if (!STOCK_EN_COURS) { try { localStorage.setItem('nexus.cockpit.urgences', JSON.stringify({ n: nUrg })); } catch (e) {} } // simple repère de hauteur pour le prochain chargement, aucun envoi
-        const attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;
+        let attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;
+        // Les places attendues sont comptées par RANGÉE entière (2 colonnes sous 700 px, 3 dès 700 px) : une urgence de plus qui arrive remplit une case libre de la dernière rangée au lieu d'en ouvrir une.
+        // Dès 1100 px le nombre de colonnes suit le nombre d'urgences (data-n) : pas de complément.
+        const largeurEcran = (typeof window !== 'undefined' && Number(window.innerWidth)) || 0;
+        const colonnes = largeurEcran <= 0 || largeurEcran >= 1100 ? 0 : (largeurEcran >= 700 ? 3 : 2);
+        if (colonnes && nUrg + attente > 0) attente = Math.ceil((nUrg + attente) / colonnes) * colonnes - nUrg;
         urgEl.hidden = nUrg + attente === 0;
         const reserve = document.getElementById('urgencesReserve'); if (reserve) reserve.hidden = true; // les urgences (ou leurs places) sont là : la réserve du chargement n'a plus lieu d'être (elle doublait la hauteur)
         const items = r.urgences.plans.map(({ p, i }) => ({ p, i })).concat(r.urgences.signaux.map(s => ({ s }))).map((u, k) => carteUrgence(u, k));
@@ -2159,7 +2185,10 @@
         NexusBanniereStation.suivreTheme();
       } catch (e) {}
     }
-    const CHARGEMENT_COCKPIT = nexusRequireAuth().then(async employee => {
+    // Lot 4b-quinquies : la fiche employé lue ICI est publiée pour le menu (nexus-desktop.js) : une seule lecture de `employees` au lieu de deux (mobile) à quatre (bureau).
+    const AUTH_COCKPIT = nexusRequireAuth();
+    window.NEXUS_EMPLOYE_PAGE = AUTH_COCKPIT;
+    const CHARGEMENT_COCKPIT = AUTH_COCKPIT.then(async employee => {
       if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
       if (!nexusRequireGestion(employee, { createur: true })) return; // garde partagée, avant tout chargement de données
       employeeCourantId = employee.id;

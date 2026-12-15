@@ -20,7 +20,7 @@ function statique(dir) {
   ok(iAll > 0 && !/Promise\.all\(\[[^\]]*pStock/.test(pc), 'le stock n\'est PAS dans l\'attente commune : il ne retient plus ni les groupes, ni la synthèse, ni les urgences');
   ok(/return assembler\(await pStock\)/.test(pc) && /CHARGEMENT_STOCK = pStock\.then/.test(pc) && /return assembler\(\[\]\)/.test(pc), 'la relecture (geste, rappel) attend le stock comme avant ; le premier chargement le complète ensuite avec le même classement');
   ok(/if \(gen !== STOCK_GEN\) return;/.test(pc), 'une relecture plus récente n\'est jamais écrasée par une arrivée tardive du stock');
-  const flux = sansComm(corps(CK, 'const CHARGEMENT_COCKPIT = nexusRequireAuth().then(async employee =>').length ? CK.slice(CK.indexOf('const CHARGEMENT_COCKPIT')) : '');
+  const flux = sansComm(corps(CK, 'const CHARGEMENT_COCKPIT = AUTH_COCKPIT.then(async employee =>').length ? CK.slice(CK.indexOf('const CHARGEMENT_COCKPIT')) : '');
   const iPlans = flux.indexOf('PLANS_ACTION = await pPlans');
   ok(iPlans > 0 && flux.indexOf('construirePlansAction({ differerStock: true })') > 0 && flux.indexOf('const pPoste') < iPlans && flux.indexOf('const pSite') < iPlans && flux.indexOf('const pServices') < iPlans, 'plans, poste du jour, identité du commerce et services ouverts partent ensemble, avant l\'attente des plans');
   ok(flux.indexOf('poserPhotoEntete();') > 0 && flux.indexOf('poserPhotoEntete();') < flux.indexOf('const pPlans') && /insertAdjacentElement\('afterbegin', photoEntete\)/.test(flux), 'la photo de l\'en-tête est posée avant toute lecture et reprise après la réécriture de l\'en-tête');
@@ -34,7 +34,7 @@ function statique(dir) {
   ok(/var T = \{ APPEAR: 300, MIN: 320, LONG: 5000 \};/.test(sk), 'le délai du bandeau (T.LONG = 5000 ms) n\'est pas touché');
   // vide de réserve et cases d'attente
   ok(/const reserve = document\.getElementById\('urgencesReserve'\); if \(reserve\) reserve\.hidden = true;/.test(CK) && /\.urg-reserve\[hidden\]\{display:none !important;\}/.test(CK), 'la réserve du chargement est retirée dès que les urgences (ou leurs places) sont rendues : elle ne double plus la hauteur');
-  ok(/const attente = STOCK_EN_COURS \? Math\.max\(0, repere - nUrg\) : 0;/.test(CK) && /if \(!STOCK_EN_COURS\) \{ try \{ localStorage\.setItem/.test(CK), 'tant que le stock se lit : des places tiennent les urgences attendues et le repère n\'est pas écrit avec un compte partiel');
+  ok(/let attente = STOCK_EN_COURS \? Math\.max\(0, repere - nUrg\) : 0;/.test(CK) && /if \(!STOCK_EN_COURS\) \{ try \{ localStorage\.setItem/.test(CK), 'tant que le stock se lit : des places tiennent les urgences attendues et le repère n\'est pas écrit avec un compte partiel');
   ok(/STOCK_EN_COURS \? \{ n: pt0\.n, texte: pt0\.n \? `Vos priorités opérationnelles : en cours, \$\{pt0\.n\} pour l'instant \(stock en lecture\)`/.test(CK), 'synthèse : le total est marqué « en cours, N pour l\'instant » tant que le stock se lit');
   ok(/\.urg-attente\{[^}]*height:100%;[^}]*border:1px dashed var\(--t-line\)/.test(CK), 'une case d\'attente a la hauteur d\'une carte (la grille garde ses lignes) : aucune urgence tardive ne décale');
   // badge
@@ -117,7 +117,7 @@ const classe = (g, p) => { const c = g.NexusClassement.classerPlan(p, AUJ); retu
     ['bandeau dans l\'en-tête', '<div id="cockpitLongue" aria-live="polite"></div>', '', 'NEXUS-Cockpit-v2.html'],
     ['bandeau non rangé', "if (n && n.classList && n.classList.contains('nsk-longload') && n.parentNode !== place) place.appendChild(n);", 'void 0;'],
     ['réserve non retirée (vide de 300 px)', "if (reserve) reserve.hidden = true;", ''],
-    ['urgence tardive qui décale (plus de case d\'attente)', 'const attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;', 'const attente = 0;'],
+    ['urgence tardive qui décale (plus de case d\'attente)', 'let attente = STOCK_EN_COURS ? Math.max(0, repere - nUrg) : 0;', 'let attente = 0;'],
     ['total présenté comme final pendant la lecture', "STOCK_EN_COURS ? { n: pt0.n,", "false ? { n: pt0.n,"],
     ['repère partiel écrit pendant la lecture', "if (!STOCK_EN_COURS) { try { localStorage.setItem", "if (true) { try { localStorage.setItem"],
     ['badge non empilé en bureau étroit', '@container (min-width:700px){ body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;} }', 'body.nexus-desktop .plan-head{display:flex; align-items:center; gap:12px;}'],
