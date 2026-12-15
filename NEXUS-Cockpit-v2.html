@@ -558,7 +558,7 @@
   .synthese-phrase b{font-weight:600;}
   /* Jour : aucun texte ambre sur le panneau relevé ni sur la teinte ambre (4,46:1 et 4,39:1 avec le jeton partagé) : le texte prend l'ambre foncé du thème, la bordure reste ambre (contrainte de Guardian, 7735586658). */
   :root[data-theme="jour"] .urg-carte[aria-expanded="true"] .urg-qualif-texte[data-niveau="anomalie"], :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-nom, :root[data-theme="jour"] .groupe-tuile[data-groupe="agir"][aria-expanded="true"] .groupe-alerte{color:var(--amber-text, var(--t-amber));}
-  /* Lot R3a : trois cartes-compteurs cliquables (zone d'appui de 72 px mobile, 48 px sous 360 px), cibles de défilement à marge haute et basse (barre du bas), pas de contour de focus sur la cible elle-même. */
+  /* Lot R3a : trois cartes-compteurs cliquables (zone d'appui de 72 px mobile, 64 px sous 360 px, toujours une seule rangée de trois), cibles de défilement à marge haute et basse (barre du bas), pas de contour de focus sur la cible elle-même. */
   .kpis{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 12px;}
   .kpi{display:grid; grid-template-columns:auto 1fr; grid-template-areas:"ico nb" "lib lib"; align-items:center; row-gap:2px; min-height:72px; padding:10px 8px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; color:var(--text); font:inherit; text-align:left; cursor:pointer; touch-action:manipulation;}
   .kpi.urgent{border-color:var(--nbe-critique, var(--red));}
@@ -567,7 +567,10 @@
   .kpi .nb{grid-area:nb; justify-self:end; font-family:var(--sans); font-size:26px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums;}
   .kpi .lib{grid-area:lib; font-size:12px; color:var(--text-mid); line-height:1.25; white-space:nowrap;}
   .kpi:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
-  @media (max-width:359px){ .kpis{grid-template-columns:1fr;} .kpi{grid-template-columns:auto 1fr auto; grid-template-areas:"ico lib nb"; min-height:48px; padding:6px 12px; column-gap:10px;} .kpi .lib{white-space:normal;} }
+  /* 320 px : les trois cartes restent sur UNE rangée (bande compacte) ; pictogramme au-dessus du chiffre n'est pas nécessaire : il se réduit, le libellé reste entier et la police courante n'est pas réduite. */
+  @media (max-width:359px){ .kpis{gap:6px;} .kpi{padding:8px 4px; min-height:64px; column-gap:4px;} .kpi .kpi-ico, .kpi .kpi-ico img{width:20px; height:20px;} .kpi .nb{font-size:24px;} .kpi .lib{white-space:normal; overflow-wrap:anywhere;} }
+  /* 320 px : la tuile réserve la place de son chevron (à droite) et réduit son pictogramme, pour que « aujourd'hui » ne passe pas dessous. */
+  @media (max-width:359px){ .groupe-tuile{gap:8px; padding:10px 24px 10px 8px;} .groupe-picto{width:36px; height:36px;} .groupe-picto > img, .groupe-picto > svg{width:36px; height:36px;} }
   body.nexus-desktop .kpis{gap:12px;}
   body.nexus-desktop .kpi{grid-template-columns:auto 1fr auto; grid-template-areas:"ico lib nb"; min-height:64px; padding:10px 16px; column-gap:12px;}
   body.nexus-desktop .kpi .lib{font-size:13px;}
@@ -660,8 +663,8 @@
     <div id="cockpitLongue" aria-live="polite"></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
-        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir" hidden></span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
-        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser" hidden></span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-picto" data-picto="developper" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-aide" id="aide-developper">baisses de chiffre d'affaires</span><span class="groupe-alerte" id="alerte-developper"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-picto" data-picto="suivre" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-aide" id="aide-suivre">à réexaminer</span><span class="groupe-alerte" id="alerte-suivre"></span></span></button>
       </div>
@@ -1579,7 +1582,7 @@
       GROUPES.forEach(g => {
         const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
         const h = document.getElementById('aide-' + g); if (h) h.textContent = aideTuile(g, r);
-        if (c && g !== 'agir' && g !== 'organiser') c.textContent = String(r.comptes[g]); // Agir et Organiser : leur nombre est écrit sur la carte-compteur (un seul endroit)
+        if (c) c.textContent = String(r.comptes[g]); // la tuile Agir et la carte Interventions (idem Organiser) lisent la MÊME variable r.comptes : aucun calcul parallèle
         if (t) t.classList.toggle('vide', r.comptes[g] === 0);
         if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
         if (t) t.setAttribute('aria-label', NOM_GROUPE[g] + ' : ' + r.comptes[g] + ' action' + (r.comptes[g] > 1 ? 's' : ''));

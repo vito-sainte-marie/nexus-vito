@@ -8,7 +8,7 @@ const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 const ETATS = require('./nexus-etats-conseiller.js');
-// Lot R3a : les compteurs Urgences, Interventions (Agir) et À organiser sont écrits UNE fois, sur les trois cartes-compteurs de la synthèse ; ni le titre des urgences, ni la phrase, ni les tuiles Agir/Organiser ne les répètent.
+// Lot R3a : les compteurs Urgences, Interventions (Agir) et À organiser sont écrits sur les trois cartes-compteurs ET (Agir, Organiser) dans leur tuile, depuis la MÊME variable r.comptes ; ni le titre des urgences ni la phrase ne répètent les chiffres.
 const carteCompteur = (html, cible) => { const m = String(html).match(new RegExp('data-cible="' + cible + '"[^>]*>(?:(?!</button>).)*?<span class="nb">(\\d+)</span>')); return m ? Number(m[1]) : null; };
 const titreUrgencesSansNombre = (html) => /Urgences qualifiées(?! <span class="urgences-nb")/.test(html) && !/urgences-nb/.test(html);
 
@@ -134,7 +134,7 @@ function verifier(CK) {
     const Z = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); Z.api.renderGroupes(); Z.api.majTuiles(Z.api.repartition()); Z.api.ouvrirGroupe('suivre', true); Z.api.majTuiles(Z.api.repartition());
     v('le choix du manager n\'est pas écrasé par un rendu suivant', Z.api.getOuvert().o === 'suivre');
     X.api.majTuiles(X.api.repartition());
-    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === '' && X.w.el('compte-organiser').textContent === '' && X.w.el('compte-suivre').textContent !== '' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
+    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'agir')) && X.w.el('compte-organiser').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'organiser')) && X.w.el('compte-suivre').textContent !== '' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
     // 5. clic : « Voir les N autres » et tuile
     const clic = X3.w.ecouteurs.click ? X3.w.ecouteurs.click[0] : null;
     v('un écouteur de clic gère les tuiles et « Voir les autres »', typeof clic === 'function');
@@ -326,7 +326,8 @@ const MUT = [
   ['période non repliée sous 480 px', rep('@media (max-width:480px){ #nouvellesTitle{flex-direction:column;', '@media (max-width:480px){ #nouvellesTitleX{flex-direction:column;')],
   ['compteur réécrit dans la phrase de synthèse', rep("return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles' };", "return { n: nbUrgent + agir + organiser, texte: 'Vos priorités opérationnelles : ' + (nbUrgent + agir + organiser) + ' (' + nbUrgent + ' urgences)' };")],
   ['compteur des urgences réécrit dans le titre du bloc', rep("Urgences qualifiées${STOCK", "Urgences qualifiées <span class=\"urgences-nb\">${nUrg}</span>${STOCK")],
-  ['compteurs Agir et À organiser réécrits dans leurs tuiles', rep("if (c && g !== 'agir' && g !== 'organiser') c.textContent", "if (c) c.textContent")],
+  ['la tuile Agir calcule son nombre autrement que la carte Interventions', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] + (g === 'agir' ? 1 : 0));")],
+  ['la tuile Organiser calcule son nombre autrement que la carte À organiser', rep("if (c) c.textContent = String(r.comptes[g]);", "if (c) c.textContent = String(r.comptes[g] - (g === 'organiser' ? 1 : 0));")],
   ['la carte Interventions ne lit plus la même répartition', rep("${carte('agir', agir, 'Interventions')}", "${carte('agir', agir + 1, 'Interventions')}")],
   ['animation sur les cartes d\'urgence', rep('.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}', '.urg-carte:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;} .urg-carte{transition:0.15s;}')],
 ];
