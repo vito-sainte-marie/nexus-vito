@@ -395,7 +395,7 @@ Outil proposé : `outils/epreuve-droits-validation/garde-rls.sql`, **sur Test se
 begin transaction read only;
 
 with pol as (
-  select polname, polcmd, polpermissive,
+  select polname::text as polname, polcmd::text as polcmd, polpermissive,   -- "char" et name convertis : `text || "char"` est ambigu (42725)
          array(select rolname from pg_roles r where r.oid = any(p.polroles) order by 1) as roles,
          regexp_replace(coalesce(pg_get_expr(polqual, polrelid), ''), '\s+', ' ', 'g')      as using_,
          regexp_replace(coalesce(pg_get_expr(polwithcheck, polrelid), ''), '\s+', ' ', 'g') as check_
@@ -426,7 +426,7 @@ controles as (
          exists (select 1 from pg_trigger t
                   where t.tgrelid = 'public.audits_caisse'::regclass
                     and t.tgname = 'trg_audits_caisse_droits_validation'
-                    and t.tgenabled = 'O' and not t.tgisinternal)
+                    and t.tgenabled::text = 'O' and not t.tgisinternal)
   union all
   select 'D6 politique de recette réservée à nexus_ci_recette',
          not exists (select 1 from pg_policy p
@@ -517,6 +517,8 @@ grep -q 'VERDICT DROITS_VALIDATION_OK' sortie.txt && grep -q 'APRES_ROLLBACK_OK'
 
 **Contre-épreuve** (facultative, même procédure, autre dossier) : dans `projet-droits-validation.sql`, supprimer la ligne `new.valide_par_piste := v_uid;` du bloc Piste (celle que commente « écrase toute signature restée ») doit faire rougir V11 ; remplacer `if v_transmis and new.valide_par_piste <> v_uid then` par `if false then` doit faire rougir V6. Dans les deux cas, la ligne attendue est `VERDICT DROITS_VALIDATION_ROUGE`.
 
+**Correction après la première passe (Guardian 7741419388).** Sur la tête `71b0ebac`, la passe s'est arrêtée sans verdict : `ERROR 42725: operator is not unique: text || "char"` dans D2. `pg_policy.polcmd` est de type `"char"` et `polname` de type `name`. Les deux sont maintenant convertis en `text` dès la sous-requête `pol`, donc dans D2, dans `ecr` et dans toute comparaison qui les lit. `pg_trigger.tgenabled`, aussi de type `"char"`, est converti de la même façon dans D5. La même correction est portée dans §7.1, d'où D1 à D7 sont recopiés. Le projet §3.3 ne lit aucune de ces colonnes et n'est pas touché. Relecture du reste du script : les autres colonnes de catalogue (`tgname`, `rolname` de type `name`, `oid`, `regclass`) ne sont comparées qu'à des littéraux ou à des valeurs de même type, sans concaténation. Le script n'a toujours pas été exécuté par moi.
+
 **Lire un rouge.** Chaque contrôle est une ligne `controle | ok`. Un rouge sur D2 à D4 peut venir de la forme exacte de `pg_get_expr` sur Test, écrite ici d'après les migrations (§8) : il se cale, il ne se contourne pas. Un rouge sur un cas V est un défaut du projet. Un arrêt (`ERROR`, code non nul, pas de ligne `VERDICT`) n'est ni vert ni rouge : la connexion se ferme, la transaction est annulée, rien ne persiste, et la sortie est rendue telle quelle.
 
 ```sql
@@ -603,7 +605,7 @@ select ('d7a00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'e
 -- 4. Forme : D1 à D7 de §7.1, sur le déclencheur posé dans la transaction.
 insert into verdicts
 with pol as (
-  select polname, polcmd,
+  select polname::text as polname, polcmd::text as polcmd,   -- "char" et name convertis : `text || "char"` est ambigu (42725)
          regexp_replace(coalesce(pg_get_expr(polqual, polrelid), ''), '\s+', ' ', 'g')      as using_,
          regexp_replace(coalesce(pg_get_expr(polwithcheck, polrelid), ''), '\s+', ' ', 'g') as check_
     from pg_policy p
@@ -624,7 +626,7 @@ select 'D4 écriture gardée par le site', not exists (select 1 from ecr where e
 union all
 select 'D5 déclencheur de droits présent et actif',
        exists (select 1 from pg_trigger t where t.tgrelid = 'public.audits_caisse'::regclass
-                  and t.tgname = 'trg_audits_caisse_droits_validation' and t.tgenabled = 'O' and not t.tgisinternal)
+                  and t.tgname = 'trg_audits_caisse_droits_validation' and t.tgenabled::text = 'O' and not t.tgisinternal)
 union all
 select 'D6 politique de recette réservée à nexus_ci_recette',
        not exists (select 1 from pg_policy p where polrelid = 'public.audits_caisse'::regclass and polname = 'recette_ci_site_test'
