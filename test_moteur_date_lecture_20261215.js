@@ -22,6 +22,9 @@
 // constructeur `sourcesProduit` (entrées `sources` des cartes Produits) et SEULEMENT pour le littéral `date_lecture: null`. Le moteur ne lit toujours pas
 // la date : c'est le chargeur (`recopierDatesLectureProduits`, dans nexus-conseiller-donnees.js) qui la recopie. Deux mutants doivent rougir : une valeur
 // non nulle dans `sourcesProduit`, une lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`.
+// RETOUCHE DÉCLARÉE (incréments 4 et 5, GO de Guardian 7746653120 et 7746772201, texte et liste des fabriques seulement) : l'exception couvre QUATRE fabriques,
+// `sourcesRuptureReelle`, `sourcesProduit`, `sourcesCaisse` et `sourcesRappel`, chacune pour le seul littéral `date_lecture: null`. Pour chacune, deux mutants
+// doivent rougir : une valeur non nulle dans la fabrique, une lecture de `dates_lecture` dans la fonction qui l'appelle.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const outil = require('./outils/fixtures/moteur-dependances-identite-20261215.js');
@@ -159,7 +162,7 @@ function neutraliser(t, fonction, litteral) {
   const i = t.indexOf('function ' + fonction + '('); if (i < 0) return t; const fin = t.indexOf('\n  }\n', i); const corps = t.slice(i, fin);
   return t.slice(0, i) + corps.replace(litteral, 'X') + t.slice(fin);
 }
-const fabriques = (t) => neutraliser(neutraliser(neutraliser(t, 'sourcesRuptureReelle', 'date_lecture: null, disponibilite:'), 'sourcesProduit', 'date_lecture: null'), 'sourcesCaisse', 'date_lecture: null');
+const fabriques = (t) => neutraliser(neutraliser(neutraliser(neutraliser(t, 'sourcesRuptureReelle', 'date_lecture: null, disponibilite:'), 'sourcesProduit', 'date_lecture: null'), 'sourcesCaisse', 'date_lecture: null'), 'sourcesRappel', 'date_lecture: null');
 function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /dates?_lecture/.test(f === 'nexus-conseiller.js' ? fabriques(texte(f)) : texte(f))).sort(); }
 
 (async () => {
@@ -183,7 +186,7 @@ function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /date
   console.log('Aucun lecteur de la date hors des chargeurs');
   const servis = fs.readdirSync(__dirname).filter((f) => /\.(js|html)$/.test(f) && !/^test_/.test(f) && f !== 'run-tests.js');
   const lecteurs = lecteursDeLaDate(servis, (f) => lire(f));
-  ok(JSON.stringify(lecteurs) === JSON.stringify(CHARGEURS), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture`, hors le littéral `date_lecture: null` des fabriques `sourcesRuptureReelle` et `sourcesProduit` (trouvés : ' + lecteurs.join(', ') + ')');
+  ok(JSON.stringify(lecteurs) === JSON.stringify(CHARGEURS), 'seuls les trois chargeurs nomment `date_lecture`/`dates_lecture`, hors le littéral `date_lecture: null` des quatre fabriques `sourcesRuptureReelle`, `sourcesProduit`, `sourcesCaisse` et `sourcesRappel` (trouvés : ' + lecteurs.join(', ') + ')');
   {
     // Les deux mutants de l'incrément 3 jugés par la MÊME règle de lecture, sur le texte muté de nexus-conseiller.js (les autres fichiers lus sur le disque).
     const mutantsLecture = [
@@ -191,6 +194,8 @@ function lecteursDeLaDate(fichiers, texte) { return fichiers.filter((f) => /date
       ['lecture de `rowsBrut.dates_lecture` dans `calculerCandidatsProduits`', [["    if (!periodeAffichage) return [];\n    // Incrément 3 du lot moteur", "    if (!periodeAffichage) return [];\n    const lus = rowsBrut.dates_lecture;\n    // Incrément 3 du lot moteur"]]],
       ['valeur non nulle dans `sourcesCaisse`', [["      date_lecture: null, disponibilite: 'lue', fraicheur: null, referentiel: null }];", "      date_lecture: '2026-12-14T06:00:00.000Z', disponibilite: 'lue', fraicheur: null, referentiel: null }];"]]],
       ['lecture de `dates_lecture` dans `normaliserCaissePersonne`', [["  function normaliserCaissePersonne(c) {\n", "  function normaliserCaissePersonne(c) {\n    const lus = c.dates_lecture;\n"]]],
+      ['valeur non nulle dans `sourcesRappel`', [["source: 'rappels', nature: 'determinante', date_donnee: null,\n      date_lecture: null,", "source: 'rappels', nature: 'determinante', date_donnee: null,\n      date_lecture: '2026-12-14T06:00:00.000Z',"]]],
+      ['lecture de `dates_lecture` dans `normaliserRappel`', [["  function normaliserRappel(r, aujourdhui) {\n", "  function normaliserRappel(r, aujourdhui) {\n    const lus = r.dates_lecture;\n"]]],
     ];
     for (const [nom, r] of mutantsLecture) {
       const mute = variante({ 'nexus-conseiller.js': lire('nexus-conseiller.js') }, { 'nexus-conseiller.js': r })['nexus-conseiller.js'];

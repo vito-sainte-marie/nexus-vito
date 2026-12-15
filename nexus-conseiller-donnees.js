@@ -287,6 +287,8 @@
     if (!jour) console.error('Rappels : jour de la station indéterminé (sites.timezone) — aucun retard calculé');
     const lignes = data || [];
     const candidats = lignes.filter(r => !(r.fait === true)).map(r => global.NexusConseiller.normaliserRappel(r, jour));
+    // Incrément 5 du lot moteur : la date de lecture de `rappels` est recopiée dans l'entrée `sources` de chaque rappel (ici SEULEMENT).
+    candidats.forEach(n => (n.sources || []).forEach(s => { if (s.source === 'rappels') s.date_lecture = dates.rappels; }));
     if (opts && opts.avecTraitesDuJour) candidats.traites = lignes.filter(r => r.fait === true);
     return poserDatesLecture(candidats, dates);
   }
