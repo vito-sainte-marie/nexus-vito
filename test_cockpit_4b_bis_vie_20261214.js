@@ -21,7 +21,7 @@ function epreuves(dir) {
   ok(/Première action recommandée : <b>/.test(CK) && /Pourquoi cette priorité \?/.test(CK), 'première action et justification dépliable conservées');
   // 2. carte sans doublon
   ok(/intitule = NexusRisques\.sujetSignal\(s\) \|\| domaine/.test(CK) && !/intitule = lg\.entete/.test(CK), 'carte d\'un signal : titre court (« Quart 1 »), le domaine et la qualification ne sont pas répétés dans le titre');
-  ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{intitule\}<\/div>` : ''\}\$\{detail\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
+  ok(/\$\{u\.p \? `<div class="urg-detail-titre">\$\{texteFrHtml\(intitule\)\}<\/div>` : ''\}\$\{texteFrHtml\(detail\)\}/.test(CK), 'volet : le titre n\'est écrit qu\'une fois (celui d\'un signal vient de sa ligne)');
   ok(/<span class="urg-chiffres">/.test(CK) && /\.urg-montant\{[^}]*font-size:22px/.test(CK), 'montant à 22 px au moins, avec les occurrences');
   // hauteurs de carte (la réserve doit suivre : voir test 1c)
   ok(/grid-auto-rows:168px; gap:8px/.test(CK) && /@media \(min-width:700px\)\{ \.urg-grille\{grid-auto-rows:136px;/.test(CK) && /px\(2, 168\)/.test(CK) && /px\(3, 136\)/.test(CK) && /Math\.min\(n, 4\), 136\)/.test(CK), 'hauteurs de carte : 168 px (2 colonnes), 136 px (3 et 4 colonnes), réserve alignée');
