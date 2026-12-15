@@ -68,7 +68,7 @@ ok(modifies.every((f) => /Math\.round\(c\.risqueEur\)\.toLocaleString\('fr-FR'\)
 const bp = CK.slice(CK.indexOf('// BLOC-PASSE-AFFICHAGE-DEBUT'), CK.indexOf('// BLOC-PASSE-AFFICHAGE-FIN'));
 ok(bp.length > 400 && /querySelectorAll\('\[data-texte-moteur\]'\)/.test(bp) && !/observe\(document\.body/.test(bp) && !/passer\w*\(document\.body\)/.test(bp), 'la passe ne vise plus document.body : elle observe uniquement les conteneurs [data-texte-moteur]');
 const marques = [...CK.matchAll(/id="(\w+)" data-texte-moteur/g)].map((m) => m[1]);
-ok(marques.length >= 12 && !marques.some((id) => /geste|rappel|footer/i.test(id)), 'conteneurs marqués dans la page : ' + marques.join(', ') + ' (ni dialogue de geste, ni rappel, ni pied de page)');
+ok(marques.length >= 11 && !marques.includes('urgencesSection') && !marques.includes('briefMini') && !marques.some((id) => /geste|rappel|footer/i.test(id)), 'conteneurs marqués dans la page (urgencesSection et briefMini ne le sont plus depuis R3b : le composant des montants y vit, le format est appliqué au rendu) : ' + marques.join(', ') + ' (ni dialogue de geste, ni rappel, ni pied de page)');
 // DOM simulé minimal : un élément sait dire s'il a un ancêtre exclu (closest) ; les exclusions sont celles de SELECTEUR_EXCLUS lu dans la page.
 const sel = bp.match(/const SELECTEUR_EXCLUS = '([^']+)'/)[1];
 const exclusions = sel.split(',').map((x) => x.trim());

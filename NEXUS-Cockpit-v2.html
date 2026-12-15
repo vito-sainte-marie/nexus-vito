@@ -576,6 +576,19 @@
   body.nexus-desktop .kpi .lib{font-size:13px;}
   #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:72px;}
   #urgencesSection:focus, .groupe-panneau:focus{outline:none;}
+  /* Lot R3b : composant unique des montants (.mnt) ; la taille vient du conteneur, centimes et unité plus petits (0,72 em), chiffres tabulaires, jamais de coupure ; Plex Sans. */
+  .mnt{display:inline-block; white-space:nowrap; font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600; line-height:1.1; vertical-align:baseline;}
+  .mnt .mnt-dec, .mnt .mnt-dev{font-size:.72em; font-weight:500; color:var(--text-mid);}
+  .mnt.mnt-neg .mnt-ent{color:var(--red);}
+  .mnt.mnt-nd{font-weight:500; color:var(--text-mid);}
+  .urg-montant .mnt{font-size:inherit;}
+  /* Action prioritaire compacte : contexte, indicateur, échéance et accès au détail sur des lignes naturelles (aucune hauteur fixe). */
+  .action-prio{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-top:8px;}
+  .action-prio-ctx{font-size:12px; font-weight:600; color:var(--text-mid);}
+  .action-prio-ind{font-size:28px; line-height:1.1; color:var(--text);}
+  .action-prio-ech{font-size:12px; color:var(--text-mid);}
+  .action-voir{min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:10px; background:transparent; color:var(--cyan); font:600 13px var(--sans); cursor:pointer; touch-action:manipulation;}
+  .action-voir:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -653,7 +666,7 @@
       <p id="gesteStatut" class="geste-statut" role="alert"></p>
       <div class="geste-actions"><button type="button" id="gesteAnnuler">Annuler</button><button type="button" id="gesteConfirmer" disabled>Confirmer</button></div>
     </div>
-    <div class="synthese" id="briefMini" data-texte-moteur aria-live="polite">
+    <div class="synthese" id="briefMini" aria-live="polite">
       <div class="kpis" aria-hidden="true"><span class="kpi"></span><span class="kpi"></span><span class="kpi"></span></div>
       <div class="brief-date"><span class="nsk ck-sq-date" data-k="txt">&nbsp;</span></div>
       <div class="synthese-entete"><h2 class="synthese-titre">Vos priorités opérationnelles</h2></div>
@@ -690,7 +703,7 @@
           var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
           r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
     </script>
-    <div class="urgences" id="urgencesSection" data-texte-moteur role="region" aria-label="Urgences qualifiées" hidden></div>
+    <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
       <div id="listeAgir" data-texte-moteur></div>
@@ -1193,6 +1206,20 @@
       if (u === '€' && d !== undefined) { const c = Math.round(Number(chiffres + '.' + d) * 100); const e = c % 100; chiffres = String(Math.floor(c / 100)); d = e ? String(e).padStart(2, '0') : undefined; }
       return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (d !== undefined ? ',' + d : '') + '\u00a0' + u;
     });
+    // Lot R3b : COMPOSANT UNIQUE des chiffres principaux (convention des montants du gérant, fiche du Design System) : une fonction de rendu, une classe CSS `.mnt`, aucune copie.
+    // Partie entière en taille et graisse principales, centimes plus petits, € insécable solidaire, chiffres tabulaires. Centimes toujours conservés (« 120,00 € »), jamais k€ ni M€.
+    // La valeur reçue est celle de la source : rendu au centime seulement, aucun nombre n'est renvoyé, aucune comparaison ni agrégation ne passe par ici.
+    // JAMAIS appliqué dans un conteneur data-texte-moteur (phrases des moteurs : une seule taille, format de texteFr).
+    const montantHtml = (v) => {
+      const n = Number(v);
+      if (v === null || v === undefined || v === '' || !isFinite(n)) return '<span class="mnt mnt-nd" role="text" aria-label="montant non disponible">\u2014</span>';
+      const c = Math.round(Math.abs(n) * 100), cts = c % 100;
+      const neg = n < 0 && c > 0, ent = String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+      const lib = (neg ? '\u2212' : '') + ent + ',' + (cts < 10 ? '0' : '') + cts + '\u00a0\u20ac';
+      return `<span class="mnt${neg ? ' mnt-neg' : ''}" role="text" aria-label="${lib}"><span class="mnt-ent">${neg ? '\u2212' : ''}${ent}</span><span class="mnt-dec">,${cts < 10 ? '0' : ''}${cts}</span><span class="mnt-dev">\u00a0\u20ac</span></span>`;
+    };
+    // Texte de moteur composé d'HTML : le format de texteFr s'applique aux seuls textes, jamais au balisage.
+    const texteFrHtml = (h) => String(h).replace(/(<[^>]*>)|([^<]+)/g, (m, balise, texte) => balise ? balise : texteFr(texte));
     // BLOC-FORMAT-FR-FIN
     // Application à l'affichage, LIMITÉE aux conteneurs marqués data-texte-moteur (ceux qui affichent des textes de moteurs). Jamais : champs de saisie, zones éditables, dialogue de geste (motif), zone technique.
     // Le MutationObserver n'observe que ces conteneurs. Chaque nœud texte passe par texteFr une seule fois (le résultat est stable).
@@ -1409,25 +1436,25 @@
     function montantEtOccurrences(texte) {
       const t = String(texte || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
       let m = t.match(/Impact mesuré \((\d+(?:[.,]\d+)?) €\) sur (\d+) occurrences?/);
-      if (m) return { montant: euros(Number(m[1].replace(',', '.'))), occ: Number(m[2]) };
+      if (m) return { montant: euros(Number(m[1].replace(',', '.'))), valeur: Number(m[1].replace(',', '.')), occ: Number(m[2]) };
       m = t.match(/Impact mesuré de (\d+(?:[.,]\d+)?) €/);
-      if (m) return { montant: euros(Number(m[1].replace(',', '.'))), occ: 0 };
+      if (m) return { montant: euros(Number(m[1].replace(',', '.'))), valeur: Number(m[1].replace(',', '.')), occ: 0 };
       m = t.match(/(\d[\d   ]*(?:[.,]\d+)?)\s?€/);
-      return m ? { montant: euros(Number(m[1].replace(/[\s  ]/g, '').replace(',', '.'))), occ: 0 } : { montant: '', occ: 0 };
+      return m ? { montant: euros(Number(m[1].replace(/[\s  ]/g, '').replace(',', '.'))), valeur: Number(m[1].replace(/[\s  ]/g, '').replace(',', '.')), occ: 0 } : { montant: '', valeur: null, occ: 0 };
     }
     function carteUrgence(u, k) {
-      let id, domaine, qualif, intitule, montant, occ, action, detail, icone;
+      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone;
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
         icone = ic[0]; domaine = ic[1]; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
-        const m = montantEtOccurrences(p.impactAttendu); montant = m.montant; occ = m.occ;
+        const m = montantEtOccurrences(p.impactAttendu); montant = m.montant; valeur = m.valeur; occ = m.occ;
         action = p.moteur === 'rappel' ? 'Marquer comme fait' : (p.libelleAction || `Aller vérifier dans ${(MOTEUR_LABEL[p.moteur] || p.cible)}`);
         id = `plan-${u.i}`; detail = corpsPlan(p);
       } else {
         const s = u.s, lg = ligneSignal(s), motif = (s.historique_transitions && s.historique_transitions.length) ? s.historique_transitions[s.historique_transitions.length - 1].motif : '';
         icone = ICONE_URGENCE_SIGNAL[s.domaine]; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
-        intitule = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; occ = m.occ || Number(s.recurrence_count) || 0;
+        intitule = NexusRisques.sujetSignal(s) || domaine; const m = montantEtOccurrences(motif); montant = m.montant; valeur = m.valeur; occ = m.occ || Number(s.recurrence_count) || 0;
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
@@ -1435,11 +1462,11 @@
         carte: `<button type="button" class="urg-carte" id="${id}" aria-expanded="false" aria-controls="${det}">
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
-          <span class="urg-intitule">${intitule}</span>
-          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montant}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
-          ${action ? `<span class="urg-action">${action}</span>` : ''}
+          <span class="urg-intitule">${texteFrHtml(intitule)}</span>
+          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur)}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
+          ${action ? `<span class="urg-action">${texteFrHtml(action)}</span>` : ''}
         </button>`,
-        detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden>${u.p ? `<div class="urg-detail-titre">${intitule}</div>` : ''}${detail}</section>`,
+        detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden>${u.p ? `<div class="urg-detail-titre">${texteFrHtml(intitule)}</div>` : ''}${texteFrHtml(detail)}</section>`,
       };
     }
     function ouvrirUrgence(carte) {
@@ -1599,6 +1626,8 @@
       return true;
     }
     document.addEventListener('click', (e) => {
+      const voir = e.target.closest && e.target.closest('.action-voir');
+      if (voir) { voirDetail(voir.dataset.voir); return; }
       const compteur = e.target.closest && e.target.closest('.compteur-lien');
       if (compteur) { allerA(compteur.dataset.cible); return; }
       const lienMenu = e.target.closest && e.target.closest('.menu-btn');
@@ -1641,8 +1670,8 @@
     function premiereAction(r) {
       const net = t => String(t || '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
       const u = r.urgences.plans[0] || null;
-      if (u) return { texte: net(u.p.decision), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre est celui du tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant. Aucune fraîcheur n'intervient dans le tri des plans." };
-      if (r.urgences.signaux[0]) return { texte: net(ligneSignal(r.urgences.signaux[0]).entete), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre des signaux est celui du tri réel : palier, rang dans le tableau des règles, détection la plus récente, impact en euros décroissant, puis identifiant." };
+      if (u) return { ref: { plan: u.p, id: 'plan-' + u.i }, texte: net(u.p.decision), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre est celui du tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant. Aucune fraîcheur n'intervient dans le tri des plans." };
+      if (r.urgences.signaux[0]) return { ref: { signal: r.urgences.signaux[0], id: 'sig-' + r.urgences.plans.length }, texte: net(ligneSignal(r.urgences.signaux[0]).entete), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre des signaux est celui du tri réel : palier, rang dans le tableau des règles, détection la plus récente, impact en euros décroissant, puis identifiant." };
       const RAISON = {
         agir: "Aucune urgence qualifiée : c'est la première intervention à engager dans Agir, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
         organiser: "Ni urgence ni intervention à engager : c'est la première action à organiser, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
@@ -1650,8 +1679,8 @@
       };
       for (const g of ['agir', 'organiser', 'developper']) {
         const h = r.groupes[g];
-        if (h.plans[0]) return { texte: net(h.plans[0].p.decision), raison: RAISON[g] };
-        if (h.signaux[0]) return { texte: net(ligneSignal(h.signaux[0]).entete), raison: RAISON[g] };
+        if (h.plans[0]) return { ref: { plan: h.plans[0].p, id: 'plan-' + h.plans[0].i }, texte: net(h.plans[0].p.decision), raison: RAISON[g] };
+        if (h.signaux[0]) return { ref: { signal: h.signaux[0], id: null }, texte: net(ligneSignal(h.signaux[0]).entete), raison: RAISON[g] };
       }
       return null;
     }
@@ -1667,6 +1696,29 @@
       const icone = (id) => (typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 24, { decoratif: true, ancien: '' }) : '';
       const carte = (cible, n, lib) => `<button type="button" class="kpi compteur-lien${cible === 'urgences' && n > 0 ? ' urgent' : ''}" data-cible="${cible}" role="listitem" aria-label="${lib} : ${n}${STOCK_EN_COURS ? ' (provisoire, stock en lecture)' : ''}"><span class="kpi-ico" aria-hidden="true">${icone(ICONE_COMPTEUR[cible])}</span><span class="nb">${n}</span><span class="lib">${lib}</span></button>`;
       return `<div class="kpis" role="list">${carte('urgences', nbUrgent, 'Urgences')}${carte('agir', agir, 'Interventions')}${carte('organiser', organiser, 'À organiser')}</div>`;
+    }
+    // Lot R3b : action prioritaire compacte = action brève (la phrase), contexte, indicateur principal (composant des montants), échéance, « Voir le détail ». Aucun tri ni calcul : lecture de la carte déjà choisie par premiereAction.
+    function blocActionPrioritaire(prem) {
+      if (!prem || !prem.ref) return '';
+      let contexte, valeur = null, echeance;
+      if (prem.ref.plan) {
+        const p = prem.ref.plan;
+        contexte = MOTEUR_LABEL[p.moteur] || 'Signal'; valeur = montantEtOccurrences(p.impactAttendu).valeur; echeance = 'Échéance : ' + echeanceEtSource(p).meta;
+      } else {
+        const sg = prem.ref.signal, h = sg.historique_transitions;
+        contexte = NexusRisques.domaineLabelSignal(sg); valeur = montantEtOccurrences((h && h.length) ? h[h.length - 1].motif : '').valeur;
+        const jm = fmtJourMois(sg.derniere_detection_le); echeance = jm ? 'Dernière détection le ' + jm : 'Date de détection non renseignée';
+      }
+      return `<div class="action-prio"><span class="action-prio-ctx">${texteFrHtml(contexte)}</span>${valeur !== null && valeur !== undefined ? `<span class="action-prio-ind">${montantHtml(valeur)}</span>` : ''}<span class="action-prio-ech">${echeance}</span>${prem.ref.id ? `<button type="button" class="action-voir" data-voir="${prem.ref.id}">Voir le détail</button>` : ''}</div>`;
+    }
+    // « Voir le détail » : ouvre la carte de l'action (son pilier si elle y est, ou l'urgence) et y mène, même défilement que les compteurs.
+    function voirDetail(id) {
+      const el = document.getElementById(id); if (!el) return;
+      const pan = el.closest && el.closest('.groupe-panneau'); if (pan) ouvrirGroupe(pan.dataset.groupe, true);
+      if (el.classList.contains('urg-carte') && el.getAttribute('aria-expanded') !== 'true') ouvrirUrgence(el);
+      const reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' });
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     }
     // Défilement vers la cible : doux, sauf si l'utilisateur demande moins de mouvement ; la marge haute est portée par scroll-margin-top (feuille de style), la barre du bas par scroll-margin-bottom.
     function allerA(cible) {
@@ -1693,8 +1745,8 @@
         phrase = 'Aucune priorité à traiter sur les lectures disponibles.';
       } else {
         const prem = premiereAction(r);
-        phrase = prem ? `Première action recommandée : <b>${prem.texte}</b>.` : 'Aucune action à engager en premier.';
-        if (prem) pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier ?</summary><p>${prem.raison}</p></details>`;
+        phrase = prem ? `Première action recommandée : <b>${texteFrHtml(prem.texte)}</b>.` : 'Aucune action à engager en premier.';
+        if (prem) pourquoi = `<details class="synthese-pourquoi"><summary>Pourquoi cette priorité ?</summary><p>${prem.raison}</p></details>`;
       }
       const dates = datesSources();
       const lues = Object.keys(NOM_SOURCE_DATE).filter(k => !SOURCES_NON_LUES.has(k));
@@ -1713,6 +1765,7 @@
         <div class="brief-date">${dateTexte}</div>
         <div class="synthese-entete"><h2 class="synthese-titre" title="${pt.texte}">${pt.texte}</h2></div>
         <div class="synthese-premiere"><div class="synthese-phrase">${phrase}</div>${pourquoi}</div>
+        ${total === 0 ? '' : blocActionPrioritaire(premiereAction(r))}
         ${meta.length ? `<div class="synthese-meta" title="${meta.join(' ')}">${meta.join(' ')}</div>` : ''}
       `;
       majTuiles(r);

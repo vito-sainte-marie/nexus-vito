@@ -77,5 +77,5 @@ ok(/détection la plus récente/.test(raisons[1]) && !/fraîcheur/.test(raisons[
 ok(!/plus grave d'abord|plus proche de son échéance|montant le plus élevé/.test(prem), 'plus aucune règle de tri inventée dans les justifications');
 const cls = fs.readFileSync(path.join(__dirname, 'nexus-conseiller-classement.js'), 'utf8');
 ok(/rangPalier\(a\.c\) - rangPalier\(b\.c\) \|\| a\.c\.rang - b\.c\.rang\s*\|\| impactPlan\(b\.x\) - impactPlan\(a\.x\) \|\| cmpTexte\(String\(a\.x\.candidate_id\)/.test(cls) && /derniere_detection_le/.test(cls.slice(cls.indexOf('function comparerSignaux'), cls.indexOf('function comparerSignaux') + 400)), 'le tri décrit est bien celui du moteur (palier, rang, impact, identifiant ; signaux : détection avant impact), moteur non modifié');
-ok(/<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier \?<\/summary>/.test(CK) && !/<details class="synthese-pourquoi" open/.test(CK), 'la justification reste repliée par défaut');
+ok(/<details class="synthese-pourquoi"><summary>Pourquoi cette priorité \?<\/summary>/.test(CK) && !/<details class="synthese-pourquoi" open/.test(CK), 'la justification reste repliée par défaut');
 console.log('\n' + n + ' vérification(s).');

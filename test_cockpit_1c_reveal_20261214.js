@@ -146,7 +146,7 @@ async function verifier(CK, ST) {
     ['squelette de liste retiré', (c) => c.replace('<span class="nsk ck-sq-carte" data-k="block"></span>', '')],
     ['squelette d\'en-tête incomplet', (c) => c.replace('<span class="nsk ck-sq-greet" data-k="txt">&nbsp;</span>', '')],
     ['urgences animées', (c) => c.replace('#urgencesSection, #urgencesSection *{animation:none !important;}', '')],
-    ['urgences en squelette', (c) => c.replace('id="urgencesSection" data-texte-moteur role="region"', 'id="urgencesSection" data-texte-moteur class="nsk" role="region"')],
+    ['urgences en squelette', (c) => c.replace('id="urgencesSection" role="region"', 'id="urgencesSection" class="nsk" role="region"')],
     ['compteur animé ajouté', (c) => c.replace('<div class="synthese-phrase">', '<div class="synthese-phrase" data-count="3">')],
     ['relance par rechargement retirée', (c) => c.replace('relancer: () => location.reload()', 'relancer: null')],
     ['état partiel retiré', (c) => c.split("window.NexusSkeleton.setState(racine, 'partial')").join('void 0')],
