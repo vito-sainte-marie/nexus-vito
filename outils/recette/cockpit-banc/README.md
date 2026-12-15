@@ -85,3 +85,11 @@ bash outils/build-isole.sh /tmp/bldBanc true && cd /tmp/bldBanc && node test_coc
 
 Parties 1 à 4 (jeux, sources sans adresse ni clé, réécriture, absence de l'artefact public) : toujours jouées. Partie 5 (chargement de la vraie page avec chaque jeu, rôles) : jouée **si Playwright et un arbre construit** sont disponibles, sinon annoncée « SAUTÉ » (jamais comptée verte).
 Ce banc ne mesure ni le rendu, ni le décalage de mise en page, ni les temps : il fournit la page que Guardian mesure dans son navigateur (320, 375, 390, 430 px, tablette, 1440 × 900, 1920 px, Jour et Nuit).
+
+## Lot B3-1 : jeux et épreuves CIBLES du lot B3 (rouges d'abord)
+
+Treize jeux `b3-*` (`?jeu=b3-graves-3j`, etc., `NOMS_B3` dans `donnees.js`) décrivent ce que le Cockpit doit faire APRÈS le lot B3 (fiche de réalisation, section 5 : 5.1 à 5.10, plus les domaines sans délai et les frontières du jour de la station). Ils ne changent pas les onze jeux d'origine (`NOMS`) : l'attendu de `donnees-anciennes` reste 2 jusqu'à B3-2, la cible (5) n'est que dans l'épreuve cible.
+
+- `cible-b3.js` : 21 épreuves sur le vrai code de production (moteur, module de données, classement, normaliseurs, source de la page). `B3_CIBLE=1 node outils/recette/cockpit-banc/cible-b3.js` sort en code 1 tant qu'une épreuve cible est rouge.
+- `cible-b3-navigateur.js` : mêmes cibles sur la vraie page (Playwright, arbre construit), à lancer à la main, hors suite.
+- `test_cockpit_b3_1_jeux_banc_20261215.js` (suite) : jeux bien formés, onze jeux d'origine inchangés (empreinte), état déclaré de chaque épreuve (rouge ou vert) contre le code actuel. B3-2 fera passer ces états au vert, délibérément.
