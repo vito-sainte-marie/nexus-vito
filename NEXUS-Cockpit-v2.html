@@ -625,7 +625,7 @@
       <p id="gesteStatut" class="geste-statut" role="alert"></p>
       <div class="geste-actions"><button type="button" id="gesteAnnuler">Annuler</button><button type="button" id="gesteConfirmer" disabled>Confirmer</button></div>
     </div>
-    <div class="synthese" id="briefMini" aria-live="polite">
+    <div class="synthese" id="briefMini" data-texte-moteur aria-live="polite">
       <div class="brief-date"><span class="nsk ck-sq-date" data-k="txt">&nbsp;</span></div>
       <div class="synthese-entete"><h2 class="synthese-titre">Vos priorités opérationnelles</h2></div>
       <div class="synthese-phrase"><span class="nsk ck-sq-phrase" data-k="para">&nbsp;</span></div>
@@ -641,7 +641,7 @@
           var px = function (cols, hc) { var rows = Math.ceil(n / cols); return (38 + rows * hc + (rows - 1) * 8) + 'px'; };
           r.style.setProperty('--urg-reserve', px(2, 168)); r.style.setProperty('--urg-reserve-moyen', px(3, 136)); r.style.setProperty('--urg-reserve-large', px(Math.min(n, 4), 136)); } } catch (e) {}
     </script>
-    <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
+    <div class="urgences" id="urgencesSection" data-texte-moteur role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="groupes-wrap">
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
         <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
@@ -664,7 +664,7 @@
     </script>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
-      <div id="listeAgir"></div>
+      <div id="listeAgir" data-texte-moteur></div>
     </section>
 
     <section class="groupe-panneau" id="groupe-organiser" data-groupe="organiser" aria-labelledby="tuile-organiser" hidden>
@@ -679,8 +679,8 @@
            `shifts`, qui rendrait de toute façon les seuls services du site —
            c'est la règle d'affichage, et la garantie que `cloture_par` ne
            nommera jamais quelqu'un qui n'a pas pris la décision. -->
-      <div class="section" id="servicesOuvertsSection"></div>
-      <div id="listeOrganiser"></div>
+      <div class="section" id="servicesOuvertsSection" data-texte-moteur></div>
+      <div id="listeOrganiser" data-texte-moteur></div>
       <a class="lien-assignations" href="NEXUS-Assignations-v1.html">→ Gérer les assignations</a>
       <!-- Rappels manuels (28/07/2026) : un rappel rejoint la liste ci-dessus comme un candidat de plus (moteur 'rappel', voir NexusConseiller.normaliserRappel) —
            ce formulaire ne fait qu'ajouter la donnée brute. Lot 1b : fermé par défaut, ouvert par « Ajouter un rappel ». -->
@@ -693,27 +693,27 @@
     </section>
 
     <section class="groupe-panneau" id="groupe-developper" data-groupe="developper" aria-labelledby="tuile-developper" hidden>
-      <div id="listeDevelopper"></div>
+      <div id="listeDevelopper" data-texte-moteur></div>
       <!-- Résumés d'une ligne, détail dépliable : pire produit en baisse, vue d'ensemble des baisses. -->
-      <div class="groupe-secondaire" id="risqueSection"></div>
-      <div class="groupe-secondaire" id="baisseSection"></div>
+      <div class="groupe-secondaire" id="risqueSection" data-texte-moteur></div>
+      <div class="groupe-secondaire" id="baisseSection" data-texte-moteur></div>
       <!-- Lecture secondaire, sous les actions : Regard du Conseiller (résumé) ou, à défaut de période comparable, Top ventes. -->
-      <div class="groupe-secondaire" id="topVentesSection"></div>
+      <div class="groupe-secondaire" id="topVentesSection" data-texte-moteur></div>
     </section>
 
     <section class="groupe-panneau" id="groupe-suivre" data-groupe="suivre" aria-labelledby="tuile-suivre" hidden>
-      <div id="listeSuivre"></div>
+      <div id="listeSuivre" data-texte-moteur></div>
       <div class="groupe-secondaire" id="nouvellesWrap">
         <div class="section-title" id="nouvellesTitle" style="display:none;">Sur la dernière période de ventes <span id="nouvellesPeriode"></span></div>
-        <div id="succesSection"></div>
+        <div id="succesSection" data-texte-moteur></div>
         <!-- Bouclage des décisions — "qu'est-ce que ça a donné ?" pour les
              recommandations déjà validées, une fois qu'une période ultérieure
              comparable existe. Demande de Frédéric le 23/07/2026 : "il faut
              que NEXUS ait une mémoire". Voir renderBouclage(). -->
-        <div id="bouclageSection"></div>
+        <div id="bouclageSection" data-texte-moteur></div>
         <div class="empty-serein" id="nouvellesVide" style="display:none;">Rien de particulier à signaler sur la dernière période de ventes.</div>
       </div>
-      <div class="groupe-secondaire" id="stockSuivre"></div>
+      <div class="groupe-secondaire" id="stockSuivre" data-texte-moteur></div>
     </section>
    </div>
   </div>
@@ -1144,7 +1144,8 @@
     const groupePlan = p => NexusClassement.classerPlan(p, jourDuClassement()).groupe;
     const signalUrgent = s => NexusClassement.classerSignal(s, jourDuClassement()).palier === 'P1';
     const groupeSignal = s => NexusClassement.classerSignal(s, jourDuClassement()).groupe;
-    const euros = v => Math.round(v).toLocaleString('fr-FR') + '\u00a0€';
+    // Montant en euros à la française : entier sans décimale (120 €), sinon deux décimales (48,50 €). Affichage seulement ; la valeur n'est pas modifiée.
+    const euros = v => { const c = Math.round(v * 100); const e = c % 100 === 0; return (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: e ? 0 : 2, maximumFractionDigits: e ? 0 : 2 }) + '\u00a0€'; };
     // Lot R2 : format français des nombres, AFFICHAGE seulement (aucune valeur, aucun calcul ni seuil ne change). Un seul jeu de fonctions : `euros` (ci-dessus), `pctFr`, `texteFr`.
     // Espace insécable U+00A0 entre le chiffre et l'unité, séparateur de milliers U+202F (celui de toLocaleString('fr-FR')), virgule décimale, vrai signe moins (comme Tempo).
     // BLOC-FORMAT-FR-DEBUT
@@ -1159,24 +1160,30 @@
     const RE_NOMBRE_UNITE = /(^|[^\d.,\u202f\u00a0])(\d+(?:[\u202f\u00a0]\d{3})*)(?:[.,](\d+))?[ \u00a0\u202f]?(€|%|kg|L)(?![A-Za-zÀ-ÿ0-9])/g;
     // Remet en forme française les « nombre + unité » d'un texte déjà composé (texte des moteurs partagés, laissés intacts) : même nombre, autre rendu.
     const texteFr = t => String(t).replace(RE_NOMBRE_UNITE, (m, av, ent, dec, u) => {
-      const chiffres = ent.replace(/[\u202f\u00a0]/g, '');
-      return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (dec !== undefined ? ',' + dec : '') + '\u00a0' + u;
+      let chiffres = ent.replace(/[\u202f\u00a0]/g, ''), d = dec;
+      if (u === '€' && d !== undefined) { const c = Math.round(Number(chiffres + '.' + d) * 100); const e = c % 100; chiffres = String(Math.floor(c / 100)); d = e ? String(e).padStart(2, '0') : undefined; }
+      return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (d !== undefined ? ',' + d : '') + '\u00a0' + u;
     });
     // BLOC-FORMAT-FR-FIN
-    // Application à l'affichage : chaque nœud texte posé dans la page passe par texteFr (une seule fois : le résultat ne change plus au second passage).
+    // Application à l'affichage, LIMITÉE aux conteneurs marqués data-texte-moteur (ceux qui affichent des textes de moteurs). Jamais : champs de saisie, zones éditables, dialogue de geste (motif), zone technique.
+    // Le MutationObserver n'observe que ces conteneurs. Chaque nœud texte passe par texteFr une seule fois (le résultat est stable).
+    // BLOC-PASSE-AFFICHAGE-DEBUT
+    const SELECTEUR_EXCLUS = 'input, textarea, select, option, script, style, noscript, [contenteditable], [contenteditable="true"], #gesteDialogue, [data-technique], footer';
+    const estExclu = (n) => { const e = n.nodeType === 1 ? n : n.parentNode; return !e || !e.closest || !!e.closest(SELECTEUR_EXCLUS); };
+    const passerTexte = (n) => { if (n.nodeType !== 3 || estExclu(n)) return; const v = n.nodeValue; if (!/[€%]|\d\s?(?:kg|L)/.test(v)) return; const w = texteFr(v); if (w !== v) n.nodeValue = w; };
+    const passerElement = (r) => {
+      if (!r) return;
+      if (r.nodeType === 3) { passerTexte(r); return; }
+      if (r.nodeType !== 1 || estExclu(r)) return;
+      const it = document.createTreeWalker(r, 4, { acceptNode: (n) => estExclu(n) ? 2 : 1 });
+      let n; while ((n = it.nextNode())) passerTexte(n);
+    };
     (function formaterAffichage() {
-      const IGNORES = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
-      const passer = (racine) => {
-        if (!racine) return;
-        if (racine.nodeType === 3) { const v = racine.nodeValue, w = texteFr(v); if (w !== v) racine.nodeValue = w; return; }
-        if (racine.nodeType !== 1 || IGNORES[racine.nodeName]) return;
-        const it = document.createTreeWalker(racine, 4, { acceptNode: n => (n.parentNode && IGNORES[n.parentNode.nodeName]) ? 2 : 1 });
-        let n; while ((n = it.nextNode())) { const v = n.nodeValue; if (/[€%]|\d\s?(?:kg|L)/.test(v)) { const w = texteFr(v); if (w !== v) n.nodeValue = w; } }
-      };
-      if (typeof MutationObserver === 'undefined' || !document.body) return;
-      new MutationObserver(ms => ms.forEach(m => { if (m.type === 'characterData') passer(m.target); else m.addedNodes.forEach(passer); })).observe(document.body, { childList: true, subtree: true, characterData: true });
-      passer(document.body);
+      if (typeof MutationObserver === 'undefined') return;
+      const obs = new MutationObserver(ms => ms.forEach(m => { if (m.type === 'characterData') passerTexte(m.target); else m.addedNodes.forEach(passerElement); }));
+      document.querySelectorAll('[data-texte-moteur]').forEach((c) => { obs.observe(c, { childList: true, subtree: true, characterData: true }); passerElement(c); });
     })();
+    // BLOC-PASSE-AFFICHAGE-FIN
     let GROUPE_OUVERT = null;
     let GROUPE_CHOISI = false;
     let BOUCLAGE_N = 0;

@@ -200,7 +200,7 @@ function verifier(CK) {
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
   const iU = corpsHtml.indexOf('id="urgencesSection"'), iT = corpsHtml.indexOf('id="groupesTuiles"'), iA = corpsHtml.indexOf('id="groupe-agir"');
-  v('urgences hors accordéon : avant les tuiles et avant tout panneau', iU > 0 && iU < iT && iT < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
+  v('urgences hors accordéon : avant les tuiles et avant tout panneau', iU > 0 && iU < iT && iT < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection"(?: data-texte-moteur)? role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
   const CKsansSurvol = CK.replace(/@media \(hover: hover\) and \(pointer: fine\)\{[\s\S]*?\n  \}\n/, '').replace(/@media \(prefers-reduced-motion: reduce\)\{[\s\S]*?\n  \}\n/, '');
   v('urgences sans animation (la seule transition permise est le survol à la souris, lot 4b-bis)', !/\.urgences[^{]*\{[^}]*(animation|transition:(?!none))/.test(CKsansSurvol) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(CKsansSurvol) && /#urgencesSection, #urgencesSection \*\{animation:none !important;\}/.test(CK));
   v('formulaire de rappel fermé par défaut, bouton « Ajouter un rappel »', /<button type="button" class="rappel-ouvrir" id="rappelOuvrirBtn" aria-expanded="false" aria-controls="rappelForm">Ajouter un rappel<\/button>/.test(corpsHtml) && /<div class="rappel-form" id="rappelForm" hidden>/.test(corpsHtml));
@@ -303,7 +303,7 @@ const MUT = [
   ['le bouton « Voir les autres » oublie son libellé', rep("(plus.dataset.libelle || `Voir les ${plus.dataset.n} autres`)", '`Voir les ${plus.dataset.n} autres`')],
   ['Agir n\'est plus le groupe par défaut', rep("GROUPES.find(g => comptes[g] > 0) || 'agir'", "[...GROUPES].reverse().find(g => comptes[g] > 0) || 'agir'")],
   ['le formulaire de rappel s\'ouvre tout seul', rep('<div class="rappel-form" id="rappelForm" hidden>', '<div class="rappel-form" id="rappelForm">')],
-  ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir"></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
+  ['les urgences passent dans l\'accordéon', (s) => s.replace('<div class="urgences" id="urgencesSection" data-texte-moteur role="region" aria-label="Urgences qualifiées" hidden></div>\n', '').replace('<div id="listeAgir" data-texte-moteur></div>', '<div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div><div id="listeAgir"></div>')],
   ['une urgence apparaît aussi dans son groupe (doublon)', rep(".filter(({ p }) => !planUrgent(p))", "")],
   ['la date inconnue est ignorée', rep("if (inconnues.length) meta.push(`Date inconnue : ${inconnues.join(', ')}.`);", "")],
   ['A6 : le bandeau lit la période de la cadence au lieu de celle des cartes', rep("const periodes = (plans || []).map(x => x.p).filter(p => p.periode_reference_debut && p.periode_reference_fin);", "const periodes = [{ periode_reference_debut: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_debut, periode_reference_fin: IMPORT_CADENCE.ventes && IMPORT_CADENCE.ventes.periode_fin }].filter(p => p.periode_reference_debut);")],
@@ -314,7 +314,7 @@ const MUT = [
   ['l\'import en retard n\'est plus dit', rep("if (etatImport === 'en_retard' &&", "if (false &&")],
   ['les services ouverts ne sont plus comptés', rep("((typeof SERVICES_OBSOLETES !== 'undefined' && SERVICES_OBSOLETES.length) ? 1 : 0)", '0')],
   ['la source non lue n\'est plus nommée sur la tuile', rep("a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k))", "a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => false)")],
-  ['un composant perd son groupe (stock hors Suivre)', rep('<div class="groupe-secondaire" id="stockSuivre"></div>', '')],
+  ['un composant perd son groupe (stock hors Suivre)', rep('<div class="groupe-secondaire" id="stockSuivre" data-texte-moteur></div>', '')],
   ['« ☰ Menu » suit de nouveau le lien', rep('e.preventDefault();\n      barre.click();', 'barre.click();')],
   ['« ☰ Menu » copie la feuille au lieu de réutiliser la barre', rep("'#nexus-barre-mobile button[aria-haspopup=\"dialog\"]'", "'#nexus-menu-mobile'")],
   ['« ☰ Menu » ne branche plus rien', rep("if (lienMenu) { ouvrirMenuDepuisEntete(e); return; }", "if (lienMenu) { return; }")],
