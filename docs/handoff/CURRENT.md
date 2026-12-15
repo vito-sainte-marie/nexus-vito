@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-35.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-36.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 35
+seq: 36
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,29 +20,30 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 375-fichiers
-  - id: arbitrages-gerant-r0
+  - id: go-realisation-test
     classe: VERIFIED
-    valeur: 409#issuecomment-7734807966
-  - id: r0-audit
+    valeur: 409#issuecomment-7734170193
+  - id: banc-recette
     classe: VERIFIED
-    valeur: pull/610
+    valeur: pull/611
 ---
-# COCKPIT-REFONTE-20261214 : matrice métier B3 (ancienneté des signaux de risque par domaine), document, demande distincte
+# COCKPIT-REFONTE-20261214 : refonte UX/UI de Cockpit, lot R1 (jetons), réalisation sur Test, demande distincte
 
-Déposée le 15/12/2026 par CC. Décision 3 du gérant sur R0 relayée par Guardian ([409#issuecomment-7734807966](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7734807966)) : principe d'alignement sur le moteur Risques validé, **aucune réalisation avant la validation d'une matrice métier**, à livrer en document sur une branche à part.
+Déposée le 15/12/2026 par CC. GO de réalisation sur Test ([409#issuecomment-7734170193](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7734170193)) : V3 validée (#609, `ab2cd745`) comme référence graphique ; **un lot par PR brouillon, base `production`, sans fusion**. Banc de recette livré (#611, `acf570e1`) pour la recette de Guardian.
 
-## Périmètre (document seul)
-Matrice par domaine (Caisse, Piste, FDJ, Stock, Inventaire, Dates courtes, Carburants), colonnes : règle appliquée aujourd'hui par le moteur Risques (fichier:ligne) ; délai et point de départ ; qualification avant expiration ; qualification après expiration ; traitement d'un risque non résolu ; conditions de requalification après contrôle ; conditions de résolution ; conséquences sur les compteurs de Cockpit. Distinguer ancienneté de l'observation, validité actuelle, persistance du risque et résolution effective : **l'expiration d'un délai ne prouve jamais une résolution** ; un problème avéré non résolu reste ouvert, visible et traçable ; historique, date de première observation et récurrences préservés ; aucun calcul parallèle dans Cockpit ; délégation manager / gérant et règles de clôture respectées. **Tout domaine où la règle actuelle n'est pas établie est signalé, jamais supposé.** Aucun code, aucune migration, aucune lecture Production.
+## Périmètre de R1 (jetons, code de production, branche `claude/cockpit-refonte-r1-jetons`)
+Les **jetons** de Cockpit seulement : surfaces et couleurs reprises de ceux de Tempo (surfaces bleu nuit en Nuit, le Jour déjà identique), textes secondaires et contrastes calculés (WCAG 2.2 AA : 4,5:1 texte courant, 3:1 grand texte et composants) sur les jetons réels, bordures et rayons, **couleurs de secteur distinctes des qualifications** (piste turquoise, boutique cuivre, FDJ violet, reprises de Tempo), sans `#hex` recopié hors des jetons. Aucun changement de structure, d'ordre, de comptage, de moteur, de seuil, de qualification, de règle de priorité ni de source canonique ; aucune migration ; aucune requête nouvelle (comptage de requêtes inchangé : 27 mobile, 29 à 31 bureau) ; CLS non dégradé. Tout fichier de script ou de feuille modifié voit son `?v=` incrémenté sur toutes les pages qui le chargent. Test local et CI ; banc #611 pour la recette ; aucune Production.
+**Hors périmètre de R1** : typographie et format des montants (R2), structure, ordre et compteurs interactifs, libellés de fraîcheur (R3), chargement et CLS (R4), mouvement et infobulles (R5).
 
 ## Preuve des conditions de decision-26
-Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte, [409#issuecomment-7732697287](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7732697287)) ; aucune correction de code dans cette demande, qui est un document ; L6 et L7 non traités.
+Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte, [409#issuecomment-7732697287](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7732697287)) ; aucune correction du rapport n'est faite dans cette demande.
 
 ## Preuve des conditions de decision-25 et antérieures
-Inchangée par rapport à request-32 : décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (résidus sous 0,02, repris par le lot R4). Les request-29, 31, 32 et 33 n'ont pas encore de decision matérialisée sur le rail. R0 (#610, tête `2951caafbf81d4f523a92ede0a25d32302f83664`, CI verte) est livré et arbitré par le gérant ([409#issuecomment-7734807966](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7734807966)).
+Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (résidus sous 0,02, repris par le lot R4) ; request-29, 31, 32, 33, 34 et 35 n'ont pas encore de decision matérialisée sur le rail. Livrés depuis : #609 (V3, `ab2cd7459132ebfeedb39c50b7736d98f08d0bd0`, validée par le gérant), #610 (R0, `2951caafbf81d4f523a92ede0a25d32302f83664`, arbitré), #611 (banc, `acf570e1cad399eb6c531c853a78be2bb3411675`), tous en brouillon, CI verte, aucune fusion de ma part ([409#issuecomment-7734992734](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7734992734)).
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-b3-matrice-risques
+BRANCHE_DU_LOT: claude/cockpit-refonte-r1-jetons
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (revue de la matrice, validation métier par le gérant).
-- STOP : aucune réalisation, fusion, migration ni écriture en Production sans GO distinct du gérant.
+- OWNER_NEXT : Guardian (recette sur le banc, puis rapport au gérant).
+- STOP : aucune fusion vers `production`, migration ni écriture en Production sans GO écrit du gérant.
