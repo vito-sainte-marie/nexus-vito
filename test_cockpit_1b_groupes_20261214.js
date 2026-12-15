@@ -74,7 +74,7 @@ function verifier(CK) {
     const html = tout(X.w);
     PLANS.forEach((p, i) => v('plan ' + p.candidate_id + (['R4', 'R3'].includes(p.candidate_id) ? ' n\'est plus dans Cockpit (lot 4a, A3 et A4)' : ' affiché une seule fois'), occ(html, new RegExp('id="plan-' + i + '"', 'g')) === (['R4', 'R3'].includes(p.candidate_id) ? 0 : 1)));
     const sansVolets = html.replace(/<section class="urg-detail"[\s\S]*?<\/section>/g, '');
-    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) === 1));
+    SIGNAUX.forEach((s) => v('signal ' + s.id + ' affiché une seule fois (hors volet de détail de l\'urgence)', occ(sansVolets, new RegExp('SIG-' + s.id + ' ', 'g')) + occ(sansVolets, new RegExp('class="urg-intitule">' + s.id + '<', 'g')) === 1));
     const urg = X.w.el('urgencesSection');
     const dansUrg = (re) => re.test(urg.innerHTML);
     v('urgences : écart de caisse critique', dansUrg(/id="plan-0"/));
@@ -130,7 +130,7 @@ function verifier(CK) {
     const Q = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX, PERIODE_AFFICHEE_FIN: '2026-12-10' });
     Q.api.setDateCaisse('2026-12-08'); Q.api.renderBriefMini(); const s1 = Q.w.el('briefMini').innerHTML;
     v('synthèse : « Vos priorités opérationnelles », première action recommandée = l\'urgence qualifiée, justification dépliable de son rang', /Vos priorités opérationnelles/.test(s1) && /Première action recommandée : <b>Décision CAISSE-CRIT<\/b>\./.test(s1) && /<details class="synthese-pourquoi"><summary>Pourquoi cette action en premier \?<\/summary><p>C'est une urgence qualifiée/.test(s1));
-    v('synthèse : le total une fois (4 + 2 + 2 + 1 = 9), les sortes en mots, aucun compteur de tuile ni d\'urgences répété', /<span class="synthese-total" aria-label="9 priorités au total">9<\/span>/.test(s1) && /Elles regroupent des urgences qualifiées à traiter tout de suite, des interventions à engager, des actions à organiser/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && !/\b4 urgences/.test(s1));
+    v('synthèse : le total une fois, urgences + interventions + actions à organiser (4 + 2 + 2 = 8, lot 4b-bis ; Développer et Suivre exclus), aucun compteur de tuile ni d\'urgences répété', /Vos priorités opérationnelles : 8 \(4 urgences, 2 interventions, 2 actions à organiser\)/.test(s1) && !/synthese-total|Elles regroupent/.test(s1) && !/Agir <b>|Organiser <b>|Développer <b>|Suivre <b>/.test(s1) && (s1.match(/\b4 urgences/g) || []).length === 1);
     v('synthèse : le nombre d\'urgences n\'est écrit que dans le titre du bloc des urgences (un seul endroit)', (s1.match(/>4</g) || []).length === 0 && (Q.api.renderGroupes(), /Urgences qualifiées <span class="urgences-nb">4<\/span>/.test(Q.w.el('urgencesSection').innerHTML)));
     v('synthèse : date la plus ancienne et source', /Donnée la plus ancienne : 08\/12 \(caisse\)\./.test(s1));
     v('synthèse : une source sans date est « date inconnue », jamais ignorée', /Date inconnue : stock\./.test(s1));
@@ -184,16 +184,17 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));
   const iU = corpsHtml.indexOf('id="urgencesSection"'), iT = corpsHtml.indexOf('id="groupesTuiles"'), iA = corpsHtml.indexOf('id="groupe-agir"');
   v('urgences hors accordéon : avant les tuiles et avant tout panneau', iU > 0 && iU < iT && iT < iA && !panneau('agir').includes('urgencesSection') && /id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden>/.test(corpsHtml));
-  v('urgences sans animation', !/\.urgences[^{]*\{[^}]*(animation|transition:(?!none))/.test(CK) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(CK) && /#urgencesSection, #urgencesSection \*\{animation:none !important; transition:none !important;\}/.test(CK));
+  const CKsansSurvol = CK.replace(/@media \(hover: hover\) and \(pointer: fine\)\{[\s\S]*?\n  \}\n/, '').replace(/@media \(prefers-reduced-motion: reduce\)\{[\s\S]*?\n  \}\n/, '');
+  v('urgences sans animation (la seule transition permise est le survol à la souris, lot 4b-bis)', !/\.urgences[^{]*\{[^}]*(animation|transition:(?!none))/.test(CKsansSurvol) && !/\.urg-carte[^{]*\{[^}]*(animation|transition)/.test(CKsansSurvol) && /#urgencesSection, #urgencesSection \*\{animation:none !important;\}/.test(CK));
   v('formulaire de rappel fermé par défaut, bouton « Ajouter un rappel »', /<button type="button" class="rappel-ouvrir" id="rappelOuvrirBtn" aria-expanded="false" aria-controls="rappelForm">Ajouter un rappel<\/button>/.test(corpsHtml) && /<div class="rappel-form" id="rappelForm" hidden>/.test(corpsHtml));
   v('quatre tuiles : deux par deux, quatre en ligne par requête de conteneur', /\.groupes-tuiles\{display:grid; grid-template-columns:repeat\(2,/.test(CK) && /@container \(min-width:560px\)\{ \.groupes-tuiles\{grid-template-columns:repeat\(4,/.test(CK));
-  v('tuiles : boutons de 44 px au moins, focus visible', /\.groupe-tuile\{[^}]*min-height:84px/.test(CK) && /\.groupe-tuile:focus-visible/.test(CK));
+  v('tuiles : boutons de 44 px au moins, focus visible', /\.groupe-tuile\{[^}]*min-height:76px/.test(CK) && /\.groupe-tuile:focus-visible/.test(CK));
   // Menu : le sélecteur vise bien le bouton Menu construit par nexus-desktop.js (aucune copie du menu).
   const DESK = lire('nexus-desktop.js');
   v('« ☰ Menu » : le sélecteur vise le bouton Menu de la barre (nexus-desktop.js), aucune copie de la feuille', /nav\.id = 'nexus-barre-mobile'/.test(DESK) && /menu\.setAttribute\('aria-haspopup', 'dialog'\)/.test(DESK) && /document\.querySelector\('#nexus-barre-mobile button\[aria-haspopup="dialog"\]'\)/.test(CK) && !/nexus-menu-mobile|nexusOuvrirMenuMobile/.test(CK) && /<a href="NEXUS-App-v1\.html" class="menu-btn">/.test(CK));
@@ -204,7 +205,7 @@ function verifier(CK) {
   // Le lot 1c (Reveal) est venu après 1b : il pose lui-même Reveal, squelettes et data-racine (test_cockpit_1c_reveal_20261214.js).
   // ---- 1b-bis : fraîcheur des urgences, présentation compacte, cartes à 375 px (Guardian 7706969848) ----
   try {
-    const sujets = (html) => [...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1]);
+    const sujets = (html) => [...html.matchAll(/class="urg-intitule">([A-Z0-9-]+)</g)].map((m) => m[1]).concat([...html.matchAll(/SIG-([A-Z0-9-]+) /g)].map((m) => m[1])); // lot 4b-bis : la carte porte le sujet court
     // fraîcheur : J-29 urgence ; J-30, J-31 et sans date : Suivre avec « dernière détection le JJ/MM »
     const F = [S('F29', 'anomalie', 'A', 29), S('F30', 'anomalie', 'A', 30), S('F31', 'anomalie', 'A', 31), S('FSANS', 'risque_avere', 'B', null), S('F31C', 'anomalie', 'C', 31)];
     const XF = charger(CK, { RISQUES_QUALIFIES_SITE: F }); XF.api.renderGroupes();
