@@ -42,7 +42,11 @@ for (const f of PAGES) {
     let avant; try { avant = execSync(`git show origin/production:${f}`, { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }
     const A = racine(avant);
     for (const k of Object.keys(A).filter((k) => !/^--m-d-(reveal|count|sweep)$/.test(k))) assert.strictEqual(R[k], f === 'NEXUS-Cockpit-v2.html' && k in AVANT_R1 ? R[k] : A[k], 'Sombre modifié : ' + k);
-    if (f === 'NEXUS-Cockpit-v2.html') for (const k of Object.keys(AVANT_R1)) assert.strictEqual(A[k], AVANT_R1[k], 'valeur d\'avant R1 figée fausse : ' + k);
+    // Depuis la mise en Production de R1, origin/production porte déjà les jetons de R1 : les valeurs d'AVANT R1 sont vérifiées contre le commit d'ancrage dbd88a3b (immuable), jamais contre une branche qui bouge.
+    if (f === 'NEXUS-Cockpit-v2.html') {
+      let ancre; try { ancre = execSync('git show dbd88a3b96715552ad51d8546cfb004b67461497:NEXUS-Cockpit-v2.html', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch (e) { ancre = null; }
+      if (ancre) { const A0 = racine(ancre); for (const k of Object.keys(AVANT_R1)) assert.strictEqual(A0[k], AVANT_R1[k], 'valeur d\'avant R1 figée fausse : ' + k); }
+    }
   });
 }
 for (const f of JS) cas(f + ' : aucune couleur en dur', () => {
