@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-39.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-42.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 39
+seq: 42
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,30 +20,29 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 375-fichiers
-  - id: go-r2
+  - id: arbitrages-b3-gerant
     classe: VERIFIED
-    valeur: 409#issuecomment-7735586658
-  - id: r1
+    valeur: 409#issuecomment-7735793845
+  - id: audit-prod-lecture-seule
     classe: VERIFIED
-    valeur: pull/614
+    valeur: 409#issuecomment-7735736071
 ---
-# COCKPIT-REFONTE-20261214 : refonte UX/UI de Cockpit, lot R2 (typographie et format des montants), réalisation sur Test, demande distincte
+# COCKPIT-REFONTE-20261214 : lot B3, fiche de dédoublonnage Caisse signal / plan d'audit (document), demande distincte
 
-Déposée le 15/12/2026 par CC. R1 accepté sur la voie Test, sans fusion (#614, `a9784f5eb7ac617b370d28151395df5a66203cb2`) et **GO R2** de Guardian ([409#issuecomment-7735586658](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735586658)). Un lot par PR brouillon, base `production`, sans fusion ; aucune Production.
+Déposée le 15/12/2026 par CC. D5 du gérant ([409#issuecomment-7735793845](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735793845)) : le signal du moteur prime, le plan d'audit devient une action ou un détail du même événement ; identifiant canonique d'abord ; la clé station, date, quart et poste est à vérifier, pas une garantie ; on ne fusionne jamais deux événements distincts du même quart.
 
-## Périmètre de R2 (code de production, branche `claude/cockpit-refonte-r2-typo-montants`)
-**Typographie** de Cockpit, d'après la V3 validée : monospace réservé au technique (identifiants, SHA, diagnostics), chiffres tabulaires en police de texte, moins de majuscules espacées, tailles et graisses alignées sur Tempo, **sans réduire la taille des caractères courants**. **Format des montants et unités** selon les conventions françaises, comme Tempo : espace insécable entre le chiffre et l'unité, aucune coupure entre montant et unité, virgule décimale, séparateur de milliers, y compris les endroits formatés à la main relevés par le contrôle L5 (`NEXUS-Cockpit-v2.html:1644, 1674, 1812, 1774, 1198` ; `nexus-conseiller.js:329, 358, 987, 989` ; `nexus-risques-moteur.js:186-198`) **dans la seule mesure où ils s'affichent dans Cockpit** et sans toucher aux règles, seuils, qualifications ni calculs ; un formatage commun est préférable à une copie locale. Contrainte de Guardian : en Jour, **aucun texte ambre sur `--panel-raised`** (panneau simple ou pastille avec son `--on-*`). Aucune modification de structure, d'ordre, de comptage, de moteur, de requête ; CLS non dégradé ; tout script ou feuille modifié voit son `?v=` incrémenté sur toutes les pages qui le chargent ; banc #611 pour la recette ; aucune migration.
-**Hors périmètre de R2** : structure, ordre, compteurs interactifs, libellés de fraîcheur (R3), chargement et CLS (R4), mouvement et infobulles (R5), jeton ambre partagé et `meta theme-color` (lot séparé, noté par Guardian).
+## Périmètre (document seul)
+Fiche de dédoublonnage : audit du mécanisme du Brief (`NEXUS-Brief-v1.html:1035-1040`) ; constat de Guardian en Production : les signaux caisse sont **par numéro de quart** (`caisse:quart:1`, `caisse:quart:2`) et leur `preuve` ne contient **aucun identifiant d'audit** : le signal est un motif récurrent, le plan un événement daté, **granularités différentes** ; proposer comment relier un signal à ses audits sans fusion abusive ; **si le moteur doit exposer les identifiants d'audit, c'est un arbitrage du gérant**, à formuler avec options sans toucher au moteur. Aucun code, aucune migration, aucune lecture Production.
 
 ## Preuve des conditions de decision-26
-Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; le point L5 (formatage des montants) est repris dans R2 sans correction de règle ni de calcul.
+Rapport L1 à L5 livré (PR #608, tête `80556a99b7617a431b6835d0769120507591b843`, CI verte) ; aucune correction n'est faite hors périmètre dans cette demande.
 
 ## Preuve des conditions de decision-25 et antérieures
-Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (résidus sous 0,02 ; sur le banc, 0,02 à 0,36 selon l'arrivée du stock : cible du lot R4). Les request-29, 31 à 38 n'ont pas encore de decision matérialisée sur le rail. R1 livré et accepté sur la voie Test par Guardian, géométrie identique avant et après, sans fusion ([409#issuecomment-7735586658](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735586658)).
+Décisions 2 à 25 livrées ou clôturées comme déclaré ; le CLS 0 mobile n'est pas démontré (cible du lot R4) ; les request-29, 31 à 39 n'ont pas encore de decision matérialisée sur le rail. Livrés en brouillon, CI verte, sans fusion de ma part : #611 (banc), #612 (matrice B3), #613 (fiche moteur, approuvée), #614 (R1, accepté sur la voie Test), #615 (fiche B3, arbitrée, [409#issuecomment-7735793845](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735793845)), #616 (incrément 0 du lot moteur). Lectures seules de Production faites par Guardian sur GO du gérant ([409#issuecomment-7735736071](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735736071)) ; aucune lecture ni écriture de ma part.
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-refonte-r2-typo-montants
+BRANCHE_DU_LOT: claude/cockpit-b3-fiche-dedoublonnage
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (recette sur le banc).
-- STOP : aucune fusion vers `production`, migration ni écriture en Production sans GO écrit du gérant.
+- OWNER_NEXT : Guardian (revue de la fiche, arbitrage du gérant sur l'exposition des identifiants d'audit).
+- STOP : aucun code moteur, migration ni écriture en Production sans GO écrit du gérant.
