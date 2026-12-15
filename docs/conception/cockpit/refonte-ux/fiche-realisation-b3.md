@@ -8,10 +8,10 @@ Convention : **fait** (fichier:ligne) séparé de **hypothèse** et de **non ét
 
 ---
 
-## 0. PRÉREQUIS (à lever avant tout code)
+## 0. PRÉREQUIS : LEVÉ pour la migration du lot D, un point reste ouvert
 
-1. **La migration `20261204150000_risques_lot_d_etats_et_delais.sql` porte l'en-tête « TEST UNIQUEMENT ».** L'existence en Production de `risque_delai_sans_mesure_jours`, de la boucle « Sans mesure récente » et de `risque_enregistrer_observations` dans leur version du lot D n'est **pas vérifiée**. Le B3 consomme la lecture client (`qualifierSignalPourLecture`, qui porte ses propres délais, `nexus-risques-moteur.js:740`), donc il peut être codé et recetté sur Test sans ce contrôle. Mais **sa mise en Production n'a de sens que si les délais serveur y existent** : sans eux, `statut_risque` en base ne passerait jamais à `non_evalue` et les historiques `sans_mesure_recente` n'existeraient pas (la lecture client, elle, les calcule quand même).
-2. **Aucune lecture Production sans GO explicite du gérant.** Le seul contrôle à demander, le moment venu : lecture seule des définitions des fonctions serveur citées, jamais de lignes de signaux.
+1. **Levé.** L'en-tête du fichier du dépôt `20261204150000_risques_lot_d_etats_et_delais.sql` dit « TEST UNIQUEMENT », mais une **lecture seule de Production**, faite par Guardian sur GO du gérant ([409#issuecomment-7735318340](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7735318340), définitions de fonctions et registre des migrations, aucune ligne de données), établit que la migration est **appliquée en Production** sous la version `20261204163018` (même migration, autre horodatage). `risque_delai_sans_mesure_jours` et `risque_seuil_mesures_consecutives` y sont identiques au dépôt ; `risque_enregistrer_observations` (avec la mise en « Sans mesure récente »), `risque_traiter`, `risque_jour_station` et `risque_fdj_ecarts_ouverts` y sont présentes. **Les délais de la matrice #612 et de cette fiche (caisse 3, FDJ 3, carburant 3, marge 45, inventaire max(3, 2 × délai produit, 7 par défaut)) sont donc ceux qui tournent en Production.** Je n'ai fait moi-même aucune lecture Production.
+2. **Reste ouvert (non couvert par cette lecture).** Les données : volume des écarts de caisse de plus de 14 jours, nombre de signaux graves non résolus, existence de signaux `expire`. Toute lecture de ce type exige un GO explicite du gérant, filtrée par site.
 3. **Aucun passage en Production sans GO distinct.** Réalisation sur Test, selon les autorisations accordées.
 
 ---
@@ -80,7 +80,7 @@ Les quatre axes **Agir, Organiser, Développer, Suivre** (`GROUPES`, `nexus-cons
 
 ### R9. Le statut `expire`
 
-- **Fait** : autorisé par la contrainte `nexus_risk_signals_statut_check` (`supabase/migrations/20260812123535_nexus_risk_signals.sql:80`). **Aucun écrivain** dans le dépôt (recherche de `'expire'` dans les migrations et les moteurs de risques : seuls des `advisor_messages` écrivent `expire`, table distincte). Existence de lignes `expire` : **non établie** (Production non lue).
+- **Fait** : autorisé par la contrainte `nexus_risk_signals_statut_check` (`supabase/migrations/20260812123535_nexus_risk_signals.sql:80`). **Aucun écrivain** dans le dépôt (recherche de `'expire'` dans les migrations et les moteurs de risques : seuls des `advisor_messages` écrivent `expire`, table distincte). Existence de lignes `expire` : **non établie** (données de Production non lues).
 - **Fait de lecture** : un signal `expire` n'est jamais lu par Cockpit. La requête serveur ne retient que `surveille` (`nexus-risques-donnees.js:59` et `:62`, `.or('statut.eq.surveille,resolu_le.gte.…')`) et la page filtre `statut === 'surveille'` (`NEXUS-Cockpit-v2.html:959`). Un tel risque non résolu **disparaîtrait**.
 - **Règle** : n'ajouter aucun écrivain ; s'il apparaît, il ne doit pas faire disparaître un risque non résolu.
 - **Changements prévus (lecture seule)** : `nexus-risques-donnees.js:59-62` : lire les signaux `statut <> 'resolu'` (plus `resolu_le` récent) au lieu de `statut = 'surveille'` ; `NEXUS-Cockpit-v2.html:959` : `statut !== 'resolu'`. Un signal `expire` est alors traité comme tout non-résolu, grave ou non, et la mention de son statut est affichée (« Statut expiré sans résolution »). **Aucune écriture, aucun changement de contrainte.** Cette lecture est partagée avec le Brief, Pulse et le Rapport (même fonction) : effet à mesurer (6.2).
@@ -147,7 +147,7 @@ La règle ne change que **l'appartenance** d'un signal à un palier. Preuves exi
 
 1. `create or replace view` (ou une vue supplémentaire) sans la borne de 14 jours, en conservant `security_invoker`, la jointure `employees` et les droits actuels (les révocations `anon`/`public` portent sur l'objet).
 2. **Trois pages lisent la même vue** par la même fonction : Cockpit, le Brief (`NEXUS-Brief-v1.html:762`, `nexus-brief-donnees.js:117`) et l'Accueil (`NEXUS-App-v1.html:2435`). Lever la fenêtre **change aussi leurs données**. Le Brief a déjà son propre filtre « quart non déjà qualifié » (`NEXUS-Brief-v1.html:1035-1040`). Effet à mesurer avant : voir 6.2.
-3. Volume : la fenêtre servait aussi de borne de taille. Sans elle, tout audit `anomalie` ou `critique` jamais commenté, **depuis l'origine**, remonte. Un `critique` ancien est alors une urgence (règle R5) : **risque de saturation des Urgences le jour du déploiement**. Le nombre n'est pas connu (Production non lue). **Point à arbitrer 8.6.**
+3. Volume : la fenêtre servait aussi de borne de taille. Sans elle, tout audit `anomalie` ou `critique` jamais commenté, **depuis l'origine**, remonte. Un `critique` ancien est alors une urgence (règle R5) : **risque de saturation des Urgences le jour du déploiement**. Le nombre n'est pas connu (données de Production non lues). **Point à arbitrer 8.6.**
 
 **Alternatives sans migration, et pourquoi elles ne sont pas retenues ici.**
 
@@ -208,7 +208,7 @@ Le banc sert la page avec un client simulé : il ne prouve ni le SQL, ni les dé
 
 | Incrément | Contenu | Dépend de |
 |---|---|---|
-| **B3-0** | Levée des prérequis de la section 0 (décision, pas du code) | GO du gérant pour tout contrôle Production |
+| **B3-0** | Prérequis de la section 0 : migration du lot D levée ; reste le décompte des données (GO du gérant) | GO du gérant pour toute lecture de données |
 | **B3-1** | **Jeux de banc d'abord** (5.1 à 5.3, 5.5, 5.6, 5.9, 5.10), écrits pour **rougir avant** et verdir après (sur la branche du banc #611) | #611 fusionnée ou rebasée |
 | **B3-2** | Lecture seule des signaux : `classement.js` (R1, R2, R3), `NEXUS-Cockpit-v2.html` (mention, « À recontrôler », compteurs), épreuves 5.11, bascule du banc `donnees-anciennes` | B3-1 |
 | **B3-3** | `expire` (R9) : `nexus-risques-donnees.js:59-62`, `NEXUS-Cockpit-v2.html:959`, épreuve 5.10. Effet partagé avec Brief, Pulse, Rapport | B3-2 |
@@ -257,7 +257,7 @@ La matrice #612 supposait que Cockpit « n'appelait pas » `qualifierSignalPourL
 
 ## 9. Ce qui n'a pas pu être vérifié
 
-- **Production** : aucune lecture. État des fonctions serveur du lot D, volume des écarts de caisse de plus de 14 jours, existence de signaux `expire`, nombre de signaux graves non résolus.
+- **Production** : aucune lecture de ma part. Fonctions serveur du lot D : établies par Guardian (section 0). Non lus : volume des écarts de caisse de plus de 14 jours, existence de signaux `expire`, nombre de signaux graves non résolus.
 - **Les nombres d'urgences après règle** sont **calculés par lecture du banc et par appel du moteur**, pas mesurés dans la page : le banc n'a pas été lancé pour ce document, aucun navigateur n'a été utilisé.
 - **Qui lit `v_caisse_ecart_non_justifie`** : non établi.
 - **Absences et prises de poste** : aucune règle trouvée, rien d'inventé.
