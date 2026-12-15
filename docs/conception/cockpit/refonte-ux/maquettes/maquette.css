@@ -16,7 +16,7 @@ body{display:flex;justify-content:center}
 .contenu{flex:1;min-width:0;padding:0 20px}
 .bureau .contenu{padding:0 28px}
 /* Bandeau : mêmes proportions que Tempo (rayon 16, padding 18, surtitre 11/600/.16em conservé, titre 38 sur mobile, 52 sur bureau) */
-.bandeau{position:relative;margin:12px 0 0;padding:18px 18px 16px;border:1px solid var(--t-line);border-radius:16px;background:var(--t-panel);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.bandeau{position:relative;overflow:hidden;min-height:176px;margin:12px 0 0;padding:18px 18px 14px;border:1px solid var(--t-line);border-radius:16px;background:var(--t-panel);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
 .surtitre{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--t-cyan)}
 .titre{font-size:38px;font-weight:500;letter-spacing:-.035em;line-height:1.04;margin-top:8px}
 .bureau .titre{font-size:52px}
@@ -91,3 +91,8 @@ details.pourquoi p{font-size:12.5px;color:var(--t-mid);line-height:1.5}
 .urg .intitule{display:block}
 .info{position:relative;z-index:1;min-width:44px;min-height:44px;margin:-12px -6px -12px 0;border:0;background:none;color:var(--t-cyan);font:600 13px 'IBM Plex Sans',sans-serif;cursor:pointer}
 .bulle{max-width:300px;padding:12px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-raised);color:var(--t-text);font-size:13px;line-height:1.45}
+
+/* Photo d'en-tête : aplat marqué. Hauteurs lues dans le code déployé : bandeau min-height 176 px (NEXUS-Cockpit-v2.html:353) ; photo mobile 170 px collée en haut (nexus-banniere-station.js:128) ; bureau : photo à droite, largeur clamp(560px,55%,900px), sur toute la hauteur du bandeau (nexus-banniere-station.js:126). */
+.bandeau .photo{position:absolute;z-index:0;top:0;left:0;right:0;height:170px;background:repeating-linear-gradient(135deg,var(--t-raised) 0 14px,var(--t-panel) 14px 28px);-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent 100%);mask-image:linear-gradient(to bottom,#000 70%,transparent 100%);display:flex;align-items:flex-end;justify-content:flex-end;padding:8px 12px;font-size:11.5px;color:var(--t-mid)}
+.bureau .bandeau .photo{left:auto;right:0;top:0;bottom:0;height:auto;width:clamp(560px,55%,900px);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 35%);mask-image:linear-gradient(to right,transparent 0,#000 35%)}
+.bandeau .texte,.bandeau .btn-menu{position:relative;z-index:1}

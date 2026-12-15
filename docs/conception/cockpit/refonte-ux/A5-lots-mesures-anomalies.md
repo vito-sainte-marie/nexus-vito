@@ -42,4 +42,4 @@ Ces mesures sont pessimistes (cadre masqué). À mesurer par Guardian : temps ju
 
 Rien de ceci ne touche un moteur, un seuil, un classement ou un calcul.
 
-| 8 | Le texte « Pourquoi cette action en premier ? » dit « la plus grave d abord, puis le montant le plus élevé » (CK:1561) alors que l en-tête de `nexus-conseiller-classement.js` dit « rang, fraîcheur, impact en euros, identifiant » | CK:1561 ; classement:11 | libellé à vérifier contre le classement réel avant de le reprendre dans « Pourquoi cette priorité ? » (à trancher par Guardian) |
+| 8 | Les raisons de « Pourquoi cette action en premier ? » ne correspondent pas au tri réel : « la plus grave d abord, puis le montant » (CK:1561), « la plus grave d abord » (CK:1564), « la plus proche de son échéance d abord » (CK:1565). Le tri réel est palier, rang, impact, identifiant, sans gravité, sans échéance, sans fraîcheur pour les plans (`nexus-conseiller-classement.js:119-122` ; rapport L2, PR #608). L en-tête du module (`:10`) annonce aussi une fraîcheur absente du code | CK:1561-1566 | à arbitrer par le gérant ; non corrigé |

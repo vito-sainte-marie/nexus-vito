@@ -18,7 +18,7 @@ Règles appliquées : référentiel de conception v1.2 (`docs/conception/NEXUS-R
 
 **D2. Le monospace est réservé au technique ; les chiffres passent en Plex Sans à chiffres tabulaires ; fin des majuscules espacées.** Argument : le référentiel prévoit Mono pour « chiffres et rangs », mais Tempo montre qu une lecture en Sans est plus calme ; les chiffres tabulaires gardent l alignement. Les identifiants, SHA et diagnostics restent en Mono, au second niveau. À arbitrer par le gérant : le référentiel dit Mono pour les chiffres, la direction proposée y déroge pour Cockpit et le mentionnera comme **exception à acter**.
 
-**D3. Une seule action recommandée, visible, avec « Pourquoi cette priorité ? » tiré des critères réels du moteur.** Les critères existent déjà dans `premiereAction` (CK:1558-1574) : urgence qualifiée d abord, sinon première intervention d Agir, sinon première action à organiser, sinon baisse de CA la plus forte. L ordre du moteur n est pas modifié ; on n affiche que ce qu il a déjà décidé. Un libellé est à réconcilier avec le classement (A5, anomalie 8).
+**D3. Une seule action recommandée, visible, avec « Pourquoi cette priorité ? » tiré des critères réels du moteur.** La première action est la PREMIÈRE URGENCE du moteur (`premiereAction`, CK:1558-1574), et les maquettes alignent les deux. Le tri réel (rapport L2, PR #608, `nexus-conseiller-classement.js:119-122`) est : palier, rang du tableau, impact en euros décroissant, identifiant, **sans critère de fraîcheur pour les plans** ; les signaux sont triés par palier, rang, détection la plus récente, impact, identifiant. « Pourquoi cette priorité ? » devra dire ce tri-là. **Les raisons que la page affiche aujourd hui (« la plus grave d abord », « la plus proche de son échéance d abord », CK:1561, 1564-1565) ne correspondent pas à ce tri** ; rien n est corrigé en phase A (A5, anomalie 8). Conséquence à connaître du gérant : une rupture récente vaut 0 € et passe derrière toute urgence chiffrée.
 
 **D4. Urgences en cartes horizontales pleine largeur sur mobile, sans aucune troncature ; grille sur bureau, ordre du moteur.** Argument : lever les ellipses et les hauteurs fixes (168/136 px) supprime les textes coupés et rend le CLS prévisible ; la hauteur réservée vient de la carte réelle, pas d une constante.
 
@@ -39,7 +39,7 @@ Règles appliquées : référentiel de conception v1.2 (`docs/conception/NEXUS-R
 
 ## 4. Structure cible (maquettes `maquettes/cockpit-*.html`)
 
-1. **Bandeau conservé** : NEXUS · PILOTER, titre, salutation, station plus lisible (13,5 px au lieu de Mono 11,5), Menu (44 px), aux proportions de Tempo (rayon 16, titre 38 puis 52 px).
+1. **Bandeau photographique conservé** (immersif, cahier section 7) : NEXUS · PILOTER, titre, salutation, station plus lisible (13,5 px au lieu de Mono 11,5), Menu (44 px), aux proportions de Tempo (rayon 16, titre 38 puis 52 px). Hauteurs lues dans le code déployé : bandeau `min-height:176px` (`NEXUS-Cockpit-v2.html:353`), photo mobile de 170 px collée en haut avec fondu vers le bas (`nexus-banniere-station.js:128`), photo bureau à droite, largeur `clamp(560px,55%,900px)` sur toute la hauteur du bandeau, fondu à gauche (`nexus-banniere-station.js:126`). La règle `body.nexus-desktop .header{min-height:260px}` (`nexus-banniere-station.js:125`) est moins spécifique que celle de Cockpit (sélecteur d identifiant, `:353`) : la hauteur effective au bureau serait donc 176 px, **à confirmer par Guardian en navigateur**. Les maquettes posent un aplat rayé marqué « Photo de la station » (aucune photo réelle dans le dépôt public) à ces dimensions.
 2. **Synthèse** : trois compteurs alignés (urgences, interventions, à organiser), jamais codés en dur, jamais « 0 » inconnu ; ligne de fraîcheur compacte ; première action recommandée avec « Pourquoi cette priorité ? ».
 3. **Urgences** : cartes pleine largeur (mobile), grille de trois (bureau), lien englobant la carte, bouton « i » séparé de 44 px.
 4. **Quatre piliers** (Agir, Organiser, Développer, Suivre) : deux colonnes sur mobile, quatre sur bureau, cartes entièrement cliquables.
@@ -58,7 +58,7 @@ Voir A5 : cinq lots (R1 jetons, R2 typographie, R3 structure, R4 chargement, R5 
 
 1. Valider D1 à D5, notamment l **exception au Mono pour les chiffres** (D2).
 2. Fournir les trois définitions canoniques (risque avéré, occurrence, rupture observée).
-3. Trancher l ordre exact des urgences à citer dans « Pourquoi cette priorité ? » (A5, anomalie 8).
+3. Décider si les raisons affichées par la page doivent être alignées sur le tri réel (A5, anomalie 8 ; points L2 de la PR #608).
 4. Valider le texte proposé pour l état « indisponible » (A4).
 5. Accorder le GO du lot R1 (aucune réalisation avant).
 
