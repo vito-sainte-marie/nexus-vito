@@ -100,7 +100,7 @@ ok(!/GROUPE_PAR_MOTEUR|estCaisseCritique|estRuptureStock|FRAICHEUR_JOURS|functio
 ok(!/fusionnerEtSelectionner|genererGraineJour|ordonnerPriorites/.test(pc), 'Cockpit n\'utilise plus la fusion à graine du jour');
 ok(/return NexusClassement\.ordonnerPlans\(\[\]\.concat\(candidatsProduitsNormalises, candidatsCaisse, candidatsStock, rappelsRepartis\.plans, candidatsDatesCourtes\), jourDuClassement\(\)\);/.test(pc), 'les plans sont rendus dans l\'ordre de la règle : produits, caisse, stock et rappels y entrent tous');
 ok(/JOUR_STATION = await nexusAujourdhuiStation\(SITE_ACTUEL\);/.test(pc), 'la fraîcheur se compte sur le jour de la station, avec le jour de l\'appareil en repli');
-ok(/MAX_URGENCES = 3;/.test(pc), 'les urgences restent bornées à trois cartes');
+ok(!/MAX_URGENCES/.test(pc) && !/Voir les \$\{autres\.length\} autres urgences/.test(pc), 'lot 4b : plus de plafond, toutes les urgences sont visibles');
 ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html'].forEach((f) => ok(!/nexus-conseiller-classement|NexusClassement/.test(lire(f)), f + ' ne charge pas la règle (Pulse et Brief gardent leur classement jusqu\'à leur lot)'));
 ok(lire('test_cockpit_isolation_site_20261214.js').includes("'NEXUS-Cockpit-v2.html'") && !/\.from\(|\.rpc\(/.test(sansComm(MOD)), 'aucune lecture nouvelle : le module n\'appelle ni .from ni .rpc (l\'épreuve d\'isolation reste la garde des lectures)');
 
