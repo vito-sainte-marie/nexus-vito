@@ -2,7 +2,7 @@
 // Chargé À LA PLACE de https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2 (le serveur du banc réécrit la balise au vol ; le fichier de la page n'est jamais modifié).
 // Il pose `window.supabase.createClient`, que nexus-auth.js appelle tel quel : la page crée donc son `nexusClient` comme en production, mais il répond depuis les jeux de test.
 // AUCUN réseau : aucune requête n'est émise, ni vers Supabase ni ailleurs. Toute écriture est REFUSÉE et consignée dans `window.__BANC.ecritures`.
-// Paramètres d'adresse : jeu (0|1|5|15|40|montants|libelles|source-indisponible|donnees-anciennes|erreur-lecture|stock-lent), role (gerant|manager|employe|createur), lent (ms), marque (0 pour cacher l'étiquette).
+// Paramètres d'adresse : jeu (0|1|5|15|40|montants|libelles|source-indisponible|donnees-anciennes|erreur-lecture|stock-lent|maj-absence), role (gerant|manager|employe|createur), lent (ms), marque (0 pour cacher l'étiquette).
 (function (global) {
   'use strict';
   const D = global.NexusBancDonnees;
@@ -17,10 +17,13 @@
   const marque = String(lire('marque', '1')) !== '0';
   try { global.sessionStorage.setItem('nexus_banc', JSON.stringify({ jeu: jeuDemande, role: roleDemande, lent: lentParam, marque: marque ? '1' : '0' })); } catch (e) { /* stockage indisponible : les paramètres restent ceux de l'adresse */ }
 
-  const jeu = D.construire(jeuNom, Date.now(), { lent: lentParam != null && lentParam !== '' ? Number(lentParam) : null });
+  const optsJeu = { lent: lentParam != null && lentParam !== '' ? Number(lentParam) : null };
+  let jeu = D.construire(jeuNom, Date.now(), optsJeu);
   const roleOk = Object.prototype.hasOwnProperty.call(D.ROLES, roleDemande);
   const employe = roleOk ? D.ROLES[roleDemande] : null;
   const B = global.__BANC = { jeu: jeuNom, jeuDemande, role: roleDemande, roleValide: roleOk, jeuValide: !!jeu, lectures: [], ecritures: [], inconnues: [], reseau: 0, donneesDeTest: true };
+  // Jeu « maj-absence » : les données changent pendant que la page est cachée (cinq urgences, puis quinze). Rien n'est écrit : seules les réponses aux lectures suivantes changent.
+  B.apresAbsence = () => { if (jeuNom === 'maj-absence') { jeu = D.construire('quinze', Date.now(), optsJeu); B.apres = true; } };
   if (!jeu) { throw new Error('Banc de recette : jeu inconnu « ' + jeuDemande + ' ». Jeux : ' + D.NOMS.join(', ')); }
   if (!roleOk) { throw new Error('Banc de recette : rôle inconnu « ' + roleDemande + ' ». Rôles : ' + Object.keys(D.ROLES).join(', ')); }
 

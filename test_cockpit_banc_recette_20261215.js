@@ -20,7 +20,7 @@ const S = require(path.join(BANC, 'serveur.js'));
 
 (async () => {
   // ---- 1. Jeux de données
-  ok(D.NOMS.length === 11, 'onze jeux : ' + D.NOMS.join(', '));
+  ok(D.NOMS.length === 12 && D.NOMS.includes('maj-absence') && D.NOMS.includes('stock-lent'), 'douze jeux, dont « stock-lent » et « maj-absence » : ' + D.NOMS.join(', '));
   ok(['0', '1', '5', '15', '40'].every((a) => D.ALIAS[a] && D.NOMS.includes(D.ALIAS[a])), 'les alias numériques 0, 1, 5, 15 et 40 désignent un jeu');
   const MAINTENANT = Date.UTC(2026, 11, 15, 12, 0, 0);
   const jeux = D.NOMS.map((nom) => D.construire(nom, MAINTENANT));
@@ -195,6 +195,99 @@ const S = require(path.join(BANC, 'serveur.js'));
           const pf = path.join(tmp, 'NEXUS-Cockpit-v2.html'), h0 = fs.readFileSync(pf, 'utf8'), h1 = f(h0); ok(h1 !== h0, 'mutant de la page appliqué : ' + nom); fs.writeFileSync(pf, h1);
           const srvM = await S.demarrer({ dir: tmp, horsLigne: true });
           try { const rM = await lireConcordance('http://127.0.0.1:' + srvM.port + '/NEXUS-Cockpit-v2.html', 'montants'); ok(rM.ecarts.length > 0, 'mutant détecté par la concordance : ' + nom + ' (' + rM.ecarts.length + ' écart(s))'); } finally { await srvM.fermer(); fs.rmSync(tmp, { recursive: true, force: true }); }
+        }
+      } }
+    // ---- 8. CLS (Cumulative Layout Shift) lu par PerformanceObserver (`layout-shift` sans entrée récente de l'utilisateur), rien d'autre : aucune apparence n'est jugée ici.
+    // Applicable seulement si la page porte la garde de R4 (`data-synthese="attente"`) ; sinon « SAUTÉ », jamais comptée verte. Valeur attendue 0. TOLÉRANCE 0,001, justifiée : une seule ligne de texte (15 px)
+    // qui bouge à 390 px mesure déjà 0,0049, cinq fois la tolérance ; elle n'absorbe donc que du bruit de sous-pixel, jamais un vrai saut.
+    const TOLERANCE_CLS = 0.001;
+    const lireCls = async (adresse, jeu, w, theme, opts) => {
+      const o = opts || {}, ctx = await nav.newContext({ viewport: { width: w, height: w >= 1280 ? 900 : 844 } });
+      await ctx.addInitScript(({ th, bureau }) => { try { localStorage.setItem('nexus_theme', th); if (bureau) localStorage.setItem('nexus_vue_bureau', 'on'); } catch (e) { /* sans stockage */ }
+        window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (e) { window.__clsErr = String(e); } }, { th: theme, bureau: w >= 1280 });
+      const p = await ctx.newPage(); if (o.cpu) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: o.cpu }); }
+      await p.goto(adresse + '?jeu=' + jeu + '&role=manager&marque=0', { waitUntil: 'load' });
+      const attendu = jeu === 'zero' ? 0 : jeu === 'quinze' ? 15 : 5; // le CLS se lit APRÈS l'arrivée du stock (le jeu stock-lent le sert à 5 s) : on attend le nombre final de cartes, pas un délai
+      await p.waitForFunction((n) => { const r = document.getElementById('cockpitGroupes'); const st = r && r.getAttribute('data-state'); return st && st !== 'wait' && st !== 'loading' && !document.querySelector('.urg-attente') && document.querySelectorAll('.urg-carte').length === n; }, attendu, { timeout: 90000 }).catch(() => {});
+      await p.waitForTimeout(o.attente || 2500);
+      const r = await p.evaluate(() => ({ cls: window.__cls, err: window.__clsErr || null, cartes: document.querySelectorAll('.urg-carte').length, theme: document.documentElement.getAttribute('data-theme') }));
+      await ctx.close(); return r;
+    };
+    { const sonde = await ouvrir('?jeu=cinq&role=manager&marque=0'); const r4 = await sonde.p.evaluate(() => [...document.scripts].some((x) => x.textContent.indexOf('data-synthese') >= 0) || !!document.querySelector('[data-synthese]')); await sonde.ctx.close();
+      if (!r4) console.log('  SAUTÉ  partie 8 (CLS) : la page ne porte pas encore la garde de stabilité de R4 (data-synthese). Elle n’est PAS comptée verte.');
+      else {
+        const grille = []; for (const jeu of ['zero', 'cinq', 'quinze', 'montants', 'stock-lent']) for (const w of [320, 390, 1280]) for (const th of ['sombre', 'jour']) grille.push([jeu, w, th]);
+        const sorties = []; const file = grille.slice();
+        await Promise.all(Array.from({ length: 4 }, async () => { while (file.length) { const [jeu, w, th] = file.shift(); const r = await lireCls(base, jeu, w, th); sorties.push({ jeu, w, th, ...r }); } }));
+        const pires = sorties.filter((x) => !(x.cls <= TOLERANCE_CLS) || x.err || x.theme !== (x.th === 'sombre' ? 'sombre' : 'jour'));
+        ok(sorties.length === 30 && pires.length === 0, 'CLS lu par PerformanceObserver : 0 (tolérance ' + TOLERANCE_CLS + ') à 320, 390 et 1280 px, Nuit et Jour, jeux zero, cinq, quinze, montants et stock-lent (30 combinaisons, maximum ' + Math.max(...sorties.map((x) => x.cls)).toFixed(4) + ')' + (pires.length ? ' — hors tolérance : ' + pires.slice(0, 4).map((x) => x.jeu + '/' + x.w + '/' + x.th + '=' + x.cls.toFixed(4)).join(', ') : ''));
+        ok(sorties.every((x) => x.cartes === (x.jeu === 'zero' ? 0 : x.jeu === 'quinze' ? 15 : 5)), 'la mesure porte sur une page réellement chargée (nombre de cartes d\'urgence attendu dans chaque combinaison)');
+        const lourd = await lireCls(base, 'quinze', 390, 'jour', { cpu: 6 }); ok(lourd.cls <= TOLERANCE_CLS, 'CLS sous charge (processeur ralenti ×6, jeu quinze, 390 px) : ' + lourd.cls.toFixed(4));
+        // Mutants de la page / du bandeau d'environnement : chacun doit sortir de la tolérance.
+        const muts8 = [
+          ['le bandeau d\'environnement se pose de nouveau après le premier rendu', 'nexus-bandeau-environnement.js', (h) => h.replace('  poser();\n', "  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', poser, { once: true }); } else { poser(); }\n"), 'cinq', 390, 1],
+          ['le titre provisoire repasse sur deux lignes', 'NEXUS-Cockpit-v2.html', (h) => h.replace("'Provisoire : stock en lecture'", "'Vos priorités opérationnelles : en cours, comptes provisoires (stock en lecture)'"), 'montants', 390, 1],
+          ['la garde « rien de visible sous la synthèse avant son rendu » est retirée', 'NEXUS-Cockpit-v2.html', (h) => h.split('[data-synthese="attente"]').join('[data-synthese="jamais"]'), 'quinze', 390, 6],
+        ];
+        for (const [nom, fichier, f, jeu, w, cpu] of muts8) {
+          const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'banc-mut-')); fs.cpSync(__dirname, tmp, { recursive: true });
+          const pf = path.join(tmp, fichier), h0 = fs.readFileSync(pf, 'utf8'), h1 = f(h0); ok(h1 !== h0, 'mutant appliqué : ' + nom); fs.writeFileSync(pf, h1);
+          const srvM = await S.demarrer({ dir: tmp, horsLigne: true });
+          try { let pire = 0; for (let i = 0; i < 3 && !(pire > TOLERANCE_CLS); i++) { const rM = await lireCls('http://127.0.0.1:' + srvM.port + '/NEXUS-Cockpit-v2.html', jeu, w, 'sombre', { cpu }); pire = Math.max(pire, rM.cls); } ok(pire > TOLERANCE_CLS, 'mutant détecté par le CLS : ' + nom + ' (' + pire.toFixed(4) + ')'); } finally { await srvM.fermer(); fs.rmSync(tmp, { recursive: true, force: true }); }
+        }
+      } }
+    // ---- 9. Relecture au retour (R4). Lecture seule, même chemin que les gestes. Le temps est simulé DANS la page (Date décalée, visibilité et pagehide/pageshow déclenchés) : aucune attente réelle de 30 s.
+    // Applicable seulement si la page porte `brancherRelectureAuRetour` ; sinon « SAUTÉ ».
+    const ouvrirRelecture = async (adresse, lentMs) => {
+      const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx.addInitScript(() => { const R = Date; window.__decalage = 0; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + window.__decalage); } static now() { return R.now() + window.__decalage; } };
+        window.__vis = (v) => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; });
+      const p = await ctx.newPage(); await p.goto(adresse + '?jeu=maj-absence&role=manager&marque=0&lent=' + lentMs, { waitUntil: 'load' });
+      await p.waitForFunction(() => { const r = document.getElementById('cockpitGroupes'); const st = r && r.getAttribute('data-state'); return st && st !== 'wait' && st !== 'loading' && !document.querySelector('.urg-attente') && document.querySelectorAll('.urg-carte').length >= 5; }, null, { timeout: 90000 });
+      await p.waitForTimeout(600); return { p, ctx };
+    };
+    const etatPage = (p) => p.evaluate(() => ({ cartes: document.querySelectorAll('.urg-carte').length, lectures: window.__BANC.lectures.length, ecritures: window.__BANC.ecritures.length, heure: (/lues à (\d\d:\d\d)/.exec(document.querySelector('.brief-date').textContent) || [])[1] || null, etat: document.getElementById('cockpitGroupes').getAttribute('data-state'), y: window.scrollY }));
+    const absence = async (p, ms, ouApres) => { await p.evaluate((x) => { window.__vis('hidden'); if (x) window.__BANC.apresAbsence(); window.__decalage += 0; }, !!ouApres); await p.evaluate((d) => { window.__decalage += d; }, ms); await p.evaluate(() => window.__vis('visible')); };
+    const sonder = async (p, duree) => { const vus = new Set(); let minCartes = 1e9; const fin = Date.now() + duree; while (Date.now() < fin) { const e = await etatPage(p); vus.add(e.etat); minCartes = Math.min(minCartes, e.cartes); await p.waitForTimeout(40); } return { vus: [...vus], minCartes }; };
+    { const sonde = await ouvrir('?jeu=cinq&role=manager&marque=0'); const r9 = await sonde.p.evaluate(() => [...document.scripts].some((x) => x.textContent.indexOf('brancherRelectureAuRetour') >= 0)); await sonde.ctx.close();
+      if (!r9) console.log('  SAUTÉ  partie 9 (relecture au retour) : la page ne porte pas encore la relecture de R4. Elle n’est PAS comptée verte.');
+      else {
+        const regle = async (adresse, nom) => {
+          const { p, ctx } = await ouvrirRelecture(adresse, 1500);
+          try {
+            // Quatre cas, dans une même page (jamais deux relectures en moins de 60 s, jamais avant 30 s d'absence).
+            await p.evaluate(() => { window.__decalage += 120000; });             // la dernière lecture date de plus de 60 s
+            const a0 = await etatPage(p);
+            await absence(p, 20000, false); await p.waitForTimeout(1800); const a1 = await etatPage(p);
+            ok(a1.lectures === a0.lectures, nom + ' : une absence de 20 s ne relit rien');
+            await absence(p, 29000, false); await p.waitForTimeout(1800); const a2 = await etatPage(p);
+            ok(a2.lectures === a0.lectures, nom + ' : une absence de 29 s ne relit rien (borne : 30 s)');
+            await p.evaluate(() => window.scrollTo(0, 260)); const y0 = (await etatPage(p)).y;
+            await p.evaluate(() => { window.__vis('hidden'); window.__BANC.apresAbsence(); window.__decalage += 125000; }); await p.evaluate(() => window.__vis('visible'));
+            const obs = await sonder(p, 6500); const a3 = await etatPage(p);
+            ok(a3.lectures > a0.lectures && a3.cartes === 15 && a3.ecritures === 0, nom + ' : 125 s d\'absence relisent (lectures ' + a0.lectures + ' > ' + a3.lectures + ', cartes 5 > ' + a3.cartes + ') sans AUCUNE écriture');
+            ok(obs.vus.includes('refresh') && a3.etat === 'ready', nom + ' : l\'état « refresh » apparaît puis la page revient à « ready » (états vus : ' + obs.vus.join(', ') + ')');
+            ok(obs.minCartes >= 5 && Math.abs(a3.y - y0) <= 2, nom + ' : l\'écran n\'est jamais vidé (au moins ' + obs.minCartes + ' cartes pendant la relecture) et le défilement est conservé (' + y0 + ' > ' + a3.y + ')');
+            ok(a3.heure && a3.heure !== a0.heure, nom + ' : l\'heure de lecture est mise à jour (' + a0.heure + ' > ' + a3.heure + ')');
+            await absence(p, 45000, false); await p.waitForTimeout(1800); const a4 = await etatPage(p);
+            ok(a4.lectures === a3.lectures, nom + ' : pas deux relectures en moins de 60 s (absence de 45 s juste après)');
+            await p.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); window.__decalage += 125000; window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+            await p.waitForTimeout(3500); const a5 = await etatPage(p);
+            ok(a5.lectures > a4.lectures && a5.ecritures === 0, nom + ' : un retour depuis le cache arrière (pageshow persisté) après 125 s relit aussi');
+          } finally { await ctx.close(); }
+        };
+        await regle(base, 'relecture');
+        const muts9 = [
+          ['la relecture part dès 1 s d\'absence', (h) => h.replace('const RELECTURE_ABSENCE_MIN_MS = 30000', 'const RELECTURE_ABSENCE_MIN_MS = 1000')],
+          ['deux relectures à moins de 60 s', (h) => h.replace('RELECTURE_ECART_MIN_MS = 60000', 'RELECTURE_ECART_MIN_MS = 1000')],
+          ['l\'état « refresh » n\'est plus posé', (h) => h.replace("if (window.NexusSkeleton) window.NexusSkeleton.setState(racine, 'refresh');", '')],
+        ];
+        for (const [nom, f] of muts9) {
+          const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'banc-mut-')); fs.cpSync(__dirname, tmp, { recursive: true });
+          const pf = path.join(tmp, 'NEXUS-Cockpit-v2.html'), h0 = fs.readFileSync(pf, 'utf8'), h1 = f(h0); ok(h1 !== h0, 'mutant de la page appliqué : ' + nom); fs.writeFileSync(pf, h1);
+          const srvM = await S.demarrer({ dir: tmp, horsLigne: true }); let rouge = false; const log = console.log, codeAvant = process.exitCode; console.log = () => {};
+          try { await regle('http://127.0.0.1:' + srvM.port + '/NEXUS-Cockpit-v2.html', 'mutant'); } catch (e) { rouge = true; } finally { console.log = log; process.exitCode = codeAvant; await srvM.fermer(); fs.rmSync(tmp, { recursive: true, force: true }); }
+          ok(rouge, 'mutant détecté par la relecture : ' + nom);
         }
       } }
     ok(srv5.journal.every((l) => /^GET /.test(l)), 'le serveur n’a reçu que des requêtes GET');

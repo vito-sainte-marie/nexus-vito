@@ -94,6 +94,7 @@
       'source-indisponible': { libelle: 'Source indisponible', n: 5, attendu: 4, indispo: true, description: 'Dates courtes et stock réel non lus : nommés, jamais présentés comme absence de risque.' },
       'donnees-anciennes': { libelle: 'Données anciennes', n: 5, attendu: 2, anciennes: true, description: 'Import des ventes en retard, ventes de plus de 60 jours, signaux sans mesure récente.' },
       'erreur-lecture': { libelle: 'Erreur de lecture', n: 5, attendu: 4, erreur: true, description: 'Le journal des décisions et la caisse répondent par une erreur.' },
+      'maj-absence': { libelle: 'Mise à jour pendant l’absence', n: 5, description: 'Cinq urgences à l’ouverture ; après `__BANC.apresAbsence()` (appelé pendant que la page est cachée), les lectures répondent avec quinze urgences : la relecture au retour doit le montrer.' },
       'stock-lent': { libelle: 'Stock lent', n: 5, lent: 5000, description: 'Le stock réel répond après 5 secondes (modifiable par ?lent=ms).' },
     };
     const d = defs[nom];
@@ -129,7 +130,7 @@
     if (lent) { latences['rpc:nexus_stock_lire_etat'] = lent; latences['rpc:stock_releves_derniers'] = lent; }
     return { nom, libelle: d.libelle, description: d.description || null, urgencesVisees: d.n, urgencesAttendues: d.attendu != null ? d.attendu : d.n, tables, rpc, erreurs, latences, site: SITE, autreSite: AUTRE_SITE };
   }
-  const NOMS = ['zero', 'un', 'cinq', 'quinze', 'quarante', 'montants', 'libelles', 'source-indisponible', 'donnees-anciennes', 'erreur-lecture', 'stock-lent'];
+  const NOMS = ['zero', 'un', 'cinq', 'quinze', 'quarante', 'montants', 'libelles', 'source-indisponible', 'donnees-anciennes', 'erreur-lecture', 'stock-lent', 'maj-absence'];
   const ALIAS = { '0': 'zero', '1': 'un', '5': 'cinq', '15': 'quinze', '40': 'quarante' };
 
   global.NexusBancDonnees = { SITE, AUTRE_SITE, ROLES, NOMS, ALIAS, construire, MARQUE: 'données de test' };
