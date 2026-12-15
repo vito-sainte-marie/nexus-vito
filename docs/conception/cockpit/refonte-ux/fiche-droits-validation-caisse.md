@@ -13,6 +13,10 @@ Consigne **Test seulement** : aucun GO Production, aucune migration Production.
 - **Exigence 4** : restaurer une ancienne version fait perdre leur effet aux validations précédentes ; elles restent consultables. Nouveau §6 bis : où l'historique est conservé, et ses limites. Aucune table ni colonne nouvelle n'est proposée.
 - **Faille corrigée dans le projet SQL** : la version précédente ne contrôlait `valide_par_<c>` que si cette colonne changeait. Un `update` qui renouvelait `valide_le_<c>` sans transmettre `valide_par_<c>` gardait la signature d'une autre personne. Le projet corrigé l'écrase par `auth.uid()` (V11).
 
+### Ce qu'ajoute cette version (Guardian 7740847084)
+
+- **§7.4** : la procédure d'épreuve du projet SQL sur Test, dans une transaction annulée, résultat attendu `VERDICT DROITS_VALIDATION_OK`. Prête à jouer, **non jouée** : je n'exécute rien contre une base et je n'ai utilisé aucun outil Supabase. Guardian désigne qui la joue. Rien de ce qui persiste ne se fait sans son GO.
+
 ---
 
 ## 0. Le principe
@@ -483,6 +487,267 @@ Chaque cas est une ligne de verdict. Les cas V1 et V7 se lisent en nombre de lig
 - Le texte de la migration : présence des trois colonnes `employes_*`, de `auth.uid()`, des quatre codes, et des trois écrasements `new.valide_par_piste := v_uid`, `new.valide_par_boutique := v_uid`, `new.valide_par := v_uid` ; absence de `update`, `insert`, `delete`, `grant` et `revoke ... on table`.
 - `construirePatchRestauration` (après l'étape 2) : sur un instantané validé des deux côtés, le patch porte les six colonnes `valide_le*`/`valide_par*` à nul et ne touche à aucun champ d'identité. Mutant : recopier `valide_par_piste` de l'instantané doit rougir.
 
+### 7.4 Procédure d'épreuve sur Test du projet SQL (prête à jouer, non jouée)
+
+> **PRÊTE, NON JOUÉE.** Je ne l'ai exécutée nulle part et je n'ai utilisé aucun outil Supabase. Guardian désigne qui la joue (7740847084). **Test seulement** : le script refuse de s'engager si la politique `recette_ci_site_test` est absente, ce qui est le cas hors Test (`20261125140000`, ligne 121). Tout se passe dans **une seule transaction annulée** : la fonction, le déclencheur, les sites, les comptes et les audits fictifs disparaissent au `rollback`. Rien ne persiste. Résultat attendu : la ligne `VERDICT DROITS_VALIDATION_OK`, puis `APRES_ROLLBACK_OK`.
+
+**Ce qu'elle juge.** Le projet §3.3, recopié tel quel depuis la fiche, puis :
+
+- les contrôles de forme D1 à D7 de §7.1, sur le déclencheur posé dans la transaction ;
+- les cas de comportement de §7.2 que le déclencheur tranche, joués en rôle `postgres` avec `auth.uid()` fixé par `request.jwt.claim.sub` : le déclencheur est alors seul juge, la RLS n'intervient pas ;
+- deux cas de RLS (V1, V7), joués en `set local role authenticated`, lus en **nombre de lignes modifiées** puisqu'un refus de RLS sur UPDATE est muet.
+
+**Ce qu'elle ne juge pas.** V15 (restauration) dépend de l'étape 2 de `construirePatchRestauration`, qui n'existe pas. V18 (auteur de l'audit) se confond avec V2 : le projet ne lit pas l'auteur. Aucun compte Auth réel n'est utilisé : les comptes fictifs n'existent que dans `employees`, le temps de la transaction. Si `employees.id` référence `auth.users` sur Test, l'insertion des fixtures échouera : c'est un arrêt, pas un rouge, et il faudra le dire.
+
+**Verrou pris.** `create trigger` prend sur `audits_caisse` un verrou qui bloque les écritures jusqu'au `rollback`. Le script dure quelques secondes ; le jouer hors des heures de saisie.
+
+**Pour la jouer** (le SHA est celui du commit de la fiche que Guardian aura relu ; `URL_TEST` est la connexion de Test du compte désigné, jamais celle de Production) :
+
+```sh
+SHA=<commit de la fiche>
+F=docs/conception/cockpit/refonte-ux/fiche-droits-validation-caisse.md
+D=$(mktemp -d)
+git show "$SHA:$F" > "$D/fiche.md"
+awk '/^### 3\.3 /{z=1} z&&/^```sql/{p=1;next} p&&/^```/{exit} p' "$D/fiche.md" > "$D/projet-droits-validation.sql"
+awk '/^### 7\.4 /{z=1} z&&/^```sql/{p=1;next} p&&/^```/{exit} p' "$D/fiche.md" > "$D/epreuve-test.sql"
+grep -c 'create trigger trg_audits_caisse_droits_validation' "$D/projet-droits-validation.sql"   # attendu : 1
+cd "$D" && psql "$URL_TEST" -X -v ON_ERROR_STOP=1 -f epreuve-test.sql > sortie.txt 2>&1; echo "code $?"
+grep -q 'VERDICT DROITS_VALIDATION_OK' sortie.txt && grep -q 'APRES_ROLLBACK_OK' sortie.txt && echo EPREUVE_VERTE || { cat sortie.txt; echo EPREUVE_ROUGE; }
+```
+
+**Contre-épreuve** (facultative, même procédure, autre dossier) : dans `projet-droits-validation.sql`, supprimer la ligne `new.valide_par_piste := v_uid;` du bloc Piste (celle que commente « écrase toute signature restée ») doit faire rougir V11 ; remplacer `if v_transmis and new.valide_par_piste <> v_uid then` par `if false then` doit faire rougir V6. Dans les deux cas, la ligne attendue est `VERDICT DROITS_VALIDATION_ROUGE`.
+
+**Lire un rouge.** Chaque contrôle est une ligne `controle | ok`. Un rouge sur D2 à D4 peut venir de la forme exacte de `pg_get_expr` sur Test, écrite ici d'après les migrations (§8) : il se cale, il ne se contourne pas. Un rouge sur un cas V est un défaut du projet. Un arrêt (`ERROR`, code non nul, pas de ligne `VERDICT`) n'est ni vert ni rouge : la connexion se ferme, la transaction est annulée, rien ne persiste, et la sortie est rendue telle quelle.
+
+```sql
+-- ÉPREUVE SUR TEST DU PROJET §3.3 — transaction annulée, rien ne persiste.
+-- Jouée par le compte que Guardian désigne. Jamais en Production.
+-- Données fictives : sites, comptes et audits d'épreuve, montants ronds.
+\set ON_ERROR_STOP on
+begin;
+
+-- 0. Cible et état de départ.
+do $$ begin
+  if not exists (select 1 from pg_policy
+                  where polrelid = 'public.audits_caisse'::regclass and polname = 'recette_ci_site_test') then
+    raise exception 'CIBLE_REFUSEE : politique recette_ci_site_test absente, la base n''est pas Test';
+  end if;
+  if exists (select 1 from pg_trigger
+              where tgrelid = 'public.audits_caisse'::regclass and tgname = 'trg_audits_caisse_droits_validation') then
+    raise exception 'ETAT_INATTENDU : le déclencheur de droits existe déjà';
+  end if;
+  if to_regprocedure('public.audits_caisse_droits_validation()') is not null then
+    raise exception 'ETAT_INATTENDU : la fonction de droits existe déjà';
+  end if;
+  if exists (select 1 from public.sites where site_id in ('epreuve-dv-a', 'epreuve-dv-b')) then
+    raise exception 'ETAT_INATTENDU : un site d''épreuve existe déjà';
+  end if;
+end $$;
+
+-- 1. Le projet §3.3, tel quel.
+\i projet-droits-validation.sql
+
+-- 2. Outils de l'épreuve.
+create temp table verdicts (controle text primary key, ok boolean not null) on commit drop;
+grant all on verdicts to authenticated;
+create function pg_temp.qui(p uuid) returns void language sql as $f$
+  select set_config('request.jwt.claim.sub', coalesce(p::text, ''), true),
+         set_config('request.jwt.claims', case when p is null then '' else json_build_object('sub', p)::text end, true)
+$f$;
+create function pg_temp.essai(q text) returns text language plpgsql as $f$
+begin
+  execute q;
+  return 'ACCEPTE';
+exception when others then
+  return sqlerrm;
+end $f$;
+create function pg_temp.note(c text, ok boolean) returns void language sql as $f$
+  insert into verdicts values (c, coalesce(ok, false))
+$f$;
+
+-- 3. Fixtures fictives (auth.uid() nul : le déclencheur laisse passer, R5).
+select pg_temp.qui(null);
+insert into public.sites (site_id, nom_entreprise, timezone) values
+  ('epreuve-dv-a', 'Station A (épreuve)', 'America/Martinique'),
+  ('epreuve-dv-b', 'Station B (épreuve)', 'America/Martinique');
+insert into public.employees (id, username, nom, role, site_id, actif) values
+  ('d7000000-0000-0000-0000-000000000001', 'epreuve-dv-m1', 'Manager absent',     'manager',  'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000002', 'epreuve-dv-m2', 'Manager autre',      'manager',  'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000003', 'epreuve-dv-mp', 'Manager en piste',   'manager',  'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000004', 'epreuve-dv-mb', 'Manager en boutique','manager',  'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000005', 'epreuve-dv-mr', 'Manager en renfort', 'manager',  'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000006', 'epreuve-dv-g',  'Gérant absent',      'gerant',   'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000007', 'epreuve-dv-gp', 'Gérant en piste',    'gerant',   'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000008', 'epreuve-dv-c',  'Caissier',           'caissier', 'epreuve-dv-a', true),
+  ('d7000000-0000-0000-0000-000000000009', 'epreuve-dv-mx', 'Manager station B',  'manager',  'epreuve-dv-b', true);
+-- Une ligne par cas ; dates distinctes (unicité site, date, quart).
+-- Piste et boutique : P = pompiste fictif absent des comptes ; MP, MB, MR, GP présents là où le cas l'exige.
+insert into public.audits_caisse (id, site, date, quart, employes_piste, employes_boutique, employes_renfort,
+                                  ecart_piste, ecart_piste_valide, valide_le_piste, valide_par_piste)
+select ('d7a00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'epreuve-dv-a',
+       date '2000-01-01' + n, '1',
+       case n when 3 then '["d7000000-0000-0000-0000-000000000003"]'
+              when 16 then '["d7000000-0000-0000-0000-000000000007"]'
+              when 9 then '["d7000000-0000-0000-0000-000000000003"]'
+              else '[]' end::jsonb,
+       case n when 4 then '["d7000000-0000-0000-0000-000000000004"]' else '[]' end::jsonb,
+       case n when 5 then '["d7000000-0000-0000-0000-000000000005"]' else '[]' end::jsonb,
+       -10,
+       case when n in (9, 11, 12, 14, 19) then -10 end,
+       case when n in (9, 11, 12, 14, 19) then now() - interval '1 day' end,
+       case n when 11 then 'd7000000-0000-0000-0000-000000000002'::uuid
+              when 12 then 'd7000000-0000-0000-0000-000000000002'::uuid
+              when 14 then 'd7000000-0000-0000-0000-000000000001'::uuid end
+  from generate_series(1, 19) n;
+
+-- 4. Forme : D1 à D7 de §7.1, sur le déclencheur posé dans la transaction.
+insert into verdicts
+with pol as (
+  select polname, polcmd,
+         regexp_replace(coalesce(pg_get_expr(polqual, polrelid), ''), '\s+', ' ', 'g')      as using_,
+         regexp_replace(coalesce(pg_get_expr(polwithcheck, polrelid), ''), '\s+', ' ', 'g') as check_
+    from pg_policy p
+   where polrelid = 'public.audits_caisse'::regclass and polname <> 'recette_ci_site_test'
+),
+ecr as (select polname, (case polcmd when 'a' then check_ else using_ end) as expr from pol where polcmd in ('a', 'w', '*'))
+select 'D1 RLS active', (select relrowsecurity from pg_class where oid = 'public.audits_caisse'::regclass)
+union all
+select 'D2 politiques nommées et commandes attendues',
+       (select array_agg(polname || ':' || polcmd order by polname) from pol)
+         = array['ecriture_manager_meme_site:a', 'modification_manager_meme_site:w', 'select_audits_caisse:r']
+union all
+select 'D3 écriture gardée par le rôle manager/gérant',
+       not exists (select 1 from ecr where expr not like '%current_employee_role()%'
+                                        or expr not like '%manager%' or expr not like '%gerant%')
+union all
+select 'D4 écriture gardée par le site', not exists (select 1 from ecr where expr not like '%current_employee_site_id()%')
+union all
+select 'D5 déclencheur de droits présent et actif',
+       exists (select 1 from pg_trigger t where t.tgrelid = 'public.audits_caisse'::regclass
+                  and t.tgname = 'trg_audits_caisse_droits_validation' and t.tgenabled = 'O' and not t.tgisinternal)
+union all
+select 'D6 politique de recette réservée à nexus_ci_recette',
+       not exists (select 1 from pg_policy p where polrelid = 'public.audits_caisse'::regclass and polname = 'recette_ci_site_test'
+                      and exists (select 1 from pg_roles r where r.oid = any(p.polroles) and r.rolname <> 'nexus_ci_recette'))
+union all
+select 'D7 fonction de droits fermée à authenticated',
+       not has_function_privilege('authenticated', 'public.audits_caisse_droits_validation()', 'execute');
+
+-- 5. Comportement du déclencheur (rôle postgres, auth.uid() fixé, RLS hors jeu).
+do $$
+declare
+  a  text := 'd7a00000-0000-0000-0000-0000000000';
+  m1 uuid := 'd7000000-0000-0000-0000-000000000001';
+  m2 uuid := 'd7000000-0000-0000-0000-000000000002';
+  r  text;
+  l  public.audits_caisse;
+begin
+  perform pg_temp.qui(m1);
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp(), valide_par_piste = %L where id = %L', m1, a || '02'));
+  select * into l from public.audits_caisse where id = (a || '02')::uuid;
+  perform pg_temp.note('V2 manager absent valide en signant de son id', r = 'ACCEPTE' and l.valide_par_piste = m1);
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000003');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '03'));
+  perform pg_temp.note('V3 manager présent en piste refusé', r like '%VALIDATION_QUART_TRAVAILLE%');
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000004');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '04'));
+  perform pg_temp.note('V4 manager présent en boutique refusé', r like '%VALIDATION_QUART_TRAVAILLE%');
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000005');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_boutique = clock_timestamp() where id = %L', a || '05'));
+  perform pg_temp.note('V5 manager présent en renfort refusé', r like '%VALIDATION_QUART_TRAVAILLE%');
+
+  perform pg_temp.qui(m1);
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp(), valide_par_piste = %L where id = %L', m2, a || '06'));
+  select * into l from public.audits_caisse where id = (a || '06')::uuid;
+  perform pg_temp.note('V6 signature au nom d''un autre refusée, ligne inchangée',
+                       r like '%VALIDATION_SIGNATURE_AUTRUI%' and l.valide_le_piste is null and l.valide_par_piste is null);
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000009');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '07'));
+  perform pg_temp.note('V7 manager d''un autre site refusé par le déclencheur', r like '%VALIDATION_ROLE_REFUSE%');
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000006');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '08'));
+  select * into l from public.audits_caisse where id = (a || '08')::uuid;
+  perform pg_temp.note('V8 gérant absent valide, signé par la base',
+                       r = 'ACCEPTE' and l.valide_par_piste = 'd7000000-0000-0000-0000-000000000006');
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000003');
+  r := pg_temp.essai(format('update public.audits_caisse set ecart_piste = -20 where id = %L', a || '09'));
+  select * into l from public.audits_caisse where id = (a || '09')::uuid;
+  perform pg_temp.note('V9 manager présent corrige un compte, revalidation posée',
+                       r = 'ACCEPTE' and l.revalidation_requise_piste_le is not null);
+
+  perform pg_temp.qui(null);
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '10'));
+  perform pg_temp.note('V10 maintenance sans utilisateur laissée passer', r = 'ACCEPTE');
+
+  perform pg_temp.qui(m1);
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '11'));
+  select * into l from public.audits_caisse where id = (a || '11')::uuid;
+  perform pg_temp.note('V11 renouvellement sans signature transmise : signature de l''ancien écrasée',
+                       r = 'ACCEPTE' and l.valide_par_piste = m1);
+
+  r := pg_temp.essai(format('update public.audits_caisse set valide_par_piste = %L where id = %L', m1, a || '12'));
+  perform pg_temp.note('V12 signature changée seule refusée', r like '%VALIDATION_SIGNATURE_SANS_VALIDATION%');
+
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le = clock_timestamp(), valide_par = %L where id = %L', m2, a || '13'));
+  perform pg_temp.note('V13 validation globale au nom d''un autre refusée', r like '%VALIDATION_SIGNATURE_AUTRUI%');
+
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = null where id = %L', a || '14'));
+  select * into l from public.audits_caisse where id = (a || '14')::uuid;
+  perform pg_temp.note('V14 retrait : signature remise à nul', r = 'ACCEPTE' and l.valide_par_piste is null);
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000007');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '16'));
+  perform pg_temp.note('V16 gérant présent refusé (C2)', r like '%VALIDATION_QUART_TRAVAILLE%');
+
+  perform pg_temp.qui('d7000000-0000-0000-0000-000000000008');
+  r := pg_temp.essai(format('update public.audits_caisse set valide_le_piste = clock_timestamp() where id = %L', a || '17'));
+  perform pg_temp.note('V17 rôle non habilité refusé par le déclencheur', r like '%VALIDATION_ROLE_REFUSE%');
+
+  perform pg_temp.qui(m1);
+  r := pg_temp.essai(format('update public.audits_caisse set ecart_piste = -20 where id = %L', a || '19'));
+  select * into l from public.audits_caisse where id = (a || '19')::uuid;
+  perform pg_temp.note('V19 validation sans signature : aucune signature attribuée après coup',
+                       r = 'ACCEPTE' and l.valide_par_piste is null and l.valide_le_piste is not null);
+end $$;
+
+-- 6. RLS : refus muets, lus en nombre de lignes (rôle authenticated).
+select pg_temp.qui('d7000000-0000-0000-0000-000000000008');
+set local role authenticated;
+with u as (update public.audits_caisse set valide_le_piste = clock_timestamp()
+            where id = 'd7a00000-0000-0000-0000-000000000001' returning 1)
+insert into verdicts select 'V1 caissier : 0 ligne modifiée (RLS)', count(*) = 0 from u;
+reset role;
+select pg_temp.qui('d7000000-0000-0000-0000-000000000009');
+set local role authenticated;
+with u as (update public.audits_caisse set valide_le_piste = clock_timestamp()
+            where id = 'd7a00000-0000-0000-0000-000000000007' returning 1)
+insert into verdicts select 'V7 manager d''un autre site : 0 ligne modifiée (RLS)', count(*) = 0 from u;
+reset role;
+
+-- 7. Verdict : une ligne, jamais un raise seul. 25 contrôles attendus.
+select controle, ok from verdicts order by controle;
+select 'VERDICT ' || case when bool_and(ok) and count(*) = 25
+                          then 'DROITS_VALIDATION_OK' else 'DROITS_VALIDATION_ROUGE' end as verdict,
+       count(*) as controles
+  from verdicts;
+
+rollback;
+
+-- 8. Rien n'a persisté.
+select case when not exists (select 1 from pg_trigger
+                              where tgrelid = 'public.audits_caisse'::regclass
+                                and tgname = 'trg_audits_caisse_droits_validation')
+             and to_regprocedure('public.audits_caisse_droits_validation()') is null
+             and not exists (select 1 from public.sites where site_id in ('epreuve-dv-a', 'epreuve-dv-b'))
+            then 'APRES_ROLLBACK_OK' else 'APRES_ROLLBACK_ROUGE' end;
+```
+
 ---
 
 ## 8. Ce que cette fiche n'a pas vérifié
@@ -493,7 +758,7 @@ Chaque cas est une ligne de verdict. Les cas V1 et V7 se lisent en nombre de lig
 - **Le comportement d'un refus de déclencheur dans Verify** : le message que reçoit l'écran n'a pas été observé.
 - **Le nombre de validations rétroactives** sans `valide_par` (C12) : 6 selon Guardian (7739760176) ; je ne l'ai pas mesuré.
 - **Les lecteurs de `ecart_<c>_valide`** quand `valide_le_<c>` est nul (§6 bis) : repérés par recherche de texte, pas analysés.
-- **Le projet SQL corrigé n'a pas été exécuté**, même sur Test. Sa syntaxe n'est pas éprouvée.
+- **Le projet SQL corrigé n'a pas été exécuté**, même sur Test. Sa syntaxe n'est pas éprouvée. La procédure §7.4 est prête à le jouer sur Test en transaction annulée ; elle n'a pas été jouée, ni sa syntaxe éprouvée.
 - **Les autres chemins d'écriture hors dépôt** (console, scripts locaux) : le déclencheur les couvre tous dès qu'un utilisateur est connecté, mais pas les écritures en `service_role`, par construction (R5).
 
 ---
