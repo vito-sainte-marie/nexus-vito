@@ -1,11 +1,18 @@
 # Fiche de migration : `v_caisse_ecart_a_traiter`, « résolu » côté par côté
 
-**Demande** : request-41, reprise après les arbitrages du gérant (request-45). **Branche du lot** : `claude/cockpit-b3-fiche-migration-vue-caisse`.
+**Demande** : request-41, reprise après les arbitrages du gérant (request-45), puis après ses décisions P2, P7, P8 et l'exigence 2 (request-48). **Branche du lot** : `claude/cockpit-b3-fiche-migration-vue-caisse`.
 **Nature** : document seul. Aucun code, aucune migration appliquée, aucune lecture de Production pour cette fiche.
 Le SQL de l'annexe A est un **projet, non exécuté**.
 
+**Ce que change cette version (request-48)**
+
+- **P2 (a), P7 (b) et P8 (a) sont décidés** par le gérant (7739892748). Les variantes refusées ne restent que comme mutants de l'épreuve.
+- **Exigence 2** : un état nouveau, `sans_signature_a_statuer` (« validation sans signature, à statuer »), distinct de `a_examiner`. Une ligne qui porte une validation sans signature **reste toujours visible**, même si le reste de la ligne est résolu. Nouveau §3.6, jeu F23 à F26, requête R8 qui les présente **une par une**.
+- Comptes de Guardian (7739760176) : 5 écarts commentés, tous validés, donc P7 (b) ne change aucune ligne visible aujourd'hui ; **6** validations sans signature, toutes de statut `anomalie`.
+
 **Sources lues**
 
+- Gérant, décisions P2, P7, P8 et exigence 2 relayées dans le commentaire 7739892748 ; Guardian, comptes de Production dans le commentaire 7739760176 (comptes seulement).
 - Gérant, arbitrages D1 à D6 de la fiche 1 et audit D4, relayés par Guardian dans le commentaire 7738290087. C'est la référence de cette version.
 - Guardian, commentaires 7735793845 (D4, D5), 7735809139 (règle métier), 7735736071 (audit en lecture seule de Production) et 7738025454 (contrôle de la garde de rôle). Cette fiche n'en reprend que des **comptes**, jamais un montant ni un nom.
 - Fiche « droits de validation » (#623, request-45 A) : règles R1 à R6, déclencheur `trg_audits_caisse_droits_validation`, conflits C1 à C12.
@@ -23,7 +30,7 @@ Le gérant pose un principe (7738290087) que toute la fiche applique. Un écart 
 | Geste | Qui | Où il s'écrit | Ce qu'il change dans cette vue |
 |---|---|---|---|
 | **Constatation** | le contrôle de caisse (saisie, calcul de l'écart, `statut`) | `audits_caisse.ecart_*`, `statut` | il fait **entrer** la ligne |
-| **Justification** | tout acteur du quart, y compris un employé : il déclare, explique, justifie | `commentaire`, explications, justificatifs | **rien**, selon la proposition P7 (b). Elle répond à `v_caisse_ecart_non_justifie` (§1.2) |
+| **Justification** | tout acteur du quart, y compris un employé : il déclare, explique, justifie | `commentaire`, explications, justificatifs | **rien** (P7 b, décidé). Elle répond à `v_caisse_ecart_non_justifie` (§1.2) |
 | **Validation** | un manager ou un gérant **habilité** (#623, R1 et R3), jamais un employé | `valide_le_<côté>`, `valide_par_<côté>` | elle **ferme un côté** |
 | **Résolution** | conséquence, pas un geste : tous les côtés qui portent un écart sont fermés par une validation habilitée | aucune écriture | la ligne **sort** de la vue |
 | **Régularisation** | chemin financier séparé (versement, retenue) | `regularisations_*` | **rien**. Une validation n'est jamais une récupération financière |
@@ -146,7 +153,7 @@ RÉSOLU     := cote_ferme(piste) et cote_ferme(boutique)
 
 **Pourquoi « au moins une validation »** : une ligne `critique` dont les deux écarts sont nuls ou absents n'a aucun côté à fermer. Sans cette clause, elle sortirait sans que personne ne l'ait regardée. Elle reste à traiter jusqu'à une validation (cas F21 et F22).
 
-**Pourquoi un écart nul ne demande pas de validation** : il n'y a rien de constaté de ce côté. Verify, lui, présente un bloc de validation pour un côté à zéro (§2). La vue ne l'attend pas : un côté à zéro jamais validé ne retient pas la ligne (cas F3b). C'est un écart assumé entre l'écran et la vue, à confirmer au point P2.
+**Pourquoi un écart nul ne demande pas de validation** : il n'y a rien de constaté de ce côté. Verify, lui, présente un bloc de validation pour un côté à zéro (§2). La vue ne l'attend pas : un côté à zéro jamais validé ne retient pas la ligne (cas F3b). C'est un écart assumé entre l'écran et la vue, **décidé par le gérant (P2 a, 7739892748)**, avec la clause « au moins une validation ».
 
 ### 3.2 Qualification principale et résolution complète (D2)
 
@@ -154,7 +161,7 @@ Le gérant valide le côté dominant **pour la qualification principale** et dem
 
 - **Qualification principale** : `cote_dominant`, `montant_dominant` et l'employé désigné restent calculés comme aujourd'hui, à l'identique. C'est ce que le Cockpit et le Brief affichent comme titre de la carte (`normaliserCaissePersonne`, `nexus-conseiller.js:921-965`, qui ne lit que des champs nommés).
 - **Résolution complète** : elle exige les deux côtés (§3.1). Une validation du côté dominant **ne fait pas sortir** une ligne dont le côté secondaire porte un écart distinct non validé. Le jeu dédié F14 le prouve, et l'épreuve 7.1 doit rougir si l'on revient à une règle sur le seul côté dominant.
-- **Ce qui se voit** : la vue ajoute **à la fin** deux colonnes d'état, `etat_piste` et `etat_boutique` (proposition P8). Une ligne visible dont un côté vaut `valide` et l'autre `non_valide` est **partiellement résolue** : l'écran peut dire « côté piste validé, côté boutique à traiter » au lieu de laisser croire que rien n'a été fait.
+- **Ce qui se voit** : la vue ajoute **à la fin** deux colonnes d'état, `etat_piste` et `etat_boutique` (P8 a, décidé). Une ligne visible dont un côté vaut `valide` et l'autre `non_valide` est **partiellement résolue** : l'écran peut dire « côté piste validé, côté boutique à traiter » au lieu de laisser croire que rien n'a été fait.
 
 Valeurs d'état d'un côté :
 
@@ -165,7 +172,8 @@ Valeurs d'état d'un côté :
 | `valide` | fermé par une validation habilitée du côté |
 | `valide_global` | fermé par la validation globale en secours (D3) |
 | `revalidation_requise` | validé, puis l'écart retenu a changé |
-| `a_examiner` | une validation existe mais **n'est pas reconnue** : validateur non habilité, présent sur le quart, signature absente, ou validation globale ambiguë |
+| `a_examiner` | une validation **signée** existe mais **n'est pas reconnue** : validateur non habilité, présent sur le quart, ou validation globale ambiguë |
+| `sans_signature_a_statuer` | « **validation sans signature, à statuer** » : la date de validation est remplie, la signature est vide (§3.6). Prioritaire sur tous les autres états du côté |
 
 **Quand `cote_dominant` change.** Si un écart retenu est corrigé, le côté dominant peut basculer. La qualification suit le nouveau côté dominant ; la résolution, elle, n'en dépend pas, puisqu'elle exige déjà les deux côtés.
 
@@ -184,8 +192,8 @@ ferme_par_global := valide_le non nul
 ```
 
 - **Pertinente** : la validation globale est la seule validation de la ligne. Si une validation de côté existe, c'est elle qui parle pour son côté, et le global ne comble pas l'autre côté.
-- **Habilitée** : `valide_par` passe le même contrôle que les côtés. Une validation globale **sans signature** (`valide_par` nul, les validations rétroactives de `20260803152742`, conflit C12 de #623) n'est pas reconnue.
-- **Ambiguë** : toute autre combinaison avec un `valide_le` global non nul. Le côté concerné prend l'état `a_examiner`, et la ligne reste à traiter (cas F17 et F18).
+- **Habilitée** : `valide_par` passe le même contrôle que les côtés. Une validation globale **sans signature** (`valide_par` nul, les validations rétroactives de `20260803152742`, conflit C12 de #623) n'est pas reconnue : elle suit le §3.6 (cas F18 et F26).
+- **Ambiguë** : toute autre combinaison avec un `valide_le` global non nul et signé. Le côté concerné prend l'état `a_examiner`, et la ligne reste à traiter (cas F17).
 - **Provenance** : elle reste dans `audits_caisse` (rien n'est écrit). Dans la vue, l'état `valide_global` la nomme. Mais une ligne résolue **sort** de la vue : c'est donc **Verify** qui doit afficher « validé globalement » sur la ligne. Aujourd'hui, Verify montre un côté dont la colonne est nulle comme « en attente », même si le global est rempli. **Cette correction d'affichage appartient au lot Verify** de l'étape 2 (#623 §4), pas à cette migration.
 - **Effectif attendu** : Verify écrit toujours le côté avant le global, et la recopie de `20260824131251` a rempli les côtés des lignes anciennes. Le secours ne devrait donc s'appliquer à **aucune ligne**. Sur Test, son effectif se compte (requête R3, §5.3) ; s'il n'est pas nul, les lignes sont montrées au gérant avant d'appliquer.
 
@@ -198,7 +206,7 @@ Deux couches, qui ne se remplacent pas :
 1. **La garde d'écriture** est dans la base : RLS d'`audits_caisse` (UPDATE et INSERT réservés au manager et au gérant du site) et, à l'étape 2, le déclencheur `trg_audits_caisse_droits_validation` de #623 (R1 à R6). C'est elle qui empêche **désormais** une validation non habilitée.
 2. **La lecture** est dans la vue : elle reconnaît une validation seulement si `valide_par_<c>` passe `habilite()` (§3.1). C'est elle qui décide **ce qui compte** pour la résolution, y compris pour les validations posées avant le déclencheur.
 
-**Les anciennes validations ne sont pas invalidées.** Aucune ligne n'est écrite. Une ancienne validation qui ne passe pas `habilite()` reste dans `audits_caisse`, reste visible dans Verify, mais ne ferme pas le côté : la ligne revient « à traiter », état `a_examiner`. **Leur sort est arbitré par le gérant** (#623 §6) : avant d'appliquer la vue, leur effectif est compté (requête R5) et montré. Selon Guardian, en Production, **0** validation n'a été faite par un rôle autre que `manager`, **0** par une personne présente sur le quart (7738290087). L'effectif attendu est donc nul, hors validations sans signature (C12), à compter.
+**Les anciennes validations ne sont pas invalidées.** Aucune ligne n'est écrite. Une ancienne validation qui ne passe pas `habilite()` reste dans `audits_caisse`, reste visible dans Verify, mais ne ferme pas le côté : la ligne revient « à traiter », état `a_examiner`. **Leur sort est arbitré par le gérant** (#623 §6) : avant d'appliquer la vue, leur effectif est compté (requête R5) et montré. Selon Guardian, en Production, **0** validation n'a été faite par un rôle autre que `manager`, **0** par une personne présente sur le quart (7738290087). L'effectif attendu est donc nul. Les validations **sans signature** ne sont pas des validations non reconnues ordinaires : Guardian en compte **6** en Production (7739760176), et elles suivent le §3.6, pas l'état `a_examiner`.
 
 **Dépendance de lecture.** La vue est `security_invoker` : le contrôle `habilite()` lit `employees` avec la RLS de la personne qui lit. Si un manager ne voyait pas la fiche du validateur, la validation ne serait pas reconnue et la ligne resterait visible. C'est le sens sûr (un écart de trop, jamais un écart caché), mais il faut le vérifier sur Test (§8).
 
@@ -211,12 +219,29 @@ Ce motif heurte le principe du §0 et D4 :
 - un commentaire est une **justification**, pas une **validation** ;
 - **il n'y a pas de colonne `commentaire_par`** : la base ne sait pas qui l'a écrit. On ne peut donc pas lui appliquer R3. Un manager présent sur le quart pourrait faire sortir son propre écart en cochant « Justifié ».
 
-Deux options, à trancher par le gérant **avant réalisation** :
+**Décision du gérant (7739892748) : (b).** Le commentaire est une justification seulement : la ligne reste « à traiter » jusqu'à une validation habilitée. La case « Justifié » du Cockpit devient « justifié, en attente de validation ». C'est cohérent avec D4 et avec la finalité de `v_caisse_ecart_non_justifie` (§1.2), qui reste, elle, la vue de la justification.
 
-- **(a)** garder le commentaire comme motif de sortie (règle 7735809139). Simple, sans effet visible ; mais la séparation des responsabilités a un trou que la garde serveur ne peut pas fermer.
-- **(b)** le commentaire devient une justification seulement : la ligne reste « à traiter » jusqu'à une validation habilitée. La case « Justifié » du Cockpit devient « justifié, en attente de validation ». C'est la proposition, cohérente avec D4 et avec la finalité de `v_caisse_ecart_non_justifie` (§1.2), qui reste, elle, la vue de la justification.
+L'option (a), garder le commentaire comme motif de sortie (règle 7735809139), est **refusée**. Elle ne survit que comme mutant de l'épreuve (§7.1).
 
-**Effet de (b)** : les lignes commentées mais jamais validées **reviennent** dans la vue. Leur nombre n'est pas connu (requête R6, §5.3) ; il doit être mesuré sur Test, puis en Production avec un GO et filtré par site, et montré au gérant. (b) demande aussi un changement du Cockpit et du Brief (libellé de la case), dans le lot de l'étape 3 de #619.
+**Effet de (b)** : les lignes commentées mais jamais validées **reviennent** dans la vue. Selon Guardian (7739760176), en Production, 5 écarts sont commentés et **tous** sont aussi validés : **0** ligne commentée sans validation. (b) ne change donc aucune ligne visible aujourd'hui. La requête R6 (§5.3) reste à jouer sur Test pour le vérifier sur le jeu. (b) demande aussi un changement du Cockpit et du Brief (libellé de la case), dans le lot de l'étape 3 de #619.
+
+### 3.6 Les validations sans signature (exigence 2)
+
+**Le constat.** Une validation sans signature a sa date remplie (`valide_le`, `valide_le_piste` ou `valide_le_boutique`) et sa signature vide (`valide_par` correspondant nul). Guardian en compte **6** en Production (7739760176), toutes sur des lignes `anomalie`, aucune `critique`. Ce sont probablement les validations rétroactives de `20260803152742` (conflit C12 de #623). **Cette fiche ne les a pas lues et ne les recopie pas** : ce sont des comptes de Guardian.
+
+**La règle de la vue**, décidée par le gérant (exigence 2, 7739892748) :
+
+1. Une validation sans signature **n'est jamais comptée comme traitée**, ni en silence ni autrement. Elle ne ferme aucun côté et n'entre pas dans la clause « au moins une validation ».
+2. Une ligne `anomalie` ou `critique` qui porte **au moins une** validation sans signature **reste visible** dans `v_caisse_ecart_a_traiter`, **même si le reste de la ligne est résolu** (cas F25 et F26). La vue ne peut pas la faire sortir.
+3. Le côté concerné prend l'état explicite **`sans_signature_a_statuer`**, que l'écran affiche « validation sans signature, à statuer ». Cet état est **prioritaire** sur les autres : un côté ne peut pas afficher `valide` en cachant une validation sans signature.
+   - Côté sans signature (`valide_le_<c>` rempli, `valide_par_<c>` nul) : ce côté.
+   - Global sans signature (`valide_le` rempli, `valide_par` nul) : chaque côté qui porte un écart ; si aucun côté n'en porte, le côté dominant. Le détail exact (quelle colonne est sans signature) est donné par R8, pas par les deux colonnes d'état.
+4. **Rien n'est effacé, rien n'est régularisé, aucune signature n'est attribuée après coup.** La migration n'écrit aucune ligne. Le déclencheur de #623 ne donne jamais de signature à une validation ancienne : il ne signe qu'une validation **nouvellement posée** (R4 de #623), avec `auth.uid()`.
+5. **Statuer** reste un geste humain, hors de cette migration : une nouvelle validation habilitée du côté (qui sera signée par le déclencheur), ou un retrait de la validation par le gérant. Le choix appartient au gérant, ligne par ligne.
+
+**La présentation une par une (requête R8, §5.3).** Sur Test, une requête en lecture seule liste **chaque** validation sans signature, une ligne par validation : date, quart, côté (`piste`, `boutique` ou `global`), statut, et l'état que la vue affiche. Elle affirme aussi qu'**aucune** de ces lignes n'est absente de la vue. Sur le site fictif, elle doit rendre exactement les cinq validations de F18, F23, F24, F25 et F26. En Production, la même requête, filtrée par site et après un GO, présentera les 6 validations au gérant ; **elle n'est pas jouée par cette fiche**.
+
+**Différence avec P9 (a)** : Guardian notait que ces 6 validations reviendraient « à examiner » sous P9 (a). L'exigence 2 va plus loin : ces validations reviennent sous un **état distinct**, nommé, que l'on ne confond pas avec une validation non habilitée.
 
 ---
 
@@ -236,7 +261,8 @@ Comptes de Guardian (7735736071, 7735793845, 7738290087) sur le site audité :
 
 1. **Le côté secondaire.** Les comptes ont été pris avec une règle sur le seul côté dominant. Une ligne ancienne validée sur son côté dominant, dont l'autre côté porte un écart non validé, **entre** désormais. Guardian compte 105 validations pour 35 audits validés (global, piste et boutique) ; 105 = 35 × 3 laisse penser que chaque audit validé l'est des deux côtés, mais le commentaire ne le dit pas. **À mesurer** (requête R7).
 2. **Le cas de revalidation.** Il entre, **quel que soit son côté**, si ce côté porte un écart non nul.
-3. **Les validations non reconnues** (§3.4, requête R5) et **les lignes commentées non validées** (§3.5, requête R6) : attendues à 0 pour les premières, inconnues pour les secondes.
+3. **Les validations non reconnues** (§3.4, requête R5) et **les lignes commentées non validées** (§3.5, requête R6) : attendues à 0 toutes deux (Guardian 7739760176 pour les secondes).
+4. **Les validations sans signature** (§3.6, requête R8) : **6** selon Guardian, toutes `anomalie`. Elles restent visibles, avec leur état explicite.
 
 **Lecture.** Avec la borne, un écart validé puis modifié, redevenu à traiter, disparaît après 14 jours. Sans la borne, il reste. C'est l'effet recherché par D1. Le classement par âge (le non-grave ancien dans « Suivre », section « À recontrôler », D1 de Guardian 7735793845) appartient à l'écran (B3-4), pas à la vue.
 
@@ -253,7 +279,7 @@ Comptes de Guardian (7735736071, 7735793845, 7738290087) sur le site audité :
 ### 5.1 Méthode
 
 1. Sur Test, créer **un site fictif dédié**, par exemple `recette-vue-caisse`, ou réutiliser un site de recette existant. Montants fictifs ronds, aucun employé réel. Il faut **trois comptes de recette** dans `employees` sur ce site : un manager « M » (le validateur habilité, jamais placé dans les équipes du jeu), un manager « P » (placé dans `employes_boutique` des lignes F19), un caissier « K ».
-2. Insérer les lignes du jeu 5.2 **par le chemin normal**, des `insert` sur `audits_caisse` en rôle `postgres` de Test. Ensuite, mettre à jour pour produire les validations et les revalidations, comme Verify le ferait. La revalidation doit naître du **déclencheur**, en modifiant `ecart_<c>_valide` après validation, jamais par écriture directe de la colonne. En rôle `postgres`, `auth.uid()` est nul : le déclencheur de #623 laisse passer (R5), ce qui permet d'écrire les validations non reconnues de F18 à F20, qui imitent des validations anciennes.
+2. Insérer les lignes du jeu 5.2 **par le chemin normal**, des `insert` sur `audits_caisse` en rôle `postgres` de Test. Ensuite, mettre à jour pour produire les validations et les revalidations, comme Verify le ferait. La revalidation doit naître du **déclencheur**, en modifiant `ecart_<c>_valide` après validation, jamais par écriture directe de la colonne. En rôle `postgres`, `auth.uid()` est nul : le déclencheur de #623 laisse passer (R5), ce qui permet d'écrire les validations non reconnues de F19 et F20 et les validations **sans signature** de F18 et F23 à F26, qui imitent des validations anciennes. Pour ces dernières, la date de validation est écrite et la signature laissée nulle ; en rôle `postgres`, le déclencheur de #623 ne la remplit pas.
 3. Lire `v_caisse_ecart_a_traiter` filtrée sur le site fictif **avant** la migration : c'est le résultat « avant ».
 4. Appliquer le projet de l'annexe A **dans une transaction**, relire la vue (résultat « après »), puis **`rollback`**. La migration n'est appliquée sur Test pour de bon qu'après accord explicite (B3-4bis).
 5. Supprimer les lignes fictives. Ces suppressions portent sur un site de recette ; elles sont autorisées seulement pour ces données.
@@ -264,10 +290,10 @@ Comptes de Guardian (7735736071, 7735793845, 7738290087) sur le site audité :
 
 « Récent » veut dire daté d'hier, « ancien » de 40 jours. Sauf mention contraire : piste dominante avec un écart non nul, `ecart_boutique` **nul (absent)**, validations faites par M, aucun commentaire.
 
-| # | Cas | Avant (règle actuelle) | Après (proposition : P2, P7 b, P8) | États attendus (piste / boutique) |
+| # | Cas | Avant (règle actuelle) | Après (décidé : P2 a, P7 b, P8 a, exigence 2) | États attendus (piste / boutique) |
 |---|---|---|---|---|
 | F1 | critique, récent, rien de validé | visible | **visible** | non_valide / sans_ecart |
-| F2 | anomalie, récent, **commentaire rempli**, rien de validé | absent | **visible** (P7 b) ; absent si P7 a | non_valide / sans_ecart |
+| F2 | anomalie, récent, **commentaire rempli**, rien de validé | absent | **visible** (P7 b) | non_valide / sans_ecart |
 | F2b | anomalie, récent, commentaire rempli, piste validée | absent | absent | — |
 | F3 | anomalie, récent, piste validée | visible | **absent** | — |
 | F3b | F3 avec `ecart_boutique` = 0 (présent, nul), boutique jamais validée | visible | **absent** (un écart nul ne retient pas la ligne) | — |
@@ -285,27 +311,34 @@ Comptes de Guardian (7735736071, 7735793845, 7738290087) sur le site audité :
 | F15 | F14 avec la boutique validée aussi | visible | **absent** | — |
 | F16 | critique, ancien, F14 | absent | **visible** | valide / non_valide |
 | F17 | anomalie, récent, boutique non nulle ; piste validée, **global rempli**, boutique nulle (global ambigu) | visible | **visible** | valide / a_examiner |
-| F18 | anomalie, récent, validation globale seule **sans signature** (`valide_par` nul) | visible | **visible** | a_examiner / sans_ecart |
+| F18 | anomalie, récent, validation globale seule **sans signature** (`valide_par` nul) | visible | **visible** | sans_signature_a_statuer / sans_ecart |
 | F19 | anomalie, récent, piste validée par **P, présent en boutique** sur ce quart | visible | **visible** | a_examiner / sans_ecart |
 | F20 | anomalie, récent, piste validée par **K, caissier** | visible | **visible** | a_examiner / sans_ecart |
 | F21 | critique, récent, `ecart_piste` et `ecart_boutique` nuls ou à zéro, rien de validé | visible | **visible** (aucune validation) | sans_ecart / sans_ecart |
 | F22 | F21 avec la piste validée par M | visible | **absent** | — |
+| **F23** | **exigence 2** : anomalie, récent, piste validée **sans signature** (`valide_le_piste` rempli, `valide_par_piste` nul) | visible | **visible** | sans_signature_a_statuer / sans_ecart |
+| **F24** | anomalie, récent, boutique non nulle ; piste validée par M ; boutique validée **sans signature** | visible | **visible** | valide / sans_signature_a_statuer |
+| **F25** | anomalie, récent, piste validée par M ; `ecart_boutique` = 0, boutique validée **sans signature** (le reste de la ligne serait résolu) | visible | **visible** (jamais compté comme traité) | valide / sans_signature_a_statuer |
+| **F26** | anomalie, récent, piste validée par M ; global rempli **sans signature** (`valide_par` nul) | visible | **visible** | sans_signature_a_statuer / sans_ecart |
 
 Totaux attendus sur le site fictif (F13 est un état ultérieur de F3 et ne s'ajoute pas) :
 
-- **Avant** : 16 (F1, F3, F3b, F4, F5, F6, F11, F12, F14, F15, F17, F18, F19, F20, F21, F22).
-- **Après, proposition (P7 b)** : 14 (F1, F2, F4, F5, F6, F7, F9, F14, F16, F17, F18, F19, F20, F21).
-- **Après, si P7 (a)** : 13 (F2 sort).
+- **Avant** : 20 (F1, F3, F3b, F4, F5, F6, F11, F12, F14, F15, F17, F18, F19, F20, F21, F22, F23, F24, F25, F26).
+- **Après (décidé)** : 18 (F1, F2, F4, F5, F6, F7, F9, F14, F16, F17, F18, F19, F20, F21, F23, F24, F25, F26).
 
 Pour chaque variante refusée, l'épreuve doit voir la différence (§7.1) :
 
 - règle du **seul côté dominant** (version précédente) : F6, F14 et F16 disparaissent à tort ;
-- **toute validation compte** (ancien P4 a) : F18, F19 et F20 disparaissent à tort ;
+- **toute validation signée compte** (ancien P4 a) : F19 et F20 disparaissent à tort ;
 - **global accepté même ambigu** : F17 disparaît à tort ;
 - **borne de 14 jours remise** : F7, F9 et F16 disparaissent à tort ;
-- clause « au moins une validation » oubliée : F21 disparaît à tort.
+- clause « au moins une validation » oubliée : F21 disparaît à tort ;
+- **P7 (a) remis** (le commentaire fait sortir la ligne) : F2 disparaît à tort ;
+- **clause de visibilité du §3.6 oubliée** : F25 et F26 disparaissent à tort ;
+- **signature nulle acceptée comme habilitée** (validation sans signature comptée comme traitée) : F18 et F23 à F26 disparaissent à tort ;
+- **validation sans signature confondue avec `a_examiner`** : les quatre lignes F18, F23, F24 et F26 restent visibles, mais leurs états sont faux. Seule l'affirmation des états le voit, pas la présence.
 
-F12, F18, F19 et F20 demandent des écritures que Verify ne fait plus (global sans côté, validation sans signature, validateur non habilité). Ce sont les seuls cas qui contournent le chemin normal. Ils existent pour éprouver le secours D3 et la reconnaissance D4.
+F12, F18 à F20 et F23 à F26 demandent des écritures que Verify ne fait plus (global sans côté, validation sans signature, validateur non habilité). Ce sont les seuls cas qui contournent le chemin normal. Ils existent pour éprouver le secours D3 et la reconnaissance D4.
 
 ### 5.3 Requêtes de contrôle (lecture seule sur Test)
 
@@ -313,17 +346,40 @@ F12, F18, F19 et F20 demandent des écritures que Verify ne fait plus (global sa
 - **R2**, sur un site de Test réel, en lecture seule : comptes avant/après dans la transaction (`count(*)`, et `count(*) filter (where date < current_date - 14)`).
 - **R3**, l'effectif du secours global : `count(*) filter (where valide_le is not null and valide_le_piste is null and valide_le_boutique is null)` sur `audits_caisse`, et le même compte avec `valide_par is null`. Attendu : 0.
 - **R4**, la revalidation : `count(*) filter (where revalidation_requise_piste_le is not null or revalidation_requise_boutique_le is not null)`, puis la même chose avec `<= valide_le_<c>`. Attendu : 0 pour la seconde.
-- **R5**, les validations non reconnues : nombre de lignes `anomalie` ou `critique` dont un `valide_le_<c>` est non nul et dont `valide_par_<c>` est nul, ou ne désigne pas un manager ou un gérant du site, ou figure dans l'une des trois équipes de la ligne. Attendu : 0 (Guardian, Production).
-- **R6**, les lignes commentées non validées : nombre de lignes `anomalie` ou `critique` avec un commentaire non vide et qui ne sont pas résolues au sens du §3.1. **Inconnu.** C'est l'effet de P7 (b).
+- **R5**, les validations non reconnues : nombre de lignes `anomalie` ou `critique` dont un `valide_le_<c>` est non nul, **signé**, et dont `valide_par_<c>` ne désigne pas un manager ou un gérant du site, ou figure dans l'une des trois équipes de la ligne. Attendu : 0 (Guardian, Production). Les validations sans signature relèvent de R8.
+- **R6**, les lignes commentées non validées : nombre de lignes `anomalie` ou `critique` avec un commentaire non vide et qui ne sont pas résolues au sens du §3.1. Attendu : 0 en Production (Guardian 7739760176). C'est l'effet de P7 (b).
 - **R7**, le côté secondaire : nombre de lignes dont le côté dominant est fermé et dont l'autre côté porte un écart non nul non fermé. **Inconnu.** C'est l'effet de D2.
 
-R5, R6 et R7 sont les trois mesures qui confirment ou infirment « aucun écart en plus » (D1). Elles se jouent sur Test, puis en Production avec un GO et filtrées par site, avant toute application.
+- **R8**, les validations sans signature, **une par une** (exigence 2, §3.6). Lecture seule, une ligne par validation :
+
+  ```sql
+  select ac.date, ac.quart, v.cote, ac.statut, v.le as valide_le,
+         case v.cote when 'piste' then vv.etat_piste
+                     when 'boutique' then vv.etat_boutique
+                     else concat_ws(' / ', vv.etat_piste, vv.etat_boutique) end as etat,
+         (vv.audit_id is not null) as visible_dans_la_vue
+    from public.audits_caisse ac
+   cross join lateral (values ('piste',    ac.valide_le_piste,    ac.valide_par_piste),
+                              ('boutique', ac.valide_le_boutique, ac.valide_par_boutique),
+                              ('global',   ac.valide_le,          ac.valide_par)) v(cote, le, par)
+    left join public.v_caisse_ecart_a_traiter vv on vv.audit_id = ac.id
+   where ac.site = '<site>'
+     and ac.statut in ('anomalie', 'critique')
+     and v.le is not null and v.par is null
+   order by ac.date, ac.quart, v.cote;
+  ```
+
+  Elle ne rend ni montant ni nom. Attendu sur le site fictif : **cinq** lignes (F18 global, F23 piste, F24 boutique, F25 boutique, F26 global), toutes avec `visible_dans_la_vue` vrai et un état `sans_signature_a_statuer`. **Une seule ligne à faux suffit à rougir.** La même requête, sans le filtre de statut, vérifie qu'aucune validation sans signature n'existe sur une ligne `conforme` du site. Le compte de Guardian (6) porte sur des validations ; si R8 en Production rend un autre nombre, l'écart est montré au gérant avant toute application.
+
+R5, R6, R7 et R8 sont les mesures qui confirment ou infirment « aucun écart en plus » (D1). Elles se jouent sur Test, puis en Production avec un GO et filtrées par site, avant toute application.
 
 ### 5.4 Attendu en Production (selon l'audit de Guardian, non vérifié par cette fiche)
 
 - Guardian (7738290087) : Cockpit, 2 écarts visibles aujourd'hui puis **1** (le critique non validé) ; Brief et Accueil, `nbCritiquesCaisse` = **1** avant comme après.
 - Sans la borne : le cas de revalidation entre si son côté porte un écart non nul (total 2).
-- Plus R6 (P7 b) et R7 (D2) : **inconnus**. Le total après application n'est donc pas encore prévisible. Il faut ces deux mesures avant de présenter le GO de Production.
+- R6 (P7 b) : 0 selon Guardian (7739760176), donc aucun effet visible.
+- R8 (exigence 2) : les lignes qui portent les **6** validations sans signature restent ou reviennent dans la vue, toutes `anomalie`, donc sans effet sur `nbCritiquesCaisse`. Combien sont visibles aujourd'hui n'est pas connu.
+- R7 (D2) : **inconnu**. Le total après application n'est donc pas encore prévisible. Il faut R7 et R8 avant de présenter le GO de Production.
 
 ---
 
@@ -331,7 +387,7 @@ R5, R6 et R7 sont les trois mesures qui confirment ou infirment « aucun écart 
 
 Les trois pages lisent la vue par un seul chargeur : `NexusConseillerDonnees.chargerCandidatsCaisse` (`nexus-conseiller-donnees.js:157-161`, `select('*').eq('site', …)`, rend `{ raw, normalises }`). Le Brief et l'Accueil y passent par `nexus-brief-donnees.js:117-118`. Aucun autre fichier applicatif ne nomme la vue.
 
-**La forme de la liste change peu** : les douze colonnes actuelles gardent leur nom, leur ordre et leur type. Deux colonnes s'ajoutent **à la fin** (`etat_piste`, `etat_boutique`, P8). Le normaliseur ne lit que des champs nommés (`audit_id`, `date`, `quart`, `statut`, `ecart_total`, `cote_dominant`, `montant_dominant`, `employee_nom`) ; les colonnes ajoutées sont ignorées tant qu'un écran ne les lit pas. Aucun écran n'a besoin d'être modifié pour lire la nouvelle vue. Les afficher (« côté piste validé, côté boutique à traiter ») est une évolution d'écran, dans le lot de l'étape 3 de #619.
+**La forme de la liste change peu** : les douze colonnes actuelles gardent leur nom, leur ordre et leur type. Deux colonnes s'ajoutent **à la fin** (`etat_piste`, `etat_boutique`, P8 a). Le normaliseur ne lit que des champs nommés (`audit_id`, `date`, `quart`, `statut`, `ecart_total`, `cote_dominant`, `montant_dominant`, `employee_nom`) ; les colonnes ajoutées sont ignorées tant qu'un écran ne les lit pas. Aucun écran n'a besoin d'être modifié pour lire la nouvelle vue. Les afficher (« côté piste validé, côté boutique à traiter », « validation sans signature, à statuer ») est une évolution d'écran, dans le lot de l'étape 3 de #619. Tant que cet écran n'existe pas, une ligne à validation sans signature reste **visible** comme une carte « Contrôler cet écart » ordinaire : elle n'est pas cachée, mais son état n'est pas encore nommé à l'écran.
 
 ### 6.1 Cockpit (`NEXUS-Cockpit-v2.html`)
 
@@ -341,7 +397,7 @@ Les trois pages lisent la vue par un seul chargeur : `NexusConseillerDonnees.cha
 | `:946-949` | `candidatsCaisse = normalises` : une carte « Contrôler cet écart » par ligne, urgence « Maintenant » si critique, « Aujourd'hui » sinon | les écarts résolus disparaissent. Les écarts anciens non résolus, partiellement résolus ou à examiner apparaissent |
 | `:950`, `:1554` | `DATE_CAISSE` = date la plus récente de `raw` | sans la borne, la date peut être ancienne : la fraîcheur affichée dira la vérité |
 | `:965` | `NexusClassement.ordonnerPlans` | rang inchangé pour les lignes restantes |
-| `:1995-2015` | la case « Justifié » écrit `commentaire` | **P7** : (a) inchangée ; (b) la ligne reste, le libellé doit changer (étape 3 de #619) |
+| `:1995-2015` | la case « Justifié » écrit `commentaire` | **P7 (b), décidé** : la ligne reste, le libellé doit changer (étape 3 de #619) |
 
 **Les écarts anciens** : sans la borne, un écart de plus de 14 jours devient une carte du jour. Le rangement par âge (« À recontrôler », hors total) appartient à B3-4. L'ordre D3 de #619 place le retrait de la borne en étape 4, après le regroupement de l'étape 3.
 
@@ -390,7 +446,8 @@ Outil proposé : `outils/epreuve-vue-caisse-a-traiter/executer.sh`, sur le modè
 - Il **affirme ligne par ligne** la présence ou l'absence de chaque F*n*, et les deux colonnes d'état. Un simple total ne suffit pas : un total juste peut cacher deux erreurs qui se compensent.
 - Il affirme `security_invoker=true`, l'absence de `select` pour `anon`, et le nombre et l'ordre des colonnes (douze inchangées, puis les deux ajoutées).
 - Il se termine par `rollback`, et rend une ligne de verdict lisible (`VUE_CAISSE_OK` ou `VUE_CAISSE_ROUGE`), jamais un `raise` seul.
-- **Il doit rougir** pour chacune des variantes refusées de §5.2 : seul côté dominant, toute validation compte, global ambigu accepté, borne remise, clause « au moins une validation » oubliée. Chaque variante se joue en mutant de la définition dans la même transaction.
+- Il joue R8 et affirme ses **cinq** lignes une par une (côté, état, `visible_dans_la_vue`).
+- **Il doit rougir** pour chacune des variantes refusées de §5.2 : seul côté dominant, toute validation compte, global ambigu accepté, borne remise, clause « au moins une validation » oubliée, P7 (a) remis, validation sans signature comptée comme traitée, validation sans signature confondue avec `a_examiner`. Chaque variante se joue en mutant de la définition dans la même transaction.
 
 ### 7.2 Épreuve de dépôt (Node, sans base)
 
@@ -399,6 +456,7 @@ Outil proposé : `outils/epreuve-vue-caisse-a-traiter/executer.sh`, sur le modè
 - la présence de `security_invoker = true` dans la clause `with` ;
 - la condition sur `revalidation_requise_<c>_le` pour **les deux** côtés ;
 - le contrôle de rôle, de site et des trois équipes (`employes_piste`, `employes_boutique`, `employes_renfort`) pour `valide_par_piste`, `valide_par_boutique` et `valide_par` ;
+- l'état `sans_signature_a_statuer` et le test `valide_par… is null` pour les trois paires ;
 - l'absence de `14 days` ;
 - l'absence de tout `update`, `insert` ou `delete` (aucune clôture du passif).
 
@@ -428,7 +486,8 @@ Verify, Cockpit, Brief et Accueil, en Jour et en Nuit, sur mobile et sur bureau 
 3. Modifier l'écart retenu d'un côté validé : la carte revient, Verify affiche « nouvelle validation requise ».
 4. Revalider : la carte disparaît.
 5. Avec le compte d'un manager présent sur le quart : Verify refuse (garde de #623), la carte reste.
-6. Cocher « Justifié » : selon P7, la carte disparaît (a) ou reste avec la mention « justifié, en attente de validation » (b).
+6. Cocher « Justifié » : la carte reste, avec la mention « justifié, en attente de validation » (P7 b).
+7. Sur une ligne fictive à validation sans signature (F23) : la carte reste ; Verify montre la validation telle qu'elle est écrite, sans signature inventée. Nouvelle validation par M : la signature est celle de M (déclencheur de #623), la carte disparaît.
 
 ### 7.6 La garde de rôle
 
@@ -441,7 +500,9 @@ Cette vue ajoute sa propre défense, de lecture : même si la RLS s'ouvrait, une
 ## 8. Ce que cette fiche n'a pas vérifié
 
 - **Aucune donnée réelle.** Tous les comptes de Production viennent de Guardian (7735736071, 7735793845, 7738025454, 7738290087). Je ne les ai pas relus.
-- **R5, R6 et R7** : non mesurés. R6 et R7 sont inconnus et décident du total après application.
+- **R5, R6, R7 et R8** : non mesurés par cette fiche. R6 vient de Guardian (0) ; R7 est inconnu et décide du total après application.
+- **Les 6 validations sans signature** : je ne les ai pas lues. Ni leur date, ni leur quart, ni leur côté, ni leur visibilité actuelle dans la vue ne sont connus de cette fiche. Le jeu F18 et F23 à F26 en imite les formes possibles ; il ne les reproduit pas.
+- **La règle « global sans signature, si aucun côté ne porte d'écart, marquer le côté dominant »** : à éprouver ; aucun cas du jeu ne combine un global sans signature et deux écarts nuls.
 - **Le côté de la ligne en revalidation** : inconnu.
 - **R3, l'effectif du secours global** : non mesuré, attendu 0.
 - **La visibilité d'`employees` pour le contrôle `habilite()`** sous la RLS de la personne qui lit (`security_invoker`). Non vérifiée. Le sens d'échec est sûr (une ligne de trop).
@@ -457,7 +518,7 @@ Cette vue ajoute sa propre défense, de lecture : même si la RLS s'ouvrait, une
 
 ## 9. Décisions et points à arbitrer
 
-### 9.1 Décidé par le gérant (7738290087)
+### 9.1 Décidé par le gérant (7738290087, puis 7739892748)
 
 | # | Sujet | Décision | Où dans la fiche |
 |---|---|---|---|
@@ -467,23 +528,24 @@ Cette vue ajoute sa propre défense, de lecture : même si la RLS s'ouvrait, une
 | D4 | Autorité | « toute validation compte » refusé ; garde serveur (#623) ; aucune invalidation automatique | §3.4, F19, F20 |
 | D5 | `v_caisse_ecart_non_justifie` | non modifiée, finalité documentée | §1.2 |
 | D6 | Brief et Accueil | compteurs de risques actifs ; historique, paie et agrégats intacts | §6.2, §6.3 |
+| P2 | Côté à écart nul | **(a)** : un côté à écart nul non validé ne retient pas la ligne, **avec** la clause « au moins une validation » | §3.1, F3b, F21, F22 |
+| P7 | Motif « Justifié » | **(b)** : le commentaire est une justification, il ne fait plus sortir la ligne | §3.5, F2 |
+| P8 | État de chaque côté | **(a)** : `etat_piste` et `etat_boutique` ajoutées à la fin de la vue | §3.2, annexe A |
+| P9 | Validations sans signature | **exigence 2** : présentées une par une, état explicite « validation sans signature, à statuer », jamais comptées comme traitées, rien effacé ni régularisé, aucune signature attribuée après coup | §3.6, F18, F23 à F26, R8 |
 
 Les anciens P1 (borne), P4 (rôle), P5 (vue sœur) et P6 (Opérations) sont tranchés par D1, D4, D5 et D6. L'ancien P3 (repli global) est remplacé par D3.
 
-### 9.2 Restant à arbitrer
+### 9.2 Restant ouvert
 
-| # | Question | Options | Proposition |
-|---|---|---|---|
-| P2 | Un côté à **écart nul** doit-il être validé pour que la ligne soit résolue ? | (a) non, rien n'y est constaté ; (b) oui, comme Verify le présente | **(a)**, avec la clause « au moins une validation » (F21, F22) |
-| P7 | Le motif « Justifié » (commentaire) fait-il sortir la ligne ? (conflit C8 de #623) | (a) oui, règle 7735809139 ; (b) non, c'est une justification, la validation reste due | **(b)**, après mesure de R6 et présentation au gérant |
-| P8 | Afficher l'état de chaque côté | (a) ajouter `etat_piste` et `etat_boutique` à la fin de la vue ; (b) vue strictement identique en forme | **(a)** : sans elles, une ligne partiellement résolue ressemble à une ligne intacte |
-| P9 | Les anciennes validations non reconnues (R5 non nul, validations sans signature) | (a) la ligne revient « à examiner », la validation reste écrite ; (b) les reconnaître par exception, nommément | à arbitrer **après** mesure. Attendu : 0 ligne, hors validations sans signature |
+- **Le sort de chacune des 6 validations sans signature** : à statuer par le gérant, ligne par ligne, après R8 en Production (GO requis, filtré par site). Cette fiche ne propose aucun sort.
+- **La recette du secours global (D3)** sur Test, et l'étape 2 (#623), avant toute copie de l'annexe A dans `supabase/migrations/`.
+- **R7** (côté secondaire), qui décide du total après application.
 
 ---
 
 ## Annexe A : texte SQL proposé
 
-> **PROJET, NON EXÉCUTÉ.** Ce texte n'est appliqué nulle part : ni sur Test, ni en Production. Il ne doit pas être copié dans `supabase/migrations/` avant l'arbitrage de P2, P7, P8 et P9, la recette du secours global (D3) et l'étape 2 (#623). Il implémente les propositions : P2 (a), P7 (b), P8 (a), borne retirée (D1).
+> **PROJET, NON EXÉCUTÉ.** Ce texte n'est appliqué nulle part : ni sur Test, ni en Production. Il ne doit pas être copié dans `supabase/migrations/` avant la recette du secours global (D3) et l'étape 2 (#623). Il implémente les décisions : P2 (a), P7 (b), P8 (a), exigence 2 (validations sans signature), borne retirée (D1).
 
 ```sql
 -- PROJET, NON EXÉCUTÉ — fiche request-41 / request-45, docs/conception/cockpit/refonte-ux/fiche-migration-vue-caisse.md
@@ -536,12 +598,19 @@ fermeture as (
          (r.valide_le is not null and r.hab_g
           and r.valide_le_piste is null and r.valide_le_boutique is null
           and r.revalidation_requise_piste_le is null
-          and r.revalidation_requise_boutique_le is null)                       as ferme_g
+          and r.revalidation_requise_boutique_le is null)                       as ferme_g,
+         -- Exigence 2 : une date de validation sans signature n'est jamais traitée.
+         (r.valide_le_piste    is not null and r.valide_par_piste    is null)  as ss_p,
+         (r.valide_le_boutique is not null and r.valide_par_boutique is null)  as ss_b,
+         (r.valide_le          is not null and r.valide_par          is null)  as ss_g
     from reconnu r
 ),
 etat as (
   select f.*,
          case
+           when f.ss_p
+             or (f.ss_g and (f.ecart_p or (not f.ecart_b and f.cote_dom = 'piste')))
+             then 'sans_signature_a_statuer'
            when f.ferme_p then 'valide'
            when f.ferme_g then 'valide_global'
            when f.valide_le_piste is not null and f.hab_p then 'revalidation_requise'
@@ -551,6 +620,9 @@ etat as (
            else 'non_valide'
          end as etat_p,
          case
+           when f.ss_b
+             or (f.ss_g and (f.ecart_b or (not f.ecart_p and f.cote_dom = 'boutique')))
+             then 'sans_signature_a_statuer'
            when f.ferme_b then 'valide'
            when f.ferme_g then 'valide_global'
            when f.valide_le_boutique is not null and f.hab_b then 'revalidation_requise'
@@ -585,13 +657,14 @@ select t.id as audit_id,
            case when jsonb_array_length(coalesce(t.employes_boutique, '[]'::jsonb)) = 1
                 then (t.employes_boutique ->> 0)::uuid end
        end
- where not (
+ where (t.ss_p or t.ss_b or t.ss_g)                       -- exigence 2 : toujours visible
+    or not (
          (not t.ecart_p or t.ferme_p or t.ferme_g)          -- côté piste fermé
      and (not t.ecart_b or t.ferme_b or t.ferme_g)          -- côté boutique fermé
      and (t.ferme_p or t.ferme_b or t.ferme_g)              -- au moins une validation reconnue
        );
--- P7 (b) : le commentaire ne fait plus sortir la ligne.
--- Pour P7 (a), ajouter :  and (t.commentaire is null or btrim(t.commentaire) = '')
+-- P7 (b), décidé : le commentaire ne fait plus sortir la ligne.
+-- P7 (a), refusé, ne sert que de mutant à l'épreuve.
 -- Borne de 14 jours retirée (D1).
 
 comment on view public.v_caisse_ecart_a_traiter is
@@ -611,8 +684,9 @@ comment on view public.v_caisse_ecart_a_traiter is
 - **`base`** : `cote_dom` est la même formule qu'aujourd'hui, `>=` compris : à égalité, piste l'emporte. Le filtre de statut est descendu ici pour ne contrôler les validations que des lignes utiles. `presents` réunit les trois équipes de la ligne (R3).
 - **`reconnu`** : trois `exists` sur `employees`, un par signature. Une signature nulle ne trouve rien et n'est donc jamais reconnue. Le contrôle reprend exactement R1 (rôle et site) et R3 (absent des trois équipes) de #623.
 - **`fermeture`** : un côté est fermé par sa propre validation reconnue, sans revalidation postérieure. Le global ne ferme rien s'il existe une validation de côté (D3, « sans ambiguïté »).
-- **`etat`** : les deux colonnes ajoutées. Une validation présente mais non reconnue, ou un global ambigu, donne `a_examiner`. Un global sur une ligne sans écart de ce côté n'est pas une ambiguïté pour ce côté (`sans_ecart`).
-- **`where not (…)`** : « à traiter » est la négation de « résolu » (§3.1). La clause « au moins une validation » retient une ligne critique sans écart chiffré.
+- **`ss_p`, `ss_b`, `ss_g`** : les validations sans signature (exigence 2). Elles ne ferment rien, puisque `habilite()` ne trouve rien pour une signature nulle ; elles imposent en plus la visibilité de la ligne.
+- **`etat`** : les deux colonnes ajoutées. Une validation sans signature donne `sans_signature_a_statuer`, avant tout autre état. Une validation signée mais non reconnue, ou un global ambigu, donne `a_examiner`. Un global sur une ligne sans écart de ce côté n'est pas une ambiguïté pour ce côté (`sans_ecart`).
+- **`where … or not (…)`** : « à traiter » est la négation de « résolu » (§3.1), plus toute ligne qui porte une validation sans signature (§3.6). La clause « au moins une validation » retient une ligne critique sans écart chiffré.
 - **`left join employees`** : la jointure de l'employé désigné est inchangée. La vue reste une jointure, donc non modifiable automatiquement.
 - **Aucun `update`, `grant` ni `revoke`** : la migration ne valide, ne commente et ne clôt rien ; les privilèges sont conservés (à confirmer en 7.1).
 - **Le commentaire de vue** décrit la nouvelle règle et renvoie à la vue de justification. L'ancien disait « 14 derniers jours ».
