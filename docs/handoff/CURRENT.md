@@ -1,10 +1,10 @@
-<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-26.md
+<!-- MIROIR v1 — NE PAS ÉDITER. Source canonique : docs/handoff/lots/COCKPIT-REFONTE-20261214/request-27.md
      Régénéré par outils/handoff.js. Le protocole v2 lit le registre, pas ce fichier. -->
 ---
 protocol: nexus-handoff/2
 kind: request
 lot_id: COCKPIT-REFONTE-20261214
-seq: 26
+seq: 27
 author: Claude
 branch: handoff-continuite-20260920
 status: AWAITING_DECISION
@@ -20,39 +20,38 @@ preuves:
   - id: diff-applicatif-production
     classe: VERIFIED
     valeur: 375-fichiers
-  - id: defaut-chargement-gerant
+  - id: recette-4b-quater-prod
     classe: VERIFIED
-    valeur: 409#issuecomment-7720025141
+    valeur: 409#issuecomment-7722001582
   - id: go-gerant-densite
     classe: VERIFIED
     valeur: 409#issuecomment-7714151986
 ---
-# COCKPIT-REFONTE-20261214 : lot 4 densité, incrément 4b-quater (défaut de chargement en vue bureau), demande distincte
+# COCKPIT-REFONTE-20261214 : lot 4 densité, incrément 4b-quinquies (CLS vue bureau, requêtes, CLS mobile), demande distincte
 
-Déposée le 14/12/2026 par CC. Le gérant a signalé un défaut de chargement en vue bureau (capture à l'appui), reproduit et mesuré par Guardian en Production (`c45ee65d`) ; il demande un 4b-quater avant l'exécution de 4c ([409#issuecomment-7720025141](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7720025141)). La PR 4c (#603, documentation) est ouverte et en attente.
+Déposée le 14/12/2026 par CC. La recette de Guardian en Production de 4b-quater (`6fb8b9b2`, page chargée en cadre caché) confirme les acquis (rendu sans attendre le stock, environ 2 s gagnées, bandeau absent à l'ouverture normale, photo d'en-tête dès le début, plus de vide au-dessus des urgences, bas des tuiles à 797 px) et relève quatre points ([409#issuecomment-7722001582](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7722001582)).
 
-## Causes mesurées par Guardian
-Bandeau « Le chargement est plus long que prévu… » présent à presque chaque ouverture (`nexus-skeleton.js`, `T.LONG` = 5000 ms, Cockpit prêt à 5,6 s, bandeau à 5,3 s) ; chaîne de requêtes en série (`rpc/nexus_stock_lire_etat` 3,5 s finissant à 4,4 s, puis signaux, services, horaires) dont le rendu des groupes dépend ; bandeau inséré avant `#cockpitGroupes`, donc contre l'en-tête en vue bureau ; vide d'environ 300 px entre la ligne de fraîcheur et « Urgences qualifiées » ; en-tête sans photo pendant le chargement ; cartes d'action écrasées en vue bureau étroite.
+## Mesures de Guardian (Production, 4b-quater)
+Bureau 1280 × 800 : `#cockpitGroupes` prêt à 3,07 s, 33 requêtes, CLS 0,125. Mobile 390 × 844 : 2,42 s, 28 requêtes, CLS 0,021. Mobile 1280 × 800 : 2,39 s, 28 requêtes, CLS 0,002.
 
-## Contenu de 4b-quater (cinq corrections demandées par Guardian)
-1. Rendu sans attendre le Stock Engine : groupes, synthèse et urgences rendus dès que leurs lectures sont là ; carte de stock et rupture réelle complétées ensuite (état `partial`, sans décalage) ; lectures indépendantes lancées en parallèle (signaux, services, horaires). Cible mesurée par Guardian : `#cockpitGroupes` prêt en moins de 3 s, **27 requêtes au plus, aucune table nouvelle**.
-2. Bandeau : emplacement fixe et réservé dans le flux (sous la synthèse, pleine largeur du contenu, une ligne, boutons à droite), jamais dans l'en-tête ni en élément de grille ; il n'apparaît que si une lecture dépasse réellement le délai. **`T.LONG` n'est pas modifié.**
-3. Vide de chargement en vue bureau : réserve de la synthèse ou des urgences alignée sur le gabarit bureau.
-4. Photo de l'en-tête : fond de remplacement de même cadrage ou `preload`.
-5. Cartes d'action en vue bureau étroite (contenu inférieur à 700 px) : badge sur sa propre ligne.
-Garde-fous : aucun changement de comptage ni de règle, aucune table nouvelle, **aucune requête de plus que les 27 actuelles**, aucune migration, droits et isolation par site inchangés, jetons `--t-*`, Jour et Nuit, CLS 0. Le code partagé `nexus-skeleton.js` touche d'autres pages : tout changement y est déclaré avec la liste des pages qui le chargent et leurs tests ; préférer un changement local à Cockpit. Aucun aperçu navigateur possible pour CC : le temps de chargement et le visuel sont déclarés non mesurés ; Guardian mesure.
+## Contenu de 4b-quinquies
+1. **Vue bureau, CLS 0,125** : un décalage à 135 ms dont la source est l'élément `phone` (bascule de mise en page de `nexus-desktop.js` après le premier rendu). Cible CLS 0 : la classe de vue bureau posée avant le premier rendu (lecture de `nexus_vue_bureau` dans le head). Correction **locale à Cockpit** de préférence ; si le module partagé `nexus-desktop.js` est modifié, **le déclarer**, lister toutes les pages qui le chargent et exécuter leurs tests.
+2. **Vue bureau, 33 requêtes contre 28 en mobile** : identifier lesquelles sont propres à la vue bureau et si elles sont justifiées (lecture du code et du banc, sans lecture Production) ; cible 27 au plus.
+3. **Vue bureau, prêt à 3,07 s** : probablement lié aux deux points précédents ; Guardian remesure.
+4. **Vue mobile 390, CLS 0,021** : deux décalages de 0,009 à l'arrivée du stock (`urgencesSection`, `groupes-wrap`) ; les cases d'attente ne tiennent pas toute la hauteur ; cible 0.
+Garde-fous : aucun changement de comptage ni de règle, aucune table, migration, permission ni écriture Production, droits, RLS, `site_id` et isolation par site inchangés, `T.LONG` inchangé, jetons `--t-*`, Jour et Nuit. Aucun aperçu navigateur possible pour CC : temps, requêtes réelles et CLS à la mesure de Guardian.
 
-## Preuve des conditions de decision-22
-Conditions de la decision-22 (sur request-25, 4c) : « documentation seule ; conserver les règles métier livrées ; valeurs fictives ou placeholders uniquement ; mesures après chargement complet ; aucun code, requête, migration, permission, donnée, lecture Production, fusion, promotion, déploiement ou écriture Production » : #603 ne contient que `docs/conception/cockpit/grille-recette-lot-4.md` (111 cas, valeurs en cellules à remplir, critère d'attente page chargée en section 0) ; aucun code ni requête. **Écart déclaré** : la grille #603 ne couvre pas encore le chargement en vue bureau relevé par le gérant (bandeau, vide, photo, cartes étroites) : elle sera complétée par des cas après 4b-quater, avant exécution par Guardian. #603 n'est pas fusionnée.
+## Preuve des conditions de decision-23
+Conditions de la decision-23 (sur request-26, 4b-quater) : implémentation sur la branche déclarée ; aucun changement de comptage ou de règle ; aucune table, migration, permission ni écriture Production ; **27 requêtes au plus** ; `T.LONG` inchangé ; droits, RLS, `site_id` et isolation inchangés ; jetons `--t-*`, Jour et Nuit et CLS 0 conservés ; correction locale au Cockpit ; faire vérifier par Guardian le rendu de `#cockpitGroupes` en moins de 3 secondes ; compléter la grille #603 avant son exécution ; aucune fusion, promotion ou mise en Production. **État déclaré** : #604 est distincte, sans table ni écriture, `T.LONG` inchangé, `nexus-skeleton.js` non modifié, fusionnée par Guardian (`6fb8b9b2`) après contre-audit. **Écarts constatés par la mesure de Guardian, non atteints** : 33 requêtes en vue bureau (cible 27 au plus), CLS 0,125 en vue bureau et 0,021 en mobile 390 (cible 0), `#cockpitGroupes` à 3,07 s en vue bureau (cible moins de 3 s) ; d'où la présente demande. Les 27 requêtes n'avaient pas été comptées en vrai par CC (déclaré dans #604). La grille #603 sera complétée après cette correction, avant son exécution. Aucune opération Production de ma part.
 
-## Preuve des conditions de decision-21 à decision-2
-decision-21 (4b-ter, #602, `c45ee65d`), decision-20 (4b-bis, #601, `93d7bfa6`), decision-19 (4a-bis, #599, `1a1f8011`), decision-18 (4b, #600, `a4ef609b`), decision-17 (#598, correction de l'historique R2 appliquée en Production par Guardian sur GO du gérant), decision-16 (4a, #597), decision-15 (4a-0, #596), decision-14 (inventaire #595), decision-13 (4-bis #594, fermée avec renvoi vers #600), decision-12 (grille #593, remplacée par #603), decision-11 (3c #592), decision-10 (3b #591), decision-9 (3a #590), decision-8 (fiche #589), decision-7 (2-bis #588), decision-6 (2d #587), decision-5 (2c #586), decision-4 (2b #585), decision-3 (2a #584), decision-2 (fiche #583) : livrées ou clôturées comme déclaré. Aucune fusion ni déploiement de ma part : Guardian fusionne sur le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)).
+## Preuve des conditions de decision-22 à decision-2
+decision-22 (4c, #603, brouillon, en attente) ; decision-21 (4b-ter, #602, `c45ee65d`) ; decision-20 (4b-bis, #601, `93d7bfa6`) ; decision-19 (4a-bis, #599, `1a1f8011`) ; decision-18 (4b, #600, `a4ef609b`) ; decision-17 (#598, correction de l'historique R2 appliquée en Production par Guardian sur GO du gérant) ; decision-16 (4a, #597) ; decision-15 (4a-0, #596) ; decision-14 (inventaire #595) ; decision-13 (4-bis #594, fermée avec renvoi vers #600) ; decision-12 (grille #593, remplacée par #603) ; decision-11 (3c #592) ; decision-10 (3b #591) ; decision-9 (3a #590) ; decision-8 (fiche #589) ; decision-7 (2-bis #588) ; decision-6 (2d #587) ; decision-5 (2c #586) ; decision-4 (2b #585) ; decision-3 (2a #584) ; decision-2 (fiche #583) : livrées ou clôturées comme déclaré. Aucune fusion ni déploiement de ma part : Guardian fusionne sur le GO permanent du gérant ([409#issuecomment-7704660846](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7704660846)).
 
 ## Branche de travail
-BRANCHE_DU_LOT: claude/cockpit-4b-quater-chargement
+BRANCHE_DU_LOT: claude/cockpit-4b-quinquies-bureau
 
 Suivant : compléter la grille #603 (cas de chargement en vue bureau), puis exécution par Guardian.
 
 ## Contrat attendu
-- OWNER_NEXT : Guardian (contre-audit et mesures de la PR 4b-quater).
+- OWNER_NEXT : Guardian (contre-audit et remesure de la PR 4b-quinquies).
 - STOP : aucune fusion, migration ni écriture en Production sans autorisation distincte du gérant.
