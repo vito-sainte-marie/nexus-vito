@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const L = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
-const S = { prod: L('NEXUS-Produits-v1.html'), achats: L('NEXUS-Achats-v1.html'), nav: L('nexus-navigation.js'), auth: L('nexus-auth.js'), piste: L('NEXUS-Tempo-v2-PisteBoutique.html') };
+const S = { prod: L('NEXUS-Produits-v1.html'), achats: L('NEXUS-Achats-v1.html'), nav: L('nexus-navigation.js'), auth: L('nexus-auth.js'), piste: L('NEXUS-Tempo-v2-PisteBoutique.html'), icones: L('nexus-icones.js') };
 
 // Condition de visibilité extraite du source de Produits, évaluée sur des profils.
 const condition = (prod) => { const m = prod.match(/const optima = \(([^\n]*)\)\n\s*\? `/); return m ? m[1] : null; };
@@ -21,9 +21,17 @@ function verifier(s) {
   if (!a || !/<span class="t-titre">Optima<\/span><span class="t-sous">Acheter juste\. Vendre mieux\.<\/span>/.test(cv)) r.push('tuile : lien vers NEXUS-Achats-v1.html, titre Optima, sous-titre exact');
   const ord = cv.match(/\$\{b\('(\w+)'\)\}|\$\{optima\}/g) || [];
   if (ord.indexOf("${b('stocks')}") < 0 || ord[ord.indexOf("${b('stocks')}") + 1] !== '${optima}') r.push('tuile : juste après « Mes stocks et couverture »');
-  // icône existante de la grille
-  const ic = (cv.match(/campagne-opportunites-achat-96\.webp/) || []).length > 0 && ['48', '96', '144'].every((t) => fs.existsSync(path.join(__dirname, 'assets/icones/campagne/premium/campagne-opportunites-achat-' + t + '.webp')));
-  if (!ic) r.push('tuile : icône existante campagne-opportunites-achat (trois tailles)');
+  // icône dédiée mod-optima (Guardian 7779607034) : srcset 48w, 96w, 144w sur les trois fichiers présents, sizes 56px, alt vide, plus l'icône provisoire, entrée au registre
+  const img = ((a && cv.slice(a.index).match(/<img\b[^>]*>/)) || [''])[0];
+  const at = (k) => { const m = img.match(new RegExp('\\s' + k + '="([^"]*)"')); return m ? m[1] : null; };
+  const D = 'assets/icones/v2/mod-optima/mod-optima@';
+  const attendu = [['1x', '48w'], ['2x', '96w'], ['3x', '144w']];
+  const ss = (at('srcset') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (ss.length !== 3 || !attendu.every(([t, w], i) => ss[i] === D + t + '.webp ' + w && fs.existsSync(path.join(__dirname, D + t + '.webp')))) r.push('tuile : srcset mod-optima complet en 48w, 96w, 144w');
+  if (!(at('src') || '').startsWith(D) || at('sizes') !== '56px') r.push('tuile : src mod-optima, sizes 56px');
+  if (at('alt') !== '') r.push('tuile : alt vide (le titre suit l\'icône)');
+  if (/campagne-opportunites-achat/.test(cv)) r.push('tuile : l\'icône provisoire campagne-opportunites-achat n\'est plus utilisée');
+  if (!/'mod-optima':\s*\{ libelle: 'Optima' \}/.test(s.icones)) r.push('registre : mod-optima inscrit dans nexus-icones.js');
   // 2. Produits ne charge aucun script d'Optima.
   const sans = s.prod.replace(/href="NEXUS-Achats-v1\.html"/g, '');
   if (/nexus-achats-[\w.-]*/.test(sans) || /NEXUS-Achats-v1/.test(sans.replace(/\/\*[\s\S]*?\*\//g, ''))) r.push('Produits ne charge aucun nexus-achats-*');
@@ -49,7 +57,13 @@ const MUT = [
   ['tuile cachée au manager', (s) => ({ ...s, prod: s.prod.replace("['gerant', 'manager'].includes(employee.role_reel || employee.role)", "['gerant'].includes(employee.role_reel || employee.role)") })],
   ['le rôle simulé l\'emporte sur le rôle réel', (s) => ({ ...s, prod: s.prod.replace("includes(employee.role_reel || employee.role)", "includes(employee.role || employee.role_reel)") })],
   ['tuile visible à tous', (s) => ({ ...s, prod: s.prod.replace("const optima = (['gerant', 'manager'].includes(employee.role_reel || employee.role) || employee.est_createur === true)", "const optima = (true)") })],
-  ['icône inexistante', (s) => ({ ...s, prod: s.prod.split('campagne-opportunites-achat').join('campagne-icone-inconnue') })],
+  ['icône inexistante', (s) => ({ ...s, prod: s.prod.split('mod-optima/mod-optima@').join('mod-optima/mod-inconnu@') })],
+  ['tuile sur l\'ancienne icône', (s) => ({ ...s, prod: s.prod.split('assets/icones/v2/mod-optima/mod-optima@1x.webp').join('assets/icones/campagne/premium/campagne-opportunites-achat-48.webp').split('assets/icones/v2/mod-optima/mod-optima@2x.webp').join('assets/icones/campagne/premium/campagne-opportunites-achat-96.webp').split('assets/icones/v2/mod-optima/mod-optima@3x.webp').join('assets/icones/campagne/premium/campagne-opportunites-achat-144.webp') })],
+  ['alt non vide', (s) => ({ ...s, prod: s.prod.replace('sizes="56px" width="56" height="56" alt=""><span class="t-titre">Optima', 'sizes="56px" width="56" height="56" alt="Optima"><span class="t-titre">Optima') })],
+  ['srcset sans 144w', (s) => ({ ...s, prod: s.prod.replace(', assets/icones/v2/mod-optima/mod-optima@3x.webp 144w"', '"') })],
+  ['srcset en 1x 2x 3x', (s) => ({ ...s, prod: s.prod.replace('@1x.webp 48w, ', '@1x.webp 1x, ') })],
+  ['sizes changé', (s) => ({ ...s, prod: s.prod.replace('mod-optima@3x.webp 144w" sizes="56px"', 'mod-optima@3x.webp 144w" sizes="100vw"') })],
+  ['mod-optima absent du registre', (s) => ({ ...s, icones: s.icones.replace(/\n\s*'mod-optima':[^\n]*/, '') })],
   ['Optima remis au menu', (s) => ({ ...s, nav: s.nav.replace("forfait:null,icon:'assets/icons/icon-produits.png'}", "forfait:null,groupe:'Performer',icon:'assets/icons/icon-produits.png',rangMenu:9.5}") })],
   ['route retirée du registre', (s) => ({ ...s, nav: s.nav.replace(/\n\s*\{id:'mod-achats'[^\n]*/, '') })],
   ['le retour mène à l\'accueil', (s) => ({ ...s, achats: s.achats.replace('<a class="retour" href="NEXUS-Produits-v1.html"', '<a class="retour" href="NEXUS-App-v1.html"') })],
