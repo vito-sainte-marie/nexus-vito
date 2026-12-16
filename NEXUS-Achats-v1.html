@@ -568,18 +568,18 @@ function peutVoirAchats(employee) {
       + (db.references_contradictoires > 0 ? '<p data-contradictions="1">' + nb(db.references_contradictoires, 0) + ' référence' + (db.references_contradictoires > 1 ? 's' : '') + ' aux quantités contradictoires dans le relevé importé.' + (db.tronques ? ' Lecture des doublons tronquée : le décompte peut être incomplet.' : '') + '</p>' : '')
       + (lignes ? '<table><caption class="m-sr">Références écartées, par motif</caption><thead><tr><th scope="col">Motif</th><th scope="col" class="n">Références</th><th scope="col" class="n">Quantité</th></tr></thead><tbody>' + lignes + '</tbody></table>' : '<p>Aucune référence écartée.</p>');
   }
-  function graphiqueM1(g, titre, resume) {
-    const W = 640, H = 280, L = 56, R = 16, T = 18, B = 34, h = g.horizon, pts = g.points || [];
-    const maxV = Math.max(g.ligne_valeur, ...pts.map((p) => p.ca_cumule)), pasY = pasRond(maxV, 5), ymax = Math.max(1, Math.ceil(maxV / pasY - 1e-9)) * pasY;
+  function graphiqueM1(gr, titre, resume) {
+    const W = 640, H = 280, L = 56, R = 16, T = 18, B = 34, h = gr.horizon, pts = gr.points || [];
+    const maxV = Math.max(gr.ligne_valeur, ...pts.map((p) => p.ca_cumule)), pasY = pasRond(maxV, 5), ymax = Math.max(1, Math.ceil(maxV / pasY - 1e-9)) * pasY;
     const X = (j) => L + (W - L - R) * j / Math.max(1, h), Y = (v) => T + (H - T - B) * (1 - v / ymax);
     let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="gt1 gd1"><title id="gt1">' + esc(titre) + '</title><desc id="gd1">' + esc(resume) + '</desc>';
     for (let k = 0; k <= Math.round(ymax / pasY); k++) { const v = pasY * k; s += '<line class="ach-g-grille" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ach-g-axe" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + nb(v, 0) + NB + '€</text>'; }
     const pasJ = Math.max(1, Math.ceil(h / 6));
     for (let j = 0; j < h; j += pasJ) if (pts[j]) s += '<text class="ach-g-axe" x="' + X(j).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle">' + esc(dateFr(pts[j].date).slice(0, 5)) + '</text>';
-    s += '<line class="ach-g-valeur" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g.ligne_valeur).toFixed(1) + '" y2="' + Y(g.ligne_valeur).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(g.ligne_valeur) - 6).toFixed(1) + '">Valeur du stock relevé : ' + nbc(g.ligne_valeur) + NB + '€</text>';
+    s += '<line class="ach-g-valeur" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(gr.ligne_valeur).toFixed(1) + '" y2="' + Y(gr.ligne_valeur).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(gr.ligne_valeur) - 6).toFixed(1) + '">Valeur du stock relevé : ' + nbc(gr.ligne_valeur) + NB + '€</text>';
     if (pts.length > 1) s += '<path class="ach-g-proj" d="' + pts.map((p, i) => (i ? 'L' : 'M') + X(p.jour).toFixed(1) + ' ' + Y(p.ca_cumule).toFixed(1)).join(' ') + '"/>';
-    if (g.point_couverture) { const pc = pts[g.point_couverture.jour]; if (pc) s += '<circle class="ach-g-pt" cx="' + X(pc.jour).toFixed(1) + '" cy="' + Y(pc.ca_cumule).toFixed(1) + '" r="5"/>'; }
-    const mf = g.marqueur_fin;
+    if (gr.point_couverture) { const pc = pts[gr.point_couverture.jour]; if (pc) s += '<circle class="ach-g-pt" cx="' + X(pc.jour).toFixed(1) + '" cy="' + Y(pc.ca_cumule).toFixed(1) + '" r="5"/>'; }
+    const mf = gr.marqueur_fin;
     s += '<line class="ach-g-fin" data-marqueur-fin="1" x1="' + X(mf.jour).toFixed(1) + '" x2="' + X(mf.jour).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="ach-g-lib" x="' + (X(mf.jour) - 6).toFixed(1) + '" y="' + (H - B - 8) + '" text-anchor="end">' + esc(mf.libelle) + '</text>';
     return s + '</svg>';
   }
