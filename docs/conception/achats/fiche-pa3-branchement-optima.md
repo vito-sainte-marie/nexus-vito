@@ -1,6 +1,6 @@
 # Fiche PA-3 : branchement d'Optima sur les données réelles
 
-Statut : fiche de conception, **aucun code**. PA-3 ne démarre qu'après la fusion de PA-1 (#636) et de PA-2 (#637).
+Statut : fiche de conception, **aucun code**, acceptée par Guardian (commentaire 7756934156). PA-3 ne démarre qu'après la fusion de PA-1 (#636), de PA-2 (#637) et du lot Produits préalable PA-3a (section 7 bis). Pas de code avant le GO de Guardian.
 
 Sources de la demande : commentaires du gérant 7756043557 (branchement), 7756082518 (délai fournisseur exporté) et 7756116372 (paramétrage du délai).
 
@@ -10,7 +10,7 @@ Cadre fixé par le gérant :
 - aucune table neuve, aucune migration, aucun stockage neuf ;
 - le module Import est la seule source des données réelles.
 
-Ce qui demande la base n'a pas été mesuré (aucune requête, aucun outil Supabase). Ces points sont rangés dans les questions ouvertes pour Guardian (section 9).
+L'auteur de cette fiche n'a fait aucune requête en base et n'a utilisé aucun outil Supabase. Les points qui demandaient la base ont été tranchés par Guardian à partir de ses propres lectures (section 9). Seuls les comptes sont reportés ici, aucune autre valeur.
 
 Références de ligne : `origin/production` au commit 497f9f5f.
 
@@ -48,7 +48,7 @@ Optima travaille déjà en HT : aucune conversion à prévoir.
 1. supprime les lignes du site et de la période ;
 2. réinsère depuis `import_row_results` toutes les lignes **sauf `rejetee`**.
 
-Les lignes `doublon_fichier` sont donc publiées (point ouvert Q3).
+Les lignes `doublon_fichier` sont donc publiées. Guardian a compté 0 doublon sur le site (même période, même article, même code-barres) : la somme n'est pas gonflée aujourd'hui (Q3).
 
 ### 1.2 Stock : `stock_releves` (intention `stock_theorique`)
 
@@ -89,12 +89,12 @@ Le module appelle `nexus_stock_lire_etat({p_site})`. La garde de site est dans `
 
 Le réel et le théorique ne sont jamais additionnés.
 
-Le moteur de stock couvre **les produits d'inventaire**. Les lignes Optima viennent de `products`, rapprochées par code-barres ou par nom. Deux chemins existent donc, voir le choix proposé en 3.4 :
+Le moteur de stock couvre **les produits d'inventaire**. Les lignes Optima viennent de `products`, rapprochées par code-barres ou par nom. Deux chemins existent :
 
 - le moteur de stock ;
 - la lecture directe de `stock_releves` faite par `nexus-produits-mesure.js`.
 
-Ils appliquent la même règle de rapprochement sur le théorique (code-barres, sinon `lower(btrim(article))`).
+Ils appliquent la même règle de rapprochement sur le théorique (code-barres, sinon `lower(btrim(article))`). Guardian a tranché (Q2) : l'état courant vient du moteur de stock, `stock_releves` ne sert qu'à l'historique et à la date d'un relevé (section 3.5).
 
 ### 1.4 Qualité : `import_batches`, `import_quality_reports`, `import_remplacements`
 
@@ -135,14 +135,14 @@ L'adaptateur est une fonction pure. Elle reçoit les lignes déjà lues et renvo
 
 | Entrée du moteur | Source | Fiabilité | Écart |
 |---|---|---|---|
-| `ventes_observees` | `products.quantite` de la période affichée | `mesure` si le lot est publié et complet, sinon `estime` (section 3) | Les lignes `doublon_fichier` sont publiées et peuvent gonfler la somme (Q3). |
+| `ventes_observees` | `products.quantite` de la période affichée, lue avec le filtre explicite du site du compte | `mesure` si le lot est publié et complet, sinon `estime` (section 3) | Les lignes `doublon_fichier` sont publiées, mais Guardian en a compté 0 (Q3). Les lignes d'une période qui en chevauche une autre ne sont jamais ajoutées (section 3.1). |
 | `jours_periode` | `jours(periode_debut, periode_fin)`, bornes incluses (`nexus-produits-mesure.js` ligne 38) | idem | Une période d'import n'est jamais une date d'achat (règle 2). |
-| `ventes_journalieres` (couverture) | `m.stock.ventes_par_jour` de `nexus-produits-mesure.js` (ligne 365) | idem | **Divergence à trancher (Q1)** : produits-mesure ne calcule ce chiffre que dans le bloc stock. Sans relevé, il n'existe pas, et le refaire dans l'adaptateur créerait une seconde formule. |
+| `ventes_journalieres` (couverture) | `ventes_par_jour` exposé par `nexus-produits-mesure.js` hors du bloc stock, par le lot PA-3a (section 7 bis) | idem | Aujourd'hui, produits-mesure ne calcule ce chiffre que si un relevé existe (ligne 365). PA-3a le rend disponible sans relevé. L'adaptateur le recopie, il ne le recalcule jamais (Q1). |
 | série journalière (`lecturesVentes`) | aucune | `non_disponible`, motif `historique_insuffisant` | `products` porte des totaux par période, pas une série par jour. Les moyennes 30 j et la tendance 120 j restent non disponibles. |
 | `jours_disponibles` | aucune | `non_disponible`, motif `disponibilite_inconnue` | Aucune donnée de rupture par jour n'est importée. |
 | `pa_ht` | `products.prix_achat` (PMP exporté) | `estime` (PMP à la date d'export, comme `m.pmp`) | Ce n'est pas le prix facturé de la commande. |
 | `pv_ht` | `products.prix_vente` | `mesure` | Aucun. |
-| `stock_initial` | `stockInitialEstime({dernier_releve})`, le relevé venant de `stock_releves.quantite_theorique` via le même rapprochement que `dernierReleve` | `estime`, avec date et ancienneté ; `simule` si la valeur est modifiée | Théorique seulement, jamais additionné au réel. |
+| `stock_initial` | État courant du moteur de stock, `nexus_stock_lire_etat({p_site})`, lu par `NexusStock.stockPourUsage` (section 3.5). La date du dernier relevé vient de `stock_releves` | `estime`, avec date et ancienneté ; `simule` si la valeur est modifiée ; `non_disponible` si le moteur ne connaît pas la référence | Réel et théorique restent distincts, jamais additionnés (Q2). |
 | `conditionnement`, `fractionnable` | aucune | saisie du simulateur, `simule` | Ni le conditionnement ni la fraction ne sont importés. |
 | `autres_livraisons`, `retours_fournisseur_unites`, `avoir_ht` | aucune | `non_disponible` ou saisie `simule` | Aucune réception ni facture importée. |
 | `date_livraison` | aucune | saisie `simule` | Aucune date de réception importée. |
@@ -167,7 +167,16 @@ Le lot est retrouvé par la clé suivante, faute de `batch_id` sur `products` :
 - `statut = 'published'` ;
 - `periode_debut` et `periode_fin` égaux à ceux de la période lue.
 
-Si plusieurs lots publiés répondent, le plus récent `publie_le` l'emporte. C'est possible car la page Import ne renseigne jamais `remplace_batch_id` (`nexus-import-donnees.js` ligne 33, aucune occurrence de `remplaceBatchId` dans `NEXUS-Import-v1.html`). Le cas est signalé en `estime`.
+**Quelle ligne fait foi.** C'est la clé métier de l'import, `cleMetierVentes` (`nexus-import-moteur.js` lignes 142 à 146) :
+
+- début et fin de période ;
+- code-barres normalisé, sinon nom d'article normalisé.
+
+Une ligne de ventes appartient donc à une seule période, celle de sa clé. Pour la période affichée, Optima ne lit que les lignes dont la clé porte exactement ces bornes. Les lignes d'une autre période ne s'y ajoutent jamais, même si les deux périodes se recouvrent : aucun jour n'est compté deux fois.
+
+Sur une même période, la publication supprime puis réinsère les lignes du site (section 1.1). Les lignes présentes dans `products` sont donc celles de la dernière publication, et le rapport de qualité retenu est celui du lot publié le plus récent (`publie_le`). La page Import ne renseigne jamais `remplace_batch_id` (`nexus-import-donnees.js` ligne 33, aucune occurrence de `remplaceBatchId` dans `NEXUS-Import-v1.html`).
+
+**Lots concurrents.** Deux lots de ventes publiés du même site sont concurrents quand leurs périodes se recouvrent, à l'identique ou en partie. La période affichée passe alors en `estime`, motif `lots_concurrents`. Guardian a compté 2 lots publiés qui se chevauchent sur le site (Q4).
 
 ### 3.2 Table des états
 
@@ -176,21 +185,21 @@ Si plusieurs lots publiés répondent, le plus récent `publie_le` l'emporte. C'
 | Lot publié trouvé, rapport de qualité sans cause bloquante ni dégradée, aucun trou de calendrier | `mesure` | aucun |
 | Jours manquants dans la période (trou entre deux périodes publiées) | `estime` | `jours_manquants` |
 | Période remplacée (`import_remplacements` contient la période, ou lot `superseded` sur la même période) | `estime` | `periode_remplacee` |
-| Rapport de qualité dégradé (score sous le seuil du moteur d'import, causes non vides) | `estime` | `qualite_degradee` |
-| Plusieurs lots publiés sur la même période | `estime` | `lots_concurrents` |
-| Lignes présentes dans `products` sans lot publié (période antérieure au pipeline d'août 2026) | `estime` | `lot_introuvable` |
+| Rapport de qualité du lot avec `decision_recommandee = 'publication_deconseillee'` (aucun seuil neuf) | `estime` | `qualite_degradee` |
+| Lots publiés dont les périodes se recouvrent | `estime` | `lots_concurrents` |
+| Lignes présentes dans `products` sans lot publié correspondant (période chargée avant l'assistant d'import) | `estime` | `lot_introuvable` |
 | Aucune ligne et aucun lot publié | `non_disponible` | `aucun_import_ventes` |
 
 ### 3.3 Libellés proposés
 
-Ces libellés sont à ajouter au moteur en PA-3 si le gérant les valide :
+Ces libellés sont à ajouter au moteur en PA-3 si le gérant les valide. Celui de `lot_introuvable` est le texte de Guardian.
 
 - `aucun_import_ventes` : « Aucun import de ventes publié pour cette période : importez le fichier des ventes dans Import » (texte du gérant, repris à l'identique).
 - `jours_manquants` : « Des jours manquent dans les ventes importées de cette période : les ventes par jour sont estimées. »
 - `periode_remplacee` : « Cette période a été remplacée dans Import : les chiffres viennent du nouveau fichier. »
-- `qualite_degradee` : « Le rapport de qualité de l'import signale des anomalies : les chiffres sont estimés. »
-- `lots_concurrents` : « Deux imports publiés couvrent la même période : le plus récent est retenu. »
-- `lot_introuvable` : « Ces ventes ont été importées avant le suivi des lots : leur qualité n'est pas connue. »
+- `qualite_degradee` : « L'import de cette période a été publié alors que sa publication était déconseillée : les chiffres sont estimés. »
+- `lots_concurrents` : « Deux imports publiés se recouvrent sur cette période : seules les lignes de cette période sont comptées, sans double comptage. »
+- `lot_introuvable` : « Période chargée avant l'assistant d'import, sans rapport de qualité. »
 
 ### 3.4 Jours manquants
 
@@ -200,15 +209,14 @@ Les trous ne peuvent donc venir que du calendrier : jours non couverts entre deu
 
 ### 3.5 Stock
 
-Optima garde la lecture directe de `stock_releves`, la même que produits-mesure. La raison : les lignes Optima viennent de `products` et beaucoup n'existent pas dans `inventaire_zone_produit`.
+Décision de Guardian (Q2) :
 
-L'état est toujours `estime` (théorique), jamais `mesure`. Il est accompagné de :
+- **L'état courant vient du moteur de stock**, `nexus_stock_lire_etat({p_site})`, une lecture par ouverture. Le réel et le théorique y restent distincts. Optima lit chacun par `NexusStock.stockPourUsage(etat, 'reel' | 'theorique')` et ne les additionne jamais.
+- **Le stock initial pré-rempli du simulateur** est le théorique du moteur, en `estime`, avec sa date (`stock_theorique_le`) et son ancienneté. Si le moteur porte aussi un réel, il est affiché sur une ligne distincte, avec sa propre date.
+- **`stock_releves` ne sert qu'à l'historique et à la date d'un relevé.** Optima n'en tire jamais l'état courant. Il ne recopie pas la lecture directe de produits-mesure pour cet usage.
+- **Une référence que le moteur ne connaît pas** (hors `inventaire_zone_produit`) a un stock `non_disponible`. Le simulateur accepte une saisie, qui passe en `simule`. Optima ne comble pas le vide par une autre source.
 
-- la date du relevé ;
-- son ancienneté ;
-- l'indicateur `donnees_anciennes` au-delà du seuil de produits-mesure.
-
-Le réel du moteur de stock n'est jamais mélangé au théorique. S'il est affiché un jour, ce sera sur une ligne distincte, sous la décision Q2.
+L'état n'est jamais `mesure` pour le théorique. L'indicateur `donnees_anciennes` suit le seuil de produits-mesure.
 
 ## 4. Invalidation
 
@@ -242,12 +250,11 @@ Côté ventes, la publication supprime puis réinsère la période. Le résultat
 
 **Règles.**
 
-- Chaque lecture porte `.eq('site', site du compte)`, comme `listerPeriodesBrutes` et `lireStockRecentBrut` (`NEXUS-Produits-v1.html` lignes 678 à 750).
-- La RLS de lecture filtre déjà par site :
-  - `select_products` et `select_stock_releves` : `20260728140338_*.sql`, lignes 388 et 495 ;
-  - `select_gestion_stock_releves` : `20261125140000_*.sql`, ligne 79 ;
-  - le créateur n'est admis que si le site l'autorise.
-- Le filtre explicite reste obligatoire : il documente l'intention et sert la performance.
+- **Chaque requête d'Optima filtre explicitement par le site du compte**, sans compter sur la RLS : `.eq('site', site du compte)` sur les tables, `p_site` sur le moteur de stock, comme `listerPeriodesBrutes` et `lireStockRecentBrut` (`NEXUS-Produits-v1.html` lignes 678 à 750).
+- La RLS ne suffit pas (Q7 et Q8, lectures de Guardian) :
+  - le manager et le gérant du site lisent `stock_releves`, `import_batches`, `import_quality_reports` et `import_remplacements` de leur site ;
+  - **`products` est aussi lisible par le créateur pour d'autres sites** (`je_suis_createur()`). Sans filtre explicite, un compte créateur mélangerait les ventes de plusieurs sites.
+- Policies de référence dans le dépôt : `select_products` et `select_stock_releves` (`20260728140338_*.sql`, lignes 388 et 495), `select_gestion_stock_releves` (`20261125140000_*.sql`, ligne 79).
 - Aucune donnée de station en dur : pas de nom de site, de fournisseur ni de seuil propre à une station.
 - Le délai fournisseur reste la constante du moteur, identique pour tous les sites, tant que le gérant n'a pas choisi un stockage (section 8.2).
 
@@ -264,15 +271,26 @@ L'épreuve vérifie quatre choses :
 - un lot `superseded` de B ne dégrade pas A ;
 - un remplacement sur B n'invalide pas A.
 
-Mutant associé : filtre de site retiré dans l'adaptateur. L'épreuve doit rougir.
+L'épreuve est jouée deux fois : avec un compte manager de A, puis avec un **compte créateur** qui voit A et B. Le compte créateur doit obtenir exactement les mêmes valeurs que le manager de A.
+
+Mutant associé : « filtre de site retiré » dans une requête d'Optima. L'épreuve doit rougir avec le compte créateur.
 
 ## 6. Performance (cahier §37)
+
+**Volumes du site (Q9, comptes de Guardian).**
+
+- `products` : 6 768 lignes sur 8 périodes, jusqu'à 1 068 références par période ;
+- `stock_releves` : 25 072 lignes sur 8 relevés ;
+- lots de stock : 7, dont 4 publiés.
+
+**Cible.** Une lecture par source et par ouverture, aucune requête par référence, page utilisable en moins de 2 s au bureau sur ce volume. La mesure est faite avant et après PA-3.
 
 **Lectures groupées.** Optima réutilise le chargement de la page Produits :
 
 - `listerPeriodesBrutes` : pages de 1000 et lots parallèles de `LIMITE_REQUETES` = 6 (ligne 578) ;
 - `fetchAllRowsParallele` pour la période ;
-- une lecture de `stock_releves` sur 30 jours.
+- une lecture du moteur de stock pour le site ;
+- `stock_releves` seulement pour la date du dernier relevé, et l'historique à la demande.
 
 Il n'y a **aucune requête par référence**.
 
@@ -283,7 +301,7 @@ Il n'y a **aucune requête par référence**.
 **Mesure avant et après.**
 
 - Le compteur `LECTURES` (`products`, `stock_releves`, `periodes`, ligne 638) est étendu aux trois tables de qualité.
-- La mesure porte sur le temps de premier affichage et sur le nombre de requêtes, à 375 × 812 et à 1280 × 800.
+- La mesure porte sur le temps jusqu'à une page utilisable et sur le nombre de requêtes, à 375 × 812 et à 1280 × 800.
 - Elle se fait sur Test avec le jeu fictif et le compte de Guardian.
 
 ## 7. Épreuves et mutants prévus
@@ -295,14 +313,16 @@ Il n'y a **aucune requête par référence**.
    - les valeurs absentes restent `non_disponible` avec motif et libellé.
 2. **Fiabilité.** Les sept situations de la table 3.2, chacune avec son état et son motif.
 3. **Calendrier.** Un trou entre deux périodes donne `jours_manquants`. Deux périodes jointives n'en donnent pas.
-4. **Lots concurrents.** Deux lots publiés sur une période : le plus récent est retenu, état `estime`.
+4. **Lots concurrents.** Deux lots publiés dont les périodes se recouvrent : chaque période ne compte que les lignes de sa clé métier, aucun jour n'est compté deux fois, état `estime`, motif `lots_concurrents`. Même chose pour deux lots sur une période identique.
 5. **Remplacement.** Une période présente dans `import_remplacements` donne `estime` et `periode_remplacee`.
-6. **Une seule formule.** Pour un jeu commun, les ventes par jour, la couverture et la contribution affichées par Optima sont égales à celles de `NexusProduitsMesure.mesurer`.
-7. **Multisite.** Épreuve de la section 5.
-8. **Stock.** Le stock reste théorique et `estime`. Le réel n'est jamais additionné.
+6. **Une seule formule.** Pour un jeu commun, les ventes par jour (exposées par PA-3a), la couverture et la contribution affichées par Optima sont égales à celles de `NexusProduitsMesure.mesurer`, avec et sans relevé de stock.
+7. **Multisite.** Épreuve de la section 5, avec le compte manager et le compte créateur.
+8. **Stock.** L'état courant vient du moteur de stock. Le théorique reste `estime`, le réel est affiché à part, les deux ne sont jamais additionnés. Une référence inconnue du moteur reste `non_disponible`.
 9. **Lecture seule.** Aucun appel `insert`, `update`, `upsert`, `delete` ni `rpc` d'écriture dans le code PA-3.
 10. **Délai.** Le délai affiché vient de `NexusAchatsMoteur.DELAI_FOURNISSEUR_SUPPOSE`, sans copie de la valeur.
-11. **Performance.** Le nombre de requêtes est indépendant du nombre de références.
+11. **Performance.** Le nombre de requêtes est indépendant du nombre de références : une lecture par source et par ouverture.
+12. **Qualité.** Un lot `publication_deconseillee` donne `estime` et `qualite_degradee`. Un lot `publication_conseillee` ne dégrade rien.
+13. **Période sans lot.** Des lignes `products` sans lot publié correspondant donnent `estime` et `lot_introuvable`, jamais `non_disponible`.
 
 **Mutants.**
 
@@ -312,10 +332,41 @@ Il n'y a **aucune requête par référence**.
 - motif `aucun_import_ventes` sans libellé ;
 - formule de ventes par jour recopiée avec une borne exclusive (divergence avec produits-mesure) ;
 - réel et théorique additionnés ;
+- état courant du stock tiré de `stock_releves` au lieu du moteur ;
+- lignes de deux périodes qui se recouvrent additionnées ;
+- période sans lot rendue `non_disponible` ;
+- `publication_deconseillee` ignorée ;
 - date d'import utilisée comme date d'achat ;
 - requête lancée dans la boucle des références ;
 - délai 30 écrit en dur dans l'adaptateur ;
 - lecture de `import_rows_raw`.
+
+## 7 bis. Lot préalable PA-3a : `ventes_par_jour` dans Produits
+
+Accord de Guardian (Q1) : un lot Produits séparé, livré et fusionné avant PA-3. PA-3 en dépend.
+
+**Périmètre.** Un seul changement dans `nexus-produits-mesure.js` :
+
+- exposer `ventes_par_jour` pour chaque référence, qu'un relevé de stock existe ou non ;
+- même calcul qu'aujourd'hui (ligne 365) : quantité de la période divisée par `jours(periode_debut, periode_fin)`, bornes incluses, `null` pour un service commercial ;
+- `m.stock.ventes_par_jour` et `m.stock.couverture_jours` restent en place et gardent leur valeur.
+
+Rien d'autre ne change : pas de colonne lue en plus, pas de requête, pas d'écran modifié, pas de migration.
+
+**Épreuves.**
+
+1. **Identité avant et après.** Sur un jeu fictif, avec et sans relevés, toutes les sorties actuelles de `NexusProduitsMesure.mesurer` sont identiques avant et après PA-3a. Seul le champ neuf diffère.
+2. **Sans relevé.** `ventes_par_jour` est présent pour une référence sans relevé de stock.
+3. **Avec relevé.** `ventes_par_jour` est égal à `m.stock.ventes_par_jour`.
+4. **Service.** `ventes_par_jour` vaut `null` pour un service commercial, comme aujourd'hui.
+5. **Bornes.** Une période d'un jour (début égal à la fin) compte un jour.
+
+**Mutants.**
+
+- `ventes_par_jour` encore conditionné à l'existence d'un relevé ;
+- borne exclusive dans le nombre de jours ;
+- service commercial non exclu ;
+- une sortie existante modifiée (par exemple `couverture_jours` calculée sur le champ neuf arrondi) : l'épreuve d'identité doit rougir.
 
 ## 8. Besoins d'import futurs, à présenter au manager
 
@@ -351,32 +402,38 @@ Les options sont lues dans le dépôt seulement. Le choix et la migration évent
 | **E. `tarif_reglages`** (clé et valeur par site, historisé) | `20261117020430_tarif_registres.sql`, lignes 88 à 105 : `parametre` limité par une liste CHECK, `valeur`, `remplace_id`, annulation tracée. | Bon modèle d'historique (remplacement, annulation, auteur). Mais la liste fermée des paramètres et le sens « Tarif » demandent une migration du CHECK. Le registre du moteur Tarif se trouverait chargé d'un réglage d'achat. |
 | **F. Ne rien stocker** (état actuel) | `DELAI_FOURNISSEUR_SUPPOSE` dans `nexus-achats-moteur.js` (ligne 45, exporté). | Aucune migration. Même délai pour toutes les stations, toujours `estime`, modifiable seulement dans le simulateur (`simule`). |
 
-Lecture d'ensemble, à soumettre au gérant :
+Recommandation (Guardian, 7756934156) :
 
-- C ou B pour un délai par station ;
-- A pour un délai par fournisseur, mais seulement quand un import rattachera les références à leur fournisseur ;
-- D est à écarter tant que sa RLS n'est pas filtrée par site.
+- **pour PA-3, statu quo : option F.** Le délai reste la constante du moteur ;
+- pour le paramétrage demandé par le gérant, **l'option C lui sera présentée comme la plus simple** : une colonne nullable par station dans `station_config`, la constante du moteur restant le défaut quand la colonne est vide ;
+- l'option A attend une donnée fournisseur que `products` ne porte pas ;
+- D reste écartée tant que sa RLS n'est pas filtrée par site ;
+- **rien n'est créé sans le GO du gérant.**
 
-## 9. Questions ouvertes pour Guardian (mesures en base)
+## 9. Réponses de Guardian (7756934156)
 
-- **Q1. Une seule formule.** Produits-mesure ne calcule `ventes_par_jour` que si un relevé de stock existe (ligne 365). Faut-il exposer ce calcul hors du bloc stock dans `nexus-produits-mesure.js` (lot Produits), plutôt que de le refaire dans l'adaptateur ? Il y a divergence de périmètre : je m'arrête et je le signale, comme le demande la règle 5.
-- **Q2. Stock.** Faut-il garder la lecture directe de `stock_releves` (choix proposé) ou passer par `nexus_stock_lire_etat` ? Mesure à faire : part des références `products` présentes dans `inventaire_zone_produit`, par site.
-- **Q3. Doublons publiés.** Nombre de lignes `doublon_fichier` publiées dans `products` par période et par site. Faut-il les exclure de la somme côté Optima, ou corriger la publication (lot Import) ?
-- **Q4. Lots concurrents.** Nombre de périodes avec plusieurs lots `published` sur la même période et le même site.
-- **Q5. Avant le pipeline.** Périodes de `products` sans aucun lot `import_batches`.
-- **Q6. Seuil de qualité.** Quel `score_qualite` ou quelle `decision_recommandee` marque un rapport « dégradé » ? Le moteur d'import fixe un score (lignes 240 à 251) et des causes (lignes 253 à 282) : seuil à confirmer.
-- **Q7. Policies de lecture.** L'ancienne policy `select_stock_releves` (20260728140338) existe-t-elle encore à côté de `select_gestion_stock_releves` (20261125140000) ? Qui lit `stock_releves` aujourd'hui (employé ou seulement la gestion) ? Lecture de `pg_policies` sur Test.
-- **Q8. Lecture des tables de qualité.** Lecture effective de `import_batches` et `import_quality_reports` par le gérant et par le manager, d'après la RLS des lignes 145 à 196, à confirmer sur Test.
-- **Q9. Performance.** Volumes par site (lignes `products` par période, relevés sur 30 jours) pour fixer la cible de mesure.
+Toutes les questions ouvertes de la première version sont tranchées. Guardian a répondu à partir de ses lectures en Production, en lecture seule. Seuls les comptes figurent ici.
+
+| Question | Décision | Où dans la fiche |
+|---|---|---|
+| Q1. Une seule formule | `ventes_par_jour` exposé dans `nexus-produits-mesure.js` par le lot préalable PA-3a | 2, 7 bis |
+| Q2. Stock | État courant par le moteur de stock, réel et théorique distincts ; `stock_releves` pour l'historique et la date d'un relevé | 3.5 |
+| Q3. Doublons publiés | 0 sur le site | 1.1, 2 |
+| Q4. Lots concurrents | Oui, 2 lots publiés se chevauchent ; `estime`, `lots_concurrents`, sans double comptage, la clé métier fait foi | 3.1 |
+| Q5. Périodes sans lot | Oui, 2 périodes ; `estime`, `lot_introuvable`, pas `non_disponible` | 3.2, 3.3 |
+| Q6. Qualité dégradée | Pas de seuil neuf : `decision_recommandee = 'publication_deconseillee'` | 3.2 |
+| Q7 et Q8. Droits | Manager et gérant du site lisent les tables de qualité et `stock_releves` ; `products` lisible par le créateur pour d'autres sites | 5 |
+| Q9. Volumes | 6 768 lignes, 8 périodes, 1 068 références au plus ; 25 072 lignes de stock sur 8 relevés ; 7 lots de stock dont 4 publiés | 6 |
+
+Aucune question ne reste ouverte. La suite attend le GO de Guardian pour PA-3a, puis pour PA-3.
 
 ## 10. Ce qui est reporté
 
-- Le paramétrage du délai fournisseur (section 8.2), au choix du gérant.
+- Le paramétrage du délai fournisseur (section 8.2) : option C présentée au gérant, rien de créé sans son GO.
 - Les moyennes 30 j et la tendance 120 j sur des ventes par jour : aucune série importée.
 - La base « jours disponibles » : aucune disponibilité importée.
 - Réceptions, factures, retours, avoirs : besoins d'import futurs.
-- L'affichage du stock réel du moteur de stock à côté du théorique : Q2.
 - Toute invalidation par publication en temps réel.
 - Le rattachement d'une référence à son fournisseur.
 
-Montants fictifs uniquement. Aucune lecture de Production ni de base pour cette fiche. Pas de GO Production implicite.
+Montants fictifs uniquement. L'auteur n'a fait aucune lecture de Production ni de base ; les comptes viennent des lectures de Guardian. Pas de GO Production implicite.
