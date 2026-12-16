@@ -17,9 +17,9 @@ const attenduL1 = JSON.parse(j(REF.L1));
 const ligne = (href) => { const m = N.parHref(href); return { label: m.libelle, module: m.id, href, emoji: m.emoji, desc: m.desc }; };
 attenduL1.find(x => x.nom === 'Piloter').items.splice(3, 0, ligne('NEXUS-Centre-Intelligence-v1.html'));
 attenduL1.find(x => x.nom === 'Performer').items.unshift(ligne('NEXUS-Rayon-v1.html'));
-// E3 (PA-1, Pilotage des achats, fiche #636 acceptée par Guardian) : le menu latéral gagne « Pilotage des achats », groupe Performer, juste après Dates courtes (rangMenu 9,5). Rien d'autre ne change.
+// E3 (PA-1, Pilotage des achats, fiche #636 acceptée par Guardian) : le menu latéral gagne « Optima » (Pilotage des achats), groupe Performer, juste après Dates courtes (rangMenu 9,5). Rien d'autre ne change.
 { const perf = attenduL1.find(x => x.nom === 'Performer').items, k = perf.findIndex(x => x.href === 'NEXUS-Dates-Courtes-v1.html'); const m = N.parHref('NEXUS-Achats-v1.html');
-  assert.ok(k >= 0 && m && m.id === 'mod-achats' && m.libelle === 'Pilotage des achats' && m.groupe === 'Performer' && m.rangMenu === 9.5, 'entrée Pilotage des achats absente ou mal placée');
+  assert.ok(k >= 0 && m && m.id === 'mod-achats' && m.libelle === 'Optima' && m.desc === 'Pilotage des achats : acheter juste, vendre mieux.' && m.groupe === 'Performer' && m.rangMenu === 9.5, 'entrée Pilotage des achats absente ou mal placée');
   perf.splice(k + 1, 0, { label: m.libelle, module: m.iconeV2 ? m.id : undefined, href: m.href, icon: m.icon, desc: m.desc }); }
 assert.strictEqual(j(N.groupesMenu()), j(attenduL1)); ok('menu latéral : identique à la production, aux écarts E2 (Centre d\'Intelligence, Rayon) et E3 (Pilotage des achats) près');
 const attenduL3 = REF.L3.concat([

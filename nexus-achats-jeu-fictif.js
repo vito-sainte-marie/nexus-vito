@@ -6,6 +6,8 @@ global.JEU_FICTIF_ACHATS_V1 = {
  "nom": "JEU_FICTIF_ACHATS_V1",
  "version": 1,
  "site": null,
+ "delai_fournisseur_defaut_jours": 30,
+ "delai_reel_jours": null,
  "station": "Station exemple",
  "actualisation": "2026-12-15",
  "periodes": [
