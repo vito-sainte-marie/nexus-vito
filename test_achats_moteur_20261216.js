@@ -81,7 +81,7 @@ const CAS = [
     Object.keys(att).forEach(k => s.forEach((x, i) => eq(x.resultat[k].centimes, att[k][i], k + ' ' + x.quantite)));
     eq(s.map(x => x.resultat.taux_autofinancement.valeur).join('/'), '200/120/80');
     eq(s.map(x => x.resultat.stock_residuel.valeur).join('/'), '0/40/90');
-    s.forEach(x => { eq(x.simulation, true); eq(x.resultat.marge_realisee.fiabilite, 'estime'); });
+    s.forEach(x => { eq(x.simulation, true); eq(x.resultat.marge_realisee.fiabilite, 'simule'); eq(x.resultat.montant_commande.fiabilite, 'simule'); });
     eq(s[0].ecart_precedent, null);
     eq(s[2].ecart_precedent.montant_commande.centimes, 7500, '75,00 par différence des montants');
     eq(s[2].ecart_precedent.montant_commande.centimes, s[2].resultat.montant_commande.centimes - s[1].resultat.montant_commande.centimes);
@@ -93,7 +93,8 @@ const CAS = [
     eq(A.plafondFinancable({ ventes_previsionnelles: 7, pv_ht: 3, pa_ht: 2, stock_initial: 0 }).valeur, 10, '10,5 → 10');
     eq(A.plafondFinancable(Object.assign({}, BASE12, { stock_initial: 20 })).valeur, 80, 'stock initial écoulé d\'abord');
     eq(A.plafondFinancable(Object.assign({}, BASE12, { stock_initial: 90 })).valeur, 0);
-    nd(A.plafondFinancable(Object.assign({}, BASE12, { stock_initial: null })), 'stock_initial_absent');
+    const simple = A.plafondFinancable(Object.assign({}, BASE12, { stock_initial: null }));
+    eq(simple.valeur, 120); eq(simple.plafond, 'simple'); eq(simple.majorant, true); eq(simple.fiabilite, 'simule');
   }],
   ['marges unitaires, taux de marge et taux de marque distincts', A => {
     const mu = A.margeUnitaire({ pa_ht: 1.5, pv_ht: 3 });
@@ -164,7 +165,7 @@ const CAS = [
     const r = A.couvertureReelle({ serie, date_origine: '2026-01-01', seuil: 50, stock_initial: 0 });
     eq(r.jour_de_couverture, 17); eq(r.date_couverture, '2026-01-18'); eq(r.fiabilite, 'mesure');
     const f = A.couvertureReelle({ serie, date_origine: '2026-01-01', seuil: 50, stock_initial: 10 });
-    eq(f.jour_de_couverture, 20); eq(f.fiabilite, 'estime'); eq(f.methode, 'fifo_stock_initial_d_abord');
+    eq(f.jour_de_couverture, 20); eq(f.fiabilite, 'estime'); eq(f.methode, 'attribution_economique_fifo');
     nd(A.couvertureReelle({ serie: serie.filter((x, i) => i !== 4), date_origine: '2026-01-01', seuil: 50, stock_initial: 0 }), 'historique_incomplet');
   }],
   ['volume à marge égale : arrondi supérieur, aucune hausse supposée', A => {
@@ -240,10 +241,10 @@ const CAS = [
     eq(r.ventes_attribuees.valeur, 40, '60 ventes − 20 en stock initial');
     eq(r.ca_attribuable.centimes, 12000);
     eq(r.stock_residuel.valeur, 60);
-    eq(r.ca_attribuable.fiabilite, 'estime');
+    eq(r.ca_attribuable.fiabilite, 'simule', 'prévision : simulé');
     assert.ok(r.ca_attribuable.hypotheses.includes(A.METHODE_FIFO));
     const d = r.delai_autofinancement;
-    eq(d.unites_a_ecouler, 70); eq(d.methode, 'fifo_stock_initial_d_abord'); eq(d.jour_de_couverture, 35);
+    eq(d.unites_a_ecouler, 70); eq(d.methode, 'attribution_economique_fifo'); eq(d.jour_de_couverture, 35);
     nd(A.analyserCommande(Object.assign({}, BASE12, { quantite: 100, stock_initial: undefined })).ca_attribuable, 'stock_initial_absent');
   }],
   ['§38 conditionnement imposé : arrondi au multiple', A => {
@@ -297,6 +298,112 @@ const CAS = [
       nd(r, null, f);
       valeursFinies(r, f);
     });
+  }],  // ----- arbitrages du gérant sur PA-2 -----
+  ['quatre états, chacun avec son libellé', A => {
+    assert.deepStrictEqual(A.ETATS.slice().sort(), ['estime', 'mesure', 'non_disponible', 'simule']);
+    eq(A.MESURE, 'mesure'); eq(A.ESTIME, 'estime'); eq(A.SIMULE, 'simule'); eq(A.NON_DISPONIBLE, 'non_disponible');
+    A.ETATS.forEach(x => assert.ok(typeof A.LIBELLES_ETATS[x] === 'string' && A.LIBELLES_ETATS[x].length > 0, 'libellé de ' + x));
+    eq(A.LIBELLES_ETATS.estime, 'Estimé'); eq(A.LIBELLES_ETATS.simule, 'Simulé'); eq(A.LIBELLES_ETATS.non_disponible, 'Non disponible');
+  }],
+  ['aucun motif sans libellé : chaque non_disponible porte une explication lisible', A => {
+    const motifs = new Set();
+    const ajouter = re => { let m; while ((m = re.exec(CODE))) for (let i = 1; i < m.length; i++) if (m[i]) motifs.add(m[i]); };
+    ajouter(/nonDisponible\(\s*'([a-z_]+)'/g);
+    ajouter(/\bnd\(\s*'([a-z_]+)'/g);
+    ajouter(/\bnd\(observe \? '([a-z_]+)' : '([a-z_]+)'\)/g);
+    ajouter(/(?:\bmotif\w*|\bm|\bsituation) = (?:observe \? )?'([a-z_]+)'(?: : '([a-z_]+)')?/g);
+    assert.ok(motifs.size >= 40, 'énumération des motifs trop courte : ' + motifs.size);
+    assert.ok(!/motif\s*:\s*'/.test(CODE), 'motif littéral hors des points d\'émission énumérés');
+    motifs.forEach(x => assert.ok(typeof A.LIBELLES_MOTIFS[x] === 'string' && A.LIBELLES_MOTIFS[x].trim().length > 20,
+      'motif sans libellé : ' + x));
+    Object.keys(A.LIBELLES_MOTIFS).forEach(x => assert.ok(!/\u2014/.test(A.LIBELLES_MOTIFS[x]), 'tiret cadratin : ' + x));
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { stock_initial: undefined }));
+    [r.ventes_attribuees, r.ca_attribuable, r.delai_autofinancement, A.margeUnitaire({}), A.couvertureStock({ stock: 0, ventes_journalieres: 0 })]
+      .forEach(x => { eq(x.fiabilite, 'non_disponible'); eq(x.explication, A.LIBELLES_MOTIFS[x.motif]); assert.ok(x.explication.length > 0); });
+  }],
+  ['attribution économique FIFO : libellé exact, aucune confusion avec un ordre de sortie', A => {
+    eq(A.LIBELLE_METHODE_FIFO, 'attribution économique FIFO');
+    assert.ok(A.METHODE_FIFO.indexOf(A.LIBELLE_METHODE_FIFO) === 0);
+    const interdit = /FEFO|physique|FIFO analytique|premier p[ée]rim|p[ée]remption/i;
+    assert.ok(!interdit.test(SOURCE), 'vocabulaire interdit dans la source');
+    const textes = [A.LIBELLE_METHODE_FIFO, A.METHODE_FIFO].concat(Object.values(A.LIBELLES_MOTIFS), Object.values(A.LIBELLES_ETATS),
+      Object.values(A.VOCABULAIRE), Object.values(A.LIBELLES_SITUATION), Object.values(A.LIBELLES_STATUT));
+    textes.forEach(t => assert.ok(!interdit.test(String(t)), 'texte : ' + t));
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { stock_initial: 10, autres_livraisons: [{ quantite: 20, date_livraison: '2025-12-20' }] }));
+    eq(r.ventes_attribuees.libelle_methode, 'attribution économique FIFO');
+    assert.ok(!interdit.test(JSON.stringify(r)), 'texte produit à l\'exécution');
+  }],
+  ['stock initial pré-rempli depuis le dernier relevé : Estimé, date et ancienneté', A => {
+    const p = A.stockInitialEstime({ dernier_releve: { quantite: 20, date_releve: '2026-01-01' }, date_reference: '2026-01-11' });
+    eq(p.valeur, 20); eq(p.fiabilite, 'estime'); eq(p.mention, 'Estimé'); eq(p.date_releve, '2026-01-01');
+    eq(p.anciennete_jours, 10); eq(p.modifiable, true);
+    nd(A.stockInitialEstime({ date_reference: '2026-01-11' }), 'releve_absent');
+    nd(A.stockInitialEstime({ dernier_releve: { quantite: 20, date_releve: '2026-02-01' }, date_reference: '2026-01-11' }), 'releve_posterieur_a_la_reference');
+    eq(A.modifierStockInitial(p, 20).fiabilite, 'estime', 'valeur inchangée : reste estimée');
+    const s = A.modifierStockInitial(p, 25);
+    eq(s.valeur, 25); eq(s.fiabilite, 'simule'); eq(s.mention, 'Simulé'); eq(s.valeur_estimee, 20); eq(s.anciennete_jours, 10);
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { stock_initial: s }));
+    eq(r.simulation, true); eq(r.ventes_attribuees.fiabilite, 'simule'); eq(r.ca_attribuable.fiabilite, 'simule');
+    eq(r.delai_autofinancement.fiabilite, 'simule');
+    const e = A.analyserCommande(Object.assign({}, TEMOIN2, { stock_initial: p }));
+    eq(e.simulation, false); eq(e.ca_attribuable.fiabilite, 'estime', 'pré-rempli non modifié : estimé, pas mesuré');
+  }],
+  ['toute valeur saisie ou hypothétique est simulée', A => {
+    const s = A.comparerScenarios(TEMOIN2, [100]);
+    eq(s[0].simulation, true, 'scénario sur ventes réelles');
+    ['montant_commande', 'ca_attribuable', 'marge_realisee', 'ventes_attribuees', 'stock_residuel'].forEach(k =>
+      eq(s[0].resultat[k].fiabilite, 'simule', k));
+    const q = A.analyserCommande(Object.assign({}, TEMOIN2, { quantite: { valeur: 120, fiabilite: 'simule', hypotheses: [] } }));
+    eq(q.simulation, true); eq(q.montant_commande.fiabilite, 'simule'); eq(q.seuil_autofinancement.fiabilite, 'simule');
+    eq(A.analyserCommande(TEMOIN2).ca_attribuable.fiabilite, 'mesure', 'témoin réel inchangé');
+  }],
+  ['analyse réelle sans stock initial : non disponible motivé, le reste affiché', A => {
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { stock_initial: undefined }));
+    eq(r.simulation, false);
+    ['ventes_attribuees', 'ca_attribuable', 'marge_realisee', 'taux_autofinancement', 'besoin_financement', 'stock_residuel',
+      'delai_autofinancement'].forEach(k => nd(r[k], 'stock_initial_absent', k));
+    eq(r.avance_retard.statut, 'impossible_a_determiner');
+    eq(r.marge_unitaire.valeur, 1.5); eq(r.marge_unitaire.fiabilite, 'mesure');
+    eq(r.taux_marge_unitaire.valeur, 100); eq(r.taux_marque_unitaire.valeur, 50);
+    eq(r.ventes_journalieres.valeur, 70 / 30); eq(r.ventes_journalieres.fiabilite, 'mesure');
+    eq(r.montant_commande.centimes, 15000); eq(r.seuil_autofinancement.valeur, 50);
+    eq(r.plafond_financable.plafond, 'simple'); eq(r.plafond_financable.majorant, true); eq(r.plafond_financable.fiabilite, 'simule');
+  }],
+  ['plusieurs livraisons : ordre chronologique, même jour départagé par l\'ordre saisi', A => {
+    const base = Object.assign({}, TEMOIN2, { ventes_observees: 50 });
+    const avantCmd = A.analyserCommande(Object.assign({}, base, { autres_livraisons: [{ quantite: 30, date_livraison: '2025-12-20' }] }));
+    eq(avantCmd.ventes_attribuees.valeur, 20, '50 ventes : 30 à la livraison antérieure, 20 à la commande');
+    const apres = A.analyserCommande(Object.assign({}, base, { autres_livraisons: [{ quantite: 30, date_livraison: '2026-01-05' }] }));
+    eq(apres.ventes_attribuees.valeur, 50, 'livraison postérieure servie après la commande');
+    const ordonne = A.analyserCommande(Object.assign({}, base, { ordre_livraison: 1,
+      autres_livraisons: [{ quantite: 30, date_livraison: '2026-01-01', ordre: 2 }] }));
+    eq(ordonne.ventes_attribuees.valeur, 50, 'même jour, commande saisie en premier');
+    eq(ordonne.ventes_attribuees.fiabilite, 'mesure');
+    const libre = A.analyserCommande(Object.assign({}, base, { autres_livraisons: [{ quantite: 30, date_livraison: '2026-01-01' }] }));
+    eq(libre.ventes_attribuees.valeur, 20, 'sans ordre, la commande passe après');
+    eq(libre.ventes_attribuees.fiabilite, 'estime');
+    assert.ok(libre.ventes_attribuees.hypotheses.some(h => h.indexOf('sans ordre saisi') >= 0));
+    nd(A.analyserCommande(Object.assign({}, base, { autres_livraisons: [{ quantite: 30 }] })).ventes_attribuees, 'date_livraison_absente');
+  }],
+  ['retours au fournisseur et avoir déduits avant l\'attribution', A => {
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { ventes_observees: 60, retours_fournisseur_unites: 10 }));
+    eq(r.montant_net_commande.quantite_nette, 90); eq(r.montant_net_commande.centimes, 13500);
+    eq(r.stock_residuel.valeur, 30); eq(r.ventes_attribuees.valeur, 60);
+    eq(r.montant_commande.centimes, 15000, 'montant commandé inchangé');
+    const a = A.analyserCommande(Object.assign({}, TEMOIN2, { avoir_ht: 15 }));
+    eq(a.montant_net_commande.centimes, 13500); eq(a.cout_ventes_attribuees.centimes, 9450);
+    eq(a.seuil_autofinancement.valeur, 45);
+    const rl = A.analyserCommande(Object.assign({}, TEMOIN2, { ventes_observees: 50,
+      autres_livraisons: [{ quantite: 30, retour_unites: 10, date_livraison: '2025-12-20' }] }));
+    eq(rl.ventes_attribuees.valeur, 30, 'livraison antérieure nette de son retour : 20');
+    nd(A.analyserCommande(Object.assign({}, TEMOIN2, { retours_fournisseur_unites: 120 })).ventes_attribuees, 'retour_superieur_a_la_livraison');
+    nd(A.analyserCommande(Object.assign({}, TEMOIN2, { avoir_ht: 500 })).ventes_attribuees, 'avoir_superieur_a_la_livraison');
+  }],
+  ['unités fractionnées : admises si l\'article est fractionnable', A => {
+    const f = A.analyserCommande(Object.assign({}, TEMOIN2, { fractionnable: true, quantite: 10.5, ventes_observees: 4.25,
+      retours_fournisseur_unites: 0.5 }));
+    eq(f.montant_net_commande.quantite_nette, 10); eq(f.ventes_attribuees.valeur, 4.25); eq(f.stock_residuel.valeur, 5.75);
+    nd(A.analyserCommande(Object.assign({}, TEMOIN2, { retours_fournisseur_unites: 2.5 })).ventes_attribuees, 'quantite_fractionnee_non_autorisee');
   }],
 ];
 
@@ -354,7 +461,19 @@ const MUTANTS = [
   ['seuil : PV nul accepté', "if (pv.v === 0) return nonDisponible('prix_vente_nul');\n    if (pv.v < 0) return nonDisponible('prix_vente_negatif');\n    if (!(m.v > 0))",
     "if (pv.v < 0) return nonDisponible('prix_vente_negatif');\n    if (!(m.v > 0))"],
   ['marge potentielle additionnable', 'additionnable_a_realisee: false', 'additionnable_a_realisee: true'],
-  ['simulation non identifiée', 'const simulation = !observe;', 'const simulation = false;'],
+  ['simulation non identifiée', 'const simulation = !observe || q0.fiabilite === SIMULE || si.fiabilite === SIMULE;', 'const simulation = false;'],
+  // Arbitrages du gérant sur PA-2.
+  ['saisie non marquée simulée', 'const simulation = !observe || q0.fiabilite === SIMULE || si.fiabilite === SIMULE;', 'const simulation = !observe;'],
+  ['simulation marquée estimée', 'const base = simulation ? SIMULE : MESURE;', 'const base = simulation ? ESTIME : MESURE;'],
+  ['scénario marqué mesuré', "fiabilite: SIMULE, hypotheses: ['quantité de scénario']", "fiabilite: MESURE, hypotheses: ['quantité de scénario']"],
+  ['stock initial saisi marqué estimé', "return resultat(q.v, SIMULE, ['stock initial saisi", "return resultat(q.v, ESTIME, ['stock initial saisi"],
+  ['motif sans libellé', 'stock_initial_absent: ', 'stock_initial_absent_retire: '],
+  ['confusion FIFO/FEFO dans le libellé', "const LIBELLE_METHODE_FIFO = 'attribution économique FIFO';", "const LIBELLE_METHODE_FIFO = 'rotation physique FIFO';"],
+  ['confusion FIFO/FEFO dans l\'explication', 'quel produit a quitté le rayon', 'quel produit a quitté le rayon (FEFO)'],
+  ['retour au fournisseur ignoré', 'qNet = propre(q - rtv);', 'qNet = propre(q);'],
+  ['avoir ignoré', 'const montantNet = qNet * pa.v - avv;', 'const montantNet = qNet * pa.v;'],
+  ['ordre saisi du même jour ignoré', 'it.cle_tri = tousOrdonnes ? it.ordre : it.indice;', 'it.cle_tri = it.indice;'],
+  ['pré-remplissage présenté comme mesuré', 'return resultat(q.v, ESTIME, hyp, { source: \'dernier_releve\'', 'return resultat(q.v, MESURE, hyp, { source: \'dernier_releve\''],
 ];
 
 const survivants = [];
