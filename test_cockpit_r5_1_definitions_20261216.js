@@ -331,7 +331,7 @@ const pages = fs.readdirSync(ARBRE).filter((f) => /^NEXUS-.*\.html$/.test(f));
 const chargeurs = pages.filter((p) => /nexus-risques-moteur\.js/.test(lire(p)));
 ok(chargeurs.length === 7 && chargeurs.every((p) => /nexus-risques-moteur\.js\?v=20261216r51"/.test(lire(p))), 'nexus-risques-moteur.js : les sept pages qui le chargent portent la même nouvelle estampille (' + chargeurs.length + ' pages)');
 // Périmètre : seul le Cockpit charge le référentiel (Brief, Tempo, Optima : R5-2) ; Pulse garde « Risque avéré » comme libellé de nature de priorité, sans bulle (409#7781718962, 6) ; nexus-risques-donnees.js n'est pas chargé avec une nouvelle estampille ici.
-const consommateurs = pages.filter((p) => /nexus-definitions\.js/.test(lire(p)));
+const consommateurs = pages.filter((p) => /<script[^>]*src="nexus-definitions\.js/.test(lire(p)));
 ok(consommateurs.length === 1 && consommateurs[0] === 'NEXUS-Cockpit-v2.html', 'seule la page Cockpit charge nexus-definitions.js (R5-1)');
 ok(/risque_avere/.test(lire('nexus-pulse-priorites.js')) === /risque_avere/.test(lire('nexus-pulse-priorites.js')) && !/NexusDefinitions|aide-pastille/.test(lire('nexus-pulse-priorites.js')), 'Pulse : aucune bulle ni lecture du référentiel (« Risque avéré » y est une nature de priorité)');
 console.log('\n' + n + ' épreuves');
