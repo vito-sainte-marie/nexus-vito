@@ -249,10 +249,10 @@ CAS.forEach(([nom]) => console.log('  ok  ' + nom));
 
 // ---------- Page et jeu : lecture seule de ce que rend le moteur ----------
 const PAGE_OK = [
-  ['la page lit la définition du besoin dans le moteur', /MOT\(\)\.VOCABULAIRE\.definitions\.besoin_cumule\.definition/.test(PAGE)],
+  ['la page lit la définition du besoin dans le moteur', /const DEF = \(\) => MOT\(\)\.VOCABULAIRE\.definitions;/.test(PAGE) && /D\.besoin_cumule\.definition/.test(PAGE)],
   ['aucun texte de définition local dans la page', !/Somme de ce qui reste à couvrir|Somme des montants restant à couvrir/.test(PAGE)],
-  ['un seul appel agrégé (agregerCommandes) pour les cartes', /M\.agregerCommandes\(/.test(PAGE) && !/M\.margesPeriode\(|M\.autonomieGlobale\(/.test(PAGE)],
-  ['la courbe vient de serieCouverture', /MOT\(\)\.serieCouverture\(/.test(PAGE) && !/g\.points|JEU\.graphique\.points|point_couverture\.texte\s*:/.test(PAGE)],
+  ['un seul appel agrégé (agregerCommandes) pour les cartes', (PAGE.match(/M\.agregerCommandes\(/g) || []).length === 1 && (PAGE.match(/M\.autonomieGlobale\(/g) || []).length === 1 && !/M\.margesPeriode\(/.test(PAGE)],
+  ['la courbe vient de serieCouverture', /(?:MOT\(\)|M)\.serieCouverture\(/.test(PAGE) && !/g\.points|JEU\.graphique\.points|point_couverture\.texte\s*:/.test(PAGE)],
   ['le jeu ne porte aucune valeur agrégée', J.agregats === undefined],
 ];
 const pageKo = PAGE_OK.filter(x => !x[1]).map(x => x[0]);
@@ -289,7 +289,7 @@ const MUTANTS = [
   ['rupture non comptée', [['if (st.v === 0 && ve.v > 0) { ruptures += 1;', 'if (false) { ruptures += 1;']]],
   ['fenêtre toujours 30 jours', [['const fenetre = Math.min(FENETRE_AUTONOMIE, jh.v);', 'const fenetre = FENETRE_AUTONOMIE;']]],
   ['historique minimal ignoré', [['if (jh.v === null || jh.v < HISTORIQUE_MINIMAL)', 'if (jh.v === null || jh.v < 1)']]],
-  ['coût nul non traité', [["if (!(coutVentes > 0)) return nonDisponible('aucune_vente_observee'", "if (false) return nonDisponible('aucune_vente_observee'"]]],
+  ['coût nul non traité', [["if (!(coutVentes > 0)) return nonDisponible(ventesSansPrix", "if (false) return nonDisponible(ventesSansPrix"]]],
   ['autonomie présentée comme mesurée', [['f = pire(ESTIME, jh.fiabilite)', 'f = pire(MESURE, jh.fiabilite)']]],
   // A3
   ['marge totale depuis des marges arrondies', [[': margeRealisee({ ca_ht: { valeur: ca, fiabilite: f, hypotheses: hyp }, cout_ventes_ht: { valeur: cout, fiabilite: f } });',
