@@ -1,12 +1,11 @@
 // Jeu fictif nommé JEU_FICTIF_ACHATS_V1 (PA-1 : Pilotage des achats). Toutes les valeurs sont inventées : aucune donnée de station, aucun nom d'article ou de personne réel.
-// Les valeurs affichées sont écrites ici (le moteur est PA-2 ; la page ne calcule que de simples rapports d'une saisie) ; leur cohérence arithmétique est vérifiée par test_achats_pa1_20261215.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
+// Les valeurs affichées sont écrites ici (les calculs du simulateur sont ceux du moteur NexusAchatsMoteur, PA-2 ; ce jeu ne porte que des données de départ) ; leur cohérence arithmétique est vérifiée par test_achats_pa1_20261215.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
 (function (global) {
 'use strict';
 global.JEU_FICTIF_ACHATS_V1 = {
  "nom": "JEU_FICTIF_ACHATS_V1",
  "version": 1,
  "site": null,
- "delai_fournisseur_defaut_jours": 30,
  "delai_reel_jours": null,
  "station": "Station exemple",
  "actualisation": "2026-12-15",
@@ -881,140 +880,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
    "stock_initial": 0,
    "delai_jours": 30
   },
-  "scenarios": {
-   "60": {
-    "points": [
-     {
-      "j": 0,
-      "ca": 0
-     },
-     {
-      "j": 5,
-      "ca": 30
-     },
-     {
-      "j": 10,
-      "ca": 60
-     },
-     {
-      "j": 15,
-      "ca": 90
-     },
-     {
-      "j": 20,
-      "ca": 120
-     },
-     {
-      "j": 25,
-      "ca": 150
-     },
-     {
-      "j": 30,
-      "ca": 180
-     }
-    ],
-    "point_couverture": {
-     "j": 15,
-     "ca": 90
-    },
-    "quantite": 60,
-    "achat_ht": 90,
-    "ca_ht_30j": 180,
-    "couverture": 200,
-    "marge_realisee": 90,
-    "stock_restant": 0,
-    "valeur_restante": 0,
-    "besoin_residuel": 0,
-    "fiabilite": "simule"
-   },
-   "100": {
-    "points": [
-     {
-      "j": 0,
-      "ca": 0
-     },
-     {
-      "j": 5,
-      "ca": 30
-     },
-     {
-      "j": 10,
-      "ca": 60
-     },
-     {
-      "j": 15,
-      "ca": 90
-     },
-     {
-      "j": 20,
-      "ca": 120
-     },
-     {
-      "j": 25,
-      "ca": 150
-     },
-     {
-      "j": 30,
-      "ca": 180
-     }
-    ],
-    "point_couverture": {
-     "j": 25,
-     "ca": 150
-    },
-    "quantite": 100,
-    "achat_ht": 150,
-    "ca_ht_30j": 180,
-    "couverture": 120,
-    "marge_realisee": 90,
-    "stock_restant": 40,
-    "valeur_restante": 60,
-    "besoin_residuel": 0,
-    "fiabilite": "simule"
-   },
-   "150": {
-    "points": [
-     {
-      "j": 0,
-      "ca": 0
-     },
-     {
-      "j": 5,
-      "ca": 30
-     },
-     {
-      "j": 10,
-      "ca": 60
-     },
-     {
-      "j": 15,
-      "ca": 90
-     },
-     {
-      "j": 20,
-      "ca": 120
-     },
-     {
-      "j": 25,
-      "ca": 150
-     },
-     {
-      "j": 30,
-      "ca": 180
-     }
-    ],
-    "point_couverture": null,
-    "quantite": 150,
-    "achat_ht": 225,
-    "ca_ht_30j": 180,
-    "couverture": 80,
-    "marge_realisee": 90,
-    "stock_restant": 90,
-    "valeur_restante": 135,
-    "besoin_residuel": 45,
-    "fiabilite": "simule"
-   }
-  },
+  "jours_periode": 30,
+  "date_livraison": "2026-12-12",
+  "quantites_comparees": [60, 100, 150],
   "releve_stock": {
    "quantite": 0,
    "date": "2026-12-12",

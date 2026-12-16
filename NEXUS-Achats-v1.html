@@ -211,6 +211,10 @@
 <script src="nexus-icones.js?v=20261213p2"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-montant.js?v=20261215-pa1a"></script>
+<script src="nexus-mesure.js?v=20260904-0104"></script>
+<script src="nexus-campagne-stock.js?v=20261114-1900"></script>
+<script src="nexus-campagne-bilan.js?v=20261115-1400"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa2"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -254,23 +258,15 @@ function peutVoirAchats(employee) {
   'use strict';
   const NB = ' ';
   const NIVEAUX = { mesure: 'Mesuré', estime: 'Estimé', simule: 'Simulé', non_disponible: 'Non disponible' };
-  /* Chaque « Non disponible » porte son motif ET son explication (ce qui manque, comment l'obtenir) : NEXUS explique son impossibilité de calculer autant qu'un résultat. */
-  const MOTIFS = {
-    prix_achat_absent: ['Prix d\'achat absent', 'Le prix d\'achat de cette référence n\'est pas renseigné : sans lui, ni la marge ni la valeur du stock ne peuvent être calculées. Il se trouve sur la dernière facture du fournisseur ; il se renseigne sur la fiche de la référence.'],
-    prix_vente_nul: ['Prix de vente nul', 'Le prix de vente est à zéro : les taux et la couverture n\'ont alors pas de sens. Renseignez le prix de vente affiché en caisse.'],
-    prix_vente_absent: ['Prix de vente absent', 'Le prix de vente n\'est pas renseigné : sans lui, aucune marge ni aucune couverture ne peut être calculée. Saisissez le prix de vente affiché en caisse.'],
-    aucune_vente_observee: ['Aucune vente observée', 'Aucune vente n\'a été enregistrée sur la période : le rythme de vente, donc l\'autonomie, ne peut pas être estimé. Il apparaîtra dès la première vente.'],
-    stock_initial_absent: ['Stock initial inconnu', 'Le stock présent avant la livraison n\'est pas connu : sans lui, le délai et la couverture propres à cette livraison ne peuvent pas être calculés. Il vient d\'un relevé de stock récent (inventaire ou comptage) ; vous pouvez aussi le saisir ici.'],
-    quantite_absente: ['Quantité absente', 'La quantité commandée n\'est pas saisie : sans elle, aucun montant de commande ne peut être calculé. Saisissez la quantité envisagée.'],
-    ventes_absentes: ['Ventes prévisionnelles absentes', 'Les ventes prévues sur 30 jours ne sont pas saisies : sans elles, aucun rythme de vente ne peut être calculé. Saisissez-les, ou reprenez le rythme observé.'],
-    calcul_libre_non_branche: ['Simulateur libre non branché', 'Cette combinaison de valeurs n\'est pas calculée dans cette version : seules trois commandes d\'exemple (60, 100 et 150 unités, aux paramètres d\'origine) le sont. Le simulateur libre arrive avec le moteur de calcul.']
-  };
-  const MOTIF_INCONNU = ['Motif non documenté', 'Motif non documenté.'];
-  /* Délai fournisseur par défaut : la valeur vient du MOTEUR (DELAI_FOURNISSEUR_SUPPOSE), jamais écrite ici. Tant que le moteur n'est pas chargé par la page (empilement sur #637), elle est lue dans le jeu fictif. Un délai réel connu (import ou condition fournisseur) remplace le défaut : l'icône disparaît et le résultat devient « Mesuré ». Texte local à la page, à migrer au référentiel au lot R5. */
-  const delaiDefaut = () => (window.NexusAchatsMoteur && Number.isFinite(window.NexusAchatsMoteur.DELAI_FOURNISSEUR_SUPPOSE)) ? window.NexusAchatsMoteur.DELAI_FOURNISSEUR_SUPPOSE : JEU.delai_fournisseur_defaut_jours;
+  /* UN SEUL CALCUL, UNE SEULE VOIX : tout nombre du simulateur vient de NexusAchatsMoteur ; chaque « Non disponible » affiche le libellé du moteur (LIBELLES_MOTIFS), jamais un texte propre à la page. Aucune formule n'est écrite dans cette page. */
+  const MOT = () => window.NexusAchatsMoteur;
+  /* Délai fournisseur par défaut : la valeur vient du MOTEUR (DELAI_FOURNISSEUR_SUPPOSE), jamais écrite ici. Un délai réel connu (import ou condition fournisseur) remplace le défaut : l'icône disparaît et le résultat devient « Mesuré ». Texte de la bulle local à la page, à migrer au référentiel au lot R5. */
+  const textFifo = () => 'Méthode : ' + MOT().LIBELLE_METHODE_FIFO + '. Le stock présent avant la livraison s\'écoule en premier ; seules les ventes au-delà sont attribuées à la commande.';
+  const delaiDefaut = () => MOT().DELAI_FOURNISSEUR_SUPPOSE;
   const delaiReel = () => (JEU && Number.isFinite(JEU.delai_reel_jours)) ? JEU.delai_reel_jours : null;
   const texteDelai = (n) => 'Délai fournisseur estimé à ' + n + ' jours par défaut : aucune condition de règlement n\'est enregistrée pour ce fournisseur. Vous pouvez le modifier dans le simulateur.';
-  const iconeDelai = (sim) => (delaiReel() !== null || (sim && E.params && lireNombre(E.params.delai_jours) !== delaiDefaut())) ? '' : '<button type="button" class="ach-delai-info" data-delai-info="1" aria-label="Pourquoi ce délai fournisseur ?" aria-expanded="false" aria-describedby="achBulle">' + ICONE_INFO + '</button>';
+  /* supposé : dans le simulateur, l'état « délai supposé » vient du moteur (echeance_fournisseur.delai_suppose) ; sur la vue d'ensemble, undefined. */
+  const iconeDelai = (suppose) => (delaiReel() !== null || suppose === false) ? '' : '<button type="button" class="ach-delai-info" data-delai-info="1" aria-label="Pourquoi ce délai fournisseur ?" aria-expanded="false" aria-describedby="achBulle">' + ICONE_INFO + '</button>';
   const etatDelai = (f) => (delaiReel() !== null && f === 'estime') ? 'mesure' : f;
   const ICONE_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
   let JEU = null;
@@ -284,7 +280,7 @@ function peutVoirAchats(employee) {
   const pctC = (v, ck) => { if (!Number.isFinite(v) || v < 0) return pct(v); const r = Math.round(v * 10) / 10, dec = Number.isInteger(r) ? 0 : 1; return '<span data-count="' + r + '" data-dec="' + dec + '" data-ck="' + ck + '">' + nb(v, 1) + '</span>' + NB + '%'; };
   /* Un « Non disponible » n'est qu'un mot dans la cellule ou la valeur ; son motif est expliqué UNE fois, là où il est lu (sous la référence, sur la carte, dans le bloc de résultats). */
   const nd = (code) => '<span class="ach-nd" data-motif="' + esc(code || 'inconnu') + '">Non disponible</span>';
-  const explic = (codes) => { const u = [...new Set(codes.filter(Boolean))]; return u.length ? '<div class="ach-nd-expl">' + u.map((c) => { const m = MOTIFS[c] || MOTIF_INCONNU; return '<p class="ach-nd-motif" data-motif="' + esc(c) + '"><strong>' + esc(m[0]) + '.</strong> ' + esc(m[1]) + '</p>'; }).join('') + '</div>' : ''; };
+  const explic = (codes) => { const u = [...new Set(codes.filter(Boolean))], L = MOT().LIBELLES_MOTIFS; return u.length ? '<div class="ach-nd-expl">' + u.map((c) => '<p class="ach-nd-motif" data-motif="' + esc(c) + '">' + esc(L[c] || 'Motif non documenté.') + '</p>').join('') + '</div>' : ''; };
   const montant = (o) => (o && o.v !== null && o.v !== undefined) ? montantHtml(o.v, { decimales: 2 }) : nd(o && o.m);
   const fiab = (f, motif) => '<span class="ach-fiab" data-niveau="' + f + '"' + (f === 'non_disponible' ? ' data-motif="' + esc(motif || 'inconnu') + '"' : '') + '>' + NIVEAUX[f] + '</span>';
   const info = (cle, lib) => '<button type="button" class="ach-info" data-definition="' + cle + '" aria-disabled="true" disabled aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
@@ -353,7 +349,7 @@ function peutVoirAchats(employee) {
     const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.';
     return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat : ' + esc(ref.libelle) + '</h2><div class="ach-graphique carte-op"><div class="ach-svg-cadre" id="achGrapheVue" data-hauteur="' + dimsGraphique().H + '" style="' + (dimsGraphique().bureau ? 'height:240px; aspect-ratio:auto;' : '') + '">'
       + graphique(g, Object.assign(dimsGraphique(), { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })) + '</div>' + legende(true)
-      + '<p class="ach-resume">' + esc(resume) + '</p><p class="ach-mention">Couverture commerciale (ventes HT), pas la trésorerie de la station. Échéance au ' + g.echeance_jour + 'e jour : délai fournisseur supposé, c\'est une hypothèse.' + iconeDelai() + ' ' + fiab('estime') + ' ' + esc(FIFO) + '</p></div></section>';
+      + '<p class="ach-resume">' + esc(resume) + '</p><p class="ach-mention">Couverture commerciale (ventes HT), pas la trésorerie de la station. Échéance au ' + g.echeance_jour + 'e jour : délai fournisseur supposé, c\'est une hypothèse.' + iconeDelai() + ' ' + fiab('estime') + ' ' + esc(textFifo()) + '</p></div></section>';
   }
   /* ---------- Zone 4 : tableau unique ---------- */
   /* Tableau principal : six colonnes. Marge = MARGE UNITAIRE HT, car c'est la seule marge comparable d'une référence à l'autre ; la marge de la période est la carte « Rentabilité » plus haut. Catégorie, taux de marge et taux de marque : dans le détail de la ligne. */
@@ -417,72 +413,62 @@ function peutVoirAchats(employee) {
   function zoneTableau(limite) {
     return '<section class="ach-zone" aria-label="Assortiment"><h2>Références</h2><div data-zone-tableau="' + limite + '">' + tableau(limite) + '</div></section>';
   }
-  /* ---------- Simulateur : trois scénarios pré-calculés + rapports simples d'une saisie ---------- */
+  /* ---------- Simulateur : tous les calculs viennent du moteur NexusAchatsMoteur ---------- */
   const PARAMS = [
     ['quantite', 'Quantité commandée', 'unités'], ['prix_achat_ht', 'Prix d\'achat unitaire HT', '€'], ['prix_vente_ht', 'Prix de vente unitaire HT', '€'],
     ['ventes_30j', 'Ventes prévisionnelles sur 30 jours', 'unités'], ['stock_initial', 'Stock initial', 'unités'], ['delai_jours', 'Délai fournisseur', 'jours'],
   ];
   const lireNombre = (t) => { const s = String(t).trim().replace(/\s/g, '').replace(',', '.'); return s !== '' && /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
   const texteNombre = (v) => v === null || v === undefined ? '' : String(v).replace('.', ',');
-  const c2 = (x) => Math.round(Number(x.toPrecision(12)) * 100) / 100;
   const dateFr = (iso) => iso.split('-').reverse().join('/');
   const anciennete = (j) => j <= 0 ? 'aujourd\'hui' : 'il y a ' + j + (j === 1 ? ' jour' : ' jours');
   function paramsOrigine() { const o = JEU.simulateur.origine, p = {}; PARAMS.forEach(([k]) => { p[k] = texteNombre(o[k]); }); p.stock_initial = texteNombre(JEU.simulateur.releve_stock.quantite); p.delai_jours = texteNombre(delaiDefaut()); return p; }
-  function scenarioActif() {
-    const o = JEU.simulateur.origine, p = E.params; if (!p) return null;
-    const meme = PARAMS.every(([k]) => k === 'quantite' || lireNombre(p[k]) === (k === 'delai_jours' ? delaiDefaut() : o[k]));
-    const q = lireNombre(p.quantite); return meme && q !== null && JEU.simulateur.scenarios[String(q)] ? JEU.simulateur.scenarios[String(q)] : null;
+  /* Entrée du moteur : les saisies du simulateur sont déclarées « simulé » ; le stock du dernier relevé est « estimé » tant qu'il n'est pas modifié ; un délai égal au défaut n'est pas transmis (le moteur le suppose et le dit). */
+  function entreeMoteur() {
+    const p = E.params, r = JEU.simulateur.releve_stock, o = JEU.simulateur.origine;
+    /* Convention du moteur : un nombre nu est « mesuré ». Toute valeur du simulateur est donc transmise qualifiée : « simulé » si elle est saisie ou modifiée, « estimé » si elle reste celle de départ (jeu fictif, relevé). */
+    const q = (k, h) => { const v = lireNombre(p[k]); return v === null ? null : { valeur: v, fiabilite: v === o[k] ? 'estime' : 'simule', hypotheses: [v === o[k] ? 'valeur de départ de la simulation' : h] }; };
+    const sim = (v, h) => v === null ? null : { valeur: v, fiabilite: 'simule', hypotheses: [h] };
+    const si = lireNombre(p.stock_initial), d = lireNombre(p.delai_jours);
+    return { pa_ht: q('prix_achat_ht', 'prix d\'achat saisi dans le simulateur'), pv_ht: q('prix_vente_ht', 'prix de vente saisi dans le simulateur'), ventes_previsionnelles: sim(lireNombre(p.ventes_30j), 'ventes prévisionnelles saisies dans le simulateur'),
+      jours_periode: JEU.simulateur.jours_periode, date_livraison: JEU.simulateur.date_livraison, quantite: q('quantite', 'quantité saisie dans le simulateur'),
+      stock_initial: si === null ? null : (si === r.quantite ? { valeur: si, fiabilite: 'estime', hypotheses: ['dernier relevé du ' + dateFr(r.date)] } : sim(si, 'stock initial saisi dans le simulateur')),
+      delai_fournisseur_jours: (d === null || d === delaiDefaut()) ? undefined : sim(d, 'délai saisi dans le simulateur') };
   }
-  /* Rapports calculables SANS stock initial : de simples opérations sur la saisie (le moteur complet est PA-2). Une saisie absente donne « Non disponible » et son motif, jamais zéro. */
-  function indicateursSimples(p) {
-    const q = lireNombre(p.quantite), pa = lireNombre(p.prix_achat_ht), pv = lireNombre(p.prix_vente_ht), v30 = lireNombre(p.ventes_30j), r = {};
-    const paOk = pa !== null && pa > 0, pvOk = pv !== null && pv > 0, motifPv = pv === null ? 'prix_vente_absent' : 'prix_vente_nul';
-    r.marge_unitaire = !paOk ? { m: 'prix_achat_absent' } : !pvOk ? { m: motifPv } : { v: c2(pv - pa), t: 'montant' };
-    r.taux_marge = !paOk ? { m: 'prix_achat_absent' } : !pvOk ? { m: motifPv } : { v: c2((pv - pa) / pa * 100), t: 'pct' };
-    r.taux_marque = !pvOk ? { m: motifPv } : !paOk ? { m: 'prix_achat_absent' } : { v: c2((pv - pa) / pv * 100), t: 'pct' };
-    r.ventes_jour = v30 === null ? { m: 'ventes_absentes' } : { v: c2(v30 / 30), t: 'nombre' };
-    r.montant_commande = q === null ? { m: 'quantite_absente' } : !paOk ? { m: 'prix_achat_absent' } : { v: c2(q * pa), t: 'montant' };
-    r.seuil_unites = q === null ? { m: 'quantite_absente' } : !paOk ? { m: 'prix_achat_absent' } : !pvOk ? { m: motifPv } : { v: Math.ceil(Number((q * pa / pv).toPrecision(12)) - 1e-9), t: 'unites' };
-    r.plafond_simple = v30 === null ? { m: 'ventes_absentes' } : !paOk ? { m: 'prix_achat_absent' } : !pvOk ? { m: motifPv } : { v: Math.floor(Number((v30 * pv / pa).toPrecision(12)) + 1e-9), t: 'unites' };
-    return r;
-  }
-  const rendreSimple = (o) => o.m ? nd(o.m) : o.t === 'montant' ? montantHtml(o.v, { decimales: 2 }) : o.t === 'pct' ? pct(o.v) : o.t === 'unites' ? nb(o.v, 0) + NB + 'unités' : nb(o.v, 2) + NB + 'unités par jour';
-  const resItem = (lib, cle, val, etat, delai) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + (delai ? iconeDelai(true) : '') + '</span><span class="ach-res-val">' + val + '</span></div>';
-  const SIMPLES = [['marge_unitaire', 'Marge unitaire HT', 'marge_unitaire'], ['taux_marge', 'Taux de marge', 'taux_de_marge'], ['taux_marque', 'Taux de marque', 'taux_de_marque'], ['ventes_jour', 'Ventes par jour', 'ventes_par_jour'], ['montant_commande', 'Montant de la commande HT', 'montant_commande'], ['seuil_unites', 'Seuil d\'autofinancement en unités', 'seuil_autofinancement'], ['plafond_simple', 'Plafond simple en unités', 'plafond_simple']];
-  const FIFO = 'Méthode : attribution économique FIFO. Le stock présent avant la livraison s\'écoule en premier ; seules les ventes au-delà sont attribuées à la commande.';
-  function blocSansStock() {
-    const r = indicateursSimples(E.params);
-    return '<h3 class="ach-sous-titre">Calculables sans stock initial</h3><div class="ach-res-grille" data-bloc="sans-stock">' + SIMPLES.map(([k, lib, cle]) => resItem(lib, cle, rendreSimple(r[k]), r[k].m ? 'non_disponible' : 'simule')).join('') + '</div>' + explic(SIMPLES.map(([k]) => r[k].m))
+  const resItem = (lib, cle, val, etat, delai) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + (delai ? iconeDelai(delai.suppose) : '') + '</span><span class="ach-res-val">' + val + '</span></div>';
+  /* Un résultat du moteur devient une valeur affichée : « Non disponible » (motif du moteur) ou le nombre, sans aucun calcul ici. Dans le simulateur, tout résultat est « Simulé » (le moteur l'indique par simulation: true). */
+  const etatRes = (o, r) => r.fiabilite === 'non_disponible' ? 'non_disponible' : (o.simulation ? 'simule' : r.fiabilite);
+  const SIMPLES = [['marge_unitaire', 'Marge unitaire HT', 'marge_unitaire', 'montant'], ['taux_marge_unitaire', 'Taux de marge', 'taux_de_marge', 'pct'], ['taux_marque_unitaire', 'Taux de marque', 'taux_de_marque', 'pct'], ['ventes_journalieres', 'Ventes par jour', 'ventes_par_jour', 'jour'], ['montant_commande', 'Montant de la commande HT', 'montant_commande', 'montant'], ['seuil_autofinancement', 'Seuil d\'autofinancement en unités', 'seuil_autofinancement', 'unites'], ['plafond_financable', 'Plafond simple en unités', 'plafond_simple', 'unites']];
+  const rendreVal = (r, t, ck) => r.fiabilite === 'non_disponible' ? nd(r.motif) : t === 'montant' ? marqueCount(montantHtml(r.valeur, { decimales: 2 }), ck) : t === 'pct' ? pctC(r.valeur, ck) : t === 'unites' ? nb(r.valeur, 0) + NB + 'unités' : nb(r.valeur, 2) + NB + 'unités par jour';
+  const motifs = (o, cles) => cles.map((k) => o[k] && o[k].fiabilite === 'non_disponible' ? o[k].motif : null);
+  function blocSansStock(o) {
+    return '<h3 class="ach-sous-titre">Calculables sans stock initial</h3><div class="ach-res-grille" data-bloc="sans-stock">' + SIMPLES.map(([k, lib, cle, t]) => resItem(lib, cle, rendreVal(o[k], t, 'sim_' + k), etatRes(o, o[k]))).join('') + '</div>'
       + '<p class="ach-mention">Plafond simple : ventes prévues sur 30 jours (HT) divisées par le prix d\'achat, arrondi à l\'unité inférieure. Seuil : montant de la commande divisé par le prix de vente, arrondi à l\'unité supérieure. Ce n\'est pas la quantité recommandée.</p>';
   }
-  function blocAvecStock() {
-    const sc = scenarioActif(), stock = lireNombre(E.params.stock_initial), L = ['Délai de couverture', 'Taux de couverture', 'Marge brute réalisée HT', 'Besoin de financement commercial', 'Stock restant', 'Valeur restante HT'], C = ['delai_couverture', 'taux_couverture', 'marge_realisee', 'besoin_financement', 'stock_residuel', 'valeur_residuelle'];
-    let h = '<h3 class="ach-sous-titre">Avec stock initial</h3><div class="ach-res-grille" data-bloc="avec-stock">';
-    if (stock === null) h += L.map((l, i) => resItem(l, C[i], nd('stock_initial_absent'), 'non_disponible')).join('') + '</div>' + explic(['stock_initial_absent']) + '<div>';
-    else if (!sc) h += L.map((l, i) => resItem(l, C[i], nd('calcul_libre_non_branche'), 'non_disponible')).join('') + '</div>' + explic(['calcul_libre_non_branche']) + '<div>';
-    else {
-      const ech = sc.point_couverture ? 'le ' + sc.point_couverture.j + 'e jour' : 'au-delà de l\'échéance';
-      h += resItem(L[0], C[0], esc(ech), 'simule', true) + resItem(L[1], C[1], pctC(sc.couverture, 'sim_couverture'), 'simule', true) + resItem(L[2], C[2], marqueCount(montantHtml(sc.marge_realisee, { decimales: 2 }), 'sim_marge'), 'simule')
-        + resItem(L[3], C[3], marqueCount(montantHtml(sc.besoin_residuel, { decimales: 2 }), 'sim_besoin'), 'simule', true) + resItem(L[4], C[4], nb(sc.stock_restant, 0) + NB + 'unités', 'simule') + resItem(L[5], C[5], marqueCount(montantHtml(sc.valeur_restante, { decimales: 2 }), 'sim_valeur'), 'simule');
-    }
-    return h + '</div><p class="ach-mention">' + esc(FIFO) + '</p>';
+  function blocAvecStock(o) {
+    const AV = [['delai_autofinancement', 'Délai de couverture', 'delai_couverture', 'jourcouv', true], ['taux_autofinancement', 'Taux de couverture', 'taux_couverture', 'pct', true], ['marge_realisee', 'Marge brute réalisée HT', 'marge_realisee', 'montant', false], ['besoin_financement', 'Besoin de financement commercial', 'besoin_financement', 'montant', true], ['stock_residuel', 'Stock restant', 'stock_residuel', 'unites', false], ['valeur_residuelle', 'Valeur restante HT', 'valeur_residuelle', 'montant', false]];
+    const suppose = !o.echeance_fournisseur || o.echeance_fournisseur.delai_suppose !== false;
+    const val = (r, t, ck) => t === 'jourcouv' ? (r.fiabilite === 'non_disponible' ? nd(r.motif) : esc('le ' + r.jour_de_couverture + 'e jour')) : rendreVal(r, t, ck);
+    const h = '<h3 class="ach-sous-titre">Avec stock initial</h3><div class="ach-res-grille" data-bloc="avec-stock">' + AV.map(([k, lib, cle, t, d]) => resItem(lib, cle, val(o[k], t, 'sim_' + k), etatRes(o, o[k]), d ? { suppose } : null)).join('') + '</div>';
+    return h + '<p class="ach-mention">' + esc(textFifo()) + '</p>';
   }
   function resultatsSimulateur() {
-    const sc = scenarioActif(), stock = lireNombre(E.params.stock_initial);
-    let h = '<p class="ach-sim-etiq"><span class="ach-fiab" data-simulation="true" data-niveau="simule">Simulation</span> Tous les résultats ci-dessous sont simulés (état « Simulé ») : des hypothèses saisies, pas une mesure. Un résultat qui manque est écrit « Non disponible ».</p>' + blocSansStock() + blocAvecStock();
-    if (sc && stock !== null) {
-      const resume = sc.point_couverture ? 'Achat couvert par les ventes vers le ' + sc.point_couverture.j + 'e jour, avant l\'échéance.' : 'Couverture impossible avant l\'échéance : besoin de financement commercial estimé de ' + nb(sc.besoin_residuel, 2) + NB + '€.';
-      h += '<div class="ach-svg-cadre">' + graphique({ achat_ht: sc.achat_ht, points: sc.points.map((p) => ({ j: p.j, ca: p.ca, realise: false })), point_couverture: sc.point_couverture }, { echeance: 30, titre: 'Simulation : couverture de la commande par les ventes cumulées HT, en euros', resume }) + '</div>' + legende(false) + '<p class="ach-resume">' + esc(resume) + '</p>';
-    }
+    const o = MOT().analyserCommande(entreeMoteur());
+    const ech = o.echeance_fournisseur || {};
+    let h = '<p class="ach-sim-etiq" data-echeance-etat="' + esc(ech.fiabilite || 'absent') + '" data-delai-suppose="' + (ech.delai_suppose === false ? 'non' : 'oui') + '"><span class="ach-fiab" data-simulation="true" data-niveau="simule">Simulation</span> Tous les résultats ci-dessous sont simulés (état « Simulé ») : des hypothèses saisies, pas une mesure. Un résultat qui manque est écrit « Non disponible ».</p>' + blocSansStock(o) + blocAvecStock(o) + explic(motifs(o, Object.keys(o).filter((k) => o[k] && typeof o[k] === 'object')));
+    if (o.avance_retard && o.avance_retard.fiabilite !== 'non_disponible') h += '<p class="ach-resume">' + esc(o.avance_retard.libelle) + ' : ' + nb(o.avance_retard.jours, 0) + NB + (o.avance_retard.jours > 1 ? 'jours' : 'jour') + '.</p>';
     return h;
   }
   function comparaison() {
-    const S = JEU.simulateur.scenarios, ks = ['60', '100', '150'], act = scenarioActif();
-    const ligne = (lib, f) => '<tr><td>' + lib + '</td>' + ks.map((k) => '<td>' + f(S[k]) + '</td>').join('') + '</tr>';
-    return '<p class="ach-sim-etiq"><span class="ach-fiab" data-niveau="simule">Simulé</span> Trois commandes d\'exemple, aux paramètres d\'origine.</p><table class="ach-scen-table" aria-label="Comparaison de trois scénarios"><thead><tr><th scope="col">Indicateur</th>' + ks.map((k) => '<th scope="col"' + (act && act.quantite === S[k].quantite ? ' aria-current="true"' : '') + '>' + k + ' unités</th>').join('') + '</tr></thead><tbody>'
-      + ligne('Achat HT', (x) => montantHtml(x.achat_ht, { decimales: 2 })) + ligne('CA HT à 30 jours', (x) => montantHtml(x.ca_ht_30j, { decimales: 2 })) + ligne('Couverture' + iconeDelai(true), (x) => pct(x.couverture))
-      + ligne('Marge réalisée', (x) => montantHtml(x.marge_realisee, { decimales: 2 })) + ligne('Stock restant', (x) => nb(x.stock_restant, 0)) + ligne('Valeur restante', (x) => montantHtml(x.valeur_restante, { decimales: 2 }))
-      + ligne('Besoin résiduel' + iconeDelai(true), (x) => montantHtml(x.besoin_residuel, { decimales: 2 })) + '</tbody></table>';
+    const ks = JEU.simulateur.quantites_comparees, R = MOT().comparerScenarios(entreeMoteur(), ks), q = lireNombre(E.params.quantite);
+    const suppose = !R[0].resultat.echeance_fournisseur || R[0].resultat.echeance_fournisseur.delai_suppose !== false;
+    const cell = (k, t, x) => { const r = x.resultat[k]; return r.fiabilite === 'non_disponible' ? nd(r.motif) : t === 'montant' ? montantHtml(r.valeur, { decimales: 2 }) : t === 'pct' ? pct(r.valeur) : nb(r.valeur, 0); };
+    const ligne = (lib, k, t) => '<tr><td>' + lib + '</td>' + R.map((x) => '<td>' + cell(k, t, x) + '</td>').join('') + '</tr>';
+    const codes = []; R.forEach((x) => ['montant_commande', 'ca_attribuable', 'taux_autofinancement', 'marge_realisee', 'stock_residuel', 'valeur_residuelle', 'besoin_financement'].forEach((k) => { if (x.resultat[k].fiabilite === 'non_disponible') codes.push(x.resultat[k].motif); }));
+    return '<p class="ach-sim-etiq"><span class="ach-fiab" data-niveau="simule">Simulé</span> Trois commandes d\'exemple, avec les paramètres saisis.</p><table class="ach-scen-table" aria-label="Comparaison de trois scénarios"><thead><tr><th scope="col">Indicateur</th>' + R.map((x) => '<th scope="col"' + (q === x.quantite ? ' aria-current="true"' : '') + '>' + x.quantite + ' unités</th>').join('') + '</tr></thead><tbody>'
+      + ligne('Achat HT', 'montant_commande', 'montant') + ligne('CA HT à 30 jours', 'ca_attribuable', 'montant') + ligne('Couverture' + iconeDelai(suppose), 'taux_autofinancement', 'pct')
+      + ligne('Marge réalisée', 'marge_realisee', 'montant') + ligne('Stock restant', 'stock_residuel', 'unites') + ligne('Valeur restante', 'valeur_residuelle', 'montant')
+      + ligne('Besoin résiduel' + iconeDelai(suppose), 'besoin_financement', 'montant') + '</tbody></table>' + explic(codes);
   }
   function infoStock() {
     const r = JEU.simulateur.releve_stock, t = E.params.stock_initial, v = lireNombre(t);
