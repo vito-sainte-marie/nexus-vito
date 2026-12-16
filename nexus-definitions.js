@@ -19,7 +19,7 @@
 //    de lecture daté (`ligneAu`), jamais une garde.
 //
 // Le module rend du texte brut : l'échappement HTML reste à l'appelant.
-// Inclure avec son estampille : <script src="nexus-definitions.js?v=..."></script>
+// Inclure avec son estampille : <script src="nexus-definitions.js?v=20261216r51"></script>
 // ============================================================
 (function (global) {
   'use strict';
