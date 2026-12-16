@@ -34,4 +34,4 @@ Les règles sont dans `NEXUS-Cockpit-v2.html` (bloc « CONVENTION DES CARTES OP�
 
 ## Répartition des urgences au bureau
 
-Largeur minimale d'une carte : **240 px**. Raison : le montant (22 px, police mono), la qualification écrite et le contexte tiennent sans coupure gênante. Les colonnes sont celles que la largeur du bloc permet (requête de conteneur) : 2 dès 560 px, 3 dès 736 px (3 × 240 + 2 × 8), 4 dès 984 px, 5 dès 1232 px, avec une répartition équilibrée selon le nombre de cartes (par exemple 5 cartes : 3 + 2 plutôt que 4 + 1, et 5 colonnes seulement si la largeur le permet).
+Largeur minimale d'une carte : **240 px**. Raison : le montant (22 px, IBM Plex Sans à chiffres tabulaires, arbitrage du gérant du 15/12/2026, commentaire 7756524410), la qualification écrite et le contexte tiennent sans coupure gênante. Les colonnes sont celles que la largeur du bloc permet (requête de conteneur) : 2 dès 560 px, 3 dès 736 px (3 × 240 + 2 × 8), 4 dès 984 px, 5 dès 1232 px, avec une répartition équilibrée selon le nombre de cartes (par exemple 5 cartes : 3 + 2 plutôt que 4 + 1, et 5 colonnes seulement si la largeur le permet).
