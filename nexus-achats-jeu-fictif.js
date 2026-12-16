@@ -1,5 +1,5 @@
 // Jeu fictif nommé JEU_FICTIF_ACHATS_V1 (PA-1 : Pilotage des achats). Toutes les valeurs sont inventées : aucune donnée de station, aucun nom d'article ou de personne réel.
-// Les valeurs affichées sont écrites ici (les calculs du simulateur sont ceux du moteur NexusAchatsMoteur, PA-2 ; ce jeu ne porte que des données de départ) ; leur cohérence arithmétique est vérifiée par test_achats_pa1_20261215.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
+// Les valeurs par référence sont écrites ici ; aucune valeur agrégée n'y figure (PA-2b) : couverture, besoin cumulé, solde, marge de la période et autonomie du stock sont calculés par le moteur NexusAchatsMoteur depuis les entrées (prix, quantités, stock, délais). Cohérence vérifiée par test_achats_pa1_20261215.js et test_achats_pa2b_20261216.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
 (function (global) {
 'use strict';
 global.JEU_FICTIF_ACHATS_V1 = {
@@ -9,6 +9,7 @@ global.JEU_FICTIF_ACHATS_V1 = {
  "delai_reel_jours": null,
  "station": "Station exemple",
  "actualisation": "2026-12-15",
+ "historique_ventes_jours": 30,
  "periodes": [
   {
    "id": "mois",
@@ -60,6 +61,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 30,
+   "prix_achat_ht": 1.5,
+   "prix_vente_ht": 3,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 45,
     "f": "estime",
@@ -111,6 +115,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 60,
+   "prix_achat_ht": 2.4,
+   "prix_vente_ht": 3.6,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 144,
     "f": "estime",
@@ -165,6 +172,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "m": "prix_achat_absent"
    },
    "stock": 24,
+   "prix_achat_ht": null,
+   "prix_vente_ht": 2.5,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": null,
     "f": "non_disponible",
@@ -215,6 +225,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "m": "prix_vente_nul"
    },
    "stock": 40,
+   "prix_achat_ht": 1.1,
+   "prix_vente_ht": 0,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 44,
     "f": "estime",
@@ -263,6 +276,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 150,
+   "prix_achat_ht": 0.8,
+   "prix_vente_ht": 1.6,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 120,
     "f": "estime",
@@ -314,6 +330,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 12,
+   "prix_achat_ht": 3.2,
+   "prix_vente_ht": 5.5,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 38.4,
     "f": "estime",
@@ -365,6 +384,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 80,
+   "prix_achat_ht": 5,
+   "prix_vente_ht": 7.5,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 400,
     "f": "estime",
@@ -416,6 +438,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 45,
+   "prix_achat_ht": 1.9,
+   "prix_vente_ht": 2.9,
+   "delai_fournisseur_jours": null,
    "valeur_stock": {
     "v": 85.5,
     "f": "estime",
@@ -467,6 +492,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 200,
+   "prix_achat_ht": 0.6,
+   "prix_vente_ht": 1.2,
+   "delai_fournisseur_jours": 30,
    "valeur_stock": {
     "v": 120,
     "f": "estime",
@@ -486,12 +514,12 @@ global.JEU_FICTIF_ACHATS_V1 = {
    "couverture": {
     "v": 125,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 30 jours"
    },
    "besoin": {
     "v": 0,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 30 jours"
    },
    "fiabilite": "estime",
    "ventes_unites": {
@@ -518,6 +546,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 18,
+   "prix_achat_ht": 4.1,
+   "prix_vente_ht": 6.9,
+   "delai_fournisseur_jours": 45,
    "valeur_stock": {
     "v": 73.8,
     "f": "estime",
@@ -537,12 +568,12 @@ global.JEU_FICTIF_ACHATS_V1 = {
    "couverture": {
     "v": 134.6,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 45 jours"
    },
    "besoin": {
     "v": 0,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 45 jours"
    },
    "fiabilite": "estime",
    "ventes_unites": {
@@ -569,6 +600,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 95,
+   "prix_achat_ht": 2.2,
+   "prix_vente_ht": 3.3,
+   "delai_fournisseur_jours": 30,
    "valeur_stock": {
     "v": 209,
     "f": "estime",
@@ -588,12 +622,12 @@ global.JEU_FICTIF_ACHATS_V1 = {
    "couverture": {
     "v": 60,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 30 jours"
    },
    "besoin": {
     "v": 105.6,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 30 jours"
    },
    "fiabilite": "estime",
    "ventes_unites": {
@@ -620,6 +654,9 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "f": "mesure"
    },
    "stock": 70,
+   "prix_achat_ht": 0.95,
+   "prix_vente_ht": 1.9,
+   "delai_fournisseur_jours": 45,
    "valeur_stock": {
     "v": 66.5,
     "f": "estime",
@@ -639,12 +676,12 @@ global.JEU_FICTIF_ACHATS_V1 = {
    "couverture": {
     "v": 190,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 45 jours"
    },
    "besoin": {
     "v": 0,
     "f": "estime",
-    "h": "délai fournisseur supposé : 30 jours"
+    "h": "délai fournisseur connu : 45 jours"
    },
    "fiabilite": "estime",
    "ventes_unites": {
@@ -654,170 +691,6 @@ global.JEU_FICTIF_ACHATS_V1 = {
    }
   }
  ],
- "agregats": {
-  "toutes": {
-   "periodes": {
-    "mois": {
-     "marge_brute": {
-      "v": 636.6,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    },
-    "30j": {
-     "marge_brute": {
-      "v": 636.6,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    },
-    "annee": {
-     "marge_brute": {
-      "v": 7002.6,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    }
-   },
-   "commun": {
-    "valeur_stock": {
-     "v": 1346.2,
-     "f": "estime",
-     "h": "stock théorique; références sans prix d'achat exclues"
-    },
-    "couverture": {
-     "v": 101.4,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    },
-    "besoin": {
-     "v": 377.6,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    }
-   }
-  },
-  "A": {
-   "periodes": {
-    "mois": {
-     "marge_brute": {
-      "v": 153,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    },
-    "30j": {
-     "marge_brute": {
-      "v": 153,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    },
-    "annee": {
-     "marge_brute": {
-      "v": 1683,
-      "f": "estime",
-      "h": "Références sans prix exploitable exclues"
-     }
-    }
-   },
-   "commun": {
-    "valeur_stock": {
-     "v": 233,
-     "f": "estime",
-     "h": "stock théorique; références sans prix d'achat exclues"
-    },
-    "couverture": {
-     "v": 97.3,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    },
-    "besoin": {
-     "v": 72,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    }
-   }
-  },
-  "B": {
-   "periodes": {
-    "mois": {
-     "marge_brute": {
-      "v": 263.5,
-      "f": "mesure"
-     }
-    },
-    "30j": {
-     "marge_brute": {
-      "v": 263.5,
-      "f": "mesure"
-     }
-    },
-    "annee": {
-     "marge_brute": {
-      "v": 2898.5,
-      "f": "mesure"
-     }
-    }
-   },
-   "commun": {
-    "valeur_stock": {
-     "v": 643.9,
-     "f": "estime",
-     "h": "stock théorique"
-    },
-    "couverture": {
-     "v": 98.4,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    },
-    "besoin": {
-     "v": 200,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    }
-   }
-  },
-  "C": {
-   "periodes": {
-    "mois": {
-     "marge_brute": {
-      "v": 220.1,
-      "f": "mesure"
-     }
-    },
-    "30j": {
-     "marge_brute": {
-      "v": 220.1,
-      "f": "mesure"
-     }
-    },
-    "annee": {
-     "marge_brute": {
-      "v": 2421.1,
-      "f": "mesure"
-     }
-    }
-   },
-   "commun": {
-    "valeur_stock": {
-     "v": 469.3,
-     "f": "estime",
-     "h": "stock théorique"
-    },
-    "couverture": {
-     "v": 109.3,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    },
-    "besoin": {
-     "v": 105.6,
-     "f": "estime",
-     "h": "délai fournisseur supposé : 30 jours"
-    }
-   }
-  }
- },
  "action": {
   "ref": "REF-07",
   "libelle": "À examiner : Référence fictive 07",
@@ -825,51 +698,10 @@ global.JEU_FICTIF_ACHATS_V1 = {
  },
  "graphique": {
   "ref": "REF-01",
-  "achat_ht": 150,
-  "echeance_jour": 30,
-  "aujourdhui_jour": 15,
-  "points": [
-   {
-    "j": 0,
-    "ca": 0,
-    "realise": true
-   },
-   {
-    "j": 5,
-    "ca": 36,
-    "realise": true
-   },
-   {
-    "j": 10,
-    "ca": 72,
-    "realise": true
-   },
-   {
-    "j": 15,
-    "ca": 114,
-    "realise": true
-   },
-   {
-    "j": 20,
-    "ca": 156,
-    "realise": false
-   },
-   {
-    "j": 25,
-    "ca": 183,
-    "realise": false
-   },
-   {
-    "j": 30,
-    "ca": 210,
-    "realise": false
-   }
-  ],
-  "point_couverture": {
-   "j": 19,
-   "ca": 150,
-   "texte": "Couverture commerciale atteinte vers le 19e jour"
-  }
+  "note": "Entrées seulement : la courbe, le point de couverture et l'échéance sont calculés par le moteur (serieCouverture).",
+  "jours_ecoules": 15,
+  "ventes_observees": 35,
+  "stock_initial": 0
  },
  "simulateur": {
   "origine": {

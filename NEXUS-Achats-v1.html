@@ -217,7 +217,7 @@
 <script src="nexus-mesure.js?v=20260904-0104"></script>
 <script src="nexus-campagne-stock.js?v=20261114-1900"></script>
 <script src="nexus-campagne-bilan.js?v=20261115-1400"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa2"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa2b"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -292,7 +292,29 @@ function peutVoirAchats(employee) {
   const info = (cle, lib) => '<button type="button" class="ach-info" data-definition="' + cle + '" aria-disabled="true" disabled aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
   const moinsFiable = (liste) => liste.indexOf('non_disponible') >= 0 ? 'non_disponible' : (liste.indexOf('estime') >= 0 ? 'estime' : 'mesure');
 
-  function agregat() { return JEU.agregats[E.categorie]; }
+  /* Agrégats de la vue d'ensemble (PA-2b) : le jeu ne porte que des entrées par référence ; couverture, besoin cumulé, marge de la période et valeur du stock sont rendus par UN appel au moteur (agregerCommandes), hypothèses comprises. Ici, seulement la mise en forme { v, f, h, m } attendue par les cartes. */
+  const versCarte = (r, h) => ({ v: r.valeur === undefined ? null : r.valeur, f: r.fiabilite, h: h === undefined ? (r.hypotheses || []).join(' ; ') : h, m: r.motif || null });
+  function agregat() {
+    const M = MOT(), R = JEU.references.filter((x) => E.categorie === 'toutes' || x.categorie === E.categorie);
+    const dp = M.delaisPerimetre(R.map((x) => x.delai_fournisseur_jours));
+    const ag = M.agregerCommandes(R.map((x) => ({
+      id: x.id,
+      achat_ht: x.commande ? x.commande.achat_ht : null,
+      ca_attribuable_ht: x.commande ? { valeur: x.commande.ca_ht, fiabilite: x.couverture.f } : null,
+      stock: x.stock === null || x.stock === undefined ? null : { valeur: x.stock, fiabilite: x.valeur_stock ? x.valeur_stock.f : 'estime', hypotheses: ['stock théorique'] },
+      pa_ht: x.prix_achat_ht, pv_ht: x.prix_vente_ht,
+      quantite_vendue: x.ventes_unites[E.periode], ventes_fenetre: x.ventes_unites['30j'],
+    })));
+    return {
+      delai: dp,
+      periodes: { [E.periode]: { marge_brute: versCarte(ag.marge_brute) } },
+      commun: {
+        valeur_stock: versCarte(ag.valeur_stock),
+        couverture: Object.assign(versCarte(ag.couverture_globale, dp.libelle), { couvert: ag.couverture_globale.achat_couvert_par_les_ventes }),
+        besoin: versCarte(ag.besoin_cumule, dp.libelle),
+      },
+    };
+  }
   function zoneContexte() {
     const ag = agregat(), f = moinsFiable([ag.periodes[E.periode].marge_brute.f, ag.commun.valeur_stock.f, ag.commun.couverture.f, ag.commun.besoin.f]);
     const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.libelle) + '</option>').join('');
@@ -314,8 +336,8 @@ function peutVoirAchats(employee) {
     return '<section class="ach-zone" aria-label="Indicateurs"><h2>Quatre indicateurs, quatre dimensions</h2><div class="ach-kpis">'
       + carteKpi('Rentabilité', 'Marge brute HT de la période', 'marge_brute', marqueCount(montant(p.marge_brute), 'marge_brute'), p.marge_brute, esc(phrase(p.marge_brute.h || 'Marge réalisée, base HT.')))
       + carteKpi('Immobilisation', 'Valeur du stock HT, au prix d\'achat', 'valeur_stock', marqueCount(montant(ag.commun.valeur_stock), 'valeur_stock'), ag.commun.valeur_stock, esc(phrase(ag.commun.valeur_stock.h)))
-      + carteKpi('Financement', 'Couverture des achats par les ventes HT', 'taux_couverture', pctC(ag.commun.couverture.v, 'couverture'), Object.assign({}, ag.commun.couverture, { f: etatDelai(ag.commun.couverture.f) }), 'Couverture commerciale (ventes HT), pas la trésorerie de la station. Hypothèse : ' + esc(ag.commun.couverture.h) + '.' + iconeDelai())
-      + carteKpi('Financement', 'Besoin de financement commercial estimé', 'besoin_financement', marqueCount(montant(ag.commun.besoin), 'besoin'), Object.assign({}, ag.commun.besoin, { f: etatDelai(ag.commun.besoin.f) }), 'Reste à couvrir à l\'échéance, base HT. Hypothèse : ' + esc(ag.commun.besoin.h) + '.' + iconeDelai())
+      + carteKpi('Financement', 'Couverture des achats par les ventes HT', 'taux_couverture', pctC(ag.commun.couverture.v, 'couverture'), Object.assign({}, ag.commun.couverture, { f: etatDelai(ag.commun.couverture.f) }), 'Couverture commerciale (ventes HT), pas la trésorerie de la station. Hypothèse : ' + esc(ag.commun.couverture.h) + '.' + iconeDelai(ag.delai.suppose))
+      + carteKpi('Financement', MOT().LIBELLES_AGREGATS.besoin_cumule, 'besoin_financement', marqueCount(montant(ag.commun.besoin), 'besoin'), Object.assign({}, ag.commun.besoin, { f: etatDelai(ag.commun.besoin.f) }), esc(MOT().VOCABULAIRE.definitions.besoin_cumule.definition) + ' Base HT. Hypothèse : ' + esc(ag.commun.besoin.h) + '.' + iconeDelai(ag.delai.suppose))
       + '</div></section>';
   }
   function zoneAction() {
@@ -326,7 +348,7 @@ function peutVoirAchats(employee) {
   /* ---------- Graphique de couverture : un seul axe vertical, en euros HT ---------- */
   function graphique(g, o) {
     const W = o.W || 640, H = o.H || 280, L = 56, R = 16, T = 18, B = 34, jmax = o.echeance;
-    const maxV = Math.max(g.achat_ht, ...g.points.map((p) => p.ca)), ymax = Math.max(50, Math.ceil(maxV / 50) * 50);
+    const pts = g.realise.concat(g.projection).filter((p) => p.ca !== null), maxV = Math.max(g.achat_ht, ...pts.map((p) => p.ca)), ymax = Math.max(50, Math.ceil(maxV / 50) * 50);
     const X = (j) => L + (W - L - R) * j / jmax, Y = (v) => T + (H - T - B) * (1 - v / ymax);
     const eur = (v) => nb(v, 0) + NB + '€';
     let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="gt gd"><title id="gt">' + esc(o.titre) + '</title><desc id="gd">' + esc(o.resume) + '</desc>';
@@ -334,10 +356,10 @@ function peutVoirAchats(employee) {
     for (let j = 0; j <= jmax; j += 5) s += '<text class="ach-g-axe" x="' + X(j).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle">J' + j + '</text>';
     s += '<line class="ach-g-achat" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g.achat_ht).toFixed(1) + '" y2="' + Y(g.achat_ht).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(g.achat_ht) - 6).toFixed(1) + '">Achat HT : ' + nb(g.achat_ht, 2) + NB + '€</text>';
     s += '<line class="ach-g-echeance" x1="' + X(jmax).toFixed(1) + '" x2="' + X(jmax).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="ach-g-lib" x="' + (X(jmax) - 6).toFixed(1) + '" y="' + (T + 10) + '" text-anchor="end">Échéance</text>';
-    const pts = g.points, reel = pts.filter((p) => p.realise), proj = pts.filter((p) => !p.realise);
+    const reel = g.realise.filter((p) => p.ca !== null), proj = g.projection.filter((p) => p.ca !== null);
     const chemin = (L2) => L2.map((p, i) => (i ? 'L' : 'M') + X(p.j).toFixed(1) + ' ' + Y(p.ca).toFixed(1)).join(' ');
     if (reel.length > 1) s += '<path class="ach-g-ca" d="' + chemin(reel) + '"/>';
-    if (proj.length) s += '<path class="ach-g-proj" d="' + chemin(reel.length ? [reel[reel.length - 1]].concat(proj) : proj) + '"/>';
+    if (proj.length) s += '<path class="ach-g-proj" d="' + chemin(proj) + '"/>';
     if (g.point_couverture) s += '<circle class="ach-g-pt" cx="' + X(g.point_couverture.j).toFixed(1) + '" cy="' + Y(g.point_couverture.ca).toFixed(1) + '" r="5"/><text class="ach-g-lib" x="' + X(g.point_couverture.j).toFixed(1) + '" y="' + (Y(g.point_couverture.ca) + 20).toFixed(1) + '" text-anchor="middle">J' + g.point_couverture.j + '</text>';
     return s + '</svg>';
   }
@@ -350,9 +372,15 @@ function peutVoirAchats(employee) {
   /* Graphique de la vue d'ensemble : au bureau, hauteur fixe de 240 px (le tableau reste sous la ligne de flottaison) et largeur mesurée ; au téléphone, 640 x 280. La hauteur est réservée par le cadre : aucun saut. */
   const bureauGraphique = () => window.matchMedia && window.matchMedia('(min-width:900px)').matches;
   function dimsGraphique() { if (!bureauGraphique()) return { W: 640, H: 280, bureau: false }; const c = $('achCorps'), w = c && c.clientWidth ? c.clientWidth - 28 : 1000; return { W: Math.max(600, Math.round(w)), H: 240, bureau: true }; }
+  /* Courbe de couverture : le jeu ne porte que les ventes d'entrée ; réalisé, projection, point de couverture et échéance viennent du moteur (serieCouverture). */
+  function serieVue() {
+    const e = JEU.graphique, ref = JEU.references.find((r) => r.id === e.ref);
+    const g = MOT().serieCouverture({ quantite: ref.commande.quantite, pa_ht: ref.prix_achat_ht, pv_ht: ref.prix_vente_ht, stock_initial: e.stock_initial, ventes_observees: e.ventes_observees, jours_periode: e.jours_ecoules, delai_fournisseur_jours: ref.delai_fournisseur_jours }, { jours_ecoules: e.jours_ecoules });
+    const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(g.couverture_a_echeance.valeur) + ' de l\'achat.' + (g.point_couverture ? ' ' + g.point_couverture.texte + '.' : '');
+    return { g, ref, resume };
+  }
   function zoneGraphique() {
-    const g = JEU.graphique, ref = JEU.references.find((r) => r.id === g.ref);
-    const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.';
+    const { g, ref, resume } = serieVue();
     return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat : ' + esc(ref.libelle) + '</h2><div class="ach-graphique carte-op"><div class="ach-svg-cadre" id="achGrapheVue" data-hauteur="' + dimsGraphique().H + '" style="' + (dimsGraphique().bureau ? 'height:240px; aspect-ratio:auto;' : '') + '">'
       + graphique(g, Object.assign(dimsGraphique(), { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })) + '</div>' + legende(true)
       + '<p class="ach-resume">' + esc(resume) + '</p><p class="ach-mention">Couverture commerciale (ventes HT), pas la trésorerie de la station. Échéance au ' + g.echeance_jour + 'e jour : délai fournisseur supposé, c\'est une hypothèse.' + iconeDelai() + ' ' + fiab('estime') + ' ' + esc(textFifo()) + '</p></div></section>';
@@ -515,7 +543,7 @@ function peutVoirAchats(employee) {
   function majCatTexte() { const c = JEU.categories.find((x) => x.id === E.categorie), t = $('achCatTexte'); if (t) t.textContent = c ? c.libelle : ''; }
   function rendreTableaux() { document.querySelectorAll('[data-zone-tableau]').forEach((z) => { z.innerHTML = tableau(Number(z.getAttribute('data-zone-tableau'))); }); }
   function rendreKpisEtTableaux() { $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneAction() + zoneGraphique() + zoneTableau(1); $('pan-assortiment').querySelector('[data-zone-tableau]').innerHTML = tableau(0); majCatTexte(); }
-  function majGraphe() { const c = $('achGrapheVue'); if (!c) return; const g = JEU.graphique, ref = JEU.references.find((r) => r.id === g.ref), d = dimsGraphique(); const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.'; c.style.cssText = d.bureau ? 'height:240px; aspect-ratio:auto;' : ''; c.innerHTML = graphique(g, Object.assign(d, { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })); }
+  function majGraphe() { const c = $('achGrapheVue'); if (!c) return; const { g, resume } = serieVue(), d = dimsGraphique(); c.style.cssText = d.bureau ? 'height:240px; aspect-ratio:auto;' : ''; c.innerHTML = graphique(g, Object.assign(d, { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })); }
   function aller(onglet, sansHash) {
     E.onglet = onglet;
     document.querySelectorAll('.ach-onglet').forEach((b) => { const a = b.getAttribute('data-onglet') === onglet; b.setAttribute('aria-selected', a); b.tabIndex = a ? 0 : -1; });
