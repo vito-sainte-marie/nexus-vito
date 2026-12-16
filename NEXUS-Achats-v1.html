@@ -274,6 +274,8 @@ function peutVoirAchats(employee) {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nb = (v, d) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d === undefined ? 1 : d });
+  /* Forme des textes de carte : majuscule initiale, phrases terminées par un point, jamais de point-virgule collé. */
+  const phrase = (t) => { let x = String(t).trim().replace(/\s*;\s*/g, '. ').replace(/\.?$/, '.'); x = x.charAt(0).toUpperCase() + x.slice(1); return x.replace(/\. ([a-zà-ÿ])/g, (m, c) => '. ' + c.toUpperCase()); };
   const pct = (v) => nb(v, 1) + NB + '%';
   /* NEXUS Reveal. Count : le chiffre officiel est écrit dès le premier rendu (texte déjà formaté) ET porté par data-count ; le composant montantHtml reste seul à écrire le montant, seule sa partie entière (.mnt-ent) devient compteur, les centimes restent ceux du composant. Valeur négative ou absente : pas de compteur. Les valeurs d'animation ne sont jamais lues par la page (seul data-count l'est). */
   const marqueCount = (html, ck) => { const m = /<span class="mnt-ent">([^<]*)(?:<wbr>[^<]*)*<\/span>/.exec(html); if (!m || /^[−-]/.test(m[1])) return html; const ent = m[0].replace(/<[^>]*>/g, '').replace(/\D/g, ''); return ent === '' ? html : html.replace('<span class="mnt-ent">', '<span class="mnt-ent" data-count="' + ent + '" data-dec="0" data-ck="' + ck + '">'); };
@@ -306,8 +308,8 @@ function peutVoirAchats(employee) {
   function zoneKpis() {
     const ag = agregat(), p = ag.periodes[E.periode];
     return '<section class="ach-zone" aria-label="Indicateurs"><h2>Quatre indicateurs, quatre dimensions</h2><div class="ach-kpis">'
-      + carteKpi('Rentabilité', 'Marge brute HT de la période', 'marge_brute', marqueCount(montant(p.marge_brute), 'marge_brute'), p.marge_brute, esc(p.marge_brute.h || 'Marge réalisée, base HT.'))
-      + carteKpi('Immobilisation', 'Valeur du stock HT, au prix d\'achat', 'valeur_stock', marqueCount(montant(ag.commun.valeur_stock), 'valeur_stock'), ag.commun.valeur_stock, esc(ag.commun.valeur_stock.h))
+      + carteKpi('Rentabilité', 'Marge brute HT de la période', 'marge_brute', marqueCount(montant(p.marge_brute), 'marge_brute'), p.marge_brute, esc(phrase(p.marge_brute.h || 'Marge réalisée, base HT.')))
+      + carteKpi('Immobilisation', 'Valeur du stock HT, au prix d\'achat', 'valeur_stock', marqueCount(montant(ag.commun.valeur_stock), 'valeur_stock'), ag.commun.valeur_stock, esc(phrase(ag.commun.valeur_stock.h)))
       + carteKpi('Financement', 'Couverture des achats par les ventes HT', 'taux_couverture', pctC(ag.commun.couverture.v, 'couverture'), Object.assign({}, ag.commun.couverture, { f: etatDelai(ag.commun.couverture.f) }), 'Couverture commerciale (ventes HT), pas la trésorerie de la station. Hypothèse : ' + esc(ag.commun.couverture.h) + '.' + iconeDelai())
       + carteKpi('Financement', 'Besoin de financement commercial estimé', 'besoin_financement', marqueCount(montant(ag.commun.besoin), 'besoin'), Object.assign({}, ag.commun.besoin, { f: etatDelai(ag.commun.besoin.f) }), 'Reste à couvrir à l\'échéance, base HT. Hypothèse : ' + esc(ag.commun.besoin.h) + '.' + iconeDelai())
       + '</div></section>';
@@ -377,10 +379,10 @@ function peutVoirAchats(employee) {
     if (c.k === 'fiabilite') return fiab(r.fiabilite, r.motif);
     const o = r[c.k];
     if (o.v === null) return nd(o.m);
-    const diff = o.h && o.h !== HYP[c.k] ? '<div class="ach-kpi-note">' + esc(o.h) + '</div>' : '';
-    if (c.k === 'marge_unitaire' || c.k === 'valeur_stock') return montant(o) + (c.k === 'valeur_stock' && o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '');
-    if (c.k === 'autonomie_j') return nb(o.v, 1) + NB + 'jours' + (o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
-    return pct(o.v) + (o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
+    const diff = o.h && o.h !== HYP[c.k] ? '<div class="ach-kpi-note">' + esc(phrase(o.h)) + '</div>' : '';
+    if (c.k === 'marge_unitaire' || c.k === 'valeur_stock') return montant(o) + (c.k === 'valeur_stock' && o.f !== r.fiabilite ? '<div>' + fiab(o.f) + '</div>' : '');
+    if (c.k === 'autonomie_j') return nb(o.v, 1) + NB + 'jours' + (o.f !== r.fiabilite ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
+    return pct(o.v) + (o.f !== r.fiabilite ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
   }
   function valeurTri(c, r) { if (c.k === 'libelle' || c.k === 'categorie') return r[c.k]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, simule: 2, non_disponible: 3 }[r.fiabilite]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, non_disponible: 2 }[r.fiabilite]; return r[c.k].v; }
   function lignesFiltrees() {
@@ -435,7 +437,7 @@ function peutVoirAchats(employee) {
       stock_initial: si === null ? null : (si === r.quantite ? { valeur: si, fiabilite: 'estime', hypotheses: ['dernier relevé du ' + dateFr(r.date)] } : sim(si, 'stock initial saisi dans le simulateur')),
       delai_fournisseur_jours: (d === null || d === delaiDefaut()) ? undefined : sim(d, 'délai saisi dans le simulateur') };
   }
-  const resItem = (lib, cle, val, etat, delai) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + (delai ? iconeDelai(delai.suppose) : '') + '</span><span class="ach-res-val">' + val + '</span></div>';
+  const resItem = (lib, cle, val, etat, delai) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + ((delai ? iconeDelai(delai.suppose) : '') || info(cle, lib)) + '</span><span class="ach-res-val">' + val + '</span></div>';
   /* Un résultat du moteur devient une valeur affichée : « Non disponible » (motif du moteur) ou le nombre, sans aucun calcul ici. Dans le simulateur, tout résultat est « Simulé » (le moteur l'indique par simulation: true). */
   const etatRes = (o, r) => r.fiabilite === 'non_disponible' ? 'non_disponible' : (o.simulation ? 'simule' : r.fiabilite);
   const SIMPLES = [['marge_unitaire', 'Marge unitaire HT', 'marge_unitaire', 'montant'], ['taux_marge_unitaire', 'Taux de marge', 'taux_de_marge', 'pct'], ['taux_marque_unitaire', 'Taux de marque', 'taux_de_marque', 'pct'], ['ventes_journalieres', 'Ventes par jour', 'ventes_par_jour', 'jour'], ['montant_commande', 'Montant de la commande HT', 'montant_commande', 'montant'], ['seuil_autofinancement', 'Seuil d\'autofinancement en unités', 'seuil_autofinancement', 'unites'], ['plafond_financable', 'Plafond simple en unités', 'plafond_simple', 'unites']];
@@ -452,11 +454,19 @@ function peutVoirAchats(employee) {
     const h = '<h3 class="ach-sous-titre">Avec stock initial</h3><div class="ach-res-grille" data-bloc="avec-stock">' + AV.map(([k, lib, cle, t, d]) => resItem(lib, cle, val(o[k], t, 'sim_' + k), etatRes(o, o[k]), d ? { suppose } : null)).join('') + '</div>';
     return h + '<p class="ach-mention">' + esc(textFifo()) + '</p>';
   }
+  /* Phrases du cahier, section 9.6 : le statut et le nombre de jours viennent du moteur (avance_retard), la page ne calcule pas le sens. */
+  function phraseEcheance(a) {
+    const n = Number.isFinite(a.jours) ? nb(Math.abs(a.jours), 0) + NB + (Math.abs(a.jours) > 1 ? 'jours' : 'jour') : '';
+    if (a.statut === 'couvert_avant_echeance') return 'Achat couvert ' + n + ' avant l\'échéance (projection).';
+    if (a.statut === 'couvert_le_jour_de_l_echeance') return 'Achat couvert le jour de l\'échéance.';
+    if (a.statut === 'couverture_apres_echeance') return 'Couverture prévue ' + n + ' après l\'échéance.';
+    return 'Couverture impossible à déterminer.';
+  }
   function resultatsSimulateur() {
     const o = MOT().analyserCommande(entreeMoteur());
     const ech = o.echeance_fournisseur || {};
     let h = '<p class="ach-sim-etiq" data-echeance-etat="' + esc(ech.fiabilite || 'absent') + '" data-delai-suppose="' + (ech.delai_suppose === false ? 'non' : 'oui') + '"><span class="ach-fiab" data-simulation="true" data-niveau="simule">Simulation</span> Tous les résultats ci-dessous sont simulés (état « Simulé ») : des hypothèses saisies, pas une mesure. Un résultat qui manque est écrit « Non disponible ».</p>' + blocSansStock(o) + blocAvecStock(o) + explic(motifs(o, Object.keys(o).filter((k) => o[k] && typeof o[k] === 'object')));
-    if (o.avance_retard && o.avance_retard.fiabilite !== 'non_disponible') h += '<p class="ach-resume">' + esc(o.avance_retard.libelle) + ' : ' + nb(o.avance_retard.jours, 0) + NB + (o.avance_retard.jours > 1 ? 'jours' : 'jour') + '.</p>';
+    if (o.avance_retard) h += '<p class="ach-resume" data-statut="' + esc(o.avance_retard.statut || 'impossible_a_determiner') + '">' + esc(phraseEcheance(o.avance_retard)) + '</p>';
     return h;
   }
   function comparaison() {
@@ -484,7 +494,7 @@ function peutVoirAchats(employee) {
   }
   function zoneSimulateur() {
     if (!E.params) E.params = paramsOrigine();
-    const champs = PARAMS.map(([k, lib, u]) => '<div class="ach-param"><label for="achP-' + k + '"><span>' + lib + (k === 'delai_jours' ? ' <span class="ach-hyp">Hypothèse</span>' + iconeDelai() : '') + ' <span class="ach-kpi-note">(' + u + ')</span></span>' + info(k, lib) + '</label>'
+    const champs = PARAMS.map(([k, lib, u]) => '<div class="ach-param"><label for="achP-' + k + '"><span>' + lib + (k === 'delai_jours' ? ' <span class="ach-hyp">Hypothèse</span>' : '') + ' <span class="ach-kpi-note">(' + u + ')</span></span>' + ((k === 'delai_jours' ? iconeDelai() : '') || info(k, lib)) + '</label>'
       + '<input class="ach-champ" id="achP-' + k + '" data-param="' + k + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(E.params[k]) + '">' + (k === 'stock_initial' ? '<p class="ach-mention" id="achStockInfo" data-stock-info="1">' + infoStock() + '</p>' : '') + (k === 'delai_jours' ? '<p class="ach-mention" id="achDelaiInfo" data-delai-etat="1">' + infoDelai() + '</p>' : '') + '</div>').join('');
     return '<div class="ach-sim"><section class="ach-zone" aria-label="Paramètres" style="margin-top:0"><h2>Paramètres</h2><div class="ach-params carte-op">' + champs
       + '<div class="ach-sim-actions"><button type="button" class="ach-btn" data-reset="1">Réinitialiser</button><button type="button" class="ach-btn" data-neutre data-effacer-sim="1">Effacer les champs</button></div>'
