@@ -1,0 +1,856 @@
+/* nexus-achats-moteur.js : PA-2 « Pilotage des achats », moteur de calcul pur.
+ *
+ * Aucun DOM, aucun réseau, aucune base. Le module se charge sous Node (require) et comme script de page
+ * (window.NexusAchatsMoteur), après nexus-mesure.js, nexus-campagne-stock.js et nexus-campagne-bilan.js.
+ *
+ * Doctrine :
+ *  - tout est HORS TAXES ; le moteur ne lit que des champs *_ht et n'intègre jamais la TVA ;
+ *  - une donnée absente n'est jamais 0 : le résultat est alors « non_disponible » ;
+ *  - chaque résultat porte { valeur, fiabilite, hypotheses[] }, avec quatre états : 'mesure', 'estime',
+ *    'simule', 'non_disponible' (libellés dans LIBELLES_ETATS) ;
+ *  - toute valeur qui dépend d'une saisie du simulateur ou d'une quantité de scénario est 'simule',
+ *    et l'analyse porte alors simulation: true ;
+ *  - chaque non_disponible porte un motif et une explication lisible (LIBELLES_MOTIFS) : ce qui manque
+ *    et comment l'obtenir ;
+ *  - attribution des ventes : attribution économique FIFO (stock antérieur d'abord, puis livraisons dans
+ *    l'ordre chronologique), par NexusCampagneBilan.imputerFifo ; c'est une convention de calcul ;
+ *  - aucun seuil d'orientation, aucun score, aucune recommandation de retrait ;
+ *  - les entrées ne sont jamais modifiées (copie profonde à l'entrée de chaque fonction publique).
+ *
+ * Arrondis :
+ *  - montants : calcul en pleine précision, arrondi au centime une seule fois, à la fin (demi-centime
+ *    arrondi en s'éloignant de zéro, après nettoyage du bruit flottant à 12 chiffres significatifs) ;
+ *    chaque montant porte aussi `centimes` (entier) ;
+ *  - prix unitaires jamais arrondis ;
+ *  - seuil d'autofinancement et volume à marge égale : arrondi à l'unité SUPÉRIEURE ;
+ *  - plafond théorique finançable : arrondi à l'unité INFÉRIEURE ;
+ *  - articles fractionnables (fractionnable: true) : pas de 0,001 au lieu de l'unité ;
+ *  - pourcentages et jours : 2 décimales ;
+ *  - tolérance de comparaison des quantités : 1e-9.
+ */
+(function (global) {
+  'use strict';
+
+  const NODE = typeof require === 'function' && typeof module !== 'undefined';
+  const M = NODE ? require('./nexus-mesure.js') : global.NexusMesure;
+  const STOCK = NODE ? require('./nexus-campagne-stock.js') : global.NexusCampagneStock;
+  const BILAN = NODE ? require('./nexus-campagne-bilan.js') : global.NexusCampagneBilan;
+
+  const MESURE = 'mesure', ESTIME = 'estime', SIMULE = 'simule', ND = 'non_disponible';
+  const RANG = { mesure: 0, estime: 1, simule: 2, non_disponible: 3 };
+  const ETATS = [MESURE, ESTIME, SIMULE, ND];
+  const LIBELLES_ETATS = { mesure: 'Mesuré', estime: 'Estimé', simule: 'Simulé', non_disponible: 'Non disponible' };
+  const EPS = 1e-9;
+  const JOUR_MS = 86400000;
+  const DELAI_FOURNISSEUR_SUPPOSE = 30;
+  const FENETRE_COURTE = 30, FENETRE_TENDANCE = 120;
+
+  const LIBELLES_SITUATION = {
+    aucune_vente_observee: 'Aucune vente observée',
+    disponibilite_a_verifier: 'Disponibilité à vérifier',
+    rotation_non_mesurable: 'Rotation non mesurable',
+    historique_insuffisant: 'Historique insuffisant',
+  };
+  const LIBELLES_STATUT = {
+    couvert_avant_echeance: 'Échéance fournisseur couverte en projection',
+    couvert_le_jour_de_l_echeance: 'Couvert le jour de l\'échéance',
+    couverture_apres_echeance: 'Couverture prévue après l\'échéance',
+    impossible_a_determiner: 'Impossible à déterminer',
+  };
+  const VOCABULAIRE = {
+    couverture: 'couverture commerciale',
+    besoin: 'besoin de financement commercial estimé',
+    achat_couvert: 'achat couvert par les ventes',
+    echeance_couverte: 'échéance fournisseur couverte en projection',
+  };
+  const LIBELLE_METHODE_FIFO = 'attribution économique FIFO';
+  const METHODE_FIFO = LIBELLE_METHODE_FIFO + " : les ventes sont attribuées d'abord au stock antérieur, puis aux "
+    + "livraisons successives dans l'ordre chronologique ; c'est une convention de calcul, elle ne décrit pas "
+    + "quel produit a quitté le rayon";
+
+  // Motifs de « non disponible » : ce qui manque, et comment l'obtenir. Chaque motif émis doit figurer ici.
+  const LIBELLES_MOTIFS = {
+    prix_achat_absent: "Le prix d'achat hors taxes manque. Saisissez-le depuis la facture ou le tarif du fournisseur.",
+    prix_vente_absent: "Le prix de vente hors taxes manque. Saisissez le prix de vente en rayon, hors taxes.",
+    prix_achat_negatif: "Le prix d'achat est négatif. Corrigez la saisie d'après la facture.",
+    prix_vente_nul: "Le prix de vente est à zéro : aucune marge ni aucun délai ne peut se calculer. Saisissez le prix de vente réel.",
+    prix_vente_negatif: "Le prix de vente est négatif. Corrigez la saisie.",
+    remise_achat_incoherente: "La remise d'achat n'a ni taux ni montant, ou dépasse le prix d'achat. Vérifiez-la sur la facture.",
+    remise_vente_incoherente: "La remise de vente n'a ni taux ni montant, ou dépasse le prix de vente. Vérifiez la remise saisie.",
+    ca_absent: "Le chiffre d'affaires hors taxes manque. Il se lit dans les ventes de caisse de la période.",
+    cout_ventes_absent: "Le coût d'achat des produits vendus manque. Il faut le prix d'achat et les quantités vendues.",
+    cout_achat_non_positif: "Le coût d'achat des ventes est nul ou négatif, le taux de marge ne peut pas se calculer. Vérifiez le prix d'achat et les quantités.",
+    ca_non_positif: "Le chiffre d'affaires est nul ou négatif, le taux de marque ne peut pas se calculer. Vérifiez les ventes de la période.",
+    ventes_absentes: "Les ventes de la période manquent. Importez les ventes de caisse de cet article.",
+    historique_insuffisant: "Il n'y a pas assez de jours de ventes connus pour calculer une moyenne. Importez les ventes de caisse de la période et indiquez son nombre de jours.",
+    disponibilite_inconnue: "On ne sait pas quels jours l'article était en rayon. Indiquez les jours de rupture, ou lisez la moyenne calendaire.",
+    aucun_jour_disponible: "L'article n'a été en rayon aucun jour de la période : la moyenne sur les jours de présence ne peut pas se calculer.",
+    date_reference_absente: "La date de référence du calcul manque : le jour jusqu'auquel lire les ventes, ou le jour de la livraison. Indiquez-la.",
+    stock_absent: "Le stock manque. Faites un relevé de stock de l'article.",
+    stock_negatif: "Le stock est négatif, ce qui signale une erreur de saisie ou de relevé. Refaites un relevé.",
+    ventes_negatives: "Les ventes de la période sont négatives, souvent parce que les retours clients dépassent les ventes. Vérifiez les ventes de caisse.",
+    rotation_non_mesurable: "Le stock et les ventes sont à zéro : la rotation ne peut pas se mesurer. Elle le sera après une livraison et les premières ventes.",
+    aucune_vente_observee: "Aucune vente n'a été observée alors que l'article était en rayon : la couverture et le délai ne peuvent pas se calculer.",
+    disponibilite_a_verifier: "Aucune vente n'a été observée, et on ne sait pas si l'article était en rayon. Vérifiez sa présence en rayon sur la période.",
+    quantite_absente: "La quantité commandée manque. Saisissez-la depuis le bon de commande.",
+    quantite_negative: "La quantité commandée est négative. Saisissez un retour dans le champ prévu, pas comme une commande négative.",
+    quantite_fractionnee_non_autorisee: "La quantité comporte des décimales alors que l'article se compte à l'unité. Corrigez la quantité, ou déclarez l'article comme fractionnable.",
+    montant_absent: "Le montant de la commande manque. Il faut la quantité et le prix d'achat.",
+    montant_non_positif: "Le montant de la commande est nul ou négatif. Vérifiez la quantité, le prix d'achat et les avoirs.",
+    ca_attribuable_absent: "Le chiffre d'affaires attribuable à la commande manque. Il faut les ventes, le prix de vente et le stock présent avant la livraison.",
+    date_depart_absente: "La date de la commande ou de la facture manque. Saisissez-la pour calculer l'échéance fournisseur.",
+    delai_incoherent: "Le délai de paiement fournisseur n'est pas un nombre entier de jours positif. Corrigez-le d'après les conditions du fournisseur.",
+    seuil_absent: "Le seuil d'autofinancement manque. Il faut le montant de la commande et le prix de vente.",
+    stock_initial_absent: "Le stock présent avant la livraison n'est pas connu. Sans lui, NEXUS ne peut pas dire quelles ventes reviennent à cette livraison. Faites un relevé de stock le jour de la livraison, ou partez du dernier relevé dans le simulateur.",
+    stock_initial_negatif: "Le stock présent avant la livraison est négatif. Refaites un relevé, ou corrigez la valeur dans le simulateur.",
+    date_origine_absente: "La date de livraison manque. Saisissez-la pour compter les jours de ventes à partir d'elle.",
+    seuil_non_atteint: "Les ventes connues ne couvrent pas encore le montant de la commande. Le résultat apparaîtra quand le seuil sera atteint.",
+    historique_incomplet: "Un jour de ventes manque après la livraison, le cumul s'arrête là. Importez les ventes de ce jour.",
+    impossible_a_determiner: "La date de couverture ou l'échéance fournisseur manque, l'écart ne peut pas se calculer. Complétez d'abord l'indicateur qui manque.",
+    quantite_recue_absente: "La quantité reçue manque. Saisissez-la depuis le bon de livraison.",
+    ventes_attribuables_absentes: "Les ventes attribuables à la livraison manquent. Il faut les ventes de la période et le stock présent avant la livraison.",
+    stock_residuel_negatif: "Le calcul donne un stock restant négatif : les ventes et les sorties dépassent la quantité reçue. Vérifiez les sorties et refaites un relevé.",
+    ventes_previsionnelles_absentes: "Les ventes prévues manquent. Saisissez une hypothèse de ventes dans le simulateur.",
+    prix_achat_non_positif: "Le prix d'achat est nul ou négatif, le plafond ne peut pas se calculer. Saisissez le prix d'achat réel.",
+    marge_reference_absente: "La marge de référence manque. Saisissez le volume vendu et les prix actuels, ou la marge totale de la période.",
+    nouveau_prix_vente_absent: "Le nouveau prix de vente manque. Saisissez le prix envisagé, hors taxes.",
+    nouvelle_marge_unitaire_non_positive: "Au nouveau prix, chaque vente ne rapporte rien ou fait perdre de l'argent : aucun volume ne retrouve la marge actuelle. Choisissez un prix supérieur au prix d'achat.",
+    marge_reference_non_positive: "La marge de référence est nulle ou négative, il n'y a rien à retrouver. Vérifiez les prix et le volume de référence.",
+    ecart_non_calculable: "L'écart avec le scénario précédent ne peut pas se calculer, car l'un des deux montants manque.",
+    livraison_negative: "Une autre livraison a une quantité négative. Saisissez les retours dans le champ prévu, pas en quantité négative.",
+    quantite_livraison_absente: "La quantité d'une autre livraison manque. Saisissez-la depuis son bon de livraison.",
+    retour_superieur_a_la_livraison: "Le retour au fournisseur dépasse la quantité livrée. Vérifiez le bon de retour.",
+    retour_incoherent: "Le retour au fournisseur est négatif ou illisible. Corrigez-le d'après le bon de retour.",
+    avoir_superieur_a_la_livraison: "L'avoir dépasse le montant de la livraison. Vérifiez l'avoir du fournisseur.",
+    avoir_incoherent: "L'avoir est négatif ou illisible. Corrigez-le d'après le document du fournisseur.",
+    date_livraison_absente: "Une date de livraison manque alors que plusieurs livraisons se suivent : l'ordre d'attribution des ventes ne peut pas être établi. Saisissez la date de chaque livraison.",
+    releve_absent: "Aucun relevé de stock n'existe pour cet article. Faites un relevé, ou saisissez vous-même le stock initial dans le simulateur.",
+    date_releve_absente: "Le dernier relevé de stock n'a pas de date, son ancienneté est donc inconnue. Refaites un relevé daté, ou saisissez le stock initial vous-même.",
+    releve_posterieur_a_la_reference: "Le dernier relevé est postérieur à la livraison, il ne dit rien du stock présent avant elle. Saisissez vous-même le stock initial dans le simulateur.",
+  };
+
+  // ---------- outils ----------
+  function copier(x) {
+    if (Array.isArray(x)) return x.map(copier);
+    if (x && typeof x === 'object') {
+      const o = {};
+      Object.keys(x).forEach(k => { o[k] = copier(x[k]); });
+      return o;
+    }
+    return x;
+  }
+  function propre(x) { return Number(Number(x).toPrecision(12)); }
+  function versCentimes(euros) {
+    const s = euros < 0 ? -1 : 1;
+    const c = s * Math.round(propre(Math.abs(euros) * 100));
+    return c === 0 ? 0 : c;
+  }
+  function deuxDecimales(x) { return versCentimes(x) / 100; }
+  function uniteSup(x, fractionnable) {
+    return fractionnable ? Math.ceil(propre(x * 1000) - EPS) / 1000 : Math.ceil(x - EPS);
+  }
+  function uniteInf(x, fractionnable) {
+    return fractionnable ? Math.floor(propre(x * 1000) + EPS) / 1000 : Math.floor(x + EPS);
+  }
+  function pire() {
+    let f = MESURE;
+    for (let i = 0; i < arguments.length; i++) {
+      const g = arguments[i];
+      if (g && RANG[g] > RANG[f]) f = g;
+    }
+    return f;
+  }
+  function uniques(liste) { return Array.from(new Set(liste.filter(Boolean))); }
+
+  // Lit une entrée : nombre, chaîne numérique, ou { valeur, fiabilite, hypotheses } (résultat d'une autre fonction).
+  function lire(x) {
+    if (x && typeof x === 'object' && !Array.isArray(x)) {
+      const fiab = x.fiabilite || MESURE;
+      const v = fiab === ND ? null : M.valeurMesuree(x.valeur);
+      return { v, fiabilite: v === null ? ND : fiab, hypotheses: (x.hypotheses || []).slice() };
+    }
+    const v = M.valeurMesuree(x);
+    return { v, fiabilite: v === null ? ND : MESURE, hypotheses: [] };
+  }
+
+  function resultat(valeur, fiabilite, hypotheses, extra) {
+    return Object.assign({ valeur, fiabilite, hypotheses: uniques(hypotheses || []) }, extra || {});
+  }
+  function montant(euros, fiabilite, hypotheses, extra) {
+    const c = versCentimes(euros);
+    return resultat(c / 100, fiabilite, hypotheses, Object.assign({ centimes: c }, extra || {}));
+  }
+  function nonDisponible(motif, hypotheses, extra) {
+    return resultat(null, ND, hypotheses, Object.assign({ motif, explication: LIBELLES_MOTIFS[motif] || '' }, extra || {}));
+  }
+
+  function jourIso(d) { return new Date(d).toISOString().slice(0, 10); }
+  function lireDate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    const t = Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    return Number.isFinite(t) && jourIso(t) === s ? t : null;
+  }
+  function ajouterJours(s, n) { return jourIso(lireDate(s) + n * JOUR_MS); }
+  function ecartJours(a, b) { return Math.round((lireDate(b) - lireDate(a)) / JOUR_MS); }
+
+  // Remise : { pct } ou { montant_ht } ; renvoie le prix net ou null si incohérente.
+  function appliquerRemise(prix, remise) {
+    if (!remise) return { prix, hyp: null };
+    const pct = M.valeurMesuree(remise.pct);
+    const mt = M.valeurMesuree(remise.montant_ht);
+    let net;
+    if (pct !== null) net = prix * (1 - pct / 100);
+    else if (mt !== null) net = prix - mt;
+    else return { prix: null, hyp: 'remise sans taux ni montant' };
+    if (net < 0) return { prix: null, hyp: 'remise supérieure au prix' };
+    return { prix: net, hyp: 'remise commerciale déduite du prix' };
+  }
+
+  // ---------- marges ----------
+  function margeUnitaire(entree) {
+    const e = copier(entree || {});
+    const pa = lire(e.pa_ht), pv = lire(e.pv_ht);
+    if (pa.v === null) return nonDisponible('prix_achat_absent');
+    if (pv.v === null) return nonDisponible('prix_vente_absent');
+    if (pa.v < 0) return nonDisponible('prix_achat_negatif');
+    if (pv.v === 0) return nonDisponible('prix_vente_nul');
+    if (pv.v < 0) return nonDisponible('prix_vente_negatif');
+    const ra = appliquerRemise(pa.v, e.remise_achat), rv = appliquerRemise(pv.v, e.remise_vente);
+    if (ra.prix === null) return nonDisponible('remise_achat_incoherente', [ra.hyp]);
+    if (rv.prix === null) return nonDisponible('remise_vente_incoherente', [rv.hyp]);
+    if (rv.prix === 0) return nonDisponible('prix_vente_nul', [rv.hyp]);
+    const m = propre(rv.prix - ra.prix);
+    const alertes = m < 0 ? [{ code: 'marge_negative' }] : [];
+    return resultat(m, pire(pa.fiabilite, pv.fiabilite), [].concat(pa.hypotheses, pv.hypotheses, ra.hyp, rv.hyp),
+      { pa_net_ht: propre(ra.prix), pv_net_ht: propre(rv.prix), alertes });
+  }
+
+  // Marge brute réalisée = CA HT − coût des marchandises vendues. Retours et avoirs : valeurs négatives admises.
+  function margeRealisee(entree) {
+    const e = copier(entree || {});
+    const ca = lire(e.ca_ht), cout = lire(e.cout_ventes_ht);
+    if (ca.v === null) return nonDisponible('ca_absent');
+    if (cout.v === null) return nonDisponible('cout_ventes_absent');
+    const m = ca.v - cout.v;
+    return montant(m, pire(ca.fiabilite, cout.fiabilite), ca.hypotheses.concat(cout.hypotheses),
+      { nature: 'realisee', alertes: versCentimes(m) < 0 ? [{ code: 'marge_negative' }] : [] });
+  }
+
+  // Taux de marge : marge / coût d'achat × 100.
+  function tauxMarge(entree) {
+    const e = copier(entree || {});
+    const ca = lire(e.ca_ht), cout = lire(e.cout_ventes_ht);
+    if (ca.v === null) return nonDisponible('ca_absent', [], { definition: 'marge_sur_cout_achat' });
+    if (cout.v === null) return nonDisponible('cout_ventes_absent', [], { definition: 'marge_sur_cout_achat' });
+    if (!(cout.v > 0)) return nonDisponible('cout_achat_non_positif', [], { definition: 'marge_sur_cout_achat' });
+    return resultat(deuxDecimales((ca.v - cout.v) / cout.v * 100), pire(ca.fiabilite, cout.fiabilite),
+      ca.hypotheses.concat(cout.hypotheses), { definition: 'marge_sur_cout_achat', unite: '%' });
+  }
+
+  // Taux de marque : marge / CA HT × 100.
+  function tauxMarque(entree) {
+    const e = copier(entree || {});
+    const ca = lire(e.ca_ht), cout = lire(e.cout_ventes_ht);
+    if (ca.v === null) return nonDisponible('ca_absent', [], { definition: 'marge_sur_ca_ht' });
+    if (cout.v === null) return nonDisponible('cout_ventes_absent', [], { definition: 'marge_sur_ca_ht' });
+    if (!(ca.v > 0)) return nonDisponible('ca_non_positif', [], { definition: 'marge_sur_ca_ht' });
+    return resultat(deuxDecimales((ca.v - cout.v) / ca.v * 100), pire(ca.fiabilite, cout.fiabilite),
+      ca.hypotheses.concat(cout.hypotheses), { definition: 'marge_sur_ca_ht', unite: '%' });
+  }
+
+  // ---------- ventes ----------
+  // Agrégat : { quantite, jours, jours_disponibles? }.
+  function ventesJournalieres(entree) {
+    const e = copier(entree || {});
+    const q = lire(e.quantite), j = lire(e.jours), jd = lire(e.jours_disponibles);
+    let calendaire;
+    if (q.v === null) calendaire = nonDisponible('ventes_absentes');
+    else if (j.v === null || !(j.v > 0)) calendaire = nonDisponible('historique_insuffisant');
+    else calendaire = resultat(q.v / j.v, pire(q.fiabilite, j.fiabilite), q.hypotheses, { base: 'calendaire', jours: j.v });
+    let dispo;
+    if (q.v === null) dispo = nonDisponible('ventes_absentes', [], { base: 'disponibilite' });
+    else if (jd.v === null) dispo = nonDisponible('disponibilite_inconnue', [], { base: 'disponibilite' });
+    else if (!(jd.v > 0)) dispo = nonDisponible('aucun_jour_disponible', [], { base: 'disponibilite' });
+    else dispo = resultat(q.v / jd.v, pire(q.fiabilite, jd.fiabilite), q.hypotheses, { base: 'disponibilite', jours: jd.v });
+    return { calendaire, disponibilite: dispo };
+  }
+
+  // Série journalière : { serie: [{ jour: 'AAAA-MM-JJ', quantite, disponible? }], date_reference }.
+  // Un jour absent de la série est inconnu, jamais 0.
+  function lecturesVentes(entree) {
+    const e = copier(entree || {});
+    const ref = lireDate(e.date_reference);
+    if (ref === null) {
+      const nd = nonDisponible('date_reference_absente');
+      return { moyenne_30j: nd, tendance_120j: nd, moyenne_disponibilite_30j: nd };
+    }
+    const parJour = {};
+    (e.serie || []).forEach(l => {
+      const q = M.valeurMesuree(l && l.quantite);
+      if (l && lireDate(l.jour) !== null && q !== null) parJour[l.jour] = { q, disponible: l.disponible };
+    });
+    function fenetre(n) {
+      const jours = [];
+      for (let i = n - 1; i >= 0; i--) jours.push(jourIso(ref - i * JOUR_MS));
+      const connus = jours.filter(j => parJour[j]);
+      return { n, connus, somme: connus.reduce((s, j) => s + parJour[j].q, 0) };
+    }
+    const f30 = fenetre(FENETRE_COURTE), f120 = fenetre(FENETRE_TENDANCE);
+    let m30;
+    if (f30.connus.length === 0) m30 = nonDisponible('historique_insuffisant', [], { situation: 'historique_insuffisant' });
+    else if (f30.connus.length === FENETRE_COURTE) m30 = resultat(f30.somme / FENETRE_COURTE, MESURE, [], { jours: FENETRE_COURTE });
+    else m30 = resultat(f30.somme / f30.connus.length, ESTIME,
+      [f30.connus.length + ' jours connus sur ' + FENETRE_COURTE + ' : moyenne sur les jours connus'], { jours: f30.connus.length });
+    const t120 = f120.connus.length === FENETRE_TENDANCE
+      ? resultat(f120.somme / FENETRE_TENDANCE, MESURE, [], { jours: FENETRE_TENDANCE, lecture: 'tendance' })
+      : nonDisponible('historique_insuffisant', [f120.connus.length + ' jours connus sur ' + FENETRE_TENDANCE],
+        { situation: 'historique_insuffisant', lecture: 'tendance' });
+    let md;
+    if (f30.connus.length === 0) md = nonDisponible('historique_insuffisant');
+    else if (f30.connus.some(j => typeof parJour[j].disponible !== 'boolean')) md = nonDisponible('disponibilite_inconnue');
+    else {
+      const dispo = f30.connus.filter(j => parJour[j].disponible);
+      if (dispo.length === 0) md = nonDisponible('aucun_jour_disponible');
+      else md = resultat(dispo.reduce((s, j) => s + parJour[j].q, 0) / dispo.length,
+        f30.connus.length === FENETRE_COURTE ? MESURE : ESTIME,
+        f30.connus.length === FENETRE_COURTE ? [] : [f30.connus.length + ' jours connus sur ' + FENETRE_COURTE],
+        { jours_disponibles: dispo.length });
+    }
+    return { moyenne_30j: m30, tendance_120j: t120, moyenne_disponibilite_30j: md };
+  }
+
+  // ---------- stock ----------
+  // Couverture de stock (jours) = stock / ventes journalières. Ventes nulles : situation explicite, jamais l'infini ni 0.
+  function couvertureStock(entree) {
+    const e = copier(entree || {});
+    const s = lire(e.stock), v = lire(e.ventes_journalieres);
+    const h = lire(e.historique_jours);
+    if (s.v === null) return nonDisponible('stock_absent');
+    if (s.v < 0) return nonDisponible('stock_negatif');
+    if (v.v === null) return nonDisponible('historique_insuffisant', v.hypotheses,
+      { situation: 'historique_insuffisant', libelle: LIBELLES_SITUATION.historique_insuffisant });
+    if (v.v < 0) return nonDisponible('ventes_negatives');
+    if (v.v === 0) {
+      let situation;
+      if (s.v === 0) situation = 'rotation_non_mesurable';
+      else if (h.v !== null && h.v < FENETRE_COURTE) situation = 'historique_insuffisant';
+      else if (e.disponibilite_connue !== true) situation = 'disponibilite_a_verifier';
+      else situation = 'aucune_vente_observee';
+      return nonDisponible(situation, [], { situation, libelle: LIBELLES_SITUATION[situation] });
+    }
+    return resultat(deuxDecimales(s.v / v.v), pire(s.fiabilite, v.fiabilite), s.hypotheses.concat(v.hypotheses),
+      { unite: 'jours', terme: VOCABULAIRE.couverture });
+  }
+
+  function valeurStock(entree) {
+    const e = copier(entree || {});
+    const s = lire(e.stock), pa = lire(e.pa_ht);
+    if (s.v === null) return nonDisponible('stock_absent');
+    if (pa.v === null) return nonDisponible('prix_achat_absent');
+    if (s.v < 0) return nonDisponible('stock_negatif');
+    return montant(s.v * pa.v, pire(s.fiabilite, pa.fiabilite), s.hypotheses.concat(pa.hypotheses));
+  }
+
+  // Marge potentielle du stock restant : jamais additionnable à la marge réalisée.
+  function margePotentielle(entree) {
+    const e = copier(entree || {});
+    const s = lire(e.stock);
+    const mu = margeUnitaire(e);
+    const extra = { nature: 'potentielle', additionnable_a_realisee: false };
+    if (s.v === null) return nonDisponible('stock_absent', [], extra);
+    if (s.v < 0) return nonDisponible('stock_negatif', [], extra);
+    if (mu.fiabilite === ND) return nonDisponible(mu.motif, mu.hypotheses, extra);
+    return montant(s.v * mu.valeur, pire(ESTIME, s.fiabilite, mu.fiabilite),
+      [].concat(s.hypotheses, mu.hypotheses, 'stock vendu au prix de vente actuel'),
+      Object.assign(extra, { alertes: mu.alertes }));
+  }
+
+  // ---------- commande ----------
+  // { quantite, pa_ht, conditionnement?, fractionnable? } ou { lignes: [{ quantite, pa_ht }] } (quantités négatives = retours/avoirs).
+  function montantCommande(entree) {
+    const e = copier(entree || {});
+    if (Array.isArray(e.lignes)) {
+      let total = 0, fiab = MESURE, hyp = [], qte = 0;
+      for (let i = 0; i < e.lignes.length; i++) {
+        const q = lire(e.lignes[i].quantite), pa = lire(e.lignes[i].pa_ht);
+        if (q.v === null) return nonDisponible('quantite_absente', [], { ligne: i });
+        if (pa.v === null) return nonDisponible('prix_achat_absent', [], { ligne: i });
+        total += q.v * pa.v; qte += q.v;
+        fiab = pire(fiab, q.fiabilite, pa.fiabilite); hyp = hyp.concat(q.hypotheses, pa.hypotheses);
+        if (q.v < 0) hyp.push('retour ou avoir déduit');
+      }
+      return montant(total, fiab, hyp, { quantite_commandee: propre(qte) });
+    }
+    const q = lire(e.quantite), pa = lire(e.pa_ht);
+    if (q.v === null) return nonDisponible('quantite_absente');
+    if (pa.v === null) return nonDisponible('prix_achat_absent');
+    if (q.v < 0) return nonDisponible('quantite_negative');
+    if (pa.v < 0) return nonDisponible('prix_achat_negatif');
+    let quantite = e.fractionnable ? uniteSup(q.v, true) : q.v, fiab = pire(q.fiabilite, pa.fiabilite);
+    const hyp = q.hypotheses.concat(pa.hypotheses);
+    if (e.conditionnement) {
+      const r = STOCK.arrondirAchat(q.v, e.conditionnement);
+      quantite = r.unites;
+      if (r.mention) { fiab = pire(fiab, ESTIME); hyp.push(r.mention); }
+      else if (r.cartons !== null && quantite !== q.v) hyp.push('quantité arrondie au conditionnement imposé');
+    } else if (!e.fractionnable && quantite !== Math.round(quantite)) {
+      return nonDisponible('quantite_fractionnee_non_autorisee');
+    }
+    return montant(quantite * pa.v, fiab, hyp, { quantite_commandee: quantite });
+  }
+
+  // Seuil d'autofinancement = montant HT / PV HT, arrondi à l'unité supérieure.
+  function seuilAutofinancement(entree) {
+    const e = copier(entree || {});
+    const m = lire(e.montant_ht), pv = lire(e.pv_ht);
+    if (m.v === null) return nonDisponible('montant_absent');
+    if (pv.v === null) return nonDisponible('prix_vente_absent');
+    if (pv.v === 0) return nonDisponible('prix_vente_nul');
+    if (pv.v < 0) return nonDisponible('prix_vente_negatif');
+    if (!(m.v > 0)) return nonDisponible('montant_non_positif');
+    return resultat(uniteSup(m.v / pv.v, !!e.fractionnable), pire(m.fiabilite, pv.fiabilite),
+      m.hypotheses.concat(pv.hypotheses), { unite: e.fractionnable ? 'quantite' : 'unites', arrondi: 'superieur' });
+  }
+
+  // Taux d'autofinancement = CA HT attribuable / montant × 100, NON plafonné.
+  function tauxAutofinancement(entree) {
+    const e = copier(entree || {});
+    const ca = lire(e.ca_attribuable_ht), m = lire(e.montant_ht);
+    if (ca.v === null) return nonDisponible('ca_attribuable_absent');
+    if (m.v === null) return nonDisponible('montant_absent');
+    if (!(m.v > 0)) return nonDisponible('montant_non_positif');
+    const t = deuxDecimales(ca.v / m.v * 100);
+    return resultat(t, pire(ca.fiabilite, m.fiabilite), ca.hypotheses.concat(m.hypotheses),
+      { unite: '%', achat_couvert_par_les_ventes: t >= 100, terme: VOCABULAIRE.achat_couvert });
+  }
+
+  // Besoin de financement commercial estimé = max(0, montant − CA attribuable).
+  function besoinResiduel(entree) {
+    const e = copier(entree || {});
+    const ca = lire(e.ca_attribuable_ht), m = lire(e.montant_ht);
+    if (ca.v === null) return nonDisponible('ca_attribuable_absent');
+    if (m.v === null) return nonDisponible('montant_absent');
+    return montant(Math.max(0, m.v - ca.v), pire(ca.fiabilite, m.fiabilite), ca.hypotheses.concat(m.hypotheses),
+      { terme: VOCABULAIRE.besoin });
+  }
+
+  // Échéance fournisseur = date de la commande (ou de la facture) + délai. Délai inconnu : 30 jours SUPPOSÉS, en hypothèse.
+  function echeanceFournisseur(entree) {
+    const e = copier(entree || {});
+    if (lireDate(e.date_depart) === null) return nonDisponible('date_depart_absente');
+    const d = lire(e.delai_jours);
+    if (d.v === null) {
+      return resultat(ajouterJours(e.date_depart, DELAI_FOURNISSEUR_SUPPOSE), ESTIME,
+        ['délai fournisseur inconnu : ' + DELAI_FOURNISSEUR_SUPPOSE + ' jours supposés'],
+        { delai_jours: DELAI_FOURNISSEUR_SUPPOSE, delai_suppose: true });
+    }
+    if (d.v < 0 || d.v !== Math.round(d.v)) return nonDisponible('delai_incoherent');
+    return resultat(ajouterJours(e.date_depart, d.v), d.fiabilite, d.hypotheses, { delai_jours: d.v, delai_suppose: false });
+  }
+
+  // Délai d'autofinancement (projection) = (stock initial + seuil) / ventes journalières.
+  // Règle d'arrondi : jours exacts à 2 décimales ; jour_de_couverture = arrondi SUPÉRIEUR (le seuil est atteint
+  // au cours de ce jour) ; date_couverture = date_origine + jour_de_couverture jours.
+  function delaiAutofinancement(entree) {
+    const e = copier(entree || {});
+    const s = lire(e.seuil), v = lire(e.ventes_journalieres), si = lire(e.stock_initial);
+    if (s.v === null) return nonDisponible('seuil_absent', s.hypotheses, { projection: true });
+    if (si.v === null) return nonDisponible('stock_initial_absent', [], { projection: true });
+    if (si.v < 0) return nonDisponible('stock_initial_negatif', [], { projection: true });
+    if (v.v === null) return nonDisponible('historique_insuffisant', v.hypotheses,
+      { situation: 'historique_insuffisant', projection: true });
+    if (!(v.v > 0)) return nonDisponible('rotation_non_mesurable', [],
+      { situation: v.v === 0 ? 'aucune_vente_observee' : 'rotation_non_mesurable', projection: true });
+    const unites = si.v + s.v;
+    const exacts = unites / v.v;
+    const jour = Math.ceil(exacts - EPS);
+    const hyp = [].concat(s.hypotheses, v.hypotheses, si.hypotheses, 'ventes journalières constantes sur la période');
+    if (si.v > 0) hyp.push(METHODE_FIFO);
+    const extra = { unite: 'jours', jours_exacts: exacts, jour_de_couverture: jour, projection: true,
+      unites_a_ecouler: unites, methode: si.v > 0 ? 'attribution_economique_fifo' : 'sans_stock_initial' };
+    if (si.v > 0) extra.libelle_methode = LIBELLE_METHODE_FIFO;
+    if (lireDate(e.date_origine) !== null) extra.date_couverture = ajouterJours(e.date_origine, jour);
+    return resultat(deuxDecimales(exacts), pire(ESTIME, s.fiabilite, v.fiabilite, si.fiabilite), hyp, extra);
+  }
+
+  // Date réelle de couverture cumulée, depuis la série journalière (préférée quand l'historique existe).
+  // Les jours suivent date_origine ; un jour manquant interrompt la mesure.
+  function couvertureReelle(entree) {
+    const e = copier(entree || {});
+    const s = lire(e.seuil), si = lire(e.stock_initial);
+    if (s.v === null) return nonDisponible('seuil_absent');
+    if (si.v === null) return nonDisponible('stock_initial_absent');
+    if (lireDate(e.date_origine) === null) return nonDisponible('date_origine_absente');
+    const parJour = {};
+    (e.serie || []).forEach(l => {
+      const q = M.valeurMesuree(l && l.quantite);
+      if (l && lireDate(l.jour) !== null && q !== null) parJour[l.jour] = q;
+    });
+    const derniers = Object.keys(parJour).sort();
+    if (!derniers.length) return nonDisponible('historique_insuffisant', [], { situation: 'historique_insuffisant' });
+    let cumul = 0;
+    for (let n = 1; ; n++) {
+      const j = ajouterJours(e.date_origine, n);
+      if (j > derniers[derniers.length - 1]) {
+        return nonDisponible('seuil_non_atteint', [], { unites_attribuees: Math.max(0, cumul - si.v), jusqu_au: derniers[derniers.length - 1] });
+      }
+      if (!(j in parJour)) return nonDisponible('historique_incomplet', [], { jour_manquant: j });
+      cumul += parJour[j];
+      if (cumul - si.v >= s.v - EPS) {
+        return resultat(n, pire(si.v > 0 ? ESTIME : MESURE, s.fiabilite, si.fiabilite),
+          [].concat(si.hypotheses, si.v > 0 ? [METHODE_FIFO] : []),
+          { unite: 'jours', jour_de_couverture: n, date_couverture: j, projection: false,
+            methode: si.v > 0 ? 'attribution_economique_fifo' : 'sans_stock_initial',
+            libelle_methode: si.v > 0 ? LIBELLE_METHODE_FIFO : null });
+      }
+    }
+  }
+
+  // Avance ou retard = échéance − date de couverture (jours).
+  function avanceRetard(entree) {
+    const e = copier(entree || {});
+    const c = e.couverture || {};
+    const dc = c.date_couverture || e.date_couverture;
+    const projection = c.projection !== false;
+    const ech = e.echeance && typeof e.echeance === 'object' ? e.echeance : { valeur: e.date_echeance };
+    if (lireDate(dc) === null || lireDate(ech.valeur) === null || c.fiabilite === ND || ech.fiabilite === ND) {
+      return nonDisponible('impossible_a_determiner', [].concat(c.hypotheses || [], ech.hypotheses || []),
+        { statut: 'impossible_a_determiner', libelle: LIBELLES_STATUT.impossible_a_determiner, projection });
+    }
+    const ecart = ecartJours(dc, ech.valeur);
+    let statut = 'couvert_le_jour_de_l_echeance';
+    if (ecart > 0) statut = 'couvert_avant_echeance';
+    else if (ecart < 0) statut = 'couverture_apres_echeance';
+    return resultat(ecart, pire(projection ? ESTIME : MESURE, c.fiabilite, ech.fiabilite),
+      [].concat(c.hypotheses || [], ech.hypotheses || []),
+      { statut, libelle: (statut === 'couvert_avant_echeance' && !projection) ? 'Échéance fournisseur couverte' : LIBELLES_STATUT[statut],
+        jours: Math.abs(ecart), projection, unite: 'jours' });
+  }
+
+  // Stock résiduel = quantité reçue − ventes attribuables − autres sorties.
+  function stockResiduel(entree) {
+    const e = copier(entree || {});
+    const r = lire(e.quantite_recue), v = lire(e.ventes_attribuables), a = lire(e.autres_sorties);
+    if (r.v === null) return nonDisponible('quantite_recue_absente');
+    if (v.v === null) return nonDisponible('ventes_attribuables_absentes');
+    const hyp = r.hypotheses.concat(v.hypotheses);
+    let fiab = pire(r.fiabilite, v.fiabilite), autres = 0;
+    if (a.v === null) { fiab = pire(fiab, ESTIME); hyp.push('autres sorties non renseignées : stock résiduel majorant'); }
+    else { autres = a.v; fiab = pire(fiab, a.fiabilite); }
+    const reste = propre(r.v - v.v - autres);
+    if (reste < -EPS) return nonDisponible('stock_residuel_negatif', hyp);
+    return resultat(Math.max(0, reste), fiab, hyp, { unite: 'unites' });
+  }
+
+  function valeurResiduelle(entree) {
+    return valeurStock(entree);
+  }
+
+  // Plafond théorique finançable = ventes prévisionnelles (au-delà du stock initial) × PV / PA, arrondi INFÉRIEUR.
+  // Présenté séparément de toute quantité recommandée.
+  function plafondFinancable(entree) {
+    const e = copier(entree || {});
+    const v = lire(e.ventes_previsionnelles), pv = lire(e.pv_ht), pa = lire(e.pa_ht), si = lire(e.stock_initial);
+    const extra = { simulation: true, nature: 'plafond_theorique', distinct_de_la_quantite_recommandee: true };
+    if (v.v === null) return nonDisponible('ventes_previsionnelles_absentes', [], extra);
+    if (pv.v === null) return nonDisponible('prix_vente_absent', [], extra);
+    if (pv.v === 0) return nonDisponible('prix_vente_nul', [], extra);
+    if (pa.v === null) return nonDisponible('prix_achat_absent', [], extra);
+    if (!(pa.v > 0)) return nonDisponible('prix_achat_non_positif', [], extra);
+    if (si.v !== null && si.v < 0) return nonDisponible('stock_initial_negatif', [], extra);
+    // Sans stock initial connu, le plafond reste affiché sous sa forme simple (toutes les ventes prévues) : c'est un majorant.
+    const disponibles = si.v === null ? v.v : Math.max(0, v.v - si.v);
+    const hyp = [].concat(v.hypotheses, si.hypotheses, 'ventes prévisionnelles fournies en hypothèse');
+    if (si.v === null) hyp.push('stock initial inconnu : plafond simple, sans déduction du stock présent avant la livraison');
+    else if (si.v > 0) hyp.push('stock initial écoulé avant la commande');
+    return resultat(uniteInf(disponibles * pv.v / pa.v, !!e.fractionnable),
+      pire(SIMULE, v.fiabilite, pv.fiabilite, pa.fiabilite, si.v === null ? MESURE : si.fiabilite), hyp,
+      Object.assign(extra, { arrondi: 'inferieur', ventes_attribuables: disponibles,
+        plafond: si.v === null ? 'simple' : 'net_du_stock_initial', majorant: si.v === null }));
+  }
+
+  // Baisse de prix à marge égale : volume = marge brute totale de référence / nouvelle marge unitaire, arrondi SUPÉRIEUR.
+  // Aucune hausse des ventes n'est supposée ; une variation n'entre qu'en hypothèse d'entrée.
+  function volumeMargeEgale(entree) {
+    const e = copier(entree || {});
+    const extra = { simulation: true };
+    const pa = lire(e.pa_ht), npv = lire(e.nouveau_pv_ht);
+    let ref = lire(e.marge_reference_totale_ht);
+    const vr = lire(e.volume_reference);
+    if (ref.v === null && vr.v !== null) {
+      const mu = margeUnitaire({ pa_ht: e.pa_ht, pv_ht: e.pv_ht });
+      if (mu.fiabilite !== ND) ref = { v: mu.valeur * vr.v, fiabilite: pire(mu.fiabilite, vr.fiabilite), hypotheses: [] };
+    }
+    if (ref.v === null) return nonDisponible('marge_reference_absente', [], extra);
+    if (pa.v === null) return nonDisponible('prix_achat_absent', [], extra);
+    if (npv.v === null) return nonDisponible('nouveau_prix_vente_absent', [], extra);
+    if (npv.v === 0) return nonDisponible('prix_vente_nul', [], extra);
+    const nm = propre(npv.v - pa.v);
+    if (!(nm > 0)) return nonDisponible('nouvelle_marge_unitaire_non_positive', [], Object.assign(extra, { nouvelle_marge_unitaire: nm }));
+    if (!(ref.v > 0)) return nonDisponible('marge_reference_non_positive', [], extra);
+    const volume = uniteSup(ref.v / nm, !!e.fractionnable);
+    const hyp = [].concat(ref.hypotheses, 'marge brute totale de référence conservée');
+    const out = { nouvelle_marge_unitaire: nm, arrondi: 'superieur' };
+    const varp = lire(e.variation_ventes_pct);
+    if (varp.v === null) hyp.push('aucune hausse des ventes supposée');
+    else if (vr.v !== null) {
+      hyp.push('variation des ventes en hypothèse d\'entrée : ' + varp.v + ' %');
+      out.volume_projete = propre(vr.v * (1 + varp.v / 100));
+      out.volume_projete_suffit = out.volume_projete >= volume - EPS;
+    }
+    return resultat(volume, pire(SIMULE, ref.fiabilite), hyp, Object.assign(extra, out));
+  }
+
+  // ---------- stock initial du simulateur ----------
+  // Pré-remplissage depuis le dernier relevé : { dernier_releve: { quantite, date_releve }, date_reference }.
+  // La valeur est « Estimé », avec la date du relevé et son ancienneté en jours.
+  function stockInitialEstime(entree) {
+    const e = copier(entree || {});
+    const r = e.dernier_releve;
+    if (!r || typeof r !== 'object') return nonDisponible('releve_absent');
+    const q = lire(r.quantite);
+    if (q.v === null) return nonDisponible('releve_absent');
+    if (lireDate(r.date_releve) === null) return nonDisponible('date_releve_absente');
+    if (lireDate(e.date_reference) === null) return nonDisponible('date_reference_absente');
+    const age = ecartJours(r.date_releve, e.date_reference);
+    if (age < 0) return nonDisponible('releve_posterieur_a_la_reference', [], { date_releve: r.date_releve });
+    if (q.v < 0) return nonDisponible('stock_negatif');
+    const hyp = ['stock initial repris du dernier relevé du ' + r.date_releve + ' (' + age + ' jours)'];
+    if (age > 0) hyp.push('ventes et entrées entre le relevé et la livraison non déduites');
+    return resultat(q.v, ESTIME, hyp, { source: 'dernier_releve', modifiable: true,
+      mention: LIBELLES_ETATS.estime, date_releve: r.date_releve, anciennete_jours: age });
+  }
+
+  // Modification du stock initial dans le simulateur : toute valeur saisie rend le résultat « simule ».
+  function modifierStockInitial(prerempli, quantite) {
+    const p = copier(prerempli || {});
+    const q = lire(quantite);
+    if (q.v === null) return nonDisponible('stock_initial_absent');
+    if (q.v < 0) return nonDisponible('stock_initial_negatif');
+    if (p.fiabilite !== ND && p.valeur === q.v) return p;
+    return resultat(q.v, SIMULE, ['stock initial saisi dans le simulateur'],
+      { source: 'saisie', modifiable: true, modifie: true, mention: LIBELLES_ETATS.simule,
+        valeur_estimee: p.fiabilite === ND ? null : (p.valeur === undefined ? null : p.valeur),
+        date_releve: p.date_releve || null, anciennete_jours: p.anciennete_jours === undefined ? null : p.anciennete_jours });
+  }
+
+  // ---------- composite ----------
+  // Analyse d'une commande. Ventes : `ventes_observees` (réalisées) OU `ventes_previsionnelles` (simulation) sur
+  // `jours_periode`. Attribution économique FIFO par NexusCampagneBilan.imputerFifo : stock initial d'abord, puis
+  // `autres_livraisons` [{ quantite, retour_unites?, date_livraison, ordre?, pa_ht? }] et la commande, dans l'ordre
+  // chronologique. Le jour de la livraison, l'ordre saisi (`ordre`, `ordre_livraison` pour la commande) départage ;
+  // sans ordre, la commande passe après les autres livraisons du même jour (hypothèse prudente, résultat estimé).
+  // Retours au fournisseur (`retours_fournisseur_unites`) et avoir (`avoir_ht`) sont déduits avant l'attribution.
+  function analyserCommande(entree) {
+    const e = copier(entree || {});
+    const observe = e.ventes_observees !== undefined;
+    const ventes = lire(observe ? e.ventes_observees : e.ventes_previsionnelles);
+    const si = lire(e.stock_initial);
+    const q0 = lire(e.quantite);
+    const simulation = !observe || q0.fiabilite === SIMULE || si.fiabilite === SIMULE;
+    const base = simulation ? SIMULE : MESURE;
+    const hypBase = [];
+    if (!observe) hypBase.push('simulation : ventes prévisionnelles fournies en hypothèse');
+    if (q0.fiabilite === SIMULE) hypBase.push('quantité saisie dans le simulateur');
+    if (si.fiabilite === SIMULE) hypBase.push('stock initial saisi dans le simulateur');
+    const fr = !!e.fractionnable;
+    const entier = x => fr || Math.abs(x - Math.round(x)) < EPS;
+
+    const cmd = montantCommande({ quantite: e.quantite, pa_ht: e.pa_ht, conditionnement: e.conditionnement, fractionnable: e.fractionnable });
+    const out = { simulation, montant_commande: cmd };
+    const pv = lire(e.pv_ht), pa = lire(e.pa_ht);
+    const nd = motif => nonDisponible(motif, hypBase, simulation ? { simulation } : {});
+
+    // Indicateurs calculables sans stock initial : toujours affichés.
+    out.marge_unitaire = margeUnitaire({ pa_ht: e.pa_ht, pv_ht: e.pv_ht });
+    out.taux_marge_unitaire = tauxMarge({ ca_ht: e.pv_ht, cout_ventes_ht: e.pa_ht });
+    out.taux_marque_unitaire = tauxMarque({ ca_ht: e.pv_ht, cout_ventes_ht: e.pa_ht });
+    const j = lire(e.jours_periode);
+    if (ventes.v === null) out.ventes_journalieres = nd(observe ? 'ventes_absentes' : 'ventes_previsionnelles_absentes');
+    else if (ventes.v < 0) out.ventes_journalieres = nd('ventes_negatives');
+    else if (j.v === null || !(j.v > 0)) out.ventes_journalieres = nd('historique_insuffisant');
+    else out.ventes_journalieres = resultat(ventes.v / j.v, pire(base, ventes.fiabilite, j.fiabilite),
+      [].concat(hypBase, ventes.hypotheses), { unite: 'unites_par_jour', jours: j.v });
+
+    // Commande nette des retours au fournisseur et de l'avoir.
+    const rtvL = e.retours_fournisseur_unites === undefined ? lire(0) : lire(e.retours_fournisseur_unites);
+    const avvL = e.avoir_ht === undefined ? lire(0) : lire(e.avoir_ht);
+    const q = cmd.quantite_commandee;
+    let motifCommande = null;
+    if (cmd.fiabilite === ND) motifCommande = cmd.motif;
+    else if (rtvL.v === null || rtvL.v < 0) motifCommande = 'retour_incoherent';
+    else if (rtvL.v > q + EPS) motifCommande = 'retour_superieur_a_la_livraison';
+    else if (!entier(rtvL.v)) motifCommande = 'quantite_fractionnee_non_autorisee';
+    else if (avvL.v === null || avvL.v < 0) motifCommande = 'avoir_incoherent';
+    else if (avvL.v > propre(q - rtvL.v) * pa.v + EPS) motifCommande = 'avoir_superieur_a_la_livraison';
+    const rtv = rtvL.v, avv = avvL.v;
+    let qNet = null, paNet = pa.v, netCmd;
+    if (motifCommande) netCmd = nd(motifCommande);
+    else {
+      qNet = propre(q - rtv);
+      const montantNet = qNet * pa.v - avv;
+      paNet = avv > 0 && qNet > 0 ? montantNet / qNet : pa.v;
+      const hypNet = cmd.hypotheses.concat(rtvL.hypotheses, avvL.hypotheses);
+      if (rtv > 0) hypNet.push('retour au fournisseur déduit de la quantité livrée');
+      if (avv > 0) hypNet.push('avoir du fournisseur déduit du montant');
+      netCmd = montant(montantNet, pire(cmd.fiabilite, rtvL.fiabilite, avvL.fiabilite), hypNet,
+        { quantite_nette: qNet, retours_unites: rtv, avoir_ht: avv });
+    }
+    out.montant_net_commande = netCmd;
+
+    // Autres livraisons du même article, et ordre d'attribution.
+    const autres = Array.isArray(e.autres_livraisons) ? e.autres_livraisons : [];
+    let motifLivraison = null, fiabLivraisons = MESURE, hypLivraisons = [];
+    const items = [];
+    autres.forEach((l, i) => {
+      const x = l || {};
+      const ql = lire(x.quantite);
+      const rl = x.retour_unites === undefined ? lire(0) : lire(x.retour_unites);
+      let m = null;
+      if (ql.v === null) m = 'quantite_livraison_absente';
+      else if (ql.v < 0) m = 'livraison_negative';
+      else if (rl.v === null || rl.v < 0) m = 'retour_incoherent';
+      else if (rl.v > ql.v + EPS) m = 'retour_superieur_a_la_livraison';
+      else if (!entier(ql.v) || !entier(rl.v)) m = 'quantite_fractionnee_non_autorisee';
+      else if (lireDate(x.date_livraison) === null) m = 'date_livraison_absente';
+      if (m && !motifLivraison) motifLivraison = m;
+      if (m) return;
+      fiabLivraisons = pire(fiabLivraisons, ql.fiabilite, rl.fiabilite);
+      hypLivraisons = hypLivraisons.concat(ql.hypotheses, rl.hypotheses);
+      const pl = lire(x.pa_ht);
+      items.push({ unites: propre(ql.v - rl.v), date: x.date_livraison, ordre: Number.isFinite(x.ordre) ? x.ordre : null,
+        indice: i, pa: pl.v, commande: false });
+    });
+    if (autres.length && !motifLivraison && lireDate(e.date_livraison) === null) motifLivraison = 'date_livraison_absente';
+    let ordreSuppose = false;
+    if (!motifLivraison && !motifCommande) {
+      items.push({ unites: qNet, date: e.date_livraison || null, ordre: Number.isFinite(e.ordre_livraison) ? e.ordre_livraison : null,
+        indice: autres.length, pa: paNet, commande: true });
+      const parDate = {};
+      items.forEach(it => { (parDate[it.date || ''] = parDate[it.date || ''] || []).push(it); });
+      Object.keys(parDate).forEach(d => {
+        const groupe = parDate[d];
+        const tousOrdonnes = groupe.every(x => x.ordre !== null);
+        if (groupe.length > 1 && !tousOrdonnes && groupe.some(x => x.commande)) ordreSuppose = true;
+        groupe.forEach(it => {
+          it.cle_tri = tousOrdonnes ? it.ordre : it.indice;
+        });
+      });
+      items.sort((a, b) => ((a.date || '') !== (b.date || '') ? ((a.date || '') < (b.date || '') ? -1 : 1)
+        : (a.cle_tri !== b.cle_tri ? a.cle_tri - b.cle_tri : a.indice - b.indice)));
+    }
+    if (ordreSuppose) hypLivraisons.push('livraisons du même jour sans ordre saisi : la commande est placée après les autres livraisons du jour');
+
+    let motif = null;
+    if (motifCommande) motif = motifCommande;
+    else if (ventes.v === null) motif = observe ? 'ventes_absentes' : 'ventes_previsionnelles_absentes';
+    else if (ventes.v < 0) motif = 'ventes_negatives';
+    else if (si.v === null) motif = 'stock_initial_absent';
+    else if (si.v < 0) motif = 'stock_initial_negatif';
+    else if (pv.v === null) motif = 'prix_vente_absent';
+    else if (pv.v === 0) motif = 'prix_vente_nul';
+    else if (motifLivraison) motif = motifLivraison;
+
+    // Stock présent avant la commande = stock initial + livraisons positives classées avant elle.
+    let avant = null, prefixe = 0;
+    if (!motifCommande && !motifLivraison && si.v !== null && si.v >= 0) {
+      const ic = items.findIndex(it => it.commande);
+      items.slice(0, ic).forEach(it => { if (it.unites > 0) prefixe += it.unites; });
+      avant = propre(si.v + prefixe);
+    }
+    const fiabAvant = pire(si.fiabilite, fiabLivraisons, ordreSuppose ? ESTIME : MESURE);
+    const hypAvant = [].concat(si.hypotheses, hypLivraisons,
+      prefixe > 0 ? ['livraisons antérieures du même article comptées avec le stock initial'] : []);
+
+    let unitesAttribuees = null, fifo = null;
+    if (!motif) {
+      fifo = BILAN.imputerFifo({
+        stockDepart: { unites: si.v, pmp: e.pmp_stock_initial_ht === undefined ? null : e.pmp_stock_initial_ht },
+        livraisons: items.map((it, rang) => ({ unites: it.unites, pa_ht_facture: it.pa, date_livraison: it.date || null,
+          cree_le: String(rang).padStart(6, '0') })),
+        unitesVendues: ventes.v,
+      });
+      // Part de la commande : livraisons consommées au-delà de celles classées avant elle, bornée à sa quantité nette.
+      const livrees = fifo.consommes.filter(c => c.origine === 'livraison').reduce((s, c) => s + c.unites, 0);
+      unitesAttribuees = propre(Math.min(qNet, Math.max(0, livrees - prefixe)));
+    }
+    const fiab = pire(base, netCmd.fiabilite, ventes.fiabilite, pv.fiabilite, fiabAvant,
+      (avant > 0 || ordreSuppose) ? ESTIME : MESURE);
+    const hyp = [].concat(hypBase, netCmd.hypotheses, ventes.hypotheses, hypAvant, avant > 0 ? [METHODE_FIFO] : []);
+    if (fifo && fifo.excedent_unites > 0) hyp.push('ventes supérieures au stock disponible : excédent non attribué');
+
+    out.ventes_attribuees = motif ? nd(motif) : resultat(unitesAttribuees, fiab, hyp,
+      { unite: 'unites', methode: 'attribution_economique_fifo', libelle_methode: LIBELLE_METHODE_FIFO });
+    out.ca_attribuable = motif ? nd(motif) : montant(unitesAttribuees * pv.v, fiab, hyp);
+    out.cout_ventes_attribuees = motif ? nd(motif) : montant(unitesAttribuees * paNet, fiab, hyp);
+    out.marge_realisee = motif ? nd(motif) : Object.assign(margeRealisee({
+      ca_ht: { valeur: unitesAttribuees * pv.v, fiabilite: fiab, hypotheses: hyp },
+      cout_ventes_ht: { valeur: unitesAttribuees * paNet, fiabilite: fiab, hypotheses: hyp },
+    }), simulation ? { nature: 'projetee' } : {});
+    out.taux_autofinancement = motif ? nd(motif)
+      : tauxAutofinancement({ ca_attribuable_ht: { valeur: unitesAttribuees * pv.v, fiabilite: fiab, hypotheses: hyp }, montant_ht: netCmd });
+    out.besoin_financement = motif ? nd(motif)
+      : besoinResiduel({ ca_attribuable_ht: { valeur: unitesAttribuees * pv.v, fiabilite: fiab, hypotheses: hyp }, montant_ht: netCmd });
+    out.stock_residuel = motif ? nd(motif)
+      : stockResiduel({ quantite_recue: qNet, ventes_attribuables: { valeur: unitesAttribuees, fiabilite: fiab, hypotheses: hyp },
+        autres_sorties: e.autres_sorties === undefined ? 0 : e.autres_sorties });
+    out.valeur_residuelle = out.stock_residuel.fiabilite === ND ? nd(out.stock_residuel.motif)
+      : valeurResiduelle({ stock: out.stock_residuel, pa_ht: paNet });
+    out.marge_potentielle = out.stock_residuel.fiabilite === ND ? nd(out.stock_residuel.motif)
+      : margePotentielle({ stock: out.stock_residuel, pa_ht: paNet, pv_ht: e.pv_ht });
+    out.seuil_autofinancement = seuilAutofinancement({ montant_ht: netCmd, pv_ht: e.pv_ht, fractionnable: e.fractionnable });
+    if (motifCommande) out.seuil_autofinancement = nd(motifCommande);
+
+    const siAvant = avant === null ? e.stock_initial : { valeur: avant, fiabilite: fiabAvant, hypotheses: hypAvant };
+    if (motifCommande || motifLivraison) out.delai_autofinancement = nonDisponible(motifCommande || motifLivraison, hypBase,
+      Object.assign({ projection: true }, simulation ? { simulation } : {}));
+    else out.delai_autofinancement = delaiAutofinancement({ seuil: out.seuil_autofinancement,
+      ventes_journalieres: out.ventes_journalieres, stock_initial: siAvant, date_origine: e.date_livraison });
+    if (e.date_livraison !== undefined) {
+      out.echeance_fournisseur = echeanceFournisseur({ date_depart: e.date_livraison, delai_jours: e.delai_fournisseur_jours });
+      out.avance_retard = avanceRetard({ couverture: out.delai_autofinancement, echeance: out.echeance_fournisseur });
+    }
+    out.plafond_financable = plafondFinancable({
+      ventes_previsionnelles: ventes.v === null ? null : { valeur: ventes.v, fiabilite: ventes.fiabilite, hypotheses: ventes.hypotheses },
+      pv_ht: e.pv_ht, pa_ht: e.pa_ht, stock_initial: motifLivraison ? undefined : siAvant, fractionnable: e.fractionnable });
+    return out;
+  }
+
+  // Compare plusieurs quantités sur la même base ; les écarts se lisent par différence de centimes.
+  function comparerScenarios(base, quantites) {
+    const b = copier(base || {});
+    const champs = ['montant_commande', 'ca_attribuable', 'marge_realisee', 'besoin_financement', 'valeur_residuelle'];
+    let precedent = null;
+    return (quantites || []).map(q => {
+      const r = analyserCommande(Object.assign(copier(b),
+        { quantite: { valeur: q, fiabilite: SIMULE, hypotheses: ['quantité de scénario'] } }));
+      const ecarts = {};
+      if (precedent) {
+        champs.forEach(c => {
+          const a = precedent[c], n = r[c];
+          ecarts[c] = (a && n && Number.isInteger(a.centimes) && Number.isInteger(n.centimes))
+            ? montant((n.centimes - a.centimes) / 100, pire(a.fiabilite, n.fiabilite), [])
+            : nonDisponible('ecart_non_calculable');
+        });
+      }
+      precedent = r;
+      return { quantite: q, simulation: r.simulation, resultat: r, ecart_precedent: Object.keys(ecarts).length ? ecarts : null };
+    });
+  }
+
+  const api = {
+    MESURE, ESTIME, SIMULE, NON_DISPONIBLE: ND, ETATS, LIBELLES_ETATS, LIBELLES_MOTIFS,
+    VOCABULAIRE, LIBELLES_SITUATION, LIBELLES_STATUT, LIBELLE_METHODE_FIFO, METHODE_FIFO, DELAI_FOURNISSEUR_SUPPOSE,
+    versCentimes, uniteSup, uniteInf,
+    margeUnitaire, margeRealisee, tauxMarge, tauxMarque,
+    ventesJournalieres, lecturesVentes,
+    couvertureStock, valeurStock, margePotentielle,
+    montantCommande, seuilAutofinancement, tauxAutofinancement, besoinResiduel,
+    echeanceFournisseur, delaiAutofinancement, couvertureReelle, avanceRetard,
+    stockResiduel, valeurResiduelle, plafondFinancable, volumeMargeEgale,
+    stockInitialEstime, modifierStockInitial,
+    analyserCommande, comparerScenarios,
+  };
+  global.NexusAchatsMoteur = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
