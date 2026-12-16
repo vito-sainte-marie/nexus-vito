@@ -10,6 +10,14 @@
  *    'simule', 'non_disponible' (libellés dans LIBELLES_ETATS) ;
  *  - toute valeur qui dépend d'une saisie du simulateur ou d'une quantité de scénario est 'simule',
  *    et l'analyse porte alors simulation: true ;
+ *  - un nombre nu est une mesure ; l'appelant qualifie ses entrées. Le moteur ne devine pas d'où vient
+ *    une valeur : un nombre ou une chaîne numérique est lu comme 'mesure'. Pour qu'une saisie du simulateur
+ *    soit Simulé, l'appelant transmet un objet { valeur, fiabilite: 'simule', hypotheses } :
+ *      echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: 45 })
+ *        -> fiabilite 'mesure'
+ *      echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: { valeur: 45, fiabilite: 'simule' } })
+ *        -> fiabilite 'simule'
+ *    Même règle pour delai_fournisseur_jours dans analyserCommande et pour toute autre entrée ;
  *  - chaque non_disponible porte un motif et une explication lisible (LIBELLES_MOTIFS) : ce qui manque
  *    et comment l'obtenir ;
  *  - attribution des ventes : attribution économique FIFO (stock antérieur d'abord, puis livraisons dans

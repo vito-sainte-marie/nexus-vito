@@ -245,6 +245,17 @@ const CAS = [
     eq(z.echeance_fournisseur.delai_jours, A.DELAI_FOURNISSEUR_SUPPOSE, 'réinitialisé : défaut du moteur');
     eq(z.echeance_fournisseur.fiabilite, 'estime'); eq(z.echeance_fournisseur.delai_suppose, true);
   }],
+  ['convention d\'entrée : un nombre nu est une mesure, l\'appelant qualifie ses entrées', A => {
+    const nu = A.echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: 45 });
+    eq(nu.fiabilite, 'mesure', 'nombre nu : Mesuré'); eq(nu.valeur, '2026-02-15');
+    eq(A.echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: '45' }).fiabilite, 'mesure', 'chaîne numérique : Mesuré');
+    const sim = A.echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: { valeur: 45, fiabilite: 'simule' } });
+    eq(sim.fiabilite, 'simule', 'objet qualifié simulé : Simulé'); eq(sim.valeur, '2026-02-15');
+    const rNu = A.analyserCommande(Object.assign({}, TEMOIN2, { date_livraison: '2026-01-01', delai_fournisseur_jours: 45 }));
+    eq(rNu.echeance_fournisseur.fiabilite, 'mesure', 'analyse, nombre nu : échéance mesurée');
+    const rSim = A.analyserCommande(Object.assign({}, TEMOIN2, { date_livraison: '2026-01-01', delai_fournisseur_jours: { valeur: 45, fiabilite: 'simule' } }));
+    eq(rSim.echeance_fournisseur.fiabilite, 'simule', 'analyse, objet simulé : échéance simulée');
+  }],
   ['§38 plusieurs livraisons et retours : pas de double comptage', A => {
     const r = A.montantCommande({ lignes: [{ quantite: 60, pa_ht: 1.5 }, { quantite: 40, pa_ht: 1.5 }, { quantite: -10, pa_ht: 1.5 }] });
     eq(r.centimes, 13500); eq(r.quantite_commandee, 90);
@@ -491,6 +502,7 @@ const MUTANTS = [
   ['pré-remplissage présenté comme mesuré', 'return resultat(q.v, ESTIME, hyp, { source: \'dernier_releve\'', 'return resultat(q.v, MESURE, hyp, { source: \'dernier_releve\''],
   ['délai fournisseur supposé non exporté', 'METHODE_FIFO, DELAI_FOURNISSEUR_SUPPOSE,', 'METHODE_FIFO,'],
   ['délai fournisseur supposé de valeur différente', 'const DELAI_FOURNISSEUR_SUPPOSE = 30;', 'const DELAI_FOURNISSEUR_SUPPOSE = 45;'],
+  ['nombre nu traité comme simulé', 'fiabilite: v === null ? ND : MESURE, hypotheses: [] };', 'fiabilite: v === null ? ND : SIMULE, hypotheses: [] };'],
   ['délai saisi non marqué simulé', 'return resultat(ajouterJours(e.date_depart, d.v), d.fiabilite, d.hypotheses,', 'return resultat(ajouterJours(e.date_depart, d.v), MESURE, d.hypotheses,'],
 ];
 
