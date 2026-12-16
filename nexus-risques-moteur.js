@@ -65,7 +65,7 @@
   const NIVEAUX = ['anomalie', 'signal_faible', 'exposition', 'risque_avere'];
   const RANG_NIVEAU = { anomalie: 0, signal_faible: 1, exposition: 2, risque_avere: 3 };
   const LABEL_NIVEAU = {
-    anomalie: 'Anomalie à expliquer',
+    anomalie: 'Anomalie',
     signal_faible: 'Signal faible',
     exposition: 'Exposition',
     risque_avere: 'Risque avéré',
@@ -335,7 +335,7 @@
     const evenementGrave = !!(dec && dec.pireManque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR);
     if (evenementGrave && RANG_NIVEAU[classification.niveau] < RANG_NIVEAU.risque_avere) {
       classification = { ...classification, niveau: 'risque_avere',
-        motif: 'Un seul manque non justifié dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
+        motif: 'Un seul écart dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
     }
     return {
       ...classification,

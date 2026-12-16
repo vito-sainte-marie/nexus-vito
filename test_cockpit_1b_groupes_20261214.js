@@ -308,7 +308,7 @@ const MUT = [
   ['le volet de détail est ouvert d\'office', rep('aria-label="Détail de l\'urgence" hidden>', 'aria-label="Détail de l\'urgence">')],
   ['plusieurs volets restent ouverts', rep("c.setAttribute('aria-expanded', 'false'); const d =", "c.setAttribute('data-x', 'false'); const d =")],
   ['la carte perd son domaine écrit', rep('<span class="urg-domaine">${domaine}</span>', '')],
-  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : \'\'}` : \'\'}', '')],
+  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}${aideMontant}</span>` : \'\'}` : \'\'}', '')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
   ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:grid; align-items:start;}', '')],
