@@ -236,6 +236,15 @@ const CAS = [
     eq(e.delai_jours, A.DELAI_FOURNISSEUR_SUPPOSE, 'l\'échéance utilise la constante exportée');
     assert.ok(e.hypotheses[0].indexOf(A.DELAI_FOURNISSEUR_SUPPOSE + ' jours supposés') >= 0);
   }],
+  ['délai fournisseur saisi dans le simulateur : Simulé ; réinitialiser rétablit le défaut du moteur', A => {
+    const s = A.echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: { valeur: 45, fiabilite: 'simule', hypotheses: ['délai saisi dans le simulateur'] } });
+    eq(s.valeur, '2026-02-15'); eq(s.fiabilite, 'simule', 'délai saisi : Simulé'); eq(s.delai_suppose, false);
+    const r = A.analyserCommande(Object.assign({}, TEMOIN2, { date_livraison: '2026-01-01', delai_fournisseur_jours: { valeur: 45, fiabilite: 'simule' } }));
+    eq(r.echeance_fournisseur.fiabilite, 'simule', 'analyse : échéance simulée');
+    const z = A.analyserCommande(Object.assign({}, TEMOIN2, { date_livraison: '2026-01-01', delai_fournisseur_jours: null }));
+    eq(z.echeance_fournisseur.delai_jours, A.DELAI_FOURNISSEUR_SUPPOSE, 'réinitialisé : défaut du moteur');
+    eq(z.echeance_fournisseur.fiabilite, 'estime'); eq(z.echeance_fournisseur.delai_suppose, true);
+  }],
   ['§38 plusieurs livraisons et retours : pas de double comptage', A => {
     const r = A.montantCommande({ lignes: [{ quantite: 60, pa_ht: 1.5 }, { quantite: 40, pa_ht: 1.5 }, { quantite: -10, pa_ht: 1.5 }] });
     eq(r.centimes, 13500); eq(r.quantite_commandee, 90);
@@ -482,6 +491,7 @@ const MUTANTS = [
   ['pré-remplissage présenté comme mesuré', 'return resultat(q.v, ESTIME, hyp, { source: \'dernier_releve\'', 'return resultat(q.v, MESURE, hyp, { source: \'dernier_releve\''],
   ['délai fournisseur supposé non exporté', 'METHODE_FIFO, DELAI_FOURNISSEUR_SUPPOSE,', 'METHODE_FIFO,'],
   ['délai fournisseur supposé de valeur différente', 'const DELAI_FOURNISSEUR_SUPPOSE = 30;', 'const DELAI_FOURNISSEUR_SUPPOSE = 45;'],
+  ['délai saisi non marqué simulé', 'return resultat(ajouterJours(e.date_depart, d.v), d.fiabilite, d.hypotheses,', 'return resultat(ajouterJours(e.date_depart, d.v), MESURE, d.hypotheses,'],
 ];
 
 const survivants = [];
