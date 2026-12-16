@@ -293,7 +293,10 @@ Mutant associé : « filtre de site retiré » dans une requête d'Optima. L'ép
 - `stock_releves` : 25 072 lignes sur 8 relevés ;
 - lots de stock : 7, dont 4 publiés.
 
-**Cible.** Une lecture par source et par ouverture, aucune requête par référence, page utilisable en moins de 2 s au bureau sur ce volume. La mesure est faite avant et après PA-3.
+**Cible (Q9).** Deux critères, tenus ensemble :
+
+- le nombre de requêtes est indépendant du nombre de références : une lecture par source et par ouverture, aucune requête par référence ;
+- page utilisable en moins de 2 s au bureau sur le volume du site, mesurée avant et après PA-3.
 
 **Lectures groupées.** Optima réutilise le chargement de la page Produits :
 
@@ -330,7 +333,9 @@ Il n'y a **aucune requête par référence**.
 8. **Stock.** L'état courant vient du moteur de stock. Le théorique reste `estime`, le réel est affiché à part, les deux ne sont jamais additionnés. Une référence inconnue du moteur reste `non_disponible`.
 9. **Lecture seule.** Aucun appel `insert`, `update`, `upsert`, `delete` ni `rpc` d'écriture dans le code PA-3.
 10. **Délai.** Le délai affiché vient de `NexusAchatsMoteur.DELAI_FOURNISSEUR_SUPPOSE`, sans copie de la valeur.
-11. **Performance.** Le nombre de requêtes est indépendant du nombre de références : une lecture par source et par ouverture.
+11. **Performance.** Deux critères (section 6) :
+    - le nombre de requêtes est indépendant du nombre de références : une lecture par source et par ouverture ;
+    - page utilisable en moins de 2 s au bureau sur le volume du site, mesurée avant et après PA-3, sur Test avec le jeu fictif.
 12. **Qualité.** Un lot `publication_deconseillee` donne `estime` et `qualite_degradee`. Un lot `publication_conseillee` ne dégrade rien.
 13. **Période sans lot.** Des lignes `products` sans lot publié correspondant donnent `estime` et `lot_introuvable`, jamais `non_disponible`.
 14. **Aucune entrée en nombre nu.** Sur un jeu qui couvre chaque ligne du tableau de la section 2, chaque entrée rendue par l'adaptateur est un objet qui porte `fiabilite`, et cet état est celui de la section 3 (par exemple `pa_ht` en `estime`, et non `mesure`). L'épreuve parcourt toutes les entrées, elle ne s'arrête pas aux champs connus.
