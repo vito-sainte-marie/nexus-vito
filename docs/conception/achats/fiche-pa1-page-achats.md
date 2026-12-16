@@ -402,3 +402,21 @@ Toutes sur l'arbre construit (`outils/build-isole.sh`) ; aucune lecture réseau 
 ## 14. Ce que cette fiche ne fait pas
 
 Pas de code, pas de maquette visuelle jugée, pas de lecture Production, pas d'outil Supabase, pas de migration, pas de seuil, pas de texte de définition. Les valeurs ci-dessus sont fictives ou des exemples de forme ; aucun nom de personne ou d'article réel.
+
+## 15. Arbitrages du gérant sur PA-2 (Guardian 7754847334) : quatre états, motifs expliqués, stock initial
+
+Cette section prime sur tout ce qui précède quand il y a divergence (en particulier sur « trois niveaux de fiabilité » et sur « Non disponible en PA-1 »).
+
+**Quatre états, toujours écrits.** `mesure`, `estime`, `simule`, `non_disponible`, affichés « Mesuré », « Estimé », « Simulé », « Non disponible » dans la pastille locale à la page (jetons seulement ; le texte est toujours écrit, la forme du trait double la couleur : plein, tireté, double, pointillé). `nexus-badge-etat.js` n'est pas touché. Tout résultat de scénario ou de simulateur est « Simulé » et la page affiche l'étiquette « Simulation ».
+
+**Chaque « Non disponible » est expliqué.** Il est toujours suivi de son motif et d'une explication lisible : ce qui manque, et comment l'obtenir (principe du gérant : « NEXUS doit être capable d'expliquer un résultat autant que son impossibilité à le calculer »). Dictionnaire de motifs de la page : `prix_achat_absent`, `prix_vente_nul`, `prix_vente_absent`, `aucune_vente_observee`, `stock_initial_absent`, `quantite_absente`, `ventes_absentes`, `calcul_libre_non_branche`. Un motif inconnu s'affiche « Motif non documenté » et rougit l'épreuve. Épreuve : aucun « Non disponible » (valeur ou pastille) sans explication affichée, avec mutants.
+
+**Simulateur et stock initial.**
+- Le stock initial est prérempli depuis le dernier relevé disponible (en PA-1, un relevé daté du jeu fictif), avec la mention « Estimé », sa date et son ancienneté en jours ; la quantité reste modifiable. La modifier passe le résultat en « Simulé » ; « Réinitialiser » rétablit le relevé.
+- Restent affichés sans stock initial : marge unitaire, taux de marge, taux de marque, ventes par jour, montant de commande, seuil d'autofinancement en unités, plafond simple (ventes prévues sur 30 jours divisées par le prix d'achat, arrondi à l'unité inférieure). Ce sont de simples rapports de la saisie, calculés par la page ; le moteur complet reste PA-2.
+- Sans stock initial : le délai et la couverture propres à une livraison sont « Non disponible », motif `stock_initial_absent`.
+- Les trois scénarios (60, 100, 150 unités) restent pré-calculés dans le jeu (« Simulé ») ; toute autre combinaison est « Non disponible », motif `calcul_libre_non_branche`.
+
+**Vocabulaire de la méthode.** « Attribution économique FIFO » (le stock présent avant la livraison s'écoule en premier ; seules les ventes au-delà sont attribuées à la commande). Jamais « rotation physique ». Épreuve et mutant.
+
+**Réponse à la question « moteur dans la page » (coût de l'empilement sur PA-2).** Non retenu pour PA-1 : le moteur exige trois modules supplémentaires et une mise à jour (`simule`) est en cours dans #637. La concordance moteur / cahier est éprouvée dans #637 ; l'empilement sera refait sur la tête à jour au moment de fusionner.
