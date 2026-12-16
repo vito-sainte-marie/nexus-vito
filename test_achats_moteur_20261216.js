@@ -230,6 +230,12 @@ const CAS = [
     eq(A.echeanceFournisseur({ date_depart: '2026-01-01', delai_jours: 45 }).fiabilite, 'mesure');
     nd(A.echeanceFournisseur({ delai_jours: 30 }), 'date_depart_absente');
   }],
+  ['délai fournisseur supposé exporté : la page lit 30 jours dans le moteur', A => {
+    eq(A.DELAI_FOURNISSEUR_SUPPOSE, 30, 'DELAI_FOURNISSEUR_SUPPOSE exporté, valeur 30');
+    const e = A.echeanceFournisseur({ date_depart: '2026-01-01' });
+    eq(e.delai_jours, A.DELAI_FOURNISSEUR_SUPPOSE, 'l\'échéance utilise la constante exportée');
+    assert.ok(e.hypotheses[0].indexOf(A.DELAI_FOURNISSEUR_SUPPOSE + ' jours supposés') >= 0);
+  }],
   ['§38 plusieurs livraisons et retours : pas de double comptage', A => {
     const r = A.montantCommande({ lignes: [{ quantite: 60, pa_ht: 1.5 }, { quantite: 40, pa_ht: 1.5 }, { quantite: -10, pa_ht: 1.5 }] });
     eq(r.centimes, 13500); eq(r.quantite_commandee, 90);
@@ -474,6 +480,8 @@ const MUTANTS = [
   ['avoir ignoré', 'const montantNet = qNet * pa.v - avv;', 'const montantNet = qNet * pa.v;'],
   ['ordre saisi du même jour ignoré', 'it.cle_tri = tousOrdonnes ? it.ordre : it.indice;', 'it.cle_tri = it.indice;'],
   ['pré-remplissage présenté comme mesuré', 'return resultat(q.v, ESTIME, hyp, { source: \'dernier_releve\'', 'return resultat(q.v, MESURE, hyp, { source: \'dernier_releve\''],
+  ['délai fournisseur supposé non exporté', 'METHODE_FIFO, DELAI_FOURNISSEUR_SUPPOSE,', 'METHODE_FIFO,'],
+  ['délai fournisseur supposé de valeur différente', 'const DELAI_FOURNISSEUR_SUPPOSE = 30;', 'const DELAI_FOURNISSEUR_SUPPOSE = 45;'],
 ];
 
 const survivants = [];
