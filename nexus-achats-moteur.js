@@ -1278,7 +1278,7 @@
     let total = 0, discontinue = false;
     for (const p of candidates) {
       if (total >= OBSERVATION_MINIMALE) break;
-      if (retenues.some(r => p.debut <= r.fin && p.fin >= r.debut)) { exclues.push({ debut: p.debut, fin: p.fin, motif: 'lot_chevauchant' }); continue; }
+      if (retenues.some(r => p.debut <= r.fin && p.fin >= r.debut)) { const m = 'lot_chevauchant'; exclues.push({ debut: p.debut, fin: p.fin, motif: m }); continue; }
       const prec = retenues[retenues.length - 1];
       if (prec && ecartJours(p.fin, prec.debut) !== 1) discontinue = true;
       retenues.push({ debut: p.debut, fin: p.fin, jours: periodeJours(p) });

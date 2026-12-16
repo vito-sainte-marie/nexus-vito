@@ -330,7 +330,7 @@
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa3m1"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa3m2"></script>
 <script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
 <script src="nexus-achats-import.js?v=20261216-pa3m1"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
@@ -605,7 +605,7 @@ function peutVoirAchats(employee) {
       + '</div>';
     const g = m.serie;
     const graphe = ndM1(g) ? '<p class="ach-kpi-note" data-motif-m1="' + esc((ag.valeur_stock && ag.valeur_stock.motif) || (g && g.motif) || 'inconnu') + '">' + esc(motifLib((ag.valeur_stock && ag.valeur_stock.motif) || (g && g.motif))) + '</p>'
-      : '<div class="ach-svg-cadre" data-graphe-m1="1">' + graphiqueM1(g, 'Ventes prévues cumulées HT depuis le relevé du ' + dateFr(ctx.date_releve) + ', plafonnées à la valeur du stock', 'Ligne horizontale : valeur du stock relevé. Courbe : ventes prévues cumulées. Marqueur : ' + g.marqueur_fin.libelle + '.') + '</div>'
+      : '<div class="ach-svg-cadre" data-graphe-m1="1">' + graphiqueM1(g, 'Ventes prévues cumulées HT depuis le relevé du ' + dateFr(ctx.date_releve) + ', arrêtées à la valeur du stock', 'Ligne horizontale : valeur du stock relevé. Courbe : ventes prévues cumulées. Marqueur : ' + g.marqueur_fin.libelle + '.') + '</div>'
         + '<ul class="ach-legende"><li><span class="ach-sw" style="border-top-style:dashed"></span>Ventes prévues cumulées HT (hypothèse)</li><li><span class="ach-sw" style="border-top-color:var(--t-text)"></span>Valeur du stock relevé HT</li></ul>';
     return etat + cartes + sv + ci
       + '<div class="ach-graphique carte-op" style="margin-top:10px">' + graphe + '</div>'
