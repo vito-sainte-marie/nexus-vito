@@ -217,7 +217,11 @@ const CAS = [
   // ---------- Définitions exportées dans VOCABULAIRE (format fiche #633) ----------
   ['Définitions : concordance et format', M => {
     const D = M.VOCABULAIRE.definitions;
-    eq(Object.keys(D).sort().join(), 'autonomie_globale,besoin_cumule,solde_apres_compensation', 'trois définitions');
+    eq(Object.keys(D).sort().join(), 'autonomie_globale,besoin_cumule,marge_brute,solde_apres_compensation', 'quatre définitions');
+    // C3 (revue de Guardian sur PA-3) : la marge d'Optima dit qu'elle exclut les services et se distingue de celle de Produits.
+    eq(D.marge_brute.libelle, 'Marge brute HT hors services', 'libellé de la marge d\'Optima');
+    assert.ok(/services exclus/.test(D.marge_brute.definition) && /page Produits/.test(D.marge_brute.definition), 'définition de la marge : services exclus, différence avec Produits');
+    assert.ok(D.marge_brute.moteur.some(x => x.fonction === 'margesPeriode'), 'marge : renvoi au calcul inchangé (margesPeriode)');
     Object.keys(D).forEach(k => {
       const d = D[k];
       eq(d.id, k, k + ' id'); eq(d.libelle, M.LIBELLES_AGREGATS[k], k + ' libellé concordant'); eq(d.domaine, 'Achats', k + ' domaine');
@@ -261,6 +265,9 @@ PAGE_OK.forEach(([nom]) => console.log('  ok  ' + nom));
 
 // ---------- Mutants du moteur : un au moins par règle ----------
 const MUTANTS = [
+  // C3
+  ['libellé de marge sans « hors services »', [["marge_brute: 'Marge brute HT hors services',", "marge_brute: 'Marge brute HT',"]]],
+  ['définition de marge muette sur les services', [['services exclus. Elle diffère', 'Elle diffère']]],
   // A1
   ['couverture = moyenne des couvertures', [['const taux = deuxDecimales(ca / achat * 100);',
     'const taux = deuxDecimales(L.filter(x => x && lire(x.achat_ht).v > 0 && lire(x.ca_attribuable_ht).v !== null).reduce((s, x) => s + lire(x.ca_attribuable_ht).v / lire(x.achat_ht).v, 0) / n * 100);']]],

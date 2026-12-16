@@ -293,6 +293,8 @@
   .ach-scen-table th:first-child, .ach-scen-table td:first-child{text-align:left; width:34%;}
   .ach-scen-table th[aria-current="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
   .ach-scen-table .mnt{font-size:13px;}
+  /* Phrase d'état du simulateur : taille du texte courant (13 px, comme les cellules), jamais plus grosse que le corps. */
+  .ach-sim-etiq{margin:0 0 10px; font-size:13px; line-height:1.45; color:var(--t-text);}
   .ach-prepa{margin:28px 4px; padding:18px 16px; font-size:15px; line-height:1.5; color:var(--t-text);}
   @media (prefers-reduced-motion:reduce){ .carte-op, .ach-onglet, .ach-btn{transition:none;} .carte-op:hover{transform:none;} }
 </style>
@@ -312,7 +314,7 @@
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa3b"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa3c"></script>
 <script src="nexus-achats-import.js?v=20261216-pa3"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
@@ -467,8 +469,16 @@ function peutVoirAchats(employee) {
       + '<div class="ach-kpi-calcul"><button type="button" class="ach-lien" data-calcul="' + o.id + '" aria-expanded="false" aria-controls="achCalcul-' + o.id + '">Voir le calcul</button></div>'
       + '</article>' + '\u0001' + calculHtml(o.id, o.lib, o.defId, r, o.parts);
   }
+  /* Fiabilité générale de la zone de contexte : celle de la période d'import (etat_periode.fiabilite) quand les données viennent
+     d'un import ; sinon (jeu fictif) la moins fiable des cartes. Le libellé dit laquelle des deux est affichée. */
+  const generalPerimetre = (a) => (JEU.etat_periode && JEU.etat_periode.fiabilite) ? JEU.etat_periode.fiabilite : fiabilitePerimetre(a);
+  function badgeContexte(a) {
+    const ep = JEU.etat_periode;
+    if (ep && ep.fiabilite) return '<span data-ctx-fiab="periode">Fiabilité de l\'import de la période : ' + fiab(ep.fiabilite, ep.motif) + (ep.motif ? ' <span class="ach-motif" data-motif="' + esc(ep.motif) + '">' + esc(motifCourt(ep.motif)) + bulleDef(unique(ep.motifs || [ep.motif]).map(motifLib).join(' '), 'Motif') + '</span>' : '') + '</span>';
+    return '<span data-ctx-fiab="indicateurs">Fiabilité des indicateurs : ' + fiab(fiabilitePerimetre(a)) + '</span>';
+  }
   function zoneContexte() {
-    const a = agregat(), f = fiabilitePerimetre(a), dp = a.dp;
+    const a = agregat(), dp = a.dp;
     const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.libelle) + '</option>').join('');
     let delai = '';
     if (dp.variable) delai = '<span class="ach-delais-var" data-delais="variables">Délais variables</span><button type="button" class="ach-lien ach-lien-i" data-delais-detail="1" aria-expanded="false" aria-controls="achDelaisDetail" aria-label="Détail des délais fournisseur">' + ICONE_INFO + '</button>';
@@ -478,7 +488,7 @@ function peutVoirAchats(employee) {
       + '<div class="ach-ctx-station"><span class="ach-ctx-lib">Station</span><span class="ach-ctx-val" data-station="1">' + afficherStation(JEU.station) + '</span></div>'
       + '<div><label class="ach-ctx-lib" for="achPeriode">Période</label><select class="ach-champ" id="achPeriode">' + opt(JEU.periodes, E.periode) + '</select></div>'
       + '<div><label class="ach-ctx-lib" for="achCategorie">Catégorie</label><select class="ach-champ" id="achCategorie">' + opt(JEU.categories, E.categorie) + '</select></div>'
-      + '<p class="ach-ctx-ligne" data-ctx-ligne="1">Dernière actualisation le ' + esc(dateFr(JEU.actualisation)) + ' · ' + fiab(f) + (delai ? ' · ' + delai : '') + '</p>' + detail + '</div></section>';
+      + '<p class="ach-ctx-ligne" data-ctx-ligne="1">Dernière actualisation le ' + esc(dateFr(JEU.actualisation)) + ' · ' + badgeContexte(a) + (delai ? ' · ' + delai : '') + '</p>' + detail + '</div></section>';
   }
   /* Détail des délais, à la demande : regroupement par délai (nombre de références), le délai supposé est dit. */
   function detailDelais() {
@@ -488,8 +498,10 @@ function peutVoirAchats(employee) {
   }
   /* Les panneaux de calcul suivent chaque paire de cartes : la paire reste sur une même rangée à l'ouverture. */
   const paires = (L) => { let s = ''; for (let k = 0; k < L.length; k += 2) { const P = L.slice(k, k + 2).map((x) => x.split('\u0001')); s += P.map((x) => x[0]).join('') + P.map((x) => x[1]).join(''); } return s; };
+  /* Décision A2 : la part du stock sans vente observée, calculée par le moteur, est dite sur les cartes Immobilisation et Rotation dès qu'elle dépasse zéro. */
+  const sansVente = (r) => (r && r.valeur > 0) ? ' <span data-sans-vente="1">Dont ' + montantHtml(r.valeur, { decimales: 2 }) + ' sans vente observée.</span>' : '';
   function zoneKpis() {
-    const a = agregat(), ag = a.ag, aut = a.aut, f = fiabilitePerimetre(a), D = DEF();
+    const a = agregat(), ag = a.ag, aut = a.aut, f = generalPerimetre(a), D = DEF();
     const periode = (JEU.periodes.find((p) => p.id === E.periode) || {}).libelle || '';
     const compensation = (ag.couverture_globale.achat_couvert_par_les_ventes === true && ag.besoin_cumule.valeur > 0)
       ? ' Les ventes couvriraient globalement vos achats. Certaines références présentent néanmoins un montant cumulé de ' + euros(ag.besoin_cumule.valeur) + ' restant à couvrir avant compensation par les excédents des autres produits.' : '';
@@ -500,10 +512,10 @@ function peutVoirAchats(employee) {
     const defFin = entreesFin.map((x) => (x.t ? x.t + ' : ' : '') + x.d).join(' ');
     const nbBesoin = ag.besoin_cumule.valeur === null || ag.besoin_cumule.valeur === undefined ? tiret(ag.besoin_cumule.motif) : montantHtml(ag.besoin_cumule.valeur, { decimales: 2 });
     return '<section class="ach-zone" aria-label="Indicateurs"><h2 class="m-sr">Indicateurs</h2><div class="ach-kpis">' + paires([
-      carteKpi({ id: 'marge_brute', dim: 'Rentabilité', lib: 'Marge brute HT', bulle: iconeCarte(null, 'Marge brute HT'), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.' })
-      , carteKpi({ id: 'valeur_stock', dim: 'Immobilisation', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' })
+      carteKpi({ id: 'marge_brute', dim: 'Rentabilité', lib: esc(D.marge_brute.libelle), bulle: iconeCarte(D.marge_brute.definition, D.marge_brute.libelle), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.', defId: 'marge_brute' })
+      , carteKpi({ id: 'valeur_stock', dim: 'Immobilisation', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' + sansVente(ag.valeur_stock_sans_vente) })
       , carteKpi({ id: 'couverture', dim: 'Financement', lib: esc(ag.couverture_globale.libelle), bulle: iconeCarte(defFin, ag.couverture_globale.libelle, entreesFin), res: ag.couverture_globale, general: f, valeur: pctC(ag.couverture_globale.valeur, 'couverture'), couvert: ag.couverture_globale.achat_couvert_par_les_ventes, note: 'Besoin cumulé : ' + nbBesoin + '.', defId: 'besoin_cumule', parts: [{ id: 'couverture', titre: ag.couverture_globale.libelle, val: pctHtmlPlain(ag.couverture_globale.valeur), texte: 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.' }, { id: 'besoin_cumule', titre: D.besoin_cumule.libelle, val: euroPlain(ag.besoin_cumule.valeur), texte: D.besoin_cumule.definition }, { id: 'solde', titre: D.solde_apres_compensation.libelle, val: euroPlain(ag.solde_apres_compensation.valeur), texte: D.solde_apres_compensation.definition + compensation }] })
-      , carteKpi({ id: 'autonomie', dim: 'Rotation', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')), defId: 'autonomie_globale' })
+      , carteKpi({ id: 'autonomie', dim: 'Rotation', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')) + sansVente(aut.dont_sans_vente), defId: 'autonomie_globale' })
 ])
       + '</div></section>';
   }
@@ -657,7 +669,7 @@ function peutVoirAchats(employee) {
   }
 
   /* ---------- Tableau compact : une ligne par référence, rendu progressif ---------- */
-  const COLS = [['libelle', 'Référence'], ['marge_unitaire', 'Marge unitaire'], ['marge_periode', 'Marge période'], ['autonomie', 'Autonomie'], ['valeur_stock', 'Stock HT'], ['couverture', 'Couverture'], ['situation', 'Situation'], ['fiabilite', 'Fiabilité']];
+  const COLS = [['libelle', 'Référence'], ['marge_unitaire', 'Marge unitaire'], ['marge_periode', MOT().LIBELLES_AGREGATS.marge_brute], ['autonomie', 'Autonomie'], ['valeur_stock', 'Stock HT'], ['couverture', 'Couverture'], ['situation', 'Situation'], ['fiabilite', 'Fiabilité']];
   const CLES_CELLULES = ['marge_unitaire', 'marge_periode', 'autonomie', 'valeur_stock', 'couverture'];
   const LIBELLES_SITUATION_PAGE = { couvert: 'Couvert', partiel: 'Partiel', non_determinee: 'Non déterminée' };
   /* Une cellule du moteur devient une valeur écrite : tiret accessible (jamais zéro) ou nombre mis en forme, sans calcul. */
@@ -730,7 +742,7 @@ function peutVoirAchats(employee) {
     return '<div class="ach-lg-det" id="' + idDet + '" role="region" aria-label="Détail de ' + esc(l.libelle) + '"><dl class="ach-detail">'
       + (r.note ? '<div class="ach-detail-note"><dt>Note</dt><dd>' + esc(r.note) + '</dd></div>' : '')
       + dt('Catégorie', esc(l.categorie)) + dt('Taux de marge', tm.valeur === null ? tiret(tm.motif) : pct(tm.valeur)) + dt('Taux de marque', tq.valeur === null ? tiret(tq.motif) : pct(tq.valeur))
-      + dt('Marge unitaire', valeurCell(c.marge_unitaire, 'montant'), 1) + dt('Marge période', valeurCell(c.marge_periode, 'montant'), 1) + dt('Autonomie', valeurCell(c.autonomie, 'jours'), 1)
+      + dt('Marge unitaire', valeurCell(c.marge_unitaire, 'montant'), 1) + dt(esc(M.LIBELLES_AGREGATS.marge_brute), valeurCell(c.marge_periode, 'montant'), 1) + dt('Autonomie', valeurCell(c.autonomie, 'jours'), 1)
       + dt('Situation', esc(LIBELLES_SITUATION_PAGE[l.situation]), 1) + dt('Fiabilité', fiab(l.fiab, l.nds[0]), 1) + '</dl>'
       + (motifs.length ? '<ul class="ach-motifs">' + motifs.map((m) => '<li data-motif="' + esc(m) + '">' + esc(motifLib(m)) + '</li>').join('') + '</ul>' : '')
       + (r.analyse ? '<button type="button" class="ach-lien" data-voir="' + esc(l.id) + '">Voir la couverture de cette référence</button>' : '') + '</div>';

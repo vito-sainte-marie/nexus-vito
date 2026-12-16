@@ -140,6 +140,8 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       await bascule('visible'); await p.waitForTimeout(800); const d2 = await etat(p); await ctx.close(); const apres = d2.req.slice(d1.req.length);
       return { ok: sansPub.every((q) => q.table === 'import_batches') && compte(sansPub, 'products') === 0 && compte(apres, 'products') === 1 && compte(apres, 'rpc:nexus_stock_lire_etat') === 1 && apres.every((q) => filtreSite(q, A)) && d2.periodes.indexOf('2026-11-11_2026-11-20') >= 0,
         detail: 'sans publication : ' + sansPub.map((q) => q.table).join(', ') + ' ; après publication : ' + compte(apres, 'products') + ' lecture products, ' + compte(apres, 'rpc:nexus_stock_lire_etat') + ' lecture stock' }; },
+    // C2 (revue de Guardian sur PA-3) : le badge de la zone de contexte dit de quoi il parle, la fiabilité de l'import de la période.
+    ctxFiab: async (srv) => { const { ctx, p } = await ouvrir(srv, { role: 'manager' }); const t = await p.evaluate(() => { const e = document.querySelector('.ach-contexte [data-ctx-fiab]'); return e ? e.getAttribute('data-ctx-fiab') + '|' + e.innerText.trim() : ''; }); await ctx.close(); return { ok: /^periode\|Fiabilité de l'import de la période : \S/.test(t), detail: t || 'aucun badge nommé' }; },
     natures: async (srv) => { const { ctx, p } = await ouvrir(srv, { role: 'manager', pannes: { produits_nature_reference: true } }); const d = await etat(p); await ctx.close(); return { ok: /n'ont pas pu être lues/.test(d.alerte || '') && d.kpi.length === 0, detail: (d.alerte || 'aucun message').trim() }; },
   };
 
@@ -154,7 +156,7 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
     const NOMS = { filtre: 'filtre de site explicite sur chaque requête (créateur, qui voit tous les sites)', nomCreateur: 'nom de station : celui du site du compte, jamais celui de l\'autre site (créateur)',
       nomRepli: 'nom de station absent : repli sur l\'identifiant du site, jamais le nom de l\'autre site (créateur)', uneLecture: 'une lecture par source à l\'ouverture',
       parReference: 'aucune requête par référence : le nombre de requêtes ne dépend pas du nombre de références', periode: 'changement de période : une lecture products sur la période choisie, filtrée sur le site',
-      retour: 'retour sur l\'onglet : seule la fraîcheur est lue sans nouvel import ; après publication, la vue est relue', couvertureAbsente: 'couverture non calculable : tiret sur sa carte, la page reste lisible', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
+      retour: 'retour sur l\'onglet : seule la fraîcheur est lue sans nouvel import ; après publication, la vue est relue', couvertureAbsente: 'couverture non calculable : tiret sur sa carte, la page reste lisible', ctxFiab: 'zone de contexte : le badge nomme la fiabilité de l\'import de la période', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
     for (const k of Object.keys(R)) { const v = await R[k](srv); ok(v.ok, NOMS[k] + ' (' + v.detail + ')'); }
     // 3. Cas sans période publiée : page calme, aucune lecture products.
     { const { ctx, p, erreurs } = await ouvrir(srv, { role: 'manager', mag: { sansLot: true } }); const d = await etat(p); await ctx.close();
@@ -173,6 +175,7 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       ['pourcentage absent mis en forme comme un nombre', 'couvertureAbsente', { 'NEXUS-Achats-v1.html': mut(PAGE, "if (!Number.isFinite(v)) return tiret('inconnu'); if (v < 0) return pct(v);", "if (!Number.isFinite(v) || v < 0) return pct(v);") }],
       ['relecture au retour retirée', 'retour', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (f !== FRAICHEUR) { FRAICHEUR = f; relire(true); }', 'if (f !== FRAICHEUR) { FRAICHEUR = f; }') }],
       ['relecture à chaque retour', 'retour', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (f !== FRAICHEUR) { FRAICHEUR = f; relire(true); }', '{ FRAICHEUR = f; relire(true); }') }],
+      ['badge de contexte anonyme (C2)', 'ctxFiab', { 'NEXUS-Achats-v1.html': mut(PAGE, "' · ' + badgeContexte(a) + (delai", "' · ' + fiab(fiabilitePerimetre(a)) + (delai") }],
       ['natures en échec ignorées', 'natures', { 'nexus-achats-import.js': mut(IMPORT, "if (n === null) throw new Error('NexusAchatsImport : lecture des natures en échec');", 'if (n === null) return [];') }],
     ];
     // La page est servie telle que construite (?v= estampillés) : un mutant de page part de l'arbre construit, jamais de la source.

@@ -77,6 +77,7 @@
     besoin_cumule: 'Besoin cumulé à couvrir',
     solde_apres_compensation: 'Solde commercial après compensation',
     autonomie_globale: 'Autonomie du stock',
+    marge_brute: 'Marge brute HT hors services',
   };
   // Définitions des agrégats, au format d'entrée du futur référentiel (fiche #633, section 3) pour être reprises
   // telles quelles par le lot R5. Aucun nombre dans un texte. revision et valideePar : un texte ne change pas
@@ -99,6 +100,13 @@
       definition: 'Valeur du stock au coût d\'achat divisée par le coût d\'achat des ventes d\'une journée, sur les mêmes références. Ce n\'est pas une moyenne des autonomies de chaque référence.',
       moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'autonomieGlobale', role: 'règle appliquée' })]),
       revision: 1, valideePar: null, fait: 'autonomie_rapport_des_sommes',
+    }),
+    // Même calcul que margesPeriode, inchangé : seul le libellé dit qu'il ne s'agit pas de la marge de Produits.
+    marge_brute: Object.freeze({
+      id: 'marge_brute', domaine: 'Achats', libelle: LIBELLES_AGREGATS.marge_brute,
+      definition: 'Prix de vente HT moins prix moyen pondéré d\'achat, multiplié par les quantités vendues, services exclus. Elle diffère de la marge brute de la page Produits, qui compte aussi les services.',
+      moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'margesPeriode', role: 'règle appliquée' })]),
+      revision: 1, valideePar: null, fait: 'marge_brute_hors_services',
     }),
   });
   VOCABULAIRE.definitions = DEFINITIONS_AGREGATS;
