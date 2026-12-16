@@ -2,7 +2,7 @@
 
 **Révision 2, après la revue de Guardian (#409, comm. 7779257987, sur la tête `fa1423ba`).** Hiérarchie validée. Arbitrages Q1 à Q6 et quatre corrections intégrés ; ils sont repérés par « Rév. 2 ». Fiche de conception seulement : aucune ligne de la page n'est modifiée par ce lot de documentation.
 
-**Suite fixée par Guardian** : PA-3 reste prioritaire. Les maquettes et captures de PA-6 ne viennent qu'**après l'annonce de la tête de PA-3**, avec cette révision. Aucun code de page dans PA-6 avant la revue des maquettes par Guardian.
+**Pictogrammes dédiés du gérant intégrés (comm. 7779516029, section 4.5).** **Suite fixée par Guardian** : PA-3 reste prioritaire. Les maquettes et captures de PA-6 ne viennent qu'**après l'annonce de la tête de PA-3**, avec cette révision. Aucun code de page dans PA-6 avant la revue des maquettes par Guardian.
 
 Sources : décision du gérant relayée par Guardian (#409, comm. 7778890386, section 2). Référentiel : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 7, 11, 12.1 à 12.10). Skill : `nexus-design-experience` (`.claude/skills/nexus-design-experience/SKILL.md`). Base : `origin/production` à `82d144cc2f1107757f1141fb398e3a77570fce6c` (PA-4 fusionné, #643).
 
@@ -77,7 +77,7 @@ Périmètre : lot de présentation. Aucun calcul, droit ou isolation multisite n
 | Nom de l'espace | « Vue d'ensemble », « Assortiment », « Simulateur » : le nom reste, pour se repérer et pour les liens existants. |
 | Question | « Où en suis-je ? », « Quels produits privilégier ? », « Combien commander ? ». |
 | Finalité (Rév. 2, textes arrêtés par Guardian, tirés du cahier) | Constater : « Voir où en sont vos achats et vos stocks. » Décider : « Analyser chaque référence et préparer vos décisions. » Anticiper : « Vérifier les conséquences d'une commande avant de la passer. » Étiquettes statiques, sans chiffre, identiques dans les deux modes. |
-| Pictogramme (Rév. 2) | `mod-resultats` (Constater), `mod-produits` (Décider), `act-calculatrice` (Anticiper), de `assets/icones/v2` via `nexus-icones.js`, version simplifiée 24 px en carte compacte. **Acceptés à titre provisoire** : des pictogrammes dédiés restent une décision du gérant, la même que pour l'icône d'Optima, en attente. Le composant lit le nom de l'icône dans une table unique, pour que le remplacement ne touche qu'une ligne. Aucune icône dessinée dans la page. |
+| Pictogramme (Rév. 2, pictogrammes dédiés du gérant, #409 comm. 7779516029) | `optima-constater` (Vue d'ensemble), `optima-decider` (Assortiment), `optima-anticiper` (Simulateur), en remplacement des icônes provisoires `mod-resultats`, `mod-produits` et `act-calculatrice`. Intégration en 4.5. |
 | Compteur (Rév. 2, Q3) | **Sur la carte Décider seulement** : le nombre de références à examiner (même ensemble que la liste courte et que le filtre), **lu dans le moteur**, en couleur neutre (aucune teinte d'alerte, aucun rouge ni ambre), avec le mot « à examiner » écrit. **Absent** si la valeur n'est pas disponible ; jamais « 0 » affiché pour un ensemble non calculé. Si l'ensemble est calculé et vide, la pastille est omise et la liste dit « Aucune référence à examiner. » |
 | Composant | `.carte-op` (12.2) : contour de 1 px, aucune bordure latérale colorée, survol de 180 ms, rayon 12 px. Aucune couleur en dur, jetons `--t-*`. |
 | Cible | Toute la carte est le bouton ; 44 px de haut au minimum. |
@@ -123,6 +123,21 @@ Lecture des positions dans le DOM de la page actuelle (`origin/production` à `8
 Projection pour la révision 2, sans h2 visible : cartes de navigation de 88 px à la place des onglets de 45 px (+43), bandeau de contexte ramené à deux lignes d'environ 72 px (-42 par rapport aux 114 px actuels, sur la base du bandeau compact de 5.5), puis les quatre cartes : le bas des quatre cartes tombe vers 705, et le **diagnostic (trois lignes d'environ 24 px) commence vers 720 et se termine vers 792 : visible dans les 800 px**. Avec un h2 visible (environ 30 px de plus), le diagnostic se termine vers 822 : **sous la ligne de flottaison**. Conclusion : **le h2 visible n'est pas gardé**. La mesure sera refaite par l'épreuve N20 sur le banc au code ; en dessous de la marge de 8 px, le bandeau de contexte est réduit à une ligne en bureau.
 
 À 390 x 844 (mobile), la répétition est de toute façon exclue : la question de l'espace actif figure déjà sous la rangée de cartes (section 6).
+
+### 4.5 Intégration des pictogrammes dédiés (Rév. 2)
+
+Assets : branche `claude/optima-icones-assets`, commit `f08204a4`, trois dossiers `assets/icones/v2/optima-constater`, `optima-decider`, `optima-anticiper` (douze fichiers chacun : SVG détaillé et SVG 24 px, WebP @1x, @2x, @3x, en Sombre et en Jour avec le suffixe `-jour`). Récupérés dans cette PR par `git checkout f08204a4 -- <dossiers>`, **sans fusion** de la branche. Contrôle fait : aucun SVG ne contient de script, de `foreignObject`, d'`image`, d'`use` ni de ressource externe (seul l'espace de noms `w3.org/2000/svg` apparaît) ; les WebP font 48, 96 et 144 px.
+
+| Règle | Application |
+|---|---|
+| Remplacement **local** | Le choix de l'icône de chaque carte se fait dans **la table des cartes de navigation d'Optima** (une ligne par espace), jamais dans les registres partagés. `mod-resultats`, `mod-produits` et `act-calculatrice` restent en place pour leurs autres usages. |
+| Enregistrement | `nexus-icones.js` reçoit **une entrée par identifiant** (registre `OPTIMA`, trois lignes) et le seul raccord nécessaire à sa résolution par famille : une ligne dans `FAMILLES` (variante Jour automatique, comme les catégories et les rôles), deux alias (`attributsOptima`, `imgOptima`) et l'export. Aucun autre changement. `?v=` relevé sur les 62 pages qui chargent le script. |
+| Tailles | Jusqu'à 24 px CSS : `-24.svg` (Sombre) et `-24-jour.svg` (Jour). Au-delà : WebP @1x, @2x, @3x (48, 96, 144 px), suffixe `-jour` avant `@` en thème clair. |
+| Carte compacte | 24 px **y compris sur tablette**. Les SVG détaillés sont réservés aux grandes tailles (non utilisées par les cartes de navigation). |
+| Accessibilité | Icône décorative : `alt=""` et `aria-hidden="true"`. La carte garde son libellé accessible (intention et nom d'espace). Cible tactile de la carte : 44 px au minimum. |
+| La coche de Décider | Elle fait partie du dessin. **Elle n'indique aucune validation métier** : aucune logique, aucun état, aucune couleur d'état ne s'y attache ; elle ne change jamais avec les données. |
+
+Épreuves N23 à N27 (section 12) ; le test des assets et du registre est déjà écrit : `test_optima_icones_20261216.js`.
 
 ## 5. Ce que contient chaque espace
 
@@ -326,7 +341,13 @@ Toutes dans un nouveau `test_achats_pa6_<date>.js` (arbre construit, navigateur 
 | N21 | Filtre « Prix d'achat à compléter » | Sa place existe dans la rangée (défilement horizontal au mobile) ; rendu seulement avec une règle moteur ; compteur lu du moteur | filtre rendu en dur |
 | N22 | Utilisateurs | La page est accessible aux rôles gérant, manager et créateur (jeu de rôles du banc) et refusée aux autres | rôle caissier admis |
 
-Mutants listés dans le corps de la PR de code, comme en PA-4.
+| N23 | Remplacement local des pictogrammes | Les trois identifiants Optima sont résolus par la table des cartes ; `mod-resultats`, `mod-produits`, `act-calculatrice` donnent encore leurs fichiers d'origine (**écrit : `test_optima_icones_20261216.js`**) | remplacement non local qui écrase ou duplique une icône partagée |
+| N24 | Taille et format par thème | ≤ 24 px : `-24.svg` et `-24-jour.svg` ; au-delà : WebP @1x, @2x, @3x avec `-jour` avant `@` (**écrit**) | bascule de taille erronée ; Jour ignoré ; SVG au lieu de WebP |
+| N25 | Icône décorative | `alt=""` et `aria-hidden="true"` dans la page, libellé accessible porté par la carte (**registre écrit**, rendu dans la page au code) | `alt` non vide |
+| N26 | Cible tactile de la carte | Hauteur et largeur de chaque carte ≥ 44 px à 1280, 390 et 320 (au code) | carte de 40 px |
+| N27 | Coche de Décider sans sens métier | Aucune classe, aucun attribut de donnée, aucune couleur d'état sur l'icône ; même rendu quelles que soient les données (au code) ; fichiers sans script ni ressource externe (**écrit**) | classe d'état ajoutée sur l'icône ; SVG avec ressource externe |
+
+Mutants listés dans le corps de la PR de code, comme en PA-4. Les mutants de N23, N24, N25 et N27 (fichiers) sont déjà exécutés par `test_optima_icones_20261216.js`.
 
 ## 13. Livrables prévus
 
@@ -371,7 +392,8 @@ Les sept étapes de la section 7.1, capturées en bureau puis en mobile, en Jour
 
 ## 14. Impact sur l'existant
 
-- `NEXUS-Achats-v1.html` seulement (barre d'onglets, `rendreVue`, rendu d'Assortiment, `examiner`, `simulerRef`, bandeau de contexte, cartes de navigation). Aucun fichier partagé (`nexus-reveal.js`, `nexus-skeleton.js`, `nexus-montant.js`) : si l'un d'eux devait bouger, arrêt et demande sur #409.
+- **`nexus-icones.js`** (trois entrées et un raccord, section 4.5), trois dossiers d'assets, `?v=` relevé sur les pages qui le chargent (changement déjà fait dans cette PR).
+- `NEXUS-Achats-v1.html` seulement pour la suite (barre d'onglets, `rendreVue`, rendu d'Assortiment, `examiner`, `simulerRef`, bandeau de contexte, cartes de navigation). Aucun fichier partagé (`nexus-reveal.js`, `nexus-skeleton.js`, `nexus-montant.js`) : si l'un d'eux devait bouger, arrêt et demande sur #409.
 - Moteur (`nexus-achats-moteur.js`) et jeu fictif : inchangés par ce lot. La liste lit un champ **par référence** déjà produit par le moteur (besoin résiduel, valeur immobilisée) ; si le raccordement de PA-3 expose ces champs sous un autre nom, la fiche suit PA-3. Le jeu fictif ne fournit aujourd'hui qu'une référence désignée à la main : le code PA-6 la remplace par la lecture du besoin résiduel de chaque référence.
 - **Séquencement** : PA-3 d'abord ; la révision de la page PA-6 repart de la tête de PA-3 (les mêmes fichiers sont touchés).
 - `test_achats_pa1_20261215.js` et `test_achats_pa4_20261216.js` lisent le tableau dans `#pan-vue` : réancrage vers `#pan-assortiment` et nouveau mutant « tableau aussi en Vue d'ensemble ». Les épreuves de PA-4 sur les cartes, le graphique et les bulles ne bougent pas.
@@ -385,7 +407,7 @@ Les sept étapes de la section 7.1, capturées en bureau puis en mobile, en Jour
 | Q1 | Graphique et synthèse d'une référence | En Assortiment, dans le détail de la référence ouverte ; la Vue d'ensemble garde quatre cartes, diagnostic, liste courte | 5.1, 5.3 |
 | Q2 | Références à examiner | Besoin résiduel supérieur à 0, lu dans le moteur ; valeur immobilisée décroissante (A4) ; cinq au plus avec le total ; même ensemble comme filtre ; règle dans la bulle (i) ; filtre de lecture, pas une orientation | 5.2 |
 | Q3 | Compteur | Sur la carte Décider, neutre, absent si non disponible, jamais « 0 » | 4.1, N17 |
-| Q4 | Pictogrammes | `mod-resultats`, `mod-produits`, `act-calculatrice`, provisoires ; dédiés = décision du gérant | 4.1 |
+| Q4 | Pictogrammes | Provisoires acceptés, puis **remplacés par les pictogrammes dédiés du gérant** (comm. 7779516029) : `optima-constater`, `optima-decider`, `optima-anticiper` | 4.1, 4.5 |
 | Q5 | Finalités | Trois phrases du cahier | 4.1 |
 | Q6 | Test des deux minutes | Cinq personnes, 4 sur 5 (comm. 7779257987), **remplacé** par la décision du gérant (comm. 7779307105) : le gérant seul, tâches chronométrées, toutes réussies, aucune hésitation de navigation, deux passes (1280 et 390) | 13.3 |
 
