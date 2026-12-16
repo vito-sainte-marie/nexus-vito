@@ -434,3 +434,14 @@ Cette section prime sur les §§ 5 et 15 en cas de divergence.
 7. **Manager** : les trois onglets sont masqués au-dessus du message de préparation.
 8. **Surtitre** : « NEXUS · PRODUITS ».
 9. **Un seul calcul, une seule voix** (à venir) : la page ne gardera aucune formule ; tout viendra du moteur PA-2, empilé sur sa tête à jour.
+
+## 17. Nom affiché : Optima (décision du gérant, Guardian 7755968173)
+
+La fonctionnalité s'appelle **Optima**. « Pilotage des achats » reste sa description fonctionnelle. Ce paragraphe prime sur « Pilotage des achats partout » (§ 1, § 6, arbitrage 8).
+- Titre : « Optima » ; phrase sous le titre : « Acheter juste. Vendre mieux. » ; surtitre : « NEXUS · PRODUITS ».
+- Menu : libellé « Optima », description « Pilotage des achats : acheter juste, vendre mieux. », rang 9,5 inchangé.
+- Onglet du navigateur : « Optima · Pilotage des achats ».
+- Texte du manager : « Optima est en préparation. Il s'ouvrira aux managers avec les données de la station. »
+- Inchangés : fichier `NEXUS-Achats-v1.html`, identifiant `mod-achats`, liens, noms d'épreuves.
+- Typographie du titre : traitement partagé de `nexus-entete.css`, variante `nx-entete--grand` comme Tempo (Manrope 500, 52 px au bureau, 38 px sous 641 px), aucune surcharge locale ; même balise Google Fonts que Tempo.
+- Photo d'en-tête fournie par le gérant (`assets/achats/`, 3:1, aplat sombre à gauche) : au bureau, texte sur l'aplat ; sous 900 px, la photo devient une bande au-dessus et le texte se pose dessous.
