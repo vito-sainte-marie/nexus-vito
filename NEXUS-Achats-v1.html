@@ -656,9 +656,9 @@ function peutVoirAchats(employee) {
   /* Le résultat filtré et trié est gardé tant que ni les lignes ni les réglages ne changent : une action ne trie qu'une fois. */
   let FILT = null;
   function lignesFiltrees() {
-    const src = lignesModele(), cle = [E.categorie, E.filtre, E.recherche, E.tri, E.sens].join('\u0001');
-    if (FILT && FILT.src === src && FILT.cle === cle) return FILT.liste;
-    const liste = calculerLignesFiltrees(); FILT = { src, cle, liste }; return liste;
+    const modele = lignesModele(), cle = [E.categorie, E.filtre, E.recherche, E.tri, E.sens].join('\u0001');
+    if (FILT && FILT.modele === modele && FILT.cle === cle) return FILT.liste;
+    const liste = calculerLignesFiltrees(); FILT = { modele, cle, liste }; return liste;
   }
   function calculerLignesFiltrees() {
     const t = E.recherche.toLowerCase();
