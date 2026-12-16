@@ -463,3 +463,6 @@ Skeleton et Reveal chargés, déclenchement par `nsk-ready`, durées lues dans l
 ### Chiffres (7756524410)
 Aucune police mono sur un chiffre de la page : Plex Sans à chiffres tabulaires pour les montants et les autres chiffres.
 
+### Un seul calcul (12.4), point 8
+La page est empilée sur #637 : le simulateur et la comparaison des trois commandes passent par `analyserCommande` et `comparerScenarios`, le délai par défaut et la méthode FIFO sont lus du moteur, chaque « Non disponible » affiche le libellé du moteur. Aucune formule dans la page. Chaque saisie est transmise qualifiée (`simule`, `estime` pour le relevé), jamais en nombre nu. Le simulateur devient libre (toute quantité) ; le graphique de simulation est retiré (le moteur ne fournit pas de série). Concordance au centime avec les témoins du cahier (90, 150, 225 € ; 200, 120, 80 % ; besoin 0, 0, 45 €).
+
