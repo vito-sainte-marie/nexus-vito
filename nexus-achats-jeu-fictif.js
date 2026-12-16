@@ -1,8 +1,8 @@
 // Jeu fictif nommé JEU_FICTIF_ACHATS_V1 (PA-1 : Pilotage des achats). Toutes les valeurs sont inventées : aucune donnée de station, aucun nom d'article ou de personne réel.
-// Les valeurs affichées sont écrites ici (aucun moteur en PA-1) ; leur cohérence arithmétique est vérifiée par test_achats_pa1_20261215.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
+// Les valeurs affichées sont écrites ici (le moteur est PA-2 ; la page ne calcule que de simples rapports d'une saisie) ; leur cohérence arithmétique est vérifiée par test_achats_pa1_20261215.js. Aucun réseau, aucune lecture de base, aucun identifiant de site.
 (function (global) {
-  'use strict';
-  global.JEU_FICTIF_ACHATS_V1 = {
+'use strict';
+global.JEU_FICTIF_ACHATS_V1 = {
  "nom": "JEU_FICTIF_ACHATS_V1",
  "version": 1,
  "site": null,
@@ -51,16 +51,16 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 100.0,
+    "v": 100,
     "f": "mesure"
    },
    "taux_marque": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "stock": 30,
    "valeur_stock": {
-    "v": 45.0,
+    "v": 45,
     "f": "estime",
     "h": "stock théorique"
    },
@@ -71,17 +71,17 @@
    },
    "commande": {
     "quantite": 100,
-    "achat_ht": 150.0,
-    "ca_ht": 210.0,
+    "achat_ht": 150,
+    "ca_ht": 210,
     "ventes_attribuables": 70
    },
    "couverture": {
-    "v": 140.0,
+    "v": 140,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -102,7 +102,7 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "taux_marque": {
@@ -111,28 +111,28 @@
    },
    "stock": 60,
    "valeur_stock": {
-    "v": 144.0,
+    "v": 144,
     "f": "estime",
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 45.0,
+    "v": 45,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 120,
-    "achat_ht": 288.0,
-    "ca_ht": 216.0,
+    "achat_ht": 288,
+    "ca_ht": 216,
     "ventes_attribuables": 60
    },
    "couverture": {
-    "v": 75.0,
+    "v": 75,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 72.0,
+    "v": 72,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -150,41 +150,48 @@
    "note": "Prix d'achat absent",
    "marge_unitaire": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "taux_marge": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "taux_marque": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "stock": 24,
    "valeur_stock": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "autonomie_j": {
-    "v": 40.0,
+    "v": 40,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": null,
    "couverture": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "besoin": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_achat_absent"
    },
    "fiabilite": "non_disponible",
    "ventes_unites": {
     "mois": 18,
     "30j": 18,
     "annee": 198
-   }
+   },
+   "motif": "prix_achat_absent"
   },
   {
    "id": "REF-04",
@@ -193,42 +200,49 @@
    "note": "Prix de vente nul",
    "marge_unitaire": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_vente_nul"
    },
    "taux_marge": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_vente_nul"
    },
    "taux_marque": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_vente_nul"
    },
    "stock": 40,
    "valeur_stock": {
-    "v": 44.0,
+    "v": 44,
     "f": "estime",
     "h": "stock théorique"
    },
    "autonomie_j": {
     "v": null,
     "f": "non_disponible",
-    "h": "Aucune vente observée"
+    "h": "Aucune vente observée",
+    "m": "aucune_vente_observee"
    },
    "commande": null,
    "couverture": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_vente_nul"
    },
    "besoin": {
     "v": null,
-    "f": "non_disponible"
+    "f": "non_disponible",
+    "m": "prix_vente_nul"
    },
    "fiabilite": "non_disponible",
    "ventes_unites": {
     "mois": 0,
     "30j": 0,
     "annee": 0
-   }
+   },
+   "motif": "prix_vente_nul"
   },
   {
    "id": "REF-05",
@@ -240,37 +254,37 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 100.0,
+    "v": 100,
     "f": "mesure"
    },
    "taux_marque": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "stock": 150,
    "valeur_stock": {
-    "v": 120.0,
+    "v": 120,
     "f": "estime",
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 50.0,
+    "v": 50,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 200,
-    "achat_ht": 160.0,
-    "ca_ht": 256.0,
+    "achat_ht": 160,
+    "ca_ht": 256,
     "ventes_attribuables": 160
    },
    "couverture": {
-    "v": 160.0,
+    "v": 160,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -305,13 +319,13 @@
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 12.0,
+    "v": 12,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 60,
-    "achat_ht": 192.0,
+    "achat_ht": 192,
     "ca_ht": 247.5,
     "ventes_attribuables": 45
    },
@@ -321,7 +335,7 @@
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -342,7 +356,7 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "taux_marque": {
@@ -351,28 +365,28 @@
    },
    "stock": 80,
    "valeur_stock": {
-    "v": 400.0,
+    "v": 400,
     "f": "estime",
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 96.0,
+    "v": 96,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 100,
-    "achat_ht": 500.0,
-    "ca_ht": 300.0,
+    "achat_ht": 500,
+    "ca_ht": 300,
     "ventes_attribuables": 40
    },
    "couverture": {
-    "v": 60.0,
+    "v": 60,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 200.0,
+    "v": 200,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -389,7 +403,7 @@
    "categorie": "B",
    "note": "",
    "marge_unitaire": {
-    "v": 1.0,
+    "v": 1,
     "f": "mesure"
    },
    "taux_marge": {
@@ -413,8 +427,8 @@
    },
    "commande": {
     "quantite": 90,
-    "achat_ht": 171.0,
-    "ca_ht": 203.0,
+    "achat_ht": 171,
+    "ca_ht": 203,
     "ventes_attribuables": 70
    },
    "couverture": {
@@ -423,7 +437,7 @@
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -444,37 +458,37 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 100.0,
+    "v": 100,
     "f": "mesure"
    },
    "taux_marque": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "stock": 200,
    "valeur_stock": {
-    "v": 120.0,
+    "v": 120,
     "f": "estime",
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 50.0,
+    "v": 50,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 240,
-    "achat_ht": 144.0,
-    "ca_ht": 180.0,
+    "achat_ht": 144,
+    "ca_ht": 180,
     "ventes_attribuables": 150
    },
    "couverture": {
-    "v": 125.0,
+    "v": 125,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -509,13 +523,13 @@
     "h": "stock théorique"
    },
    "autonomie_j": {
-    "v": 45.0,
+    "v": 45,
     "f": "estime",
     "h": "rythme des 30 derniers jours"
    },
    "commande": {
     "quantite": 30,
-    "achat_ht": 123.0,
+    "achat_ht": 123,
     "ca_ht": 165.6,
     "ventes_attribuables": 24
    },
@@ -525,7 +539,7 @@
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -546,7 +560,7 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "taux_marque": {
@@ -555,7 +569,7 @@
    },
    "stock": 95,
    "valeur_stock": {
-    "v": 209.0,
+    "v": 209,
     "f": "estime",
     "h": "stock théorique"
    },
@@ -566,12 +580,12 @@
    },
    "commande": {
     "quantite": 120,
-    "achat_ht": 264.0,
+    "achat_ht": 264,
     "ca_ht": 158.4,
     "ventes_attribuables": 48
    },
    "couverture": {
-    "v": 60.0,
+    "v": 60,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -597,11 +611,11 @@
     "f": "mesure"
    },
    "taux_marge": {
-    "v": 100.0,
+    "v": 100,
     "f": "mesure"
    },
    "taux_marque": {
-    "v": 50.0,
+    "v": 50,
     "f": "mesure"
    },
    "stock": 70,
@@ -617,17 +631,17 @@
    },
    "commande": {
     "quantite": 100,
-    "achat_ht": 95.0,
+    "achat_ht": 95,
     "ca_ht": 180.5,
     "ventes_attribuables": 95
    },
    "couverture": {
-    "v": 190.0,
+    "v": 190,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
    "besoin": {
-    "v": 0.0,
+    "v": 0,
     "f": "estime",
     "h": "délai fournisseur supposé : 30 jours"
    },
@@ -686,21 +700,21 @@
    "periodes": {
     "mois": {
      "marge_brute": {
-      "v": 153.0,
+      "v": 153,
       "f": "estime",
       "h": "Références sans prix exploitable exclues"
      }
     },
     "30j": {
      "marge_brute": {
-      "v": 153.0,
+      "v": 153,
       "f": "estime",
       "h": "Références sans prix exploitable exclues"
      }
     },
     "annee": {
      "marge_brute": {
-      "v": 1683.0,
+      "v": 1683,
       "f": "estime",
       "h": "Références sans prix exploitable exclues"
      }
@@ -708,7 +722,7 @@
    },
    "commun": {
     "valeur_stock": {
-     "v": 233.0,
+     "v": 233,
      "f": "estime",
      "h": "stock théorique; références sans prix d'achat exclues"
     },
@@ -718,7 +732,7 @@
      "h": "délai fournisseur supposé : 30 jours"
     },
     "besoin": {
-     "v": 72.0,
+     "v": 72,
      "f": "estime",
      "h": "délai fournisseur supposé : 30 jours"
     }
@@ -757,7 +771,7 @@
      "h": "délai fournisseur supposé : 30 jours"
     },
     "besoin": {
-     "v": 200.0,
+     "v": 200,
      "f": "estime",
      "h": "délai fournisseur supposé : 30 jours"
     }
@@ -810,49 +824,49 @@
  },
  "graphique": {
   "ref": "REF-01",
-  "achat_ht": 150.0,
+  "achat_ht": 150,
   "echeance_jour": 30,
   "aujourdhui_jour": 15,
   "points": [
    {
     "j": 0,
-    "ca": 0.0,
+    "ca": 0,
     "realise": true
    },
    {
     "j": 5,
-    "ca": 36.0,
+    "ca": 36,
     "realise": true
    },
    {
     "j": 10,
-    "ca": 72.0,
+    "ca": 72,
     "realise": true
    },
    {
     "j": 15,
-    "ca": 114.0,
+    "ca": 114,
     "realise": true
    },
    {
     "j": 20,
-    "ca": 156.0,
+    "ca": 156,
     "realise": false
    },
    {
     "j": 25,
-    "ca": 183.0,
+    "ca": 183,
     "realise": false
    },
    {
     "j": 30,
-    "ca": 210.0,
+    "ca": 210,
     "realise": false
    }
   ],
   "point_couverture": {
    "j": 19,
-   "ca": 150.0,
+   "ca": 150,
    "texte": "Couverture commerciale atteinte vers le 19e jour"
   }
  },
@@ -860,7 +874,7 @@
   "origine": {
    "quantite": 100,
    "prix_achat_ht": 1.5,
-   "prix_vente_ht": 3.0,
+   "prix_vente_ht": 3,
    "ventes_30j": 60,
    "stock_initial": 0,
    "delai_jours": 30
@@ -870,131 +884,140 @@
     "points": [
      {
       "j": 0,
-      "ca": 0.0
+      "ca": 0
      },
      {
       "j": 5,
-      "ca": 30.0
+      "ca": 30
      },
      {
       "j": 10,
-      "ca": 60.0
+      "ca": 60
      },
      {
       "j": 15,
-      "ca": 90.0
+      "ca": 90
      },
      {
       "j": 20,
-      "ca": 120.0
+      "ca": 120
      },
      {
       "j": 25,
-      "ca": 150.0
+      "ca": 150
      },
      {
       "j": 30,
-      "ca": 180.0
+      "ca": 180
      }
     ],
     "point_couverture": {
-     "j": 15.0,
-     "ca": 90.0
+     "j": 15,
+     "ca": 90
     },
     "quantite": 60,
-    "achat_ht": 90.0,
-    "ca_ht_30j": 180.0,
-    "couverture": 200.0,
-    "marge_realisee": 90.0,
+    "achat_ht": 90,
+    "ca_ht_30j": 180,
+    "couverture": 200,
+    "marge_realisee": 90,
     "stock_restant": 0,
-    "valeur_restante": 0.0,
-    "besoin_residuel": 0.0
+    "valeur_restante": 0,
+    "besoin_residuel": 0,
+    "fiabilite": "simule"
    },
    "100": {
     "points": [
      {
       "j": 0,
-      "ca": 0.0
+      "ca": 0
      },
      {
       "j": 5,
-      "ca": 30.0
+      "ca": 30
      },
      {
       "j": 10,
-      "ca": 60.0
+      "ca": 60
      },
      {
       "j": 15,
-      "ca": 90.0
+      "ca": 90
      },
      {
       "j": 20,
-      "ca": 120.0
+      "ca": 120
      },
      {
       "j": 25,
-      "ca": 150.0
+      "ca": 150
      },
      {
       "j": 30,
-      "ca": 180.0
+      "ca": 180
      }
     ],
     "point_couverture": {
-     "j": 25.0,
-     "ca": 150.0
+     "j": 25,
+     "ca": 150
     },
     "quantite": 100,
-    "achat_ht": 150.0,
-    "ca_ht_30j": 180.0,
-    "couverture": 120.0,
-    "marge_realisee": 90.0,
+    "achat_ht": 150,
+    "ca_ht_30j": 180,
+    "couverture": 120,
+    "marge_realisee": 90,
     "stock_restant": 40,
-    "valeur_restante": 60.0,
-    "besoin_residuel": 0.0
+    "valeur_restante": 60,
+    "besoin_residuel": 0,
+    "fiabilite": "simule"
    },
    "150": {
     "points": [
      {
       "j": 0,
-      "ca": 0.0
+      "ca": 0
      },
      {
       "j": 5,
-      "ca": 30.0
+      "ca": 30
      },
      {
       "j": 10,
-      "ca": 60.0
+      "ca": 60
      },
      {
       "j": 15,
-      "ca": 90.0
+      "ca": 90
      },
      {
       "j": 20,
-      "ca": 120.0
+      "ca": 120
      },
      {
       "j": 25,
-      "ca": 150.0
+      "ca": 150
      },
      {
       "j": 30,
-      "ca": 180.0
+      "ca": 180
      }
     ],
     "point_couverture": null,
     "quantite": 150,
-    "achat_ht": 225.0,
-    "ca_ht_30j": 180.0,
-    "couverture": 80.0,
-    "marge_realisee": 90.0,
+    "achat_ht": 225,
+    "ca_ht_30j": 180,
+    "couverture": 80,
+    "marge_realisee": 90,
     "stock_restant": 90,
-    "valeur_restante": 135.0,
-    "besoin_residuel": 45.0
+    "valeur_restante": 135,
+    "besoin_residuel": 45,
+    "fiabilite": "simule"
    }
+  },
+  "releve_stock": {
+   "quantite": 0,
+   "date": "2026-12-12",
+   "anciennete_j": 3,
+   "fiabilite": "estime"
   }
  }
 };
