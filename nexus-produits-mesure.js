@@ -355,14 +355,18 @@
           precedente: QUALIFICATIONS[p.qualification], precedente_cle: p.qualification,
           duree_actuelle_jours: cur.jours, duree_precedente_jours: prev.cl.jours, periode_precedente: { debut: prev.debut, fin: prev.fin } };
       }
+      // Ventes par jour de la période : quantité vendue divisée par le nombre de jours de la période (bornes incluses).
+      // Calculées une seule fois ici, avec ou sans relevé de stock ; absentes (null) sans quantité ou pour un service.
+      // Le bloc stock ci-dessous réutilise cette valeur, il ne la recalcule pas (PA-3a, règle 12.4 un seul calcul).
+      const service = m.nature.cle === 'service_commercial';
+      const ventesJour = !service && qte !== null && cur.jours ? qte / cur.jours : null;
+      m.ventes_par_jour = ventesJour;
       // Stock théorique Decenium et couverture estimée : jamais présenté comme compté.
       const rel = dernierReleve(a.stockReleves, r);
       m.stock = { disponible: false };
       if (rel && num(rel.quantite_theorique) !== null) {
         const q = num(rel.quantite_theorique), date = jourIso(rel.releve_le);
         const age = ms(dateRef) !== null && ms(date) !== null ? Math.round((ms(dateRef) - ms(date)) / 86400000) : null;
-        const service = m.nature.cle === 'service_commercial';
-        const ventesJour = !service && qte !== null && cur.jours ? qte / cur.jours : null;
         m.stock = { disponible: true, quantite: q, date, source: 'Stock théorique Decenium', fiabilite: 'theorique',
           valeur_pmp: pmp !== null ? arrondi(q * pmp, 2) : null, ventes_par_jour: ventesJour,
           couverture_jours: ventesJour && ventesJour > 0 ? q / ventesJour : null,
