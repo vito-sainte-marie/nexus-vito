@@ -194,18 +194,9 @@
     'role-gerant':    { libelle: 'Gérant' },
   };
 
-  // Pictogrammes dédiés des trois espaces d'Optima (décision du gérant, #409 comm. 7779516029) : une entrée par
-  // identifiant. Ils ne remplacent aucune icône partagée ; la page d'Optima les choisit dans sa propre table de cartes.
-  const OPTIMA = {
-    'optima-constater': { libelle: 'Constater' },
-    'optima-decider':   { libelle: 'Décider' },
-    'optima-anticiper': { libelle: 'Anticiper' },
-  };
-
   const FAMILLES = {
     cat:  { registre: CATEGORIES, actif: () => ICONES_CATEGORIES_V2 },
     role: { registre: ROLES,      actif: () => ICONES_ROLES_V2 },
-    optima: { registre: OPTIMA,   actif: () => true },
   };
 
   function normaliser(s) {
@@ -272,8 +263,6 @@
   const attributsRole = (id, taille, opts) => attributsFamille('role', id, taille, opts);
   const imgCategorie = (id, taille, opts) => imgFamille('cat', id, taille, opts);
   const imgRole = (id, taille, opts) => imgFamille('role', id, taille, opts);
-  const attributsOptima = (id, taille, opts) => attributsFamille('optima', id, taille, opts);
-  const imgOptima = (id, taille, opts) => imgFamille('optima', id, taille, opts);
 
   // Changement de thème : nexus-theme.js ne diffuse aucun événement, il pose html[data-theme]. On observe cet
   // attribut et on réécrit src / srcset des icônes de catégorie et de rôle déjà dans la page.
@@ -323,6 +312,6 @@
     return '<svg class="nexus-icone-svg' + (c ? ' ' + c : '') + '" width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
   }
 
-  global.NexusIcones = { ICONES_V2, ICONES_CATEGORIES_V2, ICONES_ROLES_V2, MODULES, CATEGORIES, ROLES, OPTIMA, SEUIL_SIMPLIFIE,
-    chemins, attributs, img, appliquer, idCategorie, idRole, attributsCategorie, attributsRole, imgCategorie, imgRole, attributsOptima, imgOptima, rafraichirTheme, svg, SVG_LIGNE };
+  global.NexusIcones = { ICONES_V2, ICONES_CATEGORIES_V2, ICONES_ROLES_V2, MODULES, CATEGORIES, ROLES, SEUIL_SIMPLIFIE,
+    chemins, attributs, img, appliquer, idCategorie, idRole, attributsCategorie, attributsRole, imgCategorie, imgRole, rafraichirTheme, svg, SVG_LIGNE };
 })(typeof window !== 'undefined' ? window : globalThis);
