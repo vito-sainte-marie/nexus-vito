@@ -403,5 +403,7 @@ ok((PAGE.match(/nexus-auth\.js\?v=([\w-]+)/) || [])[1] === (L('NEXUS-Cockpit-v2.
     for (const [nom, m] of MUTB) { const h2 = m.html(PAGE); ok(h2 !== PAGE, 'mutant navigateur appliqué : ' + nom); const s4 = await serveur({ 'NEXUS-Achats-v1.html': h2 }); let det = false; try { det = await m.verif(s4); } finally { await s4.fermer(); } ok(det, 'mutant navigateur détecté : ' + nom); }
   } finally { await nav.close(); }
   fin();
-})().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });
+})().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; }).finally(() => { /* cause trouvée : après un échec, les serveurs HTTP locaux restaient ouverts et le processus ne se terminait jamais ; on sort toujours explicitement */ setTimeout(() => process.exit(process.exitCode || 0), 50); });
+/* Délai maximal : un navigateur ou un événement qui ne vient pas ne doit jamais bloquer la suite. */
+setTimeout(() => { console.error('  ÉCHEC délai maximal de 600 s dépassé : arrêt'); process.exit(1); }, 600000).unref();
 function fin() { console.log('\n' + n + ' vérification(s) passée(s).'); }
