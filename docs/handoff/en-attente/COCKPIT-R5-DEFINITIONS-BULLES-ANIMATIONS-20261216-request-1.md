@@ -31,6 +31,16 @@ Précisions de l'occurrence : caisse, « Un audit classé Anomalie ou Critique d
 ## Préparation pendant R4 (document seul)
 Une fiche d'architecture du référentiel (emplacement, format, version, lien vers le moteur et la ligne de code source, réutilisation par Brief et Tempo, précisions par domaine) est préparée en brouillon (voir la demande dédiée) et publiée sur #160. Les textes ne sont pas à rédiger : Guardian soumet au gérant la vérification des définitions contre les moteurs.
 
+## Mise à jour du 17/12/2026 : GO de réalisation, Test uniquement
+Le gérant a donné le GO de réalisation de R5 sur Test, relayé par Guardian ([409#issuecomment-7781432777](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7781432777)). **Aucun GO Production.** Chaque sous-lot fait l'objet d'une recette et d'une demande de GO séparées. La demande reste dans `en-attente` : le lot actif du registre n'est pas modifié (`COCKPIT-REFONTE-20261214`).
+
+Découpage : R5-0 vérifications en lecture seule (rendu sur [409#issuecomment-7781630827](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7781630827), arbitré en [7781651531](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7781651531)) ; R5-1 `nexus-definitions.js` et bulles de Cockpit, après l'annonce de la tête de PA-3 ; R5-2 Brief, Tempo puis Optima (après PA-6) ; R5-3 animations.
+
+Arbitrages acquis : bulle d'occurrence FDJ sans précision (`precision: null`) jusqu'à la fusion du lot ci-dessous ; « statut d'ensemble d'un quart » = gravité de l'audit (le plus grave des deux côtés) ; libellé unique « Anomalie » (`nexus-risques-moteur.js` l. 68, dans R5-1, [7781718962](https://github.com/vito-sainte-marie/nexus-vito/issues/409#issuecomment-7781718962)) ; pas de bulle « Manques cumulés » sur une carte FDJ ; « Risque avéré » de Pulse désigne une nature de priorité, sans bulle `risque_avere`.
+
+### Lot lié : RISQUES-FDJ-OCCURRENCES (GO de réalisation sur Test, aucun GO Production)
+Règle choisie par le gérant : une occurrence FDJ est un contrôle FDJ dont le verdict du manager est « à régulariser » (`fdj_cash_controls.statut = 'a_regulariser'`), quel que soit le montant. Correction dans `chargerAgregationCaisseFdjTousQuarts` (`nexus-risques-donnees.js`) ; le comptage de la caisse ne change pas. Fiche courte sur #409 d'abord (endroit exact, autres consommateurs, effet à l'écran, tests touchés), revue de Guardian avant tout code. Aucune migration, aucune lecture de données réelles. Après la tête de PA-3, en parallèle de R5-1, à coordonner (les deux touchent le moteur de risques).
+
 ## Cadre
 Aucune réalisation, aucune migration, aucune écriture, aucune lecture Production. S'ouvre sur demande de Guardian relayant le GO du gérant, après R4.
 
