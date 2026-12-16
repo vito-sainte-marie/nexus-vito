@@ -210,7 +210,7 @@
 </div>
 <script>
 /* ACHATS-ACCES:DEBUT : règle d'accès de la phase fictive, pure (extraite et éprouvée telle quelle). Gérant ou créateur ; jamais le manager.
-   Ce n'est pas une habilitation : la RLS reste la seule vraie porte. Au branchement (PA-3), cette règle devient nexusEstManager(employee). */
+   Ce n'est pas une habilitation : la RLS reste la seule vraie porte. Au branchement (PA-3), cette règle devient la règle partagée des managers. */
 function peutVoirAchats(employee) {
   if (!employee) return false;
   return (employee.role_reel || employee.role) === 'gerant' || employee.est_createur === true;
@@ -453,7 +453,7 @@ function peutVoirAchats(employee) {
     document.querySelectorAll('.ach-onglets').forEach((o) => { o.hidden = true; });
   }
   function chargerJeu() {
-    return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'nexus-achats-jeu-fictif.js?v=20261215-pa1b'; s.onload = () => ok(window.JEU_FICTIF_ACHATS_V1); s.onerror = () => ko(new Error('jeu fictif indisponible')); document.head.appendChild(s); });
+    return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = NexusBuild.versionner('nexus-achats-jeu-fictif.js'); s.onload = () => ok(window.JEU_FICTIF_ACHATS_V1); s.onerror = () => ko(new Error('jeu fictif indisponible')); document.head.appendChild(s); });
   }
   hauteurMesureeAvant();
   nexusRequireAuth().then(async (employee) => {
