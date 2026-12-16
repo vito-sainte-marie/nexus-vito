@@ -340,7 +340,7 @@ function apiReel(ck) {
     console, Number, String, Set, Date, Array, Object, Math, RegExp, isFinite, Map,
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, head: { appendChild() {} }, createElement: () => ({ setAttribute() {}, appendChild() {}, style: {} }), createTextNode: () => ({}) },
     MOTEUR_LABEL: {}, NexusEtatsConseiller: ETATS, NexusDefinitions: M,
-    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif', occurrencesAffichables: (s) => (s.domaine === 'fdj' ? Number((s.preuve || {}).nbOccurrencesFdj) || 0 : Number(s.recurrence_count) || 0) },
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
     preuveAffichee: () => '', NexusConseillerDonnees: { dependancesAffichables: () => [] },
   };
