@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEXUS">
+<meta name="theme-color" content="#0B0F14">
+<title>Pilotage des achats : NEXUS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-montant.css?v=20261215-pa1a">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<!-- Vue bureau lue ICI, de façon synchrone, avant le premier rendu (même clé que nexus-desktop.js) : la page naît dans sa mise en page finale. -->
+<script>try{var d=document.documentElement;if(localStorage.getItem('nexus_vue_bureau')==='on'){d.classList.add('nexus-bureau-pre');var m=localStorage.getItem('nexus_menu_etat_v1');if(m==='rail'||m==='cache')d.classList.add('nexus-bureau-pre-'+m);}}catch(e){}</script>
+<style>
+  /* PA-1, Pilotage des achats (fiche acceptée par Guardian, #636 ; référentiel NEXUS-REFERENTIEL-CONCEPTION v1.2). Jetons de page = ceux de Cockpit (Nuit ici, Jour par nexus-theme.js). Aucune couleur en dur hors de ce bloc :root. */
+  :root{
+    --bg:#07131E; --panel:#0D202E; --panel-raised:#0F2433; --hairline:#254354;
+    --text:#EDF1F5; --text-mid:#9AA8B6; --text-dim:#7F90A1;
+    --green:#29C98A; --green-dim:#153629; --amber:#F5A12A; --amber-dim:#3A2E14; --red:#F0575A; --red-dim:#3A1D1F; --cyan:#24D8E3;
+    --cyan-rgb:36,216,227; --red-rgb:240,87,90; --green-rgb:41,201,138; --amber-rgb:245,161,42;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  }
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
+  :root{--carte-op-contour:var(--t-line); --carte-op-fond:var(--t-panel); --carte-op-fond-actif:var(--t-raised); --carte-op-duree:180ms; --carte-op-elevation:-2px;}
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
+  body{display:flex; justify-content:center; min-height:100vh;}
+  .app{width:100%; max-width:1100px; display:flex; flex-direction:column; padding:0 12px calc(24px + env(safe-area-inset-bottom)); padding-top:env(safe-area-inset-top);}
+  /* Vue bureau dès le premier rendu : même coquille que Cockpit (la barre latérale réserve 230 px, 270 dès 1600 px, 68 px en rail, 0 masquée). */
+  html.nexus-bureau-pre body.nexus-desktop{justify-content:flex-start !important; align-items:stretch;}
+  html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important;}
+  html.nexus-bureau-pre body.nexus-desktop > .app{max-width:none !important; flex:1; min-width:0;}
+  html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{content:""; flex:0 0 230px; min-height:100vh;}
+  @media (min-width:1600px){ html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:270px;} }
+  html.nexus-bureau-pre-rail body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:68px;}
+  html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
+  html.nexus-bureau-pre-cache body.nexus-desktop > .app{margin-left:16px;}
+
+  /* Bandeau permanent « Données fictives » : un élément de la structure, sans bouton de fermeture, présent dès le premier rendu. */
+  .ach-bandeau{margin:12px 0 0; padding:9px 14px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-raised); color:var(--t-text); font-size:13px; font-weight:600; line-height:1.4;}
+  .ach-bandeau span{font-weight:400; color:var(--t-mid);}
+  .menu-btn{margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
+  /* En-tête photographique : photo par défaut (bannière Produits) dans le HTML, donc posée avant toute lecture (aucun décalage). */
+  .ach-entete{min-height:148px;}
+  .ach-entete .ach-photo{position:absolute; inset:0; z-index:-1;}
+  .ach-entete .ach-photo img{width:100%; height:100%; object-fit:cover; display:block;}
+  .ach-entete::after{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg, var(--t-panel) 0%, color-mix(in srgb, var(--t-panel) 55%, transparent) 70%, transparent 100%);}
+  .ach-entete .nx-corps{min-width:0;}
+  .ach-entete .nx-titre{font-size:34px;}
+  @media (max-width:640px){ .ach-entete .nx-titre{font-size:28px;} .ach-entete{min-height:132px;} }
+  /* Onglets */
+  .ach-onglets{display:flex; gap:6px; margin:12px 0 0; padding:0; border-bottom:1px solid var(--t-line);}
+  .ach-onglet{flex:1 1 0; min-width:0; min-height:44px; padding:0 8px; background:none; border:0; border-bottom:2px solid transparent; color:var(--t-mid); font:600 14px/1.2 var(--sans); cursor:pointer; transition:color var(--carte-op-duree) ease, border-color var(--carte-op-duree) ease;}
+  .ach-onglet[aria-selected="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
+  .ach-onglet:focus-visible, .ach-btn:focus-visible, .ach-champ:focus-visible, .ach-info:focus-visible, .ach-th-tri:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  /* Rien de visible sous les onglets avant le rendu des zones (patron R4 : aucun saut). La réserve de hauteur est celle MESURÉE au dernier chargement (jamais une estimation). */
+  #achCorps[data-synthese="attente"] > *{visibility:hidden;}
+  #achCorps{min-height:var(--ach-hauteur-mesuree, 0px);}
+  .ach-panneau[hidden]{display:none;}
+  .ach-zone{margin-top:14px;}
+  .ach-zone > h2{font-size:13px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); margin:0 0 8px;}
+  .carte-op{background:var(--carte-op-fond); border:1px solid var(--carte-op-contour); border-radius:12px; box-shadow:none; transition:transform var(--carte-op-duree) ease, background-color var(--carte-op-duree) ease;}
+  @media (hover:hover){ .carte-op:hover{transform:translateY(var(--carte-op-elevation));} }
+  .carte-op:active{background:var(--carte-op-fond-actif); transform:none;}
+  /* Zone 1 : contexte */
+  .ach-contexte{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 14px; padding:12px 14px;}
+  @media (min-width:900px){ .ach-contexte{grid-template-columns:repeat(5, minmax(0,1fr));} }
+  .ach-ctx-lib{display:block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t-mid); margin-bottom:3px;}
+  .ach-ctx-val{font-size:14px; font-weight:500; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-champ{width:100%; min-height:40px; padding:0 10px; background:var(--t-bg); color:var(--t-text); border:1px solid var(--t-line); border-radius:8px; font:500 14px/1.2 var(--sans);}
+  /* Zone 2 : quatre indicateurs */
+  .ach-kpis{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
+  @media (min-width:1100px){ .ach-kpis{grid-template-columns:repeat(4, minmax(0,1fr));} }
+  .ach-kpi{padding:12px 14px; display:flex; flex-direction:column; gap:6px; min-width:0;}
+  .ach-kpi-dim{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t-mid);}
+  .ach-kpi-q{font-size:13px; line-height:1.35; color:var(--t-text); display:flex; gap:6px; justify-content:space-between; align-items:flex-start;}
+  .ach-kpi-val{font-size:26px; line-height:1.15; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-kpi-note{font-size:12px; line-height:1.35; color:var(--t-mid);}
+  .ach-nd{font-size:15px; font-weight:500; color:var(--t-mid);}
+  /* Pastille de fiabilité : classe locale à la page, en jetons, texte TOUJOURS écrit ; la forme du trait (plein, tireté, pointillé) double la couleur. */
+  .ach-fiab{display:inline-flex; align-items:center; gap:5px; align-self:flex-start; padding:2px 8px; border-radius:8px; font-size:11.5px; font-weight:600; line-height:1.4; border:1px solid var(--t-line); color:var(--t-text); white-space:normal; max-width:100%;}
+  .ach-fiab::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor;}
+  .ach-fiab[data-niveau="mesure"]{border-style:solid; border-color:var(--t-cyan);}
+  .ach-fiab[data-niveau="estime"]{border-style:dashed; border-color:var(--t-mid);}
+  .ach-fiab[data-niveau="estime"]::before{background:transparent; border:1px solid currentColor;}
+  .ach-fiab[data-niveau="non_disponible"]{border-style:dotted; border-color:var(--t-dim); color:var(--t-mid);}
+  .ach-fiab[data-niveau="non_disponible"]::before{background:transparent; border:1px dotted currentColor;}
+  /* Icône d'information : prévue, SANS texte (définitions au lot R5, nexus-definitions.js). */
+  .ach-info{flex:0 0 auto; width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--t-line); border-radius:50%; background:none; color:var(--t-mid); cursor:not-allowed; opacity:.8;}
+  .ach-info svg{width:14px; height:14px;}
+  /* Zone 3 : action prioritaire */
+  .ach-action{padding:12px 14px; display:flex; flex-direction:column; gap:8px;}
+  .ach-action-titre{font-size:16px; font-weight:600; line-height:1.3;}
+  .ach-action-regle{font-size:13px; line-height:1.4; color:var(--t-mid);}
+  .ach-btn{align-self:flex-start; min-height:44px; padding:0 16px; border:1px solid var(--t-cyan); border-radius:8px; background:none; color:var(--t-text); font:600 14px/1.2 var(--sans); cursor:pointer; transition:background-color var(--carte-op-duree) ease;}
+  .ach-btn:hover{background:var(--t-raised);}
+  .ach-btn[data-neutre]{border-color:var(--t-line);}
+  /* Graphique de couverture (un seul axe, en euros HT) */
+  .ach-graphique{padding:12px 14px;}
+  .ach-svg-cadre{width:100%; aspect-ratio:640 / 280;}
+  .ach-svg-cadre svg{width:100%; height:100%; display:block;}
+  .ach-g-grille{stroke:var(--t-line); stroke-width:1;}
+  .ach-g-axe{fill:var(--t-mid); font:11px var(--sans);}
+  .ach-g-achat{stroke:var(--t-text); stroke-width:2; fill:none;}
+  .ach-g-ca{stroke:var(--t-cyan); stroke-width:2.5; fill:none;}
+  .ach-g-proj{stroke:var(--t-cyan); stroke-width:2.5; fill:none; stroke-dasharray:6 5;}
+  .ach-g-echeance{stroke:var(--t-mid); stroke-width:1.5; stroke-dasharray:2 4;}
+  .ach-g-pt{fill:var(--t-bg); stroke:var(--t-text); stroke-width:2;}
+  .ach-g-lib{fill:var(--t-text); font:600 11px var(--sans);}
+  .ach-legende{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:12px; color:var(--t-mid); list-style:none;}
+  .ach-legende li{display:flex; align-items:center; gap:6px;}
+  .ach-sw{display:inline-block; width:22px; height:0; border-top:3px solid var(--t-cyan);}
+  .ach-sw[data-s="proj"]{border-top-style:dashed;}
+  .ach-sw[data-s="achat"]{border-top-color:var(--t-text); border-top-width:2px;}
+  .ach-sw[data-s="echeance"]{border-top-color:var(--t-mid); border-top-style:dotted; border-top-width:2px;}
+  .ach-resume{margin-top:8px; font-size:13px; line-height:1.45; color:var(--t-text);}
+  .ach-mention{margin-top:6px; font-size:12px; line-height:1.4; color:var(--t-mid);}
+  /* Zone 4 : tableau unique, filtrable et triable */
+  .ach-outils{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-bottom:10px;}
+  @media (min-width:900px){ .ach-outils{grid-template-columns:2fr 1fr 1fr 1fr auto;} }
+  .ach-outils .ach-recherche{grid-column:1 / -1;}
+  @media (min-width:900px){ .ach-outils .ach-recherche{grid-column:auto;} }
+  .ach-table{width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed;}
+  .ach-table th{position:static; text-align:left; padding:8px 8px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); border-bottom:1px solid var(--t-line); vertical-align:bottom;}
+  .ach-th-in{display:flex; align-items:flex-end; gap:4px; justify-content:space-between;}
+  .ach-th-tri{background:none; border:0; padding:0; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; text-align:left;}
+  .ach-table td{padding:10px 8px; font-size:13.5px; border-bottom:1px solid var(--t-line); overflow-wrap:anywhere; vertical-align:top;}
+  .ach-table td .mnt{font-size:14px;}
+  .ach-lignes-plus{display:flex; justify-content:center; margin-top:10px;}
+  .ach-vide{padding:16px; color:var(--t-mid); font-size:14px;}
+  .ach-det{display:none;}
+  @media (min-width:700px) and (max-width:1199px){ .ach-table .ach-sec{display:none;} }
+  /* Format mobile : chaque ligne devient une carte empilée, jamais de défilement horizontal (de 320 à 699 px). */
+  @media (max-width:699px){
+    .ach-table, .ach-table tbody{display:block;}
+    .ach-table thead{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}
+    .ach-table tr{display:block; margin-bottom:10px; padding:10px 12px; background:var(--carte-op-fond); border:1px solid var(--carte-op-contour); border-radius:12px;}
+    .ach-table td{display:grid; grid-template-columns:minmax(0,9.5em) minmax(0,1fr); gap:8px; padding:5px 0; border:0; align-items:baseline;}
+    .ach-table td::before{content:attr(data-label); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
+    .ach-table td[data-col="ref"]{display:block; font-weight:600; font-size:15px; padding-bottom:6px;}
+    .ach-table td[data-col="ref"]::before{display:block; margin-bottom:2px;}
+    .ach-table tr:not(.ouvert) td.ach-sec{display:none;}
+    .ach-det{display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-top:4px; padding:0 4px; background:none; border:0; border-top:1px solid var(--t-line); width:100%; color:var(--t-text); font:600 13px/1.2 var(--sans); cursor:pointer;}
+  }
+  /* Simulateur */
+  .ach-sim{display:grid; grid-template-columns:minmax(0,1fr); gap:12px;}
+  @media (min-width:900px){ .ach-sim{grid-template-columns:minmax(0,5fr) minmax(0,7fr);} }
+  .ach-params{padding:12px 14px; display:grid; gap:10px;}
+  .ach-param label{display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px; font-weight:600; margin-bottom:4px;}
+  .ach-hyp{font-size:11px; font-weight:600; color:var(--t-mid); border:1px solid var(--t-line); border-radius:8px; padding:1px 6px;}
+  .ach-sim-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .ach-resultats{padding:12px 14px; display:grid; gap:10px; align-content:start;}
+  .ach-res-grille{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
+  .ach-res{display:flex; flex-direction:column; gap:3px; min-width:0;}
+  .ach-res-lib{font-size:12px; color:var(--t-mid);}
+  .ach-res-val{font-size:20px; line-height:1.2; overflow-wrap:anywhere;}
+  .ach-scen-table{width:100%; border-collapse:collapse; table-layout:fixed;}
+  .ach-scen-table th, .ach-scen-table td{padding:7px 6px; font-size:13px; text-align:right; border-bottom:1px solid var(--t-line); overflow-wrap:anywhere;}
+  .ach-scen-table th:first-child, .ach-scen-table td:first-child{text-align:left; width:34%;}
+  .ach-scen-table th[aria-current="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
+  .ach-scen-table .mnt{font-size:13px;}
+  .ach-prepa{margin:28px 4px; padding:18px 16px; font-size:15px; line-height:1.5; color:var(--t-text);}
+  @media (prefers-reduced-motion:reduce){ .carte-op, .ach-onglet, .ach-btn{transition:none;} .carte-op:hover{transform:none;} }
+</style>
+<!-- Scripts dans <head>, comme Cockpit (R4) : le bandeau d'environnement posé par le build se pose avant le premier rendu, sinon il décale la page. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-icones.js?v=20261213p2"></script>
+<script src="nexus-desktop.js?v=20261214q1"></script>
+<script src="nexus-montant.js?v=20261215-pa1a"></script>
+</head>
+<body>
+<script>/* Vue bureau : classe du corps posée avant le premier rendu (comme Cockpit), pour que la coquille soit déjà la bonne. */(function(){if(document.documentElement.classList.contains('nexus-bureau-pre'))document.body.classList.add('nexus-desktop');})();</script>
+<div class="app" id="achApp">
+  <div class="ach-bandeau" role="note" id="achBandeau">Données fictives. <span>Aucune donnée de la station n'est lue.</span></div>
+  <header class="header nx-entete nx-entete--standard ach-entete" id="achEntete">
+    <picture class="ach-photo" aria-hidden="true">
+      <img src="assets/produits/produits-banniere-1200.webp" srcset="assets/produits/produits-banniere-800.webp 800w, assets/produits/produits-banniere-1200.webp 1200w, assets/produits/produits-banniere-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
+    </picture>
+    <div class="nx-corps">
+      <p class="nx-surtitre">NEXUS · Comprendre</p>
+      <h1 class="nx-titre">Pilotage des achats</h1>
+      <p class="nx-signature">Comprendre, simuler, décider, mesurer.</p>
+    </div>
+    <a href="NEXUS-App-v1.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu</a>
+  </header>
+  <div class="ach-onglets" role="tablist" aria-label="Pilotage des achats" id="achOnglets">
+    <button type="button" class="ach-onglet" role="tab" id="tab-vue" aria-controls="pan-vue" aria-selected="true" data-onglet="vue">Vue d'ensemble</button>
+    <button type="button" class="ach-onglet" role="tab" id="tab-assortiment" aria-controls="pan-assortiment" aria-selected="false" tabindex="-1" data-onglet="assortiment">Assortiment</button>
+    <button type="button" class="ach-onglet" role="tab" id="tab-simulateur" aria-controls="pan-simulateur" aria-selected="false" tabindex="-1" data-onglet="simulateur">Simulateur</button>
+  </div>
+  <main id="achCorps" data-synthese="attente" aria-live="polite">
+    <section class="ach-panneau" role="tabpanel" id="pan-vue" aria-labelledby="tab-vue"></section>
+    <section class="ach-panneau" role="tabpanel" id="pan-assortiment" aria-labelledby="tab-assortiment" hidden></section>
+    <section class="ach-panneau" role="tabpanel" id="pan-simulateur" aria-labelledby="tab-simulateur" hidden></section>
+  </main>
+</div>
+<script>
+/* ACHATS-ACCES:DEBUT : règle d'accès de la phase fictive, pure (extraite et éprouvée telle quelle). Gérant ou créateur ; jamais le manager.
+   Ce n'est pas une habilitation : la RLS reste la seule vraie porte. Au branchement (PA-3), cette règle devient nexusEstManager(employee). */
+function peutVoirAchats(employee) {
+  if (!employee) return false;
+  return (employee.role_reel || employee.role) === 'gerant' || employee.est_createur === true;
+}
+/* ACHATS-ACCES:FIN */
+(function () {
+  'use strict';
+  const NB = ' ';
+  const NIVEAUX = { mesure: 'Mesuré', estime: 'Estimé', non_disponible: 'Non disponible' };
+  const ICONE_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  let JEU = null;
+  const E = { onglet: 'vue', periode: 'mois', categorie: 'toutes', recherche: '', fiab: 'tous', tri: 'libelle', sens: 'asc', toutVoir: false, ouvertes: {}, qte: null, params: null, scenario: '100' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nb = (v, d) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d === undefined ? 1 : d });
+  const pct = (v) => nb(v, 1) + NB + '%';
+  const nd = (motif) => '<span class="ach-nd">Non disponible</span>' + (motif ? '<span class="ach-kpi-note"> ' + esc(motif) + '</span>' : '');
+  const montant = (o) => (o && o.v !== null && o.v !== undefined) ? montantHtml(o.v, { decimales: 2 }) : nd();
+  const fiab = (f) => '<span class="ach-fiab" data-niveau="' + f + '">' + NIVEAUX[f] + '</span>';
+  const info = (cle, lib) => '<button type="button" class="ach-info" data-definition="' + cle + '" aria-disabled="true" disabled aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
+  const moinsFiable = (liste) => liste.indexOf('non_disponible') >= 0 ? 'non_disponible' : (liste.indexOf('estime') >= 0 ? 'estime' : 'mesure');
+
+  function agregat() { return JEU.agregats[E.categorie]; }
+  function zoneContexte() {
+    const ag = agregat(), f = moinsFiable([ag.periodes[E.periode].marge_brute.f, ag.commun.valeur_stock.f, ag.commun.couverture.f, ag.commun.besoin.f]);
+    const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.libelle) + '</option>').join('');
+    return '<section class="ach-zone" aria-label="Contexte"><h2>Contexte</h2><div class="ach-contexte carte-op">'
+      + '<div><span class="ach-ctx-lib">Station</span><span class="ach-ctx-val">' + esc(JEU.station) + '</span></div>'
+      + '<div><label class="ach-ctx-lib" for="achPeriode">Période</label><select class="ach-champ" id="achPeriode">' + opt(JEU.periodes, E.periode) + '</select></div>'
+      + '<div><label class="ach-ctx-lib" for="achCategorie">Catégorie</label><select class="ach-champ" id="achCategorie">' + opt(JEU.categories, E.categorie) + '</select></div>'
+      + '<div><span class="ach-ctx-lib">Dernière actualisation</span><span class="ach-ctx-val">Jeu fictif du ' + esc(JEU.actualisation.split('-').reverse().join('/')) + '</span></div>'
+      + '<div><span class="ach-ctx-lib">Fiabilité d\'ensemble</span>' + fiab(f) + '</div></div></section>';
+  }
+  function carteKpi(dim, lib, cle, valeur, o, note) {
+    const val = (o.v === null || o.v === undefined) ? nd() : valeur;
+    return '<article class="ach-kpi carte-op" data-dimension="' + dim.toLowerCase() + '"><div class="ach-kpi-dim">' + dim + '</div>'
+      + '<div class="ach-kpi-q"><span>' + lib + '</span>' + info(cle, lib) + '</div><div class="ach-kpi-val">' + val + '</div>' + fiab(o.f)
+      + '<div class="ach-kpi-note">' + note + '</div></article>';
+  }
+  function zoneKpis() {
+    const ag = agregat(), p = ag.periodes[E.periode];
+    return '<section class="ach-zone" aria-label="Indicateurs"><h2>Quatre indicateurs, quatre dimensions</h2><div class="ach-kpis">'
+      + carteKpi('Rentabilité', 'Marge brute HT de la période', 'marge_brute', montant(p.marge_brute), p.marge_brute, esc(p.marge_brute.h || 'Marge réalisée, base HT.'))
+      + carteKpi('Immobilisation', 'Valeur du stock HT, au prix d\'achat', 'valeur_stock', montant(ag.commun.valeur_stock), ag.commun.valeur_stock, esc(ag.commun.valeur_stock.h))
+      + carteKpi('Financement', 'Couverture des achats par les ventes HT', 'taux_couverture', pct(ag.commun.couverture.v), ag.commun.couverture, 'Couverture commerciale (ventes HT), pas la trésorerie de la station. Hypothèse : ' + esc(ag.commun.couverture.h) + '.')
+      + carteKpi('Financement', 'Besoin de financement commercial estimé', 'besoin_financement', montant(ag.commun.besoin), ag.commun.besoin, 'Reste à couvrir à l\'échéance, base HT. Hypothèse : ' + esc(ag.commun.besoin.h) + '.')
+      + '</div></section>';
+  }
+  function zoneAction() {
+    const a = JEU.action;
+    return '<section class="ach-zone" aria-label="Action prioritaire"><h2>À examiner en priorité</h2><div class="ach-action carte-op"><div class="ach-action-titre">' + esc(a.libelle) + '</div>'
+      + '<div class="ach-action-regle">' + esc(a.regle) + '</div><button type="button" class="ach-btn" data-aller="simulateur">Simuler une commande</button></div></section>';
+  }
+  /* ---------- Graphique de couverture : un seul axe vertical, en euros HT ---------- */
+  function graphique(g, o) {
+    const W = 640, H = 280, L = 56, R = 16, T = 18, B = 34, jmax = o.echeance;
+    const maxV = Math.max(g.achat_ht, ...g.points.map((p) => p.ca)), ymax = Math.max(50, Math.ceil(maxV / 50) * 50);
+    const X = (j) => L + (W - L - R) * j / jmax, Y = (v) => T + (H - T - B) * (1 - v / ymax);
+    const eur = (v) => nb(v, 0) + NB + '€';
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="gt gd"><title id="gt">' + esc(o.titre) + '</title><desc id="gd">' + esc(o.resume) + '</desc>';
+    for (let k = 0; k <= 5; k++) { const v = ymax * k / 5; s += '<line class="ach-g-grille" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ach-g-axe" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + eur(v) + '</text>'; }
+    for (let j = 0; j <= jmax; j += 5) s += '<text class="ach-g-axe" x="' + X(j).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle">J' + j + '</text>';
+    s += '<line class="ach-g-achat" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g.achat_ht).toFixed(1) + '" y2="' + Y(g.achat_ht).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(g.achat_ht) - 6).toFixed(1) + '">Achat HT : ' + nb(g.achat_ht, 2) + NB + '€</text>';
+    s += '<line class="ach-g-echeance" x1="' + X(jmax).toFixed(1) + '" x2="' + X(jmax).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="ach-g-lib" x="' + (X(jmax) - 6).toFixed(1) + '" y="' + (T + 10) + '" text-anchor="end">Échéance</text>';
+    const pts = g.points, reel = pts.filter((p) => p.realise), proj = pts.filter((p) => !p.realise);
+    const chemin = (L2) => L2.map((p, i) => (i ? 'L' : 'M') + X(p.j).toFixed(1) + ' ' + Y(p.ca).toFixed(1)).join(' ');
+    if (reel.length > 1) s += '<path class="ach-g-ca" d="' + chemin(reel) + '"/>';
+    if (proj.length) s += '<path class="ach-g-proj" d="' + chemin(reel.length ? [reel[reel.length - 1]].concat(proj) : proj) + '"/>';
+    if (g.point_couverture) s += '<circle class="ach-g-pt" cx="' + X(g.point_couverture.j).toFixed(1) + '" cy="' + Y(g.point_couverture.ca).toFixed(1) + '" r="5"/><text class="ach-g-lib" x="' + X(g.point_couverture.j).toFixed(1) + '" y="' + (Y(g.point_couverture.ca) + 20).toFixed(1) + '" text-anchor="middle">J' + g.point_couverture.j + '</text>';
+    return s + '</svg>';
+  }
+  function legende(avecReel) {
+    return '<ul class="ach-legende"><li><span class="ach-sw" data-s="achat"></span>Ligne d\'achat HT</li>'
+      + (avecReel ? '<li><span class="ach-sw" data-s="ca"></span>Ventes cumulées HT, réalisé</li>' : '')
+      + '<li><span class="ach-sw" data-s="proj"></span>Ventes cumulées HT, projection (hypothèse de rythme)</li>'
+      + '<li><span class="ach-sw" data-s="echeance"></span>Échéance fournisseur</li><li>Cercle : point de couverture</li></ul>';
+  }
+  function zoneGraphique() {
+    const g = JEU.graphique, ref = JEU.references.find((r) => r.id === g.ref);
+    const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.';
+    return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat : ' + esc(ref.libelle) + '</h2><div class="ach-graphique carte-op"><div class="ach-svg-cadre">'
+      + graphique(g, { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume }) + '</div>' + legende(true)
+      + '<p class="ach-resume">' + esc(resume) + '</p><p class="ach-mention">Couverture commerciale (ventes HT), pas la trésorerie de la station. Échéance au ' + g.echeance_jour + 'e jour : délai fournisseur supposé, c\'est une hypothèse. ' + fiab('estime') + '</p></div></section>';
+  }
+  /* ---------- Zone 4 : tableau unique ---------- */
+  const COLS = [
+    { k: 'libelle', lib: 'Référence', cle: 'reference', col: 'ref' },
+    { k: 'categorie', lib: 'Catégorie', cle: 'categorie', sec: true },
+    { k: 'marge_unitaire', lib: 'Marge unitaire HT', cle: 'marge_unitaire' },
+    { k: 'taux_marge', lib: 'Taux de marge', cle: 'taux_de_marge', sec: true },
+    { k: 'taux_marque', lib: 'Taux de marque', cle: 'taux_de_marque', sec: true },
+    { k: 'autonomie_j', lib: 'Autonomie', cle: 'autonomie' },
+    { k: 'valeur_stock', lib: 'Valeur du stock HT', cle: 'valeur_stock' },
+    { k: 'couverture', lib: 'Couverture', cle: 'taux_couverture' },
+    { k: 'fiabilite', lib: 'Fiabilité', cle: 'fiabilite' },
+  ];
+  function cellule(c, r) {
+    if (c.k === 'libelle') return esc(r.libelle) + (r.note ? '<div class="ach-kpi-note">' + esc(r.note) + '</div>' : '');
+    if (c.k === 'categorie') return esc(r.categorie);
+    if (c.k === 'fiabilite') return fiab(r.fiabilite);
+    const o = r[c.k];
+    if (o.v === null) return nd(o.h);
+    if (c.k === 'marge_unitaire' || c.k === 'valeur_stock') return montant(o);
+    if (c.k === 'autonomie_j') return nb(o.v, 1) + NB + 'jours' + (o.f === 'estime' ? '<div class="ach-kpi-note">' + esc(o.h) + '</div>' : '');
+    return pct(o.v) + (c.k === 'couverture' && o.h ? '<div class="ach-kpi-note">Hypothèse : ' + esc(o.h) + '</div>' : '');
+  }
+  function valeurTri(c, r) { if (c.k === 'libelle' || c.k === 'categorie') return r[c.k]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, non_disponible: 2 }[r.fiabilite]; return r[c.k].v; }
+  function lignesFiltrees() {
+    let L = JEU.references.filter((r) => (E.categorie === 'toutes' || r.categorie === E.categorie) && (E.fiab === 'tous' || r.fiabilite === E.fiab) && (!E.recherche || r.libelle.toLowerCase().indexOf(E.recherche.toLowerCase()) >= 0));
+    const c = COLS.find((x) => x.k === E.tri) || COLS[0], s = E.sens === 'asc' ? 1 : -1;
+    // Une valeur absente se range toujours en dernier, dans les deux sens : jamais assimilée à zéro.
+    return L.slice().sort((a, b) => { const x = valeurTri(c, a), y = valeurTri(c, b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * s; });
+  }
+  function tableau(limite) {
+    const L = lignesFiltrees(), vis = limite && !E.toutVoir ? L.slice(0, 10) : L;
+    const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('');
+    let h = '<div class="ach-outils"><div class="ach-recherche"><label class="ach-ctx-lib" for="achRech' + limite + '">Rechercher une référence</label><input class="ach-champ" type="search" id="achRech' + limite + '" data-champ="recherche" value="' + esc(E.recherche) + '" autocomplete="off"></div>'
+      + '<div><label class="ach-ctx-lib" for="achFiab' + limite + '">Fiabilité</label><select class="ach-champ" id="achFiab' + limite + '" data-champ="fiab">' + opt([['tous', 'Toutes'], ['mesure', 'Mesuré'], ['estime', 'Estimé'], ['non_disponible', 'Non disponible']], E.fiab) + '</select></div>'
+      + '<div><label class="ach-ctx-lib" for="achTri' + limite + '">Trier par</label><select class="ach-champ" id="achTri' + limite + '" data-champ="tri">' + opt(COLS.map((c) => [c.k, c.lib]), E.tri) + '</select></div>'
+      + '<div><label class="ach-ctx-lib" for="achSens' + limite + '">Ordre</label><select class="ach-champ" id="achSens' + limite + '" data-champ="sens">' + opt([['asc', 'Croissant'], ['desc', 'Décroissant']], E.sens) + '</select></div></div>';
+    if (!L.length) return h + '<div class="ach-vide carte-op" role="status">Aucun achat à afficher avec ces filtres. <button type="button" class="ach-btn" data-effacer="1">Effacer les filtres</button></div>';
+    h += '<table class="ach-table" role="table" aria-label="Références et indicateurs"><thead role="rowgroup"><tr role="row">'
+      + COLS.map((c) => '<th role="columnheader" scope="col"' + (c.sec ? ' class="ach-sec"' : '') + ' aria-sort="' + (E.tri === c.k ? (E.sens === 'asc' ? 'ascending' : 'descending') : 'none') + '"><div class="ach-th-in"><button type="button" class="ach-th-tri" data-tri="' + c.k + '">' + c.lib + '</button>' + info(c.cle, c.lib) + '</div></th>').join('')
+      + '</tr></thead><tbody role="rowgroup">';
+    vis.forEach((r) => {
+      h += '<tr role="row" data-ref="' + r.id + '"' + (E.ouvertes[r.id] ? ' class="ouvert"' : '') + '>'
+        + COLS.map((c) => '<td role="cell" data-label="' + esc(c.lib) + '"' + (c.col ? ' data-col="' + c.col + '"' : '') + (c.sec ? ' class="ach-sec"' : '') + '>' + cellule(c, r) + '</td>').join('')
+        + '<td role="presentation" class="ach-det-cell" style="display:contents"><button type="button" class="ach-det" data-det="' + r.id + '" aria-expanded="' + (!!E.ouvertes[r.id]) + '">Détail<span aria-hidden="true">' + (E.ouvertes[r.id] ? '−' : '+') + '</span></button></td></tr>';
+    });
+    h += '</tbody></table>';
+    if (limite && L.length > vis.length) h += '<div class="ach-lignes-plus"><button type="button" class="ach-btn" data-plus="1" data-neutre>Voir les ' + (L.length - vis.length) + ' suivantes</button></div>';
+    return h;
+  }
+  function zoneTableau(limite) {
+    return '<section class="ach-zone" aria-label="Assortiment"><h2>Références</h2><div data-zone-tableau="' + limite + '">' + tableau(limite) + '</div></section>';
+  }
+  /* ---------- Simulateur : trois scénarios pré-calculés ---------- */
+  const PARAMS = [
+    ['quantite', 'Quantité commandée', 'unités'], ['prix_achat_ht', 'Prix d\'achat unitaire HT', '€'], ['prix_vente_ht', 'Prix de vente unitaire HT', '€'],
+    ['ventes_30j', 'Ventes prévisionnelles sur 30 jours', 'unités'], ['stock_initial', 'Stock initial', 'unités'], ['delai_jours', 'Délai fournisseur', 'jours'],
+  ];
+  const lireNombre = (t) => { const s = String(t).trim().replace(/\s/g, '').replace(',', '.'); return s !== '' && /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
+  const texteNombre = (v) => v === null || v === undefined ? '' : String(v).replace('.', ',');
+  function paramsOrigine() { const o = JEU.simulateur.origine, p = {}; PARAMS.forEach(([k]) => { p[k] = texteNombre(o[k]); }); return p; }
+  function scenarioActif() {
+    const o = JEU.simulateur.origine, p = E.params; if (!p) return null;
+    const meme = PARAMS.every(([k]) => k === 'quantite' || lireNombre(p[k]) === o[k]);
+    const q = lireNombre(p.quantite); return meme && q !== null && JEU.simulateur.scenarios[String(q)] ? JEU.simulateur.scenarios[String(q)] : null;
+  }
+  function resultatsSimulateur() {
+    const sc = scenarioActif();
+    if (!sc) return '<div class="ach-vide" role="status">Non disponible en PA-1. Seuls les trois scénarios d\'exemple (60, 100 et 150 unités, aux paramètres d\'origine) sont pré-calculés. Le simulateur libre arrive avec le moteur de calcul.</div>';
+    const r = (lib, cle, v) => '<div class="ach-res"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + '</span><span class="ach-res-val">' + v + '</span></div>';
+    const resume = sc.point_couverture ? 'Achat couvert par les ventes vers le ' + sc.point_couverture.j + 'e jour, avant l\'échéance.' : 'Couverture impossible avant l\'échéance : besoin de financement commercial estimé de ' + nb(sc.besoin_residuel, 2) + NB + '€.';
+    return '<div class="ach-res-grille">'
+      + r('Montant de la commande HT', 'montant_commande', montantHtml(sc.achat_ht, { decimales: 2 })) + r('Taux de couverture', 'taux_couverture', pct(sc.couverture))
+      + r('Marge brute réalisée HT', 'marge_realisee', montantHtml(sc.marge_realisee, { decimales: 2 })) + r('Besoin de financement commercial', 'besoin_financement', montantHtml(sc.besoin_residuel, { decimales: 2 }))
+      + r('Stock restant', 'stock_residuel', nb(sc.stock_restant, 0) + NB + 'unités') + r('Valeur restante HT', 'valeur_residuelle', montantHtml(sc.valeur_restante, { decimales: 2 })) + '</div>'
+      + '<p class="ach-sim-etiq"><span class="ach-fiab" data-simulation="true" data-niveau="estime">Simulation</span> Résultat d\'hypothèses, pas une mesure.</p><p class="ach-mention">' + fiab('estime') + ' La marge potentielle du stock restant n\'est jamais additionnée à la marge réalisée.</p>'
+      + '<div class="ach-svg-cadre">' + graphique({ achat_ht: sc.achat_ht, points: sc.points.map((p) => ({ j: p.j, ca: p.ca, realise: false })), point_couverture: sc.point_couverture }, { echeance: 30, titre: 'Simulation : couverture de la commande par les ventes cumulées HT, en euros', resume }) + '</div>' + legende(false)
+      + '<p class="ach-resume">' + esc(resume) + '</p>';
+  }
+  function comparaison() {
+    const S = JEU.simulateur.scenarios, ks = ['60', '100', '150'], act = scenarioActif();
+    const ligne = (lib, f) => '<tr><td>' + lib + '</td>' + ks.map((k) => '<td>' + f(S[k]) + '</td>').join('') + '</tr>';
+    return '<table class="ach-scen-table" aria-label="Comparaison de trois scénarios"><thead><tr><th scope="col">Indicateur</th>' + ks.map((k) => '<th scope="col"' + (act && act.quantite === S[k].quantite ? ' aria-current="true"' : '') + '>' + k + ' unités</th>').join('') + '</tr></thead><tbody>'
+      + ligne('Achat HT', (s) => montantHtml(s.achat_ht, { decimales: 2 })) + ligne('CA HT à 30 jours', (s) => montantHtml(s.ca_ht_30j, { decimales: 2 })) + ligne('Couverture', (s) => pct(s.couverture))
+      + ligne('Marge réalisée', (s) => montantHtml(s.marge_realisee, { decimales: 2 })) + ligne('Stock restant', (s) => nb(s.stock_restant, 0)) + ligne('Valeur restante', (s) => montantHtml(s.valeur_restante, { decimales: 2 }))
+      + ligne('Besoin résiduel', (s) => montantHtml(s.besoin_residuel, { decimales: 2 })) + '</tbody></table>';
+  }
+  function zoneSimulateur() {
+    if (!E.params) E.params = paramsOrigine();
+    const champs = PARAMS.map(([k, lib, u]) => '<div class="ach-param"><label for="achP-' + k + '"><span>' + lib + (k === 'delai_jours' ? ' <span class="ach-hyp">Hypothèse</span>' : '') + ' <span class="ach-kpi-note">(' + u + ')</span></span>' + info(k, lib) + '</label>'
+      + '<input class="ach-champ" id="achP-' + k + '" data-param="' + k + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(E.params[k]) + '"></div>').join('');
+    return '<div class="ach-sim"><section class="ach-zone" aria-label="Paramètres" style="margin-top:0"><h2>Paramètres</h2><div class="ach-params carte-op">' + champs
+      + '<div class="ach-sim-actions"><button type="button" class="ach-btn" data-reset="1">Réinitialiser</button><button type="button" class="ach-btn" data-neutre data-effacer-sim="1">Effacer les champs</button></div>'
+      + '<p class="ach-mention" id="achSimMsg" role="status"></p><p class="ach-mention">Simulation non enregistrée. Elle disparaît quand vous quittez la page.</p></div></section>'
+      + '<section class="ach-zone" aria-label="Résultats" style="margin-top:0"><h2>Résultats</h2><div class="ach-resultats carte-op" id="achResultats">' + resultatsSimulateur() + '</div></section></div>'
+      + '<section class="ach-zone" aria-label="Comparaison"><h2>Comparer trois commandes (simulation)</h2><div class="carte-op" style="padding:10px 12px" id="achComparaison">' + comparaison() + '</div></section>';
+  }
+  /* ---------- Rendu, événements ---------- */
+  function rendreVue() {
+    $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneAction() + zoneGraphique() + zoneTableau(1);
+    $('pan-assortiment').innerHTML = '<section class="ach-zone" aria-label="Contexte"><div class="ach-contexte carte-op"><div><span class="ach-ctx-lib">Catégorie</span><span class="ach-ctx-val" id="achCatTexte"></span></div></div></section>' + zoneTableau(0);
+    majCatTexte();
+  }
+  function majCatTexte() { const c = JEU.categories.find((x) => x.id === E.categorie), t = $('achCatTexte'); if (t) t.textContent = c ? c.libelle : ''; }
+  function rendreTableaux() { document.querySelectorAll('[data-zone-tableau]').forEach((z) => { z.innerHTML = tableau(Number(z.getAttribute('data-zone-tableau'))); }); }
+  function rendreKpisEtTableaux() { $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneAction() + zoneGraphique() + zoneTableau(1); $('pan-assortiment').querySelector('[data-zone-tableau]').innerHTML = tableau(0); majCatTexte(); }
+  function aller(onglet, sansHash) {
+    E.onglet = onglet;
+    document.querySelectorAll('.ach-onglet').forEach((b) => { const a = b.getAttribute('data-onglet') === onglet; b.setAttribute('aria-selected', a); b.tabIndex = a ? 0 : -1; });
+    document.querySelectorAll('.ach-panneau').forEach((p) => { p.hidden = p.id !== 'pan-' + onglet; });
+    if (!sansHash) { try { history.replaceState(null, '', '#' + onglet); } catch (e) { /* sans historique */ } }
+  }
+  function majSimulation() { $('achResultats').innerHTML = resultatsSimulateur(); $('achComparaison').innerHTML = comparaison(); }
+  function brancher() {
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest ? e.target : e.target.parentElement; if (!t || !t.closest) return;
+      const on = t.closest('.ach-onglet'); if (on) { aller(on.getAttribute('data-onglet')); return; }
+      const al = t.closest('[data-aller]'); if (al) { aller(al.getAttribute('data-aller')); return; }
+      const tri = t.closest('[data-tri]'); if (tri) { const k = tri.getAttribute('data-tri'); if (E.tri === k) E.sens = E.sens === 'asc' ? 'desc' : 'asc'; else { E.tri = k; E.sens = 'asc'; } rendreTableaux(); return; }
+      if (t.closest('[data-plus]')) { E.toutVoir = true; rendreTableaux(); return; }
+      if (t.closest('[data-effacer]')) { E.recherche = ''; E.fiab = 'tous'; E.categorie = 'toutes'; rendreKpisEtTableaux(); return; }
+      const det = t.closest('[data-det]'); if (det) { const id = det.getAttribute('data-det'); E.ouvertes[id] = !E.ouvertes[id]; rendreTableaux(); return; }
+      if (t.closest('[data-reset]')) { E.params = paramsOrigine(); document.querySelectorAll('[data-param]').forEach((i) => { i.value = E.params[i.getAttribute('data-param')]; }); majSimulation(); $('achSimMsg').textContent = 'Valeurs d\'origine rétablies.'; return; }
+      if (t.closest('[data-effacer-sim]')) { PARAMS.forEach(([k]) => { E.params[k] = ''; }); document.querySelectorAll('[data-param]').forEach((i) => { i.value = ''; }); majSimulation(); $('achSimMsg').textContent = 'Champs effacés. Réinitialiser rétablit les valeurs d\'origine.'; }
+    });
+    document.addEventListener('input', (e) => {
+      const p = e.target.getAttribute && e.target.getAttribute('data-param');
+      if (p) { E.params[p] = e.target.value; majSimulation(); return; }
+      const ch = e.target.getAttribute && e.target.getAttribute('data-champ');
+      if (ch === 'recherche') { E.recherche = e.target.value; rendreTableauxGardantLeFocus(e.target.id); }
+    });
+    document.addEventListener('change', (e) => {
+      const id = e.target.id, ch = e.target.getAttribute && e.target.getAttribute('data-champ');
+      if (id === 'achPeriode') { E.periode = e.target.value; rendreKpisEtTableaux(); $('achPeriode').focus(); return; }
+      if (id === 'achCategorie') { E.categorie = e.target.value; rendreKpisEtTableaux(); $('achCategorie').focus(); return; }
+      if (ch === 'fiab' || ch === 'tri' || ch === 'sens') { E[ch] = e.target.value; const sel = e.target.id; rendreTableaux(); const x = $(sel); if (x) x.focus(); }
+    });
+    document.querySelectorAll('.ach-onglet').forEach((b) => b.addEventListener('keydown', (e) => {
+      const ordre = ['vue', 'assortiment', 'simulateur'], i = ordre.indexOf(b.getAttribute('data-onglet'));
+      const n = e.key === 'ArrowRight' ? ordre[(i + 1) % 3] : e.key === 'ArrowLeft' ? ordre[(i + 2) % 3] : null;
+      if (n) { e.preventDefault(); aller(n); $('tab-' + n).focus(); }
+    }));
+  }
+  function rendreTableauxGardantLeFocus(id) { rendreTableaux(); const x = $(id); if (x) { x.focus(); try { x.setSelectionRange(x.value.length, x.value.length); } catch (e) { /* champ sans sélection */ } } }
+  const CLE_HAUTEUR = 'nexus.achats.hauteurs';
+  function hauteurMesureeAvant() { try { const h = JSON.parse(localStorage.getItem(CLE_HAUTEUR) || 'null'); if (h && h.h > 0 && Math.abs(h.w - window.innerWidth) <= 40) $('achCorps').style.setProperty('--ach-hauteur-mesuree', h.h + 'px'); } catch (e) { /* aucune mesure */ } }
+  function memoriserHauteur() { try { localStorage.setItem(CLE_HAUTEUR, JSON.stringify({ w: window.innerWidth, h: Math.round($('achCorps').getBoundingClientRect().height) })); } catch (e) { /* stockage indisponible */ } }
+  function demarrer() {
+    rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); brancher();
+    const h = (location.hash || '').replace('#', ''); aller(['vue', 'assortiment', 'simulateur'].indexOf(h) >= 0 ? h : 'vue', true);
+    $('achCorps').setAttribute('data-synthese', 'pret');
+    memoriserHauteur();
+  }
+  function preparation() {
+    $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="status">Pilotage des achats est en préparation. Il s\'ouvrira aux managers avec les données de la station.</p>';
+    $('achCorps').setAttribute('data-synthese', 'pret');
+    document.querySelectorAll('.ach-onglets').forEach((o) => { o.hidden = true; });
+  }
+  function chargerJeu() {
+    return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'nexus-achats-jeu-fictif.js?v=20261215-pa1b'; s.onload = () => ok(window.JEU_FICTIF_ACHATS_V1); s.onerror = () => ko(new Error('jeu fictif indisponible')); document.head.appendChild(s); });
+  }
+  hauteurMesureeAvant();
+  nexusRequireAuth().then(async (employee) => {
+    if (!employee) return;
+    if (!nexusRequireGestion(employee, { createur: true })) return;
+    if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : le jeu n'est même pas demandé
+    try { JEU = await chargerJeu(); demarrer(); }
+    catch (e) { $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="alert">Les données n\'ont pas pu être lues. <button type="button" class="ach-btn" onclick="location.reload()">Réessayer</button></p>'; $('achCorps').setAttribute('data-synthese', 'pret'); }
+  });
+})();
+</script>
+</body>
+</html>

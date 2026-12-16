@@ -259,6 +259,8 @@ const NEXUS_PAGES_CONSULTATION = [
   'NEXUS-Centre-Intelligence-v1.html',
   'NEXUS-Radar-Manager-v1.html',
   'NEXUS-Capital-v1.html',
+  // Pilotage des achats (PA-1, données fictives) : écran de pilotage de gérant, aucun service à ouvrir ; réservé au gérant et au créateur par la page elle-même.
+  'NEXUS-Achats-v1.html',
   'NEXUS-Objectifs-Station-v1.html',
   'NEXUS-Rapport-v1.html',
   'NEXUS-Journal-v1.html',
