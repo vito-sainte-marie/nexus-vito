@@ -330,6 +330,81 @@ ok(/\.aide-decl:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'le 
 const pages = fs.readdirSync(ARBRE).filter((f) => /^NEXUS-.*\.html$/.test(f));
 const chargeurs = pages.filter((p) => /nexus-risques-moteur\.js/.test(lire(p)));
 ok(chargeurs.length === 7 && chargeurs.every((p) => /nexus-risques-moteur\.js\?v=[0-9A-Za-z_-]+"/.test(lire(p))), 'nexus-risques-moteur.js : les sept pages qui le chargent portent une estampille ?v= (sa valeur est posée par la construction : la CI teste l\'arbre construit, la source porte 20261216r51)');
+// ---------------------------------------------------------------- R11 : garde générale (409#7789208816)
+// Tout libellé d'état affiché dans une carte d'urgence qui a une entrée validée dans nexus-definitions.js porte sa bulle. Les libellés lus sont ceux que la page RENDUE affiche
+// (vraie carteUrgence, vrai nexus-badge-etat.js, tous les états de nexus-etats-conseiller.js, tous les niveaux et domaines de signal), jamais une liste recopiée.
+// Une carte n'est dispensée que lorsque la définition décrirait une AUTRE règle que celle qui produit le libellé ; elle ne doit alors porter AUCUNE bulle pour ce libellé.
+const BADGE = lire('nexus-badge-etat.js'), ETATS = require(path.join(ARBRE, 'nexus-etats-conseiller.js'));
+function apiReel(ck) {
+  const g = {
+    console, Number, String, Set, Date, Array, Object, Math, RegExp, isFinite, Map,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, head: { appendChild() {} }, createElement: () => ({ setAttribute() {}, appendChild() {}, style: {} }), createTextNode: () => ({}) },
+    MOTEUR_LABEL: {}, NexusEtatsConseiller: ETATS, NexusDefinitions: M,
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
+    NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
+    preuveAffichee: () => '', NexusConseillerDonnees: { dependancesAffichables: () => [] },
+  };
+  const c = vm.createContext(g); g.window = c;
+  vm.runInContext(BADGE, c); vm.runInContext(lire('nexus-montant.js'), c);
+  vm.runInContext(ck.slice(ck.indexOf("    const GROUPES = ['agir'"), ck.indexOf('    function renderSucces() {')) + '\nthis.__API = { carteUrgence, setCaisse(m) { CAISSE_PAR_AUDIT = m; } };', c);
+  return c.__API;
+}
+const MOTEURS = ['caisse', 'stock', 'fdj', 'coach', 'commande_carburant', 'marge', 'advisor', 'rappel', 'dates_courtes'];
+const DOMAINES = ['caisse', 'fdj', 'marge', 'carburant', 'inventaire', 'stock', 'equipe'];
+const NIVEAUX = Object.keys(charger(MOT).NexusRisques.LABEL_NIVEAU);
+function cartesRendues(ck) {
+  const A = apiReel(ck), out = []; let k = 0;
+  A.setCaisse(new Map([['A2', { date: '2026-12-14', quart: '2', cote_dominant: 'boutique', employee_id: null, employee_nom: null }]]));
+  Object.keys(ETATS._ENTREES).forEach((etat) => MOTEURS.forEach((moteur) => {
+    const h = A.carteUrgence({ p: { moteur, etat, auditId: 'A2', decision: 'Action fictive', candidate_id: 'c' + k, sources: [] }, i: k }, k++).carte;
+    out.push({ moteur, etat, html: h });
+  }));
+  DOMAINES.forEach((domaine) => NIVEAUX.forEach((niveau) => [undefined, { soldeApresCompensationEur: -10 }].forEach((preuve) => {
+    out.push({ domaine, niveau, html: A.carteUrgence({ s: sig(domaine, niveau, 50.5, preuve) }, k++).carte });
+  })));
+  return out;
+}
+const LIB = (() => { const m = new Map(); M.liste().filter((e) => !e.reserve).forEach((e) => { const l = e.libelle.toLowerCase(); m.set(l, (m.get(l) || []).concat(e.id)); }); return m; })();
+const feuilles = (h) => { const b = boutonCarte(h).replace(/<svg[\s\S]*?<\/svg>/g, ''); return b.split(/<[^>]*>/).map((x) => x.replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean); };
+const libelleDe = (t) => { const l = t.toLowerCase(); return LIB.has(l) ? l : (/^\d+ occurrences?$/.test(l) ? 'occurrence' : null); };
+const dispense = (carte, l) => (l === 'manques cumulés' && carte.domaine === 'fdj') || (l === 'critique' && carte.moteur !== undefined && carte.moteur !== 'caisse') || (l === 'rupture observée' && carte.moteur !== undefined && carte.moteur !== 'stock');
+function fautesGarde(ck) {
+  const fautes = []; let libellesVus = new Set();
+  for (const carte of cartesRendues(ck)) {
+    const poses = ids(carte.html), vus = new Set();
+    for (const t of feuilles(carte.html)) {
+      const l = libelleDe(t); if (!l) continue; vus.add(l); libellesVus.add(l);
+      const attendus = LIB.get(l);
+      const portees = poses.filter((id) => attendus.includes(id));
+      if (dispense(carte, l)) { if (portees.length) fautes.push('bulle posée sur « ' + t + ' » alors que sa définition décrit une autre règle (' + (carte.moteur || carte.domaine) + ')'); }
+      else if (!portees.length) fautes.push('libellé « ' + t + ' » affiché sans sa bulle (' + (carte.moteur || carte.domaine) + ', ' + (carte.etat || carte.niveau) + ')');
+    }
+    poses.forEach((id) => { const e = M.liste().find((x) => x.id === id); if (!vus.has(e.libelle.toLowerCase()) && !(id === 'occurrence' && vus.has('occurrence'))) fautes.push('bulle « ' + id + ' » sans libellé affiché à côté'); });
+  }
+  // la garde lit bien des libellés rendus : elle doit en avoir rencontré plusieurs familles
+  ['critique', 'rupture observée', 'risque avéré', 'anomalie', 'signal faible', 'exposition', 'manques cumulés', 'attribution individuelle non confirmée', 'occurrence'].forEach((l) => { if (!libellesVus.has(l)) fautes.push('libellé jamais rendu par le banc : ' + l); });
+  return fautes;
+}
+const f0 = fautesGarde(CK);
+ok(f0.length === 0, 'R11 : tout libellé affiché qui a une entrée validée porte sa bulle, et aucune bulle ne décrit une autre règle (cartes rendues : états x moteurs, domaines x niveaux)' + (f0.length ? ' : ' + f0.slice(0, 3).join(' ; ') : ''));
+{ const A = apiReel(CK); A.setCaisse(new Map([['A2', { date: '2026-12-14', quart: '2', cote_dominant: 'boutique', employee_id: null, employee_nom: null }]]));
+  const cr = A.carteUrgence({ p: { moteur: 'caisse', etat: '🔴 CRITIQUE', auditId: 'A2', decision: 'x', candidate_id: 'c', sources: [] }, i: 0 }, 0).carte;
+  const st = A.carteUrgence({ p: { moteur: 'stock', etat: '📦 RUPTURE OBSERVÉE', decision: 'x', candidate_id: 'c', sources: [] }, i: 1 }, 1).carte;
+  const fd = A.carteUrgence({ p: { moteur: 'fdj', etat: '🔴 CRITIQUE', decision: 'x', candidate_id: 'c', sources: [] }, i: 2 }, 2).carte;
+  ok(JSON.stringify(ids(cr)) === JSON.stringify(['critique', 'attribution_non_confirmee']) && JSON.stringify(ids(st)) === JSON.stringify(['rupture_observee']) && ids(fd).length === 0, 'R11 : carte caisse « Critique » (bulle Critique), carte stock « Rupture observée » (bulle Rupture observée), « Critique » de la FDJ sans bulle de caisse'); }
+const MUT11 = [
+  ['« Critique » de la caisse sans bulle', (c) => c.replace("if (E.est(p.etat, 'critique') && p.moteur === 'caisse') return 'critique';", '')],
+  ['« Rupture observée » du stock sans bulle', (c) => c.replace("if (p.moteur === 'stock' && E.cle(p.etat) === 'rupture_observee') return 'rupture_observee';", '')],
+  ['« Critique » de tous les moteurs reçoit la bulle de la caisse', (c) => c.replace("E.est(p.etat, 'critique') && p.moteur === 'caisse'", "E.est(p.etat, 'critique')")],
+  ['« Rupture observée » de tous les moteurs reçoit la bulle du stock', (c) => c.replace("p.moteur === 'stock' && E.cle(p.etat) === 'rupture_observee'", "E.cle(p.etat) === 'rupture_observee'")],
+  ['bulle posée sans libellé (identifiant d état erroné)', (c) => c.replace("      return null;\n    };\n    function carteUrgence", "      if (E.est(p.etat, 'verifier')) return 'exposition';\n      return null;\n    };\n    function carteUrgence")],
+  ['un libellé de définition validée affiché sans bulle (« Exposition » en intitulé)', (c) => c.replace("intitule = 'Écart constaté';", "intitule = 'Exposition';")],
+  ['bulle du niveau retirée', (c) => c.replace('${aidePastille(ID_DEFINITION_NIVEAU[s.niveau])}', '')],
+  ['bulle attribution retirée', (c) => c.replace("${quiNonConfirmee(p) ? aidePastille('attribution_non_confirmee') : ''}", '')],
+  ['bulle « Manques cumulés » sur la FDJ', (c) => c.replace("aideMontant = s.domaine === 'caisse' ? aidePastille('manques_cumules') : '';", "aideMontant = aidePastille('manques_cumules');")],
+];
+for (const [lib, f] of MUT11) { const m = f(CK); ok(m !== CK, 'R11 mutant appliqué : ' + lib); ok(fautesGarde(m).length > 0, 'R11 mutant refusé : ' + lib); }
+
 // Périmètre : seul le Cockpit charge le référentiel (Brief, Tempo, Optima : R5-2) ; Pulse garde « Risque avéré » comme libellé de nature de priorité, sans bulle (409#7781718962, 6) ; nexus-risques-donnees.js n'est pas chargé avec une nouvelle estampille ici.
 const consommateurs = pages.filter((p) => /<script[^>]*src="nexus-definitions\.js/.test(lire(p)));
 ok(consommateurs.length === 1 && consommateurs[0] === 'NEXUS-Cockpit-v2.html', 'seule la page Cockpit charge nexus-definitions.js (R5-1)');

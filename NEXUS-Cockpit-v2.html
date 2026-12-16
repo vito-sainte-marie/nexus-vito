@@ -688,7 +688,7 @@
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-vocabulaire.js?v=20260904-0104"></script>
-<script src="nexus-definitions.js?v=20261216r51"></script>
+<script src="nexus-definitions.js?v=20261216r52"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
@@ -1576,11 +1576,21 @@
       const id = (m.match(/data-aide="([a-z_]+)"/) || [])[1], dom = (m.match(/data-aide-domaine="([a-z_]+)"/) || [])[2], lib = (m.match(/data-libelle="([^"]*)"/) || [])[1];
       return `<button type="button" class="aide-decl" data-aide="${id}"${dom ? ` data-aide-domaine="${dom}"` : ''} aria-label="Définition : ${lib}" aria-expanded="false" aria-controls="aidePop"></button>`;
     }).join('');
+    // Libellé d'état d'une carte de plan (badge de nexus-badge-etat.js) : la définition du référentiel ne vaut que pour la règle qu'elle décrit.
+    //   « Critique » : écart d'un côté du quart de la caisse (Verify), donc seulement pour le moteur caisse ; la FDJ, le coach et la commande de carburant ont leur propre « Critique » sans définition validée.
+    //   « Rupture observée » : règle R-STOCK-REEL-RUPTURE du moteur Stock ; la rupture du réassort et celle du carburant sont des identifiants réservés, sans texte.
+    const idDefinitionEtat = (p) => {
+      const E = typeof NexusEtatsConseiller !== 'undefined' ? NexusEtatsConseiller : null;
+      if (!E || !p) return null;
+      if (E.est(p.etat, 'critique') && p.moteur === 'caisse') return 'critique';
+      if (p.moteur === 'stock' && E.cle(p.etat) === 'rupture_observee') return 'rupture_observee'; // cle() : les variantes de stock sont exclues de est()
+      return null;
+    };
     function carteUrgence(u, k) {
       let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte, libMontant = '', mentionMontant = '', aideMontant = '', aideOcc = '';
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
-        icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
+        icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat) + aidePastille(idDefinitionEtat(p)); intitule = p.decision;
         valeur = valeurPlan(p); montant = valeur === null ? '' : 'structure'; occ = 0; // champ structuré du plan (impact_eur), jamais le texte
         action = p.moteur === 'rappel' ? 'Marquer comme fait' : actionBrevePlan(p); contexte = contextePlan(p);
         id = `plan-${u.i}`; detail = corpsPlan(p) + infosTechniques(p);
