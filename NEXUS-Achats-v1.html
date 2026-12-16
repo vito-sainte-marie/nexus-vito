@@ -59,8 +59,9 @@
   .ach-entete::after{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg, var(--t-panel) 0%, color-mix(in srgb, var(--t-panel) 55%, transparent) 70%, transparent 100%);}
   .ach-entete .nx-corps{min-width:0;}
   .ach-entete .nx-titre{font-size:34px;}
-  @media (max-width:640px){ .ach-entete .nx-titre{font-size:28px;} .ach-entete{min-height:132px;} }
+  @media (max-width:640px){ .ach-entete .nx-titre{font-size:28px;} .ach-entete{min-height:132px; flex-wrap:wrap;} .ach-entete > .menu-btn{order:0; margin-left:auto;} .ach-entete > .nx-corps{order:1; flex:1 1 100%;} }
   /* Onglets */
+  .ach-onglets[hidden]{display:none;}
   .ach-onglets{display:flex; gap:6px; margin:12px 0 0; padding:0; border-bottom:1px solid var(--t-line);}
   .ach-onglet{flex:1 1 0; min-width:0; min-height:44px; padding:0 8px; background:none; border:0; border-bottom:2px solid transparent; color:var(--t-mid); font:600 14px/1.2 var(--sans); cursor:pointer; transition:color var(--carte-op-duree) ease, border-color var(--carte-op-duree) ease;}
   .ach-onglet[aria-selected="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
@@ -88,7 +89,8 @@
   .ach-kpi-q{font-size:13px; line-height:1.35; color:var(--t-text); display:flex; gap:6px; justify-content:space-between; align-items:flex-start;}
   .ach-kpi-val{font-size:26px; line-height:1.15; color:var(--t-text); overflow-wrap:anywhere;}
   .ach-kpi-note{font-size:12px; line-height:1.35; color:var(--t-mid);}
-  .ach-nd-motif{display:block; margin-top:4px; font-size:12px; line-height:1.4; font-weight:400; color:var(--t-mid);}
+  .ach-nd-expl{margin-top:6px;}
+  .ach-nd-motif{display:block; margin:0 0 4px; font-size:12px; line-height:1.4; font-weight:400; color:var(--t-mid);}
   .ach-nd-motif strong{color:var(--t-text); font-weight:600;}
   .ach-nd{font-size:15px; font-weight:500; color:var(--t-mid);}
   /* Pastille de fiabilité : classe locale à la page, en jetons, texte TOUJOURS écrit ; la forme du trait (plein, tireté, pointillé) double la couleur. */
@@ -112,7 +114,7 @@
   .ach-btn[data-neutre]{border-color:var(--t-line);}
   /* Graphique de couverture (un seul axe, en euros HT) */
   .ach-graphique{padding:12px 14px;}
-  .ach-svg-cadre{width:100%; aspect-ratio:640 / 280;}
+  .ach-svg-cadre{width:100%; aspect-ratio:640 / 280; overflow:hidden;}
   .ach-svg-cadre svg{width:100%; height:100%; display:block;}
   .ach-g-grille{stroke:var(--t-line); stroke-width:1;}
   .ach-g-axe{fill:var(--t-mid); font:11px var(--sans);}
@@ -139,23 +141,29 @@
   .ach-table th{position:static; text-align:left; padding:8px 8px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); border-bottom:1px solid var(--t-line); vertical-align:bottom;}
   .ach-th-in{display:flex; align-items:flex-end; gap:4px; justify-content:space-between;}
   .ach-th-tri{background:none; border:0; padding:0; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; text-align:left;}
+  @media (min-width:700px){ .ach-table th:first-child{width:32%;} }
   .ach-table td{padding:10px 8px; font-size:13.5px; border-bottom:1px solid var(--t-line); overflow-wrap:anywhere; vertical-align:top;}
   .ach-table td .mnt{font-size:14px;}
   .ach-lignes-plus{display:flex; justify-content:center; margin-top:10px;}
   .ach-vide{padding:16px; color:var(--t-mid); font-size:14px;}
-  .ach-det{display:none;}
-  @media (min-width:700px) and (max-width:1199px){ .ach-table .ach-sec{display:none;} }
+  .ach-det{display:inline-flex; align-items:center; gap:6px; min-height:44px; margin-top:2px; padding:0 2px; background:none; border:0; color:var(--t-cyan); font:600 13px/1.2 var(--sans); cursor:pointer;}
+  .ach-detail{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px 12px; margin:4px 0 6px; font-size:12.5px;}
+  .ach-detail-note{grid-column:1 / -1;}
+  .ach-detail dt{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
+  .ach-detail dd{margin:0; font-size:13px;}
+  @media (max-width:699px){ .ach-detail{grid-template-columns:repeat(2, minmax(0,1fr));} }
+  .ach-legende-tab{margin:0 0 8px;}
   /* Format mobile : chaque ligne devient une carte empilée, jamais de défilement horizontal (de 320 à 699 px). */
   @media (max-width:699px){
     .ach-table, .ach-table tbody{display:block;}
     .ach-table thead{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}
     .ach-table tr{display:block; margin-bottom:10px; padding:10px 12px; background:var(--carte-op-fond); border:1px solid var(--carte-op-contour); border-radius:12px;}
-    .ach-table td{display:grid; grid-template-columns:minmax(0,9.5em) minmax(0,1fr); gap:8px; padding:5px 0; border:0; align-items:baseline;}
+    .ach-table tr{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2px 14px;}
+    .ach-table td{display:block; padding:4px 0; border:0; min-width:0;}
+    .ach-table td::before{display:block; margin-bottom:2px;}
     .ach-table td::before{content:attr(data-label); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
-    .ach-table td[data-col="ref"]{display:block; font-weight:600; font-size:15px; padding-bottom:6px;}
+    .ach-table td[data-col="ref"]{grid-column:1 / -1; font-weight:600; font-size:15px; padding-bottom:4px;}
     .ach-table td[data-col="ref"]::before{display:block; margin-bottom:2px;}
-    .ach-table tr:not(.ouvert) td.ach-sec{display:none;}
-    .ach-det{display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-top:4px; padding:0 4px; background:none; border:0; border-top:1px solid var(--t-line); width:100%; color:var(--t-text); font:600 13px/1.2 var(--sans); cursor:pointer;}
   }
   /* Simulateur */
   .ach-sim{display:grid; grid-template-columns:minmax(0,1fr); gap:12px;}
@@ -195,7 +203,7 @@
       <img src="assets/produits/produits-banniere-1200.webp" srcset="assets/produits/produits-banniere-800.webp 800w, assets/produits/produits-banniere-1200.webp 1200w, assets/produits/produits-banniere-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
     </picture>
     <div class="nx-corps">
-      <p class="nx-surtitre">NEXUS · Comprendre</p>
+      <p class="nx-surtitre">NEXUS · Produits</p>
       <h1 class="nx-titre">Pilotage des achats</h1>
       <p class="nx-signature">Comprendre, simuler, décider, mesurer.</p>
     </div>
@@ -243,9 +251,11 @@ function peutVoirAchats(employee) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nb = (v, d) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d === undefined ? 1 : d });
   const pct = (v) => nb(v, 1) + NB + '%';
-  const nd = (code) => { const m = MOTIFS[code] || MOTIF_INCONNU; return '<span class="ach-nd">Non disponible</span><span class="ach-nd-motif" data-motif="' + esc(code || 'inconnu') + '"><strong>' + esc(m[0]) + '.</strong> ' + esc(m[1]) + '</span>'; };
+  /* Un « Non disponible » n'est qu'un mot dans la cellule ou la valeur ; son motif est expliqué UNE fois, là où il est lu (sous la référence, sur la carte, dans le bloc de résultats). */
+  const nd = (code) => '<span class="ach-nd" data-motif="' + esc(code || 'inconnu') + '">Non disponible</span>';
+  const explic = (codes) => { const u = [...new Set(codes.filter(Boolean))]; return u.length ? '<div class="ach-nd-expl">' + u.map((c) => { const m = MOTIFS[c] || MOTIF_INCONNU; return '<p class="ach-nd-motif" data-motif="' + esc(c) + '"><strong>' + esc(m[0]) + '.</strong> ' + esc(m[1]) + '</p>'; }).join('') + '</div>' : ''; };
   const montant = (o) => (o && o.v !== null && o.v !== undefined) ? montantHtml(o.v, { decimales: 2 }) : nd(o && o.m);
-  const fiab = (f, motif) => '<span class="ach-fiab" data-niveau="' + f + '">' + NIVEAUX[f] + '</span>' + (f === 'non_disponible' ? '<span class="ach-nd-motif" data-motif="' + esc(motif || 'inconnu') + '"><strong>' + esc((MOTIFS[motif] || MOTIF_INCONNU)[0]) + '.</strong> ' + esc((MOTIFS[motif] || MOTIF_INCONNU)[1]) + '</span>' : '');
+  const fiab = (f, motif) => '<span class="ach-fiab" data-niveau="' + f + '"' + (f === 'non_disponible' ? ' data-motif="' + esc(motif || 'inconnu') + '"' : '') + '>' + NIVEAUX[f] + '</span>';
   const info = (cle, lib) => '<button type="button" class="ach-info" data-definition="' + cle + '" aria-disabled="true" disabled aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
   const moinsFiable = (liste) => liste.indexOf('non_disponible') >= 0 ? 'non_disponible' : (liste.indexOf('estime') >= 0 ? 'estime' : 'mesure');
 
@@ -261,7 +271,7 @@ function peutVoirAchats(employee) {
       + '<div><span class="ach-ctx-lib">Fiabilité d\'ensemble</span>' + fiab(f) + '</div></div></section>';
   }
   function carteKpi(dim, lib, cle, valeur, o, note) {
-    const val = (o.v === null || o.v === undefined) ? nd(o.m) : valeur;
+    const val = (o.v === null || o.v === undefined) ? nd(o.m) + explic([o.m]) : valeur;
     return '<article class="ach-kpi carte-op" data-dimension="' + dim.toLowerCase() + '"><div class="ach-kpi-dim">' + dim + '</div>'
       + '<div class="ach-kpi-q"><span>' + lib + '</span>' + info(cle, lib) + '</div><div class="ach-kpi-val">' + val + '</div>' + fiab(o.f, o.m)
       + '<div class="ach-kpi-note">' + note + '</div></article>';
@@ -282,7 +292,7 @@ function peutVoirAchats(employee) {
   }
   /* ---------- Graphique de couverture : un seul axe vertical, en euros HT ---------- */
   function graphique(g, o) {
-    const W = 640, H = 280, L = 56, R = 16, T = 18, B = 34, jmax = o.echeance;
+    const W = o.W || 640, H = o.H || 280, L = 56, R = 16, T = 18, B = 34, jmax = o.echeance;
     const maxV = Math.max(g.achat_ht, ...g.points.map((p) => p.ca)), ymax = Math.max(50, Math.ceil(maxV / 50) * 50);
     const X = (j) => L + (W - L - R) * j / jmax, Y = (v) => T + (H - T - B) * (1 - v / ymax);
     const eur = (v) => nb(v, 0) + NB + '€';
@@ -304,57 +314,70 @@ function peutVoirAchats(employee) {
       + '<li><span class="ach-sw" data-s="proj"></span>Ventes cumulées HT, projection (hypothèse de rythme)</li>'
       + '<li><span class="ach-sw" data-s="echeance"></span>Échéance fournisseur</li><li>Cercle : point de couverture</li></ul>';
   }
+  /* Graphique de la vue d'ensemble : au bureau, hauteur fixe de 240 px (le tableau reste sous la ligne de flottaison) et largeur mesurée ; au téléphone, 640 x 280. La hauteur est réservée par le cadre : aucun saut. */
+  const bureauGraphique = () => window.matchMedia && window.matchMedia('(min-width:900px)').matches;
+  function dimsGraphique() { if (!bureauGraphique()) return { W: 640, H: 280, bureau: false }; const c = $('achCorps'), w = c && c.clientWidth ? c.clientWidth - 28 : 1000; return { W: Math.max(600, Math.round(w)), H: 240, bureau: true }; }
   function zoneGraphique() {
     const g = JEU.graphique, ref = JEU.references.find((r) => r.id === g.ref);
     const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.';
-    return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat : ' + esc(ref.libelle) + '</h2><div class="ach-graphique carte-op"><div class="ach-svg-cadre">'
-      + graphique(g, { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume }) + '</div>' + legende(true)
+    return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat : ' + esc(ref.libelle) + '</h2><div class="ach-graphique carte-op"><div class="ach-svg-cadre" id="achGrapheVue" data-hauteur="' + dimsGraphique().H + '" style="' + (dimsGraphique().bureau ? 'height:240px; aspect-ratio:auto;' : '') + '">'
+      + graphique(g, Object.assign(dimsGraphique(), { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })) + '</div>' + legende(true)
       + '<p class="ach-resume">' + esc(resume) + '</p><p class="ach-mention">Couverture commerciale (ventes HT), pas la trésorerie de la station. Échéance au ' + g.echeance_jour + 'e jour : délai fournisseur supposé, c\'est une hypothèse. ' + fiab('estime') + ' ' + esc(FIFO) + '</p></div></section>';
   }
   /* ---------- Zone 4 : tableau unique ---------- */
+  /* Tableau principal : six colonnes. Marge = MARGE UNITAIRE HT, car c'est la seule marge comparable d'une référence à l'autre ; la marge de la période est la carte « Rentabilité » plus haut. Catégorie, taux de marge et taux de marque : dans le détail de la ligne. */
   const COLS = [
     { k: 'libelle', lib: 'Référence', cle: 'reference', col: 'ref' },
-    { k: 'categorie', lib: 'Catégorie', cle: 'categorie', sec: true },
     { k: 'marge_unitaire', lib: 'Marge unitaire HT', cle: 'marge_unitaire' },
-    { k: 'taux_marge', lib: 'Taux de marge', cle: 'taux_de_marge', sec: true },
-    { k: 'taux_marque', lib: 'Taux de marque', cle: 'taux_de_marque', sec: true },
     { k: 'autonomie_j', lib: 'Autonomie', cle: 'autonomie' },
     { k: 'valeur_stock', lib: 'Valeur du stock HT', cle: 'valeur_stock' },
     { k: 'couverture', lib: 'Couverture', cle: 'taux_couverture' },
     { k: 'fiabilite', lib: 'Fiabilité', cle: 'fiabilite' },
   ];
+  const COLS_DETAIL = [{ k: 'categorie', lib: 'Catégorie' }, { k: 'taux_marge', lib: 'Taux de marge' }, { k: 'taux_marque', lib: 'Taux de marque' }];
+  const COLS_TRI = COLS.concat(COLS_DETAIL);
+  const motifsLigne = (r) => ['marge_unitaire', 'taux_marge', 'taux_marque', 'autonomie_j', 'valeur_stock', 'couverture', 'besoin'].filter((k) => r[k] && r[k].v === null).map((k) => r[k].m);
+  // Hypothèse commune d'une colonne : dite UNE fois dans la légende ; une cellule ne la répète que si la sienne diffère.
+  const hypothesesCommunes = (L) => { const o = {}; ['autonomie_j', 'couverture'].forEach((k) => { const c = {}; L.forEach((r) => { if (r[k].v !== null && r[k].h) c[r[k].h] = (c[r[k].h] || 0) + 1; }); const t = Object.keys(c).sort((a, b) => c[b] - c[a]); if (t.length) o[k] = t[0]; }); return o; };
+  let HYP = {};
+  function detailLigne(r) {
+    const v = (k) => { const o = r[k]; return o.v === null ? nd(o.m) : pct(o.v); };
+    return '<dl class="ach-detail">' + (r.note ? '<div class="ach-detail-note"><dt>Note</dt><dd>' + esc(r.note) + '</dd></div>' : '') + '<div><dt>Catégorie</dt><dd>' + esc(r.categorie) + '</dd></div><div><dt>Taux de marge</dt><dd>' + v('taux_marge') + '</dd></div><div><dt>Taux de marque</dt><dd>' + v('taux_marque') + '</dd></div></dl>';
+  }
   function cellule(c, r) {
-    if (c.k === 'libelle') return esc(r.libelle) + (r.note ? '<div class="ach-kpi-note">' + esc(r.note) + '</div>' : '');
-    if (c.k === 'categorie') return esc(r.categorie);
+    if (c.k === 'libelle') return esc(r.libelle) + explic(motifsLigne(r))
+      + '<button type="button" class="ach-det" data-det="' + r.id + '" aria-expanded="' + (!!E.ouvertes[r.id]) + '">Détail<span aria-hidden="true">' + (E.ouvertes[r.id] ? '−' : '+') + '</span></button>' + (E.ouvertes[r.id] ? detailLigne(r) : '');
     if (c.k === 'fiabilite') return fiab(r.fiabilite, r.motif);
     const o = r[c.k];
     if (o.v === null) return nd(o.m);
-    if (c.k === 'marge_unitaire' || c.k === 'valeur_stock') return montant(o);
-    if (c.k === 'autonomie_j') return nb(o.v, 1) + NB + 'jours' + (o.f === 'estime' ? '<div class="ach-kpi-note">' + esc(o.h) + '</div>' : '');
-    return pct(o.v) + (c.k === 'couverture' && o.h ? '<div class="ach-kpi-note">Hypothèse : ' + esc(o.h) + '</div>' : '');
+    const diff = o.h && o.h !== HYP[c.k] ? '<div class="ach-kpi-note">' + esc(o.h) + '</div>' : '';
+    if (c.k === 'marge_unitaire' || c.k === 'valeur_stock') return montant(o) + (c.k === 'valeur_stock' && o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '');
+    if (c.k === 'autonomie_j') return nb(o.v, 1) + NB + 'jours' + (o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
+    return pct(o.v) + (o.f !== 'mesure' ? '<div>' + fiab(o.f) + '</div>' : '') + diff;
   }
-  function valeurTri(c, r) { if (c.k === 'libelle' || c.k === 'categorie') return r[c.k]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, non_disponible: 2 }[r.fiabilite]; return r[c.k].v; }
+  function valeurTri(c, r) { if (c.k === 'libelle' || c.k === 'categorie') return r[c.k]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, simule: 2, non_disponible: 3 }[r.fiabilite]; if (c.k === 'fiabilite') return { mesure: 0, estime: 1, non_disponible: 2 }[r.fiabilite]; return r[c.k].v; }
   function lignesFiltrees() {
     let L = JEU.references.filter((r) => (E.categorie === 'toutes' || r.categorie === E.categorie) && (E.fiab === 'tous' || r.fiabilite === E.fiab) && (!E.recherche || r.libelle.toLowerCase().indexOf(E.recherche.toLowerCase()) >= 0));
-    const c = COLS.find((x) => x.k === E.tri) || COLS[0], s = E.sens === 'asc' ? 1 : -1;
+    const c = COLS_TRI.find((x) => x.k === E.tri) || COLS[0], s = E.sens === 'asc' ? 1 : -1;
     // Une valeur absente se range toujours en dernier, dans les deux sens : jamais assimilée à zéro.
     return L.slice().sort((a, b) => { const x = valeurTri(c, a), y = valeurTri(c, b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * s; });
   }
   function tableau(limite) {
-    const L = lignesFiltrees(), vis = limite && !E.toutVoir ? L.slice(0, 10) : L;
+    const L = lignesFiltrees(), vis = limite && !E.toutVoir ? L.slice(0, window.matchMedia('(max-width:699px)').matches ? 5 : 10) : L; HYP = hypothesesCommunes(JEU.references);
     const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('');
     let h = '<div class="ach-outils"><div class="ach-recherche"><label class="ach-ctx-lib" for="achRech' + limite + '">Rechercher une référence</label><input class="ach-champ" type="search" id="achRech' + limite + '" data-champ="recherche" value="' + esc(E.recherche) + '" autocomplete="off"></div>'
       + '<div><label class="ach-ctx-lib" for="achFiab' + limite + '">Fiabilité</label><select class="ach-champ" id="achFiab' + limite + '" data-champ="fiab">' + opt([['tous', 'Toutes'], ['mesure', 'Mesuré'], ['estime', 'Estimé'], ['non_disponible', 'Non disponible']], E.fiab) + '</select></div>'
-      + '<div><label class="ach-ctx-lib" for="achTri' + limite + '">Trier par</label><select class="ach-champ" id="achTri' + limite + '" data-champ="tri">' + opt(COLS.map((c) => [c.k, c.lib]), E.tri) + '</select></div>'
+      + '<div><label class="ach-ctx-lib" for="achTri' + limite + '">Trier par</label><select class="ach-champ" id="achTri' + limite + '" data-champ="tri">' + opt(COLS_TRI.map((c) => [c.k, c.lib]), E.tri) + '</select></div>'
       + '<div><label class="ach-ctx-lib" for="achSens' + limite + '">Ordre</label><select class="ach-champ" id="achSens' + limite + '" data-champ="sens">' + opt([['asc', 'Croissant'], ['desc', 'Décroissant']], E.sens) + '</select></div></div>';
     if (!L.length) return h + '<div class="ach-vide carte-op" role="status">Aucun achat à afficher avec ces filtres. <button type="button" class="ach-btn" data-effacer="1">Effacer les filtres</button></div>';
-    h += '<table class="ach-table" role="table" aria-label="Références et indicateurs"><thead role="rowgroup"><tr role="row">'
-      + COLS.map((c) => '<th role="columnheader" scope="col"' + (c.sec ? ' class="ach-sec"' : '') + ' aria-sort="' + (E.tri === c.k ? (E.sens === 'asc' ? 'ascending' : 'descending') : 'none') + '"><div class="ach-th-in"><button type="button" class="ach-th-tri" data-tri="' + c.k + '">' + c.lib + '</button>' + info(c.cle, c.lib) + '</div></th>').join('')
+    h += '<p class="ach-mention ach-legende-tab" data-legende="tableau">Marge : marge unitaire HT de la référence (la marge de la période est dans la carte Rentabilité). ' + (HYP.couverture ? 'Couverture : hypothèse « ' + esc(HYP.couverture) + ' », pour toutes les lignes. ' : '') + (HYP.autonomie_j ? 'Autonomie : ' + esc(HYP.autonomie_j) + '. ' : '') + 'Catégorie, taux de marge et taux de marque : dans le détail de chaque ligne.</p>'
+      + '<table class="ach-table" role="table" aria-label="Références et indicateurs"><thead role="rowgroup"><tr role="row">'
+      + COLS.map((c) => '<th role="columnheader" scope="col"' + '' + ' aria-sort="' + (E.tri === c.k ? (E.sens === 'asc' ? 'ascending' : 'descending') : 'none') + '"><div class="ach-th-in"><button type="button" class="ach-th-tri" data-tri="' + c.k + '">' + c.lib + '</button>' + info(c.cle, c.lib) + '</div></th>').join('')
       + '</tr></thead><tbody role="rowgroup">';
     vis.forEach((r) => {
       h += '<tr role="row" data-ref="' + r.id + '"' + (E.ouvertes[r.id] ? ' class="ouvert"' : '') + '>'
-        + COLS.map((c) => '<td role="cell" data-label="' + esc(c.lib) + '"' + (c.col ? ' data-col="' + c.col + '"' : '') + (c.sec ? ' class="ach-sec"' : '') + '>' + cellule(c, r) + '</td>').join('')
-        + '<td role="presentation" class="ach-det-cell" style="display:contents"><button type="button" class="ach-det" data-det="' + r.id + '" aria-expanded="' + (!!E.ouvertes[r.id]) + '">Détail<span aria-hidden="true">' + (E.ouvertes[r.id] ? '−' : '+') + '</span></button></td></tr>';
+        + COLS.map((c) => '<td role="cell" data-label="' + esc(c.lib) + '"' + (c.col ? ' data-col="' + c.col + '"' : '') + '>' + cellule(c, r) + '</td>').join('')
+        + '</tr>';
     });
     h += '</tbody></table>';
     if (limite && L.length > vis.length) h += '<div class="ach-lignes-plus"><button type="button" class="ach-btn" data-plus="1" data-neutre>Voir les ' + (L.length - vis.length) + ' suivantes</button></div>';
@@ -393,19 +416,19 @@ function peutVoirAchats(employee) {
     return r;
   }
   const rendreSimple = (o) => o.m ? nd(o.m) : o.t === 'montant' ? montantHtml(o.v, { decimales: 2 }) : o.t === 'pct' ? pct(o.v) : o.t === 'unites' ? nb(o.v, 0) + NB + 'unités' : nb(o.v, 2) + NB + 'unités par jour';
-  const resItem = (lib, cle, val, etat, extra) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + '</span><span class="ach-res-val">' + val + '</span>' + (etat === 'non_disponible' ? '' : fiab(etat)) + (extra || '') + '</div>';
+  const resItem = (lib, cle, val, etat) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + info(cle, lib) + '</span><span class="ach-res-val">' + val + '</span></div>';
   const SIMPLES = [['marge_unitaire', 'Marge unitaire HT', 'marge_unitaire'], ['taux_marge', 'Taux de marge', 'taux_de_marge'], ['taux_marque', 'Taux de marque', 'taux_de_marque'], ['ventes_jour', 'Ventes par jour', 'ventes_par_jour'], ['montant_commande', 'Montant de la commande HT', 'montant_commande'], ['seuil_unites', 'Seuil d\'autofinancement en unités', 'seuil_autofinancement'], ['plafond_simple', 'Plafond simple en unités', 'plafond_simple']];
   const FIFO = 'Méthode : attribution économique FIFO. Le stock présent avant la livraison s\'écoule en premier ; seules les ventes au-delà sont attribuées à la commande.';
   function blocSansStock() {
     const r = indicateursSimples(E.params);
-    return '<h3 class="ach-sous-titre">Calculables sans stock initial</h3><div class="ach-res-grille" data-bloc="sans-stock">' + SIMPLES.map(([k, lib, cle]) => resItem(lib, cle, rendreSimple(r[k]), r[k].m ? 'non_disponible' : 'simule')).join('') + '</div>'
+    return '<h3 class="ach-sous-titre">Calculables sans stock initial</h3><div class="ach-res-grille" data-bloc="sans-stock">' + SIMPLES.map(([k, lib, cle]) => resItem(lib, cle, rendreSimple(r[k]), r[k].m ? 'non_disponible' : 'simule')).join('') + '</div>' + explic(SIMPLES.map(([k]) => r[k].m))
       + '<p class="ach-mention">Plafond simple : ventes prévues sur 30 jours (HT) divisées par le prix d\'achat, arrondi à l\'unité inférieure. Seuil : montant de la commande divisé par le prix de vente, arrondi à l\'unité supérieure. Ce n\'est pas la quantité recommandée.</p>';
   }
   function blocAvecStock() {
     const sc = scenarioActif(), stock = lireNombre(E.params.stock_initial), L = ['Délai de couverture', 'Taux de couverture', 'Marge brute réalisée HT', 'Besoin de financement commercial', 'Stock restant', 'Valeur restante HT'], C = ['delai_couverture', 'taux_couverture', 'marge_realisee', 'besoin_financement', 'stock_residuel', 'valeur_residuelle'];
     let h = '<h3 class="ach-sous-titre">Avec stock initial</h3><div class="ach-res-grille" data-bloc="avec-stock">';
-    if (stock === null) h += L.map((l, i) => resItem(l, C[i], nd('stock_initial_absent'), 'non_disponible')).join('');
-    else if (!sc) h += L.map((l, i) => resItem(l, C[i], nd('calcul_libre_non_branche'), 'non_disponible')).join('');
+    if (stock === null) h += L.map((l, i) => resItem(l, C[i], nd('stock_initial_absent'), 'non_disponible')).join('') + '</div>' + explic(['stock_initial_absent']) + '<div>';
+    else if (!sc) h += L.map((l, i) => resItem(l, C[i], nd('calcul_libre_non_branche'), 'non_disponible')).join('') + '</div>' + explic(['calcul_libre_non_branche']) + '<div>';
     else {
       const ech = sc.point_couverture ? 'le ' + sc.point_couverture.j + 'e jour' : 'au-delà de l\'échéance';
       h += resItem(L[0], C[0], esc(ech), 'simule') + resItem(L[1], C[1], pct(sc.couverture), 'simule') + resItem(L[2], C[2], montantHtml(sc.marge_realisee, { decimales: 2 }), 'simule')
@@ -415,7 +438,7 @@ function peutVoirAchats(employee) {
   }
   function resultatsSimulateur() {
     const sc = scenarioActif(), stock = lireNombre(E.params.stock_initial);
-    let h = '<p class="ach-sim-etiq"><span class="ach-fiab" data-simulation="true" data-niveau="simule">Simulation</span> Résultats d\'hypothèses saisies, pas une mesure.</p>' + blocSansStock() + blocAvecStock();
+    let h = '<p class="ach-sim-etiq"><span class="ach-fiab" data-simulation="true" data-niveau="simule">Simulation</span> Tous les résultats ci-dessous sont simulés (état « Simulé ») : des hypothèses saisies, pas une mesure. Un résultat qui manque est écrit « Non disponible ».</p>' + blocSansStock() + blocAvecStock();
     if (sc && stock !== null) {
       const resume = sc.point_couverture ? 'Achat couvert par les ventes vers le ' + sc.point_couverture.j + 'e jour, avant l\'échéance.' : 'Couverture impossible avant l\'échéance : besoin de financement commercial estimé de ' + nb(sc.besoin_residuel, 2) + NB + '€.';
       h += '<div class="ach-svg-cadre">' + graphique({ achat_ht: sc.achat_ht, points: sc.points.map((p) => ({ j: p.j, ca: p.ca, realise: false })), point_couverture: sc.point_couverture }, { echeance: 30, titre: 'Simulation : couverture de la commande par les ventes cumulées HT, en euros', resume }) + '</div>' + legende(false) + '<p class="ach-resume">' + esc(resume) + '</p>';
@@ -432,7 +455,7 @@ function peutVoirAchats(employee) {
   }
   function infoStock() {
     const r = JEU.simulateur.releve_stock, t = E.params.stock_initial, v = lireNombre(t);
-    if (v === null) return nd('stock_initial_absent');
+    if (v === null) return nd('stock_initial_absent') + explic(['stock_initial_absent']);
     if (v === r.quantite) return fiab('estime') + ' Dernier relevé disponible : ' + nb(r.quantite, 0) + NB + (r.quantite > 1 ? 'unités' : 'unité') + ', relevé du ' + dateFr(r.date) + ', ' + anciennete(r.anciennete_j) + '. La quantité reste modifiable.';
     return fiab('simule') + ' Valeur saisie à la place du relevé du ' + dateFr(r.date) + ' (' + nb(r.quantite, 0) + NB + 'unités, ' + anciennete(r.anciennete_j) + '). Réinitialiser rétablit le relevé.';
   }
@@ -455,14 +478,17 @@ function peutVoirAchats(employee) {
   function majCatTexte() { const c = JEU.categories.find((x) => x.id === E.categorie), t = $('achCatTexte'); if (t) t.textContent = c ? c.libelle : ''; }
   function rendreTableaux() { document.querySelectorAll('[data-zone-tableau]').forEach((z) => { z.innerHTML = tableau(Number(z.getAttribute('data-zone-tableau'))); }); }
   function rendreKpisEtTableaux() { $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneAction() + zoneGraphique() + zoneTableau(1); $('pan-assortiment').querySelector('[data-zone-tableau]').innerHTML = tableau(0); majCatTexte(); }
+  function majGraphe() { const c = $('achGrapheVue'); if (!c) return; const g = JEU.graphique, ref = JEU.references.find((r) => r.id === g.ref), d = dimsGraphique(); const resume = 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(ref.couverture.v) + ' de l\'achat. ' + g.point_couverture.texte + '.'; c.style.cssText = d.bureau ? 'height:240px; aspect-ratio:auto;' : ''; c.innerHTML = graphique(g, Object.assign(d, { echeance: g.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros', resume })); }
   function aller(onglet, sansHash) {
     E.onglet = onglet;
     document.querySelectorAll('.ach-onglet').forEach((b) => { const a = b.getAttribute('data-onglet') === onglet; b.setAttribute('aria-selected', a); b.tabIndex = a ? 0 : -1; });
     document.querySelectorAll('.ach-panneau').forEach((p) => { p.hidden = p.id !== 'pan-' + onglet; });
+    if (onglet === 'vue') majGraphe();
     if (!sansHash) { try { history.replaceState(null, '', '#' + onglet); } catch (e) { /* sans historique */ } }
   }
   function majSimulation() { $('achResultats').innerHTML = resultatsSimulateur(); $('achComparaison').innerHTML = comparaison(); $('achStockInfo').innerHTML = infoStock(); }
   function brancher() {
+    let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(majGraphe, 120); });
     document.addEventListener('click', (e) => {
       const t = e.target.closest ? e.target : e.target.parentElement; if (!t || !t.closest) return;
       const on = t.closest('.ach-onglet'); if (on) { aller(on.getAttribute('data-onglet')); return; }
