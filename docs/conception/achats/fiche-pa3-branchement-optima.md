@@ -133,6 +133,16 @@ Les dates de réception, les factures, le délai fournisseur, les retours fourni
 
 L'adaptateur est une fonction pure. Elle reçoit les lignes déjà lues et renvoie les entrées du moteur. Il ne refait aucun calcul que `nexus-produits-mesure.js` fait déjà (règle 5 du gérant).
 
+**Convention d'entrée (Guardian, 7757003314).** Le moteur lit un nombre nu comme une mesure : c'est l'appelant qui qualifie ses entrées (convention écrite en tête de `nexus-achats-moteur.js`, #637). L'adaptateur ne transmet donc **aucune entrée en nombre nu**. Chaque champ part sous la forme `{ valeur, fiabilite, hypotheses }`, avec l'état tiré de l'import selon la section 3 :
+
+- `ventes_observees: { valeur: <quantité>, fiabilite: 'estime', hypotheses: ['lots concurrents sur la période'] }` pour un lot `lots_concurrents` ;
+- `pa_ht: { valeur: <PMP>, fiabilite: 'estime', hypotheses: ['PMP à la date d'export'] }` ;
+- un champ sans source part `{ valeur: null, fiabilite: 'non_disponible' }` avec son motif, jamais 0.
+
+Un `pa_ht: 1.5` nu serait lu `mesure` par le moteur, alors que le PMP exporté est `estime`. C'est l'écart que l'épreuve 14 et le mutant « entrée en nombre nu » ferment.
+
+Exigence jumelle pour PA-1 (simulateur, #636) : chaque saisie part en `{ valeur, fiabilite: 'simule' }`. Un délai, une quantité ou un stock saisi passé en nombre nu serait affiché « Mesuré ». PA-1 porte donc la même épreuve et le même mutant sur ses saisies.
+
 | Entrée du moteur | Source | Fiabilité | Écart |
 |---|---|---|---|
 | `ventes_observees` | `products.quantite` de la période affichée, lue avec le filtre explicite du site du compte | `mesure` si le lot est publié et complet, sinon `estime` (section 3) | Les lignes `doublon_fichier` sont publiées, mais Guardian en a compté 0 (Q3). Les lignes d'une période qui en chevauche une autre ne sont jamais ajoutées (section 3.1). |
@@ -323,6 +333,7 @@ Il n'y a **aucune requête par référence**.
 11. **Performance.** Le nombre de requêtes est indépendant du nombre de références : une lecture par source et par ouverture.
 12. **Qualité.** Un lot `publication_deconseillee` donne `estime` et `qualite_degradee`. Un lot `publication_conseillee` ne dégrade rien.
 13. **Période sans lot.** Des lignes `products` sans lot publié correspondant donnent `estime` et `lot_introuvable`, jamais `non_disponible`.
+14. **Aucune entrée en nombre nu.** Sur un jeu qui couvre chaque ligne du tableau de la section 2, chaque entrée rendue par l'adaptateur est un objet qui porte `fiabilite`, et cet état est celui de la section 3 (par exemple `pa_ht` en `estime`, et non `mesure`). L'épreuve parcourt toutes les entrées, elle ne s'arrête pas aux champs connus.
 
 **Mutants.**
 
@@ -339,7 +350,8 @@ Il n'y a **aucune requête par référence**.
 - date d'import utilisée comme date d'achat ;
 - requête lancée dans la boucle des références ;
 - délai 30 écrit en dur dans l'adaptateur ;
-- lecture de `import_rows_raw`.
+- lecture de `import_rows_raw` ;
+- entrée en nombre nu : un champ transmis sans son objet `{ valeur, fiabilite }` (le moteur le lirait `mesure`).
 
 ## 7 bis. Lot préalable PA-3a : `ventes_par_jour` dans Produits
 
