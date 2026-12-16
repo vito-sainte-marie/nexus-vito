@@ -1,6 +1,8 @@
 # Fiche de conception PA-6 : Optima, navigation et parcours (Constater, Décider, Anticiper)
 
-**Révision 1, à relire par Guardian avant tout code.** Fiche de conception seulement : aucune ligne de la page n'est modifiée par ce lot de documentation.
+**Révision 2, après la revue de Guardian (#409, comm. 7779257987, sur la tête `fa1423ba`).** Hiérarchie validée. Arbitrages Q1 à Q6 et quatre corrections intégrés ; ils sont repérés par « Rév. 2 ». Fiche de conception seulement : aucune ligne de la page n'est modifiée par ce lot de documentation.
+
+**Suite fixée par Guardian** : PA-3 reste prioritaire. Les maquettes et captures de PA-6 ne viennent qu'**après l'annonce de la tête de PA-3**, avec cette révision. Aucun code de page dans PA-6 avant la revue des maquettes par Guardian.
 
 Sources : décision du gérant relayée par Guardian (#409, comm. 7778890386, section 2). Référentiel : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 7, 11, 12.1 à 12.10). Skill : `nexus-design-experience` (`.claude/skills/nexus-design-experience/SKILL.md`). Base : `origin/production` à `82d144cc2f1107757f1141fb398e3a77570fce6c` (PA-4 fusionné, #643).
 
@@ -8,27 +10,28 @@ Périmètre : lot de présentation. Aucun calcul, droit ou isolation multisite n
 
 ## 1. Ce que la fiche décide, en une page
 
-1. Les trois espaces sont confirmés par le gérant et reçoivent une intention : **Vue d'ensemble = constater** (« Où en suis-je ? »), **Assortiment = décider** (« Quels produits privilégier ? »), **Simulateur = anticiper** (« Combien commander ? »).
-2. La barre de trois onglets textuels est remplacée par **trois cartes de navigation compactes** : pictogramme NEXUS, intention en titre, nom de l'espace, une phrase de finalité. L'espace actif se reconnaît à trois signaux qui ne sont pas la couleur seule.
-3. Chaque espace a **un seul rôle**. Le tableau exhaustif des références quitte la Vue d'ensemble pour Assortiment. La Vue d'ensemble garde le diagnostic, la liste courte des références à examiner et l'action « Examiner les références concernées ».
-4. Les deux passages entre espaces deviennent les deux gestes du parcours : « Examiner les références concernées » (Vue d'ensemble vers Assortiment, déjà filtré) et « Simuler une commande » (Assortiment vers Simulateur, référence présélectionnée, champs préremplis avec leur fiabilité).
-5. Le **contexte** (station, période, catégorie, référence, filtres, tri, position) se conserve d'un espace à l'autre. Chaque espace reste accessible directement, par la carte, par le clavier et par l'adresse (`#vue`, `#assortiment`, `#simulateur`).
-6. Les phrases de synthèse sont **composées depuis les sorties du moteur**, jamais écrites en dur. Les phrases du cahier sont des exemples. Le vocabulaire dépend du mode : « horizon de 30 jours » en mode 1, « échéance fournisseur » seulement en mode 2.
-7. Les orientations d'Assortiment (Conserver, Développer, Ajuster, Étudier, Retrait proposé, Test) sont **hors lot**. Aucun bouton sans destination.
-8. Livrables prévus dans la fiche : maquettes bureau 1280 et mobile 390 sur le banc, Jour et Sombre ; parcours capturé de bout en bout ; grille du « test des deux minutes » ; épreuves et mutants (règle 12.10).
+1. Les trois espaces sont confirmés par le gérant : **Vue d'ensemble = constater** (« Où en suis-je ? »), **Assortiment = décider** (« Quels produits privilégier ? »), **Simulateur = anticiper** (« Combien commander ? »).
+2. La barre de trois onglets textuels est remplacée par **trois cartes de navigation compactes** : pictogramme NEXUS, intention en titre, nom de l'espace, phrase de finalité (textes arrêtés par Guardian). L'espace actif se reconnaît à trois signaux qui ne sont pas la couleur seule. La carte Décider porte un compteur neutre (Rév. 2).
+3. Chaque espace a **un seul rôle**. Le tableau exhaustif **et le graphique d'une référence** quittent la Vue d'ensemble pour Assortiment (Rév. 2, Q1). La Vue d'ensemble garde les quatre cartes, le diagnostic, la liste courte des références à examiner et l'action « Examiner les références concernées ».
+4. Les « références à examiner » sont celles dont le **besoin résiduel est supérieur à 0**, lu dans le moteur, triées par valeur immobilisée décroissante (règle A4), cinq au plus avec le nombre total. L'action ouvre Assortiment avec ce même ensemble comme filtre de lecture (Rév. 2, Q2).
+5. Deux gestes relient les espaces : « Examiner les références concernées » (Vue d'ensemble vers Assortiment) et « Simuler une commande » (Assortiment vers Simulateur, référence présélectionnée, champs préremplis avec leur fiabilité).
+6. Le **bandeau de contexte** est partagé par les trois espaces et **réserve la place du mode 1** (relevé, période d'observation, horizon, « Analyse historique », « Voir le périmètre analysé »), pour ne pas être redessiné au lot suivant (Rév. 2).
+7. Les phrases de synthèse sont **composées depuis les sorties du moteur**. Vocabulaire : « horizon de 30 jours » en mode 1, « échéance fournisseur » seulement en mode 2. La navigation ne dépend pas du mode.
+8. Les orientations d'Assortiment (Conserver, Développer, Ajuster, Étudier, Retrait proposé, Test) sont **hors lot**. Aucun bouton sans destination.
+9. Livrables à prévoir : maquettes bureau 1280 et mobile 390, Jour et Sombre, **après la tête de PA-3** ; parcours capturé ; grille du test des deux minutes (le gérant seul, tâches chronométrées) ; épreuves et mutants (règle 12.10).
 
 ## 2. Fiche au format du référentiel (section 7)
 
 | Point | Réponse |
 |---|---|
 | Fonction de la page | Faire comprendre en moins de dix secondes que Optima répond à trois questions qui s'enchaînent (où en suis-je, quels produits privilégier, combien commander) et amener le gérant de l'une à l'autre sans qu'il cherche. |
-| Utilisateurs | Gérant et créateur seulement pendant la phase fictive (inchangé). |
+| Utilisateurs | **Gérant, manager et créateur, sur leur station** (Rév. 2 : PA-3 ouvre la page aux managers). Le périmètre de station vient de la session, jamais d'un choix dans la page. |
 | Canevas | A identité (en-tête, inchangé), D navigation et actions (nouvelles cartes de navigation, en haut), puis B synthèse et E détails et preuves propres à chaque espace. |
 | Premier écran | À 375 x 812 et 1280 x 800 : en-tête, trois cartes de navigation, contexte, et la réponse de l'espace actif (diagnostic en Vue d'ensemble) sans défiler au bureau. |
 | Composants réutilisés | `nx-entete--grand`, `.carte-op`, `nexus-icones.js` et `assets/icones/v2`, `montantHtml`, pastilles de fiabilité (`fiab`), filtres rapides, combobox de référence, bulles (i), `.retour`. |
-| Composants nouveaux | Carte de navigation (un seul composant, trois instances), bandeau de contexte partagé, bandeau de filtre hérité (« Filtre : références à examiner, 7 sur 120 », avec retrait), préremplissage avec pastille de fiabilité dans le Simulateur. |
+| Composants nouveaux | Carte de navigation (un seul composant, trois instances) avec compteur neutre optionnel, bandeau de contexte partagé à emplacements réservés, liste courte des références à examiner avec bulle (i), bandeau de filtre hérité (« Filtre : références à examiner, 7 sur 120 », avec retrait), préremplissage avec pastille de fiabilité dans le Simulateur. |
 | États | Chargement (squelette), vide (aucune référence), erreur de chargement, filtre sans résultat, référence absente (accès direct au Simulateur), données non disponibles (motif écrit une fois), les quatre états de donnée Mesuré, Estimé, Simulé, Non disponible. |
-| Hors périmètre | Mode 1 (couverture économique du stock) et ses libellés ; orientations d'Assortiment ; raccordement aux données réelles (PA-3) ; nouveaux calculs ; définitions du lot R5. |
+| Hors périmètre | Mode 1 (couverture économique du stock), ses calculs et ses libellés (seule la **place** de ses éléments de contexte est réservée) ; orientations d'Assortiment ; raccordement aux données réelles (PA-3) ; nouveaux calculs ; définitions du lot R5. |
 
 ## 3. Analyse de la navigation actuelle
 
@@ -73,9 +76,9 @@ Périmètre : lot de présentation. Aucun calcul, droit ou isolation multisite n
 | Titre | L'intention : « Constater », « Décider », « Anticiper ». Un verbe, jamais un nom de menu. |
 | Nom de l'espace | « Vue d'ensemble », « Assortiment », « Simulateur » : le nom reste, pour se repérer et pour les liens existants. |
 | Question | « Où en suis-je ? », « Quels produits privilégier ? », « Combien commander ? ». |
-| Finalité | Une phrase statique d'étiquette, sans chiffre ni statut, identique quel que soit le mode : « Voir où vous en êtes et ce qui demande un regard. » / « Choisir les produits sur lesquels agir. » / « Estimer ce qu'une commande produirait. » Les textes définitifs sont à valider par Guardian ; ils ne contiennent aucun nombre. |
-| Pictogramme | Familles NEXUS existantes de `assets/icones/v2`, via `nexus-icones.js`, version simplifiée 24 px en carte compacte. Propositions : Constater `mod-resultats`, Décider `mod-produits`, Anticiper `act-calculatrice`. **Si le gérant ou Guardian préfèrent un autre sujet, l'icône manquante se demande sur #409** (règle du skill) : aucune icône dessinée dans la page. |
-| Compteur éventuel | Une pastille peut afficher un nombre **lu dans le moteur** (par exemple le nombre de références à examiner sur Assortiment). Ce n'est pas obligatoire : présente seulement si le moteur fournit la valeur, absente (jamais « 0 ») sinon. À arbitrer (question Q3). |
+| Finalité (Rév. 2, textes arrêtés par Guardian, tirés du cahier) | Constater : « Voir où en sont vos achats et vos stocks. » Décider : « Analyser chaque référence et préparer vos décisions. » Anticiper : « Vérifier les conséquences d'une commande avant de la passer. » Étiquettes statiques, sans chiffre, identiques dans les deux modes. |
+| Pictogramme (Rév. 2) | `mod-resultats` (Constater), `mod-produits` (Décider), `act-calculatrice` (Anticiper), de `assets/icones/v2` via `nexus-icones.js`, version simplifiée 24 px en carte compacte. **Acceptés à titre provisoire** : des pictogrammes dédiés restent une décision du gérant, la même que pour l'icône d'Optima, en attente. Le composant lit le nom de l'icône dans une table unique, pour que le remplacement ne touche qu'une ligne. Aucune icône dessinée dans la page. |
+| Compteur (Rév. 2, Q3) | **Sur la carte Décider seulement** : le nombre de références à examiner (même ensemble que la liste courte et que le filtre), **lu dans le moteur**, en couleur neutre (aucune teinte d'alerte, aucun rouge ni ambre), avec le mot « à examiner » écrit. **Absent** si la valeur n'est pas disponible ; jamais « 0 » affiché pour un ensemble non calculé. Si l'ensemble est calculé et vide, la pastille est omise et la liste dit « Aucune référence à examiner. » |
 | Composant | `.carte-op` (12.2) : contour de 1 px, aucune bordure latérale colorée, survol de 180 ms, rayon 12 px. Aucune couleur en dur, jetons `--t-*`. |
 | Cible | Toute la carte est le bouton ; 44 px de haut au minimum. |
 | Rôle | `role="tab"` conservé (tablist, flèches, Home, Fin, `aria-selected`, `aria-controls`) : les panneaux existants et leurs identifiants ne changent pas. |
@@ -85,68 +88,108 @@ Périmètre : lot de présentation. Aucun calcul, droit ou isolation multisite n
 1. **Contour** cyan de 1 px sur toute la carte et fond `--t-raised` ; les deux autres cartes sont au contour de la ligne neutre.
 2. **Texte** : titre en poids 700 et nom d'espace en couleur pleine ; les cartes inactives sont atténuées (couleur `--t-mid`), jamais grisées au point de passer sous le contraste AA.
 3. **Marque écrite** : une pastille « Vous êtes ici » (texte, 11 px minimum) sur la carte active, plus `aria-current="page"`. Lue par les lecteurs d'écran.
-4. En dessous des cartes, le **titre de l'espace** (h2) répète la question de l'espace actif : « Où en suis-je ? ». C'est l'ancre du premier regard.
+4. **Rév. 2 : pas de h2 visible qui répète la question.** La question est déjà écrite dans la carte active ; la répéter coûte environ 30 px verticaux et fait passer le diagnostic sous la ligne de flottaison (mesure en 4.4). Pour les lecteurs d'écran et le focus d'arrivée, l'espace garde un **titre h2 présent mais masqué visuellement** (même texte que la question), qui reçoit le focus à l'arrivée dans l'espace.
 
-### 4.3 Maquette bureau (1280, esquisse)
+### 4.3 Maquette bureau (1280, esquisse, Rév. 2)
 
 ```
 Optima  · Acheter juste. Vendre mieux.                                  ☰ Menu
 ────────────────────────────────────────────────────────────────────────────
 ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────────┐
-│ [i] CONSTATER  ●Ici   │ │ [i] DÉCIDER           │ │ [i] ANTICIPER         │
-│ Vue d'ensemble        │ │ Assortiment           │ │ Simulateur            │
+│ [i] CONSTATER  ●Ici   │ │ [i] DÉCIDER   [7 à    │ │ [i] ANTICIPER         │
+│ Vue d'ensemble        │ │ Assortiment   examiner]│ │ Simulateur            │
 │ Où en suis-je ?       │ │ Quels produits        │ │ Combien commander ?   │
-│ Voir où vous en êtes… │ │ privilégier ?         │ │ Estimer ce qu'une…    │
+│ Voir où en sont vos   │ │ privilégier ?         │ │ Vérifier les consé-   │
+│ achats et vos stocks. │ │ Analyser chaque…      │ │ quences d'une…        │
 └───────────────────────┘ └───────────────────────┘ └───────────────────────┘
-Station exemple · Décembre 2026 · Toutes les catégories · Actualisé le 15/12/2026
-────────────────────────────────────────────────────────────────────────────
-Où en suis-je ?
+Bandeau de contexte (section 5.5), deux lignes au plus
 [4 cartes : Rentabilité · Immobilisation · Financement · Rotation]
 Diagnostic : phrases composées depuis le moteur (section 8)
-À examiner : 3 références   [liste courte]   [Examiner les références concernées]
-Graphique et synthèse d'une référence (inchangés, PA-4)
+À examiner (7) ⓘ  : liste courte, cinq lignes au plus    [Examiner les références concernées]
 ```
 
-Hauteur des trois cartes : 88 px au plus au bureau ; les quatre cartes d'indicateurs et le diagnostic restent visibles sans défiler à 1280 x 800 (critère mesuré, section 12).
+### 4.4 Mesure du h2 à 1280 x 800 (lecture d'agent, pas une recette)
+
+Lecture des positions dans le DOM de la page actuelle (`origin/production` à `82d144cc`, banc fictif, fenêtre 1280 x 800, bureau, Jour), en pixels depuis le haut du document :
+
+| Élément | Haut | Bas |
+|---|---|---|
+| Barre d'onglets actuelle | 318 | 363 |
+| Contexte actuel | 377 | 491 |
+| Quatre cartes | 505 | 703 |
+| Bloc « À examiner en priorité » actuel | 740 | 862 |
+| Ligne de flottaison | | 800 |
+
+Projection pour la révision 2, sans h2 visible : cartes de navigation de 88 px à la place des onglets de 45 px (+43), bandeau de contexte ramené à deux lignes d'environ 72 px (-42 par rapport aux 114 px actuels, sur la base du bandeau compact de 5.5), puis les quatre cartes : le bas des quatre cartes tombe vers 705, et le **diagnostic (trois lignes d'environ 24 px) commence vers 720 et se termine vers 792 : visible dans les 800 px**. Avec un h2 visible (environ 30 px de plus), le diagnostic se termine vers 822 : **sous la ligne de flottaison**. Conclusion : **le h2 visible n'est pas gardé**. La mesure sera refaite par l'épreuve N20 sur le banc au code ; en dessous de la marge de 8 px, le bandeau de contexte est réduit à une ligne en bureau.
+
+À 390 x 844 (mobile), la répétition est de toute façon exclue : la question de l'espace actif figure déjà sous la rangée de cartes (section 6).
 
 ## 5. Ce que contient chaque espace
 
-### 5.1 Tableau de déplacement
+### 5.1 Tableau de déplacement (Rév. 2)
 
 | Bloc | Aujourd'hui | Demain |
 |---|---|---|
-| Contexte (station, période, catégorie, actualisation, fiabilité) | Vue d'ensemble seulement | **Bandeau partagé**, sous les cartes de navigation, identique dans les trois espaces (modifiable en Vue d'ensemble et en Assortiment ; en lecture seule au Simulateur, il rappelle la référence et la période) |
+| Contexte (station, période, actualisation, fiabilité) | Vue d'ensemble seulement | **Bandeau partagé** (5.5), sous les cartes de navigation, dans les trois espaces |
 | Quatre cartes d'indicateurs | Vue d'ensemble | Vue d'ensemble (inchangé) |
-| Diagnostic en phrases | n'existe pas (deux phrases dans le bloc prioritaire) | Vue d'ensemble, composé depuis le moteur (section 8) |
-| « À examiner en priorité » (une référence) | Vue d'ensemble | Vue d'ensemble : **liste courte des références à examiner** (jusqu'à 5), la première restant la référence prioritaire du bloc actuel |
-| Graphique et synthèse d'une référence | Vue d'ensemble | Vue d'ensemble pour la référence prioritaire (question Q1) |
+| Diagnostic en phrases | deux phrases dans le bloc prioritaire | Vue d'ensemble, composé depuis le moteur (section 8) |
+| « À examiner en priorité » (une référence) | Vue d'ensemble | Vue d'ensemble : **liste courte** (cinq au plus, avec le nombre total), la première étant la référence prioritaire |
+| **Graphique et synthèse d'une référence** | Vue d'ensemble | **Assortiment**, dans le détail de la référence ouverte (Q1) |
 | **Tableau exhaustif, filtres, tri, détail de ligne** | Vue d'ensemble **et** Assortiment | **Assortiment seulement** |
-| « Examiner la référence » | Déplie une ligne dans la Vue d'ensemble | « Examiner les références concernées » : ouvre Assortiment filtré ; sur une ligne de la liste courte, « Examiner » ouvre Assortiment sur cette référence, ligne dépliée |
-| « Simuler une commande » | Vue d'ensemble et lignes du tableau | Lignes et fiche d'Assortiment (et la liste courte de la Vue d'ensemble : même destination) |
+| « Examiner la référence » | Déplie une ligne dans la Vue d'ensemble | « Examiner les références concernées » ouvre Assortiment filtré ; « Examiner » sur une ligne de la liste ouvre Assortiment sur cette référence, détail et graphique ouverts |
+| « Simuler une commande » | Vue d'ensemble et lignes du tableau | Détail de référence d'Assortiment ; la liste courte de la Vue d'ensemble n'a que « Examiner » (un seul geste par ligne) |
 | Paramètres, résultats, comparaison | Simulateur | Simulateur (inchangés) + rappel de la référence et fiabilité des champs préremplis |
 
 ### 5.2 Vue d'ensemble : constater, « Où en suis-je ? »
 
-Contenu : bandeau de contexte, quatre cartes, **diagnostic**, **liste courte des références à examiner**, action « Examiner les références concernées », graphique et synthèse de la référence prioritaire. Plus de tableau exhaustif.
+Contenu, dans l'ordre : bandeau de contexte, quatre cartes, diagnostic, liste courte des références à examiner, action « Examiner les références concernées ». Plus de tableau, plus de graphique : la Vue d'ensemble est plus courte, au service du test des deux minutes.
 
-- La liste courte contient au plus cinq lignes : référence, motif en mots (par exemple « Couverture partielle », « Données à compléter »), une valeur mesurée. Chaque ligne a une seule action, « Examiner », qui ouvre Assortiment sur cette référence.
-- « Examiner les références concernées » ouvre Assortiment avec le **filtre qui produit cette liste** déjà actif, le nombre de lignes égal au nombre annoncé dans la Vue d'ensemble.
-- Aucun nouveau calcul : la liste est le résultat des filtres existants du moteur (`FILTRES` : couverts, partiellement couverts, données à compléter, sans vente observée, ruptures identifiées). Question Q2 : quels filtres forment « à examiner », et dans quel ordre.
+**Liste courte (Rév. 2, Q2).**
+
+| Point | Règle |
+|---|---|
+| Ensemble | Les références dont le **besoin résiduel est supérieur à 0**, lu dans le moteur. Mode 2 : le besoin par commande (`besoinResiduel`, max(0, montant moins CA attribuable)). Mode 1 : le besoin résiduel théorique, références sans vente comprises (calcul à venir, hors de cette fiche). La page ne calcule rien : elle lit un champ par référence. |
+| Ordre | **Valeur immobilisée décroissante** (règle A4, inchangée). La première référence de la liste reste la référence prioritaire. Aucun score. |
+| Affichage | Cinq références au plus, avec le **nombre total** (« 5 références sur 7 »). Chaque ligne : libellé, valeur immobilisée, besoin résiduel, une seule action « Examiner ». |
+| Règle écrite | Une bulle (i) sur le titre de la liste énonce la règle en mots : « Références dont le besoin résiduel est supérieur à zéro, classées par valeur immobilisée décroissante. » (texte tiré du moteur ou du vocabulaire, pas de nombre). |
+| Action | « Examiner les références concernées » ouvre Assortiment avec **ce même ensemble** comme filtre (même fonction de sélection, un seul passage dans le code), nombre de lignes égal au nombre annoncé. |
+| Nature | Un **filtre de lecture**, pas une orientation. Les orientations (Conserver, Retrait proposé, etc.) restent hors lot. |
+| Cas limites | Ensemble vide : « Aucune référence à examiner. » sans bouton ; besoin non disponible pour une référence : elle n'est pas comptée, le nombre de références non évaluées est écrit (« 3 références sans besoin calculable »), motif en bulle. |
 
 ### 5.3 Assortiment : décider, « Quels produits privilégier ? »
 
-Contenu : bandeau de contexte, **bandeau de filtre hérité** (« Filtre : références à examiner, 7 sur 120 » avec « Retirer le filtre »), filtres rapides, recherche, tri, **tableau exhaustif** (200 lignes visibles, rendu progressif, détail de ligne), et sur chaque ligne et dans le détail « Simuler une commande ».
+Contenu : bandeau de contexte, bandeau de filtre hérité (« Filtre : références à examiner, 7 sur 120 » avec « Retirer le filtre »), rangée de filtres rapides, recherche, tri, **tableau exhaustif** (200 lignes visibles, rendu progressif), **détail de la référence ouverte avec son graphique et sa synthèse** (Rév. 2, Q1), et « Simuler une commande ».
 
-- Le titre de l'espace porte la question : « Quels produits privilégier ? ». Le tableau fournit les éléments de décision (couverture, situation, marge, immobilisation) ; la décision elle-même n'est pas calculée par la page.
-- **Hors lot** : les orientations Conserver, Développer, Ajuster, Étudier, Retrait proposé, Test. Leurs règles métier ne sont pas validées : ni colonne, ni bouton, ni filtre, ni libellé, ni emplacement réservé.
+- Le détail de ligne reprend les blocs PA-4 aujourd'hui en Vue d'ensemble : sélecteur de référence, synthèse économique (65 / 35), graphique, mention du délai, « Voir le calcul », détails économiques. Au mobile, le graphique garde ses règles de PA-4 (largeur réelle, 11 px au minimum).
+- Un seul détail de référence est ouvert à la fois ; il reste ouvert au retour dans l'espace.
+- **Rangée de filtres (Rév. 2, correction 4)** : les cinq filtres existants (Couverts, Partiellement couverts, Données à compléter, Sans vente observée, Ruptures identifiées), puis la place du filtre **« Prix d'achat à compléter »** (convention 7 du mode 1), en sixième position, après « Données à compléter » dont il est un cas particulier. La place est prévue dans la rangée, avec défilement horizontal au mobile (jamais de retour à la ligne qui change la hauteur). Il n'est **rendu que lorsque le moteur fournit le filtre** (comme tout filtre : aucun bouton sans destination) ; son libellé, sa règle et son compteur sont lus dans `FILTRES`. Note : la règle A5 limite à cinq les filtres rapides ; ce sixième filtre demande une mise à jour de A5 par Guardian (question Q7).
+- **Hors lot** : orientations Conserver, Développer, Ajuster, Étudier, Retrait proposé, Test. Ni colonne, ni bouton, ni filtre, ni libellé, ni emplacement réservé.
 
 ### 5.4 Simulateur : anticiper, « Combien commander ? »
 
 Contenu : rappel de la référence simulée et du contexte, paramètres, résultats, comparaison de trois commandes.
 
-- Arrivée par « Simuler une commande » : la référence est sélectionnée et **chaque champ est prérempli avec la valeur de la référence et sa fiabilité** : pastille Mesuré, Estimé ou Non disponible à côté du champ, motif écrit une fois quand le champ reste vide (jamais 0). Phrase d'en-tête composée : « Simulation préremplie pour [libellé]. » (déjà présente, conservée).
-- Arrivée directe (`#simulateur`, sans référence) : la référence mémorisée de la session si elle existe, sinon les valeurs d'origine du jeu, avec la phrase « Aucune référence choisie : valeurs d'origine. » et un lien « Choisir une référence » qui ouvre Assortiment. Aucun bouton sans destination.
-- Un changement de champ reste une **simulation** (état Simulé), jamais une valeur mesurée ; rien n'est enregistré (inchangé).
+- Arrivée par « Simuler une commande » : référence sélectionnée et **chaque champ prérempli avec la valeur de la référence et sa fiabilité** : pastille Mesuré, Estimé ou Non disponible à côté du champ, motif écrit une fois quand le champ reste vide (jamais 0). Phrase d'en-tête composée : « Simulation préremplie pour [libellé]. »
+- Arrivée directe (`#simulateur`, sans référence) : la référence mémorisée de la session si elle existe, sinon les valeurs d'origine du jeu, avec « Aucune référence choisie : valeurs d'origine. » et un lien « Choisir une référence » qui ouvre Assortiment.
+- Un changement de champ reste une **simulation** (état Simulé) ; rien n'est enregistré.
+
+### 5.5 Bandeau de contexte partagé : place réservée au mode 1 (Rév. 2, correction 2)
+
+Le bandeau est un composant unique, commun aux trois espaces. Il est conçu **une fois** avec ses emplacements pour que le raccordement du mode 1 ne le redessine pas.
+
+| Emplacement | Contenu | Mode 2 (aujourd'hui) | Mode 1 (à venir, non conçu ici) |
+|---|---|---|---|
+| 1 | Station et période de la page | affiché | affiché |
+| 2 | Catégorie | affiché | affiché |
+| 3 | Actualisation, fiabilité générale | affiché | affiché |
+| 4 | **Date et ancienneté du relevé de stock** | masqué | affiché (« Relevé du 14/12/2026, il y a 2 jours », valeurs lues du moteur) |
+| 5 | **Période d'observation des ventes** | masqué | affiché |
+| 6 | **Horizon**, avec raccourcis (par exemple 15, 30, 60 jours : liste lue de la configuration) | masqué | affiché ; champ modifiable (paramétrable) |
+| 7 | Mention **« Analyse historique »** | masqué | affiché |
+| 8 | Action **« Voir le périmètre analysé »** | masqué | affiché (destination : le panneau du périmètre, au lot du mode 1) |
+| 9 | Délai fournisseur supposé (i) | affiché | masqué |
+
+Règles de gabarit : le bandeau tient sur **deux lignes au bureau** et sur une ligne repliée au mobile avec un panneau « Contexte » ; les emplacements masqués n'occupent aucune place (pas de trou) ; l'apparition des emplacements 4 à 8 **ne change pas la hauteur** du bandeau (ils remplacent le 9 et se logent dans la seconde ligne) ; aucun élément ne devient un bouton sans destination : « Voir le périmètre analysé » n'est rendu que lorsque son panneau existe. La **navigation reste indépendante du mode** (N10) ; seul ce bandeau et le contenu des espaces suivent le mode, par la même table de vocabulaire.
 
 ## 6. Version mobile (390 et 320)
 
@@ -159,7 +202,7 @@ Optima                              ☰ Menu
 │ ● Ici  │ │        │ │        │
 └────────┘ └────────┘ └────────┘
 Vue d'ensemble · Où en suis-je ?          nom + question de l'espace actif
-Voir où vous en êtes et ce qui demande…   finalité, une ligne
+Voir où en sont vos achats et vos stocks. finalité, une ligne
 Station exemple · Décembre 2026 · …       contexte, une ligne (repliable)
 …
 ```
@@ -172,21 +215,23 @@ Station exemple · Décembre 2026 · …       contexte, une ligne (repliable)
 | Contexte | Une ligne ; le détail (période, catégorie) s'ouvre dans un panneau sous la ligne, comme en bureau. |
 | Défilement | Les cartes de navigation défilent avec la page (pas de barre collée) : le tableau et le graphique ont besoin de la hauteur. Un retour en haut n'est pas ajouté. |
 | Tableau (Assortiment) | La version mobile du tableau de PA-4 est reprise telle quelle, sans modification. |
-| Contenu | Une colonne, dans l'ordre : cartes d'indicateurs (2 x 2), diagnostic, liste courte, action. |
+| Contenu | Une colonne, dans l'ordre : cartes d'indicateurs (2 x 2), diagnostic, liste courte (cinq lignes au plus, une action par ligne), action. Le compteur de la carte Décider tient sous le titre (« 7 à examiner »), sans agrandir la carte. |
+| Bandeau | Une ligne repliée ; les emplacements du mode 1 (5.5) se logent dans le panneau « Contexte », sans changer la ligne. |
+| Rangée de filtres | Défilement horizontal, y compris la place du filtre « Prix d'achat à compléter ». |
 
 ## 7. Parcours complet et contexte conservé
 
-### 7.1 Le parcours (capturé de bout en bout à la livraison)
+### 7.1 Le parcours (capturé de bout en bout après la tête de PA-3)
 
 | Étape | Espace | Geste | Résultat attendu |
 |---|---|---|---|
-| 1 | Vue d'ensemble | Ouverture de la page | Cartes de navigation, contexte, quatre cartes, diagnostic ; « Où en suis-je ? » en titre |
-| 2 | Vue d'ensemble | Lecture du diagnostic et de la liste courte | « 3 références à examiner » (nombre lu du moteur) |
-| 3 | Vue d'ensemble | « Examiner les références concernées » | Assortiment s'ouvre, filtre actif visible, mêmes références que la liste, contexte identique |
-| 4 | Assortiment | Tri, recherche, ouverture d'un détail de ligne | Détail de la référence, valeurs et fiabilités, motifs en mots |
-| 5 | Assortiment | « Simuler une commande » sur une ligne | Simulateur s'ouvre, référence sélectionnée, champs préremplis avec leur fiabilité |
+| 1 | Vue d'ensemble | Ouverture de la page | Cartes de navigation (compteur sur Décider), contexte, quatre cartes, diagnostic |
+| 2 | Vue d'ensemble | Lecture du diagnostic et de la liste courte | « 5 références sur 7 » (nombre lu du moteur), règle dans la bulle (i) |
+| 3 | Vue d'ensemble | « Examiner les références concernées » | Assortiment s'ouvre, filtre actif visible, 7 lignes, contexte identique |
+| 4 | Assortiment | Ouverture du détail de la première référence | Graphique et synthèse de la référence, valeurs et fiabilités, motifs en mots |
+| 5 | Assortiment | « Simuler une commande » dans le détail | Simulateur s'ouvre, référence sélectionnée, champs préremplis avec leur fiabilité |
 | 6 | Simulateur | Modification de la quantité | Résultats en état Simulé, comparaison de trois commandes |
-| 7 | Simulateur | Retour à la Vue d'ensemble par la carte « Constater » | Même station, période, catégorie, même référence ; position de défilement retrouvée |
+| 7 | Simulateur | Retour à Constater par la carte | Même station, période, catégorie, même référence ; position de défilement retrouvée |
 
 ### 7.2 Contexte conservé
 
@@ -209,8 +254,8 @@ Règle (12.4) : un seul calcul, une seule voix. La page **n'écrit aucune phrase
 | Phrase (exemple du cahier, donné à titre d'exemple) | Trous | Source |
 |---|---|---|
 | « Vos ventes couvrent [x] % de vos achats. » | pourcentage, existence de la couverture | `agregerCommandes` : `couverture_globale` (état Non disponible : la phrase est remplacée par le motif écrit, jamais « 0 % ») |
-| « [n] références demandent un regard. » | nombre | comptage des filtres du moteur (`classerReference`), source unique avec la liste |
-| « La référence la plus exposée est [libellé]. » | libellé | référence désignée par le jeu aujourd'hui, par le moteur après PA-3 ; question Q2 |
+| « [n] références demandent un regard. » | nombre | nombre total de l'ensemble « besoin résiduel supérieur à 0 », source unique avec la liste, le compteur de la carte Décider et le filtre |
+| « La première référence à examiner est [libellé]. » | libellé | première de la liste triée par valeur immobilisée décroissante (règle A4) parmi les références dont le besoin résiduel est supérieur à 0 (Q2) |
 | « [n] références n'ont pas assez de données. » | nombre | filtre `donnees_a_completer` |
 
 Contraintes :
@@ -230,8 +275,10 @@ Les cartes de navigation, leurs titres, questions et finalités ne dépendent d'
 |---|---|---|
 | Carte « Constater », « Décider », « Anticiper » | en tête | l'espace correspondant |
 | « Examiner les références concernées » | Vue d'ensemble | Assortiment filtré |
-| « Examiner » (ligne de la liste courte) | Vue d'ensemble | Assortiment, référence dépliée |
-| « Simuler une commande » | Assortiment (ligne, détail), liste courte | Simulateur prérempli |
+| « Examiner » (ligne de la liste courte) | Vue d'ensemble | Assortiment, référence dépliée avec son graphique |
+| « Simuler une commande » | Assortiment (détail de référence) | Simulateur prérempli |
+| Bulle (i) de la liste courte | Vue d'ensemble | règle de l'ensemble, en mots |
+| Filtre « Prix d'achat à compléter » | Assortiment | tableau filtré ; rendu seulement quand le moteur le fournit |
 | « Retirer le filtre » | Assortiment | tableau complet |
 | « Choisir une référence » | Simulateur (accès direct sans référence) | Assortiment |
 | « Voir le calcul », (i) | cartes et graphique | panneau et bulle (PA-4) |
@@ -250,76 +297,105 @@ Aucun autre bouton n'est ajouté. Les orientations (Conserver, Développer, Ajus
 | Valeur non disponible | Motif écrit une fois, jamais zéro. |
 | Mouvement réduit | Aucune transition de carte ; changement d'espace immédiat. |
 
-## 12. Épreuves et mutants (règle 12.10)
+## 12. Épreuves et mutants (règle 12.10, liste mise à jour, Rév. 2)
 
-Toutes dans un nouveau `test_achats_pa6_<date>.js` (arbre construit, navigateur sans réseau), avec la charte (`test_charte_interface.js`, 0 écart). Tests PA-4 et PA-1 réancrés quand ils lisent le tableau dans la Vue d'ensemble.
+Toutes dans un nouveau `test_achats_pa6_<date>.js` (arbre construit, navigateur sans réseau, **écrit après la revue des maquettes**), avec la charte (`test_charte_interface.js`, 0 écart). Les tests PA-4 et PA-1 qui lisent le tableau ou le graphique dans la Vue d'ensemble sont réancrés vers Assortiment.
 
 | # | Règle | Épreuve | Mutant |
 |---|---|---|---|
-| N1 | Trois cartes : pictogramme, intention en titre, question, finalité ; une seule active (`aria-selected`, `aria-current`) ; cible 44 px | Contenu, nombre d'actives, taille de cible mesurés à 1280, 390, 320 | deux cartes actives ; carte sans pictogramme ; titre = nom d'espace |
-| N2 | Espace actif évident par trois signaux non chromatiques | Contour, poids de police, marque « Vous êtes ici » lus par `getComputedStyle` ; contraste de l'inactif ≥ AA en Jour et Sombre | style actif supprimé ; marque supprimée |
-| N3 | Le tableau exhaustif n'existe qu'en Assortiment | Lignes en Vue d'ensemble = 0 ; en Assortiment = périmètre | tableau aussi rendu en Vue d'ensemble |
-| N4 | « Examiner les références concernées » ouvre Assortiment filtré | Espace actif, filtre actif, nombre de lignes égal au nombre annoncé | ouvre sans filtre ; filtre erroné |
+| N1 | Trois cartes : pictogramme, intention en titre, question, finalité (textes de Guardian) ; une seule active (`aria-selected`, `aria-current`) ; cible 44 px | Contenu comparé aux trois textes arrêtés, nombre d'actives, tailles mesurées à 1280, 390, 320 | deux cartes actives ; carte sans pictogramme ; titre = nom d'espace ; finalité modifiée |
+| N2 | Espace actif évident par trois signaux non chromatiques | Contour, poids, marque « Vous êtes ici » lus par `getComputedStyle` ; contraste de l'inactif ≥ AA en Jour et Sombre | style actif supprimé ; marque supprimée |
+| N3 | Le tableau exhaustif **et le graphique** n'existent plus en Vue d'ensemble | Lignes de tableau et graphiques = 0 en Vue d'ensemble ; en Assortiment, lignes = périmètre, graphique dans le détail ouvert | tableau ou graphique aussi rendu en Vue d'ensemble |
+| N4 | « Examiner les références concernées » ouvre Assortiment avec **le même ensemble** | Espace actif, filtre actif, identifiants des lignes égaux aux identifiants de la liste complète du moteur (besoin résiduel supérieur à 0), nombre égal au nombre annoncé | ouvre sans filtre ; filtre sur un autre critère ; ensemble différent de la liste |
 | N5 | « Simuler une commande » préremplit avec fiabilité | Référence sélectionnée, valeurs égales au jeu, une pastille par champ, motif pour champ vide | pas de préremplissage ; fiabilité absente ; zéro pour manquant |
 | N6 | Contexte conservé | Période, catégorie, recherche, filtre, tri, référence, lignes dépliées, position de défilement identiques après un aller-retour | réinitialisation à chaque changement |
 | N7 | Accès direct | Chaque hash ouvre l'espace et un premier écran complet ; retour arrière | hash ignoré |
-| N8 | Phrases composées | Changer le jeu change la phrase ; aucune phrase ni nombre de diagnostic dans le code source de la page ; état non disponible donne le motif | phrase en dur ; zéro par défaut |
+| N8 | Phrases composées | Changer le jeu change la phrase ; aucune phrase ni nombre de diagnostic dans le code source ; état non disponible donne le motif | phrase en dur ; zéro par défaut |
 | N9 | Vocabulaire par mode | Mode 2 : « échéance fournisseur » présent, « horizon » absent des textes de la page | mot de l'autre mode écrit en dur |
-| N10 | Navigation indépendante du mode | Texte des cartes identique avec le mode 2 et un mode simulé de test | mot de mode dans une carte |
-| N11 | Aucun bouton sans destination | Chaque contrôle visible produit un effet vérifié ; aucun libellé d'orientation dans la page | bouton « Conserver » ajouté sans destination |
+| N10 | Navigation indépendante du mode | Texte et structure des cartes identiques avec le mode 2 et un mode simulé de test ; **bandeau : mêmes emplacements** | mot de mode dans une carte |
+| N11 | Aucun bouton sans destination | Chaque contrôle visible produit un effet vérifié ; aucun libellé d'orientation dans la page ; le filtre « Prix d'achat à compléter » n'est rendu que si le moteur le fournit | bouton « Conserver » ajouté sans destination ; filtre rendu sans règle |
 | N12 | Mobile | 320 et 390 : trois cartes sur une ligne, aucun débord horizontal, aucun mot coupé, texte ≥ 12 px, cible ≥ 44 px | débord provoqué par un `min-width` |
-| N13 | Clavier et lecteur d'écran | Flèches, Home, Fin ; focus sur le titre de l'espace à l'arrivée ; ordre de tabulation | flèches supprimées ; focus perdu |
-| N14 | Aucun calcul ne change | Valeurs des cartes, du tableau et du simulateur identiques avant et après (comparaison à l'arbre de production) | une valeur modifiée dans le moteur |
-| N15 | Performance et CLS | CLS 0 à l'ouverture et au changement d'espace ; changement d'espace ≤ 100 ms à 3 000 références générées ; rendu des 200 lignes inchangé | rendu du tableau recalculé à chaque changement |
+| N13 | Clavier et lecteur d'écran | Flèches, Home, Fin ; focus sur le titre masqué de l'espace à l'arrivée ; ordre de tabulation | flèches supprimées ; focus perdu |
+| N14 | Aucun calcul ne change | Valeurs des cartes, du tableau et du simulateur identiques avant et après | une valeur modifiée dans le moteur |
+| N15 | Performance et CLS | CLS 0 à l'ouverture et au changement d'espace ; changement d'espace ≤ 100 ms à 3 000 références générées | rendu du tableau recalculé à chaque changement |
 | N16 | Jour et Sombre | Pas de couleur en dur ; `test_charte_interface.js` 0 écart ; contrastes | couleur en dur dans une carte |
+| N17 | Compteur de la carte Décider | Valeur égale au nombre total de la liste ; couleur neutre (aucune teinte d'alerte, lue en computed) ; absent quand la valeur est non disponible ; jamais « 0 » pour un ensemble non calculé | compteur en rouge ; « 0 » affiché sur non disponible ; compteur sur une autre carte |
+| N18 | Liste courte | Cinq lignes au plus, nombre total écrit, ordre par valeur immobilisée décroissante, première = référence prioritaire, règle écrite dans la bulle (i) | ordre alphabétique ; six lignes ; bulle sans règle |
+| N19 | Bandeau partagé, place du mode 1 | Même composant dans les trois espaces ; avec un jeu de test portant les éléments du mode 1, les emplacements 4 à 8 apparaissent **sans changer la hauteur** du bandeau (deux lignes bureau, une ligne mobile) ; « Voir le périmètre analysé » absent s'il n'a pas de destination | emplacement qui fait passer le bandeau à trois lignes ; bouton sans destination |
+| N20 | Pas de h2 visible redondant ; diagnostic au-dessus de la ligne de flottaison | À 1280 x 800, le bas du diagnostic est à 792 px au plus (marge de 8 px) ; le h2 masqué existe et reçoit le focus | h2 visible restauré (le diagnostic passe sous la ligne) |
+| N21 | Filtre « Prix d'achat à compléter » | Sa place existe dans la rangée (défilement horizontal au mobile) ; rendu seulement avec une règle moteur ; compteur lu du moteur | filtre rendu en dur |
+| N22 | Utilisateurs | La page est accessible aux rôles gérant, manager et créateur (jeu de rôles du banc) et refusée aux autres | rôle caissier admis |
 
 Mutants listés dans le corps de la PR de code, comme en PA-4.
 
 ## 13. Livrables prévus
 
-### 13.1 Maquettes sur le banc
+### 13.1 Maquettes sur le banc (Rév. 2 : après la tête de PA-3)
 
-À livrer avec le code, **en données fictives**, bureau 1280 x 800 et mobile 390 x 844 (320 en contrôle), Jour et Sombre : Vue d'ensemble, Assortiment (arrivée par l'action, filtre actif), Simulateur (arrivée par « Simuler une commande »), plus Simulateur en accès direct sans référence. Soit 4 écrans x 2 largeurs x 2 thèmes = 16 captures. Le banc de captures est le banc existant ; aucune capture n'est faite dans ce lot de documentation.
+À livrer **après l'annonce de la tête de PA-3**, avec cette révision, en données fictives, bureau 1280 x 800 et mobile 390 x 844 (320 en contrôle), Jour et Sombre : Vue d'ensemble, Assortiment (arrivée par l'action, filtre actif, détail avec graphique), Simulateur (arrivée par « Simuler une commande »), plus Simulateur en accès direct. Soit 4 écrans x 2 largeurs x 2 thèmes = 16 captures, plus le bandeau avec les éléments du mode 1 (jeu de test, pour valider le gabarit uniquement). **Pas de code de page dans PA-6 avant la revue des maquettes par Guardian.** Aucune capture n'est faite dans ce lot de documentation.
 
 ### 13.2 Parcours capturé de bout en bout
 
-Les sept étapes de la section 7.1, capturées en bureau puis en mobile, en Jour, avec la liste des événements (clics) et du contexte relevé à chaque étape.
+Les sept étapes de la section 7.1, capturées en bureau puis en mobile, en Jour, avec la liste des événements et le contexte relevé à chaque étape.
 
-### 13.3 Grille du « test des deux minutes »
+### 13.3 Grille du « test des deux minutes » (Rév. 2, Q6 modifiée par le gérant, comm. 7779307105)
 
-La CI ne remplace pas ce test : il sera conduit auprès d'au moins cinq utilisateurs qui **découvrent l'interface** (jamais vue, aucune explication préalable, aucune aide pendant le test). Consigne : « Vous gérez la station. Dites-moi à voix haute ce que vous comprenez et ce que vous feriez. » Un chronomètre ; le même observateur note chaque palier.
+**Participant** : le **gérant, seul**, qui connaît la conception (il ne s'agit donc pas de mesurer la découverte, mais la fluidité du parcours et la lisibilité des libellés). La case « aurait compris sans connaître la conception ? » corrige ce biais. Remplace « cinq personnes, quatre sur cinq » : ce seuil tombe.
 
-| Palier | Critère observable | Réussi si |
+**Conditions** : fenêtre de navigation privée ; données fictives réinitialisées avant chaque passe ; **deux passes**, une au bureau 1280 x 800, une sur mobile 390 x 844 ; Jour pour les deux passes (une troisième passe en Sombre est facultative). Chronomètre lancé à l'ouverture de la page.
+
+**Paliers et tâches** (chronométrés depuis l'ouverture ; chaque tâche est à accomplir **avant** l'heure du palier, et non une question de compréhension) :
+
+| Palier | Tâche à accomplir | Preuve observable que la tâche est faite |
 |---|---|---|
-| 10 s | Sait où il est et à quoi sert l'espace | Il désigne la carte active **ou** répète la question de l'espace (« où j'en suis ») sans avoir cliqué |
-| 30 s | Comprend l'état général | Il énonce en une phrase si les achats sont couverts et combien de références demandent un regard, sans toucher la souris |
-| 60 s | Passe du constat au choix | Il déclenche « Examiner les références concernées » sans aide et dit pourquoi la liste affichée est celle-là (il lit le filtre actif) |
-| 90 s | Identifie un produit à privilégier ou examiner | Il ouvre le détail d'une référence et en cite une valeur avec son état (mesuré ou estimé), puis déclenche « Simuler une commande » |
-| 120 s | Anticipe | Dans le Simulateur, il dit quelle référence est simulée, quelles valeurs viennent de la référence (préremplies) et lesquelles sont estimées, modifie la quantité, lit un résultat, et revient à « Constater » en retrouvant le même contexte |
+| 10 s | Désigner la carte de l'espace où l'on se trouve et le compteur des références à examiner | Curseur ou doigt posé sur la carte active puis sur le compteur de la carte Décider |
+| 30 s | Ouvrir la bulle (i) de la liste courte et lire la règle de l'ensemble | Bulle ouverte, règle à l'écran |
+| 60 s | Ouvrir les références à examiner | Assortiment actif, filtre « références à examiner » visible, nombre de lignes égal au nombre annoncé |
+| 90 s | Ouvrir la première référence et afficher son graphique | Détail ouvert, graphique visible dans le détail |
+| 120 s | Simuler la référence prioritaire à la moitié de la quantité, lire le résultat, puis revenir à « Constater » | Simulateur prérempli (référence correcte), quantité divisée par deux, résultats affichés, Vue d'ensemble de nouveau active avec le même contexte |
 
-Seuil proposé : au moins quatre utilisateurs sur cinq à chaque palier ; en dessous, la hiérarchie est reprise avant fusion. Le résultat est consigné (palier, durée réelle, aide demandée oui ou non) dans le corps de la PR et revient à Guardian.
+**À relever à chaque palier** (une ligne par palier et par passe) :
+
+| Relevé | Détail |
+|---|---|
+| Réussi ou non | Tâche accomplie dans le temps du palier |
+| Temps | Instant de fin de tâche, lu au chronomètre |
+| Nombre d'actions | Clics, appuis, saisies, défilements ; le minimum prévu est écrit dans la grille pour comparer (10 s : 0, 30 s : 1, 60 s : 1, 90 s : 2, 120 s : 5 à 7) |
+| Hésitations | Regard ou souris qui cherche plus de 3 s ; l'élément cherché est noté (en particulier toute hésitation sur **la navigation entre les trois espaces**) |
+| Libellés relus | Tout libellé que le gérant a dû relire pour agir, avec le texte exact |
+| « Aurait compris sans connaître la conception ? » | Case cochée oui ou non par le gérant **après** chaque palier ; un « non » est accompagné de la raison en une ligne |
+
+**Critère** (remplace le seuil de 4 sur 5) : **toutes les tâches réussies dans le temps de leur palier, et aucune hésitation relevée sur la navigation entre les trois espaces**, à chacune des deux passes. Les hésitations hors navigation, les libellés relus et les cases « non » ne bloquent pas : ils sont consignés et reviennent à Guardian comme matière de correction. Si le critère n'est pas atteint, la hiérarchie est reprise avant fusion.
+
+**Consignation** : la grille remplie (deux passes, cinq paliers) est jointe au corps de la PR de code et transmise à Guardian. La CI ne remplace pas ce test.
 
 ## 14. Impact sur l'existant
 
 - `NEXUS-Achats-v1.html` seulement (barre d'onglets, `rendreVue`, rendu d'Assortiment, `examiner`, `simulerRef`, bandeau de contexte, cartes de navigation). Aucun fichier partagé (`nexus-reveal.js`, `nexus-skeleton.js`, `nexus-montant.js`) : si l'un d'eux devait bouger, arrêt et demande sur #409.
-- Moteur (`nexus-achats-moteur.js`) et jeu fictif : inchangés ; seule exception possible, un **champ de désignation** des références à examiner si Guardian le demande (question Q2), dans un autre lot.
+- Moteur (`nexus-achats-moteur.js`) et jeu fictif : inchangés par ce lot. La liste lit un champ **par référence** déjà produit par le moteur (besoin résiduel, valeur immobilisée) ; si le raccordement de PA-3 expose ces champs sous un autre nom, la fiche suit PA-3. Le jeu fictif ne fournit aujourd'hui qu'une référence désignée à la main : le code PA-6 la remplace par la lecture du besoin résiduel de chaque référence.
+- **Séquencement** : PA-3 d'abord ; la révision de la page PA-6 repart de la tête de PA-3 (les mêmes fichiers sont touchés).
 - `test_achats_pa1_20261215.js` et `test_achats_pa4_20261216.js` lisent le tableau dans `#pan-vue` : réancrage vers `#pan-assortiment` et nouveau mutant « tableau aussi en Vue d'ensemble ». Les épreuves de PA-4 sur les cartes, le graphique et les bulles ne bougent pas.
 - `?v=` relevé sur chaque page qui charge un script ou une feuille modifiée ; pas de nouveau script externe prévu.
 - Performance : le changement d'espace ne réécrit que le panneau concerné (comportement actuel) ; la Vue d'ensemble s'allège (plus de tableau).
 
-## 15. Questions pour Guardian
+## 15. Arbitrages intégrés et question restante
 
-| # | Question | Proposition de la fiche |
-|---|---|---|
-| Q1 | Le graphique et la synthèse de la référence prioritaire restent-ils en Vue d'ensemble, ou passent-ils en Assortiment (fiche référence) ? | Restent en Vue d'ensemble (ils constatent). À confirmer, car ils sont longs et repoussent la liste. |
-| Q2 | Qui désigne les « références à examiner » et leur ordre ? Le moteur n'a que cinq filtres, sans notion de priorité, et le jeu fictif désigne une référence à la main. | Liste = union des filtres « partiellement couverts », « ruptures identifiées », « données à compléter », « sans vente observée », triée par une colonne **mesurée** (valeur immobilisée décroissante), jamais par un score. À valider ; sinon la liste courte se réduit à la référence désignée. |
-| Q3 | Pastille de compteur sur la carte Assortiment (nombre de références à examiner) : oui ou non ? | Oui si le nombre vient du moteur (source unique avec la liste), sinon absente. |
-| Q4 | Pictogrammes : `mod-resultats`, `mod-produits`, `act-calculatrice`, ou autre sujet à demander ? | Ces trois, à valider avec le gérant. |
-| Q5 | Textes de finalité (section 4.1) : formulation à valider. | Courts, sans chiffre, valables dans les deux modes. |
-| Q6 | Seuil du test des deux minutes (4 sur 5 par palier) et profil des cinq utilisateurs. | Proposition de la section 13.3. |
+| # | Question | Arbitrage de Guardian (comm. 7779257987) | Où dans la fiche |
+|---|---|---|---|
+| Q1 | Graphique et synthèse d'une référence | En Assortiment, dans le détail de la référence ouverte ; la Vue d'ensemble garde quatre cartes, diagnostic, liste courte | 5.1, 5.3 |
+| Q2 | Références à examiner | Besoin résiduel supérieur à 0, lu dans le moteur ; valeur immobilisée décroissante (A4) ; cinq au plus avec le total ; même ensemble comme filtre ; règle dans la bulle (i) ; filtre de lecture, pas une orientation | 5.2 |
+| Q3 | Compteur | Sur la carte Décider, neutre, absent si non disponible, jamais « 0 » | 4.1, N17 |
+| Q4 | Pictogrammes | `mod-resultats`, `mod-produits`, `act-calculatrice`, provisoires ; dédiés = décision du gérant | 4.1 |
+| Q5 | Finalités | Trois phrases du cahier | 4.1 |
+| Q6 | Test des deux minutes | Cinq personnes, 4 sur 5 (comm. 7779257987), **remplacé** par la décision du gérant (comm. 7779307105) : le gérant seul, tâches chronométrées, toutes réussies, aucune hésitation de navigation, deux passes (1280 et 390) | 13.3 |
+
+Corrections : utilisateurs (section 2), bandeau à place réservée (5.5), h2 mesuré et retiré (4.2 et 4.4), filtre « Prix d'achat à compléter » (5.3).
+
+**Question restante, Q7** : la règle A5 limite à cinq les filtres rapides d'Assortiment. Le filtre « Prix d'achat à compléter » en ferait un sixième. Guardian met-il A5 à jour (cinq filtres de la vue, plus ce filtre propre à l'espace de décision), ou ce filtre prend-il la place de « Données à compléter » dont il est un cas particulier ? La fiche prévoit la place du sixième ; elle ne tranche pas.
 
 ## 16. Lu et non vérifié
 
-- **Lu** : la page `NEXUS-Achats-v1.html` à la base ci-dessus (barre d'onglets, `rendreVue`, `aller`, `examiner`, `simulerRef`, `zoneAction`, `zoneSimulateur`), le moteur (`FILTRES`, `classerReference`), les icônes disponibles, le comm. 7778890386 de #409.
-- **Non vérifié** : aucun rendu, aucune capture, aucune mesure de hauteur ou de contraste (pas d'aperçu côté CC pour ce lot) ; les dimensions des cartes de navigation (88 px) et les tailles de texte sont des cibles de conception, à mesurer au code. Le mode 1 n'est pas conçu.
+- **Lu** : la page `NEXUS-Achats-v1.html` à la base ci-dessus (barre d'onglets, `rendreVue`, `aller`, `examiner`, `simulerRef`, `zoneAction`, `zoneSimulateur`), le moteur (`FILTRES`, `classerReference`, `besoinResiduel`), les icônes disponibles, les comm. 7778890386 et 7779257987 de #409.
+- **Mesuré (lecture d'agent, DOM de la page actuelle à 1280 x 800 et 390 x 844, banc fictif)** : positions de la section 4.4. La projection pour la révision 2 est un calcul sur ces positions, pas une mesure de la future page.
+- **Non vérifié** : aucun rendu de la future page, aucune capture, aucun contraste (pas d'aperçu côté CC pour ce lot) ; les dimensions des cartes de navigation (88 px) et les tailles de texte sont des cibles de conception, à mesurer au code. Le mode 1 n'est pas conçu.
 - **Hors fiche** : aucune lecture de base, aucune donnée réelle, aucune migration, rien en Production.
