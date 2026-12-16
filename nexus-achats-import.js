@@ -226,8 +226,10 @@
     const L = deps.lectures || compteurs();
     const duSite = (q) => q.eq('site', site);
     const lire = async (table, fabrique) => { L[table]++; const r = await fabrique(); if (r && r.error) throw r.error; return (r && r.data) || []; };
+    // Tous les statuts (Guardian 7783603140) : une période products sans aucun lot de ventes est « hors circuit
+    // d'import » ; un lot brouillon ou annulé suffit à l'en distinguer. Chaque consommateur filtre lui-même le statut.
     const lireLots = () => lire('import_batches', () => duSite(client.from('import_batches').select(COLONNES_LOTS))
-      .eq('intention', INTENTION_VENTES).in('statut', ['published', 'superseded']));
+      .eq('intention', INTENTION_VENTES));
     const lireRemplacements = () => lire('import_remplacements', () => duSite(client.from('import_remplacements').select(COLONNES_REMPLACEMENTS)));
     const lireStock = async () => {
       if (!deps.stock || !deps.stock.chargerEtat) return [];
@@ -387,11 +389,18 @@
     const cleP = r => jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin);
     const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin));
     const publiees = new Set(lotsVentes.map(cleP));
-    // Catalogue : toute ligne d'une période de ventes publiée close au plus tard le jour du relevé. Une ligne d'une
-    // période postérieure n'y entre jamais, même si elle était lue (son prix ne peut pas valoriser ce relevé).
-    const catalogue = (brut.products || []).filter(r => jourIso(r.periode_debut) && jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr && publiees.has(cleP(r)));
-    const compte = new Map();
-    catalogue.forEach(r => { const k = cleP(r); compte.set(k, (compte.get(k) || 0) + 1); });
+    // Décision du gérant (Guardian 7783603140) : une période products sans aucun lot de ventes lu (ni publié, ni
+    // remplacé, ni brouillon transmis) est « hors circuit d'import ». Elle sert à identifier une référence et à
+    // donner son prix, jamais à l'observation ni aux ventes par jour. Une période dont le lot existe sans être
+    // publié reste écartée.
+    const avecLot = new Set((o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP));
+    // Catalogue : toute ligne d'une période de ventes publiée (ou hors circuit) close au plus tard le jour du relevé.
+    // Une ligne d'une période postérieure n'y entre jamais, même si elle était lue (son prix ne peut pas valoriser ce relevé).
+    const catalogue = (brut.products || []).filter(r => jourIso(r.periode_debut) && jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr
+      && (publiees.has(cleP(r)) || !avecLot.has(cleP(r))));
+    const horsCircuit = catalogue.map(r => !publiees.has(cleP(r)));
+    const compte = new Map(), compteHors = new Map();
+    catalogue.forEach((r, j) => { const k = cleP(r); const c = horsCircuit[j] ? compteHors : compte; c.set(k, (c.get(k) || 0) + 1); });
     const qualites = o.qualites || [];
     const degrade = id => qualites.some(q => q && q.batch_id === id && (DECISIONS_DEGRADEES.includes(q.decision_recommandee) || joursManquants(q) > 0));
     const periodes = lotsVentes.filter(l => jourIso(l.periode_debut) >= brut.debut_fenetre)
@@ -400,8 +409,12 @@
     const sel = M.selectionnerPeriodesMode1({ date_releve: dr, periodes });
     base.selection = sel;
     const retenues = new Set(((sel && sel.retenues) || []).map(p => p.debut + '_' + p.fin));
+    // Une période hors circuit n'est jamais candidate (periodes vient des seuls lots publiés) : elle n'entre donc
+    // jamais dans les ventes par jour.
     const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));
-    base.catalogue = { lignes: catalogue.length, periodes: compte.size, sans_vente: 0 };
+    const nHors = horsCircuit.filter(Boolean).length;
+    base.catalogue = { lignes: catalogue.length - nHors, periodes: compte.size, sans_vente: 0 };
+    base.hors_circuit = { periodes: compteHors.size, lignes: nHors };
     const releve = dedoublonnerReleve(brut.releve);
     const rap = R.rapprocher(releve, catalogue, { alias: o.alias || [] });
     const contradictoires = clesContradictoires(releve, brut.doublons);
@@ -451,8 +464,9 @@
       // été vendue ou non pendant la période d'observation.
       const prix = classe === 'certain'
         ? M.prixMode1({ date_releve: dr, date_analyse: base.date_analyse,
-          lignes: lignesCatalogue.map(j => { const l = catalogue[j]; return { fin: jourIso(l.periode_fin), pa_ht: num(l.prix_achat), pv_ht: num(l.prix_vente) }; }) })
-        : { pa_ht: nonDisponible('prix_achat_inexploitable'), pv_ht: nonDisponible('prix_vente_inexploitable'), fin: null };
+          lignes: lignesCatalogue.map(j => { const l = catalogue[j]; return { debut: jourIso(l.periode_debut), fin: jourIso(l.periode_fin),
+            pa_ht: num(l.prix_achat), pv_ht: num(l.prix_vente), hors_circuit: horsCircuit[j] }; }) })
+        : { pa_ht: nonDisponible('prix_achat_inexploitable'), pv_ht: nonDisponible('prix_vente_inexploitable'), fin: null, hors_circuit: false };
       // Quantité vendue : les seules périodes d'observation retenues. Zéro vente est une mesure (« Aucune vente
       // observée sur la période »), jamais un échec de rapprochement.
       const vendu = lignesVentes.reduce((s, j) => s + (num(catalogue[j].quantite) || 0), 0);
@@ -462,14 +476,14 @@
         stock: stock === null ? nonDisponible('stock_nul') : qualifie(stock, ESTIME, ['stock théorique du relevé Decenium du ' + dateFr(dr)]),
         pa_ht: prix.pa_ht, pv_ht: prix.pv_ht,
         quantite_vendue: qualifie(vendu, duree.fiabilite === ND ? ESTIME : duree.fiabilite, duree.hypotheses),
-        duree_jours: duree, fractionnable: false,
+        duree_jours: duree, fractionnable: false, hors_circuit: !!prix.hors_circuit,
       };
       entree.exclusion = M.exclusionMode1({ nature, classe, contradiction, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht });
       if (!entree.exclusion && vendu === 0) base.catalogue.sans_vente += 1;
       base.lignes.push(entree);
       base.references.push({ id: entree.id, libelle: r.article || '', categorie: r.categorie || '', code_barres: r.code_barres || null,
         classe, par: contradiction ? 'quantites_contradictoires' : g.par, nature, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht,
-        quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, exclusion: entree.exclusion });
+        quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, prix_hors_circuit: !!prix.hors_circuit, exclusion: entree.exclusion });
     });
     // Taux de rapprochement des lignes vendues : lignes des périodes d'observation retenues (quantité > 0, hors
     // services et caisse) reliées à une référence du relevé par un rapprochement certain.
@@ -513,8 +527,13 @@
       quantites_par_motif: agregat && agregat.exclusions ? Object.assign({}, agregat.exclusions.quantites || {}) : {},
       observation: base.selection,
       doublons_releve: base.doublons ? Object.assign({}, base.doublons) : { lus: 0, references_contradictoires: 0, tronques: false },
+      // Guardian 7783603140 : références identifiées (et valorisées) par une période hors circuit d'import.
+      hors_circuit: Object.assign({ periodes: 0, lignes: 0 }, base.hors_circuit,
+        agregat && agregat.hors_circuit ? agregat.hors_circuit : { nombre: 0, valeur: 0 }),
     };
-    return Object.assign({}, base, { horizon: h, agregat, serie, contexte, perimetre });
+    // Guardian 7783579709 : la lecture de la vue d'ensemble (situations, filtres, à examiner) vient du moteur.
+    const vue = agregat && agregat.references ? M.vueMode1(agregat) : null;
+    return Object.assign({}, base, { horizon: h, agregat, serie, contexte, perimetre, vue });
   }
 
   // ---------- vue de la page ----------

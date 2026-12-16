@@ -44,7 +44,7 @@ const JOUR = '2026-12-16';
 const V0 = ['2026-11-10', '2026-11-30'], V1 = ['2026-12-01', '2026-12-15']; // 21 + 15 = 36 jours jointifs avant le relevé
 const CB = { certain: '3000000000011', tarif: '3000000000028', negatif: '3000000000035', nul: '3000000000042', pavide: '3000000000059',
   amb1: '3000000000066', amb2: '3000000000073', hors: '3000000000080', egal: '3000000000097', diff: '3000000000103', absent: '3000000000110',
-  ancien: '3000000000127', brouillon: '3000000000134', inneg: '3000000000141', innul: '3000000000158' };
+  ancien: '3000000000127', brouillon: '3000000000134', inneg: '3000000000141', innul: '3000000000158', hc: '3000000000165', futur: '3000000000172' };
 let nId = 0;
 const vente = (site, per, article, cb, qte, pa, pv) => ({ id: ++nId, site, categorie: 'Rayon fictif', article, code_barres: cb,
   quantite: qte, prix_achat: pa, prix_vente: pv, ca: qte * pv, marge: qte * ((pv || 0) - (pa || 0)), tva: 20, periode_debut: per[0], periode_fin: per[1] });
@@ -132,6 +132,7 @@ function magasin() {
 // pendant ; « Article Brouillon » n'existe que dans une période non publiée ; deux références inconnues ont un stock
 // négatif et nul.
 const VA = ['2026-08-01', '2026-08-31'], VS = ['2026-09-01', '2026-09-10'], VB = ['2026-07-01', '2026-07-31'];
+const VH = ['2026-06-01', '2026-06-30'], VH2 = ['2026-11-20', '2026-11-25'];
 function magasinB1() {
   const d = magasin(), t = JOUR + 'T07:00:00Z';
   d.products.push(vente(A, VA, 'Article Ancien', CB.ancien, 3, 1.5, 2.5), vente(A, VS, 'Article Ancien', CB.ancien, 2, 2, 3),
@@ -141,6 +142,12 @@ function magasinB1() {
     lot('vB', A, 'ventes_catalogue', 'draft', { periode_debut: VB[0], periode_fin: VB[1] }));
   d.stock_releves.push(rel(A, t, 'Article Ancien', CB.ancien, 6), rel(A, t, 'Article Brouillon', CB.brouillon, 3),
     rel(A, t, 'Article Inconnu Negatif', CB.inneg, -2), rel(A, t, 'Article Inconnu Nul', CB.innul, 0));
+  // Guardian 7783603140 : deux périodes products sans aucun lot (« hors circuit d'import »). VH ne contient que
+  // « Article Hors Circuit » ; VH2 recouvre la fenêtre d'observation avec des quantités énormes et un prix plus récent
+  // que la dernière période publiée d'« Article Ancien » : ni ses ventes ni son prix ne doivent compter.
+  d.products.push(vente(A, VH, 'Article Hors Circuit', CB.hc, 2, 1.5, 2.5),
+    vente(A, VH2, 'Article Ancien', CB.ancien, 1000, 9, 10), vente(A, VH2, 'Article Certain', CB.certain, 1000, 9, 10));
+  d.stock_releves.push(rel(A, t, 'Article Hors Circuit', CB.hc, 4));
   return d;
 }
 
@@ -407,9 +414,11 @@ const EPREUVES = [
     eq(p.sans_vente, true); eq(p.valeur, 0); eq(p.brut.valeur, 12); eq(p.besoin_residuel.valeur, 12);
     eq(p.delai.fiabilite, Mo.NON_DISPONIBLE); eq(p.autonomie.fiabilite, Mo.NON_DISPONIBLE);
     eq(p.libelle_sans_vente, 'Aucune vente observée sur la période.');
-    eq(m.agregat.valeur_stock.valeur, 268); eq(m.agregat.valeur_sans_vente.valeur, 32); eq(m.agregat.valeur_sans_vente.nombre, 2);
-    eq(m.agregat.besoin_cumule.valeur, 97);
-    deq(m.perimetre.catalogue, { lignes: 20, periodes: 4, sans_vente: 2 });
+    // « Article Hors Circuit » (B6, 4 × 1,50 = 6) s'ajoute à la valeur, aux sans-vente et aux besoins.
+    eq(m.agregat.valeur_stock.valeur, 274); eq(m.agregat.valeur_sans_vente.valeur, 38); eq(m.agregat.valeur_sans_vente.nombre, 3);
+    eq(m.agregat.besoin_cumule.valeur, 103);
+    // Les lignes hors circuit sont comptées à part (B6) : le catalogue publié ne change pas.
+    deq(m.perimetre.catalogue, { lignes: 20, periodes: 4, sans_vente: 3 });
     eq(m.perimetre.observation.valeur, 36); // la fenêtre d'observation ne change pas
   }],
   ['B1b. jamais vendue (ou seulement dans une période non publiée) : « absente »', async ({ I }) => {
@@ -438,13 +447,45 @@ const EPREUVES = [
     eq(m.perimetre.catalogue.lignes, 20); eq(m.perimetre.catalogue.periodes, 4);
     assert.ok(m.perimetre.observation.exclues.some(e => e.debut === VT[0] && e.motif === 'lot_apres_releve'));
   }],
+  // Décision du gérant (Guardian 7783603140) : périodes de products sans lot de ventes_catalogue
+  ['B6a. référence vue seulement dans une période sans lot : « Aucune vente observée », prix « Estimé » avec son hypothèse', async ({ I, Mo }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const r = refDe(m, 'Article Hors Circuit'), p = r.agregee.projection;
+    eq(r.classe, 'certain'); eq(r.exclusion, null); eq(r.prix_hors_circuit, true); eq(val(r.quantite_vendue), 0);
+    eq(val(r.pa_ht), 1.5); eq(r.pa_ht.fiabilite, Mo.ESTIME);
+    assert.ok(/prix d'achat d'une période du 01\/06\/2026 au 30\/06\/2026 importée hors circuit d'import, sans rapport de qualité/.test(r.pa_ht.hypotheses.join(' ')));
+    eq(p.sans_vente, true); eq(p.valeur, 0); eq(p.brut.valeur, 6); eq(p.besoin_residuel.valeur, 6);
+    deq(m.perimetre.hors_circuit, { periodes: 2, lignes: 3, nombre: 1, valeur: 6 });
+  }],
+  ['B6b. référence vue dans une période publiée et une période sans lot : prix de la période publiée', async ({ I, Mo }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const r = refDe(m, 'Article Ancien');
+    eq(val(r.pa_ht), 2); eq(r.pa_ht.fiabilite, Mo.MESURE); eq(r.prix_hors_circuit, false); eq(r.prix_fin, VS[1]);
+  }],
+  ['B6c. une période sans lot ne change jamais les ventes par jour ni la fenêtre', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    eq(val(refDe(m, 'Article Certain').quantite_vendue), 36); eq(val(refDe(m, 'Article Ancien').quantite_vendue), 0);
+    eq(m.perimetre.observation.valeur, 36);
+  }],
+  ['B6d. période sans lot close après le relevé refusée', ({ I }) => {
+    const d = magasinB1();
+    const VF = ['2026-12-10', '2026-12-20'];
+    const brut = { site: A, date_analyse: '2027-01-10', date_releve: JOUR, debut_fenetre: '2026-09-17',
+      releve: d.stock_releves.filter(r => r.site === A && r.releve_le.startsWith(JOUR)).concat([rel(A, JOUR + 'T08:00:00Z', 'Article Futur', CB.futur, 3)]),
+      products: d.products.filter(r => r.site === A).concat([vente(A, VF, 'Article Futur', CB.futur, 0, 4, 5)]), doublons: [] };
+    const lots = d.import_batches.filter(l => l.site === A);
+    const m = I.construireMode1(brut, { lots, qualites: [], natures: [], mesure: PAGE.mesure, horizon: 30, aujourdhui: JOUR });
+    const r = m.references.find(x => x.libelle === 'Article Futur');
+    eq(r.classe, 'absent'); eq(r.exclusion, 'rapprochement_absent');
+    eq(m.perimetre.hors_circuit.periodes, 2); eq(m.perimetre.hors_circuit.lignes, 3);
+  }],
   ['B2. stock compté avant le rapprochement ; « absent » ne compte que le stock positif', async ({ I }) => {
     const { m } = await vueMode1(I, null, magasinB1());
     eq(refDe(m, 'Article Inconnu Negatif').exclusion, 'stock_negatif'); eq(refDe(m, 'Article Inconnu Nul').exclusion, 'stock_nul');
-    deq(m.perimetre.stock_releve, { positif: 12, nul: 2, negatif: 2 }); eq(m.perimetre.references_releve, 16);
-    deq(m.perimetre.classes, { certain: 8, ambigu: 2, absent: 2 });
+    deq(m.perimetre.stock_releve, { positif: 13, nul: 2, negatif: 2 }); eq(m.perimetre.references_releve, 17);
+    deq(m.perimetre.classes, { certain: 9, ambigu: 2, absent: 2 });
     eq(m.perimetre.par_motif.stock_negatif, 2); eq(m.perimetre.par_motif.stock_nul, 2);
-    eq(m.perimetre.references_valorisees, 6); eq(m.perimetre.taux_valorisation_stock, 50); // B3 : 6 / 12
+    eq(m.perimetre.references_valorisees, 7); eq(m.perimetre.taux_valorisation_stock, 53.85); // B3 : 7 / 13
   }],
   ['B4. stock du relevé « Estimé » (stock théorique Decenium), jamais « Mesuré »', async ({ I, Mo }) => {
     const { m } = await vueMode1(I, null);
@@ -455,6 +496,64 @@ const EPREUVES = [
     const { m } = await vueMode1(I, null);
     eq(m.contexte.libelle, 'Stock relevé aujourd\'hui (16/12/2026)');
     eq(I.projeterMode1(m, 30, '2026-12-19').contexte.libelle, 'Stock relevé le 16/12/2026, il y a 3 jours : ce n\'est pas le stock d\'aujourd\'hui');
+  }],
+  // Guardian 7783579709 : le mode 1 pilote la vue d'ensemble (situations, filtres, à examiner, couverture d'une référence)
+  ['V1. une ligne par référence du relevé, analysable ou exclue avec son motif', async ({ I, Mo }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const v = m.vue; deq(v, Mo.vueMode1(m.agregat));
+    eq(v.lignes.length, m.perimetre.references_releve); eq(v.lignes.length, 17);
+    const ex = v.lignes.filter(l => l.exclusion);
+    eq(ex.length, m.agregat.exclusions.nombre);
+    ex.forEach(l => { eq(l.situation.code, 'non_determinee'); assert.ok(l.situation.motif && l.situation.motif !== l.exclusion, l.exclusion); });
+    const neg = v.lignes.find(l => l.id === refDe(m, 'Article Inconnu Negatif').id); eq(neg.exclusion, 'stock_negatif');
+  }],
+  ['V2. situations et compteurs des filtres : comptés sur les références du relevé, égaux aux décomptes du moteur', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const v = m.vue, pm = m.perimetre.par_motif;
+    const sit = (lib) => v.lignes.find(l => l.id === refDe(m, lib).id).situation.code;
+    eq(sit('Article Certain'), 'couvert'); eq(sit('Article Ancien'), 'sans_vente'); eq(sit('Article Hors Circuit'), 'sans_vente');
+    eq(sit('Article Absent'), 'non_determinee');
+    deq(v.compteurs, { couverts: 2, partiellement_couverts: 2, donnees_a_completer: 2, prix_achat_a_completer: 1, sans_vente_observee: 3 });
+    eq(v.compteurs.sans_vente_observee, m.agregat.valeur_sans_vente.nombre);
+    eq(v.compteurs.donnees_a_completer, (pm.rapprochement_ambigu || 0) + (pm.quantites_contradictoires || 0));
+    eq(v.compteurs.prix_achat_a_completer, pm.prix_achat_inexploitable || 0);
+    eq(v.compteurs.couverts + v.compteurs.partiellement_couverts + v.compteurs.sans_vente_observee, m.agregat.references_retenues);
+  }],
+  ['V3. « À examiner » : besoin résiduel > 0, sans-vente comprises, par valeur immobilisée décroissante ; la première est prioritaire', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const v = m.vue;
+    assert.ok(v.a_examiner.length > 0);
+    eq(v.a_examiner.length, v.lignes.filter(l => !l.exclusion && l.besoin_brut > 0).length);
+    for (let i = 1; i < v.a_examiner.length; i++) assert.ok(v.a_examiner[i - 1].valeur_brute >= v.a_examiner[i].valeur_brute);
+    assert.ok(v.a_examiner.some(l => l.id === refDe(m, 'Article Hors Circuit').id));
+    assert.ok(v.a_examiner.some(l => l.situation.code === 'sans_vente'));
+    eq(v.prioritaire, v.a_examiner[0]); eq(v.prioritaire.valeur_brute, 100);
+  }],
+  ['V4. phrases du moteur « à l\'horizon de N jours », jamais « échéance »', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const ph = m.vue.lignes.filter(l => !l.exclusion).map(l => l.phrase);
+    assert.ok(ph.length && ph.every(p => /à l'horizon de 30 jours/.test(p)), ph.join(' | '));
+    assert.ok(!/[ée]ch[ée]ance/i.test(JSON.stringify(m.vue)));
+    assert.ok(!/[ée]ch[ée]ance/i.test(JSON.stringify(I.projeterMode1(m, 45, JOUR).vue)));
+  }],
+  ['V5. couverture économique d\'une référence : valeur, ventes prévues cumulées plafonnées, marqueur, synthèse', ({ Mo }) => {
+    const lignes = [Object.assign({ id: 'a' }, entree(40, 2, 3, 36, 36)), Object.assign({ id: 'b' }, entree(10, 1, 2, 3, 36))];
+    const s = Mo.serieMode1(lignes, { date_releve: JOUR, horizon: 45, reference: 'b' });
+    eq(s.reference, 'b'); eq(s.ligne_valeur, 10);
+    assert.ok(s.points.every(p => p.ca_cumule <= 10));
+    eq(s.marqueur_fin.libelle, 'Horizon de 45 jours (hypothèse)');
+    eq(s.synthese.valeur.valeur, 10); eq(s.synthese.ca_prevu.valeur, 7.5); eq(s.synthese.besoin.valeur, 2.5);
+    eq(s.points[45].ca_cumule, 7.5);
+    const g = Mo.serieMode1(lignes, { date_releve: JOUR, horizon: 45 }); eq(g.synthese, null); eq(g.ligne_valeur, 90);
+    eq(Mo.serieMode1(lignes.concat([{ id: 'c', exclusion: 'stock_nul' }]), { date_releve: JOUR, horizon: 45, reference: 'c' }).fiabilite, Mo.NON_DISPONIBLE);
+  }],
+  ['V6. simulateur prérempli : ventes ramenées à 30 jours par le moteur, jamais par la page ; libellé du stock négatif', ({ Mo }) => {
+    eq(Mo.ventes30jMode1({ quantite_vendue: 9, duree_jours: 45 }), 6);
+    eq(Mo.ventes30jMode1({ quantite_vendue: 1, duree_jours: 3 }), 10);
+    eq(Mo.ventes30jMode1({ quantite_vendue: 0, duree_jours: 45 }), 0);
+    eq(Mo.ventes30jMode1({ quantite_vendue: 9, duree_jours: 0 }), null);
+    eq(Mo.ventes30jMode1({ quantite_vendue: null, duree_jours: 45 }), null);
+    eq(Mo.LIBELLE_STOCK_NEGATIF_MODE1, 'anomalie de stock à examiner.');
   }],
   // Doublons contradictoires (Guardian 7780203099)
   ['D1. quantités identiques : pas d\'ambiguïté', async ({ I }) => {
@@ -532,8 +631,18 @@ const MUTANTS = [
   ['I', 'I9 ligne contradictoire comptée rapprochée', 'if (g && !contradictoires.has(cleReleve(releve[g.index]))) base.ventes.rapprochees += 1;', 'if (g) base.ventes.rapprochees += 1;'],
   ['I', 'B1 catalogue limité à la fenêtre', ".eq('site', site)\n        .lte('periode_fin', jour)", ".eq('site', site)\n        .gte('periode_debut', debutFenetre).lte('periode_fin', jour)"],
   ['I', 'I3 catalogue sans filtre de site (B1)', "client.from('products').select(COLONNES_CATALOGUE_MODE1).eq('site', site)", "client.from('products').select(COLONNES_CATALOGUE_MODE1)"],
-  ['I', 'B1 catalogue au-delà du relevé', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr && publiees.has(cleP(r))", "jourIso(r.periode_fin) && publiees.has(cleP(r))"],
-  ['I', 'B1 période non publiée au catalogue', "jourIso(r.periode_fin) <= dr && publiees.has(cleP(r))", "jourIso(r.periode_fin) <= dr"],
+  ['I', 'B1 catalogue au-delà du relevé', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr\n", "jourIso(r.periode_fin)\n"],
+  ['I', 'B1 période non publiée au catalogue', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "true);"],
+  ['I', 'B6 période sans lot ignorée', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "publiees.has(cleP(r)));"],
+  ['I', 'B6 lot brouillon ignoré pour « avec lot »', "l.intention === INTENTION_VENTES && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)",
+    "l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)"],
+  ['I', 'B6 lots lus sur les seuls statuts publiés', ".eq('intention', INTENTION_VENTES));", ".eq('intention', INTENTION_VENTES).in('statut', ['published', 'superseded']));"],
+  ['I', 'B6 période sans lot dans la fenêtre', 'const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));', 'const dansFenetre = catalogue.map((r, j) => horsCircuit[j] || retenues.has(cleP(r)));'],
+  ['I', 'B6 prix hors circuit non signalé', 'pv_ht: num(l.prix_vente), hors_circuit: horsCircuit[j] }', 'pv_ht: num(l.prix_vente), hors_circuit: false }'],
+  ['M', 'B6 prix hors circuit préféré au publié', 'valides.filter(y => !y.hors_circuit)[0] || valides[0]', 'valides[0]'],
+  ['M', 'B6 prix hors circuit « Mesuré »', 'const f = hc ? ESTIME : MESURE;', 'const f = MESURE;'],
+  ['M', 'B6 hypothèse hors circuit muette', "importée hors circuit d", "importée d"],
+  ['M', 'B6 hors circuit non compté', 'if (x.hors_circuit) { horsCircuit += b.valeur; nHorsCircuit += 1; }', ''],
   ['I', 'B1 prix lus dans la fenêtre seule', 'lignes: lignesCatalogue.map(j =>', 'lignes: lignesVentes.map(j =>'],
   ['I', 'B1 ventes hors fenêtre comptées', 'const vendu = lignesVentes.reduce(', 'const vendu = lignesCatalogue.reduce('],
   ['I', 'B1 sans vente non compté', 'if (!entree.exclusion && vendu === 0) base.catalogue.sans_vente += 1;', ''],
@@ -552,6 +661,22 @@ const MUTANTS = [
   ['I', 'D4 seconde requête de doublons', '.limit(TAILLE_DOUBLONS)),',
     ".limit(TAILLE_DOUBLONS)),\n      lire('import_row_results', () => client.from('import_row_results').select('valeurs').eq('statut', 'doublon_fichier')),"],
   ['I', 'D4 mode 1 lu sans demande', 'd.mode1 ? chargerMode1(', 'true ? chargerMode1('],
+  ['I', 'V vue d\'ensemble non branchée', 'const vue = agregat && agregat.references ? M.vueMode1(agregat) : null;', 'const vue = null;'],
+  ['M', 'V lignes exclues retirées', 'const lignes = (ag.references || []).map(r => {', 'const lignes = (ag.references || []).filter(r => r.projection).map(r => {'],
+  ['M', 'V motif d\'exclusion absent', 'motif: LIBELLES_EXCLUSIONS_MODE1[m] || LIBELLES_MOTIFS[m] || m }', 'motif: m }'],
+  ['M', 'V données à compléter non comptées', "if (m === 'rapprochement_ambigu' || m === 'quantites_contradictoires') filtres.push('donnees_a_completer');", ''],
+  ['M', 'V prix d\'achat à compléter non compté', "if (MOTIFS_PRIX_ACHAT_A_COMPLETER.indexOf(m) >= 0) filtres.push('prix_achat_a_completer');", ''],
+  ['M', 'V couvert jamais reconnu', "? 'couvert' : 'partiel')", "? 'partiel' : 'partiel')"],
+  ['M', 'V sans vente hors filtre', "code === 'sans_vente' ? ['sans_vente_observee']", "code === 'sans_vente' ? ['partiellement_couverts']"],
+  ['M', 'V à examiner sans les sans-vente', 'lignes.filter(l => !l.exclusion && l.besoin_brut > EPS)', "lignes.filter(l => !l.exclusion && l.besoin_brut > EPS && l.situation.code !== 'sans_vente')"],
+  ['M', 'V à examiner tri croissant', 'b.valeur_brute - a.valeur_brute', 'a.valeur_brute - b.valeur_brute'],
+  ['M', 'V phrase en échéance', "' + h + ' jours';", "' + h + ' jours, échéance';"],
+  ['M', 'V série d\'une référence sur tout le stock', 'const plafond = pRef ? pRef.valeur_stock.valeur : ag.valeur_stock.valeur;', 'const plafond = ag.valeur_stock.valeur;'],
+  ['M', 'V série d\'une référence cumulant les autres', '(ri < 0 || i === ri)', 'true'],
+  ['M', 'V référence exclue tracée', 'if (ref !== null && (ri < 0 || !ag.references[ri].projection)) {', 'if (false) {'],
+  ['M', 'V synthèse absente', 'synthese: pRef ? {', 'synthese: false ? {'],
+  ['M', 'V6 ventes ramenées à 31 jours', 'return deuxDecimales(q / d * 30);', 'return deuxDecimales(q / d * 31);'],
+  ['M', 'V6 durée nulle acceptée', 'if (q === null || d === null || !(d > 0) || q < 0) return null;', 'if (q === null || d === null) return null;'],
 ];
 
 async function jouer(srcImport, srcMoteur) {

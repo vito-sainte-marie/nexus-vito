@@ -113,6 +113,9 @@ function jeuFictif(n) {
   // Période publiée close avant la fenêtre d'observation (Guardian 7782495493, B1) : une partie des références
   // sans vente dans la fenêtre y a été vendue ; elles restent valorisées au prix de cette période.
   const ancienne = ['2026-06-01', '2026-06-30'];
+  // Période sans aucun lot (Guardian 7783603140) : importée hors circuit d'import, close avant le relevé. Elle identifie
+  // et valorise quelques références jamais vendues (prix Estimé), sans jamais nourrir l'observation des ventes.
+  const horsCircuit = ['2026-05-01', '2026-05-31'];
   const t = { site, date_analyse: '2026-12-10', horizon: 30, stock_releves: [], products: [], import_batches: [], import_quality_reports: [],
     import_row_results: [], produits_nature_reference: [], import_remplacements: [] };
   [ancienne].concat(periodes).forEach((p, i) => t.import_batches.push({ id: 'v' + i, site, intention: 'ventes_catalogue', statut: 'published', periode_debut: p[0], periode_fin: p[1], publie_le: p[1] + 'T08:00:00Z' }));
@@ -124,6 +127,11 @@ function jeuFictif(n) {
     if (i % 18 === 0) { // vendue avant la fenêtre, pas pendant
       t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
         prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: 2, periode_debut: ancienne[0], periode_fin: ancienne[1], code_barres: cb });
+      continue;
+    }
+    if (i % 27 === 0) { // jamais vendue, connue par la seule période hors circuit
+      t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 4, marge: 1,
+        prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: 1, periode_debut: horsCircuit[0], periode_fin: horsCircuit[1], code_barres: cb });
       continue;
     }
     if (i % 9 === 0) continue; // jamais vendue : absente
@@ -181,7 +189,7 @@ async function recette(tables, o) {
     },
     classes: per.classes,
     exclusions: M.moteur.ORDRE_EXCLUSIONS_MODE1.filter(k => (per.par_motif || {})[k]).map(k => ({ motif: k, libelle: L[k], references: per.par_motif[k], quantite: (per.quantites_par_motif || {})[k] || 0 })),
-    stock_releve: per.stock_releve, catalogue: per.catalogue,
+    stock_releve: per.stock_releve, catalogue: per.catalogue, hors_circuit: per.hors_circuit || null,
     taux: { valorisation_stock: per.taux_valorisation_stock, references_valorisees: per.references_valorisees, references_releve: per.references_releve,
       references_stock_positif: per.references_stock_positif,
       rapprochement_ventes: per.taux_rapprochement_ventes, lignes_vendues_rapprochees: per.lignes_vendues_rapprochees, lignes_vendues: per.lignes_vendues },
@@ -206,6 +214,8 @@ function afficher(r) {
     + ' à stock nul, ' + fr(r.stock_releve && r.stock_releve.negatif) + ' à stock négatif (comptées avant le rapprochement)');
   l.push('Catalogue : ' + fr(r.catalogue && r.catalogue.lignes) + ' ligne(s) de ' + fr(r.catalogue && r.catalogue.periodes)
     + ' période(s) publiée(s) closes au plus tard le jour du relevé ; ' + fr(r.catalogue && r.catalogue.sans_vente) + ' référence(s) sans vente observée');
+  if (r.hors_circuit) l.push('Références identifiées par une période hors circuit d\'import : ' + fr(r.hors_circuit.nombre) + ', valeur ' + fr(r.hors_circuit.valeur)
+    + ' (' + fr(r.hors_circuit.periodes) + ' période(s), ' + fr(r.hors_circuit.lignes) + ' ligne(s) ; prix Estimé, jamais dans l\'observation)');
   l.push('Classes (stock positif) : certain ' + fr(r.classes && r.classes.certain) + ', ambigu ' + fr(r.classes && r.classes.ambigu) + ', absent ' + fr(r.classes && r.classes.absent));
   l.push('Exclusions par motif :');
   if (!r.exclusions.length) l.push('  aucune');

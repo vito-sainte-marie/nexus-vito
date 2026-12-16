@@ -8,6 +8,10 @@
 // Mode 1 (Guardian 7779088042, 7780203099), horloge figée au 20/11/2026 : date du relevé et « pas le stock d'aujourd'hui », âge et
 // période couverte, analyse historique selon l'horizon, horizon recalculé sans relecture, saisie libre, périmètre analysé (taux,
 // comptes par motif, quantités contradictoires), marqueur de fin d'horizon, axe qui part du relevé, filtre de site des lectures du mode 1.
+// Vue d'ensemble pilotée par le mode 1 (Guardian 7783579709) : quatre cartes sans carte non disponible, Immobilisation égale à l'agrégat
+// du moteur, à examiner non vide, une ligne par référence du relevé (Vue et Assortiment), compteurs égaux à ceux du moteur, aucune
+// « échéance », aucune section séparée, simulateur prérempli avec pastilles. Période hors circuit d'import (Guardian 7783603140) :
+// référence identifiée et valorisée, prix d'achat Estimé, ligne du périmètre, aucune lecture de plus.
 // Chaque règle a son mutant (adaptateur ou page modifiés), qui doit être détecté. Sans Playwright ou sans arbre construit : SAUTÉE et dit.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -54,6 +58,12 @@ function store(nArticles, opt) {
     // B2/B3 : une référence à stock nul et une à stock négatif (site A), écartées avant le rapprochement et hors du dénominateur du taux.
     for (const [n, q] of [['900', 0], ['901', -3]]) s.stock_releves.push({ id: A + '-r' + n, site: A, releve_le: R1 + 'T07:00:00Z', importe_le: R1 + 'T09:00:00Z',
       categorie: 'Rayon fictif', article: 'Article fictif ' + n, code_barres: null, quantite_theorique: q });
+    // Guardian 7783579709 : une référence relevée, au prix connu par une période publiée, sans aucune vente observée (besoin égal à sa valeur).
+    if (o.sansVente) { products.push(Object.assign(ligne(A, 960, 1, DEB, FIN), { ca: 0, marge: 0, quantite: 0 }));
+      s.stock_releves.push({ id: A + '-r960', site: A, releve_le: R1 + 'T07:00:00Z', importe_le: R1 + 'T09:00:00Z', categorie: 'Rayon fictif', article: 'Article fictif 960', code_barres: null, quantite_theorique: 20 }); }
+    // Guardian 7783603140 : une période products sans aucun lot (hors circuit d'import, close avant le relevé) identifie l'article 950.
+    if (o.horsCircuit) { products.push(ligne(A, 950, 1, '2026-09-01', '2026-09-30'));
+      s.stock_releves.push({ id: A + '-r950', site: A, releve_le: R1 + 'T07:00:00Z', importe_le: R1 + 'T09:00:00Z', categorie: 'Rayon fictif', article: 'Article fictif 950', code_barres: null, quantite_theorique: 4 }); }
     s.import_row_results = [{ batch_id: 'sA', numero_ligne: 14, statut: 'doublon_fichier', cle_metier: 'x', valeurs: { article: 'Article fictif 002', code_barres: null, quantite_theorique: '7' } },
       { batch_id: 'sB', numero_ligne: 3, statut: 'doublon_fichier', cle_metier: 'y', valeurs: { article: 'Article fictif 003', code_barres: null, quantite_theorique: '1' } }];
   }
@@ -130,6 +140,9 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
     const m = store(o.n || 12, o.mag);
     await ctx.addInitScript((a) => { window.__EMP = a.emp; window.__MAG = a.mag; window.__RLS = a.rls; window.__PANNES = a.pannes || {}; try { localStorage.setItem('nexus_theme', 'sombre'); } catch (e) { /* sans stockage */ } },
       { emp: EMP[o.role || 'manager'], mag: m, rls: o.role === 'createur' ? null : A, pannes: o.pannes });
+    // Espion : la dernière vue du moteur (vueMode1) et l'agrégat qu'elle lit, pour comparer la page au moteur sans rien recalculer.
+    if (o.espion) await ctx.addInitScript(() => { let api; Object.defineProperty(window, 'NexusAchatsMoteur', { configurable: true, get: () => api, set: (v) => {
+      const f = v.vueMode1; api = Object.assign({}, v, { vueMode1: (ag) => { const r = f(ag); window.__VUE_M1 = { ag: JSON.parse(JSON.stringify(ag)), vue: JSON.parse(JSON.stringify(r)) }; return r; } }); } }); });
     const p = await ctx.newPage(); const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto('http://127.0.0.1:' + srv.port + '/NEXUS-Achats-v1.html', { waitUntil: 'load' });
     await p.waitForFunction(() => { const c = document.getElementById('achCorps'); return c && c.getAttribute('data-synthese') === 'pret'; }, null, { timeout: 30000 }).catch(() => {});
@@ -151,6 +164,19 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
     return { req: JSON.parse(JSON.stringify(window.__REQ || [])), releve: t('[data-releve]'), age: t('[data-age]'), historique: !!q('[data-historique]'), observation: t('[data-observation]'),
       marqueur: fin && fin.nextElementSibling ? fin.nextElementSibling.textContent : null, axe0: axe[0] ? axe[0].textContent : null, pressed: pr,
       valeur: t('[data-m1="valeur_stock"]'), ca: t('[data-m1="ca_prevu"]') }; });
+  const ME = Object.assign({}, M1, { espion: true }), MSV = Object.assign({}, ME, { mag: { mode1: true, sansVente: true } });
+  const montant = (t) => Number(String(t || '').replace(/[^\d,-]/g, '').replace(',', '.'));
+  // Lecture de la vue pilotée : cartes, à examiner, lignes et compteurs du tableau, sections, périmètre ; la vue du moteur à côté.
+  const vueM1Page = (p) => p.evaluate(() => { const T = (e) => (e ? e.textContent : '').replace(/[\s  ]+/g, ' ').trim();
+    const kpis = [...document.querySelectorAll('#pan-vue .ach-kpi')];
+    const pills = {}; document.querySelectorAll('#pan-vue [data-zone-tableau] [data-filtre]').forEach((b) => { const m = /\((\d+)\)/.exec(T(b.querySelector('.ach-filtre-n'))); pills[b.getAttribute('data-filtre')] = m ? Number(m[1]) : null; });
+    const action = document.querySelector('#pan-vue [aria-label="Action prioritaire"]');
+    return { kpis: kpis.length, kpiNd: kpis.filter((k) => k.querySelector('.ach-kpi-val [data-nd]') || /Non disponible/.test(T(k.querySelector('.ach-kpi-val')))).length,
+      valeur: T(document.querySelector('[data-m1="valeur_stock"]')), examiner: document.querySelectorAll('[data-a-examiner] li').length, faits: action ? [...action.querySelectorAll('.ach-fait-lib')].map(T) : [],
+      lignes: document.querySelectorAll('#pan-vue .ach-lg[data-ligne-m1]').length, lignesVente: document.querySelectorAll('#pan-vue .ach-lg[data-ref]:not([data-ligne-m1])').length,
+      nd: [...document.querySelectorAll('#pan-vue .ach-lg[data-ligne-m1] [data-situation="non_determinee"]')].map((e) => T(e)).filter((t) => /Non déterminée : /.test(t)).length,
+      pills, echeance: /[ée]ch[ée]ance/i.test(document.getElementById('pan-vue').innerText), section: !!document.querySelector('section#achMode1, section[aria-label="Stock relevé"]'),
+      anomalie: T(document.querySelector('[data-stock-negatif]')), hors: T(document.querySelector('[data-hors-circuit]')), spy: window.__VUE_M1 || null }; });
   const lectureNom = (req) => req.filter((q) => q.table === 'sites' && q.ops.some((o) => o[0] === 'select' && /nom_entreprise/.test(o[1])));
 
   // Règles, sous forme de fonctions qui rendent un verdict (pour être rejouées sur les mutants).
@@ -201,6 +227,35 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       const m1q = d.req.filter((q) => ['stock_releves', 'import_row_results'].indexOf(q.table) >= 0 || (q.table === 'products' && q.ops.some((o) => o[0] === 'lte' && o[1] === 'periode_fin')));
       const sans = m1q.filter((q) => !filtreSite(q, A));
       return { ok: m1q.length === 4 && sans.length === 0 && compte(d.req, 'import_row_results') === 1 && val === VALEUR_A, detail: m1q.length + ' lectures du mode 1, ' + (sans.map((q) => q.table).join(', ') || 'toutes filtrées') + ' ; valeur ' + val }; },
+    // Guardian 7783579709 : sans livraison, la vue d'ensemble est le mode 1 ; chaque nombre et chaque compte vient de la vue du moteur.
+    m1Vue: async (srv) => { const { ctx, p, erreurs } = await ouvrir(srv, MSV); const v = await vueM1Page(p);
+      await p.click('#tab-assortiment'); await p.waitForTimeout(200); const assort = await p.evaluate(() => document.querySelectorAll('#pan-assortiment .ach-lg[data-ligne-m1]').length);
+      await p.click('#tab-vue'); await p.waitForTimeout(100); await p.click('#pan-vue [data-simuler]'); await p.waitForTimeout(200);
+      const sim = await p.evaluate(() => { const s = document.querySelector('#pan-simulateur [data-pastilles-m1]'); return s && !document.getElementById('pan-simulateur').hidden ? [...s.querySelectorAll('.ach-fiab')].map((e) => e.getAttribute('data-niveau')).join(',') : ''; });
+      await ctx.close();
+      const vu = v.spy && v.spy.vue, F = ['couverts', 'partiellement_couverts', 'donnees_a_completer', 'prix_achat_a_completer', 'sans_vente_observee'];
+      const cptOk = !!vu && F.every((f) => v.pills[f] === vu.compteurs[f]) && Object.keys(v.pills).every((k) => k === 'toutes' || F.indexOf(k) >= 0);
+      const besoin = !!vu && vu.lignes.some((l) => l.besoin && l.besoin.valeur > 0);
+      const immo = !!v.spy && v.spy.ag.valeur_stock && v.spy.ag.valeur_stock.valeur === 300 && montant(v.valeur) === 300;
+      const exclues = vu ? vu.lignes.filter((l) => l.exclusion).length : -1;
+      return { ok: erreurs.length === 0 && v.kpis === 4 && v.kpiNd === 0 && immo && besoin && v.examiner > 0 && v.examiner === vu.a_examiner.length
+        && ['Valeur immobilisée', 'Autonomie', 'Couverture économique'].every((x) => v.faits.indexOf(x) >= 0)
+        && v.lignes === 15 && v.lignes === vu.lignes.length && v.lignesVente === 0 && assort === 15 && v.nd === 3 && v.nd === exclues && cptOk && v.pills.sans_vente_observee === 1 && !('ruptures_identifiees' in v.pills)
+        && !v.echeance && !v.section && /1 référence à stock négatif : anomalie de stock à examiner/.test(v.anomalie) && /hors circuit d'import : 0,/.test(v.hors) && sim === 'mesure,mesure,mesure,estime',
+        detail: [v.kpis + ' cartes (' + v.kpiNd + ' ND)', 'valeur ' + v.valeur, 'à examiner ' + v.examiner + '/' + (vu ? vu.a_examiner.length : '?'), 'faits ' + v.faits.join('/'),
+          'lignes ' + v.lignes + '/' + (vu ? vu.lignes.length : '?') + ' (ventes ' + v.lignesVente + ', assortiment ' + assort + ', non déterminées ' + v.nd + ')', 'filtres ' + JSON.stringify(v.pills) + ' moteur ' + (vu ? JSON.stringify(vu.compteurs) : '?'),
+          'échéance ' + v.echeance, 'section ' + v.section, v.anomalie, 'simulateur ' + sim, erreurs[0] || ''].join(' | ') }; },
+    // Guardian 7783603140 : une période hors circuit d'import identifie et valorise une référence (prix Estimé), sans lecture de plus.
+    m1HorsCircuit: async (srv) => { const { ctx, p, erreurs } = await ouvrir(srv, Object.assign({}, ME, { mag: { mode1: true, horsCircuit: true } })); const v = await vueM1Page(p); const d = await etat(p);
+      const id = await p.evaluate(() => { const l = [...document.querySelectorAll('#pan-vue .ach-lg[data-ligne-m1]')].find((e) => /Article fictif 950/.test(e.textContent)); return l ? l.getAttribute('data-ref') : null; });
+      const niv = id ? await p.evaluate((x) => { const l = document.querySelector('#pan-vue .ach-lg[data-ref="' + x + '"]'); const f = l.querySelectorAll('.ach-fiab'); return f.length ? f[f.length - 1].getAttribute('data-niveau') : null; }, id) : null;
+      if (id) { await p.evaluate((x) => { const b = document.createElement('button'); b.setAttribute('data-simuler', x); document.getElementById('pan-vue').appendChild(b); b.click(); }, id); await p.waitForTimeout(200); }
+      const sim = await p.evaluate(() => { const s = document.querySelector('#pan-simulateur [data-pastilles-m1]'); return s ? [...s.querySelectorAll('.ach-fiab')].map((e) => e.getAttribute('data-niveau')).join(',') : ''; });
+      await ctx.close();
+      const ref = v.spy && v.spy.ag.references ? v.spy.ag.references.find((r) => r && r.hors_circuit) : null;
+      const prod = d.req.filter((q) => q.table === 'products' && q.ops.some((o) => o[0] === 'lte' && o[1] === 'periode_fin')).length;
+      return { ok: erreurs.length === 0 && /hors circuit d'import : 1, valeur 5,00 €/.test(v.hors) && v.valeur === '280,00 €' && v.lignes === 15 && !!id && niv === 'estime' && sim === 'mesure,estime,mesure,estime' && prod === 1,
+        detail: [v.hors, 'valeur ' + v.valeur, 'lignes ' + v.lignes, 'ligne 950 ' + (id ? 'présente' : 'absente') + ', fiabilité ' + niv, 'simulateur ' + sim, prod + ' lecture(s) products du mode 1', ref ? 'moteur : hors circuit' : '', erreurs[0] || ''].join(' | ') }; },
     natures: async (srv) => { const { ctx, p } = await ouvrir(srv, { role: 'manager', pannes: { produits_nature_reference: true } }); const d = await etat(p); await ctx.close(); return { ok: /n'ont pas pu être lues/.test(d.alerte || '') && d.kpi.length === 0, detail: (d.alerte || 'aucun message').trim() }; },
   };
 
@@ -218,7 +273,9 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       retour: 'retour sur l\'onglet : seule la fraîcheur est lue sans nouvel import ; après publication, la vue est relue', couvertureAbsente: 'couverture non calculable : tiret sur sa carte, la page reste lisible',
       m1Releve: 'mode 1 : stock relevé daté et jamais présenté comme celui du jour, âge, période couverte, observation des ventes, marqueur de fin, axe depuis le relevé',
       m1Horizon: 'mode 1 : raccourci et saisie libre recalculent sans lecture ; horizon court : analyse historique', m1Perimetre: 'mode 1 : périmètre analysé (B1 règle du catalogue, B2 stock nul et négatif écartés, B3 taux sur le stock positif), deux taux et comptes par motif, quantités contradictoires',
-      m1Filtre: 'mode 1 : lectures filtrées sur le site, doublons lus une fois, valeur du seul site A', ctxFiab: 'zone de contexte : le badge nomme la fiabilité de l\'import de la période', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
+      m1Filtre: 'mode 1 : lectures filtrées sur le site, doublons lus une fois, valeur du seul site A', ctxFiab: 'zone de contexte : le badge nomme la fiabilité de l\'import de la période',
+      m1Vue: 'mode 1 sans livraison (7783579709) : 4 cartes sans ND, Immobilisation égale à l\'agrégat, à examiner non vide, une ligne par référence du relevé (Vue et Assortiment), compteurs du moteur, aucune échéance, aucune section séparée, simulateur prérempli',
+      m1HorsCircuit: 'période hors circuit d\'import (7783603140) : référence identifiée et valorisée, prix d\'achat Estimé, ligne du périmètre, une seule lecture products', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
     for (const k of Object.keys(R)) { const v = await R[k](srv); ok(v.ok, NOMS[k] + ' (' + v.detail + ')'); }
     // 3. Cas sans période publiée : page calme, aucune lecture products.
     { const { ctx, p, erreurs } = await ouvrir(srv, { role: 'manager', mag: { sansLot: true } }); const d = await etat(p); await ctx.close();
@@ -251,6 +308,12 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       ['taux rapporté à tout le relevé (B3)', 'm1Perimetre', { 'NEXUS-Achats-v1.html': mut(PAGE, "' sur ' + nb(p.references_stock_positif, 0) + ' références à stock positif ('", "' sur ' + nb(p.references_releve, 0) + ' références à stock positif ('") }],
       ['règle du catalogue absente du périmètre (B1)', 'm1Perimetre', { 'NEXUS-Achats-v1.html': mut(PAGE, "'<p data-regle-catalogue=\"1\">", "'<p hidden data-regle-catalogue=\"1\">") }],
       ['doublons lus sans filtre de site', 'm1Filtre', { 'nexus-achats-import.js': mut(IMPORT, ".eq('statut', 'doublon_fichier').eq('import_batches.site', site)", ".eq('statut', 'doublon_fichier')") }],
+      ['section séparée du stock relevé réintroduite', 'm1Vue', { 'NEXUS-Achats-v1.html': mut(PAGE, "if (!JEU || !JEU.mode1 || pilotageM1()) return '';", "if (!JEU || !JEU.mode1) return '';") }],
+      ['cartes du haut nourries par le mode 2', 'm1Vue', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (pilotageM1()) return zoneKpisM1();', '') }],
+      ['filtres comptés sur les lignes de ventes', 'm1Vue', { 'NEXUS-Achats-v1.html': mut(PAGE, "if (pilotageM1()) {\n      const v = vueM1();", "if (false) {\n      const v = vueM1();") }],
+      ['filtres du mode 2 (Ruptures) en mode 1', 'm1Vue', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (!pilotageM1()) return F;', 'return F;') }],
+      ['période hors circuit ignorée', 'm1HorsCircuit', { 'nexus-achats-import.js': mut(IMPORT, '&& (publiees.has(cleP(r)) || !avecLot.has(cleP(r))));', '&& publiees.has(cleP(r)));') }],
+      ['prix hors circuit présenté comme mesuré au simulateur', 'm1HorsCircuit', { 'NEXUS-Achats-v1.html': mut(PAGE, "fiab(l && l.hors_circuit ? 'estime' : 'mesure')", "fiab('mesure')") }],
       ['natures en échec ignorées', 'natures', { 'nexus-achats-import.js': mut(IMPORT, "if (n === null) throw new Error('NexusAchatsImport : lecture des natures en échec');", 'if (n === null) return [];') }],
     ];
     // La page est servie telle que construite (?v= estampillés) : un mutant de page part de l'arbre construit, jamais de la source.
