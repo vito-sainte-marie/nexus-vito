@@ -290,7 +290,10 @@
   // Le relevé Decenium le plus récent du site, au plus tard à la date d'analyse ; les ventes des périodes publiées
   // qui le précèdent ; le rapprochement des noms par la règle unique (nexus-rapprochement.js) ; les calculs par les
   // fonctions pures du moteur. Ici, rien n'est recalculé : l'adaptateur range les lignes et qualifie les entrées.
-  const FENETRE_VENTES_MODE1 = 90; // jours de products lus avant le relevé ; le moteur n'en retient que 28
+  const FENETRE_VENTES_MODE1 = 90; // jours de périodes candidates à l'observation ; le moteur n'en retient que 28
+  // Guardian 7782495493 (B1) : le rapprochement se fait contre le catalogue de toutes les périodes de ventes publiées
+  // closes au plus tard le jour du relevé, et non contre les seules périodes d'observation. Colonnes utiles seulement.
+  const COLONNES_CATALOGUE_MODE1 = 'id, categorie, article, prix_achat, prix_vente, quantite, periode_debut, periode_fin, code_barres';
   const COLONNES_RELEVE = 'id, releve_le, importe_le, categorie, article, code_barres, quantite_theorique';
   const DECISIONS_DEGRADEES = ['publication_deconseillee', 'bloque'];
   const TAILLE_DOUBLONS = 1000; // une seule requête par ouverture ; au-delà, le périmètre le signale
@@ -327,8 +330,8 @@
     return garde;
   }
 
-  // Lectures du mode 1 : le jour du dernier relevé (une requête), ses lignes (pages), puis les ventes des 90 jours
-  // qui le précèdent (pages). Filtre de site explicite sur chacune. Les lots, les qualités et les natures sont ceux
+  // Lectures du mode 1 : le jour du dernier relevé (une requête), ses lignes (pages), puis le catalogue des ventes
+  // closes au plus tard ce jour-là (une requête paginée). Filtre de site explicite sur chacune. Les lots, les qualités et les natures sont ceux
   // de charger : ils ne sont pas relus.
   async function chargerMode1(client, site, dateAnalyse, d) {
     if (!client) throw new Error('NexusAchatsImport : client requis');
@@ -357,8 +360,8 @@
     const [releve, products, doublons] = await Promise.all([
       paginer('stock_releves', () => client.from('stock_releves').select(COLONNES_RELEVE).eq('site', site)
         .gte('releve_le', jour + 'T00:00:00.000Z').lte('releve_le', jour + 'T23:59:59.999Z').order('id', { ascending: true })),
-      paginer('products_mode1', () => client.from('products').select(COLONNES_PRODUCTS).eq('site', site)
-        .gte('periode_debut', debutFenetre).lte('periode_fin', jour).order('id', { ascending: true })),
+      paginer('products_mode1', () => client.from('products').select(COLONNES_CATALOGUE_MODE1).eq('site', site)
+        .lte('periode_fin', jour).order('id', { ascending: true })),
       lire('import_row_results', () => client.from('import_row_results')
         .select('numero_ligne, cle_metier, valeurs, import_batches!inner(site, intention, statut, date_releve)')
         .eq('statut', 'doublon_fichier').eq('import_batches.site', site).eq('import_batches.intention', 'stock_theorique')
@@ -376,36 +379,51 @@
     const M = MOTEUR, R = RAPPROCHEMENT, mesure = o.mesure;
     const dr = brut && brut.date_releve ? jourIso(brut.date_releve) : null;
     const base = { date_releve: dr, date_analyse: brut ? brut.date_analyse : null, references: [], lignes: [], selection: null,
-      classes: { certain: 0, ambigu: 0, absent: 0 }, ventes: { lignes: 0, rapprochees: 0 }, references_releve: 0 };
+      classes: { certain: 0, ambigu: 0, absent: 0 }, ventes: { lignes: 0, rapprochees: 0 }, references_releve: 0,
+      stock_releve: { positif: 0, nul: 0, negatif: 0 }, catalogue: { lignes: 0, periodes: 0, sans_vente: 0 } };
     if (!dr) { base.selection = M.selectionnerPeriodesMode1({ date_releve: null, periodes: [] }); return projeterMode1(base, o.horizon, o.aujourdhui); }
     // Périodes : lots de ventes publiés du site ; nombre de lignes products de la période exacte ; qualité dégradée.
-    const products = (brut.products || []).filter(r => jourIso(r.periode_debut) && jourIso(r.periode_fin));
+    // Un lot clos après le relevé reste candidat : le moteur l'écarte avec son motif (lot_apres_releve).
+    const cleP = r => jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin);
+    const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin));
+    const publiees = new Set(lotsVentes.map(cleP));
+    // Catalogue : toute ligne d'une période de ventes publiée close au plus tard le jour du relevé. Une ligne d'une
+    // période postérieure n'y entre jamais, même si elle était lue (son prix ne peut pas valoriser ce relevé).
+    const catalogue = (brut.products || []).filter(r => jourIso(r.periode_debut) && jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr && publiees.has(cleP(r)));
     const compte = new Map();
-    products.forEach(r => { const k = jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin); compte.set(k, (compte.get(k) || 0) + 1); });
+    catalogue.forEach(r => { const k = cleP(r); compte.set(k, (compte.get(k) || 0) + 1); });
     const qualites = o.qualites || [];
     const degrade = id => qualites.some(q => q && q.batch_id === id && (DECISIONS_DEGRADEES.includes(q.decision_recommandee) || joursManquants(q) > 0));
-    const periodes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin)
-        && jourIso(l.periode_debut) >= brut.debut_fenetre)
+    const periodes = lotsVentes.filter(l => jourIso(l.periode_debut) >= brut.debut_fenetre)
       .map(l => { const debut = jourIso(l.periode_debut), fin = jourIso(l.periode_fin);
         return { debut, fin, lignes: compte.get(debut + '_' + fin) || 0, qualite_degradee: degrade(l.id) }; });
     const sel = M.selectionnerPeriodesMode1({ date_releve: dr, periodes });
     base.selection = sel;
     const retenues = new Set(((sel && sel.retenues) || []).map(p => p.debut + '_' + p.fin));
-    const droite = products.filter(r => retenues.has(jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin)));
+    const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));
+    base.catalogue = { lignes: catalogue.length, periodes: compte.size, sans_vente: 0 };
     const releve = dedoublonnerReleve(brut.releve);
-    const rap = R.rapprocher(releve, droite, { alias: o.alias || [] });
+    const rap = R.rapprocher(releve, catalogue, { alias: o.alias || [] });
     const contradictoires = clesContradictoires(releve, brut.doublons);
     base.classes = { certain: 0, ambigu: 0, absent: 0 };
+    base.stock_releve = { positif: 0, nul: 0, negatif: 0 };
     base.doublons = { lus: (brut.doublons || []).length, references_contradictoires: 0, tronques: !!brut.doublons_tronques };
     base.references_releve = releve.length;
     // Natures : la lecture commune de Produits, appliquée par natureDe (déclaration au code-barres, sinon au nom
     // unique du site, puis les règles NEXUS). Aucune règle de nature n'est réécrite ici.
     const natures = mesure && mesure.actives ? mesure.actives(o.natures || [], 'declare_le') : [];
-    // Index des noms des ventes retenues : calculé une fois (et non par ligne, ce qui rendait l'assemblage quadratique).
-    const idxDroite = mesure && mesure.indexerParNom ? mesure.indexerParNom(droite) : new Map();
+    // Unicité du nom appréciée période par période, comme dans Produits ; index calculés une fois (et non par ligne,
+    // ce qui rendait l'assemblage quadratique).
+    const nomUniqueCatalogue = new Array(catalogue.length).fill(false);
+    if (mesure && mesure.indexerParNom) {
+      const parPeriode = new Map();
+      catalogue.forEach((r, i) => { const k = cleP(r); if (!parPeriode.has(k)) parPeriode.set(k, []); parPeriode.get(k).push(i); });
+      parPeriode.forEach(ix => { const idx = mesure.indexerParNom(ix.map(i => catalogue[i]));
+        ix.forEach((i, local) => { nomUniqueCatalogue[i] = idx.get(mesure.normaliserNom(catalogue[i].article)) === local; }); });
+    }
     const natureDe = (r, i) => {
       if (!mesure || !mesure.natureDe) return null;
-      const n = mesure.natureDe(natures, r, idxDroite.get(mesure.normaliserNom(r.article)) === i);
+      const n = mesure.natureDe(natures, r, nomUniqueCatalogue[i]);
       return n ? n.nature : null;
     };
     const idxReleve = mesure && mesure.indexerParNom ? mesure.indexerParNom(releve) : new Map();
@@ -419,34 +437,44 @@
       const r = releve[g.index];
       const contradiction = contradictoires.has(cleReleve(r));
       const classe = contradiction ? 'ambigu' : g.classe;
-      base.classes[classe] += 1;
-      if (contradiction) base.doublons.references_contradictoires += 1;
-      const lignesVentes = classe === 'certain' ? g.droite.map(j => droite[j]) : [];
-      let nature = natureReleve(r, g.index);
-      if (!nature && lignesVentes.length) nature = natureDe(lignesVentes[0], g.droite[0]);
       const stock = num(r.quantite_theorique);
+      // B2 : le stock est compté avant le rapprochement ; les classes ne comptent que les références à stock positif.
+      if (stock === null || stock === 0) base.stock_releve.nul += 1;
+      else if (stock < 0) base.stock_releve.negatif += 1;
+      else { base.stock_releve.positif += 1; base.classes[classe] += 1; }
+      if (contradiction) base.doublons.references_contradictoires += 1;
+      const lignesCatalogue = classe === 'certain' ? g.droite : [];
+      const lignesVentes = lignesCatalogue.filter(j => dansFenetre[j]);
+      let nature = natureReleve(r, g.index);
+      if (!nature && lignesCatalogue.length) { const j = lignesVentes.length ? lignesVentes[0] : lignesCatalogue[lignesCatalogue.length - 1]; nature = natureDe(catalogue[j], j); }
+      // Prix : la dernière période publiée close au plus tard le jour du relevé qui contient la référence, qu'elle ait
+      // été vendue ou non pendant la période d'observation.
       const prix = classe === 'certain'
         ? M.prixMode1({ date_releve: dr, date_analyse: base.date_analyse,
-          lignes: lignesVentes.map(l => ({ fin: jourIso(l.periode_fin), pa_ht: num(l.prix_achat), pv_ht: num(l.prix_vente) })) })
+          lignes: lignesCatalogue.map(j => { const l = catalogue[j]; return { fin: jourIso(l.periode_fin), pa_ht: num(l.prix_achat), pv_ht: num(l.prix_vente) }; }) })
         : { pa_ht: nonDisponible('prix_achat_inexploitable'), pv_ht: nonDisponible('prix_vente_inexploitable'), fin: null };
-      const vendu = lignesVentes.reduce((s, l) => s + (num(l.quantite) || 0), 0);
+      // Quantité vendue : les seules périodes d'observation retenues. Zéro vente est une mesure (« Aucune vente
+      // observée sur la période »), jamais un échec de rapprochement.
+      const vendu = lignesVentes.reduce((s, j) => s + (num(catalogue[j].quantite) || 0), 0);
+      // B4 : le stock relevé est théorique (Decenium), donc « Estimé ».
       const entree = {
         id: 'm' + (g.index + 1),
-        stock: stock === null ? nonDisponible('stock_nul') : qualifie(stock, MESURE, ['relevé Decenium du ' + dateFr(dr)]),
+        stock: stock === null ? nonDisponible('stock_nul') : qualifie(stock, ESTIME, ['stock théorique du relevé Decenium du ' + dateFr(dr)]),
         pa_ht: prix.pa_ht, pv_ht: prix.pv_ht,
         quantite_vendue: qualifie(vendu, duree.fiabilite === ND ? ESTIME : duree.fiabilite, duree.hypotheses),
         duree_jours: duree, fractionnable: false,
       };
       entree.exclusion = M.exclusionMode1({ nature, classe, contradiction, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht });
+      if (!entree.exclusion && vendu === 0) base.catalogue.sans_vente += 1;
       base.lignes.push(entree);
       base.references.push({ id: entree.id, libelle: r.article || '', categorie: r.categorie || '', code_barres: r.code_barres || null,
         classe, par: contradiction ? 'quantites_contradictoires' : g.par, nature, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht,
         quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, exclusion: entree.exclusion });
     });
-    // Taux de rapprochement des lignes vendues : lignes de ventes retenues (quantité > 0, hors services et caisse)
-    // reliées à une référence du relevé par un rapprochement certain.
-    droite.forEach((l, j) => {
-      if (!((num(l.quantite) || 0) > 0)) return;
+    // Taux de rapprochement des lignes vendues : lignes des périodes d'observation retenues (quantité > 0, hors
+    // services et caisse) reliées à une référence du relevé par un rapprochement certain.
+    catalogue.forEach((l, j) => {
+      if (!dansFenetre[j] || !((num(l.quantite) || 0) > 0)) return;
       const n = natureDe(l, j);
       if (n && M.NATURES_HORS_STOCK.includes(n)) return;
       base.ventes.lignes += 1;
@@ -471,8 +499,12 @@
     const taux = (a, b) => b > 0 ? Math.round(a / b * 10000) / 100 : null;
     const perimetre = {
       references_releve: base.references_releve,
+      references_stock_positif: base.stock_releve ? base.stock_releve.positif : 0,
+      stock_releve: Object.assign({ positif: 0, nul: 0, negatif: 0 }, base.stock_releve),
+      catalogue: Object.assign({ lignes: 0, periodes: 0, sans_vente: 0 }, base.catalogue),
       references_valorisees: valorisees,
-      taux_valorisation_stock: taux(valorisees, base.references_releve),
+      // B3 : valorisées sur références à stock positif (un stock nul ou négatif n'a rien à valoriser).
+      taux_valorisation_stock: taux(valorisees, base.stock_releve ? base.stock_releve.positif : 0),
       lignes_vendues: base.ventes.lignes,
       lignes_vendues_rapprochees: base.ventes.rapprochees,
       taux_rapprochement_ventes: taux(base.ventes.rapprochees, base.ventes.lignes),

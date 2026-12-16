@@ -63,16 +63,19 @@ function client(tables) {
     return row[a] ? row[a][b] : undefined;
   };
   const cmp = (x, y) => String(x === null || x === undefined ? '' : x).localeCompare(String(y === null || y === undefined ? '' : y));
+  // Mémo par requête (table, filtres, tri) : la pagination relit la même requête page par page ; sans mémo,
+  // chaque page refiltrerait et retrierait toute la table, ce qui fausserait la mesure à 3 000 et 5 000 références.
+  const memo = new Map();
   function requete(table) {
-    const f = [];
+    const f = [], cle = [table];
     let ordre = null, de = 0, a = null, unique = false, jointure = false;
     const q = {
-      select(cols) { jointure = /import_batches!inner\(/.test(String(cols || '')); return q; },
-      eq(c, v) { f.push(r => val(r, c) === v); return q; },
-      in(c, vs) { f.push(r => vs.includes(val(r, c))); return q; },
-      gte(c, v) { f.push(r => cmp(val(r, c), v) >= 0); return q; },
-      lte(c, v) { f.push(r => cmp(val(r, c), v) <= 0); return q; },
-      order(c, o) { ordre = { c, asc: !o || o.ascending !== false }; return q; },
+      select(cols) { jointure = /import_batches!inner\(/.test(String(cols || '')); cle.push('s', String(cols || '')); return q; },
+      eq(c, v) { f.push(r => val(r, c) === v); cle.push('eq', c, JSON.stringify(v)); return q; },
+      in(c, vs) { f.push(r => vs.includes(val(r, c))); cle.push('in', c, JSON.stringify(vs)); return q; },
+      gte(c, v) { f.push(r => cmp(val(r, c), v) >= 0); cle.push('gte', c, JSON.stringify(v)); return q; },
+      lte(c, v) { f.push(r => cmp(val(r, c), v) <= 0); cle.push('lte', c, JSON.stringify(v)); return q; },
+      order(c, o) { ordre = { c, asc: !o || o.ascending !== false }; cle.push('o', c, String(ordre.asc)); return q; },
       range(x, y) { de = x; a = y; return q; },
       limit(n) { de = 0; a = n - 1; return q; },
       maybeSingle() { unique = true; return q; },
@@ -81,11 +84,19 @@ function client(tables) {
       upsert() { throw new Error('recette en lecture seule'); },
       delete() { throw new Error('recette en lecture seule'); },
       then(ok, ko) {
-        let rows = T(table).map(r => jointure ? Object.assign({}, r, { import_batches: lots.get(r.batch_id) || null }) : Object.assign({}, r));
-        if (jointure) rows = rows.filter(r => r.import_batches);
-        rows = rows.filter(r => f.every(g => g(r)));
-        if (ordre) rows.sort((x, y) => (ordre.asc ? 1 : -1) * cmp(val(x, ordre.c), val(y, ordre.c)));
-        if (a !== null) rows = rows.slice(de, a + 1);
+        const k = cle.join('\u0001');
+        let tout = memo.get(k);
+        if (!tout) {
+          tout = T(table).map(r => jointure ? Object.assign({}, r, { import_batches: lots.get(r.batch_id) || null }) : r);
+          if (jointure) tout = tout.filter(r => r.import_batches);
+          tout = tout.filter(r => f.every(g => g(r)));
+          if (ordre) {
+            const cles = new Map(tout.map(r => [r, String(val(r, ordre.c) === null || val(r, ordre.c) === undefined ? '' : val(r, ordre.c))]));
+            tout.sort((x, y) => { const u = cles.get(x), w = cles.get(y); return (ordre.asc ? 1 : -1) * (u < w ? -1 : u > w ? 1 : 0); });
+          }
+          memo.set(k, tout);
+        }
+        let rows = (a !== null ? tout.slice(de, a + 1) : tout.slice()).map(r => Object.assign({}, r));
         const r = unique ? { data: rows[0] || null, error: null } : { data: rows, error: null };
         return Promise.resolve(r).then(ok, ko);
       },
@@ -99,15 +110,23 @@ function client(tables) {
 function jeuFictif(n) {
   const site = 'site-fictif-recette', releve = '2026-11-30';
   const periodes = [['2026-10-01', '2026-10-31'], ['2026-11-01', '2026-11-29']];
+  // Période publiée close avant la fenêtre d'observation (Guardian 7782495493, B1) : une partie des références
+  // sans vente dans la fenêtre y a été vendue ; elles restent valorisées au prix de cette période.
+  const ancienne = ['2026-06-01', '2026-06-30'];
   const t = { site, date_analyse: '2026-12-10', horizon: 30, stock_releves: [], products: [], import_batches: [], import_quality_reports: [],
     import_row_results: [], produits_nature_reference: [], import_remplacements: [] };
-  periodes.forEach((p, i) => t.import_batches.push({ id: 'v' + i, site, intention: 'ventes_catalogue', statut: 'published', periode_debut: p[0], periode_fin: p[1], publie_le: p[1] + 'T08:00:00Z' }));
+  [ancienne].concat(periodes).forEach((p, i) => t.import_batches.push({ id: 'v' + i, site, intention: 'ventes_catalogue', statut: 'published', periode_debut: p[0], periode_fin: p[1], publie_le: p[1] + 'T08:00:00Z' }));
   t.import_batches.push({ id: 's0', site, intention: 'stock_theorique', statut: 'published', date_releve: releve, publie_le: releve + 'T08:00:00Z' });
   let id = 0;
   for (let i = 1; i <= n; i++) {
     const art = 'Article fictif ' + String(i).padStart(5, '0'), cb = String(3000000000000 + i);
-    t.stock_releves.push({ id: 'r' + i, site, releve_le: releve + 'T07:00:00Z', importe_le: releve + 'T08:00:00Z', categorie: 'Catégorie ' + (i % 12), article: art, code_barres: cb, quantite_theorique: i % 17 });
-    if (i % 9 === 0) continue; // sans vente
+    t.stock_releves.push({ id: 'r' + i, site, releve_le: releve + 'T07:00:00Z', importe_le: releve + 'T08:00:00Z', categorie: 'Catégorie ' + (i % 12), article: art, code_barres: cb, quantite_theorique: i % 23 === 0 ? -2 : i % 17 });
+    if (i % 18 === 0) { // vendue avant la fenêtre, pas pendant
+      t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
+        prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: 2, periode_debut: ancienne[0], periode_fin: ancienne[1], code_barres: cb });
+      continue;
+    }
+    if (i % 9 === 0) continue; // jamais vendue : absente
     periodes.forEach(p => t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
       prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: i % 6, periode_debut: p[0], periode_fin: p[1], code_barres: cb }));
   }
@@ -140,9 +159,10 @@ async function recette(tables, o) {
     const r = refs.get(l.id) || {};
     const p = M.moteur.projectionMode1(Object.assign({}, l, { horizon: m1.horizon }));
     const lib = r.libelle;
-    if (r.par === 'quantites_contradictoires') cas.contradictions.push(lib);
-    else if (r.classe === 'ambigu') cas.ambigus.push(lib);
-    else if (r.classe === 'absent') cas.absents.push(lib);
+    // Les cas de rapprochement ne comptent que les références à stock positif (B2) : leur motif est celui de l'exclusion.
+    if (l.exclusion === 'quantites_contradictoires') cas.contradictions.push(lib);
+    else if (l.exclusion === 'rapprochement_ambigu') cas.ambigus.push(lib);
+    else if (l.exclusion === 'rapprochement_absent') cas.absents.push(lib);
     if (!l.exclusion && p.sans_vente) cas.sans_vente.push(lib);
     if (!l.exclusion && p.couverture_impossible) cas.couverture_impossible.push(lib);
   });
@@ -161,7 +181,9 @@ async function recette(tables, o) {
     },
     classes: per.classes,
     exclusions: M.moteur.ORDRE_EXCLUSIONS_MODE1.filter(k => (per.par_motif || {})[k]).map(k => ({ motif: k, libelle: L[k], references: per.par_motif[k], quantite: (per.quantites_par_motif || {})[k] || 0 })),
+    stock_releve: per.stock_releve, catalogue: per.catalogue,
     taux: { valorisation_stock: per.taux_valorisation_stock, references_valorisees: per.references_valorisees, references_releve: per.references_releve,
+      references_stock_positif: per.references_stock_positif,
       rapprochement_ventes: per.taux_rapprochement_ventes, lignes_vendues_rapprochees: per.lignes_vendues_rapprochees, lignes_vendues: per.lignes_vendues },
     doublons_releve: per.doublons_releve,
     cas_particuliers: cas,
@@ -180,11 +202,15 @@ function afficher(r) {
   r.observation.exclues.forEach(p => l.push('  exclue  ' + p));
   l.push('Agrégats :');
   Object.keys(r.agregats).forEach(k => l.push('  ' + k + ' : ' + fr(r.agregats[k])));
-  l.push('Classes : certain ' + fr(r.classes && r.classes.certain) + ', ambigu ' + fr(r.classes && r.classes.ambigu) + ', absent ' + fr(r.classes && r.classes.absent));
+  l.push('Stock relevé : ' + fr(r.stock_releve && r.stock_releve.positif) + ' référence(s) à stock positif, ' + fr(r.stock_releve && r.stock_releve.nul)
+    + ' à stock nul, ' + fr(r.stock_releve && r.stock_releve.negatif) + ' à stock négatif (comptées avant le rapprochement)');
+  l.push('Catalogue : ' + fr(r.catalogue && r.catalogue.lignes) + ' ligne(s) de ' + fr(r.catalogue && r.catalogue.periodes)
+    + ' période(s) publiée(s) closes au plus tard le jour du relevé ; ' + fr(r.catalogue && r.catalogue.sans_vente) + ' référence(s) sans vente observée');
+  l.push('Classes (stock positif) : certain ' + fr(r.classes && r.classes.certain) + ', ambigu ' + fr(r.classes && r.classes.ambigu) + ', absent ' + fr(r.classes && r.classes.absent));
   l.push('Exclusions par motif :');
   if (!r.exclusions.length) l.push('  aucune');
   r.exclusions.forEach(e => l.push('  ' + e.libelle + ' : ' + e.references + ' référence(s), quantité ' + fr(e.quantite)));
-  l.push('Taux : valorisation du stock ' + fr(r.taux.valorisation_stock) + ' % (' + fr(r.taux.references_valorisees) + '/' + fr(r.taux.references_releve)
+  l.push('Taux : valorisation du stock ' + fr(r.taux.valorisation_stock) + ' % (' + fr(r.taux.references_valorisees) + '/' + fr(r.taux.references_stock_positif) + ' à stock positif'
     + ') ; rapprochement des ventes ' + fr(r.taux.rapprochement_ventes) + ' % (' + fr(r.taux.lignes_vendues_rapprochees) + '/' + fr(r.taux.lignes_vendues) + ')');
   l.push('Doublons du relevé : ' + fr(r.doublons_releve && r.doublons_releve.lus) + ' lu(s), ' + fr(r.doublons_releve && r.doublons_releve.references_contradictoires)
     + ' référence(s) contradictoire(s)' + (r.doublons_releve && r.doublons_releve.tronques ? ', lecture tronquée' : ''));

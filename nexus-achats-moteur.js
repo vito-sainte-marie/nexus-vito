@@ -1228,8 +1228,9 @@
   const HORIZON_MODE1_DEFAUT = 30, HORIZONS_MODE1 = Object.freeze([15, 30, 45, 60]);
   const OBSERVATION_MINIMALE = 28, OBSERVATION_ESTIMEE = 7;
   // Ordre de priorité des motifs d'exclusion : un seul motif par référence, le premier qui s'applique.
-  const ORDRE_EXCLUSIONS_MODE1 = Object.freeze(['service_ou_caisse', 'quantites_contradictoires', 'rapprochement_ambigu', 'rapprochement_absent',
-    'stock_negatif', 'stock_nul', 'prix_achat_inexploitable', 'prix_vente_inexploitable']);
+  // Guardian 7782495493 (B2) : le stock est lu avant le rapprochement ; un stock négatif ou nul est compté comme tel, jamais comme « absent ».
+  const ORDRE_EXCLUSIONS_MODE1 = Object.freeze(['service_ou_caisse', 'stock_negatif', 'stock_nul', 'quantites_contradictoires', 'rapprochement_ambigu',
+    'rapprochement_absent', 'prix_achat_inexploitable', 'prix_vente_inexploitable']);
   const LIBELLES_EXCLUSIONS_MODE1 = Object.freeze({
     service_ou_caisse: 'Services et opérations de caisse',
     quantites_contradictoires: 'Quantités contradictoires dans le relevé importé',
@@ -1314,13 +1315,13 @@
   function exclusionMode1(e) {
     const x = e || {};
     if (x.nature && NATURES_HORS_STOCK.includes(x.nature)) return 'service_ou_caisse';
+    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht);
+    if (st.v !== null && st.v < 0) return 'stock_negatif';
+    if (st.v === null || st.v === 0) return 'stock_nul';
     // Guardian 7780203099 : une clé du relevé dont un doublon du fichier porte une autre quantité est ambiguë.
     if (x.classe === 'ambigu' && x.contradiction) return 'quantites_contradictoires';
     if (x.classe === 'ambigu') return 'rapprochement_ambigu';
     if (x.classe !== 'certain') return 'rapprochement_absent';
-    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht);
-    if (st.v !== null && st.v < 0) return 'stock_negatif';
-    if (st.v === null || st.v === 0) return 'stock_nul';
     if (pa.v === null || !(pa.v > 0)) return 'prix_achat_inexploitable';
     if (pv.v === null || !(pv.v > 0)) return 'prix_vente_inexploitable';
     return null;
@@ -1459,10 +1460,14 @@
     if (!lireDate(x.date_releve)) return nonDisponible('aucun_releve_stock');
     const auj = lireDate(x.aujourdhui) ? x.aujourdhui : null;
     const fin = h === null ? null : ajouterJours(x.date_releve, h);
+    const age = auj ? ecartJours(x.date_releve, auj) : null, jj = x.date_releve.split('-').reverse().join('/');
+    // Guardian 7782495493 (B5) : un relevé du jour n'est pas un stock ancien ; l'avertissement porte l'âge dès un jour.
+    const libelle = age === 0 ? 'Stock relevé aujourd\'hui (' + jj + ')'
+      : age !== null && age >= 1 ? 'Stock relevé le ' + jj + ', il y a ' + age + ' jour' + (age > 1 ? 's' : '') + ' : ce n\'est pas le stock d\'aujourd\'hui'
+        : 'Stock relevé le ' + jj + ', ce n\'est pas le stock d\'aujourd\'hui';
     return resultat(x.date_releve, MESURE, [], {
-      date_releve: x.date_releve, age_jours: auj ? ecartJours(x.date_releve, auj) : null,
-      horizon: h, fin_horizon: fin, historique: !!(auj && fin && fin < auj),
-      libelle: 'Stock relevé le ' + x.date_releve.split('-').reverse().join('/') + ', ce n\'est pas le stock d\'aujourd\'hui',
+      date_releve: x.date_releve, age_jours: age,
+      horizon: h, fin_horizon: fin, historique: !!(auj && fin && fin < auj), libelle,
     });
   }
 

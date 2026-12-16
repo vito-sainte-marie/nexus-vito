@@ -43,7 +43,8 @@ const A = 'site-fictif-a', B = 'site-fictif-b';
 const JOUR = '2026-12-16';
 const V0 = ['2026-11-10', '2026-11-30'], V1 = ['2026-12-01', '2026-12-15']; // 21 + 15 = 36 jours jointifs avant le relevé
 const CB = { certain: '3000000000011', tarif: '3000000000028', negatif: '3000000000035', nul: '3000000000042', pavide: '3000000000059',
-  amb1: '3000000000066', amb2: '3000000000073', hors: '3000000000080', egal: '3000000000097', diff: '3000000000103', absent: '3000000000110' };
+  amb1: '3000000000066', amb2: '3000000000073', hors: '3000000000080', egal: '3000000000097', diff: '3000000000103', absent: '3000000000110',
+  ancien: '3000000000127', brouillon: '3000000000134', inneg: '3000000000141', innul: '3000000000158' };
 let nId = 0;
 const vente = (site, per, article, cb, qte, pa, pv) => ({ id: ++nId, site, categorie: 'Rayon fictif', article, code_barres: cb,
   quantite: qte, prix_achat: pa, prix_vente: pv, ca: qte * pv, marge: qte * ((pv || 0) - (pa || 0)), tva: 20, periode_debut: per[0], periode_fin: per[1] });
@@ -124,6 +125,23 @@ function magasin() {
     sites: [{ site_id: A, nom_entreprise: 'Station fictive Alpha' }, { site_id: B, nom_entreprise: 'Station fictive Beta' }],
     import_remplacements: [],
   };
+}
+
+// Guardian 7782495493 (B1, B2) : catalogue de toutes les périodes de ventes publiées closes au plus tard le jour du
+// relevé. « Article Ancien » est vendu en août et au début de septembre (avant la fenêtre d'observation), jamais
+// pendant ; « Article Brouillon » n'existe que dans une période non publiée ; deux références inconnues ont un stock
+// négatif et nul.
+const VA = ['2026-08-01', '2026-08-31'], VS = ['2026-09-01', '2026-09-10'], VB = ['2026-07-01', '2026-07-31'];
+function magasinB1() {
+  const d = magasin(), t = JOUR + 'T07:00:00Z';
+  d.products.push(vente(A, VA, 'Article Ancien', CB.ancien, 3, 1.5, 2.5), vente(A, VS, 'Article Ancien', CB.ancien, 2, 2, 3),
+    vente(A, VB, 'Article Brouillon', CB.brouillon, 4, 1, 2));
+  d.import_batches.push(lot('vA', A, 'ventes_catalogue', 'published', { periode_debut: VA[0], periode_fin: VA[1] }),
+    lot('vS', A, 'ventes_catalogue', 'published', { periode_debut: VS[0], periode_fin: VS[1] }),
+    lot('vB', A, 'ventes_catalogue', 'draft', { periode_debut: VB[0], periode_fin: VB[1] }));
+  d.stock_releves.push(rel(A, t, 'Article Ancien', CB.ancien, 6), rel(A, t, 'Article Brouillon', CB.brouillon, 3),
+    rel(A, t, 'Article Inconnu Negatif', CB.inneg, -2), rel(A, t, 'Article Inconnu Nul', CB.innul, 0));
+  return d;
 }
 
 function fauxClient(donnees, siteRls) {
@@ -253,6 +271,12 @@ const EPREUVES = [
     eq(x({ classe: 'ambigu' }), 'rapprochement_ambigu');
     eq(x({ classe: 'absent' }), 'rapprochement_absent');
     eq(x({ stock: -3, pa_ht: null }), 'stock_negatif');
+    // B2 : le stock passe avant le rapprochement ; un stock négatif ou nul n'est jamais « absent » ni « ambigu ».
+    eq(x({ classe: 'absent', stock: -2 }), 'stock_negatif'); eq(x({ classe: 'absent', stock: 0 }), 'stock_nul');
+    eq(x({ classe: 'ambigu', contradiction: true, stock: -1 }), 'stock_negatif'); eq(x({ classe: 'ambigu', stock: null }), 'stock_nul');
+    eq(x({ nature: 'service_commercial', stock: -4 }), 'service_ou_caisse');
+    deq(Mo.ORDRE_EXCLUSIONS_MODE1, ['service_ou_caisse', 'stock_negatif', 'stock_nul', 'quantites_contradictoires', 'rapprochement_ambigu',
+      'rapprochement_absent', 'prix_achat_inexploitable', 'prix_vente_inexploitable']);
     eq(x({ stock: 0, pa_ht: null }), 'stock_nul');
     eq(x({ pa_ht: null }), 'prix_achat_inexploitable');
     eq(x({}), null);
@@ -289,6 +313,14 @@ const EPREUVES = [
     eq(c.age_jours, 47); eq(c.historique, true); eq(c.fin_horizon, '2027-01-15');
     assert.ok(/ce n'est pas le stock d'aujourd'hui/.test(c.libelle));
     eq(Mo.contexteMode1({ date_releve: JOUR, horizon: 60, aujourdhui: '2027-02-01' }).historique, false);
+  }],
+  ['M2b. B5 : relevé du jour « Stock relevé aujourd\'hui (JJ/MM/AAAA) » ; dès un jour, l\'avertissement porte l\'âge', ({ Mo }) => {
+    const c0 = Mo.contexteMode1({ date_releve: JOUR, horizon: 30, aujourdhui: JOUR });
+    eq(c0.age_jours, 0); eq(c0.libelle, 'Stock relevé aujourd\'hui (16/12/2026)');
+    eq(Mo.contexteMode1({ date_releve: JOUR, horizon: 30, aujourdhui: '2026-12-17' }).libelle,
+      'Stock relevé le 16/12/2026, il y a 1 jour : ce n\'est pas le stock d\'aujourd\'hui');
+    eq(Mo.contexteMode1({ date_releve: JOUR, horizon: 30, aujourdhui: '2026-12-25' }).libelle,
+      'Stock relevé le 16/12/2026, il y a 9 jours : ce n\'est pas le stock d\'aujourd\'hui');
   }],
   ['M6. horizon : 30 par défaut, raccourcis 15/30/45/60, saisie libre, saisie invalide ND', ({ Mo }) => {
     eq(Mo.horizonMode1(undefined), 30); deq(Mo.HORIZONS_MODE1, [15, 30, 45, 60]); eq(Mo.horizonMode1('21'), 21); eq(Mo.horizonMode1('0'), null);
@@ -352,7 +384,10 @@ const EPREUVES = [
   }],
   ['I9. périmètre analysé : deux taux calculés, classes, aucun chiffre en dur', async ({ I }) => {
     const { m } = await vueMode1(I, null);
-    eq(m.perimetre.references_releve, 12); eq(m.perimetre.references_valorisees, 5); eq(m.perimetre.taux_valorisation_stock, 41.67);
+    eq(m.perimetre.references_releve, 12); eq(m.perimetre.references_valorisees, 5);
+    // B3 : dénominateur = références à stock positif (10 : « Article Negatif » et « Article Nul » n'ont rien à valoriser).
+    eq(m.perimetre.references_stock_positif, 10); eq(m.perimetre.taux_valorisation_stock, 50);
+    deq(m.perimetre.stock_releve, { positif: 10, nul: 1, negatif: 1 });
     eq(m.perimetre.lignes_vendues, 15); eq(m.perimetre.lignes_vendues_rapprochees, 11); eq(m.perimetre.taux_rapprochement_ventes, 73.33);
     eq(m.perimetre.classes.ambigu, 2); eq(m.perimetre.classes.absent, 1);
   }],
@@ -362,6 +397,64 @@ const EPREUVES = [
     const m45 = I.projeterMode1(m, 45, JOUR);
     eq(client.journal.length, n); eq(m45.horizon, 45); eq(m45.serie.marqueur_fin.libelle, 'Horizon de 45 jours (hypothèse)');
     eq(refDe(m45, 'Article Certain').agregee.projection.brut.ca, 120); eq(m45.contexte.horizon, 45);
+  }],
+  // Guardian 7782495493 : B1 à B5 sur le magasin fictif
+  ['B1a. vendue avant la fenêtre, pas pendant : certaine, « Aucune vente observée », valorisée au prix de la dernière période', async ({ I, Mo }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    const r = refDe(m, 'Article Ancien'), p = r.agregee.projection;
+    eq(r.classe, 'certain'); eq(r.exclusion, null); eq(val(r.quantite_vendue), 0);
+    eq(val(r.pa_ht), 2); eq(val(r.pv_ht), 3); eq(r.prix_fin, VS[1]);
+    eq(p.sans_vente, true); eq(p.valeur, 0); eq(p.brut.valeur, 12); eq(p.besoin_residuel.valeur, 12);
+    eq(p.delai.fiabilite, Mo.NON_DISPONIBLE); eq(p.autonomie.fiabilite, Mo.NON_DISPONIBLE);
+    eq(p.libelle_sans_vente, 'Aucune vente observée sur la période.');
+    eq(m.agregat.valeur_stock.valeur, 268); eq(m.agregat.valeur_sans_vente.valeur, 32); eq(m.agregat.valeur_sans_vente.nombre, 2);
+    eq(m.agregat.besoin_cumule.valeur, 97);
+    deq(m.perimetre.catalogue, { lignes: 20, periodes: 4, sans_vente: 2 });
+    eq(m.perimetre.observation.valeur, 36); // la fenêtre d'observation ne change pas
+  }],
+  ['B1b. jamais vendue (ou seulement dans une période non publiée) : « absente »', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    eq(refDe(m, 'Article Absent').exclusion, 'rapprochement_absent');
+    const b = refDe(m, 'Article Brouillon'); eq(b.classe, 'absent'); eq(b.exclusion, 'rapprochement_absent');
+    eq(m.perimetre.par_motif.rapprochement_absent, 2); eq(m.perimetre.classes.absent, 2);
+  }],
+  ['B1c. prix postérieur au relevé refusé ; catalogue lu en une requête paginée, filtrée sur le site, close au relevé', async ({ I }) => {
+    const d = magasinB1();
+    const { client } = await vueMode1(I, null, d);
+    const q = client.journal.filter(x => x.table === 'products' && x.ops.some(o => o[0] === 'lte' && o[1] === 'periode_fin'));
+    eq(q.length, 1);
+    assert.ok(q[0].ops.some(([o, k, v]) => o === 'eq' && k === 'site' && v === A));
+    assert.ok(q[0].ops.some(([o, k, v]) => o === 'lte' && k === 'periode_fin' && v === JOUR));
+    assert.ok(!q[0].ops.some(([o, k]) => o === 'gte' && k === 'periode_debut'), 'aucune borne basse : tout l\'historique publié');
+    // Une ligne d'une période publiée close après le relevé, même présente dans les lignes lues, n'entre pas au catalogue.
+    const VT = ['2026-12-10', '2026-12-20'];
+    const brut = { site: A, date_analyse: '2027-01-10', date_releve: JOUR, debut_fenetre: '2026-09-17',
+      releve: d.stock_releves.filter(r => r.site === A && r.releve_le.startsWith(JOUR)),
+      products: d.products.filter(r => r.site === A).concat([vente(A, VT, 'Article Ancien', CB.ancien, 9, 50, 60)]), doublons: [] };
+    const lots = d.import_batches.filter(l => l.site === A).concat([lot('vT', A, 'ventes_catalogue', 'published', { periode_debut: VT[0], periode_fin: VT[1] })]);
+    const m = I.construireMode1(brut, { lots, qualites: [], natures: [], mesure: PAGE.mesure, horizon: 30, aujourdhui: JOUR });
+    const r = m.references.find(x => x.libelle === 'Article Ancien');
+    eq(val(r.pa_ht), 2); eq(r.prix_fin, VS[1]); eq(val(r.quantite_vendue), 0);
+    eq(m.perimetre.catalogue.lignes, 20); eq(m.perimetre.catalogue.periodes, 4);
+    assert.ok(m.perimetre.observation.exclues.some(e => e.debut === VT[0] && e.motif === 'lot_apres_releve'));
+  }],
+  ['B2. stock compté avant le rapprochement ; « absent » ne compte que le stock positif', async ({ I }) => {
+    const { m } = await vueMode1(I, null, magasinB1());
+    eq(refDe(m, 'Article Inconnu Negatif').exclusion, 'stock_negatif'); eq(refDe(m, 'Article Inconnu Nul').exclusion, 'stock_nul');
+    deq(m.perimetre.stock_releve, { positif: 12, nul: 2, negatif: 2 }); eq(m.perimetre.references_releve, 16);
+    deq(m.perimetre.classes, { certain: 8, ambigu: 2, absent: 2 });
+    eq(m.perimetre.par_motif.stock_negatif, 2); eq(m.perimetre.par_motif.stock_nul, 2);
+    eq(m.perimetre.references_valorisees, 6); eq(m.perimetre.taux_valorisation_stock, 50); // B3 : 6 / 12
+  }],
+  ['B4. stock du relevé « Estimé » (stock théorique Decenium), jamais « Mesuré »', async ({ I, Mo }) => {
+    const { m } = await vueMode1(I, null);
+    m.references.filter(r => r.stock && r.stock.valeur !== undefined && r.stock.fiabilite !== Mo.NON_DISPONIBLE).forEach(r => eq(r.stock.fiabilite, Mo.ESTIME, r.libelle));
+    assert.ok(/stock théorique du relevé Decenium du 16\/12\/2026/.test(refDe(m, 'Article Certain').stock.hypotheses.join(' ')));
+  }],
+  ['B5. relevé du jour sur la page : « Stock relevé aujourd\'hui (16/12/2026) »', async ({ I }) => {
+    const { m } = await vueMode1(I, null);
+    eq(m.contexte.libelle, 'Stock relevé aujourd\'hui (16/12/2026)');
+    eq(I.projeterMode1(m, 30, '2026-12-19').contexte.libelle, 'Stock relevé le 16/12/2026, il y a 3 jours : ce n\'est pas le stock d\'aujourd\'hui');
   }],
   // Doublons contradictoires (Guardian 7780203099)
   ['D1. quantités identiques : pas d\'ambiguïté', async ({ I }) => {
@@ -421,16 +514,33 @@ const MUTANTS = [
   ['M', 'G plafond retiré', 'const v = deuxDecimales(Math.min(plafond, brut));', 'const v = deuxDecimales(brut);'],
   ['M', 'G origine décalée', 'points.push({ jour: j, date: ajouterJours(o.date_releve, j)', 'points.push({ jour: j, date: ajouterJours(o.date_releve, j + 1)'],
   ['M', 'G marqueur en échéance', "libelle: 'Horizon de ' + h + ' jours (hypothèse)'", "libelle: 'Échéance'"],
+  ['M', 'B2 rapprochement avant le stock', "    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht);\n    if (st.v !== null && st.v < 0)",
+    "    if (x.classe === 'absent') return 'rapprochement_absent';\n    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht);\n    if (st.v !== null && st.v < 0)"],
+  ['M', 'B2 ordre affiché ancien', "'service_ou_caisse', 'stock_negatif', 'stock_nul', 'quantites_contradictoires', 'rapprochement_ambigu',\n    'rapprochement_absent',",
+    "'service_ou_caisse', 'quantites_contradictoires', 'rapprochement_ambigu',\n    'rapprochement_absent', 'stock_negatif', 'stock_nul',"],
+  ['M', 'B5 relevé du jour en avertissement', 'const libelle = age === 0 ?', 'const libelle = false ?'],
+  ['M', 'B5 âge absent de l\'avertissement', "', il y a ' + age + ' jour' + (age > 1 ? 's' : '') + ' : ce n", "' : ce n"],
+  ['M', 'B5 pluriel faux', "(age > 1 ? 's' : '')", "'s'"],
   ['M', 'M2 historique jamais signalé', 'historique: !!(auj && fin && fin < auj)', 'historique: false'],
   ['I', 'I1 jour de relevé sans filtre de site', "client.from('stock_releves').select('releve_le').eq('site', site)", "client.from('stock_releves').select('releve_le')"],
   ['I', 'I1 relevé postérieur à l\'analyse', ".lte('releve_le', analyse + 'T23:59:59.999Z')", ''],
   ['I', 'I1 lignes du relevé sans filtre de site', "client.from('stock_releves').select(COLONNES_RELEVE).eq('site', site)", "client.from('stock_releves').select(COLONNES_RELEVE)"],
   ['I', 'I1 import du jour non dédoublonné', "if (k === 'lib:' || vues.has(k)) return;", "if (k === 'lib:') return;"],
-  ['I', 'I3 ventes sans filtre de site', "client.from('products').select(COLONNES_PRODUCTS).eq('site', site)\n        .gte(", "client.from('products').select(COLONNES_PRODUCTS)\n        .gte("],
-  ['I', 'I3 brouillon lu comme publié', "const periodes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' &&", "const periodes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut !== 'superseded' &&"],
+  ['I', 'I3 brouillon lu comme publié', "const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' &&", "const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut !== 'superseded' &&"],
   ['I', 'I3 qualité d\'un autre lot appliquée', 'q.batch_id === id && (', '('],
   ['I', 'I9 lignes de service comptées', 'if (n && M.NATURES_HORS_STOCK.includes(n)) return;', ''],
   ['I', 'I9 ligne contradictoire comptée rapprochée', 'if (g && !contradictoires.has(cleReleve(releve[g.index]))) base.ventes.rapprochees += 1;', 'if (g) base.ventes.rapprochees += 1;'],
+  ['I', 'B1 catalogue limité à la fenêtre', ".eq('site', site)\n        .lte('periode_fin', jour)", ".eq('site', site)\n        .gte('periode_debut', debutFenetre).lte('periode_fin', jour)"],
+  ['I', 'I3 catalogue sans filtre de site (B1)', "client.from('products').select(COLONNES_CATALOGUE_MODE1).eq('site', site)", "client.from('products').select(COLONNES_CATALOGUE_MODE1)"],
+  ['I', 'B1 catalogue au-delà du relevé', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr && publiees.has(cleP(r))", "jourIso(r.periode_fin) && publiees.has(cleP(r))"],
+  ['I', 'B1 période non publiée au catalogue', "jourIso(r.periode_fin) <= dr && publiees.has(cleP(r))", "jourIso(r.periode_fin) <= dr"],
+  ['I', 'B1 prix lus dans la fenêtre seule', 'lignes: lignesCatalogue.map(j =>', 'lignes: lignesVentes.map(j =>'],
+  ['I', 'B1 ventes hors fenêtre comptées', 'const vendu = lignesVentes.reduce(', 'const vendu = lignesCatalogue.reduce('],
+  ['I', 'B1 sans vente non compté', 'if (!entree.exclusion && vendu === 0) base.catalogue.sans_vente += 1;', ''],
+  ['I', 'B2 classes sur tout le relevé', 'else { base.stock_releve.positif += 1; base.classes[classe] += 1; }', 'else base.stock_releve.positif += 1;\n      base.classes[classe] += 1;'],
+  ['I', 'B2 stock négatif compté nul', 'else if (stock < 0) base.stock_releve.negatif += 1;', 'else if (stock < 0) base.stock_releve.nul += 1;'],
+  ['I', 'B3 taux sur tout le relevé', 'taux_valorisation_stock: taux(valorisees, base.stock_releve ? base.stock_releve.positif : 0)', 'taux_valorisation_stock: taux(valorisees, base.references_releve)'],
+  ['I', 'B4 stock du relevé « Mesuré »', "qualifie(stock, ESTIME, ['stock théorique", "qualifie(stock, MESURE, ['stock théorique"],
   ['I', 'D1 identiques déclarées contradictoires', 'if (q !== gardees.get(k)) cles.add(k);', 'cles.add(k);'],
   ['I', 'D2 contradiction sans effet sur la classe', "const classe = contradiction ? 'ambigu' : g.classe;", 'const classe = g.classe;'],
   ['I', 'D2 contradiction absente du périmètre', 'if (contradiction) base.doublons.references_contradictoires += 1;', ''],
@@ -474,7 +584,14 @@ async function jouer(srcImport, srcMoteur) {
   const r = await R.recette(jeu, {});
   const cl = r.classes || {};
   const ko = [];
-  if ((cl.certain || 0) + (cl.ambigu || 0) + (cl.absent || 0) !== 200) ko.push('classes ' + JSON.stringify(cl));
+  const sr = r.stock_releve || {};
+  // B2 : les classes ne comptent que le stock positif ; nul et négatif sont comptés avant le rapprochement.
+  if ((cl.certain || 0) + (cl.ambigu || 0) + (cl.absent || 0) !== sr.positif || sr.positif + sr.nul + sr.negatif !== 200 || !(sr.negatif > 0)) ko.push('classes ' + JSON.stringify(cl) + ' ' + JSON.stringify(sr));
+  if (cl.absent !== r.cas_particuliers.absents.length) ko.push('absents ' + cl.absent + ' / ' + r.cas_particuliers.absents.length);
+  if (r.taux.references_stock_positif !== sr.positif) ko.push('dénominateur du taux');
+  // B1 : la période publiée close avant la fenêtre entre au catalogue ; ses références sont valorisées sans vente.
+  if (!(r.catalogue && r.catalogue.periodes === 3 && r.cas_particuliers.sans_vente.includes('Article fictif 00018'))) ko.push('catalogue ' + JSON.stringify(r.catalogue));
+  if (!r.cas_particuliers.absents.includes('Article fictif 00009')) ko.push('jamais vendue non absente');
   if (!r.exclusions.some(e => e.motif === 'quantites_contradictoires' && e.references === 1)) ko.push('contradiction absente des exclusions');
   if (r.cas_particuliers.contradictions.length !== 1) ko.push('cas contradictoire');
   if (!r.cas_particuliers.sans_vente.length) ko.push('aucun sans vente');

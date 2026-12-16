@@ -330,9 +330,9 @@
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa3m2"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa3m3"></script>
 <script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
-<script src="nexus-achats-import.js?v=20261216-pa3m1"></script>
+<script src="nexus-achats-import.js?v=20261216-pa3m3"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -561,8 +561,13 @@ function peutVoirAchats(employee) {
     const motifs = [...new Set(ordre)].filter((m) => (p.par_motif || {})[m] > 0);
     /* Une référence non valorisable est dite par son nombre et sa quantité, jamais par 0 €. */
     const lignes = motifs.map((m) => '<tr data-motif-m1="' + esc(m) + '"><th scope="row">' + esc(libExclusionM1(m)) + '</th><td class="n" data-nombre="1">' + nb(p.par_motif[m], 0) + '</td><td class="n" data-quantite="1">' + nb((p.quantites_par_motif || {})[m] || 0, 2) + '</td></tr>').join('');
-    const c = p.classes || {}, db = p.doublons_releve || {};
-    return '<p data-taux="valorisation">Références du relevé valorisées : ' + nb(p.references_valorisees, 0) + ' sur ' + nb(p.references_releve, 0) + ' (' + tx(p.taux_valorisation_stock) + ').</p>'
+    const c = p.classes || {}, db = p.doublons_releve || {}, sr = p.stock_releve || {}, cat = p.catalogue || {};
+    const pl = (n, s) => nb(n || 0, 0) + ' ' + s + ((n || 0) > 1 ? 's' : '');
+    /* Guardian 7782495493 (B1 à B3) : règle du catalogue dite en clair ; stock nul ou négatif compté avant le rapprochement ;
+       taux de valorisation rapporté aux seules références à stock positif. Les nombres viennent de l'adaptateur. */
+    return '<p data-stock-releve="1">Références du relevé : ' + nb(p.references_releve, 0) + ', dont ' + pl(sr.positif, 'référence') + ' à stock positif, ' + nb(sr.nul || 0, 0) + ' à stock nul et ' + nb(sr.negatif || 0, 0) + ' à stock négatif. Le stock nul ou négatif est écarté avant le rapprochement.</p>'
+      + '<p data-regle-catalogue="1">Chaque référence du relevé est cherchée dans le catalogue de toutes vos périodes de ventes publiées closes au plus tard le jour du relevé (' + pl(cat.lignes, 'ligne') + ', ' + pl(cat.periodes, 'période') + '). Son prix d\'achat est celui de la dernière de ces périodes qui la contient, jamais celui d\'une période postérieure au relevé. Une référence trouvée sans vente pendant la période d\'observation reste valorisée : « Aucune vente observée sur la période » (' + pl(cat.sans_vente, 'référence') + '). Seule une référence introuvable dans tout ce catalogue est dite absente.</p>'
+      + '<p data-taux="valorisation">Références valorisées : ' + nb(p.references_valorisees, 0) + ' sur ' + nb(p.references_stock_positif, 0) + ' références à stock positif (' + tx(p.taux_valorisation_stock) + ').</p>'
       + '<p data-taux="rapprochement">Lignes vendues rapprochées d\'une référence du relevé : ' + nb(p.lignes_vendues_rapprochees, 0) + ' sur ' + nb(p.lignes_vendues, 0) + ' (' + tx(p.taux_rapprochement_ventes) + ').</p>'
       + '<p data-classes="1">Rapprochement : ' + nb(c.certain || 0, 0) + ' certain' + ((c.certain || 0) > 1 ? 's' : '') + ', ' + nb(c.ambigu || 0, 0) + ' ambigu' + ((c.ambigu || 0) > 1 ? 's' : '') + ', ' + nb(c.absent || 0, 0) + ' absent' + ((c.absent || 0) > 1 ? 's' : '') + '.</p>'
       + (db.references_contradictoires > 0 ? '<p data-contradictions="1">' + nb(db.references_contradictoires, 0) + ' référence' + (db.references_contradictoires > 1 ? 's' : '') + ' aux quantités contradictoires dans le relevé importé.' + (db.tronques ? ' Lecture des doublons tronquée : le décompte peut être incomplet.' : '') + '</p>' : '')
