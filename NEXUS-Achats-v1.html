@@ -242,7 +242,8 @@
   .ach-calcul{margin-top:6px; padding:8px 10px; border:1px solid var(--t-line); border-radius:8px; font-size:12.5px; line-height:1.45; color:var(--t-mid);}
   .ach-calcul[hidden]{display:none;}
   .ach-calcul p{margin:0 0 4px;}
-  .ach-kpi .ach-calcul{grid-column:1 / -1;}
+  .ach-kpis > .ach-calcul{grid-column:1 / -1; margin-top:0;}
+  @media (min-width:1100px){ .ach-kpis > .ach-kpi{order:1;} .ach-kpis > .ach-calcul{order:2;} }
   /* Contexte compact */
   .ach-ctx-ligne{grid-column:1 / -1; font-size:13px; color:var(--t-mid); display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center;}
   .ach-delais-detail{grid-column:1 / -1; font-size:12.5px; color:var(--t-mid);}
@@ -375,7 +376,8 @@ function peutVoirAchats(employee) {
   /* NEXUS Reveal. Count : le chiffre officiel est écrit dès le premier rendu (texte déjà formaté) ET porté par data-count ; le composant montantHtml reste seul à écrire le montant, seule sa partie entière (.mnt-ent) devient compteur, les centimes restent ceux du composant. Valeur négative ou absente : pas de compteur. Les valeurs d'animation ne sont jamais lues par la page (seul data-count l'est). */
   const marqueCount = (html, ck) => { const m = /<span class="mnt-ent">([^<]*)(?:<wbr>[^<]*)*<\/span>/.exec(html); if (!m || /^[−-]/.test(m[1])) return html; const ent = m[0].replace(/<[^>]*>/g, '').replace(/\D/g, ''); return ent === '' ? html : html.replace('<span class="mnt-ent">', '<span class="mnt-ent" data-count="' + ent + '" data-dec="0" data-ck="' + ck + '">'); };
   const pctHtmlPlain = (v) => Number.isFinite(v) ? esc(nb(v, 1) + NB + '%') : '';
-  const euroPlain = (v) => Number.isFinite(v) ? esc(nb(v, 2) + NB + '€') : '';
+  const nbc = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const euroPlain = (v) => Number.isFinite(v) ? esc(nbc(v) + NB + '€') : '';
   const UNITE = (u) => '<span class="ach-unite">' + u + '</span>';
   const joursC = (v, ck) => { if (!Number.isFinite(v) || v < 0) return tiret('inconnu'); const r = Math.round(v); return '<span data-count="' + r + '" data-dec="0" data-ck="' + ck + '">' + nb(r, 0) + '</span>' + NB + UNITE('jours'); };
   const pctC = (v, ck) => { if (!Number.isFinite(v) || v < 0) return pct(v); const r = Math.round(v * 10) / 10, dec = Number.isInteger(r) ? 0 : 1; return '<span data-count="' + r + '" data-dec="' + dec + '" data-ck="' + ck + '">' + nb(v, 1) + '</span>' + NB + UNITE('%'); };
@@ -398,7 +400,7 @@ function peutVoirAchats(employee) {
   const motifCourt = (c) => MOTIFS_COURTS[c] || 'Donnée à compléter';
   const tiret = (code) => '<span class="ach-tiret" data-nd="1" data-motif="' + esc(code || 'inconnu') + '"><span aria-hidden="true">—</span><span class="m-sr">non disponible : ' + esc(motifLib(code)) + '</span></span>';
   const REFS_PAR_ID = () => { if (!JEU.__parId) { const o = {}; JEU.references.forEach((r) => { o[r.id] = r; }); Object.defineProperty(JEU, '__parId', { value: o, enumerable: false }); } return JEU.__parId; };
-  const euros = (v) => nb(v, 2) + NB + '€';
+  const euros = (v) => nbc(v) + NB + '€';
   const unique = (L) => [...new Set(L.filter(Boolean))];
 
   /* Agrégats du périmètre (période, catégorie) : UN appel à agregerCommandes et UN à autonomieGlobale ; la page ne somme rien. */
@@ -423,7 +425,7 @@ function peutVoirAchats(employee) {
   const DEF = () => MOT().VOCABULAIRE.definitions;
   const bulleDef = (texte, lib) => '<button type="button" class="ach-delai-info ach-def" data-bulle="' + esc(texte) + '" aria-label="Définition : ' + esc(lib) + '" aria-expanded="false" aria-describedby="achBulle">' + ICONE_INFO + '</button>';
   /* Même composant dans les quatre cartes : actif quand une définition existe dans le VOCABULAIRE du moteur, sinon désactivé « à venir » (lot R5). */
-  const iconeCarte = (texte, lib) => texte ? bulleDef(texte, lib) : '<button type="button" class="ach-delai-info ach-def ach-def-off" disabled aria-disabled="true" aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
+  const iconeCarte = (texte, lib, entrees) => texte ? bulleDef(texte, lib).replace('<button ', '<button ' + (entrees ? 'data-bulle-entrees="' + esc(JSON.stringify(entrees)) + '" ' : '')) : '<button type="button" class="ach-delai-info ach-def ach-def-off" disabled aria-disabled="true" aria-label="Définition de ' + esc(lib) + ' : à venir">' + ICONE_INFO + '</button>';
   const MIN1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);
   /* Exclusions en clair, même format sur les quatre cartes. */
   function exclusionsTexte(exc) {
@@ -457,7 +459,7 @@ function peutVoirAchats(employee) {
       + '<div class="ach-kpi-pastille">' + pastille + '</div>'
       + '<div class="ach-kpi-note">' + o.note + '</div>'
       + '<div class="ach-kpi-calcul"><button type="button" class="ach-lien" data-calcul="' + o.id + '" aria-expanded="false" aria-controls="achCalcul-' + o.id + '">Voir le calcul</button></div>'
-      + calculHtml(o.id, o.lib, o.defId, r, o.parts) + '</article>';
+      + '</article>' + '\u0001' + calculHtml(o.id, o.lib, o.defId, r, o.parts);
   }
   function zoneContexte() {
     const a = agregat(), f = fiabilitePerimetre(a), dp = a.dp;
@@ -478,18 +480,25 @@ function peutVoirAchats(employee) {
     R.forEach((x) => { const k = delaiLigne(x) === null || delaiLigne(x) === undefined ? 's' + delaiDefaut() : 'c' + delaiLigne(x); g[k] = (g[k] || 0) + 1; });
     return '<ul>' + Object.keys(g).sort((x, y) => Number(x.slice(1)) - Number(y.slice(1))).map((k) => '<li>' + nb(Number(k.slice(1)), 0) + NB + 'jours' + (k[0] === 's' ? ' (supposé, aucune condition enregistrée)' : '') + ' : ' + nb(g[k], 0) + (g[k] > 1 ? ' références' : ' référence') + '</li>').join('') + '</ul>';
   }
+  /* Les panneaux de calcul suivent chaque paire de cartes : la paire reste sur une même rangée à l'ouverture. */
+  const paires = (L) => { let s = ''; for (let k = 0; k < L.length; k += 2) { const P = L.slice(k, k + 2).map((x) => x.split('\u0001')); s += P.map((x) => x[0]).join('') + P.map((x) => x[1]).join(''); } return s; };
   function zoneKpis() {
     const a = agregat(), ag = a.ag, aut = a.aut, f = fiabilitePerimetre(a), D = DEF();
     const periode = (JEU.periodes.find((p) => p.id === E.periode) || {}).libelle || '';
     const compensation = (ag.couverture_globale.achat_couvert_par_les_ventes === true && ag.besoin_cumule.valeur > 0)
       ? ' Les ventes couvriraient globalement vos achats. Certaines références présentent néanmoins un montant cumulé de ' + euros(ag.besoin_cumule.valeur) + ' restant à couvrir avant compensation par les excédents des autres produits.' : '';
-    const defFin = D.besoin_cumule.definition + ' ' + D.solde_apres_compensation.libelle + ' : ' + D.solde_apres_compensation.definition + compensation + ' Couverture commerciale, pas la trésorerie de la station.';
+    const FORMULE = 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.';
+    const entreesFin = [{ t: ag.couverture_globale.libelle, d: FORMULE }, { t: D.besoin_cumule.libelle, d: D.besoin_cumule.definition }, { t: D.solde_apres_compensation.libelle, d: D.solde_apres_compensation.definition }];
+    if (compensation) entreesFin.push({ t: '', d: compensation.trim() });
+    entreesFin.push({ t: '', d: 'Couverture commerciale, pas la trésorerie de la station.' });
+    const defFin = entreesFin.map((x) => (x.t ? x.t + ' : ' : '') + x.d).join(' ');
     const nbBesoin = ag.besoin_cumule.valeur === null || ag.besoin_cumule.valeur === undefined ? tiret(ag.besoin_cumule.motif) : montantHtml(ag.besoin_cumule.valeur, { decimales: 2 });
-    return '<section class="ach-zone" aria-label="Indicateurs"><h2 class="m-sr">Indicateurs</h2><div class="ach-kpis">'
-      + carteKpi({ id: 'marge_brute', dim: 'Rentabilité', lib: 'Marge brute HT', bulle: iconeCarte(null, 'Marge brute HT'), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.' })
-      + carteKpi({ id: 'valeur_stock', dim: 'Immobilisation', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' })
-      + carteKpi({ id: 'couverture', dim: 'Financement', lib: esc(ag.couverture_globale.libelle), bulle: iconeCarte(defFin, ag.couverture_globale.libelle), res: ag.couverture_globale, general: f, valeur: pctC(ag.couverture_globale.valeur, 'couverture'), couvert: ag.couverture_globale.achat_couvert_par_les_ventes, note: 'Besoin cumulé : ' + nbBesoin + '.', defId: 'besoin_cumule', parts: [{ id: 'couverture', titre: ag.couverture_globale.libelle, val: pctHtmlPlain(ag.couverture_globale.valeur), texte: 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.' }, { id: 'besoin_cumule', titre: D.besoin_cumule.libelle, val: euroPlain(ag.besoin_cumule.valeur), texte: D.besoin_cumule.definition }, { id: 'solde', titre: D.solde_apres_compensation.libelle, val: euroPlain(ag.solde_apres_compensation.valeur), texte: D.solde_apres_compensation.definition + compensation }] })
-      + carteKpi({ id: 'autonomie', dim: 'Rotation', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')), defId: 'autonomie_globale' })
+    return '<section class="ach-zone" aria-label="Indicateurs"><h2 class="m-sr">Indicateurs</h2><div class="ach-kpis">' + paires([
+      carteKpi({ id: 'marge_brute', dim: 'Rentabilité', lib: 'Marge brute HT', bulle: iconeCarte(null, 'Marge brute HT'), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.' })
+      , carteKpi({ id: 'valeur_stock', dim: 'Immobilisation', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' })
+      , carteKpi({ id: 'couverture', dim: 'Financement', lib: esc(ag.couverture_globale.libelle), bulle: iconeCarte(defFin, ag.couverture_globale.libelle, entreesFin), res: ag.couverture_globale, general: f, valeur: pctC(ag.couverture_globale.valeur, 'couverture'), couvert: ag.couverture_globale.achat_couvert_par_les_ventes, note: 'Besoin cumulé : ' + nbBesoin + '.', defId: 'besoin_cumule', parts: [{ id: 'couverture', titre: ag.couverture_globale.libelle, val: pctHtmlPlain(ag.couverture_globale.valeur), texte: 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.' }, { id: 'besoin_cumule', titre: D.besoin_cumule.libelle, val: euroPlain(ag.besoin_cumule.valeur), texte: D.besoin_cumule.definition }, { id: 'solde', titre: D.solde_apres_compensation.libelle, val: euroPlain(ag.solde_apres_compensation.valeur), texte: D.solde_apres_compensation.definition + compensation }] })
+      , carteKpi({ id: 'autonomie', dim: 'Rotation', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')), defId: 'autonomie_globale' })
+])
       + '</div></section>';
   }
   /* ---------- Bloc prioritaire : faits chiffrés et deux phrases construites ici depuis les champs du moteur ---------- */
@@ -510,15 +519,17 @@ function peutVoirAchats(employee) {
       + '<div class="ach-action-btns"><button type="button" class="ach-btn" data-examiner="' + esc(l.id) + '">Examiner la référence</button><button type="button" class="ach-btn" data-neutre data-simuler="' + esc(l.id) + '">Simuler une commande</button></div></div></section>';
   }
   /* ---------- Graphique de couverture : un seul axe vertical, en euros HT ---------- */
+  /* Pas de graduation de la forme 1, 2 ou 5 fois une puissance de dix : même calcul au bureau et sur mobile, seul le nombre visé change. */
+  function pasRond(maxV, nMax) { const e0 = Math.pow(10, Math.floor(Math.log10(Math.max(maxV, 1) / nMax))); for (let e = e0; ; e *= 10) for (const m of [1, 2, 5]) if (Math.ceil(maxV / (m * e) - 1e-9) <= nMax) return m * e; }
   function graphique(g, o) {
     const W = o.W || 640, H = o.H || 280, L = W < 420 ? 48 : 56, R = W < 420 ? 12 : 16, T = 18, B = 34, jmax = o.echeance, etroit = W < 600;
-    const pts = g.realise.concat(g.projection).filter((p) => p.ca !== null), maxV = Math.max(g.achat_ht, ...pts.map((p) => p.ca)), ymax = Math.max(50, Math.ceil(maxV / 50) * 50);
+    const pts = g.realise.concat(g.projection).filter((p) => p.ca !== null), maxV = Math.max(g.achat_ht, ...pts.map((p) => p.ca)), nGrad = etroit ? 4 : 5, pasY = pasRond(maxV, nGrad), ymax = Math.max(1, Math.ceil(maxV / pasY - 1e-9)) * pasY;
     const X = (j) => L + (W - L - R) * j / jmax, Y = (v) => T + (H - T - B) * (1 - v / ymax);
     const eur = (v) => nb(v, 0) + NB + '€';
     let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="gt gd"><title id="gt">' + esc(o.titre) + '</title><desc id="gd">' + esc(o.resume) + '</desc>';
-    const nGrad = etroit ? 3 : 5; for (let k = 0; k <= nGrad; k++) { const v = ymax * k / nGrad; s += '<line class="ach-g-grille" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ach-g-axe" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + eur(v) + '</text>'; }
+    const nbG = Math.round(ymax / pasY); for (let k = 0; k <= nbG; k++) { const v = pasY * k; s += '<line class="ach-g-grille" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ach-g-axe" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + eur(v) + '</text>'; }
     const pasJ = etroit ? 10 : 5; for (let j = 0; j <= jmax; j += pasJ) s += '<text class="ach-g-axe" x="' + X(j).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle">J' + j + '</text>';
-    s += '<line class="ach-g-achat" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g.achat_ht).toFixed(1) + '" y2="' + Y(g.achat_ht).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(g.achat_ht) - 6).toFixed(1) + '">Achat HT : ' + nb(g.achat_ht, 2) + NB + '€</text>';
+    s += '<line class="ach-g-achat" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g.achat_ht).toFixed(1) + '" y2="' + Y(g.achat_ht).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(g.achat_ht) - 6).toFixed(1) + '">Achat HT : ' + nbc(g.achat_ht) + NB + '€</text>';
     s += '<line class="ach-g-echeance" x1="' + X(jmax).toFixed(1) + '" x2="' + X(jmax).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="ach-g-lib" x="' + (X(jmax) - 6).toFixed(1) + '" y="' + (Y(g.achat_ht) - T < 26 ? H - B - 8 : T + 10) + '" text-anchor="end">Échéance</text>';
     const reel = g.realise.filter((p) => p.ca !== null), proj = g.projection.filter((p) => p.ca !== null);
     const chemin = (L2) => L2.map((p, i) => (i ? 'L' : 'M') + X(p.j).toFixed(1) + ' ' + Y(p.ca).toFixed(1)).join(' ');
@@ -860,7 +871,7 @@ function peutVoirAchats(employee) {
   function majSimulation() { const avant = {}; document.querySelectorAll('#achResultats [data-count][data-ck]').forEach((el) => { avant[el.getAttribute('data-ck')] = Number(el.getAttribute('data-count')); }); $('achResultats').innerHTML = resultatsSimulateur(); $('achComparaison').innerHTML = comparaison(); $('achStockInfo').innerHTML = infoStock(); $('achDelaiInfo').innerHTML = infoDelai(); transitionner(avant); }
   /* Bulle du délai fournisseur : survol, focus clavier ou toucher ; fermeture par appui extérieur, Échap ou sortie ; position fixe (aucun déplacement de carte), recalée pour ne jamais sortir de l'écran. */
   let bulleSur = null;
-  function ouvrirBulle(b) { const el = $('achBulle'); el.textContent = b.getAttribute('data-bulle') || texteDelai(delaiDefaut()); el.hidden = false; b.setAttribute('aria-expanded', 'true'); bulleSur = b; const r = b.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight; let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, vw - w - 8)); let y = r.bottom + 4; if (y + hh > vh - 8) y = Math.max(8, r.top - hh - 4); el.style.left = x + 'px'; el.style.top = y + 'px'; }
+  function ouvrirBulle(b) { const el = $('achBulle'); el.textContent = b.getAttribute('data-bulle') || texteDelai(delaiDefaut()); const en = b.getAttribute('data-bulle-entrees'); if (en) { el.textContent = ''; JSON.parse(en).forEach((x) => { const p = document.createElement('p'); p.className = 'ach-bulle-entree'; p.style.margin = '0 0 4px'; if (x.t) { const g = document.createElement('strong'); g.textContent = x.t; p.appendChild(g); p.appendChild(document.createTextNode(' : ')); } p.appendChild(document.createTextNode(x.d)); el.appendChild(p); }); } el.hidden = false; b.setAttribute('aria-expanded', 'true'); bulleSur = b; const r = b.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight; let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, vw - w - 8)); let y = r.bottom + 4; if (y + hh > vh - 8) y = Math.max(8, r.top - hh - 4); el.style.left = x + 'px'; el.style.top = y + 'px'; }
   function fermerBulle() { const el = $('achBulle'); if (el) el.hidden = true; if (bulleSur) { bulleSur.setAttribute('aria-expanded', 'false'); bulleSur.__ouvertParClic = false; } bulleSur = null; }
   function brancherBulle() {
     const cible = (e) => e.target && e.target.closest ? e.target.closest('.ach-delai-info') : null;
@@ -917,7 +928,7 @@ function peutVoirAchats(employee) {
       const ex = t.closest('[data-examiner]'); if (ex) { examiner(ex.getAttribute('data-examiner')); return; }
       const sm = t.closest('[data-simuler]'); if (sm) { simulerRef(sm.getAttribute('data-simuler')); return; }
       const vo = t.closest('[data-voir]'); if (vo) { choisirRef(vo.getAttribute('data-voir')); aller('vue'); const a = $('achAnalyse'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); return; }
-      const ca = t.closest('[data-calcul]'); if (ca) { const pn = $('achCalcul-' + ca.getAttribute('data-calcul')); if (pn) { pn.hidden = !pn.hidden; ca.setAttribute('aria-expanded', String(!pn.hidden)); } return; }
+      const ca = t.closest('[data-calcul]'); if (ca) { const pn = $('achCalcul-' + ca.getAttribute('data-calcul')); if (pn) { const ouvrir = pn.hidden; if (pn.parentNode.classList.contains('ach-kpis')) { pn.parentNode.querySelectorAll(':scope > .ach-calcul').forEach((x) => { x.hidden = true; }); pn.parentNode.querySelectorAll('[data-calcul]').forEach((b) => b.setAttribute('aria-expanded', 'false')); } pn.hidden = !ouvrir; ca.setAttribute('aria-expanded', String(ouvrir)); } return; }
       const dd = t.closest('[data-delais-detail]'); if (dd) { const pn = $('achDelaisDetail'); if (pn) { pn.hidden = !pn.hidden; dd.setAttribute('aria-expanded', String(!pn.hidden)); } return; }
       const op = t.closest('[data-opt]'); if (op) { choisirRef(op.getAttribute('data-opt')); return; }
       if (!t.closest('.ach-combo')) fermerListeRef();

@@ -282,3 +282,12 @@ Neuf corrections de présentation, aucune sur le moteur. Règle → épreuve (`t
 9. **Graphique** : « Échéance » écartée de la ligne d'achat ; légende « Point de couverture au-delà de l'échéance (Jn) » lue dans le moteur quand le cercle n'existe pas.
 
 Garde du délai (refus de l'abaissement du seuil) : exactement une icône de délai dans la zone de contexte et une dans la mention du graphique, aucune dans les cartes ; mutants « icône du contexte supprimée » et « icône répétée dans une carte ». Le CLS reste gardé à 0 à l'ouverture seulement.
+
+## 20. Corrections de la deuxième recette (révision 5, comm. 7773409752)
+
+1. **Niveau 3 hors de la carte** : « Voir le calcul » s'ouvre dans un panneau pleine largeur sous la rangée des cartes (sous la paire de cartes concernée en mobile), un seul à la fois, titre rappelant la carte, `aria-expanded` sur le lien de la carte active. Les cartes gardent leur hauteur.
+2. **Montants** : tout montant cité dans une bulle ou un panneau passe par le formatage au centime (« 377,60 € », « 30,00 € »).
+3. **Graduations** : pas de la forme 1, 2 ou 5 × 10ⁿ, même calcul au bureau (5 intervalles au plus) et sur mobile (4 au plus).
+4. **Bulle de Financement** : trois entrées au terme en gras (couverture des achats avec sa définition, besoin cumulé, solde après compensation), puis la phrase de compensation si ses conditions sont réunies, puis la mention sur la trésorerie ; largeur inchangée.
+
+Épreuves S1 à S4 (`test_achats_pa4_20261216.js`). Mutants : panneau dans la carte ; deux panneaux ouverts ; montants sans centimes ; graduations au pas de 50 ; bulle sans gras ; entrées dans le désordre.
