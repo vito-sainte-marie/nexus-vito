@@ -1,0 +1,14 @@
+/* NEXUS : composant unique des montants (.mnt), extrait de NEXUS-Cockpit-v2.html sans changement de règle. Chargé par Cockpit et Pilotage des achats ; aucune page ne le réécrit. */
+/* Lot R3b : composant unique des montants (.mnt) ; la taille vient du conteneur, centimes et unité plus petits (0,72 em), chiffres tabulaires, jamais de coupure ; Plex Sans. */
+.mnt{display:inline-block; max-width:100%; white-space:normal; font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600; line-height:1.1; vertical-align:baseline;}
+.mnt .mnt-dec, .mnt .mnt-dev{font-size:.72em; font-weight:500; color:var(--text-mid);}
+/* Grandes amplitudes (320 px, cartes à deux colonnes) : l'entier se coupe seulement entre deux groupes de chiffres (<wbr>), les centimes et l'unité restent solidaires : jamais de troncature ni de débordement. */
+.mnt .mnt-dec, .mnt .mnt-dev{white-space:nowrap;}
+/* La couleur vient de la signification métier fournie par l'appelant (data-sens), jamais du signe : par défaut, texte neutre. */
+.mnt[data-sens="favorable"] .mnt-ent{color:var(--t-green, var(--green));}
+.mnt[data-sens="defavorable"] .mnt-ent{color:var(--t-red, var(--red));}
+.mnt[data-valeur-exacte]{cursor:help; border-bottom:1px dotted var(--text-mid);}
+.mnt[data-valeur-exacte]:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+.mnt-bulle{display:block; margin-top:4px; padding:6px 8px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel-raised); font-size:12px; font-weight:500; color:var(--text);}
+.mnt-bulle[hidden]{display:none;}
+.mnt.mnt-nd{font-weight:500; color:var(--text-mid);}

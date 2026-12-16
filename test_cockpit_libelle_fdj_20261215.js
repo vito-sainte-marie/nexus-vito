@@ -21,6 +21,7 @@ function charger(CK) {
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
   };
   const c = vm.createContext(g);
+  vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, 'nexus-montant.js'), 'utf8'), c); // PA-1 : montantHtml vit dans nexus-montant.js
   vm.runInContext(CK.slice(a, b) + '\nthis.__API = { carteUrgence, soldeFdjDisponible: typeof soldeFdjDisponible === "function" ? soldeFdjDisponible : null };', c);
   return c.__API;
 }
