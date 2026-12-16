@@ -266,3 +266,19 @@ Lu / non vérifié : lu `nexus-achats-moteur.js` (champs de `analyserCommande`, 
 - **Un délai réel connu** (jeu) remplace les délais supposés : la couverture redevient « Mesuré », les icônes du délai supposé disparaissent.
 - **Liste de références** : un nouvel appui sur le champ rouvre la liste après un choix (le champ garde le focus).
 - **`.retour`** : cible réduite au libellé (`align-self`, `width:fit-content`, au moins 44 px de haut). L'épreuve PA-1b compare la règle commune à ces propriétés près.
+
+## 19. Corrections de recette (révision 4, comm. 7772373178)
+
+Neuf corrections de présentation, aucune sur le moteur. Règle → épreuve (`test_achats_pa4_20261216.js`, R1 à R10) → mutants.
+
+1. **Motif compact** : la ligne ne porte que le libellé court (« Prix d'achat manquant », « Données à compléter (n) ») et l'icône (i) ; la phrase du moteur est dans la bulle et le détail. Hauteur égale à une ligne normale à 4 px près, à 1280 et 390.
+2. **En-têtes** : aucun mot coupé (`word-break:keep-all`, colonnes à largeur minimale).
+3. **Graphique mobile** : sous 600 px, viewBox à la largeur réelle du cadre, graduations J0, J10, J20, J30, aucun texte affiché sous 11 px (320 et 390).
+4. **Graisse** : montants, pourcentages et durées à la même graisse ; unité réduite comme les centimes.
+5. **Icônes (i) des cartes** : même composant, même position dans les quatre cartes, sans cercle.
+6. **Bulles de niveau 2** : actives pour l'autonomie globale, le besoin cumulé et le solde après compensation (texte lu dans `VOCABULAIRE.definitions`) ; marge brute et valeur du stock restent « à venir » (R5).
+7. **Voir le calcul de Financement** : couverture globale et sa formule en mots, besoin cumulé, solde après compensation, exclusions en clair, fiabilité et date ; même format d'exclusions sur les quatre cartes.
+8. **Contexte mobile** : sélecteurs pleine largeur sous 600 px.
+9. **Graphique** : « Échéance » écartée de la ligne d'achat ; légende « Point de couverture au-delà de l'échéance (Jn) » lue dans le moteur quand le cercle n'existe pas.
+
+Garde du délai (refus de l'abaissement du seuil) : exactement une icône de délai dans la zone de contexte et une dans la mention du graphique, aucune dans les cartes ; mutants « icône du contexte supprimée » et « icône répétée dans une carte ». Le CLS reste gardé à 0 à l'ouverture seulement.
