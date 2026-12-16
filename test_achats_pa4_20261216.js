@@ -102,7 +102,7 @@ const EXPL = '0';
   let chromium; try { ({ chromium } = require('playwright')); } catch (e) { try { ({ chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright')); } catch (e2) { console.log('  SAUTÉ  partie B : Playwright indisponible. Elle n\'est PAS comptée verte.'); fin(); return; } }
   if (!fs.existsSync(path.join(__dirname, 'nexus-config.js'))) { console.log('  SAUTÉ  partie B : arbre non construit (nexus-config.js absent). Elle n\'est PAS comptée verte.'); fin(); return; }
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
-  const serveur = (over) => new Promise((res) => { const journal = []; const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).replace(/^\//, ''); journal.push(u); const f = path.join(__dirname, u); if (f.indexOf(__dirname) !== 0) { r.statusCode = 403; return r.end(); } const o = over && over[u];
+  const serveur = (over) => new Promise((res) => { const journal = []; const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).replace(/^\//, ''); journal.push(u); const f = path.join(__dirname, u); if (f.indexOf(__dirname) !== 0) { r.statusCode = 403; return r.end(); } const o = over && over[u] !== undefined ? over[u] : (u === 'nexus-achats-import.js' ? IMPORT_DEFAUT : undefined);
     if (o !== undefined) { r.setHeader('content-type', MIME[path.extname(u)] || 'text/plain'); return r.end(o); } if (!u || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', MIME[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); }).listen(0, () => res({ port: s.address().port, journal, fermer: () => new Promise((x) => s.close(x)) })); });
   const STUB = "window.supabase={createClient:()=>{const emp=window.__EMP;const ch=(t)=>{const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},is(){return q},gte(){return q},lte(){return q},single:async()=>({data:t==='employees'?emp:null,error:null}),maybeSingle:async()=>({data:t==='employees'?emp:null,error:null}),then(ok){ok({data:[],error:null})}};return q};window.__LECTURES=[];return{auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},from:(t)=>{window.__LECTURES.push(t);return ch(t)},rpc:async()=>({data:null,error:null}),channel:()=>({on(){return this},subscribe(){return this}})}}};";
   const EMP = { gerant: { id: 'u1', username: 'g', nom: 'Gérant fictif', role: 'gerant', est_createur: false, site_id: 'site-fictif' }, createur: { id: 'u1', username: 'c', nom: 'Créateur fictif', role: 'manager', est_createur: true, site_id: 'site-fictif' }, manager: { id: 'u2', username: 'm', nom: 'Manager fictif', role: 'manager', est_createur: false, site_id: 'site-fictif' } };
@@ -120,9 +120,13 @@ const EXPL = '0';
     await p.waitForTimeout(o.attente || 900); return { ctx, p, erreurs };
   };
 
-  const jeuScript = (j) => '(function(g){g.JEU_FICTIF_ACHATS_V1=' + JSON.stringify(j) + ';})(window);\n';
+  // PA-3 : la page branchée lit l'adaptateur d'imports. Le jeu fictif reste la source des épreuves : il est servi à la place
+  // de nexus-achats-import.js par un adaptateur simulé, au format de sa vue (périodes datées, ventes de la fenêtre, ventes par jour).
+  const { importSimule: jeuScript, jeuAvant } = require('./outils/fixtures/achats-import-simule.js');
+  const IMPORT_DEFAUT = jeuScript(JEU);
   const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 15000 });
-  const initPret = () => { document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const c = document.getElementById('achCorps'); if (c && c.getAttribute('data-synthese') === 'pret' && !window.__pret) window.__pret = performance.now(); }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-synthese'] }); }); };
+  // Observateur posé sur le document dès l'injection (et non à DOMContentLoaded) : l'adaptateur simulé répond sans réseau et la page peut être prête avant cet événement.
+  const initPret = () => { new MutationObserver(() => { const c = document.getElementById('achCorps'); if (c && c.getAttribute('data-synthese') === 'pret' && !window.__pret) window.__pret = performance.now(); }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-synthese'] }); };
   try {
     const srv = await serveur();
     // « Avant » : arbre construit de la page de production (NEXUS_PERF_AVANT=<dossier>) ; sans lui, seules les mesures « après » sont prises.
@@ -161,11 +165,11 @@ const EXPL = '0';
       ok(av.lignes < 12 && ap.filtre === 'toutes' && ap.dit && ap.ligne && ap.choisie.length === 1 && ap.choisie[0] === av.ref, '« Examiner la référence » : filtre « Couverts » retiré, message écrit, ligne ' + av.ref + ' affichée'); await ctx.close(); }
     // B7. Couvert / Partiel suivent le moteur, jamais la valeur affichée.
     { const J = JSON.parse(JSON.stringify(JEU)); const r = J.references[0]; r.commande.ca_ht = Math.round(r.commande.achat_ht * 0.9996 * 10000) / 10000; r.couverture.v = 99.96;
-      const s2 = await serveur({ 'nexus-achats-jeu-fictif.js': jeuScript(J) }); const { ctx, p } = await ouvrir(s2, { w: 1280, bureau: true });
+      const s2 = await serveur({ 'nexus-achats-import.js': jeuScript(J) }); const { ctx, p } = await ouvrir(s2, { w: 1280, bureau: true });
       const d = await p.evaluate(() => { const l = document.querySelector('#pan-vue .ach-lg[data-ref="REF-01"]'); return { cov: l.querySelector('[data-label="Couverture"]').innerText.replace(/[\s  ]/g, ''), sit: l.querySelector('[data-label="Situation"]').innerText.trim() }; });
       ok(/^100(,0)?%/.test(d.cov) && d.sit === 'Partiel', 'couverture de 99,96 % affichée « 100 % » mais statut « ' + d.sit + ' » : le statut vient du moteur, pas de la valeur affichée'); await ctx.close();
       const MUT = PAGE.replace('const statut = cell.couverture.achat_couvert_par_les_ventes;', 'const statut = Math.round(cell.couverture.valeur * 10) / 10 >= 100;'); ok(MUT !== PAGE, 'mutant appliqué : statut lu sur la valeur arrondie');
-      const s3 = await serveur({ 'nexus-achats-jeu-fictif.js': jeuScript(J), 'NEXUS-Achats-v1.html': MUT }); const b = await ouvrir(s3, { w: 1280, bureau: true });
+      const s3 = await serveur({ 'nexus-achats-import.js': jeuScript(J), 'NEXUS-Achats-v1.html': MUT }); const b = await ouvrir(s3, { w: 1280, bureau: true });
       const d3 = await b.p.evaluate(() => document.querySelector('#pan-vue .ach-lg[data-ref="REF-01"] [data-label="Situation"]').innerText.trim()); ok(d3 !== 'Partiel', 'mutant tué : statut lu sur la valeur arrondie (« ' + d3 + ' »)'); await b.ctx.close(); await s3.fermer(); await s2.fermer(); }
     // B8. Aucun rouge, aucune bordure latérale colorée, aucune ligne entièrement colorée.
     { const { ctx, p } = await ouvrir(srv, { w: 1280, bureau: true });
@@ -175,7 +179,7 @@ const EXPL = '0';
     { const { ctx, p } = await ouvrir(srv, { w: 1280, bureau: true }); const t = await p.evaluate(() => [...document.querySelectorAll('#pan-vue [data-bulle]')].map((b) => b.getAttribute('data-bulle')).join('\n'));
       const D = M.VOCABULAIRE.definitions; ok(t.indexOf(D.besoin_cumule.definition) >= 0 && t.indexOf(D.autonomie_globale.definition) >= 0 && t.indexOf(D.solde_apres_compensation.definition) >= 0, 'définitions : besoin cumulé, solde après compensation et autonomie globale lus dans le VOCABULAIRE du moteur'); await ctx.close(); }
     // B10. Filtres : les compteurs sont ceux du moteur ; les ruptures n'existent que dans un jeu qui en contient.
-    { const J = generer(120, 5); const s2 = await serveur({ 'nexus-achats-jeu-fictif.js': jeuScript(J) }); const { ctx, p } = await ouvrir(s2, { w: 1280, bureau: true });
+    { const J = generer(120, 5); const s2 = await serveur({ 'nexus-achats-import.js': jeuScript(J) }); const { ctx, p } = await ouvrir(s2, { w: 1280, bureau: true });
       const d = await p.evaluate(() => { const o = {}; document.querySelectorAll('#pan-vue [data-filtre]').forEach((b) => { o[b.getAttribute('data-filtre')] = Number(b.querySelector('.ach-filtre-n').textContent.replace(/\D/g, '')); }); return o; });
       const lignes = []; for (const id of Object.keys(d)) { await p.click('#pan-vue [data-filtre="' + id + '"]'); await p.waitForTimeout(60); lignes.push([id, await p.evaluate(() => Number(document.querySelector('#pan-vue [data-compte]').innerText.match(/^\d+/)[0]))]); }
       ok(lignes.every(([id, k]) => k === d[id]) && d.ruptures_identifiees > 0 && d.toutes === 120, 'filtres : chaque compteur égale le nombre de lignes affichées (' + lignes.map((x) => x.join('=')).join(', ') + ')'); await ctx.close(); await s2.fermer(); }
@@ -269,8 +273,8 @@ const EXPL = '0';
       const D = M.VOCABULAIRE.definitions;
       ok(d.vis && d.gras.join('|') === ['Couverture des achats par les ventes HT', D.besoin_cumule.libelle, D.solde_apres_compensation.libelle].join('|') && d.ps[0].indexOf('ventes attribuables') >= 0 && d.ps[1].indexOf(D.besoin_cumule.definition) >= 0 && d.ps[2].indexOf(D.solde_apres_compensation.definition) >= 0 && /^Les ventes couvriraient globalement/.test(d.ps[3]) && /trésorerie/.test(d.ps[4]) && d.ps.length === 5 && d.w <= 320, 'bulle de Financement : trois entrées au terme en gras (' + d.gras.join(' ; ') + '), compensation puis trésorerie à la fin, largeur ' + d.w + ' px (≤ 320)'); await ctx.close(); }
     // B11. Performance : quatre tailles de jeu, avant (page de production) et après. Lectures d'agent, aucun jugement d'apparence.
-    const mesurer = async (version, taille, cpu) => { const J = generer(taille, 11); const over = { 'nexus-achats-jeu-fictif.js': jeuScript(J) };
-      if (version === 'avant') { over['NEXUS-Achats-v1.html'] = AVANT('NEXUS-Achats-v1.html'); over['nexus-achats-moteur.js'] = AVANT('nexus-achats-moteur.js'); }
+    const mesurer = async (version, taille, cpu) => { const J = generer(taille, 11); const over = { 'nexus-achats-import.js': jeuScript(J) };
+      if (version === 'avant') { over['nexus-achats-jeu-fictif.js'] = jeuAvant(J); over['NEXUS-Achats-v1.html'] = AVANT('NEXUS-Achats-v1.html'); over['nexus-achats-moteur.js'] = AVANT('nexus-achats-moteur.js'); }
       const s2 = await serveur(over); const t0 = Date.now(); let r;
       try { const { ctx, p, erreurs } = await ouvrir(s2, { w: 1280, bureau: true, init: initPret, attente: 300, cpu }); const pret = await p.evaluate(() => window.__pret || null); const dom = await p.evaluate(() => document.querySelectorAll('#pan-vue [data-ref].ach-lg, #pan-vue tbody tr').length);
         const clsChargement = await p.evaluate(() => window.__cls); const req0 = s2.journal.length; const tm = (code) => p.evaluate(code);
@@ -331,7 +335,7 @@ const EXPL = '0';
       ['bulle de Financement sans gras', (h) => h.replace("const g = document.createElement('strong');", "const g = document.createElement('span');"), async (s) => { const { ctx, p } = await ouvrir(s, { w: 1280, bureau: true }); await p.click('.ach-kpi[data-carte="couverture"] .ach-kpi-q button'); await p.waitForTimeout(80); const n = await p.evaluate(() => document.querySelectorAll('#achBulle strong').length); await ctx.close(); return n !== 3; }],
       ['bulle de Financement : trésorerie avant le solde', (h) => h.replace("const entreesFin = [{ t: ag.couverture_globale.libelle, d: FORMULE }, { t: D.besoin_cumule.libelle, d: D.besoin_cumule.definition }, { t: D.solde_apres_compensation.libelle, d: D.solde_apres_compensation.definition }];", "const entreesFin = [{ t: D.besoin_cumule.libelle, d: D.besoin_cumule.definition }, { t: ag.couverture_globale.libelle, d: FORMULE }, { t: D.solde_apres_compensation.libelle, d: D.solde_apres_compensation.definition }];"), async (s) => { const { ctx, p } = await ouvrir(s, { w: 1280, bureau: true }); await p.click('.ach-kpi[data-carte="couverture"] .ach-kpi-q button'); await p.waitForTimeout(80); const g = await p.evaluate(() => [...document.querySelectorAll('#achBulle strong')].map((x) => x.textContent)[0]); await ctx.close(); return g !== 'Couverture des achats par les ventes HT'; }],
     );
-    for (const [nom, mut, verif, taille] of MUTB) { const h2 = mut(PAGE); ok(h2 !== PAGE, 'mutant navigateur appliqué : ' + nom); const over = { 'NEXUS-Achats-v1.html': h2 }; if (taille) over['nexus-achats-jeu-fictif.js'] = jeuScript(generer(taille, 11)); const s4 = await serveur(over); let det = false; try { det = await verif(s4); } finally { await s4.fermer(); } ok(det, 'mutant navigateur détecté : ' + nom); }
+    for (const [nom, mut, verif, taille] of MUTB) { const h2 = mut(PAGE); ok(h2 !== PAGE, 'mutant navigateur appliqué : ' + nom); const over = { 'NEXUS-Achats-v1.html': h2 }; if (taille) over['nexus-achats-import.js'] = jeuScript(generer(taille, 11)); const s4 = await serveur(over); let det = false; try { det = await verif(s4); } finally { await s4.fermer(); } ok(det, 'mutant navigateur détecté : ' + nom); }
     await srv.fermer();
   } finally { await nav.close(); }
   fin();

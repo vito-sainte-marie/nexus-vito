@@ -171,6 +171,13 @@
     date_releve_absente: "Le dernier relevé de stock n'a pas de date, son ancienneté est donc inconnue. Refaites un relevé daté, ou saisissez le stock initial vous-même.",
     serie_non_calculable: "La courbe de couverture ne peut pas être tracée : le montant de la commande ou les ventes par jour manquent.",
     releve_posterieur_a_la_reference: "Le dernier relevé est postérieur à la livraison, il ne dit rien du stock présent avant elle. Saisissez vous-même le stock initial dans le simulateur.",
+    // PA-3 : motifs de l'adaptateur Import (fiche #639).
+    aucun_import_ventes: "Aucun import de ventes publié pour cette période : importez le fichier des ventes dans Import.",
+    jours_manquants: "Des jours manquent dans les ventes importées de cette période : les ventes par jour sont estimées.",
+    periode_remplacee: "Cette période a été remplacée dans Import : les chiffres viennent du nouveau fichier.",
+    qualite_degradee: "L'import de cette période a été publié alors que sa publication était déconseillée : les chiffres sont estimés.",
+    lots_concurrents: "Deux imports publiés se recouvrent sur cette période : seules les lignes de cette période sont comptées, sans double comptage.",
+    lot_introuvable: "Période chargée avant l'assistant d'import, sans rapport de qualité.",
   };
 
   // ---------- outils ----------

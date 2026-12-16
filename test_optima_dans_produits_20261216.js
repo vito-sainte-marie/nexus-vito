@@ -27,9 +27,9 @@ function verifier(s) {
   // 2. Produits ne charge aucun script d'Optima.
   const sans = s.prod.replace(/href="NEXUS-Achats-v1\.html"/g, '');
   if (/nexus-achats-[\w.-]*/.test(sans) || /NEXUS-Achats-v1/.test(sans.replace(/\/\*[\s\S]*?\*\//g, ''))) r.push('Produits ne charge aucun nexus-achats-*');
-  // 3. Visibilité : gérant et créateur seulement.
-  const E = [[{ role: 'gerant', role_reel: 'gerant', est_createur: false }, true], [{ role: 'manager', role_reel: 'manager', est_createur: true }, true], [{ role: 'manager', role_reel: 'manager', est_createur: false }, false], [{ role: 'gerant', role_reel: 'manager', est_createur: false }, false], [{ role: 'caissier', est_createur: false }, false]];
-  if (E.some(([e, v]) => voit(s.prod, e) !== v)) r.push('tuile : visible au gérant et au créateur, absente pour le manager');
+  // 3. Visibilité : gérant, manager et créateur (même règle que la page, PA-3) ; le rôle réel l'emporte.
+  const E = [[{ role: 'gerant', role_reel: 'gerant', est_createur: false }, true], [{ role: 'manager', role_reel: 'manager', est_createur: true }, true], [{ role: 'manager', role_reel: 'manager', est_createur: false }, true], [{ role: 'manager', role_reel: 'caissier', est_createur: false }, false], [{ role: 'caissier', est_createur: false }, false], [{ role: 'employe', est_createur: false }, false]];
+  if (E.some(([e, v]) => voit(s.prod, e) !== v)) r.push('tuile : visible au gérant, au manager et au créateur, absente pour les autres rôles');
   // 4. Menu : Optima absent du menu principal, route au registre et droits.
   let N = null; try { N = registre(s.nav); } catch (e) { N = null; }
   const m = N && N.parHref && N.parHref('NEXUS-Achats-v1.html');
@@ -46,8 +46,9 @@ const MUT = [
   ['la tuile mène ailleurs', (s) => ({ ...s, prod: s.prod.replace('href="NEXUS-Achats-v1.html" data-optima', 'href="NEXUS-App-v1.html" data-optima') })],
   ['la tuile avant « Mes stocks »', (s) => ({ ...s, prod: s.prod.replace("${b('stocks')}${optima}", "${optima}${b('stocks')}") })],
   ['Produits charge le moteur d\'achats', (s) => ({ ...s, prod: s.prod.replace('</head>', '<script src="nexus-achats-moteur.js"></script></head>') })],
-  ['tuile visible au manager', (s) => ({ ...s, prod: s.prod.replace("employee.est_createur === true)\n      ? `<a class=\"tuile", "employee.est_createur === true || employee.role === 'manager')\n      ? `<a class=\"tuile") })],
-  ['tuile visible à tous', (s) => ({ ...s, prod: s.prod.replace("const optima = ((employee.role_reel || employee.role) === 'gerant' || employee.est_createur === true)", "const optima = (true)") })],
+  ['tuile cachée au manager', (s) => ({ ...s, prod: s.prod.replace("['gerant', 'manager'].includes(employee.role_reel || employee.role)", "['gerant'].includes(employee.role_reel || employee.role)") })],
+  ['le rôle simulé l\'emporte sur le rôle réel', (s) => ({ ...s, prod: s.prod.replace("includes(employee.role_reel || employee.role)", "includes(employee.role || employee.role_reel)") })],
+  ['tuile visible à tous', (s) => ({ ...s, prod: s.prod.replace("const optima = (['gerant', 'manager'].includes(employee.role_reel || employee.role) || employee.est_createur === true)", "const optima = (true)") })],
   ['icône inexistante', (s) => ({ ...s, prod: s.prod.split('campagne-opportunites-achat').join('campagne-icone-inconnue') })],
   ['Optima remis au menu', (s) => ({ ...s, nav: s.nav.replace("forfait:null,icon:'assets/icons/icon-produits.png'}", "forfait:null,groupe:'Performer',icon:'assets/icons/icon-produits.png',rangMenu:9.5}") })],
   ['route retirée du registre', (s) => ({ ...s, nav: s.nav.replace(/\n\s*\{id:'mod-achats'[^\n]*/, '') })],
