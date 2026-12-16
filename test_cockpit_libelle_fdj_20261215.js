@@ -18,6 +18,7 @@ function charger(CK) {
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
     NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, MOTEUR_LABEL: {}, NexusEtatsConseiller: require('./nexus-etats-conseiller.js'),
     NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
+    NexusDefinitions: require(path.join(ARBRE, 'nexus-definitions.js')), // R5-1 : la carte porte désormais ses pictogrammes de bulle ; le texte lu (libellé, mention) doit rester celui d'avant
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
   };
   const c = vm.createContext(g);
@@ -25,7 +26,7 @@ function charger(CK) {
   vm.runInContext(CK.slice(a, b) + '\nthis.__API = { carteUrgence, soldeFdjDisponible: typeof soldeFdjDisponible === "function" ? soldeFdjDisponible : null };', c);
   return c.__API;
 }
-const texte = (html, cls) => { const m = new RegExp('<span class="' + cls + '">([^<]*)</span>').exec(html); return m ? m[1] : null; };
+const texte = (html, cls) => { const m = new RegExp('<span class="' + cls + '">([^<]*)(?:<span class="aide-pastille"[^>]*></span>)?</span>').exec(html); return m ? m[1] : null; }; // R5-1 : le pictogramme de bulle ne porte aucun texte
 const montantLu = (html) => { const m = /<span class="urg-montant"><span class="mnt[^"]*" data-etat="valeur"[^>]*aria-label="([^"]*)"/.exec(html); return m ? espaces(m[1]) : null; };
 // Espaces normalisées (la page pose des espaces insécables) : seuls les chiffres et les centimes sont comparés.
 const espaces = (t) => t.replace(/[\s\u00a0\u202f]+/g, ' ');
@@ -54,6 +55,7 @@ function eprouver(CK, dire) {
     const h = api.carteUrgence({ s: k.s }, 0).carte;
     verif(texte(h, 'urg-montant-lib') === k.lib, k.nom + ' : libellé « ' + (k.lib || 'aucun') + ' »');
     verif(texte(h, 'urg-montant-mention') === k.mention, k.nom + ' : mention « ' + (k.mention || 'aucune') + ' »');
+    verif(/data-aide="manques_cumules"/.test(h) === (k.s.domaine === 'caisse' && !!k.lib), k.nom + ' : bulle « Manques cumulés » seulement sur une carte de caisse, jamais sur la FDJ (409#7781651531, 5)');
     verif(montantLu(h) === k.montant, k.nom + ' : montant ' + (k.montant || 'aucun') + ' lu dans impact_mesure_eur, centimes exacts');
     if (k.dispo !== undefined && api.soldeFdjDisponible) verif(api.soldeFdjDisponible(k.s) === k.dispo, k.nom + ' : solde ' + (k.dispo ? 'disponible' : 'indisponible'));
   }
@@ -72,6 +74,7 @@ const MUT = [
   ['confond « nombre » et « non nul » (un texte passe pour un solde)', (c) => c.replace("typeof s.preuve.soldeApresCompensationEur === 'number' && isFinite(s.preuve.soldeApresCompensationEur)", 's.preuve.soldeApresCompensationEur != null')],
   ['le libellé FDJ ne bascule plus', (c) => c.replace("libMontant = 'Manques cumulés'; mentionMontant", 'mentionMontant')],
   ['la mention n\'est plus rendue', (c) => c.replace('${montant && mentionMontant ? `<span class="urg-montant-mention">${mentionMontant}</span>` : \'\'}', '')],
+  ['la bulle « Manques cumulés » apparaît aussi sur la FDJ', (c) => c.replace("aideMontant = s.domaine === 'caisse' ? aidePastille('manques_cumules') : '';", "aideMontant = aidePastille('manques_cumules');")],
   ['la bascule touche tous les domaines', (c) => c.replace("if (s.domaine === 'fdj' && !soldeFdjDisponible(s))", 'if (!soldeFdjDisponible(s))')],
   ['montant recalculé depuis le solde', (c) => c.replace("valeur = montantStructure(s.impact_mesure_eur);", "valeur = montantStructure(s.preuve && typeof s.preuve.soldeApresCompensationEur === 'number' ? -s.preuve.soldeApresCompensationEur : s.impact_mesure_eur);")],
 ];

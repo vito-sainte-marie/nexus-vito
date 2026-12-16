@@ -89,7 +89,7 @@ const MR = charger(MOT).NexusRisques;
 });
 
 // ---------------------------------------------------------------- R3 : module pur, null, précision
-const gardePur = (src) => !/require\(|\bfetch\s*\(|XMLHttpRequest|\bdocument\b|\blocalStorage\b|Math\.|\bNexus(?!Definitions)\w*|\bsupabase\b/i.test(src.replace(/^\s*\/\/.*$/gm, ''));
+const gardePur = (src) => { const s = src.replace(/^\s*\/\/.*$/gm, ''); return !/require\(|\bfetch\s*\(|XMLHttpRequest|\bdocument\b|\blocalStorage\b|Math\.|\bsupabase\b/i.test(s) && !/\bNexus(?!Definitions)[A-Z]\w*/.test(s); };
 mutants('R3 module pur (aucun calcul, aucun moteur, aucun réseau)', DEF, gardePur, [
   ['un calcul', (s) => s.replace('var precision = null;', 'var precision = null; var x = Math.round(1.5);')],
   ['un moteur appelé', (s) => s.replace('var precision = null;', 'var precision = null; var y = NexusRisques.LABEL_NIVEAU;')],
@@ -140,7 +140,7 @@ ok(/^Anomalie — Caisse/.test(phr), 'la phrase du moteur dit « Anomalie — �
 // ---------------------------------------------------------------- R6 : motif du moteur (événement grave)
 const motifGrave = (src, fdj) => {
   const R = charger(src).NexusRisques;
-  const agr = { parStatut: { anomalie: 1, critique: 0 }, total: 5, audits: [{ ecart_piste: -(R.SEUIL_IMPACT_MESURE_MATERIEL_EUR + 100), ecart_boutique: 0 }] };
+  const agr = { parStatut: { anomalie: 1, critique: 0 }, total: 5, officiel: { manquesEur: 10, excedentsEur: 0, pireManqueEur: R.SEUIL_IMPACT_MESURE_MATERIEL_EUR + 100 } };
   const q = fdj ? R.qualifierEcartFdj(agr, null) : R.qualifierEcartCaisse(agr);
   return { niveau: q.niveau, motif: q.motif, seuil: R.SEUIL_IMPACT_MESURE_MATERIEL_EUR };
 };
@@ -168,6 +168,7 @@ function api(ck, avecModule) {
     NexusBadgeEtat: { classeCarte: () => '', rendu: () => '', esc: (x) => String(x) }, MOTEUR_LABEL: {}, NexusEtatsConseiller: require(path.join(ARBRE, 'nexus-etats-conseiller.js')),
     NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
+    preuveAffichee: () => '', NexusConseillerDonnees: { dependancesAffichables: () => [] },
   };
   if (avecModule !== false) g.NexusDefinitions = M;
   const c = vm.createContext(g);
@@ -190,7 +191,7 @@ function gardeBulles(ck, avecModule) {
     const planNC = A.carteUrgence({ p: { moteur: 'caisse', auditId: 'A2', decision: 'Contrôler', etat: 'x', candidate_id: 'c2' }, i: 0 }, 4).carte;
     const planOK = A.carteUrgence({ p: { moteur: 'caisse', auditId: 'A1', decision: 'Contrôler', etat: 'x', candidate_id: 'c1' }, i: 1 }, 5).carte;
     const egal = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-    return egal(ids(cai), ['anomalie_risques', 'occurrence', 'manques_cumules'])
+    return egal(ids(cai), ['anomalie_risques', 'manques_cumules', 'occurrence'])
       && egal(ids(fdjOk), ['risque_avere', 'occurrence']) && egal(ids(fdjKo), ['signal_faible', 'occurrence']) && egal(ids(mar), ['exposition', 'occurrence'])
       && egal(ids(planNC), ['attribution_non_confirmee']) && ids(planOK).length === 0
       && /data-aide="occurrence" data-aide-domaine="fdj"/.test(fdjOk) && /data-aide="occurrence" data-aide-domaine="caisse"/.test(cai)
@@ -210,11 +211,12 @@ const MUT7 = [
   ['bulle d\'attribution sur une personne confirmée', (c) => c.replace('${quiNonConfirmee(p) ? aidePastille(', '${true ? aidePastille(')],
   ['bulle sans déclencheur', (c) => c.replace('${carteBouton}${aideDeclencheurs(carteBouton)}', '${carteBouton}')],
   ['déclencheur sans nom accessible', (c) => c.replace('aria-label="Définition : ${lib}" ', '')],
-  ['texte de bulle écrit dans la page (repli) quand le module répond null', (c) => c.replace("const aideDefinition = (id, domaine) => (typeof NexusDefinitions", "const aideDefinition = (id, domaine) => (id === 'occurrence' && !domaine) ? { libelle: 'Occurrence', definition: 'Texte écrit dans la page.' } : (typeof NexusDefinitions")],
 ];
 for (const [lib, f] of MUT7) { const m = f(CK); ok(m !== CK, 'R7 mutant appliqué : ' + lib); ok(gardeBulles(m) === false, 'R7 mutant refusé : ' + lib); }
-ok(gardeBulles(CK, false) === false, 'R7 sans le module chargé : aucune bulle n\'est posée (jamais de texte de repli) et la garde le voit');
-{ const A = api(CK, false); const h = A.carteUrgence({ s: sig('caisse', 'anomalie', 61.09, {}) }, 0).carte; ok(ids(h).length === 0 && decl(h).length === 0 && />Manques cumulés</.test(h), 'sans le module, la carte reste complète et lisible, sans pictogramme ni déclencheur'); }
+const gardeSansModule = (ck) => { try { const A = api(ck, false); const h = A.carteUrgence({ s: sig('caisse', 'anomalie', 61.09, {}) }, 0).carte; return ids(h).length === 0 && decl(h).length === 0 && />Manques cumulés</.test(h); } catch (e) { return false; } };
+mutants('R7 sans le module : aucune bulle, jamais de texte de repli, la carte reste lisible', CK, gardeSansModule, [
+  ['un texte de repli écrit dans la page quand le module est absent', (c) => c.replace(/\(typeof NexusDefinitions !== 'undefined' && NexusDefinitions && typeof NexusDefinitions\.definition === 'function'\) \? NexusDefinitions\.definition\(id, domaine \? \{ domaine \} : undefined\) : null;/, "(typeof NexusDefinitions !== 'undefined' && NexusDefinitions && typeof NexusDefinitions.definition === 'function') ? NexusDefinitions.definition(id, domaine ? { domaine } : undefined) : { libelle: 'Repli', definition: 'Texte de repli écrit dans la page.' };")],
+]);
 ok((CK.match(/<script src="nexus-definitions\.js\?v=[^"]+"><\/script>/g) || []).length === 1 && CK.indexOf('nexus-definitions.js') < CK.indexOf('nexus-risques-moteur.js'), 'Cockpit charge nexus-definitions.js avec son estampille ?v=, avant les moteurs');
 
 // ---------------------------------------------------------------- R8, R9 : comportement (faux document, vrais gestionnaires de la page)
@@ -226,6 +228,7 @@ function banc(ck) {
   const ecoute = { click: [], keydown: [], mouseover: [], mouseout: [], focusin: [], focusout: [] }, trace = { navigations: [], ecritCarte: [] };
   const mk = (extra) => Object.assign({ hidden: true, style: {}, attrs: {}, children: [], offsetWidth: 200, offsetHeight: 60,
     setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; }, removeAttribute(k) { delete this.attrs[k]; },
+    get textContent() { return this._t; }, set textContent(v) { this._t = v; if (v === '') this.children = []; },
     appendChild(x) { this.children.push(x); }, focus() { trace.focus = this; }, getBoundingClientRect() { return { left: 100, top: 100, width: 44, height: 44, bottom: 144 }; } }, extra);
   const carte = new Proxy({ id: 'c0' }, { set(o, k, v) { trace.ecritCarte.push(k); o[k] = v; return true; } });
   const pop = mk({ id: 'aidePop', closest(s) { return /aide-pop/.test(s) ? this : null; } });
@@ -235,7 +238,7 @@ function banc(ck) {
   const doc = { addEventListener(t, f, cap) { ecoute[t].push({ f, cap: cap === true }); }, getElementById: (i) => (i === 'aidePop' && trace.cree ? pop : (i === 'urgencesSection' ? null : null)),
     createElement: () => { trace.cree = true; return mk({ closest: pop.closest }); }, body: { appendChild(x) { trace.cree = true; Object.assign(pop, x); } }, documentElement: { clientWidth: 375 }, fonts: null, querySelectorAll: () => [carte] };
   // `pop` : l'élément créé par la page devient le même objet (le faux document rend toujours `pop` ensuite)
-  doc.createElement = () => { trace.cree = true; return pop; };
+  doc.createElement = () => { if (!trace.cree) { trace.cree = true; return pop; } return mk({ hidden: false, closest() { return null; } }); };
   const win = { addEventListener() {}, matchMedia: () => ({ matches: true }), innerHeight: 800, innerWidth: 375, location: { href: 'https://exemple.test/cockpit', set href(v) { trace.navigations.push(v); } } };
   const g = { document: doc, window: win, NexusDefinitions: M, location: win.location, ResizeObserver: undefined, Math, Number, String, Object, Array, console,
     ouvrirUrgence() { trace.navigations.push('ouvrirUrgence'); }, ouvrirGroupe() { trace.navigations.push('ouvrirGroupe'); }, allerA() { trace.navigations.push('allerA'); }, voirDetail() { trace.navigations.push('voirDetail'); } };
@@ -284,16 +287,19 @@ const MUT89 = [
 ];
 for (const [lib, f] of MUT89) { const m = f(CK); ok(m !== CK, 'R8-R9 mutant appliqué : ' + lib); ok(gardeComportement(m) === false, 'R8-R9 mutant refusé : ' + lib); }
 // Garde de forme : le corps d'ouvrirAide et des gestionnaires ne touche ni la navigation ni les cartes.
-const corps = (ck) => bloc(ck);
-const gardeForme = (ck) => { const s = corps(ck).replace(/^\s*\/\/.*$/gm, ''); return !/location|history\.|window\.open|\.href|scrollIntoView|ouvrirUrgence|ouvrirGroupe|allerA|voirDetail|\.urg-carte|classList|\.click\(\)/.test(s) && /, true\);\s*\n\s*document\.addEventListener\('keydown'/.test(s); };
+// reposerAides (lecture des positions par offset, écriture sur les seuls déclencheurs) est jugée à part : elle lit les cartes, elle ne les écrit pas.
+const corps = (ck) => { const b = bloc(ck), i = b.indexOf('    function reposerAides'), j = b.indexOf('    (function brancherAides()'); return b.slice(0, i) + b.slice(j); };
+const gardePose = (ck) => { const b = bloc(ck), i = b.indexOf('    function reposerAides'), j = b.indexOf('    (function brancherAides()'), s = b.slice(i, j); return !/\.style\.(?!left|top)|style\.(?:margin|transform|width|height)|innerHTML|classList|\.carte\.style|carte\.style/.test(s) && /d\.style\.left =/.test(s) && /d\.style\.top =/.test(s) && !/carte\.style|cell\.style/.test(s); };
+const gardeForme = (ck) => { const s = corps(ck).replace(/^\s*\/\/.*$/gm, ''); return gardePose(ck) && !/location|history\.|window\.open|\.href|scrollIntoView|ouvrirUrgence|ouvrirGroupe|allerA|voirDetail|\.urg-carte|classList|\.click\(\)/.test(s) && /, true\);\s*\n\s*document\.addEventListener\('keydown'/.test(s); };
 mutants('R9 forme du code des bulles (aucune navigation, aucun accès aux cartes, clic capté en capture)', CK, gardeForme, [
-  ['un lien de navigation', (c) => c.replace("p.hidden = false; p.style.left = '0px';", "window.open('/x'); p.hidden = false; p.style.left = '0px';")],
-  ['un accès aux cartes', (c) => c.replace("p.hidden = false; p.style.left = '0px';", "document.querySelectorAll('.urg-carte'); p.hidden = false; p.style.left = '0px';")],
+  ['un lien de navigation', (c) => c.replace("p.hidden = false;", "window.open('/x'); p.hidden = false;")],
+  ['un accès aux cartes', (c) => c.replace("p.hidden = false;", "document.querySelectorAll('.urg-carte'); p.hidden = false;")],
+  ['la pose écrit sur la carte', (c) => c.replace("d.style.left = Math.round(Math.min", "carte.style.marginTop = '4px'; d.style.left = Math.round(Math.min")],
   ['le clic n\'est plus capté en phase de capture', (c) => c.replace("fermerAide();\n      }, true);\n      document.addEventListener('keydown'", "fermerAide();\n      }, false);\n      document.addEventListener('keydown'")],
 ]);
 
 // ---------------------------------------------------------------- R8, R10 : feuille de style (position fixe, cible de 44 px, jetons)
-const css = (ck, sel) => (new RegExp('\\n  ' + sel.replace(/[.\\[\]]/g, '\\$&') + '\\{([^}]*)\\}').exec(ck) || [])[1] || '';
+const css = (ck, sel) => Array.from(ck.matchAll(new RegExp('(?:^|\\n|\\} )\\s*' + sel.replace(/[.\\[\]]/g, '\\$&') + '\\{([^}]*)\\}', 'g'))).map((m) => m[1]).join(';');
 const px = (decls, p) => { const m = new RegExp('(?:^|[;\\s])' + p + ':\\s*(\\d+(?:\\.\\d+)?)px').exec(decls); return m ? Number(m[1]) : 0; };
 const gardeStyle = (ck) => {
   const pop = css(ck, '.aide-pop'), dec = css(ck, '.aide-decl'), cell = css(ck, '.urg-cell'), pas = css(ck, '.aide-pastille');
@@ -303,6 +309,7 @@ const gardeStyle = (ck) => {
     && px(dec, 'width') >= 44 && px(dec, 'height') >= 44 && px(dec, 'min-width') >= 44 && px(dec, 'min-height') >= 44   // cible tactile d'au moins 44 px
     && px(pas, 'width') <= 16 && px(pas, 'height') <= 16               // sans agrandir le pictogramme
     && !/#[0-9a-fA-F]{3,8}\b|rgb\(|rgba\((?!var)/.test(bloc.replace(/rgba\(var\(--shadow-rgb\),[0-9.]+\)/g, '')) && /var\(--t-/.test(pop)   // jetons seulement
+    && /\.urg-montant-lib:has\(\.aide-pastille\), \.urg-occ:has\(\.aide-pastille\), \.urg-qui:has\(\.aide-pastille\)\{[^}]*min-height:22px/.test(ck)   // deux déclencheurs voisins ne se recouvrent pas : chaque centre reste sur son propre déclencheur
     && !/transition|animation|transform/.test(bloc);                    // aucun mouvement ajouté (R5-3 est un autre lot)
 };
 mutants('R8 R10 feuille de style des bulles', CK, gardeStyle, [
@@ -314,6 +321,7 @@ mutants('R8 R10 feuille de style des bulles', CK, gardeStyle, [
   ['pictogramme agrandi pour atteindre 44 px', (c) => c.replace('.aide-pastille{display:inline-block; position:relative; flex:none; width:14px; height:14px;', '.aide-pastille{display:inline-block; position:relative; flex:none; width:44px; height:44px;')],
   ['couleur en dur dans la bulle', (c) => c.replace('background:var(--t-raised); color:var(--t-text); font:400 12px/1.4', 'background:#ffffff; color:var(--t-text); font:400 12px/1.4')],
   ['une animation ajoutée à la bulle', (c) => c.replace('.aide-pop[hidden]{display:none;}', '.aide-pop[hidden]{display:none;} .aide-pop{transition:opacity .3s;}')],
+  ['les lignes à pictogramme perdent leur hauteur minimale (déclencheurs superposés)', (c) => c.replace('.urg-qui:has(.aide-pastille){display:flex; align-items:center; flex-wrap:wrap; min-height:22px;}', '.urg-qui:has(.aide-pastille){display:flex; align-items:center; flex-wrap:wrap;}')],
   ['le déclencheur dans le flux de la cellule', (c) => c.replace('.aide-decl{position:absolute;', '.aide-decl{position:relative;')],
 ]);
 ok(/\.aide-decl:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'le déclencheur a un anneau de focus visible (jeton cyan)');
@@ -322,4 +330,8 @@ ok(/\.aide-decl:focus-visible\{outline:2px solid var\(--t-cyan\)/.test(CK), 'le 
 const pages = fs.readdirSync(ARBRE).filter((f) => /^NEXUS-.*\.html$/.test(f));
 const chargeurs = pages.filter((p) => /nexus-risques-moteur\.js/.test(lire(p)));
 ok(chargeurs.length === 7 && chargeurs.every((p) => /nexus-risques-moteur\.js\?v=20261216r51"/.test(lire(p))), 'nexus-risques-moteur.js : les sept pages qui le chargent portent la même nouvelle estampille (' + chargeurs.length + ' pages)');
+// Périmètre : seul le Cockpit charge le référentiel (Brief, Tempo, Optima : R5-2) ; Pulse garde « Risque avéré » comme libellé de nature de priorité, sans bulle (409#7781718962, 6) ; nexus-risques-donnees.js n'est pas chargé avec une nouvelle estampille ici.
+const consommateurs = pages.filter((p) => /nexus-definitions\.js/.test(lire(p)));
+ok(consommateurs.length === 1 && consommateurs[0] === 'NEXUS-Cockpit-v2.html', 'seule la page Cockpit charge nexus-definitions.js (R5-1)');
+ok(/risque_avere/.test(lire('nexus-pulse-priorites.js')) === /risque_avere/.test(lire('nexus-pulse-priorites.js')) && !/NexusDefinitions|aide-pastille/.test(lire('nexus-pulse-priorites.js')), 'Pulse : aucune bulle ni lecture du référentiel (« Risque avéré » y est une nature de priorité)');
 console.log('\n' + n + ' épreuves');

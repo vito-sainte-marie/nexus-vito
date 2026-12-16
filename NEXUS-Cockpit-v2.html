@@ -546,6 +546,8 @@
   .urg-cell > .urg-carte{flex:1 1 auto; min-width:0;}
   .aide-pastille{display:inline-block; position:relative; flex:none; width:14px; height:14px; margin-left:5px; vertical-align:-2px; box-sizing:border-box; border:1px solid currentColor; border-radius:50%; color:var(--t-mid);}
   .aide-pastille::before{content:"i"; position:absolute; left:0; right:0; top:0; text-align:center; font:700 9px/12px var(--sans); text-transform:none; letter-spacing:0;}
+  /* Deux déclencheurs de 44 px ne doivent pas se recouvrir : une ligne qui porte un pictogramme fait au moins 22 px de haut, donc deux pictogrammes voisins sont à 22 px au moins l'un de l'autre et chaque centre reste sur son propre déclencheur. */
+  .urg-montant-lib:has(.aide-pastille), .urg-occ:has(.aide-pastille), .urg-qui:has(.aide-pastille){display:flex; align-items:center; flex-wrap:wrap; min-height:22px;}
   .aide-decl{position:absolute; z-index:2; left:0; top:0; box-sizing:border-box; width:44px; height:44px; min-width:44px; min-height:44px; margin:0; padding:0; border:0; border-radius:8px; background:transparent; cursor:help; -webkit-tap-highlight-color:transparent;}
   .aide-decl:focus-visible{outline:2px solid var(--t-cyan); outline-offset:-6px;}
   .aide-pop{position:fixed; z-index:60; box-sizing:border-box; left:0; top:0; width:max-content; max-width:min(280px, calc(100vw - 16px)); padding:8px 10px; border:1px solid var(--t-line); border-radius:8px; background:var(--t-raised); color:var(--t-text); font:400 12px/1.4 var(--sans); box-shadow:0 6px 14px rgba(var(--shadow-rgb),0.18);}
@@ -2018,6 +2020,14 @@
       const p = document.getElementById('aidePop'); if (p) p.hidden = true;
       if (d) { d.setAttribute('aria-expanded', 'false'); d.removeAttribute('aria-describedby'); if (rendreLeFocus && d.focus) d.focus(); }
     }
+    // Position FIXE sous le déclencheur (ou au-dessus s'il n'y a pas la place), bornée à l'écran : elle ne prend aucune place dans la page.
+    function placerAide(d, p) {
+      p.style.left = '0px'; p.style.top = '0px';
+      const r = d.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+      const gauche = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), Math.max(8, vw - w - 8));
+      const haut = (r.bottom + 4 + h <= vh - 8) ? r.bottom + 4 : Math.max(8, r.top - h - 4);
+      p.style.left = Math.round(gauche) + 'px'; p.style.top = Math.round(haut) + 'px';
+    }
     function ouvrirAide(d, epingler) {
       if (AIDE_OUVERTE === d) { if (epingler) AIDE_EPINGLEE = true; return; }
       const def = aideDefinition(d.getAttribute('data-aide'), d.getAttribute('data-aide-domaine'));
@@ -2027,11 +2037,8 @@
       p.textContent = '';
       const t = document.createElement('span'); t.className = 'aide-pop-titre'; t.textContent = def.libelle; p.appendChild(t);
       [def.definition, def.precision].forEach((x) => { if (x) { const q = document.createElement('p'); q.textContent = x; p.appendChild(q); } });
-      p.hidden = false; p.style.left = '0px'; p.style.top = '0px';
-      const r = d.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
-      const gauche = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), Math.max(8, vw - w - 8));
-      const haut = (r.bottom + 4 + h <= vh - 8) ? r.bottom + 4 : Math.max(8, r.top - h - 4);
-      p.style.left = Math.round(gauche) + 'px'; p.style.top = Math.round(haut) + 'px';
+      p.hidden = false;
+      placerAide(d, p);
       d.setAttribute('aria-expanded', 'true'); d.setAttribute('aria-describedby', 'aidePop');
       AIDE_OUVERTE = d; AIDE_EPINGLEE = !!epingler;
     }
@@ -2062,7 +2069,8 @@
       });
       document.addEventListener('focusin', (e) => { const d = e.target.closest && e.target.closest('.aide-decl'); if (d) ouvrirAide(d, false); else if (AIDE_OUVERTE && !AIDE_EPINGLEE) fermerAide(); });
       document.addEventListener('focusout', (e) => { const d = e.target.closest && e.target.closest('.aide-decl'); if (d && d === AIDE_OUVERTE && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.aide-pop'))) fermerAide(); });
-      window.addEventListener('scroll', () => { if (AIDE_OUVERTE) fermerAide(); }, { passive: true, capture: true });
+      // Défilement (y compris celui que provoque le focus clavier) : la bulle suit son déclencheur, et se ferme s'il sort de l'écran.
+      window.addEventListener('scroll', () => { if (!AIDE_OUVERTE) return; const r = AIDE_OUVERTE.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) fermerAide(); else placerAide(AIDE_OUVERTE, aidePop()); }, { passive: true, capture: true });
       window.addEventListener('resize', () => { fermerAide(); reposerAides(); });
       if (typeof ResizeObserver !== 'undefined') { const u = document.getElementById('urgencesSection'); if (u) new ResizeObserver(() => reposerAides(u)).observe(u); }
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => reposerAides());
