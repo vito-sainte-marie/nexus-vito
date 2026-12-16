@@ -151,6 +151,30 @@ function magasinB1() {
   return d;
 }
 
+Object.assign(CB, { saisonPub: '3000000000189', saisonHors: '3000000000196', renomme: '3000000000202', datee: '3000000000219' });
+// Construction directe du mode 1 sur le magasin B1 du site A, complété par ajout(d) qui rend des lignes de relevé.
+function construireB(I, ajout, natures) {
+  const d = magasinB1();
+  const plus = ajout(d) || [];
+  const brut = { site: A, date_analyse: JOUR, date_releve: JOUR, debut_fenetre: '2026-09-17',
+    releve: d.stock_releves.filter(r => r.site === A && r.releve_le.startsWith(JOUR)).concat(plus),
+    products: d.products.filter(r => r.site === A), doublons: [] };
+  return I.construireMode1(brut, { lots: d.import_batches.filter(l => l.site === A), qualites: [], natures: natures || [], mesure: PAGE.mesure, horizon: 30, aujourdhui: JOUR });
+}
+
+// Décision du gérant (Guardian 7787641990) : deux montants de recharge et une carte physique d'une même catégorie fictive.
+// Seuls les montants de recharge sont déclarés « Service commercial », par leur code-barres, comme le fait la fiche Produits.
+Object.assign(CB, { rechargeA: '3000000000226', rechargeB: '3000000000233', carte: '3000000000240' });
+const CAT_CARTES = 'Cartes prépayées fictives';
+function ajoutCartes(d) {
+  const t = JOUR + 'T07:00:00Z', c = (x) => Object.assign(x, { categorie: CAT_CARTES });
+  d.products.push(c(vente(A, V1, 'Recharge fictive A', CB.rechargeA, 400, 0.99, 1)), c(vente(A, V1, 'Recharge fictive B', CB.rechargeB, 150, 0.99, 1)),
+    c(vente(A, V1, 'Carte fictive', CB.carte, 6, 4, 5)));
+  return [rel(A, t, 'Recharge fictive A', CB.rechargeA, -1500), rel(A, t, 'Recharge fictive B', CB.rechargeB, 200), rel(A, t, 'Carte fictive', CB.carte, 10)];
+}
+const NATURES_RECHARGE = [CB.rechargeA, CB.rechargeB].map((cb, i) => ({ id: 'nr' + i, site: A, article: 'Recharge fictive', code_barres: cb, nature: 'service_commercial',
+  commentaire: null, declare_le: '2026-12-10T10:00:00Z' }));
+
 function fauxClient(donnees, siteRls) {
   const journal = [];
   const interdit = nom => () => { throw new Error('écriture interdite : ' + nom); };
@@ -479,6 +503,58 @@ const EPREUVES = [
     eq(r.classe, 'absent'); eq(r.exclusion, 'rapprochement_absent');
     eq(m.perimetre.hors_circuit.periodes, 2); eq(m.perimetre.hors_circuit.lignes, 3);
   }],
+  // Guardian 7787424248 (BLOQUANTS 2 et 3) : une période hors circuit ne sert qu'aux références absentes des périodes
+  // publiées ; une ligne au libellé daté (démarque, acompte) n'identifie rien et ne donne aucun prix.
+  ['HC-A. même libellé, un code publié et un autre code hors circuit, relevé sans code : la référence reste « certain »', ({ I, Mo }) => {
+    const m = construireB(I, d => {
+      d.products.push(vente(A, VA, 'Article Saison', CB.saisonPub, 3, 1, 2), vente(A, VH, 'Article Saison', CB.saisonHors, 3, 7, 8));
+      return [rel(A, JOUR + 'T07:00:00Z', 'Article Saison', null, 10)];
+    });
+    const r = m.references.find(x => x.libelle === 'Article Saison');
+    eq(r.classe, 'certain'); eq(val(r.pa_ht), 1); eq(r.pa_ht.fiabilite, Mo.MESURE); eq(r.prix_hors_circuit, false); eq(r.identifiee_hors_circuit, false);
+  }],
+  ['HC-B. même code, un libellé hors circuit et un libellé publié : « certain », prix et ventes publiés', ({ I, Mo }) => {
+    const m = construireB(I, d => {
+      d.products.push(vente(A, VH, 'Article Ancien Nom', CB.renomme, 3, 7, 8), vente(A, VH2, 'Article Ancien Nom', CB.renomme, 1000, 7, 8),
+        vente(A, V1, 'Article Nouveau Nom', CB.renomme, 15, 1, 2));
+      return [rel(A, JOUR + 'T07:00:00Z', 'Article Nouveau Nom', CB.renomme, 10)];
+    });
+    const r = m.references.find(x => x.libelle === 'Article Nouveau Nom');
+    eq(r.classe, 'certain'); eq(val(r.pa_ht), 1); eq(val(r.pv_ht), 2); eq(r.pa_ht.fiabilite, Mo.MESURE);
+    eq(r.prix_hors_circuit, false); eq(r.identifiee_hors_circuit, false); eq(val(r.quantite_vendue), 15);
+  }],
+  ['HC-C. ligne au libellé daté : jamais source de prix ; le compte hors circuit suit le chemin d\'identification', ({ I, Mo }) => {
+    const m = construireB(I, d => {
+      d.products.push(vente(A, VH, 'Article Demarque Cible', CB.datee, 2, 1.5, 2.5), vente(A, V1, '10-12-2026 Article Demarque Cible', CB.datee, 1, 0.01, 0.01));
+      return [rel(A, JOUR + 'T07:00:00Z', 'Article Demarque Cible', CB.datee, 4)];
+    });
+    const r = m.references.find(x => x.libelle === 'Article Demarque Cible');
+    eq(r.classe, 'certain'); eq(val(r.pv_ht), 2.5); eq(val(r.pa_ht), 1.5); eq(r.pv_ht.fiabilite, Mo.ESTIME);
+    eq(r.prix_hors_circuit, true); eq(r.identifiee_hors_circuit, true); eq(val(r.quantite_vendue), 0);
+    eq(I.libelleDate('10-12-2026 Article Demarque Cible'), true); eq(I.libelleDate('Article 10-12'), false);
+    const entrees = m.references.filter(x => x.identifiee_hors_circuit && !x.exclusion).map(x => x.libelle).sort();
+    deq(entrees, ['Article Demarque Cible', 'Article Hors Circuit']);
+    eq(m.perimetre.hors_circuit.nombre, entrees.length); eq(m.perimetre.hors_circuit.valeur, 12);
+  }],
+  ['HC-M. moteur : un prix publié l\'emporte sur un prix hors circuit plus récent', ({ Mo }) => {
+    const p = Mo.prixMode1({ date_releve: JOUR, date_analyse: JOUR, lignes: [
+      { debut: VH2[0], fin: VH2[1], pa_ht: 9, pv_ht: 10, hors_circuit: true }, { debut: VS[0], fin: VS[1], pa_ht: 2, pv_ht: 3 }] });
+    eq(p.pa_ht.valeur, 2); eq(p.pa_ht.fiabilite, Mo.MESURE); eq(p.hors_circuit, false); eq(p.fin, VS[1]);
+  }],
+  ['R1. montant de recharge déclaré « Service commercial » : exclu avec son motif et compté au périmètre ; la carte physique de la même catégorie reste calculée', ({ I, Mo }) => {
+    const m = construireB(I, ajoutCartes, NATURES_RECHARGE), m0 = construireB(I, () => [], NATURES_RECHARGE);
+    const ref = (l) => m.references.find(x => x.libelle === l);
+    eq(ref('Recharge fictive A').exclusion, 'service_ou_caisse'); eq(ref('Recharge fictive B').exclusion, 'service_ou_caisse');
+    const lib = Mo.LIBELLES_EXCLUSIONS_MODE1.service_ou_caisse;
+    assert.ok(/Montants de recharge \(cartes prépayées\)/i.test(lib), lib);
+    ['Recharge fictive A', 'Recharge fictive B'].forEach(l => eq(m.vue.lignes.find(x => x.id === ref(l).id).situation.motif, lib));
+    eq(m.perimetre.par_motif.service_ou_caisse, (m0.perimetre.par_motif.service_ou_caisse || 0) + 2);
+    eq(m.perimetre.quantites_par_motif.service_ou_caisse, (m0.perimetre.quantites_par_motif.service_ou_caisse || 0) - 1500 + 200);
+    const carte = refDe(m, 'Carte fictive');
+    eq(carte.exclusion, null); assert.ok(carte.agregee.projection, 'carte physique sans projection'); eq(val(carte.pa_ht), 4); eq(val(carte.pv_ht), 5);
+    const sans = construireB(I, ajoutCartes, []);
+    eq(sans.references.find(x => x.libelle === 'Recharge fictive B').exclusion, null);
+  }],
   ['B2. stock compté avant le rapprochement ; « absent » ne compte que le stock positif', async ({ I }) => {
     const { m } = await vueMode1(I, null, magasinB1());
     eq(refDe(m, 'Article Inconnu Negatif').exclusion, 'stock_negatif'); eq(refDe(m, 'Article Inconnu Nul').exclusion, 'stock_nul');
@@ -639,6 +715,15 @@ const MUTANTS = [
   ['I', 'B6 lots lus sur les seuls statuts publiés', ".eq('intention', INTENTION_VENTES));", ".eq('intention', INTENTION_VENTES).in('statut', ['published', 'superseded']));"],
   ['I', 'B6 période sans lot dans la fenêtre', 'const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));', 'const dansFenetre = catalogue.map((r, j) => horsCircuit[j] || retenues.has(cleP(r)));'],
   ['I', 'B6 prix hors circuit non signalé', 'pv_ht: num(l.prix_vente), hors_circuit: horsCircuit[j] }', 'pv_ht: num(l.prix_vente), hors_circuit: false }'],
+  ['I', 'R1 exclusion par catégorie entière', 'let nature = natureReleve(r, g.index);',
+    'let nature = natureReleve(r, g.index); if (!nature && lignesCatalogue.length) { const cat = catalogue[lignesCatalogue[0]].categorie; const k = catalogue.findIndex((l, j) => l.categorie === cat && natureDe(l, j)); if (k >= 0) nature = natureDe(catalogue[k], k); }'],
+  ['M', 'R1 motif sans les montants de recharge', "service_ou_caisse: 'Services, montants de recharge (cartes prépayées) et opérations de caisse',", "service_ou_caisse: 'Services et opérations de caisse',"],
+  ['M', 'R1 recharge au stock négatif comptée comme stock négatif', "if (x.nature && NATURES_HORS_STOCK.includes(x.nature)) return 'service_ou_caisse';",
+    "const st0 = lire(x.stock); if (st0.v !== null && st0.v < 0) return 'stock_negatif'; if (x.nature && NATURES_HORS_STOCK.includes(x.nature)) return 'service_ou_caisse';"],
+  ['I', 'HC catalogue fusionné avant rapprochement', '(horsCircuit[j] ? indicesHors : indicesPub).push(j);', 'indicesPub.push(j);'],
+  ['I', 'HC période hors circuit appliquée aux références résolues', "const absents = rapPub.gauche.filter(g => g.classe === 'absent')", 'const absents = rapPub.gauche.filter(g => true)'],
+  ['I', 'HC ligne datée admise comme source de prix', 'if (datee[j]) return; ', ''],
+  ['I', 'HC compte hors circuit sans le chemin d\'identification', 'const parHors = classe === \'certain\' && g.par_hors_circuit;', 'const parHors = false;'],
   ['M', 'B6 prix hors circuit préféré au publié', 'valides.filter(y => !y.hors_circuit)[0] || valides[0]', 'valides[0]'],
   ['M', 'B6 prix hors circuit « Mesuré »', 'const f = hc ? ESTIME : MESURE;', 'const f = MESURE;'],
   ['M', 'B6 hypothèse hors circuit muette', "importée hors circuit d", "importée d"],
@@ -719,6 +804,12 @@ async function jouer(srcImport, srcMoteur) {
   if (!r.cas_particuliers.absents.includes('Article fictif 00009')) ko.push('jamais vendue non absente');
   if (!r.exclusions.some(e => e.motif === 'quantites_contradictoires' && e.references === 1)) ko.push('contradiction absente des exclusions');
   if (r.cas_particuliers.contradictions.length !== 1) ko.push('cas contradictoire');
+  // Guardian 7787641990 : seul le montant de recharge déclaré sort du calcul, avec un motif qui dit ce qu'il est.
+  const svc = r.exclusions.find(e => e.motif === 'service_ou_caisse');
+  if (!(svc && svc.references === 1 && /recharge/.test(svc.libelle))) ko.push('recharge déclarée ' + JSON.stringify(svc || null));
+  // Guardian 7787424248 : l'article 1 vendu en période publiée n'est pas compté hors circuit ; la ligne datée n'ajoute pas d'ambiguïté.
+  if (!(r.hors_circuit && r.hors_circuit.nombre === 4 && r.hors_circuit.lignes === 5)) ko.push('hors circuit ' + JSON.stringify(r.hors_circuit));
+  if (cl.ambigu !== 1) ko.push('ligne datée source d\'identification ' + JSON.stringify(cl));
   if (!r.cas_particuliers.sans_vente.length) ko.push('aucun sans vente');
   if (r.observation.fiabilite !== 'estime') ko.push('observation ' + r.observation.fiabilite);
   if (!(r.agregats.valeur_stock > 0) || !(r.agregats.ca_prevu >= 0)) ko.push('agrégats');

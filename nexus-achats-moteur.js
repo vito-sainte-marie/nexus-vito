@@ -200,7 +200,9 @@
     aucune_vente_periode: "Aucune vente observée sur la période.",
     delai_non_determinable: "Délai non déterminable : aucune vente observée, ou couverture impossible aux conditions tarifaires retenues.",
     autonomie_non_calculable: "Autonomie non calculable : aucune vente observée sur la période.",
-    service_ou_caisse: "Service, opération de caisse ou démarque : ce n'est pas du stock à financer.",
+    // Décision du gérant (Guardian 7787641990) : un montant de recharge de carte prépayée, déclaré « Service commercial »
+    // dans la fiche Produits, sort du calcul comme un service. Aucun libellé, prix ni catégorie n'est deviné ici.
+    service_ou_caisse: "Service, montant de recharge (cartes prépayées), opération de caisse ou démarque : ce n'est pas du stock à financer.",
     quantites_contradictoires: "Le relevé importé portait cette référence plusieurs fois avec des quantités différentes : elle est classée ambiguë et n'entre dans aucun calcul.",
     rapprochement_ambigu: "Plusieurs articles des ventes correspondent à cette ligne du relevé : elle n'entre dans aucun calcul.",
     rapprochement_absent: "Aucun article des ventes ne correspond à cette ligne du relevé.",
@@ -1232,7 +1234,7 @@
   const ORDRE_EXCLUSIONS_MODE1 = Object.freeze(['service_ou_caisse', 'stock_negatif', 'stock_nul', 'quantites_contradictoires', 'rapprochement_ambigu',
     'rapprochement_absent', 'prix_achat_inexploitable', 'prix_vente_inexploitable']);
   const LIBELLES_EXCLUSIONS_MODE1 = Object.freeze({
-    service_ou_caisse: 'Services et opérations de caisse',
+    service_ou_caisse: 'Services, montants de recharge (cartes prépayées) et opérations de caisse',
     quantites_contradictoires: 'Quantités contradictoires dans le relevé importé',
     rapprochement_ambigu: 'Rapprochement ambigu',
     rapprochement_absent: 'Sans article correspondant dans les ventes',

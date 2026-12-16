@@ -302,6 +302,11 @@
 
   // Clés du relevé retenu dont un doublon du fichier porte une quantité différente de la ligne gardée.
   // La quantité d'un doublon se lit comme l'import la publierait (vide = 0).
+  // Règle unique du rapprochement (point 6) : un libellé préfixé d'une date JJ-MM-AAAA désigne une démarque ou un
+  // acompte. Guardian 7787424248 : une telle ligne n'est jamais une source d'identification ni de prix pour le mode 1.
+  const PREFIXE_DATE = /^\s*\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}(?!\d)/;
+  function libelleDate(v) { return PREFIXE_DATE.test(String(v === null || v === undefined ? '' : v)); }
+
   function clesContradictoires(releve, doublons) {
     const gardees = new Map();
     (releve || []).forEach(l => gardees.set(cleReleve(l), num(l.quantite_theorique)));
@@ -416,7 +421,25 @@
     base.catalogue = { lignes: catalogue.length - nHors, periodes: compte.size, sans_vente: 0 };
     base.hors_circuit = { periodes: compteHors.size, lignes: nHors };
     const releve = dedoublonnerReleve(brut.releve);
-    const rap = R.rapprocher(releve, catalogue, { alias: o.alias || [] });
+    // Guardian 7787424248 : rapprochement en deux temps. Les périodes publiées identifient d'abord ; une période hors
+    // circuit ne sert qu'aux références du relevé restées absentes, et ne change jamais la classe, les prix ni les
+    // ventes d'une référence que les périodes publiées résolvent. Une ligne au libellé daté n'entre dans aucun des deux.
+    const datee = catalogue.map(r => libelleDate(r.article));
+    const indicesPub = [], indicesHors = [];
+    catalogue.forEach((r, j) => { if (datee[j]) return; (horsCircuit[j] ? indicesHors : indicesPub).push(j); });
+    const alias = o.alias || [];
+    const rapPub = R.rapprocher(releve, indicesPub.map(j => catalogue[j]), { alias });
+    const absents = rapPub.gauche.filter(g => g.classe === 'absent').map(g => g.index);
+    const rapHors = R.rapprocher(absents.map(i => releve[i]), indicesHors.map(j => catalogue[j]), { alias });
+    const ident = rapPub.gauche.map(g => ({ index: g.index, classe: g.classe, par: g.par, droite: g.droite.map(k => indicesPub[k]), par_hors_circuit: false }));
+    rapHors.gauche.forEach(g => {
+      if (g.classe === 'absent') return;
+      const i = absents[g.index];
+      ident[i] = { index: i, classe: g.classe, par: g.par, droite: g.droite.map(k => indicesHors[k]), par_hors_circuit: true };
+    });
+    // Ligne publiée -> référence du relevé qu'elle identifie de façon certaine (taux de rapprochement des ventes).
+    const releveDeLigne = new Array(catalogue.length).fill(null);
+    indicesPub.forEach((j, k) => { const d = rapPub.droite[k]; if (d && d.classe === 'certain') releveDeLigne[j] = d.gauche; });
     const contradictoires = clesContradictoires(releve, brut.doublons);
     base.classes = { certain: 0, ambigu: 0, absent: 0 };
     base.stock_releve = { positif: 0, nul: 0, negatif: 0 };
@@ -446,7 +469,7 @@
       return n ? n.nature : null;
     };
     const duree = sel && sel.fiabilite !== ND ? qualifie(sel.valeur, ESTIME, sel.hypotheses) : nonDisponible((sel && sel.motif) || 'observation_insuffisante');
-    rap.gauche.forEach(g => {
+    ident.forEach(g => {
       const r = releve[g.index];
       const contradiction = contradictoires.has(cleReleve(r));
       const classe = contradiction ? 'ambigu' : g.classe;
@@ -470,29 +493,32 @@
       // Quantité vendue : les seules périodes d'observation retenues. Zéro vente est une mesure (« Aucune vente
       // observée sur la période »), jamais un échec de rapprochement.
       const vendu = lignesVentes.reduce((s, j) => s + (num(catalogue[j].quantite) || 0), 0);
+      // Guardian 7787424248 : le compte « identifiées par une période hors circuit » suit le chemin d'identification,
+      // quelle que soit la ligne qui donne le prix.
+      const parHors = classe === 'certain' && g.par_hors_circuit;
       // B4 : le stock relevé est théorique (Decenium), donc « Estimé ».
       const entree = {
         id: 'm' + (g.index + 1),
         stock: stock === null ? nonDisponible('stock_nul') : qualifie(stock, ESTIME, ['stock théorique du relevé Decenium du ' + dateFr(dr)]),
         pa_ht: prix.pa_ht, pv_ht: prix.pv_ht,
         quantite_vendue: qualifie(vendu, duree.fiabilite === ND ? ESTIME : duree.fiabilite, duree.hypotheses),
-        duree_jours: duree, fractionnable: false, hors_circuit: !!prix.hors_circuit,
+        duree_jours: duree, fractionnable: false, hors_circuit: parHors,
       };
       entree.exclusion = M.exclusionMode1({ nature, classe, contradiction, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht });
       if (!entree.exclusion && vendu === 0) base.catalogue.sans_vente += 1;
       base.lignes.push(entree);
       base.references.push({ id: entree.id, libelle: r.article || '', categorie: r.categorie || '', code_barres: r.code_barres || null,
         classe, par: contradiction ? 'quantites_contradictoires' : g.par, nature, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht,
-        quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, prix_hors_circuit: !!prix.hors_circuit, exclusion: entree.exclusion });
+        quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, prix_hors_circuit: !!prix.hors_circuit, identifiee_hors_circuit: parHors, exclusion: entree.exclusion });
     });
     // Taux de rapprochement des lignes vendues : lignes des périodes d'observation retenues (quantité > 0, hors
     // services et caisse) reliées à une référence du relevé par un rapprochement certain.
     catalogue.forEach((l, j) => {
-      if (!dansFenetre[j] || !((num(l.quantite) || 0) > 0)) return;
+      if (!dansFenetre[j] || datee[j] || !((num(l.quantite) || 0) > 0)) return;
       const n = natureDe(l, j);
       if (n && M.NATURES_HORS_STOCK.includes(n)) return;
       base.ventes.lignes += 1;
-      const g = rap.droite[j].classe === 'certain' ? rap.gauche[rap.droite[j].gauche] : null;
+      const g = releveDeLigne[j] !== null ? ident[releveDeLigne[j]] : null;
       if (g && !contradictoires.has(cleReleve(releve[g.index]))) base.ventes.rapprochees += 1;
     });
     return projeterMode1(base, o.horizon, o.aujourdhui);
@@ -633,7 +659,7 @@
     INTENTION_VENTES, NATURES_EXCLUES, SAISIES_SIMULATEUR, COLONNES_PRODUCTS,
     joursInclusifs, etatPeriode, indexerStock, trouverStock, entreeReference, construire, assembler, serie,
     compteurs, periodesPubliees, charger, nomStation, vue, chargerVue, fraicheur,
-    FENETRE_VENTES_MODE1, compteursMode1, dedoublonnerReleve, clesContradictoires, chargerMode1, construireMode1, projeterMode1,
+    FENETRE_VENTES_MODE1, compteursMode1, dedoublonnerReleve, clesContradictoires, libelleDate, chargerMode1, construireMode1, projeterMode1,
   };
   global.NexusAchatsImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

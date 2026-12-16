@@ -244,6 +244,7 @@
   .ach-fait{display:flex; flex-direction:column; gap:2px; min-width:0;}
   .ach-fait-lib{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
   .ach-fait-val{font-size:20px; line-height:1.2; overflow-wrap:anywhere;}
+  .ach-action .ach-fait-val{white-space:nowrap; overflow-wrap:normal;}
   .ach-action-phrases{font-size:13px; line-height:1.45; color:var(--t-text);}
   .ach-action-btns{display:flex; flex-wrap:wrap; gap:8px;}
   @media (max-width:599px){ .ach-action-btns .ach-btn{flex:1 1 100%; align-self:stretch;} }
@@ -332,9 +333,9 @@
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa3m4"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa3m5"></script>
 <script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
-<script src="nexus-achats-import.js?v=20261216-pa3m4"></script>
+<script src="nexus-achats-import.js?v=20261216-pa3m5"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -641,7 +642,7 @@ function peutVoirAchats(employee) {
   }
   function perimetreCtrlM1() {
     return '<p style="margin-top:10px"><button type="button" class="ach-lien" data-perimetre="1" aria-expanded="' + E.perimetre + '" aria-controls="achPerimetre">Voir le périmètre analysé</button></p>'
-      + '<div class="ach-m1-perimetre carte-op" id="achPerimetre"' + (E.perimetre ? '' : ' hidden') + '>' + perimetreM1(JEU.mode1.perimetre) + '</div>';
+      + '<div class="ach-m1-perimetre carte-op" id="achPerimetre"' + (E.perimetre ? '' : ' hidden') + '>' + notesM1() + perimetreM1(JEU.mode1.perimetre) + '</div>';
   }
   function notesM1() {
     const ag = agM1() || {};
@@ -673,7 +674,7 @@ function peutVoirAchats(employee) {
       , carteKpi({ id: 'autonomie', lib: 'Autonomie du stock relevé', bulle: iconeCarte(D.autonomie_globale.definition, 'Autonomie du stock relevé'), res: R('autonomie_globale'), general: null, valeur: valM1(resM1('autonomie_globale'), 'jours'),
         note: 'Au rythme des ventes observées.' + sansVente(g.valeur_sans_vente),
         parts: [{ id: 'autonomie', titre: 'Autonomie du stock relevé', val: '', texte: 'Valeur du stock relevé divisée par le coût d\'achat des ventes observées par jour.' }, partH] })
-    ]) + '</div>' + notesM1() + '</section>';
+    ]) + '</div></section>';
   }
   /* Contexte de la vue pilotée : relevé, observation, horizon et périmètre, dans la zone de contexte existante. */
   function contexteM1() {
@@ -696,7 +697,7 @@ function peutVoirAchats(employee) {
       + carteM1('marge', 'Rentabilité', 'Marge prévue HT sur l\'horizon', ag.marge_prevue, 'montant', hyp)
       + carteM1('autonomie', 'Rotation', 'Autonomie du stock relevé', ag.autonomie_globale, 'jours', 'Au rythme des ventes observées.' + sansVente(ag.valeur_sans_vente))
       + '</div>';
-    return etat + cartes + notesM1() + '<div class="ach-graphique carte-op" style="margin-top:10px">' + grapheGlobalM1() + '</div>' + perimetreCtrlM1();
+    return etat + cartes + '<div class="ach-graphique carte-op" style="margin-top:10px">' + grapheGlobalM1() + '</div>' + perimetreCtrlM1();
   }
   /* Bloc séparé : seulement quand une livraison existe (mode 2 piloté) ; sans livraison, le mode 1 est la vue d'ensemble. */
   function zoneMode1() {
@@ -733,13 +734,15 @@ function peutVoirAchats(employee) {
     if (!l) return tete + '<div class="ach-action carte-op" data-ref=""><p class="ach-action-phrases">Aucune référence à examiner : les ventes prévues couvrent la valeur de chaque référence relevée, ou aucune n\'est analysable.</p></div></section>';
     const fait = (lib, x) => '<div class="ach-fait"><span class="ach-fait-lib">' + lib + '</span><span class="ach-fait-val">' + x + '</span></div>';
     const lib = (id) => esc((P[id] && P[id].libelle) || id);
-    const liste = v.a_examiner.map((x) => '<li data-ref="' + esc(x.id) + '">' + lib(x.id) + ' : ' + valM1(x.valeur) + ' (' + esc(x.situation.libelle) + ')</li>').join('');
+    // Règle (PA-6 Q2, Guardian 7787424248) : cinq références au plus, puis le total, qui mène au tableau filtré.
+    const liste = v.a_examiner.slice(0, MAX_EXAMINER).map((x) => '<li data-ref="' + esc(x.id) + '">' + lib(x.id) + ' : ' + valM1(x.valeur) + ' (' + esc(x.situation.libelle) + ')</li>').join('');
     return tete + '<div class="ach-action carte-op" data-ref="' + esc(l.id) + '">'
       + '<div class="ach-action-titre">' + lib(l.id) + '</div>'
       + '<div class="ach-faits">' + fait('Valeur immobilisée', valM1(l.valeur)) + fait('Autonomie', valM1(l.autonomie, 'jours')) + fait('Couverture économique', valM1(l.couverture, 'pct')) + '</div>'
       + '<p class="ach-action-phrases" data-phrase-m1="1">' + esc(l.phrase) + '</p>'
       + '<div class="ach-action-btns"><button type="button" class="ach-btn" data-examiner="' + esc(l.id) + '">Examiner la référence</button><button type="button" class="ach-btn" data-neutre data-simuler="' + esc(l.id) + '">Simuler une commande</button></div>'
-      + '<details class="ach-m1-liste" open><summary>' + nb(v.a_examiner.length, 0) + ' référence' + (v.a_examiner.length > 1 ? 's' : '') + ' à examiner, par valeur décroissante</summary><ol data-a-examiner="1">' + liste + '</ol></details></div></section>';
+      + '<details class="ach-m1-liste" open><summary>' + nb(v.a_examiner.length, 0) + ' référence' + (v.a_examiner.length > 1 ? 's' : '') + ' à examiner, par valeur décroissante</summary><ol data-a-examiner="1">' + liste + '</ol>'
+      + '<button type="button" class="ach-lien" data-voir-examiner="1">Voir ' + (v.a_examiner.length > 1 ? 'les ' + nb(v.a_examiner.length, 0) + ' références' : 'la référence') + ' à examiner dans le tableau</button></details></div></section>';
   }
   function zoneAction() {
     if (pilotageM1()) return zoneActionM1();
@@ -925,6 +928,7 @@ function peutVoirAchats(employee) {
   const COLS_M1 = [['libelle', 'Référence'], ['couverture', 'Couverture économique'], ['situation', 'Situation'], ['autonomie', 'Autonomie'], ['marge_prevue', 'Marge prévue sur l\'horizon'], ['valeur_stock', 'Stock relevé HT'], ['fiabilite', 'Fiabilité']];
   const CLES_M1 = ['couverture', 'autonomie', 'marge_prevue', 'valeur_stock'];
   const cols = () => pilotageM1() ? COLS_M1 : COLS;
+  const MAX_EXAMINER = 5;
   function modeleLigneM1(P) {
     const v = P.vue, nd = (m) => ({ valeur: null, fiabilite: 'non_disponible', motif: m }), base = { id: P.id, libelle: P.libelle, categorie: P.categorie, m1: true, vue: v };
     if (!v || v.exclusion) {
@@ -983,9 +987,12 @@ function peutVoirAchats(employee) {
     if (FILT && FILT.modele === modele && FILT.cle === cle) return FILT.liste;
     const liste = calculerLignesFiltrees(); FILT = { modele, cle, liste }; return liste;
   }
+  const FILTRE_EXAMINER = 'a_examiner';
   function calculerLignesFiltrees() {
     const t = E.recherche.toLowerCase();
-    const L = lignesModele().filter((l) => (E.categorie === 'toutes' || l.categorie === E.categorie) && (E.filtre === 'toutes' || l.filtres.indexOf(E.filtre) >= 0) && (!t || l.libelle.toLowerCase().indexOf(t) >= 0));
+    // Filtre « à examiner » : exactement la liste de la vue (besoin résiduel positif), sans pastille propre.
+    const ex = E.filtre === FILTRE_EXAMINER ? new Set(pilotageM1() ? vueM1().a_examiner.map((x) => x.id) : []) : null;
+    const L = lignesModele().filter((l) => (E.categorie === 'toutes' || l.categorie === E.categorie) && (E.filtre === 'toutes' || (ex ? ex.has(l.id) : l.filtres.indexOf(E.filtre) >= 0)) && (!t || l.libelle.toLowerCase().indexOf(t) >= 0));
     const s = E.sens === 'asc' ? 1 : -1;
     // Une valeur absente se range toujours en dernier, dans les deux sens : jamais assimilée à zéro.
     return L.slice().sort((a, b) => { const x = valeurTri(E.tri, a), y = valeurTri(E.tri, b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * s; });
@@ -1259,9 +1266,10 @@ function peutVoirAchats(employee) {
       const t = e.target.closest ? e.target : e.target.parentElement; if (!t || !t.closest) return;
       const on = t.closest('.ach-onglet'); if (on) { aller(on.getAttribute('data-onglet')); return; }
       const al = t.closest('[data-aller]'); if (al) { aller(al.getAttribute('data-aller')); return; }
-      const tri = t.closest('[data-tri]'); if (tri) { const k = tri.getAttribute('data-tri'); if (E.tri === k) E.sens = E.sens === 'asc' ? 'desc' : 'asc'; else { E.tri = k; E.sens = 'asc'; } E.limite = TRANCHE; rendreTableaux(); return; }
+      const tri = t.closest('[data-tri]'); if (tri) { const k = tri.getAttribute('data-tri'); if (E.tri === k) E.sens = E.sens === 'asc' ? 'desc' : 'asc'; else { E.tri = k; E.sens = 'asc'; } E.triChoisi = true; E.limite = TRANCHE; rendreTableaux(); return; }
       if (t.closest('[data-plus]')) { E.limite += TRANCHE; rendreTableaux(); return; }
       if (t.closest('[data-effacer]')) { E.recherche = ''; E.filtre = 'toutes'; E.categorie = 'toutes'; E.messageFiltre = ''; E.limite = TRANCHE; rendreKpisEtTableaux(); return; }
+      if (t.closest('[data-voir-examiner]')) { E.filtre = FILTRE_EXAMINER; E.recherche = ''; E.categorie = 'toutes'; E.tri = 'valeur_stock'; E.sens = 'desc'; E.triChoisi = true; E.messageFiltre = 'Références à examiner : besoin résiduel positif, par valeur décroissante.'; E.limite = TRANCHE; rendreKpisEtTableaux(); const z = document.querySelector('[data-zone-tableau] [data-compte]'); if (z) { z.setAttribute('tabindex', '-1'); z.focus(); } return; }
       const fl = t.closest('[data-filtre]'); if (fl) { E.filtre = fl.getAttribute('data-filtre'); E.messageFiltre = ''; E.limite = TRANCHE; rendreTableaux(); const x = document.querySelector('[data-zone-tableau] [data-filtre="' + E.filtre + '"]'); if (x) x.focus(); return; }
       const det = t.closest('[data-det]'); if (det) { basculerDetail(det.getAttribute('data-det')); return; }
       const lgm = t.closest('.ach-lg-main'); if (lgm && !t.closest('button, a, select, input')) { basculerDetail(lgm.parentElement.getAttribute('data-ref')); return; }
@@ -1289,7 +1297,7 @@ function peutVoirAchats(employee) {
       const id = e.target.id, ch = e.target.getAttribute && e.target.getAttribute('data-champ');
       if (id === 'achPeriode') { E.periode = e.target.value; relire(false).then(() => { const x = $('achPeriode'); if (x) x.focus(); }); return; }
       if (id === 'achCategorie') { E.categorie = e.target.value; rendreKpisEtTableaux(); $('achCategorie').focus(); return; }
-      if (ch === 'tri' || ch === 'sens') { E[ch] = e.target.value; E.limite = TRANCHE; const sel = e.target.id; rendreTableaux(); const x = $(sel); if (x) x.focus(); }
+      if (ch === 'tri' || ch === 'sens') { E[ch] = e.target.value; E.triChoisi = true; E.limite = TRANCHE; const sel = e.target.id; rendreTableaux(); const x = $(sel); if (x) x.focus(); }
     });
     document.addEventListener('focusin', (e) => { if (e.target.id === 'achRefInput') { e.target.select(); ouvrirListeRef(''); } });
     /* Le champ garde le focus après un choix : un nouvel appui rouvre la liste. */
@@ -1346,6 +1354,8 @@ function peutVoirAchats(employee) {
     E.periode = jeu.periode ? jeu.periode.debut + '_' + jeu.periode.fin : '';
     if (E.ref && !REFS()[E.ref]) E.ref = null;
     E.params = null; E.ouvertes = {};
+    // Tri par défaut en mode 1 : valeur du stock relevé décroissante, les exclusions (valeur absente) en dernier. Un tri choisi est gardé.
+    if (!E.triChoisi) { const m = pilotageM1(); E.tri = m ? 'valeur_stock' : 'libelle'; E.sens = m ? 'desc' : 'asc'; }
   }
   function erreurLecture() { $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="alert">Les données n\'ont pas pu être lues. <button type="button" class="ach-btn" onclick="location.reload()">Réessayer</button></p>'; $('achCorps').setAttribute('data-synthese', 'pret'); }
   /* Relecture : changement de période, ou retour sur l'onglet quand un nouvel import a été publié.

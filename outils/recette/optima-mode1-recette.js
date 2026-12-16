@@ -121,23 +121,36 @@ function jeuFictif(n) {
   [ancienne].concat(periodes).forEach((p, i) => t.import_batches.push({ id: 'v' + i, site, intention: 'ventes_catalogue', statut: 'published', periode_debut: p[0], periode_fin: p[1], publie_le: p[1] + 'T08:00:00Z' }));
   t.import_batches.push({ id: 's0', site, intention: 'stock_theorique', statut: 'published', date_releve: releve, publie_le: releve + 'T08:00:00Z' });
   let id = 0;
+  // Décision du gérant (Guardian 7787641990) : dans une même catégorie fictive, le montant de recharge déclaré
+  // « Service commercial » sort du calcul ; la carte physique reste calculée. Aucune règle devinée : seule la déclaration compte.
+  const RECHARGE = 100, CARTE = 101, CAT_CARTES = 'Cartes prépayées fictives';
+  const nom = i => i === RECHARGE ? 'Recharge prépayée fictive' : i === CARTE ? 'Carte prépayée fictive' : 'Article fictif ' + String(i).padStart(5, '0');
+  const cat = i => i === RECHARGE || i === CARTE ? CAT_CARTES : 'Catégorie ' + (i % 12);
   for (let i = 1; i <= n; i++) {
-    const art = 'Article fictif ' + String(i).padStart(5, '0'), cb = String(3000000000000 + i);
-    t.stock_releves.push({ id: 'r' + i, site, releve_le: releve + 'T07:00:00Z', importe_le: releve + 'T08:00:00Z', categorie: 'Catégorie ' + (i % 12), article: art, code_barres: cb, quantite_theorique: i % 23 === 0 ? -2 : i % 17 });
+    const art = nom(i), cb = String(3000000000000 + i);
+    t.stock_releves.push({ id: 'r' + i, site, releve_le: releve + 'T07:00:00Z', importe_le: releve + 'T08:00:00Z', categorie: cat(i), article: art, code_barres: cb, quantite_theorique: i % 23 === 0 ? -2 : i % 17 });
+    if (i === RECHARGE) t.produits_nature_reference.push({ id: 'n-recharge', site, article: art, code_barres: cb, nature: 'service_commercial', declare_le: '2026-11-01T10:00:00Z' });
     if (i % 18 === 0) { // vendue avant la fenêtre, pas pendant
-      t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
+      t.products.push({ id: 'p' + (++id), site, categorie: cat(i), article: art, ca: 10, marge: 3,
         prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: 2, periode_debut: ancienne[0], periode_fin: ancienne[1], code_barres: cb });
       continue;
     }
     if (i % 27 === 0) { // jamais vendue, connue par la seule période hors circuit
-      t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 4, marge: 1,
+      t.products.push({ id: 'p' + (++id), site, categorie: cat(i), article: art, ca: 4, marge: 1,
         prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: 1, periode_debut: horsCircuit[0], periode_fin: horsCircuit[1], code_barres: cb });
       continue;
     }
     if (i % 9 === 0) continue; // jamais vendue : absente
-    periodes.forEach(p => t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
+    periodes.forEach(p => t.products.push({ id: 'p' + (++id), site, categorie: cat(i), article: art, ca: 10, marge: 3,
       prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: i % 6, periode_debut: p[0], periode_fin: p[1], code_barres: cb }));
   }
+  // Guardian 7787424248, bloquant 2 : une période hors circuit ne sert que les références absentes des périodes publiées.
+  // L'article 1, vendu dans les périodes publiées, figure aussi dans la période hors circuit à un autre prix : il n'y est pas compté.
+  if (n >= 1) t.products.push({ id: 'p' + (++id), site, categorie: cat(1), article: nom(1), ca: 50, marge: 5,
+    prix_achat: 40, prix_vente: 45, tva: 20, quantite: 1, periode_debut: horsCircuit[0], periode_fin: horsCircuit[1], code_barres: '3000000000001' });
+  // Bloquant 3 : une ligne au libellé daté (démarque) n'est ni source de prix, ni d'identification, ni vente rapprochable.
+  if (n >= 2) t.products.push({ id: 'p' + (++id), site, categorie: cat(2), article: '10-11-2026 ' + nom(2), ca: 0, marge: 0,
+    prix_achat: 40, prix_vente: 45, tva: 20, quantite: 3, periode_debut: periodes[1][0], periode_fin: periodes[1][1], code_barres: '3000000000002' });
   t.import_row_results.push({ batch_id: 's0', numero_ligne: 2, statut: 'doublon_fichier', cle_metier: 'x', valeurs: { article: 'Article fictif 00001', code_barres: '3000000000001', quantite_theorique: '99' } });
   return t;
 }
