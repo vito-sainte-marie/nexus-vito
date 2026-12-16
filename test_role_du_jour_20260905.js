@@ -198,6 +198,7 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
       const j = src.indexOf('\n}', i);
       return src.slice(0, i) + src.slice(j === -1 ? src.length : j);
     };
+    // Re-pin 86 → 87 (PA-1b, tuile Optima dans Produits) : +1 point de décision, aucun perdu (visibilité de la tuile réservée au gérant et au créateur, NEXUS-Produits-v1.html, même règle que l'accès à la page ; le manager ne la voit pas).
     // Re-pin 84 → 86 (Pilotage des achats, PA-1) : +2 points de décision, aucun perdu (la garde de gestion appelée par la page et la règle pure gérant/créateur, NEXUS-Achats-v1.html) ; le manager y est refusé.
     // Re-pin 75 → 81 : +6 points, aucun perdu (Cockpit-v2 gardé, 5 pages gardées en plus de leur test propre). Idem pour la garde partagée nexusRequireGestion (lot GARDE-GESTION-EMPLOYE-20261124) : sa définition est la règle, pas un point d'appel. Re-pin 82 → 83 : +1, écran de remplacement de périodes d'import (garde nexusRequireGestion, rôle réel du gérant ; le droit est en plus contrôlé dans la fonction SQL). Re-pin 81 → 82 : +1, section Comptes de l'équipe, Paramètres-Station (garde `nexusEstManager(employee)` sur le rôle réel, jamais le rôle du jour).
     return retirer(retirer(t, 'function nexusEstManager('), 'function nexusRequireGestion(');
@@ -215,8 +216,8 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
   }
   const permissions = Object.values(pointsParFichier).reduce((a, b) => a + b, 0);
   verifier(`les contrôles de permission sur la fiche sont intacts (${permissions}` +
-    `${permissions === 86 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
-    permissions === 86);
+    `${permissions === 87 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
+    permissions === 87);
   verifier('les ensembles de rôles autorisés restent sur la fiche employé',
     /ROLES_AUTORISES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-transferts-internes.js'))
     && /ROLES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-stock-controle-cible-v2.js')));

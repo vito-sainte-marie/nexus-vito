@@ -106,6 +106,9 @@
   .ach-delai-info:hover, .ach-delai-info[aria-expanded="true"]{color:var(--t-cyan);}
   .ach-bulle{position:fixed; z-index:50; max-width:min(320px, calc(100vw - 16px)); padding:10px 12px; background:var(--t-raised); color:var(--t-text); border:1px solid var(--t-line); border-radius:10px; font-size:13px; line-height:1.4; box-shadow:0 6px 18px color-mix(in srgb, var(--t-bg) 60%, transparent); pointer-events:none;}
   .ach-bulle[hidden]{display:none;}
+  .retour{display:inline-flex; align-items:center; min-height:44px; font-size:13.5px; color:var(--t-mid); text-decoration:none; margin-top:8px;}
+  .retour:hover{color:var(--t-text);}
+  .retour:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
   @media (prefers-reduced-motion:reduce){ .ach-zone.m-in{animation:none;} }
   .ach-nd-expl{margin-top:6px;}
   .ach-nd-motif{display:block; margin:0 0 4px; font-size:12px; line-height:1.4; font-weight:400; color:var(--t-mid);}
@@ -221,6 +224,7 @@
 <body>
 <script>/* Vue bureau : classe du corps posée avant le premier rendu (comme Cockpit), pour que la coquille soit déjà la bonne. */(function(){if(document.documentElement.classList.contains('nexus-bureau-pre'))document.body.classList.add('nexus-desktop');})();</script>
 <div class="app" id="achApp">
+  <a class="retour" href="NEXUS-Produits-v1.html" id="achRetour">‹ Produits</a>
   <div class="ach-bulle" id="achBulle" role="tooltip" hidden></div>
   <div class="ach-bandeau" role="note" id="achBandeau">Données fictives. <span>Aucune donnée de la station n'est lue.</span></div>
   <header class="header nx-entete nx-entete--grand ach-entete" id="achEntete">
