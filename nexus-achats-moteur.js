@@ -71,6 +71,41 @@
     achat_couvert: 'achat couvert par les ventes',
     echeance_couverte: 'échéance fournisseur couverte en projection',
   };
+  // Libellés des agrégats de la vue d'ensemble (PA-2b). La page les lit ici, jamais dans une chaîne locale.
+  const LIBELLES_AGREGATS = {
+    couverture_globale: 'Couverture des achats par les ventes HT',
+    besoin_cumule: 'Besoin cumulé à couvrir',
+    solde_apres_compensation: 'Solde commercial après compensation',
+    autonomie_globale: 'Autonomie du stock',
+  };
+  // Définitions des agrégats, au format d'entrée du futur référentiel (fiche #633, section 3) pour être reprises
+  // telles quelles par le lot R5. Aucun nombre dans un texte. revision et valideePar : un texte ne change pas
+  // sans nouvelle référence ; valideePar null signale un texte proposé, pas encore validé par le gérant.
+  const DEFINITIONS_AGREGATS = Object.freeze({
+    besoin_cumule: Object.freeze({
+      id: 'besoin_cumule', domaine: 'Achats', libelle: LIBELLES_AGREGATS.besoin_cumule,
+      definition: 'Somme des montants restant à couvrir, référence par référence, avant compensation par les excédents des autres.',
+      moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'agregerCommandes', role: 'règle appliquée' })]),
+      revision: 1, valideePar: '409#7768930257', fait: 'besoin_cumule_sans_compensation',
+    }),
+    solde_apres_compensation: Object.freeze({
+      id: 'solde_apres_compensation', domaine: 'Achats', libelle: LIBELLES_AGREGATS.solde_apres_compensation,
+      definition: 'Ventes attribuables moins montant des achats, sur l\'ensemble des références : les excédents des unes compensent les insuffisances des autres.',
+      moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'agregerCommandes', role: 'règle appliquée' })]),
+      revision: 1, valideePar: null, fait: 'solde_signe_apres_compensation',
+    }),
+    autonomie_globale: Object.freeze({
+      id: 'autonomie_globale', domaine: 'Achats', libelle: LIBELLES_AGREGATS.autonomie_globale,
+      definition: 'Valeur du stock au coût d\'achat divisée par le coût d\'achat des ventes d\'une journée, sur les mêmes références. Ce n\'est pas une moyenne des autonomies de chaque référence.',
+      moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'autonomieGlobale', role: 'règle appliquée' })]),
+      revision: 1, valideePar: null, fait: 'autonomie_rapport_des_sommes',
+    }),
+  });
+  VOCABULAIRE.definitions = DEFINITIONS_AGREGATS;
+  // Règle unique « achat couvert par les ventes » : couverture d'au moins 100 %. La page ne compare jamais
+  // un pourcentage à ce seuil, elle lit achat_couvert_par_les_ventes.
+  const SEUIL_COUVERTURE = 100;
+  function estCouvert(t) { return t >= SEUIL_COUVERTURE; }
   const LIBELLE_METHODE_FIFO = 'attribution économique FIFO';
   const METHODE_FIFO = LIBELLE_METHODE_FIFO + " : les ventes sont attribuées d'abord au stock antérieur, puis aux "
     + "livraisons successives dans l'ordre chronologique ; c'est une convention de calcul, elle ne décrit pas "
@@ -134,6 +169,7 @@
     date_livraison_absente: "Une date de livraison manque alors que plusieurs livraisons se suivent : l'ordre d'attribution des ventes ne peut pas être établi. Saisissez la date de chaque livraison.",
     releve_absent: "Aucun relevé de stock n'existe pour cet article. Faites un relevé, ou saisissez vous-même le stock initial dans le simulateur.",
     date_releve_absente: "Le dernier relevé de stock n'a pas de date, son ancienneté est donc inconnue. Refaites un relevé daté, ou saisissez le stock initial vous-même.",
+    serie_non_calculable: "La courbe de couverture ne peut pas être tracée : le montant de la commande ou les ventes par jour manquent.",
     releve_posterieur_a_la_reference: "Le dernier relevé est postérieur à la livraison, il ne dit rien du stock présent avant elle. Saisissez vous-même le stock initial dans le simulateur.",
   };
 
@@ -429,7 +465,7 @@
     if (!(m.v > 0)) return nonDisponible('montant_non_positif');
     const t = deuxDecimales(ca.v / m.v * 100);
     return resultat(t, pire(ca.fiabilite, m.fiabilite), ca.hypotheses.concat(m.hypotheses),
-      { unite: '%', achat_couvert_par_les_ventes: t >= 100, terme: VOCABULAIRE.achat_couvert });
+      { unite: '%', achat_couvert_par_les_ventes: estCouvert(t), terme: VOCABULAIRE.achat_couvert });
   }
 
   // Besoin de financement commercial estimé = max(0, montant − CA attribuable).
@@ -846,8 +882,307 @@
     });
   }
 
+  // ---------- PA-2b : agrégats de la vue d'ensemble (consigne Guardian #409, 7768930257) ----------
+  // Chaque agrégat est recalculé depuis les entrées, jamais lu dans un jeu de données ni recomposé depuis une
+  // valeur déjà arrondie. Libellés : LIBELLES_AGREGATS ; définitions : VOCABULAIRE.definitions.
+  const FENETRE_AUTONOMIE = 30, HISTORIQUE_MINIMAL = 7;
+
+  // Lit une ligne et la range dans « retenues » ou dans « exclusions » (motif compté, jamais un zéro).
+  function exclure(exclusions, id, m) { exclusions.push({ id: id === undefined ? null : id, motif: m }); }
+  function bilanExclusions(exclusions) {
+    const par_motif = {};
+    exclusions.forEach(x => { par_motif[x.motif] = (par_motif[x.motif] || 0) + 1; });
+    return { nombre: exclusions.length, ids: exclusions.map(x => x.id), par_motif };
+  }
+
+  // A1. Agrégats d'un périmètre (consignes 7768930257 et 7769198220, Q1). La page ne fait aucune somme.
+  // Ligne : { id, achat_ht, ca_attribuable_ht, stock, pa_ht, pv_ht, quantite_vendue, ventes_fenetre }.
+  //  - couverture_globale = Σ CA attribuable / Σ achat × 100 (les excédents compensent les insuffisances) ;
+  //    achat_couvert_par_les_ventes suit la règle unique estCouvert ;
+  //  - besoin_cumule = Σ max(0, achat − CA), référence par référence, sans compensation ;
+  //  - solde_apres_compensation = Σ CA − Σ achat, signé ;
+  //  - marge_brute = margesPeriode sur les quantités vendues et les prix ;
+  //  - valeur_stock = Σ stock × prix d'achat ; valeur_stock_sans_vente = la part des références sans vente
+  //    sur la fenêtre (« dont X € sans vente »).
+  // Chaque agrégat a sa fiabilité (la moins fiable de ses entrées retenues) et ses exclusions comptées : une
+  // référence sans commande sort de la couverture, pas de la valeur du stock.
+  function agregerCommandes(lignes) {
+    const L = copier(Array.isArray(lignes) ? lignes : []);
+    const exclusions = [];
+    let achat = 0, ca = 0, besoin = 0, n = 0, f = MESURE, hyp = [];
+    L.forEach(l => {
+      const x = l || {};
+      const a = lire(x.achat_ht), c = lire(x.ca_attribuable_ht);
+      let m = null;
+      if (a.v === null) m = 'montant_absent';
+      else if (!(a.v > 0)) m = 'montant_non_positif';
+      else if (c.v === null) m = 'ca_attribuable_absent';
+      if (m) { exclure(exclusions, x.id, m); return; }
+      achat += a.v; ca += c.v; besoin += Math.max(0, a.v - c.v); n += 1;
+      f = pire(f, a.fiabilite, c.fiabilite);
+      hyp = hyp.concat(a.hypotheses, c.hypotheses);
+    });
+    const exc = bilanExclusions(exclusions);
+    const commun = (cle) => ({ libelle: LIBELLES_AGREGATS[cle], definition_id: cle, references_retenues: n, exclusions: exc });
+    const stock = valeurStockPerimetre(L);
+    const marge = margesPeriode(L.map(x => { const y = x || {}; return { id: y.id, quantite_vendue: y.quantite_vendue, pa_ht: y.pa_ht, pv_ht: y.pv_ht }; })).totale;
+    const autres = { marge_brute: marge, valeur_stock: stock.valeur_stock, valeur_stock_sans_vente: stock.valeur_stock_sans_vente };
+    if (n === 0) {
+      return Object.assign({
+        couverture_globale: nonDisponible('montant_absent', [], commun('couverture_globale')),
+        besoin_cumule: nonDisponible('montant_absent', [], commun('besoin_cumule')),
+        solde_apres_compensation: nonDisponible('montant_absent', [], commun('solde_apres_compensation')),
+        references_retenues: 0, exclusions: exc,
+      }, autres);
+    }
+    const taux = deuxDecimales(ca / achat * 100);
+    return Object.assign({
+      couverture_globale: resultat(taux, f, hyp, Object.assign(commun('couverture_globale'),
+        { unite: '%', achat_couvert_par_les_ventes: estCouvert(taux) })),
+      besoin_cumule: montant(besoin, f, hyp, commun('besoin_cumule')),
+      solde_apres_compensation: montant(ca - achat, f, hyp, commun('solde_apres_compensation')),
+      achat_total: montant(achat, f, hyp),
+      ca_attribuable_total: montant(ca, f, hyp),
+      references_retenues: n,
+      exclusions: exc,
+    }, autres);
+  }
+
+  // Valeur du stock d'un périmètre au coût d'achat. Sans prix d'achat ou sans stock exploitable, la référence
+  // sort du total et est comptée ; une référence sans vente reste dans le total et forme aussi
+  // valeur_stock_sans_vente (ventes_fenetre égal à zéro ; inconnu, elle n'y figure pas).
+  function valeurStockPerimetre(L) {
+    const exclusions = [];
+    let valeur = 0, sansVente = 0, n = 0, f = MESURE, hyp = [];
+    L.forEach(l => {
+      const x = l || {};
+      if (x.stock === undefined && x.pa_ht === undefined) return;
+      const pa = lire(x.pa_ht), st = lire(x.stock), ve = lire(x.ventes_fenetre);
+      let m = null;
+      if (pa.v === null) m = 'prix_achat_absent';
+      else if (pa.v < 0) m = 'prix_achat_negatif';
+      else if (st.v === null) m = 'stock_absent';
+      else if (st.v < 0) m = 'stock_negatif';
+      if (m) { exclure(exclusions, x.id, m); return; }
+      valeur += st.v * pa.v; n += 1;
+      if (ve.v === 0) sansVente += st.v * pa.v;
+      f = pire(f, pa.fiabilite, st.fiabilite);
+      hyp = hyp.concat(pa.hypotheses, st.hypotheses);
+    });
+    const exc = bilanExclusions(exclusions);
+    if (exc.nombre > 0) { f = pire(f, ESTIME); hyp.push('références sans prix d\'achat ou sans stock exclues'); }
+    const extra = { references_retenues: n, exclusions: exc };
+    if (n === 0) {
+      const nd = nonDisponible(exc.nombre ? Object.keys(exc.par_motif)[0] : 'stock_absent', [], extra);
+      return { valeur_stock: nd, valeur_stock_sans_vente: nonDisponible(nd.motif, [], extra) };
+    }
+    return {
+      valeur_stock: montant(valeur, f, hyp, extra),
+      valeur_stock_sans_vente: montant(sansVente, f, hyp, Object.assign({ libelle: 'dont sans vente sur la période' }, extra)),
+    };
+  }
+
+  // A2. Autonomie du stock d'un périmètre : valeur du stock au coût d'achat divisée par le coût d'achat des
+  // ventes d'une journée, sur le même ensemble de références. Jamais une moyenne des autonomies.
+  // Ligne : { id, stock, pa_ht, ventes_fenetre } ; options : { jours_historique }.
+  //  - fenêtre = 30 jours, ou la durée réelle de l'historique si elle est plus courte ; moins de 7 jours : non disponible ;
+  //  - sans prix d'achat ou sans stock : la référence sort des deux côtés, comptée dans exclusions ;
+  //  - stock sans vente : reste au numérateur, exposé dans dont_sans_vente ;
+  //  - rupture (stock nul, ventes positives) : reste au dénominateur, comptée dans ruptures ;
+  //  - fiabilité au mieux « estime » (rythme passé prolongé).
+  function autonomieGlobale(lignes, options) {
+    const L = copier(Array.isArray(lignes) ? lignes : []);
+    const o = copier(options || {});
+    const jh = lire(o.jours_historique);
+    const base = { libelle: LIBELLES_AGREGATS.autonomie_globale, definition_id: 'autonomie_globale', unite: 'jours' };
+    if (jh.v === null || jh.v < HISTORIQUE_MINIMAL) return nonDisponible('historique_insuffisant', [], base);
+    const fenetre = Math.min(FENETRE_AUTONOMIE, jh.v);
+    const exclusions = [];
+    let valeur = 0, coutVentes = 0, sansVente = 0, ruptures = 0, n = 0, f = pire(ESTIME, jh.fiabilite), hyp = [];
+    const idsRupture = [];
+    L.forEach(l => {
+      const x = l || {};
+      const pa = lire(x.pa_ht), st = lire(x.stock), ve = lire(x.ventes_fenetre);
+      let m = null;
+      if (pa.v === null) m = 'prix_achat_absent';
+      else if (pa.v < 0) m = 'prix_achat_negatif';
+      else if (st.v === null) m = 'stock_absent';
+      else if (st.v < 0) m = 'stock_negatif';
+      else if (ve.v === null) m = 'ventes_absentes';
+      else if (ve.v < 0) m = 'ventes_negatives';
+      if (m) { exclure(exclusions, x.id, m); return; }
+      valeur += st.v * pa.v;
+      coutVentes += ve.v * pa.v;
+      if (ve.v === 0) sansVente += st.v * pa.v;
+      if (st.v === 0 && ve.v > 0) { ruptures += 1; idsRupture.push(x.id === undefined ? null : x.id); }
+      n += 1;
+      f = pire(f, pa.fiabilite, st.fiabilite, ve.fiabilite);
+      hyp = hyp.concat(pa.hypotheses, st.hypotheses, ve.hypotheses);
+    });
+    const hypFenetre = 'rythme de ventes des ' + fenetre + ' derniers jours prolongé';
+    const extra = Object.assign({}, base, {
+      fenetre_jours: fenetre,
+      references_retenues: n,
+      exclusions: bilanExclusions(exclusions),
+      ruptures: { nombre: ruptures, ids: idsRupture },
+      valeur_stock: montant(valeur, f, []),
+      dont_sans_vente: montant(sansVente, f, []),
+      ventes_fenetre: Object.assign(montant(coutVentes, f, []), { libelle: 'Ventes sur ' + fenetre + ' jours', precision: 'au coût d\'achat HT' }),
+    });
+    if (!(coutVentes > 0)) return nonDisponible('aucune_vente_observee', [hypFenetre], extra);
+    return resultat(deuxDecimales(valeur * fenetre / coutVentes), f, [hypFenetre].concat(hyp), extra);
+  }
+
+  // A3. Marge brute de la période, par référence et au total, depuis les quantités vendues et les prix
+  // (jamais depuis une marge unitaire ou un total déjà arrondis). Ligne : { id, quantite_vendue, pa_ht, pv_ht }.
+  // Chaque marge passe par margeRealisee. Une ligne sans prix exploitable sort du total, comptée dans exclusions.
+  function margesPeriode(lignes) {
+    const L = copier(Array.isArray(lignes) ? lignes : []);
+    const exclusions = [], par_reference = [];
+    let ca = 0, cout = 0, n = 0, f = MESURE, hyp = [];
+    L.forEach(l => {
+      const x = l || {};
+      const q = lire(x.quantite_vendue), pa = lire(x.pa_ht), pv = lire(x.pv_ht);
+      let m = null;
+      if (pa.v === null) m = 'prix_achat_absent';
+      else if (pa.v < 0) m = 'prix_achat_negatif';
+      else if (pv.v === null) m = 'prix_vente_absent';
+      else if (pv.v === 0) m = 'prix_vente_nul';
+      else if (pv.v < 0) m = 'prix_vente_negatif';
+      else if (q.v === null) m = 'ventes_absentes';
+      if (m) { exclure(exclusions, x.id, m); par_reference.push({ id: x.id, marge: nonDisponible(m) }); return; }
+      const fl = pire(q.fiabilite, pa.fiabilite, pv.fiabilite), hl = [].concat(q.hypotheses, pa.hypotheses, pv.hypotheses);
+      const r = margeRealisee({ ca_ht: { valeur: q.v * pv.v, fiabilite: fl, hypotheses: hl }, cout_ventes_ht: { valeur: q.v * pa.v, fiabilite: fl } });
+      par_reference.push({ id: x.id, marge: r });
+      ca += q.v * pv.v; cout += q.v * pa.v; n += 1; f = pire(f, fl); hyp = hyp.concat(hl);
+    });
+    const exc = bilanExclusions(exclusions);
+    if (exc.nombre > 0) { f = pire(f, ESTIME); hyp.push('références sans prix exploitable exclues'); }
+    const totale = n === 0 ? nonDisponible('ventes_absentes')
+      : margeRealisee({ ca_ht: { valeur: ca, fiabilite: f, hypotheses: hyp }, cout_ventes_ht: { valeur: cout, fiabilite: f } });
+    return { totale: Object.assign(totale, { references_retenues: n, exclusions: exc }), par_reference };
+  }
+
+  // A5. Filtres de la vue d'ensemble. Un seul seuil chiffré : 100 % de couverture. Aucun autre seuil, aucune
+  // catégorie de décision (pas de « conserver », « retrait », etc.).
+  const FILTRES = Object.freeze([
+    Object.freeze({ id: 'couverts', libelle: 'Couverts', regle: 'Couverture des achats par les ventes HT supérieure ou égale à 100 %.', seuil_couverture: 100 }),
+    Object.freeze({ id: 'partiellement_couverts', libelle: 'Partiellement couverts', regle: 'Couverture des achats par les ventes HT inférieure à 100 %.', seuil_couverture: 100 }),
+    Object.freeze({ id: 'donnees_a_completer', libelle: 'Données à compléter', regle: 'Au moins une valeur de la référence est non disponible.' }),
+    Object.freeze({ id: 'sans_vente_observee', libelle: 'Sans vente observée', regle: 'La référence porte le motif « Aucune vente observée ».' }),
+    Object.freeze({ id: 'ruptures_identifiees', libelle: 'Ruptures identifiées', regle: 'Stock nul alors que des ventes ont été observées.' }),
+  ]);
+  // Entrée : { couverture (résultat du moteur, avec achat_couvert_par_les_ventes), etats: [fiabilités], motifs: [codes], stock, ventes_fenetre }. Renvoie les ids des filtres.
+  function classerReference(entree) {
+    const e = copier(entree || {});
+    const ids = [];
+    const c = lire(e.couverture);
+    // Le statut rendu par le moteur prime ; à défaut, la même règle unique estCouvert.
+    const statut = e.couverture && typeof e.couverture.achat_couvert_par_les_ventes === 'boolean'
+      ? e.couverture.achat_couvert_par_les_ventes : (c.v === null ? null : estCouvert(c.v));
+    if (statut === true) ids.push('couverts');
+    if (statut === false) ids.push('partiellement_couverts');
+    const etats = (e.etats || []).concat(c.fiabilite === ND && e.couverture !== undefined ? [ND] : []);
+    if (etats.indexOf(ND) >= 0) ids.push('donnees_a_completer');
+    if ((e.motifs || []).indexOf('aucune_vente_observee') >= 0) ids.push('sans_vente_observee');
+    const st = lire(e.stock), ve = lire(e.ventes_fenetre);
+    if (st.v !== null && st.v === 0 && ve.v !== null && ve.v > 0) ids.push('ruptures_identifiees');
+    return ids;
+  }
+
+  // A7. Délai fournisseur d'un périmètre : une seule valeur s'il est commun, sinon « Délais variables ».
+  // Entrée : liste de délais en jours, null quand aucune condition n'est enregistrée (délai supposé).
+  function delaisPerimetre(delais) {
+    const L = copier(Array.isArray(delais) ? delais : []);
+    if (!L.length) return { commun: null, variable: false, suppose: true, libelle: '' };
+    let suppose = false;
+    const jours = L.map(d => { const x = lire(d); if (x.v === null) { suppose = true; return DELAI_FOURNISSEUR_SUPPOSE; } return x.v; });
+    const distincts = uniques(jours.map(String)).map(Number).sort((a, b) => a - b);
+    if (distincts.length === 1) {
+      return { commun: distincts[0], variable: false, suppose, libelle: 'délai fournisseur ' + (suppose ? 'supposé' : 'connu') + ' : ' + distincts[0] + ' jours' };
+    }
+    return { commun: null, variable: true, suppose, min: distincts[0], max: distincts[distincts.length - 1], libelle: 'Délais variables' };
+  }
+
+  // Q2 (7769198220). Série de couverture d'une commande : CA HT cumulé attribuable, jour par jour depuis la
+  // livraison, jusqu'à l'échéance fournisseur. Chaque point est le ca_attribuable rendu par analyserCommande
+  // pour les ventes cumulées à ce jour : la page trace la série, elle ne calcule rien.
+  //  - entrée : celle d'analyserCommande, avec les ventes observées depuis la livraison et jours_periode ;
+  //  - options : { pas (jours entre deux points, 5 par défaut), jours_ecoules (jours déjà réalisés) } ;
+  //  - realise (j ≤ jours_ecoules) et projection (j ≥ jours_ecoules) sont deux séries séparées, la seconde
+  //    prolonge le rythme observé et vaut au mieux « estime » ;
+  //  - point_couverture.j est le jour_de_couverture de delaiAutofinancement, jamais lu sur la courbe ;
+  //  - couverture_a_echeance : tauxAutofinancement au dernier point.
+  const HORIZON_MAX_JOURS = 365;
+  function serieCouverture(entree, options) {
+    const e = copier(entree || {});
+    const o = copier(options || {});
+    const pas = Number.isInteger(o.pas) && o.pas > 0 ? o.pas : 5;
+    const ecoules = Number.isFinite(o.jours_ecoules) && o.jours_ecoules > 0 ? o.jours_ecoules : 0;
+    const base = analyserCommande(e);
+    if (base.montant_net_commande.fiabilite === ND) return nonDisponible(base.montant_net_commande.motif || 'serie_non_calculable');
+    if (base.ventes_journalieres.fiabilite === ND) return nonDisponible(base.ventes_journalieres.motif || 'serie_non_calculable');
+    if (base.ca_attribuable.fiabilite === ND) return nonDisponible(base.ca_attribuable.motif || 'serie_non_calculable');
+    let horizon, fiabHorizon, hypHorizon, delaiSuppose;
+    const ech = base.echeance_fournisseur;
+    if (ech && ech.fiabilite !== ND) {
+      horizon = ech.delai_jours; fiabHorizon = ech.fiabilite; hypHorizon = ech.hypotheses; delaiSuppose = ech.delai_suppose;
+    } else if (ech && ech.motif !== 'date_depart_absente') {
+      return nonDisponible(ech.motif);
+    } else {
+      const d = lire(e.delai_fournisseur_jours);
+      if (d.v === null) {
+        horizon = DELAI_FOURNISSEUR_SUPPOSE; fiabHorizon = ESTIME; delaiSuppose = true;
+        hypHorizon = ['délai fournisseur inconnu : ' + DELAI_FOURNISSEUR_SUPPOSE + ' jours supposés'];
+      } else if (d.v < 0 || d.v !== Math.round(d.v)) {
+        return nonDisponible('delai_incoherent');
+      } else {
+        horizon = d.v; fiabHorizon = d.fiabilite; hypHorizon = d.hypotheses; delaiSuppose = false;
+      }
+    }
+    if (!(horizon >= 1)) return nonDisponible('serie_non_calculable');
+    horizon = Math.min(horizon, HORIZON_MAX_JOURS);
+    const vj = base.ventes_journalieres.valeur;
+    const champ = e.ventes_observees !== undefined ? 'ventes_observees' : 'ventes_previsionnelles';
+    const v0 = lire(e[champ]);
+    const jours = [];
+    for (let j = 0; j < horizon; j += pas) jours.push(j);
+    jours.push(horizon);
+    const ec = Math.min(ecoules, horizon);
+    if (ec > 0 && jours.indexOf(ec) < 0) { jours.push(ec); jours.sort((a, b) => a - b); }
+    const point = (j, f0) => {
+      const x = copier(e);
+      x[champ] = { valeur: vj * j, fiabilite: f0, hypotheses: v0.hypotheses };
+      x.jours_periode = { valeur: Math.max(j, 1), fiabilite: f0 };
+      const r = analyserCommande(x).ca_attribuable;
+      return r.fiabilite === ND ? { j, ca: null, fiabilite: ND } : { j, ca: r.valeur, fiabilite: r.fiabilite };
+    };
+    // Le point du jour écoulé porte la fiabilité des ventes observées ; les points intermédiaires du réalisé
+    // répartissent ces ventes également sur les jours (estimé), ceux de la projection prolongent le rythme (estimé).
+    const fj = j => (j === ec && ec > 0 ? v0.fiabilite : pire(ESTIME, v0.fiabilite));
+    const realise = ec > 0 ? jours.filter(j => j <= ec).map(j => point(j, fj(j))) : [];
+    const projection = jours.filter(j => j >= ec).map(j => point(j, fj(j)));
+    const achat = base.montant_net_commande.valeur;
+    const dc = base.delai_autofinancement;
+    const jc = dc && dc.fiabilite !== ND ? dc.jour_de_couverture : null;
+    const pointCouverture = jc !== null && jc <= horizon
+      ? { j: jc, ca: achat, texte: 'Couverture commerciale atteinte vers le ' + jc + 'e jour', jour_de_couverture: jc } : null;
+    const dernier = projection[projection.length - 1];
+    const aEcheance = tauxAutofinancement({ ca_attribuable_ht: { valeur: dernier.ca, fiabilite: dernier.fiabilite }, montant_ht: base.montant_net_commande });
+    const fiab = pire(fiabHorizon, ...realise.concat(projection).map(p => p.fiabilite));
+    const hyp = [].concat(base.ca_attribuable.hypotheses, hypHorizon,
+      ec > 0 ? ['ventes observées depuis la livraison, réparties également sur les jours écoulés'] : [],
+      'ventes journalières constantes sur la période');
+    return resultat({ realise, projection }, fiab, hyp, {
+      achat_ht: achat, echeance_jour: horizon, delai_suppose: !!delaiSuppose, jours_ecoules: ec,
+      realise, projection, point_couverture: pointCouverture, couverture_a_echeance: aEcheance, simulation: base.simulation,
+    });
+  }
+
   const api = {
     MESURE, ESTIME, SIMULE, NON_DISPONIBLE: ND, ETATS, LIBELLES_ETATS, LIBELLES_MOTIFS,
+    LIBELLES_AGREGATS, FILTRES, SEUIL_COUVERTURE, FENETRE_AUTONOMIE, HISTORIQUE_MINIMAL,
+    agregerCommandes, autonomieGlobale, margesPeriode, classerReference, delaisPerimetre, serieCouverture, estCouvert,
     VOCABULAIRE, LIBELLES_SITUATION, LIBELLES_STATUT, LIBELLE_METHODE_FIFO, METHODE_FIFO, DELAI_FOURNISSEUR_SUPPOSE,
     versCentimes, uniteSup, uniteInf,
     margeUnitaire, margeRealisee, tauxMarge, tauxMarque,

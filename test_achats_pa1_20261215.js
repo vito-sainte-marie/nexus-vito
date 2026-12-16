@@ -23,23 +23,23 @@ const verifJeu = (J, src) => {
   if (/vito|sainte-marie|fetch\s*\(|XMLHttpRequest|https?:\/\/|supabase/i.test(src)) r.push('réseau ou station en dur');
   const niveaux = ['mesure', 'estime', 'non_disponible'];
   const valeurs = []; J.references.forEach((x) => ['marge_unitaire', 'taux_marge', 'taux_marque', 'valeur_stock', 'autonomie_j', 'couverture', 'besoin'].forEach((k) => valeurs.push([x.id + '.' + k, x[k]])));
-  Object.keys(J.agregats).forEach((a) => { const g = J.agregats[a]; Object.keys(g.periodes).forEach((p) => valeurs.push([a + '.' + p, g.periodes[p].marge_brute])); Object.keys(g.commun).forEach((k) => valeurs.push([a + '.' + k, g.commun[k]])); });
+  // PA-2b : le jeu ne porte plus aucune valeur agrégée ; les agrégats sont calculés par le moteur (épreuve test_achats_pa2b_20261216.js).
+  if (J.agregats !== undefined) r.push('valeur agrégée écrite dans le jeu');
   valeurs.forEach(([k, o]) => { if (!o || niveaux.indexOf(o.f) < 0) r.push('fiabilité absente : ' + k); if (o && o.v === null && o.f !== 'non_disponible') r.push('absence non déclarée : ' + k); if (o && o.f === 'non_disponible' && o.v !== null) r.push('non disponible avec une valeur (zéro ?) : ' + k); });
   // Témoin du cahier, section 2 : 100 unités, achat 1,50 €, vente 3,00 €, 70 vendues à 30 jours.
   const t = J.references.find((x) => x.id === 'REF-01');
   if (!(t.couverture.v === 140 && t.commande.achat_ht === 150 && t.commande.ca_ht === 210 && t.marge_unitaire.v === 1.5 && t.valeur_stock.v === 45 && t.stock === 30 && t.commande.quantite === 100 && t.commande.ventes_attribuables === 70)) r.push('témoin section 2');
   // Le jeu ne porte plus de scénario pré-calculé : le simulateur lit le moteur (concordance avec les témoins du cahier plus bas, section A3).
   if (J.simulateur.scenarios || J.delai_fournisseur_defaut_jours !== undefined || JSON.stringify(J.simulateur.quantites_comparees) !== '[60,100,150]' || J.simulateur.jours_periode !== 30) r.push('simulateur : données de départ seulement (aucun résultat pré-calculé, aucun délai par défaut)');
-  // Arithmétique de chaque ligne et de chaque agrégat, recalculée en centimes (la page ne calcule pas : elle lit).
+  // Arithmétique de chaque ligne, recalculée en centimes (la page ne calcule pas : elle lit). Les agrégats sont éprouvés par le moteur (PA-2b).
   J.references.forEach((x) => {
     if (x.marge_unitaire.v === null) return;
     const pa = c100(x.valeur_stock.v === null ? NaN : 0); void pa;
   });
   J.references.filter((x) => x.commande).forEach((x) => { const cou = Math.round(x.commande.ca_ht * 1000 / x.commande.achat_ht) / 10; if (Math.abs(cou - x.couverture.v) > 0.051) r.push('couverture incohérente : ' + x.id); if (c100(x.besoin.v) !== Math.max(0, c100(x.commande.achat_ht) - c100(x.commande.ca_ht))) r.push('besoin incohérent : ' + x.id); });
   J.references.filter((x) => x.valeur_stock.v !== null).forEach((x) => { /* valeur = stock × prix d'achat, retrouvé par la marge et la couverture */ if (!(x.valeur_stock.v >= 0)) r.push('valeur de stock négative : ' + x.id); });
-  ['toutes', 'A', 'B', 'C'].forEach((cat) => { const L2 = J.references.filter((x) => cat === 'toutes' || x.categorie === cat); const vs = L2.reduce((t2, x) => t2 + (x.valeur_stock.v === null ? 0 : c100(x.valeur_stock.v)), 0); if (c100(J.agregats[cat].commun.valeur_stock.v) !== vs) r.push('valeur du stock agrégée : ' + cat);
-    const achat = L2.reduce((t2, x) => t2 + (x.commande ? c100(x.commande.achat_ht) : 0), 0), ca = L2.reduce((t2, x) => t2 + (x.commande ? c100(x.commande.ca_ht) : 0), 0), besoin = L2.reduce((t2, x) => t2 + (x.commande ? Math.max(0, c100(x.commande.achat_ht) - c100(x.commande.ca_ht)) : 0), 0);
-    if (Math.abs(J.agregats[cat].commun.couverture.v - Math.round(ca * 1000 / achat) / 10) > 0.051) r.push('couverture agrégée : ' + cat); if (c100(J.agregats[cat].commun.besoin.v) !== besoin) r.push('besoin agrégé : ' + cat); });
+  // Valeur de stock par ligne = stock × prix d'achat, au centime.
+  J.references.filter((x) => x.valeur_stock.v !== null).forEach((x) => { if (c100(x.valeur_stock.v) !== Math.round(x.stock * x.prix_achat_ht * 100)) r.push('valeur de stock ≠ stock × prix d\'achat : ' + x.id); });
   // Cas limites voulus (états éprouvés) : prix d'achat absent, prix de vente nul, couverture au-delà de 100 %, besoin positif, stock initial écoulé d'abord.
   const r3 = J.references.find((x) => x.id === 'REF-03'), r4 = J.references.find((x) => x.id === 'REF-04');
   if (!(r3.marge_unitaire.v === null && r3.valeur_stock.v === null && r3.couverture.v === null)) r.push('prix d\'achat absent : non rendu non disponible');
