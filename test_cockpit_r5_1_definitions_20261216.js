@@ -166,7 +166,7 @@ function api(ck, avecModule) {
     console, Number, String, Set, Date, Array, Object, Math, RegExp, isFinite, Map,
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
     NexusBadgeEtat: { classeCarte: () => '', rendu: () => '', esc: (x) => String(x) }, MOTEUR_LABEL: {}, NexusEtatsConseiller: require(path.join(ARBRE, 'nexus-etats-conseiller.js')),
-    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif', occurrencesAffichables: (s) => (s.domaine === 'fdj' ? Number((s.preuve || {}).nbOccurrencesFdj) || 0 : Number(s.recurrence_count) || 0) },
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
     preuveAffichee: () => '', NexusConseillerDonnees: { dependancesAffichables: () => [] },
   };
@@ -184,8 +184,8 @@ function gardeBulles(ck, avecModule) {
   try {
     const A = api(ck, avecModule);
     const cai = A.carteUrgence({ s: sig('caisse', 'anomalie', 61.09, {}) }, 0).carte;
-    const fdjOk = A.carteUrgence({ s: sig('fdj', 'risque_avere', 123.45, { soldeApresCompensationEur: -98.76 }) }, 1).carte;
-    const fdjKo = A.carteUrgence({ s: sig('fdj', 'signal_faible', 35.07) }, 2).carte;
+    const fdjOk = A.carteUrgence({ s: sig('fdj', 'risque_avere', 123.45, { soldeApresCompensationEur: -98.76, nbOccurrencesFdj: 2 }) }, 1).carte;
+    const fdjKo = A.carteUrgence({ s: sig('fdj', 'signal_faible', 35.07, { nbOccurrencesFdj: 2 }) }, 2).carte;
     const mar = A.carteUrgence({ s: sig('marge', 'exposition', 7.08, {}) }, 3).carte;
     A.setCaisse(new Map([['A1', { date: '2026-12-14', quart: '1', cote_dominant: 'piste', employee_id: 'e1', employee_nom: 'Employé Test A' }], ['A2', { date: '2026-12-14', quart: '2', cote_dominant: 'boutique', employee_id: null, employee_nom: null }]]));
     const planNC = A.carteUrgence({ p: { moteur: 'caisse', auditId: 'A2', decision: 'Contrôler', etat: 'x', candidate_id: 'c2' }, i: 0 }, 4).carte;

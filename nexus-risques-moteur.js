@@ -322,6 +322,8 @@
     return { manques, excedents, pireManque };
   }
 
+  const MOTIF_ECART_GRAVE = 'Un seul écart dépasse le seuil de gravité : risque avéré dès la première occurrence.';
+
   function qualifierEcartCaisse(agregation) {
     const nbNonConformes = (agregation.parStatut.anomalie || 0) + (agregation.parStatut.critique || 0);
     const dec = decomposerManquesExcedents(agregation);
@@ -335,7 +337,7 @@
     const evenementGrave = !!(dec && dec.pireManque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR);
     if (evenementGrave && RANG_NIVEAU[classification.niveau] < RANG_NIVEAU.risque_avere) {
       classification = { ...classification, niveau: 'risque_avere',
-        motif: 'Un seul écart dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
+        motif: MOTIF_ECART_GRAVE };
     }
     return {
       ...classification,
@@ -358,22 +360,48 @@
     };
   }
 
+  // RISQUES-FDJ-OCCURRENCES (409#7781718962, 409#7781902572). Une occurrence
+  // FDJ est un contrôle dont le verdict du manager est « à régulariser »
+  // (`fdj_cash_controls.statut = 'a_regulariser'`), quel que soit le montant
+  // et le sens de l'écart ; un contrôle versé continue de compter. Ce nombre
+  // est celui de la FDJ seule : la caisse garde `anomalie + critique`.
+  function compterOccurrencesFdj(agregation) {
+    const ps = (agregation && agregation.parStatut) || {};
+    return Number(ps.a_regulariser) || 0;
+  }
+
+  // Nombre d'occurrences à AFFICHER sur une carte. Pour la FDJ, le vrai
+  // compte porté par la preuve ; zéro reste zéro (le plancher à un du moteur
+  // et de la base ne s'applique pas à l'affichage : jamais « 1 occurrence »
+  // inventé). Une ligne FDJ sans ce champ (enregistrée avant ce lot) n'affiche
+  // aucun nombre jusqu'à la prochaine ouverture de FDJ Analyse.
+  function occurrencesAffichables(signal) {
+    const s = signal || {};
+    if (s.domaine === 'fdj') {
+      const n = Number((s.preuve || {}).nbOccurrencesFdj);
+      return isFinite(n) && n > 0 ? n : 0;
+    }
+    return Number(s.recurrence_count) || 0;
+  }
+
   // RQ-C1 (point 8). FDJ : impact = solde NÉGATIF après compensation
   // autorisée dans le mois. `soldesMensuels` = soldes déjà calculés par le
   // moteur FDJ (jamais recalculés ici). Un seul solde mensuel négatif
-  // au-delà du seuil de gravité = événement grave.
+  // au-delà du seuil de gravité = événement grave. Le nombre d'occurrences
+  // est celui de la FDJ (`compterOccurrencesFdj`), pas celui de la caisse.
   function qualifierEcartFdj(agregation, soldeApresCompensationEur) {
     const base = qualifierEcartCaisse(agregation);
-    if (soldeApresCompensationEur == null || !isFinite(Number(soldeApresCompensationEur))) {
-      return { ...base, preuve: { ...base.preuve, soldeApresCompensationEur: null } };
+    const nbOccurrences = compterOccurrencesFdj(agregation);
+    const soldeConnu = !(soldeApresCompensationEur == null || !isFinite(Number(soldeApresCompensationEur)));
+    const manque = soldeConnu ? (Number(soldeApresCompensationEur) < 0 ? -Number(soldeApresCompensationEur) : 0) : base.impactMesureEur;
+    let c = classifierNiveau({ impactMesureEur: manque, impactPotentielEur: null, recurrenceCount: nbOccurrences, tailleEchantillon: agregation.total });
+    const grave = soldeConnu ? manque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR : base.evenementGrave;
+    if (grave && RANG_NIVEAU[c.niveau] < RANG_NIVEAU.risque_avere) {
+      c = { ...c, niveau: 'risque_avere', motif: soldeConnu ? 'Solde négatif après compensation autorisée au-delà du seuil de gravité.' : MOTIF_ECART_GRAVE };
     }
-    const manque = Number(soldeApresCompensationEur) < 0 ? -Number(soldeApresCompensationEur) : 0;
-    const nbNonConformes = base.recurrenceCount;
-    let c = classifierNiveau({ impactMesureEur: manque, impactPotentielEur: null, recurrenceCount: nbNonConformes, tailleEchantillon: agregation.total });
-    const grave = manque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR;
-    if (grave && RANG_NIVEAU[c.niveau] < RANG_NIVEAU.risque_avere) c = { ...c, niveau: 'risque_avere', motif: 'Solde négatif après compensation autorisée au-delà du seuil de gravité.' };
-    return { ...base, ...c, impactMesureEur: manque, evenementGrave: grave,
-      preuve: { ...base.preuve, soldeApresCompensationEur: Number(soldeApresCompensationEur), evenementGrave: grave } };
+    return { ...base, ...c, recurrenceCount: nbOccurrences, impactMesureEur: manque, evenementGrave: grave,
+      preuve: { ...base.preuve, nbNonConformes: nbOccurrences, nbOccurrencesFdj: nbOccurrences,
+        soldeApresCompensationEur: soldeConnu ? Number(soldeApresCompensationEur) : null, evenementGrave: grave } };
   }
 
   // ------------------------------------------------------------
@@ -1001,7 +1029,7 @@
     NIVEAUX, RANG_NIVEAU, LABEL_NIVEAU,
     URGENCES, RANG_URGENCE, LABEL_URGENCE,
     classifierNiveau, determinerTransition, genererPhraseContexte, classifierUrgence,
-    qualifierEcartCaisse, qualifierEcartFdj, decomposerManquesExcedents, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
+    qualifierEcartCaisse, qualifierEcartFdj, compterOccurrencesFdj, occurrencesAffichables, decomposerManquesExcedents, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
     qualifierAutonomieCarburant,
     qualifierAlerteInventaire, qualifierPonctualiteCollaborateur, SEUIL_RETARDS_RECURRENTS,
     niveauConfiance,
