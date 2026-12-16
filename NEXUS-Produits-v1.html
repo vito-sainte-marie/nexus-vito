@@ -310,6 +310,7 @@ button.btn-decl.plein{background:var(--cyan);color:#fff;}
 .tuile .picto-p{display:block;width:56px;height:56px;margin-bottom:8px;}
 .tuile .t-titre{display:block;font-weight:600;font-size:14.5px;}
 .tuile .t-sous{display:block;font-size:12px;color:var(--text-mid);margin-top:4px;line-height:1.5;}
+a.tuile{display:block;text-align:left;text-decoration:none;}
 .tuile.disponible{position:relative;width:100%;text-align:left;cursor:pointer;font:inherit;transition:transform .15s,box-shadow .15s,border-color .15s;}
 .tuile.disponible::after{content:"\203A";position:absolute;right:14px;bottom:10px;font-size:22px;opacity:.8;}
 .tuile.disponible:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
@@ -1788,7 +1789,10 @@ nexusRequireAuth().then(async employee => {
   function cartesVues() {
     if (!vuesDisponibles()) return '';
     const b = k => { const i = ICONE_VUE[k]; return `<button type="button" class="tuile disponible" data-vue="${k}"><img class="picto-p" src="assets/icones/campagne/premium/${i}-96.webp" srcset="assets/icones/campagne/premium/${i}-48.webp 48w, assets/icones/campagne/premium/${i}-96.webp 96w, assets/icones/campagne/premium/${i}-144.webp 144w" sizes="56px" width="56" height="56" alt="" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='assets/icones/campagne/premium/campagne-alerte-produit-96.webp'"><span class="t-titre">${VUES[k].titre}</span><span class="t-sous">${VUES[k].sous}</span></button>`; };
-    return `<div class="tuiles" aria-label="Vues Produits">${b('produits')}${b('ventes')}${b('marges')}${b('revoir')}${b('stocks')}${b('promo')}${b('scanner')}</div>`;
+    /* Optima : simple lien vers sa page, aucun script d'Optima chargé ici ; visible au gérant et au créateur seulement (même règle que l'accès à la page). Icône de la grille la plus proche en attendant une icône dédiée : campagne-opportunites-achat. */
+    const optima = ((employee.role_reel || employee.role) === 'gerant' || employee.est_createur === true)
+      ? `<a class="tuile disponible" href="NEXUS-Achats-v1.html" data-optima="1"><img class="picto-p" src="assets/icones/campagne/premium/campagne-opportunites-achat-96.webp" srcset="assets/icones/campagne/premium/campagne-opportunites-achat-48.webp 48w, assets/icones/campagne/premium/campagne-opportunites-achat-96.webp 96w, assets/icones/campagne/premium/campagne-opportunites-achat-144.webp 144w" sizes="56px" width="56" height="56" alt=""><span class="t-titre">Optima</span><span class="t-sous">Acheter juste. Vendre mieux.</span></a>` : '';
+    return `<div class="tuiles" aria-label="Vues Produits">${b('produits')}${b('ventes')}${b('marges')}${b('revoir')}${b('stocks')}${optima}${b('promo')}${b('scanner')}</div>`;
   }
   function entetePeriodeVue(denominateur) {
     const per = PERIODE_DONNEES ? `du ${fmtDate(PERIODE_DONNEES.debut)} au ${fmtDate(PERIODE_DONNEES.fin)}` : '';
