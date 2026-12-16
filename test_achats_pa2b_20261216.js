@@ -158,8 +158,8 @@ const CAS = [
   }],
   // ---------- A5 : filtres ----------
   ['A5 définitions de filtres, sans seuil inventé', M => {
-    eq(M.FILTRES.map(f => f.id).join(','), 'couverts,partiellement_couverts,donnees_a_completer,sans_vente_observee,ruptures_identifiees', 'cinq filtres');
-    eq(M.FILTRES.map(f => f.libelle).join(','), 'Couverts,Partiellement couverts,Données à compléter,Sans vente observée,Ruptures identifiées', 'libellés');
+    eq(M.FILTRES.map(f => f.id).join(','), 'couverts,partiellement_couverts,donnees_a_completer,sans_vente_observee,ruptures_identifiees,prix_achat_a_completer', 'six filtres (PA-3 : prix d\'achat à compléter)');
+    eq(M.FILTRES.map(f => f.libelle).join(','), 'Couverts,Partiellement couverts,Données à compléter,Sans vente observée,Ruptures identifiées,Prix d\'achat à compléter', 'libellés');
     M.FILTRES.forEach(f => {
       Object.keys(f).filter(k => /seuil/.test(k)).forEach(k => eq(f[k], M.SEUIL_COUVERTURE, f.id + ' : seul seuil admis'));
       assert.ok(!/conserver|[ée]tudier|retrait|\btest\b|fid[ée]lisation|stock [àa] examiner/i.test(JSON.stringify(f)), 'catégorie de décision interdite dans ' + f.id);

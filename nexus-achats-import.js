@@ -14,6 +14,9 @@
  * Interdits (fiche #639, section 1.4) : aucune lecture de import_rows_raw ni des tables raw_*, aucune écriture,
  * aucune lecture de stock_releves pour l'état courant (il vient du moteur de stock, Q2). Une période d'import n'est
  * jamais une date d'achat : aucune date de lot ne part vers le moteur.
+ * Exception unique, le mode 1 (Guardian 7779088042) : chargerMode1 lit le dernier relevé Decenium importé dans
+ * stock_releves, filtre de site explicite, date au plus tard celle de l'analyse. Ce relevé ne sert qu'à la projection
+ * du mode 1, jamais à l'état courant du stock ni au simulateur (mode 2).
  *
  * Se charge sous Node (require) et comme script de page (window.NexusAchatsImport), après nexus-achats-moteur.js.
  */
@@ -21,6 +24,7 @@
   'use strict';
 
   const MOTEUR = global.NexusAchatsMoteur || (typeof require === 'function' ? require('./nexus-achats-moteur.js') : null);
+  const RAPPROCHEMENT = global.NexusRapprochement || (typeof require === 'function' ? require('./nexus-rapprochement.js') : null);
   const MESURE = 'mesure', ESTIME = 'estime', CALCULE = 'calcule', ND = 'non_disponible';
   const INTENTION_VENTES = 'ventes_catalogue';
   const INTENTIONS_FRAICHEUR = ['ventes_catalogue', 'stock_theorique'];
@@ -181,7 +185,8 @@
   }
 
   // Chaîne complète : mesure de Produits sur les lignes lues, puis entrées du moteur. Aucun relevé de stock n'est passé
-  // à la mesure : l'état courant du stock vient du seul moteur de stock (Q2), jamais de stock_releves.
+  // à la mesure : l'état courant du stock vient du seul moteur de stock (Q2), jamais de stock_releves (le mode 1 a
+  // son propre chargeur, chargerMode1, plus bas).
   // d : { mesure (NexusProduitsMesure), stock (NexusStock), natures, dateReference, seuilStockAncien }.
   function assembler(donnees, d) {
     const deps = d || {};
@@ -198,6 +203,7 @@
 
   // ---------- chargeur ----------
   function compteurs() { return { products: 0, import_batches: 0, import_quality_reports: 0, import_remplacements: 0, produits_nature_reference: 0, sites: 0, stock: 0, fraicheur: 0 }; }
+  function compteursMode1() { return { stock_releves: 0, products_mode1: 0, import_row_results: 0 }; }
 
   // Périodes publiées des ventes, de la plus récente à la plus ancienne (fin, puis date de publication). Identifiant : debut_fin.
   function periodesPubliees(lots) {
@@ -280,6 +286,205 @@
     } catch (e) { return repli; }
   }
 
+  // ---------- PA-3 mode 1 : projection depuis le dernier relevé de stock (Guardian 7779088042) ----------
+  // Le relevé Decenium le plus récent du site, au plus tard à la date d'analyse ; les ventes des périodes publiées
+  // qui le précèdent ; le rapprochement des noms par la règle unique (nexus-rapprochement.js) ; les calculs par les
+  // fonctions pures du moteur. Ici, rien n'est recalculé : l'adaptateur range les lignes et qualifie les entrées.
+  const FENETRE_VENTES_MODE1 = 90; // jours de products lus avant le relevé ; le moteur n'en retient que 28
+  const COLONNES_RELEVE = 'id, releve_le, importe_le, categorie, article, code_barres, quantite_theorique';
+  const DECISIONS_DEGRADEES = ['publication_deconseillee', 'bloque'];
+  const TAILLE_DOUBLONS = 1000; // une seule requête par ouverture ; au-delà, le périmètre le signale
+
+  // Clés du relevé retenu dont un doublon du fichier porte une quantité différente de la ligne gardée.
+  // La quantité d'un doublon se lit comme l'import la publierait (vide = 0).
+  function clesContradictoires(releve, doublons) {
+    const gardees = new Map();
+    (releve || []).forEach(l => gardees.set(cleReleve(l), num(l.quantite_theorique)));
+    const cles = new Set();
+    (doublons || []).forEach(d => {
+      const v = (d && d.valeurs) || {};
+      const k = cleReleve({ code_barres: v.code_barres, article: v.article });
+      if (k === 'lib:' || !gardees.has(k)) return;
+      const q = v.quantite_theorique === '' || v.quantite_theorique === null || v.quantite_theorique === undefined ? 0 : num(v.quantite_theorique);
+      if (q !== gardees.get(k)) cles.add(k);
+    });
+    return cles;
+  }
+
+  function ajouterJoursIso(iso, n) { const t = ms(iso); return t === null ? null : new Date(t + n * 86400000).toISOString().slice(0, 10); }
+  function joursManquants(q) { const j = q && q.jours_manquants; return Array.isArray(j) ? j.length : (num(j) || 0); }
+  function cleReleve(l) {
+    const cb = RAPPROCHEMENT.normaliserCode(l.code_barres);
+    return cb ? 'cb:' + cb : 'lib:' + RAPPROCHEMENT.normaliserLibelle(l.article);
+  }
+  // Un jour de relevé est un instantané complet, parfois publié en plusieurs imports le même jour : pour une même
+  // référence (code-barres, sinon libellé normalisé), la ligne la plus récente l'emporte (releve_le, importe_le, id).
+  function dedoublonnerReleve(lignes) {
+    const tri = (lignes || []).slice().sort((a, b) => String(b.releve_le || '').localeCompare(String(a.releve_le || ''))
+      || String(b.importe_le || '').localeCompare(String(a.importe_le || '')) || String(b.id || '').localeCompare(String(a.id || '')));
+    const vues = new Set(), garde = [];
+    tri.forEach(l => { const k = cleReleve(l); if (k === 'lib:' || vues.has(k)) return; vues.add(k); garde.push(l); });
+    return garde;
+  }
+
+  // Lectures du mode 1 : le jour du dernier relevé (une requête), ses lignes (pages), puis les ventes des 90 jours
+  // qui le précèdent (pages). Filtre de site explicite sur chacune. Les lots, les qualités et les natures sont ceux
+  // de charger : ils ne sont pas relus.
+  async function chargerMode1(client, site, dateAnalyse, d) {
+    if (!client) throw new Error('NexusAchatsImport : client requis');
+    if (!site) throw new Error('NexusAchatsImport : site requis');
+    const deps = d || {};
+    const L = deps.lectures || compteursMode1();
+    const analyse = jourIso(dateAnalyse);
+    if (!analyse) throw new Error('NexusAchatsImport : date d\'analyse requise');
+    const lire = async (cle, fabrique) => { L[cle] = (L[cle] || 0) + 1; const r = await fabrique(); if (r && r.error) throw r.error; return (r && r.data) || []; };
+    const paginer = async (cle, fabrique) => {
+      let toutes = [], de = 0;
+      for (;;) {
+        const page = await lire(cle, () => fabrique().range(de, de + TAILLE_PAGE - 1));
+        toutes = toutes.concat(page);
+        if (page.length < TAILLE_PAGE) return toutes;
+        de += TAILLE_PAGE;
+      }
+    };
+    const dernier = await lire('stock_releves', () => client.from('stock_releves').select('releve_le').eq('site', site)
+      .lte('releve_le', analyse + 'T23:59:59.999Z').order('releve_le', { ascending: false }).limit(1));
+    const jour = dernier[0] ? jourIso(dernier[0].releve_le) : null;
+    if (!jour) return { site, date_analyse: analyse, date_releve: null, releve: [], products: [], doublons: [], lectures: L };
+    const debutFenetre = ajouterJoursIso(jour, -(FENETRE_VENTES_MODE1 - 1));
+    // Doublons du fichier de stock retenu (Guardian 7780203099) : une seule requête, lecture seule, filtre de site
+    // par la jointure interne sur import_batches (lot stock_theorique publié du jour du relevé).
+    const [releve, products, doublons] = await Promise.all([
+      paginer('stock_releves', () => client.from('stock_releves').select(COLONNES_RELEVE).eq('site', site)
+        .gte('releve_le', jour + 'T00:00:00.000Z').lte('releve_le', jour + 'T23:59:59.999Z').order('id', { ascending: true })),
+      paginer('products_mode1', () => client.from('products').select(COLONNES_PRODUCTS).eq('site', site)
+        .gte('periode_debut', debutFenetre).lte('periode_fin', jour).order('id', { ascending: true })),
+      lire('import_row_results', () => client.from('import_row_results')
+        .select('numero_ligne, cle_metier, valeurs, import_batches!inner(site, intention, statut, date_releve)')
+        .eq('statut', 'doublon_fichier').eq('import_batches.site', site).eq('import_batches.intention', 'stock_theorique')
+        .eq('import_batches.statut', 'published').eq('import_batches.date_releve', jour)
+        .order('numero_ligne', { ascending: true }).limit(TAILLE_DOUBLONS)),
+    ]);
+    return { site, date_analyse: analyse, date_releve: jour, debut_fenetre: debutFenetre, releve, products, doublons,
+      doublons_tronques: doublons.length >= TAILLE_DOUBLONS, lectures: L };
+  }
+
+  // Assemblage pur du mode 1. brut : sortie de chargerMode1 ; o : { lots, qualites, natures, mesure (NexusProduitsMesure),
+  // alias, horizon, aujourdhui }. Rend la base (indépendante de l'horizon) et la projection à l'horizon demandé.
+  function construireMode1(brut, options) {
+    const o = options || {};
+    const M = MOTEUR, R = RAPPROCHEMENT, mesure = o.mesure;
+    const dr = brut && brut.date_releve ? jourIso(brut.date_releve) : null;
+    const base = { date_releve: dr, date_analyse: brut ? brut.date_analyse : null, references: [], lignes: [], selection: null,
+      classes: { certain: 0, ambigu: 0, absent: 0 }, ventes: { lignes: 0, rapprochees: 0 }, references_releve: 0 };
+    if (!dr) { base.selection = M.selectionnerPeriodesMode1({ date_releve: null, periodes: [] }); return projeterMode1(base, o.horizon, o.aujourdhui); }
+    // Périodes : lots de ventes publiés du site ; nombre de lignes products de la période exacte ; qualité dégradée.
+    const products = (brut.products || []).filter(r => jourIso(r.periode_debut) && jourIso(r.periode_fin));
+    const compte = new Map();
+    products.forEach(r => { const k = jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin); compte.set(k, (compte.get(k) || 0) + 1); });
+    const qualites = o.qualites || [];
+    const degrade = id => qualites.some(q => q && q.batch_id === id && (DECISIONS_DEGRADEES.includes(q.decision_recommandee) || joursManquants(q) > 0));
+    const periodes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin)
+        && jourIso(l.periode_debut) >= brut.debut_fenetre)
+      .map(l => { const debut = jourIso(l.periode_debut), fin = jourIso(l.periode_fin);
+        return { debut, fin, lignes: compte.get(debut + '_' + fin) || 0, qualite_degradee: degrade(l.id) }; });
+    const sel = M.selectionnerPeriodesMode1({ date_releve: dr, periodes });
+    base.selection = sel;
+    const retenues = new Set(((sel && sel.retenues) || []).map(p => p.debut + '_' + p.fin));
+    const droite = products.filter(r => retenues.has(jourIso(r.periode_debut) + '_' + jourIso(r.periode_fin)));
+    const releve = dedoublonnerReleve(brut.releve);
+    const rap = R.rapprocher(releve, droite, { alias: o.alias || [] });
+    const contradictoires = clesContradictoires(releve, brut.doublons);
+    base.classes = { certain: 0, ambigu: 0, absent: 0 };
+    base.doublons = { lus: (brut.doublons || []).length, references_contradictoires: 0, tronques: !!brut.doublons_tronques };
+    base.references_releve = releve.length;
+    // Natures : la lecture commune de Produits, appliquée par natureDe (déclaration au code-barres, sinon au nom
+    // unique du site, puis les règles NEXUS). Aucune règle de nature n'est réécrite ici.
+    const natures = mesure && mesure.actives ? mesure.actives(o.natures || [], 'declare_le') : [];
+    // Index des noms des ventes retenues : calculé une fois (et non par ligne, ce qui rendait l'assemblage quadratique).
+    const idxDroite = mesure && mesure.indexerParNom ? mesure.indexerParNom(droite) : new Map();
+    const natureDe = (r, i) => {
+      if (!mesure || !mesure.natureDe) return null;
+      const n = mesure.natureDe(natures, r, idxDroite.get(mesure.normaliserNom(r.article)) === i);
+      return n ? n.nature : null;
+    };
+    const idxReleve = mesure && mesure.indexerParNom ? mesure.indexerParNom(releve) : new Map();
+    const natureReleve = (r, i) => {
+      if (!mesure || !mesure.natureDe) return null;
+      const n = mesure.natureDe(natures, r, idxReleve.get(mesure.normaliserNom(r.article)) === i);
+      return n ? n.nature : null;
+    };
+    const duree = sel && sel.fiabilite !== ND ? qualifie(sel.valeur, ESTIME, sel.hypotheses) : nonDisponible((sel && sel.motif) || 'observation_insuffisante');
+    rap.gauche.forEach(g => {
+      const r = releve[g.index];
+      const contradiction = contradictoires.has(cleReleve(r));
+      const classe = contradiction ? 'ambigu' : g.classe;
+      base.classes[classe] += 1;
+      if (contradiction) base.doublons.references_contradictoires += 1;
+      const lignesVentes = classe === 'certain' ? g.droite.map(j => droite[j]) : [];
+      let nature = natureReleve(r, g.index);
+      if (!nature && lignesVentes.length) nature = natureDe(lignesVentes[0], g.droite[0]);
+      const stock = num(r.quantite_theorique);
+      const prix = classe === 'certain'
+        ? M.prixMode1({ date_releve: dr, date_analyse: base.date_analyse,
+          lignes: lignesVentes.map(l => ({ fin: jourIso(l.periode_fin), pa_ht: num(l.prix_achat), pv_ht: num(l.prix_vente) })) })
+        : { pa_ht: nonDisponible('prix_achat_inexploitable'), pv_ht: nonDisponible('prix_vente_inexploitable'), fin: null };
+      const vendu = lignesVentes.reduce((s, l) => s + (num(l.quantite) || 0), 0);
+      const entree = {
+        id: 'm' + (g.index + 1),
+        stock: stock === null ? nonDisponible('stock_nul') : qualifie(stock, MESURE, ['relevé Decenium du ' + dateFr(dr)]),
+        pa_ht: prix.pa_ht, pv_ht: prix.pv_ht,
+        quantite_vendue: qualifie(vendu, duree.fiabilite === ND ? ESTIME : duree.fiabilite, duree.hypotheses),
+        duree_jours: duree, fractionnable: false,
+      };
+      entree.exclusion = M.exclusionMode1({ nature, classe, contradiction, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht });
+      base.lignes.push(entree);
+      base.references.push({ id: entree.id, libelle: r.article || '', categorie: r.categorie || '', code_barres: r.code_barres || null,
+        classe, par: contradiction ? 'quantites_contradictoires' : g.par, nature, stock: entree.stock, pa_ht: entree.pa_ht, pv_ht: entree.pv_ht,
+        quantite_vendue: entree.quantite_vendue, prix_fin: prix.fin, exclusion: entree.exclusion });
+    });
+    // Taux de rapprochement des lignes vendues : lignes de ventes retenues (quantité > 0, hors services et caisse)
+    // reliées à une référence du relevé par un rapprochement certain.
+    droite.forEach((l, j) => {
+      if (!((num(l.quantite) || 0) > 0)) return;
+      const n = natureDe(l, j);
+      if (n && M.NATURES_HORS_STOCK.includes(n)) return;
+      base.ventes.lignes += 1;
+      const g = rap.droite[j].classe === 'certain' ? rap.gauche[rap.droite[j].gauche] : null;
+      if (g && !contradictoires.has(cleReleve(releve[g.index]))) base.ventes.rapprochees += 1;
+    });
+    return projeterMode1(base, o.horizon, o.aujourdhui);
+  }
+
+  // Projection à un horizon : tous les indicateurs dépendants sont recalculés ensemble (agrégats, série, contexte,
+  // périmètre). La page l'appelle à chaque changement d'horizon, sans relire la base.
+  function projeterMode1(base, horizon, aujourdhui) {
+    const M = MOTEUR;
+    const h = M.horizonMode1(horizon);
+    const dr = base.date_releve;
+    const agregat = M.agregerMode1(base.lignes, { horizon: h === null ? horizon : h });
+    const serie = dr ? M.serieMode1(base.lignes, { date_releve: dr, horizon: h === null ? horizon : h }) : nonDisponible('aucun_releve_stock');
+    const contexte = M.contexteMode1({ date_releve: dr, horizon: h, aujourdhui: jourIso(aujourdhui) });
+    const valorisees = agregat && agregat.references ? agregat.references.filter(r => r.projection).length : 0;
+    const parMotif = {};
+    (agregat && agregat.references ? agregat.references : []).forEach(r => { if (r.exclusion) parMotif[r.exclusion] = (parMotif[r.exclusion] || 0) + 1; });
+    const taux = (a, b) => b > 0 ? Math.round(a / b * 10000) / 100 : null;
+    const perimetre = {
+      references_releve: base.references_releve,
+      references_valorisees: valorisees,
+      taux_valorisation_stock: taux(valorisees, base.references_releve),
+      lignes_vendues: base.ventes.lignes,
+      lignes_vendues_rapprochees: base.ventes.rapprochees,
+      taux_rapprochement_ventes: taux(base.ventes.rapprochees, base.ventes.lignes),
+      classes: Object.assign({}, base.classes),
+      par_motif: parMotif,
+      quantites_par_motif: agregat && agregat.exclusions ? Object.assign({}, agregat.exclusions.quantites || {}) : {},
+      observation: base.selection,
+      doublons_releve: base.doublons ? Object.assign({}, base.doublons) : { lus: 0, references_contradictoires: 0, tronques: false },
+    };
+    return Object.assign({}, base, { horizon: h, agregat, serie, contexte, perimetre });
+  }
+
   // ---------- vue de la page ----------
   // Même forme que le jeu fictif (JEU), mais chaque valeur d'entrée du moteur reste qualifiée : aucun nombre nu.
   // Ce qu'aucun import ne fournit (commande, analyse d'une livraison, délai réel) reste absent, jamais inventé.
@@ -348,11 +553,16 @@
     if (!site) throw new Error('NexusAchatsImport : site du compte inconnu');
     const L = d.lectures || compteurs();
     if (d.relire && d.stock && d.stock.invaliderCache) d.stock.invaliderCache(site);
-    const [station, donnees] = await Promise.all([nomStation(client, site, L), charger(client, site, d.periode || null, { stock: d.stock, mesure: d.mesure, lectures: L })]);
+    // Mode 1 (sur demande de la page) : lu en parallèle ; lots, qualités et natures repris de charger, jamais relus.
+    const dateAnalyse = jourIso(d.dateAnalyse) || jourIso(d.aujourdhui) || jourIso(new Date().toISOString());
+    const [station, donnees, brut1] = await Promise.all([nomStation(client, site, L), charger(client, site, d.periode || null, { stock: d.stock, mesure: d.mesure, lectures: L }),
+      d.mode1 ? chargerMode1(client, site, dateAnalyse, { lectures: L }) : null]);
     const c = donnees.periode
       ? assembler(donnees, { mesure: d.mesure, stock: d.stock, natures: donnees.natures, dateReference: d.dateReference, seuilStockAncien: d.seuilStockAncien })
       : { periode: null, etat: etatPeriode({ periode: {}, lots: donnees.lots, aLignes: false }), references: [] };
     const v = vue(c, { station, periodes: donnees.periodes, dateReference: d.dateReference, actualisation: d.actualisation });
+    if (brut1) v.mode1 = construireMode1(brut1, { lots: donnees.lots, qualites: donnees.qualites, natures: donnees.natures, mesure: d.mesure,
+      alias: d.alias, horizon: d.horizon, aujourdhui: d.aujourdhui || dateAnalyse });
     Object.defineProperty(v, 'lectures', { value: L, enumerable: false });
     return v;
   }
@@ -372,6 +582,7 @@
     INTENTION_VENTES, NATURES_EXCLUES, SAISIES_SIMULATEUR, COLONNES_PRODUCTS,
     joursInclusifs, etatPeriode, indexerStock, trouverStock, entreeReference, construire, assembler, serie,
     compteurs, periodesPubliees, charger, nomStation, vue, chargerVue, fraicheur,
+    FENETRE_VENTES_MODE1, compteursMode1, dedoublonnerReleve, clesContradictoires, chargerMode1, construireMode1, projeterMode1,
   };
   global.NexusAchatsImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

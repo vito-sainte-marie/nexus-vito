@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+// Recette du mode 1 d'Optima (PA-3, Guardian 7779088042 et 7780203099) : projection depuis le dernier relevé de stock.
+// L'outil exécute le VRAI adaptateur (nexus-achats-import.js, chargerVue avec mode1) et le VRAI moteur
+// (nexus-achats-moteur.js) sur un export JSON local, au travers d'un client Supabase simulé en mémoire.
+// Aucune lecture de base, aucun réseau, aucun outil Supabase : l'outil ne lit que le fichier passé en argument.
+//
+// Usage :
+//   node outils/recette/optima-mode1-recette.js <export.json> [--site S] [--date AAAA-MM-JJ] [--horizon N] [--json]
+//   node outils/recette/optima-mode1-recette.js --bench <N> [--json]
+//     --site     site analysé (défaut : champ "site" du fichier) ; le client simulé filtre comme la base.
+//     --date     date d'analyse (défaut : champ "date_analyse", sinon le jour local).
+//     --horizon  horizon de financement en jours (défaut : champ "horizon", sinon 30).
+//     --json     sortie JSON (agrégats, exclusions par motif, classes, contradictions, cas particuliers).
+//     --bench N  jeu fictif généré de N références (aucun fichier lu) : mesure la durée du chargement de la page
+//                sans le mode 1 (avant) puis avec (après), sur le même jeu. Budget de la consigne : moins de 2 s.
+//
+// Format de l'export (un objet JSON ; chaque table est un tableau de lignes, colonnes de la base, tables absentes = vides) :
+//   site, date_analyse, horizon                        paramètres facultatifs (voir les options)
+//   stock_releves            { id, site, releve_le, importe_le, categorie, article, code_barres, quantite_theorique }
+//   products                 { id, site, categorie, article, ca, marge, prix_achat, prix_vente, tva, quantite,
+//                              periode_debut, periode_fin, code_barres }
+//   import_batches           { id, site, intention, statut, periode_debut, periode_fin, date_releve, publie_le }
+//                              intention 'ventes_catalogue' pour les ventes, 'stock_theorique' pour le relevé
+//   import_quality_reports   { batch_id, decision_recommandee, jours_manquants, score_qualite }
+//   import_row_results       { batch_id, numero_ligne, statut, cle_metier, valeurs }
+//                              lignes « doublon_fichier » du lot stock_theorique publié du jour du relevé ;
+//                              valeurs : { article, code_barres, quantite_theorique } telles que lues dans le fichier.
+//                              Un doublon dont la quantité diffère de la ligne gardée rend la clé ambiguë
+//                              (« Quantités contradictoires dans le relevé importé »).
+//   produits_nature_reference  déclarations de nature du site (colonnes de la table)
+//   import_remplacements     { site, periodes_retirees, lots_remplacants, cree_le }
+//   sites                    { site_id, nom_entreprise } (facultatif)
+// La jointure import_batches!inner est résolue par batch_id, comme en base : une ligne sans lot est écartée.
+//
+// DÉPÔT PUBLIC : l'export et la sortie d'une recette sur données réelles restent locaux, jamais commités
+// ni collés dans une PR. Les épreuves du dépôt n'utilisent que des magasins fictifs.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const RACINE = path.join(__dirname, '..', '..');
+const lireSource = f => fs.readFileSync(path.join(RACINE, f), 'utf8');
+
+// Modules réels, chargés comme la page les charge (mêmes fichiers, même ordre).
+function chargerModules() {
+  const sb = { console };
+  sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  ['nexus-mesure.js', 'nexus-periodes.js', 'nexus-conseiller.js', 'nexus-marge.js', 'nexus-tva-regles-pilote.js', 'nexus-produits-mesure.js',
+    'nexus-stock-moteur.js', 'nexus-achats-moteur.js', 'nexus-rapprochement.js', 'nexus-achats-import.js']
+    .forEach(f => vm.runInContext(lireSource(f), sb, { filename: f }));
+  return { mesure: sb.NexusProduitsMesure, moteur: sb.NexusAchatsMoteur, adaptateur: sb.NexusAchatsImport };
+}
+
+// ---------- client Supabase simulé, lecture seule ----------
+function client(tables) {
+  const T = t => (tables && Array.isArray(tables[t])) ? tables[t] : [];
+  const lots = new Map(T('import_batches').map(b => [b.id, b]));
+  const val = (row, col) => {
+    if (col.indexOf('.') < 0) return row[col];
+    const [a, b] = col.split('.');
+    return row[a] ? row[a][b] : undefined;
+  };
+  const cmp = (x, y) => String(x === null || x === undefined ? '' : x).localeCompare(String(y === null || y === undefined ? '' : y));
+  function requete(table) {
+    const f = [];
+    let ordre = null, de = 0, a = null, unique = false, jointure = false;
+    const q = {
+      select(cols) { jointure = /import_batches!inner\(/.test(String(cols || '')); return q; },
+      eq(c, v) { f.push(r => val(r, c) === v); return q; },
+      in(c, vs) { f.push(r => vs.includes(val(r, c))); return q; },
+      gte(c, v) { f.push(r => cmp(val(r, c), v) >= 0); return q; },
+      lte(c, v) { f.push(r => cmp(val(r, c), v) <= 0); return q; },
+      order(c, o) { ordre = { c, asc: !o || o.ascending !== false }; return q; },
+      range(x, y) { de = x; a = y; return q; },
+      limit(n) { de = 0; a = n - 1; return q; },
+      maybeSingle() { unique = true; return q; },
+      insert() { throw new Error('recette en lecture seule'); },
+      update() { throw new Error('recette en lecture seule'); },
+      upsert() { throw new Error('recette en lecture seule'); },
+      delete() { throw new Error('recette en lecture seule'); },
+      then(ok, ko) {
+        let rows = T(table).map(r => jointure ? Object.assign({}, r, { import_batches: lots.get(r.batch_id) || null }) : Object.assign({}, r));
+        if (jointure) rows = rows.filter(r => r.import_batches);
+        rows = rows.filter(r => f.every(g => g(r)));
+        if (ordre) rows.sort((x, y) => (ordre.asc ? 1 : -1) * cmp(val(x, ordre.c), val(y, ordre.c)));
+        if (a !== null) rows = rows.slice(de, a + 1);
+        const r = unique ? { data: rows[0] || null, error: null } : { data: rows, error: null };
+        return Promise.resolve(r).then(ok, ko);
+      },
+    };
+    return q;
+  }
+  return { from: requete, rpc() { throw new Error('recette : aucune RPC'); } };
+}
+
+// ---------- jeu fictif pour la mesure de durée ----------
+function jeuFictif(n) {
+  const site = 'site-fictif-recette', releve = '2026-11-30';
+  const periodes = [['2026-10-01', '2026-10-31'], ['2026-11-01', '2026-11-29']];
+  const t = { site, date_analyse: '2026-12-10', horizon: 30, stock_releves: [], products: [], import_batches: [], import_quality_reports: [],
+    import_row_results: [], produits_nature_reference: [], import_remplacements: [] };
+  periodes.forEach((p, i) => t.import_batches.push({ id: 'v' + i, site, intention: 'ventes_catalogue', statut: 'published', periode_debut: p[0], periode_fin: p[1], publie_le: p[1] + 'T08:00:00Z' }));
+  t.import_batches.push({ id: 's0', site, intention: 'stock_theorique', statut: 'published', date_releve: releve, publie_le: releve + 'T08:00:00Z' });
+  let id = 0;
+  for (let i = 1; i <= n; i++) {
+    const art = 'Article fictif ' + String(i).padStart(5, '0'), cb = String(3000000000000 + i);
+    t.stock_releves.push({ id: 'r' + i, site, releve_le: releve + 'T07:00:00Z', importe_le: releve + 'T08:00:00Z', categorie: 'Catégorie ' + (i % 12), article: art, code_barres: cb, quantite_theorique: i % 17 });
+    if (i % 9 === 0) continue; // sans vente
+    periodes.forEach(p => t.products.push({ id: 'p' + (++id), site, categorie: 'Catégorie ' + (i % 12), article: art, ca: 10, marge: 3,
+      prix_achat: 1 + (i % 5), prix_vente: 2 + (i % 7), tva: 20, quantite: i % 6, periode_debut: p[0], periode_fin: p[1], code_barres: cb }));
+  }
+  t.import_row_results.push({ batch_id: 's0', numero_ligne: 2, statut: 'doublon_fichier', cle_metier: 'x', valeurs: { article: 'Article fictif 00001', code_barres: '3000000000001', quantite_theorique: '99' } });
+  return t;
+}
+
+// ---------- exécution ----------
+async function recette(tables, o) {
+  const M = chargerModules();
+  const site = o.site || tables.site;
+  if (!site) throw new Error('site requis (--site ou champ "site")');
+  const dateAnalyse = o.date || tables.date_analyse || new Date().toISOString().slice(0, 10);
+  const horizon = o.horizon !== undefined ? o.horizon : (tables.horizon !== undefined ? tables.horizon : 30);
+  const c = client(tables);
+  const ouvrir = mode1 => M.adaptateur.chargerVue(c, { site_id: site }, { mesure: M.mesure, mode1, horizon, aujourdhui: dateAnalyse, dateAnalyse });
+  const t0 = process.hrtime.bigint();
+  await ouvrir(false);
+  const t1 = process.hrtime.bigint();
+  const v = await ouvrir(true);
+  const t2 = process.hrtime.bigint();
+  const m1 = v.mode1;
+  const ms = (x, y) => Math.round(Number(y - x) / 1e4) / 100;
+  const L = M.moteur.LIBELLES_EXCLUSIONS_MODE1;
+  const valeur = q => q && q.fiabilite !== 'non_disponible' && q.fiabilite !== undefined ? q.valeur : null;
+  const ag = m1.agregat || {};
+  const refs = new Map((m1.references || []).map(r => [r.id, r]));
+  const cas = { sans_vente: [], couverture_impossible: [], contradictions: [], ambigus: [], absents: [] };
+  (m1.lignes || []).forEach(l => {
+    const r = refs.get(l.id) || {};
+    const p = M.moteur.projectionMode1(Object.assign({}, l, { horizon: m1.horizon }));
+    const lib = r.libelle;
+    if (r.par === 'quantites_contradictoires') cas.contradictions.push(lib);
+    else if (r.classe === 'ambigu') cas.ambigus.push(lib);
+    else if (r.classe === 'absent') cas.absents.push(lib);
+    if (!l.exclusion && p.sans_vente) cas.sans_vente.push(lib);
+    if (!l.exclusion && p.couverture_impossible) cas.couverture_impossible.push(lib);
+  });
+  const per = m1.perimetre || {};
+  const sel = per.observation || {};
+  return {
+    site, date_analyse: dateAnalyse, date_releve: m1.date_releve, horizon: m1.horizon,
+    contexte: m1.contexte,
+    observation: { fiabilite: sel.fiabilite, motif: sel.motif || null, duree_jours: sel.duree_jours !== undefined ? sel.duree_jours : sel.valeur,
+      retenues: (sel.retenues || []).map(p => p.debut + ' > ' + p.fin), exclues: (sel.exclues || []).map(p => (p.debut || '') + ' > ' + (p.fin || '') + ' : ' + (p.motif || '')) },
+    agregats: {
+      valeur_stock: valeur(ag.valeur_stock), ca_prevu: valeur(ag.ca_prevu), couverture_globale: valeur(ag.couverture_globale),
+      besoin_cumule_avant_compensation: valeur(ag.besoin_cumule), solde: valeur(ag.solde), marge_prevue: valeur(ag.marge_prevue),
+      autonomie_globale: valeur(ag.autonomie_globale), valeur_sans_vente: valeur(ag.valeur_sans_vente),
+      references_retenues: ag.references_retenues, motif_non_calculable: ag.fiabilite === 'non_disponible' ? ag.motif : null,
+    },
+    classes: per.classes,
+    exclusions: M.moteur.ORDRE_EXCLUSIONS_MODE1.filter(k => (per.par_motif || {})[k]).map(k => ({ motif: k, libelle: L[k], references: per.par_motif[k], quantite: (per.quantites_par_motif || {})[k] || 0 })),
+    taux: { valorisation_stock: per.taux_valorisation_stock, references_valorisees: per.references_valorisees, references_releve: per.references_releve,
+      rapprochement_ventes: per.taux_rapprochement_ventes, lignes_vendues_rapprochees: per.lignes_vendues_rapprochees, lignes_vendues: per.lignes_vendues },
+    doublons_releve: per.doublons_releve,
+    cas_particuliers: cas,
+    lectures: v.lectures,
+    duree_ms: { avant_sans_mode1: ms(t0, t1), apres_avec_mode1: ms(t1, t2) },
+  };
+}
+
+function afficher(r) {
+  const l = [];
+  const fr = x => x === null || x === undefined ? 'ND' : (typeof x === 'number' ? x.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : String(x));
+  l.push('Site ' + r.site + ' ; analyse du ' + r.date_analyse + ' ; relevé du ' + fr(r.date_releve) + ' ; horizon ' + fr(r.horizon) + ' jours');
+  if (r.contexte && r.contexte.libelle) l.push('Contexte : ' + r.contexte.libelle + (r.contexte.historique ? ' (historique)' : ''));
+  l.push('Observation des ventes : ' + fr(r.observation.duree_jours) + ' jours, ' + fr(r.observation.fiabilite) + (r.observation.motif ? ' (' + r.observation.motif + ')' : ''));
+  r.observation.retenues.forEach(p => l.push('  retenue ' + p));
+  r.observation.exclues.forEach(p => l.push('  exclue  ' + p));
+  l.push('Agrégats :');
+  Object.keys(r.agregats).forEach(k => l.push('  ' + k + ' : ' + fr(r.agregats[k])));
+  l.push('Classes : certain ' + fr(r.classes && r.classes.certain) + ', ambigu ' + fr(r.classes && r.classes.ambigu) + ', absent ' + fr(r.classes && r.classes.absent));
+  l.push('Exclusions par motif :');
+  if (!r.exclusions.length) l.push('  aucune');
+  r.exclusions.forEach(e => l.push('  ' + e.libelle + ' : ' + e.references + ' référence(s), quantité ' + fr(e.quantite)));
+  l.push('Taux : valorisation du stock ' + fr(r.taux.valorisation_stock) + ' % (' + fr(r.taux.references_valorisees) + '/' + fr(r.taux.references_releve)
+    + ') ; rapprochement des ventes ' + fr(r.taux.rapprochement_ventes) + ' % (' + fr(r.taux.lignes_vendues_rapprochees) + '/' + fr(r.taux.lignes_vendues) + ')');
+  l.push('Doublons du relevé : ' + fr(r.doublons_releve && r.doublons_releve.lus) + ' lu(s), ' + fr(r.doublons_releve && r.doublons_releve.references_contradictoires)
+    + ' référence(s) contradictoire(s)' + (r.doublons_releve && r.doublons_releve.tronques ? ', lecture tronquée' : ''));
+  l.push('Cas particuliers :');
+  Object.keys(r.cas_particuliers).forEach(k => l.push('  ' + k + ' : ' + r.cas_particuliers[k].length + (r.cas_particuliers[k].length ? ' (' + r.cas_particuliers[k].slice(0, 5).join(' ; ') + (r.cas_particuliers[k].length > 5 ? ' ; …' : '') + ')' : '')));
+  l.push('Lectures : ' + JSON.stringify(r.lectures));
+  l.push('Durée : ' + r.duree_ms.avant_sans_mode1 + ' ms sans le mode 1, ' + r.duree_ms.apres_avec_mode1 + ' ms avec');
+  return l.join('\n');
+}
+
+function arguments_(argv) {
+  const o = { json: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--json') o.json = true;
+    else if (a === '--site') o.site = argv[++i];
+    else if (a === '--date') o.date = argv[++i];
+    else if (a === '--horizon') o.horizon = Number(argv[++i]);
+    else if (a === '--bench') o.bench = Number(argv[++i]);
+    else if (!o.fichier) o.fichier = a;
+  }
+  return o;
+}
+
+if (require.main === module) {
+  const o = arguments_(process.argv.slice(2));
+  if (!o.fichier && !o.bench) { console.error('usage : optima-mode1-recette.js <export.json> [--site S] [--date AAAA-MM-JJ] [--horizon N] [--json] | --bench N'); process.exit(2); }
+  const tables = o.bench ? jeuFictif(o.bench) : JSON.parse(fs.readFileSync(o.fichier, 'utf8'));
+  recette(tables, o).then(r => { console.log(o.json ? JSON.stringify(r, null, 1) : afficher(r)); })
+    .catch(e => { console.error('recette en échec : ' + (e && e.message || e)); process.exit(1); });
+}
+
+module.exports = { recette, client, jeuFictif, afficher };

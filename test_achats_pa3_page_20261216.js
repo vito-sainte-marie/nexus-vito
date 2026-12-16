@@ -5,6 +5,9 @@
 // Vérifié : filtre de site sur chaque requête ; nom de station du site du compte seulement (créateur compris), repli sur l'identifiant ;
 // une lecture par source à l'ouverture ; nombre de requêtes indépendant du nombre de références ; changement de période ;
 // relecture au retour sur l'onglet seulement si un import a été publié ; manager admis ; cas sans période ; échec des natures écrit.
+// Mode 1 (Guardian 7779088042, 7780203099), horloge figée au 20/11/2026 : date du relevé et « pas le stock d'aujourd'hui », âge et
+// période couverte, analyse historique selon l'horizon, horizon recalculé sans relecture, saisie libre, périmètre analysé (taux,
+// comptes par motif, quantités contradictoires), marqueur de fin d'horizon, axe qui part du relevé, filtre de site des lectures du mode 1.
 // Chaque règle a son mutant (adaptateur ou page modifiés), qui doit être détecté. Sans Playwright ou sans arbre construit : SAUTÉE et dit.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -13,10 +16,11 @@ let n = 0, echecs = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; echecs++; return false; } n++; console.log('  ok  ' + m); return true; }
 const fin = (saute) => { console.log((saute ? 'SAUTÉE ' : '') + 'test_achats_pa3_page : ' + n + ' vérifications' + (echecs ? ', ' + echecs + ' échec(s)' : '')); };
 
-const PAGE = L('NEXUS-Achats-v1.html'), IMPORT = L('nexus-achats-import.js');
+const PAGE = L('NEXUS-Achats-v1.html'), IMPORT = L('nexus-achats-import.js'), MOTEUR = L('nexus-achats-moteur.js');
 const A = 'site-fictif-a', B = 'site-fictif-b';
 const DEB = '2026-11-01', FIN = '2026-11-10', DEB0 = '2026-10-22', FIN0 = '2026-10-31';
 const NOM_A = 'Station fictive Alpha', NOM_B = 'Station fictive Beta';
+const DEB1 = '2026-11-11', DEBX = '2026-10-14', FINX = '2026-10-21', HORLOGE = '2026-11-20T10:00:00';
 
 // ---------- magasin fictif ----------
 function store(nArticles, opt) {
@@ -36,6 +40,20 @@ function store(nArticles, opt) {
     sites: [{ site_id: B, nom_entreprise: NOM_B }, { site_id: A, nom_entreprise: NOM_A }].filter((r) => !(o.sansNomA && r.site_id === A)),
     import_remplacements: [],
   };
+  // Mode 1 : relevé du 11/11 (quantités fictives), une période de plus (14/10 au 21/10 : 28 jours jointifs avant le relevé),
+  // un lot de stock publié par site et un doublon du fichier dont la quantité contredit la ligne gardée (site A, article 002).
+  if (o.mode1) {
+    const R1 = DEB1;
+    for (const [site, k] of [[A, 1], [B, 3]]) for (let i = 1; i <= nArticles; i++) products.push(ligne(site, i, k, DEBX, FINX));
+    s.import_batches.push(lot('a00', A, 'published', DEBX, FINX, '2026-10-22T08:00:00Z'), lot('b00', B, 'published', DEBX, FINX, '2026-10-22T08:00:00Z'),
+      Object.assign(lot('sA', A, 'published', null, null, R1 + 'T09:00:00Z', 'stock_theorique'), { date_releve: R1 }),
+      Object.assign(lot('sB', B, 'published', null, null, R1 + 'T09:00:00Z', 'stock_theorique'), { date_releve: R1 }));
+    s.stock_releves = [];
+    for (const [site, q] of [[A, 20], [B, 500]]) for (let i = 1; i <= Math.min(nArticles, 12); i++) s.stock_releves.push({ id: site + '-r' + i, site, releve_le: R1 + 'T07:00:00Z', importe_le: R1 + 'T09:00:00Z',
+      categorie: 'Rayon fictif', article: 'Article fictif ' + String(i).padStart(3, '0'), code_barres: null, quantite_theorique: q });
+    s.import_row_results = [{ batch_id: 'sA', numero_ligne: 14, statut: 'doublon_fichier', cle_metier: 'x', valeurs: { article: 'Article fictif 002', code_barres: null, quantite_theorique: '7' } },
+      { batch_id: 'sB', numero_ligne: 3, statut: 'doublon_fichier', cle_metier: 'y', valeurs: { article: 'Article fictif 003', code_barres: null, quantite_theorique: '1' } }];
+  }
   const etats = {};
   for (const [site, q] of [[A, 12], [B, 300]]) etats[site] = Array.from({ length: nArticles }, (_, i) => ({ produit_id: site + '-' + (i + 1), site, designation: 'Article fictif ' + String(i + 1).padStart(3, '0'), code_barres: null, actif: true, stock_theorique: q, stock_theorique_le: '2026-11-09' }));
   return { s, etats };
@@ -55,11 +73,13 @@ const STUB = `(() => {
     const src = mag().s[q.table]; if (!src) return [];
     let rows = src.filter((r) => !rls() || siteDe(r) === rls()).map((r) => Object.assign({}, r));
     const sel = (q.ops.find((o) => o[0] === 'select') || [])[1] || '';
-    if (/import_batches!inner\\(site\\)/.test(sel)) rows = rows.filter((r) => lotDe(r.batch_id)).map((r) => Object.assign(r, { import_batches: { site: lotDe(r.batch_id).site } }));
+    if (/import_batches!inner\\(/.test(sel)) rows = rows.filter((r) => lotDe(r.batch_id)).map((r) => { const l = lotDe(r.batch_id); return Object.assign(r, { import_batches: { site: l.site, intention: l.intention, statut: l.statut, date_releve: l.date_releve || null } }); });
     let de = 0, a = Infinity;
     q.ops.forEach(([op, k, v]) => {
       if (op === 'eq') rows = rows.filter((r) => champ(r, k) === v);
       else if (op === 'in') rows = rows.filter((r) => v.includes(r[k]));
+      else if (op === 'gte') rows = rows.filter((r) => champ(r, k) !== null && champ(r, k) !== undefined && String(champ(r, k)) >= String(v));
+      else if (op === 'lte') rows = rows.filter((r) => champ(r, k) !== null && champ(r, k) !== undefined && String(champ(r, k)) <= String(v));
       else if (op === 'order') rows = rows.slice().sort((x, y) => (String(x[k]) < String(y[k]) ? -1 : String(x[k]) > String(y[k]) ? 1 : 0) * (v && v.ascending === false ? -1 : 1));
       else if (op === 'range') { de = k; a = v + 1; } else if (op === 'limit') { a = de + k; }
     });
@@ -102,6 +122,7 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
   // Ouvre la page ; rend l'état lu : journal des requêtes, nom de station, textes, erreurs.
   const ouvrir = async (srv, o) => {
     const ctx = await nav.newContext({ viewport: { width: 1280, height: 900 } });
+    if (o.horloge) await ctx.clock.setFixedTime(new Date(o.horloge));
     await ctx.route('**/*', (rt) => { const u = rt.request().url(); if (u.indexOf('127.0.0.1:' + srv.port) >= 0) return rt.continue(); if (u.indexOf('supabase-js') >= 0) return rt.fulfill({ contentType: 'application/javascript', body: STUB }); return rt.abort(); });
     const m = store(o.n || 12, o.mag);
     await ctx.addInitScript((a) => { window.__EMP = a.emp; window.__MAG = a.mag; window.__RLS = a.rls; window.__PANNES = a.pannes || {}; try { localStorage.setItem('nexus_theme', 'sombre'); } catch (e) { /* sans stockage */ } },
@@ -118,6 +139,15 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
   const filtreSite = (q, site) => q.table === 'employees' || (q.table.indexOf('rpc:') === 0 ? q.ops.some((o) => o[0] === 'args' && o[1] && o[1].p_site === site)
     : q.ops.some((o) => o[0] === 'eq' && ['site', 'site_id', 'import_batches.site'].indexOf(o[1]) >= 0 && o[2] === site));
   const compte = (req, t) => req.filter((q) => q.table === t).length;
+  const M1 = { role: 'manager', mag: { mode1: true }, horloge: HORLOGE };
+  // Valeur du stock relevé du site A : 12 références × 20 unités × 1,25 € de prix d'achat (fictif), la référence contradictoire écartée : 11 × 25 €.
+  const VALEUR_A = '275,00 €';
+  const m1 = (p) => p.evaluate(() => { const q = (s) => document.querySelector(s); const t = (s) => ((q(s) || {}).textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+    const fin = q('[data-marqueur-fin]'); const pr = [...document.querySelectorAll('[data-horizon][aria-pressed="true"]')].map((b) => b.getAttribute('data-horizon')).join(',');
+    const axe = [...document.querySelectorAll('[data-graphe-m1] text.ach-g-axe')].filter((e) => e.getAttribute('text-anchor') === 'middle');
+    return { req: JSON.parse(JSON.stringify(window.__REQ || [])), releve: t('[data-releve]'), age: t('[data-age]'), historique: !!q('[data-historique]'), observation: t('[data-observation]'),
+      marqueur: fin && fin.nextElementSibling ? fin.nextElementSibling.textContent : null, axe0: axe[0] ? axe[0].textContent : null, pressed: pr,
+      valeur: t('[data-m1="valeur_stock"]'), ca: t('[data-m1="ca_prevu"]') }; });
   const lectureNom = (req) => req.filter((q) => q.table === 'sites' && q.ops.some((o) => o[0] === 'select' && /nom_entreprise/.test(o[1])));
 
   // Règles, sous forme de fonctions qui rendent un verdict (pour être rejouées sur les mutants).
@@ -142,6 +172,29 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
         detail: 'sans publication : ' + sansPub.map((q) => q.table).join(', ') + ' ; après publication : ' + compte(apres, 'products') + ' lecture products, ' + compte(apres, 'rpc:nexus_stock_lire_etat') + ' lecture stock' }; },
     // C2 (revue de Guardian sur PA-3) : le badge de la zone de contexte dit de quoi il parle, la fiabilité de l'import de la période.
     ctxFiab: async (srv) => { const { ctx, p } = await ouvrir(srv, { role: 'manager' }); const t = await p.evaluate(() => { const e = document.querySelector('.ach-contexte [data-ctx-fiab]'); return e ? e.getAttribute('data-ctx-fiab') + '|' + e.innerText.trim() : ''; }); await ctx.close(); return { ok: /^periode\|Fiabilité de l'import de la période : \S/.test(t), detail: t || 'aucun badge nommé' }; },
+    // Mode 1 : le relevé est daté, n'est jamais présenté comme le stock du jour ; âge, période couverte, observation des ventes, marqueur, axe.
+    m1Releve: async (srv) => { const { ctx, p, erreurs } = await ouvrir(srv, M1); const d = await m1(p); await ctx.close();
+      return { ok: erreurs.length === 0 && /Stock relevé le 11\/11\/2026, ce n'est pas le stock d'aujourd'hui/.test(d.releve) && /il y a 9 jours|9\s*jours/.test(d.age) && /Période couverte : du 11\/11\/2026 au 11\/12\/2026/.test(d.age)
+        && !d.historique && /du 14\/10\/2026 au 10\/11\/2026 \(28\s*jours\)/.test(d.observation) && d.marqueur === 'Horizon de 30 jours (hypothèse)' && d.axe0 === '11/11' && d.valeur && d.pressed === '30',
+        detail: [d.releve, d.age, d.observation, d.marqueur, 'axe ' + d.axe0, 'valeur ' + d.valeur, 'bouton ' + d.pressed, erreurs[0] || ''].join(' | ') }; },
+    // Horizon : raccourci et saisie libre recalculent tout ensemble, sans aucune lecture ; un horizon court rend l'analyse historique.
+    m1Horizon: async (srv) => { const { ctx, p } = await ouvrir(srv, M1); const d0 = await m1(p); await p.click('[data-horizon="15"]'); await p.waitForTimeout(150); const d1 = await m1(p);
+      await p.fill('#achHorizon', '5'); await p.waitForTimeout(150); const d2 = await m1(p); await ctx.close(); const nouv = d2.req.slice(d0.req.length);
+      return { ok: nouv.length === 0 && d1.marqueur === 'Horizon de 15 jours (hypothèse)' && d1.pressed === '15' && d1.ca !== d0.ca && !d1.historique && d2.marqueur === 'Horizon de 5 jours (hypothèse)' && d2.historique && d2.pressed === '' && /au 16\/11\/2026/.test(d2.age),
+        detail: nouv.length + ' lecture(s) ; ' + [d0.ca, d1.ca, d2.ca].join(' / ') + ' ; ' + d1.marqueur + ' ; ' + d2.marqueur + ' ; historique ' + d1.historique + '/' + d2.historique }; },
+    // Périmètre : masqué par défaut ; ouvert, il le reste quand l'horizon change, et montre les deux taux et un compte par motif, dont les quantités contradictoires.
+    m1Perimetre: async (srv) => { const { ctx, p } = await ouvrir(srv, M1); const cache = await p.evaluate(() => document.getElementById('achPerimetre').hidden); await p.click('[data-perimetre]'); await p.waitForTimeout(100);
+      const ouvert = await p.evaluate(() => !document.getElementById('achPerimetre').hidden); await p.click('[data-horizon="45"]'); await p.waitForTimeout(150);
+      const v = await p.evaluate(() => { const e = document.getElementById('achPerimetre'); const lig = (m) => { const t = e.querySelector('tr[data-motif-m1="' + m + '"] [data-nombre]'); return t ? t.textContent.trim() : null; };
+        return { cache: e.hidden, exp: document.querySelector('[data-perimetre]').getAttribute('aria-expanded'), tv: (e.querySelector('[data-taux="valorisation"]') || {}).textContent || '', tr: (e.querySelector('[data-taux="rapprochement"]') || {}).textContent || '',
+          contra: lig('quantites_contradictoires'), contraTexte: (e.querySelector('[data-contradictions]') || {}).textContent || '', texte: e.innerText }; }); await ctx.close();
+      return { ok: cache && ouvert && !v.cache && v.exp === 'true' && /%/.test(v.tv) && /%/.test(v.tr) && v.contra === '1' && /1 référence aux quantités contradictoires/.test(v.contraTexte) && /Quantités contradictoires dans le relevé importé/.test(v.texte),
+        detail: 'masqué ' + cache + ', ouvert ' + ouvert + ', après horizon ' + !v.cache + ' ; ' + v.tv.trim() + ' ; ' + v.tr.trim() + ' ; contradictoires ' + v.contra }; },
+    // Lectures du mode 1 : filtre de site explicite (créateur, qui voit tout), une seule lecture des doublons, aucune relecture à l'ouverture.
+    m1Filtre: async (srv) => { const { ctx, p } = await ouvrir(srv, Object.assign({}, M1, { role: 'createur' })); const d = await etat(p); const val = (await m1(p)).valeur; await ctx.close();
+      const m1q = d.req.filter((q) => ['stock_releves', 'import_row_results'].indexOf(q.table) >= 0 || (q.table === 'products' && q.ops.some((o) => o[0] === 'gte')));
+      const sans = m1q.filter((q) => !filtreSite(q, A));
+      return { ok: m1q.length === 4 && sans.length === 0 && compte(d.req, 'import_row_results') === 1 && val === VALEUR_A, detail: m1q.length + ' lectures du mode 1, ' + (sans.map((q) => q.table).join(', ') || 'toutes filtrées') + ' ; valeur ' + val }; },
     natures: async (srv) => { const { ctx, p } = await ouvrir(srv, { role: 'manager', pannes: { produits_nature_reference: true } }); const d = await etat(p); await ctx.close(); return { ok: /n'ont pas pu être lues/.test(d.alerte || '') && d.kpi.length === 0, detail: (d.alerte || 'aucun message').trim() }; },
   };
 
@@ -156,7 +209,10 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
     const NOMS = { filtre: 'filtre de site explicite sur chaque requête (créateur, qui voit tous les sites)', nomCreateur: 'nom de station : celui du site du compte, jamais celui de l\'autre site (créateur)',
       nomRepli: 'nom de station absent : repli sur l\'identifiant du site, jamais le nom de l\'autre site (créateur)', uneLecture: 'une lecture par source à l\'ouverture',
       parReference: 'aucune requête par référence : le nombre de requêtes ne dépend pas du nombre de références', periode: 'changement de période : une lecture products sur la période choisie, filtrée sur le site',
-      retour: 'retour sur l\'onglet : seule la fraîcheur est lue sans nouvel import ; après publication, la vue est relue', couvertureAbsente: 'couverture non calculable : tiret sur sa carte, la page reste lisible', ctxFiab: 'zone de contexte : le badge nomme la fiabilité de l\'import de la période', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
+      retour: 'retour sur l\'onglet : seule la fraîcheur est lue sans nouvel import ; après publication, la vue est relue', couvertureAbsente: 'couverture non calculable : tiret sur sa carte, la page reste lisible',
+      m1Releve: 'mode 1 : stock relevé daté et jamais présenté comme celui du jour, âge, période couverte, observation des ventes, marqueur de fin, axe depuis le relevé',
+      m1Horizon: 'mode 1 : raccourci et saisie libre recalculent sans lecture ; horizon court : analyse historique', m1Perimetre: 'mode 1 : périmètre analysé, deux taux et comptes par motif, quantités contradictoires',
+      m1Filtre: 'mode 1 : lectures filtrées sur le site, doublons lus une fois, valeur du seul site A', ctxFiab: 'zone de contexte : le badge nomme la fiabilité de l\'import de la période', natures: 'lecture des natures en échec : message écrit, aucun indicateur calculé à moitié' };
     for (const k of Object.keys(R)) { const v = await R[k](srv); ok(v.ok, NOMS[k] + ' (' + v.detail + ')'); }
     // 3. Cas sans période publiée : page calme, aucune lecture products.
     { const { ctx, p, erreurs } = await ouvrir(srv, { role: 'manager', mag: { sansLot: true } }); const d = await etat(p); await ctx.close();
@@ -176,6 +232,15 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       ['relecture au retour retirée', 'retour', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (f !== FRAICHEUR) { FRAICHEUR = f; relire(true); }', 'if (f !== FRAICHEUR) { FRAICHEUR = f; }') }],
       ['relecture à chaque retour', 'retour', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (f !== FRAICHEUR) { FRAICHEUR = f; relire(true); }', '{ FRAICHEUR = f; relire(true); }') }],
       ['badge de contexte anonyme (C2)', 'ctxFiab', { 'NEXUS-Achats-v1.html': mut(PAGE, "' · ' + badgeContexte(a) + (delai", "' · ' + fiab(fiabilitePerimetre(a)) + (delai") }],
+      ['relevé présenté sans sa date', 'm1Releve', { 'nexus-achats-moteur.js': mut(MOTEUR, ", ce n\\'est pas le stock d\\'aujourd\\'hui',", ",',") }],
+      ['analyse historique jamais signalée', 'm1Horizon', { 'NEXUS-Achats-v1.html': mut(PAGE, "(ctx.historique ? ' <span class=\"ach-m1-hist\"", "(false ? ' <span class=\"ach-m1-hist\"") }],
+      ['horizon ignoré au recalcul', 'm1Horizon', { 'NEXUS-Achats-v1.html': mut(PAGE, 'JEU.mode1 = NexusAchatsImport.projeterMode1(JEU.mode1, h, jourLocal());', 'JEU.mode1 = NexusAchatsImport.projeterMode1(JEU.mode1, 30, jourLocal());') }],
+      ['horizon relu en base', 'm1Horizon', { 'NEXUS-Achats-v1.html': mut(PAGE, 'JEU.mode1 = NexusAchatsImport.projeterMode1(JEU.mode1, h, jourLocal());', 'relire(true); return;') }],
+      ['marqueur de fin sans libellé', 'm1Releve', { 'NEXUS-Achats-v1.html': mut(PAGE, "text-anchor=\"end\">' + esc(mf.libelle) + '</text>'", "text-anchor=\"end\"></text>'") }],
+      ['doublons contradictoires ignorés', 'm1Perimetre', { 'nexus-achats-import.js': mut(IMPORT, 'if (q !== gardees.get(k)) cles.add(k);', '') }],
+      ['périmètre qui ne s\'ouvre pas', 'm1Perimetre', { 'NEXUS-Achats-v1.html': mut(PAGE, 'if (pn) pn.hidden = !E.perimetre;', '') }],
+      ['périmètre refermé au changement d\'horizon', 'm1Perimetre', { 'NEXUS-Achats-v1.html': mut(PAGE, "E.perimetre ? '' : ' hidden'", "' hidden'") }],
+      ['doublons lus sans filtre de site', 'm1Filtre', { 'nexus-achats-import.js': mut(IMPORT, ".eq('statut', 'doublon_fichier').eq('import_batches.site', site)", ".eq('statut', 'doublon_fichier')") }],
       ['natures en échec ignorées', 'natures', { 'nexus-achats-import.js': mut(IMPORT, "if (n === null) throw new Error('NexusAchatsImport : lecture des natures en échec');", 'if (n === null) return [];') }],
     ];
     // La page est servie telle que construite (?v= estampillés) : un mutant de page part de l'arbre construit, jamais de la source.
