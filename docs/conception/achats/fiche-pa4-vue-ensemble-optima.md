@@ -1,5 +1,7 @@
 # Fiche de conception PA-4 : Optima, vue d'ensemble (lots A et B du cahier du gérant)
 
+**Révision 2, après acceptation de Guardian (comm. 7769198220, #409)** : réponses Q1 à Q5 intégrées (section 15) et cinq ajustements intégrés (carte 3, tableau mobile, Couvert/Partiel, stockage, bloc prioritaire). Aucun code PA-4 avant la fusion de PA-2b.
+
 Sources : cahier du gérant (#409, comm. 7768914619) et consigne de Guardian (comm. 7768930257). Référentiel : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 7, 11, 12.1 à 12.10). Skill : `nexus-design-experience`. Fiche seulement : aucun code, aucune migration, aucune lecture de base, valeurs fictives (« Station exemple », « Référence fictive 07 »). Les nombres cités ci-dessous sont des illustrations du cahier : ils ne sont jamais écrits dans un composant, ils viennent du moteur ou du jeu fictif généré.
 
 Ordre de livraison fixé par Guardian : PA-2b (moteur, par l'autre agent) d'abord, PA-4 (cette page) ensuite, PA-3 (branchement) après. Cette fiche **cite** les sorties de PA-2b (`agregerCommandes`, autonomie globale) et ne les redéfinit pas.
@@ -40,7 +42,7 @@ Dernière actualisation le 15/12/2026 · Données estimées · Délai fournisseu
 
 | Élément | Source | Règle |
 |---|---|---|
-| Station | Configuration du site. Lecture existante à réutiliser : `sites.nom_entreprise` filtré sur `employee.site_id`, comme l'en-tête d'accueil (`NEXUS-App-v1.html`, lu, non rejoué ici). En fictif, le jeu rend « Station exemple ». | **Aucune chaîne de station en dur** dans `NEXUS-Achats-v1.html`, le moteur ni le jeu hors « Station exemple ». Repli si le nom est absent : l'identifiant du site courant, jamais le nom d'un autre site (même règle que l'accueil). Une seule lecture, pas une par référence. |
+| Station | **En PA-4 : le nom vient du jeu fictif** (« Station exemple »), aucune lecture de base. La page ne porte qu'une fonction d'affichage `afficherStation(nom)` qui reçoit le nom en paramètre. **La lecture réelle est faite en PA-3** (`sites.nom_entreprise` filtré sur `employee.site_id`, comme l'accueil, avec épreuve de non-contamination, y compris pour le créateur). | **Aucune chaîne de station en dur** dans `NEXUS-Achats-v1.html`, le moteur ni le jeu hors « Station exemple ». Repli si le nom est absent : l'identifiant du site courant, jamais le nom d'un autre site (même règle que l'accueil). Une seule lecture, pas une par référence. |
 | Période, catégorie | Sélecteurs du jeu (restent directement accessibles). | Inchangé. |
 | Dernière actualisation | Champ du jeu fictif (date). Au branchement : date de la mesure. | Format jj/mm/aaaa. |
 | Fiabilité générale | La moins fiable des entrées agrégées, lue dans la sortie de `agregerCommandes` (champ `fiabilite`). | Pastille unique, pas répétée dans les cartes quand elle est identique (règle de cellule existante : pastille seulement si elle diffère de la fiabilité générale). |
@@ -57,16 +59,16 @@ Chiffres : `montantHtml` pour tout montant (centimes réduits, toujours présent
 
 | # | Dimension | Libellé | Valeur principale | Information secondaire | Champ moteur (cité, non redéfini) |
 |---|---|---|---|---|---|
-| 1 | Rentabilité | Marge brute HT | Σ des marges réalisées de la période, au centime | « Sur la période » | Somme de `marge_realisee` par référence (`margeRealisee`, A3). Voir question Q1 : la somme doit venir du moteur. |
-| 2 | Immobilisation | Valeur du stock HT | Σ valeur du stock au coût d'achat | « Au coût d'achat » ; « dont X € sans vente sur la période » lu dans la sortie d'autonomie (A2) | Somme de `valeurStock` ; Q1. |
-| 3 | Financement | Couverture des achats | `couverture_globale` (%) | « Besoin cumulé à couvrir : X € » et « Solde commercial après compensation : Y € » | `agregerCommandes(...).couverture_globale`, `.besoin_cumule`, `.solde_apres_compensation` (A1). Libellés arbitrés : « Besoin cumulé à couvrir », « Solde commercial après compensation ». Aucun ne parle de trésorerie. |
+| 1 | Rentabilité | Marge brute HT | `marge_brute` de `agregerCommandes`, au centime | « Sur la période » | `agregerCommandes(...).marge_brute` (somme des `margeRealisee`, A3), avec fiabilité et exclusions comptées (Q1). La page ne somme rien. |
+| 2 | Immobilisation | Valeur du stock HT | `valeur_stock` de `agregerCommandes` | « Au coût d'achat » ; la mention « dont X € sans vente sur la période » (`valeur_stock_sans_vente`) est au niveau 2, pas une seconde ligne | `agregerCommandes(...).valeur_stock` et `.valeur_stock_sans_vente` (Q1). |
+| 3 | Financement | Couverture des achats | `couverture_globale` (%) | **Une seule ligne secondaire** : « Besoin cumulé : X € ⓘ » (`besoin_cumule`). Le « Solde commercial après compensation » (`solde_apres_compensation`) et la phrase de compensation passent aux niveaux 2 (bulle) et 3 (« Voir le calcul »). | `agregerCommandes(...).couverture_globale`, `.besoin_cumule`, `.solde_apres_compensation` (A1). Libellés arbitrés : « Besoin cumulé à couvrir », « Solde commercial après compensation ». Aucun ne parle de trésorerie. |
 | 4 | Rotation | Autonomie du stock | `autonomie_globale` en jours | « Ventes sur 30 jours » (rythme retenu : la fenêtre réelle si plus courte) | Sortie d'autonomie globale de PA-2b (A2). `non_disponible` avec motif (`historique_insuffisant`, `aucune_vente_observee`) : la carte affiche « Non disponible » et la phrase du motif lue dans `LIBELLES_MOTIFS`, jamais 0. |
 
-Phrase de la section 8 du cahier (acceptée par Guardian), affichée sous la carte 3 au niveau 2, valeurs prises dans les champs structurés : « Les ventes couvriraient globalement vos achats. Certaines références présentent néanmoins un montant cumulé de {besoin_cumule} restant à couvrir avant compensation par les excédents des autres produits. » Elle n'apparaît que si `couverture_globale >= 100` et `besoin_cumule > 0` ; sinon aucune phrase (jamais une explication à contresens). La page n'écrit aucun seuil : le test « >= 100 » est celui de la définition de « couvert » (`achat_couvert_par_les_ventes` de `tauxAutofinancement`), lu et non recalculé.
+Phrase de la section 8 du cahier (acceptée par Guardian), affichée au niveau 2 de la carte 3 (bulle) et reprise au niveau 3, valeurs prises dans les champs structurés : « Les ventes couvriraient globalement vos achats. Certaines références présentent néanmoins un montant cumulé de {besoin_cumule} restant à couvrir avant compensation par les excédents des autres produits. » Elle n'apparaît que si le moteur dit « couvert » (`achat_couvert_par_les_ventes` vrai) et `besoin_cumule > 0` ; sinon aucune phrase. **La page ne compare jamais un pourcentage à 100** : le statut est lu dans le champ du moteur, y compris pour la couleur de la carte 3, les filtres et la colonne Situation. Un mutant `>= 100` écrit dans la page doit être tué.
 
 Distinction à tenir dans les définitions : couverture commerciale globale, somme des besoins individuels positifs, solde après compensation, trésorerie disponible (qu'Optima ne connaît pas : aucune carte ne la présente, aucune bulle ne la laisse croire).
 
-Couleurs : valeur de la carte 3 en vert quand `couverture_globale >= 100`, en ambre en dessous (A6) ; les trois autres valeurs en couleur neutre ; aucune carte entière colorée, aucune bordure latérale.
+Couleurs : valeur de la carte 3 en vert quand le moteur dit « couvert » (`achat_couvert_par_les_ventes`), en ambre sinon (A6) ; les trois autres valeurs en couleur neutre ; aucune carte entière colorée, aucune bordure latérale.
 
 ## 5. Bloc prioritaire « À examiner en priorité »
 
@@ -86,7 +88,7 @@ Phrases (deux au plus, construites dans la page à partir des champs structurés
 
 Pas de conversion en mois, aucun seuil implicite (« plus de trois mois » de l'exemple du cahier est écarté). Si l'un des deux champs est `non_disponible`, la phrase correspondante est remplacée par le motif du moteur (`LIBELLES_MOTIFS`), pas supprimée en silence.
 
-Actions : « Examiner la référence » : sélectionne la référence dans le graphique et ouvre sa ligne de tableau (la sélection, la période, la catégorie et les filtres sont conservés). « Simuler une commande » : ouvre l'onglet Simulateur avec cette référence préremplie (paramètre de navigation, pas de rechargement ; la même référence au retour). Les deux sont de vrais boutons avec destination réelle.
+Actions : « Examiner la référence » : sélectionne la référence dans le graphique et ouvre sa ligne de tableau. La période et la catégorie sont conservées. **Si un filtre actif masque la ligne, le filtre repasse à « Toutes les références » et l'interface le dit** (« Filtre retiré pour afficher la référence », annoncé aussi aux lecteurs d'écran) ; aucune ouverture silencieuse dans le vide. « Simuler une commande » : ouvre l'onglet Simulateur avec cette référence préremplie (paramètre de navigation, pas de rechargement ; la même référence au retour). Les deux sont de vrais boutons avec destination réelle.
 
 ## 6. Graphique et synthèse économique
 
@@ -100,14 +102,14 @@ En-tête du graphique : titre « Couverture d'un achat », **sélecteur de réf�
 
 - Un seul état `refSelectionnee` pour le bloc : graphique, synthèse, bouton de simulation et titre en dépendent.
 - Défaut : la référence prioritaire si elle a une analyse de couverture exploitable (`delai_autofinancement` non « non_disponible »). Sinon la première référence exploitable, avec sa désignation écrite dans le titre.
-- Changement de référence : **désignation et valeurs se remplacent dans la même passe de rendu** (un seul `innerHTML` ou une seule transaction DOM ; transition ~200 ms via `NexusReveal.Transition.vers`, jamais l'ancienne valeur sous la nouvelle désignation). La sélection survit à l'ouverture de la fiche et au retour du simulateur (état conservé dans la page, `sessionStorage` pour le retour).
+- Changement de référence : **désignation et valeurs se remplacent dans la même passe de rendu** (un seul `innerHTML` ou une seule transaction DOM ; transition ~200 ms via `NexusReveal.Transition.vers`, jamais l'ancienne valeur sous la nouvelle désignation). La sélection survit à l'ouverture de la fiche et au retour du simulateur (état conservé dans la page ; `sessionStorage` pour le retour, **chaque lecture et chaque écriture dans un `try/catch`** : sans stockage, retour à la sélection par défaut, sans erreur).
 - Aucune donnée de deux références dans un même bloc.
 
 ### 6.3 Courbes
 
 Courbe des ventes cumulées HT réalisées, projection en pointillés, ligne horizontale du montant de l'achat, repère vertical de l'échéance fournisseur, point de couverture, valeurs au survol ou au toucher (lecture clavier : points focalisables).
 
-Source des courbes : **le moteur actuel ne fournit pas de série cumulée** (il donne le point de couverture, pas la courbe). Aucune série n'est calculée dans la page (12.4). Question Q2 : une fonction de série de couverture dans le moteur (PA-2b ou lot suivant) ; en attendant, le jeu fictif porte la série de la référence (entrée qualifiée) et l'épreuve vérifie que le point de couverture du graphique est le `jour_de_couverture` du moteur.
+Source des courbes : **`serieCouverture` de `nexus-achats-moteur.js`, livrée par PA-2b** (réponse Q2) avec des entrées qualifiées : réalisé et projection séparés, point de couverture identique à `jour_de_couverture`. Le jeu fictif porte les ventes d'entrée, jamais la courbe toute faite. Aucune série n'est calculée dans la page (12.4). L'épreuve vérifie que le point de couverture du graphique est le `jour_de_couverture` ; un point qui diverge est un mutant tué.
 
 ### 6.4 Synthèse économique : chaque ligne et son champ moteur
 
@@ -139,12 +141,16 @@ Colonnes bureau : Référence (désignation lisible, tronquée avec info-bulle),
 | Autonomie | `couvertureStock` |
 | Stock HT | `valeurStock` |
 | Couverture | `taux_autofinancement` |
-| Situation | Dérivée des états existants (couvert si couverture >= 100, partiel sinon, motif de `LIBELLES_SITUATION`) |
+| Situation | Trois valeurs seulement : « Couvert », « Partiel », « Non déterminée », lues dans `achat_couvert_par_les_ventes` (jamais en comparant un pourcentage à 100). Le motif d'indisponibilité ne va ni dans Situation ni dans Fiabilité. |
 | Fiabilité | fiabilité de la valeur la moins fiable de la ligne (pastille) |
+
+### 7.0 Tableau en mobile (moins de 600 px)
+
+Chaque référence devient une ligne de liste compacte : désignation (et motif synthétique s'il y en a un), puis deux valeurs (Stock HT et Couverture), puis un chevron. Les autres colonnes (marges, autonomie, situation, fiabilité) vont dans le détail ouvert au clic. Recherche et filtres restent disponibles ; le tri se fait par un sélecteur « Trier par » (champ et sens). Aucun défilement horizontal. Cibles de 44 px. Épreuve à 320 et 390 px (section 14).
 
 ### 7.1 Données manquantes : une ligne compacte
 
-Sous la désignation, un motif synthétique d'une ligne (« Prix d'achat manquant ⓘ »). Plusieurs manques : une qualification synthétique (« Données à compléter (3) ») ; la liste complète dans le détail ouvert au clic, où chaque manque affiche le texte du moteur (`LIBELLES_MOTIFS`). La hauteur de la ligne ne change pas.
+Le motif d'indisponibilité se lit ici, sous la désignation (pas dans les colonnes Situation ni Fiabilité) : un motif synthétique d'une ligne (« Prix d'achat manquant ⓘ »). Plusieurs manques : une qualification synthétique (« Données à compléter (3) ») ; la liste complète dans le détail ouvert au clic, où chaque manque affiche le texte du moteur (`LIBELLES_MOTIFS`). La hauteur de la ligne ne change pas.
 
 ### 7.2 Le tiret « — » reste explicite et accessible
 
@@ -154,7 +160,7 @@ Une valeur `non_disponible` s'affiche « — » avec un texte accessible : `<spa
 
 Deux champs distincts dans le modèle de la ligne (`situation`, `fiabilite`) et deux restitutions : la situation en texte (« Couvert », « Partiel », « Prix manquant »), la fiabilité en pastille des quatre états. « Couvert et estimé », « Partiel et mesuré » se lisent côte à côte ; aucune ne se déduit de l'autre.
 
-Couleurs : vert sur la seule valeur de couverture >= 100 %, ambre en dessous, gris pour l'indisponible ; jamais une ligne entière colorée (A6).
+Couleurs : vert sur la seule valeur de couverture quand le moteur dit « couvert » (`achat_couvert_par_les_ventes`), ambre sinon, gris pour l'indisponible ; jamais une ligne entière colorée (A6).
 
 ## 8. Filtres rapides (A5)
 
@@ -162,8 +168,8 @@ Pastilles sous la recherche, sélection unique, « Toutes les références » pa
 
 | Filtre | Définition (existante) |
 |---|---|
-| Achats couverts | couverture >= 100 % (`achat_couvert_par_les_ventes`) |
-| Achats partiellement couverts | couverture < 100 % |
+| Achats couverts | `achat_couvert_par_les_ventes` vrai (champ du moteur, pas une comparaison dans la page) |
+| Achats partiellement couverts | `achat_couvert_par_les_ventes` faux |
 | Données à compléter | au moins un champ `non_disponible` |
 | Sans vente observée | motif existant (`aucune_vente_observee`) |
 | Ruptures identifiées | stock nul avec des ventes |
@@ -175,7 +181,7 @@ Non créés (règle à valider, donc pas de seuil) : « Stock à examiner », Co
 | Niveau | Contenu | Source |
 |---|---|---|
 | 1 Lecture immédiate | Libellé, valeur, qualification utile, information secondaire courte. | Moteur |
-| 2 Compréhension | Au survol, au focus ou au toucher de (i) : définition, signification, hypothèses, limites. Zone tactile de 44 px (12.7). | `nexus-definitions.js` (les définitions de « autonomie globale », « besoin cumulé », « solde après compensation » y sont ajoutées dans PA-2b, avec test de concordance). Tant que le fichier n'est pas livré (lot R5), textes locaux marqués « à migrer », comme aujourd'hui. |
+| 2 Compréhension | Au survol, au focus ou au toucher de (i) : définition, signification, hypothèses, limites. Zone tactile de 44 px (12.7). | Le `VOCABULAIRE` exporté par `nexus-achats-moteur.js` : les définitions d'« autonomie globale », de « besoin cumulé » et de « solde après compensation » y sont ajoutées (PA-2b), dans un format directement reprenable par le lot R5. **`nexus-definitions.js` n'est pas créé** (lot R5, sans GO). La page lit ces textes dans l'export du moteur, aucune chaîne locale. Les textes existants marqués « à migrer » restent tels quels. |
 | 3 Vérification | Action « Voir le calcul » : formule, données utilisées, sources, périodes, exclusions (comptées), méthode FIFO (`LIBELLE_METHODE_FIFO`), fiabilité, date d'actualisation. | **Lu dans la sortie du moteur** (`hypotheses`, exclusions comptées de `agregerCommandes`, `libelle_methode`). Aucune formule n'est réécrite dans la page. |
 
 ## 10. Couleurs et mouvement
@@ -191,7 +197,7 @@ Générateur déterministe `genererJeuAchats(n, graine)` (fichier d'outillage de
 - **Rendu progressif** : au plus 200 lignes dans le DOM au premier rendu ; au-delà, chargement par tranches de 200 au défilement (ou bouton « Afficher 200 de plus » au clavier). Tri et filtre opèrent sur le tableau de données, pas sur le DOM.
 - **Détails** : construits à l'ouverture d'une ligne seulement ; jamais tous à l'ouverture de la page.
 - **Aucune requête par référence** : épreuve qui compte les requêtes réseau (zéro après le chargement du jeu) et interdit `nexusClient.from` dans la page pour ces vues.
-- **Mesures avant et après** (Playwright, processeur ralenti six fois, 12 contextes comme en 12.10) : chargement, premier rendu, filtre, tri, ouverture d'un détail, CLS. Les seuils de recette ne sont pas inventés ici : la fiche s'engage sur la mesure avant/après, pas sur un chiffre ; Guardian fixe le seuil à la revue (Q4).
+- **Mesures avant et après** (Playwright, processeur ralenti six fois, 12 contextes comme en 12.10) : chargement, premier rendu, filtre, tri, ouverture d'un détail, CLS. **Seuils de recette (Guardian, Q4), à 3 000 références sur le banc sans ralentissement du processeur** : premier rendu utile (contexte, cartes, bloc prioritaire) ≤ 2 s ; filtre et tri ≤ 200 ms ; ouverture d'un détail ≤ 100 ms ; changement de référence dans le graphique ≤ 200 ms ; CLS 0. **Processeur ralenti six fois : mesures rapportées, sans seuil.** **Mesure avant intervention sur la page actuelle** (jeu fictif actuel et, si possible, un jeu généré de 100 références), jointe pour comparaison.
 
 ## 12. Formats de recette (faits par Guardian ; liste des états à capturer)
 
@@ -215,23 +221,32 @@ Constat : `.retour` est `display:inline-flex` avec la page entière comme zone c
 | Une seule référence par bloc | titre, graphique, synthèse et action portent le même code ; pendant le changement, jamais l'ancienne valeur sous la nouvelle désignation (échantillonnage à chaque image) | remplacement en deux temps ; graphique figé sur REF-01 |
 | Sélection par défaut | prioritaire si exploitable, sinon première exploitable | toujours REF-01 |
 | Synthèse = champs de `analyserCommande` | chaque ligne égale le champ du tableau 6.4 ; « J19 » et « d'avance » égaux à `jour_de_couverture` et `avance_retard` | valeur d'une autre référence ; texte lu dans une phrase du moteur |
+| Couvert / Partiel lu dans le moteur | colonne Situation, filtres, couleur de la carte 3 et phrase de compensation lisent `achat_couvert_par_les_ventes` ; aucune comparaison à 100 dans la page | mutant `>= 100` écrit dans la page (tué) ; statut inversé |
+| Tableau mobile | à 320 et 390 px : aucune largeur de défilement horizontal, ligne = désignation + Stock HT + Couverture + chevron, « Trier par » trie, filtres et recherche utilisables, cibles >= 44 px | colonnes de bureau laissées en mobile ; débordement ; tri absent |
+| Stockage de retour | `sessionStorage` dont `getItem` et `setItem` lèvent : aucune erreur, sélection par défaut | lecture ou écriture hors `try/catch` |
+| « Examiner la référence » avec filtre actif | le filtre repasse à « Toutes les références », le message « Filtre retiré pour afficher la référence » est affiché et annoncé, la ligne est ouverte | ouverture silencieuse dans le vide ; filtre conservé ; message absent |
+| Définitions lues dans le moteur | les bulles des trois termes égalent le `VOCABULAIRE` exporté ; aucune chaîne locale | texte local divergent |
+| Station par paramètre | `afficherStation(nom)` rend le nom reçu ; aucun nom de station dans la page | nom en dur |
 | Aucune formule dans la page | recherche des opérateurs de calcul (garde existante étendue aux nouvelles fonctions) | `a / b * 100` local |
 | Tiret accessible | chaque « — » porte « non disponible : motif » ; aucun 0 pour un indisponible | tiret sans texte ; 0 affiché |
 | Situation et fiabilité distinctes | deux champs, deux restitutions | fiabilité déduite de la situation |
 | Filtres | cinq filtres, définitions existantes, comptages exacts ; aucun filtre « Stock à examiner » ni recommandation | filtre « Stock à examiner » ajouté ; seuil écrit |
 | Couleurs | vert seulement sur la valeur >= 100 %, ambre en dessous, aucun rouge, aucune ligne colorée, aucune bordure latérale | rouge ; ligne colorée |
 | Niveau 2 / 3 | définitions lues dans `nexus-definitions.js` (concordance) ; « Voir le calcul » égal aux hypothèses et exclusions du moteur | texte local divergent |
-| Performance | jeux 10/100/1 000/3 000 : <= 200 lignes dans le DOM au premier rendu, zéro requête après chargement, tri et filtre exacts | rendu de toutes les lignes ; requête par référence |
+| Performance | jeux 10/100/1 000/3 000 : <= 200 lignes dans le DOM au premier rendu, zéro requête après chargement, tri et filtre exacts ; à 3 000 : seuils de la section 11 | rendu de toutes les lignes ; requête par référence |
 | `.retour` | section 13 | quatre mutants listés |
 | Reveal et CLS | CLS 0, mouvement réduit, aucun compteur sur « À examiner » | compteur sur le bloc prioritaire |
 
-## 15. Questions pour Guardian
+## 15. Réponses de Guardian aux questions Q1 à Q5 (comm. 7769198220)
 
-- **Q1.** Les cartes 1 et 2 (marge brute HT, valeur du stock HT) sont des sommes : A1 ne les liste pas. Peuvent-elles sortir de `agregerCommandes` (champs `marge_brute` et `valeur_stock`, avec fiabilité et exclusions) pour qu'aucune somme ne se fasse dans la page ?
-- **Q2.** Le graphique a besoin d'une série cumulée par référence (réalisé et projection). Une fonction de série dans le moteur, en PA-2b ou en lot dédié ? Sinon, série portée par le jeu fictif et branchée en PA-3.
-- **Q3.** Lecture du nom de station : réutiliser `sites.nom_entreprise` (lecture de l'accueil) ou une lecture partagée existante à indiquer ?
-- **Q4.** Seuils de recette de performance (temps de premier rendu, filtre, tri à 3 000 références) : à fixer par Guardian.
-- **Q5.** « Situation » : trois valeurs (couvert, partiel, motif) suffisent-elles, ou le motif d'indisponibilité s'affiche-t-il seulement dans la colonne Fiabilité ?
+- **Q1 : oui.** `agregerCommandes` rend aussi `marge_brute` et `valeur_stock` (chacune avec fiabilité et exclusions comptées) et `valeur_stock_sans_vente`. La page ne fait aucune somme.
+- **Q2 : oui, dans PA-2b.** `serieCouverture` dans le moteur, avec entrées qualifiées ; point de couverture identique à `jour_de_couverture`.
+- **Q3 : aucune lecture de base dans PA-4.** Nom de station du jeu, fonction d'affichage recevant le nom ; lecture réelle en PA-3.
+- **Q4 : seuils** de la section 11 ; mesure avant sur la page actuelle.
+- **Q5 : Situation = Couvert, Partiel ou Non déterminée** ; motif sur la ligne compacte ; fiabilité = pastille des quatre états.
+- **Définitions** dans le `VOCABULAIRE` du moteur, pas de `nexus-definitions.js`.
+
+Aucune question ouverte restante dans cette fiche. Dépendance : PA-4 ne se code qu'après la fusion de PA-2b.
 
 ## 16. Ce qui ne bouge pas
 
@@ -239,6 +254,6 @@ FIFO économique et FEFO physique, stock initial inconnu non mesuré, quatre ét
 
 ## 17. Livrables à la livraison de PA-4 (section 17 du cahier)
 
-1. Relevé des modifications. 2. Écarts avec le Design System. 3. Références des moteurs réutilisés (`NexusAchatsMoteur`, `agregerCommandes`, autonomie globale, `nexus-mesure.js`, `nexus-montant.js`). 4. Questions métier restantes (Q1 à Q5). 5 et 6. Captures : liste des états en section 12 (Guardian les prend). 7. Résultats des épreuves, mutants joints (section 14). 8. Mesures de performance avant et après (section 11). 9. Confirmation qu'aucune règle financière n'a été modifiée.
+1. Relevé des modifications. 2. Écarts avec le Design System. 3. Références des moteurs réutilisés (`NexusAchatsMoteur`, `agregerCommandes`, autonomie globale, `nexus-mesure.js`, `nexus-montant.js`). 4. Questions métier restantes (aucune à ce jour ; Q1 à Q5 répondues). 5 et 6. Captures : liste des états en section 12 (Guardian les prend). 7. Résultats des épreuves, mutants joints (section 14). 8. Mesures de performance avant et après (section 11). 9. Confirmation qu'aucune règle financière n'a été modifiée.
 
-Lu / non vérifié : lu `nexus-achats-moteur.js` (champs de `analyserCommande`, `couvertureStock`, `tauxAutofinancement`, `besoinResiduel`, `stockResiduel`), la page actuelle (zones de la Vue d'ensemble) et la lecture du nom de commerce de l'accueil. Non vérifié : `agregerCommandes` et l'autonomie globale (livrés par PA-2b, cités d'après la consigne A1 et A2), `nexus-definitions.js` (absent du dépôt, lot R5), toute apparence (aucune appréciation côté CC), toute donnée réelle.
+Lu / non vérifié : lu `nexus-achats-moteur.js` (champs de `analyserCommande`, `couvertureStock`, `tauxAutofinancement`, `besoinResiduel`, `stockResiduel`), la page actuelle (zones de la Vue d'ensemble) et la lecture du nom de commerce de l'accueil (renvoyée à PA-3). Non vérifié : `agregerCommandes`, `serieCouverture` et l'autonomie globale (livrés par PA-2b, cités d'après la consigne), `nexus-definitions.js` (absent du dépôt, lot R5, non créé), toute apparence (aucune appréciation côté CC), toute donnée réelle.
