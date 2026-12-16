@@ -50,9 +50,6 @@
   html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
   html.nexus-bureau-pre-cache body.nexus-desktop > .app{margin-left:16px;}
 
-  /* Bandeau permanent « Données fictives » : un élément de la structure, sans bouton de fermeture, présent dès le premier rendu. */
-  .ach-bandeau{margin:12px 0 0; padding:9px 14px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-raised); color:var(--t-text); font-size:13px; font-weight:600; line-height:1.4;}
-  .ach-bandeau span{font-weight:400; color:var(--t-mid);}
   .menu-btn{margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
   /* En-tête photographique : photo par défaut (bannière Produits) dans le HTML, donc posée avant toute lecture (aucun décalage). */
   .ach-entete .ach-photo{position:absolute; inset:0; z-index:-1;}
@@ -94,6 +91,8 @@
   /* Zone 2 : quatre indicateurs */
   .ach-kpis{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
   @media (min-width:1100px){ .ach-kpis{grid-template-columns:repeat(4, minmax(0,1fr));} }
+  .ach-m1-ctx{grid-column:1/-1;}
+  .ach-m1-liste ol{margin:6px 0 0; padding-left:20px;}
   .ach-kpi{padding:12px 14px; display:flex; flex-direction:column; gap:6px; min-width:0;}
   .ach-kpi-dim{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t-mid);}
   .ach-kpi-q{font-size:13px; line-height:1.35; color:var(--t-text); display:flex; gap:6px; justify-content:space-between; align-items:flex-start;}
@@ -158,6 +157,22 @@
   .ach-g-echeance{stroke:var(--t-mid); stroke-width:1.5; stroke-dasharray:2 4;}
   .ach-g-pt{fill:var(--t-bg); stroke:var(--t-text); stroke-width:2;}
   .ach-g-lib{fill:var(--t-text); font:600 11px var(--sans);}
+  /* Mode 1 : financement du stock relevé (horizon d'hypothèse, jamais le stock d'aujourd'hui) */
+  .ach-m1-val{font-size:26px; line-height:1.15; font-weight:600; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-m1-tete{padding:12px 14px; display:flex; flex-direction:column; gap:8px;}
+  .ach-m1-releve{font-size:14px; font-weight:600; line-height:1.35;}
+  .ach-m1-hist{display:inline-block; padding:2px 8px; border:1px solid var(--t-amber); border-radius:999px; font-size:12px; font-weight:600; color:var(--t-amber);}
+  .ach-m1-horizons{display:flex; flex-wrap:wrap; align-items:center; gap:8px;}
+  .ach-m1-h{min-height:44px; min-width:52px; padding:0 12px; border:1px solid var(--t-line); border-radius:8px; background:none; color:var(--t-text); font:600 14px/1.2 var(--sans); cursor:pointer;}
+  .ach-m1-h[aria-pressed="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
+  .ach-m1-libre{width:6.5rem;}
+  .ach-m1-kpis{margin-top:10px;}
+  .ach-m1-perimetre{padding:12px 14px; margin-top:10px; font-size:13px; line-height:1.45;}
+  .ach-m1-perimetre table{border-collapse:collapse; width:100%; margin-top:6px;}
+  .ach-m1-perimetre th, .ach-m1-perimetre td{text-align:left; padding:4px 6px; border-top:1px solid var(--t-line); font-weight:500;}
+  .ach-m1-perimetre td.n{text-align:right;}
+  .ach-g-valeur{stroke:var(--t-text); stroke-width:2; fill:none;}
+  .ach-g-fin{stroke:var(--t-mid); stroke-width:1.5; stroke-dasharray:2 4;}
   .ach-legende{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:12px; color:var(--t-mid); list-style:none;}
   .ach-legende li{display:flex; align-items:center; gap:6px;}
   .ach-sw{display:inline-block; width:22px; height:0; border-top:3px solid var(--t-cyan);}
@@ -229,6 +244,7 @@
   .ach-fait{display:flex; flex-direction:column; gap:2px; min-width:0;}
   .ach-fait-lib{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
   .ach-fait-val{font-size:20px; line-height:1.2; overflow-wrap:anywhere;}
+  .ach-action .ach-fait-val{white-space:nowrap; overflow-wrap:normal;}
   .ach-action-phrases{font-size:13px; line-height:1.45; color:var(--t-text);}
   .ach-action-btns{display:flex; flex-wrap:wrap; gap:8px;}
   @media (max-width:599px){ .ach-action-btns .ach-btn{flex:1 1 100%; align-self:stretch;} }
@@ -296,6 +312,8 @@
   .ach-scen-table th:first-child, .ach-scen-table td:first-child{text-align:left; width:34%;}
   .ach-scen-table th[aria-current="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
   .ach-scen-table .mnt{font-size:13px;}
+  /* Phrase d'état du simulateur : taille du texte courant (13 px, comme les cellules), jamais plus grosse que le corps. */
+  .ach-sim-etiq{margin:0 0 10px; font-size:13px; line-height:1.45; color:var(--t-text);}
   .ach-prepa{margin:28px 4px; padding:18px 16px; font-size:15px; line-height:1.5; color:var(--t-text);}
   @media (prefers-reduced-motion:reduce){ .carte-op, .ach-onglet, .ach-btn{transition:none;} .carte-op:hover{transform:none;} }
 </style>
@@ -309,7 +327,15 @@
 <script src="nexus-mesure.js?v=20260904-0104"></script>
 <script src="nexus-campagne-stock.js?v=20261114-1900"></script>
 <script src="nexus-campagne-bilan.js?v=20261115-1400"></script>
-<script src="nexus-achats-moteur.js?v=20261216-pa4"></script>
+<script src="nexus-periodes.js?v=20260904-0104"></script>
+<script src="nexus-conseiller.js?v=20261215m5"></script>
+<script src="nexus-marge.js"></script>
+<script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
+<script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
+<script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
+<script src="nexus-achats-moteur.js?v=20261216-pa3m5"></script>
+<script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
+<script src="nexus-achats-import.js?v=20261216-pa3m5"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -318,7 +344,6 @@
 <div class="app" id="achApp">
   <a class="retour" href="NEXUS-Produits-v1.html" id="achRetour">‹ Produits</a>
   <div class="ach-bulle" id="achBulle" role="tooltip" hidden></div>
-  <div class="ach-bandeau" role="note" id="achBandeau">Données fictives. <span>Aucune donnée de la station n'est lue.</span></div>
   <header class="header nx-entete nx-entete--grand ach-entete" id="achEntete">
     <picture class="ach-photo" aria-hidden="true">
       <img src="assets/achats/achats-banniere-1200.webp" srcset="assets/achats/achats-banniere-800.webp 800w, assets/achats/achats-banniere-1200.webp 1200w, assets/achats/achats-banniere-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
@@ -343,11 +368,11 @@
   </main>
 </div>
 <script>
-/* ACHATS-ACCES:DEBUT : règle d'accès de la phase fictive, pure (extraite et éprouvée telle quelle). Gérant ou créateur ; jamais le manager.
-   Ce n'est pas une habilitation : la RLS reste la seule vraie porte. Au branchement (PA-3), cette règle devient la règle partagée des managers. */
+/* ACHATS-ACCES:DEBUT : règle d'accès, pure (extraite et éprouvée telle quelle). Gérant, manager ou créateur.
+   Ce n'est pas une habilitation : la RLS reste la seule vraie porte. Elle ne rend que les données du site de la personne connectée. */
 function peutVoirAchats(employee) {
   if (!employee) return false;
-  return (employee.role_reel || employee.role) === 'gerant' || employee.est_createur === true;
+  return ['gerant', 'manager'].includes(employee.role_reel || employee.role) || employee.est_createur === true;
 }
 /* ACHATS-ACCES:FIN */
 (function () {
@@ -368,7 +393,7 @@ function peutVoirAchats(employee) {
   const delaiLigne = (x) => delaiReel() !== null ? delaiReel() : x.delai_fournisseur_jours;
   const ICONE_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
   let JEU = null;
-  const E = { onglet: 'vue', periode: 'mois', categorie: 'toutes', recherche: '', filtre: 'toutes', limite: 200, messageFiltre: '', ref: null, tri: 'libelle', sens: 'asc', ouvertes: {}, qte: null, params: null, scenario: '100' };
+  const E = { horizon: 30, perimetre: false, onglet: 'vue', periode: 'mois', categorie: 'toutes', recherche: '', filtre: 'toutes', limite: 200, messageFiltre: '', ref: null, tri: 'libelle', sens: 'asc', ouvertes: {}, qte: null, params: null, scenario: '100' };
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nb = (v, d) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d === undefined ? 1 : d });
@@ -380,7 +405,7 @@ function peutVoirAchats(employee) {
   const euroPlain = (v) => Number.isFinite(v) ? esc(nbc(v) + NB + '€') : '';
   const UNITE = (u) => '<span class="ach-unite">' + u + '</span>';
   const joursC = (v, ck) => { if (!Number.isFinite(v) || v < 0) return tiret('inconnu'); const r = Math.round(v); return '<span data-count="' + r + '" data-dec="0" data-ck="' + ck + '">' + nb(r, 0) + '</span>' + NB + UNITE('jours'); };
-  const pctC = (v, ck) => { if (!Number.isFinite(v) || v < 0) return pct(v); const r = Math.round(v * 10) / 10, dec = Number.isInteger(r) ? 0 : 1; return '<span data-count="' + r + '" data-dec="' + dec + '" data-ck="' + ck + '">' + nb(v, 1) + '</span>' + NB + UNITE('%'); };
+  const pctC = (v, ck) => { if (!Number.isFinite(v)) return tiret('inconnu'); if (v < 0) return pct(v); const r = Math.round(v * 10) / 10, dec = Number.isInteger(r) ? 0 : 1; return '<span data-count="' + r + '" data-dec="' + dec + '" data-ck="' + ck + '">' + nb(v, 1) + '</span>' + NB + UNITE('%'); };
   /* Un « Non disponible » n'est qu'un mot dans la cellule ou la valeur ; son motif est expliqué UNE fois, là où il est lu (sous la référence, sur la carte, dans le bloc de résultats). */
   const nd = (code) => '<span class="ach-nd" data-motif="' + esc(code || 'inconnu') + '">Non disponible</span>';
   const explic = (codes) => { const u = [...new Set(codes.filter(Boolean))], L = MOT().LIBELLES_MOTIFS; return u.length ? '<div class="ach-nd-expl">' + u.map((c) => '<p class="ach-nd-motif" data-motif="' + esc(c) + '">' + esc(L[c] || 'Motif non documenté.') + '</p>').join('') + '</div>' : ''; };
@@ -390,13 +415,16 @@ function peutVoirAchats(employee) {
   const moinsFiable = (liste) => liste.indexOf('non_disponible') >= 0 ? 'non_disponible' : (liste.indexOf('estime') >= 0 ? 'estime' : 'mesure');
 
   /* ---------- PA-4 : vue d'ensemble. Tout nombre vient du moteur (NexusAchatsMoteur) ; la page range, filtre, met en forme et compte des lignes. Aucune formule, aucune comparaison à un seuil de couverture. ---------- */
-  /* Le nom de station est reçu en paramètre : en phase fictive il vient du jeu ; la lecture réelle (configuration du site) est celle de PA-3. */
+  /* Le nom de station est reçu en paramètre : il vient de l'adaptateur (sites.nom_entreprise du site de la personne connectée, sinon l'identifiant du site). */
   const afficherStation = (nom) => esc(nom);
   const estimeDe = (v, h) => (v === null || v === undefined) ? null : { valeur: v, fiabilite: 'estime', hypotheses: [h] };
+  /* Valeur qualifiée : l'adaptateur rend des objets {valeur, fiabilite, hypotheses} ; un nombre nu (épreuves anciennes) devient estimé ; null reste null. */
+  const qual = (x, h) => (x === null || x === undefined) ? null : (typeof x === 'object' ? x : estimeDe(x, h));
+  const val = (x) => (x === null || x === undefined) ? null : (typeof x === 'object' ? (Number.isFinite(x.valeur) ? x.valeur : null) : (Number.isFinite(x) ? x : null));
   const motifLib = (c) => { const L = MOT().LIBELLES_MOTIFS; return L[c] || 'Motif non documenté.'; };
   /* Valeur indisponible : un tiret, jamais zéro, avec un texte accessible qui dit pourquoi (libellé du moteur). */
   /* Libellés courts (une ligne) : la phrase du moteur reste dans le détail et dans la bulle. */
-  const MOTIFS_COURTS = { prix_achat_absent: 'Prix d\'achat manquant', prix_vente_absent: 'Prix de vente manquant', prix_vente_nul: 'Prix de vente nul', prix_achat_negatif: 'Prix d\'achat négatif', aucune_vente_observee: 'Aucune vente observée', montant_absent: 'Montant de la commande manquant (quantité ou prix d\'achat)', stock_absent: 'Stock manquant', ca_absent: 'Ventes attribuables manquantes', cout_ventes_absent: 'Coût des ventes manquant' };
+  const MOTIFS_COURTS = { prix_achat_absent: 'Prix d\'achat manquant', prix_vente_absent: 'Prix de vente manquant', prix_vente_nul: 'Prix de vente nul', prix_achat_negatif: 'Prix d\'achat négatif', aucune_vente_observee: 'Aucune vente observée', montant_absent: 'Montant de la commande manquant (quantité ou prix d\'achat)', stock_absent: 'Stock manquant', ca_absent: 'Ventes attribuables manquantes', cout_ventes_absent: 'Coût des ventes manquant', lots_concurrents: 'Plusieurs imports pour la période', lot_introuvable: 'Import introuvable', qualite_degradee: 'Import de qualité dégradée', aucun_import_ventes: 'Aucun import de ventes', jours_manquants: 'Jours de vente manquants', periode_remplacee: 'Période remplacée par un autre import', ca_attribuable_absent: 'Ventes attribuables manquantes', stock_initial_absent: 'Stock manquant', ventes_absentes: 'Ventes manquantes', historique_insuffisant: 'Historique trop court' };
   const motifCourt = (c) => MOTIFS_COURTS[c] || 'Donnée à compléter';
   const tiret = (code) => '<span class="ach-tiret" data-nd="1" data-motif="' + esc(code || 'inconnu') + '"><span aria-hidden="true">—</span><span class="m-sr">non disponible : ' + esc(motifLib(code)) + '</span></span>';
   const REFS_PAR_ID = () => { if (!JEU.__parId) { const o = {}; JEU.references.forEach((r) => { o[r.id] = r; }); Object.defineProperty(JEU, '__parId', { value: o, enumerable: false }); } return JEU.__parId; };
@@ -408,14 +436,14 @@ function peutVoirAchats(employee) {
   function agregat() {
     if (AGG && AGG.jeu === JEU && AGG.periode === E.periode && AGG.categorie === E.categorie) return AGG;
     const M = MOT(), R = JEU.references.filter((x) => E.categorie === 'toutes' || x.categorie === E.categorie);
-    const stockQ = (x) => (x.stock === null || x.stock === undefined) ? null : { valeur: x.stock, fiabilite: x.valeur_stock ? x.valeur_stock.f : 'estime', hypotheses: ['stock théorique'] };
+    const stockQ = (x) => qual(x.stock, 'stock théorique');
     const dp = M.delaisPerimetre(R.map(delaiLigne));
     const ag = M.agregerCommandes(R.map((x) => ({
       id: x.id, achat_ht: x.commande ? x.commande.achat_ht : null,
       ca_attribuable_ht: x.commande ? { valeur: x.commande.ca_ht, fiabilite: etatDelai(x.couverture.f) } : null,
-      stock: stockQ(x), pa_ht: x.prix_achat_ht, pv_ht: x.prix_vente_ht, quantite_vendue: x.ventes_unites[E.periode], ventes_fenetre: x.ventes_unites['30j'],
+      stock: stockQ(x), pa_ht: x.prix_achat_ht, pv_ht: x.prix_vente_ht, quantite_vendue: x.ventes_unites[E.periode], ventes_fenetre: x.ventes_fenetre,
     })));
-    const aut = M.autonomieGlobale(R.map((x) => ({ id: x.id, stock: stockQ(x), pa_ht: x.prix_achat_ht, ventes_fenetre: x.ventes_unites['30j'] })), { jours_historique: JEU.historique_ventes_jours });
+    const aut = M.autonomieGlobale(R.map((x) => ({ id: x.id, stock: stockQ(x), pa_ht: x.prix_achat_ht, ventes_fenetre: x.ventes_fenetre })), { jours_historique: JEU.historique_ventes_jours });
     AGG = { jeu: JEU, periode: E.periode, categorie: E.categorie, dp, ag, aut };
     return AGG;
   }
@@ -431,7 +459,7 @@ function peutVoirAchats(employee) {
   function exclusionsTexte(exc) {
     if (!exc || !exc.nombre) return 'Aucune référence exclue.';
     const m = Object.keys(exc.par_motif), n = exc.nombre, un = m.length === 1;
-    return nb(n, 0) + (n > 1 ? ' références exclues : ' : ' référence exclue : ') + m.map((k) => MIN1(motifCourt(k)) + (un ? '' : ' (' + exc.par_motif[k] + ')')).join(', ') + '.';
+    return nb(n, 0) + (n > 1 ? ' références exclues : ' : ' référence exclue : ') + m.map((k) => MIN1((exc.lib || motifCourt)(k)) + (un ? '' : ' (' + exc.par_motif[k] + ')')).join(', ') + '.';
   }
   function calculHtml(id, libelle, defId, res, parts) {
     const d = defId ? DEF()[defId] : null;
@@ -448,12 +476,15 @@ function peutVoirAchats(employee) {
     return h;
   }
   /* Une carte = six lignes d'une grille partagée (sous-grille) : libellé sur une ou deux lignes sans décaler les chiffres. */
+  /* Une seule déclaration des quatre dimensions, partagée par les cartes du mode 1 et du mode 2 (cahier PA-1, PA-4). */
+  const DIMENSIONS = { marge_brute: { dim: 'Rentabilité' }, valeur_stock: { dim: 'Immobilisation' }, couverture: { dim: 'Financement' }, autonomie: { dim: 'Rotation' } };
   function carteKpi(o) {
+    const dim = DIMENSIONS[o.id].dim;
     const r = o.res, nonDispo = r.valeur === null || r.valeur === undefined, general = o.general;
     const val = nonDispo ? tiret(r.motif) : o.valeur;
     const pastille = (nonDispo || r.fiabilite !== general) ? fiab(r.fiabilite, r.motif) : '';
-    return '<article class="ach-kpi carte-op" data-dimension="' + o.dim.toLowerCase() + '" data-carte="' + o.id + '" data-fiabilite="' + esc(r.fiabilite) + '">'
-      + '<div class="ach-kpi-dim">' + o.dim + '</div>'
+    return '<article class="ach-kpi carte-op" data-dimension="' + dim.toLowerCase() + '" data-carte="' + o.id + '" data-fiabilite="' + esc(r.fiabilite) + '">'
+      + '<div class="ach-kpi-dim">' + dim + '</div>'
       + '<div class="ach-kpi-q"><span>' + o.lib + '</span>' + o.bulle + '</div>'
       + '<div class="ach-kpi-val"' + (o.couvert === undefined ? '' : ' data-couvert="' + (nonDispo ? 'nd' : (o.couvert ? 'oui' : 'non')) + '"') + '>' + val + '</div>'
       + '<div class="ach-kpi-pastille">' + pastille + '</div>'
@@ -461,8 +492,16 @@ function peutVoirAchats(employee) {
       + '<div class="ach-kpi-calcul"><button type="button" class="ach-lien" data-calcul="' + o.id + '" aria-expanded="false" aria-controls="achCalcul-' + o.id + '">Voir le calcul</button></div>'
       + '</article>' + '\u0001' + calculHtml(o.id, o.lib, o.defId, r, o.parts);
   }
+  /* Fiabilité générale de la zone de contexte : celle de la période d'import (etat_periode.fiabilite) quand les données viennent
+     d'un import ; sinon (jeu fictif) la moins fiable des cartes. Le libellé dit laquelle des deux est affichée. */
+  const generalPerimetre = (a) => (JEU.etat_periode && JEU.etat_periode.fiabilite) ? JEU.etat_periode.fiabilite : fiabilitePerimetre(a);
+  function badgeContexte(a) {
+    const ep = JEU.etat_periode;
+    if (ep && ep.fiabilite) return '<span data-ctx-fiab="periode">Fiabilité de l\'import de la période : ' + fiab(ep.fiabilite, ep.motif) + (ep.motif ? ' <span class="ach-motif" data-motif="' + esc(ep.motif) + '">' + esc(motifCourt(ep.motif)) + bulleDef(unique(ep.motifs || [ep.motif]).map(motifLib).join(' '), 'Motif') + '</span>' : '') + '</span>';
+    return '<span data-ctx-fiab="indicateurs">Fiabilité des indicateurs : ' + fiab(fiabilitePerimetre(a)) + '</span>';
+  }
   function zoneContexte() {
-    const a = agregat(), f = fiabilitePerimetre(a), dp = a.dp;
+    const a = agregat(), dp = a.dp;
     const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.libelle) + '</option>').join('');
     let delai = '';
     if (dp.variable) delai = '<span class="ach-delais-var" data-delais="variables">Délais variables</span><button type="button" class="ach-lien ach-lien-i" data-delais-detail="1" aria-expanded="false" aria-controls="achDelaisDetail" aria-label="Détail des délais fournisseur">' + ICONE_INFO + '</button>';
@@ -472,7 +511,7 @@ function peutVoirAchats(employee) {
       + '<div class="ach-ctx-station"><span class="ach-ctx-lib">Station</span><span class="ach-ctx-val" data-station="1">' + afficherStation(JEU.station) + '</span></div>'
       + '<div><label class="ach-ctx-lib" for="achPeriode">Période</label><select class="ach-champ" id="achPeriode">' + opt(JEU.periodes, E.periode) + '</select></div>'
       + '<div><label class="ach-ctx-lib" for="achCategorie">Catégorie</label><select class="ach-champ" id="achCategorie">' + opt(JEU.categories, E.categorie) + '</select></div>'
-      + '<p class="ach-ctx-ligne" data-ctx-ligne="1">Dernière actualisation le ' + esc(dateFr(JEU.actualisation)) + ' · ' + fiab(f) + (delai ? ' · ' + delai : '') + '</p>' + detail + '</div></section>';
+      + '<p class="ach-ctx-ligne" data-ctx-ligne="1">Dernière actualisation le ' + esc(dateFr(JEU.actualisation)) + ' · ' + badgeContexte(a) + (delai ? ' · ' + delai : '') + '</p>' + detail + (pilotageM1() ? contexteM1() : '') + '</div></section>';
   }
   /* Détail des délais, à la demande : regroupement par délai (nombre de références), le délai supposé est dit. */
   function detailDelais() {
@@ -482,8 +521,11 @@ function peutVoirAchats(employee) {
   }
   /* Les panneaux de calcul suivent chaque paire de cartes : la paire reste sur une même rangée à l'ouverture. */
   const paires = (L) => { let s = ''; for (let k = 0; k < L.length; k += 2) { const P = L.slice(k, k + 2).map((x) => x.split('\u0001')); s += P.map((x) => x[0]).join('') + P.map((x) => x[1]).join(''); } return s; };
+  /* Décision A2 : la part du stock sans vente observée, calculée par le moteur, est dite sur les cartes Immobilisation et Rotation dès qu'elle dépasse zéro. */
+  const sansVente = (r) => (r && r.valeur > 0) ? ' <span data-sans-vente="1">Dont ' + montantHtml(r.valeur, { decimales: 2 }) + ' sans vente observée.</span>' : '';
   function zoneKpis() {
-    const a = agregat(), ag = a.ag, aut = a.aut, f = fiabilitePerimetre(a), D = DEF();
+    if (pilotageM1()) return zoneKpisM1();
+    const a = agregat(), ag = a.ag, aut = a.aut, f = generalPerimetre(a), D = DEF();
     const periode = (JEU.periodes.find((p) => p.id === E.periode) || {}).libelle || '';
     const compensation = (ag.couverture_globale.achat_couvert_par_les_ventes === true && ag.besoin_cumule.valeur > 0)
       ? ' Les ventes couvriraient globalement vos achats. Certaines références présentent néanmoins un montant cumulé de ' + euros(ag.besoin_cumule.valeur) + ' restant à couvrir avant compensation par les excédents des autres produits.' : '';
@@ -494,12 +536,188 @@ function peutVoirAchats(employee) {
     const defFin = entreesFin.map((x) => (x.t ? x.t + ' : ' : '') + x.d).join(' ');
     const nbBesoin = ag.besoin_cumule.valeur === null || ag.besoin_cumule.valeur === undefined ? tiret(ag.besoin_cumule.motif) : montantHtml(ag.besoin_cumule.valeur, { decimales: 2 });
     return '<section class="ach-zone" aria-label="Indicateurs"><h2 class="m-sr">Indicateurs</h2><div class="ach-kpis">' + paires([
-      carteKpi({ id: 'marge_brute', dim: 'Rentabilité', lib: 'Marge brute HT', bulle: iconeCarte(null, 'Marge brute HT'), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.' })
-      , carteKpi({ id: 'valeur_stock', dim: 'Immobilisation', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' })
-      , carteKpi({ id: 'couverture', dim: 'Financement', lib: esc(ag.couverture_globale.libelle), bulle: iconeCarte(defFin, ag.couverture_globale.libelle, entreesFin), res: ag.couverture_globale, general: f, valeur: pctC(ag.couverture_globale.valeur, 'couverture'), couvert: ag.couverture_globale.achat_couvert_par_les_ventes, note: 'Besoin cumulé : ' + nbBesoin + '.', defId: 'besoin_cumule', parts: [{ id: 'couverture', titre: ag.couverture_globale.libelle, val: pctHtmlPlain(ag.couverture_globale.valeur), texte: 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.' }, { id: 'besoin_cumule', titre: D.besoin_cumule.libelle, val: euroPlain(ag.besoin_cumule.valeur), texte: D.besoin_cumule.definition }, { id: 'solde', titre: D.solde_apres_compensation.libelle, val: euroPlain(ag.solde_apres_compensation.valeur), texte: D.solde_apres_compensation.definition + compensation }] })
-      , carteKpi({ id: 'autonomie', dim: 'Rotation', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')), defId: 'autonomie_globale' })
+      carteKpi({ id: 'marge_brute', lib: esc(D.marge_brute.libelle), bulle: iconeCarte(D.marge_brute.definition, D.marge_brute.libelle), res: ag.marge_brute, general: f, valeur: marqueCount(montant({ v: ag.marge_brute.valeur }), 'marge_brute'), note: 'Sur la période : ' + esc(periode) + '.', defId: 'marge_brute' })
+      , carteKpi({ id: 'valeur_stock', lib: 'Valeur du stock HT', bulle: iconeCarte(null, 'Valeur du stock HT'), res: ag.valeur_stock, general: f, valeur: marqueCount(montant({ v: ag.valeur_stock.valeur }), 'valeur_stock'), note: 'Stock théorique, au coût d\'achat.' + sansVente(ag.valeur_stock_sans_vente) })
+      , carteKpi({ id: 'couverture', lib: esc(ag.couverture_globale.libelle), bulle: iconeCarte(defFin, ag.couverture_globale.libelle, entreesFin), res: ag.couverture_globale, general: f, valeur: pctC(ag.couverture_globale.valeur, 'couverture'), couvert: ag.couverture_globale.achat_couvert_par_les_ventes, note: 'Besoin cumulé : ' + nbBesoin + '.', defId: 'besoin_cumule', parts: [{ id: 'couverture', titre: ag.couverture_globale.libelle, val: pctHtmlPlain(ag.couverture_globale.valeur), texte: 'Somme des ventes attribuables HT divisée par la somme des achats HT, sur les références retenues.' }, { id: 'besoin_cumule', titre: D.besoin_cumule.libelle, val: euroPlain(ag.besoin_cumule.valeur), texte: D.besoin_cumule.definition }, { id: 'solde', titre: D.solde_apres_compensation.libelle, val: euroPlain(ag.solde_apres_compensation.valeur), texte: D.solde_apres_compensation.definition + compensation }] })
+      , carteKpi({ id: 'autonomie', lib: esc(aut.libelle || 'Autonomie du stock'), bulle: iconeCarte(D.autonomie_globale.definition, aut.libelle || 'Autonomie du stock'), res: aut, general: f, valeur: joursC(aut.valeur, 'autonomie'), note: esc((aut.ventes_fenetre ? aut.ventes_fenetre.libelle : 'Ventes sur 30 jours').replace(/([^.)!?»])$/, '$1.')) + sansVente(aut.dont_sans_vente), defId: 'autonomie_globale' })
 ])
       + '</div></section>';
+  }
+  /* ---------- Mode 1 : financement du stock relevé. Tout nombre vient du moteur (agregerMode1, serieMode1, contexteMode1) via projeterMode1 ;
+     la page met en forme. L'horizon est une hypothèse de calcul, jamais enregistrée ; il recalcule ensemble cartes, graphique et périmètre. ---------- */
+  function jourLocal() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  const ndM1 = (r) => !r || r.valeur === null || r.valeur === undefined;
+  /* Guardian 7783579709 : sans livraison enregistrée (aucune référence ne porte de commande), la vue d'ensemble est le mode 1.
+     Cartes, à examiner, graphique et tableau lisent alors JEU.mode1 (agrégat et vue du moteur) ; le mode 2 ne s'affiche qu'avec une livraison. */
+  const pilotageM1 = () => !!(JEU && JEU.mode1 && JEU.mode1.contexte && !ndM1(JEU.mode1.contexte) && !JEU.references.some((r) => r.commande));
+  /* Horizon invalide : l'agrégat est non disponible, la vue est vide ; les cartes disent le motif, le tableau garde ses lignes exclues. */
+  const VUE_VIDE = { lignes: [], compteurs: {}, a_examiner: [], prioritaire: null };
+  const vueM1 = () => (JEU.mode1 && JEU.mode1.vue) || VUE_VIDE;
+  const CACHE_M1 = new WeakMap();
+  function refsM1() {
+    const v = vueM1();
+    if (CACHE_M1.has(v)) return CACHE_M1.get(v);
+    const m = JEU.mode1, P = {};
+    m.references.forEach((r, i) => { P[r.id] = { id: r.id, libelle: r.libelle || '', categorie: r.categorie || '', ref: r, ligne: m.lignes[i], vue: v.lignes[i] }; });
+    CACHE_M1.set(v, P);
+    return P;
+  }
+  const REFS = () => pilotageM1() ? refsM1() : REFS_PAR_ID();
+  function valM1(r, type) {
+    if (ndM1(r)) return tiret(r && r.motif);
+    if (type === 'pct') return esc(nb(r.valeur, 1)) + NB + UNITE('%');
+    if (type === 'jours') return esc(nb(Math.round(r.valeur), 0)) + NB + UNITE('jours');
+    return montantHtml(r.valeur, { decimales: 2 });
+  }
+  function carteM1(id, dim, lib, r, type, note) {
+    const motif = ndM1(r) ? '<p class="ach-kpi-note" data-motif-m1="' + esc(r && r.motif || 'inconnu') + '">' + esc(motifLib(r && r.motif)) + '</p>' : '';
+    return '<article class="ach-kpi carte-op" data-carte-m1="' + id + '" data-fiabilite="' + esc(r ? r.fiabilite : 'non_disponible') + '">'
+      + '<div class="ach-kpi-dim">' + dim + '</div><div class="ach-kpi-q"><span>' + lib + '</span></div>'
+      + '<div class="ach-m1-val" data-m1="' + id + '">' + valM1(r, type) + '</div>'
+      + '<div class="ach-kpi-pastille">' + fiab(r ? r.fiabilite : 'non_disponible', r && r.motif) + '</div>'
+      + '<div class="ach-kpi-note">' + note + '</div>' + motif + '</article>';
+  }
+  const libExclusionM1 = (m) => (MOT().LIBELLES_EXCLUSIONS_MODE1 || {})[m] || motifLib(m);
+  function perimetreM1(p) {
+    const tx = (v) => v === null || v === undefined ? 'non disponible' : esc(nb(v, 2)) + NB + '%';
+    const ordre = (MOT().ORDRE_EXCLUSIONS_MODE1 || []).concat(Object.keys(p.par_motif || {}));
+    const motifs = [...new Set(ordre)].filter((m) => (p.par_motif || {})[m] > 0);
+    /* Une référence non valorisable est dite par son nombre et sa quantité, jamais par 0 €. */
+    const lignes = motifs.map((m) => '<tr data-motif-m1="' + esc(m) + '"><th scope="row">' + esc(libExclusionM1(m)) + '</th><td class="n" data-nombre="1">' + nb(p.par_motif[m], 0) + '</td><td class="n" data-quantite="1">' + nb((p.quantites_par_motif || {})[m] || 0, 2) + '</td></tr>').join('');
+    const c = p.classes || {}, db = p.doublons_releve || {}, sr = p.stock_releve || {}, cat = p.catalogue || {};
+    const pl = (n, s) => nb(n || 0, 0) + ' ' + s + ((n || 0) > 1 ? 's' : '');
+    /* Guardian 7782495493 (B1 à B3) : règle du catalogue dite en clair ; stock nul ou négatif compté avant le rapprochement ;
+       taux de valorisation rapporté aux seules références à stock positif. Les nombres viennent de l'adaptateur. */
+    return '<p data-stock-releve="1">Références du relevé : ' + nb(p.references_releve, 0) + ', dont ' + pl(sr.positif, 'référence') + ' à stock positif, ' + nb(sr.nul || 0, 0) + ' à stock nul et ' + nb(sr.negatif || 0, 0) + ' à stock négatif. Le stock nul ou négatif est écarté avant le rapprochement.</p>'
+      + '<p data-regle-catalogue="1">Chaque référence du relevé est cherchée dans le catalogue de toutes vos périodes de ventes publiées closes au plus tard le jour du relevé (' + pl(cat.lignes, 'ligne') + ', ' + pl(cat.periodes, 'période') + '). Son prix d\'achat est celui de la dernière de ces périodes qui la contient, jamais celui d\'une période postérieure au relevé. Une référence trouvée sans vente pendant la période d\'observation reste valorisée : « Aucune vente observée sur la période » (' + pl(cat.sans_vente, 'référence') + '). Seule une référence introuvable dans tout ce catalogue est dite absente.</p>'
+      + '<p data-taux="valorisation">Références valorisées : ' + nb(p.references_valorisees, 0) + ' sur ' + nb(p.references_stock_positif, 0) + ' références à stock positif (' + tx(p.taux_valorisation_stock) + ').</p>'
+      + '<p data-taux="rapprochement">Lignes vendues rapprochées d\'une référence du relevé : ' + nb(p.lignes_vendues_rapprochees, 0) + ' sur ' + nb(p.lignes_vendues, 0) + ' (' + tx(p.taux_rapprochement_ventes) + ').</p>'
+      + '<p data-classes="1">Rapprochement : ' + nb(c.certain || 0, 0) + ' certain' + ((c.certain || 0) > 1 ? 's' : '') + ', ' + nb(c.ambigu || 0, 0) + ' ambigu' + ((c.ambigu || 0) > 1 ? 's' : '') + ', ' + nb(c.absent || 0, 0) + ' absent' + ((c.absent || 0) > 1 ? 's' : '') + '.</p>'
+      + (db.references_contradictoires > 0 ? '<p data-contradictions="1">' + nb(db.references_contradictoires, 0) + ' référence' + (db.references_contradictoires > 1 ? 's' : '') + ' aux quantités contradictoires dans le relevé importé.' + (db.tronques ? ' Lecture des doublons tronquée : le décompte peut être incomplet.' : '') + '</p>' : '')
+      + (sr.negatif > 0 ? '<p data-stock-negatif="1">' + pl(sr.negatif, 'référence') + ' à stock négatif : ' + esc(MOT().LIBELLE_STOCK_NEGATIF_MODE1) + '</p>' : '')
+      + '<p data-hors-circuit="1">Références identifiées par une période hors circuit d\'import : ' + nb((p.hors_circuit || {}).nombre || 0, 0) + ', valeur ' + montantHtml((p.hors_circuit || {}).valeur || 0, { decimales: 2 }) + '.</p>'
+      + (lignes ? '<table><caption class="m-sr">Références écartées, par motif</caption><thead><tr><th scope="col">Motif</th><th scope="col" class="n">Références</th><th scope="col" class="n">Quantité</th></tr></thead><tbody>' + lignes + '</tbody></table>' : '<p>Aucune référence écartée.</p>');
+  }
+  function graphiqueM1(gr, titre, resume, sfx) {
+    const q = sfx || '1';
+    const W = 640, H = 280, L = 56, R = 16, T = 18, B = 34, h = gr.horizon, pts = gr.points || [];
+    const maxV = Math.max(gr.ligne_valeur, ...pts.map((p) => p.ca_cumule)), pasY = pasRond(maxV, 5), ymax = Math.max(1, Math.ceil(maxV / pasY - 1e-9)) * pasY;
+    const X = (j) => L + (W - L - R) * j / Math.max(1, h), Y = (v) => T + (H - T - B) * (1 - v / ymax);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="gt' + q + ' gd' + q + '"><title id="gt' + q + '">' + esc(titre) + '</title><desc id="gd' + q + '">' + esc(resume) + '</desc>';
+    for (let k = 0; k <= Math.round(ymax / pasY); k++) { const v = pasY * k; s += '<line class="ach-g-grille" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ach-g-axe" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + nb(v, 0) + NB + '€</text>'; }
+    const pasJ = Math.max(1, Math.ceil(h / 6));
+    for (let j = 0; j < h; j += pasJ) if (pts[j]) s += '<text class="ach-g-axe" x="' + X(j).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle">' + esc(dateFr(pts[j].date).slice(0, 5)) + '</text>';
+    s += '<line class="ach-g-valeur" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(gr.ligne_valeur).toFixed(1) + '" y2="' + Y(gr.ligne_valeur).toFixed(1) + '"/><text class="ach-g-lib" x="' + (L + 6) + '" y="' + (Y(gr.ligne_valeur) - 6).toFixed(1) + '">Valeur du stock relevé : ' + nbc(gr.ligne_valeur) + NB + '€</text>';
+    if (pts.length > 1) s += '<path class="ach-g-proj" d="' + pts.map((p, i) => (i ? 'L' : 'M') + X(p.jour).toFixed(1) + ' ' + Y(p.ca_cumule).toFixed(1)).join(' ') + '"/>';
+    if (gr.point_couverture) { const pc = pts[gr.point_couverture.jour]; if (pc) s += '<circle class="ach-g-pt" cx="' + X(pc.jour).toFixed(1) + '" cy="' + Y(pc.ca_cumule).toFixed(1) + '" r="5"/>'; }
+    const mf = gr.marqueur_fin;
+    s += '<line class="ach-g-fin" data-marqueur-fin="1" x1="' + X(mf.jour).toFixed(1) + '" x2="' + X(mf.jour).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="ach-g-lib" x="' + (X(mf.jour) - 6).toFixed(1) + '" y="' + (H - B - 8) + '" text-anchor="end">' + esc(mf.libelle) + '</text>';
+    return s + '</svg>';
+  }
+  /* Morceaux du mode 1, partagés entre la vue pilotée (Guardian 7783579709 : contexte, cartes, graphique) et le bloc séparé du jeu avec livraison. */
+  const agM1 = () => (JEU.mode1 && JEU.mode1.agregat) || null;
+  const horizonInvalideM1 = () => { const g = agM1(); return !!g && g.valeur_stock === undefined && g.motif === 'horizon_invalide'; };
+  /* Agrégat non disponible (horizon invalide) : chaque indicateur porte le motif de l'agrégat, jamais un zéro. */
+  const resM1 = (k) => { const g = agM1(); return (g && g[k]) || (g && g.valeur_stock === undefined ? g : null) || { valeur: null, motif: 'inconnu', fiabilite: 'non_disponible' }; };
+  function etatM1() {
+    const m = JEU.mode1, ctx = m.contexte, obs = m.perimetre.observation || {};
+    return '<p class="ach-m1-releve" data-releve="1">' + esc(ctx.libelle) + '.</p>'
+      + '<p class="ach-kpi-note" data-age="1">Relevé ' + esc(anciennete(ctx.age_jours)) + (ctx.fin_horizon ? ' · Période couverte : du ' + esc(dateFr(ctx.date_releve)) + ' au ' + esc(dateFr(ctx.fin_horizon)) : '') + '.'
+      + (ctx.historique ? ' <span class="ach-m1-hist" data-historique="1">Analyse historique</span>' : '') + '</p>'
+      + '<p class="ach-kpi-note" data-observation="1">Période d\'observation des ventes : ' + (ndM1(obs) ? esc(motifLib(obs.motif)) : 'du ' + esc(dateFr(obs.debut)) + ' au ' + esc(dateFr(obs.fin)) + ' (' + nb(obs.duree_jours, 0) + NB + 'jours). ' + fiab(obs.fiabilite, obs.motif) + (obs.motif ? ' ' + esc(motifLib(obs.motif)) : '')) + '</p>';
+  }
+  function horizonsM1() {
+    const H = (MOT().HORIZONS_MODE1 || [15, 30, 45, 60]);
+    const btn = H.map((h) => '<button type="button" class="ach-m1-h" data-horizon="' + h + '" aria-pressed="' + (String(E.horizon) === String(h)) + '">' + h + NB + 'j</button>').join('');
+    return '<div class="ach-m1-horizons" role="group" aria-label="Horizon de financement">' + '<span class="ach-ctx-lib" style="margin:0">Horizon de financement</span>' + btn
+      + '<label class="m-sr" for="achHorizon">Horizon de financement libre, en jours</label><input class="ach-champ ach-m1-libre" id="achHorizon" type="number" min="1" step="1" inputmode="numeric" value="' + esc(E.horizon) + '"></div>'
+      + '<p class="ach-kpi-note">Hypothèse de calcul, non enregistrée. Elle ne change pas la période d\'observation des ventes.</p>';
+  }
+  function grapheGlobalM1() {
+    const m = JEU.mode1, ctx = m.contexte, g = m.serie, ag = agM1() || {};
+    const motif = (ag.valeur_stock && ag.valeur_stock.motif) || ag.motif || (g && g.motif) || 'inconnu';
+    if (ndM1(g)) return '<p class="ach-kpi-note" data-motif-m1="' + esc(motif) + '">' + esc(motifLib(motif)) + '</p>';
+    return '<div class="ach-svg-cadre" data-graphe-m1="1">' + graphiqueM1(g, 'Ventes prévues cumulées HT depuis le relevé du ' + dateFr(ctx.date_releve) + ', arrêtées à la valeur du stock', 'Ligne horizontale : valeur du stock relevé. Courbe : ventes prévues cumulées. Marqueur : ' + g.marqueur_fin.libelle + '.') + '</div>'
+      + '<ul class="ach-legende"><li><span class="ach-sw" style="border-top-style:dashed"></span>Ventes prévues cumulées HT (hypothèse)</li><li><span class="ach-sw" style="border-top-color:var(--t-text)"></span>Valeur du stock relevé HT</li></ul>';
+  }
+  function perimetreCtrlM1() {
+    return '<p style="margin-top:10px"><button type="button" class="ach-lien" data-perimetre="1" aria-expanded="' + E.perimetre + '" aria-controls="achPerimetre">Voir le périmètre analysé</button></p>'
+      + '<div class="ach-m1-perimetre carte-op" id="achPerimetre"' + (E.perimetre ? '' : ' hidden') + '>' + notesM1() + perimetreM1(JEU.mode1.perimetre) + '</div>';
+  }
+  function notesM1() {
+    const ag = agM1() || {};
+    const sv = ag.sans_vente && ag.sans_vente.nombre > 0 ? '<p class="ach-kpi-note" data-sans-vente-m1="1">' + nb(ag.sans_vente.nombre, 0) + ' référence' + (ag.sans_vente.nombre > 1 ? 's' : '') + ' : ' + esc(motifLib('aucune_vente_periode')) + ' Couverture 0 %, besoin égal à la valeur du stock.</p>' : '';
+    const ci = ag.couverture_impossible && ag.couverture_impossible.nombre > 0 ? '<p class="ach-kpi-note" data-couverture-impossible="1">' + nb(ag.couverture_impossible.nombre, 0) + ' référence' + (ag.couverture_impossible.nombre > 1 ? 's' : '') + ' : couverture impossible aux conditions tarifaires retenues.</p>' : '';
+    return sv + ci;
+  }
+  /* Guardian 7783579709 : quatre cartes, toujours quatre, lues sur l'agrégat du mode 1 (la Rentabilité garde la marge brute de la période, issue des ventes).
+     La pastille est affichée sur chaque carte ; « Voir le calcul » dit la formule, les exclusions et l'horizon. */
+  function zoneKpisM1() {
+    const a = agregat(), g = agM1() || {}, D = DEF(), h = JEU.mode1.horizon;
+    const periode = (JEU.periodes.find((p) => p.id === E.periode) || {}).libelle || '';
+    const exc = Object.assign({ lib: libExclusionM1 }, g.exclusions || { nombre: 0, par_motif: {} });
+    const hz = h ? 'Horizon de financement : ' + nb(h, 0) + NB + 'jours (hypothèse de calcul, non enregistrée).' : motifLib('horizon_invalide');
+    const R = (k) => Object.assign({}, resM1(k), { exclusions: exc });
+    const partH = { id: 'horizon', titre: 'Horizon', val: '', texte: hz };
+    const mb = Object.assign({}, a.ag.marge_brute, { exclusions: exc });
+    const cv = R('couverture_globale'), bc = resM1('besoin_cumule'), so = resM1('solde');
+    return '<section class="ach-zone" aria-label="Indicateurs"><h2 class="m-sr">Indicateurs</h2><div class="ach-kpis">' + paires([
+      carteKpi({ id: 'marge_brute', lib: esc(D.marge_brute.libelle), bulle: iconeCarte(D.marge_brute.definition, D.marge_brute.libelle), res: mb, general: null, valeur: marqueCount(montant({ v: mb.valeur }), 'marge_brute'),
+        note: 'Sur la période : ' + esc(periode) + '. <span data-marge-prevue="1">Marge prévue sur l\'horizon : ' + valM1(resM1('marge_prevue')) + '.</span>',
+        parts: [{ id: 'marge_brute', titre: D.marge_brute.libelle, val: '', texte: D.marge_brute.definition }, { id: 'marge_prevue', titre: 'Marge prévue sur l\'horizon', val: euroPlain(resM1('marge_prevue').valeur), texte: 'Ventes prévues HT moins leur coût d\'achat, au rythme des ventes observées.' }, partH] })
+      , carteKpi({ id: 'valeur_stock', lib: 'Valeur du stock relevé HT', bulle: iconeCarte(null, 'Valeur du stock relevé HT'), res: R('valeur_stock'), general: null, valeur: '<span data-m1="valeur_stock">' + valM1(resM1('valeur_stock')) + '</span>',
+        note: 'Stock relevé, au prix d\'achat.' + sansVente(g.valeur_sans_vente),
+        parts: [{ id: 'valeur_stock', titre: 'Valeur du stock relevé HT', val: euroPlain(resM1('valeur_stock').valeur), texte: 'Somme, sur les références retenues, du stock relevé multiplié par le prix d\'achat HT.' }, partH] })
+      , carteKpi({ id: 'couverture', lib: 'Couverture du stock par les ventes prévues', bulle: iconeCarte(null, 'Couverture du stock par les ventes prévues'), res: cv, general: null, valeur: valM1(cv, 'pct'),
+        note: '<span data-besoin-m1="1">Somme des besoins avant compensation : ' + valM1(bc) + '.</span> Solde après compensation : ' + valM1(so) + '.',
+        parts: [{ id: 'couverture', titre: 'Couverture du stock par les ventes prévues', val: pctHtmlPlain(cv.valeur), texte: 'Somme des ventes prévues HT divisée par la somme des valeurs de stock relevé HT.' }, { id: 'ca_prevu', titre: 'Ventes prévues HT sur l\'horizon', val: '<span data-m1="ca_prevu">' + valM1(resM1('ca_prevu')) + '</span>', texte: 'Ventes observées par jour, multipliées par le prix de vente HT et par l\'horizon, dans la limite du stock relevé.' }, { id: 'besoin_cumule', titre: 'Somme des besoins avant compensation', val: euroPlain(bc.valeur), texte: 'Part de la valeur du stock que les ventes prévues ne couvrent pas, référence par référence.' }, { id: 'solde', titre: 'Solde après compensation', val: euroPlain(so.valeur), texte: 'Ventes prévues moins valeur du stock relevé, toutes références confondues.' }, partH] })
+      , carteKpi({ id: 'autonomie', lib: 'Autonomie du stock relevé', bulle: iconeCarte(D.autonomie_globale.definition, 'Autonomie du stock relevé'), res: R('autonomie_globale'), general: null, valeur: valM1(resM1('autonomie_globale'), 'jours'),
+        note: 'Au rythme des ventes observées.' + sansVente(g.valeur_sans_vente),
+        parts: [{ id: 'autonomie', titre: 'Autonomie du stock relevé', val: '', texte: 'Valeur du stock relevé divisée par le coût d\'achat des ventes observées par jour.' }, partH] })
+    ]) + '</div></section>';
+  }
+  /* Contexte de la vue pilotée : relevé, observation, horizon et périmètre, dans la zone de contexte existante. */
+  function contexteM1() {
+    return '<div class="ach-m1-ctx" id="achMode1">' + etatM1()
+      + (horizonInvalideM1() ? '<p class="ach-kpi-note" data-motif-m1="horizon_invalide">' + esc(motifLib('horizon_invalide')) + '</p>' : '')
+      + horizonsM1() + perimetreCtrlM1() + '</div>';
+  }
+  function corpsMode1() {
+    const m = JEU.mode1, ctx = m.contexte;
+    if (ndM1(ctx)) return '<p class="ach-kpi-note" data-motif-m1="' + esc(ctx && ctx.motif || 'aucun_releve_stock') + '">' + esc(motifLib(ctx && ctx.motif || 'aucun_releve_stock')) + '</p>';
+    const h = m.horizon, etat = etatM1();
+    const hyp = h ? 'Horizon de financement : ' + nb(h, 0) + NB + 'jours (hypothèse).' : esc(motifLib('horizon_invalide'));
+    if (horizonInvalideM1()) return etat + '<p class="ach-kpi-note" data-motif-m1="horizon_invalide">' + esc(motifLib('horizon_invalide')) + '</p>';
+    const ag = agM1() || {};
+    const cartes = '<div class="ach-kpis ach-m1-kpis">'
+      + carteM1('valeur_stock', 'Immobilisation', 'Valeur du stock relevé HT', ag.valeur_stock, 'montant', 'Stock relevé, au prix d\'achat.' + sansVente(ag.valeur_sans_vente))
+      + carteM1('ca_prevu', 'Ventes', 'Ventes prévues HT sur l\'horizon', ag.ca_prevu, 'montant', hyp)
+      + carteM1('couverture', 'Financement', 'Couverture du stock par les ventes prévues', ag.couverture_globale, 'pct', 'Somme des ventes prévues divisée par la somme des valeurs de stock.')
+      + carteM1('besoin', 'Financement', esc((ag.besoin_cumule && ag.besoin_cumule.libelle) || 'Somme des besoins résiduels avant compensation'), ag.besoin_cumule, 'montant', 'Solde après compensation : ' + (ndM1(ag.solde) ? 'non disponible' : montantHtml(ag.solde.valeur, { decimales: 2 })) + '.')
+      + carteM1('marge', 'Rentabilité', 'Marge prévue HT sur l\'horizon', ag.marge_prevue, 'montant', hyp)
+      + carteM1('autonomie', 'Rotation', 'Autonomie du stock relevé', ag.autonomie_globale, 'jours', 'Au rythme des ventes observées.' + sansVente(ag.valeur_sans_vente))
+      + '</div>';
+    return etat + cartes + '<div class="ach-graphique carte-op" style="margin-top:10px">' + grapheGlobalM1() + '</div>' + perimetreCtrlM1();
+  }
+  /* Bloc séparé : seulement quand une livraison existe (mode 2 piloté) ; sans livraison, le mode 1 est la vue d'ensemble. */
+  function zoneMode1() {
+    if (!JEU || !JEU.mode1 || pilotageM1()) return '';
+    return '<section class="ach-zone" aria-label="Stock relevé" id="achMode1"><h2>Couverture du stock relevé</h2><div class="ach-m1-tete carte-op">'
+      + horizonsM1() + '<div id="achMode1Corps">' + corpsMode1() + '</div></div></section>';
+  }
+  function majMode1(h) {
+    E.horizon = h;
+    if (!JEU || !JEU.mode1) return;
+    JEU.mode1 = NexusAchatsImport.projeterMode1(JEU.mode1, h, jourLocal());
+    if (JEU.mode1.horizon !== null) E.horizon = JEU.mode1.horizon;
+    if (pilotageM1()) {
+      /* Cartes, à examiner, graphiques et tableau dépendent tous de l'horizon : la vue est récrite d'un bloc, le champ garde le focus. */
+      const actif = document.activeElement && document.activeElement.id === 'achHorizon', saisie = actif ? document.activeElement.value : null;
+      LIGNES = null; FILT = null;
+      rendreVue();
+      if (actif) { const i = $('achHorizon'); if (i) { i.value = saisie; i.focus(); try { i.setSelectionRange(saisie.length, saisie.length); } catch (e) { /* type number : pas de sélection */ } } }
+    } else { const c = $('achMode1Corps'); if (c) c.innerHTML = corpsMode1(); }
+    document.querySelectorAll('[data-horizon]').forEach((x) => x.setAttribute('aria-pressed', String(String(JEU.mode1.horizon) === x.getAttribute('data-horizon'))));
   }
   /* ---------- Bloc prioritaire : faits chiffrés et deux phrases construites ici depuis les champs du moteur ---------- */
   function phrasesPrioritaires(l) {
@@ -508,8 +726,29 @@ function peutVoirAchats(employee) {
     const p2 = co.valeur === null || co.valeur === undefined ? motifLib(co.motif) : 'Les ventes prévues couvriraient ' + nb(co.valeur, 0) + NB + '% de l\'achat à l\'échéance.';
     return [p1, p2];
   }
+  /* Guardian 7783579709 : en mode 1, « À examiner » liste les références à besoin positif (sans vente comprises), par valeur décroissante ;
+     la phrase est celle du moteur (vueMode1), jamais une échéance. */
+  function zoneActionM1() {
+    const v = vueM1(), P = refsM1(), l = v.prioritaire;
+    const tete = '<section class="ach-zone" aria-label="Action prioritaire"><h2>À examiner en priorité</h2>';
+    if (!l) return tete + '<div class="ach-action carte-op" data-ref=""><p class="ach-action-phrases">Aucune référence à examiner : les ventes prévues couvrent la valeur de chaque référence relevée, ou aucune n\'est analysable.</p></div></section>';
+    const fait = (lib, x) => '<div class="ach-fait"><span class="ach-fait-lib">' + lib + '</span><span class="ach-fait-val">' + x + '</span></div>';
+    const lib = (id) => esc((P[id] && P[id].libelle) || id);
+    // Règle (PA-6 Q2, Guardian 7787424248) : cinq références au plus, puis le total, qui mène au tableau filtré.
+    const liste = v.a_examiner.slice(0, MAX_EXAMINER).map((x) => '<li data-ref="' + esc(x.id) + '">' + lib(x.id) + ' : ' + valM1(x.valeur) + ' (' + esc(x.situation.libelle) + ')</li>').join('');
+    return tete + '<div class="ach-action carte-op" data-ref="' + esc(l.id) + '">'
+      + '<div class="ach-action-titre">' + lib(l.id) + '</div>'
+      + '<div class="ach-faits">' + fait('Valeur immobilisée', valM1(l.valeur)) + fait('Autonomie', valM1(l.autonomie, 'jours')) + fait('Couverture économique', valM1(l.couverture, 'pct')) + '</div>'
+      + '<p class="ach-action-phrases" data-phrase-m1="1">' + esc(l.phrase) + '</p>'
+      + '<div class="ach-action-btns"><button type="button" class="ach-btn" data-examiner="' + esc(l.id) + '">Examiner la référence</button><button type="button" class="ach-btn" data-neutre data-simuler="' + esc(l.id) + '">Simuler une commande</button></div>'
+      + '<details class="ach-m1-liste" open><summary>' + nb(v.a_examiner.length, 0) + ' référence' + (v.a_examiner.length > 1 ? 's' : '') + ' à examiner, par valeur décroissante</summary><ol data-a-examiner="1">' + liste + '</ol>'
+      + '<button type="button" class="ach-lien" data-voir-examiner="1">Voir ' + (v.a_examiner.length > 1 ? 'les ' + nb(v.a_examiner.length, 0) + ' références' : 'la référence') + ' à examiner dans le tableau</button></details></div></section>';
+  }
   function zoneAction() {
-    const l = ligneParId(JEU.action.ref), c = l.cell;
+    if (pilotageM1()) return zoneActionM1();
+    const l = JEU.action && JEU.action.ref ? ligneParId(JEU.action.ref) : null;
+    if (!l) return '<section class="ach-zone" aria-label="Action prioritaire"><h2>À examiner en priorité</h2><div class="ach-action carte-op" data-ref=""><p class="ach-action-phrases">Aucune référence à examiner en priorité : aucun stock valorisé sur la période.</p></div></section>';
+    const c = l.cell;
     const fait = (lib, v) => '<div class="ach-fait"><span class="ach-fait-lib">' + lib + '</span><span class="ach-fait-val">' + v + '</span></div>';
     const ph = phrasesPrioritaires(l);
     return '<section class="ach-zone" aria-label="Action prioritaire"><h2>À examiner en priorité</h2><div class="ach-action carte-op" data-ref="' + esc(l.id) + '">'
@@ -576,6 +815,7 @@ function peutVoirAchats(employee) {
   function lireRefMemorisee() { try { return window.sessionStorage.getItem(CLE_REF); } catch (e) { return null; } }
   function memoriserRef(id) { try { window.sessionStorage.setItem(CLE_REF, id); } catch (e) { /* stockage indisponible : sélection par défaut au retour */ } }
   function refCourante() {
+    if (pilotageM1()) { const Q = refsM1(), v = vueM1(); if (E.ref && Q[E.ref]) return E.ref; if (v.prioritaire) return v.prioritaire.id; const k = Object.keys(Q); return k.length ? k[0] : null; }
     const P = REFS_PAR_ID();
     if (E.ref && P[E.ref]) return E.ref;
     const pri = JEU.action && JEU.action.ref;
@@ -592,6 +832,8 @@ function peutVoirAchats(employee) {
   }
   function resumeGraphe(A) { const g = A.serie; return 'À l\'échéance, les ventes cumulées HT atteignent ' + pct(g.couverture_a_echeance.valeur) + ' de l\'achat.' + (g.point_couverture ? ' ' + g.point_couverture.texte + '.' : ''); }
   function corpsAnalyse(id) {
+    if (pilotageM1()) return corpsAnalyseM1(id);
+    if (id === null || id === undefined) return '<div class="ach-an-syn"><p class="ach-resume">Aucune référence sur la période.</p></div>';
     const A = analyseRef(id), r = A.ref, d = 'data-ref="' + esc(r.id) + '"';
     if (!A.ok) return '<div class="ach-an-syn" ' + d + '><h3 class="ach-an-titre" ' + d + '>' + esc(r.libelle) + '</h3><p class="ach-resume" ' + d + '>Couverture non disponible pour cette référence.</p>' + explic([A.motif]) + '</div>'
       + '<div class="ach-an-act" ' + d + '><button type="button" class="ach-btn" data-neutre data-simuler="' + esc(r.id) + '">Simuler une commande</button></div>';
@@ -613,23 +855,43 @@ function peutVoirAchats(employee) {
       + '<div class="ach-an-act" ' + d + '><button type="button" class="ach-btn" data-simuler="' + esc(r.id) + '">Simuler une commande</button></div>';
   }
   function selecteurHtml(id) {
-    const r = REFS_PAR_ID()[id];
+    const r = REFS()[id];
     return '<div class="ach-an-tete"><label class="ach-ctx-lib" for="achRefInput">Référence analysée</label><div class="ach-combo"><input class="ach-champ" id="achRefInput" role="combobox" aria-expanded="false" aria-controls="achRefListe" aria-autocomplete="list" autocomplete="off" value="' + esc(r ? r.libelle : '') + '"><ul class="ach-combo-liste" id="achRefListe" role="listbox" hidden></ul></div><p class="ach-mention ach-combo-etat" id="achRefEtat" role="status"></p></div>';
+  }
+  /* Guardian 7783579709 (règle 4) : en mode 1, la couverture d'un achat est celle de la référence choisie, lue sur serieMode1 :
+     ligne de valeur, ventes prévues cumulées, marqueur « Horizon de N jours (hypothèse) » et synthèse. Aucune échéance. */
+  function corpsAnalyseM1(id) {
+    if (id === null || id === undefined) return '<div class="ach-an-syn"><p class="ach-resume">Aucune référence dans le relevé.</p></div>';
+    const P = refsM1(), x = P[id] || { id, libelle: id }, d = 'data-ref="' + esc(x.id) + '"', m = JEU.mode1;
+    const titre = '<h3 class="ach-an-titre" ' + d + '>' + esc(x.libelle) + '</h3>';
+    const act = '<div class="ach-an-act" ' + d + '><button type="button" class="ach-btn" data-neutre data-simuler="' + esc(x.id) + '">Simuler une commande</button></div>';
+    const g = MOT().serieMode1(m.lignes, { date_releve: (m.contexte && m.contexte.date_releve) || m.date_releve, horizon: m.horizon, reference: id });
+    if (ndM1(g)) return '<div class="ach-an-syn" ' + d + '>' + titre + '<p class="ach-resume" ' + d + ' data-motif-m1="' + esc(g.motif || 'inconnu') + '">Couverture non disponible pour cette référence : ' + esc(MIN1(libExclusionM1(g.motif))) + '.</p></div>' + act;
+    const s = g.synthese || {}, u = (r) => ndM1(r) ? tiret(r && r.motif) : esc(nb(r.valeur, 2)) + NB + 'unités';
+    const ligne = (lib, h) => '<div ' + d + '><dt>' + lib + '</dt><dd>' + h + '</dd></div>';
+    const resume = 'Ligne horizontale : valeur du stock relevé de la référence. Courbe : ventes prévues cumulées. Marqueur : ' + g.marqueur_fin.libelle + '.';
+    return '<div class="ach-an-syn" ' + d + '>' + titre + '<p class="ach-resume" ' + d + '>' + esc((x.vue && x.vue.phrase) || '') + '</p><p class="ach-pastille-ligne">' + fiab(g.fiabilite) + '</p></div>'
+      + '<div class="ach-an-graphe" ' + d + '><div class="ach-svg-cadre" data-graphe-ref-m1="' + esc(x.id) + '">' + graphiqueM1(g, 'Ventes prévues cumulées HT depuis le relevé, arrêtées à la valeur du stock : ' + x.libelle, resume, '2') + '</div>'
+      + '<ul class="ach-legende"><li><span class="ach-sw" style="border-top-style:dashed"></span>Ventes prévues cumulées HT (hypothèse)</li><li><span class="ach-sw" style="border-top-color:var(--t-text)"></span>Valeur du stock relevé HT</li></ul></div>'
+      + '<dl class="ach-an-lignes" data-synthese-m1="1">' + ligne('Valeur du stock relevé HT', valM1(s.valeur)) + ligne('Ventes prévues HT', valM1(s.ca_prevu)) + ligne('Marge prévue HT', valM1(s.marge_prevue))
+      + ligne('Stock résiduel prévu', u(s.stock_residuel)) + ligne('Besoin résiduel', valM1(s.besoin)) + '</dl>' + act;
   }
   function zoneGraphique() {
     const id = refCourante();
+    if (pilotageM1()) return '<section class="ach-zone" aria-label="Couverture du stock relevé"><h2>Couverture du stock relevé</h2><div class="ach-graphique carte-op">' + grapheGlobalM1() + '</div></section>'
+      + '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat</h2><div class="ach-graphique carte-op ach-analyse" id="achAnalyse">' + selecteurHtml(id) + '<div class="ach-an-corps" id="achAnalyseCorps">' + corpsAnalyseM1(id) + '</div></div></section>';
     return '<section class="ach-zone" aria-label="Couverture"><h2>Couverture d\'un achat</h2><div class="ach-graphique carte-op ach-analyse" id="achAnalyse">' + selecteurHtml(id) + '<div class="ach-an-corps" id="achAnalyseCorps">' + corpsAnalyse(id) + '</div></div></section>';
   }
   /* Changement de référence : désignation, valeurs, graphique et bouton sont remplacés par UNE seule écriture du DOM ; aucune ancienne valeur ne reste sous la nouvelle désignation. */
   function choisirRef(id) {
-    if (!REFS_PAR_ID()[id]) return;
+    if (!REFS()[id]) return;
     E.ref = id; memoriserRef(id);
     $('achAnalyseCorps').innerHTML = corpsAnalyse(id);
-    const inp = $('achRefInput'); if (inp) inp.value = REFS_PAR_ID()[id].libelle;
+    const inp = $('achRefInput'); if (inp) inp.value = REFS()[id].libelle;
     fermerListeRef();
   }
   const optionsRef = (q) => {
-    const t = String(q || '').trim().toLowerCase(), base = JEU.references.filter((r) => E.categorie === 'toutes' || r.categorie === E.categorie || r.id === E.ref);
+    const t = String(q || '').trim().toLowerCase(), base = (pilotageM1() ? Object.values(refsM1()) : JEU.references).filter((r) => E.categorie === 'toutes' || r.categorie === E.categorie || r.id === E.ref);
     const L = t ? base.filter((r) => r.libelle.toLowerCase().indexOf(t) >= 0 || r.id.toLowerCase().indexOf(t) >= 0) : base;
     return { liste: L.slice(0, 10), total: L.length };
   };
@@ -648,7 +910,7 @@ function peutVoirAchats(employee) {
   }
 
   /* ---------- Tableau compact : une ligne par référence, rendu progressif ---------- */
-  const COLS = [['libelle', 'Référence'], ['marge_unitaire', 'Marge unitaire'], ['marge_periode', 'Marge période'], ['autonomie', 'Autonomie'], ['valeur_stock', 'Stock HT'], ['couverture', 'Couverture'], ['situation', 'Situation'], ['fiabilite', 'Fiabilité']];
+  const COLS = [['libelle', 'Référence'], ['marge_unitaire', 'Marge unitaire'], ['marge_periode', MOT().LIBELLES_AGREGATS.marge_brute], ['autonomie', 'Autonomie'], ['valeur_stock', 'Stock HT'], ['couverture', 'Couverture'], ['situation', 'Situation'], ['fiabilite', 'Fiabilité']];
   const CLES_CELLULES = ['marge_unitaire', 'marge_periode', 'autonomie', 'valeur_stock', 'couverture'];
   const LIBELLES_SITUATION_PAGE = { couvert: 'Couvert', partiel: 'Partiel', non_determinee: 'Non déterminée' };
   /* Une cellule du moteur devient une valeur écrite : tiret accessible (jamais zéro) ou nombre mis en forme, sans calcul. */
@@ -661,9 +923,27 @@ function peutVoirAchats(employee) {
     return String(c.valeur);
   }
   let LIGNES = null;
+  /* Guardian 7783579709 (règle 5) : en pilotage mode 1, une ligne par référence du relevé, exclue comprise avec son motif.
+     Situation, filtres et valeurs viennent de vueMode1 du moteur ; la page ne décide rien. */
+  const COLS_M1 = [['libelle', 'Référence'], ['couverture', 'Couverture économique'], ['situation', 'Situation'], ['autonomie', 'Autonomie'], ['marge_prevue', 'Marge prévue sur l\'horizon'], ['valeur_stock', 'Stock relevé HT'], ['fiabilite', 'Fiabilité']];
+  const CLES_M1 = ['couverture', 'autonomie', 'marge_prevue', 'valeur_stock'];
+  const cols = () => pilotageM1() ? COLS_M1 : COLS;
+  const MAX_EXAMINER = 5;
+  function modeleLigneM1(P) {
+    const v = P.vue, nd = (m) => ({ valeur: null, fiabilite: 'non_disponible', motif: m }), base = { id: P.id, libelle: P.libelle, categorie: P.categorie, m1: true, vue: v };
+    if (!v || v.exclusion) {
+      const m = v ? v.exclusion : 'horizon_invalide', cell = {};
+      CLES_M1.forEach((k) => { cell[k] = nd(m); });
+      return Object.assign(base, { cell, nds: [m], fiab: 'non_disponible', situation: 'non_determinee', sitLib: 'Non déterminée : ' + (v ? v.situation.motif : libExclusionM1(m)), filtres: v ? v.filtres : [] });
+    }
+    const cell = { couverture: v.couverture, autonomie: v.autonomie, marge_prevue: v.marge_prevue, valeur_stock: v.valeur };
+    const presentes = CLES_M1.filter((k) => !ndM1(cell[k]));
+    return Object.assign(base, { cell, nds: [], fiab: moinsFiable(presentes.map((k) => cell[k].fiabilite)), situation: v.situation.code, sitLib: v.situation.libelle, filtres: v.filtres });
+  }
   function modeleLigne(r, marge) {
-    const M = MOT(), jh = JEU.historique_ventes_jours, stock = estimeDe(r.stock, 'stock théorique'), c = r.commande;
-    const vj = M.ventesJournalieres({ quantite: r.ventes_unites['30j'], jours: jh }).calendaire;
+    const M = MOT(), jh = JEU.historique_ventes_jours, stock = qual(r.stock, 'stock théorique'), c = r.commande;
+    /* Ventes par jour : celles de l'adaptateur (ventes_par_jour de la mesure Produits), jamais recalculées ici. */
+    const vj = r.ventes_jour;
     const cell = {
       marge_unitaire: M.margeUnitaire({ pa_ht: r.prix_achat_ht, pv_ht: r.prix_vente_ht }),
       marge_periode: marge,
@@ -675,10 +955,18 @@ function peutVoirAchats(employee) {
     const fiabilite = nds.length ? 'non_disponible' : moinsFiable(CLES_CELLULES.map((k) => cell[k].fiabilite));
     const statut = cell.couverture.achat_couvert_par_les_ventes;
     return { id: r.id, libelle: r.libelle, categorie: r.categorie, cell, nds, fiab: fiabilite, situation: statut === true ? 'couvert' : (statut === false ? 'partiel' : 'non_determinee'),
-      filtres: M.classerReference({ couverture: cell.couverture, etats: CLES_CELLULES.map((k) => cell[k].fiabilite), motifs: nds, stock: r.stock, ventes_fenetre: r.ventes_unites['30j'] }) };
+      filtres: M.classerReference({ couverture: cell.couverture, etats: CLES_CELLULES.map((k) => cell[k].fiabilite), motifs: nds, stock: r.stock, ventes_fenetre: r.ventes_fenetre }) };
   }
   function lignesModele() {
-    if (LIGNES && LIGNES.jeu === JEU && LIGNES.periode === E.periode) return LIGNES.liste;
+    if (pilotageM1()) {
+      const v = vueM1();
+      if (LIGNES && LIGNES.jeu === JEU && LIGNES.vue === v) return LIGNES.liste;
+      const liste = Object.values(refsM1()).map(modeleLigneM1), parId = {};
+      liste.forEach((l) => { parId[l.id] = l; });
+      LIGNES = { jeu: JEU, vue: v, liste, parId };
+      return liste;
+    }
+    if (LIGNES && LIGNES.jeu === JEU && LIGNES.periode === E.periode && !LIGNES.vue) return LIGNES.liste;
     const marges = {};
     MOT().margesPeriode(JEU.references.map((r) => ({ id: r.id, quantite_vendue: r.ventes_unites[E.periode], pa_ht: r.prix_achat_ht, pv_ht: r.prix_vente_ht }))).par_reference.forEach((x) => { marges[x.id] = x.marge; });
     const liste = JEU.references.map((r) => modeleLigne(r, marges[r.id])), parId = {};
@@ -690,7 +978,7 @@ function peutVoirAchats(employee) {
   const RANG_FIAB = { mesure: 0, estime: 1, simule: 2, non_disponible: 3 };
   function valeurTri(k, l) {
     if (k === 'libelle') return l.libelle; if (k === 'situation') return l.situation; if (k === 'fiabilite') return RANG_FIAB[l.fiab];
-    const v = l.cell[k].valeur; return v === undefined ? null : v;
+    const c = l.cell[k]; if (!c) return null; const v = c.valeur; return v === undefined ? null : v;
   }
   /* Le résultat filtré et trié est gardé tant que ni les lignes ni les réglages ne changent : une action ne trie qu'une fois. */
   let FILT = null;
@@ -699,17 +987,55 @@ function peutVoirAchats(employee) {
     if (FILT && FILT.modele === modele && FILT.cle === cle) return FILT.liste;
     const liste = calculerLignesFiltrees(); FILT = { modele, cle, liste }; return liste;
   }
+  const FILTRE_EXAMINER = 'a_examiner';
   function calculerLignesFiltrees() {
     const t = E.recherche.toLowerCase();
-    const L = lignesModele().filter((l) => (E.categorie === 'toutes' || l.categorie === E.categorie) && (E.filtre === 'toutes' || l.filtres.indexOf(E.filtre) >= 0) && (!t || l.libelle.toLowerCase().indexOf(t) >= 0));
+    // Filtre « à examiner » : exactement la liste de la vue (besoin résiduel positif), sans pastille propre.
+    const ex = E.filtre === FILTRE_EXAMINER ? new Set(pilotageM1() ? vueM1().a_examiner.map((x) => x.id) : []) : null;
+    const L = lignesModele().filter((l) => (E.categorie === 'toutes' || l.categorie === E.categorie) && (E.filtre === 'toutes' || (ex ? ex.has(l.id) : l.filtres.indexOf(E.filtre) >= 0)) && (!t || l.libelle.toLowerCase().indexOf(t) >= 0));
     const s = E.sens === 'asc' ? 1 : -1;
     // Une valeur absente se range toujours en dernier, dans les deux sens : jamais assimilée à zéro.
     return L.slice().sort((a, b) => { const x = valeurTri(E.tri, a), y = valeurTri(E.tri, b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * s; });
   }
   function compteurs() {
-    const c = { toutes: 0 }; MOT().FILTRES.forEach((f) => { c[f.id] = 0; });
-    lignesModele().forEach((l) => { if (E.categorie !== 'toutes' && l.categorie !== E.categorie) return; c.toutes += 1; l.filtres.forEach((f) => { c[f] += 1; }); });
+    const c = { toutes: 0 }; filtresPage().forEach((f) => { c[f.id] = 0; });
+    lignesModele().forEach((l) => { if (E.categorie !== 'toutes' && l.categorie !== E.categorie) return; c.toutes += 1; l.filtres.forEach((f) => { if (f in c) c[f] += 1; }); });
     return c;
+  }
+  /* En pilotage mode 1, les filtres sont ceux du moteur pour le relevé (FILTRES_MODE1) : jamais de filtre Ruptures ni de ligne de ventes. */
+  function filtresPage() {
+    const F = MOT().FILTRES;
+    if (!pilotageM1()) return F;
+    const ids = MOT().FILTRES_MODE1 || [];
+    return F.filter((f) => ids.indexOf(f.id) >= 0);
+  }
+  function detailHtmlM1(l, idDet) {
+    const v = l.vue, dt = (lib, x) => '<div><dt>' + lib + '</dt><dd>' + x + '</dd></div>';
+    let h = '<div class="ach-lg-det" id="' + idDet + '" role="region" aria-label="Détail de ' + esc(l.libelle) + '"><dl class="ach-detail">' + dt('Catégorie', esc(l.categorie || 'non renseignée'));
+    if (v && !v.exclusion) {
+      h += dt('Ventes prévues sur l\'horizon', valM1(v.ca_prevu)) + dt('Besoin résiduel', valM1(v.besoin)) + dt('Stock résiduel', ndM1(v.stock_residuel) ? tiret(v.stock_residuel && v.stock_residuel.motif) : esc(nb(v.stock_residuel.valeur, 0)) + NB + 'unités') + '</dl>'
+        + (v.phrase ? '<p class="ach-mention" data-phrase-ligne="1">' + esc(v.phrase) + '</p>' : '')
+        + '<button type="button" class="ach-lien" data-voir="' + esc(l.id) + '">Voir la couverture de cette référence</button>';
+    } else {
+      h += dt('Motif', esc(l.sitLib)) + '</dl>';
+    }
+    return h + '</div>';
+  }
+  /* Situation et fiabilité : deux colonnes distinctes, déclarées une seule fois pour les lignes du mode 1 et du mode 2. */
+  const celluleSituation = (lib, code) => '<div role="cell" class="ach-c ach-c-opt ach-c-sit" data-label="Situation"' + (code ? ' data-situation="' + esc(code) + '"' : '') + '>' + esc(lib) + '</div>';
+  const celluleFiabilite = (l) => '<div role="cell" class="ach-c ach-c-opt" data-label="Fiabilité">' + fiab(l.fiab, l.nds[0]) + '</div>';
+  function ligneHtmlM1(l, sfx) {
+    const ouv = !!E.ouvertes[l.id], idDet = 'achDet' + sfx + '-' + l.id, c = l.cell;
+    const motif = l.vue && l.vue.exclusion ? '<span class="ach-motif" data-motif-ligne="1">' + esc(l.vue.situation.motif) + '</span>' : '';
+    const cel = (k, t, cls) => '<div role="cell" class="ach-c ' + cls + '" data-label="' + esc(COLS_M1.find((x) => x[0] === k)[1]) + '">' + valM1(c[k], t) + '</div>';
+    return '<div class="ach-lg' + (ouv ? ' ouvert' : '') + '" role="row" data-ref="' + esc(l.id) + '" data-ligne-m1="1"><div class="ach-lg-main">'
+      + '<div role="rowheader" class="ach-c ach-c-ref"><span class="ach-ref-nom">' + esc(l.libelle) + '</span>' + motif + '</div>'
+      + cel('couverture', 'pct', 'ach-c-cov')
+      + celluleSituation(l.sitLib, l.situation)
+      + cel('autonomie', 'jours', 'ach-c-opt') + cel('marge_prevue', 'montant', 'ach-c-opt') + cel('valeur_stock', 'montant', 'ach-c-stock')
+      + celluleFiabilite(l)
+      + '<div role="cell" class="ach-c ach-c-chev"><button type="button" class="ach-det" data-det="' + esc(l.id) + '" aria-expanded="' + ouv + '" aria-controls="' + idDet + '" aria-label="Détail de ' + esc(l.libelle) + '">' + CHEVRON + '</button></div></div>'
+      + (ouv ? detailHtmlM1(l, idDet) : '') + '</div>';
   }
   const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
   function detailHtml(l, idDet) {
@@ -720,12 +1046,13 @@ function peutVoirAchats(employee) {
     return '<div class="ach-lg-det" id="' + idDet + '" role="region" aria-label="Détail de ' + esc(l.libelle) + '"><dl class="ach-detail">'
       + (r.note ? '<div class="ach-detail-note"><dt>Note</dt><dd>' + esc(r.note) + '</dd></div>' : '')
       + dt('Catégorie', esc(l.categorie)) + dt('Taux de marge', tm.valeur === null ? tiret(tm.motif) : pct(tm.valeur)) + dt('Taux de marque', tq.valeur === null ? tiret(tq.motif) : pct(tq.valeur))
-      + dt('Marge unitaire', valeurCell(c.marge_unitaire, 'montant'), 1) + dt('Marge période', valeurCell(c.marge_periode, 'montant'), 1) + dt('Autonomie', valeurCell(c.autonomie, 'jours'), 1)
+      + dt('Marge unitaire', valeurCell(c.marge_unitaire, 'montant'), 1) + dt(esc(M.LIBELLES_AGREGATS.marge_brute), valeurCell(c.marge_periode, 'montant'), 1) + dt('Autonomie', valeurCell(c.autonomie, 'jours'), 1)
       + dt('Situation', esc(LIBELLES_SITUATION_PAGE[l.situation]), 1) + dt('Fiabilité', fiab(l.fiab, l.nds[0]), 1) + '</dl>'
       + (motifs.length ? '<ul class="ach-motifs">' + motifs.map((m) => '<li data-motif="' + esc(m) + '">' + esc(motifLib(m)) + '</li>').join('') + '</ul>' : '')
       + (r.analyse ? '<button type="button" class="ach-lien" data-voir="' + esc(l.id) + '">Voir la couverture de cette référence</button>' : '') + '</div>';
   }
   function ligneHtml(l, sfx) {
+    if (l.m1) return ligneHtmlM1(l, sfx);
     const ouv = !!E.ouvertes[l.id], idDet = 'achDet' + sfx + '-' + l.id, c = l.cell, motifs = unique(l.nds);
     const motif = motifs.length ? '<span class="ach-motif" data-motif-ligne="1">' + esc(motifs.length > 1 ? 'Données à compléter (' + nb(motifs.length, 0) + ')' : motifCourt(motifs[0])) + bulleDef(motifs.map(motifLib).join(' '), 'Motif') + '</span>' : '';
     const cel = (k, t, cls) => '<div role="cell" class="ach-c ' + cls + '" data-label="' + esc(COLS.find((x) => x[0] === k)[1]) + '">' + valeurCell(c[k], t) + '</div>';
@@ -733,13 +1060,13 @@ function peutVoirAchats(employee) {
       + '<div role="rowheader" class="ach-c ach-c-ref"><span class="ach-ref-nom">' + esc(l.libelle) + '</span>' + motif + '</div>'
       + cel('marge_unitaire', 'montant', 'ach-c-opt') + cel('marge_periode', 'montant', 'ach-c-opt') + cel('autonomie', 'jours', 'ach-c-opt')
       + cel('valeur_stock', 'montant', 'ach-c-stock') + cel('couverture', 'pct', 'ach-c-cov')
-      + '<div role="cell" class="ach-c ach-c-opt ach-c-sit" data-label="Situation">' + esc(LIBELLES_SITUATION_PAGE[l.situation]) + '</div>'
-      + '<div role="cell" class="ach-c ach-c-opt" data-label="Fiabilité">' + fiab(l.fiab, l.nds[0]) + '</div>'
+      + celluleSituation(LIBELLES_SITUATION_PAGE[l.situation])
+      + celluleFiabilite(l)
       + '<div role="cell" class="ach-c ach-c-chev"><button type="button" class="ach-det" data-det="' + esc(l.id) + '" aria-expanded="' + ouv + '" aria-controls="' + idDet + '" aria-label="Détail de ' + esc(l.libelle) + '">' + CHEVRON + '</button></div></div>'
       + (ouv ? detailHtml(l, idDet) : '') + '</div>';
   }
   function tableau(sfx) {
-    const L = lignesFiltrees(), vis = L.slice(0, E.limite), cpt = compteurs(), F = MOT().FILTRES;
+    const L = lignesFiltrees(), vis = L.slice(0, E.limite), cpt = compteurs(), F = filtresPage(), COLS = cols();
     const opt = (liste, cur) => liste.map((x) => '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('');
     const pastille = (id, lib) => '<button type="button" class="ach-filtre" data-filtre="' + id + '" aria-pressed="' + (E.filtre === id) + '">' + esc(lib) + ' <span class="ach-filtre-n">(' + nb(cpt[id], 0) + ')</span></button>';
     let h = '<div class="ach-outils"><div class="ach-recherche"><label class="ach-ctx-lib" for="achRech' + sfx + '">Rechercher une référence</label><input class="ach-champ" type="search" id="achRech' + sfx + '" data-champ="recherche" value="' + esc(E.recherche) + '" autocomplete="off"></div>'
@@ -767,19 +1094,21 @@ function peutVoirAchats(employee) {
   ];
   const lireNombre = (t) => { const s = String(t).trim().replace(/\s/g, '').replace(',', '.'); return s !== '' && /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
   const texteNombre = (v) => v === null || v === undefined ? '' : String(v).replace('.', ',');
-  const dateFr = (iso) => iso.split('-').reverse().join('/');
-  const anciennete = (j) => j <= 0 ? 'aujourd\'hui' : 'il y a ' + j + (j === 1 ? ' jour' : ' jours');
-  function paramsOrigine() { const o = JEU.simulateur.origine, p = {}; PARAMS.forEach(([k]) => { p[k] = texteNombre(o[k]); }); p.stock_initial = texteNombre(JEU.simulateur.releve_stock.quantite); p.delai_jours = texteNombre(delaiDefaut()); return p; }
+  const dateFr = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : 'non disponible';
+  const anciennete = (j) => !Number.isFinite(j) ? 'ancienneté non disponible' : j <= 0 ? 'aujourd\'hui' : 'il y a ' + j + (j === 1 ? ' jour' : ' jours');
+  /* Relevé de stock de départ du simulateur : celui de l'adaptateur, ou vide s'il n'y en a pas (jamais inventé). */
+  const releve = () => (JEU.simulateur && JEU.simulateur.releve_stock) || { quantite: null, date: null, anciennete_j: null };
+  function paramsOrigine() { const o = JEU.simulateur.origine, p = {}; PARAMS.forEach(([k]) => { p[k] = texteNombre(o[k]); }); p.stock_initial = texteNombre(releve().quantite); p.delai_jours = texteNombre(delaiDefaut()); return p; }
   /* Entrée du moteur : les saisies du simulateur sont déclarées « simulé » ; le stock du dernier relevé est « estimé » tant qu'il n'est pas modifié ; un délai égal au défaut n'est pas transmis (le moteur le suppose et le dit). */
   function entreeMoteur() {
-    const p = E.params, r = JEU.simulateur.releve_stock, o = JEU.simulateur.origine;
+    const p = E.params, r = releve(), o = JEU.simulateur.origine;
     /* Convention du moteur : un nombre nu est « mesuré ». Toute valeur du simulateur est donc transmise qualifiée : « simulé » si elle est saisie ou modifiée, « estimé » si elle reste celle de départ (jeu fictif, relevé). */
     const q = (k, h) => { const v = lireNombre(p[k]); return v === null ? null : { valeur: v, fiabilite: v === o[k] ? 'estime' : 'simule', hypotheses: [v === o[k] ? 'valeur de départ de la simulation' : h] }; };
     const sim = (v, h) => v === null ? null : { valeur: v, fiabilite: 'simule', hypotheses: [h] };
     const si = lireNombre(p.stock_initial), d = lireNombre(p.delai_jours);
     return { pa_ht: q('prix_achat_ht', 'prix d\'achat saisi dans le simulateur'), pv_ht: q('prix_vente_ht', 'prix de vente saisi dans le simulateur'), ventes_previsionnelles: sim(lireNombre(p.ventes_30j), 'ventes prévisionnelles saisies dans le simulateur'),
       jours_periode: JEU.simulateur.jours_periode, date_livraison: JEU.simulateur.date_livraison, quantite: q('quantite', 'quantité saisie dans le simulateur'),
-      stock_initial: si === null ? null : (si === r.quantite ? { valeur: si, fiabilite: 'estime', hypotheses: ['dernier relevé du ' + dateFr(r.date)] } : sim(si, 'stock initial saisi dans le simulateur')),
+      stock_initial: si === null ? null : (si === r.quantite ? { valeur: si, fiabilite: 'estime', hypotheses: [r.date ? 'dernier relevé du ' + dateFr(r.date) : 'stock théorique du dernier import'] } : sim(si, 'stock initial saisi dans le simulateur')),
       delai_fournisseur_jours: (d === null || d === delaiDefaut()) ? undefined : sim(d, 'délai saisi dans le simulateur') };
   }
   const resItem = (lib, cle, val, etat, delai) => '<div class="ach-res" data-etat="' + etat + '"><span class="ach-res-lib">' + lib + ' ' + ((delai ? iconeDelai(delai.suppose) : '') || info(cle, lib)) + '</span><span class="ach-res-val">' + val + '</span></div>';
@@ -815,7 +1144,9 @@ function peutVoirAchats(employee) {
     return h;
   }
   function comparaison() {
-    const ks = JEU.simulateur.quantites_comparees, R = MOT().comparerScenarios(entreeMoteur(), ks), q = lireNombre(E.params.quantite);
+    const ks = JEU.simulateur.quantites_comparees || [];
+    if (!ks.length) return '<p class="ach-mention">Comparaison non disponible : aucune vente observée pour proposer trois quantités d\'exemple. Le simulateur reste utilisable avec vos propres valeurs.</p>';
+    const R = MOT().comparerScenarios(entreeMoteur(), ks), q = lireNombre(E.params.quantite);
     const suppose = !R[0].resultat.echeance_fournisseur || R[0].resultat.echeance_fournisseur.delai_suppose !== false;
     const cell = (k, t, x) => { const r = x.resultat[k]; return r.fiabilite === 'non_disponible' ? nd(r.motif) : t === 'montant' ? montantHtml(r.valeur, { decimales: 2 }) : t === 'pct' ? pct(r.valeur) : nb(r.valeur, 0); };
     const ligne = (lib, k, t) => '<tr><td>' + lib + '</td>' + R.map((x) => '<td>' + cell(k, t, x) + '</td>').join('') + '</tr>';
@@ -826,8 +1157,9 @@ function peutVoirAchats(employee) {
       + ligne('Besoin résiduel' + iconeDelai(suppose), 'besoin_financement', 'montant') + '</tbody></table>' + explic(codes);
   }
   function infoStock() {
-    const r = JEU.simulateur.releve_stock, t = E.params.stock_initial, v = lireNombre(t);
+    const r = releve(), t = E.params.stock_initial, v = lireNombre(t);
     if (v === null) return nd('stock_initial_absent') + explic(['stock_initial_absent']);
+    if (r.quantite === null || r.quantite === undefined) return fiab('simule') + ' Valeur saisie : aucun stock de départ n\'est disponible pour cette référence.';
     if (v === r.quantite) return fiab('estime') + ' Dernier relevé disponible : ' + nb(r.quantite, 0) + NB + (r.quantite > 1 ? 'unités' : 'unité') + ', relevé du ' + dateFr(r.date) + ', ' + anciennete(r.anciennete_j) + '. La quantité reste modifiable.';
     return fiab('simule') + ' Valeur saisie à la place du relevé du ' + dateFr(r.date) + ' (' + nb(r.quantite, 0) + NB + 'unités, ' + anciennete(r.anciennete_j) + '). Réinitialiser rétablit le relevé.';
   }
@@ -849,7 +1181,7 @@ function peutVoirAchats(employee) {
   }
   /* ---------- Rendu, événements ---------- */
   function rendreVue() {
-    $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneAction() + zoneGraphique() + zoneTableau('v');
+    $('pan-vue').innerHTML = zoneContexte() + zoneKpis() + zoneMode1() + zoneAction() + zoneGraphique() + zoneTableau('v');
     $('pan-assortiment').innerHTML = '<section class="ach-zone" aria-label="Contexte"><div class="ach-contexte carte-op"><div><span class="ach-ctx-lib">Catégorie</span><span class="ach-ctx-val" id="achCatTexte"></span></div></div></section>' + zoneTableau('a');
     majCatTexte();
   }
@@ -857,7 +1189,7 @@ function peutVoirAchats(employee) {
   /* Seul l'onglet visible est réécrit ; l'autre est marqué à refaire et rendu à l'ouverture de l'onglet. */
   function rendreTableaux() { document.querySelectorAll('[data-zone-tableau]').forEach((z) => { if (z.closest('[hidden]')) { z.setAttribute('data-sale', '1'); return; } z.removeAttribute('data-sale'); z.innerHTML = tableau(z.getAttribute('data-zone-tableau')); }); }
   function rendreKpisEtTableaux() { rendreVue(); }
-  function majGraphe() { const c = $('achGrapheVue'); if (!c) return; const A = analyseRef(refCourante()); if (!A.ok) return; const d = dimsGraphique(); c.style.cssText = d.bureau ? 'height:240px; aspect-ratio:auto;' : 'height:220px; aspect-ratio:auto;'; c.innerHTML = graphique(A.serie, Object.assign(d, { echeance: A.serie.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros : ' + A.ref.libelle, resume: resumeGraphe(A) })); }
+  function majGraphe() { if (pilotageM1()) return; const c = $('achGrapheVue'); if (!c) return; const id = refCourante(); if (id === null) return; const A = analyseRef(id); if (!A.ok) return; const d = dimsGraphique(); c.style.cssText = d.bureau ? 'height:240px; aspect-ratio:auto;' : 'height:220px; aspect-ratio:auto;'; c.innerHTML = graphique(A.serie, Object.assign(d, { echeance: A.serie.echeance_jour, titre: 'Couverture de l\'achat par les ventes cumulées HT, en euros : ' + A.ref.libelle, resume: resumeGraphe(A) })); }
   function aller(onglet, sansHash) {
     E.onglet = onglet;
     document.querySelectorAll('.ach-onglet').forEach((b) => { const a = b.getAttribute('data-onglet') === onglet; b.setAttribute('aria-selected', a); b.tabIndex = a ? 0 : -1; });
@@ -904,10 +1236,25 @@ function peutVoirAchats(employee) {
     const lg = document.querySelector('#pan-vue .ach-lg[data-ref="' + id + '"]'); if (lg) { if (lg.scrollIntoView) lg.scrollIntoView({ block: 'nearest' }); const b = lg.querySelector('[data-det]'); if (b) b.focus(); }
   }
   /* « Simuler une commande » : le simulateur s'ouvre prérempli avec les entrées de la référence (la même sélection est conservée au retour). */
+  /* Guardian 7783579709 (règle 6) : en pilotage mode 1, le simulateur est prérempli depuis le relevé (stock, prix, ventes de la
+     période d'observation ramenées à 30 jours), chaque entrée avec sa pastille ; la simulation de commande reste le mode 2. */
+  function simulerRefM1(id) {
+    const P = refsM1()[id], l = P && P.ligne;
+    choisirRef(id);
+    if (l) {
+      const n = (x) => (x === null || x === undefined || x === '' || !isFinite(Number(x))) ? null : Number(x);
+      E.params = { quantite: '', prix_achat_ht: texteNombre(n(l.pa_ht)), prix_vente_ht: texteNombre(n(l.pv_ht)), ventes_30j: texteNombre(MOT().ventes30jMode1(l)), stock_initial: texteNombre(n(l.stock)), delai_jours: texteNombre(delaiDefaut()) };
+    }
+    $('pan-simulateur').innerHTML = zoneSimulateur();
+    const s = $('achSimRef');
+    if (s && P) s.innerHTML = 'Simulation préremplie depuis le relevé pour ' + esc(P.libelle) + '. <span data-pastilles-m1="1">Stock relevé ' + fiab('mesure') + ' Prix d\'achat ' + fiab(l && l.hors_circuit ? 'estime' : 'mesure') + ' Prix de vente ' + fiab('mesure') + ' Ventes sur 30 jours ' + fiab('estime') + '</span>';
+    aller('simulateur');
+  }
   function simulerRef(id) {
+    if (pilotageM1()) { simulerRefM1(id); return; }
     const r = REFS_PAR_ID()[id], c = r && r.commande, o = JEU.simulateur.origine;
     choisirRef(id);
-    if (r) E.params = { quantite: texteNombre(c ? c.quantite : null), prix_achat_ht: texteNombre(r.prix_achat_ht), prix_vente_ht: texteNombre(r.prix_vente_ht), ventes_30j: texteNombre(r.ventes_unites['30j']), stock_initial: texteNombre(r.analyse ? r.analyse.stock_initial : JEU.simulateur.releve_stock.quantite), delai_jours: texteNombre(r.delai_fournisseur_jours === null || r.delai_fournisseur_jours === undefined ? delaiDefaut() : r.delai_fournisseur_jours) };
+    if (r) E.params = { quantite: texteNombre(c ? c.quantite : null), prix_achat_ht: texteNombre(val(r.prix_achat_ht)), prix_vente_ht: texteNombre(val(r.prix_vente_ht)), ventes_30j: texteNombre(val(r.ventes_fenetre)), stock_initial: texteNombre(r.analyse ? val(r.analyse.stock_initial) : val(r.stock)), delai_jours: texteNombre(r.delai_fournisseur_jours === null || r.delai_fournisseur_jours === undefined ? delaiDefaut() : r.delai_fournisseur_jours) };
     $('pan-simulateur').innerHTML = zoneSimulateur();
     const n = $('achSimRef'); if (n && r) n.textContent = 'Simulation préremplie pour ' + r.libelle + '.';
     aller('simulateur');
@@ -919,9 +1266,10 @@ function peutVoirAchats(employee) {
       const t = e.target.closest ? e.target : e.target.parentElement; if (!t || !t.closest) return;
       const on = t.closest('.ach-onglet'); if (on) { aller(on.getAttribute('data-onglet')); return; }
       const al = t.closest('[data-aller]'); if (al) { aller(al.getAttribute('data-aller')); return; }
-      const tri = t.closest('[data-tri]'); if (tri) { const k = tri.getAttribute('data-tri'); if (E.tri === k) E.sens = E.sens === 'asc' ? 'desc' : 'asc'; else { E.tri = k; E.sens = 'asc'; } E.limite = TRANCHE; rendreTableaux(); return; }
+      const tri = t.closest('[data-tri]'); if (tri) { const k = tri.getAttribute('data-tri'); if (E.tri === k) E.sens = E.sens === 'asc' ? 'desc' : 'asc'; else { E.tri = k; E.sens = 'asc'; } E.triChoisi = true; E.limite = TRANCHE; rendreTableaux(); return; }
       if (t.closest('[data-plus]')) { E.limite += TRANCHE; rendreTableaux(); return; }
       if (t.closest('[data-effacer]')) { E.recherche = ''; E.filtre = 'toutes'; E.categorie = 'toutes'; E.messageFiltre = ''; E.limite = TRANCHE; rendreKpisEtTableaux(); return; }
+      if (t.closest('[data-voir-examiner]')) { E.filtre = FILTRE_EXAMINER; E.recherche = ''; E.categorie = 'toutes'; E.tri = 'valeur_stock'; E.sens = 'desc'; E.triChoisi = true; E.messageFiltre = 'Références à examiner : besoin résiduel positif, par valeur décroissante.'; E.limite = TRANCHE; rendreKpisEtTableaux(); const z = document.querySelector('[data-zone-tableau] [data-compte]'); if (z) { z.setAttribute('tabindex', '-1'); z.focus(); } return; }
       const fl = t.closest('[data-filtre]'); if (fl) { E.filtre = fl.getAttribute('data-filtre'); E.messageFiltre = ''; E.limite = TRANCHE; rendreTableaux(); const x = document.querySelector('[data-zone-tableau] [data-filtre="' + E.filtre + '"]'); if (x) x.focus(); return; }
       const det = t.closest('[data-det]'); if (det) { basculerDetail(det.getAttribute('data-det')); return; }
       const lgm = t.closest('.ach-lg-main'); if (lgm && !t.closest('button, a, select, input')) { basculerDetail(lgm.parentElement.getAttribute('data-ref')); return; }
@@ -929,6 +1277,8 @@ function peutVoirAchats(employee) {
       const sm = t.closest('[data-simuler]'); if (sm) { simulerRef(sm.getAttribute('data-simuler')); return; }
       const vo = t.closest('[data-voir]'); if (vo) { choisirRef(vo.getAttribute('data-voir')); aller('vue'); const a = $('achAnalyse'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); return; }
       const ca = t.closest('[data-calcul]'); if (ca) { const pn = $('achCalcul-' + ca.getAttribute('data-calcul')); if (pn) { const ouvrir = pn.hidden; if (pn.parentNode.classList.contains('ach-kpis')) { pn.parentNode.querySelectorAll(':scope > .ach-calcul').forEach((x) => { x.hidden = true; }); pn.parentNode.querySelectorAll('[data-calcul]').forEach((b) => b.setAttribute('aria-expanded', 'false')); } pn.hidden = !ouvrir; ca.setAttribute('aria-expanded', String(ouvrir)); } return; }
+      const hz = t.closest('[data-horizon]'); if (hz) { const v = Number(hz.getAttribute('data-horizon')); const i = $('achHorizon'); if (i) i.value = v; majMode1(v); return; }
+      const pe = t.closest('[data-perimetre]'); if (pe) { E.perimetre = !E.perimetre; const pn = $('achPerimetre'); if (pn) pn.hidden = !E.perimetre; pe.setAttribute('aria-expanded', String(E.perimetre)); return; }
       const dd = t.closest('[data-delais-detail]'); if (dd) { const pn = $('achDelaisDetail'); if (pn) { pn.hidden = !pn.hidden; dd.setAttribute('aria-expanded', String(!pn.hidden)); } return; }
       const op = t.closest('[data-opt]'); if (op) { choisirRef(op.getAttribute('data-opt')); return; }
       if (!t.closest('.ach-combo')) fermerListeRef();
@@ -941,12 +1291,13 @@ function peutVoirAchats(employee) {
       const ch = e.target.getAttribute && e.target.getAttribute('data-champ');
       if (ch === 'recherche') { E.recherche = e.target.value; E.messageFiltre = ''; E.limite = TRANCHE; rendreTableauxGardantLeFocus(e.target.id); return; }
       if (e.target.id === 'achRefInput') ouvrirListeRef(e.target.value);
+      if (e.target.id === 'achHorizon') { const v = e.target.value.trim(); majMode1(v === '' ? '' : Number(v)); }
     });
     document.addEventListener('change', (e) => {
       const id = e.target.id, ch = e.target.getAttribute && e.target.getAttribute('data-champ');
-      if (id === 'achPeriode') { E.periode = e.target.value; rendreKpisEtTableaux(); $('achPeriode').focus(); return; }
+      if (id === 'achPeriode') { E.periode = e.target.value; relire(false).then(() => { const x = $('achPeriode'); if (x) x.focus(); }); return; }
       if (id === 'achCategorie') { E.categorie = e.target.value; rendreKpisEtTableaux(); $('achCategorie').focus(); return; }
-      if (ch === 'tri' || ch === 'sens') { E[ch] = e.target.value; E.limite = TRANCHE; const sel = e.target.id; rendreTableaux(); const x = $(sel); if (x) x.focus(); }
+      if (ch === 'tri' || ch === 'sens') { E[ch] = e.target.value; E.triChoisi = true; E.limite = TRANCHE; const sel = e.target.id; rendreTableaux(); const x = $(sel); if (x) x.focus(); }
     });
     document.addEventListener('focusin', (e) => { if (e.target.id === 'achRefInput') { e.target.select(); ouvrirListeRef(''); } });
     /* Le champ garde le focus après un choix : un nouvel appui rouvre la liste. */
@@ -956,7 +1307,7 @@ function peutVoirAchats(employee) {
       if (e.key === 'ArrowDown') { e.preventDefault(); if ($('achRefListe').hidden) ouvrirListeRef(e.target.value); deplacerListeRef(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); deplacerListeRef(-1); }
       else if (e.key === 'Enter') { const a = $('achRefListe').querySelector('[data-actif]'); const o = a || $('achRefListe').querySelector('[data-opt]'); if (o && !$('achRefListe').hidden) { e.preventDefault(); choisirRef(o.getAttribute('data-opt')); } }
-      else if (e.key === 'Escape') { e.target.value = (REFS_PAR_ID()[refCourante()] || {}).libelle || ''; fermerListeRef(); }
+      else if (e.key === 'Escape') { e.target.value = (REFS()[refCourante()] || {}).libelle || ''; fermerListeRef(); }
     });
     document.querySelectorAll('.ach-onglet').forEach((b) => b.addEventListener('keydown', (e) => {
       const ordre = ['vue', 'assortiment', 'simulateur'], i = ordre.indexOf(b.getAttribute('data-onglet'));
@@ -969,7 +1320,7 @@ function peutVoirAchats(employee) {
   function hauteurMesureeAvant() { try { const h = JSON.parse(localStorage.getItem(CLE_HAUTEUR) || 'null'); if (h && h.h > 0 && Math.abs(h.w - window.innerWidth) <= 40) $('achCorps').style.setProperty('--ach-hauteur-mesuree', h.h + 'px'); } catch (e) { /* aucune mesure */ } }
   function memoriserHauteur() { try { localStorage.setItem(CLE_HAUTEUR, JSON.stringify({ w: window.innerWidth, h: Math.round($('achCorps').getBoundingClientRect().height) })); } catch (e) { /* stockage indisponible */ } }
   function demarrer() {
-    const memo = lireRefMemorisee(); if (memo && REFS_PAR_ID()[memo]) E.ref = memo;
+    const memo = lireRefMemorisee(); if (memo && REFS()[memo]) E.ref = memo;
     rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); brancher();
     const h = (location.hash || '').replace('#', ''); aller(['vue', 'assortiment', 'simulateur'].indexOf(h) >= 0 ? h : 'vue', true);
     $('achCorps').setAttribute('data-synthese', 'pret');
@@ -978,6 +1329,7 @@ function peutVoirAchats(employee) {
   }
   /* Motion : apparition progressive des cinq sections de la vue d'ensemble (contexte, indicateurs, action, graphique, tableau). Décalage = jetons --m-stagger et --m-stagger-max, aucune valeur propre à la page. Déclenchement par nsk-ready (nexus-reveal.js). */
   function revelerVue() {
+    if (window.NexusReveal && window.NexusReveal.init) window.NexusReveal.init();   // la lecture peut finir avant DOMContentLoaded : l'écoute de nsk-ready doit être posée avant l'envoi
     [...document.querySelectorAll('#pan-vue > .ach-zone')].forEach((z, i) => {
       z.classList.add('nsk-sec', 'm-in'); z.style.setProperty('--d', 'min(calc(var(--m-stagger) * ' + i + '), var(--m-stagger-max))');
       if (window.NexusSkeleton) window.NexusSkeleton.setState(z, 'ready');
@@ -985,20 +1337,54 @@ function peutVoirAchats(employee) {
     });
   }
   function preparation() {
-    $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="status">Optima est en préparation. Il s\'ouvrira aux managers avec les données de la station.</p>';
+    $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="status">Optima est réservé aux gérants et aux managers de la station.</p>';
     $('achCorps').setAttribute('data-synthese', 'pret');
     document.querySelectorAll('.ach-onglets').forEach((o) => { o.hidden = true; });
   }
-  function chargerJeu() {
-    return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = NexusBuild.versionner('nexus-achats-jeu-fictif.js'); s.onload = () => ok(window.JEU_FICTIF_ACHATS_V1); s.onerror = () => ko(new Error('jeu fictif indisponible')); document.head.appendChild(s); });
+  /* Données : l'adaptateur des imports (nexus-achats-import.js), site du compte seulement. Une lecture par source à l'ouverture, aucune requête par référence. */
+  let EMP = null, FRAICHEUR, LECTURE = null;
+  const periodeChoisie = () => { const p = JEU && (JEU.periodes || []).find((x) => x.id === E.periode); return p ? { debut: p.debut, fin: p.fin } : null; };
+  function chargerVue(periode, relecture) {
+    return NexusAchatsImport.chargerVue(nexusClient, EMP, { periode, stock: window.NexusStock, mesure: window.NexusProduitsMesure,
+      seuilStockAncien: NexusConseiller.SEUILS_PRODUITS_MESURE.joursStockAncien, relire: !!relecture,
+      mode1: true, horizon: E.horizon, aujourdhui: jourLocal() });
+  }
+  function installer(jeu) {
+    JEU = jeu; Object.keys(ANALYSES).forEach((k) => { delete ANALYSES[k]; });
+    E.periode = jeu.periode ? jeu.periode.debut + '_' + jeu.periode.fin : '';
+    if (E.ref && !REFS()[E.ref]) E.ref = null;
+    E.params = null; E.ouvertes = {};
+    // Tri par défaut en mode 1 : valeur du stock relevé décroissante, les exclusions (valeur absente) en dernier. Un tri choisi est gardé.
+    if (!E.triChoisi) { const m = pilotageM1(); E.tri = m ? 'valeur_stock' : 'libelle'; E.sens = m ? 'desc' : 'asc'; }
+  }
+  function erreurLecture() { $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="alert">Les données n\'ont pas pu être lues. <button type="button" class="ach-btn" onclick="location.reload()">Réessayer</button></p>'; $('achCorps').setAttribute('data-synthese', 'pret'); }
+  /* Relecture : changement de période, ou retour sur l'onglet quand un nouvel import a été publié.
+     La fraîcheur de référence est prise quand vous quittez l'onglet (aucune lecture de plus à l'ouverture), puis comparée au retour. */
+  function relire(relecture) {
+    if (LECTURE) return LECTURE;
+    LECTURE = chargerVue(periodeChoisie(), relecture).then((jeu) => {
+      installer(jeu);
+      rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); aller(E.onglet, true);
+    }).catch(erreurLecture).finally(() => { LECTURE = null; });
+    return LECTURE;
+  }
+  function surveillerRetour() {
+    const lireFraicheur = () => NexusAchatsImport.fraicheur(nexusClient, EMP.site_id);
+    document.addEventListener('visibilitychange', () => {
+      if (!JEU || LECTURE) return;
+      if (document.visibilityState === 'hidden') { lireFraicheur().then((f) => { FRAICHEUR = f; }).catch(() => { FRAICHEUR = undefined; }); return; }
+      if (FRAICHEUR === undefined) return;
+      lireFraicheur().then((f) => { if (f !== FRAICHEUR) { FRAICHEUR = f; relire(true); } }).catch(() => { /* fraîcheur illisible : la vue reste celle affichée */ });
+    });
   }
   hauteurMesureeAvant();
   nexusRequireAuth().then(async (employee) => {
     if (!employee) return;
     if (!nexusRequireGestion(employee, { createur: true })) return;
-    if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : le jeu n'est même pas demandé
-    try { JEU = await chargerJeu(); demarrer(); }
-    catch (e) { $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="alert">Les données n\'ont pas pu être lues. <button type="button" class="ach-btn" onclick="location.reload()">Réessayer</button></p>'; $('achCorps').setAttribute('data-synthese', 'pret'); }
+    if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : aucune lecture n'est faite
+    EMP = employee;
+    try { installer(await chargerVue(null, false)); demarrer(); surveillerRetour(); }
+    catch (e) { erreurLecture(); }
   });
 })();
 </script>

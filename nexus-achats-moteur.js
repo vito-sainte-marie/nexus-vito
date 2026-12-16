@@ -77,6 +77,7 @@
     besoin_cumule: 'Besoin cumulé à couvrir',
     solde_apres_compensation: 'Solde commercial après compensation',
     autonomie_globale: 'Autonomie du stock',
+    marge_brute: 'Marge brute HT hors services',
   };
   // Définitions des agrégats, au format d'entrée du futur référentiel (fiche #633, section 3) pour être reprises
   // telles quelles par le lot R5. Aucun nombre dans un texte. revision et valideePar : un texte ne change pas
@@ -99,6 +100,13 @@
       definition: 'Valeur du stock au coût d\'achat divisée par le coût d\'achat des ventes d\'une journée, sur les mêmes références. Ce n\'est pas une moyenne des autonomies de chaque référence.',
       moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'autonomieGlobale', role: 'règle appliquée' })]),
       revision: 1, valideePar: null, fait: 'autonomie_rapport_des_sommes',
+    }),
+    // Même calcul que margesPeriode, inchangé : seul le libellé dit qu'il ne s'agit pas de la marge de Produits.
+    marge_brute: Object.freeze({
+      id: 'marge_brute', domaine: 'Achats', libelle: LIBELLES_AGREGATS.marge_brute,
+      definition: 'Prix de vente HT moins prix moyen pondéré d\'achat, multiplié par les quantités vendues, services exclus. Elle diffère de la marge brute de la page Produits, qui compte aussi les services.',
+      moteur: Object.freeze([Object.freeze({ fichier: 'nexus-achats-moteur.js', fonction: 'margesPeriode', role: 'règle appliquée' })]),
+      revision: 1, valideePar: null, fait: 'marge_brute_hors_services',
     }),
   });
   VOCABULAIRE.definitions = DEFINITIONS_AGREGATS;
@@ -171,6 +179,37 @@
     date_releve_absente: "Le dernier relevé de stock n'a pas de date, son ancienneté est donc inconnue. Refaites un relevé daté, ou saisissez le stock initial vous-même.",
     serie_non_calculable: "La courbe de couverture ne peut pas être tracée : le montant de la commande ou les ventes par jour manquent.",
     releve_posterieur_a_la_reference: "Le dernier relevé est postérieur à la livraison, il ne dit rien du stock présent avant elle. Saisissez vous-même le stock initial dans le simulateur.",
+    // PA-3 : motifs de l'adaptateur Import (fiche #639).
+    aucun_import_ventes: "Aucun import de ventes publié pour cette période : importez le fichier des ventes dans Import.",
+    jours_manquants: "Des jours manquent dans les ventes importées de cette période : les ventes par jour sont estimées.",
+    periode_remplacee: "Cette période a été remplacée dans Import : les chiffres viennent du nouveau fichier.",
+    qualite_degradee: "L'import de cette période a été publié alors que sa publication était déconseillée : les chiffres sont estimés.",
+    lots_concurrents: "Deux imports publiés se recouvrent sur cette période : seules les lignes de cette période sont comptées, sans double comptage.",
+    lot_introuvable: "Période chargée avant l'assistant d'import, sans rapport de qualité.",
+    // PA-3 mode 1 : projection depuis le dernier relevé de stock Decenium (Guardian 7779088042, consigne 7778890386).
+    aucun_releve_stock: "Aucun relevé de stock Decenium importé à cette date pour ce site. Importez un relevé dans Import.",
+    lot_vide: "Import publié sans aucune ligne de ventes : la période n'est pas observée.",
+    lot_apres_releve: "Période postérieure au relevé de stock : ses ventes ne disent rien du stock relevé.",
+    lot_doublon: "Même période importée deux fois : elle n'est comptée qu'une fois.",
+    lot_chevauchant: "Période qui recouvre une période déjà retenue : elle n'est pas comptée, pour ne pas compter deux fois les mêmes ventes.",
+    lot_qualite_degradee: "Période incomplète ou publiée contre l'avis de l'import : elle n'est pas retenue pour les ventes par jour.",
+    observation_courte: "Moins de 28 jours de ventes exploitables avant le relevé : les ventes par jour sont estimées sur une période plus courte.",
+    observation_discontinue: "Les périodes de ventes retenues ne se suivent pas : les ventes par jour sont estimées sur un historique discontinu.",
+    observation_insuffisante: "Moins de 7 jours de ventes exploitables avant le relevé : la projection n'est pas disponible.",
+    couverture_impossible_tarif: "Couverture impossible aux conditions tarifaires retenues : même en vendant tout le stock, les ventes ne couvrent pas sa valeur d'achat.",
+    aucune_vente_periode: "Aucune vente observée sur la période.",
+    delai_non_determinable: "Délai non déterminable : aucune vente observée, ou couverture impossible aux conditions tarifaires retenues.",
+    autonomie_non_calculable: "Autonomie non calculable : aucune vente observée sur la période.",
+    // Décision du gérant (Guardian 7787641990) : un montant de recharge de carte prépayée, déclaré « Service commercial »
+    // dans la fiche Produits, sort du calcul comme un service. Aucun libellé, prix ni catégorie n'est deviné ici.
+    service_ou_caisse: "Service, montant de recharge (cartes prépayées), opération de caisse ou démarque : ce n'est pas du stock à financer.",
+    quantites_contradictoires: "Le relevé importé portait cette référence plusieurs fois avec des quantités différentes : elle est classée ambiguë et n'entre dans aucun calcul.",
+    rapprochement_ambigu: "Plusieurs articles des ventes correspondent à cette ligne du relevé : elle n'entre dans aucun calcul.",
+    rapprochement_absent: "Aucun article des ventes ne correspond à cette ligne du relevé.",
+    stock_nul: "Stock nul au relevé : rien à financer.",
+    prix_achat_inexploitable: "Prix d'achat à compléter : absent, nul ou négatif dans l'import.",
+    prix_vente_inexploitable: "Prix de vente absent, nul ou négatif dans l'import : les ventes prévues ne peuvent pas se valoriser.",
+    horizon_invalide: "L'horizon de financement doit être un nombre entier de jours, au moins 1.",
   };
 
   // ---------- outils ----------
@@ -1073,7 +1112,10 @@
     Object.freeze({ id: 'donnees_a_completer', libelle: 'Données à compléter', regle: 'Au moins une valeur de la référence est non disponible.' }),
     Object.freeze({ id: 'sans_vente_observee', libelle: 'Sans vente observée', regle: 'La référence porte le motif « Aucune vente observée ».' }),
     Object.freeze({ id: 'ruptures_identifiees', libelle: 'Ruptures identifiées', regle: 'Stock nul alors que des ventes ont été observées.' }),
+    // PA-3 mode 1 (Guardian 7779088042, règle 7) : la référence dont le prix d'achat manque ou n'est pas positif.
+    Object.freeze({ id: 'prix_achat_a_completer', libelle: 'Prix d\'achat à compléter', regle: 'Le prix d\'achat importé est absent, nul ou négatif.' }),
   ]);
+  const MOTIFS_PRIX_ACHAT_A_COMPLETER = Object.freeze(['prix_achat_absent', 'prix_achat_negatif', 'prix_achat_non_positif', 'prix_achat_inexploitable']);
   // Entrée : { couverture (résultat du moteur, avec achat_couvert_par_les_ventes), etats: [fiabilités], motifs: [codes], stock, ventes_fenetre }. Renvoie les ids des filtres.
   function classerReference(entree) {
     const e = copier(entree || {});
@@ -1089,6 +1131,7 @@
     if ((e.motifs || []).indexOf('aucune_vente_observee') >= 0) ids.push('sans_vente_observee');
     const st = lire(e.stock), ve = lire(e.ventes_fenetre);
     if (st.v !== null && st.v === 0 && ve.v !== null && ve.v > 0) ids.push('ruptures_identifiees');
+    if ((e.motifs || []).some(m => MOTIFS_PRIX_ACHAT_A_COMPLETER.indexOf(m) >= 0)) ids.push('prix_achat_a_completer');
     return ids;
   }
 
@@ -1181,6 +1224,333 @@
     });
   }
 
+  // ---------- PA-3 mode 1 : projection depuis le dernier relevé de stock (Guardian 7779088042) ----------
+  // Formules de la consigne 7778890386, référence par référence. Tout est « Estimé » : c'est une projection.
+  // Aucune lecture, aucun DOM : les entrées sont qualifiées ({ valeur, fiabilite, hypotheses }) ou nues (« mesuré »).
+  const HORIZON_MODE1_DEFAUT = 30, HORIZONS_MODE1 = Object.freeze([15, 30, 45, 60]);
+  const OBSERVATION_MINIMALE = 28, OBSERVATION_ESTIMEE = 7;
+  // Ordre de priorité des motifs d'exclusion : un seul motif par référence, le premier qui s'applique.
+  // Guardian 7782495493 (B2) : le stock est lu avant le rapprochement ; un stock négatif ou nul est compté comme tel, jamais comme « absent ».
+  const ORDRE_EXCLUSIONS_MODE1 = Object.freeze(['service_ou_caisse', 'stock_negatif', 'stock_nul', 'quantites_contradictoires', 'rapprochement_ambigu',
+    'rapprochement_absent', 'prix_achat_inexploitable', 'prix_vente_inexploitable']);
+  const LIBELLES_EXCLUSIONS_MODE1 = Object.freeze({
+    service_ou_caisse: 'Services, montants de recharge (cartes prépayées) et opérations de caisse',
+    quantites_contradictoires: 'Quantités contradictoires dans le relevé importé',
+    rapprochement_ambigu: 'Rapprochement ambigu',
+    rapprochement_absent: 'Sans article correspondant dans les ventes',
+    stock_negatif: 'Anomalie de stock à examiner',
+    stock_nul: 'Stock nul',
+    prix_achat_inexploitable: 'Prix d\'achat à compléter',
+    prix_vente_inexploitable: 'Prix de vente à compléter',
+  });
+  const NATURES_HORS_STOCK = ['service_commercial', 'operation_caisse', 'demarque_perime_casse'];
+
+  function horizonMode1(h) {
+    if (h === undefined || h === null || h === '') return HORIZON_MODE1_DEFAUT;
+    const n = Number(h);
+    return Number.isInteger(n) && n >= 1 ? n : null;
+  }
+  function periodeJours(p) { return ecartJours(p.debut, p.fin) + 1; }
+
+  // M1-3. Périodes de ventes retenues pour les ventes par jour.
+  // e : { date_releve, periodes: [{ debut, fin, lignes (nombre de lignes importées), statut, qualite_degradee }] }.
+  // Une période est exclue si elle finit après le relevé, si elle est un doublon, si elle est vide, si elle est
+  // dégradée, ou si elle recouvre une période déjà retenue. On remonte depuis le relevé ; on s'arrête dès que
+  // 28 jours sont atteints. Une période qui ne touche pas la précédente rend l'historique discontinu.
+  function selectionnerPeriodesMode1(e) {
+    const x = copier(e || {});
+    const dr = typeof x.date_releve === 'string' ? x.date_releve.slice(0, 10) : null;
+    if (!lireDate(dr)) return nonDisponible('aucun_releve_stock', [], { retenues: [], exclues: [], duree_jours: 0 });
+    const exclues = [], vues = new Set(), candidates = [];
+    (x.periodes || []).filter(p => p && lireDate(String(p.debut || '').slice(0, 10)) && lireDate(String(p.fin || '').slice(0, 10)))
+      .map(p => Object.assign({}, p, { debut: p.debut.slice(0, 10), fin: p.fin.slice(0, 10) }))
+      .sort((a, b) => b.fin.localeCompare(a.fin) || b.debut.localeCompare(a.debut))
+      .forEach(p => {
+        const cle = p.debut + '_' + p.fin;
+        let m = null;
+        if (p.fin < p.debut) m = 'lot_vide';
+        else if (p.fin > dr) m = 'lot_apres_releve';
+        else if (vues.has(cle)) m = 'lot_doublon';
+        else if (!(Number(p.lignes) > 0)) m = 'lot_vide';
+        else if (p.qualite_degradee) m = 'lot_qualite_degradee';
+        vues.add(cle);
+        if (m) exclues.push({ debut: p.debut, fin: p.fin, motif: m });
+        else candidates.push(p);
+      });
+    const retenues = [];
+    let total = 0, discontinue = false;
+    for (const p of candidates) {
+      if (total >= OBSERVATION_MINIMALE) break;
+      if (retenues.some(r => p.debut <= r.fin && p.fin >= r.debut)) { const m = 'lot_chevauchant'; exclues.push({ debut: p.debut, fin: p.fin, motif: m }); continue; }
+      const prec = retenues[retenues.length - 1];
+      if (prec && ecartJours(p.fin, prec.debut) !== 1) discontinue = true;
+      retenues.push({ debut: p.debut, fin: p.fin, jours: periodeJours(p) });
+      total += periodeJours(p);
+    }
+    const extra = { retenues, exclues, duree_jours: total, debut: retenues.length ? retenues[retenues.length - 1].debut : null,
+      fin: retenues.length ? retenues[0].fin : null, date_releve: dr };
+    if (total < OBSERVATION_ESTIMEE) return nonDisponible('observation_insuffisante', [], extra);
+    const motif = discontinue ? 'observation_discontinue' : (total < OBSERVATION_MINIMALE ? 'observation_courte' : null);
+    const hyp = ['ventes observées sur ' + total + ' jours avant le relevé'];
+    if (motif) hyp.push(LIBELLES_MOTIFS[motif]);
+    return resultat(total, ESTIME, hyp, Object.assign(extra, { motif, unite: 'jours' }));
+  }
+
+  // M1-4. Prix d'une référence : ceux de la dernière période retenue qui finit au plus tard au relevé et jamais
+  // après la date d'analyse. lignes : [{ fin, pa_ht, pv_ht }] (prix tels qu'importés, HT).
+  // Décision du gérant (Guardian 7783603140) : une ligne { hors_circuit: true, debut } vient d'une période
+  // products sans lot de ventes ; elle n'identifie la référence et ne donne son prix que si aucune période
+  // publiée n'en donne un. Son prix est alors « Estimé », avec l'hypothèse de la période hors circuit.
+  function prixMode1(e) {
+    const x = copier(e || {});
+    const borne = [x.date_releve, x.date_analyse].filter(d => lireDate(d)).sort()[0] || null;
+    const valides = (x.lignes || []).filter(y => y && typeof y.fin === 'string' && (!borne || y.fin.slice(0, 10) <= borne))
+      .sort((a, b) => b.fin.localeCompare(a.fin));
+    const l = valides.filter(y => !y.hors_circuit)[0] || valides[0] || null;
+    if (!l) return { pa_ht: nonDisponible('prix_achat_inexploitable'), pv_ht: nonDisponible('prix_vente_inexploitable'), fin: null, hors_circuit: false };
+    const hc = !!l.hors_circuit;
+    const jj = d => String(d || '').slice(0, 10).split('-').reverse().join('/');
+    const h = hc ? ['prix d\'achat d\'une période du ' + jj(l.debut) + ' au ' + jj(l.fin) + ' importée hors circuit d\'import, sans rapport de qualité']
+      : ['prix importés de la période finissant le ' + l.fin.slice(0, 10)];
+    const f = hc ? ESTIME : MESURE;
+    const pa = M.valeurMesuree(l.pa_ht), pv = M.valeurMesuree(l.pv_ht);
+    return {
+      pa_ht: pa === null ? nonDisponible('prix_achat_inexploitable', h) : resultat(pa, f, h),
+      pv_ht: pv === null ? nonDisponible('prix_vente_inexploitable', h) : resultat(pv, f, h),
+      fin: l.fin.slice(0, 10), debut: l.debut ? String(l.debut).slice(0, 10) : null, hors_circuit: hc,
+    };
+  }
+
+  // M1-7. Un seul motif d'exclusion, dans l'ordre de priorité. e : { nature, classe, stock, pa_ht, pv_ht }.
+  function exclusionMode1(e) {
+    const x = e || {};
+    if (x.nature && NATURES_HORS_STOCK.includes(x.nature)) return 'service_ou_caisse';
+    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht);
+    if (st.v !== null && st.v < 0) return 'stock_negatif';
+    if (st.v === null || st.v === 0) return 'stock_nul';
+    // Guardian 7780203099 : une clé du relevé dont un doublon du fichier porte une autre quantité est ambiguë.
+    if (x.classe === 'ambigu' && x.contradiction) return 'quantites_contradictoires';
+    if (x.classe === 'ambigu') return 'rapprochement_ambigu';
+    if (x.classe !== 'certain') return 'rapprochement_absent';
+    if (pa.v === null || !(pa.v > 0)) return 'prix_achat_inexploitable';
+    if (pv.v === null || !(pv.v > 0)) return 'prix_vente_inexploitable';
+    return null;
+  }
+
+  // M1-1 à M1-8. Projection d'une référence éligible. e : { stock, pa_ht, pv_ht, quantite_vendue, duree_jours,
+  // horizon, fractionnable }. Formules de la consigne 7778890386 ; une référence sans vente garde sa valeur entière.
+  function projectionMode1(e) {
+    const x = copier(e || {});
+    const h = horizonMode1(x.horizon);
+    if (h === null) return nonDisponible('horizon_invalide');
+    const st = lire(x.stock), pa = lire(x.pa_ht), pv = lire(x.pv_ht), q = lire(x.quantite_vendue), d = lire(x.duree_jours);
+    const motif = exclusionMode1({ classe: 'certain', stock: x.stock, pa_ht: x.pa_ht, pv_ht: x.pv_ht });
+    if (motif) return nonDisponible(motif);
+    if (q.v === null || q.v < 0) return nonDisponible('ventes_absentes');
+    if (d.v === null || d.v < OBSERVATION_ESTIMEE) return nonDisponible('observation_insuffisante');
+    const fr = !!x.fractionnable;
+    const hyp = [].concat(st.hypotheses, pa.hypotheses, pv.hypotheses, q.hypotheses, d.hypotheses,
+      ['projection : ventes par jour constantes sur ' + h + ' jours (hypothèse)']);
+    const valeur = st.v * pa.v;
+    const vj = q.v / d.v;
+    const sansVente = vj === 0;
+    const qte = Math.min(st.v, propre(vj * h));
+    const ca = qte * pv.v;
+    const seuil = uniteSup(propre(valeur / pv.v), fr);
+    const impossible = seuil > st.v + EPS;
+    const R = (v, extra) => resultat(v, ESTIME, hyp, extra);
+    const delai = sansVente ? nonDisponible('delai_non_determinable', hyp)
+      : impossible ? nonDisponible('couverture_impossible_tarif', hyp)
+      : R(Math.ceil(propre(seuil / vj) - EPS), { unite: 'jours' });
+    return resultat(deuxDecimales(ca / valeur * 100), ESTIME, hyp, {
+      unite: '%', horizon: h, sans_vente: sansVente, couverture_impossible: impossible,
+      libelle_sans_vente: sansVente ? LIBELLES_MOTIFS.aucune_vente_periode : null,
+      motif_tarif: impossible ? 'couverture_impossible_tarif' : null,
+      // Valeurs non arrondies, pour que les agrégats n'arrondissent qu'une fois, à la fin.
+      brut: { valeur, ca, besoin: Math.max(0, valeur - ca), marge: qte * (pv.v - pa.v), vj, cout_jour: vj * pa.v },
+      valeur_stock: montant(valeur, ESTIME, hyp),
+      ventes_par_jour: R(propre(vj), { unite: 'unités par jour', duree_jours: d.v }),
+      quantite_prevue: R(propre(qte), { unite: 'unités' }),
+      ca_prevu: montant(ca, ESTIME, hyp),
+      seuil: R(seuil, { unite: 'unités' }),
+      delai,
+      besoin_residuel: montant(Math.max(0, valeur - ca), ESTIME, hyp),
+      stock_residuel: R(propre(st.v - qte), { unite: 'unités' }),
+      marge_prevue: montant(qte * (pv.v - pa.v), ESTIME, hyp),
+      autonomie: sansVente ? nonDisponible('autonomie_non_calculable', hyp) : R(deuxDecimales(st.v / vj), { unite: 'jours' }),
+    });
+  }
+
+  // M1-agrégats. lignes : [{ id, exclusion (motif ou null), stock, pa_ht, pv_ht, quantite_vendue, duree_jours, fractionnable }].
+  // Σ CA prévu / Σ valeur sur le périmètre éligible commun (jamais une moyenne) ; Σ besoins résiduels avant compensation
+  // à part ; une référence exclue est comptée avec sa quantité, jamais valorisée à 0 €.
+  function agregerMode1(lignes, options) {
+    const o = options || {};
+    const h = horizonMode1(o.horizon);
+    if (h === null) return nonDisponible('horizon_invalide');
+    const exclusions = [], quantites = {}, refs = [];
+    let valeur = 0, ca = 0, besoin = 0, marge = 0, coutJour = 0, sansVente = 0, nSansVente = 0, nImpossible = 0, n = 0, hyp = [];
+    let horsCircuit = 0, nHorsCircuit = 0;
+    (Array.isArray(lignes) ? lignes : []).forEach(l => {
+      const x = l || {};
+      let m = x.exclusion || null;
+      let p = null;
+      if (!m) {
+        p = projectionMode1(Object.assign({}, x, { horizon: h }));
+        if (p.fiabilite === ND) m = p.motif;
+      }
+      if (m) {
+        exclure(exclusions, x.id, m);
+        const q = lire(x.stock).v;
+        quantites[m] = propre((quantites[m] || 0) + (q === null ? 0 : q));
+        refs.push({ id: x.id, exclusion: m, projection: null });
+        return;
+      }
+      const b = p.brut;
+      valeur += b.valeur; ca += b.ca; besoin += b.besoin; marge += b.marge; coutJour += b.cout_jour;
+      if (p.sans_vente) { sansVente += b.valeur; nSansVente += 1; }
+      if (p.couverture_impossible) nImpossible += 1;
+      if (x.hors_circuit) { horsCircuit += b.valeur; nHorsCircuit += 1; }
+      n += 1; hyp = hyp.concat(p.hypotheses);
+      refs.push({ id: x.id, exclusion: null, projection: p });
+    });
+    const exc = Object.assign(bilanExclusions(exclusions), { quantites });
+    const commun = { references_retenues: n, exclusions: exc, horizon: h };
+    const base = { references: refs, references_retenues: n, exclusions: exc, horizon: h,
+      sans_vente: { nombre: nSansVente }, couverture_impossible: { nombre: nImpossible },
+      hors_circuit: { nombre: nHorsCircuit, valeur: deuxDecimales(horsCircuit) } };
+    if (n === 0) {
+      const nd = nonDisponible(exc.nombre ? Object.keys(exc.par_motif)[0] : 'stock_absent', [], commun);
+      return Object.assign(base, { valeur_stock: nd, ca_prevu: nd, couverture_globale: nd, besoin_cumule: nd, solde: nd,
+        marge_prevue: nd, autonomie_globale: nd, valeur_sans_vente: nd });
+    }
+    return Object.assign(base, {
+      valeur_stock: montant(valeur, ESTIME, hyp, commun),
+      ca_prevu: montant(ca, ESTIME, hyp, commun),
+      couverture_globale: resultat(deuxDecimales(ca / valeur * 100), ESTIME, hyp, Object.assign({ unite: '%' }, commun)),
+      besoin_cumule: montant(besoin, ESTIME, hyp, Object.assign({ libelle: 'Somme des besoins résiduels avant compensation' }, commun)),
+      solde: montant(ca - valeur, ESTIME, hyp, commun),
+      marge_prevue: montant(marge, ESTIME, hyp, commun),
+      autonomie_globale: coutJour > 0 ? resultat(deuxDecimales(valeur / coutJour), ESTIME, hyp, Object.assign({ unite: 'jours' }, commun))
+        : nonDisponible('autonomie_non_calculable', hyp, commun),
+      valeur_sans_vente: montant(sansVente, ESTIME, hyp, Object.assign({ libelle: 'Dont sans vente observée', nombre: nSansVente }, commun)),
+    });
+  }
+
+  // M1-graphique. Série cumulée depuis la date du relevé : CA prévu cumulé jour par jour, plafonné à la valeur
+  // du stock ; une ligne horizontale à la valeur ; le marqueur de fin est l'horizon (hypothèse), jamais une échéance.
+  // lignes : celles d'agregerMode1 ; o : { date_releve, horizon }.
+  function serieMode1(lignes, options) {
+    const o = options || {};
+    const h = horizonMode1(o.horizon);
+    if (h === null) return nonDisponible('horizon_invalide');
+    if (!lireDate(o.date_releve)) return nonDisponible('aucun_releve_stock');
+    const ag = agregerMode1(lignes, { horizon: h });
+    if (ag.valeur_stock.fiabilite === ND) return nonDisponible('serie_non_calculable', [], { agregat: ag });
+    // Guardian 7783579709 (règle 4) : o.reference restreint la série à une seule référence (couverture
+    // économique de la référence choisie) ; la ligne horizontale est alors la valeur de cette référence.
+    const ref = o.reference === undefined || o.reference === null ? null : o.reference;
+    const ri = ref === null ? -1 : ag.references.findIndex(r => r.id === ref);
+    if (ref !== null && (ri < 0 || !ag.references[ri].projection)) {
+      return nonDisponible(ri < 0 ? 'serie_non_calculable' : ag.references[ri].exclusion, [], { agregat: ag });
+    }
+    const elig = (Array.isArray(lignes) ? lignes : []).filter((l, i) => ag.references[i] && ag.references[i].projection && (ri < 0 || i === ri))
+      .map(l => ({ st: lire(l.stock).v, pv: lire(l.pv_ht).v, vj: lire(l.quantite_vendue).v / lire(l.duree_jours).v }));
+    const pRef = ri < 0 ? null : ag.references[ri].projection;
+    const plafond = pRef ? pRef.valeur_stock.valeur : ag.valeur_stock.valeur;
+    const points = [];
+    let couvert = null;
+    for (let j = 0; j <= h; j++) {
+      const brut = elig.reduce((s, r) => s + Math.min(r.st, propre(r.vj * j)) * r.pv, 0);
+      const v = deuxDecimales(Math.min(plafond, brut));
+      if (couvert === null && brut >= plafond - EPS) couvert = j;
+      points.push({ jour: j, date: ajouterJours(o.date_releve, j), ca_cumule: v });
+    }
+    return resultat(points, ESTIME, pRef ? pRef.hypotheses : ag.valeur_stock.hypotheses, {
+      date_origine: o.date_releve, horizon: h, ligne_valeur: plafond, points, reference: ref,
+      synthese: pRef ? { valeur: pRef.valeur_stock, ca_prevu: pRef.ca_prevu, marge_prevue: pRef.marge_prevue,
+        stock_residuel: pRef.stock_residuel, besoin: pRef.besoin_residuel } : null,
+      point_couverture: couvert === null ? null : { jour: couvert, date: ajouterJours(o.date_releve, couvert) },
+      marqueur_fin: { jour: h, date: ajouterJours(o.date_releve, h), libelle: 'Horizon de ' + h + ' jours (hypothèse)' },
+      agregat: ag,
+    });
+  }
+
+  // M1-vue (Guardian 7783579709, règles 3 et 5). Lecture du mode 1 pour la vue d'ensemble, une ligne par
+  // référence du relevé, analysable ou exclue avec son motif. Situation et filtres sont décidés ici, jamais
+  // dans la page ; les compteurs sont ceux des filtres sur ces lignes, jamais sur des lignes de ventes.
+  //  - couvert : ventes prévues ≥ valeur ; partiel : ventes prévues < valeur ; sans_vente ; couverture_impossible ;
+  //    non_determinee : la référence est exclue, avec son motif ;
+  //  - a_examiner : références à besoin résiduel > 0 (sans vente comprises), par valeur immobilisée décroissante.
+  const SITUATIONS_MODE1 = Object.freeze({
+    couvert: 'Couvert', partiel: 'Partiel', sans_vente: 'Aucune vente observée',
+    couverture_impossible: 'Couverture impossible', non_determinee: 'Non déterminée',
+  });
+  // Guardian 7783579709 : le stock négatif reste visible au périmètre, avec ce libellé.
+  const LIBELLE_STOCK_NEGATIF_MODE1 = 'anomalie de stock à examiner.';
+  // Simulateur prérempli depuis le relevé : ventes de la période d'observation ramenées à 30 jours (Estimé).
+  // Entrée : { quantite_vendue, duree_jours }. Renvoie un nombre à deux décimales, ou null si non calculable.
+  function ventes30jMode1(e) {
+    const x = e || {};
+    const q = lire(x.quantite_vendue).v, d = lire(x.duree_jours).v;
+    if (q === null || d === null || !(d > 0) || q < 0) return null;
+    return deuxDecimales(q / d * 30);
+  }
+  const FILTRES_MODE1 = Object.freeze(['couverts', 'partiellement_couverts', 'donnees_a_completer', 'prix_achat_a_completer', 'sans_vente_observee']);
+  function phraseMode1(code, h) {
+    const a = 'à l\'horizon de ' + h + ' jours';
+    if (code === 'sans_vente') return 'Aucune vente observée sur la période : ' + a + ', la valeur du stock relevé reste entière.';
+    if (code === 'couverture_impossible') return 'Le prix de vente ne permet pas de couvrir la valeur du stock relevé ' + a + '.';
+    if (code === 'partiel') return 'Les ventes prévues ne couvrent qu\'une partie de la valeur du stock relevé ' + a + '.';
+    if (code === 'couvert') return 'Les ventes prévues couvrent la valeur du stock relevé ' + a + '.';
+    return '';
+  }
+  function vueMode1(agregat) {
+    const ag = agregat || {};
+    const h = ag.horizon;
+    const lignes = (ag.references || []).map(r => {
+      const p = r.projection;
+      if (!p) {
+        const m = r.exclusion;
+        const filtres = [];
+        if (m === 'rapprochement_ambigu' || m === 'quantites_contradictoires') filtres.push('donnees_a_completer');
+        if (MOTIFS_PRIX_ACHAT_A_COMPLETER.indexOf(m) >= 0) filtres.push('prix_achat_a_completer');
+        return { id: r.id, exclusion: m, situation: { code: 'non_determinee', libelle: SITUATIONS_MODE1.non_determinee,
+          motif: LIBELLES_EXCLUSIONS_MODE1[m] || LIBELLES_MOTIFS[m] || m }, filtres, besoin_brut: 0, valeur_brute: 0 };
+      }
+      const code = p.sans_vente ? 'sans_vente' : p.couverture_impossible ? 'couverture_impossible'
+        : (p.brut.ca >= p.brut.valeur - EPS ? 'couvert' : 'partiel');
+      const filtres = code === 'couvert' ? ['couverts'] : code === 'sans_vente' ? ['sans_vente_observee'] : ['partiellement_couverts'];
+      return { id: r.id, exclusion: null, situation: { code, libelle: SITUATIONS_MODE1[code], motif: null }, filtres,
+        valeur: p.valeur_stock, ca_prevu: p.ca_prevu, marge_prevue: p.marge_prevue, besoin: p.besoin_residuel,
+        stock_residuel: p.stock_residuel, autonomie: p.autonomie, couverture: resultat(p.valeur, p.fiabilite, p.hypotheses, { unite: '%' }),
+        phrase: phraseMode1(code, h), besoin_brut: p.brut.besoin, valeur_brute: p.brut.valeur };
+    });
+    const compteurs = {};
+    FILTRES_MODE1.forEach(f => { compteurs[f] = lignes.filter(l => l.filtres.indexOf(f) >= 0).length; });
+    const aExaminer = lignes.filter(l => !l.exclusion && l.besoin_brut > EPS)
+      .sort((a, b) => b.valeur_brute - a.valeur_brute || String(a.id).localeCompare(String(b.id)));
+    return { horizon: h, lignes, compteurs, a_examiner: aExaminer, prioritaire: aExaminer[0] || null };
+  }
+
+  // M1-2. Contexte du relevé : date, âge en jours (sans seuil de couleur), période couverte, analyse historique.
+  function contexteMode1(e) {
+    const x = e || {};
+    const h = horizonMode1(x.horizon);
+    if (!lireDate(x.date_releve)) return nonDisponible('aucun_releve_stock');
+    const auj = lireDate(x.aujourdhui) ? x.aujourdhui : null;
+    const fin = h === null ? null : ajouterJours(x.date_releve, h);
+    const age = auj ? ecartJours(x.date_releve, auj) : null, jj = x.date_releve.split('-').reverse().join('/');
+    // Guardian 7782495493 (B5) : un relevé du jour n'est pas un stock ancien ; l'avertissement porte l'âge dès un jour.
+    const libelle = age === 0 ? 'Stock relevé aujourd\'hui (' + jj + ')'
+      : age !== null && age >= 1 ? 'Stock relevé le ' + jj + ', il y a ' + age + ' jour' + (age > 1 ? 's' : '') + ' : ce n\'est pas le stock d\'aujourd\'hui'
+        : 'Stock relevé le ' + jj + ', ce n\'est pas le stock d\'aujourd\'hui';
+    return resultat(x.date_releve, MESURE, [], {
+      date_releve: x.date_releve, age_jours: age,
+      horizon: h, fin_horizon: fin, historique: !!(auj && fin && fin < auj), libelle,
+    });
+  }
+
   const api = {
     MESURE, ESTIME, SIMULE, NON_DISPONIBLE: ND, ETATS, LIBELLES_ETATS, LIBELLES_MOTIFS,
     LIBELLES_AGREGATS, FILTRES, SEUIL_COUVERTURE, FENETRE_AUTONOMIE, HISTORIQUE_MINIMAL,
@@ -1195,6 +1565,10 @@
     stockResiduel, valeurResiduelle, plafondFinancable, volumeMargeEgale,
     stockInitialEstime, modifierStockInitial,
     analyserCommande, comparerScenarios,
+    HORIZON_MODE1_DEFAUT, HORIZONS_MODE1, OBSERVATION_MINIMALE, OBSERVATION_ESTIMEE, ORDRE_EXCLUSIONS_MODE1,
+    LIBELLES_EXCLUSIONS_MODE1, NATURES_HORS_STOCK,
+    horizonMode1, selectionnerPeriodesMode1, prixMode1, exclusionMode1, projectionMode1, agregerMode1, serieMode1, contexteMode1,
+    SITUATIONS_MODE1, FILTRES_MODE1, vueMode1, ventes30jMode1, LIBELLE_STOCK_NEGATIF_MODE1,
   };
   global.NexusAchatsMoteur = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
