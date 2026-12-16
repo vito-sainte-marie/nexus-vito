@@ -35,9 +35,9 @@ function verifier(s) {
   const m = N && N.parHref && N.parHref('NEXUS-Achats-v1.html');
   if (!m || m.id !== 'mod-achats' || m.acces !== 'gestion' || m.groupe !== undefined || m.rangMenu !== undefined || N.groupesMenu().some((g) => g.items.some((x) => x.href === 'NEXUS-Achats-v1.html'))) r.push('menu : Optima absent du menu principal, route au registre pour la gestion');
   if (!/NEXUS_PAGES_CONSULTATION = \[[\s\S]*?'NEXUS-Achats-v1\.html'[\s\S]*?\];/.test(s.auth)) r.push('route : la page reste classée et protégée');
-  // 5. Retour vers Produits, même composant .retour que les autres sous-pages, un seul en-tête, surtitre conservé.
+  // 5. Retour vers Produits, même composant .retour que les autres sous-pages (à la cible près : réduite au libellé par PA-4, le .app étant une colonne flex), un seul en-tête, surtitre conservé.
   const regle = (css) => (css.match(/\.retour\{[^}]*\}/) || [''])[0];
-  if (!/<a class="retour" href="NEXUS-Produits-v1\.html"[^>]*>‹ Produits<\/a>/.test(s.achats) || regle(s.achats) !== regle(s.piste)) r.push('retour : mène à Produits, composant .retour identique aux autres sous-pages');
+  if (!/<a class="retour" href="NEXUS-Produits-v1\.html"[^>]*>‹ Produits<\/a>/.test(s.achats) || regle(s.achats).replace(/ align-self:flex-start; width:fit-content; max-width:100%;/, '').replace(' padding:0 8px 0 0;', '') !== regle(s.piste)) r.push('retour : mène à Produits, composant .retour identique aux autres sous-pages');
   if ((s.achats.match(/<header\b/g) || []).length !== 1 || !/<p class="nx-surtitre">NEXUS · Produits<\/p>/.test(s.achats)) r.push('en-tête : un seul, surtitre « NEXUS · Produits »');
   return r;
 }
@@ -52,7 +52,7 @@ const MUT = [
   ['Optima remis au menu', (s) => ({ ...s, nav: s.nav.replace("forfait:null,icon:'assets/icons/icon-produits.png'}", "forfait:null,groupe:'Performer',icon:'assets/icons/icon-produits.png',rangMenu:9.5}") })],
   ['route retirée du registre', (s) => ({ ...s, nav: s.nav.replace(/\n\s*\{id:'mod-achats'[^\n]*/, '') })],
   ['le retour mène à l\'accueil', (s) => ({ ...s, achats: s.achats.replace('<a class="retour" href="NEXUS-Produits-v1.html"', '<a class="retour" href="NEXUS-App-v1.html"') })],
-  ['retour sans le composant commun', (s) => ({ ...s, achats: s.achats.replace('.retour{display:inline-flex; align-items:center; min-height:44px;', '.retour{display:block; min-height:20px;') })],
+  ['retour sans le composant commun', (s) => ({ ...s, achats: s.achats.replace('.retour{display:inline-flex; align-items:center; align-self:flex-start;', '.retour{display:block; align-self:flex-start;').replace('min-height:44px; padding:0 8px 0 0;', 'min-height:20px; padding:0 8px 0 0;') })],
   ['second en-tête', (s) => ({ ...s, achats: s.achats.replace('<main id="achCorps"', '<header class="header">Optima</header><main id="achCorps"') })],
   ['surtitre changé', (s) => ({ ...s, achats: s.achats.replace('NEXUS · Produits</p>', 'NEXUS · Achats</p>') })],
 ];

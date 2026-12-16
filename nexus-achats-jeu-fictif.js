@@ -80,6 +80,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "ca_ht": 210,
     "ventes_attribuables": 70
    },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 35,
+    "ventes_echeance": 70,
+    "stock_initial": 0
+   },
    "couverture": {
     "v": 140,
     "f": "estime",
@@ -133,6 +140,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "achat_ht": 288,
     "ca_ht": 216,
     "ventes_attribuables": 60
+   },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 30,
+    "ventes_echeance": 60,
+    "stock_initial": 0
    },
    "couverture": {
     "v": 75,
@@ -295,6 +309,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "ca_ht": 256,
     "ventes_attribuables": 160
    },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 80,
+    "ventes_echeance": 160,
+    "stock_initial": 0
+   },
    "couverture": {
     "v": 160,
     "f": "estime",
@@ -348,6 +369,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "achat_ht": 192,
     "ca_ht": 247.5,
     "ventes_attribuables": 45
+   },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 22.5,
+    "ventes_echeance": 45,
+    "stock_initial": 0
    },
    "couverture": {
     "v": 128.9,
@@ -403,6 +431,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "ca_ht": 300,
     "ventes_attribuables": 40
    },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 20,
+    "ventes_echeance": 40,
+    "stock_initial": 0
+   },
    "couverture": {
     "v": 60,
     "f": "estime",
@@ -456,6 +491,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "achat_ht": 171,
     "ca_ht": 203,
     "ventes_attribuables": 70
+   },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 35,
+    "ventes_echeance": 70,
+    "stock_initial": 0
    },
    "couverture": {
     "v": 118.7,
@@ -511,6 +553,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "ca_ht": 180,
     "ventes_attribuables": 150
    },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 75,
+    "ventes_echeance": 150,
+    "stock_initial": 0
+   },
    "couverture": {
     "v": 125,
     "f": "estime",
@@ -564,6 +613,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "achat_ht": 123,
     "ca_ht": 165.6,
     "ventes_attribuables": 24
+   },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 8,
+    "ventes_echeance": 24,
+    "stock_initial": 0
    },
    "couverture": {
     "v": 134.6,
@@ -619,6 +675,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "ca_ht": 158.4,
     "ventes_attribuables": 48
    },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 24,
+    "ventes_echeance": 48,
+    "stock_initial": 0
+   },
    "couverture": {
     "v": 60,
     "f": "estime",
@@ -672,6 +735,13 @@ global.JEU_FICTIF_ACHATS_V1 = {
     "achat_ht": 95,
     "ca_ht": 180.5,
     "ventes_attribuables": 95
+   },
+   "analyse": {
+    "date_livraison": "2026-11-30",
+    "jours_ecoules": 15,
+    "ventes_observees": 31.6667,
+    "ventes_echeance": 95,
+    "stock_initial": 0
    },
    "couverture": {
     "v": 190,

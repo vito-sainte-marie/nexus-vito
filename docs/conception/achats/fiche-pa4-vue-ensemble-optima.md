@@ -14,7 +14,7 @@ Ordre de livraison fixé par Guardian : PA-2b (moteur, par l'autre agent) d'abor
 4. Le graphique prend environ 65 % de la largeur en bureau, une synthèse économique environ 35 %. Graphique, synthèse et action portent sur **une seule référence**, par défaut la référence prioritaire.
 5. Le tableau devient compact, gagne la colonne « Marge période », range les données manquantes en une ligne avec motif synthétique, sépare situation et fiabilité.
 6. Cinq filtres rapides seulement (A5). Couleurs : vert, ambre, gris, jamais de rouge (A6).
-7. Trois niveaux de lecture ; niveau 2 lu dans `nexus-definitions.js`, niveau 3 lu dans la sortie du moteur.
+7. Trois niveaux de lecture ; niveau 2 lu dans le `VOCABULAIRE` du moteur (réponse Q5), niveau 3 lu dans la sortie du moteur.
 8. Performance mesurée sur 10, 100, 1 000 et 3 000 références générées ; rendu progressif au-delà de 200 lignes ; zéro requête par référence.
 9. Dette PA-1b : la cible de `.retour` est réduite au libellé (au moins 44 px de haut).
 
@@ -232,7 +232,7 @@ Constat : `.retour` est `display:inline-flex` avec la page entière comme zone c
 | Situation et fiabilité distinctes | deux champs, deux restitutions | fiabilité déduite de la situation |
 | Filtres | cinq filtres, définitions existantes, comptages exacts ; aucun filtre « Stock à examiner » ni recommandation | filtre « Stock à examiner » ajouté ; seuil écrit |
 | Couleurs | vert seulement sur la valeur >= 100 %, ambre en dessous, aucun rouge, aucune ligne colorée, aucune bordure latérale | rouge ; ligne colorée |
-| Niveau 2 / 3 | définitions lues dans `nexus-definitions.js` (concordance) ; « Voir le calcul » égal aux hypothèses et exclusions du moteur | texte local divergent |
+| Niveau 2 / 3 | définitions lues dans le `VOCABULAIRE` du moteur (concordance) ; « Voir le calcul » égal aux hypothèses et exclusions du moteur | texte local divergent |
 | Performance | jeux 10/100/1 000/3 000 : <= 200 lignes dans le DOM au premier rendu, zéro requête après chargement, tri et filtre exacts ; à 3 000 : seuils de la section 11 | rendu de toutes les lignes ; requête par référence |
 | `.retour` | section 13 | quatre mutants listés |
 | Reveal et CLS | CLS 0, mouvement réduit, aucun compteur sur « À examiner » | compteur sur le bloc prioritaire |
@@ -257,3 +257,12 @@ FIFO économique et FEFO physique, stock initial inconnu non mesuré, quatre ét
 1. Relevé des modifications. 2. Écarts avec le Design System. 3. Références des moteurs réutilisés (`NexusAchatsMoteur`, `agregerCommandes`, autonomie globale, `nexus-mesure.js`, `nexus-montant.js`). 4. Questions métier restantes (aucune à ce jour ; Q1 à Q5 répondues). 5 et 6. Captures : liste des états en section 12 (Guardian les prend). 7. Résultats des épreuves, mutants joints (section 14). 8. Mesures de performance avant et après (section 11). 9. Confirmation qu'aucune règle financière n'a été modifiée.
 
 Lu / non vérifié : lu `nexus-achats-moteur.js` (champs de `analyserCommande`, `couvertureStock`, `tauxAutofinancement`, `besoinResiduel`, `stockResiduel`), la page actuelle (zones de la Vue d'ensemble) et la lecture du nom de commerce de l'accueil (renvoyée à PA-3). Non vérifié : `agregerCommandes`, `serieCouverture` et l'autonomie globale (livrés par PA-2b, cités d'après la consigne), `nexus-definitions.js` (absent du dépôt, lot R5, non créé), toute apparence (aucune appréciation côté CC), toute donnée réelle.
+
+## 18. Écarts de réalisation (révision 3, code livré sur cette PR)
+
+- **Moteur** : `autonomieGlobale` rend le motif `prix_achat_absent` (et non `aucune_vente_observee`) quand le coût des ventes est nul parce que les ventes existent sans prix d'achat ; épreuve et mutants dans `test_achats_pa4_20261216.js`. Le moteur passe à `?v=20261216-pa4`.
+- **Jeu fictif** : chaque référence ayant une commande porte une clé `analyse` (date de livraison, jours écoulés, ventes observées, ventes à l'échéance, stock initial) ; les valeurs écrites à la main restent dans le jeu mais la page ne les lit plus. Un générateur déterministe (`outils/generer-jeu-achats.js`) produit les jeux de 10 à 3 000 références utilisés par les épreuves.
+- **Tableau** : huit colonnes et une colonne de détail ; le détail d'une ligne ne réécrit que cette ligne. Le motif d'une ligne est écrit sous la désignation (libellé du moteur, plus le nombre d'autres données à compléter) ; la valeur absente est un tiret dont le motif est écrit pour les lecteurs d'écran.
+- **Un délai réel connu** (jeu) remplace les délais supposés : la couverture redevient « Mesuré », les icônes du délai supposé disparaissent.
+- **Liste de références** : un nouvel appui sur le champ rouvre la liste après un choix (le champ garde le focus).
+- **`.retour`** : cible réduite au libellé (`align-self`, `width:fit-content`, au moins 44 px de haut). L'épreuve PA-1b compare la règle commune à ces propriétés près.

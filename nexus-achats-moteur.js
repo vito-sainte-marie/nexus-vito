@@ -1000,6 +1000,7 @@
     const exclusions = [];
     let valeur = 0, coutVentes = 0, sansVente = 0, ruptures = 0, n = 0, f = pire(ESTIME, jh.fiabilite), hyp = [];
     const idsRupture = [];
+    let ventesSansPrix = false;   // des ventes existent, mais sur une référence sans prix d'achat exploitable
     L.forEach(l => {
       const x = l || {};
       const pa = lire(x.pa_ht), st = lire(x.stock), ve = lire(x.ventes_fenetre);
@@ -1010,7 +1011,7 @@
       else if (st.v < 0) m = 'stock_negatif';
       else if (ve.v === null) m = 'ventes_absentes';
       else if (ve.v < 0) m = 'ventes_negatives';
-      if (m) { exclure(exclusions, x.id, m); return; }
+      if (m) { if ((m === 'prix_achat_absent' || m === 'prix_achat_negatif') && ve.v !== null && ve.v > 0) ventesSansPrix = true; exclure(exclusions, x.id, m); return; }
       valeur += st.v * pa.v;
       coutVentes += ve.v * pa.v;
       if (ve.v === 0) sansVente += st.v * pa.v;
@@ -1029,7 +1030,8 @@
       dont_sans_vente: montant(sansVente, f, []),
       ventes_fenetre: Object.assign(montant(coutVentes, f, []), { libelle: 'Ventes sur ' + fenetre + ' jours', precision: 'au coût d\'achat HT' }),
     });
-    if (!(coutVentes > 0)) return nonDisponible('aucune_vente_observee', [hypFenetre], extra);
+    // Un coût de ventes nul parce que les ventes portent sur des références sans prix d'achat n'est pas une absence de vente : le motif est l'absence de prix.
+    if (!(coutVentes > 0)) return nonDisponible(ventesSansPrix ? 'prix_achat_absent' : 'aucune_vente_observee', [hypFenetre], extra);
     return resultat(deuxDecimales(valeur * fenetre / coutVentes), f, [hypFenetre].concat(hyp), extra);
   }
 
