@@ -48,7 +48,6 @@
     'mod-parametres':          { libelle: 'Paramètres' },
     'mod-produits':            { libelle: 'Produits' },
     'mod-dates-courtes':       { libelle: 'Dates courtes' },
-    'mod-optima':              { libelle: 'Optima' }, // détail WebP seul (48, 96, 144 px), pas de -24.svg : tuile de Produits (Guardian 7779607034)
     'mod-accueil':             { libelle: 'Pulse' },
     'mod-cockpit':             { libelle: 'Cockpit' },
     'mod-rapport':             { libelle: 'Rapport NEXUS' },
