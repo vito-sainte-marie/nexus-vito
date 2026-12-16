@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-montant.css?v=20261215-pa1a">
 <!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu (la photo de jour de l'en-tête s'active avec lui). -->
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <!-- Lot 4b-quinquies : la vue bureau est lue ICI, de façon synchrone, avant le premier rendu (même clé que nexus-desktop.js : nexus_vue_bureau, état du menu : nexus_menu_etat_v1).
@@ -608,19 +609,6 @@
   #urgencesSection, .groupe-panneau{scroll-margin-top:12px; scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom));}
   html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom));}
   #urgencesSection:focus, .groupe-panneau:focus{outline:none;}
-  /* Lot R3b : composant unique des montants (.mnt) ; la taille vient du conteneur, centimes et unité plus petits (0,72 em), chiffres tabulaires, jamais de coupure ; Plex Sans. */
-  .mnt{display:inline-block; max-width:100%; white-space:normal; font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600; line-height:1.1; vertical-align:baseline;}
-  .mnt .mnt-dec, .mnt .mnt-dev{font-size:.72em; font-weight:500; color:var(--text-mid);}
-  /* Grandes amplitudes (320 px, cartes à deux colonnes) : l'entier se coupe seulement entre deux groupes de chiffres (<wbr>), les centimes et l'unité restent solidaires : jamais de troncature ni de débordement. */
-  .mnt .mnt-dec, .mnt .mnt-dev{white-space:nowrap;}
-  /* La couleur vient de la signification métier fournie par l'appelant (data-sens), jamais du signe : par défaut, texte neutre. */
-  .mnt[data-sens="favorable"] .mnt-ent{color:var(--t-green, var(--green));}
-  .mnt[data-sens="defavorable"] .mnt-ent{color:var(--t-red, var(--red));}
-  .mnt[data-valeur-exacte]{cursor:help; border-bottom:1px dotted var(--text-mid);}
-  .mnt[data-valeur-exacte]:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
-  .mnt-bulle{display:block; margin-top:4px; padding:6px 8px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel-raised); font-size:12px; font-weight:500; color:var(--text);}
-  .mnt-bulle[hidden]{display:none;}
-  .mnt.mnt-nd{font-weight:500; color:var(--text-mid);}
   .urg-montant .mnt{font-size:inherit;}
   /* Action prioritaire compacte : contexte, indicateur, échéance et accès au détail sur des lignes naturelles (aucune hauteur fixe). */
   /* Action prioritaire (V3) : carte à bordure cyan ; action brève, contexte, indicateur à droite, échéance, liens. */
@@ -678,7 +666,7 @@
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 <script src="nexus-station.js?v=20261213s1"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script src="nexus-auth.js?v=20261213s1"></script>
+<script src="nexus-auth.js?v=20261215-pa1c"></script>
 <script src="nexus-pointage-regles.js?v=20260904-0104"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-banniere-station.js?v=20261214-1500"></script>
@@ -694,6 +682,7 @@
 <script src="nexus-conseiller-classement.js?v=20261214-4a"></script>
 <script src="nexus-conseiller-cycle.js?v=20261215r3c"></script>
 <script src="nexus-badge-etat.js"></script>
+<script src="nexus-montant.js?v=20261215-pa1a"></script>
 <script src="nexus-dates-courtes-donnees.js?v=20261215r3c"></script>
 <script src="nexus-conseiller-donnees.js?v=20261215m5"></script>
 <script src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
@@ -1323,39 +1312,9 @@
       if (u === '€') { const c = Math.round(Number(chiffres + '.' + (d === undefined ? '0' : d)) * 100); chiffres = String(Math.floor(c / 100)); d = String(c % 100).padStart(2, '0'); } // centimes toujours conservés (« 120,00 € »)
       return av + (chiffres.length > 3 ? chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : chiffres) + (d !== undefined ? ',' + d : '') + '\u00a0' + u;
     });
-    // Lot R3b : COMPOSANT UNIQUE des chiffres principaux (convention des montants du gérant, fiche du Design System commun) : une fonction de rendu, une classe CSS `.mnt`, aucune copie.
-    // Partie entière en taille et graisse principales, centimes plus petits (`--text-mid`), € insécable solidaire, chiffres tabulaires. Centimes toujours conservés (« 120,00 € »).
-    // Paramètres explicites (aucune valeur cachée) : `decimales` (2 pour un montant ; 3 pour un prix au litre), `sens` (neutre | favorable | defavorable, fourni par l'appelant à partir de la qualification :
-    // JAMAIS déduit du signe), `infraCentime` (« < 0,01 € » pour un non nul inférieur au centime), `abrege` (« ≈ 1,23 M€ » ; Cockpit ne l'active JAMAIS). Valeur exacte en bulle (survol, clavier, toucher) dès que l'affichage diffère de la valeur.
-    // Absent (rien reçu) et invalide (reçu, mais pas un nombre) sont deux états distincts (data-etat), au rendu visuel identique (« — »).
-    // La valeur reçue est celle de la source : rendu seulement, aucun nombre n'est renvoyé, aucune comparaison ni agrégation ne passe par ici.
-    // JAMAIS appliqué dans un conteneur data-texte-moteur (phrases des moteurs : une seule taille, format de texteFr).
-    const montantHtml = (v, o) => {
-      const opt = o || {}, dec = opt.decimales;
-      if (!(dec >= 0 && dec <= 6)) throw new Error('montantHtml : « decimales » est obligatoire (0 à 6)');
-      const fmt = (x, d) => x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
-      if (v === null || v === undefined || v === '') return '<span class="mnt mnt-nd" data-etat="absent" role="text" aria-label="montant non disponible">—</span>';
-      const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*-?\d+(?:[.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : NaN);
-      if (!isFinite(n)) return '<span class="mnt mnt-nd" data-etat="invalide" role="text" aria-label="montant non disponible">—</span>';
-      const abs = Math.abs(n), sens = opt.sens === 'favorable' || opt.sens === 'defavorable' ? opt.sens : 'neutre';
-      const texteFmt = fmt(abs, dec), nul = !/[1-9]/.test(texteFmt), neg = n < 0 && !nul;
-      const exact = (neg ? '−' : '') + fmt(abs, Math.max(dec, 2)) + ' €';
-      const attrs = ' data-sens="' + sens + '"';
-      const enrobe = (cls, etat, corps, lib, bulle) => '<span class="mnt' + cls + '" data-etat="' + etat + '"' + attrs + (bulle ? ' tabindex="0" data-valeur-exacte="' + bulle + '"' : '') + ' role="text" aria-label="' + lib + '">' + corps + '</span>' + (bulle ? '<span class="mnt-bulle" role="status" hidden>Valeur exacte : ' + bulle + '</span>' : '');
-      if (opt.infraCentime && abs > 0 && abs < Math.pow(10, -dec)) {
-        const seuil = fmt(Math.pow(10, -dec), dec);
-        return enrobe(' mnt-approche', 'infra-centime', '<span class="mnt-dev">&lt; </span><span class="mnt-ent">' + seuil.split(',')[0] + '</span><span class="mnt-dec">' + (seuil.indexOf(',') >= 0 ? ',' + seuil.split(',')[1] : '') + '</span><span class="mnt-dev"> €</span>', 'moins de ' + seuil + ' €', fmt(abs, 6).replace(/0+$/, '').replace(/,$/, '') + ' €');
-      }
-      if (opt.abrege && abs >= 1e6) {
-        const m = fmt(abs / 1e6, 2), parts = m.split(',');
-        return enrobe(' mnt-approche', 'abrege', '<span class="mnt-dev">≈ </span><span class="mnt-ent">' + (neg ? '−' : '') + parts[0] + '</span><span class="mnt-dec">,' + parts[1] + '</span><span class="mnt-dev"> M€</span>', 'environ ' + (neg ? 'moins ' : '') + m + ' million d\'euros', exact);
-      }
-      const parts = texteFmt.split(',');
-      const lib = (neg ? '−' : '') + texteFmt + ' €';
-      return enrobe(neg ? ' mnt-neg' : '', 'valeur', '<span class="mnt-ent">' + (neg ? '−' : '') + parts[0].replace(/\u202f/g, '\u202f<wbr>') + '</span>' + (parts.length > 1 ? '<span class="mnt-dec">,' + parts[1] + '</span>' : '') + '<span class="mnt-dev"> €</span>', lib, '');
-    };
     // Texte de moteur composé d'HTML : le format de texteFr s'applique aux seuls textes, jamais au balisage.
     const texteFrHtml = (h) => String(h).replace(/(<[^>]*>)|([^<]+)/g, (m, balise, texte) => balise ? balise : texteFr(texte));
+    // Lot PA-1 : le composant des montants (`montantHtml`, R3b) vit désormais dans nexus-montant.js (une seule définition) et sa mise en forme `.mnt` dans nexus-montant.css.
     // BLOC-FORMAT-FR-FIN
     // Application à l'affichage, LIMITÉE aux conteneurs marqués data-texte-moteur (ceux qui affichent des textes de moteurs). Jamais : champs de saisie, zones éditables, dialogue de geste (motif), zone technique.
     // Le MutationObserver n'observe que ces conteneurs. Chaque nœud texte passe par texteFr une seule fois (le résultat est stable).

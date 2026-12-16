@@ -44,6 +44,7 @@ function charger(CK, ctx = {}) {
   };
   const g = Object.assign(base, ctx); g.texteSourcesNonLues = () => Array.from(g.SOURCES_NON_LUES).map(k => g.NOM_SOURCE_NON_LUE[k]).join(' · '); const c = vm.createContext(g);
   // `let` du bloc visibles de l'extérieur : on les relit par des accesseurs.
+  vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, 'nexus-montant.js'), 'utf8'), c); // PA-1 : montantHtml vit dans nexus-montant.js
   vm.runInContext(MODULE, c);
   vm.runInContext(bloc + '\nthis.__API = { GROUPES, repartition, renderGroupes, renderBriefMini, ouvrirGroupe, majTuiles, listeBornee, carteAction, ligneSignal, groupePlan, ouvrirMenuDepuisEntete, planUrgent, signalUrgent, groupeSignal, setOuvert: (v) => { GROUPE_OUVERT = v.o; GROUPE_CHOISI = v.c; }, getOuvert: () => ({ o: GROUPE_OUVERT, c: GROUPE_CHOISI }), setImport: (v) => { IMPORT_CADENCE = v; }, setDateStock: (v) => { DATE_STOCK = v; }, setDateCaisse: (v) => { DATE_CAISSE = v; }, setBouclage: (v) => { BOUCLAGE_N = v; } };', c);
   return { api: c.__API, w, g, ctx: c };

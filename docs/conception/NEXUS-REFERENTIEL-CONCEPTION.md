@@ -258,7 +258,7 @@ Toute modification de ces règles est un changement de doctrine : elle passe par
 
 Cette section consolide les décisions de conception du gérant relayées sur l'issue #409 le 15/12/2026 (heure de Martinique), à sa demande (commentaire 7756198401). Chaque règle cite le commentaire qui l'arbitre et le composant ou le fichier partagé qui l'applique. Tous les numéros sont des identifiants de commentaires de #409. Les commentaires signés [Guardian] relaient les décisions du gérant ; ceux de [CC] les acceptent ou les mettent en œuvre. Quand une source est un compte rendu de CC et non une décision, c'est écrit.
 
-Fichiers encore en PR à la rédaction (mention à retirer à la fusion) : `nexus-montant.js` et `nexus-montant.css` (en cours de livraison, PR #638), `nexus-achats-moteur.js` (en cours de livraison, PR #637), fiche `docs/conception/cockpit/fiche-referentiel-definitions-metier.md` (en cours de livraison, PR #633). `nexus-definitions.js` : prévu, lot R5. Source : 7756482883.
+Fichiers encore en PR à la rédaction (mention à retirer à la fusion) : `nexus-achats-moteur.js` (en cours de livraison, PR #637), fiche `docs/conception/cockpit/fiche-referentiel-definitions-metier.md` (en cours de livraison, PR #633). `nexus-definitions.js` : prévu, lot R5. Source : 7756482883.
 
 ### 12.1 Montants
 

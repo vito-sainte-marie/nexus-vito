@@ -5,15 +5,16 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const CK = fs.readFileSync(path.join(__dirname, 'NEXUS-Cockpit-v2.html'), 'utf8');
+// Lot PA-1 (commit d'extraction) : le composant vit dans nexus-montant.js (une seule définition) et sa mise en forme dans nexus-montant.css ; Cockpit les charge.
+const MJ = fs.readFileSync(path.join(__dirname, 'nexus-montant.js'), 'utf8'), CSSM = fs.readFileSync(path.join(__dirname, 'nexus-montant.css'), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 const NB = ' ', NN = ' ';
 
 // ---- 1. Le composant
-const deb = CK.indexOf('const montantHtml = (v, o) => {'), fin = CK.indexOf('// Texte de moteur composé d\'HTML');
-ok(deb > 0 && fin > deb, 'le composant montantHtml est défini une fois, dans le bloc de format français');
+ok((MJ.match(/const montantHtml = \(v, o\) => \{/g) || []).length === 1 && !/const montantHtml\b/.test(CK), 'le composant montantHtml est défini une fois, dans nexus-montant.js (plus dans Cockpit)');
 const g = vm.createContext({});
-vm.runInContext(CK.slice(deb, fin) + '\nthis.montantHtml = montantHtml;', g);
+vm.runInContext(MJ, g);
 const M = (v, o) => g.montantHtml(v, o);
 const lisible = (h) => h.replace(/<span class="mnt-bulle"[\s\S]*$/, '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<');
 ok(lisible(M(120, { decimales: 2 })) === '120,00' + NB + '€', 'un montant entier garde ses centimes : 120,00 €');
@@ -22,7 +23,7 @@ ok(lisible(M(12.345, { decimales: 2 })) === '12,35' + NB + '€' && lisible(M('4
 ok(lisible(M(1234567890.12, { decimales: 2 })) === '1' + NN + '234' + NN + '567' + NN + '890,12' + NB + '€' && !/k€|M€/.test(M(1234567890.12, { decimales: 2 })), 'grande amplitude : milliers en espace fine insécable, jamais abrégée sans demande');
 ok(lisible(M(-3.5, { decimales: 2 })) === '−3,50' + NB + '€' && /data-sens="neutre"/.test(M(-3.5, { decimales: 2 })) && /data-sens="neutre"/.test(M(3.5, { decimales: 2 })), 'négatif : vrai signe moins, texte NEUTRE (la couleur ne vient jamais du signe)');
 ok(/data-sens="defavorable"/.test(M(3.5, { decimales: 2, sens: 'defavorable' })) && /data-sens="favorable"/.test(M(-3.5, { decimales: 2, sens: 'favorable' })) && /data-sens="neutre"/.test(M(5, { decimales: 2, sens: 'rouge' })), 'la couleur vient du paramètre explicite `sens` (un positif peut être défavorable, un négatif favorable) ; une valeur inconnue reste neutre');
-ok(!/\.mnt[^{]*\{[^}]*color:var\(--(?:t-)?red\)[^}]*\}/.test(CK.replace(/\.mnt\[data-sens="defavorable"\] \.mnt-ent\{[^}]*\}/, '')) && !/mnt-neg\{[^}]*color/.test(CK), 'aucune règle de couleur ne dépend du signe (seul data-sens colore)');
+ok(!/\.mnt[^{]*\{[^}]*color:var\(--(?:t-)?red\)[^}]*\}/.test((CSSM + CK).replace(/\.mnt\[data-sens="defavorable"\] \.mnt-ent\{[^}]*\}/, '')) && !/mnt-neg\{[^}]*color/.test(CSSM + CK), 'aucune règle de couleur ne dépend du signe (seul data-sens colore)');
 ok(lisible(M(1.234, { decimales: 3 })) === '1,234' + NB + '€' && lisible(M(1.5, { decimales: 3 })) === '1,500' + NB + '€', 'précision configurable : prix au litre à trois décimales');
 let leve = false; try { M(1, {}); } catch (e) { leve = true; } let leve2 = false; try { M(1); } catch (e) { leve2 = true; }
 ok(leve && leve2, 'aucune précision par défaut cachée : sans `decimales` le composant refuse');
@@ -31,7 +32,7 @@ ok(lisible(pet) === '<' + NB + '0,01' + NB + '€' && /data-etat="infra-centime"
 const gros = M(1234567.89, { decimales: 2, abrege: true });
 ok(lisible(gros) === '≈' + NB + '1,23' + NB + 'M€' && /data-valeur-exacte="1 234 567,89 €"/.test(gros) && lisible(M(999999.99, { decimales: 2, abrege: true })) === '999' + NN + '999,99' + NB + '€', 'abrégé M€ à deux décimales (≈ 1,23 M€) avec valeur exacte, seulement à partir du million');
 ok(/tabindex="0"/.test(gros) && /<span class="mnt-bulle" role="status" hidden>/.test(gros) && /role="text" aria-label="environ 1,23 million d'euros"/.test(gros), 'valeur exacte accessible au clavier (focus), au toucher et au clic (bulle) et en lecture d\'écran');
-ok(/\.mnt\[data-valeur-exacte\]:focus-visible/.test(CK) && /const exact = e\.target\.closest && e\.target\.closest\('\.mnt\[data-valeur-exacte\]'\)/.test(CK), 'la bulle de valeur exacte s\'ouvre au clic et au toucher (gestionnaire du document) et le focus clavier est visible');
+ok(/\.mnt\[data-valeur-exacte\]:focus-visible/.test(CSSM) && /const exact = e\.target\.closest && e\.target\.closest\('\.mnt\[data-valeur-exacte\]'\)/.test(CK), 'la bulle de valeur exacte s\'ouvre au clic et au toucher (gestionnaire du document) et le focus clavier est visible');
 const ab = M(null, { decimales: 2 }), inv = M('abc', { decimales: 2 }), inv2 = M(NaN, { decimales: 2 });
 ok(/data-etat="absent"/.test(ab) && /data-etat="invalide"/.test(inv) && /data-etat="invalide"/.test(inv2) && lisible(ab) === lisible(inv) && M(undefined, { decimales: 2 }).includes('absent') && M('', { decimales: 2 }).includes('absent'), 'absent et invalide : deux états distincts (data-etat), même rendu visuel « — »');
 // La valeur affichée est la valeur reçue, à l'arrondi du centime près.
@@ -40,7 +41,7 @@ let nv = 0;
 for (let i = 0; i < 2000; i++) { const v = (alea() - 0.5) * Math.pow(10, Math.floor(alea() * 9)); const t = lisible(M(v, { decimales: 2 })).replace(/[  €]/g, '').replace('−', '-').replace(',', '.'); if (Math.abs(Number(t) - v) <= 0.005 + 1e-9) nv++; else throw new Error('valeur différente : ' + v + ' ' + t); }
 ok(nv === 2000, 'la valeur affichée est celle de la source, au centime près (2 000 valeurs)');
 
-ok(/<wbr>/.test(M(1234567890.12, { decimales: 2 })) && lisible(M(1234567890.12, { decimales: 2 })) === '1' + NN + '234' + NN + '567' + NN + '890,12' + NB + '€' && /\.mnt \.mnt-dec, \.mnt \.mnt-dev\{white-space:nowrap;\}/.test(CK) && /\.mnt\{display:inline-block; max-width:100%; white-space:normal;/.test(CK), 'grandes amplitudes à 320 px : l\'entier se coupe seulement entre deux groupes de chiffres, les centimes et l\'unité restent solidaires (texte lu inchangé)');
+ok(/<wbr>/.test(M(1234567890.12, { decimales: 2 })) && lisible(M(1234567890.12, { decimales: 2 })) === '1' + NN + '234' + NN + '567' + NN + '890,12' + NB + '€' && /\.mnt \.mnt-dec, \.mnt \.mnt-dev\{white-space:nowrap;\}/.test(CSSM) && /\.mnt\{display:inline-block; max-width:100%; white-space:normal;/.test(CSSM), 'grandes amplitudes à 320 px : l\'entier se coupe seulement entre deux groupes de chiffres, les centimes et l\'unité restent solidaires (texte lu inchangé)');
 
 // ---- 2. Jamais dans un conteneur data-texte-moteur
 const fonctionDe = (src, idx) => { const m = [...src.slice(0, idx).matchAll(/function (\w+)\(/g)]; return m.length ? m[m.length - 1][1] : null; };
@@ -66,10 +67,20 @@ ok(verifier(CK), 'référence : la garde est verte sur la page réelle');
 for (const [nom, f] of MUT) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(!verifier(c2), 'mutant détecté : ' + nom); }
 
 // ---- 3. Une seule fonction, une seule classe, aucun k€ / M€ dans Cockpit
-ok((CK.match(/const montantHtml = /g) || []).length === 1 && [...CK.matchAll(/class="mnt[ "]/g), ...CK.matchAll(/'<span class="mnt/g)].every((m) => m.index > deb && m.index < fin) && (CK.match(/\n  \.mnt\{/g) || []).length === 1, 'une seule fonction de rendu, une seule règle `.mnt` : aucune copie du composant');
+// Lot PA-1 : « une seule définition, dans nexus-montant.js, chargée par Cockpit et Achats » (remplace « aucune copie dans Cockpit »).
+const REPO = fs.readdirSync(__dirname).filter((f) => /\.(html|js)$/.test(f) && !/^test_/.test(f) && f !== 'run-tests.js');
+const definitions = (src) => (src.match(/(?:const|let|var)\s+montantHtml\s*=\s*(?:async\s*)?(?:\(|function|[A-Za-z_$]+\s*=>)|function\s+montantHtml\s*\(/g) || []).length;
+const chargeMontant = (html) => /<script src="nexus-montant\.js[^"]*"><\/script>/.test(html) && /<link rel="stylesheet" href="nexus-montant\.css[^"]*">/.test(html);
+const PAGES_QUI_APPELLENT = REPO.filter((f) => /\.html$/.test(f) && /montantHtml\(/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+ok(REPO.reduce((t, f) => t + definitions(fs.readFileSync(path.join(__dirname, f), 'utf8')), 0) === 1 && definitions(MJ) === 1, 'UNE seule définition de la fonction montantHtml dans tout le dépôt, dans nexus-montant.js (les variables locales de même nom, dans Mon Évolution et Progression, sont des chaînes de rendu et non le composant)');
+ok(PAGES_QUI_APPELLENT.includes('NEXUS-Cockpit-v2.html') && PAGES_QUI_APPELLENT.every((f) => chargeMontant(fs.readFileSync(path.join(__dirname, f), 'utf8'))), 'toute page qui appelle montantHtml charge nexus-montant.js et nexus-montant.css (' + PAGES_QUI_APPELLENT.join(', ') + ')');
+ok([...CK.matchAll(/class="mnt[ "]/g), ...CK.matchAll(/'<span class="mnt/g)].length === 0 && (CSSM.match(/\n\.mnt\{/g) || []).length === 1 && !/\n  \.mnt\{/.test(CK), 'une seule règle `.mnt`, dans nexus-montant.css ; aucun balisage `.mnt` écrit dans Cockpit : aucune copie du composant');
 ok(!/abrege\s*:\s*true/.test(CK.replace(/\/\/[^\n]*/g, '')) && !/k€|\bM€\b(?!['"]\))/.test(CK.replace(/\/\/[^\n]*/g, '').replace(/<span class="mnt-dev">[^<]*M[^<]*<\/span>/g, '').replace(/'\\u00a0M\\u20ac'/g, '')) , 'aucun appel du composant en mode abrégé et aucun « k€ » écrit en dur : jamais de k€ ni de M€ dans Cockpit');
-const MUT3 = [['un appel abrégé apparaît', (c) => c.replace('montantHtml(valeur, { decimales: 2 })', 'montantHtml(valeur, { decimales: 2, abrege: true })')], ['une seconde fonction de montant', (c) => c.replace('const texteFrHtml =', 'const montantHtml2 = (v) => \'<span class="mnt">\' + v + \'</span>\'; const montantHtml = (v) => 1;\n    const texteFrHtml =')]];
-for (const [nom, f] of MUT3) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(/abrege\s*:\s*true/.test(c2) || (c2.match(/const montantHtml = /g) || []).length !== 1, 'mutant détecté : ' + nom); }
+const MUT3 = [['un appel abrégé apparaît', (c) => c.replace('montantHtml(valeur, { decimales: 2 })', 'montantHtml(valeur, { decimales: 2, abrege: true })'), (c) => /abrege\s*:\s*true/.test(c)],
+  ['copie locale du composant dans Cockpit', (c) => c.replace('const texteFrHtml =', 'const montantHtml = (v) => \'<span class="mnt">\' + v + \'</span>\';\n    const texteFrHtml ='), (c) => REPO.reduce((t, f) => t + definitions(f === 'NEXUS-Cockpit-v2.html' ? c : fs.readFileSync(path.join(__dirname, f), 'utf8')), 0) !== 1],
+  ['Cockpit ne charge plus nexus-montant.js', (c) => c.replace(/<script src="nexus-montant\.js[^"]*"><\/script>\n/, ''), (c) => !chargeMontant(c)],
+  ['Cockpit ne charge plus nexus-montant.css', (c) => c.replace(/<link rel="stylesheet" href="nexus-montant\.css[^"]*">\n/, ''), (c) => !chargeMontant(c)]];
+for (const [nom, f, detecte] of MUT3) { const c2 = f(CK); ok(c2 !== CK, 'mutant appliqué : ' + nom); ok(detecte(c2), 'mutant détecté : ' + nom); }
 // Texte de moteur : une taille, format R2 (centimes conservés).
 ok(/const texteFrHtml = \(h\) => String\(h\)\.replace\(\/\(<\[\^>\]\*>\)\|\(\[\^<\]\+\)\/g/.test(CK), 'les textes de moteurs rendus hors conteneur marqué passent par texteFr texte par texte, jamais sur le balisage');
 
