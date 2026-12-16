@@ -17,7 +17,7 @@ function charger(CK) {
     console, Number, String, Set, Date, Array, Object, Math, RegExp, isFinite,
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
     NexusBadgeEtat: { classeCarte: () => '', rendu: () => '' }, MOTEUR_LABEL: {}, NexusEtatsConseiller: require('./nexus-etats-conseiller.js'),
-    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif' },
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine, sujetSignal: () => 'sujet fictif', genererPhraseContexte: () => 'contexte fictif', occurrencesAffichables: (s) => (s.domaine === 'fdj' ? Number((s.preuve || {}).nbOccurrencesFdj) || 0 : Number(s.recurrence_count) || 0) },
     NexusDefinitions: require(path.join(ARBRE, 'nexus-definitions.js')), // R5-1 : la carte porte désormais ses pictogrammes de bulle ; le texte lu (libellé, mention) doit rester celui d'avant
     NexusCycle: { etatSignal: () => null, etatDecision: () => null }, SOURCES_NON_LUES: new Set(), RISQUES_QUALIFIES_SITE: [], PLANS_ACTION: [],
   };

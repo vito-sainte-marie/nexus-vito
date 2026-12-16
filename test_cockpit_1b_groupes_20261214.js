@@ -39,7 +39,7 @@ function charger(CK, ctx = {}) {
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
     preuveAffichee: (p) => p.preuve || null, dernierAffichage: [], BOUCLAGE_N: 0,
     NexusEtatsConseiller: ETATS,
-    NexusRisques: { domaineLabelSignal: (s) => s.domaine || 'Caisse', sujetSignal: (s) => s.sujet || 's', genererPhraseContexte: (o) => 'SIG-' + o.sujet + ' (' + o.niveau + ')\n' + (o.motif || 'motif') },
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine || 'Caisse', sujetSignal: (s) => s.sujet || 's', genererPhraseContexte: (o) => 'SIG-' + o.sujet + ' (' + o.niveau + ')\n' + (o.motif || 'motif'), occurrencesAffichables: (s) => (s.domaine === 'fdj' ? Number((s.preuve || {}).nbOccurrencesFdj) || 0 : Number(s.recurrence_count) || 0) },
     phraseChargementDuJour: () => 'x', nexusClient: { rpc: async () => ({ data: null }) },
   };
   const g = Object.assign(base, ctx); g.texteSourcesNonLues = () => Array.from(g.SOURCES_NON_LUES).map(k => g.NOM_SOURCE_NON_LUE[k]).join(' · '); const c = vm.createContext(g);
