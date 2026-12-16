@@ -420,3 +420,17 @@ Cette section prime sur tout ce qui précède quand il y a divergence (en partic
 **Vocabulaire de la méthode.** « Attribution économique FIFO » (le stock présent avant la livraison s'écoule en premier ; seules les ventes au-delà sont attribuées à la commande). Jamais « rotation physique ». Épreuve et mutant.
 
 **Réponse à la question « moteur dans la page » (coût de l'empilement sur PA-2).** Non retenu pour PA-1 : le moteur exige trois modules supplémentaires et une mise à jour (`simule`) est en cours dans #637. La concordance moteur / cahier est éprouvée dans #637 ; l'empilement sera refait sur la tête à jour au moment de fusionner.
+
+## 16. Corrections de la recette de Guardian (7755320062)
+
+Cette section prime sur les §§ 5 et 15 en cas de divergence.
+
+1. **Une explication par ligne ou par bloc.** Dans le tableau, les cellules disent seulement « Non disponible » ; le motif est expliqué UNE fois sous la référence. Même règle sur une carte et dans un bloc de résultats du simulateur.
+2. **Hypothèse dite une fois.** L'hypothèse commune d'une colonne (couverture : délai fournisseur supposé ; autonomie : rythme observé) est écrite dans la légende du tableau ; en cellule ne restent que la valeur et la pastille d'état. Une cellule dont l'hypothèse diffère la dit.
+3. **Une pastille par bloc de simulation** (« Simulation », état « Simulé »). Aucune pastille sous chaque valeur ; une valeur n'en porte une que si son état diffère de celui du bloc.
+4. **Tableau principal à six colonnes** : Référence, Marge unitaire HT, Autonomie, Valeur du stock HT, Couverture, Fiabilité. Marge unitaire plutôt que marge de la période : c'est la seule marge comparable d'une référence à l'autre ; la marge de la période est la carte « Rentabilité ». Catégorie, taux de marge, taux de marque et note : dans le détail de la ligne (bouton « Détail »). Le tri reste possible sur ces trois champs. Mobile : cinq lignes d'abord, puis « Voir les suivantes ».
+5. **Graphique de la vue d'ensemble** : 240 px de haut au bureau (hauteur réservée), 640 x 280 au téléphone.
+6. **En-tête mobile** : le bouton Menu a sa propre ligne au-dessus du titre (même principe que la sous-page compacte) ; épreuve sur les rectangles du texte de 320 à 430 px.
+7. **Manager** : les trois onglets sont masqués au-dessus du message de préparation.
+8. **Surtitre** : « NEXUS · PRODUITS ».
+9. **Un seul calcul, une seule voix** (à venir) : la page ne gardera aucune formule ; tout viendra du moteur PA-2, empilé sur sa tête à jour.
