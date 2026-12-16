@@ -445,3 +445,21 @@ La fonctionnalité s'appelle **Optima**. « Pilotage des achats » reste sa desc
 - Inchangés : fichier `NEXUS-Achats-v1.html`, identifiant `mod-achats`, liens, noms d'épreuves.
 - Typographie du titre : traitement partagé de `nexus-entete.css`, variante `nx-entete--grand` comme Tempo (Manrope 500, 52 px au bureau, 38 px sous 641 px), aucune surcharge locale ; même balise Google Fonts que Tempo.
 - Photo d'en-tête fournie par le gérant (`assets/achats/`, 3:1, aplat sombre à gauche) : au bureau, texte sur l'aplat ; sous 900 px, la photo devient une bande au-dessus et le texte se pose dessous.
+
+## 18. Alignement sur NEXUS-REFERENTIEL-CONCEPTION v1.3
+
+La page applique la v1.3 : montants 12.1 (`montantHtml`, un seul composant), cartes 12.2, quatre états 12.3, un seul calcul 12.4 (point 8, après la tête à jour de #637), mouvement 12.5, en-tête 12.6 (photo, titre au traitement partagé), bulles 12.7, hypothèses 12.8, recette et mutants 12.10.
+
+### Délai fournisseur (décisions 7756082518 et 7756116372)
+- Défaut : `DELAI_FOURNISSEUR_SUPPOSE` du moteur, jamais recopié dans la page (tant que la page ne charge pas le moteur, elle lit `delai_fournisseur_defaut_jours` du jeu fictif ; point 8 le remplace).
+- Icône (i) active partout où le délai entre dans un résultat (deux cartes, graphique, légende, paramètre, trois résultats, deux lignes de comparaison) : survol, focus, toucher ; texte exact de la décision. C'est la seule icône (i) active avant R5. Le texte de la bulle est local à la page, à migrer au référentiel au lot R5.
+- Simulateur : champ modifiable, prérempli au défaut du moteur (« Estimé ») ; toute autre valeur : « Simulé » et l'icône disparaît des résultats ; Réinitialiser rétablit le défaut du moteur.
+- Un délai réel connu (import ou condition fournisseur) remplace le défaut : l'icône disparaît, résultat « Mesuré ».
+- Paramétrage par station ou par fournisseur : hors PA-1 à PA-3 (il demande un stockage). Options à lister en fiche PA-3 : `fournisseurs_conditions` (délai par fournisseur) et le réglage par site existant dans d'autres modules ; choix et migration soumis au gérant.
+
+### Reveal (7756140600)
+Skeleton et Reveal chargés, déclenchement par `nsk-ready`, durées lues dans les jetons `--m-*`. Count sur les quatre indicateurs : `data-count` porte la valeur officielle, le chiffre est déjà formaté au premier rendu. Montage avec `montantHtml` : seule la partie entière (`.mnt-ent`) devient compteur, les centimes restent ceux du composant ; valeur négative : pas de compteur. Motion : cinq sections de la vue d'ensemble, décalage plafonné par les jetons. Transition : ancienne vers nouvelle valeur dans le simulateur. Mouvement réduit : tout est coupé.
+
+### Chiffres (7756524410)
+Aucune police mono sur un chiffre de la page : Plex Sans à chiffres tabulaires pour les montants et les autres chiffres.
+
