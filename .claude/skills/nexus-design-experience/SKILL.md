@@ -22,7 +22,7 @@ Référence complète, à relire en version courante : docs/conception/NEXUS-REF
 - IBM Plex Sans et Plex Mono. Rayons : 12 px cartes, 8 px boutons et badges, sauf exceptions justifiées.
 - Icônes : nexus-icones.js et assets/icones ; icône manquante = la demander sur #409.
 - Conseiller : avatar officiel, nexus-vocabulaire.js, Constitution art. 12 ; aucune tendance, urgence ou causalité inventée.
-- Une carte = une question ; chiffre principal en Plex Mono avec unité (montants en euros : `montantHtml`, voir ci-dessous) ; jamais de total de grandeurs différentes.
+- Une carte = une question ; chiffre principal avec unité en Plex Sans à chiffres tabulaires, montants par `montantHtml`, autres chiffres de même (12.1) ; Plex Mono seulement pour rangs et données techniques ; jamais de total de grandeurs différentes.
 - Liste > 10 lignes : recherche, tri, filtres, 10 premières visibles.
 - Aucun bouton sans destination réelle ; aucune donnée supprimée, elle descend au niveau 3.
 - Lot de présentation : aucun calcul, droit ou isolation multisite modifié.
@@ -44,6 +44,7 @@ Référence complète, à relire en version courante : docs/conception/NEXUS-REF
 - Bulles d'aide (12.7) : icône (i) discrète, zone tactile de 44 px, textes de `nexus-definitions.js` (à venir au lot R5), sans seuil chiffré.
 - Hypothèses par défaut (12.8) : valeur lue dans le moteur, pastille « Estimé » et icône (i) qui explique.
 - Canal des fiches (12.9) : #409. Recette (12.10) : 320 à 1440 px, Jour et Nuit, charge (12 contextes, processeur ralenti six fois), CLS, mutants.
+- Épreuves (12.10) : toute épreuve qui garde une règle du référentiel est accompagnée d'au moins un mutant qui la fait échouer, joint au compte rendu de livraison.
 - Évolution (section 13) : toute décision du gérant entre dans le référentiel au lot suivant, avec date et source ; ne pas la dupliquer ici.
 
 ## Avant d'annoncer une tête

@@ -7,7 +7,7 @@ Version 1.3 du 15/12/2026 (ajout de la section 12, règles arbitrées le 15/12/2
 - Version 1.0 du 16/11/2026 : validée par le gérant le 16/11/2026.
 - Version 1.1 du 29/11/2026 : ajout de la section 11, Mouvement, selon les décisions du gérant du 29/11/2026. Règle 2 de la section 11 modifiée le 30/11/2026 sur décision du gérant (suppression du seuil « arrivé tard » de 2 s, #409).
 - Version 1.2 du 14/12/2026 : section 11, durées par défaut 300 ms, 450 ms et 1 800 ms, ligne cyan et lueur cyan de chargement pour toutes les pages Reveal, décision du gérant du 14/12/2026.
-- Version 1.3 du 15/12/2026 : sections 12 et 13 (montants, cartes opérationnelles, quatre états de donnée, un seul calcul, mouvement, en-tête, bulles d'aide, hypothèses par défaut, canal #409, recette) ; sources : commentaires de #409 cités règle par règle.
+- Version 1.3 du 15/12/2026 : sections 12 et 13 (montants, cartes opérationnelles, quatre états de donnée, un seul calcul, mouvement, en-tête, bulles d'aide, hypothèses par défaut, canal #409, recette) ; sources : commentaires de #409 cités règle par règle. Mise à jour après revue de Guardian (7756482883) et arbitrage du gérant sur la police des montants (7756524410).
 
 ## 1. Objet
 
@@ -115,7 +115,7 @@ Le profil choisit la densité et le ton ; il ne change jamais les droits. Les pe
 - Thème : `nexus-theme.js` dans le `<head>`, valeurs Sombre dans `:root`, Jour dans `:root[data-theme="jour"]`. Toute page est vérifiée dans les deux modes.
 - Jetons : la famille Tempo `--t-*` est la référence de l'environnement graphique des nouvelles pages (`--t-bg`, `--t-panel`, `--t-raised`, `--t-line`, `--t-text`, `--t-mid`, `--t-cyan`, `--t-green`, `--t-amber`). Aucune couleur en dur dans une nouvelle page.
 - États métier : `nexus-badge-etat.js` (critique, à vérifier, information, conforme ; en attente, exclu ; agir, décider, vérifier, surveiller). Gravité, activité et action restent trois systèmes distincts ; pas de palette concurrente. La gravité et l'action sont deux badges distincts. Le sens est toujours écrit : la couleur ne porte jamais seule l'information.
-- Typographie : IBM Plex Sans pour le texte, IBM Plex Mono pour les chiffres et les rangs.
+- Typographie : IBM Plex Sans pour le texte, IBM Plex Sans à chiffres tabulaires pour les chiffres, y compris les montants (arbitrage du 15/12/2026, 12.1), IBM Plex Mono pour les rangs et les données techniques.
 - Cartes : bordure fine complète `1px solid var(--t-line)`, fond `--t-panel`, sans lueur. Rayons des nouvelles interfaces : 12 px pour une carte, 8 px pour un badge ou un bouton. Exceptions admises : pastilles, anneaux, illustrations, composants officiels existants, contraintes d'accessibilité. Les pages existantes ne sont pas reprises pour uniformiser leurs rayons.
 - Icônes : `nexus-icones.js` et `assets/icones/`. Une icône manquante est demandée sur #409 (anciennement #383, voir 12.9), jamais dessinée à la volée. Aucun emoji comme état métier.
 - Conseiller : avatar officiel, lexique `nexus-vocabulaire.js`, ton de l'article 12.
@@ -145,7 +145,7 @@ Réutiliser avant de créer. Un composant local n'est pas recopié pour une peti
 ## 6. Règles de lisibilité
 
 1. Une carte répond à une seule question, écrite dans son titre.
-2. Le chiffre principal est le plus grand texte de la carte, en Plex Mono, avec son unité.
+2. Le chiffre principal est le plus grand texte de la carte, en IBM Plex Sans à chiffres tabulaires (montants : `montantHtml`, 12.1), avec son unité.
 3. Un même chiffre n'apparaît qu'une fois au niveau 1. Deux montants de nature différente ne s'additionnent jamais.
 4. Une action est un verbe (« Justifier », « Ouvrir la fiche »). Jamais un bouton sans effet.
 5. Une explication répétée sur chaque ligne est écrite une seule fois, en tête de liste ou derrière un chevron.
@@ -258,7 +258,7 @@ Toute modification de ces règles est un changement de doctrine : elle passe par
 
 Cette section consolide les décisions de conception du gérant relayées sur l'issue #409 le 15/12/2026 (heure de Martinique), à sa demande (commentaire 7756198401). Chaque règle cite le commentaire qui l'arbitre et le composant ou le fichier partagé qui l'applique. Tous les numéros sont des identifiants de commentaires de #409. Les commentaires signés [Guardian] relaient les décisions du gérant ; ceux de [CC] les acceptent ou les mettent en œuvre. Quand une source est un compte rendu de CC et non une décision, c'est écrit.
 
-Lecture des fichiers cités : certains (`nexus-montant.js`, `nexus-montant.css`, `nexus-achats-moteur.js`, `nexus-definitions.js`) peuvent ne pas être encore dans `production` à la lecture. Vérifier leur présence avant de s'y fier. `nexus-definitions.js` n'existe pas encore : il est à venir au lot R5.
+Fichiers encore en PR à la rédaction (mention à retirer à la fusion) : `nexus-montant.js` et `nexus-montant.css` (en cours de livraison, PR #638), `nexus-achats-moteur.js` (en cours de livraison, PR #637), fiche `docs/conception/cockpit/fiche-referentiel-definitions-metier.md` (en cours de livraison, PR #633). `nexus-definitions.js` : prévu, lot R5. Source : 7756482883.
 
 ### 12.1 Montants
 
@@ -277,7 +277,7 @@ Composant : `montantHtml` dans `nexus-montant.js` (module pur, sans accès au D
 | Jamais d'arrondi de la source. L'arrondi d'affichage n'intervient ni dans les qualifications, ni dans les seuils, ni dans les agrégations. | 7738965501 |
 | Tests des montants négatifs, nuls, décimaux et de grande amplitude, y compris à 320 et 390 px. | 7738965501, 7740158572 (A6) |
 
-Police du chiffre : la section 6 (règle 2) demande Plex Mono ; le composant utilise IBM Plex Sans en chiffres tabulaires (`nexus-montant.css`). Aucun commentaire lu ne tranche ce point : voir 12.12.
+Police du chiffre : les montants sont en IBM Plex Sans à chiffres tabulaires, comme le composant `nexus-montant.js`. Source : 7756524410 (arbitrage du gérant). Cette règle remplace « Plex Mono » pour les montants dans la section 6 (règle 2) et dans la convention des cartes opérationnelles. Plex Mono reste réservé à ce que la section 5 lui attribue hors montants (rangs, surtitres, données techniques). Règle étendue : les autres chiffres (pourcentages, jours, unités) suivent la même règle typographique que les montants, pour qu'un indicateur ne change pas de police selon son unité. Source : 7756524410.
 
 ### 12.2 Cartes opérationnelles
 
@@ -286,7 +286,7 @@ Composant : classe `.carte-op` et jetons `--carte-op-*` (bloc « CONVENTION DE
 - Contour uniforme de 1 px (`--t-line`), fond `--t-panel`, fond actif `--t-raised`, rayon de 12 px, aucune couleur en dur. Source : 7746698523 (C).
 - Aucune bordure latérale colorée décorative : ni l'or des cartes Agir, ni les couleurs de secteur des urgences. Source : 7746698523 (C).
 - Les couleurs sémantiques sont réservées à la gravité, au statut et à l'échéance, toujours doublées d'un texte écrit. Les pastilles ambrées laissent place à une indication plus légère. Source : 7746698523 (C).
-- Survol à la souris : légère surélévation (`-2px`), transition de 180 ms (jeton `--carte-op-duree`), sans halo, sans ombre prononcée, sans dégradé. Toucher : retour discret par le fond. `prefers-reduced-motion` : aucun déplacement. Sources : 7746698523 (C, plage de 150 à 200 ms), 7752077591 (« le survol de 180 ms est conservé »).
+- Survol à la souris : légère surélévation (`-2px`), transition de 180 ms, une seule valeur, celle du jeton `--carte-op-duree`, dans la plage de 150 à 200 ms validée par le gérant ; sans halo, sans ombre prononcée, sans dégradé. Toucher : retour discret par le fond. `prefers-reduced-motion` : aucun déplacement. Sources : 7746698523 (C), 7752077591, 7756482883.
 - Urgences au bureau : largeur minimale de carte de 240 px, colonnes selon la largeur du bloc (requête de conteneur). Source : 7746698523 (B), valeurs dans la convention citée.
 
 ### 12.3 Quatre états de donnée
@@ -365,7 +365,7 @@ Complète la section 8, qui reste en vigueur.
 - Appareils : Guardian recette sous Chromium ; Safari iOS et le MacBook Air reviennent au gérant sur ses appareils. Sources : 7745189134, 7746698523 (F).
 - Charge : 12 contextes ouverts en parallèle, processeur ralenti six fois (comparable à un téléphone d'entrée de gamme), jeu 5, lecture 40 s après le chargement. Une page n'est pas recettée si elle perd un résultat dans ces conditions. Sources : 7749705555 (protocole), 7750797934 (recette validée).
 - CLS : mesuré par `PerformanceObserver`, à 0, avec processeur ralenti (voir 12.5).
-- Mutants : chaque règle protégée par une épreuve prouve qu'elle rougit si on la viole (mutant rouge). Sources : consignes 7746809779, 7755869143, 7756082518, 7756140600, qui exigent chacune des mutants nommés.
+- Mutants : toute épreuve qui garde une règle de ce référentiel est accompagnée d'au moins un mutant qui la fait échouer, joint au compte rendu de livraison. Règle de recette de Guardian, applicable dès maintenant. Source : 7756482883.
 
 ### 12.11 Remplacements et extensions de la version 1.2
 
@@ -375,18 +375,22 @@ Complète la section 8, qui reste en vigueur.
 | Section 8 : captures à 375, 768 et 1280 px. | Étendue : 320 à 1440 px, plus charge et CLS mesuré (12.10). | 7745189134, 7746698523 |
 | Sections 5, 7 et 9 : fiches et demandes d'icône sur #383. | Remplacée : #409. | 7752500397, `CLAUDE.md` |
 | Section 6, règle 11 : une donnée incertaine le dit (« estimée », « hypothèse à vérifier », « donnée insuffisante »). | Précisée : quand une page porte un résultat calculé, elle emploie les quatre états de 12.3. | 7754847334 |
-| Section 5 et section 6, règle 2 : chiffre principal en Plex Mono. | Non tranchée pour les montants en euros (12.1, 12.12). | source à confirmer |
-| Skill : « section tardive (> 2 s) en simple fondu ». | Retirée du skill : la règle 2 de la section 11 a supprimé le seuil de 2 s le 30/11/2026. | #409, décision du 30/11/2026 citée par le référentiel (numéro de commentaire à confirmer) |
+| Section 5 et section 6, règle 2 : chiffres et chiffre principal en Plex Mono. | Remplacée pour les montants et les autres chiffres : IBM Plex Sans à chiffres tabulaires (12.1). La convention des cartes opérationnelles est corrigée de même. La section 24 du cahier Optima (« Données chiffrées : IBM Plex Mono ») est remplacée par cet arbitrage pour les montants. | 7756524410 |
+| Skill : « section tardive (> 2 s) en simple fondu ». | Retirée du skill : la règle 2 de la section 11 a supprimé le seuil de 2 s le 30/11/2026. | source : cohérence avec la section 11, règle 2 ; numéro de commentaire non retrouvé (7756482883 confirme) |
 
-### 12.12 Points ouverts
+### 12.12 Points ouverts et dette
 
-1. Police des montants : Plex Sans en chiffres tabulaires (composant) ou Plex Mono (section 6, règle 2 ; la convention des cartes dit « police mono » pour le montant d'une urgence). Source à confirmer auprès du gérant.
-2. Pas de composant partagé pour les quatre états : la pastille est locale à la page Pilotage des achats et `nexus-badge-etat.js` ne porte que l'axe « qualification » (estimation, non calculable). Mutualisation à arbitrer.
-3. `nexus-badge-etat.js` définit encore des classes `.nbe-carte-*` à bordure gauche colorée. La règle 12.2 a été arbitrée pour Agir et Urgences ; son extension aux autres cartes n'est pas arbitrée.
-4. Compatibilité de Count avec `montantHtml` : la consigne demande de la vérifier et de décrire le montage ; aucun commentaire lu ne dit que c'est fait.
-5. `nexus-definitions.js` et les bulles : à venir au lot R5.
-6. Source du seuil de 2 s supprimé le 30/11/2026 : citée par la v1.2 sans numéro de commentaire ; à confirmer.
-7. Le test `test_chargement_ch1_commun_20261214.js` fige la ligne d'historique de la version 1.2 du référentiel et la mention de la version 1.2 dans le skill : l'historique des versions doit garder ces textes.
+Dette :
+
+- `nexus-badge-etat.js` définit encore des classes `.nbe-carte-*` à bordure gauche colorée. Elles se retirent page par page quand la page est retouchée, sans lot dédié. Source : 7756482883.
+
+Points ouverts :
+
+1. Pas de composant partagé pour les quatre états : la pastille est locale à la page Pilotage des achats et `nexus-badge-etat.js` ne porte que l'axe « qualification » (estimation, non calculable). Mutualisation à arbitrer.
+2. Compatibilité de Count avec `montantHtml` : la consigne demande de la vérifier et de décrire le montage ; aucun commentaire lu ne dit que c'est fait.
+3. `nexus-definitions.js` et les bulles : prévus au lot R5.
+4. Les autres chiffres de la page Pilotage des achats (pourcentages, jours, unités) doivent suivre la règle typographique de 12.1 : à vérifier à la livraison de #638 (7756524410).
+5. Le test `test_chargement_ch1_commun_20261214.js` fige la ligne d'historique de la version 1.2 du référentiel et la mention de la version 1.2 dans le skill : l'historique des versions doit garder ces textes.
 
 ## 13. Comment le référentiel évolue
 
