@@ -139,6 +139,11 @@ function executer(html) {
   console.log('mesure :', JSON.stringify({ ...mesure, valeurs: undefined, ecran: undefined }));
   if (process.env.P1_REF === 'ecrire') { fs.writeFileSync(REF, JSON.stringify(mesure, null, 2) + '\n'); console.log('référence écrite :', REF); process.exit(0); }
   const ref = JSON.parse(fs.readFileSync(REF, 'utf8'));
+  // 0. PA-3a : `ventes_par_jour` est exposé hors du bloc stock. Sans ce seul champ, les mesures restent celles d'avant PA-3a,
+  //    au bit près (empreinte de MESURES_PRODUITS au commit c4ba9d6b). Toute autre modification de sortie fait rougir ici.
+  const AVANT_PA3A = { sha: '1233c6e2d09000c2a7cc6c7acd5b2d8f8f5842ba', n: 1570338 };
+  const sansVentesParJour = c.MESURES_PRODUITS.map(e => { const { ventes_par_jour, ...reste } = e.m; return { ...e, m: reste }; });
+  assert.deepStrictEqual(empreinte(sansVentesParJour), AVANT_PA3A, 'PA-3a : sans ventes_par_jour, les mesures diffèrent de celles d\'avant');
   // 1. Les valeurs sont identiques au cliché d'avant, au bit près.
   for (const k of Object.keys(ref.valeurs)) assert.deepStrictEqual(mesure.valeurs[k], ref.valeurs[k], 'valeur modifiée : ' + k);
   assert.deepStrictEqual(mesure.ecran, ref.ecran, 'texte de l\'écran modifié');
