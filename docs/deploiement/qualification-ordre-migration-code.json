@@ -3039,8 +3039,8 @@
       "trace": "#660 ; Guardian 7812341008 (GO Test), 7812442469 (liste des 54) et 7814698167 (mesures)."
     },
     "20261218100000": {
-      "etat": "additive_compatible_avant_code",
-      "justification": "MULTISITE-B1 (PR brouillon, feu vert Guardian 7821500029) : ajoute trois colonnes nulles a station_config (latitude, longitude, lien_insite360), quatre contraintes sur des valeurs toutes nulles et reprend les valeurs actuelles du site pilote par un UPDATE garde par is null. Aucun DDL destructif, aucun NOT NULL, aucun GRANT, REVOKE, POLICY ni fonction. ORDRE VIS-A-VIS DU CODE : migration d'abord. L'ancien code ignore les colonnes ; le nouveau les lit dans une requete separee et dit « lecture impossible » dans sa seule carte si elles manquent, sans repli. La garde nomme donc un ordre strict migration puis code : c'est voulu.",
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "MULTISITE-B1 (PR brouillon, feu vert Guardian 7821500029) : ajoute trois colonnes nulles a station_config (latitude, longitude, lien_insite360), quatre contraintes sur des valeurs toutes nulles et reprend les valeurs actuelles du site pilote par un UPDATE garde par is null. Aucun DDL destructif, aucun NOT NULL, aucun GRANT, REVOKE, POLICY ni fonction. ORDRE VIS-A-VIS DU CODE : migration d'abord. L'ancien code ignore les colonnes ; le nouveau les lit dans une requete separee et dit « lecture impossible » dans sa seule carte si elles manquent, sans repli. La garde nomme donc un ordre strict migration puis code : c'est voulu. ETAT RETENU APRES MESURE : la garde refuse additive_compatible_avant_code (CIBLE_DEJA_DEPENDANTE) sur un faux positif constate a la main : le code de la cible (NEXUS-Tempo-v1.html, nexus-tempo.js) nomme latitude et longitude comme cles d'une constante JavaScript de coordonnees, sans lecture de station_config.latitude ni station_config.longitude. La migration reste materiellement additive (trois colonnes nulles, quatre contraintes, reprise gardee par is null). Ordre retenu : migration puis code, l'ancien code ignore les colonnes ; le dossier de promotion tient lieu de procedure. La garde n'est ni modifiee ni affaiblie.",
       "objets_crees": [
         "column station_config.latitude",
         "column station_config.longitude",
@@ -3053,8 +3053,21 @@
       "objets_constates": [],
       "procedure": "docs/deploiement/procedure-multisite-b1-production.md",
       "valide_par": "Guardian (fiche de conception, feu vert 7821500029)",
-      "valide_le": null,
-      "trace": "MULTISITE-B1 ; Guardian 7821500029 ; retour arriere docs/deploiement/retour-arriere-station-config-localisation-insite360-20261218.sql. Pas de mesure : le champ `mesure` est A FAIRE par Guardian apres application sur Test (catalogue : trois colonnes, quatre contraintes ; comportement des contraintes en transaction annulee ; reprise du site pilote par empreintes). La garde rougira (MESURE_ABSENTE) tant qu'il n'est pas rempli, avec blob_migration = git hash-object du fichier de migration, empreinte a recalculer si le fichier change."
+      "valide_le": "2026-12-17",
+      "trace": "MULTISITE-B1 (#661) ; Guardian 7821500029 (feu vert) et 7823277224 (mesures Test) ; retour arriere docs/deploiement/retour-arriere-station-config-localisation-insite360-20261218.sql.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-17T22:31:58Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "execute_sql sur Test avec JWT simule, transactions annulees ; migration appliquee sur GO du gerant, fichier tel quel entoure de begin/commit (commentaire 7823277224)",
+        "identite_constatee": "Test, migration appliquee par execute_sql, rien enregistre dans schema_migrations ; Production non appliquee.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL 17.6 (Test)",
+        "verdict": "Mesures de Guardian sur Test (commentaire 7823277224). CATALOGUE : 3 colonnes, 4 contraintes ; politiques inchangees (7), triggers inchanges (2), aucun privilege ajoute. REPRISE : 0 ligne touchee sur Test, ou le site pilote n'existe pas (attendu) ; la relecture des trois colonnes en Production sera la preuve. REJEU idempotent en transaction annulee : 20,2 ms, station_config a 2 lignes. CONTRAINTES (transaction annulee) : acceptes bornes 90 / -180, lien https, retour a vide ; refuses en 23514 : latitude 90,000001, longitude -180,000001, latitude sans longitude, http:, javascript:, espace dans le lien, lien de 2049 caracteres. DROITS (JWT simule, transaction annulee) : manager du site ecrit et relit ; employe du site lit, son ecriture touche 0 ligne ; manager d'un autre site ne lit rien, son ecriture touche 0 ligne. Production non appliquee, rien n'y a ete mesure ; migration : un GO distinct du gerant.",
+        "blob_migration": "3a522dca7c6dac483c3d50d5e45a5c5e183873d8",
+        "blob_provenance": "git hash-object supabase/migrations/20261218100000_station_config_localisation_insite360.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
