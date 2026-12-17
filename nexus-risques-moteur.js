@@ -65,7 +65,7 @@
   const NIVEAUX = ['anomalie', 'signal_faible', 'exposition', 'risque_avere'];
   const RANG_NIVEAU = { anomalie: 0, signal_faible: 1, exposition: 2, risque_avere: 3 };
   const LABEL_NIVEAU = {
-    anomalie: 'Anomalie à expliquer',
+    anomalie: 'Anomalie',
     signal_faible: 'Signal faible',
     exposition: 'Exposition',
     risque_avere: 'Risque avéré',
@@ -335,7 +335,7 @@
     const evenementGrave = !!(dec && dec.pireManque >= SEUIL_IMPACT_MESURE_MATERIEL_EUR);
     if (evenementGrave && RANG_NIVEAU[classification.niveau] < RANG_NIVEAU.risque_avere) {
       classification = { ...classification, niveau: 'risque_avere',
-        motif: 'Un seul manque non justifié dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
+        motif: 'Un seul écart dépasse le seuil de gravité : risque avéré dès la première occurrence.' };
     }
     return {
       ...classification,
@@ -363,7 +363,7 @@
   // moteur FDJ (jamais recalculés ici). Un seul solde mensuel négatif
   // au-delà du seuil de gravité = événement grave.
   function qualifierEcartFdj(agregation, soldeApresCompensationEur) {
-    const base = qualifierEcartCaisse(agregation);
+    const base = baseOccurrencesFdj(agregation);
     if (soldeApresCompensationEur == null || !isFinite(Number(soldeApresCompensationEur))) {
       return { ...base, preuve: { ...base.preuve, soldeApresCompensationEur: null } };
     }
@@ -993,6 +993,39 @@
     return { signauxRisqueMargeQualifies, signauxRisqueCaisseQualifies, phrasesRisqueMarge, phrasesRisqueCaisse };
   }
 
+  // RISQUES-FDJ-OCCURRENCES (409#7781718962, 409#7781902572). Une occurrence FDJ
+  // est un contrôle dont le verdict du manager est « à régulariser »
+  // (`fdj_cash_controls.statut = 'a_regulariser'`), quel que soit le montant et
+  // le sens de l'écart ; un contrôle versé continue de compter. Ce nombre est
+  // celui de la FDJ seule : la caisse garde `anomalie + critique`
+  // (`qualifierEcartCaisse` n'est pas modifiée).
+  function compterOccurrencesFdj(agregation) {
+    const ps = (agregation && agregation.parStatut) || {};
+    return Number(ps.a_regulariser) || 0;
+  }
+
+  // Base de `qualifierEcartFdj` : la classification générique de la caisse, nourrie
+  // du nombre d'occurrences de la FDJ. La preuve garde le vrai compte, zéro compris.
+  function baseOccurrencesFdj(agregation) {
+    const nb = compterOccurrencesFdj(agregation);
+    const b = qualifierEcartCaisse({ ...agregation, parStatut: { anomalie: nb, critique: 0 } });
+    return { ...b, preuve: { ...b.preuve, nbOccurrencesFdj: nb } };
+  }
+
+  // Nombre d'occurrences à AFFICHER sur une carte. Pour la FDJ, le vrai compte
+  // porté par la preuve ; zéro reste zéro (le plancher à un du moteur et de la
+  // base ne s'applique pas à l'affichage : jamais « 1 occurrence » inventé). Une
+  // ligne FDJ enregistrée avant ce lot n'affiche aucun nombre jusqu'à la
+  // prochaine ouverture de FDJ Analyse.
+  function occurrencesAffichables(signal) {
+    const s = signal || {};
+    if (s.domaine === 'fdj') {
+      const n = Number((s.preuve || {}).nbOccurrencesFdj);
+      return isFinite(n) && n > 0 ? n : 0;
+    }
+    return Number(s.recurrence_count) || 0;
+  }
+
   global.NexusRisques = {
     qualifierSignauxPourSecteurs,
     STATUTS_RISQUE, ETATS_OBSERVATION, LABEL_ETAT_OBSERVATION, LABEL_STATUT_RISQUE, PRECISION_STATUT_RISQUE, LABEL_RESOLUTION, DELAIS_SANS_MESURE_JOURS, delaiSansMesureJours, seuilMesuresConsecutives, SEUIL_CONFORMES_CONSECUTIFS,
@@ -1001,7 +1034,7 @@
     NIVEAUX, RANG_NIVEAU, LABEL_NIVEAU,
     URGENCES, RANG_URGENCE, LABEL_URGENCE,
     classifierNiveau, determinerTransition, genererPhraseContexte, classifierUrgence,
-    qualifierEcartCaisse, qualifierEcartFdj, decomposerManquesExcedents, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
+    qualifierEcartCaisse, qualifierEcartFdj, compterOccurrencesFdj, occurrencesAffichables, decomposerManquesExcedents, qualifierMargeCategorie, assemblerHistoriqueMargeCategorie,
     qualifierAutonomieCarburant,
     qualifierAlerteInventaire, qualifierPonctualiteCollaborateur, SEUIL_RETARDS_RECURRENTS,
     niveauConfiance,
