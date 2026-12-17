@@ -20,13 +20,20 @@ attenduL1.find(x => x.nom === 'Performer').items.unshift(ligne('NEXUS-Rayon-v1.h
 // E3 (PA-1b, Optima rangé dans Produits, décision du gérant 16/12) : Optima n'est PLUS dans le menu latéral (ni groupe ni rangMenu) ; l'entrée reste au registre pour les liens directs et les droits.
 { const m = N.parHref('NEXUS-Achats-v1.html');
   assert.ok(m && m.id === 'mod-achats' && m.libelle === 'Optima' && m.acces === 'gestion' && m.groupe === undefined && m.rangMenu === undefined, 'Optima : entrée au registre, sans groupe ni rang de menu'); }
+// E4 (MODULES-RETRAIT, 17/12/2026, décision du gérant) : Centre d'Intelligence, Scanner NEXUS et Scanner Stock sont RETIRÉS (`retire: true`) : ils sortent du menu, de la recherche et des raccourcis.
+// Leur entrée, leur id et leur page restent (adresse directe) ; l'instantané figé n'est pas modifié, l'écart est retiré ici et déclaré.
+const RETIRES = ['NEXUS-Centre-Intelligence-v1.html', 'NEXUS-Scanner-v1.html', 'NEXUS-Scanner-Stock-v1.html'];
+RETIRES.forEach(h => { const m = N.parHref(h); assert.ok(m && m.retire === true && m.id && m.href === h, h + ' : entrée gardée au registre, retire: true'); });
+attenduL1.forEach(g => { g.items = g.items.filter(i => !RETIRES.includes(i.href)); });
 assert.strictEqual(j(N.groupesMenu()), j(attenduL1)); ok('menu latéral : identique à la production, au seul écart E2 (Centre d\'Intelligence, Rayon) près ; Optima n\'y figure pas (E3)');
 const attenduL3 = REF.L3.concat([
   { label: 'Boîte de réception', desc: N.parHref('NEXUS-Boite-Reception-v1.html').desc, href: 'NEXUS-Boite-Reception-v1.html', role: 'manager', forfait: 'professional' },
   { label: 'Objectifs de la station', desc: N.parHref('NEXUS-Objectifs-Station-v1.html').desc, href: 'NEXUS-Objectifs-Station-v1.html', role: 'manager' },
 ]);
+attenduL3.splice(0, attenduL3.length, ...attenduL3.filter(i => !RETIRES.includes(i.href)));
 assert.strictEqual(j(sansMots(N.indexRecherche())), j(attenduL3)); ok('index de recherche : identique à la production, aux écarts E1 près (Boîte de réception, Objectifs)');
-assert.strictEqual(j(N.catalogueRaccourcis()), j(REF.L4)); ok('catalogue de raccourcis : identique à la production (E13 : Tempo exige Professional, le catalogue ne le dit pas, non modifié)');
+const attenduL4 = JSON.parse(j(REF.L4)); RETIRES.forEach(h => { delete attenduL4[h]; });
+assert.strictEqual(j(N.catalogueRaccourcis()), j(attenduL4)); ok('catalogue de raccourcis : identique à la production (E13 : Tempo exige Professional, le catalogue ne le dit pas, non modifié)');
 
 // ---- 2. « Explorer NEXUS » comparé au registre ----
 const GROUPES_EXPLORER = { piloter: 'Piloter', performer: 'Performer', executer: 'Exécuter', equipe: 'Équipe', administrer: 'Administrer', aide: 'Aide', 'administrer-createur': 'Administrer' };
@@ -93,5 +100,5 @@ const src = lire('nexus-navigation.js');
 const mutant = (nom, f, test) => { assert.notStrictEqual(f(src), src, 'mutation sans effet : ' + nom); const gm = {}; new Function('window', f(src))(gm); let rouge = false; try { test(gm.NexusNavigation); } catch (e) { rouge = true; } assert(rouge, 'mutant non tué : ' + nom); ok('mutant tué : ' + nom); };
 mutant('un module perd son forfait', s => s.replace(/(href:'NEXUS-Journal-v1\.html',acces:'gestion',)forfait:'professional'/, '$1forfait:null'), M => assert.strictEqual(j(sansMots(M.indexRecherche())), j(attenduL3)));
 mutant('l\'ordre du menu change', s => s.replace("'Piloter', 'Performer'", "'Performer', 'Piloter'"), M => assert.strictEqual(j(M.groupesMenu()), j(attenduL1)));
-mutant('un raccourci disparaît', s => s.replace("raccourci:{rang:7,", "raccourciX:{rang:7,"), M => assert.strictEqual(j(M.catalogueRaccourcis()), j(REF.L4)));
+mutant('un raccourci disparaît', s => s.replace("raccourci:{rang:7,", "raccourciX:{rang:7,"), M => assert.strictEqual(j(M.catalogueRaccourcis()), j(attenduL4)));
 console.log(n + ' épreuves OK');

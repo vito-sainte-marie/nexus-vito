@@ -77,9 +77,11 @@ t('barre d\'accueil : 9 modules en image + Rapport en emoji, ancien src / emoji 
   assert.ok(/<div class="nav-icon" data-nexus-icone="mod-rapport"[^>]*data-nexus-ancien-emoji="📑"[^>]*><img src="assets\/icones\/v2\/mod-rapport\//.test(APP), 'Rapport');
   ['mod-accueil', 'mod-boite-reception'].forEach(id => assert.ok(!new RegExp('data-nexus-icone="' + id + '"').test(APP), id + ' : pas de ligne dans la barre d\'accueil'));
 });
-t('menu bureau : 11 entrées portent leur module', () => {
-  [['Rapport NEXUS', 'mod-rapport'], ['Cockpit', 'mod-cockpit'], ['Scanner NEXUS', 'mod-scanner'], ['Radar du Manager', 'mod-radar'], ['Tempo', 'mod-tempo'],
-   ['Campagnes', 'mod-campagnes'], ['Scanner Stock', 'mod-scanner-stock'], ['Évaluations', 'mod-evaluations'], ['Boîte de réception', 'mod-boite-reception'],
+// ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026) : Scanner NEXUS et Scanner Stock sont retirés du menu bureau et des raccourcis (retire: true) ; leurs icônes restent au registre d'icônes.
+t('menu bureau : 9 entrées portent leur module ; les deux scanners retirés n\'y sont plus', () => {
+  assert.ok(!DESK.includes("module: 'mod-scanner'") && !DESK.includes("module: 'mod-scanner-stock'"), 'scanners retirés du menu');
+  [['Rapport NEXUS', 'mod-rapport'], ['Cockpit', 'mod-cockpit'], ['Radar du Manager', 'mod-radar'], ['Tempo', 'mod-tempo'],
+   ['Campagnes', 'mod-campagnes'], ['Évaluations', 'mod-evaluations'], ['Boîte de réception', 'mod-boite-reception'],
    ['Imports', 'mod-imports'], ['Rappels', 'mod-rappels']].forEach(([l, id]) =>
     assert.ok(DESK.includes("label: '" + l + "', module: '" + id + "'"), l));
 });
@@ -90,9 +92,10 @@ t('Accueil et Cockpit ne partagent plus la même icône', () => {
   assert.notStrictEqual(R.chemins('mod-accueil').simplifie, R.chemins('mod-cockpit').simplifie);
   assert.notStrictEqual(R.chemins('mod-accueil').detail1x, R.chemins('mod-cockpit').detail1x);
 });
-t('raccourcis : Cockpit, Tempo, Rapport, Scanner Stock, Scanner, Radar, Import', () => {
-  [['Cockpit', 'mod-cockpit'], ['Tempo', 'mod-tempo'], ['Rapport NEXUS', 'mod-rapport'], ['Scanner Stock', 'mod-scanner-stock'],
-   ['Scanner NEXUS', 'mod-scanner'], ['Radar du Manager', 'mod-radar'], ['Import', 'mod-imports']].forEach(([l, id]) =>
+t('raccourcis : Cockpit, Tempo, Rapport, Radar, Import ; les deux scanners retirés n\'y sont plus (écart déclaré)', () => {
+  assert.ok(!CAT.includes("module: 'mod-scanner'") && !CAT.includes("module: 'mod-scanner-stock'"), 'scanners retirés des raccourcis');
+  [['Cockpit', 'mod-cockpit'], ['Tempo', 'mod-tempo'], ['Rapport NEXUS', 'mod-rapport'],
+   ['Radar du Manager', 'mod-radar'], ['Import', 'mod-imports']].forEach(([l, id]) =>
     assert.ok(CAT.includes("label: '" + l + "', module: '" + id + "'"), l));
 });
 t('Documentation : 10 moteurs du lot 3 portent leur module', () => {
@@ -108,7 +111,7 @@ garde('la barre d\'accueil porte Tempo', APP, h => /<img data-nexus-icone="mod-t
 garde('la barre d\'accueil garde l\'emoji de Rapport pour le retour arrière', APP, h => /data-nexus-icone="mod-rapport"[^>]*data-nexus-ancien-emoji="📑"/.test(h), 'data-nexus-ancien-emoji="📑"', 'data-nexus-ancien-x="📑"');
 garde('le bureau : Cockpit porte son module', DESK, h => h.includes("label: 'Cockpit', module: 'mod-cockpit'"), "module: 'mod-cockpit'", "module: 'mod-x'");
 garde('le bureau : le lien Accueil porte mod-accueil', DESK, h => h.includes("NexusIcones.img('mod-accueil'"), "NexusIcones.img('mod-accueil'", "NexusIcones.img('mod-cockpit'");
-garde('les raccourcis : Scanner Stock', CAT, h => h.includes("module: 'mod-scanner-stock'"), "module: 'mod-scanner-stock'", "module: 'mod-x'");
+garde('les raccourcis : Radar', CAT, h => h.includes("module: 'mod-radar'"), "module: 'mod-radar'", "module: 'mod-x'");
 garde('la Documentation : Imports', DOC, h => h.includes("id: 'imports', module: 'mod-imports'"), "module: 'mod-imports'", "module: 'mod-x'");
 garde('le registre : Rappels', SRC, h => /'mod-rappels':\s*\{ libelle: 'Rappels' \}/.test(h), "libelle: 'Rappels'", "libelle: ''");
 

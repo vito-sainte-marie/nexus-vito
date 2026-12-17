@@ -93,9 +93,9 @@ t('tuiles de repli de l\'employé : Prise de poste, Pointage, Évolution portent
 t('menu bureau : Coach FDJ et Comprendre NEXUS portent leur module', () => {
   [['Coach FDJ', 'mod-coach-fdj'], ['Comprendre NEXUS', 'mod-aide']].forEach(([l, id]) => assert.ok(DESK.includes("label: '" + l + "', module: '" + id + "'"), l));
 });
-t('raccourcis : Rayon et Centre d\'Intelligence', () => {
+t('raccourcis : Rayon ; le Centre d\'Intelligence retiré n\'y est plus (écart déclaré MODULES-RETRAIT, 17/12/2026)', () => {
   assert.ok(CAT.includes("label: 'Rayon', module: 'mod-rayon'"));
-  assert.ok(CAT.includes('label: "Centre d\'Intelligence", module: \'mod-centre-intelligence\''));
+  assert.ok(!CAT.includes('mod-centre-intelligence'));
 });
 t('Documentation : 5 moteurs du lot 4 portent leur module', () => {
   [['rayon', 'mod-rayon'], ['tracabilite', 'mod-tracabilite'], ['pointage', 'mod-pointage'], ['apprentissage', 'mod-apprentissage'],

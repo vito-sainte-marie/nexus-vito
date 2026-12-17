@@ -43,10 +43,14 @@ function ok(label) { n++; console.log('OK —', label); }
     'assets/icons/icon-assignations.png', 'assets/icons/icon-planner.png', 'assets/icons/icon-evaluation.png',
     'assets/icons/icon-resultats-equipe.png', 'assets/icons/icon-import.png', 'assets/icons/icon-rappels.png',
   ];
-  iconesConstatteesManquantes.forEach(chemin => {
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026) : Scanner NEXUS et Scanner Stock sont retirés du menu (retire: true) ; leurs deux icônes ne sont plus attendues dans le menu,
+  // mais leurs entrées et leurs fichiers restent (retour arrière : retirer `retire`).
+  const RETIREES = ['assets/icons/icon-scanner.png', 'assets/icons/icon-scanner-stock.png'];
+  RETIREES.forEach(c => assert.ok(!flat.some(i => i.icon === c), `${c} n'est plus dans le menu (module retiré)`));
+  iconesConstatteesManquantes.filter(c => !RETIREES.includes(c)).forEach(chemin => {
     assert.ok(flat.some(i => i.icon === chemin), `${chemin} devrait toujours être référencée par un item du menu (repli visuel seulement, pas une suppression)`);
   });
-  ok('les 15 icônes manquantes restent référencées normalement — le correctif ne supprime aucune fonctionnalité, juste l\'affichage cassé');
+  ok('les 13 icônes manquantes non retirées restent référencées normalement — le correctif ne supprime aucune fonctionnalité, juste l\'affichage cassé');
 }
 
 // ------------------------------------------------------------

@@ -68,7 +68,8 @@ function executer(html, ROWS, vue) {
   assert.ok(!/Écarts de marge dans le groupe/.test(ok.corps), 'le bloc T1 Marge+ n\'est plus une proposition');
   assert.ok(/data-marge-plus="repere"/.test(ok.corps), 'repère Marge+ visible sans seuil validé');
   assert.ok(/Repère statistique : écart à la médiane/.test(ok.corps) && /<details class="sc-carte pt-marge"/.test(ok.corps) && !/<details class="sc-carte pt-marge"[^>]* open/.test(ok.corps), 'titre du repère, bloc replié');
-  assert.ok(/class="lien-scanner-nexus" href="NEXUS-Scanner-v1\.html"/.test(ok.corps), 'lien vers NEXUS-Scanner-v1.html');
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026) : le lien du repère vers Scanner NEXUS disparaît (décision du gérant) ; le repère reste.
+  assert.ok(!/lien-scanner-nexus/.test(ok.corps) && !/NEXUS-Scanner-v1\.html/.test(ok.corps), 'plus de lien vers NEXUS-Scanner-v1.html dans le repère');
   assert.ok(/BAS/.test(ok.corps.slice(ok.corps.indexOf('data-marge-plus'))), 'article en écart présent dans le repère');
   const gainsTxt = ok.corps.slice(0, ok.corps.indexOf('data-marge-plus'));
   assert.ok(/data-carte="propositions"/.test(gainsTxt) && /jamais additionnés/.test(gainsTxt), 'la synthèse T2 porte le gain, jamais additionné');

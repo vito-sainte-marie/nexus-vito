@@ -157,6 +157,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
+<script src="nexus-navigation.js?v=20261217-retrait"></script>
 <script src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
 <script src="nexus-tempo.js?v=20261204lc"></script>
@@ -858,6 +859,8 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // corrélation par jour, honnêtement "non mesurable" tant que Scanner
   // Stock ne recalcule pas son indice à un rythme quotidien régulier.
   // ------------------------------------------------------------
+  // MODULES-RETRAIT : Scanner Stock retiré du registre -> plus aucun calcul n'alimente stock_sante_historique ; on dit « arrêté », sans extrapoler ni supprimer.
+  function stockRetire() { return !!(window.NexusNavigation && NexusNavigation.estRetire && NexusNavigation.estRetire(NexusNavigation.parId('mod-scanner-stock'))); }
   function renderStock(analyseStock, etatStockActuel, etatInventaireActuel) {
     let html = '';
     if (etatStockActuel) {
@@ -866,7 +869,9 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
         <div class="saison-row"><span class="saison-mois">Risque estimé</span><span class="saison-val">${fmtEur(etatStockActuel.risqueEstimeEur)}</span></div>
         <div class="saison-row"><span class="saison-mois">Références à traiter</span><span class="saison-val">${etatStockActuel.nbASurveiller + etatStockActuel.nbAVerifier}</span></div>
       </div>
-      <div class="section-note">État Scanner Stock au ${fmtDateCourt(etatStockActuel.date)} — dernier calcul connu, pas une moyenne.</div>`;
+      <div class="section-note" data-stock-note="${stockRetire() ? 'arrete' : 'actuel'}">${stockRetire()
+        ? `Historique arrêté le ${fmtDateCourt(etatStockActuel.date)}. Aucun calcul plus récent n'est enregistré ; les chiffres ci-dessus sont ceux de ce dernier calcul.`
+        : `État Scanner Stock au ${fmtDateCourt(etatStockActuel.date)} — dernier calcul connu, pas une moyenne.`}</div>`;
     } else {
       html += `<div class="saison-panel"><div class="saison-etat">📦 Aucune donnée Scanner Stock disponible pour l'instant.</div></div>`;
     }

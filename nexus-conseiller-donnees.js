@@ -334,14 +334,21 @@
   // d'Intelligence) ; cette fonction ne fait que lire. Identique entre
   // App-v1, Brief et NEXUS-Centre-Intelligence-v1.html (cette 3e copie
   // n'est pas encore traitée, voir Data Dictionary v2.42).
-  async function chargerMessagesAdvisor(client, siteId) {
+  //
+  // MODULES-RETRAIT (17/12/2026, arbitrage du gérant) : les messages ne sont générés qu'à l'ouverture du Centre d'Intelligence, retiré du menu.
+  // Un message plus ancien que ce seuil (d'après `generated_at`, seul âge connu) n'est plus affiché comme actuel. UN seul calcul, ici
+  // (règle 12.4) : App et Brief passent par cette fonction et ne calculent aucun âge. Rien n'est supprimé ni modifié en base.
+  const AGE_MAX_MESSAGE_ADVISOR_JOURS = 14;
+  const MS_PAR_JOUR = 86400000;
+  async function chargerMessagesAdvisor(client, siteId, opts) {
+    const limite = ((opts && typeof opts.maintenant === 'number') ? opts.maintenant : Date.now()) - AGE_MAX_MESSAGE_ADVISOR_JOURS * MS_PAR_JOUR;
     const { data, error } = await client
       .from('advisor_messages')
       .select('id, priority, confidence_level, message_text, generated_at, advisor_rules(code, domain, name)')
       .eq('site_id', siteId).not('status', 'in', '(resolu,expire)').order('generated_at', { ascending: false });
     if (error) { console.error('Chargement advisor_messages:', error); return []; }
     const parRegle = new Map();
-    (data || []).forEach(m => {
+    (data || []).filter(m => !(Date.parse(m.generated_at) < limite)).forEach(m => {
       const code = (m.advisor_rules && m.advisor_rules.code) || m.id;
       if (!parRegle.has(code)) {
         parRegle.set(code, { id: m.id, priority: m.priority, confidence_level: m.confidence_level, message_text: m.message_text, generated_at: m.generated_at, code, domaine: m.advisor_rules && m.advisor_rules.domain, nomRegle: m.advisor_rules && m.advisor_rules.name });
@@ -445,6 +452,6 @@
     chargerCandidatsCaisse, chargerCandidatsStock, chargerCandidatsRuptureReelle, chargerCandidatsRappels,
     recopierDatesLectureProduits,
     estProduitAppel, calculerStatutOperations, chargerConstatTempo,
-    chargerMessagesAdvisor, chargerControlesVerifyRestants, lireQuartsDuJour,
+    chargerMessagesAdvisor, AGE_MAX_MESSAGE_ADVISOR_JOURS, chargerControlesVerifyRestants, lireQuartsDuJour,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

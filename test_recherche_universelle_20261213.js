@@ -17,10 +17,10 @@ const tete = (q, c, k) => R.classerRecherche(visibles(c || mgr), q, 10).slice(0,
 
 // 1. Les six exemples du plan aboutissent
 ok(tete('caisse')[0] === 'Verify', 'caisse : Verify en tête');
-{ const t = tete('marge', mgr, 4); ok(t[0] === 'Produits' && t.includes('Scanner NEXUS') && t.includes('Rapport NEXUS'), 'marge : Produits, puis Scanner et Rapport'); }
+{ const t = tete('marge', mgr, 4); ok(t[0] === 'Produits' && !t.includes('Scanner NEXUS') && t.includes('Rapport NEXUS'), 'marge : Produits, puis Rapport ; Scanner NEXUS n\'y figure plus (écart déclaré MODULES-RETRAIT)'); }
 ok(tete('dlc')[0] === 'Dates courtes', 'dlc : Dates courtes en tête');
 ok(tete('litrage')[0] === 'Carburants Performance', 'litrage : Carburants Performance en tête');
-{ const t = tete('stock', mgr, 4); ok(['Inventaire', 'Contrôle inventaire', 'Scanner Stock'].every(l => t.includes(l)), 'stock : Inventaire, Contrôle inventaire, Scanner Stock'); }
+{ const t = tete('stock', mgr, 4); ok(['Inventaire', 'Contrôle inventaire'].every(l => t.includes(l)) && !t.includes('Scanner Stock'), 'stock : Inventaire, Contrôle inventaire ; Scanner Stock n\'y figure plus (écart déclaré MODULES-RETRAIT)'); }
 { const t = tete('retard'); ok(t.length >= 1 && t.every(l => ['Résultats', 'Pointage'].includes(l)), 'retard : seulement les modules dont l\'écran traite de retards'); }
 ok(tete('ean').length === 0 && tete('zzzz').length === 0, 'pas de sous-chaîne parasite (« ean »), requête sans module : aucun résultat');
 ok(tete('MARGE ') [0] === 'Produits' && tete('Dlc')[0] === 'Dates courtes', 'casse, accents et espaces ignorés');
@@ -31,8 +31,10 @@ ok(Object.keys(N.MOTS_CLES).every(i => ids.has(i) && dansIndex.has(i)), 'chaque 
 ok(N.INTENTIONS.length === 6 && N.INTENTIONS.every(i => i.cibles.length && i.cibles.every(c => dansIndex.has(c))), 'six intentions, chacune vers des modules réels de l\'index');
 for (const i of N.INTENTIONS) {
   const trouves = R.classerRecherche(visibles(mgr), i.libelle, 10).map(p => p.href);
-  const ratees = i.cibles.map(c => N.parId(c).href).filter(h => !trouves.includes(h));
-  ok(ratees.length === 0, 'intention « ' + i.libelle + ' » : tous ses modules de destination sont trouvés');
+  // MODULES-RETRAIT : une destination retirée n'est plus suggérée (écart déclaré) ; les autres restent toutes trouvées.
+  const ratees = i.cibles.filter(c => !N.parId(c).retire).map(c => N.parId(c).href).filter(h => !trouves.includes(h));
+  ok(ratees.length === 0, 'intention « ' + i.libelle + ' » : tous ses modules de destination non retirés sont trouvés');
+  ok(i.cibles.filter(c => N.parId(c).retire).every(c => !trouves.includes(N.parId(c).href)), 'intention « ' + i.libelle + ' » : aucun module retiré n\'est suggéré');
 }
 const html = lire('NEXUS-App-v1.html');
 ok(!/class="intention-card"/.test(html) && !/Que voulez-vous faire \?<\/div>/.test(html), 'Pulse : les six cartes « Que voulez-vous faire ? » sont retirées');

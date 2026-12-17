@@ -44,7 +44,7 @@
   const SECTEURS_CATALOGUE = {
     carburants: { id: 'carburants', label: 'Carburants', icone: '⛽', cible: 'NEXUS-Carburants-Pilotage-v1.html', libelleChecklist: 'Carburants analysés' },
     commerce:   { id: 'commerce',   label: 'Commerce',   icone: '🛒', cible: 'NEXUS-Produits-v1.html', libelleChecklist: 'Ventes analysées' },
-    marge:      { id: 'marge',      label: 'Marge',      icone: '💰', cible: 'NEXUS-Scanner-v1.html', libelleChecklist: 'Marge analysée' },
+    marge:      { id: 'marge',      label: 'Marge',      icone: '💰', cible: 'NEXUS-Produits-v1.html', libelleChecklist: 'Marge analysée' },
     fdj:        { id: 'fdj',        label: 'FDJ',        icone: '🎟️', cible: 'NEXUS-FDJ-Analyse-v1.html', libelleChecklist: 'FDJ analysée' },
     operations: { id: 'operations', label: 'Opérations', icone: '⚙️', cible: 'NEXUS-Verify-v1.html', libelleChecklist: 'Contrôles consolidés' },
     equipe:     { id: 'equipe',     label: 'Équipe',     icone: '👥', cible: 'NEXUS-Resultats-Equipe-v1.html', libelleChecklist: 'Équipe analysée' },
