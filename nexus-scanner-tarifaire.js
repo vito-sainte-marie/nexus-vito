@@ -291,7 +291,7 @@
     ecart: 'Écart à la médiane du groupe, hypothèse à vérifier',
     aussiHausse: 'aussi en hausse de PA non répercutée',
     valides: 'validés pour cette période',
-    pied: 'Lecture seule : validation et mission se font dans Scanner NEXUS. Cet écart n\'est pas additionné aux hausses de PA.',
+    pied: 'Lecture seule. Cet écart n\'est pas additionné aux hausses de PA.',
   };
   // Phrase de la fiche produit (en plus du texte S1) ; null si pas d'écart.
   function texteFicheMarge(e) {
