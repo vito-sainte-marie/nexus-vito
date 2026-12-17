@@ -39,7 +39,7 @@ function charger(CK, ctx = {}) {
     MOTEUR_LABEL: { produits: 'Produits', marge: 'Marge+', tempo: 'Tempo', advisor: 'Signal', caisse: 'Caisse', stock: 'Stock', rappel: 'Rappel' },
     preuveAffichee: (p) => p.preuve || null, dernierAffichage: [], BOUCLAGE_N: 0,
     NexusEtatsConseiller: ETATS,
-    NexusRisques: { domaineLabelSignal: (s) => s.domaine || 'Caisse', sujetSignal: (s) => s.sujet || 's', genererPhraseContexte: (o) => 'SIG-' + o.sujet + ' (' + o.niveau + ')\n' + (o.motif || 'motif') },
+    NexusRisques: { domaineLabelSignal: (s) => s.domaine || 'Caisse', sujetSignal: (s) => s.sujet || 's', genererPhraseContexte: (o) => 'SIG-' + o.sujet + ' (' + o.niveau + ')\n' + (o.motif || 'motif'), occurrencesAffichables: (s) => (s.domaine === 'fdj' ? Number((s.preuve || {}).nbOccurrencesFdj) || 0 : Number(s.recurrence_count) || 0) },
     phraseChargementDuJour: () => 'x', nexusClient: { rpc: async () => ({ data: null }) },
   };
   const g = Object.assign(base, ctx); g.texteSourcesNonLues = () => Array.from(g.SOURCES_NON_LUES).map(k => g.NOM_SOURCE_NON_LUE[k]).join(' · '); const c = vm.createContext(g);
@@ -308,7 +308,7 @@ const MUT = [
   ['le volet de détail est ouvert d\'office', rep('aria-label="Détail de l\'urgence" hidden>', 'aria-label="Détail de l\'urgence">')],
   ['plusieurs volets restent ouverts', rep("c.setAttribute('aria-expanded', 'false'); const d =", "c.setAttribute('data-x', 'false'); const d =")],
   ['la carte perd son domaine écrit', rep('<span class="urg-domaine">${domaine}</span>', '')],
-  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : \'\'}` : \'\'}', '')],
+  ['la carte perd son montant', rep('${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}${aideMontant}</span>` : \'\'}` : \'\'}', '')],
   ['badge de carte de nouveau sur la ligne du texte', rep('grid-template-areas:"badge badge" "texte chevron";', 'grid-template-areas:"badge texte chevron";')],
   ['texte de carte qui ne prend pas toute la largeur', rep('.plan-head > .plan-action-teaser{grid-area:texte;}', '.plan-head > .plan-action-teaser{grid-area:texte; max-width:50%;}')],
   ['carte du bureau empilée aussi', rep('body.nexus-desktop .plan-head{display:grid; align-items:start;}', '')],

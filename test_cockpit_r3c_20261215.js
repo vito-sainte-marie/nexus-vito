@@ -22,7 +22,7 @@ for (const [k, g] of Object.entries(pts)) ok(g(CK), 'point « ' + k + ' » : en 
 const MUT = [
   ['libelles', 'carburant reçoit un libellé de montant (impact nul dans le moteur)', (c) => c.replace("marge: 'Perte de marge estimée' };", "marge: 'Perte de marge estimée', carburant: 'Écart carburant' };")],
   ['libelles', 'le libellé de la caisse est celui de la marge', (c) => c.replace("caisse: 'Manques cumulés'", "caisse: 'Perte de marge estimée'")],
-  ['rendu', 'le libellé n\'est plus rendu', (c) => c.replace('${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : \'\'}', '')],
+  ['rendu', 'le libellé n\'est plus rendu', (c) => c.replace('${libMontant ? `<span class="urg-montant-lib">${libMontant}${aideMontant}</span>` : \'\'}', '')],
   ['rendu', 'le libellé est deviné pour tout domaine', (c) => c.replace("LIBELLE_MONTANT_SIGNAL[s.domaine] || ''", "LIBELLE_MONTANT_SIGNAL[s.domaine] || 'Montant'")],
   ['motifs', 'une caisse sans écart devient « date non renseignée »', (c) => c.replace("NB_CAISSE_LUS === 0 ? 'aucune donnée enregistrée'", "NB_CAISSE_LUS === 0 ? 'date non renseignée'")],
   ['motifs', 'un stock en cours de lecture devient « données indisponibles »', (c) => c.replace("STOCK_EN_COURS || stockEnAttente() ? 'chargement en cours' : 'date non renseignée'", "STOCK_EN_COURS || stockEnAttente() ? 'données indisponibles' : 'date non renseignée'")],
