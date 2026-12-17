@@ -97,19 +97,10 @@
     MIN_OCCURRENCES_VACANCES: 3,
   };
 
-  // Coordonnées de la station (25/07/2026) — dérivées du Plus Code
-  // "Q2P2+CX Sainte-Marie, Martinique" donné par Frédéric, recoupé avec
-  // le centre de Sainte-Marie (source : géocodage Open-Meteo). Utilisées
-  // uniquement pour interroger l'API météo Open-Meteo (gratuite, sans
-  // clé) — voir NEXUS-Tempo-v1.html pour l'appel réseau lui-même,
-  // volontairement gardé hors de ce fichier qui ne fait que des calculs
-  // purs, jamais d'appel réseau.
-  const COORDONNEES_STATION = {
-    latitude: 14.7861,
-    longitude: -60.9976,
-    timezone: 'America/Martinique',
-    lieu: 'Sainte-Marie, Martinique',
-  };
+  // Coordonnées : MULTISITE-B1 (17/12/2026). Il n'y a plus de coordonnées dans ce fichier. Latitude et longitude sont
+  // saisies par site dans Paramètres Station (station_config, lues par nexus-localisation-site.js) et le fuseau vient de
+  // sites.timezone. Ce fichier ne fait que des calculs purs, jamais d'appel réseau : l'appel Open-Meteo reste dans
+  // NEXUS-Tempo-v1.html, et n'a lieu que si le site a ses coordonnées.
 
   const NOM_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -995,6 +986,20 @@
       }
       return { ...j, meteoDisponible: true, pluvieux: m.precipitationMm >= SEUILS.SEUIL_PLUIE_MM, precipitationMm: m.precipitationMm, tempMax: m.tempMax, tempMin: m.tempMin };
     });
+  }
+
+  // Météo non lue parce que la source n'est pas configurée pour ce site (et non parce que le réseau a échoué).
+  // Motifs : 'coordonnees' (latitude ou longitude absentes), 'fuseau' (sites.timezone illisible), 'lecture' (lecture des
+  // coordonnées en échec). Quatre états de donnée (12.3) : « Non disponible », motif écrit, et où agir.
+  const LIEN_PARAMETRES_LOCALISATION = 'NEXUS-Parametres-Station-v1.html#cardLocalisationSite';
+  function meteoNonLisible(motif) {
+    const messages = {
+      coordonnees: "Non disponible. Les coordonnées de ce site ne sont pas renseignées : la météo n'est pas lue.",
+      fuseau: "Non disponible. Le fuseau horaire de ce site n'est pas lisible : la météo n'est pas lue.",
+      lecture: "Non disponible. Les coordonnées de ce site n'ont pas pu être lues : la météo n'est pas lue. Réessayez au prochain chargement.",
+    };
+    const code = messages[motif] ? motif : 'lecture';
+    return { disponible: false, code, message: messages[code], lien: code === 'lecture' ? null : LIEN_PARAMETRES_LOCALISATION, libelleLien: 'Ouvrir Paramètres Station' };
   }
 
   function analyserMeteo(joursAvecMeteo) {
@@ -3203,7 +3208,7 @@
 
   window.NexusTempo = {
     syntheseEnBref, joursFortsFaibles, joursFortsFaiblesMesures, lignesJours, tuilesJours, RATIO_CV_IRREGULIER,
-    SEUILS, NOM_JOURS, NOM_JOURS_COURT, NOM_MOIS, LITRAGE_INDISPONIBLE, VALORISATION_INDISPONIBLE, SOURCES_DONNEES, COORDONNEES_STATION,
+    SEUILS, NOM_JOURS, NOM_JOURS_COURT, NOM_MOIS, LITRAGE_INDISPONIBLE, VALORISATION_INDISPONIBLE, SOURCES_DONNEES,
     agregerParJour, filtrerJoursClos, regrouperParJourSemaine, calculerClassement,
     calculerPeriodesProduitsAppel, attribuerValorisationBoutique, identifierJourPlusRentable,
     identifierJoursReveles, identifierMeilleursJoursSepares, classementLitrage,
@@ -3212,7 +3217,7 @@
     joursFeriesMartinique, estJourFerieMartinique, identifierPonts, estPont,
     VACANCES_SCOLAIRES_MARTINIQUE, estVacancesScolaires, definirVacances, analyserVacancesScolaires, prochainsPonts,
     analyserDebutFinMois, analyserSaisonnier, genererDecouvertes,
-    croiserMeteo, analyserMeteo,
+    croiserMeteo, analyserMeteo, meteoNonLisible,
     agregerStockParJour, dernierEtatStock, croiserStock, analyserStock,
     agregerInventaireParDate, dernierEtatInventaire,
     dernierEtatCapital, analyserImpactDecisionsTempo,

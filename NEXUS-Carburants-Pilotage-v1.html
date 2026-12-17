@@ -21,7 +21,8 @@
 <script defer src="nexus-banniere-station.js"></script>
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script defer src="nexus-auth.js?v=20261215-pa1c"></script>
+<script defer src="nexus-auth.js?v=20261218b1"></script>
+<script defer src="nexus-localisation-site.js?v=20261218loc"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-icones.js?v=20261216ico"></script>
 <script defer src="nexus-etats-conseiller.js"></script>
@@ -416,6 +417,7 @@
   .historique-pz-tete{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px;}
   .historique-pz-date{font-size:12.5px; font-weight:700;}
   .historique-pz-source{font-family:var(--mono); font-size:11px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:0.02em; background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.3); padding:2px 9px; border-radius:20px; white-space:nowrap; text-decoration:none; cursor:pointer;}
+  .historique-pz-source.historique-pz-source--inactif{cursor:default; white-space:normal; text-transform:none;}
   .historique-pz-valeurs{font-family:var(--mono); font-size:11px; color:var(--text-mid); display:flex; gap:12px; flex-wrap:wrap;}
   .historique-pz-note{font-size:11px; color:var(--text-dim); margin-top:5px; line-height:1.5;}
   /* CAR-UX-14 (17/08/2026, cahier recette UI/UX) : badge de statut du
@@ -561,6 +563,7 @@
   .hero h1.title{font-size:26px; font-weight:700; margin:6px 0 0;}
   .hero .sous{font-size:13px; color:var(--text-mid); margin-top:6px; line-height:1.5;}
   .selecteurs{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px;}
+  .nexus-nom-commerce:empty{display:none;}
   .pastille{display:inline-block; padding:5px 11px; border:1px solid var(--hairline); border-radius:999px; background:var(--panel-raised); font-family:var(--mono); font-size:11px; color:var(--text-mid);}
   .selecteurs .relever-statut{display:inline-block; margin:0; padding:5px 11px; border:1px solid var(--hairline); border-radius:999px; background:var(--panel-raised); text-align:left; font-size:11px;}
   .selecteurs .relever-statut:empty{display:none;}
@@ -987,7 +990,7 @@
 
   </section>
 
-  <footer>NEXUS Carburants Performance v1 (refonte 13/08/2026, habillage accordéon 14/08/2026, renommage Performance 24/08/2026) · Vito Sainte-Marie Usine</footer>
+  <footer>NEXUS Carburants Performance v1 (refonte 13/08/2026, habillage accordéon 14/08/2026, renommage Performance 24/08/2026)<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
 </div>
 
 <script type="text/plain" id="nexus-script-principal">
@@ -1063,11 +1066,11 @@
     { cle: 'libre', label: 'Dates libres' },
   ];
 
-  // 14/08/2026, fournie par Frédéric — tableau de bord Insite360 réel de ce
-  // site (GVR 886755, "SAINTE MARIE USINE", vue détail cuve). Utilisée
-  // uniquement pour le lien du badge "Insite360" dans Historique — jamais
-  // devinée ni construite dynamiquement.
-  const URL_INSITE360_DASHBOARD = 'https://myfms.insite360.gilbarco.com/myFMS/InSite360-Dashboard/NewDashboard.jsp#/886755/886755/tankDetail';
+  // MULTISITE-B1 (17/12/2026) : le lien du tableau de bord Insite360 est un réglage PAR SITE (station_config.lien_insite360,
+  // saisi dans Paramètres Station), plus une constante du code. Jamais deviné ni construit : sans lien valide (https), le badge
+  // « Insite360 » n'est pas cliquable et dit où le saisir. Lu une fois à l'initialisation (voir plus bas).
+  let LIEN_INSITE360 = null;
+  let LIEN_INSITE360_LECTURE = 'absent';   // 'renseigne' | 'absent' | 'erreur'
 
   // Libellé lisible de l'origine d'un relevé (28/08/2026, point 4 — retour
   // de Frédéric : "afficher explicitement la source utilisée pour le calcul
@@ -4600,18 +4603,15 @@ function htmlEtatCommande(cle, opts) {
       const cartes = pointsZero.map(pz => {
         const dateTxt = formaterDateFrCourt(pz.date);
         const sourceTxt = pz.source === 'insite360' ? 'Insite360' : (pz.source === 'terrain' ? 'Terrain' : 'Autre');
-        // 14/08/2026, demande de Frédéric : le badge "Insite360" devient un
-        // vrai lien vers son tableau de bord (URL fournie par lui-même,
-        // fixe pour ce site/cette cuve — GVR 886755, "SAINTE MARIE USINE").
-        // Uniquement pour la source Insite360 : Terrain/Autre restent du
-        // texte simple, aucune URL n'existant pour ces sources (Article 5,
-        // ne jamais fabriquer un lien non appuyé sur une donnée réelle).
-        // CAR-UX-16 (cahier recette UI/UX, 17/08/2026) : le badge Insite360
-        // doit se lire comme une action ("Ouvrir la source"), jamais comme
-        // une simple étiquette statique — même lien, même URL fixe fournie
-        // par Frédéric, seul le libellé change.
+        // 14/08/2026 : le badge "Insite360" est un vrai lien vers le tableau de bord du site (CAR-UX-16 : il se lit comme
+        // une action, « Ouvrir la source »). Uniquement pour la source Insite360 : Terrain et Autre restent du texte simple,
+        // aucune URL n'existant pour ces sources (Article 5, ne jamais fabriquer un lien non appuyé sur une donnée réelle).
+        // MULTISITE-B1 : lien par site. Sans lien valide, un <span> inactif dont le texte dit où agir (l'infobulle seule serait
+        // invisible sur téléphone) ; jamais un <a> sans destination.
         const sourceHTML = pz.source === 'insite360'
-          ? `<a class="historique-pz-source" href="${URL_INSITE360_DASHBOARD}" target="_blank" rel="noopener">Ouvrir la source INSITE360 ↗</a>`
+          ? (LIEN_INSITE360
+            ? `<a class="historique-pz-source" href="${LIEN_INSITE360}" target="_blank" rel="noopener">Ouvrir la source INSITE360 ↗</a>`
+            : `<span class="historique-pz-source historique-pz-source--inactif" title="${LIEN_INSITE360_LECTURE === 'erreur' ? 'Lien non lisible : réessayez' : 'Lien non renseigné : à saisir dans Paramètres Station'}">${LIEN_INSITE360_LECTURE === 'erreur' ? 'Insite360 : lien non lisible, réessayez' : 'Insite360 : lien à saisir dans Paramètres Station'}</span>`)
           : `<span class="historique-pz-source">${sourceTxt}</span>`;
         const typeTxt = pz.type === 'recomptage' ? 'Recomptage' : 'Initialisation';
         const valeurs = M.CLES_CARBURANT.map(cle => `${COURT_CARBURANT[cle]} ${fmtL(pz.lignes[cle])}`).join(' · ');
@@ -5039,6 +5039,14 @@ function htmlEtatCommande(cle, opts) {
       const { data: stationConfig, error: eFuseau } = await nexusClient.from('station_config').select('fuseau_horaire').eq('site', SITE_ID).maybeSingle();
       if (eFuseau) console.error('Chargement fuseau_horaire station:', eFuseau);
       if (stationConfig && stationConfig.fuseau_horaire) FUSEAU_STATION = stationConfig.fuseau_horaire;
+    }
+
+    // MULTISITE-B1 : lien Insite360 du site, lu une fois (requête séparée : une colonne absente ne casse que cette lecture).
+    {
+      const loc = await NexusLocalisationSite.lire(nexusClient, SITE_ID);
+      LIEN_INSITE360_LECTURE = loc.etat;
+      LIEN_INSITE360 = loc.lien;
+      if (loc.etat === 'erreur') console.error('Chargement lien Insite360:', loc.erreur);
     }
 
     // 10/11/2026 — marqueur calendrier de l'en-tête : affichage seul, indépendant du moteur de prévision.

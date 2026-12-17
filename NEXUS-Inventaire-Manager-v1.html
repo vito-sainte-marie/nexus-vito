@@ -25,7 +25,7 @@
 <script src="nexus-build.js"></script>
 <script src="nexus-station.js?v=20261213s1"></script>
 <script src="nexus-diag-perf.js?v=20261128-2000"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
@@ -504,7 +504,7 @@
   <div class="section desktop-grid" id="content">
     <div class="loading">Chargement…</div>
   </div>
-  <footer>NEXUS Inventaire · Manager v1 · Vito Sainte-Marie</footer>
+  <footer>NEXUS Inventaire · Manager v1<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
 </div>
 
 <script>
@@ -3818,7 +3818,7 @@
     }
     managerCourant = employee;
     siteId = employee.site_id;
-    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/inventaire/inventaire-banniere-claire.webp', nuit: 'assets/inventaire/inventaire-banniere-sombre.webp'}, alt: 'Réserve ViTO : étagères de produits et terminal d’inventaire'});
+    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/inventaire/inventaire-banniere-claire.webp', nuit: 'assets/inventaire/inventaire-banniere-sombre.webp'}, alt: 'Réserve : étagères de produits et terminal d’inventaire'});
     if (banniere) document.querySelector('.header').insertAdjacentHTML('afterbegin', banniere);
     NexusBanniereStation.suivreTheme();
     try {
