@@ -9,7 +9,7 @@
 //       le dossier d'un collègue.
 //   R4  role_changes : chacun lit ses lignes ; le manager lit celles de son site seulement.
 //   R5  nexus_stock_reappro_config : lecture du site du compte (plus créateur autorisé), plus
-//       de `using (true)`.
+//       de `using (true)` ; le site qui n'a pas donné son accord refuse le créateur.
 //   R6  source_planning_applicable et fdj_date_metier : garde de site appelée si un compte est
 //       authentifié, jamais sans compte (service_role, outils postgres).
 //   R7  est_pompiste_du_jour et est_receptionniste_livraison_du_jour : EXECUTE retiré à public
@@ -100,8 +100,14 @@ function construireModele(sqlBrut) {
     const c = rp.corps;
     if (/using\s*\(\s*true\s*\)/.test(c)) return true;
     const site = /site = \(select public\.current_employee_site_id\(\)\)/.test(c) && ligne.site === u.site;
-    const createur = /je_suis_createur\(\)/.test(c) && /acces_createur_autorise = true/.test(c)
-      && u.createur && (sites[ligne.site] || {}).acces_createur_autorise === true;
+    // Branche créateur lue dans le texte : sans condition d'accord, tout créateur passe ; sans
+    // liaison à la ligne, l'accord de n'importe quel site suffit (fuite vers un site sans accord).
+    const accord = /acces_createur_autorise = true/.test(c);
+    const lie = /s\.site_id = nexus_stock_reappro_config\.site/.test(c);
+    const accordLigne = (sites[ligne.site] || {}).acces_createur_autorise === true;
+    const accordQuelconque = Object.values(sites).some(x => x.acces_createur_autorise === true);
+    const createur = /je_suis_createur\(\)/.test(c) && u.createur
+      && (!accord || (lie ? accordLigne : accordQuelconque));
     return site || createur;
   };
 
@@ -198,6 +204,9 @@ const REGLES = {
     const createur = { id: 'c', site: 'SITE_A', role: 'gerant', createur: true };
     assert.ok(mo.reappro(createur, { site: 'SITE_B' }, sites), 'reappro : créateur, site autorisé illisible');
     assert.ok(!mo.reappro({ ...createur, site: 'SITE_X' }, { site: 'SITE_A' }, sites), 'reappro : créateur, site non autorisé lisible');
+    // Le site n'a pas donné son accord : le créateur est refusé, même si un autre site l'a donné.
+    const createurAilleurs = { id: 'c2', site: 'SITE_B', role: 'gerant', createur: true };
+    assert.ok(!mo.reappro(createurAilleurs, { site: 'SITE_A' }, sites), 'reappro : site sans accord, créateur lit quand même');
     const s = sansCommentaires(sql);
     assert.ok(!/nexus_stock_reappro_config[\s\S]{0,80}using\s*\(\s*true\s*\)/.test(s), 'reappro : using (true) réintroduit');
   },
@@ -269,6 +278,8 @@ const MUTANTS = [
   ['R5', 'ancienne politique using (true) conservée', s => s.replace('drop policy if exists reappro_config_select_authenticated on public.nexus_stock_reappro_config;', '')],
   ['R5', 'reappro sans site', s => s.replace('site = (select public.current_employee_site_id())', 'true')],
   ['R5', 'reappro créateur sans accès autorisé', s => s.replace('and s.acces_createur_autorise = true', '')],
+  ['R5', 'reappro créateur : accord du site neutralisé', s => s.replace('s.acces_createur_autorise = true', 's.acces_createur_autorise = s.acces_createur_autorise')],
+  ['R5', 'reappro créateur : accord d\'un autre site suffit', s => s.replace('where s.site_id = nexus_stock_reappro_config.site', 'where true')],
   ['R6', 'garde inconditionnelle (source)', s => s.replace(/(source_planning_applicable[\s\S]*?)if auth\.uid\(\) is not null then\n    perform public\.nexus_site_autorise\(p_site\);\n  end if;/, '$1perform public.nexus_site_autorise(p_site);')],
   ['R6', 'garde retirée (fdj)', s => s.replace(/(fdj_date_metier[\s\S]*?)if auth\.uid\(\) is not null then\n    perform public\.nexus_site_autorise\(p_site\);\n  end if;/, '$1')],
   ['R6', 'anon gardé sur fdj_date_metier', s => s.replace('revoke all on function public.fdj_date_metier(text, timestamptz) from anon;', '')],
