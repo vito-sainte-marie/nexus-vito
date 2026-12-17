@@ -128,7 +128,8 @@ t('NEXUS-Tempo-v1.html inchangé (empreinte ; avatar recadré le 12/11/2026, seu
   // Ré-épinglé le 03/12/2026 (BANC-GERANT-TEMPO-V1, guardian #409 7392686407) : seul change recupererMeteo, délai maximal de 8 s par AbortController sur Open-Meteo.
   // Ré-épinglé le 04/12/2026 (TEMPO-V1-ERREURS, guardian #409 7396107807) : fuseauStation transmis par renderTout puis passé en paramètre à renderSaisonnier ; le branchement du comparateur sort de renderComparateur (brancherComparateur, après l'insertion du DOM).
   // Ré-épinglé le 17/12/2026 (MODULES-RETRAIT, écart déclaré) : seuls changent la balise <script nexus-navigation.js> (registre lu pour savoir si Scanner Stock est retiré) et la note de renderStock (« Historique arrêté le <date> » quand le module est retiré, texte d'origine sinon).
-  assert.strictEqual(h, '7d27914bb1025fd4b23287c06004ddb16cc6cb4d371bca414a9ff6b174164bc5');
+  // Ré-épinglé le 18/12/2026 (MULTISITE-B1, écart déclaré) : seuls changent la balise <script nexus-localisation-site.js>, la lecture de la localisation du site (plus de constante de coordonnées), les trois motifs de non-lecture de la météo et le bloc « Non disponible » avec son lien vers Paramètres Station ; le pied de page porte le nom du commerce lu en base.
+  assert.strictEqual(h, 'a6fa6e785ff63763e01a20b561df8fcbf9ad36d7d4b5e7952491ab9a131a4c9c');
 });
 
 t('carte vide : aucun niveau, sauf « Hypothèse » de la colonne CA FDJ (G4)', () => {
