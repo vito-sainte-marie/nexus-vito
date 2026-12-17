@@ -83,5 +83,15 @@
   // Virgule décimale pour l'affichage d'une valeur lue.
   function enTexte(v) { return v == null ? '' : String(v).replace('.', ','); }
 
-  return { COLONNES, MESSAGES, validerLatitude, validerLongitude, validerCouple, validerLien, lienSur, lire, ecrire, enTexte };
+  // Motif pour lequel la météo d'un site ne peut pas être lue, ou null. Seule voix : le bloc « Non disponible »
+  // et le sous-titre « sources connectées » de Tempo la lisent, aucun ne la recalcule.
+  // localisation = résultat de lire() ; fuseau = sites.timezone (texte ou vide).
+  function motifMeteo(localisation, fuseau) {
+    if (!localisation || localisation.etat === 'erreur') return 'lecture';
+    if (localisation.latitude == null || localisation.longitude == null) return 'coordonnees';
+    if (!fuseau) return 'fuseau';
+    return null;
+  }
+
+  return { COLONNES, MESSAGES, motifMeteo, validerLatitude, validerLongitude, validerCouple, validerLien, lienSur, lire, ecrire, enTexte };
 });

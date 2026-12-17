@@ -160,8 +160,8 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 <script src="nexus-navigation.js?v=20261217-retrait"></script>
 <script src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-tempo.js?v=20261218b1"></script>
-<script src="nexus-localisation-site.js?v=20261218loc"></script>
+<script src="nexus-tempo.js?v=20261218b2"></script>
+<script src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script src="nexus-marge.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -267,6 +267,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   };
   const SOURCE_STATUT_STYLE = {
     connectee: { bg: 'var(--green-dim)', fg: 'var(--green)', label: 'Connectée' },
+    non_connectee: { bg: 'var(--panel-raised)', fg: 'var(--amber)', label: 'Non connectée' },
     prevue: { bg: 'var(--panel-raised)', fg: 'var(--text-dim)', label: 'Prévue' },
   };
 
@@ -379,7 +380,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     // l'annonce clairement au lieu de deviner.
     // MULTISITE-B1 : sans coordonnées du site (ou sans fuseau lisible), aucun appel réseau et le bloc le dit.
     const localisation = await NexusLocalisationSite.lire(nexusClient, siteId);
-    const motifMeteo = localisation.etat === 'erreur' ? 'lecture' : (localisation.latitude == null ? 'coordonnees' : (!fuseauStation ? 'fuseau' : null));
+    const motifMeteo = NexusLocalisationSite.motifMeteo(localisation, fuseauStation);
     const meteoParDate = motifMeteo ? null : await recupererMeteo(joursExploitables, { latitude: localisation.latitude, longitude: localisation.longitude, timezone: fuseauStation });
     const joursAvecMeteo = NexusTempo.croiserMeteo(joursExploitables, meteoParDate);
     const analyseMeteo = motifMeteo ? NexusTempo.meteoNonLisible(motifMeteo) : NexusTempo.analyserMeteo(joursAvecMeteo);
@@ -966,10 +967,10 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // ------------------------------------------------------------
   // Bloc Architecture — sources de données déjà connectées vs prévues.
   // ------------------------------------------------------------
-  function renderSources() {
-    return `<div class="sources-grid">${NexusTempo.SOURCES_DONNEES.map(s => {
+  function renderSources(sources) {
+    return `<div class="sources-grid">${sources.map(s => {
       const st = SOURCE_STATUT_STYLE[s.statut];
-      return `<div class="source-row"><span class="source-nom">${s.nom}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
+      return `<div class="source-row"><span class="source-nom">${s.nom}${s.raison ? ` : ${s.raison}` : ''}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -1040,8 +1041,11 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     const sousTitreDecouvertes = joursExploitables.length < 7
       ? 'Chaque journée enregistrée augmente la précision de Tempo.'
       : (nbDecouvertes ? `${nbDecouvertes} tendance${nbDecouvertes > 1 ? 's' : ''} détectée${nbDecouvertes > 1 ? 's' : ''}` : 'Aucune tendance fiable détectée.');
-    const nbSourcesConnectees = NexusTempo.SOURCES_DONNEES.filter(s => s.statut === 'connectee').length;
-    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${NexusTempo.SOURCES_DONNEES.length}`;
+    // MULTISITE-B1 : la météo n'est comptée connectée que si le bloc « Non disponible » ne la déclare pas illisible (même motif).
+    const sourcesAffichees = NexusTempo.sourcesAffichees(analyseMeteo.code || null);
+    const nbSourcesConnectees = sourcesAffichees.filter(s => s.statut === 'connectee').length;
+    const sourceMeteoNonConnectee = sourcesAffichees.find(s => s.id === 'meteo' && s.raison);
+    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${sourcesAffichees.length}${sourceMeteoNonConnectee ? ` · Météo : ${sourceMeteoNonConnectee.raison}` : ''}`;
     const sousTitreMeteo = analyseMeteo.disponible
       ? `Écart pluie/sec mesuré (${analyseMeteo.joursPluie.nbJours} vs ${analyseMeteo.joursSecs.nbJours} jours)`
       : (analyseMeteo.code ? (analyseMeteo.code === 'coordonnees' ? 'Non disponible : coordonnées du site à renseigner' : 'Non disponible pour le moment') : (analyseMeteo.message.startsWith('Météo indisponible') ? 'Météo indisponible pour le moment' : 'Corrélation non encore mesurable'));
@@ -1086,7 +1090,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
       ${accordion('accDecouvertes', 'Tendances découvertes', `<div class="section">${renderDecouvertes(decouvertes)}</div>`, false, { sousTitre: sousTitreDecouvertes, badge: nbDecouvertes ? String(nbDecouvertes) : null })}
 
-      ${accordion('accSources', 'Sources de données', `${renderSources()}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
+      ${accordion('accSources', 'Sources de données', `${renderSources(sourcesAffichees)}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
       </div>
     `;
     branchBoutonMission(decision, siteId, employee);

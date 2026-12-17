@@ -55,11 +55,36 @@ function tempoMeteo(tj, th) {
   assert.ok(/NexusLocalisationSite\.lire\(nexusClient, siteId\)/.test(th), 'Tempo lit la localisation du site');
   const iMotif = th.indexOf("const motifMeteo"), iFetch = th.indexOf('await recupererMeteo(joursExploitables, {');
   assert.ok(iMotif > 0 && iFetch > iMotif, 'le motif de non-lecture est décidé avant tout appel');
-  assert.ok(/const motifMeteo = localisation\.etat === 'erreur' \? 'lecture' : \(localisation\.latitude == null \? 'coordonnees' : \(!fuseauStation \? 'fuseau' : null\)\);/.test(th), 'trois motifs : lecture, coordonnées, fuseau');
+  assert.ok(/const motifMeteo = NexusLocalisationSite\.motifMeteo\(localisation, fuseauStation\);/.test(th) && !/localisation\.latitude == null/.test(th), 'un seul calcul du motif, dans le module partagé');
   assert.ok(/const meteoParDate = motifMeteo \? null : await recupererMeteo\(/.test(th), 'sans motif seulement : appel réseau');
   assert.ok(/timezone: fuseauStation/.test(th) && !/timezone: '/.test(th), 'le fuseau vient de sites.timezone');
   assert.ok(/async function recupererMeteo\(joursExploitables, \{ latitude, longitude, timezone \}\)/.test(th));
   assert.ok(/nexus-localisation-site\.js\?v=[0-9a-z]+/.test(th), 'module chargé et versionné');
+}
+// Sous-titre et liste « Sources de données » de Tempo : la météo n'est connectée que si le site permet de la lire (même motif que le bloc « Non disponible »).
+function sourcesMeteo(M, tj, th) {
+  const L = (e, la, lo) => ({ etat: e, latitude: la, longitude: lo });
+  assert.strictEqual(M.motifMeteo(L('renseigne', 1, 2), 'America/Fictif'), null);
+  assert.strictEqual(M.motifMeteo(L('absent', null, null), 'America/Fictif'), 'coordonnees');
+  assert.strictEqual(M.motifMeteo(L('renseigne', 1, 2), ''), 'fuseau');
+  assert.strictEqual(M.motifMeteo(L('renseigne', 1, 2), null), 'fuseau');
+  assert.strictEqual(M.motifMeteo(L('erreur', null, null), 'America/Fictif'), 'lecture');
+  assert.strictEqual(M.motifMeteo(null, 'America/Fictif'), 'lecture');
+  const src = /const SOURCES_DONNEES = \[[\s\S]*?\n  \];/.exec(tj), raisons = /const RAISONS_METEO_NON_CONNECTEE = \{[\s\S]*?\n  \};/.exec(tj), fn = /function sourcesAffichees\(motif\) \{[\s\S]*?\n  \}\n/.exec(tj);
+  assert.ok(src && raisons && fn, 'sources et sourcesAffichees présents');
+  const f = vm.runInNewContext('(function(){' + src[0] + raisons[0] + fn[0] + ' return sourcesAffichees; })()');
+  const meteo = m => f(m).find(x => x.id === 'meteo'), nb = m => f(m).filter(x => x.statut === 'connectee').length;
+  assert.strictEqual(meteo(null).statut, 'connectee'); assert.strictEqual(meteo(null).raison, undefined);
+  assert.strictEqual(meteo('coordonnees').statut, 'non_connectee'); assert.strictEqual(meteo('coordonnees').raison, 'coordonnées à renseigner');
+  assert.strictEqual(meteo('fuseau').statut, 'non_connectee'); assert.ok(/fuseau/.test(meteo('fuseau').raison));
+  assert.strictEqual(meteo('lecture').statut, 'non_connectee');
+  assert.strictEqual(nb('coordonnees'), nb(null) - 1, 'une source de moins comptée connectée');
+  assert.strictEqual(f(null).length, f('coordonnees').length);
+  assert.deepStrictEqual(f('coordonnees').filter(x => x.id !== 'meteo'), f(null).filter(x => x.id !== 'meteo'), 'aucune autre source touchée');
+  assert.ok(/NexusTempo\.sourcesAffichees\(analyseMeteo\.code \|\| null\)/.test(th), 'le sous-titre lit le code du bloc « Non disponible » : une seule voix');
+  assert.ok(/renderSources\(sourcesAffichees\)/.test(th) && /\$\{sourcesAffichees\.length\}/.test(th) && /Météo : \$\{sourceMeteoNonConnectee\.raison\}/.test(th), 'liste, compte et raison lisent la même liste');
+  assert.ok(!/NexusTempo\.SOURCES_DONNEES/.test(th), 'plus de lecture directe de la liste brute');
+  assert.ok(/non_connectee: \{[^}]*label: 'Non connectée'/.test(th));
 }
 function meteoMessages(tj) {
   const m = /function meteoNonLisible\(motif\) \{[\s\S]*?\n  \}\n/.exec(tj); assert.ok(m, 'meteoNonLisible présent');
@@ -103,6 +128,7 @@ function pageSaisieOk(p) {
   const M = charger(srcMod);
   moduleOk(M); await lectures(M); ok(true, 'module : bornes, virgule, couple, lien https, lecture sans repli, écriture des trois colonnes seules');
   tempoMeteo(tempoJs, tempo); meteoMessages(tempoJs); ok(true, 'Tempo : aucune coordonnée en dur, aucun appel sans coordonnées ni fuseau, message « Non disponible » et lien vers Paramètres');
+  sourcesMeteo(M, tempoJs, tempo); ok(true, 'Tempo : la météo sans coordonnées ni fuseau n\'est plus comptée connectée, avec sa raison');
   pilotageOk(pilotage); ok(true, 'Pilotage : badge cliquable seulement avec un lien https du site, sinon texte inactif qui dit où agir');
   pageSaisieOk(param); ok(true, 'Paramètres Station : carte de saisie, validation avant écriture, messages, accessibilité');
   const muter = async (nom, f) => { let rouge = false; try { await f(); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant non tué : ' + nom); n++; console.log('OK mutant tué : ' + nom); };
@@ -127,6 +153,12 @@ function pageSaisieOk(p) {
   await muter('la carte revient dans la section Équipe', () => { const c = param.slice(param.indexOf('    <!-- MULTISITE-B1 (17/12/2026) : latitude'), param.indexOf('<div class="saved-note" id="locSauvegarde"')); const sansCarte = param.replace(c, ''); const i = sansCarte.indexOf('<div class="psec-subgroup-label" style="margin-top:20px;">Pointage</div>'); pageSaisieOk(sansCarte.slice(0, i) + c + '<div class="saved-note" id="locSauvegarde" role="status">✓ Coordonnées et lien enregistrés</div>\n    </div>\n' + sansCarte.slice(i)); });
   await muter('l\'aide revient dans le libellé', () => pageSaisieOk(sans(param, '<div class="tr-desc" id="locLatitudeAide">', '<div class="tr-desc" id="autreAide">')));
   await muter('le style du libellé disparaît', () => pageSaisieOk(sans(param, '#cardLocalisationSite .tr-title{display:block; font-size:13px; font-weight:600;}', '')));
+  await muter('météo comptée connectée sans coordonnées', () => sourcesMeteo(M, sans(tempoJs, "if (s.id !== 'meteo' || !motif) return s;", "return s;"), tempo));
+  await muter('fuseau illisible compté connecté', () => sourcesMeteo(charger(sans(srcMod, "if (!fuseau) return 'fuseau';", '')), tempoJs, tempo));
+  await muter('coordonnées absentes non vues par le motif partagé', () => sourcesMeteo(charger(sans(srcMod, "localisation.latitude == null || localisation.longitude == null", 'false')), tempoJs, tempo));
+  await muter('l\'écran recalcule le motif de son côté', () => sourcesMeteo(M, tempoJs, sans(tempo, 'NexusTempo.sourcesAffichees(analyseMeteo.code || null)', "NexusTempo.sourcesAffichees(localisation.latitude == null ? 'coordonnees' : null)")));
+  await muter('le sous-titre ne dit plus pourquoi', () => sourcesMeteo(M, tempoJs, sans(tempo, "· Météo : ${sourceMeteoNonConnectee.raison}", '')));
+  await muter('l\'écran lit la liste brute', () => sourcesMeteo(M, tempoJs, sans(tempo, 'renderSources(sourcesAffichees)', 'renderSources(NexusTempo.SOURCES_DONNEES)')));
   await muter('le texte visible du badge inactif disparaît (infobulle seule)', () => pilotageOk(sans(pilotage, "'Insite360 : lien à saisir dans Paramètres Station'}</span>`", "''}</span>`")));
   await muter('le badge inactif garde le curseur d\'un lien', () => pilotageOk(sans(pilotage, '.historique-pz-source.historique-pz-source--inactif{cursor:default;', '.historique-pz-source.historique-pz-source--inactif{cursor:pointer;')));
   await muter('la page écrit sans valider', () => pageSaisieOk(sans(param, 'if (premier) { premier.focus(); return; }', '')));

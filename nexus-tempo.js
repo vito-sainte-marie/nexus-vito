@@ -1002,6 +1002,20 @@
     return { disponible: false, code, message: messages[code], lien: code === 'lecture' ? null : LIEN_PARAMETRES_LOCALISATION, libelleLien: 'Ouvrir Paramètres Station' };
   }
 
+  // Sources de données telles que l'écran les affirme : la météo n'est « connectée » que si le site permet de la lire.
+  // motif = NexusLocalisationSite.motifMeteo(...) (null = lisible). Même motif que meteoNonLisible : une seule voix.
+  const RAISONS_METEO_NON_CONNECTEE = {
+    coordonnees: 'coordonnées à renseigner',
+    fuseau: 'fuseau horaire du site illisible',
+    lecture: 'coordonnées illisibles, réessayez',
+  };
+  function sourcesAffichees(motif) {
+    return SOURCES_DONNEES.map(s => {
+      if (s.id !== 'meteo' || !motif) return s;
+      return Object.assign({}, s, { statut: 'non_connectee', raison: RAISONS_METEO_NON_CONNECTEE[motif] || RAISONS_METEO_NON_CONNECTEE.lecture });
+    });
+  }
+
   function analyserMeteo(joursAvecMeteo) {
     const avecMeteo = (joursAvecMeteo || []).filter(j => j.meteoDisponible);
     if (!avecMeteo.length) {
@@ -3217,7 +3231,7 @@
     joursFeriesMartinique, estJourFerieMartinique, identifierPonts, estPont,
     VACANCES_SCOLAIRES_MARTINIQUE, estVacancesScolaires, definirVacances, analyserVacancesScolaires, prochainsPonts,
     analyserDebutFinMois, analyserSaisonnier, genererDecouvertes,
-    croiserMeteo, analyserMeteo, meteoNonLisible,
+    croiserMeteo, analyserMeteo, meteoNonLisible, sourcesAffichees,
     agregerStockParJour, dernierEtatStock, croiserStock, analyserStock,
     agregerInventaireParDate, dernierEtatInventaire,
     dernierEtatCapital, analyserImpactDecisionsTempo,
