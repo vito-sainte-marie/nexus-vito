@@ -795,7 +795,9 @@
       const cl = c.classification || {};
       const pr = cl.preuve || {};
       if (cl.conforme === true || pr.conforme === true) return true;
-      return cl.niveau === 'anomalie' && cl.niveauConfiance !== 'D' && cl.tailleEchantillon !== 0
+      // FDJ : « Signal faible » sans impact reste conforme (le parcours de fermeture ne change pas, 409#7781902572 question 5).
+      const niveauOk = cl.niveau === 'anomalie' || (c.domaine === 'fdj' && cl.niveau === 'signal_faible');
+      return niveauOk && cl.niveauConfiance !== 'D' && cl.tailleEchantillon !== 0
         && !(Number(cl.impactMesureEur) > 0) && !(Number(cl.impactPotentielEur) > 0);
     };
 
@@ -1053,7 +1055,7 @@
     (controles || []).forEach(c => {
       const quart = quartParShift[c.shift_id];
       if (!quart) return;
-      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, solde: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0 } };
+      if (!parQuart[quart]) parQuart[quart] = { total: 0, ecartCumule: 0, solde: 0, parStatut: { conforme: 0, surveiller: 0, anomalie: 0, critique: 0, a_regulariser: 0 } };
       const agg = parQuart[quart];
       agg.total++;
       // RQ-C1 point 8 : solde SIGNÉ après compensation autorisée. `ecart` est
@@ -1062,7 +1064,10 @@
       // FDJ n'expose pas de solde mensuel prêt à lire.
       agg.solde += (Number(c.ecart) || 0) + (Number(c.versements_regularisation) || 0);
       agg.ecartCumule += Math.abs(Number(c.ecart) || 0);
-      if (agg.parStatut[c.statut] != null) agg.parStatut[c.statut]++;
+      // RISQUES-FDJ-OCCURRENCES : une occurrence FDJ = un contrôle « à régulariser »,
+      // quel que soit le montant ; la clé `anomalie` garde son sens Verify.
+      if (c.statut === 'a_regulariser') agg.parStatut.a_regulariser++;
+      else if (agg.parStatut[c.statut] != null) agg.parStatut[c.statut]++;
     });
     return parQuart;
   }

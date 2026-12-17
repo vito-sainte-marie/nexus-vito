@@ -272,7 +272,7 @@ function clientInterdit() {
     },
     alertesInventaire,
     agregationCaisseFdjParQuart: {
-      '1': { total: 5, ecartCumule: 20, parStatut: { conforme: 4, surveiller: 1, anomalie: 0, critique: 0 } },
+      '1': { total: 5, ecartCumule: 20, parStatut: { conforme: 4, surveiller: 1, anomalie: 0, critique: 0, a_regulariser: 0 } },
     },
     ponctualiteCollaborateurs: {
       'emp-1': { nom: 'Jean', nbRetards: 3, totalPointages: 20 },
