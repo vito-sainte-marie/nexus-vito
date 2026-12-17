@@ -187,6 +187,8 @@ function fauxClient(donnees, siteRls) {
     const sel = (q.ops.find(o => o[0] === 'select') || [])[1] || '';
     if (/import_batches!inner\(/.test(sel)) rows = rows.filter(r => lotDe(r.batch_id)).map(r => Object.assign(r, { import_batches: Object.assign({}, lotDe(r.batch_id)) }));
     let debut = 0, fin = Infinity;
+    const selOp = q.ops.find(o => o[0] === 'select') || [];
+    const avecCompte = !!(selOp[2] && selOp[2].count === 'exact');
     q.ops.forEach(([op, k, v]) => {
       if (op === 'eq') rows = rows.filter(r => champ(r, k) === v);
       else if (op === 'in') rows = rows.filter(r => v.includes(r[k]));
@@ -196,12 +198,14 @@ function fauxClient(donnees, siteRls) {
       else if (op === 'range') { debut = k; fin = v + 1; }
       else if (op === 'limit') { fin = debut + k; }
     });
-    return rows.slice(debut, fin);
+    // count: 'exact' : le nombre de lignes filtrées avant la plage, comme l'en-tête Content-Range de PostgREST.
+    return avecCompte ? { lignes: rows.slice(debut, fin), compte: rows.length } : rows.slice(debut, fin);
   };
   const reponse = (q, unique) => {
     try {
-      const data = executer(q);
-      if (!unique) return { data, error: null };
+      const x = executer(q);
+      const data = Array.isArray(x) ? x : x.lignes;
+      if (!unique) return Array.isArray(x) ? { data, error: null } : { data, count: x.compte, error: null };
       return data.length > 1 ? { data: null, error: { message: 'plusieurs lignes' } } : { data: data[0] || null, error: null };
     } catch (e) { return { data: null, error: { message: e.message } }; }
   };
@@ -212,7 +216,9 @@ function fauxClient(donnees, siteRls) {
       const q = { table, ops: [] };
       journal.push(q);
       const b = {};
-      ['select', 'eq', 'in', 'gte', 'lte', 'order', 'range', 'limit'].forEach(op => { b[op] = (...a) => { q.ops.push([op].concat(a)); return b; }; });
+      // « or » est noté sans être appliqué : ces épreuves jugent le tri de construireMode1 seul (filtre JS qui reste
+      // juge) ; l'exclusion des périodes à la lecture est éprouvée par test_achats_optima_perf_20261216.js.
+      ['select', 'eq', 'in', 'gte', 'lte', 'or', 'order', 'range', 'limit'].forEach(op => { b[op] = (...a) => { q.ops.push([op].concat(a)); return b; }; });
       b.maybeSingle = () => { q.ops.push(['maybeSingle']); return Promise.resolve(reponse(q, true)); };
       b.insert = interdit('insert'); b.update = interdit('update'); b.upsert = interdit('upsert'); b.delete = interdit('delete');
       b.then = (ok, ko) => Promise.resolve(reponse(q, false)).then(ok, ko);
@@ -451,7 +457,7 @@ const EPREUVES = [
     const b = refDe(m, 'Article Brouillon'); eq(b.classe, 'absent'); eq(b.exclusion, 'rapprochement_absent');
     eq(m.perimetre.par_motif.rapprochement_absent, 2); eq(m.perimetre.classes.absent, 2);
   }],
-  ['B1c. prix postérieur au relevé refusé ; catalogue lu en une requête paginée, filtrée sur le site, close au relevé', async ({ I }) => {
+  ['B1c. prix postérieur au relevé refusé ; catalogue lu en une requête paginée, filtrée sur le site, close à la date d\'analyse (ici le jour du relevé)', async ({ I }) => {
     const d = magasinB1();
     const { client } = await vueMode1(I, null, d);
     const q = client.journal.filter(x => x.table === 'products' && x.ops.some(o => o[0] === 'lte' && o[1] === 'periode_fin'));
@@ -699,19 +705,19 @@ const MUTANTS = [
   ['M', 'M2 historique jamais signalé', 'historique: !!(auj && fin && fin < auj)', 'historique: false'],
   ['I', 'I1 jour de relevé sans filtre de site', "client.from('stock_releves').select('releve_le').eq('site', site)", "client.from('stock_releves').select('releve_le')"],
   ['I', 'I1 relevé postérieur à l\'analyse', ".lte('releve_le', analyse + 'T23:59:59.999Z')", ''],
-  ['I', 'I1 lignes du relevé sans filtre de site', "client.from('stock_releves').select(COLONNES_RELEVE).eq('site', site)", "client.from('stock_releves').select(COLONNES_RELEVE)"],
+  ['I', 'I1 lignes du relevé sans filtre de site', "client.from('stock_releves').select(COLONNES_RELEVE, option).eq('site', site)", "client.from('stock_releves').select(COLONNES_RELEVE, option)"],
   ['I', 'I1 import du jour non dédoublonné', "if (k === 'lib:' || vues.has(k)) return;", "if (k === 'lib:') return;"],
   ['I', 'I3 brouillon lu comme publié', "const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut === 'published' &&", "const lotsVentes = (o.lots || []).filter(l => l && l.intention === INTENTION_VENTES && l.statut !== 'superseded' &&"],
   ['I', 'I3 qualité d\'un autre lot appliquée', 'q.batch_id === id && (', '('],
   ['I', 'I9 lignes de service comptées', 'if (n && M.NATURES_HORS_STOCK.includes(n)) return;', ''],
   ['I', 'I9 ligne contradictoire comptée rapprochée', 'if (g && !contradictoires.has(cleReleve(releve[g.index]))) base.ventes.rapprochees += 1;', 'if (g) base.ventes.rapprochees += 1;'],
-  ['I', 'B1 catalogue limité à la fenêtre', ".eq('site', site)\n        .lte('periode_fin', jour)", ".eq('site', site)\n        .gte('periode_debut', debutFenetre).lte('periode_fin', jour)"],
-  ['I', 'I3 catalogue sans filtre de site (B1)', "client.from('products').select(COLONNES_CATALOGUE_MODE1).eq('site', site)", "client.from('products').select(COLONNES_CATALOGUE_MODE1)"],
+  ['I', 'B1 catalogue limité à la fenêtre', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr\n", "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr && jourIso(r.periode_debut) >= brut.debut_fenetre\n"],
+  ['I', 'I3 catalogue sans filtre de site (B1)', "client.from('products').select(COLONNES_CATALOGUE_MODE1, option).eq('site', site)", "client.from('products').select(COLONNES_CATALOGUE_MODE1, option)"],
   ['I', 'B1 catalogue au-delà du relevé', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr\n", "jourIso(r.periode_fin)\n"],
   ['I', 'B1 période non publiée au catalogue', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "true);"],
   ['I', 'B6 période sans lot ignorée', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "publiees.has(cleP(r)));"],
-  ['I', 'B6 lot brouillon ignoré pour « avec lot »', "l.intention === INTENTION_VENTES && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)",
-    "l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)"],
+  ['I', 'B6 lot brouillon ignoré pour « avec lot »', "avecLot: new Set(ventes.map(clePeriode))",
+    "avecLot: new Set(ventes.filter(l => l.statut === 'published').map(clePeriode))"],
   ['I', 'B6 lots lus sur les seuls statuts publiés', ".eq('intention', INTENTION_VENTES));", ".eq('intention', INTENTION_VENTES).in('statut', ['published', 'superseded']));"],
   ['I', 'B6 période sans lot dans la fenêtre', 'const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));', 'const dansFenetre = catalogue.map((r, j) => horsCircuit[j] || retenues.has(cleP(r)));'],
   ['I', 'B6 prix hors circuit non signalé', 'pv_ht: num(l.prix_vente), hors_circuit: horsCircuit[j] }', 'pv_ht: num(l.prix_vente), hors_circuit: false }'],
