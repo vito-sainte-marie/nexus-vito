@@ -1565,7 +1565,7 @@
     const LIBELLE_MONTANT_SIGNAL = { caisse: 'Manques cumulés', fdj: 'Solde négatif après compensation', marge: 'Perte de marge estimée' };
     // Correctif FDJ (gérant via Guardian, 15/12) : « Solde négatif après compensation » n'est vrai que si le moteur a lu un solde officiel, c'est-à-dire si
     // preuve.soldeApresCompensationEur est un NOMBRE (0 compris : un solde nul est une valeur disponible). Solde null ou absent : le moteur garde l'impact
-    // de la base caisse (nexus-risques-moteur.js l. 367-368), donc « Manques cumulés » et la mention « Solde officiel indisponible ». Présentation seule, aucun recalcul.
+    // de la base caisse (nexus-risques-moteur.js l. 367-368), donc « Manques FDJ cumulés » (libellé choisi par le gérant, 409#7789787776 ; la carte caisse garde « Manques cumulés ») et la mention « Solde officiel indisponible ». Présentation seule, aucun recalcul.
     const soldeFdjDisponible = (s) => !!(s && s.preuve) && typeof s.preuve.soldeApresCompensationEur === 'number' && isFinite(s.preuve.soldeApresCompensationEur);
     // R5-1 : bulles d'aide. Le texte vient TOUJOURS de NexusDefinitions.definition(id, contexte) (nexus-definitions.js), jamais écrit ici ; sans entrée (module absent, identifiant inconnu ou réservé),
     // aucune bulle et aucun texte de repli. Une bulle n'est posée qu'à un endroit où le libellé affiché désigne la règle que la définition décrit (arbitrages 409#7781651531 et 409#7781718962).
@@ -1599,7 +1599,7 @@
         icone = ICONE_URGENCE_SIGNAL[s.domaine] || 'mod-radar'; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
         qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>${aidePastille(ID_DEFINITION_NIVEAU[s.niveau])}`; aideOcc = aidePastille('occurrence', s.domaine); aideMontant = s.domaine === 'caisse' ? aidePastille('manques_cumules') : ''; // pas de bulle « Manques cumulés » sur une carte FDJ (409#7781651531, 5) : la définition décrit la règle de la caisse
         contexte = NexusRisques.sujetSignal(s) || domaine; valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure'; occ = NexusRisques.occurrencesAffichables(s); libMontant = LIBELLE_MONTANT_SIGNAL[s.domaine] || '';
-        if (s.domaine === 'fdj' && !soldeFdjDisponible(s)) { libMontant = 'Manques cumulés'; mentionMontant = 'Solde officiel indisponible'; }
+        if (s.domaine === 'fdj' && !soldeFdjDisponible(s)) { libMontant = 'Manques FDJ cumulés'; mentionMontant = 'Solde officiel indisponible'; }
         intitule = 'Écart constaté'; // recette 15/12 : le nombre d'occurrences (champ structuré recurrence_count) n'est dit qu'une fois, dans la ligne « N occurrences » ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }

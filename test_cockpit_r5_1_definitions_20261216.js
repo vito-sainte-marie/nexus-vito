@@ -366,15 +366,17 @@ function cartesRendues(ck) {
 }
 const LIB = (() => { const m = new Map(); M.liste().filter((e) => !e.reserve).forEach((e) => { const l = e.libelle.toLowerCase(); m.set(l, (m.get(l) || []).concat(e.id)); }); return m; })();
 const feuilles = (h) => { const b = boutonCarte(h).replace(/<svg[\s\S]*?<\/svg>/g, ''); return b.split(/<[^>]*>/).map((x) => x.replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean); };
-const libelleDe = (t) => { const l = t.toLowerCase(); return LIB.has(l) ? l : (/^\d+ occurrences?$/.test(l) ? 'occurrence' : null); };
-const dispense = (carte, l) => (l === 'manques cumulés' && carte.domaine === 'fdj') || (l === 'critique' && carte.moteur !== undefined && carte.moteur !== 'caisse') || (l === 'rupture observée' && carte.moteur !== undefined && carte.moteur !== 'stock');
+const libelleDe = (t) => { const l = t.toLowerCase(); return (l in DISPENSES_NOMMEES) ? l : LIB.has(l) ? l : (/^\d+ occurrences?$/.test(l) ? 'occurrence' : null); };
+// Dispenses nommées : « Manques FDJ cumulés » (409#7789787776) n'a pas de définition validée ; la bulle de caisse « Manques cumulés » y est interdite. La carte FDJ ne doit plus afficher « Manques cumulés ».
+const DISPENSES_NOMMEES = { 'manques fdj cumulés': ['manques_cumules'] };
+const dispense = (carte, l) => (l in DISPENSES_NOMMEES) || (l === 'critique' && carte.moteur !== undefined && carte.moteur !== 'caisse') || (l === 'rupture observée' && carte.moteur !== undefined && carte.moteur !== 'stock');
 function fautesGarde(ck) {
   const fautes = []; let libellesVus = new Set();
   for (const carte of cartesRendues(ck)) {
     const poses = ids(carte.html), vus = new Set();
     for (const t of feuilles(carte.html)) {
       const l = libelleDe(t); if (!l) continue; vus.add(l); libellesVus.add(l);
-      const attendus = LIB.get(l);
+      const attendus = LIB.get(l) || DISPENSES_NOMMEES[l];
       const portees = poses.filter((id) => attendus.includes(id));
       if (dispense(carte, l)) { if (portees.length) fautes.push('bulle posée sur « ' + t + ' » alors que sa définition décrit une autre règle (' + (carte.moteur || carte.domaine) + ')'); }
       else if (!portees.length) fautes.push('libellé « ' + t + ' » affiché sans sa bulle (' + (carte.moteur || carte.domaine) + ', ' + (carte.etat || carte.niveau) + ')');
@@ -401,6 +403,8 @@ const MUT11 = [
   ['un libellé de définition validée affiché sans bulle (« Exposition » en intitulé)', (c) => c.replace("intitule = 'Écart constaté';", "intitule = 'Exposition';")],
   ['bulle du niveau retirée', (c) => c.replace('${aidePastille(ID_DEFINITION_NIVEAU[s.niveau])}', '')],
   ['bulle attribution retirée', (c) => c.replace("${quiNonConfirmee(p) ? aidePastille('attribution_non_confirmee') : ''}", '')],
+  ['ancien libellé « Manques cumulés » sur la carte FDJ', (c) => c.replace("libMontant = 'Manques FDJ cumulés'; mentionMontant", "libMontant = 'Manques cumulés'; mentionMontant")],
+  ['libellé « Manques FDJ cumulés » sur la carte caisse', (c) => c.replace("caisse: 'Manques cumulés'", "caisse: 'Manques FDJ cumulés'")],
   ['bulle « Manques cumulés » sur la FDJ', (c) => c.replace("aideMontant = s.domaine === 'caisse' ? aidePastille('manques_cumules') : '';", "aideMontant = aidePastille('manques_cumules');")],
 ];
 for (const [lib, f] of MUT11) { const m = f(CK); ok(m !== CK, 'R11 mutant appliqué : ' + lib); ok(fautesGarde(m).length > 0, 'R11 mutant refusé : ' + lib); }
