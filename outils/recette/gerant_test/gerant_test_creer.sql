@@ -11,6 +11,13 @@ begin
     then raise exception 'refus : site nexus-station-test absent, ce n''est pas la base de Test'; end if;
   if exists (select 1 from public.employees where username = 'gerant-test' or lower(btrim(nom)) = lower('Gérant Test'))
     then raise exception 'refus : un compte Gérant Test existe déjà'; end if;
+  -- Prénom unique sur tout NEXUS (règle du gérant) : même contrôle que outils/controle-prenom-unique.sql,
+  -- tous sites, employés actifs ou comptes de test, casse et accents ignorés.
+  if exists (select 1 from public.employees e
+      where (e.actif = true or e.compte_test = true)
+        and lower(regexp_replace(btrim(translate(e.nom, 'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖòóôõöÙÚÛÜùúûüÝýÿŸ', 'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOoooooUUUUuuuuYyyY')), '\s+', ' ', 'g'))
+          = lower(regexp_replace(btrim(translate('Gérant Test', 'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖòóôõöÙÚÛÜùúûüÝýÿŸ', 'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOoooooUUUUuuuuYyyY')), '\s+', ' ', 'g')))
+    then raise exception 'refus : ce prénom existe déjà, ajoutez une initiale'; end if;
 
   insert into public.employees (id, username, nom, role, actif, est_createur, site_id, compte_test)
   values (v_id, 'gerant-test', 'Gérant Test', 'gerant', true, false, 'nexus-station-test', true);

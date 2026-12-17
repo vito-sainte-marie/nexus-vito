@@ -6,8 +6,24 @@ Qui : le propriétaire du projet Supabase (console, rôle `postgres` ou `service
 ## Pourquoi cette procédure change
 L'écran de connexion appelle la RPC `nexus_identifiant_de_connexion(prénom)`, qui renvoie un alias opaque (HMAC du `id` du compte), puis ouvre une session avec `<alias>@vito-nexus.local` et le code. Un compte créé à la main avec `<username>@vito-nexus.local` ne peut donc plus se connecter. L'e-mail doit être celui que calcule la base.
 
+## 0. Contrôle préalable : prénom unique sur tout NEXUS (obligatoire)
+Règle du gérant : un prénom n'existe qu'une fois sur tout NEXUS, tous sites confondus. L'écran de connexion ne demande que le prénom. Deux comptes au même prénom rendent donc la connexion ambiguë, même s'ils sont sur deux sites différents.
+
+Avant toute création, lancer le contrôle **en lecture seule** (transaction `read only`, annulée à la fin) :
+```
+psql "$URL" -v prenom='<PRENOM>' -f outils/controle-prenom-unique.sql
+```
+- Population comparée : les employés actifs de **tous les sites**, plus les comptes de test (`compte_test = true`), que la connexion lit aussi. Aucun filtre de site.
+- Comparaison insensible à la casse et aux accents. Les espaces de bord et les espaces répétés sont ignorés. Par exemple, « Élodie », « elodie » et « ELODIE » sont le même prénom.
+- Verdict `OK` : continuer à l'étape 1.
+- Verdict `REFUS : ce prénom existe déjà, ajoutez une initiale` : **ne pas créer le compte**. Reprendre le contrôle avec le prénom suivi d'une initiale (par exemple « Élodie B. »), jusqu'à obtenir `OK`. Les comptes en conflit sont listés au-dessus du verdict.
+- Le même contrôle existe en JavaScript (`outils/controle-prenom-unique.js`, même table d'accents). Le script d'amorçage `outils/recette/gerant_test/gerant_test_creer.sql` l'applique aussi.
+- **Le futur écran de création de comptes devra appeler ce même contrôle**, avec la même normalisation et le même message.
+
+Ce contrôle ne change pas la connexion. `nexus_connexion.resoudre` compare toujours sans tenir compte de la casse, mais en tenant compte des accents. Le contrôle est donc plus strict que la résolution, et un prénom accepté ici reste unique pour la connexion. Ignorer les accents à la création est volontairement plus strict que la connexion : deux comptes « Élodie » et « Elodie » prêteraient à confusion à l'écran de connexion, même si la base saurait les distinguer.
+
 ## 1. Créer le compte
-1. Créer la fiche : `public.employees` avec `id`, `nom` (le prénom saisi à l'écran, unique parmi les actifs), `username`, `site_id`, rôle, `actif = true`.
+1. Créer la fiche : `public.employees` avec `id`, `nom` (le prénom saisi à l'écran, accepté par le contrôle de l'étape 0), `username`, `site_id`, rôle, `actif = true`.
 2. Console Supabase, Authentication > Users > Add user : créer l'utilisateur avec **le même `id`** que la fiche (`employees.id` = `auth.users.id`). Si la console ne permet pas de fixer l'id, créer l'utilisateur d'abord, puis créer la fiche avec l'id obtenu. E-mail provisoire : n'importe quelle valeur en `@vito-nexus.local`. Mot de passe : le code court (6 caractères maximum, pavé numérique), confirmé automatiquement.
 3. Poser l'e-mail définitif, éditeur SQL, rôle `postgres`/`service_role` (remplacer `<ID>`) :
 ```sql
