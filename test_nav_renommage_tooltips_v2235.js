@@ -81,12 +81,10 @@ flat.forEach(i => { parLabel[i.label] = i; });
     'Cockpit': 'Votre plan d’action opérationnel du jour.',
     'Journal': 'Historique des faits, actions et événements NEXUS.',
     'Capital NEXUS': 'Valeur économique générée ou sécurisée par vos décisions.',
-    'Scanner NEXUS': 'Détecte les anomalies, écarts et opportunités commerciales.',
     'Radar du Manager': 'Vue rapide des zones qui nécessitent votre attention.',
     'Produits': 'Analyse les ventes, rotations et performances produits.',
     'Tempo': 'Repère les jours et périodes à renforcer.',
     'Campagnes': 'Suit la performance de vos actions commerciales.',
-    'Scanner Stock': 'Repère les écarts et références à recompter.',
     'Verify': 'Contrôle les caisses et rapproche les moyens de paiement.',
     'Carburants': 'Saisie et suivi des jaugeages carburant.',
     'Réception carburant': 'Contrôle les livraisons et les volumes réellement reçus.',
@@ -102,10 +100,11 @@ flat.forEach(i => { parLabel[i.label] = i; });
     'Évaluations': 'Évalue la réalisation et la qualité du travail.',
     'Résultats': 'Suit la progression et les performances de l’équipe.',
   };
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026) : Scanner NEXUS et Scanner Stock (retirés du menu) ne sont plus attendus ici ; leurs descriptions restent au registre.
   Object.entries(attendues).forEach(([label, desc]) => {
     assert.strictEqual(parLabel[label].desc, desc, `description de "${label}" divergente du texte fourni par Frédéric`);
   });
-  ok('tooltips — les 24 descriptions fournies par Frédéric sont reprises littéralement, sans reformulation');
+  ok('tooltips — les 22 descriptions restantes fournies par Frédéric sont reprises littéralement, sans reformulation');
 }
 
 // ------------------------------------------------------------

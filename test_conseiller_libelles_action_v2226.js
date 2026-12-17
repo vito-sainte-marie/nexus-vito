@@ -60,9 +60,11 @@ function ok(label) { n++; console.log('OK —', label); }
     article: 'Chips', categorie: 'Épicerie', recommandation: 'R', situation: 'S', impact: 'I', analyse: 'A',
   });
   assert.strictEqual(m.validable, true);
-  assert.strictEqual(m.libelleActionSecondaire, 'Ouvrir Scanner NEXUS');
-  assert.strictEqual(m.cible, 'NEXUS-Scanner-v1.html');
-  ok('normaliserMarge — libelleActionSecondaire = "Ouvrir Scanner NEXUS" (libellé repris tel quel du tableau de l\'audit)');
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026, décision du gérant) : Scanner NEXUS est retiré ; la carte mène à Produits, qui lit déjà ?article=.
+  assert.strictEqual(m.libelleActionSecondaire, 'Ouvrir Produits');
+  assert.strictEqual(m.cible, 'NEXUS-Produits-v1.html?article=Chips');
+  assert.strictEqual(C.normaliserMarge({ candidate_id: 'LIVE-R5-z', etat: 'E', impact_eur: 1, article: null, categorie: 'X', recommandation: 'R', situation: 'S', impact: 'I' }).cible, 'NEXUS-Produits-v1.html');
+  ok('normaliserMarge — libelleActionSecondaire = "Ouvrir Produits", cible Produits (?article= existant, sans paramètre si pas d\'article)');
 }
 
 // ------------------------------------------------------------
@@ -101,11 +103,12 @@ function ok(label) { n++; console.log('OK —', label); }
   ok('normaliserCaissePersonne — libelleAction = "Contrôler cet écart" (libellé exact du tableau de l\'audit)');
 
   const stock = C.normaliserStockRayon({ categorie: 'Boissons énergétiques', nbAVerifier: 3, nbASurveiller: 1, nbReferences: 10, risqueEur: 200 });
-  assert.strictEqual(stock.libelleAction, 'Lancer ce comptage');
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT) : « Lancer ce comptage » devient « Ouvrir le contrôle inventaire » ; aucun écran de comptage ne lit un rayon.
+  assert.strictEqual(stock.libelleAction, 'Ouvrir le contrôle inventaire');
   // cible précise désormais la catégorie (préchargement de contexte,
   // v2.229) — voir test_conseiller_precharge_contexte_v2229.js.
-  assert.ok(stock.cible.startsWith('NEXUS-Scanner-Stock-v1.html?'));
-  ok('normaliserStockRayon — libelleAction = "Lancer ce comptage" (libellé exact du tableau de l\'audit)');
+  assert.strictEqual(stock.cible, 'NEXUS-Inventaire-Manager-v1.html');
+  ok('normaliserStockRayon — libelleAction = "Ouvrir le contrôle inventaire", cible Contrôle inventaire sans paramètre');
 
   const fdj = C.normaliserFdj({ id: 'FDJ-1', type: 'ecart', niveau: 'critique', titre: 'T', decision: 'D', constat: 'C', impactAttendu: 'IA', preuve: 'P' });
   assert.strictEqual(fdj.libelleAction, "Voir l'analyse FDJ", 'pas "Ouvrir le quart FDJ" — cible ne pointe jamais vers un quart précis, jamais une fausse précision (Article 5)');

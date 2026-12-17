@@ -21,10 +21,10 @@
     {id:'mod-brief',libelle:'Brief NEXUS',desc:'Synthèse des priorités et décisions du moment.',href:'NEXUS-Brief-v1.html',acces:'gestion',forfait:null,brief:true,groupe:'Piloter',icon:'assets/icons/icon-brief-nexus.png',iconeV2:true,rangMenu:0,recherche:'manager',rangRecherche:0,descRecherche:'La synthèse du dirigeant : 5 axes, 3 décisions, un chiffre',raccourci:{rang:5,emoji:'🧭',desc:'La synthèse du dirigeant'},explorer:{groupe:'piloter',role:'manager',rang:0}},
     {id:'mod-rapport',libelle:'Rapport NEXUS',desc:'Compare une période choisie à une référence pour l’entreprise.',href:'NEXUS-Rapport-v1.html',acces:'gestion',forfait:null,groupe:'Piloter',icon:null,emoji:'📑',iconeV2:true,rangMenu:1,recherche:'manager',rangRecherche:1,descRecherche:'CA, marge et décisions sur une période choisie, comparés à une référence',raccourci:{rang:6,emoji:'📑',desc:'CA, marge et décisions sur une période choisie'},explorer:{groupe:'piloter',role:'manager',rang:1}},
     {id:'mod-cockpit',libelle:'Cockpit',desc:'Votre plan d’action opérationnel du jour.',href:'NEXUS-Cockpit-v2.html',acces:'gestion',forfait:null,groupe:'Piloter',icon:'assets/icons/icon-home.png',iconeV2:true,rangMenu:2,recherche:'manager',rangRecherche:2,descRecherche:'Le brief du matin, en un coup d\'œil',raccourci:{rang:0,icone:'assets/icons/icon-home.png',desc:'Le brief du matin, en un coup d\'œil'},explorer:{groupe:'piloter',role:'manager',rang:2}},
-    {id:'mod-centre-intelligence',libelle:'Centre d\'Intelligence',desc:'Que détecte NEXUS dans mon commerce ?',href:'NEXUS-Centre-Intelligence-v1.html',acces:'gestion',forfait:null,groupe:'Piloter',emoji:'🧠',iconeV2:true,rangMenu:2.5,recherche:'manager',rangRecherche:3,raccourci:{rang:17,emoji:'🧠',desc:'Que détecte NEXUS dans mon commerce ?'},explorer:{groupe:'piloter',role:'manager',rang:3,apercu:true}},
+    {id:'mod-centre-intelligence',retire:true,retireLe:'2026-12-17',libelle:'Centre d\'Intelligence',desc:'Que détecte NEXUS dans mon commerce ?',href:'NEXUS-Centre-Intelligence-v1.html',acces:'gestion',forfait:null,groupe:'Piloter',emoji:'🧠',iconeV2:true,rangMenu:2.5,recherche:'manager',rangRecherche:3,raccourci:{rang:17,emoji:'🧠',desc:'Que détecte NEXUS dans mon commerce ?'},explorer:{groupe:'piloter',role:'manager',rang:3,apercu:true}},
     {id:'mod-journal',libelle:'Journal',desc:'Historique des faits, actions et événements NEXUS.',href:'NEXUS-Journal-v1.html',acces:'gestion',forfait:'professional',groupe:'Piloter',icon:'assets/icons/icon-journal-nexus.png',iconeV2:true,rangMenu:3,recherche:'manager',rangRecherche:4,descRecherche:'Qu\'est-ce qui a été fait aujourd\'hui ?',raccourci:{rang:13,emoji:'📓',desc:'Qu\'est-ce qui a été fait aujourd\'hui ?'},explorer:{groupe:'piloter',role:'manager',rang:4,forfait:'professional'}},
     {id:'mod-capital',libelle:'Capital NEXUS',desc:'Valeur économique générée ou sécurisée par vos décisions.',href:'NEXUS-Capital-v1.html',acces:'gestion',forfait:'professional',groupe:'Piloter',icon:'assets/icons/icon-capital.png',iconeV2:true,rangMenu:4,recherche:'manager',rangRecherche:5,descRecherche:'La valeur créée par vos décisions',raccourci:{rang:14,emoji:'💎',desc:'La valeur créée par vos décisions'},explorer:{groupe:'piloter',role:'manager',rang:5,forfait:'professional'}},
-    {id:'mod-scanner',libelle:'Scanner NEXUS',desc:'Détecte les anomalies, écarts et opportunités commerciales.',href:'NEXUS-Scanner-v1.html',acces:'gestion',forfait:'professional',groupe:'Piloter',icon:'assets/icons/icon-scanner.png',iconeV2:true,rangMenu:6,recherche:'manager',rangRecherche:6,descRecherche:'CA, marge et répartition ABC du magasin',raccourci:{rang:15,emoji:'🔎',desc:'CA, marge et répartition ABC'},explorer:{groupe:'piloter',role:'manager',rang:6,forfait:'professional'}},
+    {id:'mod-scanner',retire:true,retireLe:'2026-12-17',libelle:'Scanner NEXUS',desc:'Détecte les anomalies, écarts et opportunités commerciales.',href:'NEXUS-Scanner-v1.html',acces:'gestion',forfait:'professional',groupe:'Piloter',icon:'assets/icons/icon-scanner.png',iconeV2:true,rangMenu:6,recherche:'manager',rangRecherche:6,descRecherche:'CA, marge et répartition ABC du magasin',raccourci:{rang:15,emoji:'🔎',desc:'CA, marge et répartition ABC'},explorer:{groupe:'piloter',role:'manager',rang:6,forfait:'professional'}},
     {id:'mod-radar',libelle:'Radar du Manager',desc:'Vue rapide des zones qui nécessitent votre attention.',href:'NEXUS-Radar-Manager-v1.html',acces:'gestion',forfait:'professional',groupe:'Piloter',icon:'assets/icons/icon-radar.png',iconeV2:true,rangMenu:7,recherche:'manager',rangRecherche:7,descRecherche:'8 domaines de responsabilité',raccourci:{rang:16,emoji:'🧭',desc:'8 domaines de responsabilité'},explorer:{groupe:'piloter',role:'manager',rang:7,forfait:'professional'}},
     {id:'mod-controle-inventaire',libelle:'Contrôle inventaire',desc:'Analyse les écarts, anomalies et comptages à traiter.',href:'NEXUS-Inventaire-Manager-v1.html',acces:'gestion',forfait:'professional',groupe:'Exécuter',icon:'assets/icons/icon-inventaire-24.png',iconeV2:true,rangMenu:18,recherche:'manager',rangRecherche:8,descRecherche:'Écarts, comptages manquants et décisions du jour',raccourci:{rang:18,emoji:'🧮',desc:'Écarts, comptages manquants'},explorer:{groupe:'executer',role:'manager',rang:20,forfait:'professional'}},
     {id:'mod-fdj',libelle:'FDJ',desc:'Grattage, tirages et caisse FDJ du quart.',href:'NEXUS-FDJ-v1.html',acces:'gestion',forfait:'professional',groupe:'Exécuter',icon:'assets/icons/icon-fdj-24.png',iconeV2:true,rangMenu:19,recherche:'all',rangRecherche:9,descRecherche:'Grattage, tirages et caisse FDJ — écart toujours calculé',explorer:{groupe:'executer',role:'manager',rang:21,forfait:'professional'}},
@@ -46,7 +46,7 @@
     {id:'mod-campagnes-ventes',libelle:'Campagnes : suivi des ventes',desc:'Actualiser les ventes d\'une promotion avec un fichier',href:'NEXUS-Campagne-v2-Ventes.html',acces:'gestion',forfait:'professional',groupe:null,recherche:'manager',rangRecherche:24,'sansIconeV2':true},
     {id:'mod-campagnes-livraison',libelle:'Campagnes : livraison',desc:'Saisir la livraison reçue pour une promotion',href:'NEXUS-Campagne-v2-Livraison.html',acces:'gestion',forfait:'professional',groupe:null,recherche:'manager',rangRecherche:25,'sansIconeV2':true},
     {id:'mod-campagnes-achats',libelle:'Campagnes : opportunités d\'achat',desc:'Préparer les achats avant la promotion',href:'NEXUS-Campagne-v2-Achats.html',acces:'gestion',forfait:'professional',groupe:null,recherche:'manager',rangRecherche:26,'sansIconeV2':true},
-    {id:'mod-scanner-stock',libelle:'Scanner Stock',desc:'Repère les écarts et références à recompter.',href:'NEXUS-Scanner-Stock-v1.html',acces:'gestion',forfait:null,groupe:'Performer',icon:'assets/icons/icon-scanner-stock.png',iconeV2:true,rangMenu:12,recherche:'manager',rangRecherche:27,descRecherche:'Où vous perdez de l\'argent, quoi recompter',raccourci:{rang:11,emoji:'📦',desc:'Où vous perdez de l\'argent, quoi recompter'},explorer:{groupe:'performer',role:'manager',rang:14}},
+    {id:'mod-scanner-stock',retire:true,retireLe:'2026-12-17',libelle:'Scanner Stock',desc:'Repère les écarts et références à recompter.',href:'NEXUS-Scanner-Stock-v1.html',acces:'gestion',forfait:null,groupe:'Performer',icon:'assets/icons/icon-scanner-stock.png',iconeV2:true,rangMenu:12,recherche:'manager',rangRecherche:27,descRecherche:'Où vous perdez de l\'argent, quoi recompter',raccourci:{rang:11,emoji:'📦',desc:'Où vous perdez de l\'argent, quoi recompter'},explorer:{groupe:'performer',role:'manager',rang:14}},
     {id:'mod-verify',libelle:'Verify',desc:'Contrôle les caisses et rapproche les moyens de paiement.',href:'NEXUS-Verify-v1.html',acces:'gestion',forfait:null,groupe:'Exécuter',icon:'assets/icons/icon-nexus-verify.png',iconeV2:true,rangMenu:13,recherche:'manager',rangRecherche:28,descRecherche:'Contrôle caisse et écarts',raccourci:{rang:1,icone:'assets/icons/icon-nexus-verify.png',filtreIcone:'filter:grayscale(1) brightness(1.05) contrast(1.05) sepia(1) hue-rotate(152deg) saturate(4);',desc:'Contrôle caisse et écarts'},explorer:{groupe:'executer',role:'manager',rang:15}},
     {id:'mod-carburants',libelle:'Carburants',desc:'Saisie et suivi des jaugeages carburant.',href:'NEXUS-Carburants-v1.html',acces:'gestion',forfait:null,groupe:'Exécuter',icon:null,emoji:'⛽',iconeV2:true,rangMenu:14,recherche:'manager',rangRecherche:29,descRecherche:'Jaugeage à l\'ouverture, théorique et écart calculés',raccourci:{rang:8,emoji:'⛽',desc:'Jaugeage à l\'ouverture, théorique et écart'},explorer:{groupe:'executer',role:'manager',rang:16}},
     {id:'mod-carburants-performance',libelle:'Carburants Performance',desc:'Analyse volumes, autonomie, écarts et tendances carburant.',href:'NEXUS-Carburants-Pilotage-v1.html',acces:'gestion',forfait:null,groupe:'Exécuter',icon:null,emoji:'📈',iconeV2:true,rangMenu:16,recherche:'manager',rangRecherche:30,descRecherche:'Volumes, mix et moteurs de performance sur une période choisie',raccourci:{rang:9,emoji:'📈',desc:'Volumes, mix et moteurs de performance'},explorer:{groupe:'executer',role:'manager',rang:18}},
@@ -113,14 +113,14 @@
   function groupesMenu() {
     return ORDRE_GROUPES.map(nom => ({
       nom,
-      items: MODULES.filter(m => m.groupe === nom).sort((a, b) => a.rangMenu - b.rangMenu).map(m => nettoyer({
+      items: MODULES.filter(m => !m.retire && m.groupe === nom).sort((a, b) => a.rangMenu - b.rangMenu).map(m => nettoyer({
         label: m.libelle, module: m.iconeV2 ? m.id : undefined, href: m.href, icon: m.icon, emoji: m.emoji, desc: m.desc,
       })),
     })).filter(g => g.items.length);
   }
   // Index de recherche : { label, desc, href, role, forfait?, danger? }.
   function indexRecherche() {
-    return MODULES.filter(m => m.recherche).sort((a, b) => a.rangRecherche - b.rangRecherche).map(m => nettoyer({
+    return MODULES.filter(m => !m.retire && m.recherche).sort((a, b) => a.rangRecherche - b.rangRecherche).map(m => nettoyer({
       label: m.libelleRecherche || m.libelle, desc: m.descRecherche || m.desc, href: m.href, role: m.recherche,
       forfait: m.forfait || undefined, danger: m.danger ? true : undefined, mots: motsDe(m),
     }));
@@ -128,15 +128,26 @@
   // Catalogue des raccourcis de la station : objet indexé par href, dans l'ordre historique.
   function catalogueRaccourcis() {
     const o = {};
-    MODULES.filter(m => m.raccourci).sort((a, b) => a.raccourci.rang - b.raccourci.rang).forEach(m => {
+    MODULES.filter(m => !m.retire && m.raccourci).sort((a, b) => a.raccourci.rang - b.raccourci.rang).forEach(m => {
       const r = m.raccourci;
       o[m.href] = nettoyer({ label: r.label || m.libelle, module: m.id, icone: r.icone, emoji: r.emoji, filtreIcone: r.filtreIcone, desc: r.desc,
         forfait: r.sansForfait ? undefined : (m.forfait || undefined) });
     });
     return o;
   }
+  // MODULES-RETRAIT (17/12/2026) : un module `retire: true` sort du menu, de la recherche, des raccourcis et des favoris AFFICHÉS.
+  // Son entrée, son id et sa page restent (adresse directe accessible, droits inchangés) ; les préférences enregistrées ne sont jamais touchées.
+  // Retour arrière : supprimer `retire` (et `retireLe`) de l'entrée.
+  const estRetire = (m) => !!(m && m.retire);
+  // Masque les éléments d'une page marqués data-retire="<id de module>" dont le module est retiré (tuiles écrites à la main).
+  function masquerRetires(racine) {
+    if (!racine || !racine.querySelectorAll) return 0;
+    let n = 0;
+    racine.querySelectorAll('[data-retire]').forEach(el => { if (estRetire(parId(el.getAttribute('data-retire')))) { el.hidden = true; el.style.setProperty('display', 'none', 'important'); el.setAttribute('aria-hidden', 'true'); n++; } });
+    return n;
+  }
   const parHref = (href) => MODULES.find(m => m.href === href) || null;
   const parId = (id) => MODULES.find(m => m.id === id) || null;
 
-  global.NexusNavigation = { MODULES, MOTS_CLES, INTENTIONS, ORDRE_GROUPES, groupesMenu, indexRecherche, catalogueRaccourcis, parHref, parId };
+  global.NexusNavigation = { MODULES, MOTS_CLES, INTENTIONS, ORDRE_GROUPES, groupesMenu, indexRecherche, catalogueRaccourcis, parHref, parId, estRetire, masquerRetires };
 })(typeof window !== 'undefined' ? window : globalThis);

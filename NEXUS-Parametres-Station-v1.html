@@ -275,13 +275,13 @@
 <script defer src="nexus-auth.js?v=20261215-pa1c"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-icones.js?v=20261216ico"></script>
-<script defer src="nexus-navigation.js?v=20261216-pa1b"></script>
+<script defer src="nexus-navigation.js?v=20261217-retrait"></script>
 <script defer src="nexus-desktop.js?v=20261214q1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
 <script defer src="nexus-calendrier-site.js"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
-<script defer src="nexus-favoris.js?v=20261213n1"></script>
+<script defer src="nexus-favoris.js?v=20261217-retrait"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
 <script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
@@ -2136,12 +2136,13 @@
     const echap = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const forfait = await NexusForfait.chargerForfait(employee.site_id);
     const forfaitPro = forfait === null ? true : NexusForfait.estProfessional(forfait);
-    const modules = NexusFavoris.eligibles(NexusNavigation, !!employee.est_createur);
+    const modules = NexusFavoris.affichables(NexusNavigation, !!employee.est_createur);   // MODULES-RETRAIT : un module retiré n'est plus proposé
     const parId = new Map(modules.map(m => [m.id, m]));
     let selection = []; let pleinMessage = false;
     const lecture = await NexusFavoris.lire(nexusClient, employee.id);
     if (lecture.erreur) { console.error('Chargement favoris:', lecture.erreur); el.innerHTML = '<div class="liste-vide">Vos favoris sont indisponibles pour le moment. Rechargez la page pour réessayer.</div>'; return; }
-    selection = NexusFavoris.normaliser(lecture.favoris, NexusNavigation, !!employee.est_createur).ids;
+    const lu = NexusFavoris.normaliser(lecture.favoris, NexusNavigation, !!employee.est_createur);
+    selection = lu.ids; const conserves = lu.conserves;   // favoris d'un module retiré : jamais effacés ni déplacés par l'enregistrement
     function icone(m) {
       if (m.iconeV2 && window.NexusIcones) return window.NexusIcones.img(m.id, 18, { decoratif: true, ancien: m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗') });
       return m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗');
@@ -2181,7 +2182,7 @@
 
     document.getElementById('sauvegarderFavoris').addEventListener('click', async () => {
       const btn = document.getElementById('sauvegarderFavoris'); btn.disabled = true;
-      const r = await NexusFavoris.ecrire(nexusClient, employee.id, selection);
+      const r = await NexusFavoris.ecrire(nexusClient, employee.id, NexusFavoris.fusionner(lecture.favoris, selection, conserves), conserves.length);
       btn.disabled = false;
       if (r.erreur) { console.error('Enregistrement favoris:', r.erreur); alert('Erreur — réessayez.'); return; }
       const note = document.getElementById('savedNoteFavoris'); note.style.display = 'block'; setTimeout(() => note.style.display = 'none', 3000);

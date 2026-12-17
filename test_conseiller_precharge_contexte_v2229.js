@@ -75,8 +75,9 @@ function ok(label) { n++; console.log('OK —', label); }
 // ------------------------------------------------------------
 {
   const stock = C.normaliserStockRayon({ categorie: 'Boissons énergétiques', nbAVerifier: 3, nbASurveiller: 1, nbReferences: 10, risqueEur: 200 });
-  assert.strictEqual(stock.cible, 'NEXUS-Scanner-Stock-v1.html?categorie=Boissons%20%C3%A9nerg%C3%A9tiques');
-  ok('normaliserStockRayon — cible précharge la catégorie exacte (accents/espaces encodés)');
+  // ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026) : Scanner Stock est retiré et aucun écran de comptage ne lit une catégorie : la cible n'a plus de paramètre.
+  assert.strictEqual(stock.cible, 'NEXUS-Inventaire-Manager-v1.html');
+  ok('normaliserStockRayon — cible : Contrôle inventaire sans paramètre (écart déclaré, plus de préchargement de catégorie)');
 }
 
 // ------------------------------------------------------------

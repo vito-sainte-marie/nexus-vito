@@ -35,7 +35,8 @@ const N = hote.NexusNavigation;
 const dansFeuille = new Set(N.groupesMenu().flatMap(g => g.items.map(i => i.href)));
 // Les pages réservées au créateur (Admin Sites, Debug créateur) ne sont pas dans la feuille : elles restent atteignables par la recherche (loupe, ⌘ K, « Rechercher un module » de la feuille).
 const parRecherche = new Set(N.indexRecherche().map(i => i.href));
-const explorer = [...APP.matchAll(/<a class="nav-item"[^>]*href="(NEXUS-[A-Za-z0-9-]+\.html)"/g)].map(m => m[1]).filter(h => N.parHref(h) && N.parHref(h).explorer);
+const explorer = [...APP.matchAll(/<a class="nav-item"[^>]*href="(NEXUS-[A-Za-z0-9-]+\.html)"/g)].map(m => m[1]).filter(h => N.parHref(h) && N.parHref(h).explorer && !N.parHref(h).retire);   // MODULES-RETRAIT : un module retiré n'est plus dans la feuille (écart déclaré) ; ses tuiles sont masquées par data-retire
+ok(['mod-centre-intelligence', 'mod-scanner', 'mod-scanner-stock'].every(id => N.parId(id).retire && new RegExp('<a class="nav-item"[^>]*data-retire="' + id + '"').test(APP)), 'MODULES-RETRAIT : les trois tuiles d\'Explorer des modules retirés portent data-retire (masquées, non supprimées)');
 const manquants = [...new Set(explorer)].filter(h => !dansFeuille.has(h) && !parRecherche.has(h));
 ok(explorer.length > 20 && manquants.length === 0, 'couverture : les ' + new Set(explorer).size + ' destinations d\'Explorer NEXUS sont dans la feuille « Menu » ou, pour le créateur seul, dans la recherche' + (manquants.length ? ' (manquent : ' + manquants.join(', ') + ')' : ''));
 

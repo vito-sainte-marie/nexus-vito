@@ -365,7 +365,6 @@ a.tuile{display:block;text-align:left;text-decoration:none;}
 .vue-p1c .vp-bascule{display:inline-flex;align-items:center;gap:8px;cursor:pointer;}
 .vue-p1c .vp-liste{list-style:none;margin:8px 0;padding:0;}
 .vue-p1c .vp-liste li{margin:0;}
-.vue-p1c .lien-scanner-nexus{display:inline-block;font-size:12px;color:var(--accent,inherit);padding:4px 4px 8px;}
 .vue-p1c .vp-liste button.vp-ligne-prod{display:block;width:100%;text-align:left;min-height:44px;background:none;border:0;border-bottom:1px solid var(--hairline);font:inherit;font-size:13px;color:var(--text);cursor:pointer;padding:10px 4px;}
 .vue-p1c .vp-nom{display:block;font-weight:600;overflow-wrap:anywhere;}
 .vue-p1c .vp-meta{display:block;font-size:12px;color:var(--text-mid);margin-top:2px;}
@@ -421,14 +420,14 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="nexus-vocabulaire.js?v=20260904-0104"></script>
 <script src="nexus-vocabulaire-tarif.js?v=20261121-0002"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
-<script src="nexus-conseiller.js?v=20261215m5"></script>
+<script src="nexus-conseiller.js?v=20261217-retrait"></script>
 <script src="nexus-marge.js"></script>
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-campagne-outils.js?v=20261116-1"></script>
 <script src="nexus-campagne-ventes.js?v=20261114-1900"></script>
 <script src="nexus-produits-vues.js?v=20261116-1"></script>
-<script src="nexus-scanner-tarifaire.js?v=20261116-3"></script>
+<script src="nexus-scanner-tarifaire.js?v=20261217-retrait"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-composants-pilotage.js"></script>
 <script src="nexus-anomalies-tarifaires.js"></script>
@@ -1964,7 +1963,7 @@ nexusRequireAuth().then(async employee => {
       if (MG && MG.erreur) return '<details class="sc-carte pt-marge" data-marge-plus="erreur"><summary><span class="sc-nom">Repère statistique : écart à la médiane</span><span class="sc-chev"></span></summary><p class="vp-ligne">Le calcul des écarts de marge a échoué. Le reste du Scanner n\'est pas touché.</p></details>';
       if (!M) return '';
       const lignes = (M.premiers || []).map(e => `<li class="vp-ligne"><strong>${esc(e.article)}</strong> <span class="sc-fam">${esc(e.categorie || '')}</span> · taux de marge ${esc(fmtN(e.margePct, 1))} % · médiane du groupe ${esc(fmtN(e.medianeGroupe, 1))} % sur ${esc(String(e.tailleGroupe))} références · écart à la médiane ${esc(eurN(e.gainPotentiel))}${e.aussi_hausse_pa ? ' · ' + esc(TM.aussiHausse) : ''}</li>`).join('');
-      return `<details class="sc-carte pt-marge" data-marge-plus="repere"><summary><span class="sc-nom">Repère statistique : écart à la médiane</span><span class="sc-chev"></span></summary><p class="sc-note">Hypothèse à vérifier, jamais un gain.</p><p class="vp-ligne">${esc(TM.ecart)} : ${esc(eurN(M.ecart))} sur ${esc(String(M.total))} référence${M.total > 1 ? 's' : ''}. Ce repère n'entre dans aucun gain.</p><ul class="vp-liste sc-liste">${lignes || '<li class="vp-ligne">Aucun écart de marge.</li>'}</ul><a class="lien-scanner-nexus" href="NEXUS-Scanner-v1.html">${esc(TM.lien)}</a></details>`;
+      return `<details class="sc-carte pt-marge" data-marge-plus="repere"><summary><span class="sc-nom">Repère statistique : écart à la médiane</span><span class="sc-chev"></span></summary><p class="sc-note">Hypothèse à vérifier, jamais un gain.</p><p class="vp-ligne">${esc(TM.ecart)} : ${esc(eurN(M.ecart))} sur ${esc(String(M.total))} référence${M.total > 1 ? 's' : ''}. Ce repère n'entre dans aucun gain.</p><ul class="vp-liste sc-liste">${lignes || '<li class="vp-ligne">Aucun écart de marge.</li>'}</ul></details>`;
     };
     // Réévaluations : périmètre complet de l'import (analyse.lignes, jamais la vue filtrée). Rien n'est écrit sans nouvel import ni sans droits.
     if (verifs) {
