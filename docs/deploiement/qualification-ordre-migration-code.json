@@ -2958,6 +2958,21 @@
         "blob_provenance": "git hash-object supabase/migrations/20261214180000_journal_decisions_corrections.sql"
       },
       "trace": "#409 ; PR #598 ; Guardian 7715509320 et 7716874252."
+    },
+    "20261216120000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "STOCK-ETAT-INDEX (Guardian #409, 7791998565 et 7792212315) : trois index partiels neufs, deux sur stock_releves et un sur inventaire_decenium_snapshot_lignes, pour la fonction nexus_stock_lire_etat_donnees(text), qui ne change pas. Aucune table, colonne, fonction, politique ni donnee touchee ; aucun DDL destructif. Aucun code ne nomme les index : le code servi reste identique avec ou sans eux, l'ordre est libre. create index simple (pas concurrently) dans la transaction d'application, set local lock_timeout = '3s'. Cette qualification ne constitue aucune autorisation d'appliquer, de fusionner ni de deployer. Fiche redigee par Claude. Limitee au blob d5c9116e4a0a58965151e92f8f96a5e58e27a726 : un blob different fait tomber cette qualification.",
+      "objets_crees": [
+        "idx_stock_releves_site_code_barres_norm",
+        "idx_stock_releves_site_article_norm",
+        "idx_decenium_snapshot_lignes_site_produit"
+      ],
+      "objets_constates": [],
+      "valide_par": null,
+      "valide_le": null,
+      "mesure_a_faire": "NON MESUREE : aucune base n'a ete lue ni ecrite pour ce lot. Il n'y a donc pas de champ mesure, et la garde refuse cette migration (MESURE_ABSENTE) tant qu'une mesure sur le catalogue de Test (index presents, plan avec Index Scan ou Bitmap sur les trois index) n'a pas ete inscrite ici avec blob_migration d5c9116e4a0a58965151e92f8f96a5e58e27a726.",
+      "prochaine_action": "GO distincts du gerant : Test (application, explain analyze avant et apres), puis Production. Rien n'est applique au 16/12.",
+      "trace": "#409 ; Guardian 7791998565 et 7792212315 ; branche claude/stock-etat-index."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
