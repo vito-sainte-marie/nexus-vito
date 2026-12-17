@@ -264,7 +264,7 @@
       .eq('intention', INTENTION_VENTES));
     const lireRemplacements = () => lire('import_remplacements', () => duSite(client.from('import_remplacements').select(COLONNES_REMPLACEMENTS)));
     const lireStock = async () => {
-      if (!deps.stock || !deps.stock.chargerEtat) return [];
+      if (deps.sansStock || !deps.stock || !deps.stock.chargerEtat) return [];   // PA-6 : l'état du stock est lu APRÈS le premier rendu (chargerVue, completerStock)
       L.stock++;
       return (await deps.stock.chargerEtat(site)) || [];
     };
@@ -698,7 +698,7 @@
     let recevoirLots = null;
     const lotsMode1 = new Promise(ok => { recevoirLots = ok; });
     const [station, donnees, brut1] = await Promise.all([nomStation(client, site, L),
-      charger(client, site, d.periode || null, { stock: d.stock, mesure: d.mesure, lectures: L, surLots: recevoirLots }),
+      charger(client, site, d.periode || null, { stock: d.stock, mesure: d.mesure, lectures: L, surLots: recevoirLots, sansStock: !!d.stockApres }),
       d.mode1 ? chargerMode1(client, site, dateAnalyse, { lectures: L, lots: lotsMode1 }) : null]);
     const c = donnees.periode
       ? assembler(donnees, { mesure: d.mesure, stock: d.stock, natures: donnees.natures, dateReference: d.dateReference, seuilStockAncien: d.seuilStockAncien })
@@ -707,6 +707,17 @@
     if (brut1) v.mode1 = construireMode1(brut1, { lots: donnees.lots, qualites: donnees.qualites, natures: donnees.natures, mesure: d.mesure,
       alias: d.alias, horizon: d.horizon, aujourdhui: d.aujourdhui || dateAnalyse });
     Object.defineProperty(v, 'lectures', { value: L, enumerable: false });
+    // PA-6 : le mode se décide sur le mode 1 seul ; l'état lourd du stock arrive après le premier rendu et ne complète que le mode 2 et les détails.
+    if (d.stockApres) Object.defineProperty(v, 'completerStock', { enumerable: false, value: async () => {
+      const etats = d.stock && d.stock.chargerEtat ? ((await d.stock.chargerEtat(site)) || []) : [];
+      L.stock++;
+      const c2 = donnees.periode
+        ? assembler(Object.assign({}, donnees, { etatsStock: etats }), { mesure: d.mesure, stock: d.stock, natures: donnees.natures, dateReference: d.dateReference, seuilStockAncien: d.seuilStockAncien })
+        : c;
+      const v2 = vue(c2, { station, periodes: donnees.periodes, dateReference: d.dateReference, actualisation: d.actualisation });
+      if (v.mode1) v2.mode1 = v.mode1;
+      return v2;
+    } });
     return v;
   }
 

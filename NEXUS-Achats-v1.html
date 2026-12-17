@@ -25,7 +25,7 @@
 <!-- Vue bureau lue ICI, de façon synchrone, avant le premier rendu (même clé que nexus-desktop.js) : la page naît dans sa mise en page finale. -->
 <script>try{var d=document.documentElement;if(localStorage.getItem('nexus_vue_bureau')==='on'){d.classList.add('nexus-bureau-pre');var m=localStorage.getItem('nexus_menu_etat_v1');if(m==='rail'||m==='cache')d.classList.add('nexus-bureau-pre-'+m);}}catch(e){}</script>
 <style>
-  /* PA-1, Pilotage des achats (fiche acceptée par Guardian, #636 ; référentiel NEXUS-REFERENTIEL-CONCEPTION v1.2). Jetons de page = ceux de Cockpit (Nuit ici, Jour par nexus-theme.js). Aucune couleur en dur hors de ce bloc :root. */
+  /* PA-1, pilotage des achats (fiche acceptée par Guardian, #636 ; référentiel NEXUS-REFERENTIEL-CONCEPTION v1.2). Jetons de page = ceux de Cockpit (Nuit ici, Jour par nexus-theme.js). Aucune couleur en dur hors de ce bloc :root. */
   :root{
     --bg:#07131E; --panel:#0D202E; --panel-raised:#0F2433; --hairline:#254354;
     --text:#EDF1F5; --text-mid:#9AA8B6; --text-dim:#7F90A1;
@@ -648,7 +648,8 @@ function peutVoirAchats(employee) {
   const ndM1 = (r) => !r || r.valeur === null || r.valeur === undefined;
   /* Guardian 7783579709 : sans livraison enregistrée (aucune référence ne porte de commande), la vue d'ensemble est le mode 1.
      Cartes, à examiner, graphique et tableau lisent alors JEU.mode1 (agrégat et vue du moteur) ; le mode 2 ne s'affiche qu'avec une livraison. */
-  const pilotageM1 = () => !!(JEU && JEU.mode1 && JEU.mode1.contexte && !ndM1(JEU.mode1.contexte) && !JEU.references.some((r) => r.commande));
+  /* Le mode est décidé sur le mode 1 seul, avant le premier rendu : l'import ne produit jamais de commande (commande: null), l'état du stock n'y change rien. */
+  const pilotageM1 = () => !!(JEU && JEU.mode1 && JEU.mode1.contexte && !ndM1(JEU.mode1.contexte));
   /* Horizon invalide : l'agrégat est non disponible, la vue est vide ; les cartes disent le motif, le tableau garde ses lignes exclues. */
   const VUE_VIDE = { lignes: [], compteurs: {}, a_examiner: [], prioritaire: null };
   const vueM1 = () => (JEU.mode1 && JEU.mode1.vue) || VUE_VIDE;
@@ -1311,7 +1312,7 @@ function peutVoirAchats(employee) {
     const mob = $('achActifMobile'); if (mob && e) mob.innerHTML = '<b>' + e.nom + ' · ' + e.q + '</b><p>' + e.fin + '</p>';
     document.querySelectorAll('.ach-panneau').forEach((p) => { p.hidden = p.id !== 'pan-' + onglet; });
     if (onglet === 'assortiment') majGraphe();
-    document.querySelectorAll('[data-zone-tableau][data-sale]').forEach((z) => { if (!z.closest('[hidden]')) { z.removeAttribute('data-sale'); z.innerHTML = tableau(z.getAttribute('data-zone-tableau')); } });
+    if (onglet === 'assortiment') rendreTableaux();   // le tableau est redessiné depuis l'état (filtre, tri, lignes visibles, détail ouvert) : il ne dérive jamais de l'écran
     if (!sansHash && avant !== onglet) { try { history.pushState(null, '', '#' + onglet); } catch (x) { /* sans historique */ } }
     if (avant !== onglet) { try { window.scrollTo(0, POS[onglet] || 0); } catch (x) { /* sans défilement */ } }
     if (avant !== onglet || !$('pan-' + onglet).getAttribute('data-revele')) reveler(onglet);
@@ -1436,7 +1437,7 @@ function peutVoirAchats(employee) {
     });
     document.querySelectorAll('.ach-onglet').forEach((b) => b.addEventListener('keydown', (e) => {
       const ordre = ['vue', 'assortiment', 'simulateur'], i = ordre.indexOf(b.getAttribute('data-onglet'));
-      const n = e.key === 'ArrowRight' ? ordre[(i + 1) % 3] : e.key === 'ArrowLeft' ? ordre[(i + 2) % 3] : null;
+      const n = e.key === 'ArrowRight' ? ordre[(i + 1) % 3] : e.key === 'ArrowLeft' ? ordre[(i + 2) % 3] : e.key === 'Home' ? ordre[0] : e.key === 'End' ? ordre[2] : null;
       if (n) { e.preventDefault(); aller(n); $('tab-' + n).focus(); }
     }));
   }
@@ -1479,7 +1480,7 @@ function peutVoirAchats(employee) {
   function chargerVue(periode, relecture) {
     return NexusAchatsImport.chargerVue(nexusClient, EMP, { periode, stock: window.NexusStock, mesure: window.NexusProduitsMesure,
       seuilStockAncien: NexusConseiller.SEUILS_PRODUITS_MESURE.joursStockAncien, relire: !!relecture,
-      mode1: true, horizon: E.horizon, aujourdhui: jourLocal() });
+      mode1: true, horizon: E.horizon, aujourdhui: jourLocal(), stockApres: true });
   }
   function installer(jeu) {
     JEU = jeu; Object.keys(ANALYSES).forEach((k) => { delete ANALYSES[k]; });
@@ -1489,6 +1490,16 @@ function peutVoirAchats(employee) {
     // Tri par défaut en mode 1 : valeur du stock relevé décroissante, les exclusions (valeur absente) en dernier. Un tri choisi est gardé.
     if (!E.triChoisi) { const m = pilotageM1(); E.tri = m ? 'valeur_stock' : 'libelle'; E.sens = m ? 'desc' : 'asc'; }
   }
+  /* L'état lourd du stock arrive après le premier rendu : il complète le mode 2 et les détails, jamais les cartes du mode 1 ni le mode. */
+  function apresRendu(jeu) {
+    if (!jeu || !jeu.completerStock) return;
+    jeu.completerStock().then((j2) => {
+      if (JEU !== jeu) return;   // une relecture a remplacé le jeu entre-temps : cet état est périmé
+      const mode1 = JEU.mode1; Object.keys(j2).forEach((k) => { if (k !== 'mode1') JEU[k] = j2[k]; });
+      Object.keys(ANALYSES).forEach((k) => { delete ANALYSES[k]; }); JEU.mode1 = mode1;
+      if (!pilotageM1()) { rendreVue(); aller(E.onglet, true); }
+    }).catch(() => { /* l'état du stock n'a pas pu être lu : les cartes du mode 1 restent celles affichées */ });
+  }
   function erreurLecture() { $('achCorps').setAttribute('data-state', 'ready'); $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="alert">Les données n\'ont pas pu être lues. <button type="button" class="ach-btn" onclick="location.reload()">Réessayer</button></p>'; $('achCorps').setAttribute('data-synthese', 'pret'); }
   /* Relecture : changement de période, ou retour sur l'onglet quand un nouvel import a été publié.
      La fraîcheur de référence est prise quand vous quittez l'onglet (aucune lecture de plus à l'ouverture), puis comparée au retour. */
@@ -1497,7 +1508,7 @@ function peutVoirAchats(employee) {
     $('achCorps').setAttribute('data-state', 'refresh');
     LECTURE = chargerVue(periodeChoisie(), relecture).then((jeu) => {
       installer(jeu);
-      rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); aller(E.onglet, true);
+      rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); aller(E.onglet, true); apresRendu(jeu);
     }).catch(erreurLecture).finally(() => { LECTURE = null; const c = $('achCorps'); if (c) c.setAttribute('data-state', 'ready'); });
     return LECTURE;
   }
@@ -1517,7 +1528,7 @@ function peutVoirAchats(employee) {
     if (!nexusRequireGestion(employee, { createur: true })) return;
     if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : aucune lecture n'est faite
     EMP = employee;
-    try { installer(await chargerVue(null, false)); demarrer(); surveillerRetour(); }
+    try { const jeu = await chargerVue(null, false); installer(jeu); demarrer(); apresRendu(jeu); surveillerRetour(); }
     catch (e) { erreurLecture(); }
   });
 })();

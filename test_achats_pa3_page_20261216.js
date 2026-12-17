@@ -143,7 +143,7 @@ const SOURCES = ['import_batches', 'import_remplacements', 'produits_nature_refe
       { emp: EMP[o.role || 'manager'], mag: m, rls: o.role === 'createur' ? null : A, pannes: o.pannes });
     // Espion : la dernière vue du moteur (vueMode1) et l'agrégat qu'elle lit, pour comparer la page au moteur sans rien recalculer.
     if (o.espion) await ctx.addInitScript(() => { let api; Object.defineProperty(window, 'NexusAchatsMoteur', { configurable: true, get: () => api, set: (v) => {
-      const f = v.vueMode1; api = Object.assign({}, v, { vueMode1: (ag) => { const r = f(ag); window.__VUE_M1 = { ag: JSON.parse(JSON.stringify(ag)), vue: JSON.parse(JSON.stringify(r)) }; return r; } }); } }); });
+      const f = v.vueMode1; api = Object.assign({}, v, { vueMode1: (ag, lib) => { const r = f(ag, lib); window.__VUE_M1 = { ag: JSON.parse(JSON.stringify(ag)), vue: JSON.parse(JSON.stringify(r)) }; return r; } }); } }); });
     const p = await ctx.newPage(); const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto('http://127.0.0.1:' + srv.port + '/NEXUS-Achats-v1.html', { waitUntil: 'load' });
     await p.waitForFunction(() => { const c = document.getElementById('achCorps'); return c && c.getAttribute('data-synthese') === 'pret'; }, null, { timeout: 30000 }).catch(() => {});
