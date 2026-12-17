@@ -89,6 +89,15 @@ function pageSaisieOk(p) {
   for (const m of ['Lecture impossible : réessayez. Les champs restent désactivés.', 'L\\u2019enregistrement a échoué : rien n\\u2019a été modifié. Réessayez.', 'Coordonnées non renseignées : la météo de Tempo ne sera pas lue pour ce site.', 'Lien non renseigné : le badge Insite360 n\\u2019est pas cliquable.']) assert.ok(p.includes(m), 'message : ' + m);
   assert.ok(/aria-describedby="locLatitudeAide locLatitudeErreur"/.test(p) && /role="alert"/.test(p) && /setAttribute\('aria-invalid', 'true'\)/.test(p) && /inputmode="decimal"/.test(p) && /type="url"/.test(p), 'accessibilité');
   assert.ok(/nexus-localisation-site\.js\?v=[0-9a-z]+/.test(p));
+  // Recette Guardian 7823358435 : emplacement et libellés.
+  const iGen = p.indexOf('<section class="psec open" id="secGeneral">'), iEq = p.indexOf('<section class="psec" id="secEquipe">'), iId = p.indexOf('id="cardIdentiteSite"'), iLoc = p.indexOf('id="cardLocalisationSite"');
+  assert.ok(iGen > 0 && iId > iGen && iLoc > iId && iLoc < iEq, 'la carte est dans la section Général (ouverte), après « Site & forfait », avant Équipe');
+  assert.ok(/location\.hash \? document\.getElementById\(decodeURIComponent\(location\.hash\.slice\(1\)\)\)/.test(p) && /cibleHash\.closest\('\.psec'\)/.test(p) && /definirEtat\(sec, true\)/.test(p), 'l\'ancre #cardLocalisationSite ouvre la section qui la contient');
+  for (const id of ['locLatitude', 'locLongitude', 'locLien']) {
+    assert.ok(new RegExp('<label class="tr-title" for="' + id + '">[^<]*</label>\\s*<div class="tr-desc" id="' + id + 'Aide">').test(p), 'libellé court, aide séparée : ' + id);
+    assert.ok(new RegExp('aria-describedby="' + id + 'Aide ' + id + 'Erreur"').test(p), 'aide reliée : ' + id);
+  }
+  assert.ok(/#cardLocalisationSite \.tr-title\{[^}]*font-size:13px; font-weight:600/.test(p) && /#cardLocalisationSite \.tr-desc\{[^}]*font-size:11\.5px; color:var\(--text-mid\)/.test(p), 'libellé au style des champs, aide en texte secondaire');
 }
 (async () => {
   const M = charger(srcMod);
@@ -115,6 +124,9 @@ function pageSaisieOk(p) {
   await muter('le message « Non disponible » perd son lien', () => meteoMessages(sans(tempoJs, "lien: code === 'lecture' ? null : LIEN_PARAMETRES_LOCALISATION", 'lien: null')));
   await muter('le lien Insite360 redevient une constante', () => pilotageOk(pilotage + "\nconst URL_INSITE360_DASHBOARD = 'https://exemple.test';"));
   await muter('le badge sans lien redevient un <a>', () => pilotageOk(sans(pilotage, '<span class="historique-pz-source historique-pz-source--inactif"', '<a class="historique-pz-source historique-pz-source--inactif"')));
+  await muter('la carte revient dans la section Équipe', () => { const c = param.slice(param.indexOf('    <!-- MULTISITE-B1 (17/12/2026) : latitude'), param.indexOf('<div class="saved-note" id="locSauvegarde"')); const sansCarte = param.replace(c, ''); const i = sansCarte.indexOf('<div class="psec-subgroup-label" style="margin-top:20px;">Pointage</div>'); pageSaisieOk(sansCarte.slice(0, i) + c + '<div class="saved-note" id="locSauvegarde" role="status">✓ Coordonnées et lien enregistrés</div>\n    </div>\n' + sansCarte.slice(i)); });
+  await muter('l\'aide revient dans le libellé', () => pageSaisieOk(sans(param, '<div class="tr-desc" id="locLatitudeAide">', '<div class="tr-desc" id="autreAide">')));
+  await muter('le style du libellé disparaît', () => pageSaisieOk(sans(param, '#cardLocalisationSite .tr-title{display:block; font-size:13px; font-weight:600;}', '')));
   await muter('le texte visible du badge inactif disparaît (infobulle seule)', () => pilotageOk(sans(pilotage, "'Insite360 : lien à saisir dans Paramètres Station'}</span>`", "''}</span>`")));
   await muter('le badge inactif garde le curseur d\'un lien', () => pilotageOk(sans(pilotage, '.historique-pz-source.historique-pz-source--inactif{cursor:default;', '.historique-pz-source.historique-pz-source--inactif{cursor:pointer;')));
   await muter('la page écrit sans valider', () => pageSaisieOk(sans(param, 'if (premier) { premier.focus(); return; }', '')));

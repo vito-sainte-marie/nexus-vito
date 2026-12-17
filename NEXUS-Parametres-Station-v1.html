@@ -48,6 +48,8 @@
   .section-label{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
   .section-label::after{content:''; flex:1; height:1px; background:var(--hairline);}
   .note{font-family:var(--sans); font-size:11.5px; color:var(--text-mid); line-height:1.5; margin:-4px 0 12px;}
+  #cardLocalisationSite .tr-title{display:block; font-size:13px; font-weight:600;}
+  #cardLocalisationSite .tr-desc{font-size:11.5px; color:var(--text-mid); margin-top:3px; line-height:1.5; font-weight:400;}
 
   .row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
   .row label{flex:1; font-size:12.5px; color:var(--text-mid);}
@@ -374,6 +376,35 @@
           <div id="forfaitActuel" class="forfait-actuel essential">Chargement…</div>
           <div class="note" style="margin-top:8px;">Ce choix n'est pas modifiable depuis cet écran — seul le créateur NEXUS peut attribuer ou changer le forfait d'un site, depuis l'administration multi-site.</div>
         </div>
+
+        <!-- MULTISITE-B1 (17/12/2026) : latitude, longitude et lien Insite360 PAR SITE (station_config.latitude, longitude, lien_insite360).
+             Avant, constantes du code : un second site aurait lu la météo et le tableau de bord du premier. Aucune valeur par défaut :
+             vide = non renseigné, et Tempo (météo) et Carburants (badge Insite360) le disent. Règles dans nexus-localisation-site.js. -->
+        <div class="card" id="cardLocalisationSite">
+          <div class="section-label">Coordonnées et lien Insite360</div>
+          <div class="note">Ces réglages sont propres à ce site. Les coordonnées servent à lire la météo dans Tempo ; le lien ouvre le tableau de bord Insite360 depuis l'historique des points zéro de Carburants. Ne collez aucun jeton ni identifiant de connexion dans le lien.</div>
+          <div class="tr-text">
+            <label class="tr-title" for="locLatitude">Latitude (degrés, de -90 à 90)</label>
+            <div class="tr-desc" id="locLatitudeAide">Nombre décimal, par exemple 12,3456. À renseigner avec la longitude.</div>
+          </div>
+          <input type="text" inputmode="decimal" id="locLatitude" class="champ-recherche" autocomplete="off" placeholder="ex. 12,3456" aria-describedby="locLatitudeAide locLatitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLatitudeErreur" role="alert"></div>
+          <div class="tr-text" style="margin-top:12px;">
+            <label class="tr-title" for="locLongitude">Longitude (degrés, de -180 à 180)</label>
+            <div class="tr-desc" id="locLongitudeAide">Nombre décimal, par exemple -45,6789. À renseigner avec la latitude.</div>
+          </div>
+          <input type="text" inputmode="decimal" id="locLongitude" class="champ-recherche" autocomplete="off" placeholder="ex. -45,6789" aria-describedby="locLongitudeAide locLongitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLongitudeErreur" role="alert"></div>
+          <div class="tr-text" style="margin-top:12px;">
+            <label class="tr-title" for="locLien">Lien du tableau de bord Insite360 (https)</label>
+            <div class="tr-desc" id="locLienAide">Adresse complète commençant par https://, sans espace. Laissez vide s'il n'y en a pas.</div>
+          </div>
+          <input type="url" id="locLien" class="champ-recherche" autocomplete="off" placeholder="https://…" aria-describedby="locLienAide locLienErreur" style="margin-top:6px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLienErreur" role="alert"></div>
+          <div class="toggle-etat" id="locEtat" role="status" aria-live="polite">Chargement…</div>
+          <button class="btn btn-primary" id="locEnregistrer" type="button" disabled>Enregistrer les coordonnées et le lien</button>
+          <div class="saved-note" id="locSauvegarde" role="status">✓ Coordonnées et lien enregistrés</div>
+        </div>
       </div>
     </section>
 
@@ -541,35 +572,6 @@
     </div>
 
         <div class="psec-subgroup-label" style="margin-top:20px;">Pointage</div>
-
-    <!-- MULTISITE-B1 (17/12/2026) : latitude, longitude et lien Insite360 PAR SITE (station_config.latitude, longitude, lien_insite360).
-         Avant, constantes du code : un second site aurait lu la météo et le tableau de bord du premier. Aucune valeur par défaut :
-         vide = non renseigné, et Tempo (météo) et Carburants (badge Insite360) le disent. Règles dans nexus-localisation-site.js. -->
-    <div class="card" id="cardLocalisationSite">
-      <div class="section-label">Coordonnées et lien Insite360</div>
-      <div class="note">Ces réglages sont propres à ce site. Les coordonnées servent à lire la météo dans Tempo ; le lien ouvre le tableau de bord Insite360 depuis l'historique des points zéro de Carburants. Ne collez aucun jeton ni identifiant de connexion dans le lien.</div>
-      <div class="tr-text">
-        <label class="tr-title" for="locLatitude">Latitude (degrés, de -90 à 90)</label>
-        <div class="tr-desc" id="locLatitudeAide">Nombre décimal, par exemple 12,3456. À renseigner avec la longitude.</div>
-      </div>
-      <input type="text" inputmode="decimal" id="locLatitude" class="champ-recherche" autocomplete="off" placeholder="ex. 12,3456" aria-describedby="locLatitudeAide locLatitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
-      <div class="gs-resultat err" id="locLatitudeErreur" role="alert"></div>
-      <div class="tr-text" style="margin-top:12px;">
-        <label class="tr-title" for="locLongitude">Longitude (degrés, de -180 à 180)</label>
-        <div class="tr-desc" id="locLongitudeAide">Nombre décimal, par exemple -45,6789. À renseigner avec la latitude.</div>
-      </div>
-      <input type="text" inputmode="decimal" id="locLongitude" class="champ-recherche" autocomplete="off" placeholder="ex. -45,6789" aria-describedby="locLongitudeAide locLongitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
-      <div class="gs-resultat err" id="locLongitudeErreur" role="alert"></div>
-      <div class="tr-text" style="margin-top:12px;">
-        <label class="tr-title" for="locLien">Lien du tableau de bord Insite360 (https)</label>
-        <div class="tr-desc" id="locLienAide">Adresse complète commençant par https://, sans espace. Laissez vide s'il n'y en a pas.</div>
-      </div>
-      <input type="url" id="locLien" class="champ-recherche" autocomplete="off" placeholder="https://…" aria-describedby="locLienAide locLienErreur" style="margin-top:6px;min-height:44px;" disabled>
-      <div class="gs-resultat err" id="locLienErreur" role="alert"></div>
-      <div class="toggle-etat" id="locEtat" role="status" aria-live="polite">Chargement…</div>
-      <button class="btn btn-primary" id="locEnregistrer" type="button" disabled>Enregistrer les coordonnées et le lien</button>
-      <div class="saved-note" id="locSauvegarde" role="status">✓ Coordonnées et lien enregistrés</div>
-    </div>
 
     <!-- ------------------------------------------------------------
          Pointage des employés (16/08/2026, demande de Frédéric : "mets une
