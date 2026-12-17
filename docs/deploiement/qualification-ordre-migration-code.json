@@ -2959,6 +2959,36 @@
       },
       "trace": "#409 ; PR #598 ; Guardian 7715509320 et 7716874252."
     },
+    "20261217100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "MULTISITE-TRINITE a1/a2/a6 (PR #656, GO Test du gerant, Guardian 7812341008) : ferme les lectures et appels qui traversent les sites (bucket preuves-missions, role_changes, nexus_stock_reappro_config, source_planning_applicable, fdj_date_metier, EXECUTE anon des deux est_*). La migration contient des drop policy (DDL destructif detecte par la garde) : etat atomique_ou_procedure_speciale, une transaction. ORDRE VIS-A-VIS DU CODE : aucun, la PR ne modifie aucun ecran ni module. Aucune ligne de donnees touchee.",
+      "objets_crees": [
+        "function public.nexus_employe_du_meme_site",
+        "function public.source_planning_applicable",
+        "function public.fdj_date_metier",
+        "policy select_role_changes",
+        "policy reappro_config_select_site",
+        "policy lecture_preuves_missions_manager_meme_site"
+      ],
+      "objets_constates": [],
+      "procedure": "docs/deploiement/procedure-multisite-a1-a2-a6-production.md",
+      "valide_par": "Guardian",
+      "valide_le": "2026-12-17",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-17T17:30:42Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "execute_sql sur Test, fichier execute tel quel (ordre a1/a2/a6, puis a7, puis a3) ; comportement sous JWT simule, transactions annulees (commentaire 7814698167)",
+        "identite_constatee": "Test, migration appliquee par execute_sql, rien enregistre dans schema_migrations ; Production non appliquee.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL (Test)",
+        "verdict": "Mesures de Guardian sur Test (commentaire 7814698167). CATALOGUE : a1, select_preuves_missions et upload_preuves_missions absentes (0), lecture_preuves_missions_manager_meme_site presente ; a2, reappro_config_select_site en place, filtre de site plus branche createur avec accord du site ; a6, anon sans EXECUTE sur est_pompiste_du_jour et est_receptionniste_livraison_du_jour, md5(pg_get_functiondef(fdj_date_metier)) = ca933e732e0606453c45e454ad36cd52. COMPORTEMENT (JWT simule, transactions annulees) : caissier du site fantome, non createur : source_planning_applicable et fdj_date_metier sur l'autre site 42501, sur son propre site acceptes ; objets preuves-missions visibles 0 (303 existent sur l'autre site) ; nexus_stock_reappro_config visible 0 ; role_changes visible 0. Compte manager de test, aussi createur : les fonctions acceptent l'autre site par la branche createur avec accord, conforme a l'arbitrage. NON MESURE : un depot dans preuves-missions hors de son dossier (il faudrait passer par l'API Storage). Production non appliquee, rien n'y a ete mesure ; migration : un GO distinct du gerant.",
+        "blob_migration": "2415f64f47e1bebe40290ae7b112a5c156be10d6",
+        "blob_provenance": "git hash-object supabase/migrations/20261217100000_multisite_a1_a2_a6_gardes_site.sql"
+      },
+      "trace": "#656 ; Guardian 7812341008 (GO Test) et 7814698167 (mesures)."
+    },
     "20261217120000": {
       "etat": "exige_code_d_abord",
       "justification": "MULTISITE-TRINITE a3 (PR #660, GO Test du gerant, Guardian 7812341008) : retire les 54 defauts de site (liste de reference Guardian 7812442469) et pose la garde par ligne zz_nexus_site_garde (nexus_garde_site_ligne) sur les 54 tables. ORDRE VIS-A-VIS DU CODE : le code d'abord. Une fois les defauts retires, l'ancien NEXUS-Assignations-v1.html (insertion dans mission_assignments sans site_id) echouerait en 23502 ; la PR le corrige (site_id: employeeCourant.site_id). Le code corrige doit etre servi en Production avant l'application de la migration ; ordre et controles dans la procedure.",
