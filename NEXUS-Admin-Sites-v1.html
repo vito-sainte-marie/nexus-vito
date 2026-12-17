@@ -21,6 +21,7 @@
 <script src="nexus-auth.js?v=20261215-pa1c"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
+<script src="nexus-site-creation.js?v=20261217fz"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -86,6 +87,7 @@
   .btn-secondary{background:transparent; color:var(--text-mid); border:1px solid var(--hairline);}
   .btn:disabled{opacity:0.4; cursor:not-allowed;}
 
+  .aide-champ{font-size:11px; color:var(--text-dim); margin-top:5px;}
   .msg{font-size:12px; margin-top:10px; padding:9px; border-radius:8px; text-align:center; display:none;}
   .msg.ok{background:var(--green-dim); color:var(--green); display:block;}
   .msg.err{background:var(--red-dim); color:var(--red); display:block;}
@@ -279,6 +281,12 @@
           <label>Nom de l'entreprise</label>
           <input type="text" id="champNouvNom" placeholder="Boulangerie Dupont">
         </div>
+        <div class="field">
+          <label for="champNouvFuseau">Fuseau horaire du site (obligatoire)</label>
+          <input type="text" id="champNouvFuseau" list="listeFuseauxIana" placeholder="Choisissez, par exemple America/Martinique" autocomplete="off" aria-describedby="aideNouvFuseau">
+          <datalist id="listeFuseauxIana"></datalist>
+          <div class="aide-champ" id="aideNouvFuseau">Nom IANA, sans valeur par défaut. Il découpe les journées du site.</div>
+        </div>
         <button class="btn btn-primary" id="btnCreerSite">Créer ce site</button>
         <div class="msg" id="msgNouveau"></div>
       </div>
@@ -415,22 +423,35 @@
       });
     }
 
+    const listeIana = document.getElementById('listeFuseauxIana');
+    const fuseauxConnus = NexusSiteCreation.listeFuseaux();
+    (fuseauxConnus.length ? fuseauxConnus : NexusSiteCreation.SUGGERES).forEach(z => { const o = document.createElement('option'); o.value = z; listeIana.appendChild(o); });
+
     document.getElementById('btnCreerSite').addEventListener('click', async () => {
       const btn = document.getElementById('btnCreerSite');
       const msg = document.getElementById('msgNouveau');
       const id = document.getElementById('champNouvId').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
       const nom = document.getElementById('champNouvNom').value.trim();
+      const champFuseau = document.getElementById('champNouvFuseau');
+      msg.className = 'msg'; msg.textContent = '';
       if (!id || !nom) {
         msg.textContent = 'Identifiant et nom sont obligatoires.';
         msg.className = 'msg err';
         return;
       }
+      const fuseau = NexusSiteCreation.validerFuseau(champFuseau.value);
+      if (!fuseau.ok) {
+        msg.textContent = fuseau.message;
+        msg.className = 'msg err';
+        champFuseau.focus();
+        return;
+      }
       btn.disabled = true; btn.textContent = 'Création…';
-      const { error } = await nexusClient.from('sites').insert({ site_id: id, nom_entreprise: nom });
+      const { error } = await nexusClient.from('sites').insert(NexusSiteCreation.ligneSite(id, nom, fuseau.valeur));
       btn.disabled = false; btn.textContent = 'Créer ce site';
       if (error) {
         console.error('Création site:', error);
-        msg.textContent = error.code === '23505' ? 'Cet identifiant existe déjà.' : 'Erreur — réessayez.';
+        msg.textContent = NexusSiteCreation.messageErreurCreation(error);
         msg.className = 'msg err';
         return;
       }
