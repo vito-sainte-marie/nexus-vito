@@ -20,7 +20,7 @@ psql "$URL" -v prenom='<PRENOM>' -f outils/controle-prenom-unique.sql
 - Le même contrôle existe en JavaScript (`outils/controle-prenom-unique.js`, même table d'accents). Le script d'amorçage `outils/recette/gerant_test/gerant_test_creer.sql` l'applique aussi.
 - **Le futur écran de création de comptes devra appeler ce même contrôle**, avec la même normalisation et le même message.
 
-Ce contrôle ne change pas la connexion. `nexus_connexion.resoudre` compare toujours sans tenir compte de la casse, mais en tenant compte des accents. Le contrôle est donc plus strict que la résolution, et un prénom accepté ici reste unique pour la connexion.
+Ce contrôle ne change pas la connexion. `nexus_connexion.resoudre` compare toujours sans tenir compte de la casse, mais en tenant compte des accents. Le contrôle est donc plus strict que la résolution, et un prénom accepté ici reste unique pour la connexion. Ignorer les accents à la création est volontairement plus strict que la connexion : deux comptes « Élodie » et « Elodie » prêteraient à confusion à l'écran de connexion, même si la base saurait les distinguer.
 
 ## 1. Créer le compte
 1. Créer la fiche : `public.employees` avec `id`, `nom` (le prénom saisi à l'écran, accepté par le contrôle de l'étape 0), `username`, `site_id`, rôle, `actif = true`.
