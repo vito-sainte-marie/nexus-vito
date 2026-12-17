@@ -582,7 +582,7 @@ const EPREUVES = [
   // Guardian 7783579709 : le mode 1 pilote la vue d'ensemble (situations, filtres, à examiner, couverture d'une référence)
   ['V1. une ligne par référence du relevé, analysable ou exclue avec son motif', async ({ I, Mo }) => {
     const { m } = await vueMode1(I, null, magasinB1());
-    const v = m.vue; deq(v, Mo.vueMode1(m.agregat));
+    const v = m.vue; deq(v, Mo.vueMode1(m.agregat, Object.fromEntries(m.references.map(r => [r.id, r.libelle]))));
     eq(v.lignes.length, m.perimetre.references_releve); eq(v.lignes.length, 17);
     const ex = v.lignes.filter(l => l.exclusion);
     eq(ex.length, m.agregat.exclusions.nombre);
@@ -752,7 +752,7 @@ const MUTANTS = [
   ['I', 'D4 seconde requête de doublons', '.limit(TAILLE_DOUBLONS)),',
     ".limit(TAILLE_DOUBLONS)),\n      lire('import_row_results', () => client.from('import_row_results').select('valeurs').eq('statut', 'doublon_fichier')),"],
   ['I', 'D4 mode 1 lu sans demande', 'd.mode1 ? chargerMode1(', 'true ? chargerMode1('],
-  ['I', 'V vue d\'ensemble non branchée', 'const vue = agregat && agregat.references ? M.vueMode1(agregat) : null;', 'const vue = null;'],
+  ['I', 'V vue d\'ensemble non branchée', 'const vue = agregat && agregat.references ? M.vueMode1(agregat, libelles) : null;', 'const vue = null;'],
   ['M', 'V lignes exclues retirées', 'const lignes = (ag.references || []).map(r => {', 'const lignes = (ag.references || []).filter(r => r.projection).map(r => {'],
   ['M', 'V motif d\'exclusion absent', 'motif: LIBELLES_EXCLUSIONS_MODE1[m] || LIBELLES_MOTIFS[m] || m }', 'motif: m }'],
   ['M', 'V données à compléter non comptées', "if (m === 'rapprochement_ambigu' || m === 'quantites_contradictoires') filtres.push('donnees_a_completer');", ''],
@@ -760,7 +760,7 @@ const MUTANTS = [
   ['M', 'V couvert jamais reconnu', "? 'couvert' : 'partiel')", "? 'partiel' : 'partiel')"],
   ['M', 'V sans vente hors filtre', "code === 'sans_vente' ? ['sans_vente_observee']", "code === 'sans_vente' ? ['partiellement_couverts']"],
   ['M', 'V à examiner sans les sans-vente', 'lignes.filter(l => !l.exclusion && l.besoin_brut > EPS)', "lignes.filter(l => !l.exclusion && l.besoin_brut > EPS && l.situation.code !== 'sans_vente')"],
-  ['M', 'V à examiner tri croissant', 'b.valeur_brute - a.valeur_brute', 'a.valeur_brute - b.valeur_brute'],
+  ['M', 'V à examiner tri croissant', 'const d1 = (y.valeur_brute || 0) - (x.valeur_brute || 0);', 'const d1 = (x.valeur_brute || 0) - (y.valeur_brute || 0);'],
   ['M', 'V phrase en échéance', "' + h + ' jours';", "' + h + ' jours, échéance';"],
   ['M', 'V série d\'une référence sur tout le stock', 'const plafond = pRef ? pRef.valeur_stock.valeur : ag.valeur_stock.valeur;', 'const plafond = ag.valeur_stock.valeur;'],
   ['M', 'V série d\'une référence cumulant les autres', '(ri < 0 || i === ri)', 'true'],

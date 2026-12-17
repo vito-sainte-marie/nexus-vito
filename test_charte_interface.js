@@ -144,6 +144,17 @@ FICHIERS_MOUVEMENT.forEach(f => {
   fautesMouvement += fa.length;
 });
 
+// ---- Count des chiffres principaux (BLOQUANT sur les pages Reveal listées) : une page qui perd le Count d'une carte rougit ----
+const PAGES_COUNT = ['NEXUS-Achats-v1.html'];
+const { analyserCount } = require('./outils/garde-count-reveal.js');
+PAGES_COUNT.forEach(f => {
+  if (!fs.existsSync(path.join(RACINE, f))) { console.log(`(absent) ${f}`); fautesMouvement++; return; }
+  const fa = analyserCount(fs.readFileSync(path.join(RACINE, f), 'utf8'));
+  console.log(`\n== ${f} (Count des chiffres principaux, BLOQUANT) : ${fa.length} faute(s)`);
+  fa.forEach(x => console.log(`  l.${x.n} ${x.carte} : ${x.regle}`));
+  fautesMouvement += fa.length;
+});
+
 let ecarts = 0;
 PAGES_CONTROLEES.forEach(f => { if (fs.existsSync(path.join(RACINE, f))) ecarts += afficher(analyser(f), true); else console.log(`(absent) ${f}`); });
 PAGES_INDICATIVES.forEach(f => { if (fs.existsSync(path.join(RACINE, f))) afficher(analyser(f), false); else console.log(`(absent) ${f}`); });
