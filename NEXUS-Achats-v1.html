@@ -414,9 +414,9 @@
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-achats-moteur.js?v=20261217-pa6"></script>
+<script src="nexus-achats-moteur.js?v=20261217-pa6b"></script>
 <script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
-<script src="nexus-achats-import.js?v=20261217-pa6"></script>
+<script src="nexus-achats-import.js?v=20261217-pa6b"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
 </head>
@@ -830,9 +830,10 @@ function peutVoirAchats(employee) {
   /* PA-6 : Vue d'ensemble en mode 1 = diagnostic (phrase du moteur pour la référence prioritaire), liste courte « À examiner » en pleine largeur,
      action « Examiner les références concernées ». Aucun tri ni calcul ici : v.a_examiner est dans l'ordre du moteur (comparerReferencesMode1). */
   const ICONE_CHEVRON_DROIT = '<svg class="opt-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>';
+  /* Le diagnostic est GLOBAL : la phrase vient du moteur (diagnosticGlobalMode1), à partir de l'agrégat du mode 1 ; la phrase de la référence prioritaire reste dans son détail. */
   function zoneDiagnosticM1() {
-    const l = vueM1().prioritaire;
-    return '<p class="opt-diag carte-op" data-diagnostic="1"' + (l ? ' data-phrase-m1="1"' : '') + '>' + (l ? esc(l.phrase) : 'Aucune référence à examiner : les ventes prévues couvrent la valeur de chaque référence relevée, ou aucune n\'est analysable.') + '</p>';
+    const d = JEU.mode1 && JEU.mode1.agregat ? MOT().diagnosticGlobalMode1(JEU.mode1.agregat, vueM1()) : null;
+    return '<p class="opt-diag carte-op" data-diagnostic="1"' + (d ? ' data-phrase-m1="1"' : '') + '>' + (d ? esc(d.phrase) : 'Le diagnostic n\'est pas disponible : la couverture du stock par les ventes prévues n\'est pas calculée.') + '</p>';
   }
   function zoneListeM1() {
     const v = vueM1(), P = refsM1(), tot = v.a_examiner.length;

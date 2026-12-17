@@ -1524,6 +1524,18 @@
     const l = ligne || {};
     return { stock_initial: 'estime', prix_achat_ht: l.hors_circuit ? 'estime' : 'mesure', prix_vente_ht: 'mesure', ventes_30j: 'estime' };
   }
+  /* Diagnostic GLOBAL de la Vue d'ensemble (Guardian 7792179740) : une phrase du moteur, sans causalité inventée, avec les valeurs des cartes et du tableau.
+     X = couverture globale (carte Financement), N = références à examiner (compteur de Décider), S = parmi elles, celles sans vente observée. */
+  function diagnosticGlobalMode1(agregat, vue) {
+    const cv = agregat && agregat.couverture_globale, v = vue || {};
+    if (!cv || cv.fiabilite === 'non_disponible' || cv.valeur === null || cv.valeur === undefined || !Number.isFinite(cv.valeur) || !v.horizon) return null;
+    const r = Math.round(cv.valeur * 10) / 10, x = r.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(r) ? 0 : 1, maximumFractionDigits: 1 });
+    const liste = v.a_examiner || [], n = liste.length, sv = liste.filter(l => l.situation && l.situation.code === 'sans_vente').length;
+    const NB = '\u00a0', debut = 'À l\'horizon de ' + v.horizon + NB + 'jours, les ventes prévues couvrent ' + x + NB + '% de la valeur du stock relevé. ';
+    const phrase = n === 0 ? debut + 'Aucune référence n\'a de besoin résiduel.'
+      : debut + n + NB + (n > 1 ? 'références ont' : 'référence a') + ' un besoin résiduel' + (sv > 0 ? ', dont ' + sv + NB + 'sans vente observée' : '') + '.';
+    return { phrase, couverture: cv.valeur, a_examiner: n, sans_vente: sv, horizon: v.horizon };
+  }
   function vueMode1(agregat, libelles) {
     const ag = agregat || {}, L = libelles || {};
     const h = ag.horizon;
@@ -1587,7 +1599,7 @@
     HORIZON_MODE1_DEFAUT, HORIZONS_MODE1, OBSERVATION_MINIMALE, OBSERVATION_ESTIMEE, ORDRE_EXCLUSIONS_MODE1,
     LIBELLES_EXCLUSIONS_MODE1, NATURES_HORS_STOCK,
     horizonMode1, selectionnerPeriodesMode1, prixMode1, exclusionMode1, projectionMode1, agregerMode1, serieMode1, contexteMode1,
-    SITUATIONS_MODE1, FILTRES_MODE1, vueMode1, comparerReferencesMode1, libelleNormalise, fiabilitesSimulateurMode1, LIBELLE_REGLE_A_EXAMINER_MODE1, ventes30jMode1, LIBELLE_STOCK_NEGATIF_MODE1,
+    SITUATIONS_MODE1, FILTRES_MODE1, vueMode1, comparerReferencesMode1, diagnosticGlobalMode1, libelleNormalise, fiabilitesSimulateurMode1, LIBELLE_REGLE_A_EXAMINER_MODE1, ventes30jMode1, LIBELLE_STOCK_NEGATIF_MODE1,
   };
   global.NexusAchatsMoteur = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
