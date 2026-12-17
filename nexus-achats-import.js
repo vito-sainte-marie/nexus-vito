@@ -43,6 +43,8 @@
     const requete = async (de, option) => {
       compter();
       const r = await fabrique(option).range(de, de + TAILLE_PAGE - 1);
+      // Le statut HTTP de la réponse accompagne l'erreur (erreurDeFiltre le lit) ; l'erreur reste celle du client.
+      if (r && r.error && typeof r.error === 'object' && r.status && r.error.status === undefined && Object.isExtensible(r.error)) r.error.status = r.status;
       if (r && r.error) throw r.error;
       return r || {};
     };
@@ -338,6 +340,11 @@
   // Au-delà, l'exclusion des périodes inutiles n'est pas envoyée (requête trop longue) : le catalogue est lu en entier
   // jusqu'au jour du relevé, et le tri de construireMode1 reste seul juge (même résultat, plus de lignes lues).
   const PERIODES_EXCLUES_MAX = 50;
+  // Repli (Guardian 7790987837) : si le serveur refuse le filtre des périodes inutiles (statut 400 ou PGRST100,
+  // erreur de syntaxe du filtre), le catalogue est relu une seule fois sans ce filtre ; le moteur écarte ces périodes
+  // comme avant. Toute autre erreur remonte telle quelle. Le repli est tracé sous ce nom stable.
+  const REPLI_FILTRE_PERIODES = 'NexusAchatsImport.repli_filtre_periodes';
+  function erreurDeFiltre(e) { return !!(e && typeof e === 'object' && (e.code === 'PGRST100' || e.status === 400)); }
   const COLONNES_RELEVE = 'id, releve_le, importe_le, categorie, article, code_barres, quantite_theorique';
   const DECISIONS_DEGRADEES = ['publication_deconseillee', 'bloque'];
   const TAILLE_DOUBLONS = 1000; // une seule requête par ouverture ; au-delà, le périmètre le signale
@@ -420,7 +427,18 @@
     const debutFenetre = ajouterJoursIso(jour, -(FENETRE_VENTES_MODE1 - 1));
     // Sans les lots (appel direct), aucune période n'est écartée à la lecture : construireMode1 les écarte de toute façon.
     const exclues = lots ? periodesSansPublication(lots, jour) : [];
-    const sansPeriodesInutiles = q => exclues.length && exclues.length <= PERIODES_EXCLUES_MAX ? q.or(filtreSansPeriodes(exclues)) : q;
+    const filtrerPeriodes = exclues.length > 0 && exclues.length <= PERIODES_EXCLUES_MAX;
+    let repli = false;
+    const sansPeriodesInutiles = q => filtrerPeriodes && !repli ? q.or(filtreSansPeriodes(exclues)) : q;
+    // Une seule relecture, sans le filtre, et seulement si c'est le filtre que le serveur refuse.
+    const avecRepli = async (lecture) => {
+      try { return await lecture(); } catch (e) {
+        if (!filtrerPeriodes || repli || !erreurDeFiltre(e)) throw e;
+        repli = true;
+        if (typeof console !== 'undefined' && console.warn) console.warn(REPLI_FILTRE_PERIODES + ' : filtre des périodes refusé par le serveur (' + (e.code || e.status) + '), catalogue relu sans ce filtre');
+        return lecture();
+      }
+    };
     // OPTIMA-PERF : relevé et catalogue partent ensemble dès le jour du relevé connu, chacun en pages parallèles
     // (lirePages). Le catalogue reste borné au jour du relevé ; aucune lecture products sans relevé.
     // Doublons du fichier de stock retenu (Guardian 7780203099) : une seule requête, lecture seule, filtre de site
@@ -428,8 +446,8 @@
     const [releve, products, doublons] = await Promise.all([
       paginer('stock_releves', (option) => client.from('stock_releves').select(COLONNES_RELEVE, option).eq('site', site)
         .gte('releve_le', jour + 'T00:00:00.000Z').lte('releve_le', jour + 'T23:59:59.999Z').order('id', { ascending: true })),
-      paginer('products_mode1', (option) => sansPeriodesInutiles(client.from('products').select(COLONNES_CATALOGUE_MODE1, option).eq('site', site)
-        .lte('periode_fin', jour)).order('id', { ascending: true })),
+      avecRepli(() => paginer('products_mode1', (option) => sansPeriodesInutiles(client.from('products').select(COLONNES_CATALOGUE_MODE1, option).eq('site', site)
+        .lte('periode_fin', jour)).order('id', { ascending: true }))),
       lire('import_row_results', () => client.from('import_row_results')
         .select(COLONNES_DOUBLONS)
         .eq('statut', 'doublon_fichier').eq('import_batches.site', site).eq('import_batches.intention', 'stock_theorique')
@@ -737,7 +755,7 @@
     joursInclusifs, etatPeriode, indexerStock, trouverStock, entreeReference, construire, assembler, serie,
     compteurs, periodesPubliees, charger, nomStation, vue, chargerVue, fraicheur,
     FENETRE_VENTES_MODE1, compteursMode1, dedoublonnerReleve, clesContradictoires, libelleDate, chargerMode1, construireMode1, projeterMode1,
-    COLONNES_CATALOGUE_MODE1, COLONNES_DOUBLONS, periodesSansPublication, filtreSansPeriodes,
+    COLONNES_CATALOGUE_MODE1, COLONNES_DOUBLONS, periodesSansPublication, filtreSansPeriodes, REPLI_FILTRE_PERIODES, erreurDeFiltre,
   };
   global.NexusAchatsImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

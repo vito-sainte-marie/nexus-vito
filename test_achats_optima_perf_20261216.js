@@ -6,6 +6,8 @@
 // Client Supabase simulé en mémoire (celui de l'outil de recette), latence simulée constante par requête : la
 // profondeur compte des allers-retours, jamais une durée réelle. Aucune base, aucun outil Supabase, aucune donnée
 // réelle : jeu fictif généré (jeuFictif). Règle 12.10 : chaque règle a son épreuve et son mutant.
+// Guardian 7790987837 : repli. Si le serveur refuse le filtre des périodes (400 ou PGRST100), le catalogue est relu
+// une seule fois sans ce filtre, avec un avertissement nommé ; toute autre erreur remonte (épreuves P4 à P5c).
 // Guardian 7790312309, point 2 : le mode 1 ne lit que les colonnes qu'il utilise et que les périodes utiles (épreuves
 // P1 à P3) ; le client simulé ne rend que les colonnes demandées et applique le filtre logique, comme la base.
 'use strict';
@@ -53,6 +55,14 @@ function instrumente(tables, o) {
         J.enVol.set(source, J.enVol.get(source) - 1);
         J.profTerminee = Math.max(J.profTerminee, r.prof);
         if (o.erreurA !== undefined && info.de === o.erreurA && table === o.erreurTable) return { data: null, error: { message: 'page simulée en échec' } };
+        const filtre = info.filtres.some(x => x[0] === 'or'), catalogue = table === 'products' && info.ops.includes('lte:periode_fin');
+        // Serveur qui ne sait pas lire le filtre logique : 400, avec ou sans code PGRST100 (statut porté par la réponse).
+        if (o.refusOr && table === 'products' && filtre) { J.refus = (J.refus || 0) + 1;
+          return { data: null, count: null, status: 400, error: Object.assign({ message: 'failed to parse logic tree (simulé)' }, o.refusOr.code ? { code: o.refusOr.code } : {}) }; }
+        // Erreur sans rapport avec le filtre, sur la première page du catalogue filtré ou non, au plus `fois` fois.
+        const ec = o.erreurCatalogue;
+        if (ec && catalogue && info.de === 0 && filtre === !!ec.filtre && (J.echecsCatalogue || 0) < ec.fois) { J.echecsCatalogue = (J.echecsCatalogue || 0) + 1;
+          return { data: null, count: null, status: ec.status, error: Object.assign({ message: 'erreur simulée sans rapport avec le filtre' }, ec.code ? { code: ec.code } : {}) }; }
         if (o.compteDecale && res && typeof res.count === 'number') return Object.assign({}, res, { count: Math.max(0, res.count - o.compteDecale) });
         return res;
       }).then(ok, ko);
@@ -130,6 +140,17 @@ async function brutMode1(src, tables, o, avecLots) {
   const b = await M.adaptateur.chargerMode1(c, tables.site, tables.date_analyse, { lectures: L, lots });
   return { b, J: c.J, L };
 }
+// Avertissements émis pendant f (console.warn remplacé le temps de l'appel, puis rendu).
+const NOM_REPLI = 'NexusAchatsImport.repli_filtre_periodes';
+async function avecWarns(f) {
+  const vus = [], avant = console.warn;
+  console.warn = (...a) => { vus.push(a.map(String).join(' ')); };
+  try { const r = await f(); return { r, vus, repli: vus.filter(x => x.includes(NOM_REPLI)) }; }
+  catch (e) { e.warns = vus; e.repli = vus.filter(x => x.includes(NOM_REPLI)); throw e; }
+  finally { console.warn = avant; }
+}
+async function erreurDe(f) { try { await f(); } catch (e) { return e; } return null; }
+const premieresPages = J => J.requetes.filter(r => estCatalogue(r) && r.de === 0);
 const estCatalogue = r => r.table === 'products' && /lte:periode_fin/.test(r.source);
 const estReleve = r => r.table === 'stock_releves' && /quantite_theorique/.test(r.source);
 const estProducts2 = r => r.table === 'products' && /eq:periode_debut/.test(r.source);
@@ -260,6 +281,49 @@ const EPREUVES = [
     delete a.duree_ms; delete b.duree_ms;
     assert.deepStrictEqual(json(a), json(b));
   }],
+  // Repli (Guardian 7790987837) : un serveur qui refuse le filtre des périodes ne fait jamais échouer la page.
+  ['P4. filtre refusé (400, PGRST100) : catalogue relu une fois sans le filtre, vue identique au centime, avertissement nommé', async ({ src }) => {
+    // Référence : la source livrée sur un serveur qui lit le filtre (vue calculée une fois pour toutes).
+    const { r: a, repli } = await avecWarns(() => vueNeuve(src, JEU_INUTILES, { refusOr: { code: 'PGRST100' } }));
+    const ref = await vue(SOURCE_IMPORT, JEU_INUTILES);
+    Object.keys(ref.v).filter(k => k !== 'lectures').forEach(k => assert.deepStrictEqual(json(a.v[k]), json(ref.v[k]), k));
+    assert.ok(a.v.mode1.agregat.valeur_stock.valeur > 0);
+    assert.strictEqual(a.J.refus, 1, 'requêtes refusées');
+    const cat = a.J.requetes.filter(estCatalogue);
+    assert.ok(cat.filter(r => !r.filtres.some(x => x[0] === 'or')).length >= 9, 'catalogue non relu sans filtre');
+    assert.strictEqual(premieresPages(a.J).length, 2, 'première page du catalogue lue ' + premieresPages(a.J).length + ' fois');
+    assert.strictEqual(repli.length, 1, 'avertissements ' + NOM_REPLI + ' : ' + repli.length);
+    assert.ok(/PGRST100/.test(repli[0]), repli[0]);
+  }],
+  ['P4b. filtre refusé par un 400 sans code : même repli (le statut de la réponse accompagne l\'erreur)', async ({ src }) => {
+    const { r: a, repli } = await avecWarns(() => brutMode1(src, JEU_INUTILES, { refusOr: {} }, true));
+    const L = await brutMode1(large(src), JEU_INUTILES, undefined, true);
+    assert.strictEqual(a.b.products.length, L.b.products.length, 'catalogue relu sans le filtre');
+    assert.strictEqual(a.J.refus, 1);
+    assert.strictEqual(repli.length, 1);
+  }],
+  ['P5. erreur sans rapport (500) sur la lecture filtrée : remontée telle quelle, aucun repli', async ({ src }) => {
+    let vus;
+    const e = await erreurDe(async () => { try { await avecWarns(() => brutMode1(src, JEU_INUTILES, { erreurCatalogue: { status: 500, code: 'XX000', fois: 1, filtre: true } }, true)); }
+      catch (x) { vus = x.repli; throw x; } });
+    assert.ok(e && /sans rapport/.test(e.message || ''), 'erreur non remontée : ' + (e && e.message));
+    assert.strictEqual(e.code, 'XX000');
+    assert.deepStrictEqual(vus, [], 'repli sur une erreur sans rapport');
+  }],
+  ['P5b. filtre refusé puis relecture sans filtre en échec : une seule relecture, l\'erreur de la relecture remonte', async ({ src }) => {
+    let vus, J;
+    const e = await erreurDe(async () => { try { await avecWarns(() => brutMode1(src, JEU_INUTILES, { refusOr: { code: 'PGRST100' }, erreurCatalogue: { status: 400, fois: 5, filtre: false } }, true)); }
+      catch (x) { vus = x.repli; throw x; } });
+    assert.ok(e && /sans rapport/.test(e.message || ''), 'erreur de la relecture non remontée : ' + (e && e.message));
+    assert.strictEqual(vus.length, 1, 'avertissements : ' + vus.length);
+  }],
+  ['P5c. aucun filtre envoyé : un 400 sur le catalogue remonte, aucun repli', async ({ src }) => {
+    let vus;
+    const e = await erreurDe(async () => { try { await avecWarns(() => brutMode1(src, JEU, { erreurCatalogue: { status: 400, fois: 1, filtre: false } }, true)); }
+      catch (x) { vus = x.repli; throw x; } });
+    assert.ok(e && /sans rapport/.test(e.message || ''), 'erreur non remontée');
+    assert.deepStrictEqual(vus, []);
+  }],
 ];
 
 // ---------- mutants ----------
@@ -276,16 +340,24 @@ const MUTANTS = [
     '    await paginer(\'stock_releves\', (option) => client.from(\'stock_releves\').select(COLONNES_RELEVE, option).eq(\'site\', site)'
     + '.gte(\'releve_le\', jour + \'T00:00:00.000Z\').lte(\'releve_le\', jour + \'T23:59:59.999Z\').order(\'id\', { ascending: true }));\n'
     + '    const [releve, products, doublons] = await Promise.all([', 'F1.'],
-  ['catalogue borné à l\'analyse', ".lte('periode_fin', jour)).order('id', { ascending: true })),", ".lte('periode_fin', analyse)).order('id', { ascending: true })),", 'B1.'],
+  ['catalogue borné à l\'analyse', ".lte('periode_fin', jour)).order('id', { ascending: true }))", ".lte('periode_fin', analyse)).order('id', { ascending: true }))", 'B1.'],
   // Point 2 (Guardian 7790312309) : lecture d'une colonne ou d'une période inutile.
   ['identifiant du catalogue relu', "const COLONNES_CATALOGUE_MODE1 = 'categorie,", "const COLONNES_CATALOGUE_MODE1 = 'id, categorie,", 'P1.'],
   ['colonne ca relue', "prix_vente, quantite, periode_debut, periode_fin, code_barres';", "prix_vente, quantite, ca, periode_debut, periode_fin, code_barres';", 'P1.'],
   ['clé métier des doublons relue', "const COLONNES_DOUBLONS = 'valeurs,", "const COLONNES_DOUBLONS = 'cle_metier, valeurs,", 'P1.'],
   ['périodes à lot non publié relues', 'const PERIODES_EXCLUES_MAX = 50;', 'const PERIODES_EXCLUES_MAX = 0;', 'P2.'],
   ['brouillon au-delà du relevé dans le filtre', ".filter(([, fin]) => fin <= jour)", ".filter(() => true)", 'P1.'],
-  ['borne basse sur le catalogue', ".lte('periode_fin', jour)).order('id', { ascending: true })),", ".lte('periode_fin', jour).gte('periode_debut', debutFenetre)).order('id', { ascending: true })),", 'P1.'],
+  ['borne basse sur le catalogue', ".lte('periode_fin', jour)).order('id', { ascending: true }))", ".lte('periode_fin', jour).gte('periode_debut', debutFenetre)).order('id', { ascending: true }))", 'P1.'],
   ['période publiée écartée à la lecture', '.filter(c => !k.publiees.has(c))', '.filter(() => true)', 'P2.'],
   ['lots non transmis au mode 1', 'lots: lotsMode1 }', 'lots: null }', 'P1b.'],
+  // Repli (Guardian 7790987837).
+  ['pas de repli', 'if (!filtrerPeriodes || repli || !erreurDeFiltre(e)) throw e;', 'throw e;', 'P4.'],
+  ['repli sur toute erreur', "return !!(e && typeof e === 'object' && (e.code === 'PGRST100' || e.status === 400));", 'return true;', 'P5.'],
+  ['repli sans filtre envoyé', 'if (!filtrerPeriodes || repli || !erreurDeFiltre(e)) throw e;', 'if (repli || !erreurDeFiltre(e)) throw e;', 'P5c.'],
+  ['repli en boucle', 'if (!filtrerPeriodes || repli || !erreurDeFiltre(e)) throw e;\n        repli = true;', 'if (!filtrerPeriodes || !erreurDeFiltre(e)) throw e;\n        repli = true; return avecRepli(lecture);', 'P5b.'],
+  ['statut de la réponse non transmis', 'if (r && r.error && typeof r.error === \'object\' && r.status', 'if (false && r.status', 'P4b.'],
+  ['avertissement absent', 'if (typeof console !== \'undefined\' && console.warn) console.warn(REPLI_FILTRE_PERIODES', 'if (false) console.warn(REPLI_FILTRE_PERIODES', 'P4.'],
+  ['avertissement renommé', "const REPLI_FILTRE_PERIODES = 'NexusAchatsImport.repli_filtre_periodes';", "const REPLI_FILTRE_PERIODES = 'NexusAchatsImport.repli';", 'P4.'],
 ];
 
 async function jouer(src, arret, premiere) {
