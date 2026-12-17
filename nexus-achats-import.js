@@ -558,7 +558,8 @@
         agregat && agregat.hors_circuit ? agregat.hors_circuit : { nombre: 0, valeur: 0 }),
     };
     // Guardian 7783579709 : la lecture de la vue d'ensemble (situations, filtres, à examiner) vient du moteur.
-    const vue = agregat && agregat.references ? M.vueMode1(agregat) : null;
+    const libelles = {}; (base.references || []).forEach(r => { libelles[r.id] = r.libelle || ''; });
+    const vue = agregat && agregat.references ? M.vueMode1(agregat, libelles) : null;
     return Object.assign({}, base, { horizon: h, agregat, serie, contexte, perimetre, vue });
   }
 
