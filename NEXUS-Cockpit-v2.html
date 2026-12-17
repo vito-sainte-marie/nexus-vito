@@ -539,6 +539,21 @@
   .carte-op .plan-etat{padding:0; border-radius:0; background:none; color:var(--t-mid); font-weight:600;}
   .plan-qui, .urg-qui{display:block; margin-top:2px; font-size:12px; line-height:1.35; font-weight:400; color:var(--t-mid);}
   .urg-ctx{font-weight:400;}
+  /* R5-1 : bulles d'aide (référentiel 12.7). Le pictogramme « i » est DANS la carte (il réserve sa place, aucun saut de mise en page) ; le déclencheur est un VRAI bouton frère de la carte
+     (un bouton ne contient pas de bouton), posé par le script au-dessus du pictogramme, cible de 44 px sans agrandir le pictogramme. La bulle est en position fixe : elle ne déplace jamais une carte.
+     Jetons seulement, aucune couleur en dur ; aucune animation (Jour et Nuit, mouvement réduit : rien à neutraliser). */
+  .urg-cell{position:relative; display:flex; min-width:0;}
+  .urg-cell > .urg-carte{flex:1 1 auto; min-width:0;}
+  .aide-pastille{display:inline-block; position:relative; flex:none; width:14px; height:14px; margin-left:5px; vertical-align:-2px; box-sizing:border-box; border:1px solid currentColor; border-radius:50%; color:var(--t-mid);}
+  .aide-pastille::before{content:"i"; position:absolute; left:0; right:0; top:0; text-align:center; font:700 9px/12px var(--sans); text-transform:none; letter-spacing:0;}
+  /* Deux déclencheurs de 44 px ne doivent pas se recouvrir : une ligne qui porte un pictogramme fait au moins 22 px de haut, donc deux pictogrammes voisins sont à 22 px au moins l'un de l'autre et chaque centre reste sur son propre déclencheur. */
+  .urg-montant-lib:has(.aide-pastille), .urg-occ:has(.aide-pastille), .urg-qui:has(.aide-pastille){display:flex; align-items:center; flex-wrap:wrap; min-height:22px;}
+  .aide-decl{position:absolute; z-index:2; left:0; top:0; box-sizing:border-box; width:44px; height:44px; min-width:44px; min-height:44px; margin:0; padding:0; border:0; border-radius:8px; background:transparent; cursor:help; -webkit-tap-highlight-color:transparent;}
+  .aide-decl:focus-visible{outline:2px solid var(--t-cyan); outline-offset:-6px;}
+  .aide-pop{position:fixed; z-index:60; box-sizing:border-box; left:0; top:0; width:max-content; max-width:min(280px, calc(100vw - 16px)); padding:8px 10px; border:1px solid var(--t-line); border-radius:8px; background:var(--t-raised); color:var(--t-text); font:400 12px/1.4 var(--sans); box-shadow:0 6px 14px rgba(var(--shadow-rgb),0.18);}
+  .aide-pop[hidden]{display:none;}
+  .aide-pop-titre{display:block; margin-bottom:2px; font-weight:600;}
+  .aide-pop p{margin:0;} .aide-pop p + p{margin-top:4px;}
   footer .pied-tech summary{min-height:44px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-dim);}
   footer:has(details.pied-tech:not([open])) .nexus-build-estampille{display:none !important;}
   .groupe-panneau{padding:14px 20px 8px;}
@@ -673,10 +688,11 @@
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-vocabulaire.js?v=20260904-0104"></script>
+<script src="nexus-definitions.js?v=20261216r52"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script src="nexus-verify-moteur.js?v=20261129-1900"></script>
-<script src="nexus-risques-moteur.js?v=20261214r8"></script>
+<script src="nexus-risques-moteur.js?v=20261216r51"></script>
 <script src="nexus-conseiller.js?v=20261215m5"></script>
 <script src="nexus-etats-conseiller.js"></script>
 <script src="nexus-conseiller-classement.js?v=20261214-4a"></script>
@@ -1538,6 +1554,8 @@
     const SECTEUR_URGENCE = { carburant: 'piste', stock: 'boutique', inventaire: 'boutique', fdj: 'fdj' };
     const ICONE_URGENCE_SIGNAL = { caisse: 'mod-verify', fdj: 'mod-fdj', inventaire: 'mod-inventaire', carburant: 'mod-carburants', marge: 'mod-produits', stock: 'mod-scanner-stock', equipe: 'mod-planning' };
     const NIVEAU_URGENCE = { risque_avere: 'Risque avéré', anomalie: 'Anomalie', signal_faible: 'Signal faible', exposition: 'Exposition' };
+    // R5-1 : l'entrée du référentiel que décrit chaque niveau du moteur des risques (l'autre « Anomalie », celle de Verify, n'est pas un niveau du moteur des risques).
+    const ID_DEFINITION_NIVEAU = { risque_avere: 'risque_avere', anomalie: 'anomalie_risques', signal_faible: 'signal_faible', exposition: 'exposition' };
     const iconeUrgence = (id) => (id && typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 20, { decoratif: true, ancien: '' }) : '';
     // Décision du gérant (15/12) : un montant de carte se lit dans un CHAMP STRUCTURÉ du moteur (impact_mesure_eur pour un signal), jamais dans une phrase ; valeur absente = aucun chiffre (jamais 0,00 €), aucun arrondi ici.
     const montantStructure = (v) => (v === null || v === undefined || v === '' || !isFinite(Number(v)) || Number(v) === 0) ? null : Number(v); // 0 = pas de mesure (même convention que valeurPlan)
@@ -1549,34 +1567,54 @@
     // preuve.soldeApresCompensationEur est un NOMBRE (0 compris : un solde nul est une valeur disponible). Solde null ou absent : le moteur garde l'impact
     // de la base caisse (nexus-risques-moteur.js l. 367-368), donc « Manques cumulés » et la mention « Solde officiel indisponible ». Présentation seule, aucun recalcul.
     const soldeFdjDisponible = (s) => !!(s && s.preuve) && typeof s.preuve.soldeApresCompensationEur === 'number' && isFinite(s.preuve.soldeApresCompensationEur);
+    // R5-1 : bulles d'aide. Le texte vient TOUJOURS de NexusDefinitions.definition(id, contexte) (nexus-definitions.js), jamais écrit ici ; sans entrée (module absent, identifiant inconnu ou réservé),
+    // aucune bulle et aucun texte de repli. Une bulle n'est posée qu'à un endroit où le libellé affiché désigne la règle que la définition décrit (arbitrages 409#7781651531 et 409#7781718962).
+    const aideDefinition = (id, domaine) => (typeof NexusDefinitions !== 'undefined' && NexusDefinitions && typeof NexusDefinitions.definition === 'function') ? NexusDefinitions.definition(id, domaine ? { domaine } : undefined) : null;
+    const aidePastille = (id, domaine) => { const d = aideDefinition(id, domaine); return d ? `<span class="aide-pastille" data-aide="${id}"${domaine ? ` data-aide-domaine="${domaine}"` : ''} data-libelle="${d.libelle}" aria-hidden="true"></span>` : ''; };
+    // Un déclencheur par pastille de la carte, dans le même ordre ; frère de la carte (un bouton ne contient pas de bouton), posé sur la pastille par positionnerAides.
+    const aideDeclencheurs = (html) => (String(html).match(/<span class="aide-pastille"[^>]*>/g) || []).map((m) => {
+      const id = (m.match(/data-aide="([a-z_]+)"/) || [])[1], dom = (m.match(/data-aide-domaine="([a-z_]+)"/) || [])[2], lib = (m.match(/data-libelle="([^"]*)"/) || [])[1];
+      return `<button type="button" class="aide-decl" data-aide="${id}"${dom ? ` data-aide-domaine="${dom}"` : ''} aria-label="Définition : ${lib}" aria-expanded="false" aria-controls="aidePop"></button>`;
+    }).join('');
+    // Libellé d'état d'une carte de plan (badge de nexus-badge-etat.js) : la définition du référentiel ne vaut que pour la règle qu'elle décrit.
+    //   « Critique » : écart d'un côté du quart de la caisse (Verify), donc seulement pour le moteur caisse ; la FDJ, le coach et la commande de carburant ont leur propre « Critique » sans définition validée.
+    //   « Rupture observée » : règle R-STOCK-REEL-RUPTURE du moteur Stock ; la rupture du réassort et celle du carburant sont des identifiants réservés, sans texte.
+    const idDefinitionEtat = (p) => {
+      const E = typeof NexusEtatsConseiller !== 'undefined' ? NexusEtatsConseiller : null;
+      if (!E || !p) return null;
+      if (E.est(p.etat, 'critique') && p.moteur === 'caisse') return 'critique';
+      if (p.moteur === 'stock' && E.cle(p.etat) === 'rupture_observee') return 'rupture_observee'; // cle() : les variantes de stock sont exclues de est()
+      return null;
+    };
     function carteUrgence(u, k) {
-      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte, libMontant = '', mentionMontant = '';
+      let id, domaine, qualif, intitule, montant, valeur, occ, action, detail, icone, secteur, contexte, libMontant = '', mentionMontant = '', aideMontant = '', aideOcc = '';
       if (u.p) {
         const p = u.p, ic = ICONE_URGENCE_PLAN[p.moteur] || [null, MOTEUR_LABEL[p.moteur] || 'Signal'];
-        icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat); intitule = p.decision;
+        icone = ic[0]; domaine = ic[1]; secteur = SECTEUR_URGENCE[p.moteur] || 'neutre'; qualif = NexusBadgeEtat.rendu(p.etat) + aidePastille(idDefinitionEtat(p)); intitule = p.decision;
         valeur = valeurPlan(p); montant = valeur === null ? '' : 'structure'; occ = 0; // champ structuré du plan (impact_eur), jamais le texte
         action = p.moteur === 'rappel' ? 'Marquer comme fait' : actionBrevePlan(p); contexte = contextePlan(p);
         id = `plan-${u.i}`; detail = corpsPlan(p) + infosTechniques(p);
       } else {
         const s = u.s, lg = ligneSignal(s);
         icone = ICONE_URGENCE_SIGNAL[s.domaine] || 'mod-radar'; secteur = SECTEUR_URGENCE[s.domaine] || 'neutre'; domaine = NexusRisques.domaineLabelSignal(s);
-        qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>`;
+        qualif = `<span class="urg-qualif-texte" data-niveau="${s.niveau}">${NIVEAU_URGENCE[s.niveau] || s.niveau}</span>${aidePastille(ID_DEFINITION_NIVEAU[s.niveau])}`; aideOcc = aidePastille('occurrence', s.domaine); aideMontant = s.domaine === 'caisse' ? aidePastille('manques_cumules') : ''; // pas de bulle « Manques cumulés » sur une carte FDJ (409#7781651531, 5) : la définition décrit la règle de la caisse
         contexte = NexusRisques.sujetSignal(s) || domaine; valeur = montantStructure(s.impact_mesure_eur); montant = valeur === null ? '' : 'structure'; occ = Number(s.recurrence_count) || 0; libMontant = LIBELLE_MONTANT_SIGNAL[s.domaine] || '';
         if (s.domaine === 'fdj' && !soldeFdjDisponible(s)) { libMontant = 'Manques cumulés'; mentionMontant = 'Solde officiel indisponible'; }
         intitule = 'Écart constaté'; // recette 15/12 : le nombre d'occurrences (champ structuré recurrence_count) n'est dit qu'une fois, dans la ligne « N occurrences » ; l'identifiant passe en contexte
         action = s.action_recommandee || ''; id = `sig-${k}`; detail = lg.html;
       }
       const det = `urg-det-${k}`;
-      return {
-        carte: `<button type="button" class="urg-carte carte-op" id="${id}" data-source-id="${u.p ? u.p.candidate_id : u.s.id}" data-secteur="${secteur}" aria-expanded="false" aria-controls="${det}">
+      const carteBouton = `<button type="button" class="urg-carte carte-op" id="${id}" data-source-id="${u.p ? u.p.candidate_id : u.s.id}" data-secteur="${secteur}" aria-expanded="false" aria-controls="${det}">
           <span class="urg-tete">${iconeUrgence(icone)}<span class="urg-domaine">${domaine}</span></span>
           <span class="urg-qualif">${qualif}</span>
           ${u.p ? '' : `<span class="urg-intitule">${texteFrHtml(intitule)}</span>`}
-          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}</span>` : ''}` : ''}${montant && mentionMontant ? `<span class="urg-montant-mention">${mentionMontant}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}</span>` : ''}</span>
+          <span class="urg-chiffres">${montant ? `<span class="urg-montant">${montantHtml(valeur, { decimales: 2 })}</span>${libMontant ? `<span class="urg-montant-lib">${libMontant}${aideMontant}</span>` : ''}` : ''}${montant && mentionMontant ? `<span class="urg-montant-mention">${mentionMontant}</span>` : ''}${occ ? `<span class="urg-occ">${occ} occurrence${occ > 1 ? 's' : ''}${aideOcc}</span>` : ''}</span>
           ${contexte && contexte !== domaine ? `<span class="urg-ctx">${texteFrHtml(contexte)}</span>` : ''}${u.p ? quiHtml(u.p, 'urg-qui') : ''}
           ${action ? `<span class="urg-action">${texteFrHtml(action)}</span>` : ''}
           <span class="urg-voir">Voir le détail</span>
-        </button>`,
+        </button>`;
+      return {
+        carte: `<div class="urg-cell">${carteBouton}${aideDeclencheurs(carteBouton)}</div>`,
         detail: `<section class="urg-detail" id="${det}" role="region" aria-label="Détail de l'urgence" hidden>${u.p ? `<div class="urg-detail-titre">${texteFrHtml(intitule)}</div>` : ''}${texteFrHtml(detail)}</section>`,
       };
     }
@@ -1610,6 +1648,7 @@
         urgEl.innerHTML = nUrg + attente === 0 ? '' : `<div class="urgences-titre" role="heading" aria-level="2">Urgences <span class="urgences-nb">${nUrg}</span>${STOCK_EN_COURS ? ' <span class="urgences-suite">· stock en cours de lecture</span>' : ''}</div>`
           + `<div class="urg-grille" data-n="${nUrg + attente}">${items.map(x => x.carte).join('')}${cases}</div>`
           + `<div class="urg-details">${items.map(x => x.detail).join('')}</div>`;
+        if (typeof reposerAides === 'function') { fermerAide(); reposerAides(urgEl); } // R5-1 : les déclencheurs de bulle sont posés sur leurs pictogrammes (aucune carte n'est touchée)
         // R4 : la hauteur d'une carte d'urgence est LUE sur les cartes rendues (la plus haute), jamais estimée ; mémorisée avec la largeur pour tenir les places au prochain chargement.
         const hMesuree = typeof urgEl.querySelectorAll === 'function' ? Math.max(0, ...Array.from(urgEl.querySelectorAll('.urg-carte')).map(c => c.offsetHeight || 0)) : 0;
         if (urgEl.style && typeof urgEl.style.setProperty === 'function') urgEl.style.setProperty('--urg-attente-h', ((hMesuree || hStockee) ? (hMesuree || hStockee) + 'px' : '0px'));
@@ -1844,7 +1883,8 @@
     const contextePlan = (p) => { const l = ligneCaisse(p); if (l && l.ctx) return l.ctx; return p.moteur === 'caisse' ? String(p.preuve || 'Caisse').replace(/\.$/, '') : [MOTEUR_LABEL[p.moteur] || 'Signal', p.article || p.categorie, typeof p.references === 'number' ? p.references + ' référence' + (p.references > 1 ? 's' : '') + ' concernée' + (p.references > 1 ? 's' : '') : null].filter(Boolean).join(' · '); };
     // Un écart de quart n'est jamais présenté comme un écart individuel : le nom n'apparaît que si la vue l'établit, et il est qualifié (« seule personne de ce côté du quart »).
     const quiPlan = (p) => { const l = ligneCaisse(p); if (!l) return ''; return l.nom ? 'Seule personne de ce côté du quart : ' + NexusBadgeEtat.esc(l.nom) : 'Attribution individuelle non confirmée'; };
-    const quiHtml = (p, cls) => { const t = quiPlan(p); return t ? `<span class="${cls}">${t}</span>` : ''; };
+    const quiNonConfirmee = (p) => { const l = ligneCaisse(p); return !!l && !l.nom; };
+    const quiHtml = (p, cls) => { const t = quiPlan(p); return t ? `<span class="${cls}">${t}${quiNonConfirmee(p) ? aidePastille('attribution_non_confirmee') : ''}</span>` : ''; };
     // Méta d'une carte Agir : sans répétition (l'échéance et le verbe sont déjà dans la pastille ; « Action attendue » n'apparaît que si elle apporte autre chose).
     const normTxt = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     function metaPlan(p, ech, pastille) {
@@ -1975,6 +2015,76 @@
           </div>
         </div>`;
     }
+    // ------------------------------------------------------------
+    // R5-1 : bulles d'aide. Une bulle explique une règle existante (texte de nexus-definitions.js) et ne déclenche rien d'autre : jamais de navigation, jamais d'ouverture de la carte,
+    // jamais de déplacement (la bulle est en position fixe, la carte n'est pas touchée). Survol et focus clavier au bureau ; toucher ou Entrée / Espace épingle ; Échap, nouvel appui ou appui extérieur ferment.
+    // ------------------------------------------------------------
+    let AIDE_OUVERTE = null, AIDE_EPINGLEE = false;
+    const aidePop = () => {
+      let p = document.getElementById('aidePop');
+      if (!p) { p = document.createElement('div'); p.id = 'aidePop'; p.className = 'aide-pop'; p.setAttribute('role', 'tooltip'); p.hidden = true; document.body.appendChild(p); }
+      return p;
+    };
+    function fermerAide(rendreLeFocus) {
+      const d = AIDE_OUVERTE; AIDE_OUVERTE = null; AIDE_EPINGLEE = false;
+      const p = document.getElementById('aidePop'); if (p) p.hidden = true;
+      if (d) { d.setAttribute('aria-expanded', 'false'); d.removeAttribute('aria-describedby'); if (rendreLeFocus && d.focus) d.focus(); }
+    }
+    // Position FIXE sous le déclencheur (ou au-dessus s'il n'y a pas la place), bornée à l'écran : elle ne prend aucune place dans la page.
+    function placerAide(d, p) {
+      p.style.left = '0px'; p.style.top = '0px';
+      const r = d.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+      const gauche = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), Math.max(8, vw - w - 8));
+      const haut = (r.bottom + 4 + h <= vh - 8) ? r.bottom + 4 : Math.max(8, r.top - h - 4);
+      p.style.left = Math.round(gauche) + 'px'; p.style.top = Math.round(haut) + 'px';
+    }
+    function ouvrirAide(d, epingler) {
+      if (AIDE_OUVERTE === d) { if (epingler) AIDE_EPINGLEE = true; return; }
+      const def = aideDefinition(d.getAttribute('data-aide'), d.getAttribute('data-aide-domaine'));
+      if (!def) return; // sans entrée : aucune bulle, aucun texte de repli
+      fermerAide();
+      const p = aidePop();
+      p.textContent = '';
+      const t = document.createElement('span'); t.className = 'aide-pop-titre'; t.textContent = def.libelle; p.appendChild(t);
+      [def.definition, def.precision].forEach((x) => { if (x) { const q = document.createElement('p'); q.textContent = x; p.appendChild(q); } });
+      p.hidden = false;
+      placerAide(d, p);
+      d.setAttribute('aria-expanded', 'true'); d.setAttribute('aria-describedby', 'aidePop');
+      AIDE_OUVERTE = d; AIDE_EPINGLEE = !!epingler;
+    }
+    // Pose chaque déclencheur sur son pictogramme (même ordre dans la cellule). Positions lues par offset : insensibles au survol (transform) des cartes.
+    function reposerAides(racine) {
+      (racine || document).querySelectorAll('.urg-cell').forEach((cell) => {
+        const pas = cell.querySelectorAll('.aide-pastille'), decl = cell.querySelectorAll('.aide-decl'), carte = cell.querySelector('.urg-carte');
+        if (!carte) return;
+        decl.forEach((d, i) => {
+          const p = pas[i]; if (!p) return;
+          const x = carte.offsetLeft + p.offsetLeft + p.offsetWidth / 2 - 22, y = carte.offsetTop + p.offsetTop + p.offsetHeight / 2 - 22;
+          d.style.left = Math.round(Math.min(Math.max(0, x), Math.max(0, cell.offsetWidth - 44))) + 'px'; d.style.top = Math.round(Math.min(Math.max(0, y), Math.max(0, cell.offsetHeight - 44))) + 'px';
+        });
+      });
+    }
+    (function brancherAides() {
+      document.addEventListener('click', (e) => {
+        const d = e.target.closest && e.target.closest('.aide-decl');
+        if (d) { e.preventDefault(); e.stopImmediatePropagation(); if (AIDE_OUVERTE === d && AIDE_EPINGLEE) fermerAide(); else ouvrirAide(d, true); return; }
+        if (AIDE_OUVERTE && !(e.target.closest && e.target.closest('.aide-pop'))) fermerAide();
+      }, true);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && AIDE_OUVERTE) { e.stopPropagation(); fermerAide(true); } }, true);
+      document.addEventListener('mouseover', (e) => { const d = e.target.closest && e.target.closest('.aide-decl'); if (d && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !AIDE_EPINGLEE) ouvrirAide(d, false); });
+      document.addEventListener('mouseout', (e) => {
+        if (!AIDE_OUVERTE || AIDE_EPINGLEE) return;
+        const vers = e.relatedTarget, sort = e.target.closest && (e.target.closest('.aide-decl') || e.target.closest('.aide-pop'));
+        if (sort && !(vers && vers.closest && (vers.closest('.aide-decl') === AIDE_OUVERTE || vers.closest('.aide-pop')))) fermerAide();
+      });
+      document.addEventListener('focusin', (e) => { const d = e.target.closest && e.target.closest('.aide-decl'); if (d) ouvrirAide(d, false); else if (AIDE_OUVERTE && !AIDE_EPINGLEE) fermerAide(); });
+      document.addEventListener('focusout', (e) => { const d = e.target.closest && e.target.closest('.aide-decl'); if (d && d === AIDE_OUVERTE && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.aide-pop'))) fermerAide(); });
+      // Défilement (y compris celui que provoque le focus clavier) : la bulle suit son déclencheur, et se ferme s'il sort de l'écran.
+      window.addEventListener('scroll', () => { if (!AIDE_OUVERTE) return; const r = AIDE_OUVERTE.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) fermerAide(); else placerAide(AIDE_OUVERTE, aidePop()); }, { passive: true, capture: true });
+      window.addEventListener('resize', () => { fermerAide(); reposerAides(); });
+      if (typeof ResizeObserver !== 'undefined') { const u = document.getElementById('urgencesSection'); if (u) new ResizeObserver(() => reposerAides(u)).observe(u); }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => reposerAides());
+    })();
     // ------------------------------------------------------------
     // Bouclage des décisions — "qu'est-ce que ça a donné ?" (23/07/2026,
     // demande de Frédéric : "il faut que NEXUS ait une mémoire").
