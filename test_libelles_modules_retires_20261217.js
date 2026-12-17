@@ -8,6 +8,7 @@
 //   - les fiches « module retiré » de la Documentation, le registre (nexus-navigation.js) et le registre d'icônes (nexus-icones.js) : définitions des modules retirés ;
 //   - NEXUS-Home-Concept-v1.html : page de concept inscrite en dette (PR #654) ;
 //   - les trois tuiles d'App masquées par data-retire.
+// MISE À JOUR (même lot, demande de Guardian 7811376172) : le pied de nexus-scanner-tarifaire.js ne renvoie plus vers Scanner NEXUS (2 mentions, 1 restante : titre « (Marge+) », nom de moteur actif).
 // Tout le reste est un RELIQUAT À ARBITRER PAR GUARDIAN : il est compté ici pour qu'il ne grossisse pas, il n'est pas corrigé par ce lot (seul le slogan d'App l'est).
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -25,7 +26,7 @@ const DECLARE = {
   // reliquats à arbitrer par Guardian (non corrigés par ce lot)
   'NEXUS-Admin-Sites-v1.html': 1, 'NEXUS-Brief-v1.html': 3, 'NEXUS-Capital-v1.html': 2, 'NEXUS-Cockpit-v2.html': 1, 'NEXUS-Debug-Createur-v1.html': 1, 'NEXUS-Debug-v1.html': 1,
   'NEXUS-Feuille-de-Route-v1.html': 3, 'NEXUS-Tempo-v1.html': 5, 'index.html': 3, 'nexus-conseiller.js': 1, 'nexus-import-moteur.js': 1, 'nexus-moteurs-registre.js': 3,
-  'nexus-rapport-direction-moteur.js': 3, 'nexus-scanner-tarifaire.js': 2, 'nexus-secteurs-moteur.js': 4, 'nexus-tempo.js': 8,
+  'nexus-rapport-direction-moteur.js': 3, 'nexus-scanner-tarifaire.js': 1, 'nexus-secteurs-moteur.js': 4, 'nexus-tempo.js': 8,
 };
 const reel = {}; fichiers.forEach(f => { const c = compter(f, lire(f)); if (c) reel[f] = c; });
 const ecarts = Object.keys({ ...reel, ...DECLARE }).filter(f => (reel[f] || 0) !== (DECLARE[f] || 0)).map(f => f + ' : ' + (reel[f] || 0) + ' au lieu de ' + (DECLARE[f] || 0));
@@ -46,4 +47,9 @@ mutantTue('un libellé de module retiré est ajouté dans une carte', () => { co
 mutantTue('un libellé est ajouté dans la Documentation hors fiche retirée', () => { const d = doc.replace("'controler-caisses': \"", "'controler-caisses': \"Ouvrez Marge+. "); assert.strictEqual(compter('NEXUS-Documentation-v1.html', d), DECLARE['NEXUS-Documentation-v1.html']); });
 mutantTue('un libellé est ajouté dans le registre de navigation', () => { const r = lire('nexus-navigation.js').replace("libelle:'Brief NEXUS'", "libelle:'Scanner Stock NEXUS'"); assert.strictEqual(compter('nexus-navigation.js', r), DECLARE['nexus-navigation.js']); });
 mutantTue('un commentaire est compté à tort (l\'épreuve ignore les commentaires, donc ce mutant ne doit PAS passer inaperçu s\'il devient du texte)', () => { const c = lire('nexus-conseiller.js').replace('\n', "\nconst T = 'Scanner Stock';\n"); assert.strictEqual(compter('nexus-conseiller.js', c), DECLARE['nexus-conseiller.js']); });
+// Pied de l'écart de marge : plus de renvoi vers un module retiré, texte exact.
+const tar = lire('nexus-scanner-tarifaire.js');
+ok(tar.includes("pied: 'Lecture seule. Cet écart n\\'est pas additionné aux hausses de PA.',") && !/validation et mission se font dans/.test(tar), 'pied de l\'écart de marge : « Lecture seule. Cet écart n\'est pas additionné aux hausses de PA. », sans renvoi vers Scanner NEXUS');
+ok(!/—/.test("Lecture seule. Cet écart n'est pas additionné aux hausses de PA."), 'pas de tiret cadratin dans le pied');
+mutantTue('le pied d\'origine est rétabli', () => assert.ok(!/validation et mission se font dans Scanner NEXUS/.test(tar.replace("pied: 'Lecture seule. Cet écart", "pied: 'Lecture seule : validation et mission se font dans Scanner NEXUS. Cet écart"))));
 console.log(n + ' épreuves OK');
