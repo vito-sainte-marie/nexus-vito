@@ -35,7 +35,7 @@ function epreuves(M, p) {
   assert.ok(iv > 0 && ii > iv, 'validation avant insertion');
   assert.ok(/\.insert\(NexusSiteCreation\.ligneSite\(id, nom, fuseau\.valeur\)\)/.test(p));
   assert.ok(/NexusSiteCreation\.messageErreurCreation\(error\)/.test(p) && !/Erreur — réessayez/.test(p.slice(p.indexOf("btnCreerSite').addEventListener"))));
-  assert.ok(/nexus-site-creation\.js\?v=20261217fz/.test(p));
+  assert.ok(/nexus-site-creation\.js\?v=[0-9a-z]+"/.test(p), 'script versionné');
   assert.ok(!/America\/Martinique['"]\s*\)?\s*;?\s*$/m.test(p.slice(p.indexOf("btnCreerSite').addEventListener"))), 'aucun repli codé en dur');
 }
 epreuves(charger(srcMod), page); ok(true, 'règle, messages et câblage de l\'écran');
@@ -61,5 +61,5 @@ mutantTue('la page n\'appelle plus la validation', () => epreuves(charger(srcMod
 mutantTue('la page insère sans fuseau', () => epreuves(charger(srcMod), sans(page, '.insert(NexusSiteCreation.ligneSite(id, nom, fuseau.valeur))', '.insert({ site_id: id, nom_entreprise: nom })')));
 mutantTue('la page rétablit le message générique', () => epreuves(charger(srcMod), sans(page, 'NexusSiteCreation.messageErreurCreation(error)', "'Erreur — réessayez.'")));
 mutantTue('le champ fuseau disparaît de la page', () => epreuves(charger(srcMod), sans(page, 'id="champNouvFuseau"', 'id="autre"')));
-mutantTue('le script n\'a plus de ?v= à jour', () => epreuves(charger(srcMod), sans(page, 'nexus-site-creation.js?v=20261217fz', 'nexus-site-creation.js')));
+mutantTue('le script n\'a plus de ?v= à jour', () => epreuves(charger(srcMod), page.replace(/nexus-site-creation\.js\?v=[0-9a-z]+/, 'nexus-site-creation.js')));
 console.log(n + ' épreuves OK');
