@@ -35,6 +35,38 @@
   const COLONNES_QUALITE = 'batch_id, decision_recommandee, jours_manquants, score_qualite';
   const COLONNES_REMPLACEMENTS = 'periodes_retirees, lots_remplacants, cree_le';
   const TAILLE_PAGE = 1000;
+  // OPTIMA-PERF (Guardian 7789099940) : une source paginée se lit en une première page qui porte le compte exact
+  // des lignes, puis les pages restantes en parallèle, jamais plus de CONCURRENCE_PAGES à la fois. Mêmes lignes,
+  // même ordre (tri sur une clé unique) que la lecture page après page : seul l'enchaînement change.
+  const CONCURRENCE_PAGES = 4;
+  async function lirePages(compter, fabrique) {
+    const requete = async (de, option) => {
+      compter();
+      const r = await fabrique(option).range(de, de + TAILLE_PAGE - 1);
+      if (r && r.error) throw r.error;
+      return r || {};
+    };
+    const r0 = await requete(0, { count: 'exact' });
+    const pages = [r0.data || []];
+    if (pages[0].length < TAILLE_PAGE) return pages[0];
+    const total = Number.isInteger(r0.count) ? r0.count : null;
+    if (total !== null && total > TAILLE_PAGE) {
+      const debuts = [];
+      for (let de = TAILLE_PAGE; de < total; de += TAILLE_PAGE) debuts.push(de);
+      const lues = new Array(debuts.length);
+      let k = 0;
+      const ouvrier = async () => { while (k < debuts.length) { const i = k++; lues[i] = (await requete(debuts[i])).data || []; } };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCE_PAGES, debuts.length) }, ouvrier));
+      lues.forEach(p => pages.push(p));
+    }
+    // Complétude : tant que la dernière page lue est pleine, la suivante est lue (compte absent, ou lignes ajoutées
+    // entre le compte et la lecture), exactement comme la lecture page après page.
+    while (pages[pages.length - 1].length === TAILLE_PAGE) {
+      const de = pages.reduce((s, p) => s + p.length, 0);
+      pages.push((await requete(de)).data || []);
+    }
+    return [].concat(...pages);
+  }
   // Champs qu'aucun import ne fournit : ils restent des saisies du simulateur (« simulé »), jamais une valeur d'import.
   const SAISIES_SIMULATEUR = ['quantite', 'conditionnement', 'fractionnable', 'date_livraison', 'autres_livraisons', 'retours_fournisseur_unites', 'avoir_ht'];
 
@@ -244,33 +276,33 @@
       if (n === null) throw new Error('NexusAchatsImport : lecture des natures en échec');
       return n;
     };
-    const [lots, remplacements, etatsStock, natures] = await Promise.all([lireLots(), lireRemplacements(), lireStock(), lireNatures()]);
-    const publiees = periodesPubliees(lots);
-    const demandee = { debut: jourIso(periode && periode.debut), fin: jourIso(periode && periode.fin) };
-    const per = demandee.debut && demandee.fin ? demandee : (publiees[0] ? { debut: publiees[0].debut, fin: publiees[0].fin } : null);
-    if (!per) return { site, periode: null, periodes: publiees, products: [], lots, qualites: [], remplacements, etatsStock, natures, lectures: L };
-    // products : la période exacte, par pages triées sur une clé unique.
-    const lireProducts = async () => {
-      let toutes = [], de = 0;
-      for (;;) {
-        const page = await lire('products', () => duSite(client.from('products').select(COLONNES_PRODUCTS))
-          .eq('periode_debut', per.debut).eq('periode_fin', per.fin).order('id', { ascending: true }).range(de, de + TAILLE_PAGE - 1));
-        toutes = toutes.concat(page);
-        if (page.length < TAILLE_PAGE) return toutes;
-        de += TAILLE_PAGE;
-      }
+    // OPTIMA-PERF : la période ne dépend que des lots ; products et qualités partent dès les lots lus, sans attendre
+    // l'état du stock ni les natures (lus en parallèle). Le résultat est le même objet qu'avant.
+    const suite = async (lots) => {
+      const publiees = periodesPubliees(lots);
+      const demandee = { debut: jourIso(periode && periode.debut), fin: jourIso(periode && periode.fin) };
+      const per = demandee.debut && demandee.fin ? demandee : (publiees[0] ? { debut: publiees[0].debut, fin: publiees[0].fin } : null);
+      if (!per) return { publiees, per: null, products: [], qualites: [] };
+      // products : la période exacte, par pages triées sur une clé unique (lirePages : compte puis pages en parallèle).
+      const lireProducts = () => lirePages(() => { L.products++; }, (option) => duSite(client.from('products').select(COLONNES_PRODUCTS, option))
+        .eq('periode_debut', per.debut).eq('periode_fin', per.fin).order('id', { ascending: true }));
+      // Rapports de qualité : une seule requête, limitée aux lots du site déjà lus. La table n'a pas de colonne site :
+      // le filtre de site passe par le lot (jointure interne sur import_batches), puis la jointure est retirée des lignes.
+      const ids = lots.map(l => l.id).filter(x => x !== null && x !== undefined);
+      const lireQualites = async () => {
+        if (!ids.length) return [];
+        const lignes = await lire('import_quality_reports', () => client.from('import_quality_reports').select(COLONNES_QUALITE + ', import_batches!inner(site)')
+          .eq('import_batches.site', site).in('batch_id', ids));
+        return lignes.map(q => { const c = Object.assign({}, q); delete c.import_batches; return c; });
+      };
+      const [products, qualites] = await Promise.all([lireProducts(), lireQualites()]);
+      return { publiees, per, products, qualites };
     };
-    // Rapports de qualité : une seule requête, limitée aux lots du site déjà lus. La table n'a pas de colonne site :
-    // le filtre de site passe par le lot (jointure interne sur import_batches), puis la jointure est retirée des lignes.
-    const ids = lots.map(l => l.id).filter(x => x !== null && x !== undefined);
-    const lireQualites = async () => {
-      if (!ids.length) return [];
-      const lignes = await lire('import_quality_reports', () => client.from('import_quality_reports').select(COLONNES_QUALITE + ', import_batches!inner(site)')
-        .eq('import_batches.site', site).in('batch_id', ids));
-      return lignes.map(q => { const c = Object.assign({}, q); delete c.import_batches; return c; });
-    };
-    const [products, qualites] = await Promise.all([lireProducts(), lireQualites()]);
-    return { site, periode: per, periodes: publiees, products, lots, qualites, remplacements, etatsStock, natures, lectures: L };
+    const pLots = lireLots();
+    const [lots, [remplacements, etatsStock, natures], s] = await Promise.all([pLots,
+      Promise.all([lireRemplacements(), lireStock(), lireNatures()]), pLots.then(suite)]);
+    if (!s.per) return { site, periode: null, periodes: s.publiees, products: [], lots, qualites: [], remplacements, etatsStock, natures, lectures: L };
+    return { site, periode: s.per, periodes: s.publiees, products: s.products, lots, qualites: s.qualites, remplacements, etatsStock, natures, lectures: L };
   }
 
   // Nom de la station : sites.nom_entreprise du site du compte, et de lui seul. Repli sur l'identifiant du site
@@ -337,8 +369,8 @@
     return garde;
   }
 
-  // Lectures du mode 1 : le jour du dernier relevé (une requête), ses lignes (pages), puis le catalogue des ventes
-  // closes au plus tard ce jour-là (une requête paginée). Filtre de site explicite sur chacune. Les lots, les qualités et les natures sont ceux
+  // Lectures du mode 1 : le jour du dernier relevé (une requête), ses lignes (pages), et le catalogue des ventes
+  // closes au plus tard à la date d'analyse (pages, lu en même temps que le jour du relevé). Filtre de site explicite sur chacune. Les lots, les qualités et les natures sont ceux
   // de charger : ils ne sont pas relus.
   async function chargerMode1(client, site, dateAnalyse, d) {
     if (!client) throw new Error('NexusAchatsImport : client requis');
@@ -348,26 +380,20 @@
     const analyse = jourIso(dateAnalyse);
     if (!analyse) throw new Error('NexusAchatsImport : date d\'analyse requise');
     const lire = async (cle, fabrique) => { L[cle] = (L[cle] || 0) + 1; const r = await fabrique(); if (r && r.error) throw r.error; return (r && r.data) || []; };
-    const paginer = async (cle, fabrique) => {
-      let toutes = [], de = 0;
-      for (;;) {
-        const page = await lire(cle, () => fabrique().range(de, de + TAILLE_PAGE - 1));
-        toutes = toutes.concat(page);
-        if (page.length < TAILLE_PAGE) return toutes;
-        de += TAILLE_PAGE;
-      }
-    };
+    const paginer = (cle, fabrique) => lirePages(() => { L[cle] = (L[cle] || 0) + 1; }, fabrique);
     const dernier = await lire('stock_releves', () => client.from('stock_releves').select('releve_le').eq('site', site)
       .lte('releve_le', analyse + 'T23:59:59.999Z').order('releve_le', { ascending: false }).limit(1));
     const jour = dernier[0] ? jourIso(dernier[0].releve_le) : null;
     if (!jour) return { site, date_analyse: analyse, date_releve: null, releve: [], products: [], doublons: [], lectures: L };
     const debutFenetre = ajouterJoursIso(jour, -(FENETRE_VENTES_MODE1 - 1));
+    // OPTIMA-PERF : relevé et catalogue partent ensemble dès le jour du relevé connu, chacun en pages parallèles
+    // (lirePages). Le catalogue reste borné au jour du relevé ; aucune lecture products sans relevé.
     // Doublons du fichier de stock retenu (Guardian 7780203099) : une seule requête, lecture seule, filtre de site
     // par la jointure interne sur import_batches (lot stock_theorique publié du jour du relevé).
     const [releve, products, doublons] = await Promise.all([
-      paginer('stock_releves', () => client.from('stock_releves').select(COLONNES_RELEVE).eq('site', site)
+      paginer('stock_releves', (option) => client.from('stock_releves').select(COLONNES_RELEVE, option).eq('site', site)
         .gte('releve_le', jour + 'T00:00:00.000Z').lte('releve_le', jour + 'T23:59:59.999Z').order('id', { ascending: true })),
-      paginer('products_mode1', () => client.from('products').select(COLONNES_CATALOGUE_MODE1).eq('site', site)
+      paginer('products_mode1', (option) => client.from('products').select(COLONNES_CATALOGUE_MODE1, option).eq('site', site)
         .lte('periode_fin', jour).order('id', { ascending: true })),
       lire('import_row_results', () => client.from('import_row_results')
         .select('numero_ligne, cle_metier, valeurs, import_batches!inner(site, intention, statut, date_releve)')

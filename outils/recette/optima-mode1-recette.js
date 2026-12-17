@@ -11,6 +11,8 @@
 //     --date     date d'analyse (défaut : champ "date_analyse", sinon le jour local).
 //     --horizon  horizon de financement en jours (défaut : champ "horizon", sinon 30).
 //     --json     sortie JSON (agrégats, exclusions par motif, classes, contradictions, cas particuliers).
+//     --latence N  chaque requête du client simulé répond après N ms (banc : enchaînement des requêtes, pas une durée réelle).
+//     --adaptateur F  charge l'adaptateur depuis le fichier F (comparaison avant/après sur le même jeu).
 //     --bench N  jeu fictif généré de N références (aucun fichier lu) : mesure la durée du chargement de la page
 //                sans le mode 1 (avant) puis avec (après), sur le même jeu. Budget de la consigne : moins de 2 s.
 //
@@ -42,14 +44,15 @@ const vm = require('vm');
 const RACINE = path.join(__dirname, '..', '..');
 const lireSource = f => fs.readFileSync(path.join(RACINE, f), 'utf8');
 
-// Modules réels, chargés comme la page les charge (mêmes fichiers, même ordre).
-function chargerModules() {
+// Modules réels, chargés comme la page les charge (mêmes fichiers, même ordre). sources : { fichier: texte } remplace
+// un fichier par une autre version (comparaison avant/après d'OPTIMA-PERF), jamais lu ailleurs que dans ce tableau.
+function chargerModules(sources) {
   const sb = { console };
   sb.window = sb; sb.globalThis = sb;
   vm.createContext(sb);
   ['nexus-mesure.js', 'nexus-periodes.js', 'nexus-conseiller.js', 'nexus-marge.js', 'nexus-tva-regles-pilote.js', 'nexus-produits-mesure.js',
     'nexus-stock-moteur.js', 'nexus-achats-moteur.js', 'nexus-rapprochement.js', 'nexus-achats-import.js']
-    .forEach(f => vm.runInContext(lireSource(f), sb, { filename: f }));
+    .forEach(f => vm.runInContext(sources && sources[f] !== undefined ? sources[f] : lireSource(f), sb, { filename: f }));
   return { mesure: sb.NexusProduitsMesure, moteur: sb.NexusAchatsMoteur, adaptateur: sb.NexusAchatsImport };
 }
 
@@ -68,9 +71,9 @@ function client(tables) {
   const memo = new Map();
   function requete(table) {
     const f = [], cle = [table];
-    let ordre = null, de = 0, a = null, unique = false, jointure = false;
+    let ordre = null, de = 0, a = null, unique = false, jointure = false, compte = false;
     const q = {
-      select(cols) { jointure = /import_batches!inner\(/.test(String(cols || '')); cle.push('s', String(cols || '')); return q; },
+      select(cols, option) { compte = !!(option && option.count === 'exact'); jointure = /import_batches!inner\(/.test(String(cols || '')); cle.push('s', String(cols || '')); return q; },
       eq(c, v) { f.push(r => val(r, c) === v); cle.push('eq', c, JSON.stringify(v)); return q; },
       in(c, vs) { f.push(r => vs.includes(val(r, c))); cle.push('in', c, JSON.stringify(vs)); return q; },
       gte(c, v) { f.push(r => cmp(val(r, c), v) >= 0); cle.push('gte', c, JSON.stringify(v)); return q; },
@@ -98,12 +101,25 @@ function client(tables) {
         }
         let rows = (a !== null ? tout.slice(de, a + 1) : tout.slice()).map(r => Object.assign({}, r));
         const r = unique ? { data: rows[0] || null, error: null } : { data: rows, error: null };
+        if (compte && !unique) r.count = tout.length; // en-tête Content-Range de PostgREST (count: 'exact')
         return Promise.resolve(r).then(ok, ko);
       },
     };
     return q;
   }
   return { from: requete, rpc() { throw new Error('recette : aucune RPC'); } };
+}
+
+// Latence simulée (banc, --latence N) : chaque requête répond après N ms, comme un aller-retour réseau constant.
+// Ne mesure que l'enchaînement des requêtes, jamais une durée réelle de Production.
+function avecLatence(c, ms) {
+  return { rpc: c.rpc, from(table) {
+    const q = c.from(table), w = {};
+    ['select', 'eq', 'in', 'gte', 'lte', 'order', 'range', 'limit', 'maybeSingle'].forEach(k => { w[k] = (...a) => { q[k](...a); return w; }; });
+    ['insert', 'update', 'upsert', 'delete'].forEach(k => { w[k] = (...a) => q[k](...a); });
+    w.then = (ok, ko) => new Promise(r => setTimeout(r, ms)).then(() => q).then(ok, ko);
+    return w;
+  } };
 }
 
 // ---------- jeu fictif pour la mesure de durée ----------
@@ -157,12 +173,12 @@ function jeuFictif(n) {
 
 // ---------- exécution ----------
 async function recette(tables, o) {
-  const M = chargerModules();
+  const M = chargerModules(o.sources);
   const site = o.site || tables.site;
   if (!site) throw new Error('site requis (--site ou champ "site")');
   const dateAnalyse = o.date || tables.date_analyse || new Date().toISOString().slice(0, 10);
   const horizon = o.horizon !== undefined ? o.horizon : (tables.horizon !== undefined ? tables.horizon : 30);
-  const c = client(tables);
+  const c = o.latence ? avecLatence(client(tables), o.latence) : client(tables);
   const ouvrir = mode1 => M.adaptateur.chargerVue(c, { site_id: site }, { mesure: M.mesure, mode1, horizon, aujourdhui: dateAnalyse, dateAnalyse });
   const t0 = process.hrtime.bigint();
   await ouvrir(false);
@@ -253,6 +269,8 @@ function arguments_(argv) {
     else if (a === '--date') o.date = argv[++i];
     else if (a === '--horizon') o.horizon = Number(argv[++i]);
     else if (a === '--bench') o.bench = Number(argv[++i]);
+    else if (a === '--latence') o.latence = Number(argv[++i]);
+    else if (a === '--adaptateur') o.sources = { 'nexus-achats-import.js': fs.readFileSync(argv[++i], 'utf8') };
     else if (!o.fichier) o.fichier = a;
   }
   return o;
@@ -266,4 +284,4 @@ if (require.main === module) {
     .catch(e => { console.error('recette en échec : ' + (e && e.message || e)); process.exit(1); });
 }
 
-module.exports = { recette, client, jeuFictif, afficher };
+module.exports = { recette, client, jeuFictif, afficher, avecLatence, chargerModules };
