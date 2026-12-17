@@ -244,6 +244,7 @@
       due_at: echeance ? new Date(echeance).toISOString() : null,
       note: note || null,
       status: 'assignee',
+      site_id: employeeCourant.site_id,
     };
     if (modeAssignation === 'role') {
       payload.assigned_to_role = document.getElementById('cibleRole').value;
