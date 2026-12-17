@@ -111,7 +111,7 @@ const STUB = `(() => {
       const q = { table, ops: [] }; REQ.push(q);
       const b = { select(c) { q.ops.push(['select', c]); return b; }, eq(k, v) { q.ops.push(['eq', k, v]); return b; }, in(k, v) { q.ops.push(['in', k, v]); return b; },
         order(k, o) { q.ops.push(['order', k, o]); return b; }, range(x, y) { q.ops.push(['range', x, y]); return b; }, limit(x) { q.ops.push(['limit', x]); return b; },
-        is(k, v) { q.ops.push(['is', k, v]); return b; }, gte(k, v) { q.ops.push(['gte', k, v]); return b; }, lte(k, v) { q.ops.push(['lte', k, v]); return b; },
+        is(k, v) { q.ops.push(['is', k, v]); return b; }, or(f) { q.ops.push(['or', f]); return b; }, gte(k, v) { q.ops.push(['gte', k, v]); return b; }, lte(k, v) { q.ops.push(['lte', k, v]); return b; },
         single() { q.ops.push(['single']); return Promise.resolve(reponse(q, true)); }, maybeSingle() { q.ops.push(['maybeSingle']); return Promise.resolve(reponse(q, true)); },
         insert: interdit('insert'), update: interdit('update'), upsert: interdit('upsert'), delete: interdit('delete'),
         then(ok, ko) { return Promise.resolve(reponse(q, false)).then(ok, ko); } };

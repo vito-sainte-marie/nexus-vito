@@ -216,7 +216,9 @@ function fauxClient(donnees, siteRls) {
       const q = { table, ops: [] };
       journal.push(q);
       const b = {};
-      ['select', 'eq', 'in', 'gte', 'lte', 'order', 'range', 'limit'].forEach(op => { b[op] = (...a) => { q.ops.push([op].concat(a)); return b; }; });
+      // « or » est noté sans être appliqué : ces épreuves jugent le tri de construireMode1 seul (filtre JS qui reste
+      // juge) ; l'exclusion des périodes à la lecture est éprouvée par test_achats_optima_perf_20261216.js.
+      ['select', 'eq', 'in', 'gte', 'lte', 'or', 'order', 'range', 'limit'].forEach(op => { b[op] = (...a) => { q.ops.push([op].concat(a)); return b; }; });
       b.maybeSingle = () => { q.ops.push(['maybeSingle']); return Promise.resolve(reponse(q, true)); };
       b.insert = interdit('insert'); b.update = interdit('update'); b.upsert = interdit('upsert'); b.delete = interdit('delete');
       b.then = (ok, ko) => Promise.resolve(reponse(q, false)).then(ok, ko);
@@ -714,8 +716,8 @@ const MUTANTS = [
   ['I', 'B1 catalogue au-delà du relevé', "jourIso(r.periode_fin) && jourIso(r.periode_fin) <= dr\n", "jourIso(r.periode_fin)\n"],
   ['I', 'B1 période non publiée au catalogue', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "true);"],
   ['I', 'B6 période sans lot ignorée', "(publiees.has(cleP(r)) || !avecLot.has(cleP(r))));", "publiees.has(cleP(r)));"],
-  ['I', 'B6 lot brouillon ignoré pour « avec lot »', "l.intention === INTENTION_VENTES && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)",
-    "l.intention === INTENTION_VENTES && l.statut === 'published' && jourIso(l.periode_debut) && jourIso(l.periode_fin)).map(cleP)"],
+  ['I', 'B6 lot brouillon ignoré pour « avec lot »', "avecLot: new Set(ventes.map(clePeriode))",
+    "avecLot: new Set(ventes.filter(l => l.statut === 'published').map(clePeriode))"],
   ['I', 'B6 lots lus sur les seuls statuts publiés', ".eq('intention', INTENTION_VENTES));", ".eq('intention', INTENTION_VENTES).in('statut', ['published', 'superseded']));"],
   ['I', 'B6 période sans lot dans la fenêtre', 'const dansFenetre = catalogue.map(r => retenues.has(cleP(r)));', 'const dansFenetre = catalogue.map((r, j) => horsCircuit[j] || retenues.has(cleP(r)));'],
   ['I', 'B6 prix hors circuit non signalé', 'pv_ht: num(l.prix_vente), hors_circuit: horsCircuit[j] }', 'pv_ht: num(l.prix_vente), hors_circuit: false }'],

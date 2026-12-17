@@ -57,6 +57,38 @@ function chargerModules(sources) {
 }
 
 // ---------- client Supabase simulé, lecture seule ----------
+// Filtre logique PostgREST (.or) : arbre de « and(...) », « or(...) » et de feuilles « colonne.op.valeur » (eq, neq,
+// lte, gte, lt, gt). Les valeurs du mode 1 (dates) ne contiennent ni virgule ni parenthèse. Rend un prédicat de ligne.
+function filtreLogique(texte, val) {
+  let i = 0;
+  const liste = () => { const a = [noeud()]; while (texte[i] === ',') { i++; a.push(noeud()); } return a; };
+  const noeud = () => {
+    const m = /^(and|or)\(/.exec(texte.slice(i));
+    if (m) { i += m[0].length; const enfants = liste(); if (texte[i] !== ')') throw new Error('filtre logique mal formé : ' + texte); i++;
+      return m[1] === 'and' ? r => enfants.every(g => g(r)) : r => enfants.some(g => g(r)); }
+    const f = /^([a-z_][a-z0-9_.]*)\.(eq|neq|lte|gte|lt|gt)\.([^,()]*)/.exec(texte.slice(i));
+    if (!f) throw new Error('filtre logique mal formé : ' + texte);
+    i += f[0].length;
+    const [, c, op, v] = f;
+    return r => { const x = val(r, c); if (x === null || x === undefined) return false; const s = String(x);
+      return op === 'eq' ? s === v : op === 'neq' ? s !== v : op === 'lte' ? s <= v : op === 'gte' ? s >= v : op === 'lt' ? s < v : s > v; };
+  };
+  const enfants = liste();
+  if (i !== texte.length) throw new Error('filtre logique mal formé : ' + texte);
+  return r => enfants.some(g => g(r)); // .or(texte) : au moins une branche
+}
+// Colonnes rendues par un select : la base ne rend que les colonnes demandées (et la ressource jointe nommée).
+// « * » rend tout. Une colonne utilisée sans être lue manque donc ici comme en base.
+function colonnesDe(cols) {
+  const s = String(cols === undefined ? '*' : cols);
+  let prof = 0, cur = '';
+  const parts = [];
+  for (const ch of s) { if (ch === '(') prof++; if (ch === ')') prof--; if (ch === ',' && !prof) { parts.push(cur); cur = ''; } else cur += ch; }
+  parts.push(cur);
+  const noms = parts.map(x => x.trim()).filter(Boolean).map(x => x.replace(/!inner/, '').replace(/\(.*$/, ''));
+  return noms.includes('*') ? null : noms;
+}
+
 function client(tables) {
   const T = t => (tables && Array.isArray(tables[t])) ? tables[t] : [];
   const lots = new Map(T('import_batches').map(b => [b.id, b]));
@@ -71,9 +103,10 @@ function client(tables) {
   const memo = new Map();
   function requete(table) {
     const f = [], cle = [table];
-    let ordre = null, de = 0, a = null, unique = false, jointure = false, compte = false;
+    let ordre = null, de = 0, a = null, unique = false, jointure = false, compte = false, colonnes = null;
     const q = {
-      select(cols, option) { compte = !!(option && option.count === 'exact'); jointure = /import_batches!inner\(/.test(String(cols || '')); cle.push('s', String(cols || '')); return q; },
+      select(cols, option) { compte = !!(option && option.count === 'exact'); jointure = /import_batches!inner\(/.test(String(cols || '')); colonnes = colonnesDe(cols); cle.push('s', String(cols || '')); return q; },
+      or(texte) { f.push(filtreLogique(String(texte), val)); cle.push('or', String(texte)); return q; },
       eq(c, v) { f.push(r => val(r, c) === v); cle.push('eq', c, JSON.stringify(v)); return q; },
       in(c, vs) { f.push(r => vs.includes(val(r, c))); cle.push('in', c, JSON.stringify(vs)); return q; },
       gte(c, v) { f.push(r => cmp(val(r, c), v) >= 0); cle.push('gte', c, JSON.stringify(v)); return q; },
@@ -99,7 +132,8 @@ function client(tables) {
           }
           memo.set(k, tout);
         }
-        let rows = (a !== null ? tout.slice(de, a + 1) : tout.slice()).map(r => Object.assign({}, r));
+        const projeter = r => { if (!colonnes) return Object.assign({}, r); const o = {}; colonnes.forEach(c => { if (c in r) o[c] = r[c]; }); return o; };
+        let rows = (a !== null ? tout.slice(de, a + 1) : tout.slice()).map(projeter);
         const r = unique ? { data: rows[0] || null, error: null } : { data: rows, error: null };
         if (compte && !unique) r.count = tout.length; // en-tête Content-Range de PostgREST (count: 'exact')
         return Promise.resolve(r).then(ok, ko);
@@ -115,7 +149,7 @@ function client(tables) {
 function avecLatence(c, ms) {
   return { rpc: c.rpc, from(table) {
     const q = c.from(table), w = {};
-    ['select', 'eq', 'in', 'gte', 'lte', 'order', 'range', 'limit', 'maybeSingle'].forEach(k => { w[k] = (...a) => { q[k](...a); return w; }; });
+    ['select', 'eq', 'in', 'gte', 'lte', 'or', 'order', 'range', 'limit', 'maybeSingle'].forEach(k => { w[k] = (...a) => { q[k](...a); return w; }; });
     ['insert', 'update', 'upsert', 'delete'].forEach(k => { w[k] = (...a) => q[k](...a); });
     w.then = (ok, ko) => new Promise(r => setTimeout(r, ms)).then(() => q).then(ok, ko);
     return w;
@@ -284,4 +318,4 @@ if (require.main === module) {
     .catch(e => { console.error('recette en échec : ' + (e && e.message || e)); process.exit(1); });
 }
 
-module.exports = { recette, client, jeuFictif, afficher, avecLatence, chargerModules };
+module.exports = { recette, client, jeuFictif, afficher, avecLatence, chargerModules, filtreLogique, colonnesDe };
