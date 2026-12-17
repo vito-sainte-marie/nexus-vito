@@ -2958,6 +2958,32 @@
         "blob_provenance": "git hash-object supabase/migrations/20261214180000_journal_decisions_corrections.sql"
       },
       "trace": "#409 ; PR #598 ; Guardian 7715509320 et 7716874252."
+    },
+    "20261217120000": {
+      "etat": "exige_code_d_abord",
+      "justification": "MULTISITE-TRINITE a3 (PR #660, GO Test du gerant, Guardian 7812341008) : retire les 54 defauts de site (liste de reference Guardian 7812442469) et pose la garde par ligne zz_nexus_site_garde (nexus_garde_site_ligne) sur les 54 tables. ORDRE VIS-A-VIS DU CODE : le code d'abord. Une fois les defauts retires, l'ancien NEXUS-Assignations-v1.html (insertion dans mission_assignments sans site_id) echouerait en 23502 ; la PR le corrige (site_id: employeeCourant.site_id). Le code corrige doit etre servi en Production avant l'application de la migration ; ordre et controles dans la procedure.",
+      "objets_crees": [
+        "function public.nexus_garde_site_ligne",
+        "trigger zz_nexus_site_garde (54 tables)"
+      ],
+      "objets_constates": [],
+      "procedure": "docs/deploiement/procedure-multisite-a3-production.md",
+      "valide_par": "Guardian",
+      "valide_le": "2026-12-17",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-17T17:30:42Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "execute_sql sur Test, fichier execute tel quel (ordre a1/a2/a6, puis a7, puis a3) ; comportement sous JWT simule, transactions annulees (commentaire 7814698167)",
+        "identite_constatee": "Test, migration appliquee par execute_sql, rien enregistre dans schema_migrations ; Production non appliquee.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL (Test)",
+        "verdict": "Mesures de Guardian sur Test (commentaire 7814698167). CATALOGUE : 54 gardes zz_nexus_site_garde ; 0 defaut de site pilote restant (54 avant) ; md5(nexus_garde_site_ligne) = c172d2a13ea6b54a593cfdb5dbd32890 ; authenticated sans EXECUTE sur nexus_garde_site_ligne(). COMPORTEMENT (JWT simule, transactions annulees) : compte manager de test, aussi createur : deplacer une inventaire_categories vers un autre site 42501 ; site a nul 23502 ; reecriture du meme site acceptee. NON MESURE : importation reelle de volume sous les 54 gardes (la base Test n'a presque pas de donnees) ; la surcharge par ligne de current_employee_site_id() reste a mesurer en Production sur un import. Production non appliquee, rien n'y a ete mesure ; migration : un GO distinct du gerant.",
+        "blob_migration": "56dbe4e81691675f370052cbce00469bc3e10300",
+        "blob_provenance": "git hash-object supabase/migrations/20261217120000_multisite_a3_defauts_site.sql"
+      },
+      "trace": "#660 ; Guardian 7812341008 (GO Test), 7812442469 (liste des 54) et 7814698167 (mesures)."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
