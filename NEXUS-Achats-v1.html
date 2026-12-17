@@ -186,6 +186,8 @@
   .ach-unite{font-size:.72em; font-weight:500; color:var(--t-mid);}
   .ach-def-off{color:var(--t-mid); opacity:.8; cursor:not-allowed;}
   .ach-motif{display:flex; align-items:center; gap:2px; white-space:nowrap;}
+  /* Motif d'exclusion du mode 1 : une phrase du moteur, plus longue que la cellule de la référence ; elle passe à la ligne au lieu de déborder. */
+  .ach-motif-long{white-space:normal; overflow-wrap:anywhere;}
   .ach-calcul-part{margin:0 0 6px;}
   @media (min-width:900px){ .ach-lg-tete, .ach-lg-main{grid-template-columns:minmax(0,2.4fr) repeat(3, minmax(5.2rem,1fr)) minmax(5.2rem,1.1fr) minmax(5.8rem,1fr) minmax(5.2rem,1.1fr) minmax(5.2rem,1.1fr) 44px;} }
   @media (min-width:600px) and (max-width:899px){ .ach-th{letter-spacing:0; font-size:10.5px;} }
@@ -308,7 +310,9 @@
     .ach-outils .ach-tri-mobile{display:block;}
     .ach-outils{grid-template-columns:repeat(2, minmax(0,1fr));}
     .ach-outils .ach-recherche{grid-column:1 / -1;}
-    .ach-lg-main{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr) 44px; row-gap:0; padding:4px 0;}
+    .ach-lg-main{grid-template-columns:minmax(0,1.4fr) minmax(0,.65fr) minmax(0,.7fr) 44px; row-gap:0; padding:4px 0;}
+    .ach-motif{display:block; white-space:normal; font-size:11px; line-height:1.25; overflow-wrap:anywhere;}
+    .ach-motif .ach-delai-info{margin-right:0;}
     .ach-c-opt{display:none;}
     .ach-c-stock::before, .ach-c-cov::before{content:attr(data-label); display:block; font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
     .ach-dt-mob{display:block;}
@@ -1100,7 +1104,7 @@ function peutVoirAchats(employee) {
   const celluleFiabilite = (l) => '<div role="cell" class="ach-c ach-c-opt" data-label="Fiabilité">' + fiab(l.fiab, l.nds[0]) + '</div>';
   function ligneHtmlM1(l, sfx) {
     const ouv = !!E.ouvertes[l.id], idDet = 'achDet' + sfx + '-' + l.id, c = l.cell;
-    const motif = l.vue && l.vue.exclusion ? '<span class="ach-motif" data-motif-ligne="1">' + esc(l.vue.situation.motif) + '</span>' : '';
+    const motif = l.vue && l.vue.exclusion ? '<span class="ach-motif ach-motif-long" data-motif-ligne="1">' + esc(l.vue.situation.motif) + '</span>' : '';
     const cel = (k, t, cls) => '<div role="cell" class="ach-c ' + cls + '" data-label="' + esc(COLS_M1.find((x) => x[0] === k)[1]) + '">' + valM1(c[k], t) + '</div>';
     return '<div class="ach-lg' + (ouv ? ' ouvert' : '') + '" role="row" data-ref="' + esc(l.id) + '" data-ligne-m1="1"><div class="ach-lg-main">'
       + '<div role="rowheader" class="ach-c ach-c-ref"><span class="ach-ref-nom">' + esc(l.libelle) + '</span>' + motif + '</div>'
@@ -1128,7 +1132,7 @@ function peutVoirAchats(employee) {
   function ligneHtml(l, sfx) {
     if (l.m1) return ligneHtmlM1(l, sfx);
     const ouv = !!E.ouvertes[l.id], idDet = 'achDet' + sfx + '-' + l.id, c = l.cell, motifs = unique(l.nds);
-    const motif = motifs.length ? '<span class="ach-motif" data-motif-ligne="1">' + esc(motifs.length > 1 ? 'Données à compléter (' + nb(motifs.length, 0) + ')' : motifCourt(motifs[0])) + bulleDef(motifs.map(motifLib).join(' '), 'Motif') + '</span>' : '';
+    const motif = motifs.length ? '<span class="ach-motif" data-motif-ligne="1">' + esc(motifs.length > 1 ? 'Données à compléter (' + nb(motifs.length, 0) + ')' : motifCourt(motifs[0])) + '<wbr>' + bulleDef(motifs.map(motifLib).join(' '), 'Motif') + '</span>' : '';
     const cel = (k, t, cls) => '<div role="cell" class="ach-c ' + cls + '" data-label="' + esc(COLS.find((x) => x[0] === k)[1]) + '">' + valeurCell(c[k], t) + '</div>';
     return '<div class="ach-lg' + (ouv ? ' ouvert' : '') + '" role="row" data-ref="' + esc(l.id) + '"><div class="ach-lg-main">'
       + '<div role="rowheader" class="ach-c ach-c-ref"><span class="ach-ref-nom">' + esc(l.libelle) + '</span>' + motif + '</div>'
@@ -1528,7 +1532,7 @@ function peutVoirAchats(employee) {
     if (!nexusRequireGestion(employee, { createur: true })) return;
     if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : aucune lecture n'est faite
     EMP = employee;
-    try { const jeu = await chargerVue(null, false); installer(jeu); demarrer(); apresRendu(jeu); surveillerRetour(); }
+    try { installer(await chargerVue(null, false)); demarrer(); apresRendu(JEU); surveillerRetour(); }
     catch (e) { erreurLecture(); }
   });
 })();
