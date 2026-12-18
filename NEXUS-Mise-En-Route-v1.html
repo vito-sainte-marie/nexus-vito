@@ -17,6 +17,7 @@
   --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
   --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A; --t-red:#F0707A;
   --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+  --cyan:var(--t-cyan); /* lu par la ligne de chargement commune (nexus-skeleton.css) */
 }
 :root[data-theme="jour"]{
   --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
@@ -87,9 +88,10 @@ a{color:var(--t-cyan);}
   <div class="header nx-entete nx-entete--compact" id="nexus-header">
     <div class="nx-corps"><div class="nx-titre">Mise en route</div><div class="station"><span class="nexus-nom-commerce"></span></div></div><a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
   </div>
+  <div class="ch-ligne" aria-hidden="true"></div>
   <p class="sous">Où en est l'ouverture de la station, ce qui reste et où agir.</p>
   <main id="corps" aria-live="polite">
-    <section class="nsk-sec" data-state="wait" aria-label="Mise en route" id="merSection">
+    <section class="nsk-sec" data-racine data-state="wait" aria-label="Mise en route" id="merSection">
       <div id="merContenu">
         <div class="nsk" data-k="block" style="height:120px"></div>
         <div class="nsk" data-k="block" style="height:64px; margin-top:12px"></div>

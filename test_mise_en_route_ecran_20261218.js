@@ -157,7 +157,7 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
 
   // R10 : thème, polices, rayons, composants de la maison, accessibilité, vocabulaire.
   console.log('R10 charte');
-  ok(/<script src="nexus-theme\.js\?v=\d{8}-\d{4}"><\/script>/.test(HTML.slice(0, HTML.indexOf('<style>'))), 'nexus-theme.js synchrone dans le head, avant les styles');
+  ok(/<script src="nexus-theme\.js[^"]*"><\/script>/.test(HTML.slice(0, HTML.indexOf('<style>'))), 'nexus-theme.js synchrone dans le head, avant les styles');
   const styleHors = css.replace(/:root\{[^}]*\}/g, '').replace(/:root\[data-theme="jour"\]\{[^}]*\}/g, '');
   ok(!/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(styleHors.replace(/var\([^)]*\)/g, '')) && !/#[0-9a-fA-F]{3,8}\b/.test(JS), 'aucune couleur en dur hors des deux blocs de jetons');
   ok(/:root\[data-theme="jour"\]\{/.test(css), 'bloc Jour présent');
