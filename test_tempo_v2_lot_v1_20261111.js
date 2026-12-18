@@ -130,7 +130,8 @@ t('NEXUS-Tempo-v1.html inchangé (empreinte ; avatar recadré le 12/11/2026, seu
   // Ré-épinglé le 17/12/2026 (MODULES-RETRAIT, écart déclaré) : seuls changent la balise <script nexus-navigation.js> (registre lu pour savoir si Scanner Stock est retiré) et la note de renderStock (« Historique arrêté le <date> » quand le module est retiré, texte d'origine sinon).
   // Ré-épinglé le 18/12/2026 (MULTISITE-B1, écart déclaré) : seuls changent la balise <script nexus-localisation-site.js>, la lecture de la localisation du site (plus de constante de coordonnées), les trois motifs de non-lecture de la météo et le bloc « Non disponible » avec son lien vers Paramètres Station ; le pied de page porte le nom du commerce lu en base.
   // Ré-épinglé le 18/12/2026 (MULTISITE-B1, décision Guardian 7823821294, écart déclaré) : seuls changent le motif météo lu dans nexus-localisation-site.js, la liste « Sources de données » (météo « Non connectée » avec sa raison) et le sous-titre qui la compte.
-  assert.strictEqual(h, '18c1257bc424f6cd8e1635ae73c854a949fbb08045061355f8d88bf0e96e51f0');
+  // Ré-épinglé le 18/12/2026 (PS-THEME, écart déclaré) : seuls changent la balise <script nexus-theme.js> et les littéraux de couleur remplacés par des jetons (valeurs Nuit identiques), plus le bloc Jour des trois jetons propres à la page.
+  assert.strictEqual(h, '176daa953fff2ba979bb6e0ea828ac2f8f178546963f280ba094a73c8bee4ce4');
 });
 
 t('carte vide : aucun niveau, sauf « Hypothèse » de la colonne CA FDJ (G4)', () => {
