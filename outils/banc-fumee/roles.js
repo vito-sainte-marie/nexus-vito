@@ -8,6 +8,7 @@
 'use strict';
 const { connecter } = require('../recette-navigateur-test.js');
 const { suivre, ligneVisite } = require('./suivi-requetes.js');
+const colonnesSites = require('./colonnes-sites.js');
 
 // Page dont la visite par chaque rôle est toujours décrite (lot BANC-GERANT-TEMPO-V1, guardian #409, 7392305972) : Gérant et Manager
 // sur la même page dans le même run, pour les comparer. Toute visite qui laisse des requêtes en attente est décrite aussi.
@@ -103,6 +104,8 @@ async function parcourir(browser, base, role, env, erreursTolerees, opts = {}) {
       traces.push({ frame: f, nom: m[1] });
     } catch (_) {}
   });
+  // Banc strict sur `sites` : colonne inconnue sur /rest/v1/sites = écart 42703, attribué à la page émettrice (ou à la page en cours).
+  colonnesSites.brancher(page, ecarts, r => { try { return new URL(r.frame().url()).pathname.split('/').pop() || courante; } catch (_) { return courante; } });
   const infos = [], detailPages = [];
   // Diagnostic seul : observe chaque visite, ne change ni l'attente, ni le délai, ni les pages (voir suivi-requetes.js).
   const suiviReq = suivre(page);

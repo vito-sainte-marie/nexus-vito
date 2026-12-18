@@ -50,3 +50,7 @@ Avant de jouer les 4 parcours, le banc envoie un `OPTIONS` à la fonction `conne
 ## Diagnostic des requêtes (lot BANC-GERANT-TEMPO-V1)
 
 `suivi-requetes.js` observe chaque visite d'un parcours sans rien changer à l'attente, au délai ni aux pages visitées. Pour NEXUS-Tempo-v1.html (tous les rôles, pour comparer Gérant et Manager dans le même run) et pour toute visite qui laisse des requêtes en attente ou qui est abandonnée, le journal du banc porte une ligne `diagnostic requêtes …` : requêtes lancées, terminées, en échec, en attente, durée de la visite, puis chaque requête en attente (méthode, hôte + chemin, type, ancienneté, statut éventuel). Jamais de paramètre d'URL, d'en-tête, de corps, de jeton ni de PIN.
+
+## Colonnes inconnues sur `sites` (code `SITES_COLONNE_INCONNUE`)
+
+`colonnes-sites.js` écoute les requêtes du navigateur vers `*.supabase.co/rest/v1/sites` et rougit le banc dès qu'une colonne absente du schéma est nommée (select, order, filtres, `or`/`and`, `on_conflict`, `columns`, clés d'un corps POST/PATCH/PUT). Le détail suit PostgREST : `42703 column sites.X does not exist (où)`. Le schéma vient de `outils/schema-sites.js`, reconstruit depuis les migrations : aucune seconde liste. Les ressources embarquées (`rel(...)`), les autres tables et les rpc ne sont pas jugés. Le journal ne garde que le nom de colonne et la page, jamais une valeur, un en-tête ou un hôte.
