@@ -5,6 +5,7 @@
 // ici on lit le DOM produit, le code et les styles écrits.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const COLONNES_SITES = require('./outils/schema-sites.js').colonnesSites();
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 function charger(src) { const mod = { exports: {} }; vm.runInNewContext(src, { module: mod, console, JSON, Math, Array, Object, Promise, String, Number, isFinite }); return mod.exports; }
@@ -273,16 +274,24 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   // client factice : from(table).select(c).eq(k, v) ; from(table).update(o).eq().is().select(c) ; chaque appel est journalisé.
   const clientSites = (resultat, journal) => ({ from(table) { const j = { table, op: null, filtres: [] }; journal && journal.push(j);
     const chaine = { select(c) { if (!j.op) j.op = 'select'; j.colonnes = c; return chaine; }, update(o) { j.op = 'update'; j.valeurs = o; return chaine; }, eq(k, v) { j.filtres.push(['eq', k, v]); return chaine; }, is(k, v) { j.filtres.push(['is', k, v]); return chaine; },
-      then(res, rej) { return Promise.resolve(resultat).then(res, rej); } }; return chaine; } });
+      // MER-HOTFIX-1 : client STRICT sur `sites`, comme PostgREST : une colonne inconnue (select, update, filtre) refuse toute la requête.
+      then(res, rej) { const inconnues = [].concat(j.colonnes ? String(j.colonnes).split(',').map(x => x.trim()).filter(x => x && x !== '*') : [], j.valeurs ? Object.keys(j.valeurs) : [], j.filtres.map(f => f[1])).filter(c => !COLONNES_SITES.has(c));
+        const r = inconnues.length ? { data: null, error: { code: '42703', message: 'column sites.' + inconnues[0] + ' does not exist' } } : resultat; return Promise.resolve(r).then(res, rej); } }; return chaine; } });
   const LE = '2026-12-18T23:30:00.000Z';
-  const rOuverte = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null, fuseau_horaire: 'Europe/Paris' }], error: null }), 'site-x');
-  const rClose = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: LE, fuseau_horaire: 'Europe/Paris' }], error: null }), 'site-x');
+  // Le client strict refuse bien une colonne inconnue (le défaut de Production : fuseau_horaire n'existe pas sur sites).
+  ok((await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null, timezone: 'Europe/Paris' }], error: null }), 's')).etat === 'ouverte', 'client strict : la lecture de lireClos passe sur le schéma réel (colonnes mise_en_route_close_le et timezone)');
+  await mutant('colonne inexistante dans le select (fuseau_horaire)', "select(COLONNE_CLOS + ', timezone')", "select(COLONNE_CLOS + ', fuseau_horaire')", async mm => { const x = await mm.lireClos(clientSites({ data: [{ mise_en_route_close_le: null }], error: null }), 's'); if (x.etat !== 'ouverte') throw new Error('refusé par le schéma : ' + x.etat); });
+  ok((await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: LE, timezone: 'Europe/Paris' }], error: null }), 's')).fuseau === 'Europe/Paris', 'le fuseau lu est celui de la colonne timezone');
+  ok(M.closeHtml({ le: LE, fuseau: 'Europe/Paris' }).includes('close le 19 décembre 2026.') && !M.closeHtml({ le: LE, fuseau: 'Europe/Paris' }).includes('UTC'), 'fuseau lisible : date du site, sans « (UTC) »');
+  await mutant('fuseau lu dans la mauvaise propriété', "typeof ligne.timezone === 'string' ? ligne.timezone : null", "typeof ligne.fuseau_horaire === 'string' ? ligne.fuseau_horaire : null", async mm => { const x = await mm.lireClos(clientSites({ data: [{ mise_en_route_close_le: LE, timezone: 'Europe/Paris' }], error: null }), 's'); if (x.fuseau !== 'Europe/Paris') throw new Error('fuseau perdu'); });
+  const rOuverte = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null, timezone: 'Europe/Paris' }], error: null }), 'site-x');
+  const rClose = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: LE, timezone: 'Europe/Paris' }], error: null }), 'site-x');
   ok(rOuverte.etat === 'ouverte' && rClose.etat === 'close' && rClose.le === LE, 'lecture : colonne nulle = en cours ; renseignée = close');
   const jr = []; await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null }], error: null }, jr), 's1');
   ok(jr.length === 1 && jr[0].table === 'sites' && jr[0].op === 'select' && /mise_en_route_close_le/.test(jr[0].colonnes) && JSON.stringify(jr[0].filtres) === '[["eq","site_id","s1"]]', 'un seul select sur sites, filtré par site');
   // Règle la plus sûre : lecture impossible = ERREUR, jamais « close » inventé ni parcours montré à tort.
   const illisibles = [['colonne absente (Production avant la migration)', { data: null, error: { code: '42703', message: 'column does not exist' } }], ['ligne invisible sous RLS', { data: [], error: null }], ['réponse non tableau', { data: {}, error: null }],
-    ['clé absente de la ligne', { data: [{ fuseau_horaire: 'Europe/Paris' }], error: null }], ['date illisible', { data: [{ mise_en_route_close_le: 'pas une date' }], error: null }], ['deux lignes', { data: [{ mise_en_route_close_le: null }, { mise_en_route_close_le: null }], error: null }]];
+    ['clé absente de la ligne', { data: [{ timezone: 'Europe/Paris' }], error: null }], ['date illisible', { data: [{ mise_en_route_close_le: 'pas une date' }], error: null }], ['deux lignes', { data: [{ mise_en_route_close_le: null }, { mise_en_route_close_le: null }], error: null }]];
   for (const [nom, rep] of illisibles) ok((await M.lireClos(clientSites(rep), 's')).etat === 'erreur', 'lecture de la clôture impossible = erreur (' + nom + ')');
   ok((await M.lireClos({ from() { throw new Error('réseau'); } }, 's')).etat === 'erreur', 'exception réseau = erreur');
   await mutant('colonne absente lue comme « en cours »', "if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'erreur' };\n      const ligne", "if (!r || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'ouverte' };\n      const ligne", async mm => { const x = await mm.lireClos(clientSites({ data: null, error: { code: '42703' } }), 's'); if (x.etat !== 'erreur') throw new Error('parcours montré à tort'); });
