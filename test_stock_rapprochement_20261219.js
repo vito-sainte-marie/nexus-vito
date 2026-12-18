@@ -30,8 +30,12 @@
 //       retrait d'I2, et rien d'autre n'est détruit.
 //   R10. Retour arrière : corps d'origine exact, I2 recréé exactement comme
 //        20261216120000 l.63-65, I4 retiré, revokes, une seule transaction.
-//   R11. Fiche de qualification : atomique, procédure = retour, pas de mesure
-//        (Guardian la fait), blob du fichier cité dans la trace.
+//   R11. Fiche de qualification : atomique, procédure = retour, blob du
+//        fichier cité dans la trace, et mesure de Guardian (7854139107, 18/12,
+//        exactitude de 7853912748) portant le blob du fichier, recalculé ici
+//        depuis son contenu (pas de sous-processus git : le clone de la CI est
+//        superficiel), la date du commentaire, ses chiffres, et le volume
+//        VOLUME-SR restant sur Test jusqu'après la Production.
 //   R12. Les fichiers d'origine (fonction, enveloppe, index 653) sont inchangés.
 //   R13. Jointure de cv sur products (mesure de Guardian 7853912748) : chaque
 //        égalité de la jointure portant une expression sur `pr.` a, dans les
@@ -331,15 +335,40 @@ function verifierRetour(sql) {
 }
 
 // R11 : fiche de qualification.
+// Chiffres du commentaire 7854139107 (et 7853912748 pour l'exactitude),
+// recopiés de la fiche pour qu'aucune réécriture ne les fasse dériver.
+const CHIFFRES_MESURE = ['324 / 22 / 22 ms', 'plafond de 100 ms', '123 produits sur 123',
+  'code_barres 18, code_barres_ventes 18, ambigu 18, nom 35, aucun 34', 'ambigu avec un import rendu : 0',
+  'aucun avec un import rendu : 0', 'aucune fuite entre sites', '(A2)', '8df54a50f204b3605a65223067f62b3a',
+  'idx_products_site_code_barres_norm present', 'seul I5', 'lock_timeout de 3 s', 'VOLUME-SR',
+  'RESTE sur Test (A et B)', 'apres la Production', 'Production non appliquee'];
+function verifierMesure(fiche, blob) {
+  const ecarts = [];
+  const m = fiche.mesure;
+  if (!m) return ['mesure absente'];
+  if (m.blob_migration !== blob) ecarts.push('blob de la mesure différent du blob du fichier');
+  if (m.blob_provenance !== 'git hash-object supabase/migrations/20261219120000_stock_rapprochement.sql') ecarts.push('provenance du blob');
+  if (m.source !== 'catalogue' || m.par !== 'Guardian' || m.lecture_seule !== false) ecarts.push('source, auteur ou lecture_seule');
+  if (m.le !== '2026-12-18T21:42:00Z') ecarts.push('date différente du commentaire 7854139107');
+  if (!/^PostgreSQL 17\.6\b/.test(m.moteur || '')) ecarts.push('moteur');
+  if (!/7854139107/.test(fiche.valide_par || '') || !/7853912748/.test(fiche.valide_par || '')) ecarts.push('valide_par ne cite pas 7854139107 et 7853912748');
+  if (fiche.valide_le !== '2026-12-18') ecarts.push('valide_le');
+  if (!/7854139107/.test(m.outil || '') || !/begin\/commit/.test(m.outil || '')) ecarts.push('outil');
+  if (!/db5f4aa1/.test(m.identite_constatee || '') || !/Production non appliquee/.test(m.identite_constatee || '')) ecarts.push('identité constatée');
+  if (!String(blob).startsWith('db5f4aa1')) ecarts.push('le fichier a changé depuis la mesure');
+  for (const t of CHIFFRES_MESURE) if (!String(m.verdict || '').includes(t)) ecarts.push(`verdict sans « ${t} »`);
+  if (!/4 503 \/ 4 721 \/ 4 283 ms/.test(fiche.trace || '') || !/7 467 lignes/.test(fiche.trace || '')) ecarts.push('trace sans la mesure avant I5');
+  if (!/VOLUME-SR/.test(fiche.prochaine_action || '') || !/apres la Production/.test(fiche.prochaine_action || '')) ecarts.push('prochaine_action sans le volume restant');
+  return ecarts;
+}
 function verifierFiche(fiche, blob) {
   const ecarts = [];
   if (!fiche) return ['fiche absente'];
   if (fiche.etat !== 'atomique_ou_procedure_speciale') ecarts.push(`état ${fiche.etat}`);
   if (fiche.procedure !== 'supabase/retours/20261219120000_retour_stock_rapprochement.sql') ecarts.push('procédure');
   if (!fs.existsSync(path.join(__dirname, String(fiche.procedure || '')))) ecarts.push('procédure introuvable');
-  if ('mesure' in fiche) ecarts.push('mesure présente : elle revient à Guardian');
   if (!String(fiche.trace || '').includes(blob)) ecarts.push('trace sans le blob du fichier');
-  if (!/MESURE_ABSENTE/.test(fiche.trace || '')) ecarts.push('trace sans MESURE_ABSENTE');
+  ecarts.push(...verifierMesure(fiche, blob));
   const oc = fiche.objets_crees || [];
   if (!oc.includes('function nexus_stock_lire_etat_donnees') || !oc.includes('index idx_stock_releves_site_article_norm_nom') || !oc.includes('index idx_products_site_code_barres_norm')) ecarts.push('objets_crees');
   if (!/A7/.test(fiche.justification || '') || !/gerant/.test(fiche.justification || '')) ecarts.push('A7 réservé au gérant non dit');
@@ -365,7 +394,7 @@ testSync('R1 à R9 : la migration est conforme', () => {
 testSync('R10 : le retour arrière rétablit exactement l\'état d\'avant', () => {
   assert.deepStrictEqual(verifierRetour(retour), []);
 });
-testSync('R11 : fiche de qualification atomique, sans mesure, blob cité', () => {
+testSync('R11 : fiche atomique, blob cité, mesure de Guardian 7854139107 au blob du fichier', () => {
   assert.deepStrictEqual(verifierFiche(FICHE, blobGit(sql)), []);
 });
 testSync('R13 : garde de l\'outil, deux égalités lues dans cv (site et code-barres)', () => {
@@ -470,7 +499,23 @@ MUTANTS_RETOUR.forEach(([nom, muter]) => {
 });
 
 const MUTANTS_FICHE = [
-  ['mesure inventée', f => { f.mesure = { source: 'catalogue' }; }],
+  ['mesure retirée', f => { delete f.mesure; }],
+  ['mesure réduite à une source', f => { f.mesure = { source: 'catalogue' }; }],
+  ['blob de la mesure faux', f => { f.mesure.blob_migration = 'ff98d64d' + f.mesure.blob_migration.slice(8); }],
+  ['mesure datée autrement que le commentaire', f => { f.mesure.le = '2026-12-18T21:31:10Z'; }],
+  ['valide_par ne cite plus 7854139107', f => { f.valide_par = f.valide_par.replace('7854139107', '7853912748'); }],
+  ['valide_par ne cite plus 7853912748', f => { f.valide_par = f.valide_par.replace('7853912748', 'Guardian'); }],
+  ['moteur changé', f => { f.mesure.moteur = 'PostgreSQL 15.8 (Test)'; }],
+  ['temps altéré', f => { f.mesure.verdict = f.mesure.verdict.replace('324 / 22 / 22 ms', '324 / 22 / 220 ms'); }],
+  ['exactitude altérée', f => { f.mesure.verdict = f.mesure.verdict.replace('123 produits sur 123', '122 produits sur 123'); }],
+  ['classe ambigu recomptée', f => { f.mesure.verdict = f.mesure.verdict.replace('ambigu 18', 'ambigu 17'); }],
+  ['fuite entre sites effacée', f => { f.mesure.verdict = f.mesure.verdict.replace('aucune fuite entre sites', 'fuite non mesuree'); }],
+  ['md5 du corps altéré', f => { f.mesure.verdict = f.mesure.verdict.replace('8df54a50', '8df54a51'); }],
+  ['I5 absent de la mesure', f => { f.mesure.verdict = f.mesure.verdict.replace('idx_products_site_code_barres_norm present', 'index present'); }],
+  ['volume restant effacé du verdict', f => { f.mesure.verdict = f.mesure.verdict.replace('RESTE sur Test (A et B)', 'retire de Test'); }],
+  ['prochaine_action sans le volume', f => { f.prochaine_action = 'GO Production du gerant.'; }],
+  ['mesure avant I5 effacée de la trace', f => { f.trace = f.trace.replace('4 503 / 4 721 / 4 283 ms', 'plusieurs secondes'); }],
+  ['Production dite appliquée', f => { f.mesure.verdict = f.mesure.verdict.replace('Production non appliquee', 'Production appliquee'); }],
   ['état additif', f => { f.etat = 'additive_compatible_avant_code'; }],
   ['procédure inexistante', f => { f.procedure = 'supabase/retours/absent.sql'; }],
   ['blob effacé de la trace', f => { f.trace = f.trace.replace(/[0-9a-f]{40}/, '0'.repeat(40)); }],
