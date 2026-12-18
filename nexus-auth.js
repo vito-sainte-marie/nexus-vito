@@ -83,6 +83,8 @@ const nexusClient = supabase.createClient(NEXUS_SUPABASE_URL, NEXUS_SUPABASE_ANO
   }
 
   const pagesStockMoteur=['NEXUS-App-v1.html','NEXUS-Cockpit-v2.html','NEXUS-Scanner-v1.html','NEXUS-Radar-Manager-v1.html','NEXUS-Centre-Intelligence-v1.html'];
+  // STOCK-RAPPROCHEMENT (écran) : les phrases de l'état « ambigu » et de la carte regroupée sont dans nexus-vocabulaire.js ; chargé ici seulement s'il ne l'est pas déjà par la page.
+  if(NexusPage.est(pagesStockMoteur) && !window.NexusVocab && !document.querySelector('script[src^="nexus-vocabulaire.js"]')){const s=document.createElement('script');s.src=NexusBuild.versionner('nexus-vocabulaire.js');s.defer=true;document.head.appendChild(s);}
   if(NexusPage.est(pagesStockMoteur)){const s=document.createElement('script');s.src=NexusBuild.versionner('nexus-stock-moteur.js');s.defer=true;document.head.appendChild(s);}
   const pagesDecisionStock=['NEXUS-App-v1.html','NEXUS-Cockpit-v2.html','NEXUS-Centre-Intelligence-v1.html'];
   if(NexusPage.est(pagesDecisionStock)) ['nexus-reappro-stock-v1.js','nexus-conseiller-stock-v3.js'].forEach(src=>{const s=document.createElement('script');s.src=NexusBuild.versionner(src);s.defer=true;document.head.appendChild(s);});

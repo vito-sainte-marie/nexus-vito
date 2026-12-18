@@ -92,7 +92,9 @@
     etat=normaliserEtat(etat);
     if(!etat) return {titre:'Stock indisponible',detail:'Aucune source de stock exploitable.',niveau:'insuffisant'};
     const c=comparer(etat);
-    if(etat.stock_reference_nature==='indisponible') return {titre:'Stock indisponible',detail:'Ni inventaire physique ni stock théorique rapproché.',niveau:'insuffisant'};
+    // A9 : `rapprochement` est la valeur du moteur SQL ; ici on ne fait que la lire. Un seul libellé (état « ambigu »), pris dans nexus-vocabulaire.js.
+    const vocabAmbigu=etat.rapprochement==='ambigu'&&window.NexusVocab&&window.NexusVocab.stockRapprochement?window.NexusVocab.stockRapprochement.ambigu:null;
+    if(etat.stock_reference_nature==='indisponible') return {titre:'Stock indisponible',detail:vocabAmbigu||'Ni inventaire physique ni stock théorique rapproché.',niveau:'insuffisant'};
     if(etat.stock_reference_nature==='reel'&&etat.stock_theorique==null) return {titre:'Stock réel disponible',detail:etat.transferts_internes_integres?'Inventaire physique disponible. Les transferts internes postérieurs sont intégrés sans modifier le total global.':'Inventaire physique disponible. Aucun stock théorique n’est actuellement rapproché.',niveau:etat.stock_reference_confiance};
     if(etat.stock_reference_nature==='theorique') return {titre:'Stock théorique uniquement',detail:'Aucun inventaire physique exploitable. NEXUS conserve la valeur importée comme théorie, sans la présenter comme stock réel.',niveau:'theorique'};
     if(c.comparable) return {titre:'Réel et théorique comparables',detail:'Les deux mesures sont suffisamment proches dans le temps pour interpréter leur écart.',niveau:etat.stock_reference_confiance};
