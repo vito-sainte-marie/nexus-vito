@@ -17,6 +17,8 @@
 //   RÈGLE 3. La fonction et son enveloppe ne changent pas : leurs fichiers
 //            gardent leur empreinte Git.
 //   RÈGLE 4. L'attente du verrou est bornée (set local lock_timeout = '3s').
+//   RÈGLE 5. La fiche de qualification porte la mesure de Guardian (7848968358)
+//            liée au blob recalculé du fichier.
 //
 // Chaque règle est éprouvée par des mutants : une copie altérée du fichier,
 // en mémoire, que la vérification DOIT refuser.
@@ -168,4 +170,47 @@ testSync('mutant refusé : la fonction source change d\'expression (l.48)', () =
   const altere = lignesFonction[47].replace("nullif(btrim(s.code_barres),'')", "nullif(trim(s.code_barres),'')");
   assert.notStrictEqual(altere, lignesFonction[47]);
   assert.throws(() => extraire(minifier(altere), /and(nullif\(btrim\(s\.code_barres\),''\))=p\.code_barres/, 'bras code-barres (l.48)'));
+});
+
+// RÈGLE 5 (Guardian 7848968358, 18/12). La mesure du protocole #653 sur Test est
+// inscrite dans la fiche 20261216120000 et liée au blob RECALCULÉ du fichier :
+// toute modification de la migration la rend périmée et rougit cette épreuve.
+// Les chiffres sont ceux du commentaire, rien d'autre.
+const FICHE = JSON.parse(fs.readFileSync(path.join(__dirname, 'docs', 'deploiement', 'qualification-ordre-migration-code.json'), 'utf8')).migrations['20261216120000'];
+function mesureFiche(fiche, blobFichier) {
+  const m = fiche && fiche.mesure;
+  assert.ok(m, 'mesure présente');
+  assert.strictEqual(m.blob_migration, blobFichier, 'blob de la mesure = blob du fichier');
+  assert.strictEqual(m.blob_provenance, 'git hash-object supabase/migrations/20261216120000_stock_etat_index.sql');
+  assert.ok(m.source === 'catalogue' && m.par === 'Guardian' && m.le === '2026-12-18T17:59:09Z' && m.lecture_seule === false && /PostgreSQL 17\.6/.test(m.moteur), 'source, auteur, horodatage du commentaire 7848968358, moteur');
+  assert.ok(/7848968358/.test(fiche.valide_par) && /7848968358/.test(m.outil), 'valide_par et outil citent 7848968358');
+  for (const t of ['part_avec_code_barres = 0', '7 295 / 6 295 / 6 282 ms', '19 / 12 / 11 ms', '38 / 12 / 12 ms', '12 347 ms', '164 ms', 'I2 site_article_norm 408 kB', 'a = b vrai', 'I1 garde', 'VOLUME-653', 'RESTE sur le site de test', 'Production non appliquee'])
+    assert.ok(m.verdict.includes(t), `verdict : « ${t} »`);
+  assert.ok(/VOLUME-653/.test(fiche.prochaine_action), 'prochaine_action : volume restant sur Test');
+}
+testSync('règle 5 : mesure Guardian 7848968358 présente, blob égal au fichier, chiffres du commentaire', () => {
+  mesureFiche(FICHE, blobGit(sql));
+});
+testSync('règle 5 : la garde ordre migration → code qualifie la fiche', () => {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'outils', 'garde-ordre-migration-code.js'), 'HEAD', 'origin/production'], { cwd: __dirname, encoding: 'utf8' });
+  if (r.status !== 0 && /origin\/production/.test(r.stderr + r.stdout) && /unknown revision|bad revision|ambiguous/i.test(r.stderr + r.stdout)) { console.log('  (origin/production absente : garde non rejouée ici)'); return; }
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+const MUTANTS_FICHE = [
+  ['mesure retirée', f => { delete f.mesure; }],
+  ['mesure datée autrement que le commentaire', f => { f.mesure.le = '2026-12-18T12:00:00Z'; }],
+  ['valide_par ne cite plus 7848968358', f => { f.valide_par = 'Guardian'; }],
+  ['volume restant effacé du verdict', f => { f.mesure.verdict = f.mesure.verdict.split('VOLUME-653').join('volume'); }],
+  ['I1 retiré du verdict', f => { f.mesure.verdict = f.mesure.verdict.replace('I1 garde', 'I1 retire'); }],
+  ['durée sans index altérée', f => { f.mesure.verdict = f.mesure.verdict.replace('12 347 ms', '1 234 ms'); }],
+];
+MUTANTS_FICHE.forEach(([nom, muter]) => {
+  testSync(`mutant refusé (fiche) : ${nom}`, () => {
+    const f = JSON.parse(JSON.stringify(FICHE));
+    muter(f);
+    assert.throws(() => mesureFiche(f, blobGit(sql)));
+  });
+});
+testSync('mutant refusé (fiche) : fichier modifié après la mesure', () => {
+  assert.throws(() => mesureFiche(FICHE, blobGit(sql + '\n')));
 });

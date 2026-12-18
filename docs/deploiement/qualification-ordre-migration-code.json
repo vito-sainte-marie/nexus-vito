@@ -2968,11 +2968,23 @@
         "idx_decenium_snapshot_lignes_site_produit"
       ],
       "objets_constates": [],
-      "valide_par": null,
-      "valide_le": null,
-      "mesure_a_faire": "NON MESUREE pour cette migration : Claude n'a lu ni ecrit aucune base. Guardian (7845568924, 18/12) a mesure en lecture seule, avec le GO du gerant, la fonction en Production sur le site pilote SANS ces index (environ 3 s pour 123 produits, statement_timeout 8 s) : c'est l'etat de depart, pas une mesure de cette migration. Il n'y a donc pas de champ mesure, et la garde refuse cette migration (MESURE_ABSENTE) tant qu'une mesure sur Test (volume fictif outils/stock-etat-volume-test.sql, index presents au catalogue, plan avec Index Scan ou Bitmap sur les index, egalite outils/stock-etat-egalite-json.sql rendant EGALITE_OK) n'a pas ete inscrite ici avec blob_migration 26e1e5a0f3a1a85b89afde77bbcbf828cb55c470.",
-      "prochaine_action": "GO distincts du gerant : Test (protocole de la PR #653 : volume de 28 000 releves avec les parametres mesures par Guardian en Production (7846771032 : part_avec_code_barres 0, part_hors_produits 1, 2 926 articles, 9 jours), explain avant, application chronometree, explain apres, egalite, volume de 56 000, explain, jeu mixte optionnel pour I1, mesure de I1 : taille, creation, cout d'ecriture, plan sans I1, retrait), puis Production. Question posee a Guardian : garder I1, vide aujourd'hui, ou le retirer. Rien n'est applique au 18/12.",
-      "trace": "#409 ; Guardian 7791998565, 7792212315, 7845568924 et 7846771032 ; branche claude/stock-etat-index."
+      "valide_par": "Guardian (protocole #653 execute sur Test, commentaire 7848968358)",
+      "valide_le": "2026-12-18",
+      "prochaine_action": "GO Production du gerant, demande par Guardian apres cette mesure. Rien n'est applique en Production au 18/12. Sur Test, le volume VOLUME-653 (56 000 releves marques) reste a retirer avec l'accord du gerant.",
+      "trace": "#409 ; Guardian 7791998565, 7792212315, 7845568924 et 7846771032 ; branche claude/stock-etat-index. Mesure attendue (avant 7848968358) : NON MESUREE pour cette migration : Claude n'a lu ni ecrit aucune base. Guardian (7845568924, 18/12) a mesure en lecture seule, avec le GO du gerant, la fonction en Production sur le site pilote SANS ces index (environ 3 s pour 123 produits, statement_timeout 8 s) : c'est l'etat de depart, pas une mesure de cette migration. Il n'y a donc pas de champ mesure, et la garde refuse cette migration (MESURE_ABSENTE) tant qu'une mesure sur Test (volume fictif outils/stock-etat-volume-test.sql, index presents au catalogue, plan avec Index Scan ou Bitmap sur les index, egalite outils/stock-etat-egalite-json.sql rendant EGALITE_OK) n'a pas ete inscrite ici avec blob_migration 26e1e5a0f3a1a85b89afde77bbcbf828cb55c470. MESURE REMPLIE le 18/12 sur l'autorisation de Guardian 7848968358 (chiffres de ce commentaire seulement) ; blob 26e1e5a0 recalcule par git hash-object, identique au blob mesure. Question I1 tranchee : garde. Volume VOLUME-653 restant sur le site de test.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-18T17:59:09Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "scripts de la PR #653 executes tels quels sur Test, tete b710baeb, variables psql passees par set_config ; migration appliquee au blob 26e1e5a0 ; plans et durees de nexus_stock_lire_etat_donnees, egalite du JSON dans une meme transaction (commentaire 7848968358)",
+        "identite_constatee": "Test, site de test nexus-station-test (fictif), migration appliquee au blob 26e1e5a0 (commentaire 7848968358) ; Production non appliquee.",
+        "lecture_seule": false,
+        "moteur": "PostgreSQL 17.6 (Test, commentaire 7848968358)",
+        "verdict": "Mesures de Guardian sur Test (commentaire 7848968358). REPARTITION reprise de Production : part_avec_code_barres = 0, part_hors_produits = 1, 2 926 articles, 123 produits, 5 700 lignes de snapshot. DUREES de nexus_stock_lire_etat_donnees : sans index, 28 000 releves, 7 295 / 6 295 / 6 282 ms ; migration appliquee (blob 26e1e5a0), 28 000 releves, 19 / 12 / 11 ms ; index presents, 56 000 releves (18 jours), 38 / 12 / 12 ms ; index desactives (enable_*scan = off), 56 000 releves, 12 347 ms, au-dela du statement_timeout de 8 s. CONSTRUCTION des trois index : 164 ms, sous le lock_timeout de 3 s. TAILLES : I2 site_article_norm 408 kB, I3 64 kB, I1 site_code_barres_norm 8 kB (vide). EGALITE du JSON dans une meme transaction, index actifs puis desactives : a = b vrai a 28 000 (135 elements) et a 56 000 ; entre deux transactions le md5 change car le JSON contient des champs dependant de now() : seule la comparaison dans une meme transaction est probante. GAIN : environ x500, le temps ne grossit plus avec le volume. DECISION DE GUARDIAN : I1 garde (8 kB, cout d'ecriture nul tant que les exports n'ont pas de code-barres). ETAT DE TEST A CONNAITRE : le script de retrait n'a PAS abouti (confirmation du gerant expiree) ; le volume VOLUME-653 (56 000 releves marques) RESTE sur le site de test, a retirer avec l'accord du gerant. Production non appliquee, rien n'y a ete mesure ; migration : un GO distinct du gerant.",
+        "blob_migration": "26e1e5a0f3a1a85b89afde77bbcbf828cb55c470",
+        "blob_provenance": "git hash-object supabase/migrations/20261216120000_stock_etat_index.sql"
+      }
     },
     "20261217100000": {
       "etat": "atomique_ou_procedure_speciale",
