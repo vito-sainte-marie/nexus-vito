@@ -341,7 +341,11 @@ calendrierSite(brut); ok(true, 'règle 16 : calendrier du site, un seul élémen
 conditionsUniques(brut); ok(true, 'règle 17 : aucun élément compté dans N ne partage la condition de lecture d\'un autre');
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
-ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && /plan d'exécution/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), plan d\'exécution à mesurer, procédure présente');
+const octets = fs.readFileSync(path.join(D, FICHIER));
+const blobFichier = require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + octets.length + '\0'), octets])).digest('hex');
+const m = q && q.mesure;
+ok(q && q.etat === 'additive_compatible_avant_code' && q.valide_le === '2026-12-18' && /7838848162/.test(q.valide_par) && /7839214655/.test(q.valide_par) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification : additive, validée le 18/12 sur les mesures Guardian 7838848162 et 7839214655, procédure présente');
+ok(m && m.source === 'catalogue' && m.par === 'Guardian' && m.blob_migration === blobFichier && m.blob_provenance === 'git hash-object ' + FICHIER && /72 ms/.test(m.verdict) && /N = 19/.test(m.verdict) && /aucun acces croise/.test(m.verdict) && /CREATEUR : non mesurable sur Test/.test(m.verdict) && /92f73aa2\.\.\. \(abrege par Guardian\)/.test(m.identite_constatee), 'mesure : blob égal au fichier de migration (' + blobFichier.slice(0, 8) + '), chiffres Guardian, md5 abrégé tel que donné, créateur à voir en Production');
 const proc = lire(PROCEDURE);
 ok((proc.match(/^### \d+\. /gm) || []).length === 12 && proc.includes('le second site') && proc.includes('mise_en_route_etat') && proc.includes('Accord d\'accès du créateur') && proc.includes('Facultatif'), 'procédure : douze gestes, « le second site », contrôle commun, accord d\'accès du créateur facultatif');
 const ordre = fs.readdirSync(path.join(D, 'supabase/migrations')).filter(f => /^\d{14}_/.test(f)).sort();
