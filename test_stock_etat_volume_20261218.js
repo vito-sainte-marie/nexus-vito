@@ -282,7 +282,7 @@ const mutants = [
   ['retrait qui oublie les lignes de snapshot', () => verifierRetraitSymetrique(remplacer('retrait', "where l.site = v_site and l.designation_brute like c_marque || ' %'", "where l.site = v_site and l.designation_brute like c_marque || '%'"))],
   ['égalité qui valide', () => verifierSansEcriture(remplacer('egalite', '\nrollback;\n', '\ncommit;\n'))],
   ['égalité qui supprime', () => verifierSansEcriture(remplacer('egalite', '\nrollback;\n', '\ndelete from public.stock_releves;\nrollback;\n'))],
-  ['égalité qui crée une table durable', () => verifierSansEcriture(remplacer('egalite', 'create temp table egalite653_j on commit drop', 'create table egalite653_j'))],
+  ['égalité qui crée une table durable', () => verifierSansEcriture(remplacer('egalite', 'create temp table egalite653_j (', 'create table egalite653_j ('))],
   ['explain hors lecture seule', () => verifierSansEcriture(remplacer('explain', 'begin read only;', 'begin;'))],
   ['parts qui écrivent', () => verifierSansEcriture(remplacer('part', 'rollback;', "insert into public.stock_releves (site) values ('x');\nrollback;"))],
   ['J2 sans interdiction des index', () => verifierComparaison(remplacer('egalite', 'set local enable_bitmapscan = off;', ''))],

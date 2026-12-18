@@ -311,7 +311,7 @@ begin
   insert into public.products (site, periode_debut, periode_fin, categorie, article, code_barres, quantite)
   select v_site, make_date(2000, 1 + n % 12, 1), (make_date(2000, 1 + n % 12, 1) + interval '1 month - 1 day')::date, c_marque,
          c_marque || ' vente hors ' || lpad(n::text, 6, '0'), '3719' || lpad(n::text, 9, '0'), 1
-    from generate_series(1, greatest(v_nb_ventes - v_n_ventes, 0)) n;
+    from generate_series(1, greatest(v_nb_ventes - v_n_ventes, 0)::int) n;
 
   -- Ventes, site B : le code-barres des produits AUCUN de A sous le nom d'un article relevé sur A.
   insert into public.products (site, periode_debut, periode_fin, categorie, article, code_barres, quantite)
