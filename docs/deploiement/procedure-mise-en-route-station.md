@@ -1,0 +1,136 @@
+# Mise en route d'une station : les 12 gestes
+
+MULTISITE-C1, étape B. Découpage décidé par Guardian (commentaire 7827995016), d'après l'inventaire de l'étape A (lecture d'agent sur banc, non rejouée contre une base).
+
+Ce document dit, pour le second site, qui fait chaque geste, où, et quel contrôle prouve qu'il est fait. Il ne contient aucun nom de personne, aucun nom de station et aucune valeur réelle : `:site` désigne l'identifiant du second site, à fournir au moment du geste.
+
+## Hors de ce lot
+
+- **C2, corrections de code (lot à venir)** : sauvegarde Q1/Q2 du planning par upsert ; message quand un écran qui fait un UPDATE ne touche aucune ligne ; remplacement de CUVES_PAR_DEFAUT par « Cuves à configurer dans Paramètres Station » ; variable SITE des workflows de calendrier ; fuseau du site pilote écrit en dur ; TVA réservée au site pilote.
+- **C3, amorçage (lot à venir, sur GO du gérant)** : scripts idempotents dans `outils/`, exécutés par Guardian, pour les gestes 3 à 9 et 11. Tant que C3 n'existe pas, ces gestes restent du SQL manuel, exécuté par Guardian sur GO.
+- L'écran qui affiche l'état de mise en route appartient à l'agent des pages. Ce lot ne livre que la fonction qu'il lira.
+
+## Le contrôle commun : `mise_en_route_etat(:site)`
+
+La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat.sql` crée `public.mise_en_route_etat(p_site text)`. Elle rend une ligne par élément : `cle`, `theme`, `classe`, `etat`, `detail`.
+
+- **Lecture seule, SECURITY INVOKER** : la RLS de l'appelant filtre. Le gérant voit son site. Le créateur ne le voit que si `acces_createur_autorise` est vrai (geste 12).
+- **États** :
+  - `fait` : constaté ;
+  - `partiel` : commencé, incomplet ;
+  - `a_faire` : absence constatée par un compte qui a le droit de la voir ;
+  - `inconnu` : illisible pour ce compte, ou invérifiable en lecture seule.
+- **Un `inconnu` n'est jamais un `a_faire`.** Appelée par un employé sans rôle de gestion, la fonction ne rend que des `fait` ou des `inconnu`. Pour un état complet, appelez-la en manager ou gérant du site.
+- Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : comptes Auth, worker OCR, partage du classeur, workflows de calendrier, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur.
+
+Appel, depuis une session connectée au site :
+
+```sql
+select cle, classe, etat, detail from public.mise_en_route_etat(:site);
+```
+
+## Préalable du créateur : la fiche site
+
+| qui | où | preuve |
+|---|---|---|
+| créateur | Admin-Sites (fiche site, fuseau obligatoire) | `site_fiche` et `site_fuseau` à `fait` |
+
+Sans fiche visible, tous les éléments sont `inconnu`.
+
+## Les 12 gestes, dans l'ordre
+
+### 1. Comptes, dont un manager ou un gérant, avec site_id explicite
+
+- **Qui** : le créateur, en console service_role.
+- **Où** : `docs/deploiement/procedure-creation-compte-employe.md`. Contrôle du prénom unique (`outils/controle-prenom-unique.sql`), puis ligne `employees` avec `site_id` explicite, puis utilisateur Auth de même id.
+- **Preuve** :
+  - `equipe_comptes` et `equipe_encadrement` à `fait` ;
+  - `equipe_auth` reste `inconnu` : le créateur lance `outils/recette/connexion_lot1/02_controle_email_opaque.sql`, 0 ligne attendue.
+
+### 2. Horaires des quarts dans Paramètres Station
+
+- **Qui** : le gérant (ou un manager du site).
+- **Où** : Paramètres Station, bloc des horaires. L'enregistrement fait un upsert et crée la ligne station. Il doit précéder tout écran qui ne fait que des UPDATE : sans ligne, ces écrans perdent la saisie sans message (correction C2).
+- **Preuve** : `station_ligne` et `station_horaires` à `fait`.
+- **Dans la foulée** : les cuves, dans le même écran. Preuve : `carburant_cuves` à `fait`. Aujourd'hui, sans cuve, l'écran Carburants montre des capacités par défaut qui ne sont pas celles du second site (correction C2).
+
+### 3. Zones et catégories d'inventaire
+
+- **Qui** : Guardian, sur GO. Script C3 à venir ; aujourd'hui SQL manuel, sur le modèle du site fantôme.
+- **Où** : `inventaire_zones` (codes piste et boutique au moins) et `inventaire_categories`. Aucun écran ne les crée.
+- **Preuve** : `inventaire_zones` et `inventaire_categories` à `fait`. Une seule des deux zones donne `partiel`.
+
+### 4. Missions récurrentes et règles du coach FDJ
+
+- **Qui** : Guardian, sur GO.
+- **Où** : `mission_catalog` et `coach_rules`. Leurs clés primaires sont globales : il faut des identifiants propres au second site, jamais ceux du site pilote.
+- **Preuve** : `missions_catalogue` et `fdj_coach` à `fait`.
+
+### 5. Réglages FDJ
+
+- **Qui** : Guardian, sur GO, en service_role (authenticated n'a ni INSERT ni upsert sur cette table).
+- **Où** : une ligne `fdj_site_settings` pour le site. Ensuite, le gérant règle les valeurs dans FDJ Paramètres.
+- **Preuve** : `fdj_reglages` à `fait`.
+
+### 6. Configuration de commande carburant
+
+- **Qui** : Guardian, sur GO. Aucun écran.
+- **Où** : `station_config.carburant_commande_config` : jours de commande et maximum camion, valeurs données par le gérant.
+- **Preuve** : `carburant_commande` à `fait`. `partiel` signifie que la configuration par défaut est en place sans jours de commande.
+
+### 7. Configuration du réappro
+
+- **Qui** : Guardian, sur GO. Aucun écrivain dans le code.
+- **Où** : `nexus_stock_reappro_config`, ligne du site.
+- **Preuve** : `reappro_config` à `fait` (ligne active) ; `partiel` si la ligne existe mais reste inactive.
+
+### 8. Premier droit valider des objectifs
+
+- **Qui** : Guardian, sur GO, pour le titulaire désigné par le gérant.
+- **Où** : `outils/designer-habilitation-objectifs-production.sql`. Les droits suivants s'accordent à l'écran par ce premier titulaire.
+- **Preuve** : `objectifs_valider` à `fait`, visible seulement par le titulaire. Pour les autres comptes, l'élément reste `inconnu` : la politique de lecture ne montre pas la ligne.
+
+### 9. Référentiel de délégation et de supervision
+
+- **Qui** : Guardian, sur GO, en service_role.
+- **Où** : `select public.supervision_referentiel_initial(:site);` (20261130100000 l.179).
+- **Preuve** : `supervision_referentiel` reste `inconnu`, car ces tables sont fermées à authenticated. En service_role, Guardian constate au moins une ligne pour le site dans `delegation_versions` et dans `supervision_delais`.
+
+### 10. Worker OCR dédié
+
+- **Qui** : le créateur.
+- **Où** : un processus du worker par site, avec `NEXUS_SITE` égal à l'identifiant du second site. Si la variable est oubliée, le worker traite le site pilote.
+- **Preuve** :
+  - `import_worker_ocr` reste `inconnu` ;
+  - le créateur constate un battement récent du site dans `moteur_documentaire_etat` ;
+  - la Boîte de réception n'affiche plus « état inconnu ».
+
+### 11. Fériés et vacances
+
+- **Qui** : Guardian, sur GO, ou le gérant à l'écran.
+- **Où** :
+  - les workflows `calendrier-feries.yml` et `calendrier-vacances.yml` ne prennent pas encore la variable SITE (correction C2) : ne les relancez pas pour le second site ;
+  - en attendant, saisie dans Paramètres Inventaire, ou chargement par Guardian.
+- **Preuve** :
+  - `calendrier_site` à `fait` (les deux types présents) ; `partiel` s'il en manque un ;
+  - `calendrier_workflows` reste `inconnu` jusqu'à C2.
+
+### 12. Accès du créateur
+
+- **Qui** : décision du gérant. Aucun écran trouvé : écrit par Guardian, sur GO du gérant.
+- **Où** : `sites.acces_createur_autorise`.
+- **Preuve** : `acces_createur` à `fait`. Le créateur voit alors le site dans `mise_en_route_etat`.
+
+## Après les 12 gestes
+
+| élément | qui | preuve |
+|---|---|---|
+| Premier import | manager ou gérant, écran Import | `import_premier` à `fait` |
+| Classeur des recettes | gérant (Paramètres Station), partage par le créateur | `import_sheets` reste `inconnu` tant que le partage n'est pas vérifié par le créateur |
+
+Un site est prêt quand plus aucun élément de classe `bloquant` n'est à `a_faire`, et que chaque `inconnu` bloquant a été levé par le contrôle du créateur indiqué ci-dessus.
+
+## Ce que ce document ne prouve pas
+
+- Les politiques de lecture citées sont celles du dépôt. 22 migrations ont été appliquées sans fichier : Guardian vérifie le comportement de la fonction sur Test, avec un JWT simulé par rôle (gérant, employé, créateur avec et sans consentement), avant toute promotion.
+- La fonction n'a été exécutée contre aucune base par l'auteur de ce lot.

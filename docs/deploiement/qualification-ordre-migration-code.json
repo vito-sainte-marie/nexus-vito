@@ -3068,6 +3068,18 @@
         "blob_migration": "3a522dca7c6dac483c3d50d5e45a5c5e183873d8",
         "blob_provenance": "git hash-object supabase/migrations/20261218100000_station_config_localisation_insite360.sql"
       }
+    },
+    "20261219100000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "MULTISITE-C1 etape B (PR brouillon, decoupage Guardian 7827995016) : cree une seule fonction, public.mise_en_route_etat(p_site text), STABLE, SECURITY INVOKER, search_path explicite, sans aucune ecriture ni DDL dans son corps. Aucune table, colonne, politique ni donnee. REVOKE de public et d'anon, GRANT EXECUTE a authenticated seul. ORDRE VIS-A-VIS DU CODE : la migration peut preceder le code, aucun ecran ne l'appelle encore (l'ecran anime appartient a l'agent de page).",
+      "objets_crees": [
+        "function mise_en_route_etat"
+      ],
+      "objets_constates": [],
+      "procedure": "docs/deploiement/procedure-mise-en-route-station.md",
+      "valide_par": "Guardian (decoupage 7827995016)",
+      "valide_le": null,
+      "trace": "MULTISITE-C1 etape B ; Guardian 7827995016 ; retour arriere : drop function if exists public.mise_en_route_etat(text). Pas de mesure : le champ `mesure` est A FAIRE par Guardian apres application sur Test (catalogue : une fonction, prosecdef faux, provolatile s, proconfig search_path ; ACL : EXECUTE pour authenticated, ni public ni anon ; appel sous JWT simule manager, gerant, employe et createur avec et sans consentement). La garde rougira (MESURE_ABSENTE) tant qu'il n'est pas rempli, avec blob_migration = git hash-object du fichier de migration, empreinte a recalculer si le fichier change."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
