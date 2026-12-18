@@ -177,7 +177,7 @@ Interaction avec les champs existants :
 - **I4, nouveau, remplace I2** : `create index if not exists idx_stock_releves_site_article_norm_nom on public.stock_releves (site, (public.produits_norm_nom(article)));`. Non partiel, puisque la branche (c) ne filtre plus sur le code-barres du relevé. Il sert trois accès : l'`exists` de (b), le relevé de (b) et le relevé de (c). Variante à mesurer : `(site, (produits_norm_nom(article)), releve_le desc, importe_le desc)`, qui permet de lire directement le dernier relevé au lieu de trier les relevés d'un même article (en moyenne une dizaine par article selon les valeurs par défaut de #653 : 28 000 relevés pour 2 926 articles). La forme retenue est celle que la mesure départage.
 - **I2 : supprimé dans la même migration**, après la création d'I4, puisqu'aucune requête ne le lit plus. Si A2 garde `lower()`, I2 est conservé et I4 prend l'expression `lower(produits_norm_nom(article))`.
 - **I1 et I3 : conservés**, inchangés. I1 ne coûte presque rien (index partiel vide) et redeviendra utile le jour où l'export portera des codes-barres.
-- **I5, optionnel** : `products (site, (nullif(btrim(code_barres),''))) where nullif(btrim(code_barres),'') is not null`. Aujourd'hui `products` n'a que `idx_products_lookup (site, categorie, article, periode_debut)` (supabase/migrations/20260101000000_baseline_pre_existing_schema.sql:1333) : la branche (b) parcourrait toutes les lignes du site pour chaque produit suivi. I5 n'entre dans la migration que si la mesure montre un gain.
+- **I5, retenu après mesure** : `products (site, (nullif(btrim(code_barres),''))) where nullif(btrim(code_barres),'') is not null`. Aujourd'hui `products` n'a que `idx_products_lookup (site, categorie, article, periode_debut)` (supabase/migrations/20260101000000_baseline_pre_existing_schema.sql:1333) : la branche (b) parcourrait toutes les lignes du site pour chaque produit suivi. La mesure de Guardian sur Test (commentaire 7853912748, PR #670) l'a tranché : exactitude conforme, mais 4 503 / 4 721 / 4 283 ms sans I5 pour un plafond de 100 ms ; avec I5, dans une transaction annulée, 31 / 21 / 21 ms. I5 entre donc dans la migration 20261219120000, l'expression et le prédicat recopiés de la jointure de cv.
 
 La requête doit écrire `produits_norm_nom(article)` à l'identique de l'index (même fonction, même schéma résolu par `search_path=public`) : c'est la leçon d'I2 (20261216120000:13).
 
@@ -326,7 +326,7 @@ Effet métier à faire valider par le gérant **avant** le GO Production : les 
 ### 7.2 Ordre migration et code
 
 1. Cette fiche, arbitrages rendus.
-2. Incrément « base » : migration (corps + I4 + retrait d'I2 + I5 éventuel), épreuve statique, script d'épreuves sur banc, extension du volume. Migration avant code : le front ignore la clé nouvelle (`normaliserEtat` la recopie), donc l'ordre migration puis code est sûr.
+2. Incrément « base » : migration (corps + I4 + retrait d'I2 + I5), épreuve statique, script d'épreuves sur banc, extension du volume. Migration avant code : le front ignore la clé nouvelle (`normaliserEtat` la recopie), donc l'ordre migration puis code est sûr.
 3. Guardian : volume, égalité, plan et épreuves sur Test ; puis Production sur GO du gérant, et sa propre mesure des comptes par valeur.
 4. Incrément « écran » : libellé dans `nexus-vocabulaire.js`, `expliquer`, puis Scanner, Cockpit, Achats ; recette visuelle de Guardian.
 
@@ -355,7 +355,7 @@ Le retour supprime la clé `rapprochement` : aucun écran ne doit en dépendre 
 - **A5. Nettoyage du code-barres d'inventaire en (a).** Recommandation : (a) reste strictement inchangée (`p.code_barres` brut) ; (b) nettoie. Aligner (a) serait un changement de plus, sans effet aujourd'hui (export sans code-barres).
 - **A6. Règle concurrente `nexus-rapprochement.js`.** Recommandation : suivre la décision du gérant (règle de Produits) et ne pas aligner le moteur sur Optima (accents, minuscules, suffixes) dans ce lot ; consigner la divergence pour un lot ultérieur d'unification.
 - **A7. Cartes Conseiller « théorique seul ».** Tranché par le gérant le 18/12 : une seule carte Conseiller regroupée, *n* fourni par le moteur, liste au niveau 3, carte absente à *n* = 0. Incrément « écran » ; détail, épreuve et mutants en section 6.1.
-- **A8. Index.** Recommandation : I4 non partiel sur `produits_norm_nom(article)` remplace I2 dans la même migration ; I1 et I3 inchangés ; I5 et la forme longue d'I4 seulement si la mesure le justifie.
+- **A8. Index.** Tranché par la mesure : I4 non partiel sur `produits_norm_nom(article)` remplace I2 dans la même migration ; I1 et I3 inchangés ; I5 ajouté sur `products` (mesure de Guardian 7853912748) ; plafond de 100 ms. La forme longue d'I4 seulement si une mesure ultérieure la justifie.
 - **A9. Libellé.** Recommandation : un seul libellé, pour `"ambigu"`, dans `nexus-vocabulaire.js`, d'abord dans `expliquer` et le Scanner ; recette visuelle de Guardian.
 - **A10. Nom de la clé et valeur directe.** Recommandation : `rapprochement`, valeurs `"code_barres"`, `"code_barres_ventes"`, `"nom"`, `"ambigu"`, `"aucun"`.
 
