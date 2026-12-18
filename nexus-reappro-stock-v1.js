@@ -152,10 +152,26 @@
     return {site,actif:true,config,periode:ventes.periode,jours:ventes.jours,analyses};
   }
 
+  // A7 (STOCK-RAPPROCHEMENT, écran) : tous les produits `theorique_seul` tiennent dans UNE carte ; `nombre` est calculé ICI, jamais par la page.
+  // Les textes viennent de nexus-vocabulaire.js (NexusVocab.stockRapprochement) ; sans lui, aucune carte n'est inventée avec des mots en dur.
+  function carteGroupee(groupe){
+    const V=(typeof window!=='undefined' && window.NexusVocab && window.NexusVocab.stockRapprochement) ? window.NexusVocab.stockRapprochement.carteTheoriqueSeul : null;
+    if(!V) return null;
+    const nombre=groupe.length;
+    return {
+      candidate_id:'REAPPRO-theorique_seul', ruleId:'R-REAPPRO-THEORIQUE_SEUL', rang:3, moteur:'stock',
+      etat:V.etat, impact_eur:0, article:V.titre(nombre), categorie:null, decision:V.decision, pourquoi:V.pourquoi, impact:V.impact,
+      confiance:'C', validable:false, couverture_jours:null, couverture_horizon:null, stock_source:'theorique',
+      nombre, produits:groupe.map(a=>({produit_id:a.produit_id, article:a.article, categorie:a.categorie}))
+    };
+  }
+
   function candidatsConseiller(resultat){
     if(!resultat || resultat.actif !== true) return [];
-    return (resultat.analyses || [])
-      .filter(a=>['rupture_reelle','couverture_critique','couverture_courte','theorique_seul','reel_trop_ancien'].includes(a.statut))
+    const analyses=resultat.analyses || [];
+    const groupe=analyses.filter(a=>a.statut==='theorique_seul');
+    const cartes=analyses
+      .filter(a=>['rupture_reelle','couverture_critique','couverture_courte','reel_trop_ancien'].includes(a.statut))
       .map(a=>({
         candidate_id:`REAPPRO-${a.statut}-${a.produit_id}`, produit_id:a.produit_id,
         ruleId:`R-REAPPRO-${String(a.statut).toUpperCase()}`, rang:a.rang, moteur:'stock',
@@ -163,13 +179,13 @@
         impact_eur:0, article:a.article, categorie:a.categorie, decision:a.action,
         pourquoi:a.couverture_jours!=null
           ? `Stock réel ${Number(a.stock_reel)} · ventes moyennes ${a.ventes_par_jour.toFixed(2)}/jour · stock estimé ${a.couverture_horizon || ('sur '+a.couverture_jours.toFixed(1)+' jour'+(a.couverture_jours>=2?'s':''))}.`
-          : a.statut==='theorique_seul'
-            ? 'NEXUS ne dispose que d’un stock théorique : aucune commande n’est proposée sans contrôle physique.'
-            : 'La donnée physique disponible n’est pas assez récente pour décider d’un réassort.',
+          : 'La donnée physique disponible n’est pas assez récente pour décider d’un réassort.',
         impact:'Limiter le risque de rupture sans commander sur une donnée de stock incertaine.',
         confiance:a.statut==='rupture_reelle'||a.statut==='couverture_critique'||a.statut==='couverture_courte'?'B':'C',
         validable:false, couverture_jours:a.couverture_jours, couverture_horizon:a.couverture_horizon, stock_source:a.stock_reference_nature
       }));
+    if(groupe.length>0){ const c=carteGroupee(groupe); if(c) cartes.push(c); }
+    return cartes;
   }
 
   window.NexusReappro=Object.freeze({analyserSite,candidatsConseiller,chargerVentes,analyserLigne,chargerConfig});
