@@ -27,7 +27,7 @@ La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat
   - `a_faire` : absence constatée par un compte qui a le droit de la voir ;
   - `inconnu` : illisible pour ce compte, ou invérifiable en lecture seule.
 - **Un `inconnu` n'est jamais un `a_faire`.** Appelée par un employé sans rôle de gestion, la fonction ne rend que des `fait` ou des `inconnu`. Pour un état complet, appelez-la en manager ou gérant du site.
-- Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : partage du classeur, workflows de calendrier, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur. Les comptes de connexion et le worker OCR se prouvent indirectement, sous RLS (Guardian 7829161495), aux gestes 1 et 10. Aucun de ces détails ne cite un nom, un prénom ou une date.
+- Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : partage du classeur, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur. Les comptes de connexion et le worker OCR se prouvent indirectement, sous RLS (Guardian 7829161495), aux gestes 1 et 10. Les workflows de calendrier se lisent dans la donnée qu'ils produisent (Guardian 7829573878), au geste 11. Aucun de ces détails ne cite un nom, un prénom ou une date.
 
 Appel, depuis une session connectée au site :
 
@@ -102,7 +102,8 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 
 - **Qui** : Guardian, sur GO, en service_role.
 - **Où** : `select public.supervision_referentiel_initial(:site);` (20261130100000 l.179).
-- **Preuve** : `supervision_referentiel` reste `inconnu`, car ces tables sont fermées à authenticated. En service_role, Guardian constate au moins une ligne pour le site dans `delegation_versions` et dans `supervision_delais`.
+- **Nature** : élément facultatif (classe `optionnel`, hors compte, sous « Facultatif »), sans effet sur `prete` (Guardian 7829573878). Aucun écran n'appelle le référentiel aujourd'hui. Il passera `bloquant` le jour où un écran l'appellera, dans le lot qui câblera cet écran.
+- **Preuve** : `supervision_referentiel` reste `inconnu`, détail « Référentiel de supervision : à vérifier par le créateur », car ces tables sont fermées à authenticated. En service_role, Guardian constate au moins une ligne pour le site dans `delegation_versions` et dans `supervision_delais`.
 
 ### 10. Worker OCR dédié
 
@@ -122,7 +123,9 @@ Sans fiche visible, tous les éléments sont `inconnu`.
   - en attendant, saisie dans Paramètres Inventaire, ou chargement par Guardian.
 - **Preuve** :
   - `calendrier_site` à `fait` (les deux types présents) ; `partiel` s'il en manque un ;
-  - `calendrier_workflows` reste `inconnu` jusqu'à C2.
+  - `calendrier_workflows` (classe `dégradé`, compté dans N, sans effet sur `prete`, Guardian 7829573878) lit la donnée que produisent les workflows : des lignes `inventaire_calendrier_site` du site, par type. Les valeurs de type sont celles de la contrainte du dépôt, `'ferie'` et `'vacances'` (`supabase/migrations/20260819022828_inventaire_production_journaliere_v1.sql` l.66), celles qu'écrivent `outils/calendrier-site-cli.js` (l.30 et 44) et la migration `20261110120000_calendrier_site_feries_2026_2027.sql` (l.7-10). La lecture passe par la politique `select_inventaire_calendrier_site` (20260819022828 l.102-103) ;
+  - fériés et vacances présents : `fait`, détail « Fériés et vacances chargés par les workflows » ; fériés seuls : `partiel`, détail « Vacances absentes : workflow des vacances à vérifier » ; vacances seules : `partiel`, détail « Fériés absents : workflow des fériés à vérifier » ; aucun des deux : `a_faire` pour un manager ou un gérant du site, détail « Aucun férié ni vacances : workflows à lancer », sinon `inconnu` ; lecture refusée : `inconnu`, détail « Lecture impossible pour ce compte » ;
+  - l'élément lit la donnée, pas l'exécution du workflow : un chargement manuel le rend aussi `fait`. Il lit les mêmes lignes que `calendrier_site` ; les deux ne divergent que par leurs détails. Distinguer une ligne écrite par un workflow d'une ligne saisie n'est pas prouvé dans le dépôt.
 
 ### 12. Accord d'accès du créateur
 
@@ -138,7 +141,7 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 | Premier import | manager ou gérant, écran Import | `import_premier` à `fait` |
 | Classeur des recettes | gérant (Paramètres Station), partage par le créateur | `import_sheets` reste `inconnu` tant que le partage n'est pas vérifié par le créateur |
 
-Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Chaque bloquant peut être `fait` en lecture seule : `equipe_auth` et `import_worker_ocr` se prouvent indirectement (gestes 1 et 10). `prete` est donc atteignable ; l'épreuve `test_mise_en_route_etat_20261219.js` le vérifie sur un état où tout ce qui peut être fait l'est. Les éléments « à vérifier par le créateur » restants sont dégradés ou facultatifs : ils n'empêchent pas `prete`.
+Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Chaque bloquant peut être `fait` en lecture seule : `equipe_auth` et `import_worker_ocr` se prouvent indirectement (gestes 1 et 10). `prete` est donc atteignable ; l'épreuve `test_mise_en_route_etat_20261219.js` le vérifie sur un état où tout ce qui peut être fait l'est. Les éléments « à vérifier par le créateur » restants sont dégradés ou facultatifs : ils n'empêchent pas `prete`. Un dégradé non fait, `calendrier_workflows` par exemple, compte dans N sans empêcher `prete` ; un facultatif, `supervision_referentiel` par exemple, sort de N.
 
 ## Ce que ce document ne prouve pas
 

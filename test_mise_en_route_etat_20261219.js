@@ -25,7 +25,7 @@ const segmentDe = (corps, cle) => elements(corps).find(x => x.includes("cle := '
 const BLOC_GARDE = /if v_site_lisible then begin (?:(?!end if;).)*end if;/g;
 const THEMES = ['Accès', 'Identité', 'Équipe', 'Carburants', 'Boutique et stock', 'FDJ', 'Imports', 'Automatismes'];
 const ETATS = ['fait', 'partiel', 'a_faire', 'inconnu'], CLASSES = ['bloquant', 'dégradé', 'optionnel'];
-const INVERIFIABLES = ['supervision_referentiel', 'calendrier_workflows'];
+const INVERIFIABLES = ['supervision_referentiel'];
 const SYNTHESE = ['n_fait integer', 'n_total integer', 'n_bloquants_restants integer', 'n_inconnus_bloquants integer', 'prete boolean'];
 
 // Règle 1 : lecture seule.
@@ -249,6 +249,44 @@ function preteAtteignable(src) {
   assert.strictEqual(prete(synth(unInconnu)), false, 'un bloquant inconnu : prete faux');
   const unPartiel = tout.map(l => l.k === 'import_worker_ocr' ? { ...l, e: 'partiel' } : l);
   assert.strictEqual(prete(synth(unPartiel)), false, 'un bloquant partiel : prete faux');
+  // Guardian 7829573878 : calendrier_workflows (dégradé) compte dans N sans peser sur prete ;
+  // supervision_referentiel (optionnel) est hors de N.
+  const cw = els.find(e => e.k === 'calendrier_workflows'), sr = els.find(e => e.k === 'supervision_referentiel');
+  assert.ok(cw && sr, 'calendrier_workflows et supervision_referentiel présents');
+  const base = synth(tout);
+  for (const e of ['partiel', 'a_faire', 'inconnu']) {
+    const v = synth(tout.map(l => l.k === 'calendrier_workflows' ? { ...l, e } : l));
+    assert.strictEqual(prete(v), true, 'calendrier_workflows ' + e + ' : prete reste vrai');
+    assert.ok(v.s_total === base.s_total && v.s_fait === base.s_fait - 1, 'calendrier_workflows ' + e + ' : compté dans N, pas dans n');
+  }
+  const sansSup = synth(tout.filter(l => l.k !== 'supervision_referentiel'));
+  assert.ok(sansSup.s_total === base.s_total && sansSup.s_fait === base.s_fait, 'supervision_referentiel hors de N et de n');
+  // Ordre : le groupe d'affichage de la migration, évalué ; un dégradé non fait passe après les bloquants
+  // non faits et avant les faits ; un optionnel ferme la liste.
+  const g = /case (when l\.\w+ = '[^']*' then \d+ (?:when l\.\w+ = '[^']*' then \d+ )*)else (\d+) end as groupe/.exec(c);
+  assert.ok(g, 'expression du groupe');
+  const clauses = [...g[1].matchAll(/when l\.(\w+) = '([^']*)' then (\d+)/g)].map(m => [m[1], m[2], +m[3]]);
+  const groupe = l => { for (const [col, val, n] of clauses) if (l[col] === val) return n; return +g[2]; };
+  const G = (k, cl, e) => groupe({ k, c: cl, e });
+  assert.ok(G('equipe_auth', 'bloquant', 'a_faire') < G('calendrier_workflows', 'dégradé', 'partiel'), 'bloquant non fait avant dégradé non fait');
+  assert.ok(G('calendrier_workflows', 'dégradé', 'inconnu') < G('calendrier_workflows', 'dégradé', 'fait'), 'dégradé non fait avant les faits');
+  assert.ok(G('calendrier_workflows', 'dégradé', 'fait') < G('supervision_referentiel', 'optionnel', 'inconnu'), 'faits avant optionnels');
+  assert.ok(G('acces_site', 'bloquant', 'inconnu') < G('equipe_auth', 'bloquant', 'a_faire'), 'acces_site en tête');
+}
+// Règle 16 : workflows de calendrier (Guardian 7829573878), dégradé. fait : lignes inventaire_calendrier_site du site
+// pour les fériés et pour les vacances ; partiel : un seul des deux types ; a_faire : aucun, si l'absence est
+// concluante ; inconnu : lecture refusée. Les valeurs de type sont celles de la contrainte du dépôt.
+const CAL = lire('supabase/migrations/20260819022828_inventaire_production_journaliere_v1.sql');
+function calendrierWorkflows(src) {
+  const c = corpsDe(sql(src)), seg = segmentDe(c, 'calendrier_workflows') || '';
+  assert.ok(/type text not null check \(type = any \(array\['vacances','ferie'\]\)\)/.test(CAL), 'valeurs de type du dépôt : ferie, vacances');
+  const lecture = "select exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'), exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances') into v_a, v_b;";
+  assert.ok(seg.includes(lecture), 'calendrier_workflows : fériés puis vacances du site');
+  const bloc = (seg.match(BLOC_GARDE) || []).find(b => b.includes(lecture));
+  assert.ok(bloc && bloc.includes('exception when insufficient_privilege or undefined_table or undefined_column then v_a := null; v_b := null;'), 'calendrier_workflows : lecture gardée, refus rendu null');
+  assert.ok(seg.includes("cle := 'calendrier_workflows'; theme := 'automatismes'; classe := 'dégradé';"), 'calendrier_workflows dégradé');
+  assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait' when v_a then 'partiel' when v_b then 'partiel' when v_gestion then 'a_faire' else 'inconnu' end;"], 'calendrier_workflows : fait, partiel, a_faire, inconnu');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a and v_b then 'fériés et vacances chargés par les workflows' when v_a then 'vacances absentes : workflow des vacances à vérifier' when v_b then 'fériés absents : workflow des fériés à vérifier' when v_gestion then 'aucun férié ni vacances : workflows à lancer' else 'absence non concluante pour ce compte' end;"], 'calendrier_workflows : détails fixes');
 }
 
 // Chaque mutant est tué par la règle qu'il vise, et non par une autre.
@@ -268,7 +306,8 @@ vocabulaire(brut); ok(true, 'règle 11 : vocabulaire « élément », ni « éta
 performance(brut); ok(true, 'règle 12 : existences filtrées par site, aucun count ni boucle, stock_releves seulement par exists');
 equipeAuth(brut); ok(true, 'règle 13 : comptes de connexion par prise de poste d\'un manager ou gérant du site, sans nom');
 workerOcr(brut); ok(true, 'règle 14 : worker OCR par battement de moins de quarante-huit heures, détail fixe');
-preteAtteignable(brut); ok(true, 'règle 15 : chaque bloquant peut être fait, tout fait rend prete vrai');
+preteAtteignable(brut); ok(true, 'règle 15 : chaque bloquant peut être fait, tout fait rend prete vrai, un dégradé non fait ne pèse pas sur prete, ordre tenu');
+calendrierWorkflows(brut); ok(true, 'règle 16 : workflows de calendrier lus dans les fériés et vacances du site, dégradé');
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
 ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && /plan d'exécution/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), plan d\'exécution à mesurer, procédure présente');
@@ -347,4 +386,19 @@ mutantTue('worker OCR : l\'hôte dans le détail', () => workerOcr(sans(brut, "w
 // Règle 15 : prete atteignable.
 mutantTue('prete jamais vrai', () => preteAtteignable(sans(brut, '(y.s_lisible and y.s_total > 0', '(false and y.s_lisible and y.s_total > 0')));
 mutantTue('un bloquant constant inconnu', () => preteAtteignable(sans(brut, EA_ETAT, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Connexion")));
+// Règle 16 : un mutant par cas de calendrier_workflows.
+const CW_ETAT = "cle := 'calendrier_workflows'; theme := 'Automatismes'; classe := 'dégradé';\n  etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'\n               when v_a then 'partiel' when v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;";
+const CW_FERIE = "from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'";
+const CW_VACANCES = "from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances'";
+mutantTue('calendrier_workflows fait sur les seuls fériés', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a and v_b then 'fait'", "when v_a then 'fait'"))));
+mutantTue('calendrier_workflows fériés seuls rendus a_faire', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a then 'partiel'", "when v_a then 'a_faire'"))));
+mutantTue('calendrier_workflows vacances seules rendues inconnu', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_b then 'partiel'", "when v_b then 'inconnu'"))));
+mutantTue('calendrier_workflows a_faire sans absence concluante', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_gestion then 'a_faire' else 'inconnu' end;", "else 'a_faire' end;"))));
+mutantTue('calendrier_workflows lecture refusée rendue a_faire', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a is null then 'inconnu'", "when v_a is null then 'a_faire'"))));
+mutantTue('calendrier_workflows sans filtre de site', () => calendrierWorkflows(sans(brut, CW_VACANCES, "from public.inventaire_calendrier_site w where w.type = 'vacances'")));
+mutantTue('calendrier_workflows sur une valeur de type inventée', () => calendrierWorkflows(sans(brut, CW_FERIE, CW_FERIE.replace("'ferie'", "'feries'"))));
+mutantTue('calendrier_workflows reclassé bloquant : pèse sur prete', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'bloquant';"))));
+mutantTue('calendrier_workflows reclassé optionnel : sort de N', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'optionnel';"))));
+mutantTue('supervision_referentiel reclassé dégradé : entre dans N', () => preteAtteignable(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';", "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'dégradé';")));
+mutantTue('un dégradé non fait affiché après les faits', () => preteAtteignable(sans(brut, "when l.e = 'fait' then 3", "when l.e = 'fait' then 1")));
 console.log(n + ' épreuves OK');

@@ -27,11 +27,13 @@
 --          politique de lecture du dépôt l'ouvre au créateur (sites, station_config, employees,
 --          mission_catalog, nexus_stock_reappro_config, shifts, moteur_documentaire_etat). Sinon
 --          « inconnu ».
---   5. Ce qui ne se contrôle pas en lecture seule (partage Sheets, workflows de calendrier,
---      référentiel de supervision fermé à authenticated) rend « inconnu » avec « à vérifier par
---      le créateur ». Les comptes de connexion et le worker OCR se prouvent indirectement
---      (Guardian 7829161495) : une prise de poste d'un manager ou d'un gérant du site, le battement
---      du worker de moins de quarante-huit heures. Le schéma auth n'est pas lu.
+--   5. Ce qui ne se contrôle pas en lecture seule (partage Sheets, référentiel de supervision
+--      fermé à authenticated, optionnel tant qu'aucun écran ne l'appelle) rend « inconnu » avec
+--      « à vérifier par le créateur ». Les comptes de connexion et le worker OCR se prouvent
+--      indirectement (Guardian 7829161495) : une prise de poste d'un manager ou d'un gérant du site,
+--      le battement du worker de moins de quarante-huit heures. Les workflows de calendrier se
+--      lisent dans la donnée qu'ils produisent (Guardian 7829573878) : fériés et vacances du site.
+--      Le schéma auth n'est pas lu.
 --   6. Les détails sont des textes fixes : aucun nombre, aucun montant, aucune donnée commerciale,
 --      aucun nom ni prénom, aucune date.
 --   7. Ni schéma auth, ni pg_cron, ni table que l'appelant ne lit pas déjà.
@@ -39,7 +41,8 @@
 --      (affichés sous « Facultatif ») et la ligne acces_site sont hors compte. Un inconnu compte
 --      dans N, jamais dans n. prete est vrai seulement si le site est lisible, si N > 0 et si aucun
 --      élément bloquant n'est a_faire, partiel ou inconnu (règle « Presque prête » : un bloquant
---      inconnu empêche « Station prête »). Chaque bloquant peut être « fait » : prete est atteignable.
+--      inconnu empêche « Station prête »). Un dégradé compte dans N sans peser sur prete.
+--      Chaque bloquant peut être « fait » : prete est atteignable.
 --
 -- Additive : une fonction nouvelle, aucune table, aucune colonne, aucune politique, aucune donnée.
 -- Retour arrière : drop function if exists public.mise_en_route_etat(text);
@@ -245,7 +248,9 @@ begin
                  else 'Premier droit valider : à vérifier par le créateur' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
-  -- Geste 9 : référentiel de supervision. Tables fermées à authenticated : non lues.
+  -- Geste 9 : référentiel de supervision. Tables fermées à authenticated : non lues. Optionnel
+  -- (Guardian 7829573878) : aucun écran n'appelle le référentiel aujourd'hui ; il passera bloquant
+  -- dans le lot où un écran l'appellera.
   cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';
   etat := 'inconnu';
   detail := 'Référentiel de supervision : à vérifier par le créateur';
@@ -495,9 +500,29 @@ begin
                  else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
+  -- Workflows de calendrier (Guardian 7829573878) : dégradé, sans effet sur prete. On lit la donnée
+  -- qu'ils produisent, les lignes inventaire_calendrier_site du site, par type : 'ferie' et 'vacances'
+  -- (contrainte de 20260819022828, ligne 66 ; écrites par outils/calendrier-site-cli.js).
+  v_a := null; v_b := null;
+  if v_site_lisible then
+    begin
+      select exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'),
+             exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances')
+        into v_a, v_b;
+    exception when insufficient_privilege or undefined_table or undefined_column then
+      v_a := null; v_b := null;
+    end;
+  end if;
   cle := 'calendrier_workflows'; theme := 'Automatismes'; classe := 'dégradé';
-  etat := 'inconnu';
-  detail := 'Workflows de calendrier : à vérifier par le créateur';
+  etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'
+               when v_a then 'partiel' when v_b then 'partiel'
+               when v_gestion then 'a_faire' else 'inconnu' end;
+  detail := case when v_a is null then 'Lecture impossible pour ce compte'
+                 when v_a and v_b then 'Fériés et vacances chargés par les workflows'
+                 when v_a then 'Vacances absentes : workflow des vacances à vérifier'
+                 when v_b then 'Fériés absents : workflow des fériés à vérifier'
+                 when v_gestion then 'Aucun férié ni vacances : workflows à lancer'
+                 else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
   -- ===================================================================== Synthèse
