@@ -238,14 +238,14 @@
   const dateValide = v => typeof v === 'string' && v.length >= 10 && !isNaN(Date.parse(v));
   async function lireClos(client, site) {
     try {
-      const r = await client.from('sites').select(COLONNE_CLOS + ', fuseau_horaire').eq('site_id', site);
+      const r = await client.from('sites').select(COLONNE_CLOS + ', timezone').eq('site_id', site);
       if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'erreur' };
       const ligne = r.data[0];
       if (!ligne || typeof ligne !== 'object' || !(COLONNE_CLOS in ligne)) return { etat: 'erreur' };
       const v = ligne[COLONNE_CLOS];
       if (v === null) return { etat: 'ouverte' };
       if (!dateValide(v)) return { etat: 'erreur' };
-      return { etat: 'close', le: v, fuseau: typeof ligne.fuseau_horaire === 'string' ? ligne.fuseau_horaire : null };
+      return { etat: 'close', le: v, fuseau: typeof ligne.timezone === 'string' ? ligne.timezone : null };
     } catch (e) { return { etat: 'erreur' }; }
   }
   // Date de clôture : jour du site (son fuseau). Sans fuseau lisible, la date est donnée en UTC et le dit, plutôt que de supposer un fuseau.
