@@ -1,5 +1,5 @@
 'use strict';
-// MULTISITE-C1, en-tête photo de « Mise en route » : lisibilité du texte et des boutons dans la zone où ils sont réellement posés,
+// MULTISITE-C1 puis PS-ENTETE, en-tête photo partagé (feuille nexus-entete-photo.css) de « Mise en route » et de « Paramètres Station » : lisibilité du texte et des boutons dans la zone où ils sont réellement posés,
 // pour les quatre combinaisons thème (Jour, Nuit) x largeur (375, 1280). Recette Guardian 7846253010, bloquants 1 et 2.
 //
 // Ce que cette épreuve fait : elle RÉSOUT la cascade CSS écrite (page + nexus-entete.css + feuille injectée par nexus-header-nav.js) pour
@@ -17,7 +17,8 @@ const PHOTO_LUM_MAX = 0.05;            // mesuré : 0,021 (titre), plus sombre p
 const TAILLES = { 800: 30442, 1200: 52352, 1600: 75190 };
 const SEUIL = 4.5;                     // texte courant, WCAG AA
 
-const HTML0 = lire('NEXUS-Mise-En-Route-v1.html'), ENTETE_CSS = lire('nexus-entete.css'), NAV_JS = lire('nexus-header-nav.js');
+const ENTETE_CSS = lire('nexus-entete.css'), PHOTO_CSS0 = lire('nexus-entete-photo.css'), NAV_JS = lire('nexus-header-nav.js');
+const THEME = require('./nexus-theme.js');
 const style = h => h.slice(h.indexOf('<style>') + 7, h.indexOf('</style>'));
 
 // ── mini moteur de cascade ─────────────────────────────────────────────────────────────────────
@@ -28,6 +29,7 @@ function parser(css, ordre0) {
   while (i < css.length) {
     const sel = lireJusqua('{').trim(); if (!sel && i >= css.length) break;
     if (/^@media/.test(sel)) { const m = sel.match(/max-width:\s*(\d+)px/); const min = sel.match(/min-width:\s*(\d+)px/); pile.push({ max: m ? +m[1] : null, min: min ? +min[1] : null, autre: !m && !min }); continue; }
+    if (/^@container/.test(sel)) { const cm = sel.match(/min-width:\s*(\d+)px/), cx = sel.match(/max-width:\s*(\d+)px/); pile.push({ cmin: cm ? +cm[1] : null, cmax: cx ? +cx[1] : null }); continue; }
     if (/^@/.test(sel)) { let prof = 1; while (prof && i < css.length) { if (css[i] === '{') prof++; if (css[i] === '}') prof--; i++; } continue; }
     const corps = lireJusqua('}');
     const decls = {}; corps.split(';').forEach(d => { const k = d.indexOf(':'); if (k > 0) decls[d.slice(0, k).trim()] = d.slice(k + 1).replace(/!important/, '').trim(); });
@@ -38,7 +40,8 @@ function parser(css, ordre0) {
   }
   return regles;
 }
-const mediaOk = (media, largeur) => media.every(m => !m.autre && (m.max == null || largeur <= m.max) && (m.min == null || largeur >= m.min));
+// largeur = largeur de la FENÊTRE (@media) ; conteneur = largeur de l'en-tête, qui est le conteneur des @container
+const mediaOk = (media, largeur, conteneur) => media.every(m => ('cmin' in m || 'cmax' in m) ? ((m.cmin == null || conteneur >= m.cmin) && (m.cmax == null || conteneur <= m.cmax)) : (!m.autre && (m.max == null || largeur <= m.max) && (m.min == null || largeur >= m.min)));
 function compoundes(sel) { return sel.trim().split(/\s*(>|\s)\s*/).reduce((a, t) => { if (t === '>' || t === ' ') a.push(t); else if (t) { if (a.length && a[a.length - 1] !== '>' && a[a.length - 1] !== ' ') a.push(' '); a.push(t); } return a; }, []); }
 function correspond(compose, el) {
   const m = compose.match(/^([a-z0-9]*)((?:\.[\w-]+)*)((?:\[[^\]]*\]|:[\w-]+(?:\([^)]*\))?)*)$/i);
@@ -64,9 +67,9 @@ function correspondChaine(sel, chaine, theme) {
   }
   return true;
 }
-function creerMoteur(sources, largeur, theme) {
+function creerMoteur(sources, largeur, theme, conteneur) {
   const regles = sources.flatMap(s => parser(s.css, s.ordre0));
-  const pris = regles.filter(r => mediaOk(r.media, largeur));
+  const pris = regles.filter(r => mediaOk(r.media, largeur, conteneur));
   const cascade = (chaine, idx, prop) => {
     const el = chaine.slice(0, idx + 1); let best = null;
     pris.forEach(r => { if (r.decls[prop] === undefined) return; if (!correspondChaine(r.sel, el, theme)) return; const sp = specificite(r.sel); if (!best || sp > best.sp || (sp === best.sp && r.ordre > best.ordre)) best = { sp, ordre: r.ordre, v: r.decls[prop] }; });
@@ -92,75 +95,71 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 // feuille du bouton « Précédent » injectée par nexus-header-nav.js (le bouton est ajouté à l'exécution, pas dans le HTML)
 const CSS_NAV = (NAV_JS.match(/style\.textContent =([\s\S]*?);\n/) || ['', ''])[1].replace(/'\s*\+\s*\n?\s*'/g, '').replace(/^\s*'|'\s*$/g, '').replace(/\\'/g, "'");
-const HTML_ELEMENTS = {
-  html: { tag: 'html', classes: [] }, body: { tag: 'body', classes: [] },
-  header: { tag: 'header', classes: ['header', 'nx-entete', 'nx-entete--grand', 'mer-entete'] }, corps: { tag: 'div', classes: ['nx-corps'] },
-};
-const CHAINES = {
-  titre: [HTML_ELEMENTS.html, HTML_ELEMENTS.body, { tag: 'div', classes: ['app'] }, HTML_ELEMENTS.header, HTML_ELEMENTS.corps, { tag: 'h1', classes: ['nx-titre'] }],
-  oeil: [HTML_ELEMENTS.html, HTML_ELEMENTS.body, { tag: 'div', classes: ['app'] }, HTML_ELEMENTS.header, HTML_ELEMENTS.corps, { tag: 'p', classes: ['nx-surtitre'] }],
-  site: [HTML_ELEMENTS.html, HTML_ELEMENTS.body, { tag: 'div', classes: ['app'] }, HTML_ELEMENTS.header, HTML_ELEMENTS.corps, { tag: 'p', classes: ['mer-station'] }],
-  menu: [HTML_ELEMENTS.html, HTML_ELEMENTS.body, { tag: 'div', classes: ['app'] }, HTML_ELEMENTS.header, { tag: 'a', classes: ['menu-btn'] }],
-  precedent: [HTML_ELEMENTS.html, HTML_ELEMENTS.body, { tag: 'div', classes: ['app'] }, HTML_ELEMENTS.header, { tag: 'button', classes: ['nexus-retour-btn'] }],
-};
-const ENTETE_TXT = ['titre', 'oeil', 'site'];
+// Scénarios (fenêtre, largeur de l'en-tête) : la disposition suit l'en-tête, pas la fenêtre. 430 px dans 1280 = Paramètres Station sur un grand écran.
+const SCENARIOS = [[375, 343], [375, 349], [1280, 430], [1280, 639], [1280, 700], [1280, 1068]];
+const SEUIL_CONTENEUR = 640;
+// Deux pages, une feuille partagée. conteneur : l'élément sous <body> qui porte l'en-tête (la page ne l'appelle pas pareil).
+const PAGES = [
+  { nom: 'Mise en route', f: 'NEXUS-Mise-En-Route-v1.html', conteneur: { tag: 'div', classes: ['app'] }, jourDansLaPage: true,
+    texte: { titre: ['h1', 'nx-titre'], oeil: ['p', 'nx-surtitre'], site: ['p', 'nx-station'] }, sousPhotoEnEtroit: ['titre', 'oeil', 'site'] },
+  { nom: 'Paramètres Station', f: 'NEXUS-Parametres-Station-v1.html', conteneur: { tag: 'div', classes: ['phone'] }, jourDansLaPage: false,
+    texte: { titre: ['h1', 'nx-titre'], oeil: ['p', 'nx-surtitre'], sous: ['p', 'subtitle'] }, sousPhotoEnEtroit: ['titre', 'oeil', 'sous', 'resume', 'resumeB', 'resumeSep'] },
+];
+function chaines(P) {
+  const base = [{ tag: 'html', classes: [] }, { tag: 'body', classes: [] }, P.conteneur, { tag: 'header', classes: ['header', 'nx-entete', 'nx-entete--grand', 'nx-entete--photo'] }];
+  const corps = { tag: 'div', classes: ['nx-corps'] };
+  const c = {};
+  Object.entries(P.texte).forEach(([nom, [tag, cl]]) => { c[nom] = [...base, corps, { tag, classes: [cl] }]; });
+  if (P.f.includes('Parametres')) {
+    const resume = { tag: 'div', classes: ['psummary'] };
+    c.resume = [...base, corps, resume]; c.resumeB = [...base, corps, resume, { tag: 'b', classes: [] }]; c.resumeSep = [...base, corps, resume, { tag: 'span', classes: ['psummary-sep'] }];
+  }
+  c.menu = [...base, { tag: 'a', classes: ['menu-btn'] }];
+  c.precedent = [...base, { tag: 'button', classes: ['nexus-retour-btn'] }];
+  return { c, entete: base };
+}
+// ordre des feuilles tel que la page les charge : le thème (nexus-theme.js, tout premier), la feuille de la page, nexus-entete.css, puis la feuille photo ; Précédent est injecté à l'exécution
+function sourcesDe(P, html, photoCss) {
+  const iE = html.indexOf('href="nexus-entete.css'), iP = html.indexOf('href="nexus-entete-photo.css');
+  const s = [{ css: style(html), ordre0: 0 }, { css: CSS_NAV, ordre0: 50000 }, { css: ENTETE_CSS, ordre0: 100000 + iE }, { css: photoCss, ordre0: 100000 + iP }];
+  if (!P.jourDansLaPage) s.unshift({ css: THEME.cssJour(), ordre0: -100000 });
+  return s;
+}
 
 // Pour chaque élément : couleur résolue, fond résolu, rapport de contraste. Retourne la liste des écarts.
-function ecarts(htmlPage) {
-  const fautes = [];
-  const sources = [{ css: style(htmlPage), ordre0: 0 }, { css: ENTETE_CSS, ordre0: 100000 }, { css: CSS_NAV, ordre0: 50000 }];
-  for (const theme of ['nuit', 'jour']) for (const largeur of [375, 1280]) {
-    const mo = creerMoteur(sources, largeur, theme);
-    const headerChaine = CHAINES.titre.slice(0, 4);
-    const fondEntete = mo.prop(headerChaine, 'background');
-    const etroit = largeur <= 899;
-    for (const nom of Object.keys(CHAINES)) {
-      const couleur = mo.prop(CHAINES[nom], 'color'); if (couleur == null) { fautes.push(`${nom} ${theme} ${largeur} : couleur non résolue`); continue; }
-      let rgb; try { rgb = hex(couleur); } catch (e) { fautes.push(`${nom} ${theme} ${largeur} : ${e.message}`); continue; }
-      // zone réelle : en étroit, titre, œil et site sont sous la photo (aplat du thème) ; boutons et tout le reste, sur la photo
-      const sousPhoto = etroit && ENTETE_TXT.includes(nom);
+function ecarts(P, htmlPage, photoCss) {
+  const fautes = []; const { c, entete } = chaines(P); const sources = sourcesDe(P, htmlPage, photoCss);
+  for (const theme of ['nuit', 'jour']) for (const [largeur, cont] of SCENARIOS) {
+    const mo = creerMoteur(sources, largeur, theme, cont);
+    const fondEntete = mo.prop(entete, 'background');
+    const etroit = cont < SEUIL_CONTENEUR;
+    const photoEl = [...entete, { tag: 'picture', classes: ['nx-photo'] }];
+    const pos = mo.prop(photoEl, 'position');
+    if (pos !== (etroit ? 'relative' : 'absolute')) fautes.push(`disposition ${theme} fenêtre ${largeur} en-tête ${cont} : photo en position ${pos}, attendu ${etroit ? 'bande (relative)' : 'sous le texte (absolute)'}`);
+    for (const nom of Object.keys(c)) {
+      const couleur = mo.prop(c[nom], 'color'); if (couleur == null) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : couleur non résolue`); continue; }
+      let rgb; try { rgb = hex(couleur); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : ${e.message}`); continue; }
+      // zone réelle : en étroit, les textes sont sous la photo (aplat du thème) ; boutons et, en large, tout le reste, sur la photo
+      const sousPhoto = etroit && P.sousPhotoEnEtroit.includes(nom);
       let fond;
-      if (sousPhoto) { try { fond = lum(hex(fondEntete)); } catch (e) { fautes.push(`${nom} ${theme} ${largeur} : fond ${fondEntete}`); continue; } }
+      if (sousPhoto) { try { fond = lum(hex(fondEntete)); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : fond ${fondEntete}`); continue; } }
       else fond = PHOTO_LUM_MAX;
       const r = ratio(lum(rgb), fond);
-      if (r < SEUIL) fautes.push(`${nom} ${theme} ${largeur} : ${couleur} sur ${sousPhoto ? 'aplat ' + fondEntete : 'photo'} = ${r.toFixed(2)}`);
-      if (!sousPhoto && (lum(rgb) < 0.5)) fautes.push(`${nom} ${theme} ${largeur} : texte sombre sur la photo`);
+      if (r < SEUIL) fautes.push(`${nom} ${theme} ${largeur}/${cont} : ${couleur} sur ${sousPhoto ? 'aplat ' + fondEntete : 'photo'} = ${r.toFixed(2)}`);
+      if (!sousPhoto && (lum(rgb) < 0.5)) fautes.push(`${nom} ${theme} ${largeur}/${cont} : texte sombre sur la photo`);
     }
-    if (!etroit) { const bg = mo.prop(headerChaine, 'background'); if (!/^#0d202e$/i.test((bg || '').trim())) fautes.push(`fond de l'en-tête large ${theme} : ${bg}`); }
+    if (!etroit) { const bg = mo.prop(photoEl, 'background'); if (!/^#0d202e$/i.test((bg || '').trim())) fautes.push(`fond sous la photo en large ${theme} : ${bg}`); }
   }
   return fautes;
 }
-
-console.log('Contraste de l’en-tête photo, quatre combinaisons thème x largeur');
-ok(/^[^]*\.nexus-retour-btn\{[^}]*color:var\(--retour-fg,#8A96A5\)/.test(CSS_NAV) && CSS_NAV.length > 200, 'feuille du bouton « Précédent » lue dans nexus-header-nav.js');
-const f0 = ecarts(HTML0);
-ok(f0.length === 0, 'aucun écart de contraste : titre, œil, site, « Précédent » et Menu lisibles aux 4 combinaisons' + (f0.length ? ' (' + f0.join(' ; ') + ')' : ''));
-// bornes sur le fond photo : fichiers épinglés
-Object.keys(TAILLES).forEach(t => ok(fs.statSync(path.join(__dirname, 'assets/mise-en-route/mise-en-route-entete-' + t + '.webp')).size === TAILLES[t], 'photo ' + t + ' inchangée (taille épinglée, la borne de luminance reste valide)'));
-
-// Mutants : chacun doit produire au moins un écart.
-const mutants = [
-  ['couleur de titre du thème Jour sur la photo', (h) => h.replace('.nx-entete.mer-entete .nx-surtitre, .nx-entete.mer-entete .nx-titre{color:var(--mer-photo-texte);}', '.nx-entete.mer-entete .nx-surtitre, .nx-entete.mer-entete .nx-titre{color:var(--h-texte);}')],
-  ['spécificité perdue : nexus-entete.css reprend le titre', (h) => h.replace('.nx-entete.mer-entete .nx-surtitre, .nx-entete.mer-entete .nx-titre{color:var(--mer-photo-texte);}', '.mer-entete .nx-surtitre, .mer-entete .nx-titre{color:var(--mer-photo-texte);}')],
-  ['site : texte clair sous la photo en étroit', (h) => h.replace('.nx-entete.mer-entete .mer-station{color:var(--h-mid);}', '.nx-entete.mer-entete .mer-station{color:var(--mer-photo-texte-mid);}')],
-  ['titre sombre sous la photo remplacé par le clair', (h) => h.replace('.nx-entete.mer-entete .nx-titre{color:var(--h-texte);}\n  .nx-entete.mer-entete .mer-station', '.nx-entete.mer-entete .nx-titre{color:var(--mer-photo-texte);}\n  .nx-entete.mer-entete .mer-station')],
-  ['Précédent laissé au gris par défaut', (h) => h.replace('.nx-entete.mer-entete .nexus-retour-btn{--retour-fg:var(--mer-photo-texte); --retour-rgb:var(--mer-photo-rgb);}', '')],
-  ['Menu en couleur du thème Jour', (h) => h.replace('margin:0; color:var(--mer-photo-texte); background:color-mix', 'margin:0; color:var(--t-cyan); background:color-mix')],
-  ['jeton photo redéfini par le thème Jour', (h) => h.replace(':root[data-theme="jour"]{', ':root[data-theme="jour"]{\n  --mer-photo-texte:#0F172A;')],
-  ['fond de l’en-tête large suit le thème', (h) => h.replace('.nx-entete.mer-entete{background:var(--mer-photo-fond);}', '.nx-entete.mer-entete{background:var(--h-panneau);}')],
-];
-mutants.forEach(([nom, mut]) => { const m = mut(HTML0); ok(m !== HTML0, 'ancre du mutant « ' + nom + ' » présente'); ok(ecarts(m).length > 0, 'mutant tué : ' + nom); });
-
-// ── Forme du bouton Menu (recette Guardian 7846635630) : seules les couleurs sont forcées sur la photo, jamais la forme ──────────────
-// Cause de la régression : une accolade en trop après le bloc @media fermait la feuille trop tôt et invalidait la règle .menu-btn suivante.
-// Épreuve 1 : la feuille de la page est équilibrée (jamais de profondeur négative). Épreuve 2 : pour chaque thème et chaque largeur, la cascade
-// résolue donne au Menu son rayon, sa police mono, ses majuscules et aucun soulignement.
-function equilibre(htmlPage) { let d = 0; for (const c of sansComm(style(htmlPage))) { if (c === '{') d++; if (c === '}') { d--; if (d < 0) return false; } } return d === 0; }
-function ecartsForme(htmlPage) {
+function equilibre(htmlPage) { let d = 0; for (const ch of sansComm(style(htmlPage))) { if (ch === '{') d++; if (ch === '}') { d--; if (d < 0) return false; } } return d === 0; }
+// Forme du bouton Menu (recette Guardian 7846635630) : seules les couleurs sont forcées sur la photo, jamais la forme. Cause de la régression de C1 :
+// une accolade en trop après le bloc @media fermait la feuille trop tôt et invalidait la règle .menu-btn suivante.
+function ecartsForme(P, htmlPage, photoCss) {
   const fautes = []; if (!equilibre(htmlPage)) fautes.push('feuille de la page déséquilibrée (accolade en trop ou manquante)');
-  const sources = [{ css: style(htmlPage), ordre0: 0 }, { css: ENTETE_CSS, ordre0: 100000 }];
-  for (const theme of ['nuit', 'jour']) for (const largeur of [375, 1280]) {
-    const mo = creerMoteur(sources, largeur, theme); const ch = CHAINES.menu; const q = `menu ${theme} ${largeur}`;
+  const { c } = chaines(P); const sources = sourcesDe(P, htmlPage, photoCss);
+  for (const theme of ['nuit', 'jour']) for (const [largeur, cont] of SCENARIOS) {
+    const mo = creerMoteur(sources, largeur, theme, cont); const ch = c.menu; const q = `menu ${theme} ${largeur}/${cont}`;
     if (mo.prop(ch, 'border-radius') !== '20px') fautes.push(q + ' : rayon ' + mo.prop(ch, 'border-radius'));
     if (!/mono/i.test(mo.prop(ch, 'font-family') || '')) fautes.push(q + ' : police non mono ' + mo.prop(ch, 'font-family'));
     if (mo.prop(ch, 'text-transform') !== 'uppercase') fautes.push(q + ' : pas en majuscules');
@@ -169,21 +168,81 @@ function ecartsForme(htmlPage) {
   }
   return fautes;
 }
+
+console.log('Contraste de l’en-tête photo, quatre combinaisons thème x largeur, deux pages');
+ok(/^[^]*\.nexus-retour-btn\{[^}]*color:var\(--retour-fg,#8A96A5\)/.test(CSS_NAV) && CSS_NAV.length > 200, 'feuille du bouton « Précédent » lue dans nexus-header-nav.js');
+Object.keys(TAILLES).forEach(t => ok(fs.statSync(path.join(__dirname, 'assets/mise-en-route/mise-en-route-entete-' + t + '.webp')).size === TAILLES[t], 'photo ' + t + ' inchangée (taille épinglée, la borne de luminance reste valide)'));
+
+// Mutants sur la feuille partagée : tués sur CHAQUE page. Un mutant est (page, feuille) -> [page, feuille].
+const mutantsFeuille = [
+  ['couleur de titre du thème Jour sur la photo', (h, c) => [h, c.replace('--nx-ph-t:var(--nx-photo-texte);', '--nx-ph-t:var(--h-texte);')]],
+  ['couleur de l’œil du thème sur la photo', (h, c) => [h, c.replace('--nx-ph-c:var(--nx-photo-texte);', '--nx-ph-c:var(--h-cyan);')]],
+  ['spécificité perdue : nexus-entete.css reprend le titre (feuille photo chargée avant)', (h, c) => [h.replace(/(<link rel="stylesheet" href="nexus-entete\.css\?v=[\w-]+">)\n(<link rel="stylesheet" href="nexus-entete-photo\.css\?v=[\w-]+">)/, '$2\n$1'), c.replace('.nx-entete.nx-entete--photo .nx-titre{', '.nx-entete--photo .nx-titre{').replace('.nx-entete.nx-entete--photo .nx-surtitre{', '.nx-entete--photo .nx-surtitre{')]],
+  ['texte secondaire clair sous la photo en étroit remplacé par le thème', (h, c) => [h, c.replace('--nx-ph-m:var(--h-mid);', '--nx-ph-m:var(--nx-photo-texte-mid);').replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
+  ['titre clair sous la bande en étroit (sur l’aplat du thème Jour)', (h, c) => [h, c.replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
+  ['Précédent laissé au gris par défaut', (h, c) => [h, c.replace('.nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb); position:absolute;', '.nexus-retour-btn{position:absolute;')]],
+  ['Menu en couleur du thème Jour', (h, c) => [h, c.replace('margin:0; color:var(--nx-photo-texte); background:color-mix', 'margin:0; color:var(--h-cyan); background:color-mix')]],
+  ['jeton photo redéfini par le thème Jour', (h, c) => [h, c + '\n:root[data-theme="jour"]{--nx-photo-texte:#0F172A;}']],
+  ['media query de fenêtre : retour au @media (≥ 900 px) au lieu de la largeur de l’en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@media (min-width:900px){')]],
+  ['seuil de conteneur à 0 : toujours le texte sur la photo', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:0px){')]],
+  ['seuil de conteneur trop haut : bande même dans un grand en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:2000px){')]],
+  ['fond de la photo en large suit le thème', (h, c) => [h, c.replace('background:var(--nx-photo-fond);}', 'background:var(--h-panneau);}')]],
+];
+PAGES.forEach(P => {
+  const HTML0 = lire(P.f);
+  console.log('Page : ' + P.nom);
+  const f0 = ecarts(P, HTML0, PHOTO_CSS0);
+  ok(f0.length === 0, P.nom + ' : aucun écart de contraste, textes et boutons lisibles aux 4 combinaisons' + (f0.length ? ' (' + f0.join(' ; ') + ')' : ''));
+  ok(HTML0.indexOf('href="nexus-entete-photo.css') > HTML0.indexOf('href="nexus-entete.css') && HTML0.indexOf('href="nexus-entete.css') > 0, P.nom + ' : feuille photo chargée après nexus-entete.css');
+  mutantsFeuille.forEach(([nom, mut]) => {
+    const [h2, c2] = mut(HTML0, PHOTO_CSS0);
+    ok(h2 !== HTML0 || c2 !== PHOTO_CSS0, P.nom + ' : ancre du mutant « ' + nom + ' » présente');
+    ok(ecarts(P, h2, c2).length > 0, P.nom + ' : mutant tué : ' + nom);
+  });
+});
+// Mutants propres à Paramètres Station : les textes posés dans l'en-tête suivent les jetons de zone
+{
+  const P = PAGES[1], H = lire(P.f);
+  [
+    ['sous-titre resté sur le gris du thème', '.nx-entete--photo .subtitle{font-family:var(--mono); font-size:11px; color:var(--nx-ph-m);', '.nx-entete--photo .subtitle{font-family:var(--mono); font-size:11px; color:var(--text-dim);'],
+    ['résumé resté sur le gris du thème', '.nx-entete--photo .psummary{color:var(--nx-ph-m);}', '.nx-entete--photo .psummary{color:var(--text-mid);}'],
+    ['valeurs du résumé restées sur le texte du thème', '.nx-entete--photo .psummary b{color:var(--nx-ph-t);}', '.nx-entete--photo .psummary b{color:var(--text);}'],
+  ].forEach(([nom, de, vers]) => { ok(H.includes(de), 'Paramètres Station : ancre du mutant « ' + nom + ' » présente'); ok(ecarts(P, H.replace(de, vers), PHOTO_CSS0).length > 0, 'Paramètres Station : mutant tué : ' + nom); });
+}
+
 console.log('Forme du bouton Menu');
-const fF = ecartsForme(HTML0); ok(fF.length === 0, 'Menu : rayon 20 px, police mono, majuscules, aucun soulignement, cadre fin, aux 4 combinaisons' + (fF.length ? ' (' + fF.join(' ; ') + ')' : ''));
-ok(equilibre(HTML0), 'feuille de la page équilibrée');
-[
-  ['forme du Menu perdue : accolade en trop avant .menu-btn', h => h.replace('\n}\n.menu-btn{', '\n}\n}\n.menu-btn{')],
-  ['forme du Menu perdue : soulignement', h => h.replace('padding:0 14px; text-decoration:none;', 'padding:0 14px;')],
-  ['forme du Menu perdue : rayon', h => h.replace('border-radius:20px; padding:0 14px;', 'border-radius:0; padding:0 14px;')],
-  ['forme du Menu perdue : police', h => h.replace('font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em;', 'font-family:var(--t-sans); font-size:10.5px; font-weight:600; letter-spacing:.03em;')],
-  ['forme du Menu perdue : majuscules', h => h.replace('letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan)', 'letter-spacing:.03em; color:var(--t-cyan)')],
-].forEach(([nom, mut]) => { const m = mut(HTML0); ok(m !== HTML0, 'ancre du mutant « ' + nom + ' » présente'); ok(ecartsForme(m).length > 0, 'mutant tué : ' + nom); });
+const MUT_FORME = {
+  'Mise en route': [
+    ['accolade en trop avant .menu-btn', h => h.replace('\n}\n.menu-btn{', '\n}\n}\n.menu-btn{').replace('.header{position:relative;} /* bloc', '}\n.header{position:relative;} /* bloc')],
+    ['soulignement', h => h.replace('padding:0 14px; text-decoration:none;', 'padding:0 14px;')],
+    ['rayon', h => h.replace('border-radius:20px; padding:0 14px;', 'border-radius:0; padding:0 14px;')],
+    ['police', h => h.replace('font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em;', 'font-family:var(--t-sans); font-size:10.5px; font-weight:600; letter-spacing:.03em;')],
+    ['majuscules', h => h.replace('letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan)', 'letter-spacing:.03em; color:var(--t-cyan)')],
+  ],
+  'Paramètres Station': [
+    ['accolade en trop avant .menu-btn', h => h.replace('  .menu-btn{\n', '  }\n  .menu-btn{\n')],
+    ['soulignement', h => h.replace('padding:7px 12px; text-decoration:none;', 'padding:7px 12px;')],
+    ['rayon', h => h.replace('border-radius:20px; padding:7px 12px;', 'border-radius:0; padding:7px 12px;')],
+    ['police', h => h.replace('font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;\n    color:var(--cyan);', 'font-family:var(--sans); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;\n    color:var(--cyan);')],
+    ['majuscules', h => h.replace('letter-spacing:0.03em; text-transform:uppercase;\n    color:var(--cyan);', 'letter-spacing:0.03em;\n    color:var(--cyan);')],
+  ],
+};
+PAGES.forEach(P => {
+  const HTML0 = lire(P.f);
+  const fF = ecartsForme(P, HTML0, PHOTO_CSS0); ok(fF.length === 0, P.nom + ' : Menu : rayon 20 px, police mono, majuscules, aucun soulignement, cadre fin, aux 4 combinaisons' + (fF.length ? ' (' + fF.join(' ; ') + ')' : ''));
+  ok(equilibre(HTML0), P.nom + ' : feuille de la page équilibrée');
+  MUT_FORME[P.nom].forEach(([nom, mut]) => { const m = mut(HTML0); ok(m !== HTML0, P.nom + ' : ancre du mutant « forme du Menu perdue : ' + nom + ' » présente'); ok(ecartsForme(P, m, PHOTO_CSS0).length > 0, P.nom + ' : mutant tué : forme du Menu perdue : ' + nom); });
+  // la feuille partagée ne touche jamais à la forme
+  ok(!/\.menu-btn\{[^}]*(border-radius|text-decoration|font-family|text-transform|padding)/.test(PHOTO_CSS0), 'la feuille partagée ne force jamais la forme du Menu (seulement ses couleurs et sa position)');
+});
 
 console.log('Un seul « Précédent »');
-ok(!/class="retour"|id="merRetour"|‹ Précédent<\/a>/.test(HTML0), 'aucun lien texte « Précédent » dans la page : le bouton est celui de l’en-tête partagé');
-ok(/nexus-header-nav\.js/.test(HTML0) && /class="header nx-entete/.test(HTML0), 'le bouton « Précédent » de l’en-tête (nexus-header-nav.js) s’applique à cet en-tête');
-const doublon = HTML0.replace('  <header class="header nx-entete', '  <a class="retour" href="NEXUS-Parametres-Station-v1.html" id="merRetour">‹ Précédent</a>\n  <header class="header nx-entete');
-ok(/class="retour"|id="merRetour"/.test(doublon), 'mutant tué : lien texte restauré');
+PAGES.forEach(P => {
+  const HTML0 = lire(P.f);
+  ok(!/class="retour"|id="merRetour"|‹ Précédent<\/a>/.test(HTML0), P.nom + ' : aucun lien texte « Précédent » dans la page : le bouton est celui de l’en-tête partagé');
+  ok(/nexus-header-nav\.js/.test(HTML0) && /<header class="header nx-entete/.test(HTML0), P.nom + ' : le bouton « Précédent » de l’en-tête (nexus-header-nav.js) s’applique à cet en-tête');
+  const doublon = HTML0.replace('  <header class="header nx-entete', '  <a class="retour" href="NEXUS-Parametres-Station-v1.html" id="merRetour">‹ Précédent</a>\n  <header class="header nx-entete');
+  ok(/class="retour"|id="merRetour"/.test(doublon), P.nom + ' : mutant tué : lien texte restauré');
+});
 
 console.log('\n' + n + ' vérifications');

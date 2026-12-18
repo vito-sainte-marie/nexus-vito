@@ -46,7 +46,9 @@ function verifier(f, h) {
   if (f.includes('Tempo')) for (const [k, v] of Object.entries(NUIT_PAGE)) assert.strictEqual(nuit[k].toUpperCase(), v, f + ' : ' + k + ' Nuit');
   n++;
   // R4
-  const J = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT, jetons(blocJourPage(h)));
+  // Les jetons de zone --nx-ph-* sont définis par la feuille partagée nexus-entete-photo.css (PS-ENTETE), pas par le thème : leur contraste par thème et largeur est éprouvé dans test_mise_en_route_entete_contraste_20261218.js.
+  const ZONE = jetons((/\.nx-entete--photo > \.nx-corps\{[^}]*\}/g.exec(require('fs').readFileSync(require('path').join(__dirname, 'nexus-entete-photo.css'), 'utf8')) || [''])[0]);
+  const J = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT, ZONE, jetons(blocJourPage(h)));
   const utilises = [...new Set((h.match(/var\((--[a-z0-9-]+)/g) || []).map(x => x.slice(4)))].filter(x => x !== '--mono' && x !== '--sans');
   for (const k of utilises) ok(k in J, f + ' : jeton ' + k + ' sans valeur Jour');
   for (const k of Object.keys(jetons(blocJourPage(h)))) ok(k in nuit, f + ' : ' + k + ' (Jour de page) a une valeur Nuit dans :root');
@@ -71,12 +73,12 @@ const P = PAGES[0], Tm = PAGES[1];
 mutantTue('nexus-theme.js retiré (Paramètres)', () => verifier(P, sans(src[P], '<script src="nexus-theme.js?v=20261214-1600"></script>\n', '')));
 mutantTue('nexus-theme.js après le <style> (Tempo)', () => { const s = '<script src="nexus-theme.js?v=20261214-1600"></script>\n'; verifier(Tm, sans(src[Tm], s, '').replace('</style>', '</style>\n' + s)); });
 mutantTue('nexus-theme.js en defer', () => verifier(P, sans(src[P], '<script src="nexus-theme.js?', '<script defer src="nexus-theme.js?')));
-mutantTue('une couleur hexadécimale en dur (Paramètres)', () => verifier(P, sans(src[P], '.title{font-size:20px;', '.title{color:#fff; font-size:20px;')));
+mutantTue('une couleur hexadécimale en dur (Paramètres)', () => verifier(P, sans(src[P], '.section{padding:16px 20px;', '.section{color:#fff; padding:16px 20px;')));
 mutantTue('un rgba en dur (Tempo)', () => verifier(Tm, sans(src[Tm], 'rgba(var(--gold-rgb),0.3)', 'rgba(212,175,55,0.3)')));
 mutantTue('un repli de couleur en dur dans var()', () => verifier(P, sans(src[P], 'border:1px solid var(--amber);', 'border:1px solid var(--amber, #d9a441);')));
 mutantTue('le littéral cyan Nuit change', () => verifier(P, sans(src[P], '--cyan-rgb:79,195,217', '--cyan-rgb:79,195,218')));
 mutantTue('la valeur Nuit d\'un jeton de thème change', () => verifier(Tm, sans(src[Tm], '--panel:#141B22', '--panel:#141B23')));
-mutantTue('jeton utilisé sans valeur Jour', () => verifier(P, sans(src[P], '.title{font-size:20px;', '.title{color:var(--inconnu); font-size:20px;')));
+mutantTue('jeton utilisé sans valeur Jour', () => verifier(P, sans(src[P], '.section{padding:16px 20px;', '.section{color:var(--inconnu); padding:16px 20px;')));
 mutantTue('bloc Jour de la page retiré (Tempo)', () => verifier(Tm, sans(src[Tm], blocJourPage(src[Tm]), '')));
 mutantTue('violet Jour trop clair', () => { const h = sans(src[Tm], '--violet:#5B4BC4', '--violet:#9B8FF0'); verifier(Tm, h); fs.writeFileSync; const J = Object.assign({}, T.JOUR, jetons(blocJourPage(h))); assert.ok(ratio(J['--violet'], J['--violet-dim']) >= 4.5, 'violet'); });
 mutantTue('scroll-margin-top retiré', () => verifier(P, sans(src[P], 'scroll-margin-top:calc(72px + env(safe-area-inset-top,0px));', '')));

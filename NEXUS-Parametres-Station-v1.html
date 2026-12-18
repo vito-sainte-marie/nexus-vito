@@ -35,7 +35,7 @@
   body{display:flex; justify-content:center; min-height:100vh;}
   .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
 
-  .header{padding:20px 20px 14px; position:relative;}
+  .header{position:relative;} /* bloc de l'en-tête : feuilles partagées nexus-entete.css et nexus-entete-photo.css (PS-ENTETE) */
   .menu-btn{
     position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px;
     font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;
@@ -44,9 +44,12 @@
   }
   .menu-btn:active{background:rgba(var(--cyan-rgb),0.2);}
 
-  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--cyan);}
-  .title{font-size:20px; font-weight:600; margin-top:4px;}
-  .subtitle{font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:4px;}
+  /* Textes posés dans l'en-tête photo : ils lisent les jetons de zone de nexus-entete-photo.css (sur la photo en large, sous la bande en étroit). */
+  .nx-entete--photo{margin:12px 12px 0;}
+  .nx-entete--photo .subtitle{font-family:var(--mono); font-size:11px; color:var(--nx-ph-m); margin-top:6px; max-width:46ch;}
+  .nx-entete--photo .psummary{color:var(--nx-ph-m);}
+  .nx-entete--photo .psummary b{color:var(--nx-ph-t);}
+  .nx-entete--photo .psummary-sep{color:var(--nx-ph-m);}
   .divider{height:1px; background:var(--hairline); margin:0 20px;}
 
   .section{padding:16px 20px;}
@@ -281,6 +284,8 @@
   .planning-source-fields.visible{display:block;}
   .planning-source-link{display:inline-block; margin-top:9px; color:var(--green); font:600 11px var(--mono); text-decoration:none;}
 </style>
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-entete-photo.css?v=20261220ph2">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-auth.js?v=20261219c1"></script>
@@ -307,11 +312,14 @@
 </head>
 <body>
 <div class="phone">
-  <div class="header">
-    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
-    <div class="eyebrow">NEXUS · Manager</div>
-    <div class="title">Paramètres Station</div>
-    <div class="subtitle">Tout ce qui fait fonctionner votre station, organisé par thème.</div>
+  <header class="header nx-entete nx-entete--grand nx-entete--photo" id="nexus-header">
+    <picture class="nx-photo" aria-hidden="true">
+      <img src="assets/mise-en-route/mise-en-route-entete-1200.webp" srcset="assets/mise-en-route/mise-en-route-entete-800.webp 800w, assets/mise-en-route/mise-en-route-entete-1200.webp 1200w, assets/mise-en-route/mise-en-route-entete-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
+    </picture>
+    <div class="nx-corps">
+    <p class="nx-surtitre">NEXUS · Manager</p>
+    <h1 class="nx-titre">Paramètres Station</h1>
+    <p class="subtitle">Tout ce qui fait fonctionner votre station, organisé par thème.</p>
     <!-- Résumé (20/08/2026, redesign "grands univers" demandé par Frédéric)
          — informatif uniquement, rempli par afficherProprietesDuSite()
          (même requête sites déjà en place, étendue à nom_entreprise pour
@@ -321,7 +329,9 @@
       <span class="psummary-sep">·</span>
       <span class="psummary-item" id="psummaryForfait">Forfait : <b>…</b></span>
     </div>
-  </div>
+    </div>
+    <a href="NEXUS-App-v1.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu</a>
+  </header>
 
   <!-- Navigation rapide par grands univers, à 2 niveaux (20/08/2026 ; ajusté
        le même jour à la demande de Frédéric : les 7 pastilles défilaient
