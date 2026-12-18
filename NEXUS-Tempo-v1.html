@@ -153,14 +153,15 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
 <script src="nexus-navigation.js?v=20261217-retrait"></script>
 <script src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-tempo.js?v=20261204lc"></script>
+<script src="nexus-tempo.js?v=20261218b2"></script>
+<script src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script src="nexus-marge.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -177,7 +178,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
   <div id="root"><div class="loading">Analyse du rythme en cours…</div></div>
 
-  <footer>NEXUS Tempo · Vito Sainte-Marie Usine</footer>
+  <footer>NEXUS Tempo<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
 </div>
 
 <script>
@@ -197,16 +198,15 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   }
 
   // Météo (25/07/2026) — Open-Meteo, API gratuite sans clé. Coordonnées
-  // de la station dans nexus-tempo.js (NexusTempo.COORDONNEES_STATION,
-  // dérivées du Plus Code donné par Frédéric). Un échec réseau ne doit
+  // du site : saisies dans Paramètres Station (nexus-localisation-site.js),
+  // jamais dans le code (MULTISITE-B1). Un échec réseau ne doit
   // jamais bloquer le reste de la page : on retombe sur null et
   // NexusTempo.analyserMeteo affiche honnêtement "Météo indisponible".
   const DELAI_METEO_MS = 8000;
-  async function recupererMeteo(joursExploitables) {
+  async function recupererMeteo(joursExploitables, { latitude, longitude, timezone }) {
     if (!joursExploitables.length) return null;
     const dates = joursExploitables.map(j => j.date).sort();
     const debut = dates[0], fin = dates[dates.length - 1];
-    const { latitude, longitude, timezone } = NexusTempo.COORDONNEES_STATION;
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}&start_date=${debut}&end_date=${fin}&daily=precipitation_sum,temperature_2m_max,temperature_2m_min&timezone=${encodeURIComponent(timezone)}`;
     // Délai maximal (03/12/2026, BANC-GERANT-TEMPO-V1) : Open-Meteo est un service externe, attendu dans le flux principal.
     // Sans délai, un service qui ne répond pas laissait la page en chargement malgré « jamais bloquante ». Au dépassement,
@@ -267,6 +267,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   };
   const SOURCE_STATUT_STYLE = {
     connectee: { bg: 'var(--green-dim)', fg: 'var(--green)', label: 'Connectée' },
+    non_connectee: { bg: 'var(--panel-raised)', fg: 'var(--amber)', label: 'Non connectée' },
     prevue: { bg: 'var(--panel-raised)', fg: 'var(--text-dim)', label: 'Prévue' },
   };
 
@@ -377,9 +378,12 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     // Météo (25/07/2026) — source externe, jamais bloquante : un échec
     // réseau retombe sur meteoParDate=null et NexusTempo.analyserMeteo
     // l'annonce clairement au lieu de deviner.
-    const meteoParDate = await recupererMeteo(joursExploitables);
+    // MULTISITE-B1 : sans coordonnées du site (ou sans fuseau lisible), aucun appel réseau et le bloc le dit.
+    const localisation = await NexusLocalisationSite.lire(nexusClient, siteId);
+    const motifMeteo = NexusLocalisationSite.motifMeteo(localisation, fuseauStation);
+    const meteoParDate = motifMeteo ? null : await recupererMeteo(joursExploitables, { latitude: localisation.latitude, longitude: localisation.longitude, timezone: fuseauStation });
     const joursAvecMeteo = NexusTempo.croiserMeteo(joursExploitables, meteoParDate);
-    const analyseMeteo = NexusTempo.analyserMeteo(joursAvecMeteo);
+    const analyseMeteo = motifMeteo ? NexusTempo.meteoNonLisible(motifMeteo) : NexusTempo.analyserMeteo(joursAvecMeteo);
 
     // Scanner Stock (25/07/2026) — deuxième source interne connectée.
     // stockParDate ne contient qu'un instantané par jour LOCAL
@@ -841,6 +845,10 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // assez d'occurrences chacun (voir NexusTempo.analyserMeteo).
   // ------------------------------------------------------------
   function renderMeteo(analyseMeteo) {
+    if (analyseMeteo.code) {
+      const lien = analyseMeteo.lien ? ` <a href="${analyseMeteo.lien}">${analyseMeteo.libelleLien}</a>` : '';
+      return `<div class="saison-panel"><div class="saison-etat">${analyseMeteo.message}${lien}</div></div>`;
+    }
     if (!analyseMeteo.disponible) {
       return `<div class="saison-panel"><div class="saison-etat">🌦️ ${analyseMeteo.message}</div></div>`;
     }
@@ -959,10 +967,10 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // ------------------------------------------------------------
   // Bloc Architecture — sources de données déjà connectées vs prévues.
   // ------------------------------------------------------------
-  function renderSources() {
-    return `<div class="sources-grid">${NexusTempo.SOURCES_DONNEES.map(s => {
+  function renderSources(sources) {
+    return `<div class="sources-grid">${sources.map(s => {
       const st = SOURCE_STATUT_STYLE[s.statut];
-      return `<div class="source-row"><span class="source-nom">${s.nom}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
+      return `<div class="source-row"><span class="source-nom">${s.nom}${s.raison ? ` : ${s.raison}` : ''}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -1033,11 +1041,14 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     const sousTitreDecouvertes = joursExploitables.length < 7
       ? 'Chaque journée enregistrée augmente la précision de Tempo.'
       : (nbDecouvertes ? `${nbDecouvertes} tendance${nbDecouvertes > 1 ? 's' : ''} détectée${nbDecouvertes > 1 ? 's' : ''}` : 'Aucune tendance fiable détectée.');
-    const nbSourcesConnectees = NexusTempo.SOURCES_DONNEES.filter(s => s.statut === 'connectee').length;
-    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${NexusTempo.SOURCES_DONNEES.length}`;
+    // MULTISITE-B1 : la météo n'est comptée connectée que si le bloc « Non disponible » ne la déclare pas illisible (même motif).
+    const sourcesAffichees = NexusTempo.sourcesAffichees(analyseMeteo.code || null);
+    const nbSourcesConnectees = sourcesAffichees.filter(s => s.statut === 'connectee').length;
+    const sourceMeteoNonConnectee = sourcesAffichees.find(s => s.id === 'meteo' && s.raison);
+    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${sourcesAffichees.length}${sourceMeteoNonConnectee ? ` · Météo : ${sourceMeteoNonConnectee.raison}` : ''}`;
     const sousTitreMeteo = analyseMeteo.disponible
       ? `Écart pluie/sec mesuré (${analyseMeteo.joursPluie.nbJours} vs ${analyseMeteo.joursSecs.nbJours} jours)`
-      : (analyseMeteo.message.startsWith('Météo indisponible') ? 'Météo indisponible pour le moment' : 'Corrélation non encore mesurable');
+      : (analyseMeteo.code ? (analyseMeteo.code === 'coordonnees' ? 'Non disponible : coordonnées du site à renseigner' : 'Non disponible pour le moment') : (analyseMeteo.message.startsWith('Météo indisponible') ? 'Météo indisponible pour le moment' : 'Corrélation non encore mesurable'));
     const sousTitreStock = etatStockActuel
       ? `Indice ${Math.round(etatStockActuel.indiceConfiance)}/100 · ${fmtEur(etatStockActuel.risqueEstimeEur)} de risque estimé`
       : 'Aucune donnée Scanner Stock pour l\'instant';
@@ -1079,7 +1090,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
       ${accordion('accDecouvertes', 'Tendances découvertes', `<div class="section">${renderDecouvertes(decouvertes)}</div>`, false, { sousTitre: sousTitreDecouvertes, badge: nbDecouvertes ? String(nbDecouvertes) : null })}
 
-      ${accordion('accSources', 'Sources de données', `${renderSources()}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
+      ${accordion('accSources', 'Sources de données', `${renderSources(sourcesAffichees)}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
       </div>
     `;
     branchBoutonMission(decision, siteId, employee);

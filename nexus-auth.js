@@ -155,14 +155,26 @@ async function nexusRequireAuth() {
   // Un seul mécanisme, ici, plutôt que trente lectures : cette fonction est
   // le seul endroit qui tourne sur TOUS les écrans. Elle remplit les
   // `<span class="nexus-nom-commerce">` et ne bloque rien — le rendu n'attend
-  // pas le réseau. Même doctrine qu'en B1 : nom réel, sinon identifiant du
-  // commerce, sinon libellé neutre. Jamais le nom d'un autre.
+  // pas le réseau. Doctrine (B1, puis MULTISITE-B1) : nom réel, sinon rien.
+  // Ni l'identifiant du site ni le nom d'un autre commerce, jamais.
   nexusRemplirNomDuCommerce(employee);
   // Pied de page : l'estampille technique n'est visible que du manager et du gérant.
   if (typeof NexusBuild !== 'undefined' && typeof NexusBuild.reglerEstampille === 'function') NexusBuild.reglerEstampille(employee.role_reel);
   return employee;
 }
 
+// MULTISITE-B1 (17/12/2026) : plus aucun repli sur l'identifiant du site. Un identifiant de site est un identifiant,
+// pas un nom : celui du site pilote se serait affiché comme le nom du commerce d'un autre. Sans nom lu (chargement, erreur,
+// ligne absente, nom vide), le nom reste vide et le pied de page se lit « NEXUS … » seul : le groupe `.nexus-pied-site`
+// (séparateur compris) reste masqué. Un seul lecteur, une seule lecture par chargement de page (promesse mémorisée).
+function nexusNomPourPied(data, error) {
+  if (error || !data || typeof data.nom_entreprise !== 'string') return '';
+  return data.nom_entreprise.trim();
+}
+function nexusAfficherNomDuCommerce(doc, nom) {
+  doc.querySelectorAll('.nexus-nom-commerce').forEach(el => { el.textContent = nom; });
+  doc.querySelectorAll('.nexus-pied-site').forEach(el => { el.hidden = !nom; });
+}
 let NEXUS_NOM_COMMERCE_PROMESSE = null;
 async function nexusRemplirNomDuCommerce(employee) {
   const cibles = document.querySelectorAll('.nexus-nom-commerce');
@@ -170,14 +182,13 @@ async function nexusRemplirNomDuCommerce(employee) {
   const siteId = employee && employee.site_id;
   if (!NEXUS_NOM_COMMERCE_PROMESSE) {
     NEXUS_NOM_COMMERCE_PROMESSE = (async () => {
+      if (!siteId) return '';
       const { data, error } = await nexusClient.from('sites').select('nom_entreprise').eq('site_id', siteId).maybeSingle();
-      if (error) { console.error('Lecture identité du commerce :', error); return siteId || 'Commerce non identifié'; }
-      if (!data || !data.nom_entreprise) { console.warn('Identité du commerce non configurée — pied de page neutre.'); return siteId || 'Commerce non identifié'; }
-      return data.nom_entreprise;
+      if (error) console.error('Lecture identité du commerce :', error);
+      return nexusNomPourPied(data, error);
     })();
   }
-  const nom = await NEXUS_NOM_COMMERCE_PROMESSE;
-  document.querySelectorAll('.nexus-nom-commerce').forEach(el => { el.textContent = nom; });
+  nexusAfficherNomDuCommerce(document, await NEXUS_NOM_COMMERCE_PROMESSE);
 }
 
 // ════════════════════════════════════════════════════════════════════
