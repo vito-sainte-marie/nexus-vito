@@ -25,7 +25,7 @@ const segmentDe = (corps, cle) => elements(corps).find(x => x.includes("cle := '
 const BLOC_GARDE = /if v_site_lisible then begin (?:(?!end if;).)*end if;/g;
 const THEMES = ['Accès', 'Identité', 'Équipe', 'Carburants', 'Boutique et stock', 'FDJ', 'Imports', 'Automatismes'];
 const ETATS = ['fait', 'partiel', 'a_faire', 'inconnu'], CLASSES = ['bloquant', 'dégradé', 'optionnel'];
-const INVERIFIABLES = ['equipe_auth', 'supervision_referentiel', 'import_worker_ocr', 'calendrier_workflows'];
+const INVERIFIABLES = ['supervision_referentiel', 'calendrier_workflows'];
 const SYNTHESE = ['n_fait integer', 'n_total integer', 'n_bloquants_restants integer', 'n_inconnus_bloquants integer', 'prete boolean'];
 
 // Règle 1 : lecture seule.
@@ -109,7 +109,7 @@ function aucunNomReel(src) {
 function horsPerimetre(src) {
   const s = sansLitteraux(sql(src));
   assert.ok(!/\b(auth|cron|vault|storage|net|extensions)\.\w/.test(s), 'aucun schéma hors public');
-  assert.ok(!/\b(delegation_versions|supervision_delais|moteur_documentaire_etat)\b/.test(s), 'aucune table fermée à authenticated');
+  assert.ok(!/\b(delegation_versions|supervision_delais)\b/.test(s), 'aucune table fermée à authenticated');
 }
 // Forme du résultat : huit thèmes (dont Accès, réservé à acces_site), trois classes, quatre états, clés uniques,
 // colonnes de synthèse et rang.
@@ -192,6 +192,65 @@ function performance(src) {
   for (const m of c.matchAll(/stock_releves/g)) assert.ok(/exists \(select 1 from public\.$/.test(c.slice(m.index - 28, m.index)), 'stock_releves hors exists');
 }
 
+// Règle 13 : comptes de connexion, preuve indirecte lisible sous RLS (Guardian 7829161495). fait : une prise de poste
+// du site ouverte par un manager ou un gérant actif du site ; partiel : comptes de gestion sans prise de poste
+// (« Aucune connexion constatée ») ; a_faire : aucun compte de gestion, si l'absence est concluante ; inconnu : lecture
+// refusée. Deux existences filtrées par site, aucun nom ni prénom lu ou rendu.
+const NOMS = /\b(prenom|nom|nom_complet|full_name|display_name|email|telephone|first_name|last_name)\b/;
+function equipeAuth(src) {
+  const c = corpsDe(sql(src)), seg = segmentDe(c, 'equipe_auth') || '';
+  assert.ok(seg.includes("select exists (select 1 from public.employees e where e.site_id = p_site and e.actif and e.role in ('manager', 'gerant') and exists (select 1 from public.shifts s where s.site_id = p_site and s.employee_id = e.id)), exists (select 1 from public.employees e where e.site_id = p_site and e.actif and e.role in ('manager', 'gerant')) into v_a, v_b;"), 'equipe_auth : prise de poste d\'un manager ou gérant actif du site, puis comptes de gestion');
+  assert.ok(seg.includes("cle := 'equipe_auth'; theme := 'équipe'; classe := 'bloquant';"), 'equipe_auth bloquant');
+  assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_a then 'fait' when (v_gestion or v_createur) and v_b then 'partiel' when v_gestion or v_createur then 'a_faire' else 'inconnu' end;"], 'equipe_auth : fait, partiel, a_faire, inconnu');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a then 'connexion d''un compte de gestion constatée' when (v_gestion or v_createur) and v_b then 'aucune connexion constatée' when v_gestion or v_createur then 'aucun compte de gestion sur le site' else 'absence non concluante pour ce compte' end;"], 'equipe_auth : détails fixes');
+  assert.ok(!NOMS.test(sansLitteraux(seg)), 'equipe_auth : aucun nom ni prénom lu');
+}
+// Règle 14 : worker OCR, battement de moteur_documentaire_etat.dernier_battement (colonne créée par 20260807152513).
+// fait : battement de moins de quarante-huit heures ; partiel : plus ancien ; a_faire : aucune ligne, si l'absence est
+// concluante ; inconnu : lecture refusée. Le détail est fixe : ni date, ni hôte.
+function workerOcr(src) {
+  const c = corpsDe(sql(src)), seg = segmentDe(c, 'import_worker_ocr') || '';
+  assert.ok(seg.includes("select exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site), exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site and m.dernier_battement >= now() - interval '48 hours') into v_a, v_b;"), 'import_worker_ocr : ligne du site, puis battement de moins de quarante-huit heures');
+  assert.ok(seg.includes("cle := 'import_worker_ocr'; theme := 'imports'; classe := 'bloquant';"), 'import_worker_ocr bloquant');
+  assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_b then 'fait' when v_a then 'partiel' when v_gestion or v_createur then 'a_faire' else 'inconnu' end;"], 'import_worker_ocr : fait, partiel, a_faire, inconnu');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_b then 'worker ocr actif depuis moins de deux jours' when v_a then 'dernier signe de vie il y a plus de deux jours' when v_gestion or v_createur then 'aucun signe de vie du worker ocr' else 'absence non concluante pour ce compte' end;"], 'import_worker_ocr : détails fixes, sans date');
+  assert.ok(!/\b(hote|mode|moteur_actif|documents_en_attente)\b/.test(sansLitteraux(seg)), 'import_worker_ocr : aucune autre colonne lue');
+}
+// Règle 15 : prete est atteignable. Chaque bloquant peut rendre « fait », et un état où tout est fait rend prete
+// vrai, l'expression de prete étant celle de la migration évaluée sur les décomptes de la synthèse.
+function preteAtteignable(src) {
+  const c = corpsDe(sql(src));
+  const els = elements(c).map(seg => ({
+    k: (/cle := '([^']*)'/.exec(seg) || [])[1], c: (/classe := '([^']*)'/.exec(seg) || [])[1],
+    etats: instructions(seg, 'etat').flatMap(litteraux)
+  }));
+  assert.ok(els.length === 24, 'vingt-quatre éléments');
+  for (const e of els) if (e.c === 'bloquant') assert.ok(e.etats.includes('fait'), 'bloquant qui ne peut pas être fait : ' + e.k);
+  const m = /select y\.k, y\.t, y\.c, y\.e, y\.d,.*?y\.s_inconnus::integer, (\(.*\)) from y order by/.exec(c);
+  assert.ok(m, 'expression de prete');
+  const js = m[1].replace(/\by\.(\w+)/g, 'v.$1').replace(/ and /g, ' && ').replace(/ or /g, ' || ').replace(/\bnot /g, '!').replace(/(^|[^<>!=])=([^=]|$)/g, '$1===$2');
+  assert.ok(/^[\sv.\w&|!=<>()0-9]*$/.test(js), 'expression de prete évaluable : ' + js);
+  const prete = new Function('v', 'return ' + js + ';');
+  const synth = lignes => {
+    const x = lignes.map(l => ({ ...l, compte: l.k !== 'acces_site' && ['bloquant', 'dégradé'].includes(l.c) }));
+    return {
+      s_lisible: x.some(l => l.k === 'acces_site' && l.e === 'fait'),
+      s_total: x.filter(l => l.compte).length,
+      s_fait: x.filter(l => l.compte && l.e === 'fait').length,
+      s_restants: x.filter(l => l.compte && l.c === 'bloquant' && ['a_faire', 'partiel'].includes(l.e)).length,
+      s_inconnus: x.filter(l => l.compte && l.c === 'bloquant' && l.e === 'inconnu').length
+    };
+  };
+  // Chaque élément prend « fait » s'il le peut ; un élément constant (optionnel ou dégradé à vérifier par le créateur)
+  // garde son seul état, inconnu.
+  const tout = els.map(e => ({ k: e.k, c: e.c, e: e.etats.includes('fait') ? 'fait' : 'inconnu' }));
+  assert.strictEqual(prete(synth(tout)), true, 'tout ce qui peut être fait est fait : prete vrai');
+  const unInconnu = tout.map(l => l.k === 'equipe_auth' ? { ...l, e: 'inconnu' } : l);
+  assert.strictEqual(prete(synth(unInconnu)), false, 'un bloquant inconnu : prete faux');
+  const unPartiel = tout.map(l => l.k === 'import_worker_ocr' ? { ...l, e: 'partiel' } : l);
+  assert.strictEqual(prete(synth(unPartiel)), false, 'un bloquant partiel : prete faux');
+}
+
 // Chaque mutant est tué par la règle qu'il vise, et non par une autre.
 lectureSeule(brut); ok(true, 'règle 1 : lecture seule (stable, aucune écriture ni DDL dans le corps)');
 invoker(brut); ok(true, 'règle 2 : SECURITY INVOKER, search_path explicite, une seule fonction');
@@ -207,6 +266,9 @@ accesSite(brut); ok(true, 'règle 9 : ligne acces_site en tête, accord du site 
 accordCreateur(brut); ok(true, 'règle 10 : accord d\'accès du créateur optionnel, accordé ou non accordé');
 vocabulaire(brut); ok(true, 'règle 11 : vocabulaire « élément », ni « étape » ni mention de la page dans un détail');
 performance(brut); ok(true, 'règle 12 : existences filtrées par site, aucun count ni boucle, stock_releves seulement par exists');
+equipeAuth(brut); ok(true, 'règle 13 : comptes de connexion par prise de poste d\'un manager ou gérant du site, sans nom');
+workerOcr(brut); ok(true, 'règle 14 : worker OCR par battement de moins de quarante-huit heures, détail fixe');
+preteAtteignable(brut); ok(true, 'règle 15 : chaque bloquant peut être fait, tout fait rend prete vrai');
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
 ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && /plan d'exécution/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), plan d\'exécution à mesurer, procédure présente');
@@ -225,7 +287,7 @@ mutantTue('revoke anon retiré', () => droits(sans(brut, 'revoke all on function
 mutantTue('revoke public retiré', () => droits(sans(brut, 'revoke all on function public.mise_en_route_etat(text) from public;', '')));
 mutantTue('grant à anon', () => droits(brut + '\ngrant execute on function public.mise_en_route_etat(text) to anon;'));
 mutantTue('grant à service_role', () => droits(brut + '\ngrant execute on function public.mise_en_route_etat(text) to service_role;'));
-mutantTue('equipe_auth rendu a_faire', () => illisibleInconnu(sans(brut, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';", "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'a_faire';")));
+mutantTue('supervision_referentiel rendu a_faire', () => illisibleInconnu(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';", "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'a_faire';")));
 mutantTue('absence non concluante rendue a_faire', () => illisibleInconnu(sans(brut, "when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Réglages FDJ présents'", "else 'a_faire' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Réglages FDJ présents'")));
 mutantTue('lecture illisible rendue a_faire', () => illisibleInconnu(sans(brut, "etat := case when v_a is null then 'inconnu' when v_a then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Règles", "etat := case when v_a is null then 'a_faire' when v_a then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Règles")));
 mutantTue('exception de lecture retirée', () => illisibleInconnu(sans(brut, "select exists (select 1 from public.coach_rules r where r.site = p_site) into v_a;\n    exception when insufficient_privilege or undefined_table or undefined_column then\n      v_a := null;\n", "select exists (select 1 from public.coach_rules r where r.site = p_site) into v_a;\n")));
@@ -261,4 +323,28 @@ mutantTue('count(*) sur stock_releves', () => performance(sans(brut, LECTURE_IMP
 mutantTue('stock_releves lu ligne à ligne', () => performance(sans(brut, LECTURE_IMPORT, 'for v_a in select r.site is not null from public.stock_releves r where r.site = p_site loop exit; end loop;')));
 mutantTue('count(*) sur import_batches', () => performance(sans(brut, LECTURE_IMPORT, 'select count(*) > 0 into v_a from public.import_batches i where i.site = p_site;')));
 mutantTue('bool_or sur station_config', () => performance(sans(brut, "select exists (select 1 from public.station_config c\n                      where c.site = p_site and c.google_sheet_id is not null) into v_a;", 'select coalesce(bool_or(c.google_sheet_id is not null), false) into v_a from public.station_config c where c.site = p_site;')));
+// Règle 13 : un mutant par cas de equipe_auth.
+const EA_ETAT = "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := case when v_a is null then 'inconnu' when v_a then 'fait'\n               when (v_gestion or v_createur) and v_b then 'partiel'\n               when v_gestion or v_createur then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Connexion";
+const EA_SHIFT = "and exists (select 1 from public.shifts s where s.site_id = p_site\n                                                                                                and s.employee_id = e.id)";
+mutantTue('equipe_auth fait sur la seule présence de comptes', () => equipeAuth(sans(brut, EA_ETAT, EA_ETAT.replace("when v_a then 'fait'", "when v_b then 'fait'"))));
+mutantTue('equipe_auth partiel sans droit de gestion', () => equipeAuth(sans(brut, EA_ETAT, EA_ETAT.replace("when (v_gestion or v_createur) and v_b then 'partiel'", "when v_b then 'partiel'"))));
+mutantTue('equipe_auth a_faire sans absence concluante', () => equipeAuth(sans(brut, EA_ETAT, EA_ETAT.replace("then 'a_faire' else 'inconnu' end;", "then 'a_faire' else 'a_faire' end;"))));
+mutantTue('equipe_auth lecture refusée rendue a_faire', () => equipeAuth(sans(brut, EA_ETAT, EA_ETAT.replace("when v_a is null then 'inconnu' when v_a", "when v_a is null then 'a_faire' when v_a"))));
+mutantTue('equipe_auth : prise de poste de n\'importe quel rôle', () => equipeAuth(sans(brut, "and e.role in ('manager', 'gerant')\n                                                       " + EA_SHIFT, EA_SHIFT)));
+mutantTue('equipe_auth : prise de poste sans filtre de site', () => equipeAuth(sans(brut, EA_SHIFT, EA_SHIFT.replace('s.site_id = p_site\n', 'true\n'))));
+mutantTue('equipe_auth : un prénom dans le détail', () => equipeAuth(sans(brut, "when v_a then 'Connexion d''un compte de gestion constatée'", "when v_a then 'Connexion de ' || (select e.prenom from public.employees e where e.site_id = p_site limit 1)")));
+// Règle 14 : un mutant par cas de import_worker_ocr.
+const WO_ETAT = "cle := 'import_worker_ocr'; theme := 'Imports'; classe := 'bloquant';\n  etat := case when v_a is null then 'inconnu' when v_b then 'fait'\n               when v_a then 'partiel'\n               when v_gestion or v_createur then 'a_faire' else 'inconnu' end;";
+mutantTue('worker OCR fait sur toute ligne, même ancienne', () => workerOcr(sans(brut, WO_ETAT, WO_ETAT.replace("when v_b then 'fait'", "when v_a then 'fait'"))));
+mutantTue('worker OCR ancien rendu a_faire', () => workerOcr(sans(brut, WO_ETAT, WO_ETAT.replace("when v_a then 'partiel'", "when v_a then 'a_faire'"))));
+mutantTue('worker OCR a_faire sans absence concluante', () => workerOcr(sans(brut, WO_ETAT, WO_ETAT.replace("else 'inconnu' end;", "else 'a_faire' end;"))));
+mutantTue('worker OCR lecture refusée rendue a_faire', () => workerOcr(sans(brut, WO_ETAT, WO_ETAT.replace("when v_a is null then 'inconnu'", "when v_a is null then 'a_faire'"))));
+mutantTue('worker OCR seuil porté à sept jours', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.dernier_battement >= now() - interval '7 days'")));
+mutantTue('worker OCR comparaison inversée', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.dernier_battement <= now() - interval '48 hours'")));
+mutantTue('worker OCR lu sur updated_at', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.updated_at >= now() - interval '48 hours'")));
+mutantTue('worker OCR : la date dans le détail', () => workerOcr(sans(brut, "when v_a then 'Dernier signe de vie il y a plus de deux jours'", "when v_a then 'Dernier signe de vie le ' || (select to_char(m.dernier_battement, 'DD/MM') from public.moteur_documentaire_etat m where m.site = p_site)")));
+mutantTue('worker OCR : l\'hôte dans le détail', () => workerOcr(sans(brut, "when v_b then 'Worker OCR actif depuis moins de deux jours'", "when v_b then 'Worker OCR actif sur ' || (select m.hote from public.moteur_documentaire_etat m where m.site = p_site)")));
+// Règle 15 : prete atteignable.
+mutantTue('prete jamais vrai', () => preteAtteignable(sans(brut, '(y.s_lisible and y.s_total > 0', '(false and y.s_lisible and y.s_total > 0')));
+mutantTue('un bloquant constant inconnu', () => preteAtteignable(sans(brut, EA_ETAT, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Connexion")));
 console.log(n + ' épreuves OK');

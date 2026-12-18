@@ -27,7 +27,7 @@ La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat
   - `a_faire` : absence constatée par un compte qui a le droit de la voir ;
   - `inconnu` : illisible pour ce compte, ou invérifiable en lecture seule.
 - **Un `inconnu` n'est jamais un `a_faire`.** Appelée par un employé sans rôle de gestion, la fonction ne rend que des `fait` ou des `inconnu`. Pour un état complet, appelez-la en manager ou gérant du site.
-- Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : comptes Auth, worker OCR, partage du classeur, workflows de calendrier, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur.
+- Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : partage du classeur, workflows de calendrier, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur. Les comptes de connexion et le worker OCR se prouvent indirectement, sous RLS (Guardian 7829161495), aux gestes 1 et 10. Aucun de ces détails ne cite un nom, un prénom ou une date.
 
 Appel, depuis une session connectée au site :
 
@@ -51,7 +51,9 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 - **Où** : `docs/deploiement/procedure-creation-compte-employe.md`. Contrôle du prénom unique (`outils/controle-prenom-unique.sql`), puis ligne `employees` avec `site_id` explicite, puis utilisateur Auth de même id.
 - **Preuve** :
   - `equipe_comptes` et `equipe_encadrement` à `fait` ;
-  - `equipe_auth` reste `inconnu` : le créateur lance `outils/recette/connexion_lot1/02_controle_email_opaque.sql`, 0 ligne attendue.
+  - `equipe_auth` se prouve indirectement : le schéma auth n'est pas lu. `fait` dès qu'une prise de poste (`shifts`) du site a été ouverte par un manager ou un gérant actif du site, détail « Connexion d'un compte de gestion constatée ». Comptes de gestion présents mais aucune prise de poste : `partiel`, détail « Aucune connexion constatée ». Aucun compte de gestion : `a_faire` (absence concluante pour un manager, un gérant ou le créateur autorisé). Lecture refusée : `inconnu` ;
+  - tant que l'élément est `partiel`, faites ouvrir un premier quart au manager ou au gérant du second site ;
+  - le contrôle de l'adresse opaque reste un geste du créateur : `outils/recette/connexion_lot1/02_controle_email_opaque.sql`, 0 ligne attendue.
 
 ### 2. Horaires des quarts dans Paramètres Station
 
@@ -107,8 +109,9 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 - **Qui** : le créateur.
 - **Où** : un processus du worker par site, avec `NEXUS_SITE` égal à l'identifiant du second site. Si la variable est oubliée, le worker traite le site pilote.
 - **Preuve** :
-  - `import_worker_ocr` reste `inconnu` ;
-  - le créateur constate un battement récent du site dans `moteur_documentaire_etat` ;
+  - `import_worker_ocr` lit le battement du worker, `moteur_documentaire_etat.dernier_battement`, pour le site. La colonne est créée par une migration du dépôt (`supabase/migrations/20260807152513_moteur_documentaire_ocr_file_et_etat.sql`), distincte de `dernier_traitement` (`20260807165957`) ;
+  - battement de moins de quarante-huit heures : `fait`, détail « Worker OCR actif depuis moins de deux jours » ; plus ancien : `partiel`, détail « Dernier signe de vie il y a plus de deux jours » ; aucune ligne pour le site : `a_faire`, détail « Aucun signe de vie du worker OCR » ; lecture refusée : `inconnu` ;
+  - le détail ne donne pas la date du dernier battement : les détails sont des textes fixes (règle 6 de la migration). Le créateur lit la date exacte dans `moteur_documentaire_etat` ;
   - la Boîte de réception n'affiche plus « état inconnu ».
 
 ### 11. Fériés et vacances
@@ -135,9 +138,9 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 | Premier import | manager ou gérant, écran Import | `import_premier` à `fait` |
 | Classeur des recettes | gérant (Paramètres Station), partage par le créateur | `import_sheets` reste `inconnu` tant que le partage n'est pas vérifié par le créateur |
 
-Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Les bloquants « à vérifier par le créateur » (`equipe_auth`, `import_worker_ocr`) restent `inconnu` en lecture seule : la fonction ne rend donc jamais `prete` vrai tant que le contrôle du créateur n'a pas de trace lisible. Ce mécanisme de validation n'est pas dans ce lot.
+Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Chaque bloquant peut être `fait` en lecture seule : `equipe_auth` et `import_worker_ocr` se prouvent indirectement (gestes 1 et 10). `prete` est donc atteignable ; l'épreuve `test_mise_en_route_etat_20261219.js` le vérifie sur un état où tout ce qui peut être fait l'est. Les éléments « à vérifier par le créateur » restants sont dégradés ou facultatifs : ils n'empêchent pas `prete`.
 
 ## Ce que ce document ne prouve pas
 
-- Les politiques de lecture citées sont celles du dépôt. 22 migrations ont été appliquées sans fichier : Guardian vérifie le comportement de la fonction sur Test, avec un JWT simulé par rôle (gérant, employé, créateur avec et sans consentement), avant toute promotion.
+- Les politiques de lecture citées sont celles du dépôt. 22 migrations ont été appliquées sans fichier : la colonne `dernier_battement` et les politiques `select_shifts`, `select_employees` et `select_gestion_moteur_documentaire_etat` sont lues dans le dépôt, pas mesurées. Guardian vérifie le comportement de la fonction sur Test, avec un JWT simulé par rôle (gérant, employé, créateur avec et sans consentement), avant toute promotion.
 - La fonction n'a été exécutée contre aucune base par l'auteur de ce lot.

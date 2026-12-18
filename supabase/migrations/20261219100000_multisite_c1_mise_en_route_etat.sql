@@ -25,17 +25,21 @@
 --        - absence de ligne : « a_faire » seulement si l'absence est concluante, c'est-à-dire si
 --          l'appelant est manager ou gérant du site, ou créateur autorisé sur une table dont la
 --          politique de lecture du dépôt l'ouvre au créateur (sites, station_config, employees,
---          mission_catalog, nexus_stock_reappro_config). Sinon « inconnu ».
---   5. Ce qui ne se contrôle pas en lecture seule (comptes Auth, worker OCR, partage Sheets,
---      workflows de calendrier, référentiel de supervision fermé à authenticated) rend
---      « inconnu » avec « à vérifier par le créateur ».
---   6. Les détails sont des textes fixes : aucun nombre, aucun montant, aucune donnée commerciale.
+--          mission_catalog, nexus_stock_reappro_config, shifts, moteur_documentaire_etat). Sinon
+--          « inconnu ».
+--   5. Ce qui ne se contrôle pas en lecture seule (partage Sheets, workflows de calendrier,
+--      référentiel de supervision fermé à authenticated) rend « inconnu » avec « à vérifier par
+--      le créateur ». Les comptes de connexion et le worker OCR se prouvent indirectement
+--      (Guardian 7829161495) : une prise de poste d'un manager ou d'un gérant du site, le battement
+--      du worker de moins de quarante-huit heures. Le schéma auth n'est pas lu.
+--   6. Les détails sont des textes fixes : aucun nombre, aucun montant, aucune donnée commerciale,
+--      aucun nom ni prénom, aucune date.
 --   7. Ni schéma auth, ni pg_cron, ni table que l'appelant ne lit pas déjà.
 --   8. Synthèse : n et N ne comptent que les éléments bloquants et dégradés ; les optionnels
 --      (affichés sous « Facultatif ») et la ligne acces_site sont hors compte. Un inconnu compte
 --      dans N, jamais dans n. prete est vrai seulement si le site est lisible, si N > 0 et si aucun
 --      élément bloquant n'est a_faire, partiel ou inconnu (règle « Presque prête » : un bloquant
---      inconnu empêche « Station prête »).
+--      inconnu empêche « Station prête »). Chaque bloquant peut être « fait » : prete est atteignable.
 --
 -- Additive : une fonction nouvelle, aucune table, aucune colonne, aucune politique, aucune donnée.
 -- Retour arrière : drop function if exists public.mise_en_route_etat(text);
@@ -195,9 +199,33 @@ begin
                  else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
+  -- Comptes de connexion : preuve indirecte (Guardian 7829161495). Le schéma auth n'est pas lu ;
+  -- une prise de poste (shifts) ouverte sur le site par un manager ou un gérant actif du site prouve
+  -- qu'un compte de gestion s'est connecté. Deux existences, conduites par employees (peu de lignes,
+  -- index idx_shifts_employee_id). Aucun nom n'est lu ni rendu.
+  v_a := null; v_b := null;
+  if v_site_lisible then
+    begin
+      select exists (select 1 from public.employees e where e.site_id = p_site and e.actif
+                                                       and e.role in ('manager', 'gerant')
+                                                       and exists (select 1 from public.shifts s where s.site_id = p_site
+                                                                                                and s.employee_id = e.id)),
+             exists (select 1 from public.employees e where e.site_id = p_site and e.actif
+                                                       and e.role in ('manager', 'gerant'))
+        into v_a, v_b;
+    exception when insufficient_privilege or undefined_table or undefined_column then
+      v_a := null; v_b := null;
+    end;
+  end if;
   cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';
-  etat := 'inconnu';
-  detail := 'Comptes de connexion : à vérifier par le créateur';
+  etat := case when v_a is null then 'inconnu' when v_a then 'fait'
+               when (v_gestion or v_createur) and v_b then 'partiel'
+               when v_gestion or v_createur then 'a_faire' else 'inconnu' end;
+  detail := case when v_a is null then 'Lecture impossible pour ce compte'
+                 when v_a then 'Connexion d''un compte de gestion constatée'
+                 when (v_gestion or v_createur) and v_b then 'Aucune connexion constatée'
+                 when v_gestion or v_createur then 'Aucun compte de gestion sur le site'
+                 else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
   -- Geste 8 : premier droit valider des objectifs. La politique oh_lecture ne montre toutes
@@ -398,10 +426,31 @@ begin
                  else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
-  -- Geste 10 : worker OCR dédié. Processus hors base.
+  -- Geste 10 : worker OCR dédié. Preuve indirecte (Guardian 7829161495) : son battement dans
+  -- moteur_documentaire_etat.dernier_battement (colonne créée en 20260807152513, distincte de
+  -- dernier_traitement selon 20260807165957). Politique select_gestion_moteur_documentaire_etat :
+  -- manager et gérant du site, créateur autorisé. Seuil : quarante-huit heures. Le détail reste un
+  -- texte fixe (règle 6) : la date du dernier battement n'est pas rendue.
+  v_a := null; v_b := null;
+  if v_site_lisible then
+    begin
+      select exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site),
+             exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site
+                                                                    and m.dernier_battement >= now() - interval '48 hours')
+        into v_a, v_b;
+    exception when insufficient_privilege or undefined_table or undefined_column then
+      v_a := null; v_b := null;
+    end;
+  end if;
   cle := 'import_worker_ocr'; theme := 'Imports'; classe := 'bloquant';
-  etat := 'inconnu';
-  detail := 'Worker OCR du site : à vérifier par le créateur';
+  etat := case when v_a is null then 'inconnu' when v_b then 'fait'
+               when v_a then 'partiel'
+               when v_gestion or v_createur then 'a_faire' else 'inconnu' end;
+  detail := case when v_a is null then 'Lecture impossible pour ce compte'
+                 when v_b then 'Worker OCR actif depuis moins de deux jours'
+                 when v_a then 'Dernier signe de vie il y a plus de deux jours'
+                 when v_gestion or v_createur then 'Aucun signe de vie du worker OCR'
+                 else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
   -- Classeur des recettes : l'identifiant se lit, le partage non.
