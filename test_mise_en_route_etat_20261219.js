@@ -81,7 +81,7 @@ function detailsFixes(src) {
   assert.ok(!/\b(sum|avg|min|max)\s*\(/.test(sl), 'aucun agrégat de valeur');
   assert.ok(!/\b(montant|prix|tarif|marge|chiffre|ca_\w*|quantite|stock_\w*|valeur)\b/.test(sl.replace(/nexus_stock_reappro_config/g, '')), 'aucune colonne commerciale lue');
   const ds = instructions(sansLitteraux(c), 'detail');
-  assert.ok(ds.length === 24, 'vingt-quatre détails (' + ds.length + ')');
+  assert.ok(ds.length === 23, 'vingt-trois détails (' + ds.length + ')');
   for (const d of ds) {
     const forme = d.replace(/when (?:(?! then ).)*? then 'L'/g, "'L'");
     assert.ok(/^detail := (case ('L' )+(else 'L' )?end|'L');$/.test(forme), 'détail littéral : ' + d);
@@ -123,8 +123,8 @@ function forme(src) {
   const et = new Set(instructions(c, 'etat').flatMap(litteraux));
   assert.deepStrictEqual([...et].sort(), ETATS.slice().sort(), 'quatre états');
   const cles = (c.match(/cle := '([^']*)'/g) || []).map(x => x.slice(8, -1));
-  assert.ok(cles.length === 24 && new Set(cles).size === 24, 'vingt-quatre clés uniques');
-  assert.ok(segments(c).length === 25, 'une ligne établie par clé');
+  assert.ok(cles.length === 23 && new Set(cles).size === 23, 'vingt-trois clés uniques');
+  assert.ok(segments(c).length === 24, 'une ligne établie par clé');
   const rt = /returns table \(([^)]*)\)/.exec(s);
   assert.ok(rt, 'returns table');
   for (const col of ['cle text', 'theme text', 'classe text', 'etat text', 'detail text', 'rang integer', 'theme_n_fait integer', 'theme_n_total integer', ...SYNTHESE]) assert.ok(rt[1].split(',').map(x => x.trim()).includes(col), 'colonne rendue : ' + col);
@@ -224,7 +224,7 @@ function preteAtteignable(src) {
     k: (/cle := '([^']*)'/.exec(seg) || [])[1], c: (/classe := '([^']*)'/.exec(seg) || [])[1],
     etats: instructions(seg, 'etat').flatMap(litteraux)
   }));
-  assert.ok(els.length === 24, 'vingt-quatre éléments');
+  assert.ok(els.length === 23, 'vingt-trois éléments');
   for (const e of els) if (e.c === 'bloquant') assert.ok(e.etats.includes('fait'), 'bloquant qui ne peut pas être fait : ' + e.k);
   const m = /select y\.k, y\.t, y\.c, y\.e, y\.d,.*?y\.s_inconnus::integer, (\(.*\)) from y order by/.exec(c);
   assert.ok(m, 'expression de prete');
@@ -249,15 +249,15 @@ function preteAtteignable(src) {
   assert.strictEqual(prete(synth(unInconnu)), false, 'un bloquant inconnu : prete faux');
   const unPartiel = tout.map(l => l.k === 'import_worker_ocr' ? { ...l, e: 'partiel' } : l);
   assert.strictEqual(prete(synth(unPartiel)), false, 'un bloquant partiel : prete faux');
-  // Guardian 7829573878 : calendrier_workflows (dégradé) compte dans N sans peser sur prete ;
+  // Guardian 7829573878 et 7838848162 : calendrier_site (dégradé) compte dans N sans peser sur prete ;
   // supervision_referentiel (optionnel) est hors de N.
-  const cw = els.find(e => e.k === 'calendrier_workflows'), sr = els.find(e => e.k === 'supervision_referentiel');
-  assert.ok(cw && sr, 'calendrier_workflows et supervision_referentiel présents');
+  const cw = els.find(e => e.k === 'calendrier_site'), sr = els.find(e => e.k === 'supervision_referentiel');
+  assert.ok(cw && sr, 'calendrier_site et supervision_referentiel présents');
   const base = synth(tout);
   for (const e of ['partiel', 'a_faire', 'inconnu']) {
-    const v = synth(tout.map(l => l.k === 'calendrier_workflows' ? { ...l, e } : l));
-    assert.strictEqual(prete(v), true, 'calendrier_workflows ' + e + ' : prete reste vrai');
-    assert.ok(v.s_total === base.s_total && v.s_fait === base.s_fait - 1, 'calendrier_workflows ' + e + ' : compté dans N, pas dans n');
+    const v = synth(tout.map(l => l.k === 'calendrier_site' ? { ...l, e } : l));
+    assert.strictEqual(prete(v), true, 'calendrier_site ' + e + ' : prete reste vrai');
+    assert.ok(v.s_total === base.s_total && v.s_fait === base.s_fait - 1, 'calendrier_site ' + e + ' : compté dans N, pas dans n');
   }
   const sansSup = synth(tout.filter(l => l.k !== 'supervision_referentiel'));
   assert.ok(sansSup.s_total === base.s_total && sansSup.s_fait === base.s_fait, 'supervision_referentiel hors de N et de n');
@@ -268,25 +268,55 @@ function preteAtteignable(src) {
   const clauses = [...g[1].matchAll(/when l\.(\w+) = '([^']*)' then (\d+)/g)].map(m => [m[1], m[2], +m[3]]);
   const groupe = l => { for (const [col, val, n] of clauses) if (l[col] === val) return n; return +g[2]; };
   const G = (k, cl, e) => groupe({ k, c: cl, e });
-  assert.ok(G('equipe_auth', 'bloquant', 'a_faire') < G('calendrier_workflows', 'dégradé', 'partiel'), 'bloquant non fait avant dégradé non fait');
-  assert.ok(G('calendrier_workflows', 'dégradé', 'inconnu') < G('calendrier_workflows', 'dégradé', 'fait'), 'dégradé non fait avant les faits');
-  assert.ok(G('calendrier_workflows', 'dégradé', 'fait') < G('supervision_referentiel', 'optionnel', 'inconnu'), 'faits avant optionnels');
+  assert.ok(G('equipe_auth', 'bloquant', 'a_faire') < G('calendrier_site', 'dégradé', 'partiel'), 'bloquant non fait avant dégradé non fait');
+  assert.ok(G('calendrier_site', 'dégradé', 'inconnu') < G('calendrier_site', 'dégradé', 'fait'), 'dégradé non fait avant les faits');
+  assert.ok(G('calendrier_site', 'dégradé', 'fait') < G('supervision_referentiel', 'optionnel', 'inconnu'), 'faits avant optionnels');
   assert.ok(G('acces_site', 'bloquant', 'inconnu') < G('equipe_auth', 'bloquant', 'a_faire'), 'acces_site en tête');
 }
-// Règle 16 : workflows de calendrier (Guardian 7829573878), dégradé. fait : lignes inventaire_calendrier_site du site
-// pour les fériés et pour les vacances ; partiel : un seul des deux types ; a_faire : aucun, si l'absence est
-// concluante ; inconnu : lecture refusée. Les valeurs de type sont celles de la contrainte du dépôt.
+// Règle 16 : calendrier du site, lu dans la donnée que produisent les workflows (Guardian 7829573878), un seul élément
+// (Guardian 7838848162), dégradé. fait : lignes inventaire_calendrier_site du site pour les fériés et pour les vacances ;
+// partiel : un seul des deux types ; a_faire : aucun, si l'absence est concluante ; inconnu : lecture refusée.
+// Les valeurs de type sont celles de la contrainte du dépôt.
 const CAL = lire('supabase/migrations/20260819022828_inventaire_production_journaliere_v1.sql');
-function calendrierWorkflows(src) {
-  const c = corpsDe(sql(src)), seg = segmentDe(c, 'calendrier_workflows') || '';
+function calendrierSite(src) {
+  const c = corpsDe(sql(src)), seg = segmentDe(c, 'calendrier_site') || '';
   assert.ok(/type text not null check \(type = any \(array\['vacances','ferie'\]\)\)/.test(CAL), 'valeurs de type du dépôt : ferie, vacances');
-  const lecture = "select exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'), exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances') into v_a, v_b;";
-  assert.ok(seg.includes(lecture), 'calendrier_workflows : fériés puis vacances du site');
+  const lecture = "select exists (select 1 from public.inventaire_calendrier_site k where k.site = p_site and k.type = 'ferie'), exists (select 1 from public.inventaire_calendrier_site k where k.site = p_site and k.type = 'vacances') into v_a, v_b;";
+  assert.ok(seg.includes(lecture), 'calendrier_site : fériés puis vacances du site');
   const bloc = (seg.match(BLOC_GARDE) || []).find(b => b.includes(lecture));
-  assert.ok(bloc && bloc.includes('exception when insufficient_privilege or undefined_table or undefined_column then v_a := null; v_b := null;'), 'calendrier_workflows : lecture gardée, refus rendu null');
-  assert.ok(seg.includes("cle := 'calendrier_workflows'; theme := 'automatismes'; classe := 'dégradé';"), 'calendrier_workflows dégradé');
-  assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait' when v_a then 'partiel' when v_b then 'partiel' when v_gestion then 'a_faire' else 'inconnu' end;"], 'calendrier_workflows : fait, partiel, a_faire, inconnu');
-  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a and v_b then 'fériés et vacances chargés par les workflows' when v_a then 'vacances absentes : workflow des vacances à vérifier' when v_b then 'fériés absents : workflow des fériés à vérifier' when v_gestion then 'aucun férié ni vacances : workflows à lancer' else 'absence non concluante pour ce compte' end;"], 'calendrier_workflows : détails fixes');
+  assert.ok(bloc && bloc.includes('exception when insufficient_privilege or undefined_table or undefined_column then v_a := null; v_b := null;'), 'calendrier_site : lecture gardée, refus rendu null');
+  assert.ok(seg.includes("cle := 'calendrier_site'; theme := 'automatismes'; classe := 'dégradé';"), 'calendrier_site dégradé');
+  assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait' when v_a then 'partiel' when v_b then 'partiel' when v_gestion then 'a_faire' else 'inconnu' end;"], 'calendrier_site : fait, partiel, a_faire, inconnu');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a and v_b then 'fériés et vacances chargés par les workflows' when v_a then 'vacances absentes : workflow des vacances à vérifier' when v_b then 'fériés absents : workflow des fériés à vérifier' when v_gestion then 'aucun férié ni vacances : workflows à lancer' else 'absence non concluante pour ce compte' end;"], 'calendrier_site : détails fixes');
+  assert.ok(!c.includes('calendrier_workflows'), 'aucun élément calendrier_workflows');
+}
+// Règle 17 (Guardian 7838848162) : deux éléments comptés dans N n'ont jamais la même condition de lecture, sinon un même
+// manque pèse deux fois. La condition d'un élément est l'ensemble des expressions lues (select ... into) dont dépend son
+// état, alias de table neutralisés. acces_site, hors de N, partage par construction celle de site_fiche.
+const decoupe = s => { const r = []; let p = 0, d = 0, q = false; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === "'") q = !q; else if (!q && ch === '(') d++; else if (!q && ch === ')') d--; else if (!q && d === 0 && ch === ',') { r.push(s.slice(p, i).trim()); p = i + 1; } } r.push(s.slice(p).trim()); return r; };
+const sansAlias = e => { let s = e; [...e.matchAll(/from public\.\w+ ([a-z]\w*)\b/g)].map(m => m[1]).forEach((a, i) => { s = s.replace(new RegExp('\\b' + a + '\\b(?=\\.| where| join|\\)|,| on)', 'g'), 't' + i); }); return s; };
+function conditionsDeLecture(src) {
+  const lu = {}, r = [];
+  for (const seg of elements(corpsDe(sql(src)))) {
+    for (const m of seg.matchAll(/\bselect ((?:(?! into |;).)*?) into (v_\w+(?:, v_\w+)*)(?: from ([^;]*))?;/g)) {
+      const ex = decoupe(m[1]), vs = m[2].split(', ');
+      assert.ok(ex.length === vs.length, 'select ... into : autant d\'expressions que de variables');
+      vs.forEach((v, i) => { lu[v] = sansAlias(m[3] ? 'select ' + ex[i] + ' from ' + m[3] : ex[i]); });
+    }
+    const etat = instructions(seg, 'etat').join(' ');
+    r.push({ k: (/cle := '([^']*)'/.exec(seg) || [])[1], c: (/classe := '([^']*)'/.exec(seg) || [])[1],
+      cond: [...new Set(etat.match(/\bv_\w+/g) || [])].filter(v => v in lu).map(v => lu[v]).sort().join(' | ') });
+  }
+  return r;
+}
+function conditionsUniques(src) {
+  const r = conditionsDeLecture(src), vu = new Map();
+  for (const e of r.filter(x => x.k !== 'acces_site' && ['bloquant', 'dégradé'].includes(x.c))) {
+    assert.ok(e.cond, 'élément compté sans lecture : ' + e.k);
+    assert.ok(!vu.has(e.cond), 'même condition de lecture pour ' + vu.get(e.cond) + ' et ' + e.k);
+    vu.set(e.cond, e.k);
+  }
+  assert.ok(vu.size === r.filter(x => x.k !== 'acces_site' && ['bloquant', 'dégradé'].includes(x.c)).length && vu.size === 19, 'dix-neuf conditions comparées, N = 19 (' + vu.size + ')');
 }
 
 // Chaque mutant est tué par la règle qu'il vise, et non par une autre.
@@ -298,7 +328,7 @@ detailsFixes(brut); ok(true, 'règle 5 : détails littéraux, aucune donnée com
 filtreSite(brut); ok(true, 'règle 6 : chaque requête porte le filtre du site');
 aucunNomReel(brut); aucunNomReel(lire(PROCEDURE)); ok(true, 'règle 7 : aucun nom réel dans la migration ni dans la procédure');
 horsPerimetre(brut); ok(true, 'ni auth, ni pg_cron, ni table fermée à authenticated');
-forme(brut); ok(true, 'huit thèmes dont Accès, trois classes, quatre états, vingt-quatre éléments, colonnes de synthèse et rang');
+forme(brut); ok(true, 'huit thèmes dont Accès, trois classes, quatre états, vingt-trois éléments, colonnes de synthèse et rang');
 synthese(brut); ok(true, 'règle 8 : synthèse dans la fonction, N hors optionnels, bloquant inconnu empêche prete, rang');
 accesSite(brut); ok(true, 'règle 9 : ligne acces_site en tête, accord du site requis pour le créateur');
 accordCreateur(brut); ok(true, 'règle 10 : accord d\'accès du créateur optionnel, accordé ou non accordé');
@@ -307,7 +337,8 @@ performance(brut); ok(true, 'règle 12 : existences filtrées par site, aucun co
 equipeAuth(brut); ok(true, 'règle 13 : comptes de connexion par prise de poste d\'un manager ou gérant du site, sans nom');
 workerOcr(brut); ok(true, 'règle 14 : worker OCR par battement de moins de quarante-huit heures, détail fixe');
 preteAtteignable(brut); ok(true, 'règle 15 : chaque bloquant peut être fait, tout fait rend prete vrai, un dégradé non fait ne pèse pas sur prete, ordre tenu');
-calendrierWorkflows(brut); ok(true, 'règle 16 : workflows de calendrier lus dans les fériés et vacances du site, dégradé');
+calendrierSite(brut); ok(true, 'règle 16 : calendrier du site, un seul élément lu dans les fériés et vacances produits par les workflows, dégradé');
+conditionsUniques(brut); ok(true, 'règle 17 : aucun élément compté dans N ne partage la condition de lecture d\'un autre');
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
 ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && /plan d'exécution/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), plan d\'exécution à mesurer, procédure présente');
@@ -343,7 +374,7 @@ mutantTue('un identifiant de site fictif écrit', () => aucunNomReel(sans(brut, 
 mutantTue('lecture du schéma auth', () => horsPerimetre(sans(brut, LECTURE_IMPORT, 'select exists (select 1 from public.import_batches i where i.site = p_site and exists (select 1 from auth.users u)) into v_a;')));
 mutantTue('lecture d\'une table de supervision', () => horsPerimetre(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';", "select exists (select 1 from public.delegation_versions d where d.site = p_site) into v_a;\n  cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';")));
 mutantTue('un neuvième thème', () => forme(sans(brut, "cle := 'fdj_coach'; theme := 'FDJ';", "cle := 'fdj_coach'; theme := 'Jeux';")));
-mutantTue('un état hors liste', () => forme(sans(brut, "when v_a or v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés", "when v_a or v_b then 'en_cours'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés")));
+mutantTue('un état hors liste', () => forme(sans(brut, "when v_a then 'partiel' when v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés", "when v_a then 'partiel' when v_b then 'en_cours'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés")));
 mutantTue('une colonne de synthèse retirée', () => forme(sans(brut, '  n_fait integer, n_total integer,', '  n_total integer,')));
 mutantTue('un optionnel compté dans N', () => synthese(sans(brut, "l.c in ('bloquant', 'dégradé')) as compte", "l.c in ('bloquant', 'dégradé', 'optionnel')) as compte")));
 mutantTue('acces_site compté dans N', () => synthese(sans(brut, "(l.k <> 'acces_site' and l.c in", "(l.c in")));
@@ -386,19 +417,24 @@ mutantTue('worker OCR : l\'hôte dans le détail', () => workerOcr(sans(brut, "w
 // Règle 15 : prete atteignable.
 mutantTue('prete jamais vrai', () => preteAtteignable(sans(brut, '(y.s_lisible and y.s_total > 0', '(false and y.s_lisible and y.s_total > 0')));
 mutantTue('un bloquant constant inconnu', () => preteAtteignable(sans(brut, EA_ETAT, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Connexion")));
-// Règle 16 : un mutant par cas de calendrier_workflows.
-const CW_ETAT = "cle := 'calendrier_workflows'; theme := 'Automatismes'; classe := 'dégradé';\n  etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'\n               when v_a then 'partiel' when v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;";
-const CW_FERIE = "from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'";
-const CW_VACANCES = "from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances'";
-mutantTue('calendrier_workflows fait sur les seuls fériés', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a and v_b then 'fait'", "when v_a then 'fait'"))));
-mutantTue('calendrier_workflows fériés seuls rendus a_faire', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a then 'partiel'", "when v_a then 'a_faire'"))));
-mutantTue('calendrier_workflows vacances seules rendues inconnu', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_b then 'partiel'", "when v_b then 'inconnu'"))));
-mutantTue('calendrier_workflows a_faire sans absence concluante', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_gestion then 'a_faire' else 'inconnu' end;", "else 'a_faire' end;"))));
-mutantTue('calendrier_workflows lecture refusée rendue a_faire', () => calendrierWorkflows(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a is null then 'inconnu'", "when v_a is null then 'a_faire'"))));
-mutantTue('calendrier_workflows sans filtre de site', () => calendrierWorkflows(sans(brut, CW_VACANCES, "from public.inventaire_calendrier_site w where w.type = 'vacances'")));
-mutantTue('calendrier_workflows sur une valeur de type inventée', () => calendrierWorkflows(sans(brut, CW_FERIE, CW_FERIE.replace("'ferie'", "'feries'"))));
-mutantTue('calendrier_workflows reclassé bloquant : pèse sur prete', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'bloquant';"))));
-mutantTue('calendrier_workflows reclassé optionnel : sort de N', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'optionnel';"))));
+// Règle 16 : un mutant par cas de calendrier_site.
+const CW_ETAT = "cle := 'calendrier_site'; theme := 'Automatismes'; classe := 'dégradé';\n  etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'\n               when v_a then 'partiel' when v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;";
+const CW_FERIE = "from public.inventaire_calendrier_site k where k.site = p_site and k.type = 'ferie'";
+const CW_VACANCES = "from public.inventaire_calendrier_site k where k.site = p_site and k.type = 'vacances'";
+mutantTue('calendrier_site fait sur les seuls fériés', () => calendrierSite(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a and v_b then 'fait'", "when v_a then 'fait'"))));
+mutantTue('calendrier_site fériés seuls rendus a_faire', () => calendrierSite(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a then 'partiel'", "when v_a then 'a_faire'"))));
+mutantTue('calendrier_site vacances seules rendues inconnu', () => calendrierSite(sans(brut, CW_ETAT, CW_ETAT.replace("when v_b then 'partiel'", "when v_b then 'inconnu'"))));
+mutantTue('calendrier_site a_faire sans absence concluante', () => calendrierSite(sans(brut, CW_ETAT, CW_ETAT.replace("when v_gestion then 'a_faire' else 'inconnu' end;", "else 'a_faire' end;"))));
+mutantTue('calendrier_site lecture refusée rendue a_faire', () => calendrierSite(sans(brut, CW_ETAT, CW_ETAT.replace("when v_a is null then 'inconnu'", "when v_a is null then 'a_faire'"))));
+mutantTue('calendrier_site sans filtre de site', () => calendrierSite(sans(brut, CW_VACANCES, "from public.inventaire_calendrier_site k where k.type = 'vacances'")));
+mutantTue('calendrier_site sur une valeur de type inventée', () => calendrierSite(sans(brut, CW_FERIE, CW_FERIE.replace("'ferie'", "'feries'"))));
+mutantTue('calendrier_site reclassé bloquant : pèse sur prete', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'bloquant';"))));
+mutantTue('calendrier_site reclassé optionnel : sort de N', () => preteAtteignable(sans(brut, CW_ETAT, CW_ETAT.replace("classe := 'dégradé';", "classe := 'optionnel';"))));
 mutantTue('supervision_referentiel reclassé dégradé : entre dans N', () => preteAtteignable(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';", "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'dégradé';")));
 mutantTue('un dégradé non fait affiché après les faits', () => preteAtteignable(sans(brut, "when l.e = 'fait' then 3", "when l.e = 'fait' then 1")));
+// Règle 17 : réintroduire un doublon.
+const CAL_BLOC = (/  v_a := null; v_b := null;\n  if v_site_lisible then\n    begin\n      select exists \(select 1 from public\.inventaire_calendrier_site [\s\S]*?v_l := v_l \|\| array\[\[cle, theme, classe, etat, detail\]\];\n/.exec(brut) || [''])[0];
+assert.ok(CAL_BLOC.includes("cle := 'calendrier_site';"), 'ancre du bloc calendrier_site');
+mutantTue('doublon : calendrier_workflows réintroduit avec sa propre lecture', () => conditionsUniques(sans(brut, CAL_BLOC, CAL_BLOC + '\n' + CAL_BLOC.replace("cle := 'calendrier_site';", "cle := 'calendrier_workflows';").replace(/ k\b/g, ' w').replace(/\bk\./g, 'w.'))));
+mutantTue('doublon : un second élément sur les variables déjà lues', () => conditionsUniques(sans(brut, CAL_BLOC, CAL_BLOC + "  cle := 'calendrier_vacances'; theme := 'Automatismes'; classe := 'dégradé';\n  etat := case when v_a is null then 'inconnu' when v_b and v_a then 'fait' else 'partiel' end;\n  detail := 'Vacances';\n  v_l := v_l || array[[cle, theme, classe, etat, detail]];\n")));
 console.log(n + ' épreuves OK');

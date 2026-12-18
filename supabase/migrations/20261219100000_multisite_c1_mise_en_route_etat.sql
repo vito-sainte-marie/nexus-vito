@@ -32,7 +32,8 @@
 --      « à vérifier par le créateur ». Les comptes de connexion et le worker OCR se prouvent
 --      indirectement (Guardian 7829161495) : une prise de poste d'un manager ou d'un gérant du site,
 --      le battement du worker de moins de quarante-huit heures. Les workflows de calendrier se
---      lisent dans la donnée qu'ils produisent (Guardian 7829573878) : fériés et vacances du site.
+--      lisent dans la donnée qu'ils produisent (Guardian 7829573878), au seul élément calendrier_site
+--      (Guardian 7838848162) : aucun élément ne répète la condition de lecture d'un autre.
 --      Le schéma auth n'est pas lu.
 --   6. Les détails sont des textes fixes : aucun nombre, aucun montant, aucune donnée commerciale,
 --      aucun nom ni prénom, aucune date.
@@ -478,7 +479,11 @@ begin
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
   -- ===================================================================== Automatismes
-  -- Geste 11 : fériés et vacances.
+  -- Geste 11 : fériés et vacances, chargés par les workflows de calendrier. Un seul élément
+  -- (Guardian 7838848162) : la donnée produite par les workflows est la même que celle du geste,
+  -- deux éléments sur la même lecture feraient peser deux fois un même manque dans N.
+  -- Dégradé, sans effet sur prete. Types 'ferie' et 'vacances' : contrainte de 20260819022828,
+  -- ligne 66 ; écrits par outils/calendrier-site-cli.js.
   v_a := null; v_b := null;
   if v_site_lisible then
     begin
@@ -490,30 +495,6 @@ begin
     end;
   end if;
   cle := 'calendrier_site'; theme := 'Automatismes'; classe := 'dégradé';
-  etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'
-               when v_a or v_b then 'partiel'
-               when v_gestion then 'a_faire' else 'inconnu' end;
-  detail := case when v_a is null then 'Lecture impossible pour ce compte'
-                 when v_a and v_b then 'Fériés et vacances présents'
-                 when v_a or v_b then 'Fériés ou vacances manquants'
-                 when v_gestion then 'Fériés et vacances à charger'
-                 else 'Absence non concluante pour ce compte' end;
-  v_l := v_l || array[[cle, theme, classe, etat, detail]];
-
-  -- Workflows de calendrier (Guardian 7829573878) : dégradé, sans effet sur prete. On lit la donnée
-  -- qu'ils produisent, les lignes inventaire_calendrier_site du site, par type : 'ferie' et 'vacances'
-  -- (contrainte de 20260819022828, ligne 66 ; écrites par outils/calendrier-site-cli.js).
-  v_a := null; v_b := null;
-  if v_site_lisible then
-    begin
-      select exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'ferie'),
-             exists (select 1 from public.inventaire_calendrier_site w where w.site = p_site and w.type = 'vacances')
-        into v_a, v_b;
-    exception when insufficient_privilege or undefined_table or undefined_column then
-      v_a := null; v_b := null;
-    end;
-  end if;
-  cle := 'calendrier_workflows'; theme := 'Automatismes'; classe := 'dégradé';
   etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait'
                when v_a then 'partiel' when v_b then 'partiel'
                when v_gestion then 'a_faire' else 'inconnu' end;
