@@ -245,5 +245,27 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   ok(/<a class="retour" href="NEXUS-Parametres-Station-v1\.html" id="merRetour">‹ Précédent<\/a>/.test(HTML) && /NEXUS-Admin-Sites-v1\.html/.test(HTML.slice(HTML.indexOf("getElementById('merRetour')"))) && /href="NEXUS-App-v1\.html" class="menu-btn"/.test(HTML), '« Précédent » (destination réelle selon le rôle) et menu conservés');
   ok(fs.existsSync(path.join(__dirname, 'NEXUS-Admin-Sites-v1.html')) && fs.existsSync(path.join(__dirname, 'NEXUS-Parametres-Station-v1.html')), 'les deux destinations de « Précédent » existent');
 
+  // R14 : vocabulaire du gérant (point 5 de 7840242465, règle 18 de #663). Les titres sont portés par la page : aucun jargon visible.
+  console.log('R14 jargon');
+  const JARGON = [/\bworkers?\b/i, /\bocr\b/i, /\bworkflows?\b/i, /\bvalider\b(?! les objectifs)/i, /\brls\b/i, /\bjwt\b/i, /\bbatch(es)?\b/i, /\bcron\b/i, /\bsql\b/i, /\bjobs?\b/i, /\bauth\b/i, /\bapi\b/i, /\btokens?\b/i, /\bsupabase\b/i, /\bgithub\b/i, /\bbattement\b/i, /\bp_site\b/, /_/];
+  const jargon = textes => { for (const t of textes) for (const r of JARGON) if (r.test(t)) throw new Error('jargon ' + r + ' : ' + t); };
+  const titres = mm => Object.keys(mm.ETAPES).map(k => mm.ETAPES[k].libelle).concat([mm.INCONNUE.libelle]);
+  ok(titres(M).length === 23, 'les 22 étapes de la liste (hors accès) et le titre neutre portent un libellé');
+  jargon(titres(M)); ok(true, 'aucun titre de la table de libellés ne contient de terme technique');
+  ok(M.ETAPES.import_worker_ocr.libelle === 'Lecteur de documents' && M.ETAPES.objectifs_valider.libelle === 'Droit de valider les objectifs', '« Lecteur de documents » et « Droit de valider les objectifs »');
+  const messages = Object.keys(M.MESSAGES).map(k => M.MESSAGES[k]).concat([M.GESTE, M.A_VERIFIER]);
+  jargon(messages); ok(true, 'aucun terme technique dans les messages de la page');
+  // Texte rendu : tout le HTML visible d'une page complète (hors attributs) passe la même vérification.
+  const tousLesEtats = Object.keys(M.ETAPES).map((k, i) => L(k, 'Équipe', i % 2 ? 'bloquant' : 'dégradé', ['a_faire', 'partiel', 'inconnu', 'fait'][i % 4], { detail: 'Un droit de valider les objectifs est accordé' }));
+  const rendu = M.pageHtml(M.modele([ACCES].concat(tousLesEtats)), ctx({ estCreateur: true })).replace(/<[^>]*>/g, ' ');
+  jargon(rendu.split(/\s{2,}/)); ok(true, 'le texte rendu pour les 23 étapes ne contient aucun terme technique ni clé à tiret bas');
+  const mutJ = (nom, de, vers) => { ok(JS.includes(de), 'ancre du mutant « ' + nom + ' »'); let tue = false; try { jargon(titres(charger(JS.replace(de, vers)))); } catch (e) { tue = true; } ok(tue, 'mutant tué : ' + nom); };
+  mutJ('« worker OCR » comme titre', "libelle: 'Lecteur de documents'", "libelle: 'Worker OCR'");
+  mutJ('« valider » nu comme titre', "libelle: 'Droit de valider les objectifs'", "libelle: 'Premier droit valider'");
+  mutJ('clé recopiée comme titre', "libelle: 'Zones d\u2019inventaire'", "libelle: 'inventaire_zones'");
+  mutJ('« workflows » dans un titre', "libelle: 'Fériés et vacances'", "libelle: 'Fériés des workflows'");
+  mutJ('« API » dans un titre', "libelle: 'Classeur des recettes'", "libelle: 'Classeur API des recettes'");
+  await mutant('clé technique affichée pour une étape inconnue', "const INCONNUE = { libelle: 'Autre étape' };", "const INCONNUE = { libelle: 'cle_brute' };", mm => jargon(titres(mm)));
+
   console.log('\n' + n + ' vérifications, mutants tués');
 })().catch(e => { console.error(e.message); process.exit(1); });

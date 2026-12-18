@@ -54,11 +54,13 @@
     fdj_reglages: { libelle: 'Réglages FDJ' },
     fdj_coach: { libelle: 'Règles du coach FDJ' },
     import_premier: { libelle: 'Premier import', lien: { href: 'NEXUS-Import-v1.html', texte: 'Ouvrir Import' } },
-    import_worker_ocr: { libelle: 'Lecture automatique des documents' },
+    import_worker_ocr: { libelle: 'Lecteur de documents' },
     import_sheets: { libelle: 'Classeur des recettes', lien: { href: 'NEXUS-Parametres-Station-v1.html#cardGoogleSheets', texte: 'Ouvrir Paramètres Station' } },
     calendrier_site: { libelle: 'Fériés et vacances' },
   };
 
+  // Une étape que l'écran ne connaît pas encore s'affiche sous un titre neutre : jamais la clé technique (tiret bas) à l'écran.
+  const INCONNUE = { libelle: 'Autre étape' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const entier = v => typeof v === 'number' && isFinite(v) && Math.floor(v) === v;
 
@@ -126,14 +128,14 @@
   }
 
   function actionHtml(l, ctx) {
-    const e = ETAPES[l.cle] || { libelle: l.cle };
+    const e = ETAPES[l.cle] || INCONNUE;
     if (l.etat === 'fait' || e.info) return '';
     if (e.lien && (!e.lien.createurSeulement || ctx.estCreateur)) return '<a class="mer-action" href="' + esc(e.lien.href) + '">' + esc(e.lien.texte) + '</a>';
     return '<span class="mer-geste">' + GESTE + '</span>';
   }
 
   function ligneHtml(l, ctx) {
-    const e = ETAPES[l.cle] || { libelle: l.cle };
+    const e = ETAPES[l.cle] || INCONNUE;
     const nouveau = ctx.nouveaux.indexOf(l.cle) !== -1;
     const premier = nouveau && ctx.nouveaux[0] === l.cle;
     const mentions = [];
@@ -181,7 +183,7 @@
     if (!l.length) return '';
     const titre = statut(m.synthese) === 'presque' ? 'À vérifier en premier' : 'À faire en premier';
     return '<div class="mer-premiers" data-bloc="premiers"><p class="mer-premiers-titre">' + titre + '</p><ul class="mer-liste mer-liste-premiers">'
-      + l.map(x => { const e = ETAPES[x.cle] || { libelle: x.cle };
+      + l.map(x => { const e = ETAPES[x.cle] || INCONNUE;
         return '<li class="mer-premier" data-cle="' + esc(x.cle) + '"><div class="mer-ligne-tete"><span class="mer-libelle">' + esc(e.libelle) + '</span><span class="mer-badge-zone">' + badge(ctx.badges, x) + '</span></div>' + actionHtml(x, ctx) + '</li>'; }).join('')
       + '</ul></div>';
   }
@@ -250,7 +252,7 @@
   }
   function lignesDuModele(m) { return [].concat.apply([], m.themes.map(t => t.lignes)).concat(m.facultatif); }
 
-  return { FONCTION, THEMES, ETATS, CLASSES, ETAPES, MESSAGES, CLE_ACCES, CLE_VU, PAGE, GESTE, A_VERIFIER,
+  return { INCONNUE, FONCTION, THEMES, ETATS, CLASSES, ETAPES, MESSAGES, CLE_ACCES, CLE_VU, PAGE, GESTE, A_VERIFIER,
     lire, modele, statut, phraseStatut, phraseEtapes, badge, actionHtml, ligneHtml, themeHtml, facultatifHtml, syntheseHtml, pageHtml, carteHtml, carteErreurHtml, ligneDiscreteHtml,
     premieres, premiersHtml, sommaireHtml, lireVu, ecrireVu, nouveauxFaits, lignesDuModele, esc };
 });
