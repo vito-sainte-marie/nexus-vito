@@ -267,10 +267,45 @@ Tous passent par le module `nexus-stock-moteur.js`, qui appelle la RPC publique 
 | Conseiller, rupture réelle | nexus-conseiller-donnees.js:251-262 | `lireRuptureReelle`, stock réel | non (stock réel, pas théorique) |
 | Conseiller, source | nexus-conseiller.js:1109 | nomme la source `nexus_stock_lire_etat` | non |
 | Achats | NEXUS-Achats-v1.html:416 (chargement), :1486 ; nexus-achats-import.js:162, :209-216, :269-271, :712, :730 | stock courant de la fiche d'achat | oui pour `"ambigu"`, dans la fiche |
+| Conseiller, carte regroupée « théorique seul » (A7 tranché) | nexus-reappro-stock-v1.js:110-111 (état), :155-172 (cartes) ; nexus-conseiller-stock-v3.js:85-94 | une seule carte pour tous les produits en `theorique_seul` | non ; voir 6.1 |
 
 Ne lisent pas le moteur : la page Produits (sa propre règle, section 1), NEXUS-Scanner-Stock-v1.html:301, :336, :475 et le Brief, qui passent par `nexus-stock.js` (`calculerAnalyseStock`).
 
 Épreuves existantes qui citent le moteur et qu'il faudra relire au moment du code : test_achats_pa3_*, test_achats_pa6, test_cockpit_2b, 2c, 4b_quater, isolation_site, r3b, test_moteur_date_lecture, test_moteur_rupture_sources, test_stock_etat_index_20261216.js (I2 y est affirmé : il rougira, voir 7.3), test_stock_etat_volume_20261218.js.
+
+### 6.1 Carte Conseiller regroupée « théorique seul » (A7, tranché par le gérant le 18/12)
+
+Décision : une seule carte Conseiller, « *n* produits à contrôler physiquement avant de décider d'un réassort ». La liste des produits se lit dans la carte, au niveau du détail (niveau 3), avec au plus 10 lignes visibles, une recherche et un tri au-delà de 10. La carte disparaît quand *n* = 0. Aucune urgence ni tendance inventée ; vocabulaire de `nexus-vocabulaire.js`. Cela relève de l'incrément « écran », pas de l'incrément « base ».
+
+Où la carte lit son état aujourd'hui :
+
+- l'état naît dans `analyserLigne` : `ref.nature === 'theorique'` donne `statut = 'theorique_seul'` (nexus-reappro-stock-v1.js:110-111) ;
+- `candidatsConseiller` émet aujourd'hui une carte par produit : filtre sur le statut (l.158), puis un `map` qui fabrique `candidate_id = REAPPRO-theorique_seul-<produit_id>` et `ruleId = R-REAPPRO-THEORIQUE_SEUL` pour chaque analyse (l.159-172), avec le texte de l.166-167 ;
+- le Conseiller stock concatène ces cartes et retire ses propres cartes produit pour les produits déjà couverts par le réassort, en lisant `produit_id` de chaque carte (nexus-conseiller-stock-v3.js:87-94).
+
+Ce que le moteur rend aujourd'hui : **pas *n***. `analyserSite` rend `{site, actif, config, periode, jours, analyses}` (nexus-reappro-stock-v1.js:152) ; *n* n'existe qu'en comptant `analyses`, ce que la page ne doit pas faire.
+
+Comment le moteur le fournirait, sans que la page compte quoi que ce soit :
+
+- dans `candidatsConseiller`, séparer les analyses `theorique_seul` (même champ `statut`, donc le même état que le réassort) des autres statuts ; les autres statuts gardent une carte par produit, inchangée ;
+- si ce groupe n'est pas vide, émettre **une** carte `ruleId = R-REAPPRO-THEORIQUE_SEUL`, `candidate_id = REAPPRO-theorique_seul` (sans `produit_id`), qui porte `nombre`, la taille du groupe calculée dans le moteur, et `produits`, la liste `{produit_id, article, categorie}` du groupe ; si le groupe est vide, n'émettre aucune carte ;
+- la page affiche `nombre` tel quel et rend `produits` au niveau 3 (10 lignes visibles, recherche et tri au-delà) : elle ne filtre, ne compte ni ne déduit rien ;
+- nexus-conseiller-stock-v3.js:89 construit l'ensemble des produits couverts à partir de `c.produit_id` : il devra aussi lire `c.produits` de la carte regroupée, sinon les cartes `R-STOCK-THEORIQUE-VERIFIER` par produit (l.37-46) réapparaîtraient pour ces mêmes produits, ce qui reviendrait à une carte par produit par un autre chemin.
+
+Épreuve, à écrire dans l'incrément « écran » (Node, sans base) : charger nexus-reappro-stock-v1.js dans un bac à sable avec un faux `NexusStock`, construire un résultat `actif` de trois analyses `theorique_seul` et une `couverture_critique`, puis affirmer :
+
+1. exactement une carte `R-REAPPRO-THEORIQUE_SEUL`, avec `nombre = 3` et trois entrées dans `produits` ;
+2. la carte `couverture_critique` reste une carte par produit ;
+3. avec zéro analyse `theorique_seul`, aucune carte `R-REAPPRO-THEORIQUE_SEUL` ;
+4. au travers de nexus-conseiller-stock-v3.js, aucune carte `R-STOCK-THEORIQUE-VERIFIER` pour un produit du groupe ;
+5. statiquement, le code de la carte côté page ne fabrique pas *n* (ni `.length` ni `filter` sur les produits).
+
+Mutants, chacun doit rougir l'épreuve indiquée :
+
+- **« une carte par produit »** : remettre le `map` par produit pour `theorique_seul` → affirmations 1 et 4 rouges ;
+- **« carte affichée avec *n* = 0 »** : émettre la carte regroupée sans vérifier que le groupe n'est pas vide → affirmation 3 rouge.
+
+Recette visuelle : celle de Guardian, comme pour le reste de l'incrément « écran ». Aucun code d'écran avant la mesure de Guardian sur l'incrément « base ».
 
 Libellé : oui, un libellé pour l'état ambigu est nécessaire, et un seul. Il entre dans `nexus-vocabulaire.js` (pas en dur dans un écran), par exemple « Stock théorique non rapproché : ce code-barres correspond à plusieurs articles vendus ». La formulation existante de nexus-rapprochement.js:29 (« Rapprochement ambigu : plusieurs articles possibles ») et la clé `departReleveCodeBarres` (nexus-vocabulaire.js:627) servent de modèle. Les autres valeurs n'ont pas besoin de libellé visible. Le passage à l'écran se fait par la recette visuelle de Guardian.
 
@@ -286,7 +321,7 @@ Libellé : oui, un libellé pour l'état ambigu est nécessaire, et un seul. Il
 - `set local lock_timeout = '3s'` en tête, comme #653 : `create index` (non concurrent, car une migration est transactionnelle) prend un verrou `share` sur `stock_releves` le temps de la construction ; si un import tient la table, la migration échoue proprement au lieu de bloquer les écritures ;
 - aucune table, aucune colonne, aucune donnée modifiée.
 
-Effet métier à faire valider par le gérant **avant** le GO Production : les produits nouvellement rapprochés sans stock réel passent en `stock_reference_nature = 'theorique'`, ce qui place chacun d'eux en `theorique_seul` dans le réassort (nexus-reappro-stock-v1.js:110-111) et produit une carte Conseiller `R-REAPPRO-THEORIQUE_SEUL` « Contrôler physiquement le stock avant de décider d'un réassort » (l.155-170). Jusqu'à environ 94 cartes de plus peuvent apparaître d'un coup (arbitrage A7).
+Effet métier à faire valider par le gérant **avant** le GO Production : les produits nouvellement rapprochés sans stock réel passent en `stock_reference_nature = 'theorique'`, ce qui place chacun d'eux en `theorique_seul` dans le réassort (nexus-reappro-stock-v1.js:110-111) et produit une carte Conseiller `R-REAPPRO-THEORIQUE_SEUL` « Contrôler physiquement le stock avant de décider d'un réassort » (l.155-170). Avec le code actuel, jusqu'à environ 94 cartes de plus apparaîtraient d'un coup ; l'arbitrage A7, tranché le 18/12, les remplace par une seule carte regroupée, dans l'incrément « écran » (section 6.1).
 
 ### 7.2 Ordre migration et code
 
@@ -319,7 +354,7 @@ Le retour supprime la clé `rapprochement` : aucun écran ne doit en dépendre 
 - **A4. Périodes de `products`.** Recommandation : toutes les périodes du site, l'ambiguïté se comptant sur les noms normalisés distincts présents dans l'export. Alternative : la dernière période seulement (moins d'ambiguïtés dues aux renommages, mais perte des articles non vendus récemment). La mesure de Guardian sur Test départage.
 - **A5. Nettoyage du code-barres d'inventaire en (a).** Recommandation : (a) reste strictement inchangée (`p.code_barres` brut) ; (b) nettoie. Aligner (a) serait un changement de plus, sans effet aujourd'hui (export sans code-barres).
 - **A6. Règle concurrente `nexus-rapprochement.js`.** Recommandation : suivre la décision du gérant (règle de Produits) et ne pas aligner le moteur sur Optima (accents, minuscules, suffixes) dans ce lot ; consigner la divergence pour un lot ultérieur d'unification.
-- **A7. Cartes Conseiller « théorique seul ».** Recommandation : accepter, mais l'annoncer au gérant avant le GO, avec le nombre attendu ; si le volume gêne, un plafond d'affichage relève de l'incrément « écran », pas de la migration.
+- **A7. Cartes Conseiller « théorique seul ».** Tranché par le gérant le 18/12 : une seule carte Conseiller regroupée, *n* fourni par le moteur, liste au niveau 3, carte absente à *n* = 0. Incrément « écran » ; détail, épreuve et mutants en section 6.1.
 - **A8. Index.** Recommandation : I4 non partiel sur `produits_norm_nom(article)` remplace I2 dans la même migration ; I1 et I3 inchangés ; I5 et la forme longue d'I4 seulement si la mesure le justifie.
 - **A9. Libellé.** Recommandation : un seul libellé, pour `"ambigu"`, dans `nexus-vocabulaire.js`, d'abord dans `expliquer` et le Scanner ; recette visuelle de Guardian.
 - **A10. Nom de la clé et valeur directe.** Recommandation : `rapprochement`, valeurs `"code_barres"`, `"code_barres_ventes"`, `"nom"`, `"ambigu"`, `"aucun"`.
