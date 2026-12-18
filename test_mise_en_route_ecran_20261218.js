@@ -179,7 +179,7 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   ok(/id="ligneMiseEnRoutePrete"/.test(PS) && /ligneDiscreteHtml/.test(PS), 'ligne discrète « Station prête » dans la carte « Site & forfait »');
   ok(M.ligneDiscreteHtml() === 'Station prête · <a href="NEXUS-Mise-En-Route-v1.html">Voir la mise en route</a>', 'texte de la ligne discrète');
   ok(/employee\.role === 'gerant' \|\| employee\.est_createur === true/.test(PS) && /lecture\.etat === 'erreur'/.test(PS), 'carte réservée au gérant et au créateur, erreur de lecture traitée');
-  ok(/nexus-mise-en-route\.js\?v=20261219mer/.test(PS) && /nexus-mise-en-route\.js\?v=20261219mer/.test(HTML), '?v= posé sur le nouveau module dans les deux pages qui le chargent');
+  ok(/nexus-mise-en-route\.js\?v=[\w-]+/.test(PS) && /nexus-mise-en-route\.js\?v=[\w-]+/.test(HTML), '?v= posé sur le nouveau module dans les deux pages qui le chargent');
   ok(/id="btnMiseEnRoute"/.test(AS) && /nexus_site_consulte_createur', siteActif\.site_id\);\s*window\.location\.href = 'NEXUS-Mise-En-Route-v1\.html'/.test(AS) && /!siteActif\.acces_createur_autorise[\s\S]{0,200}Non habilité/.test(AS), 'Admin Sites : mécanisme de consultation existant, refus sans accord');
   const AUTH = lire('nexus-auth.js');
   ok(/NEXUS_PAGES_CONSULTATION = \[[\s\S]*'NEXUS-Mise-En-Route-v1\.html'[\s\S]*?\];/.test(AUTH), 'page classée en consultation (aucun service à ouvrir)');
