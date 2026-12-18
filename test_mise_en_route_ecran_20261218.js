@@ -239,11 +239,10 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   mutHtml('chemin d\u2019Achats copié', 'src="assets/mise-en-route/mise-en-route-entete-1200.webp"', 'src="assets/achats/achats-banniere-1200.webp"');
   mutHtml('image différée', 'width="1600" height="533"', 'width="1600" height="533" loading="lazy"');
   mutHtml('dimensions retirées', ' width="1600" height="533"', '');
-  ok(/--mer-photo-texte:#EDF1F5/.test(HTML) && /\.mer-entete \.nx-surtitre, \.mer-entete \.nx-titre\{color:var\(--mer-photo-texte\);\}/.test(HTML) && /\.mer-station\{[^}]*color:var\(--mer-photo-texte-mid\)/.test(HTML), 'titre et site en texte clair sur la photo, même jeton en Jour et en Nuit');
+  ok(/--mer-photo-texte:#EDF1F5/.test(HTML) && /\.nx-entete\.mer-entete \.nx-surtitre, \.nx-entete\.mer-entete \.nx-titre\{color:var\(--mer-photo-texte\);\}/.test(HTML) && /\.nx-entete\.mer-entete \.mer-station\{color:var\(--mer-photo-texte-mid\);\}/.test(HTML), 'sur la photo (large), titre, œil et site en jetons propres à la photo ; le contraste résolu par thème et largeur est éprouvé dans test_mise_en_route_entete_contraste_20261218.js');
   ok(!/:root\[data-theme="jour"\]\{[^}]*--mer-photo/.test(HTML), 'le thème Jour ne redéfinit pas les jetons de la photo');
-  ok(/\.mer-entete > \.menu-btn\{position:absolute; top:10px; right:10px;/.test(HTML) && /@media \(max-width:899px\)\{\s*\.mer-entete\{display:block; min-height:0; padding:0;\}/.test(HTML), 'bouton Menu posé sur la photo ; étroit : bande 3:1 puis texte dessous, sur le fond sombre');
-  ok(/<a class="retour" href="NEXUS-Parametres-Station-v1\.html" id="merRetour">‹ Précédent<\/a>/.test(HTML) && /NEXUS-Admin-Sites-v1\.html/.test(HTML.slice(HTML.indexOf("getElementById('merRetour')"))) && /href="NEXUS-App-v1\.html" class="menu-btn"/.test(HTML), '« Précédent » (destination réelle selon le rôle) et menu conservés');
-  ok(fs.existsSync(path.join(__dirname, 'NEXUS-Admin-Sites-v1.html')) && fs.existsSync(path.join(__dirname, 'NEXUS-Parametres-Station-v1.html')), 'les deux destinations de « Précédent » existent');
+  ok(/\.nx-entete\.mer-entete > \.menu-btn\{position:absolute; top:10px; right:10px;/.test(HTML) && /@media \(max-width:899px\)\{\s*\.nx-entete\.mer-entete\{display:block; min-height:0; padding:0; background:var\(--h-panneau\);\}/.test(HTML), 'bouton Menu posé sur la photo ; étroit : bande 3:1 puis texte dessous, sur le fond sombre');
+  ok(!/class="retour"|id="merRetour"/.test(HTML) && /nexus-header-nav\.js/.test(HTML) && /href="NEXUS-App-v1\.html" class="menu-btn"/.test(HTML), 'un seul « Précédent » (celui de l\u2019en-tête partagé), menu conservé');
 
   // R14 : vocabulaire du gérant (point 5 de 7840242465, règle 18 de #663). Les titres sont portés par la page : aucun jargon visible.
   console.log('R14 jargon');
