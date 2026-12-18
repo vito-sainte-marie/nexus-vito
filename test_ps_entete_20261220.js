@@ -37,7 +37,7 @@ ok(!/--nx-photo|--mer-photo|nx-ph-[tmc]\s*:/.test(PS), 'la page ne redéfinit au
 ok(!/\.nx-photo|\.nx-entete\.nx-entete--photo|object-position|aspect-ratio/.test(PS.slice(PS.indexOf('<style>'), PS.indexOf('</style>'))), 'la page ne recopie pas les règles de la photo (position, bande 3:1)');
 ok(!/\bmer-(entete|photo|station)\b/.test(MER + PS + FEUILLE), 'ancien nom de la variante (mer-*) retiré des deux pages et de la feuille');
 ok(!/#[0-9a-fA-F]{3,8}\b|\brgba?\(/.test(FEUILLE.replace(/:root\{[^}]*\}/g, '')), 'feuille partagée : aucune couleur en dur hors du bloc de jetons :root');
-ok(/@media \(max-width:899px\)\{[^]*aspect-ratio:3 \/ 1; max-height:170px/.test(FEUILLE), 'étroit : bande 3:1 de 170 px au plus, donc le premier écran à 375x812 n’est pas pris par la photo');
+ok(/\.nx-photo\{position:relative;[^}]*aspect-ratio:3 \/ 1; max-height:170px/.test(FEUILLE) && !/@media/.test(FEUILLE.replace(/\/\*[^]*?\*\//g, '')), 'disposition par défaut (en-tête étroit) : bande 3:1 de 170 px au plus, choisie sans @media de fenêtre, donc le premier écran à 375x812 n’est pas pris par la photo');
 ok(!/animation|transition/.test(FEUILLE), 'rien d’animé dans la feuille partagée');
 
 console.log('Textes, Précédent et Menu');

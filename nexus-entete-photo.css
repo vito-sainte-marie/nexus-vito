@@ -2,30 +2,33 @@
    NEXUS : variante « photo » de l'en-tête partagé (nexus-entete.css), commune à Mise en route et Paramètres Station (PS-ENTETE).
    Mêmes fichiers de photo (assets/mise-en-route/mise-en-route-entete-{800,1200,1600}.webp), même construction que NEXUS-Achats-v1.html :
    la photo est dans le HTML avec ses dimensions (aucun décalage) ; le côté gauche est un aplat sombre prévu pour le titre.
-   Deux zones, deux règles, indépendantes du thème de la page pour ce qui est posé SUR la photo :
+   Deux dispositions, choisies sur la LARGEUR DE L'EN-TÊTE (container query), pas sur celle de la fenêtre : Paramètres Station est une colonne
+   d'environ 430 px même sur un écran de 1280. Sous 640 px de conteneur : bande photo 3:1 puis texte dessous (disposition par défaut, aussi celle d'un
+   navigateur sans container queries) ; à partir de 640 px : texte sur la photo.
+   Deux zones, indépendantes du thème de la page pour ce qui est posé SUR la photo :
    - sur la photo (large : tout l'en-tête ; étroit : les deux boutons posés sur la bande) : jetons --nx-photo-*, clairs en Jour comme en Nuit ;
    - sous la photo (étroit seulement) : le texte suit le thème, avec les jetons normaux de l'en-tête partagé (--h-*).
+   L'en-tête est lui-même le conteneur : une container query ne style que ses descendants. Il n'a donc ni marge intérieure ni jeton de zone propre :
+   les jetons de zone et les marges sont portés par .nx-corps ; le fond de l'en-tête est l'aplat du thème, recouvert en large par la photo.
    Les textes de l'en-tête lisent --nx-ph-t (titre), --nx-ph-m (texte secondaire) et --nx-ph-c (œil) : un élément de la page qui se pose dans l'en-tête
    n'a qu'à les utiliser, il suit la bonne zone sans règle propre. Seules les COULEURS des boutons sont forcées, jamais leur forme.
    La spécificité (.nx-entete.nx-entete--photo) l'emporte sur nexus-entete.css, que cette feuille suit.
    ------------------------------------------------------------ */
 :root{--nx-photo-fond:#0D202E; --nx-photo-texte:#EDF1F5; --nx-photo-texte-mid:#C9D3DC; --nx-photo-rgb:237,241,245;}
-.nx-entete.nx-entete--photo{--nx-ph-t:var(--nx-photo-texte); --nx-ph-m:var(--nx-photo-texte-mid); --nx-ph-c:var(--nx-photo-texte); background:var(--nx-photo-fond);}
-.nx-entete--photo .nx-photo{position:absolute; inset:0; z-index:-1;}
+.nx-entete.nx-entete--photo{container-type:inline-size; display:block; min-height:0; padding:0; background:var(--h-panneau);}
+.nx-entete--photo > .nx-corps{--nx-ph-t:var(--h-texte); --nx-ph-m:var(--h-mid); --nx-ph-c:var(--h-cyan); min-width:0; padding:14px 18px 16px;}
+.nx-entete--photo .nx-photo{position:relative; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px; background:var(--nx-photo-fond);}
 .nx-entete--photo .nx-photo img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
 .nx-entete.nx-entete--photo .nx-surtitre{color:var(--nx-ph-c);}
-.nx-entete.nx-entete--photo .nx-surtitre::after{background:var(--nx-ph-c); opacity:.6;}
+.nx-entete.nx-entete--photo .nx-surtitre::after{background:var(--nx-ph-c); opacity:1;}
 .nx-entete.nx-entete--photo .nx-titre{color:var(--nx-ph-t);}
 .nx-entete.nx-entete--photo .nx-station{color:var(--nx-ph-m);}
-.nx-entete.nx-entete--photo .nx-corps{min-width:0;}
 .nx-station{font:600 13px/1.3 var(--t-sans, var(--sans)); min-height:1.3em; margin:2px 0 0;}
 .nx-entete.nx-entete--photo > .menu-btn{position:absolute; top:10px; right:10px; z-index:2; margin:0; color:var(--nx-photo-texte); background:color-mix(in srgb, var(--nx-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--nx-photo-texte) 40%, transparent);}
-.nx-entete.nx-entete--photo .nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb);}
-@media (max-width:899px){
-  .nx-entete.nx-entete--photo{--nx-ph-t:var(--h-texte); --nx-ph-m:var(--h-mid); --nx-ph-c:var(--h-cyan); display:block; min-height:0; padding:0; background:var(--h-panneau);}
-  .nx-entete--photo .nx-photo{position:relative; inset:auto; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px;}
-  .nx-entete--photo .nx-photo img{height:100%;}
-  .nx-entete--photo > .nx-corps{padding:14px 18px 16px;}
-  .nx-entete.nx-entete--photo .nx-surtitre::after{opacity:1;}
-  .nx-entete.nx-entete--photo .nexus-retour-btn{position:absolute; top:10px; left:10px; margin:0; z-index:2; background:color-mix(in srgb, var(--nx-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--nx-photo-texte) 40%, transparent);}
+.nx-entete.nx-entete--photo .nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb); position:absolute; top:10px; left:10px; margin:0; z-index:2; background:color-mix(in srgb, var(--nx-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--nx-photo-texte) 40%, transparent);}
+@container (min-width:640px){
+  .nx-entete--photo > .nx-corps{--nx-ph-t:var(--nx-photo-texte); --nx-ph-m:var(--nx-photo-texte-mid); --nx-ph-c:var(--nx-photo-texte); padding:58px 28px 22px;}
+  .nx-entete--photo .nx-photo{position:absolute; inset:0; z-index:-1; aspect-ratio:auto; max-height:none; width:auto;}
+  .nx-entete.nx-entete--photo .nx-surtitre::after{opacity:.6;}
+  .nx-entete.nx-entete--photo .nexus-retour-btn{top:28px; left:28px;}
 }

@@ -29,6 +29,7 @@ function parser(css, ordre0) {
   while (i < css.length) {
     const sel = lireJusqua('{').trim(); if (!sel && i >= css.length) break;
     if (/^@media/.test(sel)) { const m = sel.match(/max-width:\s*(\d+)px/); const min = sel.match(/min-width:\s*(\d+)px/); pile.push({ max: m ? +m[1] : null, min: min ? +min[1] : null, autre: !m && !min }); continue; }
+    if (/^@container/.test(sel)) { const cm = sel.match(/min-width:\s*(\d+)px/), cx = sel.match(/max-width:\s*(\d+)px/); pile.push({ cmin: cm ? +cm[1] : null, cmax: cx ? +cx[1] : null }); continue; }
     if (/^@/.test(sel)) { let prof = 1; while (prof && i < css.length) { if (css[i] === '{') prof++; if (css[i] === '}') prof--; i++; } continue; }
     const corps = lireJusqua('}');
     const decls = {}; corps.split(';').forEach(d => { const k = d.indexOf(':'); if (k > 0) decls[d.slice(0, k).trim()] = d.slice(k + 1).replace(/!important/, '').trim(); });
@@ -39,7 +40,8 @@ function parser(css, ordre0) {
   }
   return regles;
 }
-const mediaOk = (media, largeur) => media.every(m => !m.autre && (m.max == null || largeur <= m.max) && (m.min == null || largeur >= m.min));
+// largeur = largeur de la FENÊTRE (@media) ; conteneur = largeur de l'en-tête, qui est le conteneur des @container
+const mediaOk = (media, largeur, conteneur) => media.every(m => ('cmin' in m || 'cmax' in m) ? ((m.cmin == null || conteneur >= m.cmin) && (m.cmax == null || conteneur <= m.cmax)) : (!m.autre && (m.max == null || largeur <= m.max) && (m.min == null || largeur >= m.min)));
 function compoundes(sel) { return sel.trim().split(/\s*(>|\s)\s*/).reduce((a, t) => { if (t === '>' || t === ' ') a.push(t); else if (t) { if (a.length && a[a.length - 1] !== '>' && a[a.length - 1] !== ' ') a.push(' '); a.push(t); } return a; }, []); }
 function correspond(compose, el) {
   const m = compose.match(/^([a-z0-9]*)((?:\.[\w-]+)*)((?:\[[^\]]*\]|:[\w-]+(?:\([^)]*\))?)*)$/i);
@@ -65,9 +67,9 @@ function correspondChaine(sel, chaine, theme) {
   }
   return true;
 }
-function creerMoteur(sources, largeur, theme) {
+function creerMoteur(sources, largeur, theme, conteneur) {
   const regles = sources.flatMap(s => parser(s.css, s.ordre0));
-  const pris = regles.filter(r => mediaOk(r.media, largeur));
+  const pris = regles.filter(r => mediaOk(r.media, largeur, conteneur));
   const cascade = (chaine, idx, prop) => {
     const el = chaine.slice(0, idx + 1); let best = null;
     pris.forEach(r => { if (r.decls[prop] === undefined) return; if (!correspondChaine(r.sel, el, theme)) return; const sp = specificite(r.sel); if (!best || sp > best.sp || (sp === best.sp && r.ordre > best.ordre)) best = { sp, ordre: r.ordre, v: r.decls[prop] }; });
@@ -93,6 +95,9 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 // feuille du bouton « Précédent » injectée par nexus-header-nav.js (le bouton est ajouté à l'exécution, pas dans le HTML)
 const CSS_NAV = (NAV_JS.match(/style\.textContent =([\s\S]*?);\n/) || ['', ''])[1].replace(/'\s*\+\s*\n?\s*'/g, '').replace(/^\s*'|'\s*$/g, '').replace(/\\'/g, "'");
+// Scénarios (fenêtre, largeur de l'en-tête) : la disposition suit l'en-tête, pas la fenêtre. 430 px dans 1280 = Paramètres Station sur un grand écran.
+const SCENARIOS = [[375, 343], [375, 349], [1280, 430], [1280, 639], [1280, 700], [1280, 1068]];
+const SEUIL_CONTENEUR = 640;
 // Deux pages, une feuille partagée. conteneur : l'élément sous <body> qui porte l'en-tête (la page ne l'appelle pas pareil).
 const PAGES = [
   { nom: 'Mise en route', f: 'NEXUS-Mise-En-Route-v1.html', conteneur: { tag: 'div', classes: ['app'] }, jourDansLaPage: true,
@@ -124,23 +129,26 @@ function sourcesDe(P, html, photoCss) {
 // Pour chaque élément : couleur résolue, fond résolu, rapport de contraste. Retourne la liste des écarts.
 function ecarts(P, htmlPage, photoCss) {
   const fautes = []; const { c, entete } = chaines(P); const sources = sourcesDe(P, htmlPage, photoCss);
-  for (const theme of ['nuit', 'jour']) for (const largeur of [375, 1280]) {
-    const mo = creerMoteur(sources, largeur, theme);
+  for (const theme of ['nuit', 'jour']) for (const [largeur, cont] of SCENARIOS) {
+    const mo = creerMoteur(sources, largeur, theme, cont);
     const fondEntete = mo.prop(entete, 'background');
-    const etroit = largeur <= 899;
+    const etroit = cont < SEUIL_CONTENEUR;
+    const photoEl = [...entete, { tag: 'picture', classes: ['nx-photo'] }];
+    const pos = mo.prop(photoEl, 'position');
+    if (pos !== (etroit ? 'relative' : 'absolute')) fautes.push(`disposition ${theme} fenêtre ${largeur} en-tête ${cont} : photo en position ${pos}, attendu ${etroit ? 'bande (relative)' : 'sous le texte (absolute)'}`);
     for (const nom of Object.keys(c)) {
-      const couleur = mo.prop(c[nom], 'color'); if (couleur == null) { fautes.push(`${nom} ${theme} ${largeur} : couleur non résolue`); continue; }
-      let rgb; try { rgb = hex(couleur); } catch (e) { fautes.push(`${nom} ${theme} ${largeur} : ${e.message}`); continue; }
+      const couleur = mo.prop(c[nom], 'color'); if (couleur == null) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : couleur non résolue`); continue; }
+      let rgb; try { rgb = hex(couleur); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : ${e.message}`); continue; }
       // zone réelle : en étroit, les textes sont sous la photo (aplat du thème) ; boutons et, en large, tout le reste, sur la photo
       const sousPhoto = etroit && P.sousPhotoEnEtroit.includes(nom);
       let fond;
-      if (sousPhoto) { try { fond = lum(hex(fondEntete)); } catch (e) { fautes.push(`${nom} ${theme} ${largeur} : fond ${fondEntete}`); continue; } }
+      if (sousPhoto) { try { fond = lum(hex(fondEntete)); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : fond ${fondEntete}`); continue; } }
       else fond = PHOTO_LUM_MAX;
       const r = ratio(lum(rgb), fond);
-      if (r < SEUIL) fautes.push(`${nom} ${theme} ${largeur} : ${couleur} sur ${sousPhoto ? 'aplat ' + fondEntete : 'photo'} = ${r.toFixed(2)}`);
-      if (!sousPhoto && (lum(rgb) < 0.5)) fautes.push(`${nom} ${theme} ${largeur} : texte sombre sur la photo`);
+      if (r < SEUIL) fautes.push(`${nom} ${theme} ${largeur}/${cont} : ${couleur} sur ${sousPhoto ? 'aplat ' + fondEntete : 'photo'} = ${r.toFixed(2)}`);
+      if (!sousPhoto && (lum(rgb) < 0.5)) fautes.push(`${nom} ${theme} ${largeur}/${cont} : texte sombre sur la photo`);
     }
-    if (!etroit) { const bg = mo.prop(entete, 'background'); if (!/^#0d202e$/i.test((bg || '').trim())) fautes.push(`fond de l'en-tête large ${theme} : ${bg}`); }
+    if (!etroit) { const bg = mo.prop(photoEl, 'background'); if (!/^#0d202e$/i.test((bg || '').trim())) fautes.push(`fond sous la photo en large ${theme} : ${bg}`); }
   }
   return fautes;
 }
@@ -150,8 +158,8 @@ function equilibre(htmlPage) { let d = 0; for (const ch of sansComm(style(htmlPa
 function ecartsForme(P, htmlPage, photoCss) {
   const fautes = []; if (!equilibre(htmlPage)) fautes.push('feuille de la page déséquilibrée (accolade en trop ou manquante)');
   const { c } = chaines(P); const sources = sourcesDe(P, htmlPage, photoCss);
-  for (const theme of ['nuit', 'jour']) for (const largeur of [375, 1280]) {
-    const mo = creerMoteur(sources, largeur, theme); const ch = c.menu; const q = `menu ${theme} ${largeur}`;
+  for (const theme of ['nuit', 'jour']) for (const [largeur, cont] of SCENARIOS) {
+    const mo = creerMoteur(sources, largeur, theme, cont); const ch = c.menu; const q = `menu ${theme} ${largeur}/${cont}`;
     if (mo.prop(ch, 'border-radius') !== '20px') fautes.push(q + ' : rayon ' + mo.prop(ch, 'border-radius'));
     if (!/mono/i.test(mo.prop(ch, 'font-family') || '')) fautes.push(q + ' : police non mono ' + mo.prop(ch, 'font-family'));
     if (mo.prop(ch, 'text-transform') !== 'uppercase') fautes.push(q + ' : pas en majuscules');
@@ -172,10 +180,13 @@ const mutantsFeuille = [
   ['spécificité perdue : nexus-entete.css reprend le titre (feuille photo chargée avant)', (h, c) => [h.replace(/(<link rel="stylesheet" href="nexus-entete\.css\?v=[\w-]+">)\n(<link rel="stylesheet" href="nexus-entete-photo\.css\?v=[\w-]+">)/, '$2\n$1'), c.replace('.nx-entete.nx-entete--photo .nx-titre{', '.nx-entete--photo .nx-titre{').replace('.nx-entete.nx-entete--photo .nx-surtitre{', '.nx-entete--photo .nx-surtitre{')]],
   ['texte secondaire clair sous la photo en étroit remplacé par le thème', (h, c) => [h, c.replace('--nx-ph-m:var(--h-mid);', '--nx-ph-m:var(--nx-photo-texte-mid);').replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
   ['titre clair sous la bande en étroit (sur l’aplat du thème Jour)', (h, c) => [h, c.replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
-  ['Précédent laissé au gris par défaut', (h, c) => [h, c.replace('.nx-entete.nx-entete--photo .nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb);}', '')]],
+  ['Précédent laissé au gris par défaut', (h, c) => [h, c.replace('.nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb); position:absolute;', '.nexus-retour-btn{position:absolute;')]],
   ['Menu en couleur du thème Jour', (h, c) => [h, c.replace('margin:0; color:var(--nx-photo-texte); background:color-mix', 'margin:0; color:var(--h-cyan); background:color-mix')]],
   ['jeton photo redéfini par le thème Jour', (h, c) => [h, c + '\n:root[data-theme="jour"]{--nx-photo-texte:#0F172A;}']],
-  ['fond de l’en-tête large suit le thème', (h, c) => [h, c.replace('background:var(--nx-photo-fond);}', 'background:var(--h-panneau);}')]],
+  ['media query de fenêtre : retour au @media (≥ 900 px) au lieu de la largeur de l’en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@media (min-width:900px){')]],
+  ['seuil de conteneur à 0 : toujours le texte sur la photo', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:0px){')]],
+  ['seuil de conteneur trop haut : bande même dans un grand en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:2000px){')]],
+  ['fond de la photo en large suit le thème', (h, c) => [h, c.replace('background:var(--nx-photo-fond);}', 'background:var(--h-panneau);}')]],
 ];
 PAGES.forEach(P => {
   const HTML0 = lire(P.f);

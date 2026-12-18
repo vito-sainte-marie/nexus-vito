@@ -47,7 +47,7 @@ function verifier(f, h) {
   n++;
   // R4
   // Les jetons de zone --nx-ph-* sont définis par la feuille partagée nexus-entete-photo.css (PS-ENTETE), pas par le thème : leur contraste par thème et largeur est éprouvé dans test_mise_en_route_entete_contraste_20261218.js.
-  const ZONE = jetons(/\.nx-entete\.nx-entete--photo\{[^}]*\}/.exec(require('fs').readFileSync(require('path').join(__dirname, 'nexus-entete-photo.css'), 'utf8'))[0]);
+  const ZONE = jetons((/\.nx-entete--photo > \.nx-corps\{[^}]*\}/g.exec(require('fs').readFileSync(require('path').join(__dirname, 'nexus-entete-photo.css'), 'utf8')) || [''])[0]);
   const J = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT, ZONE, jetons(blocJourPage(h)));
   const utilises = [...new Set((h.match(/var\((--[a-z0-9-]+)/g) || []).map(x => x.slice(4)))].filter(x => x !== '--mono' && x !== '--sans');
   for (const k of utilises) ok(k in J, f + ' : jeton ' + k + ' sans valeur Jour');
