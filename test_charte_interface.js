@@ -11,7 +11,7 @@ const path = require('path');
 
 // Liste fermée des pages recettées conformes. Vide au départ ;
 // Produits y entrera après la recette de sa refonte.
-const PAGES_CONTROLEES = [];
+const PAGES_CONTROLEES = ['NEXUS-Mise-En-Route-v1.html'];
 // Page examinée à titre indicatif seulement.
 const PAGES_INDICATIVES = ['NEXUS-Produits-v1.html', 'NEXUS-Objectifs-Station-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'NEXUS-Tempo-v2.html', 'NEXUS-Cockpit-v2.html'];
 
