@@ -68,10 +68,28 @@ const ordre = fs.readdirSync(path.join(D, 'supabase/migrations')).filter(f => /^
 ok(ordre.indexOf(path.basename(FICHIER)) === ordre.indexOf(path.basename(C1)) + 1, 'la migration suit immédiatement 20261219100000');
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219110000'];
 ok(q && q.etat === 'additive_compatible_avant_code' && q.procedure === PROCEDURE && fs.existsSync(path.join(D, PROCEDURE)) && JSON.stringify(q.objets_crees) === '["column sites.mise_en_route_close_le"]', 'fiche : additive, procédure présente, une colonne créée');
-ok(q && q.trace.includes(blob(FICHIER)) && (!q.mesure || q.mesure.blob_migration === blob(FICHIER)), 'fiche : le blob annoncé est celui du fichier (' + blob(FICHIER).slice(0, 8) + '), mesure absente ou liée à ce blob');
+ok(q && q.trace.includes(blob(FICHIER)), 'fiche : le blob annoncé est celui du fichier (' + blob(FICHIER).slice(0, 8) + ')');
+// Règle 6 bis : la mesure de Guardian 7847189093 (point 1) est présente et liée au blob recalculé du fichier ;
+// toute modification du fichier la rend périmée et rougit cette épreuve.
+function mesure(fiche, blobFichier) {
+  const m = fiche && fiche.mesure;
+  assert.ok(m, 'mesure présente');
+  assert.ok(m.blob_migration === blobFichier && m.blob_provenance === 'git hash-object ' + FICHIER, 'blob de la mesure = blob du fichier');
+  assert.ok(m.source === 'catalogue' && m.par === 'Guardian' && m.le === '2026-12-18T16:50:36Z' && m.lecture_seule === false && /PostgreSQL 17\.6/.test(m.moteur), 'source, auteur, horodatage du commentaire 7847189093, moteur');
+  assert.ok(/7847189093/.test(fiche.valide_par) && /7847189093/.test(m.outil), 'valide_par et outil citent 7847189093');
+  for (const t of ['toujours 4', 'pas de SELECT pour anon', '1 ligne datee', '11 comptes non createurs', '0 ligne modifiee', 'seule createur_update_sites', 'aucune reecriture de table', 'je_suis_createur() = true', 'Production non appliquee'])
+    assert.ok(m.verdict.includes(t), 'verdict : « ' + t + ' »');
+}
+mesure(q, blob(FICHIER)); ok(true, 'règle 6 bis : mesure Guardian 7847189093 présente, blob égal au fichier (' + blob(FICHIER).slice(0, 8) + '), chiffres du commentaire');
 // Règle 7 : la procédure dit le geste de clôture et la réouverture hors écran.
 const proc = lire(PROCEDURE);
 ok(proc.includes('mise_en_route_close_le') && proc.includes('Clore la mise en route') && proc.includes('createur_update_sites') && /réouverture/i.test(proc) && proc.includes('GO du gérant') && proc.includes('20261219110000'), 'procédure : clôture par le créateur, réouverture hors écran sur GO du gérant');
+// Règle 8 (Guardian 7847189093) : sur Test, un compte de rôle manager de la station de test est créateur dans les données.
+// Une épreuve de refus d'écriture ne s'en sert pas comme manager ; la procédure le dit et désigne un autre compte.
+function compteEcarte(p) {
+  assert.ok(/Compte à écarter sur Test/.test(p) && p.includes('je_suis_createur() = true') && /ne le prenez pas comme manager/.test(p) && /manager ou un gérant d'un autre site/.test(p), 'procédure : compte manager créateur de la station de test écarté');
+}
+compteEcarte(proc); ok(true, 'règle 8 : le compte manager créateur de la station de test n\'est pas pris comme manager (procédure)');
 
 mutantTue('la colonne devient NOT NULL', () => colonne(sans(brut, 'timestamptz null;', 'timestamptz not null default now();')));
 mutantTue('la colonne prend un défaut', () => colonne(sans(brut, 'timestamptz null;', 'timestamptz null default now();')));
@@ -88,4 +106,10 @@ mutantTue('fonction SECURITY DEFINER', () => droits(brut + "\ncreate function pu
 mutantTue('nouvelle politique', () => droits(brut + '\ncreate policy p on public.sites for update using (true);'));
 mutantTue('un autre nom réel', () => nomsReels(brut + "\n-- note\nselect 'Station Exemple';"));
 mutantTue('le site pilote nommé deux fois', () => nomsReels(sans(brut, "and mise_en_route_close_le is null;", "and mise_en_route_close_le is null and site_id <> 'x' or site_id = '" + PILOTE + "';")));
+mutantTue('mesure retirée de la fiche', () => { const f = JSON.parse(JSON.stringify(q)); delete f.mesure; mesure(f, blob(FICHIER)); });
+mutantTue('mesure liée à un autre blob (fichier modifié après mesure)', () => mesure(q, crypto.createHash('sha1').update(brut + '\n').digest('hex')));
+mutantTue('mesure datée autrement que le commentaire', () => { const f = JSON.parse(JSON.stringify(q)); f.mesure.le = '2026-12-18T12:00:00Z'; mesure(f, blob(FICHIER)); });
+mutantTue('mesure sans les 11 comptes à 0 ligne', () => { const f = JSON.parse(JSON.stringify(q)); f.mesure.verdict = f.mesure.verdict.replace('0 ligne modifiee', '1 ligne modifiee'); mesure(f, blob(FICHIER)); });
+mutantTue('valide_par ne cite plus 7847189093', () => { const f = JSON.parse(JSON.stringify(q)); f.valide_par = 'Guardian'; mesure(f, blob(FICHIER)); });
+mutantTue('procédure sans le compte à écarter', () => compteEcarte(sans(proc, 'ne le prenez pas comme manager', 'prenez-le comme manager')));
 console.log(n + ' épreuves OK');

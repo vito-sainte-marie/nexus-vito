@@ -160,6 +160,8 @@ update public.sites set mise_en_route_close_le = null where site_id = :site;
 ```
 
 - `mise_en_route_etat` ne change pas et ne lit pas cette colonne : l'épreuve `test_sites_mise_en_route_close_le_20261219.js` vérifie que le blob de `20261219100000` reste `c890d703`.
+- **Mesure sur Test** (Guardian 7847189093, point 1, blob `43006d41`) : colonne présente, `sites` garde 4 politiques, pas de SELECT pour anon, une seule ligne datée (le site pilote) ; 11 comptes non créateurs (gérant, manager, pompiste sur trois sites) écrivent 0 ligne sous JWT simulé ; durée immédiate. Rien n'est mesuré en Production.
+- **Compte à écarter sur Test** : un compte de rôle manager de la station de test répond `je_suis_createur() = true` (donnée de test, pas un défaut). Pour une épreuve de refus d'écriture, ne le prenez pas comme manager : prenez un manager ou un gérant d'un autre site, dont `je_suis_createur()` est faux.
 
 ## Ce que ce document ne prouve pas
 
