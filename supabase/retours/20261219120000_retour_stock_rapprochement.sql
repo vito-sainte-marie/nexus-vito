@@ -2,7 +2,7 @@
 -- Rétablit le corps de public.nexus_stock_lire_etat_donnees(text) tel que défini par
 -- 20260831134506_stock_rpc_optimisee_sans_vue_lente.sql l.8-85 (renommé par 20260904175723 l.88-89),
 -- recopié à l'identique hors le nom de la fonction ; recrée I2 exactement comme 20261216120000 l.63-65,
--- puis retire I4 ; réaffirme les trois revokes de 20260904175723 l.91-93. Aucun grant.
+-- puis retire I4 et I5 ; réaffirme les trois revokes de 20260904175723 l.91-93. Aucun grant.
 -- Effet : la clé `rapprochement` disparaît du JSON, le rapprochement redevient code-barres ou nom en
 -- lower(btrim()). Aucune donnée n'est lue ni écrite. À n'exécuter que sur décision du gérant.
 
@@ -93,6 +93,7 @@ create index if not exists idx_stock_releves_site_article_norm
   where nullif(btrim(code_barres), '') is null;
 
 drop index if exists public.idx_stock_releves_site_article_norm_nom;
+drop index if exists public.idx_products_site_code_barres_norm;
 
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from public;
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from anon;

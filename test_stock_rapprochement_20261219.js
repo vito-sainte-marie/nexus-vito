@@ -33,6 +33,11 @@
 //   R11. Fiche de qualification : atomique, procédure = retour, pas de mesure
 //        (Guardian la fait), blob du fichier cité dans la trace.
 //   R12. Les fichiers d'origine (fonction, enveloppe, index 653) sont inchangés.
+//   R13. Jointure de cv sur products (mesure de Guardian 7853912748) : chaque
+//        égalité de la jointure portant une expression sur `pr.` a, dans les
+//        migrations, un index d'expression identique (site en tête, prédicat
+//        `expression is not null`), qu'aucune migration ne retire. Les
+//        expressions sont LUES dans le corps de cv, pas recopiées ici.
 //
 // Chaque règle est éprouvée par des mutants (référentiel 12.10) : une copie
 // altérée, en mémoire, que la vérification DOIT refuser.
@@ -228,8 +233,8 @@ function verifier(sql) {
   if (iDrop < 0) ecarts.push('R9 retrait d\'I2 absent ou modifié');
   if (iI4 >= 0 && iDrop >= 0 && iI4 > iDrop) ecarts.push('R9 I2 retiré avant la création d\'I4');
   if (mins.filter(i => i.startsWith('drop')).length !== 1) ecarts.push('R9 nombre de drop');
-  if (mins.filter(i => i.startsWith('createindex')).length !== 1) ecarts.push('R9 nombre d\'index créés');
-  if (mins.length !== 7) ecarts.push(`${mins.length} instruction(s) au lieu de 7`);
+  if (mins.filter(i => i.startsWith('createindex')).length !== 2) ecarts.push('R9 nombre d\'index créés (I4 et I5)');
+  if (mins.length !== 8) ecarts.push(`${mins.length} instruction(s) au lieu de 8`);
 
   const corps = corpsDe(sql);
   if (!corps) { ecarts.push('corps introuvable'); return ecarts; }
@@ -267,6 +272,42 @@ function verifier(sql) {
   const neutre = neutraliserNeuf(corps);
   if (neutre === null) ecarts.push('R8 parties changées introuvables');
   else if (neutre !== ORIGINE_NEUTRE) ecarts.push('R8 le reste du corps diffère de 20260831134506');
+  // R13
+  verifierIndexProducts(bl.cv, mins).forEach(e => ecarts.push('R13 ' + e));
+  return ecarts;
+}
+
+// R13 : égalités de la jointure de cv sur products. Clause where de premier
+// niveau (avant l'exists), termes `a=b` dont le membre gauche lit `pr.`.
+function jointuresProducts(cvMin) {
+  if (!cvMin) return null;
+  const m = cvMin.match(/fromproductsprwhere(.*?)andexists\(/);
+  if (!m) return null;
+  const termes = m[1].split(/and(?![^(]*\))/).filter(t => /^[^<>!]*[^<>!]=[^<>!]/.test(t) && t.split('=')[0].includes('pr.'));
+  return termes.map(t => t.split('=')[0]);
+}
+
+// Instructions minifiées des migrations, celle du lot remplacée par `minsLot`.
+const AUTRES_MIGRATIONS = fs.readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql') && path.join(MIGRATIONS, f) !== FICHIER).sort()
+  .map(f => ({ f, mins: sansCommentaires(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).split(';').map(minifier).filter(Boolean) }));
+
+function verifierIndexProducts(cvMin, minsLot) {
+  const ecarts = [];
+  const gauches = jointuresProducts(cvMin);
+  if (!gauches) return ['jointure de cv sur products introuvable'];
+  if (!gauches.includes('pr.site')) ecarts.push('jointure sans pr.site');
+  const expressions = gauches.filter(g => g !== 'pr.site');
+  if (expressions.length === 0) ecarts.push('aucune expression de jointure lue : épreuve vide');
+  const toutes = AUTRES_MIGRATIONS.flatMap(x => x.mins).concat(minsLot);
+  for (const g of expressions) {
+    const e = g.replace(/\bpr\./g, '');
+    const re = new RegExp('^createindex(?:ifnotexists)?([a-z0-9_]+)on(?:public\\.)?products\\(site,\\(' + e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\)\\)where' + e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 'isnotnull$');
+    const idx = toutes.map(i => i.match(re)).filter(Boolean).map(m => m[1]);
+    if (idx.length === 0) { ecarts.push(`aucun index products (site,(${e})) where ${e} is not null`); continue; }
+    for (const nom of idx) {
+      if (toutes.some(i => new RegExp('^dropindex(?:ifexists)?(?:public\\.)?' + nom + '(?:cascade)?$').test(i))) ecarts.push(`index ${nom} retiré par une migration`);
+    }
+  }
   return ecarts;
 }
 
@@ -282,7 +323,7 @@ function verifierRetour(sql) {
   const reste = sansCommentaires(sql.replace(fonction ? fonction[0] : '', '@@F'));
   const mins = reste.split(';').map(minifier).filter(Boolean);
   const attendu = ['begin', "setlocallock_timeout='3s'", '@@f' + I2_653.slice(0, 0) + I2_653,
-    'dropindexifexistspublic.idx_stock_releves_site_article_norm_nom', ...REVOKES, 'commit'];
+    'dropindexifexistspublic.idx_stock_releves_site_article_norm_nom', 'dropindexifexistspublic.idx_products_site_code_barres_norm', ...REVOKES, 'commit'];
   if (JSON.stringify(mins) !== JSON.stringify(attendu)) ecarts.push(`instructions du retour : ${mins.join(' | ')}`);
   if (!I2_653.startsWith('createindexifnotexistsidx_stock_releves_site_article_normonpublic.stock_releves(site,(lower(btrim(article))))where')) ecarts.push('extraction d\'I2 dans 20261216120000 l.63-65');
   if (/\bgrant\b/i.test(sansCommentaires(sql))) ecarts.push('grant dans le retour');
@@ -300,7 +341,7 @@ function verifierFiche(fiche, blob) {
   if (!String(fiche.trace || '').includes(blob)) ecarts.push('trace sans le blob du fichier');
   if (!/MESURE_ABSENTE/.test(fiche.trace || '')) ecarts.push('trace sans MESURE_ABSENTE');
   const oc = fiche.objets_crees || [];
-  if (!oc.includes('function nexus_stock_lire_etat_donnees') || !oc.includes('index idx_stock_releves_site_article_norm_nom')) ecarts.push('objets_crees');
+  if (!oc.includes('function nexus_stock_lire_etat_donnees') || !oc.includes('index idx_stock_releves_site_article_norm_nom') || !oc.includes('index idx_products_site_code_barres_norm')) ecarts.push('objets_crees');
   if (!/A7/.test(fiche.justification || '') || !/gerant/.test(fiche.justification || '')) ecarts.push('A7 réservé au gérant non dit');
   return ecarts;
 }
@@ -326,6 +367,10 @@ testSync('R10 : le retour arrière rétablit exactement l\'état d\'avant', () =
 });
 testSync('R11 : fiche de qualification atomique, sans mesure, blob cité', () => {
   assert.deepStrictEqual(verifierFiche(FICHE, blobGit(sql)), []);
+});
+testSync('R13 : garde de l\'outil, deux égalités lues dans cv (site et code-barres)', () => {
+  const bl = Object.fromEntries(blocs(sansCommentaires(corpsDe(sql))).map(b => [b.nom, minifier(b.texte)]));
+  assert.deepStrictEqual(jointuresProducts(bl.cv), ['pr.site', "nullif(btrim(pr.code_barres),'')"]);
 });
 testSync('R12 : fonction d\'origine, enveloppe et migration 653 inchangées', () => {
   assert.strictEqual(blobGit(fs.readFileSync(FONCTION, 'utf8')), BLOB_FONCTION);
@@ -383,13 +428,25 @@ const MUTANTS = [
   }],
   ['R9 I1 détruit aussi', s => s + '\ndrop index if exists public.idx_stock_releves_site_code_barres_norm;\n'],
   ['R9 concurrently', s => remplacer(s, 'create index if not exists idx_stock_releves_site_article_norm_nom', 'create index concurrently if not exists idx_stock_releves_site_article_norm_nom')],
+  // R13
+  ['R13 I5 retiré', s => remplacer(s, "create index if not exists idx_products_site_code_barres_norm\n  on public.products (site, (nullif(btrim(code_barres), '')))\n  where nullif(btrim(code_barres), '') is not null;\n", '')],
+  ['R13 expression de I5 sans btrim (différente du lateral)', s => remplacer(s, "(site, (nullif(btrim(code_barres), '')))", "(site, (nullif(code_barres, '')))")],
+  ['R13 expression de I5 en lower (différente du lateral)', s => remplacer(s, "(site, (nullif(btrim(code_barres), '')))", "(site, (lower(nullif(btrim(code_barres), ''))))")],
+  ['R13 I5 sans site en tête', s => remplacer(s, "(site, (nullif(btrim(code_barres), '')))", "((nullif(btrim(code_barres), '')))")],
+  ['R13 I5 sans prédicat partiel', s => remplacer(s, "\n  where nullif(btrim(code_barres), '') is not null;", ';')],
+  ['R13 I5 sur une autre table', s => remplacer(s, 'on public.products (site,', 'on public.stock_releves (site,')],
+  ['R13 lateral changé sans index (trim au lieu de btrim)', s => remplacer(s, "and nullif(btrim(pr.code_barres),'')=nullif(btrim(p.code_barres),'')", "and nullif(trim(pr.code_barres),'')=nullif(btrim(p.code_barres),'')")],
+  ['R13 I5 créé puis retiré', s => s + '\ndrop index if exists public.idx_products_site_code_barres_norm;\n'],
 ];
 
 MUTANTS.forEach(([nom, muter]) => {
   testSync(`mutant refusé : ${nom}`, () => {
     const mutant = muter(sql);
     assert.notStrictEqual(mutant, sql, 'le mutant ne change rien');
-    assert.ok(verifier(mutant).length > 0, 'la vérification accepte le mutant');
+    const ecarts = verifier(mutant);
+    assert.ok(ecarts.length > 0, 'la vérification accepte le mutant');
+    // Un mutant R13 doit être refusé PAR R13, pas seulement par une règle voisine.
+    if (nom.startsWith('R13')) assert.ok(ecarts.some(e => e.startsWith('R13')), `refusé hors R13 : ${ecarts.join(' ; ')}`);
   });
 });
 
@@ -398,6 +455,7 @@ const MUTANTS_RETOUR = [
   ['I2 recréé sans lower', s => remplacer(s, '(site, (lower(btrim(article))))', '(site, (btrim(article)))')],
   ['I2 recréé sans prédicat', s => remplacer(s, "(site, (lower(btrim(article))))\n  where nullif(btrim(code_barres), '') is null;", '(site, (lower(btrim(article))));')],
   ['I4 laissé en place', s => remplacer(s, 'drop index if exists public.idx_stock_releves_site_article_norm_nom;\n', '')],
+  ['I5 laissé en place', s => remplacer(s, 'drop index if exists public.idx_products_site_code_barres_norm;\n', '')],
   ['revoke anon oublié', s => remplacer(s, 'revoke all on function public.nexus_stock_lire_etat_donnees(text) from anon;\n', '')],
   ['commit retiré', s => remplacer(s, '\ncommit;', '\n')],
   ['grant ajouté', s => remplacer(s, '\ncommit;', '\ngrant execute on function public.nexus_stock_lire_etat_donnees(text) to anon;\ncommit;')],
@@ -416,6 +474,7 @@ const MUTANTS_FICHE = [
   ['état additif', f => { f.etat = 'additive_compatible_avant_code'; }],
   ['procédure inexistante', f => { f.procedure = 'supabase/retours/absent.sql'; }],
   ['blob effacé de la trace', f => { f.trace = f.trace.replace(/[0-9a-f]{40}/, '0'.repeat(40)); }],
+  ['I5 absent d\'objets_crees', f => { f.objets_crees = f.objets_crees.filter(o => o !== 'index idx_products_site_code_barres_norm'); }],
   ['A7 effacé', f => { f.justification = f.justification.replace('A7', 'A?'); }],
 ];
 MUTANTS_FICHE.forEach(([nom, muter]) => {

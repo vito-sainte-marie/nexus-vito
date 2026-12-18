@@ -15,7 +15,9 @@
 --      Clé nouvelle `rapprochement` : code_barres, code_barres_ventes, ambigu, nom, aucun (A10). Les 35 clés
 --      existantes sont inchangées.
 --   2. Crée I4 (site, produits_norm_nom(article)) sur stock_releves, puis supprime I2 de 20261216120000 l.63-65,
---      que plus aucune requête ne lit (A8). I1 et I3 sont conservés.
+--      que plus aucune requête ne lit (A8). I1 et I3 sont conservés. Crée I5 (site, nullif(btrim(code_barres),''))
+--      partiel sur products : l'accès cv joint products par cette expression, que rien n'indexait (mesure de
+--      Guardian 7853912748 : 4,5 s sans I5 contre un plafond de 100 ms). Le corps de la fonction ne change pas.
 --   3. Réaffirme les trois revokes de 20260904175723 l.91-93. Aucun grant : `create or replace` garde le
 --      propriétaire et l'ACL (service_role garde EXECUTE).
 --
@@ -23,6 +25,9 @@
 -- p_site dans la requête, products compris (exigence de Guardian, épreuve statique et mutant « ventes d'un
 -- autre site »). inventaire_decenium_snapshots est lue par sa clé depuis une ligne déjà filtrée par site,
 -- comme dans le corps d'origine.
+--
+-- Rejouable sur une base où la version précédente (sans I5) est déjà appliquée : create or replace,
+-- create index if not exists, drop index if exists, revokes idempotents. Seul I5 est alors créé.
 --
 -- Retour arrière : supabase/retours/20261219120000_retour_stock_rapprochement.sql.
 
@@ -132,6 +137,12 @@ create index if not exists idx_stock_releves_site_article_norm_nom
   on public.stock_releves (site, (public.produits_norm_nom(article)));
 
 drop index if exists public.idx_stock_releves_site_article_norm;
+
+-- I5 : l'expression et le prédicat sont exactement ceux de la jointure de cv sur products
+-- (site du lot, puis égalité sur nullif(btrim(code_barres),'')), l'égalité stricte impliquant le non-nul.
+create index if not exists idx_products_site_code_barres_norm
+  on public.products (site, (nullif(btrim(code_barres), '')))
+  where nullif(btrim(code_barres), '') is not null;
 
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from public;
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from anon;

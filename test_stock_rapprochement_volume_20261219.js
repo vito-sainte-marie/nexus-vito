@@ -50,7 +50,7 @@ const NOMS = {
 };
 const MIGRATION_LOT = '20261219120000_stock_rapprochement.sql';
 const BLOBS = {
-  [MIGRATION_LOT]: 'ff98d64dc52954b306c19c91f65cfc66e0397732',
+  [MIGRATION_LOT]: 'db5f4aa142ead636f5d48934d750a7b7f624d0b6',
   '20261216120000_stock_etat_index.sql': '26e1e5a0f3a1a85b89afde77bbcbf828cb55c470',
 };
 const TABLES_DU_JEU = [
