@@ -1,0 +1,153 @@
+// Banc de recette du Cockpit (request-33, Guardian 7734170193) : outils/recette/cockpit-banc/.
+// Le banc sert la VRAIE page NEXUS-Cockpit-v2.html avec un client Supabase SIMULÉ et des jeux de données fictifs.
+// Ce test prouve, sans réseau ni secret :
+//   1. les jeux de données sont complets, fictifs, marqués « données de test », et un jeu d'un AUTRE site est glissé dans chaque table filtrée par site ;
+//   2. aucun fichier du banc ne contient d'adresse Supabase, de clé, ni d'écriture sur disque ; le serveur est en lecture seule et n'écoute que 127.0.0.1 ;
+//   3. la réécriture au vol remplace l'unique balise du CDN Supabase de la vraie page, sans que le fichier de la page soit touché ;
+//   4. le banc n'est PAS dans l'artefact public composé pour GitHub Pages (outils/ est exclu) ;
+//   5. SI Playwright et un arbre construit sont disponibles : la vraie page se charge avec chaque jeu, sans erreur de script, sans requête hors du serveur local ni vers Supabase,
+//      sans écriture, avec le nombre d'urgences annoncé, sans donnée de l'autre site, et chaque rôle est traité par la garde réelle (l'employé est renvoyé vers l'Accueil).
+//      Sinon la partie 5 est annoncée « SAUTÉ » : elle n'est jamais comptée verte.
+// Le test ne fige aucun ?v= et tourne à l'identique dans l'arbre construit.
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+const BANC = path.join(__dirname, 'outils', 'recette', 'cockpit-banc');
+let n = 0;
+function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
+const lire = (f) => fs.readFileSync(f, 'utf8');
+const D = require(path.join(BANC, 'donnees.js'));
+const S = require(path.join(BANC, 'serveur.js'));
+
+(async () => {
+  // ---- 1. Jeux de données
+  ok(D.NOMS.length === 11, 'onze jeux : ' + D.NOMS.join(', '));
+  ok(['0', '1', '5', '15', '40'].every((a) => D.ALIAS[a] && D.NOMS.includes(D.ALIAS[a])), 'les alias numériques 0, 1, 5, 15 et 40 désignent un jeu');
+  const MAINTENANT = Date.UTC(2026, 11, 15, 12, 0, 0);
+  const jeux = D.NOMS.map((nom) => D.construire(nom, MAINTENANT));
+  ok(jeux.every((j) => j && j.libelle && j.tables && j.rpc && j.erreurs && j.latences), 'chaque jeu porte libellé, tables, RPC, erreurs et latences');
+  ok(D.construire('inconnu', MAINTENANT) === null, 'un jeu inconnu rend null (la page du banc refuse et le dit)');
+  const visees = Object.fromEntries(jeux.map((j) => [j.nom, j.urgencesVisees]));
+  const attendues = Object.fromEntries(jeux.map((j) => [j.nom, j.urgencesAttendues]));
+  ok(visees.zero === 0 && visees.un === 1 && visees.cinq === 5 && visees.quinze === 15 && visees.quarante === 40, 'urgences visées : 0, 1, 5, 15 et 40');
+  const brut = JSON.stringify(jeux);
+  ok(!/supabase|eyJ|sb_publishable|sb_secret|service_role|@[a-z0-9-]+\.[a-z]{2,}|\bhttps?:\/\//i.test(brut), 'aucun jeu ne contient d’adresse, de clé, de courriel ni de domaine');
+  ok(jeux.every((j) => j.site === D.SITE && j.autreSite === D.AUTRE_SITE && j.tables.v_caisse_ecart_a_traiter.some((r) => r.site === D.AUTRE_SITE) && j.tables.rappels.some((r) => r.site === D.AUTRE_SITE) && j.tables.nexus_risk_signals.some((r) => r.site_id === D.AUTRE_SITE)),
+    'chaque jeu glisse des lignes d’un AUTRE site (caisse, rappels, signaux) : si la page les affiche, un filtre par site manque');
+  ok(D.MARQUE === 'données de test' && jeux.every((j) => j.tables.sites.every((s) => /Fictive/.test(s.nom_entreprise))), 'les noms de site sont fictifs, le banc se déclare « données de test »');
+  const cinq = jeux.find((j) => j.nom === 'cinq');
+  const domaines = new Set(cinq.tables.nexus_risk_signals.filter((r) => r.site_id === D.SITE).map((r) => r.domaine));
+  ok(domaines.size === 3 && cinq.tables.v_caisse_ecart_a_traiter.some((r) => r.site === D.SITE && r.statut === 'critique') && cinq.rpc.nexus_stock_lire_etat.length === 1, 'cinq urgences : une caisse, trois signaux de domaines distincts, une rupture de stock');
+  ok(cinq.tables.rappels.length > 1 && cinq.rpc.dates_courtes_prevention_pertes.liste.length >= 3, 'même densité que le Cockpit : rappels et dates courtes en plus des urgences');
+  const mont = jeux.find((j) => j.nom === 'montants').tables.v_caisse_ecart_a_traiter.map((r) => r.ecart_total);
+  ok(mont.some((m) => m >= 1000000) && mont.some((m) => m % 1 !== 0 && m < 1), 'jeu « montants » : un million et plus, et des montants décimaux inférieurs à 1');
+  const long = jeux.find((j) => j.nom === 'libelles');
+  ok(long.tables.rappels.concat(long.tables.products).concat(long.rpc.nexus_stock_lire_etat.map((e) => ({ texte: e.designation }))).some((r) => String(r.texte || r.article).length > 120), 'jeu « libelles » : des libellés de plus de 120 caractères');
+  ok(Object.keys(jeux.find((j) => j.nom === 'source-indisponible').erreurs).length >= 2 && Object.keys(jeux.find((j) => j.nom === 'erreur-lecture').erreurs).length >= 2, 'jeux « source-indisponible » et « erreur-lecture » : au moins deux erreurs simulées');
+  ok(jeux.find((j) => j.nom === 'donnees-anciennes').rpc.import_cadence_etat.ventes.etat === 'en_retard', 'jeu « donnees-anciennes » : import des ventes en retard');
+  ok(Object.keys(jeux.find((j) => j.nom === 'stock-lent').latences).length >= 1 && D.construire('cinq', MAINTENANT, { lent: 1234 }).latences['rpc:nexus_stock_lire_etat'] === 1234, 'jeu « stock-lent » : latence sur le stock, réglable par le paramètre lent');
+  ok(Object.keys(D.ROLES).sort().join() === 'createur,employe,gerant,manager' && D.ROLES.gerant.role === 'gerant' && D.ROLES.manager.role === 'manager' && D.ROLES.employe.role !== 'manager' && D.ROLES.employe.role !== 'gerant' && D.ROLES.employe.est_createur === false && D.ROLES.createur.est_createur === true,
+    'quatre rôles : gérant, manager, employé (ni manager ni gérant ni créateur), créateur');
+
+  // ---- 2. Sources du banc : aucune adresse Supabase, aucune clé, lecture seule
+  const fichiers = ['donnees.js', 'amorce.js', 'serveur.js', 'README.md'].map((f) => [f, lire(path.join(BANC, f))]);
+  for (const [f, src] of fichiers) {
+    ok(!/[a-z0-9]{20}\.supabase\.co|\.supabase\.co|eyJ[A-Za-z0-9_-]{10,}|sb_publishable_|sb_secret_|service_role/i.test(src), f + ' : aucune adresse de projet Supabase, aucune clé');
+  }
+  const navig = fichiers.filter(([f]) => f === 'donnees.js' || f === 'amorce.js');
+  ok(navig.every(([f, src]) => !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\//.test(src.replace(/\/\/.*$/gm, ''))), 'les scripts servis au navigateur n’émettent aucune requête et ne nomment aucune adresse');
+  const srv = lire(path.join(BANC, 'serveur.js')).replace(/\/\/.*$/gm, '');
+  ok(!/writeFile|appendFile|unlink|rmSync|rmdir|renameSync|mkdirSync|copyFile|createWriteStream/.test(srv), 'le serveur n’écrit rien sur le disque');
+  ok(/listen\(opts\.port \|\| 0, '127\.0\.0\.1'/.test(srv) && /req\.method !== 'GET'/.test(srv), 'le serveur n’écoute que 127.0.0.1 et refuse tout sauf GET');
+  ok(S.CONFIG_BANC.indexOf('supabase.co') < 0 && /banc-recette\.invalid/.test(S.CONFIG_BANC) && /environnement: 'test'/.test(S.CONFIG_BANC), 'la configuration servie ne porte ni URL ni clé réelle (adresse .invalid)');
+
+  // ---- 3. Réécriture au vol de la vraie page
+  const page = path.join(__dirname, 'NEXUS-Cockpit-v2.html');
+  const html = lire(page);
+  const cdn = html.match(/<script\b[^>]*src=["']https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"']*["'][^>]*><\/script>/g) || [];
+  ok(cdn.length === 1, 'la vraie page charge UNE balise du CDN Supabase : c’est elle que le banc remplace');
+  const avant = fs.statSync(page).mtimeMs, sha = require('crypto').createHash('sha256').update(html).digest('hex');
+  const rec = S.reecrire(html, false, 'abc123def456');
+  ok(rec.indexOf('cdn.jsdelivr.net/npm/@supabase') < 0 && /\/__banc\/donnees\.js\?v=abc123def456/.test(rec) && /\/__banc\/amorce\.js\?v=abc123def456/.test(rec), 'la page réécrite n’appelle plus le CDN Supabase et charge donnees.js puis amorce.js, épinglés');
+  ok(rec.indexOf('donnees.js') < rec.indexOf('amorce.js') && rec.indexOf('amorce.js') < rec.indexOf('nexus-auth.js'), 'le client simulé est posé AVANT nexus-auth.js, qui appelle supabase.createClient');
+  ok(S.reecrire('<link href="https://fonts.googleapis.com/css2?x"><p>a</p>', true, 'x') === '<p>a</p>' && /fonts\.googleapis/.test(S.reecrire('<link href="https://fonts.googleapis.com/css2?x">', false, 'x')), '--hors-ligne retire les polices Google, sinon elles restent');
+  ok(sha === require('crypto').createHash('sha256').update(lire(page)).digest('hex') && fs.statSync(page).mtimeMs === avant, 'la réécriture ne touche pas le fichier de la page');
+
+  // ---- 4. Le banc n'est pas dans l'artefact public
+  const composer = path.join(__dirname, '.github', 'deploiement', 'composer-artefact-public.js');
+  if (!fs.existsSync(composer)) {
+    console.log('  SAUTÉ  composer-artefact-public.js absent de cet arbre : la partie 4 n’est pas vérifiable ici');
+  } else {
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'banc-artefact-'));
+    const sortie = path.join(dest, '_site');
+    cp.execFileSync(process.execPath, [composer, '--source=' + __dirname, '--destination=' + sortie], { stdio: 'pipe' });
+    const tous = []; (function marcher(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) marcher(p); else tous.push(path.relative(sortie, p)); } })(sortie);
+    ok(tous.length > 100 && tous.includes('NEXUS-Cockpit-v2.html'), 'l’artefact public est composé (' + tous.length + ' fichiers) et contient la vraie page');
+    ok(!tous.some((f) => /cockpit-banc|(^|\/)amorce\.js$/.test(f)) && !tous.some((f) => f.split(path.sep)[0] === 'outils'), 'le banc (outils/recette/cockpit-banc) n’est PAS dans l’artefact public');
+    ok(!tous.some((f) => /\.(js|html)$/.test(f) && lire(path.join(sortie, f)).indexOf('__BANC') >= 0), 'aucun fichier de l’artefact public ne porte le client simulé (window.__BANC)');
+    fs.rmSync(dest, { recursive: true, force: true });
+  }
+
+  // ---- 5. Chargement réel de la page avec chaque jeu (Playwright + arbre construit)
+  let pw = null;
+  for (const tentative of [() => require('playwright'), () => require(path.join(cp.execSync('npm root -g', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(), 'playwright'))]) { try { pw = tentative(); break; } catch (e) { /* suivant */ } }
+  const construit = fs.existsSync(path.join(__dirname, 'nexus-build.js')) && fs.existsSync(path.join(__dirname, 'nexus-page.js'));
+  let nav = null;
+  if (pw && construit) { try { nav = await pw.chromium.launch(); } catch (e) { console.log('  SAUTÉ  Chromium ne se lance pas : ' + String(e.message).split('\n')[0]); } }
+  if (!nav) {
+    console.log('  SAUTÉ  partie 5 (chargement de la vraie page avec chaque jeu) : ' + (!pw ? 'Playwright introuvable' : !construit ? 'arbre non construit (outils/build-isole.sh)' : 'navigateur indisponible') + '. Elle n’est PAS comptée verte.');
+  } else {
+    const srv5 = await S.demarrer({ dir: __dirname, horsLigne: true });
+    try {
+    const base = 'http://127.0.0.1:' + srv5.port + '/NEXUS-Cockpit-v2.html';
+    const ouvrir = async (query, viewport) => {
+      const ctx = await nav.newContext({ viewport: viewport || { width: 390, height: 844 } }), p = await ctx.newPage();
+      const rapport = { erreursScript: [], erreursConsole: [], hors: [] };
+      p.on('pageerror', (e) => rapport.erreursScript.push(e.message));
+      p.on('console', (m) => { if (m.type() === 'error') rapport.erreursConsole.push(m.text()); });
+      p.on('request', (r) => { if (!/^http:\/\/127\.0\.0\.1:/.test(r.url()) && !/^(data|blob):/.test(r.url())) rapport.hors.push(r.url()); });
+      await p.goto(base + query, { waitUntil: 'load' });
+      return { p, ctx, rapport };
+    };
+    const lireUrgences = async (p) => p.evaluate(() => { const t = document.body.innerText, m = /Vos priorités opérationnelles : (\d+)(?: \((?:(\d+) urgences?)?)?/.exec(t); return m ? (m[2] ? Number(m[2]) : 0) : null; });
+    const jeuxVerifies = D.NOMS.map((nom) => ['?jeu=' + nom + '&role=manager&marque=0', nom]);
+    const resultats = await Promise.all(jeuxVerifies.map(async ([query, nom]) => {
+      const o = await ouvrir(query);
+      const attendu = attendues[nom];
+      const limite = Date.now() + 25000; let urg = null;
+      while (Date.now() < limite) { urg = await lireUrgences(o.p).catch(() => null); if (urg === attendu) { await o.p.waitForTimeout(700); urg = await lireUrgences(o.p); if (urg === attendu) break; } await o.p.waitForTimeout(250); }
+      const txt = await o.p.evaluate(() => document.body.innerText);
+      const b = await o.p.evaluate(() => ({ ecritures: window.__BANC.ecritures, inconnues: window.__BANC.inconnues, sansFiltre: window.__BANC.lectures.filter((l) => l.type === 'from' && !l.filtreSite).map((l) => l.nom) }));
+      await o.ctx.close();
+      return { nom, attendu, urg, txt, b, rapport: o.rapport };
+    }));
+    for (const r of resultats) {
+      const simulees = (j) => (j === 'source-indisponible' || j === 'erreur-lecture');
+      ok(r.rapport.erreursScript.length === 0, 'jeu ' + r.nom + ' : aucune erreur de script (' + (r.rapport.erreursScript[0] || 'aucune') + ')');
+      const inattendues = r.rapport.erreursConsole.filter((m) => !(simulees(r.nom) && /simulée|Lecture impossible|Stock Engine|Dates courtes|journal des décisions|source /i.test(m)));
+      ok(inattendues.length === 0, 'jeu ' + r.nom + ' : aucune erreur console hors celles que le jeu simule' + (inattendues[0] ? ' — ' + inattendues[0].slice(0, 120) : ''));
+      ok(r.rapport.hors.length === 0 && !r.rapport.hors.some((u) => /supabase/i.test(u)), 'jeu ' + r.nom + ' : aucune requête hors du serveur local (ni Supabase, ni CDN, ni polices)');
+      ok(r.b.ecritures.length === 0 && r.b.inconnues.length === 0, 'jeu ' + r.nom + ' : aucune écriture tentée, aucune table ni RPC inconnue du banc' + (r.b.inconnues[0] ? ' — ' + r.b.inconnues.join(',') : ''));
+      ok(r.urg === r.attendu, 'jeu ' + r.nom + ' : la page annonce ' + r.attendu + ' urgence(s) (lu : ' + r.urg + ')');
+      ok(!/D’UN AUTRE SITE|audit-autre-site|7777/.test(r.txt), 'jeu ' + r.nom + ' : aucune donnée de l’autre site affichée');
+      ok(r.b.sansFiltre.every((t) => t === 'employees'), 'jeu ' + r.nom + ' : toute lecture de table est filtrée par site, sauf la fiche de l’employé lue par son identifiant' + (r.b.sansFiltre.filter((t) => t !== 'employees').length ? ' — ' + r.b.sansFiltre.filter((t) => t !== 'employees').join(',') : ''));
+    }
+    ok(/[Rr]upture/.test(resultats.find((r) => r.nom === 'cinq').txt) && resultats.find((r) => r.nom === 'cinq').txt.indexOf('FDJ') >= 0 && resultats.find((r) => r.nom === 'cinq').txt.indexOf('MARGE') >= 0, 'jeu cinq : caisse, stock, FDJ et marge visibles dans le texte de la vraie page');
+    ok(resultats.find((r) => r.nom === 'montants').txt.length > 0 && /1\s?234\s?567|1234567/.test(resultats.find((r) => r.nom === 'montants').txt), 'jeu montants : le montant d’un million et plus est rendu par la vraie page');
+
+    // Rôles : la garde réelle (nexusRequireGestion) renvoie l'employé vers l'Accueil.
+    for (const [role, reste] of [['gerant', true], ['manager', true], ['createur', true], ['employe', false]]) {
+      const o = await ouvrir('?jeu=cinq&role=' + role + '&marque=0');
+      await o.p.waitForTimeout(2500);
+      const url = new URL(o.p.url());
+      ok(reste ? /NEXUS-Cockpit-v2\.html$/.test(url.pathname) : /NEXUS-App-v1\.html$/.test(url.pathname), 'rôle ' + role + (reste ? ' : le Cockpit reste affiché' : ' : renvoyé vers l’Accueil par la garde réelle (' + url.pathname.split('/').pop() + ')'));
+      ok(o.rapport.erreursScript.length === 0 && o.rapport.hors.length === 0, 'rôle ' + role + ' : aucune erreur de script, aucune requête hors du serveur local');
+      await o.ctx.close();
+    }
+    // Paramètre invalide : le banc refuse et le dit, il ne retombe sur aucun jeu.
+    { const o = await ouvrir('?jeu=nexiste-pas'); await o.p.waitForTimeout(800);
+      ok(o.rapport.erreursScript.some((m) => /jeu inconnu/.test(m)), 'un jeu inconnu est refusé par un message nommé (jamais un repli silencieux)'); await o.ctx.close(); }
+    ok(srv5.journal.every((l) => /^GET /.test(l)), 'le serveur n’a reçu que des requêtes GET');
+    } finally { await nav.close(); await srv5.fermer(); }
+  }
+  console.log('\n' + n + ' vérification(s) passée(s).');
+})().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });
