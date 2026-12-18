@@ -10,6 +10,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const statique = require('./statique.js');
+const colonnesSites = require('./colonnes-sites.js');
 
 function arg(n, d) { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }
 const dir = path.resolve(arg('dir', '.'));
@@ -67,6 +68,8 @@ async function visiter(browser, base, page, ref) {
   p.on('pageerror', e => { journal.push('pageerror: ' + e.message); erreurs.push('pageerror: ' + e.message + (e.stack ? ' @ ' + (e.stack.match(/([\w.\-]+\.js:\d+)/) || [''])[0] : '')); });
   p.on('response', r => { if (r.url().startsWith(origine)) locales.push({ u: r.url().slice(origine.length), s: r.status() }); });
   const ecarts = [];
+  // Banc strict sur `sites` : une colonne inconnue dans une requête vers /rest/v1/sites est un écart (42703), plus un silence.
+  colonnesSites.brancher(p, ecarts, () => page);
   try { await p.goto(base + '/' + page, { waitUntil: 'networkidle', timeout: 30000 }); }
   catch (e) { ecarts.push({ page, code: 'CHARGEMENT', detail: e.message.split('\n')[0] }); }
   await p.waitForTimeout(300);

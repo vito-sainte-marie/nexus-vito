@@ -48,7 +48,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.48.2
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Épreuves du banc (statique, mutants)
-        run: node test_banc_fumee_statique_20261130.js
+        run: node test_banc_fumee_statique_20261130.js && node test_banc_fumee_sites_strict_20261220.js
       - name: Rejouer #448 et #410 (le banc doit rougir)
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
