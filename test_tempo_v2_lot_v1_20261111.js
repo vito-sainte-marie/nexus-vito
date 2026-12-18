@@ -127,7 +127,11 @@ t('NEXUS-Tempo-v1.html inchangé (empreinte ; avatar recadré le 12/11/2026, seu
   // Ré-épinglé le 26/11/2026 (lot A3, fuseau de la station) : seuls changent les ?v= et la lecture du fuseau de la station pour filtrerJoursClos / prochainsPonts.
   // Ré-épinglé le 03/12/2026 (BANC-GERANT-TEMPO-V1, guardian #409 7392686407) : seul change recupererMeteo, délai maximal de 8 s par AbortController sur Open-Meteo.
   // Ré-épinglé le 04/12/2026 (TEMPO-V1-ERREURS, guardian #409 7396107807) : fuseauStation transmis par renderTout puis passé en paramètre à renderSaisonnier ; le branchement du comparateur sort de renderComparateur (brancherComparateur, après l'insertion du DOM).
-  assert.strictEqual(h, '605c020448bfb2290154442f2214b405918d19ae35fa1df82a69ea9d831fb886');
+  // Ré-épinglé le 17/12/2026 (MODULES-RETRAIT, écart déclaré) : seuls changent la balise <script nexus-navigation.js> (registre lu pour savoir si Scanner Stock est retiré) et la note de renderStock (« Historique arrêté le <date> » quand le module est retiré, texte d'origine sinon).
+  // Ré-épinglé le 18/12/2026 (MULTISITE-B1, écart déclaré) : seuls changent la balise <script nexus-localisation-site.js>, la lecture de la localisation du site (plus de constante de coordonnées), les trois motifs de non-lecture de la météo et le bloc « Non disponible » avec son lien vers Paramètres Station ; le pied de page porte le nom du commerce lu en base.
+  // Ré-épinglé le 18/12/2026 (MULTISITE-B1, décision Guardian 7823821294, écart déclaré) : seuls changent le motif météo lu dans nexus-localisation-site.js, la liste « Sources de données » (météo « Non connectée » avec sa raison) et le sous-titre qui la compte.
+  // Ré-épinglé le 18/12/2026 (PS-THEME, écart déclaré) : seuls changent la balise <script nexus-theme.js> et les littéraux de couleur remplacés par des jetons (valeurs Nuit identiques), plus le bloc Jour des trois jetons propres à la page.
+  assert.strictEqual(h, '176daa953fff2ba979bb6e0ea828ac2f8f178546963f280ba094a73c8bee4ce4');
 });
 
 t('carte vide : aucun niveau, sauf « Hypothèse » de la colonne CA FDJ (G4)', () => {

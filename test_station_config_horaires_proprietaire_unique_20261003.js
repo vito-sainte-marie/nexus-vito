@@ -58,7 +58,8 @@ function porteursHoraires(racine) {
     for (const appel of appelsUpsertStationConfig(src)) {
       total++;
       if (appel.cles.includes('horaires')) porteurs.push({ fichier: rel, ligne: appel.ligne, cles: appel.cles });
-      const reglages = appel.cles.filter(c => c !== 'site' && c !== 'updated_at');
+      // ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026) : latitude, longitude et lien_insite360 forment UN réglage (la localisation du site), écrit ensemble par nexus-localisation-site.js.
+      const reglages = appel.cles.filter(c => c !== 'site' && c !== 'updated_at').map(c => ['latitude', 'longitude', 'lien_insite360'].includes(c) ? 'localisation_du_site' : c).filter((c, i, a) => a.indexOf(c) === i);
       if (reglages.length !== 1) multiples.push({ fichier: rel, ligne: appel.ligne, cles: appel.cles });
     }
   }
@@ -73,8 +74,9 @@ verifier('l’instrument voit des upserts station_config (sinon l’épreuve est
   assert.ok(total >= 10, `seulement ${total} upsert(s) station_config trouvé(s)`);
 });
 
-verifier('seuls les deux upserts de l’écran Horaires écrivent horaires', () => {
-  assert.strictEqual(porteurs.length, 2,
+// ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026) : la réinitialisation n'écrit plus rien (Guardian 7821500029, point 5) ; un seul upsert écrit `horaires`.
+verifier('seul l’upsert de l’écran Horaires écrit horaires', () => {
+  assert.strictEqual(porteurs.length, 1,
     'upserts qui joignent horaires : ' + JSON.stringify(porteurs));
   for (const p of porteurs) {
     assert.strictEqual(p.fichier, ECRAN_PROPRIETAIRE);
@@ -87,8 +89,7 @@ verifier('les propriétaires écrivent la saisie du formulaire et les défauts, 
   const src = fs.readFileSync(path.join(RACINE, ECRAN_PROPRIETAIRE), 'utf8');
   assert.ok(/\{\s*site:\s*employee\.site_id,\s*horaires:\s*config,\s*updated_at:/.test(src),
     'l’enregistrement des horaires n’écrit plus `horaires: config`');
-  assert.ok(/\{\s*site:\s*employee\.site_id,\s*horaires:\s*HORAIRES_DEFAUT,\s*updated_at:/.test(src),
-    'la réinitialisation n’écrit plus `horaires: HORAIRES_DEFAUT`');
+  assert.ok(!/HORAIRES_DEFAUT/.test(src), 'la constante d’horaires par défaut n’existe plus (MULTISITE-B1)');
 });
 
 verifier('les colmatages NOT NULL ne reviennent pas', () => {
@@ -138,7 +139,7 @@ verifier('contre-témoin : réintroduire horaires dans un upsert de prix est dé
     assert.strictEqual(src.split(ancre).length - 1, 1, 'ancre du contre-témoin non unique ou absente');
     fs.writeFileSync(cible, src.replace(ancre, '{ site: siteId, prix_carburants, horaires: h, updated_at:'));
     const muté = porteursHoraires(dir);
-    assert.strictEqual(muté.porteurs.length, 3, 'la mutation n’a pas été vue : ' + JSON.stringify(muté.porteurs));
+    assert.strictEqual(muté.porteurs.length, 2, 'la mutation n’a pas été vue : ' + JSON.stringify(muté.porteurs));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -74,9 +74,10 @@ verifier('aucune écriture ne fournit `horaires: CONFIG_HORAIRES_ACTUEL` — la 
 // Les seules écritures autorisées à citer `horaires` sont celles dont c'est
 // l'objet : la saisie du formulaire et la réinitialisation (section 3).
 const porteurs = ecrits.filter(({ l }) => /\bhoraires\s*:/.test(l));
-verifier('seules les deux écritures propriétaires citent `horaires` (formulaire, réinitialisation)',
-  porteurs.length === 2
-  && porteurs.every(({ l }) => /\{ site: employee\.site_id, horaires: (config|HORAIRES_DEFAUT), updated_at:/.test(l)));
+// ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026) : le bouton « Réinitialiser » n'écrit plus rien ; seule l'écriture du formulaire cite `horaires`.
+verifier('seule l’écriture du formulaire cite `horaires` (la réinitialisation n’écrit plus)',
+  porteurs.length === 1
+  && porteurs.every(({ l }) => /\{ site: employee\.site_id, horaires: config, updated_at:/.test(l)));
 
 // Une écriture sur plusieurs lignes échapperait au filtre ci-dessus (qui ne lit
 // que la ligne `{ site: ...`). Les deux relectures « cuves » et « rôle de
@@ -99,37 +100,14 @@ verifier('l’écran Horaires écrit toujours ce que le formulaire porte',
   /\{ site: employee\.site_id, horaires: config, updated_at:/.test(src));
 verifier('l’écran Horaires n’écrit plus la colonne dépréciée fuseau_horaire',
   !/fuseau_horaire:/.test(src));
-verifier('le bouton « Réinitialiser » écrit toujours les valeurs par défaut',
-  /\{ site: employee\.site_id, horaires: HORAIRES_DEFAUT/.test(src));
-
-// ─── 4. CE QUE LE BOUTON « RÉINITIALISER » RESTAURE ─────────────────────────
-// HORAIRES_DEFAUT n'est pas une fixture : c'est une valeur que l'écran ÉCRIT.
-// Elle portait les fins de quart devinées avant l'arbitrage du 09/09/2026 —
-// et, pour le quart 2, ni les valeurs devinées ni celles de Production. Le
-// bouton ne restaurait donc pas ce qu'il annonçait restaurer.
-const bloc = (src.match(/const HORAIRES_DEFAUT = \{[\s\S]*?\n  \};/) || [])[0] || '';
-// `[^}]*` gourmand faisait lire 20:10 (fin_normal) pour `normal` : on exige
-// le séparateur qui précède le champ, faute de quoi `normal` matche la fin de
-// `fin_normal`.
-const lire = (quart, champ) =>
-  ((bloc.match(new RegExp(quart + ': \\{(?:[^}]*?,)?\\s*' + champ + ': "(\\d\\d:\\d\\d)"')) || [])[1]) || null;
-const CANONIQUES = { q1fn: '13:15', q1fe: '14:15', q2fn: '20:10', q2fe: '22:10' };
-const lu = { q1fn: lire('quart1', 'fin_normal'), q1fe: lire('quart1', 'fin_etendu'),
-             q2fn: lire('quart2', 'fin_normal'), q2fe: lire('quart2', 'fin_etendu') };
-verifier('les quatre fins de quart par défaut sont celles de l’arbitrage du 09/09/2026',
-  Object.keys(CANONIQUES).every((k) => lu[k] === CANONIQUES[k]));
-
-// Et elles sont cohérentes entre elles : les deux quarts se chevauchent de
-// 35 min, et le quart 2 dure 7h30 en normal comme 8h30 en étendu. Recalculé
-// ici plutôt que recopié — une faute de frappe ne peut pas passer deux fois.
-const min = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
-const q2n = lire('quart2', 'normal'), q2e = lire('quart2', 'etendu');
-verifier('le chevauchement des deux quarts est de 35 min, en normal comme en étendu',
-  q2n && q2e && min(lu.q1fn) - min(q2n) === 35 && min(lu.q1fe) - min(q2e) === 35);
-verifier('le quart 2 dure 7h30 en normal et 8h30 en étendu',
-  q2n && q2e && min(lu.q2fn) - min(q2n) === 450 && min(lu.q2fe) - min(q2e) === 510);
+// ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026, Guardian 7821500029 point 5) : « Réinitialiser aux valeurs par défaut » vide le formulaire et
+// n'écrit rien. Les sections 4 (valeurs du bouton) et ses trois contrôles (fins de quart de l'arbitrage du 09/09/2026, chevauchement de
+// 35 min, durée du quart 2) portaient sur la constante HORAIRES_DEFAUT, supprimée : ces heures sont celles du site pilote, portées par sa
+// ligne station_config. Leur relecture en base est un contrôle de Guardian (lecture filtrée sur GO), pas une assertion de source.
+verifier('le bouton « Réinitialiser » n’écrit plus rien et la constante d’horaires par défaut n’existe plus',
+  !/HORAIRES_DEFAUT/.test(src) && !/getElementById\('reinitialiser'\)\.addEventListener\('click', async/.test(src));
 
 console.log(`\n${ok} vérification(s) passée(s), ${ko} en échec.`);
 console.log('Rappel : cette épreuve lit le source. Elle ne dit pas ce que porte la base,');
-console.log('ni si le correctif d’horaires du 09/09/2026 a été appliqué en Production.');
+console.log('ni si les horaires du 09/09/2026 sont bien portés par la ligne du site pilote en Production.');
 process.exit(ko === 0 ? 0 : 1);

@@ -106,12 +106,12 @@
     </div>
   </div>
 
-  <footer>NEXUS Mon Évolution v1 · Vito Sainte-Marie Usine</footer>
+  <footer>NEXUS Mon Évolution v1<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <!-- Projection sécurisée par poste (14/09/2026) : cet écran lisait
      `audits_caisse` en clair et recevait, sur chaque ligne, l'identifiant du
      collègue qui tenait l'autre poste, l'écart de ce poste et le commentaire
@@ -162,7 +162,7 @@
     if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
     document.getElementById('empName').textContent = employee.nom;
 
-    const siteId = employee.site_id || 'vito-sainte-marie';
+    const siteId = employee.site_id;   // MULTISITE-B1 : aucun repli sur le site pilote (nexus-auth.js déconnecte tout compte sans site)
 
     // ------------------------------------------------------------
     // Progression des missions — remplace le 21/07/2026 l'ancienne

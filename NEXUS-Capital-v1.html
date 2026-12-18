@@ -162,17 +162,18 @@ a{color:inherit; text-decoration:none;}
 .tab{flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; position:relative; color:var(--text-dim);}
 .tab.active{color:var(--cyan);}
 .tab .tab-icon{font-size:19px;}
+.tab .tab-icon img{display:block;width:20px;height:20px;}
 .tab .tab-label{font-family:var(--mono); font-size:9.5px; letter-spacing:0.02em;}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-marge.js?v=20260904-0104"></script>
-<script src="nexus-conseiller.js?v=20261215m5"></script>
+<script src="nexus-conseiller.js?v=20261217-retrait"></script>
 </head>
 <body>
 <div class="app">
@@ -191,7 +192,7 @@ a{color:inherit; text-decoration:none;}
   <div class="tabbar">
     <a class="tab" href="NEXUS-App-v1.html"><span class="tab-icon">🏠</span><span class="tab-label">Cockpit</span></a>
     <a class="tab" href="NEXUS-Missions-v1.html"><span class="tab-icon">✅</span><span class="tab-label">Actions</span></a>
-    <a class="tab" href="NEXUS-Scanner-v1.html"><span class="tab-icon">🧭</span><span class="tab-label">Scanner</span></a>
+    <a class="tab" href="NEXUS-Produits-v1.html"><span class="tab-icon"><img data-nexus-icone="mod-produits" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/mod-produits/mod-produits@1x.webp" srcset="assets/icones/v2/mod-produits/mod-produits@1x.webp 1x, assets/icones/v2/mod-produits/mod-produits@2x.webp 2x, assets/icones/v2/mod-produits/mod-produits@3x.webp 3x" width="20" height="20" alt="" aria-hidden="true" data-nexus-ancien-src="assets/icons/icon-produits.png" data-nexus-ancien-alt="Produits"></span><span class="tab-label">Produits</span></a>
     <a class="tab active" href="NEXUS-Capital-v1.html"><span class="tab-icon">💎</span><span class="tab-label">Capital</span></a>
     <a class="tab" href="NEXUS-App-v1.html"><span class="tab-icon">▦</span><span class="tab-label">Plus</span></a>
   </div>

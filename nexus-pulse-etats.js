@@ -28,7 +28,7 @@
   const LIEN = {
     carburants: { href: 'NEXUS-Carburants-Pilotage-v1.html', libelle: 'Voir Carburants Performance' },
     commerce: { href: 'NEXUS-Produits-v1.html', libelle: 'Voir Produits' },
-    marge: { href: 'NEXUS-Scanner-v1.html', libelle: 'Comprendre pourquoi' },
+    marge: { href: 'NEXUS-Produits-v1.html', libelle: 'Voir Produits' },   // MODULES-RETRAIT : Scanner NEXUS retiré, l'écart de marge se lit dans Produits
     fdj: { href: 'NEXUS-FDJ-Analyse-v1.html', libelle: 'Voir FDJ Performance' },
     operations: { href: 'NEXUS-Verify-v1.html', libelle: 'Voir Verify' },
     equipe: { href: 'NEXUS-Resultats-Equipe-v1.html', libelle: 'Voir le détail équipe' },

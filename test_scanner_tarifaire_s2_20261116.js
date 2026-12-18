@@ -59,7 +59,7 @@ const ft = S.texteFicheMarge(e[0]);
 assert.ok(/^Taux 30,0 %, médiane du groupe 50,0 % sur 6 références comparables : écart à vérifier\.$/.test(ft), ft);
 assert.strictEqual(S.texteFicheMarge(null), null);
 assert.ok(!/—/.test(JSON.stringify(S.TEXTES.marge)), 'pas de tiret cadratin');
-assert.ok(/hypothèse à vérifier/.test(S.TEXTES.marge.ecart) && /Scanner NEXUS/.test(S.TEXTES.marge.lien));
+assert.ok(/hypothèse à vérifier/.test(S.TEXTES.marge.ecart) && S.TEXTES.marge.lien === undefined);   // ÉCART DÉCLARÉ (MODULES-RETRAIT) : le lien « Traiter dans Scanner NEXUS » disparaît
 console.log('OK  rendu du bloc R5');
 
 // Normaliseur Conseiller
@@ -81,8 +81,9 @@ for (const f of ['NEXUS-Scanner-v1.html', 'nexus-app-donnees.js', 'nexus-brief-d
 // Aucune écriture dans Produits côté prix / R5 (lecture seule)
 const prod = lire('NEXUS-Produits-v1.html');
 assert.ok(/scannerNormalise\(/.test(prod) && /normaliserScannerTarifaire/.test(prod), 'Produits utilise le normaliseur');
-// Arbitrage Guardian 6960156521 (point 2) : le repère Marge+ est restitué au niveau 3, avec son lien vers NEXUS-Scanner-v1.html (page Scanner identique à Production).
-assert.ok(/class="lien-scanner-nexus" href="NEXUS-Scanner-v1\.html"/.test(prod), 'lien vers NEXUS-Scanner-v1.html conservé dans le repère Marge+');
+// Arbitrage Guardian 6960156521 (point 2) : le repère Marge+ est restitué au niveau 3. ÉCART DÉCLARÉ (MODULES-RETRAIT, 17/12/2026, décision du gérant) :
+// son lien vers NEXUS-Scanner-v1.html DISPARAÎT (on ne redirige pas Produits vers lui-même) ; le repère, lui, reste.
+assert.ok(!/lien-scanner-nexus/.test(prod) && !/NEXUS-Scanner-v1\.html/.test(prod), 'plus de lien vers NEXUS-Scanner-v1.html dans Produits');
 assert.ok(/Repère statistique : écart à la médiane/.test(prod) && /Hypothèse à vérifier, jamais un gain/.test(prod) && /<details class="sc-carte pt-marge"/.test(prod), 'titre du repère Marge+ (replié, carte)');
 assert.ok(!/journal_decisions[^;\n]*\.(insert|upsert|update|delete)\(/.test(prod), 'Produits n\'écrit pas dans journal_decisions');
 assert.ok(!/\.from\(['"](produits_appel|marge_exceptions|journal_decisions)['"]\)\s*\.(insert|upsert|update|delete)/.test(prod));

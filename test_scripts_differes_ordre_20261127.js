@@ -22,6 +22,10 @@ const SCRIPTS_PROPRES = ['nexus-charger-pdf.js', 'nexus-demarrer-principal.js'];
 // Scripts autrefois écrits par document.write (ignoré sous defer, incident #448/#450) : désormais balises defer explicites.
 // Scripts du lot Brief Reveal v2 (#446) : posés en defer juste avant nexus-charger-pdf.js, absents de la référence d'avant le lot.
 const SCRIPTS_REVEAL = ['nexus-skeleton.js', 'nexus-reveal.js'];
+// ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026) : nexus-localisation-site.js, module pur (coordonnées et lien Insite360 par site), posé en defer sur Paramètres Station et Carburants-Pilotage, avant le lanceur.
+const SCRIPTS_MULTISITE_B1 = ['nexus-localisation-site.js'];
+// PS-THEME (18/12/2026, écart déclaré) : Paramètres Station charge désormais nexus-theme.js, synchrone, en tête (il n'existait pas à la référence).
+const PS_THEME = (p, s) => p === 'NEXUS-Parametres-Station-v1.html' && s === 'nexus-theme.js';
 const SCRIPTS_EX_DOCUMENT_WRITE = ['nexus-carburant-commande-donnees-core.js', 'nexus-carburant-commande-coherence-v1.js'];
 
 PAGES.forEach(p => {
@@ -38,7 +42,7 @@ PAGES.forEach(p => {
     const apres = externes(lire(p)).map(s => s.src);
     const avant = REFERENCE[p];
     assert.ok(Array.isArray(avant) && avant.length > 0, 'référence absente pour ' + p);
-    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !POSES_PAR_LE_BUILD.includes(s) && !SCRIPTS_EX_DOCUMENT_WRITE.includes(s) && !SCRIPTS_REVEAL.includes(s) && s !== 'nexus-marge-officielle.js' && s !== 'nexus-date-donnees.js' && s !== 'nexus-navigation.js' && s !== 'nexus-favoris.js' && s !== 'nexus-pulse-etats.js' && s !== 'nexus-pulse-priorites.js' && s !== 'nexus-station-config-lecture.js' && s !== 'nexus-lecture-partagee.js' && !(/NEXUS-App-v1\.html$/.test(p) && (s === 'nexus-risques-moteur.js' || s === 'nexus-risques-donnees.js')) && s !== 'nexus-missions-dues.js' && s !== 'nexus-pulse-reprise.js' && s !== 'nexus-pulse-pilotage.js' && !(p === 'NEXUS-App-v1.html' && (s === 'nexus-secteurs-catalogue.js' || s === 'nexus-secteurs-moteur.js' || s === 'nexus-fdj-moteur.js')) && s !== 'nexus-lectures-brief.js' && s !== 'nexus-impact-natures.js' && s !== 'nexus-brief-evolution.js' && s !== 'nexus-brief-performance.js' && s !== 'nexus-objectifs-moteur.js' && s !== 'nexus-objectifs-ecran.js' && s !== 'nexus-brief-objectifs.js' && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
+    const apresFiltre = apres.filter(s => !SCRIPTS_PROPRES.includes(s) && !POSES_PAR_LE_BUILD.includes(s) && !SCRIPTS_EX_DOCUMENT_WRITE.includes(s) && !SCRIPTS_REVEAL.includes(s) && !SCRIPTS_MULTISITE_B1.includes(s) && !PS_THEME(p, s) && s !== 'nexus-marge-officielle.js' && s !== 'nexus-date-donnees.js' && s !== 'nexus-navigation.js' && s !== 'nexus-favoris.js' && s !== 'nexus-pulse-etats.js' && s !== 'nexus-pulse-priorites.js' && s !== 'nexus-station-config-lecture.js' && s !== 'nexus-lecture-partagee.js' && !(/NEXUS-App-v1\.html$/.test(p) && (s === 'nexus-risques-moteur.js' || s === 'nexus-risques-donnees.js')) && s !== 'nexus-missions-dues.js' && s !== 'nexus-pulse-reprise.js' && s !== 'nexus-pulse-pilotage.js' && !(p === 'NEXUS-App-v1.html' && (s === 'nexus-secteurs-catalogue.js' || s === 'nexus-secteurs-moteur.js' || s === 'nexus-fdj-moteur.js')) && s !== 'nexus-lectures-brief.js' && s !== 'nexus-impact-natures.js' && s !== 'nexus-brief-evolution.js' && s !== 'nexus-brief-performance.js' && s !== 'nexus-objectifs-moteur.js' && s !== 'nexus-objectifs-ecran.js' && s !== 'nexus-brief-objectifs.js' && s !== 'nexus-pdf-moteur.js' && !PDF_LIB.test(s));
     assert.deepStrictEqual(apresFiltre, avant, 'l\'ordre d\'exécution des scripts externes a changé');
   });
 

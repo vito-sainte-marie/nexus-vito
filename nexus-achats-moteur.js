@@ -1110,10 +1110,10 @@
     Object.freeze({ id: 'couverts', libelle: 'Couverts', regle: 'Couverture des achats par les ventes HT supérieure ou égale à 100 %.', seuil_couverture: 100 }),
     Object.freeze({ id: 'partiellement_couverts', libelle: 'Partiellement couverts', regle: 'Couverture des achats par les ventes HT inférieure à 100 %.', seuil_couverture: 100 }),
     Object.freeze({ id: 'donnees_a_completer', libelle: 'Données à compléter', regle: 'Au moins une valeur de la référence est non disponible.' }),
-    Object.freeze({ id: 'sans_vente_observee', libelle: 'Sans vente observée', regle: 'La référence porte le motif « Aucune vente observée ».' }),
-    Object.freeze({ id: 'ruptures_identifiees', libelle: 'Ruptures identifiées', regle: 'Stock nul alors que des ventes ont été observées.' }),
     // PA-3 mode 1 (Guardian 7779088042, règle 7) : la référence dont le prix d'achat manque ou n'est pas positif.
     Object.freeze({ id: 'prix_achat_a_completer', libelle: 'Prix d\'achat à compléter', regle: 'Le prix d\'achat importé est absent, nul ou négatif.' }),
+    Object.freeze({ id: 'sans_vente_observee', libelle: 'Sans vente observée', regle: 'La référence porte le motif « Aucune vente observée ».' }),
+    Object.freeze({ id: 'ruptures_identifiees', libelle: 'Ruptures identifiées', regle: 'Stock nul alors que des ventes ont été observées.' }),
   ]);
   const MOTIFS_PRIX_ACHAT_A_COMPLETER = Object.freeze(['prix_achat_absent', 'prix_achat_negatif', 'prix_achat_non_positif', 'prix_achat_inexploitable']);
   // Entrée : { couverture (résultat du moteur, avec achat_couvert_par_les_ventes), etats: [fiabilités], motifs: [codes], stock, ventes_fenetre }. Renvoie les ids des filtres.
@@ -1505,8 +1505,39 @@
     if (code === 'couvert') return 'Les ventes prévues couvrent la valeur du stock relevé ' + a + '.';
     return '';
   }
-  function vueMode1(agregat) {
-    const ag = agregat || {};
+  // PA-6 (Guardian 7788792425, E) : UN SEUL ordre pour la liste « À examiner » et le tableau : valeur immobilisée décroissante, puis besoin
+  // résiduel décroissant, puis libellé normalisé (sans casse, sans accents, espaces réduits), puis identifiant (ordre total, stable).
+  // La page n'a aucun tri propre pour ces égalités : elle appelle cette fonction.
+  const LIBELLE_REGLE_A_EXAMINER_MODE1 = 'Références dont le besoin résiduel est supérieur à zéro, classées par valeur immobilisée décroissante.';
+  function libelleNormalise(t) { return String(t === null || t === undefined ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function comparerReferencesMode1(a, b) {
+    const x = a || {}, y = b || {};
+    const d1 = (y.valeur_brute || 0) - (x.valeur_brute || 0); if (Math.abs(d1) > EPS) return d1 < 0 ? -1 : 1;
+    const d2 = (y.besoin_brut || 0) - (x.besoin_brut || 0); if (Math.abs(d2) > EPS) return d2 < 0 ? -1 : 1;
+    const l1 = libelleNormalise(x.libelle), l2 = libelleNormalise(y.libelle);
+    if (l1 !== l2) return l1 < l2 ? -1 : 1;
+    const i1 = String(x.id), i2 = String(y.id); return i1 < i2 ? -1 : i1 > i2 ? 1 : 0;
+  }
+  // Fiabilités des valeurs préremplies du simulateur depuis le relevé : UNE lecture, la même pour le champ et pour la phrase de préremplissage.
+  // Le stock relevé est un stock théorique importé : Estimé (jamais Mesuré) ; le prix d'achat est Estimé s'il vient d'une période hors circuit d'import.
+  function fiabilitesSimulateurMode1(ligne) {
+    const l = ligne || {};
+    return { stock_initial: 'estime', prix_achat_ht: l.hors_circuit ? 'estime' : 'mesure', prix_vente_ht: 'mesure', ventes_30j: 'estime' };
+  }
+  /* Diagnostic GLOBAL de la Vue d'ensemble (Guardian 7792179740) : une phrase du moteur, sans causalité inventée, avec les valeurs des cartes et du tableau.
+     X = couverture globale (carte Financement), N = références à examiner (compteur de Décider), S = parmi elles, celles sans vente observée. */
+  function diagnosticGlobalMode1(agregat, vue) {
+    const cv = agregat && agregat.couverture_globale, v = vue || {};
+    if (!cv || cv.fiabilite === 'non_disponible' || cv.valeur === null || cv.valeur === undefined || !Number.isFinite(cv.valeur) || !v.horizon) return null;
+    const r = Math.round(cv.valeur * 10) / 10, x = r.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(r) ? 0 : 1, maximumFractionDigits: 1 });
+    const liste = v.a_examiner || [], n = liste.length, sv = liste.filter(l => l.situation && l.situation.code === 'sans_vente').length;
+    const NB = '\u00a0', debut = 'À l\'horizon de ' + v.horizon + NB + 'jours, les ventes prévues couvrent ' + x + NB + '% de la valeur du stock relevé. ';
+    const phrase = n === 0 ? debut + 'Aucune référence n\'a de besoin résiduel.'
+      : debut + n + NB + (n > 1 ? 'références ont' : 'référence a') + ' un besoin résiduel' + (sv > 0 ? ', dont ' + sv + NB + 'sans vente observée' : '') + '.';
+    return { phrase, couverture: cv.valeur, a_examiner: n, sans_vente: sv, horizon: v.horizon };
+  }
+  function vueMode1(agregat, libelles) {
+    const ag = agregat || {}, L = libelles || {};
     const h = ag.horizon;
     const lignes = (ag.references || []).map(r => {
       const p = r.projection;
@@ -1515,13 +1546,13 @@
         const filtres = [];
         if (m === 'rapprochement_ambigu' || m === 'quantites_contradictoires') filtres.push('donnees_a_completer');
         if (MOTIFS_PRIX_ACHAT_A_COMPLETER.indexOf(m) >= 0) filtres.push('prix_achat_a_completer');
-        return { id: r.id, exclusion: m, situation: { code: 'non_determinee', libelle: SITUATIONS_MODE1.non_determinee,
+        return { id: r.id, libelle: L[r.id] || '', exclusion: m, situation: { code: 'non_determinee', libelle: SITUATIONS_MODE1.non_determinee,
           motif: LIBELLES_EXCLUSIONS_MODE1[m] || LIBELLES_MOTIFS[m] || m }, filtres, besoin_brut: 0, valeur_brute: 0 };
       }
       const code = p.sans_vente ? 'sans_vente' : p.couverture_impossible ? 'couverture_impossible'
         : (p.brut.ca >= p.brut.valeur - EPS ? 'couvert' : 'partiel');
       const filtres = code === 'couvert' ? ['couverts'] : code === 'sans_vente' ? ['sans_vente_observee'] : ['partiellement_couverts'];
-      return { id: r.id, exclusion: null, situation: { code, libelle: SITUATIONS_MODE1[code], motif: null }, filtres,
+      return { id: r.id, libelle: L[r.id] || '', exclusion: null, situation: { code, libelle: SITUATIONS_MODE1[code], motif: null }, filtres,
         valeur: p.valeur_stock, ca_prevu: p.ca_prevu, marge_prevue: p.marge_prevue, besoin: p.besoin_residuel,
         stock_residuel: p.stock_residuel, autonomie: p.autonomie, couverture: resultat(p.valeur, p.fiabilite, p.hypotheses, { unite: '%' }),
         phrase: phraseMode1(code, h), besoin_brut: p.brut.besoin, valeur_brute: p.brut.valeur };
@@ -1529,7 +1560,7 @@
     const compteurs = {};
     FILTRES_MODE1.forEach(f => { compteurs[f] = lignes.filter(l => l.filtres.indexOf(f) >= 0).length; });
     const aExaminer = lignes.filter(l => !l.exclusion && l.besoin_brut > EPS)
-      .sort((a, b) => b.valeur_brute - a.valeur_brute || String(a.id).localeCompare(String(b.id)));
+      .sort(comparerReferencesMode1);
     return { horizon: h, lignes, compteurs, a_examiner: aExaminer, prioritaire: aExaminer[0] || null };
   }
 
@@ -1568,7 +1599,7 @@
     HORIZON_MODE1_DEFAUT, HORIZONS_MODE1, OBSERVATION_MINIMALE, OBSERVATION_ESTIMEE, ORDRE_EXCLUSIONS_MODE1,
     LIBELLES_EXCLUSIONS_MODE1, NATURES_HORS_STOCK,
     horizonMode1, selectionnerPeriodesMode1, prixMode1, exclusionMode1, projectionMode1, agregerMode1, serieMode1, contexteMode1,
-    SITUATIONS_MODE1, FILTRES_MODE1, vueMode1, ventes30jMode1, LIBELLE_STOCK_NEGATIF_MODE1,
+    SITUATIONS_MODE1, FILTRES_MODE1, vueMode1, comparerReferencesMode1, diagnosticGlobalMode1, libelleNormalise, fiabilitesSimulateurMode1, LIBELLE_REGLE_A_EXAMINER_MODE1, ventes30jMode1, LIBELLE_STOCK_NEGATIF_MODE1,
   };
   global.NexusAchatsMoteur = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

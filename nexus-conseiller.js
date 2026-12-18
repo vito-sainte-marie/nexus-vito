@@ -853,12 +853,13 @@
       decision: c.recommandation, pourquoi: c.situation,
       impactAttendu: "Marge alignée sur le groupe, sans perdre en compétitivité.",
       preuve: c.impact, limites: c.analyse || null,
-      cible: 'NEXUS-Scanner-v1.html',
+      // MODULES-RETRAIT (17/12/2026) : Scanner NEXUS est retiré du menu ; la carte mène à Produits, qui lit déjà ?article= (même geste que plus haut). Sans article, Produits sans paramètre.
+      cible: c.article ? `NEXUS-Produits-v1.html?article=${encodeURIComponent(c.article)}` : 'NEXUS-Produits-v1.html',
       validable: true,
       // libelleActionSecondaire (22/08/2026, v2.226) — libellé repris tel
       // quel du tableau de l'audit ("Prix/marge → Vérifier le produit →
       // Ouvrir Scanner NEXUS"), `cible` déjà présent et déjà correct.
-      libelleActionSecondaire: 'Ouvrir Scanner NEXUS',
+      libelleActionSecondaire: 'Ouvrir Produits',
       ca_reference: c.ca_reference, periode_reference_debut: c.periode_reference_debut, periode_reference_fin: c.periode_reference_fin,
     };
   }
@@ -1051,11 +1052,12 @@
       // ouvre et surligne le groupe du rayon concerné (même geste que le
       // deep-link Verify — ouvrir/surligner/scroller, jamais une saisie
       // automatique de comptage à la place du manager).
-      cible: `NEXUS-Scanner-Stock-v1.html?categorie=${encodeURIComponent(c.categorie)}`,
+      // MODULES-RETRAIT (17/12/2026) : Scanner Stock est retiré du menu ; aucun écran de comptage n'accepte un rayon en paramètre, la carte mène donc au contrôle inventaire SANS paramètre (le rayon reste dans le texte de la carte).
+      cible: 'NEXUS-Inventaire-Manager-v1.html',
       validable: false,
       // libelleAction (22/08/2026, v2.226, audit §4 — "Comptage ciblé
       // stock → Lancer ce comptage").
-      libelleAction: 'Lancer ce comptage',
+      libelleAction: 'Ouvrir le contrôle inventaire',
       // urgence/nature (22/08/2026, v2.227, audit §5) — "AUJOURD'HUI -
       // Compter : 1 référence du rayon Produits Capillaires présente un
       // écart inexpliqué" est littéralement l'exemple donné par l'audit.

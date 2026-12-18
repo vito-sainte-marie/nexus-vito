@@ -16,14 +16,20 @@
 <title>NEXUS — Paramètres Station</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu (PS-THEME). Les jetons de page ci-dessous sont les valeurs Nuit ; nexus-theme.js ne redéfinit que ces noms en Jour. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
     --text:#EDF1F5; --text-mid:#8A96A5; --text-dim:#57626F;
     --green:#34D399; --green-dim:#153629; --cyan:#4FC3D9;
     --amber:#F5A623; --amber-dim:#3A2E14;
+    --gold:#D4AF37; --gold-dim:#332B12; --on-cyan:#04141A;
+    --cyan-rgb:79,195,217; --green-rgb:52,211,153; --gold-rgb:212,175,55;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
   }
+  /* Cible de l'ancre du lien Tempo : le titre ne passe pas sous le bandeau fixe de la base de recette (1 ligne = 30 px, 3 lignes ≈ 63 px, plus l'encoche). */
+  #cardLocalisationSite{scroll-margin-top:calc(72px + env(safe-area-inset-top,0px));}
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{display:flex; justify-content:center; min-height:100vh;}
@@ -33,10 +39,10 @@
   .menu-btn{
     position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px;
     font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;
-    color:var(--cyan); background:rgba(79,195,217,0.1); border:1px solid rgba(79,195,217,0.3);
+    color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3);
     border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap; z-index:5;
   }
-  .menu-btn:active{background:rgba(79,195,217,0.2);}
+  .menu-btn:active{background:rgba(var(--cyan-rgb),0.2);}
 
   .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--cyan);}
   .title{font-size:20px; font-weight:600; margin-top:4px;}
@@ -48,6 +54,8 @@
   .section-label{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
   .section-label::after{content:''; flex:1; height:1px; background:var(--hairline);}
   .note{font-family:var(--sans); font-size:11.5px; color:var(--text-mid); line-height:1.5; margin:-4px 0 12px;}
+  #cardLocalisationSite .tr-title{display:block; font-size:13px; font-weight:600;}
+  #cardLocalisationSite .tr-desc{font-size:11.5px; color:var(--text-mid); margin-top:3px; line-height:1.5; font-weight:400;}
 
   .row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
   .row label{flex:1; font-size:12.5px; color:var(--text-mid);}
@@ -67,7 +75,7 @@
      (voir nexus-forfait.js pour la liste des pages réservées à Professional). */
   .forfait-actuel{display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11.5px; padding:6px 12px; border-radius:20px; font-weight:700; margin-bottom:10px;}
   .forfait-actuel.essential{background:var(--panel-raised); color:var(--text-mid); border:1px solid var(--hairline);}
-  .forfait-actuel.professional{background:#332B12; color:#D4AF37; border:1px solid rgba(212,175,55,0.35);}
+  .forfait-actuel.professional{background:var(--gold-dim); color:var(--gold); border:1px solid rgba(var(--gold-rgb),0.35);}
 
   /* Interrupteur "manager doit pointer" (24/07/2026) — un simple
      checkbox natif se perd visuellement dans le reste du formulaire ;
@@ -81,7 +89,7 @@
   .toggle-switch input{position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer;}
   .toggle-track{position:absolute; inset:0; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:14px; transition:background .15s, border-color .15s;}
   .toggle-thumb{position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:var(--text-dim); transition:transform .15s, background .15s;}
-  .toggle-switch input:checked ~ .toggle-track{background:var(--green-dim); border-color:rgba(52,211,153,0.5);}
+  .toggle-switch input:checked ~ .toggle-track{background:var(--green-dim); border-color:rgba(var(--green-rgb),0.5);}
   .toggle-switch input:checked ~ .toggle-thumb{transform:translateX(18px); background:var(--green);}
   .toggle-etat{font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:10px;}
   .toggle-etat b{color:var(--text);}
@@ -94,13 +102,13 @@
   .role-chip-row{display:flex; gap:8px; margin-top:4px;}
   .role-chip{flex:1; text-align:center; padding:12px 6px; border-radius:10px; border:1.5px solid var(--hairline); background:var(--panel-raised); font-family:var(--sans); font-size:12.5px; font-weight:600; color:var(--text-dim); cursor:pointer;}
   .role-chip:active{background:var(--panel);}
-  .role-chip.actif{border-color:var(--cyan); background:rgba(79,195,217,0.14); color:var(--cyan); box-shadow:0 0 0 1px rgba(79,195,217,0.25);}
+  .role-chip.actif{border-color:var(--cyan); background:rgba(var(--cyan-rgb),0.14); color:var(--cyan); box-shadow:0 0 0 1px rgba(var(--cyan-rgb),0.25);}
 
   .btn{
     font-family:var(--sans); font-size:14px; font-weight:600; border:none; border-radius:8px;
     padding:13px 18px; cursor:pointer; width:100%; margin-top:10px;
   }
-  .btn-primary{background:var(--cyan); color:#04141a;}
+  .btn-primary{background:var(--cyan); color:var(--on-cyan);}
   .btn-secondary{background:transparent; color:var(--text-mid); border:1px solid var(--hairline); margin-top:8px;}
 
   .saved-note{margin-top:12px; padding:10px; background:var(--green-dim); color:var(--green); border-radius:8px; text-align:center; font-size:12.5px; display:none;}
@@ -110,13 +118,14 @@
   .exception-item .en{font-size:12.5px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .exception-item .ec{font-family:var(--mono); font-size:10px; color:var(--text-dim); margin-top:2px;}
   .btn-mini{font-family:var(--mono); font-size:10.5px; font-weight:600; border:1px solid var(--hairline); border-radius:6px; padding:6px 10px; background:none; color:var(--text-mid); cursor:pointer; white-space:nowrap; flex-shrink:0;}
-  .btn-mini.exclure{color:var(--cyan); border-color:rgba(79,195,217,0.35);}
+  .btn-mini.exclure{color:var(--cyan); border-color:rgba(var(--cyan-rgb),0.35);}
   .liste-vide{font-size:11.5px; color:var(--text-dim); font-style:italic; padding:6px 0;}
 
   /* Synchronisation Google Sheets (01/08/2026) */
   .gs-resultat{margin-top:10px; padding:10px; border-radius:8px; font-family:var(--mono); font-size:11px; line-height:1.6; display:none;}
   .gs-resultat.ok{display:block; background:var(--green-dim); color:var(--green);}
   .gs-resultat.err{display:block; background:var(--amber-dim); color:var(--amber);}
+  .gs-resultat.err:empty{display:none;}
   .gs-resultat.loading{display:block; background:var(--panel-raised); color:var(--text-mid);}
   .plg-onglets{margin-top:10px; display:none;}
   .plg-onglets.visible{display:block;}
@@ -143,7 +152,7 @@
 
   /* Raccourcis configurables (10/08/2026) — voir nexus-raccourcis-catalogue.js */
   .raccourci-item{display:flex; align-items:center; gap:10px; padding:10px; background:var(--panel-raised); border-radius:8px; margin-top:8px; cursor:pointer; border:1px solid var(--hairline);}
-  .raccourci-item.selectionne{border-color:var(--cyan); background:rgba(79,195,217,0.08);}
+  .raccourci-item.selectionne{border-color:var(--cyan); background:rgba(var(--cyan-rgb),0.08);}
   .raccourci-item.desactive{opacity:0.4; cursor:not-allowed;}
   .raccourci-item .ri-emoji{width:28px; text-align:center; font-size:16px; flex-shrink:0;}
   .raccourci-item .ri-emoji img{width:18px; height:18px; object-fit:contain;}
@@ -151,7 +160,7 @@
   .raccourci-item .ri-label{font-size:13px; font-weight:600;}
   .raccourci-item .ri-desc{font-size:11px; color:var(--text-mid); margin-top:2px;}
   .raccourci-item .ri-check{width:20px; height:20px; border-radius:5px; border:1.5px solid var(--hairline); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:transparent;}
-  .raccourci-item.selectionne .ri-check{background:var(--cyan); border-color:var(--cyan); color:#04141a;}
+  .raccourci-item.selectionne .ri-check{background:var(--cyan); border-color:var(--cyan); color:var(--on-cyan);}
   .perso-bandeau{margin:0 0 12px; padding:8px 10px; border:1px dashed var(--hairline); border-radius:8px; font-size:12px;}
   .raccourci-item .ri-ordre{display:flex; gap:4px; flex-shrink:0;}
   .raccourci-item .ri-ordre button{min-width:44px; min-height:44px; border:1px solid var(--hairline); border-radius:8px; background:transparent; color:var(--text); font:inherit; cursor:pointer;}
@@ -214,7 +223,7 @@
   .pnav::-webkit-scrollbar{display:none;}
   .pnav-chip{flex-shrink:0; display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12.5px; font-weight:600; color:var(--text-mid); background:var(--panel); border:1px solid var(--hairline); border-radius:20px; padding:8px 14px; cursor:pointer; white-space:nowrap;}
   .pnav-chip:active{background:var(--panel-raised);}
-  .pnav-chip.actif{color:var(--cyan); border-color:rgba(79,195,217,0.4); background:rgba(79,195,217,0.08);}
+  .pnav-chip.actif{color:var(--cyan); border-color:rgba(var(--cyan-rgb),0.4); background:rgba(var(--cyan-rgb),0.08);}
   .pnav-more-panel{display:none; flex-wrap:wrap; gap:8px; padding:0 20px 14px;}
   .pnav-more-panel.open{display:flex;}
 
@@ -236,7 +245,7 @@
   .psec-subgroup-label{font-family:var(--mono); font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--cyan); margin:4px 0 8px; padding-left:2px;}
   .planning-source-options{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 12px;}
   .planning-source-option{display:flex; align-items:flex-start; gap:8px; padding:11px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:9px; cursor:pointer;}
-  .planning-source-option:has(input:checked){border-color:var(--cyan); box-shadow:0 0 0 1px rgba(79,195,217,.2) inset;}
+  .planning-source-option:has(input:checked){border-color:var(--cyan); box-shadow:0 0 0 1px rgba(var(--cyan-rgb),.2) inset;}
   .planning-source-option input{margin-top:2px; accent-color:var(--cyan);}
   .planning-source-option b{display:block; font-size:12px; margin-bottom:3px;}
   .planning-source-option small{display:block; color:var(--text-dim); font:9.5px/1.4 var(--mono);}
@@ -245,7 +254,7 @@
   #planningSourceMotif{margin-bottom:12px;}
   .planning-source-effet{margin-top:12px; padding:10px 11px; background:var(--panel-raised); border:1px solid var(--hairline); border-left:2px solid var(--cyan); border-radius:0 9px 9px 0; font:10.5px/1.6 var(--mono); color:var(--text-mid);}
   .planning-source-effet b{color:var(--text);}
-  .planning-source-effet.indisponible{border-left-color:var(--amber, #d9a441);}
+  .planning-source-effet.indisponible{border-left-color:var(--amber);}
   .planning-source-retro{margin-top:10px;}
   .planning-source-retro-geste{background:none; border:none; padding:0; color:var(--cyan); font:10.5px/1.6 var(--mono); text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
   .planning-source-retro-geste[disabled]{color:var(--text-dim); cursor:not-allowed; text-decoration:none;}
@@ -253,8 +262,8 @@
   .planning-source-retro-champs label{display:block; margin-bottom:5px; font:9.5px/1.4 var(--mono); color:var(--text-dim); text-transform:uppercase; letter-spacing:.5px;}
   .planning-source-retro-champs input[type="date"]{width:100%; margin-bottom:8px; accent-color:var(--cyan);}
   .planning-source-retro-champs .psr-avert{font:10.5px/1.6 var(--mono); color:var(--text-mid); margin-bottom:8px;}
-  .planning-source-recap{margin-top:12px; padding:12px; background:var(--panel-raised); border:1px solid var(--amber, #d9a441); border-radius:9px;}
-  .planning-source-recap .psc-titre{font:700 11px/1.5 var(--mono); color:var(--amber, #d9a441); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px;}
+  .planning-source-recap{margin-top:12px; padding:12px; background:var(--panel-raised); border:1px solid var(--amber); border-radius:9px;}
+  .planning-source-recap .psc-titre{font:700 11px/1.5 var(--mono); color:var(--amber); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px;}
   .planning-source-recap dl{display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin:0 0 10px; font:10.5px/1.6 var(--mono);}
   .planning-source-recap dt{color:var(--text-dim);}
   .planning-source-recap dd{margin:0; color:var(--text);}
@@ -272,16 +281,16 @@
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="nexus-build.js"></script>
-<script defer src="nexus-auth.js?v=20261215-pa1c"></script>
+<script defer src="nexus-auth.js?v=20261218b1"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-icones.js?v=20261216ico"></script>
-<script defer src="nexus-navigation.js?v=20261216-pa1b"></script>
+<script defer src="nexus-navigation.js?v=20261217-retrait"></script>
 <script defer src="nexus-desktop.js?v=20261214q1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
 <script defer src="nexus-calendrier-site.js"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-raccourcis-catalogue.js?v=20261213n1"></script>
-<script defer src="nexus-favoris.js?v=20261213n1"></script>
+<script defer src="nexus-favoris.js?v=20261217-retrait"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
 <script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
@@ -291,6 +300,7 @@
      CELLES du moteur de paye, et non une table recopiée (§2, 09/10/2026). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-paye-moteur.js?v=20261125-2330"></script>
+<script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
 </head>
 <body>
 <div class="phone">
@@ -372,6 +382,35 @@
           <div id="forfaitActuel" class="forfait-actuel essential">Chargement…</div>
           <div class="note" style="margin-top:8px;">Ce choix n'est pas modifiable depuis cet écran — seul le créateur NEXUS peut attribuer ou changer le forfait d'un site, depuis l'administration multi-site.</div>
         </div>
+
+        <!-- MULTISITE-B1 (17/12/2026) : latitude, longitude et lien Insite360 PAR SITE (station_config.latitude, longitude, lien_insite360).
+             Avant, constantes du code : un second site aurait lu la météo et le tableau de bord du premier. Aucune valeur par défaut :
+             vide = non renseigné, et Tempo (météo) et Carburants (badge Insite360) le disent. Règles dans nexus-localisation-site.js. -->
+        <div class="card" id="cardLocalisationSite">
+          <div class="section-label">Coordonnées et lien Insite360</div>
+          <div class="note">Ces réglages sont propres à ce site. Les coordonnées servent à lire la météo dans Tempo ; le lien ouvre le tableau de bord Insite360 depuis l'historique des points zéro de Carburants. Ne collez aucun jeton ni identifiant de connexion dans le lien.</div>
+          <div class="tr-text">
+            <label class="tr-title" for="locLatitude">Latitude (degrés, de -90 à 90)</label>
+            <div class="tr-desc" id="locLatitudeAide">Nombre décimal, par exemple 12,3456. À renseigner avec la longitude.</div>
+          </div>
+          <input type="text" inputmode="decimal" id="locLatitude" class="champ-recherche" autocomplete="off" placeholder="ex. 12,3456" aria-describedby="locLatitudeAide locLatitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLatitudeErreur" role="alert"></div>
+          <div class="tr-text" style="margin-top:12px;">
+            <label class="tr-title" for="locLongitude">Longitude (degrés, de -180 à 180)</label>
+            <div class="tr-desc" id="locLongitudeAide">Nombre décimal, par exemple -45,6789. À renseigner avec la latitude.</div>
+          </div>
+          <input type="text" inputmode="decimal" id="locLongitude" class="champ-recherche" autocomplete="off" placeholder="ex. -45,6789" aria-describedby="locLongitudeAide locLongitudeErreur" style="margin-top:6px;max-width:220px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLongitudeErreur" role="alert"></div>
+          <div class="tr-text" style="margin-top:12px;">
+            <label class="tr-title" for="locLien">Lien du tableau de bord Insite360 (https)</label>
+            <div class="tr-desc" id="locLienAide">Adresse complète commençant par https://, sans espace. Laissez vide s'il n'y en a pas.</div>
+          </div>
+          <input type="url" id="locLien" class="champ-recherche" autocomplete="off" placeholder="https://…" aria-describedby="locLienAide locLienErreur" style="margin-top:6px;min-height:44px;" disabled>
+          <div class="gs-resultat err" id="locLienErreur" role="alert"></div>
+          <div class="toggle-etat" id="locEtat" role="status" aria-live="polite">Chargement…</div>
+          <button class="btn btn-primary" id="locEnregistrer" type="button" disabled>Enregistrer les coordonnées et le lien</button>
+          <div class="saved-note" id="locSauvegarde" role="status">✓ Coordonnées et lien enregistrés</div>
+        </div>
       </div>
     </section>
 
@@ -450,7 +489,14 @@
     </div>
 
     <button class="btn btn-primary" id="sauvegarder">Enregistrer les horaires</button>
-    <button class="btn btn-secondary" id="reinitialiser">Réinitialiser aux valeurs Vito Sainte-Marie Usine</button>
+    <button class="btn btn-secondary" id="reinitialiser">Réinitialiser aux valeurs par défaut</button>
+    <div class="note" id="reinitialiserConfirmation" role="alertdialog" aria-labelledby="reinitialiserTexte" hidden style="margin-top:10px;">
+      <div id="reinitialiserTexte">Les horaires saisis seront effacés de l'écran. Rien n'est enregistré tant que vous n'avez pas cliqué sur « Enregistrer les horaires ».</div>
+      <button class="btn btn-secondary" id="reinitialiserConfirmer" type="button">Vider les horaires</button>
+      <button class="btn btn-secondary" id="reinitialiserAnnuler" type="button">Annuler</button>
+    </div>
+    <div class="gs-resultat err" id="horairesErreur" role="alert"></div>
+    <div class="toggle-etat" id="horairesEtat" role="status" aria-live="polite"></div>
     <div class="saved-note" id="savedNote">✓ Horaires enregistrés — pris en compte au prochain pointage</div>
 
     <!-- ------------------------------------------------------------
@@ -779,7 +825,7 @@
          station_config.consignes_securite_reception (jsonb, tableau de
          {theme, texte}), affichées par Coach NEXUS sur l'écran d'accueil
          de NEXUS-Carburant-Reception-v1.html avant que l'employé démarre —
-         "il ne faut pas coder des consignes spécifiques à Sainte-Marie
+         "il ne faut pas coder des consignes spécifiques à un site précis
          directement dans la page" (Frédéric). Vide par défaut, comme les
          prix carburants : c'est au manager de les saisir ici.
          ------------------------------------------------------------ -->
@@ -944,7 +990,7 @@
     <!-- ------------------------------------------------------------
          Synchronisation du planning (03/09/2026, demande de Frederic) —
          classeur DISTINCT de celui des recettes. Un onglet par site et par
-         mois : <prefixe><mois sur 2 chiffres>, ex. SMU09 pour septembre.
+         mois : <prefixe><mois sur 2 chiffres>, ex. ABC09 pour septembre.
          Le prefixe est declare ici et jamais devine (article 5) : sans lui,
          aucune synchronisation n'est proposee. NEXUS ne reaffiche jamais la
          grille brute — illisible sur un telephone — il en tire, par employe,
@@ -961,7 +1007,7 @@
       <input type="text" id="plgLien" class="champ-recherche" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
 
       <label style="font-size:12.5px; color:var(--text-mid); display:block; margin:14px 0 6px;">Prefixe des onglets mensuels</label>
-      <input type="text" id="plgPrefixe" class="champ-recherche" placeholder="ex. SMU" autocomplete="off" maxlength="12" style="text-transform:uppercase;">
+      <input type="text" id="plgPrefixe" class="champ-recherche" placeholder="ex. ABC" autocomplete="off" maxlength="12" style="text-transform:uppercase;">
       <div class="note" id="plgApercu" style="margin:8px 0 0;">Un onglet par mois : prefixe + mois sur 2 chiffres.</div>
 
       <div class="note" style="margin:8px 0 0;">Le classeur doit etre partage (en lecteur) avec : <b style="color:var(--text);">nexus-sheets-reader@nexus-connector-504214.iam.gserviceaccount.com</b></div>
@@ -1002,13 +1048,13 @@
       </div>
 
       <div class="section-label" style="margin-top:18px;">Codes de site du classeur → sites NEXUS</div>
-      <div class="note" style="margin-top:0;">Une cellule portant un code de site vaut 7 heures <b style="color:var(--text);">travaillees</b>, jamais une absence. Le lieu, lui, depend de la cible declaree ici : un code qui designe <b style="color:var(--text);">cette station</b> — SMU sur Sainte-Marie Usine — vaut 7 h <b style="color:var(--text);">sur place</b> ; un code qui designe <b style="color:var(--text);">un autre site</b> vaut 7 h en <b style="color:var(--text);">transfert</b>. Un code absent de cette liste ne vaut rien du tout : il ressort en <b style="color:var(--text);">anomalie</b>, et NEXUS n'en deduit ni lieu ni heures.</div>
+      <div class="note" style="margin-top:0;">Une cellule portant un code de site vaut 7 heures <b style="color:var(--text);">travaillees</b>, jamais une absence. Le lieu, lui, depend de la cible declaree ici : un code qui designe <b style="color:var(--text);">cette station</b> (par exemple ABC pour votre station) vaut 7 h <b style="color:var(--text);">sur place</b> ; un code qui designe <b style="color:var(--text);">un autre site</b> vaut 7 h en <b style="color:var(--text);">transfert</b>. Un code absent de cette liste ne vaut rien du tout : il ressort en <b style="color:var(--text);">anomalie</b>, et NEXUS n'en deduit ni lieu ni heures.</div>
       <div class="note" style="margin-top:6px;">La liste ne propose que les sites que ce compte a le droit de lire. Si le site vise n'y figure pas, choisissez <b style="color:var(--text);">« Un autre site NEXUS… »</b> et saisissez son identifiant : NEXUS verifie qu'il existe et refuse sinon.</div>
       <div class="plg-mappage" id="plgCodes"></div>
       <div class="plg-ajout">
-        <input type="text" id="plgCodeCle" class="champ-recherche" placeholder="Code ecrit dans la cellule — ex. SMU" autocomplete="off" maxlength="16" style="text-transform:uppercase;">
+        <input type="text" id="plgCodeCle" class="champ-recherche" placeholder="Code ecrit dans la cellule — ex. ABC" autocomplete="off" maxlength="16" style="text-transform:uppercase;">
         <select id="plgCodeCible" class="champ-recherche"></select>
-        <input type="text" id="plgCodeCibleAutre" class="champ-recherche" placeholder="Identifiant NEXUS du site — ex. vito-sainte-marie" autocomplete="off" maxlength="64" style="display:none;">
+        <input type="text" id="plgCodeCibleAutre" class="champ-recherche" placeholder="Identifiant NEXUS du site — ex. mon-site" autocomplete="off" maxlength="64" style="display:none;">
         <button class="btn btn-secondary" id="plgCodeAjouter">Ajouter</button>
       </div>
       <div class="gs-resultat" id="plgMappageResultat"></div>
@@ -1216,7 +1262,7 @@
     const prefixe = normaliserPrefixeOnglet(document.getElementById('plgPrefixe').value);
     const apercu = document.getElementById('plgApercu');
     if (!prefixe) {
-      apercu.textContent = 'Un onglet par mois : préfixe + mois sur 2 chiffres (ex. SMU → SMU09 en septembre).';
+      apercu.textContent = 'Un onglet par mois : préfixe + mois sur 2 chiffres (ex. ABC → ABC09 en septembre).';
       return;
     }
     const maintenant = new Date();
@@ -1888,7 +1934,7 @@
     const prefixe = normaliserPrefixeOnglet(document.getElementById('plgPrefixe').value);
     const vide = !String(saisie).trim() && !prefixe;
     if (!vide && !id) return { erreur: 'Collez un lien Google Sheets valide (ou son identifiant).' };
-    if (!vide && !prefixe) return { erreur: 'Déclarez le préfixe des onglets (ex. SMU) \u2014 NEXUS ne le devine jamais.' };
+    if (!vide && !prefixe) return { erreur: 'Déclarez le préfixe des onglets (ex. ABC) \u2014 NEXUS ne le devine jamais.' };
     const { data: maj, error } = await nexusClient.from('station_config').update({
       planning_google_sheet_id: vide ? null : id,
       planning_google_sheet_url: vide ? null : normaliserUrlPlanningGoogle(id),
@@ -1965,33 +2011,19 @@
   });
 
 
-  // Valeurs par défaut Vito Sainte-Marie Usine. Les fins de quart ont
-  // longtemps repris « l'ancienne règle devinée (+7h dim-mer, +8h jeu-sam),
-  // point de départ raisonnable, modifiable une fois les vraies heures de
-  // fermeture connues ». Elles le sont depuis l'arbitrage du 09/09/2026 :
-  // ce sont celles écrites ici. Ce bloc n'est donc plus une supposition.
-  //
-  // Ce n'est pas une fixture : c'est ce que le bouton « Réinitialiser aux
-  // valeurs Vito Sainte-Marie Usine » ÉCRIT en base. Le laisser sur les
-  // valeurs devinées armait l'annulation silencieuse de l'arbitrage — et
-  // quart2 ne portait même pas les valeurs de Production (19:40 / 21:40 au
-  // lieu de 20:05 / 22:05) : le bouton n'a jamais restauré ce qu'il
-  // annonçait restaurer.
-  //
-  // Les quatre fixtures qui figent ENCORE 12:45 / 13:45 / 20:05 / 22:05 —
-  // simulations/scenarios-carburant.js, simulations/executer-ventilation.js,
-  // test_chaine_temporelle_carburant_20260821.js et
-  // test_carburant_performance_reception_20260902.js — décrivent la
-  // Production telle qu'elle est aujourd'hui, et non telle qu'elle doit
-  // être. Elles se mettent à jour APRÈS l'application du correctif, pas
-  // avant, sinon elles resteraient vertes en décrivant une station qui
-  // n'existe plus.
-  const HORAIRES_DEFAUT = {
-    quart1: { normal: "05:45", etendu: "05:45", fin_normal: "13:15", fin_etendu: "14:15" },
-    quart2: { normal: "12:40", etendu: "13:40", fin_normal: "20:10", fin_etendu: "22:10" },
-    renfort: { debut: "09:00", fin: "17:00", pause_debut: "13:00", pause_fin: "14:00" },
-    temps_habillage_min: 15,
-  };
+  // MULTISITE-B1 (17/12/2026) : il n'y a plus d'horaires par défaut dans cet écran.
+  // La constante qui portait les heures du site pilote s'affichait pour tout site sans ligne `station_config`
+  // et était écrite en base par le bouton de réinitialisation : un second site aurait reçu des horaires qui
+  // ne sont pas les siens. Aucune heure n'est neutre. Les treize champs restent vides et obligatoires
+  // tant que le manager ne les a pas saisis ; le site pilote garde les siens, portés par sa ligne en base.
+  const CHAMPS_HORAIRES = [
+    ['q1_normal', 'Quart 1, début, dimanche à mercredi'], ['q1_etendu', 'Quart 1, début, jeudi à samedi'],
+    ['q1_fin_normal', 'Quart 1, fin, dimanche à mercredi'], ['q1_fin_etendu', 'Quart 1, fin, jeudi à samedi'],
+    ['q2_normal', 'Quart 2, début, dimanche à mercredi'], ['q2_etendu', 'Quart 2, début, jeudi à samedi'],
+    ['q2_fin_normal', 'Quart 2, fin, dimanche à mercredi'], ['q2_fin_etendu', 'Quart 2, fin, jeudi à samedi'],
+    ['r_debut', 'Renfort, début'], ['r_pause_debut', 'Renfort, début de pause'], ['r_pause_fin', 'Renfort, fin de pause'], ['r_fin', 'Renfort, fin'],
+    ['temps_habillage', 'Temps d\u2019habillage'],
+  ];
 
   // Il n'y a PLUS de fuseau par défaut dans cet écran (20/09/2026). La
   // constante `FUSEAU_DEFAUT = 'America/Martinique'` qui vivait ici était
@@ -2010,28 +2042,41 @@
   // `station_config` reste la table des HORAIRES, pas celle du fuseau.
   async function chargerConfig() {
     const { data, error } = await nexusClient.from('station_config').select('horaires').eq('site', employee.site_id).maybeSingle();
-    if (error) { console.error('Chargement station_config:', error); return { horaires: HORAIRES_DEFAUT, payeConfig: null }; }
+    if (error) { console.error('Chargement station_config:', error); return { horaires: null, lecture: 'erreur', payeConfig: null }; }
     // Les durées de référence vivent dans `paye_config` : lecture distincte, pour que
     // la requête des horaires reste celle que l'écran a toujours faite.
     const rPaye = await nexusClient.from('station_config').select('paye_config').eq('site', employee.site_id).maybeSingle();
     if (rPaye.error) console.error('Chargement paye_config:', rPaye.error);
-    return { horaires: (data && data.horaires) || HORAIRES_DEFAUT, payeConfig: (rPaye.data && rPaye.data.paye_config) || null };
+    return { horaires: (data && data.horaires) || null, lecture: 'ok', payeConfig: (rPaye.data && rPaye.data.paye_config) || null };
   }
 
+  // config nulle ou partielle : le champ correspondant reste vide, jamais rempli par une valeur de site.
   function remplirFormulaire(config) {
-    document.getElementById('q1_normal').value = config.quart1.normal;
-    document.getElementById('q1_etendu').value = config.quart1.etendu;
-    document.getElementById('q1_fin_normal').value = config.quart1.fin_normal || HORAIRES_DEFAUT.quart1.fin_normal;
-    document.getElementById('q1_fin_etendu').value = config.quart1.fin_etendu || HORAIRES_DEFAUT.quart1.fin_etendu;
-    document.getElementById('q2_normal').value = config.quart2.normal;
-    document.getElementById('q2_etendu').value = config.quart2.etendu;
-    document.getElementById('q2_fin_normal').value = config.quart2.fin_normal || HORAIRES_DEFAUT.quart2.fin_normal;
-    document.getElementById('q2_fin_etendu').value = config.quart2.fin_etendu || HORAIRES_DEFAUT.quart2.fin_etendu;
-    document.getElementById('r_debut').value = config.renfort.debut;
-    document.getElementById('r_pause_debut').value = config.renfort.pause_debut;
-    document.getElementById('r_pause_fin').value = config.renfort.pause_fin;
-    document.getElementById('r_fin').value = config.renfort.fin;
-    document.getElementById('temps_habillage').value = (config.temps_habillage_min != null) ? config.temps_habillage_min : HORAIRES_DEFAUT.temps_habillage_min;
+    const c = config || {};
+    const val = (o, k) => (o && o[k] != null ? o[k] : '');
+    const q1 = c.quart1, q2 = c.quart2, r = c.renfort;
+    document.getElementById('q1_normal').value = val(q1, 'normal');
+    document.getElementById('q1_etendu').value = val(q1, 'etendu');
+    document.getElementById('q1_fin_normal').value = val(q1, 'fin_normal');
+    document.getElementById('q1_fin_etendu').value = val(q1, 'fin_etendu');
+    document.getElementById('q2_normal').value = val(q2, 'normal');
+    document.getElementById('q2_etendu').value = val(q2, 'etendu');
+    document.getElementById('q2_fin_normal').value = val(q2, 'fin_normal');
+    document.getElementById('q2_fin_etendu').value = val(q2, 'fin_etendu');
+    document.getElementById('r_debut').value = val(r, 'debut');
+    document.getElementById('r_pause_debut').value = val(r, 'pause_debut');
+    document.getElementById('r_pause_fin').value = val(r, 'pause_fin');
+    document.getElementById('r_fin').value = val(r, 'fin');
+    document.getElementById('temps_habillage').value = val(c, 'temps_habillage_min');
+  }
+
+  function dirEtatHoraires(lecture, horaires) {
+    const etat = document.getElementById('horairesEtat');
+    CHAMPS_HORAIRES.forEach(([id]) => { const el = document.getElementById(id); el.disabled = lecture === 'erreur'; el.required = true; });
+    document.getElementById('sauvegarder').disabled = lecture === 'erreur';
+    etat.textContent = lecture === 'erreur'
+      ? 'Lecture impossible : réessayez. Les champs restent verrouillés.'
+      : (horaires ? '' : 'Horaires non renseignés pour ce site : saisissez les treize champs, puis enregistrez.');
   }
 
   //
@@ -2074,8 +2119,9 @@
   // 20261003120000 (Production, 280 migrations), et `ON CONFLICT DO UPDATE`
   // ne touche que les colonnes citees : seul l'enregistrement des horaires
   // (et sa reinitialisation) ecrit desormais `horaires`.
-  let { horaires: CONFIG_HORAIRES_ACTUEL, payeConfig: PAYE_CONFIG_ACTUEL } = await chargerConfig();
+  let { horaires: CONFIG_HORAIRES_ACTUEL, lecture: LECTURE_HORAIRES, payeConfig: PAYE_CONFIG_ACTUEL } = await chargerConfig();
   remplirFormulaire(CONFIG_HORAIRES_ACTUEL);
+  dirEtatHoraires(LECTURE_HORAIRES, CONFIG_HORAIRES_ACTUEL);
   remplirFormulaireDurees(PAYE_CONFIG_ACTUEL, CONFIG_HORAIRES_ACTUEL);
   // Propriétés du site (26/07/2026 pour le forfait) — affichage lecture
   // seule uniquement. La table `sites` est la seule source de vérité de ces
@@ -2136,12 +2182,13 @@
     const echap = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const forfait = await NexusForfait.chargerForfait(employee.site_id);
     const forfaitPro = forfait === null ? true : NexusForfait.estProfessional(forfait);
-    const modules = NexusFavoris.eligibles(NexusNavigation, !!employee.est_createur);
+    const modules = NexusFavoris.affichables(NexusNavigation, !!employee.est_createur);   // MODULES-RETRAIT : un module retiré n'est plus proposé
     const parId = new Map(modules.map(m => [m.id, m]));
     let selection = []; let pleinMessage = false;
     const lecture = await NexusFavoris.lire(nexusClient, employee.id);
     if (lecture.erreur) { console.error('Chargement favoris:', lecture.erreur); el.innerHTML = '<div class="liste-vide">Vos favoris sont indisponibles pour le moment. Rechargez la page pour réessayer.</div>'; return; }
-    selection = NexusFavoris.normaliser(lecture.favoris, NexusNavigation, !!employee.est_createur).ids;
+    const lu = NexusFavoris.normaliser(lecture.favoris, NexusNavigation, !!employee.est_createur);
+    selection = lu.ids; const conserves = lu.conserves;   // favoris d'un module retiré : jamais effacés ni déplacés par l'enregistrement
     function icone(m) {
       if (m.iconeV2 && window.NexusIcones) return window.NexusIcones.img(m.id, 18, { decoratif: true, ancien: m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗') });
       return m.icon ? `<img src="${echap(m.icon)}" alt="">` : (m.emoji || '🔗');
@@ -2181,7 +2228,7 @@
 
     document.getElementById('sauvegarderFavoris').addEventListener('click', async () => {
       const btn = document.getElementById('sauvegarderFavoris'); btn.disabled = true;
-      const r = await NexusFavoris.ecrire(nexusClient, employee.id, selection);
+      const r = await NexusFavoris.ecrire(nexusClient, employee.id, NexusFavoris.fusionner(lecture.favoris, selection, conserves), conserves.length);
       btn.disabled = false;
       if (r.erreur) { console.error('Enregistrement favoris:', r.erreur); alert('Erreur — réessayez.'); return; }
       const note = document.getElementById('savedNoteFavoris'); note.style.display = 'block'; setTimeout(() => note.style.display = 'none', 3000);
@@ -2197,6 +2244,17 @@
 
   document.getElementById('sauvegarder').addEventListener('click', async () => {
     const btn = document.getElementById('sauvegarder');
+    const erreurHoraires = document.getElementById('horairesErreur');
+    const manquants = CHAMPS_HORAIRES.filter(([id]) => String(document.getElementById(id).value).trim() === '');
+    CHAMPS_HORAIRES.forEach(([id]) => document.getElementById(id).removeAttribute('aria-invalid'));
+    if (manquants.length) {
+      manquants.forEach(([id]) => document.getElementById(id).setAttribute('aria-invalid', 'true'));
+      erreurHoraires.textContent = 'Renseignez les treize champs avant d\u2019enregistrer : NEXUS ne devine jamais un horaire. À compléter : ' + manquants.map(([, nom]) => nom).join(' ; ') + '.';
+      erreurHoraires.className = 'gs-resultat err';
+      document.getElementById(manquants[0][0]).focus();
+      return;
+    }
+    erreurHoraires.textContent = ''; erreurHoraires.className = 'gs-resultat err';
     btn.disabled = true;
     const config = {
       quart1: {
@@ -2211,7 +2269,7 @@
         debut: document.getElementById('r_debut').value, fin: document.getElementById('r_fin').value,
         pause_debut: document.getElementById('r_pause_debut').value, pause_fin: document.getElementById('r_pause_fin').value,
       },
-      temps_habillage_min: parseInt(document.getElementById('temps_habillage').value, 10) || 0,
+      temps_habillage_min: Math.max(0, parseInt(document.getElementById('temps_habillage').value, 10) || 0),
     };
     // Cet upsert a écrit `fuseau_horaire` du 24/08/2026 au 20/09/2026. Il
     // ne l'écrit plus : la colonne est dépréciée, et aucune fonction du
@@ -2226,6 +2284,7 @@
     btn.disabled = false;
     if (error) { console.error('Enregistrement station_config:', error); alert('Erreur — réessayez.'); return; }
     CONFIG_HORAIRES_ACTUEL = config;
+    dirEtatHoraires('ok', config);
     const note = document.getElementById('savedNote');
     note.textContent = '✓ Horaires enregistrés — pris en compte sur tous les appareils au prochain pointage';
     note.style.display = 'block';
@@ -2289,18 +2348,75 @@
   });
 
 
-  document.getElementById('reinitialiser').addEventListener('click', async () => {
-    const { error } = await nexusClient.from('station_config').upsert(
-      { site: employee.site_id, horaires: HORAIRES_DEFAUT, updated_at: new Date().toISOString() },
-      { onConflict: 'site' }
-    );
-    if (error) { console.error('Réinitialisation station_config:', error); alert('Erreur — réessayez.'); return; }
-    CONFIG_HORAIRES_ACTUEL = HORAIRES_DEFAUT;
-    remplirFormulaire(HORAIRES_DEFAUT);
+  // « Réinitialiser aux valeurs par défaut » : vide le formulaire et n'écrit RIEN en base. Aucune heure n'est neutre,
+  // donc aucune valeur n'est proposée : les treize champs deviennent vides et obligatoires, et « Enregistrer » refuse
+  // tant qu'un seul manque. La ligne enregistrée reste intacte jusqu'à cet enregistrement.
+  document.getElementById('reinitialiser').addEventListener('click', () => {
+    document.getElementById('reinitialiserConfirmation').hidden = false;
+    document.getElementById('reinitialiserConfirmer').focus();
+  });
+  document.getElementById('reinitialiserAnnuler').addEventListener('click', () => {
+    document.getElementById('reinitialiserConfirmation').hidden = true;
+    document.getElementById('reinitialiser').focus();
+  });
+  document.getElementById('reinitialiserConfirmer').addEventListener('click', () => {
+    remplirFormulaire(null);
+    document.getElementById('reinitialiserConfirmation').hidden = true;
+    document.getElementById('horairesErreur').textContent = '';
+    document.getElementById('horairesEtat').textContent = 'Horaires vidés à l\u2019écran, rien n\u2019est enregistré : saisissez les treize champs, puis enregistrez.';
+    document.getElementById(CHAMPS_HORAIRES[0][0]).focus();
   });
 
   // ------------------------------------------------------------
   // Académie scolaire (10/11/2026) — station_config.academie_scolaire (NULL = non suivie).
+  // ------------------------------------------------------------
+  // MULTISITE-B1 : coordonnées et lien Insite360 du site (station_config.latitude, longitude, lien_insite360).
+  // Lecture dans une requête séparée (une colonne absente ne casse que cette carte) ; écriture de ces trois colonnes seules.
+  // ------------------------------------------------------------
+  (async function initLocalisationSite() {
+    const L = window.NexusLocalisationSite;
+    const champs = { lat: document.getElementById('locLatitude'), lng: document.getElementById('locLongitude'), lien: document.getElementById('locLien') };
+    const etat = document.getElementById('locEtat'), bouton = document.getElementById('locEnregistrer');
+    const erreurs = { lat: document.getElementById('locLatitudeErreur'), lng: document.getElementById('locLongitudeErreur'), lien: document.getElementById('locLienErreur') };
+    const libelleEtat = (lu) => {
+      const a = lu.latitude != null && lu.longitude != null, b = !!lu.lien;
+      return (a ? 'Coordonnées enregistrées.' : 'Coordonnées non renseignées : la météo de Tempo ne sera pas lue pour ce site.')
+        + ' ' + (b ? 'Lien enregistré.' : 'Lien non renseigné : le badge Insite360 n\u2019est pas cliquable.');
+    };
+    const verrouiller = (v) => { Object.values(champs).forEach(c => { c.disabled = v; }); bouton.disabled = v; };
+    const montrer = (lu) => {
+      champs.lat.value = L.enTexte(lu.latitude); champs.lng.value = L.enTexte(lu.longitude); champs.lien.value = lu.lien || '';
+      etat.textContent = libelleEtat(lu);
+    };
+    const effacerErreurs = () => Object.keys(erreurs).forEach(k => { erreurs[k].textContent = ''; champs[k].removeAttribute('aria-invalid'); });
+    const dire = (k, message) => { erreurs[k].textContent = message; champs[k].setAttribute('aria-invalid', 'true'); };
+    if (!L) { etat.textContent = 'Lecture impossible : réessayez. Les champs restent désactivés.'; return; }
+    const lu = await L.lire(nexusClient, employee.site_id);
+    if (lu.etat === 'erreur') { console.error('Chargement localisation du site:', lu.erreur); etat.textContent = 'Lecture impossible : réessayez. Les champs restent désactivés.'; return; }
+    montrer(lu); verrouiller(false);
+    bouton.addEventListener('click', async () => {
+      effacerErreurs();
+      const couple = L.validerCouple(champs.lat.value, champs.lng.value), lien = L.validerLien(champs.lien.value);
+      let premier = null;
+      if (!couple.ok) {
+        if (couple.latitude && !couple.latitude.ok) { dire('lat', couple.latitude.message); premier = premier || champs.lat; }
+        if (couple.longitude && !couple.longitude.ok) { dire('lng', couple.longitude.message); premier = premier || champs.lng; }
+        if (couple.message) { dire(couple.latitude.vide ? 'lat' : 'lng', couple.message); premier = premier || (couple.latitude.vide ? champs.lat : champs.lng); }
+      }
+      if (!lien.ok) { dire('lien', lien.message); premier = premier || champs.lien; }
+      if (premier) { premier.focus(); return; }
+      verrouiller(true);
+      const { error } = await L.ecrire(nexusClient, employee.site_id, { latitude: couple.latitude, longitude: couple.longitude, lien: lien.valeur });
+      verrouiller(false);
+      if (error) { console.error('Enregistrement localisation du site:', error); etat.textContent = 'L\u2019enregistrement a échoué : rien n\u2019a été modifié. Réessayez.'; return; }
+      const relu = { latitude: couple.latitude, longitude: couple.longitude, lien: lien.valeur };
+      etat.textContent = libelleEtat(relu);
+      const note = document.getElementById('locSauvegarde');
+      note.style.display = 'block';
+      setTimeout(() => note.style.display = 'none', 3000);
+    });
+  })();
+
   // ------------------------------------------------------------
   function majEtatAcademie(v) {
     document.getElementById('academieScolaireEtat').innerHTML = v

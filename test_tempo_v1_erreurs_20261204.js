@@ -56,11 +56,12 @@ ok('mutant « fuseauStation retiré de renderTout » : la chaîne rougit', () =>
   assert.ok(!/function renderTout\(\{[^}]*\bfuseauStation\b[^}]*\}\)/.test(mut));
 });
 ok('toute lecture de fuseauStation est dans une portée qui le déclare (chargement ou paramètre)', () => {
-  // Les sept occurrences : la déclaration du chargement et son usage voisin, l'appel de renderTout, la signature de
+  // Les neuf occurrences (sept avant MULTISITE-B1, plus les deux de la météo) : la déclaration du chargement et son usage voisin, l'appel de renderTout, la signature de
   // renderTout, l'appel de renderSaisonnier, la signature de renderSaisonnier et sa lecture pour prochainsPonts.
   // Une huitième lecture (nouvelle fonction qui le lirait hors portée) fait rougir ce compte : il faut alors la vérifier.
   const lignes = HTML.split('\n').filter(l => /\bfuseauStation\b/.test(l)).map(l => l.trim().slice(0, 60));
-  assert.strictEqual(lignes.length, 7, lignes.join(' | '));
+  // ÉCART DÉCLARÉ (MULTISITE-B1, 18/12/2026) : la météo décide son motif (coordonnées, fuseau) sur fuseauStation : deux lectures de plus, dans la portée du chargement.
+  assert.strictEqual(lignes.length, 9, lignes.join(' | '));
 });
 ok('renderComparateur ne programme aucun minuteur et rend les champs', () => {
   const { ctx, minuteries } = page(HTML);

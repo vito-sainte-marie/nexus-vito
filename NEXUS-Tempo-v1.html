@@ -16,6 +16,8 @@
 <title>NEXUS — Tempo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu (PS-THEME). Les jetons de page ci-dessous sont les valeurs Nuit ; nexus-theme.js ne redéfinit que ces noms en Jour. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
 <style>
 :root{
   --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -25,17 +27,20 @@
   --cyan:#4FC3D9; --cyan-dim:#123138;
   --violet:#8B7FE8; --violet-dim:#241F3D;
   --red:#F0575A; --red-dim:#3A1D1F;
-  --gold:#D4AF37; --gold-dim:#332B12;
+  --gold:#D4AF37; --gold-dim:#332B12; --on-cyan:#04141A;
+  --cyan-rgb:79,195,217; --gold-rgb:212,175,55;
   --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
 }
+/* Jetons que nexus-theme.js ne connaît pas (valeurs Jour propres à la page ; Nuit = :root ci-dessus). Contrastes lus par test_theme_jour_contrastes_20261102.js. */
+:root[data-theme="jour"]{--cyan-dim:#D6EDF2; --violet:#5B4BC4; --violet-dim:#EDE9FE;}
 *{box-sizing:border-box; margin:0; padding:0;}
 html,body{background:var(--bg); font-family:var(--sans); color:var(--text); min-height:100vh;}
-body{display:flex; justify-content:center; background-image:radial-gradient(circle at 50% 0%, rgba(79,195,217,0.07), transparent 45%);}
+body{display:flex; justify-content:center; background-image:radial-gradient(circle at 50% 0%, rgba(var(--cyan-rgb),0.07), transparent 45%);}
 a{color:inherit;}
 .app{width:100%; max-width:520px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-bottom:40px; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
 
 .header{padding:20px 20px 14px; position:relative;}
-.menu-btn{position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase; color:var(--cyan); background:rgba(79,195,217,0.1); border:1px solid rgba(79,195,217,0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
+.menu-btn{position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase; color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
 .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--cyan);}
 .title{font-size:20px; font-weight:600; margin-top:4px;}
 .subtitle{font-family:var(--sans); font-size:12.5px; color:var(--text-mid); margin-top:4px;}
@@ -59,8 +64,8 @@ a{color:inherit;}
 .accordion-body > *:first-child{margin-top:2px !important;}
 .accordion-body > *:last-child{margin-bottom:14px !important;}
 
-.conseiller-card{display:flex; gap:14px; background:linear-gradient(135deg, rgba(79,195,217,0.08), rgba(79,195,217,0.02)); border:1px solid rgba(79,195,217,0.25); border-radius:14px; padding:18px; margin:0 20px;}
-.conseiller-avatar{width:44px; height:44px; border-radius:50%; object-fit:cover; background:var(--panel-raised); border:1.5px solid rgba(79,195,217,0.4); flex-shrink:0; filter:drop-shadow(0 0 9px rgba(79,195,217,0.5));}
+.conseiller-card{display:flex; gap:14px; background:linear-gradient(135deg, rgba(var(--cyan-rgb),0.08), rgba(var(--cyan-rgb),0.02)); border:1px solid rgba(var(--cyan-rgb),0.25); border-radius:14px; padding:18px; margin:0 20px;}
+.conseiller-avatar{width:44px; height:44px; border-radius:50%; object-fit:cover; background:var(--panel-raised); border:1.5px solid rgba(var(--cyan-rgb),0.4); flex-shrink:0; filter:drop-shadow(0 0 9px rgba(var(--cyan-rgb),0.5));}
 .conseiller-body .conseiller-name{font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--cyan); margin-bottom:8px;}
 .conseiller-body p{font-size:13px; line-height:1.6; color:var(--text);}
 .conseiller-body b{color:var(--cyan);}
@@ -78,7 +83,7 @@ a{color:inherit;}
 .compar-row{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
 .compar-row label{width:64px; flex-shrink:0; font-size:11.5px; color:var(--text-mid);}
 .compar-row input[type=date], .compar-row select{flex:1; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:6px; padding:8px 9px; color:var(--text); font-family:var(--mono); font-size:16px;}
-.btn-comparer{width:100%; margin-top:4px; background:var(--cyan); color:#04141a; border:none; border-radius:8px; padding:11px; font-family:var(--sans); font-weight:600; font-size:13px; cursor:pointer;}
+.btn-comparer{width:100%; margin-top:4px; background:var(--cyan); color:var(--on-cyan); border:none; border-radius:8px; padding:11px; font-family:var(--sans); font-weight:600; font-size:13px; cursor:pointer;}
 .compar-resultat{margin-top:14px; padding-top:14px; border-top:1px solid var(--hairline);}
 .compar-ligne{display:flex; justify-content:space-between; font-size:12.5px; padding:5px 0;}
 .compar-ligne .cle{color:var(--text-mid);}
@@ -101,10 +106,10 @@ a{color:inherit;}
 .equipe-meta{font-family:var(--mono); font-size:10px; color:var(--text-mid); margin-top:2px;}
 .equipe-confiance{font-family:var(--mono); font-size:8.5px; padding:3px 8px; border-radius:20px; font-weight:700; white-space:nowrap; flex-shrink:0;}
 
-.decision-panel{background:var(--panel); border:1px solid rgba(212,175,55,0.3); border-radius:14px; padding:18px; margin:0 20px;}
+.decision-panel{background:var(--panel); border:1px solid rgba(var(--gold-rgb),0.3); border-radius:14px; padding:18px; margin:0 20px;}
 .decision-tag{font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--gold); margin-bottom:10px;}
 .decision-texte{font-size:13.5px; line-height:1.6; color:var(--text); margin-bottom:14px;}
-.btn-mission{width:100%; background:var(--gold-dim); color:var(--gold); border:1px solid rgba(212,175,55,0.35); border-radius:10px; padding:12px; font-family:var(--sans); font-weight:600; font-size:13px; cursor:pointer;}
+.btn-mission{width:100%; background:var(--gold-dim); color:var(--gold); border:1px solid rgba(var(--gold-rgb),0.35); border-radius:10px; padding:12px; font-family:var(--sans); font-weight:600; font-size:13px; cursor:pointer;}
 .btn-mission:disabled{opacity:0.5; cursor:default;}
 .mission-saved{display:none; margin-top:10px; padding:9px; background:var(--green-dim); color:var(--green); border-radius:8px; text-align:center; font-size:12px;}
 
@@ -153,13 +158,15 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
+<script src="nexus-navigation.js?v=20261217-retrait"></script>
 <script src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-tempo.js?v=20261204lc"></script>
+<script src="nexus-tempo.js?v=20261218b2"></script>
+<script src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script src="nexus-marge.js?v=20260904-0104"></script>
 </head>
 <body>
@@ -176,7 +183,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
   <div id="root"><div class="loading">Analyse du rythme en cours…</div></div>
 
-  <footer>NEXUS Tempo · Vito Sainte-Marie Usine</footer>
+  <footer>NEXUS Tempo<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
 </div>
 
 <script>
@@ -196,16 +203,15 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   }
 
   // Météo (25/07/2026) — Open-Meteo, API gratuite sans clé. Coordonnées
-  // de la station dans nexus-tempo.js (NexusTempo.COORDONNEES_STATION,
-  // dérivées du Plus Code donné par Frédéric). Un échec réseau ne doit
+  // du site : saisies dans Paramètres Station (nexus-localisation-site.js),
+  // jamais dans le code (MULTISITE-B1). Un échec réseau ne doit
   // jamais bloquer le reste de la page : on retombe sur null et
   // NexusTempo.analyserMeteo affiche honnêtement "Météo indisponible".
   const DELAI_METEO_MS = 8000;
-  async function recupererMeteo(joursExploitables) {
+  async function recupererMeteo(joursExploitables, { latitude, longitude, timezone }) {
     if (!joursExploitables.length) return null;
     const dates = joursExploitables.map(j => j.date).sort();
     const debut = dates[0], fin = dates[dates.length - 1];
-    const { latitude, longitude, timezone } = NexusTempo.COORDONNEES_STATION;
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}&start_date=${debut}&end_date=${fin}&daily=precipitation_sum,temperature_2m_max,temperature_2m_min&timezone=${encodeURIComponent(timezone)}`;
     // Délai maximal (03/12/2026, BANC-GERANT-TEMPO-V1) : Open-Meteo est un service externe, attendu dans le flux principal.
     // Sans délai, un service qui ne répond pas laissait la page en chargement malgré « jamais bloquante ». Au dépassement,
@@ -266,6 +272,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   };
   const SOURCE_STATUT_STYLE = {
     connectee: { bg: 'var(--green-dim)', fg: 'var(--green)', label: 'Connectée' },
+    non_connectee: { bg: 'var(--panel-raised)', fg: 'var(--amber)', label: 'Non connectée' },
     prevue: { bg: 'var(--panel-raised)', fg: 'var(--text-dim)', label: 'Prévue' },
   };
 
@@ -376,9 +383,12 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     // Météo (25/07/2026) — source externe, jamais bloquante : un échec
     // réseau retombe sur meteoParDate=null et NexusTempo.analyserMeteo
     // l'annonce clairement au lieu de deviner.
-    const meteoParDate = await recupererMeteo(joursExploitables);
+    // MULTISITE-B1 : sans coordonnées du site (ou sans fuseau lisible), aucun appel réseau et le bloc le dit.
+    const localisation = await NexusLocalisationSite.lire(nexusClient, siteId);
+    const motifMeteo = NexusLocalisationSite.motifMeteo(localisation, fuseauStation);
+    const meteoParDate = motifMeteo ? null : await recupererMeteo(joursExploitables, { latitude: localisation.latitude, longitude: localisation.longitude, timezone: fuseauStation });
     const joursAvecMeteo = NexusTempo.croiserMeteo(joursExploitables, meteoParDate);
-    const analyseMeteo = NexusTempo.analyserMeteo(joursAvecMeteo);
+    const analyseMeteo = motifMeteo ? NexusTempo.meteoNonLisible(motifMeteo) : NexusTempo.analyserMeteo(joursAvecMeteo);
 
     // Scanner Stock (25/07/2026) — deuxième source interne connectée.
     // stockParDate ne contient qu'un instantané par jour LOCAL
@@ -840,6 +850,10 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // assez d'occurrences chacun (voir NexusTempo.analyserMeteo).
   // ------------------------------------------------------------
   function renderMeteo(analyseMeteo) {
+    if (analyseMeteo.code) {
+      const lien = analyseMeteo.lien ? ` <a href="${analyseMeteo.lien}">${analyseMeteo.libelleLien}</a>` : '';
+      return `<div class="saison-panel"><div class="saison-etat">${analyseMeteo.message}${lien}</div></div>`;
+    }
     if (!analyseMeteo.disponible) {
       return `<div class="saison-panel"><div class="saison-etat">🌦️ ${analyseMeteo.message}</div></div>`;
     }
@@ -858,6 +872,8 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // corrélation par jour, honnêtement "non mesurable" tant que Scanner
   // Stock ne recalcule pas son indice à un rythme quotidien régulier.
   // ------------------------------------------------------------
+  // MODULES-RETRAIT : Scanner Stock retiré du registre -> plus aucun calcul n'alimente stock_sante_historique ; on dit « arrêté », sans extrapoler ni supprimer.
+  function stockRetire() { return !!(window.NexusNavigation && NexusNavigation.estRetire && NexusNavigation.estRetire(NexusNavigation.parId('mod-scanner-stock'))); }
   function renderStock(analyseStock, etatStockActuel, etatInventaireActuel) {
     let html = '';
     if (etatStockActuel) {
@@ -866,7 +882,9 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
         <div class="saison-row"><span class="saison-mois">Risque estimé</span><span class="saison-val">${fmtEur(etatStockActuel.risqueEstimeEur)}</span></div>
         <div class="saison-row"><span class="saison-mois">Références à traiter</span><span class="saison-val">${etatStockActuel.nbASurveiller + etatStockActuel.nbAVerifier}</span></div>
       </div>
-      <div class="section-note">État Scanner Stock au ${fmtDateCourt(etatStockActuel.date)} — dernier calcul connu, pas une moyenne.</div>`;
+      <div class="section-note" data-stock-note="${stockRetire() ? 'arrete' : 'actuel'}">${stockRetire()
+        ? `Historique arrêté le ${fmtDateCourt(etatStockActuel.date)}. Aucun calcul plus récent n'est enregistré ; les chiffres ci-dessus sont ceux de ce dernier calcul.`
+        : `État Scanner Stock au ${fmtDateCourt(etatStockActuel.date)} — dernier calcul connu, pas une moyenne.`}</div>`;
     } else {
       html += `<div class="saison-panel"><div class="saison-etat">📦 Aucune donnée Scanner Stock disponible pour l'instant.</div></div>`;
     }
@@ -954,10 +972,10 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
   // ------------------------------------------------------------
   // Bloc Architecture — sources de données déjà connectées vs prévues.
   // ------------------------------------------------------------
-  function renderSources() {
-    return `<div class="sources-grid">${NexusTempo.SOURCES_DONNEES.map(s => {
+  function renderSources(sources) {
+    return `<div class="sources-grid">${sources.map(s => {
       const st = SOURCE_STATUT_STYLE[s.statut];
-      return `<div class="source-row"><span class="source-nom">${s.nom}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
+      return `<div class="source-row"><span class="source-nom">${s.nom}${s.raison ? ` : ${s.raison}` : ''}</span><span class="source-statut" style="background:${st.bg}; color:${st.fg};">${st.label}</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -1028,11 +1046,14 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
     const sousTitreDecouvertes = joursExploitables.length < 7
       ? 'Chaque journée enregistrée augmente la précision de Tempo.'
       : (nbDecouvertes ? `${nbDecouvertes} tendance${nbDecouvertes > 1 ? 's' : ''} détectée${nbDecouvertes > 1 ? 's' : ''}` : 'Aucune tendance fiable détectée.');
-    const nbSourcesConnectees = NexusTempo.SOURCES_DONNEES.filter(s => s.statut === 'connectee').length;
-    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${NexusTempo.SOURCES_DONNEES.length}`;
+    // MULTISITE-B1 : la météo n'est comptée connectée que si le bloc « Non disponible » ne la déclare pas illisible (même motif).
+    const sourcesAffichees = NexusTempo.sourcesAffichees(analyseMeteo.code || null);
+    const nbSourcesConnectees = sourcesAffichees.filter(s => s.statut === 'connectee').length;
+    const sourceMeteoNonConnectee = sourcesAffichees.find(s => s.id === 'meteo' && s.raison);
+    const sousTitreSources = `${nbSourcesConnectees} source${nbSourcesConnectees > 1 ? 's' : ''} connectée${nbSourcesConnectees > 1 ? 's' : ''} sur ${sourcesAffichees.length}${sourceMeteoNonConnectee ? ` · Météo : ${sourceMeteoNonConnectee.raison}` : ''}`;
     const sousTitreMeteo = analyseMeteo.disponible
       ? `Écart pluie/sec mesuré (${analyseMeteo.joursPluie.nbJours} vs ${analyseMeteo.joursSecs.nbJours} jours)`
-      : (analyseMeteo.message.startsWith('Météo indisponible') ? 'Météo indisponible pour le moment' : 'Corrélation non encore mesurable');
+      : (analyseMeteo.code ? (analyseMeteo.code === 'coordonnees' ? 'Non disponible : coordonnées du site à renseigner' : 'Non disponible pour le moment') : (analyseMeteo.message.startsWith('Météo indisponible') ? 'Météo indisponible pour le moment' : 'Corrélation non encore mesurable'));
     const sousTitreStock = etatStockActuel
       ? `Indice ${Math.round(etatStockActuel.indiceConfiance)}/100 · ${fmtEur(etatStockActuel.risqueEstimeEur)} de risque estimé`
       : 'Aucune donnée Scanner Stock pour l\'instant';
@@ -1074,7 +1095,7 @@ footer{margin-top:auto; padding:20px 20px 24px; font-family:var(--mono); font-si
 
       ${accordion('accDecouvertes', 'Tendances découvertes', `<div class="section">${renderDecouvertes(decouvertes)}</div>`, false, { sousTitre: sousTitreDecouvertes, badge: nbDecouvertes ? String(nbDecouvertes) : null })}
 
-      ${accordion('accSources', 'Sources de données', `${renderSources()}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
+      ${accordion('accSources', 'Sources de données', `${renderSources(sourcesAffichees)}<div class="section-note">NEXUS Tempo est conçu pour accueillir de nouvelles sources sans tout reconstruire : chaque source "Prévue" s'activera dès qu'elle sera branchée, sans jamais remplacer une donnée manquante par une estimation.</div>`, false, { sousTitre: sousTitreSources })}
       </div>
     `;
     branchBoutonMission(decision, siteId, employee);

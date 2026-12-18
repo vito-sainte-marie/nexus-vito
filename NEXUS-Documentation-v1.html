@@ -180,7 +180,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261215-pa1c"></script>
+<script src="nexus-auth.js?v=20261218b1"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
@@ -258,7 +258,6 @@
       etapes: [
         { id: 'brief', texte: "voir l'état des lieux en 5 minutes" },
         { id: 'cockpit', texte: 'traiter les priorités du jour' },
-        { id: 'cin', texte: "comprendre pourquoi un résultat évolue" },
         { id: 'journal', texte: "retrouver le déroulé exact d'une journée" },
       ],
     },
@@ -274,7 +273,6 @@
     'ameliorer-marge': {
       titre: 'Pour améliorer votre marge, NEXUS vous recommande :',
       etapes: [
-        { id: 'scanner', nomAffiche: 'Marge+ (Scanner NEXUS)', texte: 'identifier les catégories et produits concernés' },
         { id: 'produits', texte: 'descendre jusqu\'à la référence' },
         { id: 'capital', texte: "suivre l'impact de la décision" },
       ],
@@ -292,7 +290,6 @@
       etapes: [
         { id: 'inventaire', texte: "compter à l'ouverture et à la clôture du poste" },
         { id: 'controle-inventaire', texte: 'trancher les écarts remontés du terrain' },
-        { id: 'scanner-stock', texte: 'prioriser les prochains comptages' },
         { id: 'rappels', texte: 'ne pas oublier le jaugeage carburant' },
       ],
     },
@@ -325,7 +322,7 @@
       donneesSources: "Ventes et marge du catalogue produits, écarts de caisse déjà détectés par Verify, priorités de comptage stock — rien n'est simulé.",
     },
     {
-      id: 'cin', module: 'mod-centre-intelligence', groupe: 'piloter', icone: '💡', nom: "Centre d'Intelligence NEXUS", href: 'NEXUS-Centre-Intelligence-v1.html',
+      id: 'cin', module: 'mod-centre-intelligence', groupe: 'piloter', retire: 'Module retiré du menu le 17/12/2026. La page reste accessible par son adresse ; aucune donnée n\'est supprimée.', icone: '💡', nom: "Centre d'Intelligence NEXUS", href: 'NEXUS-Centre-Intelligence-v1.html',
       role: 'Manager', forfait: null, intentions: ['comprendre-activite'],
       aQuoiCaSert: "Comprenez pourquoi un résultat évolue, identifiez les causes probables et approfondissez les décisions à prendre.",
       quandUtiliser: "Quand une alerte ou un chiffre vous interpelle ailleurs (Brief, Cockpit, Scanner) et que vous voulez comprendre le « pourquoi » avant d'agir.",
@@ -346,7 +343,7 @@
       donneesSources: "Montant estimé au moment de la validation de chaque décision — jamais un chiffre d'affaires vérifié après coup, le vocabulaire reste toujours « valeur identifiée / estimée ».",
     },
     {
-      id: 'scanner', module: 'mod-scanner', groupe: 'piloter', icone: '🔎', nom: 'Scanner NEXUS', href: 'NEXUS-Scanner-v1.html',
+      id: 'scanner', module: 'mod-scanner', groupe: 'piloter', retire: 'Module retiré du menu le 17/12/2026. La page reste accessible par son adresse ; aucune donnée n\'est supprimée.', icone: '🔎', nom: 'Scanner NEXUS', href: 'NEXUS-Scanner-v1.html',
       role: 'Manager', forfait: 'professional', intentions: ['augmenter-ventes', 'ameliorer-marge'],
       aQuoiCaSert: "Repérez en un coup d'œil ce qui rapporte vraiment dans votre magasin — quelles catégories, quels produits — et détectez les écarts de marge à corriger.",
       quandUtiliser: "Une fois par semaine ou par mois, pour prioriser où porter votre attention commerciale et générer une mission terrain directement depuis une opportunité repérée.",
@@ -400,7 +397,7 @@
       donneesSources: "Ventes importées par fichier, stock de départ, livraisons saisies avec leur prix d'achat facturé et prix d'achat de référence. Un résultat est dit estimé tant qu'un élément n'est pas confirmé.",
     },
     {
-      id: 'scanner-stock', module: 'mod-scanner-stock', groupe: 'performer', icone: '📉', nom: 'Scanner Stock', href: 'NEXUS-Scanner-Stock-v1.html',
+      id: 'scanner-stock', module: 'mod-scanner-stock', groupe: 'performer', retire: 'Module retiré du menu le 17/12/2026. La page reste accessible par son adresse ; aucune donnée n\'est supprimée.', noteRetrait: "Écart de stock négatif au relevé du 16/12/2026. Scanner Stock compte 76 références négatives par libellé sur tout l'historique, puis 49 après exclusion par nom et par catégorie (46 lignes du 16/12 et 3 d'anciens relevés) ; les 27 exclues sont 26 cartes prépayées et 1 acompte. Optima compte 72 références négatives, dont 1 service déclaré, soit 71. La règle d'Optima est la règle de référence ; rien n'est modifié. Les recharges sortiront d'Optima avec VENTE-COMMISSION.", icone: '📉', nom: 'Scanner Stock', href: 'NEXUS-Scanner-Stock-v1.html',
       role: 'Manager', forfait: null, intentions: ['maitriser-stocks', 'ameliorer-marge'],
       aQuoiCaSert: "Répondez à « où perdez-vous de l'argent en stock ? » — les écarts entre ce qui est compté et ce qui devrait être là.",
       quandUtiliser: "Pour prioriser vos prochains comptages plutôt que de tout recompter au hasard.",
@@ -617,6 +614,8 @@
           <span class="moteur-chevron">›</span>
         </summary>
         <div class="moteur-corps">
+          ${m.retire ? `<div class="bloc" data-retire-note="${m.module}"><div class="bloc-texte"><b>${m.retire}</b></div></div>` : ''}
+          ${m.noteRetrait ? `<div class="bloc" data-ecart-stock-negatif="1"><div class="bloc-label">🔹 Écart 49 / 71 (stock négatif)</div><div class="bloc-texte">${m.noteRetrait}</div></div>` : ''}
           <div class="moteur-badges">
             <span class="badge badge-role">${m.role}</span>
             ${badgeForfait(m.forfait)}
