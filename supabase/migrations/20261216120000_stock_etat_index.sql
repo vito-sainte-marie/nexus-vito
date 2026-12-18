@@ -21,6 +21,21 @@
 --       n'exclurait aucune ligne, et PostgreSQL 17 retire de la requête la clause
 --       « quantite_stock is not null », ce qui peut empêcher de prouver un tel prédicat.
 --
+-- I1 sur les données actuelles (Guardian, 7846771032, 18/12, mesure en lecture seule sur le site
+-- pilote) : aucun relevé ne porte de code-barres. I1 n'indexe donc aucune ligne aujourd'hui, et
+-- c'est I2 qui porte le gain. I1 est GARDÉ, pour une raison de structure, à confirmer par mesure :
+--   * le filtre de `si` est un OU de deux bras ; pour remplacer le parcours séquentiel par un
+--     BitmapOr, le planificateur doit trouver un chemin d'index pour CHACUN des bras. Sans I1,
+--     le bras code-barres n'a pas d'index utilisable et le parcours séquentiel risque de rester,
+--     même avec I2 (lecture d'agent sur banc, non mesurée) ;
+--   * I1 est partiel sur un code-barres non vide : vide aujourd'hui, sa taille devrait se réduire
+--     à quelques pages et son coût d'écriture, à chaque relevé importé, à l'évaluation de son
+--     prédicat, sans entrée d'index tant que le code-barres reste vide.
+-- À mesurer par Guardian sur Test : taille de I1 (pg_relation_size), durée de sa création, coût
+-- d'écriture d'un import avec et sans I1, et plan de la fonction sans I1 (I1 retiré dans une
+-- transaction annulée) pour savoir si I2 seul est pris. Le retrait de I1 est une question posée à
+-- Guardian : il ne se fait pas sans son accord.
+--
 -- Hors lot : la fonction et son enveloppe ne changent pas ; loc_zone (vide aujourd'hui) n'est pas
 -- indexée ; l'index sur expression coalesce(...) de 20260831134402 (l.8), que la fonction n'utilise
 -- pas, reste en place.

@@ -26,6 +26,12 @@
 //   RÈGLE 7. Aucun identifiant de site n'est écrit en dur : le site est lu en paramètre.
 //   RÈGLE 8. La migration du lot et la fonction qu'elle accélère gardent leur empreinte Git : les
 //            outils ne changent ni règle ni résultat.
+//   RÈGLE 9. Les valeurs par défaut du volume sont celles que Guardian a mesurées en Production
+//            (7846771032) : part_avec_code_barres 0, part_hors_produits 1, 2 926 articles, 9 jours,
+//            123 produits ; l'hypothèse 0,60 a disparu ; part_hors_produits = 1 est accepté et ne
+//            fait correspondre aucun produit ; l'ordre (releve_le, importe_le) reste sans ex aequo ;
+//            le jeu mixte optionnel est documenté ; la migration documente pourquoi I1 est gardé et
+//            pose son retrait en question à Guardian.
 //
 // Chaque règle est éprouvée par des mutants : une copie altérée, en mémoire, que la vérification
 // DOIT refuser.
@@ -45,7 +51,7 @@ const NOMS = {
   part: 'stock-etat-volume-mesure-part.sql',
 };
 const BLOBS = {
-  '20261216120000_stock_etat_index.sql': 'd5c9116e4a0a58965151e92f8f96a5e58e27a726',
+  '20261216120000_stock_etat_index.sql': '26e1e5a0f3a1a85b89afde77bbcbf828cb55c470',
   '20260831134506_stock_rpc_optimisee_sans_vue_lente.sql': '23a85f9d42680e877e129c327125862424fb5e10',
   '20260904175723_verrouiller_rpc_stock_par_site.sql': '13f565aad2c610c02f462c02298fd63693ce01b0',
 };
@@ -211,6 +217,30 @@ function verifierAucunSiteEnDur(t) {
   }
 }
 
+// RÈGLE 9
+const DEFAUTS = [
+  ['\\set part_avec_code_barres 0\n', 'part_avec_code_barres 0 par défaut'],
+  ['\\set part_hors_produits 1\n', 'part_hors_produits 1 par défaut'],
+  ['\\set nb_articles 2926\n', 'nb_articles 2926 par défaut'],
+  ['\\set nb_jours 9\n', 'nb_jours 9 par défaut'],
+  ['\\set nb_produits 123\n', 'nb_produits 123 par défaut'],
+];
+function verifierParametresMesures(t, migration) {
+  const v = t.volume;
+  for (const [attendu, nom] of DEFAUTS) assert.ok(v.includes(attendu), `volume : ${nom} absent`);
+  assert.ok(!/0[.,]60\b/.test(v), 'volume : l\'hypothèse 0,60 est encore écrite');
+  const p = plat(v);
+  assert.ok(p.includes("if v_part_hors not between 0 and 1 then raise exception"), 'volume : part_hors_produits = 1 refusé');
+  assert.ok(p.includes('v_nb_corresp := least(v_nb_produits, round(v_nb_articles * (1 - v_part_hors)))::int;'),
+    'volume : la correspondance produit ne suit pas part_hors_produits');
+  assert.ok(!/when g\.a <= v_nb_produits/.test(p), 'volume : un produit correspond encore sans passer par nb_corresp');
+  assert.ok(p.includes('make_interval(mins => g.k) + make_interval(secs => g.a)'), 'volume : importe_le peut faire des ex aequo');
+  assert.ok(v.includes('SECOND JEU, MIXTE, OPTIONNEL') && v.includes('-v part_avec_code_barres=0.5'),
+    'volume : le jeu mixte optionnel n\'est pas documenté');
+  assert.ok(migration.includes('Le retrait de I1 est une question posée') && migration.includes('pg_relation_size'),
+    'migration : la question sur I1 et ce qu\'il faut mesurer ne sont pas écrits');
+}
+
 // RÈGLE 8
 function verifierEmpreintes(contenus) {
   for (const [nom, blob] of Object.entries(BLOBS)) {
@@ -219,6 +249,7 @@ function verifierEmpreintes(contenus) {
 }
 
 const t = lire();
+const MIGRATION_LOT = '20261216120000_stock_etat_index.sql';
 const contenus = Object.fromEntries(Object.keys(BLOBS).map(n => [n, fs.readFileSync(path.join(MIGRATIONS, n), 'utf8')]));
 const regles = [
   ['RÈGLE 1 présence', () => verifierPresence(t)],
@@ -229,6 +260,7 @@ const regles = [
   ['RÈGLE 6 comparaison J0 J1 J2', () => verifierComparaison(t)],
   ['RÈGLE 7 aucun site en dur', () => verifierAucunSiteEnDur(t)],
   ['RÈGLE 8 migration et fonction inchangées', () => verifierEmpreintes(contenus)],
+  ['RÈGLE 9 paramètres mesurés, jeu mixte, question I1', () => verifierParametresMesures(t, contenus[MIGRATION_LOT])],
 ];
 for (const [nom, fn] of regles) testSync(nom, fn);
 
@@ -260,6 +292,15 @@ const mutants = [
   ['site de test en dur', () => verifierAucunSiteEnDur(remplacer('part', "where site = :'site' and quantite_theorique", "where site = 'quelconque' and quantite_theorique"))],
   ['migration modifiée', () => verifierEmpreintes({ ...contenus, '20261216120000_stock_etat_index.sql': contenus['20261216120000_stock_etat_index.sql'] + '\n' })],
   ['fonction modifiée', () => verifierEmpreintes({ ...contenus, '20260831134506_stock_rpc_optimisee_sans_vue_lente.sql': contenus['20260831134506_stock_rpc_optimisee_sans_vue_lente.sql'].replace('limit 1', 'limit 2') })],
+  ['défaut part_avec_code_barres remis à 0.60', () => verifierParametresMesures(remplacer('volume', '\\set part_avec_code_barres 0\n', '\\set part_avec_code_barres 0.60\n'), contenus[MIGRATION_LOT])],
+  ['défaut part_hors_produits remis à 0.50', () => verifierParametresMesures(remplacer('volume', '\\set part_hors_produits 1\n', '\\set part_hors_produits 0.50\n'), contenus[MIGRATION_LOT])],
+  ['défaut nb_jours changé', () => verifierParametresMesures(remplacer('volume', '\\set nb_jours 9\n', '\\set nb_jours 1\n'), contenus[MIGRATION_LOT])],
+  ['hypothèse 0,60 réécrite en commentaire', () => verifierParametresMesures(remplacer('volume', '-- FORME DU JEU :', '-- part_avec_code_barres = 0.60 (hypothèse)\n-- FORME DU JEU :'), contenus[MIGRATION_LOT])],
+  ['part_hors_produits = 1 refusé', () => verifierParametresMesures(remplacer('volume', 'if v_part_hors not between 0 and 1 then', 'if v_part_hors < 0 or v_part_hors >= 1 then'), contenus[MIGRATION_LOT])],
+  ['correspondance qui ignore part_hors_produits', () => verifierParametresMesures(remplacer('volume', 'least(v_nb_produits, round(v_nb_articles * (1 - v_part_hors)))::int', 'least(v_nb_produits, v_nb_articles)'), contenus[MIGRATION_LOT])],
+  ['passe retirée de importe_le (ex aequo)', () => verifierParametresMesures(remplacer('volume', '+ make_interval(mins => g.k) ', ''), contenus[MIGRATION_LOT])],
+  ['jeu mixte non documenté', () => verifierParametresMesures(remplacer('volume', 'SECOND JEU, MIXTE, OPTIONNEL', 'SECOND JEU'), contenus[MIGRATION_LOT])],
+  ['question I1 retirée de la migration', () => verifierParametresMesures(t, contenus[MIGRATION_LOT].replace('Le retrait de I1 est une question posée', 'I1 est retiré'))],
 ];
 for (const [nom, fn] of mutants) {
   testSync(`mutant refusé : ${nom}`, () => assert.throws(fn, assert.AssertionError));
