@@ -143,6 +143,24 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 
 Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Chaque bloquant peut être `fait` en lecture seule : `equipe_auth` et `import_worker_ocr` se prouvent indirectement (gestes 1 et 10). `prete` est donc atteignable ; l'épreuve `test_mise_en_route_etat_20261219.js` le vérifie sur un état où tout ce qui peut être fait l'est. Les éléments « à vérifier par le créateur » restants sont dégradés ou facultatifs : ils n'empêchent pas `prete`. Un dégradé non fait, `calendrier_site` par exemple, compte dans N sans empêcher `prete` ; un facultatif, `supervision_referentiel` par exemple, sort de N.
 
+## Clore la mise en route
+
+Décision du gérant relayée par Guardian (7846635630, point 2) : l'écran « Mise en route » ne sert qu'à l'ouverture d'une station. Une fois la mise en route close, la page n'est plus ouvrable.
+
+- **État persistant** : la colonne `sites.mise_en_route_close_le` (timestamptz, nullable, sans défaut), créée par `supabase/migrations/20261219110000_sites_mise_en_route_close_le.sql`. `null` : mise en route en cours, l'écran est ouvrable. Une date : mise en route close à cette date.
+- **Qui** : le créateur.
+- **Où** : sur l'écran « Mise en route », le bouton « Clore la mise en route », actif seulement quand `prete` est vrai, avec une confirmation dans la page. L'écran et ses épreuves appartiennent à l'agent des pages.
+- **Droit** : l'écriture passe par la politique existante `createur_update_sites` (`supabase/migrations/20260728140338_rls_cleanup_merge_duplicate_policies_and_initplan.sql` l.469-471), UPDATE pour authenticated, `using` et `with check` sur `(select je_suis_createur())`. Elle n'exige pas `acces_createur_autorise`. La migration n'ajoute aucun GRANT, aucune politique, aucune fonction SECURITY DEFINER. Le dépôt ne porte aucun `GRANT UPDATE (colonnes)` limité sur `sites` (GRANT de table, `supabase/migrations/20260101000000_baseline_pre_existing_schema.sql` l.1701-1703) : la colonne n'a pas de droit à recevoir.
+- **Preuve** : `select mise_en_route_close_le from public.sites where site_id = :site;` rend une date.
+- **Reprise** : la migration clôt le site pilote à sa date d'application, seulement si sa colonne est encore `null`. C'est la seule exception nommée. Le second site reste `null` jusqu'au geste du créateur.
+- **Réouverture** : hors écran. Le créateur remet la colonne à `null`, sur GO du gérant :
+
+```sql
+update public.sites set mise_en_route_close_le = null where site_id = :site;
+```
+
+- `mise_en_route_etat` ne change pas et ne lit pas cette colonne : l'épreuve `test_sites_mise_en_route_close_le_20261219.js` vérifie que le blob de `20261219100000` reste `c890d703`.
+
 ## Ce que ce document ne prouve pas
 
 - Les politiques de lecture citées sont celles du dépôt. 22 migrations ont été appliquées sans fichier : la colonne `dernier_battement` et les politiques `select_shifts`, `select_employees` et `select_gestion_moteur_documentaire_etat` sont lues dans le dépôt, pas mesurées. Guardian vérifie le comportement de la fonction sur Test, avec un JWT simulé par rôle (gérant, employé, créateur avec et sans consentement), avant toute promotion.
