@@ -20,7 +20,7 @@ La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat
 - **Ordre** (`rang`) : `acces_site`, puis bloquants non faits, dégradés non faits, éléments faits, et enfin les facultatifs.
 - **Bloquant partiel** : état `partiel`, classe `bloquant`. La mention « Bloque l'ouverture » est affichée par la page, pas par la fonction.
 - **`prete`** : vrai seulement si le site est lisible, qu'aucun bloquant n'est `a_faire` ou `partiel` (`n_bloquants_restants = 0`) et qu'aucun bloquant n'est `inconnu` (`n_inconnus_bloquants = 0`). Un bloquant `inconnu` laisse la station « Presque prête ».
-- **Performance** : chaque lecture est une existence filtrée par site (`exists (select 1 … where site = p_site …)`) ou la ligne du site par sa clé primaire ; aucun `count(*)`, aucune boucle, et `stock_releves` n'est pas lu. Plafond visé : 500 ms côté serveur pour un site, à mesurer par Guardian sur Test (plan d'exécution et durée).
+- **Performance** : chaque lecture est une existence filtrée par site (`exists (select 1 … where site = p_site …)`) ou la ligne du site par sa clé primaire ; aucun `count(*)`, aucune boucle, et `stock_releves` n'est pas lu. Plafond visé : 500 ms côté serveur pour un site. Mesure de Guardian sur Test (7841401159, blob `c890d703`, PostgreSQL 17.6) : `Function Scan` de 23 lignes, 13,3 ms à chaud, 90 tampons lus en cache, aucune lecture disque ; 157 ms au premier appel à froid.
 - **États** :
   - `fait` : constaté ;
   - `partiel` : commencé, incomplet ;
