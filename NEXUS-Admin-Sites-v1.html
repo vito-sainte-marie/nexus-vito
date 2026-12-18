@@ -22,7 +22,7 @@
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-site-creation.js?v=20261217fz"></script>
-<script src="nexus-mise-en-route.js?v=20261219mer5"></script>
+<script src="nexus-mise-en-route.js?v=20261220mer6"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -275,7 +275,7 @@
       <div class="card" id="cardMiseEnRoute">
         <div class="section-label">Mise en route — ${siteActif.site_id}</div>
         ${siteActif.mise_en_route_close_le
-          ? `<div class="note" id="miseEnRouteClose" style="font-size:12.5px; color:var(--text-mid); line-height:1.5;">${NexusMiseEnRoute.ligneCloseAdminHtml({ le: siteActif.mise_en_route_close_le, fuseau: siteActif.fuseau_horaire })}</div>`
+          ? `<div class="note" id="miseEnRouteClose" style="font-size:12.5px; color:var(--text-mid); line-height:1.5;">${NexusMiseEnRoute.ligneCloseAdminHtml({ le: siteActif.mise_en_route_close_le, fuseau: siteActif.timezone })}</div>`
           : `<div class="note" style="font-size:12.5px; color:var(--text-mid); line-height:1.5; margin-bottom:12px;">Où en est l'ouverture de ce site : étapes faites, étapes bloquantes et où agir. Lecture seule, avec le même accord d'accès que la consultation.</div>
         <button class="btn btn-secondary" id="btnMiseEnRoute" style="margin-top:0;">Ouvrir la mise en route →</button>
         <div class="msg" id="msgMiseEnRoute"></div>`}
