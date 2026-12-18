@@ -53,6 +53,8 @@
   .card{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:18px; margin-bottom:14px;}
   .section-label{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
   .section-label::after{content:''; flex:1; height:1px; background:var(--hairline);}
+  .mer-carte-grand{font-variant-numeric:tabular-nums; font-size:20px; font-weight:600; margin-bottom:4px;}
+  .mer-carte-ligne{font-size:12.5px; color:var(--text-mid); line-height:1.5; margin-bottom:10px;}
   .note{font-family:var(--sans); font-size:11.5px; color:var(--text-mid); line-height:1.5; margin:-4px 0 12px;}
   #cardLocalisationSite .tr-title{display:block; font-size:13px; font-weight:600;}
   #cardLocalisationSite .tr-desc{font-size:11.5px; color:var(--text-mid); margin-top:3px; line-height:1.5; font-weight:400;}
@@ -281,7 +283,7 @@
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="nexus-build.js"></script>
-<script defer src="nexus-auth.js?v=20261218b1"></script>
+<script defer src="nexus-auth.js?v=20261219c1"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
 <script defer src="nexus-icones.js?v=20261216ico"></script>
 <script defer src="nexus-navigation.js?v=20261217-retrait"></script>
@@ -301,6 +303,7 @@
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-paye-moteur.js?v=20261125-2330"></script>
 <script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
+<script defer src="nexus-mise-en-route.js?v=20261219mer5"></script>
 </head>
 <body>
 <div class="phone">
@@ -376,10 +379,15 @@
              demande de Frédéric : "très peu modifiés", pas besoin de deux
              cartes pleines). ids/logique JS inchangés
              (afficherProprietesDuSite). -->
+        <!-- MULTISITE-C1 : carte « Mise en route » (gérant, créateur), tant que la station n'est pas prête ; une fois prête, la seule ligne de la carte « Site & forfait ».
+             Lecture seule de mise_en_route_etat via nexus-mise-en-route.js ; masquée tant que la lecture n'a pas répondu. -->
+        <div class="card" id="cardMiseEnRoute" hidden></div>
+
         <div class="card" id="cardIdentiteSite">
           <div class="section-label">Site &amp; forfait</div>
           <div id="identiteSiteNom" class="note" style="margin:0 0 10px; font-size:13px; color:var(--text);">Chargement…</div>
           <div id="forfaitActuel" class="forfait-actuel essential">Chargement…</div>
+          <div class="note" id="ligneMiseEnRoutePrete" style="margin-top:8px;" hidden></div>
           <div class="note" style="margin-top:8px;">Ce choix n'est pas modifiable depuis cet écran — seul le créateur NEXUS peut attribuer ou changer le forfait d'un site, depuis l'administration multi-site.</div>
         </div>
 
@@ -2169,6 +2177,22 @@
     if (elSummarySite) elSummarySite.innerHTML = `Site : <b>${nomSite}</b>`;
     if (elSummaryForfait) elSummaryForfait.innerHTML = `Forfait : <b>${forfaitCourt}</b>`;
     if (elIdentiteSite) elIdentiteSite.innerHTML = `<b style="color:var(--text); font-size:14px;">${nomSite}</b><div class="note" style="margin:6px 0 0;">Identifiant technique : ${employee.site_id}. Le nom se modifie uniquement depuis l'administration multi-site (créateur NEXUS).</div>`;
+  })();
+
+  // MULTISITE-C1 : carte « Mise en route ». Même lecture que l'écran dédié (une seule voix : la fonction mise_en_route_etat), aucune écriture, aucun calcul ici.
+  // Lecture en échec (fonction absente, droit refusé) : une ligne claire et le lien, jamais un « à faire » inventé.
+  (async function afficherMiseEnRoute() {
+    if (!window.NexusMiseEnRoute || !(employee.role === 'gerant' || employee.est_createur === true)) return;
+    const carte = document.getElementById('cardMiseEnRoute'), ligne = document.getElementById('ligneMiseEnRoutePrete');
+    // Station close (état persistant) : plus de carte, une ligne discrète « Station ouverte le … ». Lecture impossible : carte d'erreur, jamais « close » inventé.
+    const clos = await NexusMiseEnRoute.lireClos(nexusClient, employee.site_id);
+    if (clos.etat === 'erreur') { carte.innerHTML = NexusMiseEnRoute.carteErreurHtml(); carte.hidden = false; return; }
+    if (clos.etat === 'close') { ligne.innerHTML = NexusMiseEnRoute.ligneOuverteHtml(clos); ligne.hidden = false; return; }
+    const lecture = await NexusMiseEnRoute.lire(nexusClient, employee.site_id);
+    if (lecture.etat === 'erreur') { carte.innerHTML = NexusMiseEnRoute.carteErreurHtml(); carte.hidden = false; return; }
+    if (lecture.etat !== 'ok' || !lecture.modele.accesLisible) return;
+    if (NexusMiseEnRoute.statut(lecture.modele.synthese) === 'prete') { ligne.innerHTML = NexusMiseEnRoute.ligneDiscreteHtml(); ligne.hidden = false; return; }
+    carte.innerHTML = NexusMiseEnRoute.carteHtml(lecture.modele); carte.hidden = false;
   })();
 
   // ------------------------------------------------------------

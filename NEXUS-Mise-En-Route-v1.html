@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07131E">
+<title>Mise en route · NEXUS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@500&display=swap" rel="stylesheet">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<style>
+/* MULTISITE-C1, écran de mise en route (fiche 7828091553, arbitrages 7828638476 ; NEXUS-REFERENTIEL-CONCEPTION v1.3).
+   Jetons de page = ceux de Mes objectifs (Nuit ici, Jour dans le second bloc). Aucune couleur en dur hors de ces deux blocs. */
+:root{
+  --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+  --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A; --t-red:#F0707A;
+  --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+  --mer-photo-fond:#0D202E; --mer-photo-texte:#EDF1F5; --mer-photo-texte-mid:#C9D3DC; --mer-photo-rgb:237,241,245; /* jetons propres à la photo : texte clair en Jour comme en Nuit, le thème Jour ne les redéfinit pas */
+  --cyan:var(--t-cyan); /* lu par la ligne de chargement commune (nexus-skeleton.css) */
+}
+:root[data-theme="jour"]{
+  --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
+  --t-text:#0F172A; --t-mid:#475569; --t-cyan:#0B7285; --t-green:#047857; --t-amber:#B45309; --t-red:#B91C1C;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans); min-height:100vh;}
+body{display:flex; justify-content:center;}
+a{color:var(--t-cyan);}
+.app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
+.header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
+/* En-tête photographique, même construction que NEXUS-Achats-v1.html : la photo est dans le HTML avec ses dimensions (aucun décalage), le côté gauche est un aplat sombre pour le titre.
+   Deux zones, deux règles, indépendantes du thème de la page pour ce qui est posé SUR la photo :
+   - sur la photo (large : tout l'en-tête ; étroit : les deux boutons posés sur la bande) : jetons --mer-photo-*, clairs en Jour comme en Nuit ;
+   - sous la photo (étroit seulement) : le texte suit le thème, avec les jetons normaux de l'en-tête partagé (--h-*).
+   La spécificité (.nx-entete.mer-entete) l'emporte sur nexus-entete.css, chargée après ce bloc. */
+.nx-entete.mer-entete{background:var(--mer-photo-fond);}
+.mer-entete .mer-photo{position:absolute; inset:0; z-index:-1;}
+.mer-entete .mer-photo img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
+.nx-entete.mer-entete .nx-surtitre, .nx-entete.mer-entete .nx-titre{color:var(--mer-photo-texte);}
+.nx-entete.mer-entete .mer-station{color:var(--mer-photo-texte-mid);}
+.nx-entete.mer-entete .nx-surtitre::after{background:var(--mer-photo-texte); opacity:.6;}
+.nx-entete.mer-entete .nx-corps{min-width:0;}
+.nx-entete.mer-entete > .menu-btn{position:absolute; top:10px; right:10px; z-index:2; margin:0; color:var(--mer-photo-texte); background:color-mix(in srgb, var(--mer-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--mer-photo-texte) 40%, transparent);}
+.nx-entete.mer-entete .nexus-retour-btn{--retour-fg:var(--mer-photo-texte); --retour-rgb:var(--mer-photo-rgb);}
+.mer-station{font:600 13px/1.3 var(--t-sans); min-height:1.3em; margin:2px 0 0;}
+@media (max-width:899px){
+  .nx-entete.mer-entete{display:block; min-height:0; padding:0; background:var(--h-panneau);}
+  .mer-entete .mer-photo{position:relative; inset:auto; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px;}
+  .mer-entete .mer-photo img{height:100%;}
+  .mer-entete > .nx-corps{padding:14px 18px 16px;}
+  .nx-entete.mer-entete .nx-surtitre{color:var(--h-cyan);}
+  .nx-entete.mer-entete .nx-surtitre::after{background:var(--h-cyan);}
+  .nx-entete.mer-entete .nx-titre{color:var(--h-texte);}
+  .nx-entete.mer-entete .mer-station{color:var(--h-mid);}
+  .nx-entete.mer-entete .nexus-retour-btn{position:absolute; top:10px; left:10px; margin:0; z-index:2; background:color-mix(in srgb, var(--mer-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--mer-photo-texte) 40%, transparent);}
+}
+.menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); border:1px solid var(--t-line); border-radius:20px; padding:0 14px; text-decoration:none; white-space:nowrap;}
+.menu-btn:focus-visible,.mer-action:focus-visible,.psec-head:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
+#corps{margin-top:14px;}
+/* mise en page : 375 px, tout s'empile, synthèse d'abord ; 1280 px, synthèse fixe à gauche, parcours à droite */
+.mer-sommaire{display:none;}
+.mer-gauche{display:flex; flex-direction:column; gap:14px;}
+.mer-page{display:grid; grid-template-columns:1fr; gap:14px; align-items:start;}
+@media (min-width:900px){.mer-page{grid-template-columns:300px 1fr;} .mer-gauche{position:sticky; top:16px; display:flex; flex-direction:column; gap:14px;} .mer-sommaire{display:block;} .mer-parcours{display:flex; flex-direction:column; gap:12px;}}
+.mer-parcours{display:flex; flex-direction:column; gap:12px;}
+.card{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
+.section-label{font-family:var(--t-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--t-mid); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
+.section-label::after{content:''; flex:1; height:1px; background:var(--t-line);}
+/* Accordéon de la maison (.psec de Paramètres Station) : un bloc par thème, un seul niveau de chevron */
+.psec{break-inside:avoid;}
+.psec-head{width:100%; min-height:44px; display:flex; align-items:center; gap:12px; background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:14px 16px; cursor:pointer; text-align:left; font-family:var(--t-sans); color:var(--t-text);}
+.psec-headtext{flex:1; min-width:0;}
+.psec-title{font-size:15px; font-weight:600; display:block;}
+.psec-chevron{font-size:12px; color:var(--t-mid); flex-shrink:0;}
+.psec.open .psec-chevron{transform:rotate(180deg);}
+.psec-body{display:none; padding:6px 2px 2px;}
+.psec.open .psec-body{display:block;}
+.mer-grand{font-family:var(--t-sans); font-variant-numeric:tabular-nums; font-size:28px; font-weight:600; line-height:1.2;}
+.mer-barre{height:8px; border-radius:4px; background:var(--t-raised); margin-top:12px; overflow:hidden;}
+.mer-barre-plein{display:block; height:100%; width:calc(var(--n) / var(--N) * 100%); background:var(--t-cyan); border-radius:4px;}
+.mer-statut{font-size:15px; font-weight:600; margin-top:12px;}
+.mer-synthese[data-statut="prete"] .mer-statut{color:var(--t-green);}
+.mer-statut-ligne,.mer-detail{font-size:13px; color:var(--t-mid); line-height:1.5; margin-top:4px;}
+.mer-theme-compte{font-family:var(--t-mono); font-size:12px; color:var(--t-mid); flex-shrink:0;}
+.mer-liste{list-style:none; margin-top:6px; padding:0 16px;}
+.mer-ligne{border-top:1px solid var(--t-line); padding:12px 0;}
+.mer-ligne-tete{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;}
+.mer-badge-zone{flex-shrink:0; margin-left:auto;}
+.mer-libelle{font-size:14px; font-weight:600; flex:1; min-width:0;}
+.mer-theme-nom{font-family:var(--t-mono); font-size:11px; font-weight:400; color:var(--t-mid); margin-left:6px;}
+.mer-mentions{margin-top:6px; display:flex; flex-wrap:wrap; gap:8px; font-size:12.5px;}
+.mer-mention{color:var(--t-amber); font-weight:600;}
+.mer-consigne{color:var(--t-mid);}
+.mer-nouveau{color:var(--t-green); font-weight:600;}
+.mer-action{display:inline-flex; align-items:center; min-height:44px; margin-top:6px; font-size:13px; font-weight:600; color:var(--t-cyan); border:1px solid var(--t-cyan); border-radius:8px; padding:0 14px; text-decoration:none;}
+.mer-premiers{margin-top:14px; padding-top:12px; border-top:1px solid var(--t-line);}
+.mer-premiers-titre{font-family:var(--t-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--t-mid); margin-bottom:6px;}
+.mer-liste-premiers{padding:0; margin-top:0;}
+.mer-premier{padding:8px 0;}
+.mer-sommaire-liste{list-style:none;}
+.mer-sommaire-lien{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; color:var(--t-text); text-decoration:none; font-size:14px;}
+.mer-sommaire-lien:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.mer-btn[disabled]{opacity:.5; cursor:not-allowed;}
+.mer-btn-sec{border-color:var(--t-line); color:var(--t-mid);}
+.mer-cloture-msg{color:var(--t-amber);}
+.mer-geste{display:block; margin-top:6px; font-size:12.5px; color:var(--t-mid);}
+.mer-etat{font-size:14.5px; line-height:1.5;}
+.mer-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
+.mer-btn{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; margin-top:8px;}
+.mer-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
+/* mise en évidence unique d'une étape passée à « fait » : jeton de durée du mouvement, aucune durée propre à la page */
+.mer-surligne{animation:mer-surligne calc(var(--m-d-fade, 320ms) * 2.5) var(--m-ease-out, ease-out) 1;}
+@keyframes mer-surligne{from{background:color-mix(in srgb, var(--t-green) 22%, transparent);} to{background:transparent;}}
+/* cascade courte : décalage plafonné à 80 % de la durée de révélation, donc 240 ms de décalage + 300 ms de révélation = 540 ms au plus (règle 7 de la section 11) */
+.mer-theme.m-in{--d:min(calc(var(--m-stagger, 60ms) * var(--i, 0)), calc(var(--m-d-reveal, 300ms) * .8));}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+</style>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="header nx-entete nx-entete--grand mer-entete" id="nexus-header">
+    <picture class="mer-photo" aria-hidden="true">
+      <img src="assets/mise-en-route/mise-en-route-entete-1200.webp" srcset="assets/mise-en-route/mise-en-route-entete-800.webp 800w, assets/mise-en-route/mise-en-route-entete-1200.webp 1200w, assets/mise-en-route/mise-en-route-entete-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
+    </picture>
+    <div class="nx-corps">
+      <p class="nx-surtitre">NEXUS · Station</p>
+      <h1 class="nx-titre">Mise en route</h1>
+      <p class="mer-station"><span class="nexus-nom-commerce"></span>&nbsp;</p>
+    </div>
+    <a href="NEXUS-App-v1.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu</a>
+  </header>
+  <div class="ch-ligne" aria-hidden="true"></div>
+  <p class="sous">Où en est l'ouverture de la station, ce qui reste et où agir.</p>
+  <main id="corps" aria-live="polite">
+    <section class="nsk-sec" data-racine data-state="wait" aria-label="Mise en route" id="merSection">
+      <div id="merContenu">
+        <div class="nsk" data-k="block" style="height:120px"></div>
+        <div class="nsk" data-k="block" style="height:64px; margin-top:12px"></div>
+        <div class="nsk" data-k="block" style="height:64px; margin-top:12px"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261219c1"></script>
+<script src="nexus-header-nav.js?v=20261124-1200"></script>
+<script src="nexus-forfait.js?v=20261213f1"></script>
+<script src="nexus-icones.js?v=20261216ico"></script>
+<script src="nexus-desktop.js?v=20261214q1"></script>
+<script src="nexus-badge-etat.js"></script>
+<script src="nexus-skeleton.js?v=20261214-1200"></script>
+<script src="nexus-reveal.js?v=20261214-1200"></script>
+<script src="nexus-mise-en-route.js?v=20261219mer5"></script>
+<script>
+(function () {
+  'use strict';
+  const M = window.NexusMiseEnRoute;
+  const corps = document.getElementById('merContenu'), section = document.getElementById('merSection');
+  // Sortie de l'attente : état posé par le composant Skeleton, révélation par Reveal (écoute de nsk-ready posée avant l'envoi).
+  function sortir(etat, reveler) {
+    if (window.NexusSkeleton) window.NexusSkeleton.setState(section, etat);
+    if (reveler) section.dispatchEvent(new CustomEvent('nsk-ready', { bubbles: true, detail: { section } }));
+  }
+  let EMPLOYE = null;
+
+  // Lecture seule : un appel à la fonction, rien d'autre. Aucune écriture en base, aucun calcul d'état dans la page.
+  async function charger() {
+    section.setAttribute('data-state', 'wait');
+    // Station close : état persistant lu en base (jamais déduit de « prête »). Lecture impossible : erreur lisible, ni « close » ni parcours.
+    const clos = await M.lireClos(nexusClient, EMPLOYE.site_id);
+    if (clos.etat === 'erreur') { erreur(); return; }
+    if (clos.etat === 'close') { corps.innerHTML = M.closeHtml(clos); sortir('ready', false); return; }
+    const lecture = await M.lire(nexusClient, EMPLOYE.site_id);
+    if (lecture.etat === 'erreur') { erreur(); return; }
+    if (lecture.etat === 'vide') { corps.innerHTML = '<p class="mer-etat" data-etat-page="vide" role="status">' + M.MESSAGES.vide + '</p>'; sortir('ready', false); return; }
+    const m = lecture.modele;
+    const vu = M.lireVu(window.localStorage, EMPLOYE.site_id);
+    const nouveaux = m.accesLisible ? M.nouveauxFaits(vu, m) : [];
+    if (window.NexusReveal) window.NexusReveal.init();
+    const ctx = { estCreateur: EMPLOYE.est_createur === true, badges: window.NexusBadgeEtat || null, nouveaux };
+    corps.innerHTML = M.pageHtml(m, ctx);
+    if (m.accesLisible) {
+      // La mémoire de la dernière visite s'écrit APRÈS l'affichage, dans le navigateur seulement.
+      M.ecrireVu(window.localStorage, EMPLOYE.site_id, M.lignesDuModele(m));
+    }
+    sortir('ready', m.accesLisible);
+  }
+  function erreur() {
+    corps.innerHTML = '<div class="mer-erreur" data-etat-page="erreur" role="status"><p>' + M.MESSAGES.erreur + '</p><button type="button" class="mer-btn" id="merReessayer">Réessayer</button></div>';
+    sortir('ready', false);
+    document.getElementById('merReessayer').addEventListener('click', () => { charger(); });
+  }
+
+  // Accordéon : un clic sur l'en-tête ouvre ou ferme le thème (même mécanisme que Paramètres Station).
+  corps.addEventListener('click', ev => {
+    const tete = ev.target.closest('.psec-head'); if (!tete) return;
+    const sec = tete.closest('.psec'); const ouvert = sec.classList.toggle('open');
+    tete.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+  });
+
+  // Clôture : confirmation DANS la page (aucune boîte native), puis un update simple filtré par site.
+  corps.addEventListener('click', async ev => {
+    const cible = ev.target.closest('#merClore, #merConfirmer, #merAnnuler'); if (!cible || cible.disabled) return;
+    const conf = document.getElementById('merConfirme'), msg = document.getElementById('merClotureMsg');
+    if (cible.id === 'merClore') { conf.hidden = false; msg.textContent = ''; return; }
+    if (cible.id === 'merAnnuler') { conf.hidden = true; return; }
+    cible.disabled = true;
+    const r = await M.clore(nexusClient, EMPLOYE.site_id, new Date().toISOString());
+    if (r.etat === 'ok') { await charger(); return; }
+    cible.disabled = false; msg.textContent = M.CLOTURE.refus;
+  });
+
+  // Un lien du sommaire ouvre le thème visé avant d'y aller.
+  corps.addEventListener('click', ev => {
+    const lien = ev.target.closest('.mer-sommaire-lien'); if (!lien) return;
+    const cible = document.getElementById(lien.getAttribute('href').slice(1)); if (!cible) return;
+    cible.classList.add('open'); const t = cible.querySelector('.psec-head'); if (t) t.setAttribute('aria-expanded', 'true');
+  });
+
+  nexusRequireAuth().then(async employee => {
+    if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
+    EMPLOYE = employee;
+    if (!(employee.role === 'gerant' || employee.est_createur === true)) { corps.innerHTML = '<p class="mer-reserve" data-etat-page="reserve">' + M.MESSAGES.reserve + '</p>'; sortir('ready', false); return; }
+    await charger();
+  });
+})();
+</script>
+</body>
+</html>
