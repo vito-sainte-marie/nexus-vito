@@ -191,11 +191,9 @@ function mesureFiche(fiche, blobFichier) {
 testSync('règle 5 : mesure Guardian 7848968358 présente, blob égal au fichier, chiffres du commentaire', () => {
   mesureFiche(FICHE, blobGit(sql));
 });
-testSync('règle 5 : la garde ordre migration → code qualifie la fiche', () => {
-  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'outils', 'garde-ordre-migration-code.js'), 'HEAD', 'origin/production'], { cwd: __dirname, encoding: 'utf8' });
-  if (r.status !== 0 && /origin\/production/.test(r.stderr + r.stdout) && /unknown revision|bad revision|ambiguous/i.test(r.stderr + r.stdout)) { console.log('  (origin/production absente : garde non rejouée ici)'); return; }
-  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-});
+// La garde ordre migration → code elle-même (outils/garde-ordre-migration-code.js) est
+// rejouée par le job « Construire et éprouver l'artefact », qui dispose de origin/production :
+// elle n'est pas appelée ici, le checkout de non-regression ne porte pas cette référence.
 const MUTANTS_FICHE = [
   ['mesure retirée', f => { delete f.mesure; }],
   ['mesure datée autrement que le commentaire', f => { f.mesure.le = '2026-12-18T12:00:00Z'; }],
