@@ -186,5 +186,39 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   const versions = new Set(); fs.readdirSync(__dirname).filter(f => /^NEXUS-.*\.html$/.test(f)).forEach(f => { const x = lire(f).match(/nexus-auth\.js\?v=([\w-]+)/); if (x) versions.add(x[1]); });
   ok(versions.size === 1, 'nexus-auth.js modifié : toutes les pages qui le chargent portent le même ?v= (' + [...versions].join() + ')');
 
+  // R12 : recette Guardian 7840242465. Prochaine étape visible, pas de redite, sommaire, badge à droite.
+  console.log('R12 recette : premières étapes, redite, sommaire, alignement');
+  const bl = (cle, etat, rang) => L(cle, 'Imports', 'bloquant', etat, { rang });
+  const MQ = M.modele([ACCES, bl('import_premier', 'a_faire', 2), L('equipe_comptes', 'Équipe', 'dégradé', 'a_faire'), bl('station_ligne', 'partiel', 3), bl('equipe_auth', 'inconnu', 4), bl('carburant_cuves', 'a_faire', 5), bl('inventaire_zones', 'a_faire', 6), bl('site_fiche', 'fait', 7)]);
+  ok(M.premieres(MQ).map(l => l.cle).join() === 'import_premier,station_ligne,carburant_cuves', 'À faire en premier : les trois premières bloquantes non faites, dans l\u2019ordre reçu');
+  ok(M.premieres(MQ).length <= 3, 'au plus trois étapes');
+  const bloc = M.syntheseHtml(MQ.synthese, MQ, ctx());
+  ok(/À faire en premier/.test(bloc) && /data-cle="import_premier"/.test(bloc) && !/data-cle="equipe_auth"/.test(bloc) && !/data-cle="site_fiche"/.test(bloc), 'le bloc est dans la carte de synthèse, sans inconnu ni étape faite ni dégradé');
+  ok(/Ouvrir Import/.test(bloc) && (bloc.match(/Ouvrir Paramètres Station/g) || []).length === 2 && M.syntheseHtml(MQ.synthese, M.modele([ACCES, bl('inventaire_zones', 'a_faire', 2)]), ctx()).includes('Geste réservé au créateur'), 'chaque étape du bloc a son action unique, ou « Geste réservé au créateur » sans écran')
+  const PQ = M.modele([ACCES.n_bloquants_restants === 0 ? ACCES : Object.assign({}, ACCES, { n_bloquants_restants: 0, n_inconnus_bloquants: 2 }), Object.assign(bl('equipe_auth', 'inconnu', 4), { n_bloquants_restants: 0, n_inconnus_bloquants: 2 }), Object.assign(bl('objectifs_valider', 'inconnu', 5), { n_bloquants_restants: 0, n_inconnus_bloquants: 2 }), Object.assign(bl('site_fiche', 'a_faire', 6), { n_bloquants_restants: 0, n_inconnus_bloquants: 2 })]);
+  ok(M.statut(PQ.synthese) === 'presque' && M.premieres(PQ).map(l => l.cle).join() === 'equipe_auth,objectifs_valider' && /À vérifier en premier/.test(M.syntheseHtml(PQ.synthese, PQ, ctx())), '« Presque prête » : le bloc liste les bloquants inconnus à vérifier');
+  ok(M.premieres(M.modele([Object.assign({}, ACCES), Object.assign(bl('site_fiche', 'fait', 2), { prete: true })])).length === 0, 'station prête : aucun bloc');
+  await mutant('tri local des premières étapes', ".filter(voulu).slice(0, MAX_PREMIERES)", ".filter(voulu).sort((a, b) => b.rang - a.rang).slice(0, MAX_PREMIERES)", mm => { if (mm.premieres(MQ.recues ? mm.modele(MQ.recues) : MQ).map(l => l.cle).join() !== 'import_premier,station_ligne,carburant_cuves') throw new Error('ordre changé'); });
+  await mutant('plus de trois étapes', ".slice(0, MAX_PREMIERES)", "", mm => { if (mm.premieres(mm.modele(MQ.recues)).length > 3) throw new Error('plus de trois'); });
+  await mutant('étape faite dans le bloc', "l.etat === 'a_faire' || l.etat === 'partiel'", "true", mm => { if (mm.premieres(mm.modele(MQ.recues.concat([]))).some(l => l.etat === 'fait' || l.etat === 'inconnu')) throw new Error('fait ou inconnu dans le bloc'); });
+  const code12 = sansComm(JS).slice(sansComm(JS).indexOf('function premieres'), sansComm(JS).indexOf('function sommaireHtml'));
+  ok(!/\.sort\(|\.length\s*[-+*\/]/.test(code12), 'ni tri ni décompte dans le bloc des premières étapes');
+  // Redite
+  const detInconnu = L('objectifs_valider', 'Équipe', 'bloquant', 'inconnu', { detail: 'Droit de valider les objectifs : à vérifier par le créateur' });
+  const hi = M.ligneHtml(detInconnu, ctx());
+  ok((hi.match(/à vérifier par le créateur/gi) || []).length === 1 && (hi.match(/Geste réservé au créateur/g) || []).length === 1, 'inconnu dont le détail dit déjà « à vérifier » : une seule mention, plus un seul « Geste réservé au créateur »');
+  ok(M.ligneHtml(L('equipe_auth', 'Équipe', 'bloquant', 'inconnu', { detail: 'Lecture réservée.' }), ctx()).includes('À vérifier par le créateur'), 'détail muet : la consigne reste écrite');
+  await mutant('consigne répétée malgré le détail', "!DIT_VERIFIER.test(l.detail)", "true", mm => { if ((mm.ligneHtml(detInconnu, ctx()).match(/à vérifier par le créateur/gi) || []).length !== 1) throw new Error('redite'); });
+  // Sommaire
+  const so = M.sommaireHtml(m);
+  ok(/<nav class="card mer-sommaire"/.test(so) && /section-label/.test(so) && /href="#mer-th-1"/.test(so) && /Identité<\/span><span class="mer-theme-compte">1 sur 2/.test(so), 'sommaire : composants de la maison, ancres, « n sur N » lus dans la fonction');
+  ok(M.pageHtml(m, ctx()).includes('id="mer-th-1"') && M.pageHtml(m, ctx()).includes('id="mer-th-3"'), 'chaque ancre du sommaire a sa cible');
+  ok(/\.mer-gauche\{[^}]*position:sticky/.test(css.replace(/@media/g, '@media').replace(/\}\}/g, '}}')) , 'colonne gauche collante à l\u2019écran large');
+  ok(/\.mer-sommaire\{display:none;\}/.test(css), 'sommaire absent du premier écran étroit');
+  await mutant('sommaire avec un compte local', "t.nFait + ' sur ' + t.nTotal + '</span></a></li>'", "t.lignes.length + ' sur ' + t.nTotal + '</span></a></li>'", mm => { if (!/Identité<\/span><span class="mer-theme-compte">1 sur 2/.test(mm.sommaireHtml(mm.modele(LIGNES)))) throw new Error('compte local'); });
+  // Alignement du badge
+  ok(/\.mer-ligne-tete\{[^}]*display:flex[^}]*justify-content:space-between/.test(css) && !/\.mer-ligne-tete\{[^}]*flex-wrap:wrap/.test(css) && /\.mer-badge-zone\{[^}]*flex-shrink:0/.test(css) && /\.mer-libelle\{[^}]*min-width:0/.test(css), 'titre long : il passe à la ligne, le badge reste à droite');
+  ok(/mer-badge-zone/.test(M.ligneHtml(detInconnu, ctx())), 'badge dans sa zone à droite');
+
   console.log('\n' + n + ' vérifications, mutants tués');
 })().catch(e => { console.error(e.message); process.exit(1); });

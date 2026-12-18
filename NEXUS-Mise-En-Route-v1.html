@@ -35,8 +35,10 @@ a{color:var(--t-cyan);}
 .sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
 #corps{margin-top:14px;}
 /* mise en page : 375 px, tout s'empile, synthèse d'abord ; 1280 px, synthèse fixe à gauche, parcours à droite */
+.mer-sommaire{display:none;}
+.mer-gauche{display:flex; flex-direction:column; gap:14px;}
 .mer-page{display:grid; grid-template-columns:1fr; gap:14px; align-items:start;}
-@media (min-width:900px){.mer-page{grid-template-columns:300px 1fr;} .mer-synthese{position:sticky; top:16px;} .mer-parcours{display:flex; flex-direction:column; gap:12px;}}
+@media (min-width:900px){.mer-page{grid-template-columns:300px 1fr;} .mer-gauche{position:sticky; top:16px; display:flex; flex-direction:column; gap:14px;} .mer-sommaire{display:block;} .mer-parcours{display:flex; flex-direction:column; gap:12px;}}
 .mer-parcours{display:flex; flex-direction:column; gap:12px;}
 .card{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
 .section-label{font-family:var(--t-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--t-mid); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
@@ -59,14 +61,22 @@ a{color:var(--t-cyan);}
 .mer-theme-compte{font-family:var(--t-mono); font-size:12px; color:var(--t-mid); flex-shrink:0;}
 .mer-liste{list-style:none; margin-top:6px; padding:0 16px;}
 .mer-ligne{border-top:1px solid var(--t-line); padding:12px 0;}
-.mer-ligne-tete{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
-.mer-libelle{font-size:14px; font-weight:600;}
+.mer-ligne-tete{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;}
+.mer-badge-zone{flex-shrink:0; margin-left:auto;}
+.mer-libelle{font-size:14px; font-weight:600; flex:1; min-width:0;}
 .mer-theme-nom{font-family:var(--t-mono); font-size:11px; font-weight:400; color:var(--t-mid); margin-left:6px;}
 .mer-mentions{margin-top:6px; display:flex; flex-wrap:wrap; gap:8px; font-size:12.5px;}
 .mer-mention{color:var(--t-amber); font-weight:600;}
 .mer-consigne{color:var(--t-mid);}
 .mer-nouveau{color:var(--t-green); font-weight:600;}
 .mer-action{display:inline-flex; align-items:center; min-height:44px; margin-top:6px; font-size:13px; font-weight:600; color:var(--t-cyan); border:1px solid var(--t-cyan); border-radius:8px; padding:0 14px; text-decoration:none;}
+.mer-premiers{margin-top:14px; padding-top:12px; border-top:1px solid var(--t-line);}
+.mer-premiers-titre{font-family:var(--t-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--t-mid); margin-bottom:6px;}
+.mer-liste-premiers{padding:0; margin-top:0;}
+.mer-premier{padding:8px 0;}
+.mer-sommaire-liste{list-style:none;}
+.mer-sommaire-lien{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; color:var(--t-text); text-decoration:none; font-size:14px;}
+.mer-sommaire-lien:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .mer-geste{display:block; margin-top:6px; font-size:12.5px; color:var(--t-mid);}
 .mer-etat{font-size:14.5px; line-height:1.5;}
 .mer-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
@@ -110,7 +120,7 @@ a{color:var(--t-cyan);}
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-mise-en-route.js?v=20261219mer"></script>
+<script src="nexus-mise-en-route.js?v=20261219mer2"></script>
 <script>
 (function () {
   'use strict';
@@ -152,6 +162,13 @@ a{color:var(--t-cyan);}
     const tete = ev.target.closest('.psec-head'); if (!tete) return;
     const sec = tete.closest('.psec'); const ouvert = sec.classList.toggle('open');
     tete.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+  });
+
+  // Un lien du sommaire ouvre le thème visé avant d'y aller.
+  corps.addEventListener('click', ev => {
+    const lien = ev.target.closest('.mer-sommaire-lien'); if (!lien) return;
+    const cible = document.getElementById(lien.getAttribute('href').slice(1)); if (!cible) return;
+    cible.classList.add('open'); const t = cible.querySelector('.psec-head'); if (t) t.setAttribute('aria-expanded', 'true');
   });
 
   nexusRequireAuth().then(async employee => {

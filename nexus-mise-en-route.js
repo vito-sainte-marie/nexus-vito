@@ -20,6 +20,7 @@
   const PAGE = 'NEXUS-Mise-En-Route-v1.html';
   const GESTE = 'Geste réservé au créateur';
   const A_VERIFIER = 'À vérifier par le créateur';
+  const DIT_VERIFIER = /à vérifier par le créateur/i;
 
   const MESSAGES = {
     erreur: 'Lecture impossible : réessayez. Aucune étape n’est affichée.',
@@ -86,7 +87,7 @@
     const connus = themes.filter(t => THEMES.indexOf(t.nom) !== -1);
     const autres = themes.filter(t => THEMES.indexOf(t.nom) === -1);
     const ordonnes = THEMES.map(n => connus.find(t => t.nom === n)).filter(Boolean).concat(autres);
-    return { acces, accesLisible: acces.etat === 'fait', synthese, themes: ordonnes, facultatif: etapes.filter(l => l.classe === 'optionnel') };
+    return { acces, accesLisible: acces.etat === 'fait', synthese, recues: etapes, themes: ordonnes, facultatif: etapes.filter(l => l.classe === 'optionnel') };
   }
 
   async function lire(client, site) {
@@ -137,10 +138,11 @@
     const premier = nouveau && ctx.nouveaux[0] === l.cle;
     const mentions = [];
     if (l.etat === 'partiel' && l.classe === 'bloquant') mentions.push('<span class="mer-mention">' + MESSAGES.bloqueOuverture + '</span>');
-    if (l.etat === 'inconnu') mentions.push('<span class="mer-consigne">' + A_VERIFIER + '</span>');
+    // Pas de redite : si le détail dit déjà « à vérifier par le créateur », la consigne n'est pas répétée.
+    if (l.etat === 'inconnu' && !DIT_VERIFIER.test(l.detail)) mentions.push('<span class="mer-consigne">' + A_VERIFIER + '</span>');
     if (nouveau) mentions.push('<span class="mer-nouveau">' + MESSAGES.nouveau + '</span>');
     return '<li class="mer-ligne' + (premier ? ' mer-surligne' : '') + '" data-cle="' + esc(l.cle) + '" data-etat="' + l.etat + '" data-classe="' + esc(l.classe) + '">'
-      + '<div class="mer-ligne-tete"><span class="mer-libelle">' + esc(e.libelle) + (ctx.etiquetteTheme ? ' <span class="mer-theme-nom">' + esc(l.theme) + '</span>' : '') + '</span>' + badge(ctx.badges, l) + '</div>'
+      + '<div class="mer-ligne-tete"><span class="mer-libelle">' + esc(e.libelle) + (ctx.etiquetteTheme ? ' <span class="mer-theme-nom">' + esc(l.theme) + '</span>' : '') + '</span><span class="mer-badge-zone">' + badge(ctx.badges, l) + '</span></div>'
       + '<p class="mer-detail">' + esc(l.detail) + '</p>'
       + (mentions.length ? '<p class="mer-mentions">' + mentions.join(' ') + '</p>' : '')
       + actionHtml(l, ctx) + '</li>';
@@ -150,7 +152,7 @@
   // Rien n'est animé sur une étape Bloquant ni Inconnu : un thème qui en porte une n'a pas la cascade (classe m-in absente).
   const sensible = l => l.etat === 'inconnu' || (l.classe === 'bloquant' && l.etat !== 'fait');
   function psecHtml(nom, compte, i, ouvert, corps, extra, anime) {
-    return '<section class="psec mer-theme' + (anime ? ' m-in' : '') + (ouvert ? ' open' : '') + (extra ? ' ' + extra : '') + '" style="--i:' + i + '" data-theme-nom="' + esc(nom) + '">'
+    return '<section id="' + idTheme(i) + '" class="psec mer-theme' + (anime ? ' m-in' : '') + (ouvert ? ' open' : '') + (extra ? ' ' + extra : '') + '" style="--i:' + i + '" data-theme-nom="' + esc(nom) + '">'
       + '<button type="button" class="psec-head" aria-expanded="' + (ouvert ? 'true' : 'false') + '"><span class="psec-headtext"><span class="psec-title">' + esc(nom) + '</span></span>'
       + '<span class="mer-theme-compte">' + esc(compte) + '</span><span class="psec-chevron">\u25BE</span></button>'
       + '<div class="psec-body"><ul class="mer-liste">' + corps + '</ul></div></section>';
@@ -165,22 +167,49 @@
     return psecHtml('Facultatif', 'hors compte', i, false, m.facultatif.map(l => ligneHtml(l, Object.assign({}, ctx, { etiquetteTheme: true }))).join(''), 'mer-facultatif', !m.facultatif.some(sensible));
   }
 
+  // « À faire en premier » : les premières lignes REÇUES (ordre de rang de la fonction) qui sont bloquantes et pas faites. Aucun tri, aucun décompte :
+  // slice(0, 3) borne l'affichage, il ne compte rien. « Presque prête » : les bloquants inconnus à vérifier ; sinon les bloquants à faire ou partiels.
+  const MAX_PREMIERES = 3;
+  function premieres(m) {
+    const st = statut(m.synthese);
+    if (st === 'prete') return [];
+    const voulu = l => l.classe === 'bloquant' && (st === 'presque' ? l.etat === 'inconnu' : (l.etat === 'a_faire' || l.etat === 'partiel'));
+    return m.recues.filter(voulu).slice(0, MAX_PREMIERES);
+  }
+  function premiersHtml(m, ctx) {
+    const l = premieres(m);
+    if (!l.length) return '';
+    const titre = statut(m.synthese) === 'presque' ? 'À vérifier en premier' : 'À faire en premier';
+    return '<div class="mer-premiers" data-bloc="premiers"><p class="mer-premiers-titre">' + titre + '</p><ul class="mer-liste mer-liste-premiers">'
+      + l.map(x => { const e = ETAPES[x.cle] || { libelle: x.cle };
+        return '<li class="mer-premier" data-cle="' + esc(x.cle) + '"><div class="mer-ligne-tete"><span class="mer-libelle">' + esc(e.libelle) + '</span><span class="mer-badge-zone">' + badge(ctx.badges, x) + '</span></div>' + actionHtml(x, ctx) + '</li>'; }).join('')
+      + '</ul></div>';
+  }
+
+  // Sommaire des thèmes (écran large) : « n sur N » lu dans theme_n_fait et theme_n_total, liens d'ancre vers chaque thème.
+  const idTheme = i => 'mer-th-' + i;
+  function sommaireHtml(m) {
+    return '<nav class="card mer-sommaire" aria-label="Thèmes de la mise en route"><div class="section-label">Thèmes</div><ul class="mer-sommaire-liste">'
+      + m.themes.map((t, i) => '<li><a class="mer-sommaire-lien" href="#' + idTheme(i + 1) + '"><span>' + esc(t.nom) + '</span><span class="mer-theme-compte">' + t.nFait + ' sur ' + t.nTotal + '</span></a></li>').join('')
+      + '</ul></nav>';
+  }
+
   // Synthèse : le chiffre officiel est écrit dès le premier rendu (data-count, NEXUS Reveal) ; la barre est une longueur CSS (--n sur --N), jamais un calcul de la page.
-  function syntheseHtml(s) {
+  function syntheseHtml(s, m, ctx) {
     const p = phraseStatut(s), st = statut(s);
     return '<section class="card mer-synthese" id="merSynthese" data-statut="' + st + '" data-ind aria-label="Synthèse de la mise en route">'
       + '<div class="section-label">Mise en route</div>'
       + '<p class="mer-grand"><span data-count="' + s.nFait + '" data-dec="0">' + s.nFait + '</span> ' + (s.nFait > 1 ? 'étapes' : 'étape') + ' sur ' + s.nTotal + '</p>'
       + '<div class="mer-barre" role="img" aria-label="' + esc(phraseEtapes(s)) + '"><span class="mer-barre-plein" data-bar="x" style="--n:' + s.nFait + ';--N:' + s.nTotal + '"></span></div>'
       + '<p class="mer-statut" data-statut-texte="' + st + '">' + esc(p.titre) + '</p>'
-      + (p.ligne ? '<p class="mer-statut-ligne">' + esc(p.ligne) + '</p>' : '') + '</section>';
+      + (p.ligne ? '<p class="mer-statut-ligne">' + esc(p.ligne) + '</p>' : '') + (m ? premiersHtml(m, ctx) : '') + '</section>';
   }
 
   function pageHtml(m, ctx) {
     if (!m.accesLisible) {
       return '<section class="card mer-etat" data-etat-page="acces" role="status"><p>' + esc(ctx.estCreateur ? MESSAGES.accesCreateur : MESSAGES.accesGerant) + '</p><p class="mer-detail">' + esc(m.acces.detail) + '</p></section>';
     }
-    return '<div class="mer-page">' + syntheseHtml(m.synthese) + '<div class="mer-parcours">' + m.themes.map((t, i) => themeHtml(t, i + 1, ctx)).join('') + facultatifHtml(m, 8, ctx) + '</div></div>';
+    return '<div class="mer-page"><div class="mer-gauche">' + syntheseHtml(m.synthese, m, ctx) + sommaireHtml(m) + '</div><div class="mer-parcours">' + m.themes.map((t, i) => themeHtml(t, i + 1, ctx)).join('') + facultatifHtml(m, 8, ctx) + '</div></div>';
   }
 
   // Cartes des écrans d'entrée (Paramètres Station) : même lecture, aucune ligne détaillée.
@@ -223,5 +252,5 @@
 
   return { FONCTION, THEMES, ETATS, CLASSES, ETAPES, MESSAGES, CLE_ACCES, CLE_VU, PAGE, GESTE, A_VERIFIER,
     lire, modele, statut, phraseStatut, phraseEtapes, badge, actionHtml, ligneHtml, themeHtml, facultatifHtml, syntheseHtml, pageHtml, carteHtml, carteErreurHtml, ligneDiscreteHtml,
-    lireVu, ecrireVu, nouveauxFaits, lignesDuModele, esc };
+    premieres, premiersHtml, sommaireHtml, lireVu, ecrireVu, nouveauxFaits, lignesDuModele, esc };
 });
