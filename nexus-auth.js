@@ -273,6 +273,8 @@ const NEXUS_PAGES_CONSULTATION = [
   // Pilotage des achats (PA-1, données fictives) : écran de pilotage de gérant, aucun service à ouvrir ; réservé au gérant et au créateur par la page elle-même.
   'NEXUS-Achats-v1.html',
   'NEXUS-Objectifs-Station-v1.html',
+  // Mise en route d'une station (MULTISITE-C1) : lecture de pilotage du gérant et du créateur, aucun service à ouvrir.
+  'NEXUS-Mise-En-Route-v1.html',
   'NEXUS-Rapport-v1.html',
   'NEXUS-Journal-v1.html',
   'NEXUS-Tracabilite-v1.html',

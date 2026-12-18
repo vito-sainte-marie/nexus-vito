@@ -18,10 +18,11 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261218b1"></script>
+<script src="nexus-auth.js?v=20261219c1"></script>
 <script src="nexus-icones.js?v=20261216ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-site-creation.js?v=20261217fz"></script>
+<script src="nexus-mise-en-route.js?v=20261219mer5"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -269,6 +270,15 @@
         <div class="divider" style="margin:16px -18px;"></div>
         <button class="btn btn-primary" id="btnConsulter" style="margin-top:0;">Consulter les données de ce site →</button>
         <div class="msg" id="msgConsultation"></div>
+      </div>
+
+      <div class="card" id="cardMiseEnRoute">
+        <div class="section-label">Mise en route — ${siteActif.site_id}</div>
+        ${siteActif.mise_en_route_close_le
+          ? `<div class="note" id="miseEnRouteClose" style="font-size:12.5px; color:var(--text-mid); line-height:1.5;">${NexusMiseEnRoute.ligneCloseAdminHtml({ le: siteActif.mise_en_route_close_le, fuseau: siteActif.fuseau_horaire })}</div>`
+          : `<div class="note" style="font-size:12.5px; color:var(--text-mid); line-height:1.5; margin-bottom:12px;">Où en est l'ouverture de ce site : étapes faites, étapes bloquantes et où agir. Lecture seule, avec le même accord d'accès que la consultation.</div>
+        <button class="btn btn-secondary" id="btnMiseEnRoute" style="margin-top:0;">Ouvrir la mise en route →</button>
+        <div class="msg" id="msgMiseEnRoute"></div>`}
       </div>` : ''}
 
       <div class="card">
@@ -411,6 +421,19 @@
       // immediat — mais la vraie protection est cote serveur (RLS) : meme en
       // contournant ce bouton, aucune donnee ne remonterait sans le meme
       // consentement verifie dans la base (voir migration-acces-createur.sql).
+      // MULTISITE-C1 : même mécanisme de consultation que ci-dessus (accord vérifié, site consulté mémorisé), puis la page de mise en route.
+      // La page lit le site par nexusRequireAuth : aucun paramètre d'adresse, une seule source de site.
+      const btnMer = document.getElementById('btnMiseEnRoute'); if (btnMer) btnMer.addEventListener('click', () => {
+        const msg = document.getElementById('msgMiseEnRoute');
+        if (!siteActif.acces_createur_autorise) {
+          msg.textContent = "Non habilité — ce site n'a pas donné son accord. Aucune donnée ne sera accessible.";
+          msg.className = 'msg err';
+          return;
+        }
+        localStorage.setItem('nexus_site_consulte_createur', siteActif.site_id);
+        window.location.href = 'NEXUS-Mise-En-Route-v1.html';
+      });
+
       document.getElementById('btnConsulter').addEventListener('click', () => {
         const msg = document.getElementById('msgConsultation');
         if (!siteActif.acces_createur_autorise) {
