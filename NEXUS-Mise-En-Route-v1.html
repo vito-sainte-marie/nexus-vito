@@ -17,7 +17,6 @@
   --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
   --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A; --t-red:#F0707A;
   --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
-  --mer-photo-fond:#0D202E; --mer-photo-texte:#EDF1F5; --mer-photo-texte-mid:#C9D3DC; --mer-photo-rgb:237,241,245; /* jetons propres à la photo : texte clair en Jour comme en Nuit, le thème Jour ne les redéfinit pas */
   --cyan:var(--t-cyan); /* lu par la ligne de chargement commune (nexus-skeleton.css) */
 }
 :root[data-theme="jour"]{
@@ -30,32 +29,6 @@ body{display:flex; justify-content:center;}
 a{color:var(--t-cyan);}
 .app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
 .header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
-/* En-tête photographique, même construction que NEXUS-Achats-v1.html : la photo est dans le HTML avec ses dimensions (aucun décalage), le côté gauche est un aplat sombre pour le titre.
-   Deux zones, deux règles, indépendantes du thème de la page pour ce qui est posé SUR la photo :
-   - sur la photo (large : tout l'en-tête ; étroit : les deux boutons posés sur la bande) : jetons --mer-photo-*, clairs en Jour comme en Nuit ;
-   - sous la photo (étroit seulement) : le texte suit le thème, avec les jetons normaux de l'en-tête partagé (--h-*).
-   La spécificité (.nx-entete.mer-entete) l'emporte sur nexus-entete.css, chargée après ce bloc. */
-.nx-entete.mer-entete{background:var(--mer-photo-fond);}
-.mer-entete .mer-photo{position:absolute; inset:0; z-index:-1;}
-.mer-entete .mer-photo img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
-.nx-entete.mer-entete .nx-surtitre, .nx-entete.mer-entete .nx-titre{color:var(--mer-photo-texte);}
-.nx-entete.mer-entete .mer-station{color:var(--mer-photo-texte-mid);}
-.nx-entete.mer-entete .nx-surtitre::after{background:var(--mer-photo-texte); opacity:.6;}
-.nx-entete.mer-entete .nx-corps{min-width:0;}
-.nx-entete.mer-entete > .menu-btn{position:absolute; top:10px; right:10px; z-index:2; margin:0; color:var(--mer-photo-texte); background:color-mix(in srgb, var(--mer-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--mer-photo-texte) 40%, transparent);}
-.nx-entete.mer-entete .nexus-retour-btn{--retour-fg:var(--mer-photo-texte); --retour-rgb:var(--mer-photo-rgb);}
-.mer-station{font:600 13px/1.3 var(--t-sans); min-height:1.3em; margin:2px 0 0;}
-@media (max-width:899px){
-  .nx-entete.mer-entete{display:block; min-height:0; padding:0; background:var(--h-panneau);}
-  .mer-entete .mer-photo{position:relative; inset:auto; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px;}
-  .mer-entete .mer-photo img{height:100%;}
-  .mer-entete > .nx-corps{padding:14px 18px 16px;}
-  .nx-entete.mer-entete .nx-surtitre{color:var(--h-cyan);}
-  .nx-entete.mer-entete .nx-surtitre::after{background:var(--h-cyan);}
-  .nx-entete.mer-entete .nx-titre{color:var(--h-texte);}
-  .nx-entete.mer-entete .mer-station{color:var(--h-mid);}
-  .nx-entete.mer-entete .nexus-retour-btn{position:absolute; top:10px; left:10px; margin:0; z-index:2; background:color-mix(in srgb, var(--mer-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--mer-photo-texte) 40%, transparent);}
-}
 .menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); border:1px solid var(--t-line); border-radius:20px; padding:0 14px; text-decoration:none; white-space:nowrap;}
 .menu-btn:focus-visible,.mer-action:focus-visible,.psec-head:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
@@ -120,18 +93,19 @@ a{color:var(--t-cyan);}
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-entete-photo.css?v=20261220ph1">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
 </head>
 <body>
 <div class="app" id="app">
-  <header class="header nx-entete nx-entete--grand mer-entete" id="nexus-header">
-    <picture class="mer-photo" aria-hidden="true">
+  <header class="header nx-entete nx-entete--grand nx-entete--photo" id="nexus-header">
+    <picture class="nx-photo" aria-hidden="true">
       <img src="assets/mise-en-route/mise-en-route-entete-1200.webp" srcset="assets/mise-en-route/mise-en-route-entete-800.webp 800w, assets/mise-en-route/mise-en-route-entete-1200.webp 1200w, assets/mise-en-route/mise-en-route-entete-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
     </picture>
     <div class="nx-corps">
       <p class="nx-surtitre">NEXUS · Station</p>
       <h1 class="nx-titre">Mise en route</h1>
-      <p class="mer-station"><span class="nexus-nom-commerce"></span>&nbsp;</p>
+      <p class="nx-station"><span class="nexus-nom-commerce"></span>&nbsp;</p>
     </div>
     <a href="NEXUS-App-v1.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu</a>
   </header>

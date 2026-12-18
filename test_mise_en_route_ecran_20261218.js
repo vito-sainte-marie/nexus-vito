@@ -166,7 +166,7 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   ok(/:root\[data-theme="jour"\]\{/.test(css), 'bloc Jour présent');
   ok(/IBM Plex Sans/.test(css) && /IBM Plex Mono/.test(css) && !/font-family:[^;]*(Arial|Helvetica|Roboto|Inter|Georgia)/i.test(css), 'IBM Plex Sans et Mono seulement');
   ok(/\.card\{[^}]*border-radius:12px/.test(css) && /\.psec-head\{[^}]*border-radius:12px/.test(css) && /\.mer-action\{[^}]*border-radius:8px/.test(css) && /\.mer-btn\{[^}]*border-radius:8px/.test(css), 'rayons 12 px (cartes) et 8 px (boutons)');
-  ok(/class="header nx-entete nx-entete--grand mer-entete"/.test(HTML) && /nexus-badge-etat\.js/.test(HTML) && /nexus-reveal\.js/.test(HTML) && /nexus-skeleton\.css/.test(HTML) && /nsk-sec/.test(HTML) && /data-state="wait"/.test(HTML), 'composants de la maison : en-tête photo (nx-entete--grand, comme Achats), badge, Reveal, Skeleton (état de chargement)');
+  ok(/class="header nx-entete nx-entete--grand nx-entete--photo"/.test(HTML) && /nexus-badge-etat\.js/.test(HTML) && /nexus-reveal\.js/.test(HTML) && /nexus-skeleton\.css/.test(HTML) && /nsk-sec/.test(HTML) && /data-state="wait"/.test(HTML), 'composants de la maison : en-tête photo (nx-entete--grand, comme Achats), badge, Reveal, Skeleton (état de chargement)');
   ok(/class="card mer-synthese"/.test(M.syntheseHtml(m.synthese)) && /section-label/.test(M.syntheseHtml(m.synthese)) && /class="psec[ "]/.test(html) && /psec-head/.test(html), 'cartes .card, .section-label et .psec de la maison');
   ok(!/<table|<details|<summary/.test(M.pageHtml(m, ctx()) + HTML), 'aucun tableau, un seul niveau de chevron (pas de details imbriqué)');
   ok(!/—/.test(JS + HTML + M.pageHtml(m, ctx())), 'aucun tiret cadratin dans les textes');
@@ -226,7 +226,7 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   // R13 : en-tête photo (Guardian 7840420847), même construction que NEXUS-Achats-v1.html.
   console.log('R13 en-tête photo');
   const tailles = [800, 1200, 1600];
-  const entete = h => { const m = h.match(/<header class="header nx-entete nx-entete--grand mer-entete"[\s\S]*?<\/header>/); return m ? m[0] : ''; };
+  const entete = h => { const m = h.match(/<header class="header nx-entete nx-entete--grand nx-entete--photo"[\s\S]*?<\/header>/); return m ? m[0] : ''; };
   const photoOk = h => { const e = entete(h); const img = (e.match(/<img [^>]*>/) || [''])[0];
     if (!img) return false;
     const srcset = (img.match(/srcset="([^"]*)"/) || [])[1] || '';
@@ -242,9 +242,11 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   mutHtml('chemin d\u2019Achats copié', 'src="assets/mise-en-route/mise-en-route-entete-1200.webp"', 'src="assets/achats/achats-banniere-1200.webp"');
   mutHtml('image différée', 'width="1600" height="533"', 'width="1600" height="533" loading="lazy"');
   mutHtml('dimensions retirées', ' width="1600" height="533"', '');
-  ok(/--mer-photo-texte:#EDF1F5/.test(HTML) && /\.nx-entete\.mer-entete \.nx-surtitre, \.nx-entete\.mer-entete \.nx-titre\{color:var\(--mer-photo-texte\);\}/.test(HTML) && /\.nx-entete\.mer-entete \.mer-station\{color:var\(--mer-photo-texte-mid\);\}/.test(HTML), 'sur la photo (large), titre, œil et site en jetons propres à la photo ; le contraste résolu par thème et largeur est éprouvé dans test_mise_en_route_entete_contraste_20261218.js');
-  ok(!/:root\[data-theme="jour"\]\{[^}]*--mer-photo/.test(HTML), 'le thème Jour ne redéfinit pas les jetons de la photo');
-  ok(/\.nx-entete\.mer-entete > \.menu-btn\{position:absolute; top:10px; right:10px;/.test(HTML) && /@media \(max-width:899px\)\{\s*\.nx-entete\.mer-entete\{display:block; min-height:0; padding:0; background:var\(--h-panneau\);\}/.test(HTML), 'bouton Menu posé sur la photo ; étroit : bande 3:1 puis texte dessous, sur le fond sombre');
+  const PHOTO_CSS = lire('nexus-entete-photo.css');
+  ok(/--nx-photo-texte:#EDF1F5/.test(PHOTO_CSS) && /\.nx-entete\.nx-entete--photo \.nx-titre\{color:var\(--nx-ph-t\);\}/.test(PHOTO_CSS) && /\.nx-entete\.nx-entete--photo \.nx-station\{color:var\(--nx-ph-m\);\}/.test(PHOTO_CSS), 'sur la photo (large), titre, œil et site en jetons de zone de la feuille partagée nexus-entete-photo.css ; le contraste résolu par thème et largeur est éprouvé dans test_mise_en_route_entete_contraste_20261218.js');
+  ok(!/:root\[data-theme="jour"\]\{[^}]*--nx-photo/.test(HTML) && !/--nx-photo|--mer-photo/.test(HTML), 'la page ne redéfinit aucun jeton de la photo (feuille partagée seule, Jour compris)');
+  ok(/nexus-entete-photo\.css\?v=[\w-]+/.test(HTML) && HTML.indexOf('href="nexus-entete-photo.css') > HTML.indexOf('href="nexus-entete.css'), 'feuille partagée chargée après nexus-entete.css');
+  ok(/\.nx-entete\.nx-entete--photo > \.menu-btn\{position:absolute; top:10px; right:10px;/.test(PHOTO_CSS) && /@media \(max-width:899px\)\{\s*\.nx-entete\.nx-entete--photo\{[^}]*display:block; min-height:0; padding:0; background:var\(--h-panneau\);\}/.test(PHOTO_CSS), 'bouton Menu posé sur la photo ; étroit : bande 3:1 puis texte dessous, sur le fond sombre');
   ok(!/class="retour"|id="merRetour"/.test(HTML) && /nexus-header-nav\.js/.test(HTML) && /href="NEXUS-App-v1\.html" class="menu-btn"/.test(HTML), 'un seul « Précédent » (celui de l\u2019en-tête partagé), menu conservé');
 
   // R14 : vocabulaire du gérant (point 5 de 7840242465, règle 18 de #663). Les titres sont portés par la page : aucun jargon visible.
