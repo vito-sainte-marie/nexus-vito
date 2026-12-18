@@ -2970,9 +2970,9 @@
       "objets_constates": [],
       "valide_par": null,
       "valide_le": null,
-      "mesure_a_faire": "NON MESUREE : aucune base n'a ete lue ni ecrite pour ce lot. Il n'y a donc pas de champ mesure, et la garde refuse cette migration (MESURE_ABSENTE) tant qu'une mesure sur le catalogue de Test (index presents, plan avec Index Scan ou Bitmap sur les trois index) n'a pas ete inscrite ici avec blob_migration d5c9116e4a0a58965151e92f8f96a5e58e27a726.",
-      "prochaine_action": "GO distincts du gerant : Test (application, explain analyze avant et apres), puis Production. Rien n'est applique au 16/12.",
-      "trace": "#409 ; Guardian 7791998565 et 7792212315 ; branche claude/stock-etat-index."
+      "mesure_a_faire": "NON MESUREE pour cette migration : Claude n'a lu ni ecrit aucune base. Guardian (7845568924, 18/12) a mesure en lecture seule, avec le GO du gerant, la fonction en Production sur le site pilote SANS ces index (environ 3 s pour 123 produits, statement_timeout 8 s) : c'est l'etat de depart, pas une mesure de cette migration. Il n'y a donc pas de champ mesure, et la garde refuse cette migration (MESURE_ABSENTE) tant qu'une mesure sur Test (volume fictif outils/stock-etat-volume-test.sql, index presents au catalogue, plan avec Index Scan ou Bitmap sur les index, egalite outils/stock-etat-egalite-json.sql rendant EGALITE_OK) n'a pas ete inscrite ici avec blob_migration d5c9116e4a0a58965151e92f8f96a5e58e27a726.",
+      "prochaine_action": "GO distincts du gerant : Test (protocole de la PR #653 : volume de 28 000 releves, explain avant, application chronometree, explain apres, egalite, volume de 56 000, explain, retrait), puis Production. Rien n'est applique au 18/12.",
+      "trace": "#409 ; Guardian 7791998565, 7792212315 et 7845568924 ; branche claude/stock-etat-index."
     },
     "20261217100000": {
       "etat": "atomique_ou_procedure_speciale",
