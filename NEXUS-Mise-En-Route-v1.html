@@ -56,7 +56,6 @@ a{color:var(--t-cyan);}
   .nx-entete.mer-entete .mer-station{color:var(--h-mid);}
   .nx-entete.mer-entete .nexus-retour-btn{position:absolute; top:10px; left:10px; margin:0; z-index:2; background:color-mix(in srgb, var(--mer-photo-fond) 80%, transparent); border-color:color-mix(in srgb, var(--mer-photo-texte) 40%, transparent);}
 }
-}
 .menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); border:1px solid var(--t-line); border-radius:20px; padding:0 14px; text-decoration:none; white-space:nowrap;}
 .menu-btn:focus-visible,.mer-action:focus-visible,.psec-head:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
@@ -104,6 +103,9 @@ a{color:var(--t-cyan);}
 .mer-sommaire-liste{list-style:none;}
 .mer-sommaire-lien{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; color:var(--t-text); text-decoration:none; font-size:14px;}
 .mer-sommaire-lien:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.mer-btn[disabled]{opacity:.5; cursor:not-allowed;}
+.mer-btn-sec{border-color:var(--t-line); color:var(--t-mid);}
+.mer-cloture-msg{color:var(--t-amber);}
 .mer-geste{display:block; margin-top:6px; font-size:12.5px; color:var(--t-mid);}
 .mer-etat{font-size:14.5px; line-height:1.5;}
 .mer-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
@@ -155,7 +157,7 @@ a{color:var(--t-cyan);}
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-mise-en-route.js?v=20261219mer4"></script>
+<script src="nexus-mise-en-route.js?v=20261219mer5"></script>
 <script>
 (function () {
   'use strict';
@@ -171,6 +173,10 @@ a{color:var(--t-cyan);}
   // Lecture seule : un appel à la fonction, rien d'autre. Aucune écriture en base, aucun calcul d'état dans la page.
   async function charger() {
     section.setAttribute('data-state', 'wait');
+    // Station close : état persistant lu en base (jamais déduit de « prête »). Lecture impossible : erreur lisible, ni « close » ni parcours.
+    const clos = await M.lireClos(nexusClient, EMPLOYE.site_id);
+    if (clos.etat === 'erreur') { erreur(); return; }
+    if (clos.etat === 'close') { corps.innerHTML = M.closeHtml(clos); sortir('ready', false); return; }
     const lecture = await M.lire(nexusClient, EMPLOYE.site_id);
     if (lecture.etat === 'erreur') { erreur(); return; }
     if (lecture.etat === 'vide') { corps.innerHTML = '<p class="mer-etat" data-etat-page="vide" role="status">' + M.MESSAGES.vide + '</p>'; sortir('ready', false); return; }
@@ -197,6 +203,18 @@ a{color:var(--t-cyan);}
     const tete = ev.target.closest('.psec-head'); if (!tete) return;
     const sec = tete.closest('.psec'); const ouvert = sec.classList.toggle('open');
     tete.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+  });
+
+  // Clôture : confirmation DANS la page (aucune boîte native), puis un update simple filtré par site.
+  corps.addEventListener('click', async ev => {
+    const cible = ev.target.closest('#merClore, #merConfirmer, #merAnnuler'); if (!cible || cible.disabled) return;
+    const conf = document.getElementById('merConfirme'), msg = document.getElementById('merClotureMsg');
+    if (cible.id === 'merClore') { conf.hidden = false; msg.textContent = ''; return; }
+    if (cible.id === 'merAnnuler') { conf.hidden = true; return; }
+    cible.disabled = true;
+    const r = await M.clore(nexusClient, EMPLOYE.site_id, new Date().toISOString());
+    if (r.etat === 'ok') { await charger(); return; }
+    cible.disabled = false; msg.textContent = M.CLOTURE.refus;
   });
 
   // Un lien du sommaire ouvre le thème visé avant d'y aller.

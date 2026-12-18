@@ -151,6 +151,35 @@ const mutants = [
 ];
 mutants.forEach(([nom, mut]) => { const m = mut(HTML0); ok(m !== HTML0, 'ancre du mutant « ' + nom + ' » présente'); ok(ecarts(m).length > 0, 'mutant tué : ' + nom); });
 
+// ── Forme du bouton Menu (recette Guardian 7846635630) : seules les couleurs sont forcées sur la photo, jamais la forme ──────────────
+// Cause de la régression : une accolade en trop après le bloc @media fermait la feuille trop tôt et invalidait la règle .menu-btn suivante.
+// Épreuve 1 : la feuille de la page est équilibrée (jamais de profondeur négative). Épreuve 2 : pour chaque thème et chaque largeur, la cascade
+// résolue donne au Menu son rayon, sa police mono, ses majuscules et aucun soulignement.
+function equilibre(htmlPage) { let d = 0; for (const c of sansComm(style(htmlPage))) { if (c === '{') d++; if (c === '}') { d--; if (d < 0) return false; } } return d === 0; }
+function ecartsForme(htmlPage) {
+  const fautes = []; if (!equilibre(htmlPage)) fautes.push('feuille de la page déséquilibrée (accolade en trop ou manquante)');
+  const sources = [{ css: style(htmlPage), ordre0: 0 }, { css: ENTETE_CSS, ordre0: 100000 }];
+  for (const theme of ['nuit', 'jour']) for (const largeur of [375, 1280]) {
+    const mo = creerMoteur(sources, largeur, theme); const ch = CHAINES.menu; const q = `menu ${theme} ${largeur}`;
+    if (mo.prop(ch, 'border-radius') !== '20px') fautes.push(q + ' : rayon ' + mo.prop(ch, 'border-radius'));
+    if (!/mono/i.test(mo.prop(ch, 'font-family') || '')) fautes.push(q + ' : police non mono ' + mo.prop(ch, 'font-family'));
+    if (mo.prop(ch, 'text-transform') !== 'uppercase') fautes.push(q + ' : pas en majuscules');
+    if (mo.prop(ch, 'text-decoration') !== 'none') fautes.push(q + ' : souligné (' + mo.prop(ch, 'text-decoration') + ')');
+    if (!/^1px solid/.test(mo.prop(ch, 'border') || '')) fautes.push(q + ' : pas de cadre fin');
+  }
+  return fautes;
+}
+console.log('Forme du bouton Menu');
+const fF = ecartsForme(HTML0); ok(fF.length === 0, 'Menu : rayon 20 px, police mono, majuscules, aucun soulignement, cadre fin, aux 4 combinaisons' + (fF.length ? ' (' + fF.join(' ; ') + ')' : ''));
+ok(equilibre(HTML0), 'feuille de la page équilibrée');
+[
+  ['forme du Menu perdue : accolade en trop avant .menu-btn', h => h.replace('\n}\n.menu-btn{', '\n}\n}\n.menu-btn{')],
+  ['forme du Menu perdue : soulignement', h => h.replace('padding:0 14px; text-decoration:none;', 'padding:0 14px;')],
+  ['forme du Menu perdue : rayon', h => h.replace('border-radius:20px; padding:0 14px;', 'border-radius:0; padding:0 14px;')],
+  ['forme du Menu perdue : police', h => h.replace('font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em;', 'font-family:var(--t-sans); font-size:10.5px; font-weight:600; letter-spacing:.03em;')],
+  ['forme du Menu perdue : majuscules', h => h.replace('letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan)', 'letter-spacing:.03em; color:var(--t-cyan)')],
+].forEach(([nom, mut]) => { const m = mut(HTML0); ok(m !== HTML0, 'ancre du mutant « ' + nom + ' » présente'); ok(ecartsForme(m).length > 0, 'mutant tué : ' + nom); });
+
 console.log('Un seul « Précédent »');
 ok(!/class="retour"|id="merRetour"|‹ Précédent<\/a>/.test(HTML0), 'aucun lien texte « Précédent » dans la page : le bouton est celui de l’en-tête partagé');
 ok(/nexus-header-nav\.js/.test(HTML0) && /class="header nx-entete/.test(HTML0), 'le bouton « Précédent » de l’en-tête (nexus-header-nav.js) s’applique à cet en-tête');

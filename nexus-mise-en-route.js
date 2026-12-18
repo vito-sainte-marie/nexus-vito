@@ -211,7 +211,7 @@
     if (!m.accesLisible) {
       return '<section class="card mer-etat" data-etat-page="acces" role="status"><p>' + esc(ctx.estCreateur ? MESSAGES.accesCreateur : MESSAGES.accesGerant) + '</p><p class="mer-detail">' + esc(m.acces.detail) + '</p></section>';
     }
-    return '<div class="mer-page"><div class="mer-gauche">' + syntheseHtml(m.synthese, m, ctx) + sommaireHtml(m) + '</div><div class="mer-parcours">' + m.themes.map((t, i) => themeHtml(t, i + 1, ctx)).join('') + facultatifHtml(m, 8, ctx) + '</div></div>';
+    return '<div class="mer-page"><div class="mer-gauche">' + syntheseHtml(m.synthese, m, ctx) + cloture(m, ctx) + sommaireHtml(m) + '</div><div class="mer-parcours">' + m.themes.map((t, i) => themeHtml(t, i + 1, ctx)).join('') + facultatifHtml(m, 8, ctx) + '</div></div>';
   }
 
   // Cartes des écrans d'entrée (Paramètres Station) : même lecture, aucune ligne détaillée.
@@ -227,6 +227,71 @@
     return '<div class="section-label">Mise en route</div><p class="mer-carte-ligne">Lecture impossible pour le moment.</p><a class="btn btn-secondary" href="' + PAGE + '">Ouvrir la mise en route</a>';
   }
   function ligneDiscreteHtml() { return 'Station prête · <a href="' + PAGE + '">Voir la mise en route</a>'; }
+
+
+  // ── Clôture de la mise en route (décision du gérant du 18/12, Guardian 7846635630) ─────────────────────────────────────────────
+  // La page ne sert qu'à OUVRIR une station. L'état « close » est PERSISTANT : sites.mise_en_route_close_le (timestamptz, null = en cours).
+  // Il n'est jamais déduit de `prete` : une étape peut se dégrader après l'ouverture sans rouvrir la page.
+  // Lecture : un seul select sous RLS, sans calcul. Règle la plus sûre quand la colonne n'existe pas encore (Production avant la migration), qu'elle est illisible
+  // ou que la ligne du site n'est pas visible : ERREUR de lecture. Jamais « close » inventé, jamais un parcours montré à tort.
+  const COLONNE_CLOS = 'mise_en_route_close_le';
+  const dateValide = v => typeof v === 'string' && v.length >= 10 && !isNaN(Date.parse(v));
+  async function lireClos(client, site) {
+    try {
+      const r = await client.from('sites').select(COLONNE_CLOS + ', fuseau_horaire').eq('site_id', site);
+      if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'erreur' };
+      const ligne = r.data[0];
+      if (!ligne || typeof ligne !== 'object' || !(COLONNE_CLOS in ligne)) return { etat: 'erreur' };
+      const v = ligne[COLONNE_CLOS];
+      if (v === null) return { etat: 'ouverte' };
+      if (!dateValide(v)) return { etat: 'erreur' };
+      return { etat: 'close', le: v, fuseau: typeof ligne.fuseau_horaire === 'string' ? ligne.fuseau_horaire : null };
+    } catch (e) { return { etat: 'erreur' }; }
+  }
+  // Date de clôture : jour du site (son fuseau). Sans fuseau lisible, la date est donnée en UTC et le dit, plutôt que de supposer un fuseau.
+  function dateCloture(iso, fuseau) {
+    const mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const d = new Date(iso);
+    const parties = tz => { const f = new Intl.DateTimeFormat('fr-FR', { timeZone: tz, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d); const g = t => +f.find(p => p.type === t).value; return [g('day'), g('month'), g('year')]; };
+    let tz = 'UTC', suffixe = ' (UTC)';
+    if (fuseau) { try { parties(fuseau); tz = fuseau; suffixe = ''; } catch (e) { /* fuseau illisible : UTC, dit */ } }
+    const [j, m, a] = parties(tz);
+    return (j === 1 ? '1er' : String(j)) + ' ' + mois[m - 1] + ' ' + a + suffixe;
+  }
+  // Écriture : un update simple, filtré par site, qui doit rendre exactement une ligne. Aucune fonction DEFINER, aucun rpc.
+  async function clore(client, site, maintenant) {
+    try {
+      const r = await client.from('sites').update({ [COLONNE_CLOS]: maintenant }).eq('site_id', site).is(COLONNE_CLOS, null).select(COLONNE_CLOS);
+      if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'refuse' };
+      return { etat: 'ok' };
+    } catch (e) { return { etat: 'refuse' }; }
+  }
+  const CLOTURE = {
+    titre: 'Clore la mise en route', bouton: 'Clore la mise en route',
+    pourquoiPresque: 'Disponible quand le créateur a vérifié les étapes inconnues.', pourquoiBloque: 'Disponible quand toutes les étapes bloquantes sont faites.',
+    question: 'Clore la mise en route de cette station ? Cet écran ne sera plus accessible : les réglages restent modifiables dans Paramètres Station.',
+    confirmer: 'Confirmer la clôture', annuler: 'Annuler',
+    refus: 'Clôture impossible : l\u2019écriture a été refusée ou aucune station n\u2019a été modifiée. Rien n\u2019est clos.',
+  };
+  // Seul le créateur voit le bloc ; le gérant lit seulement l'état. Actif seulement quand la fonction dit `prete` (aucun recalcul ici).
+  function cloture(m, ctx) {
+    if (!ctx.estCreateur) return '';
+    const st = statut(m.synthese), actif = st === 'prete';
+    const pourquoi = actif ? '' : (st === 'presque' ? CLOTURE.pourquoiPresque : CLOTURE.pourquoiBloque);
+    return '<section class="card mer-cloture" id="merCloture" aria-label="' + CLOTURE.titre + '"><div class="section-label">Clôture</div>'
+      + '<button type="button" class="mer-btn" id="merClore"' + (actif ? '' : ' disabled aria-disabled="true"') + '>' + CLOTURE.bouton + '</button>'
+      + (pourquoi ? '<p class="mer-detail" id="merCloturePourquoi">' + pourquoi + '</p>' : '')
+      + '<div class="mer-confirme" id="merConfirme" hidden><p class="mer-detail">' + CLOTURE.question + '</p>'
+      + '<button type="button" class="mer-btn" id="merConfirmer">' + CLOTURE.confirmer + '</button> <button type="button" class="mer-btn mer-btn-sec" id="merAnnuler">' + CLOTURE.annuler + '</button></div>'
+      + '<p class="mer-detail mer-cloture-msg" id="merClotureMsg" role="status"></p></section>';
+  }
+  // Vue d'une station close : aucune étape, un renvoi vers Paramètres Station.
+  function closeHtml(clos) {
+    return '<section class="card mer-etat" data-etat-page="close" role="status"><div class="section-label">Mise en route</div><p>Mise en route close le ' + esc(dateCloture(clos.le, clos.fuseau)) + '.</p>'
+      + '<p class="mer-detail">Les réglages de la station se modifient dans Paramètres Station.</p><a class="mer-action" href="NEXUS-Parametres-Station-v1.html">Ouvrir Paramètres Station</a></section>';
+  }
+  const ligneOuverteHtml = clos => 'Station ouverte le ' + esc(dateCloture(clos.le, clos.fuseau));
+  const ligneCloseAdminHtml = clos => 'Mise en route close le ' + esc(dateCloture(clos.le, clos.fuseau)) + '.';
 
   // ── Mémoire de la dernière visite : navigateur seulement, jamais en base. Toute exception équivaut à « première visite ». ──
   function lireVu(stockage, site) {
@@ -254,5 +319,5 @@
 
   return { INCONNUE, FONCTION, THEMES, ETATS, CLASSES, ETAPES, MESSAGES, CLE_ACCES, CLE_VU, PAGE, GESTE, A_VERIFIER,
     lire, modele, statut, phraseStatut, phraseEtapes, badge, actionHtml, ligneHtml, themeHtml, facultatifHtml, syntheseHtml, pageHtml, carteHtml, carteErreurHtml, ligneDiscreteHtml,
-    premieres, premiersHtml, sommaireHtml, lireVu, ecrireVu, nouveauxFaits, lignesDuModele, esc };
+    COLONNE_CLOS, CLOTURE, lireClos, dateCloture, clore, cloture, closeHtml, ligneOuverteHtml, ligneCloseAdminHtml, premieres, premiersHtml, sommaireHtml, lireVu, ecrireVu, nouveauxFaits, lignesDuModele, esc };
 });

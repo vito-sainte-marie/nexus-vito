@@ -303,7 +303,7 @@
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-paye-moteur.js?v=20261125-2330"></script>
 <script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
-<script defer src="nexus-mise-en-route.js?v=20261219mer4"></script>
+<script defer src="nexus-mise-en-route.js?v=20261219mer5"></script>
 </head>
 <body>
 <div class="phone">
@@ -2184,6 +2184,10 @@
   (async function afficherMiseEnRoute() {
     if (!window.NexusMiseEnRoute || !(employee.role === 'gerant' || employee.est_createur === true)) return;
     const carte = document.getElementById('cardMiseEnRoute'), ligne = document.getElementById('ligneMiseEnRoutePrete');
+    // Station close (état persistant) : plus de carte, une ligne discrète « Station ouverte le … ». Lecture impossible : carte d'erreur, jamais « close » inventé.
+    const clos = await NexusMiseEnRoute.lireClos(nexusClient, employee.site_id);
+    if (clos.etat === 'erreur') { carte.innerHTML = NexusMiseEnRoute.carteErreurHtml(); carte.hidden = false; return; }
+    if (clos.etat === 'close') { ligne.innerHTML = NexusMiseEnRoute.ligneOuverteHtml(clos); ligne.hidden = false; return; }
     const lecture = await NexusMiseEnRoute.lire(nexusClient, employee.site_id);
     if (lecture.etat === 'erreur') { carte.innerHTML = NexusMiseEnRoute.carteErreurHtml(); carte.hidden = false; return; }
     if (lecture.etat !== 'ok' || !lecture.modele.accesLisible) return;

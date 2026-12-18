@@ -31,10 +31,12 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   console.log('R1 lecture seule');
   const c = CLIENT(LIGNES); await M.lire(c, 'site-x');
   ok(c.appels.length === 1 && c.appels[0][0] === 'mise_en_route_etat' && c.appels[0][1].p_site === 'site-x', 'un seul appel : rpc mise_en_route_etat(p_site)');
-  const code = sansComm(JS) + sansComm(HTML.slice(HTML.indexOf('<script>\n(function')));
-  ok(!/\.(from|insert|update|upsert|delete)\s*\(|\.rpc\(\s*['"](?!mise_en_route_etat)/.test(code), 'aucune écriture ni autre rpc dans le code de la page');
+  // Seule écriture permise depuis la décision du 18/12 : la clôture (fonction clore, un update de sites). Le reste de la page ne fait que lire.
+  const sansClore = t => t.slice(0, t.indexOf('async function clore')) + t.slice(t.indexOf('const CLOTURE'));
+  const code = sansClore(sansComm(JS)) + sansComm(HTML.slice(HTML.indexOf('<script>\n(function')));
+  ok(!/\.(insert|update|upsert|delete)\s*\(|\.from\(\s*['"](?!sites['"])|\.rpc\(\s*['"](?!mise_en_route_etat['"])/.test(code), 'aucune écriture hors clôture, aucun autre rpc, aucune autre table que sites');
   await mutant('un second appel rpc', "const r = await client.rpc(FONCTION, { p_site: site });", "await client.rpc('ecrire_x', {}); const r = await client.rpc(FONCTION, { p_site: site });", async m => { const k = CLIENT(LIGNES); await m.lire(k, 's'); if (k.appels.length !== 1) throw new Error('2 appels'); });
-  ok(!/\.(from|insert|update|upsert)\(/.test(sansComm(JS)), 'le module ne contient aucune méthode d’écriture');
+  ok(!/\.(insert|upsert|delete)\(/.test(sansComm(JS)) && (sansComm(JS).match(/\.update\(/g) || []).length === 1, 'le module n\u2019écrit qu\u2019une fois : l\u2019update de la clôture');
 
   // R2 : aucun calcul dans la page. Synthèse, comptes de thème et « prête » viennent de la fonction.
   console.log('R2 pas de calcul local');
@@ -265,6 +267,71 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   mutJ('« workflows » dans un titre', "libelle: 'Fériés et vacances'", "libelle: 'Fériés des workflows'");
   mutJ('« API » dans un titre', "libelle: 'Classeur des recettes'", "libelle: 'Classeur API des recettes'");
   await mutant('clé technique affichée pour une étape inconnue', "const INCONNUE = { libelle: 'Autre étape' };", "const INCONNUE = { libelle: 'cle_brute' };", mm => jargon(titres(mm)));
+
+  // R15 : page réservée à l'ouverture (décision du gérant 18/12, Guardian 7846635630). État persistant, jamais déduit de « prête ».
+  console.log('R15 clôture de la mise en route');
+  // client factice : from(table).select(c).eq(k, v) ; from(table).update(o).eq().is().select(c) ; chaque appel est journalisé.
+  const clientSites = (resultat, journal) => ({ from(table) { const j = { table, op: null, filtres: [] }; journal && journal.push(j);
+    const chaine = { select(c) { if (!j.op) j.op = 'select'; j.colonnes = c; return chaine; }, update(o) { j.op = 'update'; j.valeurs = o; return chaine; }, eq(k, v) { j.filtres.push(['eq', k, v]); return chaine; }, is(k, v) { j.filtres.push(['is', k, v]); return chaine; },
+      then(res, rej) { return Promise.resolve(resultat).then(res, rej); } }; return chaine; } });
+  const LE = '2026-12-18T23:30:00.000Z';
+  const rOuverte = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null, fuseau_horaire: 'Europe/Paris' }], error: null }), 'site-x');
+  const rClose = await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: LE, fuseau_horaire: 'Europe/Paris' }], error: null }), 'site-x');
+  ok(rOuverte.etat === 'ouverte' && rClose.etat === 'close' && rClose.le === LE, 'lecture : colonne nulle = en cours ; renseignée = close');
+  const jr = []; await M.lireClos(clientSites({ data: [{ mise_en_route_close_le: null }], error: null }, jr), 's1');
+  ok(jr.length === 1 && jr[0].table === 'sites' && jr[0].op === 'select' && /mise_en_route_close_le/.test(jr[0].colonnes) && JSON.stringify(jr[0].filtres) === '[["eq","site_id","s1"]]', 'un seul select sur sites, filtré par site');
+  // Règle la plus sûre : lecture impossible = ERREUR, jamais « close » inventé ni parcours montré à tort.
+  const illisibles = [['colonne absente (Production avant la migration)', { data: null, error: { code: '42703', message: 'column does not exist' } }], ['ligne invisible sous RLS', { data: [], error: null }], ['réponse non tableau', { data: {}, error: null }],
+    ['clé absente de la ligne', { data: [{ fuseau_horaire: 'Europe/Paris' }], error: null }], ['date illisible', { data: [{ mise_en_route_close_le: 'pas une date' }], error: null }], ['deux lignes', { data: [{ mise_en_route_close_le: null }, { mise_en_route_close_le: null }], error: null }]];
+  for (const [nom, rep] of illisibles) ok((await M.lireClos(clientSites(rep), 's')).etat === 'erreur', 'lecture de la clôture impossible = erreur (' + nom + ')');
+  ok((await M.lireClos({ from() { throw new Error('réseau'); } }, 's')).etat === 'erreur', 'exception réseau = erreur');
+  await mutant('colonne absente lue comme « en cours »', "if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'erreur' };\n      const ligne", "if (!r || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'ouverte' };\n      const ligne", async mm => { const x = await mm.lireClos(clientSites({ data: null, error: { code: '42703' } }), 's'); if (x.etat !== 'erreur') throw new Error('parcours montré à tort'); });
+  await mutant('erreur lue comme « close »', "if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'erreur' };\n      const ligne", "if (!r || r.error || !Array.isArray(r.data) || r.data.length !== 1) return { etat: 'close', le: new Date().toISOString() };\n      const ligne", async mm => { const x = await mm.lireClos(clientSites({ data: null, error: { code: '42703' } }), 's'); if (x.etat !== 'erreur') throw new Error('close inventé'); });
+  // La page : station close = renvoi, aucun parcours ; lecture de la clôture AVANT celle de la fonction ; jamais déduite de prête.
+  const vueClose = M.closeHtml(rClose);
+  ok(/Mise en route close le 19 décembre 2026/.test(vueClose) && /NEXUS-Parametres-Station-v1\.html/.test(vueClose) && !/mer-ligne|psec|data-count|mer-page/.test(vueClose), 'station close : « close le » (jour du site), renvoi vers Paramètres Station, aucun parcours');
+  ok(/close le 18 décembre 2026 \(UTC\)/.test(M.closeHtml({ le: LE, fuseau: null })) && /close le 18 décembre 2026 \(UTC\)/.test(M.closeHtml({ le: LE, fuseau: 'Pas/Un_fuseau' })), 'sans fuseau lisible : la date est donnée en UTC et le dit');
+  ok(M.dateCloture('2026-12-31T23:30:00.000Z', 'Europe/Paris') === '1er janvier 2027', 'date calculée dans le fuseau du site (jour suivant à Paris)');
+  const iClos = HTML.indexOf('M.lireClos('), iFonc = HTML.indexOf('M.lire(nexusClient');
+  ok(iClos > 0 && iClos < iFonc && /clos\.etat === 'erreur'\) \{ erreur\(\)/.test(HTML) && /clos\.etat === 'close'\) \{ corps\.innerHTML = M\.closeHtml\(clos\)/.test(HTML), 'la page lit la clôture d\u2019abord : erreur lisible, ou renvoi, avant tout parcours');
+  ok(!/synthese\.prete[^;]*close|close[^;]*synthese\.prete/.test(sansComm(HTML) + sansComm(JS)), 'la clôture n\u2019est jamais déduite de « prête »');
+  const regleClos = h => /clos\.etat === 'close'\) \{ corps\.innerHTML = M\.closeHtml\(clos\)/.test(h) && !/synthese\.prete[^;]*closeHtml|closeHtml[^;]*synthese\.prete/.test(h);
+  ok(regleClos(HTML) && !regleClos(HTML.replace("if (clos.etat === 'close') {", "if (lecture.modele && lecture.modele.synthese.prete) {")), 'mutant tué : fermeture sur « prête » lu en direct, sans état persistant');
+  // Bouton : créateur seulement ; actif seulement si la fonction dit prête.
+  const pretM = M.modele([Object.assign({}, ACCES, { prete: true, n_bloquants_restants: 0 }), Object.assign(L('site_fiche', 'Identité', 'bloquant', 'fait'), { prete: true, n_bloquants_restants: 0 })]);
+  const presqueM = PQ, nonM = MQ;
+  const btn = (mm, c) => M.cloture(mm, ctx({ estCreateur: c }));
+  ok(!/disabled/.test(btn(pretM, true).match(/<button[^>]*id="merClore"[^>]*>/)[0]), 'station prête : le bouton « Clore la mise en route » est actif pour le créateur');
+  ok(/id="merClore" disabled aria-disabled="true"/.test(btn(presqueM, true)) && /vérifié les étapes inconnues/.test(btn(presqueM, true)), '« Presque prête » : bouton inactif et la page dit pourquoi');
+  ok(/id="merClore" disabled/.test(btn(nonM, true)) && /étapes bloquantes sont faites/.test(btn(nonM, true)), 'étapes bloquantes restantes : bouton inactif et la page dit pourquoi');
+  ok(btn(pretM, false) === '' && !/merClore/.test(M.pageHtml(pretM, ctx({ estCreateur: false }))), 'le gérant (non créateur) ne voit pas le bouton');
+  ok(/merClore/.test(M.pageHtml(pretM, ctx({ estCreateur: true }))), 'le créateur voit le bouton dans la page');
+  await mutant('bouton actif en « Presque prête »', "const st = statut(m.synthese), actif = st === 'prete';", "const st = statut(m.synthese), actif = st === 'prete' || st === 'presque';", mm => { if (!/id=\"merClore\" disabled/.test(mm.cloture(presqueM, ctx({ estCreateur: true })))) throw new Error('actif en presque prête'); });
+  await mutant('bouton visible du gérant', "if (!ctx.estCreateur) return '';", "", mm => { if (mm.cloture(pretM, ctx({ estCreateur: false })) !== '') throw new Error('gérant voit le bouton'); });
+  // Confirmation dans la page, jamais de boîte native ; écriture = update simple filtré par site, une ligne exigée.
+  ok(/id="merConfirme" hidden/.test(btn(pretM, true)) && /merConfirmer/.test(btn(pretM, true)) && !/\b(alert|confirm|prompt)\s*\(/.test(sansComm(HTML) + sansComm(JS)), 'confirmation dans la page, aucun alert, confirm ni prompt');
+  const jw = []; const rOk = await M.clore(clientSites({ data: [{ mise_en_route_close_le: LE }], error: null }, jw), 's2', LE);
+  ok(rOk.etat === 'ok' && jw.length === 1 && jw[0].table === 'sites' && jw[0].op === 'update' && jw[0].valeurs.mise_en_route_close_le === LE && Object.keys(jw[0].valeurs).length === 1 && JSON.stringify(jw[0].filtres) === '[["eq","site_id","s2"],["is","mise_en_route_close_le",null]]', 'écriture : un update de la seule colonne, filtré par site (et seulement si en cours)');
+  ok((await M.clore(clientSites({ data: [], error: null }), 's', LE)).etat === 'refuse', 'aucune ligne modifiée : refus lisible, rien de clos');
+  ok((await M.clore(clientSites({ data: null, error: { message: 'permission denied' } }), 's', LE)).etat === 'refuse', 'écriture refusée par la politique : refus lisible');
+  ok(M.CLOTURE.refus.includes('Rien n\u2019est clos'), 'le message de refus est lisible');
+  ok(!/\.rpc\(/.test(sansComm(JS).slice(sansComm(JS).indexOf('async function clore'), sansComm(JS).indexOf('const CLOTURE'))), 'aucun rpc pour la clôture (pas de fonction DEFINER)');
+  await mutant('écriture sans filtre de site', ".update({ [COLONNE_CLOS]: maintenant }).eq('site_id', site)", ".update({ [COLONNE_CLOS]: maintenant })", async mm => { const j2 = []; await mm.clore(clientSites({ data: [{}], error: null }, j2), 's', LE); if (!j2[0].filtres.some(f => f[1] === 'site_id')) throw new Error('sans filtre de site'); });
+  await mutant('succès annoncé sans ligne modifiée', "r.data.length !== 1) return { etat: 'refuse' };\n      return { etat: 'ok' }", "r.data.length > 1) return { etat: 'refuse' };\n      return { etat: 'ok' }", async mm => { const x = await mm.clore(clientSites({ data: [], error: null }), 's', LE); if (x.etat !== 'refuse') throw new Error('succès sans ligne'); });
+  // Confirmation par boîte native : mutant sur la page.
+  const confirmNatif = HTML.replace("if (cible.id === 'merClore') { conf.hidden = false; msg.textContent = ''; return; }", "if (cible.id === 'merClore') { if (!confirm('Clore ?')) return; }");
+  ok(confirmNatif !== HTML && /\bconfirm\s*\(/.test(confirmNatif), 'mutant tué : confirmation par confirm natif (la règle « aucun confirm » le voit)');
+  // Entrées : carte de Paramètres Station et carte d'Admin Sites.
+  const PS2 = lire('NEXUS-Parametres-Station-v1.html'), AS2 = lire('NEXUS-Admin-Sites-v1.html');
+  ok(/lireClos\(nexusClient, employee\.site_id\)/.test(PS2) && /clos\.etat === 'close'\) \{ ligne\.innerHTML = NexusMiseEnRoute\.ligneOuverteHtml\(clos\); ligne\.hidden = false; return; \}/.test(PS2) && PS2.indexOf('lireClos(nexusClient') < PS2.indexOf('NexusMiseEnRoute.lire(nexusClient'), 'Paramètres Station : station close = pas de carte, ligne « Station ouverte le … » ; lecture impossible = carte d\u2019erreur');
+  ok(M.ligneOuverteHtml(rClose) === 'Station ouverte le 19 décembre 2026', 'ligne discrète « Station ouverte le <date> »');
+  const carteVisibleSurClose = PS2.replace("if (clos.etat === 'close') { ligne.innerHTML = NexusMiseEnRoute.ligneOuverteHtml(clos); ligne.hidden = false; return; }", '');
+  ok(carteVisibleSurClose !== PS2 && !/clos\.etat === 'close'/.test(carteVisibleSurClose), 'mutant tué : carte visible sur une station close (la règle de retrait de la carte disparaît)');
+  ok(/siteActif\.mise_en_route_close_le\s*\n?\s*\? `<div class="note" id="miseEnRouteClose"[^`]*ligneCloseAdminHtml/.test(AS2) && !/href=[^`]*Mise-En-Route/.test(AS2.slice(AS2.indexOf('id="cardMiseEnRoute"'), AS2.indexOf('id="cardMiseEnRoute"') + 900)), 'Admin Sites : station close = « Mise en route close le … » sans lien ni bouton');
+  ok(M.ligneCloseAdminHtml(rClose) === 'Mise en route close le 19 décembre 2026.' && !/<a /.test(M.ligneCloseAdminHtml(rClose)), 'texte Admin Sites sans lien');
+  const lienSurClose = AS2.replace(/\$\{siteActif\.mise_en_route_close_le\s*\n\s*\? `<div class="note" id="miseEnRouteClose"[^`]*`/, '${siteActif.mise_en_route_close_le ? `<a href="NEXUS-Mise-En-Route-v1.html">Ouvrir</a>`');
+  ok(lienSurClose !== AS2 && /href="NEXUS-Mise-En-Route-v1\.html">Ouvrir/.test(lienSurClose), 'mutant tué : lien Admin Sites vers une station close (la règle « sans lien » le voit)');
+  ok(/nexus-mise-en-route\.js\?v=[\w-]+/.test(AS2), '?v= du module posé sur Admin Sites');
 
   console.log('\n' + n + ' vérifications, mutants tués');
 })().catch(e => { console.error(e.message); process.exit(1); });
