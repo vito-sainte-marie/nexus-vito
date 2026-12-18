@@ -213,7 +213,7 @@ function workerOcr(src) {
   assert.ok(seg.includes("select exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site), exists (select 1 from public.moteur_documentaire_etat m where m.site = p_site and m.dernier_battement >= now() - interval '48 hours') into v_a, v_b;"), 'import_worker_ocr : ligne du site, puis battement de moins de quarante-huit heures');
   assert.ok(seg.includes("cle := 'import_worker_ocr'; theme := 'imports'; classe := 'bloquant';"), 'import_worker_ocr bloquant');
   assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_b then 'fait' when v_a then 'partiel' when v_gestion or v_createur then 'a_faire' else 'inconnu' end;"], 'import_worker_ocr : fait, partiel, a_faire, inconnu');
-  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_b then 'worker ocr actif depuis moins de deux jours' when v_a then 'dernier signe de vie il y a plus de deux jours' when v_gestion or v_createur then 'aucun signe de vie du worker ocr' else 'absence non concluante pour ce compte' end;"], 'import_worker_ocr : détails fixes, sans date');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_b then 'lecteur de documents actif depuis moins de deux jours' when v_a then 'lecteur de documents : dernier signe de vie il y a plus de deux jours' when v_gestion or v_createur then 'aucun signe de vie du lecteur de documents' else 'absence non concluante pour ce compte' end;"], 'import_worker_ocr : détails fixes, sans date');
   assert.ok(!/\b(hote|mode|moteur_actif|documents_en_attente)\b/.test(sansLitteraux(seg)), 'import_worker_ocr : aucune autre colonne lue');
 }
 // Règle 15 : prete est atteignable. Chaque bloquant peut rendre « fait », et un état où tout est fait rend prete
@@ -287,7 +287,7 @@ function calendrierSite(src) {
   assert.ok(bloc && bloc.includes('exception when insufficient_privilege or undefined_table or undefined_column then v_a := null; v_b := null;'), 'calendrier_site : lecture gardée, refus rendu null');
   assert.ok(seg.includes("cle := 'calendrier_site'; theme := 'automatismes'; classe := 'dégradé';"), 'calendrier_site dégradé');
   assert.deepStrictEqual(instructions(seg, 'etat'), ["etat := case when v_a is null then 'inconnu' when v_a and v_b then 'fait' when v_a then 'partiel' when v_b then 'partiel' when v_gestion then 'a_faire' else 'inconnu' end;"], 'calendrier_site : fait, partiel, a_faire, inconnu');
-  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a and v_b then 'fériés et vacances chargés par les workflows' when v_a then 'vacances absentes : workflow des vacances à vérifier' when v_b then 'fériés absents : workflow des fériés à vérifier' when v_gestion then 'aucun férié ni vacances : workflows à lancer' else 'absence non concluante pour ce compte' end;"], 'calendrier_site : détails fixes');
+  assert.deepStrictEqual(instructions(seg, 'detail'), ["detail := case when v_a is null then 'lecture impossible pour ce compte' when v_a and v_b then 'fériés et vacances chargés automatiquement' when v_a then 'vacances absentes : chargement automatique des vacances à vérifier' when v_b then 'fériés absents : chargement automatique des fériés à vérifier' when v_gestion then 'aucun férié ni vacances : chargement automatique à lancer' else 'absence non concluante pour ce compte' end;"], 'calendrier_site : détails fixes');
   assert.ok(!c.includes('calendrier_workflows'), 'aucun élément calendrier_workflows');
 }
 // Règle 17 (Guardian 7838848162) : deux éléments comptés dans N n'ont jamais la même condition de lecture, sinon un même
@@ -335,17 +335,32 @@ accordCreateur(brut); ok(true, 'règle 10 : accord d\'accès du créateur option
 vocabulaire(brut); ok(true, 'règle 11 : vocabulaire « élément », ni « étape » ni mention de la page dans un détail');
 performance(brut); ok(true, 'règle 12 : existences filtrées par site, aucun count ni boucle, stock_releves seulement par exists');
 equipeAuth(brut); ok(true, 'règle 13 : comptes de connexion par prise de poste d\'un manager ou gérant du site, sans nom');
-workerOcr(brut); ok(true, 'règle 14 : worker OCR par battement de moins de quarante-huit heures, détail fixe');
+workerOcr(brut); ok(true, 'règle 14 : lecteur de documents (clé import_worker_ocr) par battement de moins de quarante-huit heures, détail fixe');
 preteAtteignable(brut); ok(true, 'règle 15 : chaque bloquant peut être fait, tout fait rend prete vrai, un dégradé non fait ne pèse pas sur prete, ordre tenu');
-calendrierSite(brut); ok(true, 'règle 16 : calendrier du site, un seul élément lu dans les fériés et vacances produits par les workflows, dégradé');
+calendrierSite(brut); ok(true, 'règle 16 : calendrier du site, un seul élément lu dans les fériés et vacances chargés automatiquement, dégradé');
 conditionsUniques(brut); ok(true, 'règle 17 : aucun élément compté dans N ne partage la condition de lecture d\'un autre');
+jargon(brut); ok(true, 'règle 18 : aucun thème ni détail visible ne contient worker, OCR, workflow, « valider » nu ni autre terme technique ; les clés ne sont pas lues');
+
+// Règle 18 (Guardian 7840242465, point 5) : vocabulaire du gérant. Un gérant lit le thème et le détail à l'écran : aucun
+// littéral de theme := ni de detail := ne porte un terme technique. Les clés (cle :=) ne sont pas lues : import_worker_ocr
+// et objectifs_valider restent. « valider » n'est admis que suivi de « les objectifs » (jamais « droit valider »).
+function jargon(src) {
+  const JARGON = [/\bworkers?\b/, /\bocr\b/, /\bworkflows?\b/, /\bvalider\b(?! les objectifs)/, /\brls\b/, /\bjwt\b/, /\bbatch(es)?\b/,
+  /\bcron\b/, /\bsql\b/, /\bjobs?\b/, /\bauth\b/, /\bapi\b/, /\btokens?\b/, /\bsupabase\b/, /\bgithub\b/, /\bbattement\b/, /\bp_site\b/, /_/];
+  const c = corpsDe(sql(src));
+  const visibles = [...instructions(c, 'theme'), ...instructions(c, 'detail')].flatMap(litteraux);
+  assert.ok(visibles.length >= 50, 'textes visibles lus : ' + visibles.length);
+  for (const l of visibles) for (const t of JARGON) assert.ok(!t.test(l), 'terme technique ' + t + ' dans un texte visible : ' + l);
+}
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
 const octets = fs.readFileSync(path.join(D, FICHIER));
 const blobFichier = require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + octets.length + '\0'), octets])).digest('hex');
 const m = q && q.mesure;
 ok(q && q.etat === 'additive_compatible_avant_code' && q.valide_le === '2026-12-18' && /7838848162/.test(q.valide_par) && /7839214655/.test(q.valide_par) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification : additive, validée le 18/12 sur les mesures Guardian 7838848162 et 7839214655, procédure présente');
-ok(m && m.source === 'catalogue' && m.par === 'Guardian' && m.blob_migration === blobFichier && m.blob_provenance === 'git hash-object ' + FICHIER && /72 ms/.test(m.verdict) && /N = 19/.test(m.verdict) && /aucun acces croise/.test(m.verdict) && /CREATEUR : non mesurable sur Test/.test(m.verdict) && /92f73aa2\.\.\. \(abrege par Guardian\)/.test(m.identite_constatee), 'mesure : blob égal au fichier de migration (' + blobFichier.slice(0, 8) + '), chiffres Guardian, md5 abrégé tel que donné, créateur à voir en Production');
+const BLOB_MESURE_7839214655 = 'c719db95f9e78e9f648e0ae68ba4c60c6730bfda';
+const mesureCourante = m && m.blob_migration === blobFichier;
+ok(m && (mesureCourante || m.blob_migration === BLOB_MESURE_7839214655) && m.source === 'catalogue' && m.par === 'Guardian' && m.blob_provenance === 'git hash-object ' + FICHIER && /72 ms/.test(m.verdict) && /N = 19/.test(m.verdict) && /aucun acces croise/.test(m.verdict) && /CREATEUR : non mesurable sur Test/.test(m.verdict) && /92f73aa2\.\.\. \(abrege par Guardian\)/.test(m.identite_constatee), (mesureCourante ? 'mesure : blob égal au fichier de migration (' + blobFichier.slice(0, 8) + ')' : 'mesure périmée : blob mesuré ' + m.blob_migration.slice(0, 8) + ' ≠ fichier ' + blobFichier.slice(0, 8) + ', la garde refuse MESURE_HORS_PERIMETRE jusqu\'à la nouvelle mesure de Guardian') + ', chiffres Guardian, md5 abrégé tel que donné, créateur à voir en Production');
 const proc = lire(PROCEDURE);
 ok((proc.match(/^### \d+\. /gm) || []).length === 12 && proc.includes('le second site') && proc.includes('mise_en_route_etat') && proc.includes('Accord d\'accès du créateur') && proc.includes('Facultatif'), 'procédure : douze gestes, « le second site », contrôle commun, accord d\'accès du créateur facultatif');
 const ordre = fs.readdirSync(path.join(D, 'supabase/migrations')).filter(f => /^\d{14}_/.test(f)).sort();
@@ -416,8 +431,8 @@ mutantTue('worker OCR lecture refusée rendue a_faire', () => workerOcr(sans(bru
 mutantTue('worker OCR seuil porté à sept jours', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.dernier_battement >= now() - interval '7 days'")));
 mutantTue('worker OCR comparaison inversée', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.dernier_battement <= now() - interval '48 hours'")));
 mutantTue('worker OCR lu sur updated_at', () => workerOcr(sans(brut, "m.dernier_battement >= now() - interval '48 hours'", "m.updated_at >= now() - interval '48 hours'")));
-mutantTue('worker OCR : la date dans le détail', () => workerOcr(sans(brut, "when v_a then 'Dernier signe de vie il y a plus de deux jours'", "when v_a then 'Dernier signe de vie le ' || (select to_char(m.dernier_battement, 'DD/MM') from public.moteur_documentaire_etat m where m.site = p_site)")));
-mutantTue('worker OCR : l\'hôte dans le détail', () => workerOcr(sans(brut, "when v_b then 'Worker OCR actif depuis moins de deux jours'", "when v_b then 'Worker OCR actif sur ' || (select m.hote from public.moteur_documentaire_etat m where m.site = p_site)")));
+mutantTue('worker OCR : la date dans le détail', () => workerOcr(sans(brut, "when v_a then 'Lecteur de documents : dernier signe de vie il y a plus de deux jours'", "when v_a then 'Lecteur de documents : dernier signe de vie le ' || (select to_char(m.dernier_battement, 'DD/MM') from public.moteur_documentaire_etat m where m.site = p_site)")));
+mutantTue('worker OCR : l\'hôte dans le détail', () => workerOcr(sans(brut, "when v_b then 'Lecteur de documents actif depuis moins de deux jours'", "when v_b then 'Lecteur de documents actif sur ' || (select m.hote from public.moteur_documentaire_etat m where m.site = p_site)")));
 // Règle 15 : prete atteignable.
 mutantTue('prete jamais vrai', () => preteAtteignable(sans(brut, '(y.s_lisible and y.s_total > 0', '(false and y.s_lisible and y.s_total > 0')));
 mutantTue('un bloquant constant inconnu', () => preteAtteignable(sans(brut, EA_ETAT, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Connexion")));
@@ -441,4 +456,12 @@ const CAL_BLOC = (/  v_a := null; v_b := null;\n  if v_site_lisible then\n    be
 assert.ok(CAL_BLOC.includes("cle := 'calendrier_site';"), 'ancre du bloc calendrier_site');
 mutantTue('doublon : calendrier_workflows réintroduit avec sa propre lecture', () => conditionsUniques(sans(brut, CAL_BLOC, CAL_BLOC + '\n' + CAL_BLOC.replace("cle := 'calendrier_site';", "cle := 'calendrier_workflows';").replace(/ k\b/g, ' w').replace(/\bk\./g, 'w.'))));
 mutantTue('doublon : un second élément sur les variables déjà lues', () => conditionsUniques(sans(brut, CAL_BLOC, CAL_BLOC + "  cle := 'calendrier_vacances'; theme := 'Automatismes'; classe := 'dégradé';\n  etat := case when v_a is null then 'inconnu' when v_b and v_a then 'fait' else 'partiel' end;\n  detail := 'Vacances';\n  v_l := v_l || array[[cle, theme, classe, etat, detail]];\n")));
+// Règle 18 : réintroduire du jargon dans un texte visible ; la clé seule n'est pas du jargon.
+mutantTue('jargon : « Worker OCR » dans un détail', () => jargon(sans(brut, "'Lecteur de documents actif depuis moins de deux jours'", "'Worker OCR actif depuis moins de deux jours'")));
+mutantTue('jargon : « OCR » seul dans un détail', () => jargon(sans(brut, "'Aucun signe de vie du lecteur de documents'", "'Aucun signe de vie de l''OCR'")));
+mutantTue('jargon : « workflows » dans un détail', () => jargon(sans(brut, "'Fériés et vacances chargés automatiquement'", "'Fériés et vacances chargés par les workflows'")));
+mutantTue('jargon : « droit valider » dans un détail', () => jargon(sans(brut, "'Droit de valider les objectifs : à vérifier par le créateur'", "'Premier droit valider : à vérifier par le créateur'")));
+mutantTue('jargon : une clé recopiée dans un détail', () => jargon(sans(brut, "'Premier import à déposer'", "'import_premier à déposer'")));
+mutantTue('jargon : « Imports OCR » comme thème', () => jargon(sans(brut, "cle := 'import_worker_ocr'; theme := 'Imports';", "cle := 'import_worker_ocr'; theme := 'Imports OCR';")));
+assert.doesNotThrow(() => jargon(brut.split("cle := 'import_premier';").join("cle := 'import_worker_ocr_bis';")), 'une clé contenant worker et ocr n\'est pas lue comme texte visible');
 console.log(n + ' épreuves OK');

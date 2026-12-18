@@ -245,8 +245,8 @@ begin
   end if;
   cle := 'objectifs_valider'; theme := 'Équipe'; classe := 'bloquant';
   etat := case when v_a then 'fait' else 'inconnu' end;
-  detail := case when v_a then 'Un droit valider est accordé'
-                 else 'Premier droit valider : à vérifier par le créateur' end;
+  detail := case when v_a then 'Un droit de valider les objectifs est accordé'
+                 else 'Droit de valider les objectifs : à vérifier par le créateur' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
   -- Geste 9 : référentiel de supervision. Tables fermées à authenticated : non lues. Optionnel
@@ -453,9 +453,9 @@ begin
                when v_a then 'partiel'
                when v_gestion or v_createur then 'a_faire' else 'inconnu' end;
   detail := case when v_a is null then 'Lecture impossible pour ce compte'
-                 when v_b then 'Worker OCR actif depuis moins de deux jours'
-                 when v_a then 'Dernier signe de vie il y a plus de deux jours'
-                 when v_gestion or v_createur then 'Aucun signe de vie du worker OCR'
+                 when v_b then 'Lecteur de documents actif depuis moins de deux jours'
+                 when v_a then 'Lecteur de documents : dernier signe de vie il y a plus de deux jours'
+                 when v_gestion or v_createur then 'Aucun signe de vie du lecteur de documents'
                  else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 
@@ -499,10 +499,10 @@ begin
                when v_a then 'partiel' when v_b then 'partiel'
                when v_gestion then 'a_faire' else 'inconnu' end;
   detail := case when v_a is null then 'Lecture impossible pour ce compte'
-                 when v_a and v_b then 'Fériés et vacances chargés par les workflows'
-                 when v_a then 'Vacances absentes : workflow des vacances à vérifier'
-                 when v_b then 'Fériés absents : workflow des fériés à vérifier'
-                 when v_gestion then 'Aucun férié ni vacances : workflows à lancer'
+                 when v_a and v_b then 'Fériés et vacances chargés automatiquement'
+                 when v_a then 'Vacances absentes : chargement automatique des vacances à vérifier'
+                 when v_b then 'Fériés absents : chargement automatique des fériés à vérifier'
+                 when v_gestion then 'Aucun férié ni vacances : chargement automatique à lancer'
                  else 'Absence non concluante pour ce compte' end;
   v_l := v_l || array[[cle, theme, classe, etat, detail]];
 

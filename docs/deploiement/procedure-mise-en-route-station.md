@@ -28,6 +28,7 @@ La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat
   - `inconnu` : illisible pour ce compte, ou invérifiable en lecture seule.
 - **Un `inconnu` n'est jamais un `a_faire`.** Appelée par un employé sans rôle de gestion, la fonction ne rend que des `fait` ou des `inconnu`. Pour un état complet, appelez-la en manager ou gérant du site.
 - Les éléments marqués « à vérifier par le créateur » ne se contrôlent pas en lecture seule : partage du classeur, référentiel de supervision. Le contrôle indiqué ci-dessous est alors un geste du créateur. Les comptes de connexion et le worker OCR se prouvent indirectement, sous RLS (Guardian 7829161495), aux gestes 1 et 10. Les workflows de calendrier se lisent dans la donnée qu'ils produisent (Guardian 7829573878), au geste 11. Aucun de ces détails ne cite un nom, un prénom ou une date.
+- Les thèmes et les détails sont lus par le gérant à l'écran : ils parlent son vocabulaire (Guardian 7840242465, point 5), « lecteur de documents » et non « worker OCR », « chargement automatique » et non « workflow », « droit de valider les objectifs » et non « droit valider ». Les clés gardent leur nom technique (`import_worker_ocr`, `objectifs_valider`) : elles ne s'affichent pas. L'épreuve (règle 18 de `test_mise_en_route_etat_20261219.js`) refuse un terme technique dans un thème ou un détail.
 
 Appel, depuis une session connectée au site :
 
@@ -92,11 +93,11 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 - **Où** : `nexus_stock_reappro_config`, ligne du site.
 - **Preuve** : `reappro_config` à `fait` (ligne active) ; `partiel` si la ligne existe mais reste inactive.
 
-### 8. Premier droit valider des objectifs
+### 8. Droit de valider les objectifs
 
 - **Qui** : Guardian, sur GO, pour le titulaire désigné par le gérant.
 - **Où** : `outils/designer-habilitation-objectifs-production.sql`. Les droits suivants s'accordent à l'écran par ce premier titulaire.
-- **Preuve** : `objectifs_valider` à `fait`, visible seulement par le titulaire. Pour les autres comptes, l'élément reste `inconnu` : la politique de lecture ne montre pas la ligne.
+- **Preuve** : `objectifs_valider` à `fait` (détail « Un droit de valider les objectifs est accordé »), visible seulement par le titulaire. Pour les autres comptes, l'élément reste `inconnu`, détail « Droit de valider les objectifs : à vérifier par le créateur » : la politique de lecture ne montre pas la ligne.
 
 ### 9. Référentiel de délégation et de supervision
 
@@ -105,13 +106,13 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 - **Nature** : élément facultatif (classe `optionnel`, hors compte, sous « Facultatif »), sans effet sur `prete` (Guardian 7829573878). Aucun écran n'appelle le référentiel aujourd'hui. Il passera `bloquant` le jour où un écran l'appellera, dans le lot qui câblera cet écran.
 - **Preuve** : `supervision_referentiel` reste `inconnu`, détail « Référentiel de supervision : à vérifier par le créateur », car ces tables sont fermées à authenticated. En service_role, Guardian constate au moins une ligne pour le site dans `delegation_versions` et dans `supervision_delais`.
 
-### 10. Worker OCR dédié
+### 10. Lecteur de documents (worker OCR dédié)
 
 - **Qui** : le créateur.
 - **Où** : un processus du worker par site, avec `NEXUS_SITE` égal à l'identifiant du second site. Si la variable est oubliée, le worker traite le site pilote.
 - **Preuve** :
   - `import_worker_ocr` lit le battement du worker, `moteur_documentaire_etat.dernier_battement`, pour le site. La colonne est créée par une migration du dépôt (`supabase/migrations/20260807152513_moteur_documentaire_ocr_file_et_etat.sql`), distincte de `dernier_traitement` (`20260807165957`) ;
-  - battement de moins de quarante-huit heures : `fait`, détail « Worker OCR actif depuis moins de deux jours » ; plus ancien : `partiel`, détail « Dernier signe de vie il y a plus de deux jours » ; aucune ligne pour le site : `a_faire`, détail « Aucun signe de vie du worker OCR » ; lecture refusée : `inconnu` ;
+  - battement de moins de quarante-huit heures : `fait`, détail « Lecteur de documents actif depuis moins de deux jours » ; plus ancien : `partiel`, détail « Lecteur de documents : dernier signe de vie il y a plus de deux jours » ; aucune ligne pour le site : `a_faire`, détail « Aucun signe de vie du lecteur de documents » ; lecture refusée : `inconnu` ;
   - le détail ne donne pas la date du dernier battement : les détails sont des textes fixes (règle 6 de la migration). Le créateur lit la date exacte dans `moteur_documentaire_etat` ;
   - la Boîte de réception n'affiche plus « état inconnu ».
 
@@ -123,7 +124,7 @@ Sans fiche visible, tous les éléments sont `inconnu`.
   - en attendant, saisie dans Paramètres Inventaire, ou chargement par Guardian.
 - **Preuve** :
   - un seul élément, `calendrier_site` (classe `dégradé`, compté dans N, sans effet sur `prete` ; Guardian 7829573878 et 7838848162), lit la donnée que produisent les workflows : des lignes `inventaire_calendrier_site` du site, par type. Les valeurs de type sont celles de la contrainte du dépôt, `'ferie'` et `'vacances'` (`supabase/migrations/20260819022828_inventaire_production_journaliere_v1.sql` l.66), celles qu'écrivent `outils/calendrier-site-cli.js` (l.30 et 44) et la migration `20261110120000_calendrier_site_feries_2026_2027.sql` (l.7-10). La lecture passe par la politique `select_inventaire_calendrier_site` (20260819022828 l.102-103) ;
-  - fériés et vacances présents : `fait`, détail « Fériés et vacances chargés par les workflows » ; fériés seuls : `partiel`, détail « Vacances absentes : workflow des vacances à vérifier » ; vacances seules : `partiel`, détail « Fériés absents : workflow des fériés à vérifier » ; aucun des deux : `a_faire` pour un manager ou un gérant du site, détail « Aucun férié ni vacances : workflows à lancer », sinon `inconnu` ; lecture refusée : `inconnu`, détail « Lecture impossible pour ce compte » ;
+  - fériés et vacances présents : `fait`, détail « Fériés et vacances chargés automatiquement » ; fériés seuls : `partiel`, détail « Vacances absentes : chargement automatique des vacances à vérifier » ; vacances seules : `partiel`, détail « Fériés absents : chargement automatique des fériés à vérifier » ; aucun des deux : `a_faire` pour un manager ou un gérant du site, détail « Aucun férié ni vacances : chargement automatique à lancer », sinon `inconnu` ; lecture refusée : `inconnu`, détail « Lecture impossible pour ce compte » ;
   - l'élément lit la donnée, pas l'exécution du workflow : un chargement manuel le rend aussi `fait`. Aucun autre élément ne relit ces lignes : un même manque ne pèse qu'une fois dans N, et l'épreuve interdit deux éléments comptés sur la même condition de lecture. Distinguer une ligne écrite par un workflow d'une ligne saisie n'est pas prouvé dans le dépôt.
 
 ### 12. Accord d'accès du créateur
