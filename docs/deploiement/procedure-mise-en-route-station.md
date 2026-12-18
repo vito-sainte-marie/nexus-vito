@@ -12,9 +12,15 @@ Ce document dit, pour le second site, qui fait chaque geste, où, et quel contr�
 
 ## Le contrôle commun : `mise_en_route_etat(:site)`
 
-La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat.sql` crée `public.mise_en_route_etat(p_site text)`. Elle rend une ligne par élément : `cle`, `theme`, `classe`, `etat`, `detail`.
+La migration `supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat.sql` crée `public.mise_en_route_etat(p_site text)`. Elle rend une ligne par élément : `cle`, `theme`, `classe`, `etat`, `detail`, puis `rang` (ordre d'affichage), `theme_n_fait` et `theme_n_total` (décompte du thème) et cinq colonnes de synthèse, identiques sur chaque ligne : `n_fait`, `n_total`, `n_bloquants_restants`, `n_inconnus_bloquants`, `prete`. La page ne compte rien : elle affiche ce que la fonction rend (fiche écran Guardian 7828091553, validée en 7828638476).
 
 - **Lecture seule, SECURITY INVOKER** : la RLS de l'appelant filtre. Le gérant voit son site. Le créateur ne le voit que si `acces_createur_autorise` est vrai (geste 12).
+- **Ligne `acces_site`** : toujours rendue en tête, classe `bloquant`, hors compte. `fait` si le site est lisible pour ce compte, sinon `inconnu` ; pour le créateur, le détail est « Accord du site requis ».
+- **Compte N** : `n_total` compte les éléments `bloquant` et `dégradé` seulement ; `n_fait` ceux d'entre eux qui sont `fait`. Les éléments `optionnel` sortent sous « Facultatif », hors compte.
+- **Ordre** (`rang`) : `acces_site`, puis bloquants non faits, dégradés non faits, éléments faits, et enfin les facultatifs.
+- **Bloquant partiel** : état `partiel`, classe `bloquant`. La mention « Bloque l'ouverture » est affichée par la page, pas par la fonction.
+- **`prete`** : vrai seulement si le site est lisible, qu'aucun bloquant n'est `a_faire` ou `partiel` (`n_bloquants_restants = 0`) et qu'aucun bloquant n'est `inconnu` (`n_inconnus_bloquants = 0`). Un bloquant `inconnu` laisse la station « Presque prête ».
+- **Performance** : chaque lecture est une existence filtrée par site (`exists (select 1 … where site = p_site …)`) ou la ligne du site par sa clé primaire ; aucun `count(*)`, aucune boucle, et `stock_releves` n'est pas lu. Plafond visé : 500 ms côté serveur pour un site, à mesurer par Guardian sur Test (plan d'exécution et durée).
 - **États** :
   - `fait` : constaté ;
   - `partiel` : commencé, incomplet ;
@@ -115,11 +121,12 @@ Sans fiche visible, tous les éléments sont `inconnu`.
   - `calendrier_site` à `fait` (les deux types présents) ; `partiel` s'il en manque un ;
   - `calendrier_workflows` reste `inconnu` jusqu'à C2.
 
-### 12. Accès du créateur
+### 12. Accord d'accès du créateur
 
-- **Qui** : décision du gérant. Aucun écran trouvé : écrit par Guardian, sur GO du gérant.
+- **Nature** : élément informatif et facultatif (classe `optionnel`, hors compte, sous « Facultatif »). L'écran ne porte aucun bouton pour lui.
+- **Qui** : décision du gérant. Dans le dépôt, seule la politique `createur_update_sites` permet d'écrire la colonne : c'est le créateur qui la pose, sur décision du gérant (dette de sécurité notée par Guardian, hors de ce lot).
 - **Où** : `sites.acces_createur_autorise`.
-- **Preuve** : `acces_createur` à `fait`. Le créateur voit alors le site dans `mise_en_route_etat`.
+- **Preuve** : `acces_createur` à `fait`, détail « accordé » ; sinon `a_faire`, détail « non accordé ». Le créateur voit alors le site dans `mise_en_route_etat`.
 
 ## Après les 12 gestes
 
@@ -128,7 +135,7 @@ Sans fiche visible, tous les éléments sont `inconnu`.
 | Premier import | manager ou gérant, écran Import | `import_premier` à `fait` |
 | Classeur des recettes | gérant (Paramètres Station), partage par le créateur | `import_sheets` reste `inconnu` tant que le partage n'est pas vérifié par le créateur |
 
-Un site est prêt quand plus aucun élément de classe `bloquant` n'est à `a_faire`, et que chaque `inconnu` bloquant a été levé par le contrôle du créateur indiqué ci-dessus.
+Un site est prêt quand `prete` est vrai : aucun élément de classe `bloquant` à `a_faire`, `partiel` ou `inconnu`. Les bloquants « à vérifier par le créateur » (`equipe_auth`, `import_worker_ocr`) restent `inconnu` en lecture seule : la fonction ne rend donc jamais `prete` vrai tant que le contrôle du créateur n'a pas de trace lisible. Ce mécanisme de validation n'est pas dans ce lot.
 
 ## Ce que ce document ne prouve pas
 

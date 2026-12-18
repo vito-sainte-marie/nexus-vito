@@ -1,25 +1,32 @@
 // MULTISITE-C1 étape B (19/12/2026) : public.mise_en_route_etat(p_site) est une lecture seule, SECURITY INVOKER,
 // filtrée par site, qui rend « inconnu » quand elle ne peut pas conclure (référentiel v1.3, 12.10 : règle, épreuve, mutants).
+// Alignée sur la fiche de l'écran (Guardian 7828091553, validée en 7828638476) : la synthèse, le rang et la ligne
+// acces_site sont dans la fonction, la page ne compte rien ; chaque lecture est une existence filtrée par site.
 // Ces épreuves lisent le texte de la migration : la fonction n'est exécutée contre aucune base ici. Son comportement réel
-// (RLS par rôle) est mesuré par Guardian sur Test.
+// (RLS par rôle, plan d'exécution, durée) est mesuré par Guardian sur Test.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const D = __dirname, lire = f => fs.readFileSync(path.join(D, f), 'utf8');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('OK ' + m); };
-const mutantTue = (nom, f) => { let rouge = false; try { f(); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant non tué : ' + nom); n++; console.log('OK mutant tué : ' + nom); };
-const sans = (s, x, y) => { assert.ok(s.includes(x), 'ancre absente : ' + x.slice(0, 60)); return s.replace(x, y); };
+const mutantTue = (nom, f) => { let rouge = false; try { f(); } catch (e) { if (/^ancre absente/.test(e.message)) throw e; rouge = true; } assert.ok(rouge, 'mutant non tué : ' + nom); n++; console.log('OK mutant tué : ' + nom); };
+const sans = (s, x, y) => { if (!s.includes(x)) throw new Error('ancre absente : ' + x.slice(0, 60)); return s.replace(x, y); };
 const FICHIER = 'supabase/migrations/20261219100000_multisite_c1_mise_en_route_etat.sql';
 const PROCEDURE = 'docs/deploiement/procedure-mise-en-route-station.md';
 const brut = lire(FICHIER);
 const sql = s => s.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').toLowerCase();
 const corpsDe = s => { const m = /as \$fn\$(.*)\$fn\$;/.exec(s); assert.ok(m, 'corps $fn$ introuvable'); return m[1]; };
 const sansLitteraux = s => s.replace(/'(?:[^']|'')*'/g, "'L'");
-const instructions = (corps, cible) => (corps.match(new RegExp(cible + ' := [^;]*;', 'g')) || []);
+const instructions = (corps, cible) => (corps.match(new RegExp('\\b' + cible + ' := [^;]*;', 'g')) || []);
 const litteraux = s => (s.match(/'(?:[^']|'')*'/g) || []).map(x => x.slice(1, -1));
-const segments = corps => corps.split('return next;');
-const THEMES = ['Identité', 'Équipe', 'Carburants', 'Boutique et stock', 'FDJ', 'Imports', 'Automatismes'];
+const AJOUT = 'v_l := v_l || array[[cle, theme, classe, etat, detail]];';
+const segments = corps => corps.split(AJOUT);
+const elements = corps => segments(corps).slice(0, -1);
+const segmentDe = (corps, cle) => elements(corps).find(x => x.includes("cle := '" + cle + "';"));
+const BLOC_GARDE = /if v_site_lisible then begin (?:(?!end if;).)*end if;/g;
+const THEMES = ['Accès', 'Identité', 'Équipe', 'Carburants', 'Boutique et stock', 'FDJ', 'Imports', 'Automatismes'];
 const ETATS = ['fait', 'partiel', 'a_faire', 'inconnu'], CLASSES = ['bloquant', 'dégradé', 'optionnel'];
 const INVERIFIABLES = ['equipe_auth', 'supervision_referentiel', 'import_worker_ocr', 'calendrier_workflows'];
+const SYNTHESE = ['n_fait integer', 'n_total integer', 'n_bloquants_restants integer', 'n_inconnus_bloquants integer', 'prete boolean'];
 
 // Règle 1 : lecture seule.
 function lectureSeule(src) {
@@ -47,34 +54,34 @@ function droits(src) {
 // Règle 4 : un élément illisible rend inconnu, jamais a_faire.
 function illisibleInconnu(src) {
   const c = corpsDe(sql(src));
-  const blocs = (c.match(/if v_site_lisible then begin/g) || []).length;
-  const pieges = (c.match(/exception when insufficient_privilege or undefined_table or undefined_column then/g) || []).length;
-  assert.ok(blocs >= 15 && pieges === blocs + 1, 'chaque lecture est gardée par v_site_lisible et par son exception (' + blocs + '/' + pieges + ')');
-  assert.ok((c.match(/\bfrom public\./g) || []).length === blocs + 1, 'aucune lecture hors bloc gardé');
-  for (const seg of segments(c)) {
+  const blocs = c.match(BLOC_GARDE) || [];
+  assert.ok(blocs.length >= 15, 'lectures gardées par v_site_lisible (' + blocs.length + ')');
+  for (const b of blocs) assert.ok(b.includes('exception when insufficient_privilege or undefined_table or undefined_column then'), 'lecture sans exception : ' + b.slice(0, 120));
+  assert.ok((c.replace(BLOC_GARDE, '').match(/\bfrom public\./g) || []).length === 1, 'aucune lecture hors bloc gardé, hors la visibilité du site');
+  for (const seg of elements(c)) {
     if (!seg.includes("'a_faire'")) continue;
     const e = instructions(seg, 'etat').join(' ');
-    assert.ok(/^etat := case when v_\w+ is null (or v_b )?then 'inconnu'/.test(e), 'a_faire précédé du cas illisible : ' + seg.slice(-200));
+    assert.ok(/^etat := case when v_\w+ is null (or v_a )?then 'inconnu'/.test(e), 'a_faire précédé du cas illisible : ' + seg.slice(-200));
     const parGestion = /when [^']*v_gestion[^']*then 'a_faire'/.test(e);
-    const parSiteVisible = /when v_b then 'fait' else 'a_faire'/.test(e) && seg.includes('from public.sites s where s.site_id = p_site');
-    const parExclusion = /^etat := case when v_n is null then 'inconnu' when not \(v_gestion or v_createur\) then 'inconnu' when v_n > 0 then 'fait' else 'a_faire' end;$/.test(e);
-    assert.ok(parGestion || parSiteVisible || parExclusion,'a_faire seulement si l\'absence est concluante : ' + e);
+    const parSiteVisible = /when v_a then 'fait' else 'a_faire'/.test(e) && seg.includes('from public.sites s where s.site_id = p_site');
+    const parExclusion = /^etat := case when v_a is null then 'inconnu' when not \(v_gestion or v_createur\) then 'inconnu' when v_a then 'fait' else 'a_faire' end;$/.test(e);
+    assert.ok(parGestion || parSiteVisible || parExclusion, 'a_faire seulement si l\'absence est concluante : ' + e);
   }
   for (const k of INVERIFIABLES) {
     const m = new RegExp("cle := '" + k + "';[^;]*;[^;]*; etat := 'inconnu'; detail := '[^']*à vérifier par le créateur';").exec(c);
     assert.ok(m, 'inconnu à vérifier par le créateur : ' + k);
   }
-  const ov = segments(c).find(x => x.includes("cle := 'objectifs_valider'"));
+  const ov = segmentDe(c, 'objectifs_valider');
   assert.ok(ov && !ov.includes("'a_faire'") && ov.includes('à vérifier par le créateur'), 'objectifs_valider jamais a_faire');
 }
 // Règle 5 : aucune donnée commerciale dans les détails.
 function detailsFixes(src) {
-  const c = corpsDe(sql(src)), sl = sansLitteraux(c);
+  const c = corpsDe(sql(src)), sl = sansLitteraux(c.split(AJOUT).join(' '));
   assert.ok(!sl.includes('||') && !/\b(format|concat|to_char|string_agg|array_agg|json_agg|jsonb_agg)\s*\(/.test(sl) && !/::text\b/.test(sl), 'aucune concaténation ni mise en forme');
   assert.ok(!/\b(sum|avg|min|max)\s*\(/.test(sl), 'aucun agrégat de valeur');
   assert.ok(!/\b(montant|prix|tarif|marge|chiffre|ca_\w*|quantite|stock_\w*|valeur)\b/.test(sl.replace(/nexus_stock_reappro_config/g, '')), 'aucune colonne commerciale lue');
   const ds = instructions(sansLitteraux(c), 'detail');
-  assert.ok(ds.length === 23, 'vingt-trois détails (' + ds.length + ')');
+  assert.ok(ds.length === 24, 'vingt-quatre détails (' + ds.length + ')');
   for (const d of ds) {
     const forme = d.replace(/when (?:(?! then ).)*? then 'L'/g, "'L'");
     assert.ok(/^detail := (case ('L' )+(else 'L' )?end|'L');$/.test(forme), 'détail littéral : ' + d);
@@ -84,8 +91,8 @@ function detailsFixes(src) {
 // Règle 6 : chaque requête porte le filtre du site.
 function filtreSite(src) {
   const c = corpsDe(sql(src));
-  const reqs = c.match(/from public\.\w+ \w+[^;]*;/g) || [];
-  assert.ok(reqs.length >= 15, 'requêtes trouvées (' + reqs.length + ')');
+  const reqs = c.match(/from public\.\w+ \w+[^;)]*/g) || [];
+  assert.ok(reqs.length >= 20, 'requêtes trouvées (' + reqs.length + ')');
   for (const r of reqs) assert.ok(/ where \w+\.(site|site_id) = p_site\b/.test(r), 'filtre du site absent : ' + r);
 }
 // Règle 7 : aucun nom réel (site pilote, second site, fuseau).
@@ -104,18 +111,85 @@ function horsPerimetre(src) {
   assert.ok(!/\b(auth|cron|vault|storage|net|extensions)\.\w/.test(s), 'aucun schéma hors public');
   assert.ok(!/\b(delegation_versions|supervision_delais|moteur_documentaire_etat)\b/.test(s), 'aucune table fermée à authenticated');
 }
-// Forme du résultat : sept thèmes, trois classes, quatre états, clés uniques.
+// Forme du résultat : huit thèmes (dont Accès, réservé à acces_site), trois classes, quatre états, clés uniques,
+// colonnes de synthèse et rang.
 function forme(src) {
-  const c = corpsDe(sql(src));
+  const s = sql(src), c = corpsDe(s);
   const th = new Set((c.match(/theme := '([^']*)'/g) || []).map(x => x.slice(10, -1)));
-  assert.deepStrictEqual([...th].sort(), THEMES.map(t => t.toLowerCase()).sort(), 'sept thèmes');
+  assert.deepStrictEqual([...th].sort(), THEMES.map(t => t.toLowerCase()).sort(), 'huit thèmes');
+  assert.ok((c.match(/theme := 'accès'/g) || []).length === 1 && /cle := 'acces_site'; theme := 'accès';/.test(c), 'Accès réservé à acces_site');
   const cl = new Set((c.match(/classe := '([^']*)'/g) || []).map(x => x.slice(11, -1)));
   assert.deepStrictEqual([...cl].sort(), CLASSES.slice().sort(), 'trois classes');
   const et = new Set(instructions(c, 'etat').flatMap(litteraux));
   assert.deepStrictEqual([...et].sort(), ETATS.slice().sort(), 'quatre états');
   const cles = (c.match(/cle := '([^']*)'/g) || []).map(x => x.slice(8, -1));
-  assert.ok(cles.length === 23 && new Set(cles).size === 23, 'vingt-trois clés uniques');
-  assert.ok(segments(c).length === 24, 'une ligne rendue par clé');
+  assert.ok(cles.length === 24 && new Set(cles).size === 24, 'vingt-quatre clés uniques');
+  assert.ok(segments(c).length === 25, 'une ligne établie par clé');
+  const rt = /returns table \(([^)]*)\)/.exec(s);
+  assert.ok(rt, 'returns table');
+  for (const col of ['cle text', 'theme text', 'classe text', 'etat text', 'detail text', 'rang integer', 'theme_n_fait integer', 'theme_n_total integer', ...SYNTHESE]) assert.ok(rt[1].split(',').map(x => x.trim()).includes(col), 'colonne rendue : ' + col);
+}
+// Règle 8 : synthèse calculée dans la fonction. N compte les bloquants et dégradés seulement (optionnels et acces_site
+// hors compte) ; prete exige qu'aucun bloquant ne soit a_faire, partiel ou inconnu (règle « Presque prête ») ;
+// ordre : acces_site, bloquants non faits, dégradés non faits, faits, optionnels.
+function synthese(src) {
+  const c = corpsDe(sql(src));
+  const rq = /return query (.*?);/.exec(c.slice(c.lastIndexOf('return query')));
+  assert.ok(rq, 'return query unique en fin de corps');
+  const q = rq[1];
+  assert.ok(/from generate_subscripts\(v_l, 1\)/.test(q) && !/from public\./.test(q), 'la synthèse relit les lignes établies, aucune table');
+  assert.ok(q.includes("(l.k <> 'acces_site' and l.c in ('bloquant', 'dégradé')) as compte"), 'N : bloquants et dégradés, hors acces_site');
+  assert.ok(q.includes("count(*) filter (where x.compte and x.e = 'fait') over () as s_fait"), 'n : éléments comptés et faits');
+  assert.ok(q.includes('count(*) filter (where x.compte) over () as s_total'), 'N : éléments comptés');
+  assert.ok(q.includes("count(*) filter (where x.compte and x.c = 'bloquant' and x.e in ('a_faire', 'partiel')) over () as s_restants"), 'bloquants restants : a_faire et partiel');
+  assert.ok(q.includes("count(*) filter (where x.compte and x.c = 'bloquant' and x.e = 'inconnu') over () as s_inconnus"), 'bloquants inconnus');
+  assert.ok(q.includes("bool_or(x.k = 'acces_site' and x.e = 'fait') over () as s_lisible"), 'site lisible');
+  assert.ok(q.includes('(y.s_lisible and y.s_total > 0 and y.s_restants = 0 and y.s_inconnus = 0)'), 'prete : aucun bloquant a_faire, partiel ou inconnu');
+  assert.ok(q.includes("case when l.k = 'acces_site' then 0 when l.c = 'optionnel' then 4 when l.e = 'fait' then 3 when l.c = 'bloquant' then 1 else 2 end as groupe"), 'groupes d\'affichage');
+  assert.ok(q.includes('(row_number() over (order by y.groupe, y.o) - 1)::integer') && /order by y\.groupe, y\.o$/.test(q), 'rang et ordre rendus');
+  assert.ok(q.includes("(count(*) filter (where y.compte and y.e = 'fait') over (partition by y.t))::integer") && q.includes('(count(*) filter (where y.compte) over (partition by y.t))::integer'), 'décompte par thème');
+  assert.ok(!/\breturn next\b/.test(c), 'aucune ligne rendue hors synthèse');
+}
+// Règle 9 : la ligne acces_site ouvre le résultat ; pour un créateur, un site illisible demande l'accord du site.
+function accesSite(src) {
+  const c = corpsDe(sql(src)), seg = elements(c)[0] || '';
+  assert.ok(seg.includes("cle := 'acces_site'; theme := 'accès'; classe := 'bloquant';"), 'acces_site est le premier élément');
+  assert.ok(seg.includes("etat := case when v_site_lisible then 'fait' else 'inconnu' end;"), 'acces_site : fait si lisible, sinon inconnu');
+  assert.ok(seg.includes("when v_est_createur then 'accord du site requis'"), 'détail « accord du site requis » pour le créateur');
+}
+// Règle 10 : l'accord d'accès du créateur est informatif et optionnel, sans bouton, lu dans sites.acces_createur_autorise.
+function accordCreateur(src) {
+  const c = corpsDe(sql(src)), seg = segmentDe(c, 'acces_createur') || '';
+  assert.ok(seg.includes("cle := 'acces_createur'; theme := 'identité'; classe := 'optionnel';"), 'acces_createur optionnel');
+  assert.ok(seg.includes('select s.acces_createur_autorise into v_a from public.sites s where s.site_id = p_site;'), 'lu dans sites.acces_createur_autorise');
+  const ls = instructions(seg, 'detail').flatMap(litteraux).sort();
+  assert.deepStrictEqual(ls, ['accordé', 'lecture impossible pour ce compte', 'non accordé'], 'détails : accordé, non accordé');
+}
+// Règle 11 : vocabulaire. La fonction parle d'élément ; un détail ne dit ni « étape », ni « Bloque l'ouverture » (mention de la page).
+function vocabulaire(src) {
+  const c = corpsDe(sql(src));
+  for (const l of instructions(c, 'detail').flatMap(litteraux)) assert.ok(!/étape|bloque l''ouverture|facultatif/.test(l), 'détail hors vocabulaire : ' + l);
+  const com = /comment on function public\.mise_en_route_etat\(text\) is '((?:[^']|'')*)';/.exec(sql(src));
+  assert.ok(com && com[1].includes('élément') && !com[1].includes('étape'), 'le commentaire parle d\'élément');
+}
+// Règle 12 : performance. Chaque lecture est une existence filtrée par site (exists (select 1 ...)) ou la ligne du site
+// par sa clé primaire ; aucun count, aucun agrégat, aucune boucle sur une table ; stock_releves seulement par exists.
+function performance(src) {
+  const c = sansLitteraux(corpsDe(sql(src)));
+  for (const st of c.split(';').filter(x => /\bfrom public\./.test(x))) {
+    assert.ok(!/\b(count|bool_or|bool_and|every|sum|array_agg)\s*\(/.test(st), 'agrégat sur une table : ' + st);
+    assert.ok(!/\bfor \w+ in\b|\bloop\b/.test(st), 'boucle sur une table : ' + st);
+  }
+  assert.ok(!/\bloop\b/.test(c), 'aucune boucle dans le corps');
+  const lectures = c.match(/\(?select [^;]*?from public\.\w+/g) || [];
+  for (const m of c.matchAll(/from public\.(\w+) (\w+) where/g)) {
+    const avant = c.slice(Math.max(0, m.index - 20), m.index);
+    const parExistence = /exists \(select 1 $/.test(avant);
+    const parCle = m[1] === 'sites' && new RegExp('from public\\.sites s where s\\.site_id = p_site;').test(c.slice(m.index, m.index + 50));
+    assert.ok(parExistence || parCle, 'lecture qui n\'est ni une existence ni la clé du site : ' + c.slice(m.index - 40, m.index + 60));
+  }
+  assert.ok(lectures.length >= 20, 'lectures trouvées (' + lectures.length + ')');
+  for (const m of c.matchAll(/stock_releves/g)) assert.ok(/exists \(select 1 from public\.$/.test(c.slice(m.index - 28, m.index)), 'stock_releves hors exists');
 }
 
 // Chaque mutant est tué par la règle qu'il vise, et non par une autre.
@@ -127,16 +201,23 @@ detailsFixes(brut); ok(true, 'règle 5 : détails littéraux, aucune donnée com
 filtreSite(brut); ok(true, 'règle 6 : chaque requête porte le filtre du site');
 aucunNomReel(brut); aucunNomReel(lire(PROCEDURE)); ok(true, 'règle 7 : aucun nom réel dans la migration ni dans la procédure');
 horsPerimetre(brut); ok(true, 'ni auth, ni pg_cron, ni table fermée à authenticated');
-forme(brut); ok(true, 'sept thèmes, trois classes, quatre états, vingt-trois clés');
+forme(brut); ok(true, 'huit thèmes dont Accès, trois classes, quatre états, vingt-quatre éléments, colonnes de synthèse et rang');
+synthese(brut); ok(true, 'règle 8 : synthèse dans la fonction, N hors optionnels, bloquant inconnu empêche prete, rang');
+accesSite(brut); ok(true, 'règle 9 : ligne acces_site en tête, accord du site requis pour le créateur');
+accordCreateur(brut); ok(true, 'règle 10 : accord d\'accès du créateur optionnel, accordé ou non accordé');
+vocabulaire(brut); ok(true, 'règle 11 : vocabulaire « élément », ni « étape » ni mention de la page dans un détail');
+performance(brut); ok(true, 'règle 12 : existences filtrées par site, aucun count ni boucle, stock_releves seulement par exists');
 
 const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261219100000'];
-ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), procédure présente');
+ok(q && q.etat === 'additive_compatible_avant_code' && !('mesure' in q) && q.valide_le === null && /MESURE_ABSENTE/.test(q.trace) && /plan d'exécution/.test(q.trace) && q.procedure === PROCEDURE && fs.existsSync(path.join(D, q.procedure)), 'fiche de qualification avant mesure : additive, sans mesure (Guardian la remplit), plan d\'exécution à mesurer, procédure présente');
 const proc = lire(PROCEDURE);
-ok((proc.match(/^### \d+\. /gm) || []).length === 12 && proc.includes('le second site') && proc.includes('mise_en_route_etat'), 'procédure : douze gestes, « le second site », contrôle commun');
+ok((proc.match(/^### \d+\. /gm) || []).length === 12 && proc.includes('le second site') && proc.includes('mise_en_route_etat') && proc.includes('Accord d\'accès du créateur') && proc.includes('Facultatif'), 'procédure : douze gestes, « le second site », contrôle commun, accord d\'accès du créateur facultatif');
 const ordre = fs.readdirSync(path.join(D, 'supabase/migrations')).filter(f => /^\d{14}_/.test(f)).sort();
 ok(ordre[ordre.length - 1] >= '20261219100000', 'la migration est la plus récente ou suivie d\'une plus récente');
 
-mutantTue('une écriture dans le corps', () => lectureSeule(sans(brut, '  return;\nend;', "  insert into public.sites(site_id) values ('x');\n  return;\nend;")));
+const FIN = '  return query\n';
+const LECTURE_IMPORT = 'select exists (select 1 from public.import_batches i where i.site = p_site) into v_a;';
+mutantTue('une écriture dans le corps', () => lectureSeule(sans(brut, FIN, "  insert into public.sites(site_id) values ('x');\n" + FIN)));
 mutantTue('la fonction devient volatile', () => lectureSeule(sans(brut, '\nstable\n', '\nvolatile\n')));
 mutantTue('SECURITY DEFINER', () => invoker(sans(brut, 'security invoker', 'security definer')));
 mutantTue('search_path retiré', () => invoker(sans(brut, 'set search_path = public, pg_temp\n', '')));
@@ -145,19 +226,39 @@ mutantTue('revoke public retiré', () => droits(sans(brut, 'revoke all on functi
 mutantTue('grant à anon', () => droits(brut + '\ngrant execute on function public.mise_en_route_etat(text) to anon;'));
 mutantTue('grant à service_role', () => droits(brut + '\ngrant execute on function public.mise_en_route_etat(text) to service_role;'));
 mutantTue('equipe_auth rendu a_faire', () => illisibleInconnu(sans(brut, "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'inconnu';", "cle := 'equipe_auth'; theme := 'Équipe'; classe := 'bloquant';\n  etat := 'a_faire';")));
-mutantTue('absence non concluante rendue a_faire', () => illisibleInconnu(sans(brut, "when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Réglages FDJ présents'", "else 'a_faire' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Réglages FDJ présents'")));
-mutantTue('lecture illisible rendue a_faire', () => illisibleInconnu(sans(brut, "etat := case when v_n is null then 'inconnu' when v_n > 0 then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Règles", "etat := case when v_n is null then 'a_faire' when v_n > 0 then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Règles")));
-mutantTue('exception de lecture retirée', () => illisibleInconnu(sans(brut, "select count(*) into v_n from public.coach_rules r where r.site = p_site;\n    exception when insufficient_privilege or undefined_table or undefined_column then\n      v_n := null;\n", "select count(*) into v_n from public.coach_rules r where r.site = p_site;\n")));
-mutantTue('un détail concatène un nombre', () => detailsFixes(sans(brut, "when v_n > 0 then 'Catégories actives présentes'", "when v_n > 0 then 'Catégories : ' || v_n")));
-mutantTue('un détail rend une colonne', () => detailsFixes(sans(brut, "when v_m > 0 then 'Cuves configurées'", 'when v_m > 0 then v_m::text')));
-mutantTue('un montant est lu', () => detailsFixes(sans(brut, 'select count(*) into v_n from public.import_batches i', 'select sum(i.montant) into v_n from public.import_batches i')));
-mutantTue('une requête sans filtre de site', () => filtreSite(sans(brut, 'from public.fdj_site_settings f where f.site = p_site;', 'from public.fdj_site_settings f;')));
-mutantTue('un filtre de site remplacé par true', () => filtreSite(sans(brut, 'from public.inventaire_categories k where k.site = p_site and k.actif;', 'from public.inventaire_categories k where true and k.actif;')));
-mutantTue('le site pilote écrit en dur', () => aucunNomReel(sans(brut, 'where f.site = p_site;', "where f.site = '" + PILOTE + "';")));
+mutantTue('absence non concluante rendue a_faire', () => illisibleInconnu(sans(brut, "when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Réglages FDJ présents'", "else 'a_faire' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Réglages FDJ présents'")));
+mutantTue('lecture illisible rendue a_faire', () => illisibleInconnu(sans(brut, "etat := case when v_a is null then 'inconnu' when v_a then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Règles", "etat := case when v_a is null then 'a_faire' when v_a then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a then 'Règles")));
+mutantTue('exception de lecture retirée', () => illisibleInconnu(sans(brut, "select exists (select 1 from public.coach_rules r where r.site = p_site) into v_a;\n    exception when insufficient_privilege or undefined_table or undefined_column then\n      v_a := null;\n", "select exists (select 1 from public.coach_rules r where r.site = p_site) into v_a;\n")));
+mutantTue('lecture hors bloc gardé', () => illisibleInconnu(sans(brut, FIN, '  select exists (select 1 from public.coach_rules r where r.site = p_site) into v_a;\n' + FIN)));
+mutantTue('un détail concatène un nombre', () => detailsFixes(sans(brut, "when v_a then 'Catégories actives présentes'", "when v_a then 'Catégories : ' || v_a")));
+mutantTue('un détail rend une colonne', () => detailsFixes(sans(brut, "when v_b then 'Cuves configurées'", 'when v_b then v_b::text')));
+mutantTue('un montant est lu', () => detailsFixes(sans(brut, LECTURE_IMPORT, 'select sum(i.montant) > 0 into v_a from public.import_batches i where i.site = p_site;')));
+mutantTue('une requête sans filtre de site', () => filtreSite(sans(brut, 'from public.fdj_site_settings f where f.site = p_site)', 'from public.fdj_site_settings f)')));
+mutantTue('un filtre de site remplacé par true', () => filtreSite(sans(brut, 'from public.inventaire_categories k where k.site = p_site and k.actif)', 'from public.inventaire_categories k where true and k.actif)')));
+mutantTue('le filtre de la seconde existence retiré', () => filtreSite(sans(brut, "exists (select 1 from public.inventaire_zones z where z.site = p_site and z.code = 'boutique')", "exists (select 1 from public.inventaire_zones z where z.code = 'boutique')")));
+mutantTue('le site pilote écrit en dur', () => aucunNomReel(sans(brut, 'where f.site = p_site)', "where f.site = '" + PILOTE + "')")));
 mutantTue('un fuseau réel écrit', () => aucunNomReel(sans(brut, "'Fuseau renseigné'", "'Fuseau Europe/Exemple'")));
 mutantTue('un identifiant de site fictif écrit', () => aucunNomReel(sans(brut, "'Fuseau renseigné'", "'site-exemple-02'")));
-mutantTue('lecture du schéma auth', () => horsPerimetre(sans(brut, 'from public.import_batches i where i.site = p_site;', 'from public.import_batches i where i.site = p_site and exists (select 1 from auth.users u);')));
-mutantTue('lecture d\'une table de supervision', () => horsPerimetre(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';", "select count(*) into v_n from public.delegation_versions d where d.site = p_site;\n  cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';")));
-mutantTue('un huitième thème', () => forme(sans(brut, "theme := 'FDJ'; classe := 'dégradé';\n  etat := case when v_n is null then 'inconnu' when v_n > 0 then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Règles", "theme := 'Jeux'; classe := 'dégradé';\n  etat := case when v_n is null then 'inconnu' when v_n > 0 then 'fait'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n > 0 then 'Règles")));
-mutantTue('un état hors liste', () => forme(sans(brut, "when v_n = 1 then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n >= 2 then 'Fériés", "when v_n = 1 then 'en_cours'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_n is null then 'Lecture impossible pour ce compte'\n                 when v_n >= 2 then 'Fériés")));
+mutantTue('lecture du schéma auth', () => horsPerimetre(sans(brut, LECTURE_IMPORT, 'select exists (select 1 from public.import_batches i where i.site = p_site and exists (select 1 from auth.users u)) into v_a;')));
+mutantTue('lecture d\'une table de supervision', () => horsPerimetre(sans(brut, "cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';", "select exists (select 1 from public.delegation_versions d where d.site = p_site) into v_a;\n  cle := 'supervision_referentiel'; theme := 'Équipe'; classe := 'optionnel';\n  etat := 'inconnu';")));
+mutantTue('un neuvième thème', () => forme(sans(brut, "cle := 'fdj_coach'; theme := 'FDJ';", "cle := 'fdj_coach'; theme := 'Jeux';")));
+mutantTue('un état hors liste', () => forme(sans(brut, "when v_a or v_b then 'partiel'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés", "when v_a or v_b then 'en_cours'\n               when v_gestion then 'a_faire' else 'inconnu' end;\n  detail := case when v_a is null then 'Lecture impossible pour ce compte'\n                 when v_a and v_b then 'Fériés")));
+mutantTue('une colonne de synthèse retirée', () => forme(sans(brut, '  n_fait integer, n_total integer,', '  n_total integer,')));
+mutantTue('un optionnel compté dans N', () => synthese(sans(brut, "l.c in ('bloquant', 'dégradé')) as compte", "l.c in ('bloquant', 'dégradé', 'optionnel')) as compte")));
+mutantTue('acces_site compté dans N', () => synthese(sans(brut, "(l.k <> 'acces_site' and l.c in", "(l.c in")));
+mutantTue('prete ignore un bloquant inconnu', () => synthese(sans(brut, ' and y.s_restants = 0 and y.s_inconnus = 0)', ' and y.s_restants = 0)')));
+mutantTue('prete ignore un bloquant partiel', () => synthese(sans(brut, "x.e in ('a_faire', 'partiel')) over () as s_restants", "x.e = 'a_faire') over () as s_restants")));
+mutantTue('les faits avant les dégradés', () => synthese(sans(brut, "when l.e = 'fait' then 3", "when l.e = 'fait' then 2")));
+mutantTue('la synthèse relit une table', () => synthese(sans(brut, 'from generate_subscripts(v_l, 1) as g(i)', 'from generate_subscripts(v_l, 1) as g(i) where exists (select 1 from public.sites s where s.site_id = p_site)')));
+assert.ok(/  cle := 'acces_site';/.test(brut), 'ancre acces_site');
+mutantTue('la ligne acces_site retirée', () => accesSite(brut.replace(/  cle := 'acces_site';[\s\S]*?v_l := v_l \|\| array\[\[cle, theme, classe, etat, detail\]\];\n/, '')));
+mutantTue('le créateur sans « accord du site requis »', () => accesSite(sans(brut, "                 when v_est_createur then 'Accord du site requis'\n", '')));
+mutantTue('accord du créateur reclassé dégradé', () => accordCreateur(sans(brut, "cle := 'acces_createur'; theme := 'Identité'; classe := 'optionnel';", "cle := 'acces_createur'; theme := 'Identité'; classe := 'dégradé';")));
+mutantTue('accord du créateur avec un bouton', () => accordCreateur(sans(brut, "else 'non accordé' end;", "else 'Cocher l''accord du créateur' end;")));
+mutantTue('« Bloque l\'ouverture » dans un détail', () => vocabulaire(sans(brut, "'Une des zones piste ou boutique manque'", "'Bloque l''ouverture'")));
+mutantTue('« étape » dans un détail', () => vocabulaire(sans(brut, "'Premier import à déposer'", "'Étape : premier import à déposer'")));
+mutantTue('count(*) sur stock_releves', () => performance(sans(brut, LECTURE_IMPORT, 'select count(*) > 0 into v_a from public.stock_releves r where r.site = p_site;')));
+mutantTue('stock_releves lu ligne à ligne', () => performance(sans(brut, LECTURE_IMPORT, 'for v_a in select r.site is not null from public.stock_releves r where r.site = p_site loop exit; end loop;')));
+mutantTue('count(*) sur import_batches', () => performance(sans(brut, LECTURE_IMPORT, 'select count(*) > 0 into v_a from public.import_batches i where i.site = p_site;')));
+mutantTue('bool_or sur station_config', () => performance(sans(brut, "select exists (select 1 from public.station_config c\n                      where c.site = p_site and c.google_sheet_id is not null) into v_a;", 'select coalesce(bool_or(c.google_sheet_id is not null), false) into v_a from public.station_config c where c.site = p_site;')));
 console.log(n + ' épreuves OK');
