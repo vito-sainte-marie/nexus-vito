@@ -163,7 +163,7 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   ok(/:root\[data-theme="jour"\]\{/.test(css), 'bloc Jour présent');
   ok(/IBM Plex Sans/.test(css) && /IBM Plex Mono/.test(css) && !/font-family:[^;]*(Arial|Helvetica|Roboto|Inter|Georgia)/i.test(css), 'IBM Plex Sans et Mono seulement');
   ok(/\.card\{[^}]*border-radius:12px/.test(css) && /\.psec-head\{[^}]*border-radius:12px/.test(css) && /\.mer-action\{[^}]*border-radius:8px/.test(css) && /\.mer-btn\{[^}]*border-radius:8px/.test(css), 'rayons 12 px (cartes) et 8 px (boutons)');
-  ok(/class="header nx-entete nx-entete--compact"/.test(HTML) && /nexus-badge-etat\.js/.test(HTML) && /nexus-reveal\.js/.test(HTML) && /nexus-skeleton\.css/.test(HTML) && /nsk-sec/.test(HTML) && /data-state="wait"/.test(HTML), 'composants de la maison : en-tête compact, badge, Reveal, Skeleton (état de chargement)');
+  ok(/class="header nx-entete nx-entete--grand mer-entete"/.test(HTML) && /nexus-badge-etat\.js/.test(HTML) && /nexus-reveal\.js/.test(HTML) && /nexus-skeleton\.css/.test(HTML) && /nsk-sec/.test(HTML) && /data-state="wait"/.test(HTML), 'composants de la maison : en-tête photo (nx-entete--grand, comme Achats), badge, Reveal, Skeleton (état de chargement)');
   ok(/class="card mer-synthese"/.test(M.syntheseHtml(m.synthese)) && /section-label/.test(M.syntheseHtml(m.synthese)) && /class="psec[ "]/.test(html) && /psec-head/.test(html), 'cartes .card, .section-label et .psec de la maison');
   ok(!/<table|<details|<summary/.test(M.pageHtml(m, ctx()) + HTML), 'aucun tableau, un seul niveau de chevron (pas de details imbriqué)');
   ok(!/—/.test(JS + HTML + M.pageHtml(m, ctx())), 'aucun tiret cadratin dans les textes');
@@ -219,6 +219,31 @@ const sansComm = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?--
   // Alignement du badge
   ok(/\.mer-ligne-tete\{[^}]*display:flex[^}]*justify-content:space-between/.test(css) && !/\.mer-ligne-tete\{[^}]*flex-wrap:wrap/.test(css) && /\.mer-badge-zone\{[^}]*flex-shrink:0/.test(css) && /\.mer-libelle\{[^}]*min-width:0/.test(css), 'titre long : il passe à la ligne, le badge reste à droite');
   ok(/mer-badge-zone/.test(M.ligneHtml(detInconnu, ctx())), 'badge dans sa zone à droite');
+
+  // R13 : en-tête photo (Guardian 7840420847), même construction que NEXUS-Achats-v1.html.
+  console.log('R13 en-tête photo');
+  const tailles = [800, 1200, 1600];
+  const entete = h => { const m = h.match(/<header class="header nx-entete nx-entete--grand mer-entete"[\s\S]*?<\/header>/); return m ? m[0] : ''; };
+  const photoOk = h => { const e = entete(h); const img = (e.match(/<img [^>]*>/) || [''])[0];
+    if (!img) return false;
+    const srcset = (img.match(/srcset="([^"]*)"/) || [])[1] || '';
+    return tailles.every(t => srcset.includes('assets/mise-en-route/mise-en-route-entete-' + t + '.webp ' + t + 'w'))
+      && /src="assets\/mise-en-route\/mise-en-route-entete-1200\.webp"/.test(img) && /sizes="\(min-width:1100px\) 1100px, 100vw"/.test(img)
+      && /width="1600" height="533"/.test(img) && /alt=""/.test(img) && !/loading="lazy"/.test(img) && /aria-hidden="true"/.test(e); };
+  ok(photoOk(HTML), 'photo servie par srcset (800, 1200, 1600), dimensions posées, non différée, décorative');
+  ok(tailles.every(t => fs.existsSync(path.join(__dirname, 'assets/mise-en-route/mise-en-route-entete-' + t + '.webp'))), 'les trois fichiers de la photo existent');
+  const refAchats = lire('NEXUS-Achats-v1.html');
+  ok(!/assets\/achats\//.test(HTML) && /assets\/achats\/achats-banniere/.test(refAchats), 'aucune photo d\u2019Achats copiée : la page sert ses propres fichiers');
+  const mutHtml = (nom, de, vers) => { ok(HTML.includes(de), 'ancre du mutant « ' + nom + ' »'); ok(!photoOk(HTML.replace(de, vers)), 'mutant tué : ' + nom); };
+  mutHtml('image sans srcset', ' srcset="assets/mise-en-route/mise-en-route-entete-800.webp 800w, assets/mise-en-route/mise-en-route-entete-1200.webp 1200w, assets/mise-en-route/mise-en-route-entete-1600.webp 1600w"', '');
+  mutHtml('chemin d\u2019Achats copié', 'src="assets/mise-en-route/mise-en-route-entete-1200.webp"', 'src="assets/achats/achats-banniere-1200.webp"');
+  mutHtml('image différée', 'width="1600" height="533"', 'width="1600" height="533" loading="lazy"');
+  mutHtml('dimensions retirées', ' width="1600" height="533"', '');
+  ok(/--mer-photo-texte:#EDF1F5/.test(HTML) && /\.mer-entete \.nx-surtitre, \.mer-entete \.nx-titre\{color:var\(--mer-photo-texte\);\}/.test(HTML) && /\.mer-station\{[^}]*color:var\(--mer-photo-texte-mid\)/.test(HTML), 'titre et site en texte clair sur la photo, même jeton en Jour et en Nuit');
+  ok(!/:root\[data-theme="jour"\]\{[^}]*--mer-photo/.test(HTML), 'le thème Jour ne redéfinit pas les jetons de la photo');
+  ok(/\.mer-entete > \.menu-btn\{position:absolute; top:10px; right:10px;/.test(HTML) && /@media \(max-width:899px\)\{\s*\.mer-entete\{display:block; min-height:0; padding:0;\}/.test(HTML), 'bouton Menu posé sur la photo ; étroit : bande 3:1 puis texte dessous, sur le fond sombre');
+  ok(/<a class="retour" href="NEXUS-Parametres-Station-v1\.html" id="merRetour">‹ Précédent<\/a>/.test(HTML) && /NEXUS-Admin-Sites-v1\.html/.test(HTML.slice(HTML.indexOf("getElementById('merRetour')"))) && /href="NEXUS-App-v1\.html" class="menu-btn"/.test(HTML), '« Précédent » (destination réelle selon le rôle) et menu conservés');
+  ok(fs.existsSync(path.join(__dirname, 'NEXUS-Admin-Sites-v1.html')) && fs.existsSync(path.join(__dirname, 'NEXUS-Parametres-Station-v1.html')), 'les deux destinations de « Précédent » existent');
 
   console.log('\n' + n + ' vérifications, mutants tués');
 })().catch(e => { console.error(e.message); process.exit(1); });
