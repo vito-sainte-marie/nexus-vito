@@ -19,6 +19,11 @@
 //   RÈGLE 4. L'attente du verrou est bornée (set local lock_timeout = '3s').
 //   RÈGLE 5. La fiche de qualification porte la mesure de Guardian (7848968358)
 //            liée au blob recalculé du fichier.
+//   RÈGLE 6. Successeur (STOCK-RAPPROCHEMENT, 20261219120000, arbitrage A8) : ce
+//            fichier reste tel que mesuré, mais I2 y est remplacé par I4. La
+//            migration suivante retire I2 et lui seul ; la fonction qu'elle pose
+//            lit encore l'expression d'I1 (latérale sa) et le filtre d'I3
+//            (latérale ss) ; plus aucune requête ne lit l'expression d'I2.
 //
 // Chaque règle est éprouvée par des mutants : une copie altérée du fichier,
 // en mémoire, que la vérification DOIT refuser.
@@ -191,6 +196,41 @@ function mesureFiche(fiche, blobFichier) {
 testSync('règle 5 : mesure Guardian 7848968358 présente, blob égal au fichier, chiffres du commentaire', () => {
   mesureFiche(FICHE, blobGit(sql));
 });
+// RÈGLE 6 : I2 remplacé par I4 dans 20261219120000 ; I1 et I3 servent toujours.
+const SUCCESSEUR = fs.readFileSync(path.join(MIGRATIONS, '20261219120000_stock_rapprochement.sql'), 'utf8');
+const NOM_I1 = 'idx_stock_releves_site_code_barres_norm';
+const NOM_I2 = 'idx_stock_releves_site_article_norm';
+const NOM_I3 = 'idx_decenium_snapshot_lignes_site_produit';
+function verifierSuccesseur(src) {
+  const ecarts = [];
+  const instr = sansCommentaires(src).split(';').map(minifier).filter(Boolean);
+  const drops = instr.filter(i => /^dropindex/.test(i));
+  if (drops.length !== 1 || drops[0] !== `dropindexifexistspublic.${NOM_I2}`) ecarts.push(`retraits d'index : ${drops.join(' | ') || 'aucun'} (attendu : I2 seul)`);
+  const corps = minifier(sansCommentaires(src));
+  if (!corps.includes(`and${EXPR_CODE.replace(/code_barres/, 's.code_barres')}=p.code_barres`)) ecarts.push('la latérale sa ne lit plus l\'expression d\'I1');
+  if (!corps.includes('wherel.site=p_siteandl.produit_id=p.produit_id')) ecarts.push('la latérale ss ne lit plus le filtre d\'I3');
+  if (corps.includes(`lower(btrim(s.article))`) || corps.includes('lower(btrim(article))')) ecarts.push('une requête lit encore l\'expression d\'I2');
+  for (const nom of [NOM_I1, NOM_I3]) if (corps.includes(`index${nom}`) || corps.includes(`.${nom}`)) ecarts.push(`${nom} touché`);
+  return ecarts;
+}
+testSync('règle 6 : 20261219120000 remplace I2 par I4, I1 et I3 servent toujours', () => {
+  assert.deepStrictEqual(verifierSuccesseur(SUCCESSEUR), []);
+});
+const MUTANTS_SUCCESSEUR = [
+  ['I1 retiré aussi', s => s + `\ndrop index if exists public.${NOM_I1};\n`],
+  ['I2 conservé', s => remplacer(s, `drop index if exists public.${NOM_I2};`, '')],
+  ['sa sur trim au lieu de btrim', s => remplacer(s, "and nullif(btrim(s.code_barres),'')=p.code_barres", "and nullif(trim(s.code_barres),'')=p.code_barres")],
+  ['ss sans site', s => remplacer(s, 'where l.site=p_site and l.produit_id=p.produit_id', 'where l.produit_id=p.produit_id')],
+  ['sn retombe sur lower(btrim)', s => remplacer(s, 'and produits_norm_nom(s.article)=case', 'and lower(btrim(s.article))=case')],
+];
+MUTANTS_SUCCESSEUR.forEach(([nom, muter]) => {
+  testSync(`mutant refusé (successeur) : ${nom}`, () => {
+    const mutant = muter(SUCCESSEUR);
+    assert.notStrictEqual(mutant, SUCCESSEUR, 'le mutant ne change rien');
+    assert.ok(verifierSuccesseur(mutant).length > 0, 'la vérification accepte le mutant');
+  });
+});
+
 // La garde ordre migration → code elle-même (outils/garde-ordre-migration-code.js) est
 // rejouée par le job « Construire et éprouver l'artefact », qui dispose de origin/production :
 // elle n'est pas appelée ici, le checkout de non-regression ne porte pas cette référence.

@@ -90,7 +90,7 @@ select count(*)::int nb from pg_indexes
                      'idx_stock_releves_site_article_norm',
                      'idx_decenium_snapshot_lignes_site_produit');
 
-create temp table egalite653_j on commit drop (etape text primary key, j jsonb not null);
+create temp table egalite653_j (etape text primary key, j jsonb not null) on commit drop;
 
 \timing on
 insert into egalite653_j select 'J0', public.nexus_stock_lire_etat_donnees(current_setting('egalite653.site'));
