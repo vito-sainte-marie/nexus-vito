@@ -267,7 +267,7 @@ Cette section décrit le bloc et ne juge pas son apparence : aucun rendu n'a ét
 
 ### 9.1 Composants et jetons
 
-- Composants existants uniquement : le panneau `produit-edit-panel`, les boutons `btn-primary` et `btn-ghost` de la page, le champ `champ-recherche`. Aucun composant nouveau.
+- Composants existants uniquement : le panneau `produit-edit-panel`, les boutons `btn-primary` et `btn-ghost` de la page, le champ `champ-recherche`. Aucun composant nouveau. **Réserve (arbitrage B11)** : ces trois classes ont leur propre palette locale et un rayon de 10 px (l.100-104), pas les jetons `--t-*` ni les rayons 12 et 8 de la directive. Le bloc les réutilise telles quelles, pour qu'il ressemble au reste de la page, et ne met en `--t-*` que ce qu'il ajoute (cadre, ligne d'article, texte d'état). Cette différence est une exception de charte écrite au §14.
 - Jetons : la page n'a aucun `--t-*` (§2.6). Le bloc a sa feuille `nexus-stock-liens-articles.css`, avec un bloc `:root` qui définit les seuls `--t-*` utilisés, et rien d'autre en dur. **Une couleur hexadécimale n'est permise que dans ce `:root`** (épreuve R11). Pas de mode Jour : la page n'en a pas (aucun `nexus-theme.js`).
 - Police : IBM Plex Sans (texte), IBM Plex Mono pour les noms d'articles techniques si le gérant en voit de brefs ; la page charge déjà les deux.
 - Rayons : 12 px pour la carte du bloc, 8 px pour les boutons et la ligne d'article. Durées : `--m-*` ; **aucune animation** sur un état Bloquant ou Inconnu (le bloc n'en a pas).
@@ -281,7 +281,7 @@ Cette section décrit le bloc et ne juge pas son apparence : aucun rendu n'a ét
 
 ### 9.3 1280 x 800
 
-La page est une colonne de 460 px (`.phone`, l.43) dans la coquille desktop ; le bloc ne change pas la largeur et n'ajoute aucune seconde colonne. Il tient dans la colonne sans débordement horizontal.
+La page est une colonne de 460 px (`.phone`, l.44) dans la coquille desktop ; le bloc ne change pas la largeur et n'ajoute aucune seconde colonne. Il tient dans la colonne sans débordement horizontal.
 
 ### 9.4 Accessibilité
 
@@ -298,6 +298,32 @@ La page est une colonne de 460 px (`.phone`, l.43) dans la coquille desktop ; le
 Largeurs 320, 375, 390, 430, 768, 1024, 1280, 1440 ; jeux nommés : `0` lien, `1` lien, `2` liens, `absent` (un lien absent de l'export), `n=0`, `n=7`, `n=11`, `n=214`, `refuse` (manager). Aucun chevauchement ni débordement, épreuve sur les rectangles ; CLS à 0 mesuré avec `PerformanceObserver`. La recette visuelle est celle de Guardian ; Safari iOS revient au gérant (12.10).
 
 ## 10. Épreuves et mutants (règle 12.10)
+
+Règle 12.10 : chaque règle garde une épreuve, chaque épreuve a au moins un mutant qui la fait échouer, joint au compte rendu de livraison. Les épreuves seront écrites avec le code ; cette fiche fixe lesquelles et leurs mutants. Aucune n'est écrite ni exécutée dans ce tour.
+
+Fichiers prévus : `test_stock_liens_articles_ecran_<date>.js` (module pur et DOM de la page en banc local, sur le modèle de `test_stock_rapprochement_ecran_20261220.js` de #671) et, pour R12, une lecture du texte de la migration `20261219130000`.
+
+| # | Règle | Épreuve | Mutants (doivent rougir) |
+|---|---|---|---|
+| R1 | Le bloc n'existe que pour un produit sans code-barres, même règle que le déclencheur | jeux : `null`, `''`, `'   '`, `'123'` ; bloc présent pour les trois premiers, absent pour le dernier | bloc rendu pour un produit avec code-barres ; `'   '` traité comme un code-barres |
+| R2 | Aucune suggestion ni présélection par ressemblance de nom (**M8**) | produit dont la désignation est identique à un article : la liste n'est ni réordonnée, ni filtrée, ni marquée (`aria-selected`, `checked`, `autofocus`, classe de mise en avant absents) ; analyse statique : `designation` n'apparaît pas dans le chemin liste/tri/filtre ; absence de `ilike`, `similarity`, `levenshtein`, `%` | **présélection par ressemblance de nom** ; tri de la liste selon la proximité avec la désignation ; ajout d'un `ilike` dans la requête |
+| R3 | Cas courant en une décision : ouvrir la liste, toucher l'article | banc DOM : un clic sur « Choisir l'article », un clic sur un article, un `insert` | bouton « Valider » ajouté après le choix ; confirmation avant création |
+| R4 | Seul le gérant écrit ; le manager lit, avec la phrase | rôle `manager` : aucun `button`/`[data-action]` d'écriture, phrase « Seul le gérant modifie les liens » présente une fois ; rôle `gerant` : boutons présents | **écriture pour un manager non créateur** ; **bouton inactif sans explication** (`disabled` sans texte voisin) ; phrase absente |
+| R5 | Dix lignes visibles au plus | `n` = 0, 1, 10, 11, 214, 5000 : jamais plus de dix `li` | plafond retiré ; plafond à 11 ; « tout afficher » |
+| R6 | Le nombre `n` vient du serveur | réponse simulée `count = 214` pour dix lignes lues : le libellé dit 214 ; avec `count` nul, la page dit l'état d'erreur de lecture, pas 10 | **comptage dans la page** (`rows.length` ou `filter().length` comme `n`) |
+| R7 | Une écriture se prouve : une ligne touchée | `insert` et `delete` simulés rendant `[]` : l'écran dit l'échec | succès affiché sans lire la réponse ; `.select('id')` retiré |
+| R8 | Le retrait est confirmé dans la page, jamais par un dialogue natif | clic sur « Retirer le lien » ne déclenche aucun `delete` ; la confirmation est dans le DOM ; `confirm(` et `alert(` absents du bloc | `delete` direct ; `confirm()` natif |
+| R9 | Aucun bouton sans destination, aucun `disabled` sans phrase | chaque `button` du bloc porte une action câblée dont le gestionnaire existe ; chaque `disabled` a un `aria-describedby` vers un texte | bouton sans gestionnaire ; `disabled` nu |
+| R10 | Tous les textes viennent du vocabulaire, français naturel | aucune chaîne française littérale dans le code du bloc ; aucune phrase de `stockLiens` ne contient un tiret cadratin ni un emoji | phrase écrite en dur dans la page ; tiret cadratin dans une phrase |
+| R11 | Jetons `--t-*`, aucune couleur en dur hors `:root`, aucun emoji | analyse de `nexus-stock-liens-articles.css` et du balisage du bloc | couleur hexadécimale hors `:root` ; emoji dans un libellé |
+| R12 | Même dernier lot que le moteur (12.4) | le module construit le même tri (`date_releve` desc puis `publie_le` desc), les mêmes statuts (`nouvelle`, `connue_modifiee`, `connue_identique`), `statut = 'published'` que le texte de la migration | tri sur `cree_le` ; `rejetee` inclus ; `superseded` accepté |
+| R13 | La page n'additionne rien (12.4) | la quantité affichée est `stock_theorique` de l'état du moteur ; aucun opérateur `+` ni `reduce` sur des quantités dans le bloc | somme calculée dans la page |
+| R14 | `?v=` changé sur tout script ou feuille modifié, et sur chaque page qui le charge | test de version existant du dépôt | version non changée |
+| R15 | Recherche sans accents, sans perte de focus | « eclair » trouve « Éclair » (valeurs fictives) ; la valeur du champ survit à un rendu | recherche sensible aux accents ; rendu complet de la page à chaque frappe |
+| R16 | Aucun refus de la base n'est muet | `42501`, `23505`, `23514`, `23503`, erreur réseau : chacun donne sa phrase du §6.3 | un code non traité qui n'affiche rien |
+
+Limite assumée : ces épreuves lisent des réponses simulées et le DOM d'un banc. Elles ne prouvent ni la RLS réelle, ni le comportement du moteur sur un lot réel, ni le rendu dans le shell desktop. Ces trois preuves appartiennent à la recette de Guardian sur Test.
+
 ## 11. Découpage en incréments
 ## 12. Ce qu'on ne fait pas
 ## 13. Arbitrages, avec ma recommandation
