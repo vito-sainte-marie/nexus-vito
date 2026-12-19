@@ -36,7 +36,7 @@ Tout ce qui suit est lu dans le dépôt à `c372cf5a`. Les numéros de ligne son
 ### 2.1 La page et son accès
 
 - Garde : `nexusRequireGestion(employee)` l.2952, **sans** l'option `{ createur: true }` (nexus-auth.js:443-448). Passent le manager et le gérant ; le créateur est renvoyé vers l'Accueil. Puis `NexusForfait.nexusRequireProfessional` l.2958.
-- Le site est celui de l'employé (`siteId = employee.site_id`, l.2956). `managerCourant.role` vaut `manager` ou `gerant` (`nexusEstManager`, nexus-auth.js:436).
+- Le site est celui de l'employé (`siteId = employee.site_id`, l.2957). `managerCourant.role` vaut `manager` ou `gerant` (`nexusEstManager`, nexus-auth.js:436).
 - Chargement initial : un `Promise.all` de quatorze lectures l.2960-2965. Le rendu est une réécriture complète du `innerHTML` (`render()`), ce qui impose de protéger un champ de saisie pendant la frappe (voir §5.4).
 - Les onglets autres qu'Accueil et Avancé ne sont pas dans la barre (`ONGLETS_BARRE` l.2493) : on y arrive par les cartes de l'Accueil.
 
@@ -49,7 +49,7 @@ La fiche du produit de l'**onglet Produits** est la ligne `renderLigneProduitInv
 ### 2.3 Comment la page lit les produits et le stock
 
 - Produits : `chargerProduitsInventaire` l.364-370, `select('*', ...)` sur `inventaire_zone_produit` filtré par site. La colonne `code_barres` est donc déjà dans chaque objet produit ; **aucune lecture nouvelle pour savoir si le produit a un code-barres.**
-- Stock : la page ne lit pas le moteur de stock aujourd'hui (aucune occurrence de `NexusStock` dans la page). Le moteur expose `chargerProduit(site, produitId)` et `invaliderCache(site)` (nexus-stock-moteur.js:56-58, :60), via la RPC `nexus_stock_lire_etat`. Depuis la migration `20261219130000`, l'état d'un produit lié porte `articles_lies_nb`, `articles_lies_presents`, `articles_lies_absents` (tableau de noms), `dernier_export_date`, `rapprochement` et `stock_theorique` (migration l.248-263).
+- Stock : la page ne lit pas le moteur de stock aujourd'hui (aucune occurrence de `NexusStock` dans la page). Le moteur expose `chargerProduit(site, produitId)` et `invaliderCache(site)` (nexus-stock-moteur.js:53-56, :58), via la RPC `nexus_stock_lire_etat`. Depuis la migration `20261219130000`, l'état d'un produit lié porte `articles_lies_nb`, `articles_lies_presents`, `articles_lies_absents` (tableau de noms), `dernier_export_date`, `rapprochement` et `stock_theorique` (migration l.248-263).
 
 ### 2.4 Comment la page écrit
 
@@ -68,6 +68,32 @@ La fiche du produit de l'**onglet Produits** est la ligne `renderLigneProduitInv
 - Aucune épreuve ne garde ce panneau : les tests voisins sont `test_parametres_inventaire_fiche_produit_s3.js` (règle) et `test_parametres_inventaire_reorganisation_ux_20260821.js` ; ils devront être relus au moment du code, pas modifiés ici.
 
 ## 3. Où vit l'écran et ce que voit chaque rôle
+
+### 3.1 Emplacement
+
+Dans le panneau `produit-edit-panel` de l'onglet Produits, **sous** la catégorie, la zone et « Dupliquer ces réglages… », un bloc nommé « Article de l'export ». Il n'est rendu que si le produit n'a pas de code-barres. Règle unique : `aUnCodeBarres(produit)` vaut `String(produit.code_barres || '').trim() !== ''`, la même que `nullif(btrim(code_barres), '')` du déclencheur. Un code-barres fait d'espaces ne compte pas.
+
+Un produit inactif reste lié et liable : l'activité d'un produit n'est pas la question de ce bloc.
+
+### 3.2 Ce que voit chaque rôle
+
+| Rôle | Bloc | Écriture |
+|---|---|---|
+| Gérant du site | liens existants, bouton principal, retrait | oui |
+| Manager | liens existants en lecture, phrase « Seul le gérant modifie les liens. » | non : **aucun bouton d'écriture dans le DOM** |
+| Créateur autorisé | n'atteint pas la page (garde l.2952) ni les listes d'import (§2.5) | voir arbitrage B4 |
+| Employé | renvoyé par la garde | non |
+
+Le rôle vient de `managerCourant.role === 'gerant'`, lu une fois au chargement. C'est un choix d'affichage ; **la barrière réelle est la RLS** (insertion et suppression gérant). Si un manager forçait l'écriture, la base la refuserait et l'écran le dirait (§6.3).
+
+La phrase pour le manager remplace les boutons ; elle n'est pas un bouton grisé. Elle apparaît **une fois** par bloc, sous la liste des liens (ou seule, sans lien : « Aucun article lié. Seul le gérant modifie les liens. »).
+
+### 3.3 Ce que ce bloc ne montre pas
+
+- Pas de pastille ni de compteur dans la liste des produits : une carte, une question (« quel article de l'export est ce produit ? »), posée seulement quand on ouvre un produit.
+- Pas de bloc pour un produit qui a un code-barres. Seule exception, B6 : des liens **déjà existants** sur un produit qui a ensuite reçu un code-barres, signalés pour pouvoir être retirés.
+- Aucune ligne « Suggéré », « Probable », « Plus proche ».
+
 ## 4. Le cas courant en une action
 ## 5. La liste des articles du dernier lot
 ## 6. Écriture, retrait, confirmation
