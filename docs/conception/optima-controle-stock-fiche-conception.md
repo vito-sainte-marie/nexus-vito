@@ -55,6 +55,36 @@ Optima ne charge **ni** `nexus-reappro-stock-v1.js`, **ni** `nexus-conseiller-st
 - `nexus-vocabulaire.js` pèse 88 081 octets. Optima ne le charge pas. La PR #671 le faisait charger par `nexus-auth.js` sur quatre pages ; pour Optima, ce serait 88 Ko de plus pour trois phrases. **À éviter** (voir 5 et arbitrage A4).
 
 ## 3. Emplacement exact de la ligne
+
+### 3.1 Proposition
+La ligne se place **en tête de l'espace Simulateur** (`pan-simulateur`), juste sous le titre masqué « Combien commander ? » et **avant** le bloc « Paramètres » : c'est le premier élément que voit le gérant quand il ouvre l'espace où il prépare sa commande. Elle est insérée par une fonction dédiée qui l'ajoute **seulement si n > 0** et la retire sinon ; il n'y a aucun conteneur vide dans `zoneSimulateur` (règle 1).
+
+Pourquoi le Simulateur et non l'Assortiment ou la Vue d'ensemble :
+- la Vue d'ensemble est le premier écran : y mettre quoi que ce soit violerait la règle 3 ;
+- l'Assortiment est l'endroit où l'on **analyse** (tableau de références, graphique) ; le Simulateur est l'endroit où l'on **prépare** (« Combien commander ? ») : c'est la phrase du gérant (« à l'endroit où le gérant prépare une commande ») ;
+- l'espace est déjà un lieu de saisie : une ligne d'avertissement y est à sa place, sans nouvelle carte.
+
+### 3.2 La ligne
+Une seule ligne, hauteur d'une ligne de texte plus le bouton (cible de 44 px), à gauche le texte, à droite l'action :
+
+`n produits à contrôler avant réassort` · **Voir**
+
+Rien d'autre : ni icône d'alerte, ni couleur d'état, ni compteur animé, ni sous-texte (règle 2). Aucune couleur sémantique : texte `--t-text`, bouton de la maison.
+
+### 3.3 Schéma (n > 0, 375 puis 1280)
+```
+Simulateur, panneau
+[ 3 produits à contrôler avant réassort                [ Voir ] ]   <- la seule nouveauté
+[ Paramètres ........................................ ]
+```
+Au clic sur « Voir », le dépli (niveau 3, section 6) s'ouvre **sous la ligne**, avant « Paramètres ».
+
+### 3.4 Réécritures du panneau
+`zoneSimulateur` est réécrite en entier à quatre endroits (l.1383, 1392, 1455, 1516). L'état (`E.controle` : `nombre`, `produits`, `ouvert`) vit dans l'objet d'état de la page et la fonction d'insertion est rappelée après chaque réécriture : la ligne ne disparaît pas quand on réinitialise le simulateur, et le dépli ouvert reste ouvert.
+
+### 3.5 Décalage de mise en page
+Le stock arrive après le premier rendu (2.4). Si n > 0 et que le gérant est déjà dans le Simulateur, la ligne apparaît et pousse « Paramètres » vers le bas, une fois. C'est accepté : n = 0 est le cas courant et la règle 1 interdit toute place réservée. Pour que ce décalage ne surprenne pas, la ligne est insérée **sans animation** et sans prise de focus ; l'indicateur de décalage de mise en page n'est pas mesuré sur le premier écran (qui ne change pas), seulement sur le Simulateur après lecture du stock (section 11).
+
 ## 4. États
 ## 5. Vocabulaire
 ## 6. Niveau 3 : dépli ou panneau
