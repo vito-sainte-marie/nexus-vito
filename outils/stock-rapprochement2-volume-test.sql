@@ -179,7 +179,7 @@ declare
   v_zone uuid; v_cat uuid; v_lot2 uuid; v_lot uuid;
   v_e jsonb;
   v_refus boolean := false;
-  v_manager uuid; v_gerant uuid; v_p7 uuid; v_n bigint;
+  v_manager uuid; v_gerant uuid; v_p7 uuid; v_n bigint; v_msg text;
 begin
   select s.timezone into v_tz from public.sites s where s.site_id = v_site;
   select z.id into v_zone from public.inventaire_zones z where z.site = v_site and z.nom = c_marque;
@@ -219,7 +219,7 @@ begin
   -- Cas 8 : produit avec code-barres : lien refuse par le declencheur.
   begin
     perform pg_temp.sr2_lien(v_site, c_marque || ' P5', c_marque || ' A5');
-  exception when others then v_refus := true;
+  exception when check_violation then v_refus := sqlerrm like '%code-barres%';
   end;
   perform pg_temp.sr2_ok(v_refus, 'cas 8 : lien d''un produit avec code-barres refuse');
   -- Cas 9 : JSON : produit sans lien = 36 cles, sans cle articles_lies_* ; produit lie = 40 cles.
@@ -261,10 +261,12 @@ begin
     set local role authenticated;
     begin
       insert into public.stock_rapprochement_articles (site, produit_id, article) values (v_site, v_p7, c_marque || ' A7');
-    exception when insufficient_privilege then v_refus := true;
+    exception when insufficient_privilege then
+      v_msg := sqlerrm;
+      v_refus := v_msg like '%row-level security%';   -- un autre 42501 (droit de fonction) ne prouve pas la RLS
     end;
     reset role;
-    perform pg_temp.sr2_ok(v_refus, 'cas 12 : manager non createur du site, insertion refusee (RLS)');
+    perform pg_temp.sr2_ok(v_refus, 'cas 12 : manager non createur du site, insertion refusee par la RLS (message : ' || coalesce(v_msg, 'aucun refus') || ')');
   end if;
   if v_gerant is null then
     raise notice 'NON TESTE VOLUME-SR2 cas 12 (gerant) : aucun gerant sur le site de test.';
