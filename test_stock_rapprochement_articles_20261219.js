@@ -3,7 +3,8 @@
 // Épreuve minimale de forme de supabase/migrations/20261219130000_stock_rapprochement_articles.sql
 // (STOCK-RAPPROCHEMENT-2, incrément « base », corrections de Guardian 7862045907).
 // Aucune base : l'épreuve garde la forme du fichier, pas le résultat de la fonction.
-// Les épreuves E1 à E15, les mutants M1 à M13 et le volume VOLUME-SR2 sont l'étape 2.
+// E1 a E15 : jouees sur base par Guardian (outils/stock-rapprochement2-volume-test.sql) ; ici leurs
+// mutants M1 a M13 (M8, présélection par ressemblance dans le module de l'écran, n'a pas encore d'objet : l'écran vient après) sont refusés par la forme.
 //
 //   C1. Un article présent mais inchangé (connue_identique) prend son dernier relevé antérieur
 //       ou égal à la fin du jour du lot : borne haute seule, aucune borne basse.
@@ -26,7 +27,7 @@ function cas(nom, f) {
 }
 
 function lateralV(sql) {
-  const i = sql.indexOf('e.nom is not null and s.site=p_site');
+  const i = sql.indexOf('select s.id,s.quantite_theorique,s.releve_le,s.importe_le from stock_releves s');
   assert.ok(i > 0, 'lateral v introuvable');
   return sql.slice(i, sql.indexOf(') v on true', i));
 }
@@ -51,12 +52,39 @@ function verifier(sql) {
   }
   if (/create policy [a-z_]* on public\.stock_rapprochement_articles for update/.test(sql)) e.push('C3 politique de mise a jour');
   if (!/cree_par\s+uuid default auth\.uid\(\)/.test(sql)) e.push('C4 cree_par sans defaut');
+  // S1/S2 et regles de la fiche (E1 a E15 sont jouees sur base par outils/stock-rapprochement2-volume-test.sql)
+  const nu = sql.replace(/--[^\n]*/g, "");
+  if (!/where b\.site=p_site and b\.intention='stock_theorique' and b\.statut='published'\s+order by b\.date_releve desc,b\.publie_le desc\s+limit 1/.test(nu)) e.push("K1 dernier_export : site, intention, statut ou tri (date_releve puis publie_le) alteres");
+  if (!/r\.statut in \('nouvelle','connue_modifiee','connue_identique'\)/.test(nu)) e.push("K2 lignes valides : statuts alteres (rejetee jamais presente)");
+  if (!/join import_row_results r on r\.batch_id=d\.id/.test(nu)) e.push("K3 presence lue ailleurs que dans le contenu exact du dernier lot");
+  if (!/left join articles_exportes e on e\.nom=produits_norm_nom\(a\.article\)/.test(nu) || !/where e\.nom is not null and s\.site=p_site/.test(nu)) e.push("K3 valeur lue sans condition de presence dans le dernier lot");
+  if (!/coalesce\(sa\.quantite_theorique,case when sl\.nb_presents>0 then sl\.somme end,sn\.quantite_theorique\)/.test(nu)) e.push("K4 priorite : sa, puis la liste, puis sn");
+  if (!/coalesce\(sl\.nb_liens,0\)=0 and s\.site=p_site/.test(nu)) e.push("K5 repli nom possible pour un produit lie");
+  if (!/case when coalesce\(nb_liens,0\)>0 then jsonb_build_object\(/.test(nu)) e.push("K6 cles nouvelles emises sans lien");
+  const ordre = ["'code_barres'", "'ambigu'", "'code_barres_ventes'", "'liste_articles'", "'liste_absente'", "'nom'", "'aucun'"].map(x => nu.indexOf((x === "'aucun'" ? "else " : "then ") + x));
+  if (ordre.some((x, i) => x < 0 || (i && x <= ordre[i - 1]))) e.push("K7 ordre des etats de rapprochement");
+  if (!/create unique index if not exists ux_stock_rapprochement_articles_site_article\s+on public\.stock_rapprochement_articles \(site, public\.produits_norm_nom\(article\)\)/.test(nu)) e.push("K8 unicite (site, nom normalise) absente");
+  if (/\b(ilike|similarity|word_similarity|levenshtein|soundex|pg_trgm)\b|\blike\s+'%|%>|<%|difference\(/i.test(nu)) e.push("S3 ressemblance de nom");
+  if (/facteur/i.test(nu)) e.push("S4 facteur de conditionnement");
   return e;
 }
 
 cas('la migration respecte C1 a C4', () => { assert.deepStrictEqual(verifier(SQL), []); });
 
 const MUTANTS = [
+  ["M1 somme d'un ancien relevé d'un article absent", s => s.replace("where e.nom is not null and s.site=p_site", "where s.site=p_site")],
+  ["M2 dernier export d'un autre site", s => s.replace("where b.site=p_site and b.intention", "where b.intention")],
+  ["M3 liste prioritaire sur le code-barres", s => s.replace("coalesce(sa.quantite_theorique,case when sl.nb_presents>0 then sl.somme end,sn.quantite_theorique)", "coalesce(case when sl.nb_presents>0 then sl.somme end,sa.quantite_theorique,sn.quantite_theorique)")],
+  ["M4 multiplication par le facteur", s => s.replace("sum(v.quantite_theorique) somme", "sum(v.quantite_theorique*p.facteur_conditionnement) somme")],
+  ["M5 repli nom quand la liste est absente", s => s.replace("and coalesce(sl.nb_liens,0)=0 and s.site=p_site", "and s.site=p_site")],
+  ["M6 cles nouvelles toujours emises", s => s.replace("case when coalesce(nb_liens,0)>0 then jsonb_build_object(", "case when true then jsonb_build_object(")],
+  ["M7 ilike dans la fonction", s => s.replace("produits_norm_nom(s.article)=e.nom", "s.article ilike e.nom")],
+  ["M9 unicite retiree", s => s.replace("create unique index if not exists ux_stock_rapprochement_articles_site_article", "create index if not exists ux_stock_rapprochement_articles_site_article")],
+  ["M10 presence lue dans stock_releves a l'horodatage du lot (H)", s => s.replace("join import_row_results r on r.batch_id=d.id", "join stock_releves r on r.importe_le=d.id")],
+  ["M11 presence lue sur le jour de relevé (J)", s => s.replace("join import_row_results r on r.batch_id=d.id", "join stock_releves r on r.releve_le::date=d.date_releve")],
+  ["M12 tri du dernier lot sur publie_le seul", s => s.replace("order by b.date_releve desc,b.publie_le desc", "order by b.publie_le desc")],
+  ["M13 rejetee compte comme presente", s => s.replace("r.statut in ('nouvelle','connue_modifiee','connue_identique')", "r.statut in ('nouvelle','connue_modifiee','connue_identique','rejetee')")],
+  ["ordre des etats : liste_absente avant liste_articles", s => s.replace("when sl.nb_presents>0 then 'liste_articles' when sl.nb_liens>0 then 'liste_absente'", "when sl.nb_liens>0 then 'liste_absente' when sl.nb_presents>0 then 'liste_articles'")],
   ['M-C1 borne basse rajoutee (jour du lot seul)', s => s.replace("and s.releve_le<((d.date_releve+1)", "and s.releve_le>=d.date_releve::timestamp and s.releve_le<((d.date_releve+1)")],
   ['M-C2 fuseau de session', s => s.replace("((d.date_releve+1)::timestamp at time zone coalesce(st.timezone,'UTC'))", '(d.date_releve+1)::timestamptz')],
   ['M-C2 sites lu sans filtre de site', s => s.replace('left join sites st on st.site_id=p_site', 'left join sites st on true')],
