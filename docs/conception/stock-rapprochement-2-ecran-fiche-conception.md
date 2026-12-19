@@ -372,4 +372,24 @@ E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
 - Pas de toucher à #671, #674 ni aux autres PR.
 
 ## 13. Arbitrages, avec ma recommandation
+
+Numérotés B pour ne pas les confondre avec A1 à A10 de la fiche de données. Chaque ligne dit ma recommandation ; aucune n'est supposée acquise.
+
+| # | Question | Recommandation |
+|---|---|---|
+| B1 | Où va le bloc : panneau du produit de l'onglet **Produits** (`produit-edit-panel`) ou carte de règle de l'onglet Règles (`ouvrirFormulaireProfil`, citée par la fiche de données) ? | **Panneau de l'onglet Produits.** Les fonctions citées par la fiche de données éditent la règle de comptage, pas le produit (§2.2). Correction de référence, sans changement de décision. |
+| B2 | Une RPC pour lire le dernier lot ? | **Non.** Deux lectures directes (lot, puis lignes) sur des tables déjà lisibles par le manager et le gérant. À rouvrir seulement si la mesure de B3 montre un lot trop gros. |
+| B3 | Recherche : filtre côté client sur le lot chargé, ou `ilike` côté serveur ? Et taille limite ? | **Filtre côté client**, sans accents, sur le lot lu par pages de 1000 jusqu'à `n` (plafond 5 pages, dit à l'écran au-delà). `n` vient du serveur (`count: 'exact'`). **Demande à Guardian** : mesurer le nombre de lignes valides d'un lot réel de Test et de Production (lecture du seul compte, filtrée par site, avec GO) avant E1. Si un lot dépasse 5000, B2 est rouvert. |
+| B4 | Le créateur autorisé écrit-il par cet écran ? | **Non.** La page le renvoie (garde sans `{ createur: true }`) et `import_batches`/`import_row_results` ne lui sont pas lisibles : l'écran ne pourrait pas lister les articles. La clause créateur de la table reste utilisable par SQL de support. Le permettre exigerait une migration sur deux tables d'import et un changement de garde ; hors de ce lot. |
+| B5 | Comment l'écran sait-il que l'employé est gérant ? | **`managerCourant.role === 'gerant'`**, affichage seulement ; la RLS reste la barrière, et un refus est dit (§6.3). |
+| B6 | Un produit qui a reçu un code-barres après avoir été lié : montrer ses liens ? | **Oui, sans bloc de choix** : une phrase « Ce produit a un code-barres : ses liens ne comptent plus. » et « Retirer le lien » pour le gérant, sinon le lien devient invisible et impossible à nettoyer. En E2. |
+| B7 | Quand lire les liens existants ? | **Paresseusement**, à la première ouverture d'un produit sans code-barres, une requête pour tout le site, gardée en mémoire et rafraîchie après chaque écriture. Pas dans le `Promise.all` initial de la page (déjà quatorze lectures). |
+| B8 | Un article déjà lié apparaît-il dans la liste ? | **Oui, en texte avec sa raison**, jamais en bouton inactif (« Déjà lié au produit … »). |
+| B9 | La trace d'audit est un second `insert`, non atomique avec le lien. Acceptable ? | **Oui, comme partout sur la page** ; l'échec de trace n'annule pas le lien et va dans la console. Un déclencheur de base serait plus sûr mais demande une migration ; à rouvrir si Guardian veut une trace garantie. |
+| B10 | Où vivent les phrases ? | **Petit fichier `nexus-vocabulaire-stock-liens.js`** qui ajoute `NexusVocab.stockLiens`, plutôt que de faire charger à la page les 88 081 octets de `nexus-vocabulaire.js` pour une trentaine de phrases. Alternative sans autre changement : les mêmes clés dans `nexus-vocabulaire.js`. |
+| B11 | Composants existants (palette locale, rayon 10) ou jetons `--t-*` et rayons 12 et 8 ? | **Réutiliser les classes existantes** de la page (`btn-primary`, `btn-ghost`, `champ-recherche`) et mettre en `--t-*` seulement ce que le bloc ajoute. Exception de charte écrite au §14. Les pages existantes ne sont pas reprises pour uniformiser leurs rayons (référentiel 5, Cartes). |
+| B12 | Un incrément ou deux ? | **Deux** : E1 cas courant complet (lier, voir, retirer), E2 second article, absents et orphelins. Chacun est consommé par la page. |
+
+Questions que cette fiche **ne pose pas** : l'ordre de tri des lots, les statuts valides, la somme brute, le droit du manager, l'absence de suggestion. Elles sont tranchées.
+
 ## 14. Compte rendu de conformité
