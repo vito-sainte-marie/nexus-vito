@@ -1,5 +1,5 @@
 // NEXUS : liens entre un produit sans code-barres et un article du dernier export de stock
-// (STOCK-RAPPROCHEMENT-2, incrément E1 ; fiche docs/conception/stock-rapprochement-2-ecran-fiche-conception.md, #675).
+// (STOCK-RAPPROCHEMENT-2, incréments E1 et E2 ; fiche docs/conception/stock-rapprochement-2-ecran-fiche-conception.md, #675).
 //
 // Ce module ne calcule AUCUN stock : l'effet d'un lien (quantité, date de l'export) est lu du moteur de stock, jamais
 // recalculé ici (référentiel 12.4). Il porte :
@@ -82,7 +82,9 @@
     const terme = normeRecherche(o.recherche);
     const parNom = new Map();
     (liens || []).forEach(l => parNom.set(normeBase(l.article), l.produit_id));
-    let sel = (articles || []).filter(a => !terme || normeRecherche(a.article).indexOf(terme) >= 0);
+    // Un article déjà lié à CE produit n'est plus un choix (second article, fiche §4) ; un article lié à un autre produit reste en texte (B8).
+    const dejaCeProduit = new Set((liens || []).filter(l => o.produitId !== undefined && l.produit_id === o.produitId).map(l => normeBase(l.article)));
+    let sel = (articles || []).filter(a => !dejaCeProduit.has(a.article) && (!terme || normeRecherche(a.article).indexOf(terme) >= 0));
     const az = (a, b) => (a.article < b.article ? -1 : a.article > b.article ? 1 : 0);
     sel = sel.slice().sort(o.tri === 'nouveaux' ? (a, b) => ((b.nouveau ? 1 : 0) - (a.nouveau ? 1 : 0)) || az(a, b) : az);
     const lignes = sel.slice(0, FENETRE).map(a => {
@@ -173,10 +175,44 @@
   function phraseEffet(etat, V) {
     if (!etat) return V.effetIndisponible;
     if (etat.rapprochement === 'liste_articles' && etat.stock_theorique !== null && etat.stock_theorique !== undefined && etat.stock_theorique !== '') {
-      return V.effet(etat.stock_theorique, formaterDate(etat.dernier_export_date));
+      // « somme des articles liés » seulement quand le MOTEUR annonce plusieurs articles : la page ne compte rien (12.4).
+      return (Number(etat.articles_lies_nb) > 1 ? V.effetSomme : V.effet)(etat.stock_theorique, formaterDate(etat.dernier_export_date));
     }
     if (etat.rapprochement === 'liste_absente') return V.listeAbsente;
     return V.effetIndisponible;
+  }
+
+  // Articles liés que le MOTEUR dit absents du dernier export (clé articles_lies_absents de l'état). La page ne compare
+  // aucun nom à la liste du lot : elle ne fait que lire cette liste. Sans réponse du moteur, aucun signalement.
+  function absentsDe(etat) {
+    if (!etat || (etat.rapprochement !== 'liste_articles' && etat.rapprochement !== 'liste_absente')) return [];
+    return Array.isArray(etat.articles_lies_absents) ? etat.articles_lies_absents.map(normeBase) : [];
+  }
+
+  // Lignes des articles liés. `orphelin` : produit devenu à code-barres, la ligne n'a ni effet ni signalement d'absence.
+  function rendreLiens(vue, V) {
+    const liens = vue.liens || [];
+    const absents = vue.orphelin ? [] : (vue.absents || []);
+    let h = '<ul class="nxl-liens">' + liens.map(l => {
+      const retirer = vue.ecriture === true
+        ? '<button type="button" class="btn-ghost" data-nxl="retirer" data-lien="' + esc(l.id) + '">' + esc(V.retirer) + '</button>' : '';
+      const absent = absents.indexOf(normeBase(l.article)) >= 0 ? '<span class="nxl-absent">' + esc(V.absentExport) + '</span>' : '';
+      return '<li class="nxl-lien"><span class="nxl-lien-nom">' + esc(l.article) + '</span>' + absent + retirer + '</li>';
+    }).join('') + '</ul>';
+    if (!vue.orphelin) {
+      if (absents.length && liens.length > 1) h += '<p class="nxl-etat">' + esc(V.absentsNb(absents.length)) + '</p>';
+      h += vue.effet ? '<p class="nxl-effet" aria-live="polite">' + esc(vue.effet) + '</p>' : '';
+    }
+    if (vue.confirmation) {
+      const cible = liens.filter(l => l.id === vue.confirmation)[0];
+      if (cible) {
+        const texte = liens.length === 1 ? V.confirmerRetraitDernier(cible.article) : V.confirmerRetrait(cible.article);
+        h += '<div class="nxl-confirmation" role="group" aria-label="' + esc(V.retirer) + '"><p>' + esc(texte) + '</p>'
+          + '<button type="button" class="btn-primary" data-nxl="retrait-non">' + esc(V.retraitNon) + '</button>'
+          + '<button type="button" class="btn-ghost" data-nxl="retrait-oui" data-lien="' + esc(cible.id) + '">' + esc(V.retraitOui) + '</button></div>';
+      }
+    }
+    return h;
   }
 
   // ---------- rendu ----------
@@ -235,9 +271,17 @@
     return '<div id="nxl-liste-' + esc(vue.produitId) + '">' + outils + '<div data-nxl="resultats" aria-live="polite">' + rendreResultats(vue, V) + '</div></div>';
   }
 
-  // Contenu du bloc pour un produit sans code-barres. Retourne '' pour un produit avec code-barres (règle R1).
+  // Contenu du bloc. Produit avec code-barres : '' (règle R1), sauf des liens déjà existants (B6, vue orpheline).
   function rendreBloc(vue, V) {
-    if (vue.codeBarres) return '';
+    // Produit avec code-barres : aucun bloc de choix. Seule exception (B6), des liens DÉJÀ existants : une phrase, les liens, et leur
+    // retrait pour qui peut écrire. Sans cela, ces liens deviendraient invisibles et impossibles à nettoyer.
+    if (vue.codeBarres) {
+      if (vue.statut !== 'ok' || !(vue.liens || []).length) return '';
+      let o = '<h3 class="nxl-titre" id="nxl-titre-' + esc(vue.produitId) + '">' + esc(V.titre) + '</h3><p class="nxl-etat nxl-orphelin">' + esc(V.orphelin) + '</p>'
+        + rendreLiens(Object.assign({}, vue, { orphelin: true }), V);
+      o += vue.ecriture === false ? '<p class="nxl-droit">' + esc(V.droitManager) + '</p>' : '';
+      return o + (vue.message ? '<p class="nxl-erreur" role="alert">' + esc(vue.message) + '</p>' : '');
+    }
     const idTitre = 'nxl-titre-' + esc(vue.produitId);
     let h = '<h3 class="nxl-titre" id="' + idTitre + '">' + esc(V.titre) + '</h3>';
     if (vue.statut === 'chargement') h += '<p class="nxl-etat" role="status">' + esc(V.chargementLiens) + '</p>';
@@ -247,21 +291,13 @@
     } else {
       const liens = vue.liens || [];
       if (liens.length) {
-        h += '<ul class="nxl-liens">' + liens.map(l => {
-          const retirer = vue.ecriture === true
-            ? '<button type="button" class="btn-ghost" data-nxl="retirer" data-lien="' + esc(l.id) + '">' + esc(V.retirer) + '</button>' : '';
-          return '<li class="nxl-lien"><span class="nxl-lien-nom">' + esc(l.article) + '</span>' + retirer + '</li>';
-        }).join('') + '</ul>';
-        h += vue.effet ? '<p class="nxl-effet" aria-live="polite">' + esc(vue.effet) + '</p>' : '';
-        if (vue.confirmation) {
-          const cible = liens.filter(l => l.id === vue.confirmation)[0];
-          if (cible) {
-            const texte = liens.length === 1 ? V.confirmerRetraitDernier(cible.article) : V.confirmerRetrait(cible.article);
-            h += '<div class="nxl-confirmation" role="group" aria-label="' + esc(V.retirer) + '"><p>' + esc(texte) + '</p>'
-              + '<button type="button" class="btn-primary" data-nxl="retrait-non">' + esc(V.retraitNon) + '</button>'
-              + '<button type="button" class="btn-ghost" data-nxl="retrait-oui" data-lien="' + esc(cible.id) + '">' + esc(V.retraitOui) + '</button></div>';
-          }
+        h += rendreLiens(vue, V);
+        // Second article : action secondaire, présente seulement après un premier lien (A7). Jamais l'action principale.
+        if (vue.ecriture === true && vue.lot !== 'aucun') {
+          h += '<button type="button" class="btn-ghost nxl-second" data-nxl="second" aria-expanded="' + (vue.liste && vue.liste.ouverte ? 'true' : 'false')
+            + '" aria-controls="nxl-liste-' + esc(vue.produitId) + '">' + esc(liens.length > 1 ? V.autre : V.second) + '</button>';
         }
+        if (vue.ecriture === true && vue.lot === 'aucun') h += '<p class="nxl-etat">' + esc(V.aucunExport) + '</p>';
       } else if (vue.ecriture === true) {
         if (vue.lot === 'aucun') h += '<p class="nxl-etat">' + esc(V.aucunExport) + '</p>';
         else {
@@ -275,7 +311,7 @@
         h += '<p class="nxl-etat">' + esc(V.aucunLien) + '</p>';
       } else h += '<p class="nxl-etat" role="status">' + esc(V.chargementLiens) + '</p>';
       if (vue.ecriture === false) h += '<p class="nxl-droit">' + esc(V.droitManager) + '</p>';
-      if (vue.ecriture === true && !liens.length && vue.liste && vue.liste.ouverte) h += rendreListe(vue, V);
+      if (vue.ecriture === true && vue.liste && vue.liste.ouverte) h += rendreListe(vue, V);
     }
     if (vue.message) h += '<p class="nxl-erreur" role="alert">' + esc(vue.message) + '</p>';
     return h;
@@ -284,7 +320,7 @@
   const api = Object.freeze({
     LOT, FENETRE, PAGE, PAGES_MAX, PLAFOND,
     aUnCodeBarres, normeBase, normeRecherche, peutEcrire, aBesoinAccesCreateur, choisirDernierLot, articlesDuLot, construireListe,
-    classerErreurEcriture, lireAccesCreateur, chargerLiensSite, chargerDernierLot, chargerArticlesDuLot, creerLien, retirerLien,
+    absentsDe, classerErreurEcriture, lireAccesCreateur, chargerLiensSite, chargerDernierLot, chargerArticlesDuLot, creerLien, retirerLien,
     formaterDate, phraseEffet, phraseErreur, rendreBloc, rendreListe, rendreResultats, esc,
   });
   root.NexusStockLiens = api;
