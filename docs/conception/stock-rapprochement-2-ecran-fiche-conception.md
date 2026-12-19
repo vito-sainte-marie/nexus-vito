@@ -393,3 +393,43 @@ Numérotés B pour ne pas les confondre avec A1 à A10 de la fiche de données. 
 Questions que cette fiche **ne pose pas** : l'ordre de tri des lots, les statuts valides, la somme brute, le droit du manager, l'absence de suggestion. Elles sont tranchées.
 
 ## 14. Compte rendu de conformité
+
+Compte rendu de conformité au référentiel v1.3 et à la compétence `nexus-design-experience`, pour une fiche sans code. Ce que j'affirme est lu dans le dépôt ; ce que je ne prouve pas est dit.
+
+### Fiche au format de la section 7 du référentiel
+
+1. Utilisateur cible : gérant (écriture), manager (lecture).
+2. Besoin principal : dire quel article du dernier export correspond à un produit sans code-barres.
+3. Trois informations à comprendre en premier : l'article lié (ou « Aucun article lié »), l'effet sur le stock importé, la date du dernier export.
+4. Actions : « Choisir l'article » (ouvre la liste du dernier export), toucher un article (crée le lien), « Retirer le lien » (ouvre la confirmation), « Ajouter un second article » (E2).
+5. Canevas : bloc dans un panneau existant, pas de nouvelle page ; aucun bloc A à E ajouté.
+6. Composants réutilisés : `produit-edit-panel`, `btn-primary`, `btn-ghost`, `champ-recherche`, modèle de confirmation l.617.
+7. Réservé aux détails : règle L (dans la fiche de données), sources de la liste (§5).
+8. Premier écran à 375 x 812 et 1280 x 800 : titre, consigne, bouton (§4, §9) ; non vérifié par un rendu.
+9. États : chargement, aucune donnée, erreur, donnée à signaler, droit refusé (§7).
+10. Exceptions à la charte : voir ci-dessous.
+11. Maquette : aucune, le changement est un bloc de texte et de boutons dans un panneau existant ; Guardian jugera le rendu à la recette.
+
+### Exceptions à la charte
+
+- B11 : trois classes existantes de la page à palette locale et rayon 10 px, réutilisées telles quelles.
+- La page n'a pas de mode Jour ; le bloc n'en ajoute pas.
+- Les emoji de la page (onglets, « Ajouter », « Rechercher ») restent ; le bloc n'en ajoute aucun. Lot CHARTE-EMOJIS à part.
+
+### Règles appliquées
+
+12.3 (quatre états, « Non disponible » jamais un zéro : §7.4), 12.4 (une voix : R12 et R13, la quantité vient du moteur), 12.10 (règle, épreuve, mutants : §10), référentiel 5 (jetons, rayons, aucun emoji), Constitution article 12 (vocabulaire : §8).
+
+### Ce que je n'ai pas prouvé
+
+- **Aucun rendu** : rien n'est écrit en code ; les mesures de largeur, de contraste et de CLS sont des intentions de recette, pas des résultats.
+- **Aucune lecture de base** : je ne sais ni la taille d'un lot réel, ni combien de produits sans code-barres existent par site. Le « 26 » vient de Guardian (7871414297).
+- La RLS réelle de `stock_rapprochement_articles`, `import_batches` et `import_row_results` est lue dans les migrations du dépôt, pas sur la base.
+- Les noms de colonnes de `valeurs` (`article`, `quantite_theorique`) viennent du moteur d'import (nexus-import-moteur.js:163-169), pas d'un lot réel.
+- Les mutants et épreuves du §10 sont décrits, pas écrits : leur capacité à rougir n'est pas démontrée.
+- La charge du bloc sur la page (quatorze lectures déjà) n'est pas mesurée.
+
+### Fichier
+
+Un seul fichier : `docs/conception/stock-rapprochement-2-ecran-fiche-conception.md`. Aucun autre fichier du dépôt n'est modifié.
+
