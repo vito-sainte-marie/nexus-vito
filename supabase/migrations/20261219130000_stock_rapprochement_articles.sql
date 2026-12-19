@@ -7,7 +7,7 @@
 --      plusieurs articles du fichier de stock importé. Unicité (site, produits_norm_nom(article)) (A2).
 --      Un déclencheur refuse le lien d'un produit qui porte un code-barres ou d'un autre site (A3).
 --      RLS : lecture par le manager et le gérant du site (et le créateur autorisé), insertion et
---      suppression par le gérant du site seulement (A4), aucune politique de mise à jour. anon fermé,
+--      suppression par le gérant du site ou le créateur autorisé (A4, Guardian 7862045907), aucune politique de mise à jour. anon fermé,
 --      TRUNCATE fermé (technique de 20261016230000 l.403-411).
 --   2. Remplace le corps de public.nexus_stock_lire_etat_donnees(p_site text) par la définition de
 --      20261219120000, identique hors les ajouts suivants :
@@ -24,7 +24,8 @@
 -- est lu dans import_row_results : lignes valides `nouvelle`, `connue_modifiee`, `connue_identique`,
 -- jamais `rejetee`. Un article lié absent du lot compte zéro et ne bloque pas (A8). La quantité est la
 -- somme brute des quantite_theorique, sans facteur_conditionnement (A9). La valeur d'un article présent
--- est le relevé le plus récent de stock_releves à la date de relevé du lot.
+-- est son dernier relevé de stock_releves antérieur ou égal à la fin du jour du lot, dans le fuseau du site
+-- (sites.timezone), sans borne basse : import_publier_stock ne recopie pas les lignes connue_identique.
 -- Aucune ressemblance de nom : égalité stricte sur produits_norm_nom, jamais de motif.
 --
 -- SECURITY DEFINER avec row_security=off : la RLS ne filtre rien dans la fonction. Chaque table lue est
@@ -43,7 +44,7 @@ create table if not exists public.stock_rapprochement_articles (
   site        text not null references public.sites(site_id),
   produit_id  uuid not null references public.inventaire_zone_produit(id) on delete cascade,
   article     text not null check (public.produits_norm_nom(article) <> ''),
-  cree_par    uuid,
+  cree_par    uuid default auth.uid(),
   cree_le     timestamptz not null default now()
 );
 
@@ -102,11 +103,13 @@ create policy select_gestion_stock_rapprochement_articles on public.stock_rappro
 
 drop policy if exists insert_gerant_stock_rapprochement_articles on public.stock_rapprochement_articles;
 create policy insert_gerant_stock_rapprochement_articles on public.stock_rapprochement_articles for insert to authenticated
-  with check ((select current_employee_role()) = 'gerant' and site = (select current_employee_site_id()));
+  with check (((select current_employee_role()) = 'gerant' and site = (select current_employee_site_id()))
+    or ((select je_suis_createur()) and exists (select 1 from sites s where s.site_id = stock_rapprochement_articles.site and s.acces_createur_autorise = true)));
 
 drop policy if exists delete_gerant_stock_rapprochement_articles on public.stock_rapprochement_articles;
 create policy delete_gerant_stock_rapprochement_articles on public.stock_rapprochement_articles for delete to authenticated
-  using ((select current_employee_role()) = 'gerant' and site = (select current_employee_site_id()));
+  using (((select current_employee_role()) = 'gerant' and site = (select current_employee_site_id()))
+    or ((select je_suis_createur()) and exists (select 1 from sites s where s.site_id = stock_rapprochement_articles.site and s.acces_createur_autorise = true)));
 -- Volontairement aucune politique UPDATE : un lien se retire et se recrée.
 
 revoke all on public.stock_rapprochement_articles from public;
@@ -199,11 +202,12 @@ with produits as (
    from stock_rapprochement_articles a
    left join dernier_export d on true
    left join articles_exportes e on e.nom=produits_norm_nom(a.article)
+   left join sites st on st.site_id=p_site
    left join lateral (
      select s.id,s.quantite_theorique,s.releve_le,s.importe_le from stock_releves s
      where e.nom is not null and s.site=p_site and s.quantite_theorique is not null
        and produits_norm_nom(s.article)=e.nom
-       and s.releve_le>=d.date_releve::timestamptz and s.releve_le<(d.date_releve+1)::timestamptz
+       and s.releve_le<((d.date_releve+1)::timestamp at time zone coalesce(st.timezone,'UTC'))
      order by s.releve_le desc,s.importe_le desc limit 1
    ) v on true
    where sa.id is null and cv.nb_noms=0 and nullif(btrim(p.code_barres),'') is null
