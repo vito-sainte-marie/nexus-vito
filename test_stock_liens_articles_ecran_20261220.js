@@ -205,10 +205,10 @@ function epreuves(S) {
   ep('R13 la page lit l\'effet du moteur et vide son cache après une écriture', () => { const g = glue(S.page);
     return /NexusStock\.chargerProduit\(siteId, cible\.produitId\)/.test(g) && (g.match(/NexusStock\.invaliderCache\(siteId\)/g) || []).length === 2; });
   // R14
-  ep('R14 chaque fichier ajouté est chargé avec ?v= (la même version en source, une empreinte après construction)', () => {
+  ep('R14 chaque fichier ajouté est chargé avec ?v= (une version datée en source, une empreinte après construction)', () => {
     const vs = FICHIERS.map(f => (S.page.match(new RegExp(f.replace(/\./g, '\\.') + '\\?v=([0-9a-z-]+)')) || [])[1]);
     const source = vs.every(v => v && /^\d{8}[a-z0-9]+$/.test(v));
-    return vs.every(Boolean) && (!source || new Set(vs).size === 1) && /nexus-stock-moteur\.js\?v=[0-9a-z-]+/.test(S.page); });
+    return vs.every(Boolean) && (source || vs.every(v => /^[0-9a-f]{8,}$/.test(v))) && /nexus-stock-moteur\.js\?v=[0-9a-z-]+/.test(S.page); });
   ep('R14 les scripts du bloc sont chargés avant leur usage et la feuille dans le head', () => { const p = S.page;
     return p.indexOf('nexus-vocabulaire-stock-liens.js') < p.indexOf('nexus-stock-liens-articles.js') && p.indexOf('nexus-stock-liens-articles.css') < p.indexOf('</head>') && p.indexOf('nexus-stock-liens-articles.js') < p.indexOf('<body'); });
   // R15
@@ -216,6 +216,21 @@ function epreuves(S) {
     const a = [{ article: 'Éclair fictif', nouveau: false }, { article: 'Pain fictif', nouveau: false }];
     const c = N.construireListe(a, [], { recherche: ' ECLAIR ' });
     return c.lignes.length === 1 && c.lignes[0].article === 'Éclair fictif' && /function nxlRendreResultats\(\)/.test(g) && /nxlReconstruireListe\(\); nxlRendreResultats\(\);/.test(g); });
+  ep('R15 un change qui suit un input de même valeur ne réécrit pas la liste (le premier toucher n\'est pas perdu)', async () => { const b = await banc(S);
+    return b.apresInput === b.n0 + 1 && b.apresChange === b.apresInput && b.apresInputIdentique === b.apresChange && b.apresTri === b.apresChange + 1 && b.apresTriIdentique === b.apresTri; });
+  ep('R15 aucun écouteur du bloc ne réécrit la liste entre l\'appui et le relâchement : ni blur, ni focusout, ni pointerdown, ni mousedown, ni touchstart', () => { const p = S.page;
+    const i = p.indexOf('const nxlRacineContenu');
+    const ecoutes = (p.match(/nxlRacineContenu\.addEventListener\('([a-z]+)'/g) || []).map(x => x.split("'")[1]).sort().join();
+    return i > 0 && ecoutes === 'change,click,input,keydown' && !/\b(blur|focusout|pointerdown|mousedown|touchstart)\b/.test(glue(p)); });
+  ep('R2b le contraste du bouton « Retirer le lien » est d\'au moins 4,5 contre 1, lu dans la feuille du bloc, sans toucher aux autres btn-ghost', () => { const css = S.css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const hex = nom => (css.match(new RegExp(nom + ':var\\([^,]+,(#[0-9A-Fa-f]{6})\\)')) || [])[1];
+    const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const rapport = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const regle = css.match(/(?:^|\n)\.nxl \.btn-ghost\{([^}]*)\}/); if (!regle) return false;
+    const jeton = (regle[1].match(/(?:^|[;\s])color:\s*var\((--t-[a-z-]+)\)/) || [])[1]; const texte = jeton && hex(jeton);
+    const fonds = ['--t-panel', '--t-raised'].map(hex);
+    const nonScope = (css.match(/(?<!\.nxl )\.btn-ghost/g) || []);
+    return !!texte && fonds.every(f => f && rapport(texte, f) >= 4.5) && nonScope.length === 0; });
   ep('R15 tri « nouveaux d\'abord » : les nouvelles lignes en tête, puis ordre alphabétique', () => { const N = M();
     const a = [{ article: 'B', nouveau: false }, { article: 'C', nouveau: true }, { article: 'A', nouveau: false }, { article: 'D', nouveau: true }];
     return N.construireListe(a, [], { tri: 'nouveaux' }).lignes.map(l => l.article).join() === 'C,D,A,B' && N.construireListe(a, [], { tri: 'az' }).lignes.map(l => l.article).join() === 'A,B,C,D'; });
@@ -265,6 +280,38 @@ function litteraux(code) {
   return out;
 }
 const phrase = s => /[A-Za-zÀ-ÿ]{4,}\s+[A-Za-zÀ-ÿ]{3,}/.test(s) && !/^</.test(s);
+
+// Banc de la colle de la page : la colle s'exécute dans un contexte vm avec un faux DOM et un faux client ; on compte les réécritures de la zone des résultats.
+async function banc(S) {
+  const tick = () => new Promise(r => setTimeout(r, 15));
+  const ecritures = { n: 0 };
+  const zone = { get innerHTML() { return ''; }, set innerHTML(v) { ecritures.n++; } };
+  const racine = { innerHTML: '', dataset: { produit: 'p1' }, querySelector() { return null; } };
+  const doc = { getElementById: id => (id === 'nxl-racine' ? racine : null), querySelector: sel => (sel === '#nxl-racine [data-nxl="resultats"]' ? zone : null) };
+  const client = faux((t, q) => {
+    if (t === 'stock_rapprochement_articles') return { data: [], error: null };
+    if (t === 'import_batches') return { data: [{ id: 'lot1' }], error: null };
+    if (t === 'import_row_results') return { data: lignes(12), error: null, count: 12 };
+    return { data: null, error: { message: '?' } };
+  });
+  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', managerCourant: { id: 'e1', role: 'gerant', est_createur: false },
+    produitsInventaire: [{ id: 'p1', designation: 'Produit fictif', code_barres: null }], NexusStock: { async chargerProduit() { return null; }, invaliderCache() {} } };
+  sandbox.window = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(S.voc, ctx); vm.runInContext(S.mod, ctx);
+  vm.runInContext(glue(S.page) + '\nthis.__t={ouvrir:nxlSurOuvertureProduit,clic:nxlClic,saisie:nxlSaisie};', ctx);
+  const T = ctx.__t;
+  T.ouvrir('p1'); await tick();
+  T.clic({ target: { closest: () => ({ dataset: { nxl: 'choisir' } }) } }); await tick();
+  const champ = (type, valeur, nxlAttr) => ({ type, target: { value: valeur, dataset: { nxl: nxlAttr }, matches: () => true } });
+  const n0 = ecritures.n;
+  T.saisie(champ('input', 'article fictif 0', 'recherche')); const apresInput = ecritures.n;
+  T.saisie(champ('change', 'article fictif 0', 'recherche')); const apresChange = ecritures.n;
+  T.saisie(champ('input', 'article fictif 0', 'recherche')); const apresInputIdentique = ecritures.n;
+  T.saisie(champ('change', 'nouveaux', 'tri')); const apresTri = ecritures.n;
+  T.saisie(champ('change', 'nouveaux', 'tri')); const apresTriIdentique = ecritures.n;
+  return { n0, apresInput, apresChange, apresInputIdentique, apresTri, apresTriIdentique };
+}
 const FICHIERS = ['nexus-stock-liens-articles.css', 'nexus-vocabulaire-stock-liens.js', 'nexus-stock-liens-articles.js'];
 function balise(page, f) { return (page.match(new RegExp('<(?:script|link)[^>]*' + f.replace(/\./g, '\\.') + '\\?v=[0-9a-z-]+[^>]*>')) || [''])[0]; }
 function glue(page) { const i = page.indexOf('BLOC « ARTICLE DE L\'EXPORT »'), j = page.indexOf('function renderOngletProduits()'); return i > 0 && j > i ? page.slice(page.lastIndexOf('\n', i), j) : ''; }
@@ -367,6 +414,13 @@ async function jouer(S) {
   await mut('R15 page : rendu complet à chaque frappe', 'page', 'nxlReconstruireListe(); nxlRendreResultats();', 'nxlReconstruireListe(); render();', 'R15');
   await mut('R15 tri nouveaux inopérant', 'mod', "(b.nouveau ? 1 : 0) - (a.nouveau ? 1 : 0)", "0", 'R15');
   await mut('R15 article déjà lié proposé en bouton', 'mod', "if (l.lie) {", "if (false) {", 'R15');
+  await mut('R15 la saisie réécrit la liste sur change (premier toucher perdu)', 'page', "if (ev.type !== 'input' || nxl.liste.recherche === el.value) return;", "", 'R15');
+  await mut('R15 la saisie réécrit la liste même si le terme n\'a pas changé', 'page', "if (ev.type !== 'input' || nxl.liste.recherche === el.value) return;", "if (ev.type !== 'input') return;", 'R15');
+  await mut('R15 la saisie du tri réécrit même sans changement', 'page', "if (nxl.liste.tri === tri) return;", "", 'R15');
+  await mut('R15 écouteur blur qui réécrit la liste', 'page', "nxlRacineContenu.addEventListener('keydown', nxlTouche);", "nxlRacineContenu.addEventListener('keydown', nxlTouche);\n    nxlRacineContenu.addEventListener('blur', nxlSaisie);", 'R15');
+  await mut('R2b texte du bouton en --t-line (contraste insuffisant)', 'css', ".nxl .btn-ghost{color:var(--t-text);", ".nxl .btn-ghost{color:var(--t-line);", 'R2b');
+  await mut('R2b règle du bouton retirée', 'css', ".nxl .btn-ghost{color:var(--t-text); border-color:var(--t-mid);}", "", 'R2b');
+  await mut('R2b règle étendue à tous les btn-ghost de la page', 'css', "\n.nxl .btn-ghost{color:var(--t-text);", "\n.btn-ghost{color:var(--t-text);", 'R2b');
   // R16
   await mut('R16 code 23505 non classé', 'mod', "if (code === '23505') return 'dejaLie';", '', 'R16');
   await mut('R16 refus de la base muet', 'page', "cible.message = NXL.phraseErreur(NXV, r.cle, nom);", "cible.message = null;", 'R16');
