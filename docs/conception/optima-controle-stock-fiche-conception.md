@@ -228,6 +228,22 @@ Ce que cela ne prouve pas : le rendu des pixels (anticrénelage, polices, images
 Si Playwright n'est pas résoluble dans la tâche de suite (il l'est dans le banc de fumée, mais ce banc ne connecte pas Optima), le point 10.2 est livré comme outil et mesuré par Guardian ; 10.1 reste dans la suite.
 
 ## 11. Protocole de mesure des performances (pour Guardian)
+
+Je ne mesure rien : ce protocole est écrit pour Guardian. Objectif : la tête d'Optima ne recule pas.
+
+**Ce qui est mesuré, avant puis après** (même jeu, même site pilote ou Test, même machine, Chromium) :
+1. **Octets chargés** à l'ouverture (transfert et décompressé) : liste des requêtes, par type (script, feuille, image). Attendu : **identique à n = 0** ; quand n > 0, seulement le petit lexique chargé au premier affichage de la ligne.
+2. **Nombre et profondeur des requêtes** (réseau, à l'ouverture) : même compte de requêtes RPC `nexus_stock_lire_etat` (une), aucune requête de ventes ni de configuration de plus. Outil : `outils/banc-fumee/suivi-requetes.js`.
+3. **Chemin critique du premier écran** : marqueurs posés par la page (à ajouter par l'incrément 1 si absents, sans effet visuel) : début du chargement, fin du premier rendu (`#achCorps[data-state="ready"]`), fin de la lecture du stock (`completerStock`). Temps entre le premier et le deuxième marqueur : inchangé.
+4. **Décalage de mise en page** (`PerformanceObserver`) : 0 sur le premier écran ; sur le Simulateur, noter le décalage unique quand la ligne apparaît (n > 0), attendu.
+5. **Charge** (12.10) : processeur ralenti six fois, 12 contextes en parallèle, jeu de 5 et jeu de n > 10 ; lecture 40 s après le chargement ; une page qui perd un résultat est refusée.
+
+**Méthode** : trois à cinq passes par état, médiane, à froid (cache vidé) et à chaud. Deux états de données : n = 0 (cas du site pilote) et n > 0 sur Test avec un jeu fictif de produits `theorique_seul` (aucune donnée réelle). Résultats publiés en agrégats, sans nom de produit.
+
+**Seuils proposés (à arbitrer)** : aucun octet de plus quand n = 0 ; un seul appel RPC de stock ; temps de premier rendu dans le bruit de mesure observé avant le lot (la marge est fixée par Guardian d'après l'écart entre passes, pas devinée ici).
+
+**Ce que ni la fiche ni la CI ne prouvent** : les temps sur appareil réel (téléphone d'entrée de gamme), Safari iOS.
+
 ## 12. Découpage en incréments
 ## 13. Arbitrages pour le gérant
 ## 14. Ce qu'on ne fait pas
