@@ -97,4 +97,75 @@ begin
   raise notice 'VOLUME-SR2 gardes G1 a G5 passees ; fuseau du site A : %, jour J : %.', v_tz, v_j;
 end $$;
 
--- SUITE : morceau 2 (fixtures, cas, rollback) ; ce fichier n'est pas encore jouable en l'etat.
+-- ======================= Morceau 2 : fixtures et trois premiers cas =======================
+create function pg_temp.sr2_lot(p_site text, p_date date, p_publie timestamptz) returns uuid language sql as $f$
+  insert into public.import_batches (site, intention, statut, fichier_nom, date_releve, publie_le)
+  values (p_site, 'stock_theorique', 'published', 'VOLUME-SR2 ' || p_date::text, p_date, p_publie) returning id $f$;
+create function pg_temp.sr2_ligne(p_lot uuid, p_n int, p_statut text, p_article text) returns void language sql as $f$
+  insert into public.import_row_results (batch_id, numero_ligne, statut, valeurs)
+  values (p_lot, p_n, p_statut, jsonb_build_object('article', p_article)) $f$;
+create function pg_temp.sr2_rel(p_site text, p_article text, p_le timestamptz, p_qte numeric) returns void language sql as $f$
+  insert into public.stock_releves (site, releve_le, categorie, article, quantite_theorique)
+  values (p_site, p_le, 'VOLUME-SR2', p_article, p_qte) $f$;
+create function pg_temp.sr2_lien(p_site text, p_designation text, p_article text) returns void language sql as $f$
+  insert into public.stock_rapprochement_articles (site, produit_id, article)
+  select p_site, p.id, p_article from public.inventaire_zone_produit p where p.site = p_site and p.designation = p_designation $f$;
+
+do $$
+declare
+  c_marque constant text := 'VOLUME-SR2';
+  v_site text := current_setting('volumesr2.site');
+  v_tz text;
+  v_j date := date '2099-06-10';
+  v_zone uuid;
+  v_cat uuid;
+  v_lot1 uuid;
+  v_lot2 uuid;
+  v_e jsonb;
+begin
+  select s.timezone into v_tz from public.sites s where s.site_id = v_site;
+  insert into public.inventaire_zones (site, code, nom) values (v_site, lower(c_marque), c_marque) returning id into v_zone;
+  insert into public.inventaire_categories (site, nom, ordre_affichage) values (v_site, c_marque, 9999) returning id into v_cat;
+  insert into public.inventaire_zone_produit (site, designation, code_barres, source, categorie_id, zone_id, unite, ordre_affichage, actif)
+  select v_site, c_marque || ' ' || n, null, 'catalogue', v_cat, v_zone, 'unité', 9000, true
+    from unnest(array['P1','P2','P3']) n;
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P1', c_marque || ' A1');
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P2', c_marque || ' A2');
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P3', c_marque || ' A3a');
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P3', c_marque || ' A3b');
+
+  -- Relevés, dates exprimees dans le fuseau du site.
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A1', ((v_j - 3) + time '12:00')::timestamp at time zone v_tz, 5);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A2', ((v_j - 1) + time '12:00')::timestamp at time zone v_tz, 4);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A2', (v_j + time '23:30')::timestamp at time zone v_tz, 7);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A2', ((v_j + 1) + time '00:30')::timestamp at time zone v_tz, 9);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A3a', (v_j + time '12:00')::timestamp at time zone v_tz, 2);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A3b', (v_j + time '12:00')::timestamp at time zone v_tz, 3);
+
+  -- Lot 1 (10:00) : tous les articles. Lot 2 (11:00, DERNIER) : A1 identique, A2, A3a ; pas A3b.
+  v_lot1 := pg_temp.sr2_lot(v_site, v_j, (v_j + time '10:00')::timestamp at time zone v_tz);
+  perform pg_temp.sr2_ligne(v_lot1, 1, 'nouvelle', c_marque || ' A1');
+  perform pg_temp.sr2_ligne(v_lot1, 2, 'nouvelle', c_marque || ' A2');
+  perform pg_temp.sr2_ligne(v_lot1, 3, 'nouvelle', c_marque || ' A3a');
+  perform pg_temp.sr2_ligne(v_lot1, 4, 'nouvelle', c_marque || ' A3b');
+  v_lot2 := pg_temp.sr2_lot(v_site, v_j, (v_j + time '11:00')::timestamp at time zone v_tz);
+  perform pg_temp.sr2_ligne(v_lot2, 1, 'connue_identique', c_marque || ' A1');
+  perform pg_temp.sr2_ligne(v_lot2, 2, 'nouvelle', c_marque || ' A2');
+  perform pg_temp.sr2_ligne(v_lot2, 3, 'connue_modifiee', c_marque || ' A3a');
+
+  -- Cas 1 : connue_identique, seul relevé trois jours avant : present, valeur du relevé ancien.
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P1');
+  perform pg_temp.sr2_ok(v_e->>'rapprochement' = 'liste_articles' and (v_e->>'stock_theorique')::numeric = 5,
+    'cas 1 : article connue_identique, relevé J-3, present avec sa valeur (5)');
+  -- Cas 2 : frontière de journée dans le fuseau du site : 23 h 30 compte (7), 00 h 30 du lendemain non.
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P2');
+  perform pg_temp.sr2_ok(v_e->>'rapprochement' = 'liste_articles' and (v_e->>'stock_theorique')::numeric = 7,
+    'cas 2 : relevé à 23 h 30 heure du site retenu (7), celui de 00 h 30 le lendemain écarté (pas 9)');
+  -- Cas 3 : deux lots du même jour, le second omet A3b : A3b absent, compté zéro, valeur du lot 1 ignorée.
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P3');
+  perform pg_temp.sr2_ok(v_e->>'rapprochement' = 'liste_articles' and (v_e->>'stock_theorique')::numeric = 2
+    and (v_e->>'articles_lies_presents')::int = 1 and (v_e->'articles_lies_absents') = to_jsonb(array[c_marque || ' A3b']),
+    'cas 3 : A3b absent du dernier lot du même jour, compté zéro (somme 2), nommé absent');
+end $$;
+
+-- SUITE : morceau 3 (rattrapage, rejetee, autre site, code-barres, droits, fuseau NULL, JSON sans lien, rollback).
