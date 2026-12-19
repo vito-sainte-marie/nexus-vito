@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <title>NEXUS — Paramètres Inventaire</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261220e2">
+<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261221e2">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -30,8 +30,8 @@
 <script src="nexus-inventaire-mission-rules-donnees.js?v=20261124-1200"></script>
 <script src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-vocabulaire-stock-liens.js?v=20261220e1"></script>
-<script src="nexus-stock-liens-articles.js?v=20261220e1"></script>
+<script src="nexus-vocabulaire-stock-liens.js?v=20261221e2"></script>
+<script src="nexus-stock-liens-articles.js?v=20261221e2"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -665,7 +665,7 @@
   }
 
   // ==============================================================
-  // BLOC « ARTICLE DE L'EXPORT » (STOCK-RAPPROCHEMENT-2, incrément E1, fiche #675).
+  // BLOC « ARTICLE DE L'EXPORT » (STOCK-RAPPROCHEMENT-2, incréments E1 et E2, fiche #675).
   // Un produit sans code-barres se lie à un article du dernier export de stock, à la main, produit par produit.
   // Aucune lecture au chargement de la page (B7) : les liens, le droit et le dernier lot se lisent à l'ouverture
   // d'un produit sans code-barres. Les règles et le rendu sont dans nexus-stock-liens-articles.js, les phrases dans
@@ -675,6 +675,9 @@
   const NXV = window.NexusVocab && window.NexusVocab.stockLiens;
   let nxl = null;              // état du bloc du produit ouvert (un seul à la fois)
   let nxlLiensSite = null;     // liens du site, lus une fois à la première ouverture
+  let nxlAppui = false;        // un doigt ou un bouton de souris est posé dans le bloc : aucune réécriture du bloc tant que dure l'appui
+  let nxlEnAttente = false;    // une réécriture demandée pendant l'appui, jouée au relâchement
+  let nxlMinuterie = null;
   let nxlAcces = undefined;    // sites.acces_createur_autorise : undefined = pas lu, null = lecture échouée
 
   function nxlProduit(id) { return produitsInventaire.find(x => x.id === id) || null; }
@@ -689,20 +692,26 @@
   function nxlMesLiens() { return (nxlLiensSite || []).filter(l => l.produit_id === (nxl && nxl.produitId)); }
   function nxlReconstruireListe() {
     const L = nxl.liste;
-    L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit });
+    L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit, produitId: nxl.produitId });
   }
   function nxlVue() {
     const p = nxlProduit(nxl.produitId); const L = nxl.liste;
     return { produitId: nxl.produitId, codeBarres: !p || NXL.aUnCodeBarres(p), statut: nxl.statut, liens: nxlMesLiens(), ecriture: nxlEcriture(),
-      lot: nxl.lot, effet: nxl.effetTexte, confirmation: nxl.confirmation, message: nxl.message, enEcriture: nxl.enEcriture,
+      lot: nxl.lot, effet: nxl.effetTexte, absents: nxl.absents, confirmation: nxl.confirmation, message: nxl.message, enEcriture: nxl.enEcriture,
       liste: { ouverte: L.ouverte, statut: L.statut, n: L.n, recherche: L.recherche, tri: L.tri, tronque: L.tronque, construite: L.construite } };
   }
   function renderBlocLiensArticles(p) {
-    if (NXL.aUnCodeBarres(p)) return '';
+    // Un produit à code-barres reçoit une section vide (masquée par la feuille) : elle ne se remplit que s'il porte des liens (B6).
     const interieur = (nxl && nxl.produitId === p.id) ? NXL.rendreBloc(nxlVue(), NXV) : '';
     return `<section class="nxl" id="nxl-racine" role="group" aria-labelledby="nxl-titre-${p.id}" data-produit="${p.id}">${interieur}</section>`;
   }
+  // Une réécriture du bloc demandée pendant un appui attend le relâchement : sinon le bouton visé disparaît entre l'appui et
+  // le clic et le toucher est perdu (recette de E1). Les lectures asynchrones (effet, liste, droit) en sont la cause possible.
   function nxlRendre() {
+    if (nxlAppui) { nxlEnAttente = true; return; }
+    nxlEcrireBloc();
+  }
+  function nxlEcrireBloc() {
     const racine = document.getElementById('nxl-racine');
     if (!racine || !nxl || racine.dataset.produit !== nxl.produitId) return;
     racine.innerHTML = NXL.rendreBloc(nxlVue(), NXV);
@@ -729,8 +738,8 @@
   function nxlSurOuvertureProduit(produitId) {
     nxl = null;
     const p = produitId ? nxlProduit(produitId) : null;
-    if (!p || NXL.aUnCodeBarres(p)) return;
-    nxl = { produitId, statut: 'chargement', lot: null, lotId: null, effetTexte: null, confirmation: null, message: null, enEcriture: null, focus: null,
+    if (!p) return;
+    nxl = { produitId, absents: [], statut: 'chargement', lot: null, lotId: null, effetTexte: null, confirmation: null, message: null, enEcriture: null, focus: null,
       liste: { ouverte: false, statut: 'idle', n: 0, tronque: false, articles: [], recherche: '', tri: 'az', construite: null } };
     if (nxlLiensSite !== null) nxl.statut = 'ok';
     nxlCharger(nxl);
@@ -746,6 +755,7 @@
       if (nxlAcces === undefined && NXL.aBesoinAccesCreateur(nxlContexteDroit())) taches.push(NXL.lireAccesCreateur(nexusClient, siteId).then(v => { nxlAcces = v; }));
       if (taches.length) { nxlRendre(); await Promise.all(taches); }
       cible.statut = 'ok';
+      if (NXL.aUnCodeBarres(nxlProduit(cible.produitId))) { if (nxl === cible) nxlRendre(); return; }   // liens orphelins : rien d'autre à lire (B6)
       const aucunLien = (nxlLiensSite || []).filter(l => l.produit_id === cible.produitId).length === 0;
       if (aucunLien && nxlEcriture() === true) await nxlChargerLot(cible);
       if (!aucunLien) nxlChargerEffet(cible);
@@ -755,8 +765,10 @@
   async function nxlChargerEffet(cible) {
     cible.effetTexte = NXV.chargementEffet;
     if (nxl === cible) nxlRendre();
-    try { cible.effetTexte = NXL.phraseEffet(await NexusStock.chargerProduit(siteId, cible.produitId), NXV); }
-    catch (e) { console.error('Lecture du stock de l’export:', e); cible.effetTexte = NXV.effetIndisponible; }
+    try {
+      const etat = await NexusStock.chargerProduit(siteId, cible.produitId);
+      cible.effetTexte = NXL.phraseEffet(etat, NXV); cible.absents = NXL.absentsDe(etat);
+    } catch (e) { console.error('Lecture du stock de l’export:', e); cible.effetTexte = NXV.effetIndisponible; cible.absents = []; }
     if (nxl === cible) nxlRendre();
   }
   async function nxlChargerListe(cible) {
@@ -766,6 +778,16 @@
       L.articles = r.articles; L.n = r.n; L.tronque = r.tronque; L.statut = 'ok'; nxlReconstruireListeDe(cible);
     } catch (e) { console.error('Lecture des articles du dernier export:', e); L.statut = 'erreur'; }
     if (nxl === cible) nxlRendre();
+  }
+  // Ouvre la liste : lit d'abord le dernier lot s'il ne l'est pas encore (second article : le lot n'est lu qu'à la demande).
+  async function nxlOuvrirListe(cible) {
+    const L = cible.liste;
+    if (!cible.lotId) {
+      L.statut = 'chargement'; nxlRendre();
+      try { await nxlChargerLot(cible); } catch (e) { console.error('Lecture du dernier export:', e); L.statut = 'erreur'; if (nxl === cible) nxlRendre(); return; }
+      if (cible.lot === 'aucun') { L.ouverte = false; L.statut = 'idle'; if (nxl === cible) nxlRendre(); return; }
+    }
+    nxlChargerListe(cible);
   }
   function nxlReconstruireListeDe(cible) { const sauve = nxl; nxl = cible; nxlReconstruireListe(); nxl = sauve; }
 
@@ -804,19 +826,33 @@
     nxlLiensSite = nxlLiensSite.filter(l => l.id !== lienId);
     nxlTrace('retrait_lien_article', lien, true);
     NexusStock.invaliderCache(siteId);
-    cible.message = null; cible.effetTexte = null; cible.liste.ouverte = false; cible.liste.statut = 'idle';
-    try { if (nxlEcriture() === true && nxlMesLiens().length === 0) await nxlChargerLot(cible); } catch (e) { console.error(e); cible.statut = 'erreur'; }
+    cible.message = null; cible.effetTexte = null; cible.absents = []; cible.liste.ouverte = false; cible.liste.statut = 'idle';
+    try { if (nxlEcriture() === true && nxlMesLiens().length === 0 && !NXL.aUnCodeBarres(nxlProduit(cible.produitId))) await nxlChargerLot(cible); } catch (e) { console.error(e); cible.statut = 'erreur'; }
     if (nxl === cible) nxlRendre();
   }
 
+  // Appui : on note seulement qu'un doigt est posé dans le bloc ; rien n'est réécrit ici. Le relâchement (ou l'annulation du geste, par
+  // exemple un défilement) lève la retenue après un court délai, pour que le clic soit traité avant toute réécriture en attente.
+  function nxlAppuiDebut(ev) {
+    if (!ev.target.closest || !ev.target.closest('#nxl-racine')) return;
+    nxlAppui = true; clearTimeout(nxlMinuterie); nxlMinuterie = setTimeout(nxlLacher, 5000);
+  }
+  function nxlAppuiFin() {
+    clearTimeout(nxlMinuterie); nxlMinuterie = setTimeout(nxlLacher, 60);
+  }
+  function nxlLacher() {
+    clearTimeout(nxlMinuterie); nxlAppui = false;
+    if (nxlEnAttente) { nxlEnAttente = false; nxlRendre(); }
+  }
   function nxlClic(ev) {
+    clearTimeout(nxlMinuterie); nxlAppui = false;
     const el = ev.target.closest('[data-nxl]');
-    if (!el || !nxl) return;
+    if (!el || !nxl) { nxlLacher(); return; }
     const act = el.dataset.nxl;
-    if (act === 'choisir') {
+    if (act === 'choisir' || act === 'second') {
       const L = nxl.liste; L.ouverte = !L.ouverte;
-      if (L.ouverte && (L.statut === 'idle' || L.statut === 'erreur')) nxlChargerListe(nxl); else nxlRendre();
-    } else if (act === 'reessayer') nxlChargerListe(nxl);
+      if (L.ouverte && (L.statut === 'idle' || L.statut === 'erreur')) nxlOuvrirListe(nxl); else nxlRendre();
+    } else if (act === 'reessayer') nxlOuvrirListe(nxl);
     else if (act === 'reessayer-liens') { nxlLiensSite = null; nxl.statut = 'chargement'; nxlRendre(); nxlCharger(nxl); }
     else if (act === 'article') {
       const ligne = nxl.liste.construite && nxl.liste.construite.lignes[Number(el.dataset.i)];
@@ -824,6 +860,7 @@
     } else if (act === 'retirer') { nxl.confirmation = el.dataset.lien; nxl.focus = 'retrait-non'; nxlRendre(); }
     else if (act === 'retrait-non') { nxl.confirmation = null; nxl.focus = 'retirer'; nxlRendre(); }
     else if (act === 'retrait-oui') nxlRetirer(el.dataset.lien);
+    nxlEnAttente = false;
   }
   // La recherche ne se lit que sur `input` : sur un écran tactile, toucher un article fait perdre le focus au champ,
   // `change` part alors entre l'appui et le relâchement, et réécrire la liste à ce moment perd le toucher. Le tri, lui,
@@ -844,7 +881,7 @@
   function nxlTouche(ev) {
     if (ev.key !== 'Escape' || !nxl || !ev.target.closest || !ev.target.closest('#nxl-racine')) return;
     if (nxl.confirmation) { nxl.confirmation = null; nxl.focus = 'retirer'; nxlRendre(); }
-    else if (nxl.liste.ouverte) { nxl.liste.ouverte = false; nxl.focus = 'choisir'; nxlRendre(); }
+    else if (nxl.liste.ouverte) { nxl.liste.ouverte = false; nxl.focus = nxlMesLiens().length ? 'second' : 'choisir'; nxlRendre(); }
   }
 
   function renderOngletProduits() {
@@ -3159,6 +3196,9 @@
     nxlRacineContenu.addEventListener('input', nxlSaisie);
     nxlRacineContenu.addEventListener('change', nxlSaisie);
     nxlRacineContenu.addEventListener('keydown', nxlTouche);
+    nxlRacineContenu.addEventListener('pointerdown', nxlAppuiDebut);
+    nxlRacineContenu.addEventListener('pointerup', nxlAppuiFin);
+    nxlRacineContenu.addEventListener('pointercancel', nxlAppuiFin);
 
     // Aperçu "Prochain inventaire" (21/08/2026) — chargé APRÈS le render()
     // initial, jamais dans le même Promise.all : dépend de
