@@ -257,5 +257,18 @@ Ordre de Guardian : le code vient après STOCK-RAPPROCHEMENT-2 « base » ; cett
 Chaque incrément est une PR brouillon, sans migration. Le site pilote n'ayant aucun produit `theorique_seul` parmi les produits actifs aujourd'hui (mesure de Guardian), l'incrément 2 est **vérifié sur Test avec un cas simulé**, pas déclaré vérifié à l'écran sur le site pilote.
 
 ## 13. Arbitrages pour le gérant
+
+Chaque arbitrage : la question, ma recommandation, l'alternative.
+
+- **A1. Où la ligne ?** Recommandation : en tête du **Simulateur** (là où l'on prépare la commande), jamais dans la Vue d'ensemble. Alternative : au-dessus du tableau de l'Assortiment (analyse, pas préparation).
+- **A2. Une seule règle, dans le moteur de stock.** Recommandation : `aControlerAvantReassort` dans `nexus-stock-moteur.js`, appelée par le réassort, la carte Conseiller et Optima ; #671 reprise (incrément 1). Alternative : appeler `analyserSite` depuis Optima (script, configuration et ventes en plus, rien quand le réassort global est désactivé).
+- **A3. Réassort global désactivé sur un site.** Recommandation : la ligne ne dépend pas de ce réglage (le contrôle du stock vaut quel que soit le logiciel de gestion). Alternative : la masquer quand il est désactivé, comme le Conseiller. À trancher par le gérant : c'est une règle métier.
+- **A4. Lexique sans les 88 Ko.** Recommandation : un petit fichier de lexique chargé au premier affichage de la ligne, relié à `nexus-vocabulaire.js` (modèle `nexus-vocabulaire-tarif.js`). Alternatives : charger tout `nexus-vocabulaire.js` dans Optima (88 081 octets) ; écrire les phrases dans la page (refusé).
+- **A5. Marquage dans la table de décision et « étape 2 ».** Recommandation : **ne garder que la ligne**, pas de marquage dans la colonne Situation (autre axe que la couverture ; troisième mention sur un même produit). Repli : texte « À contrôler » dans la cellule Référence, seulement après la première recette. **Question au gérant** : « l'étape 2 », est-ce bien Décider et son compteur « n à examiner » ? La fiche ne le suppose qu'en 2.3.
+- **A6. Dépli ou panneau ?** Recommandation : dépli sur place (aucun panneau dans Optima ; pas de piège à focus à écrire). Alternative : panneau latéral, à écrire et éprouver.
+- **A7. Erreur de lecture.** Recommandation : une phrase discrète, jamais un silence (qui passerait pour n = 0). Alternative : se taire comme le fait Optima aujourd'hui pour le stock, au prix d'un faux « rien à contrôler ».
+- **A8. Ligne sur la Vue d'ensemble aussi ?** Recommandation : non. Alternative : une pastille discrète sur la carte « Anticiper » seulement si n > 0 ; je ne la propose pas (règle 3).
+- **A9. Cible des lignes de la liste.** Recommandation : aucune (pas de destination dans ce lot). Alternative : renvoi vers Inventaire pour contrôler, à décider avec le gérant et Guardian.
+
 ## 14. Ce qu'on ne fait pas
 ## 15. Compte rendu de conformité
