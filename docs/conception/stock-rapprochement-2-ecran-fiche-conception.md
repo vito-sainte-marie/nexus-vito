@@ -262,6 +262,41 @@ Décimale et espaces : les nombres passent par le formateur français existant ;
 Le moteur dit déjà « 1 article lié absent du dernier export » côté carte de stock (fiche de données, §3) ; l'écran dit « absent du dernier export » sur la ligne de l'article. Les deux phrases viennent de la même clé dans `stockLiens` pour ne pas diverger (12.4).
 
 ## 9. Design, accessibilité, 375x812 et 1280x800
+
+Cette section décrit le bloc et ne juge pas son apparence : aucun rendu n'a été produit dans ce tour. Les mesures seront lues dans le DOM et les styles (rectangles, contrastes calculés) à l'incrément de code.
+
+### 9.1 Composants et jetons
+
+- Composants existants uniquement : le panneau `produit-edit-panel`, les boutons `btn-primary` et `btn-ghost` de la page, le champ `champ-recherche`. Aucun composant nouveau.
+- Jetons : la page n'a aucun `--t-*` (§2.6). Le bloc a sa feuille `nexus-stock-liens-articles.css`, avec un bloc `:root` qui définit les seuls `--t-*` utilisés, et rien d'autre en dur. **Une couleur hexadécimale n'est permise que dans ce `:root`** (épreuve R11). Pas de mode Jour : la page n'en a pas (aucun `nexus-theme.js`).
+- Police : IBM Plex Sans (texte), IBM Plex Mono pour les noms d'articles techniques si le gérant en voit de brefs ; la page charge déjà les deux.
+- Rayons : 12 px pour la carte du bloc, 8 px pour les boutons et la ligne d'article. Durées : `--m-*` ; **aucune animation** sur un état Bloquant ou Inconnu (le bloc n'en a pas).
+- Aucun emoji dans le bloc, aucune icône inventée (`nexus-icones.js` d'abord, demande sur #409 sinon).
+
+### 9.2 375 x 812
+
+- Le bloc est une colonne : titre, phrase, bouton. Le bouton principal fait toute la largeur ; hauteur tactile d'au moins 44 px.
+- La liste ouverte est limitée à dix lignes de 44 px au moins ; elle défile **dans** la page, pas dans un conteneur à défilement propre (pas de piège de défilement).
+- Premier écran sans défiler : le panneau ouvert est sous sa ligne de produit ; la consigne et le bouton sont dans la première fenêtre quand le produit est en haut de liste. Le clavier mobile ouvert (recherche) ne doit pas cacher la ligne choisie : le champ reste au-dessus de la liste.
+
+### 9.3 1280 x 800
+
+La page est une colonne de 460 px (`.phone`, l.43) dans la coquille desktop ; le bloc ne change pas la largeur et n'ajoute aucune seconde colonne. Il tient dans la colonne sans débordement horizontal.
+
+### 9.4 Accessibilité
+
+- Le bloc est une région nommée (`role="group"`, `aria-labelledby` sur le titre).
+- « Choisir l'article » : `aria-expanded` et `aria-controls` vers la liste. La liste est une liste de boutons (`<ul>` de `<button>`), un bouton par article choisissable, le nom de l'article comme libellé accessible.
+- Les articles déjà liés sont du texte (`<li>` sans bouton), pas des boutons `disabled`.
+- Statuts : « Chargement… », les erreurs et « Enregistrement… » sont dans une zone `aria-live="polite"`. Les erreurs ont `role="alert"`.
+- Retrait : le focus entre dans la confirmation sur « Garder le lien », et revient sur « Retirer le lien » à la fermeture. Échap ferme la liste et la confirmation.
+- Contraste texte : au moins 4,5 contre 1 sur le fond du bloc, mesuré par calcul sur les valeurs de jetons (méthode du test de contraste de PS-ENTETE), jamais à l'œil.
+- La couleur ne porte jamais seule l'information : « absent du dernier export » est écrit.
+
+### 9.5 Recette (12.10)
+
+Largeurs 320, 375, 390, 430, 768, 1024, 1280, 1440 ; jeux nommés : `0` lien, `1` lien, `2` liens, `absent` (un lien absent de l'export), `n=0`, `n=7`, `n=11`, `n=214`, `refuse` (manager). Aucun chevauchement ni débordement, épreuve sur les rectangles ; CLS à 0 mesuré avec `PerformanceObserver`. La recette visuelle est celle de Guardian ; Safari iOS revient au gérant (12.10).
+
 ## 10. Épreuves et mutants (règle 12.10)
 ## 11. Découpage en incréments
 ## 12. Ce qu'on ne fait pas
