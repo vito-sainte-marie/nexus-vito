@@ -86,6 +86,21 @@ Au clic sur « Voir », le dépli (niveau 3, section 6) s'ouvre **sous la ligne*
 Le stock arrive après le premier rendu (2.4). Si n > 0 et que le gérant est déjà dans le Simulateur, la ligne apparaît et pousse « Paramètres » vers le bas, une fois. C'est accepté : n = 0 est le cas courant et la règle 1 interdit toute place réservée. Pour que ce décalage ne surprenne pas, la ligne est insérée **sans animation** et sans prise de focus ; l'indicateur de décalage de mise en page n'est pas mesuré sur le premier écran (qui ne change pas), seulement sur le Simulateur après lecture du stock (section 11).
 
 ## 4. États
+
+| État | Ce qui s'affiche | Ce qui ne s'affiche pas |
+| --- | --- | --- |
+| **Chargement** (le stock n'est pas encore lu) | rien | ni squelette, ni « chargement… », ni place réservée |
+| **n = 0** (cas du site pilote aujourd'hui, mesure de Guardian) | rien | ni ligne, ni bloc vide, ni « 0 produit à contrôler » |
+| **n > 0** | la ligne (3.2) | |
+| **Erreur de lecture du stock** | une seule phrase discrète dans le même emplacement, sans bouton bloquant : « Le contrôle du stock n'a pas pu être lu. La préparation de commande reste possible. » | aucune alerte modale ; aucun blocage du Simulateur ; aucun faux zéro |
+| **Moteur absent** (script non chargé) | comme l'erreur | |
+| **Réassort global désactivé sur le site** | selon l'arbitrage A3 | |
+
+Précisions :
+- **L'erreur ne ressemble pas à n = 0.** Aujourd'hui Optima absorbe l'échec de la lecture du stock (`.catch`, `NEXUS-Achats-v1.html:1507`) : il se tait. Pour cette ligne, se taire sur une erreur serait afficher un faux « rien à contrôler ». La phrase d'erreur est donc obligatoire ; elle suit la règle 12.3 (quatre états de donnée) : Non disponible, jamais zéro.
+- **Donnée non fiable** : si le moteur ne sait pas dire pour un produit (valeur `rapprochement` absente, état incomplet), le produit n'est ni compté ni listé ; il n'est pas non plus déclaré « à contrôler » par défaut. Le moteur tranche (section 7).
+- Pas de nouvelle requête pour la ligne : elle lit l'état du stock déjà demandé par la page (2.4), via le cache de 15 s.
+
 ## 5. Vocabulaire
 ## 6. Niveau 3 : dépli ou panneau
 ## 7. Lecture de la carte regroupée : ce qui est réutilisable
