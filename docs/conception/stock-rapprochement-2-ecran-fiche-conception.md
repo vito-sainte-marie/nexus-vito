@@ -12,6 +12,23 @@ Cette fiche conçoit l'écran de saisie de ces liens, rien d'autre : **aucun cod
 Ce que le gérant doit pouvoir faire, en une phrase : **ouvrir un produit sans code-barres, toucher l'article du dernier export qui lui correspond, et voir tout de suite que le produit a un stock importé.**
 
 ## 1. Décisions déjà tranchées
+
+Ces points ne sont pas rediscutés ici ; la fiche s'y conforme.
+
+| Décision | Source |
+|---|---|
+| Écran dans Paramètres Inventaire, onglet Produits, fiche produit, **seulement pour un produit sans code-barres** | A6, 7856870987 |
+| Choix **parmi les articles du dernier lot** (règle L : dernier lot publié du site, intention `stock_theorique`, lignes valides `nouvelle`, `connue_modifiee`, `connue_identique`) | A1, 7856870987 |
+| **Recherche, sans suggestion ni présélection** : aucune ressemblance de nom | 7854806268 |
+| Cas courant en **une action** ; second article = action secondaire, jamais avant le premier lien | A7 |
+| **Seul le gérant du site écrit** ; un manager voit les liens en lecture avec la phrase « Seul le gérant modifie les liens », jamais un bouton inactif sans explication | A4 |
+| Un article lié absent du dernier export est signalé, sans bloquer | A8 |
+| Somme brute, aucune conversion de conditionnement | A9 |
+| Aucune RPC nouvelle sauf démonstration de nécessité, à présenter comme arbitrage | 7871414297 (relais) |
+| Fiche de conception avant le code, recette visuelle par Guardian avant Production | 7856870987 |
+
+Pas d'amorçage, pas de script de pré-remplissage, pas d'import de liens : les liens se saisissent à la main, produit par produit (7854806268).
+
 ## 2. État actuel du code (lu, avec fichiers et lignes)
 ## 3. Où vit l'écran et ce que voit chaque rôle
 ## 4. Le cas courant en une action
