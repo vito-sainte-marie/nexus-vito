@@ -45,7 +45,7 @@ const e = entete(PS);
 ok(/<p class="nx-surtitre">NEXUS · Manager<\/p>/.test(e) && /<h1 class="nx-titre">Paramètres Station<\/h1>/.test(e), 'surtitre et titre inchangés, dans les éléments du composant');
 ok(/Tout ce qui fait fonctionner votre station, organisé par thème\./.test(e), 'sous-titre inchangé');
 ok(/id="psummarySite"/.test(e) && /id="psummaryForfait"/.test(e) && /id="psummary"/.test(e), 'le résumé (site, forfait) reste dans l’en-tête avec les mêmes identifiants : afficherProprietesDuSite() le remplit comme avant');
-ok(/<a href="NEXUS-App-v1\.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu<\/a>/.test(e), 'un seul bouton Menu, vers l’accueil, dans l’en-tête');
+ok(/<a href="NEXUS-App-v1\.html" class="menu-btn" aria-label="Menu NEXUS">Menu<\/a>/.test(e), 'un seul bouton Menu, vers l’accueil, dans l’en-tête');
 ok((PS.match(/class="menu-btn"/g) || []).length === 1 && !/class="retour"/.test(PS) && /nexus-header-nav\.js/.test(PS), 'un seul Précédent : celui de nexus-header-nav.js, aucun lien texte');
 ok(!/[\u{1F300}-\u{1FAFF}]/u.test(e) && !/<img [^>]*src="[^"]*\.(png|jpg|svg)/.test(e), 'aucun emoji ni illustration dessinée dans l’en-tête');
 
