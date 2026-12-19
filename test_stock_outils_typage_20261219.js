@@ -274,3 +274,57 @@ const mutants = [
 for (const [nom, fn] of mutants) {
   testSync(`mutant refusé : ${nom}`, () => assert.throws(fn, assert.AssertionError));
 }
+
+// RÈGLE 4 (STOCK-RAPPROCHEMENT-2, scripts VOLUME-SR2). Les quatre scripts outils/stock-rapprochement2-*.sql :
+//   (a) sont dans le balayage et portent \set ON_ERROR_STOP on ;
+//   (b) portent les gardes G1 (confirmation), G2 (« test ») et G3 (site connu) AVANT leur première écriture ;
+//   (c) le volume, l'égalité et l'explain finissent par rollback ; seul le retrait finit par commit ;
+//   (d) le volume ne contient aucun commit ; (e) aucune écriture hors marqueur VOLUME-SR2 dans le retrait.
+const SR2 = ['stock-rapprochement2-volume-test.sql', 'stock-rapprochement2-volume-retrait.sql',
+  'stock-rapprochement2-explain-test.sql', 'stock-rapprochement2-egalite-json.sql'];
+function verifierSR2(tx) {
+  for (const nom of SR2) {
+    const t = tx[nom];
+    assert.ok(t !== undefined, `outils/${nom} absent du balayage`);
+    const m = masquer(t);
+    assert.ok(/\\set ON_ERROR_STOP on/.test(t), `${nom} : ON_ERROR_STOP absent`);
+    for (const g of ['G1', 'G2', 'G3']) assert.ok(t.includes('ARRET ' + g), `${nom} : garde ${g} absente`);
+    const premiereEcriture = m.search(/\b(insert\s+into|delete\s+from|update\s+public|create\s+function|create\s+temp)/i);
+    const garde = t.indexOf('ARRET G3');
+    const ecritureApresGarde = m.search(/\b(insert\s+into|delete\s+from)\b/i);
+    assert.ok(premiereEcriture < 0 || garde < ecritureApresGarde || ecritureApresGarde < 0, `${nom} : écriture avant les gardes`);
+    const fin = m.trimEnd().split(/\s+/).slice(-1)[0];
+    const attendu = nom.includes('retrait') ? 'commit;' : 'rollback;';
+    assert.strictEqual(fin, attendu, `${nom} : doit finir par ${attendu}`);
+    if (!nom.includes('retrait')) assert.ok(!/\bcommit\s*;/i.test(m.replace(/on\s+commit\s+drop/gi, '')), `${nom} : commit interdit`);
+  }
+  const volume = tx['stock-rapprochement2-volume-test.sql'];
+  for (const c of ['connue_identique', '23:30', "'rejetee'", 'timezone = null', 'truncate', 'acces_createur_autorise']) {
+    assert.ok(volume.includes(c), `volume SR2 : cas « ${c} » absent`);
+  }
+  for (const c of ['row-level security', 'like '+"'%row-level security%'", 'request.jwt.claims', 'set local role authenticated', 'reset role', 'NON TESTE', 'est_createur, false) = false']) {
+    assert.ok(volume.includes(c), `volume SR2 : identité simulée, « ${c} » absent`);
+  }
+  for (const m of volume.matchAll(/has_table_privilege\(([^)]*)\)/g)) {
+    assert.ok(!/,[^,]*,\s*'[^']*,[^']*'\s*$/.test(m[1]), `volume SR2 : has_table_privilege avec plusieurs droits (vrai dès qu'un seul existe) : ${m[0]}`);
+  }
+  for (const d of ['update', 'truncate']) assert.ok(volume.includes(`not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', '${d}')`), `volume SR2 : authenticated sans ${d} non vérifié`);
+  const retrait = masquer(tx['stock-rapprochement2-volume-retrait.sql']);
+  for (const d of retrait.matchAll(/delete\s+from[^;]*;/gi)) {
+    assert.ok(/c_marque/.test(d[0]), `retrait : suppression sans marqueur : ${d[0].slice(0, 60)}`);
+  }
+}
+function sr2(nom, avant, apres) { return remplacer(nom, avant, apres); }
+testSync('RÈGLE 4 : scripts VOLUME-SR2 (gardes, rollback, cas sur base)', () => verifierSR2(textes));
+[
+  ['garde G2 retirée du volume', () => verifierSR2(sr2('stock-rapprochement2-volume-test.sql', "'ARRET G2 : un identifiant", "'ARRET X2 : un identifiant"))],
+  ['volume qui finit par commit', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace(/rollback;\s*$/, 'commit;\n') })],
+  ['explain qui finit par commit', () => verifierSR2({ ...textes, 'stock-rapprochement2-explain-test.sql': textes['stock-rapprochement2-explain-test.sql'].replace(/rollback;\s*$/, 'commit;\n') })],
+  ['cas 23 h 30 retiré', () => verifierSR2(sr2('stock-rapprochement2-volume-test.sql', "time '23:30'", "time '22:30'").constructor === Object ? { ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].split('23:30').join('22:30') } : textes)],
+  ['suppression du retrait sans marqueur', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-retrait.sql': textes['stock-rapprochement2-volume-retrait.sql'].replace("delete from public.inventaire_categories c where c.site = v_site and c.nom = c_marque;", 'delete from public.inventaire_categories c where c.site = v_site;') })],
+  ['droits authenticated en un seul appel à plusieurs droits', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select') and", "has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select, insert, delete') and") })],
+  ['update de authenticated non verifie', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'update')", "true") })],
+  ['refus accepte sur le code seul (cas 12)', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("v_refus := v_msg like '%row-level security%';", "v_refus := true;") })],
+  ['identite simulee retiree', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].split('set local role authenticated').join('-- retire') })],
+  ['script SR2 absent', () => verifierSR2({ 'stock-etat-explain.sql': textes['stock-etat-explain.sql'] })],
+].forEach(([nom, fn]) => testSync(`mutant refusé (SR2) : ${nom}`, () => assert.throws(fn, assert.AssertionError)));
