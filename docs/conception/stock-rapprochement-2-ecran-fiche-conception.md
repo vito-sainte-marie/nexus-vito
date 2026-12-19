@@ -121,6 +121,38 @@ Le second article rouvre la même liste, où l'article déjà lié à ce produit
 Aucun nom de produit, d'article ou de quantité réelle n'apparaît dans cette fiche ; les exemples sont fictifs.
 
 ## 5. La liste des articles du dernier lot
+
+### 5.1 Quel lot, et comment le trouver
+
+Même définition que le moteur (migration `20261219130000`, règle L) : le lot `import_batches` du site, `intention = 'stock_theorique'`, `statut = 'published'`, trié par `date_releve` décroissant puis `publie_le` décroissant, premier résultat. Une requête, `limit(1)`. Un lot `superseded` n'est pas publié, donc écarté, comme dans le moteur.
+
+Puis ses lignes dans `import_row_results` : `batch_id` du lot, `statut` dans (`nouvelle`, `connue_modifiee`, `connue_identique`), colonnes lues `valeurs->>article` et `valeurs->>quantite_theorique` seulement. `rejetee` et `doublon_fichier` sont exclus.
+
+**Une seule voix (12.4).** Le tri et les statuts sont écrits à deux endroits : le SQL du moteur et la requête de l'écran. L'épreuve (§10, R12) compare les deux textes : si l'un change sans l'autre, elle rougit. Le choix du lot est une fonction pure du module `nexus-stock-liens-articles.js`, qui ne contient aucun appel réseau.
+
+### 5.2 Aucune RPC nouvelle (arbitrage B2)
+
+Deux lectures directes suffisent, et les deux tables sont déjà lisibles par le manager et le gérant. Une RPC ne se justifierait que si la mesure de Guardian sur le lot réel montrait un lot trop gros pour deux requêtes de 1000 lignes ou une latence visible. **Je ne demande pas de RPC.** Si la mesure la rend nécessaire, ce sera un arbitrage et une migration à part.
+
+### 5.3 La liste affichée
+
+- **Dix lignes visibles au plus**, jamais plus, quel que soit le lot. Chaque ligne : le nom de l'article, rien d'autre (la quantité du lot n'est pas montrée dans la liste : elle n'aide pas à reconnaître l'article et ajoute une voix concurrente à celle du moteur).
+- Le nombre `n` d'articles du lot vient **du serveur** : `select(..., { count: 'exact' })` sur la même requête. Il n'est **pas** compté dans la page. Libellé : « 10 premiers articles sur 214 » (valeurs fictives). Si `n` ≤ 10 : « 7 articles » et ni recherche ni tri.
+- Au-delà de dix : un champ de recherche et un tri. Tri A à Z par défaut ; second tri « Nouveaux d'abord » (statut `nouvelle` en tête, utile quand le gérant vient d'importer l'article qu'il veut lier). Pas d'autre tri.
+- **Un article déjà lié** (à ce produit ou à un autre) n'est pas un bouton. Il reste visible en texte, avec sa raison : « Déjà lié à ce produit » ou « Déjà lié au produit … » (désignation lue dans `produitsInventaire`). Ainsi aucun bouton inactif sans explication, et le gérant qui cherche un article pris comprend pourquoi.
+- Les articles absents du dernier export mais encore liés ne sont pas dans cette liste ; ils sont dans le bloc (§7.4).
+
+### 5.4 La recherche
+
+- Champ texte. Il filtre la liste **déjà chargée** par sous-chaîne sur le nom normalisé (minuscules, sans accents, espaces réduits, comme le fait `produits_norm_nom` côté base). Pas d'`ilike` côté serveur : sans accents, `ilike` rate « Éclair » pour « eclair », et il oblige à fabriquer un motif `%` que l'épreuve interdit (fiche de données, §10).
+- **Aucune présélection, aucun tri par ressemblance avec la désignation du produit, aucune suggestion.** La désignation du produit n'entre jamais dans le chemin qui construit, trie ou filtre la liste. C'est le mutant M8 du §10.
+- Le champ ne doit pas perdre le focus pendant la frappe : la page réécrit tout son `innerHTML` à chaque `render()`. Le bloc met à jour seulement le conteneur de la liste (pas la page entière) et garde la valeur du champ dans son état.
+- Avec un filtre, si plus de dix articles correspondent : « 10 premiers résultats, précisez la recherche » **sans nombre** (le nombre serait compté dans la page). Entre un et dix : les lignes. Zéro : « Aucun article ne correspond. »
+
+### 5.5 Taille de la liste et pagination (arbitrage B3)
+
+PostgREST plafonne une réponse à 1000 lignes. L'écran lit le lot par pages de 1000 lignes (`.range`) jusqu'à avoir `n` lignes, avec un plafond de 5 pages (5000). Si `n` dépasse 5000, l'écran le dit (« La recherche porte sur les 5 000 premiers articles sur n ») au lieu de laisser croire qu'elle est complète. **Je n'ai aucune donnée sur la taille réelle d'un lot** ; la mesure appartient à Guardian avant le code (voir 13, B3).
+
 ## 6. Écriture, retrait, confirmation
 ## 7. États de l'écran
 ## 8. Vocabulaire
