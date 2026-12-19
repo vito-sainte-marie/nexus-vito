@@ -156,7 +156,7 @@ Deux lectures directes suffisent, et les deux tables sont déjà lisibles par le
 
 ### 5.5 Taille de la liste et pagination (arbitrage B3)
 
-PostgREST plafonne une réponse à 1000 lignes. L'écran lit le lot par pages de 1000 lignes (`.range`) jusqu'à avoir `n` lignes, avec un plafond de 5 pages (5000). Si `n` dépasse 5000, l'écran le dit (« La recherche porte sur les 5 000 premiers articles sur n ») au lieu de laisser croire qu'elle est complète. **Je n'ai aucune donnée sur la taille réelle d'un lot** ; la mesure appartient à Guardian avant le code (voir 13, B3).
+PostgREST plafonne une réponse à 1000 lignes. L'écran lit le lot par pages de 1000 lignes (`.range`) jusqu'à avoir `n` lignes, avec un plafond de 5 pages (5000). Si `n` dépasse 5000, l'écran le dit (« La recherche porte sur les 5 000 premiers articles sur n ») au lieu de laisser croire qu'elle est complète. **Mesure de Guardian (7871767303)** : le dernier lot du site pilote compte 2 882 lignes, toutes lignes confondues, soit trois pages de 1000 : sous le plafond, la lecture complète tient (B3).
 
 ## 6. Écriture, retrait, confirmation
 
@@ -225,6 +225,8 @@ Voir §3.2 (manager) et §6.3 (refus de la base). Un seul libellé pour les deux
 ## 8. Vocabulaire
 
 Constitution article 12 : le lexique est dans `NexusVocab`. Les phrases de l'écran vivent dans un **petit fichier** `nexus-vocabulaire-stock-liens.js`, qui ajoute `NexusVocab.stockLiens` au même espace de noms (arbitrage B10). Raison : la page n'a aucune occurrence de `nexus-vocabulaire.js`, qui pèse 88 081 octets (taille lue dans #674) pour une trentaine de phrases ici. Si Guardian préfère un seul fichier, les mêmes clés vont dans `nexus-vocabulaire.js` sans autre changement.
+
+La tournure de la consigne, « dites quel article du dernier export lui correspond », est celle que Guardian a retenue (7871767303) : elle est reprise telle quelle dans `consigne`, et dans aucun autre endroit.
 
 Clés proposées (texte final, français naturel, sans tiret cadratin, sans emoji) :
 
@@ -333,6 +335,14 @@ Limite assumée : ces épreuves lisent des réponses simulées et le DOM d'un ba
 
 **Leçon de #671** : Guardian a refusé de fusionner du code sans consommateur. Chaque incrément ci-dessous est donc consommé par la page dès sa livraison.
 
+### Incrément E0 : jeu de lot pour Test (VOLUME-SR2 écran)
+
+Test n'a **aucun lot `stock_theorique` avec lignes** (mesure de Guardian, 7871767303) : sans jeu, la recette de E1 ne peut ni ouvrir la liste, ni montrer « 10 premiers articles sur n », ni exercer un lien. E0 est donc **un script de CC, joué par Guardian sur Test**, et rien d'autre.
+
+- Ce que le script devra faire (**non écrit dans ce tour**) : créer sur Test un lot publié d'intention `stock_theorique` avec des lignes fictives de statuts `nouvelle`, `connue_modifiee`, `connue_identique`, plus quelques `rejetee` et `doublon_fichier` qui ne doivent **pas** apparaître dans la liste ; un volume voisin du lot réel (de l'ordre de 2 900 lignes, pour exercer les trois pages de 1000 et le « n » du serveur) ; des noms fictifs, dont deux qui ne diffèrent que par les accents ou la casse (test de la recherche et de l'unicité normalisée) ; au moins un article déjà lié, un article absent d'un lot plus ancien, un lot `superseded` et un lot plus ancien par `date_releve` mais publié plus tard (pour prouver le tri de la règle L).
+- Forme : un fichier dans `outils/`, sur le modèle de `outils/stock-rapprochement2-volume-test.sql`, avec son retour arrière (suppression des lots créés, par identifiant noté à la création). **Aucune écriture en Production, aucun nom réel.** La mesure et l'exécution appartiennent à Guardian ; le script ne contient aucun identifiant de site réel (le site de Test est passé en paramètre).
+- Livré **avant** la recette de E1, et idéalement avant le code, pour qu'il serve aux deux.
+
 ### Incrément E1 : le cas courant, complet
 
 Le gérant lie un article à un produit, le voit, le retire. C'est le plus petit incrément qui rend un service réel (un lien qu'on ne peut pas défaire serait dangereux, donc le retrait en fait partie).
@@ -353,13 +363,13 @@ Le gérant lie un article à un produit, le voit, le retire. C'est le plus petit
 
 ### Hors incrément, à demander à Guardian
 
-- Mesure de la taille réelle d'un lot (B3) avant E1.
+- Mesure de la taille réelle d'un lot (B3) : **faite** par Guardian, 2 882 lignes, sous le plafond de 5 pages.
 - Recette visuelle sur Test après chaque incrément, puis GO du gérant pour Production.
 - Le câblage des cartes du Conseiller (#671) et l'incrément 1 d'OPTIMA-CONTROLE-STOCK ne sont pas dans cette fiche.
 
 ### Ordre
 
-E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
+E0 (jeu de lot, joué par Guardian), E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
 
 ## 12. Ce qu'on ne fait pas
 
@@ -384,7 +394,7 @@ Numérotés B pour ne pas les confondre avec A1 à A10 de la fiche de données. 
 |---|---|---|
 | B1 | Où va le bloc : panneau du produit de l'onglet **Produits** (`produit-edit-panel`) ou carte de règle de l'onglet Règles (`ouvrirFormulaireProfil`, citée par la fiche de données) ? | **Panneau de l'onglet Produits.** Les fonctions citées par la fiche de données éditent la règle de comptage, pas le produit (§2.2). Correction de référence, sans changement de décision. |
 | B2 | Une RPC pour lire le dernier lot ? | **Non.** Deux lectures directes (lot, puis lignes) sur des tables déjà lisibles par le manager et le gérant. À rouvrir seulement si la mesure de B3 montre un lot trop gros. |
-| B3 | Recherche : filtre côté client sur le lot chargé, ou `ilike` côté serveur ? Et taille limite ? | **Filtre côté client**, sans accents, sur le lot lu par pages de 1000 jusqu'à `n` (plafond 5 pages, dit à l'écran au-delà). `n` vient du serveur (`count: 'exact'`). **Demande à Guardian** : mesurer le nombre de lignes valides d'un lot réel de Test et de Production (lecture du seul compte, filtrée par site, avec GO) avant E1. Si un lot dépasse 5000, B2 est rouvert. |
+| B3 | Recherche : filtre côté client sur le lot chargé, ou `ilike` côté serveur ? Et taille limite ? (validé, mesure faite) | **Filtre côté client**, sans accents, sur le lot lu par pages de 1000 jusqu'à `n` (plafond 5 pages, dit à l'écran au-delà). `n` vient du serveur (`count: 'exact'`). **Mesure de Guardian (7871767303), lue le 19/12 et filtrée par site** : le dernier lot `stock_theorique` publié du site pilote compte **2 882 lignes** dans `import_row_results`, toutes lignes confondues (donc au plus 2 882 articles valides), sous le plafond de 5 pages : **B2 reste fermé**. Test n'a aucun lot avec lignes : E0 ci-dessous. |
 | B4 | Le créateur écrit-il par cet écran ? (reformulé, Guardian 7871767303) | **Le créateur qui n'est pas employé du site (garde créateur seule) reste hors de l'écran** : la page le renvoie et les tables d'import ne lui sont pas lisibles. **Le créateur employé du site écrit** : c'est le cas du gérant de NEXUS, rôle `manager` avec `je_suis_createur()` vrai, qui entre par la garde de gestion. Aucune migration, aucun changement de garde. |
 | B5 | Comment l'écran sait-il qui peut écrire ? (remplacé) | **Rôle `gerant`, ou `je_suis_createur()` vrai et `acces_createur_autorise` vrai pour le site**, ces deux valeurs lues une seule fois (RPC et colonne de `sites`, §3.2). Affichage seulement ; la RLS reste la barrière et un refus est dit (§6.3). En cas d'échec de lecture : lecture seule. |
 | B6 | Un produit qui a reçu un code-barres après avoir été lié : montrer ses liens ? | **Oui, sans bloc de choix** : une phrase « Ce produit a un code-barres : ses liens ne comptent plus. » et « Retirer le lien » pour le gérant, sinon le lien devient invisible et impossible à nettoyer. En E2. |
@@ -432,7 +442,7 @@ L'affichage de l'écriture suit la règle de la RLS (gérant du site, ou créate
 ### Ce que je n'ai pas prouvé
 
 - **Aucun rendu** : rien n'est écrit en code ; les mesures de largeur, de contraste et de CLS sont des intentions de recette, pas des résultats.
-- **Aucune lecture de base** : je ne sais ni la taille d'un lot réel, ni combien de produits sans code-barres existent par site. Le « 26 » vient de Guardian (7871414297).
+- **Aucune lecture de base** de ma part : la taille d'un lot réel (2 882 lignes) vient de la mesure de Guardian (7871767303), pas de moi ; je ne sais pas combien de produits sans code-barres existent par site. Le « 26 » vient de Guardian (7871414297).
 - Le corps de `je_suis_createur()` n'est pas dans les migrations du dépôt (seulement des `alter function` de `search_path`) : je m'appuie sur son usage dans les politiques et sur l'affirmation de Guardian qu'il est accordé à `authenticated`.
 - La RLS réelle de `stock_rapprochement_articles`, `import_batches` et `import_row_results` est lue dans les migrations du dépôt, pas sur la base.
 - Les noms de colonnes de `valeurs` (`article`, `quantite_theorique`) viennent du moteur d'import (nexus-import-moteur.js:163-169), pas d'un lot réel.
