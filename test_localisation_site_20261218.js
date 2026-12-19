@@ -106,7 +106,7 @@ function pilotageOk(h) {
 }
 function pageSaisieOk(p) {
   assert.ok(/id="cardLocalisationSite"/.test(p) && /Latitude \(degrés, de -90 à 90\)/.test(p) && /Longitude \(degrés, de -180 à 180\)/.test(p) && /Lien du tableau de bord Insite360 \(https\)/.test(p));
-  assert.ok(/Enregistrer les coordonnées et le lien/.test(p) && /✓ Coordonnées et lien enregistrés/.test(p) && /class="saved-note" id="locSauvegarde"/.test(p), 'confirmation : composant .saved-note existant');
+  assert.ok(/Enregistrer les coordonnées et le lien/.test(p) && />Coordonnées et lien enregistrés</.test(p) && /class="saved-note" id="locSauvegarde"/.test(p), 'confirmation : composant .saved-note existant');
   assert.ok(/L\.validerCouple\(champs\.lat\.value, champs\.lng\.value\)/.test(p) && /L\.validerLien\(champs\.lien\.value\)/.test(p), 'la saisie est validée avant l\'écriture');
   assert.ok(/const lu = await L\.lire\(nexusClient, employee\.site_id\);/.test(p) && /await L\.ecrire\(nexusClient, employee\.site_id,/.test(p));
   const i = p.indexOf('async function'), v = p.indexOf('if (premier) { premier.focus(); return; }'), e = p.indexOf('await L.ecrire(');

@@ -6,7 +6,7 @@ const lire = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const ok = (nom, f) => { f(); n++; };
 
 const P = lire('NEXUS-Parametres-Station-v1.html');
-ok('param chip', () => assert(/data-target="secImports"[^>]*>[^<]*Imports Decenium/.test(P)));
+ok('param chip', () => assert(/data-target="secImports"[^>]*>(?:<img[^>]*>)?[^<]*Imports Decenium/.test(P)));
 ok('param section', () => ['id="secImports"', 'id="impJour"', 'id="impHeure"', 'id="impExports"', 'id="impEnregistrer"', 'id="impResultat"', 'id="impEtat"'].forEach(s => assert(P.includes(s), s)));
 ok('param rpc', () => { assert(P.includes("rpc('import_cadence_etat')")); assert(P.includes("rpc('import_rappel_regler'")); });
 ok('param textes', () => ['Rappel enregistré', 'Réglage indisponible', 'Erreur d\'enregistrement'].forEach(s => assert(P.includes(s), s)));
