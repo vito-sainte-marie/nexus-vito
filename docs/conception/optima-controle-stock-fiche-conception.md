@@ -102,6 +102,28 @@ Précisions :
 - Pas de nouvelle requête pour la ligne : elle lit l'état du stock déjà demandé par la page (2.4), via le cache de 15 s.
 
 ## 5. Vocabulaire
+
+Principe (Constitution NEXUS art. 12, `nexus-vocabulaire.js`) : la page ne contient pas ses phrases, elles viennent du lexique ; les mots du métier, pas de jargon (pas de « théorique seul », « rapprochement », « snapshot », « moteur »).
+
+| Usage | Texte proposé |
+| --- | --- |
+| Ligne | `n produit(s) à contrôler avant réassort` (singulier à 1) |
+| Action | `Voir` |
+| Dépli, titre | `Produits à contrôler` |
+| Dépli, explication (une phrase, au-dessus de la liste) | `Pour ces produits, NEXUS ne connaît qu'un stock calculé, pas un stock compté. Contrôlez-les physiquement avant de décider d'un réassort.` |
+| Recherche | `Rechercher un produit` |
+| Tri | `Trier par` : `Article`, `Catégorie` |
+| Mention au-delà de 10 | `10 premiers produits sur n` (n du moteur) |
+| Aucun résultat de recherche | `Aucun produit ne correspond.` |
+| Erreur | `Le contrôle du stock n'a pas pu être lu. La préparation de commande reste possible.` |
+
+Le bloc `NexusVocab.stockRapprochement` de #671 contient déjà la liste (titre, recherche, tri, mention, aucun résultat) et la carte Conseiller ; il sera complété pour la ligne (texte, action, erreur) et allégé de ce que la ligne rend inutile.
+
+**Comment éviter les 88 Ko.** `nexus-vocabulaire.js` n'est pas chargé par Optima (2.5). Trois options, arbitrage A4 :
+- (a) charger `nexus-vocabulaire.js` dans Optima : simple, coûte 88 081 octets, contraire à la règle 5 (performances) pour trois phrases ;
+- (b) **recommandée** : isoler les phrases du contrôle de stock dans un petit fichier de lexique chargé à la demande, **au premier clic sur « Voir » ou à la première ligne affichée** (jamais au chargement quand n = 0), sur le modèle de `nexus-vocabulaire-tarif.js` qui existe déjà à côté du lexique principal ; le lexique principal y renvoie pour que le lexique reste unique. C'est une exception de forme à « tout dans `nexus-vocabulaire.js` », à faire valider ;
+- (c) écrire les phrases dans la page : refusé (la page ne porte pas ses mots).
+
 ## 6. Niveau 3 : dépli ou panneau
 ## 7. Lecture de la carte regroupée : ce qui est réutilisable
 ## 8. Accessibilité, jetons, mouvement
