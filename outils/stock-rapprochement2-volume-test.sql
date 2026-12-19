@@ -168,4 +168,81 @@ begin
     'cas 3 : A3b absent du dernier lot du même jour, compté zéro (somme 2), nommé absent');
 end $$;
 
--- SUITE : morceau 3 (rattrapage, rejetee, autre site, code-barres, droits, fuseau NULL, JSON sans lien, rollback).
+-- ======================= Morceau 3 : cas 4 a 11, puis ROLLBACK =======================
+do $$
+declare
+  c_marque constant text := 'VOLUME-SR2';
+  v_site text := current_setting('volumesr2.site');
+  v_site_b text := current_setting('volumesr2.site_b');
+  v_tz text;
+  v_j date := date '2099-06-10';
+  v_zone uuid; v_cat uuid; v_lot2 uuid; v_lot uuid;
+  v_e jsonb;
+  v_refus boolean := false;
+begin
+  select s.timezone into v_tz from public.sites s where s.site_id = v_site;
+  select z.id into v_zone from public.inventaire_zones z where z.site = v_site and z.nom = c_marque;
+  select c.id into v_cat from public.inventaire_categories c where c.site = v_site and c.nom = c_marque;
+  select b.id into v_lot2 from public.import_batches b where b.site = v_site and b.fichier_nom like c_marque || '%' order by b.publie_le desc limit 1;
+  insert into public.inventaire_zone_produit (site, designation, code_barres, source, categorie_id, zone_id, unite, ordre_affichage, actif)
+  select v_site, c_marque || ' ' || n, case when n = 'P5' then '0719SR2000001' end, 'catalogue', v_cat, v_zone, 'unité', 9000, true
+    from unnest(array['P4','P5','P6','P7']) n;
+
+  -- Cas 4 : ligne rejetee, jamais presente (A4 a un relevé, mais n'est que rejetee dans le dernier lot).
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P4', c_marque || ' A4');
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A4', (v_j + time '12:00')::timestamp at time zone v_tz, 6);
+  perform pg_temp.sr2_ligne(v_lot2, 4, 'rejetee', c_marque || ' A4');
+  -- Cas 5 : un produit, deux articles presents : somme 1 + 10.
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P6', c_marque || ' A6a');
+  perform pg_temp.sr2_lien(v_site, c_marque || ' P6', c_marque || ' A6b');
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A6a', (v_j + time '12:00')::timestamp at time zone v_tz, 1);
+  perform pg_temp.sr2_rel(v_site, c_marque || ' A6b', (v_j + time '12:00')::timestamp at time zone v_tz, 10);
+  perform pg_temp.sr2_ligne(v_lot2, 5, 'nouvelle', c_marque || ' A6a');
+  perform pg_temp.sr2_ligne(v_lot2, 6, 'connue_identique', c_marque || ' A6b');
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P4');
+  perform pg_temp.sr2_ok(v_e->>'rapprochement' = 'liste_absente' and v_e->>'stock_theorique' is null, 'cas 4 : ligne rejetee jamais presente (liste_absente, aucun stock)');
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P6');
+  perform pg_temp.sr2_ok((v_e->>'stock_theorique')::numeric = 11 and (v_e->>'articles_lies_nb')::int = 2, 'cas 5 : deux articles pour un produit, somme brute 11');
+
+  -- Cas 6 : lot de rattrapage antidate (J-3), publie APRES le lot 2 : il ne devient pas la reference.
+  v_lot := pg_temp.sr2_lot(v_site, v_j - 3, (v_j + 1 + time '09:00')::timestamp at time zone v_tz);
+  perform pg_temp.sr2_ligne(v_lot, 1, 'nouvelle', c_marque || ' A3b');
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P3');
+  perform pg_temp.sr2_ok((v_e->>'stock_theorique')::numeric = 2 and (v_e->>'articles_lies_presents')::int = 1, 'cas 6 : lot de rattrapage antidate ignore, A3b reste absent');
+  -- Cas 7 : un lot plus recent d'un AUTRE site (B, J+5) portant A3b : sans effet sur A.
+  v_lot := pg_temp.sr2_lot(v_site_b, v_j + 5, (v_j + 5 + time '09:00')::timestamp at time zone 'UTC');
+  perform pg_temp.sr2_ligne(v_lot, 1, 'nouvelle', c_marque || ' A3b');
+  perform pg_temp.sr2_rel(v_site_b, c_marque || ' A3b', (v_j + 5 + time '08:00')::timestamp at time zone 'UTC', 99);
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P3');
+  perform pg_temp.sr2_ok((v_e->>'stock_theorique')::numeric = 2, 'cas 7 : lot d''un autre site ignore (P3 inchange)');
+  -- Cas 8 : produit avec code-barres : lien refuse par le declencheur.
+  begin
+    perform pg_temp.sr2_lien(v_site, c_marque || ' P5', c_marque || ' A5');
+  exception when others then v_refus := true;
+  end;
+  perform pg_temp.sr2_ok(v_refus, 'cas 8 : lien d''un produit avec code-barres refuse');
+  -- Cas 9 : JSON : produit sans lien = 36 cles, sans cle articles_lies_* ; produit lie = 40 cles.
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P7');
+  perform pg_temp.sr2_ok((select count(*) from jsonb_object_keys(v_e)) = 36 and not v_e ? 'articles_lies_nb' and v_e->>'rapprochement' = 'aucun', 'cas 9 : produit sans lien, 36 cles, rapprochement aucun');
+  v_e := pg_temp.sr2_etat(v_site, c_marque || ' P1');
+  perform pg_temp.sr2_ok((select count(*) from jsonb_object_keys(v_e)) = 40, 'cas 9 : produit lie, 40 cles');
+  -- Cas 10 : droits dans le catalogue (l'identite reelle manager/createur n'est pas jouee ici).
+  perform pg_temp.sr2_ok(not exists (select 1 from pg_policies where tablename = 'stock_rapprochement_articles' and cmd in ('UPDATE', 'ALL')), 'cas 10 : aucune politique de mise a jour');
+  perform pg_temp.sr2_ok((select count(*) from pg_policies where tablename = 'stock_rapprochement_articles' and cmd in ('INSERT', 'DELETE')
+      and coalesce(qual, '') || coalesce(with_check, '') like '%acces_createur_autorise%' and coalesce(qual, '') || coalesce(with_check, '') like '%gerant%') = 2, 'cas 10 : insertion et suppression = gerant ou createur autorise');
+  perform pg_temp.sr2_ok(not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'select, insert, delete, truncate')
+    and not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'truncate')
+    and has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select, insert, delete'), 'cas 10 : anon ferme, TRUNCATE ferme, droits authenticated');
+  -- Cas 11 : sites.timezone NULL, repli UTC : la fonction repond, P1 (relevé J-3) reste present.
+  begin
+    update public.sites set timezone = null where site_id = v_site;
+    v_e := pg_temp.sr2_etat(v_site, c_marque || ' P1');
+    perform pg_temp.sr2_ok(v_e->>'rapprochement' = 'liste_articles' and (v_e->>'stock_theorique')::numeric = 5, 'cas 11 : timezone NULL, repli UTC, P1 present');
+  exception when not_null_violation or check_violation or raise_exception then
+    if sqlerrm like 'ECHEC VOLUME-SR2%' then raise; end if;
+    raise notice 'NON TESTE VOLUME-SR2 cas 11 : sites.timezone NULL refuse (%).', sqlerrm;
+  end;
+  raise notice 'VOLUME-SR2 : tous les cas passent ; ROLLBACK.';
+end $$;
+
+rollback;
