@@ -203,8 +203,10 @@ function epreuves(S) {
   ep('R13 la page lit l\'effet du moteur et vide son cache après une écriture', () => { const g = glue(S.page);
     return /NexusStock\.chargerProduit\(siteId, cible\.produitId\)/.test(g) && (g.match(/NexusStock\.invaliderCache\(siteId\)/g) || []).length === 2; });
   // R14
-  ep('R14 chaque fichier ajouté est chargé avec ?v=, la même version partout', () => { const vs = ['nexus-stock-liens-articles.css', 'nexus-vocabulaire-stock-liens.js', 'nexus-stock-liens-articles.js'].map(f => (S.page.match(new RegExp(f.replace(/\./g, '\\.') + '\\?v=([0-9a-z]+)')) || [])[1]);
-    return vs.every(Boolean) && new Set(vs).size === 1 && /nexus-stock-moteur\.js\?v=20261216-pa3/.test(S.page); });
+  ep('R14 chaque fichier ajouté est chargé avec ?v= (la même version en source, une empreinte après construction)', () => {
+    const vs = FICHIERS.map(f => (S.page.match(new RegExp(f.replace(/\./g, '\\.') + '\\?v=([0-9a-z-]+)')) || [])[1]);
+    const source = vs.every(v => v && /^\d{8}[a-z0-9]+$/.test(v));
+    return vs.every(Boolean) && (!source || new Set(vs).size === 1) && /nexus-stock-moteur\.js\?v=[0-9a-z-]+/.test(S.page); });
   ep('R14 les scripts du bloc sont chargés avant leur usage et la feuille dans le head', () => { const p = S.page;
     return p.indexOf('nexus-vocabulaire-stock-liens.js') < p.indexOf('nexus-stock-liens-articles.js') && p.indexOf('nexus-stock-liens-articles.css') < p.indexOf('</head>') && p.indexOf('nexus-stock-liens-articles.js') < p.indexOf('<body'); });
   // R15
@@ -261,6 +263,8 @@ function litteraux(code) {
   return out;
 }
 const phrase = s => /[A-Za-zÀ-ÿ]{4,}\s+[A-Za-zÀ-ÿ]{3,}/.test(s) && !/^</.test(s);
+const FICHIERS = ['nexus-stock-liens-articles.css', 'nexus-vocabulaire-stock-liens.js', 'nexus-stock-liens-articles.js'];
+function balise(page, f) { return (page.match(new RegExp('<(?:script|link)[^>]*' + f.replace(/\./g, '\\.') + '\\?v=[0-9a-z-]+[^>]*>')) || [''])[0]; }
 function glue(page) { const i = page.indexOf('BLOC « ARTICLE DE L\'EXPORT »'), j = page.indexOf('function renderOngletProduits()'); return i > 0 && j > i ? page.slice(page.lastIndexOf('\n', i), j) : ''; }
 
 async function jouer(S) {
@@ -350,9 +354,10 @@ async function jouer(S) {
   await mut('R13 zéro inventé', 'mod', "etat.stock_theorique !== null && etat.stock_theorique !== undefined && etat.stock_theorique !== ''", "true", 'R13');
   await mut('R13 cache du moteur non vidé après un retrait', 'page', "nxlTrace('retrait_lien_article', lien, true);\n    NexusStock.invaliderCache(siteId);", "nxlTrace('retrait_lien_article', lien, true);", 'R13');
   // R14
-  await mut('R14 version retirée du script du bloc', 'page', 'nexus-stock-liens-articles.js?v=20261220e1', 'nexus-stock-liens-articles.js', 'R14');
-  await mut('R14 version retirée de la feuille', 'page', 'nexus-stock-liens-articles.css?v=20261220e1', 'nexus-stock-liens-articles.css', 'R14');
-  await mut('R14 lexique chargé après le module', 'page', '<script src="nexus-vocabulaire-stock-liens.js?v=20261220e1"></script>\n<script src="nexus-stock-liens-articles.js?v=20261220e1"></script>', '<script src="nexus-stock-liens-articles.js?v=20261220e1"></script>\n<script src="nexus-vocabulaire-stock-liens.js?v=20261220e1"></script>', 'R14');
+  const mutPage = async (nom, f, attendu) => { const S = Object.assign({}, SRC); S.page = f(SRC.page); const r = await jouer(S); tenir(S.page !== SRC.page && r.some(x => x.startsWith(attendu)), 'mutant tué : ' + nom + (r.length ? '  [' + r[0].slice(0, 60) + ']' : '')); };
+  await mutPage('R14 version retirée du script du bloc', p => p.replace(balise(p, 'nexus-stock-liens-articles.js'), balise(p, 'nexus-stock-liens-articles.js').replace(/\?v=[0-9a-z-]+/, '')), 'R14');
+  await mutPage('R14 version retirée de la feuille', p => p.replace(balise(p, 'nexus-stock-liens-articles.css'), balise(p, 'nexus-stock-liens-articles.css').replace(/\?v=[0-9a-z-]+/, '')), 'R14');
+  await mutPage('R14 lexique chargé après le module', p => { const a = balise(p, 'nexus-vocabulaire-stock-liens.js'), b = balise(p, 'nexus-stock-liens-articles.js'); return p.replace(a, '@@A').replace(b, a).replace('@@A', b); }, 'R14');
   // R15
   await mut('R15 recherche sensible aux accents', 'mod', ".normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()", ".toLowerCase()", 'R15');
   await mut('R15 page : rendu complet à chaque frappe', 'page', 'nxlReconstruireListe(); nxlRendreResultats();', 'nxlReconstruireListe(); render();', 'R15');
