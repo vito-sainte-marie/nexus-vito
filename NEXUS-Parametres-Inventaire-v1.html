@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <title>NEXUS — Paramètres Inventaire</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261220e1">
+<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261220e2">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -825,10 +825,20 @@
     else if (act === 'retrait-non') { nxl.confirmation = null; nxl.focus = 'retirer'; nxlRendre(); }
     else if (act === 'retrait-oui') nxlRetirer(el.dataset.lien);
   }
+  // La recherche ne se lit que sur `input` : sur un écran tactile, toucher un article fait perdre le focus au champ,
+  // `change` part alors entre l'appui et le relâchement, et réécrire la liste à ce moment perd le toucher. Le tri, lui,
+  // ne se lit que sur `change`. Une valeur inchangée ne réécrit jamais la liste.
   function nxlSaisie(ev) {
     const el = ev.target;
     if (!nxl || !el.matches || !el.matches('[data-nxl="recherche"], [data-nxl="tri"]')) return;
-    if (el.dataset.nxl === 'recherche') nxl.liste.recherche = el.value; else nxl.liste.tri = el.value === 'nouveaux' ? 'nouveaux' : 'az';
+    if (el.dataset.nxl === 'recherche') {
+      if (ev.type !== 'input' || nxl.liste.recherche === el.value) return;
+      nxl.liste.recherche = el.value;
+    } else {
+      const tri = el.value === 'nouveaux' ? 'nouveaux' : 'az';
+      if (nxl.liste.tri === tri) return;
+      nxl.liste.tri = tri;
+    }
     nxlReconstruireListe(); nxlRendreResultats();
   }
   function nxlTouche(ev) {
