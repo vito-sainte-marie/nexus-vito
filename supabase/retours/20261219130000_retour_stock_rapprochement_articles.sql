@@ -110,6 +110,7 @@ $$;
 
 drop table if exists public.stock_rapprochement_articles;
 drop function if exists public.stock_rapprochement_articles_controle();
+revoke execute on function public.produits_norm_nom(text) from authenticated;
 
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from public;
 revoke all on function public.nexus_stock_lire_etat_donnees(text) from anon;

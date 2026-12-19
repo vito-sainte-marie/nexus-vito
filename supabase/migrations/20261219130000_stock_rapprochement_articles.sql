@@ -17,7 +17,8 @@
 --        - sn n'est plus tentée pour un produit lié ;
 --        - quatre clés ajoutées seulement si le produit a au moins un lien. Les 36 clés existantes sont
 --          inchangées pour un produit sans lien.
---   3. Réaffirme les trois revokes de la fonction. Aucun grant sur la fonction.
+--   3. Réaffirme les trois revokes de la fonction. Aucun grant sur nexus_stock_lire_etat_donnees. Un seul grant
+--      de fonction : EXECUTE de produits_norm_nom(text) à authenticated (voir plus bas).
 --
 -- Règle L : le dernier export est le dernier lot publié du site avec l'intention `stock_theorique`
 -- (import_batches), trié par date_releve puis publie_le, du plus récent au plus ancien. Son contenu exact
@@ -116,6 +117,11 @@ revoke all on public.stock_rapprochement_articles from public;
 revoke all on public.stock_rapprochement_articles from anon;
 revoke all on public.stock_rapprochement_articles from authenticated;
 grant select, insert, delete on public.stock_rapprochement_articles to authenticated;
+
+-- La contrainte check et l'index unique de la table appellent produits_norm_nom sous l'identité de l'utilisateur
+-- (constat de Guardian 7869134082 sur Test : 42501 sans ce droit). Fonction immutable, sans lecture de table :
+-- EXECUTE pour authenticated seulement, rien pour anon ni public. Idempotent.
+grant execute on function public.produits_norm_nom(text) to authenticated;
 
 create or replace function public.nexus_stock_lire_etat_donnees(p_site text)
 returns jsonb
