@@ -161,6 +161,23 @@
     return { cle: classerErreurEcriture(error, data, true) };
   }
 
+  // Date d'un export : 'AAAA-MM-JJ' devient 'JJ/MM/AAAA', sans passer par Date (aucun décalage de fuseau).
+  function formaterDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  }
+
+  // Effet d'un lien, LU de l'état du moteur de stock (référentiel 12.4 : la page n'additionne rien). Jamais un zéro
+  // inventé : sans quantité du moteur, « non disponible » (référentiel 12.3).
+  function phraseEffet(etat, V) {
+    if (!etat) return V.effetIndisponible;
+    if (etat.rapprochement === 'liste_articles' && etat.stock_theorique !== null && etat.stock_theorique !== undefined && etat.stock_theorique !== '') {
+      return V.effet(etat.stock_theorique, formaterDate(etat.dernier_export_date));
+    }
+    if (etat.rapprochement === 'liste_absente') return V.listeAbsente;
+    return V.effetIndisponible;
+  }
+
   // ---------- rendu ----------
 
   function esc(s) {
@@ -267,7 +284,7 @@
     LOT, FENETRE, PAGE, PAGES_MAX, PLAFOND,
     aUnCodeBarres, normeBase, normeRecherche, peutEcrire, aBesoinAccesCreateur, choisirDernierLot, articlesDuLot, construireListe,
     classerErreurEcriture, lireAccesCreateur, chargerLiensSite, chargerDernierLot, chargerArticlesDuLot, creerLien, retirerLien,
-    phraseErreur, rendreBloc, rendreListe, rendreResultats, esc,
+    formaterDate, phraseEffet, phraseErreur, rendreBloc, rendreListe, rendreResultats, esc,
   });
   root.NexusStockLiens = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
