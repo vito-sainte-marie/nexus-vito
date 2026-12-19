@@ -21,7 +21,7 @@ Ces points ne sont pas rediscutés ici ; la fiche s'y conforme.
 | Choix **parmi les articles du dernier lot** (règle L : dernier lot publié du site, intention `stock_theorique`, lignes valides `nouvelle`, `connue_modifiee`, `connue_identique`) | A1, 7856870987 |
 | **Recherche, sans suggestion ni présélection** : aucune ressemblance de nom | 7854806268 |
 | Cas courant en **une action** ; second article = action secondaire, jamais avant le premier lien | A7 |
-| **Seul le gérant du site écrit** ; un manager voit les liens en lecture avec la phrase « Seul le gérant modifie les liens », jamais un bouton inactif sans explication | A4 |
+| **Le gérant du site écrit** (et le créateur autorisé employé du site, correction de Guardian 7871767303) ; un manager qui n'y est pas autorisé voit les liens en lecture avec la phrase « Seul le gérant modifie les liens », jamais un bouton inactif sans explication | A4 |
 | Un article lié absent du dernier export est signalé, sans bloquer | A8 |
 | Somme brute, aucune conversion de conditionnement | A9 |
 | Aucune RPC nouvelle sauf démonstration de nécessité, à présenter comme arbitrage | 7871414297 (relais) |
@@ -80,11 +80,16 @@ Un produit inactif reste lié et liable : l'activité d'un produit n'est pas la 
 | Rôle | Bloc | Écriture |
 |---|---|---|
 | Gérant du site | liens existants, bouton principal, retrait | oui |
-| Manager | liens existants en lecture, phrase « Seul le gérant modifie les liens. » | non : **aucun bouton d'écriture dans le DOM** |
-| Créateur autorisé | n'atteint pas la page (garde l.2952) ni les listes d'import (§2.5) | voir arbitrage B4 |
+| Manager créateur autorisé (créateur employé du site, `je_suis_createur()` vrai et `acces_createur_autorise` vrai) | idem gérant | oui |
+| Manager non créateur, ou créateur sans accord du site | liens existants en lecture, phrase « Seul le gérant modifie les liens. » | non : **aucun bouton d'écriture dans le DOM** |
+| Créateur qui n'est pas employé du site (garde créateur seule, consultation externe) | n'atteint pas la page (garde l.2952) | non, hors de cet écran (B4) |
 | Employé | renvoyé par la garde | non |
 
-Le rôle vient de `managerCourant.role === 'gerant'`, lu une fois au chargement. C'est un choix d'affichage ; **la barrière réelle est la RLS** (insertion et suppression gérant). Si un manager forçait l'écriture, la base la refuserait et l'écran le dirait (§6.3).
+**Qui voit l'écriture (B5 remplacé, Guardian 7871767303).** L'écran propose l'écriture si `managerCourant.role === 'gerant'` **ou** si `je_suis_createur()` est vrai **et** `sites.acces_createur_autorise` est vrai pour le site. Ces deux valeurs sont lues **une seule fois**, au chargement du bloc : la première par la RPC `je_suis_createur` (déjà accordée à `authenticated`), la seconde par `select acces_createur_autorise from sites where site_id = <site>` (la politique `select_sites` laisse un employé lire la ligne de son site, migration 20260904130807:26-30). C'est un choix d'affichage ; **la barrière réelle est la RLS** (insertion et suppression : gérant du site, ou créateur si l'accord est donné). Si l'écran se trompait, la base refuserait et l'écran le dirait (§6.3).
+
+**Ce que la page sait déjà, lu dans le code.** `managerCourant` est l'employé rendu par `nexusRequireAuth()` (NEXUS-Parametres-Inventaire-v1.html:2951 et :2956), dont la ligne vient de `employees` avec `id, username, nom, role, est_createur, site_id` (nexus-auth.js:116). Le **rôle** est donc déjà connu sans lecture nouvelle. `est_createur` aussi, mais c'est la colonne de l'employé, pas l'appel `je_suis_createur()` que la RLS utilise : je ne m'appuie pas sur elle. **Aucun** appel à `je_suis_createur` ni lecture de `acces_createur_autorise` n'existe dans les `.js` et `.html` du dépôt (recherche faite) : ces deux lectures sont nouvelles, deux requêtes légères, à faire à la première ouverture d'un produit sans code-barres, avec la lecture des liens (B7), et gardées en mémoire. Si l'une échoue, le bloc retombe en **lecture seule** avec sa phrase, et ne propose jamais l'écriture sur un doute.
+
+Pour le gérant de NEXUS : son compte sur le site a le rôle `manager` et `je_suis_createur()` vrai. Il entre par la garde de gestion comme manager (nexus-auth.js:443-447), pas par la garde créateur, et ses lectures sur `import_batches` et `import_row_results` passent par le rôle `manager` de son site : il peut donc lister les articles.
 
 La phrase pour le manager remplace les boutons ; elle n'est pas un bouton grisé. Elle apparaît **une fois** par bloc, sous la liste des liens (ou seule, sans lien : « Aucun article lié. Seul le gérant modifie les liens. »).
 
@@ -363,7 +368,7 @@ E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
 - Pas d'écran pour un produit qui a un code-barres, sauf le signalement des liens orphelins (B6).
 - Pas de facteur de conditionnement ni de conversion d'unité : somme brute (A9).
 - Pas de mise à jour d'un lien, pas de bouton « Remplacer ».
-- Pas d'écriture pour un manager, pas de bouton grisé, pas d'écriture pour le créateur par cet écran (B4).
+- Pas d'écriture pour un manager non autorisé, pas de bouton grisé, pas d'écriture pour un créateur qui n'est pas employé du site (B4).
 - Pas de nouvelle RPC, pas de nouveau privilège de base, pas de nouvel index.
 - Pas de compteur ni de pastille dans la liste des produits.
 - Pas de dialogue natif (`alert`, `confirm`, `prompt`) dans le bloc.
@@ -380,8 +385,8 @@ Numérotés B pour ne pas les confondre avec A1 à A10 de la fiche de données. 
 | B1 | Où va le bloc : panneau du produit de l'onglet **Produits** (`produit-edit-panel`) ou carte de règle de l'onglet Règles (`ouvrirFormulaireProfil`, citée par la fiche de données) ? | **Panneau de l'onglet Produits.** Les fonctions citées par la fiche de données éditent la règle de comptage, pas le produit (§2.2). Correction de référence, sans changement de décision. |
 | B2 | Une RPC pour lire le dernier lot ? | **Non.** Deux lectures directes (lot, puis lignes) sur des tables déjà lisibles par le manager et le gérant. À rouvrir seulement si la mesure de B3 montre un lot trop gros. |
 | B3 | Recherche : filtre côté client sur le lot chargé, ou `ilike` côté serveur ? Et taille limite ? | **Filtre côté client**, sans accents, sur le lot lu par pages de 1000 jusqu'à `n` (plafond 5 pages, dit à l'écran au-delà). `n` vient du serveur (`count: 'exact'`). **Demande à Guardian** : mesurer le nombre de lignes valides d'un lot réel de Test et de Production (lecture du seul compte, filtrée par site, avec GO) avant E1. Si un lot dépasse 5000, B2 est rouvert. |
-| B4 | Le créateur autorisé écrit-il par cet écran ? | **Non.** La page le renvoie (garde sans `{ createur: true }`) et `import_batches`/`import_row_results` ne lui sont pas lisibles : l'écran ne pourrait pas lister les articles. La clause créateur de la table reste utilisable par SQL de support. Le permettre exigerait une migration sur deux tables d'import et un changement de garde ; hors de ce lot. |
-| B5 | Comment l'écran sait-il que l'employé est gérant ? | **`managerCourant.role === 'gerant'`**, affichage seulement ; la RLS reste la barrière, et un refus est dit (§6.3). |
+| B4 | Le créateur écrit-il par cet écran ? (reformulé, Guardian 7871767303) | **Le créateur qui n'est pas employé du site (garde créateur seule) reste hors de l'écran** : la page le renvoie et les tables d'import ne lui sont pas lisibles. **Le créateur employé du site écrit** : c'est le cas du gérant de NEXUS, rôle `manager` avec `je_suis_createur()` vrai, qui entre par la garde de gestion. Aucune migration, aucun changement de garde. |
+| B5 | Comment l'écran sait-il qui peut écrire ? (remplacé) | **Rôle `gerant`, ou `je_suis_createur()` vrai et `acces_createur_autorise` vrai pour le site**, ces deux valeurs lues une seule fois (RPC et colonne de `sites`, §3.2). Affichage seulement ; la RLS reste la barrière et un refus est dit (§6.3). En cas d'échec de lecture : lecture seule. |
 | B6 | Un produit qui a reçu un code-barres après avoir été lié : montrer ses liens ? | **Oui, sans bloc de choix** : une phrase « Ce produit a un code-barres : ses liens ne comptent plus. » et « Retirer le lien » pour le gérant, sinon le lien devient invisible et impossible à nettoyer. En E2. |
 | B7 | Quand lire les liens existants ? | **Paresseusement**, à la première ouverture d'un produit sans code-barres, une requête pour tout le site, gardée en mémoire et rafraîchie après chaque écriture. Pas dans le `Promise.all` initial de la page (déjà quatorze lectures). |
 | B8 | Un article déjà lié apparaît-il dans la liste ? | **Oui, en texte avec sa raison**, jamais en bouton inactif (« Déjà lié au produit … »). |
