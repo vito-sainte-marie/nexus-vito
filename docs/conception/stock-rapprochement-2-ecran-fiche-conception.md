@@ -154,6 +154,37 @@ Deux lectures directes suffisent, et les deux tables sont déjà lisibles par le
 PostgREST plafonne une réponse à 1000 lignes. L'écran lit le lot par pages de 1000 lignes (`.range`) jusqu'à avoir `n` lignes, avec un plafond de 5 pages (5000). Si `n` dépasse 5000, l'écran le dit (« La recherche porte sur les 5 000 premiers articles sur n ») au lieu de laisser croire qu'elle est complète. **Je n'ai aucune donnée sur la taille réelle d'un lot** ; la mesure appartient à Guardian avant le code (voir 13, B3).
 
 ## 6. Écriture, retrait, confirmation
+
+### 6.1 Créer un lien
+
+Un `insert` dans `stock_rapprochement_articles` : `site`, `produit_id`, `article` (le nom tel qu'il est dans le lot, non normalisé). `cree_par` est renseigné par la base (`default auth.uid()`, migration l.25). L'insert est suivi de `.select('id')` ; **si aucune ligne n'est renvoyée, l'écran dit l'échec** au lieu d'afficher un succès. Pendant l'écriture, la ligne choisie porte « Enregistrement… » et la liste ne réagit plus à un second toucher (pas de double lien).
+
+Puis, dans cet ordre : trace dans `inventaire_audit_log` (`entite_type: 'stock_rapprochement_articles'`, `action: 'ajout_lien_article'`, `nouvelle_valeur: { produit_id, article }`, `acteur_id`), invalidation du cache du moteur pour le site, relecture de l'état de **ce** produit par `chargerProduit`, et nouveau rendu du bloc.
+
+La trace est un second `insert`, comme partout sur la page (§2.4) ; elle n'est pas atomique avec le lien. Un échec de trace n'annule pas le lien et n'affiche pas d'erreur au gérant ; il est écrit dans la console. C'est l'arbitrage B9 : alternative (déclencheur de base) écartée, car elle demande une migration, hors de ce lot.
+
+### 6.2 Retirer un lien : confirmation dans la page
+
+« Retirer le lien » ouvre, **dans le bloc**, une confirmation sur le modèle de `renderConfirmationDupliquerCategorie` (l.617), pas un `confirm()` natif (invisible au DOM, refusé par le browser pane). Texte : « Retirer le lien avec l'article « … » ? Le produit n'aura plus ce stock importé. » ; si c'est le **dernier** lien : « … Le produit n'aura plus de stock importé. » Deux boutons : « Retirer » et « Garder le lien ». Le focus va sur « Garder le lien » (action la moins destructrice).
+
+L'écriture : `delete().eq('id', lien.id).select('id')`, même vérification d'une ligne touchée ; trace `retrait_lien_article` avec `ancienne_valeur: { produit_id, article }` ; puis cache, relecture du produit, rendu.
+
+### 6.3 Écritures refusées
+
+| Cas | Signal | Phrase |
+|---|---|---|
+| Un manager (ou autre) force l'écriture | aucune ligne renvoyée, ou code `42501` | « Seul le gérant modifie les liens. » |
+| Article déjà lié à un autre produit | `23505` | « Cet article est déjà lié au produit … » (désignation lue côté page, sans second appel) |
+| Le produit a reçu un code-barres entre-temps | `23514` | « Ce produit a un code-barres : il ne se lie pas à une liste d'articles. » |
+| Produit supprimé | `23503` | « Ce produit n'existe plus. Rechargez la page. » |
+| Réseau ou autre | erreur sans code connu | « Le lien n'a pas été enregistré. Réessayez. » avec un bouton « Réessayer » qui relance la même écriture |
+
+Aucune phrase ne contient « Erreur — réessayez. » seul, ni un nom de colonne, ni un code. Les phrases passent par le vocabulaire (§8). `alert()` n'est pas utilisé.
+
+### 6.4 Pas de mise à jour, pas de remplacement
+
+Un lien ne se modifie pas (aucune politique de mise à jour). Pour changer d'article : retirer, puis choisir. Pas de bouton « Remplacer » : il masquerait deux écritures dans un geste.
+
 ## 7. États de l'écran
 ## 8. Vocabulaire
 ## 9. Design, accessibilité, 375x812 et 1280x800
