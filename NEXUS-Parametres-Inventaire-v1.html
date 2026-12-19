@@ -15,6 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <title>NEXUS — Paramètres Inventaire</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261220e2">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -28,6 +29,9 @@
 <script src="nexus-inventaire-production-donnees.js?v=20260904-0104"></script>
 <script src="nexus-inventaire-mission-rules-donnees.js?v=20261124-1200"></script>
 <script src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
+<script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
+<script src="nexus-vocabulaire-stock-liens.js?v=20261220e1"></script>
+<script src="nexus-stock-liens-articles.js?v=20261220e1"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -654,9 +658,193 @@
           </select>
           <button class="btn-ghost" data-dupliquer-toggle="${p.id}" style="margin-top:0;">Dupliquer ces réglages vers les produits de la même catégorie…</button>
           ${dupliquerVersOuvertPour === p.id ? renderConfirmationDupliquerCategorie(p) : ''}
+          ${renderBlocLiensArticles(p)}
         </div>
       ` : ''}
     `;
+  }
+
+  // ==============================================================
+  // BLOC « ARTICLE DE L'EXPORT » (STOCK-RAPPROCHEMENT-2, incrément E1, fiche #675).
+  // Un produit sans code-barres se lie à un article du dernier export de stock, à la main, produit par produit.
+  // Aucune lecture au chargement de la page (B7) : les liens, le droit et le dernier lot se lisent à l'ouverture
+  // d'un produit sans code-barres. Les règles et le rendu sont dans nexus-stock-liens-articles.js, les phrases dans
+  // nexus-vocabulaire-stock-liens.js. La page ne calcule aucun stock : l'effet d'un lien est lu du moteur de stock.
+  // ==============================================================
+  const NXL = window.NexusStockLiens;
+  const NXV = window.NexusVocab && window.NexusVocab.stockLiens;
+  let nxl = null;              // état du bloc du produit ouvert (un seul à la fois)
+  let nxlLiensSite = null;     // liens du site, lus une fois à la première ouverture
+  let nxlAcces = undefined;    // sites.acces_createur_autorise : undefined = pas lu, null = lecture échouée
+
+  function nxlProduit(id) { return produitsInventaire.find(x => x.id === id) || null; }
+  function nxlNomProduit(id) { const p = nxlProduit(id); return p ? p.designation : ''; }
+  function nxlContexteDroit() { return { role: managerCourant && managerCourant.role, estCreateur: !!(managerCourant && managerCourant.est_createur === true), accesCreateur: nxlAcces === undefined ? null : nxlAcces }; }
+  // true / false ; null tant que la lecture de l'accord du site n'est pas revenue
+  function nxlEcriture() {
+    const c = nxlContexteDroit();
+    if (NXL.aBesoinAccesCreateur(c) && nxlAcces === undefined) return null;
+    return NXL.peutEcrire(c);
+  }
+  function nxlMesLiens() { return (nxlLiensSite || []).filter(l => l.produit_id === (nxl && nxl.produitId)); }
+  function nxlReconstruireListe() {
+    const L = nxl.liste;
+    L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit });
+  }
+  function nxlVue() {
+    const p = nxlProduit(nxl.produitId); const L = nxl.liste;
+    return { produitId: nxl.produitId, codeBarres: !p || NXL.aUnCodeBarres(p), statut: nxl.statut, liens: nxlMesLiens(), ecriture: nxlEcriture(),
+      lot: nxl.lot, effet: nxl.effetTexte, confirmation: nxl.confirmation, message: nxl.message, enEcriture: nxl.enEcriture,
+      liste: { ouverte: L.ouverte, statut: L.statut, n: L.n, recherche: L.recherche, tri: L.tri, tronque: L.tronque, construite: L.construite } };
+  }
+  function renderBlocLiensArticles(p) {
+    if (NXL.aUnCodeBarres(p)) return '';
+    const interieur = (nxl && nxl.produitId === p.id) ? NXL.rendreBloc(nxlVue(), NXV) : '';
+    return `<section class="nxl" id="nxl-racine" role="group" aria-labelledby="nxl-titre-${p.id}" data-produit="${p.id}">${interieur}</section>`;
+  }
+  function nxlRendre() {
+    const racine = document.getElementById('nxl-racine');
+    if (!racine || !nxl || racine.dataset.produit !== nxl.produitId) return;
+    racine.innerHTML = NXL.rendreBloc(nxlVue(), NXV);
+    if (nxl.focus) {
+      const cible = racine.querySelector('[data-nxl="' + nxl.focus + '"]');
+      nxl.focus = null;
+      if (cible) cible.focus();
+    }
+  }
+  function nxlRendreResultats() {
+    const zone = document.querySelector('#nxl-racine [data-nxl="resultats"]');
+    if (zone && nxl) zone.innerHTML = NXL.rendreResultats(nxlVue(), NXV);
+  }
+  function nxlTrace(action, lien, ancienne) {
+    try {
+      nexusClient.from('inventaire_audit_log').insert({
+        site: siteId, entite_type: 'stock_rapprochement_articles', entite_id: lien.id, action,
+        ...(ancienne ? { ancienne_valeur: { produit_id: lien.produit_id, article: lien.article } } : { nouvelle_valeur: { produit_id: lien.produit_id, article: lien.article } }),
+        acteur_id: managerCourant.id,
+      }).then(({ error }) => { if (error) console.error('Trace du lien d’article:', error); });
+    } catch (e) { console.error('Trace du lien d’article:', e); }
+  }
+
+  function nxlSurOuvertureProduit(produitId) {
+    nxl = null;
+    const p = produitId ? nxlProduit(produitId) : null;
+    if (!p || NXL.aUnCodeBarres(p)) return;
+    nxl = { produitId, statut: 'chargement', lot: null, lotId: null, effetTexte: null, confirmation: null, message: null, enEcriture: null, focus: null,
+      liste: { ouverte: false, statut: 'idle', n: 0, tronque: false, articles: [], recherche: '', tri: 'az', construite: null } };
+    if (nxlLiensSite !== null) nxl.statut = 'ok';
+    nxlCharger(nxl);
+  }
+  async function nxlChargerLot(cible) {
+    const lot = await NXL.chargerDernierLot(nexusClient, siteId);
+    cible.lot = lot ? 'ok' : 'aucun'; cible.lotId = lot ? lot.id : null;
+  }
+  async function nxlCharger(cible) {
+    try {
+      const taches = [];
+      if (nxlLiensSite === null) taches.push(NXL.chargerLiensSite(nexusClient, siteId).then(r => { nxlLiensSite = r; }));
+      if (nxlAcces === undefined && NXL.aBesoinAccesCreateur(nxlContexteDroit())) taches.push(NXL.lireAccesCreateur(nexusClient, siteId).then(v => { nxlAcces = v; }));
+      if (taches.length) { nxlRendre(); await Promise.all(taches); }
+      cible.statut = 'ok';
+      const aucunLien = (nxlLiensSite || []).filter(l => l.produit_id === cible.produitId).length === 0;
+      if (aucunLien && nxlEcriture() === true) await nxlChargerLot(cible);
+      if (!aucunLien) nxlChargerEffet(cible);
+    } catch (e) { console.error('Chargement du bloc Article de l’export:', e); cible.statut = 'erreur'; }
+    if (nxl === cible) nxlRendre();
+  }
+  async function nxlChargerEffet(cible) {
+    cible.effetTexte = NXV.chargementEffet;
+    if (nxl === cible) nxlRendre();
+    try { cible.effetTexte = NXL.phraseEffet(await NexusStock.chargerProduit(siteId, cible.produitId), NXV); }
+    catch (e) { console.error('Lecture du stock de l’export:', e); cible.effetTexte = NXV.effetIndisponible; }
+    if (nxl === cible) nxlRendre();
+  }
+  async function nxlChargerListe(cible) {
+    const L = cible.liste; L.statut = 'chargement'; nxlRendre();
+    try {
+      const r = await NXL.chargerArticlesDuLot(nexusClient, cible.lotId);
+      L.articles = r.articles; L.n = r.n; L.tronque = r.tronque; L.statut = 'ok'; nxlReconstruireListeDe(cible);
+    } catch (e) { console.error('Lecture des articles du dernier export:', e); L.statut = 'erreur'; }
+    if (nxl === cible) nxlRendre();
+  }
+  function nxlReconstruireListeDe(cible) { const sauve = nxl; nxl = cible; nxlReconstruireListe(); nxl = sauve; }
+
+  async function nxlLier(article) {
+    const cible = nxl;
+    if (!cible || cible.enEcriture || nxlEcriture() !== true) return;
+    cible.enEcriture = article; cible.message = null; nxlRendre();
+    const r = await NXL.creerLien(nexusClient, siteId, cible.produitId, article);
+    cible.enEcriture = null;
+    if (r.cle) {
+      let nom = '';
+      if (r.cle === 'dejaLie') {
+        try { nxlLiensSite = await NXL.chargerLiensSite(nexusClient, siteId); } catch (e) { console.error(e); }
+        const pris = (nxlLiensSite || []).filter(l => NXL.normeBase(l.article) === NXL.normeBase(article))[0];
+        nom = pris ? nxlNomProduit(pris.produit_id) : '';
+        nxlReconstruireListeDe(cible);
+      }
+      cible.message = NXL.phraseErreur(NXV, r.cle, nom);
+      if (nxl === cible) nxlRendre();
+      return;
+    }
+    nxlLiensSite = (nxlLiensSite || []).concat(r.lien);
+    nxlTrace('ajout_lien_article', r.lien, false);
+    cible.liste.ouverte = false; cible.liste.recherche = ''; cible.message = null;
+    NexusStock.invaliderCache(siteId);
+    if (nxl === cible) nxlRendre();
+    nxlChargerEffet(cible);
+  }
+  async function nxlRetirer(lienId) {
+    const cible = nxl;
+    const lien = (nxlLiensSite || []).filter(l => l.id === lienId)[0];
+    if (!cible || !lien || nxlEcriture() !== true) return;
+    const r = await NXL.retirerLien(nexusClient, lienId);
+    cible.confirmation = null;
+    if (r.cle) { cible.message = NXL.phraseErreur(NXV, r.cle, ''); if (nxl === cible) nxlRendre(); return; }
+    nxlLiensSite = nxlLiensSite.filter(l => l.id !== lienId);
+    nxlTrace('retrait_lien_article', lien, true);
+    NexusStock.invaliderCache(siteId);
+    cible.message = null; cible.effetTexte = null; cible.liste.ouverte = false; cible.liste.statut = 'idle';
+    try { if (nxlEcriture() === true && nxlMesLiens().length === 0) await nxlChargerLot(cible); } catch (e) { console.error(e); cible.statut = 'erreur'; }
+    if (nxl === cible) nxlRendre();
+  }
+
+  function nxlClic(ev) {
+    const el = ev.target.closest('[data-nxl]');
+    if (!el || !nxl) return;
+    const act = el.dataset.nxl;
+    if (act === 'choisir') {
+      const L = nxl.liste; L.ouverte = !L.ouverte;
+      if (L.ouverte && (L.statut === 'idle' || L.statut === 'erreur')) nxlChargerListe(nxl); else nxlRendre();
+    } else if (act === 'reessayer') nxlChargerListe(nxl);
+    else if (act === 'reessayer-liens') { nxlLiensSite = null; nxl.statut = 'chargement'; nxlRendre(); nxlCharger(nxl); }
+    else if (act === 'article') {
+      const ligne = nxl.liste.construite && nxl.liste.construite.lignes[Number(el.dataset.i)];
+      if (ligne && !ligne.lie) nxlLier(ligne.article);
+    } else if (act === 'retirer') { nxl.confirmation = el.dataset.lien; nxl.focus = 'retrait-non'; nxlRendre(); }
+    else if (act === 'retrait-non') { nxl.confirmation = null; nxl.focus = 'retirer'; nxlRendre(); }
+    else if (act === 'retrait-oui') nxlRetirer(el.dataset.lien);
+  }
+  // La recherche ne se lit que sur `input` : sur un écran tactile, toucher un article fait perdre le focus au champ,
+  // `change` part alors entre l'appui et le relâchement, et réécrire la liste à ce moment perd le toucher. Le tri, lui,
+  // ne se lit que sur `change`. Une valeur inchangée ne réécrit jamais la liste.
+  function nxlSaisie(ev) {
+    const el = ev.target;
+    if (!nxl || !el.matches || !el.matches('[data-nxl="recherche"], [data-nxl="tri"]')) return;
+    if (el.dataset.nxl === 'recherche') {
+      if (ev.type !== 'input' || nxl.liste.recherche === el.value) return;
+      nxl.liste.recherche = el.value;
+    } else {
+      const tri = el.value === 'nouveaux' ? 'nouveaux' : 'az';
+      if (nxl.liste.tri === tri) return;
+      nxl.liste.tri = tri;
+    }
+    nxlReconstruireListe(); nxlRendreResultats();
+  }
+  function nxlTouche(ev) {
+    if (ev.key !== 'Escape' || !nxl || !ev.target.closest || !ev.target.closest('#nxl-racine')) return;
+    if (nxl.confirmation) { nxl.confirmation = null; nxl.focus = 'retirer'; nxlRendre(); }
+    else if (nxl.liste.ouverte) { nxl.liste.ouverte = false; nxl.focus = 'choisir'; nxlRendre(); }
   }
 
   function renderOngletProduits() {
@@ -2607,6 +2795,7 @@
       const id = el.dataset.produitLigne;
       ligneProduitOuverte = ligneProduitOuverte === id ? null : id;
       dupliquerVersOuvertPour = null;
+      nxlSurOuvertureProduit(ligneProduitOuverte);
       render();
     }));
     document.querySelectorAll('[data-toggle-actif]').forEach(el => el.addEventListener('click', (e) => {
@@ -2965,6 +3154,11 @@
       chargerSeuilsEcartCategorie(siteId), chargerMissionRulesEcran(siteId),
     ]);
     render();
+    const nxlRacineContenu = document.getElementById('content');
+    nxlRacineContenu.addEventListener('click', nxlClic);
+    nxlRacineContenu.addEventListener('input', nxlSaisie);
+    nxlRacineContenu.addEventListener('change', nxlSaisie);
+    nxlRacineContenu.addEventListener('keydown', nxlTouche);
 
     // Aperçu "Prochain inventaire" (21/08/2026) — chargé APRÈS le render()
     // initial, jamais dans le même Promise.all : dépend de

@@ -1,0 +1,38 @@
+/* Bloc « Article de l'export » (STOCK-RAPPROCHEMENT-2, incrément E1, fiche #675 §9).
+   Jetons --t-* : alias des valeurs de la palette de la page Paramètres Inventaire (--panel, --text, ...), avec un repli
+   pour qu'une page sans cette palette garde les mêmes teintes. Une valeur hexadécimale ne s'écrit que dans ce bloc :root.
+   Exception de charte B11 : les boutons « Choisir l'article » et « Retirer le lien » gardent les classes existantes de la
+   page (btn-primary, btn-ghost), qui ont leur palette locale et un rayon de 10 px. Rien n'est animé. */
+:root{
+  --t-panel:var(--panel,#141B22); --t-raised:var(--panel-raised,#1A222C); --t-line:var(--hairline,#242E38);
+  --t-text:var(--text,#EDF1F5); --t-mid:var(--text-mid,#8A96A5);
+  --t-cyan:var(--cyan,#4FC3D9); --t-amber:var(--amber,#F5A623); --t-red:var(--red,#F0575A); --t-green:var(--green,#34D399);
+  --t-sans:var(--sans,'IBM Plex Sans',system-ui,sans-serif);
+}
+.nxl{margin:12px 0 4px; padding:14px; border:1px solid var(--t-line); border-radius:12px; background:var(--t-panel);
+  color:var(--t-text); font-family:var(--t-sans); font-size:13px; line-height:1.5; min-height:112px;}
+.nxl-titre{font-size:14px; font-weight:600; margin:0 0 4px;}
+.nxl-consigne,.nxl-etat,.nxl-droit,.nxl-effet,.nxl-total{color:var(--t-mid); margin:0 0 10px;}
+.nxl-effet{color:var(--t-text); font-weight:600;}
+.nxl-erreur{color:var(--t-red); margin:0 0 10px;}
+.nxl-liens{list-style:none; margin:0 0 10px; padding:0;}
+.nxl-lien{display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--t-line); border-radius:8px;
+  background:var(--t-raised); word-break:break-word;}
+.nxl-lien-nom{font-weight:600;}
+.nxl .btn-primary,.nxl .btn-ghost{min-height:44px;}
+/* « Retirer le lien », « Garder le lien » : le gris de la page sur fond sombre ressemble à un bouton inactif. Texte en --t-text (contraste
+   lu par l'épreuve, 4,5 contre 1 au moins) et trait en --t-mid. Sélecteur limité au bloc : les autres btn-ghost de la page ne changent pas. */
+.nxl .btn-ghost{color:var(--t-text); border-color:var(--t-mid);}
+.nxl-confirmation{margin:10px 0 0; padding:12px; border:1px solid var(--t-amber); border-radius:8px; background:var(--t-raised);}
+.nxl-confirmation p{margin:0 0 10px;}
+.nxl-outils{display:flex; flex-direction:column; gap:8px; margin:10px 0;}
+.nxl-champ,.nxl-tri{width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--t-line); border-radius:8px;
+  background:var(--t-raised); color:var(--t-text); font:inherit;}
+.nxl-champ:focus-visible,.nxl-tri:focus-visible,.nxl-article:focus-visible,.nxl .btn-primary:focus-visible,.nxl .btn-ghost:focus-visible{
+  outline:2px solid var(--t-cyan); outline-offset:2px;}
+.nxl-liste{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
+.nxl-article{display:block; width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--t-line); border-radius:8px;
+  background:var(--t-raised); color:var(--t-text); font:inherit; text-align:left; cursor:pointer; word-break:break-word;}
+.nxl-article[aria-busy="true"]{color:var(--t-mid); cursor:default;}
+.nxl-pris{padding:10px 12px; border:1px solid var(--t-line); border-radius:8px; color:var(--t-mid); word-break:break-word;}
+.nxl-pris-raison{display:block; font-size:12px;}
