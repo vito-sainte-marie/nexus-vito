@@ -157,7 +157,7 @@ PostgREST plafonne une réponse à 1000 lignes. L'écran lit le lot par pages de
 
 ### 6.1 Créer un lien
 
-Un `insert` dans `stock_rapprochement_articles` : `site`, `produit_id`, `article` (le nom tel qu'il est dans le lot, non normalisé). `cree_par` est renseigné par la base (`default auth.uid()`, migration l.25). L'insert est suivi de `.select('id')` ; **si aucune ligne n'est renvoyée, l'écran dit l'échec** au lieu d'afficher un succès. Pendant l'écriture, la ligne choisie porte « Enregistrement… » et la liste ne réagit plus à un second toucher (pas de double lien).
+Un `insert` dans `stock_rapprochement_articles` : `site`, `produit_id`, `article` (le nom tel qu'il est dans le lot, non normalisé). `cree_par` est renseigné par la base (`default auth.uid()`, migration 20261219130000, définition de la table). L'insert est suivi de `.select('id')` ; **si aucune ligne n'est renvoyée, l'écran dit l'échec** au lieu d'afficher un succès. Pendant l'écriture, la ligne choisie porte « Enregistrement… » et la liste ne réagit plus à un second toucher (pas de double lien).
 
 Puis, dans cet ordre : trace dans `inventaire_audit_log` (`entite_type: 'stock_rapprochement_articles'`, `action: 'ajout_lien_article'`, `nouvelle_valeur: { produit_id, article }`, `acteur_id`), invalidation du cache du moteur pour le site, relecture de l'état de **ce** produit par `chargerProduit`, et nouveau rendu du bloc.
 
@@ -218,6 +218,49 @@ Lecture des liens, du lot ou de ses lignes impossible : « Les articles du derni
 Voir §3.2 (manager) et §6.3 (refus de la base). Un seul libellé pour les deux : « Seul le gérant modifie les liens. »
 
 ## 8. Vocabulaire
+
+Constitution article 12 : le lexique est dans `NexusVocab`. Les phrases de l'écran vivent dans un **petit fichier** `nexus-vocabulaire-stock-liens.js`, qui ajoute `NexusVocab.stockLiens` au même espace de noms (arbitrage B10). Raison : la page n'a aucune occurrence de `nexus-vocabulaire.js`, qui pèse 88 081 octets (taille lue dans #674) pour une trentaine de phrases ici. Si Guardian préfère un seul fichier, les mêmes clés vont dans `nexus-vocabulaire.js` sans autre changement.
+
+Clés proposées (texte final, français naturel, sans tiret cadratin, sans emoji) :
+
+| Clé | Phrase |
+|---|---|
+| `titre` | Article de l'export |
+| `consigne` | Ce produit n'a pas de code-barres : dites quel article du dernier export lui correspond. |
+| `choisir` | Choisir l'article |
+| `second` | Ajouter un second article |
+| `retirer` | Retirer le lien |
+| `aucunLien` | Aucun article lié. |
+| `droitManager` | Seul le gérant modifie les liens. |
+| `aucunExport` | Aucun export de stock n'a encore été importé pour ce site. |
+| `exportVide` | Le dernier export ne contient aucun article valide. |
+| `chargementLiens` | Chargement des liens… |
+| `chargementArticles` | Chargement des articles du dernier export… |
+| `erreurLecture` | Les articles du dernier export ne se sont pas chargés. |
+| `reessayer` | Réessayer |
+| `dixSurN(n)` | 10 premiers articles sur {n} |
+| `nArticles(n)` | {n} article / {n} articles |
+| `dixResultats` | 10 premiers résultats, précisez la recherche. |
+| `aucunResultat` | Aucun article ne correspond. |
+| `dejaLieCeProduit` | Déjà lié à ce produit |
+| `dejaLieAutre(nom)` | Déjà lié au produit {nom} |
+| `absentExport` | absent du dernier export |
+| `listeAbsente` | Aucun article lié dans le dernier export. |
+| `effet(n, date)` | Stock de l'export : {n} (au {date}) |
+| `effetIndisponible` | Stock de l'export non disponible pour l'instant. |
+| `confirmerRetrait(article)` | Retirer le lien avec l'article « {article} » ? Le produit n'aura plus ce stock importé. |
+| `confirmerRetraitDernier(article)` | Retirer le lien avec l'article « {article} » ? Le produit n'aura plus de stock importé. |
+| `retraitOui` / `retraitNon` | Retirer / Garder le lien |
+| `erreurDejaLie(nom)` | Cet article est déjà lié au produit {nom}. |
+| `erreurCodeBarres` | Ce produit a un code-barres : il ne se lie pas à une liste d'articles. |
+| `erreurProduit` | Ce produit n'existe plus. Rechargez la page. |
+| `erreurEcriture` | Le lien n'a pas été enregistré. Réessayez. |
+| `orphelin` (B6) | Ce produit a un code-barres : ses liens ne comptent plus. |
+
+Décimale et espaces : les nombres passent par le formateur français existant ; l'espace insécable sépare le nombre de l'unité. La date suit le format français de la page (`fmtDateFr`, utilisée l.1208).
+
+Le moteur dit déjà « 1 article lié absent du dernier export » côté carte de stock (fiche de données, §3) ; l'écran dit « absent du dernier export » sur la ligne de l'article. Les deux phrases viennent de la même clé dans `stockLiens` pour ne pas diverger (12.4).
+
 ## 9. Design, accessibilité, 375x812 et 1280x800
 ## 10. Épreuves et mutants (règle 12.10)
 ## 11. Découpage en incréments
