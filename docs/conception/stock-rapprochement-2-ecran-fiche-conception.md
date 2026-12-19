@@ -186,6 +186,37 @@ Aucune phrase ne contient « Erreur — réessayez. » seul, ni un nom de colonn
 Un lien ne se modifie pas (aucune politique de mise à jour). Pour changer d'article : retirer, puis choisir. Pas de bouton « Remplacer » : il masquerait deux écritures dans un geste.
 
 ## 7. États de l'écran
+
+Le bloc a quatre familles d'états, dites en français, chacune avec sa raison (12.3 : « Non disponible » n'est jamais un zéro).
+
+### 7.1 Chargement
+
+- Lecture des liens du site : « Chargement des liens… ».
+- Ouverture de la liste : « Chargement des articles du dernier export… ».
+- Le bloc a une hauteur réservée pendant le chargement (pas de décalage de mise en page à l'arrivée de la liste, CLS 0).
+
+### 7.2 Aucune donnée
+
+| Situation | Phrase |
+|---|---|
+| Aucun lot de stock publié pour ce site | « Aucun export de stock n'a encore été importé pour ce site. » (pas de bouton « Choisir l'article » : il n'aurait rien à ouvrir) |
+| Lot publié, aucune ligne valide | « Le dernier export ne contient aucun article valide. » |
+| Produit sans lien | « Aucun article lié. » + bouton (gérant) ou phrase de droit (manager) |
+
+### 7.3 Erreur lisible
+
+Lecture des liens, du lot ou de ses lignes impossible : « Les articles du dernier export ne se sont pas chargés. » + bouton **« Réessayer »** qui relance la lecture qui a échoué. Pas de code, pas de trace technique à l'écran ; le détail va dans la console.
+
+### 7.4 Donnée non fiable ou à signaler
+
+- **Article lié absent du dernier export (A8)** : la ligne de l'article lié porte « absent du dernier export » ; il compte zéro, il ne bloque rien. La phrase vient du moteur (`articles_lies_absents`) : l'écran ne compare pas les noms lui-même.
+- **Aucun article lié présent** (`liste_absente`) : « Aucun article lié dans le dernier export. » Le produit n'a pas de stock importé, et l'écran n'affiche pas un zéro.
+- **Le moteur ne répond pas** après un lien réussi : le lien reste affiché, la ligne d'effet dit « Stock de l'export non disponible pour l'instant » (jamais 0).
+
+### 7.5 Droit refusé
+
+Voir §3.2 (manager) et §6.3 (refus de la base). Un seul libellé pour les deux : « Seul le gérant modifie les liens. »
+
 ## 8. Vocabulaire
 ## 9. Design, accessibilité, 375x812 et 1280x800
 ## 10. Épreuves et mutants (règle 12.10)
