@@ -357,5 +357,19 @@ Le gérant lie un article à un produit, le voit, le retire. C'est le plus petit
 E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
 
 ## 12. Ce qu'on ne fait pas
+
+- **Aucun code, aucune migration, aucune lecture de base** dans ce tour (cette fiche), et aucun nom, article ou quantité réels.
+- Aucun rapprochement par ressemblance de nom, aucune suggestion, aucune présélection, aucun amorçage, aucun import de liens, aucune distance d'édition (7854806268).
+- Pas d'écran pour un produit qui a un code-barres, sauf le signalement des liens orphelins (B6).
+- Pas de facteur de conditionnement ni de conversion d'unité : somme brute (A9).
+- Pas de mise à jour d'un lien, pas de bouton « Remplacer ».
+- Pas d'écriture pour un manager, pas de bouton grisé, pas d'écriture pour le créateur par cet écran (B4).
+- Pas de nouvelle RPC, pas de nouveau privilège de base, pas de nouvel index.
+- Pas de compteur ni de pastille dans la liste des produits.
+- Pas de dialogue natif (`alert`, `confirm`, `prompt`) dans le bloc.
+- Pas de câblage de la carte regroupée de #671, pas de ligne de contrôle d'OPTIMA, pas de changement du moteur de stock.
+- Pas de refonte de la page en `--t-*` ni de remplacement de ses emoji (lot CHARTE-EMOJIS, plus tard).
+- Pas de toucher à #671, #674 ni aux autres PR.
+
 ## 13. Arbitrages, avec ma recommandation
 ## 14. Compte rendu de conformité
