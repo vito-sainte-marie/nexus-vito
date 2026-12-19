@@ -125,6 +125,21 @@ Le bloc `NexusVocab.stockRapprochement` de #671 contient déjà la liste (titre,
 - (c) écrire les phrases dans la page : refusé (la page ne porte pas ses mots).
 
 ## 6. Niveau 3 : dépli ou panneau
+
+**Choix : un dépli sur place, pas un panneau.** Le bouton « Voir » porte `aria-expanded` et `aria-controls` ; la liste s'ouvre sous la ligne dans le flux du Simulateur.
+
+Justification :
+- **Optima n'a aucun panneau modal** : le dépôt n'en contient aucun dans `NEXUS-Achats-v1.html` (aucun `role="dialog"`, aucun `aria-modal`). Un panneau obligerait à écrire et à éprouver un piège à focus, un retour de focus, la touche Échap, le défilement du fond : c'est du code nouveau pour une ligne qui n'apparaît que si n > 0.
+- Le dépli reste un **niveau 3** (le référentiel appelle ainsi le détail demandé, jamais présent au premier écran) : il n'existe pas dans le DOM tant que l'on n'a pas cliqué.
+- À 375 px, un panneau plein écran masquerait les paramètres que le gérant remplit ; un dépli de dix lignes les repousse, il les referme d'un second « Voir ».
+
+Contenu : l'explication (5), puis la liste.
+- **Au plus 10 lignes visibles.** Chaque ligne : article, catégorie. Aucune urgence, aucune tendance, aucun chiffre de stock inventé.
+- **Au-delà de 10** (c'est `nombre`, donné par le moteur, qui le décide, jamais la longueur de la liste) : champ de recherche (sans accent ni casse), tri par article ou par catégorie, mention « 10 premiers produits sur n » avec le n du moteur.
+- Ce que la liste ne propose pas : aucune ligne cliquable. Aucune destination n'est prévue dans ce lot (le contrôle physique se fait dans Inventaire) : pas de bouton sans destination, donc pas de bouton.
+
+Fermeture : second clic sur « Voir » (le libellé ne change pas ; l'état est porté par `aria-expanded`), et Échap quand le focus est dans le dépli (rend le focus à « Voir »). Pas de fermeture au clic extérieur (pas de piège en lecture au toucher).
+
 ## 7. Lecture de la carte regroupée : ce qui est réutilisable
 ## 8. Accessibilité, jetons, mouvement
 ## 9. Les cinq règles de non-surcharge, et la règle 12.10
