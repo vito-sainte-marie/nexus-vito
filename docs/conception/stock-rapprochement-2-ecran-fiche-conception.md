@@ -95,6 +95,31 @@ La phrase pour le manager remplace les boutons ; elle n'est pas un bouton grisé
 - Aucune ligne « Suggéré », « Probable », « Plus proche ».
 
 ## 4. Le cas courant en une action
+
+Premier écran, produit ouvert, **gérant, produit sans lien** (375x812 comme 1280x800, le bloc est sous le panneau, à portée de défilement court) :
+
+1. Titre du bloc : « Article de l'export ».
+2. Une phrase : « Ce produit n'a pas de code-barres : dites quel article du dernier export lui correspond. »
+3. Un seul bouton principal : **« Choisir l'article »**.
+
+Le geste, du début à la fin :
+
+1. Toucher « Choisir l'article » : la liste des articles du dernier export s'ouvre sous le bouton (§5).
+2. Toucher un article : le lien est créé, la liste se ferme, le bloc affiche l'article lié et, en dessous, ce que le moteur en tire.
+
+**Une décision, deux touches, aucune confirmation.** Le choix d'un article est annulable (« Retirer le lien »), donc il n'est pas confirmé ; seul le retrait l'est (§6.2). Aucune case à cocher, aucun bouton « Valider » après le choix.
+
+Après le premier lien, le bloc montre :
+
+- l'article lié, son nom tel qu'il est dans l'export ;
+- une ligne d'effet lue du moteur, pas calculée par la page : « Stock de l'export : 12 » (valeur fictive), avec la date du dernier export (`dernier_export_date`) ;
+- « Retirer le lien » (secondaire) ;
+- « Ajouter un second article » (lien discret, **absent tant qu'il n'y a pas de premier lien**).
+
+Le second article rouvre la même liste, où l'article déjà lié à ce produit n'apparaît plus comme choix (§5.3). La somme est brute (A9) ; la ligne d'effet dit « somme des articles liés » seulement quand il y en a plusieurs.
+
+Aucun nom de produit, d'article ou de quantité réelle n'apparaît dans cette fiche ; les exemples sont fictifs.
+
 ## 5. La liste des articles du dernier lot
 ## 6. Écriture, retrait, confirmation
 ## 7. États de l'écran
