@@ -210,6 +210,23 @@ Chaque épreuve est accompagnée d'au moins un mutant qui la fait rougir (compte
 | Pas de chargement à n = 0 | aucun script ni feuille de lexique chargé tant que la ligne n'est pas affichée | « lexique chargé au démarrage » |
 
 ## 10. Épreuve de non-régression du premier écran
+
+Objectif : prouver que, quand n = 0, le premier écran d'Optima à 375 x 812 et 1280 x 800 est le même qu'avant le lot. « Captures avant et après » : la CI n'a pas de navigateur qui ouvre Optima connecté ; voici ce qui se fait sans, et ce que seule la recette prouve.
+
+### 10.1 Sans navigateur (dans la suite, Node)
+1. **Même HTML.** Avec le jeu fictif d'Optima (`nexus-achats-jeu-fictif.js`, `outils/recette/optima-mode1-recette.js`) et n = 0, on appelle les fonctions de rendu du premier écran (`rendreCartes`, `bande`, `rendreVue`, c'est-à-dire ce qui remplit `#achOnglets`, `#achBande`, `#pan-vue`) **avant** et **après** le lot et on compare les chaînes : elles doivent être **identiques**. La référence « avant » est le HTML rendu par le code de `production` au début de l'incrément 1, enregistré dans le dépôt comme empreinte (hash) et non comme page, avec la commande qui la régénère.
+2. **Mêmes feuilles de style du premier écran.** Les règles CSS qui visent l'en-tête, les cartes de navigation, la bande et `pan-vue` ne changent pas : comparaison du texte de ces règles avant et après.
+3. **Aucun élément nouveau en tête.** Les scripts chargés (liste de `<script>` et de `<link>` avant `</head>`) sont les mêmes quand n = 0 ; aucun lexique supplémentaire n'est chargé.
+
+### 10.2 Avec un navigateur : géométrie, pas captures
+Le dépôt sait mesurer des rectangles sur un banc (outils `outils/recette/cockpit-cls/mesure-cls.js`, `outils/recette/cockpit-montants/preuve-avant-apres.js`, épreuves Playwright). Protocole, dans un harnais (page copiée sans les scripts de session, client simulé, jeu fictif) :
+- pour 375 x 812 et 1280 x 800, thèmes Jour et Nuit, relever `getBoundingClientRect` (x, y, largeur, hauteur) de l'en-tête, des trois cartes de navigation, de la bande et des dix premiers éléments de `pan-vue`, plus la hauteur du document ;
+- enregistrer ces nombres **avant** (code de `production`) puis **après** (code du lot) ; l'épreuve exige l'égalité à 0 pixel ;
+- mesurer l'indicateur de décalage de mise en page (`PerformanceObserver`, 12.10) : 0.
+Ce que cela ne prouve pas : le rendu des pixels (anticrénelage, polices, images), les captures d'œil. Les captures avant et après, Jour et Nuit, 375 et 1280, restent un livrable de **la recette de Guardian** (section 8 du référentiel). La CI affirme les rectangles identiques ; seule la recette affirme que l'écran est le même à l'œil.
+
+Si Playwright n'est pas résoluble dans la tâche de suite (il l'est dans le banc de fumée, mais ce banc ne connecte pas Optima), le point 10.2 est livré comme outil et mesuré par Guardian ; 10.1 reste dans la suite.
+
 ## 11. Protocole de mesure des performances (pour Guardian)
 ## 12. Découpage en incréments
 ## 13. Arbitrages pour le gérant
