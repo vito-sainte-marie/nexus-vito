@@ -354,8 +354,19 @@ function litteraux(code) {
 const phrase = s => /[A-Za-zÀ-ÿ]{4,}\s+[A-Za-zÀ-ÿ]{3,}/.test(s) && !/^</.test(s);
 
 // Banc de la colle de la page : la colle s'exécute dans un contexte vm avec un faux DOM et un faux client ; on compte les réécritures de la zone des résultats.
+// Horloge simulée : les délais du code (relâchement, minuterie de sécurité) ne se jouent pas en temps réel, le test reste rapide.
+function horloge() {
+  const h = { maintenant: 0, liste: [], n: 0 };
+  h.setTimeout = (f, ms) => { const id = ++h.n; h.liste.push({ id, f, t: h.maintenant + (ms || 0) }); return id; };
+  h.clearTimeout = id => { h.liste = h.liste.filter(x => x.id !== id); };
+  h.avancer = ms => { h.maintenant += ms; for (;;) { const due = h.liste.filter(x => x.t <= h.maintenant).sort((a, b) => a.t - b.t)[0]; if (!due) break; h.liste = h.liste.filter(x => x !== due); due.f(); } };
+  h.laisser = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };
+  h.attendre = async ms => { await h.laisser(); h.avancer(ms || 0); await h.laisser(); };
+  return h;
+}
 async function banc(S) {
-  const tick = () => new Promise(r => setTimeout(r, 15));
+  const hl = horloge();
+  const tick = () => hl.attendre(15);
   const ecritures = { n: 0 };
   const zone = { get innerHTML() { return ''; }, set innerHTML(v) { ecritures.n++; } };
   const racine = { innerHTML: '', dataset: { produit: 'p1' }, querySelector() { return null; } };
@@ -366,7 +377,7 @@ async function banc(S) {
     if (t === 'import_row_results') return { data: lignes(12), error: null, count: 12 };
     return { data: null, error: { message: '?' } };
   });
-  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout, clearTimeout, managerCourant: { id: 'e1', role: 'gerant', est_createur: false },
+  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout: hl.setTimeout, clearTimeout: hl.clearTimeout, managerCourant: { id: 'e1', role: 'gerant', est_createur: false },
     produitsInventaire: [{ id: 'p1', designation: 'Produit fictif', code_barres: null }], NexusStock: { async chargerProduit() { return null; }, invaliderCache() {} } };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
@@ -389,7 +400,7 @@ async function banc(S) {
 // donne à la main, de vrais délais. Sert aux épreuves : lien orphelin, second article, absents, réécriture pendant un appui.
 async function monde(S, o) {
   o = o || {};
-  const attendre = ms => new Promise(r => setTimeout(r, ms));
+  const hl = horloge(); const attendre = hl.attendre;
   const racine = { dataset: { produit: o.produit || 'p1' }, ecritures: 0, _h: '', get innerHTML() { return this._h; }, set innerHTML(v) { this._h = v; this.ecritures++; }, querySelector() { return null; } };
   const zone = { innerHTML: '' };
   const doc = { getElementById: id => (id === 'nxl-racine' ? racine : null), querySelector: sel => (sel === '#nxl-racine [data-nxl="resultats"]' ? zone : null) };
@@ -403,7 +414,7 @@ async function monde(S, o) {
   });
   const lecturesMoteur = { n: 0 };
   let rendreMoteur; const moteur = new Promise(r => { rendreMoteur = r; });
-  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout, clearTimeout, confirm: () => true, alert: () => {},
+  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout: hl.setTimeout, clearTimeout: hl.clearTimeout, confirm: () => true, alert: () => {},
     managerCourant: { id: 'e1', role: o.role || 'gerant', est_createur: o.estCreateur === true },
     produitsInventaire: o.produits || [{ id: 'p1', designation: 'Produit fictif', code_barres: null }],
     NexusStock: { async chargerProduit() { lecturesMoteur.n++; return o.moteurImmediat ? o.etat : moteur; }, invaliderCache() {} } };
