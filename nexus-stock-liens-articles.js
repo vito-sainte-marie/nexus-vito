@@ -36,12 +36,13 @@
   // (l'unicité de la base est sensible à la casse et aux accents).
   function normeBase(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   // Pour la RECHERCHE seulement : sans accents ni casse.
-  function normeRecherche(s) { return normeBase(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function normeRecherche(s) { return normeBase(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
   // Qui voit l'écriture. Affichage seulement : la barrière réelle est la RLS de stock_rapprochement_articles
   // (insertion et suppression : gérant du site, ou créateur si sites.acces_createur_autorise).
-  // `estCreateur` est la colonne employees.est_createur déjà lue par nexusRequireAuth() : équivalent au corps de
-  // je_suis_createur(), lu par Guardian sur Test le 19/12. `accesCreateur` : null tant que la lecture n'a pas réussi.
+  // `estCreateur` est la colonne employees.est_createur déjà lue par nexusRequireAuth() :
+  // équivalent au corps de je_suis_createur(), lu par Guardian sur Test le 19/12.
+  // `accesCreateur` : null tant que la lecture n'a pas réussi.
   // Un doute (lecture échouée, valeur absente) donne la lecture seule.
   function peutEcrire(contexte) {
     const c = contexte || {};
