@@ -4,6 +4,13 @@ Statut : brouillon de conception, **aucun code**. Base : `origin/production` à 
 Fiche de données de référence : `docs/conception/stock-rapprochement-2-fiche-conception.md` (arbitrages A1 à A10, tranchés par Guardian).
 
 ## 0. Le problème en une phrase
+
+Aujourd'hui, la table `stock_rapprochement_articles` est en Production et vide : aucun écran ne permet au gérant de dire « cet article du fichier de stock est ce produit sans code-barres ». Sans lui, la règle L du moteur ne sert à rien et les 26 produits sans code-barres ni nom commun restent sans stock importé.
+
+Cette fiche conçoit l'écran de saisie de ces liens, rien d'autre : **aucun code, aucune migration, aucune lecture de base** dans ce tour. Elle suit la section 7 du référentiel v1.3 et les décisions déjà tranchées par Guardian (7854806268, 7856870987, 7871414297). Le chiffre « 26 » vient du commentaire de Guardian 7871414297 (mesure faite par lui) ; je ne l'ai pas vérifié.
+
+Ce que le gérant doit pouvoir faire, en une phrase : **ouvrir un produit sans code-barres, toucher l'article du dernier export qui lui correspond, et voir tout de suite que le produit a un stock importé.**
+
 ## 1. Décisions déjà tranchées
 ## 2. État actuel du code (lu, avec fichiers et lignes)
 ## 3. Où vit l'écran et ce que voit chaque rôle
