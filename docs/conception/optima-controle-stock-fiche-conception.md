@@ -271,4 +271,14 @@ Chaque arbitrage : la question, ma recommandation, l'alternative.
 - **A9. Cible des lignes de la liste.** Recommandation : aucune (pas de destination dans ce lot). Alternative : renvoi vers Inventaire pour contrôler, à décider avec le gérant et Guardian.
 
 ## 14. Ce qu'on ne fait pas
+
+- Aucun code, aucune migration, aucune lecture de base dans ce tour. #671 n'est pas modifiée.
+- Pas de carte d'indicateur, pas de bloc, pas de pastille en tête d'Optima ; pas de ligne sur la Vue d'ensemble.
+- Pas de nouvelle valeur dans la colonne Situation, pas de nouvelle colonne dans la table de décision.
+- Pas de modification de la règle de rapprochement ni de la fonction SQL ; pas de modification de `nexus-rapprochement.js` (règle propre à Optima, A6 de la fiche STOCK-RAPPROCHEMENT).
+- Pas de commande, de saisie ni de validation depuis la liste ; pas de lien vers Inventaire dans ce lot (A9).
+- Pas d'urgence, de tendance, de score ni de couleur d'état inventés ; pas d'emoji.
+- Pas de chargement de `nexus-vocabulaire.js` (88 Ko) dans Optima.
+- Pas de traitement des emojis des onglets de Paramètres Station, du badge « Professional » ni de « Vue bureau » : lot CHARTE-EMOJIS à part.
+
 ## 15. Compte rendu de conformité
