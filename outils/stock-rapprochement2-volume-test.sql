@@ -179,6 +179,7 @@ declare
   v_zone uuid; v_cat uuid; v_lot2 uuid; v_lot uuid;
   v_e jsonb;
   v_refus boolean := false;
+  v_manager uuid; v_gerant uuid; v_p7 uuid; v_n bigint;
 begin
   select s.timezone into v_tz from public.sites s where s.site_id = v_site;
   select z.id into v_zone from public.inventaire_zones z where z.site = v_site and z.nom = c_marque;
@@ -230,9 +231,13 @@ begin
   perform pg_temp.sr2_ok(not exists (select 1 from pg_policies where tablename = 'stock_rapprochement_articles' and cmd in ('UPDATE', 'ALL')), 'cas 10 : aucune politique de mise a jour');
   perform pg_temp.sr2_ok((select count(*) from pg_policies where tablename = 'stock_rapprochement_articles' and cmd in ('INSERT', 'DELETE')
       and coalesce(qual, '') || coalesce(with_check, '') like '%acces_createur_autorise%' and coalesce(qual, '') || coalesce(with_check, '') like '%gerant%') = 2, 'cas 10 : insertion et suppression = gerant ou createur autorise');
-  perform pg_temp.sr2_ok(not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'select, insert, delete, truncate')
-    and not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'truncate')
-    and has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select, insert, delete'), 'cas 10 : anon ferme, TRUNCATE ferme, droits authenticated');
+  perform pg_temp.sr2_ok(not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'select') and not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'insert')
+    and not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'update') and not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'delete')
+    and not has_table_privilege('anon', 'public.stock_rapprochement_articles', 'truncate'), 'cas 10 : anon ferme (select, insert, update, delete, truncate)');
+  perform pg_temp.sr2_ok(has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select') and has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'insert')
+    and has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'delete'), 'cas 10 : authenticated a select, insert et delete');
+  perform pg_temp.sr2_ok(not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'update'), 'cas 10 : authenticated sans update');
+  perform pg_temp.sr2_ok(not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'truncate'), 'cas 10 : authenticated sans truncate');
   -- Cas 11 : sites.timezone NULL, repli UTC : la fonction repond, P1 (relevé J-3) reste present.
   begin
     update public.sites set timezone = null where site_id = v_site;
@@ -242,6 +247,38 @@ begin
     if sqlerrm like 'ECHEC VOLUME-SR2%' then raise; end if;
     raise notice 'NON TESTE VOLUME-SR2 cas 11 : sites.timezone NULL refuse (%).', sqlerrm;
   end;
+  -- Cas 12 : identite simulee (request.jwt.claims puis role authenticated), dans la transaction annulee.
+  -- Comptes lus par requete dans la base (role et site de test), jamais nommes ici. Le manager choisi n'est
+  -- PAS createur (une fixture createur ecrirait par la clause createur). Aucun compte : NON TESTE.
+  select p.id into v_p7 from public.inventaire_zone_produit p where p.site = v_site and p.designation = c_marque || ' P7';
+  select e.id into v_manager from public.employees e where e.site_id = v_site and e.role = 'manager' and coalesce(e.est_createur, false) = false order by e.id limit 1;
+  select e.id into v_gerant from public.employees e where e.site_id = v_site and e.role = 'gerant' order by e.id limit 1;
+  if v_manager is null then
+    raise notice 'NON TESTE VOLUME-SR2 cas 12 (manager) : aucun manager non createur sur le site de test.';
+  else
+    v_refus := false;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_manager, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      insert into public.stock_rapprochement_articles (site, produit_id, article) values (v_site, v_p7, c_marque || ' A7');
+    exception when insufficient_privilege then v_refus := true;
+    end;
+    reset role;
+    perform pg_temp.sr2_ok(v_refus, 'cas 12 : manager non createur du site, insertion refusee (RLS)');
+  end if;
+  if v_gerant is null then
+    raise notice 'NON TESTE VOLUME-SR2 cas 12 (gerant) : aucun gerant sur le site de test.';
+  else
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_gerant, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.stock_rapprochement_articles (site, produit_id, article) values (v_site, v_p7, c_marque || ' A7');
+    select count(*) into v_n from public.stock_rapprochement_articles where site = v_site and article = c_marque || ' A7';
+    delete from public.stock_rapprochement_articles where site = v_site and article = c_marque || ' A7';
+    reset role;
+    perform pg_temp.sr2_ok(v_n = 1 and not exists (select 1 from public.stock_rapprochement_articles where site = v_site and article = c_marque || ' A7'),
+      'cas 12 : gerant du site, insere puis supprime son lien (RLS)');
+  end if;
+  perform set_config('request.jwt.claims', '', true);
   raise notice 'VOLUME-SR2 : tous les cas passent ; ROLLBACK.';
 end $$;
 
