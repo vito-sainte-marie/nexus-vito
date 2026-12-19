@@ -1,4 +1,4 @@
-/* Bloc « Article de l'export » (STOCK-RAPPROCHEMENT-2, incrément E1, fiche #675 §9).
+/* Bloc « Article de l'export » (STOCK-RAPPROCHEMENT-2, incréments E1 et E2, fiche #675 §9).
    Jetons --t-* : alias des valeurs de la palette de la page Paramètres Inventaire (--panel, --text, ...), avec un repli
    pour qu'une page sans cette palette garde les mêmes teintes. Une valeur hexadécimale ne s'écrit que dans ce bloc :root.
    Exception de charte B11 : les boutons « Choisir l'article » et « Retirer le lien » gardent les classes existantes de la
@@ -19,6 +19,12 @@
 .nxl-lien{display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--t-line); border-radius:8px;
   background:var(--t-raised); word-break:break-word;}
 .nxl-lien-nom{font-weight:600;}
+/* « absent du dernier export » : écrit en toutes lettres, la couleur ne porte jamais seule l'information. */
+.nxl-absent{color:var(--t-amber); font-size:12px;}
+.nxl-orphelin{color:var(--t-amber);}
+.nxl-second{margin-top:4px;}
+/* Produit à code-barres sans lien : rien à montrer, le bloc ne prend aucune place. */
+.nxl:empty{display:none;}
 .nxl .btn-primary,.nxl .btn-ghost{min-height:44px;}
 /* « Retirer le lien », « Garder le lien » : le gris de la page sur fond sombre ressemble à un bouton inactif. Texte en --t-text (contraste
    lu par l'épreuve, 4,5 contre 1 au moins) et trait en --t-mid. Sélecteur limité au bloc : les autres btn-ghost de la page ne changent pas. */
