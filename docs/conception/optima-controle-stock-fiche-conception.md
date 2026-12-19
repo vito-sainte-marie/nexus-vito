@@ -141,6 +141,29 @@ Contenu : l'explication (5), puis la liste.
 Fermeture : second clic sur « Voir » (le libellé ne change pas ; l'état est porté par `aria-expanded`), et Échap quand le focus est dans le dépli (rend le focus à « Voir »). Pas de fermeture au clic extérieur (pas de piège en lecture au toucher).
 
 ## 7. Lecture de la carte regroupée : ce qui est réutilisable
+
+### 7.1 La règle doit être unique
+Aujourd'hui « produit à contrôler » est décidé à un seul endroit, `analyserLigne` (`nexus-reappro-stock-v1.js:94`) : `ref.nature === 'theorique'` donne `theorique_seul` (l.110-111), où `ref` est `NexusStock.stockPourUsage(etat, 'reference')`. Cette règle ne dépend que de l'**état du stock** (déjà lu par Optima), pas des ventes ni de la configuration du réassort.
+
+### 7.2 Ce qui n'est pas réutilisable tel quel
+- `candidatsConseiller` : il faut `analyserSite` avant, donc configuration du site, ventes et un script de plus (2.5), et il rend **rien** quand le réassort global est désactivé (l.143). Pour Optima, cela ferait dépendre une ligne d'avertissement d'un réglage et d'une lecture sans rapport avec elle.
+- La carte Conseiller (`R-REAPPRO-THEORIQUE_SEUL`) : c'est un objet pour le Conseiller (état, décision, impact, confiance). La ligne d'Optima n'en a pas besoin.
+- Le chargement de `nexus-auth.js` qui ajoute `nexus-vocabulaire.js` (#671) : sans objet pour Optima, qui n'est pas dans `pagesStockMoteur`.
+
+### 7.3 Ce qui est réutilisable
+- **`nexus-reappro-carte-liste.js` et son `.css` (#671), tels quels** : `html(carte, etat, V)`, `lignesVisibles`, `brancher`. Ils prennent un objet `{ nombre, produits }` et ne calculent rien (n affiché = `carte.nombre`), 10 lignes visibles, recherche et tri au-delà de 10, échappement, jetons `var(--t-*, var(--…))`, aucun emoji. Seules adaptations : les classes (`rcl-*`) restent ; le câblage du dépli (focus, `aria-expanded`) est écrit par la ligne.
+- Les épreuves de #671 sur cette liste (10 lignes, recherche, tri, échappement, aucune couleur en dur) : reprises.
+
+### 7.4 Proposition : une fonction dans le moteur de stock, appelée par les deux
+Ajouter à `nexus-stock-moteur.js` une fonction pure `aControlerAvantReassort(etats)` qui rend `{ nombre, produits: [{ produit_id, article, categorie }] }` en ne lisant que `stockPourUsage(etat, 'reference').nature === 'theorique'` (produits actifs, comme `chargerEtat`). Puis :
+- `analyserLigne` appelle la **même** décision pour poser `theorique_seul` (un seul calcul, une seule voix, règle 12.4 : il n'y a plus deux endroits qui définissent « à contrôler ») ;
+- `candidatsConseiller` (carte du Conseiller, #671) construit sa carte à partir de cette fonction ;
+- Optima appelle `NexusStock.chargerEtat(site)` (cache de 15 s : aucune requête de plus, 2.4) puis la fonction.
+
+n et la liste viennent donc du moteur ; la page n'ajoute, ne filtre, ne compte rien (règle 5). Seule la mise en forme de la liste (recherche, tri, coupe à 10) est faite côté page, comme dans #671, sans jamais produire n.
+
+Ce choix change le code de #671 : la carte Conseiller et sa liste restent valables mais la règle est déplacée dans le moteur de stock. #671 est donc **reprise** (incrément 1), pas refaite : c'est un petit déplacement, pas une réécriture. Arbitrage A2.
+
 ## 8. Accessibilité, jetons, mouvement
 ## 9. Les cinq règles de non-surcharge, et la règle 12.10
 ## 10. Épreuve de non-régression du premier écran
