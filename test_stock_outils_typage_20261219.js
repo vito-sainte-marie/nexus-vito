@@ -302,7 +302,7 @@ function verifierSR2(tx) {
   for (const c of ['connue_identique', '23:30', "'rejetee'", 'timezone = null', 'truncate', 'acces_createur_autorise']) {
     assert.ok(volume.includes(c), `volume SR2 : cas « ${c} » absent`);
   }
-  for (const c of ['request.jwt.claims', 'set local role authenticated', 'reset role', 'NON TESTE', 'est_createur, false) = false']) {
+  for (const c of ['row-level security', 'like '+"'%row-level security%'", 'request.jwt.claims', 'set local role authenticated', 'reset role', 'NON TESTE', 'est_createur, false) = false']) {
     assert.ok(volume.includes(c), `volume SR2 : identité simulée, « ${c} » absent`);
   }
   for (const m of volume.matchAll(/has_table_privilege\(([^)]*)\)/g)) {
@@ -324,6 +324,7 @@ testSync('RÈGLE 4 : scripts VOLUME-SR2 (gardes, rollback, cas sur base)', () =>
   ['suppression du retrait sans marqueur', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-retrait.sql': textes['stock-rapprochement2-volume-retrait.sql'].replace("delete from public.inventaire_categories c where c.site = v_site and c.nom = c_marque;", 'delete from public.inventaire_categories c where c.site = v_site;') })],
   ['droits authenticated en un seul appel à plusieurs droits', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select') and", "has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'select, insert, delete') and") })],
   ['update de authenticated non verifie', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("not has_table_privilege('authenticated', 'public.stock_rapprochement_articles', 'update')", "true") })],
+  ['refus accepte sur le code seul (cas 12)', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].replace("v_refus := v_msg like '%row-level security%';", "v_refus := true;") })],
   ['identite simulee retiree', () => verifierSR2({ ...textes, 'stock-rapprochement2-volume-test.sql': textes['stock-rapprochement2-volume-test.sql'].split('set local role authenticated').join('-- retire') })],
   ['script SR2 absent', () => verifierSR2({ 'stock-etat-explain.sql': textes['stock-etat-explain.sql'] })],
 ].forEach(([nom, fn]) => testSync(`mutant refusé (SR2) : ${nom}`, () => assert.throws(fn, assert.AssertionError)));

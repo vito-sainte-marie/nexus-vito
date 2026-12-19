@@ -3186,7 +3186,7 @@
       "procedure": "supabase/retours/20261219130000_retour_stock_rapprochement_articles.sql",
       "valide_par": "",
       "valide_le": "",
-      "trace": "STOCK-RAPPROCHEMENT-2 base, etape 1 : migration et retour arriere seuls. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : b713c56998d0b8baa5f75cd48cb4c6f8e5bbcfb8 (git hash-object du fichier de migration).",
+      "trace": "STOCK-RAPPROCHEMENT-2 base, etape 1 : migration et retour arriere seuls. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 9f65c10a8d28d56256f44c41d37cad47721097dc (git hash-object du fichier de migration).",
       "prochaine_action": "Mesure de Guardian sur Test, puis GO Production du gerant. Rien n est applique.",
       "mesure": {}
     }

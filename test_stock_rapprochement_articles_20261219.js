@@ -52,6 +52,10 @@ function verifier(sql) {
   }
   if (/create policy [a-z_]* on public\.stock_rapprochement_articles for update/.test(sql)) e.push('C3 politique de mise a jour');
   if (!/cree_par\s+uuid default auth\.uid\(\)/.test(sql)) e.push('C4 cree_par sans defaut');
+  // C5 : EXECUTE de produits_norm_nom(text) pour authenticated seulement (constat de Guardian 7869134082)
+  const grants = [...sql.replace(/--[^\n]*/g, "").matchAll(/grant\s+execute\s+on\s+function\s+public\.produits_norm_nom\(text\)\s+to\s+([^;]+);/gi)].map(m => m[1].trim().toLowerCase());
+  if (!grants.includes("authenticated")) e.push("C5 EXECUTE de produits_norm_nom absent pour authenticated");
+  if (grants.some(g => /\b(anon|public)\b/.test(g))) e.push("C5 EXECUTE de produits_norm_nom accorde a anon ou public");
   // S1/S2 et regles de la fiche (E1 a E15 sont jouees sur base par outils/stock-rapprochement2-volume-test.sql)
   const nu = sql.replace(/--[^\n]*/g, "");
   if (!/where b\.site=p_site and b\.intention='stock_theorique' and b\.statut='published'\s+order by b\.date_releve desc,b\.publie_le desc\s+limit 1/.test(nu)) e.push("K1 dernier_export : site, intention, statut ou tri (date_releve puis publie_le) alteres");
@@ -72,6 +76,9 @@ function verifier(sql) {
 cas('la migration respecte C1 a C4', () => { assert.deepStrictEqual(verifier(SQL), []); });
 
 const MUTANTS = [
+  ["C5 grant de produits_norm_nom retire", s => s.replace("grant execute on function public.produits_norm_nom(text) to authenticated;", "")],
+  ["C5 grant de produits_norm_nom a anon", s => s.replace("to authenticated;\n\ncreate or replace function public.nexus_stock", "to authenticated, anon;\n\ncreate or replace function public.nexus_stock").replace(/(grant execute on function public\.produits_norm_nom\(text\) to authenticated)(;)/, "$1, anon$2")],
+  ["C5 grant de produits_norm_nom a public", s => s.replace(/(grant execute on function public\.produits_norm_nom\(text\) to authenticated)(;)/, "$1, public$2")],
   ["M1 somme d'un ancien relevé d'un article absent", s => s.replace("where e.nom is not null and s.site=p_site", "where s.site=p_site")],
   ["M2 dernier export d'un autre site", s => s.replace("where b.site=p_site and b.intention", "where b.intention")],
   ["M3 liste prioritaire sur le code-barres", s => s.replace("coalesce(sa.quantite_theorique,case when sl.nb_presents>0 then sl.somme end,sn.quantite_theorique)", "coalesce(case when sl.nb_presents>0 then sl.somme end,sa.quantite_theorique,sn.quantite_theorique)")],
