@@ -30,6 +30,43 @@ Ces points ne sont pas rediscutés ici ; la fiche s'y conforme.
 Pas d'amorçage, pas de script de pré-remplissage, pas d'import de liens : les liens se saisissent à la main, produit par produit (7854806268).
 
 ## 2. État actuel du code (lu, avec fichiers et lignes)
+
+Tout ce qui suit est lu dans le dépôt à `c372cf5a`. Les numéros de ligne sont ceux de `NEXUS-Parametres-Inventaire-v1.html` (2986 lignes) sauf mention contraire.
+
+### 2.1 La page et son accès
+
+- Garde : `nexusRequireGestion(employee)` l.2952, **sans** l'option `{ createur: true }` (nexus-auth.js:443-448). Passent le manager et le gérant ; le créateur est renvoyé vers l'Accueil. Puis `NexusForfait.nexusRequireProfessional` l.2958.
+- Le site est celui de l'employé (`siteId = employee.site_id`, l.2956). `managerCourant.role` vaut `manager` ou `gerant` (`nexusEstManager`, nexus-auth.js:436).
+- Chargement initial : un `Promise.all` de quatorze lectures l.2960-2965. Le rendu est une réécriture complète du `innerHTML` (`render()`), ce qui impose de protéger un champ de saisie pendant la frappe (voir §5.4).
+- Les onglets autres qu'Accueil et Avancé ne sont pas dans la barre (`ONGLETS_BARRE` l.2493) : on y arrive par les cartes de l'Accueil.
+
+### 2.2 Où est « la fiche produit »
+
+**Correction de la fiche de données.** Sa section 7 cite `ouvrirFormulaireProfil` (l.952) et `enregistrerProfilProduit` (l.1004). Ces fonctions appartiennent à l'onglet **Règles** (carte de règle d'un produit, `toggleFicheProduit` l.938, `renderLigneProfilProduit` l.1236) : elles éditent la règle de comptage, pas le produit.
+
+La fiche du produit de l'**onglet Produits** est la ligne `renderLigneProduitInventaire` (l.630-660) : au clic (handler l.2605-2611, état `ligneProduitOuverte` l.355) elle ouvre le panneau `produit-edit-panel` (l.647-658) qui porte la catégorie, la zone et « Dupliquer ces réglages… ». **C'est là que va le bloc.** Il y a une seule ligne ouverte à la fois, et la liste de l'onglet est celle de `produitsInventaire` (tous les produits, actifs ou non), filtrée par une recherche de désignation (l.662-675).
+
+### 2.3 Comment la page lit les produits et le stock
+
+- Produits : `chargerProduitsInventaire` l.364-370, `select('*', ...)` sur `inventaire_zone_produit` filtré par site. La colonne `code_barres` est donc déjà dans chaque objet produit ; **aucune lecture nouvelle pour savoir si le produit a un code-barres.**
+- Stock : la page ne lit pas le moteur de stock aujourd'hui (aucune occurrence de `NexusStock` dans la page). Le moteur expose `chargerProduit(site, produitId)` et `invaliderCache(site)` (nexus-stock-moteur.js:56-58, :60), via la RPC `nexus_stock_lire_etat`. Depuis la migration `20261219130000`, l'état d'un produit lié porte `articles_lies_nb`, `articles_lies_presents`, `articles_lies_absents` (tableau de noms), `dernier_export_date`, `rapprochement` et `stock_theorique` (migration l.248-263).
+
+### 2.4 Comment la page écrit
+
+- Les écritures du panneau produit sont des `.update().eq('id')` **sans** `.select()` (l.544-564) : un refus de la base y passe inaperçu. Elles ne servent pas de modèle.
+- Les erreurs sont dites par `alert('Erreur — réessayez.')` (23 occurrences) et quatre `confirm()` natifs. Une alerte native est invisible au DOM et le browser pane refuse `prompt()`. Le modèle de confirmation **dans la page** existe : `renderConfirmationDupliquerCategorie` (l.617).
+- La trace se fait par un second `insert` dans `inventaire_audit_log` après l'écriture (par exemple l.478-481, `action: 'ajout_produit_inventaire'`). Les deux écritures ne sont pas atomiques. Policy d'insertion : site de l'employé seulement (migration 20260802144312:302).
+
+### 2.5 Ce que la base accorde déjà
+
+- `stock_rapprochement_articles` (migration `20261219130000`) : lecture manager ou gérant du site, **insertion et suppression gérant du site**, ou créateur si `sites.acces_createur_autorise` ; aucune mise à jour ; `grant select, insert, delete` à `authenticated`, rien à `anon`. Un déclencheur refuse un produit d'un autre site (`23514`), un produit inconnu (`23503`) et **un produit qui a un code-barres** (`23514`, règle `nullif(btrim(code_barres), '')`). L'unicité `(site, produits_norm_nom(article))` refuse un article déjà lié (`23505`).
+- `import_batches` et `import_row_results` : lecture **manager ou gérant du site seulement**, sans clause créateur (migration 20260821222502:153-175 ; aucune migration plus récente ne les modifie, vérifié par recherche des `create policy` sur ces deux tables). `import_row_results.valeurs` porte `article` et `quantite_theorique` (nexus-import-moteur.js:163-169). Index `(batch_id, statut)` et `(site, intention, cree_le desc)`.
+
+### 2.6 Ce qui manque à la page pour ce bloc
+
+- Aucun jeton `--t-*` (0 occurrence) : la page a sa propre palette `:root` (l.32-39, `--cyan`, `--amber`…). Elle ne charge ni `nexus-theme.js` (0 occurrence : mode sombre seul) ni `nexus-vocabulaire.js` (0 occurrence). Ses libellés portent des emoji (onglets, « ➕ Ajouter », « 🔍 »).
+- Aucune épreuve ne garde ce panneau : les tests voisins sont `test_parametres_inventaire_fiche_produit_s3.js` (règle) et `test_parametres_inventaire_reorganisation_ux_20260821.js` ; ils devront être relus au moment du code, pas modifiés ici.
+
 ## 3. Où vit l'écran et ce que voit chaque rôle
 ## 4. Le cas courant en une action
 ## 5. La liste des articles du dernier lot
