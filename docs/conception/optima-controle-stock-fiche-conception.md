@@ -1,6 +1,6 @@
 # OPTIMA-CONTROLE-STOCK : fiche de conception
 
-Statut : fiche de conception, aucune ligne de code dans ce tour. Squelette poussé d'abord, complété par petits commits.
+Statut : fiche de conception, aucune ligne de code dans ce tour.
 Source : décision du gérant relayée par Guardian (commentaire 7857951473, 18/12/2026) : la carte regroupée « théorique seul » (A7) vit dans Optima, à la condition « je ne veux pas que cette page soit surchargée ».
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 et skill `nexus-design-experience`.
 Site : « le site pilote ». Aucun nom réel, aucun chiffre inventé, aucune lecture de base.
