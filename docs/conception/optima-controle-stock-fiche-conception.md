@@ -165,6 +165,15 @@ n et la liste viennent donc du moteur ; la page n'ajoute, ne filtre, ne compte r
 Ce choix change le code de #671 : la carte Conseiller et sa liste restent valables mais la règle est déplacée dans le moteur de stock. #671 est donc **reprise** (incrément 1), pas refaite : c'est un petit déplacement, pas une réécriture. Arbitrage A2.
 
 ## 8. Accessibilité, jetons, mouvement
+
+- **Clavier** : « Voir » est un `button` natif (Entrée et Espace), dans l'ordre naturel du panneau, avant « Paramètres ». Focus visible : le contour de la maison (`outline:2px solid var(--t-cyan)`, décalage 2 px), le même que `rcl-recherche`. À l'ouverture, le focus **reste sur « Voir »** (rien n'est volé à l'utilisateur) ; la région dépliée a `role="region"` et un nom (`aria-labelledby` vers le titre du dépli) ; Tab entre dans la recherche (si n > 10) puis dans le tri. Échap ferme et rend le focus à « Voir ».
+- **Annonce** : la ligne est du texte statique, pas une zone `aria-live` : elle n'annonce rien d'elle-même. Le message d'erreur est `role="status"`.
+- **Jetons** : texte `--t-text`, secondaire `--t-mid`, filets `--t-line`, fond `--t-panel`, rayons 12 (carte) et 8 (bouton, champs). Aucune couleur en dur, aucun emoji. Optima définit déjà ses jetons de page (`--t-*` dans son `<style>`) ; la liste de #671 les lit avec repli sur `--text` et `--hairline`.
+- **Mouvement** : aucun. Si le dépli est animé plus tard, durée `--m-d-micro` (180 ms) du `nexus-mouvement.css` déjà chargé par la page (l.20) ; rien d'animé sur la ligne, et rien d'animé pour une donnée « bloquant » ou « inconnu » (règle 11). `prefers-reduced-motion` respecté.
+- **Cibles** : 44 px (bouton, champ de recherche, sélecteur de tri).
+- **Largeurs** : 375 x 812 et 1280 x 800 d'abord, puis la liste de largeurs de 12.10 (320, 390, 430, 768, 1024, 1440). À 320 px, le texte de la ligne peut passer à la ligne ; le bouton garde sa place à droite.
+- **Jour et Nuit** : texte et bouton sur jetons, mesure de contraste en recette.
+
 ## 9. Les cinq règles de non-surcharge, et la règle 12.10
 ## 10. Épreuve de non-régression du premier écran
 ## 11. Protocole de mesure des performances (pour Guardian)
