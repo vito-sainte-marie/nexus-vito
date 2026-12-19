@@ -245,6 +245,17 @@ Je ne mesure rien : ce protocole est écrit pour Guardian. Objectif : la tête d
 **Ce que ni la fiche ni la CI ne prouvent** : les temps sur appareil réel (téléphone d'entrée de gamme), Safari iOS.
 
 ## 12. Découpage en incréments
+
+Ordre de Guardian : le code vient après STOCK-RAPPROCHEMENT-2 « base » ; cette fiche n'engage aucun code.
+
+| Incrément | Contenu | Dépend de | Preuve |
+| --- | --- | --- | --- |
+| **1. Moteur** | `aControlerAvantReassort(etats)` dans `nexus-stock-moteur.js` ; `analyserLigne` et `candidatsConseiller` l'appellent ; #671 reprise (la carte Conseiller et la liste gardent leur forme) | STOCK-RAPPROCHEMENT « base » (fait) | épreuves de #671 conservées, plus « une seule voix » ; aucun écran touché |
+| **2. Ligne et dépli dans Optima** | insertion dans le Simulateur, états, lexique chargé à la demande, `nexus-reappro-carte-liste.js` réutilisé | 1 ; arbitrages A1, A3, A4, A5 | épreuves de 9.3 ; non-régression du premier écran (10.1) |
+| **3. Mesures** | outil de géométrie avant / après (10.2) et marqueurs de performance, protocole de la section 11 remis à Guardian | 2 | recette de Guardian : captures Jour et Nuit, 375 et 1280, performances |
+
+Chaque incrément est une PR brouillon, sans migration. Le site pilote n'ayant aucun produit `theorique_seul` parmi les produits actifs aujourd'hui (mesure de Guardian), l'incrément 2 est **vérifié sur Test avec un cas simulé**, pas déclaré vérifié à l'écran sur le site pilote.
+
 ## 13. Arbitrages pour le gérant
 ## 14. Ce qu'on ne fait pas
 ## 15. Compte rendu de conformité
