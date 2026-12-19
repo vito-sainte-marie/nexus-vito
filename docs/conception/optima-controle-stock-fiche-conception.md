@@ -282,3 +282,27 @@ Chaque arbitrage : la question, ma recommandation, l'alternative.
 - Pas de traitement des emojis des onglets de Paramètres Station, du badge « Professional » ni de « Vue bureau » : lot CHARTE-EMOJIS à part.
 
 ## 15. Compte rendu de conformité
+
+| Exigence | Où dans la fiche | Conforme |
+| --- | --- | --- |
+| Format de fiche de la section 7 du référentiel (onze points) | 1 | oui |
+| Premier écran à 375 x 812 et 1280 x 800 décrit | 1 (point 8), 3, 10 | oui, inchangé à n = 0 |
+| États : chargement, aucune donnée, erreur, donnée non fiable | 4 | oui |
+| Quatre états de donnée, jamais de faux zéro (12.3) | 4 | oui : l'erreur n'est pas confondue avec n = 0 |
+| Un seul calcul, une seule voix (12.4) | 7.4 | oui, sous réserve de l'arbitrage A2 |
+| Composants existants, aucun composant concurrent | 1 (point 6), 7.3 | oui : `.carte-op`, `.ach-btn`, liste de #671 |
+| Jetons `--t-*`, aucune couleur en dur, aucun emoji | 8 | oui |
+| Mouvement : durées `--m-*`, rien d'animé sur Bloquant ou Inconnu | 8 | oui |
+| Constitution art. 12 : phrases du lexique, pas de jargon | 5 | oui, sous réserve de l'arbitrage A4 |
+| Accessibilité : clavier, focus visible, ordre logique | 8 | oui |
+| Pas de bouton sans destination réelle | 1, 6, A9 | oui : un seul bouton, « Voir », qui déplie |
+| Règle 12.10 : règle, épreuve, mutants | 9.3 | oui |
+| Non-régression du premier écran, captures avant et après | 10 | partiel : rectangles et HTML en CI, captures par la recette de Guardian |
+| Performance mesurée avant et après | 11 | protocole écrit, aucune mesure faite ici |
+| Largeurs et charge de 12.10 | 8, 11 | prévues, non exécutées |
+| Aucun nom réel, aucun chiffre inventé, aucune lecture de base | toute la fiche | oui |
+
+**Non fait, par nature de ce tour** : aucune maquette rendue, aucun rendu, aucune mesure, aucune donnée réelle. Le site pilote n'a aucun produit concerné aujourd'hui : la ligne n'y apparaîtrait pas.
+
+**Réserve sur la fiche elle-même** : la formule « ligne de l'étape 2 » du relais n'est pas définie ; la fiche retient Décider et son compteur (2.3) et pose la question au gérant (A5).
+
