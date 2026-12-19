@@ -3184,11 +3184,23 @@
       ],
       "objets_constates": [],
       "procedure": "supabase/retours/20261219130000_retour_stock_rapprochement_articles.sql",
-      "valide_par": "",
-      "valide_le": "",
-      "trace": "STOCK-RAPPROCHEMENT-2 base, etape 1 : migration et retour arriere seuls. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 9f65c10a8d28d56256f44c41d37cad47721097dc (git hash-object du fichier de migration).",
-      "prochaine_action": "Mesure de Guardian sur Test, puis GO Production du gerant. Rien n est applique.",
-      "mesure": {}
+      "valide_par": "Guardian (mesure Test, commentaire 7870556538, tete b1a39031)",
+      "valide_le": "2026-12-19",
+      "trace": "STOCK-RAPPROCHEMENT-2 base, etape 1 : migration et retour arriere seuls. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. MESURE REMPLIE le 19/12 sur le compte rendu de Guardian 7870556538, dans ses termes. Blob mesure : 9f65c10a8d28d56256f44c41d37cad47721097dc (git hash-object du fichier de migration). Etat de Test : version b713c569 plus le grant EXECUTE de produits_norm_nom(text) a authenticated, identique au fichier 9f65c10a hors commentaires. Cas 11 (fuseau NULL) NON TESTE ; Production non mesuree.",
+      "prochaine_action": "GO Production du gerant, demande par Guardian apres cette mesure (7870556538). Mesure de performance de Production a faire a l application (ordre de grandeur attendu : celui de 20261219120000), retour arriere pret. Rien n est applique en Production au 19/12.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-19T16:27:23Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test, lecture du catalogue (ACL, md5(prosrc)), outils/stock-rapprochement2-volume-test.sql (VOLUME-SR2, transaction annulee) et outils/stock-rapprochement2-egalite-json.sql, tete b1a39031 (commentaire 7870556538)",
+        "identite_constatee": "Test, migration appliquee en version b713c569 plus le grant execute on function public.produits_norm_nom(text) to authenticated : etat identique au fichier 9f65c10a hors commentaires ; ACL de nexus_stock_lire_etat_donnees lue : {postgres=X, service_role=X, authenticated=X}, rien pour anon ; md5(prosrc) de nexus_stock_lire_etat_donnees = 40e375a480ed2d464c7290bf09567ec8, inchange ; sites de test nexus-station-test (fuseau America/Martinique) et site-fantome-test ; Production non appliquee.",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian sur Test (commentaire 7870556538), dans ses termes. VOLUME-SR2 (transaction annulee) : cas 1 a 10 et cas 12 OK ; le cas 8 est refuse par check_violation avec code-barres dans le message ; au cas 12 le manager non createur est refuse par la RLS (new row violates row-level security policy for table stock_rapprochement_articles) et le gerant du site insere, voit puis supprime son lien ; EXECUTE de produits_norm_nom verifie : authenticated oui, anon non. Cas 11 NON TESTE : Test refuse un fuseau NULL (le site doit declarer un fuseau horaire IANA), le repli UTC est un code defensif qu aucun site ne peut atteindre aujourd hui. DUREES de nexus_stock_lire_etat_donnees sur le site de Test avec le jeu VOLUME-SR2 en place : 7,6 / 6,9 / 6,8 ms. EGALITE JSON : Test n a aucun lot stock_theorique publie avec lignes, le script n a pas pu poser de lien reel et RIEN n est prouve par ce script pour les produits lies ; mesure : 12 produits sans lien, 36 cles chacun, aucune cle articles_lies_*, JSON identique avec et sans parcours d index (0 ecart, calcule_le exclu) ; le cas produit lie est couvert par VOLUME-SR2 (cas 1 a 9, 40 cles). EXPLAIN : non joue sur Test, volume trop faible ; la mesure de performance de Production reste a faire a l application. Production non appliquee, rien n y a ete mesure ; migration : un GO distinct du gerant.",
+        "moteur": "PostgreSQL (Test, commentaire 7870556538)",
+        "blob_migration": "9f65c10a8d28d56256f44c41d37cad47721097dc",
+        "blob_provenance": "git hash-object supabase/migrations/20261219130000_stock_rapprochement_articles.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
