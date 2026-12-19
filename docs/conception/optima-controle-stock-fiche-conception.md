@@ -175,6 +175,40 @@ Ce choix change le code de #671 : la carte Conseiller et sa liste restent valabl
 - **Jour et Nuit** : texte et bouton sur jetons, mesure de contraste en recette.
 
 ## 9. Les cinq règles de non-surcharge, et la règle 12.10
+
+### 9.1 Les cinq règles de Guardian, une à une
+| # | Règle de non-surcharge | Comment la conception la tient | Épreuve (sans navigateur sauf mention) |
+| --- | --- | --- | --- |
+| 1 | Rien quand n = 0 (ni bloc vide ni place réservée) | la ligne est insérée seulement si `nombre > 0` ; `zoneSimulateur` ne contient aucun conteneur pour elle ; chargement et n = 0 sont identiques au DOM d'aujourd'hui | le HTML du panneau Simulateur, jeu n = 0, est **identique octet pour octet** à celui d'avant le lot ; aucun élément `[data-controle-stock]` dans le DOM |
+| 2 | Une seule ligne compacte, une seule action « Voir », liste au niveau 3 | une ligne, un bouton ; la liste n'existe pas dans le DOM avant le clic | n > 0 : exactement une ligne et un bouton ; avant clic, aucun `.rcl` ; après clic, `aria-expanded="true"` et la liste |
+| 3 | Aucun bloc ni carte d'indicateur en tête d'Optima ; premier écran identique à n = 0 | rien n'est ajouté à l'en-tête, aux cartes de navigation, à la bande ni à `pan-vue` | non-régression du premier écran (section 10) |
+| 4 | Marquage dans la table de décision, seulement sans doublon avec la ligne de l'étape 2 | voir 9.2 : **pas de marquage dans la table** ; une seule des deux informations est gardée, la ligne | `situation` n'a aucune valeur nouvelle : les quatre valeurs de `SITUATIONS_MODE1` sont inchangées ; aucune colonne de plus dans `COLS_M1` |
+| 5 | n et liste du moteur, aucun comptage dans la page ; performances d'Optima inchangées | n = `nombre` de `aControlerAvantReassort` (7.4) ; aucune requête de plus (cache de 15 s) ; aucun script de plus au chargement quand n = 0 | statique : aucun `.length` ni `filter` produisant n dans le code de la ligne ; protocole de mesure de Guardian (section 11) |
+
+### 9.2 Règle 4 : le marquage dans la table fait-il doublon ?
+Faits lus dans le code :
+- la colonne **Situation** de la table (Assortiment) dit la **couverture économique** de la référence : Couvert, Partiel, Aucune vente observée, Non déterminée. C'est un état calculé par le moteur d'Optima à partir des ventes et du stock relevé. « Théorique seul » est d'une autre nature : il dit **d'où vient le stock** (calculé, pas compté), pas ce qu'il couvre ;
+- la « ligne de l'étape 2 » (lecture de 2.3 : le compteur « n à examiner » de Décider et sa liste) compte les références à examiner **selon la règle de couverture** (`LIBELLE_REGLE_A_EXAMINER_MODE1`) : ce n'est **pas** la même population ni la même raison que « stock théorique seul ».
+
+Conclusion honnête : **les deux ne se recouvrent pas, mais les deux nombres se ressemblent** (« à examiner » et « à contrôler ») et peuvent s'appliquer à la même référence. Ajouter une valeur dans la colonne Situation mélangerait deux axes dans une seule colonne (couverture et origine du stock), et ajouterait une troisième mention sur le même produit, ce qui est précisément la surcharge que le gérant refuse.
+
+**Recommandation (arbitrage A5) : garder la ligne seule, ne pas marquer la table.** Le gérant qui prépare une commande voit la ligne et ouvre la liste ; il n'a pas à chercher un repère dans un tableau de références qu'il n'a pas ouvert. Si le gérant veut tout de même un repère, la seule forme sans nouvelle colonne ni nouvelle valeur de Situation est un petit texte écrit « À contrôler » **dans la cellule Référence** des seuls produits concernés, jamais en couleur ni en icône ; c'est l'option de repli, à ne faire qu'après la première recette.
+
+### 9.3 Règle 12.10 : règle, épreuve, mutants
+Chaque épreuve est accompagnée d'au moins un mutant qui la fait rougir (compte rendu de livraison).
+
+| Règle | Épreuve | Mutants |
+| --- | --- | --- |
+| Rien à n = 0 | HTML du Simulateur n = 0 identique ; aucun `[data-controle-stock]` | **« ligne affichée avec n = 0 »** (insertion sans test de `nombre`) ; **« place réservée à n = 0 »** (conteneur vide ou `min-height` dans `zoneSimulateur`) |
+| Une seule ligne, une seule action | n > 0 : une ligne, un bouton « Voir », pas de `.rcl` avant le clic | « liste dans le premier écran » (liste posée dans `pan-vue` ou rendue d'office) ; « deux actions » (second bouton) |
+| Premier écran inchangé | comparaison avant / après (section 10) | **« bloc ajouté en tête d'Optima »** (un élément dans `#achBande`, `.ach-onglets` ou `pan-vue`) ; « liste dans le premier écran » |
+| Aucun comptage dans la page | statique sur le code de la ligne : n = `nombre` | **« comptage dans la page »** (`produits.length` à la place de `nombre`) ; « filtre de produits dans la page pour produire n » |
+| Une seule voix (7.4) | `analyserLigne` et Optima rendent la même population sur un même jeu d'états | « règle dupliquée dans la page » |
+| Pas de doublon avec l'étape 2 | `COLS_M1`, `SITUATIONS_MODE1`, `celluleSituation` inchangés | **« marquage en double avec l'étape 2 »** (nouvelle valeur `a_controler` dans `situation`) |
+| Erreur lisible, sans blocage | moteur qui lève : phrase d'erreur, `zoneSimulateur` entier présent, champs saisissables | « erreur silencieuse » (rien affiché) ; « erreur prise pour n = 0 » |
+| Pas de requête de plus | client simulé : compte des appels RPC identique avant et après | « second appel hors cache » |
+| Pas de chargement à n = 0 | aucun script ni feuille de lexique chargé tant que la ligne n'est pas affichée | « lexique chargé au démarrage » |
+
 ## 10. Épreuve de non-régression du premier écran
 ## 11. Protocole de mesure des performances (pour Guardian)
 ## 12. Découpage en incréments
