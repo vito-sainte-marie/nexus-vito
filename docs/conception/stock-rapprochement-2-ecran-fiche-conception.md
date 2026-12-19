@@ -325,6 +325,37 @@ Fichiers prévus : `test_stock_liens_articles_ecran_<date>.js` (module pur et DO
 Limite assumée : ces épreuves lisent des réponses simulées et le DOM d'un banc. Elles ne prouvent ni la RLS réelle, ni le comportement du moteur sur un lot réel, ni le rendu dans le shell desktop. Ces trois preuves appartiennent à la recette de Guardian sur Test.
 
 ## 11. Découpage en incréments
+
+**Leçon de #671** : Guardian a refusé de fusionner du code sans consommateur. Chaque incrément ci-dessous est donc consommé par la page dès sa livraison.
+
+### Incrément E1 : le cas courant, complet
+
+Le gérant lie un article à un produit, le voit, le retire. C'est le plus petit incrément qui rend un service réel (un lien qu'on ne peut pas défaire serait dangereux, donc le retrait en fait partie).
+
+- Module pur `nexus-stock-liens-articles.js` : choix du lot, statuts, normalisation de nom, filtre, tri, règle `aUnCodeBarres`, règle d'affichage par rôle.
+- `nexus-vocabulaire-stock-liens.js` : les phrases du §8.
+- `nexus-stock-liens-articles.css` : le bloc, avec ses `--t-*`.
+- Page : bloc dans `produit-edit-panel`, lecture paresseuse des liens du site à la première ouverture d'une fiche sans code-barres, liste (dix lignes, recherche et tri au-delà), création, retrait confirmé, états du §7 sauf 7.4, phrases de refus du §6.3.
+- Épreuve R1 à R16 sauf ce qui touche les absents et l'orphelin.
+- Aucune migration, aucune RPC, aucune lecture de Production par le code. `?v=` de la page et de chaque script nouveau.
+
+### Incrément E2 : second article, absents, liens orphelins
+
+- « Ajouter un second article » après le premier lien (A7) ; somme brute annoncée par « somme des articles liés ».
+- Signalement « absent du dernier export » et phrase `liste_absente` (A8), lus de l'état du moteur.
+- Produit qui a reçu un code-barres alors qu'il porte des liens (B6) : phrase `orphelin` et retrait possible pour le gérant.
+- Épreuves correspondantes et leurs mutants.
+
+### Hors incrément, à demander à Guardian
+
+- Mesure de la taille réelle d'un lot (B3) avant E1.
+- Recette visuelle sur Test après chaque incrément, puis GO du gérant pour Production.
+- Le câblage des cartes du Conseiller (#671) et l'incrément 1 d'OPTIMA-CONTROLE-STOCK ne sont pas dans cette fiche.
+
+### Ordre
+
+E1, recette Guardian sur Test, E2, recette. Je ne fusionne ni ne déploie rien.
+
 ## 12. Ce qu'on ne fait pas
 ## 13. Arbitrages, avec ma recommandation
 ## 14. Compte rendu de conformité
