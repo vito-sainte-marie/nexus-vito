@@ -101,6 +101,8 @@ function epreuves(S) {
     return boutons(sans).length === 0 && boutons(avec).length === 0 && une(sans) && une(avec) && sans.includes(v.aucunLien) && avec.includes('Article fictif 0001'); });
   ep('R4 gérant ou créateur autorisé : écriture proposée', () => { const N = M(), v = V();
     const h = N.rendreBloc(vueBase({ ecriture: true, liens: [{ id: 'l1', article: 'Article fictif 0001' }] }), v); return /data-nxl="retirer"/.test(h) && !h.includes(v.droitManager); });
+  ep('R4 la page n\'écrit ni ne retire sans le droit, même si un clic arrive', () => { const g = glue(S.page);
+    return /async function nxlLier\(article\) \{\s*const cible = nxl;\s*if \(!cible \|\| cible\.enEcriture \|\| nxlEcriture\(\) !== true\) return;/.test(g) && /if \(!cible \|\| !lien \|\| nxlEcriture\(\) !== true\) return;/.test(g); });
   ep('R4 l\'accord du site n\'est lu qu\'une fois par la page', () => { const g = glue(S.page);
     return /if \(nxlAcces === undefined && NXL\.aBesoinAccesCreateur\(nxlContexteDroit\(\)\)\)/.test(g) && (g.match(/lireAccesCreateur/g) || []).length === 1; });
   // R5
@@ -312,6 +314,8 @@ async function jouer(S) {
   await mut('R4 la page teste le seul rôle gerant', 'page', "estCreateur: !!(managerCourant && managerCourant.est_createur === true)", "estCreateur: false", 'R4');
   await mut('R4 l\'accord du site relu à chaque ouverture', 'page', "if (nxlAcces === undefined && NXL.aBesoinAccesCreateur", "if (NXL.aBesoinAccesCreateur", 'R4');
   await mut('R4 appel RPC je_suis_createur', 'page', "function nxlProduit(id)", "function nxlRpc() { return nexusClient.rpc('je_suis_createur'); }\n  function nxlProduit(id)", 'R4');
+  await mut('R4 la page crée un lien sans vérifier le droit', 'page', 'if (!cible || cible.enEcriture || nxlEcriture() !== true) return;', 'if (!cible || cible.enEcriture) return;', 'R4');
+  await mut('R4 la page retire un lien sans vérifier le droit', 'page', 'if (!cible || !lien || nxlEcriture() !== true) return;', 'if (!cible || !lien) return;', 'R4');
   // R5
   await mut('R5 fenêtre portée à 11', 'mod', 'const FENETRE = 10;', 'const FENETRE = 11;', 'R5');
   await mut('R5 fenêtre retirée', 'mod', 'sel.slice(0, FENETRE).map', 'sel.slice().map', 'R5');

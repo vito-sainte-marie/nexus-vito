@@ -771,7 +771,7 @@
 
   async function nxlLier(article) {
     const cible = nxl;
-    if (!cible || cible.enEcriture) return;
+    if (!cible || cible.enEcriture || nxlEcriture() !== true) return;
     cible.enEcriture = article; cible.message = null; nxlRendre();
     const r = await NXL.creerLien(nexusClient, siteId, cible.produitId, article);
     cible.enEcriture = null;
@@ -797,7 +797,7 @@
   async function nxlRetirer(lienId) {
     const cible = nxl;
     const lien = (nxlLiensSite || []).filter(l => l.id === lienId)[0];
-    if (!cible || !lien) return;
+    if (!cible || !lien || nxlEcriture() !== true) return;
     const r = await NXL.retirerLien(nexusClient, lienId);
     cible.confirmation = null;
     if (r.cle) { cible.message = NXL.phraseErreur(NXV, r.cle, ''); if (nxl === cible) nxlRendre(); return; }
