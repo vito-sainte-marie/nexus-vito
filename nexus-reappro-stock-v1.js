@@ -158,7 +158,7 @@
   // (NexusStock.aControlerAvantReassort) : ni cette fonction ni une page ne comptent. Les textes viennent de nexus-vocabulaire.js ;
   // sans lui, aucune carte n'est inventée avec des mots en dur.
   function carteGroupee(controle){
-    const V=(typeof window!=='undefined' && window.NexusVocab && window.NexusVocab.stockRapprochement) ? window.NexusVocab.stockRapprochement.carteTheoriqueSeul : null;
+    const V=(typeof window!=='undefined' && window.NexusVocabStockControle) ? window.NexusVocabStockControle.carteTheoriqueSeul : null;
     if(!V||!controle||!(controle.nombre>0)) return null;
     return {
       candidate_id:'REAPPRO-theorique_seul', ruleId:'R-REAPPRO-THEORIQUE_SEUL', rang:3, moteur:'stock',

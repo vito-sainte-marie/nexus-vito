@@ -376,6 +376,16 @@
     .ach-an-tete .ach-combo{max-width:420px;}
   }
   /* Simulateur */
+  /* OPTIMA-CONTROLE-STOCK (incr. 2) : la ligne en tête du Simulateur et son dépli. Jetons --t-* seulement ; aucune couleur en dur, aucun mouvement. */
+  #achControleStock{margin:0 0 12px;}
+  .oc-ligne{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:8px 12px; background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .oc-texte{flex:1 1 220px; min-width:0; margin:0; font:500 14px/1.4 var(--sans); color:var(--t-text); overflow-wrap:anywhere;}
+  .oc-voir:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+  .oc-depli{margin-top:8px; padding:12px; background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px;}
+  .oc-depli[hidden]{display:none;}
+  .oc-depli-titre{margin:0 0 4px; font:600 14px/1.3 var(--sans); color:var(--t-text);}
+  .oc-depli-texte{margin:0 0 8px; font:400 13px/1.4 var(--sans); color:var(--t-mid);}
+  .oc-erreur{margin:0; font:400 13px/1.4 var(--sans); color:var(--t-mid);}
   .ach-sim{display:grid; grid-template-columns:minmax(0,1fr); gap:12px;}
   @media (min-width:900px){ .ach-sim{grid-template-columns:minmax(0,5fr) minmax(0,7fr);} }
   .ach-params{padding:12px 14px; display:grid; gap:10px;}
@@ -401,7 +411,7 @@
 <!-- Scripts dans <head>, comme Cockpit (R4) : le bandeau d'environnement posé par le build se pose avant le premier rendu, sinon il décale la page. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261221o1"></script>
+<script src="nexus-auth.js?v=20261222o2"></script>
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261214q1"></script>
 <script src="nexus-montant.js?v=20261215-pa1a"></script>
@@ -413,7 +423,7 @@
 <script src="nexus-marge.js"></script>
 <script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
 <script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
-<script src="nexus-stock-moteur.js?v=20261221o1"></script>
+<script src="nexus-stock-moteur.js?v=20261222o2"></script>
 <script src="nexus-achats-moteur.js?v=20261217-pa6b"></script>
 <script src="nexus-rapprochement.js?v=20261216-pa3m1"></script>
 <script src="nexus-achats-import.js?v=20261217-pa6b"></script>
@@ -1380,7 +1390,7 @@ function peutVoirAchats(employee) {
       const n = (x) => (x === null || x === undefined || x === '' || !isFinite(Number(x))) ? null : Number(x);
       E.params = { quantite: '', prix_achat_ht: texteNombre(n(l.pa_ht)), prix_vente_ht: texteNombre(n(l.pv_ht)), ventes_30j: texteNombre(MOT().ventes30jMode1(l)), stock_initial: texteNombre(n(l.stock)), delai_jours: texteNombre(delaiDefaut()) };
     }
-    $('pan-simulateur').innerHTML = zoneSimulateur();
+    ecrireSimulateur();
     const sr = $('achSimRef'), F = (k) => fiab(fiabSim(k));
     if (sr && P) sr.innerHTML = 'Simulation préremplie depuis le relevé pour ' + esc(P.libelle) + '. <span data-pastilles-m1="1">Stock relevé ' + F('stock_initial') + ' Prix d\'achat ' + F('prix_achat_ht') + ' Prix de vente ' + F('prix_vente_ht') + ' Ventes sur 30 jours ' + F('ventes_30j') + '</span>';
   }
@@ -1389,7 +1399,7 @@ function peutVoirAchats(employee) {
     const r = REFS_PAR_ID()[id], c = r && r.commande;
     choisirRef(id); E.simRef = id;
     if (r) E.params = { quantite: texteNombre(c ? c.quantite : null), prix_achat_ht: texteNombre(val(r.prix_achat_ht)), prix_vente_ht: texteNombre(val(r.prix_vente_ht)), ventes_30j: texteNombre(val(r.ventes_fenetre)), stock_initial: texteNombre(r.analyse ? val(r.analyse.stock_initial) : val(r.stock)), delai_jours: texteNombre(r.delai_fournisseur_jours === null || r.delai_fournisseur_jours === undefined ? delaiDefaut() : r.delai_fournisseur_jours) };
-    $('pan-simulateur').innerHTML = zoneSimulateur();
+    ecrireSimulateur();
     const n = $('achSimRef'); if (n && r) n.textContent = 'Simulation préremplie pour ' + r.libelle + '.';
   }
   function simulerRef(id) { if (!REFS()[id]) return; preremplir(id); aller('simulateur', false, true); }
@@ -1452,7 +1462,7 @@ function peutVoirAchats(employee) {
   function memoriserHauteur() { try { localStorage.setItem(CLE_HAUTEUR, JSON.stringify({ w: window.innerWidth, h: Math.round($('achCorps').getBoundingClientRect().height) })); } catch (e) { /* stockage indisponible */ } }
   function demarrer() {
     const memo = lireRefMemorisee(); if (memo && REFS()[memo]) E.ref = memo;
-    rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); brancher();
+    rendreVue(); ecrireSimulateur(); brancher();
     if (E.ref && REFS()[E.ref]) preremplir(E.ref);   // fiche 5.4 : accès direct = la référence mémorisée de la session, sinon valeurs d'origine
     const depuisAdresse = () => { const h = (location.hash || '').replace('#', ''); return IDS_ESPACES.indexOf(h) >= 0 ? h : 'vue'; };
     aller(depuisAdresse(), true);
@@ -1478,6 +1488,30 @@ function peutVoirAchats(employee) {
     $('achCorps').innerHTML = '<p class="ach-prepa carte-op" role="status">Optima est réservé aux gérants et aux managers de la station.</p>';
     $('achCorps').setAttribute('data-synthese', 'pret');
     document.querySelectorAll('.ach-onglets, .opt-actif-mobile').forEach((o) => { o.hidden = true; });
+  }
+  /* ---------- Contrôle du stock avant réassort (OPTIMA-CONTROLE-STOCK, incr. 2) ----------
+     La page ne compte rien : n et la liste viennent de NexusStock.aControlerAvantReassort. La lecture passe par NexusStock.chargerEtat (cache de 15 s du moteur,
+     aucune requête de plus) et ne dépend pas du réglage de réassort global (A3). À n = 0, aucun fichier de plus n'est demandé (A4) ; la ligne est insérée seulement s'il y a n > 0 ou une erreur. */
+  const CONTROLE_FICHIERS = { css: 'nexus-reappro-carte-liste.css', js: ['nexus-vocabulaire-stock-controle.js', 'nexus-reappro-carte-liste.js', 'nexus-optima-controle-stock.js'] };
+  let CONTROLE = null, CONTROLE_CHARGE = null, CONTROLE_SEQ = 0;
+  function chargerControle() {
+    if (CONTROLE_CHARGE) return CONTROLE_CHARGE;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = NexusBuild.versionner(CONTROLE_FICHIERS.css); document.head.appendChild(l);
+    CONTROLE_CHARGE = Promise.all(CONTROLE_FICHIERS.js.map((src) => new Promise((ok, ko) => { const x = document.createElement('script'); x.src = NexusBuild.versionner(src); x.onload = ok; x.onerror = ko; document.head.appendChild(x); })))
+      .then(() => { CONTROLE = CONTROLE || window.NexusOptimaControleStock.creer({ racine: $('pan-simulateur'), document }); return CONTROLE; })
+      .catch((e) => { CONTROLE_CHARGE = null; throw e; });
+    return CONTROLE_CHARGE;
+  }
+  function ecrireSimulateur() { $('pan-simulateur').innerHTML = zoneSimulateur(); if (CONTROLE) CONTROLE.monter(); }
+  function montrerControle(resultat) {   // resultat : { nombre, produits } du moteur, ou { erreur: true }
+    if (!resultat.erreur && !(resultat.nombre > 0)) { if (CONTROLE) CONTROLE.mettre(resultat); return Promise.resolve(); }   // rien à dire : rien n'est chargé
+    return chargerControle().then((c) => { c.mettre(resultat); }).catch(() => { /* fichiers illisibles : la préparation de commande reste possible */ });
+  }
+  function lireControle() {
+    const seq = ++CONTROLE_SEQ, M = window.NexusStock;
+    const fin = (r) => { if (seq === CONTROLE_SEQ) montrerControle(r); };
+    if (!M || !M.chargerEtat || !M.aControlerAvantReassort || !EMP) { fin({ erreur: true }); return; }
+    M.chargerEtat(EMP.site_id).then((etats) => { fin(M.aControlerAvantReassort(etats)); }).catch(() => { fin({ erreur: true }); });
   }
   /* Données : l'adaptateur des imports (nexus-achats-import.js), site du compte seulement. Une lecture par source à l'ouverture, aucune requête par référence. */
   let EMP = null, FRAICHEUR, LECTURE = null;
@@ -1513,7 +1547,7 @@ function peutVoirAchats(employee) {
     $('achCorps').setAttribute('data-state', 'refresh');
     LECTURE = chargerVue(periodeChoisie(), relecture).then((jeu) => {
       installer(jeu);
-      rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); aller(E.onglet, true); apresRendu(jeu);
+      rendreVue(); ecrireSimulateur(); aller(E.onglet, true); apresRendu(jeu); lireControle();
     }).catch(erreurLecture).finally(() => { LECTURE = null; const c = $('achCorps'); if (c) c.setAttribute('data-state', 'ready'); });
     return LECTURE;
   }
@@ -1533,7 +1567,7 @@ function peutVoirAchats(employee) {
     if (!nexusRequireGestion(employee, { createur: true })) return;
     if (!peutVoirAchats(employee)) { preparation(); return; }   // garde AVANT toute donnée : aucune lecture n'est faite
     EMP = employee;
-    try { installer(await chargerVue(null, false)); demarrer(); apresRendu(JEU); surveillerRetour(); }
+    try { installer(await chargerVue(null, false)); demarrer(); apresRendu(JEU); lireControle(); surveillerRetour(); }
     catch (e) { erreurLecture(); }
   });
 })();
