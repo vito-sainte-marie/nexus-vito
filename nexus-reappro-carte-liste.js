@@ -1,14 +1,14 @@
 // NEXUS : liste du détail de la carte Conseiller « n produits à contrôler physiquement » (STOCK-RAPPROCHEMENT, A7).
 // Cette couche ne calcule RIEN : `carte.nombre` et `carte.produits` viennent du moteur (nexus-reappro-stock-v1.js) ; le nombre affiché est `carte.nombre`.
 // Ne sont faits ici que l'affichage : au plus 10 lignes visibles, et, quand le moteur annonce plus de 10 produits, une recherche et un tri.
-// Aucun mot en dur : les phrases viennent de NexusVocab.stockRapprochement.liste (nexus-vocabulaire.js). Aucune couleur en dur, aucun emoji.
+// Aucun mot en dur : les phrases viennent de NexusVocabStockControle.liste (nexus-vocabulaire-stock-controle.js). Aucune couleur en dur, aucun emoji.
 (function (global) {
   'use strict';
   const LIGNES_VISIBLES = 10;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  // état : { recherche: string, tri: 'article' | 'categorie' } ; V : NexusVocab.stockRapprochement.liste
+  // état : { recherche: string, tri: 'article' | 'categorie' } ; V : NexusVocabStockControle.liste
   function lignesVisibles(carte, etat, V) {
     let l = (carte.produits || []).slice();
     const q = norm((etat && etat.recherche) || '').trim();
@@ -19,7 +19,7 @@
   }
 
   function html(carte, etat, V) {
-    V = V || (global.NexusVocab && global.NexusVocab.stockRapprochement && global.NexusVocab.stockRapprochement.liste);
+    V = V || (global.NexusVocabStockControle && global.NexusVocabStockControle.liste);
     if (!carte || !V || !(carte.nombre > 0)) return '';
     const vis = lignesVisibles(carte, etat || {}, V);
     const plus = carte.nombre > LIGNES_VISIBLES;
