@@ -78,7 +78,7 @@ Règle voulue par le gérant : même employé, même page, moins de 5 minutes = 
 | Option | Principe | Avantages | Défauts et coûts |
 |---|---|---|---|
 | **Client seul** | `localStorage` : on n'envoie pas si la même page a été notée il y a moins de 5 minutes | aucune requête inutile, aucun coût base | non garanti : deux onglets, deux appareils, stockage vidé, client modifié ; l'application peut être contournée par n'importe quel script qui appelle l'API avec sa session |
-| **Contrainte en base** (recommandée, avec le client) | index unique `(site, employee_id, page, tranche)` ; l'application insère avec `on conflict do nothing` (PostgREST : `Prefer: resolution=ignore-duplicates`) | garantie côté serveur, aucune fonction, aucun `SECURITY DEFINER`, aucun privilège de plus ; course entre deux onglets impossible | **tranches fixes de 5 minutes en UTC, pas fenêtre glissante** : deux ouvertures à 12:04:50 et 12:05:10 donnent deux lignes (20 secondes d'écart, deux tranches). Le garantie exacte est « au plus un événement par page, par employé et par tranche de 5 minutes ». Le nombre de lignes reste borné (au plus 288 par page et par jour) |
+| **Contrainte en base** (recommandée, avec le client) | index unique `(site, employee_id, page, tranche)` ; l'application insère avec `on conflict do nothing` (PostgREST : `Prefer: resolution=ignore-duplicates`) | garantie côté serveur, aucune fonction, aucun `SECURITY DEFINER`, aucun privilège de plus ; course entre deux onglets impossible | **tranches fixes de 5 minutes en UTC, pas fenêtre glissante** : deux ouvertures à 12:04:50 et 12:05:10 donnent deux lignes (20 secondes d'écart, deux tranches). La garantie exacte est « au plus un événement par page, par employé et par tranche de 5 minutes ». Le nombre de lignes reste borné (au plus 288 par page et par jour) |
 | **RPC** `enregistrer_page_consultee(p_page)` | une fonction qui calcule site et employé elle-même et refuse si une ligne de moins de 5 minutes existe | fenêtre glissante exacte, une seule voie d'écriture, la table peut même ne plus accorder `INSERT` | **un privilège nouveau** : `SECURITY DEFINER` donc `row_security`, `search_path` fixé, filtre `site` obligatoires, `grant execute` à `authenticated` seul, `revoke` de `public` et `anon` ; une course entre deux appels simultanés exige un verrou (`pg_advisory_xact_lock`) ou, de toute façon, l'index unique ; une requête de lecture de plus à chaque écriture |
 
 **Recommandation** : client (confort, économie) **plus** contrainte en base (garantie), sans RPC. Elle ne demande aucun privilège nouveau, ce que Guardian a posé comme règle. Le prix, à arbitrer par le gérant : « moins de 5 minutes » devient « une fois par tranche de 5 minutes ». Si la fenêtre glissante stricte est exigée, la RPC ci-dessus est proposée **sans être écrite**, avec ses garde-fous : `security definer`, `set search_path = public`, `set row_security = off` avec `site = (select current_employee_site_id())` et `employee_id = auth.uid()` écrits dans la requête, `revoke all on function ... from public, anon`, `grant execute ... to authenticated`, et épreuves de RLS identiques à celles de 12.
@@ -97,3 +97,108 @@ Règle voulue par le gérant : même employé, même page, moins de 5 minutes = 
 - Tous les rôles connectés écrivent sur leur propre compte (caissier, pompiste, renfort, manager, gérant). C'est précisément ce que le gérant demande de mesurer. La section 9 en tire les conséquences.
 - **Le créateur en consultation d'un autre site n'écrit rien** (`employee.consultation_externe === true`, où `nexusRequireAuth` remplace `site_id` par le site consulté). Sans cette règle, le créateur apparaîtrait comme employé d'un site qui n'est pas le sien, et la politique d'insertion (4.1) le refuserait de toute façon. Sur son propre site, il écrit comme les autres.
 - Un compte sans `site_id` est déjà déconnecté plus haut : aucun cas à traiter.
+
+## 4. Sécurité
+
+Référence de motif : la RLS de `stock_rapprochement_articles` (migration `20261219130000`), avec les pièges déjà appris, repris un par un en 4.4.
+
+### 4.1 Politiques (proposées)
+
+| Droit | Qui | Condition |
+|---|---|---|
+| `insert` | `authenticated` | `employee_id = (select auth.uid())` **et** `site = (select current_employee_site_id())` |
+| `select` | `authenticated` | `((select current_employee_role()) = 'gerant' and site = (select current_employee_site_id()))` **ou** `((select je_suis_createur()) and exists (select 1 from sites s where s.site_id = pages_consultees.site and s.acces_createur_autorise = true))` |
+| `update` | personne | aucune politique, aucun grant |
+| `delete` | personne (application) | aucune politique, aucun grant ; la purge passe par `pg_cron` (5) |
+
+Écart volontaire avec le motif de `stock_rapprochement_articles` : **le manager n'a pas la lecture** (la table de référence l'accorde au manager et au gérant). La demande du gérant dit « gérant du site et créateur autorisé » : un manager lirait les consultations de ses collègues et de son propre gérant, ce que la demande n'a pas écrit. Arbitrage A3.
+
+L'insertion n'a pas de branche « créateur » : le créateur en consultation d'un autre site n'écrit pas (3.4), et sur son site il écrit comme employé.
+
+### 4.2 Droits de table
+
+```
+revoke all on public.pages_consultees from public;
+revoke all on public.pages_consultees from anon;
+revoke all on public.pages_consultees from authenticated;
+grant select on public.pages_consultees to authenticated;
+grant insert (site, employee_id, page) on public.pages_consultees to authenticated;
+```
+
+- `anon` et `public` fermés **tous les deux** (un `revoke from public` seul ne ferme pas `anon`, leçon déjà apprise).
+- `insert` accordé **par colonnes** : le client ne peut pas écrire `vue_le` ni `tranche` ni `id`. L'heure est celle du serveur, donc une consultation ne peut être ni antidatée ni postdatée. Le test de RLS vérifie qu'un `insert` qui nomme `vue_le` est refusé (`42501`).
+- `TRUNCATE` fermé par le `revoke all` (technique de `20261016230000` l.403-411 déjà employée) ; l'épreuve interroge `has_table_privilege` pour chaque droit, un appel par droit.
+- Pas de séquence (clé `uuid`), donc rien à fermer de ce côté.
+- `select` accordé par table entière : les colonnes (`site`, `employee_id`, `page`, `vue_le`) sont toutes destinées au gérant ; **la RLS filtre les lignes, jamais les colonnes** : il n'y a aucune colonne confidentielle à cacher, c'est précisément pourquoi la table n'en porte pas d'autre (2.2).
+- Garde multisite : `zz_nexus_site_garde` (`nexus_garde_site_ligne('site')`) posé comme sur `stock_rapprochement_articles`, en plus de la politique.
+
+### 4.3 Fonctions appelées par les politiques
+
+Les politiques appellent `current_employee_role()`, `current_employee_site_id()`, `je_suis_createur()`, et `auth.uid()`. Elles servent déjà d'autres tables au même rôle `authenticated` : l'incrément de migration **liste leur `EXECUTE`** pour `authenticated` dans l'épreuve (piège appris : une politique ou un CHECK qui appelle une fonction sans `EXECUTE` fait échouer l'écriture avec `42501`, pas la lecture). Aucune fonction nouvelle, donc aucun `grant execute` nouveau, **sauf** la fonction de résumé de l'écran (7.2), proposée en `SECURITY INVOKER`, avec un `grant execute` à `authenticated` seul et un `revoke` de `public` et `anon`.
+
+### 4.4 Pièges connus et réponse
+
+| Piège | Réponse dans la conception |
+|---|---|
+| `grant execute` manquant sur une fonction appelée par politique ou CHECK | listé et éprouvé (4.3) ; le CHECK de `page` est une expression régulière pure, sans fonction |
+| `revoke from public` seul ne ferme pas `anon` | les deux `revoke`, épreuve `has_table_privilege('anon', ...)` pour chaque droit |
+| `TRUNCATE` ouvert par les privilèges par défaut | `revoke all` avant `grant`, épreuve par droit |
+| Une vue hérite des privilèges par défaut | pas de vue dans cette conception ; le résumé est une fonction `SECURITY INVOKER` (la RLS de l'appelant s'applique). Si une vue est préférée plus tard : `security_invoker = true`, `revoke all` de `anon` et `public`, épreuve de rôle |
+| `excluded.*` exige `SELECT` | l'insertion est `on conflict do nothing` : pas d'`excluded`, pas de `do update`. `insert ... returning` n'est pas utilisé (l'employé n'a pas de droit `select` sur ses lignes, voir ci-dessous) |
+| Un `upsert` valide la ligne avant le conflit | la ligne de remplacement doit déjà passer la politique et le CHECK ; elle les passe (elle est identique) |
+| La RLS ne masque pas les colonnes | aucune colonne secrète (2.2) |
+| Une alerte `raise exception` qui ne s'arrête pas / message de refus lu à tort | l'épreuve vérifie le code (`42501` pour un droit, `23514` pour un CHECK, `23505` jamais exposé puisque `do nothing`) et non un message |
+
+L'employé ordinaire n'a **aucun droit de lecture** sur la table : il ne peut pas relire son propre historique. C'est cohérent avec la finalité (9) et évite qu'un compte compromis serve à lire l'activité des autres ; la question de lui offrir une lecture de ses propres lignes est posée en A8.
+
+### 4.5 Aucune RPC `SECURITY DEFINER` n'est nécessaire
+
+Ni pour l'écriture (3.2, contrainte en base), ni pour la lecture (7.2, `SECURITY INVOKER`), ni pour la purge (5.2, tâche `pg_cron` sous le rôle propriétaire de la base, pas de fonction appelable). La seule RPC `SECURITY DEFINER` possible est celle de 3.2, si la fenêtre glissante stricte est exigée. Dans ce cas, c'est un **privilège nouveau soumis à Guardian**, avec les garde-fous listés.
+
+## 5. Conservation
+
+### 5.1 Durée proposée : 90 jours (arbitrage A4, gérant)
+
+- 90 jours couvrent un trimestre : assez pour voir une tendance d'usage, pas assez pour constituer l'historique d'une personne sur l'année.
+- Plus long : plus de données personnelles sans question métier qui l'exige. Plus court (30 jours) : l'écran 90 jours ne tiendrait plus.
+- La durée est écrite **une seule fois**, dans la tâche de purge (5.2) et dans la phrase d'information de l'écran (7.3), lue de la même constante côté page.
+
+### 5.2 Méthode de purge
+
+- **Qui la lance** : `pg_cron`, une tâche quotidienne (`cron.schedule`), exécutée par le rôle propriétaire de la base, déjà utilisé dans le dépôt (`20260731122041`). **Aucun `DELETE` n'est accordé à l'application.**
+- **Quoi** : `delete from public.pages_consultees where vue_le < now() - interval '90 days'`, en une instruction. Au volume de 6, cela ne demande ni lot ni fenêtre de maintenance. Pas de fonction publique appelable : la commande est dans la définition de la tâche.
+- **Avec quel droit** : celui du rôle qui crée la tâche (propriétaire). Ni `authenticated`, ni `anon`, ni `service_role` côté application.
+- **Preuve** : l'épreuve de migration contrôle que la tâche existe (`cron.job`), que sa commande contient `interval '90 days'` et que `has_table_privilege('authenticated', 'pages_consultees', 'delete')` est faux.
+- **Hors purge** : la suppression d'un employé efface ses lignes (`on delete cascade`). Pas d'effacement à la demande par l'application ; une demande d'effacement se traite côté base, par le créateur, hors de l'application, et relève de la section 9.
+- **Alternative écartée** : partitions mensuelles supprimées en bloc. Plus rapide à purger, mais complexité (partitions à créer à l'avance, index unique par partition) sans bénéfice à ce volume.
+- **Alternative écartée** : purge à la demande du gérant par un bouton. Elle exigerait un `DELETE` ou une RPC ouverts à l'application, donc un privilège nouveau.
+
+## 6. Volume et performance
+
+### 6.1 Calcul, hypothèses nommées (aucun chiffre réel)
+
+| Hypothèse | Valeur basse | Valeur haute |
+|---|---|---|
+| H1 : comptes actifs sur la station | 8 | 20 |
+| H2 : part de ces comptes qui ouvrent NEXUS un jour donné | 60 % | 100 % |
+| H3 : pages distinctes ouvertes par personne et par jour, après dédoublonnage | 8 | 60 |
+| H4 : jours de conservation | 90 | 90 |
+
+- Événements par jour = H1 × H2 × H3. Bas : 8 × 0,6 × 8 = **38**. Haut : 20 × 1,0 × 60 = **1 200**. Valeur centrale : 12 comptes × 0,8 × 25 pages = **240**.
+- Plafond théorique par employé, dédoublonnage 3.2 compris : au plus une ligne par page et par tranche de 5 minutes, soit 288 par page et par jour ; avec 71 pages, 20 448 par employé et par jour. Ce plafond ne se rencontre pas en usage ; il borne seulement un client défectueux (A6 : faut-il un second garde-fou ?).
+- Lignes conservées à 90 jours : bas 3 420 ; central 21 600 ; haut **108 000**.
+- Taille de ligne : environ 100 octets de données, trois index (clé, `(site, vue_le)`, `(site, employee_id, vue_le)`, plus l'index unique du dédoublonnage), soit au plus 300 octets par ligne tout compris. Haut : 108 000 × 300 ≈ **32 Mo**. Central : environ 6,5 Mo.
+- Cette estimation vaut **par station**. Le nombre de stations multiplie, il ne change pas la forme (8).
+
+### 6.2 Index
+
+- `(site, vue_le)` : la période d'un site (résumé, 7.2) et la purge.
+- `(site, employee_id, vue_le)` : le détail d'une personne sur une période.
+- Unique `(site, employee_id, page, tranche)` : le dédoublonnage (3.2). Son préfixe recoupe l'index précédent ; on garde les deux, le second sert un tri par date que l'unique ne sert pas.
+- L'épreuve de forme vérifie leur présence et leur ordre de colonnes. La mesure de plan (`explain`) est un script de `outils/`, joué par Guardian seul, comme pour STOCK-RAPPROCHEMENT-2.
+
+### 6.3 Aucune requête lourde au chargement
+
+- **Écriture** : une insertion par page et par tranche, en tâche de fond. Pas de lecture préalable (le dédoublonnage est dans `localStorage` puis dans l'index).
+- **Lecture** : uniquement sur la page de suivi, et jamais au chargement des autres pages. Aucune page existante ne lit `pages_consultees`.
+- **Pas de compteur mis à jour à chaque écriture**, pas de déclencheur d'agrégation : le résumé se calcule à la lecture (7.2), sur au plus 108 000 lignes d'un site, avec index.
