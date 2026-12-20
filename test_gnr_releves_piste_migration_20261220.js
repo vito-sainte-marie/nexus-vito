@@ -53,10 +53,18 @@ function epreuve(src) {
   if ((mig.match(/security definer/gi) || []).length !== 1 || !/set search_path to 'public'/.test(mig)) f.push('security definer : une seule fonction (la fonction remplacée), search_path inchangé');
   if (/\bgrant\b|\brevoke\b|create policy|alter policy|drop policy|row_security|enable row level|disable row level|security invoker/i.test(mig)) f.push('privilège, politique ou row_security touchés');
   if (!/drop constraint if exists carburant_index_valeurs_pompe_check/.test(mig) || !/set local lock_timeout = '3s'/.test(mig) || !/^begin;/m.test(mig) || !/^commit;/m.test(mig)) f.push('transaction, lock_timeout ou drop if exists absents');
-  // La fonction remplacée : six chiffres pour SP et GO, sept pour le GNR sans troncature, un seul contrôle fixe à six chiffres (branche non GNR).
-  if (!/v_produit = 'GNR'/.test(mig) || !/p_nouvelle_valeur_decenium <> p_nouvelle_valeur_sept_chiffres/.test(mig) || (mig.match(/\^\[0-9\]\{6\}\$/g) || []).length < 2) f.push('la fonction ne distingue pas le GNR (sept chiffres)');
-  if (/p_nouvelle_valeur_decenium !~ '\^\[0-9\]\{6\}\$' then\s+raise exception 'VALEUR_DECENIUM_INVALIDE' using errcode = 'P0001';\s+end if;\s+\n?\s*select v\.site/.test(mig)) f.push('contrôle fixe à six chiffres avant la lecture du produit');
-  for (const x of ['MOTIF_REQUIS', 'VALEUR_SEPT_CHIFFRES_INVALIDE', 'VALEUR_INTROUVABLE', 'AUTRE_SITE', 'ROLE_NON_AUTORISE', 'carburant_index_corrections']) if (!mig.includes(x)) f.push('le corps de la fonction a perdu ' + x);
+  // La fonction remplacée : une seule condition change ; le produit est lu dans la ligne, jamais dans un paramètre ; tout le reste du corps est celui de 20261016230000.
+  const cond = /if p_nouvelle_valeur_decenium !~ \(case when \(select (\w+)\.produit from carburant_index_valeurs \1 where \1\.id = p_valeur_id\) = 'GNR' then '([^']+)' else '([^']+)' end\) then/.exec(mig);
+  if (!cond) f.push('la condition du contrôle Decenium ne lit pas le produit de la ligne (sous-requête sur p_valeur_id)');
+  else {
+    if (cond[2] !== '^[0-9]{7}$' || cond[3] !== '^[0-9]{6}$') f.push('sept chiffres pour le GNR, six sinon : ' + cond[2] + ' / ' + cond[3]);
+    // Corrections rejouées : (produit de la ligne, valeur Decenium proposée) -> acceptée ?
+    for (const [nom, prod, v, att] of [['correction GNR à 7 chiffres', 'GNR', '0012345', true], ['correction GNR à 6 chiffres', 'GNR', '012345', false], ['correction SP à 6 chiffres', 'SP', '123456', true], ['correction SP à 7 chiffres', 'SP', '0123456', false], ['correction GO à 7 chiffres', 'GO', '1234567', false], ['correction GO à 6 chiffres', 'GO', '234567', true], ['ligne introuvable, 6 chiffres', null, '123456', true]]) {
+      const accepte = new RegExp(prod === 'GNR' ? cond[2] : cond[3]).test(v); if (accepte !== att) f.push(nom + ' : ' + accepte + ' au lieu de ' + att);
+    }
+  }
+  const o = lire('supabase/migrations/20261016230000_creer_carburant_index_releves_piste.sql'), corps = t => { const a = t.indexOf('create or replace function public.carburant_index_corriger_valeur('); return t.slice(a, t.indexOf('$$;', t.indexOf('as $$', a)) + 3).replace(/ {2}if p_nouvelle_valeur_decenium !~ [^\n]*then\n/, 'CONDITION\n'); };
+  if (src.mig.indexOf('create or replace function public.carburant_index_corriger_valeur(') < 0 || corps(src.mig) !== corps(o)) f.push('le corps de la fonction diffère de 20261016230000 ailleurs que dans la condition Decenium');
   // Retour arrière : refuse s'il existe des lignes GNR, ne supprime rien, rétablit 1 à 4, GO et SP, six chiffres, la fonction d'origine.
   if (!src.ret || !/do \$garde\$/.test(ret)) f.push('retour arrière absent ou sans garde');
   else {
@@ -87,9 +95,11 @@ const MUTANTS = [
   ['pompe 5 avec SP (cohérence retirée)', 'mig', s => rep(s, "check ((pompe = 5) = (produit = 'GNR'))", "check (pompe is not null)")],
   ['GNR admis sur une autre pompe (cohérence à sens unique)', 'mig', s => rep(s, "check ((pompe = 5) = (produit = 'GNR'))", "check (pompe <> 5 or produit = 'GNR')")],
   ['GNR tronqué admis', 'mig', s => rep(s, "check (produit <> 'GNR' or valeur_decenium = valeur_sept_chiffres)", "check (true)")],
-  ['fonction restée à six chiffres fixes', 'mig', s => rep(s, "  if v_produit = 'GNR' then", "  if false then")],
-  ['fonction sans le contrôle du GNR sans troncature', 'mig', s => rep(s, "p_nouvelle_valeur_decenium <> p_nouvelle_valeur_sept_chiffres", "false")],
-  ['contrôle fixe à six chiffres avant la lecture du produit', 'mig', s => rep(s, "'^[0-9]{6,7}$' then", "'^[0-9]{6}$' then")],
+  ['6 chiffres pour tout (condition fixe)', 'mig', s => rep(s, "(case when (select v0.produit from carburant_index_valeurs v0 where v0.id = p_valeur_id) = 'GNR' then '^[0-9]{7}$' else '^[0-9]{6}$' end)", "'^[0-9]{6}$'")],
+  ['condition lue sur un paramètre du client', 'mig', s => rep(s, "(select v0.produit from carburant_index_valeurs v0 where v0.id = p_valeur_id) = 'GNR'", "p_confirmation_exceptionnelle")],
+  ['GNR à 6 chiffres, SP à 7 (branches permutées)', 'mig', s => rep(s, "then '^[0-9]{7}$' else '^[0-9]{6}$' end", "then '^[0-9]{6}$' else '^[0-9]{7}$' end")],
+  ['corps de la fonction modifié ailleurs', 'mig', s => rep(s, "raise exception 'MOTIF_REQUIS' using errcode = 'P0001';", "raise exception 'MOTIF_REQUIS' using errcode = 'P0002';")],
+  ['search_path de la fonction changé', 'mig', s => rep(s, " set search_path to 'public'\nas $$", " set search_path to 'public', 'pg_temp'\nas $$")],
   ['grant ajouté', 'mig', s => s.replace(/commit;\s*$/, "grant execute on function public.carburant_index_corriger_valeur(uuid,text,text,boolean,text,boolean) to anon;\ncommit;\n")],
   ['politique ajoutée', 'mig', s => s.replace(/commit;\s*$/, "create policy x on public.carburant_index_valeurs for select using (true);\ncommit;\n")],
   ['fonction security definer nouvelle', 'mig', s => s.replace(/commit;\s*$/, "create or replace function public.gnr_nouvelle() returns void language sql security definer as $f$ select 1 $f$;\ncommit;\n")],
