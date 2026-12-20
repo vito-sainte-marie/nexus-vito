@@ -75,11 +75,12 @@ function epreuve(src) {
     if (!/create or replace function public\.carburant_index_corriger_valeur/.test(ret) || /GNR/.test(ret.split('create or replace function')[1] || '')) f.push('le retour ne rétablit pas la fonction d\'origine');
     if (/drop constraint if exists carburant_index_valeurs_pompe5_gnr_check/.test(ret) === false || !/gnr_sans_troncature_check/.test(ret)) f.push('le retour ne retire pas les deux contraintes ajoutées');
   }
-  // Qualification : entrée présente, mesure et valide_par vides (c'est Guardian qui les remplit), blob = fichier de migration.
+  // Qualification : entrée présente, mesure de Guardian sur Test remplie (commentaire 7889583826), blob mesuré = blob du fichier de migration.
   let q; try { q = JSON.parse(src.qual).migrations['20261220120000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
   else {
-    if (Object.keys(q.mesure || {}).length !== 0 || q.valide_par !== '') f.push('mesure ou valide_par remplis par erreur (réservés à Guardian)');
+    if (Object.keys(q.mesure || {}).length === 0 || !/7889583826/.test(String(q.valide_par || ''))) f.push('mesure ou valide_par absents : la mesure de Guardian sur Test (7889583826) n\'est pas inscrite');
+    if (q.mesure && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration (' + blobGit(src.mig) + ')');
     if (q.procedure !== 'supabase/retours/20261220120000_retour_gnr_releves_piste.sql' || q.etat !== 'atomique_ou_procedure_speciale') f.push('procedure ou etat de la qualification');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob de la migration périmé dans la qualification (' + blobGit(src.mig) + ')');
   }
@@ -110,7 +111,9 @@ const MUTANTS = [
   ['retour qui supprime les lignes GNR', 'ret', s => rep(s, "do $garde$", "delete from public.carburant_index_valeurs where produit = 'GNR';\ndo $garde$")],
   ['retour qui garde la pompe 5', 'ret', s => rep(s, "pompe >= 1 and pompe <= 4", "pompe >= 1 and pompe <= 5")],
   ['retour qui garde le GNR dans la fonction', 'ret', s => rep(s, "if p_nouvelle_valeur_decenium !~ '^[0-9]{6}$' then", "if v_produit = 'GNR' or p_nouvelle_valeur_decenium !~ '^[0-9]{6}$' then")],
-  ['mesure remplie par erreur', 'qual', s => rep(s, '"20261220120000": {', '"20261220120000": {"_x": 1,').replace(/("procedure": "supabase\/retours\/20261220120000[^\n]*\n\s*"valide_par": )""/, '$1"Guardian"')],
+  ['mesure vidée', 'qual', s => s.replace(/("20261220120000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
+  ['valide_par sans le commentaire de la mesure', 'qual', s => s.replace('Guardian (mesure Test, commentaire 7889583826, tete 8eec8064)', '')],
+  ['mesure sur un autre blob', 'qual', s => s.replace(/("blob_migration": ")ced70748600b58aefb17a81f6ea44cc3ff4fa485/, '$1' + '0'.repeat(40))],
   ['blob périmé dans la qualification', 'qual', s => rep(s, blobGit(SRC.mig), '0'.repeat(40))],
 ];
 (() => {
