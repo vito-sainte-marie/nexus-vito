@@ -136,6 +136,26 @@ function epreuves(S) {
     assert.ok(!/document\.addEventListener\('pointerdown', \(\) => \{[^}]*\brendre\(\)/.test(h.slice(a, b)));
     assert.ok(/await chargerValeursServeur\(\); rendreSiLibre\(\); return;\s*\}\s*if \(a === 'jcamera'\)/.test(h) && /await chargerValeursServeur\(\); rendreSiLibre\(\);\s*\}\s*\}\);/.test(h)); });
 
+  // 9. Recopie du GNR sur 7 chiffres (capture Decenium : « 1 GNR » porte 7 chiffres, SP et GO 6)
+  ep('G9 le GNR reste sur 7 chiffres, zéros de tête compris, sans troncature ; la valeur de recopie est la valeur lue', () => {
+    ['0000000', '0001234', '1191213', '0123456', '9999999'].forEach(v => { const c = plat(R.convertirSeptVersSix(v, '5-GNR'));
+      assert.deepStrictEqual(c, { valeurDecenium: v, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7 }); }); });
+  ep('G9 SP et GO restent sur 6 chiffres, avec ou sans clé, y compris à la pompe 1', () => {
+    ['1-SP', '1-GO', '2-SP', '4-GO'].forEach(k => { const c = R.convertirSeptVersSix('0123456', k); assert.strictEqual(c.valeurDecenium, '123456'); assert.strictEqual(c.chiffres, 6); assert.strictEqual(c.troncatureSansPerte, true); });
+    const d = R.convertirSeptVersSix('1234567'); assert.strictEqual(d.valeurDecenium, '234567'); assert.strictEqual(d.troncatureSansPerte, false); assert.strictEqual(d.chiffres, 6);
+    assert.strictEqual(R.convertirSeptVersSix('1234567', '5-SP').valeurDecenium, '234567'); });
+  ep('G9 un GNR à 6 ou 8 chiffres, vide ou avec lettres n\'est jamais converti (refusé)', () => {
+    ['123456', '12345678', '', 'abcdefg', ' 123456'].forEach(v => assert.strictEqual(R.convertirSeptVersSix(v, '5-GNR'), null));
+    assert.strictEqual(R.estSeptChiffres('123456'), false); });
+  ep('G9 la page convertit toujours avec la clé du compteur (envoi, correction tracée, aide à la saisie, recopie)', () => {
+    const h = S.page; assert.strictEqual((h.match(/R\.convertirSeptVersSix\(/g) || []).length, 4);
+    assert.strictEqual((h.match(/R\.convertirSeptVersSix\([^)]*, k\)/g) || []).length, 4);
+    assert.ok(/valeur_decenium: c\.valeurDecenium, troncature_sans_perte: c\.troncatureSansPerte/.test(h) && /p_nouvelle_valeur_decenium: c\.valeurDecenium, p_troncature_sans_perte: c\.troncatureSansPerte/.test(h));
+    assert.ok(/Decenium \(\$\{c\.chiffres\} chiffres\)/.test(h) && /recopiez les 7 chiffres/.test(h)); });
+  ep('G9 le sous-titre de la recopie est celui de Guardian ; l\'ancien ne revient pas', () => {
+    assert.ok(S.page.includes('Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4. La coche'));
+    assert.ok(!/pour chaque pompe, SP puis GO, puis GNR/.test(S.page)); });
+
   // 8. Contraste et version
   const hexDe = (nom) => (S.page.match(new RegExp('--' + nom + ':(#[0-9A-Fa-f]{6})')) || [])[1];
   const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -152,7 +172,6 @@ function epreuves(S) {
   ep('G8 ?v= du module relevé sur les deux pages qui le chargent, à la même valeur', () => {
     const v = h => (h.match(/nexus-releves-piste\.js\?v=([0-9A-Za-z-]+)/) || [])[1];
     assert.ok(v(S.page) && v(S.page) === v(S.app) && v(S.page) !== '20261013-2212'); });
-  ep('G8 le sous-titre de la recopie reste celui demandé (à arbitrer : voir le rapport)', () => assert.ok(S.page.includes('Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.')));
   return E;
 }
 
@@ -222,7 +241,17 @@ async function jouer(S) { const rouges = []; for (const [nom, f] of epreuves(S))
   await mut('G8 la page de l\'accueil garde l\'ancien ?v=', 'app', /nexus-releves-piste\.js\?v=[0-9A-Za-z-]+/, 'nexus-releves-piste.js?v=20261013-2212', 'G8');
   await mut('G8 le GNR est trop pâle en Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', ':root[data-theme="jour"]{--gnr-texte:#F0A8A8}', 'G8');
   await mut('G8 le jeton du GNR n\'a pas de valeur Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', '', 'G8');
-  await mut('G8 le sous-titre de la recopie change', 'page', 'Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.', 'Ordre Decenium.', 'G8');
+  await mut('G9 la troncature s\'applique au GNR', 'mod', 'if (cle === CLE_GNR) return', 'if (false) return', 'G9');
+  await mut('G9 le GNR garde 7 chiffres mais perd ses zéros de tête', 'mod', 'valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', "valeurDecenium: String(Number(sept)), troncatureSansPerte: true, chiffreRetire: null, chiffres: 7", 'G9');
+  await mut('G9 le GNR est tronqué à 6 chiffres par un second chemin', 'mod', 'valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', 'valeurDecenium: sept.slice(1), troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', 'G9');
+  await mut('G9 SP et GO passent aussi sur 7 chiffres', 'mod', 'if (cle === CLE_GNR) return', 'if (cle) return', 'G9');
+  await mut('G9 un GNR à 6 chiffres est accepté', 'mod', 'if (!estSeptChiffres(sept)) return null;\n    if (cle', 'if (!/^[0-9]{6,7}$/.test(sept)) return null;\n    if (cle', 'G9');
+  await mut('G9 l\'envoi initial convertit sans la clé du compteur', 'page', "const c = R.convertirSeptVersSix(saisies[k], k);\n        const ligne", "const c = R.convertirSeptVersSix(saisies[k]);\n        const ligne", 'G9');
+  await mut('G9 la correction tracée convertit sans la clé', 'page', "const c = R.convertirSeptVersSix(saisies[k], k);\n    const { error }", "const c = R.convertirSeptVersSix(saisies[k]);\n    const { error }", 'G9');
+  await mut('G9 la recopie affiche le GNR sur 6 chiffres', 'page', "R.convertirSeptVersSix(v.valeur_sept_chiffres, k)", "R.convertirSeptVersSix(v.valeur_sept_chiffres)", 'G9');
+  await mut('G9 l\'aide à la saisie dit 6 chiffres pour le GNR', 'page', "R.convertirSeptVersSix(v, k);\n      bloc +=", "R.convertirSeptVersSix(v);\n      bloc +=", 'G9');
+  await mut('G9 l\'ancien sous-titre revient', 'page', 'Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4.', 'Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.', 'G9');
+  await mut('G9 le sous-titre oublie la pompe 5', 'page', '1 GNR (pompe 5), puis les pompes 2 à 4', '1 GNR, puis les pompes 2 à 4', 'G9');
   console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nbEp + ' épreuves, ' + nMut + ' mutants');
   if (echecs.length) { echecs.forEach(e => console.log(' - ' + e)); process.exit(1); }
 })();

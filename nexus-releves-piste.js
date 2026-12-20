@@ -156,9 +156,12 @@
   // Conversion contrôlée 7 → 6 chiffres : on retire le chiffre de gauche.
   // sansPerte = ce chiffre est 0 (sinon la valeur Decenium est tronquée et le
   // dit à l'écran).
-  function convertirSeptVersSix(sept) {
+  // `cle` (ex. '5-GNR') : la ligne « 1 GNR » de Decenium porte les SEPT chiffres (capture du gérant), SP et GO en portent six.
+  // Pour le GNR la valeur de recopie est donc la valeur lue, sans aucune troncature (rien n'est perdu).
+  function convertirSeptVersSix(sept, cle) {
     if (!estSeptChiffres(sept)) return null;
-    return { valeurDecenium: sept.slice(1), troncatureSansPerte: sept[0] === '0', chiffreRetire: sept[0] };
+    if (cle === CLE_GNR) return { valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7 };
+    return { valeurDecenium: sept.slice(1), troncatureSansPerte: sept[0] === '0', chiffreRetire: sept[0], chiffres: 6 };
   }
 
   // Contrôle d'un index saisi face au précédent connu (nombre ou null).
