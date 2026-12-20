@@ -162,8 +162,55 @@ async function nexusRequireAuth() {
   nexusRemplirNomDuCommerce(employee);
   // Pied de page : l'estampille technique n'est visible que du manager et du gérant.
   if (typeof NexusBuild !== 'undefined' && typeof NexusBuild.reglerEstampille === 'function') NexusBuild.reglerEstampille(employee.role_reel);
+  try { nexusNoterPageConsultee(employee); } catch (e) { /* le suivi ne bloque jamais une page */ }
   return employee;
 }
+
+/* NEXUS-SUIVI-PAGES:DEBUT — bloc extrait et exécuté tel quel par l'épreuve test_suivi_pages_entree_20261222.js */
+// SUIVI-PAGES-CONSULTEES, incrément 2 (fiche #684, arbitrages A2, A5 option 2, A10). Note qu'un employé a ouvert une page : site, employé, nom de la page.
+// NE PAS FUSIONNER EN PRODUCTION tant que le gérant n'a pas tranché A9 (information des employés et finalité).
+//   - Jamais bloquant : aucun await côté appelant, toute erreur est avalée, aucun message à l'écran, aucune lecture.
+//   - Le client n'envoie que site, employee_id et page : vue_le et tranche viennent du serveur. Le dédoublonnage est fait par la base
+//     (index unique par tranche de 5 minutes, on conflict do nothing) ; le client y ajoute un confort en localStorage.
+//   - A5 option 2 : une page ouverte en arrière-plan n'est notée qu'à son premier passage au premier plan ; jamais vue, jamais comptée.
+//   - Le créateur qui consulte un autre site (consultation_externe) n'écrit rien. Tous les autres rôles sont observés (A10).
+//   - Aucun calcul dans la page : le nom vient de NexusPage.identifiant() (sans extension, sans paramètre, sans fragment).
+function nexusNoterPageConsultee(employee, dep) {
+  try {
+    const d = dep || {};
+    const client = d.client || (typeof nexusClient !== 'undefined' ? nexusClient : null);
+    const doc = d.document || (typeof document !== 'undefined' ? document : null);
+    const stockage = d.stockage !== undefined ? d.stockage : (typeof localStorage !== 'undefined' ? localStorage : null);
+    const maintenant = d.maintenant || (() => Date.now());
+    const plus_tard = d.plusTard || (f => setTimeout(f, 0));
+    const page = d.page !== undefined ? d.page : (typeof NexusPage !== 'undefined' ? NexusPage.identifiant() : '');
+    if (!client || !doc || !employee || !employee.id || !employee.site_id || employee.consultation_externe) return;
+    if (typeof page !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(page)) return;
+    const cle = 'nexus_page_notee:' + employee.id + ':' + page;
+    const envoyer = () => {
+      try {
+        const tranche = String(Math.floor(maintenant() / 300000));
+        let deja = null;
+        try { deja = stockage ? stockage.getItem(cle) : null; } catch (e) { deja = null; }
+        if (deja === tranche) return;
+        try { if (stockage) stockage.setItem(cle, tranche); } catch (e) { /* stockage plein ou fermé : la base dédoublonne */ }
+        const requete = client.from('pages_consultees').upsert({ site: employee.site_id, employee_id: employee.id, page: page }, { onConflict: 'site,employee_id,page,tranche', ignoreDuplicates: true });
+        if (requete && typeof requete.then === 'function') requete.then(() => {}, () => {});
+      } catch (e) { /* avalé */ }
+    };
+    if (doc.visibilityState === 'hidden') {
+      const reveil = () => {
+        if (doc.visibilityState === 'hidden') return;
+        doc.removeEventListener('visibilitychange', reveil);
+        plus_tard(envoyer);
+      };
+      doc.addEventListener('visibilitychange', reveil);
+    } else {
+      plus_tard(envoyer);
+    }
+  } catch (e) { /* avalé : le suivi ne bloque jamais */ }
+}
+/* NEXUS-SUIVI-PAGES:FIN */
 
 // MULTISITE-B1 (17/12/2026) : plus aucun repli sur l'identifiant du site. Un identifiant de site est un identifiant,
 // pas un nom : celui du site pilote se serait affiché comme le nom du commerce d'un autre. Sans nom lu (chargement, erreur,
