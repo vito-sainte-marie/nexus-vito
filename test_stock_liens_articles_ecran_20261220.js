@@ -61,7 +61,7 @@ function epreuves(S) {
     return N.aUnCodeBarres({ code_barres: null }) === false && N.aUnCodeBarres({ code_barres: '' }) === false && N.aUnCodeBarres({ code_barres: '   ' }) === false
       && N.aUnCodeBarres({ code_barres: '3001' }) === true && N.aUnCodeBarres(null) === false; });
   ep('R1 produit avec code-barres : aucun bloc', () => M().rendreBloc(vueBase({ codeBarres: true }), V()) === '');
-  ep('R1 la page ne rend le bloc que par la règle du module', () => /function renderBlocLiensArticles\(p\) \{\s*if \(NXL\.aUnCodeBarres\(p\)\) return '';/.test(S.page));
+  ep('R1 la page ne rend le bloc que par la règle du module', () => /codeBarres: !p \|\| NXL\.aUnCodeBarres\(p\)/.test(S.page) && /NXL\.rendreBloc\(nxlVue\(\), NXV\)/.test(S.page));
   // R2
   ep('R2 la désignation du produit ne change ni l\'ordre ni le marquage de la liste', () => { const N = M();
     const a = [{ article: 'Pain complet', nouveau: false }, { article: 'Alpha', nouveau: false }, { article: 'Zèbre', nouveau: false }];
@@ -79,8 +79,6 @@ function epreuves(S) {
     const h = N.rendreBloc(vueBase(), v); const b = boutons(h);
     return b.length === 1 && /data-nxl="choisir"/.test(b[0]) && !/valider|confirmer|enregistrer/i.test(h.replace(v.consigne, '')); });
   ep('R3 toucher un article écrit tout de suite, sans étape intermédiaire', () => /else if \(act === 'article'\) \{[^}]*nxlLier\(ligne\.article\);\s*\}/.test(glue(S.page)));
-  ep('R3 le second article n\'existe pas en E1 : aucun bouton « choisir » tant qu\'un lien existe', () => { const N = M();
-    const h = N.rendreBloc(vueBase({ liens: [{ id: 'l1', article: 'Article fictif 0001' }] }), V()); return !/data-nxl="choisir"/.test(h); });
   // R4
   ep('R4 qui écrit : gérant, créateur autorisé ; jamais manager seul, créateur sans accord, ni doute', () => { const N = M();
     const c = (role, estCreateur, accesCreateur) => N.peutEcrire({ role, estCreateur, accesCreateur });
@@ -196,7 +194,7 @@ function epreuves(S) {
   // R13
   ep('R13 l\'effet est lu du moteur tel quel : aucune somme dans la page', () => { const N = M(), v = V();
     const etat = { rapprochement: 'liste_articles', stock_theorique: 12, articles_lies_nb: 2, articles_lies_presents: 2, dernier_export_date: '2026-12-19' };
-    return N.phraseEffet(etat, v) === v.effet(12, '19/12/2026') && N.phraseEffet({ rapprochement: 'liste_absente' }, v) === v.listeAbsente
+    return N.phraseEffet(etat, v) === v.effetSomme(12, '19/12/2026') && N.phraseEffet(Object.assign({}, etat, { articles_lies_nb: 1 }), v) === v.effet(12, '19/12/2026') && N.phraseEffet({ rapprochement: 'liste_absente' }, v) === v.listeAbsente
       && N.phraseEffet({ rapprochement: 'aucun', stock_theorique: 0 }, v) === v.effetIndisponible && N.phraseEffet(null, v) === v.effetIndisponible; });
   ep('R13 jamais un zéro inventé : sans quantité du moteur, « non disponible »', () => { const N = M(), v = V();
     return N.phraseEffet({ rapprochement: 'liste_articles', stock_theorique: null }, v) === v.effetIndisponible && N.phraseEffet({ rapprochement: 'liste_articles' }, v) === v.effetIndisponible; });
@@ -221,7 +219,7 @@ function epreuves(S) {
   ep('R15 aucun écouteur du bloc ne réécrit la liste entre l\'appui et le relâchement : ni blur, ni focusout, ni pointerdown, ni mousedown, ni touchstart', () => { const p = S.page;
     const i = p.indexOf('const nxlRacineContenu');
     const ecoutes = (p.match(/nxlRacineContenu\.addEventListener\('([a-z]+)'/g) || []).map(x => x.split("'")[1]).sort().join();
-    return i > 0 && ecoutes === 'change,click,input,keydown' && !/\b(blur|focusout|pointerdown|mousedown|touchstart)\b/.test(glue(p)); });
+    return i > 0 && ecoutes === 'change,click,input,keydown,pointercancel,pointerdown,pointerup' && !/\b(blur|focusout|pointerdown|pointerup|pointercancel|mousedown|touchstart)\b/.test(glue(p)); });
   ep('R2b le contraste du bouton « Retirer le lien » est d\'au moins 4,5 contre 1, lu dans la feuille du bloc, sans toucher aux autres btn-ghost', () => { const css = S.css.replace(/\/\*[\s\S]*?\*\//g, '');
     const hex = nom => (css.match(new RegExp(nom + ':var\\([^,]+,(#[0-9A-Fa-f]{6})\\)')) || [])[1];
     const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -231,6 +229,109 @@ function epreuves(S) {
     const fonds = ['--t-panel', '--t-raised'].map(hex);
     const nonScope = (css.match(/(?<!\.nxl )\.btn-ghost/g) || []);
     return !!texte && fonds.every(f => f && rapport(texte, f) >= 4.5) && nonScope.length === 0; });
+  // E2 : second article, absents du dernier export, liens orphelins (B6)
+  const un = [{ id: 'l1', article: 'Article fictif 0001' }], deux = un.concat([{ id: 'l2', article: 'Article fictif 0002' }]);
+  const etatMoteur = (extra) => Object.assign({ rapprochement: 'liste_articles', stock_theorique: 12, articles_lies_nb: 1, articles_lies_absents: [], dernier_export_date: '2026-12-19' }, extra || {});
+  ep('E2 second article : action secondaire (btn-ghost), jamais avant le premier lien, jamais pour qui ne peut pas écrire, jamais sans export', () => { const N = M(), v = V();
+    const h1 = N.rendreBloc(vueBase({ liens: un }), v), h0 = N.rendreBloc(vueBase(), v), hm = N.rendreBloc(vueBase({ liens: un, ecriture: false }), v);
+    const second = boutons(h1).filter(b => /data-nxl="second"/.test(b));
+    return second.length === 1 && /class="btn-ghost nxl-second"/.test(second[0]) && !/btn-primary/.test(h1) && !/data-nxl="choisir"/.test(h1) && h1.includes(v.second)
+      && !/data-nxl="second"/.test(h0) && /data-nxl="choisir"/.test(h0) && !/data-nxl="(second|choisir|retirer)"/.test(hm)
+      && N.rendreBloc(vueBase({ liens: deux }), v).includes(v.autre) && !/data-nxl="second"/.test(N.rendreBloc(vueBase({ liens: un, lot: 'aucun' }), v))
+      && N.rendreBloc(vueBase({ liens: un, lot: 'aucun' }), v).includes(v.aucunExport); });
+  ep('E2 la liste du second article : l\'article déjà lié à ce produit n\'est plus un choix, celui d\'un autre produit reste en texte, rien n\'est présélectionné', () => { const N = M(), v = V(), a = arts(12);
+    const liens = [{ produit_id: 'p1', article: 'Article fictif 0001' }, { produit_id: 'p2', article: 'Article fictif 0002' }];
+    const c = N.construireListe(a, liens, { produitId: 'p1', nomProduit: () => 'Autre produit' });
+    const h = N.rendreBloc(vueBase({ liens: un, liste: Object.assign(listeVue(N, 12, a, { produitId: 'p1' }), { construite: c }) }), v);
+    return !c.lignes.some(l => l.article === 'Article fictif 0001') && c.lignes.find(l => l.article === 'Article fictif 0002').lie.produitId === 'p2'
+      && N.construireListe(a, liens, {}).lignes.some(l => l.article === 'Article fictif 0001') && /data-nxl="resultats"/.test(h) && /id="nxl-liste-p1"/.test(h) && !/aria-selected|checked|autofocus/.test(h); });
+  ep('E2 absent du dernier export : écrit sur la ligne, jamais bloquant (retrait et second article restent), compté une fois sans plus quand il n\'y a qu\'un lien', () => { const N = M(), v = V();
+    const h = N.rendreBloc(vueBase({ liens: deux, absents: ['Article fictif 0002'], effet: 'Stock' }), v);
+    const lignes = h.match(/<li class="nxl-lien">.*?<\/li>/g) || [];
+    const h1 = N.rendreBloc(vueBase({ liens: un, absents: ['Article fictif 0001'] }), v);
+    return lignes.length === 2 && !lignes[0].includes(v.absentExport) && lignes[1].includes(v.absentExport) && (h.match(/data-nxl="retirer"/g) || []).length === 2 && /data-nxl="second"/.test(h)
+      && !/disabled|aria-disabled/.test(h) && h.includes(v.absentsNb(1)) && h1.includes(v.absentExport) && !h1.includes(v.absentsNb(1)) && /data-nxl="retirer"/.test(h1) && /data-nxl="second"/.test(h1); });
+  ep('E2 les absents sont lus du moteur : la page ne compare aucun nom à la liste du lot', () => { const N = M(), g = jours(glue(S.page));
+    return N.absentsDe(etatMoteur({ articles_lies_absents: [' Article  fictif 0002 '] })).join('|') === 'Article fictif 0002' && N.absentsDe(null).length === 0
+      && N.absentsDe({ rapprochement: 'aucun', articles_lies_absents: ['x'] }).length === 0 && N.absentsDe({ rapprochement: 'liste_articles' }).length === 0
+      && /cible\.absents = NXL\.absentsDe\(etat\)/.test(g) && !/\.articles\.(some|find|filter|includes|indexOf|map)\(/.test(g); });
+  ep('E2 lien orphelin : phrase, liens et retrait pour qui écrit, la phrase de droit sinon ; ni choix, ni effet, ni signalement d\'absence ; rien sans lien', () => { const N = M(), v = V();
+    const o = N.rendreBloc(vueBase({ codeBarres: true, liens: un, absents: ['Article fictif 0001'], effet: 'Stock' }), v);
+    const m = N.rendreBloc(vueBase({ codeBarres: true, liens: un, ecriture: false }), v);
+    const c = N.rendreBloc(vueBase({ codeBarres: true, liens: un, confirmation: 'l1' }), v);
+    return o.includes(v.orphelin) && o.includes('Article fictif 0001') && /data-nxl="retirer"/.test(o) && !/data-nxl="(choisir|second|resultats)"/.test(o) && !o.includes(v.consigne)
+      && !/nxl-effet/.test(o) && !o.includes(v.absentExport) && m.includes(v.orphelin) && m.includes(v.droitManager) && !/data-nxl="retirer"/.test(m)
+      && /data-nxl="retrait-oui"/.test(c) && N.rendreBloc(vueBase({ codeBarres: true, liens: [] }), v) === '' && N.rendreBloc(vueBase({ codeBarres: true, liens: un, statut: 'chargement' }), v) === ''; });
+  ep('E2 contraste : « absent du dernier export » et la phrase du lien orphelin, d\'au moins 4,5 contre 1, le second article sans couleur propre', () => { const css = S.css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const hex = nom => (css.match(new RegExp(nom + ':var\\([^,]+,(#[0-9A-Fa-f]{6})\\)')) || [])[1];
+    const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const rapport = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const couleur = sel => { const m = css.match(new RegExp('(?:^|\\n)' + sel.replace(/\./g, '\\.') + '\\{(?:[^}]*[;\\s])?color:\\s*var\\((--t-[a-z-]+)\\)')); return m && hex(m[1]); };
+    const absent = couleur('.nxl-absent'), orphelin = couleur('.nxl-orphelin');
+    return !!absent && !!orphelin && rapport(absent, hex('--t-raised')) >= 4.5 && rapport(orphelin, hex('--t-panel')) >= 4.5 && !/\.nxl-second\{[^}]*color/.test(css); });
+  ep('E2 les gestionnaires d\'appui notent seulement l\'appui : aucune écriture dans le bloc', () => { const g = jours(glue(S.page));
+    const corps = nom => (g.match(new RegExp('function ' + nom + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}')) || [''])[0];
+    const d = corps('nxlAppuiDebut') + corps('nxlAppuiFin');
+    return d.length > 80 && !/nxlRendre|innerHTML|nxlEcrireBloc|nxlCharger|nxlLier/.test(d) && /function nxlRendre\(\) \{\s*if \(nxlAppui\) \{ nxlEnAttente = true; return; \}/.test(g); });
+  ep('E2 un produit à code-barres : la page lit ses liens, montre l\'orphelin, retire sur confirmation, ne lit ni le lot ni le moteur', async () => {
+    const m = await monde(S, { produit: 'p2', produits: [{ id: 'p2', designation: 'Produit fictif', code_barres: '3001' }], liens: [{ id: 'l9', produit_id: 'p2', article: 'Article fictif 0001' }] });
+    m.T.ouvrir('p2'); await m.attendre(40); const h = m.html(); const v = V();
+    m.clic('retirer', { lien: 'l9' }); await m.attendre(20); const confirme = /data-nxl="retrait-oui"/.test(m.html());
+    m.clic('retrait-oui', { lien: 'l9' }); await m.attendre(60);
+    const sans = await monde(S, { produit: 'p3', produits: [{ id: 'p3', designation: 'Produit fictif', code_barres: '3001' }], liens: [] }); sans.T.ouvrir('p3'); await sans.attendre(40);
+    return h.includes(v.orphelin) && /data-nxl="retirer"/.test(h) && !/data-nxl="(choisir|second)"/.test(h) && confirme && m.html() === '' && sans.html() === ''
+      && !m.client.appels.some(q => q.table === 'import_batches' || q.table === 'import_row_results') && m.lecturesMoteur.n === 0 && m.client.appels.some(q => q.ops.some(o => o[0] === 'delete')); });
+  ep('E2 second article de bout en bout : le lot n\'est lu qu\'à la demande, la liste écarte l\'article déjà lié, le choix écrit le lien', async () => {
+    const m = await monde(S, { liens: [{ id: 'l1', produit_id: 'p1', article: 'Article fictif 0001' }], moteurImmediat: true, etat: etatMoteur() });
+    m.T.ouvrir('p1'); await m.attendre(40); const avant = m.html(); const lotLu = () => m.client.appels.some(q => q.table === 'import_batches');
+    const sansLot = !lotLu() && /data-nxl="second"/.test(avant) && !/id="nxl-liste-p1"/.test(avant);
+    m.clic('second'); await m.attendre(80); const h = m.html();
+    const noms = (h.match(/data-nxl="article"[^>]*>([^<]*)</g) || []).map(x => x.replace(/^.*>/, '').replace('<', ''));
+    m.clic('article', { i: '0' }); await m.attendre(60);
+    return sansLot && lotLu() && /nxl-liste-p1/.test(h) && noms.length === 10 && !noms.includes('Article fictif 0001') && noms[0] === 'Article fictif 0002'
+      && m.client.appels.some(q => q.table === 'stock_rapprochement_articles' && q.ops.some(o => o[0] === 'insert' && o[1].article === 'Article fictif 0002')); });
+  ep('E2 aucune réécriture du bloc entre l\'appui et le relâchement, même si la lecture du moteur se termine pendant l\'appui : le toucher n\'est pas perdu', async () => {
+    const m = await monde(S, { liens: [{ id: 'l1', produit_id: 'p1', article: 'Article fictif 0001' }] });
+    m.T.ouvrir('p1'); await m.attendre(40); const avant = m.racine.ecritures; m.appui();
+    m.rendreMoteur(etatMoteur()); await m.attendre(40); const pendant = m.racine.ecritures; const sansEffet = !m.html().includes(V().effet(12, '19/12/2026'));
+    m.relache(); m.clic('second'); await m.attendre(120);
+    return pendant === avant && sansEffet && /nxl-liste-p1/.test(m.html()) && m.html().includes(V().effet(12, '19/12/2026')); });
+  ep('E2 un appui annulé (défilement) rend la main : la réécriture en attente est jouée ; un appui hors du bloc ne retient rien', async () => {
+    const m = await monde(S, { liens: [{ id: 'l1', produit_id: 'p1', article: 'Article fictif 0001' }] });
+    m.T.ouvrir('p1'); await m.attendre(40); const avant = m.racine.ecritures; m.appui(); m.rendreMoteur(etatMoteur()); await m.attendre(40);
+    const retenu = m.racine.ecritures === avant; m.relache(); await m.attendre(150);
+    const n = await monde(S, { liens: [{ id: 'l1', produit_id: 'p1', article: 'Article fictif 0001' }] });
+    n.T.ouvrir('p1'); await n.attendre(40); const avantN = n.racine.ecritures; n.dehors(); n.rendreMoteur(etatMoteur()); await n.attendre(40);
+    return retenu && m.html().includes(V().effet(12, '19/12/2026')) && n.racine.ecritures > avantN; });
+  ep('E2 un nom lié se compare par normeBase des deux côtés : espaces différents = même article, casse différente = autre article (comme la base)', () => { const N = M(), a = arts(12).map((x, i) => (i < 3 ? { article: x.article.replace(' ', '  ') + ' ', nouveau: false } : x));   // l'export peut arriver non normalisé
+    const liens = [{ produit_id: 'p1', article: '  Article   fictif 0001 ' }, { produit_id: 'p2', article: ' Article fictif  0002' }, { produit_id: 'p1', article: 'ARTICLE FICTIF 0003' }];
+    const c = N.construireListe(a, liens, { produitId: 'p1', nomProduit: () => 'Autre produit' });
+    const sans = N.construireListe(a, liens, { nomProduit: () => 'Autre produit' });
+    return !c.lignes.some(l => l.article === 'Article fictif 0001') && c.lignes.find(l => l.article === 'Article fictif 0002').lie.produitId === 'p2'
+      && c.lignes.find(l => l.article === 'Article fictif 0003').lie === null && sans.lignes.find(l => l.article === 'Article fictif 0001').lie.produitId === 'p1'; });
+  ep('E2 après un lien fait avec un filtre actif, la réouverture donne la liste complète, le champ vide et la ligne « 10 premiers articles sur n »', async () => {
+    const m = await monde(S, { moteurImmediat: true, etat: etatMoteur() }); const v = V();
+    m.T.ouvrir('p1'); await m.attendre(40); m.clic('choisir'); await m.attendre(80);
+    m.T.saisie({ type: 'input', target: { value: 'fictif 000', dataset: { nxl: 'recherche' }, matches: () => true } });
+    const filtree = m.zone.innerHTML;
+    m.clic('article', { i: '0' }); await m.attendre(60); m.clic('second'); await m.attendre(80);
+    const h = m.html(); const boutons = (h.match(/data-nxl="article"/g) || []).length;
+    return filtree.includes('data-nxl="article"') && h.includes('id="nxl-liste-p1"') && /data-nxl="recherche"[^>]*value=""/.test(h) && h.includes(v.dixSurN(12)) && boutons === 10 && !/data-nxl="article"[^>]*>Article fictif 0001</.test(h) && /data-nxl="article"[^>]*>Article fictif 0002</.test(h); });
+  ep('E2 retrait d\'un des deux liens : l\'effet est relu du moteur (cache vidé) et affiché ; retrait du dernier : plus de ligne d\'effet, aucune relecture', async () => {
+    const m = await monde(S, { liens: [{ id: 'a', produit_id: 'p1', article: 'Article fictif 0001' }, { id: 'b', produit_id: 'p1', article: 'Article fictif 0002' }],
+      lectures: [etatMoteur({ stock_theorique: 276, articles_lies_nb: 2 }), etatMoteur({ stock_theorique: 60, articles_lies_nb: 1 }), etatMoteur({ stock_theorique: 0 })] });
+    const v = V(); m.T.ouvrir('p1'); await m.attendre(40); const avant = m.html().includes(v.effetSomme(276, '19/12/2026'));
+    m.clic('retirer', { lien: 'a' }); await m.attendre(20); m.clic('retrait-oui', { lien: 'a' }); await m.attendre(80);
+    const h = m.html(); const lectures = m.lecturesMoteur.n;
+    m.clic('retirer', { lien: 'b' }); await m.attendre(20); m.clic('retrait-oui', { lien: 'b' }); await m.attendre(80);
+    return avant && h.includes(v.effet(60, '19/12/2026')) && !h.includes('Article fictif 0001') && lectures === 2 && m.lecturesMoteur.n === 2 && !/nxl-effet/.test(m.html()); });
+  ep('E2 deux lectures du moteur se croisent (ouverture, puis retrait) : la plus récente gagne', async () => {
+    let r1, r2; const P1 = new Promise(r => { r1 = r; }), P2 = new Promise(r => { r2 = r; });
+    const m = await monde(S, { liens: [{ id: 'a', produit_id: 'p1', article: 'Article fictif 0001' }, { id: 'b', produit_id: 'p1', article: 'Article fictif 0002' }], lectures: [P1, P2] });
+    const v = V(); m.T.ouvrir('p1'); await m.attendre(40);
+    m.clic('retirer', { lien: 'a' }); await m.attendre(20); m.clic('retrait-oui', { lien: 'a' }); await m.attendre(60);
+    r2(etatMoteur({ stock_theorique: 60 })); await m.attendre(40); r1(etatMoteur({ stock_theorique: 276, articles_lies_nb: 2 })); await m.attendre(40);
+    return m.html().includes(v.effet(60, '19/12/2026')) && !m.html().includes('276'); });
   ep('R15 tri « nouveaux d\'abord » : les nouvelles lignes en tête, puis ordre alphabétique', () => { const N = M();
     const a = [{ article: 'B', nouveau: false }, { article: 'C', nouveau: true }, { article: 'A', nouveau: false }, { article: 'D', nouveau: true }];
     return N.construireListe(a, [], { tri: 'nouveaux' }).lignes.map(l => l.article).join() === 'C,D,A,B' && N.construireListe(a, [], { tri: 'az' }).lignes.map(l => l.article).join() === 'A,B,C,D'; });
@@ -259,7 +360,7 @@ function epreuves(S) {
     return i > 0 && !/chargerLiensSite|chargerDernierLot|lireAccesCreateur|chargerArticlesDuLot|NexusStock|nxl/i.test(init); });
   ep('B7 le bloc ne se charge qu\'à l\'ouverture d\'un produit, depuis un seul appel', () => { const p = S.page, g = glue(p);
     return (p.match(/nxlSurOuvertureProduit\(/g) || []).length === 2 && /ligneProduitOuverte = ligneProduitOuverte === id \? null : id;\s*dupliquerVersOuvertPour = null;\s*nxlSurOuvertureProduit\(ligneProduitOuverte\);/.test(p)
-      && /function nxlSurOuvertureProduit\(produitId\) \{\s*nxl = null;\s*const p = produitId \? nxlProduit\(produitId\) : null;\s*if \(!p \|\| NXL\.aUnCodeBarres\(p\)\) return;/.test(g); });
+      && /function nxlSurOuvertureProduit\(produitId\) \{\s*nxl = null;\s*const p = produitId \? nxlProduit\(produitId\) : null;\s*if \(!p\) return;/.test(g); });
   ep('B7 le bloc est dans le panneau du produit, dans l\'onglet Produits', () => { const p = S.page;
     const a = p.indexOf('<div class="produit-edit-panel">'); const b = p.indexOf('renderBlocLiensArticles(p)', a); const c = p.indexOf('</div>', b);
     return a > 0 && b > a && b - a < 900 && c > b; });
@@ -282,8 +383,19 @@ function litteraux(code) {
 const phrase = s => /[A-Za-zÀ-ÿ]{4,}\s+[A-Za-zÀ-ÿ]{3,}/.test(s) && !/^</.test(s);
 
 // Banc de la colle de la page : la colle s'exécute dans un contexte vm avec un faux DOM et un faux client ; on compte les réécritures de la zone des résultats.
+// Horloge simulée : les délais du code (relâchement, minuterie de sécurité) ne se jouent pas en temps réel, le test reste rapide.
+function horloge() {
+  const h = { maintenant: 0, liste: [], n: 0 };
+  h.setTimeout = (f, ms) => { const id = ++h.n; h.liste.push({ id, f, t: h.maintenant + (ms || 0) }); return id; };
+  h.clearTimeout = id => { h.liste = h.liste.filter(x => x.id !== id); };
+  h.avancer = ms => { h.maintenant += ms; for (;;) { const due = h.liste.filter(x => x.t <= h.maintenant).sort((a, b) => a.t - b.t)[0]; if (!due) break; h.liste = h.liste.filter(x => x !== due); due.f(); } };
+  h.laisser = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };
+  h.attendre = async ms => { await h.laisser(); h.avancer(ms || 0); await h.laisser(); };
+  return h;
+}
 async function banc(S) {
-  const tick = () => new Promise(r => setTimeout(r, 15));
+  const hl = horloge();
+  const tick = () => hl.attendre(15);
   const ecritures = { n: 0 };
   const zone = { get innerHTML() { return ''; }, set innerHTML(v) { ecritures.n++; } };
   const racine = { innerHTML: '', dataset: { produit: 'p1' }, querySelector() { return null; } };
@@ -294,7 +406,7 @@ async function banc(S) {
     if (t === 'import_row_results') return { data: lignes(12), error: null, count: 12 };
     return { data: null, error: { message: '?' } };
   });
-  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', managerCourant: { id: 'e1', role: 'gerant', est_createur: false },
+  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout: hl.setTimeout, clearTimeout: hl.clearTimeout, managerCourant: { id: 'e1', role: 'gerant', est_createur: false },
     produitsInventaire: [{ id: 'p1', designation: 'Produit fictif', code_barres: null }], NexusStock: { async chargerProduit() { return null; }, invaliderCache() {} } };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
@@ -311,6 +423,43 @@ async function banc(S) {
   T.saisie(champ('change', 'nouveaux', 'tri')); const apresTri = ecritures.n;
   T.saisie(champ('change', 'nouveaux', 'tri')); const apresTriIdentique = ecritures.n;
   return { n0, apresInput, apresChange, apresInputIdentique, apresTri, apresTriIdentique };
+}
+
+// Banc E2 : la colle de la page dans un contexte vm, un faux DOM (la section du bloc compte ses réécritures), un faux moteur dont la réponse se
+// donne à la main, de vrais délais. Sert aux épreuves : lien orphelin, second article, absents, réécriture pendant un appui.
+async function monde(S, o) {
+  o = o || {};
+  const hl = horloge(); const attendre = hl.attendre;
+  const racine = { dataset: { produit: o.produit || 'p1' }, ecritures: 0, _h: '', get innerHTML() { return this._h; }, set innerHTML(v) { this._h = v; this.ecritures++; }, querySelector() { return null; } };
+  const zone = { innerHTML: '' };
+  const doc = { getElementById: id => (id === 'nxl-racine' ? racine : null), querySelector: sel => (sel === '#nxl-racine [data-nxl="resultats"]' ? zone : null) };
+  let liens = (o.liens || []).slice();
+  let compteur = 0;
+  const client = faux((t, q) => {
+    if (t === 'stock_rapprochement_articles') { const ins = q.ops.find(x => x[0] === 'insert'); if (ins) { const l = { id: 'n' + (++compteur), produit_id: ins[1].produit_id, article: ins[1].article }; liens.push(l); return { data: [l], error: null }; }
+      const sup = q.ops.find(x => x[0] === 'delete'); if (sup) { const id = eqOp(q, 'id'); liens = liens.filter(l => l.id !== id); return { data: [{ id }], error: null }; }
+      return { data: liens.slice(), error: null }; }
+    if (t === 'import_batches') return { data: [{ id: 'lot1' }], error: null };
+    if (t === 'import_row_results') return { data: lignes(12), error: null, count: 12 };
+    if (t === 'sites') return { data: { acces_createur_autorise: o.acces === true }, error: null };
+    return { data: null, error: null };
+  });
+  const lecturesMoteur = { n: 0 };
+  let rendreMoteur; const moteur = new Promise(r => { rendreMoteur = r; });
+  const sandbox = { module: { exports: {} }, console, document: doc, nexusClient: client, siteId: 'site-test', setTimeout: hl.setTimeout, clearTimeout: hl.clearTimeout, confirm: () => true, alert: () => {},
+    managerCourant: { id: 'e1', role: o.role || 'gerant', est_createur: o.estCreateur === true },
+    produitsInventaire: o.produits || [{ id: 'p1', designation: 'Produit fictif', code_barres: null }],
+    NexusStock: { async chargerProduit() { const k = lecturesMoteur.n++; if (o.lectures) return o.lectures[Math.min(k, o.lectures.length - 1)]; return o.moteurImmediat ? o.etat : moteur; }, invaliderCache() {} } };
+  sandbox.window = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(S.voc, ctx); vm.runInContext(S.mod, ctx);
+  vm.runInContext(glue(S.page) + '\nthis.__t={ouvrir:nxlSurOuvertureProduit,clic:nxlClic,debut:nxlAppuiDebut,fin:nxlAppuiFin,saisie:nxlSaisie};', ctx);
+  const T = ctx.__t;
+  const cible = (nxlAttr, extra) => Object.assign({ closest: sel => (sel === '#nxl-racine' ? {} : { dataset: Object.assign({ nxl: nxlAttr }, extra || {}) }) });
+  return { T, racine, zone, attendre, rendreMoteur, client, lecturesMoteur, html: () => racine.innerHTML,
+    appui: () => T.debut({ target: { closest: sel => (sel === '#nxl-racine' ? {} : null) } }),
+    relache: () => T.fin(), dehors: () => T.debut({ target: { closest: () => null } }),
+    clic: (a, extra) => T.clic({ target: { closest: sel => (sel === '#nxl-racine' ? {} : { dataset: Object.assign({ nxl: a }, extra || {}) }) } }) };
 }
 const FICHIERS = ['nexus-stock-liens-articles.css', 'nexus-vocabulaire-stock-liens.js', 'nexus-stock-liens-articles.js'];
 function balise(page, f) { return (page.match(new RegExp('<(?:script|link)[^>]*' + f.replace(/\./g, '\\.') + '\\?v=[0-9a-z-]+[^>]*>')) || [''])[0]; }
@@ -339,13 +488,13 @@ async function jouer(S) {
   };
   // R1
   await mut('R1 code-barres d\'espaces pris pour un code', 'mod', "String((produit && produit.code_barres) || '').trim() !== ''", "String((produit && produit.code_barres) || '') !== ''", 'R1');
-  await mut('R1 bloc rendu malgré le code-barres', 'mod', "if (vue.codeBarres) return '';", '', 'R1');
-  await mut('R1 la page rend le bloc sans la règle', 'page', "if (NXL.aUnCodeBarres(p)) return '';\n    const interieur", 'const interieur', 'R1');
+  await mut('R1 bloc de choix rendu malgré le code-barres', 'mod', "if (vue.codeBarres) {", "if (false) {", 'R1');
+  await mut('R1 la page rend le bloc sans la règle', 'page', "codeBarres: !p || NXL.aUnCodeBarres(p)", "codeBarres: !p", 'R1');
   // R2 (M8)
   await mut('R2 M8 présélection par ressemblance de nom', 'mod', "sel = sel.slice().sort(o.tri ===", "sel = sel.slice().sort((a, b) => (o.designation && normeRecherche(b.article).indexOf(normeRecherche(o.designation)) >= 0 ? 1 : 0) - (o.designation && normeRecherche(a.article).indexOf(normeRecherche(o.designation)) >= 0 ? 1 : 0)); sel = sel.slice().sort(o.tri ===", 'R2');
   await mut('R2 ilike dans la lecture des articles', 'mod', ".eq('batch_id', lotId)", ".eq('batch_id', lotId).ilike('valeurs->>article', '%x%')", 'R2');
-  await mut('R2 la page trie la liste selon la désignation', 'page', "L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit });",
-    "L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit, designation: nxlProduit(nxl.produitId).designation });", 'R2');
+  await mut('R2 la page trie la liste selon la désignation', 'page', "L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit, produitId: nxl.produitId });",
+    "L.construite = NXL.construireListe(L.articles, nxlLiensSite || [], { recherche: L.recherche, tri: L.tri, nomProduit: nxlNomProduit, produitId: nxl.produitId, designation: nxlProduit(nxl.produitId).designation });", 'R2');
   await mut('R2 article marqué présélectionné', 'mod', '<button type="button" class="nxl-article" data-nxl="article"', '<button type="button" class="nxl-article" aria-selected="true" data-nxl="article"', 'R2');
   // R3
   await mut('R3 bouton Valider ajouté après le choix', 'mod', "esc(V.choisir) + '</button>';", "esc(V.choisir) + '</button><button type=\"button\" class=\"btn-primary\" data-nxl=\"valider\">Valider</button>';", 'R3');
@@ -401,7 +550,8 @@ async function jouer(S) {
   await mut('R12 doublons du fichier acceptés', 'mod', "if (!l || LOT.statutsLignes.indexOf(l.statut) < 0) return;", "if (!l) return;", 'R12');
   await mut('R12 choix du lot sur la publication seule', 'mod', "return x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : x[1] < y[1] ? 1 : x[1] > y[1] ? -1 : 0;", "return x[1] < y[1] ? 1 : x[1] > y[1] ? -1 : 0;", 'R12');
   // R13
-  await mut('R13 somme calculée dans la page', 'mod', 'return V.effet(etat.stock_theorique,', 'return V.effet((etat.articles_lies_nb || 1) * etat.stock_theorique,', 'R13');
+  await mut('R13 somme calculée dans la page', 'mod', 'return (Number(etat.articles_lies_nb) > 1 ? V.effetSomme : V.effet)(etat.stock_theorique,', 'return V.effet((etat.articles_lies_nb || 1) * etat.stock_theorique,', 'R13');
+  await mut('R13 « somme » annoncée pour un seul article', 'mod', 'Number(etat.articles_lies_nb) > 1 ?', 'Number(etat.articles_lies_nb) > 0 ?', 'R13');
   await mut('R13 zéro inventé', 'mod', "etat.stock_theorique !== null && etat.stock_theorique !== undefined && etat.stock_theorique !== ''", "true", 'R13');
   await mut('R13 cache du moteur non vidé après un retrait', 'page', "nxlTrace('retrait_lien_article', lien, true);\n    NexusStock.invaliderCache(siteId);", "nxlTrace('retrait_lien_article', lien, true);", 'R13');
   // R14
@@ -421,6 +571,35 @@ async function jouer(S) {
   await mut('R2b texte du bouton en --t-line (contraste insuffisant)', 'css', ".nxl .btn-ghost{color:var(--t-text);", ".nxl .btn-ghost{color:var(--t-line);", 'R2b');
   await mut('R2b règle du bouton retirée', 'css', ".nxl .btn-ghost{color:var(--t-text); border-color:var(--t-mid);}", "", 'R2b');
   await mut('R2b règle étendue à tous les btn-ghost de la page', 'css', "\n.nxl .btn-ghost{color:var(--t-text);", "\n.btn-ghost{color:var(--t-text);", 'R2b');
+  // E2
+  await mut('E2 second article proposé comme action principale', 'mod', 'class="btn-ghost nxl-second"', 'class="btn-primary nxl-second"', 'E2');
+  await mut('E2 second article proposé sans premier lien', 'mod', "h += '<p class=\"nxl-consigne\">' + esc(V.consigne) + '</p>';", "h += '<p class=\"nxl-consigne\">' + esc(V.consigne) + '</p>'; h += '<button type=\"button\" class=\"btn-ghost\" data-nxl=\"second\">x</button>';", 'E2');
+  await mut('E2 second article proposé à un manager non créateur', 'mod', "if (vue.ecriture === true && vue.lot !== 'aucun') {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", "if (vue.lot !== 'aucun') {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", 'E2');
+  await mut('E2 second article proposé sans export à lire', 'mod', "if (vue.ecriture === true && vue.lot !== 'aucun') {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", "if (vue.ecriture === true) {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", 'E2');
+  await mut('E2 la liste propose l\'article déjà lié à ce produit', 'mod', '!dejaCeProduit.has(normeBase(a.article)) && ', '', 'E2');
+  await mut('E2 le nom lié est comparé au nom brut de l\'export (liste du second article)', 'mod', 'dejaCeProduit.has(normeBase(a.article))', 'dejaCeProduit.has(a.article)', 'E2');
+  await mut('E2 le nom lié est comparé au nom brut de l\'export (article pris par un autre produit)', 'mod', 'parNom.get(normeBase(a.article))', 'parNom.get(a.article)', 'E2');
+  await mut('E2 le terme est vidé mais la liste n\'est pas reconstruite après un lien', 'page', "    nxlReconstruireListeDe(cible);   // le terme est vidé : la liste rouverte est la liste complète, jamais un ancien filtre\n", "", 'E2');
+  await mut('E2 le terme n\'est pas vidé après un lien', 'page', "cible.liste.ouverte = false; cible.liste.recherche = ''; cible.message = null;\n    nxlReconstruireListeDe(cible);", "cible.liste.ouverte = false; cible.message = null;\n    nxlReconstruireListeDe(cible);", 'E2');
+  await mut('E2 après un retrait partiel, l\'effet n\'est pas relu', 'page', "if (nxlMesLiens().length > 0 && !NXL.aUnCodeBarres(nxlProduit(cible.produitId))) nxlChargerEffet(cible);", "", 'E2');
+  await mut('E2 une lecture plus ancienne du moteur remplace une plus récente', 'page', "      if (rang !== cible.rangEffet) return;\n      cible.effetTexte", "      cible.effetTexte", 'E2');
+  await mut('E2 la page ne dit pas quel produit ouvre la liste', 'page', 'nomProduit: nxlNomProduit, produitId: nxl.produitId });', 'nomProduit: nxlNomProduit });', 'E2');
+  await mut('E2 absent bloquant : le retrait disparaît', 'mod', "const retirer = vue.ecriture === true\n", "const retirer = vue.ecriture === true && absents.indexOf(normeBase(l.article)) < 0\n", 'E2');
+  await mut('E2 absent bloquant : le second article disparaît', 'mod', "if (vue.ecriture === true && vue.lot !== 'aucun') {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", "if (vue.ecriture === true && vue.lot !== 'aucun' && !(vue.absents || []).length) {\n          h += '<button type=\"button\" class=\"btn-ghost nxl-second\"", 'E2');
+  await mut('E2 absent non signalé', 'mod', "absents.indexOf(normeBase(l.article)) >= 0 ?", "false ?", 'E2');
+  await mut('E2 absents comptés par la page (comparaison avec la liste du lot)', 'page', 'cible.absents = NXL.absentsDe(etat);', 'cible.absents = nxlMesLiens().filter(l => !cible.liste.articles.some(a => a.article === l.article)).map(l => l.article);', 'E2');
+  await mut('E2 absent signalé sans que le moteur le dise', 'mod', "return Array.isArray(etat.articles_lies_absents) ? etat.articles_lies_absents.map(normeBase) : [];", "return Array.isArray(etat.articles_lies_absents) ? etat.articles_lies_absents.map(normeBase) : ['*'];", 'E2');
+  await mut('E2 lien orphelin invisible', 'mod', "if (vue.statut !== 'ok' || !(vue.liens || []).length) return '';", "return '';", 'E2');
+  await mut('E2 lien orphelin invisible : la page ne lit rien pour un produit à code-barres', 'page', "const p = produitId ? nxlProduit(produitId) : null;\n    if (!p) return;", "const p = produitId ? nxlProduit(produitId) : null;\n    if (!p || NXL.aUnCodeBarres(p)) return;", 'E2');
+  await mut('E2 lien orphelin sans retrait pour le gérant', 'mod', "rendreLiens(Object.assign({}, vue, { orphelin: true }), V)", "rendreLiens(Object.assign({}, vue, { orphelin: true, ecriture: false }), V)", 'E2');
+  await mut('E2 lien orphelin avec le bloc de choix', 'mod', "if (vue.statut !== 'ok' || !(vue.liens || []).length) return '';", "if (vue.statut !== 'ok' || !(vue.liens || []).length) return ''; vue = Object.assign({}, vue, { codeBarres: false, liens: [] });", 'E2');
+  await mut('E2 lien orphelin : le moteur et le lot sont lus quand même', 'page', "if (NXL.aUnCodeBarres(nxlProduit(cible.produitId))) { if (nxl === cible) nxlRendre(); return; }", "", 'E2');
+  await mut('E2 réécriture du bloc pendant l\'appui', 'page', "if (nxlAppui) { nxlEnAttente = true; return; }", "", 'E2');
+  await mut('E2 appui annulé jamais relâché', 'page', "nxlMinuterie = setTimeout(nxlLacher, 60);", "", 'E2');
+  await mut('E2 l\'appui réécrit le bloc', 'page', "nxlAppui = true; clearTimeout(nxlMinuterie);", "nxlAppui = true; nxlEcrireBloc(); clearTimeout(nxlMinuterie);", 'E2');
+  await mut('E2 la page écoute aussi blur', 'page', "nxlRacineContenu.addEventListener('pointerup', nxlAppuiFin);", "nxlRacineContenu.addEventListener('pointerup', nxlAppuiFin);\n    nxlRacineContenu.addEventListener('blur', nxlSaisie);", 'R15');
+  await mut('E2 contraste : « absent du dernier export » en --t-line', 'css', ".nxl-absent{color:var(--t-amber);", ".nxl-absent{color:var(--t-line);", 'E2');
+  await mut('E2 contraste : le second article reçoit sa couleur', 'css', ".nxl-second{margin-top:4px;}", ".nxl-second{margin-top:4px; color:var(--t-line);}", 'E2');
   // R16
   await mut('R16 code 23505 non classé', 'mod', "if (code === '23505') return 'dejaLie';", '', 'R16');
   await mut('R16 refus de la base muet', 'page', "cible.message = NXL.phraseErreur(NXV, r.cle, nom);", "cible.message = null;", 'R16');
