@@ -1,0 +1,13 @@
+/* Liste du détail de la carte « produits à contrôler physiquement » (STOCK-RAPPROCHEMENT, A7). Jetons de la page uniquement, aucune couleur en dur. */
+.rcl{display:flex; flex-direction:column; gap:10px;}
+.rcl-outils{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+.rcl-recherche,.rcl-tri-choix{min-height:44px; box-sizing:border-box; font:inherit; font-size:13px; color:var(--t-text, var(--text)); background:var(--t-panel, var(--panel)); border:1px solid var(--t-line, var(--hairline)); border-radius:8px; padding:0 12px;}
+.rcl-recherche{flex:1 1 180px; min-width:0;}
+.rcl-tri{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--t-mid, var(--text-mid));}
+.rcl-liste{list-style:none; margin:0; padding:0; display:flex; flex-direction:column;}
+.rcl-ligne{display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--t-line, var(--hairline)); font-size:13px;}
+.rcl-ligne:first-child{border-top:0;}
+.rcl-article{min-width:0; color:var(--t-text, var(--text)); overflow-wrap:anywhere;}
+.rcl-categorie{flex-shrink:0; color:var(--t-mid, var(--text-mid)); font-size:12px;}
+.rcl-vide,.rcl-pied{font-size:12px; color:var(--t-mid, var(--text-mid)); margin:0;}
+.rcl-recherche:focus-visible,.rcl-tri-choix:focus-visible{outline:2px solid var(--t-cyan, var(--cyan)); outline-offset:2px;}

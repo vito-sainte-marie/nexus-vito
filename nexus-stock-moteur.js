@@ -92,7 +92,9 @@
     etat=normaliserEtat(etat);
     if(!etat) return {titre:'Stock indisponible',detail:'Aucune source de stock exploitable.',niveau:'insuffisant'};
     const c=comparer(etat);
-    if(etat.stock_reference_nature==='indisponible') return {titre:'Stock indisponible',detail:'Ni inventaire physique ni stock théorique rapproché.',niveau:'insuffisant'};
+    // A9 (STOCK-RAPPROCHEMENT, écran) : `rapprochement` est la valeur du moteur SQL ; ici on ne fait que la lire. Un seul libellé (état « ambigu »), pris dans nexus-vocabulaire.js.
+    const vocabAmbigu=etat.rapprochement==='ambigu'&&window.NexusVocab&&window.NexusVocab.stockRapprochement?window.NexusVocab.stockRapprochement.ambigu:null;
+    if(etat.stock_reference_nature==='indisponible') return {titre:'Stock indisponible',detail:vocabAmbigu||'Ni inventaire physique ni stock théorique rapproché.',niveau:'insuffisant'};
     if(etat.stock_reference_nature==='reel'&&etat.stock_theorique==null) return {titre:'Stock réel disponible',detail:etat.transferts_internes_integres?'Inventaire physique disponible. Les transferts internes postérieurs sont intégrés sans modifier le total global.':'Inventaire physique disponible. Aucun stock théorique n’est actuellement rapproché.',niveau:etat.stock_reference_confiance};
     if(etat.stock_reference_nature==='theorique') return {titre:'Stock théorique uniquement',detail:'Aucun inventaire physique exploitable. NEXUS conserve la valeur importée comme théorie, sans la présenter comme stock réel.',niveau:'theorique'};
     if(c.comparable) return {titre:'Réel et théorique comparables',detail:'Les deux mesures sont suffisamment proches dans le temps pour interpréter leur écart.',niveau:etat.stock_reference_confiance};
@@ -127,5 +129,27 @@
     return [...groupes.values()].sort((a,b)=>b.nbAVerifier-a.nbAVerifier || a.categorie.localeCompare(b.categorie,'fr'));
   }
 
-  window.NexusStock=Object.freeze({chargerEtat,chargerProduit,invaliderCache,stockPourUsage,comparer,expliquer,normaliserEtat,calculerAnalyseStock,calculerRisqueParRayon,doctrine:Object.freeze({reel:'inventaire physique observé et horodaté',theorique:'stock logiciel/importé, conservé séparément',reference:'priorité au réel lorsqu’il existe, sans écraser le théorique',transfert:'un transfert interne déplace le réel entre lieux ; il ne crée ni ne détruit du stock global',ecart:'un écart ne devient décisionnel que si réel et théorique sont temporellement comparables',import:'un nouvel import actualise le théorique uniquement ; il ne remplace jamais le réel'})});
+  // OPTIMA-CONTROLE-STOCK, incrément 1 (fiche #674, §7.4) : UNE seule définition de « produit à contrôler avant réassort » (règle 12.4).
+  // Un produit est à contrôler quand sa référence de stock est le théorique seul (aucun inventaire physique exploitable). Rien d'autre :
+  // ni ventes, ni configuration du réassort. Une donnée absente ou partielle n'est ni comptée ni listée, et n'est jamais déclarée « à contrôler » par défaut.
+  // La nature est comparée telle quelle, sans normalisation de casse ni d'espaces : ce que le moteur SQL écrit est la seule voix.
+  function estAControlerAvantReassort(etat){
+    if(!etat||typeof etat!=='object') return false;
+    return stockPourUsage(etat,'reference').nature==='theorique';
+  }
+
+  // Rend { nombre, produits:[{produit_id,article,categorie}] }. `nombre` est la longueur de `produits` calculée ICI, jamais par une page.
+  // Mêmes produits que chargerEtat (actifs seulement) sauf options.actifsSeulement===false. L'ordre reçu est conservé.
+  function aControlerAvantReassort(etats,options={}){
+    const produits=[];
+    (Array.isArray(etats)?etats:[]).forEach(e=>{
+      if(!e||typeof e!=='object') return;
+      if(options.actifsSeulement!==false&&e.actif!==true) return;
+      if(!estAControlerAvantReassort(e)) return;
+      produits.push({produit_id:e.produit_id,article:e.designation,categorie:e.categorie});
+    });
+    return {nombre:produits.length,produits};
+  }
+
+  window.NexusStock=Object.freeze({estAControlerAvantReassort,aControlerAvantReassort,chargerEtat,chargerProduit,invaliderCache,stockPourUsage,comparer,expliquer,normaliserEtat,calculerAnalyseStock,calculerRisqueParRayon,doctrine:Object.freeze({reel:'inventaire physique observé et horodaté',theorique:'stock logiciel/importé, conservé séparément',reference:'priorité au réel lorsqu’il existe, sans écraser le théorique',transfert:'un transfert interne déplace le réel entre lieux ; il ne crée ni ne détruit du stock global',ecart:'un écart ne devient décisionnel que si réel et théorique sont temporellement comparables',import:'un nouvel import actualise le théorique uniquement ; il ne remplace jamais le réel'})});
 })();

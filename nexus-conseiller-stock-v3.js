@@ -86,7 +86,12 @@
       try{
         const analyse=await window.NexusReappro.analyserSite(site);
         const reappro=window.NexusReappro.candidatsConseiller(analyse);
-        const produitsReappro=new Set(reappro.map(c=>String(c.produit_id || c.candidate_id.split('-').pop())));
+        // Carte regroupée (A7) : elle couvre plusieurs produits, listés dans `c.produits` ; sans les lire ici, les cartes « à vérifier » par produit réapparaîtraient.
+        const produitsReappro=new Set();
+        reappro.forEach(c=>{
+          if(Array.isArray(c.produits)) c.produits.forEach(p=>produitsReappro.add(String(p.produit_id)));
+          else produitsReappro.add(String(c.produit_id || c.candidate_id.split('-').pop()));
+        });
         candidats=candidats.filter(c=>{
           if(c.ruleId==='R-STOCK-ECART-COMPARABLE') return true;
           return !produitsReappro.has(String(c.produit_id));
