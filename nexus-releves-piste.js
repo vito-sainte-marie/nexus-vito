@@ -5,7 +5,6 @@
   'use strict';
 
   const SEUIL_ECART_INDICATIF_L = 4000; // provisoire, non validé (arbitrage restant)
-  const GNR_INDEX_REFERENCE = 1191213;
   const MOMENTS = ['debut_q1', 'fin_q1', 'debut_q2', 'fin_q2'];
   // Arbitrage du 17/10/2026 : début = référence validée + confirmation (aucune
   // recopie, Decenium renseigne le début) ; fin = saisie complète + recopie.
@@ -105,19 +104,49 @@
     return { statut: 'saisie_complete', valeurSept: null, ok: false, raison: 'SAISIE_INCOMPLETE' };
   }
 
-  // Disposition physique des Tokheim : de gauche à droite.
+  // ---- Propre au site pilote (dette multisite, lot C3) : ces trois constantes décrivent SES pompes et SA fenêtre
+  // Decenium. Un autre site n'a ni la pompe 5, ni la ligne « 1 GNR ». Elles ne sont déplacées nulle part dans ce lot.
+  // Disposition physique des Tokheim : de gauche à droite. La pompe 5 ne porte que le GNR (un seul pistolet).
   const ORDRE_PHYSIQUE = {
-    1: ['GO', 'SP'], 2: ['SP', 'GO'], 3: ['GO', 'SP'], 4: ['SP', 'GO'],
+    1: ['GO', 'SP'], 2: ['SP', 'GO'], 3: ['GO', 'SP'], 4: ['SP', 'GO'], 5: ['GNR'],
   };
-  const POMPES = [1, 2, 3, 4];
+  const POMPES = [1, 2, 3, 4, 5];
+  const CLE_GNR = '5-GNR';
+  // Ordre de la fenêtre « Volumes Carburant » de Decenium : 1 SP, 1 GO, 1 GNR, 2 SP, 2 GO, 3 SP, 3 GO, 4 SP, 4 GO.
+  // Le GNR vient donc en TROISIÈME position, après les deux lignes de la pompe 1 (et non en dernier).
+  const ORDRE_DECENIUM = ['1-SP', '1-GO', CLE_GNR, '2-SP', '2-GO', '3-SP', '3-GO', '4-SP', '4-GO'];
+  // Ligne Decenium qui reçoit un compteur dont la pompe physique n'est pas celle de la ligne (pompe 5 → « 1 GNR »).
+  const LIGNE_DECENIUM = { [CLE_GNR]: '1 GNR' };
 
-  // Ordre de recopie Decenium : par pompe, SP puis GO ; GNR en dernier.
+  // Ordre de recopie Decenium (voir ORDRE_DECENIUM).
   function ordreRecopieDecenium() {
-    const l = [];
-    POMPES.forEach(p => ['SP', 'GO'].forEach(produit => l.push({ pompe: p, produit })));
-    l.push({ pompe: null, produit: 'GNR' });
-    return l;
+    return ORDRE_DECENIUM.map(k => { const [p, produit] = k.split('-'); return { pompe: Number(p), produit }; });
   }
+  // Libellé d'une ligne de recopie qui n'a pas la même pompe dans Decenium ; null pour les lignes ordinaires.
+  function libelleRecopie(ligne) {
+    const l = ligne && LIGNE_DECENIUM[`${ligne.pompe}-${ligne.produit}`];
+    return l ? `Pompe ${ligne.pompe} · ${ligne.produit} → Decenium ligne ${l}` : null;
+  }
+  // Le quart est complet côté recopie quand TOUTES les lignes de l'ordre Decenium (GNR compris) sont recopiées.
+  function recopieComplete(valeursServeur) {
+    return ordreRecopieDecenium().every(l => { const v = valeursServeur && valeursServeur[`${l.pompe}-${l.produit}`]; return !!(v && v.recopiee); });
+  }
+  // Référence du GNR : la dernière fin de quart qui porte une valeur GNR valide. Aucune constante : sans fin de quart GNR
+  // enregistrée, il n'y a pas de référence et le premier relevé se saisit en entier.
+  // relevés : [{ date, moment, cree_le, valeurs: [{ pompe, produit, valeur_sept_chiffres }] }], dans n'importe quel ordre.
+  function referenceGnr(releves) {
+    let meilleur = null;
+    (releves || []).forEach(r => {
+      if (!r || MOMENTS_FIN.indexOf(r.moment) < 0) return;
+      const v = (r.valeurs || []).filter(x => x && Number(x.pompe) === 5 && x.produit === 'GNR')
+        .map(x => String(x.valeur_sept_chiffres == null ? '' : x.valeur_sept_chiffres).trim()).filter(estSeptChiffres)[0];
+      if (!v) return;
+      const cle = [String(r.date || ''), r.moment === 'fin_q2' ? '2' : '1', String(r.cree_le || '')].join('|');
+      if (!meilleur || cle > meilleur.cle) meilleur = { cle, valeur: v, date: r.date, moment: r.moment };
+    });
+    return meilleur ? { valeur: meilleur.valeur, date: meilleur.date, moment: meilleur.moment } : null;
+  }
+  const PHRASE_PREMIER_RELEVE_GNR = 'Premier relevé du GNR : il n\'y a pas encore de référence. Saisissez les 7 chiffres lus sur le compteur.';
 
   function nettoyerSaisie(s) {
     return String(s == null ? '' : s).replace(/\D/g, '').slice(0, 7);
@@ -127,9 +156,12 @@
   // Conversion contrôlée 7 → 6 chiffres : on retire le chiffre de gauche.
   // sansPerte = ce chiffre est 0 (sinon la valeur Decenium est tronquée et le
   // dit à l'écran).
-  function convertirSeptVersSix(sept) {
+  // `cle` (ex. '5-GNR') : la ligne « 1 GNR » de Decenium porte les SEPT chiffres (capture du gérant), SP et GO en portent six.
+  // Pour le GNR la valeur de recopie est donc la valeur lue, sans aucune troncature (rien n'est perdu).
+  function convertirSeptVersSix(sept, cle) {
     if (!estSeptChiffres(sept)) return null;
-    return { valeurDecenium: sept.slice(1), troncatureSansPerte: sept[0] === '0', chiffreRetire: sept[0] };
+    if (cle === CLE_GNR) return { valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7 };
+    return { valeurDecenium: sept.slice(1), troncatureSansPerte: sept[0] === '0', chiffreRetire: sept[0], chiffres: 6 };
   }
 
   // Contrôle d'un index saisi face au précédent connu (nombre ou null).
@@ -280,8 +312,8 @@
     MOMENTS_DEBUT, MOMENTS_FIN, estDebut, estFin, QUART_DU_MOMENT, normaliserQuart, momentsHabilites,
     momentDebutDuQuart, momentFinDuQuart, indexDebutFait,
     TOLERANCE_NUIT_MAX, SEUIL_ALERTE_PRIORITAIRE, classerEcartNuit, evaluerDebut, veilleDe, referenceAncienne, libelleReference,
-    SEUIL_ECART_INDICATIF_L, GNR_INDEX_REFERENCE, MOMENTS, ORDRE_PHYSIQUE, POMPES,
-    ordreRecopieDecenium, nettoyerSaisie, estSeptChiffres, convertirSeptVersSix,
+    SEUIL_ECART_INDICATIF_L, MOMENTS, ORDRE_PHYSIQUE, POMPES, CLE_GNR, ORDRE_DECENIUM, LIGNE_DECENIUM,
+    ordreRecopieDecenium, libelleRecopie, recopieComplete, referenceGnr, PHRASE_PREMIER_RELEVE_GNR, nettoyerSaisie, estSeptChiffres, convertirSeptVersSix,
     controlerIndex, confirmationExceptionnelleValide, comparerQ1Q2, revueAnomalies,
     appliquerCorrection, ecartsServeur, valeursIdentiques, TEXTE_CONFIRMATION_RECOPIE, causePhoto, extensionPhoto, precontrolePompiste,
   };

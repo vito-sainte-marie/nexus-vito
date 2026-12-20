@@ -54,8 +54,8 @@ garde('chargerPrecedents garde la date et le moment de la référence ancienne',
   h => /select\('id, date, moment, cree_le[\s\S]{0,900}R\.referenceAncienne\(data\[0\]\.date, date, moment\)\) refAncienne = \{ date: data\[0\]\.date, moment: data\[0\]\.moment \}/.test(h),
   'R.referenceAncienne(data[0].date, date, moment)', 'false');
 garde('le champ 2 derniers chiffres exige une référence non ancienne',
-  h => /const rapide = ref && !modeComplet\[k\] && !refAncienne;/.test(h),
-  '&& !refAncienne;', ';');
+  h => /const rapide = ref && !modeComplet\[k\] && !refAncienne && /.test(h),
+  '&& !refAncienne && ', '&& ');
 garde('le bandeau n\'apparaît qu\'une fois, sur la première pompe, avec la date',
   h => /const bandeauRefAncienne = \(refAncienne && pompe === 1\) \? `[^`]*Dernier relevé validé : \$\{esc\(R\.libelleReference[^`]*saisissez les 7 chiffres de chaque compteur/.test(h),
   '(refAncienne && pompe === 1)', '(refAncienne)');

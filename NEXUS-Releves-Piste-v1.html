@@ -14,7 +14,7 @@
 <script defer src="nexus-station.js?v=20261213s1"></script>
 <script defer src="nexus-auth.js?v=20261222o2"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
-<script defer src="nexus-releves-piste.js?v=20261013-2212"></script>
+<script defer src="nexus-releves-piste.js?v=20261220-gnr7"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le"></script>
@@ -23,14 +23,15 @@
 <script defer src="nexus-capture-guidee.js?v=20261022-0003"></script>
 <script defer src="nexus-camera-page.js?v=20261022-0002"></script>
 <style>
-  :root{--bg:#0B0F14;--panel:#141B22;--raised:#1A222C;--hair:#242E38;--text:#EDF1F5;--mid:#8A96A5;--dim:#57626F;--green:#34D399;--amber:#F5A623;--red:#F0575A;--cyan:#4FC3D9;--red-dim:#3A1D1F;--amber-dim:#3A2E14;--green-dim:#153629;--red-text:#FFD3D4;--amber-text:#FFE2A8;--green-text:#CFF5E3;--on-green:#06281B;--gnr:#B5452F;--muted-ecran:#8b93a1}
+  :root{--bg:#0B0F14;--panel:#141B22;--raised:#1A222C;--hair:#242E38;--text:#EDF1F5;--mid:#8A96A5;--dim:#57626F;--green:#34D399;--amber:#F5A623;--red:#F0575A;--cyan:#4FC3D9;--red-dim:#3A1D1F;--amber-dim:#3A2E14;--green-dim:#153629;--red-text:#FFD3D4;--amber-text:#FFE2A8;--green-text:#CFF5E3;--on-green:#06281B;--gnr:#B5452F;--gnr-texte:#E8836A;--muted-ecran:#8b93a1}
+  :root[data-theme="jour"]{--gnr-texte:#B91C1C}   /* GNR lisible en Jour (valeur du jeton --gnr de nexus-theme.js en Jour) */
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',system-ui,sans-serif;-webkit-text-size-adjust:100%}
   .phone{max-width:460px;margin:0 auto;padding:16px 16px 96px}
   .npompe{color:var(--red)}
   .p-go{color:var(--amber)}
   .p-sp{color:var(--green)}
-  .p-gnr{color:var(--gnr)}
+  .p-gnr{color:var(--gnr-texte)}
   h1{font-size:20px;margin:4px 0 2px} h2{font-size:17px;margin:0 0 8px}
   .sub{color:var(--mid);font-size:13px;margin-bottom:14px}
   .card{background:var(--panel);border:1px solid var(--hair);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -69,7 +70,6 @@
   .ligne .v{font:600 20px 'IBM Plex Mono',monospace;flex:1}
   .ligne .n{color:var(--mid);font-size:13px;min-width:70px}
   .ligne input[type=checkbox]{width:28px;height:28px;accent-color:var(--green)}
-  .gnr{opacity:.75}
   .pastille{display:inline-block;font-size:11px;border:1px solid var(--hair);border-radius:99px;padding:2px 8px;color:var(--mid)}
   .progres{color:var(--mid);font-size:13px;margin-bottom:8px}
   .sortie-barre{max-width:460px;margin:0 auto;padding:12px 16px 0}
@@ -105,8 +105,9 @@
   let emp = null, date = null, moment = null;
   let ecran = 'choix';
   let pompe = 1;
+  const DERNIERE_POMPE = Math.max(...R.POMPES);
   let saisies = {}, motifs = {}, precedents = {}, finQ1 = null, tracees = {}, deuxDiff = {};
-  let modeComplet = {}, refStatut = {}, visuel = {}, habilites = [], quartsReels = [], referenceDispo = false, refAncienne = null; // refAncienne : { date, moment } du dernier relevé validé quand il date d'avant la veille
+  let modeComplet = {}, refStatut = {}, visuel = {}, habilites = [], quartsReels = [], referenceDispo = false, refAncienne = null, refGnrAncienne = false; // refAncienne : { date, moment } du dernier relevé validé quand il date d'avant la veille
   let serveur = { releveId: null, valeurs: {}, final: false };
   let reseau = { ok: true, derniereErreur: null };
 
@@ -205,7 +206,7 @@
   // Correction d'une valeur déjà envoyée : toujours par la RPC tracée (motif obligatoire).
   async function corrigerTracee(k, motif) {
     const v = serveur.valeurs[k]; if (!v) return true;
-    const c = R.convertirSeptVersSix(saisies[k]);
+    const c = R.convertirSeptVersSix(saisies[k], k);
     const { error } = await nexusClient.rpc('carburant_index_corriger_valeur', { p_valeur_id: v.id, p_nouvelle_valeur_sept_chiffres: saisies[k], p_nouvelle_valeur_decenium: c.valeurDecenium, p_troncature_sans_perte: c.troncatureSansPerte, p_motif: motif, p_confirmation_exceptionnelle: motif !== MOTIF_CORRECTION_AUTO && R.controlerIndex(saisies[k], precedents[k]).niveau === 'fort' });
     if (error) { console.error(error); return false; }
     tracees[k] = saisies[k]; return true;
@@ -213,7 +214,7 @@
   // Envoie au serveur les valeurs d'une pompe complète (jamais une valeur partielle),
   // jusqu'à la pompe affichée, sans jamais envoyer une pompe bloquée par un recul sans motif ;
   // une valeur corrigée à l'écran après envoi est réécrite par la RPC tracée.
-  async function synchroniser(jusqua = 4) {
+  async function synchroniser(jusqua = DERNIERE_POMPE) {
     try {
       const pompesCompletes = R.POMPES.filter(p => p <= jusqua && R.ORDRE_PHYSIQUE[p].every(pr => R.estSeptChiffres(saisies[`${p}-${pr}`]) && !reculBloquant(`${p}-${pr}`)));
       if (!pompesCompletes.length) { majEtat(); return; }
@@ -223,7 +224,7 @@
       pompesCompletes.forEach(p => R.ORDRE_PHYSIQUE[p].forEach(pr => {
         const k = `${p}-${pr}`;
         if (serveur.valeurs[k]) return;
-        const c = R.convertirSeptVersSix(saisies[k]);
+        const c = R.convertirSeptVersSix(saisies[k], k);
         const ligne = { releve_id: id, pompe: p, produit: pr, valeur_sept_chiffres: saisies[k], valeur_decenium: c.valeurDecenium, troncature_sans_perte: c.troncatureSansPerte };
         if (R.estDebut(moment)) { // référence affichée + manière dont elle a été confirmée ; écart de nuit au début de Q1
           const ref = precedents[k] != null ? String(precedents[k]).padStart(7, '0') : null;
@@ -266,8 +267,18 @@
     else if (moment === 'debut_q2') q = q.eq('moment', 'fin_q1').eq('date', date);
     const { data } = await q.order('date', { ascending: false }).order('cree_le', { ascending: false }).limit(1);
     if (data && data[0]) data[0].carburant_index_valeurs.forEach(v => { precedents[`${v.pompe}-${v.produit}`] = Number(v.valeur_sept_chiffres); });
-    referenceDispo = Object.keys(precedents).length === 8;
+    referenceDispo = R.POMPES.every(p => R.ORDRE_PHYSIQUE[p].every(pr => `${p}-${pr}` === R.CLE_GNR || precedents[`${p}-${pr}`] != null));
     if (data && data[0] && referenceDispo && R.estDebut(moment) && R.referenceAncienne(data[0].date, date, moment)) refAncienne = { date: data[0].date, moment: data[0].moment };
+    // Référence du GNR : la dernière fin de quart qui porte un GNR, jamais une constante. Aucune = premier relevé, saisie complète.
+    refGnrAncienne = false; delete precedents[R.CLE_GNR];
+    try {
+      const rg = await nexusClient.from('carburant_index_releves')
+        .select('date, moment, cree_le, carburant_index_valeurs!inner(pompe, produit, valeur_sept_chiffres)')
+        .eq('site', emp.site_id).eq('statut', 'final').in('moment', R.MOMENTS_FIN).eq('carburant_index_valeurs.produit', 'GNR').lte('date', date)
+        .order('date', { ascending: false }).order('cree_le', { ascending: false }).limit(10);
+      const ref = R.referenceGnr(((rg && rg.data) || []).map(r => ({ date: r.date, moment: r.moment, cree_le: r.cree_le, valeurs: r.carburant_index_valeurs })));
+      if (ref) { precedents[R.CLE_GNR] = Number(ref.valeur); refGnrAncienne = R.estDebut(moment) && R.referenceAncienne(ref.date, date, moment); }
+    } catch (x) { console.error('Référence GNR:', x); }
   }
   // Quarts réellement affectés au pompiste aujourd'hui (managers/gérants : tous les moments).
   async function chargerHabilitations() {
@@ -568,8 +579,8 @@
   }
   function champDebut(p, pr) {
     const k = `${p}-${pr}`, ref = precedents[k] != null ? String(precedents[k]).padStart(7, '0') : null, v = saisies[k] || '';
-    const rapide = ref && !modeComplet[k] && !refAncienne;
-    const titre = `<span class="${pr === 'GO' ? 'p-go' : 'p-sp'}">${pr}</span><span class="ref">${ref ? 'référence validée (pas une nouvelle mesure)' : 'aucune référence'}</span>`;
+    const rapide = ref && !modeComplet[k] && !refAncienne && !(k === R.CLE_GNR && refGnrAncienne);
+    const titre = `<span class="p-${pr.toLowerCase()}">${pr}</span><span class="ref">${ref ? 'référence validée (pas une nouvelle mesure)' : 'aucune référence'}</span>`;
     if (rapide) {
       const ok = v === ref;
       return `<div class="card champ"><label for="i${k}">${titre}</label><div class="idx" style="font-size:28px;letter-spacing:2px">${ref}</div>
@@ -587,23 +598,23 @@
       const n = R.classerEcartNuit(Number(v) - Number(ref));
       if (n.code && n.code !== 'conforme') bloc += `<div class="alerte ${n.code === 'toleree' ? 'indic' : 'fort'}">${refAncienne ? `Écart depuis le ${esc(R.libelleReference(refAncienne.date, refAncienne.moment))}, sur plusieurs jours` : 'Écart de nuit'} ${n.ecart > 0 ? '+' : ''}${n.ecart} : ${TXT_NUIT[n.code]}. Cela ne bloque pas la saisie ; le manager le verra.${n.code !== 'toleree' ? `<textarea data-motif="${k}" placeholder="Explication (facultative)">${esc(motifs[k] || '')}</textarea>` : ''}</div>`;
     }
-    return `<div class="card champ"><label for="i${k}">${titre}</label>${ref ? `<div class="sub">${ref ? 'Référence : ' + ref : ''}${moment === 'debut_q1' ? ' · saisissez les 7 chiffres lus' : ''}</div>` : '<div class="sub">Référence indisponible : saisissez les 7 chiffres.</div>'}
+    return `<div class="card champ"><label for="i${k}">${titre}</label>${ref ? `<div class="sub">${ref ? 'Référence : ' + ref : ''}${moment === 'debut_q1' ? ' · saisissez les 7 chiffres lus' : ''}</div>` : `<div class="sub">${k === R.CLE_GNR ? R.PHRASE_PREMIER_RELEVE_GNR : 'Référence indisponible : saisissez les 7 chiffres.'}</div>`}
       <input class="idx" id="i${k}" data-k="${k}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7" value="${esc(v)}" placeholder="7 chiffres">${bloc}</div>`;
   }
   function champ(p, pr) {
     if (R.estDebut(moment)) return champDebut(p, pr);
     const k = `${p}-${pr}`, v = saisies[k] || '';
-    const ref = precedents[k] != null ? `dernier : ${String(precedents[k]).padStart(7, '0')}` : 'aucune référence';
+    const ref = precedents[k] != null ? `dernier : ${String(precedents[k]).padStart(7, '0')}` : (k === R.CLE_GNR ? R.PHRASE_PREMIER_RELEVE_GNR : 'aucune référence');
     let bloc = '';
     if (R.estSeptChiffres(v)) {
-      const c = R.convertirSeptVersSix(v);
-      bloc += `<div class="conv">Decenium (6 chiffres) : <b>${c.valeurDecenium}</b>, ${c.troncatureSansPerte ? 'chiffre retiré : 0, sans perte' : `chiffre retiré : ${c.chiffreRetire}, <b>valeur tronquée</b>`}</div>`;
+      const c = R.convertirSeptVersSix(v, k);
+      bloc += `<div class="conv">Decenium (${c.chiffres} chiffres) : <b>${c.valeurDecenium}</b>, ${c.chiffres === 7 ? 'recopiez les 7 chiffres, sans en retirer' : c.troncatureSansPerte ? 'chiffre retiré : 0, sans perte' : `chiffre retiré : ${c.chiffreRetire}, <b>valeur tronquée</b>`}</div>`;
       const ctl = R.controlerIndex(v, precedents[k]);
       if (ctl.niveau === 'fort') bloc += `<div class="alerte fort">⚠ Cet index est <b>inférieur</b> au dernier relevé (${ctl.ecart} L). Vérifiez le compteur ; sinon justifiez ci-dessous.<textarea data-motif="${k}" placeholder="Justification (obligatoire pour continuer)">${esc(motifs[k] || '')}</textarea></div>`;
       else if (ctl.niveau === 'indicatif') bloc += `<div class="alerte indic">Écart de ${ctl.ecart} L depuis le dernier relevé : indicatif, vous pouvez continuer.</div>`;
       bloc += alerteDoublon(k, v);
     }
-    return `<div class="card champ"><label for="i${k}"><span class="${pr === 'GO' ? 'p-go' : 'p-sp'}">${pr}</span><span class="ref">${ref}</span></label>
+    return `<div class="card champ"><label for="i${k}"><span class="p-${pr.toLowerCase()}">${pr}</span><span class="ref">${ref}</span></label>
       <input class="idx" id="i${k}" data-k="${k}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7" value="${esc(v)}" placeholder="7 chiffres">${bloc}</div>`;
   }
   function vuePompe() {
@@ -613,11 +624,11 @@
     const visuelOk = !rapides || visuel[pompe];
     const bandeauRefAncienne = (refAncienne && pompe === 1) ? `<div class="alerte indic" id="bandeauRefAncienne">Dernier relevé validé : ${esc(R.libelleReference(refAncienne.date, refAncienne.moment))}. Les compteurs ont tourné depuis : saisissez les 7 chiffres de chaque compteur.</div>` : '';
     const visuelBloc = rapides ? `<div class="card"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="visuel" style="width:26px;height:26px;accent-color:var(--green)" ${visuel[pompe] ? 'checked' : ''}><span>J'ai vérifié visuellement les 7 chiffres de chaque compteur de cette pompe.</span></label></div>` : '';
-    return `<div class="progres">${esc(MOMENTS_LIBELLE[moment])} · Pompe ${pompe} sur 4 · de gauche à droite</div><h1>Pompe <span class="npompe">${pompe}</span></h1>
+    return `<div class="progres">${esc(MOMENTS_LIBELLE[moment])} · Pompe ${pompe} sur ${DERNIERE_POMPE} · de gauche à droite</div><h1>Pompe <span class="npompe">${pompe}</span></h1>
       <div class="sub">${R.estDebut(moment) ? 'Début de quart : la référence est celle du dernier relevé validé, pas une nouvelle mesure. Aucune recopie dans Decenium.' : 'Lisez les 7 chiffres du totalisateur mécanique. Rien n\'est prérempli.'}</div>
       ${bandeauRefAncienne}${R.ORDRE_PHYSIQUE[pompe].map(pr => champ(pompe, pr)).join('')}${visuelBloc}
       <div class="row">${pompe > 1 ? '<button class="btn2" data-act="prec">Précédente</button>' : (enFil() ? '<span></span>' : '<button class="btn2" data-act="choix">Retour</button>')}
-      <button class="btn" data-act="suiv" ${pompeOk && !reculsSansMotif && visuelOk ? '' : 'disabled'}>${pompe < 4 ? 'Pompe suivante' : 'Revue avant validation'}</button></div>`;
+      <button class="btn" data-act="suiv" ${pompeOk && !reculsSansMotif && visuelOk ? '' : 'disabled'}>${pompe < DERNIERE_POMPE ? 'Pompe suivante' : 'Revue avant validation'}</button></div>`;
   }
   function vueRevue() {
     const rev = R.revueAnomalies(saisies, precedents, motifs, moment);
@@ -645,21 +656,38 @@
   }
   function vueRecopie() {
     const lignes = R.ordreRecopieDecenium();
-    const tous = lignes.filter(l => l.produit !== 'GNR').every(l => serveur.valeurs[`${l.pompe}-${l.produit}`] && serveur.valeurs[`${l.pompe}-${l.produit}`].recopiee);
+    const tous = R.recopieComplete(serveur.valeurs);
     const toutesCochees = tous;
     const corps = lignes.map(l => {
-      if (l.produit === 'GNR') return `<div class="ligne gnr"><span class="n p-gnr">GNR</span><span class="v">${R.GNR_INDEX_REFERENCE}</span><span class="pastille">hors service · référence</span></div>`;
       const k = `${l.pompe}-${l.produit}`, v = serveur.valeurs[k];
-      if (!v) return `<div class="ligne"><span class="n">P<span class="npompe">${l.pompe}</span> <span class="p-${l.produit.toLowerCase()}">${l.produit}</span></span><span class="v">…</span><span class="pastille">non envoyé</span></div>`;
-      const c = R.convertirSeptVersSix(v.valeur_sept_chiffres);
-      return `<div class="ligne"><span class="n">P<span class="npompe">${l.pompe}</span> <span class="p-${l.produit.toLowerCase()}">${l.produit}</span></span><span class="v">${c.valeurDecenium}<div class="conv">relevé : ${v.valeur_sept_chiffres}</div></span><input type="checkbox" aria-label="Recopiée dans Decenium" data-act="tick" data-id="${v.id}" ${v.recopiee ? 'checked' : ''}></div>`;
+      const rep = R.libelleRecopie(l), nom = `P<span class="npompe">${l.pompe}</span> <span class="p-${l.produit.toLowerCase()}">${l.produit}</span>${rep ? `<div class="conv">${esc(rep)}</div>` : ''}`;
+      if (!v) return `<div class="ligne"><span class="n">${nom}</span><span class="v">…</span><span class="pastille">non envoyé</span></div>`;
+      const c = R.convertirSeptVersSix(v.valeur_sept_chiffres, k);
+      return `<div class="ligne"><span class="n">${nom}</span><span class="v">${c.valeurDecenium}<div class="conv">relevé : ${v.valeur_sept_chiffres}</div></span><input type="checkbox" aria-label="Recopiée dans Decenium" data-act="tick" data-id="${v.id}" ${v.recopiee ? 'checked' : ''}></div>`;
     }).join('');
-    return `<h1>Recopie dans Decenium</h1><div class="sub">Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR. La coche est une aide de progression.</div><div class="card">${corps}</div>
+    return `<h1>Recopie dans Decenium</h1><div class="sub">Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4. La coche est une aide de progression.</div><div class="card">${corps}</div>
       ${toutesCochees ? '' : '<button class="btn2" data-act="toutcocher">Tout sélectionner</button>'}
       <div class="card"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="confRecopie" style="width:26px;height:26px;accent-color:var(--green)" ${tous ? '' : 'disabled'}><span>${esc(R.TEXTE_CONFIRMATION_RECOPIE)}</span></label></div>
       <button class="btn" data-act="fin" disabled id="btnFin">Terminer</button>
       ${enFil() ? '' : '<button class="btn2" data-act="choix">Plus tard : retour à l\'accueil</button>'}`;
   }
+
+  // ---- RETENUE D'APPUI : une réécriture de l'écran qui vient d'une réponse du serveur ne doit jamais tomber entre l'appui
+  // et le relâchement (le doigt visait un bouton qui disparaît, le toucher est perdu). Les écouteurs d'appui ne font que
+  // noter l'appui ; rien n'est écrit dans l'écran à ce moment.
+  let appuiEnCours = false, rendreEnAttente = false, minuterieAppui = null;
+  function rendreSiLibre() {
+    if (appuiEnCours) { rendreEnAttente = true; return; }
+    rendre();
+  }
+  function lacherAppui() {
+    clearTimeout(minuterieAppui); appuiEnCours = false;
+    if (rendreEnAttente) { rendreEnAttente = false; rendre(); }
+  }
+  document.addEventListener('pointerdown', () => { appuiEnCours = true; clearTimeout(minuterieAppui); minuterieAppui = setTimeout(lacherAppui, 5000); });
+  document.addEventListener('pointerup', () => { clearTimeout(minuterieAppui); minuterieAppui = setTimeout(lacherAppui, 60); });
+  document.addEventListener('pointercancel', () => { clearTimeout(minuterieAppui); minuterieAppui = setTimeout(lacherAppui, 60); });
+  // ---- FIN DE LA RETENUE D'APPUI ----
 
   // ---- Événements ----
   document.addEventListener('input', (e) => {
@@ -712,7 +740,7 @@
         const { error } = await nexusClient.rpc('carburant_index_marquer_recopiee', { p_valeur_id: v.id, p_recopiee: true });
         if (error) { console.error(error); reseau.ok = false; break; } reseau.ok = true;
       }
-      await chargerValeursServeur(); rendre(); return;
+      await chargerValeursServeur(); rendreSiLibre(); return;
     }
     if (a === 'jcamera') {
       const r = await window.NexusCameraPage.ouvrirCamera({ consigne: "Cadrez uniquement l'écran du Veeder-Root : les quatre volumes lisibles, sans reflet.", inputId: 'jPhoto', guide: window.NexusCaptureGuidee });
@@ -728,9 +756,9 @@
     if (a === 'jprendre') { const p = jauge.propositions[b.dataset.k]; if (p && p.volume_l != null) { jauge.saisies[b.dataset.k] = String(p.volume_l); jauge.confirme = false; } rendre(); return; }
     if (a === 'moment') { moment = b.dataset.m; await ouvrirMoment(); return; }
     if (a === 'choix') { if (enFil()) return; moment = null; localEcrit = null; ecran = 'choix'; await chargerARecopier(); rendre(); return; }
-    if (a === 'prec') { if (ecran === 'revue') { ecran = 'pompe'; pompe = 4; } else pompe--; sauverLocal(); rendre(); return; }
+    if (a === 'prec') { if (ecran === 'revue') { ecran = 'pompe'; pompe = DERNIERE_POMPE; } else pompe--; sauverLocal(); rendre(); return; }
     if (a === 'modifier') { pompe = Number(b.dataset.p); ecran = 'pompe'; rendre(); return; }
-    if (a === 'suiv') { await synchroniser(pompe); if (pompe < 4) { pompe++; ecran = 'pompe'; } else ecran = 'revue'; sauverLocal(); rendre(); return; }
+    if (a === 'suiv') { await synchroniser(pompe); if (pompe < DERNIERE_POMPE) { pompe++; ecran = 'pompe'; } else ecran = 'revue'; sauverLocal(); rendre(); return; }
     if (a === 'valider') { await valider(); return; }
     if (a === 'fin') { ecran = 'fini'; rendre(); return; }
   });
@@ -747,7 +775,7 @@
     if (t.dataset && t.dataset.act === 'tick') {
       const { error } = await nexusClient.rpc('carburant_index_marquer_recopiee', { p_valeur_id: t.dataset.id, p_recopiee: t.checked });
       if (error) { console.error(error); t.checked = !t.checked; reseau.ok = false; } else reseau.ok = true;
-      await chargerValeursServeur(); rendre();
+      await chargerValeursServeur(); rendreSiLibre();
     }
   });
 
