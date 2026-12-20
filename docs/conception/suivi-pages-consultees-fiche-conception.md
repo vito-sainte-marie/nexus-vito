@@ -202,3 +202,62 @@ Ni pour l'écriture (3.2, contrainte en base), ni pour la lecture (7.2, `SECURIT
 - **Écriture** : une insertion par page et par tranche, en tâche de fond. Pas de lecture préalable (le dédoublonnage est dans `localStorage` puis dans l'index).
 - **Lecture** : uniquement sur la page de suivi, et jamais au chargement des autres pages. Aucune page existante ne lit `pages_consultees`.
 - **Pas de compteur mis à jour à chaque écriture**, pas de déclencheur d'agrégation : le résumé se calcule à la lecture (7.2), sur au plus 108 000 lignes d'un site, avec index.
+
+## 7. L'écran du gérant
+
+### 7.1 Emplacement : trois options comparées (arbitrage A1)
+
+| Option | Pour | Contre |
+|---|---|---|
+| **A. Un bloc dans Paramètres Station** (section « Équipe et horaires », `secEquipe`) | le gérant y va déjà pour son équipe ; aucun nouveau lien de navigation | la page fait déjà 3 600 lignes et dix sections de réglage : mélanger **observation** et **réglage** dans une page de configuration la surcharge et brouille son sens ; un résumé par personne y serait long ; le premier écran de la section est déjà occupé |
+| **B. La page « Résultats Équipe »** (`NEXUS-Resultats-Equipe-v1.html`) | c'est « l'équipe » pour un gérant | cette page parle de résultats et de performance ; y poser les consultations par personne les placerait à côté d'une évaluation, ce qui est exactement le classement individuel que la section 9 écarte par défaut |
+| **C. Une page dédiée** `NEXUS-Pages-Consultees-v1.html` (**recommandée**) | une seule question par page (« qui a ouvert quoi, et quand ? »), premier écran lisible, aucun poids ajouté aux deux autres pages ; chargée seulement par qui la demande ; garde d'accès propre (`nexusRequireGestion`, gérant et créateur autorisé) | un lien de plus : un lien discret dans la section « Équipe et horaires » de Paramètres Station, sans autre changement de cette page, le suffit |
+
+Recommandation : **C**, avec un seul lien de Paramètres Station. Nom de page provisoire.
+
+### 7.2 Lecture : deux demandes, aucune lourde
+
+1. **Résumé par personne** sur la période : pour chaque employé du site, nombre de jours avec au moins une consultation, nombre de pages différentes, dernière consultation. Proposé comme une fonction SQL `SECURITY INVOKER` (la RLS de 4.1 s'applique à l'appelant, elle ne contourne rien) : `suivi_pages_resume(p_site text, p_du timestamptz, p_au timestamptz)`. `grant execute` à `authenticated` seul, `revoke` de `public` et `anon`. Les employés sans aucune ligne sont rendus par la jointure avec `employees` du site (« n'a rien ouvert »). Épreuve de forme et de rôle comme les autres.
+2. **Détail d'une personne** à la demande : un `select page, vue_le ... where site = ... and employee_id = ... and vue_le between ... order by vue_le desc limit 200`, déclenché par « Voir », avec pagination par curseur sur `vue_le`. Rien n'est lu pour les personnes dont le dépli reste fermé.
+
+Aucune des deux ne tourne au chargement d'une autre page.
+
+### 7.3 Premier écran et détail (schéma)
+
+```
+Pages consultées                           [7 jours] [30 jours] [90 jours]
+Sur les 30 derniers jours, 11 personnes sur 14 ont ouvert NEXUS.
+Le suivi garde 90 jours. Il ne dit pas combien de temps une page est restée ouverte.
+
+Personne          Jours de présence    Dernière consultation
+Employé test A         18               hier, 07:42            [Voir]
+Employé test B          9               il y a 3 jours         [Voir]
+Employé test C          0               aucune                  
+...
+(dépli sur place, sous la ligne choisie)
+  Pages ouvertes : NEXUS-Cockpit-v2 · aujourd'hui 07:42 ...
+```
+
+- **Une carte, une question** : « qui a ouvert NEXUS, et quand ? ». Pas de carte d'indicateur, pas de graphique, pas de tableau de bord.
+- **Pas de tableau au sens HTML** pour la liste des personnes : une liste de lignes (`li`) compactes, comme la liste du détail d'Optima, avec trois valeurs par ligne et un bouton « Voir » (dépli sur place, `aria-expanded`, `aria-controls`, région nommée, Échap rend le focus, comme #682). **Le tri par défaut est alphabétique**, pas par activité (9.3).
+- Cibles de 44 px, jetons `--t-*`, rayons 12 et 8, IBM Plex, aucun emoji, Jour et Nuit par `nexus-theme.js`, mouvement de la maison (`--m-d-micro`) seulement pour le dépli, et rien d'animé pour un état « inconnu ».
+- **Premier écran à 375 × 812** : titre, période, phrase de portée, début de liste, sans défiler. À 1280 × 800 : même contenu sur une colonne lisible (largeur de lecture limitée, pas d'étirement).
+- Phrase de conservation toujours visible : le gérant comme la personne observée savent que 90 jours sont gardés.
+
+### 7.4 États
+
+| État | Ce que voit le gérant |
+|---|---|
+| Chargement | rien, pas de squelette inventé ; le titre et la période sont déjà là |
+| Aucune donnée | « Le suivi a commencé le (date). Aucune consultation n'est enregistrée avant cette date. » La date est la plus ancienne ligne du site, ou la date de mise en service si le site n'a encore aucune ligne. **Jamais « personne n'a consulté »** pour une période qui précède la mise en service |
+| Erreur de lecture | une phrase discrète (`role="status"`), la page reste utilisable : « Les consultations n'ont pas pu être lues. » |
+| Donnée non fiable | le suivi est « au moins » : une ouverture n'est pas notée si l'écriture a échoué (3.3) ; la page le dit en une ligne de portée, pas en alerte |
+| Accès refusé | un manager ou un employé qui ouvre l'adresse directement est renvoyé par `nexusRequireGestion`, comme les autres pages de gestion ; la RLS refuse de toute façon la lecture |
+
+### 7.5 Non-surcharge
+
+Rien n'est ajouté aux autres pages : ni pastille, ni compteur, ni ligne. Le lot « écran » ne touche ni Cockpit, ni Optima, ni Paramètres Station au-delà d'un lien. L'écran n'exporte rien (pas de CSV) : une exportation est une décision à part (A7).
+
+## 8. Multisite
+
+Rien n'est propre à une station : la table porte `site` ; les politiques filtrent par `current_employee_site_id()` ; l'index commence par `site` ; la garde multisite `nexus_garde_site_ligne('site')` est posée ; la page n'a aucune liste de sites écrite en dur. Une nouvelle station n'exige ni migration, ni configuration : le suivi s'y met en route dès le déploiement du point d'entrée. Les épreuves de RLS utilisent **deux sites fictifs** (`site-test-a`, `site-test-b`) pour prouver qu'un gérant ne lit pas l'autre site et qu'un employé ne peut pas écrire pour l'autre. Le créateur n'écrit rien en consultation externe (3.4) et lit uniquement les sites dont `acces_createur_autorise` est vrai.
