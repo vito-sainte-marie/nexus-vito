@@ -77,6 +77,8 @@
 
   // Liste affichée : filtre (ce que tape le gérant), tri (ordre alphabétique ou nouveaux d'abord), fenêtre de dix.
   // `liens` : liens du site [{ produit_id, article }] ; `nomProduit(produitId)` donne la désignation du produit lié.
+  // Tout nom lié se compare à un nom d'export par normeBase des DEUX côtés (espaces de bord et répétés). La casse et les accents restent
+  // significatifs, comme l'unicité de la base : deux noms qui ne diffèrent que par la casse sont deux articles.
   function construireListe(articles, liens, options) {
     const o = options || {};
     const terme = normeRecherche(o.recherche);
@@ -84,12 +86,12 @@
     (liens || []).forEach(l => parNom.set(normeBase(l.article), l.produit_id));
     // Un article déjà lié à CE produit n'est plus un choix (second article, fiche §4) ; un article lié à un autre produit reste en texte (B8).
     const dejaCeProduit = new Set((liens || []).filter(l => o.produitId !== undefined && l.produit_id === o.produitId).map(l => normeBase(l.article)));
-    let sel = (articles || []).filter(a => !dejaCeProduit.has(a.article) && (!terme || normeRecherche(a.article).indexOf(terme) >= 0));
+    let sel = (articles || []).filter(a => !dejaCeProduit.has(normeBase(a.article)) && (!terme || normeRecherche(a.article).indexOf(terme) >= 0));
     const az = (a, b) => (a.article < b.article ? -1 : a.article > b.article ? 1 : 0);
     sel = sel.slice().sort(o.tri === 'nouveaux' ? (a, b) => ((b.nouveau ? 1 : 0) - (a.nouveau ? 1 : 0)) || az(a, b) : az);
     const lignes = sel.slice(0, FENETRE).map(a => {
-      const pid = parNom.get(a.article);
-      return { article: a.article, lie: pid === undefined ? null : { produitId: pid, nom: o.nomProduit ? o.nomProduit(pid) : '' } };
+      const pid = parNom.get(normeBase(a.article));
+      return { article: normeBase(a.article), lie: pid === undefined ? null : { produitId: pid, nom: o.nomProduit ? o.nomProduit(pid) : '' } };
     });
     return { lignes, filtre: terme !== '', depasse: sel.length > FENETRE, vide: sel.length === 0 };
   }
