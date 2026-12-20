@@ -148,7 +148,7 @@
   .plg-corr .plg-fleche{color:var(--text-dim);}
   .plg-corr .plg-cible{color:var(--cyan); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .plg-corr .plg-absent{color:var(--amber);}
-  .plg-corr .plg-retirer{background:none; border:none; color:var(--text-dim); font-size:12px; line-height:1.2; cursor:pointer; padding:4px 6px; min-height:32px;}
+  .plg-corr .plg-retirer{display:inline-flex; align-items:center; gap:4px; background:none; border:none; color:var(--text-dim); font-size:12px; line-height:1.2; cursor:pointer; padding:4px 6px; min-height:32px;}
   .plg-corr .plg-retirer:hover{color:var(--amber);}
   .plg-vide{font-size:11.5px; color:var(--text-dim); padding:8px 2px;}
   .plg-ajout{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; align-items:center;}
@@ -293,7 +293,7 @@
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-auth.js?v=20261219c1"></script>
 <script defer src="nexus-header-nav.js?v=20261124-1200"></script>
-<script defer src="nexus-icones.js?v=20261216ico"></script>
+<script defer src="nexus-icones.js?v=20261220ico"></script>
 <script defer src="nexus-navigation.js?v=20261217-retrait"></script>
 <script defer src="nexus-desktop.js?v=20261214q1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
@@ -351,10 +351,10 @@
   </div>
   <div class="pnav-more-panel" id="pnavMorePanel">
     <button type="button" class="pnav-chip" data-target="secComptes" id="chipComptes" style="display:none;"><span data-ps-svg="lock-keyhole" data-ps-taille="20" aria-hidden="true"></span>Comptes de l'équipe</button>
-    <button type="button" class="pnav-chip" data-target="secAccueil">Personnalisation</button>
+    <button type="button" class="pnav-chip" data-target="secAccueil"><img data-nexus-icone="ps-personnalisation" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/ps-personnalisation/ps-personnalisation-24.svg" width="20" height="20" alt="" aria-hidden="true">Personnalisation</button>
     <button type="button" class="pnav-chip" data-target="secProgression"><img data-nexus-icone="mod-progression" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/mod-progression/mod-progression-24.svg" width="20" height="20" alt="" aria-hidden="true">Progression &amp; récompenses</button>
     <button type="button" class="pnav-chip" data-target="secImports"><img data-nexus-icone="mod-imports" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/mod-imports/mod-imports-24.svg" width="20" height="20" alt="" aria-hidden="true">Imports Decenium</button>
-    <button type="button" class="pnav-chip" data-target="secIntegrations">Intégrations</button>
+    <button type="button" class="pnav-chip" data-target="secIntegrations"><img data-nexus-icone="ps-integrations" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/ps-integrations/ps-integrations-24.svg" width="20" height="20" alt="" aria-hidden="true">Intégrations</button>
     <button type="button" class="pnav-chip" data-target="secAvance"><img data-nexus-icone="mod-parametres" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/mod-parametres/mod-parametres-24.svg" width="20" height="20" alt="" aria-hidden="true">Réglages avancés</button>
   </div>
 
@@ -683,6 +683,7 @@
 
     <section class="psec" id="secAccueil">
       <button type="button" class="psec-head">
+        <span class="psec-icon" aria-hidden="true"><img data-nexus-icone="ps-personnalisation" data-nexus-taille="24" data-nexus-decoratif="1" src="assets/icones/v2/ps-personnalisation/ps-personnalisation-24.svg" width="24" height="24" alt="" aria-hidden="true"></span>
         <span class="psec-headtext">
           <span class="psec-title">Personnalisation</span>
           <span class="psec-obj">Réglages personnels, propres à votre compte : ils ne changent rien pour le reste de l'équipe.</span>
@@ -966,6 +967,7 @@
 
     <section class="psec" id="secIntegrations">
       <button type="button" class="psec-head">
+        <span class="psec-icon" aria-hidden="true"><img data-nexus-icone="ps-integrations" data-nexus-taille="24" data-nexus-decoratif="1" src="assets/icones/v2/ps-integrations/ps-integrations-24.svg" width="24" height="24" alt="" aria-hidden="true"></span>
         <span class="psec-headtext">
           <span class="psec-title">Intégrations</span>
           <span class="psec-obj">Ponts techniques vers vos outils externes.</span>
@@ -1411,7 +1413,7 @@
         texte = `${valeur} — aucun employe actif de ce nom`;
         classe = 'plg-cible plg-absent';
       }
-      return `<div class="plg-corr"><span class="plg-cle">${echapperTexte(cle)}</span><span class="plg-fleche">→</span><span class="${classe}">${echapperTexte(texte)}</span><button type="button" class="plg-retirer" data-type="${type}" data-cle="${echapperTexte(cle)}" title="Retirer cette correspondance" aria-label="Retirer la correspondance « ${echapperTexte(cle)} »">Retirer</button></div>`;
+      return `<div class="plg-corr"><span class="plg-cle">${echapperTexte(cle)}</span><span class="plg-fleche">→</span><span class="${classe}">${echapperTexte(texte)}</span><button type="button" class="plg-retirer" data-type="${type}" data-cle="${echapperTexte(cle)}" title="Retirer cette correspondance" aria-label="Retirer la correspondance « ${echapperTexte(cle)} »"><img data-nexus-icone="act-fermeture" data-nexus-taille="16" data-nexus-decoratif="1" src="assets/icones/v2/act-fermeture/act-fermeture-24.svg" width="16" height="16" alt="" aria-hidden="true">Retirer</button></div>`;
     }).join('');
   }
 
@@ -2182,7 +2184,14 @@
     }
     const forfait = (data && data.forfait) || 'essential';
     el.className = 'forfait-actuel ' + forfait;
-    el.textContent = forfait === 'professional' ? 'Professional — toutes les fonctionnalités' : '● Essential — outils du quotidien';
+    // Professional : l'icône du registre précède le texte (décorative, le texte reste lisible seul).
+    if (forfait === 'professional') {
+      el.textContent = '';
+      if (window.NexusIcones) el.insertAdjacentHTML('afterbegin', window.NexusIcones.img('ps-professional', 18, { decoratif: true }));
+      el.appendChild(document.createTextNode('Professional — toutes les fonctionnalités'));
+    } else {
+      el.textContent = '● Essential — outils du quotidien';
+    }
     const nomSite = (data && data.nom_entreprise) || employee.site_id;
     const forfaitCourt = forfait === 'professional' ? 'Professional' : 'Essential';
     if (elSummarySite) elSummarySite.innerHTML = `Site : <b>${nomSite}</b>`;
