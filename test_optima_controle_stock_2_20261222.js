@@ -161,7 +161,53 @@ async function epreuveColle(src) {
   return f;
 }
 
-(async () => {
-  const r = epreuve(SRC).concat(await epreuveColle(SRC)); ok(r.length === 0, 'épreuve fonctionnelle sans écart' + (r.length ? ' : ' + r.join(' | ') : ''));
-  console.log('\n' + n + ' vérifications' + (echecs ? ', ' + echecs + ' échec(s)' : '')); process.exit(echecs ? 1 : 0);
-})();
+// Statique : la page, le lexique, les pages qui chargent le petit lexique, aucun calcul, aucune couleur en dur.
+const PAGES_PETIT_LEXIQUE = ['NEXUS-App-v1.html', 'NEXUS-Cockpit-v2.html', 'NEXUS-Scanner-v1.html', 'NEXUS-Radar-Manager-v1.html', 'NEXUS-Centre-Intelligence-v1.html'];   // liste figée : par nexus-auth.js ; Optima le charge à la demande (colle de la page)
+const SCRIPTS_OPTIMA_FIGES = ['favicon.ico', 'favicon-32x32.png', 'favicon-16x16.png', 'apple-touch-icon.png', 'site.webmanifest', 'https://fonts.googleapis.com', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500&display=swap', 'nexus-entete.css', 'nexus-mouvement.css', 'nexus-montant.css', 'nexus-skeleton.css', 'nexus-theme.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'nexus-build.js', 'nexus-auth.js', 'nexus-icones.js', 'nexus-desktop.js', 'nexus-montant.js', 'nexus-mesure.js', 'nexus-campagne-stock.js', 'nexus-campagne-bilan.js', 'nexus-periodes.js', 'nexus-conseiller.js', 'nexus-marge.js', 'nexus-tva-regles-pilote.js', 'nexus-produits-mesure.js', 'nexus-stock-moteur.js', 'nexus-achats-moteur.js', 'nexus-rapprochement.js', 'nexus-achats-import.js', 'nexus-skeleton.js', 'nexus-reveal.js'];
+function statique(src, pagesDe) {
+  const f = [], page = src.page, g = (() => { const a = page.indexOf('/* ---------- Contrôle du stock avant réassort'), z = page.indexOf("/* Données : l'adaptateur"); return a >= 0 && z > a ? nu(page.slice(a, z)) : ''; })();
+  // Premier écran : mêmes <script> et <link> qu'avant le lot (rien de plus à n = 0), aucun bloc de plus dans la page, la zone Simulateur ne réserve rien.
+  const liens = [...page.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g)].map(m => m[1].replace(/\?v=.*/, ''));
+  if (liens.join('|') !== SCRIPTS_OPTIMA_FIGES.join('|')) f.push('liste des <script> et <link> d’Optima changée : ' + liens.filter(x => !SCRIPTS_OPTIMA_FIGES.includes(x)).join(','));
+  const zs = page.slice(page.indexOf('function zoneSimulateur()'), page.indexOf('/* ---------- Rendu, événements'));
+  if (/contr[ôo]le|achControleStock|\boc-/.test(zs)) f.push('zoneSimulateur() réserve une place pour la ligne');
+  const corps = page.slice(page.indexOf('<body'), page.indexOf('<script>', page.indexOf('<body')));
+  if (/contr[ôo]le|achControleStock|\boc-/.test(corps)) f.push('le HTML de la page porte déjà un bloc de contrôle du stock');
+  if ((page.match(/\$\('pan-simulateur'\)\.innerHTML = zoneSimulateur\(\);/g) || []).length !== 1) f.push('la zone Simulateur doit s’écrire en un seul endroit (ecrireSimulateur)');
+  if ((page.match(/ecrireSimulateur\(\)/g) || []).length < 5) f.push('les quatre réécritures de la zone ne passent plus par ecrireSimulateur');
+  // La colle : liste du détail et lexique demandés à la demande, aucun calcul, aucune règle, pas de réassort global.
+  for (const x of ['nexus-reappro-carte-liste.css', 'nexus-reappro-carte-liste.js', 'nexus-vocabulaire-stock-controle.js', 'nexus-optima-controle-stock.js']) if (!g.includes("'" + x + "'")) f.push('la page ne demande pas ' + x + ' (liste du détail non câblée)');
+  if (/nexus-vocabulaire\.js/.test(g)) f.push('la page charge le lexique de 88 Ko');
+  if (/\.length\b|\.filter\(|\.reduce\(|\.map\(|theorique|nature|NexusReappro|analyserSite|chargerCandidats|invaliderCache|actif\b/.test(g.replace(/CONTROLE_FICHIERS\.js\.map/, ''))) f.push('la colle compte, filtre, dit la règle ou lit le réassort');
+  if (!/chargerEtat\(EMP\.site_id\)/.test(g) || !/aControlerAvantReassort\(etats\)/.test(g)) f.push('la lecture ne passe pas par NexusStock.chargerEtat puis aControlerAvantReassort');
+  if (!/racine: \$\('pan-simulateur'\)/.test(g)) f.push('la ligne n’est pas confiée au seul panneau Simulateur');
+  const c = nu(src.ctrl);
+  if (/\.length\b|\.filter\(|\.reduce\(|theorique|nature/.test(c)) f.push('le contrôleur compte ou dit la règle (n vient du moteur)');
+  if (/#[0-9a-fA-F]{3,8}\b|rgba?\(|transition|animation|setInterval|fetch\(|localStorage|Date\./.test(c)) f.push('le contrôleur porte une couleur, un mouvement ou un accès réseau ou stockage');
+  // Mots : pas de phrase en dur dans le contrôleur ; les phrases exactes de la fiche sont dans le lexique.
+  if (/à contrôler|Voir|Produits à contrôler|n’a pas pu être lu/.test(c)) f.push('une phrase est écrite en dur dans le contrôleur');
+  const L = (() => { const w = { }; w.window = w; vm.createContext(w); vm.runInContext(src.lex, w); return w.NexusVocabStockControle; })();
+  if (L.ligne.texte(2) !== '2 produits à contrôler avant réassort' || L.ligne.voir !== 'Voir' || L.depli.titre !== 'Produits à contrôler'
+    || L.depli.explication !== 'Pour ces produits, NEXUS ne connaît qu’un stock calculé, pas un stock compté. Contrôlez-les physiquement avant de décider d’un réassort.'
+    || L.erreur !== 'Le contrôle du stock n’a pas pu être lu. La préparation de commande reste possible.') f.push('phrases du lexique différentes de la fiche (§5)');
+  if (/[\u{1F300}-\u{1FAFF}☀-➿  ]|—/u.test(src.lex + src.ctrl)) f.push('emoji, espace insécable ou tiret long dans le lexique ou le contrôleur');
+  // Le lexique de 88 Ko ne sert plus au contrôle du stock : nexus-auth.js charge le petit fichier sur une liste figée de pages, plus l'autre.
+  const lst = (/const pagesStockMoteur=\[([^\]]*)\]/.exec(src.auth) || [, ''])[1].replace(/'/g, '').split(',');
+  if (lst.join() !== PAGES_PETIT_LEXIQUE.join()) f.push('liste des pages du petit lexique : ' + lst.join());
+  if (/versionner\('nexus-vocabulaire\.js'\)/.test(src.auth)) f.push('nexus-auth.js charge encore nexus-vocabulaire.js');
+  if (!/NexusPage\.est\(pagesStockMoteur\)\)\{const s=document\.createElement\('script'\);s\.src=NexusBuild\.versionner\('nexus-vocabulaire-stock-controle\.js'\)/.test(src.auth)) f.push('nexus-auth.js ne charge pas le petit lexique sur pagesStockMoteur');
+  if (/stockRapprochement/.test(src.vocab)) f.push('nexus-vocabulaire.js porte encore le bloc du contrôle du stock (deux sources)');
+  for (const p of pagesDe) { const h = lire(p); if (/src="nexus-vocabulaire-stock-controle\.js/.test(h)) f.push(p + ' charge le petit lexique par une balise statique'); }
+  if (/NexusVocab\b(?!StockControle)[^\n]*stockRapprochement|NexusVocab\.stockRapprochement/.test(['nexus-stock-moteur.js', 'nexus-reappro-stock-v1.js', 'nexus-conseiller-stock-v3.js', 'nexus-reappro-carte-liste.js'].map(lire).join('\n'))) f.push('un fichier lit encore NexusVocab.stockRapprochement');
+  // Style : jetons --t-* seulement, aucune couleur en dur, rayons 12 et 8, aucun mouvement.
+  const css = (/OPTIMA-CONTROLE-STOCK \(incr\. 2\)[\s\S]*?(?=\.ach-sim\{display:grid)/.exec(page) || [''])[0];
+  if (!css || /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsl|transition|animation|@keyframes/.test(css.replace(/\/\*[\s\S]*?\*\//g, ''))) f.push('style de la ligne : couleur en dur ou mouvement');
+  if (!/var\(--t-text\)/.test(css) || !/var\(--t-line\)/.test(css) || !/border-radius:12px/.test(css) || /border-radius:(?!12px)/.test(css)) f.push('style de la ligne : jetons et rayons 12 et 8');
+  if (/border-(left|right)\s*:\s*[0-9]+px/.test(css)) f.push('style de la ligne : contour latéral coloré');
+  if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(src.css.replace(/\/\*[\s\S]*?\*\//g, ''))) f.push('feuille de la liste : couleur en dur');
+  // Pas de marquage en double : la table de décision et la colonne Situation ne disent rien du contrôle.
+  const m1 = (page.match(/const COLS_M1 = [\s\S]{0,900}/) || [''])[0] + (page.match(/function celluleSituation[\s\S]{0,900}/) || [''])[0] + (page.match(/SITUATIONS_MODE1[\s\S]{0,600}/) || [''])[0];
+  if (/a_controler|contr[ôo]le du stock|theorique_seul/.test(m1)) f.push('marquage « à contrôler » dans la table de décision ou la colonne Situation');
+  return f;
+}
+const pagesHtml = fs.readdirSync(__dirname).filter(x => /^NEXUS-.*\.html$/.test(x));
