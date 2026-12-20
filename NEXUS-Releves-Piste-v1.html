@@ -266,6 +266,8 @@
     else if (moment === 'debut_q2') q = q.eq('moment', 'fin_q1').eq('date', date);
     const { data } = await q.order('date', { ascending: false }).order('cree_le', { ascending: false }).limit(1);
     if (data && data[0]) data[0].carburant_index_valeurs.forEach(v => { precedents[`${v.pompe}-${v.produit}`] = Number(v.valeur_sept_chiffres); });
+    referenceDispo = R.POMPES.every(p => R.ORDRE_PHYSIQUE[p].every(pr => `${p}-${pr}` === R.CLE_GNR || precedents[`${p}-${pr}`] != null));
+    if (data && data[0] && referenceDispo && R.estDebut(moment) && R.referenceAncienne(data[0].date, date, moment)) refAncienne = { date: data[0].date, moment: data[0].moment };
     // Référence du GNR : la dernière fin de quart qui porte un GNR, jamais une constante. Aucune = premier relevé, saisie complète.
     refGnrAncienne = false; delete precedents[R.CLE_GNR];
     try {
@@ -276,8 +278,6 @@
       const ref = R.referenceGnr(((rg && rg.data) || []).map(r => ({ date: r.date, moment: r.moment, cree_le: r.cree_le, valeurs: r.carburant_index_valeurs })));
       if (ref) { precedents[R.CLE_GNR] = Number(ref.valeur); refGnrAncienne = R.estDebut(moment) && R.referenceAncienne(ref.date, date, moment); }
     } catch (x) { console.error('Référence GNR:', x); }
-    referenceDispo = R.POMPES.every(p => R.ORDRE_PHYSIQUE[p].every(pr => `${p}-${pr}` === R.CLE_GNR || precedents[`${p}-${pr}`] != null));
-    if (data && data[0] && referenceDispo && R.estDebut(moment) && R.referenceAncienne(data[0].date, date, moment)) refAncienne = { date: data[0].date, moment: data[0].moment };
   }
   // Quarts réellement affectés au pompiste aujourd'hui (managers/gérants : tous les moments).
   async function chargerHabilitations() {

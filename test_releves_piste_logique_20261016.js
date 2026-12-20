@@ -5,11 +5,11 @@ let n = 0;
 function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 
 t('ordre physique P1 GO|SP, P2 SP|GO, P3 GO|SP, P4 SP|GO', () => {
-  assert.deepStrictEqual(R.ORDRE_PHYSIQUE, { 1: ['GO', 'SP'], 2: ['SP', 'GO'], 3: ['GO', 'SP'], 4: ['SP', 'GO'] });
+  assert.deepStrictEqual(R.ORDRE_PHYSIQUE, { 1: ['GO', 'SP'], 2: ['SP', 'GO'], 3: ['GO', 'SP'], 4: ['SP', 'GO'], 5: ['GNR'] });
 });
-t('ordre de recopie Decenium : SP puis GO par pompe, puis GNR', () => {
+t('ordre de recopie Decenium : 1 SP, 1 GO, GNR (3e), puis SP et GO des pompes 2 à 4', () => {
   const o = R.ordreRecopieDecenium().map(x => (x.pompe || '') + x.produit);
-  assert.deepStrictEqual(o, ['1SP','1GO','2SP','2GO','3SP','3GO','4SP','4GO','GNR']);
+  assert.deepStrictEqual(o, ['1SP','1GO','5GNR','2SP','2GO','3SP','3GO','4SP','4GO']);
 });
 t('saisie nettoyée à 7 chiffres', () => {
   assert.strictEqual(R.nettoyerSaisie('12 34a5678'), '1234567');
@@ -61,9 +61,9 @@ t('corriger une valeur cochée annule la coche', () => {
   assert.strictEqual(l.recopiee, false);
   assert.strictEqual(R.appliquerCorrection({ valeurSept: '0000100', recopiee: true }, '0000100').recopiee, true);
 });
-t('texte de confirmation exact et GNR de référence', () => {
+t('texte de confirmation exact ; plus aucune constante GNR', () => {
   assert.strictEqual(R.TEXTE_CONFIRMATION_RECOPIE, 'Je confirme avoir recopié les valeurs dans Decenium.');
-  assert.strictEqual(R.GNR_INDEX_REFERENCE, 1191213);
+  assert.strictEqual(R.GNR_INDEX_REFERENCE, undefined);
 });
 
 // ---- Arbitrages du 17/10 : début de quart, habilitation, tolérance de nuit ----
