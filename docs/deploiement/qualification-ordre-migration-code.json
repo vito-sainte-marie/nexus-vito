@@ -3213,7 +3213,7 @@
       "procedure": "supabase/retours/20261220120000_retour_gnr_releves_piste.sql",
       "valide_par": "",
       "valide_le": "",
-      "trace": "GNR-RELEVES-PISTE, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : bf908b17287059984eb2bf6382ef3173a13fadde (git hash-object du fichier). Noms des contraintes elargies relus par Guardian sur Production (commentaire 7889195154) : carburant_index_valeurs_pompe_check, _produit_check, _valeur_decenium_check ; la migration les remplace par drop constraint if exists puis add constraint.",
+      "trace": "GNR-RELEVES-PISTE, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : ced70748600b58aefb17a81f6ea44cc3ff4fa485 (git hash-object du fichier). Noms des contraintes elargies relus par Guardian sur Production (commentaire 7889195154) : carburant_index_valeurs_pompe_check, _produit_check, _valeur_decenium_check ; la migration les remplace par drop constraint if exists puis add constraint.",
       "prochaine_action": "Application sur Test par Guardian (GO Test 7889206346), lecture du catalogue (contraintes, corps et ACL de carburant_index_corriger_valeur), puis remplissage de mesure et de valide_par. Production : GO a part du gerant.",
       "mesure": {}
     }
