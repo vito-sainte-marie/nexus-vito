@@ -145,6 +145,10 @@ function epreuves(S) {
     assert.ok(c); ['bg', 'panel', 'raised'].forEach(f => assert.ok(rapport(c, hexDe(f)) >= 4.5, 'GNR sur ' + f));
     const b2 = (S.page.match(/\.btn2\{background:var\(--([a-z-]+)\);color:var\(--([a-z-]+)\)/) || []); assert.ok(rapport(hexDe(b2[2]), hexDe(b2[1])) >= 4.5);
     const horsRoot = S.page.replace(/:root\{[^}]*\}/g, ''); const ajoutes = (horsRoot.match(/\.p-gnr\{[^}]*\}/) || [''])[0]; assert.ok(!/#[0-9a-fA-F]{3,8}/.test(ajoutes)); });
+  ep('G8 en Jour, le texte « GNR » est d\'au moins 4,5 contre 1 sur les fonds Jour de nexus-theme.js (valeur déclarée dans la page)', () => {
+    const T = require('./nexus-theme.js'); const J = Object.assign({}, T.JOUR, T.JOUR_COMPLEMENT);
+    const c = (S.page.match(/:root\[data-theme="jour"\]\{--gnr-texte:(#[0-9A-Fa-f]{6})\}/) || [])[1]; assert.ok(c);
+    ['--bg', '--panel', '--raised'].forEach(f => assert.ok(rapport(c, J[f]) >= 4.5, 'GNR Jour sur ' + f)); });
   ep('G8 ?v= du module relevé sur les deux pages qui le chargent, à la même valeur', () => {
     const v = h => (h.match(/nexus-releves-piste\.js\?v=([0-9A-Za-z-]+)/) || [])[1];
     assert.ok(v(S.page) && v(S.page) === v(S.app) && v(S.page) !== '20261013-2212'); });
@@ -159,7 +163,7 @@ async function jouer(S) { const rouges = []; for (const [nom, f] of epreuves(S))
   if (vertes.length) { echecs.push('épreuves rouges sur les sources : ' + vertes.join(' | ')); console.log('ÉCHEC ' + vertes.join('\n  ')); }
   else console.log('OK ' + nbEp + ' épreuves vertes sur les sources');
   const mut = async (nom, fichier, de, vers, attendu) => {
-    if (SRC[fichier].indexOf(de) < 0) { echecs.push('ancre absente : ' + nom); console.log('ÉCHEC ancre du mutant « ' + nom + ' » absente'); return; }
+    if (de instanceof RegExp ? !de.test(SRC[fichier]) : SRC[fichier].indexOf(de) < 0) { echecs.push('ancre absente : ' + nom); console.log('ÉCHEC ancre du mutant « ' + nom + ' » absente'); return; }
     const S = Object.assign({}, SRC); S[fichier] = SRC[fichier].replace(de, vers);
     let rouges; try { rouges = await jouer(S); } catch (e) { rouges = ['(exception)']; }
     nMut++;
@@ -215,7 +219,9 @@ async function jouer(S) { const rouges = []; for (const [nom, f] of epreuves(S))
   await mut('G8 le GNR reprend l\'ancienne couleur sombre', 'page', '.p-gnr{color:var(--gnr-texte)}', '.p-gnr{color:var(--gnr)}', 'G8');
   await mut('G8 le texte du GNR est trop pâle', 'page', '--gnr-texte:#E8836A', '--gnr-texte:#6A3A30', 'G8');
   await mut('G8 une couleur écrite en dur dans la règle du GNR', 'page', '.p-gnr{color:var(--gnr-texte)}', '.p-gnr{color:#E8836A}', 'G8');
-  await mut('G8 la page de l\'accueil garde l\'ancien ?v=', 'app', 'nexus-releves-piste.js?v=20261220-gnr', 'nexus-releves-piste.js?v=20261013-2212', 'G8');
+  await mut('G8 la page de l\'accueil garde l\'ancien ?v=', 'app', /nexus-releves-piste\.js\?v=[0-9A-Za-z-]+/, 'nexus-releves-piste.js?v=20261013-2212', 'G8');
+  await mut('G8 le GNR est trop pâle en Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', ':root[data-theme="jour"]{--gnr-texte:#F0A8A8}', 'G8');
+  await mut('G8 le jeton du GNR n\'a pas de valeur Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', '', 'G8');
   await mut('G8 le sous-titre de la recopie change', 'page', 'Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.', 'Ordre Decenium.', 'G8');
   console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nbEp + ' épreuves, ' + nMut + ' mutants');
   if (echecs.length) { echecs.forEach(e => console.log(' - ' + e)); process.exit(1); }
