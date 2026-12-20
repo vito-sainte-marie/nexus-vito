@@ -11,7 +11,6 @@
     ligne: {
       texte: function (n) { return n + ' produit' + (n > 1 ? 's' : '') + ' à contrôler avant réassort'; },
       voir: 'Voir',
-      masquer: 'Masquer',
     },
     // Le dépli sur place, sous la ligne.
     depli: {
