@@ -9,9 +9,10 @@
 --   4. valeur_decenium : 6 chiffres pour SP et GO, 7 chiffres pour GNR (carburant_index_valeurs_valeur_decenium_check).
 --      La ligne « 1 GNR » de Decenium porte 7 chiffres : pour le GNR, la valeur Decenium est la valeur à sept chiffres,
 --      sans troncature (carburant_index_valeurs_gnr_sans_troncature_check : pour le GNR, valeur_decenium = valeur_sept_chiffres).
---   5. carburant_index_corriger_valeur : le contrôle `valeur_decenium ~ '^[0-9]{6}$'` du corps est codé en dur ; il
---      refuserait toute correction d'un GNR. Il devient dépendant du produit de la ligne corrigée. Même signature,
---      même SECURITY DEFINER, même search_path, mêmes ACL (create or replace les conserve ; aucun grant ni revoke ici).
+--   5. carburant_index_corriger_valeur : le contrôle `valeur_decenium ~ '^[0-9]{6}$'` du corps est codé en dur ; il refuserait toute
+--      correction d'un GNR. Une seule condition change : 7 chiffres quand la ligne corrigée est un GNR (produit lu dans la ligne par
+--      sous-requête sur p_valeur_id, jamais par un paramètre du client), 6 sinon. Tout le reste du corps est celui de 20261016230000,
+--      à l'identique. Même signature, même SECURITY DEFINER, même search_path, mêmes ACL (create or replace les conserve ; aucun grant ni revoke ici).
 --   Rien d'autre : carburant_index_marquer_recopiee ne filtre ni pompe ni produit, elle n'est pas touchée. Aucune
 --   politique RLS, aucun grant, aucune fonction nouvelle, aucun row_security modifié.
 --
@@ -59,7 +60,6 @@ create or replace function public.carburant_index_corriger_valeur(
 as $$
 declare
   v_site text;
-  v_produit text;
   v_releve_auteur uuid;
   v_valeur_avant text;
 begin
@@ -69,26 +69,18 @@ begin
   if p_nouvelle_valeur_sept_chiffres !~ '^[0-9]{7}$' then
     raise exception 'VALEUR_SEPT_CHIFFRES_INVALIDE' using errcode = 'P0001';
   end if;
-  if p_nouvelle_valeur_decenium !~ '^[0-9]{6,7}$' then
+  if p_nouvelle_valeur_decenium !~ (case when (select v0.produit from carburant_index_valeurs v0 where v0.id = p_valeur_id) = 'GNR' then '^[0-9]{7}$' else '^[0-9]{6}$' end) then
     raise exception 'VALEUR_DECENIUM_INVALIDE' using errcode = 'P0001';
   end if;
 
-  select v.site, v.produit, r.auteur, v.valeur_sept_chiffres
-    into v_site, v_produit, v_releve_auteur, v_valeur_avant
+  select v.site, r.auteur, v.valeur_sept_chiffres
+    into v_site, v_releve_auteur, v_valeur_avant
     from carburant_index_valeurs v
     join carburant_index_releves r on r.id = v.releve_id
     where v.id = p_valeur_id;
 
   if v_site is null then
     raise exception 'VALEUR_INTROUVABLE' using errcode = 'P0001';
-  end if;
-  -- Six chiffres pour SP et GO ; sept pour le GNR, sans troncature (valeur Decenium = valeur à sept chiffres).
-  if v_produit = 'GNR' then
-    if p_nouvelle_valeur_decenium <> p_nouvelle_valeur_sept_chiffres then
-      raise exception 'VALEUR_DECENIUM_INVALIDE' using errcode = 'P0001';
-    end if;
-  elsif p_nouvelle_valeur_decenium !~ '^[0-9]{6}$' then
-    raise exception 'VALEUR_DECENIUM_INVALIDE' using errcode = 'P0001';
   end if;
   if v_site <> current_employee_site_id() then
     raise exception 'AUTRE_SITE' using errcode = 'P0001';
