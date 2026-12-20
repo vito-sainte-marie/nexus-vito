@@ -990,32 +990,6 @@
 
   // Carte « Mois » de Tempo V2 (12/11/2026) : tous les mots de la page et des infobulles.
   const moisNb = v => Math.round(v).toLocaleString('fr-FR');
-  // STOCK-RAPPROCHEMENT, incrément « écran » (fiche docs/conception/stock-rapprochement-fiche-conception.md, A7 et A9).
-  // Ce bloc ne calcule rien : le moteur de stock donne `rapprochement` et le nombre `n` ; ici seulement les phrases.
-  NexusVocab.stockRapprochement = {
-    // A9 : un seul libellé pour l'état « ambigu ». Les autres valeurs de `rapprochement` n'ont pas de libellé visible.
-    ambigu: 'Stock théorique non rapproché : ce code-barres correspond à plusieurs articles vendus.',
-    // A7 : une seule carte Conseiller pour tous les produits qui n'ont qu'un stock théorique.
-    carteTheoriqueSeul: {
-      etat: 'CONTRÔLE PHYSIQUE',
-      titre: function (n) { return n + ' produit' + (n > 1 ? 's' : '') + ' à contrôler physiquement avant de décider d’un réassort'; },
-      decision: 'Contrôlez physiquement ces produits avant de décider d’un réassort.',
-      pourquoi: 'NEXUS ne dispose que d’un stock théorique pour ces produits : aucune commande n’est proposée sans contrôle physique.',
-      impact: 'Ne pas décider d’un réassort sur une donnée de stock qui n’a pas été vérifiée.',
-    },
-    // Liste du détail : au plus 10 lignes visibles ; recherche et tri au-delà de 10 produits.
-    liste: {
-      titre: 'Produits à contrôler',
-      rechercher: 'Rechercher un produit',
-      trierPar: 'Trier par',
-      parArticle: 'Article',
-      parCategorie: 'Catégorie',
-      aucun: 'Aucun produit ne correspond.',
-      sansCategorie: 'Sans catégorie',
-      premiers: function (v, n) { return v + ' premiers produits sur ' + n + '. Utilisez la recherche pour affiner.'; },
-    },
-  };
-
   NexusVocab.mois = {
     titreOnglet: 'NEXUS — Tempo · Mois',
     titre: 'Mois par mois',
