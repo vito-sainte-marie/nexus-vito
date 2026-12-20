@@ -76,11 +76,12 @@ function epreuve(src) {
   if (!/^begin;/m.test(sq) || !/rollback;\s*$/.test(sq) || /\bcommit\s*;/i.test(nu(sq))) f.push('script : une transaction annulée');
   for (const c of ['2 insertion pour un autre employe', '3 insertion sur un autre site', '4 vue_le fourni par le client', '5a page avec ?', '5b page avec #', '5c page avec /', '6a meme tranche', '6d deux tranches', '7b lecture du caissier', '7c lecture du manager', '8a update refuse', '8b delete refuse', '8c truncate refuse', 'NON TESTE']) if (!sq.includes(c)) f.push('script : cas absent « ' + c + ' »');
   if (/insert into (public\.)?(employees|sites)/i.test(nu(sq)) || !sq.includes("'ESSAI-SUIVI'")) f.push('script : compte ou site créé, ou marqueur absent');
-  // Qualification : mesure et valide_par vides, blob exact.
+  // Qualification : mesure de Guardian sur Test inscrite (commentaire 7896092104), blob mesure = blob du fichier.
   let q; try { q = JSON.parse(src.qual).migrations['20261221100000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
   else {
-    if (Object.keys(q.mesure || {}).length !== 0 || q.valide_par !== '') f.push('mesure ou valide_par remplis (réservés à Guardian)');
+    if (Object.keys(q.mesure || {}).length === 0 || !/7896092104/.test(String(q.valide_par || ''))) f.push('mesure ou valide_par absents : la mesure de Guardian sur Test (7896092104) n\'est pas inscrite');
+    if (q.mesure && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration');
     if (q.procedure !== F.ret || q.etat !== 'atomique_ou_procedure_speciale') f.push('procedure ou etat');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification (' + blobGit(src.mig) + ')');
   }
@@ -131,7 +132,9 @@ const MUTANTS = [
   ['script sans le cas autre employé', 'sql', s => rep(s, '2 insertion pour un autre employe', '2 x')],
   ['script sans le cas autre site', 'sql', s => rep(s, '3 insertion sur un autre site', '3 x')],
   ['script qui crée un compte', 'sql', s => rep(s, 'begin;', "begin;\ninsert into employees (id) values (gen_random_uuid());")],
-  ['mesure remplie par erreur', 'qual', s => rep(s, '"valide_par": "",\n      "valide_le": "",\n      "trace": "SUIVI-PAGES', '"valide_par": "Guardian",\n      "valide_le": "",\n      "trace": "SUIVI-PAGES')],
+  ['mesure vidée', 'qual', s => s.replace(/("20261221100000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
+  ['valide_par sans le commentaire de la mesure', 'qual', s => s.replace('Guardian (mesure Test, commentaire 7896092104, tete 3b91fc6d)', '')],
+  ['mesure sur un autre blob', 'qual', s => s.replace(/("blob_migration": ")269fdc94025f745a0222a5abf3c243d02271ec06/, '$1' + '0'.repeat(40))],
   ['blob périmé dans la qualification', 'qual', s => rep(s, blobGit(SRC.mig), '0'.repeat(40))],
 ];
 (() => {
