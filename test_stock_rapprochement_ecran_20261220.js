@@ -7,7 +7,7 @@ const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let n = 0;
 function ok(c, m) { if (!c) { console.error('  ÉCHEC ' + m); process.exitCode = 1; throw new Error(m); } n++; console.log('  ok  ' + m); }
 
-const SRC = { reappro: lire('nexus-reappro-stock-v1.js'), conseiller: lire('nexus-conseiller-stock-v3.js'), vocab: lire('nexus-vocabulaire.js'), moteur: lire('nexus-stock-moteur.js'), liste: lire('nexus-reappro-carte-liste.js') };
+const SRC = { reappro: lire('nexus-reappro-stock-v1.js'), conseiller: lire('nexus-conseiller-stock-v3.js'), vocab: lire('nexus-vocabulaire-stock-controle.js'), moteur: lire('nexus-stock-moteur.js'), liste: lire('nexus-reappro-carte-liste.js') };
 
 function bac(src, { vocab = true } = {}) {
   const w = { console, setTimeout, Date, Promise, Number, Math, Array, String, Object, Set, Map, JSON, Error, Intl, Symbol, Boolean, RegExp, parseFloat, isFinite };
@@ -65,7 +65,7 @@ async function epreuveConseiller(src) {
   const liste = SRC.liste.replace(/\/\/.*$/gm, '');
   ok(!/produits\.length|nombre\s*=|\.length\s*[,;)]*\s*\+\s*/.test(liste) && /carte\.nombre/.test(liste) && /V\.premiers\(LIGNES_VISIBLES, carte\.nombre\)/.test(liste), 'affirmation 5 : la page affiche carte.nombre et ne fabrique pas n (aucun .length sur produits)');
   const sansVocab = bac(SRC, { vocab: false }); vm.runInContext(SRC.reappro, sansVocab);
-  ok(sansVocab.NexusReappro.candidatsConseiller(trois()).every(c => c.ruleId !== 'R-REAPPRO-THEORIQUE_SEUL'), 'sans vocabulaire, aucune phrase en dur n’est inventée (la carte attend nexus-vocabulaire.js, chargé par nexus-auth.js)');
+  ok(sansVocab.NexusReappro.candidatsConseiller(trois()).every(c => c.ruleId !== 'R-REAPPRO-THEORIQUE_SEUL'), 'sans vocabulaire, aucune phrase en dur n’est inventée (la carte attend nexus-vocabulaire-stock-controle.js, chargé par nexus-auth.js)');
 
   console.log('Mutants A7');
   const muts = [
@@ -85,7 +85,7 @@ async function epreuveConseiller(src) {
   }
 
   console.log('Liste du détail (10 lignes, recherche et tri au-delà de 10)');
-  const L = require('./nexus-reappro-carte-liste.js'); const Vl = bac(SRC).NexusVocab.stockRapprochement.liste;
+  const L = require('./nexus-reappro-carte-liste.js'); const Vl = bac(SRC).NexusVocabStockControle.liste;
   const mk = k => ({ nombre: k, produits: Array.from({ length: k }, (_, i) => ({ produit_id: i + 1, article: 'Produit ' + String(k - i).padStart(2, '0'), categorie: i % 2 ? 'Rayon B' : 'Rayon A' })) });
   const h10 = L.html(mk(10), {}, Vl), h12 = L.html(mk(12), {}, Vl), h3 = L.html(mk(3), {}, Vl);
   ok((h10.match(/rcl-ligne/g) || []).length === 10 && !/rcl-recherche|rcl-tri-choix/.test(h10), 'n = 10 : dix lignes, ni recherche ni tri');
@@ -100,8 +100,8 @@ async function epreuveConseiller(src) {
   ok(!/animation|transition/.test(lire('nexus-reappro-carte-liste.css')), 'rien d’animé');
 
   console.log('A9 : un seul libellé pour « ambigu »');
-  const Vv = bac(SRC).NexusVocab.stockRapprochement;
-  ok(typeof Vv.ambigu === 'string' && /plusieurs articles vendus/.test(Vv.ambigu) && Object.keys(Vv).filter(k => /ambigu/i.test(k)).length === 1, 'un seul libellé « ambigu » dans nexus-vocabulaire.js');
+  const Vv = bac(SRC).NexusVocabStockControle; const { ligne: _l, depli: _d, erreur: _e, ...Vv0 } = Vv; void Vv0;
+  ok(typeof Vv.ambigu === 'string' && /plusieurs articles vendus/.test(Vv.ambigu) && Object.keys(Vv).filter(k => /ambigu/i.test(k)).length === 1, 'un seul libellé « ambigu » dans nexus-vocabulaire-stock-controle.js');
   const wm = bac(SRC); vm.runInContext(SRC.moteur, wm);
   const base = { stock_reference_nature: 'indisponible', stock_theorique: null };
   ok(wm.NexusStock.expliquer({ ...base, rapprochement: 'ambigu' }).detail === Vv.ambigu, 'expliquer : état « ambigu », le libellé du vocabulaire');
@@ -112,7 +112,7 @@ async function epreuveConseiller(src) {
 
   console.log('Chargement et inchangé');
   const auth = lire('nexus-auth.js');
-  ok(/NexusPage\.est\(pagesStockMoteur\) && !window\.NexusVocab[^\n]*nexus-vocabulaire\.js/.test(auth), 'nexus-auth.js charge nexus-vocabulaire.js sur les pages du moteur de stock, sauf si la page le charge déjà');
+  ok(/NexusPage\.est\(pagesStockMoteur\)\)\{const s=document\.createElement\('script'\);s\.src=NexusBuild\.versionner\('nexus-vocabulaire-stock-controle\.js'\)/.test(auth) && !/versionner\('nexus-vocabulaire\.js'\)/.test(auth), 'nexus-auth.js charge le petit lexique sur les pages du moteur de stock, et plus nexus-vocabulaire.js (88 Ko)');
   ok(!fs.readdirSync(path.join(__dirname, 'supabase/migrations')).some(f => /^20261220/.test(f) && /rapprochement/i.test(f)) && !/rapprochement/.test(auth.replace(/STOCK-RAPPROCHEMENT[^\n]*/g, '')), 'aucune migration ni règle de rapprochement touchée par cet incrément');
   console.log('\n' + n + ' vérifications');
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
