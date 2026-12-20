@@ -59,8 +59,8 @@ begin
   perform pg_temp.note('8c truncate refuse', pg_temp.joue(c.gerant, 'truncate public.pages_consultees'), '42501');
 end $cas$;
 
--- Droits : un appel par droit et par rôle.
-insert into res select 'droit ' || r || ' ' || d, has_table_privilege(r, 'public.pages_consultees', d) = (r = 'authenticated' and d in ('select', 'insert')), r || ' ' || d || ' = ' || has_table_privilege(r, 'public.pages_consultees', d)
+-- Droits : un appel par droit et par rôle. L'insertion n'est accordée que par colonnes : au niveau de la table, has_table_privilege(insert) est faux.
+insert into res select 'droit ' || r || ' ' || d, has_table_privilege(r, 'public.pages_consultees', d) = (r = 'authenticated' and d = 'select'), r || ' ' || d || ' = ' || has_table_privilege(r, 'public.pages_consultees', d)
   from unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) d;
 -- Colonnes insérables : site, employee_id, page seulement.
 insert into res select 'insert colonne ' || col, has_column_privilege('authenticated', 'public.pages_consultees', col, 'insert') = (col in ('site', 'employee_id', 'page')), col
