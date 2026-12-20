@@ -610,8 +610,8 @@ cas('Réel · l\'arbre de cette branche reçoit une empreinte', () => {
 // .github/deploiement/empreinte-artefact.js --arbre-source=.`) : une mise à
 // jour de ces constantes sans ajout correspondant dans `supabase/migrations/`
 // serait un aveu.
-const MIGRATIONS_REELLES_NOMBRE = 410; // 410 : 409 + 1 (20261220120000, GNR-RELEVES-PISTE, empreinte lue dans le journal CI du run 50643788201 sur e1d5871c) ; avant : 409
-const MIGRATIONS_REELLES_EMPREINTE = 'e98665fbad464312a709e28194ef7118892317bb41154cd1edacab8ec77f0ca7';
+const MIGRATIONS_REELLES_NOMBRE = 411; // 411 : 410 + 1 (20261221100000, SUIVI-PAGES-CONSULTEES, empreinte lue dans le journal CI du run 50654371394 sur 401bd1ea) ; avant : 410
+const MIGRATIONS_REELLES_EMPREINTE = '3cd0d4de04b436739b0c0fb2fa94719f8522d4c15eb59b45b0135e4eeafdbb08';
 
 cas(`Réel · la provenance des migrations annonce ${MIGRATIONS_REELLES_NOMBRE} et garde son empreinte`, () => {
   const { code, sortie } = lancer([`--racine=${arbre({ ...BASE })}`, `--arbre-source=${RACINE_DEPOT}`]);
