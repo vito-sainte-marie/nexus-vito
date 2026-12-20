@@ -22,7 +22,7 @@ function epreuve(src) {
   if (!chk) f.push('CHECK de page absent');
   else for (const [p, att] of PAGES) { const r = new RegExp(chk[1]).test(p); if (r !== att) f.push('page « ' + p.slice(0, 20) + ' » : ' + r + ' au lieu de ' + att); }
   // Tranche : colonne générée, 300 secondes ; dédoublonnage par index unique.
-  const tr = /tranche\s+bigint generated always as \(\(floor\(extract\(epoch from vue_le\) \/ (\d+)\)\)::bigint\) stored/.exec(mig);
+  const tr = /tranche\s+bigint generated always as \(\(floor\(extract\(epoch from \(vue_le at time zone 'UTC'\)\) \/ (\d+)\)\)::bigint\) stored/.exec(mig);
   if (!tr) f.push('colonne tranche absente');
   else {
     const d = Number(tr[1]), t = s => Math.floor(s / d);
@@ -34,6 +34,10 @@ function epreuve(src) {
   const idx = [...mig.matchAll(/create (unique )?index if not exists (\w+)\s+on public\.pages_consultees \(([^)]*)\)/g)].map(m => (m[1] ? 'U ' : '') + m[3].replace(/\s+/g, ' ').trim());
   for (const att of ['U site, employee_id, page, tranche', 'site, vue_le', 'site, employee_id, vue_le']) if (!idx.includes(att)) f.push('index absent : ' + att);
   if (idx.length !== 3) f.push('trois index attendus, ' + idx.length);
+  // Colonne générée : jamais extract(epoch from), date_part ou date_trunc directement sur un timestamptz (STABLE, 42P17).
+  const tz = [...mig.matchAll(/^\s+(\w+)\s+timestamptz\b/gm)].map(m => m[1]);
+  if (tz.length < 1) f.push('aucune colonne timestamptz repérée');
+  for (const g of mig.matchAll(/generated always as \(([\s\S]*?)\) stored/g)) for (const c of tz) if (new RegExp('(extract\\s*\\(\\s*\\w+\\s+from\\s+|date_part\\s*\\(\\s*\\S+\\s*,\\s*|date_trunc\\s*\\(\\s*\\S+\\s*,\\s*)' + c + '\\b').test(g[1])) f.push('colonne générée sur timestamptz non immuable : ' + c);
   // Colonnes : défauts et références.
   for (const [re, m] of [[/employee_id uuid not null default auth\.uid\(\) references public\.employees\(id\) on delete cascade/, 'employee_id : défaut auth.uid(), employees, cascade'], [/site\s+text not null references public\.sites\(site_id\)/, 'site référence sites'], [/vue_le\s+timestamptz not null default now\(\)/, 'vue_le : heure du serveur par défaut']]) if (!re.test(mig)) f.push(m);
   // Politiques : une insertion pour soi et son site, une lecture gérant et créateur autorisé ; jamais update, delete ni all.
@@ -94,8 +98,11 @@ const MUTANTS = [
   ['page admettant ? # /', 'mig', s => rep(s, "'^[A-Za-z0-9._-]{1,80}$'", "'^[A-Za-z0-9._?#/-]{1,80}$'")],
   ['page vide admise', 'mig', s => rep(s, "{1,80}$'", "{0,80}$'")],
   ['page de 200 caractères admise', 'mig', s => rep(s, "{1,80}$'", "{1,200}$'")],
-  ['tranche de 60 secondes', 'mig', s => rep(s, 'epoch from vue_le) / 300', 'epoch from vue_le) / 60')],
-  ['tranche de 1 jour', 'mig', s => rep(s, 'epoch from vue_le) / 300', 'epoch from vue_le) / 86400')],
+  ['ancienne expression non immuable revient', 'mig', s => rep(s, "extract(epoch from (vue_le at time zone 'UTC'))", 'extract(epoch from vue_le)')],
+  ['date_trunc direct sur timestamptz', 'mig', s => rep(s, "extract(epoch from (vue_le at time zone 'UTC'))", "extract(epoch from date_trunc('minute', vue_le))")],
+  ['date_part direct sur timestamptz', 'mig', s => rep(s, "extract(epoch from (vue_le at time zone 'UTC'))", "date_part('epoch', vue_le)")],
+  ['tranche de 60 secondes', 'mig', s => rep(s, "time zone 'UTC')) / 300", "time zone 'UTC')) / 60")],
+  ['tranche de 1 jour', 'mig', s => rep(s, "time zone 'UTC')) / 300", "time zone 'UTC')) / 86400")],
   ['index unique sans employé', 'mig', s => rep(s, '(site, employee_id, page, tranche)', '(site, page, tranche)')],
   ['index unique sans page', 'mig', s => rep(s, '(site, employee_id, page, tranche)', '(site, employee_id, tranche)')],
   ['index unique sans tranche', 'mig', s => rep(s, '(site, employee_id, page, tranche)', '(site, employee_id, page)')],

@@ -18,6 +18,8 @@
 -- Rejouable : create table/index if not exists, drop policy/trigger if exists, unschedule puis schedule.
 -- Retour arrière : supabase/retours/20261221100000_retour_suivi_pages_consultees.sql.
 
+-- Colonne générée : extract(epoch from timestamptz) est STABLE (42P17 constaté sur Test). On passe par timezone('UTC', timestamptz), qui rend un timestamp
+-- sans fuseau dont l'extraction est IMMUABLE. NON CONFIRMÉ sans base : contrôle de catalogue outils/suivi-pages-catalogue-avant.sql à jouer AVANT l'application.
 begin;
 set local lock_timeout = '3s';
 
@@ -27,7 +29,7 @@ create table if not exists public.pages_consultees (
   employee_id uuid not null default auth.uid() references public.employees(id) on delete cascade,
   page        text not null check (page ~ '^[A-Za-z0-9._-]{1,80}$'),
   vue_le      timestamptz not null default now(),
-  tranche     bigint generated always as ((floor(extract(epoch from vue_le) / 300))::bigint) stored
+  tranche     bigint generated always as ((floor(extract(epoch from (vue_le at time zone 'UTC')) / 300))::bigint) stored
 );
 
 comment on table public.pages_consultees is
