@@ -71,6 +71,10 @@
     'mod-rayon':               { libelle: 'Rayon' },
     'mod-tracabilite':         { libelle: 'Traçabilité' },
     'act-calculatrice':        { libelle: 'Calculatrice' },
+    'ps-personnalisation':     { libelle: 'Personnalisation' },
+    'ps-integrations':         { libelle: 'Intégrations' },
+    'ps-professional':         { libelle: 'Forfait Professional' },
+    'act-fermeture':           { libelle: 'Retirer' },
     'mod-optima':              { libelle: 'Optima' },
   };
 
