@@ -16,7 +16,7 @@ t('saisie nettoyée à 7 chiffres', () => {
   assert.strictEqual(R.nettoyerSaisie(null), '');
 });
 t('conversion 7→6 : sans perte si le chiffre retiré est 0', () => {
-  assert.deepStrictEqual(R.convertirSeptVersSix('0123456'), { valeurDecenium: '123456', troncatureSansPerte: true, chiffreRetire: '0' });
+  assert.deepStrictEqual(R.convertirSeptVersSix('0123456'), { valeurDecenium: '123456', troncatureSansPerte: true, chiffreRetire: '0', chiffres: 6 });
 });
 t('conversion 7→6 : avec perte signalée sinon', () => {
   const c = R.convertirSeptVersSix('1234567');

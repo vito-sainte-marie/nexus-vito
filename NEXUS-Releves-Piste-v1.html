@@ -14,7 +14,7 @@
 <script defer src="nexus-station.js?v=20261213s1"></script>
 <script defer src="nexus-auth.js?v=20261222o2"></script>
 <script defer src="nexus-pointage-regles.js?v=20260904-0104"></script>
-<script defer src="nexus-releves-piste.js?v=20261220-gnr"></script>
+<script defer src="nexus-releves-piste.js?v=20261220-gnr7"></script>
 <script defer src="nexus-fil-debut-quart.js?v=20261021-0001"></script>
 <script defer src="nexus-fil-fin-quart.js?v=20261031-0001"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le"></script>
@@ -206,7 +206,7 @@
   // Correction d'une valeur déjà envoyée : toujours par la RPC tracée (motif obligatoire).
   async function corrigerTracee(k, motif) {
     const v = serveur.valeurs[k]; if (!v) return true;
-    const c = R.convertirSeptVersSix(saisies[k]);
+    const c = R.convertirSeptVersSix(saisies[k], k);
     const { error } = await nexusClient.rpc('carburant_index_corriger_valeur', { p_valeur_id: v.id, p_nouvelle_valeur_sept_chiffres: saisies[k], p_nouvelle_valeur_decenium: c.valeurDecenium, p_troncature_sans_perte: c.troncatureSansPerte, p_motif: motif, p_confirmation_exceptionnelle: motif !== MOTIF_CORRECTION_AUTO && R.controlerIndex(saisies[k], precedents[k]).niveau === 'fort' });
     if (error) { console.error(error); return false; }
     tracees[k] = saisies[k]; return true;
@@ -224,7 +224,7 @@
       pompesCompletes.forEach(p => R.ORDRE_PHYSIQUE[p].forEach(pr => {
         const k = `${p}-${pr}`;
         if (serveur.valeurs[k]) return;
-        const c = R.convertirSeptVersSix(saisies[k]);
+        const c = R.convertirSeptVersSix(saisies[k], k);
         const ligne = { releve_id: id, pompe: p, produit: pr, valeur_sept_chiffres: saisies[k], valeur_decenium: c.valeurDecenium, troncature_sans_perte: c.troncatureSansPerte };
         if (R.estDebut(moment)) { // référence affichée + manière dont elle a été confirmée ; écart de nuit au début de Q1
           const ref = precedents[k] != null ? String(precedents[k]).padStart(7, '0') : null;
@@ -607,8 +607,8 @@
     const ref = precedents[k] != null ? `dernier : ${String(precedents[k]).padStart(7, '0')}` : (k === R.CLE_GNR ? R.PHRASE_PREMIER_RELEVE_GNR : 'aucune référence');
     let bloc = '';
     if (R.estSeptChiffres(v)) {
-      const c = R.convertirSeptVersSix(v);
-      bloc += `<div class="conv">Decenium (6 chiffres) : <b>${c.valeurDecenium}</b>, ${c.troncatureSansPerte ? 'chiffre retiré : 0, sans perte' : `chiffre retiré : ${c.chiffreRetire}, <b>valeur tronquée</b>`}</div>`;
+      const c = R.convertirSeptVersSix(v, k);
+      bloc += `<div class="conv">Decenium (${c.chiffres} chiffres) : <b>${c.valeurDecenium}</b>, ${c.chiffres === 7 ? 'recopiez les 7 chiffres, sans en retirer' : c.troncatureSansPerte ? 'chiffre retiré : 0, sans perte' : `chiffre retiré : ${c.chiffreRetire}, <b>valeur tronquée</b>`}</div>`;
       const ctl = R.controlerIndex(v, precedents[k]);
       if (ctl.niveau === 'fort') bloc += `<div class="alerte fort">⚠ Cet index est <b>inférieur</b> au dernier relevé (${ctl.ecart} L). Vérifiez le compteur ; sinon justifiez ci-dessous.<textarea data-motif="${k}" placeholder="Justification (obligatoire pour continuer)">${esc(motifs[k] || '')}</textarea></div>`;
       else if (ctl.niveau === 'indicatif') bloc += `<div class="alerte indic">Écart de ${ctl.ecart} L depuis le dernier relevé : indicatif, vous pouvez continuer.</div>`;
@@ -662,10 +662,10 @@
       const k = `${l.pompe}-${l.produit}`, v = serveur.valeurs[k];
       const rep = R.libelleRecopie(l), nom = `P<span class="npompe">${l.pompe}</span> <span class="p-${l.produit.toLowerCase()}">${l.produit}</span>${rep ? `<div class="conv">${esc(rep)}</div>` : ''}`;
       if (!v) return `<div class="ligne"><span class="n">${nom}</span><span class="v">…</span><span class="pastille">non envoyé</span></div>`;
-      const c = R.convertirSeptVersSix(v.valeur_sept_chiffres);
+      const c = R.convertirSeptVersSix(v.valeur_sept_chiffres, k);
       return `<div class="ligne"><span class="n">${nom}</span><span class="v">${c.valeurDecenium}<div class="conv">relevé : ${v.valeur_sept_chiffres}</div></span><input type="checkbox" aria-label="Recopiée dans Decenium" data-act="tick" data-id="${v.id}" ${v.recopiee ? 'checked' : ''}></div>`;
     }).join('');
-    return `<h1>Recopie dans Decenium</h1><div class="sub">Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR. La coche est une aide de progression.</div><div class="card">${corps}</div>
+    return `<h1>Recopie dans Decenium</h1><div class="sub">Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4. La coche est une aide de progression.</div><div class="card">${corps}</div>
       ${toutesCochees ? '' : '<button class="btn2" data-act="toutcocher">Tout sélectionner</button>'}
       <div class="card"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="confRecopie" style="width:26px;height:26px;accent-color:var(--green)" ${tous ? '' : 'disabled'}><span>${esc(R.TEXTE_CONFIRMATION_RECOPIE)}</span></label></div>
       <button class="btn" data-act="fin" disabled id="btnFin">Terminer</button>
