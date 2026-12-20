@@ -85,8 +85,8 @@ function epreuveEtats(src) {
     b.c.mettre(JEUX.trois); b.c.mettre({ erreur: true }); if (b.voir() || !b.q('[data-controle-erreur]')) f.push('n = 3 puis erreur : la ligne doit laisser place à la phrase'); }
   { const b = banc(src), avant = b.racine.innerHTML; b.c.mettre(JEUX.trois); b.voir().dispatch('click'); b.doc.vider(); b.c.mettre(JEUX.zero);
     if (b.racine.innerHTML !== avant) f.push('retrait (n = 3 ouvert puis 0) : le Simulateur n’est pas revenu octet pour octet'); }
-  { const b = banc(src); b.c.mettre(JEUX.trois); const h = b.doc.getElementById('achControleStock'); b.c.mettre({ nombre: 3, produits: JEUX.trois.produits.map(p => ({ ...p })) });
-    if (b.doc.getElementById('achControleStock') !== h || b.voir().parentNode.parentNode !== h) f.push('même état relu : le bloc est réécrit pour rien');
+  { const b = banc(src); b.c.mettre(JEUX.trois); const h = b.doc.getElementById('achControleStock'), v0 = b.voir(); b.c.mettre({ nombre: 3, produits: JEUX.trois.produits.map(p => ({ ...p })) });
+    if (b.doc.getElementById('achControleStock') !== h || b.voir() !== v0) f.push('même état relu : le bloc est réécrit pour rien');
     b.voir().dispatch('click'); b.doc.vider(); b.c.mettre({ nombre: 4, produits: [...JEUX.trois.produits, P(4)] });
     if (texte(b) !== '4 produits à contrôler avant réassort' || b.voir().getAttribute('aria-expanded') !== 'true' || b.depli().querySelectorAll('.rcl-ligne').length !== 4) f.push('nouvelle lecture 3 vers 4 : texte, dépli resté ouvert, liste à 4'); }
   { const b = banc(src); b.c.mettre({ nombre: 7, produits: JEUX.trois.produits }); if (texte(b) !== '7 produits à contrôler avant réassort') f.push('le nombre affiché est celui du moteur, pas un recomptage de la liste'); }
@@ -182,7 +182,7 @@ function statique(src, pagesDe) {
   if (!/chargerEtat\(EMP\.site_id\)/.test(g) || !/aControlerAvantReassort\(etats\)/.test(g)) f.push('la lecture ne passe pas par NexusStock.chargerEtat puis aControlerAvantReassort');
   if (!/racine: \$\('pan-simulateur'\)/.test(g)) f.push('la ligne n’est pas confiée au seul panneau Simulateur');
   const c = nu(src.ctrl);
-  if (/\.length\b|\.filter\(|\.reduce\(|theorique|nature/.test(c)) f.push('le contrôleur compte ou dit la règle (n vient du moteur)');
+  if (/\.length\b|\.filter\(|\.reduce\(|theorique|\bnature\b/.test(c)) f.push('le contrôleur compte ou dit la règle (n vient du moteur)');
   if (/#[0-9a-fA-F]{3,8}\b|rgba?\(|transition|animation|setInterval|fetch\(|localStorage|Date\./.test(c)) f.push('le contrôleur porte une couleur, un mouvement ou un accès réseau ou stockage');
   // Mots : pas de phrase en dur dans le contrôleur ; les phrases exactes de la fiche sont dans le lexique.
   if (/à contrôler|Voir|Produits à contrôler|n’a pas pu être lu/.test(c)) f.push('une phrase est écrite en dur dans le contrôleur');
@@ -211,3 +211,64 @@ function statique(src, pagesDe) {
   return f;
 }
 const pagesHtml = fs.readdirSync(__dirname).filter(x => /^NEXUS-.*\.html$/.test(x));
+
+// Mutants : chacun casse UNE règle ; l'épreuve doit le tuer (un mutant qui lève est tué aussi).
+const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('ancre absente : ' + a.slice(0, 50)); return s.split(a).join(b); };
+const fn = (e, s) => async x => { const r = e(x); return r && r.then ? r : r; };
+const MUTANTS = [
+  ['ligne affichée à n = 0', 'ctrl', s => rep(s, "etat.nombre > 0 ? 'n'", "etat.nombre >= 0 ? 'n'"), 'epreuve'],
+  ['place réservée à n = 0 (conteneur vidé, pas retiré)', 'ctrl', s => rep(s, "if (h) retirer(); return; }", "if (h) h.innerHTML = ''; return; }"), 'epreuve'],
+  ['deux actions', 'ctrl', s => rep(s, "+ '<div class=\"oc-depli\"", "+ '<button type=\"button\">Autre</button><div class=\"oc-depli\""), 'epreuve'],
+  ['liste dans le premier écran (région non repliée)', 'ctrl', s => rep(s, "aria-labelledby=\"ocDepliTitre\" hidden>", "aria-labelledby=\"ocDepliTitre\">"), 'epreuve'],
+  ['aria-expanded absent', 'ctrl', s => rep(s, " aria-expanded=\"false\" aria-controls", " aria-controls"), 'epreuve'],
+  ['région sans nom', 'ctrl', s => rep(s, ' aria-labelledby="ocDepliTitre"', ''), 'epreuve'],
+  ['Échap ne rend pas le focus', 'ctrl', s => rep(s, "basculer(false); b.focus(); }", "basculer(false); }"), 'epreuve'],
+  ['focus volé à l’ouverture', 'ctrl', s => rep(s, "r.hidden = false; }", "r.hidden = false; r.focus(); }"), 'epreuve'],
+  ['comptage dans la page', 'ctrl', s => rep(s, "nombre: (e && e.nombre) || 0", "nombre: ((e && e.produits) || []).length"), 'epreuve'],
+  ['bloc réécrit pendant l’appui', 'ctrl', s => rep(s, "if (appui) { enAttente = true; return; }", ""), 'epreuve'],
+  ['bloc réécrit dès pointerup (le clic perd son bouton)', 'ctrl', s => rep(s, "setTimeout(relache, 0); }); doc.addEventListener('pointercancel'", "relache(); }); doc.addEventListener('pointercancel'"), 'epreuve'],
+  ['mise à jour perdue au relâchement', 'ctrl', s => rep(s, "if (enAttente) { enAttente = false; monter(); }", ""), 'epreuve'],
+  ['réécriture pour rien (même état)', 'ctrl', s => rep(s, "if (h && k === signature) return;", ""), 'epreuve'],
+  ['dépli perdu quand la zone est réécrite', 'ctrl', s => rep(s, "rouvrir = ouvert && !etat.erreur", "rouvrir = false"), 'epreuve'],
+  ['liste du détail non branchée', 'ctrl', s => rep(s, "if (l && l.brancher) l.brancher(", "if (false) l.brancher("), 'epreuve'],
+  ['phrase en dur quand le lexique manque', 'ctrl', s => rep(s, "if (!k || !v) {", "if (!k) {"), 'epreuve'],
+  ['erreur affichée avec le bouton', 'ctrl', s => rep(s, "if (etat.erreur) h.innerHTML = '<p class=\"oc-erreur\" role=\"status\" data-controle-erreur=\"1\">'", "if (etat.erreur) h.innerHTML = ligneHtml(v) + '<p class=\"oc-erreur\" role=\"status\" data-controle-erreur=\"1\">'"), 'epreuve'],
+  ['erreur sans role status', 'ctrl', s => rep(s, ' role="status" data-controle-erreur', ' data-controle-erreur'), 'epreuve'],
+  ['pluriel perdu', 'lex', s => rep(s, "(n > 1 ? 's' : '') + ' à contrôler avant réassort'", "'s à contrôler avant réassort'"), 'epreuve'],
+  ['erreur silencieuse (colle)', 'page', s => rep(s, ".catch(() => { fin({ erreur: true }); });", ".catch(() => { });"), 'colle'],
+  ['erreur prise pour n = 0 (colle)', 'page', s => rep(s, ".catch(() => { fin({ erreur: true }); });", ".catch(() => { fin({ nombre: 0, produits: [] }); });"), 'colle'],
+  ['moteur absent silencieux (colle)', 'page', s => rep(s, "|| !EMP) { fin({ erreur: true }); return; }", "|| !EMP) { return; }"), 'colle'],
+  ['second appel hors cache (colle)', 'page', s => rep(s, "M.chargerEtat(EMP.site_id).then", "M.invaliderCache(EMP.site_id); M.chargerEtat(EMP.site_id).then"), 'colle'],
+  ['lexique chargé au démarrage (colle)', 'page', s => rep(s, "const seq = ++CONTROLE_SEQ, M = window.NexusStock;", "const seq = ++CONTROLE_SEQ, M = window.NexusStock; chargerControle();"), 'colle'],
+  ['ligne dépendante du réassort global (colle)', 'page', s => rep(s, "M.chargerEtat(EMP.site_id).then", "window.NexusReappro.analyserSite(EMP.site_id); M.chargerEtat(EMP.site_id).then"), 'colle'],
+  ['lecture périmée acceptée (colle)', 'page', s => rep(s, "if (seq === CONTROLE_SEQ) montrerControle(r);", "montrerControle(r);"), 'colle'],
+  ['n recompté dans la page (colle)', 'page', s => rep(s, "fin(M.aControlerAvantReassort(etats));", "fin({ nombre: etats.length, produits: [] });"), 'colle'],
+  ['ligne non remise après réécriture de la zone (colle)', 'page', s => rep(s, "if (CONTROLE) CONTROLE.monter(); }", " }"), 'colle'],
+  ['liste du détail non demandée par la page', 'page', s => rep(s, "'nexus-reappro-carte-liste.js', ", ""), 'statique'],
+  ['lexique de 88 Ko demandé par la page', 'page', s => rep(s, "'nexus-vocabulaire-stock-controle.js', ", "'nexus-vocabulaire.js', 'nexus-vocabulaire-stock-controle.js', "), 'statique'],
+  ['script de plus au chargement d’Optima', 'page', s => rep(s, '<script src="nexus-reveal.js', '<script src="nexus-optima-controle-stock.js"></script>\n<script src="nexus-reveal.js'), 'statique'],
+  ['place réservée dans zoneSimulateur', 'page', s => rep(s, "return '<h2 class=\"m-sr\" id=\"achTitre-simulateur\"", "return '<div id=\"achControleStock\"></div><h2 class=\"m-sr\" id=\"achTitre-simulateur\""), 'statique'],
+  ['quatre réécritures qui contournent ecrireSimulateur', 'page', s => rep(s, "rendreVue(); ecrireSimulateur(); brancher();", "rendreVue(); $('pan-simulateur').innerHTML = zoneSimulateur(); brancher();"), 'statique'],
+  ['règle dite dans la colle', 'page', s => rep(s, "fin(M.aControlerAvantReassort(etats));", "fin(M.aControlerAvantReassort(etats.filter(e => e.stock_reference_nature === 'theorique')));"), 'statique'],
+  ['marquage dans la colonne Situation', 'page', s => rep(s, "const COLS_M1 = [", "const COLS_M1 = [['a_controler', 'A contrôler'], "), 'statique'],
+  ['couleur en dur sur la ligne', 'page', s => rep(s, "#achControleStock{margin:0 0 12px;}", "#achControleStock{margin:0 0 12px; color:#ff0000;}"), 'statique'],
+  ['mouvement sur la ligne', 'page', s => rep(s, "#achControleStock{margin:0 0 12px;}", "#achControleStock{margin:0 0 12px; transition:all .3s;}"), 'statique'],
+  ['nexus-auth.js recharge nexus-vocabulaire.js', 'auth', s => rep(s, "versionner('nexus-vocabulaire-stock-controle.js')", "versionner('nexus-vocabulaire.js')"), 'statique'],
+  ['page de plus pour le petit lexique', 'auth', s => rep(s, "'NEXUS-Centre-Intelligence-v1.html']", "'NEXUS-Centre-Intelligence-v1.html','NEXUS-Achats-v1.html']"), 'statique'],
+  ['deux sources du lexique (bloc remis dans nexus-vocabulaire.js)', 'vocab', s => s + '\n// NexusVocab.stockRapprochement = {};', 'statique'],
+  ['phrase de la fiche modifiée', 'lex', s => rep(s, 'La préparation de commande reste possible.', 'Réessayez plus tard.'), 'statique'],
+  ['phrase en dur dans le contrôleur', 'ctrl', s => rep(s, "esc(v.ligne.voir)", "esc('Voir')"), 'statique'],
+];
+(async () => {
+  const base = epreuve(SRC).concat(await epreuveColle(SRC)), st = statique(SRC, pagesHtml);
+  ok(base.length === 0, 'épreuve fonctionnelle et colle de la page : aucun écart' + (base.length ? ' : ' + base.join(' | ') : ''));
+  ok(st.length === 0, 'épreuve statique : aucun écart' + (st.length ? ' : ' + st.join(' | ') : ''));
+  for (const [nom, cible, mut, famille] of MUTANTS) {
+    let tue; try {
+      const src = Object.assign({}, SRC); src[cible] = mut(SRC[cible]); ok(src[cible] !== SRC[cible], 'ancre du mutant « ' + nom + ' » présente');
+      const r = famille === 'statique' ? statique(src, pagesHtml) : epreuve(src).concat(await epreuveColle(src)); tue = r.length > 0;
+    } catch (e) { tue = !/ancre absente/.test(e.message); if (!tue) ok(false, e.message); }
+    ok(tue, 'mutant tué : ' + nom);
+  }
+  console.log('\n' + n + ' vérifications' + (echecs ? ', ' + echecs + ' échec(s)' : '')); process.exit(echecs ? 1 : 0);
+})();
