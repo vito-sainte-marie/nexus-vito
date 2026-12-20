@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#0B0F14">
 <title>NEXUS — Paramètres Inventaire</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261221e2">
+<link rel="stylesheet" href="nexus-stock-liens-articles.css?v=20261221e3">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
@@ -30,8 +30,8 @@
 <script src="nexus-inventaire-mission-rules-donnees.js?v=20261124-1200"></script>
 <script src="nexus-pilotes-inventaire.js?v=20261102-1"></script>
 <script src="nexus-stock-moteur.js?v=20261216-pa3"></script>
-<script src="nexus-vocabulaire-stock-liens.js?v=20261221e2"></script>
-<script src="nexus-stock-liens-articles.js?v=20261221e2"></script>
+<script src="nexus-vocabulaire-stock-liens.js?v=20261221e3"></script>
+<script src="nexus-stock-liens-articles.js?v=20261221e3"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -763,12 +763,14 @@
     if (nxl === cible) nxlRendre();
   }
   async function nxlChargerEffet(cible) {
+    const rang = cible.rangEffet = (cible.rangEffet || 0) + 1;   // une lecture plus ancienne ne remplace jamais une plus récente
     cible.effetTexte = NXV.chargementEffet;
     if (nxl === cible) nxlRendre();
     try {
       const etat = await NexusStock.chargerProduit(siteId, cible.produitId);
+      if (rang !== cible.rangEffet) return;
       cible.effetTexte = NXL.phraseEffet(etat, NXV); cible.absents = NXL.absentsDe(etat);
-    } catch (e) { console.error('Lecture du stock de l’export:', e); cible.effetTexte = NXV.effetIndisponible; cible.absents = []; }
+    } catch (e) { if (rang !== cible.rangEffet) return; console.error('Lecture du stock de l’export:', e); cible.effetTexte = NXV.effetIndisponible; cible.absents = []; }
     if (nxl === cible) nxlRendre();
   }
   async function nxlChargerListe(cible) {
@@ -812,6 +814,7 @@
     nxlLiensSite = (nxlLiensSite || []).concat(r.lien);
     nxlTrace('ajout_lien_article', r.lien, false);
     cible.liste.ouverte = false; cible.liste.recherche = ''; cible.message = null;
+    nxlReconstruireListeDe(cible);   // le terme est vidé : la liste rouverte est la liste complète, jamais un ancien filtre
     NexusStock.invaliderCache(siteId);
     if (nxl === cible) nxlRendre();
     nxlChargerEffet(cible);
@@ -826,7 +829,8 @@
     nxlLiensSite = nxlLiensSite.filter(l => l.id !== lienId);
     nxlTrace('retrait_lien_article', lien, true);
     NexusStock.invaliderCache(siteId);
-    cible.message = null; cible.effetTexte = null; cible.absents = []; cible.liste.ouverte = false; cible.liste.statut = 'idle';
+    cible.message = null; cible.effetTexte = null; cible.absents = []; cible.liste.ouverte = false; cible.liste.statut = 'idle'; cible.liste.recherche = '';
+    if (nxlMesLiens().length > 0 && !NXL.aUnCodeBarres(nxlProduit(cible.produitId))) nxlChargerEffet(cible);   // il reste un lien : l'effet se relit (cache déjà vidé)
     try { if (nxlEcriture() === true && nxlMesLiens().length === 0 && !NXL.aUnCodeBarres(nxlProduit(cible.produitId))) await nxlChargerLot(cible); } catch (e) { console.error(e); cible.statut = 'erreur'; }
     if (nxl === cible) nxlRendre();
   }
