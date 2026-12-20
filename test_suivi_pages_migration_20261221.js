@@ -74,7 +74,12 @@ function epreuve(src) {
   // Script de RLS pour Guardian : transaction annulée, cas demandés, jamais de nom réel.
   const sq = src.sql;
   if (!/^begin;/m.test(sq) || !/rollback;\s*$/.test(sq) || /\bcommit\s*;/i.test(nu(sq))) f.push('script : une transaction annulée');
-  for (const c of ['2 insertion pour un autre employe', '3 insertion sur un autre site', '4 vue_le fourni par le client', '5a page avec ?', '5b page avec #', '5c page avec /', '6a meme tranche', '6d deux tranches', '7b lecture du caissier', '7c lecture du manager', '8a update refuse', '8b delete refuse', '8c truncate refuse', 'NON TESTE']) if (!sq.includes(c)) f.push('script : cas absent « ' + c + ' »');
+  for (const c of ['2 insertion pour un autre employe', '3 insertion sur un autre site', '4 vue_le fourni par le client', '5a page avec ?', '5b page avec #', '5c page avec /', '6a meme tranche', '6d deux tranches', '7b lecture du caissier', '7c lecture du manager', '8a update refuse', '8b delete refuse', '8c truncate refuse']) if (!sq.includes(c)) f.push('script : cas absent « ' + c + ' »');
+  // Aucun cas ne peut sortir muet : pas de NON TESTE, pas de return dans le bloc des cas, pas de branche "is not null then perform", exception préalable, site choisi complet.
+  const sqn = nu(sq);
+  if (/NON TESTE/.test(sq) || /\breturn;/.test(sqn.split('do $cas$')[1] || '') || /is not null then perform/.test(sqn)) f.push('script : un cas peut sortir muet');
+  if (!/raise exception 'ECHEC PREALABLE : aucun site/.test(sqn) || !/raise exception 'ECHEC PREALABLE : un seul site/.test(sqn)) f.push('script : exception préalable absente');
+  if (!/c\.role = 'caissier' and c\.site_id = e\.site_id/.test(sqn) || !/m\.role = 'manager' and coalesce\(m\.est_createur, false\) = false and m\.site_id = e\.site_id/.test(sqn) || !/e\.role = 'gerant' and coalesce\(e\.est_createur, false\) = false\s+and exists/.test(sqn)) f.push('script : le site choisi doit avoir gérant non créateur, caissier et manager non créateur');
   if (/insert into (public\.)?(employees|sites)/i.test(nu(sq)) || !sq.includes("'ESSAI-SUIVI'")) f.push('script : compte ou site créé, ou marqueur absent');
   // Qualification : mesure de Guardian sur Test inscrite (commentaire 7896092104), blob mesure = blob du fichier.
   let q; try { q = JSON.parse(src.qual).migrations['20261221100000']; } catch (e) { q = null; }
@@ -128,6 +133,12 @@ const MUTANTS = [
   ['retour sans garde des lignes', 'ret', s => rep(s, "and exists (select 1 from public.pages_consultees)", "and false")],
   ['retour qui garde la tâche', 'ret', s => rep(s, "perform cron.unschedule(jobid) from cron.job where jobname = 'nexus_purge_pages_consultees';", 'null;')],
   ['retour qui supprime les lignes par delete', 'ret', s => rep(s, 'drop table if exists', 'delete from public.pages_consultees;\ndrop table if exists')],
+  ['script : cas muet NON TESTE (manager absent)', 'sql', s => rep(s, "  perform pg_temp.note('7c lecture du manager", "  if c.manager is null then insert into res values ('7c', false, 'NON TESTE'); return; end if;\n  perform pg_temp.note('7c lecture du manager")],
+  ['script : branche muette is not null then perform', 'sql', s => rep(s, "  if c.autre_gerant is null then", "  if c.autre_gerant is not null then perform 1; end if;\n  if c.autre_gerant is null then")],
+  ['script : exception préalable retirée', 'sql', s => rep(s, "ECHEC PREALABLE : aucun site", "NOTE : aucun site")],
+  ['script : site sans manager exigé', 'sql', s => rep(s, "and exists (select 1 from employees m where m.role = 'manager' and coalesce(m.est_createur, false) = false and m.site_id = e.site_id)", "")],
+  ['script : site sans caissier exigé', 'sql', s => rep(s, "exists (select 1 from employees c where c.role = 'caissier' and c.site_id = e.site_id)", "true")],
+  ['script : gérant créateur admis', 'sql', s => rep(s, "e.role = 'gerant' and coalesce(e.est_createur, false) = false\n          and exists", "e.role = 'gerant'\n          and exists")],
   ['script de RLS sans rollback', 'sql', s => s.replace(/rollback;\s*$/, 'commit;\n')],
   ['script sans le cas autre employé', 'sql', s => rep(s, '2 insertion pour un autre employe', '2 x')],
   ['script sans le cas autre site', 'sql', s => rep(s, '3 insertion sur un autre site', '3 x')],
