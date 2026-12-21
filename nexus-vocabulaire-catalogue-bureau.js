@@ -1,0 +1,84 @@
+// Lexique de l'écran « Contrôle catalogue » du bureau (CONTROLE-CATALOGUE, lot 1, CC-4 ; contrat docs/conception/controle-catalogue-cc1-contrat.md).
+// Tout le texte visible de l'écran vit ici, une seule fois, sur le modèle de nexus-vocabulaire-pages-consultees.js.
+// Règles de langue : « catégorie de l'import » et « catégorie suggérée » sont deux choses distinctes. NEXUS n'écrit jamais dans Decenium :
+// aucun libellé n'annonce une correction faite là-bas ; « déclarée appliquée par le gérant » est la déclaration du gérant, rien de plus.
+// Ce lot ne produit que les types B, C, D, E et les quatre statuts ci-dessous : les cas F, G, « vérifiée par import » et « doublon possible » n'ont aucun libellé ici.
+(function (global) {
+  'use strict';
+  const pluriel = function (n, un, plusieurs) { return n + ' ' + (n > 1 ? plusieurs : un); };
+  const NexusVocabCatalogueBureau = {
+    titre: 'Contrôle catalogue',
+    sous: 'Les produits scannés dont le classement est à revoir dans Decenium.',
+    menu: 'Produits',
+    reserve: 'Cet écran est réservé au gérant et au manager.',
+    regles: [
+      'Aucune quantité n’est saisie : on signale un produit, on ne le compte pas.',
+      'NEXUS n’écrit pas dans Decenium. Les corrections se font dans Decenium ; ici on les suit.'
+    ],
+    onglets: { groupe: 'Vue', anomalies: 'Anomalies', corrections: 'Corrections Decenium' },
+    types: { B: 'Classement à vérifier', C: 'Sans catégorie', D: 'Non identifié', E: 'Plusieurs correspondances' },
+    statuts: {
+      detecte: 'Détecté',
+      proposition_a_examiner: 'Proposition à examiner',
+      correction_approuvee: 'Correction approuvée',
+      correction_declaree_appliquee: 'Correction déclarée appliquée par le gérant'
+    },
+    filtres: {
+      groupe: 'Filtres',
+      recherche: 'Rechercher un produit',
+      type: 'Type', statut: 'Statut', categorie: 'Catégorie', tri: 'Trier',
+      tous: 'Tous', toutes: 'Toutes',
+      triRecent: 'Plus récentes', triNom: 'Nom du produit'
+    },
+    // « 12 anomalies, dont 3 à examiner. »
+    synthese: function (n, aExaminer) {
+      return pluriel(n, 'anomalie', 'anomalies') + (aExaminer ? ', dont ' + aExaminer + ' à examiner' : '') + '.';
+    },
+    // Compteur « contrôle terrain » : ce que la liste du serveur permet, rien de plus (pas de compteur de site au lot 1).
+    terrain: function (total, nouvelles) { return 'Contrôle terrain : ' + pluriel(total, 'anomalie signalée', 'anomalies signalées') + (nouvelles ? ', ' + nouvelles + ' pas encore examinée' + (nouvelles > 1 ? 's' : '') : '') + '.'; },
+    tronque: function (n) { return 'Seules les ' + n + ' plus récentes sont affichées. Filtrez par type pour voir le reste.'; },
+    vide: 'Aucune anomalie signalée. Cela ne dit pas que le catalogue est sans défaut : seuls les produits scannés sont contrôlés.',
+    videFiltre: 'Aucune anomalie ne correspond à ces filtres.',
+    videCorrections: 'Aucune correction n’est en cours de suivi.',
+    afficherSuite: function (reste) { return 'Afficher la suite (' + reste + ')'; },
+    ligne: {
+      vuFois: function (n) { return 'Vu ' + pluriel(n, 'fois', 'fois'); },
+      voir: 'Voir', masquer: 'Masquer',
+      sansDesignation: 'Désignation inconnue',
+      sansCode: 'Code non lu'
+    },
+    detail: {
+      designation: 'Désignation exacte',
+      code: 'Code lu',
+      categorieImport: 'Catégorie de l’import',
+      categorieSuggeree: 'Catégorie suggérée',
+      motif: 'Motif',
+      statut: 'Statut',
+      signaleLe: 'Signalée le',
+      statutLe: 'Statut posé le',
+      aucune: 'Aucune',
+      aucuneSuggestion: 'Aucune suggestion'
+    },
+    gestes: {
+      proposer: 'Mettre à l’examen',
+      approuver: 'Approuver la correction',
+      declarer: 'Déclarer appliquée',
+      noteDeclarer: 'Déclarer une correction appliquée, c’est dire que vous l’avez faite dans Decenium. NEXUS ne l’y fait pas.',
+      enCours: 'Enregistrement…',
+      fait: 'Enregistré.',
+      dejaFait: 'Déjà enregistré.'
+    },
+    erreurs: {
+      non_authentifie: 'Votre session a expiré. Reconnectez-vous.',
+      droit_refuse: 'Votre rôle ne permet pas ce geste.',
+      valeur_invalide: 'Cette demande n’est pas valide.',
+      introuvable: 'Cette anomalie n’existe plus sur cette station.',
+      transition_refusee: 'Ce statut ne peut pas être posé maintenant : l’ordre est détecté, à examiner, approuvée, puis déclarée appliquée.',
+      inconnue: 'Le geste n’a pas pu être enregistré.'
+    },
+    erreur: 'La liste des anomalies n’a pas pu être lue.',
+    reessayer: 'Réessayer'
+  };
+  global.NexusVocabCatalogueBureau = NexusVocabCatalogueBureau;
+  if (typeof module !== 'undefined' && module.exports) module.exports = NexusVocabCatalogueBureau;
+})(typeof window !== 'undefined' ? window : globalThis);

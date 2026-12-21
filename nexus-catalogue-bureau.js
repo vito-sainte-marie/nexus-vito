@@ -1,0 +1,142 @@
+// Écran « Contrôle catalogue » du bureau (CONTROLE-CATALOGUE, lot 1, CC-4 ; contrat docs/conception/controle-catalogue-cc1-contrat.md).
+// Lecture : controle_catalogue_lister seul (500 au plus, signal `tronque`). Gestes : controle_catalogue_changer_statut seul. Aucune écriture directe, aucun upsert.
+// Règle 12.4 : le statut est celui que le serveur rend ; ce module ne le calcule pas. Il masque les gestes que le rôle ne peut pas poser (le serveur reste le juge)
+// et rend lisible le refus du serveur : le code est le début du message, avant « : ».
+// Tout le texte vient de NexusVocabCatalogueBureau.
+(function (global) {
+  'use strict';
+  const PAGE = 10;
+  const TYPES = ['B', 'C', 'D', 'E'];
+  const STATUTS = ['detecte', 'proposition_a_examiner', 'correction_approuvee', 'correction_declaree_appliquee'];
+  const esc = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  // Qui voit l'écran et quels gestes : le droit « bureau » (manager, gérant, créateur) ; approuver et déclarer : gérant et créateur seuls.
+  function droits(employee) {
+    const e = employee || {};
+    const role = e.role_reel || e.role;
+    const gerant = role === 'gerant' || e.est_createur === true;
+    const manager = role === 'manager';
+    return { voir: gerant || manager, proposer: gerant || manager, approuver: gerant, declarer: gerant };
+  }
+
+  // Erreur du serveur : code lisible = début du message avant « : ». Code inconnu : la phrase du serveur ; rien du tout : le texte générique.
+  function erreurTexte(err, L) {
+    const msg = String((err && err.message) || '');
+    const i = msg.indexOf(' : ');
+    const code = (i > 0 ? msg.slice(0, i) : msg).trim();
+    if (code && Object.prototype.hasOwnProperty.call(L.erreurs, code) && code !== 'inconnue') return { code: code, texte: L.erreurs[code] };
+    const phrase = i > 0 ? msg.slice(i + 3).trim() : '';
+    return { code: code && /^[a-z_]+$/.test(code) ? code : 'inconnue', texte: phrase || L.erreurs.inconnue };
+  }
+
+  async function lire(client, site, type) {
+    try {
+      const r = await client.rpc('controle_catalogue_lister', { p_site: site, p_statut: null, p_type: type || null });
+      if (r.error) { const e = erreurTexte(r.error, global.NexusVocabCatalogueBureau); return { etat: 'erreur', code: e.code, texte: e.texte }; }
+      const d = r.data;
+      if (!d || !Array.isArray(d.anomalies)) return { etat: 'erreur', code: 'inconnue', texte: '' };
+      return { etat: 'ok', modele: { total: Number(d.total) || 0, tronque: d.tronque === true, anomalies: d.anomalies.filter(function (a) { return a && TYPES.indexOf(a.type) >= 0 && STATUTS.indexOf(a.statut) >= 0; }) } };
+    } catch (e) { return { etat: 'erreur', code: 'inconnue', texte: '' }; }
+  }
+
+  async function changerStatut(client, site, anomalie, statut) {
+    try {
+      const r = await client.rpc('controle_catalogue_changer_statut', { p_site: site, p_anomalie: anomalie, p_statut: statut, p_note: null });
+      if (r.error) { const e = erreurTexte(r.error, global.NexusVocabCatalogueBureau); return { etat: 'refus', code: e.code, texte: e.texte }; }
+      if (!r.data || r.data.statut !== statut) return { etat: 'refus', code: 'inconnue', texte: global.NexusVocabCatalogueBureau.erreurs.inconnue };
+      return { etat: 'ok', deja: r.data.deja === true, statut: r.data.statut };
+    } catch (e) { return { etat: 'refus', code: 'inconnue', texte: global.NexusVocabCatalogueBureau.erreurs.inconnue }; }
+  }
+
+  // Le geste suivant dans l'ordre du serveur, s'il existe et si le rôle le permet.
+  function gestesPossibles(a, d) {
+    const g = [];
+    if (a.statut === 'detecte') { if (d.proposer) g.push({ statut: 'proposition_a_examiner', cle: 'proposer' }); if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
+    else if (a.statut === 'proposition_a_examiner') { if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
+    else if (a.statut === 'correction_approuvee') { if (d.declarer) g.push({ statut: 'correction_declaree_appliquee', cle: 'declarer' }); }
+    return g;
+  }
+
+  // Affichage seul : tri, recherche et filtres de la liste déjà lue (le type est filtré par le serveur).
+  function norm(s) { return String(s || '').toLowerCase(); }
+  function categories(anomalies) {
+    const vu = {}; anomalies.forEach(function (a) { if (a.categorie_import) vu[a.categorie_import] = 1; });
+    return Object.keys(vu).sort(function (x, y) { return x.localeCompare(y, 'fr'); });
+  }
+  function filtrer(anomalies, f) {
+    const q = norm(f.recherche).trim();
+    let r = anomalies.filter(function (a) {
+      if (f.onglet === 'corrections' && a.statut === 'detecte') return false;
+      if (f.statut && a.statut !== f.statut) return false;
+      if (f.categorie && a.categorie_import !== f.categorie) return false;
+      if (q && norm(a.designation).indexOf(q) < 0 && norm(a.code_lu).indexOf(q) < 0) return false;
+      return true;
+    });
+    if (f.tri === 'nom') r = r.slice().sort(function (x, y) { return String(x.designation || '').localeCompare(String(y.designation || ''), 'fr'); });
+    return r;
+  }
+
+  function dateCourte(iso) {
+    if (!iso) return '';
+    try { return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(' ', ', '); } catch (e) { return ''; }
+  }
+
+  function ligneHtml(a, L, d, i) {
+    const nom = a.designation || L.ligne.sansDesignation;
+    const gestes = gestesPossibles(a, d);
+    const champ = function (lib, val) { return '<div class="cb-champ"><dt>' + esc(lib) + '</dt><dd>' + esc(val) + '</dd></div>'; };
+    return '<li class="cb-ligne" data-anomalie="' + esc(a.id) + '" data-type="' + esc(a.type) + '" data-statut="' + esc(a.statut) + '">'
+      + '<div class="cb-tete"><span class="cb-nom">' + esc(nom) + '</span>'
+      + '<button type="button" class="cb-voir" aria-expanded="false" aria-controls="cb-detail-' + i + '">' + esc(L.ligne.voir) + '</button></div>'
+      + '<p class="cb-valeurs"><span class="cb-type">' + esc(L.types[a.type]) + '</span><span class="cb-statut">' + esc(L.statuts[a.statut]) + '</span>'
+      + '<span class="cb-vu">' + esc(L.ligne.vuFois(Number(a.observations) || 0)) + '</span></p>'
+      + '<div class="cb-detail" id="cb-detail-' + i + '" role="region" aria-label="' + esc(nom) + '" hidden><dl>'
+      + champ(L.detail.designation, a.designation || L.ligne.sansDesignation)
+      + champ(L.detail.code, a.code_lu || L.ligne.sansCode)
+      + champ(L.detail.categorieImport, a.categorie_import || L.detail.aucune)
+      + champ(L.detail.categorieSuggeree, a.categorie_proposee || L.detail.aucuneSuggestion)
+      + champ(L.detail.motif, a.motif || L.detail.aucune)
+      + champ(L.detail.statut, L.statuts[a.statut])
+      + champ(L.detail.signaleLe, dateCourte(a.cree_le))
+      + (a.statut_le ? champ(L.detail.statutLe, dateCourte(a.statut_le)) : '')
+      + '</dl>'
+      + (gestes.length ? '<div class="cb-gestes">' + gestes.map(function (g) { return '<button type="button" class="cb-geste" data-statut="' + g.statut + '">' + esc(L.gestes[g.cle]) + '</button>'; }).join('')
+        + (gestes.some(function (g) { return g.cle === 'declarer'; }) ? '<p class="cb-note">' + esc(L.gestes.noteDeclarer) + '</p>' : '') + '</div>' : '')
+      + '<p class="cb-retour" role="status" aria-live="polite"></p></div></li>';
+  }
+
+  // Le corps : synthèse, filtres, liste (10 premières lignes, puis « afficher la suite »).
+  function pageHtml(modele, L, d, ui) {
+    const tout = modele.anomalies, vue = filtrer(tout, ui);
+    const aExaminer = tout.filter(function (a) { return a.statut === 'proposition_a_examiner'; }).length;
+    const nouvelles = tout.filter(function (a) { return a.statut === 'detecte'; }).length;
+    const opt = function (v, lib, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(lib) + '</option>'; };
+    let h = '<div class="cb-onglets" role="group" aria-label="' + esc(L.onglets.groupe) + '">'
+      + ['anomalies', 'corrections'].map(function (o) { return '<button type="button" class="cb-onglet" data-onglet="' + o + '" aria-pressed="' + (ui.onglet === o ? 'true' : 'false') + '">' + esc(L.onglets[o]) + '</button>'; }).join('') + '</div>';
+    h += '<section class="card cb-carte" aria-label="' + esc(L.titre) + '">';
+    h += '<p class="cb-synthese">' + esc(L.synthese(modele.total, aExaminer)) + '</p><p class="cb-portee">' + esc(L.terrain(modele.total, nouvelles)) + '</p>';
+    L.regles.forEach(function (r) { h += '<p class="cb-portee">' + esc(r) + '</p>'; });
+    if (modele.tronque) h += '<p class="cb-portee" data-etat-page="tronque">' + esc(L.tronque(tout.length)) + '</p>';
+    h += '<div class="cb-filtres" role="group" aria-label="' + esc(L.filtres.groupe) + '">'
+      + '<label class="cb-label cb-large">' + esc(L.filtres.recherche) + '<input type="search" class="cb-recherche" value="' + esc(ui.recherche) + '" autocomplete="off"></label>'
+      + '<label class="cb-label">' + esc(L.filtres.type) + '<select class="cb-type-sel">' + opt('', L.filtres.tous, ui.type || '') + TYPES.map(function (t) { return opt(t, L.types[t], ui.type || ''); }).join('') + '</select></label>'
+      + (ui.onglet === 'corrections' ? '<label class="cb-label">' + esc(L.filtres.statut) + '<select class="cb-statut-sel">' + opt('', L.filtres.tous, ui.statut || '') + STATUTS.filter(function (s) { return s !== 'detecte'; }).map(function (s) { return opt(s, L.statuts[s], ui.statut || ''); }).join('') + '</select></label>' : '')
+      + '<label class="cb-label">' + esc(L.filtres.categorie) + '<select class="cb-cat-sel">' + opt('', L.filtres.toutes, ui.categorie || '') + categories(tout).map(function (c) { return opt(c, c, ui.categorie || ''); }).join('') + '</select></label>'
+      + '<label class="cb-label">' + esc(L.filtres.tri) + '<select class="cb-tri-sel">' + opt('recent', L.filtres.triRecent, ui.tri || 'recent') + opt('nom', L.filtres.triNom, ui.tri || 'recent') + '</select></label></div>';
+    if (!vue.length) {
+      h += '<p class="cb-etat" data-etat-page="vide" role="status">' + esc(!tout.length ? L.vide : (ui.onglet === 'corrections' && !ui.statut && !ui.categorie && !ui.recherche ? L.videCorrections : L.videFiltre)) + '</p>';
+    } else {
+      const n = Math.min(vue.length, ui.visibles || PAGE);
+      h += '<ul class="cb-liste">' + vue.slice(0, n).map(function (a, i) { return ligneHtml(a, L, d, i); }).join('') + '</ul>';
+      if (vue.length > n) h += '<button type="button" class="cb-suite">' + esc(L.afficherSuite(vue.length - n)) + '</button>';
+    }
+    return h + '</section>';
+  }
+
+  function erreurHtml(L, texte) {
+    return '<div class="cb-erreur" data-etat-page="erreur" role="status"><p>' + esc(texte || L.erreur) + '</p><button type="button" class="cb-btn" id="cbReessayer">' + esc(L.reessayer) + '</button></div>';
+  }
+
+  global.NexusCatalogueBureau = { PAGE: PAGE, TYPES: TYPES, STATUTS: STATUTS, droits: droits, erreurTexte: erreurTexte, lire: lire, changerStatut: changerStatut, gestesPossibles: gestesPossibles, filtrer: filtrer, categories: categories, pageHtml: pageHtml, erreurHtml: erreurHtml, dateCourte: dateCourte };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCatalogueBureau;
+})(typeof window !== 'undefined' ? window : globalThis);
