@@ -77,8 +77,9 @@ async function epreuve(E) {
   c(capturables.length >= 60, 'pages capturables : liste calculée non vide (' + capturables.length + ')');
   let reg; try { const g = {}; new Function('window', 'globalThis', E.nav + '\nreturn 0;')(g, g); reg = g.NexusNavigation; } catch (x) { reg = null; }
   c(!!reg, 'registre de navigation chargé');
-  // Exceptions nommées avec leur raison : aucune (toute page capturable a un libellé).
-  const EXCEPTIONS = {};
+  // Exceptions nommées : les modules retirés du registre ne sont plus nommés à l'utilisateur (test_libelles_modules_retires_20261217) ; leur identifiant reste affiché tel quel.
+  const EXCEPTIONS = {}; for (const m of (reg ? reg.MODULES : []).filter(x => x.retire)) EXCEPTIONS[idDe(m.href)] = 'module retiré : ' + m.id;
+  c(Object.keys(EXCEPTIONS).length === 3 && Object.keys(EXCEPTIONS).every(id => L.libellePage(id) === null), 'modules retirés : trois pages sans libellé, identifiant affiché tel quel');
   const pulseBarre = /\{ id: 'pulse', libelle: 'Pulse'/.test(E.desktop) && /NEXUS_PULSE_HREF = 'NEXUS-App-v1\.html'/.test(E.desktop) && />Pulse\s*</.test(E.pages['NEXUS-App-v1.html']);
   c(pulseBarre, 'Pulse : le libellé existe dans la barre mobile de nexus-desktop.js et dans le titre de NEXUS-App-v1.html');
   for (const fn of capturables) {
@@ -87,10 +88,10 @@ async function epreuve(E) {
     if (!lib) { c(false, 'page sans libellé : ' + id); continue; }
     if (m) c(lib === m.libelle, id + ' : libellé du menu (« ' + m.libelle + ' »), trouvé « ' + lib + ' »');
     else if (id === 'NEXUS-App-v1') c(lib === 'Pulse', id + ' : Pulse');
-    else c(lib === titreDe(E.pages[fn]) && Object.prototype.hasOwnProperty.call(L.pagesTitre, id), id + ' : titre de la page « ' + titreDe(E.pages[fn]) + ' », trouvé « ' + lib + ' »');
+    else c(lib === titreDe(E.pages[fn]) && Object.prototype.hasOwnProperty.call(L.pagesTitre, id.slice(6)), id + ' : titre de la page « ' + titreDe(E.pages[fn]) + ' », trouvé « ' + lib + ' »');
     c(!/^NEXUS-|-v\d/.test(lib), id + ' : le libellé n\'est pas un identifiant technique');
   }
-  for (const id of Object.keys(L.pagesMenu).concat(Object.keys(L.pagesTitre))) c(capturables.includes(id + '.html'), 'lexique : « ' + id + ' » n\'est pas une page capturable (libellé inutile)');
+  for (const id of Object.keys(L.pagesMenu).concat(Object.keys(L.pagesTitre))) c(capturables.includes('NEXUS-' + id + '.html'), 'lexique : « ' + id + ' » n\'est pas une page capturable (libellé inutile)');
   c(M.detailHtml(L, d, 'Europe/Paris').includes('Cockpit') && M.detailHtml(L, { etat: 'ok', lignes: [] }, 'Europe/Paris').includes(L.detail.vide) && M.detailHtml(L, { etat: 'erreur' }, 'Europe/Paris').includes(L.detail.erreur), 'détail : lignes, vide, erreur');
   c((await M.lireDetail(faux({ detailErreur: true }).client, MODELE, 'id-b')).etat === 'erreur', 'détail en erreur : état erreur');
   // --- Source : aucun calcul, aucun export, aucune écriture, texte seulement dans le lexique.
@@ -154,14 +155,15 @@ const MUTANTS = [
   ['cible tactile réduite', E => avecPage(E, h => rep(h, '.pc-periode{font:inherit; font-size:13px; font-weight:600; min-height:44px;', '.pc-periode{font:inherit; font-size:13px; font-weight:600; min-height:28px;'))],
   ['animation écrite à la main', E => avecPage(E, h => rep(h, '.pc-detail[hidden]{display:none;}', '.pc-detail[hidden]{display:none;} .pc-detail{transition:all 1s;}'))],
   ['gros lexique chargé', E => avecPage(E, h => rep(h, '<script src="nexus-header-nav.js', '<script src="nexus-vocabulaire.js?v=1"></script>\n<script src="nexus-header-nav.js'))],
-  ['libellé retiré', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Cockpit-v2': 'Cockpit',", '') })],
-  ['libellé inventé, absent du menu', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Cockpit-v2': 'Cockpit',", "'NEXUS-Cockpit-v2': 'Tableau de commande',") })],
-  ['libellé de titre inventé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Debug-v1': 'Debug',", "'NEXUS-Debug-v1': 'Atelier du créateur',") })],
-  ['Pulse inventé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-App-v1': 'Pulse',", "'NEXUS-App-v1': 'Accueil',") })],
+  ['libellé retiré', E => ({ ...E, lex: rep(E.lex, "'Cockpit-v2': 'Cockpit',", '') })],
+  ['libellé inventé, absent du menu', E => ({ ...E, lex: rep(E.lex, "'Cockpit-v2': 'Cockpit',", "'Cockpit-v2': 'Tableau de commande',") })],
+  ['libellé de titre inventé', E => ({ ...E, lex: rep(E.lex, "'Debug-v1': 'Debug',", "'Debug-v1': 'Atelier du créateur',") })],
+  ['module retiré nommé de nouveau', E => ({ ...E, lex: rep(E.lex, "      'Cockpit-v2': 'Cockpit',", "      'Cockpit-v2': 'Cockpit',\n      'Scanner-v1': 'Scanner NEXUS',") })],
+  ['Pulse inventé', E => ({ ...E, lex: rep(E.lex, "'App-v1': 'Pulse',", "'App-v1': 'Accueil',") })],
   ['identifiant inconnu qui disparaît', E => ({ ...E, mod: rep(E.mod, "'<span class=\"pc-page pc-page--brut\">' + esc(l.page) + '</span>'", "''") })],
   ['identifiant inconnu sans texte secondaire', E => ({ ...E, mod: rep(E.mod, 'pc-page pc-page--brut', 'pc-page') })],
   ['identifiant technique affiché pour une page connue', E => ({ ...E, mod: rep(E.mod, 'esc(nom) + \'</span>\' :', 'esc(l.page) + \'</span>\' :') })],
-  ['libellé non échappé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Debug-v1': 'Debug',", "'NEXUS-Debug-v1': '<b>Debug</b>',") })],
+  ['libellé non échappé', E => ({ ...E, lex: rep(E.lex, "'Debug-v1': 'Debug',", "'Debug-v1': '<b>Debug</b>',") })],
   ['lexique qui rend un champ hérité', E => ({ ...E, lex: rep(E.lex, 'Object.prototype.hasOwnProperty.call(p, id)', 'id in p') })],
   ['page capturable ajoutée sans libellé', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Nouvelle-v1.html': '<title>NEXUS — Nouvelle</title><script src="nexus-auth.js"></script><script>nexusRequireAuth();</script>' } })],
   ['libellé du menu modifié dans le registre', E => ({ ...E, nav: rep(E.nav, "libelle:'Cockpit'", "libelle:'Cockpit du jour'") })],
