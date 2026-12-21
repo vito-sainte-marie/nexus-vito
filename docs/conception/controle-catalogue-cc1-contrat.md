@@ -8,7 +8,7 @@ Pour l'agent des pages (CC-3 mobile, CC-4 bureau). Migration : `supabase/migrati
 - Appel : `rpc('controle_catalogue_...', { p_site, ... })`. Le site est **toujours** un paramètre (le créateur autorisé n'a pas de site propre).
 - Erreurs : toutes en SQLSTATE `P0001`, le **code lisible est le début du message** avant « : ». Codes : `non_authentifie`, `droit_refuse`, `valeur_invalide`, `introuvable`, `transition_refusee`. Un 42501 ne devrait jamais sortir d'une RPC ; s'il sort, c'est un défaut à signaler.
 - Droits : **signaler** = renfort, manager, gérant, créateur autorisé du site (même population que le relevé Dates courtes, caissier exclu). **bureau** = manager, gérant, créateur autorisé. **gérant** = gérant et créateur autorisé seuls. Pompiste, vacataire, caissier : refusés partout.
-- Vocabulaire : « catégorie de l'import » (`categorie_import`) et « catégorie proposée » (`categorie_proposee`) sont deux champs distincts. Aucun libellé ne doit dire « corrigé dans Decenium » : « correction déclarée appliquée » est la déclaration du gérant.
+- Vocabulaire : « catégorie de l'import » (`categorie_import`) et « catégorie proposée » (`categorie_proposee`) sont deux champs distincts. Aucun libellé ne doit annoncer une correction faite dans Decenium : « correction déclarée appliquée » est la déclaration du gérant.
 
 ## Clé d'article (`cle_article`)
 
