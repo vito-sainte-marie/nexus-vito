@@ -187,10 +187,31 @@ async function epreuve(src) {
   if (!hg.includes(L.detail.categorieImport) || !hg.includes(L.detail.categorieSuggeree) || L.detail.categorieImport === L.detail.categorieSuggeree) bad('catégorie de l’import et catégorie suggérée distinctes');
   for (const a of MIX) if (!new RegExp('data-anomalie="' + a.id + '"[\\s\\S]*?<span class="cb-statut">' + L.statuts[a.statut] + '<').test(hg)) bad('statut de la ligne ' + a.id + ' tel que le serveur le rend');
   if (!hg.includes('Vu 1 fois') || !hg.includes('Vu 3 fois')) bad('« Vu N fois »');
-  if (!hg.includes(L.synthese(4, 1)) || !hg.includes(L.terrain(4, 1))) bad('synthèse et compteur terrain');
+  if (!hg.includes(L.synthese(4, 1, 1)) || (hg.match(/class="cb-synthese"/g) || []).length !== 1 || /Contrôle terrain/.test(hg)) bad('une seule phrase de situation, qui porte aussi le contrôle terrain');
   const hc = M.pageHtml(mod, L, dg, UI({ onglet: 'corrections' }));
   if (hc.includes('data-statut="detecte"') || !hc.includes('data-anomalie="id2"')) bad('onglet Corrections : sans les détectées');
   if (/F|G/.test(Object.keys(L.types).join(''))) bad('lexique : types F ou G');
+  // Premier écran (375 par 812 et 1280 par 800), réglé PAR CONSTRUCTION, non vu : avant la première ligne, seulement les onglets, une phrase de situation,
+  // la recherche et le bouton « Filtrer ». Aucune phrase de règle, aucun filtre ouvert, aucun deuxième compteur.
+  const iLigne = hg.indexOf('class="cb-ligne"');
+  if (iLigne < 0) bad('première ligne introuvable');
+  const avantListe = hg.slice(0, iLigne);
+  if (avantListe.includes(L.regle) || /cb-regle/.test(avantListe)) bad('aucune phrase de règle avant la première ligne');
+  if (!hg.slice(iLigne).includes(L.regle) || (hg.match(/cb-regle/g) || []).length !== 1 || hg.indexOf('cb-regle') < hg.lastIndexOf('class="cb-ligne"')) bad('les règles : une seule ligne discrète, après la liste');
+  if (/cb-ouvert/.test(hg) || !/class="cb-filtrer" aria-expanded="false" aria-controls="cb-filtres-zone"/.test(hg) || !hg.includes('>' + L.filtres.bouton + '<')) bad('filtres fermés par défaut, bouton « Filtrer » présent');
+  if (!/class="cb-recherche"/.test(avantListe) || avantListe.indexOf('cb-recherche') > avantListe.indexOf('cb-filtrer')) bad('la recherche reste visible, avant « Filtrer »');
+  if ((avantListe.match(/<p /g) || []).length > 1 || (avantListe.match(/<select/g) || []).length < 3) bad('un seul paragraphe avant la liste (la synthèse) ; les listes déroulantes sont dans la zone des filtres');
+  const ouv = M.pageHtml(mod, L, dg, UI({ filtres: true }));
+  if (!/class="cb-filtres cb-ouvert"/.test(ouv) || !/aria-expanded="true"/.test(ouv)) bad('« Filtrer » ouvre la zone');
+  if (!M.pageHtml(mod, L, dg, UI({ type: 'B', categorie: 'Boissons' })).includes(L.filtres.boutonActifs(2))) bad('le bouton dit combien de filtres sont actifs');
+  const hv = M.pageHtml({ total: 0, tronque: false, anomalies: [] }, L, dg, UI());
+  if (/class="cb-synthese"/.test(hv) || !hv.includes(L.vide)) bad('vide : pas de phrase de situation, le message dit ce qu\'il ne conclut pas');
+  // En-tête : bandeau Contrôle, Jour et Nuit, mêmes fichiers que l'écran de scan (aucun binaire en double).
+  for (const f of ['nuit', 'jour']) for (const w of [800, 1200, 1600]) { const nom = 'assets/controle/controle-banniere-' + f + '-' + w + '.webp'; if (!src.page.includes(nom)) bad('bandeau ' + f + ' ' + w + ' absent de la page'); else if (!fs.existsSync(path.join(__dirname, nom))) bad('fichier du bandeau absent : ' + nom); }
+  if (!/class="cb-bandeau"/.test(src.page) || src.page.indexOf('class="cb-bandeau"') > src.page.indexOf('id="nexus-header"') || !/\[data-theme="jour"\] \.cb-bandeau \.nuit\{display:none;\}/.test(src.page)) bad('bandeau avant l\'en-tête, Nuit et Jour selon le thème');
+  if (!/@media \(max-width:759px\)\{\.cb-filtres:not\(\.cb-ouvert\)\{display:none;\}\}/.test(src.page) || !/@media \(min-width:760px\)\{\.cb-filtres\{display:flex; flex-wrap:nowrap;\}[^}]*\}[^}]*\.cb-filtrer\{display:none;\}\}/.test(src.page)) bad('téléphone : filtres derrière « Filtrer » ; bureau : une rangée sans bouton');
+  if (/class="sous"|cbSous/.test(src.page)) bad('aucune phrase de sous-titre avant la liste');
+  if (!/ev\.target\.closest\('\.cb-filtrer'\)\) \{ UI\.filtres = !UI\.filtres; afficher\(\); return; \}/.test(src.page)) bad('« Filtrer » ouvre et ferme la zone');
   // États.
   if (!M.pageHtml({ total: 0, tronque: false, anomalies: [] }, L, dg, UI()).includes(L.vide)) bad('état vide');
   if (!L.vide.includes('ne dit pas que le catalogue est sans défaut')) bad('le texte du vide ne conclut pas');
@@ -300,7 +321,23 @@ const MUTANTS = [
   ['rattachement : réservé au gérant côté page', 'page', s => rep(s, 'async function poserRattachement(bouton) {', 'async function poserRattachement(bouton) { if (!DROITS.declarer) return;')],
   ['rattachement : recherche sans lecture du site', 'mod', s => rep(s, 'p_site: site, p_requete:', 'p_requete:')],
   ['lexique : rattachement dit renfort', 'voc', s => rep(s, "Seule la gestion peut rattacher ce code.", "Seul le renfort peut rattacher ce code.")],
-  ['lexique : rattachement promet une correction Decenium', 'voc', s => rep(s, "Il ne change pas le statut de l’anomalie.", "Corrigé dans Decenium.")],
+  ['lexique : rattachement promet une correction Decenium', 'voc', s => rep(s, 'Aucune fiche n’est créée.', 'Corrigé dans Decenium.')],
+  ['premier écran : règles avant la liste', 'mod', s => rep(rep(s, "    // Les règles : une ligne discrète, après la liste.\n    h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';\n", ''), "    if (modele.total > 0) h += '<p class=\"cb-synthese\">'", "    h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';\n    if (modele.total > 0) h += '<p class=\"cb-synthese\">'")],
+  ['premier écran : filtres ouverts par défaut', 'mod', s => rep(s, "(ui.filtres ? ' cb-ouvert' : '')", "' cb-ouvert'")],
+  ['premier écran : bouton Filtrer retiré', 'mod', s => rep(s, "+ '<button type=\"button\" class=\"cb-filtrer\"", "+ '<button type=\"button\" hidden class=\"cb-autre\"")],
+  ['premier écran : recherche retirée du premier écran', 'mod', s => rep(s, 'class="cb-recherche" value=', 'class="cb-autre" value=')],
+  ['premier écran : deuxième compteur', 'mod', s => rep(s, "    if (modele.tronque) h +=", "    if (modele.total > 0) h += '<p class=\"cb-portee\">Contrôle terrain : ' + modele.total + '</p>';\n    if (modele.tronque) h +=")],
+  ['premier écran : règle en deux paragraphes', 'mod', s => rep(s, "h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';", "h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p><p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';")],
+  ['premier écran : bouton sans compte des filtres', 'mod', s => rep(s, 'esc(actifs ? L.filtres.boutonActifs(actifs) : L.filtres.bouton)', 'esc(L.filtres.bouton)')],
+  ['page : filtres visibles en téléphone', 'page', s => rep(s, '@media (max-width:759px){.cb-filtres:not(.cb-ouvert){display:none;}}', '')],
+  ['page : bureau sans rangée', 'page', s => rep(s, '.cb-filtres{display:flex; flex-wrap:nowrap;}', '.cb-filtres{display:grid;}')],
+  ['page : bouton Filtrer visible en bureau', 'page', s => rep(s, ' .cb-filtrer{display:none;}}', ' .cb-filtrer{display:block;}}')],
+  ['page : bandeau retiré', 'page', s => repRe(s, /<span class="cb-bandeau"[\s\S]*?<\/span>\n/, '')],
+  ['page : bandeau Jour retiré', 'page', s => repRe(s, /\s*<img class="jour"[^>]*>/, '')],
+  ['page : bandeau après l\'en-tête', 'page', s => { const m = /(  <span class="cb-bandeau"[\s\S]*?<\/span>\n)(  <div class="header[^\n]*\n[\s\S]*?<\/div>\n)/.exec(s); if (!m) throw new Error('ancre absente : bandeau'); return s.replace(m[0], m[2] + m[1]); }],
+  ['page : bandeau en double binaire', 'page', s => rep(s, 'controle-banniere-nuit-800.webp', 'banniere-copie-800.webp')],
+  ['page : sous-titre avant la liste', 'page', s => rep(s, '<p id="cbMessage"', '<p class="sous" id="cbSous"></p><p id="cbMessage"')],
+  ['page : Filtrer sans effet', 'page', s => rep(s, 'UI.filtres = !UI.filtres; afficher(); return;', 'return;')],
   ['lexique : « corrigé dans Decenium »', 'voc', s => rep(s, "correction_approuvee: 'Correction approuvée'", "correction_approuvee: 'Corrigé dans Decenium'")],
   ['lexique : le mot renfort', 'voc', s => rep(s, "reserve: 'Cet écran est réservé au gérant et au manager.'", "reserve: 'Cet écran est réservé au gérant, au manager et au renfort.'")],
   ['lexique : type F', 'voc', s => rep(s, "E: 'Plusieurs correspondances' }", "E: 'Plusieurs correspondances', F: 'Présent sans stock' }")],

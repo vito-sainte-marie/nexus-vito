@@ -155,11 +155,13 @@
     let h = '<div class="cb-onglets" role="group" aria-label="' + esc(L.onglets.groupe) + '">'
       + ['anomalies', 'corrections'].map(function (o) { return '<button type="button" class="cb-onglet" data-onglet="' + o + '" aria-pressed="' + (ui.onglet === o ? 'true' : 'false') + '">' + esc(L.onglets[o]) + '</button>'; }).join('') + '</div>';
     h += '<section class="card cb-carte" aria-label="' + esc(L.titre) + '">';
-    h += '<p class="cb-synthese">' + esc(L.synthese(modele.total, aExaminer)) + '</p><p class="cb-portee">' + esc(L.terrain(modele.total, nouvelles)) + '</p>';
-    L.regles.forEach(function (r) { h += '<p class="cb-portee">' + esc(r) + '</p>'; });
+    // Premier écran : une phrase de situation, la recherche et « Filtrer », puis la liste. Rien d'autre avant la première ligne.
+    if (modele.total > 0) h += '<p class="cb-synthese">' + esc(L.synthese(modele.total, aExaminer, nouvelles)) + '</p>';
     if (modele.tronque) h += '<p class="cb-portee" data-etat-page="tronque">' + esc(L.tronque(tout.length)) + '</p>';
-    h += '<div class="cb-filtres" role="group" aria-label="' + esc(L.filtres.groupe) + '">'
-      + '<label class="cb-label cb-large">' + esc(L.filtres.recherche) + '<input type="search" class="cb-recherche" value="' + esc(ui.recherche) + '" autocomplete="off"></label>'
+    const actifs = (ui.type ? 1 : 0) + (ui.statut ? 1 : 0) + (ui.categorie ? 1 : 0) + (ui.tri === 'nom' ? 1 : 0);
+    h += '<div class="cb-barre"><label class="cb-label cb-recherche-zone">' + esc(L.filtres.recherche) + '<input type="search" class="cb-recherche" value="' + esc(ui.recherche) + '" autocomplete="off"></label>'
+      + '<button type="button" class="cb-filtrer" aria-expanded="' + (ui.filtres ? 'true' : 'false') + '" aria-controls="cb-filtres-zone">' + esc(actifs ? L.filtres.boutonActifs(actifs) : L.filtres.bouton) + '</button></div>';
+    h += '<div class="cb-filtres' + (ui.filtres ? ' cb-ouvert' : '') + '" id="cb-filtres-zone" role="group" aria-label="' + esc(L.filtres.groupe) + '">'
       + '<label class="cb-label">' + esc(L.filtres.type) + '<select class="cb-type-sel">' + opt('', L.filtres.tous, ui.type || '') + TYPES.map(function (t) { return opt(t, L.types[t], ui.type || ''); }).join('') + '</select></label>'
       + (ui.onglet === 'corrections' ? '<label class="cb-label">' + esc(L.filtres.statut) + '<select class="cb-statut-sel">' + opt('', L.filtres.tous, ui.statut || '') + STATUTS.filter(function (s) { return s !== 'detecte'; }).map(function (s) { return opt(s, L.statuts[s], ui.statut || ''); }).join('') + '</select></label>' : '')
       + '<label class="cb-label">' + esc(L.filtres.categorie) + '<select class="cb-cat-sel">' + opt('', L.filtres.toutes, ui.categorie || '') + categories(tout).map(function (c) { return opt(c, c, ui.categorie || ''); }).join('') + '</select></label>'
@@ -171,6 +173,8 @@
       h += '<ul class="cb-liste">' + vue.slice(0, n).map(function (a, i) { return ligneHtml(a, L, d, i); }).join('') + '</ul>';
       if (vue.length > n) h += '<button type="button" class="cb-suite">' + esc(L.afficherSuite(vue.length - n)) + '</button>';
     }
+    // Les règles : une ligne discrète, après la liste.
+    h += '<p class="cb-portee cb-regle">' + esc(L.regle) + '</p>';
     return h + '</section>';
   }
 

@@ -8,13 +8,10 @@
   const pluriel = function (n, un, plusieurs) { return n + ' ' + (n > 1 ? plusieurs : un); };
   const NexusVocabCatalogueBureau = {
     titre: 'Contrôle catalogue',
-    sous: 'Les produits scannés dont le classement est à revoir dans Decenium.',
     menu: 'Produits',
     reserve: 'Cet écran est réservé au gérant et au manager.',
-    regles: [
-      'Aucune quantité n’est saisie : on signale un produit, on ne le compte pas.',
-      'NEXUS n’écrit pas dans Decenium. Les corrections se font dans Decenium ; ici on les suit.'
-    ],
+    // Une seule ligne discrète, en bas de liste (le premier écran est pour la situation et la liste).
+    regle: 'Aucune quantité n’est saisie : on signale un produit, on ne le compte pas. NEXUS n’écrit pas dans Decenium : les corrections s’y font, ici on les suit.',
     onglets: { groupe: 'Vue', anomalies: 'Anomalies', corrections: 'Corrections Decenium' },
     types: { B: 'Classement à vérifier', C: 'Sans catégorie', D: 'Non identifié', E: 'Plusieurs correspondances' },
     statuts: {
@@ -27,15 +24,19 @@
       groupe: 'Filtres',
       recherche: 'Rechercher un produit',
       type: 'Type', statut: 'Statut', categorie: 'Catégorie', tri: 'Trier',
+      bouton: 'Filtrer',
+      boutonActifs: function (n) { return 'Filtrer (' + n + ')'; },
       tous: 'Tous', toutes: 'Toutes',
       triRecent: 'Plus récentes', triNom: 'Nom du produit'
     },
-    // « 12 anomalies, dont 3 à examiner. »
-    synthese: function (n, aExaminer) {
-      return pluriel(n, 'anomalie', 'anomalies') + (aExaminer ? ', dont ' + aExaminer + ' à examiner' : '') + '.';
+    // Une seule phrase de situation, qui porte aussi le « contrôle terrain » (ce que la liste du serveur permet : pas de compteur de site au lot 1).
+    // « 12 anomalies signalées, dont 3 à examiner et 5 pas encore examinées. »
+    synthese: function (total, aExaminer, nouvelles) {
+      const morceaux = [];
+      if (aExaminer) morceaux.push(aExaminer + ' à examiner');
+      if (nouvelles) morceaux.push(nouvelles + ' pas encore examinée' + (nouvelles > 1 ? 's' : ''));
+      return pluriel(total, 'anomalie signalée', 'anomalies signalées') + (morceaux.length ? ', dont ' + morceaux.join(' et ') : '') + '.';
     },
-    // Compteur « contrôle terrain » : ce que la liste du serveur permet, rien de plus (pas de compteur de site au lot 1).
-    terrain: function (total, nouvelles) { return 'Contrôle terrain : ' + pluriel(total, 'anomalie signalée', 'anomalies signalées') + (nouvelles ? ', ' + nouvelles + ' pas encore examinée' + (nouvelles > 1 ? 's' : '') : '') + '.'; },
     tronque: function (n) { return 'Seules les ' + n + ' plus récentes sont affichées. Filtrez par type pour voir le reste.'; },
     vide: 'Aucune anomalie signalée. Cela ne dit pas que le catalogue est sans défaut : seuls les produits scannés sont contrôlés.',
     videFiltre: 'Aucune anomalie ne correspond à ces filtres.',
@@ -82,7 +83,7 @@
       dejaRattache: 'Ce code est déjà rattaché.',
       rattache: 'Reconnu par rattachement',
       sansCode: 'Cet article n’a pas de code utilisable pour le rattachement.',
-      note: 'Le rattachement se pose dans Dates courtes, pour la gestion. Il ne change pas le statut de l’anomalie.',
+      note: 'Un rapprochement n’est que proposé tant que la gestion ne l’a pas confirmé. Aucune fiche n’est créée.',
       erreurs: {
         droit_refuse: 'Seule la gestion peut rattacher ce code.',
         deja_rattache: 'Ce code est déjà rattaché.',
