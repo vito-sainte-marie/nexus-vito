@@ -49,6 +49,7 @@ begin
   if t like 'ERR:%' then insert into res values ('6 gerant lit', false, left(t, 120)); return; end if;
   r := t::jsonb; bd := (r ->> 'borne_du')::timestamptz;
   insert into res values ('6a jours=7, fuseau present', (r ->> 'jours')::int = 7 and coalesce(r ->> 'fuseau', '') <> '', r ->> 'fuseau');
+  insert into res values ('6aa couverte est un booléen', jsonb_typeof(r -> 'couverte') = 'boolean', r ->> 'couverte');
   insert into res values ('6b total = personnes listees', (r ->> 'total')::int = jsonb_array_length(r -> 'personnes'), (r ->> 'total'));
   insert into res values ('6c le manager et le gerant figurent parmi les personnes', exists (select 1 from jsonb_array_elements(r -> 'personnes') e where (e ->> 'employee_id')::uuid in (c.manager, c.gerant)), '');
   insert into res select '6d aucun compte de test listé', not exists (select 1 from jsonb_array_elements(r -> 'personnes') e join employees x on x.id = (e ->> 'employee_id')::uuid where x.compte_test), '';

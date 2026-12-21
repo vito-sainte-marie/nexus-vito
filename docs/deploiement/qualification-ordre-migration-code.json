@@ -3271,7 +3271,7 @@
       "procedure": "supabase/retours/20261222100000_retour_suivi_pages_resume.sql",
       "valide_par": "",
       "valide_le": "",
-      "trace": "SUIVI-PAGES-CONSULTEES increment 3, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : a9db3c88a41f87b648d6189d3c97209f98989f68 (git hash-object du fichier). A mesurer : ACL de la fonction (has_function_privilege par role), EXECUTE de current_employee_role, current_employee_site_id et je_suis_createur pour authenticated, prosecdef faux, provolatile s, resultat sur deux sites de test (jours, pages, personnes sans ligne, fuseau), refus du manager et d un autre gerant.",
+      "trace": "SUIVI-PAGES-CONSULTEES increment 3, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 22bab3f299e5b439415c7068a294598b167c2e5f (git hash-object du fichier). A mesurer : ACL de la fonction (has_function_privilege par role), EXECUTE de current_employee_role, current_employee_site_id et je_suis_createur pour authenticated, prosecdef faux, provolatile s, resultat sur deux sites de test (jours, pages, personnes sans ligne, fuseau), refus du manager et d un autre gerant.",
       "prochaine_action": "Application sur Test par Guardian apres celle de 20261221100000, jeu de cas de outils/suivi-pages-resume-test.sql, puis remplissage de mesure et de valide_par. Production : GO a part.",
       "mesure": {}
     }

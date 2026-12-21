@@ -3,7 +3,7 @@
 --
 -- suivi_pages_resume(p_site, p_jours) rend un jsonb :
 --   site, jours (7, 30 ou 90), fuseau, du et au (dates du site), borne_du et borne_au (instants, pour le détail d'une personne),
---   depuis (plus ancienne ouverture notée du site, ou null), ouvert et total (personnes), personnes[] (employee_id, nom, jours, pages, derniere),
+--   depuis (plus ancienne ouverture notée du site, ou null), couverte (vrai si le suivi a commencé avant le début de la période : la page ne compare aucune date), ouvert et total (personnes), personnes[] (employee_id, nom, jours, pages, derniere),
 --   dans l'ordre alphabétique des noms (jamais par activité).
 -- « Personnes » = les comptes actifs du site, hors comptes de test.
 --
@@ -82,7 +82,7 @@ begin
 
   return jsonb_build_object(
     'site', p_site, 'jours', p_jours, 'fuseau', v_tz, 'du', v_du, 'au', v_au,
-    'borne_du', v_borne_du, 'borne_au', v_borne_au, 'depuis', v_depuis,
+    'borne_du', v_borne_du, 'borne_au', v_borne_au, 'depuis', v_depuis, 'couverte', (v_depuis is not null and v_depuis <= v_borne_du),
     'ouvert', v_ouvert, 'total', v_total, 'personnes', v_pers);
 end
 $fn$;
