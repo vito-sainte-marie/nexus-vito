@@ -5,6 +5,8 @@
 -- est fermé à authenticated (revoke explicite, 20261123100000) : une fonction INVOKER ne peut pas l'appeler. Les deux voies pour lire sans élargir une politique sont un grant
 -- execute sur gtin14 (ouvrir une fonction que la migration d'origine a fermée) ou UNE fonction DEFINER de lecture seule. On retient la seconde, avec l'exposition de
 -- dates_courtes_rechercher_produit, et aucune politique de lecture nouvelle sur products.
+-- Code secondaire : résolu d'abord par dates_courtes_resolution (existante, INVOKER ; appelée depuis ce DEFINER, qui lit donc la table des correspondances sans la RLS de l'appelant, pour le seul site déjà contrôlé).
+-- Retour : six clés par article ; par_rattachement = true si le code lu a été reconnu par rattachement (ce n'est pas une anomalie).
 -- Garanties : site pris dans le paramètre ET vérifié par catalogue_droit(p_site, 'signaler') AVANT toute lecture ; filtre de site dans la requête ; limite bornée à 50 ;
 -- search_path fixé ; colonnes rendues : libelle, ean, categorie_import, categories_vues, categorie_proposee, RIEN d'autre (ni prix, ni stock, ni marge, ni quantité vendue) ;
 -- aucune écriture ; aucune ressemblance de nom (sous-chaîne seulement) ; revoke de public, anon et authenticated puis grant execute à authenticated seul.
@@ -27,6 +29,9 @@ declare
   v_q      text;
   v_g      text;
   v_ean    text;
+  v_forme  text;
+  v_princ  text;
+  v_ratt   boolean := false;
   v_code   boolean;
   v_motif  text;
   v_lim    integer;
@@ -46,7 +51,18 @@ begin
   v_lim := greatest(1, least(coalesce(p_limite, 20), 50));
   v_g := gtin14(v_q);
   v_ean := dates_courtes_normaliser_ean(v_q);
-  v_code := v_g is not null or v_ean is not null;
+  -- Un code secondaire rattaché (« même produit que… » posé par la gestion de Dates courtes) est d'abord résolu par la fonction EXISTANTE dates_courtes_resolution
+  -- (jusqu'à 20 maillons, rattachements annulés ignorés, site fixé par le paramètre déjà contrôlé) : lue, jamais copiée ni écrite. Aucun rattachement n'est créé ici.
+  v_forme := coalesce(case when v_g like '000000%' then right(v_g, 8) when v_g like '0%' then right(v_g, 13) end, v_ean);
+  if v_forme is not null then
+    v_princ := dates_courtes_resolution(p_site, 'ean', v_forme);
+    if v_princ is distinct from v_forme then
+      v_ratt := true;
+      v_g := gtin14(v_princ);
+      v_ean := dates_courtes_normaliser_ean(v_princ);
+    end if;
+  end if;
+  v_code := v_ratt or v_g is not null or v_ean is not null;
   v_motif := '%' || replace(replace(replace(dates_courtes_normaliser_libelle(v_q), '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
   with c as (
@@ -89,7 +105,7 @@ begin
     order by d.libelle limit v_lim
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-           'libelle', f.libelle, 'ean', f.ean, 'categorie_import', f.categorie_import, 'categories_vues', to_jsonb(f.categories_vues),
+           'libelle', f.libelle, 'ean', f.ean, 'par_rattachement', v_ratt, 'categorie_import', f.categorie_import, 'categories_vues', to_jsonb(f.categories_vues),
            'categorie_proposee', case when cardinality(f.autres) = 1 and (f.categorie_import is null or lower(f.categorie_import) = 'non classé' or f.categorie_import <> f.autres[1]) then f.autres[1] end)
            order by f.libelle), '[]'::jsonb)
     into v_res
@@ -110,7 +126,7 @@ comment on function public.controle_catalogue_identifier(text, text, integer) is
 do $ctrl$
 begin
   if to_regprocedure('public.catalogue_droit(text, text)') is null or to_regprocedure('public.gtin14(text)') is null
-     or to_regprocedure('public.dates_courtes_normaliser_ean(text)') is null or to_regprocedure('public.dates_courtes_normaliser_libelle(text)') is null then
+     or to_regprocedure('public.dates_courtes_resolution(text, text, text)') is null or to_regprocedure('public.dates_courtes_normaliser_ean(text)') is null or to_regprocedure('public.dates_courtes_normaliser_libelle(text)') is null then
     raise exception 'CONTROLE-CATALOGUE : prerequis absents (catalogue_droit, gtin14, dates_courtes_normaliser_ean, dates_courtes_normaliser_libelle)';
   end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
