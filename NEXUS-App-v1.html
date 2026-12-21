@@ -1083,7 +1083,7 @@
   #pulseBandeau .pulse-tech{margin-top:0;}
   #pulseBandeau .pulse-tech summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font-size:13px; font-weight:600; box-shadow:none; transition:transform var(--pp-duree) ease, background-color var(--pp-duree) ease;}
   #pulseBandeau .pulse-session:active{background:var(--panel-raised);}
-  @media (hover: hover) and (pointer: fine){ #pulseBandeau .pulse-session:hover{transform:translateY(var(--pp-elevation)); background:var(--panel-raised);} }
+  @media (hover: hover){ #pulseBandeau .pulse-session:hover{transform:translateY(var(--pp-elevation)); background:var(--panel-raised);} }
   .pulse-pastille{flex:none; width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse-pastille var(--pp-cycle) ease-in-out infinite;}
   .pulse-pastille.pulse-pastille--hors, .pulse-pastille.pulse-pastille--attente{background:var(--text-mid); animation:none;}
   @keyframes pulse-pastille{0%,100%{transform:scale(1);} 50%{transform:scale(1.25);}}
@@ -1095,13 +1095,15 @@
   .pulse-panneau .pulse-statut{margin:2px 0 0; font-size:12px; color:var(--text-mid);}
   .pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; border:0; border-radius:8px; background:none; color:var(--text-mid); cursor:pointer; transition:background-color var(--pp-duree) ease;}
   .pp-fermer:hover{background:var(--panel-raised);}
-  .pp-fermer:focus-visible, .pp-entree:focus-visible, .pp-theme-btn:focus-visible, .pp-tech-bascule:focus-visible, .pp-sortie:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pp-fermer:focus-visible, .pp-entree:focus-visible, .pp-tech-bascule:focus-visible, .pp-sortie:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .pp-section{padding:12px 16px; border-bottom:1px solid var(--hairline);}
   .pp-titre{margin:0 0 8px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-mid);}
-  .pp-theme{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;}
-  .pp-theme-btn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px; padding:8px 4px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; cursor:pointer; transition:background-color var(--pp-duree) ease;}
-  .pp-theme-btn:hover{background:var(--panel-raised);}
-  .pp-theme-btn.mm-theme-actif{border-color:var(--cyan); background:rgba(var(--cyan-rgb),.1); color:var(--cyan);}
+  /* Apparence : le balisage et le style du sélecteur restent dans nexus-theme.js (une seule implémentation, décision du 14/12) ; ici seulement la mise en page de la maquette, par attribut de données. */
+  #pulseAffichage .mm-titre{display:none;}
+  #pulseAffichage .mm-theme{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; padding:0;}
+  #pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px; padding:8px 4px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; cursor:pointer; transition:background-color var(--pp-duree) ease;}
+  #pulseAffichage [data-theme-reglage]:hover{background:var(--panel-raised);}
+  #pulseAffichage [data-theme-reglage].mm-theme-actif{border-color:var(--cyan); background:rgba(var(--cyan-rgb),.1); color:var(--cyan);}
   .pulse-panneau .pulse-profil-liens{display:flex; flex-direction:column; flex-wrap:nowrap; gap:6px; margin:0; padding:10px 16px; border-bottom:1px solid var(--hairline);}
   .pulse-panneau .pp-entree{display:flex; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-height:52px; padding:6px 8px 6px 6px; border:0; border-radius:12px; background:none; color:var(--text); font:inherit; font-size:15px; text-align:left; text-decoration:none; cursor:pointer; transition:background-color var(--pp-duree) ease;}
   .pulse-panneau .pp-entree:hover, .pulse-panneau .pp-entree:active{background:var(--panel-raised); text-decoration:none; opacity:1;}
@@ -1178,7 +1180,7 @@
             <div class="pp-id"><p class="pp-nom" id="pulseIdentite">Mon profil</p><p class="pulse-statut" id="pulseStatut"><span class="pulse-pastille pulse-pastille--attente" id="pulsePastilleMenu" aria-hidden="true"></span><span id="pulseStatutTexte">Session</span></p></div>
             <button type="button" class="pp-fermer" id="pulseFermer" aria-label="Fermer le menu du profil"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
-          <div class="pp-section"><p class="pp-titre">Apparence</p><div class="pp-theme" id="pulseAffichage" role="group" aria-label="Apparence"></div></div>
+          <div class="pp-section"><p class="pp-titre">Apparence</p><div id="pulseAffichage"></div></div>
           <div class="pulse-profil-liens">
             <button type="button" class="pp-entree" id="pulseParametres"><span class="pp-tuile" data-pp-icone="mod-parametres" aria-hidden="true"></span><span class="pp-libelle">Paramètres station</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
             <a class="pp-entree" id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html"><span class="pp-tuile" data-pp-icone="mod-prise-de-poste" aria-hidden="true"></span><span class="pp-libelle">Changer de poste</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></a>
@@ -2406,9 +2408,9 @@
   })();
   // ---- FIN DU PANNEAU PROFIL ----
   // ---- SESSION DU PROFIL (PULSE-PROFIL-PREMIUM) : l'état affiché est celui de la session d'authentification réelle (client Supabase : auth.getSession, puis auth.onAuthStateChange). Jamais une variable visuelle.
-  function etatSession(session) { return session && session.user ? 'connecte' : 'deconnecte'; }
-  function montrerSession(etat) {
-    const ok = etat === 'connecte', mot = ok ? 'Connecté' : 'Déconnecté';
+  function sessionActive(session) { return !!(session && session.user); }
+  function montrerSession(ok) {
+    const mot = ok ? 'Connecté' : 'Déconnecté';
     ['pulsePastille', 'pulsePastilleMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.className = 'pulse-pastille' + (ok ? '' : ' pulse-pastille--hors'); });
     const t = document.getElementById('pulseSessionTexte'); if (t) t.textContent = mot;
     const u = document.getElementById('pulseStatutTexte'); if (u) u.textContent = mot;
@@ -2418,12 +2420,12 @@
     try {
       if (typeof nexusClient === 'undefined' || !nexusClient.auth) return;
       const r = await nexusClient.auth.getSession();
-      montrerSession(etatSession(r && r.data && r.data.session));
-      nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(etatSession(session)));
+      montrerSession(sessionActive(r && r.data && r.data.session));
+      nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(sessionActive(session)));
     } catch (e) {}
   })();
   // ---- FIN DE LA SESSION DU PROFIL ----
-  // ---- APPARENCE ET IDENTITÉ DU PROFIL : le sélecteur Sombre / Jour / Auto garde la logique de nexus-theme.js (brancherMenu, definirReglage) ; seul le balisage est celui de la maquette.
+  // ---- APPARENCE ET IDENTITÉ DU PROFIL : le sélecteur Sombre / Jour / Auto reste celui de nexus-theme.js (menuHtml, brancherMenu) ; on y ajoute seulement les pictogrammes de la maquette.
   function initialesProfil(nom) { const m = String(nom || '').trim().split(/\s+/).filter(Boolean); return m.length ? (m[0][0] + (m.length > 1 ? m[m.length - 1][0] : '')).toUpperCase() : 'NX'; }
   function monterProfil(employee) {
     const av = document.getElementById('pulseAvatar'); if (av) av.textContent = initialesProfil(employee && employee.nom);
@@ -2431,14 +2433,10 @@
     document.querySelectorAll('[data-pp-icone]').forEach(t => { const i = t.getAttribute('data-pp-icone'); if (i && typeof NexusIcones !== 'undefined' && !t.firstChild) t.innerHTML = NexusIcones.img(i, 24, { decoratif: true, ancien: '' }); });
     const aff = document.getElementById('pulseAffichage');
     if (aff && typeof NexusTheme !== 'undefined' && !aff.firstChild) {
-      let explicite = null, bureau = false;
-      try { explicite = NexusTheme.lireReglageExplicite(window.localStorage); bureau = NexusTheme.lireVueBureau(window.localStorage); } catch (e) {}
-      const actif = explicite === null && bureau ? 'sombre' : NexusTheme.reglageCourant();
+      aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff);
       const pict = { sombre: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('moon', 22) : '', jour: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('sun', 22) : '',
         auto: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>' };
-      const lib = { sombre: 'Sombre', jour: 'Jour', auto: 'Auto' };
-      aff.innerHTML = ['sombre', 'jour', 'auto'].map(r => '<button type="button" class="pp-theme-btn' + (r === actif ? ' mm-theme-actif' : '') + '" data-theme-reglage="' + r + '" aria-pressed="' + (r === actif ? 'true' : 'false') + '">' + pict[r] + '<span>' + lib[r] + '</span></button>').join('');
-      NexusTheme.brancherMenu(aff);
+      aff.querySelectorAll('[data-theme-reglage]').forEach(b => { const x = pict[b.getAttribute('data-theme-reglage')]; if (x) b.insertAdjacentHTML('afterbegin', x); });
     }
   }
   // ---- FIN DE L'APPARENCE ET IDENTITÉ DU PROFIL ----

@@ -115,22 +115,26 @@ function epreuves(S) {
     assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Déconnecté');
     const casse = { auth: { getSession: async () => { throw new Error('x'); }, onAuthStateChange() {} } }; v = sessionVm(S.app, casse); await attendre(); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Session', 'lecture impossible : rien de fabriqué');
     v = sessionVm(S.app, null); await attendre(); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Session'); });
-  ep('S2 le balisage de départ n\'affirme aucun état (« Session », pastille d\'attente) ; montrerSession n\'est appelée qu\'avec une valeur de etatSession', () => {
+  ep('S2 le balisage de départ n\'affirme aucun état (« Session », pastille d\'attente) ; montrerSession n\'est appelée qu\'avec une valeur de sessionActive', () => {
     const s = bloc(h, '<summary class="pulse-session"', '</summary>'); assert.ok(/pulse-pastille--attente/.test(s) && />Session</.test(s) && !/Connecté|Déconnecté/.test(s));
     const code = bloc(h, '  // ---- SESSION DU PROFIL', '  // ---- FIN DE LA SESSION DU PROFIL ----'); const appels = code.match(/montrerSession\(/g) || []; assert.strictEqual(appels.length, 3);
-    assert.strictEqual((code.match(/montrerSession\(etatSession\(/g) || []).length, 2); assert.ok(/function etatSession\(session\) \{ return session && session\.user \? 'connecte' : 'deconnecte'; \}/.test(code));
+    assert.strictEqual((code.match(/montrerSession\(sessionActive\(/g) || []).length, 2); assert.ok(/function sessionActive\(session\) \{ return !!\(session && session\.user\); \}/.test(code)); assert.ok(!/etat\s*===\s*'/.test(code), 'aucune comparaison de chaîne d\'état');
     assert.ok(/\.pulse-pastille\.pulse-pastille--hors[^{]*\{[^}]*background:var\(--text-mid\); animation:none;/.test(h)); });
 
   // ---------- libellés ----------
   ep('L1 libellés renommés : anciens absents, nouveaux présents', () => {
     ['Paramètres station', 'Changer de poste', 'Ma progression', 'Vue bureau', 'Informations techniques', 'Apparence', 'Se déconnecter'].forEach(x => assert.ok(panneauHtml().includes('>' + x + '<'), x));
     ['Paramètres de la station', 'Ma progression et mes séries', 'Profil et informations techniques'].forEach(x => assert.ok(!h.includes(x), 'ancien : ' + x));
-    assert.ok(!/<summary[^>]*>[\s\S]*?Profil[\s\S]*?<\/summary>/.test(h)); ['Sombre', 'Jour', 'Auto'].forEach(x => assert.ok(h.includes("'" + x + "'"), x)); });
+    assert.ok(!/<summary[^>]*>[\s\S]*?Profil[\s\S]*?<\/summary>/.test(h)); const th = fs.readFileSync('nexus-theme.js', 'utf8'); ['Sombre', 'Jour', 'Auto'].forEach(x => assert.ok(th.includes("'" + x + "'"), x)); });
   ep('L2 structure de la maquette : tête (avatar, identité, session, croix), Apparence, quatre entrées dans l\'ordre, informations techniques, déconnexion', () => {
     const p = panneauHtml();
     const pos = ['class="pp-tete"', 'id="pulseAvatar"', 'id="pulseIdentite"', 'id="pulseStatut"', 'id="pulseFermer"', '>Apparence<', 'id="pulseAffichage"', 'id="pulseParametres"', 'id="pulseChangerPoste"', 'id="pulseProgression"', 'id="pulseVueBureau"', 'id="pulseTechBascule"', 'id="pulseTechListe"', 'id="pulseTechRefs"', 'class="pulse-profil-sortie"', 'id="pulseDeconnexion"'].map(x => p.indexOf(x));
     assert.ok(pos.every(x => x >= 0), JSON.stringify(pos)); for (let i = 1; i < pos.length; i++) assert.ok(pos[i] > pos[i - 1], 'ordre rompu à ' + i);
-    assert.ok(h.includes("['sombre', 'jour', 'auto'].map(r =>")); });
+    assert.ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\); NexusTheme\.brancherMenu\(aff\);/.test(h)); });
+  ep('L2 le sélecteur reste celui de nexus-theme.js : ni balisage ni style copiés dans Pulse ; pictogrammes ajoutés après coup, Apparence en titre', () => {
+    assert.ok(!/data-theme-reglage=/.test(h), 'balisage copié'); assert.ok(!/\.mm-theme-btn\s*\{/.test(h), 'style copié'); assert.ok(!/NexusTheme\.CSS/.test(h));
+    assert.ok(/aff\.querySelectorAll\('\[data-theme-reglage\]'\)\.forEach\(b => \{ const x = pict\[b\.getAttribute\('data-theme-reglage'\)\]; if \(x\) b\.insertAdjacentHTML\('afterbegin', x\); \}\);/.test(h));
+    const r = regle('#pulseAffichage .mm-theme'); assert.ok(/grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/.test(r) && /gap:8px/.test(r)); assert.ok(/#pulseAffichage \.mm-titre\{display:none;\}/.test(h)); });
   ep('L3 mêmes liens, mêmes destinations, même bascule de vue ; nexusLogout inchangé', () => {
     assert.ok(/id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1\.html"/.test(h) && /id="pulseProgression" href="NEXUS-Progression-v1\.html"/.test(h));
     assert.ok(/closest\('#pulseParametres'\); if \(pa\) window\.location\.href = 'NEXUS-Parametres-Station-v1\.html'/.test(h) && /closest\('#pulseVueBureau'\); if \(vb\) \{ e\.preventDefault\(\); nexusBasculerVueBureau\(\); \}/.test(h));
@@ -147,7 +151,7 @@ function epreuves(S) {
     [...h.matchAll(/(?:^|\n)\s*([^{}\n@\/][^{}\n]*)\{[^}]*text-decoration:none[^}]*\}/g)].map(m => m[1].trim()).filter(x => /pulse-profil-liens a|\ba:/.test(x)).forEach(x => assert.ok(/^\.pulse-panneau /.test(x), 'hors du panneau : ' + x)); });
   ep('E2 zones tactiles d\'au moins 44 px : session, croix, thème, entrées, bascule technique, déconnexion', () => {
     const min = sel => { const r = regle(sel); assert.ok(r, sel); const m = /min-height:(\d+)px/.exec(r) || /(?:^|;)\s*height:(\d+)px/.exec(r); assert.ok(m, 'hauteur ' + sel); return Number(m[1]); };
-    ['#pulseBandeau .pulse-tech summary.pulse-session', '.pp-fermer', '.pp-theme-btn', '.pulse-panneau .pp-entree', '.pp-tech-bascule', '.pp-sortie'].forEach(sel => assert.ok(min(sel) >= 44, sel));
+    ['#pulseBandeau .pulse-tech summary.pulse-session', '.pp-fermer', '#pulseAffichage [data-theme-reglage]', '.pulse-panneau .pp-entree', '.pp-tech-bascule', '.pp-sortie'].forEach(sel => assert.ok(min(sel) >= 44, sel));
     assert.ok(/\.pp-fermer\{[^}]*width:44px/.test(h)); });
 
   // ---------- icônes ----------
@@ -187,9 +191,9 @@ function epreuves(S) {
     assert.ok(/--pp-cycle:3s/.test(h.match(/:root\{[^}]*\}/)[0])); assert.ok(/\.pulse-pastille\{[^}]*animation:pulse-pastille var\(--pp-cycle\) ease-in-out infinite/.test(h));
     const k = /@keyframes pulse-pastille\{(.*)\}\s*\n/.exec(h); assert.ok(k, 'keyframes'); const props = [...k[1].matchAll(/([a-z-]+):/g)].map(m => m[1]); assert.deepStrictEqual([...new Set(props)], ['transform']);
     const echelles = [...k[1].matchAll(/scale\(([\d.]+)\)/g)].map(m => Number(m[1])); assert.ok(echelles.length >= 2 && Math.max(...echelles) <= 1.3 && Math.min(...echelles) >= 1); });
-  ep('M2 survol : élévation de 2 px, transition de 180 ms, `transform` seul ; réservé aux pointeurs fins ; retour tactile discret par le fond', () => {
+  ep('M2 survol : élévation de 2 px, transition de 180 ms, `transform` seul ; réservé aux appareils qui survolent (@media (hover: hover)) ; retour tactile discret par le fond', () => {
     const racine = h.match(/:root\{[^}]*\}/)[0]; assert.ok(/--pp-duree:180ms/.test(racine) && /--pp-elevation:-2px/.test(racine));
-    assert.ok(/@media \(hover: hover\) and \(pointer: fine\)\{ #pulseBandeau \.pulse-session:hover\{transform:translateY\(var\(--pp-elevation\)\);/.test(h));
+    assert.ok(/@media \(hover: hover\)\{ #pulseBandeau \.pulse-session:hover\{transform:translateY\(var\(--pp-elevation\)\);/.test(h));
     assert.ok(/summary\.pulse-session\{[^}]*transition:transform var\(--pp-duree\) ease, background-color var\(--pp-duree\) ease/.test(h)); assert.ok(/#pulseBandeau \.pulse-session:active\{background:var\(--panel-raised\);\}/.test(h)); });
   ep('M3 aucune propriété de dimension animée : toutes les transitions et animations du menu portent sur transform ou la couleur de fond', () => {
     const c = cssNouveau(); const props = [...c.matchAll(/transition:([^;}]*)/g)].map(m => m[1]); assert.ok(props.length >= 8);
@@ -245,19 +249,23 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('P3 clic dehors hors capture', "      fermer(!actif);\n    }, true);", "      fermer(!actif);\n    }, false);");
   await mut('S1 le bouton de session déconnecte', "e.target.closest('#pulseDeconnexion'); if (t)", "e.target.closest('#pulseDeconnexion, #pulseSession'); if (t)");
   await mut('S1 déconnexion directe sur le bouton (attribut)', '<summary class="pulse-session" id="pulseSession"', '<summary class="pulse-session" onclick="nexusLogout()" id="pulseSession"');
-  await mut('S2 état fabriqué : toujours connecté', "function etatSession(session) { return session && session.user ? 'connecte' : 'deconnecte'; }", "function etatSession(session) { return 'connecte'; }");
-  await mut('S2 état lu d\'une variable visuelle', "montrerSession(etatSession(r && r.data && r.data.session));", "montrerSession('connecte');");
-  await mut('S2 plus de suivi de la session (onAuthStateChange)', 'nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(etatSession(session)));', '');
-  await mut('S2 événement sans lecture de la session', 'montrerSession(etatSession(session)));', "montrerSession('connecte'));");
+  await mut('S2 état fabriqué : toujours connecté', 'function sessionActive(session) { return !!(session && session.user); }', 'function sessionActive(session) { return true; }');
+  await mut('S2 état lu d\'une variable visuelle', "montrerSession(sessionActive(r && r.data && r.data.session));", 'montrerSession(true);');
+  await mut('S2 plus de suivi de la session (onAuthStateChange)', 'nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(sessionActive(session)));', '');
+  await mut('S2 événement sans lecture de la session', 'montrerSession(sessionActive(session)));', 'montrerSession(true));');
   await mut('S2 balisage de départ affirme « Connecté »', '<span id="pulseSessionTexte">Session</span>', '<span id="pulseSessionTexte">Connecté</span>');
-  await mut('S2 la lecture impossible fabrique un état', '    } catch (e) {}\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL', "    } catch (e) { montrerSession('connecte'); }\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL");
-  await mut('S2 le mot « Déconnecté » devient « Connecté »', "mot = ok ? 'Connecté' : 'Déconnecté'", "mot = 'Connecté'");
+  await mut('S2 la lecture impossible fabrique un état', '    } catch (e) {}\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL', "    } catch (e) { montrerSession(true); }\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL");
+  await mut('S2 le mot « Déconnecté » devient « Connecté »', "const mot = ok ? 'Connecté' : 'Déconnecté';", "const mot = 'Connecté';");
   await mut('S2 pastille grise absente pour Déconnecté', "className = 'pulse-pastille' + (ok ? '' : ' pulse-pastille--hors')", "className = 'pulse-pastille'");
   await mut('L1 ancien libellé Paramètres', '<span class="pp-libelle">Paramètres station</span>', '<span class="pp-libelle">Paramètres de la station</span>');
   await mut('L1 ancien libellé Progression', '<span class="pp-libelle">Ma progression</span>', '<span class="pp-libelle">Ma progression et mes séries</span>');
   await mut('L1 le bouton redit « Profil »', '<span id="pulseSessionTexte">Session</span>', '<span id="pulseSessionTexte">Session</span>Profil');
   await mut('L2 déconnexion avant les informations techniques', '<div class="pp-tech">', '<div class="pulse-profil-sortie"><button type="button" class="pp-sortie" id="pulseDeconnexion0">Se déconnecter</button></div><div class="pp-tech">');
   await mut('L2 section Apparence renommée', '<p class="pp-titre">Apparence</p>', '<p class="pp-titre">Affichage</p>');
+  await mut('L2 Pulse recopie le balisage du sélecteur', '<div id="pulseAffichage"></div>', '<div id="pulseAffichage"><button data-theme-reglage="jour">Jour</button></div>');
+  await mut('L2 Pulse recopie le style du sélecteur', '  #pulseAffichage .mm-titre{display:none;}', '  .mm-theme-btn{flex:1;}\n  #pulseAffichage .mm-titre{display:none;}');
+  await mut('L2 plus de pictogrammes sur Sombre, Jour, Auto', "if (x) b.insertAdjacentHTML('afterbegin', x);", '');
+  await mut('L2 le sélecteur n\'est plus celui du thème', 'aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff);', "aff.innerHTML = ''; NexusTheme.brancherMenu(aff);");
   await mut('L3 un lien change de destination', 'id="pulseProgression" href="NEXUS-Progression-v1.html"', 'id="pulseProgression" href="NEXUS-Autre-v1.html"');
   await mut('L3 la bascule de vue est perdue', "if (vb) { e.preventDefault(); nexusBasculerVueBureau(); }", "if (vb) { e.preventDefault(); }");
   await mut('L3 la déconnexion perd nexusLogout', "e.preventDefault(); nexusLogout(); }", "e.preventDefault(); }");
@@ -267,6 +275,7 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('E1 espacement des entrées non uniforme', 'flex-direction:column; flex-wrap:nowrap; gap:6px;', 'flex-direction:column; flex-wrap:nowrap; gap:0;');
   await mut('E1 une entrée sans chevron', '<span class="pp-libelle">Vue bureau</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>', '<span class="pp-libelle">Vue bureau</span>');
   await mut('E2 entrée trop basse', 'min-height:52px; padding:6px 8px 6px 6px;', 'min-height:36px; padding:6px 8px 6px 6px;');
+  await mut('E2 bouton de thème trop bas', '#pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px;', '#pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:30px;');
   await mut('E2 croix trop petite', '.pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px;', '.pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px;');
   await mut('E2 bouton de session trop bas', 'summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:44px;', 'summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:30px;');
   await mut('E2 déconnexion trop basse', 'width:100%; min-height:48px;', 'width:100%; min-height:30px;');
@@ -297,7 +306,7 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('M1 la pastille change de dimension', '50%{transform:scale(1.25);}', '50%{transform:scale(1.25); width:12px;}');
   await mut('M2 élévation de 6 px', '--pp-elevation:-2px;', '--pp-elevation:-6px;');
   await mut('M2 transition de 300 ms', '--pp-duree:180ms;', '--pp-duree:300ms;');
-  await mut('M2 survol hors pointeur fin', '@media (hover: hover) and (pointer: fine){ #pulseBandeau .pulse-session:hover', '@media all{ #pulseBandeau .pulse-session:hover');
+  await mut('M2 survol sans media hover', '@media (hover: hover){ #pulseBandeau .pulse-session:hover', '@media all{ #pulseBandeau .pulse-session:hover');
   await mut('M2 plus de retour tactile', '  #pulseBandeau .pulse-session:active{background:var(--panel-raised);}\n', '');
   await mut('M3 transition sur la largeur', 'transition:transform var(--pp-duree) ease, background-color var(--pp-duree) ease;}\n  #pulseBandeau .pulse-session:active', 'transition:transform var(--pp-duree) ease, width var(--pp-duree) ease;}\n  #pulseBandeau .pulse-session:active');
   await mut('M3 transition « all »', 'color:var(--text-mid); cursor:pointer; transition:background-color var(--pp-duree) ease;}\n  .pp-fermer:hover', 'color:var(--text-mid); cursor:pointer; transition:all var(--pp-duree) ease;}\n  .pp-fermer:hover');
