@@ -8,6 +8,7 @@
 -- Garanties : site pris dans le paramètre ET vérifié par catalogue_droit(p_site, 'signaler') AVANT toute lecture ; filtre de site dans la requête ; limite bornée à 50 ;
 -- search_path fixé ; colonnes rendues : libelle, ean, categorie_import, categories_vues, categorie_proposee, RIEN d'autre (ni prix, ni stock, ni marge, ni quantité vendue) ;
 -- aucune écriture ; aucune ressemblance de nom (sous-chaîne seulement) ; revoke de public, anon et authenticated puis grant execute à authenticated seul.
+-- Recherche par désignation : la clé de regroupement est l'article lui-même (libellé normalisé + code), jamais le code seul. Deux articles qui partagent un code restent deux lignes (cas E visible).
 -- Catégorie proposée (D8 b, déterministe) : posée SEULEMENT si le code n'a vu qu'une seule catégorie autre que « Non classé » sur les imports du site et que la plus récente
 -- est « Non classé », vide ou différente. Sinon null.
 -- Retour arrière : supabase/retours/20261222130000_retour_controle_catalogue_identifier.sql.
@@ -57,7 +58,7 @@ begin
                          when gtin14(p.code_barres) like '0%' then right(gtin14(p.code_barres), 13) end,
                     dates_courtes_normaliser_ean(p.code_barres)) as ean,
            case when v_code then dates_courtes_normaliser_libelle(p.article)
-                else coalesce(dates_courtes_normaliser_ean(p.code_barres), dates_courtes_normaliser_libelle(p.article)) end as cle
+                else dates_courtes_normaliser_libelle(p.article) || '|' || coalesce(dates_courtes_normaliser_ean(p.code_barres), '') end as cle
     from products p
     where p.site = p_site and nullif(btrim(p.article), '') is not null
       and ((v_code and ((v_g is not null and gtin14(p.code_barres) = v_g) or (v_ean is not null and dates_courtes_normaliser_ean(p.code_barres) = v_ean)))

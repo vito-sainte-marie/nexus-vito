@@ -76,3 +76,9 @@ Les cas F et G, « vérifiée par import » et la catégorie « doublon possible
 - Erreurs P0001 : `non_authentifie`, `droit_refuse` (rôle, service du jour ou site), `valeur_invalide` (requête vide, d'un caractère, de plus de 80).
 - **Cas B ou C à partir de ce retour** (règle de l'auteur, à valider) : produit reconnu avec plusieurs `categories_vues` : **B** ; reconnu avec `categorie_import` « Non classé » et une `categorie_proposee` : **B** avec proposition ; reconnu avec `categorie_import` « Non classé » ou vide et aucune proposition : **C** ; code inconnu : **D** ; plusieurs articles pour le code : **E**. La `categorie_proposee` à passer à `controle_catalogue_signaler` est celle de ce retour.
 - Hors portée : il n'y a **pas d'historique au-delà des imports du site** ; un classement fautif constant sur tous les imports reste invisible.
+
+### Recherche par désignation : la clé est l'article (correctif de la mesure de Test)
+Hors code, la ligne rendue est **un article** (libellé normalisé et code), jamais le code seul : deux articles de même code dans la même période restent deux lignes, le cas E reste visible quand on cherche par nom. Mesure de Test : cas 3l.
+
+### Dette préexistante, hors du lot
+`current_employee_role()`, `current_employee_site_id()` et `je_suis_createur()` sont exécutables par `anon` sur Test (ACL préexistante) ; elles rendent nul pour `anon`. Le lot ne touche pas à leurs ACL. Le script de Test limite leur attendu à `authenticated` et exige `anon` refusé pour toutes les fonctions du lot et pour `dates_courtes_poste_du_jour()`.

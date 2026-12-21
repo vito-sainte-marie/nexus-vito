@@ -58,6 +58,7 @@ function epreuve(src) {
   // Ambiguïté et période : une ligne par article, période la plus récente ; ambiguïté réelle dans la même période.
   if (!/group by c\.periode_debut, c\.periode_fin having count\(distinct c\.lib_norm\) > 1/.test(corps) || !/order by x\.periode_fin desc, x\.periode_debut desc, x\.imported_at desc nulls last limit 1/.test(corps)) f.push('ambiguïté dans la même période, sinon la période la plus récente');
   if (!/distinct on \(c\.cle\)/.test(corps)) f.push('une ligne par article');
+  if (!/else dates_courtes_normaliser_libelle\(p\.article\) \|\| '\|' \|\| coalesce\(dates_courtes_normaliser_ean\(p\.code_barres\), ''\) end as cle/.test(corps) || /else coalesce\(dates_courtes_normaliser_ean\(p\.code_barres\), dates_courtes_normaliser_libelle/.test(corps)) f.push('recherche par désignation : la clé est l\'article (libellé et code), jamais le code seul (deux articles de même code restent deux lignes)');
   if (!/gtin14\(p\.code_barres\) = v_g/.test(corps) || !/dates_courtes_normaliser_ean\(p\.code_barres\) = v_ean/.test(corps)) f.push('recherche par code (gtin14 et EAN)');
   // Règle de proposition D8 b : texte SQL et rejeu JavaScript.
   if (!/where lower\(x\) <> 'non classé'/.test(corps) || !/cardinality\(f\.autres\) = 1 and \(f\.categorie_import is null or lower\(f\.categorie_import\) = 'non classé' or f\.categorie_import <> f\.autres\[1\]\)/.test(corps)) f.push('règle de proposition D8 b');
@@ -76,7 +77,7 @@ function epreuve(src) {
   // Script de Test.
   const sq = src.sql;
   if (!/^begin;/m.test(sq) || !/rollback;\s*$/.test(sq) || /\bcommit\s*;/i.test(sqn)) f.push('script : une transaction annulée');
-  for (const k of ['1a manager', '1c compte sans service : refuse', '1d pompiste du jour : refuse', '1e fiche', '1f site etranger refuse', '1h anon refuse', '2a requete vide', '2b requete d un caractere', '3b une seule autre categorie', '3d deux autres categories', '3f deux articles distincts', '3h article renomme', '3n aucune ressemblance de nom', '3p resultat borne a 50', '4b aucun produit d un autre site', '5 colonnes rendues', '6 aucune valeur de prix', '7 aucune ecriture dans products', '9 exactement un SECURITY DEFINER', '10 search_path fixe']) if (!sq.includes(k)) f.push('script : cas absent « ' + k + ' »');
+  for (const k of ['1a manager', '1c compte sans service : refuse', '1d pompiste du jour : refuse', '1e fiche', '1f site etranger refuse', '1h anon refuse', '2a requete vide', '2b requete d un caractere', '3b une seule autre categorie', '3d deux autres categories', '3f deux articles distincts', '3h article renomme', '3n aucune ressemblance de nom', '3l2 deux articles de meme code', '3p resultat borne a 50', '4b aucun produit d un autre site', '5 colonnes rendues', '6 aucune valeur de prix', '7 aucune ecriture dans products', '9 exactement un SECURITY DEFINER', '10 search_path fixe']) if (!sq.includes(k)) f.push('script : cas absent « ' + k + ' »');
   if (/NON TESTE|NON JOUE/.test(sqn) || /\breturn;/.test(sqn.split('do $cas$')[1] || '') || /is not null then perform/.test(sqn)) f.push('script : un cas peut sortir muet');
   if (!/raise exception 'ECHEC PREALABLE : aucun site/.test(sqn) || !/ECHEC PREALABLE : controle_catalogue_identifier absente/.test(sqn)) f.push('script : exceptions préalables');
   if (/compte_test/i.test(sqn)) f.push('script : aucun filtre compte_test');
@@ -123,6 +124,9 @@ const MUTANTS = [
   ['requête d\'un caractère admise', M, s => rep(s, 'char_length(v_q) < 2', 'char_length(v_q) < 1')],
   ['requête de longueur libre', M, s => rep(s, ' or char_length(v_q) > 80', '')],
   ['ambiguïté sur plusieurs périodes (doublons inventés)', M, s => rep(s, 'group by c.periode_debut, c.periode_fin having count(distinct c.lib_norm) > 1', 'group by c.periode_debut having count(distinct c.lib_norm) > 1')],
+  ['recherche par désignation : deux articles de même code fusionnés', M, s => rep(s, "else dates_courtes_normaliser_libelle(p.article) || '|' || coalesce(dates_courtes_normaliser_ean(p.code_barres), '') end as cle", 'else coalesce(dates_courtes_normaliser_ean(p.code_barres), dates_courtes_normaliser_libelle(p.article)) end as cle')],
+  ['recherche par désignation : clé sans le libellé', M, s => rep(s, "else dates_courtes_normaliser_libelle(p.article) || '|' || coalesce(dates_courtes_normaliser_ean(p.code_barres), '') end as cle", "else coalesce(dates_courtes_normaliser_ean(p.code_barres), '') end as cle")],
+  ['script : cas des deux articles de même code absent', 'sql', s => rep(s, "'3l2 deux articles de meme code", "'3l2 x")],
   ['une ligne par période au lieu d\'une par article', M, s => rep(s, 'distinct on (c.cle)', 'distinct on (c.cle, c.periode_fin)')],
   ['proposition dès qu\'il y a une autre catégorie (>= 1 au lieu de = 1)', M, s => rep(s, 'cardinality(f.autres) = 1', 'cardinality(f.autres) >= 1')],
   ['proposition même si la plus récente est la seule catégorie', M, s => rep(s, " and (f.categorie_import is null or lower(f.categorie_import) = 'non classé' or f.categorie_import <> f.autres[1])", '')],

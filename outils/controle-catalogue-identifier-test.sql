@@ -117,6 +117,7 @@ begin
   perform pg_temp.chk('3j une categorie vue, aucune proposition', jsonb_array_length(pg_temp.sv('m5') -> 'articles' -> 0 -> 'categories_vues') = 1 and pg_temp.sv('m5') -> 'articles' -> 0 -> 'categorie_proposee' = 'null'::jsonb, coalesce(pg_temp.sv('m5')::text, 'aucun retour'));
   perform pg_temp.note('3k recherche par designation (sous-chaine)', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n1', c.site, 'ESSAI-CC1 article trois')), 'OK');
   perform pg_temp.chk('3l sous-chaine : les deux articles trois, aucun autre', jsonb_array_length(pg_temp.sv('n1') -> 'articles') = 2, coalesce(pg_temp.sv('n1')::text, 'aucun retour'));
+  perform pg_temp.chk('3l2 deux articles de meme code et meme periode restent deux lignes, aux libelles distincts (cas E visible par le nom)', (select count(distinct a ->> 'libelle') from jsonb_array_elements(pg_temp.sv('n1') -> 'articles') a) = 2, coalesce(pg_temp.sv('n1')::text, 'aucun retour'));
   perform pg_temp.note('3m recherche voisine sans sous-chaine', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n2', c.site, 'ESSAI-CC1 articel trois')), 'OK');
   perform pg_temp.chk('3n aucune ressemblance de nom : faute de frappe = aucun resultat', jsonb_array_length(pg_temp.sv('n2') -> 'articles') = 0, coalesce(pg_temp.sv('n2')::text, 'aucun retour'));
   perform pg_temp.note('3o limite demandee de 500', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n3', c.site, 'ESSAI-CC1 lot', 500)), 'OK');
