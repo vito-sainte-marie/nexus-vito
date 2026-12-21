@@ -1799,7 +1799,7 @@ nexusRequireAuth().then(async employee => {
   /* CC-4 (CONTROLE-CATALOGUE lot 1) : entree vers l'ecran du bureau « Controle catalogue ». Simple lien, aucun script du controle charge ici ; meme regle que Optima : gerant, manager, createur. Bloc balise, ne pas melanger avec CC-3. */
   function entreeCatalogueCC4() {
     const ok = (['gerant', 'manager'].includes(employee.role_reel || employee.role) || employee.est_createur === true);
-    return ok ? '<div class="tuiles" aria-label="Controle catalogue"><a class="tuile disponible" href="NEXUS-Catalogue-Anomalies-v1.html" data-catalogue-cc4="1"><span class="t-titre">Contrôle catalogue</span><span class="t-sous">Anomalies et corrections Decenium</span></a></div>' : '';
+    return ok ? '<div class="tuiles" aria-label="Anomalies du catalogue"><a class="tuile disponible" href="NEXUS-Catalogue-Anomalies-v1.html" data-catalogue-cc4="1"><span class="t-titre">Anomalies du catalogue</span><span class="t-sous">Anomalies et corrections Decenium</span></a></div>' : '';
   }
   /* fin CC-4 */
   function entetePeriodeVue(denominateur) {
