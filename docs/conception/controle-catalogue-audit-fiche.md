@@ -2,7 +2,9 @@
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la forme de la fiche, 12.4 « un seul calcul, une seule voix », 12.3 pour les états de donnée). Demande : le gérant, relayée par Guardian sur #409 (commentaire 7919283974). Station concernée : le site pilote. Inventaire annuel du site pilote : mercredi 23/12.
 
-**Nature du document.** Documentation seule. Aucun code, aucune migration. Une maquette statique est livrée sous `docs/conception/maquettes/` (section 6). Arbre lu : `origin/production` au moment de la rédaction. Aucune base, aucun outil Supabase, aucune lecture de Production, aucun chiffre réel du catalogue, des stocks ou des ventes. Tout ce qui ne peut pas être établi par la lecture du dépôt est écrit **À VÉRIFIER** ou renvoyé à la section 9 (demandes de mesure à Guardian). Les fiches de conception de #669, #672 et #674 ne sont pas dans `docs/` de `production` (les migrations en citent les chemins) : leur contenu est reconstitué à partir des migrations, des modules et des épreuves, et signalé comme tel.
+**Cas A à G.** Les sept cas du scan sont ceux **définis par le gérant** (commentaire de Guardian du 21/12, 7922805505), repris à l'identique en section 6.0. Ils ne sont plus une lecture de l'auteur.
+
+**Nature du document.** Documentation seule. Aucun code, aucune migration. Une maquette statique est livrée sous `docs/conception/maquettes/` (section 6). Arbre lu : `origin/production` au moment de la rédaction. Aucune base, aucun outil Supabase, aucune lecture de Production, aucun chiffre réel du catalogue, des stocks ou des ventes. Tout ce qui ne peut pas être établi par la lecture du dépôt est écrit **À VÉRIFIER** ou renvoyé à la section 9 (demandes de mesure à Guardian). Les fiches de conception de #669, #672 et #674 sont sur les branches de leurs PR (brouillons ouverts, non fusionnés) : elles ont été lues sur ces branches et comparées à ce que le code de `production` fait (section 1.6).
 
 **Plan.** 0 résumé, 1 audit de l'existant, 2 briques réutilisables et manques, 3 conflits avec les règles en vigueur, 4 architecture proposée, 5 lots, 6 maquette et parcours, 7 décisions du gérant, 8 estimation avant le 23/12, 9 demandes de mesure, 10 limites, annexe des fichiers lus.
 
@@ -88,11 +90,20 @@ Page liste (`NEXUS-Dates-Courtes-v1.html`) : gestion. RPC `dates_courtes_prevent
 
 **Moteur de stock.** `nexus-stock-moteur.js` lit la RPC `nexus_stock_lire_etat` (la fonction de données `nexus_stock_lire_etat_donnees(p_site)` est celle que remplacent les migrations de rapprochement ; le lien exact entre les deux n'a pas été relu) : deux vérités séparées, stock réel (comptages Inventaire) et stock théorique (import Decenium), jamais additionnées. Le produit y est le **produit suivi** (`inventaire_zone_produit.id`). `estAControlerAvantReassort` rend « à contrôler » si la nature du stock de référence est théorique (la page ne calcule pas le nombre).
 
-**Rapprochement (#669, migration `20261219120000`).** La fonction rattache un produit suivi à un relevé de stock par code-barres, par les noms d'articles des ventes portant ce code-barres (état `code_barres_ventes`), ou par nom normalisé. États de la clé `rapprochement` : `code_barres`, `code_barres_ventes`, `ambigu`, `nom`, `aucun`, puis `liste_articles` et `liste_absente` (migration `20261219130000`). **Deux noms ou plus pour un même code = « ambigu » : aucun stock importé n'est rendu.** Pas de ressemblance floue.
+**Rapprochement (#669, migration `20261219120000`).** La fonction rattache un produit suivi à un relevé de stock par code-barres, par les noms d'articles des ventes portant ce code-barres (état `code_barres_ventes`), ou par nom normalisé. États de la clé `rapprochement` : `code_barres`, `code_barres_ventes`, `ambigu`, `nom`, `aucun`, puis `liste_articles` et `liste_absente` (migration `20261219130000`). **« Ambigu » : le code des ventes mène à au moins deux noms distincts d'articles, chacun présent dans l'export ; aucun stock importé n'est rendu.** Pas de ressemblance floue.
 
 **Liens manuels (#672 et #675, migration `20261219130000`).** Table `stock_rapprochement_articles` : lien entre un produit **sans code-barres** et un ou plusieurs articles du dernier export de stock. Un déclencheur refuse le lien d'un produit qui porte un code-barres ou d'un autre site. Insertion et suppression : gérant du site ou créateur autorisé ; lecture : manager et gérant ; aucune mise à jour. Écran : `nexus-stock-liens-articles.js` dans Paramètres Inventaire. Aucune ressemblance de nom dans la construction ou le tri de la liste.
 
 **Optima (#674).** `nexus-optima-controle-stock.js` affiche « n produits à contrôler avant réassort », avec un dépli. Aucun calcul dans la page, phrases dans `nexus-vocabulaire-stock-controle.js`. Optima lit `products` (colonnes catalogue du mode 1) et le moteur de stock ; il n'écrit aucun catalogue.
+
+**Lecture des fiches de conception (ajout du 21/12).** J'ai lu `docs/conception/stock-rapprochement-fiche-conception.md` (#669), `stock-rapprochement-2-fiche-conception.md` (#672), `stock-rapprochement-2-ecran-fiche-conception.md` (#675, PR fermée, non lue en détail) et `optima-controle-stock-fiche-conception.md` (#674) sur leurs branches. Ces trois PR (#669, #672, #674) sont des brouillons ouverts, non fusionnés ; le code qu'elles décrivent est pourtant dans `production` (migrations `20261219120000` et `20261219130000`, modules `nexus-stock-liens-articles.js` et `nexus-optima-controle-stock.js`), ce que j'ai vérifié par présence des fichiers seulement.
+
+**Écart avec ma reconstitution : aucun contresens, quatre précisions.**
+1. **`ambigu`** : ma phrase était trop large. La fiche exige au moins deux noms distincts, chacun présent dans l'export (corrigé ci-dessus).
+2. **Droits d'écriture des liens** : la fiche #672 dit « gérant du site seulement ». Les politiques de la migration `20261219130000` autorisent en plus le créateur autorisé (insertion, suppression, lecture). Ma lecture (gérant ou créateur autorisé) suit le code ; la fiche est plus étroite que ce qui est déployé. **À signaler à Guardian** : écart documentaire, pas un défaut démontré.
+3. **Décisions du gérant sur #672** que je n'avais pas : aucun amorçage et aucun rapprochement par ressemblance de nom ; modèle « plusieurs articles par produit » mais presque tous les liens sont d'un pour un ; règle de date « dernier export ». Elles contraignent directement les cas D et E (6.0, D14).
+4. **#669 établit que l'export de stock ne porte aucun code-barres** (constat de Guardian, chiffre non repris). Je ne l'avais pas : cela conditionne le « lien fiable » du cas F (6.0). La fiche #674 propose la fonction `aControlerAvantReassort` dans le moteur de stock ; elle existe dans le code (avec `estAControlerAvantReassort`).
+Ce que la fiche #674 ne dit pas et que j'ai lu dans le code : qu'Optima lit `products`. Cette phrase reste une lecture de code.
 
 **Conséquence.** Le lien manuel existant a un périmètre étroit (produit sans code-barres, article de stock, gérant seul). La règle 5 du gérant (« seul le gérant confirme un lien manuel entre un produit NEXUS et un article Decenium ») est déjà appliquée à cet objet. Un « lien manuel » du Contrôle catalogue devrait **réutiliser cet objet** quand il s'agit du même lien, pas en créer un second.
 
@@ -225,7 +236,7 @@ Un produit reconnu et sans anomalie ne demande **aucune confirmation** (règle 9
 
 ### 4.3 Anomalies et statuts (ce qui est à corriger)
 
-Une **anomalie** de catalogue est unique par (site, clé d'article, type). Types du gérant : sans catégorie ; classement douteux ; code-barres manquant ; code-barres atypique ; correspondance ambiguë ; doublon possible ; produit présent alors que le stock théorique est nul ou négatif. Elle naît d'une observation de scan **ou** d'une détection dans les imports (4.6), jamais d'une absence de vente (règle 8).
+Une **anomalie** de catalogue est unique par (site, clé d'article, type). Les types suivent les cas du gérant (6.0) : **B** classement potentiellement erroné ; **C** sans catégorie ; **D** code non reconnu (« non identifié ») ; **E** correspondance ambiguë ; **F** produit présent alors que le stock théorique est nul ou négatif ; **G** code-barres atypique. Le cas **A** (reconnu, sans anomalie) ne crée **aucune anomalie** : c'est une observation. Un septième type, **doublon possible**, n'est **pas un cas de scan** : c'est une catégorie de l'écran bureau « Anomalies », détectée dans les imports (4.6), jamais proposée au scan. Le cas « déjà signalé » (variante H de la maquette) est une variante d'affichage, pas un cas ni un type. Une anomalie naît d'une observation de scan **ou** d'une détection dans les imports (4.6), jamais d'une absence de vente (règle 8).
 
 Statuts du gérant, tels quels : **Détecté, Proposition à examiner, Correction approuvée, Correction déclarée appliquée, Correction vérifiée par import, Impossible à vérifier.** Proposition de traitement :
 - ce sont des **événements en ajout seul** (qui, quand, de quel statut à quel statut, preuve) : le statut courant est le dernier événement ; rien n'est modifié ni supprimé ;
@@ -253,15 +264,16 @@ Pas de nouvelle identité (règle 2). Clé de lecture : le `gtin14` quand le cod
 ### 4.6 Détection dans les imports (sans scanner)
 
 Détectable à partir de ce que les imports contiennent, par type :
-| Type | Détectable sans scan | Condition |
+| Type (cas) | Détectable sans scan | Condition |
 |---|---|---|
-| Sans catégorie | oui | catégorie égale à `Non classé` (valeur d'import), ou vide dans le stock |
-| Classement douteux | partiellement | un même code porte deux catégories différentes dans deux imports du site ; **aucune proposition** hors de ce cas déterministe |
-| Code manquant | oui | code-barres absent dans les ventes ou dans le stock |
-| Code atypique | oui | code qui n'est pas un GTIN valide (clé fausse, 9 à 11 chiffres, lettres) hors codes internes déclarés (D9) |
-| Correspondance ambiguë | oui | deux articles pour un même code dans la même période d'import (règle de la note GTIN-14) ; état `ambigu` du moteur de stock |
-| Doublon possible | partiellement | deux désignations normalisées identiques portant des codes différents dans la même période ; **attention aux recouvrements de périodes** (1.3) |
-| Présent alors que le stock théorique est nul ou négatif | **non** | « présent » est une observation physique : exige un scan |
+| C. Sans catégorie | oui | catégorie égale à `Non classé` (valeur d'import), ou vide dans le stock |
+| B. Classement potentiellement erroné | partiellement | un même code porte deux catégories différentes dans deux imports du site ; **aucune catégorie proposée** hors de ce cas déterministe (D8) |
+| D. Code non reconnu | partiellement | côté imports : article de stock sans code-barres ou à code absent des ventes ; **le « non reconnu » exact est un fait de scan** (le code lu n'existe pas dans le catalogue) |
+| E. Correspondance ambiguë | oui | deux articles pour un même code dans la même période d'import (règle de la note GTIN-14) ; état `ambigu` du moteur de stock |
+| F. Présent alors que le stock théorique est nul ou négatif | **non** | « présent » est une observation physique : exige un scan ; exige de plus un lien fiable avec l'article de stock (6.0) |
+| G. Code-barres atypique | oui | code qui n'est pas un GTIN valide (clé fausse, 9 à 11 chiffres, lettres) hors codes internes déclarés (D9) |
+| Doublon possible (catégorie bureau, pas un cas de scan) | partiellement | deux désignations normalisées identiques portant des codes différents dans la même période ; **attention aux recouvrements de périodes** (1.3) |
+
 
 ### 4.7 Dédoublonnage et prudence
 
@@ -275,9 +287,9 @@ Détectable à partir de ce que les imports contiennent, par type :
 | Lot | Contenu | Touche Dates courtes ? | Migration ? |
 |---|---|---|---|
 | 0 (avant le 23/12) | Extraction hors NEXUS de la liste des anomalies détectables dans les imports (section 8, variante V0) | non | non |
-| 1 | Module partagé de lecture de code extrait du relevé (comportement identique, épreuves de Dates courtes inchangées et complétées) ; mode `catalogue` ; identification d'un code lu contre le catalogue de la station ; observations ; catégories absentes ou douteuses ; remontée des anomalies (types sans catégorie, classement douteux, code manquant ou atypique, ambiguïté, doublon) ; liste des corrections Decenium (lecture et copie) ; statuts jusqu'à « Correction déclarée appliquée » | **oui, par extraction** : c'est le risque principal de ce lot (D1) | oui (4.4, option A) |
-| 2 | « Correction vérifiée par import » et « Impossible à vérifier » (fonction serveur à la publication d'un import) | non | oui |
-| 3 | Stock théorique nul ou négatif d'un produit présent (exige les observations du lot 1) | non | peut-être |
+| 1 | Module partagé de lecture de code extrait du relevé (comportement identique, épreuves de Dates courtes inchangées et complétées) ; mode `catalogue` ; identification d'un code lu contre le catalogue de la station ; observations ; **cas A, B, C, D, E** (reconnu sans anomalie, classement potentiellement erroné, sans catégorie, non reconnu avec rapprochement proposé, correspondances multiples) ; catégories de l'import seulement ; remontée des anomalies ; écran bureau « Anomalies » avec la catégorie « doublon possible » détectée dans les imports ; liste des corrections Decenium (lecture et copie) ; statuts jusqu'à « Correction déclarée appliquée » | **oui, par extraction** : c'est le risque principal de ce lot (D1) | oui (4.4, option A) |
+| 2 | « Correction vérifiée par import » et « Impossible à vérifier » (fonction serveur à la publication d'un import) ; **cas F** (stock théorique nul ou négatif d'un produit présent), car il exige les observations du lot 1, un lien fiable avec l'article de stock et la date du dernier import de stock | non | oui |
+| 3 | **Cas G** (code-barres atypique) : après le lot des règles EAN (D13), pour ne pas figer une règle de zéros initiaux que le gérant n'a pas arbitrée | non | non, ou une fonction de lecture seule |
 | 4 | Remontée de la qualité du catalogue vers Optima ou Produits (indicateur) | non | non |
 | Hors lots | Modes tournant et annuel : **rien sans arbitrage du gérant** (D4) | non | non |
 
@@ -289,26 +301,46 @@ Ordre recommandé : 0 maintenant, 1 après le 23/12 une fois D1 à D7 arbitrées
 
 **Ce que la maquette ne prouve pas.** Son auteur ne l'a pas jugée à l'œil : seules des vérifications de structure ont été faites (aucun débordement horizontal, images chargées, aucune erreur de console, contrastes des jetons calculés). La recette visuelle et cognitive revient à Guardian. Les polices IBM Plex ne sont pas embarquées dans le fichier. Les libellés sont **provisoires** : la liste à valider, à placer ensuite dans le fichier de lexique, est en bas de la maquette.
 
-**Convention des cas A à G : lecture provisoire à confirmer.** Le commentaire de Guardian cite « cas A à G » sans les définir ; le gérant ne les a pas définis. Lecture proposée : A = produit reconnu sans anomalie ; B = sans catégorie ; C = classement douteux ; D = code manquant ou atypique ; E = correspondance ambiguë ; F = doublon possible ; G = présent alors que le stock théorique est nul ou négatif. Le cas G est prévu au lot 3 (D3) mais dessiné pour que le gérant juge l'ensemble.
+### 6.0 Les cas A à G, tels que le gérant les définit
+
+Définitions reprises du commentaire de Guardian (7922805505), sans y rien ajouter :
+
+| Cas | Définition du gérant | Ce que l'écran doit dire |
+|---|---|---|
+| A | Produit reconnu, sans anomalie détectée | désignation, catégorie actuelle, signal vert, scan suivant immédiat ; **ce n'est pas une certification du classement** |
+| B | Reconnu mais potentiellement mal classé | catégorie de l'import ; catégorie proposée **seulement si fiable** ; motif bref ; anomalie enregistrée ; la tournée continue |
+| C | Produit sans catégorie | défaut affiché ; catégorie existante proposée si possible ; cas soumis au manager ou au gérant |
+| D | Produit non reconnu par son code-barres | recherche par désignation ; correspondances potentielles ; rapprochement **proposé** avec une référence existante ; signalement « non identifié » ; **jamais de fiche créée automatiquement** |
+| E | Plusieurs correspondances possibles | candidates affichées ; ambiguïté nommée ; aucun rapprochement automatique ; cas soumis à validation |
+| F | Produit présent alors que le stock théorique est nul ou négatif | **seulement si** le lien avec l'article est fiable et l'export de stock disponible ; incohérence signalée avec la date du dernier import de stock ; contrôle proposé dans Decenium ; jamais présentée comme une perte ou une erreur |
+| G | Code-barres atypique | GTIN/EAN valide, code interne, atypique ou potentiellement erroné ; zéros initiaux et codes internes légitimes préservés |
+
+Conséquences : « doublon possible » n'est **pas** un cas de scan mais une catégorie de l'écran bureau « Anomalies » ; le « déjà signalé » (H de la maquette) reste une variante d'affichage ; l'ancienne lecture de l'auteur (B sans catégorie, C douteux, D code manquant, E ambiguë, F doublon, G stock nul) était fausse et est supprimée partout.
+
+**Ce que le code impose pour chaque cas** (sans mesure, par lecture) :
+- **F : « lien fiable ».** La fiche #669 établit que l'export de stock ne porte pas de code-barres (constat de Guardian, chiffre non repris ici). Le lien produit vers article passe donc par les ventes (`code_barres_ventes`), par le nom, ou par un lien manuel du gérant (`liste_articles`). Je propose de tenir pour **fiable** seulement ces états du moteur de stock, et pour **non fiable** `ambigu`, `aucun` et `liste_absente` : dans ces trois cas, pas de cas F, on dit que le stock théorique n'est pas rapproché. La date du dernier import de stock existe déjà dans le moteur (`stock_theorique_le`).
+- **D et E : moteur d'identification propre au catalogue.** La seule recherche de produit par code est `dates_courtes_rechercher_produit` (droits de Dates courtes, 3.1, à ne pas charger). Il faut une lecture dédiée sur `products` par `gtin14`. Pour D, la « recherche par désignation » est une recherche **saisie par la personne**, sans score de ressemblance : la fiche #672 a écarté tout rapprochement par ressemblance de nom (« un article au nom voisin est souvent un autre article »). Les correspondances potentielles sont des candidates listées, jamais choisies par NEXUS ; la confirmation reste au gérant (D14).
+- **B : source de catégorie.** La seule catégorie disponible est celle de l'import, déjà réécrite en « Non classé » à l'import et en « CBD » par `corrigerCategorie` selon le nom (1.8). B ne repose donc que sur des faits déterministes (même code, deux catégories dans deux imports). Une catégorie « officielle de Decenium » n'est pas disponible (mesure 6 de la section 9).
+- **G : règles EAN.** Les zéros initiaux sont retirés par deux normalisateurs (1.11) ; qualifier « atypique » avant l'arbitrage D13 figerait une règle non arbitrée.
 
 ### 6.1 Parcours mobile : scan
 
 1. Entrée : depuis Produits, « Contrôle catalogue », bouton « Scanner un produit ». Écran de scan en plein cadre (caméra, ou douchette, ou saisie du code, ou recherche par nom, comme le relevé).
 2. Après lecture, **une seule réponse à l'écran** :
-   - A : « Produit reconnu » et nom du produit, fond neutre, retour automatique au scan, **aucun bouton à toucher** (règle 9) ;
-   - B : le produit est reconnu, sa catégorie est « Non classé » : une ligne « Sans catégorie », un bouton « Signaler » (un geste), retour au scan ;
-   - C : le produit est reconnu, sa catégorie diffère entre deux imports : une ligne « Catégorie à vérifier », un bouton « Signaler » ;
-   - D : code absent, incomplet ou à clé fausse : « Code à vérifier », avec le code tel que lu ; recherche par nom proposée ;
-   - E : plusieurs articles pour ce code : liste des articles, aucun choix automatique, bouton « Signaler » ; le lien reste au gérant ;
-   - F : doublon possible : les deux articles côte à côte, bouton « Signaler » ;
-   - G : « Stock théorique nul ou négatif alors que le produit est présent » : phrase d'incohérence à contrôler, jamais « perte ».
-3. Un produit déjà signalé dans la tournée n'ouvre pas de seconde anomalie : l'écran dit « déjà signalé dans cette tournée ».
+   - **A** : « Produit reconnu », désignation et catégorie actuelle, signal vert, retour automatique au scan, **aucun bouton à toucher** (règle 9) ; aucune mention de certification du classement ;
+   - **B** : produit reconnu, classement potentiellement mal classé : catégorie de l'import, catégorie proposée seulement si fiable (sinon rien), motif bref, anomalie enregistrée, bouton « Signaler » si le geste est nécessaire, la tournée continue ;
+   - **C** : produit reconnu sans catégorie : défaut affiché, catégorie existante proposée si possible, cas soumis au manager ou au gérant ;
+   - **D** : code non reconnu : recherche par désignation (saisie par la personne), correspondances potentielles, rapprochement proposé avec une référence existante, signalement « non identifié » ; aucune fiche créée ;
+   - **E** : plusieurs correspondances : candidates affichées, ambiguïté nommée, aucun choix automatique, cas soumis à validation ; le lien reste au gérant ;
+   - **F** (lot 2) : produit présent alors que le stock théorique est nul ou négatif, seulement si le lien avec l'article est fiable et l'export de stock disponible : phrase d'incohérence avec la date du dernier import de stock, contrôle proposé dans Decenium, jamais « perte » ni « erreur » ;
+   - **G** (lot 3) : code-barres atypique : nature du code (GTIN/EAN valide, code interne, atypique, potentiellement erroné), zéros initiaux préservés.
+3. Un produit déjà signalé dans la tournée n'ouvre pas de seconde anomalie : l'écran dit « déjà signalé dans cette tournée » (variante d'affichage, pas un cas).
 4. Fin : « Fin des scans » mène à un récapitulatif **en une phrase** et un lien « Voir les anomalies » (pour qui y a droit). Aucune saisie de quantité à aucun moment. Aucune interruption d'une tournée Dates courtes en cours : le contrôle catalogue est un autre parcours, lancé volontairement, jamais un message qui apparaît dans le relevé.
 
 ### 6.2 Parcours bureau : trois sous-espaces et filtres simples
 
 Dans Produits, un espace « Contrôle catalogue » (tuile, comme les vues existantes), en gestion seulement :
-1. **Anomalies** : liste des anomalies de catalogue, plus de 10 lignes donc recherche, tri et filtres ; filtres simples : type, statut, catégorie, source (scan ou import) ; 10 premières lignes visibles ; colonnes : produit, type, statut, dernière observation. Une ligne s'ouvre en dépli : ce qui a été vu, la proposition éventuelle, les gestes possibles pour le gérant.
+1. **Anomalies** : liste des anomalies de catalogue, plus de 10 lignes donc recherche, tri et filtres ; filtres simples : type (dont la catégorie « doublon possible », qui n'existe que sur cet écran), statut, catégorie, source (scan ou import) ; 10 premières lignes visibles ; colonnes : produit, type, statut, dernière observation. Une ligne s'ouvre en dépli : ce qui a été vu, la proposition éventuelle, les gestes possibles pour le gérant.
 2. **Contrôle terrain** : ce qui a été scanné (observations) : par tournée, par personne, nombre de produits reconnus sans anomalie, nombre d'anomalies. Phrase fixe : « Un scan de contrôle catalogue ne vaut pas comptage. » La couverture est dite en références identifiées, jamais en emplacements contrôlés.
 3. **Corrections Decenium** : la liste que le gérant applique **lui-même dans Decenium**, ordonnée, copiable, avec pour chaque ligne le changement attendu et le statut. Boutons du gérant : « Approuver », « J'ai appliqué la correction dans Decenium ». Phrase fixe : « NEXUS n'écrit pas dans Decenium. » Le passage à « vérifiée par import » est dit comme un constat du prochain import, jamais comme un acte de NEXUS.
 
@@ -334,7 +366,7 @@ Dans Produits, un espace « Contrôle catalogue » (tuile, comme les vues exista
 |---|---|---|---|
 | D1 | Quel écran de scan devient le service commun ? | (a) la page du relevé Dates courtes avec un mode ; (b) un module de lecture de code extrait du relevé, utilisé par le relevé (inchangé) et par une page mince de contrôle ; (c) un nouveau scanner | **(b)**, en deux temps : extraire sans changer le comportement, épreuves de Dates courtes inchangées, puis brancher le mode `catalogue`. **Pas avant le 23/12.** Jamais (c). Les deux « Scanner » du menu retiré ne sont pas candidats : ils ne lisent aucun code. |
 | D2 | Table dédiée ou non ? | A dédiée, B alertes d'inventaire, C signaux de risque, D tables Dates courtes, E aucune | **A** (section 4.4). E seulement pour la variante de liste en lecture seule. |
-| D3 | Périmètre du lot 1 | liste de 5 | Scanner réutilisé, identification, catégories absentes ou douteuses, remontée des anomalies, liste des corrections ; **sans** « vérifiée par import » (lot 2) ni cas G (lot 3). |
+| D3 | Périmètre du lot 1 et ordre des cas | proposition de Guardian : lot 1 = A, B, C, D, E ; F au lot 2 ; G au lot 3 | **Accord avec la proposition de Guardian, sans écart d'ordre.** Lot 1 : A, B, C, D, E (le scanner réutilisé, l'identification, les anomalies, l'écran bureau avec « doublon possible »). Lot 2 : F, avec « vérifiée par import » (F exige les observations du lot 1, un lien fiable avec l'article de stock et la date du dernier import). Lot 3 : G, après le lot des règles EAN (D13). Dépendances relevées dans le code : D et E exigent une lecture dédiée du catalogue par `gtin14` ; B ne repose que sur la catégorie de l'import (faits déterministes) ; F ne vaut que pour les états de rapprochement fiables du moteur de stock (6.0) ; G dépend de la règle des zéros initiaux. |
 | D4 | Modes tournant et annuel | à arbitrer par le gérant, **rien dans le lot 1** | Voir la liste ci-dessous. Recommandation : ne rien décider avant le 23/12 ; documenter l'annuel comme **inexistant dans NEXUS aujourd'hui**. |
 | D5 | Qui scanne en lot 1 ? | (a) renfort, manager, gérant, créateur autorisé (même population que le relevé) ; (b) aussi le caissier ; (c) tous | **(a)**. (b) et (c) exigent une fonction de recherche propre au catalogue (3.1). |
 | D6 | Qui approuve et qui déclare « appliquée » ? | gérant seul, ou aussi manager | **Gérant seul** pour approuver et pour déclarer ; manager : signaler et consulter. |
@@ -345,6 +377,7 @@ Dans Produits, un espace « Contrôle catalogue » (tuile, comme les vues exista
 | D11 | « Non classé » compte-t-il comme anomalie « sans catégorie » ? | oui, ou seulement le vide | **Oui** (c'est la valeur que NEXUS écrit pour l'absence). |
 | D12 | Où est le « QR de connexion du téléphone » ? | un geste hors NEXUS, un projet, autre | À préciser par Guardian ou le gérant : **aucun objet correspondant dans le dépôt**. |
 | D13 | Alignement des règles EAN (quatre versions) | (a) rien ; (b) aligner Import et Inventaire sur `gtin14` (lot dédié, effets mesurés) | **(a) en phase 1** ; (b) à ouvrir en lot distinct, car il change des clés d'import et de rapprochement (la note GTIN-14 le classe déjà « à arbitrer »). Le Contrôle catalogue lit `gtin14` sans réécrire aucun code. |
+| D14 | Correspondances potentielles du cas D | (a) recherche saisie par la personne, candidates listées sans score ; (b) proposition automatique par ressemblance de nom | **(a)** : cohérent avec la décision du gérant sur #672 (aucun rapprochement par ressemblance) ; NEXUS ne choisit rien, le gérant confirme. |
 
 **Liste des points du gérant sur les modes tournant et annuel (pas de proposition de code, seulement les arbitrages à rendre).**
 1. Le **tournant** existe dans NEXUS (plan de comptage, rotation, missions) : un scan de contrôle catalogue peut-il en alimenter le périmètre, ou reste-t-il étranger au plan ? Aujourd'hui rien ne les relie.
@@ -360,9 +393,9 @@ Nous sommes le 21/12 au soir. L'inventaire annuel du site pilote est le 23/12. C
 
 **Lot complet (lot 1) : non sûr, déconseillé.** Il demande une migration (deux tables, droits, fonctions), l'extraction de la lecture de code du relevé Dates courtes (quatre épreuves exécutent son script en ligne, deux autres lisent la page), une page ou un mode, et des arbitrages D1 à D9 encore ouverts. Le faire en moins de deux jours obligerait à raccourcir la recette sur téléphone, seule à pouvoir juger la lecture de code réelle. **On ne sacrifie pas la stabilité de Dates courtes pour tenir la date.** Verdict : ne pas viser le 23/12.
 
-**V0 : extraction hors NEXUS, aucun code (recommandée).** Guardian extrait, en lecture seule, filtrée par site, **sur GO du gérant**, la liste des anomalies détectables dans les imports (types de la section 4.6, hors cas G), et la remet au gérant sous forme de liste de corrections à appliquer dans Decenium. Elle ne passe pas par GitHub. Limites : aucun statut conservé, aucune vérification par import suivie dans NEXUS, aucune observation de terrain, ponctuelle. Dépend de la mesure demandée en section 9 et d'un GO.
+**V0 : extraction hors NEXUS, aucun code (recommandée).** Guardian extrait, en lecture seule, filtrée par site, **sur GO du gérant**, la liste des anomalies détectables dans les imports (types de la section 4.6 ; le cas F, qui exige un scan, en est exclu), et la remet au gérant sous forme de liste de corrections à appliquer dans Decenium. Elle ne passe pas par GitHub. Limites : aucun statut conservé, aucune vérification par import suivie dans NEXUS, aucune observation de terrain, ponctuelle. Dépend de la mesure demandée en section 9 et d'un GO.
 
-**V1 : liste bureau en lecture seule, sans scanner, sans table (second choix).** Un module pur de détection (les types de 4.6) et une vue dans Produits, lisant `products` et `stock_releves` sous la RLS existante (manager et gérant), sans écriture, sans migration, sans statut, recalculée à chaque ouverture, avec une zone de copie de la liste. Limites écrites : pas de scan donc pas de cas G, pas de « Correction déclarée appliquée » ni « vérifiée par import » (une correction faite dans Decenium disparaît simplement de la liste après l'import suivant), lecture complète de `products` par pages (coût déjà connu de Produits), faux doublons possibles si les périodes d'import se recouvrent (1.3). Cette variante touche Produits ou ajoute une page : **la livraison avant le 23/12 n'est pas garantie** (fiche et revue de Guardian, épreuves avec mutants, CI, recette, GO, fusion). Je ne la promets pas, et je recommande de ne pas conditionner l'inventaire à elle.
+**V1 : liste bureau en lecture seule, sans scanner, sans table (second choix).** Un module pur de détection (les types de 4.6) et une vue dans Produits, lisant `products` et `stock_releves` sous la RLS existante (manager et gérant), sans écriture, sans migration, sans statut, recalculée à chaque ouverture, avec une zone de copie de la liste. Limites écrites : pas de scan donc pas de cas A, ni de cas F, pas de « Correction déclarée appliquée » ni « vérifiée par import » (une correction faite dans Decenium disparaît simplement de la liste après l'import suivant), lecture complète de `products` par pages (coût déjà connu de Produits), faux doublons possibles si les périodes d'import se recouvrent (1.3). Cette variante touche Produits ou ajoute une page : **la livraison avant le 23/12 n'est pas garantie** (fiche et revue de Guardian, épreuves avec mutants, CI, recette, GO, fusion). Je ne la promets pas, et je recommande de ne pas conditionner l'inventaire à elle.
 
 **Rien de ce qui précède ne touche aux fichiers de Dates courtes.**
 
@@ -375,21 +408,23 @@ Ces mesures ne sont pas indispensables à l'écriture de la phase 1. Elles le de
 4. État d'application de `public.gtin14(text)` en Production.
 5. Coût de `dates_courtes_rechercher_produit` sous charge (avant tout partage de cette fonction).
 6. Que contient l'export Decenium pour les catégories : y a-t-il une liste de catégories officielles exportable (règle 6) ?
-7. Les définitions de A à G et le sens du « QR de connexion » (questions, pas des mesures).
+7. Le sens du « QR de connexion » (question, pas une mesure). Les définitions de A à G sont reçues (6.0).
 
 ## 10. Ce que ce document ne prouve pas
 
 - **Aucune donnée réelle** : combien d'anomalies de chaque type existent, si `Non classé` apparaît, si des codes internes existent, si des doublons existent. Aucune estimation chiffrée n'est donnée.
 - **Aucun navigateur** : rien n'est dit de l'aspect, du défilement, de la lecture de code sur un téléphone réel, ni du comportement de `BarcodeDetector` et de ZXing hors de ce que les épreuves du dépôt simulent.
 - **Retrait des Scanner** : « atteignable par URL » est lu dans le code (aucune garde de retrait dans les pages) ; je n'ai pas vérifié le déploiement ni si quelqu'un les ouvre encore (le suivi des pages consultées pourrait le dire, **À VÉRIFIER** par Guardian).
-- **Fiches de conception #669, #672, #674** : non lues dans `docs/` (absentes de `production`) ; reconstituées par les migrations et les modules. Une divergence entre la fiche et le code n'est donc pas exclue.
+- **Fiches de conception #669, #672, #674** : lues sur les branches des trois PR (brouillons ouverts, non fusionnés) ; l'écart avec ma reconstitution est décrit en 1.6. Je n'ai pas vérifié si ces branches ont bougé après ma lecture, ni si les fiches ont été relues par Guardian.
 - **Droits d'écriture des tables `tarif_*`** : non relus en détail ; le tableau 1.12 ne les couvre pas.
 - **État de `production` après ma lecture** : un lot peut avoir modifié un fichier cité.
-- **Cas A à G** : définitions non reçues ; lecture proposée en section 6 ; à confirmer.
+- **Cas A à G** : repris des définitions du gérant (6.0) ; ce que le code impose pour chacun est une lecture, non une mesure. La notion de lien « fiable » du cas F est une proposition de l'auteur (6.0), à valider.
 - **Connexion par QR** : aucun objet dans le dépôt ; son existence ailleurs n'est ni affirmée ni exclue.
 - Le vocabulaire visible des écrans (libellés, phrases) est proposé en prose et sera établi avec le lexique et le skill d'écriture. La maquette (section 6) porte des libellés provisoires, listés en bas du fichier, à valider avant le lot de code.
 
 ## Annexe : fichiers lus
+
+Fiches lues sur les branches des PR : `stock-rapprochement-fiche-conception.md` (`origin/claude/stock-rapprochement-conception`, #669), `stock-rapprochement-2-fiche-conception.md` (`origin/claude/stock-rapprochement-2-conception`, #672), `optima-controle-stock-fiche-conception.md` (`origin/claude/optima-controle-stock-conception`, #674), `stock-rapprochement-2-ecran-fiche-conception.md` (`origin/claude/stock-rapprochement-2-ecran-conception`, #675, fermée ; entête et plan seulement). Définitions des cas A à G : commentaire de Guardian 7922805505 sur #409.
 
 Conception et skill : `.claude/skills/nexus-design-experience/SKILL.md`, `docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md` (sections 3, 7, 12), `docs/conception/suivi-pages-consultees-ecran-fiche.md`, `docs/conception/s2-produits-audit-legitimite.md`, `docs/conception/a4-doublons.md`, `docs/dates-courtes/gtin14-normalisation.md`, `docs/dates-courtes/matrice-permissions.md`, `NEXUS-Audit-Convergence-Inventaire-V2.md`, `NEXUS-Cartographie-Moteur-Risques-2026.md`.
 
