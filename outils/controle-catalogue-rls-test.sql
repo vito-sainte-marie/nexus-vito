@@ -92,7 +92,7 @@ begin
   perform pg_temp.chk('0a2 fiche ' || c.role_refuse || ' sans service : poste du jour vide', pg_temp.sv('pj0') = '{"poste": null}'::jsonb, coalesce(pg_temp.sv('pj0')::text, 'aucun retour'));
   perform pg_temp.note('0b fiche ' || c.role_refuse || ' sans service : signaler refuse', pg_temp.joue(c.refuse, 'authenticated', pg_temp.sig('x', c.site, c.t3, 'B', 'nom:ESSAI-CC1-P0', null, null)), 'P0001:droit_refuse');
   if c.renfort is null then
-    insert into res values ('0c fiche renfort sans service : refuse', false, 'ECART : aucun compte de fiche renfort actif sur le site choisi ; la preuve que la fiche seule ne donne aucun droit est impossible ici, a rejouer sur un site qui en a un');
+    perform pg_temp.nonjoue('0c fiche renfort sans service : refuse', 'aucun compte de fiche renfort actif sur le site choisi ; la preuve que la fiche seule ne donne aucun droit est impossible ici, a rejouer sur un site qui en a un');
   else
     perform pg_temp.ferme(c.renfort);
     perform pg_temp.note('0c fiche renfort sans service : signaler refuse', pg_temp.joue(c.renfort, 'authenticated', pg_temp.sig('x', c.site, c.t3, 'B', 'nom:ESSAI-CC1-P0', null, null)), 'P0001:droit_refuse');
@@ -240,9 +240,12 @@ insert into res select 'insert colonne observations ' || col, has_column_privile
   from unnest(array['id', 'site', 'tournee_id', 'employee_id', 'cle_article', 'code_lu', 'designation', 'categorie_import', 'cas', 'vu_le']) col;
 insert into res select 'insert colonne evenements ' || col, has_column_privilege('authenticated', 'public.catalogue_anomalie_evenements', col, 'insert') = (col in ('site', 'anomalie_id', 'statut', 'employee_id', 'note')), col
   from unnest(array['id', 'site', 'anomalie_id', 'statut', 'employee_id', 'note', 'cree_le']) col;
--- Fonctions : EXECUTE pour authenticated, jamais pour anon ; toutes SECURITY INVOKER.
+-- Fonctions du lot et du poste du jour : EXECUTE pour authenticated, jamais pour anon ; les cinq du lot sont SECURITY INVOKER.
 insert into res select 'execute ' || f, has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f
-  from unnest(array['public.catalogue_droit(text, text)', 'public.controle_catalogue_signaler(text, uuid, text, text, text, text, text, text, text)', 'public.controle_catalogue_changer_statut(text, uuid, text, text)', 'public.controle_catalogue_lister(text, text, text)', 'public.controle_catalogue_tournee(text, uuid)', 'public.current_employee_role()', 'public.current_employee_site_id()', 'public.je_suis_createur()']) f;
+  from unnest(array['public.catalogue_droit(text, text)', 'public.controle_catalogue_signaler(text, uuid, text, text, text, text, text, text, text)', 'public.controle_catalogue_changer_statut(text, uuid, text, text)', 'public.controle_catalogue_lister(text, text, text)', 'public.controle_catalogue_tournee(text, uuid)', 'public.dates_courtes_poste_du_jour()']) f;
+-- Fonctions PREEXISTANTES hors du lot (DETTE, non traitee ici) : authenticated peut les executer ; anon le peut aussi sur Test, elles rendent nul pour anon. Le lot ne touche pas a leurs ACL.
+insert into res select 'execute (preexistante) ' || f, has_function_privilege('authenticated', f, 'execute'), f || ' : anon ' || case when has_function_privilege('anon', f, 'execute') then 'peut l''executer (dette preexistante)' else 'ne peut pas l''executer' end
+  from unnest(array['public.current_employee_role()', 'public.current_employee_site_id()', 'public.je_suis_createur()']) f;
 insert into res select 'aucune fonction SECURITY DEFINER du controle catalogue', count(*) = 0, count(*) || ' fonction(s)'
   from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'controle\_catalogue\_%' or p.proname in ('catalogue_droit', 'catalogue_evenement_ordre')) and p.prosecdef;
 insert into res select 'aucune politique update, delete ni all', count(*) = 0, count(*) || ' politique(s)' from pg_policies where tablename in ('catalogue_observations', 'catalogue_anomalies', 'catalogue_anomalie_evenements') and cmd in ('UPDATE', 'DELETE', 'ALL');

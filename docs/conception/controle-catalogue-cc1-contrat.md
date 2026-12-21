@@ -68,7 +68,8 @@ Les cas F et G, « vérifiée par import » et la catégorie « doublon possible
 
 - **Droit : le même que `signaler`** (bureau ou renfort du jour). **C'est le seul `SECURITY DEFINER` du lot** (lecture seule de `products`). Raison : `gtin14(text)` est fermé à `authenticated` ; une fonction INVOKER ne pourrait pas l'appeler, et ouvrir une politique de lecture sur `products` ou `gtin14` serait plus large. Le droit et le site sont vérifiés **avant** toute lecture, le filtre de site est dans la requête, la limite est bornée à 50, aucune écriture, aucune colonne de prix, de stock, de marge ou de quantité.
 - `p_requete` : de 2 à 80 caractères. Un code (GTIN ou EAN valide) est cherché par code ; sinon la requête est une **sous-chaîne de désignation** saisie par la personne, **sans aucun score de ressemblance**.
-- Retour : `{ site, articles: [ { libelle, ean, categorie_import, categories_vues, categorie_proposee } ] }`.
+- Retour : `{ site, articles: [ { libelle, ean, par_rattachement, categorie_import, categories_vues, categorie_proposee } ] }` (six clés par article, rien d'autre).
+  - `par_rattachement` : `true` si le code lu est un code secondaire rattaché à l'article principal par la gestion de Dates courtes (`dates_courtes_correspondances`, « même produit que… »). Ce n'est **pas une anomalie** : le produit est reconnu (cas A, ou B et C selon la catégorie de l'article principal), avec l'article principal. Le serveur résout le code **par la fonction existante `dates_courtes_resolution`** (jusqu'à 20 maillons, rattachements annulés ignorés, site du paramètre) avant de lire `products` ; il ne la recopie pas et n'écrit jamais dans cette table. **Le lot 1 ne crée aucun rattachement** : il se pose par le geste existant de Dates courtes. Un code ni rattaché ni connu rend `articles: []` : cas D.
   - `categorie_import` : la catégorie de l'import la plus récente (peut être « Non classé » ou `null`).
   - `categories_vues` : les catégories distinctes vues pour cet article sur les imports du site, hors vides (« Non classé » y figure s'il a été vu).
   - Une ligne par article, période la plus récente. Plusieurs lignes pour un même code seulement s'il y a plusieurs articles distincts **dans la même période** (cas E). Des périodes qui se recouvrent ou un libellé renommé d'une période à l'autre ne créent pas de doublon.
@@ -76,3 +77,9 @@ Les cas F et G, « vérifiée par import » et la catégorie « doublon possible
 - Erreurs P0001 : `non_authentifie`, `droit_refuse` (rôle, service du jour ou site), `valeur_invalide` (requête vide, d'un caractère, de plus de 80).
 - **Cas B ou C à partir de ce retour** (règle de l'auteur, à valider) : produit reconnu avec plusieurs `categories_vues` : **B** ; reconnu avec `categorie_import` « Non classé » et une `categorie_proposee` : **B** avec proposition ; reconnu avec `categorie_import` « Non classé » ou vide et aucune proposition : **C** ; code inconnu : **D** ; plusieurs articles pour le code : **E**. La `categorie_proposee` à passer à `controle_catalogue_signaler` est celle de ce retour.
 - Hors portée : il n'y a **pas d'historique au-delà des imports du site** ; un classement fautif constant sur tous les imports reste invisible.
+
+### Recherche par désignation : la clé est l'article (correctif de la mesure de Test)
+Hors code, la ligne rendue est **un article** (libellé normalisé et code), jamais le code seul : deux articles de même code dans la même période restent deux lignes, le cas E reste visible quand on cherche par nom. Mesure de Test : cas 3l.
+
+### Dette préexistante, hors du lot
+`current_employee_role()`, `current_employee_site_id()` et `je_suis_createur()` sont exécutables par `anon` sur Test (ACL préexistante) ; elles rendent nul pour `anon`. Le lot ne touche pas à leurs ACL. Le script de Test limite leur attendu à `authenticated` et exige `anon` refusé pour toutes les fonctions du lot et pour `dates_courtes_poste_du_jour()`.

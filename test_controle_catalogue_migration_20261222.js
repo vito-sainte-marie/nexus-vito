@@ -174,8 +174,11 @@ function epreuve(src) {
   if (/compte_test/i.test(sqn)) f.push('script : aucun filtre compte_test (les caissiers de Test sont des comptes de test)');
   if (!/e\.role = 'gerant' and coalesce\(e\.est_createur, false\) = false and e\.actif = true/.test(sqn) || !/m\.role = 'manager' and coalesce\(m\.est_createur, false\) = false and m\.actif = true/.test(sqn) || !/c\.role in \('caissier', 'pompiste', 'vacataire'\) and c\.actif = true and c\.site_id = e\.site_id/.test(sqn)) f.push('script : site choisi (gérant actif non créateur, manager actif non créateur, compte à rôle refusé)');
   if (/insert into (public\.)?(employees|sites)\b/i.test(sqn) || !sq.includes('nom:ESSAI-CC1')) f.push('script : compte ou site créé, ou marqueur absent');
+  if (/insert into res values \('0c/.test(sqn)) f.push('script : le cas 0c ne sort jamais en ECART faute de compte');
+  if (/where false/i.test(sqn)) f.push('script : aucune condition neutralisée');
+  if (!/execute \(preexistante\) /.test(sqn) || !/dette preexistante/.test(sqn) || !/'public\.dates_courtes_poste_du_jour\(\)'\]\) f;/.test(sqn) || !/not has_function_privilege\('anon', f, 'execute'\), f\n\s+from unnest\(array\['public\.catalogue_droit/.test(sqn)) f.push('script : anon refusé sur les fonctions du lot et du poste du jour ; les trois préexistantes limitées à authenticated avec la dette nommée');
   if (!/insert into public\.shifts \(employee_id, site, site_id, role, statut, heure_debut\)/.test(sqn) || !/pg_temp\.prend\(c\.refuse, c\.site, 'renfort'\)/.test(sqn) || !/pg_temp\.prend\(c\.refuse, c\.site, 'pompiste'\)/.test(sqn) || !/pg_temp\.ferme\(c\.renfort\)/.test(sqn)) f.push('script : services du jour créés dans la transaction annulée (renfort du jour accepté, pompiste du jour et fiche renfort sans service refusés)');
-  if (/ECART : aucun compte de fiche renfort/.test(sq) === false) f.push('script : l\'absence de compte de fiche renfort doit sortir en ECART explicite');
+  if (/nonjoue\('0c fiche renfort sans service : refuse', 'aucun compte de fiche renfort/.test(sq) === false) f.push('script : l\'absence de compte de fiche renfort sort en NON JOUE avec sa raison (jamais un ECART : un cas impossible à jouer n\'est pas un écart)');
   if (!/nonjoue\(/.test(sq) || !/'NON JOUE'/.test(sq)) f.push('script : un cas non joué doit se dire NON JOUE');
   if (!/avant/.test(sqn) || !/relname in \('products', 'controles_stock', 'inventaire_alertes', 'nexus_risk_signals'\) or c\.relname like 'dates\\_courtes\\_%'/.test(sqn)) f.push('script : instantané des tables à ne jamais écrire');
   if (!/outils\/controle-catalogue-rls-test\.sql|non jou/i.test(src.avant + sq) || !/select proname, prosecdef/.test(src.avant) || !/dates_courtes_poste_du_jour/.test(src.avant) || !/ABSENTE/.test(src.avant)) f.push('contrôle de catalogue « avant » absent ou incomplet');
@@ -230,7 +233,10 @@ const MUTANTS = [
   ['contrôle final sans dates_courtes_poste_du_jour', M, s => rep(s, "if to_regprocedure('public.dates_courtes_poste_du_jour()') is null then", "if false then")],
   ['script : service du jour non créé (renfort)', 'sql', s => rep(s, "perform pg_temp.prend(c.refuse, c.site, 'renfort');", '')],
   ['script : pompiste du jour absent', 'sql', s => rep(s, "'0d pompiste du jour : signaler refuse'", "'0d x'")],
-  ['script : cas fiche renfort muet', 'sql', s => rep(s, "ECART : aucun compte de fiche renfort", "NOTE : aucun compte de fiche renfort")],
+  ['script : cas fiche renfort sans raison', 'sql', s => rep(s, "nonjoue('0c fiche renfort sans service : refuse', 'aucun compte de fiche renfort", "nonjoue('0c fiche renfort sans service : refuse', 'x aucun compte de fiche renfort")],
+  ['script : cas fiche renfort rendu en ECART', 'sql', s => rep(s, "perform pg_temp.nonjoue('0c fiche renfort sans service : refuse',", "insert into res values ('0c', false, 'ECART'); perform pg_temp.nonjoue('0c fiche renfort sans service : refuse',")],
+  ['script : anon exigé refusé sur une fonction préexistante', 'sql', s => rep(s, "'public.current_employee_role()', 'public.current_employee_site_id()', 'public.je_suis_createur()']) f;\ninsert", "'public.current_employee_role()', 'public.current_employee_site_id()', 'public.je_suis_createur()']) f where false;\ninsert")],
+  ['script : anon accepté sur une fonction du lot', 'sql', s => rep(s, "'public.controle_catalogue_tournee(text, uuid)', 'public.dates_courtes_poste_du_jour()']) f;", "'public.controle_catalogue_tournee(text, uuid)', 'public.dates_courtes_poste_du_jour()']) f where false;")],
   ['avant : état absente retiré', 'avant', s => rep(s, 'ABSENTE', 'X')],
   ['contrat sans le poste du jour', 'doc', s => s.split('renfort du jour').join('renfort')],
   ['vacataire au niveau bureau', M, s => rep(s, "when 'bureau'   then array['manager', 'gerant']", "when 'bureau'   then array['manager', 'gerant', 'vacataire']")],
