@@ -63,6 +63,19 @@ function epreuve(src) {
   for (const fn of ['public.current_employee_role()', 'public.current_employee_site_id()', 'public.je_suis_createur()']) if (!sq.includes(fn)) f.push('script : EXECUTE non contrôlé pour ' + fn);
   if (/NON TESTE/.test(sq) || !/ECHEC PREALABLE : aucun site/.test(sq) || /\breturn;/.test(sqn.split('do $cas$')[1] || '')) f.push('script : un cas peut sortir muet');
   if (/insert into (public\.)?(employees|sites)/i.test(sqn)) f.push('script : compte ou site créé');
+  // Préalable : le caissier et le manager ne servent qu'au refus (seul le rôle compte, donc aucun filtre compte_test) ;
+  // la personne observée est active et non test ; l'autre gérant est pris même inactif.
+  const bloc = (sq.split('create temp table cpt as')[1] || '').split('do $prealable$')[0], lignes = bloc.split('\n');
+  const avecCaissier = lignes.filter(l => /'caissier'/.test(l));
+  if (avecCaissier.length < 2) f.push('script : le caissier n\'est pas choisi dans les deux sous-requêtes du préalable');
+  if (avecCaissier.some(l => /compte_test/.test(l))) f.push('script : le préalable filtre compte_test pour le caissier (sur Test, tous les caissiers sont des comptes de test)');
+  const lObs = lignes.filter(l => /as observe/.test(l)).join(' ');
+  if (!/e\.actif and not e\.compte_test/.test(lObs)) f.push('script : la personne observée doit être active et non test');
+  if (!lignes.some(l => /\bo\.actif and not o\.compte_test/.test(l))) f.push('script : le choix du site n\'exige pas une personne active non test');
+  const lAutre = lignes.filter(l => /as autre_gerant/.test(l)).join(' ');
+  if (!lAutre || /e\.actif/.test(lAutre)) f.push('script : l\'autre gérant doit être pris même inactif');
+  if (/c\.caissier, 'ESSAI/.test(sq) || !/c\.observe, 'ESSAI/.test(sq)) f.push('script : les lignes de l\'essai doivent viser la personne observée, pas le caissier');
+  if (!/= c\.observe;/.test(sq)) f.push('script : la personne observée n\'est pas retrouvée dans la liste');
   // Qualification.
   let q; try { q = JSON.parse(src.qual).migrations['20261222100000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
@@ -112,6 +125,13 @@ const MUTANTS = [
   ['script sans rollback', 'sql', s => s.replace(/rollback;\s*$/, 'commit;\n')],
   ['script sans le cas manager', 'sql', s => rep(s, '1 manager refuse', '1 x')],
   ['script sans EXECUTE des fonctions de politique', 'sql', s => rep(s, "'public.je_suis_createur()'", "'public.autre()'")],
+  ['script : caissier filtré compte_test (sous-requête)', 'sql', s => rep(s, "e.role = 'caissier' and e.actif and e.site_id", "e.role = 'caissier' and e.actif and not e.compte_test and e.site_id")],
+  ['script : caissier filtré compte_test (choix du site)', 'sql', s => rep(s, "c.role = 'caissier' and c.actif and c.site_id", "c.role = 'caissier' and c.actif and not c.compte_test and c.site_id")],
+  ['script : observé sans filtre compte_test', 'sql', s => rep(s, "e.actif and not e.compte_test and e.site_id = g.site_id", "e.actif and e.site_id = g.site_id")],
+  ['script : site sans exigence d\'un compte non test', 'sql', s => rep(s, "o.actif and not o.compte_test", "o.actif")],
+  ['script : autre gérant exigé actif', 'sql', s => rep(s, "e.role = 'gerant' and coalesce(e.est_createur, false) = false and e.site_id <> g.site_id", "e.role = 'gerant' and e.actif and coalesce(e.est_createur, false) = false and e.site_id <> g.site_id")],
+  ['script : essai écrit sur le caissier', 'sql', s => s.split("c.observe, 'ESSAI").join("c.caissier, 'ESSAI")],
+  ['script : personne observée non retrouvée', 'sql', s => s.split("= c.observe;").join("= c.caissier;")],
   ['script avec cas muet', 'sql', s => rep(s, "ECHEC PREALABLE : aucun site", 'NOTE : aucun site')],
   ['script qui crée un compte', 'sql', s => rep(s, 'begin;', "begin;\ninsert into employees (id) values (gen_random_uuid());")],
   ['mesure vidée', 'qual', s => s.replace(/("20261222100000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
