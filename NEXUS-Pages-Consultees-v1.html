@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07131E">
+<title>Pages consultées · NEXUS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@500&display=swap" rel="stylesheet">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<style>
+/* SUIVI-PAGES-CONSULTEES, incrément 3 (fiche docs/conception/suivi-pages-consultees-ecran-fiche.md ; NEXUS-REFERENTIEL-CONCEPTION v1.3).
+   Jetons de page = ceux de Mise en route (Nuit ici, Jour dans le second bloc). Aucune couleur en dur hors de ces deux blocs. */
+:root{
+  --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+  --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-amber:#F5A12A;
+  --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+  --cyan:var(--t-cyan); /* lu par la ligne de chargement commune (nexus-skeleton.css) */
+}
+:root[data-theme="jour"]{
+  --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
+  --t-text:#0F172A; --t-mid:#475569; --t-cyan:#0B7285; --t-amber:#B45309;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans); min-height:100vh;}
+body{display:flex; justify-content:center;}
+.app{width:100%; max-width:760px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
+.header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
+.menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); text-decoration:none;}
+.menu-btn:focus-visible,.pc-periode:focus-visible,.pc-voir:focus-visible,.pc-btn:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
+#corps{margin-top:14px;}
+.pc-periodes{display:flex; gap:8px; margin-bottom:12px;}
+.pc-periode{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-line); background:transparent; color:var(--t-mid); cursor:pointer;}
+.pc-periode[aria-pressed="true"]{border-color:var(--t-cyan); color:var(--t-cyan);}
+.card{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
+.pc-synthese{font-size:16px; font-weight:600; line-height:1.4;}
+.pc-portee{font-size:12.5px; color:var(--t-mid); line-height:1.5; margin-top:6px;}
+.pc-etat{font-size:14.5px; line-height:1.5;}
+.pc-liste{list-style:none; margin-top:12px;}
+.pc-ligne{border-top:1px solid var(--t-line); padding:10px 0;}
+.pc-ligne-tete{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px;}
+.pc-nom{font-size:15px; font-weight:600; min-width:0; overflow-wrap:anywhere;}
+.pc-voir,.pc-btn{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
+.pc-valeurs{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--t-mid); font-variant-numeric:tabular-nums;}
+.pc-detail{margin-top:8px; padding:10px 12px; background:var(--t-raised); border-radius:8px;}
+.pc-detail[hidden]{display:none;}
+.pc-pages{list-style:none; margin-top:6px;}
+.pc-pages li{display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:13px;}
+.pc-page{font-family:var(--t-mono); font-size:12px; min-width:0; overflow-wrap:anywhere;}
+.pc-quand{color:var(--t-mid); font-variant-numeric:tabular-nums; flex-shrink:0;}
+.pc-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
+.pc-erreur .pc-btn{margin-top:8px;}
+.pc-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+</style>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="header nx-entete nx-entete--compact" id="nexus-header">
+    <div class="nx-corps"><div class="nx-titre" id="pcTitre"></div></div><a href="NEXUS-App-v1.html" class="menu-btn" id="pcMenu"></a>
+  </div>
+  <div class="ch-ligne" aria-hidden="true"></div>
+  <p class="sous" id="pcSous"></p>
+  <main id="corps" aria-live="polite">
+    <section class="nsk-sec" data-racine data-state="wait" aria-label="Pages consultées" id="pcSection">
+      <div id="pcContenu">
+        <div class="nsk" data-k="block" style="height:44px"></div>
+        <div class="nsk" data-k="block" style="height:120px; margin-top:12px"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261223o6"></script>
+<script src="nexus-header-nav.js?v=20261124-1200"></script>
+<script src="nexus-desktop.js?v=20261214q1"></script>
+<script src="nexus-skeleton.js?v=20261214-1200"></script>
+<script src="nexus-reveal.js?v=20261214-1200"></script>
+<script src="nexus-vocabulaire-pages-consultees.js?v=20261223pc1"></script>
+<script src="nexus-pages-consultees.js?v=20261223pc1"></script>
+<script>
+(function () {
+  'use strict';
+  const M = window.NexusPagesConsultees, L = window.NexusVocabPagesConsultees;
+  const corps = document.getElementById('pcContenu'), section = document.getElementById('pcSection');
+  document.getElementById('pcTitre').textContent = L.titre;
+  document.getElementById('pcSous').textContent = L.sous;
+  document.getElementById('pcMenu').textContent = L.menu;
+  let EMPLOYE = null, MODELE = null;
+  function sortir(etat, reveler) {
+    if (window.NexusSkeleton) window.NexusSkeleton.setState(section, etat);
+    if (reveler) section.dispatchEvent(new CustomEvent('nsk-ready', { bubbles: true, detail: { section } }));
+  }
+  // Lecture seule : un appel à la fonction de base, rien d'autre. Aucun calcul dans la page.
+  async function charger(jours) {
+    section.setAttribute('data-state', 'wait');
+    const r = await M.lireResume(nexusClient, EMPLOYE.site_id, jours);
+    if (r.etat === 'erreur') {
+      corps.innerHTML = M.erreurHtml(L); sortir('ready', false);
+      document.getElementById('pcReessayer').addEventListener('click', () => { charger(jours); });
+      return;
+    }
+    MODELE = r.modele;
+    if (window.NexusReveal) window.NexusReveal.init();
+    corps.innerHTML = M.pageHtml(MODELE, L);
+    sortir('ready', true);
+  }
+  corps.addEventListener('click', async ev => {
+    const per = ev.target.closest('.pc-periode');
+    if (per) { await charger(Number(per.getAttribute('data-jours'))); return; }
+    const voir = ev.target.closest('.pc-voir'); if (!voir || !MODELE) return;
+    const zone = document.getElementById(voir.getAttribute('aria-controls'));
+    const ouvert = voir.getAttribute('aria-expanded') === 'true';
+    if (ouvert) { zone.hidden = true; voir.setAttribute('aria-expanded', 'false'); voir.textContent = L.ligne.voir; return; }
+    voir.setAttribute('aria-expanded', 'true'); voir.textContent = L.ligne.masquer; zone.hidden = false;
+    if (zone.getAttribute('data-lu') === '1') return;
+    const lecture = await M.lireDetail(nexusClient, MODELE, voir.closest('.pc-ligne').getAttribute('data-employee'));
+    zone.innerHTML = M.detailHtml(L, lecture, MODELE.fuseau);
+    if (lecture.etat === 'ok') zone.setAttribute('data-lu', '1');
+  });
+  // Échap referme le dépli et rend le focus à son bouton.
+  corps.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    const zone = ev.target.closest('.pc-detail') || (ev.target.closest('.pc-ligne') && ev.target.closest('.pc-ligne').querySelector('.pc-detail:not([hidden])'));
+    if (!zone) return;
+    const bouton = zone.closest('.pc-ligne').querySelector('.pc-voir');
+    zone.hidden = true; bouton.setAttribute('aria-expanded', 'false'); bouton.textContent = L.ligne.voir; bouton.focus();
+  });
+  nexusRequireAuth().then(async employee => {
+    if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
+    EMPLOYE = employee;
+    if (!(employee.role === 'gerant' || employee.est_createur === true)) { corps.innerHTML = '<p class="pc-reserve" data-etat-page="reserve">' + L.reserve + '</p>'; sortir('ready', false); return; }
+    await charger(30);
+  });
+})();
+</script>
+</body>
+</html>

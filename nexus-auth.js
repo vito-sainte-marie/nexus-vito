@@ -277,6 +277,8 @@ const NEXUS_PAGES_CONSULTATION = [
   'NEXUS-Objectifs-Station-v1.html',
   // Mise en route d'une station (MULTISITE-C1) : lecture de pilotage du gérant et du créateur, aucun service à ouvrir.
   'NEXUS-Mise-En-Route-v1.html',
+  // Suivi des pages consultées (SUIVI-PAGES-CONSULTEES) : lecture de pilotage du gérant et du créateur, aucun service à ouvrir.
+  'NEXUS-Pages-Consultees-v1.html',
   'NEXUS-Rapport-v1.html',
   'NEXUS-Journal-v1.html',
   'NEXUS-Tracabilite-v1.html',
