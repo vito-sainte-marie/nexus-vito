@@ -12,7 +12,8 @@ function t(nom, f) { f(); n++; console.log('OK ' + nom); }
 // Affectations de .src tolérées sans versionner : script externe (URL absolue) ou variable alimentée
 // uniquement par des appels versionner (nexus-auth.js : tableaux de NexusBuild.versionner(...)).
 const TOLERES = [
-  { fichier: 'nexus-lecture-code.js', motif: /s\.src\s*=\s*ZXING_URL/ }, // CC-2 : le chargement de ZXing a été déplacé du relevé Dates courtes, même URL absolue
+  { fichier: 'NEXUS-Dates-Courtes-Releve-v1.html', motif: /s\.src\s*=\s*ZXING_URL/ },
+  { fichier: 'nexus-lecture-code.js', motif: /s\.src\s*=\s*ZXING_URL/ }, // reste livré pour la page Contrôle catalogue (CC-3), même URL absolue
   { fichier: 'nexus-auth.js', motif: /s\.src\s*=\s*src\b/ },
   { fichier: 'nexus-charger-pdf.js', motif: /s\.src\s*=\s*src\b/ }
 ];
