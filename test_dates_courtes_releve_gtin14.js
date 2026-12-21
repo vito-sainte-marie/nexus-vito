@@ -58,6 +58,7 @@ function monde() {
   ctx.__DC_TEST__ = true;
   ctx.window.addEventListener = (t, f) => { (ecouteurs.win[t] = ecouteurs.win[t] || []).push(f); };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(`${__dirname}/nexus-lecture-code.js`, 'utf-8'), ctx); // CC-2 : la lecture de code est dans nexus-lecture-code.js (chargé avant la page, comme dans le navigateur)
   vm.runInContext(script, ctx);
   return { dc: ctx.__dc, ctx, els, get, ecouteurs, appels, intervalles, reponses, stockage };
 }
