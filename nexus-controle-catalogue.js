@@ -78,19 +78,18 @@
 
   function estNonClasse(cat) { return !cat || norm(cat) === 'non classe'; }
 
-  // Cas d'une lecture, règle du contrat CC-1 (section identifier) : D aucun article ; E plusieurs articles pour le code ;
-  // B plusieurs catégories vues pour ce code, ou « Non classé »/vide avec une proposition du serveur ; C « Non classé »/vide sans proposition ;
-  // A reconnu, rien à signaler. Jamais déduit d'un nom.
+  // Cas d'une lecture (règle du gérant et D11, validée par Guardian ; le serveur ne change pas) :
+  // D aucun article ; E plusieurs articles pour le code ;
+  // C catégorie de l'import vide ou « Non classé », QUOI QU'IL EN SOIT des catégories vues, avec la proposition du serveur si elle en rend une ;
+  // B catégorie réelle, mais une AUTRE catégorie réelle vue pour ce code dans les imports : jamais de proposition ;
+  // A reconnu, rien à signaler. Jamais déduit d'un nom. « Non classé » n'est pas une catégorie réelle.
   function classer(articles) {
     if (!articles || !articles.length) return { cas: 'D', articles: [] };
     if (articles.length > 1) return { cas: 'E', articles: articles };
     const a = articles[0];
-    const vues = a.categories_vues.filter(function (c, i, t) { return t.indexOf(c) === i; });
-    const proposee = propositionFiable(a);
-    if (vues.length > 1) return { cas: 'B', article: a, proposee: proposee, motif: 'plusieurs' };
-    if (estNonClasse(a.categorie_import)) {
-      return proposee ? { cas: 'B', article: a, proposee: proposee, motif: 'non_classe' } : { cas: 'C', article: a, proposee: null };
-    }
+    if (estNonClasse(a.categorie_import)) return { cas: 'C', article: a, proposee: propositionFiable(a) };
+    const autres = a.categories_vues.filter(function (c, i, t) { return t.indexOf(c) === i && !estNonClasse(c) && norm(c) !== norm(a.categorie_import); });
+    if (autres.length) return { cas: 'B', article: a, proposee: null };
     return { cas: 'A', article: a };
   }
   // Une catégorie proposée n'est montrée que si la source la donne et qu'elle diffère de la catégorie de l'import.
@@ -105,7 +104,7 @@
       p_site: p.site, p_tournee: p.tournee, p_cas: p.cas, p_cle_article: p.cle,
       p_code_lu: borne(p.codeLu, 48), p_designation: borne(p.designation, 200),
       p_categorie_import: borne(p.categorieImport, 80),
-      p_categorie_proposee: (p.cas === 'B' || p.cas === 'C') ? borne(p.categorieProposee, 80) : null,
+      p_categorie_proposee: p.cas === 'C' ? borne(p.categorieProposee, 80) : null, // jamais en B, D, E : seule la catégorie existante proposée d'un « Sans catégorie » part
       p_motif: borne(p.motif, 200),
     }).then(function (r) {
       if (!r.ok) return r;

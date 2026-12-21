@@ -43,17 +43,15 @@
       B: {
         etiquette: 'Classement à vérifier',
         importLibelle: 'Catégorie de l’import',
-        propositionLibelle: 'Catégorie proposée',
         motif: 'Le même code porte plusieurs catégories dans les imports.',
-        motifNonClasse: 'Ce code est classé dans un autre import, mais pas dans le dernier.',
         aucune: 'aucune',
-        sansProposition: 'Aucune catégorie n’est proposée : le classement est seulement à vérifier.',
         suite: 'Scan suivant',
         note: 'Anomalie enregistrée, la tournée continue.',
       },
       C: {
         etiquette: 'Sans catégorie',
         importLibelle: 'Catégorie de l’import',
+        propositionLibelle: 'Catégorie existante proposée',
         aucune: 'aucune',
         ligne: 'Cas soumis au manager ou au gérant.',
         suite: 'Scan suivant',
@@ -71,7 +69,7 @@
         memeProduit: 'Même produit que cet article ?',
         gestionSeule: 'Seule la gestion peut rattacher ce code. Votre proposition est enregistrée, la tournée continue.',
         signaler: 'Signaler comme non identifié',
-        note: 'Un rapprochement n’est que proposé : seul le gérant le confirme. Aucune fiche n’est créée.',
+        note: 'Un rapprochement n’est que proposé tant que la gestion ne l’a pas confirmé. Aucune fiche n’est créée.',
         motifRapprochement: function (libelle) { return 'Rapprochement proposé : ' + libelle; },
       },
       E: {

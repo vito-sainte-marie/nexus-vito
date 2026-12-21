@@ -194,8 +194,11 @@ function rafraichirCompteur(){
     if(r.ok&&r.data&&typeof r.data.observations==='number'&&el) el.textContent=V.scan.lus(r.data.observations);
   });
 }
+/* Le champ du code est vidé dès que sa valeur est prise (A, B, C, D, E, repli, erreur, réseau) : une douchette ne doit jamais ajouter le scan suivant au texte restant. */
+function viderChamp(){var c=document.getElementById('champEan');if(c){c.value='';if(modeSaisie()==='douchette'&&c.focus) c.focus();}}
 function reconnaitre(texte,camera){
   if(camera&&(!lecture.actif()||lecture.bloque())) return;
+  viderChamp();
   var r=L.analyserCode(texte);
   if(!r){dire(V.scan.codeNonReconnu);return;}
   if(r.etat==='cle_invalide'||r.etat==='refuse'){dire(V.scan.codeIllisible);return;}
@@ -225,7 +228,7 @@ function paramsDe(c,extra){
     cle:C.cleArticle(L.gtin14,a.ean||c.r.brut||c.r.ean,a.libelle||(extra&&extra.designation)), /* clé de l'article principal (son ean rendu par identifier), pas du code scanné : un code rattaché ne crée pas un second article */
     codeLu:c.r.brut||c.r.ean||null,designation:a.libelle||(extra&&extra.designation)||null,
     categorieImport:a.categorie_import||null,categorieProposee:c.proposee||null,motif:null};
-  if(c.cas==='B') p.motif=c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif;
+  if(c.cas==='B') p.motif=V.cas.B.motif;
   if(extra&&extra.motif) p.motif=extra.motif;
   return p;
 }
@@ -260,11 +263,11 @@ function afficher(){
     h+=carte('ok',{cas:'A',libelle:V.cas.A.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.A.ligne(a.categorie_import||''))+'</p>'+rattacheHtml(a)+varianteHtml(c.retour));
   } else if(c.cas==='B'){
     h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||V.cas.B.aucune)+'.</p>'+
-      (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.B.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'<p class="mid" style="margin-top:8px">'+esc(V.cas.B.sansProposition)+'</p>')+
-      '<p class="mid" style="margin-top:8px">'+esc(c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
+      '<p class="mid" style="margin-top:8px">'+esc(V.cas.B.motif)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button><p class="mid">'+esc(V.cas.B.note)+'</p>';
   } else if(c.cas==='C'){
     h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||V.cas.C.aucune)+'.</p>'+
+      (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.C.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'')+
       '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button><p class="mid">'+esc(V.cas.C.note)+'</p>';
   } else if(c.cas==='D'){

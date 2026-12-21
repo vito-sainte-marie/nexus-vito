@@ -26,7 +26,7 @@ function gen(corps) { // corps de 7, 11 ou 12 chiffres : ajoute la clé mod-10
   for (let i = 0; i < d.length - 1; i++) s += parseInt(d[d.length - 2 - i], 10) * (i % 2 === 0 ? 3 : 1);
   return corps + String((10 - s % 10) % 10);
 }
-const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012'), f: gen('471234567890'), g: gen('820123456789'), h: gen('690123456789'), z: gen('999000111222') };
+const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012'), f: gen('471234567890'), g: gen('820123456789'), h: gen('690123456789'), z: gen('999000111222'), y: gen('512345678901') };
 
 // ---------- Faux serveur ----------
 const PARAMS_SIGNALER = ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif'];
@@ -37,6 +37,7 @@ function fauxServeur(lecture) {
       { code: CODES.a, libelle: 'Produit exemple A', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'], autres: [CODES.h] },
       { code: CODES.b, libelle: 'Produit exemple B', imp: 'Non classé', vues: ['Catégorie exemple 1', 'Non classé'] },
       { code: CODES.f, libelle: 'Produit exemple F2', imp: 'Catégorie exemple 2', vues: ['Catégorie exemple 1', 'Catégorie exemple 2', 'Catégorie exemple 3'] },
+      { code: CODES.y, libelle: 'Produit exemple Y', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1', 'Non classé'] },
       { code: CODES.g, libelle: 'Produit exemple G2', imp: null, vues: ['Catégorie exemple 1'] },
       { code: CODES.c, libelle: 'Produit exemple C', imp: 'Non classé', vues: ['Non classé'] },
       { code: CODES.e, libelle: 'Article exemple E1', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'] },
@@ -109,15 +110,23 @@ function fauxServeur(lecture) {
 // ---------- Monde : page + modules dans un contexte vm ----------
 function monde(src, opts) {
   opts = opts || {};
-  const els = {}; const ecoute = { doc: {} }; let camera = 0;
+  const els = {}; const ecoute = { doc: {} }; let camera = 0; const stock = {};
   const mk = (id) => { const at = {}; return { id, innerHTML: '', textContent: '', value: '', hidden: false, style: {}, classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
     setAttribute(k, v) { at[k] = v; }, getAttribute(k) { return at[k]; }, addEventListener() {}, focus() {}, appendChild() {}, closest() { return null; } }; };
-  const get = (id) => (els[id] = els[id] || mk(id));
+  const get = (id) => {
+    if (els[id]) return els[id];
+    const e = mk(id); els[id] = e;
+    if (id === 'ecran') { // un rendu complet de l'écran recrée les champs : ils repartent vides (comme innerHTML dans le navigateur)
+      let h = ''; Object.defineProperty(e, 'innerHTML', { get: () => h, set: (v) => { h = v; if (/id="champEan"/.test(v) && els.champEan) els.champEan.value = ''; } });
+    }
+    if (id === 'champEan') { e.focus = () => { e.focus.n = (e.focus.n || 0) + 1; }; }
+    return e;
+  };
   const ctx = {
     console, Date, Math, JSON, parseInt, Promise, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 2)), clearTimeout, String, Number, Object, Array, RegExp, Error, Map, setInterval: () => 1, clearInterval() {},
     document: { body: mk('body'), head: mk('head'), hidden: false, activeElement: null, getElementById: get, createElement: () => mk('x'), querySelector: () => null, querySelectorAll: () => [],
       addEventListener: (t, f) => { (ecoute.doc[t] = ecoute.doc[t] || []).push(f); } },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: (k) => (k in stock ? stock[k] : null), setItem: (k, v) => { stock[k] = String(v); } },
     navigator: { mediaDevices: { getUserMedia: () => { camera++; return Promise.reject(new Error('refus')); } } },
     crypto: { randomUUID: () => nodeCrypto.randomUUID() },
     nexusRequireAuth: () => Promise.resolve(null),
@@ -133,7 +142,7 @@ function monde(src, opts) {
   vm.runInContext(scriptDe(src.page), ctx);
   const clic = (act, data) => { const b = { getAttribute: (k) => (k === 'data-act' ? act : (data || {})[k]) }; (ecoute.doc.click || []).forEach((f) => f({ target: { closest: () => b } })); };
   const saisie = (id, v) => (ecoute.doc.input || []).forEach((f) => f({ target: { id, value: v } }));
-  return { ctx, cc: ctx.__cc, serveur, get, clic, saisie, lecture, camera: () => camera, racine: () => els.ecran ? els.ecran.innerHTML : '', res: () => els.zoneResultat ? els.zoneResultat.innerHTML : '' };
+  return { ecoute, ctx, cc: ctx.__cc, serveur, get, clic, saisie, lecture, camera: () => camera, racine: () => els.ecran ? els.ecran.innerHTML : '', res: () => els.zoneResultat ? els.zoneResultat.innerHTML : '' };
 }
 const tick = () => new Promise((r) => setTimeout(r, 4)); // les temporisations de la page sont ramenées à 2 ms dans le faux contexte
 const EMP = { id: 'emp-1', role: 'renfort', est_createur: false, site_id: 'site-fictif' };
@@ -167,20 +176,44 @@ async function epreuves(src) {
     if (!s || s.args.p_cas !== 'C' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== null) ko('C : signalement cas C, catégorie de l’import « Non classé », sans proposition inventée');
     if (s.args.p_cas !== 'C' || !/Sans catégorie/.test(h) || !/Catégorie de l’import : Non classé/.test(sansTags(h).replace(/\s+/g, ' ')) || /proposée/.test(h)) ko('C : libellés (« Sans catégorie », catégorie de l’import), aucune proposition sans source');
   }
-  // 3. B : la catégorie de l'import et la catégorie proposée sont deux libellés distincts ; la proposition ne vient que du serveur.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.b, false); await tick(8);
+  // 3. C avec proposition du serveur ; B sans jamais de proposition ; « Non classé » n'est pas une catégorie réelle.
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.b, false); await tick();
     const s = appelsSignaler(m)[0]; const h = sansTags(m.res()).replace(/\s+/g, ' ');
-    if (!s || s.args.p_cas !== 'B' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== 'Catégorie exemple 1') ko('B (Non classé et une proposition) : signalement cas B avec catégorie de l’import et catégorie proposée distinctes');
-    if (!/Catégorie de l’import : Non classé/.test(h) || !/Catégorie proposée Catégorie exemple 1/.test(h)) ko('B : « Catégorie de l’import » et « Catégorie proposée » doivent être deux libellés distincts');
-    const vide = await demarre(src); vide.cc.reconnaitre(CODES.g, false); await tick(8);
+    if (!s || s.args.p_cas !== 'C' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== 'Catégorie exemple 1') ko('« Non classé » avec une proposition du serveur (même avec plusieurs catégories vues) : cas C, la catégorie proposée part');
+    if (!/Sans catégorie/.test(h) || /Classement à vérifier/.test(h) || !/Catégorie de l’import : Non classé/.test(h) || !/Catégorie existante proposée Catégorie exemple 1/.test(h)) ko('C : « Sans catégorie », catégorie de l’import et catégorie existante proposée distinctes');
+    const vide = await demarre(src); vide.cc.reconnaitre(CODES.g, false); await tick();
     const sv = appelsSignaler(vide)[0];
-    if (!sv || sv.args.p_cas !== 'B' || sv.args.p_categorie_import !== null || sv.args.p_categorie_proposee !== 'Catégorie exemple 1' || !/Catégorie proposée/.test(vide.res()) || !/classé dans un autre import/.test(vide.res())) ko('B (catégorie de l’import vide, une seule autre catégorie vue) : cas B avec proposition du serveur et motif propre');
-    const sans = await demarre(src); sans.cc.reconnaitre(CODES.f, false); await tick(8);
-    if (!sans.serveur.appels.length || appelsSignaler(sans)[0].args.p_cas !== 'B' || /Catégorie proposée/.test(sansTags(sans.res())) || !/Classement à vérifier/.test(sans.res()) || appelsSignaler(sans)[0].args.p_categorie_proposee !== null) ko('B (plusieurs catégories, aucune proposition fiable) : « Classement à vérifier », aucune catégorie proposée, null envoyé');
-    const egal = await demarre(src); egal.serveur.catalogue[2].forcer = 'Catégorie exemple 2'; egal.cc.reconnaitre(CODES.f, false); await tick(8);
-    if (appelsSignaler(egal)[0].args.p_categorie_proposee !== null || /Catégorie proposée/.test(sansTags(egal.res()))) ko('Une proposition égale à la catégorie de l’import n’est jamais montrée ni envoyée');
-    const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick(8);
+    if (!sv || sv.args.p_cas !== 'C' || sv.args.p_categorie_import !== null || sv.args.p_categorie_proposee !== 'Catégorie exemple 1' || !/Catégorie existante proposée/.test(vide.res())) ko('Catégorie de l’import vide avec une proposition du serveur : cas C avec proposition');
+    const sans = await demarre(src); sans.cc.reconnaitre(CODES.f, false); await tick();
+    const sf = appelsSignaler(sans)[0];
+    if (!sf || sf.args.p_cas !== 'B' || sf.args.p_categorie_proposee !== null || /proposée/.test(sansTags(sans.res())) || !/Classement à vérifier/.test(sans.res()) || sf.args.p_motif !== 'Le même code porte plusieurs catégories dans les imports.') ko('B (catégorie réelle, autres catégories réelles vues) : « Classement à vérifier », aucune proposition, motif « Le même code porte plusieurs catégories dans les imports. »');
+    const forc = await demarre(src); forc.serveur.catalogue[2].forcer = 'Catégorie exemple 1'; forc.cc.reconnaitre(CODES.f, false); await tick();
+    if (appelsSignaler(forc)[0].args.p_cas !== 'B' || appelsSignaler(forc)[0].args.p_categorie_proposee !== null || /proposée/.test(sansTags(forc.res()))) ko('B : même si le serveur rendait une proposition, elle n’est ni montrée ni envoyée');
+    const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick();
     if (appelsSignaler(nc)[0].args.p_categorie_proposee !== null) ko('Une proposition « Non classé » n’est jamais envoyée');
+    const egal = await demarre(src); egal.serveur.catalogue[1].forcer = 'Non classé'; egal.serveur.catalogue[0].forcer = 'Catégorie exemple 1'; egal.cc.reconnaitre(CODES.a, false); await tick();
+    if (appelsSignaler(egal)[0].args.p_cas !== 'A' || appelsSignaler(egal)[0].args.p_categorie_proposee !== null) ko('A : aucune proposition envoyée');
+    const y = await demarre(src); y.cc.reconnaitre(CODES.y, false); await tick();
+    if (appelsSignaler(y)[0].args.p_cas !== 'A') ko('« Non classé » vu pour un code qui a une catégorie réelle ne fait pas un B : cas A');
+  }
+  // 3 quater. Champ du code : vidé après chaque lecture (A, B, C, D, E, erreur, réseau), focus remis en mode douchette ; deux scans de suite donnent deux codes distincts.
+  { const m = await demarre(src); m.clic('mode', { 'data-m': 'douchette' }); await tick();
+    const champ = () => m.get('champEan');
+    const scan = async (code) => { champ().value = champ().value + code; (m.ecoute.doc.keydown || []).forEach((f) => f({ target: champ(), key: 'Enter', preventDefault() {} })); await tick(); };
+    for (const [nom, c, avant] of [['A', CODES.a], ['B', CODES.f], ['C', CODES.c], ['D', CODES.z], ['E', CODES.e]]) {
+      const f0 = champ().focus.n || 0; await scan(c);
+      if (champ().value !== '') ko('Champ du code non vidé après ' + nom + ' (douchette)');
+      if ((champ().focus.n || 0) <= f0) ko('Focus non remis dans le champ après ' + nom + ' (douchette)');
+      m.clic('suivant'); m.cc.ecranScan(); await tick(); m.clic('mode', { 'data-m': 'douchette' }); await tick();
+    }
+    const d = await demarre(src); d.clic('mode', { 'data-m': 'douchette' }); await tick();
+    const ch = () => d.get('champEan'); const sc = async (code) => { ch().value += code; (d.ecoute.doc.keydown || []).forEach((f) => f({ target: ch(), key: 'Enter', preventDefault() {} })); await tick(); };
+    await sc(CODES.a); await sc(CODES.c);
+    const cles = appelsSignaler(d).map((x) => x.args.p_cle_article);
+    if (cles.length !== 2 || cles[0] === cles[1] || cles[1] !== 'gtin14:' + ('00' + CODES.c).slice(-14)) ko('Deux scans douchette à la suite : deux codes distincts, le second sans reste du premier');
+    const e = await demarre(src); e.clic('mode', { 'data-m': 'douchette' }); await tick(); e.serveur.reseau = true;
+    e.get('champEan').value = CODES.a; (e.ecoute.doc.keydown || []).forEach((f) => f({ target: e.get('champEan'), key: 'Enter', preventDefault() {} })); await tick();
+    if (e.get('champEan').value !== '' || !(e.get('champEan').focus.n > 0)) ko('Champ vidé et focus remis aussi après une erreur réseau');
   }
   // 3 bis. Codes secondaires : un code rattaché est reconnu (catégorie de l'article principal), jamais D ; la clé est celle de l'article.
   for (const sans of [false, true]) {
@@ -280,7 +313,7 @@ async function epreuves(src) {
     const base = { site: 'site-fictif', tournee: TOUR, cas: 'D', cle: 'gtin14:00005449000009', codeLu: '1', designation: 'x', categorieImport: 'Cat', categorieProposee: 'Autre', motif: 'm' };
     const res = await C.signaler((n, a) => m.serveur.rpc(n, a), base);
     if (!res.ok || m.serveur.appels.filter((a) => a.nom === 'controle_catalogue_signaler')[0].args.p_categorie_proposee !== null) ko('Un cas D n’envoie jamais de catégorie proposée');
-    const x = await C.signaler((n, a) => m.serveur.rpc(n, a), Object.assign({}, base, { cas: 'B', categorieImport: 'Cat', categorieProposee: 'Cat' }));
+    const x = await C.signaler((n, a) => m.serveur.rpc(n, a), Object.assign({}, base, { cas: 'C', categorieImport: 'Cat', categorieProposee: 'Cat' }));
     if (x.ok || x.code !== 'valeur_invalide') ko('Une proposition égale à la catégorie de l’import est refusée par le serveur et l’erreur est rendue');
     const court = await C.chercherProduits((n, a) => m.serveur.rpc(n, a), 'site-fictif', 'a', 20);
     if (court.ok || court.code !== 'valeur_invalide') ko('Une requête d’un caractère est refusée par le serveur (valeur_invalide) et l’erreur est rendue');
@@ -310,6 +343,7 @@ async function epreuves(src) {
   if (/—|–/.test(src.vocab)) ko('Langue : aucun tiret long dans les libellés');
   if (/Contr[ôo]le-Catalogue|controle-catalogue/i.test(src.navigation + src.recherche)) ko('Lot 1 : aucune entrée de menu ni de recherche (nexus-navigation.js, nexus-recherche.js)');
   if ((pageJs.match(/C\.rattacher\(/g) || []).length !== 1 || !/function memeProduit\(p\)\{[^]*?C\.rattacher\(/.test(pageJs) || !/act==='meme-produit'/.test(pageJs)) ko('Rattachement : un seul appel C.rattacher, dans memeProduit, déclenché par le geste meme-produit');
+  if (/seul le gérant/i.test(src.page + src.vocab) || !/tant que la gestion ne l’a pas confirmé\. Aucune fiche n’est créée\./.test(src.vocab)) ko('Libellé du cas D : « tant que la gestion ne l’a pas confirmé » (le rattachement est posé par la gestion, pas par le seul gérant)');
   // 12. Entrée dans Produits : un seul bloc CC-3, un lien réel.
   { const n = (src.produits.match(/CC-3 : entrée du Contrôle catalogue/g) || []).length;
     if (n !== 1 || (src.produits.match(/\$\{controleCatalogue\}/g) || []).length !== 1 || !/href="NEXUS-Controle-Catalogue-v1\.html" data-controle-catalogue="1"/.test(src.produits) || !/\$\{optima\}\$\{b\('promo'\)\}\$\{b\('scanner'\)\}\$\{controleCatalogue\}/.test(src.produits)) ko('Produits : un seul bloc CC-3, tuile vers NEXUS-Controle-Catalogue-v1.html, après les tuiles existantes'); }
@@ -335,9 +369,9 @@ const MUTANTS = [
   ['NexusLectureCode retiré', muter('page', 'lecture=L.creer(', 'lecture=creerAutre(')],
   ['second BarcodeDetector', muter('page', 'function enScan(on){', "function enScan(on){ if(false) new BarcodeDetector({}); ")],
   ['proposition sans fiabilité (égale à l’import)', muter('module', 'return p && norm(p) !== norm(a.categorie_import) && !estNonClasse(p) ? p : null;', 'return p || null;')],
-  ['proposition inventée à partir de l’import', muter('module', 'return p && norm(p) !== norm(a.categorie_import) && !estNonClasse(p) ? p : null;', 'return p || a.categorie_import || null;')],
-  ['proposition montrée sans source', muter('page', "(c.proposee?'<div class=\"art\" style=\"margin-top:8px\"><span class=\"mid\">'+esc(V.cas.B.propositionLibelle)", "(true?'<div class=\"art\" style=\"margin-top:8px\"><span class=\"mid\">'+esc(V.cas.B.propositionLibelle)")],
-  ['catégorie de l’import et proposée confondues', muter('vocab', "importLibelle: 'Catégorie de l’import',\n        propositionLibelle: 'Catégorie proposée',", "importLibelle: 'Catégorie proposée',\n        propositionLibelle: 'Catégorie proposée',")],
+  ['proposition inventée à partir de l’import (ancienne forme)', muter('module', 'return p && norm(p) !== norm(a.categorie_import) && !estNonClasse(p) ? p : null;', 'return p || a.categorie_import || null;')],
+  ['proposition montrée sans source', muter('page', "(c.proposee?'<div class=\"art\" style=\"margin-top:8px\"><span class=\"mid\">'+esc(V.cas.C.propositionLibelle)", "(true?'<div class=\"art\" style=\"margin-top:8px\"><span class=\"mid\">'+esc(V.cas.C.propositionLibelle)")],
+  ['catégorie de l’import et proposée confondues', muter('vocab', "importLibelle: 'Catégorie de l’import',\n        propositionLibelle: 'Catégorie existante proposée',", "importLibelle: 'Catégorie existante proposée',\n        propositionLibelle: 'Catégorie existante proposée',")],
   ['« corrigé dans Decenium »', muter('vocab', "note: 'Anomalie enregistrée, la tournée continue.',\n      },\n      C:", "note: 'Anomalie enregistrée, corrigé dans Decenium.',\n      },\n      C:")],
   ['D enregistré sans geste', muter('page', "if(d.cas==='D'||d.cas==='E'){lecture.arreter();afficher();return;}", 'if(false){return;}')],
   ['E choisit seul', muter('module', 'if (articles.length > 1) return', 'if (articles.length > 5) return')],
@@ -348,12 +382,20 @@ const MUTANTS = [
   ['compteur de tournée supprimé', muter('page', "if(r.ok&&r.data&&typeof r.data.observations==='number'&&el) el.textContent=V.scan.lus(r.data.observations);", '')],
   ['clé d’article mal formée', muter('module', "return 'gtin14:' + g;", "return 'gtin:' + g;")],
   ['paramètre renommé', muter('module', 'p_cle_article: p.cle,', 'p_cle: p.cle,')],
-  ['proposition envoyée pour D', muter('module', "(p.cas === 'B' || p.cas === 'C') ? borne(p.categorieProposee, 80) : null", 'borne(p.categorieProposee, 80)')],
+  ['proposition envoyée pour D', muter('module', "p.cas === 'C' ? borne(p.categorieProposee, 80) : null", 'borne(p.categorieProposee, 80)')],
+  ['proposition en B (classer, envoi et écran)', (src) => muter('page', "if(c.cas==='B') p.motif=V.cas.B.motif;", "if(c.cas==='B') p.motif=V.cas.B.motif;")(muter('module', "p.cas === 'C' ? borne(p.categorieProposee, 80) : null", "(p.cas === 'B' || p.cas === 'C') ? borne(p.categorieProposee, 80) : null")(muter('module', "if (autres.length) return { cas: 'B', article: a, proposee: null };", "if (autres.length) return { cas: 'B', article: a, proposee: propositionFiable(a) };")(src)))],
+  ['« Non classé » avec proposition en B', muter('module', "if (estNonClasse(a.categorie_import)) return { cas: 'C', article: a, proposee: propositionFiable(a) };", "if (estNonClasse(a.categorie_import)) return propositionFiable(a) ? { cas: 'B', article: a, proposee: propositionFiable(a) } : { cas: 'C', article: a, proposee: null };")],
+  ['« Non classé » compté comme catégorie réelle', muter('module', '&& !estNonClasse(c) && norm(c)', '&& norm(c)')],
+  ['motif de B manquant', muter('page', "if(c.cas==='B') p.motif=V.cas.B.motif;", '')],
+  ['champ du code jamais vidé', muter('page', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;\n  viderChamp();', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;')],
+  ['champ vidé seulement après A, B, C (pas D, E ni erreur)', (src) => muter('page', 'afficher();rafraichirCompteur();relancer(2500);', 'afficher();rafraichirCompteur();viderChamp();relancer(2500);')(muter('page', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;\n  viderChamp();', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;')(src))],
+  ['focus non remis en douchette', muter('page', "if(modeSaisie()==='douchette'&&c.focus) c.focus();", '')],
+  ['libellé « seul le gérant »', muter('vocab', 'tant que la gestion ne l’a pas confirmé', 'tant que le seul gérant ne l’a pas confirmé')],
   ['réseau coupé affiché comme réussi', muter('module', '}, function () { return reseau(); });', '}, function () { return { ok: true, data: {} }; });')],
   ['quantité saisie', muter('page', '<label class="champ">\'+esc(V.scan.champCode)', '<label class="champ"><input type="number" id="champQte">\'+esc(V.scan.champCode)')],
   ['identification sans le site', muter('module', 'p_site: site, p_requete:', 'p_requete:')],
-  ['plusieurs catégories ne donnent plus B', muter('module', 'if (vues.length > 1) return', 'if (vues.length > 99) return')],
-  ['« Non classé » avec proposition reste C', muter('module', 'return proposee ? {', 'return false ? {')],
+  ['autre catégorie réelle ne donne plus B', muter('module', 'if (autres.length) return', 'if (autres.length > 99) return')],
+
   ['désignation non coupée', muter('module', '.trim().slice(0, 80)', '.trim()')],
   ['clé du code scanné au lieu de l’article', muter('page', 'C.cleArticle(L.gtin14,a.ean||c.r.brut||c.r.ean,', 'C.cleArticle(L.gtin14,c.r.brut||c.r.ean,')],
   ['mention de rattachement retirée', muter('page', "return a&&a.par_rattachement?", "return false?")],
