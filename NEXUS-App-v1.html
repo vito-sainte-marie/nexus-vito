@@ -1077,8 +1077,16 @@
   #pulseBandeau .pulse-actions{margin-top:0; position:absolute; top:6px; right:8px; z-index:3;}
   #pulseBandeau .pulse-tech{margin-top:0;}
   #pulseBandeau .pulse-tech summary{min-height:44px; padding:0 10px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel);}
-  #pulseBandeau .pulse-tech[open] > :not(summary){position:relative; z-index:4;}
-  #pulseBandeau .pulse-tech[open]{position:absolute; top:0; right:0; width:min(320px, calc(100vw - 40px)); padding:0 0 10px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  /* PULSE-PROFIL-DECONNEXION : cause du défaut = `.nx-entete{overflow:hidden}` (nexus-entete.css, partagé) coupait le panneau, qui était un enfant absolu du bandeau. Le panneau est maintenant `position:fixed` (le viewport est son bloc conteneur : aucun ancêtre ne le coupe) et le bandeau passe au-dessus du contenu suivant (z-index). */
+  #pulseBandeau{z-index:40;}
+  #pulseBandeau .pulse-panneau{position:fixed; z-index:5; box-sizing:border-box; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:6px 0 0; background:var(--panel); color:var(--text); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  .pulse-panneau .pulse-profil-liens{flex-direction:column; flex-wrap:nowrap; gap:0; margin:4px 16px 0;}
+  .pulse-panneau .pulse-profil-sortie{position:sticky; bottom:0; margin:4px 0 0; padding:0 16px; border-top:1px solid var(--hairline); background:var(--panel);}
+  .pulse-profil-sortie button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
+  .pulse-profil-sortie button:hover{opacity:.8; text-decoration:underline;}
+  .pulse-profil-sortie button:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pulse-panneau .pulse-profil-tech{padding:0 0 8px; font-size:11px; color:var(--text-mid);}
+  .pulse-panneau .pulse-profil-tech ul{margin:0; padding:0 16px 0 28px;}
   body.pulse-gestion .nexus-build-estampille{display:none !important;}   /* PULSE-06 (C), recette du 13/12 : l'estampille de build est une ligne du profil pour la gestion ; !important parce que nexus-build.js la révèle par un style en ligne (display:block) qui l'emportait sur cette règle */
   .pulse-statut{display:flex; align-items:center; gap:8px; margin:4px 16px; font-size:12px; color:var(--text-mid);}
   #pulseAffichage .mm-theme{padding:4px 16px 8px;}
@@ -1129,10 +1137,13 @@
         <div class="pulse-actions">
           <details class="pulse-tech" id="pulseTech">
           <summary aria-label="Profil et informations techniques">Profil</summary>
+          <div class="pulse-panneau" id="pulsePanneau">
           <p class="pulse-statut" id="pulseStatut"><span class="statut-dot" aria-hidden="true"></span>Connecté</p>
           <div id="pulseAffichage"></div>
-          <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><a id="pulseProgression" href="NEXUS-Progression-v1.html">Ma progression et mes séries</a><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><a id="pulseProgression" href="NEXUS-Progression-v1.html">Ma progression et mes séries</a><button type="button" id="pulseVueBureau">Vue bureau</button></p>
+          <p class="pulse-profil-sortie"><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <div class="pulse-profil-tech"><ul id="pulseTechListe"><li>Chargement en cours.</li></ul></div>
+          </div>
         </details>
         </div>
       </div>
@@ -2315,6 +2326,35 @@
     PULSE_TECH.recalcul = new Date().toTimeString().slice(0, 8);
     majBandeauTechnique();
   }
+  // ---- PANNEAU PROFIL (PULSE-PROFIL-DECONNEXION) : placement, fermeture au clic dehors et à Échap, retour du focus sur « Profil ».
+  (function () {
+    const d = document.getElementById('pulseTech'); if (!d) return;
+    const s = d.querySelector('summary'), p = d.querySelector('.pulse-panneau'); if (!s || !p) return;
+    const LARGEUR = 320, MARGE = 12, ECART = 6;
+    function geometrie(r, vw, vh) {
+      const largeur = Math.min(LARGEUR, vw - 2 * MARGE);
+      const gauche = Math.max(MARGE, Math.min(r.right - largeur, vw - largeur - MARGE));
+      const haut = r.bottom + ECART;
+      return { haut: haut, gauche: gauche, largeur: largeur, hauteurMax: Math.max(120, vh - haut - MARGE) };
+    }
+    function placer() {
+      if (!d.open) return;
+      const g = geometrie(s.getBoundingClientRect(), window.innerWidth, window.innerHeight);
+      p.style.top = g.haut + 'px'; p.style.left = g.gauche + 'px'; p.style.width = g.largeur + 'px'; p.style.maxHeight = g.hauteurMax + 'px';
+    }
+    function fermer(rendreLeFocus) { if (!d.open) return; d.open = false; if (rendreLeFocus) s.focus(); }
+    d.addEventListener('toggle', placer);
+    window.addEventListener('resize', placer);
+    window.addEventListener('scroll', placer, { passive: true });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) fermer(true); });
+    document.addEventListener('pointerdown', e => {
+      if (!d.open || d.contains(e.target)) return;
+      const actif = e.target.closest && e.target.closest('a,button,input,select,textarea,summary,[tabindex]');
+      fermer(!actif);
+    }, true);
+    window.NexusPulseProfil = { geometrie: geometrie };
+  })();
+  // ---- FIN DU PANNEAU PROFIL ----
   // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
   const PULSE_TECH = { recalcul: null, dates: [] };
   (function(){ const k = document.getElementById('pulseRechercheTouche'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || '')) k.textContent = '⌘ K'; })();
