@@ -36,7 +36,7 @@ ok(/monterMenuAccueil\(faitsMenu\)/.test(APP) && /estNiveauManager: false/.test(
 
 // ---- En-tête : doublons, statut, loupe ----
 ok(/if \(!estNiveauManager\) document\.getElementById\('sessionInfo'\)\.innerHTML/.test(APP), '« Bonjour … · Se déconnecter » n\'est plus écrit pour la gestion (la salutation est sous le titre Pulse)');
-ok(/body\.pulse-gestion \.header-statut-row, body\.pulse-gestion #sessionInfo\{display:none !important;\}/.test(APP) && /id="pulseStatut"[^>]*>[\s\S]{0,80}Connecté/.test(APP), 'le statut de connexion quitte l\'en-tête et entre dans le profil');
+ok(/body\.pulse-gestion \.header-statut-row, body\.pulse-gestion #sessionInfo\{display:none !important;\}/.test(APP) && /id="pulseStatut"[\s\S]{0,260}id="pulseStatutTexte"/.test(APP) && /const ok = etat === 'connecte', mot = ok \? 'Connecté' : 'Déconnecté'/.test(APP), 'le statut de connexion quitte l\'en-tête et entre dans le profil');
 ok(/id="pulseRecherche"[^>]*hidden/.test(APP) && /loupe\.hidden = false/.test(APP) && !/class="pulse-recherche"/.test(APP), 'la recherche est une loupe de l\'en-tête, visible pour la gestion seulement');
 ok(/\.pulse-loupe-touche\{display:none;/.test(APP) && /@media \(hover:hover\)\{ \.pulse-loupe-touche\{display:inline;\}/.test(APP), '« Ctrl K » / « ⌘ K » masqué sur les écrans tactiles');
 ok(/body\.pulse-gestion \.header\{padding:8px 16px 6px;(?: min-height:0 !important;)?\}/.test(APP) && /\.header-mark-img\{max-height:28px/.test(APP), 'en-tête resserré, logos discrets');

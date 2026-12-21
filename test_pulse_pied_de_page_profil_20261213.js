@@ -22,7 +22,7 @@ ok(/technique\.style\.display = pilote \? 'block' : 'none'/.test(GENERE), 'le st
 const m = /function majBandeauTechnique\(\) \{[\s\S]*?\n  \}\n/.exec(APP);
 ok(!!m, 'la fonction du panneau technique du profil est trouvée');
 const F = m[0];
-['nb.environnement', 'nb.commitCourt', "' · génération ' + nb.id", "' · construit le ' + nb.construitLe", 'générations mélangées'].forEach(t => ok(F.includes(t), 'la ligne du profil porte ' + t));
+['nb.environnement', 'nb.commitCourt', "'Génération : ' + nb.id", "'Construit le : ' + nb.construitLe", 'générations mélangées', "'Commit : ' + (nb.commit"].forEach(t => ok(F.includes(t), 'la ligne du profil porte ' + t));
 
 // Exécution : la ligne produite égale le texte de l'ancienne estampille.
 function rendre(nb) {
@@ -32,16 +32,16 @@ function rendre(nb) {
   const document = { getElementById: () => ({ set innerHTML(v) { this.v = v; }, get innerHTML() { return this.v; } }) };
   const NexusDateDonnees = { formater: d => d };
   const f = new Function('window', 'PULSE_TECH', 'document', 'NexusDateDonnees', F + '; majBandeauTechnique(); return document.getElementById("x");');
-  let sortie = null;
-  const doc = { getElementById: () => ({ set innerHTML(v) { sortie = v; } }) };
+  let sortie = '';
+  const doc = { getElementById: () => ({ set innerHTML(v) { sortie += v; } }) };
   new Function('window', 'PULSE_TECH', 'document', 'NexusDateDonnees', F + '; majBandeauTechnique();')(window, PULSE_TECH, doc, NexusDateDonnees);
   return sortie;
 }
 const h = rendre({ environnement: 'production', commit: 'abcdef0123456789', commitCourt: 'abcdef0', id: '3fa91c0b', construitLe: '2026-12-13T09:00:00Z', coherent: true });
-ok(h.includes('NEXUS production · commit abcdef0 · génération 3fa91c0b · construit le 2026-12-13T09:00:00Z.'), 'la ligne rendue égale l\'ancienne estampille');
+ok(['Version NEXUS : abcdef0', 'Environnement : production', 'Commit : abcdef0123456789', 'Génération : 3fa91c0b', 'Construit le : 2026-12-13T09:00:00Z'].every(t => h.includes(t)), 'le profil porte la version et les références complètes (commit complet, génération, date de construction)');
 ok(!h.includes('mélangées'), 'générations cohérentes : pas d\'avertissement');
-ok(rendre({ environnement: 'production', commitCourt: 'abcdef0', id: 'x', coherent: false }).includes('⚠ générations mélangées'), 'générations mélangées : avertissement conservé');
-ok(rendre({ id: '20260904-0104', commit: 'b2190e5' }).includes('NEXUS build · commit b2190e5 · génération 20260904-0104'), 'ancienne génération sans les nouveaux champs : repli lisible');
+ok(rendre({ environnement: 'production', commitCourt: 'abcdef0', id: 'x', coherent: false }).includes('Attention : générations mélangées'), 'générations mélangées : avertissement conservé, écrit en toutes lettres (aucun emoji d\'état)');
+ok(rendre({ id: '20260904-0104', commit: 'b2190e5' }).includes('Version NEXUS : b2190e5') && rendre({ id: '20260904-0104', commit: 'b2190e5' }).includes('Génération : 20260904-0104'), 'ancienne génération sans les nouveaux champs : repli lisible');
 
 // Mutant : la règle sans !important est rejetée par l'épreuve.
 const mut = APP.replace('{display:none !important;}   /* PULSE-06 (C), recette', '{display:none;}   /* PULSE-06 (C), recette');
