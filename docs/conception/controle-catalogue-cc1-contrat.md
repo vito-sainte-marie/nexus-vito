@@ -61,3 +61,18 @@ Texte fourni par le client, forme `gtin14:<14 chiffres>`, ou `code:<code lu tel 
 ## Ce que le contrat ne couvre pas
 
 Les cas F et G, « vérifiée par import » et la catégorie « doublon possible » (lots 2 et 3). Le calcul de `gtin14` et l'identification d'un code lu contre le catalogue (CC-2 et CC-3, côté lecture). Aucune mesure en base à cette heure.
+
+## `controle_catalogue_identifier` (migration `20261222130000`, lecture du catalogue pour le scan)
+
+`controle_catalogue_identifier(p_site text, p_requete text, p_limite integer default 20) returns jsonb`
+
+- **Droit : le même que `signaler`** (bureau ou renfort du jour). **C'est le seul `SECURITY DEFINER` du lot** (lecture seule de `products`). Raison : `gtin14(text)` est fermé à `authenticated` ; une fonction INVOKER ne pourrait pas l'appeler, et ouvrir une politique de lecture sur `products` ou `gtin14` serait plus large. Le droit et le site sont vérifiés **avant** toute lecture, le filtre de site est dans la requête, la limite est bornée à 50, aucune écriture, aucune colonne de prix, de stock, de marge ou de quantité.
+- `p_requete` : de 2 à 80 caractères. Un code (GTIN ou EAN valide) est cherché par code ; sinon la requête est une **sous-chaîne de désignation** saisie par la personne, **sans aucun score de ressemblance**.
+- Retour : `{ site, articles: [ { libelle, ean, categorie_import, categories_vues, categorie_proposee } ] }`.
+  - `categorie_import` : la catégorie de l'import la plus récente (peut être « Non classé » ou `null`).
+  - `categories_vues` : les catégories distinctes vues pour cet article sur les imports du site, hors vides (« Non classé » y figure s'il a été vu).
+  - Une ligne par article, période la plus récente. Plusieurs lignes pour un même code seulement s'il y a plusieurs articles distincts **dans la même période** (cas E). Des périodes qui se recouvrent ou un libellé renommé d'une période à l'autre ne créent pas de doublon.
+  - `categorie_proposee` : posée par le serveur **seulement** si le code n'a vu qu'**une seule** catégorie autre que « Non classé » et que la plus récente est « Non classé », vide ou différente de cette catégorie ; sinon `null`. Règle déterministe (D8 b), **jamais par ressemblance de nom**.
+- Erreurs P0001 : `non_authentifie`, `droit_refuse` (rôle, service du jour ou site), `valeur_invalide` (requête vide, d'un caractère, de plus de 80).
+- **Cas B ou C à partir de ce retour** (règle de l'auteur, à valider) : produit reconnu avec plusieurs `categories_vues` : **B** ; reconnu avec `categorie_import` « Non classé » et une `categorie_proposee` : **B** avec proposition ; reconnu avec `categorie_import` « Non classé » ou vide et aucune proposition : **C** ; code inconnu : **D** ; plusieurs articles pour le code : **E**. La `categorie_proposee` à passer à `controle_catalogue_signaler` est celle de ce retour.
+- Hors portée : il n'y a **pas d'historique au-delà des imports du site** ; un classement fautif constant sur tous les imports reste invisible.
