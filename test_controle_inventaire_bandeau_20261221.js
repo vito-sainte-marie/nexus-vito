@@ -40,6 +40,11 @@ function epreuves(S) {
   ep('B5 le bandeau nouveau est plus léger que l\'ancien à largeur égale (1600) : poids relevé, pas de régression de chargement', () => {
     const nouveau = ['jour', 'nuit'].map((t) => dimensions('assets/controle/controle-banniere-' + t + '-1600.webp').octets), ancien = ANCIENS.map((f) => fs.statSync(path.join(__dirname, f)).size);
     assert.ok(nouveau[0] <= ancien[0] && nouveau[1] <= ancien[1], 'poids : ' + nouveau + ' contre ' + ancien); });
+  ep('B6 cadrage : à gauche (0% 58%) sur téléphone seulement ; la vue bureau garde 85% 58% ; le composant partagé n\'est pas touché', () => {
+    const base = /\n  \.header\{--banniere-cadrage:(\d+% \d+%)\}/.exec(S.page), tel = /\n  (body:not\(\.nexus-desktop\) \.header)\{--banniere-cadrage:(\d+% \d+%)\}/.exec(S.page);
+    assert.ok(base && tel, 'règles de cadrage introuvables'); assert.strictEqual(base[1], '85% 58%', 'cadrage de la vue bureau'); assert.strictEqual(tel[2], '0% 58%', 'cadrage téléphone');
+    assert.ok(S.page.indexOf(tel[0]) > S.page.indexOf(base[0]), 'la règle téléphone suit la règle de base');
+    assert.ok(/object-position:var\(--banniere-cadrage,85% 58%\)/.test(S.module), 'le module lit la variable'); });
   return E;
 }
 function jouer(S) { const r = []; for (const [n, f] of epreuves(S)) { try { f(); } catch (e) { r.push(n.split(' ')[0] + ' :: ' + String(e.message).split('\n')[0].slice(0, 120)); } } return r; }
@@ -59,6 +64,11 @@ mut('thème inversé (Jour et Nuit échangés)', 'page', J + ', ' + N, "jour: 'a
 mut('même image pour les deux thèmes', 'page', N, "nuit: 'assets/controle/controle-banniere-jour-1600.webp'");
 mut('mauvaise largeur (800 au lieu de 1600)', 'page', J, "jour: 'assets/controle/controle-banniere-jour-800.webp'");
 mut('mécanisme de thème inversé dans le module', 'module', "getAttribute('data-theme') !== 'jour'", "getAttribute('data-theme') === 'jour'");
+mut('cadrage téléphone retiré', 'page', 'body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}', '');
+mut('cadrage téléphone changé (85% 58%)', 'page', 'body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}', 'body:not(.nexus-desktop) .header{--banniere-cadrage:85% 58%}');
+mut('cadrage appliqué aussi à la vue bureau', 'page', 'body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}', 'body .header{--banniere-cadrage:0% 58%}');
+mut('cadrage de base (bureau) changé', 'page', '.header{--banniere-cadrage:85% 58%}', '.header{--banniere-cadrage:0% 58%}');
+mut('module partagé modifié (valeur de repli)', 'module', 'object-position:var(--banniere-cadrage,85% 58%)', 'object-position:var(--banniere-cadrage,0% 58%)');
 mut('un second appel de bandeau ajouté', 'page', "    if (banniere) document.querySelector('.header')", "    const ancienne = NexusBanniereStation.html(siteId, {});\n    if (banniere) document.querySelector('.header')");
 console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nb + ' épreuves, ' + nMut + ' mutants');
 if (echecs.length) { echecs.forEach((e) => console.log(' - ' + e)); process.exit(1); }
