@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#07131E">
+<title>NEXUS : Contrôle catalogue</title>
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Jetons Tempo V2 (mêmes valeurs que NEXUS-Tempo-v2.html). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
+  :root{
+    --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+    --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A;
+    --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+  }
+  :root[data-theme="jour"]{
+    --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3; --t-text:#0F172A; --t-mid:#475569;
+    --t-cyan:#0B7285; --t-green:#047857; --t-amber:#B45309;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--t-bg);color:var(--t-text);font-family:var(--t-sans);min-height:100vh}
+  body{display:flex;justify-content:center;font-variant-numeric:tabular-nums}
+  .app{width:100%;max-width:640px;min-height:100vh;display:flex;flex-direction:column;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  [hidden]{display:none!important}
+
+  /* En-tête : le bandeau du gérant, Jour ou Nuit selon le thème, puis le texte dessous. */
+  .eh{background:var(--t-panel);border-bottom:1px solid var(--t-line)}
+  .eh .ph{display:block;width:100%;aspect-ratio:3/1;max-height:170px;overflow:hidden;background:var(--t-panel)}
+  .eh .ph img{width:100%;height:100%;object-fit:cover;object-position:0% 50%;display:block}
+  .eh .ph .nuit{display:block}.eh .ph .jour{display:none}
+  :root[data-theme="jour"] .eh .ph .nuit{display:none}:root[data-theme="jour"] .eh .ph .jour{display:block}
+  .eh .corps{padding:14px 16px 16px}
+  .surtitre{font:600 11px/1.2 var(--t-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--t-cyan)}
+  .titre{font:600 22px/1.2 var(--t-sans);margin:6px 0 0}
+  .retour{display:inline-flex;align-items:center;min-height:44px;margin:0 16px;font:600 13px var(--t-sans);color:var(--t-mid);text-decoration:none}
+  body.en-scan .eh{display:none}
+  body:not(.en-scan) .barre{display:none}
+
+  /* Barre de scan */
+  .barre{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px;border-bottom:1px solid var(--t-line);background:var(--t-panel);min-height:48px}
+  .barre b{font:600 14px var(--t-sans)}
+  .barre .mid{color:var(--t-mid);font-size:13px}
+
+  main{padding:12px 16px 0;display:flex;flex-direction:column;gap:12px}
+  .pile{display:flex;flex-direction:column;gap:12px}
+  .carte{border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:12px 16px}
+  .q{font:600 11px/1.3 var(--t-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--t-mid);margin:0 0 6px}
+  .txt{font-size:14px}
+  .mid{color:var(--t-mid);font-size:13px}
+  .ligne2{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .regles{border:1px solid var(--t-line);border-radius:12px;background:var(--t-raised);padding:10px 14px;color:var(--t-mid);font-size:12.5px}
+  .regles b{color:var(--t-text);font-weight:600}
+  .regles p+p{margin-top:2px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--t-line);border-radius:8px;background:var(--t-raised);color:var(--t-text);font:600 14px var(--t-sans);cursor:pointer;text-decoration:none}
+  .btn.prim{background:var(--nbe-accent,var(--t-cyan));border-color:var(--nbe-accent,var(--t-cyan));color:var(--nbe-on-accent,var(--t-bg))}
+  .btn.bloc{display:flex;width:100%}
+  .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+  .btn[disabled]{opacity:.55;cursor:not-allowed}
+  .bd{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid currentColor;border-radius:8px;background:color-mix(in srgb,currentColor 10%,transparent);font:600 12px/1 var(--t-sans);white-space:nowrap}
+  .bd.ok{color:var(--nbe-conforme,var(--t-green))}.bd.ver{color:var(--nbe-verifier,var(--t-amber))}.bd.inf{color:var(--nbe-info,var(--t-cyan))}.bd.att{color:var(--nbe-attente,var(--t-mid))}
+    .art{border:1px solid var(--t-line);border-radius:8px;padding:8px 10px;background:var(--t-bg);font-size:13px;width:100%;text-align:left;color:var(--t-text);font-family:var(--t-sans)}
+  .art b{display:block;font-weight:600}
+  .art .mid{display:block}
+  button.art{cursor:pointer;min-height:44px}
+  .liste{display:flex;flex-direction:column;gap:6px;margin-top:8px;list-style:none}
+  .champ{display:block;font-size:12px;color:var(--t-mid)}
+  .champ input{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border-radius:8px;border:1px solid var(--t-line);background:var(--t-raised);color:var(--t-text);font:500 16px var(--t-sans)}
+  .bascule{display:flex;border:1px solid var(--t-line);border-radius:8px;overflow:hidden}
+  .bascule button{flex:1;min-height:44px;border:0;background:transparent;color:var(--t-mid);font:600 13px var(--t-sans);cursor:pointer}
+  .bascule button[aria-pressed="true"]{background:var(--t-raised);color:var(--t-cyan)}
+  .scan{border-radius:12px;overflow:hidden;background:var(--t-panel);border:1px solid var(--t-line);position:relative}
+  .scan video{display:block;width:100%;height:220px;object-fit:cover}
+  .scan .viseur{position:absolute;inset:18% 12%;border:2px solid var(--t-cyan);border-radius:12px;pointer-events:none;opacity:.7}
+  body.resultat .scan video{height:96px}
+  .etat{padding:16px;border:1px dashed var(--t-line);border-radius:12px;text-align:center;color:var(--t-mid);font-size:13px;line-height:1.5}
+  .etat.erreur{border-color:var(--nbe-critique,var(--t-line));color:var(--t-text)}
+  .etat .serveur{display:block;margin-top:6px;color:var(--t-mid);font-size:12px}
+  .etat button{margin-top:12px}
+  .squelette{height:84px;border-radius:12px;background:var(--t-panel);border:1px solid var(--t-line);animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.squelette{animation:none}}
+  #zoneResultat{display:flex;flex-direction:column;gap:12px}
+  #zoneResultat:empty{display:none}
+  .gros{font:600 28px/1.1 var(--t-sans)}
+  .code{font:500 13px var(--t-mono)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="eh" id="enteteControle">
+    <span class="ph">
+      <img class="nuit" src="assets/controle/controle-banniere-nuit-800.webp" srcset="assets/controle/controle-banniere-nuit-800.webp 800w, assets/controle/controle-banniere-nuit-1200.webp 1200w, assets/controle/controle-banniere-nuit-1600.webp 1600w" sizes="(min-width:640px) 640px, 100vw" width="800" height="266" alt="" decoding="async">
+      <img class="jour" src="assets/controle/controle-banniere-jour-800.webp" srcset="assets/controle/controle-banniere-jour-800.webp 800w, assets/controle/controle-banniere-jour-1200.webp 1200w, assets/controle/controle-banniere-jour-1600.webp 1600w" sizes="(min-width:640px) 640px, 100vw" width="800" height="266" alt="" decoding="async">
+    </span>
+    <div class="corps"><div class="surtitre" id="surtitre"></div><h1 class="titre" id="titrePage"></h1></div>
+  </header>
+  <div class="barre" id="barre"><button type="button" class="btn sm" data-act="quitter" id="btnQuitter"></button><b id="barreTitre"></b><span class="mid" id="compteur" aria-live="polite"></span></div>
+  <main id="contenu">
+    <div class="scan" id="zoneScan" hidden><video id="video" playsinline muted></video><div class="viseur"></div></div>
+    <div class="pile" id="ecran"><div class="squelette" aria-label="Chargement"></div><div class="squelette"></div></div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-badge-etat.js?v=20261221-cc3"></script>
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<script src="nexus-auth.js?v=20261223o6"></script>
+<script src="nexus-lecture-code.js?v=20261221-cc2"></script>
+<script src="nexus-vocabulaire-controle-catalogue.js?v=20261221-cc3"></script>
+<script src="nexus-controle-catalogue.js?v=20261221-cc3"></script>
+<script>
+(function(){
+'use strict';
+var V=window.NexusVocabControleCatalogue, C=window.NexusControleCatalogue, L=NexusLectureCode;
+var racine=document.getElementById('ecran');
+var employee=null, tournee=null, courant=null, memoire={};
+var lecture=null;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uuid(){try{return crypto.randomUUID();}catch(e){return 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);}}
+function stoc(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r==null?memoire[k]:r;}localStorage.setItem(k,v);}catch(e){if(v===undefined)return memoire[k];memoire[k]=v;}}
+function rpc(nom,args){return nexusClient.rpc(nom,args);}
+function enScan(on){document.body.classList.toggle('en-scan',!!on);if(!on) document.body.classList.remove('resultat');}
+function titres(){
+  document.getElementById('surtitre').textContent=V.page.surtitre;
+  document.getElementById('titrePage').textContent=V.page.titre;
+  document.getElementById('barreTitre').textContent=V.page.titre;
+  document.getElementById('btnQuitter').textContent=V.scan.quitter;
+}
+function chargement(){racine.innerHTML='<div class="squelette" aria-label="Chargement"></div><div class="squelette"></div>';}
+
+/* ---------- Erreurs : la phrase de NEXUS, puis le message du serveur tel quel ---------- */
+function texteErreur(e){return V.erreurs[e.code]||V.erreurs.inconnue;}
+function blocErreur(e,reessai){
+  return '<div class="etat erreur" role="alert"><strong>'+esc(texteErreur(e))+'</strong>'+(e.texte?'<span class="serveur">'+esc(e.texte)+'</span>':'')+(reessai?'<br><button type="button" class="btn" data-act="'+reessai+'">'+esc(V.erreurs.reessayer)+'</button>':'')+'</div>';
+}
+
+/* ---------- Entrée ---------- */
+function ecranEntree(){
+  lecture.arreter();enScan(false);courant=null;
+  var h='<section class="carte"><p class="q">'+esc(V.entree.question)+'</p><div class="pile"><button type="button" class="btn prim bloc" data-act="demarrer">'+esc(V.entree.scanner)+'</button><a class="btn bloc" href="NEXUS-Produits-v1.html">'+esc(V.page.retour)+'</a></div></section>'+
+    '<div class="regles">'+V.entree.regles.map(function(r){return '<p><b>'+esc(r[0])+'</b> '+esc(r[1])+'</p>';}).join('')+'</div>';
+  racine.innerHTML=h;
+}
+/* Le droit est décidé par la RPC (jamais par le rôle de la fiche). Sonde : une tournée inventée. Un refus de droit ferme la page ;
+   toute autre réponse, y compris « tournée absente », laisse la page ouverte : le serveur retranchera à l'enregistrement. */
+function init(){
+  titres();enScan(false);
+  racine.innerHTML='<div class="etat">'+esc(V.entree.verification)+'</div>';
+  C.compteTournee(rpc,employee.site_id,uuid()).then(function(r){
+    if(!r.ok&&(r.code==='droit_refuse'||r.code==='non_authentifie')){racine.innerHTML=blocErreur(r,null);return;}
+    if(!r.ok&&(r.code==='reseau')){racine.innerHTML='<div class="etat erreur" role="alert"><strong>'+esc(V.erreurs.verification)+'</strong><br><button type="button" class="btn" data-act="init">'+esc(V.erreurs.reessayer)+'</button></div>';return;}
+    ecranEntree();
+  });
+}
+
+/* ---------- Scan ---------- */
+function modeSaisie(){return stoc('nexus_cc_mode_v1')==='douchette'?'douchette':'camera';}
+function dire(t){var e=document.getElementById('scanMsg');if(e) e.textContent=t;}
+function demarrer(){
+  if(!tournee) tournee=uuid();
+  ecranScan();
+}
+function ecranScan(info){
+  enScan(true);courant=null;
+  var m=modeSaisie();
+  racine.innerHTML='<div id="zoneResultat" aria-live="polite">'+(info?'<div class="etat" role="status">'+esc(info)+'</div>':'')+'</div>'+
+    '<div class="bascule" role="group" aria-label="Mode de lecture"><button type="button" data-act="mode" data-m="camera" aria-pressed="'+(m==='camera')+'">'+esc(V.scan.modeCamera)+'</button><button type="button" data-act="mode" data-m="douchette" aria-pressed="'+(m==='douchette')+'">'+esc(V.scan.modeDouchette)+'</button></div>'+
+    '<p class="mid" id="scanMsg">'+esc(m==='camera'?V.scan.aideCamera:V.scan.aideDouchette)+'</p>'+
+    '<label class="champ">'+esc(V.scan.champCode)+'<input id="champEan" inputmode="'+(m==='douchette'?'none':'numeric')+'" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
+    '<button type="button" class="btn" data-act="ean">'+esc(V.scan.validerCode)+'</button>'+
+    '<label class="champ">'+esc(V.scan.champNom)+'<input id="champNom" autocomplete="off" placeholder="'+esc(V.scan.placeholderNom)+'"></label><ul class="liste" id="resultats"></ul>'+
+    '<p class="mid">'+esc(V.scan.aideBas)+'</p><button type="button" class="btn bloc" data-act="fin">'+esc(V.scan.fin)+'</button>';
+  rafraichirCompteur();
+  if(m==='camera') relancer(info?1500:0); else {lecture.arreter();var c=document.getElementById('champEan');L.gardeFocus(c,function(){return modeSaisie()==='douchette'&&document.getElementById('champEan')===c;});}
+}
+/* Le scan suivant est immédiat : la caméra repart seule après chaque lecture (le module la coupe à la première lecture valide). */
+function relancer(blocage){
+  if(modeSaisie()!=='camera') return;
+  lecture.bloquerJusqu(Date.now()+(blocage||0));
+  lecture.montrer(true);
+  if(!lecture.enCours()) lecture.demarrer(true);
+}
+lecture=L.creer({dire:dire,surLecture:reconnaitre});
+function rafraichirCompteur(){
+  C.compteTournee(rpc,employee.site_id,tournee).then(function(r){
+    var el=document.getElementById('compteur');
+    if(r.ok&&r.data&&typeof r.data.observations==='number'&&el) el.textContent=V.scan.lus(r.data.observations);
+  });
+}
+function reconnaitre(texte,camera){
+  if(camera&&(!lecture.actif()||lecture.bloque())) return;
+  var r=L.analyserCode(texte);
+  if(!r){dire(V.scan.codeNonReconnu);return;}
+  if(r.etat==='cle_invalide'||r.etat==='refuse'){dire(V.scan.codeIllisible);return;}
+  if(r.etat==='incomplet'){dire(V.scan.codeIncomplet);return;}
+  lecture.montrer(false);
+  traiterCode(r,camera);
+}
+function traiterCode(r,camera){
+  C.chercherProduits(rpc,r.g14,20).then(function(x){
+    if(!x.ok){montrerErreur(x,camera);return;}
+    var d=C.classer(x.articles);
+    courant={r:r,cas:d.cas,article:d.article||null,articles:d.articles||null,proposee:d.proposee||null,camera:!!camera};
+    if(d.cas==='D'||d.cas==='E'){lecture.arreter();afficher();return;}
+    enregistrer(courant);
+  });
+}
+function montrerErreur(e,camera){
+  var z=document.getElementById('zoneResultat');
+  if(z) z.innerHTML=blocErreur(e,'reprendre');
+  if(camera) relancer(1500);
+}
+
+/* ---------- Enregistrement : une RPC, jamais une écriture directe ---------- */
+function paramsDe(c,extra){
+  var a=c.article||{};
+  var p={site:employee.site_id,tournee:tournee,cas:c.cas,
+    cle:C.cleArticle(L.gtin14,c.r.brut||c.r.ean,a.libelle||(extra&&extra.designation)),
+    codeLu:c.r.brut||c.r.ean||null,designation:a.libelle||(extra&&extra.designation)||null,
+    categorieImport:a.categorie_import||null,categorieProposee:c.proposee||null,motif:null};
+  if(c.cas==='B') p.motif=V.cas.B.motif;
+  if(extra&&extra.motif) p.motif=extra.motif;
+  return p;
+}
+function enregistrer(c,extra){
+  return C.signaler(rpc,paramsDe(c,extra)).then(function(s){
+    if(!s.ok){c.erreur=s;afficher();if(c.camera) relancer(1500);return;}
+    c.retour=s;c.erreur=null;
+    if(c.cas==='D'||c.cas==='E'){var v=s.variante==='neuve'?V.scan.enregistre:(s.variante==='deja_dans_tournee'?V.variante.dejaDansTournee:V.variante.dejaSignalee(V.statuts[s.data.statut]||''));ecranScan(v);return;}
+    afficher();rafraichirCompteur();relancer(2500);
+  });
+}
+
+/* ---------- Une seule réponse à l'écran, selon le cas ---------- */
+function varianteHtml(s){
+  if(!s||!s.ok) return '';
+  if(s.variante==='deja_dans_tournee') return '<p class="mid" style="margin-top:8px">'+esc(V.variante.dejaDansTournee)+'</p>';
+  if(s.variante==='deja_signalee') return '<p class="mid" style="margin-top:8px">'+esc(V.variante.dejaSignalee(V.statuts[s.data.statut]||''))+'</p>';
+  return '';
+}
+function carte(etiquetteClasse,etiquette,corps){
+  return '<section class="carte"><div class="ligne2"><span class="bd '+etiquetteClasse+'">'+esc(etiquette.libelle)+'</span></div>'+corps+'</section>';
+}
+function afficher(){
+  var c=courant,z=document.getElementById('zoneResultat');if(!c||!z) return;
+  document.body.classList.add('resultat');
+  var h='';
+  if(c.erreur) h+=blocErreur(c.erreur,'reprendre-signal');
+  var a=c.article||{},nom=esc(a.libelle||'');
+  if(c.cas==='A'){
+    h+=carte('ok',{cas:'A',libelle:V.cas.A.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.A.ligne(a.categorie_import||''))+'</p>'+varianteHtml(c.retour));
+  } else if(c.cas==='B'){
+    h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||'')+'.</p>'+
+      (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.B.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'<p class="mid" style="margin-top:8px">'+esc(V.cas.B.sansProposition)+'</p>')+
+      '<p class="mid" style="margin-top:8px">'+esc(V.cas.B.motif)+'</p>'+varianteHtml(c.retour))+
+      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button><p class="mid">'+esc(V.cas.B.note)+'</p>';
+  } else if(c.cas==='C'){
+    h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||'')+'.</p>'+
+      (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.C.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'')+
+      '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+varianteHtml(c.retour))+
+      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button><p class="mid">'+esc(V.cas.C.note)+'</p>';
+  } else if(c.cas==='D'){
+    var code=c.r.brut||c.r.ean||'';
+    h+=carte('ver',{cas:'D',libelle:V.cas.D.etiquette},'<p class="txt" style="margin-top:10px"><b>'+esc(V.cas.D.codeLu(code))+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.D.aucun)+'</p>'+
+      '<label class="champ" style="margin-top:8px">'+esc(V.cas.D.champDesignation)+'<input id="champDesig" autocomplete="off" placeholder="'+esc(V.cas.D.placeholderDesignation)+'" value="'+esc(c.designation||'')+'"></label>'+
+      '<p class="q" style="margin-top:12px">'+esc(V.cas.D.correspondances)+'</p><ul class="liste" id="correspondances">'+correspondancesHtml(c)+'</ul>'+
+      '<p class="mid" style="margin-top:8px">'+esc(V.cas.D.note)+'</p>'+varianteHtml(c.retour))+
+      '<button type="button" class="btn prim bloc" data-act="non-identifie">'+esc(V.cas.D.signaler)+'</button>';
+  } else if(c.cas==='E'){
+    var code2=c.r.brut||c.r.ean||'';
+    h+=carte('ver',{cas:'E',libelle:V.cas.E.etiquette},'<p class="txt" style="margin-top:10px"><b>'+esc(V.cas.E.codeLu(code2))+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.E.ambiguite)+'</p>'+
+      '<ul class="liste">'+c.articles.map(function(p){return '<li class="art"><b>'+esc(p.libelle||'')+'</b><span class="mid">'+esc(p.categorie_import||'')+'</span></li>';}).join('')+'</ul>'+varianteHtml(c.retour))+
+      '<button type="button" class="btn prim bloc" data-act="valider-e">'+esc(V.cas.E.valider)+'</button><p class="mid">'+esc(V.cas.E.note)+'</p>';
+  }
+  z.innerHTML=h;
+}
+function correspondancesHtml(c){
+  if(!c.candidates) return '';
+  if(!c.candidates.length) return '<li class="mid">'+esc(V.cas.D.aucuneCorrespondance)+'</li>';
+  return c.candidates.map(function(p,i){return '<li><div class="art"><b>'+esc(p.libelle||'')+'</b><span class="mid">'+esc(p.categorie_import||'')+'</span></div><button type="button" class="btn sm" style="margin-top:6px" data-act="rapprocher" data-i="'+i+'">'+esc(V.cas.D.rapprocher)+'</button></li>';}).join('');
+}
+
+/* ---------- Recherche par nom (écran de scan et cas D) ---------- */
+var minuteur=null;
+function chercherNom(q){
+  var ul=document.getElementById('resultats');if(!ul) return;
+  if(q.trim().length<2){ul.innerHTML='';return;}
+  C.chercherProduits(rpc,q,20).then(function(r){
+    if(!r.ok){ul.innerHTML='<li class="etat">'+esc(V.scan.lectureImpossible)+'</li>';return;}
+    ul._res=r.articles;
+    ul.innerHTML=r.articles.length?r.articles.map(function(p,i){return '<li><button type="button" class="art" data-act="choisir" data-i="'+i+'"><b>'+esc(p.libelle||'')+'</b><span class="mid">'+esc(p.categorie_import||'')+'</span></button></li>';}).join(''):'<li class="mid">'+esc(V.scan.aucunProduit)+'</li>';
+  });
+}
+function chercherDesignation(q){
+  if(!courant||courant.cas!=='D') return;
+  courant.designation=q;
+  if(q.trim().length<2){courant.candidates=null;maj();return;}
+  C.chercherProduits(rpc,q,20).then(function(r){
+    if(!courant||courant.cas!=='D'||courant.designation!==q) return;
+    courant.candidates=r.ok?r.articles:[];maj();
+  });
+  function maj(){var ul=document.getElementById('correspondances');if(ul) ul.innerHTML=correspondancesHtml(courant);}
+}
+
+/* ---------- Fin des scans ---------- */
+function ecranRecap(){
+  lecture.arreter();enScan(false);
+  racine.innerHTML='<div class="squelette"></div>';
+  C.compteTournee(rpc,employee.site_id,tournee).then(function(r){
+    if(!r.ok){racine.innerHTML=blocErreur(r,'fin');return;}
+    var d=r.data||{},pc=d.par_cas||{};
+    var h='<section class="carte"><p class="q">'+esc(V.recap.question)+'</p><div class="gros">'+esc(V.recap.lus(d.observations||0))+'</div><p class="mid" style="margin-top:6px">'+esc(V.recap.anomalies(d.anomalies||0))+'</p>'+
+      '<ul class="liste">'+['A','B','C','D','E'].map(function(k){return '<li class="ligne2"><span>'+esc(V.recap.parCas[k])+'</span><b>'+(pc[k]||0)+'</b></li>';}).join('')+'</ul></section>'+
+      '<button type="button" class="btn prim bloc" data-act="nouvelle">'+esc(V.recap.nouveau)+'</button><a class="btn bloc" href="NEXUS-Produits-v1.html">'+esc(V.page.retour)+'</a>';
+    racine.innerHTML=h;tournee=null;
+  });
+}
+
+/* ---------- Gestes ---------- */
+document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-act]'):null;if(!b) return;
+  var act=b.getAttribute('data-act');
+  if(act==='init') init();
+  else if(act==='demarrer'||act==='nouvelle') {if(act==='nouvelle') tournee=null;demarrer();}
+  else if(act==='quitter') ecranEntree();
+  else if(act==='mode'){stoc('nexus_cc_mode_v1',b.getAttribute('data-m'));ecranScan();}
+  else if(act==='ean'){var c=document.getElementById('champEan');if(c&&c.value) reconnaitre(c.value,false);}
+  else if(act==='fin') ecranRecap();
+  else if(act==='suivant'||act==='reprendre'){courant=null;ecranScan();}
+  else if(act==='reprendre-signal'&&courant){enregistrer(courant,courant.extra);}
+  else if(act==='choisir'){var ul=document.getElementById('resultats'),p=ul&&ul._res&&ul._res[+b.getAttribute('data-i')];if(p) choisirProduit(p);}
+  else if(act==='non-identifie'&&courant){courant.extra={designation:nonVide(courant.designation)};enregistrer(courant,courant.extra);}
+  else if(act==='rapprocher'&&courant){var q=courant.candidates&&courant.candidates[+b.getAttribute('data-i')];if(q){courant.extra={designation:nonVide(courant.designation),motif:V.cas.D.motifRapprochement(q.libelle||'')};enregistrer(courant,courant.extra);}}
+  else if(act==='valider-e'&&courant){courant.extra={motif:V.cas.E.motif((courant.articles||[]).map(function(p){return p.libelle||'';}))};enregistrer(courant,courant.extra);}
+});
+function nonVide(s){var t=String(s==null?'':s).trim();return t?t:null;}
+/* Produit choisi par son nom : un seul article, donc A, B ou C selon sa catégorie. Le code lu est son EAN s'il en a un. */
+function choisirProduit(p){
+  lecture.montrer(false);
+  var d=C.classer([p]);
+  courant={r:{brut:p.ean||null,ean:p.ean||null,g14:null},cas:d.cas,article:p,proposee:d.proposee||null,camera:false};
+  document.getElementById('resultats').innerHTML='';
+  enregistrer(courant);
+}
+document.addEventListener('input',function(e){
+  if(e.target.id==='champNom'){clearTimeout(minuteur);var q=e.target.value;minuteur=setTimeout(function(){chercherNom(q);},250);}
+  if(e.target.id==='champDesig'){clearTimeout(minuteur);var q2=e.target.value;minuteur=setTimeout(function(){chercherDesignation(q2);},250);}
+});
+document.addEventListener('keydown',function(e){
+  if(e.target.id==='champEan'&&e.key==='Enter'){e.preventDefault();reconnaitre(e.target.value,false);}
+});
+
+if(window.__CC_TEST__){
+  window.__cc={reconnaitre:reconnaitre,etat:function(o){if('employee' in o) employee=o.employee;if('tournee' in o) tournee=o.tournee;},lire:function(){return {tournee:tournee,courant:courant};},init:init,ecranScan:ecranScan,afficher:afficher};
+}
+nexusRequireAuth().then(function(emp){if(!emp) return;employee=emp;init();});
+})();
+</script>
+</body>
+</html>
