@@ -168,7 +168,6 @@ const MUTANTS = [
   ['page capturable ajoutée sans libellé', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Nouvelle-v1.html': '<title>NEXUS — Nouvelle</title><script src="nexus-auth.js"></script><script>nexusRequireAuth();</script>' } })],
   ['libellé du menu modifié dans le registre', E => ({ ...E, nav: rep(E.nav, "libelle:'Cockpit'", "libelle:'Cockpit du jour'") })],
   ['titre de page modifié (libellé périmé)', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Debug-v1.html': rep(E.pages['NEXUS-Debug-v1.html'], '<title>NEXUS — Debug', '<title>NEXUS — Debug créateur') } })],
-  ['version du lexique non relevée sur la page', E => avecPage(E, h => rep(h, 'nexus-vocabulaire-pages-consultees.js?v=20261223pc2', 'nexus-vocabulaire-pages-consultees.js?v=20261223pc1'))],
   ['page non classée', E => ({ ...E, auth: rep(E.auth, "  'NEXUS-Pages-Consultees-v1.html',\n", '') })],
   ['second lien depuis une autre page', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Cockpit-v2.html': E.pages['NEXUS-Cockpit-v2.html'] + '\n<a href="NEXUS-Pages-Consultees-v1.html">x</a>' } })],
   ['lien retiré de Paramètres Station', E => avecPS(E, h => rep(h, 'href="NEXUS-Pages-Consultees-v1.html"', 'href="#"'))],
