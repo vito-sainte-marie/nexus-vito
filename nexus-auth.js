@@ -378,6 +378,7 @@ const NEXUS_PAGES_OPERATIONNELLES = [
   'NEXUS-Produits-v1.html',
   'NEXUS-Dates-Courtes-v1.html',
   'NEXUS-Dates-Courtes-Releve-v1.html',
+  'NEXUS-Controle-Catalogue-v1.html',
   'NEXUS-Carburants-v1.html',
   'NEXUS-Carburant-Reception-v1.html',
   'NEXUS-Releves-Piste-v1.html',
