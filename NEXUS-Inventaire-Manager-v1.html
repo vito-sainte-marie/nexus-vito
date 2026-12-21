@@ -65,6 +65,10 @@
   .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
 
   .header{--banniere-cadrage:85% 58%}
+  /* CONTROLE-INVENTAIRE-BANDEAU (21/12/2026) : sur téléphone (hors vue bureau), le bandeau est cadré à gauche : le titre garde son contraste et le bouton Menu quitte les bouteilles claires. La vue bureau garde son cadrage. */
+  body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}
+  /* CONTROLE-INVENTAIRE-BANDEAU : en Nuit, --panel est translucide sur cette page (fond calculé du bouton Menu : rgba(86,199,220,.075), mesuré au banc) : le texte du bouton posait sur l'image. Fond opaque fait du jeton --bg, locale à la page ; le composant partagé n'est pas touché. Le Jour garde son blanc opaque. */
+  :root:not([data-theme="jour"]) .header>.menu-btn{background:var(--bg)}
   .entete-station{font-size:13px;color:var(--text-mid);margin-top:2px}
   .entete-selecteur{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:10px}
   .entete-selecteur .date-input{min-height:44px;flex:0 0 auto;min-width:150px}
@@ -3818,7 +3822,7 @@
     }
     managerCourant = employee;
     siteId = employee.site_id;
-    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/inventaire/inventaire-banniere-claire.webp', nuit: 'assets/inventaire/inventaire-banniere-sombre.webp'}, alt: 'Réserve : étagères de produits et terminal d’inventaire'});
+    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/controle/controle-banniere-jour-1600.webp', nuit: 'assets/controle/controle-banniere-nuit-1600.webp'}, alt: 'Réserve : étagères de produits et terminal d’inventaire'});
     if (banniere) document.querySelector('.header').insertAdjacentHTML('afterbegin', banniere);
     NexusBanniereStation.suivreTheme();
     try {
