@@ -10,7 +10,7 @@ const PAGE = 'NEXUS-Pages-Consultees-v1.html';
 const nu = s => s.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 function etat() {
   const pages = {}; for (const f of fs.readdirSync(__dirname)) if (/^NEXUS-.*\.html$/.test(f)) pages[f] = lire(f);
-  return { pages, mod: lire('nexus-pages-consultees.js'), lex: lire('nexus-vocabulaire-pages-consultees.js'), auth: lire('nexus-auth.js') };
+  return { pages, nav: lire('nexus-navigation.js'), desktop: lire('nexus-desktop.js'), mod: lire('nexus-pages-consultees.js'), lex: lire('nexus-vocabulaire-pages-consultees.js'), auth: lire('nexus-auth.js') };
 }
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -64,7 +64,34 @@ async function epreuve(E) {
   const ch = JSON.stringify(f.j.chaine);
   c(d.etat === 'ok' && f.j.from.join() === 'pages_consultees' && ch === JSON.stringify([['select', 'page, vue_le'], ['eq', 'site', 'site-test-a'], ['eq', 'employee_id', 'id-b'], ['gte', 'vue_le', MODELE.borne_du], ['lt', 'vue_le', MODELE.borne_au], ['order', 'vue_le', { ascending: false }], ['limit', 100]]), 'détail : select page, vue_le ; site, employé, bornes de la fonction ; ordre décroissant ; limite 100');
   c(!/count|sum\(|avg\(|group/i.test(ch), 'détail : aucun agrégat côté client');
-  c(M.detailHtml(L, d, 'Europe/Paris').includes('NEXUS-Cockpit-v2') && M.detailHtml(L, { etat: 'ok', lignes: [] }, 'Europe/Paris').includes(L.detail.vide) && M.detailHtml(L, { etat: 'erreur' }, 'Europe/Paris').includes(L.detail.erreur), 'détail : lignes, vide, erreur');
+  // Nom d'écran : le libellé du menu, jamais l'identifiant technique ; un identifiant inconnu reste affiché tel quel, en texte secondaire.
+  const hd = M.detailHtml(L, d, 'Europe/Paris');
+  c(hd.includes('<span class="pc-page">Cockpit</span>') && !hd.includes('NEXUS-Cockpit-v2'), 'détail : « Cockpit » (libellé du menu), pas l\'identifiant technique');
+  const hi = M.detailHtml(L, { etat: 'ok', lignes: [{ page: 'NEXUS-Inconnue-v9', vue_le: '2026-12-21T06:42:00+00:00' }] }, 'Europe/Paris');
+  c(hi.includes('<span class="pc-page pc-page--brut">NEXUS-Inconnue-v9</span>'), 'détail : un identifiant inconnu reste affiché tel quel, en texte secondaire');
+  c(L.libellePage('NEXUS-Inconnue-v9') === null && L.libellePage('constructor') === null && L.libellePage('__proto__') === null && L.libellePage(undefined) === null, 'libellé : inconnu = null (jamais un champ hérité)');
+  // Pages capturables : calculées ici (elles chargent nexus-auth.js et appellent nexusRequire*), non recopiées.
+  const idDe = fn => fn.replace(/\.html$/, '');
+  const titreDe = h => { const t = (h.match(/<title>([^<]*)<\/title>/) || [])[1]; return t === undefined ? null : t.trim().replace(/^NEXUS\s*[—·:]\s*/, '').replace(/\s*·\s*NEXUS$/, ''); };
+  const capturables = Object.keys(E.pages).filter(fn => /nexus-auth\.js/.test(E.pages[fn]) && /nexusRequire[A-Za-z]*\(/.test(E.pages[fn])).sort();
+  c(capturables.length >= 60, 'pages capturables : liste calculée non vide (' + capturables.length + ')');
+  let reg; try { const g = {}; new Function('window', 'globalThis', E.nav + '\nreturn 0;')(g, g); reg = g.NexusNavigation; } catch (x) { reg = null; }
+  c(!!reg, 'registre de navigation chargé');
+  // Exceptions nommées avec leur raison : aucune (toute page capturable a un libellé).
+  const EXCEPTIONS = {};
+  const pulseBarre = /\{ id: 'pulse', libelle: 'Pulse'/.test(E.desktop) && /NEXUS_PULSE_HREF = 'NEXUS-App-v1\.html'/.test(E.desktop) && />Pulse\s*</.test(E.pages['NEXUS-App-v1.html']);
+  c(pulseBarre, 'Pulse : le libellé existe dans la barre mobile de nexus-desktop.js et dans le titre de NEXUS-App-v1.html');
+  for (const fn of capturables) {
+    const id = idDe(fn), lib = L.libellePage(id), m = reg && reg.parHref(fn);
+    if (EXCEPTIONS[id]) continue;
+    if (!lib) { c(false, 'page sans libellé : ' + id); continue; }
+    if (m) c(lib === m.libelle, id + ' : libellé du menu (« ' + m.libelle + ' »), trouvé « ' + lib + ' »');
+    else if (id === 'NEXUS-App-v1') c(lib === 'Pulse', id + ' : Pulse');
+    else c(lib === titreDe(E.pages[fn]) && Object.prototype.hasOwnProperty.call(L.pagesTitre, id), id + ' : titre de la page « ' + titreDe(E.pages[fn]) + ' », trouvé « ' + lib + ' »');
+    c(!/^NEXUS-|-v\d/.test(lib), id + ' : le libellé n\'est pas un identifiant technique');
+  }
+  for (const id of Object.keys(L.pagesMenu).concat(Object.keys(L.pagesTitre))) c(capturables.includes(id + '.html'), 'lexique : « ' + id + ' » n\'est pas une page capturable (libellé inutile)');
+  c(M.detailHtml(L, d, 'Europe/Paris').includes('Cockpit') && M.detailHtml(L, { etat: 'ok', lignes: [] }, 'Europe/Paris').includes(L.detail.vide) && M.detailHtml(L, { etat: 'erreur' }, 'Europe/Paris').includes(L.detail.erreur), 'détail : lignes, vide, erreur');
   c((await M.lireDetail(faux({ detailErreur: true }).client, MODELE, 'id-b')).etat === 'erreur', 'détail en erreur : état erreur');
   // --- Source : aucun calcul, aucun export, aucune écriture, texte seulement dans le lexique.
   const m = nu(E.mod), p = nu(page.slice(page.indexOf('<script>\n(function')));
@@ -127,6 +154,19 @@ const MUTANTS = [
   ['cible tactile réduite', E => avecPage(E, h => rep(h, '.pc-periode{font:inherit; font-size:13px; font-weight:600; min-height:44px;', '.pc-periode{font:inherit; font-size:13px; font-weight:600; min-height:28px;'))],
   ['animation écrite à la main', E => avecPage(E, h => rep(h, '.pc-detail[hidden]{display:none;}', '.pc-detail[hidden]{display:none;} .pc-detail{transition:all 1s;}'))],
   ['gros lexique chargé', E => avecPage(E, h => rep(h, '<script src="nexus-header-nav.js', '<script src="nexus-vocabulaire.js?v=1"></script>\n<script src="nexus-header-nav.js'))],
+  ['libellé retiré', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Cockpit-v2': 'Cockpit',", '') })],
+  ['libellé inventé, absent du menu', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Cockpit-v2': 'Cockpit',", "'NEXUS-Cockpit-v2': 'Tableau de commande',") })],
+  ['libellé de titre inventé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Debug-v1': 'Debug',", "'NEXUS-Debug-v1': 'Atelier du créateur',") })],
+  ['Pulse inventé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-App-v1': 'Pulse',", "'NEXUS-App-v1': 'Accueil',") })],
+  ['identifiant inconnu qui disparaît', E => ({ ...E, mod: rep(E.mod, "'<span class=\"pc-page pc-page--brut\">' + esc(l.page) + '</span>'", "''") })],
+  ['identifiant inconnu sans texte secondaire', E => ({ ...E, mod: rep(E.mod, 'pc-page pc-page--brut', 'pc-page') })],
+  ['identifiant technique affiché pour une page connue', E => ({ ...E, mod: rep(E.mod, 'esc(nom) + \'</span>\' :', 'esc(l.page) + \'</span>\' :') })],
+  ['libellé non échappé', E => ({ ...E, lex: rep(E.lex, "'NEXUS-Debug-v1': 'Debug',", "'NEXUS-Debug-v1': '<b>Debug</b>',") })],
+  ['lexique qui rend un champ hérité', E => ({ ...E, lex: rep(E.lex, 'Object.prototype.hasOwnProperty.call(p, id)', 'id in p') })],
+  ['page capturable ajoutée sans libellé', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Nouvelle-v1.html': '<title>NEXUS — Nouvelle</title><script src="nexus-auth.js"></script><script>nexusRequireAuth();</script>' } })],
+  ['libellé du menu modifié dans le registre', E => ({ ...E, nav: rep(E.nav, "libelle:'Cockpit'", "libelle:'Cockpit du jour'") })],
+  ['titre de page modifié (libellé périmé)', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Debug-v1.html': rep(E.pages['NEXUS-Debug-v1.html'], '<title>NEXUS — Debug', '<title>NEXUS — Debug créateur') } })],
+  ['version du lexique non relevée sur la page', E => avecPage(E, h => rep(h, 'nexus-vocabulaire-pages-consultees.js?v=20261223pc2', 'nexus-vocabulaire-pages-consultees.js?v=20261223pc1'))],
   ['page non classée', E => ({ ...E, auth: rep(E.auth, "  'NEXUS-Pages-Consultees-v1.html',\n", '') })],
   ['second lien depuis une autre page', E => ({ ...E, pages: { ...E.pages, 'NEXUS-Cockpit-v2.html': E.pages['NEXUS-Cockpit-v2.html'] + '\n<a href="NEXUS-Pages-Consultees-v1.html">x</a>' } })],
   ['lien retiré de Paramètres Station', E => avecPS(E, h => rep(h, 'href="NEXUS-Pages-Consultees-v1.html"', 'href="#"'))],
