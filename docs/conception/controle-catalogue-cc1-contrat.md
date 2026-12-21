@@ -7,7 +7,7 @@ Pour l'agent des pages (CC-3 mobile, CC-4 bureau). Migration : `supabase/migrati
 - Les quatre RPC sont `SECURITY INVOKER`, `search_path` fixé, `authenticated` seul (jamais `anon`). Elles n'écrivent que dans les trois tables du contrôle catalogue.
 - Appel : `rpc('controle_catalogue_...', { p_site, ... })`. Le site est **toujours** un paramètre (le créateur autorisé n'a pas de site propre).
 - Erreurs : toutes en SQLSTATE `P0001`, le **code lisible est le début du message** avant « : ». Codes : `non_authentifie`, `droit_refuse`, `valeur_invalide`, `introuvable`, `transition_refusee`. Un 42501 ne devrait jamais sortir d'une RPC ; s'il sort, c'est un défaut à signaler.
-- Droits : **signaler** = renfort, manager, gérant, créateur autorisé du site (même population que le relevé Dates courtes, caissier exclu). **bureau** = manager, gérant, créateur autorisé. **gérant** = gérant et créateur autorisé seuls. Pompiste, vacataire, caissier : refusés partout.
+- Droits : **bureau** = manager, gérant, créateur autorisé du site. **signaler** = bureau OU **le renfort du jour** : le compte qui a pris le poste de renfort aujourd'hui (service en cours, `shifts.role = 'renfort'`), lu par la fonction existante `dates_courtes_poste_du_jour()` (décision du gérant du 23/11 : `employees.role` n'est que le poste préféré et ne donne aucun droit de renfort). Une caissière ou un pompiste de fiche qui prend le renfort peut donc scanner ; un compte « renfort » de fiche sans service en cours est refusé ; un pompiste du jour est refusé ; la caissière du jour, même avec l'accès caissier ouvert, est refusée au lot 1. **gérant** = gérant et créateur autorisé seuls. Le droit est donc **lié au service du jour** : la page mobile doit prévoir le refus `droit_refuse` d'un compte sans service en cours et le dire en clair (« Prenez votre poste de renfort pour scanner »).
 - Vocabulaire : « catégorie de l'import » (`categorie_import`) et « catégorie proposée » (`categorie_proposee`) sont deux champs distincts. Aucun libellé ne doit annoncer une correction faite dans Decenium : « correction déclarée appliquée » est la déclaration du gérant.
 
 ## Clé d'article (`cle_article`)
@@ -21,7 +21,7 @@ Texte fourni par le client, forme `gtin14:<14 chiffres>`, ou `code:<code lu tel 
 - `p_tournee` : un uuid généré par le client au début de la tournée de scan (conservé jusqu'à « Fin des scans »).
 - `p_cas` : `A`, `B`, `C`, `D` ou `E` (cas du gérant, audit 6.0). A : observation seule, **aucune anomalie**. B, C, D, E : une anomalie par (site, type, `cle_article`).
 - `p_code_lu` (1 à 48 caractères), `p_designation` (1 à 200), `p_categorie_import` (1 à 80), `p_motif` (1 à 200) : facultatifs (`null`).
-- `p_categorie_proposee` : facultatif, **cas B ou C seulement**, différente de `p_categorie_import`. Pour D et E, `null`.
+- `p_categorie_proposee` : facultatif, **cas B ou C seulement**, différente de `p_categorie_import`. Pour D et E, `null`. **Source : posée par le client à partir des données d'import déjà chargées, de façon déterministe (D8 b), jamais par ressemblance de nom.** Le client ne propose une catégorie que si le code n'a vu qu'une seule autre catégorie que « Non classé » sur les imports du site et que la plus récente est « Non classé » ou différente ; sinon `null`. La même règle est rendue par `controle_catalogue_identifier` (section suivante) : une seule voix.
 - Retour : `{ site, tournee, cas, cle_article, observation_id, observation_neuve (bool), deja_dans_tournee (bool), anomalie_id (uuid ou null), anomalie_neuve (bool), deja_signalee (bool), statut (texte ou null) }`.
   - Premier scan du produit dans la tournée : `observation_neuve = true`, `deja_dans_tournee = false`.
   - Second scan du même produit dans la tournée : `deja_dans_tournee = true`, aucune ligne de plus ; l'écran dit « déjà signalé dans cette tournée ».
@@ -61,3 +61,18 @@ Texte fourni par le client, forme `gtin14:<14 chiffres>`, ou `code:<code lu tel 
 ## Ce que le contrat ne couvre pas
 
 Les cas F et G, « vérifiée par import » et la catégorie « doublon possible » (lots 2 et 3). Le calcul de `gtin14` et l'identification d'un code lu contre le catalogue (CC-2 et CC-3, côté lecture). Aucune mesure en base à cette heure.
+
+## `controle_catalogue_identifier` (migration `20261222130000`, lecture du catalogue pour le scan)
+
+`controle_catalogue_identifier(p_site text, p_requete text, p_limite integer default 20) returns jsonb`
+
+- **Droit : le même que `signaler`** (bureau ou renfort du jour). **C'est le seul `SECURITY DEFINER` du lot** (lecture seule de `products`). Raison : `gtin14(text)` est fermé à `authenticated` ; une fonction INVOKER ne pourrait pas l'appeler, et ouvrir une politique de lecture sur `products` ou `gtin14` serait plus large. Le droit et le site sont vérifiés **avant** toute lecture, le filtre de site est dans la requête, la limite est bornée à 50, aucune écriture, aucune colonne de prix, de stock, de marge ou de quantité.
+- `p_requete` : de 2 à 80 caractères. Un code (GTIN ou EAN valide) est cherché par code ; sinon la requête est une **sous-chaîne de désignation** saisie par la personne, **sans aucun score de ressemblance**.
+- Retour : `{ site, articles: [ { libelle, ean, categorie_import, categories_vues, categorie_proposee } ] }`.
+  - `categorie_import` : la catégorie de l'import la plus récente (peut être « Non classé » ou `null`).
+  - `categories_vues` : les catégories distinctes vues pour cet article sur les imports du site, hors vides (« Non classé » y figure s'il a été vu).
+  - Une ligne par article, période la plus récente. Plusieurs lignes pour un même code seulement s'il y a plusieurs articles distincts **dans la même période** (cas E). Des périodes qui se recouvrent ou un libellé renommé d'une période à l'autre ne créent pas de doublon.
+  - `categorie_proposee` : posée par le serveur **seulement** si le code n'a vu qu'**une seule** catégorie autre que « Non classé » et que la plus récente est « Non classé », vide ou différente de cette catégorie ; sinon `null`. Règle déterministe (D8 b), **jamais par ressemblance de nom**.
+- Erreurs P0001 : `non_authentifie`, `droit_refuse` (rôle, service du jour ou site), `valeur_invalide` (requête vide, d'un caractère, de plus de 80).
+- **Cas B ou C à partir de ce retour** (règle de l'auteur, à valider) : produit reconnu avec plusieurs `categories_vues` : **B** ; reconnu avec `categorie_import` « Non classé » et une `categorie_proposee` : **B** avec proposition ; reconnu avec `categorie_import` « Non classé » ou vide et aucune proposition : **C** ; code inconnu : **D** ; plusieurs articles pour le code : **E**. La `categorie_proposee` à passer à `controle_catalogue_signaler` est celle de ce retour.
+- Hors portée : il n'y a **pas d'historique au-delà des imports du site** ; un classement fautif constant sur tous les imports reste invisible.
