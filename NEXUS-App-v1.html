@@ -1081,6 +1081,9 @@
   #pulseBandeau{z-index:40;}
   #pulseBandeau .pulse-panneau{position:fixed; z-index:5; box-sizing:border-box; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:6px 0 0; background:var(--panel); color:var(--text); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
   .pulse-panneau .pulse-profil-liens{flex-direction:column; flex-wrap:nowrap; gap:0; margin:4px 16px 0;}
+  /* Les liens <a> du panneau n'ont pas de soulignement au repos (celui du navigateur), comme les boutons ; le survol garde le même soulignement pour les deux. Uniquement dans le panneau. */
+  .pulse-panneau .pulse-profil-liens a{text-decoration:none;}
+  .pulse-panneau .pulse-profil-liens a:hover{text-decoration:underline;}
   .pulse-panneau .pulse-profil-sortie{position:sticky; bottom:0; margin:4px 0 0; padding:0 16px; border-top:1px solid var(--hairline); background:var(--panel);}
   .pulse-profil-sortie button{display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit; color:var(--cyan); cursor:pointer; transition:opacity .18s;}
   .pulse-profil-sortie button:hover{opacity:.8; text-decoration:underline;}
