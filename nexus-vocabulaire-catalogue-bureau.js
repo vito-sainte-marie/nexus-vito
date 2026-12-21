@@ -60,6 +60,17 @@
       aucune: 'Aucune',
       aucuneSuggestion: 'Aucune suggestion'
     },
+    // Décision exacte montrée avant « Approuver » : sans changement précis, pas d'approbation.
+    decision: {
+      titre: 'Décision à approuver',
+      article: 'Article',
+      categorieImport: 'Catégorie de l’import',
+      categorieProposee: 'Catégorie proposée',
+      codeLu: 'Code lu',
+      articlePropose: 'Article proposé',
+      prefixeRapprochement: 'Rapprochement proposé : ',
+      aPreciser: 'Correction à préciser dans Decenium'
+    },
     gestes: {
       proposer: 'Mettre à l’examen',
       approuver: 'Approuver la correction',
@@ -69,7 +80,7 @@
       fait: 'Enregistré.',
       dejaFait: 'Déjà enregistré.'
     },
-    // Rattachement « même produit que… » : geste de la gestion, posé par Dates courtes (dates_courtes_poser_correspondance), jamais automatique.
+    // Rattachement « même produit que… » : geste d'un manager ou du gérant, posé par Dates courtes (dates_courtes_poser_correspondance), jamais automatique.
     // Mêmes mots que l'écran de scan (nexus-vocabulaire-controle-catalogue.js). L'anomalie reste à statuer par le gérant.
     rattachement: {
       titre: 'Rapprocher ce code d’un article',
@@ -83,9 +94,9 @@
       dejaRattache: 'Ce code est déjà rattaché.',
       rattache: 'Reconnu par rattachement',
       sansCode: 'Cet article n’a pas de code utilisable pour le rattachement.',
-      note: 'Un rapprochement n’est que proposé tant que la gestion ne l’a pas confirmé. Aucune fiche n’est créée.',
+      note: 'Un rapprochement n’est que proposé tant qu’un manager ou le gérant ne l’a pas confirmé. Aucune fiche n’est créée.',
       erreurs: {
-        droit_refuse: 'Seule la gestion peut rattacher ce code.',
+        droit_refuse: 'Seul un manager ou le gérant peut rattacher ce code.',
         deja_rattache: 'Ce code est déjà rattaché.',
         cle_invalide: 'Ce code ne peut pas être rattaché à cet article.',
         type_inconnu: 'Ce rattachement n’est pas possible.',

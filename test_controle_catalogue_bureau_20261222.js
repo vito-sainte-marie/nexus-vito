@@ -5,7 +5,7 @@
 // Ce que cette épreuve NE prouve PAS : l'apparence (aucun navigateur ici), le comportement sur la vraie base (rien n'est appliqué), les ACL réelles, l'accessibilité au lecteur d'écran.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const F = { voc: 'nexus-vocabulaire-catalogue-bureau.js', mod: 'nexus-catalogue-bureau.js', page: 'NEXUS-Catalogue-Anomalies-v1.html', produits: 'NEXUS-Produits-v1.html' };
+const F = { voc: 'nexus-vocabulaire-catalogue-bureau.js', mod: 'nexus-catalogue-bureau.js', page: 'NEXUS-Catalogue-Anomalies-v1.html', produits: 'NEXUS-Produits-v1.html', cc3vocab: 'nexus-vocabulaire-controle-catalogue.js' };
 const SRC = {}; for (const k of Object.keys(F)) SRC[k] = lire(F[k]);
 let n = 0, echecs = 0;
 const ok = (c, m) => { if (c) { n++; console.log('  ok  ' + m); } else { echecs++; console.error('  ECHEC ' + m); } };
@@ -88,7 +88,7 @@ async function epreuve(src) {
   for (const [e, v, p, a, d] of att) { const r = M.droits(e); if (!!r.voir !== !!v || !!r.proposer !== !!p || !!r.approuver !== !!a || !!r.declarer !== !!d) bad('droits ' + JSON.stringify(e) + ' : ' + JSON.stringify(r)); }
   // 2. Gestes possibles par statut et par rôle.
   const dg = M.droits(GERANT), dm = M.droits(MANAGER);
-  const gs = (statut, d) => M.gestesPossibles({ statut }, d).map(g => g.statut).join(',');
+  const gs = (statut, d) => M.gestesPossibles({ statut, type: 'C', categorie_proposee: 'Épicerie' }, d).map(g => g.statut).join(',');
   if (gs('detecte', dm) !== 'proposition_a_examiner') bad('manager sur détecté : ' + gs('detecte', dm));
   if (gs('proposition_a_examiner', dm) !== '') bad('manager sur proposition : ' + gs('proposition_a_examiner', dm));
   if (gs('correction_approuvee', dm) !== '') bad('manager sur approuvée : ' + gs('correction_approuvee', dm));
@@ -96,6 +96,30 @@ async function epreuve(src) {
   if (gs('detecte', dg) !== 'proposition_a_examiner,correction_approuvee') bad('gérant sur détecté : ' + gs('detecte', dg));
   if (gs('proposition_a_examiner', dg) !== 'correction_approuvee') bad('gérant sur proposition');
   if (gs('correction_approuvee', dg) !== 'correction_declaree_appliquee') bad('gérant sur approuvée');
+  // 2 bis. N'approuver qu'un changement précis : catégorie proposée, ou rapprochement proposé dans le motif ; sinon seule « Mettre à l'examen » reste, avec la mention.
+  { const g = (a, d) => M.gestesPossibles(a, d).map(x => x.cle).join(',');
+    const sans = [['B sans proposition', { type: 'B', categorie_proposee: null }], ['D sans rapprochement', { type: 'D', motif: 'Code inconnu.' }], ['E', { type: 'E', motif: 'Plusieurs correspondances.' }], ['D au motif vide après le préfixe', { type: 'D', motif: L.decision.prefixeRapprochement }]];
+    for (const [nom, a] of sans) for (const st of ['detecte', 'proposition_a_examiner']) {
+      if (/approuver/.test(g(Object.assign({ statut: st }, a), dg))) bad('Approuver proposé sans changement précis : ' + nom + ' (' + st + ')');
+      const h = M.pageHtml({ total: 1, tronque: false, anomalies: [Object.assign(an(11, a.type, st), a)] }, L, dg, UI());
+      if (!h.includes(L.decision.aPreciser) || /class="cb-decision"/.test(h) || /data-statut="correction_approuvee"/.test(h)) bad('anomalie sans décision précise : mention « Correction à préciser dans Decenium », aucun bouton Approuver (' + nom + ', ' + st + ')');
+    }
+    if (g({ statut: 'detecte', type: 'B', categorie_proposee: null }, dg) !== 'proposer') bad('B sans proposition : seul « Mettre à l’examen » reste');
+    if (g({ statut: 'detecte', type: 'D', motif: L.decision.prefixeRapprochement + 'Eau minérale 1,5 L' }, dg) !== 'proposer,approuver') bad('D avec rapprochement proposé : Approuver offert');
+    if (g({ statut: 'proposition_a_examiner', type: 'C', categorie_proposee: 'Épicerie' }, dg) !== 'approuver') bad('C avec catégorie proposée : Approuver offert, bien que le serveur la propose');
+    const hc = M.pageHtml({ total: 1, tronque: false, anomalies: [an(2, 'C', 'detecte', { designation: 'Eau fictive', categorie_import: 'Non classé', categorie_proposee: 'Boissons' })] }, L, dg, UI());
+    const bloc = (hc.match(/<div class="cb-decision">[\s\S]*?<\/dl><\/div>/) || [''])[0];
+    if (!(bloc.includes('Eau fictive') && bloc.includes('Non classé') && bloc.includes('Boissons')) || !(bloc.indexOf('Eau fictive') < bloc.indexOf('Non classé') && bloc.indexOf('Non classé') < bloc.indexOf('Boissons'))) bad('décision exacte : article, catégorie de l’import, puis catégorie proposée');
+    if (hc.indexOf('class="cb-decision"') > hc.indexOf('data-statut="correction_approuvee"')) bad('la décision exacte précède le bouton Approuver');
+    const hr = M.pageHtml({ total: 1, tronque: false, anomalies: [an(7, 'D', 'detecte', { code_lu: '3000000000999', motif: L.decision.prefixeRapprochement + 'Eau minérale 1,5 L' })] }, L, dg, UI());
+    const br = (hr.match(/<div class="cb-decision">[\s\S]*?<\/dl><\/div>/) || [''])[0];
+    if (!(br.includes('3000000000999') && br.includes('Eau minérale 1,5 L')) || br.indexOf('3000000000999') > br.indexOf('Eau minérale 1,5 L')) bad('décision exacte d’un rapprochement : code lu, puis article proposé');
+    const hm2 = M.pageHtml({ total: 1, tronque: false, anomalies: [an(2, 'C', 'detecte', { categorie_proposee: 'Boissons' })] }, L, dm, UI());
+    if (/class="cb-decision"/.test(hm2) || /correction_approuvee/.test(hm2)) bad('le manager ne voit ni Approuver ni la décision à approuver');
+    const motifPage = (src.cc3vocab.match(/motifRapprochement: function \(libelle\) \{ return '([^']*)' \+ libelle/) || [])[1];
+    if (motifPage !== L.decision.prefixeRapprochement) bad('le préfixe du motif de rapprochement (écran de scan) est celui que le bureau reconnaît');
+    if (/la gestion/.test(L.rattachement.note + L.rattachement.erreurs.droit_refuse) || !/manager ou le gérant/.test(L.rattachement.note) || !/manager ou le gérant/.test(L.rattachement.erreurs.droit_refuse)) bad('libellés du rattachement : « un manager ou le gérant »');
+  }
   // 3. Lecture : un seul appel, le bon, les bons paramètres ; refus et pannes lisibles.
   let c = fauxClient({ employe: GERANT, anomalies: MIX });
   let r = await M.lire(c, 's1', 'B');
@@ -278,13 +302,24 @@ async function epreuve(src) {
 const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('ancre absente : ' + a.slice(0, 60)); return s.split(a).join(b); };
 const repRe = (s, re, b) => { if (!re.test(s)) throw new Error('ancre absente : ' + re); return s.replace(re, b); };
 const MUTANTS = [
+  ['Approuver même sans changement précis', 'mod', s => rep(s, 'if (d.approuver && precis) g.push({ statut: \'correction_approuvee\', cle: \'approuver\' }); }\n    else if', 'if (d.approuver) g.push({ statut: \'correction_approuvee\', cle: \'approuver\' }); }\n    else if')],
+  ['Approuver sans changement précis sur une anomalie à examiner', 'mod', s => rep(s, "else if (a.statut === 'proposition_a_examiner') { if (d.approuver && precis)", "else if (a.statut === 'proposition_a_examiner') { if (d.approuver)")],
+  ['Approuver refusé à tort malgré la catégorie proposée', 'mod', s => rep(s, "if (cat) return { genre: 'categorie', categorie: cat };", '')],
+  ['rapprochement du motif non reconnu', 'mod', s => rep(s, "motif.indexOf(pre) === 0 &&", 'false &&')],
+  ['décision exacte absente', 'mod', s => rep(s, '      + decisionHtml(a, L, d)\n', '')],
+  ['décision exacte après le bouton', 'mod', s => rep(s, "      + decisionHtml(a, L, d)\n      + (gestes.length ?", "      + (gestes.length ?").replace("      + rattachementHtml(a, L)", "      + decisionHtml(a, L, d)\n      + rattachementHtml(a, L)")],
+  ['mention « à préciser » absente', 'mod', s => rep(s, "if (!x) return '<p class=\"cb-note cb-apreciser\">' + esc(L.decision.aPreciser) + '</p>';", "if (!x) return '';")],
+  ['décision montrée au manager', 'mod', s => rep(s, 'if (!d.approuver) return \'\';', '')],
+  ['catégorie de l’import omise de la décision', 'mod', s => rep(s, "champ(L.decision.categorieImport, a.categorie_import || L.detail.aucune) + ", '')],
+  ['libellé « la gestion » (rattachement)', 'voc', s => rep(s, 'tant qu’un manager ou le gérant ne l’a pas confirmé', 'tant que la gestion ne l’a pas confirmé')],
+  ['préfixe du motif divergent', 'voc', s => rep(s, "prefixeRapprochement: 'Rapprochement proposé : '", "prefixeRapprochement: 'Rapprochement suggéré : '")],
   ['le manager approuve', 'mod', s => rep(s, 'approuver: gerant, declarer: gerant', 'approuver: gerant || manager, declarer: gerant')],
   ['le manager déclare', 'mod', s => rep(s, 'approuver: gerant, declarer: gerant', 'approuver: gerant, declarer: gerant || manager')],
   ['le caissier voit l’écran', 'mod', s => rep(s, 'voir: gerant || manager,', "voir: gerant || manager || role === 'caissier',")],
   ['le créateur est ignoré', 'mod', s => rep(s, "role === 'gerant' || e.est_createur === true", "role === 'gerant'")],
   ['rôle de fiche au lieu du rôle réel', 'mod', s => rep(s, 'e.role_reel || e.role', 'e.role')],
   ['geste manager sur approuvée', 'mod', s => rep(s, "if (d.declarer) g.push({ statut: 'correction_declaree_appliquee'", "if (true) g.push({ statut: 'correction_declaree_appliquee'")],
-  ['déclaration proposée sur détecté', 'mod', s => rep(s, "if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }\n    else if", "if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); if (d.declarer) g.push({ statut: 'correction_declaree_appliquee', cle: 'declarer' }); }\n    else if")],
+  ['déclaration proposée sur détecté', 'mod', s => rep(s, "if (d.approuver && precis) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }\n    else if", "if (d.approuver && precis) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); if (d.declarer) g.push({ statut: 'correction_declaree_appliquee', cle: 'declarer' }); }\n    else if")],
   ['écriture directe', 'mod', s => rep(s, 'const r = await client.rpc(RPC.statut', "await client.from('catalogue_anomalies').update({ statut: statut }); const r = await client.rpc(RPC.statut")],
   ['upsert', 'mod', s => rep(s, 'const r = await client.rpc(RPC.lister', 'await client.upsert({}); const r = await client.rpc(RPC.lister')],
   ['prompt()', 'page', s => rep(s, 'geste.disabled = true;', "prompt('x'); geste.disabled = true;")],
@@ -320,7 +355,7 @@ const MUTANTS = [
   ['rattachement : statut posé en même temps', 'page', s => rep(s, "    retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;", "    await M.changerStatut(nexusClient, EMPLOYE.site_id, bouton.closest('.cb-ligne').getAttribute('data-anomalie'), 'proposition_a_examiner'); retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;")],
   ['rattachement : réservé au gérant côté page', 'page', s => rep(s, 'async function poserRattachement(bouton) {', 'async function poserRattachement(bouton) { if (!DROITS.declarer) return;')],
   ['rattachement : recherche sans lecture du site', 'mod', s => rep(s, 'p_site: site, p_requete:', 'p_requete:')],
-  ['lexique : rattachement dit renfort', 'voc', s => rep(s, "Seule la gestion peut rattacher ce code.", "Seul le renfort peut rattacher ce code.")],
+  ['lexique : rattachement dit renfort', 'voc', s => rep(s, "Seul un manager ou le gérant peut rattacher ce code.", "Seul le renfort peut rattacher ce code.")],
   ['lexique : rattachement promet une correction Decenium', 'voc', s => rep(s, 'Aucune fiche n’est créée.', 'Corrigé dans Decenium.')],
   ['premier écran : règles avant la liste', 'mod', s => rep(rep(s, "    // Les règles : une ligne discrète, après la liste.\n    h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';\n", ''), "    if (modele.total > 0) h += '<p class=\"cb-synthese\">'", "    h += '<p class=\"cb-portee cb-regle\">' + esc(L.regle) + '</p>';\n    if (modele.total > 0) h += '<p class=\"cb-synthese\">'")],
   ['premier écran : filtres ouverts par défaut', 'mod', s => rep(s, "(ui.filtres ? ' cb-ouvert' : '')", "' cb-ouvert'")],

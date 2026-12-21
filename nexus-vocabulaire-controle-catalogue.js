@@ -18,7 +18,7 @@
     },
     scan: {
       quitter: 'Quitter',
-      lus: function (n) { return n + ' lu' + (n > 1 ? 's' : ''); },
+      lus: function (n) { return n + ' référence' + (n > 1 ? 's' : '') + ' lue' + (n > 1 ? 's' : ''); },
       aideCamera: 'Placez le code-barres dans le cadre.',
       aideDouchette: 'Douchette prête : scannez le produit.',
       aideBas: 'La douchette fonctionne aussi. Aucune quantité n’est demandée.',
@@ -67,9 +67,9 @@
         aucuneCorrespondance: 'Aucune correspondance pour cette désignation.',
         rapprocher: 'Proposer ce rapprochement',
         memeProduit: 'Même produit que cet article ?',
-        gestionSeule: 'Seule la gestion peut rattacher ce code. Votre proposition est enregistrée, la tournée continue.',
+        gestionSeule: 'Seul un manager ou le gérant peut rattacher ce code. Votre proposition est enregistrée, la tournée continue.',
         signaler: 'Signaler comme non identifié',
-        note: 'Un rapprochement n’est que proposé tant que la gestion ne l’a pas confirmé. Aucune fiche n’est créée.',
+        note: 'Un rapprochement n’est que proposé tant qu’un manager ou le gérant ne l’a pas confirmé. Aucune fiche n’est créée.',
         motifRapprochement: function (libelle) { return 'Rapprochement proposé : ' + libelle; },
       },
       E: {
@@ -96,7 +96,7 @@
     recap: {
       titre: 'Tournée terminée',
       question: 'Qu’avez-vous lu pendant cette tournée ?',
-      lus: function (n) { return n + ' produit' + (n > 1 ? 's' : '') + ' lu' + (n > 1 ? 's' : ''); },
+      lus: function (n) { return n + ' référence' + (n > 1 ? 's' : '') + ' lue' + (n > 1 ? 's' : ''); },
       anomalies: function (n) { return n === 0 ? 'Aucune anomalie enregistrée' : n + ' anomalie' + (n > 1 ? 's' : '') + ' enregistrée' + (n > 1 ? 's' : ''); },
       parCas: { A: 'Reconnus', B: 'Classement à vérifier', C: 'Sans catégorie', D: 'Non identifiés', E: 'Plusieurs correspondances' },
       nouveau: 'Nouvelle tournée',

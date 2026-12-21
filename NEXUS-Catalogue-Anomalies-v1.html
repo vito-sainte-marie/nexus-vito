@@ -115,8 +115,8 @@ body{display:flex; justify-content:center;}
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261222cb4-lib"></script>
-<script src="nexus-catalogue-bureau.js?v=20261222cb4-lib"></script>
+<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261223fin"></script>
+<script src="nexus-catalogue-bureau.js?v=20261223fin"></script>
 <script>
 (function () {
   'use strict';
@@ -175,7 +175,7 @@ body{display:flex; justify-content:center;}
     if (r.etat === 'ok') { zone.innerHTML = M.candidatsHtml(L, r.articles); return; }
     const p = document.createElement('p'); p.className = 'cb-portee'; p.setAttribute('data-etat', 'refus'); p.textContent = r.texte; zone.replaceChildren(p);
   }
-  // Le SEUL appel de rattachement de la page : un clic de la gestion sur « Même produit que cet article ? ». Le serveur tranche le droit.
+  // Le SEUL appel de rattachement de la page : un clic d’un manager ou du gérant sur « Même produit que cet article ? ». Le serveur tranche le droit.
   async function poserRattachement(bouton) {
     const bloc = bouton.closest('.cb-ratt'), retour = bouton.closest('.cb-ligne').querySelector('.cb-retour');
     bouton.disabled = true; retour.setAttribute('data-etat', 'cours'); retour.textContent = L.rattachement.enCours;
