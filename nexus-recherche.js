@@ -54,6 +54,7 @@
     if (p.role === 'all') return true;
     if (p.role === 'manager') return !!c.estNiveauManager;
     if (p.role === 'createur') return !!(c.employee && c.employee.est_createur);
+    if (p.role === 'gerant') return !!(root.NexusNavigation && root.NexusNavigation.estGerantOuCreateur(c.employee));   // SUIVI-PAGES-MENU : même règle que le menu et la page
     return false;
   }
   // État d'une entrée visible : verrouillée par le forfait ou le brief, ou non requise (pointage du manager). Texte du motif inclus.
