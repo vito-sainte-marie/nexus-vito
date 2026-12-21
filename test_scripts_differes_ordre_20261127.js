@@ -26,6 +26,8 @@ const SCRIPTS_REVEAL = ['nexus-skeleton.js', 'nexus-reveal.js'];
 const SCRIPTS_MULTISITE_B1 = ['nexus-localisation-site.js'];
 // ÉCART DÉCLARÉ (MULTISITE-C1, 18/12/2026) : nexus-mise-en-route.js, module de présentation, posé en defer sur Paramètres Station pour la carte « Mise en route ».
 SCRIPTS_MULTISITE_B1.push('nexus-mise-en-route.js');
+// SUIVI-PAGES-CONSULTEES (incrément 3) : Paramètres Station charge le petit lexique de l'écran pour le texte de son lien unique (même mécanisme, rien d'autre ne change).
+SCRIPTS_MULTISITE_B1.push('nexus-vocabulaire-pages-consultees.js');
 // PS-THEME (18/12/2026, écart déclaré) : Paramètres Station charge désormais nexus-theme.js, synchrone, en tête (il n'existait pas à la référence).
 const PS_THEME = (p, s) => p === 'NEXUS-Parametres-Station-v1.html' && s === 'nexus-theme.js';
 const SCRIPTS_EX_DOCUMENT_WRITE = ['nexus-carburant-commande-donnees-core.js', 'nexus-carburant-commande-coherence-v1.js'];
