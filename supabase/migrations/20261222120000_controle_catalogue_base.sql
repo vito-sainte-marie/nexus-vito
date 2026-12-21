@@ -5,8 +5,10 @@
 -- Ce que fait la migration :
 --   1. Trois tables en AJOUT SEUL (aucune politique update ni delete) : catalogue_observations (un fait de scan par produit et par tournée, sans AUCUNE quantité),
 --      catalogue_anomalies (une anomalie par site, type et clé d'article), catalogue_anomalie_evenements (les statuts : le statut courant est le dernier événement).
---   2. Une fonction de droit unique, catalogue_droit(site, niveau) : « signaler » = renfort, manager, gérant, créateur autorisé (même population que le relevé
---      Dates courtes, D5) ; « bureau » = manager, gérant, créateur autorisé ; « gerant » = gérant et créateur autorisé seuls (D6). Les politiques et les RPC l'appellent :
+--   2. Une fonction de droit unique, catalogue_droit(site, niveau) : « bureau » = manager, gérant, créateur autorisé ; « signaler » = bureau OU le renfort DU JOUR
+--      (même population que le relevé Dates courtes, D5) ; « gerant » = gérant et créateur autorisé seuls (D6). Le renfort est celui qui a pris le poste de renfort
+--      aujourd'hui (shifts.role, statut en_cours), lu par la fonction existante dates_courtes_poste_du_jour() (décision du gérant du 23/11, migration
+--      20261124140000) : employees.role n'est que le poste préféré et ne donne aucun droit de renfort. Une seule lecture du poste, jamais recopiée ici. Les politiques et les RPC l'appellent :
 --      une seule règle, une seule voix.
 --   3. D6 contrôlé côté serveur à trois étages : politique d'insertion des événements (approuvée et déclarée appliquée exigent le niveau gérant ; la proposition, calculée par NEXUS à la détection, se pose au niveau signaler), déclencheur d'ordre
 --      des statuts, et refus explicite dans la RPC. Un client qui écrit directement dans la table ne contourne rien.
@@ -41,8 +43,9 @@ as $fn$
       when p_site is null then false
       when (select je_suis_createur()) and exists (select 1 from sites s where s.site_id = p_site and s.acces_createur_autorise = true) then true
       when p_site is distinct from (select current_employee_site_id()) then false
+      when p_niveau = 'signaler' then (select current_employee_role()) = any (array['manager', 'gerant'])
+                                      or (select dates_courtes_poste_du_jour()) is not distinct from 'renfort'
       else (select current_employee_role()) = any (case p_niveau
-             when 'signaler' then array['renfort', 'manager', 'gerant']
              when 'bureau'   then array['manager', 'gerant']
              when 'gerant'   then array['gerant']
              else array[]::text[] end)
@@ -55,7 +58,7 @@ revoke all on function public.catalogue_droit(text, text) from authenticated;
 grant execute on function public.catalogue_droit(text, text) to authenticated;
 
 comment on function public.catalogue_droit(text, text) is
-  'CONTROLE-CATALOGUE : droit sur un site. Niveaux : signaler (renfort, manager, gerant, createur autorise), bureau (manager, gerant, createur autorise), gerant (gerant et createur autorise seuls). SECURITY INVOKER, lecture seule. Faux pour tout autre role, anon, site absent ou autre site.';
+  'CONTROLE-CATALOGUE : droit sur un site. Niveaux : signaler (bureau ou renfort du jour, lu par la fonction du poste du jour), bureau (manager, gerant, createur autorise), gerant (gerant et createur autorise seuls). SECURITY INVOKER, lecture seule. Faux pour tout autre role, anon, site absent ou autre site.';
 
 -- 2. Observations : un fait de scan, sans quantité. Une ligne par produit et par tournée.
 create table if not exists public.catalogue_observations (
@@ -442,6 +445,12 @@ $cron$;
 -- 11. Contrôle de fin de migration. Un raise exception arrête la transaction ouverte ci-dessus (begin ... commit).
 do $ctrl$
 begin
+  if to_regprocedure('public.dates_courtes_poste_du_jour()') is null then
+    raise exception 'CONTROLE-CATALOGUE : dates_courtes_poste_du_jour() absente (migration 20261124140000) : le droit du renfort du jour ne peut pas etre evalue';
+  end if;
+  if not has_function_privilege('authenticated', 'public.dates_courtes_poste_du_jour()', 'execute') then
+    raise exception 'CONTROLE-CATALOGUE : authenticated doit pouvoir executer dates_courtes_poste_du_jour()';
+  end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (p.proname like 'controle\_catalogue\_%' or p.proname in ('catalogue_droit', 'catalogue_evenement_ordre')) and p.prosecdef) <> 0 then
     raise exception 'CONTROLE-CATALOGUE : aucune fonction SECURITY DEFINER attendue';

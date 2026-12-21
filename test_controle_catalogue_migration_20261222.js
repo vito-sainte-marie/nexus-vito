@@ -16,8 +16,10 @@ const TABLES = ['catalogue_observations', 'catalogue_anomalies', 'catalogue_anom
 const RPC = { controle_catalogue_signaler: 'text, uuid, text, text, text, text, text, text, text', controle_catalogue_changer_statut: 'text, uuid, text, text', controle_catalogue_lister: 'text, text, text', controle_catalogue_tournee: 'text, uuid' };
 // Clés d'article : valides et refusées (le motif est extrait du SQL).
 const CLES = [['gtin14:00012345678905', true], ['code:ESSAI-1', true], ['nom:ESSAI produit', true], ['nom:' + 'a'.repeat(110), true], ['ESSAI-1', false], ['ean:0001', false], ['nom:', false], ['nom:' + 'a'.repeat(111), false], ['gtin14', false]];
-// Matrice des droits attendue : niveau × rôle (D5 et D6).
-const DROITS = { signaler: { renfort: 1, manager: 1, gerant: 1, caissier: 0, pompiste: 0, vacataire: 0 }, bureau: { renfort: 0, manager: 1, gerant: 1, caissier: 0, pompiste: 0, vacataire: 0 }, gerant: { renfort: 0, manager: 0, gerant: 1, caissier: 0, pompiste: 0, vacataire: 0 } };
+// Matrice des droits attendue : niveau × rôle de FICHE (D5 et D6). Le renfort n'est PAS un rôle de fiche : c'est le poste du jour (voir POSTES).
+const DROITS = { bureau: { renfort: 0, manager: 1, gerant: 1, caissier: 0, pompiste: 0, vacataire: 0 }, gerant: { renfort: 0, manager: 0, gerant: 1, caissier: 0, pompiste: 0, vacataire: 0 } };
+// Niveau signaler : bureau OU poste du jour = renfort ; la fiche seule ne donne rien de plus que le bureau.
+const FICHES = ['renfort', 'caissier', 'pompiste', 'vacataire', 'manager', 'gerant'], POSTES = [null, 'renfort', 'pompiste', 'caissiere', 'manager', 'polyvalent'];
 
 function epreuve(src) {
   const f = [], mig = nu(src.mig), ret = nu(src.ret), sqn = nu(src.sql);
@@ -53,6 +55,17 @@ function epreuve(src) {
   if (!droit) f.push('catalogue_droit absente');
   else {
     const body = droit[1];
+    const sg = /when p_niveau = 'signaler' then \(select current_employee_role\(\)\) = any \(array\[([^\]]*)\]\)\s+or \(select dates_courtes_poste_du_jour\(\)\) is not distinct from '(\w+)'/.exec(body);
+    if (!sg) f.push('droit signaler : bureau OU poste du jour (dates_courtes_poste_du_jour() is not distinct from) absent');
+    else {
+      const rolesSig = sg[1].split(',').map(x => x.trim().replace(/'/g, ''));
+      for (const fi of FICHES) for (const po of POSTES) {
+        const obtenu = rolesSig.includes(fi) || po === sg[2], attendu = fi === 'manager' || fi === 'gerant' || po === 'renfort';
+        if (obtenu !== attendu) f.push('signaler : fiche ' + fi + ', poste du jour ' + po + ' : ' + obtenu + ' au lieu de ' + attendu);
+      }
+    }
+    if (/current_employee_role\(\)\)\s*=\s*'renfort'|array\[[^\]]*'renfort'/.test(body)) f.push('droit : le rôle de fiche renfort ne donne aucun droit');
+    if (/from shifts|join shifts|public\.shifts/i.test(body)) f.push('droit : le poste du jour se lit par dates_courtes_poste_du_jour(), jamais recopié');
     for (const [niv, att] of Object.entries(DROITS)) {
       const m = new RegExp("when '" + niv + "'\\s+then array\\[([^\\]]*)\\]").exec(body);
       if (!m) { f.push('niveau absent : ' + niv); continue; }
@@ -62,6 +75,7 @@ function epreuve(src) {
     if (!/else array\[\]::text\[\]/.test(body)) f.push('niveau inconnu : aucun rôle');
     if (!/p_site is null then false/.test(body) || !/p_site is distinct from \(select current_employee_site_id\(\)\) then false/.test(body)) f.push('droit : site absent ou autre site doit être faux (is distinct from)');
     if (!/je_suis_createur\(\)\) and exists \(select 1 from sites s where s\.site_id = p_site and s\.acces_createur_autorise = true\) then true/.test(body)) f.push('droit : créateur seulement sur un site qui l\'autorise');
+    if (body.indexOf('p_site is distinct from (select current_employee_site_id()) then false') > body.indexOf("when p_niveau = 'signaler'") || body.indexOf('p_site is distinct from') < 0) f.push('droit : le site est comparé AVANT le poste du jour');
     if (!/security invoker/.test(body) || !/set search_path = public, pg_temp/.test(body) || /security definer/.test(body)) f.push('catalogue_droit : SECURITY INVOKER et search_path fixé');
   }
   // Fonctions : toutes INVOKER, search_path fixé, aucune SECURITY DEFINER, six fonctions.
@@ -126,7 +140,7 @@ function epreuve(src) {
   const cibles = [...mig.matchAll(/\b(insert into|update|delete from)\s+(?:only\s+)?(public\.)?(\w+)/gi)].map(m => m[3]);
   for (const c of cibles) if (!TABLES.includes(c)) f.push('écriture dans une table étrangère au contrôle catalogue : ' + c);
   if (/\bupdate\s+(public\.)?\w+\s+set\b/i.test(mig)) f.push('update : le lot est en ajout seul');
-  if (/products|controles_stock|dates_courtes|inventaire_alertes|nexus_risk_signals|stock_releves|stock_rapprochement/i.test(mig)) f.push('table étrangère nommée dans le code SQL (products, controles_stock, Dates courtes, alertes, risques, stock)');
+  if (/products|controles_stock|dates_courtes|inventaire_alertes|nexus_risk_signals|stock_releves|stock_rapprochement/i.test(mig.replace(/dates_courtes_poste_du_jour\(\)/g, ''))) f.push('table étrangère nommée dans le code SQL (products, controles_stock, Dates courtes, alertes, risques, stock)');
   if (/\b(decenium)\b.*\b(update|insert)\b/i.test(mig)) f.push('écriture vers Decenium');
   // Vocabulaire : jamais « corrigé dans Decenium » ; catégories distinctes.
   if (/corrig(é|e|ee|ée)s?\s+dans\s+decenium|corrected in decenium|decenium a ete corrige|decenium a été corrigé/i.test(src.mig + src.doc)) f.push('libellé « corrigé dans Decenium »');
@@ -139,6 +153,7 @@ function epreuve(src) {
   // Contrôle final : anon, authenticated, politiques, droits de table, purge.
   const ctrl = /do \$ctrl\$([\s\S]*?)\$ctrl\$/.exec(mig);
   if (!ctrl || !/has_function_privilege\('anon'/.test(ctrl[1]) || !/not has_function_privilege\('authenticated'/.test(ctrl[1]) || !/cmd in \('UPDATE', 'DELETE', 'ALL'\)/.test(ctrl[1]) || !/has_table_privilege\('anon'/.test(ctrl[1]) || !/nexus_purge_controle_catalogue/.test(ctrl[1]) || !/prosecdef/.test(ctrl[1])) f.push('contrôle de fin de migration incomplet');
+  if (!/to_regprocedure\('public\.dates_courtes_poste_du_jour\(\)'\) is null then\s+raise exception/.test(mig) || !/has_function_privilege\('authenticated', 'public\.dates_courtes_poste_du_jour\(\)', 'execute'\)/.test(mig)) f.push('contrôle final : dates_courtes_poste_du_jour() présente et exécutable');
   if (!/^begin;/m.test(mig) || !/^commit;/m.test(mig) || !/set local lock_timeout = '3s'/.test(mig)) f.push('transaction ou lock_timeout');
   // Retour arrière.
   if (!src.ret) f.push('retour arrière absent');
@@ -153,18 +168,21 @@ function epreuve(src) {
   // Script d'épreuves de Test : transaction annulée, cas demandés, aucun cas muet, comptes non filtrés par compte_test.
   const sq = src.sql;
   if (!/^begin;/m.test(sq) || !/rollback;\s*$/.test(sq) || /\bcommit\s*;/i.test(sqn)) f.push('script : une transaction annulée');
-  for (const c of ['2b deja dans la tournee', '2c une seule observation par produit et tournee', '2d une seule anomalie par produit et type', '3a meme produit, autre tournee', '4c A : aucune anomalie en table', '7a ', '7d anon refuse', '8a manager : approuver refuse', '8b manager : declarer appliquee refuse', '8f gerant : approuver accepte', '8g gerant : declarer appliquee accepte', '9a manager : insertion directe', '9b gerant : declaration directe sans approbation', '9g observation directe : colonne de quantite inexistante', '9h update refuse', '9i delete refuse', '9k truncate refuse', '11b refuse : zero anomalie', '11e gerant d un autre site', '11g anon', '13 aucune ecriture dans', '14 aucune colonne de quantite', 'aucune fonction SECURITY DEFINER', 'tache de purge a 90 jours']) if (!sq.includes(c)) f.push('script : cas absent « ' + c + ' »');
+  for (const c of ['2b deja dans la tournee', '2c une seule observation par produit et tournee', '2d une seule anomalie par produit et type', '3a meme produit, autre tournee', '4c A : aucune anomalie en table', '7a ', '7d anon refuse', '8a manager : approuver refuse', '8b manager : declarer appliquee refuse', '8f gerant : approuver accepte', '8g gerant : declarer appliquee accepte', '9a manager : insertion directe', '9b gerant : declaration directe sans approbation', '9g observation directe : colonne de quantite inexistante', '9h update refuse', '9i delete refuse', '9k truncate refuse', '0b fiche', '0c ', '0d pompiste du jour', '0e caissiere du jour', '0f fiche', '0i renfort du jour : site etranger', '11b refuse : zero anomalie', '11e gerant d un autre site', '11g anon', '13 aucune ecriture dans', '14 aucune colonne de quantite', 'aucune fonction SECURITY DEFINER', 'tache de purge a 90 jours']) if (!sq.includes(c)) f.push('script : cas absent « ' + c + ' »');
   if (/NON TESTE/.test(sq) || /\breturn;/.test(sqn.split('do $cas$')[1] || '') || /is not null then perform/.test(sqn)) f.push('script : un cas peut sortir muet');
   if (!/raise exception 'ECHEC PREALABLE : aucun site/.test(sqn) || !/raise exception 'ECHEC PREALABLE : un seul site/.test(sqn)) f.push('script : exception préalable absente');
   if (/compte_test/i.test(sqn)) f.push('script : aucun filtre compte_test (les caissiers de Test sont des comptes de test)');
-  if (!/e\.role = 'gerant' and coalesce\(e\.est_createur, false\) = false and e\.actif = true/.test(sqn) || !/m\.role = 'manager' and coalesce\(m\.est_createur, false\) = false and m\.actif = true/.test(sqn) || !/c\.role in \('caissier', 'pompiste', 'vacataire'\) and c\.site_id = e\.site_id/.test(sqn)) f.push('script : site choisi (gérant actif non créateur, manager actif non créateur, compte à rôle refusé)');
+  if (!/e\.role = 'gerant' and coalesce\(e\.est_createur, false\) = false and e\.actif = true/.test(sqn) || !/m\.role = 'manager' and coalesce\(m\.est_createur, false\) = false and m\.actif = true/.test(sqn) || !/c\.role in \('caissier', 'pompiste', 'vacataire'\) and c\.actif = true and c\.site_id = e\.site_id/.test(sqn)) f.push('script : site choisi (gérant actif non créateur, manager actif non créateur, compte à rôle refusé)');
   if (/insert into (public\.)?(employees|sites)\b/i.test(sqn) || !sq.includes('nom:ESSAI-CC1')) f.push('script : compte ou site créé, ou marqueur absent');
+  if (!/insert into public\.shifts \(employee_id, site, site_id, role, statut, heure_debut\)/.test(sqn) || !/pg_temp\.prend\(c\.refuse, c\.site, 'renfort'\)/.test(sqn) || !/pg_temp\.prend\(c\.refuse, c\.site, 'pompiste'\)/.test(sqn) || !/pg_temp\.ferme\(c\.renfort\)/.test(sqn)) f.push('script : services du jour créés dans la transaction annulée (renfort du jour accepté, pompiste du jour et fiche renfort sans service refusés)');
+  if (/ECART : aucun compte de fiche renfort/.test(sq) === false) f.push('script : l\'absence de compte de fiche renfort doit sortir en ECART explicite');
   if (!/nonjoue\(/.test(sq) || !/'NON JOUE'/.test(sq)) f.push('script : un cas non joué doit se dire NON JOUE');
   if (!/avant/.test(sqn) || !/relname in \('products', 'controles_stock', 'inventaire_alertes', 'nexus_risk_signals'\) or c\.relname like 'dates\\_courtes\\_%'/.test(sqn)) f.push('script : instantané des tables à ne jamais écrire');
-  if (!/outils\/controle-catalogue-rls-test\.sql|non jou/i.test(src.avant + sq) || !/select proname, prosecdef/.test(src.avant)) f.push('contrôle de catalogue « avant » absent ou incomplet');
+  if (!/outils\/controle-catalogue-rls-test\.sql|non jou/i.test(src.avant + sq) || !/select proname, prosecdef/.test(src.avant) || !/dates_courtes_poste_du_jour/.test(src.avant) || !/ABSENTE/.test(src.avant)) f.push('contrôle de catalogue « avant » absent ou incomplet');
   // Contrat : signatures, erreurs, droits.
   for (const [fn] of Object.entries(RPC)) if (!src.doc.includes('`' + fn + '(')) f.push('contrat : ' + fn);
   for (const p of ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif', 'p_anomalie', 'p_statut', 'p_note']) if (!src.doc.includes(p)) f.push('contrat : paramètre ' + p);
+  if (!/dates_courtes_poste_du_jour/.test(src.doc) || !/renfort du jour/.test(src.doc) || !/jamais par ressemblance de nom/.test(src.doc)) f.push('contrat : droit signaler = poste du jour ; source de la catégorie proposée');
   for (const e of ['non_authentifie', 'droit_refuse', 'valeur_invalide', 'introuvable', 'transition_refusee', 'deja_dans_tournee', 'deja_signalee']) if (!src.doc.includes(e)) f.push('contrat : ' + e);
   // Qualification : entrée présente, blob de trace = blob du fichier ; la mesure reste à faire (MESURE_ABSENTE attendu tant que Guardian n'a pas mesuré).
   let q; try { q = JSON.parse(src.qual).migrations['20261222120000']; } catch (e) { q = null; }
@@ -200,8 +218,21 @@ const MUTANTS = [
   ['proposition admise pour un cas D', M, s => rep(s, "and type in ('B', 'C') and categorie_proposee", "and categorie_proposee")],
   ['proposition égale à la catégorie de l\'import admise', M, s => rep(s, " and categorie_proposee is distinct from categorie_import)", ")")],
   ['manager au niveau gérant', M, s => rep(s, "when 'gerant'   then array['gerant']", "when 'gerant'   then array['manager', 'gerant']")],
-  ['caissier au niveau signaler', M, s => rep(s, "array['renfort', 'manager', 'gerant']", "array['renfort', 'manager', 'gerant', 'caissier']")],
-  ['pompiste au niveau signaler', M, s => rep(s, "array['renfort', 'manager', 'gerant']", "array['renfort', 'manager', 'gerant', 'pompiste']")],
+  ['signaler : fiche renfort donne le droit', M, s => rep(s, "then (select current_employee_role()) = any (array['manager', 'gerant'])", "then (select current_employee_role()) = any (array['renfort', 'manager', 'gerant'])")],
+  ['signaler : fiche caissier donne le droit', M, s => rep(s, "then (select current_employee_role()) = any (array['manager', 'gerant'])", "then (select current_employee_role()) = any (array['caissier', 'manager', 'gerant'])")],
+  ['signaler : fiche pompiste donne le droit', M, s => rep(s, "then (select current_employee_role()) = any (array['manager', 'gerant'])", "then (select current_employee_role()) = any (array['pompiste', 'manager', 'gerant'])")],
+  ['signaler : poste du jour retiré (fiche seule)', M, s => rep(s, "\n                                      or (select dates_courtes_poste_du_jour()) is not distinct from 'renfort'", '')],
+  ['signaler : poste du jour recopié au lieu d\'être appelé', M, s => rep(s, '(select dates_courtes_poste_du_jour())', "(select sh.role from shifts sh where sh.employee_id = auth.uid() and sh.statut = 'en_cours' limit 1)")],
+  ['signaler : = au lieu de is not distinct from', M, s => rep(s, "(select dates_courtes_poste_du_jour()) is not distinct from 'renfort'", "(select dates_courtes_poste_du_jour()) = 'renfort'")],
+  ['signaler : caissière du jour admise', M, s => rep(s, "is not distinct from 'renfort'\n      else", "is not distinct from 'caissiere'\n      else")],
+  ['signaler : pompiste du jour admis', M, s => rep(s, "is not distinct from 'renfort'\n      else", "is not distinct from 'pompiste'\n      else")],
+  ['signaler : site non comparé avant le poste du jour', M, s => rep(s, "      when p_site is distinct from (select current_employee_site_id()) then false\n", '')],
+  ['contrôle final sans dates_courtes_poste_du_jour', M, s => rep(s, "if to_regprocedure('public.dates_courtes_poste_du_jour()') is null then", "if false then")],
+  ['script : service du jour non créé (renfort)', 'sql', s => rep(s, "perform pg_temp.prend(c.refuse, c.site, 'renfort');", '')],
+  ['script : pompiste du jour absent', 'sql', s => rep(s, "'0d pompiste du jour : signaler refuse'", "'0d x'")],
+  ['script : cas fiche renfort muet', 'sql', s => rep(s, "ECART : aucun compte de fiche renfort", "NOTE : aucun compte de fiche renfort")],
+  ['avant : état absente retiré', 'avant', s => rep(s, 'ABSENTE', 'X')],
+  ['contrat sans le poste du jour', 'doc', s => s.split('renfort du jour').join('renfort')],
   ['vacataire au niveau bureau', M, s => rep(s, "when 'bureau'   then array['manager', 'gerant']", "when 'bureau'   then array['manager', 'gerant', 'vacataire']")],
   ['renfort au niveau bureau', M, s => rep(s, "when 'bureau'   then array['manager', 'gerant']", "when 'bureau'   then array['renfort', 'manager', 'gerant']")],
   ['niveau inconnu admis', M, s => rep(s, "else array[]::text[] end", "else array['gerant'] end")],
@@ -254,11 +285,11 @@ const MUTANTS = [
   ['retour qui oublie une RPC', 'ret', s => rep(s, 'drop function if exists public.controle_catalogue_tournee(text, uuid);', '')],
   ['retour qui supprime les lignes par delete', 'ret', s => rep(s, 'drop table if exists public.catalogue_anomalie_evenements;', 'delete from public.catalogue_anomalie_evenements;\ndrop table if exists public.catalogue_anomalie_evenements;')],
   ['retour : anomalies avant événements', 'ret', s => rep(rep(s, 'drop table if exists public.catalogue_anomalie_evenements;\n', ''), 'drop table if exists public.catalogue_observations;', 'drop table if exists public.catalogue_observations;\ndrop table if exists public.catalogue_anomalie_evenements;')],
-  ['script : filtre compte_test sur le caissier', 'sql', s => rep(s, "e.role in ('caissier', 'pompiste', 'vacataire') and e.site_id = g.site_id order by e.actif desc, (e.role = 'caissier') desc, e.id limit 1) as refuse", "e.role in ('caissier', 'pompiste', 'vacataire') and e.compte_test = false and e.site_id = g.site_id order by e.actif desc, (e.role = 'caissier') desc, e.id limit 1) as refuse")],
+  ['script : filtre compte_test sur le caissier', 'sql', s => rep(s, "e.role in ('caissier', 'pompiste', 'vacataire') and e.actif = true and e.site_id = g.site_id order by (e.role = 'caissier') desc, e.id limit 1) as refuse", "e.role in ('caissier', 'pompiste', 'vacataire') and e.actif = true and e.compte_test = false and e.site_id = g.site_id order by (e.role = 'caissier') desc, e.id limit 1) as refuse")],
   ['script : cas muet NON TESTE', 'sql', s => rep(s, "  perform pg_temp.note('8a manager", "  if c.manager is null then insert into res values ('8a', false, 'NON TESTE'); return; end if;\n  perform pg_temp.note('8a manager")],
   ['script : exception préalable retirée', 'sql', s => rep(s, "ECHEC PREALABLE : aucun site", "NOTE : aucun site")],
   ['script : gérant inactif admis', 'sql', s => rep(s, "e.role = 'gerant' and coalesce(e.est_createur, false) = false and e.actif = true", "e.role = 'gerant' and coalesce(e.est_createur, false) = false")],
-  ['script : plus de compte au rôle refusé exigé', 'sql', s => rep(s, "          and exists (select 1 from employees c where c.role in ('caissier', 'pompiste', 'vacataire') and c.site_id = e.site_id)\n", '')],
+  ['script : plus de compte au rôle refusé exigé', 'sql', s => rep(s, "          and exists (select 1 from employees c where c.role in ('caissier', 'pompiste', 'vacataire') and c.actif = true and c.site_id = e.site_id)\n", '')],
   ['script sans rollback', 'sql', s => s.replace(/rollback;\s*$/, 'commit;\n')],
   ['script sans le cas du manager qui approuve', 'sql', s => rep(s, "'8a manager : approuver refuse'", "'8a x'")],
   ['script sans le cas d\'écriture directe de D6', 'sql', s => rep(s, "9a manager : insertion directe", "9a x")],
