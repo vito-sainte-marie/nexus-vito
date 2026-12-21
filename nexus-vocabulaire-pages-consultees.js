@@ -90,6 +90,7 @@
     // (test_libelles_modules_retires_20261217). Leur identifiant s'affiche tel quel, en texte secondaire.
     // Écrans absents du menu : le titre de la page, sans le préfixe « NEXUS ».
     pagesTitre: {
+      'Controle-Catalogue-v1': 'Contrôle catalogue',
       'Admin-API-v1': 'Administration API',
       'Analyse-Ecarts-v1': 'Analyse des écarts',
       'Campagne-v1': 'Campagne',
@@ -98,6 +99,7 @@
       'Import-Remplacement-v1': 'Remplacer des périodes d\'import',
       'Mise-En-Route-v1': 'Mise en route',
       'Mon-Evolution-v1': 'Mon Évolution',
+      'Catalogue-Anomalies-v1': 'Anomalies du catalogue',
       'Pages-Consultees-v1': 'Pages consultées',
       'Prise-De-Poste-v1': 'Prise de poste',
       'Releves-Piste-v1': 'Relevés piste',

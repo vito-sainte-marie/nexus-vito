@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07131E">
+<title>Anomalies du catalogue · NEXUS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@500&display=swap" rel="stylesheet">
+<!-- Thème Jour / Nuit : data-theme posé sur <html> avant le premier rendu. -->
+<script src="nexus-theme.js?v=20261214-1600"></script>
+<style>
+/* CONTROLE-CATALOGUE, lot 1, CC-4 (contrat docs/conception/controle-catalogue-cc1-contrat.md ; NEXUS-REFERENTIEL-CONCEPTION v1.3).
+   Jetons de page = ceux de Mise en route (Nuit ici, Jour dans le second bloc). Aucune couleur en dur hors de ces deux blocs. */
+:root{
+  --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+  --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-amber:#F5A12A;
+  --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+  --cyan:var(--t-cyan); /* lu par la ligne de chargement commune (nexus-skeleton.css) */
+}
+:root[data-theme="jour"]{
+  --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
+  --t-text:#0F172A; --t-mid:#475569; --t-cyan:#0B7285; --t-amber:#B45309;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{background:var(--t-bg); color:var(--t-text); font-family:var(--t-sans); min-height:100vh;}
+body{display:flex; justify-content:center;}
+.app{width:100%; max-width:760px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
+.header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
+.menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); text-decoration:none;}
+.menu-btn:focus-visible,.cb-onglet:focus-visible,.cb-voir:focus-visible,.cb-btn:focus-visible,.cb-geste:focus-visible,.cb-suite:focus-visible,.cb-label select:focus-visible,.cb-label input:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.cb-bandeau{display:block; width:100%; aspect-ratio:3/1; max-height:170px; overflow:hidden; background:var(--t-panel); border-radius:12px;}
+.cb-bandeau img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
+.cb-bandeau .nuit{display:block;}.cb-bandeau .jour{display:none;}
+:root[data-theme="jour"] .cb-bandeau .nuit{display:none;}:root[data-theme="jour"] .cb-bandeau .jour{display:block;}
+#corps{margin-top:14px;}
+.cb-onglets{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+.cb-onglet{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-line); background:transparent; color:var(--t-mid); cursor:pointer;}
+.cb-onglet[aria-pressed="true"]{border-color:var(--t-cyan); color:var(--t-cyan);}
+.card{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
+.cb-synthese{font-size:16px; font-weight:600; line-height:1.4;}
+.cb-portee{font-size:12.5px; color:var(--t-mid); line-height:1.5; margin-top:6px;}
+.cb-etat{font-size:14.5px; line-height:1.5; margin-top:12px;}
+.cb-barre{display:flex; align-items:flex-end; gap:10px; margin-top:12px;}
+.cb-recherche-zone{flex:1 1 auto;}
+.cb-filtrer{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
+.cb-filtrer:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.cb-filtres{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
+.cb-regle{margin-top:14px;}
+/* Téléphone : les filtres sont derrière « Filtrer » ; la recherche reste visible. Bureau : une rangée, sans bouton. */
+@media (max-width:759px){.cb-filtres:not(.cb-ouvert){display:none;}}
+@media (min-width:760px){.cb-filtres{display:flex; flex-wrap:nowrap;} .cb-filtres .cb-label{flex:1 1 0;} .cb-filtrer{display:none;}}
+.cb-label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--t-mid);}
+.cb-label input,.cb-label select{font:inherit; font-size:14px; min-height:44px; padding:8px 10px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-raised); color:var(--t-text); min-width:0;}
+.cb-liste{list-style:none; margin-top:12px;}
+.cb-ligne{border-top:1px solid var(--t-line); padding:10px 0;}
+.cb-tete{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px;}
+.cb-nom{font-size:15px; font-weight:600; min-width:0; overflow-wrap:anywhere;}
+.cb-voir,.cb-btn,.cb-geste,.cb-suite{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
+.cb-suite{display:block; width:100%; margin-top:12px;}
+.cb-valeurs{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--t-mid); font-variant-numeric:tabular-nums;}
+.cb-statut{color:var(--t-text);}
+.cb-detail{margin-top:8px; padding:10px 12px; background:var(--t-raised); border-radius:8px;}
+.cb-detail[hidden]{display:none;}
+.cb-champ{display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:13px;}
+.cb-champ dt{color:var(--t-mid); flex-shrink:0;}
+.cb-champ dd{text-align:right; min-width:0; overflow-wrap:anywhere;}
+.cb-gestes{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+.cb-note{font-size:12.5px; color:var(--t-mid); line-height:1.5; flex-basis:100%;}
+.cb-retour{font-size:13px; margin-top:8px; min-height:1px;}
+.cb-retour[data-etat="refus"]{color:var(--t-amber);}
+.cb-ratt{margin-top:12px; padding-top:10px; border-top:1px solid var(--t-line);}
+.cb-candidats{list-style:none; margin-top:8px;}
+.cb-candidat{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--t-line);}
+.cb-chercher,.cb-meme{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer;}
+.cb-chercher{margin-top:8px;}
+.cb-chercher:focus-visible,.cb-meme:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.cb-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
+.cb-erreur .cb-btn{margin-top:8px;}
+.cb-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
+#cbMessage{font-size:13px; color:var(--t-mid); margin-top:8px; min-height:1px;}
+@media (max-width:420px){.cb-filtres{grid-template-columns:1fr;}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
+</style>
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+</head>
+<body>
+<div class="app" id="app">
+  <span class="cb-bandeau" id="cbBandeau">
+    <img class="nuit" src="assets/controle/controle-banniere-nuit-800.webp" srcset="assets/controle/controle-banniere-nuit-800.webp 800w, assets/controle/controle-banniere-nuit-1200.webp 1200w, assets/controle/controle-banniere-nuit-1600.webp 1600w" sizes="(min-width:760px) 760px, 100vw" width="800" height="266" alt="" decoding="async">
+    <img class="jour" src="assets/controle/controle-banniere-jour-800.webp" srcset="assets/controle/controle-banniere-jour-800.webp 800w, assets/controle/controle-banniere-jour-1200.webp 1200w, assets/controle/controle-banniere-jour-1600.webp 1600w" sizes="(min-width:760px) 760px, 100vw" width="800" height="266" alt="" decoding="async">
+  </span>
+  <div class="header nx-entete nx-entete--compact" id="nexus-header">
+    <div class="nx-corps"><div class="nx-titre" id="cbTitre"></div></div><a href="NEXUS-Produits-v1.html" class="menu-btn" id="cbMenu"></a>
+  </div>
+  <div class="ch-ligne" aria-hidden="true"></div>
+  <p id="cbMessage" role="status" aria-live="polite"></p>
+  <main id="corps" aria-live="polite">
+    <section class="nsk-sec" data-racine data-state="wait" aria-label="Anomalies du catalogue" id="cbSection">
+      <div id="cbContenu">
+        <div class="nsk" data-k="block" style="height:44px"></div>
+        <div class="nsk" data-k="block" style="height:120px; margin-top:12px"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nexus-build.js"></script>
+<script src="nexus-auth.js?v=20261223o6cc3"></script>
+<script src="nexus-header-nav.js?v=20261124-1200"></script>
+<script src="nexus-icones.js?v=20261220ico"></script>
+<script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
+<script src="nexus-skeleton.js?v=20261214-1200"></script>
+<script src="nexus-reveal.js?v=20261214-1200"></script>
+<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261222cb4-lib"></script>
+<script src="nexus-catalogue-bureau.js?v=20261222cb4-lib"></script>
+<script>
+(function () {
+  'use strict';
+  const M = window.NexusCatalogueBureau, L = window.NexusVocabCatalogueBureau;
+  const corps = document.getElementById('cbContenu'), section = document.getElementById('cbSection'), message = document.getElementById('cbMessage');
+  document.getElementById('cbTitre').textContent = L.titre;
+  document.getElementById('cbMenu').textContent = L.menu;
+  let EMPLOYE = null, DROITS = null, MODELE = null;
+  const UI = { onglet: 'anomalies', type: '', statut: '', categorie: '', recherche: '', tri: 'recent', visibles: M.PAGE, filtres: false };
+  function sortir(etat, reveler) {
+    if (window.NexusSkeleton) window.NexusSkeleton.setState(section, etat);
+    if (reveler) section.dispatchEvent(new CustomEvent('nsk-ready', { bubbles: true, detail: { section } }));
+  }
+  function afficher() { corps.innerHTML = M.pageHtml(MODELE, L, DROITS, UI); }
+  // Lecture seule : controle_catalogue_lister, le type est filtré par le serveur, le reste est un affichage.
+  async function charger() {
+    section.setAttribute('data-state', 'wait');
+    const r = await M.lire(nexusClient, EMPLOYE.site_id, UI.type);
+    if (r.etat === 'erreur') {
+      corps.innerHTML = M.erreurHtml(L, r.code === 'inconnue' ? '' : r.texte); sortir('ready', false);
+      document.getElementById('cbReessayer').addEventListener('click', charger);
+      return;
+    }
+    MODELE = r.modele; UI.visibles = M.PAGE;
+    if (window.NexusReveal) window.NexusReveal.init();
+    afficher(); sortir('ready', true);
+  }
+  corps.addEventListener('click', async ev => {
+    const ong = ev.target.closest('.cb-onglet');
+    if (ong) { UI.onglet = ong.getAttribute('data-onglet'); UI.statut = ''; UI.visibles = M.PAGE; afficher(); return; }
+    if (ev.target.closest('.cb-filtrer')) { UI.filtres = !UI.filtres; afficher(); return; }
+    if (ev.target.closest('.cb-suite')) { UI.visibles += M.PAGE; afficher(); return; }
+    const voir = ev.target.closest('.cb-voir');
+    if (voir) {
+      const zone = document.getElementById(voir.getAttribute('aria-controls')), ouvert = voir.getAttribute('aria-expanded') === 'true';
+      zone.hidden = ouvert; voir.setAttribute('aria-expanded', ouvert ? 'false' : 'true'); voir.textContent = ouvert ? L.ligne.voir : L.ligne.masquer; return;
+    }
+    const chercher = ev.target.closest('.cb-chercher');
+    if (chercher) { await chercherArticles(chercher.closest('.cb-ratt')); return; }
+    const meme = ev.target.closest('.cb-meme');
+    if (meme) { await poserRattachement(meme); return; }
+    const geste = ev.target.closest('.cb-geste'); if (!geste) return;
+    const ligne = geste.closest('.cb-ligne'), retour = ligne.querySelector('.cb-retour');
+    geste.disabled = true; retour.setAttribute('data-etat', 'cours'); retour.textContent = L.gestes.enCours;
+    const r = await M.changerStatut(nexusClient, EMPLOYE.site_id, ligne.getAttribute('data-anomalie'), geste.getAttribute('data-statut'));
+    if (r.etat === 'refus') { geste.disabled = false; retour.setAttribute('data-etat', 'refus'); retour.textContent = r.texte; return; }
+    message.textContent = r.deja ? L.gestes.dejaFait : L.gestes.fait;
+    await charger();
+  });
+  // Recherche d'un article (lecture) : aucun rattachement n'est posé ici.
+  async function chercherArticles(bloc) {
+    const zone = bloc.querySelector('.cb-candidats-zone'), q = bloc.querySelector('.cb-ratt-q').value.trim();
+    if (q.length < 2) { zone.innerHTML = '<p class="cb-portee">' + L.rattachement.trop_court + '</p>'; return; }
+    zone.innerHTML = '<p class="cb-portee">' + L.rattachement.enCours + '</p>';
+    const r = await M.chercherArticles(nexusClient, EMPLOYE.site_id, q);
+    if (r.etat === 'ok') { zone.innerHTML = M.candidatsHtml(L, r.articles); return; }
+    const p = document.createElement('p'); p.className = 'cb-portee'; p.setAttribute('data-etat', 'refus'); p.textContent = r.texte; zone.replaceChildren(p);
+  }
+  // Le SEUL appel de rattachement de la page : un clic de la gestion sur « Même produit que cet article ? ». Le serveur tranche le droit.
+  async function poserRattachement(bouton) {
+    const bloc = bouton.closest('.cb-ratt'), retour = bouton.closest('.cb-ligne').querySelector('.cb-retour');
+    bouton.disabled = true; retour.setAttribute('data-etat', 'cours'); retour.textContent = L.rattachement.enCours;
+    const r = await M.rattacher(nexusClient, bloc.getAttribute('data-code'), bouton.getAttribute('data-ean'));
+    if (r.etat === 'refus') { bouton.disabled = false; retour.setAttribute('data-etat', 'refus'); retour.textContent = r.texte; return; }
+    retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;
+  }
+  corps.addEventListener('input', ev => { if (ev.target.classList.contains('cb-recherche')) { UI.recherche = ev.target.value; UI.visibles = M.PAGE; const p = ev.target.selectionStart; afficher(); const c = corps.querySelector('.cb-recherche'); c.focus(); c.setSelectionRange(p, p); } });
+  corps.addEventListener('change', async ev => {
+    const t = ev.target;
+    if (t.classList.contains('cb-type-sel')) { UI.type = t.value; await charger(); return; }
+    if (t.classList.contains('cb-statut-sel')) UI.statut = t.value;
+    else if (t.classList.contains('cb-cat-sel')) UI.categorie = t.value;
+    else if (t.classList.contains('cb-tri-sel')) UI.tri = t.value; else return;
+    UI.visibles = M.PAGE; afficher();
+  });
+  corps.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && ev.target.classList.contains('cb-ratt-q')) { ev.preventDefault(); chercherArticles(ev.target.closest('.cb-ratt')); return; }
+    if (ev.key !== 'Escape') return;
+    const zone = ev.target.closest('.cb-detail'); if (!zone) return;
+    const bouton = zone.closest('.cb-ligne').querySelector('.cb-voir');
+    zone.hidden = true; bouton.setAttribute('aria-expanded', 'false'); bouton.textContent = L.ligne.voir; bouton.focus();
+  });
+  nexusRequireAuth().then(async employee => {
+    if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
+    EMPLOYE = employee; DROITS = M.droits(employee);
+    if (!DROITS.voir) { corps.innerHTML = '<p class="cb-reserve" data-etat-page="reserve">' + L.reserve + '</p>'; sortir('ready', false); return; }
+    await charger();
+  });
+})();
+</script>
+</body>
+</html>

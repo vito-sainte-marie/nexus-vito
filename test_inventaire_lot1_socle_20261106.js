@@ -69,7 +69,8 @@ cas('kit graphique : bannières jour/nuit et pictogrammes présents, sans couleu
     // Gaz et Glaçons (demande Frédéric 07/11) portent leurs couleurs : seulement en repli de var(--ico-…), jamais en littéral nu.
     assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(svg.replace(/var\(--ico-[0-9a-f]+,#[0-9a-f]{3,6}\)/gi, 'var(--x)')), 'couleur en dur : ' + n);
   }
-  assert.ok(/photos: \{jour: 'assets\/inventaire\/inventaire-banniere-claire\.webp', nuit: 'assets\/inventaire\/inventaire-banniere-sombre\.webp'\}/.test(page));
+  // CONTROLE-INVENTAIRE-BANDEAU (21/12/2026) : l'en-tête de Contrôle inventaire porte le bandeau fourni par le gérant (assets/controle) ; les anciens fichiers restent dans le dépôt (vérifiés plus haut).
+  assert.ok(/photos: \{jour: 'assets\/controle\/controle-banniere-jour-1600\.webp', nuit: 'assets\/controle\/controle-banniere-nuit-1600\.webp'\}/.test(page));
   const h = B.html('vito-sainte-marie', { photos: { jour: 'a-jour.webp', nuit: 'a-nuit.webp' }, alt: 'x' });
   assert.ok(h.includes('data-photo-jour="a-jour.webp"') && h.includes('data-photo-nuit="a-nuit.webp"') && h.includes('src="a-nuit.webp"'));
   assert.ok(B.html('vito-sainte-marie', {sizes: '1px'}).includes('assets/accueil/'), "l'Accueil et Paye gardent leurs photos");

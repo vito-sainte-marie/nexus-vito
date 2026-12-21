@@ -198,6 +198,7 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
       const j = src.indexOf('\n}', i);
       return src.slice(0, i) + src.slice(j === -1 ? src.length : j);
     };
+    // Re-pin 92 → 93 (CONTROLE-CATALOGUE, CC-4) : +1 point de décision, aucun perdu (visibilité de la tuile « Contrôle catalogue » dans NEXUS-Produits-v1.html : gérant, manager et créateur, même règle que la tuile Optima et que l'accès à la page ; la garde réelle reste le serveur, controle_catalogue_lister et controle_catalogue_changer_statut). Le Produits passe de 2 à 3 points ; aucun autre fichier ne change.
     // Re-pin 91 → 92 (SUIVI-PAGES-MENU, 21/12/2026) : +1 point de décision, aucun perdu (règle d'AFFICHAGE `estGerantOuCreateur` de nexus-navigation.js : l'entrée « Pages consultées » n'est montrée qu'au gérant et au créateur, même condition que la page ; le manager ne la voit pas ; la garde réelle reste la fonction suivi_pages_resume).
     // Re-pin 89 → 91 (SUIVI-PAGES-CONSULTEES, incrément 3) : +2 points de décision, aucun perdu (la garde « gérant ou créateur » de NEXUS-Pages-Consultees-v1.html et celle du lien de Paramètres Station ; le manager y est refusé, la fonction de base le refuse aussi).
     // Re-pin 87 → 89 (MULTISITE-C1, 18/12/2026) : +2 points de décision, aucun perdu (la garde « gérant ou créateur » de NEXUS-Mise-En-Route-v1.html et celle de la carte « Mise en route » de Paramètres Station ; le manager y est refusé).
@@ -220,8 +221,8 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
   }
   const permissions = Object.values(pointsParFichier).reduce((a, b) => a + b, 0);
   verifier(`les contrôles de permission sur la fiche sont intacts (${permissions}` +
-    `${permissions === 92 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
-    permissions === 92);
+    `${permissions === 93 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
+    permissions === 93);
   verifier('les ensembles de rôles autorisés restent sur la fiche employé',
     /ROLES_AUTORISES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-transferts-internes.js'))
     && /ROLES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-stock-controle-cible-v2.js')));
