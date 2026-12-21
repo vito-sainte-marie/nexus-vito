@@ -102,7 +102,8 @@ function epreuve(src) {
   else {
     if (q.procedure !== F.ret || q.etat !== 'atomique_ou_procedure_speciale') f.push('procedure ou etat');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification');
-    if (q.mesure && q.mesure.blob_migration && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob');
+    if (Object.keys(q.mesure || {}).length === 0 || !/7925881721/.test(String(q.valide_par || ''))) f.push('mesure ou valide_par absents : la mesure de Guardian sur Test (7925881721) n\'est pas inscrite');
+    if (q.mesure && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration');
   }
   return f;
 }
@@ -179,6 +180,9 @@ const MUTANTS = [
   ['contrat sans la mention du seul DEFINER', 'doc', s => s.split('seul `SECURITY DEFINER`').join('une fonction')],
   ['qualification absente', 'qual', s => rep(s, '"20261222130000": {', '"20261222130001": {')],
   ['blob périmé dans la qualification', 'qual', s => rep(s, blobGit(SRC.mig), '0'.repeat(40))],
+  ['mesure vidée', 'qual', s => s.replace(/("20261222130000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
+  ['valide_par sans le commentaire de la mesure', 'qual', s => s.replace(/(Guardian \(mesure Test, commentaire )7925881721/, '$1' + '0'.repeat(10))],
+  ['mesure sur un autre blob', 'qual', s => s.replace(/("20261222130000": \{[\s\S]*?"blob_migration": ")[0-9a-f]{40}/, '$1' + '0'.repeat(40))],
 ];
 (() => {
   const base = epreuve(SRC); ok(base.length === 0, 'migration, retour, contrat, scripts et qualification : aucun écart' + (base.length ? ' : ' + base.join(' | ') : ''));

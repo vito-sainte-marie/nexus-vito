@@ -3304,11 +3304,23 @@
           ],
           "objets_constates": [],
           "procedure": "supabase/retours/20261222120000_retour_controle_catalogue_base.sql",
-          "valide_par": "",
-          "valide_le": "",
-          "trace": "CONTROLE-CATALOGUE CC-1, migration, retour arriere, contrat et scripts de Test seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 7d4420151cf933db8252eae887b0c4f376555c0b (git hash-object du fichier). A mesurer : outils/controle-catalogue-catalogue-avant.sql avant la migration, puis outils/controle-catalogue-rls-test.sql (transaction annulee) : ACL des tables et des fonctions par role, EXECUTE des fonctions des politiques pour authenticated, prosecdef faux, unique_violation sous RLS, ordre des evenements d une meme transaction, refus du manager sur approuver et declarer appliquee, aucune ecriture hors des trois tables, isolation entre sites.",
+          "valide_par": "Guardian (mesure Test, commentaire 7924723480, tete 3a6bdbfe)",
+          "valide_le": "2026-12-21",
+          "trace": "CONTROLE-CATALOGUE CC-1, migration, retour arriere, contrat et scripts de Test seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 7d4420151cf933db8252eae887b0c4f376555c0b (git hash-object du fichier). A mesurer : outils/controle-catalogue-catalogue-avant.sql avant la migration, puis outils/controle-catalogue-rls-test.sql (transaction annulee) : ACL des tables et des fonctions par role, EXECUTE des fonctions des politiques pour authenticated, prosecdef faux, unique_violation sous RLS, ordre des evenements d une meme transaction, refus du manager sur approuver et declarer appliquee, aucune ecriture hors des trois tables, isolation entre sites. MESURE REMPLIE le 21/12 sur le compte rendu de Guardian 7924723480, dans ses termes. Horodatage de la mesure : celui du commentaire. Production non mesuree.",
           "prochaine_action": "Application sur Test par Guardian, controle de catalogue, script d epreuves, puis remplissage de mesure et de valide_par. Production : GO a part du gerant.",
-          "mesure": {}
+          "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-21T19:58:21Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test sur GO Test du gerant (15:35), lecture du catalogue (corps, ACL), puis outils/controle-catalogue-rls-test.sql REJOUE TEL QUE LIVRE, SEULE LA SORTIE ADAPTEE PAR GUARDIAN (raise au lieu du select final), en transaction annulee, tete 3a6bdbfe (commentaire 7924723480)",
+        "identite_constatee": "Test, migration 20261222120000 appliquee ; md5 des six corps identiques au fichier : catalogue_droit 0c707b11, catalogue_evenement_ordre 99a6bf5b, controle_catalogue_signaler f7ca46f1, controle_catalogue_changer_statut cf3068c7, controle_catalogue_lister 98f4257e, controle_catalogue_tournee 340bd2c0 ; pg_cron present ; dates_courtes_poste_du_jour() presente, definer, rend text, executable par authenticated et non par anon ; Production non appliquee.",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian sur Test (commentaire 7924723480), dans ses termes : prealable conforme ; script RLS 175 sur 179, aucun NON JOUE, quatre ecarts : (1) cas 0c fiche renfort sans service, aucun compte de fiche renfort sur Test, cas non jouable ici ; (2 a 4) EXECUTE de current_employee_role, current_employee_site_id et je_suis_createur ouvert a anon sur Test, ACL preexistante hors de ce lot, ces fonctions rendent nul pour anon, non un defaut de CC-1 (dette separee, attendu du script limite a authenticated, ACL non touchees). Tout le reste est vert : poste du jour (0a, 0b, 0d a 0i) dont une fiche non renfort qui a pris le renfort acceptee, pompiste et caissiere du jour refuses ; dedoublonnage dans la tournee et entre tournees ; A sans anomalie ; D6 sur les trois etages, ordre des statuts, idempotence ; inserts directs refuses (42501), update, delete et truncate refuses ; isolation et anon ; aucune ecriture dans products, controles_stock, inventaire_alertes, nexus_risk_signals ni les tables Dates courtes ; aucune colonne de quantite, ACL de colonnes, purge a 90 jours, garde multisite. Non mesure sur Test : temps de pose, retour arriere, volume reel, cas 0c faute de compte. Production non appliquee, rien n y a ete mesure ; un GO Production distinct du gerant.",
+        "moteur": "PostgreSQL (Test, commentaire 7924723480)",
+        "blob_migration": "7d4420151cf933db8252eae887b0c4f376555c0b",
+        "blob_provenance": "git hash-object supabase/migrations/20261222120000_controle_catalogue_base.sql"
+      }
     },
     "20261222130000": {
           "etat": "atomique_ou_procedure_speciale",
@@ -3318,11 +3330,23 @@
           ],
           "objets_constates": [],
           "procedure": "supabase/retours/20261222130000_retour_controle_catalogue_identifier.sql",
-          "valide_par": "",
-          "valide_le": "",
-          "trace": "CONTROLE-CATALOGUE CC-1 bis, migration, retour arriere et scripts de Test seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : b1197a98b19c125b8a23174c74d360935ff7078b (git hash-object du fichier). A mesurer : outils/controle-catalogue-identifier-avant.sql avant la migration, puis outils/controle-catalogue-identifier-test.sql (transaction annulee) : un seul SECURITY DEFINER dans le lot, ACL, droit signaler (renfort du jour accepte, sans service et pompiste du jour refuses), isolation entre sites, cinq cles par article, resultat borne a 50, aucune ecriture dans products.",
+          "valide_par": "Guardian (mesure Test, commentaire 7925881721, tete 5be4e721)",
+          "valide_le": "2026-12-21",
+          "trace": "CONTROLE-CATALOGUE CC-1 bis, migration, retour arriere et scripts de Test seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : b1197a98b19c125b8a23174c74d360935ff7078b (git hash-object du fichier). A mesurer : outils/controle-catalogue-identifier-avant.sql avant la migration, puis outils/controle-catalogue-identifier-test.sql (transaction annulee) : un seul SECURITY DEFINER dans le lot, ACL, droit signaler (renfort du jour accepte, sans service et pompiste du jour refuses), isolation entre sites, cinq cles par article, resultat borne a 50, aucune ecriture dans products. MESURE REMPLIE le 21/12 sur le compte rendu de Guardian 7925881721, dans ses termes. Horodatage de la mesure : celui du commentaire. Production non mesuree ; performance a mesurer.",
           "prochaine_action": "Application sur Test par Guardian apres 20261222120000, controle de catalogue, script d epreuves, puis remplissage de mesure et de valide_par. Production : GO a part du gerant.",
-          "mesure": {}
+          "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-21T20:39:49Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test (reapplication de create or replace sur le corps du premier envoi) sur GO Test du gerant, lecture du catalogue (corps, ACL, definer), puis outils/controle-catalogue-identifier-test.sql REJOUE DANS UNE VERSION RESSERREE PAR GUARDIAN (meme jeu d essai, memes rattachements dans la transaction annulee, cas 8o et 8p ajoutes), tete 5be4e721 (commentaire 7925881721)",
+        "identite_constatee": "Test, migration 20261222130000 appliquee ; md5(prosrc) de controle_catalogue_identifier = 798cce6d, identique au fichier ; un seul SECURITY DEFINER dans le lot, ACL authenticated seul ; la migration de base 20261222120000 n est pas touchee ; Production non appliquee.",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian sur Test (commentaire 7925881721), dans ses termes : script identifier-test 50 sur 50, cas 1, 2a a 2c, 3a a 3h, 3k a 3p, 4, 5, 6, 7, 7b, 8a a 8n, 8o et 8p (le renfort du jour lit un code rattache), 9. Ecarts 3l et 3l2 corriges : deux articles de meme code restent deux lignes en recherche par nom. Rattachements : code secondaire reconnu avec l article principal, sa categorie et par_rattachement vrai ; chaine de deux suivie ; rattachement annule non suivi ; rattachement d un autre site non suivi ; code inconnu sans resultat ; chaine de 22 maillons terminee sans erreur ; code principal avec par_rattachement faux ; aucune ecriture dans dates_courtes_correspondances ni dans products. La RLS forcee de dates_courtes_correspondances sous un definer est tranchee par la mesure : la resolution lit les rattachements depuis identifier, pour le manager et pour le renfort du jour. Non mesure sur Test : performance (14 lignes dans products), a mesurer par Guardian en lecture seule sur Production sur GO du gerant avant la mise en ligne. Production non appliquee.",
+        "moteur": "PostgreSQL (Test, commentaire 7925881721)",
+        "blob_migration": "b1197a98b19c125b8a23174c74d360935ff7078b",
+        "blob_provenance": "git hash-object supabase/migrations/20261222130000_controle_catalogue_identifier.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
