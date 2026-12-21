@@ -46,7 +46,7 @@ begin
   t := pg_temp.appel(c.gerant, c.site, 5);   insert into res values ('5 periode de 5 jours refusee', t like 'ERR:P0001 valeur_invalide%', left(t, 60));
   -- Résultat du gérant, sans ligne : structure et personnes sans ouverture.
   t := pg_temp.appel(c.gerant, c.site, 7);
-  if t like 'ERR:%' then insert into res values ('6 gerant lit', false, left(t, 120)); return; end if;
+  if t like 'ERR:%' then raise exception 'ECHEC : le gerant ne peut pas lire la synthese : %', left(t, 120); end if;
   r := t::jsonb; bd := (r ->> 'borne_du')::timestamptz;
   insert into res values ('6a jours=7, fuseau present', (r ->> 'jours')::int = 7 and coalesce(r ->> 'fuseau', '') <> '', r ->> 'fuseau');
   insert into res values ('6aa couverte est un booléen', jsonb_typeof(r -> 'couverte') = 'boolean', r ->> 'couverte');
