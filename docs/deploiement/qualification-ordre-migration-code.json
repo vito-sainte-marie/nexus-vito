@@ -3260,6 +3260,20 @@
         "blob_migration": "269fdc94025f745a0222a5abf3c243d02271ec06",
         "blob_provenance": "git hash-object supabase/migrations/20261221100000_suivi_pages_consultees.sql"
       }
+    },
+    "20261222100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "SUIVI-PAGES-CONSULTEES, increment 3 (fiche docs/conception/suivi-pages-consultees-ecran-fiche.md) : cree la fonction suivi_pages_resume(text, integer), SECURITY INVOKER, stable, search_path fixe, lecture seule, qui rend le resume par personne des pages ouvertes sur 7, 30 ou 90 jours dans le fuseau de la station (sites.timezone). Refus explicite hors gerant du site et createur autorise. revoke de public, anon et authenticated puis grant execute a authenticated seul. Aucune table, aucune colonne, aucun index touches. Une seule transaction sous lock_timeout 3s. ORDRE VIS-A-VIS DU CODE : l ecran du gerant (meme PR) appelle la fonction et avale l erreur si elle est absente (etat erreur) ; migration avant code, a appliquer apres la migration 20261221100000 (table pages_consultees).",
+      "objets_crees": [
+        "fonction suivi_pages_resume(text, integer)"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261222100000_retour_suivi_pages_resume.sql",
+      "valide_par": "",
+      "valide_le": "",
+      "trace": "SUIVI-PAGES-CONSULTEES increment 3, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : a9db3c88a41f87b648d6189d3c97209f98989f68 (git hash-object du fichier). A mesurer : ACL de la fonction (has_function_privilege par role), EXECUTE de current_employee_role, current_employee_site_id et je_suis_createur pour authenticated, prosecdef faux, provolatile s, resultat sur deux sites de test (jours, pages, personnes sans ligne, fuseau), refus du manager et d un autre gerant.",
+      "prochaine_action": "Application sur Test par Guardian apres celle de 20261221100000, jeu de cas de outils/suivi-pages-resume-test.sql, puis remplissage de mesure et de valide_par. Production : GO a part.",
+      "mesure": {}
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
