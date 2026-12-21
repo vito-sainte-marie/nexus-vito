@@ -24,7 +24,7 @@ const service = regle('body:has(.am-marqueur) .ap-poste.am-poste');
 ok(/height:auto; min-height:60px/.test(service) && Number(/min-height:(\d+)px/.exec(service)[1]) >= 56 && Number(/min-height:(\d+)px/.exec(service)[1]) <= 64, 'bouton de service : de 104 px à 60 px (cible 56 à 64), zone tactile conservée');
 ok(/Commencer mon service<\/span>/.test(APP) && /Changer de rôle \/ refaire ma prise de poste/.test(APP) && /id="cheminService" href="NEXUS-Prise-De-Poste-v1\.html"/.test(APP), 'libellés et destination de la prise de poste inchangés (aucune règle touchée)');
 // ---- Ma progression ----
-ok(/id="pulseProgression" href="NEXUS-Progression-v1\.html">Ma progression et mes séries/.test(APP) && !/afficherMaProgressionManager|id="maProgressionManager"/.test(APP), '« Ma progression » : entrée du profil, plus de teaser sous le bouton de service');
+ok(/id="pulseProgression" href="NEXUS-Progression-v1\.html">[\s\S]{0,200}<span class="pp-libelle">Ma progression<\/span>/.test(APP) && !/Ma progression et mes séries/.test(APP) && !/afficherMaProgressionManager|id="maProgressionManager"/.test(APP), '« Ma progression » : entrée du profil, plus de teaser sous le bouton de service');
 ok(/id="maProgressionMini"/.test(APP), 'l\'employé garde son teaser Ma progression');
 
 // ---- Redondances ----
@@ -46,7 +46,7 @@ ok(/nx-bm-pastille/.test(D) && /addEventListener\('nexus:import-decenium', majPa
 ok(/pastille\.style\.display = r \? 'block' : 'none'/.test(D), 'sans alerte, aucune pastille');
 
 // ---- Estampille de build ----
-ok(/' · génération ' \+ nb\.id/.test(APP) && /body\.pulse-gestion \.nexus-build-estampille\{display:none !important;\}/.test(APP), 'l\'estampille de build est une ligne des informations techniques du profil, plus du pied de page (gestion)');
+ok(/'Génération : ' \+ nb\.id/.test(APP) && /body\.pulse-gestion \.nexus-build-estampille\{display:none !important;\}/.test(APP), 'l\'estampille de build est une ligne des informations techniques du profil, plus du pied de page (gestion)');
 ok(!/NEXUS_BUILD/.test(D), 'nexus-build.js (fichier généré) n\'est pas modifié et nexus-desktop.js ne le lit pas');
 
 // ---- Missions : précision de lecture demandée par Guardian (7677268129), sans calcul nouveau ----
@@ -57,7 +57,7 @@ const mut = (m, re, rep, test) => { const M = APP.replace(re, rep); assert.notSt
 mut('favoris en 2 colonnes', /minmax\(88px, 1fr\)\); gap:8px;\}\n  #outilsGrid \.outil-card\{/, 'minmax(150px, 1fr)); gap:8px;}\n  #outilsGrid .outil-card{', (M) => Math.floor((375 - 40 + 8) / (Number(/#outilsGrid\{grid-template-columns:repeat\(auto-fill, minmax\((\d+)px/.exec(M)[1]) + 8)) < 3);
 mut('bouton de service de 104 px', /body:has\(\.am-marqueur\) \.ap-poste\.am-poste\{height:auto; min-height:60px;/, 'body:has(.am-marqueur) .ap-poste.am-poste{height:auto; min-height:104px;', (M) => Number(/body:has\(\.am-marqueur\) \.ap-poste\.am-poste\{height:auto; min-height:(\d+)px/.exec(M)[1]) > 64);
 mut('Explorer de nouveau affiché', /plusBloc\.style\.setProperty\('display', 'none', 'important'\)/, 'void 0', (M) => !/plusBloc\.style\.setProperty/.test(M));
-mut('teaser Ma progression rétabli', /<a id="pulseProgression" href="NEXUS-Progression-v1\.html">/, '<a id="maProgressionManager" href="NEXUS-Progression-v1.html">', (M) => /id="maProgressionManager"/.test(M));
+mut('teaser Ma progression rétabli', /id="pulseProgression" href="NEXUS-Progression-v1\.html">/, 'id="maProgressionManager" href="NEXUS-Progression-v1.html">', (M) => /id="maProgressionManager"/.test(M));
 const sansMenu = new Set([...dansFeuille, ...parRecherche].filter(h => h !== explorer[0]));
 ok([...new Set(explorer)].some(h => !sansMenu.has(h)), 'mutant « un module d\'Explorer absent de la feuille » : détecté');
 console.log(n + ' épreuves OK');

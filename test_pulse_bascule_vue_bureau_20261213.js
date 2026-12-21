@@ -48,8 +48,8 @@ ok(/bouton\.className = 'nexus-vue-bureau-flottant'/.test(D) && /bouton\.addEven
 const feuille = D.slice(D.indexOf('function nexusOuvrirMenuMobile'), D.indexOf('function nexusInitVueBureau'));
 ok(/id = 'nexus-menu-vue-bureau'/.test(feuille) && /addEventListener\('click', nexusBasculerVueBureau\)/.test(feuille), 'chemin 2 : la feuille « Menu » de la barre inférieure propose la bascule (même fonction)');
 ok(/'Passer en vue mobile' : 'Passer en vue bureau'/.test(feuille), 'le libellé dit où l\'on va (vue mobile ou vue bureau)');
-ok(/id="pulseVueBureau">Vue bureau<\/button>/.test(APP) && /closest\('#pulseVueBureau'\)[\s\S]{0,120}nexusBasculerVueBureau\(\)/.test(APP), 'chemin 3 : le menu « Profil et informations techniques » de Pulse propose la bascule (même fonction)');
-ok(/nexusEstVueBureau\(\)\) b\.textContent = 'Vue mobile'/.test(APP), 'dans la vue bureau, le bouton du profil dit « Vue mobile »');
+ok(/id="pulseVueBureau">[\s\S]{0,200}<span class="pp-libelle">Vue bureau<\/span>/.test(APP) && /closest\('#pulseVueBureau'\)[\s\S]{0,120}nexusBasculerVueBureau\(\)/.test(APP), 'chemin 3 : le menu « Profil et informations techniques » de Pulse propose la bascule (même fonction)');
+ok(/nexusEstVueBureau\(\)\) \{ const l = b\.querySelector\('\.pp-libelle'\); if \(l\) l\.textContent = 'Vue mobile'; \}/.test(APP), 'dans la vue bureau, le bouton du profil dit « Vue mobile »');
 const profil = APP.slice(APP.indexOf('<details class="pulse-tech"'), APP.indexOf('</details>', APP.indexOf('<details class="pulse-tech"')));
 ok(/pulseVueBureau/.test(profil) && /pulseDeconnexion/.test(profil), 'le bouton est dans le menu du profil, à côté de « Se déconnecter »');
 ok((D.match(/function nexusBasculerVueBureau/g) || []).length === 1 && !/localStorage\.setItem\('nexus_vue_bureau'/.test(feuille + APP), 'aucun nouveau mécanisme : une seule fonction de bascule');

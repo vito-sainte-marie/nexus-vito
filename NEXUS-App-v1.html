@@ -40,6 +40,8 @@
     --rec-bord:#5A4520; --rec-fond:#1E1A12; --rec-attendue:#2A2213; --rec-texte:#F2B84B; --rec-sous:#C9A55C;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
     --r-lg:20px; --r-md:14px; --r-sm:10px;
+  
+    --pp-duree:180ms; --pp-elevation:-2px; --pp-cycle:3s;   /* menu du profil de Pulse : transition 180 ms, élévation de survol 2 px, cycle de la pastille 3 s */
   }
   *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text); min-height:100vh;}
@@ -1076,13 +1078,56 @@
   #pulseBandeau > .nx-corps{position:relative; z-index:1;}
   #pulseBandeau .pulse-actions{margin-top:0; position:absolute; top:6px; right:8px; z-index:3;}
   #pulseBandeau .pulse-tech{margin-top:0;}
-  #pulseBandeau .pulse-tech summary{min-height:44px; padding:0 10px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel);}
-  #pulseBandeau .pulse-tech[open] > :not(summary){position:relative; z-index:4;}
-  #pulseBandeau .pulse-tech[open]{position:absolute; top:0; right:0; width:min(320px, calc(100vw - 40px)); padding:0 0 10px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  /* PULSE-PROFIL-PREMIUM (21/12/2026), maquette du gérant. Cause du panneau coupé (conservée de la PR 688) : `.nx-entete{overflow:hidden}` (nexus-entete.css, partagé) coupait le panneau, enfant absolu du bandeau. Le panneau est `position:fixed` (le viewport est son bloc conteneur : aucun ancêtre ne le coupe) et le bandeau passe au-dessus du contenu qui suit (z-index). Mouvement : `transform` seul, durées et élévation en variables de la page (180 ms, -2 px, 3 s). */
+  #pulseBandeau{z-index:40;}
+  #pulseBandeau .pulse-tech{margin-top:0;}
+  #pulseBandeau .pulse-tech summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font-size:13px; font-weight:600; box-shadow:none; transition:transform var(--pp-duree) ease, background-color var(--pp-duree) ease;}
+  #pulseBandeau .pulse-session:active{background:var(--panel-raised);}
+  @media (hover: hover){ #pulseBandeau .pulse-session:hover{transform:translateY(var(--pp-elevation)); background:var(--panel-raised);} }
+  .pulse-pastille{flex:none; width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse-pastille var(--pp-cycle) ease-in-out infinite;}
+  .pulse-pastille.pulse-pastille--hors, .pulse-pastille.pulse-pastille--attente{background:var(--text-mid); animation:none;}
+  @keyframes pulse-pastille{0%,100%{transform:scale(1);} 50%{transform:scale(1.25);}}
+  #pulseBandeau .pulse-panneau{position:fixed; z-index:5; box-sizing:border-box; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:0; background:var(--panel); color:var(--text); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  .pp-tete{display:flex; align-items:center; gap:12px; padding:14px 8px 12px 16px; border-bottom:1px solid var(--hairline);}
+  .pp-avatar{flex:none; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:var(--green); color:var(--on-green); font-size:15px; font-weight:700; letter-spacing:.02em;}
+  .pp-id{flex:1; min-width:0;}
+  .pp-nom{margin:0; font-size:15px; font-weight:600; line-height:1.3; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .pulse-panneau .pulse-statut{margin:2px 0 0; font-size:12px; color:var(--text-mid);}
+  .pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; border:0; border-radius:8px; background:none; color:var(--text-mid); cursor:pointer; transition:background-color var(--pp-duree) ease;}
+  .pp-fermer:hover{background:var(--panel-raised);}
+  .pp-fermer:focus-visible, .pp-entree:focus-visible, .pp-tech-bascule:focus-visible, .pp-sortie:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  .pp-section{padding:12px 16px; border-bottom:1px solid var(--hairline);}
+  .pp-titre{margin:0 0 8px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-mid);}
+  /* Apparence : le balisage et le style du sélecteur restent dans nexus-theme.js (une seule implémentation, décision du 14/12) ; ici seulement la mise en page de la maquette, par attribut de données. */
+  #pulseAffichage .mm-titre{display:none;}
+  #pulseAffichage .mm-theme{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; padding:0;}
+  #pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px; padding:8px 4px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; cursor:pointer; transition:background-color var(--pp-duree) ease;}
+  #pulseAffichage [data-theme-reglage]:hover{background:var(--panel-raised);}
+  #pulseAffichage [data-theme-reglage].mm-theme-actif{border-color:var(--cyan); background:rgba(var(--cyan-rgb),.1); color:var(--cyan);}
+  .pulse-panneau .pulse-profil-liens{display:flex; flex-direction:column; flex-wrap:nowrap; gap:6px; margin:0; padding:10px 16px; border-bottom:1px solid var(--hairline);}
+  .pulse-panneau .pp-entree{display:flex; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-height:52px; padding:6px 8px 6px 6px; border:0; border-radius:12px; background:none; color:var(--text); font:inherit; font-size:15px; text-align:left; text-decoration:none; cursor:pointer; transition:background-color var(--pp-duree) ease;}
+  .pulse-panneau .pp-entree:hover, .pulse-panneau .pp-entree:active{background:var(--panel-raised); text-decoration:none; opacity:1;}
+  .pp-tuile{flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:8px; background:rgba(var(--cyan-rgb),.1); color:var(--cyan);}
+  .pp-tuile img{display:block; width:24px; height:24px;}
+  .pp-libelle{flex:1; min-width:0;}
+  .pp-chevron{flex:none; color:var(--text-mid); transition:transform var(--pp-duree) ease;}
+  .pp-tech{padding:4px 16px 8px;}
+  .pp-tech-bascule{display:flex; align-items:center; gap:10px; box-sizing:border-box; width:100%; min-height:44px; padding:0; border:0; background:none; color:var(--text-mid); font:inherit; font-size:13px; text-align:left; cursor:pointer;}
+  .pp-tech-bascule .pp-libelle{flex:1;}
+  .pp-tech-bascule[aria-expanded="true"] .pp-chevron{transform:rotate(180deg);}
+  .pp-tech-corps{padding:0 0 4px; font-size:12px; line-height:1.4; color:var(--text-mid);}
+  .pp-tech-corps ul{display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none;}
+  .pp-tech-corps .pp-refs{margin-top:8px; padding-top:8px; border-top:1px solid var(--hairline); font-family:var(--mono); font-size:11px; overflow-wrap:anywhere;}
+  .pulse-panneau .pulse-profil-sortie{position:sticky; bottom:0; margin:0; padding:10px 16px 14px; border-top:1px solid var(--hairline); background:var(--panel);}
+  .pp-sortie{display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:100%; min-height:48px; padding:0 16px; border:1px solid rgba(var(--red-rgb),.4); border-radius:8px; background:rgba(var(--red-rgb),.06); color:var(--red); font:inherit; font-size:15px; font-weight:600; cursor:pointer; transition:background-color var(--pp-duree) ease;}
+  .pp-sortie:hover, .pp-sortie:active{background:rgba(var(--red-rgb),.12);}
+  @media (prefers-reduced-motion: reduce){
+    .pulse-pastille{animation:none;}
+    #pulseBandeau .pulse-tech summary.pulse-session, #pulseBandeau .pulse-session:hover{transform:none; transition:background-color var(--pp-duree) ease;}
+    .pp-chevron, .pp-tech-bascule[aria-expanded="true"] .pp-chevron{transition:none;}
+  }
   body.pulse-gestion .nexus-build-estampille{display:none !important;}   /* PULSE-06 (C), recette du 13/12 : l'estampille de build est une ligne du profil pour la gestion ; !important parce que nexus-build.js la révèle par un style en ligne (display:block) qui l'emportait sur cette règle */
   .pulse-statut{display:flex; align-items:center; gap:8px; margin:4px 16px; font-size:12px; color:var(--text-mid);}
-  #pulseAffichage .mm-theme{padding:4px 16px 8px;}
-  #pulseAffichage .mm-titre{padding:8px 16px 4px;}
 </style>
 </head>
 <body class="accueil-attente">
@@ -1128,11 +1173,26 @@
         <p class="pulse-fraicheur nx-in" style="--nx-d:250ms" id="pulseFraicheur">Fraîcheur inconnue</p>
         <div class="pulse-actions">
           <details class="pulse-tech" id="pulseTech">
-          <summary aria-label="Profil et informations techniques">Profil</summary>
-          <p class="pulse-statut" id="pulseStatut"><span class="statut-dot" aria-hidden="true"></span>Connecté</p>
-          <div id="pulseAffichage"></div>
-          <ul id="pulseTechListe"><li>Chargement en cours.</li></ul>
-          <p class="pulse-profil-liens"><button type="button" id="pulseParametres">Paramètres de la station</button><a id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html">Changer de poste</a><a id="pulseProgression" href="NEXUS-Progression-v1.html">Ma progression et mes séries</a><button type="button" id="pulseVueBureau">Vue bureau</button><button type="button" id="pulseDeconnexion">Se déconnecter</button></p>
+          <summary class="pulse-session" id="pulseSession" aria-label="Session : en attente. Ouvrir le menu du profil"><span class="pulse-pastille pulse-pastille--attente" id="pulsePastille" aria-hidden="true"></span><span id="pulseSessionTexte">Session</span></summary>
+          <div class="pulse-panneau" id="pulsePanneau" aria-label="Menu du profil">
+          <div class="pp-tete">
+            <span class="pp-avatar" id="pulseAvatar" aria-hidden="true">NX</span>
+            <div class="pp-id"><p class="pp-nom" id="pulseIdentite">Mon profil</p><p class="pulse-statut" id="pulseStatut"><span class="pulse-pastille pulse-pastille--attente" id="pulsePastilleMenu" aria-hidden="true"></span><span id="pulseStatutTexte">Session</span></p></div>
+            <button type="button" class="pp-fermer" id="pulseFermer" aria-label="Fermer le menu du profil"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
+          <div class="pp-section"><p class="pp-titre">Apparence</p><div id="pulseAffichage"></div></div>
+          <div class="pulse-profil-liens">
+            <button type="button" class="pp-entree" id="pulseParametres"><span class="pp-tuile" data-pp-icone="mod-parametres" aria-hidden="true"></span><span class="pp-libelle">Paramètres station</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
+            <a class="pp-entree" id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html"><span class="pp-tuile" data-pp-icone="mod-prise-de-poste" aria-hidden="true"></span><span class="pp-libelle">Changer de poste</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></a>
+            <a class="pp-entree" id="pulseProgression" href="NEXUS-Progression-v1.html"><span class="pp-tuile" data-pp-icone="mod-progression" aria-hidden="true"></span><span class="pp-libelle">Ma progression</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></a>
+            <button type="button" class="pp-entree" id="pulseVueBureau"><span class="pp-tuile" data-pp-icone="" aria-hidden="true"></span><span class="pp-libelle">Vue bureau</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+          <div class="pp-tech">
+            <button type="button" class="pp-tech-bascule" id="pulseTechBascule" aria-expanded="false" aria-controls="pulseTechCorps"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="pp-libelle">Informations techniques</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="pp-tech-corps" id="pulseTechCorps" hidden><ul id="pulseTechListe"><li>Chargement en cours.</li></ul><ul class="pp-refs" id="pulseTechRefs"></ul></div>
+          </div>
+          <div class="pulse-profil-sortie"><button type="button" class="pp-sortie" id="pulseDeconnexion">Se déconnecter</button></div>
+          </div>
         </details>
         </div>
       </div>
@@ -2315,6 +2375,74 @@
     PULSE_TECH.recalcul = new Date().toTimeString().slice(0, 8);
     majBandeauTechnique();
   }
+  // ---- PANNEAU PROFIL (PULSE-PROFIL-DECONNEXION) : placement, fermeture au clic dehors et à Échap, retour du focus sur « Profil ».
+  (function () {
+    const d = document.getElementById('pulseTech'); if (!d) return;
+    const s = d.querySelector('summary'), p = d.querySelector('.pulse-panneau'); if (!s || !p) return;
+    const LARGEUR = 320, MARGE = 12, ECART = 6;
+    function geometrie(r, vw, vh) {
+      const largeur = Math.min(LARGEUR, vw - 2 * MARGE);
+      const gauche = Math.max(MARGE, Math.min(r.right - largeur, vw - largeur - MARGE));
+      const haut = r.bottom + ECART;
+      return { haut: haut, gauche: gauche, largeur: largeur, hauteurMax: Math.max(120, vh - haut - MARGE) };
+    }
+    function placer() {
+      if (!d.open) return;
+      const g = geometrie(s.getBoundingClientRect(), window.innerWidth, window.innerHeight);
+      p.style.top = g.haut + 'px'; p.style.left = g.gauche + 'px'; p.style.width = g.largeur + 'px'; p.style.maxHeight = g.hauteurMax + 'px';
+    }
+    function fermer(rendreLeFocus) { if (!d.open) return; d.open = false; if (rendreLeFocus) s.focus(); }
+    d.addEventListener('toggle', placer);
+    window.addEventListener('resize', placer);
+    window.addEventListener('scroll', placer, { passive: true });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) fermer(true); });
+    document.addEventListener('pointerdown', e => {
+      if (!d.open || d.contains(e.target)) return;
+      const actif = e.target.closest && e.target.closest('a,button,input,select,textarea,summary,[tabindex]');
+      fermer(!actif);
+    }, true);
+    const fermerBtn = document.getElementById('pulseFermer'); if (fermerBtn) fermerBtn.addEventListener('click', () => fermer(true));
+    const bascule = document.getElementById('pulseTechBascule'), corps = document.getElementById('pulseTechCorps');
+    if (bascule && corps) bascule.addEventListener('click', () => { const ouvert = bascule.getAttribute('aria-expanded') === 'true'; bascule.setAttribute('aria-expanded', ouvert ? 'false' : 'true'); corps.hidden = ouvert; });
+    window.NexusPulseProfil = { geometrie: geometrie };
+  })();
+  // ---- FIN DU PANNEAU PROFIL ----
+  // ---- SESSION DU PROFIL (PULSE-PROFIL-PREMIUM) : l'état affiché est celui de la session d'authentification réelle (client Supabase : auth.getSession, puis auth.onAuthStateChange). Jamais une variable visuelle.
+  function sessionActive(session) { return !!(session && session.user); }
+  function montrerSession(ok) {
+    const mot = ok ? 'Connecté' : 'Déconnecté';
+    ['pulsePastille', 'pulsePastilleMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.className = 'pulse-pastille' + (ok ? '' : ' pulse-pastille--hors'); });
+    const t = document.getElementById('pulseSessionTexte'); if (t) t.textContent = mot;
+    const u = document.getElementById('pulseStatutTexte'); if (u) u.textContent = mot;
+    const b = document.getElementById('pulseSession'); if (b) b.setAttribute('aria-label', 'Session : ' + mot.toLowerCase() + '. Ouvrir le menu du profil');
+  }
+  (async function () {
+    try {
+      if (typeof nexusClient === 'undefined' || !nexusClient.auth) return;
+      const r = await nexusClient.auth.getSession();
+      montrerSession(sessionActive(r && r.data && r.data.session));
+      nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(sessionActive(session)));
+    } catch (e) {}
+  })();
+  // ---- FIN DE LA SESSION DU PROFIL ----
+  // ---- APPARENCE ET IDENTITÉ DU PROFIL : le sélecteur Sombre / Jour / Auto reste celui de nexus-theme.js (menuHtml, brancherMenu) ; on y ajoute seulement les pictogrammes de la maquette.
+  function initialesProfil(nom) { const m = String(nom || '').trim().split(/\s+/).filter(Boolean); return m.length ? (m[0][0] + (m.length > 1 ? m[m.length - 1][0] : '')).toUpperCase() : 'NX'; }
+  function monterProfil(employee) {
+    const av = document.getElementById('pulseAvatar'); if (av) av.textContent = initialesProfil(employee && employee.nom);
+    const id = document.getElementById('pulseIdentite'); if (id) id.textContent = employee && employee.nom ? employee.nom : 'Mon profil';
+    // Pictogramme Écran, unique : « Auto » (Apparence) et la tuile de « Vue bureau » le réutilisent.
+    const ECRAN_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>';
+    const tuileBureau = document.querySelector('#pulseVueBureau .pp-tuile'); if (tuileBureau && !tuileBureau.firstChild) tuileBureau.innerHTML = ECRAN_SVG;
+    document.querySelectorAll('[data-pp-icone]').forEach(t => { const i = t.getAttribute('data-pp-icone'); if (i && typeof NexusIcones !== 'undefined' && !t.firstChild) t.innerHTML = NexusIcones.img(i, 24, { decoratif: true, ancien: '' }); });
+    const aff = document.getElementById('pulseAffichage');
+    if (aff && typeof NexusTheme !== 'undefined' && !aff.firstChild) {
+      aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff);
+      const pict = { sombre: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('moon', 22) : '', jour: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('sun', 22) : '',
+        auto: ECRAN_SVG };
+      aff.querySelectorAll('[data-theme-reglage]').forEach(b => { const x = pict[b.getAttribute('data-theme-reglage')]; if (x) b.insertAdjacentHTML('afterbegin', x); });
+    }
+  }
+  // ---- FIN DE L'APPARENCE ET IDENTITÉ DU PROFIL ----
   // PULSE-02 : état du bandeau. Aucune donnée n'est calculée ici : on affiche ce que l'écran a déjà lu.
   const PULSE_TECH = { recalcul: null, dates: [] };
   (function(){ const k = document.getElementById('pulseRechercheTouche'); if (k && /Mac|iPhone|iPad/.test(navigator.platform || '')) k.textContent = '⌘ K'; })();
@@ -2322,19 +2450,29 @@
   document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('#pulseRecherche'); if (r) { e.preventDefault(); if (window.nexusOuvrirRecherche) window.nexusOuvrirRecherche(); } });
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#pulseDeconnexion'); if (t) { e.preventDefault(); nexusLogout(); } const pa = e.target.closest && e.target.closest('#pulseParametres'); if (pa) window.location.href = 'NEXUS-Parametres-Station-v1.html'; const vb = e.target.closest && e.target.closest('#pulseVueBureau'); if (vb) { e.preventDefault(); nexusBasculerVueBureau(); } });
   // Bascule vue bureau / vue mobile dans le menu du profil (recette du 13/12, F4) : même fonction que le bouton flottant.
-  (function () { const b = document.getElementById('pulseVueBureau'); if (b && typeof nexusEstVueBureau === 'function' && nexusEstVueBureau()) b.textContent = 'Vue mobile'; })();
+  (function () { const b = document.getElementById('pulseVueBureau'); if (b && typeof nexusEstVueBureau === 'function' && nexusEstVueBureau()) { const l = b.querySelector('.pp-libelle'); if (l) l.textContent = 'Vue mobile'; } })();
   function majBandeauTechnique() {
     const ul = document.getElementById('pulseTechListe');
     if (!ul) return;
+    const echapper = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const li = [];
-    if (PULSE_TECH.recalcul) li.push('Dernier chargement de la page : ' + PULSE_TECH.recalcul + ' (heure de l\'appareil).');
-    PULSE_TECH.dates.forEach(d => li.push(d.nom + ' : données au ' + (NexusDateDonnees.formater(d.date) || 'date inconnue') + '.'));
-    if (!PULSE_TECH.dates.length) li.push('Aucune date de données lue pour le moment.');
+    if (PULSE_TECH.recalcul) li.push('Page actualisée à ' + PULSE_TECH.recalcul.slice(0, 5));
+    // « Commerce » = fin de la dernière période de ventes comparée (nexus-indice.js, dateFinPaire) : le bandeau le nomme déjà « ventes ».
+    PULSE_TECH.dates.forEach(d => li.push((d.nom === 'Commerce' ? 'Ventes' : d.nom) + ' au ' + (NexusDateDonnees.formater(d.date) || 'date inconnue')));
+    if (!PULSE_TECH.dates.length) li.push('Aucune date de données lue pour le moment');
+    const refs = [];
     if (window.NEXUS_BUILD) {
       const nb = window.NEXUS_BUILD;
-      li.push('NEXUS ' + (nb.environnement || 'build') + ' · commit ' + (nb.commitCourt || nb.commit) + ' · génération ' + nb.id + (nb.construitLe ? ' · construit le ' + nb.construitLe : '') + (nb.coherent === false ? ' · ⚠ générations mélangées' : '') + '.');
+      li.push('Version NEXUS : ' + (nb.commitCourt || nb.commit));
+      refs.push('Environnement : ' + (nb.environnement || 'build'));
+      refs.push('Commit : ' + (nb.commit || nb.commitCourt));
+      refs.push('Génération : ' + nb.id);
+      if (nb.construitLe) refs.push('Construit le : ' + nb.construitLe);
+      if (nb.coherent === false) refs.push('Attention : générations mélangées');
     }
-    ul.innerHTML = li.map(t => '<li>' + String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join('');
+    ul.innerHTML = li.map(t => '<li>' + echapper(t) + '</li>').join('');
+    const ur = document.getElementById('pulseTechRefs');
+    if (ur) ur.innerHTML = refs.map(t => '<li>' + echapper(t) + '</li>').join('');
   }
   // Nom du commerce courant : bandeau et pied de page (le pied de page portait un nom de station écrit en dur).
   function nomStationPulse(nom) {
@@ -2355,6 +2493,7 @@
   function majBandeauPulse(employee, lectures) {
     const sig = document.getElementById('pulseSignature');
     if (sig && employee && employee.nom) sig.textContent = 'Bonjour ' + employee.nom + '.';
+    monterProfil(employee);
     const d = document.getElementById('pulseDate');
     if (d && FUSEAU_STATION) {
       try { d.textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: FUSEAU_STATION }); } catch (e) { d.textContent = 'date indisponible'; }
@@ -4206,8 +4345,7 @@
     if (estNiveauManager) {
       document.body.classList.add('pulse-gestion');
       const loupe = document.getElementById('pulseRecherche'); if (loupe) loupe.hidden = false;
-      const aff = document.getElementById('pulseAffichage');
-      if (aff && typeof NexusTheme !== 'undefined') { aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff); }
+      monterProfil(employee);
     }
     document.getElementById('taglineTexte').textContent = estNiveauManager
       ? "NEXUS analyse votre commerce et hiérarchise vos priorités"
