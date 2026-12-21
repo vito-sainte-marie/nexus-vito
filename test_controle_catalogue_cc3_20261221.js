@@ -32,7 +32,7 @@ const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('30176204
 const PARAMS_SIGNALER = ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function fauxServeur(lecture) {
-  const s = { appels: [], droit: true, reseau: false, obs: {}, anomalies: {}, site: 'site-fictif',
+  const s = { appels: [], droit: true, gestion: false, ratt: [], rattErr: null, reseau: false, obs: {}, anomalies: {}, site: 'site-fictif',
     catalogue: [
       { code: CODES.a, libelle: 'Produit exemple A', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'], autres: [CODES.h] },
       { code: CODES.b, libelle: 'Produit exemple B', imp: 'Non classé', vues: ['Catégorie exemple 1', 'Non classé'] },
@@ -54,7 +54,7 @@ function fauxServeur(lecture) {
       const q = String(args.p_requete || '').trim();
       if (q.length < 2 || q.length > 80) return Promise.resolve(erreur('valeur_invalide', 'la requête fait de 2 à 80 caractères'));
       const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      const secondaire = (r) => /^\d+$/.test(q) && (r.autres || []).some((c) => lecture.gtin14(c) === lecture.gtin14(q));
+      const secondaire = (r) => /^\d+$/.test(q) && ((r.autres || []).some((c) => lecture.gtin14(c) === lecture.gtin14(q)) || s.ratt.some((x) => lecture.gtin14(x.anc) === lecture.gtin14(q) && r.code && lecture.gtin14(x.nouv) === lecture.gtin14(r.code)));
       const rows = /^\d+$/.test(q) ? s.catalogue.filter((r) => (r.code && lecture.gtin14(r.code) === lecture.gtin14(q)) || secondaire(r)) : s.catalogue.filter((r) => norm(r.libelle).includes(norm(q)));
       // Règle déterministe du serveur : une seule catégorie autre que « Non classé » vue, et l'import est « Non classé », vide ou différent.
       const prop = (r) => { const autres = r.vues.filter((v) => v.toLowerCase() !== 'non classé'); return autres.length === 1 && (!r.imp || r.imp.toLowerCase() === 'non classé' || r.imp !== autres[0]) ? autres[0] : null; };
@@ -84,6 +84,16 @@ function fauxServeur(lecture) {
       return Promise.resolve({ error: null, data: { site: args.p_site, tournee: args.p_tournee, cas: args.p_cas, cle_article: args.p_cle_article, observation_id: 'ob', observation_neuve: !dejaTournee,
         deja_dans_tournee: dejaTournee, anomalie_id: anomalie && anomalie.id, anomalie_neuve: neuve, deja_signalee: deja, statut: anomalie ? anomalie.statut : null } });
     }
+    if (nom === 'dates_courtes_poser_correspondance') {
+      if (Object.keys(args).sort().join() !== 'p_ancienne,p_nouvelle,p_type') return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function with these parameters' } });
+      if (!s.gestion) return Promise.resolve(erreur('droit_refuse', 'le rattachement est réservé au manager, au gérant et au créateur'));
+      if (!['libelle', 'ean'].includes(args.p_type)) return Promise.resolve(erreur('type_inconnu', 'libelle ou ean'));
+      if (s.rattErr) return Promise.resolve(erreur(s.rattErr, 'refus simulé'));
+      if (!/^\d{8,14}$/.test(args.p_ancienne) || !/^\d{8,14}$/.test(args.p_nouvelle) || lecture.gtin14(args.p_ancienne) === lecture.gtin14(args.p_nouvelle)) return Promise.resolve(erreur('cle_invalide', 'valeur illisible'));
+      if (s.ratt.some((x) => lecture.gtin14(x.anc) === lecture.gtin14(args.p_ancienne))) return Promise.resolve(erreur('deja_rattache', 'cette ancienne clé a déjà un rattachement actif'));
+      s.ratt.push({ anc: args.p_ancienne, nouv: args.p_nouvelle });
+      return Promise.resolve({ error: null, data: { statut: 'cree', id: 'rt-' + s.ratt.length } });
+    }
     if (nom === 'controle_catalogue_tournee') {
       if (!s.droit || args.p_site !== s.site) return Promise.resolve(erreur('droit_refuse', 'le contrôle catalogue est réservé au renfort du jour et au bureau'));
       const o = s.obs[args.p_tournee];
@@ -104,7 +114,7 @@ function monde(src, opts) {
     setAttribute(k, v) { at[k] = v; }, getAttribute(k) { return at[k]; }, addEventListener() {}, focus() {}, appendChild() {}, closest() { return null; } }; };
   const get = (id) => (els[id] = els[id] || mk(id));
   const ctx = {
-    console, Date, Math, JSON, parseInt, Promise, setTimeout, clearTimeout, String, Number, Object, Array, RegExp, Error, Map, setInterval: () => 1, clearInterval() {},
+    console, Date, Math, JSON, parseInt, Promise, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 2)), clearTimeout, String, Number, Object, Array, RegExp, Error, Map, setInterval: () => 1, clearInterval() {},
     document: { body: mk('body'), head: mk('head'), hidden: false, activeElement: null, getElementById: get, createElement: () => mk('x'), querySelector: () => null, querySelectorAll: () => [],
       addEventListener: (t, f) => { (ecoute.doc[t] = ecoute.doc[t] || []).push(f); } },
     localStorage: { getItem: () => null, setItem() {} },
@@ -125,7 +135,7 @@ function monde(src, opts) {
   const saisie = (id, v) => (ecoute.doc.input || []).forEach((f) => f({ target: { id, value: v } }));
   return { ctx, cc: ctx.__cc, serveur, get, clic, saisie, lecture, camera: () => camera, racine: () => els.ecran ? els.ecran.innerHTML : '', res: () => els.zoneResultat ? els.zoneResultat.innerHTML : '' };
 }
-const tick = (n) => new Promise((r) => setTimeout(r, n || 0));
+const tick = () => new Promise((r) => setTimeout(r, 4)); // les temporisations de la page sont ramenées à 2 ms dans le faux contexte
 const EMP = { id: 'emp-1', role: 'renfort', est_createur: false, site_id: 'site-fictif' };
 const TOUR = '11111111-2222-4333-8444-555555555555';
 async function demarre(src) { const m = monde(src); m.cc.etat({ employee: EMP, tournee: TOUR }); m.cc.ecranScan(); await tick(); return m; }
@@ -141,7 +151,7 @@ async function epreuves(src) {
   rejets = [];
   const r = []; const ko = (m) => r.push(m);
   // 1. A : reconnu, aucune anomalie, aucun geste, le scan suivant repart seul.
-  { const m = await demarre(src); const av = m.camera(); m.cc.reconnaitre(CODES.a, false); await tick(20);
+  { const m = await demarre(src); const av = m.camera(); m.cc.reconnaitre(CODES.a, false); await tick(8);
     const s = appelsSignaler(m);
     if (s.length !== 1 || s[0].args.p_cas !== 'A' || s[0].args.p_cle_article !== 'gtin14:' + ('00' + CODES.a).slice(-14) || s[0].args.p_categorie_proposee !== null) ko('A : un seul signalement, cas A, clé gtin14, aucune proposition');
     const h = m.res();
@@ -152,29 +162,29 @@ async function epreuves(src) {
     if (!/1 lu/.test(m.get('compteur').textContent)) ko('Compteur de tournée : « 1 lu » attendu après un scan (RPC controle_catalogue_tournee)');
   }
   // 2. C : sans catégorie, anomalie enregistrée, la tournée continue (scan suivant sans écran de plus).
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(8);
     const s = appelsSignaler(m)[0]; const h = m.res();
     if (!s || s.args.p_cas !== 'C' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== null) ko('C : signalement cas C, catégorie de l’import « Non classé », sans proposition inventée');
     if (s.args.p_cas !== 'C' || !/Sans catégorie/.test(h) || !/Catégorie de l’import : Non classé/.test(sansTags(h).replace(/\s+/g, ' ')) || /proposée/.test(h)) ko('C : libellés (« Sans catégorie », catégorie de l’import), aucune proposition sans source');
   }
   // 3. B : la catégorie de l'import et la catégorie proposée sont deux libellés distincts ; la proposition ne vient que du serveur.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.b, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.b, false); await tick(8);
     const s = appelsSignaler(m)[0]; const h = sansTags(m.res()).replace(/\s+/g, ' ');
     if (!s || s.args.p_cas !== 'B' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== 'Catégorie exemple 1') ko('B (Non classé et une proposition) : signalement cas B avec catégorie de l’import et catégorie proposée distinctes');
     if (!/Catégorie de l’import : Non classé/.test(h) || !/Catégorie proposée Catégorie exemple 1/.test(h)) ko('B : « Catégorie de l’import » et « Catégorie proposée » doivent être deux libellés distincts');
-    const vide = await demarre(src); vide.cc.reconnaitre(CODES.g, false); await tick(20);
+    const vide = await demarre(src); vide.cc.reconnaitre(CODES.g, false); await tick(8);
     const sv = appelsSignaler(vide)[0];
     if (!sv || sv.args.p_cas !== 'B' || sv.args.p_categorie_import !== null || sv.args.p_categorie_proposee !== 'Catégorie exemple 1' || !/Catégorie proposée/.test(vide.res()) || !/classé dans un autre import/.test(vide.res())) ko('B (catégorie de l’import vide, une seule autre catégorie vue) : cas B avec proposition du serveur et motif propre');
-    const sans = await demarre(src); sans.cc.reconnaitre(CODES.f, false); await tick(20);
+    const sans = await demarre(src); sans.cc.reconnaitre(CODES.f, false); await tick(8);
     if (!sans.serveur.appels.length || appelsSignaler(sans)[0].args.p_cas !== 'B' || /Catégorie proposée/.test(sansTags(sans.res())) || !/Classement à vérifier/.test(sans.res()) || appelsSignaler(sans)[0].args.p_categorie_proposee !== null) ko('B (plusieurs catégories, aucune proposition fiable) : « Classement à vérifier », aucune catégorie proposée, null envoyé');
-    const egal = await demarre(src); egal.serveur.catalogue[2].forcer = 'Catégorie exemple 2'; egal.cc.reconnaitre(CODES.f, false); await tick(20);
+    const egal = await demarre(src); egal.serveur.catalogue[2].forcer = 'Catégorie exemple 2'; egal.cc.reconnaitre(CODES.f, false); await tick(8);
     if (appelsSignaler(egal)[0].args.p_categorie_proposee !== null || /Catégorie proposée/.test(sansTags(egal.res()))) ko('Une proposition égale à la catégorie de l’import n’est jamais montrée ni envoyée');
-    const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick(20);
+    const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick(8);
     if (appelsSignaler(nc)[0].args.p_categorie_proposee !== null) ko('Une proposition « Non classé » n’est jamais envoyée');
   }
   // 3 bis. Codes secondaires : un code rattaché est reconnu (catégorie de l'article principal), jamais D ; la clé est celle de l'article.
   for (const sans of [false, true]) {
-    const m = await demarre(src); m.serveur.sansRattachement = sans; m.cc.reconnaitre(CODES.h, false); await tick(20);
+    const m = await demarre(src); m.serveur.sansRattachement = sans; m.cc.reconnaitre(CODES.h, false); await tick(8);
     const sg = appelsSignaler(m)[0]; const h = sansTags(m.res());
     if (!sg || sg.args.p_cas !== 'A' || sg.args.p_categorie_import !== 'Catégorie exemple 1' || sg.args.p_designation !== 'Produit exemple A') ko('Code rattaché (' + (sans ? 'sans' : 'avec') + ' par_rattachement) : reconnu, cas A, catégorie et désignation de l’article principal, jamais D');
     if (!sg || sg.args.p_cle_article !== 'gtin14:' + ('00' + CODES.a).slice(-14)) ko('Code rattaché : la clé envoyée est celle de l’article principal, pas du code scanné');
@@ -182,55 +192,87 @@ async function epreuves(src) {
     if (/Non identifié/.test(h) || /data-act/.test(m.res())) ko('Code rattaché : aucune anomalie, aucun geste');
     if (!sans && !/Code rattaché à cet article/.test(h)) ko('Code rattaché : la ligne discrète « Code rattaché à cet article » est attendue');
     if (sans && /Code rattaché/.test(h)) ko('Sans par_rattachement : aucune mention de rattachement');
-    await tick(5); m.cc.reconnaitre(CODES.a, false); await tick(20);
+    await tick(5); m.cc.reconnaitre(CODES.a, false); await tick(8);
     if (!/Déjà signalé dans cette tournée/.test(m.res())) ko('Un article remonté sous deux codes dans la même tournée : « Déjà signalé dans cette tournée »');
     if (appelsSignaler(m).some((x) => x.args.p_cas === 'D')) ko('Un code rattaché n’est jamais signalé en D');
   }
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.z, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.z, false); await tick(8);
     if (appelsSignaler(m).length !== 0 || !/Non identifié/.test(m.res())) ko('Un code non rattaché et inconnu reste D');
   }
+  // 3 ter. « Même produit que cet article ? » : geste humain, appel existant de Dates courtes, un essai par code et par tournée.
+  const ratts = (m) => m.serveur.appels.filter((a) => a.nom === 'dates_courtes_poser_correspondance');
+  const versD = async (m) => { m.cc.reconnaitre(CODES.z, false); await tick(8); m.saisie('champDesig', 'Produit exemple A'); await tick(25); };
+  { const m = await demarre(src); m.serveur.gestion = true; await versD(m);
+    if (ratts(m).length !== 0) ko('Rattachement : aucun appel sans geste (ni à la lecture, ni à la recherche, ni à la sélection par défaut)');
+    if (!/Même produit que cet article \?/.test(m.get('correspondances').innerHTML)) ko('Cas D : bouton « Même produit que cet article ? » attendu quand le code et l’article ont un EAN');
+    m.clic('meme-produit', { 'data-i': '0' }); await tick(12);
+    const rt = ratts(m); const sg = appelsSignaler(m);
+    if (rt.length !== 1 || rt[0].args.p_type !== 'ean' || rt[0].args.p_ancienne !== CODES.z || rt[0].args.p_nouvelle !== CODES.a) ko('Rattachement : un appel, type ean, ancienne = code lu, nouvelle = ean de l’article choisi');
+    if (sg.length !== 1 || sg[0].args.p_cas !== 'A' || sg.some((x) => x.args.p_cas === 'D') || sg[0].args.p_cle_article !== 'gtin14:' + ('00' + CODES.a).slice(-14)) ko('Après rattachement : relu par identifier, retraité en A, aucune anomalie D, clé de l’article principal');
+    if (!/Code rattaché à cet article/.test(sansTags(m.res()))) ko('Après rattachement : « Code rattaché à cet article »');
+    m.cc.reconnaitre(CODES.z, false); await tick(8);
+    if (appelsSignaler(m).slice(-1)[0].args.p_cas !== 'A') ko('Le code rattaché pendant la tournée est ensuite reconnu au scan suivant');
+  }
+  { const m = await demarre(src); await versD(m); m.clic('meme-produit', { 'data-i': '0' }); await tick(12);
+    const sg = appelsSignaler(m);
+    if (ratts(m).length !== 1 || sg.length !== 1 || sg[0].args.p_cas !== 'D' || !/^Rapprochement proposé : Produit exemple A/.test(sg[0].args.p_motif || '')) ko('Renfort sans droit : un seul essai refusé par le serveur, repli en anomalie D avec l’article proposé dans le motif');
+    if (!/Seule la gestion peut rattacher ce code/.test(m.racine())) ko('Renfort sans droit : message « Seule la gestion peut rattacher ce code » et retour au scan');
+    if (m.serveur.ratt.length !== 0) ko('Renfort sans droit : aucun rattachement posé');
+    await versD(m);
+    if (/Même produit que cet article/.test(m.get('correspondances').innerHTML)) ko('Un seul essai de rattachement par code et par tournée : le bouton ne revient pas');
+    m.clic('rapprocher', { 'data-i': '0' }); await tick(12);
+    if (ratts(m).length !== 1) ko('Un seul essai : aucun second appel de rattachement');
+  }
+  { const m = await demarre(src); m.serveur.gestion = true; m.serveur.ratt.push({ anc: CODES.z, nouv: CODES.a }); m.cc.reconnaitre(CODES.z, false); await tick(8);
+    if (!/Reconnu/.test(m.res()) || appelsSignaler(m)[0].args.p_cas !== 'A') ko('Code déjà rattaché : reconnu en A au scan');
+    const n = await demarre(src); n.serveur.gestion = true; n.serveur.rattErr = 'deja_rattache'; await versD(n); n.clic('meme-produit', { 'data-i': '0' }); await tick(12);
+    if (ratts(n).length !== 1 || appelsSignaler(n).some((x) => x.args.p_cas === 'D')) ko('deja_rattache : aucune anomalie D (relecture seulement)');
+    const k = await demarre(src); k.serveur.gestion = true; k.serveur.rattErr = 'cle_invalide'; await versD(k); k.clic('meme-produit', { 'data-i': '0' }); await tick(12);
+    if (appelsSignaler(k).length !== 0 || !/ne peut pas être rattaché/.test(k.res())) ko('cle_invalide : message lisible, aucune anomalie enregistrée sans geste');
+    if (/data-act="meme-produit"/.test(k.res())) ko('cle_invalide : plus de second essai, repli sur « Proposer ce rapprochement »');
+  }
   // 4. D : aucun signalement avant le geste ; le geste enregistre et revient au scan ; aucune fiche créée.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(8);
     if (appelsSignaler(m).length !== 0) ko('D : rien n’est enregistré avant le geste de la personne');
     const h = sansTags(m.res()); if (!/Non identifié/.test(h) || !/Aucun produit ne porte ce code/.test(h) || !/Signaler comme non identifié/.test(m.res())) ko('D : « Non identifié », « Aucun produit ne porte ce code », bouton « Signaler comme non identifié »');
     if (/\d+\s?%|similarit|score/i.test(h)) ko('D : aucune note de ressemblance');
-    m.clic('non-identifie'); await tick(20);
+    m.clic('non-identifie'); await tick(8);
     const s = appelsSignaler(m); if (s.length !== 1 || s[0].args.p_cas !== 'D' || s[0].args.p_categorie_proposee !== null || s[0].args.p_cle_article !== 'gtin14:' + ('00' + CODES.d).slice(-14)) ko('D : un signalement cas D après le geste, sans proposition de catégorie');
     if (!/Enregistré pour validation/.test(m.racine())) ko('D : retour au scan avec confirmation après le geste');
   }
   // 5. D avec désignation saisie et rapprochement PROPOSÉ : le texte garde le candidat, rien d'autre n'est écrit.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(20);
-    m.saisie('champDesig', 'cola'); await tick(320);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(8);
+    m.saisie('champDesig', 'cola'); await tick(25);
     if (!/Produit cola citron/.test(m.get('correspondances').innerHTML)) ko('D : la désignation saisie doit donner des correspondances potentielles');
-    m.clic('rapprocher', { 'data-i': '1' }); await tick(20);
+    m.clic('rapprocher', { 'data-i': '1' }); await tick(8);
     const s = appelsSignaler(m)[0];
     if (!s || s.args.p_cas !== 'D' || s.args.p_designation !== 'cola' || !/^Rapprochement proposé : Produit cola/.test(s.args.p_motif || '')) ko('D : « Proposer ce rapprochement » enregistre la désignation saisie et le candidat dans le motif');
-    if (m.serveur.appels.some((a) => a.nom === 'FROM' || (!['controle_catalogue_identifier', 'controle_catalogue_signaler', 'controle_catalogue_tournee'].includes(a.nom)))) ko('Aucune écriture hors des RPC du contrat (ni lecture directe de table)');
+    if (m.serveur.appels.some((a) => a.nom === 'FROM' || (!['controle_catalogue_identifier', 'controle_catalogue_signaler', 'controle_catalogue_tournee', 'dates_courtes_poser_correspondance'].includes(a.nom)))) ko('Aucune écriture hors des RPC du contrat (ni lecture directe de table)');
   }
   // 6. E : plusieurs articles pour le même code, aucun choix automatique, soumis à validation sur geste.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.e, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.e, false); await tick(8);
     if (appelsSignaler(m).length !== 0) ko('E : rien n’est enregistré ni choisi avant le geste');
     const h = sansTags(m.res()); if (!/Plusieurs correspondances/.test(h) || !/Article exemple E1/.test(h) || !/Article exemple E2/.test(h) || !/Soumettre à validation/.test(m.res())) ko('E : ambiguïté nommée, candidates, « Soumettre à validation »');
-    m.clic('valider-e'); await tick(20);
+    m.clic('valider-e'); await tick(8);
     const s = appelsSignaler(m)[0]; if (!s || s.args.p_cas !== 'E' || s.args.p_categorie_proposee !== null || s.args.p_designation !== null || !/Article exemple E1, Article exemple E2/.test(s.args.p_motif)) ko('E : signalement cas E, aucune désignation ni proposition choisie, candidates dans le motif');
   }
   // 7. Déjà signalé : dans la tournée, puis par une autre tournée.
-  { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(20); m.cc.reconnaitre(CODES.c, false); await tick(20);
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(8); m.cc.reconnaitre(CODES.c, false); await tick(8);
     if (!/Déjà signalé dans cette tournée/.test(m.res())) ko('Variante « Déjà signalé dans cette tournée » absente au second scan');
-    const a = await demarre(src); a.serveur.obs = {}; a.cc.reconnaitre(CODES.c, false); await tick(20);
-    a.cc.etat({ tournee: '99999999-2222-4333-8444-555555555555' }); a.cc.reconnaitre(CODES.c, false); await tick(20);
+    const a = await demarre(src); a.serveur.obs = {}; a.cc.reconnaitre(CODES.c, false); await tick(8);
+    a.cc.etat({ tournee: '99999999-2222-4333-8444-555555555555' }); a.cc.reconnaitre(CODES.c, false); await tick(8);
     if (!/Déjà signalé \(statut : Détecté\)/.test(a.res())) ko('Variante « Déjà signalé (statut : Détecté) » absente quand une autre tournée l’a déjà signalé');
   }
   // 8. Droit : la RPC tranche, le message du serveur est lisible, aucun test de rôle dans la page.
-  { const m = monde(src); m.serveur.droit = false; m.cc.etat({ employee: EMP }); m.cc.init(); await tick(20);
+  { const m = monde(src); m.serveur.droit = false; m.cc.etat({ employee: EMP }); m.cc.init(); await tick(8);
     const h = m.racine(); if (!/Prenez votre poste de renfort pour scanner/.test(h) || !/réservé au renfort du jour et au bureau/.test(h) || /Scanner un produit/.test(h)) ko('Droit refusé : phrase de NEXUS + message du serveur, pas de bouton Scanner');
-    const o = monde(src); o.cc.etat({ employee: EMP }); o.cc.init(); await tick(20);
+    const o = monde(src); o.cc.etat({ employee: EMP }); o.cc.init(); await tick(8);
     if (!/Scanner un produit/.test(o.racine())) ko('Entrée : « Scanner un produit » quand le droit est accordé');
-    const p = await demarre(src); p.serveur.droit = false; p.cc.reconnaitre(CODES.a, false); await tick(20);
+    const p = await demarre(src); p.serveur.droit = false; p.cc.reconnaitre(CODES.a, false); await tick(8);
     if (!/réservée au renfort du jour et au bureau/.test(p.res()) || !/Prenez votre poste de renfort pour scanner/.test(p.res())) ko('Refus au signalement : message du serveur lisible');
   }
   // 9. Réseau coupé : rien n'est dit enregistré, un message honnête, pas de plantage.
-  { const m = await demarre(src); m.serveur.reseau = true; m.cc.reconnaitre(CODES.a, false); await tick(20);
+  { const m = await demarre(src); m.serveur.reseau = true; m.cc.reconnaitre(CODES.a, false); await tick(8);
     if (!/Rien n’a été enregistré/.test(m.res()) && !/Rien n’a été enregistré/.test(m.racine())) ko('Réseau coupé : dire que rien n’a été enregistré');
   }
   // 10. Le serveur refuserait une clé ou un paramètre mal formés : le module envoie exactement le contrat.
@@ -253,7 +295,7 @@ async function epreuves(src) {
   const tout = pageJs + '\n' + modJs + '\n' + vocJs;
   if (/\.from\(|\.insert\(|\.upsert\(|\.update\(|\.delete\(|onConflict/.test(pageJs + modJs)) ko('Source : aucune lecture ni écriture directe de table, aucun upsert ni onConflict');
   { const noms = new Set([...(pageJs + modJs).matchAll(/controle_catalogue_[a-z_]+|dates_courtes_[a-z_]+/g)].map((x) => x[0]));
-    const permis = new Set(['controle_catalogue_signaler', 'controle_catalogue_tournee', 'controle_catalogue_identifier']);
+    const permis = new Set(['controle_catalogue_signaler', 'controle_catalogue_tournee', 'controle_catalogue_identifier', 'dates_courtes_poser_correspondance']);
     for (const n of noms) if (!permis.has(n)) ko('Source : RPC hors liste permise : ' + n); }
   if (!/NexusLectureCode/.test(src.page) || !/nexus-lecture-code\.js/.test(src.page) || !/NexusLectureCode\.creer\(/.test(src.page) && !/L\.creer\(/.test(src.page)) ko('Source : la page doit réutiliser NexusLectureCode (pas de nouveau lecteur)');
   if (/BarcodeDetector|BrowserMultiFormatReader|getUserMedia|jsqr|qrcode/i.test(tout)) ko('Source : aucun second lecteur (BarcodeDetector, ZXing, getUserMedia, QR) hors nexus-lecture-code.js');
@@ -267,6 +309,7 @@ async function epreuves(src) {
   if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(tout)) ko('Charte : aucun emoji');
   if (/—|–/.test(src.vocab)) ko('Langue : aucun tiret long dans les libellés');
   if (/Contr[ôo]le-Catalogue|controle-catalogue/i.test(src.navigation + src.recherche)) ko('Lot 1 : aucune entrée de menu ni de recherche (nexus-navigation.js, nexus-recherche.js)');
+  if ((pageJs.match(/C\.rattacher\(/g) || []).length !== 1 || !/function memeProduit\(p\)\{[^]*?C\.rattacher\(/.test(pageJs) || !/act==='meme-produit'/.test(pageJs)) ko('Rattachement : un seul appel C.rattacher, dans memeProduit, déclenché par le geste meme-produit');
   // 12. Entrée dans Produits : un seul bloc CC-3, un lien réel.
   { const n = (src.produits.match(/CC-3 : entrée du Contrôle catalogue/g) || []).length;
     if (n !== 1 || (src.produits.match(/\$\{controleCatalogue\}/g) || []).length !== 1 || !/href="NEXUS-Controle-Catalogue-v1\.html" data-controle-catalogue="1"/.test(src.produits) || !/\$\{optima\}\$\{b\('promo'\)\}\$\{b\('scanner'\)\}\$\{controleCatalogue\}/.test(src.produits)) ko('Produits : un seul bloc CC-3, tuile vers NEXUS-Controle-Catalogue-v1.html, après les tuiles existantes'); }
@@ -316,6 +359,14 @@ const MUTANTS = [
   ['mention de rattachement retirée', muter('page', "return a&&a.par_rattachement?", "return false?")],
   ['par_rattachement exigé', muter('module', 'par_rattachement: l.par_rattachement === true,', 'par_rattachement: l.par_rattachement.valueOf() === true,')],
   ['code rattaché traité comme inconnu', muter('module', 'if (!articles || !articles.length) return', 'if (!articles || !articles.length || articles[0].par_rattachement) return')],
+  ['rattachement sans geste (à l’affichage de D)', muter('page', 'function afficher(){', "function afficher(){ if(courant&&courant.cas==='D'&&courant.r&&courant.r.ean&&!essais.x){essais.x=1;C.rattacher(rpc,courant.r.ean,courant.r.ean);}")],
+  ['rattachement automatique (un seul candidat)', muter('page', 'courant.candidates=r.ok?r.articles:[];maj();', 'courant.candidates=r.ok?r.articles:[];if(courant.candidates.length===1){C.rattacher(rpc,courant.r.ean,courant.candidates[0].ean);}maj();')],
+  ['repli en D absent après droit_refuse', muter('page', "      return enregistrer(c,c.extra);\n    }\n    c.erreurRatt=x;afficher();", "      return;\n    }\n    c.erreurRatt=x;afficher();")],
+  ['essai répété', muter('page', 'function peutRattacher(c,p){return !!(c&&c.r&&c.r.ean&&p&&p.ean&&!essais[cleEssai(c)]);}', 'function peutRattacher(c,p){return !!(c&&c.r&&c.r.ean&&p&&p.ean);}')],
+  ['autre RPC de Dates courtes', muter('module', "rattacher: 'dates_courtes_poser_correspondance',", "rattacher: 'dates_courtes_annuler_correspondance',")],
+  ['relecture retraitée en D', muter('page', 'courant={r:c.r,cas:d.cas,article:d.article||null,articles:d.articles||null,proposee:d.proposee||null,motif:d.motif||null,camera:false};\n    if(d.cas===\'E\')', "courant={r:c.r,cas:'D',article:d.article||null,articles:d.articles||null,proposee:null,motif:null,camera:false};\n    if(d.cas==='E')")],
+  ['rattachement en libellé', muter('module', "p_type: 'ean', p_ancienne", "p_type: 'libelle', p_ancienne")],
+  ['sens du rattachement inversé', muter('module', 'p_ancienne: String(codeLu), p_nouvelle: String(eanArticle)', 'p_ancienne: String(eanArticle), p_nouvelle: String(codeLu)')],
   ['entrée dans le menu', muter('navigation', "const x", "const x") ],
   ['couleur codée en dur', muter('page', '.code{font:500 13px var(--t-mono)}', '.code{font:500 13px var(--t-mono);color:#FF0000}')],
   ['tiret long dans le lexique', muter('vocab', "aucun: 'Aucun produit ne porte ce code.'", "aucun: 'Aucun produit — ne porte ce code.'")],

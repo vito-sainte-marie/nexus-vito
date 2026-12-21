@@ -11,6 +11,9 @@
     signaler: 'controle_catalogue_signaler',
     tournee: 'controle_catalogue_tournee',
     identifier: 'controle_catalogue_identifier',
+    // Le seul geste de Dates courtes appelé ici : poser un rattachement « même produit que… » (droit : gestion, décidé par le serveur).
+    // Jamais à la lecture, jamais par défaut : uniquement sur le geste d'une personne (le test le vérifie).
+    rattacher: 'dates_courtes_poser_correspondance',
   };
 
   function norm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
@@ -115,10 +118,15 @@
     if (d.deja_signalee === true) return 'deja_signalee';
     return 'neuve';
   }
+  // Rattache un code secondaire (ancienne clé) à l'article principal (nouvelle clé), par EAN. Erreurs du serveur rendues telles quelles :
+  // droit_refuse (hors gestion), deja_rattache, cle_invalide, type_inconnu.
+  function rattacher(rpc, codeLu, eanArticle) {
+    return appeler(rpc, RPC.rattacher, { p_type: 'ean', p_ancienne: String(codeLu), p_nouvelle: String(eanArticle) });
+  }
   function compteTournee(rpc, site, tournee) {
     return appeler(rpc, RPC.tournee, { p_site: site, p_tournee: tournee });
   }
 
-  global.NexusControleCatalogue = { RPC: RPC, cleArticle: cleArticle, codeErreur: codeErreur, chercherProduits: chercherProduits, classer: classer, signaler: signaler, compteTournee: compteTournee, varianteDe: varianteDe, norm: norm };
+  global.NexusControleCatalogue = { RPC: RPC, cleArticle: cleArticle, codeErreur: codeErreur, chercherProduits: chercherProduits, classer: classer, signaler: signaler, rattacher: rattacher, compteTournee: compteTournee, varianteDe: varianteDe, norm: norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusControleCatalogue;
 })(typeof window !== 'undefined' ? window : globalThis);
