@@ -57,7 +57,7 @@ const mut = (m, re, rep, test) => { const M = APP.replace(re, rep); assert.notSt
 mut('favoris en 2 colonnes', /minmax\(88px, 1fr\)\); gap:8px;\}\n  #outilsGrid \.outil-card\{/, 'minmax(150px, 1fr)); gap:8px;}\n  #outilsGrid .outil-card{', (M) => Math.floor((375 - 40 + 8) / (Number(/#outilsGrid\{grid-template-columns:repeat\(auto-fill, minmax\((\d+)px/.exec(M)[1]) + 8)) < 3);
 mut('bouton de service de 104 px', /body:has\(\.am-marqueur\) \.ap-poste\.am-poste\{height:auto; min-height:60px;/, 'body:has(.am-marqueur) .ap-poste.am-poste{height:auto; min-height:104px;', (M) => Number(/body:has\(\.am-marqueur\) \.ap-poste\.am-poste\{height:auto; min-height:(\d+)px/.exec(M)[1]) > 64);
 mut('Explorer de nouveau affiché', /plusBloc\.style\.setProperty\('display', 'none', 'important'\)/, 'void 0', (M) => !/plusBloc\.style\.setProperty/.test(M));
-mut('teaser Ma progression rétabli', /<a id="pulseProgression" href="NEXUS-Progression-v1\.html">/, '<a id="maProgressionManager" href="NEXUS-Progression-v1.html">', (M) => /id="maProgressionManager"/.test(M));
+mut('teaser Ma progression rétabli', /id="pulseProgression" href="NEXUS-Progression-v1\.html">/, 'id="maProgressionManager" href="NEXUS-Progression-v1.html">', (M) => /id="maProgressionManager"/.test(M));
 const sansMenu = new Set([...dansFeuille, ...parRecherche].filter(h => h !== explorer[0]));
 ok([...new Set(explorer)].some(h => !sansMenu.has(h)), 'mutant « un module d\'Explorer absent de la feuille » : détecté');
 console.log(n + ' épreuves OK');
