@@ -2,9 +2,9 @@
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la forme de la fiche, 12.4 « un seul calcul, une seule voix », 12.3 pour les états de donnée). Demande : le gérant, relayée par Guardian sur #409 (commentaire 7919283974). Station concernée : le site pilote. Inventaire annuel du site pilote : mercredi 23/12.
 
-**Nature du document.** Documentation seule. Aucun code, aucune migration, aucune maquette. Arbre lu : `origin/production` au moment de la rédaction. Aucune base, aucun outil Supabase, aucune lecture de Production, aucun chiffre réel du catalogue, des stocks ou des ventes. Tout ce qui ne peut pas être établi par la lecture du dépôt est écrit **À VÉRIFIER** ou renvoyé à la section 9 (demandes de mesure à Guardian). Les fiches de conception de #669, #672 et #674 ne sont pas dans `docs/` de `production` (les migrations en citent les chemins) : leur contenu est reconstitué à partir des migrations, des modules et des épreuves, et signalé comme tel.
+**Nature du document.** Documentation seule. Aucun code, aucune migration. Une maquette statique est livrée sous `docs/conception/maquettes/` (section 6). Arbre lu : `origin/production` au moment de la rédaction. Aucune base, aucun outil Supabase, aucune lecture de Production, aucun chiffre réel du catalogue, des stocks ou des ventes. Tout ce qui ne peut pas être établi par la lecture du dépôt est écrit **À VÉRIFIER** ou renvoyé à la section 9 (demandes de mesure à Guardian). Les fiches de conception de #669, #672 et #674 ne sont pas dans `docs/` de `production` (les migrations en citent les chemins) : leur contenu est reconstitué à partir des migrations, des modules et des épreuves, et signalé comme tel.
 
-**Plan.** 0 résumé, 1 audit de l'existant, 2 briques réutilisables et manques, 3 conflits avec les règles en vigueur, 4 architecture proposée, 5 lots, 6 maquette (à produire) et parcours, 7 décisions du gérant, 8 estimation avant le 23/12, 9 demandes de mesure, 10 limites, annexe des fichiers lus.
+**Plan.** 0 résumé, 1 audit de l'existant, 2 briques réutilisables et manques, 3 conflits avec les règles en vigueur, 4 architecture proposée, 5 lots, 6 maquette et parcours, 7 décisions du gérant, 8 estimation avant le 23/12, 9 demandes de mesure, 10 limites, annexe des fichiers lus.
 
 ## 0. Résumé
 
@@ -283,11 +283,13 @@ Détectable à partir de ce que les imports contiennent, par type :
 
 Ordre recommandé : 0 maintenant, 1 après le 23/12 une fois D1 à D7 arbitrées, puis 2.
 
-## 6. Maquette (à produire par l'agent des pages)
+## 6. Maquette
 
-**Maquette : à produire par l'agent des pages.** Aucune maquette ni capture n'est livrée ici (aucun navigateur côté auteur). Les parcours ci-dessous servent de cahier des charges. L'en-tête de l'espace dans Produits utilise le bandeau fourni par le gérant (lot séparé, hors de ce document). Jour et Nuit, 375 × 812 et 1280 × 800, jetons `--t-*`, sans emoji, une carte = une question, premier écran sans défilement.
+**Maquette livrée : [`docs/conception/maquettes/controle-catalogue-2026-12-21.html`](maquettes/controle-catalogue-2026-12-21.html)** (HTML statique autonome, valeurs fictives, aucune donnée réelle, aucun code de production). Elle montre chaque écran en **Jour et en Nuit**, en **375 px** (mobile) et **1280 px** (bureau), avec : entrée de l'espace, écran de scan, recherche par code ou par nom, les réponses des **cas A à G** (plus la variante « déjà signalé »), la fin de tournée, puis les trois sous-espaces du bureau (Anomalies avec filtres simples et un dépli, Contrôle terrain, Corrections Decenium) et les quatre états (chargement, aucune donnée, erreur, donnée non fiable). Les règles du gérant y sont rappelées dans les écrans : aucune quantité saisie, NEXUS n'écrit pas dans Decenium, correction déclarée appliquée par le gérant seul puis vérifiée par import, produit reconnu sans anomalie sans aucune confirmation. L'en-tête de l'espace dans Produits porte le bandeau fourni par le gérant (`assets/controle/controle-banniere-{jour,nuit}-*.webp`, repris des commits `ba1f6b91` et `feb06b32`, non recréé). Jetons `--t-*`, IBM Plex Sans et Mono, rayons de 12 px et 8 px, aucune icône dessinée, aucun tableau.
 
-**Convention des cas A à G.** Le commentaire de Guardian cite « cas A à G » sans les définir. **À confirmer par Guardian.** Lecture proposée : A = produit reconnu sans anomalie ; B = sans catégorie ; C = classement douteux ; D = code manquant ou atypique ; E = correspondance ambiguë ; F = doublon possible ; G = présent alors que le stock théorique est nul ou négatif.
+**Ce que la maquette ne prouve pas.** Son auteur ne l'a pas jugée à l'œil : seules des vérifications de structure ont été faites (aucun débordement horizontal, images chargées, aucune erreur de console, contrastes des jetons calculés). La recette visuelle et cognitive revient à Guardian. Les polices IBM Plex ne sont pas embarquées dans le fichier. Les libellés sont **provisoires** : la liste à valider, à placer ensuite dans le fichier de lexique, est en bas de la maquette.
+
+**Convention des cas A à G : lecture provisoire à confirmer.** Le commentaire de Guardian cite « cas A à G » sans les définir ; le gérant ne les a pas définis. Lecture proposée : A = produit reconnu sans anomalie ; B = sans catégorie ; C = classement douteux ; D = code manquant ou atypique ; E = correspondance ambiguë ; F = doublon possible ; G = présent alors que le stock théorique est nul ou négatif. Le cas G est prévu au lot 3 (D3) mais dessiné pour que le gérant juge l'ensemble.
 
 ### 6.1 Parcours mobile : scan
 
@@ -323,8 +325,8 @@ Dans Produits, un espace « Contrôle catalogue » (tuile, comme les vues exista
 7. Réservé aux détails : preuve d'un statut (lot d'import, date), historique des événements.
 8. Premier écran à 375 × 812 et 1280 × 800 : titre, nombre à examiner, première anomalie, bouton de scan sur mobile.
 9. États : voir 6.2.
-10. Exceptions à la charte : tableau possible sur bureau (outil de travail, liste de corrections), à justifier à la maquette.
-11. Maquette : à produire par l'agent des pages.
+10. Exceptions à la charte : aucune dans la maquette (les listes sont des lignes de cartes, sans tableau). Un tableau reste possible au lot de code si le gérant le demande pour la liste de corrections, à justifier alors.
+11. Maquette : `docs/conception/maquettes/controle-catalogue-2026-12-21.html` (Jour et Nuit, 375 et 1280), à recetter par Guardian.
 
 ## 7. Décisions du gérant (chacune avec une option recommandée)
 
@@ -385,7 +387,7 @@ Ces mesures ne sont pas indispensables à l'écriture de la phase 1. Elles le de
 - **État de `production` après ma lecture** : un lot peut avoir modifié un fichier cité.
 - **Cas A à G** : définitions non reçues ; lecture proposée en section 6 ; à confirmer.
 - **Connexion par QR** : aucun objet dans le dépôt ; son existence ailleurs n'est ni affirmée ni exclue.
-- Le vocabulaire visible des écrans (libellés, phrases) est proposé en prose et sera établi avec le lexique et le skill d'écriture au moment de la maquette.
+- Le vocabulaire visible des écrans (libellés, phrases) est proposé en prose et sera établi avec le lexique et le skill d'écriture. La maquette (section 6) porte des libellés provisoires, listés en bas du fichier, à valider avant le lot de code.
 
 ## Annexe : fichiers lus
 
