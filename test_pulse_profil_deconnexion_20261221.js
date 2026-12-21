@@ -163,6 +163,19 @@ function epreuves(S) {
     assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2715}\u{2716}\u{00D7}]/u.test(zone), 'emoji ou croix en caractère'); assert.ok(!/—/.test(zone));
     const x = bloc(h, 'id="pulseFermer"', '</button>'); assert.ok(/<svg[\s\S]*<path d="M18 6 6 18"\/><path d="m6 6 12 12"\/><\/svg>/.test(x)); assert.ok(/<circle cx="12" cy="12" r="10"\/><path d="M12 16v-4"\/>/.test(panneauHtml())); });
 
+  ep('I2 la tuile de « Vue bureau » contient le pictogramme Écran, le même SVG que « Auto » (défini une seule fois) ; les autres tuiles ne changent pas', () => {
+    const code = bloc(h, '  function monterProfil(employee) {', '  // ---- FIN DE L\'APPARENCE');
+    const defs = code.match(/const ECRAN_SVG = '(<svg[^']*<\/svg>)';/g) || []; assert.strictEqual(defs.length, 1, 'une seule définition de l\'écran'); assert.ok(/<rect width="20" height="14" x="2" y="3" rx="2"\/><path d="M8 21h8"\/><path d="M12 17v4"\/>/.test(defs[0]));
+    assert.strictEqual((h.match(/rx="2"\/><path d="M8 21h8"/g) || []).length, 1, 'aucun second écran dessiné');
+    assert.ok(/auto: ECRAN_SVG/.test(code)); assert.ok(/#pulseVueBureau \.pp-tuile'\); if \(tuileBureau && !tuileBureau\.firstChild\) tuileBureau\.innerHTML = ECRAN_SVG;/.test(code));
+    const ids = [...panneauHtml().matchAll(/data-pp-icone="([^"]*)"/g)].map(m => m[1]); assert.deepStrictEqual(ids, ['mod-parametres', 'mod-prise-de-poste', 'mod-progression', '']);
+    const tuiles = {}; const mk = id => ({ firstChild: null, innerHTML: '', getAttribute: () => id });
+    const bureau = mk(''); const autres = ['mod-parametres', 'mod-prise-de-poste', 'mod-progression'].map(mk);
+    const doc = { getElementById: () => null, querySelector: q => q === '#pulseVueBureau .pp-tuile' ? bureau : null, querySelectorAll: q => q === '[data-pp-icone]' ? [...autres, bureau] : [] };
+    const sandbox = { document: doc, NexusIcones: { img: id => '<img ' + id + '>' } }; vm.runInNewContext(code + '\nmonterProfil(null);', sandbox);
+    assert.ok(/^<svg/.test(bureau.innerHTML) && /<rect/.test(bureau.innerHTML), 'tuile Vue bureau non vide, en SVG');
+    assert.deepStrictEqual(autres.map(x => x.innerHTML), ['<img mod-parametres>', '<img mod-prise-de-poste>', '<img mod-progression>']); });
+
   // ---------- informations techniques ----------
   ep('T1 repliées par défaut (aria-expanded=false, corps masqué) ; la bascule déplie et replie', () => {
     const b = bloc(h, 'id="pulseTechBascule"', '</button>'); assert.ok(/aria-expanded="false"/.test(b) && /aria-controls="pulseTechCorps"/.test(b)); assert.ok(/id="pulseTechCorps" hidden>/.test(h));
@@ -283,6 +296,9 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('I1 emoji dans une tuile', '<span class="pp-tuile" data-pp-icone="" aria-hidden="true"></span>', '<span class="pp-tuile" data-pp-icone="" aria-hidden="true">🖥</span>');
   await mut('I1 croix en caractère', 'aria-label="Fermer le menu du profil"><svg', 'aria-label="Fermer le menu du profil">✕<svg');
   await mut('I1 Lune dessinée à la main au lieu du registre', "NexusIcones.svg('moon', 22)", "'<svg></svg>'");
+  await mut('I2 tuile Vue bureau vidée', "if (tuileBureau && !tuileBureau.firstChild) tuileBureau.innerHTML = ECRAN_SVG;", '');
+  await mut('I2 second SVG écran au tracé différent', "tuileBureau.innerHTML = ECRAN_SVG;", "tuileBureau.innerHTML = '<svg viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"12\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M9 20h6\"/></svg>';");
+  await mut('I2 une autre tuile modifiée par le correctif', "t.innerHTML = NexusIcones.img(i, 24, { decoratif: true, ancien: '' }); });", "t.innerHTML = ECRAN_SVG; });");
   await mut('T1 dépliées par défaut', 'id="pulseTechCorps" hidden>', 'id="pulseTechCorps">');
   await mut('T1 aria-expanded vrai au départ', 'id="pulseTechBascule" aria-expanded="false"', 'id="pulseTechBascule" aria-expanded="true"');
   await mut('T1 la bascule ne déplie pas', 'corps.hidden = ouvert; });', '});');

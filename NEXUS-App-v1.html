@@ -2430,12 +2430,15 @@
   function monterProfil(employee) {
     const av = document.getElementById('pulseAvatar'); if (av) av.textContent = initialesProfil(employee && employee.nom);
     const id = document.getElementById('pulseIdentite'); if (id) id.textContent = employee && employee.nom ? employee.nom : 'Mon profil';
+    // Pictogramme Écran, unique : « Auto » (Apparence) et la tuile de « Vue bureau » le réutilisent.
+    const ECRAN_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>';
+    const tuileBureau = document.querySelector('#pulseVueBureau .pp-tuile'); if (tuileBureau && !tuileBureau.firstChild) tuileBureau.innerHTML = ECRAN_SVG;
     document.querySelectorAll('[data-pp-icone]').forEach(t => { const i = t.getAttribute('data-pp-icone'); if (i && typeof NexusIcones !== 'undefined' && !t.firstChild) t.innerHTML = NexusIcones.img(i, 24, { decoratif: true, ancien: '' }); });
     const aff = document.getElementById('pulseAffichage');
     if (aff && typeof NexusTheme !== 'undefined' && !aff.firstChild) {
       aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff);
       const pict = { sombre: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('moon', 22) : '', jour: typeof NexusIcones !== 'undefined' ? NexusIcones.svg('sun', 22) : '',
-        auto: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>' };
+        auto: ECRAN_SVG };
       aff.querySelectorAll('[data-theme-reglage]').forEach(b => { const x = pict[b.getAttribute('data-theme-reglage')]; if (x) b.insertAdjacentHTML('afterbegin', x); });
     }
   }
