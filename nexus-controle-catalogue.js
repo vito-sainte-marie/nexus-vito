@@ -67,6 +67,9 @@
       categorie_import: nonVide(l.categorie_import),
       categories_vues: Array.isArray(l.categories_vues) ? l.categories_vues.map(nonVide).filter(Boolean) : [],
       categorie_proposee: nonVide(l.categorie_proposee),
+      // Code secondaire rattaché à l'article (rattachements « même produit que… » de Dates courtes, lus seulement). La clé peut être absente
+      // tant que CC-1 n'est pas réappliquée : son absence vaut « non ». Un code rattaché est reconnu, jamais une anomalie.
+      par_rattachement: l.par_rattachement === true,
     };
   }
 

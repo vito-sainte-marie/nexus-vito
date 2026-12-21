@@ -222,7 +222,7 @@ function montrerErreur(e,camera){
 function paramsDe(c,extra){
   var a=c.article||{};
   var p={site:employee.site_id,tournee:tournee,cas:c.cas,
-    cle:C.cleArticle(L.gtin14,c.r.brut||c.r.ean,a.libelle||(extra&&extra.designation)),
+    cle:C.cleArticle(L.gtin14,a.ean||c.r.brut||c.r.ean,a.libelle||(extra&&extra.designation)), /* clé de l'article principal (son ean rendu par identifier), pas du code scanné : un code rattaché ne crée pas un second article */
     codeLu:c.r.brut||c.r.ean||null,designation:a.libelle||(extra&&extra.designation)||null,
     categorieImport:a.categorie_import||null,categorieProposee:c.proposee||null,motif:null};
   if(c.cas==='B') p.motif=c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif;
@@ -239,6 +239,7 @@ function enregistrer(c,extra){
 }
 
 /* ---------- Une seule réponse à l'écran, selon le cas ---------- */
+function rattacheHtml(a){return a&&a.par_rattachement?'<p class="mid" style="margin-top:8px">'+esc(V.variante.codeRattache)+'</p>':'';}
 function varianteHtml(s){
   if(!s||!s.ok) return '';
   if(s.variante==='deja_dans_tournee') return '<p class="mid" style="margin-top:8px">'+esc(V.variante.dejaDansTournee)+'</p>';
@@ -255,15 +256,15 @@ function afficher(){
   if(c.erreur) h+=blocErreur(c.erreur,'reprendre-signal');
   var a=c.article||{},nom=esc(a.libelle||'');
   if(c.cas==='A'){
-    h+=carte('ok',{cas:'A',libelle:V.cas.A.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.A.ligne(a.categorie_import||''))+'</p>'+varianteHtml(c.retour));
+    h+=carte('ok',{cas:'A',libelle:V.cas.A.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.A.ligne(a.categorie_import||''))+'</p>'+rattacheHtml(a)+varianteHtml(c.retour));
   } else if(c.cas==='B'){
     h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||V.cas.B.aucune)+'.</p>'+
       (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.B.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'<p class="mid" style="margin-top:8px">'+esc(V.cas.B.sansProposition)+'</p>')+
-      '<p class="mid" style="margin-top:8px">'+esc(c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif)+'</p>'+varianteHtml(c.retour))+
+      '<p class="mid" style="margin-top:8px">'+esc(c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button><p class="mid">'+esc(V.cas.B.note)+'</p>';
   } else if(c.cas==='C'){
     h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||V.cas.C.aucune)+'.</p>'+
-      '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+varianteHtml(c.retour))+
+      '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button><p class="mid">'+esc(V.cas.C.note)+'</p>';
   } else if(c.cas==='D'){
     var code=c.r.brut||c.r.ean||'';

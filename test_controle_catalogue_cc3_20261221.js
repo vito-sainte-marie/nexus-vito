@@ -26,7 +26,7 @@ function gen(corps) { // corps de 7, 11 ou 12 chiffres : ajoute la clé mod-10
   for (let i = 0; i < d.length - 1; i++) s += parseInt(d[d.length - 2 - i], 10) * (i % 2 === 0 ? 3 : 1);
   return corps + String((10 - s % 10) % 10);
 }
-const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012'), f: gen('471234567890'), g: gen('820123456789') };
+const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012'), f: gen('471234567890'), g: gen('820123456789'), h: gen('690123456789'), z: gen('999000111222') };
 
 // ---------- Faux serveur ----------
 const PARAMS_SIGNALER = ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif'];
@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function fauxServeur(lecture) {
   const s = { appels: [], droit: true, reseau: false, obs: {}, anomalies: {}, site: 'site-fictif',
     catalogue: [
-      { code: CODES.a, libelle: 'Produit exemple A', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'] },
+      { code: CODES.a, libelle: 'Produit exemple A', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'], autres: [CODES.h] },
       { code: CODES.b, libelle: 'Produit exemple B', imp: 'Non classé', vues: ['Catégorie exemple 1', 'Non classé'] },
       { code: CODES.f, libelle: 'Produit exemple F2', imp: 'Catégorie exemple 2', vues: ['Catégorie exemple 1', 'Catégorie exemple 2', 'Catégorie exemple 3'] },
       { code: CODES.g, libelle: 'Produit exemple G2', imp: null, vues: ['Catégorie exemple 1'] },
@@ -54,10 +54,11 @@ function fauxServeur(lecture) {
       const q = String(args.p_requete || '').trim();
       if (q.length < 2 || q.length > 80) return Promise.resolve(erreur('valeur_invalide', 'la requête fait de 2 à 80 caractères'));
       const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      const rows = /^\d+$/.test(q) ? s.catalogue.filter((r) => r.code && lecture.gtin14(r.code) === lecture.gtin14(q)) : s.catalogue.filter((r) => norm(r.libelle).includes(norm(q)));
+      const secondaire = (r) => /^\d+$/.test(q) && (r.autres || []).some((c) => lecture.gtin14(c) === lecture.gtin14(q));
+      const rows = /^\d+$/.test(q) ? s.catalogue.filter((r) => (r.code && lecture.gtin14(r.code) === lecture.gtin14(q)) || secondaire(r)) : s.catalogue.filter((r) => norm(r.libelle).includes(norm(q)));
       // Règle déterministe du serveur : une seule catégorie autre que « Non classé » vue, et l'import est « Non classé », vide ou différent.
       const prop = (r) => { const autres = r.vues.filter((v) => v.toLowerCase() !== 'non classé'); return autres.length === 1 && (!r.imp || r.imp.toLowerCase() === 'non classé' || r.imp !== autres[0]) ? autres[0] : null; };
-      return Promise.resolve({ error: null, data: { site: args.p_site, articles: rows.slice(0, Math.min(args.p_limite, 50)).map((r) => ({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, categories_vues: r.vues, categorie_proposee: r.forcer !== undefined ? r.forcer : prop(r) })) } });
+      return Promise.resolve({ error: null, data: { site: args.p_site, articles: rows.slice(0, Math.min(args.p_limite, 50)).map((r) => ({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, categories_vues: r.vues, categorie_proposee: r.forcer !== undefined ? r.forcer : prop(r), ...(s.sansRattachement ? {} : { par_rattachement: secondaire(r) }) })) } });
     }
     if (nom === 'controle_catalogue_signaler') {
       const cles = Object.keys(args).sort();
@@ -131,8 +132,13 @@ async function demarre(src) { const m = monde(src); m.cc.etat({ employee: EMP, t
 const appelsSignaler = (m) => m.serveur.appels.filter((a) => a.nom === 'controle_catalogue_signaler');
 const sansTags = (h) => h.replace(/<[^>]*>/g, ' ');
 
+// Une exception dans une promesse de la page (hors capture) est un échec de l'épreuve, pas un arrêt du banc.
+let rejets = [];
+process.on('unhandledRejection', (e) => { rejets.push(String(e && e.message || e)); });
+
 // ---------- Épreuves ----------
 async function epreuves(src) {
+  rejets = [];
   const r = []; const ko = (m) => r.push(m);
   // 1. A : reconnu, aucune anomalie, aucun geste, le scan suivant repart seul.
   { const m = await demarre(src); const av = m.camera(); m.cc.reconnaitre(CODES.a, false); await tick(20);
@@ -165,6 +171,23 @@ async function epreuves(src) {
     if (appelsSignaler(egal)[0].args.p_categorie_proposee !== null || /Catégorie proposée/.test(sansTags(egal.res()))) ko('Une proposition égale à la catégorie de l’import n’est jamais montrée ni envoyée');
     const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick(20);
     if (appelsSignaler(nc)[0].args.p_categorie_proposee !== null) ko('Une proposition « Non classé » n’est jamais envoyée');
+  }
+  // 3 bis. Codes secondaires : un code rattaché est reconnu (catégorie de l'article principal), jamais D ; la clé est celle de l'article.
+  for (const sans of [false, true]) {
+    const m = await demarre(src); m.serveur.sansRattachement = sans; m.cc.reconnaitre(CODES.h, false); await tick(20);
+    const sg = appelsSignaler(m)[0]; const h = sansTags(m.res());
+    if (!sg || sg.args.p_cas !== 'A' || sg.args.p_categorie_import !== 'Catégorie exemple 1' || sg.args.p_designation !== 'Produit exemple A') ko('Code rattaché (' + (sans ? 'sans' : 'avec') + ' par_rattachement) : reconnu, cas A, catégorie et désignation de l’article principal, jamais D');
+    if (!sg || sg.args.p_cle_article !== 'gtin14:' + ('00' + CODES.a).slice(-14)) ko('Code rattaché : la clé envoyée est celle de l’article principal, pas du code scanné');
+    if (sg && sg.args.p_code_lu !== CODES.h) ko('Code rattaché : le code lu reste celui qui a été scanné');
+    if (/Non identifié/.test(h) || /data-act/.test(m.res())) ko('Code rattaché : aucune anomalie, aucun geste');
+    if (!sans && !/Code rattaché à cet article/.test(h)) ko('Code rattaché : la ligne discrète « Code rattaché à cet article » est attendue');
+    if (sans && /Code rattaché/.test(h)) ko('Sans par_rattachement : aucune mention de rattachement');
+    await tick(5); m.cc.reconnaitre(CODES.a, false); await tick(20);
+    if (!/Déjà signalé dans cette tournée/.test(m.res())) ko('Un article remonté sous deux codes dans la même tournée : « Déjà signalé dans cette tournée »');
+    if (appelsSignaler(m).some((x) => x.args.p_cas === 'D')) ko('Un code rattaché n’est jamais signalé en D');
+  }
+  { const m = await demarre(src); m.cc.reconnaitre(CODES.z, false); await tick(20);
+    if (appelsSignaler(m).length !== 0 || !/Non identifié/.test(m.res())) ko('Un code non rattaché et inconnu reste D');
   }
   // 4. D : aucun signalement avant le geste ; le geste enregistre et revient au scan ; aucune fiche créée.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(20);
@@ -250,6 +273,8 @@ async function epreuves(src) {
   // 13. Version des scripts et du bandeau.
   if (!/nexus-controle-catalogue\.js\?v=/.test(src.page) || !/nexus-vocabulaire-controle-catalogue\.js\?v=/.test(src.page)) ko('Source : ?v= sur les scripts du Contrôle catalogue');
   if (!/assets\/controle\/controle-banniere-nuit-800\.webp/.test(src.page) || !/assets\/controle\/controle-banniere-jour-800\.webp/.test(src.page)) ko('Bandeau Contrôle Jour et Nuit dans l’en-tête');
+  await tick(10);
+  if (rejets.length) ko('Exception non rattrapée dans la page ou le module : ' + rejets[0]);
   return r;
 }
 
@@ -287,6 +312,10 @@ const MUTANTS = [
   ['plusieurs catégories ne donnent plus B', muter('module', 'if (vues.length > 1) return', 'if (vues.length > 99) return')],
   ['« Non classé » avec proposition reste C', muter('module', 'return proposee ? {', 'return false ? {')],
   ['désignation non coupée', muter('module', '.trim().slice(0, 80)', '.trim()')],
+  ['clé du code scanné au lieu de l’article', muter('page', 'C.cleArticle(L.gtin14,a.ean||c.r.brut||c.r.ean,', 'C.cleArticle(L.gtin14,c.r.brut||c.r.ean,')],
+  ['mention de rattachement retirée', muter('page', "return a&&a.par_rattachement?", "return false?")],
+  ['par_rattachement exigé', muter('module', 'par_rattachement: l.par_rattachement === true,', 'par_rattachement: l.par_rattachement.valueOf() === true,')],
+  ['code rattaché traité comme inconnu', muter('module', 'if (!articles || !articles.length) return', 'if (!articles || !articles.length || articles[0].par_rattachement) return')],
   ['entrée dans le menu', muter('navigation', "const x", "const x") ],
   ['couleur codée en dur', muter('page', '.code{font:500 13px var(--t-mono)}', '.code{font:500 13px var(--t-mono);color:#FF0000}')],
   ['tiret long dans le lexique', muter('vocab', "aucun: 'Aucun produit ne porte ce code.'", "aucun: 'Aucun produit — ne porte ce code.'")],

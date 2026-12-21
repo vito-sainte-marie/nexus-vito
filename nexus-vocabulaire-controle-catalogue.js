@@ -83,6 +83,7 @@
     },
     // Variantes d’affichage, pas des cas.
     variante: {
+      codeRattache: 'Code rattaché à cet article.',
       dejaDansTournee: 'Déjà signalé dans cette tournée.',
       dejaSignalee: function (statut) { return 'Déjà signalé' + (statut ? ' (statut : ' + statut + ')' : '') + '.'; },
     },
