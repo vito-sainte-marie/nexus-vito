@@ -103,11 +103,13 @@ create table if not exists public.catalogue_anomalie_evenements (
   statut      text not null constraint catalogue_evenements_statut_chk check (statut in ('detecte', 'proposition_a_examiner', 'correction_approuvee', 'correction_declaree_appliquee')),
   employee_id uuid default auth.uid() references public.employees(id) on delete set null,
   note        text constraint catalogue_evenements_note_chk check (note is null or char_length(note) between 1 and 200),
-  cree_le     timestamptz not null default now(),
+  cree_le     timestamptz not null default clock_timestamp(),
   constraint catalogue_evenements_anomalie_fk foreign key (anomalie_id, site) references public.catalogue_anomalies (id, site) on delete cascade
 );
 comment on table public.catalogue_anomalie_evenements is
   'Contrôle catalogue : historique des statuts d''une anomalie (detecte, proposition_a_examiner, correction_approuvee, correction_declaree_appliquee). Ajout seul. Approuvée et déclarée appliquée : gérant seul (politique, déclencheur d''ordre et RPC). « Déclarée appliquée » est une déclaration : NEXUS n''écrit rien dans Decenium.';
+-- cree_le = clock_timestamp() et non now() : deux événements posés dans la MÊME transaction (detecte puis proposition) doivent garder leur ordre ; avec now(), ils auraient
+-- le même instant et le « dernier événement » serait tiré au hasard par l'identifiant.
 create unique index if not exists ux_catalogue_evenements_anomalie_statut on public.catalogue_anomalie_evenements (anomalie_id, statut);
 create index if not exists idx_catalogue_evenements_site_cree on public.catalogue_anomalie_evenements (site, cree_le);
 
