@@ -187,13 +187,14 @@ function epreuve(src) {
   for (const p of ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif', 'p_anomalie', 'p_statut', 'p_note']) if (!src.doc.includes(p)) f.push('contrat : paramètre ' + p);
   if (!/dates_courtes_poste_du_jour/.test(src.doc) || !/renfort du jour/.test(src.doc) || !/jamais par ressemblance de nom/.test(src.doc)) f.push('contrat : droit signaler = poste du jour ; source de la catégorie proposée');
   for (const e of ['non_authentifie', 'droit_refuse', 'valeur_invalide', 'introuvable', 'transition_refusee', 'deja_dans_tournee', 'deja_signalee']) if (!src.doc.includes(e)) f.push('contrat : ' + e);
-  // Qualification : entrée présente, blob de trace = blob du fichier ; la mesure reste à faire (MESURE_ABSENTE attendu tant que Guardian n'a pas mesuré).
+  // Qualification : entrée présente, blob de trace = blob du fichier ; la mesure de Guardian est inscrite dans ses termes.
   let q; try { q = JSON.parse(src.qual).migrations['20261222120000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
   else {
     if (q.procedure !== F.ret || q.etat !== 'atomique_ou_procedure_speciale') f.push('procedure ou etat');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification (' + blobGit(src.mig) + ')');
-    if (q.mesure && q.mesure.blob_migration && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration');
+    if (Object.keys(q.mesure || {}).length === 0 || !/7924723480/.test(String(q.valide_par || ''))) f.push('mesure ou valide_par absents : la mesure de Guardian sur Test (7924723480) n\'est pas inscrite');
+    if (q.mesure && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration');
   }
   return f;
 }
@@ -306,6 +307,9 @@ const MUTANTS = [
   ['contrat qui dit « corrigé dans Decenium »', 'doc', s => rep(s, 'la déclaration du gérant', 'corrigé dans Decenium')],
   ['qualification absente', 'qual', s => rep(s, '"20261222120000": {', '"20261222120001": {')],
   ['blob périmé dans la qualification', 'qual', s => rep(s, blobGit(SRC.mig), '0'.repeat(40))],
+  ['mesure vidée', 'qual', s => s.replace(/("20261222120000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
+  ['valide_par sans le commentaire de la mesure', 'qual', s => s.replace(/(Guardian \(mesure Test, commentaire )7924723480/, '$1' + '0'.repeat(10))],
+  ['mesure sur un autre blob', 'qual', s => s.replace(/("20261222120000": \{[\s\S]*?"blob_migration": ")[0-9a-f]{40}/, '$1' + '0'.repeat(40))],
 ];
 (() => {
   const base = epreuve(SRC); ok(base.length === 0, 'migration, retour, contrat, scripts et qualification : aucun écart' + (base.length ? ' : ' + base.join(' | ') : ''));
