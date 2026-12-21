@@ -198,6 +198,7 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
       const j = src.indexOf('\n}', i);
       return src.slice(0, i) + src.slice(j === -1 ? src.length : j);
     };
+    // Re-pin 89 → 91 (SUIVI-PAGES-CONSULTEES, incrément 3) : +2 points de décision, aucun perdu (la garde « gérant ou créateur » de NEXUS-Pages-Consultees-v1.html et celle du lien de Paramètres Station ; le manager y est refusé, la fonction de base le refuse aussi).
     // Re-pin 87 → 89 (MULTISITE-C1, 18/12/2026) : +2 points de décision, aucun perdu (la garde « gérant ou créateur » de NEXUS-Mise-En-Route-v1.html et celle de la carte « Mise en route » de Paramètres Station ; le manager y est refusé).
     // PA-3 (branchement d'Optima) : la règle de NEXUS-Achats-v1.html admet désormais le manager ; même nombre de points (87), la règle reste une seule ligne.
     // Re-pin 86 → 87 (PA-1b, tuile Optima dans Produits) : +1 point de décision, aucun perdu (visibilité de la tuile réservée au gérant et au créateur, NEXUS-Produits-v1.html, même règle que l'accès à la page ; le manager ne la voit pas).
@@ -218,8 +219,8 @@ const servicePompiste = { service: { id: 's-1', role: 'pompiste', quart: 'matin'
   }
   const permissions = Object.values(pointsParFichier).reduce((a, b) => a + b, 0);
   verifier(`les contrôles de permission sur la fiche sont intacts (${permissions}` +
-    `${permissions === 89 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
-    permissions === 89);
+    `${permissions === 91 ? '' : ' — répartition : ' + JSON.stringify(pointsParFichier)})`,
+    permissions === 91);
   verifier('les ensembles de rôles autorisés restent sur la fiche employé',
     /ROLES_AUTORISES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-transferts-internes.js'))
     && /ROLES = new Set\(\['manager', 'gerant'\]\)/.test(lire('nexus-inventaire-stock-controle-cible-v2.js')));
