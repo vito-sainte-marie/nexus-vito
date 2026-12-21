@@ -45,6 +45,10 @@ function epreuves(S) {
     assert.ok(base && tel, 'règles de cadrage introuvables'); assert.strictEqual(base[1], '85% 58%', 'cadrage de la vue bureau'); assert.strictEqual(tel[2], '0% 58%', 'cadrage téléphone');
     assert.ok(S.page.indexOf(tel[0]) > S.page.indexOf(base[0]), 'la règle téléphone suit la règle de base');
     assert.ok(/object-position:var\(--banniere-cadrage,85% 58%\)/.test(S.module), 'le module lit la variable'); });
+  ep('B7 bouton Menu : fond opaque en Nuit (jeton --bg), le Jour inchangé, le composant partagé non modifié', () => {
+    assert.ok(/:root:not\(\[data-theme="jour"\]\) \.header>\.menu-btn\{background:var\(--bg\)\}/.test(S.page), 'fond opaque du bouton Menu en Nuit absent');
+    assert.ok(!/\.header>\.menu-btn\{[^}]*background:(?:rgba|transparent)/.test(S.page), 'fond translucide sur le bouton Menu');
+    assert.ok(!/:root\[data-theme="jour"\] \.header>\.menu-btn/.test(S.page), 'le Jour est réécrit par la page'); });
   return E;
 }
 function jouer(S) { const r = []; for (const [n, f] of epreuves(S)) { try { f(); } catch (e) { r.push(n.split(' ')[0] + ' :: ' + String(e.message).split('\n')[0].slice(0, 120)); } } return r; }
@@ -68,6 +72,9 @@ mut('cadrage téléphone retiré', 'page', 'body:not(.nexus-desktop) .header{--b
 mut('cadrage téléphone changé (85% 58%)', 'page', 'body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}', 'body:not(.nexus-desktop) .header{--banniere-cadrage:85% 58%}');
 mut('cadrage appliqué aussi à la vue bureau', 'page', 'body:not(.nexus-desktop) .header{--banniere-cadrage:0% 58%}', 'body .header{--banniere-cadrage:0% 58%}');
 mut('cadrage de base (bureau) changé', 'page', '.header{--banniere-cadrage:85% 58%}', '.header{--banniere-cadrage:0% 58%}');
+mut('bouton Menu : fond opaque retiré', 'page', ':root:not([data-theme="jour"]) .header>.menu-btn{background:var(--bg)}', '');
+mut('bouton Menu : fond translucide remis', 'page', ':root:not([data-theme="jour"]) .header>.menu-btn{background:var(--bg)}', ':root:not([data-theme="jour"]) .header>.menu-btn{background:rgba(86,199,220,.075)}');
+mut('bouton Menu : fond opaque aussi réécrit en Jour', 'page', ':root:not([data-theme="jour"]) .header>.menu-btn{background:var(--bg)}', ':root:not([data-theme="jour"]) .header>.menu-btn{background:var(--bg)}\n  :root[data-theme="jour"] .header>.menu-btn{background:var(--bg)}');
 mut('module partagé modifié (valeur de repli)', 'module', 'object-position:var(--banniere-cadrage,85% 58%)', 'object-position:var(--banniere-cadrage,0% 58%)');
 mut('un second appel de bandeau ajouté', 'page', "    if (banniere) document.querySelector('.header')", "    const ancienne = NexusBanniereStation.html(siteId, {});\n    if (banniere) document.querySelector('.header')");
 console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nb + ' épreuves, ' + nMut + ' mutants');
