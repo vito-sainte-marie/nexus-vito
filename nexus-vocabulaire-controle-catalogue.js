@@ -45,6 +45,8 @@
         importLibelle: 'Catégorie de l’import',
         propositionLibelle: 'Catégorie proposée',
         motif: 'Le même code porte plusieurs catégories dans les imports.',
+        motifNonClasse: 'Ce code est classé dans un autre import, mais pas dans le dernier.',
+        aucune: 'aucune',
         sansProposition: 'Aucune catégorie n’est proposée : le classement est seulement à vérifier.',
         suite: 'Scan suivant',
         note: 'Anomalie enregistrée, la tournée continue.',
@@ -52,7 +54,7 @@
       C: {
         etiquette: 'Sans catégorie',
         importLibelle: 'Catégorie de l’import',
-        propositionLibelle: 'Catégorie existante proposée',
+        aucune: 'aucune',
         ligne: 'Cas soumis au manager ou au gérant.',
         suite: 'Scan suivant',
         note: 'Anomalie enregistrée, la tournée continue.',
@@ -101,7 +103,7 @@
     // Erreurs : le texte du serveur est toujours affiché sous la phrase ; il n’est jamais remplacé.
     erreurs: {
       non_authentifie: 'Votre session a expiré. Reconnectez-vous.',
-      droit_refuse: 'Ce contrôle n’est pas ouvert à votre poste aujourd’hui.',
+      droit_refuse: 'Prenez votre poste de renfort pour scanner.',
       valeur_invalide: 'Cette lecture n’a pas pu être enregistrée.',
       introuvable: 'Cet élément est introuvable.',
       transition_refusee: 'Ce changement n’est pas possible.',

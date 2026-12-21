@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Jetons Tempo V2 (mêmes valeurs que NEXUS-Tempo-v2.html). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
+  /* Jetons Tempo V2 (mêmes valeurs que la page Tempo V2). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
   :root{
     --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
     --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A;
@@ -110,7 +110,7 @@
 <script src="nexus-build.js"></script>
 <script src="nexus-badge-etat.js?v=20261221-cc3"></script>
 <script src="nexus-theme.js?v=20261214-1600"></script>
-<script src="nexus-auth.js?v=20261223o6"></script>
+<script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-lecture-code.js?v=20261221-cc2"></script>
 <script src="nexus-vocabulaire-controle-catalogue.js?v=20261221-cc3"></script>
 <script src="nexus-controle-catalogue.js?v=20261221-cc3"></script>
@@ -204,10 +204,10 @@ function reconnaitre(texte,camera){
   traiterCode(r,camera);
 }
 function traiterCode(r,camera){
-  C.chercherProduits(rpc,r.g14,20).then(function(x){
+  C.chercherProduits(rpc,employee.site_id,r.g14,20).then(function(x){
     if(!x.ok){montrerErreur(x,camera);return;}
     var d=C.classer(x.articles);
-    courant={r:r,cas:d.cas,article:d.article||null,articles:d.articles||null,proposee:d.proposee||null,camera:!!camera};
+    courant={r:r,cas:d.cas,article:d.article||null,articles:d.articles||null,proposee:d.proposee||null,motif:d.motif||null,camera:!!camera};
     if(d.cas==='D'||d.cas==='E'){lecture.arreter();afficher();return;}
     enregistrer(courant);
   });
@@ -225,7 +225,7 @@ function paramsDe(c,extra){
     cle:C.cleArticle(L.gtin14,c.r.brut||c.r.ean,a.libelle||(extra&&extra.designation)),
     codeLu:c.r.brut||c.r.ean||null,designation:a.libelle||(extra&&extra.designation)||null,
     categorieImport:a.categorie_import||null,categorieProposee:c.proposee||null,motif:null};
-  if(c.cas==='B') p.motif=V.cas.B.motif;
+  if(c.cas==='B') p.motif=c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif;
   if(extra&&extra.motif) p.motif=extra.motif;
   return p;
 }
@@ -257,13 +257,12 @@ function afficher(){
   if(c.cas==='A'){
     h+=carte('ok',{cas:'A',libelle:V.cas.A.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.A.ligne(a.categorie_import||''))+'</p>'+varianteHtml(c.retour));
   } else if(c.cas==='B'){
-    h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||'')+'.</p>'+
+    h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||V.cas.B.aucune)+'.</p>'+
       (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.B.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'<p class="mid" style="margin-top:8px">'+esc(V.cas.B.sansProposition)+'</p>')+
-      '<p class="mid" style="margin-top:8px">'+esc(V.cas.B.motif)+'</p>'+varianteHtml(c.retour))+
+      '<p class="mid" style="margin-top:8px">'+esc(c.motif==='non_classe'?V.cas.B.motifNonClasse:V.cas.B.motif)+'</p>'+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button><p class="mid">'+esc(V.cas.B.note)+'</p>';
   } else if(c.cas==='C'){
-    h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||'')+'.</p>'+
-      (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.C.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'')+
+    h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||V.cas.C.aucune)+'.</p>'+
       '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button><p class="mid">'+esc(V.cas.C.note)+'</p>';
   } else if(c.cas==='D'){
@@ -292,7 +291,7 @@ var minuteur=null;
 function chercherNom(q){
   var ul=document.getElementById('resultats');if(!ul) return;
   if(q.trim().length<2){ul.innerHTML='';return;}
-  C.chercherProduits(rpc,q,20).then(function(r){
+  C.chercherProduits(rpc,employee.site_id,q,20).then(function(r){
     if(!r.ok){ul.innerHTML='<li class="etat">'+esc(V.scan.lectureImpossible)+'</li>';return;}
     ul._res=r.articles;
     ul.innerHTML=r.articles.length?r.articles.map(function(p,i){return '<li><button type="button" class="art" data-act="choisir" data-i="'+i+'"><b>'+esc(p.libelle||'')+'</b><span class="mid">'+esc(p.categorie_import||'')+'</span></button></li>';}).join(''):'<li class="mid">'+esc(V.scan.aucunProduit)+'</li>';
@@ -302,7 +301,7 @@ function chercherDesignation(q){
   if(!courant||courant.cas!=='D') return;
   courant.designation=q;
   if(q.trim().length<2){courant.candidates=null;maj();return;}
-  C.chercherProduits(rpc,q,20).then(function(r){
+  C.chercherProduits(rpc,employee.site_id,q,20).then(function(r){
     if(!courant||courant.cas!=='D'||courant.designation!==q) return;
     courant.candidates=r.ok?r.articles:[];maj();
   });
@@ -345,7 +344,7 @@ function nonVide(s){var t=String(s==null?'':s).trim();return t?t:null;}
 function choisirProduit(p){
   lecture.montrer(false);
   var d=C.classer([p]);
-  courant={r:{brut:p.ean||null,ean:p.ean||null,g14:null},cas:d.cas,article:p,proposee:d.proposee||null,camera:false};
+  courant={r:{brut:p.ean||null,ean:p.ean||null,g14:null},cas:d.cas,article:p,proposee:d.proposee||null,motif:d.motif||null,camera:false};
   document.getElementById('resultats').innerHTML='';
   enregistrer(courant);
 }

@@ -6,14 +6,12 @@
 (function (global) {
   'use strict';
   // Les seules RPC que ce module appelle. Le test le vérifie sur le code source et sur les appels du faux client.
+  // controle_catalogue_identifier : lecture du catalogue pour le scan (CC-1 bis), droit identique à signaler, site en paramètre.
   const RPC = {
     signaler: 'controle_catalogue_signaler',
     tournee: 'controle_catalogue_tournee',
+    identifier: 'controle_catalogue_identifier',
   };
-  // SOURCE DE RECHERCHE : une seule fonction, chercherProduits. Source PROVISOIRE : dates_courtes_rechercher_produit
-  // (droit propre à Dates courtes, site pris dans la fiche employé). Elle ne doit pas partir en Production comme cible :
-  // elle sera remplacée par controle_catalogue_identifier quand CC-1 la déclarera. L'écran ne connaît pas la source.
-  const SOURCE = { rpc: 'dates_courtes_rechercher_produit', provisoire: true };
 
   function norm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
   function nonVide(s) { const t = String(s == null ? '' : s).trim(); return t ? t : null; }
@@ -52,22 +50,21 @@
     }, function () { return reseau(); });
   }
 
-  // Recherche d'un produit par code (gtin14 ou code lu) ou par désignation saisie. Une désignation n'est jamais notée par
-  // ressemblance : la source cherche une sous-chaîne, le module ne calcule aucun score.
-  function chercherProduits(rpc, requete, limite) {
-    return appeler(rpc, SOURCE.rpc, { p_requete: String(requete || ''), p_limite: limite || 20 }).then(function (r) {
+  // Recherche d'un produit par code (gtin14 ou EAN valide) ou par désignation saisie : une seule fonction, une seule source (identifier).
+  // Une désignation n'est jamais notée par ressemblance : le serveur cherche une sous-chaîne, ce module ne calcule aucun score.
+  function chercherProduits(rpc, site, requete, limite) {
+    return appeler(rpc, RPC.identifier, { p_site: site, p_requete: String(requete || '').trim().slice(0, 80), p_limite: limite || 20 }).then(function (r) {
       if (!r.ok) return r;
-      const lignes = Array.isArray(r.data) ? r.data : [];
-      return { ok: true, articles: lignes.map(normaliser) };
+      const d = r.data || {};
+      return { ok: true, articles: (Array.isArray(d.articles) ? d.articles : []).map(normaliser) };
     });
   }
-  // Forme commune des articles, source provisoire ou finale. La source provisoire ne connaît que la catégorie de l'import (rayon) :
-  // categories_vues et categorie_proposee sont vides, donc le cas B ne se déclenche pas (aucune règle par ressemblance de nom).
+  // Forme commune des articles, telle que le serveur la rend. categorie_proposee est posée par le serveur (règle déterministe D8 b).
   function normaliser(l) {
     return {
       libelle: nonVide(l.libelle),
       ean: nonVide(l.ean),
-      categorie_import: nonVide(l.categorie_import != null ? l.categorie_import : l.rayon),
+      categorie_import: nonVide(l.categorie_import),
       categories_vues: Array.isArray(l.categories_vues) ? l.categories_vues.map(nonVide).filter(Boolean) : [],
       categorie_proposee: nonVide(l.categorie_proposee),
     };
@@ -75,20 +72,18 @@
 
   function estNonClasse(cat) { return !cat || norm(cat) === 'non classe'; }
 
-  // Cas d'une lecture, à partir des articles trouvés pour un code. Une désignation seule (recherche par nom) passe par un article choisi.
-  // D : aucun article. E : plusieurs articles pour le même code. C : sans catégorie (vide ou « Non classé »).
-  // B : plusieurs catégories vues pour ce code dans les imports, ou une proposition posée par la source. Jamais déduit d'un nom.
-  // A : reconnu, rien à signaler.
+  // Cas d'une lecture, règle du contrat CC-1 (section identifier) : D aucun article ; E plusieurs articles pour le code ;
+  // B plusieurs catégories vues pour ce code, ou « Non classé »/vide avec une proposition du serveur ; C « Non classé »/vide sans proposition ;
+  // A reconnu, rien à signaler. Jamais déduit d'un nom.
   function classer(articles) {
     if (!articles || !articles.length) return { cas: 'D', articles: [] };
     if (articles.length > 1) return { cas: 'E', articles: articles };
     const a = articles[0];
-    if (estNonClasse(a.categorie_import)) {
-      return { cas: 'C', article: a, proposee: propositionFiable(a) };
-    }
     const vues = a.categories_vues.filter(function (c, i, t) { return t.indexOf(c) === i; });
-    if (vues.length > 1 || propositionFiable(a)) {
-      return { cas: 'B', article: a, proposee: propositionFiable(a) };
+    const proposee = propositionFiable(a);
+    if (vues.length > 1) return { cas: 'B', article: a, proposee: proposee, motif: 'plusieurs' };
+    if (estNonClasse(a.categorie_import)) {
+      return proposee ? { cas: 'B', article: a, proposee: proposee, motif: 'non_classe' } : { cas: 'C', article: a, proposee: null };
     }
     return { cas: 'A', article: a };
   }
@@ -121,6 +116,6 @@
     return appeler(rpc, RPC.tournee, { p_site: site, p_tournee: tournee });
   }
 
-  global.NexusControleCatalogue = { RPC: RPC, SOURCE: SOURCE, cleArticle: cleArticle, codeErreur: codeErreur, chercherProduits: chercherProduits, classer: classer, signaler: signaler, compteTournee: compteTournee, varianteDe: varianteDe, norm: norm };
+  global.NexusControleCatalogue = { RPC: RPC, cleArticle: cleArticle, codeErreur: codeErreur, chercherProduits: chercherProduits, classer: classer, signaler: signaler, compteTournee: compteTournee, varianteDe: varianteDe, norm: norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusControleCatalogue;
 })(typeof window !== 'undefined' ? window : globalThis);

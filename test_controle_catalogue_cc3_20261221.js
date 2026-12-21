@@ -26,33 +26,38 @@ function gen(corps) { // corps de 7, 11 ou 12 chiffres : ajoute la clé mod-10
   for (let i = 0; i < d.length - 1; i++) s += parseInt(d[d.length - 2 - i], 10) * (i % 2 === 0 ? 3 : 1);
   return corps + String((10 - s % 10) % 10);
 }
-const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012') };
+const CODES = { a: gen('544900000099'), b: gen('400638133393'), c: gen('301762042200'), d: gen('590123412345'), e: gen('978020137962'), k: gen('123456789012'), f: gen('471234567890'), g: gen('820123456789') };
 
 // ---------- Faux serveur ----------
 const PARAMS_SIGNALER = ['p_site', 'p_tournee', 'p_cas', 'p_cle_article', 'p_code_lu', 'p_designation', 'p_categorie_import', 'p_categorie_proposee', 'p_motif'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function fauxServeur(lecture) {
-  const s = { appels: [], droit: true, droitRecherche: true, reseau: false, obs: {}, anomalies: {}, site: 'site-fictif',
+  const s = { appels: [], droit: true, reseau: false, obs: {}, anomalies: {}, site: 'site-fictif',
     catalogue: [
-      { code: CODES.a, libelle: 'Produit exemple A', rayon: 'Catégorie exemple 1' },
-      { code: CODES.b, libelle: 'Produit exemple B', rayon: 'Catégorie exemple 2', categories_vues: ['Catégorie exemple 2', 'Catégorie exemple 1'], categorie_proposee: 'Catégorie exemple 1' },
-      { code: CODES.c, libelle: 'Produit exemple C', rayon: 'Non classé' },
-      { code: CODES.e, libelle: 'Article exemple E1', rayon: 'Catégorie exemple 1' },
-      { code: CODES.e, libelle: 'Article exemple E2', rayon: 'Catégorie exemple 2' },
-      { code: null, libelle: 'Produit cola sans code', rayon: 'Catégorie exemple 3' },
-      { code: null, libelle: 'Produit cola citron', rayon: 'Catégorie exemple 3' },
+      { code: CODES.a, libelle: 'Produit exemple A', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'] },
+      { code: CODES.b, libelle: 'Produit exemple B', imp: 'Non classé', vues: ['Catégorie exemple 1', 'Non classé'] },
+      { code: CODES.f, libelle: 'Produit exemple F2', imp: 'Catégorie exemple 2', vues: ['Catégorie exemple 1', 'Catégorie exemple 2', 'Catégorie exemple 3'] },
+      { code: CODES.g, libelle: 'Produit exemple G2', imp: null, vues: ['Catégorie exemple 1'] },
+      { code: CODES.c, libelle: 'Produit exemple C', imp: 'Non classé', vues: ['Non classé'] },
+      { code: CODES.e, libelle: 'Article exemple E1', imp: 'Catégorie exemple 1', vues: ['Catégorie exemple 1'] },
+      { code: CODES.e, libelle: 'Article exemple E2', imp: 'Catégorie exemple 2', vues: ['Catégorie exemple 2'] },
+      { code: null, libelle: 'Produit cola sans code', imp: 'Catégorie exemple 3', vues: ['Catégorie exemple 3'] },
+      { code: null, libelle: 'Produit cola citron', imp: 'Catégorie exemple 3', vues: ['Catégorie exemple 3'] },
     ] };
   const erreur = (code, texte) => ({ data: null, error: { code: 'P0001', message: code + ' : ' + texte } });
   s.rpc = (nom, args) => {
     s.appels.push({ nom, args });
     if (s.reseau) return Promise.reject(new Error('fetch failed'));
-    if (nom === 'dates_courtes_rechercher_produit') {
-      if (!s.droitRecherche) return Promise.resolve(erreur('droit_refuse', 'la recherche de produit est réservée aux employés habilités'));
+    if (nom === 'controle_catalogue_identifier') {
+      if (Object.keys(args).sort().join() !== 'p_limite,p_requete,p_site') return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function with these parameters' } });
+      if (!s.droit || args.p_site !== s.site) return Promise.resolve(erreur('droit_refuse', 'l’identification d’un produit est réservée au renfort du jour et au bureau'));
       const q = String(args.p_requete || '').trim();
-      if (q.length < 2) return Promise.resolve({ data: [], error: null });
+      if (q.length < 2 || q.length > 80) return Promise.resolve(erreur('valeur_invalide', 'la requête fait de 2 à 80 caractères'));
       const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
       const rows = /^\d+$/.test(q) ? s.catalogue.filter((r) => r.code && lecture.gtin14(r.code) === lecture.gtin14(q)) : s.catalogue.filter((r) => norm(r.libelle).includes(norm(q)));
-      return Promise.resolve({ data: rows.map((r) => ({ libelle: r.libelle, ean: r.code, rayon: r.rayon, categories_vues: r.categories_vues, categorie_proposee: r.categorie_proposee })), error: null });
+      // Règle déterministe du serveur : une seule catégorie autre que « Non classé » vue, et l'import est « Non classé », vide ou différent.
+      const prop = (r) => { const autres = r.vues.filter((v) => v.toLowerCase() !== 'non classé'); return autres.length === 1 && (!r.imp || r.imp.toLowerCase() === 'non classé' || r.imp !== autres[0]) ? autres[0] : null; };
+      return Promise.resolve({ error: null, data: { site: args.p_site, articles: rows.slice(0, Math.min(args.p_limite, 50)).map((r) => ({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, categories_vues: r.vues, categorie_proposee: r.forcer !== undefined ? r.forcer : prop(r) })) } });
     }
     if (nom === 'controle_catalogue_signaler') {
       const cles = Object.keys(args).sort();
@@ -144,17 +149,22 @@ async function epreuves(src) {
   { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(20);
     const s = appelsSignaler(m)[0]; const h = m.res();
     if (!s || s.args.p_cas !== 'C' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== null) ko('C : signalement cas C, catégorie de l’import « Non classé », sans proposition inventée');
-    if (!/Sans catégorie/.test(h) || !/Catégorie de l’import : Non classé/.test(sansTags(h).replace(/\s+/g, ' ')) || /proposée/.test(h)) ko('C : libellés (« Sans catégorie », catégorie de l’import), aucune proposition sans source');
+    if (s.args.p_cas !== 'C' || !/Sans catégorie/.test(h) || !/Catégorie de l’import : Non classé/.test(sansTags(h).replace(/\s+/g, ' ')) || /proposée/.test(h)) ko('C : libellés (« Sans catégorie », catégorie de l’import), aucune proposition sans source');
   }
-  // 3. B (forme finale de la source) : catégorie de l'import et catégorie proposée sont distinctes, la proposition ne vient que de la source.
+  // 3. B : la catégorie de l'import et la catégorie proposée sont deux libellés distincts ; la proposition ne vient que du serveur.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.b, false); await tick(20);
     const s = appelsSignaler(m)[0]; const h = sansTags(m.res()).replace(/\s+/g, ' ');
-    if (!s || s.args.p_cas !== 'B' || s.args.p_categorie_import !== 'Catégorie exemple 2' || s.args.p_categorie_proposee !== 'Catégorie exemple 1') ko('B : signalement cas B avec catégorie de l’import et catégorie proposée distinctes');
-    if (!/Catégorie de l’import : Catégorie exemple 2/.test(h) || !/Catégorie proposée Catégorie exemple 1/.test(h)) ko('B : « Catégorie de l’import » et « Catégorie proposée » doivent être deux libellés distincts');
-    const sans = await demarre(src); sans.serveur.catalogue[1].categorie_proposee = undefined; sans.cc.reconnaitre(CODES.b, false); await tick(20);
-    if (/Catégorie proposée/.test(sansTags(sans.res())) || !/Classement à vérifier/.test(sans.res()) || appelsSignaler(sans)[0].args.p_categorie_proposee !== null) ko('B sans proposition fiable : « Classement à vérifier », aucune catégorie proposée, null envoyé');
-    const egal = await demarre(src); egal.serveur.catalogue[1].categorie_proposee = 'Catégorie exemple 2'; egal.cc.reconnaitre(CODES.b, false); await tick(20);
+    if (!s || s.args.p_cas !== 'B' || s.args.p_categorie_import !== 'Non classé' || s.args.p_categorie_proposee !== 'Catégorie exemple 1') ko('B (Non classé et une proposition) : signalement cas B avec catégorie de l’import et catégorie proposée distinctes');
+    if (!/Catégorie de l’import : Non classé/.test(h) || !/Catégorie proposée Catégorie exemple 1/.test(h)) ko('B : « Catégorie de l’import » et « Catégorie proposée » doivent être deux libellés distincts');
+    const vide = await demarre(src); vide.cc.reconnaitre(CODES.g, false); await tick(20);
+    const sv = appelsSignaler(vide)[0];
+    if (!sv || sv.args.p_cas !== 'B' || sv.args.p_categorie_import !== null || sv.args.p_categorie_proposee !== 'Catégorie exemple 1' || !/Catégorie proposée/.test(vide.res()) || !/classé dans un autre import/.test(vide.res())) ko('B (catégorie de l’import vide, une seule autre catégorie vue) : cas B avec proposition du serveur et motif propre');
+    const sans = await demarre(src); sans.cc.reconnaitre(CODES.f, false); await tick(20);
+    if (!sans.serveur.appels.length || appelsSignaler(sans)[0].args.p_cas !== 'B' || /Catégorie proposée/.test(sansTags(sans.res())) || !/Classement à vérifier/.test(sans.res()) || appelsSignaler(sans)[0].args.p_categorie_proposee !== null) ko('B (plusieurs catégories, aucune proposition fiable) : « Classement à vérifier », aucune catégorie proposée, null envoyé');
+    const egal = await demarre(src); egal.serveur.catalogue[2].forcer = 'Catégorie exemple 2'; egal.cc.reconnaitre(CODES.f, false); await tick(20);
     if (appelsSignaler(egal)[0].args.p_categorie_proposee !== null || /Catégorie proposée/.test(sansTags(egal.res()))) ko('Une proposition égale à la catégorie de l’import n’est jamais montrée ni envoyée');
+    const nc = await demarre(src); nc.serveur.catalogue[1].forcer = 'Non classé'; nc.cc.reconnaitre(CODES.b, false); await tick(20);
+    if (appelsSignaler(nc)[0].args.p_categorie_proposee !== null) ko('Une proposition « Non classé » n’est jamais envoyée');
   }
   // 4. D : aucun signalement avant le geste ; le geste enregistre et revient au scan ; aucune fiche créée.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(20);
@@ -172,7 +182,7 @@ async function epreuves(src) {
     m.clic('rapprocher', { 'data-i': '1' }); await tick(20);
     const s = appelsSignaler(m)[0];
     if (!s || s.args.p_cas !== 'D' || s.args.p_designation !== 'cola' || !/^Rapprochement proposé : Produit cola/.test(s.args.p_motif || '')) ko('D : « Proposer ce rapprochement » enregistre la désignation saisie et le candidat dans le motif');
-    if (m.serveur.appels.some((a) => a.nom === 'FROM' || (!['dates_courtes_rechercher_produit', 'controle_catalogue_signaler', 'controle_catalogue_tournee'].includes(a.nom)))) ko('Aucune écriture hors des RPC du contrat (ni lecture directe de table)');
+    if (m.serveur.appels.some((a) => a.nom === 'FROM' || (!['controle_catalogue_identifier', 'controle_catalogue_signaler', 'controle_catalogue_tournee'].includes(a.nom)))) ko('Aucune écriture hors des RPC du contrat (ni lecture directe de table)');
   }
   // 6. E : plusieurs articles pour le même code, aucun choix automatique, soumis à validation sur geste.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.e, false); await tick(20);
@@ -190,11 +200,11 @@ async function epreuves(src) {
   }
   // 8. Droit : la RPC tranche, le message du serveur est lisible, aucun test de rôle dans la page.
   { const m = monde(src); m.serveur.droit = false; m.cc.etat({ employee: EMP }); m.cc.init(); await tick(20);
-    const h = m.racine(); if (!/pas ouvert à votre poste/.test(h) || !/réservé au renfort du jour et au bureau/.test(h) || /Scanner un produit/.test(h)) ko('Droit refusé : phrase de NEXUS + message du serveur, pas de bouton Scanner');
+    const h = m.racine(); if (!/Prenez votre poste de renfort pour scanner/.test(h) || !/réservé au renfort du jour et au bureau/.test(h) || /Scanner un produit/.test(h)) ko('Droit refusé : phrase de NEXUS + message du serveur, pas de bouton Scanner');
     const o = monde(src); o.cc.etat({ employee: EMP }); o.cc.init(); await tick(20);
     if (!/Scanner un produit/.test(o.racine())) ko('Entrée : « Scanner un produit » quand le droit est accordé');
     const p = await demarre(src); p.serveur.droit = false; p.cc.reconnaitre(CODES.a, false); await tick(20);
-    if (!/réservé au renfort du jour et au bureau/.test(p.res()) || !/pas ouvert à votre poste/.test(p.res())) ko('Refus au signalement : message du serveur lisible');
+    if (!/réservée au renfort du jour et au bureau/.test(p.res()) || !/Prenez votre poste de renfort pour scanner/.test(p.res())) ko('Refus au signalement : message du serveur lisible');
   }
   // 9. Réseau coupé : rien n'est dit enregistré, un message honnête, pas de plantage.
   { const m = await demarre(src); m.serveur.reseau = true; m.cc.reconnaitre(CODES.a, false); await tick(20);
@@ -207,6 +217,10 @@ async function epreuves(src) {
     if (!res.ok || m.serveur.appels.filter((a) => a.nom === 'controle_catalogue_signaler')[0].args.p_categorie_proposee !== null) ko('Un cas D n’envoie jamais de catégorie proposée');
     const x = await C.signaler((n, a) => m.serveur.rpc(n, a), Object.assign({}, base, { cas: 'B', categorieImport: 'Cat', categorieProposee: 'Cat' }));
     if (x.ok || x.code !== 'valeur_invalide') ko('Une proposition égale à la catégorie de l’import est refusée par le serveur et l’erreur est rendue');
+    const court = await C.chercherProduits((n, a) => m.serveur.rpc(n, a), 'site-fictif', 'a', 20);
+    if (court.ok || court.code !== 'valeur_invalide') ko('Une requête d’un caractère est refusée par le serveur (valeur_invalide) et l’erreur est rendue');
+    const long = await C.chercherProduits((n, a) => m.serveur.rpc(n, a), 'site-fictif', 'x'.repeat(200), 20);
+    if (!long.ok) ko('Une désignation trop longue est coupée à 80 caractères avant l’appel');
     const cle = C.cleArticle(m.lecture.gtin14, 'ABC-1', 'Nom'); if (cle !== 'code:ABC-1') ko('Clé « code: » pour un code non EAN');
     if (C.cleArticle(m.lecture.gtin14, null, 'Un Nom Éé') !== 'nom:un nom ee') ko('Clé « nom: » normalisée sans code');
   }
@@ -216,7 +230,7 @@ async function epreuves(src) {
   const tout = pageJs + '\n' + modJs + '\n' + vocJs;
   if (/\.from\(|\.insert\(|\.upsert\(|\.update\(|\.delete\(|onConflict/.test(pageJs + modJs)) ko('Source : aucune lecture ni écriture directe de table, aucun upsert ni onConflict');
   { const noms = new Set([...(pageJs + modJs).matchAll(/controle_catalogue_[a-z_]+|dates_courtes_[a-z_]+/g)].map((x) => x[0]));
-    const permis = new Set(['controle_catalogue_signaler', 'controle_catalogue_tournee', 'dates_courtes_rechercher_produit']);
+    const permis = new Set(['controle_catalogue_signaler', 'controle_catalogue_tournee', 'controle_catalogue_identifier']);
     for (const n of noms) if (!permis.has(n)) ko('Source : RPC hors liste permise : ' + n); }
   if (!/NexusLectureCode/.test(src.page) || !/nexus-lecture-code\.js/.test(src.page) || !/NexusLectureCode\.creer\(/.test(src.page) && !/L\.creer\(/.test(src.page)) ko('Source : la page doit réutiliser NexusLectureCode (pas de nouveau lecteur)');
   if (/BarcodeDetector|BrowserMultiFormatReader|getUserMedia|jsqr|qrcode/i.test(tout)) ko('Source : aucun second lecteur (BarcodeDetector, ZXing, getUserMedia, QR) hors nexus-lecture-code.js');
@@ -269,6 +283,10 @@ const MUTANTS = [
   ['proposition envoyée pour D', muter('module', "(p.cas === 'B' || p.cas === 'C') ? borne(p.categorieProposee, 80) : null", 'borne(p.categorieProposee, 80)')],
   ['réseau coupé affiché comme réussi', muter('module', '}, function () { return reseau(); });', '}, function () { return { ok: true, data: {} }; });')],
   ['quantité saisie', muter('page', '<label class="champ">\'+esc(V.scan.champCode)', '<label class="champ"><input type="number" id="champQte">\'+esc(V.scan.champCode)')],
+  ['identification sans le site', muter('module', 'p_site: site, p_requete:', 'p_requete:')],
+  ['plusieurs catégories ne donnent plus B', muter('module', 'if (vues.length > 1) return', 'if (vues.length > 99) return')],
+  ['« Non classé » avec proposition reste C', muter('module', 'return proposee ? {', 'return false ? {')],
+  ['désignation non coupée', muter('module', '.trim().slice(0, 80)', '.trim()')],
   ['entrée dans le menu', muter('navigation', "const x", "const x") ],
   ['couleur codée en dur', muter('page', '.code{font:500 13px var(--t-mono)}', '.code{font:500 13px var(--t-mono);color:#FF0000}')],
   ['tiret long dans le lexique', muter('vocab', "aucun: 'Aucun produit ne porte ce code.'", "aucun: 'Aucun produit — ne porte ce code.'")],
