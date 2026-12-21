@@ -78,6 +78,15 @@ insert into products (site, periode_debut, periode_fin, categorie, article, code
 insert into products (site, periode_debut, periode_fin, categorie, article, code_barres) select c.site, '2026-10-01', '2026-10-31', 'ESSAI-CAT-A', 'ESSAI-CC1 lot ' || g, null from cpt c, generate_series(1, 60) g;
 create temp table avant as select count(*) as n from products where article not like 'ESSAI-CC1%';
 grant select on pg_temp.avant to public;
+-- Rattachements de Dates courtes (lignes de test, DANS la transaction annulée ; le script s'exécute avec le rôle propriétaire, qui contourne la RLS forcée de cette table : sinon adapter) :
+--   ...060 -> ...053 (code secondaire rattaché) ; ...077 -> ...060 (chaîne de deux) ; ...084 -> ...053 annulé ; ...091 -> ...053 sur UN AUTRE SITE ;
+--   ...107 -> CC1-CH-1 -> ... -> CC1-CH-21 (chaîne de 22 maillons, au-delà des 20 que suit la fonction existante).
+insert into dates_courtes_correspondances (site, type_cle, cle_ancienne, cle_nouvelle, saisi_par) select c.site, 'ean', v.a, v.n, c.gerant from cpt c, (values ('2000000000060', '2000000000053'), ('2000000000077', '2000000000060')) v(a, n);
+insert into dates_courtes_correspondances (site, type_cle, cle_ancienne, cle_nouvelle, saisi_par, annule_le, annule_par, motif_annulation) select c.site, 'ean', '2000000000084', '2000000000053', c.gerant, now(), c.gerant, 'ESSAI-CC1 annule par rollback' from cpt c;
+insert into dates_courtes_correspondances (site, type_cle, cle_ancienne, cle_nouvelle, saisi_par) select c.autre_site, 'ean', '2000000000091', '2000000000053', c.gerant from cpt c;
+insert into dates_courtes_correspondances (site, type_cle, cle_ancienne, cle_nouvelle, saisi_par) select c.site, 'ean', case g when 1 then '2000000000107' else 'CC1-CH-' || (g - 1) end, 'CC1-CH-' || g, c.gerant from cpt c, generate_series(1, 21) g;
+create temp table avant_corr as select count(*) as n from dates_courtes_correspondances;
+grant select on pg_temp.avant_corr to public;
 
 do $cas$
 declare c record;
@@ -117,23 +126,40 @@ begin
   perform pg_temp.chk('3j une categorie vue, aucune proposition', jsonb_array_length(pg_temp.sv('m5') -> 'articles' -> 0 -> 'categories_vues') = 1 and pg_temp.sv('m5') -> 'articles' -> 0 -> 'categorie_proposee' = 'null'::jsonb, coalesce(pg_temp.sv('m5')::text, 'aucun retour'));
   perform pg_temp.note('3k recherche par designation (sous-chaine)', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n1', c.site, 'ESSAI-CC1 article trois')), 'OK');
   perform pg_temp.chk('3l sous-chaine : les deux articles trois, aucun autre', jsonb_array_length(pg_temp.sv('n1') -> 'articles') = 2, coalesce(pg_temp.sv('n1')::text, 'aucun retour'));
+  perform pg_temp.chk('3l2 deux articles de meme code et meme periode restent deux lignes, aux libelles distincts (cas E visible par le nom)', (select count(distinct a ->> 'libelle') from jsonb_array_elements(pg_temp.sv('n1') -> 'articles') a) = 2, coalesce(pg_temp.sv('n1')::text, 'aucun retour'));
   perform pg_temp.note('3m recherche voisine sans sous-chaine', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n2', c.site, 'ESSAI-CC1 articel trois')), 'OK');
   perform pg_temp.chk('3n aucune ressemblance de nom : faute de frappe = aucun resultat', jsonb_array_length(pg_temp.sv('n2') -> 'articles') = 0, coalesce(pg_temp.sv('n2')::text, 'aucun retour'));
   perform pg_temp.note('3o limite demandee de 500', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n3', c.site, 'ESSAI-CC1 lot', 500)), 'OK');
   perform pg_temp.chk('3p resultat borne a 50', jsonb_array_length(pg_temp.sv('n3') -> 'articles') = 50, coalesce(jsonb_array_length(pg_temp.sv('n3') -> 'articles')::text, 'aucun retour'));
   perform pg_temp.note('3q limite de 3', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('n4', c.site, 'ESSAI-CC1 lot', 3)), 'OK');
   perform pg_temp.chk('3r limite de 3 respectee', jsonb_array_length(pg_temp.sv('n4') -> 'articles') = 3, coalesce(jsonb_array_length(pg_temp.sv('n4') -> 'articles')::text, 'aucun retour'));
+  -- Rattachements : un code secondaire est reconnu par rattachement, avec l'article principal ; ce n'est pas une anomalie.
+  perform pg_temp.note('8a code secondaire rattache', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t1', c.site, '2000000000060')), 'OK');
+  perform pg_temp.chk('8b le code secondaire rend l article principal, avec sa categorie, par rattachement', jsonb_array_length(pg_temp.sv('t1') -> 'articles') = 1 and pg_temp.sv('t1') -> 'articles' -> 0 ->> 'libelle' = 'ESSAI-CC1 article cinq' and pg_temp.sv('t1') -> 'articles' -> 0 ->> 'categorie_import' = 'ESSAI-CAT-A' and (pg_temp.sv('t1') -> 'articles' -> 0 -> 'par_rattachement') = 'true'::jsonb, coalesce(pg_temp.sv('t1')::text, 'aucun retour'));
+  perform pg_temp.note('8c chaine de deux rattachements', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t2', c.site, '2000000000077')), 'OK');
+  perform pg_temp.chk('8d la chaine de deux est suivie jusqu a l article principal', jsonb_array_length(pg_temp.sv('t2') -> 'articles') = 1 and pg_temp.sv('t2') -> 'articles' -> 0 ->> 'libelle' = 'ESSAI-CC1 article cinq' and (pg_temp.sv('t2') -> 'articles' -> 0 -> 'par_rattachement') = 'true'::jsonb, coalesce(pg_temp.sv('t2')::text, 'aucun retour'));
+  perform pg_temp.note('8e rattachement annule', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t3', c.site, '2000000000084')), 'OK');
+  perform pg_temp.chk('8f un rattachement annule n est plus suivi (code non reconnu : cas D)', jsonb_array_length(pg_temp.sv('t3') -> 'articles') = 0, coalesce(pg_temp.sv('t3')::text, 'aucun retour'));
+  perform pg_temp.note('8g rattachement d un autre site', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t4', c.site, '2000000000091')), 'OK');
+  perform pg_temp.chk('8h un rattachement d un autre site n est pas suivi (isolation)', jsonb_array_length(pg_temp.sv('t4') -> 'articles') = 0, coalesce(pg_temp.sv('t4')::text, 'aucun retour'));
+  perform pg_temp.note('8i code valide ni en catalogue ni rattache', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t5', c.site, '4006381333931')), 'OK');
+  perform pg_temp.chk('8j un code non rattache et inconnu ne rend rien (cas D)', jsonb_array_length(pg_temp.sv('t5') -> 'articles') = 0, coalesce(pg_temp.sv('t5')::text, 'aucun retour'));
+  perform pg_temp.note('8k chaine de 22 maillons', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t6', c.site, '2000000000107')), 'OK');
+  perform pg_temp.chk('8l une chaine trop longue se termine sans erreur, comme la fonction existante (vingt maillons)', jsonb_array_length(pg_temp.sv('t6') -> 'articles') = 0, coalesce(pg_temp.sv('t6')::text, 'aucun retour'));
+  perform pg_temp.note('8m le code principal lu directement', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('t7', c.site, '2000000000053')), 'OK');
+  perform pg_temp.chk('8n le code principal n est pas rattache', (pg_temp.sv('t7') -> 'articles' -> 0 -> 'par_rattachement') = 'false'::jsonb and (pg_temp.sv('m1') -> 'articles' -> 0 -> 'par_rattachement') = 'false'::jsonb, coalesce(pg_temp.sv('t7')::text, 'aucun retour'));
   -- Isolation : la ligne du site étranger ne sort jamais.
   perform pg_temp.note('4a recherche du produit etranger', pg_temp.joue(c.manager, 'authenticated', pg_temp.id('e1', c.site, 'ESSAI-CC1 etranger')), 'OK');
   perform pg_temp.chk('4b aucun produit d un autre site', jsonb_array_length(pg_temp.sv('e1') -> 'articles') = 0 and not (pg_temp.sv('m1')::text like '%ETRANGER%'), coalesce(pg_temp.sv('e1')::text, 'aucun retour'));
   -- Colonnes : exactement cinq clés par article, aucun prix, aucun stock, aucune marge, aucune quantité.
-  insert into res select '5 colonnes rendues : exactement cinq, aucune donnee de prix, stock, marge ou quantite',
-    (select string_agg(distinct k, ',' order by k) from jsonb_array_elements(pg_temp.sv('m1') -> 'articles') a, jsonb_object_keys(a) k) = 'categorie_import,categorie_proposee,categories_vues,ean,libelle',
+  insert into res select '5 colonnes rendues : exactement six, aucune donnee de prix, stock, marge ou quantite',
+    (select string_agg(distinct k, ',' order by k) from jsonb_array_elements(pg_temp.sv('m1') -> 'articles') a, jsonb_object_keys(a) k) = 'categorie_import,categorie_proposee,categories_vues,ean,libelle,par_rattachement',
     coalesce((select string_agg(distinct k, ',' order by k) from jsonb_array_elements(pg_temp.sv('m1') -> 'articles') a, jsonb_object_keys(a) k), 'aucune');
   insert into res select '6 aucune valeur de prix dans le retour', not (pg_temp.sv('m1')::text like '%12.34%' or pg_temp.sv('m1')::text like '%23.45%'), 'prix du jeu d essai absents du retour';
 end $cas$;
 
 -- Aucune ecriture dans products (hors les lignes du jeu d'essai).
+insert into res select '7b aucune ecriture dans dates_courtes_correspondances', (select count(*) from dates_courtes_correspondances) = (select n from avant_corr), 'lignes identiques apres les appels';
 insert into res select '7 aucune ecriture dans products', (select count(*) from products where article not like 'ESSAI-CC1%') = (select n from avant), 'lignes hors essai identiques';
 insert into res select '8 aucune ligne ESSAI-CC1 ajoutee ou retiree par la fonction', (select count(*) from products where article like 'ESSAI-CC1%') = 9 + 1 + 60, 'jeu d essai intact';
 -- Un seul SECURITY DEFINER dans le lot, et c'est celui-la.
