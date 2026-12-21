@@ -31,6 +31,8 @@ const attenduL3 = REF.L3.concat([
   { label: 'Objectifs de la station', desc: N.parHref('NEXUS-Objectifs-Station-v1.html').desc, href: 'NEXUS-Objectifs-Station-v1.html', role: 'manager' },
 ]);
 attenduL3.splice(0, attenduL3.length, ...attenduL3.filter(i => !RETIRES.includes(i.href)));
+// E5 (SUIVI-PAGES-MENU, 21/12/2026, décision du gérant) : « Pages consultées » entre à l'index (role 'gerant' : gérant du site ou créateur, jamais le manager) ; l'écart est déclaré ici, l'instantané figé n'est pas modifié.
+attenduL3.splice(attenduL3.findIndex(i => i.href === 'NEXUS-Boite-Reception-v1.html'), 0, { label: 'Pages consultées', desc: 'Qui a ouvert NEXUS, et quand.', href: 'NEXUS-Pages-Consultees-v1.html', role: 'gerant' });
 assert.strictEqual(j(sansMots(N.indexRecherche())), j(attenduL3)); ok('index de recherche : identique à la production, aux écarts E1 près (Boîte de réception, Objectifs)');
 const attenduL4 = JSON.parse(j(REF.L4)); RETIRES.forEach(h => { delete attenduL4[h]; });
 assert.strictEqual(j(N.catalogueRaccourcis()), j(attenduL4)); ok('catalogue de raccourcis : identique à la production (E13 : Tempo exige Professional, le catalogue ne le dit pas, non modifié)');

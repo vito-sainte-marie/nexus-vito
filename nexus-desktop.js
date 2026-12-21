@@ -55,7 +55,7 @@ const NEXUS_SIDEBAR_REPLI = [{ nom: 'Piloter', items: [
   { label: 'Paramètres', href: 'NEXUS-Parametres-Station-v1.html', emoji: '⚙️', desc: 'Réglages de la station.' },
 ] }];
 // Le registre est chargé à la demande (nexusChargerScript) quand la page ne le porte pas : les 57 pages qui chargent ce script n'ont pas à le déclarer.
-function nexusGroupesMenu() { return (typeof window !== 'undefined' && window.NexusNavigation) ? window.NexusNavigation.groupesMenu() : NEXUS_SIDEBAR_REPLI; }
+function nexusGroupesMenu() { return (typeof window !== 'undefined' && window.NexusNavigation) ? window.NexusNavigation.groupesMenu(nexusEmployeMenu) : NEXUS_SIDEBAR_REPLI; }
 
 // Échappement minimal pour les attributs data-* — les libellés/descriptions
 // ci-dessus sont tous des constantes internes (jamais une saisie
@@ -1189,7 +1189,7 @@ function nexusOuvrirMenuMobile(forfait) {
     const hTerrain = document.createElement('div'); hTerrain.textContent = 'Terrain'; hTerrain.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(hTerrain);
     nexusAccesGestion.terrain.forEach(e => { const a = document.createElement('a'); a.href = e.href; a.textContent = e.libelle; a.setAttribute('data-acces', e.code); a.style.cssText = styleLigne; fond.appendChild(a); });
   }
-  N.groupesMenu().forEach(g => {
+  N.groupesMenu(nexusEmployeMenu).forEach(g => {
     const h = document.createElement('div'); h.textContent = g.nom; h.style.cssText = 'font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;'; fond.appendChild(h);
     g.items.forEach(it => {
       const lock = verrouilles.indexOf(it.href) !== -1;

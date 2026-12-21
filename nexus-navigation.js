@@ -9,10 +9,10 @@
 // Ce module DÉCRIT, il n'AUTORISE rien : les gardes de page (nexusRequireGestion, nexusRequireProfessional) et la RLS ne changent pas.
 // Module pur : aucun accès réseau, aucune lecture de base.
 //
-// Champs : id (mod-*, clé stable ; jamais un libellé ni une URL), libelle, desc, href, acces ('gestion' | 'tous' | 'createur'),
+// Champs : id (mod-*, clé stable ; jamais un libellé ni une URL), libelle, desc, href, acces ('gestion' | 'tous' | 'createur' | 'gerant' : gérant du site ou créateur, jamais le manager),
 // forfait ('professional' | null), brief (vrai : exige le Brief NEXUS), groupe (menu latéral, null = absent du menu), icon / emoji (repli
 // d'icône du menu), iconeV2 (le registre d'icônes nexus-icones.js porte cet id), rangMenu / rangRecherche (ordres des vues),
-// recherche ('manager' | 'all' | 'createur' : rôle de l'index, absent = pas dans la recherche), descRecherche / libelleRecherche (formulations
+// recherche ('manager' | 'all' | 'createur' | 'gerant' : rôle de l'index, absent = pas dans la recherche), descRecherche / libelleRecherche (formulations
 // propres à la recherche), danger, raccourci (entrée du catalogue des raccourcis de la station), explorer (entrée « Explorer NEXUS »).
 // ------------------------------------------------------------
 (function (global) {
@@ -61,6 +61,7 @@
     {id:'mod-imports',libelle:'Imports',desc:'Importe vos données externes dans NEXUS.',href:'NEXUS-Import-v1.html',acces:'gestion',forfait:null,groupe:'Administrer',icon:'assets/icons/icon-import.png',iconeV2:true,rangMenu:33,recherche:'manager',rangRecherche:39,descRecherche:'Ventes, catalogue ou stock instantané',raccourci:{rang:19,label:'Import',emoji:'⬆️',desc:'Ventes, catalogue ou stock instantané'},explorer:{groupe:'administrer',role:'manager',rang:31,apercu:true}},
     {id:'mod-parametres',libelle:'Paramètres',desc:'Configure les réglages généraux de la station.',href:'NEXUS-Parametres-Station-v1.html',acces:'gestion',forfait:null,groupe:'Administrer',icon:'assets/icons/icon-parametres-24.png',iconeV2:true,rangMenu:34,recherche:'manager',rangRecherche:40,descRecherche:'Horaires de service, prix carburants',explorer:{groupe:'administrer',role:'manager',rang:32}},
     {id:'mod-rappels',libelle:'Rappels',desc:'Gère les rappels officiels FDJ à traiter.',href:'NEXUS-Parametres-Rappels-v1.html',acces:'gestion',forfait:null,groupe:'Administrer',icon:'assets/icons/icon-rappels.png',iconeV2:true,rangMenu:37,recherche:'manager',rangRecherche:41,descRecherche:'Commandes fournisseurs, carburant',explorer:{groupe:'administrer',role:'manager',rang:35}},
+    {id:'mod-pages-consultees',libelle:'Pages consultées',desc:'Qui a ouvert NEXUS, et quand.',href:'NEXUS-Pages-Consultees-v1.html',acces:'gerant',forfait:null,groupe:'Administrer',icon:'assets/icons/historique.png',iconeV2:false,rangMenu:38,recherche:'gerant',rangRecherche:49,'sansIconeV2':true},
     {id:'mod-admin',libelle:'Administration multi-site',desc:'Nom, logo et création de nouveaux sites',href:'NEXUS-Admin-Sites-v1.html',acces:'createur',forfait:null,groupe:null,recherche:'createur',rangRecherche:42,explorer:{groupe:'administrer-createur',role:'createur',rang:37}},
     {id:'mod-debug-createur',libelle:'Debug créateur',desc:'Outils techniques multi-site — agit directement sur Supabase',href:'NEXUS-Debug-Createur-v1.html',acces:'createur',forfait:null,groupe:null,recherche:'createur',rangRecherche:43,danger:true,explorer:{groupe:'administrer-createur',role:'createur',rang:38},'sansIconeV2':true},
     {id:'mod-pointage',libelle:'Pointage',desc:'Arrivée, pause, départ',href:'NEXUS-Pointage-v1.html',acces:'tous',forfait:null,groupe:null,recherche:'all',rangRecherche:44},
@@ -109,11 +110,17 @@
   const ORDRE_GROUPES = ['Piloter', 'Performer', 'Exécuter', 'Équipe', 'Comptes Clients', 'Aide', 'Administrer'];
   const nettoyer = (o) => { Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; };
 
+  // SUIVI-PAGES-MENU (21/12/2026) : visibilité d'AFFICHAGE d'une entrée `acces:'gerant'` (« Pages consultées »). Même règle que la page
+  // et que la fonction suivi_pages_resume : gérant du site ou créateur, jamais le manager. Ce n'est pas un droit : la garde réelle reste
+  // la fonction côté base, qui refuse les autres rôles. Sans fiche employé, l'entrée est masquée.
+  const estGerantOuCreateur = (employee) => !!employee && (employee.role === 'gerant' || employee.est_createur === true);
+  const visiblePour = (m, employee) => !m || m.acces !== 'gerant' || estGerantOuCreateur(employee);
   // Menu latéral : groupes { nom, items[{ label, module?, href, icon?, emoji?, desc }] }, même forme qu'avant.
-  function groupesMenu() {
+  // `employee` ({ role, est_createur }) : sans lui, les entrées réservées au gérant sont absentes.
+  function groupesMenu(employee) {
     return ORDRE_GROUPES.map(nom => ({
       nom,
-      items: MODULES.filter(m => !m.retire && m.groupe === nom).sort((a, b) => a.rangMenu - b.rangMenu).map(m => nettoyer({
+      items: MODULES.filter(m => !m.retire && m.groupe === nom).filter(m => visiblePour(m, employee)).sort((a, b) => a.rangMenu - b.rangMenu).map(m => nettoyer({
         label: m.libelle, module: m.iconeV2 ? m.id : undefined, href: m.href, icon: m.icon, emoji: m.emoji, desc: m.desc,
       })),
     })).filter(g => g.items.length);
@@ -149,5 +156,5 @@
   const parHref = (href) => MODULES.find(m => m.href === href) || null;
   const parId = (id) => MODULES.find(m => m.id === id) || null;
 
-  global.NexusNavigation = { MODULES, MOTS_CLES, INTENTIONS, ORDRE_GROUPES, groupesMenu, indexRecherche, catalogueRaccourcis, parHref, parId, estRetire, masquerRetires };
+  global.NexusNavigation = { MODULES, MOTS_CLES, INTENTIONS, ORDRE_GROUPES, groupesMenu, indexRecherche, estGerantOuCreateur, visiblePour, catalogueRaccourcis, parHref, parId, estRetire, masquerRetires };
 })(typeof window !== 'undefined' ? window : globalThis);
