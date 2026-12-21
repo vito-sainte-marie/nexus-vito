@@ -7,7 +7,7 @@
   'use strict';
   const pluriel = function (n, un, plusieurs) { return n + ' ' + (n > 1 ? plusieurs : un); };
   const NexusVocabCatalogueBureau = {
-    titre: 'Contrôle catalogue',
+    titre: 'Anomalies du catalogue',
     menu: 'Produits',
     reserve: 'Cet écran est réservé au gérant et au manager.',
     // Une seule ligne discrète, en bas de liste (le premier écran est pour la situation et la liste).
