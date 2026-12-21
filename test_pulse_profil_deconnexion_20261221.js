@@ -75,6 +75,12 @@ function epreuves(S) {
   ep('P6 rien d\'autre ne change : mêmes liens, mêmes destinations, même bascule de vue', () => {
     ['id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1.html"', 'id="pulseProgression" href="NEXUS-Progression-v1.html"'].forEach(x => assert.ok(h.includes(x)));
     assert.ok(/NEXUS-Parametres-Station-v1\.html/.test(h) && /nexusBasculerVueBureau\(\)/.test(h)); });
+  ep('P8 les liens du panneau n\'ont pas de soulignement au repos, comme les boutons ; la règle reste dans le panneau', () => {
+    assert.ok(/\n  \.pulse-panneau \.pulse-profil-liens a\{text-decoration:none;\}/.test(h));
+    assert.ok(/\n  \.pulse-panneau \.pulse-profil-liens a:hover\{text-decoration:underline;\}/.test(h));
+    const decl = [...h.matchAll(/(?:^|\n)\s*([^{}\n@\/][^{}\n]*)\{[^}]*text-decoration:none[^}]*\}/g)].map(m => m[1].trim());
+    decl.filter(x => /(^|[ ,])a(\b|:|$)/.test(x) && /pulse-profil-liens/.test(x)).forEach(x => assert.ok(/^\.pulse-panneau /.test(x), 'hors du panneau : ' + x));
+    assert.ok(!/(^|\n)\s*a\s*\{[^}]*text-decoration:none/.test(h), 'pas de règle globale sur a'); });
   ep('P7 aucune couleur en dur, aucun emoji dans les règles et le balisage ajoutés', () => {
     const ajout = bloc(h, '#pulseBandeau{z-index:40;}', '  body.pulse-gestion .nexus-build-estampille') + bloc(h, '<div class="pulse-panneau"', '</details>');
     assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(ajout)); assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(ajout)); assert.ok(!/—/.test(ajout)); });
@@ -116,6 +122,11 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('P5 le clic dehors vole le focus d\'un autre bouton', 'fermer(!actif);', 'fermer(true);');
   await mut('P5 clic dehors non écouté en capture', "      fermer(!actif);\n    }, true);", "      fermer(!actif);\n    }, false);");
   await mut('P6 un lien du profil change de destination', 'id="pulseProgression" href="NEXUS-Progression-v1.html"', 'id="pulseProgression" href="NEXUS-Autre-v1.html"');
+  await mut('P8 un lien du panneau est souligné au repos', '.pulse-panneau .pulse-profil-liens a{text-decoration:none;}', '.pulse-panneau .pulse-profil-liens a{text-decoration:underline;}');
+  await mut('P8 la règle de soulignement est retirée', '.pulse-panneau .pulse-profil-liens a{text-decoration:none;}\n', '');
+  await mut('P8 le soulignement est supprimé hors du panneau', '.pulse-panneau .pulse-profil-liens a{text-decoration:none;}', '.pulse-profil-liens a{text-decoration:none;}');
+  await mut('P8 règle globale sur a ajoutée', '.pulse-panneau .pulse-profil-liens a{text-decoration:none;}', '.pulse-panneau .pulse-profil-liens a{text-decoration:none;}\n  a{text-decoration:none;}');
+  await mut('P8 le survol ne souligne plus les liens', '.pulse-panneau .pulse-profil-liens a:hover{text-decoration:underline;}', '.pulse-panneau .pulse-profil-liens a:hover{text-decoration:none;}');
   await mut('P7 emoji dans le panneau', '>Se déconnecter</button></p>', '>Se déconnecter ⚠</button></p>');
   console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nbEp + ' épreuves, ' + nMut + ' mutants');
   if (echecs.length) { echecs.forEach(e => console.log(' - ' + e)); process.exit(1); }
