@@ -89,6 +89,11 @@
   ],
   "globauxExclus": [
     {
+      "page": "NEXUS-Login-v1.html",
+      "global": "NexusVocabConnexion",
+      "note": "Avec une session ouverte, l'écran de connexion renvoie à l'accueil avant la fin du chargement (NEXUS-Login-v1.html, getSession) : le banc des rôles lit alors la page d'arrivée, qui n'a pas ce lexique. Lexique de la mention d'information A9 (SUIVI-PAGES-CONSULTEES), éprouvé par test_suivi_pages_connexion_20261223."
+    },
+    {
       "page": "NEXUS-Missions-v1.html",
       "global": "NexusMissionsDues",
       "note": "Missions exige un shift du jour : sans lui le Manager de Test est renvoyé avant le chargement. Même cause que les quatre globaux ci-dessous ; module des missions dues (lot du 13/12/2026), chargé et éprouvé par test_missions_dues_20261213."
