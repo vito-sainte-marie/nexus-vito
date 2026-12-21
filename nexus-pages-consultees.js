@@ -73,7 +73,10 @@
     if (lecture.etat === 'erreur') return '<p class="pc-etat" role="status">' + esc(L.detail.erreur) + '</p>';
     if (!lecture.lignes.length) return '<p class="pc-etat">' + esc(L.detail.vide) + '</p>';
     return '<p class="pc-portee">' + esc(L.detail.limite) + '</p><ul class="pc-pages">' + lecture.lignes.map(function (l) {
-      return '<li><span class="pc-page">' + esc(l.page) + '</span><span class="pc-quand">' + esc(dateCourte(l.vue_le, fuseau)) + '</span></li>';
+      // Nom de l'écran tel que le menu le donne ; un identifiant inconnu reste affiché tel quel, en texte secondaire (jamais vide, jamais caché).
+      var nom = (typeof L.libellePage === 'function') ? L.libellePage(l.page) : null;
+      var page = nom ? '<span class="pc-page">' + esc(nom) + '</span>' : '<span class="pc-page pc-page--brut">' + esc(l.page) + '</span>';
+      return '<li>' + page + '<span class="pc-quand">' + esc(dateCourte(l.vue_le, fuseau)) + '</span></li>';
     }).join('') + '</ul>';
   }
 
