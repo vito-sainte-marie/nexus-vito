@@ -1080,6 +1080,7 @@
   #pulseBandeau .pulse-tech{margin-top:0;}
   /* PULSE-PROFIL-PREMIUM (21/12/2026), maquette du gérant. Cause du panneau coupé (conservée de la PR 688) : `.nx-entete{overflow:hidden}` (nexus-entete.css, partagé) coupait le panneau, enfant absolu du bandeau. Le panneau est `position:fixed` (le viewport est son bloc conteneur : aucun ancêtre ne le coupe) et le bandeau passe au-dessus du contenu qui suit (z-index). Mouvement : `transform` seul, durées et élévation en variables de la page (180 ms, -2 px, 3 s). */
   #pulseBandeau{z-index:40;}
+  /* PULSE-PROFIL-SAFARI (21/12/2026) : le panneau est déplacé au montage en enfant direct de <body> (script « PANNEAU PROFIL »). Dans le bandeau, `.nx-entete{overflow:hidden; isolation:isolate; border-radius:16px}` (nexus-entete.css, partagé, non modifié) pouvait, sous WebKit, couper un descendant `fixed` à la boîte arrondie. Hors du bandeau, aucun ancêtre ne coupe. Ses règles ne dépendent donc plus du bandeau (#pulsePanneau, .pulse-panneau) ; la taille et la couleur de texte que `.pulse-tech` lui transmettait par héritage (12px, --text) sont posées sur le panneau lui-même. z-index 8200 : au-dessus de la barre du bas (8000) et de la bascule de vue (8100), sous la feuille « Menu » et la fenêtre de recherche (9000), le message de l'estampille (9100) et les calques d'alerte (99999). */
   #pulseBandeau .pulse-tech{margin-top:0;}
   #pulseBandeau .pulse-tech summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--hairline); border-radius:8px; background:var(--panel); color:var(--text); font-size:13px; font-weight:600; box-shadow:none; transition:transform var(--pp-duree) ease, background-color var(--pp-duree) ease;}
   #pulseBandeau .pulse-session:active{background:var(--panel-raised);}
@@ -1087,7 +1088,8 @@
   .pulse-pastille{flex:none; width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse-pastille var(--pp-cycle) ease-in-out infinite;}
   .pulse-pastille.pulse-pastille--hors, .pulse-pastille.pulse-pastille--attente{background:var(--text-mid); animation:none;}
   @keyframes pulse-pastille{0%,100%{transform:scale(1);} 50%{transform:scale(1.25);}}
-  #pulseBandeau .pulse-panneau{position:fixed; z-index:5; box-sizing:border-box; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:0; background:var(--panel); color:var(--text); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  #pulsePanneau{position:fixed; z-index:8200; box-sizing:border-box; font-size:12px; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:0; background:var(--panel); color:var(--text); border:1px solid var(--hairline); border-radius:12px; box-shadow:0 0 0 1px var(--hairline);}
+  #pulsePanneau[hidden]{display:none;}
   .pp-tete{display:flex; align-items:center; gap:12px; padding:14px 8px 12px 16px; border-bottom:1px solid var(--hairline);}
   .pp-avatar{flex:none; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:var(--green); color:var(--on-green); font-size:15px; font-weight:700; letter-spacing:.02em;}
   .pp-id{flex:1; min-width:0;}
@@ -2378,7 +2380,9 @@
   // ---- PANNEAU PROFIL (PULSE-PROFIL-DECONNEXION) : placement, fermeture au clic dehors et à Échap, retour du focus sur « Profil ».
   (function () {
     const d = document.getElementById('pulseTech'); if (!d) return;
-    const s = d.querySelector('summary'), p = d.querySelector('.pulse-panneau'); if (!s || !p) return;
+    const s = d.querySelector('summary'), p = document.getElementById('pulsePanneau') || d.querySelector('.pulse-panneau'); if (!s || !p) return;
+    // PULSE-PROFIL-SAFARI : le panneau quitte le bandeau (et le <details>) : enfant direct de <body>, masqué tant que le menu est fermé (le <details> ne le masque plus).
+    p.hidden = !d.open; if (document.body && p.parentNode !== document.body) document.body.appendChild(p);
     const LARGEUR = 320, MARGE = 12, ECART = 6;
     function geometrie(r, vw, vh) {
       const largeur = Math.min(LARGEUR, vw - 2 * MARGE);
@@ -2391,16 +2395,24 @@
       const g = geometrie(s.getBoundingClientRect(), window.innerWidth, window.innerHeight);
       p.style.top = g.haut + 'px'; p.style.left = g.gauche + 'px'; p.style.width = g.largeur + 'px'; p.style.maxHeight = g.hauteurMax + 'px';
     }
-    function fermer(rendreLeFocus) { if (!d.open) return; d.open = false; if (rendreLeFocus) s.focus(); }
-    d.addEventListener('toggle', placer);
+    function fermer(rendreLeFocus) { if (!d.open) return; d.open = false; p.hidden = true; if (rendreLeFocus) s.focus(); }
+    d.addEventListener('toggle', () => { p.hidden = !d.open; placer(); });
     window.addEventListener('resize', placer);
     window.addEventListener('scroll', placer, { passive: true });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) fermer(true); });
     document.addEventListener('pointerdown', e => {
-      if (!d.open || d.contains(e.target)) return;
+      if (!d.open || d.contains(e.target) || p.contains(e.target)) return;
       const actif = e.target.closest && e.target.closest('a,button,input,select,textarea,summary,[tabindex]');
       fermer(!actif);
     }, true);
+    // Ordre de tabulation d'avant : le panneau suivait le bouton dans le DOM ; hors du bandeau, le clavier y entre et en sort explicitement.
+    const focalisables = () => Array.prototype.slice.call(p.querySelectorAll('a[href],button:not([disabled])'));
+    s.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && d.open) { const f = focalisables(); if (f.length) { e.preventDefault(); f[0].focus(); } } });
+    p.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return; const f = focalisables(); if (!f.length) return;
+      if (e.shiftKey && e.target === f[0]) { e.preventDefault(); s.focus(); }
+      else if (!e.shiftKey && e.target === f[f.length - 1]) { e.preventDefault(); fermer(true); }
+    });
     const fermerBtn = document.getElementById('pulseFermer'); if (fermerBtn) fermerBtn.addEventListener('click', () => fermer(true));
     const bascule = document.getElementById('pulseTechBascule'), corps = document.getElementById('pulseTechCorps');
     if (bascule && corps) bascule.addEventListener('click', () => { const ouvert = bascule.getAttribute('aria-expanded') === 'true'; bascule.setAttribute('aria-expanded', ouvert ? 'false' : 'true'); corps.hidden = ouvert; });

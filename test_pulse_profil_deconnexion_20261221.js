@@ -27,15 +27,16 @@ function monter(app, vw, vh, rSommaire) {
   const code = bloc(app, '  // ---- PANNEAU PROFIL', '  // ---- FIN DU PANNEAU PROFIL ----');
   const ecout = { doc: {}, win: {} }; const focus = [];
   const style = {}; const sommaire = faux({ getBoundingClientRect: () => rSommaire, focus: () => focus.push('summary') });
-  const panneau = faux({ style });
+  const interneP = { id: 'interneP' }; const panneau = faux({ style, hidden: true, parentNode: null, contains: e => e === interneP, querySelectorAll: () => [] });
+  const body = { appendChild: n => { n.parentNode = body; } };
   const interne = { id: 'interne' };
   const fermer = faux(); const bascule = faux(); const corps = faux({ hidden: true }); bascule.attrs['aria-expanded'] = 'false';
-  const d = faux({ open: true, querySelector: q => q === 'summary' ? sommaire : q === '.pulse-panneau' ? panneau : null, contains: e => e === interne || e === sommaire || e === panneau });
+  const d = faux({ open: true, querySelector: q => q === 'summary' ? sommaire : q === '.pulse-panneau' ? panneau : null, contains: e => e === interne || e === sommaire });
   const win = { innerWidth: vw, innerHeight: vh, addEventListener: (t, f) => { ecout.win[t] = f; } };
-  const el = { pulseTech: d, pulseFermer: fermer, pulseTechBascule: bascule, pulseTechCorps: corps };
-  const doc = { getElementById: id => el[id] || null, addEventListener: (t, f) => { ecout.doc[t] = f; } };
+  const el = { pulsePanneau: panneau, pulseTech: d, pulseFermer: fermer, pulseTechBascule: bascule, pulseTechCorps: corps };
+  const doc = { body, getElementById: id => el[id] || null, addEventListener: (t, f) => { ecout.doc[t] = f; } };
   vm.runInNewContext(code, { document: doc, window: win }, { filename: 'panneau.js' });
-  return { d, style, ecout, focus, interne, win, fermer, bascule, corps, sommaire };
+  return { d, style, ecout, focus, interne, win, fermer, bascule, corps, sommaire, panneau, body, interneP };
 }
 // ---- Session ----
 function sessionVm(app, nexusClient) {
@@ -65,7 +66,7 @@ function epreuves(S) {
   // ---------- cause et panneau non coupé (conservés de #688) ----------
   ep('P1 le bandeau coupe ce qui dépasse (nexus-entete.css) : le panneau est donc fixe au viewport, au-dessus du contenu suivant', () => {
     assert.ok(/\.nx-entete\{[^}]*overflow:hidden/.test(S.entete), 'cause : overflow:hidden de .nx-entete');
-    const r = regle('#pulseBandeau .pulse-panneau'); assert.ok(r && /position:fixed/.test(r));
+    const r = regle('#pulsePanneau'); assert.ok(r && /position:fixed/.test(r));
     assert.ok(!/#pulseBandeau \.pulse-tech\[open\]\{[^}]*position:absolute/.test(h));
     const bandeau = [...h.matchAll(/(?:^|\n)\s*#pulseBandeau\{([^}]*)\}/g)].map(m => m[1]).join(';');
     assert.ok(Number((/z-index:(\d+)/.exec(bandeau) || [0, 0])[1]) >= 10, 'z-index du bandeau'); assert.ok(!/transform|filter|contain/.test(bandeau)); });
@@ -81,7 +82,7 @@ function epreuves(S) {
     const m = monter(S.app, 1280, 800, { right: 1272, bottom: 56 }); m.d.ecout.toggle(); assert.strictEqual(parseFloat(m.style.left) + parseFloat(m.style.width), 1268); assert.strictEqual(parseFloat(m.style.top), 62); });
   ep('P2 la déconnexion reste dans la fenêtre même si le panneau défile : épinglée en bas, panneau borné à la hauteur de la fenêtre', () => {
     const r = regle('.pulse-panneau .pulse-profil-sortie'); assert.ok(r && /position:sticky/.test(r) && /bottom:0/.test(r) && /border-top:1px solid var\(--hairline\)/.test(r) && /background:var\(--panel\)/.test(r));
-    const p = regle('#pulseBandeau .pulse-panneau'); assert.ok(/overflow-y:auto/.test(p) && /max-height:calc\(100vh - 24px\)/.test(p) && /width:min\(320px, calc\(100vw - 24px\)\)/.test(p)); });
+    const p = regle('#pulsePanneau'); assert.ok(/overflow-y:auto/.test(p) && /max-height:calc\(100vh - 24px\)/.test(p) && /width:min\(320px, calc\(100vw - 24px\)\)/.test(p)); });
 
   // ---------- fermeture ----------
   ep('P3 Échap ferme et rend le focus au bouton ; fermé, Échap ne fait rien', () => {
@@ -242,7 +243,7 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   const mut = async (nom, de, vers) => { if (SRC.app.indexOf(de) < 0) { echecs.push('ancre absente : ' + nom); console.log('ÉCHEC ancre absente : ' + nom); return; }
     const S = Object.assign({}, SRC); S.app = SRC.app.replace(de, vers); let r; try { r = await jouer(S); } catch (e) { r = ['(exception)']; } nMut++;
     if (!r.length) { echecs.push('mutant vivant : ' + nom); console.log('ÉCHEC mutant vivant : ' + nom); } else console.log('OK mutant tué : ' + nom + ' [' + r[0].slice(0, 40) + ']'); };
-  await mut('P1 panneau coupé : redevient absolu', '#pulseBandeau .pulse-panneau{position:fixed;', '#pulseBandeau .pulse-panneau{position:absolute;');
+  await mut('P1 panneau coupé : redevient absolu', '#pulsePanneau{position:fixed;', '#pulsePanneau{position:absolute;');
   await mut('P1 bandeau sans z-index', '  #pulseBandeau{z-index:40;}', '  #pulseBandeau{}');
   await mut('P1 transform sur le bandeau', '  #pulseBandeau{z-index:40;}', '  #pulseBandeau{z-index:40; transform:translateZ(0);}');
   await mut('P2 largeur non bornée', 'const largeur = Math.min(LARGEUR, vw - 2 * MARGE);', 'const largeur = LARGEUR;');
@@ -253,8 +254,8 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('P2 panneau sans défilement ni hauteur max', 'max-height:calc(100vh - 24px); overflow-y:auto;', '');
   await mut('P3 plus de fermeture à Échap', "e.key === 'Escape' && d.open", "e.key === 'Escape' && false");
   await mut('P3 Échap sans retour du focus', 'fermer(true); });', 'fermer(false); });');
-  await mut('P3 plus de fermeture au clic dehors', 'if (!d.open || d.contains(e.target)) return;', 'return;');
-  await mut('P3 le clic dedans ferme', 'if (!d.open || d.contains(e.target)) return;', 'if (!d.open) return;');
+  await mut('P3 plus de fermeture au clic dehors', 'if (!d.open || d.contains(e.target) || p.contains(e.target)) return;', 'return;');
+  await mut('P3 le clic dedans ferme', 'if (!d.open || d.contains(e.target) || p.contains(e.target)) return;', 'if (!d.open) return;');
   await mut('P3 clic dehors sans focus', 'fermer(!actif);', 'fermer(false);');
   await mut('P3 clic dehors vole le focus', 'fermer(!actif);', 'fermer(true);');
   await mut('P3 la croix ne ferme plus', "fermerBtn.addEventListener('click', () => fermer(true));", "fermerBtn.addEventListener('click', () => {});");
