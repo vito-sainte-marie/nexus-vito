@@ -171,7 +171,7 @@ async function nexusRequireAuth() {
 // NE PAS FUSIONNER EN PRODUCTION tant que le gérant n'a pas tranché A9 (information des employés et finalité).
 //   - Jamais bloquant : aucun await côté appelant, toute erreur est avalée, aucun message à l'écran, aucune lecture.
 //   - Le client n'envoie que site, employee_id et page : vue_le et tranche viennent du serveur. Le dédoublonnage est fait par la base
-//     (index unique par tranche de 5 minutes, on conflict do nothing) ; le client y ajoute un confort en localStorage.
+//     (index unique par tranche de 5 minutes, doublon = erreur 23505 avalée) ; le client y ajoute un confort en localStorage.
 //   - A5 option 2 : une page ouverte en arrière-plan n'est notée qu'à son premier passage au premier plan ; jamais vue, jamais comptée.
 //   - Le créateur qui consulte un autre site (consultation_externe) n'écrit rien. Tous les autres rôles sont observés (A10).
 //   - Aucun calcul dans la page : le nom vient de NexusPage.identifiant() (sans extension, sans paramètre, sans fragment).
@@ -194,8 +194,16 @@ function nexusNoterPageConsultee(employee, dep) {
         try { deja = stockage ? stockage.getItem(cle) : null; } catch (e) { deja = null; }
         if (deja === tranche) return;
         try { if (stockage) stockage.setItem(cle, tranche); } catch (e) { /* stockage plein ou fermé : la base dédoublonne */ }
-        const requete = client.from('pages_consultees').upsert({ site: employee.site_id, employee_id: employee.id, page: page }, { onConflict: 'site,employee_id,page,tranche', ignoreDuplicates: true });
-        if (requete && typeof requete.then === 'function') requete.then(() => {}, () => {});
+        // insert simple : la RLS refuse « on conflict (cible) » à qui n'a pas le droit de lire (42501). Un doublon dans la même tranche revient en 23505
+        // (index unique) : c'est un succès silencieux. Toute autre erreur est avalée aussi. supabase-js rend l'erreur dans le résultat ; on couvre aussi le rejet.
+        const requete = client.from('pages_consultees').insert({ site: employee.site_id, employee_id: employee.id, page: page });
+        const traiter = (res) => {
+          const err = res && res.error;
+          if (!err) return;
+          if (err.code === '23505') return;
+          /* autre erreur : avalée, aucune trace */
+        };
+        if (requete && typeof requete.then === 'function') requete.then(traiter, (rejet) => { traiter({ error: rejet }); });
       } catch (e) { /* avalé */ }
     };
     if (doc.visibilityState === 'hidden') {
