@@ -168,7 +168,7 @@ async function nexusRequireAuth() {
 
 /* NEXUS-SUIVI-PAGES:DEBUT — bloc extrait et exécuté tel quel par l'épreuve test_suivi_pages_entree_20261222.js */
 // SUIVI-PAGES-CONSULTEES, incrément 2 (fiche #684, arbitrages A2, A5 option 2, A10). Note qu'un employé a ouvert une page : site, employé, nom de la page.
-// NE PAS FUSIONNER EN PRODUCTION tant que le gérant n'a pas tranché A9 (information des employés et finalité).
+// A9 (information des employés et finalité) tranché par le gérant (commentaire 7899557776) : mention sur l'écran de connexion (nexus-vocabulaire-connexion.js).
 //   - Jamais bloquant : aucun await côté appelant, toute erreur est avalée, aucun message à l'écran, aucune lecture.
 //   - Le client n'envoie que site, employee_id et page : vue_le et tranche viennent du serveur. Le dédoublonnage est fait par la base
 //     (index unique par tranche de 5 minutes, doublon = erreur 23505 avalée) ; le client y ajoute un confort en localStorage.
