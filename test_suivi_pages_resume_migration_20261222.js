@@ -67,7 +67,8 @@ function epreuve(src) {
   let q; try { q = JSON.parse(src.qual).migrations['20261222100000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
   else {
-    if (Object.keys(q.mesure || {}).length !== 0 || q.valide_par !== '') f.push('mesure ou valide_par remplis (réservés à Guardian)');
+    if (Object.keys(q.mesure || {}).length === 0 || !/7909821197/.test(String(q.valide_par || ''))) f.push('mesure ou valide_par absents : la mesure de Guardian sur Test (7909821197) n\'est pas inscrite');
+    if (q.mesure && q.mesure.blob_migration !== blobGit(src.mig)) f.push('la mesure porte un autre blob que le fichier de migration');
     if (q.procedure !== F.ret || q.etat !== 'atomique_ou_procedure_speciale') f.push('procedure ou etat');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification');
   }
@@ -113,7 +114,9 @@ const MUTANTS = [
   ['script sans EXECUTE des fonctions de politique', 'sql', s => rep(s, "'public.je_suis_createur()'", "'public.autre()'")],
   ['script avec cas muet', 'sql', s => rep(s, "ECHEC PREALABLE : aucun site", 'NOTE : aucun site')],
   ['script qui crée un compte', 'sql', s => rep(s, 'begin;', "begin;\ninsert into employees (id) values (gen_random_uuid());")],
-  ['mesure remplie par erreur', 'qual', s => rep(s, '"valide_par": "",\n      "valide_le": "",\n      "trace": "SUIVI-PAGES-CONSULTEES increment 3', '"valide_par": "Guardian",\n      "valide_le": "",\n      "trace": "SUIVI-PAGES-CONSULTEES increment 3')],
+  ['mesure vidée', 'qual', s => s.replace(/("20261222100000": \{[\s\S]*?"mesure": )\{[\s\S]*?\n      \}/, '$1{}')],
+  ['valide_par sans le commentaire de la mesure', 'qual', s => s.replace('Guardian (mesure Test, commentaire 7909821197, tete 96cc7d10)', '')],
+  ['mesure sur un autre blob', 'qual', s => s.replace(/("blob_migration": ")22bab3f299e5b439415c7068a294598b167c2e5f/, '$1' + '0'.repeat(40))],
   ['blob périmé', 'qual', s => rep(s, blobGit(SRC.mig), '0'.repeat(40))],
 ];
 (() => {
