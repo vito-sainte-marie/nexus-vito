@@ -3228,6 +3228,38 @@
         "blob_migration": "ced70748600b58aefb17a81f6ea44cc3ff4fa485",
         "blob_provenance": "git hash-object supabase/migrations/20261220120000_gnr_releves_piste_pompe5.sql"
       }
+    },
+    "20261221100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "SUIVI-PAGES-CONSULTEES, increment 1 (fiche #684, arbitrages de Guardian 7889685761 et 7890778314) : cree la table pages_consultees (site, employee_id, page, vue_le, tranche generee), son index unique de dedoublonnage par tranche de 5 minutes et deux index de lecture, la garde multisite, la RLS (insertion pour soi et son site par colonnes, vue_le fixe par le serveur ; lecture gerant du site et createur autorise ; aucune politique update ni delete ; anon et TRUNCATE fermes) et planifie la purge a 90 jours par pg_cron (nom nexus_purge_pages_consultees, unschedule puis schedule). Aucune fonction creee, aucun SECURITY DEFINER, aucun grant execute. Une seule transaction sous lock_timeout 3s. ORDRE VIS-A-VIS DU CODE : aucun code ne lit ni n ecrit la table dans ce lot ; le point d entree client (increment 2) ecrira dans la table et avale ses erreurs : migration avant code.",
+      "objets_crees": [
+        "table pages_consultees",
+        "index ux_pages_consultees_dedoublonnage",
+        "index idx_pages_consultees_site_vue",
+        "index idx_pages_consultees_site_employe_vue",
+        "policy insert_soi_pages_consultees",
+        "policy select_gerant_pages_consultees",
+        "job pg_cron nexus_purge_pages_consultees"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261221100000_retour_suivi_pages_consultees.sql",
+      "valide_par": "Guardian (mesure Test, commentaire 7896092104, tete 3b91fc6d)",
+      "valide_le": "2026-12-20",
+      "trace": "SUIVI-PAGES-CONSULTEES increment 1, migration et retour arriere seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 269fdc94025f745a0222a5abf3c243d02271ec06 (git hash-object du fichier). A mesurer : noms reels des contraintes et index, ACL de la table (has_table_privilege par droit pour anon, authenticated, public), EXECUTE de current_employee_role, current_employee_site_id et je_suis_createur pour authenticated, tache pg_cron presente et idempotente, duree de pose. MESURE REMPLIE le 20/12 sur le compte rendu de Guardian 7896092104, dans ses termes. Blob mesure : 269fdc94025f745a0222a5abf3c243d02271ec06 (git hash-object du fichier de migration). Horodatage de la mesure : celui du commentaire de Guardian. Production non mesuree.",
+      "prochaine_action": "Increment 2 (point d entree client) ; ni lui ni l ecran n iront en Production avant la decision A9 du gerant. GO Production du gerant a part pour cette migration. Rien n est applique en Production au 20/12.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-20T22:47:43Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "controle de catalogue avant application (outils/suivi-pages-catalogue-avant.sql), application de la migration sur Test sur GO Test du gerant et sa confirmation Supabase, controle final de la migration, puis outils/suivi-pages-rls-test.sql en transaction annulee, tete 3b91fc6d (commentaire 7896092104)",
+        "identite_constatee": "Test, migration 20261221100000 appliquee, blob 269fdc94 ; catalogue avant application : timezone(text, timestamptz) = i, date_part(text, timestamp) = i, date_part(text, timestamptz) = s, donc l expression de la tranche est immuable ; controle final passe : 4 index, tache pg_cron nexus_purge_pages_consultees a 90 jours ; Production non appliquee.",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian sur Test (commentaire 7896092104), dans ses termes. Script outils/suivi-pages-rls-test.sql en transaction annulee : 42 OK sur 42, aucun ecart. Insertion pour soi et sur son site acceptee ; pour un autre employe ou sur un autre site refusee (42501) ; vue_le fourni par le client refuse (42501). Nom de page refuse avec ?, # ou /, vide, ou au-dela de 80 caracteres (23514). Doublon sans on conflict refuse (23505) ; on conflict do nothing accepte, une seule ligne ; deux tranches, deux lignes. Lecture : le gerant du site lit ; le caissier, le manager non createur et le gerant d un autre site ne voient rien. update, delete et truncate refuses. Droits : anon aucun ; authenticated select seul au niveau de la table plus insert sur les colonnes site, employee_id et page uniquement ; aucune politique update ou delete. Ecart au script signale par Guardian : tel qu ecrit, le choix de compte (cpt) a pris un gerant d un site sans caissier et les cas 1 a 8 sont sortis NON TESTE ; il l a rejoue en fixant le site A sur nexus-station-test et le site B sur site-fantome-test avec un manager non createur ; le script est a corriger. Non mesure sur Test : temps de pose et verrou, retour arriere, comportement de ignore-duplicates de PostgREST. Production non appliquee, rien n y a ete mesure ; migration : un GO Production distinct du gerant, et A9 reste au gerant avant toute mise en Production du suivi.",
+        "moteur": "PostgreSQL (Test, commentaire 7896092104)",
+        "blob_migration": "269fdc94025f745a0222a5abf3c243d02271ec06",
+        "blob_provenance": "git hash-object supabase/migrations/20261221100000_suivi_pages_consultees.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
