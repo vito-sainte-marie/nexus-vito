@@ -3818,7 +3818,7 @@
     }
     managerCourant = employee;
     siteId = employee.site_id;
-    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/inventaire/inventaire-banniere-claire.webp', nuit: 'assets/inventaire/inventaire-banniere-sombre.webp'}, alt: 'Réserve : étagères de produits et terminal d’inventaire'});
+    const banniere = NexusBanniereStation.html(siteId, {apercu: NexusBanniereStation.apercuDemande(), photos: {jour: 'assets/controle/controle-banniere-jour-1600.webp', nuit: 'assets/controle/controle-banniere-nuit-1600.webp'}, alt: 'Réserve : étagères de produits et terminal d’inventaire'});
     if (banniere) document.querySelector('.header').insertAdjacentHTML('afterbegin', banniere);
     NexusBanniereStation.suivreTheme();
     try {
