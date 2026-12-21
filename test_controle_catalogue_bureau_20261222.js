@@ -31,9 +31,27 @@ function fauxClient(ctx) {
       appels.push(nom);
       if (ctx.reseau) throw new Error('réseau coupé');
       if (!ctx.employe) return err('non_authentifie', 'connexion requise');
+      if (nom === 'dates_courtes_poser_correspondance') {
+        const gestion = ctx.employe.role === 'gerant' || ctx.employe.role === 'manager' || ctx.employe.est_createur === true;
+        if (!gestion) return err('droit_refuse', 'le rattachement est réservé au manager, au gérant et au créateur');
+        if (args.p_type !== 'ean') return err('type_inconnu', 'libelle ou ean');
+        const ean = v => /^(\d{8}|\d{13})$/.test(String(v));
+        if (!ean(args.p_ancienne) || !ean(args.p_nouvelle)) return err('cle_invalide', 'valeur illisible');
+        if (args.p_ancienne === args.p_nouvelle) return err('cle_invalide', 'les clés doivent différer');
+        ctx.ratt = ctx.ratt || [];
+        if (ctx.ratt.indexOf(args.p_ancienne) >= 0) return err('deja_rattache', 'cette ancienne clé a déjà un rattachement actif');
+        ctx.ratt.push(args.p_ancienne);
+        return { data: { statut: 'cree', id: 'r1' }, error: null };
+      }
       const gerant = ctx.employe.role === 'gerant' || ctx.employe.est_createur === true, manager = ctx.employe.role === 'manager';
       if (!gerant && !manager) return err('droit_refuse', 'réservé au bureau');
       if (args.p_site !== ctx.employe.site) return err('droit_refuse', 'autre site');
+      if (nom === 'controle_catalogue_identifier') {
+        const q = String(args.p_requete || '').trim();
+        if (q.length < 2 || q.length > 80) return err('valeur_invalide', 'la requête fait de 2 à 80 caractères');
+        if (ctx.malformeIdentifier) return { data: { site: args.p_site }, error: null };
+        return { data: { site: args.p_site, articles: (ctx.articles || []).filter(a => a.libelle.toLowerCase().indexOf(q.toLowerCase()) >= 0).slice(0, 50) }, error: null };
+      }
       if (nom === 'controle_catalogue_lister') {
         if (ctx.malforme) return { data: { total: 1 }, error: null };
         if (args.p_type && ['B', 'C', 'D', 'E'].indexOf(args.p_type) < 0) return err('valeur_invalide', 'type inconnu');
@@ -119,6 +137,44 @@ async function epreuve(src) {
   if (c.appels.some(a => a === 'from') || c.appels.some(a => a !== 'controle_catalogue_lister' && a !== 'controle_catalogue_changer_statut')) bad('appel hors des deux RPC : ' + c.appels.join());
   if (M.erreurTexte({ message: 'droit_refuse : x' }, L).texte !== L.erreurs.droit_refuse) bad('code avant « : »');
   if (M.PAGE !== 10) bad('dix lignes par page');
+  // 4b. Rapprochement d'un code : lecture du catalogue puis geste de Dates courtes, sur geste humain seulement.
+  const ARTS = [{ libelle: 'Jus Orange 1L', ean: '2000000000053', categorie_import: 'Boissons', par_rattachement: false }, { libelle: 'Jus Orange 50cl sans code', ean: null, categorie_import: 'Boissons', par_rattachement: false }];
+  c = fauxClient({ employe: MANAGER, anomalies: MIX, articles: ARTS });
+  let ch = await M.chercherArticles(c, 's1', 'jus orange');
+  if (ch.etat !== 'ok' || ch.articles.length !== 2 || c.appels.join() !== 'controle_catalogue_identifier') bad('recherche d’article : une seule RPC de lecture : ' + c.appels.join());
+  ch = await M.chercherArticles(c, 's1', 'a');
+  if (ch.etat !== 'erreur' || ch.texte !== L.rattachement.erreurs.valeur_invalide) bad('recherche trop courte refusée lisiblement');
+  c = fauxClient({ employe: MANAGER, anomalies: MIX, articles: ARTS, malformeIdentifier: true }); ch = await M.chercherArticles(c, 's1', 'jus');
+  if (ch.etat !== 'erreur') bad('réponse mal formée de la recherche');
+  c = fauxClient({ employe: MANAGER, anomalies: MIX, reseau: true }); ch = await M.chercherArticles(c, 's1', 'jus');
+  if (ch.etat !== 'erreur') bad('panne réseau de la recherche');
+  c = fauxClient({ employe: { role: 'caissier', site: 's1' }, anomalies: MIX, articles: ARTS }); ch = await M.chercherArticles(c, 's1', 'jus');
+  if (ch.etat !== 'erreur' || ch.texte !== L.rattachement.erreurs.droit_refuse && ch.texte !== L.erreurs.droit_refuse) bad('recherche refusée à un rôle hors bureau : ' + JSON.stringify(ch));
+  c = fauxClient({ employe: MANAGER, anomalies: MIX, articles: ARTS });
+  let rt = await M.rattacher(c, '2000000000060', '2000000000053');
+  if (rt.etat !== 'ok' || c.appels.join() !== 'dates_courtes_poser_correspondance') bad('rattachement : un seul appel, le geste de Dates courtes : ' + c.appels.join());
+  rt = await M.rattacher(c, '2000000000060', '2000000000053');
+  if (rt.etat !== 'refus' || rt.code !== 'deja_rattache' || rt.texte !== L.rattachement.erreurs.deja_rattache) bad('déjà rattaché lisible');
+  rt = await M.rattacher(c, '123', '2000000000053');
+  if (rt.etat !== 'refus' || rt.texte !== L.rattachement.erreurs.cle_invalide) bad('code non EAN : refus du serveur affiché');
+  rt = await M.rattacher(c, '2000000000077', '123456789012');
+  if (rt.etat !== 'refus' || rt.code !== 'cle_invalide') bad('EAN de 12 chiffres refusé par le serveur');
+  c = fauxClient({ employe: { role: 'caissier', site: 's1' }, anomalies: MIX }); rt = await M.rattacher(c, '2000000000060', '2000000000053');
+  if (rt.etat !== 'refus' || rt.texte !== L.rattachement.erreurs.droit_refuse) bad('un compte sans droit est refusé et le dit');
+  c = fauxClient({ employe: MANAGER, anomalies: MIX, reseau: true }); rt = await M.rattacher(c, '2000000000060', '2000000000053');
+  if (rt.etat !== 'refus') bad('panne réseau du rattachement');
+  c = fauxClient({ employe: MANAGER, anomalies: MIX }); await M.rattacher(c, '2000000000060', '2000000000053');
+  if (c.appels.indexOf('controle_catalogue_changer_statut') >= 0) bad('le rattachement ne change aucun statut');
+  const cand = M.candidatsHtml(L, ARTS);
+  if ((cand.match(/class="cb-meme"/g) || []).length !== 1 || !/data-ean="2000000000053"/.test(cand) || !cand.includes(L.rattachement.sansCode)) bad('bouton seulement pour un article qui a un code');
+  if (!M.candidatsHtml(L, []).includes(L.rattachement.aucun)) bad('aucun article : message');
+  if (/cb-meme/.test(M.pageHtml({ total: 4, tronque: false, anomalies: MIX }, L, M.droits(GERANT), UI()))) bad('aucun bouton de rattachement avant la recherche');
+  const hd = M.pageHtml({ total: 1, tronque: false, anomalies: [an(7, 'D', 'detecte')] }, L, M.droits(MANAGER), UI());
+  if (!/class="cb-ratt" data-code="300000000007"/.test(hd)) bad('le rattachement est proposé sur une anomalie D');
+  if (!hd.includes(L.rattachement.chercher) || !hd.includes(L.rattachement.note)) bad('recherche et note du rattachement');
+  for (const t of ['B', 'C', 'E']) if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(8, t, 'detecte')] }, L, M.droits(MANAGER), UI()))) bad('rattachement proposé sur un type ' + t);
+  if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, 'D', 'detecte', { code_lu: null })] }, L, M.droits(MANAGER), UI()))) bad('rattachement sans code lu');
+  if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, 'D', 'correction_declaree_appliquee')] }, L, M.droits(GERANT), UI()))) bad('rattachement sur une anomalie déjà déclarée appliquée');
   // 5. Page : ce que chaque rôle voit.
   const mod = { total: 4, tronque: false, anomalies: MIX };
   const hm = M.pageHtml(mod, L, dm, UI()), hg = M.pageHtml(mod, L, dg, UI());
@@ -162,7 +218,16 @@ async function epreuve(src) {
   // 7. Source : aucune écriture directe, aucun upsert, aucun prompt, seulement deux RPC.
   const code = src.mod.replace(/\/\/[^\n]*/g, '') + src.page.slice(src.page.indexOf('<script>\n(function'));
   if (/\.from\(|\.upsert\(|\.insert\(|\.update\(|\.delete\(|\bprompt\(|\bconfirm\(|\balert\(|localStorage|\.storage/.test(code)) bad('écriture directe, upsert, prompt ou stockage dans le code');
-  const rpcs = [...code.matchAll(/rpc\('(\w+)'/g)].map(m => m[1]); if (rpcs.sort().join() !== 'controle_catalogue_changer_statut,controle_catalogue_lister') bad('RPC appelées : ' + rpcs.join());
+  const tab = /const RPC = \{([^}]*)\}/.exec(src.mod), noms = tab ? [...tab[1].matchAll(/'(\w+)'/g)].map(m => m[1]) : [];
+  if (noms.sort().join() !== 'controle_catalogue_changer_statut,controle_catalogue_identifier,controle_catalogue_lister,dates_courtes_poser_correspondance') bad('RPC déclarées : ' + noms.join());
+  if ([...code.matchAll(/\.rpc\(([^,]+),/g)].map(m => m[1]).sort().join() !== 'RPC.identifier,RPC.lister,RPC.rattacher,RPC.statut') bad('appels .rpc : ' + [...code.matchAll(/\.rpc\(([^,]+),/g)].map(m => m[1]).join());
+  if (/rpc\(\s*['"]/.test(code)) bad('nom de RPC en dur hors de la table RPC');
+  if (!/p_type: 'ean', p_ancienne: String\(codeLu\), p_nouvelle: String\(eanArticle\)/.test(src.mod)) bad('rattachement : p_type ean, code lu, ean de l\'article');
+  const pg = src.page.slice(src.page.indexOf('<script>\n(function'));
+  if ((pg.match(/M\.rattacher\(/g) || []).length !== 1 || !/async function poserRattachement\(bouton\)[\s\S]*?M\.rattacher\(/.test(pg) || !/const meme = ev\.target\.closest\('\.cb-meme'\);\s*if \(meme\) \{ await poserRattachement\(meme\)/.test(pg)) bad('le rattachement n\'est appelé que par le clic sur « Même produit que cet article ? »');
+  const iPoser = pg.indexOf('async function poserRattachement'), corpsPoser = pg.slice(iPoser, pg.indexOf('\n  }\n', iPoser));
+  if (/M\.rattacher\(/.test(src.mod) || /changerStatut/.test(corpsPoser)) bad('aucun enchaînement du rattachement et d\'un statut');
+  if (/DROITS\.declarer|DROITS\.approuver/.test(pg.slice(pg.indexOf('async function poserRattachement'), pg.indexOf('async function poserRattachement') + 900))) bad('le rattachement ne dépend pas des droits du gérant');
   // 8. Page : charte.
   const p = src.page, head = p.slice(0, p.indexOf('</head>'));
   if (!/<script src="nexus-theme\.js\?v=[^"]+"><\/script>/.test(head) || head.indexOf('nexus-theme.js') > head.indexOf('<style>')) bad('nexus-theme.js synchrone dans le head, avant le style');
@@ -190,6 +255,7 @@ async function epreuve(src) {
 }
 
 const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('ancre absente : ' + a.slice(0, 60)); return s.split(a).join(b); };
+const repRe = (s, re, b) => { if (!re.test(s)) throw new Error('ancre absente : ' + re); return s.replace(re, b); };
 const MUTANTS = [
   ['le manager approuve', 'mod', s => rep(s, 'approuver: gerant, declarer: gerant', 'approuver: gerant || manager, declarer: gerant')],
   ['le manager déclare', 'mod', s => rep(s, 'approuver: gerant, declarer: gerant', 'approuver: gerant, declarer: gerant || manager')],
@@ -198,10 +264,10 @@ const MUTANTS = [
   ['rôle de fiche au lieu du rôle réel', 'mod', s => rep(s, 'e.role_reel || e.role', 'e.role')],
   ['geste manager sur approuvée', 'mod', s => rep(s, "if (d.declarer) g.push({ statut: 'correction_declaree_appliquee'", "if (true) g.push({ statut: 'correction_declaree_appliquee'")],
   ['déclaration proposée sur détecté', 'mod', s => rep(s, "if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }\n    else if", "if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); if (d.declarer) g.push({ statut: 'correction_declaree_appliquee', cle: 'declarer' }); }\n    else if")],
-  ['écriture directe', 'mod', s => rep(s, "const r = await client.rpc('controle_catalogue_changer_statut'", "await client.from('catalogue_anomalies').update({ statut: statut }); const r = await client.rpc('controle_catalogue_changer_statut'")],
-  ['upsert', 'mod', s => rep(s, "const r = await client.rpc('controle_catalogue_lister'", "await client.upsert({}); const r = await client.rpc('controle_catalogue_lister'")],
+  ['écriture directe', 'mod', s => rep(s, 'const r = await client.rpc(RPC.statut', "await client.from('catalogue_anomalies').update({ statut: statut }); const r = await client.rpc(RPC.statut")],
+  ['upsert', 'mod', s => rep(s, 'const r = await client.rpc(RPC.lister', 'await client.upsert({}); const r = await client.rpc(RPC.lister')],
   ['prompt()', 'page', s => rep(s, 'geste.disabled = true;', "prompt('x'); geste.disabled = true;")],
-  ['RPC de plus', 'mod', s => rep(s, "client.rpc('controle_catalogue_lister'", "client.rpc('controle_catalogue_tournee'")],
+  ['RPC de plus', 'mod', s => rep(s, "lister: 'controle_catalogue_lister'", "lister: 'controle_catalogue_tournee'")],
   ['erreur : le code brut au lieu du texte', 'mod', s => rep(s, 'return { code: code, texte: L.erreurs[code] };', 'return { code: code, texte: msg };')],
   ['erreur inconnue : phrase du serveur ignorée', 'mod', s => rep(s, "texte: phrase || L.erreurs.inconnue", 'texte: L.erreurs.inconnue')],
   ['réponse mal formée acceptée', 'mod', s => rep(rep(s, '!d || !Array.isArray(d.anomalies)', 'false'), 'd.anomalies.filter(', '(d.anomalies || []).filter(')],
@@ -219,6 +285,22 @@ const MUTANTS = [
   ['catégorie suggérée absente du détail', 'mod', s => rep(s, "champ(L.detail.categorieSuggeree, a.categorie_proposee || L.detail.aucuneSuggestion)", "''")],
   ['note de déclaration retirée', 'mod', s => rep(s, "(gestes.some(function (g) { return g.cle === 'declarer'; }) ?", '(false ?')],
   ['statut calculé par la page', 'mod', s => rep(s, "L.statuts[a.statut]) + '</span>'\n      + '<span class=\"cb-vu\">", "L.statuts[a.observations > 3 ? 'correction_approuvee' : a.statut]) + '</span>'\n      + '<span class=\"cb-vu\">")],
+  ['rattachement : appel automatique après la recherche', 'page', s => rep(s, "if (r.etat === 'ok') { zone.innerHTML = M.candidatsHtml(L, r.articles); return; }", "if (r.etat === 'ok') { zone.innerHTML = M.candidatsHtml(L, r.articles); if (r.articles[0] && r.articles[0].ean) M.rattacher(nexusClient, bloc.getAttribute('data-code'), r.articles[0].ean); return; }")],
+  ['rattachement : appelé hors du clic', 'page', s => rep(s, "    zone.innerHTML = '<p class=\"cb-portee\">' + L.rattachement.enCours + '</p>';", "    M.rattacher(nexusClient, bloc.getAttribute('data-code'), '2000000000053'); zone.innerHTML = '';")],
+  ['rattachement : autre RPC de Dates courtes (annulation)', 'mod', s => rep(s, "rattacher: 'dates_courtes_poser_correspondance'", "rattacher: 'dates_courtes_annuler_correspondance'")],
+  ['rattachement : autre RPC de Dates courtes (enregistrer)', 'mod', s => rep(s, "rattacher: 'dates_courtes_poser_correspondance'", "rattacher: 'dates_courtes_enregistrer'")],
+  ['rattachement : type libellé', 'mod', s => rep(s, "p_type: 'ean', p_ancienne", "p_type: 'libelle', p_ancienne")],
+  ['rattachement : paramètres inversés', 'mod', s => rep(s, 'p_ancienne: String(codeLu), p_nouvelle: String(eanArticle)', 'p_ancienne: String(eanArticle), p_nouvelle: String(codeLu)')],
+  ['rattachement : le refus du serveur ignoré', 'mod', s => rep(s, "if (r.error) { const e = erreurTexte(r.error, L); return { etat: 'refus', code: e.code, texte: L.rattachement.erreurs[e.code] || e.texte }; }", '')],
+  ['rattachement : bouton pour un article sans code', 'mod', s => rep(s, "(p.ean ? '<button type=\"button\" class=\"cb-meme\"", "(true ? '<button type=\"button\" class=\"cb-meme\"")],
+  ['rattachement : proposé sur tous les types', 'mod', s => rep(s, "if (a.type !== 'D' || !a.code_lu ||", 'if (!a.code_lu ||')],
+  ['rattachement : proposé sans code lu', 'mod', s => rep(s, "if (a.type !== 'D' || !a.code_lu ||", "if (a.type !== 'D' ||")],
+  ['rattachement : proposé après la déclaration', 'mod', s => rep(s, " || a.statut === 'correction_declaree_appliquee') return '';", ") return '';")],
+  ['rattachement : statut posé en même temps', 'page', s => rep(s, "    retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;", "    await M.changerStatut(nexusClient, EMPLOYE.site_id, bouton.closest('.cb-ligne').getAttribute('data-anomalie'), 'proposition_a_examiner'); retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;")],
+  ['rattachement : réservé au gérant côté page', 'page', s => rep(s, 'async function poserRattachement(bouton) {', 'async function poserRattachement(bouton) { if (!DROITS.declarer) return;')],
+  ['rattachement : recherche sans lecture du site', 'mod', s => rep(s, 'p_site: site, p_requete:', 'p_requete:')],
+  ['lexique : rattachement dit renfort', 'voc', s => rep(s, "Seule la gestion peut rattacher ce code.", "Seul le renfort peut rattacher ce code.")],
+  ['lexique : rattachement promet une correction Decenium', 'voc', s => rep(s, "Il ne change pas le statut de l’anomalie.", "Corrigé dans Decenium.")],
   ['lexique : « corrigé dans Decenium »', 'voc', s => rep(s, "correction_approuvee: 'Correction approuvée'", "correction_approuvee: 'Corrigé dans Decenium'")],
   ['lexique : le mot renfort', 'voc', s => rep(s, "reserve: 'Cet écran est réservé au gérant et au manager.'", "reserve: 'Cet écran est réservé au gérant, au manager et au renfort.'")],
   ['lexique : type F', 'voc', s => rep(s, "E: 'Plusieurs correspondances' }", "E: 'Plusieurs correspondances', F: 'Présent sans stock' }")],
@@ -228,8 +310,9 @@ const MUTANTS = [
   ['lexique : les deux catégories confondues', 'voc', s => rep(s, "categorieSuggeree: 'Catégorie suggérée'", "categorieSuggeree: 'Catégorie de l’import'")],
   ['lexique : le vide conclut', 'voc', s => rep(s, ' Cela ne dit pas que le catalogue est sans défaut : seuls les produits scannés sont contrôlés.', ' Le catalogue est sans défaut.')],
   ['lexique : tiret cadratin', 'voc', s => rep(s, "menu: 'Produits'", "menu: 'Produits \u2014'")],
-  ['page : thème non synchrone', 'page', s => rep(s, '<script src="nexus-theme.js?v=20261214-1600"></script>', '')],
-  ['page : ?v= différents', 'page', s => rep(s, 'nexus-catalogue-bureau.js?v=20261222cb1', 'nexus-catalogue-bureau.js?v=20261222cb2')],
+  // Les ancres des mutants de page sont des expressions régulières : la construction de la CI réécrit les ?v= de la page.
+  ['page : thème non synchrone', 'page', s => repRe(s, /<script src="nexus-theme\.js[^"]*"><\/script>/, '')],
+  ['page : ?v= différents', 'page', s => repRe(s, /nexus-catalogue-bureau\.js\?v=\w+/, 'nexus-catalogue-bureau.js?v=zzdifferent')],
   ['page : accès sans contrôle de rôle', 'page', s => rep(s, 'if (!DROITS.voir)', 'if (false)')],
   ['page : couleur en dur', 'page', s => rep(s, '.cb-erreur{margin-top:14px;', '.cb-erreur{color:#ff0000; margin-top:14px;')],
   ['page : tableau', 'page', s => rep(s, '<main id="corps"', '<table></table><main id="corps"')],

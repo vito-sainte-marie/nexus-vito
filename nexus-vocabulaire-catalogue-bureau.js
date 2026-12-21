@@ -68,6 +68,31 @@
       fait: 'Enregistré.',
       dejaFait: 'Déjà enregistré.'
     },
+    // Rattachement « même produit que… » : geste de la gestion, posé par Dates courtes (dates_courtes_poser_correspondance), jamais automatique.
+    // Mêmes mots que l'écran de scan (nexus-vocabulaire-controle-catalogue.js). L'anomalie reste à statuer par le gérant.
+    rattachement: {
+      titre: 'Rapprocher ce code d’un article',
+      champ: 'Désignation de l’article',
+      chercher: 'Chercher l’article',
+      trop_court: 'Saisissez au moins deux caractères.',
+      aucun: 'Aucun article du catalogue ne correspond.',
+      memeProduit: 'Même produit que cet article ?',
+      enCours: 'Enregistrement…',
+      fait: 'Rattachement posé. L’anomalie reste à statuer par le gérant.',
+      dejaRattache: 'Ce code est déjà rattaché.',
+      rattache: 'Reconnu par rattachement',
+      sansCode: 'Cet article n’a pas de code utilisable pour le rattachement.',
+      note: 'Le rattachement se pose dans Dates courtes, pour la gestion. Il ne change pas le statut de l’anomalie.',
+      erreurs: {
+        droit_refuse: 'Seule la gestion peut rattacher ce code.',
+        deja_rattache: 'Ce code est déjà rattaché.',
+        cle_invalide: 'Ce code ne peut pas être rattaché à cet article.',
+        type_inconnu: 'Ce rattachement n’est pas possible.',
+        non_authentifie: 'Votre session a expiré. Reconnectez-vous.',
+        valeur_invalide: 'Cette recherche n’est pas valide.'
+      },
+      erreurRecherche: 'La recherche n’a pas pu être faite.'
+    },
     erreurs: {
       non_authentifie: 'Votre session a expiré. Reconnectez-vous.',
       droit_refuse: 'Votre rôle ne permet pas ce geste.',

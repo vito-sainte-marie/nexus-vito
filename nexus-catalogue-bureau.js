@@ -8,6 +8,8 @@
   const PAGE = 10;
   const TYPES = ['B', 'C', 'D', 'E'];
   const STATUTS = ['detecte', 'proposition_a_examiner', 'correction_approuvee', 'correction_declaree_appliquee'];
+  // Les quatre seules RPC de l'écran : deux pour la liste et les statuts (CC-1), une lecture du catalogue (identifier), un geste de Dates courtes (rattachement).
+  const RPC = { lister: 'controle_catalogue_lister', statut: 'controle_catalogue_changer_statut', identifier: 'controle_catalogue_identifier', rattacher: 'dates_courtes_poser_correspondance' };
   const esc = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   // Qui voit l'écran et quels gestes : le droit « bureau » (manager, gérant, créateur) ; approuver et déclarer : gérant et créateur seuls.
@@ -31,7 +33,7 @@
 
   async function lire(client, site, type) {
     try {
-      const r = await client.rpc('controle_catalogue_lister', { p_site: site, p_statut: null, p_type: type || null });
+      const r = await client.rpc(RPC.lister, { p_site: site, p_statut: null, p_type: type || null });
       if (r.error) { const e = erreurTexte(r.error, global.NexusVocabCatalogueBureau); return { etat: 'erreur', code: e.code, texte: e.texte }; }
       const d = r.data;
       if (!d || !Array.isArray(d.anomalies)) return { etat: 'erreur', code: 'inconnue', texte: '' };
@@ -41,11 +43,33 @@
 
   async function changerStatut(client, site, anomalie, statut) {
     try {
-      const r = await client.rpc('controle_catalogue_changer_statut', { p_site: site, p_anomalie: anomalie, p_statut: statut, p_note: null });
+      const r = await client.rpc(RPC.statut, { p_site: site, p_anomalie: anomalie, p_statut: statut, p_note: null });
       if (r.error) { const e = erreurTexte(r.error, global.NexusVocabCatalogueBureau); return { etat: 'refus', code: e.code, texte: e.texte }; }
       if (!r.data || r.data.statut !== statut) return { etat: 'refus', code: 'inconnue', texte: global.NexusVocabCatalogueBureau.erreurs.inconnue };
       return { etat: 'ok', deja: r.data.deja === true, statut: r.data.statut };
     } catch (e) { return { etat: 'refus', code: 'inconnue', texte: global.NexusVocabCatalogueBureau.erreurs.inconnue }; }
+  }
+
+  // Recherche d'un article par désignation (lecture) : un candidat porte son code (ean) ou n'en porte pas.
+  async function chercherArticles(client, site, requete) {
+    const L = global.NexusVocabCatalogueBureau;
+    try {
+      const r = await client.rpc(RPC.identifier, { p_site: site, p_requete: String(requete || '').trim() });
+      if (r.error) { const e = erreurTexte(r.error, L); const t = L.rattachement.erreurs[e.code] || e.texte; return { etat: 'erreur', code: e.code, texte: t }; }
+      if (!r.data || !Array.isArray(r.data.articles)) return { etat: 'erreur', code: 'inconnue', texte: L.rattachement.erreurRecherche };
+      return { etat: 'ok', articles: r.data.articles };
+    } catch (e) { return { etat: 'erreur', code: 'inconnue', texte: L.rattachement.erreurRecherche }; }
+  }
+
+  // Rattachement : le geste existant de Dates courtes, SEUL appel d'écriture hors CC-1. Sur geste humain seulement ; le serveur décide du droit.
+  async function rattacher(client, codeLu, eanArticle) {
+    const L = global.NexusVocabCatalogueBureau;
+    try {
+      const r = await client.rpc(RPC.rattacher, { p_type: 'ean', p_ancienne: String(codeLu), p_nouvelle: String(eanArticle) });
+      if (r.error) { const e = erreurTexte(r.error, L); return { etat: 'refus', code: e.code, texte: L.rattachement.erreurs[e.code] || e.texte }; }
+      if (!r.data || r.data.statut !== 'cree') return { etat: 'refus', code: 'inconnue', texte: L.erreurs.inconnue };
+      return { etat: 'ok' };
+    } catch (e) { return { etat: 'refus', code: 'inconnue', texte: L.erreurs.inconnue }; }
   }
 
   // Le geste suivant dans l'ordre du serveur, s'il existe et si le rôle le permet.
@@ -81,6 +105,22 @@
     try { return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(' ', ', '); } catch (e) { return ''; }
   }
 
+  // Candidats d'une recherche : le bouton existe seulement si l'article a un code. Aucun appel ici : le geste est un clic.
+  function candidatsHtml(L, articles) {
+    if (!articles.length) return '<p class="cb-portee">' + esc(L.rattachement.aucun) + '</p>';
+    return '<ul class="cb-candidats">' + articles.map(function (p) {
+      return '<li class="cb-candidat"><span class="cb-nom">' + esc(p.libelle) + '</span><span class="cb-portee">' + esc(p.categorie_import || '') + (p.par_rattachement ? ' · ' + esc(L.rattachement.rattache) : '') + '</span>'
+        + (p.ean ? '<button type="button" class="cb-meme" data-ean="' + esc(p.ean) + '">' + esc(L.rattachement.memeProduit) + '</button>' : '<span class="cb-portee">' + esc(L.rattachement.sansCode) + '</span>') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function rattachementHtml(a, L) {
+    if (a.type !== 'D' || !a.code_lu || a.statut === 'correction_declaree_appliquee') return '';
+    return '<div class="cb-ratt" data-code="' + esc(a.code_lu) + '"><p class="cb-portee">' + esc(L.rattachement.titre) + '</p>'
+      + '<label class="cb-label">' + esc(L.rattachement.champ) + '<input type="search" class="cb-ratt-q" value="' + esc(a.designation || '') + '" autocomplete="off"></label>'
+      + '<button type="button" class="cb-chercher">' + esc(L.rattachement.chercher) + '</button><div class="cb-candidats-zone"></div>'
+      + '<p class="cb-note">' + esc(L.rattachement.note) + '</p></div>';
+  }
+
   function ligneHtml(a, L, d, i) {
     const nom = a.designation || L.ligne.sansDesignation;
     const gestes = gestesPossibles(a, d);
@@ -102,6 +142,7 @@
       + '</dl>'
       + (gestes.length ? '<div class="cb-gestes">' + gestes.map(function (g) { return '<button type="button" class="cb-geste" data-statut="' + g.statut + '">' + esc(L.gestes[g.cle]) + '</button>'; }).join('')
         + (gestes.some(function (g) { return g.cle === 'declarer'; }) ? '<p class="cb-note">' + esc(L.gestes.noteDeclarer) + '</p>' : '') + '</div>' : '')
+      + rattachementHtml(a, L)
       + '<p class="cb-retour" role="status" aria-live="polite"></p></div></li>';
   }
 
@@ -137,6 +178,6 @@
     return '<div class="cb-erreur" data-etat-page="erreur" role="status"><p>' + esc(texte || L.erreur) + '</p><button type="button" class="cb-btn" id="cbReessayer">' + esc(L.reessayer) + '</button></div>';
   }
 
-  global.NexusCatalogueBureau = { PAGE: PAGE, TYPES: TYPES, STATUTS: STATUTS, droits: droits, erreurTexte: erreurTexte, lire: lire, changerStatut: changerStatut, gestesPossibles: gestesPossibles, filtrer: filtrer, categories: categories, pageHtml: pageHtml, erreurHtml: erreurHtml, dateCourte: dateCourte };
+  global.NexusCatalogueBureau = { PAGE: PAGE, TYPES: TYPES, STATUTS: STATUTS, droits: droits, erreurTexte: erreurTexte, lire: lire, changerStatut: changerStatut, RPC: RPC, chercherArticles: chercherArticles, rattacher: rattacher, candidatsHtml: candidatsHtml, rattachementHtml: rattachementHtml, gestesPossibles: gestesPossibles, filtrer: filtrer, categories: categories, pageHtml: pageHtml, erreurHtml: erreurHtml, dateCourte: dateCourte };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCatalogueBureau;
 })(typeof window !== 'undefined' ? window : globalThis);

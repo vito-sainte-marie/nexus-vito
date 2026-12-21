@@ -334,6 +334,8 @@ const NEXUS_PAGES_CONSULTATION = [
   'NEXUS-Mise-En-Route-v1.html',
   // Suivi des pages consultées (SUIVI-PAGES-CONSULTEES) : lecture de pilotage du gérant et du créateur, aucun service à ouvrir.
   'NEXUS-Pages-Consultees-v1.html',
+  // Contrôle catalogue du bureau (CONTROLE-CATALOGUE, CC-4) : lecture et suivi des anomalies par le gérant et le manager, aucun service à ouvrir.
+  'NEXUS-Catalogue-Anomalies-v1.html',
   'NEXUS-Rapport-v1.html',
   'NEXUS-Journal-v1.html',
   'NEXUS-Tracabilite-v1.html',

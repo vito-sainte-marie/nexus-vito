@@ -60,6 +60,12 @@ body{display:flex; justify-content:center;}
 .cb-note{font-size:12.5px; color:var(--t-mid); line-height:1.5; flex-basis:100%;}
 .cb-retour{font-size:13px; margin-top:8px; min-height:1px;}
 .cb-retour[data-etat="refus"]{color:var(--t-amber);}
+.cb-ratt{margin-top:12px; padding-top:10px; border-top:1px solid var(--t-line);}
+.cb-candidats{list-style:none; margin-top:8px;}
+.cb-candidat{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--t-line);}
+.cb-chercher,.cb-meme{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer;}
+.cb-chercher{margin-top:8px;}
+.cb-chercher:focus-visible,.cb-meme:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .cb-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
 .cb-erreur .cb-btn{margin-top:8px;}
 .cb-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
@@ -89,14 +95,14 @@ body{display:flex; justify-content:center;}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
-<script src="nexus-auth.js?v=20261223o6"></script>
+<script src="nexus-auth.js?v=20261223o7"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261222cb1"></script>
-<script src="nexus-catalogue-bureau.js?v=20261222cb1"></script>
+<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261222cb2"></script>
+<script src="nexus-catalogue-bureau.js?v=20261222cb2"></script>
 <script>
 (function () {
   'use strict';
@@ -134,6 +140,10 @@ body{display:flex; justify-content:center;}
       const zone = document.getElementById(voir.getAttribute('aria-controls')), ouvert = voir.getAttribute('aria-expanded') === 'true';
       zone.hidden = ouvert; voir.setAttribute('aria-expanded', ouvert ? 'false' : 'true'); voir.textContent = ouvert ? L.ligne.voir : L.ligne.masquer; return;
     }
+    const chercher = ev.target.closest('.cb-chercher');
+    if (chercher) { await chercherArticles(chercher.closest('.cb-ratt')); return; }
+    const meme = ev.target.closest('.cb-meme');
+    if (meme) { await poserRattachement(meme); return; }
     const geste = ev.target.closest('.cb-geste'); if (!geste) return;
     const ligne = geste.closest('.cb-ligne'), retour = ligne.querySelector('.cb-retour');
     geste.disabled = true; retour.setAttribute('data-etat', 'cours'); retour.textContent = L.gestes.enCours;
@@ -142,6 +152,23 @@ body{display:flex; justify-content:center;}
     message.textContent = r.deja ? L.gestes.dejaFait : L.gestes.fait;
     await charger();
   });
+  // Recherche d'un article (lecture) : aucun rattachement n'est posé ici.
+  async function chercherArticles(bloc) {
+    const zone = bloc.querySelector('.cb-candidats-zone'), q = bloc.querySelector('.cb-ratt-q').value.trim();
+    if (q.length < 2) { zone.innerHTML = '<p class="cb-portee">' + L.rattachement.trop_court + '</p>'; return; }
+    zone.innerHTML = '<p class="cb-portee">' + L.rattachement.enCours + '</p>';
+    const r = await M.chercherArticles(nexusClient, EMPLOYE.site_id, q);
+    if (r.etat === 'ok') { zone.innerHTML = M.candidatsHtml(L, r.articles); return; }
+    const p = document.createElement('p'); p.className = 'cb-portee'; p.setAttribute('data-etat', 'refus'); p.textContent = r.texte; zone.replaceChildren(p);
+  }
+  // Le SEUL appel de rattachement de la page : un clic de la gestion sur « Même produit que cet article ? ». Le serveur tranche le droit.
+  async function poserRattachement(bouton) {
+    const bloc = bouton.closest('.cb-ratt'), retour = bouton.closest('.cb-ligne').querySelector('.cb-retour');
+    bouton.disabled = true; retour.setAttribute('data-etat', 'cours'); retour.textContent = L.rattachement.enCours;
+    const r = await M.rattacher(nexusClient, bloc.getAttribute('data-code'), bouton.getAttribute('data-ean'));
+    if (r.etat === 'refus') { bouton.disabled = false; retour.setAttribute('data-etat', 'refus'); retour.textContent = r.texte; return; }
+    retour.setAttribute('data-etat', 'ok'); retour.textContent = L.rattachement.fait;
+  }
   corps.addEventListener('input', ev => { if (ev.target.classList.contains('cb-recherche')) { UI.recherche = ev.target.value; UI.visibles = M.PAGE; const p = ev.target.selectionStart; afficher(); const c = corps.querySelector('.cb-recherche'); c.focus(); c.setSelectionRange(p, p); } });
   corps.addEventListener('change', async ev => {
     const t = ev.target;
@@ -152,6 +179,7 @@ body{display:flex; justify-content:center;}
     UI.visibles = M.PAGE; afficher();
   });
   corps.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && ev.target.classList.contains('cb-ratt-q')) { ev.preventDefault(); chercherArticles(ev.target.closest('.cb-ratt')); return; }
     if (ev.key !== 'Escape') return;
     const zone = ev.target.closest('.cb-detail'); if (!zone) return;
     const bouton = zone.closest('.cb-ligne').querySelector('.cb-voir');
