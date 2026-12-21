@@ -56,9 +56,10 @@ verifier(SRC).forEach(([m, c]) => ok(c, m));
 // Les pages qui chargent nexus-reveal.js ont toutes la ligne et le composant (Pulse, Brief, Cockpit, Produits, Galerie, Optima).
 const htmls = fs.readdirSync(__dirname).filter((f) => /\.html$/.test(f));
 // ÉCART DÉCLARÉ (SUIVI-PAGES-CONSULTEES, incrément 3) : NEXUS-Pages-Consultees-v1.html est une page Reveal de plus (squelette, ligne cyan et composant communs, comme Mise en route).
+// ÉCART DÉCLARÉ (CONTROLE-CATALOGUE, CC-4) : NEXUS-Catalogue-Anomalies-v1.html est une page Reveal de plus (même modèle que Pages consultées : squelette, ligne cyan et composant communs).
 // ÉCART DÉCLARÉ (MULTISITE-C1, 18/12/2026) : NEXUS-Mise-En-Route-v1.html est une page Reveal de plus ; elle porte la ligne cyan et le composant commun.
 const reveal = htmls.filter((f) => /nexus-reveal\.js/.test(lire(f)));
-ok(JSON.stringify(reveal.sort()) === JSON.stringify(['NEXUS-Achats-v1.html', 'NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Cockpit-v2.html', 'NEXUS-Mise-En-Route-v1.html', 'NEXUS-Pages-Consultees-v1.html', 'NEXUS-Produits-v1.html', 'Reveal-Galerie-v1.html']), 'pages Reveal d\'aujourd\'hui : ' + reveal.join(', '));
+ok(JSON.stringify(reveal.sort()) === JSON.stringify(['NEXUS-Achats-v1.html', 'NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Cockpit-v2.html', 'NEXUS-Mise-En-Route-v1.html', 'NEXUS-Pages-Consultees-v1.html', 'NEXUS-Produits-v1.html', 'Reveal-Galerie-v1.html']), 'pages Reveal d\'aujourd\'hui : ' + reveal.join(', '));
 ok(reveal.every((f) => /class="ch-ligne"/.test(lire(f))), 'chacune porte la ligne cyan');
 const versions = (re) => new Set(htmls.flatMap((f) => (lire(f).match(re) || [])));
 ok(versions(/nexus-(mouvement|skeleton)\.css\?v=[^"]+/g).size === 2 && versions(/nexus-reveal\.js\?v=[^"]+/g).size === 1, 'une seule étiquette de version par composant sur toutes les pages (cache invalidé partout)');

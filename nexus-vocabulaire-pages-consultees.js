@@ -99,6 +99,7 @@
       'Import-Remplacement-v1': 'Remplacer des périodes d\'import',
       'Mise-En-Route-v1': 'Mise en route',
       'Mon-Evolution-v1': 'Mon Évolution',
+      'Catalogue-Anomalies-v1': 'Contrôle catalogue',
       'Pages-Consultees-v1': 'Pages consultées',
       'Prise-De-Poste-v1': 'Prise de poste',
       'Releves-Piste-v1': 'Relevés piste',
