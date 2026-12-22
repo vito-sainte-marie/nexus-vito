@@ -26,6 +26,7 @@
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-cuves-config.js?v=20261222cuv"></script>
 <script defer src="nexus-rayon-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
@@ -375,10 +376,10 @@
       const aujourdhuiEco = new Date().toISOString().slice(0, 10);
       const [controleJourEco, cuvesConfigEco, prixVenteEco] = await Promise.all([
         NexusCarburantDonnees.chargerControleJour(nexusClient, SITE_ID, aujourdhuiEco),
-        NexusCarburantDonnees.chargerCuvesConfig(nexusClient, SITE_ID),
+        NexusCuvesConfig.charger(nexusClient, SITE_ID),
         NexusCarburantDonnees.chargerPrixCarburantsCourant(nexusClient, SITE_ID),
       ]);
-      const clesActivesEco = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !cuvesConfigEco.config || !cuvesConfigEco.config[cle] || cuvesConfigEco.config[cle].actif);
+      const clesActivesEco = NexusCuvesConfig.produitsActifs(cuvesConfigEco.config, NexusCarburantMoteur.CLES_CARBURANT);   // lot C : aucune cuve supposée
       const effetsParCarburantEco = {};
       await Promise.all(clesActivesEco.map(async cle => {
         const livraisons = await NexusCarburantDonnees.chargerLivraisonsCouteesCarburant(nexusClient, SITE_ID, cle, 60);

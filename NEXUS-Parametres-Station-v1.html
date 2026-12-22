@@ -304,6 +304,11 @@
 <script defer src="nexus-favoris.js?v=20261217-retrait"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-cuves-config.js?v=20261222cuv"></script>
+<script defer src="nexus-vocabulaire-cuves.js?v=20261222cuv"></script>
+<script defer src="nexus-parametres-station-cuves.js?v=20261222cuv"></script>
+<script defer src="nexus-vocabulaire-commande.js?v=20261223cmd"></script>
+<script defer src="nexus-parametres-station-commande.js?v=20261223cmd"></script>
 <script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-progression.js?v=20261127-2100"></script>
 <script defer src="nexus-planning-sheets-moteur.js?v=20260904-0104"></script>
@@ -792,10 +797,18 @@
          ------------------------------------------------------------ -->
     <div class="card" id="cardCuvesCarburants">
       <div class="section-label">Cuves & capacités carburants</div>
-      <div class="note">Ces capacités dimensionnent les jauges de stock affichées dans Carburants Performance. Désactivez un carburant que la station ne vend pas — ses jauges disparaissent sans perdre sa configuration.</div>
       <div id="cuvesCarburantsListe"><div class="note">Chargement…</div></div>
       <button class="btn btn-primary" id="sauvegarderCuves">Enregistrer les cuves</button>
       <div class="saved-note" id="savedNoteCuves">Configuration des cuves enregistrée</div>
+    </div>
+
+    <!-- Commande carburant (MULTISITE, lot C) : la section est portée par nexus-parametres-station-commande.js ;
+         la commande ne recommande rien tant que ces réglages ne sont pas confirmés. -->
+    <div class="card" id="cardCommandeCarburant">
+      <div class="section-label">Commande carburant</div>
+      <div id="commandeCarburantReglages"><div class="note">Chargement…</div></div>
+      <button class="btn btn-primary" id="sauvegarderCommande">Enregistrer et confirmer</button>
+      <div class="saved-note" id="savedNoteCommande">Réglages de commande confirmés</div>
     </div>
 
     <!-- ------------------------------------------------------------
@@ -2878,144 +2891,32 @@
   });
 
   // ------------------------------------------------------------
-  // Cuves & capacités carburants (13/08/2026, audit Carburants Pilotage) —
-  // même pattern que Prix carburants ci-dessus : station_config.cuves_
-  // carburants (jsonb), jamais une deuxième copie des valeurs par défaut
-  // (NexusCarburantDonnees.CUVES_PAR_DEFAUT, chargé via nexus-carburant-
-  // donnees.js, Article 11 — une seule vérité). Ordre volontairement
-  // GO/SP95/GNR, identique partout ailleurs dans NEXUS Carburants.
+  // Cuves & capacités carburants : la section est portée par nexus-parametres-station-cuves.js
+  // (MULTISITE, lot C) ; la page ne fait que la monter. Plus aucun repli sur des cuves supposées.
   // ------------------------------------------------------------
-  const ORDRE_CARBURANTS = ['go', 'sp95', 'gnr'];
-  let CUVES_CONFIG_ACTUELLE = null;
+  NexusParametresCuves.monter({
+    zone: document.getElementById('cuvesCarburantsListe'),
+    bouton: document.getElementById('sauvegarderCuves'),
+    noteOk: document.getElementById('savedNoteCuves'),
+    client: nexusClient,
+    siteId: employee.site_id,
+    droitEcriture: true,   // la page entière est réservée à la gestion (nexusRequireGestion plus haut)
+    cuveAHistorique: async (cle, id) => {
+      const r = await nexusClient.from('carburant_reception_mesures').select('id').eq('cuve_id', id).limit(1);
+      if (r.error) throw r.error;
+      return !!(r.data && r.data.length);
+    },
+    surChangement: (config) => { if (typeof synchroniserOrdreCuvesAvecConfig === 'function') synchroniserOrdreCuvesAvecConfig(config); }
+  });
 
-  function renderCuvesCarburants(config) {
-    const zone = document.getElementById('cuvesCarburantsListe');
-    zone.innerHTML = ORDRE_CARBURANTS.map(cle => {
-      const c = config[cle] || NexusCarburantDonnees.CUVES_PAR_DEFAUT[cle];
-      const cuvesHTML = c.cuves.map((cuve, i) => `
-        <div class="row">
-          <label>Nom du réservoir</label>
-          <input type="text" id="cuveLabel_${cle}_${cuve.id}" value="${cuve.label || `Cuve ${i + 1}`}" placeholder="Réservoir ${i + 1}">
-        </div>
-        <div class="row">
-          <label>${cuve.label || `Cuve ${i + 1}`} — litres</label>
-          <input type="number" inputmode="numeric" min="0" step="100" id="cuve_${cle}_${cuve.id}" value="${cuve.capacite != null ? cuve.capacite : ''}">
-        </div>`).join('');
-      return `
-        <div class="toggle-row" style="margin-bottom:10px;">
-          <div class="tr-text">
-            <div class="tr-title">${c.label}</div>
-            <div class="tr-desc">${c.cuves.length > 1 ? `${c.cuves.length} cuves — capacité totale ${c.cuves.reduce((s, x) => s + (Number(x.capacite) || 0), 0).toLocaleString('fr-FR')} L` : `Capacité ${Math.round(Number(c.cuves[0].capacite) || 0).toLocaleString('fr-FR')} L`}</div>
-          </div>
-          <label class="toggle-switch">
-            <input type="checkbox" class="cuve-actif" data-carb="${cle}" ${c.actif ? 'checked' : ''}>
-            <span class="toggle-track"></span>
-            <span class="toggle-thumb"></span>
-          </label>
-        </div>
-        <div class="cuves-detail" id="cuvesDetail_${cle}" style="${c.actif ? '' : 'opacity:0.4;'} margin:0 0 16px;">${cuvesHTML}</div>
-      `;
-    }).join('');
-    zone.querySelectorAll('.cuve-actif').forEach(chk => {
-      chk.addEventListener('change', () => {
-        document.getElementById(`cuvesDetail_${chk.dataset.carb}`).style.opacity = chk.checked ? '1' : '0.4';
-        // Activer/désactiver un carburant change aussitôt les cuves
-        // disponibles pour "Ordre de jaugeage" plus bas (16/08/2026) —
-        // voir synchroniserOrdreCuvesAvecConfig.
-        if (typeof synchroniserOrdreCuvesAvecConfig === 'function') synchroniserOrdreCuvesAvecConfig(lireConfigCuvesFormulaire());
-      });
-    });
-    // Nom du réservoir tapé en direct -> reflété aussitôt dans le libellé
-    // du champ capacité juste en dessous (comportement d'origine), ET dans
-    // la liste "Ordre de jaugeage (Veeder-Root)" plus bas sur cet écran
-    // (16/08/2026, demande de Frédéric : "l'ordre de jaugeage doit
-    // reprendre les noms des réservoirs donnés pour être sûr de ne pas
-    // avoir de confusion" — jusqu'ici cette liste restait figée sur le nom
-    // chargé au démarrage de la page et ne se mettait jamais à jour tant
-    // qu'on ne rechargeait pas complètement l'écran, même après avoir
-    // renommé et enregistré un réservoir ici). Sans attendre l'enregis-
-    // trement, pour que le manager voie tout de suite le nom qui sera
-    // utilisé pendant une réception.
-    zone.querySelectorAll('[id^="cuveLabel_"]').forEach(inputLabel => {
-      inputLabel.addEventListener('input', () => {
-        const idCapacite = inputLabel.id.replace('cuveLabel_', 'cuve_');
-        const champCapacite = document.getElementById(idCapacite);
-        if (champCapacite) {
-          const labelCapacite = champCapacite.closest('.row').querySelector('label');
-          labelCapacite.textContent = `${inputLabel.value || 'Cuve'} — litres`;
-        }
-        if (typeof synchroniserOrdreCuvesAvecConfig === 'function') synchroniserOrdreCuvesAvecConfig(lireConfigCuvesFormulaire());
-      });
-    });
-  }
-
-  // Lit l'état ACTUEL du formulaire "Cuves & capacités carburants" (avant
-  // tout enregistrement) — même construction que dans le gestionnaire de
-  // clic "Enregistrer les cuves" ci-dessous, factorisée ici (16/08/2026)
-  // pour que la synchronisation live d'"Ordre de jaugeage" et la sauvegarde
-  // lisent strictement la même chose (Article 11 — une seule vérité pour
-  // "que contient ce formulaire en ce moment").
-  function lireConfigCuvesFormulaire() {
-    const config = {};
-    ORDRE_CARBURANTS.forEach(cle => {
-      const base = (CUVES_CONFIG_ACTUELLE && CUVES_CONFIG_ACTUELLE[cle]) || NexusCarburantDonnees.CUVES_PAR_DEFAUT[cle];
-      const chkActif = document.querySelector(`.cuve-actif[data-carb="${cle}"]`);
-      const actif = chkActif ? chkActif.checked : base.actif;
-      const cuves = base.cuves.map(cuve => {
-        const champCapacite = document.getElementById(`cuve_${cle}_${cuve.id}`);
-        const val = champCapacite ? champCapacite.value : cuve.capacite;
-        const capacite = parseInt(val, 10);
-        const champLabel = document.getElementById(`cuveLabel_${cle}_${cuve.id}`);
-        const labelSaisi = champLabel ? (champLabel.value || '').trim() : '';
-        return { id: cuve.id, label: labelSaisi || cuve.label, capacite: isNaN(capacite) ? cuve.capacite : capacite };
-      });
-      config[cle] = { actif, label: base.label, cuves };
-    });
-    return config;
-  }
-
-  (async function initCuvesCarburants() {
-    const { config } = await NexusCarburantDonnees.chargerCuvesConfig(nexusClient, employee.site_id);
-    CUVES_CONFIG_ACTUELLE = config;
-    renderCuvesCarburants(config);
-  })();
-
-  document.getElementById('sauvegarderCuves').addEventListener('click', async () => {
-    const btn = document.getElementById('sauvegarderCuves');
-    const config = {};
-    let erreur = false;
-    ORDRE_CARBURANTS.forEach(cle => {
-      const base = (CUVES_CONFIG_ACTUELLE && CUVES_CONFIG_ACTUELLE[cle]) || NexusCarburantDonnees.CUVES_PAR_DEFAUT[cle];
-      const actif = document.querySelector(`.cuve-actif[data-carb="${cle}"]`).checked;
-      const cuves = base.cuves.map(cuve => {
-        const val = document.getElementById(`cuve_${cle}_${cuve.id}`).value;
-        const capacite = parseInt(val, 10);
-        if (isNaN(capacite) || capacite <= 0) erreur = true;
-        const labelSaisi = (document.getElementById(`cuveLabel_${cle}_${cuve.id}`).value || '').trim();
-        return { id: cuve.id, label: labelSaisi || cuve.label, capacite: isNaN(capacite) ? cuve.capacite : capacite };
-      });
-      config[cle] = { actif, label: base.label, cuves };
-    });
-    if (erreur) { alert('Renseignez une capacité positive pour chaque cuve active.'); return; }
-    btn.disabled = true;
-    // N'écrit que cuves_carburants : `ON CONFLICT DO UPDATE` ne touche que les
-    // colonnes citées, chaque réglage garde donc son propre écrivain. Jusqu'au
-    // 03/10/2026 cet upsert relisait puis réécrivait horaires et prix_carburants,
-    // et écrasait un prix enregistré entre-temps depuis un autre écran.
-    const { error } = await nexusClient.from('station_config').upsert(
-      { site: employee.site_id, cuves_carburants: config, updated_at: new Date().toISOString() },
-      { onConflict: 'site' }
-    );
-    btn.disabled = false;
-    if (error) { console.error('Enregistrement cuves_carburants:', error); alert('Erreur — réessayez.'); return; }
-    CUVES_CONFIG_ACTUELLE = config;
-    // "Ordre de jaugeage" plus bas doit refléter ces noms/activations tout
-    // juste enregistrés, sans attendre un rechargement complet de la page
-    // (16/08/2026 — voir synchroniserOrdreCuvesAvecConfig).
-    if (typeof synchroniserOrdreCuvesAvecConfig === 'function') synchroniserOrdreCuvesAvecConfig(config);
-    const note = document.getElementById('savedNoteCuves');
-    note.style.display = 'block';
-    setTimeout(() => note.style.display = 'none', 3000);
+  // Commande carburant : réglages de commande, confirmés par la station (MULTISITE, lot C).
+  NexusParametresCommande.monter({
+    zone: document.getElementById('commandeCarburantReglages'),
+    bouton: document.getElementById('sauvegarderCommande'),
+    noteOk: document.getElementById('savedNoteCommande'),
+    client: nexusClient,
+    siteId: employee.site_id,
+    droitEcriture: true   // la page entière est réservée à la gestion (nexusRequireGestion plus haut)
   });
 
   // ------------------------------------------------------------

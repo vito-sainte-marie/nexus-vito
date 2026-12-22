@@ -154,11 +154,12 @@ verifier('contre-témoin : rejoindre prix_carburants à l’upsert des cuves est
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.copyFileSync(path.resolve(RACINE, f), path.join(dir, rel));
     }
-    const cible = path.join(dir, ECRAN_PROPRIETAIRE);
+    // lot C : l'écriture des cuves vit dans le module de section, plus dans la page.
+    const cible = path.join(dir, 'nexus-parametres-station-cuves.js');
     const src = fs.readFileSync(cible, 'utf8');
-    const ancre = '{ site: employee.site_id, cuves_carburants: config, updated_at:';
+    const ancre = '{ site: siteId, cuves_carburants: config, updated_at:';
     assert.strictEqual(src.split(ancre).length - 1, 1, 'ancre du contre-témoin non unique ou absente');
-    fs.writeFileSync(cible, src.replace(ancre, '{ site: employee.site_id, cuves_carburants: config, prix_carburants: p, updated_at:'));
+    fs.writeFileSync(cible, src.replace(ancre, '{ site: siteId, cuves_carburants: config, prix_carburants: p, updated_at:'));
     const muté = porteursHoraires(dir);
     assert.strictEqual(muté.multiples.length, 1, 'la mutation n’a pas été vue : ' + JSON.stringify(muté.multiples));
   } finally {

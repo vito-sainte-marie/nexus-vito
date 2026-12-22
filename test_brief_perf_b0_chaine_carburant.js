@@ -21,18 +21,21 @@ function charger(fichiers, extra) {
     gnr:  [{ litres: 800, cout: 0.95 }],
   };
   const journal = [];
+  // lot C : la configuration des cuves vient de NexusCuvesConfig ; ici GO et SP95 ont une cuve, le GNR n'est pas déclaré.
+  const CUVES = charger(['nexus-cuves-config.js']).NexusCuvesConfig;
+  const CONFIG = { go: { actif: true, label: 'Gasoil', cuves: [{ id: 'cuve1', label: 'Cuve 1', capacite: 5000 }] }, sp95: { actif: true, label: 'SP', cuves: [{ id: 'cuve1', label: 'Cuve 1', capacite: 5000 }] } };
+  CUVES.charger = async () => ({ config: CONFIG, aConfigurer: false, erreur: false });
   const D = {
     chargerControleJour: async () => ({ parCarburant: { go: { stockPhysiqueAffiche: 5000 }, sp95: { stockPhysiqueAffiche: 3000 }, gnr: { stockPhysiqueAffiche: 1000 } } }),
     chargerVentesPeriode: async () => ({ ventes: { go: 100, sp95: 50, gnr: 10 } }),
-    chargerCuvesConfig: async () => ({ config: { gnr: { actif: false } } }),
     chargerPrixCarburantsCourant: async () => ({ go: 1.8, sp95: 1.95, gnr: 1.2 }),
     chargerLivraisonsCouteesCarburant: async (c, s, cle, lim) => { journal.push([cle, lim]); return LIV[cle]; },
   };
   // Version de référence : l'enchaînement séquentiel d'origine, recopié.
   async function sequentiel() {
     const controle = await D.chargerControleJour();
-    const cuvesConfig = await D.chargerCuvesConfig();
-    const clesActives = M.CLES_CARBURANT.filter(cle => !cuvesConfig.config || !cuvesConfig.config[cle] || cuvesConfig.config[cle].actif);
+    const cuvesConfig = await CUVES.charger();
+    const clesActives = CUVES.produitsActifs(cuvesConfig.config, M.CLES_CARBURANT);
     const prixVente = await D.chargerPrixCarburantsCourant();
     const effets = {};
     await Promise.all(clesActives.map(async cle => {
@@ -43,7 +46,7 @@ function charger(fichiers, extra) {
     return M.resumerEffetPrixCarburants(effets);
   }
   const g = charger(['nexus-brief-donnees.js'], {
-    NexusCarburantMoteur: M, NexusCarburantDonnees: D,
+    NexusCarburantMoteur: M, NexusCarburantDonnees: D, NexusCuvesConfig: CUVES,
     nexusDecalerJour: (j) => j, nexusAujourdhui: () => '2026-11-26',
   });
   const B = g.NexusBriefDonnees;

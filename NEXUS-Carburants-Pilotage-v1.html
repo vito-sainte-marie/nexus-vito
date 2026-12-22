@@ -31,6 +31,8 @@
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-cuves-config.js?v=20261222cuv"></script>
+<script defer src="nexus-vocabulaire-cuves.js?v=20261222cuv"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -1540,8 +1542,8 @@
   async function chargerControleEtAutonomie() {
     // Bloc « Ventes » (refonte 08/11/2026) : lignes déjà lues par la moyenne, aucune requête de plus.
     let lignesVentes7j = [];
-    const [{ config }, controle, consoMoyenne, derniersControles, statutJaugeageJour] = await Promise.all([
-      NexusCarburantDonnees.chargerCuvesConfig(nexusClient, SITE_ID),
+    const [{ config, aConfigurer, erreur: cuvesIllisibles }, controle, consoMoyenne, derniersControles, statutJaugeageJour] = await Promise.all([
+      NexusCuvesConfig.charger(nexusClient, SITE_ID),
       NexusCarburantDonnees.chargerControleJour(nexusClient, SITE_ID, todayISO()),
       NexusCarburantDonnees.chargerConsommationJournaliereMoyenne(nexusClient, SITE_ID, todayISO(), 7, (l) => { lignesVentes7j = l; }),
       // Sprint C6 (audit §10) : badge de qualité par carburant — lit la
@@ -1553,7 +1555,10 @@
       // confondait les deux dans le même "Non saisi" générique.
       NexusCarburantDonnees.chargerStatutJaugeageJour(nexusClient, SITE_ID, todayISO()),
     ]);
-    CUVES_CONFIG = config;
+    // MULTISITE lot C : plus aucune cuve supposée. Sans configuration (ou si elle n'a pas pu être lue), la page n'invente rien :
+    // elle rend UNE carte d'état (afficherCuvesAConfigurer) et ne calcule ni stock, ni autonomie, ni commande.
+    CUVES_CONFIG = config || {};
+    if (aConfigurer || cuvesIllisibles) return { aConfigurer: !!aConfigurer, cuvesIllisibles: !!cuvesIllisibles, cuvesConfig: {}, aucunReleve: true };
 
     // Correctif (20/08/2026, demande de Frédéric : "les cartes du haut
     // restent ancrées sur le relevé précédent alors que NEXUS connaît déjà
@@ -1697,6 +1702,24 @@
             <div class="carb-ventes-ligne"><span>Vendu hier</span><span class="val">${hierTxt}</span></div>
             <div class="carb-ventes-ligne carb-ventes-moyenne"><span>Moyenne vendue</span><span class="val">${moyTxt}</span></div>
             ${couv}`;
+  }
+
+  // MULTISITE lot C : une station sans cuve enregistrée (ou dont la configuration n'a pas pu être lue) voit UNE carte
+  // d'état à la place de toute la page : aucun stock en pourcentage, aucune autonomie, aucune commande, aucun chiffre inventé.
+  // Le bouton mène à la section Cuves de Paramètres station (la page entière est réservée aux managers et au gérant).
+  function afficherCuvesAConfigurer(ctx) {
+    const V = NexusVocabCuves;
+    document.querySelectorAll('section.sec, .quick-nav, #rattrapageZone, .topacts').forEach(el => { if (el.id !== 'sec-situation') el.style.display = 'none'; });
+    const statut = document.getElementById('releveStatutJour'); if (statut) statut.style.display = 'none';
+    const badge = document.getElementById('badgeRegimeGestion'); if (badge) badge.textContent = '';
+    const legende = document.getElementById('jaugeLegende'); if (legende) legende.style.display = 'none';
+    const zone = document.getElementById('situationZone');
+    const e = ctx.cuvesIllisibles ? V.lectureImpossible : V.aConfigurer;
+    zone.innerHTML = `<div class="controle-vide cuves-a-configurer" role="status" style="text-align:left;">
+      <div class="controle-carburant-titre"><span>${echapperTexte(e.titre)}</span>${ctx.cuvesIllisibles ? '' : `<span class="pastille">${echapperTexte(V.aConfigurer.badge)}</span>`}</div>
+      <p>${echapperTexte(e.motif)}</p>
+      ${ctx.cuvesIllisibles ? '' : `<p>${echapperTexte(V.aConfigurer.detail)}</p><a class="btn-cta" id="btnConfigurerCuves" href="NEXUS-Parametres-Station-v1.html#cardCuvesCarburants">${echapperTexte(V.aConfigurer.bouton)}</a>`}
+    </div>`;
   }
 
   function renderSituation(ctx) {
@@ -3542,7 +3565,7 @@ function htmlEtatCommande(cle, opts) {
     overlay.style.display = 'flex';
     modal.innerHTML = '<div class="loading">Chargement…</div>';
     const M = NexusCarburantMoteur;
-    const cles = M.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+    const cles = NexusCuvesConfig.produitsActifs(CUVES_CONFIG, M.CLES_CARBURANT);
     // Réutilise le contrôle déjà chargé pour "aujourd'hui" (Situation
     // aujourd'hui) plutôt que de le requêter deux fois — pour une date
     // passée (cliquée depuis Historique), on charge à la demande.
@@ -4735,7 +4758,7 @@ function htmlEtatCommande(cle, opts) {
     const zone = document.getElementById('analyseZone');
     if (!zone) return;
     const M = NexusCarburantMoteur;
-    const cles = M.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+    const cles = NexusCuvesConfig.produitsActifs(CUVES_CONFIG, M.CLES_CARBURANT);
     const receptionDisponible = global_NexusReceptionDonnees_disponible();
     const donnees = {};
     await Promise.all(cles.map(async cle => {
@@ -4825,7 +4848,7 @@ function htmlEtatCommande(cle, opts) {
     const zone = document.getElementById('economieZone');
     if (!zone) return;
     const M = NexusCarburantMoteur;
-    const cles = M.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+    const cles = NexusCuvesConfig.produitsActifs(CUVES_CONFIG, M.CLES_CARBURANT);
     const prix = await NexusCarburantDonnees.chargerPrixCarburantsCourant(nexusClient, SITE_ID);
     TARIFS_HISTORIQUE = await NexusCarburantDonnees.chargerHistoriqueTarifsAchatTousCarburants(nexusClient, SITE_ID);
     const donnees = {};
@@ -4913,7 +4936,7 @@ function htmlEtatCommande(cle, opts) {
     const panel = document.getElementById('tarifsPanel');
     if (!panel) return;
     const M = NexusCarburantMoteur;
-    const cles = M.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+    const cles = NexusCuvesConfig.produitsActifs(CUVES_CONFIG, M.CLES_CARBURANT);
     const historiqueParCle = cles.map(cle => {
       const liste = (TARIFS_HISTORIQUE && TARIFS_HISTORIQUE[cle]) || [];
       if (!liste.length) return `<div class="controle-carburant-bloc"><div class="controle-carburant-titre"><span>${NOM_CARBURANT[cle]}</span></div><div class="controle-vide" style="margin:0;">Aucun tarif saisi pour l'instant.</div></div>`;
@@ -5137,6 +5160,7 @@ function htmlEtatCommande(cle, opts) {
     // premiers messages) est indépendant de la période — chargé une seule
     // fois, avant la période, pour être immédiatement disponible.
     CONTROLE_CTX = await chargerControleEtAutonomie();
+    if (CONTROLE_CTX.aConfigurer || CONTROLE_CTX.cuvesIllisibles) { afficherCuvesAConfigurer(CONTROLE_CTX); return; }
     renderSituation(CONTROLE_CTX);
     renderStatutReleveDuJour(CONTROLE_CTX);
     renderLectureNexus();
