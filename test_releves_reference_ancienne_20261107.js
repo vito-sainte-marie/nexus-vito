@@ -60,8 +60,8 @@ garde('le bandeau n\'apparaît qu\'une fois, sur la première pompe, avec la dat
   h => /const bandeauRefAncienne = \(refAncienne && pompe === 1\) \? `[^`]*Dernier relevé validé : \$\{esc\(R\.libelleReference[^`]*saisissez les 7 chiffres de chaque compteur/.test(h),
   '(refAncienne && pompe === 1)', '(refAncienne)');
 garde('le bandeau est placé avant le premier champ',
-  h => /\$\{bandeauRefAncienne\}\$\{R\.ORDRE_PHYSIQUE\[pompe\]\.map/.test(h),
-  '${bandeauRefAncienne}${R.ORDRE_PHYSIQUE', '${R.ORDRE_PHYSIQUE');
+  h => /\$\{bandeauRefAncienne\}\$\{D\.ORDRE_PHYSIQUE\[pompe\]\.map/.test(h),
+  '${bandeauRefAncienne}${D.ORDRE_PHYSIQUE', '${D.ORDRE_PHYSIQUE');
 garde('l\'alerte d\'écart dit « depuis le … » sur plusieurs jours',
   h => /Écart depuis le \$\{esc\(R\.libelleReference\(refAncienne\.date, refAncienne\.moment\)\)\}, sur plusieurs jours/.test(h),
   'Écart depuis le', 'Écart de nuit depuis le');

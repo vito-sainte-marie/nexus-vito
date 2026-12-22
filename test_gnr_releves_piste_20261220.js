@@ -43,7 +43,7 @@ function epreuves(S) {
     || assert.deepStrictEqual(plat(R.ORDRE_PHYSIQUE[1]), ['GO', 'SP']) || assert.strictEqual(R.CLE_GNR, '5-GNR'));
   ep('G1 la saisie compte cinq pompes sans le chiffre 4 écrit en dur (suivante, retour, envoi, titre)', () => {
     const h = S.page;
-    assert.ok(/const DERNIERE_POMPE = Math\.max\(\.\.\.R\.POMPES\);/.test(h));
+    assert.ok(/let DERNIERE_POMPE = 1;/.test(h) && /DERNIERE_POMPE = Math\.max\(\.\.\.D\.POMPES\)/.test(h));
     assert.ok(/Pompe \$\{pompe\} sur \$\{DERNIERE_POMPE\}/.test(h) && /pompe < DERNIERE_POMPE \? 'Pompe suivante'/.test(h) && /pompe = DERNIERE_POMPE; \} else pompe--/.test(h) && /synchroniser\(jusqua = DERNIERE_POMPE\)/.test(h));
     assert.ok(!/sur 4 ·|pompe < 4|jusqua = 4|pompe = 4;/.test(h)); });
   ep('G1 le GNR a sa classe de couleur dans la saisie, la revue et la recopie (pas celle du SP)', () => {
@@ -62,7 +62,7 @@ function epreuves(S) {
     R.ordreRecopieDecenium().filter(l => l.produit !== 'GNR').forEach(l => assert.strictEqual(R.libelleRecopie(l), null));
     assert.strictEqual(R.libelleRecopie({ pompe: 2, produit: 'GNR' }), null); assert.strictEqual(R.libelleRecopie(null), null); });
   ep('G2 la page recopie le GNR comme les autres lignes : coche, valeur à six chiffres, libellé du module', () => {
-    const h = S.page; assert.ok(/const rep = R\.libelleRecopie\(l\)/.test(h) && /esc\(rep\)/.test(h));
+    const h = S.page; assert.ok(/const rep = R\.libelleRecopie\(l, D\)/.test(h) && /esc\(rep\)/.test(h));
     assert.ok(!/produit === 'GNR'|class="ligne gnr"|hors service/.test(h)); });
 
   // 3. Référence = dernière fin de quart GNR
@@ -86,9 +86,9 @@ function epreuves(S) {
     assert.strictEqual(R.referenceGnr([rel('2026-12-19', 'fin_q2', null), rel('2026-12-17', 'fin_q2', '0000009')]).valeur, '0000009');
     assert.strictEqual(String(Number('0001234')).padStart(7, '0'), '0001234'); });
   ep('G3 la page lit la référence GNR dans les fins de quart enregistrées, la supprime d\'abord, ne la prend jamais d\'une constante', () => {
-    const h = S.page; assert.ok(/delete precedents\[R\.CLE_GNR\]/.test(h) && /\.in\('moment', R\.MOMENTS_FIN\)/.test(h) && /\.eq\('carburant_index_valeurs\.produit', 'GNR'\)/.test(h) && /R\.referenceGnr\(/.test(h) && /precedents\[R\.CLE_GNR\] = Number\(ref\.valeur\)/.test(h)); });
+    const h = S.page; assert.ok(/delete precedents\[D\.CLE_GNR\]/.test(h) && /\.in\('moment', R\.MOMENTS_FIN\)/.test(h) && /\.eq\('carburant_index_valeurs\.produit', 'GNR'\)/.test(h) && /R\.referenceGnr\(/.test(h) && /precedents\[D\.CLE_GNR\] = Number\(ref\.valeur\)/.test(h)); });
   ep('G3 une référence GNR ancienne force la saisie complète, comme les autres compteurs', () =>
-    assert.ok(/!\(k === R\.CLE_GNR && refGnrAncienne\)/.test(S.page) && /refGnrAncienne = R\.estDebut\(moment\) && R\.referenceAncienne\(ref\.date, date, moment\)/.test(S.page)));
+    assert.ok(/!\(k === D\.CLE_GNR && refGnrAncienne\)/.test(S.page) && /refGnrAncienne = R\.estDebut\(moment\) && R\.referenceAncienne\(ref\.date, date, moment\)/.test(S.page)));
 
   // 4. Premier relevé : sept chiffres
   ep('G4 sans référence, le début de quart exige les 7 chiffres : 2 chiffres, 6 chiffres, vide refusés', () => {
@@ -100,7 +100,7 @@ function epreuves(S) {
     assert.strictEqual(R.evaluerDebut('0001234', '34').statut, 'confirmee_deux_chiffres'));
   ep('G4 la phrase du premier relevé explique l\'absence de référence, et la page l\'affiche pour le GNR seul, sans constante', () => {
     assert.ok(/Premier relevé du GNR/.test(R.PHRASE_PREMIER_RELEVE_GNR) && /7 chiffres/.test(R.PHRASE_PREMIER_RELEVE_GNR) && !/[—–]/.test(R.PHRASE_PREMIER_RELEVE_GNR));
-    assert.ok((S.page.match(/k === R\.CLE_GNR \? R\.PHRASE_PREMIER_RELEVE_GNR/g) || []).length === 2); });
+    assert.ok((S.page.match(/k === D\.CLE_GNR \? R\.PHRASE_PREMIER_RELEVE_GNR/g) || []).length === 2); });
 
   // 5. Complétude
   const valeurs = (recopiees) => { const v = {}; R.ordreRecopieDecenium().forEach(l => { const k = `${l.pompe}-${l.produit}`; v[k] = { id: k, recopiee: recopiees.indexOf(k) >= 0 || recopiees === 'tout' }; }); return v; };
@@ -111,8 +111,8 @@ function epreuves(S) {
     const sansUne = valeurs('tout'); sansUne['3-GO'].recopiee = false; assert.strictEqual(R.recopieComplete(sansUne), false);
     assert.strictEqual(R.recopieComplete({}), false); assert.strictEqual(R.recopieComplete(null), false); });
   ep('G5 la page calcule la complétude par le module, sans écarter le GNR', () => {
-    const h = S.page; assert.ok(/const tous = R\.recopieComplete\(serveur\.valeurs\);/.test(h) && !/produit !== 'GNR'/.test(h));
-    assert.ok(/const complet = R\.POMPES\.every\(p => R\.ORDRE_PHYSIQUE\[p\]\.every\(pr => serveur\.valeurs\[`\$\{p\}-\$\{pr\}`\]\)\)/.test(h)); });
+    const h = S.page; assert.ok(/const tous = R\.recopieComplete\(serveur\.valeurs, D\);/.test(h) && !/produit !== 'GNR'/.test(h));
+    assert.ok(/const complet = D\.POMPES\.every\(p => D\.ORDRE_PHYSIQUE\[p\]\.every\(pr => serveur\.valeurs\[`\$\{p\}-\$\{pr\}`\]\)\)/.test(h)); });
 
   // 6. La constante a disparu
   ep('G6 ni GNR_INDEX_REFERENCE, ni le chiffre figé, ni la pastille « hors service » dans aucun fichier servi', () => {
@@ -149,11 +149,11 @@ function epreuves(S) {
     assert.strictEqual(R.estSeptChiffres('123456'), false); });
   ep('G9 la page convertit toujours avec la clé du compteur (envoi, correction tracée, aide à la saisie, recopie)', () => {
     const h = S.page; assert.strictEqual((h.match(/R\.convertirSeptVersSix\(/g) || []).length, 4);
-    assert.strictEqual((h.match(/R\.convertirSeptVersSix\([^)]*, k\)/g) || []).length, 4);
+    assert.strictEqual((h.match(/R\.convertirSeptVersSix\([^)]*, k, D\)/g) || []).length, 4);
     assert.ok(/valeur_decenium: c\.valeurDecenium, troncature_sans_perte: c\.troncatureSansPerte/.test(h) && /p_nouvelle_valeur_decenium: c\.valeurDecenium, p_troncature_sans_perte: c\.troncatureSansPerte/.test(h));
     assert.ok(/Decenium \(\$\{c\.chiffres\} chiffres\)/.test(h) && /recopiez les 7 chiffres/.test(h)); });
   ep('G9 le sous-titre de la recopie est celui de Guardian ; l\'ancien ne revient pas', () => {
-    assert.ok(S.page.includes('Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4. La coche'));
+    assert.ok(/Ordre Decenium : \$\{esc\(D\.ORDRE_DECENIUM\.map\(k => window\.NexusPompesConfiguration\.libelleLigneDecenium\(k, D\)\)\.join\(', '\)\)\}\. La coche/.test(S.page));
     assert.ok(!/pour chaque pompe, SP puis GO, puis GNR/.test(S.page)); });
 
   // 8. Contraste et version
@@ -210,22 +210,22 @@ async function jouer(S) { const rouges = []; for (const [nom, f] of epreuves(S))
   await mut('G3 une valeur de 6 chiffres sert de référence', 'mod', '.filter(estSeptChiffres)[0]', '.filter(x => x.length >= 6)[0]', 'G3');
   await mut('G3 les espaces ne sont pas retirés', 'mod', '.map(x => String(x.valeur_sept_chiffres == null ? \'\' : x.valeur_sept_chiffres).trim())', '.map(x => String(x.valeur_sept_chiffres == null ? \'\' : x.valeur_sept_chiffres))', 'G3');
   await mut('G3 une constante revient sans fin de quart GNR', 'mod', 'return meilleur ? { valeur: meilleur.valeur, date: meilleur.date, moment: meilleur.moment } : null;', "return meilleur ? { valeur: meilleur.valeur, date: meilleur.date, moment: meilleur.moment } : { valeur: '1191213', date: null, moment: null };", 'G3');
-  await mut('G3 la page garde une ancienne référence GNR', 'page', 'delete precedents[R.CLE_GNR];', '', 'G3');
+  await mut('G3 la page garde une ancienne référence GNR', 'page', 'delete precedents[D.CLE_GNR];', '', 'G3');
   await mut('G3 la page lit aussi les débuts de quart', 'page', ".in('moment', R.MOMENTS_FIN)", ".in('moment', R.MOMENTS)", 'G3');
-  await mut('G3 une référence GNR ancienne reste en contrôle rapide', 'page', ' && !(k === R.CLE_GNR && refGnrAncienne)', '', 'G3');
+  await mut('G3 une référence GNR ancienne reste en contrôle rapide', 'page', ' && !(k === D.CLE_GNR && refGnrAncienne)', '', 'G3');
   // 4 : premier relevé
   await mut('G4 sans référence, 2 chiffres suffisent', 'mod', 'if (!estSeptChiffres(reference)) {', 'if (false) {', 'G4');
   await mut('G4 sans référence, 6 chiffres suffisent', 'mod', "return estSeptChiffres(s)\n        ? { statut: 'indisponible'", "return s.length >= 6\n        ? { statut: 'indisponible'", 'G4');
   await mut('G4 la phrase du premier relevé disparaît', 'mod', "Premier relevé du GNR : il n\\'y a pas encore de référence. Saisissez", "Saisissez", 'G4');
-  await mut('G4 la page n\'explique pas le premier relevé (début)', 'page', "k === R.CLE_GNR ? R.PHRASE_PREMIER_RELEVE_GNR : 'Référence indisponible", "false ? '' : 'Référence indisponible", 'G4');
+  await mut('G4 la page n\'explique pas le premier relevé (début)', 'page', "k === D.CLE_GNR ? R.PHRASE_PREMIER_RELEVE_GNR : 'Référence indisponible", "false ? '' : 'Référence indisponible", 'G4');
   // 5 : complétude
-  await mut('G5 la complétude ignore le GNR (module)', 'mod', 'return ordreRecopieDecenium().every(l =>', "return ordreRecopieDecenium().filter(l => l.produit !== 'GNR').every(l =>", 'G5');
-  await mut('G5 la page ignore le GNR dans la complétude', 'page', 'const tous = R.recopieComplete(serveur.valeurs);', "const tous = R.ordreRecopieDecenium().filter(l => l.produit !== 'GNR').every(l => serveur.valeurs[`${l.pompe}-${l.produit}`] && serveur.valeurs[`${l.pompe}-${l.produit}`].recopiee);", 'G5');
-  await mut('G5 la validation n\'attend pas le GNR', 'page', 'const complet = R.POMPES.every(p => R.ORDRE_PHYSIQUE[p].every(pr => serveur.valeurs[`${p}-${pr}`]));', 'const complet = R.POMPES.every(p => R.ORDRE_PHYSIQUE[p].every(pr => pr === \'GNR\' || serveur.valeurs[`${p}-${pr}`]));', 'G5');
+  await mut('G5 la complétude ignore le GNR (module)', 'mod', 'return ordreRecopieDecenium(disp).every(l =>', "return ordreRecopieDecenium(disp).filter(l => l.produit !== 'GNR').every(l =>", 'G5');
+  await mut('G5 la page ignore le GNR dans la complétude', 'page', 'const tous = R.recopieComplete(serveur.valeurs, D);', "const tous = R.ordreRecopieDecenium().filter(l => l.produit !== 'GNR').every(l => serveur.valeurs[`${l.pompe}-${l.produit}`] && serveur.valeurs[`${l.pompe}-${l.produit}`].recopiee);", 'G5');
+  await mut('G5 la validation n\'attend pas le GNR', 'page', 'const complet = D.POMPES.every(p => D.ORDRE_PHYSIQUE[p].every(pr => serveur.valeurs[`${p}-${pr}`]));', 'const complet = D.POMPES.every(p => D.ORDRE_PHYSIQUE[p].every(pr => pr === \'GNR\' || serveur.valeurs[`${p}-${pr}`]));', 'G5');
   // 6 : constante
   await mut('G6 la constante revient dans le module', 'mod', "  const MOMENTS = [", "  const GNR_INDEX_REFERENCE = 1191213;\n  const MOMENTS = [", 'G6');
   await mut('G6 la pastille « hors service » revient dans la page', 'page', "const tous = R.recopieComplete", "const pastilleHS = 'hors service · référence'; const tous = R.recopieComplete", 'G6');
-  await mut('G6 le chiffre figé revient dans la page', 'page', 'const DERNIERE_POMPE', "const gnrFige = 1191213; const DERNIERE_POMPE", 'G6');
+  await mut('G6 le chiffre figé revient dans la page', 'page', 'let DERNIERE_POMPE', "const gnrFige = 1191213; let DERNIERE_POMPE", 'G6');
   // 7 : retenue
   await mut('G7 la réécriture ne tient pas compte de l\'appui', 'page', 'if (appuiEnCours) { rendreEnAttente = true; return; }', '', 'G7');
   await mut('G7 la réécriture en attente n\'est jamais jouée', 'page', 'if (rendreEnAttente) { rendreEnAttente = false; rendre(); }', '', 'G7');
@@ -241,17 +241,17 @@ async function jouer(S) { const rouges = []; for (const [nom, f] of epreuves(S))
   await mut('G8 la page de l\'accueil garde l\'ancien ?v=', 'app', /nexus-releves-piste\.js\?v=[0-9A-Za-z-]+/, 'nexus-releves-piste.js?v=20261013-2212', 'G8');
   await mut('G8 le GNR est trop pâle en Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', ':root[data-theme="jour"]{--gnr-texte:#F0A8A8}', 'G8');
   await mut('G8 le jeton du GNR n\'a pas de valeur Jour', 'page', ':root[data-theme="jour"]{--gnr-texte:#B91C1C}', '', 'G8');
-  await mut('G9 la troncature s\'applique au GNR', 'mod', 'if (cle === CLE_GNR) return', 'if (false) return', 'G9');
+  await mut('G9 la troncature s\'applique au GNR', 'mod', 'if (chiffres >= 7) return', 'if (false) return', 'G9');
   await mut('G9 le GNR garde 7 chiffres mais perd ses zéros de tête', 'mod', 'valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', "valeurDecenium: String(Number(sept)), troncatureSansPerte: true, chiffreRetire: null, chiffres: 7", 'G9');
   await mut('G9 le GNR est tronqué à 6 chiffres par un second chemin', 'mod', 'valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', 'valeurDecenium: sept.slice(1), troncatureSansPerte: true, chiffreRetire: null, chiffres: 7', 'G9');
-  await mut('G9 SP et GO passent aussi sur 7 chiffres', 'mod', 'if (cle === CLE_GNR) return', 'if (cle) return', 'G9');
-  await mut('G9 un GNR à 6 chiffres est accepté', 'mod', 'if (!estSeptChiffres(sept)) return null;\n    if (cle', 'if (!/^[0-9]{6,7}$/.test(sept)) return null;\n    if (cle', 'G9');
-  await mut('G9 l\'envoi initial convertit sans la clé du compteur', 'page', "const c = R.convertirSeptVersSix(saisies[k], k);\n        const ligne", "const c = R.convertirSeptVersSix(saisies[k]);\n        const ligne", 'G9');
-  await mut('G9 la correction tracée convertit sans la clé', 'page', "const c = R.convertirSeptVersSix(saisies[k], k);\n    const { error }", "const c = R.convertirSeptVersSix(saisies[k]);\n    const { error }", 'G9');
-  await mut('G9 la recopie affiche le GNR sur 6 chiffres', 'page', "R.convertirSeptVersSix(v.valeur_sept_chiffres, k)", "R.convertirSeptVersSix(v.valeur_sept_chiffres)", 'G9');
-  await mut('G9 l\'aide à la saisie dit 6 chiffres pour le GNR', 'page', "R.convertirSeptVersSix(v, k);\n      bloc +=", "R.convertirSeptVersSix(v);\n      bloc +=", 'G9');
-  await mut('G9 l\'ancien sous-titre revient', 'page', 'Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4.', 'Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.', 'G9');
-  await mut('G9 le sous-titre oublie la pompe 5', 'page', '1 GNR (pompe 5), puis les pompes 2 à 4', '1 GNR, puis les pompes 2 à 4', 'G9');
+  await mut('G9 SP et GO passent aussi sur 7 chiffres', 'mod', 'if (chiffres >= 7) return', 'if (cle) return', 'G9');
+  await mut('G9 un GNR à 6 chiffres est accepté', 'mod', 'if (!estSeptChiffres(sept)) return null;\n    const chiffres', 'if (!/^[0-9]{6,7}$/.test(sept)) return null;\n    const chiffres', 'G9');
+  await mut('G9 l\'envoi initial convertit sans la clé du compteur', 'page', "const c = R.convertirSeptVersSix(saisies[k], k, D);\n        const ligne", "const c = R.convertirSeptVersSix(saisies[k]);\n        const ligne", 'G9');
+  await mut('G9 la correction tracée convertit sans la clé', 'page', "const c = R.convertirSeptVersSix(saisies[k], k, D);\n    const { error }", "const c = R.convertirSeptVersSix(saisies[k]);\n    const { error }", 'G9');
+  await mut('G9 la recopie affiche le GNR sur 6 chiffres', 'page', "R.convertirSeptVersSix(v.valeur_sept_chiffres, k, D)", "R.convertirSeptVersSix(v.valeur_sept_chiffres)", 'G9');
+  await mut('G9 l\'aide à la saisie dit 6 chiffres pour le GNR', 'page', "R.convertirSeptVersSix(v, k, D);\n      bloc +=", "R.convertirSeptVersSix(v);\n      bloc +=", 'G9');
+  await mut('G9 l\'ancien sous-titre revient', 'page', 'Ordre Decenium : ${esc(D.ORDRE_DECENIUM.map(k => window.NexusPompesConfiguration.libelleLigneDecenium(k, D)).join(\', \'))}.', 'Ordre Decenium : pour chaque pompe, SP puis GO, puis GNR.', 'G9');
+  await mut('G9 le sous-titre oublie la pompe 5', 'page', '${esc(D.ORDRE_DECENIUM.map(k => window.NexusPompesConfiguration.libelleLigneDecenium(k, D)).join(\', \'))}', '${esc(D.ORDRE_DECENIUM.map(k => k).join(\', \'))}', 'G9');
   console.log((echecs.length ? 'ÉCHEC ' : 'OK ') + nbEp + ' épreuves, ' + nMut + ' mutants');
   if (echecs.length) { echecs.forEach(e => console.log(' - ' + e)); process.exit(1); }
 })();

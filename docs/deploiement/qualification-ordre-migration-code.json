@@ -3347,6 +3347,33 @@
         "blob_migration": "b1197a98b19c125b8a23174c74d360935ff7078b",
         "blob_provenance": "git hash-object supabase/migrations/20261222130000_controle_catalogue_identifier.sql"
       }
+    },
+    "20261223110000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "MULTISITE lot P, les pompes d'une station en configuration (decisions du gerant du 22/12 relayees par Guardian 7934375455, 7934445129, 7934468129, 7946386043, 7946504905) : cree station_pompes (une ligne par pistolet, RLS, ecriture manager et gerant du site, colonnes de reglage seules modifiables, declencheur de coherence), ajoute station_config.decenium_lignes (nullable) et carburant_index_valeurs.chiffres_decenium (colonne GENEREE, longueur de valeur_decenium : aucune ecriture, aucun declencheur, aucune ligne de releve modifiee), pose le jeu initial du site pilote (toute station qui a deja des releves, identique aux constantes de nexus-releves-piste.js), puis remplace quatre contraintes de disposition de carburant_index_valeurs (pompe 1 a 5, pompe 5 si et seulement si GNR, longueur 7 pour le GNR et 6 sinon, GNR sans troncature) par une cle etrangere composite vers station_pompes et deux contraintes structurelles. La contrainte produit (GO, SP, GNR) reste. carburant_index_corriger_valeur est remplacee par create or replace (meme signature, meme SECURITY DEFINER, meme search_path, memes ACL) : seul le controle de longueur lit chiffres_decenium au lieu du produit. Aucun GRANT ni POLICY sur carburant_index_valeurs. Un controle interne arrete la migration si un releve existant n a pas sa ligne de configuration. ORDRE VIS-A-VIS DU CODE : migration d abord. L ancien code ecrit sans connaitre la colonne generee et reste accepte tant que la disposition est celle du site pilote ; le nouveau code lit station_pompes et refuse la saisie sans configuration. Etat atomique_ou_procedure_speciale (migration puis code, voulu ; table append-only reecrite par l ajout de la colonne generee).",
+      "objets_crees": [
+        "table station_pompes",
+        "column station_config.decenium_lignes",
+        "column carburant_index_valeurs.chiffres_decenium",
+        "constraint station_config_decenium_lignes_check",
+        "constraint carburant_index_valeurs_valeur_decenium_check",
+        "constraint carburant_index_valeurs_sans_troncature_check",
+        "constraint carburant_index_valeurs_pompe_config_fk",
+        "fonction station_pompes_coherence()",
+        "trigger station_pompes_coherence",
+        "policy select_station_pompes",
+        "policy insert_station_pompes_manager",
+        "policy update_station_pompes_manager",
+        "policy delete_station_pompes_manager",
+        "fonction carburant_index_corriger_valeur(uuid, text, text, boolean, text, boolean)"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261223110000_retour_multisite_p_pompes.sql",
+      "valide_par": "",
+      "valide_le": "",
+      "trace": "MULTISITE lot P, migration, retour arriere, code et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 563e7adf17884a5a14766bbf1f54d63405701ac0 (git hash-object du fichier). A mesurer sur Test, AVANT d appliquer : lister les triggers, contraintes et politiques de carburant_index_valeurs (fiche, section 8.3), le nombre de lignes de carburant_index_valeurs par site, et verifier que les sites qui ont des releves sont ceux attendus. APRES : station_pompes presente, RLS active, anon et public sans droit ; neuf lignes pour chaque site qui a des releves ; decenium_lignes a 9 pour ces sites ; chiffres_decenium egale a la longueur de valeur_decenium sur toutes les lignes ; les trois contraintes presentes, les quatre anciennes absentes, produit_check conservee ; corps de carburant_index_corriger_valeur (definer, ACL, search_path inchanges, md5 de prosrc releve) ; un releve du site pilote s insere et se corrige ; un site de test cree dans une transaction annulee avec deux pompes, quatre lignes Decenium, 7 chiffres sur SP et GO : accepte pour 1-SP, 1-GO, 2-SP, 2-GO a 7 chiffres, refuse pour la pompe 3, un GNR, 6 chiffres. Production : pas avant jeudi, GO a part du gerant.",
+      "prochaine_action": "Application sur Test par Guardian apres les lectures de la fiche (section 8), mesures ci-dessus, puis remplissage de mesure et de valide_par. Aucune Production avant jeudi ; migration avant code.",
+      "mesure": {}
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
