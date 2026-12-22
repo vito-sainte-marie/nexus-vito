@@ -20,7 +20,7 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la f
 4. **La décision 5 (ouverture d'accès du créateur) repose sur une contradiction du dépôt** : une migration rend `sites.acces_createur_autorise` immuable pour toute identité authentifiée, alors que la page Admin Sites contient un bouton qui l'écrit et que la procédure de mise en route dit que « le créateur la pose ». Selon l'état réel de la base, ce bouton échoue (section 1.5).
 5. **Le dépôt contient plus de constantes de site que la liste du gérant** : une copie de la règle de TVA du site pilote **dans une fonction SQL** (`produits_confirmation_tva`), des fêtes et vacances insérées à la main pour un seul site, un fuseau écrit en dur dans plusieurs fonctions et plusieurs fichiers JavaScript, une tâche planifiée du simulateur de caisse liée à l'identifiant du site pilote, et des pages avec un repli sur ce même identifiant (section 7).
 6. **Avant l'inventaire du 23/12, rien ne se fait en Production.** Après, l'ordre recommandé est : sécurité (lot S, dont S1 peut partir le 24/12 au matin), puis réglages portés par `station_config` (lots E, T), puis cuves (lot C), puis pompes (lot P), puis pages (lot A). Estimations relatives en section 3.
-7. **Les huit questions de la section 4 sont décidées par le gérant (22/12).** Conséquences : le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture) ; la TVA porte sur le territoire Martinique dans les deux copies (JavaScript et SQL) ; les fériés du second site sont repris ; la contrainte d'unicité du prénom se pose en base sans nettoyage préalable (aucun doublon constaté en lecture seule le 22/12). Les cuves du site pilote sont déjà configurées en base avec ses propres réservoirs : **rien à réécrire**, son écran ne passera pas en « Cuves à configurer ». Le second site a une cuve de sans plomb et une cuve de gasoil, **sans GNR** : la section 1.6 liste ce que le code suppose encore et le cas d'essai d'acceptation des lots C et P. Reste ouverte : la disposition des pompes (à fournir hors du dépôt).
+7. **Les huit questions de la section 4 sont décidées par le gérant (22/12).** Conséquences : le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture) ; la TVA porte sur le territoire Martinique dans les deux copies (JavaScript et SQL) ; les fériés du second site sont repris ; la contrainte d'unicité du prénom se pose en base sans nettoyage préalable (aucun doublon constaté en lecture seule le 22/12). Les cuves du site pilote sont déjà configurées en base avec ses propres réservoirs : **rien à réécrire**, son écran ne passera pas en « Cuves à configurer ». Le second site a une cuve de sans plomb et une cuve de gasoil, **sans GNR** : la section 1.6 liste ce que le code suppose encore et le cas d'essai d'acceptation des lots C et P. La disposition des pompes du second site est établie (section 1.7) : une pompe peut porter plusieurs produits, deux pompes sont en service, deux lignes Decenium restent à zéro, pas de GNR.
 
 ---
 
@@ -108,7 +108,7 @@ Le second critère est le seul point contre `station_config` : une ligne absente
 | `ligne_decenium` | libellé de la ligne Decenium **seulement si elle diffère de la pompe physique** (null sinon) : c'est là que vit « pompe 5 sur la ligne 1 GNR » |
 | `chiffres_decenium` | 6 ou 7 |
 | `sans_troncature` | vrai si la valeur Decenium est la valeur à sept chiffres |
-| `actif` | un pistolet retiré n'est pas supprimé |
+| `en_service` | vrai si la pompe est demandée à l'employé. **Une ligne hors service reste dans la table** : elle garde sa place dans la fenêtre Decenium (longueur et ordre) mais n'est jamais saisie. Une pompe porte autant de lignes que de produits ; toutes les lignes d'une même pompe portent la même valeur (épreuve et mutant) |
 
 Les constantes du fichier JavaScript deviennent le **jeu initial du site pilote**, inséré par migration, identique caractère pour caractère, avec une épreuve avant et après (section 2.3).
 
@@ -267,6 +267,61 @@ C'est le point le plus délicat : **le stockage des relevés est en colonnes par
 - **Lot C, « station sans plomb et gasoil, sans GNR »** : avec une configuration à deux produits actifs (une cuve chacun) et le GNR désactivé : (1) aucun écran ne cite un GNR, ni carte, ni prix, ni saisie de point zéro, ni libellé de cuve ; (2) aucun moteur ne calcule sur un produit absent (stock, autonomie, couverture, commande, réception) et aucun zéro n'est fabriqué pour lui ; (3) le stock de gasoil d'une cuve unique n'est pas « inconnu » quand la cuve est mesurée ; (4) le jaugeage ne propose que les cuves configurées ; (5) la commande ne produit aucune ligne pour le GNR. Mutants : remettre `CLES_CARBURANT` à trois produits ; remettre le test de la ligne 78 sur deux colonnes ; réintroduire le repli sur `CUVES_PAR_DEFAUT` ; un écran qui cite « GNR » en dur.
 - **Lot P, « relevés d'index sans GNR »** : avec une configuration de pistolets sans pompe GNR : (1) la page de relevés n'exige aucune valeur GNR et n'affiche ni la ligne « 1 GNR » ni la phrase de premier relevé GNR ; (2) la recopie Decenium suit l'ordre configuré, sans ligne de GNR ; (3) l'insertion d'une valeur GNR est **refusée** par la base pour ce site (clé étrangère) ; (4) la correction d'une valeur lit la longueur configurée ; (5) l'équivalence du site pilote (section 1.3) reste vraie. Mutants : remettre la pompe 5 en dur ; exiger le GNR dans `recopieComplete` ; retirer la clé étrangère.
 
+### 1.7 Cas d'essai du second site, pompes : deux pompes en service sur quatre lignes Decenium, sans GNR
+
+**Disposition établie** (lue par Guardian sur la fenêtre « Volumes Carburant » de Decenium, commentaire 7934445129 ; valeurs génériques, aucune valeur réelle ici). Les lignes de la fenêtre sont, dans l'ordre pompe puis produit : `1 SP`, `1 GO`, `2 SP`, `2 GO`, `3 SP`, `3 GO`, `4 SP`, `4 GO`. **Seules les pompes 1 et 2 sont en service**, chacune délivre SP et GO. Les lignes 3 et 4 existent dans Decenium et restent à zéro (début, fin, volume). Pas de GNR. Les jauges du matin ne portent que SP et GO.
+
+**Quatre conséquences pour le lot P.**
+
+1. **Une pompe porte plusieurs produits.** La clé `(site, pompe, produit)` de `station_pompes` le permet déjà : une ligne par pistolet, deux pistolets sur la pompe 1. L'ordre de saisie suit Decenium : pompe, puis produit, par `position_decenium`.
+2. **Les lignes sans pompe en service ne sont pas demandées à l'employé, et rien n'est déduit du nombre de lignes.** Le site décide quelles pompes sont en service : la colonne `en_service` (section 1.3) le porte. Les lignes de la pompe 3 et de la pompe 4 **restent dans la table** (avec `en_service` faux) : la fenêtre Decenium garde sa longueur et son ordre, la page de recopie les connaît, et l'employé ne les voit pas. Si l'on retirait ces lignes, la configuration ne décrirait plus la fenêtre réelle.
+3. **Le libellé de chaque ligne vient de la configuration, jamais d'une liste figée** : `<n> <produit>`, déduit du numéro de pompe et du produit tant que `ligne_decenium` est nul ; seule une ligne croisée déclarée (la pompe 5 du site pilote sur la ligne « 1 GNR ») le remplace. Le texte d'aide de la page de recopie (aujourd'hui écrit en dur) se construit depuis l'ordre configuré.
+4. **Le site pilote reste identique après migration** : cinq pompes, neuf lignes, toutes en service, ligne « 1 GNR », 7 chiffres pour le GNR. Épreuve d'égalité avant et après (section 1.3).
+
+**Ce que « pompe en service » change aux contraintes de `carburant_index_valeurs`.** Une ligne hors service est **présente dans la configuration mais jamais saisie** : aucune ligne de `carburant_index_valeurs` n'existe pour elle.
+- La clé étrangère composite `(site, pompe, produit, chiffres_decenium)` **ne suffit plus seule** : elle accepterait une valeur pour la pompe 3 (la ligne existe dans la configuration). Il faut en plus refuser l'insertion pour une pompe hors service.
+- **Recommandation : étendre le déclencheur BEFORE INSERT existant** (celui qui copie déjà le site de la déclaration parente) pour refuser une valeur dont le pistolet est hors service. Il est SECURITY INVOKER : la lecture de `station_pompes` suit la politique de lecture du site de l'écrivain (le pompiste lit sa configuration). Échec fermé (toute erreur de lecture refuse). C'est la seule logique de configuration qui quitte la clé étrangère.
+- **Pourquoi pas dans la clé étrangère** : inclure `en_service` dans la clé étrangère interdirait de mettre une pompe hors service tant que des relevés la référencent (la mise à jour de la configuration serait bloquée), alors qu'une pompe qui sort du service ne doit pas effacer ni geler son historique. Une pompe hors service garde ses anciennes valeurs, valides ; elle n'en reçoit plus de nouvelles.
+- **Recopie complète** (`recopieComplete`, `nexus-releves-piste.js:131-132`) : elle ne doit exiger que les lignes en service. Les lignes hors service sont affichées comme « hors service » ou masquées (à confirmer par le gérant, 4.2 point 1), jamais comme manquantes.
+- **Référence du relevé précédent** : `referenceDispo` (`NEXUS-Releves-Piste-v1.html:270`) ne doit pas attendre une valeur précédente pour une ligne hors service.
+- Remise en service d'une pompe : la ligne reprend ses relevés suivants sans rupture d'unicité ; son premier relevé n'a pas de référence précédente récente, la page le dit (phrase de premier relevé, comme celle du GNR aujourd'hui).
+
+**Ma proposition présuppose-t-elle cinq pompes ou un GNR sur la pompe 5 ?** Relecture : non, à condition de tenir ces points (repris en section 2.3, points 10 à 13) :
+- `station_pompes.pompe` est un `smallint` sans borne supérieure ; aucun CHECK de la table ne cite 5 ; le seul CHECK de borne est `pompe >= 1`.
+- La clé étrangère composite ne cite ni 5 ni GNR : elle accepte exactement les lignes configurées pour le site.
+- La longueur Decenium vient de `chiffres_decenium` par pistolet : le 7 du GNR devient une valeur de configuration du site pilote. Le second site saisit 6 (valeur à confirmer par le gérant).
+- Les pompes sont désignées par leur numéro ; pas de nom de pompe (une colonne `libelle` optionnelle si le gérant la veut, jamais une clé).
+- Les cinq contraintes GNR de `20261220120000` disparaissent ; aucune n'est reprise sous une forme qui garderait le chiffre 5.
+
+**Endroits du code qui présupposent cinq pompes, un GNR sur la pompe 5, ou toutes les lignes en service** (`grep` sur `POMPES`, `ORDRE_PHYSIQUE`, `CLE_GNR`, « pompe 5 », « 1 GNR », « quatre ») :
+
+| Où | Ligne | Ce qui est supposé |
+|---|---|---|
+| `nexus-releves-piste.js` | 110-113 | `ORDRE_PHYSIQUE` pour les pompes 1 à 5 et `POMPES = [1, 2, 3, 4, 5]` |
+| `nexus-releves-piste.js` | 114, 117, 119, 163 | `CLE_GNR = '5-GNR'`, ordre Decenium de neuf lignes avec le GNR en troisième, ligne « 1 GNR », 7 chiffres pour cette clé |
+| `nexus-releves-piste.js` | 122-132 | l'ordre de recopie et `recopieComplete` supposent que **toutes** les lignes de `ORDRE_DECENIUM` sont saisies |
+| `nexus-releves-piste.js` | 189, 202, 241 | boucles sur `POMPES` et `ORDRE_PHYSIQUE` : aucune notion de pompe hors service |
+| `nexus-releves-piste.js` | 108-109, 115, 118, 159 | commentaires qui décrivent la disposition du site pilote |
+| `NEXUS-Releves-Piste-v1.html` | 107-108, 219, 224 | pompe courante initiale et `DERNIERE_POMPE` calculée sur `POMPES` : sain si `POMPES` ne contient que les pompes en service |
+| `NEXUS-Releves-Piste-v1.html` | 270-280, 582, 607 | référence GNR chargée, exclue et phrasée par `CLE_GNR` ; `referenceDispo` exige une valeur précédente pour chaque ligne |
+| `NEXUS-Releves-Piste-v1.html` | 668 | **texte en dur** : « Ordre Decenium : 1 SP, 1 GO, 1 GNR (pompe 5), puis les pompes 2 à 4 » |
+| `NEXUS-Releves-Piste-v1.html` | 308, 746 | consignes du jaugeage Veeder-Root : « les quatre volumes » (à construire depuis les cuves configurées) |
+| `NEXUS-Releves-Piste-v1.html` | 300-305 | liste de quatre cuves en dur (section 1.6) |
+| `carburant_index_valeurs` | contraintes de `20261220120000:27-46`, corps de `carburant_index_corriger_valeur` (ligne 72) | pompe de 1 à 5, GNR seulement sur la pompe 5, 6 ou 7 chiffres par produit |
+| `carburant_index_valeurs` | commentaires de `20261016230000` | « les huit index » (quatre pompes, deux produits) : description sans effet de contrainte, à corriger à l'occasion |
+
+**Épreuve d'acceptation du lot P, « station à deux pompes en service sur quatre lignes »** (règle 12.10). Configuration : lignes `1 SP`, `1 GO`, `2 SP`, `2 GO`, `3 SP`, `3 GO`, `4 SP`, `4 GO` ; pompes 1 et 2 en service, pompes 3 et 4 hors service ; 6 chiffres partout ; aucune ligne croisée ; aucun GNR.
+1. La page de relevés propose exactement les pompes 1 et 2, dans l'ordre pompe puis produit, et **ne demande rien** pour les pompes 3 et 4, ni pour un GNR.
+2. Un relevé complet de **quatre** valeurs est accepté ; il n'en exige ni huit ni neuf.
+3. La recopie Decenium suit l'ordre configuré ; les lignes 3 et 4 sont présentes dans la fenêtre (longueur et ordre) mais non demandées ; le texte d'aide affiche l'ordre configuré, jamais celui du site pilote.
+4. La base **refuse** l'insertion d'une valeur pour la pompe 3 (hors service) et pour un GNR (absent de la configuration) ; elle accepte celles des pompes 1 et 2 ; aucune règle ne cite la pompe 5.
+5. Une valeur de 7 chiffres pour un pistolet configuré à 6 est refusée, et inversement ; la correction d'une valeur lit la longueur configurée.
+6. Mise en service de la pompe 3 : ses lignes deviennent saisissables, sans modifier les relevés passés.
+7. Mise hors service de la pompe 2 : acceptée même si elle a des relevés ; ses anciennes valeurs restent lisibles.
+8. **Équivalence du site pilote** : cinq pompes, neuf lignes en service, ligne « 1 GNR », 7 chiffres pour le GNR : mêmes triplets acceptés avant et après, mêmes constantes reconstruites.
+
+Mutants : remettre `POMPES` à cinq pompes ; remettre la clé GNR en dur ; une borne de pompe à 5 ; une longueur Decenium fixée pour tous ; le texte de recopie qui cite « pompe 5 » ; la recopie qui exige les lignes hors service ; le déclencheur qui n'examine pas `en_service` ; une pompe dont les lignes ne portent pas toutes le même `en_service`.
+
 ---
 
 ## 2. Migrations proposées (non écrites)
@@ -297,7 +352,7 @@ Aucun fichier SQL n'est joint. Pour chaque lot : objets, ordre, qualification `g
 
 ### 2.3 Lot P : les pompes
 
-Dans le périmètre (décidé le 22/12). **La disposition du second site (nombre de pompes, produits par pompe, ordre physique, ordre et lignes de la fenêtre Decenium) reste à fournir par le gérant hors du dépôt** : le jeu initial du second site n'est donc pas écrit dans la migration, il se saisit dans Paramètres Station une fois l'écran livré, ou par un geste de console sur GO. Aucun chiffre ni nom de station n'entre dans le dépôt. Le second site ne peut pas enregistrer de relevé de piste tant que sa configuration de pompes est vide (refus par la clé étrangère, message en clair dans la page).
+Dans le périmètre (décidé le 22/12). **Disposition du second site : établie** (lue sur la fenêtre « Volumes Carburant » de Decenium par Guardian, commentaire 7934445129, valeurs génériques, aucun nom ni chiffre réel dans le dépôt) : lignes dans l'ordre pompe puis produit, une pompe portant plusieurs produits ; seules deux pompes sont en service, les autres lignes existent dans Decenium et restent à zéro ; pas de GNR. Le jeu initial du second site n'est pas écrit dans une migration : il se saisit dans Paramètres Station une fois l'écran livré (ou par un geste de console sur GO). Le second site ne peut pas enregistrer de relevé de piste tant que sa configuration de pompes est vide (refus par la clé étrangère, message en clair dans la page).
 
 1. Table `station_pompes` (colonnes de la section 1.3), clé primaire `(site, pompe, produit)`, `unique (site, position_decenium)`, `unique (site, pompe, produit, chiffres_decenium)` (cible de la clé étrangère), `site` référence `sites`.
 2. RLS : lecture par le site (`current_employee_site_id()`), lecture créateur seulement avec `acces_createur_autorise` (même prédicat que `station_config`), écriture par un manager ou un gérant du site, aucune politique DELETE (un pistolet se désactive). Droits de table : `revoke all` à public, anon, authenticated, puis `grant select` et les droits d'écriture ciblés à authenticated ; les colonnes qui ne doivent pas changer (`pompe`, `produit`) le sont par un déclencheur BEFORE UPDATE (leçon des colonnes immuables).
@@ -308,6 +363,10 @@ Dans le périmètre (décidé le 22/12). **La disposition du second site (nombre
 7. Ordre : **table et jeu initial d'abord**, puis la colonne et le renseignement, puis les nouvelles contraintes (en `not valid` puis `validate constraint` si la table est grande), puis le retrait des anciennes ; le code lit la configuration ensuite. L'ancien code continue d'écrire sans `chiffres_decenium` : **il faut un défaut ou un déclencheur** qui renseigne la colonne pendant la transition, sinon l'ancienne page échoue. C'est le point de conception le plus délicat du lot (question à trancher à l'écriture : déclencheur BEFORE INSERT qui renseigne depuis la configuration).
 8. Retour arrière : refuse s'il existe des lignes qui ne tiennent pas dans l'ancien schéma (pompe supérieure à 5, produit autre que GO, SP ou GNR), comme le fait `supabase/retours/20261220120000_retour_gnr_releves_piste.sql`.
 9. Risques : append-only (voir option C, section 1.3) ; `unique_violation` à la pose des clés ; un CHECK qui lirait une fonction exigerait EXECUTE de l'écrivain (écarté) ; 125 migrations ne touchent pas cette table, la dépendance est locale.
+10. **Aucune borne ni aucun produit en dur** : `station_pompes` n'a aucun CHECK qui cite la pompe 5 ou le GNR ; le nombre de lignes est celui des lignes configurées.
+11. **Pompe en service** : le déclencheur BEFORE INSERT de `carburant_index_valeurs` refuse une valeur pour un pistolet hors service (SECURITY INVOKER, échec fermé) ; la clé étrangère ne porte pas `en_service`, pour ne pas bloquer la mise hors service d'une pompe qui a un historique.
+12. Le libellé d'une ligne Decenium se déduit du numéro de pompe et du produit tant que `ligne_decenium` est nul.
+13. Épreuve d'acceptation : « station à deux pompes en service » de la section 1.7, en plus de l'équivalence du site pilote.
 
 ### 2.4 Lot C : les cuves
 
@@ -339,10 +398,10 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 | E | enseigne (colonne, reprise, code, écran Paramètres) | R n'est pas requis | S | non |
 | T | territoire et TVA (colonne, fonction DEFINER, code) | E (même ligne `station_config`, pas obligatoire) | M | revue DEFINER |
 | C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | rien (aucune reprise : le site pilote est déjà configuré) ; épreuve d'acceptation de la section 1.6 | L (le plus grand en écran et en épreuves) | non |
-| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste, jaugeage Veeder-Root) | disposition à fournir (4.2, point 1) | L | oui (RLS, DEFINER modifiée, append-only) |
+| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste, jaugeage Veeder-Root) | disposition établie (1.7) | L | oui (RLS, DEFINER modifiée, append-only) |
 | A | pages (Paramètres Station : Enseigne, Territoire, Pompes, Cuves) | maquettes validées, lots E, T, C, P | M par section | non |
 
-**Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture, décidé le 22/12) ; il est placé après C parce que son écran de configuration n'existe pas encore et que sa disposition reste à fournir hors du dépôt. S3 (prénom unique en base) suit S1 et S2, sur GO, après l'état des doublons en lecture seule. Le lot T reprend aussi les fériés du second site.
+**Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture, décidé le 22/12) ; il est placé après C parce que son écran de configuration n'existe pas encore et que la disposition du second site, établie, se saisit dans cet écran. S3 (prénom unique en base) suit S1 et S2, sur GO, après l'état des doublons en lecture seule. Le lot T reprend aussi les fériés du second site.
 
 **Avant le premier jour du second site (condition d'ouverture)** : S1, S2 (option 1 suffit), E (sinon aucun bandeau, ce qui est acceptable), T (la TVA du second site en dépend, ainsi que ses fériés), C (**obligatoire** : sans lui les écrans de pilotage montrent les cuves du site pilote), **P (obligatoire : le second site relève ses index dès l'ouverture, donc sa configuration de pompes doit exister)**, S3 de préférence avant la création des premiers comptes du second site.
 
@@ -363,7 +422,7 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 
 ### 4.2 Décisions encore ouvertes
 
-1. **Disposition des pompes du second site : à fournir par le gérant, hors du dépôt.** Contenu attendu : nombre de pompes, produits par pompe dans l'ordre physique, ordre et libellés des lignes de la fenêtre Decenium, éventuelle pompe lue sur la ligne d'une autre, nombre de chiffres de chaque compteur. Rien de cela n'entre dans le dépôt, ni nom ni chiffre : la configuration se saisit dans Paramètres Station ou par un geste de console sur GO. Sans elle, le lot P ne peut être testé que sur une disposition fictive.
+1. **Disposition des pompes du second site : établie** (section 2.3 et 1.7). Reste à confirmer par le gérant à la saisie : le nombre de chiffres des compteurs du second site (par défaut 6, comme les sans plomb et gasoil du site pilote) et si une ligne hors service doit être masquée ou affichée grisée dans la page de recopie.
 2. **Forme de l'unicité du prénom (S3)** : recommandation de la section 2.5 (index unique partiel sur `lower(btrim(nom))`, sans neutralisation des accents), à confirmer par le gérant ; l'option avec neutralisation des accents demande une seconde lecture seule.
 3. **Disposition des cuves du second site** : une cuve de sans plomb et une cuve de gasoil, GNR désactivé, saisies par l'écran du lot C (aucune capacité n'entre dans le dépôt).
 4. **Les bandeaux propres à une page** (Cockpit, Contrôle inventaire) sont-ils liés à l'enseigne ou affichés pour toute enseigne ? (section 7.7). Recommandation : liés à l'enseigne, avec une photo par enseigne et par page quand elle existe, sinon pas de bandeau.
@@ -373,7 +432,7 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 
 ## 5. Maquettes à produire et spécification pour l'agent des pages
 
-**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule : la maquette est rédigée par l'agent des pages, dans un fichier à part, `docs/conception/maquettes/multisite-ouverture-2026-12-22.html`, sur la même branche. La section Pompes se maquette avec une **disposition fictive**, la vraie étant à fournir hors du dépôt (section 4.2).
+**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule : la maquette est rédigée par l'agent des pages, dans un fichier à part, `docs/conception/maquettes/multisite-ouverture-2026-12-22.html`, sur la même branche. La section Pompes se maquette avec la disposition établie du second site, en valeurs génériques (quatre lignes Decenium dans l'ordre pompe puis produit, deux pompes en service, deux lignes hors service affichées comme telles, pas de GNR) et celle du site pilote, pour vérifier l'égalité (section 1.7). Une pompe peut porter plusieurs produits ; une pompe hors service n'est pas demandée à l'employé mais garde sa place dans la fenêtre Decenium.
 
 **Spécification en prose pour l'agent des pages** (règles : une carte = une question, pas de tableau sauf outil de travail, premier écran sans défilement, aucun bouton sans destination, un seul niveau de chevron, libellés dans un fichier de lexique, 12.4 aucune formule dans la page).
 
