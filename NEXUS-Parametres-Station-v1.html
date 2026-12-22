@@ -313,6 +313,8 @@
 <script defer src="nexus-paye-moteur.js?v=20261125-2330"></script>
 <script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script defer src="nexus-mise-en-route.js?v=20261220mer6"></script>
+<script defer src="nexus-vocabulaire-enseigne.js?v=20261223ens"></script>
+<script defer src="nexus-parametres-station-enseigne.js?v=20261223ens"></script>
 <script defer src="nexus-vocabulaire-pages-consultees.js?v=20261223pc3-lib"></script>
 </head>
 <body>
@@ -394,6 +396,9 @@
              demande de Frédéric : "très peu modifiés", pas besoin de deux
              cartes pleines). ids/logique JS inchangés
              (afficherProprietesDuSite). -->
+        <!-- MULTISITE lot E : section Enseigne (station_config.enseigne), portée par nexus-parametres-station-enseigne.js. -->
+        <div class="card" id="cardEnseigne"></div>
+
         <!-- MULTISITE-C1 : carte « Mise en route » (gérant, créateur), tant que la station n'est pas prête ; une fois prête, la seule ligne de la carte « Site & forfait ».
              Lecture seule de mise_en_route_etat via nexus-mise-en-route.js ; masquée tant que la lecture n'a pas répondu. -->
         <div class="card" id="cardMiseEnRoute" hidden></div>
@@ -1226,6 +1231,9 @@
       document.body.innerHTML = '<div style="padding:60px 20px; text-align:center; color:var(--text-dim); font-family:var(--sans);">Cet écran est réservé aux managers.</div>';
       return;
     }
+    // MULTISITE lot E : section Enseigne. La page entière est réservée à la gestion (nexusRequireGestion ci-dessus) : le droit d'écriture est celui de la page.
+    NexusParametresEnseigne.monter({ zone: document.getElementById('cardEnseigne'), client: nexusClient, siteId: employee.site_id, droitEcriture: true });
+
     const session = { prenom: employee.nom, role: employee.role };
 
   // ------------------------------------------------------------

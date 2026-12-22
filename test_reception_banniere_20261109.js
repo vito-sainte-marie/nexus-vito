@@ -40,7 +40,7 @@ function executer(src, siteId, search) {
   sandbox.window = sandbox;
   sandbox.window.location = { search };
   vm.createContext(sandbox);
-  vm.runInContext(BAN, sandbox);
+  vm.runInContext(BAN, sandbox); vm.runInContext("NexusBanniereStation.definirEnseigne('vito-sainte-marie', 'vito')", sandbox); // MULTISITE lot E : l'enseigne du site pilote est lue avant le rendu (nexusRequireAuth)
   vm.runInContext(extraireInit(src), sandbox);
   return posé.join('');
 }

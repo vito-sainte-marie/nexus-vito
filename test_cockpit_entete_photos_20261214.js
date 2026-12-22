@@ -21,6 +21,7 @@ function rendu(theme) {
   const doc = { documentElement: { getAttribute: (k) => attrs[k] || null }, head: null, querySelectorAll: () => [], getElementById: () => null };
   const g = { document: doc, window: { location: { search: '' } }, console, URLSearchParams, module: {} }; g.window.document = doc; vm.createContext(g);
   vm.runInContext(lire('nexus-banniere-station.js') + '\nthis.__N = NexusBanniereStation;', g);
+  g.__N.definirEnseigne('vito-sainte-marie', 'vito'); // MULTISITE lot E : l'enseigne du site pilote est lue avant le rendu
   const jour = (CK.match(/jour: '(assets\/cockpit\/[^']+)'/) || [])[1], nuit = (CK.match(/nuit: '(assets\/cockpit\/[^']+)'/) || [])[1];
   return { html: g.__N.html('vito-sainte-marie', { apercu: false, photos: { jour, nuit }, alt: '' }), jour, nuit, autre: g.__N.html('un-autre-site', { apercu: false, photos: { jour, nuit }, alt: '' }) };
 }

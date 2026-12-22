@@ -5,7 +5,7 @@ const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 // Le code de la bannière vit dans nexus-banniere-station.js (partagé avec Paye, 05/11) : l'épreuve et ses mutants portent sur HTML + module.
 const APP = lire('NEXUS-App-v1.html') + '\n/*MODULE*/\n' + lire('nexus-banniere-station.js');
 const extraire = (src) => { const m = src.indexOf('/*MODULE*/'); const mod = src.slice(m + 10).replace(/if \(typeof module[\s\S]*$/, ''); const i = src.indexOf('function sloganDansEntete'); const j = src.indexOf("const hote = document.getElementById('prisePosteHote');", i); return mod + '\n' + src.slice(i, j); };
-const fabrique = (src, search, theme) => new Function('APERCU_BANNIERE_DEMANDE', 'FUSEAU_STATION', 'document', 'MutationObserver', extraire(src) + '; return { banniereAccueilHtml, dateStationHtml };')(/(^|[?&])apercu_banniere=1(&|$)/.test(search), 'Indian/Reunion', { documentElement: { getAttribute: () => theme || 'sombre' }, querySelectorAll: () => [] }, function () { this.observe = () => {}; });
+const fabrique = (src, search, theme) => new Function('APERCU_BANNIERE_DEMANDE', 'FUSEAU_STATION', 'document', 'MutationObserver', extraire(src) + '; NexusBanniereStation.definirEnseigne("vito-sainte-marie", "vito"); return { banniereAccueilHtml, dateStationHtml };')(/(^|[?&])apercu_banniere=1(&|$)/.test(search), 'Indian/Reunion', { documentElement: { getAttribute: () => theme || 'sombre' }, querySelectorAll: () => [] }, function () { this.observe = () => {}; });
 const hrefs = (html) => (html.match(/href="[^"#]*"/g) || []).sort();
 const blocManager = (src) => { const i = src.indexOf('<div data-role="manager" style="display:none;">'); return src.slice(i, i + 6000); };
 const EPREUVES = {
@@ -80,7 +80,7 @@ const EPREUVES = {
   },
   'la photo suit le thème : Jour = jour, Sombre = nuit, une seule image': (s) => {
     assert(s.includes("getAttribute('data-theme') !== 'jour'"));
-    assert(s.includes("'assets/accueil/accueil-station-vito' + (nuit ? '-nuit' : '')"));
+    assert(s.includes("photo: 'assets/accueil/accueil-station-vito',") && s.includes("return e.photo + (nuit ? '-nuit' : '');"));
     assert(s.includes("attributeFilter: ['data-theme']"));
     assert((s.match(/class="am-banniere"><img/g) || []).length === 1);
   },
@@ -88,7 +88,7 @@ const EPREUVES = {
 const MUTANTS = {
   'la photo suit le thème : Jour = jour, Sombre = nuit, une seule image': (s) => s.replace("attributeFilter: ['data-theme']", "attributeFilter: ['class']"),
   'site ViTO : bandeau présent, srcset 800/1200/1600, différé, alt, retrait si l’image échoue': (s) => s.replace('loading="lazy"', ''),
-  'NOUVEAU : bandeau absent pour un site non ViTO, avec ou sans paramètre': (s) => s.replace("['vito-sainte-marie']", "['vito-sainte-marie','nexus-station-test']"),
+  'NOUVEAU : bandeau absent pour un site non ViTO, avec ou sans paramètre': (s) => s.replace("etat.site === siteId ? etat.enseigne : null", "etat.enseigne"),
   'aperçu Test : le paramètre montre le bandeau sur nexus-station-test seulement': (s) => s.replace("siteId === SITE_APERCU_BANNIERE && ", ''),
   'date à l’heure de la station, jamais celle de l’appareil': (s) => s.replace('timeZone: FUSEAU_STATION, ', ''),
   'tout sélecteur ajouté exige le marqueur du bloc dirigeant': (s) => s.replace('body:has(.am-marqueur) .am-date{', '.am-date{'),

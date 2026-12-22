@@ -2,21 +2,53 @@
 // Une seule règle pour les deux pages : mêmes sites, même aperçu sur Test, même photo selon le
 // thème (Jour = photo de jour, Sombre = photo de nuit), même fondu enchaîné. Présentation seulement.
 const NexusBanniereStation = (function () {
-  // Seul point à étendre pour la bannière : la liste des sites qui l'affichent.
-  // Lot futur (note du Guardian, #160) : bannière pour toutes les stations ViTO,
-  // une photo par enseigne (Total, Sol…) choisie dans les Réglages de la station.
-  // Cela demande une donnée par site ou enseigne, un écran de Réglages et une
-  // migration : décisions de Frédéric. Ne pas l'implémenter ici.
-  const SITES_BANNIERE_VITO = ['vito-sainte-marie'];
+  // MULTISITE lot E (décision du gérant du 22/12, Guardian 7946386043 et 7965897906) : la bannière est liée à
+  // l'ENSEIGNE de la station (station_config.enseigne, réglée dans Paramètres station), plus à une liste de sites.
+  // Une seule règle : une station affiche la bannière si son enseigne est dans la liste fermée ci-dessous ; une station
+  // sans enseigne, ou dont l'enseigne n'a pas de photo pour la page demandée, n'affiche rien. Pas de repli.
+  // Ajouter une enseigne = une entrée ici, ses photos, et la même clé dans le CHECK de la colonne (migration).
+  // `photo` : préfixe de la photo d'accueil (suffixes -800, -1200, -1600 et -nuit) ; `pages` : photos propres à une page
+  // (la photo de jour sert de clé) que cette enseigne possède.
+  const ENSEIGNES = {
+    vito: {
+      libelle: 'ViTO',
+      photo: 'assets/accueil/accueil-station-vito',
+      alt: 'La station ViTO de Sainte-Marie : auvent, totem et végétation tropicale',
+      pages: [
+        'assets/cockpit/cockpit-entete-jour-1200.webp',
+        'assets/controle/controle-banniere-jour-1600.webp',
+        'assets/inventaire/inventaire-banniere-sombre.webp',
+        'assets/pompiste/jaugeage-1200.webp',
+        'assets/pompiste/releve-index-1200.webp'
+      ]
+    }
+  };
   const SITE_APERCU_BANNIERE = 'nexus-station-test';
+  // L'enseigne du site de la page, lue par charger() avant tout rendu (nexusRequireAuth l'appelle). Rien tant qu'elle n'est pas lue.
+  const etat = { site: null, enseigne: null };
+  function enseigneValide(v) { return typeof v === 'string' && Object.prototype.hasOwnProperty.call(ENSEIGNES, v.trim().toLowerCase()) ? v.trim().toLowerCase() : null; }
+  function definirEnseigne(siteId, valeur) { etat.site = siteId; etat.enseigne = enseigneValide(valeur); return etat.enseigne; }
+  function enseigneDe(siteId) { return siteId != null && etat.site === siteId ? etat.enseigne : null; }
+  // Lecture de station_config.enseigne (la lecture partagée de la page si elle est chargée, sinon une lecture directe).
+  // Erreur de lecture, ligne absente, valeur hors liste : aucune enseigne, donc aucun bandeau ; jamais de repli sur une enseigne par défaut.
+  async function charger(client, siteId) {
+    try {
+      const r = await (typeof NexusStationConfig !== 'undefined' && NexusStationConfig.colonne
+        ? NexusStationConfig.colonne(client, siteId, 'enseigne')
+        : client.from('station_config').select('enseigne').eq('site', siteId).maybeSingle());
+      if (!r || r.error) { definirEnseigne(siteId, null); return { ok: false, enseigne: null }; }
+      return { ok: true, enseigne: definirEnseigne(siteId, r.data ? r.data.enseigne : null) };
+    } catch (e) { definirEnseigne(siteId, null); return { ok: false, enseigne: null }; }
+  }
   const FONDU_MS = 800;
   // La photo suit le thème actif : Jour = photo de jour, Sombre = photo de nuit. Une seule
   // image est présente à la fois ; elle est remplacée quand nexus-theme.js change data-theme.
   function photoNuit() {
     try { return document.documentElement.getAttribute('data-theme') !== 'jour'; } catch (e) { return true; }
   }
-  function base(nuit) {
-    return 'assets/accueil/accueil-station-vito' + (nuit ? '-nuit' : '');
+  function base(nuit, enseigne) {
+    const e = ENSEIGNES[enseigne || etat.enseigne || 'vito'];
+    return e.photo + (nuit ? '-nuit' : '');
   }
   function srcsetDe(b) {
     return b + '-800.webp 800w, ' + b + '-1200.webp 1200w, ' + b + '-1600.webp 1600w';
@@ -26,8 +58,12 @@ const NexusBanniereStation = (function () {
   function apercuDemande() {
     try { return new URLSearchParams(window.location.search).get('apercu_banniere') === '1'; } catch (e) { return false; }
   }
+  // L'enseigne qui sert la bannière de ce site : la sienne, ou (aperçu de recette sur le site de Test seulement) l'enseigne de référence.
+  function enseigneAffichee(siteId, apercu) {
+    return enseigneDe(siteId) || (siteId === SITE_APERCU_BANNIERE && apercu === true ? 'vito' : null);
+  }
   function siteAvecBanniere(siteId, apercu) {
-    return SITES_BANNIERE_VITO.indexOf(siteId) !== -1 || (siteId === SITE_APERCU_BANNIERE && apercu === true);
+    return enseigneAffichee(siteId, apercu) !== null;
   }
   // Changement de thème : la nouvelle photo est préchargée, puis posée AU-DESSUS de l'ancienne
   // (opacité 0 -> 1, ~800 ms) ; l'ancienne n'est retirée qu'à la fin. La bannière garde sa hauteur
@@ -94,18 +130,21 @@ const NexusBanniereStation = (function () {
   // Le HTML de la bannière : vide hors des sites de la liste (et hors aperçu Test).
   function html(siteId, o) {
     o = o || {};
-    if (!siteAvecBanniere(siteId, o.apercu === true)) return '';
+    const ens = enseigneAffichee(siteId, o.apercu === true);
+    if (!ens) return '';
     if (o.photos && o.photos.jour && o.photos.nuit) {
+      // Photo propre à une page : l'enseigne doit la posséder, sinon pas de bandeau (jamais la photo d'une autre enseigne).
+      if (ENSEIGNES[ens].pages.indexOf(o.photos.jour) === -1) return '';
       // Illustration propre à une page (ex. Contrôle inventaire) : une seule image par thème.
       return '<div class="am-banniere" data-photo-jour="' + o.photos.jour + '" data-photo-nuit="' + o.photos.nuit + '">'
         + '<img src="' + (photoNuit() ? o.photos.nuit : o.photos.jour) + '" width="1600" height="533" decoding="async"'
         + ' alt="' + (o.alt || '') + '" onerror="' + (o.surErreur || '') + 'this.parentNode.remove()"></div>';
     }
-    const b = base(photoNuit());
+    const b = base(photoNuit(), ens);
     return '<div class="am-banniere"><img src="' + b + '-800.webp"'
       + ' srcset="' + srcsetDe(b) + '"'
       + ' sizes="' + o.sizes + '" width="1600" height="800" loading="lazy" decoding="async"'
-      + ' alt="La station ViTO de Sainte-Marie : auvent, totem et végétation tropicale"'
+      + ' alt="' + ENSEIGNES[ens].alt + '"'
       + ' onerror="' + (o.surErreur || '') + 'this.parentNode.remove()"></div>';
   }
   // En-tête commun aux cinq pages Manager (Guardian 6739596255, 09/11/2026) : modèle de Contrôle
@@ -151,6 +190,6 @@ const NexusBanniereStation = (function () {
         .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     } catch (e) {}
   }
-  return { SITES_BANNIERE_VITO, SITE_APERCU_BANNIERE, FONDU_MS, photoNuit, base, apercuDemande, siteAvecBanniere, changerPhoto, html, suivreTheme, sourceTelephone, MEDIA_TELEPHONE, CSS_ENTETE };
+  return { ENSEIGNES, enseigneValide, definirEnseigne, enseigneDe, charger, SITE_APERCU_BANNIERE, FONDU_MS, photoNuit, base, apercuDemande, siteAvecBanniere, changerPhoto, html, suivreTheme, sourceTelephone, MEDIA_TELEPHONE, CSS_ENTETE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NexusBanniereStation;

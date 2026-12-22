@@ -14,7 +14,7 @@
 
   // Colonnes lues par l'accueil (relevé Guardian du 13/12 : pointage, prix, cuves, horaires et fuseau y sont lus au chargement).
   // Petits JSON de configuration ; aucune colonne de paye ni de planning.
-  const COLONNES = ['manager_pointage_requis', 'pointage_actif', 'reception_carburant_role', 'parametres_inventaire', 'horaires', 'jaugeage_carburant_actif', 'fuseau_horaire', 'prix_carburants', 'cuves_carburants'];
+  const COLONNES = ['manager_pointage_requis', 'pointage_actif', 'reception_carburant_role', 'parametres_inventaire', 'horaires', 'jaugeage_carburant_actif', 'fuseau_horaire', 'prix_carburants', 'cuves_carburants', 'enseigne'];  // MULTISITE lot E : l'enseigne de la station (bannière) rejoint la lecture partagée de l'accueil : zéro requête de plus.
   const memo = {};   // site -> promesse de { data, error }
 
   function lireLigne(client, site) {
