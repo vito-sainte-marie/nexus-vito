@@ -267,7 +267,7 @@ async function epreuves(src) {
   // 4. D : aucun signalement avant le geste ; le geste enregistre et revient au scan ; aucune fiche créée.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(8);
     if (appelsSignaler(m).length !== 0) ko('D : rien n’est enregistré avant le geste de la personne');
-    const h = sansTags(m.res()); if (!/Non identifié/.test(h) || !/Aucun produit ne porte ce code/.test(h) || !/Signaler comme non identifié/.test(m.res())) ko('D : « Non identifié », « Aucun produit ne porte ce code », bouton « Signaler comme non identifié »');
+    const h = sansTags(m.res()); if (!/Non identifié/.test(h) || !/Code absent du catalogue\. C’est peut-être un autre code d’un article existant\./.test(h) || !/Signaler comme non identifié/.test(m.res())) ko('D : « Non identifié », « Code absent du catalogue… », bouton « Signaler comme non identifié »');
     if (/\d+\s?%|similarit|score/i.test(h)) ko('D : aucune note de ressemblance');
     m.clic('non-identifie'); await tick(8);
     const s = appelsSignaler(m); if (s.length !== 1 || s[0].args.p_cas !== 'D' || s[0].args.p_categorie_proposee !== null || s[0].args.p_cle_article !== 'gtin14:' + ('00' + CODES.d).slice(-14)) ko('D : un signalement cas D après le geste, sans proposition de catégorie');
@@ -439,7 +439,7 @@ const MUTANTS = [
   ['sens du rattachement inversé', muter('module', 'p_ancienne: String(codeLu), p_nouvelle: String(eanArticle)', 'p_ancienne: String(eanArticle), p_nouvelle: String(codeLu)')],
   ['entrée dans le menu', muter('navigation', "const x", "const x") ],
   ['couleur codée en dur', muter('page', '.code{font:500 13px var(--t-mono)}', '.code{font:500 13px var(--t-mono);color:#FF0000}')],
-  ['tiret long dans le lexique', muter('vocab', "aucun: 'Aucun produit ne porte ce code.'", "aucun: 'Aucun produit — ne porte ce code.'")],
+  ['tiret long dans le lexique', muter('vocab', "aucun: 'Code absent du catalogue. C’est peut-être un autre code d’un article existant.'", "aucun: 'Code absent du catalogue — C’est peut-être un autre code d’un article existant.'")],
   ['tuile Produits en double', muter('produits', "${controleCatalogue}</div>`;", "${controleCatalogue}${controleCatalogue}</div>`;")],
 ];
 

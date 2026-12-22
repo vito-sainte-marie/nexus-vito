@@ -59,7 +59,10 @@
     return appeler(rpc, RPC.identifier, { p_site: site, p_requete: String(requete || '').trim().slice(0, 80), p_limite: limite || 20 }).then(function (r) {
       if (!r.ok) return r;
       const d = r.data || {};
-      return { ok: true, articles: (Array.isArray(d.articles) ? d.articles : []).map(normaliser) };
+      // Suggestions par préfixe fabricant : la règle (préfixe GS1 commun d'au moins 7 chiffres, EAN-13 seulement, 5 au plus, tri) est posée
+      // PAR LE SERVEUR (controle_catalogue_identifier) ; ce module ne calcule rien. Clé absente (fonction d'avant la migration) = aucune suggestion.
+      const sugg = Array.isArray(d.suggestions) ? d.suggestions.map(normaliser) : [];
+      return { ok: true, articles: (Array.isArray(d.articles) ? d.articles : []).map(normaliser), suggestions: sugg };
     });
   }
   // Forme commune des articles, telle que le serveur la rend. categorie_proposee est posée par le serveur (règle déterministe D8 b).

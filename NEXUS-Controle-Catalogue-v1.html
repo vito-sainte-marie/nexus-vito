@@ -112,8 +112,8 @@
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-lecture-code.js?v=20261221-cc2"></script>
-<script src="nexus-vocabulaire-controle-catalogue.js?v=20261223fin"></script>
-<script src="nexus-controle-catalogue.js?v=20261221-cc3"></script>
+<script src="nexus-vocabulaire-controle-catalogue.js?v=20261223cab"></script>
+<script src="nexus-controle-catalogue.js?v=20261223cab"></script>
 <script>
 (function(){
 'use strict';
@@ -211,6 +211,8 @@ function traiterCode(r,camera){
     if(!x.ok){montrerErreur(x,camera);return;}
     var d=C.classer(x.articles);
     courant={r:r,cas:d.cas,article:d.article||null,articles:d.articles||null,proposee:d.proposee||null,motif:d.motif||null,camera:!!camera};
+    /* Cas D : les articles du même fabricant, posés par le serveur, passent avant la recherche par nom. Sans suggestion (ou fonction d'avant la migration), rien ne change. */
+    if(d.cas==='D'&&x.suggestions&&x.suggestions.length){courant.suggestions=x.suggestions;courant.candidates=x.suggestions;}
     if(d.cas==='D'||d.cas==='E'){lecture.arreter();afficher();return;}
     enregistrer(courant);
   });
@@ -274,7 +276,7 @@ function afficher(){
     var code=c.r.brut||c.r.ean||'';
     h+=carte('ver',{cas:'D',libelle:V.cas.D.etiquette},'<p class="txt" style="margin-top:10px"><b>'+esc(V.cas.D.codeLu(code))+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.D.aucun)+'</p>'+
       '<label class="champ" style="margin-top:8px">'+esc(V.cas.D.champDesignation)+'<input id="champDesig" autocomplete="off" placeholder="'+esc(V.cas.D.placeholderDesignation)+'" value="'+esc(c.designation||'')+'"></label>'+
-      '<p class="q" style="margin-top:12px">'+esc(V.cas.D.correspondances)+'</p><ul class="liste" id="correspondances">'+correspondancesHtml(c)+'</ul>'+
+      '<p class="q" id="titreCorrespondances" style="margin-top:12px">'+esc(titreCorrespondances(c))+'</p><ul class="liste" id="correspondances">'+correspondancesHtml(c)+'</ul>'+
       '<p class="mid" style="margin-top:8px">'+esc(V.cas.D.note)+'</p>'+varianteHtml(c.retour))+
       '<button type="button" class="btn prim bloc" data-act="non-identifie">'+esc(V.cas.D.signaler)+'</button>';
   } else if(c.cas==='E'){
@@ -289,6 +291,8 @@ function afficher(){
 var essais={};
 function cleEssai(c){return tournee+'|'+(c.r&&c.r.ean);}
 function peutRattacher(c,p){return !!(c&&c.r&&c.r.ean&&p&&p.ean&&!essais[cleEssai(c)]);}
+/* Titre de la liste : « Articles du même fabricant » tant qu'elle porte les suggestions du serveur, « Correspondances potentielles » dès qu'elle porte une recherche par nom. */
+function titreCorrespondances(c){return c&&c.suggestions&&c.candidates===c.suggestions?V.cas.D.suggestionsTitre:V.cas.D.correspondances;}
 function correspondancesHtml(c){
   if(!c.candidates) return '';
   if(!c.candidates.length) return '<li class="mid">'+esc(V.cas.D.aucuneCorrespondance)+'</li>';
@@ -333,12 +337,12 @@ function chercherNom(q){
 function chercherDesignation(q){
   if(!courant||courant.cas!=='D') return;
   courant.designation=q;
-  if(q.trim().length<2){courant.candidates=null;maj();return;}
+  if(q.trim().length<2){courant.candidates=courant.suggestions||null;maj();return;}
   C.chercherProduits(rpc,employee.site_id,q,20).then(function(r){
     if(!courant||courant.cas!=='D'||courant.designation!==q) return;
     courant.candidates=r.ok?r.articles:[];maj();
   });
-  function maj(){var ul=document.getElementById('correspondances');if(ul) ul.innerHTML=correspondancesHtml(courant);}
+  function maj(){var ul=document.getElementById('correspondances');if(ul) ul.innerHTML=correspondancesHtml(courant);var t=document.getElementById('titreCorrespondances');if(t) t.textContent=titreCorrespondances(courant);}
 }
 
 /* ---------- Fin des scans ---------- */
