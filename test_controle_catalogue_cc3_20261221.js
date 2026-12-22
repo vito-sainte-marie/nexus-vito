@@ -48,7 +48,7 @@ function fauxServeur(lecture) {
   const erreur = (code, texte) => ({ data: null, error: { code: 'P0001', message: code + ' : ' + texte } });
   s.rpc = (nom, args) => {
     s.appels.push({ nom, args });
-    if (s.reseau) return Promise.reject(new Error('fetch failed'));
+    if (s.reseau || (s.reseauSignaler && nom === 'controle_catalogue_signaler')) return Promise.reject(new Error('fetch failed'));
     if (nom === 'controle_catalogue_identifier') {
       if (Object.keys(args).sort().join() !== 'p_limite,p_requete,p_site') return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function with these parameters' } });
       if (!s.droit || args.p_site !== s.site) return Promise.resolve(erreur('droit_refuse', 'l’identification d’un produit est réservée au renfort du jour et au bureau'));
@@ -100,7 +100,7 @@ function fauxServeur(lecture) {
       const o = s.obs[args.p_tournee];
       if (!o) return Promise.resolve(erreur('valeur_invalide', 'tournée absente'));
       const par = { A: 0, B: 0, C: 0, D: 0, E: 0 }; Object.values(o).forEach((c) => { par[c]++; });
-      return Promise.resolve({ error: null, data: { site: args.p_site, tournee: args.p_tournee, observations: Object.keys(o).length, anomalies: par.B + par.C + par.D + par.E, par_cas: par } });
+      return Promise.resolve({ error: null, data: { site: args.p_site, tournee: args.p_tournee, observations: s.obsForce != null ? s.obsForce : Object.keys(o).length, anomalies: par.B + par.C + par.D + par.E, par_cas: par } });
     }
     return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function ' + nom } });
   };
@@ -168,7 +168,7 @@ async function epreuves(src) {
     if (/data-act|<button|<a /.test(h)) ko('A : aucun geste à faire (ni bouton ni lien) ; le scan suivant est immédiat');
     if (/certifi/i.test(sansTags(h))) ko('A : jamais « certifié »');
     if (m.camera() <= av) ko('A : la caméra doit repartir seule après la lecture');
-    if (!/1 lu/.test(m.get('compteur').textContent)) ko('Compteur de tournée : « 1 lu » attendu après un scan (RPC controle_catalogue_tournee)');
+    if (!/^1 référence lue$/.test(m.get('compteur').textContent)) ko('Compteur de tournée : « 1 référence lue » attendu après un scan (RPC controle_catalogue_tournee)');
   }
   // 2. C : sans catégorie, anomalie enregistrée, la tournée continue (scan suivant sans écran de plus).
   { const m = await demarre(src); m.cc.reconnaitre(CODES.c, false); await tick(8);
@@ -249,7 +249,7 @@ async function epreuves(src) {
   { const m = await demarre(src); await versD(m); m.clic('meme-produit', { 'data-i': '0' }); await tick(12);
     const sg = appelsSignaler(m);
     if (ratts(m).length !== 1 || sg.length !== 1 || sg[0].args.p_cas !== 'D' || !/^Rapprochement proposé : Produit exemple A/.test(sg[0].args.p_motif || '')) ko('Renfort sans droit : un seul essai refusé par le serveur, repli en anomalie D avec l’article proposé dans le motif');
-    if (!/Seule la gestion peut rattacher ce code/.test(m.racine())) ko('Renfort sans droit : message « Seule la gestion peut rattacher ce code » et retour au scan');
+    if (!/Seul un manager ou le gérant peut rattacher ce code/.test(m.racine())) ko('Renfort sans droit : message « Seul un manager ou le gérant peut rattacher ce code » et retour au scan');
     if (m.serveur.ratt.length !== 0) ko('Renfort sans droit : aucun rattachement posé');
     await versD(m);
     if (/Même produit que cet article/.test(m.get('correspondances').innerHTML)) ko('Un seul essai de rattachement par code et par tournée : le bouton ne revient pas');
@@ -308,6 +308,28 @@ async function epreuves(src) {
   { const m = await demarre(src); m.serveur.reseau = true; m.cc.reconnaitre(CODES.a, false); await tick(8);
     if (!/Rien n’a été enregistré/.test(m.res()) && !/Rien n’a été enregistré/.test(m.racine())) ko('Réseau coupé : dire que rien n’a été enregistré');
   }
+  // 9 bis. Bilan : les compteurs du serveur (controle_catalogue_tournee), jamais un compte local ; « N références lues ».
+  { const b = await demarre(src); b.serveur.obsForce = 5; b.cc.reconnaitre(CODES.a, false); await tick(8);
+    if (!/^5 références lues$/.test(b.get('compteur').textContent)) ko('Barre : le compteur est celui du serveur (« 5 références lues »)');
+    const m = await demarre(src); m.cc.reconnaitre(CODES.a, false); await tick(8); m.serveur.obsForce = 7; m.clic('fin'); await tick(8);
+    const h = sansTags(m.racine()).replace(/\s+/g, ' ');
+    if (!/7 références lues/.test(h) || /produits? lus?/.test(h)) ko('Bilan : « 7 références lues » (compteur du serveur), jamais « produits lus »');
+    if (!m.serveur.appels.some((a) => a.nom === 'controle_catalogue_tournee')) ko('Bilan : lu par controle_catalogue_tournee');
+    const u = await demarre(src); u.cc.reconnaitre(CODES.a, false); await tick(8); u.serveur.obsForce = 1; u.clic('fin'); await tick(8);
+    if (!/1 référence lue/.test(sansTags(u.racine()))) ko('Bilan : « 1 référence lue » au singulier');
+  }
+  // 9 ter. Jamais « enregistré » avant la réponse OK du serveur : une panne du seul signalement (B, C, D, E) dit que ce n'est PAS enregistré et ne montre aucune note « enregistrée ».
+  for (const [nom, code] of [['B', CODES.f], ['C', CODES.c]]) {
+    const m = await demarre(src); m.serveur.reseauSignaler = true; m.cc.reconnaitre(code, false); await tick(8);
+    const h = sansTags(m.res() + m.racine()).replace(/\s+/g, ' ');
+    if (!/Rien n’a été enregistré/.test(h) || /Anomalie enregistrée/.test(h)) ko(nom + ' : signalement perdu par le réseau : « Rien n’a été enregistré », jamais « Anomalie enregistrée »');
+    m.serveur.reseauSignaler = false; m.clic('reprendre-signal'); await tick(8);
+    if (!/Anomalie enregistrée/.test(sansTags(m.res()))) ko(nom + ' : après la réponse OK du serveur, la note « Anomalie enregistrée » apparaît');
+  }
+  { const m = await demarre(src); m.serveur.gestion = true; await versD(m); m.serveur.reseauSignaler = true; m.clic('non-identifie'); await tick(8);
+    const h = sansTags(m.res() + m.racine());
+    if (!/Rien n’a été enregistré/.test(h) || /Enregistré pour validation/.test(h)) ko('D : signalement perdu par le réseau : « Rien n’a été enregistré », jamais « Enregistré pour validation »');
+  }
   // 10. Le serveur refuserait une clé ou un paramètre mal formés : le module envoie exactement le contrat.
   { const m = monde(src); const C = m.ctx.NexusControleCatalogue;
     const base = { site: 'site-fictif', tournee: TOUR, cas: 'D', cle: 'gtin14:00005449000009', codeLu: '1', designation: 'x', categorieImport: 'Cat', categorieProposee: 'Autre', motif: 'm' };
@@ -343,7 +365,7 @@ async function epreuves(src) {
   if (/—|–/.test(src.vocab)) ko('Langue : aucun tiret long dans les libellés');
   if (/Contr[ôo]le-Catalogue|controle-catalogue/i.test(src.navigation + src.recherche)) ko('Lot 1 : aucune entrée de menu ni de recherche (nexus-navigation.js, nexus-recherche.js)');
   if ((pageJs.match(/C\.rattacher\(/g) || []).length !== 1 || !/function memeProduit\(p\)\{[^]*?C\.rattacher\(/.test(pageJs) || !/act==='meme-produit'/.test(pageJs)) ko('Rattachement : un seul appel C.rattacher, dans memeProduit, déclenché par le geste meme-produit');
-  if (/seul le gérant/i.test(src.page + src.vocab) || !/tant que la gestion ne l’a pas confirmé\. Aucune fiche n’est créée\./.test(src.vocab)) ko('Libellé du cas D : « tant que la gestion ne l’a pas confirmé » (le rattachement est posé par la gestion, pas par le seul gérant)');
+  if (/seul le gérant|la gestion/i.test(src.page + src.vocab) || !/tant qu’un manager ou le gérant ne l’a pas confirmé\. Aucune fiche n’est créée\./.test(src.vocab)) ko('Libellé du cas D : « tant qu’un manager ou le gérant ne l’a pas confirmé » (les rôles sont nommés, jamais « la gestion »)');
   // 12. Entrée dans Produits : un seul bloc CC-3, un lien réel.
   { const n = (src.produits.match(/CC-3 : entrée du Contrôle catalogue/g) || []).length;
     if (n !== 1 || (src.produits.match(/\$\{controleCatalogue\}/g) || []).length !== 1 || !/href="NEXUS-Controle-Catalogue-v1\.html" data-controle-catalogue="1"/.test(src.produits) || !/\$\{optima\}\$\{b\('promo'\)\}\$\{b\('scanner'\)\}\$\{controleCatalogue\}/.test(src.produits)) ko('Produits : un seul bloc CC-3, tuile vers NEXUS-Controle-Catalogue-v1.html, après les tuiles existantes'); }
@@ -390,7 +412,13 @@ const MUTANTS = [
   ['champ du code jamais vidé', muter('page', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;\n  viderChamp();', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;')],
   ['champ vidé seulement après A, B, C (pas D, E ni erreur)', (src) => muter('page', 'afficher();rafraichirCompteur();relancer(2500);', 'afficher();rafraichirCompteur();viderChamp();relancer(2500);')(muter('page', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;\n  viderChamp();', 'function reconnaitre(texte,camera){\n  if(camera&&(!lecture.actif()||lecture.bloque())) return;')(src))],
   ['focus non remis en douchette', muter('page', "if(modeSaisie()==='douchette'&&c.focus) c.focus();", '')],
-  ['libellé « seul le gérant »', muter('vocab', 'tant que la gestion ne l’a pas confirmé', 'tant que le seul gérant ne l’a pas confirmé')],
+  ['libellé « seul le gérant »', muter('vocab', 'tant qu’un manager ou le gérant ne l’a pas confirmé', 'tant que le seul gérant ne l’a pas confirmé')],
+  ['libellé « la gestion » (repli)', muter('vocab', 'Seul un manager ou le gérant peut rattacher', 'Seule la gestion peut rattacher')],
+  ['bilan : compte local au lieu du serveur', muter('page', 'V.recap.lus(d.observations||0)', 'V.recap.lus(1)')],
+  ['barre : compte local au lieu du serveur', muter('page', 'V.scan.lus(r.data.observations)', 'V.scan.lus(1)')],
+  ['bilan : « produits lus »', muter('vocab', "lus: function (n) { return n + ' référence' + (n > 1 ? 's' : '') + ' lue' + (n > 1 ? 's' : ''); },\n      anomalies", "lus: function (n) { return n + ' produit' + (n > 1 ? 's' : '') + ' lu' + (n > 1 ? 's' : ''); },\n      anomalies")],
+  ['note « Anomalie enregistrée » montrée après un échec', muter('page', `(c.retour&&!c.erreur?'<p class="mid">'+esc(V.cas.B.note)+'</p>':'')`, `'<p class="mid">'+esc(V.cas.B.note)+'</p>'`)],
+  ['note « Anomalie enregistrée » en C avant la réponse', muter('page', `(c.retour&&!c.erreur?'<p class="mid">'+esc(V.cas.C.note)+'</p>':'')`, `'<p class="mid">'+esc(V.cas.C.note)+'</p>'`)],
   ['réseau coupé affiché comme réussi', muter('module', '}, function () { return reseau(); });', '}, function () { return { ok: true, data: {} }; });')],
   ['quantité saisie', muter('page', '<label class="champ">\'+esc(V.scan.champCode)', '<label class="champ"><input type="number" id="champQte">\'+esc(V.scan.champCode)')],
   ['identification sans le site', muter('module', 'p_site: site, p_requete:', 'p_requete:')],

@@ -112,7 +112,7 @@
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-lecture-code.js?v=20261221-cc2"></script>
-<script src="nexus-vocabulaire-controle-catalogue.js?v=20261221-cc3"></script>
+<script src="nexus-vocabulaire-controle-catalogue.js?v=20261223fin"></script>
 <script src="nexus-controle-catalogue.js?v=20261221-cc3"></script>
 <script>
 (function(){
@@ -264,12 +264,12 @@ function afficher(){
   } else if(c.cas==='B'){
     h+=carte('ver',{cas:'B',libelle:V.cas.B.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.B.importLibelle)+' : '+esc(a.categorie_import||V.cas.B.aucune)+'.</p>'+
       '<p class="mid" style="margin-top:8px">'+esc(V.cas.B.motif)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
-      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button><p class="mid">'+esc(V.cas.B.note)+'</p>';
+      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.B.suite)+'</button>'+(c.retour&&!c.erreur?'<p class="mid">'+esc(V.cas.B.note)+'</p>':'');
   } else if(c.cas==='C'){
     h+=carte('ver',{cas:'C',libelle:V.cas.C.etiquette},'<p class="txt" style="margin-top:10px"><b>'+nom+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.C.importLibelle)+' : '+esc(a.categorie_import||V.cas.C.aucune)+'.</p>'+
       (c.proposee?'<div class="art" style="margin-top:8px"><span class="mid">'+esc(V.cas.C.propositionLibelle)+'</span><b>'+esc(c.proposee)+'</b></div>':'')+
       '<p class="mid" style="margin-top:8px">'+esc(V.cas.C.ligne)+'</p>'+rattacheHtml(a)+varianteHtml(c.retour))+
-      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button><p class="mid">'+esc(V.cas.C.note)+'</p>';
+      '<button type="button" class="btn prim bloc" data-act="suivant">'+esc(V.cas.C.suite)+'</button>'+(c.retour&&!c.erreur?'<p class="mid">'+esc(V.cas.C.note)+'</p>':'');
   } else if(c.cas==='D'){
     var code=c.r.brut||c.r.ean||'';
     h+=carte('ver',{cas:'D',libelle:V.cas.D.etiquette},'<p class="txt" style="margin-top:10px"><b>'+esc(V.cas.D.codeLu(code))+'</b></p><p class="mid" style="margin-top:4px">'+esc(V.cas.D.aucun)+'</p>'+

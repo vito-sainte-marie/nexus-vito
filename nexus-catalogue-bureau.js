@@ -73,10 +73,21 @@
   }
 
   // Le geste suivant dans l'ordre du serveur, s'il existe et si le rôle le permet.
+  // Le changement précis que « Approuver » validerait : une catégorie proposée par le serveur, ou un rapprochement proposé dans le motif (« Rapprochement proposé : <article> »).
+  // Sinon aucune décision exacte : le gérant n'approuve pas une modification indéfinie.
+  function decisionPrecise(a, L) {
+    const cat = String(a.categorie_proposee || '').trim();
+    if (cat) return { genre: 'categorie', categorie: cat };
+    const pre = L.decision.prefixeRapprochement, motif = String(a.motif || '');
+    if (a.type === 'D' && motif.indexOf(pre) === 0 && motif.slice(pre.length).trim()) return { genre: 'rapprochement', article: motif.slice(pre.length).trim() };
+    return null;
+  }
   function gestesPossibles(a, d) {
     const g = [];
-    if (a.statut === 'detecte') { if (d.proposer) g.push({ statut: 'proposition_a_examiner', cle: 'proposer' }); if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
-    else if (a.statut === 'proposition_a_examiner') { if (d.approuver) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
+    const L = global.NexusVocabCatalogueBureau;
+    const precis = !!decisionPrecise(a, L);
+    if (a.statut === 'detecte') { if (d.proposer) g.push({ statut: 'proposition_a_examiner', cle: 'proposer' }); if (d.approuver && precis) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
+    else if (a.statut === 'proposition_a_examiner') { if (d.approuver && precis) g.push({ statut: 'correction_approuvee', cle: 'approuver' }); }
     else if (a.statut === 'correction_approuvee') { if (d.declarer) g.push({ statut: 'correction_declaree_appliquee', cle: 'declarer' }); }
     return g;
   }
@@ -121,6 +132,20 @@
       + '<p class="cb-note">' + esc(L.rattachement.note) + '</p></div>';
   }
 
+  // Avant « Approuver » : la décision exacte. Sans décision précise, la mention le dit (le gérant ne voit jamais « Approuver » sur une modification indéfinie).
+  function decisionHtml(a, L, d) {
+    if (a.statut !== 'detecte' && a.statut !== 'proposition_a_examiner') return '';
+    const x = decisionPrecise(a, L);
+    if (!x) return '<p class="cb-note cb-apreciser">' + esc(L.decision.aPreciser) + '</p>';
+    if (!d.approuver) return '';
+    const champ = function (lib, val) { return '<div class="cb-champ"><dt>' + esc(lib) + '</dt><dd>' + esc(val) + '</dd></div>'; };
+    return '<div class="cb-decision"><p class="cb-portee">' + esc(L.decision.titre) + '</p><dl>'
+      + (x.genre === 'categorie'
+        ? champ(L.decision.article, a.designation || L.ligne.sansDesignation) + champ(L.decision.categorieImport, a.categorie_import || L.detail.aucune) + champ(L.decision.categorieProposee, x.categorie)
+        : champ(L.decision.codeLu, a.code_lu || L.ligne.sansCode) + champ(L.decision.articlePropose, x.article))
+      + '</dl></div>';
+  }
+
   function ligneHtml(a, L, d, i) {
     const nom = a.designation || L.ligne.sansDesignation;
     const gestes = gestesPossibles(a, d);
@@ -140,6 +165,7 @@
       + champ(L.detail.signaleLe, dateCourte(a.cree_le))
       + (a.statut_le ? champ(L.detail.statutLe, dateCourte(a.statut_le)) : '')
       + '</dl>'
+      + decisionHtml(a, L, d)
       + (gestes.length ? '<div class="cb-gestes">' + gestes.map(function (g) { return '<button type="button" class="cb-geste" data-statut="' + g.statut + '">' + esc(L.gestes[g.cle]) + '</button>'; }).join('')
         + (gestes.some(function (g) { return g.cle === 'declarer'; }) ? '<p class="cb-note">' + esc(L.gestes.noteDeclarer) + '</p>' : '') + '</div>' : '')
       + rattachementHtml(a, L)
