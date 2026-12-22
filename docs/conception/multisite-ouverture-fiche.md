@@ -19,7 +19,8 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la f
 3. **La décision 4 (cuves) est partiellement déjà vraie** : on peut désactiver un produit, mais on ne peut **ni ajouter ni retirer une cuve**, et les trois produits (gasoil, sans plomb, GNR) sont une liste fixe de l'écran. Le repli sur `CUVES_PAR_DEFAUT` existe, et **personne ne lit le drapeau `parDefaut`** qui devait le signaler : le repli est donc silencieux partout où il agit. Quatre lecteurs se replient, quatre ne se replient pas : le même site sans configuration est compris différemment selon l'écran (section 1.4).
 4. **La décision 5 (ouverture d'accès du créateur) repose sur une contradiction du dépôt** : une migration rend `sites.acces_createur_autorise` immuable pour toute identité authentifiée, alors que la page Admin Sites contient un bouton qui l'écrit et que la procédure de mise en route dit que « le créateur la pose ». Selon l'état réel de la base, ce bouton échoue (section 1.5).
 5. **Le dépôt contient plus de constantes de site que la liste du gérant** : une copie de la règle de TVA du site pilote **dans une fonction SQL** (`produits_confirmation_tva`), des fêtes et vacances insérées à la main pour un seul site, un fuseau écrit en dur dans plusieurs fonctions et plusieurs fichiers JavaScript, une tâche planifiée du simulateur de caisse liée à l'identifiant du site pilote, et des pages avec un repli sur ce même identifiant (section 7).
-6. **Avant l'inventaire du 23/12, rien ne se fait en Production.** Après, l'ordre recommandé est : sécurité (lot S), puis réglages portés par `station_config` (lots E, T), puis cuves (lot C), puis pompes (lot P), puis pages (lot A). Estimations relatives en section 3.
+6. **Avant l'inventaire du 23/12, rien ne se fait en Production.** Après, l'ordre recommandé est : sécurité (lot S, dont S1 peut partir le 24/12 au matin), puis réglages portés par `station_config` (lots E, T), puis cuves (lot C), puis pompes (lot P), puis pages (lot A). Estimations relatives en section 3.
+7. **Les huit questions de la section 4 sont décidées par le gérant (22/12).** Conséquences : le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture) ; la TVA porte sur le territoire Martinique dans les deux copies (JavaScript et SQL) ; les fériés du second site sont repris ; la contrainte d'unicité du prénom en base et la comparaison des cuves du site pilote se font sur GO, en lecture seule d'abord. Restent ouvertes : la disposition des pompes (à fournir hors du dépôt) et les deux lectures en lecture seule sur GO.
 
 ---
 
@@ -51,7 +52,7 @@ Le second critère est le seul point contre `station_config` : une ligne absente
 
 **Le site pilote reçoit son enseigne actuelle par migration, sans changement visible** : une mise à jour d'une ligne (le site pilote), conditionnelle comme les migrations `20261110120000` et `20261218100000` (qui testent l'existence du site avant d'écrire, ce que la base de Test n'a pas). La clé de cette enseigne correspond au préfixe du fichier de photo existant.
 
-**Liste fermée ou texte libre.** Recommandation : liste fermée dans un fichier de lexique (clé, libellé, préfixe de photo), reflétée par un CHECK. Ajouter une enseigne exige alors une migration et une photo, ce qui est le bon rythme (une photo sans enseigne ou l'inverse est un défaut visible). Question 4.1 pour le gérant.
+**Liste fermée ou texte libre.** Recommandation : liste fermée dans un fichier de lexique (clé, libellé, préfixe de photo), reflétée par un CHECK. Ajouter une enseigne exige alors une migration et une photo, ce qui est le bon rythme (une photo sans enseigne ou l'inverse est un défaut visible). Décidé le 22/12 : liste fermée (section 4.1).
 
 ### 1.2 Décision 2 : la TVA liée à un territoire
 
@@ -160,7 +161,7 @@ Conséquence : sur un site sans configuration, les écrans de pilotage **affiche
 - Brief (`nexus-brief-donnees.js:175-189`), Rapport (`:376-381`), Pilotage (`:1544, :1711-1738`), `nexus-carburants-ui-correctifs-20260901.js:94-109`.
 - Épreuves à adapter : `test_brief_perf_b0_chaine_carburant.js:27` et `test_brief_perf_b0_repli.js:34` simulent déjà une configuration vide ou nulle ; elles figent le comportement actuel et devront dire « Cuves à configurer ».
 
-**Proposition de réglage.** Plus de repli : `chargerCuvesConfig` retourne `{ config: null, aConfigurer: true }` (nom du drapeau à fixer, il doit être **lu**). Le formulaire de Paramètres Station permet : ajouter ou retirer une cuve d'un produit (identifiant stable, libellé, capacité), ajouter un produit parmi une liste fermée de carburants, désactiver un produit. Garde-fous : une cuve qui a des jaugeages ne se supprime pas (elle se désactive), les identifiants de cuve ne changent pas (ils sont cités par `ordre_cuves` de la réception). Le jeu du site pilote est **réécrit par migration** dans la colonne si elle est vide : sinon son écran passerait à « Cuves à configurer » le jour du changement (question 4.6).
+**Proposition de réglage.** Plus de repli : `chargerCuvesConfig` retourne `{ config: null, aConfigurer: true }` (nom du drapeau à fixer, il doit être **lu**). Le formulaire de Paramètres Station permet : ajouter ou retirer une cuve d'un produit (identifiant stable, libellé, capacité), ajouter un produit parmi une liste fermée de carburants, désactiver un produit. Garde-fous : une cuve qui a des jaugeages ne se supprime pas (elle se désactive), les identifiants de cuve ne changent pas (ils sont cités par `ordre_cuves` de la réception). Le jeu du site pilote est **réécrit par migration** dans la colonne si elle est vide : sinon son écran passerait à « Cuves à configurer » le jour du changement (décision 4.1, point 6).
 
 ### 1.5 Décision 5 : points à joindre
 
@@ -182,7 +183,7 @@ Options :
 | 3. Demande du créateur, acceptation du gérant | comme 2, avec une demande visible côté gérant avant la pose | plus de pièces (table de demandes, écran), meilleure traçabilité ; plus long, probablement inutile pour le second site |
 | 4. Retirer le garde-fou pour le créateur | le déclencheur laisse passer le créateur | **refusé** : annule la doctrine du 06/09/2026 et la lecture du consentement par les politiques |
 
-Recommandation : option 1 **pour l'ouverture du second site** (rien en Production avant le 23/12, une migration de pose, trace par diff) et option 2 comme lot suivant, avec le texte de l'écran Admin Sites corrigé dès maintenant. Question 4.2.
+Recommandation : option 1 **pour l'ouverture du second site** (rien en Production avant le 23/12, une migration de pose, trace par diff) et option 2 comme lot suivant, avec le texte de l'écran Admin Sites corrigé dès maintenant. Décidé le 22/12 (section 4.1, point 2).
 
 **b) `current_employee_role`, `current_employee_site_id`, `je_suis_createur` exécutables par `anon`.**
 
@@ -241,12 +242,15 @@ Aucun fichier SQL n'est joint. Pour chaque lot : objets, ordre, qualification `g
 1. `alter table station_config add column if not exists territoire text`, CHECK liste fermée (initialement une seule valeur), sans défaut.
 2. Reprise du site pilote (`martinique`), conditionnelle comme 2.1.
 3. `create or replace function produits_confirmation_tva(...)` : la comparaison à l'identifiant du site pilote (ligne 202 de `20261201100000`) devient la lecture du territoire du site. **La fonction est SECURITY DEFINER** : conserver exactement son `search_path`, ses droits (revoke et grant déjà posés, à relire dans la migration qui les a posés) et ses colonnes de sortie. Rien d'autre ne change dans le corps. Un territoire nul retourne comme aujourd'hui un site non pilote : aucune confirmation.
-4. Pas de table de règles : les règles de rayon restent des données de paramétrage dans le fichier JavaScript et dans la fonction, **identiques**. L'épreuve existante qui les compare (`test_tva_regle_unique_20261121.js` et l’épreuve des confirmations de TVA du site pilote) est étendue : mêmes taux pour tout site de territoire `martinique`, aucun taux pour un autre territoire. Mettre les règles dans une table serait un lot en soi (question 4.3).
+4. Décidé (22/12) : pas de table de règles tant qu'il n'y a qu'un territoire. Les deux copies, le fichier JavaScript et la fonction SQL, portent sur le **territoire Martinique** et non plus sur le site pilote : tout site dont le territoire est Martinique reçoit les mêmes règles. Les règles de rayon restent des données de paramétrage dans le fichier JavaScript et dans la fonction, **identiques**. L'épreuve existante qui les compare (`test_tva_regle_unique_20261121.js` et l’épreuve des confirmations de TVA du site pilote) est étendue : mêmes taux pour tout site de territoire `martinique`, aucun taux pour un autre territoire. Mettre les règles dans une table serait un lot en soi (décision 4.1, point 3).
 5. Ordre : migration (colonne, reprise), puis code qui lit le territoire, puis fonction. **Attention** : la fonction doit être remplacée **avant** que le second site soit créé, sinon elle l'exclut.
 6. Retour arrière : restaurer le corps antérieur de la fonction (copie de `20261201100000:181-215`), supprimer la colonne.
-7. Risques : une fonction DEFINER modifiée (revue Guardian, empreinte des corps avant et après) ; la liste des territoires autorisés ; le calendrier (section 7, ligne « calcul des fériés ») est un lot séparé.
+7. Risques : une fonction DEFINER modifiée (revue Guardian, empreinte des corps avant et après) ; la liste des territoires autorisés.
+8. Fériés du second site (décidé le 22/12 : repris pour le second site, territoire Martinique) : une migration de données conditionnelle, comme `20261110120000` et `20261110130000`, qui insère dans `inventaire_calendrier_site` les mêmes fériés pour le second site, **à partir du calcul existant** de `nexus-calendrier-site.js` (aucune date saisie à la main, aucune nouvelle règle). Elle est conditionnelle à l'existence du site et au territoire Martinique, idempotente (`on conflict (site, date) do nothing`), sans écrasement ni suppression. Les vacances scolaires suivent `academie_scolaire` (déjà par site) et ne sont reprises que si le gérant la renseigne pour le second site. Retour arrière : suppression des lignes insérées par cette migration seulement (marquage par libellé et date de création). Ordre : après le second site créé, avant son ouverture.
 
 ### 2.3 Lot P : les pompes
+
+Dans le périmètre (décidé le 22/12). **La disposition du second site (nombre de pompes, produits par pompe, ordre physique, ordre et lignes de la fenêtre Decenium) reste à fournir par le gérant hors du dépôt** : le jeu initial du second site n'est donc pas écrit dans la migration, il se saisit dans Paramètres Station une fois l'écran livré, ou par un geste de console sur GO. Aucun chiffre ni nom de station n'entre dans le dépôt. Le second site ne peut pas enregistrer de relevé de piste tant que sa configuration de pompes est vide (refus par la clé étrangère, message en clair dans la page).
 
 1. Table `station_pompes` (colonnes de la section 1.3), clé primaire `(site, pompe, produit)`, `unique (site, position_decenium)`, `unique (site, pompe, produit, chiffres_decenium)` (cible de la clé étrangère), `site` référence `sites`.
 2. RLS : lecture par le site (`current_employee_site_id()`), lecture créateur seulement avec `acces_createur_autorise` (même prédicat que `station_config`), écriture par un manager ou un gérant du site, aucune politique DELETE (un pistolet se désactive). Droits de table : `revoke all` à public, anon, authenticated, puis `grant select` et les droits d'écriture ciblés à authenticated ; les colonnes qui ne doivent pas changer (`pompe`, `produit`) le sont par un déclencheur BEFORE UPDATE (leçon des colonnes immuables).
@@ -266,49 +270,58 @@ Pas de migration de schéma : la colonne `station_config.cuves_carburants` (json
 
 - S1, fonctions `anon` : lecture de `pg_policies` (preuve), puis une migration unique qui passe les politiques concernées à `to authenticated`, puis `revoke execute ... from public, anon` sur les trois fonctions. Retour arrière : `grant execute ... to public, anon` et retour des clauses `to`. Qualification : la migration d'abord, aucun code ne les appelle.
 - S2, accord d'accès du créateur : voir 1.5 a. Option 1 : une migration de pose par site, par décision écrite. Option 2 : une fonction DEFINER, une table de journal, un assouplissement du déclencheur ; migration plus code.
-- S3 (si le gérant le décide) : unicité du prénom de connexion en base (index unique sur une valeur normalisée sans accents ni casse), précédée d'un état des doublons par lecture seule de Guardian (sans nom dans le rapport). À arbitrer (question 4.5).
+- S3 (décidé le 22/12, sur GO) : unicité du prénom de connexion en base (index unique sur une valeur normalisée sans accents ni casse), précédée d'un état des doublons par lecture seule de Guardian (sans nom dans le rapport). Décidé le 22/12 : contrainte en base, sur GO, après l'état des doublons (section 4.1).
 
 ---
 
 ## 3. Découpage en lots
 
-**Ce qui peut être fait avant l'inventaire du 23/12 : rien en Production, rien qui y mène.** La conception, cette fiche, les maquettes et leur revue sont admises ; une migration écrite sur une branche l'est aussi, **à condition de ne pas être appliquée ni fusionnée vers `production`** avant la clôture de l'inventaire. Je ne propose pas d'écrire de migration avant que le gérant ait répondu à la section 4.
+**Calendrier.** Rien n'est démarrable avant l'inventaire du 23/12 : ni application, ni fusion vers `production`, ni lecture de Production. Sont admis avant : cette fiche, les maquettes et leur revue, et l'écriture de migrations sur une branche sans les appliquer (je n'en propose aucune avant la réponse du gérant à la section 4.2, désormais donnée pour l'essentiel). **Le lot S1 (fonctions `anon`) peut partir le 24/12 au matin**, après l'inventaire, en commençant par la lecture de `pg_policies` sur Test par Guardian.
 
 | Lot | Contenu | Dépend de | Taille relative | Sécurité |
 |---|---|---|---|---|
 | S1 | fonctions `anon` (preuve, politiques, revoke) | rien | M | oui, premier |
-| S2 | accord d'accès du créateur (option 1 puis 2) ; correction du texte de l'écran Admin Sites | décision 4.2 | S (option 1) puis M (option 2) | oui, premier |
+| S2 | accord d'accès du créateur (option 1 puis 2) ; correction du texte de l'écran Admin Sites | décidé (4.1, points 2 et 8) | S (option 1) puis M (option 2) | oui, premier |
+| S3 | prénom de connexion unique en base (état des doublons en lecture seule, puis index unique) | GO du gérant, 4.2 point 2 | M | oui |
 | R | replis de site du code (`Mon-Planning`, pages d'outil, section 7) | rien | S | non |
 | E | enseigne (colonne, reprise, code, écran Paramètres) | R n'est pas requis | S | non |
 | T | territoire et TVA (colonne, fonction DEFINER, code) | E (même ligne `station_config`, pas obligatoire) | M | revue DEFINER |
-| C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | reprise du site pilote vérifiée | L (le plus grand en écran et en épreuves) | non |
-| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste) | décision 4.4 | L | oui (RLS, DEFINER modifiée, append-only) |
+| C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | reprise du site pilote vérifiée ; comparaison en lecture seule sur GO (4.2, point 3) | L (le plus grand en écran et en épreuves) | non |
+| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste) | disposition à fournir (4.2, point 1) | L | oui (RLS, DEFINER modifiée, append-only) |
 | A | pages (Paramètres Station : Enseigne, Territoire, Pompes, Cuves) | maquettes validées, lots E, T, C, P | M par section | non |
 
-**Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est volontairement après C : la configuration des pompes s'écrit dans un écran qui n'existe pas encore, et le site pilote peut vivre avec la disposition actuelle tant que le second site n'enregistre pas de relevé de piste. À confirmer avec le gérant : le second site a-t-il une piste avec compteurs à relever à l'ouverture ? (question 4.4)
+**Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture, décidé le 22/12) ; il est placé après C parce que son écran de configuration n'existe pas encore et que sa disposition reste à fournir hors du dépôt. S3 (prénom unique en base) suit S1 et S2, sur GO, après l'état des doublons en lecture seule. Le lot T reprend aussi les fériés du second site.
 
-**Avant le premier jour du second site (condition d'ouverture)** : S1, S2 (option 1 suffit), E (sinon aucun bandeau, ce qui est acceptable), T (sinon aucune confirmation de TVA, ce qui est acceptable : état « Non disponible » dit), C (**obligatoire** si le second site vend du carburant : sans lui les écrans de pilotage montrent les cuves du site pilote). P seulement s'il a un relevé de compteurs.
+**Avant le premier jour du second site (condition d'ouverture)** : S1, S2 (option 1 suffit), E (sinon aucun bandeau, ce qui est acceptable), T (la TVA du second site en dépend, ainsi que ses fériés), C (**obligatoire** : sans lui les écrans de pilotage montrent les cuves du site pilote), **P (obligatoire : le second site relève ses index dès l'ouverture, donc sa configuration de pompes doit exister)**, S3 de préférence avant la création des premiers comptes du second site.
 
 ---
 
-## 4. Décisions ouvertes pour le gérant
+## 4. Décisions du gérant (22/12) et décisions encore ouvertes
 
-Questions fermées, une recommandation chacune.
+### 4.1 Décidé le 22/12 (réponses du gérant, relayées par Guardian, commentaire 7934275118)
 
-1. **Enseigne : liste fermée ou texte libre ?** Recommandation : liste fermée (une enseigne = un libellé + une photo + une migration). Réponse attendue : oui, ou non avec la raison.
-2. **Accord d'accès du créateur : qui le pose ?** Recommandation : pour l'ouverture, par migration sur décision écrite du gérant (option 1) ; ensuite, par le gérant du site depuis Paramètres Station (option 2). Le gérant accepte-t-il que le créateur ne puisse jamais le poser seul ? (La doctrine du 06/09/2026 dit oui.)
-3. **TVA : les règles de rayon restent-elles dans le code (une fois en JavaScript, une fois en SQL) ou entrent-elles dans une table par territoire ?** Recommandation : dans le code pour l'ouverture, une table par territoire plus tard, quand un second territoire existe. Un second territoire est-il prévu à court terme ?
-4. **Pompes : le second site a-t-il une piste avec relevés d'index à l'ouverture ?** Recommandation : si non, le lot P attend. Si oui, quelle disposition (nombre de pompes, produits par pompe) ? Réponse sans nom ni chiffre réel, dans la fiche de configuration.
-5. **Prénom de connexion unique : contrainte en base ?** Recommandation : oui, après un état des doublons par lecture seule. Sinon, le contrôle reste une procédure et le risque d'un doublon entre deux sites reste ouvert.
-6. **Cuves du site pilote : les réécrire dans la base à la reprise ?** Recommandation : oui, pour que son écran ne devienne pas « Cuves à configurer ». Le gérant confirme-t-il que les cuves actuellement affichées pour le site pilote sont les bonnes (à comparer à la valeur enregistrée, lecture seule par Guardian) ?
-7. **Le calcul des fériés (Martinique seule) est-il dans la demande ?** Recommandation : oui dans le lot T si le second site est en Martinique (rien à faire de plus que lui donner ses lignes de calendrier) ; non si le second site est ailleurs (le calcul devient paramétré par territoire, autre lot).
-8. **Retirer le bouton « Accès autorisé » d'Admin Sites** tant que S2 n'est pas livré, ou le laisser avec un message vrai ? Recommandation : message vrai (« ce réglage se pose par décision du client, hors de l'écran »).
+1. **Enseigne : liste fermée.** Une enseigne = un libellé + une photo + une migration. Le CHECK de la colonne et le lexique du code portent la même liste.
+2. **Accord d'accès du créateur : par décision écrite du gérant (migration) pour l'ouverture, puis par le gérant du site depuis Paramètres Station. Jamais par le créateur seul.** C'est l'option 1 pour l'ouverture, puis l'option 2 de la section 1.5 a. Le garde-fou `nexus_acces_createur_immuable` n'est pas assoupli pour le créateur.
+3. **TVA : règles dans le code tant qu'il n'y a qu'un territoire.** Les deux copies, JavaScript et SQL, portent sur le **territoire Martinique** et non plus sur le site pilote (section 2.2).
+4. **Pompes : le second site a une piste avec relevés d'index dès l'ouverture. Le lot P est dans le périmètre** (section 2.3 et section 3).
+5. **Prénom de connexion : contrainte en base**, après un état des doublons en lecture seule, **sur GO** (lot S3).
+6. **Cuves du site pilote : réécrites dans la base à la reprise** ; comparaison en lecture seule de la valeur affichée et de la valeur enregistrée, **sur GO** (lot C).
+7. **Fériés : repris pour le second site** (territoire Martinique), section 2.2, point 8.
+8. **Bouton « Accès autorisé » d'Admin Sites : message vrai** tant que S2 n'est pas livré (texte proposé : « Ce réglage se pose par décision écrite du gérant, hors de cet écran. »).
+
+### 4.2 Décisions encore ouvertes
+
+1. **Disposition des pompes du second site : à fournir par le gérant, hors du dépôt.** Contenu attendu : nombre de pompes, produits par pompe dans l'ordre physique, ordre et libellés des lignes de la fenêtre Decenium, éventuelle pompe lue sur la ligne d'une autre, nombre de chiffres de chaque compteur. Rien de cela n'entre dans le dépôt, ni nom ni chiffre : la configuration se saisit dans Paramètres Station ou par un geste de console sur GO. Sans elle, le lot P ne peut être testé que sur une disposition fictive.
+2. **Lecture en lecture seule des doublons de prénom de connexion** (lot S3) : GO du gérant requis. Le rapport ne contient aucun nom : seulement le nombre de prénoms en doublon et leur répartition entre sites.
+3. **Lecture en lecture seule de la valeur de cuves enregistrée pour le site pilote** (lot C) : GO du gérant requis. Comparaison avec la valeur par défaut affichée ; rapport sans chiffre réel dans le dépôt (écart oui ou non, par produit).
+4. **Les bandeaux propres à une page** (Cockpit, Contrôle inventaire) sont-ils liés à l'enseigne ou affichés pour toute enseigne ? (section 7.7). Recommandation : liés à l'enseigne, avec une photo par enseigne et par page quand elle existe, sinon pas de bandeau.
+5. **État réel des bases** (section 6) : à relever par Guardian avant chaque lot qui en dépend.
 
 ---
 
 ## 5. Maquettes à produire et spécification pour l'agent des pages
 
-**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule.
+**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule : la maquette est rédigée par l'agent des pages, dans un fichier à part, `docs/conception/maquettes/multisite-ouverture-2026-12-22.html`, sur la même branche. La section Pompes se maquette avec une **disposition fictive**, la vraie étant à fournir hors du dépôt (section 4.2).
 
 **Spécification en prose pour l'agent des pages** (règles : une carte = une question, pas de tableau sauf outil de travail, premier écran sans défilement, aucun bouton sans destination, un seul niveau de chevron, libellés dans un fichier de lexique, 12.4 aucune formule dans la page).
 
@@ -316,7 +329,7 @@ Questions fermées, une recommandation chacune.
 
 **Section Territoire (une carte).** Question : « Dans quel territoire est cette station ? ». Contenu : une liste fermée, une phrase qui dit ce qu'il pilote (« règles de TVA des rayons, jours fériés ») sans chiffre. État vide : « Territoire non choisi. Les confirmations de TVA par rayon ne sont pas appliquées. » avec l'état de donnée « Non disponible » et son motif (12.3). Changement de valeur : confirmation en deux temps (un territoire change des règles, il ne se bascule pas d'un clic).
 
-**Section Pompes (un niveau, deux cartes).** Carte 1 : « Combien de pompes, et quels produits ? » : une ligne par pompe, dans l'ordre physique de gauche à droite, avec ses pistolets ; ajouter ou retirer une pompe, un pistolet. Carte 2 : « Dans quel ordre Decenium les affiche-t-il ? » : la liste des lignes de la fenêtre Volumes Carburant dans leur ordre, avec, quand une pompe est lue sur la ligne d'une autre, le libellé de cette ligne. Règle d'interface : un pistolet qui a déjà reçu des relevés ne se supprime pas, il se désactive avec le texte « Retiré : ses relevés restent consultables ». Erreurs en clair : « Deux lignes occupent la même position. », « Un produit est déclaré deux fois sur la même pompe. » Liste de plus de 10 lignes : recherche, tri, filtres (règle du référentiel) ; non attendue pour des pompes.
+**Section Pompes (un niveau, deux cartes).** Carte 1 : « Combien de pompes, et quels produits ? » : une ligne par pompe, dans l'ordre physique de gauche à droite, avec ses pistolets ; ajouter ou retirer une pompe, un pistolet. Carte 2 : « Dans quel ordre Decenium les affiche-t-il ? » : la liste des lignes de la fenêtre Volumes Carburant dans leur ordre, avec, quand une pompe est lue sur la ligne d'une autre, le libellé de cette ligne. Règle d'interface : un pistolet qui a déjà reçu des relevés ne se supprime pas, il se désactive avec le texte « Retiré : ses relevés restent consultables ». Erreurs en clair : « Deux lignes occupent la même position. », « Un produit est déclaré deux fois sur la même pompe. » Liste de plus de 10 lignes : recherche, tri, filtres (règle du référentiel) ; non attendue pour des pompes. État vide propre au second site : « Aucune pompe n'est configurée. Les relevés d'index sont impossibles tant qu'une pompe n'est pas ajoutée. » avec un seul bouton « Ajouter une pompe » (la page de relevés affiche le même message au lieu d'une erreur de base).
 
 **Section Cuves & capacités (une carte par produit).** Question : « Quelles cuves contient ce produit ? ». Contenu : la liste des cuves (nom, capacité), ajouter, retirer (si aucun jaugeage), désactiver le produit. État « Cuves à configurer » : carte unique en tête de la page de pilotage carburants, état « Non disponible » et motif (« Aucune cuve n'est enregistrée pour cette station. »), un seul bouton vers Paramètres Station, aucun pourcentage, aucune autonomie, aucune commande tant qu'il n'y a pas de cuve. Erreur de capacité : « Indiquez une capacité supérieure à zéro. » (aucune alerte native : un `alert()` est invisible au DOM de la recette, règle du dépôt).
 
