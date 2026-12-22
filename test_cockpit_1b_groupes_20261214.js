@@ -191,7 +191,7 @@ function verifier(CK) {
     v('A6 : sans période lisible, le bandeau le dit sans inventer de dates', /ventes dont la période est inconnue/.test(bandeau(REEL('en_retard', 'a_jour', 'en_retard'), [P('R2Q', 'produits', 'R2-BAISSE', '🟡 À SURVEILLER', { impact_eur: 300 })])));
     v('carte caisse : case « Justifié »', /Justifié — ne plus me signaler cet écart/.test(X.api.carteAction(PLANS[1], 1)));
     v('carte rappel : « Marquer comme fait »', /✓ Marquer comme fait/.test(X.api.carteAction(PLANS[4], 4)));
-    v('ligne de signal : source et dernière détection', /Source : Marge/.test(X.api.ligneSignal(SIGNAUX[0]).html) && /dernière détection le 1\d\/12/.test(X.api.ligneSignal(SIGNAUX[0]).html));
+    v('ligne de signal : source et dernière détection', /Source : Marge/.test(X.api.ligneSignal(SIGNAUX[0]).html) && new RegExp('dernière détection le ' + new Date(jourIlYA(2)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }).replace('/', '\\/')).test(X.api.ligneSignal(SIGNAUX[0]).html));
   } catch (e) { v('exécution du bloc 1b : ' + (e && e.message), false); }
   // ---- Structure de la page : chaque composant dans son groupe ---------------------------------------------
   const corpsHtml = CK.slice(CK.indexOf('<body>'), CK.indexOf('<footer>', CK.indexOf('<body>')));  // jusqu'au pied de page : le script de réserve des urgences (1c) est dans le corps
