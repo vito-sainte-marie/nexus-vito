@@ -1,0 +1,518 @@
+# Fiche de conception et étude de faisabilité : MUTUALISATION-OBSERVATIONS
+
+Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la forme de la fiche, 12.3 pour les états de donnée, 12.4 « un seul calcul, une seule voix », 12.10 pour les épreuves et les mutants). Demande : le gérant (22/12, 15:30), relayée par Guardian sur #409 (commentaire 7964753089). Station concernée : le site pilote ; le second site est traité en section 5 (risques) et 8 (lots).
+
+**Nature du document.** Documentation seule. Aucun code, aucune migration écrite, aucune base, aucun outil Supabase, aucune lecture de Production, aucun chiffre réel du catalogue, des stocks ou des ventes. Arbre lu : `origin/production` à la rédaction (tête 0b5f6bd5). Tout ce qui ne peut pas être établi par lecture du dépôt est dit en section 11, sans être comblé. La maquette viendra d'un autre agent, dans un fichier à part, sur la même branche. **Aucune réalisation avant validation de la fiche ; aucune modification de la Production avant l'inventaire du site pilote.** Les lots T, C, P et E passent avant cette étude.
+
+**Principe du gérant.** Un produit scanné, une observation enregistrée, plusieurs modules alimentés. Pas de double saisie, pas de donnée dupliquée, pas de second moteur pour une même information. On réutilise l'existant avant de créer une table ou un moteur. NEXUS n'écrit jamais dans Decenium et ne prétend jamais qu'une correction y a été faite.
+
+**Plan.** 0 résumé, 1 cartographie, 2 mutualisation avec l'existant, 3 méthode de proposition de catégorie et jeu fictif, 4 réutilisation des relevés de Dates courtes (Contrôle catalogue, Inventaire, comptage complet, types d'inventaire), 5 risques, 6 architecture « un seul calcul, une seule voix », 7 interface (fiche section 7 et cahier des charges), 8 lots, 9 décisions du gérant, 10 à mesurer avant lot, 11 limites et trouvailles de l'audit, annexe.
+
+## 0. Résumé
+
+1. **Le catalogue n'est pas une table, c'est un historique d'imports.** `products` reçoit un nouvel `id` à chaque période importée ; aucune identité d'article n'y est stable (`supabase/migrations/20260101000000_baseline_pre_existing_schema.sql:928`, `20260802144918_nexus_inventaire_v1_fix_identite_produit.sql:1-19`). Toute analyse du catalogue doit donc raisonner par **référence** (clé d'article) sur plusieurs imports, jamais par ligne.
+2. **Trois familles de clés d'article coexistent et ne se parlent pas** : la clé de Dates courtes (`site|E|ean`, `site|L|libellé`), la clé de Contrôle catalogue (`gtin14:`, `code:`, `nom:`) et la clé de l'Inventaire (`inventaire_zone_produit.id`, avec `designation` et `code_barres` en copie souple). Le pont existe pour **un seul sens et une seule famille de codes** : un EAN valide de Dates courtes se convertit sans ambiguïté en `gtin14:` (section 1.3). Par le nom, aucun pont sûr n'existe : les deux normalisations diffèrent (accents).
+3. **Presque tout ce qu'il faut existe déjà.** La résolution des rattachements (`dates_courtes_resolution`), l'identification d'un code contre `products` (`controle_catalogue_identifier`), le cycle de statuts des anomalies (`catalogue_anomalies` et ses événements), le cycle « vérifié puis réévalué à l'import suivant » (`tarif_anomalies_verifications`), la fraîcheur d'une observation (`age_jours`, `etat_age`), le marqueur « code lu absent du catalogue » (`dates_courtes_releves.provisoire`). **Aucune nouvelle table n'est nécessaire pour les lots M1 à M4.** Une table, ou une colonne, ne devient nécessaire que pour marquer un comptage complet (lot M5, décision D6).
+4. **Un seul calcul des propositions de catégorie, côté serveur.** La règle déterministe existe déjà dans `controle_catalogue_identifier` (`20261222130000_controle_catalogue_identifier.sql`, bloc `fin`). L'étude propose de l'extraire en **une fonction de règle unique**, appelée à la fois par le scan (identifier) et par l'analyse du catalogue, pour qu'aucun second classement n'apparaisse. L'analyse n'est ni un déclencheur de base ni une tâche planifiée : elle est lancée par le premier manager ou gérant qui ouvre Contrôle catalogue après un import publié plus récent que la dernière analyse (section 6).
+5. **Droits : une seule porte à arbitrer.** `gtin14(text)` est fermé à `authenticated` (`20261123100000_dates_courtes_gtin14.sql:140`). Une analyse en `SECURITY INVOKER` ne peut donc pas l'appeler sans que Guardian arbitre l'ouverture de cette fonction pure (D4). **Aucun nouveau `SECURITY DEFINER` n'est proposé.** Si l'arbitrage refuse, la seule autre voie (élargir `controle_catalogue_identifier`) est décrite et non recommandée.
+6. **Méthode de proposition de catégorie** (section 3) : quatre sources ordonnées, toutes déterministes et explicables, aucune par ressemblance de nom. Éprouvée sur un jeu fictif de 19 références (résultats en 3.4) : 2 propositions fiables, 3 « à confirmer », 2 cas « non classé » sans aucune proposition, les discordances et les doublons ne proposent rien. Le modèle d'essai a tourné hors dépôt, sur du fictif ; il ne prouve pas la requête SQL.
+7. **Un relevé de Dates courtes n'est jamais un inventaire** : il ne voit que les unités qui portent une date limite, par date, sans zone, sans réserve. Il fournit au mieux une **borne basse** de présence (section 4.3). Un comptage complet est un geste distinct, explicite, à décider (D6). Il ne produit qu'une **proposition** de résultat d'inventaire, qu'un manager certifie, en tenant compte des mouvements survenus depuis.
+8. **Types d'inventaire** : seuls le quotidien et, plus tard, le tournant ont un support dans le code ; l'annuel n'existe pas. L'étude les distingue (4.4) et **ne construit ni n'engage le tournant et l'annuel**.
+9. **Interface** (section 7) : Contrôle catalogue s'ouvre sur une synthèse qualité pour le manager et le gérant ; **l'employé qui scanne garde son écran actuel**. Les corrections sont dites « approuvées », « déclarées appliquées » (par le gérant) et « constatées » (dans l'import suivant, quand il permet de le lire), jamais « corrigées dans Decenium ».
+10. **Découpage** (section 8) : M0 mesures et arbitrages, M1 analyse et règle unique, M2 synthèse à l'ouverture, M3 « constaté par import », M4 relevés de Dates courtes vers Contrôle catalogue, M5 marquage du comptage complet, M6 proposition de résultat d'inventaire quotidien. M5 et M6 attendent des décisions du gérant et ne passent pas avant le prochain inventaire.
+
+## 1. Cartographie des données communes
+
+### 1.1 Les tables, par module (fichier:ligne)
+
+**Source commune : les imports Decenium.** NEXUS ne reçoit que des fichiers (jamais de connecteur) ; il n'écrit jamais dans Decenium.
+
+| Table | Rôle | Colonnes utiles à l'étude | Fichier:ligne |
+|---|---|---|---|
+| `import_batches` | un import, du dépôt à la publication ; sert de version de données | `site`, `intention` (`ventes_catalogue`, `stock_theorique`, `panier_moyen`, `campagne`), `statut` (jusqu'à `published`, `superseded`), `fichier_hash`, `periode_debut`, `periode_fin`, `date_releve`, `publie_le` | `20260821222502_import_pipeline_fondations.sql:21` |
+| `import_row_results` | verdict par ligne et valeurs lues | `batch_id`, `statut`, `cle_metier`, `valeurs` (json : catégorie, code-barres) | `20260821222502_import_pipeline_fondations.sql:79` |
+| `import_product_aliases` | alias manuel de désignation | désignation brute vers canonique | `20260821222502_import_pipeline_fondations.sql:117` |
+| `products` | ventes importées, **une ligne par article et par période** | `site`, `periode_debut`, `periode_fin`, `categorie` (NOT NULL), `article`, `code_barres`, plus prix, TVA, CA, marge (**non lus par cette étude**) | `20260101000000_baseline_pre_existing_schema.sql:928` |
+| `stock_releves` | stock théorique importé | `site`, `releve_le`, `categorie`, `article`, `code_barres` (nullable), `quantite_theorique`, `quantite_reelle` | `20260101000000_baseline_pre_existing_schema.sql:1010` |
+| `import_publier_ventes` (fonction) | publie un import de ventes dans `products` | | `20260821222616_import_pipeline_publication_atomique.sql:21` |
+| `import_remplacer_periodes` (fonction, `SECURITY DEFINER`) | remplace des périodes de `products` | insère dans `products` | `20261202120000_import_remplacer_periodes_manager.sql:13` et `:151` |
+
+**Dates courtes** (migration `20261121120000_dates_courtes_lot1.sql` et suivantes). Toutes en ajout seul, annulation par colonnes dédiées.
+
+| Table | Rôle | Colonnes utiles | Fichier:ligne |
+|---|---|---|---|
+| `dates_courtes_tournees` | une tournée de relevé | `id`, `site`, `etat` (`EN_COURS`, `TERMINEE_A_CERTIFIER`, `CERTIFIEE`, `CORRECTION_DEMANDEE`), `saisi_par`, `terminee_le` | `20261121120000_dates_courtes_lot1.sql:54` |
+| `dates_courtes_releves` | un relevé : un article, une date limite, une quantité | `ean`, `libelle_vu`, `libelle_normalise`, `date_limite`, `quantite` (1 à 100000), `provisoire`, `cle_groupe`, `tournee_id`, `heure_geste`, `annule_le` | `:72` |
+| `dates_courtes_corrections` | corrections de quantité d'un relevé (delta) | `delta`, `heure_geste` | `:103` |
+| `dates_courtes_retraits` | unités retirées du rayon (`retire_physique`) | `ean`, `libelle_normalise`, `date_limite`, `quantite`, `trouve` | `:132` |
+| `dates_courtes_demarques` | démarques comptabilisées sur un retrait | `retrait_id` | `:165` |
+| `dates_courtes_correspondances` | rattachement « même produit que… » | `type_cle` (`libelle` ou `ean`), `cle_ancienne`, `cle_nouvelle`, `annule_le` ; une seule correspondance active par ancienne clé | `:187` et index `:201` |
+| `dates_courtes_certifications` | certification d'une tournée par un manager | `tournee_id`, `certifiee_par`, `version_certifiee`, `realisateur_identique` | `:214` |
+
+**Contrôle catalogue** (migration `20261222120000_controle_catalogue_base.sql`, lot CC-1).
+
+| Table | Rôle | Colonnes utiles | Fichier:ligne |
+|---|---|---|---|
+| `catalogue_observations` | un fait de scan par produit et par tournée, **aucune quantité** | `site`, `tournee_id`, `cle_article` (`gtin14:`, `code:` ou `nom:`), `code_lu`, `designation`, `categorie_import`, `cas` (A à E), `vu_le` ; purge à 90 jours | `20261222120000_controle_catalogue_base.sql:64` et index `:78` |
+| `catalogue_anomalies` | une anomalie par site, type (B, C, D, E) et clé | `cle_article`, `categorie_import`, `categorie_proposee` (B ou C seulement, différente de l'import), `motif` ; contrainte de type remplaçable pour les types suivants (commentaire `:81`) | `:82` et index `:98` |
+| `catalogue_anomalie_evenements` | statuts, en ajout seul | `detecte`, `proposition_a_examiner`, `correction_approuvee`, `correction_declaree_appliquee` ; un statut une fois par anomalie | `:102` et index `:116` |
+
+**Inventaire** (liste maîtresse, comptages, mouvements, stock localisé, snapshots).
+
+| Table | Rôle | Colonnes utiles | Fichier:ligne |
+|---|---|---|---|
+| `inventaire_zone_produit` | liste maîtresse des articles suivis, identité stable | `id`, `designation` (unique par site), `code_barres` (copie souple, **pas de clé étrangère vers `products`**), `categorie_id`, `zone_id`, `actif` | `20260802144918_nexus_inventaire_v1_fix_identite_produit.sql:37` |
+| `inventaire_comptages` | comptages d'un quart | `quart_id`, `produit_id` (= `inventaire_zone_produit.id`), `type_comptage` (`transmis`, `ouverture`, `intermediaire`, `cloture`, `recomptage_manager`), `quantite`, `source` (`manuel`, `auto`, `import`), `statut` (`brouillon`, `valide`, `annule`) | `:55` |
+| `inventaire_mouvements` | mouvements d'un quart | `type_mouvement` (`reassort`, `livraison`, `casse`, `retrait`, `retour`, `transfert`, `autre`), `quantite`, `cree_le` | `:76` |
+| `inventaire_stock_localise_releves` | quantité constatée par produit et par zone (piste, boutique) | `produit_id`, `zone_id`, `quantite_base`, `releve_le` ; écriture réservée au manager et au gérant | `20260830224649_inventaire_stock_localise_releves.sql:8` et politique `:29` |
+| `inventaire_plans_comptage`, `inventaire_plan_items` | plan de comptage tournant | `raison_selection` (dont `quota_tournant`), `comptage_id` | `20260818020537_inventaire_2_0_plan_comptage_p0.sql:16` et `:28` |
+| `inventaire_decenium_snapshots` et `_snapshot_lignes` | photographie du stock Decenium à un instant de référence | `snapshot_reference_at`, `designation_brute`, `code_barres_brut`, `quantite_stock` | `20260830110237_inventaire_decenium_snapshots_fondation.sql:32` et `20260830111849_inventaire_decenium_snapshot_lignes_etape2.sql:9` |
+| `inventaire_ventes_import` | copie des ventes importées pour l'inventaire | `designation_brute`, `code_barres_brut`, `categorie_brute`, `quantite_vendue` | `20260802211402_creer_inventaire_ventes_import.sql:14` |
+| `stock_rapprochement_articles` | lien manuel d'un produit **sans code-barres** vers un article de l'export de stock (gérant ou créateur autorisé) | `produit_id`, `article` | `20261219130000_stock_rapprochement_articles.sql:43` |
+| `tarif_anomalies_verifications`, `tarif_anomalies_reevaluations` | cycle « anomalie, vérification, réévaluation à l'import suivant » (côté tarifs) | `import_batch_id`, `fichier_hash`, `empreinte` | `20261118120000_tarif_anomalies_verifications.sql:25` et `:57` |
+
+**Constat de duplication.** Les faits « désignation, code-barres, catégorie » d'un même export Decenium vivent en **quatre endroits** : `products`, `stock_releves`, `inventaire_ventes_import` (`categorie_brute`) et `inventaire_decenium_snapshot_lignes`. L'étude ne propose d'en lire qu'un seul pour la qualité du catalogue : `products` pour les ventes, `stock_releves.categorie` pour le stock. Les deux copies de l'Inventaire ne servent pas de source de qualité.
+
+### 1.2 Les clés d'article
+
+| Clé | Forme | Où elle est construite | Fichier:ligne |
+|---|---|---|---|
+| Dates courtes, groupe | `site\|E\|<ean>\|<date>` ou `site\|L\|<libellé>\|<date>` | `dates_courtes_cle_groupe` | `20261121120000_dates_courtes_lot1.sql:47` |
+| Dates courtes, article (sans date) | `site\|E\|<ean résolu>` ou `site\|L\|<libellé résolu>` ; l'article est la maille du « dernier relevé effectif qui l'emporte » | `dates_courtes_cle_article` | `:294` |
+| Dates courtes, EAN | 8 ou 13 chiffres, clé mod-10 juste, sinon `null` (un UPC-A de 12 chiffres n'est pas accepté ici) | `dates_courtes_normaliser_ean` | `:27` |
+| Dates courtes, libellé | minuscules, espaces repliés, **date de tête retirée**, accents conservés | `dates_courtes_normaliser_libelle` | `:42` |
+| Dates courtes, rattachement | `ean` ou `libelle`, jusqu'à 20 maillons, rattachements annulés ignorés, boucles refusées par un déclencheur | `dates_courtes_resolution` ; `dates_courtes_avant_correspondance` | `:273` ; `:454` |
+| Contrôle catalogue | `gtin14:<14 chiffres>`, sinon `code:<code lu>`, sinon `nom:<désignation>` (1 à 110 caractères) ; **la désignation y est normalisée sans accents** | `cleArticle`, `norm` (client) ; contrainte de forme | `nexus-controle-catalogue.js:18` et `:23-32` ; `20261222120000_controle_catalogue_base.sql:70` |
+| Contrôle catalogue, identification | clé interne `libellé normalisé\|ean` pour regrouper les articles d'un code (une ligne par article, période la plus récente) | `controle_catalogue_identifier`, bloc `c` | `20261222130000_controle_catalogue_identifier.sql:21` |
+| GTIN-14 | chiffres seuls, longueurs 8, 12, 13, 14, complétés à 14, clé mod-10 contrôlée, sinon `null` ; **ne réécrit jamais un code** ; fonction fermée à `authenticated` | `gtin14` | `20261123100000_dates_courtes_gtin14.sql:24` et `:140` |
+| Désignation de stock et produits | espaces repliés, **casse conservée** | `produits_norm_nom` | `20261201100000_produits_s2.sql:136` |
+| Import | retire espaces et **tous les zéros initiaux** | `normaliserCodeBarresImport` | `nexus-import-moteur.js:42` |
+| Inventaire, ventes | retire aussi tous les zéros initiaux | `normaliserCodeBarresVentes` | `NEXUS-Inventaire-Manager-v1.html:1403` |
+| Tarifs | `cb:<code brut>` sinon `lib:<nom en minuscules>` | `tarif_cle_reference` | `20261117020430_tarif_registres.sql` |
+| Inventaire, identité | uuid de `inventaire_zone_produit`, désignation unique par site | table | `20260802144918_nexus_inventaire_v1_fix_identite_produit.sql:37` |
+
+Côté client, Dates courtes lit une clé de ligne par `l.cle_article || l.ean || l.libelle` (`nexus-dates-courtes-donnees.js:25`).
+
+### 1.3 Le pont entre les clés (ce qui existe, ce qui ne se fait pas)
+
+- **Dates courtes vers Contrôle catalogue, par le code : possible et déterministe.** Un article de Dates courtes dont la clé est `site|E|<ean>` porte un EAN valide à 8 ou 13 chiffres ; `gtin14(ean)` le complète à 14 chiffres sans ambiguïté. La clé de Contrôle catalogue correspondante est `gtin14:` suivi de ce résultat. **Il faut d'abord résoudre les rattachements** (`dates_courtes_resolution`) : la clé d'article de Dates courtes les applique déjà, la clé `gtin14:` d'un scan ne les applique pas. Aucune table de correspondance n'est nécessaire : c'est une conversion pure, sans écriture.
+- **Dates courtes vers Contrôle catalogue, par le nom : pas de pont sûr.** Un relevé sans EAN porte un libellé normalisé qui garde les accents et retire une date de tête ; la clé `nom:` retire les accents. Deux textes qui désignent le même produit peuvent donner deux clés, et deux produits distincts peuvent en donner une. L'étude **n'établit aucun rapprochement par le nom** (cohérent avec la décision du gérant sur #672 : aucun rapprochement par ressemblance). Ces relevés restent des observations « sans code ».
+- **Contrôle catalogue vers Dates courtes, sens inverse : non.** Une clé `code:` (code qui n'est pas un GTIN valide) n'a pas d'équivalent dans Dates courtes.
+- **Inventaire : aucun pont direct.** `inventaire_zone_produit.code_barres` est une copie souple ; la jointure par `gtin14(code_barres)` est possible là où le code est valide, impossible là où il est nul. Pour un produit sans code, le lien manuel du gérant (`stock_rapprochement_articles`) existe et doit rester la seule voie : il est réservé aux produits sans code et confirmé par le gérant ou le créateur autorisé.
+
+### 1.4 Droits et fonctions existants à connaître
+
+| Fonction | Droit | Écrit ? | Fichier:ligne |
+|---|---|---|---|
+| `catalogue_droit(site, niveau)` | `signaler` : manager, gérant, créateur autorisé, ou renfort du jour ; `bureau` : manager, gérant, créateur autorisé ; `gerant` : gérant et créateur autorisé. `SECURITY INVOKER` | non | `20261222120000_controle_catalogue_base.sql:34` |
+| `controle_catalogue_signaler` | signaler, `INVOKER` | observations et anomalies | `:217` |
+| `controle_catalogue_changer_statut` | bureau ; **approuvée et déclarée appliquée : gérant seul** | événements | `:294` |
+| `controle_catalogue_lister` | bureau | non | `:327` |
+| `controle_catalogue_tournee` | signaler | non | `:375` |
+| `controle_catalogue_identifier` | signaler, **le seul `SECURITY DEFINER` du lot** (lecture seule de `products`, limite 50, site vérifié avant toute lecture) | non | `20261222130000_controle_catalogue_identifier.sql:21` |
+| `dates_courtes_quantites_courantes` | lecture de Dates courtes (renfort, manager, gérant, créateur ; caissier si accès ouvert), `SECURITY DEFINER` **existant** | non | `20261121120000_dates_courtes_lot1.sql:710` |
+| `dates_courtes_courant_station` | quantité courante par article et date : le dernier relevé effectif l'emporte ; retraits postérieurs déduits ; `age_jours` ; `etat_age` : courante (7 jours ou moins), à vérifier (14 jours ou moins), à recontrôler | non | `:647` |
+| `dates_courtes_est_provisoire` | un EAN lu absent du catalogue importé : marque `provisoire` sur le relevé | non | `:743` |
+| `dates_courtes_poser_correspondance` | manager, gérant, créateur autorisé | rattachements | `:1123` |
+
+## 2. Mutualisation avec l'existant
+
+### 2.1 Ce qu'on réutilise tel quel
+
+| Besoin | Ce qui existe | Réserve |
+|---|---|---|
+| Identifier une référence contre le catalogue de la station | `controle_catalogue_identifier` | limite de 50 lignes, conçue pour un code ou une désignation saisie, pas pour balayer un catalogue |
+| Résoudre « même produit que… » | `dates_courtes_resolution` (lue, jamais copiée ni écrite) | le rattachement est posé par le geste existant de Dates courtes, jamais par un contrôle automatique |
+| Cycle de vie d'un signalement | `catalogue_anomalies` et événements, statuts du gérant | types B, C, D, E ; d'autres types demandent de remplacer la contrainte nommée |
+| Vérifier une correction à l'import suivant | modèle de `tarif_anomalies_verifications` (empreinte du fichier, `import_batch_id`) ; lecture de `import_batches` et `products` | la catégorie lue est celle **de l'import**, après la règle « Non classé » et la règle `CBD` de `nexus-import-moteur.js` |
+| Fraîcheur d'une observation de Dates courtes | `age_jours` et `etat_age` de `dates_courtes_courant_station` | seuils 7 et 14 jours écrits dans la fonction ; ne pas en créer d'autres |
+| Code lu absent du catalogue | `dates_courtes_releves.provisoire` | signal existant, gratuit : c'est le cas D vu par la tournée, sans nouveau scan |
+| Quantité de Dates courtes sans double comptage entre tournées | `dates_courtes_quantites_courantes` | jamais la table brute `dates_courtes_releves` |
+| Exclusions hors rayon | `estProduitNonRayon`, `ARTICLES_CAISSE_HORS_CATALOGUE`, `produits_nature_reference` | à appliquer avant tout calcul de taux |
+| Instant de référence d'une photo Decenium | `snapshot_reference_at` des snapshots d'inventaire | sert de repère temporel pour comparer un comptage à Decenium (4.3) |
+| Lien manuel produit vers article de stock | `stock_rapprochement_articles` | produits sans code seulement |
+
+### 2.2 Ce qui manque vraiment
+
+1. **Une règle de proposition appelable en lot.** Aujourd'hui elle ne sert qu'au scan d'un code (`identifier`). Il faut l'extraire en une fonction unique appelée par le scan et par l'analyse (section 6).
+2. **Une analyse du catalogue entier** : non classés, discordances, doublons, codes partagés, codes manquants ou atypiques, par site. Rien n'existe pour balayer un import.
+3. **Une synthèse chiffrée à l'ouverture** de Contrôle catalogue (taux, comptes, états des corrections).
+4. **Le marquage d'un comptage complet** (4.2) : aucune table n'a une ligne « toute la référence, réserve comprise » côté Dates courtes.
+5. **Des types d'anomalie** pour doublon de désignation, code manquant, code atypique, discordance, hors B à E (lot 2 et 3 du Contrôle catalogue).
+
+### 2.3 Ce qu'on refuse de créer
+
+- Aucune table de correspondance de clés (le pont est une conversion pure).
+- Aucun second moteur de classement : une seule fonction de règle, côté serveur.
+- Aucune copie des quantités de Dates courtes dans Contrôle catalogue (`catalogue_observations` n'a **aucune colonne de quantité** et ne doit pas en recevoir) ni dans l'Inventaire.
+- Aucune écriture dans `dates_courtes_*` par Contrôle catalogue ou par l'Inventaire (cela rouvrirait une certification de tournée).
+- Aucun branchement de la qualité du catalogue sur `nexus_risk_signals` (vocabulaire et statuts différents : un signal de catalogue n'est pas un risque).
+
+## 3. Méthode de proposition de catégorie
+
+### 3.1 Principes
+
+- **Une proposition n'existe que si elle repose sur un fait.** Sans source assez fiable, **aucune catégorie n'est inventée** ; l'écran dit « aucune proposition » et pourquoi.
+- **Chaque proposition s'explique** : la source, le nombre d'imports qui la soutiennent, la date du plus récent.
+- **Jamais par ressemblance de nom.** Aucun score de similarité. Une égalité exacte de désignation normalisée est le seul rapprochement par le nom envisagé, et il reste **hors du premier lot** (D2).
+- **La catégorie de départ est celle de l'import publié**, c'est-à-dire après `Non classé` (ligne sans catégorie) et `CBD` (nom contenant « cbd »). L'analyse ne propose jamais de contredire la règle `CBD`.
+- **Aucune écriture dans Decenium** ; la proposition est un texte soumis à un manager, approuvé par le gérant, puis déclaré appliqué par le gérant s'il l'a fait dans Decenium.
+
+### 3.2 Les sources, par ordre de fiabilité
+
+| Ordre | Source | Condition | Niveau |
+|---|---|---|---|
+| S1 | **Même code**, un seul autre classement réel dans la fenêtre des imports | la référence est « Non classé » dans l'import le plus récent ; une seule catégorie réelle vue sur K imports ; vue sur au moins N imports | **Fiable** si N atteint, **à confirmer** sinon |
+| S2 | **Rattachement humain** (`dates_courtes_correspondances`) | le code est un code secondaire rattaché à un article principal qui porte une catégorie réelle dans l'import le plus récent | **Fiable** (un manager ou le gérant a posé le lien) |
+| S3 | **Lien manuel de stock** ou rapprochement de stock | l'article de stock lié (état `code_barres`, `code_barres_ventes` ou lien manuel du gérant) porte une catégorie réelle dans le dernier export de stock | **À confirmer** ; jamais pour les états `ambigu`, `nom`, `aucun` |
+| S4 | **Même désignation exacte**, plusieurs autres codes d'accord | au moins deux autres codes de même désignation normalisée, tous classés dans la même catégorie réelle | **À confirmer** ; **désactivée par défaut** (D2) |
+
+Aucun autre signal n'est utilisé : ni les ventes, ni les prix, ni la ressemblance, ni un vote à la majorité entre deux catégories réelles (deux catégories réelles différentes pour un code : **aucune proposition**, c'est une discordance à examiner).
+
+**Réglages** (réglages de station, pas des constantes d'entreprise, règle 10 du gérant) : N, le nombre d'imports concordants pour « fiable » ; K, la fenêtre des imports lus ; l'activation de S3 et S4. Les valeurs du jeu d'essai (N = 2, K = 6) sont des valeurs d'essai, à arbitrer (D1).
+
+### 3.3 Détection des autres cas (sans proposition de catégorie)
+
+| Cas | Définition lue dans les imports | Proposition |
+|---|---|---|
+| Classements discordants (type B) | un même code porte deux catégories réelles différentes dans la fenêtre | aucune |
+| Code partagé (type E) | plusieurs articles distincts (désignation normalisée) pour un même GTIN-14 **dans la même période** ; les périodes qui se recouvrent et un libellé renommé d'une période à l'autre ne comptent pas | aucune |
+| Doublon possible | même désignation normalisée sous plusieurs codes valides dans la même période ; peut être légitime (conditionnements) : gravité basse, à examiner | aucune |
+| Code manquant | ligne sans code-barres dans l'import | aucune |
+| Code atypique (G) | code présent qui n'est pas un GTIN valide (clé fausse, 9 à 11 chiffres, lettres) ; **le code n'est jamais réécrit**, les zéros initiaux sont préservés | aucune |
+| Non classé sans source | aucune des quatre sources ne s'applique | aucune, dite en toutes lettres |
+
+### 3.4 Épreuve sur un jeu fictif
+
+**Le jeu.** 19 références fictives, désignations génériques, quatre imports (2025-S1, 2026-S1, 2026-S2, 2026-S3 ; le plus récent est 2026-S3), codes EAN-13 fictifs à clé juste, un code à clé fausse, un article sans code, un rattachement fictif d'un code secondaire vers un article principal. Réglages d'essai : N = 2, K = 6, S4 active pour l'essai. Le modèle de la méthode a été exécuté **hors dépôt**, en JavaScript jetable, sur ce jeu seulement ; il n'est pas livré et il ne tient pas lieu d'épreuve de la future fonction SQL.
+
+| Référence fictive | Situation dans le jeu | Résultat attendu et obtenu |
+|---|---|---|
+| Jus Alpha | classé « Boissons » dans 2 imports, « Non classé » dans le dernier | **C, proposition « Boissons », fiable** (S1, 2 imports) |
+| Pâtes Bêta | classé « Épicerie » dans 1 import, « Non classé » dans le dernier | C, proposition « Épicerie », **à confirmer** (S1, 1 import) |
+| Objet Gamma | « Non classé » dans tous les imports, aucune autre source | C, **aucune proposition** : « aucune source fiable » |
+| Soda Delta | « Boissons » puis « Confiserie » | B, **aucune proposition** : classements discordants |
+| Bonbon Epsilon sachet | classé « Confiserie » ; son code secondaire est rattaché | OK |
+| Bonbon Epsilon sachet lot | « Non classé », code rattaché à l'article ci-dessus | C, proposition « Confiserie », **fiable** (S2, lien posé par une personne) |
+| Savon Zêta, 3 codes | deux classés « Hygiène », un « Non classé », même désignation | le troisième : C, proposition « Hygiène », **à confirmer** (S4, deux codes d'accord) ; les trois : doublon possible |
+| Gel Êta, 3 codes | « Hygiène », « Presse », « Non classé », même désignation | le non classé : C, **aucune proposition** (classements différents) ; les trois : doublon possible |
+| Café Thêta et Café Iota | deux articles pour un même code dans la même période | E, **aucune proposition** |
+| Article Kappa | « Non classé », sans code | code manquant, **aucune proposition** |
+| Article Lambda | classé, code à clé fausse | G, code atypique, **aucune proposition** |
+| Eau Mu | classée « Boissons » partout | OK, aucun signalement |
+| Riz Nu, 2 codes | même désignation, deux codes valides, même classement | doublon possible, **aucune proposition** |
+| Revue Xi | « Presse » dans 1 import ancien, « Non classé » dans le dernier | C, proposition « Presse », **à confirmer** (S1, 1 import) |
+
+Totaux du jeu : 19 références analysées, 7 non classées, 2 propositions fiables, 3 à confirmer, 2 non classées sans aucune proposition.
+
+**Critères de fiabilité vérifiés par le jeu.** (1) Une seule catégorie réelle vue : proposition ; deux : jamais. (2) Fiable seulement avec N imports concordants ou un lien humain. (3) Aucune proposition sans source. (4) Une désignation commune seule ne propose rien tant que S4 est inactive. (5) Un code partagé ou atypique n'est jamais rapproché.
+
+**Ce que ce jeu ne prouve pas.** Il ne mesure ni le taux de non-classés ni la part de propositions fiables du vrai catalogue (section 10). Il ne teste pas la performance, ni les périodes qui se recouvrent dans `products` (script de réparation `supabase/repairs/20261112_nettoyage_doublons_products.sql`). Il ne prouve pas que la requête SQL future donnera le même résultat : c'est le rôle de l'**épreuve de parité** du lot M1 (critères de recette, section 8), qui rejouera ce jeu dans la base de Test, avec des mutants (règle 12.10).
+
+## 4. Réutilisation des relevés de Dates courtes
+
+### 4.1 Pour Contrôle catalogue : identification et classement
+
+- **Codes lus en tournée absents du catalogue.** `dates_courtes_releves.provisoire` marque déjà un EAN lu absent des imports de la station. L'analyse peut compter ces références comme « anomalies des tournées » (cas D vu de la tournée) **sans aucun nouveau scan** et sans rien écrire dans Dates courtes. Une référence provisoire disparaît d'elle-même quand le code apparaît dans un import.
+- **Référence vue en tournée et non classée.** Le relevé fournit l'EAN ; la conversion `gtin14:` (1.3) le relie à la même référence que l'analyse. Aucune quantité n'est transmise à Contrôle catalogue : il reçoit « cette référence a été vue le tel jour par telle tournée », pas un nombre d'unités.
+- **Rattachements.** Un rattachement posé dans Dates courtes alimente la source S2. Contrôle catalogue n'en pose jamais : il propose, le geste existant de Dates courtes reste le seul à écrire.
+- **Ancienneté.** La fraîcheur est celle de `etat_age` de Dates courtes (7 et 14 jours), pas un nouveau seuil.
+
+### 4.2 Comptage partiel ou complet
+
+**Ce que voit un relevé de Dates courtes.** Une ligne `(article, date limite, quantité)` pour les unités **qui portent une date** et qu'on a décidé de relever. Il ne voit ni les unités sans date, ni la réserve, ni les produits qui n'ont pas été scannés. **Par défaut, un relevé est un comptage partiel.** Il n'a de valeur que comme **borne basse** : « au moins N unités de cette référence, avec ces dates, à tel instant ».
+
+**Marquer un comptage complet sans alourdir la tournée.** Contraintes : zéro geste de plus par défaut ; un geste volontaire et explicite ; rien d'automatique.
+
+- Option recommandée : dans la fiche d'une référence relevée, **un commutateur « J'ai compté toute la référence, réserve comprise » replié par défaut**, qui n'apparaît que sur une action du manager ou du gérant qui le demande, et qui, une fois activé, demande **une seule quantité totale**. Le renfort en tournée ne voit rien de plus. Le relevé de dates reste identique.
+- Stockage du fait « complet » : **aucune table existante ne convient** sans effet de bord. `dates_courtes_releves` est par date, pas par article ; y ajouter une colonne confondrait les deux notions et ferait repasser une tournée certifiée à « à certifier » (règle de Dates courtes). `inventaire_stock_localise_releves` est écrit par le manager et le gérant seulement et porte une zone, qui manque à Dates courtes. Deux voies, à arbitrer (D6) : (a) **une petite table dédiée en ajout seul**, `dates_courtes_comptages_complets` (site, tournée, clé d'article, quantité totale, réserve comprise oui, auteur, heure du geste, annulation) dans le domaine de Dates courtes, mêmes droits et même `SECURITY INVOKER` que ses voisines ; (b) **ne rien marquer** et ne produire aucune proposition d'inventaire depuis Dates courtes (option « borne basse seulement »). Je recommande **(b) tant que le gérant n'a pas arbitré (D6)** : elle ne coûte aucune table et ne ferme aucune porte.
+- Tant que le marquage n'existe pas, **aucune proposition de résultat d'inventaire ne sort de Dates courtes**.
+
+### 4.3 Pour l'Inventaire : quantité constatée, et proposition certifiée
+
+Un comptage complet marqué (si D6 le décide) ne produit **qu'une proposition** de résultat d'inventaire, jamais un comptage valide. Conditions d'une proposition :
+
+1. **Périmètre complet** : la référence est marquée comptage complet, toutes zones confondues, réserve comprise. Une borne basse ne produit **aucune proposition de quantité**, seulement un contrôle de cohérence (si Dates courtes voit plus d'unités que l'Inventaire n'en a comptées, c'est une contradiction à signaler, pas une correction).
+2. **Fraîcheur** : l'âge de l'observation respecte la fenêtre du type d'inventaire visé (4.4). Au-delà, la proposition est refusée et dite « périmée ».
+3. **Mouvements depuis l'observation** : la proposition indique la quantité constatée **à l'instant T** et la liste des mouvements d'Inventaire survenus depuis (`inventaire_mouvements` : réassort, livraison, casse, retrait, retour, transfert, autre). Elle n'est **pas** une quantité courante : les ventes depuis T ne sont pas connues entre deux imports.
+4. **Comparaison à Decenium** seulement si T est proche de l'instant de référence d'un snapshot (`snapshot_reference_at`) dans une tolérance réglable ; sinon « non comparable ». C'est la doctrine existante (un seul instant de vérité par snapshot).
+5. **Certification** : un manager certifie ou refuse la proposition. Sans certification, rien n'entre dans `inventaire_comptages`. Le comptage créé après certification a `source` distincte (aucune confusion avec un comptage manuel) et renvoie à l'observation d'origine.
+6. **Aucune écriture** dans `dates_courtes_*` par l'Inventaire.
+
+### 4.4 Types d'inventaire et exigences de réutilisation
+
+| Type | Existe dans le code ? | Exigence pour réutiliser une observation de Dates courtes | Statut de l'étude |
+|---|---|---|---|
+| Quotidien (par quart : ouverture, intermédiaire, clôture, recomptage manager) | oui (`inventaire_comptages`) | observation du **jour du quart**, référence marquée complète, tournée certifiée ou proposition certifiée par le manager | peut être étudié ; lot M6 |
+| Tournant (plan, rotation, missions) | oui (`inventaire_plans_comptage`, `quota_tournant`) | observation dans la période de rotation, périmètre de la référence du plan, certification manager | **non construit, non engagé** ; l'étude nomme seulement l'exigence |
+| Annuel | **non** : aucun mode, aucune campagne exhaustive dans le code | observation exhaustive de tout le périmètre, datée du jour de la campagne, certifiée | **non construit, non engagé**, arbitrage du gérant requis |
+
+Règle commune : **une observation n'est réutilisée que si sa date, son périmètre et son niveau de certification répondent aux exigences de l'inventaire visé.** Les trois indicateurs (quotidien, tournant, annuel) restent distincts dans Contrôle inventaire et ne se mélangent pas avec ceux de Contrôle catalogue.
+
+## 5. Risques
+
+| Risque | Où il naît | Parade proposée | Résiduel |
+|---|---|---|---|
+| **Double comptage entre tournées** | deux tournées du même jour relèvent le même article | `dates_courtes_courant_station` retient la tournée gagnante par article ; toujours passer par `dates_courtes_quantites_courantes`, jamais par la table brute | nul si la règle est respectée ; épreuve + mutant |
+| **Double comptage Dates courtes et Inventaire** | les mêmes unités sont relevées par date, puis comptées dans `inventaire_stock_localise_releves` | **ne jamais additionner** ; Dates courtes est une borne basse, l'Inventaire est la quantité ; en cas d'écart, signaler la contradiction | faible |
+| **Retraits et casses** | un retrait de Dates courtes (`retire_physique`) et un mouvement `casse` ou `retrait` de l'Inventaire peuvent décrire les mêmes unités | l'Inventaire fait foi pour la quantité (D7) ; les retraits de Dates courtes informent mais ne se soustraient pas automatiquement | moyen tant que D7 n'est pas arbitrée |
+| **Pas de zone dans Dates courtes** | l'Inventaire compte par zone (piste, boutique) | travailler **au niveau de la référence** ; une proposition ne se répartit jamais en zones | nul |
+| **Données périmées** | un relevé ou un import ancien nourrit une proposition | âge affiché partout (`etat_age`), fenêtre K d'imports, import ancien dit « ancien » ; proposition refusée au-delà de la fenêtre du type d'inventaire | faible |
+| **Gencode partagé** (plusieurs articles pour un code) | un code porté par deux articles dans la même période | cas E : **aucune proposition, aucun rapprochement** ; toute lecture par code vérifie l'unicité de l'article dans la période | nul |
+| **Article multi-gencodes** (un produit, plusieurs codes) | conditionnements, anciens codes | un code secondaire se rattache **par un geste humain** (Dates courtes) ; l'analyse propose de le rapprocher, ne le fait jamais ; le doublon de désignation est « à examiner », pas « erreur » | moyen (dépend du travail des managers) |
+| **Rattachement faux** | un manager rattache deux produits différents : leurs quantités et leurs catégories se mélangent | toute proposition par S2 dit « par rattachement » et nomme l'article principal ; l'annulation d'un rattachement existe déjà (`dates_courtes_annuler_correspondance`) | moyen |
+| **Zéros initiaux et codes internes** | `normaliserCodeBarresImport` et `normaliserCodeBarresVentes` retirent tous les zéros ; `gtin14` ne les retire pas | l'analyse se fonde sur `gtin14` et **n'utilise pas** les normalisations d'import ou de ventes ; un code n'est jamais réécrit ; le code lu et le code stocké sont tous deux montrés | moyen (l'alignement des deux normalisations reste « à arbitrer » dans `docs/dates-courtes/gtin14-normalisation.md`) |
+| **Clé `nom:` instable** | accents, casse | pas de rapprochement par `nom:` entre modules (1.3) | nul |
+| **Droits** | une analyse exige de lire `products` et `gtin14` | **aucun nouveau `SECURITY DEFINER`** ; `catalogue_droit(site, 'bureau')` vérifié avant toute lecture ; site filtré dans chaque requête ; décision ouverte D4 sur `gtin14` | à arbitrer par Guardian |
+| **Lecture trop large de `products`** | la politique de lecture `select_products` ne distingue pas les rôles (`20260728140338_rls_cleanup_merge_duplicate_policies_and_initplan.sql:388-392`) | l'analyse ne lit ni prix, ni TVA, ni CA, ni marge, ni stock | constat à signaler (section 11) |
+| **Second site** | clés, seuils et fuseau | tout est filtré par `site` ; les seuils sont des réglages de station ; Dates courtes calcule ses âges au fuseau du territoire écrit dans la fonction (`America/Martinique`), valable pour un second site du même territoire | à revoir avant un second territoire |
+| **Écart entre déclaré et constaté** | le gérant déclare une correction appliquée dans Decenium, l'import suivant ne la montre pas | « constatée » seulement si l'import suivant le montre ; sinon l'état reste « déclarée appliquée », jamais « corrigée » ; si l'import ne permet pas de lire, « Non disponible » avec son motif | faible |
+| **Performance** | un balayage de `products` à l'ouverture | calcul par site, borné aux K imports de la fenêtre, indexé ; mesure demandée avant le lot M1 (section 10) | à mesurer |
+
+## 6. Architecture « un seul calcul, une seule voix »
+
+### 6.1 Où vit le calcul
+
+- **Une fonction de règle unique**, côté serveur, qui prend en entrée les catégories vues pour une référence, la catégorie de l'import le plus récent, l'existence d'un rattachement et le réglage N, et rend **une proposition, un niveau (fiable, à confirmer, aucune) et une explication structurée**. Elle ne lit aucune table.
+- **Deux appelants, une seule règle** : `controle_catalogue_identifier` (scan d'un code, existant) et la nouvelle fonction d'analyse du catalogue (un site, K imports). Le scan ne conserve plus sa propre copie de la règle : il appelle la fonction commune.
+- **Aucune règle dans une page.** Les pages affichent ce que la fonction rend. Les phrases d'explication vivent dans `nexus-vocabulaire-controle-catalogue.js`, à partir de **codes** d'explication rendus par le serveur (aucun chiffre lu dans une phrase de moteur).
+- **Aucun second moteur de classement** : l'analyse n'a ni score, ni modèle, ni jeu de règles concurrent. Si la règle change, elle change à un seul endroit, et l'épreuve de parité rejoue le jeu fictif.
+
+### 6.2 Qui déclenche, et quand
+
+Trois déclencheurs ont été examinés :
+
+| Déclencheur | Avantage | Inconvénient | Avis |
+|---|---|---|---|
+| Déclencheur de base à la publication d'un import | automatique | s'exécute avec les droits de la personne qui publie, allonge la publication, couplage caché avec le pipeline d'import (qui contient des fonctions `SECURITY DEFINER`) | non |
+| Tâche planifiée (`pg_cron`) | indépendant des écrans | s'exécute avec les droits du propriétaire, donc comme un `DEFINER` : nouveau privilège à arbitrer | non |
+| **À l'ouverture de Contrôle catalogue, quand un import publié est plus récent que la dernière analyse** | aucun droit nouveau, la personne qui ouvre est un manager ou le gérant, le résultat est calculé avec ses droits | la première personne qui ouvre attend un instant ; si personne n'ouvre, rien ne se calcule | **recommandé** (D5) |
+
+L'analyse est **idempotente par import** : une seule analyse par (site, import publié). Le résultat s'enregistre dans les tables existantes (`catalogue_anomalies` pour les références à corriger, avec un champ de rattachement à l'import analysé ajouté à ce moment-là) ; la synthèse chiffrée se **recalcule à la lecture**, elle n'est pas stockée.
+
+### 6.3 Droits (aucun nouveau privilège)
+
+- La fonction d'analyse est `SECURITY INVOKER`, `search_path` fixé, réservée à `authenticated`, et vérifie `catalogue_droit(p_site, 'bureau')` avant toute lecture. Elle ne lit ni prix, ni TVA, ni CA, ni marge, ni quantité de stock.
+- **Décision ouverte pour Guardian (D4).** `gtin14(text)` est fermée à `authenticated` : l'analyse ne peut pas l'appeler. Deux voies :
+  - **A (recommandée).** Rouvrir `execute` sur `gtin14(text)` à `authenticated`. La fonction est pure et immutable : elle ne lit aucune table et ne rend que la forme d'un code déjà fourni. L'exposition est nulle côté données ; elle ne crée aucun `DEFINER` et n'élargit aucune lecture de table. À arbitrer comme tout changement de droit.
+  - **B (non recommandée).** Donner un mode « analyse » à `controle_catalogue_identifier`, seul `DEFINER` du lot. Le nombre de `DEFINER` reste un, mais la fonction cesse d'être bornée à 50 lignes et à un code saisi : elle lit tout un catalogue avec les droits du propriétaire. C'est un élargissement de privilège, pas un maintien.
+- Les lectures de Dates courtes passent par la fonction **existante** `dates_courtes_quantites_courantes` (`DEFINER` déjà en place, droit de lecture déjà décidé) : aucune nouvelle fonction de lecture de Dates courtes n'est créée.
+- Les gestes d'approbation restent ceux de `controle_catalogue_changer_statut` : approuvée et déclarée appliquée par le gérant seul. La proposition d'inventaire (M6) se certifie par un manager, avec un geste distinct.
+
+### 6.4 « Constaté » : la correction vue dans l'import suivant
+
+Pour une anomalie déclarée appliquée, l'import suivant publié est lu : si la référence y porte la catégorie proposée, l'état devient « constatée dans l'import du jour J » ; si elle y porte encore l'ancienne, « déclarée appliquée, non constatée » ; si la catégorie lue n'est pas comparable (règles `Non classé` ou `CBD`, import ancien, fichier absent), « Non disponible » avec son motif (12.3). La lecture est un rapprochement, sans stockage de donnée Decenium supplémentaire ; elle s'appuie sur le modèle de `tarif_anomalies_verifications` (empreinte du fichier, lot d'import).
+
+## 7. Interface
+
+### 7.1 Fiche de conception (référentiel section 7)
+
+### Fiche de conception : Contrôle catalogue, synthèse qualité (manager et gérant)
+
+Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3
+
+1. **Utilisateur cible :** manager et gérant. L'employé qui scanne (le renfort du jour) **garde son écran actuel** (`NEXUS-Controle-Catalogue-v1.html` dans son parcours de scan, inchangé).
+2. **Besoin principal :** savoir en dix secondes si le catalogue est propre, ce qui reste à corriger, et où en sont les corrections décidées.
+3. **Trois informations à comprendre en premier :** (1) le **taux de références classées** à l'import le plus récent, avec sa date ; (2) **combien de propositions de classement attendent** une décision, dont combien sont fiables ; (3) **où en sont les corrections** : approuvées, déclarées appliquées, constatées.
+4. **Actions possibles :** « Examiner les propositions » (liste des propositions, vers l'écran des anomalies existant, filtré) ; « Voir les doublons et codes partagés » ; « Scanner des produits » (vers le parcours de scan existant) ; « Actualiser l'analyse » (relance l'analyse de l'import le plus récent).
+5. **Canevas :** page de synthèse. A identité compacte (titre, site, date de l'import analysé, date de l'analyse) ; B synthèse (cartes) ; C Conseiller **écarté** au premier lot (aucune phrase de conseil sans cause établie) ; D navigation et actions ; E détails et preuves au niveau 3.
+6. **Composants réutilisés :** `.carte-op`, `nexus-badge-etat.js`, `nexus-reveal.js` et `nexus-mouvement.css`, `nexus-entete.css`, `nexus-icones.js`, bulles d'aide (i), `nexus-vocabulaire-controle-catalogue.js` pour les phrases, la liste d'anomalies de `NEXUS-Catalogue-Anomalies-v1.html` pour le détail, gabarit « liste de plus de dix lignes » (recherche, tri, filtres, dix premières).
+7. **Réservé aux détails :** la liste des références concernées, l'explication de chaque proposition (source, nombre d'imports, date), la méthode (S1 à S4, réglages N et K), l'historique des statuts, les états « constatée » avec l'import comparé.
+8. **Premier écran à 375 x 812 et 1280 x 800** : voir 7.2.
+9. **États :** chargement (squelette, calcul de l'analyse annoncé), aucune donnée (aucun import de ventes publié : « aucun import à analyser », avec le lien d'import pour les rôles qui l'ont), erreur (échec de l'analyse, relance proposée, aucune donnée affichée comme à jour), donnée non fiable (import ancien : bandeau « l'import le plus récent date du … » ; proposition périmée ; état « Non disponible » avec motif pour « constatée »).
+10. **Exceptions à la charte :** aucune demandée.
+11. **Maquette :** fournie à part par l'agent des pages (fichier sous `docs/conception/maquettes/`, même branche).
+
+### 7.2 Cahier des charges de l'écran (prose, pour l'agent des pages)
+
+**Entrée.** Le manager et le gérant ouvrent « Contrôle catalogue » et arrivent sur la synthèse. Le renfort du jour, qui n'a pas le droit de bureau, arrive directement sur le scan actuel, sans rien voir de la synthèse. Un manager qui veut scanner touche « Scanner des produits » : il arrive sur le scan actuel avec ses droits. Le droit est décidé par le serveur (`catalogue_droit`), jamais deviné par la page.
+
+**Mobile (375 x 812).** Sans défiler : l'identité compacte (« Contrôle catalogue », le site, « import du <date> » et « analysé le <date> »), la carte principale « Références classées » (le taux en grand, avec son unité, et la phrase « X références sur Y », le motif « Mesuré » en pastille), puis la carte « Propositions de classement » (le nombre à examiner, et la répartition fiables et à confirmer), puis le bouton « Examiner les propositions ». Le bouton « Scanner des produits » reste visible en pied. Au défilement : « Classements discordants », « Doublons et codes partagés », « Codes manquants ou atypiques », « Anomalies des tournées », puis « Corrections » (approuvées, déclarées appliquées, constatées). Un seul niveau de chevron par carte vers sa liste.
+
+**Bureau (1280 x 800).** Sans défiler : l'identité, la carte « Références classées » et la carte « Propositions de classement » côte à côte ; à droite, la carte « Corrections » avec ses trois états et un fil de dates. Dessous, une rangée de quatre cartes (discordances, doublons et codes partagés, codes manquants ou atypiques, anomalies des tournées). Aucun tableau au premier niveau ; la liste de détail est l'outil de travail du niveau 3 et suit la règle des listes de plus de dix lignes.
+
+**Contenu des cartes** (une carte, une question) :
+1. *Quelle part du catalogue est classée ?* Taux de références classées dans l'import le plus récent, le nombre de références, le nombre de non classées, la date de l'import. État « Mesuré ». Les exclusions hors rayon sont appliquées avant calcul et dites une fois.
+2. *Qu'est-ce qui peut être classé ?* Propositions à examiner, en deux lignes : fiables, à confirmer. Chaque ligne de détail dit **sur quoi elle repose** (« même code vu dans 2 imports », « code rattaché à l'article X », etc.) ; **sans source, la ligne dit « aucune proposition » et pourquoi**, jamais une catégorie inventée.
+3. *Qu'est-ce qui se contredit ?* Références dont le même code porte plusieurs classements réels. Aucune proposition.
+4. *Qu'est-ce qui est en double ou partagé ?* Codes portés par plusieurs articles dans la même période ; désignations identiques sous plusieurs codes (« à examiner », pas « erreur »).
+5. *Qu'est-ce qui manque ou paraît anormal ?* Références sans code, codes à clé fausse. Le code est montré tel que lu et tel que stocké ; il n'est jamais réécrit.
+6. *Qu'est-ce que les tournées ont signalé ?* Codes lus en tournée absents du catalogue, cas D, E et autres anomalies de scan encore ouvertes.
+7. *Où en sont les corrections ?* Approuvées par le gérant ; déclarées appliquées par le gérant ; **constatées** quand l'import suivant le montre ; « Non disponible » avec son motif quand il ne permet pas de le lire.
+
+**Vocabulaire.** « Catégorie de l'import » et « catégorie proposée » sont deux notions distinctes et jamais confondues. Aucun libellé n'annonce une correction faite dans Decenium. Une ligne fixe rappelle que NEXUS n'écrit pas dans Decenium : la correction se fait dans Decenium par une personne, puis le gérant la déclare. Jamais « corrigé », toujours « déclaré appliqué » ou « constaté dans l'import du <date> ».
+
+**Actions.** Le manager examine et propose (statut « proposition à examiner »). Le gérant seul approuve et déclare appliqué. Le renfort ne fait rien dans la synthèse. Chaque bouton a une destination réelle.
+
+**Ce qui n'est pas dans cet écran.** Les quantités (aucune carte n'affiche une quantité de stock ou d'unités), les prix et marges, les indicateurs d'inventaire (quotidien, tournant, annuel), tout comptage. La proposition de résultat d'inventaire (M6) ne se lit pas ici : elle vit dans Contrôle inventaire, avec sa certification.
+
+**États à prévoir (écran entier et cartes).** Chargement (squelette dès le premier rendu, mouvement du référentiel), aucun import, import ancien, analyse en cours, échec d'analyse (aucun chiffre périmé présenté comme à jour), aucune proposition, tout est classé (état vide positif sans félicitation inventée).
+
+**Recette demandée à Guardian** (le référentiel l'exige) : captures 320 à 1440 px, Jour et Nuit, charge, valeurs affichées identiques à la fonction de synthèse, un test de compréhension du premier écran. **Je ne décris pas l'aspect de l'écran : aucun navigateur n'a été utilisé pour cette fiche.**
+
+## 8. Découpage en lots
+
+Aucune réalisation avant validation de la fiche par Guardian et le gérant. Aucune modification de la Production avant l'inventaire du site pilote.
+
+| Lot | Contenu | Dépend de | Migration ? | Critères de recette |
+|---|---|---|---|---|
+| **M0** | Mesures de la section 10 (Guardian, lecture seule, sur GO du gérant) ; arbitrages D1 à D5 ; décision de sécurité D4 | validation de la fiche | non | résultats communiqués hors GitHub ; réponses aux questions D1 à D5 ; décision écrite sur `gtin14` |
+| **M1** | Règle de proposition unique ; fonction d'analyse du catalogue (INVOKER, bureau) ; types d'anomalie ajoutés (doublon possible, code manquant, code atypique, discordance) ; `identifier` appelle la règle commune | M0, lots CC existants (CC-1 et le correctif d'`identifier`) | oui : une ou deux migrations | **épreuve de parité** : le jeu fictif de la section 3.4 rend, dans la base de Test, exactement les résultats de la section 3.4 ; mutants (source retirée, seuil changé, discordance qui propose, rattachement ignoré, site non filtré, prix lu) tous tués ; aucune colonne de prix, TVA, CA, marge, stock lue (épreuve statique) ; droit de bureau refusé au renfort ; un seul `DEFINER` dans le lot (garde existante) ; parité entre scan et analyse sur les mêmes références ; mesure de durée sous le plafond fixé en M0 |
+| **M2** | Synthèse chiffrée (lecture) et page d'ouverture pour manager et gérant ; le renfort garde son écran | M1, maquette, cahier des charges 7.2 | une fonction de lecture | valeurs affichées identiques à la fonction ; le renfort n'arrive pas sur la synthèse ; chaque cible cliquable mène quelque part ; états chargement, vide, erreur, import ancien ; recette 320 à 1440 px, Jour et Nuit, test de compréhension ; aucune quantité ni prix à l'écran |
+| **M3** | « Constaté par import » : lecture de l'import suivant pour les corrections déclarées appliquées ; « Non disponible » avec motif | M1, lot 2 de CONTROLE-CATALOGUE | oui (lien à l'import analysé) | trois cas : constatée, non constatée, non lisible ; jamais « corrigé » ; mutants (comparaison inversée, import d'un autre site) tués |
+| **M4** | Relevés de Dates courtes vers Contrôle catalogue : conversion de clé par `gtin14`, `provisoire` comme cas D, rattachements en source S2 ; aucune écriture dans `dates_courtes_*` | M1 | non, ou une fonction de lecture | aucun nom rapproché ; code partagé jamais rapproché ; aucune quantité transmise à Contrôle catalogue (épreuve statique) ; dernière tournée gagnante respectée ; épreuve qu'aucune table `dates_courtes_*` n'est écrite |
+| **M5** | Marquage d'un comptage complet (si D6 le décide) | D6, M4 | oui si option (a) | un geste volontaire, aucun geste de plus par défaut en tournée ; une tournée certifiée ne repasse pas à « à certifier » par ce marquage ; droits identiques à ceux de Dates courtes |
+| **M6** | Proposition de résultat d'inventaire (quotidien), certifiée par un manager, avec les mouvements survenus depuis | M5, D7, D8 | oui | aucune proposition sans comptage complet ; fenêtre de fraîcheur respectée ; mouvements depuis T listés ; comparaison à Decenium seulement dans la tolérance du snapshot ; rien dans `inventaire_comptages` sans certification ; aucun double comptage (épreuve : tournée A et B du même jour) |
+| **Hors lots** | Modes tournant et annuel | arbitrage du gérant | | **non construits, non engagés** |
+
+Ordre recommandé : M0, M1, M2 et M3, puis M4. M5 et M6 seulement après les décisions D6 à D8 et après l'inventaire. M1 est le lot qui porte le risque de droits : il passe par l'arbitrage de sécurité.
+
+## 9. Décisions ouvertes pour le gérant
+
+Questions fermées, avec ma recommandation.
+
+| # | Question | Recommandation |
+|---|---|---|
+| D1 | Combien d'imports concordants faut-il pour qualifier une proposition de « fiable » (réglage de station) ? Deux ? | **Oui, deux** ; un seul import donne « à confirmer ». |
+| D2 | Autorise-t-on une proposition fondée sur une **désignation exactement identique** sous plusieurs autres codes d'accord (source S4) ? | **Non** au premier lot : elle ressemble à un rapprochement par le nom, que vous avez écarté sur #672. À rouvrir si les mesures montrent beaucoup de cas sans autre source. |
+| D3 | Les propositions « à confirmer » entrent-elles dans le compte de la synthèse, séparées des fiables ? | **Oui, séparées**, jamais additionnées aux fiables. |
+| D4 | (Sécurité, arbitrée par Guardian ; le gérant est informé.) Rouvre-t-on `gtin14(text)` à `authenticated` pour que l'analyse reste `SECURITY INVOKER` ? | **Oui** (voie A, fonction pure) ; sinon l'analyse ne se fait pas : la voie B élargit le seul `DEFINER` et n'est pas recommandée. |
+| D5 | L'analyse se lance-t-elle quand un manager ou vous ouvrez Contrôle catalogue après un import (et par un bouton « Actualiser »), sans déclencheur de base ni tâche planifiée ? | **Oui.** |
+| D6 | Souhaitez-vous qu'une tournée de Dates courtes puisse marquer « comptage complet, réserve comprise » pour une référence, par un geste volontaire du manager ou du gérant ? | **Pas maintenant.** Borne basse seulement ; à rouvrir après l'inventaire. Si oui plus tard : petite table dédiée en ajout seul, dans le domaine de Dates courtes. |
+| D7 | Entre un retrait de Dates courtes et un mouvement d'Inventaire (casse, retrait), lequel fait foi pour la quantité d'une référence ? | **L'Inventaire.** Les retraits de Dates courtes informent, ils ne se soustraient pas automatiquement. |
+| D8 | Les propositions de résultat d'inventaire sont-elles limitées au **quotidien**, sans toucher au tournant ni à l'annuel ? | **Oui.** Le tournant et l'annuel ne sont ni construits ni engagés. |
+| D9 | Le manager peut-il examiner les propositions, avec l'approbation et la déclaration réservées à vous seul (comme aujourd'hui) ? | **Oui.** |
+| D10 | La conservation des observations de scan reste-t-elle de 90 jours ? La synthèse ne s'en sert pas : elle se fonde sur les imports. | **Oui.** |
+| D11 | Un doublon de désignation sous deux codes valides est-il présenté comme « à examiner » (gravité basse) et non comme une erreur ? | **Oui.** |
+| D12 | Acceptez-vous que les corrections ne soient dites « constatées » que lorsque l'import suivant le montre, sinon « déclarée appliquée, non constatée » ou « Non disponible » ? | **Oui.** |
+
+## 10. À mesurer avant lot
+
+Guardian les passe, **sur GO du gérant**, en **lecture seule**, **filtrées par site**, **sans prix ni stock** (aucune colonne de prix, de TVA, de CA, de marge, de quantité en sortie). Elles ne sont **pas exécutées** par moi ; je n'ai pas pu les valider par un essai : à lire comme des requêtes écrites sans base. Les résultats restent hors GitHub ; sur GitHub, ne reporter que des constats sans chiffre réel. Exécution par un rôle qui peut appeler `gtin14` (propriétaire ou `service_role`), car la fonction est fermée à `authenticated`.
+
+```sql
+-- MUTUALISATION-OBSERVATIONS, mesures avant lot (lecture seule).
+-- Usage : psql "$URL" -v site='<SITE>' -v min_periodes=2 -f <ce fichier>
+begin transaction read only;
+
+-- M1 : taux de références classées dans l'import le plus récent, et décomposition des non classées
+-- (fiable, à confirmer, discordantes, sans source). Une référence = un GTIN-14, sinon le code brut, sinon la désignation.
+with p as (
+  select p.periode_debut, p.periode_fin,
+         coalesce('g:' || public.gtin14(p.code_barres),
+                  case when nullif(btrim(p.code_barres), '') is not null then 'c:' || btrim(p.code_barres) end,
+                  'n:' || public.produits_norm_nom(p.article)) as cle,
+         nullif(btrim(p.categorie), '') as categorie,
+         (nullif(btrim(p.categorie), '') is null or lower(btrim(p.categorie)) = 'non classé') as non_classe
+  from public.products p
+  where p.site = :'site' and nullif(btrim(p.article), '') is not null
+), dernier as (
+  select max(periode_fin) as pf from p
+), par_ref as (
+  select cle, bool_and(non_classe) as tout_nc
+  from p where periode_fin = (select pf from dernier) group by cle
+), vues as (
+  select cle, categorie, count(distinct periode_fin) as nb_periodes
+  from p where not non_classe group by cle, categorie
+), par_cle as (
+  select cle, count(*) as nb_cat, max(nb_periodes) as max_per from vues group by cle
+)
+select count(*)                                                                   as references_dernier_import,
+       count(*) filter (where r.tout_nc)                                          as non_classees,
+       round(100.0 * count(*) filter (where not r.tout_nc) / nullif(count(*), 0), 1) as taux_classees_pct,
+       count(*) filter (where r.tout_nc and coalesce(c.nb_cat, 0) = 1 and c.max_per >= :min_periodes)  as propositions_fiables_s1,
+       count(*) filter (where r.tout_nc and coalesce(c.nb_cat, 0) = 1 and c.max_per <  :min_periodes)  as propositions_a_confirmer_s1,
+       count(*) filter (where r.tout_nc and coalesce(c.nb_cat, 0) > 1)            as non_classees_discordantes,
+       count(*) filter (where r.tout_nc and coalesce(c.nb_cat, 0) = 0)            as non_classees_sans_source,
+       count(*) filter (where not r.tout_nc and coalesce(c.nb_cat, 0) > 1)        as classees_discordantes
+from par_ref r left join par_cle c using (cle);
+
+-- M2 : codes partagés (plusieurs désignations pour un même GTIN-14 dans une même période).
+select count(*) as codes_partages
+from (select periode_debut, periode_fin, public.gtin14(code_barres) as g
+      from public.products
+      where site = :'site' and public.gtin14(code_barres) is not null
+      group by 1, 2, 3
+      having count(distinct public.produits_norm_nom(article)) > 1) x;
+
+-- M3 : désignations identiques sous plusieurs codes valides dans une même période.
+select count(*) as designations_multi_codes
+from (select periode_debut, periode_fin, public.produits_norm_nom(article) as nom
+      from public.products
+      where site = :'site' and public.gtin14(code_barres) is not null
+      group by 1, 2, 3
+      having count(distinct public.gtin14(code_barres)) > 1) x;
+
+-- M4 : références sans code, ou à code atypique, dans l'import le plus récent.
+select count(*) filter (where nullif(btrim(code_barres), '') is null)                                   as sans_code,
+       count(*) filter (where nullif(btrim(code_barres), '') is not null and public.gtin14(code_barres) is null) as code_atypique
+from public.products
+where site = :'site' and periode_fin = (select max(periode_fin) from public.products where site = :'site');
+
+-- M5 : le stock importé porte-t-il une catégorie, un code ? (dernier export de stock seulement)
+select count(*)                                                       as lignes_stock,
+       count(*) filter (where nullif(btrim(categorie), '') is not null)    as avec_categorie,
+       count(*) filter (where nullif(btrim(code_barres), '') is not null)  as avec_code
+from public.stock_releves
+where site = :'site' and releve_le = (select max(releve_le) from public.stock_releves where site = :'site');
+
+-- M6 : couverture du catalogue par les tournées de Dates courtes (90 derniers jours), comptes de références seulement.
+with rel as (
+  select distinct public.gtin14(r.ean) as g
+  from public.dates_courtes_releves r
+  where r.site = :'site' and r.annule_le is null and r.ean is not null and r.heure_geste >= now() - interval '90 days'
+), cat as (
+  select distinct public.gtin14(code_barres) as g
+  from public.products
+  where site = :'site' and public.gtin14(code_barres) is not null
+    and periode_fin = (select max(periode_fin) from public.products where site = :'site')
+)
+select (select count(*) from cat)                                  as references_catalogue_avec_code,
+       (select count(*) from rel)                                  as references_relevees_90j,
+       (select count(*) from rel where g in (select g from cat))   as relevees_presentes_au_catalogue,
+       (select count(distinct r.id) from public.dates_courtes_releves r
+         where r.site = :'site' and r.annule_le is null and r.provisoire and r.heure_geste >= now() - interval '90 days') as lignes_provisoires_90j;
+
+-- M7 : l'Inventaire peut-il être relié au catalogue par le code ? (comptes seulement)
+select count(*)                                                        as produits_suivis_actifs,
+       count(*) filter (where nullif(btrim(code_barres), '') is null)  as sans_code,
+       count(*) filter (where public.gtin14(code_barres) is not null)  as code_valide
+from public.inventaire_zone_produit
+where site = :'site' and actif;
+
+rollback;
+```
+
+**Mesures de contexte à demander en plus (réponses sans chiffre sur GitHub).** (1) `gtin14(text)` est-il appliqué en Production ? (2) La politique de lecture de `products` est-elle celle du dépôt (tout employé du site) ou plus étroite ? (3) `pg_cron` est-il disponible (pour la purge existante, pas pour cette étude) ? (4) Durée de la requête M1 sur le volume réel, pour fixer le plafond du lot M1. (5) L'export Decenium offre-t-il une liste de catégories officielles exportable (règle 6) ?
+
+## 11. Ce que cette étude n'établit pas, et ce que l'audit trouve de plus
+
+### 11.1 Ce qui n'a pas pu être établi
+
+- **Aucun état de Production ou de Test.** Rien n'a été lu en base. Les migrations du dépôt disent ce qui est déclaré, pas ce qui est appliqué. En particulier : l'application de `gtin14` en Production, la politique réelle de lecture de `products`, la présence de `pg_cron`.
+- **Aucun taux réel** (non classés, propositions fiables, doublons, couverture des tournées). La méthode est éprouvée sur un jeu fictif seulement ; les requêtes de la section 10 n'ont jamais tourné.
+- **Performance.** Aucune mesure du balayage de `products` sur plusieurs imports.
+- **Le sens exact de `retire_physique` et de la démarque** par rapport à une casse d'Inventaire (D7).
+- **Les écrans de l'Inventaire manager** dans le détail (qui certifie, quel geste exact). L'étude s'arrête au niveau des tables et des fonctions.
+- **L'interface** : aucun navigateur n'a été utilisé ; la maquette n'est pas de moi ; je n'affirme rien sur l'aspect d'un écran.
+- **L'écart entre le déclaré et le constaté d'une correction** quand l'import suivant ne porte pas la catégorie lisible : géré par un état « Non disponible », non mesuré.
+
+### 11.2 Ce que l'audit trouve de plus que la demande
+
+1. **Deux familles de clés d'article, deux normalisations de libellé.** La clé de Dates courtes garde les accents et retire une date de tête ; la clé `nom:` de Contrôle catalogue retire les accents. Un pont par le nom donnerait de faux rapprochements dans les deux sens. Le seul pont sûr est l'EAN valide vers `gtin14:`.
+2. **Quatre copies des faits d'un même export Decenium** (`products`, `stock_releves`, `inventaire_ventes_import`, `inventaire_decenium_snapshot_lignes`), dont deux portent une catégorie. La qualité du catalogue ne doit lire que `products` et `stock_releves`.
+3. **Un signal gratuit existe déjà** : `dates_courtes_releves.provisoire` (code lu en tournée absent du catalogue). Il fait de chaque tournée un détecteur de cas D sans nouveau scan.
+4. **`gtin14` est la seule porte fermée.** Sans elle, l'analyse serait `INVOKER` sans nouveau privilège ; avec elle fermée, la seule voie est d'élargir le seul `DEFINER`. C'est la vraie décision de sécurité de l'étude (D4).
+5. **La politique `select_products` ne distingue pas les rôles** dans le dépôt (`20260728140338_rls_cleanup_merge_duplicate_policies_and_initplan.sql:388-392`) : tout employé authentifié du site peut lire `products`, prix compris, si la politique de Production est la même. Constat à faire vérifier par Guardian ; hors périmètre de cette étude.
+6. **Les seuils d'ancienneté de Dates courtes (7 et 14 jours) et le fuseau du territoire sont écrits dans la fonction** (`20261121120000_dates_courtes_lot1.sql:647` et suivantes). Valable pour un second site du même territoire ; à revoir avant un second territoire. L'étude réutilise ces âges au lieu d'en créer.
+7. **Les normalisations d'import et d'inventaire retirent tous les zéros initiaux** (`nexus-import-moteur.js:42`, `NEXUS-Inventaire-Manager-v1.html:1403`) alors que `gtin14` ne le fait pas. Toute jointure entre ventes d'inventaire et catalogue par le code peut confondre un code interne et un EAN voisin. L'étude évite cette jointure ; l'alignement reste « à arbitrer » dans `docs/dates-courtes/gtin14-normalisation.md`.
+8. **Dates courtes n'a pas de zone** : l'Inventaire compte par piste et boutique. Une proposition ne peut se faire qu'au niveau de la référence.
+9. **Les types d'anomalie sont fermés à B, C, D, E** par une contrainte nommée (`catalogue_anomalies_type_chk`) : les types de l'analyse demandent de la remplacer, ce qui est une migration, et non un simple ajout de code.
+10. **`inventaire_zone_produit` est la seule identité stable de l'Inventaire** et n'a pas de clé étrangère vers `products` (choix de la correction du 02/08). Toute jointure avec le catalogue passe par le code ou par un lien manuel du gérant ; il ne faut pas la « réparer » en ajoutant une clé étrangère vers une table d'imports.
+11. **Calendrier.** L'inventaire du site pilote passe avant toute modification de la Production : aucun lot de cette étude ne doit être déployé avant.
+
+## Annexe : fichiers lus
+
+Migrations : `20260101000000_baseline_pre_existing_schema.sql`, `20260728140338_rls_cleanup_merge_duplicate_policies_and_initplan.sql`, `20260802144312_nexus_inventaire_v1.sql`, `20260802144918_nexus_inventaire_v1_fix_identite_produit.sql`, `20260802211402_creer_inventaire_ventes_import.sql`, `20260818020537_inventaire_2_0_plan_comptage_p0.sql`, `20260821222502_import_pipeline_fondations.sql`, `20260821222616_import_pipeline_publication_atomique.sql`, `20260830110237_inventaire_decenium_snapshots_fondation.sql`, `20260830111849_inventaire_decenium_snapshot_lignes_etape2.sql`, `20260830224649_inventaire_stock_localise_releves.sql`, `20261117020430_tarif_registres.sql`, `20261118120000_tarif_anomalies_verifications.sql`, `20261121120000_dates_courtes_lot1.sql`, `20261122120000_dates_courtes_lot5.sql`, `20261123100000_dates_courtes_gtin14.sql`, `20261201100000_produits_s2.sql` (`produits_norm_nom`), `20261202120000_import_remplacer_periodes_manager.sql`, `20261219120000_stock_rapprochement.sql`, `20261219130000_stock_rapprochement_articles.sql`, `20261222120000_controle_catalogue_base.sql`, `20261222130000_controle_catalogue_identifier.sql`.
+Modules et pages : `nexus-controle-catalogue.js`, `nexus-dates-courtes-donnees.js`, `nexus-import-moteur.js`, `NEXUS-Inventaire-Manager-v1.html` (fonction de normalisation seulement).
+Documents : `docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md`, `docs/conception/controle-catalogue-audit-fiche.md`, `docs/conception/controle-catalogue-cc1-contrat.md`, `.claude/skills/nexus-design-experience/SKILL.md`, `outils/controle-catalogue-catalogue-avant.sql` (forme des requêtes de mesure).
