@@ -35,7 +35,7 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la f
 - Trois pages appellent `siteAvecBanniere` directement, sans passer par `html()` : `NEXUS-Tempo-v2-Pompistes.html:346`, `NEXUS-Tempo-v2-PisteBoutique.html:386`, `NEXUS-FDJ-Manager-v1.html:7141`. Quatre autres passent par `html()` : `NEXUS-Paye-v1.html:836`, `NEXUS-Tempo-v2.html:732`, `NEXUS-Cockpit-v2.html:2622`, `NEXUS-Inventaire-Manager-v1.html:3825` (ces deux dernières avec des photos propres à la page).
 - La photo est fixée par le nom de fichier : `nexus-banniere-station.js:23` retourne `assets/accueil/accueil-station-vito` suivi de `-nuit` selon le thème. Le dépôt ne contient que les six fichiers de cette photo dans `assets/accueil/`. Aucune photo d'une autre enseigne n'existe.
 - Le commentaire de tête (lignes 6 à 9) dit déjà la voie : « une donnée par site ou enseigne, un écran de Réglages et une migration : décisions de Frédéric ». C'est ce que la décision 1 tranche.
-- `sites.logo_url` et `sites.couleur_accent` existent (baseline, lignes 992 à 999) et sont lus par `NEXUS-Cockpit-v2.html:2641 et 2677` (logo) et édités par `NEXUS-Admin-Sites-v1.html:244 et 256`. Ce sont des champs du créateur, pas une enseigne. **Je ne recommande pas de les détourner** : une enseigne est un choix dans une liste fermée, un logo est une URL libre.
+- `sites.logo_url` et `sites.couleur_accent` existent (baseline, lignes 992 à 999) et ne sont **pas** lus à l'ouverture de page : `nexusRequireAuth` (`nexus-auth.js:118`) ne lit que `employees` (`id, username, nom, role, est_createur, site_id`). `logo_url` est lu par `nexus-lecture-partagee.js:32` (accueil) et `NEXUS-Cockpit-v2.html:2641 et 2677` ; `couleur_accent` n'est lue que par `NEXUS-Admin-Sites-v1.html` (qui les édite, lignes 244 et 256). *Correction du 22/12 : une version précédente de cette fiche disait ces champs lus par `nexus-auth.js`.* Ce sont des champs du créateur, pas une enseigne. **Je ne recommande pas de les détourner** : une enseigne est un choix dans une liste fermée, un logo est une URL libre.
 
 **Où stocker.** Ni `sites` ni une nouvelle table : `station_config.enseigne`.
 
@@ -44,11 +44,11 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la f
 | Qui écrit | le créateur seul (`createur_update_sites`, migration `20260728140338`, lignes 466 à 473) | un manager ou un gérant du site (politiques `upsert_station_config_manager` et `update_station_config_manager`, même migration, lignes 484 à 489) |
 | Exigence du gérant | « réglé dans Paramètres station » | satisfaite sans nouvelle politique |
 | Ligne existe toujours | oui (la ligne de site précède tout) | **non** : `station_config` peut n'avoir aucune ligne (c'est dit dans `20260905131500`, l'en-tête, pour le fuseau) |
-| Lecture à l'ouverture | déjà lue par `nexus-auth.js:243` (nom) | déjà lue, mémoïsée, par `nexus-station-config-lecture.js:17` (liste `COLONNES` fixe) |
+| Lecture à l'ouverture | **non lue à l'ouverture** : `nexus-auth.js:243` ne lit que `sites.nom_entreprise`, après le retour de `nexusRequireAuth` et seulement si la page porte `.nexus-nom-commerce` | lue, mémoïsée, par `nexus-station-config-lecture.js:17` (liste `COLONNES` fixe), pour les pages qui l'appellent (l'accueil) ; **ni l'une ni l'autre table n'est lue par toutes les pages** |
 
 Le second critère est le seul point contre `station_config` : une ligne absente veut dire « aucune enseigne », ce qui est précisément le comportement voulu (pas de bandeau) et non un repli. L'écriture par upsert (`on conflict (site)`) crée la ligne au premier réglage, comme le font déjà les cuves (`NEXUS-Parametres-Station-v1.html:3005`).
 
-**Lecture synchrone.** `html()` est synchrone. L'enseigne doit donc être connue avant le rendu : ajouter `'enseigne'` à `COLONNES` de `nexus-station-config-lecture.js:17` (même lecture mémoïsée, aucune requête de plus) et la transmettre à `siteAvecBanniere`. **Coût à mesurer** : cette liste est celle que les épreuves de performance de l'accueil figent (`test_performance_accueil_20261213.js:24`). Une colonne de plus change l'épreuve, pas le nombre de requêtes.
+**Lecture synchrone.** `html()` est synchrone. L'enseigne doit donc être connue avant le rendu : ajouter `'enseigne'` à `COLONNES` de `nexus-station-config-lecture.js:17` et la transmettre à `siteAvecBanniere`. **Correction du 22/12 : l'enseigne ne peut pas être lue sans une requête de plus à chaque page à bannière**, car aucune lecture commune n'existe à l'ouverture (voir la note du lot E, section 2.1). Seul l'accueil la reçoit sans coût, par la lecture mémoïsée de `NexusStationConfig`. **Coût à mesurer** : cette liste est celle que les épreuves de performance de l'accueil figent (`test_performance_accueil_20261213.js:24`). Une colonne de plus change l'épreuve, pas le nombre de requêtes.
 
 **Le site pilote reçoit son enseigne actuelle par migration, sans changement visible** : une mise à jour d'une ligne (le site pilote), conditionnelle comme les migrations `20261110120000` et `20261218100000` (qui testent l'existence du site avant d'écrire, ce que la base de Test n'a pas). La clé de cette enseigne correspond au préfixe du fichier de photo existant.
 
@@ -321,6 +321,150 @@ C'est le point le plus délicat : **le stockage des relevés est en colonnes par
 
 Mutants : une longueur par défaut de 6 pour un produit ; remettre `POMPES` à cinq pompes ; remettre la clé GNR en dur ; une borne de pompe à 5 ; une longueur Decenium fixée pour tous ; le texte de recopie qui cite « pompe 5 » ; une recopie qui exige autant de valeurs que de lignes de la fenêtre (huit) ; une ligne sans pompe créée comme pompe fantôme par l'écran ; une clé étrangère retirée.
 
+### 1.8 Lot C2 : saisie du stock par cuve configurée
+
+**Constat** (agent des pages, lot C #702, commentaire 7948078990 ; décision de Guardian 7965897906 : conception d'abord, comme pour P, aucun code avant la revue de cette section). Le relevé du jour et le moteur supposent un gasoil sur **deux cuves** : `stockReelGoTotal` rend `null` si l'une des deux cuves manque. Un second site à **une seule cuve de gasoil ne peut donc pas saisir un total de gasoil**, ni voir un écart de gasoil. **Ce lot bloque l'ouverture du second site, pas l'inventaire.** La limite est déjà écrite dans le code : le commentaire de Paramètres Station dit que le nombre de cuves par carburant reste fixe parce que la table de relevé a des colonnes dédiées (`NEXUS-Parametres-Station-v1.html:776-784`), et que changer ce nombre est un chantier séparé touchant l'écran de relevé lui-même. Ce chantier, c'est C2.
+
+#### 1.8.1 Audit fichier par fichier
+
+**Base de données.** Rien n'a été lu en base : ce sont les migrations du dépôt, dont plusieurs sont « récupérées de Production ».
+
+| Fichier | Lignes | Ce qui est supposé | Effet pour un gasoil à une cuve |
+|---|---|---|---|
+| `supabase/migrations/20260811015350_creer_carburant_releves.sql` | 17 à 34 | table `carburant_releves` : une ligne par site et par jour (`unique (site, date)`), un stock réel par produit, des livraisons et des mouvements par produit ; **aucune contrainte sur les valeurs de stock** (numériques, nulles admises) | aucune contrainte à lever |
+| `supabase/migrations/20260811015746_carburant_releves_deux_cuves_go.sql` | 15 à 18 | `stock_reel_go` renommée `stock_reel_go_cuve1`, ajout de `stock_reel_go_cuve2` ; raison écrite : saisir les deux cuves séparément pour repérer une fuite sur une cuve précise | origine de la supposition : deux colonnes fixes, aucune pour une troisième |
+| `supabase/migrations/20260817162024_carburant_releve_versions_sprint_c1_preuve.sql` | 15 à 45, 50 à 66, 75 à 92 | table `carburant_releve_versions` : copie des quatre colonnes de stock, ajout seul ; lecture du site, insertion par manager ou gérant du site ; **aucune politique de modification ni de suppression** (ajout seul garanti par la base) ; reprise des relevés existants en version 1 | une colonne de plus sur cette table toucherait une table de preuve |
+| `supabase/migrations/20260819105641_pont_jaugeage_carburant_inventaire.sql` | 76 à 95 | politiques d'insertion et de modification de `carburant_releves` : manager, gérant, ou pompiste du jour du site (`est_pompiste_du_jour`) ; colonne `origine` | les droits sont par ligne, pas par colonne : une colonne de plus n'en change aucun |
+| `supabase/migrations/20260821191944_pont_reception_carburant_releves.sql` | 8 à 15, 45 à 66 | origine `reception_livraison` ; politiques recréées | idem |
+| `supabase/migrations/20260831233738_preserver_releve_ouverture_lors_reception.sql` | 9 à 47, 52 à 57 | fonction `SECURITY DEFINER` et déclencheur `before insert or update` qui **recopient les quatre colonnes de stock** (lignes 29 à 32) pour qu'une réception ne remplace pas un jaugeage d'ouverture | toute colonne de stock nouvelle devrait y être recopiée ; sans nouvelle colonne, rien à changer |
+| `supabase/repairs/20260831_restaurer_releves_ouverture.sql` | 20 à 21, 49, 57, 74 à 75 | script de réparation qui nomme les deux colonnes de gasoil | à relire si la table change |
+| `supabase/migrations/20261125140000_rls_lot2_lectures_gestion_inventaire_lots.sql` | 122 | retrait de la politique de recette hors Test | sans effet |
+
+**Moteur et données.**
+
+| Fichier | Lignes | Ce qui est supposé |
+|---|---|---|
+| `nexus-carburant-moteur.js` | 74 à 80 | `stockReelGoTotal(releve)` : `null` si `stock_reel_go_cuve1` **ou** `stock_reel_go_cuve2` est nul, sinon la somme. **C'est le point de blocage.** |
+| `nexus-carburant-moteur.js` | 164 à 176, 191 | `stockPhysiquePostLivraison` somme déjà les cuves mesurées d'un produit, quel qu'en soit le nombre ; `CLES_CARBURANT = ['go', 'sp95', 'gnr']` : trois produits |
+| `nexus-carburant-moteur.js` | 615 à 619 | liste des champs du diff de relevé : les deux colonnes de gasoil |
+| `nexus-carburant-moteur.js` | 640 à 676 | `patchReleveDepuisReceptionMesures` : première cuve du gasoil de la configuration vers `go_cuve1`, **deuxième vers `go_cuve2`, toute autre ou inconnue vers `go_cuve1`** (repli écrit « jamais perdre la mesure »). Avec une seule cuve, correct ; avec **trois** cuves, la troisième écraserait la première sans le dire |
+| `nexus-carburant-moteur.js` | 1723 | export de `stockReelGoTotal` |
+| `nexus-carburant-donnees.js` | 26 à 30 | `CARBURANTS_INFO` : trois produits fixes |
+| `nexus-carburant-donnees.js` | 465 à 477 | situation du jour : `stockReelGoTotal` pour le relevé du jour et le dernier relevé |
+| `nexus-carburant-donnees.js` | 830 à 870 | `enregistrerJaugeageOuverturePompiste` : valeurs `go_cuve1` et `go_cuve2`, reprises du relevé précédent si omises |
+| `nexus-carburant-donnees.js` | 939 à 990 | pont Réception vers relevé : patch `go_cuve1` et `go_cuve2` |
+| `nexus-carburant-donnees.js` | 1147 à 1152 | historique des relevés : `stockReelGoTotal` |
+| `nexus-carburant-donnees.js` | 44, 61, 184 | **ventes** lues dans `audits_caisse` : trois colonnes de litrage par produit. Un fait de caisse par produit, pas par cuve : sans objet pour C2 ; un site sans GNR laisse la colonne nulle (à confirmer par l'épreuve du cas d'essai) |
+
+**Pages.**
+
+| Fichier | Lignes | Ce qui est supposé |
+|---|---|---|
+| `NEXUS-Carburants-v1.html` (relevé du jour) | 243 à 247 | liste des trois produits avec **libellé de cuve et capacités écrits en dur** et les deux champs du gasoil |
+| `NEXUS-Carburants-v1.html` | 440 à 451, 698 à 706 | total du gasoil : somme des deux champs seulement s'ils sont tous les deux saisis ; `stockReelGoTotal` pour le dernier relevé |
+| `NEXUS-Carburants-v1.html` | 526 à 540 | deux champs de saisie pour le gasoil (`champ_go_cuve1`, `champ_go_cuve2`), libellés de cuve en dur |
+| `NEXUS-Carburants-v1.html` | 875 à 890, 1020 à 1028 | instantané du relevé et « valider tel quel » : les deux colonnes de gasoil |
+| `NEXUS-Releves-Piste-v1.html` | 300 à 305, 314 à 319, 450 à 466, 478 à 484 | jaugeage Veeder-Root : **quatre cuves écrites en dur** (produit, capacité, libellé, colonne), « prêt » seulement si **toutes** sont saisies, appariement de la lecture de l'écran par produit et capacité ; page aussi concernée par le lot P |
+| `NEXUS-Inventaire-v1.html` | 39 et 40 | **charge `nexus-carburant-moteur.js` et `nexus-carburant-donnees.js`** : toute modification de ces deux scripts impose de monter `?v=` sur cette page |
+| `NEXUS-Inventaire-v1.html` | 1302 à 1304, 1963 à 1972 | lecture de `jaugeage_carburant_actif` ; détail du jaugeage du jour : une ligne « GO cuve 1 » et une ligne « GO cuve 2 » |
+| `NEXUS-Parametres-Station-v1.html` | 776 à 784, 2887, 2964 à 2990 | limite assumée et écrite (nombre de cuves fixe) ; liste fixe de trois produits ; édition des seuls libellés et capacités |
+| `NEXUS-Carburants-Pilotage-v1.html` | 1407, 1711 | libellé de cause probable « répartition du gasoil entre ses deux cuves » ; cartes par produit actif de la configuration (déjà prévu au lot C) |
+| `NEXUS-App-v1.html`, `NEXUS-Brief-v1.html`, `NEXUS-Rapport-v1.html`, `NEXUS-Carburant-Reception-v1.html` | balises de script | chargent le moteur ou les données : `?v=` à monter, aucune autre supposition lue |
+
+**Épreuves et simulations qui figent les deux cuves.** Huit fichiers `test_*.js` nomment `stockReelGoTotal` ou les colonnes (par exemple `test_pont_jaugeage_carburant_inventaire.js`, `test_pont_reception_carburant_stock_20260821.js`, `test_chaine_temporelle_carburant_20260821.js`, `test_carburant_releve_versions_moteur.js`), plus deux fichiers de `simulations/`. Ils sont la base de l'épreuve d'égalité (1.8.3).
+
+**Ce qui n'est pas touché.** Les ventes par produit (`audits_caisse`), les cuves de la réception (déjà paramétrées par la configuration : `nexus-reception-moteur.js:91-114`), la commande carburant (elle lit déjà les produits actifs). Le détail du « GNR absent » et du repli sur `CUVES_PAR_DEFAUT` reste au lot C (1.4 et 1.6).
+
+#### 1.8.2 Migration proposée (non écrite)
+
+Deux options sont comparées ; je recommande la première.
+
+**Option A, recommandée : aucune migration. Le total du produit est la somme des cuves configurées.**
+- La configuration `station_config.cuves_carburants` dit déjà combien de cuves a chaque produit et dans quel ordre. La règle devient : **le total de gasoil est la somme des cuves configurées, et ne vaut `null` que si l'une d'elles manque**. Avec deux cuves, c'est exactement la règle d'aujourd'hui. Avec une cuve, c'est la valeur de la première.
+- Convention de colonnes **inchangée** : la première cuve du gasoil de la configuration s'écrit dans `stock_reel_go_cuve1`, la deuxième dans `stock_reel_go_cuve2`. C'est déjà la convention du pont Réception (`nexus-carburant-moteur.js:648-650`). Pour le second site, `stock_reel_go_cuve2` reste nulle pour toujours.
+- `stockReelGoTotal(releve, nbCuvesGo)` : le second paramètre est le nombre de cuves de gasoil de la configuration ; **absent, il vaut 2** (tout appelant et toute épreuve qui ne le passent pas gardent le comportement actuel). Une seule règle de calcul, pas de seconde fonction (12.4).
+- Les pages lisent le nombre de cuves, les libellés et les capacités **dans la configuration** (lot C) et affichent autant de champs que de cuves ; plus de libellé ni de capacité écrits dans la page. L'écran « Cuves à configurer » du lot C couvre un site sans configuration.
+- **Aucune table, colonne, contrainte, politique, déclencheur ni fonction de base ne change.** L'historique des relevés existants reste lisible tel quel. Les risques de la section 1.8.4 tombent presque tous.
+- **Limite assumée** : au plus deux cuves de gasoil, une de sans plomb, une de GNR. Une troisième cuve de gasoil ou une deuxième cuve de sans plomb exige l'option B. Le repli de `patchReleveDepuisReceptionMesures` (toute cuve inconnue ou au-delà de la deuxième vers `go_cuve1`) devient alors dangereux : il faut le refuser avec un message (aucune écriture) plutôt que d'écraser. Cette garde est dans le périmètre de C2.
+- Garde de réduction : on ne peut pas ramener un produit de deux cuves à une quand un relevé porte une valeur dans la deuxième colonne (garde de l'écran du lot C : une cuve qui a des jaugeages se désactive, elle ne se supprime pas).
+
+**Option B, non recommandée tant qu'aucun site n'a plus de deux cuves de gasoil : une colonne `stock_reel_cuves` (jsonb, une valeur par identifiant de cuve) sur `carburant_releves` et `carburant_releve_versions`.**
+- Migration : ajout d'une colonne nulle admise sur les deux tables ; **reprise** des relevés existants (chaque `stock_reel_go_cuve1`, `_cuve2`, `_sp95`, `_gnr` devient une entrée de la colonne, selon les identifiants de la configuration) ; les anciennes colonnes **conservées** pour l'historique.
+- Il faudrait en plus : refaire la fonction du déclencheur de préservation (nouvelle colonne à recopier) ; revoir les insertions en version et le script de réparation ; décider qui fait foi pendant la transition (**deux sources pour un même fait, ce que le gérant refuse**) ; ne pas poser de contrainte qui appelle une fonction (l'écrivain doit pouvoir l'exécuter) ; vérifier que l'écriture « insérer ou mettre à jour » reste permise pour la nouvelle colonne.
+- Coût : migration sur une table de preuve en ajout seul, huit épreuves et deux simulations à réécrire. À réserver à un besoin réel de plus de deux cuves.
+
+Une troisième voie, une **table fille** (une ligne par relevé et par cuve), est écartée : elle dédouble la preuve en ajout seul sur deux tables et fait lire deux tables pour un relevé.
+
+#### 1.8.3 Le site pilote reste identique
+
+- **Épreuve d'égalité avant et après** (règle 12.10, avec mutants). Avec la configuration du site pilote (deux cuves de gasoil) et les relevés fictifs des huit épreuves et des simulations existantes, l'ancienne et la nouvelle version rendent **le même JSON** pour : le total de gasoil, la situation du jour, l'historique, le diff de relevé, le patch de réception, l'instantané du relevé. Un paramètre absent vaut deux.
+- **Historique lisible** : aucune donnée n'est réécrite ; la preuve en ajout seul n'est pas touchée. L'épreuve rejoue des relevés fictifs de la forme de l'historique (colonnes nulles, une seule cuve saisie, correction de manager).
+- **Mutants** : nombre de cuves ignoré (toujours deux), total partiel accepté quand une cuve manque, deuxième colonne lue pour un produit à une cuve, paramètre absent traité comme un, capacité ou libellé repris du site pilote, repli de la cuve inconnue conservé, cuve supprimée malgré un jaugeage.
+- **Aucune lecture de Production** : l'égalité est démontrée sur des jeux fictifs ; la lecture de l'état réel est une demande de la section 8.9.
+
+#### 1.8.4 Risques (option A, puis option B)
+
+| Risque | Option A | Option B |
+|---|---|---|
+| Contraintes | aucune contrainte sur les stocks aujourd'hui ; aucune ajoutée | une vérification de type seulement (objet), sans fonction |
+| RLS | inchangée (droits par ligne : manager, gérant, pompiste du jour) | inchangée (par ligne) ; à vérifier sur la nouvelle colonne |
+| Ajout seul | table de preuve intouchée | nouvelle colonne écrite à l'insertion seulement ; aucune modification ni suppression |
+| `EXECUTE` de l'écrivain | sans objet | ne pas mettre de fonction dans une contrainte ; le déclencheur de préservation est `SECURITY DEFINER` existant, refait à l'identique plus la colonne |
+| Écriture « insérer ou mettre à jour » | inchangée | la colonne doit être lisible par l'écrivain pour l'écriture de remplacement |
+| Historique | intact | reprise à vérifier ligne à ligne, anciennes colonnes conservées |
+| Cuve de gasoil supprimée d'un site qui en avait deux | refusée par le lot C si un relevé la porte | idem |
+| Cuve inconnue écrite sur la première | corrigé par la garde de C2 | n'existe plus |
+| Libellés de page | lus de la configuration, plus en dur | idem |
+
+#### 1.8.5 Cas d'essai : une cuve de sans plomb, une cuve de gasoil, pas de GNR
+
+Données fictives, aucune capacité réelle : configuration avec deux produits actifs (sans plomb, gasoil), chacun une cuve, GNR désactivé. Relevé du jour : sans plomb 12 000, gasoil 8 000 (première colonne), seconde colonne de gasoil nulle, GNR nul.
+
+| Vérification | Attendu |
+|---|---|
+| Total du gasoil | 8 000 (somme des cuves configurées, une seule) ; jamais `null` à cause de la seconde colonne |
+| Écran du relevé du jour | un champ de sans plomb, un champ de gasoil, aucun champ de GNR, libellés et capacités lus de la configuration |
+| Saisie du seul champ de gasoil | enregistrée, total calculé, écart du gasoil affiché si les ventes existent |
+| Instantané et « valider tel quel » | pas de seconde cuve réclamée ; aucun diff parasite sur la seconde colonne |
+| Pont Réception | une mesure de la cuve unique de gasoil va dans la première colonne ; une mesure d'une cuve **inconnue** est refusée avec un message, aucune écriture |
+| Jaugeage Veeder-Root (relevés piste) | deux cuves attendues, « prêt » quand les deux sont saisies ; aucune cuve de GNR |
+| Détail du jaugeage dans Inventaire | une ligne « GO », sans mention de cuve 1 ni de cuve 2 |
+| Sans plomb | inchangé |
+| Site pilote avec la même épreuve | résultats identiques à ceux d'avant (1.8.3) |
+| Cas négatif | configuration à deux cuves de gasoil dont la seconde n'est pas saisie : total `null`, comme aujourd'hui |
+| Ventes | la ligne de caisse du site sans GNR laisse le litrage de GNR nul ; aucun écart de GNR affiché (à confirmer, lot C) |
+
+#### 1.8.6 Ce qui touche une page d'inventaire
+
+**Oui, et c'est le motif du report.** Les deux scripts modifiés (`nexus-carburant-moteur.js`, `nexus-carburant-donnees.js`) sont chargés par `NEXUS-Inventaire-v1.html` (lignes 39 et 40) : sa balise de script change (`?v=` à monter, règle du dépôt), et son détail du jaugeage (lignes 1969 à 1972) affiche « GO cuve 1 » et « GO cuve 2 ». **Le diff du lot contient donc une page d'inventaire.** Décision de Guardian (7965897906) : ce lot **attend la fin de l'inventaire et sa revue**. Aucune des autres pages touchées (relevé du jour, relevés piste, Paramètres Station, Pilotage, Brief, Rapport, Accueil, Réception carburant) n'est une page d'inventaire. Contrôle inventaire (`NEXUS-Inventaire-Manager-v1.html`) ne charge pas ces scripts.
+
+#### 1.8.7 Découpage et dépendances
+
+| Étape | Contenu | Dépend de |
+|---|---|---|
+| C2-1 | moteur : total par cuves configurées (paramètre, défaut deux), garde du pont Réception contre une cuve inconnue ; données : le nombre de cuves passé aux appelants ; épreuve d'égalité et mutants | lot C (#702) : lecture de la configuration sans repli, drapeau « à configurer » |
+| C2-2 | page relevé du jour et relevés piste (jaugeage) : champs, libellés et capacités lus de la configuration | C2-1 ; lot P (#703) pour la page des relevés piste (même fichier) |
+| C2-3 | détail du jaugeage d'Inventaire et `?v=` des neuf pages | C2-1, fin de l'inventaire, revue de Guardian |
+
+**Ordre** : après C (#702) et P (#703), après l'inventaire. C2 ne dépend pas de P pour le calcul ; il touche la même page des relevés piste, d'où l'ordre. C2 est **obligatoire avant l'ouverture du second site**.
+
+#### 1.8.8 Décisions ouvertes pour le gérant (recommandation en tête)
+
+1. Le second site aura-t-il **plus de deux cuves de gasoil, ou plus d'une cuve de sans plomb**, à l'ouverture ou prochainement ? **Recommandation : non.** L'option A suffit et ne touche aucune table.
+2. Pour un produit à une seule cuve, le relevé demande-t-il **un seul champ, sans parler de cuve** ? **Recommandation : oui.**
+3. Le site pilote garde-t-il **le suivi par cuve du gasoil** (repérer une fuite sur une cuve) ? **Recommandation : oui, inchangé.**
+4. Interdit-on de **réduire** le nombre de cuves d'un produit qui a déjà des relevés dans la seconde cuve ? **Recommandation : oui** (garde du lot C).
+5. Accepte-t-on que C2 attende l'inventaire, la page d'inventaire étant dans son diff ? **Recommandation : oui** (décision de Guardian).
+
+#### 1.8.9 Ce que je n'ai pas pu établir
+
+- **Les identifiants et l'ordre des cuves de la configuration du site pilote** : non lus (Guardian a constaté qu'elle est renseignée, sans valeur). L'ordre de la configuration doit correspondre aux colonnes ; l'épreuve d'égalité le suppose, la section 8.9 le fait vérifier.
+- **Les objets de base absents du dépôt** : une vue, une fonction ou un déclencheur qui lirait les colonnes de stock sans figurer dans les migrations n'est pas visible ici (le dépôt a déjà montré des migrations sans fichier). Requêtes en 8.9.
+- **Le comportement de la lecture d'écran Veeder-Root avec une cuve de moins** : seul l'appariement par produit et capacité est lu ; aucune lecture réelle.
+- **Le rendu** : aucun écran n'a été vu. Les libellés et les champs sont décrits, pas jugés.
+- **Les suites d'épreuves** : non lancées (documentation seule). Les huit fichiers cités viennent d'une recherche de texte.
+- **Les accès indirects** aux colonnes de stock par une clé construite (par exemple `stock_reel_${cle}`, utilisée pour les autres produits) : non pistés au-delà de ce que montre le tableau.
+
 ---
 
 ## 2. Migrations proposées (non écrites)
@@ -336,7 +480,8 @@ Aucun fichier SQL n'est joint. Pour chaque lot : objets, ordre, qualification `g
 3. Aucun GRANT, aucune POLICY, aucune fonction : les politiques d'écriture existantes de `station_config` couvrent.
 4. Ordre : migration d'abord (l'ancien code ignore la colonne, le site pilote ne voit aucune différence), puis code (lecture de `enseigne`, retrait de `SITES_BANNIERE_VITO`).
 5. Retour arrière : `drop constraint`, `drop column` (fichier dans `supabase/retours/`).
-6. Risques : la liste fermée du CHECK et le lexique du code doivent rester identiques (épreuve de concordance) ; l'aperçu de recette (`SITE_APERCU_BANNIERE`) doit rester ou être remplacé par une enseigne posée sur le site de Test.
+6. **Note de lecture (correction du 22/12).** `nexus-auth.js` ne lit ni `sites.logo_url` ni `sites.couleur_accent`, et ne lit `sites.nom_entreprise` qu'après le retour, pour les pages qui portent `.nexus-nom-commerce`. **L'enseigne ne peut donc pas être lue sans une requête de plus à chaque page.** La solution retenue (soumise à Guardian, non décidée) : une ligne dans `nexus-auth.js` qui appelle `NexusBanniereStation.charger` (fonction **à créer**, elle n'existe pas dans `nexus-banniere-station.js`), avec le `?v=` de `nexus-auth.js` monté sur les **74 pages** qui le chargent. L'accueil reste gratuit : il lit déjà `station_config` par `NexusStationConfig`. **Coût : une requête de plus sur les 17 pages à bannière** (chiffre de Guardian ; ma recherche compte 18 pages qui chargent `nexus-banniere-station.js`, la différence n'est pas expliquée), aucune sur les autres si l'appel ne se fait que pour une page qui porte la bannière. Le lot E touche une page d'inventaire si une page d'inventaire figure parmi elles (`NEXUS-Inventaire-v1.html` et `NEXUS-Inventaire-Manager-v1.html` chargent le script de bannière) : voir la décision du 22/12 (4.1, point 12).
+7. Risques : la liste fermée du CHECK et le lexique du code doivent rester identiques (épreuve de concordance) ; l'aperçu de recette (`SITE_APERCU_BANNIERE`) doit rester ou être remplacé par une enseigne posée sur le site de Test.
 
 ### 2.2 Lot T : le territoire et la TVA
 
@@ -397,12 +542,15 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 | E | enseigne (colonne, reprise, code, écran Paramètres) | R n'est pas requis | S | non |
 | T | territoire et TVA (colonne, fonction DEFINER, code) | E (même ligne `station_config`, pas obligatoire) | M | revue DEFINER |
 | C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | rien (aucune reprise : le site pilote est déjà configuré) ; épreuve d'acceptation de la section 1.6 | L (le plus grand en écran et en épreuves) | non |
+| C2 | saisie du stock par cuve configurée (section 1.8) : moteur, relevé du jour, relevés piste, détail d'Inventaire ; recommandé sans migration | C (#702), P (#703), **fin de l'inventaire et revue de Guardian** | M | non (aucune table touchée en option A) |
 | P | pompes (table, colonne, contraintes, fonction, page Relevés Piste, jaugeage Veeder-Root) | disposition établie (1.7) | L | oui (RLS, DEFINER modifiée, append-only) |
 | A | pages (Paramètres Station : Enseigne, Territoire, Pompes, Cuves) | maquettes validées, lots E, T, C, P | M par section | non |
 
 **Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture, décidé le 22/12) ; il est placé après C parce que son écran de configuration n'existe pas encore et que la disposition du second site, établie, se saisit dans cet écran. S3 (prénom unique en base) suit S1 et S2, sur GO, après l'état des doublons en lecture seule. Le lot T reprend aussi les fériés du second site.
 
 **Avant le premier jour du second site (condition d'ouverture)** : S1, S2 (option 1 suffit), E (sinon aucun bandeau, ce qui est acceptable), T (la TVA du second site en dépend, ainsi que ses fériés), C (**obligatoire** : sans lui les écrans de pilotage montrent les cuves du site pilote), **P (obligatoire : le second site relève ses index dès l'ouverture, donc sa configuration de pompes doit exister)**, S3 de préférence avant la création des premiers comptes du second site.
+
+**Lot C2 (ajouté le 22/12, décision de Guardian 7965897906).** Il bloque l'ouverture du second site (un gasoil à une cuve ne peut pas saisir de total), pas l'inventaire. Son diff contient une page d'inventaire : il attend la fin de l'inventaire et la revue de Guardian. **C2 est obligatoire avant l'ouverture du second site**, après C et P.
 
 ---
 
@@ -421,12 +569,17 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 9. **Prénom de connexion, forme (22/12, Guardian 7946350953)** : pas d'`unaccent` ; index unique partiel sur `lower(btrim(nom))` avec la condition de `nexus_identifiant_de_connexion` (comptes actifs ou de test), cohérent avec la connexion qui compare les accents ; pas de seconde lecture en Production ; message de création inchangé (section 2.5, S3).
 10. **`retire_le` : écarté pour l'ouverture.** Besoin futur, non décidé : retirer un pistolet qui a un historique (une pompe déposée plus tard). Aucune colonne n'est ajoutée.
 11. **Bandeaux propres à une page (Cockpit, Contrôle inventaire) : retenu, liés à l'enseigne** (« une bannière pour toutes les enseignes »). Une photo par enseigne et par page quand elle existe, sinon pas de bandeau (section 7.7).
+12. **Lot E : version (a) après l'inventaire (Guardian 7965897906, 22/12).** La version (b) (une PR écrite et éprouvée, **sans mise en ligne avant la fin de l'inventaire du 23/12**) était la voie d'attente. Après l'inventaire, on prend la version (a) : **seul le `?v=` change sur les deux pages d'inventaire, avec une seule règle**. L'agent peut repartir sur (a) ; rien n'est mis en ligne avant jeudi 24/12.
+13. **Lot C : `CUVES_PAR_DEFAUT` et l'ancien chargeur retirés dans un petit lot après l'inventaire** (point 1 de l'agent des pages accepté).
+14. **Lot C : l'hypothèse provisoire de Cuves (produits de la configuration) est retirée avec le lot P (#703)** (point 3 accepté).
+15. **Lot C2 ajouté à cette fiche** (section 1.8) : conception d'abord, aucun code avant la revue de Guardian ; bloque l'ouverture du second site, pas l'inventaire ; attend la fin de l'inventaire.
 
 ### 4.2 Décisions encore ouvertes
 
 1. **Réglages à la saisie par le gérant** : le nombre de chiffres de chaque ligne du second site (**7 chiffres, SP comme GO**, établi, mais saisi ligne par ligne) et l'affichage des lignes sans pompe (une seule ligne repliée « Lignes 5 à 8 : sans pompe, jamais demandées »).
 2. **Disposition des cuves du second site** : une cuve de sans plomb et une cuve de gasoil, GNR désactivé, saisies par l'écran du lot C (aucune capacité n'entre dans le dépôt). Les produits des cartes de Cuves viennent des produits déclarés dans Pompes ; aucune carte pour un produit absent.
 3. **État réel des bases** : section 8 (« À vérifier avant lot »), lecture seule par Guardian le 24/12 au matin, sur GO du gérant.
+4. **Lot C2** : cinq questions du gérant en section 1.8.8 (plus de deux cuves de gasoil ou plus d'une de sans plomb ? un seul champ pour un produit à une cuve ? réduction interdite ? attente de l'inventaire), recommandations écrites.
 
 ---
 
@@ -604,3 +757,19 @@ select pg_get_functiondef(p.oid)
 Pour confirmer la population (comptes actifs ou de test) et le comportement sur une saisie ambiguë, avant de poser l'index du lot S3.
 
 **8.8 Configuration de cuves du site pilote.** Déjà relevée par Guardian le 22/12 (renseignée). Rien à relancer.
+
+**8.9 Lot C2 : objets de base qui lisent les colonnes de stock, sans figurer au dépôt.** Catalogue système seulement, aucune table de données.
+
+```sql
+select c.relname, c.relkind
+  from pg_class c join pg_attribute a on a.attrelid = c.oid
+ where a.attname in ('stock_reel_go_cuve1', 'stock_reel_go_cuve2') and not a.attisdropped
+   and c.relnamespace = 'public'::regnamespace order by 1;
+
+select p.proname from pg_proc p
+ where p.pronamespace = 'public'::regnamespace and p.prosrc ilike '%stock_reel_go_cuve%' order by 1;
+
+select tgname, tgrelid::regclass from pg_trigger
+ where not tgisinternal and tgrelid in ('public.carburant_releves'::regclass, 'public.carburant_releve_versions'::regclass);
+```
+Attendu : les deux tables, les vues ou fonctions déjà nommées dans la section 1.8.1, et le déclencheur de préservation ; **tout autre objet est un consommateur de plus à ajouter à l'audit**. L'ordre des cuves de la configuration du site pilote (premier gasoil contre première colonne) se vérifie par la forme de la configuration seulement, jamais par ses valeurs.
