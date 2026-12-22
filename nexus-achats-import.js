@@ -225,7 +225,7 @@
   function assembler(donnees, d) {
     const deps = d || {};
     const per = donnees.periode;
-    const mesure = deps.mesure.mesurer({ products: donnees.products, site: donnees.site, periodeDebut: per.debut, periodeFin: per.fin,
+    const mesure = deps.mesure.mesurer({ products: donnees.products, site: donnees.site, territoire: donnees.territoire || null, periodeDebut: per.debut, periodeFin: per.fin,
       natures: deps.natures || [], stockReleves: [], dateReference: deps.dateReference || per.fin });
     return construire(Object.assign({}, donnees, { mesure }), { stock: deps.stock, dateReference: deps.dateReference, seuilStockAncien: deps.seuilStockAncien });
   }
@@ -704,6 +704,11 @@
 
   // Chargement complet de la page : site du compte seulement, nom de station en parallèle, puis mesure, adaptateur et vue.
   // deps : { periode, stock (NexusStock), mesure (NexusProduitsMesure), seuilStockAncien, dateReference, relire, lectures }.
+  async function lireTerritoireSite(client, site) {
+    const TR = global.NexusTvaReglesPilote || (typeof require === 'function' ? require('./nexus-tva-regles-pilote.js') : null);
+    return TR ? TR.lireTerritoire(client, site) : null;
+  }
+
   async function chargerVue(client, employee, deps) {
     const d = deps || {};
     const site = employee && employee.site_id;
@@ -715,9 +720,12 @@
     // Les lots lus par charger sont transmis au mode 1 (promesse) : il en tire les périodes à ne pas lire.
     let recevoirLots = null;
     const lotsMode1 = new Promise(ok => { recevoirLots = ok; });
+    // MULTISITE lot T : territoire du site (règles de TVA de rayon). Lecture de configuration, hors compteurs de lectures ; échec = null = aucune règle.
+    const territoire = lireTerritoireSite(client, site);
     const [station, donnees, brut1] = await Promise.all([nomStation(client, site, L),
       charger(client, site, d.periode || null, { stock: d.stock, mesure: d.mesure, lectures: L, surLots: recevoirLots, sansStock: !!d.stockApres }),
       d.mode1 ? chargerMode1(client, site, dateAnalyse, { lectures: L, lots: lotsMode1 }) : null]);
+    donnees.territoire = await territoire;
     const c = donnees.periode
       ? assembler(donnees, { mesure: d.mesure, stock: d.stock, natures: donnees.natures, dateReference: d.dateReference, seuilStockAncien: d.seuilStockAncien })
       : { periode: null, etat: etatPeriode({ periode: {}, lots: donnees.lots, aLignes: false }), references: [] };

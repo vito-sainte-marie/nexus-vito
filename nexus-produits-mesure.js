@@ -260,6 +260,7 @@
     const S = d.seuils;
     const rows = a.products || [];
     const site = a.site || null;
+    const territoire = a.territoire || null; // station_config.territoire du site ; les règles de TVA de rayon en dépendent
     const per = { debut: a.periodeDebut, fin: a.periodeFin };
     const natures = actives(a.natures, 'declare_le');
     const tvaConf = actives(a.tvaConfirmations, 'confirme_le');
@@ -315,8 +316,8 @@
       const prevRow = prev && idxCur.get(normaliserNom(r.article)) === i && prev.idx.has(normaliserNom(r.article)) ? prev.rows[prev.idx.get(normaliserNom(r.article))] : null;
       const tvaP = prevRow ? (prevRow.tva === null || prevRow.tva === undefined || prevRow.tva === '' ? null : num(prevRow.tva)) : null;
       const autresTaxes = (rayonsTaxes.get(r.categorie || '') || 0) - (tva !== null && tva > 0 ? 1 : 0);
-      // Registre d'abord ; à défaut, règle de rayon du pilote (même source que le Scanner), pour son site seulement.
-      const regleRayon = TR ? TR.regleDeRayon(r, site) : null;
+      // Registre d'abord ; à défaut, règle de rayon du territoire (même source que le Scanner), pour les sites de ce territoire seulement.
+      const regleRayon = TR ? TR.regleDeRayon(r, territoire) : null;
       const confReg = trouverDeclaration(tvaConf, r, idxCur.get(normaliserNom(r.article)) === i);
       const confRow = confReg || (regleRayon ? { id: null, taux_confirme: regleRayon.taux_confirme, confirme_par: regleRayon.source, confirme_le: regleRayon.confirme_le, commentaire: null, source: regleRayon.source } : null);
       const et = etatTva(tva, tvaP, autresTaxes > 0, confRow, exportLe);

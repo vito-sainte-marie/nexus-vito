@@ -109,7 +109,7 @@
   // le registre produits_tva_confirmations passe en premier s'il couvre la référence. Premier élément qui correspond gagne.
   // Recharges : Digicel Haïti à 0 % ; Digicel (hors Haïti), Orange, SFR à 8,5 % ; toute autre recharge à 0 %.
   var TR = global.NexusTvaReglesPilote || (typeof require === 'function' ? require('./nexus-tva-regles-pilote.js') : null);
-  var TVA_CONFIRMATIONS_PILOTE = TR.TVA_CONFIRMATIONS_PILOTE, SITE_PILOTE = TR.SITE_PILOTE;
+  var TVA_CONFIRMATIONS_PILOTE = TR.TVA_CONFIRMATIONS_PILOTE;
   function construireContexteTarif(sources) {
     var S = sources || {};
     var base = { periode: S.periode };
@@ -122,7 +122,7 @@
       base.stock = st.lignes; base.stockFourni = true; base.stockSource = S.stockSource || 'valorisation du stock Decenium, colonne « PA net HT »';
     } else base.stockFourni = false;
     if (S.motifsDivergents) base.motifsDivergents = S.motifsDivergents;
-    if (S.site === SITE_PILOTE) base.tva = Object.assign({}, base.tva, { confirmations: ((base.tva && base.tva.confirmations) || []).concat(TVA_CONFIRMATIONS_PILOTE) });
+    if (TR.reglesDuTerritoire(S.territoire)) base.tva = Object.assign({}, base.tva, { confirmations: ((base.tva && base.tva.confirmations) || []).concat(TVA_CONFIRMATIONS_PILOTE) });
     if (S.tvaExplications) base.tva = Object.assign({}, base.tva, { explications: S.tvaExplications });
     return AR.contexteDepuisRegistres(S.registres, base);
   }
