@@ -3347,6 +3347,20 @@
         "blob_migration": "b1197a98b19c125b8a23174c74d360935ff7078b",
         "blob_provenance": "git hash-object supabase/migrations/20261222130000_controle_catalogue_identifier.sql"
       }
+    },
+    "20261223120000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "MULTISITE lot S3, prenom de connexion unique (decision du gerant du 22/12 relayee par Guardian 7946350953 et 7946504905) : pose un index unique partiel employees_prenom_connexion_unique sur public.employees (lower(btrim(nom))) where actif = true or compte_test = true, c est a dire l expression et la condition exactes de nexus_identifiant_de_connexion. Une garde DO arrete la migration, avant l index, si un prenom est deja en double parmi ces lignes. Aucune donnee modifiee, aucune fonction, aucun GRANT, REVOKE, POLICY, trigger, DROP. ORDRE VIS-A-VIS DU CODE : migration d abord. Le code et la procedure ne font que traduire l erreur 23505 de cet index en message comprehensible ; sans l index, la traduction ne se declenche jamais et rien ne casse ; avec l index et l ancien code, une creation en double echoue avec l erreur brute de la base. L etat est atomique_ou_procedure_speciale (migration puis code, voulu).",
+      "objets_crees": [
+        "index employees_prenom_connexion_unique"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261223120000_retour_multisite_s3_prenom_unique.sql",
+      "valide_par": "",
+      "valide_le": "",
+      "trace": "MULTISITE lot S3, migration, retour arriere, procedure et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 0d6220bc69c9647ac060b3ee363930eec64ad3e5 (git hash-object du fichier). A mesurer sur Test : aucun doublon de lower(btrim(nom)) parmi les lignes actives ou de test AVANT la migration ; index present, unique, partiel, predicat (actif = true or compte_test = true) ; une insertion d un prenom deja pris (autre casse, espaces de bord) refusee en 23505 dans une transaction annulee ; un compte inactif non test ne bloque pas. Production : GO a part du gerant.",
+      "prochaine_action": "Application sur Test par Guardian, mesures ci-dessus, puis remplissage de mesure et de valide_par. Production : GO a part du gerant, migration avant code.",
+      "mesure": {}
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

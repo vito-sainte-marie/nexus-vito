@@ -40,4 +40,18 @@ function controlerPrenom(prenom, employes) {
     : { ok: true, message: 'OK', conflits: [] };
 }
 
-module.exports = { ACCENTS_DE, ACCENTS_VERS, MESSAGE_REFUS, normaliserPrenom, controlerPrenom };
+// Lot S3 : la base refuse aussi un doublon (index unique employees_prenom_connexion_unique, erreur 23505).
+// Cette erreur brute ne dit rien au créateur du compte : on la traduit. Le contrôle ci-dessus reste le premier
+// garde-fou (plus strict : il ignore aussi les accents) ; l'index attrape le cas où deux créations se croisent.
+const INDEX_PRENOM_UNIQUE = 'employees_prenom_connexion_unique';
+const MESSAGE_PRENOM_PRIS = 'Ce prénom est déjà utilisé sur NEXUS. Ajoutez une initiale, par exemple « Élodie B. ».';
+
+// err : l'erreur renvoyée par la base (code, message, constraint, details). Renvoie le message pour le créateur,
+// ou null si l'erreur n'est pas celle de cet index (l'appelant garde alors son propre traitement).
+function traduireErreurPrenom(err) {
+  if (!err || String(err.code) !== '23505') return null;
+  const texte = [err.constraint, err.message, err.details, err.detail].filter(Boolean).join(' ');
+  return texte.includes(INDEX_PRENOM_UNIQUE) ? MESSAGE_PRENOM_PRIS : null;
+}
+
+module.exports = { ACCENTS_DE, ACCENTS_VERS, MESSAGE_REFUS, INDEX_PRENOM_UNIQUE, MESSAGE_PRENOM_PRIS, normaliserPrenom, controlerPrenom, traduireErreurPrenom };
