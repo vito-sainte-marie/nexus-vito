@@ -19,8 +19,14 @@ begin
           = lower(regexp_replace(btrim(translate('Gérant Test', 'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖòóôõöÙÚÛÜùúûüÝýÿŸ', 'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOoooooUUUUuuuuYyyY')), '\s+', ' ', 'g')))
     then raise exception 'refus : ce prénom existe déjà, ajoutez une initiale'; end if;
 
-  insert into public.employees (id, username, nom, role, actif, est_createur, site_id, compte_test)
-  values (v_id, 'gerant-test', 'Gérant Test', 'gerant', true, false, 'nexus-station-test', true);
+  -- Lot S3 : l'index unique employees_prenom_connexion_unique refuse aussi un doublon que le contrôle n'aurait
+  -- pas vu (deux créations qui se croisent). Son erreur 23505 est traduite en clair.
+  begin
+    insert into public.employees (id, username, nom, role, actif, est_createur, site_id, compte_test)
+    values (v_id, 'gerant-test', 'Gérant Test', 'gerant', true, false, 'nexus-station-test', true);
+  exception when unique_violation then
+    raise exception 'refus : Ce prénom est déjà utilisé sur NEXUS. Ajoutez une initiale, par exemple « Élodie B. ».';
+  end;
 
   v_email := public.nexus_connexion_email_de(v_id);
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
