@@ -423,8 +423,8 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-conseiller.js?v=20261217-retrait"></script>
 <script src="nexus-marge.js"></script>
-<script src="nexus-tva-regles-pilote.js?v=20261121-1"></script>
-<script src="nexus-produits-mesure.js?v=20261216pa3a"></script>
+<script src="nexus-tva-regles-pilote.js?v=20261223t1"></script>
+<script src="nexus-produits-mesure.js?v=20261223t1"></script>
 <script src="nexus-campagne-outils.js?v=20261116-1"></script>
 <script src="nexus-campagne-ventes.js?v=20261114-1900"></script>
 <script src="nexus-produits-vues.js?v=20261116-1"></script>
@@ -435,7 +435,7 @@ body.nexus-desktop #resultSection > *{margin-bottom:12px;}
 <script src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script src="nexus-politique-tarifaire.js?v=20261128-2100"></script>
 <script src="nexus-politique-tarifaire-registres.js"></script>
-<script src="nexus-politique-tarifaire-ecran.js?v=20261128-2100"></script>
+<script src="nexus-politique-tarifaire-ecran.js?v=20261223t1"></script>
 <script src="nexus-produits-securite.js"></script>
 </head>
 <body>
@@ -502,6 +502,7 @@ const ICO = {
   info: svgIco('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>')
 };
 const NEXUS_CLIENT_REEL = nexusClient;
+let TERRITOIRE_PROMESSE = Promise.resolve(null);
 let SITE_ACTUEL = null; // jamais 'vito-sainte-marie' par defaut (de-Vito-isation, 11/08/2026) - toujours ecrase par employee.site_id apres nexusRequireAuth()
 
 nexusRequireAuth().then(async employee => {
@@ -513,6 +514,8 @@ nexusRequireAuth().then(async employee => {
   SITE_ACTUEL = employee.site_id;
   const APERCU = new URLSearchParams(location.search).get('apercu_produit') === '1' && employee.site_id === 'nexus-station-test';
   const nexusClient = APERCU ? clientApercu() : NEXUS_CLIENT_REEL;
+  // MULTISITE lot T : les règles de TVA de rayon valent pour un territoire (station_config.territoire), lu une fois ; échec = aucune règle.
+  TERRITOIRE_PROMESSE = NexusTvaReglesPilote.lireTerritoire(nexusClient, SITE_ACTUEL);
   if (APERCU) { const pa = document.getElementById('pastilleApercu'); if (pa) pa.hidden = false; }
   // IMPORT-CADENCE : bannière de rappel. Lecture seule ; si le réglage est
   // indisponible, la bannière reste cachée (jamais un faux « à jour »).
@@ -976,8 +979,9 @@ nexusRequireAuth().then(async employee => {
       TABLES_MARGE.forEach(t => { margeLect[t] = lues[t]; });
       DECLARATIONS_PRODUITS = decl;
       LECTURES_MARGE = margeLect;
+      const TERRITOIRE_ACTUEL = await TERRITOIRE_PROMESSE;
       const res = NexusProduitsMesure.mesurer({
-        products: rows, site: SITE_ACTUEL, periodeDebut: per.debut, periodeFin: per.fin,
+        products: rows, site: SITE_ACTUEL, territoire: TERRITOIRE_ACTUEL, periodeDebut: per.debut, periodeFin: per.fin,
         precedent: rowsPrec && rowsPrec.length ? { rows: rowsPrec, debut: prec.debut, fin: prec.fin } : null,
         stockReleves: Object.keys(stock || {}).map(k => stock[k]), dateReference: AUJOURDHUI_STATION,
         natures: decl.produits_nature_reference, tvaConfirmations: decl.produits_tva_confirmations, justifications: decl.produits_justifications_marge,
@@ -1911,7 +1915,7 @@ nexusRequireAuth().then(async employee => {
     // Relevé de stock : lot stock_theorique publié le plus récent du site (import_rows_raw), sinon « relevé non fourni » (aucun faux contrôle).
     const RS = await E.chargerStockPublie(nexusClient, SITE_ACTUEL);
     const dRel = RS.fourni && RS.lot.dateReleve ? RS.lot.dateReleve.split('-').reverse().join('/') : null;
-    const ctx = E.construireContexteTarif({ site: SITE_ACTUEL, registres: reg, declarations: DECLARATIONS_PRODUITS, lignes: MESURES_PRODUITS.map(x => x.row), periode: PERIODE_DONNEES,
+    const ctx = E.construireContexteTarif({ site: SITE_ACTUEL, territoire: await TERRITOIRE_PROMESSE, registres: reg, declarations: DECLARATIONS_PRODUITS, lignes: MESURES_PRODUITS.map(x => x.row), periode: PERIODE_DONNEES,
       stock: RS.fourni ? RS.lignes : null, stockSource: RS.fourni ? 'relevé de stock publié' + (dRel ? ' du ' + dRel : '') + ', colonne « PA net HT »' : undefined,
       exclusions, famille: (cat, art, ex) => (window.NexusMarge && NexusMarge.familleMarge ? NexusMarge.familleMarge(cat, art, ex) : { exclue: false }) });
     // Cycle de vie des anomalies : dernier import du site + historique des vérifications (lecture seule ; la RLS filtre par site).

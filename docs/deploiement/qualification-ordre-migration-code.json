@@ -3347,6 +3347,22 @@
         "blob_migration": "b1197a98b19c125b8a23174c74d360935ff7078b",
         "blob_provenance": "git hash-object supabase/migrations/20261222130000_controle_catalogue_identifier.sql"
       }
+    },
+    "20261223100000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "MULTISITE lot T, le territoire et la TVA (decision du gerant du 22/12 relayee par Guardian 7946504905) : ajoute station_config.territoire (text null, liste fermee par un CHECK, une seule valeur martinique), reprend les lignes existantes (toutes au site pilote, en Martinique, garde territoire is null) et redefinit produits_confirmation_tva(text, text, text, text) par create or replace : meme signature, meme SECURITY DEFINER stable, meme search_path, meme ACL. Seule change la condition d application des regles de rayon : le territoire lu sur station_config au lieu de l identifiant du site pilote. Aucun taux, aucune regle de rayon n est modifie. Aucun GRANT, REVOKE, POLICY, trigger, DROP. ORDRE VIS-A-VIS DU CODE : migration d abord. Le code du lot lit station_config.territoire (lecture isolee, tout echec = aucune regle) ; l ancien code ignore la colonne et le site pilote garde ses regles par son identifiant JavaScript. Les deux copies de la regle (JavaScript, SQL) portent sur le meme territoire. La fonction est SECURITY DEFINER : sa seule dependance nouvelle est la lecture d une colonne de station_config par le proprietaire. L etat est donc atomique_ou_procedure_speciale (migration puis code, voulu).",
+      "objets_crees": [
+        "column station_config.territoire",
+        "constraint station_config_territoire_check",
+        "fonction produits_confirmation_tva(text, text, text, text)"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261223100000_retour_multisite_t_territoire.sql",
+      "valide_par": "",
+      "valide_le": "",
+      "trace": "MULTISITE lot T, migration, retour arriere, code et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : a92f91960b6ab226834eb3376052094b9da6c80f (git hash-object du fichier). A mesurer sur Test : colonne territoire presente et nullable ; CHECK present ; lignes de station_config reprises a martinique ; corps de produits_confirmation_tva (md5 de prosrc, definer, ACL, search_path inchanges) ; un site de territoire martinique recoit les regles, un site de territoire nul n en recoit aucune, y compris le site pilote remis a nul dans une transaction annulee. Production : GO a part du gerant.",
+      "prochaine_action": "Application sur Test par Guardian, mesures ci-dessus, puis remplissage de mesure et de valide_par. Production : GO a part du gerant, migration avant code.",
+      "mesure": {}
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

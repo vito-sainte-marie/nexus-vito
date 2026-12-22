@@ -27,19 +27,20 @@ const ligne = (cat, art, tva, extra) => Object.assign({ site: PILOTE, periode_de
 const pairs = [...new Set(CAS.map(c => c[0]))].map(c => ligne(c, 'Pair taxé ' + c, 20));
 const lot = CAS.map(c => ligne(c[0], c[1], c[2])).concat(pairs);
 
-const mesure = (rows, site, conf) => M.mesurer({ products: rows.map(r => Object.assign({}, r, { site })), site, periodeDebut: D, periodeFin: F, tvaConfirmations: conf || [], dateReference: '2026-11-20' });
+const mesure = (rows, site, conf) => M.mesurer({ products: rows.map(r => Object.assign({}, r, { site })), site, territoire: TERR[site] || null, periodeDebut: D, periodeFin: F, tvaConfirmations: conf || [], dateReference: '2026-11-20' });
 const etatM = (o, art) => o.index.get(M.normaliserNom(art)).tva;
 const scanner = (rows, site, conf) => {
-  const ctx = E.construireContexteTarif({ site, periode: { debut: D, fin: F }, declarations: { produits_tva_confirmations: conf || [] } });
+  const ctx = E.construireContexteTarif({ site, territoire: TERR[site] || null, periode: { debut: D, fin: F }, declarations: { produits_tva_confirmations: conf || [] } });
   return P.analyser(rows.map(r => Object.assign({}, r, { site })), [], ctx);
 };
 const etatS = (a, art) => a.lignes.find(l => l.article === art).tva;
 
 // 1. Les règles sont une donnée unique, datée et sourcée
-ok(R.SITE_PILOTE === PILOTE, 'site pilote');
+ok(R.TERRITOIRE_REGLES === 'martinique', 'les règles valent pour le territoire Martinique');
+const TERR = { [PILOTE]: 'martinique', 'second-site': 'martinique' }; // station_config.territoire des sites de l'épreuve ; 'autre-site' : aucun
 ok(R.TVA_CONFIRMATIONS_PILOTE.length === 7, 'sept règles');
 ok(R.TVA_CONFIRMATIONS_PILOTE.every(r => r.source === 'pilote, 18/11/2026' && r.confirme_le === '2026-11-18'), 'source et date sur chaque règle');
-ok(E.construireContexteTarif({ site: PILOTE, periode: { debut: D, fin: F } }).tva.confirmations.length === 7, 'le Scanner lit les mêmes règles');
+ok(E.construireContexteTarif({ site: PILOTE, territoire: 'martinique', periode: { debut: D, fin: F } }).tva.confirmations.length === 7, 'le Scanner lit les mêmes règles');
 
 // 2. Cinq rayons : confirmée dans la mesure ET dans le Scanner
 const om = mesure(lot, PILOTE), as = scanner(lot, PILOTE);
@@ -55,7 +56,7 @@ CAS.forEach(([cat, art, t]) => {
 const autre = mesure(lot, 'autre-site'), autreS = scanner(lot, 'autre-site');
 ok(etatM(autre, 'Marlboro rouge').etat === 'incoherente', 'autre site : à vérifier dans la mesure');
 ok(etatS(autreS, 'Marlboro rouge').etat === 'a_verifier', 'autre site : à vérifier dans le Scanner');
-ok((((E.construireContexteTarif({ site: 'autre-site', periode: { debut: D, fin: F } }).tva || {}).confirmations) || []).length === 0, 'autre site : aucune règle dans le contexte');
+ok((((E.construireContexteTarif({ site: 'autre-site', territoire: null, periode: { debut: D, fin: F } }).tva || {}).confirmations) || []).length === 0, 'autre site : aucune règle dans le contexte');
 
 // 4. Le registre passe avant la règle de rayon : Rizla confirmé à 8,5 sous Tabac à rouler reste à 8,5
 const rizla = ligne('Tabac à rouler - 30g', 'Rizla regular', 8.5);
@@ -101,7 +102,7 @@ function executerCarte(ROWS, site) {
       if (lt) d = d.filter(r => r[lt.c] < lt.v);
       if (ord) d = d.slice().sort((a, b) => (a[ord.c] < b[ord.c] ? 1 : a[ord.c] > b[ord.c] ? -1 : 0) * (ord.desc ? 1 : -1));
       if (lim != null) d = d.slice(0, lim); return d; };
-    const o = new Proxy({}, { get: (_, k) => k === 'then' ? res => { const d = donnees(); res({ data: d, error: null, count: d.length }); } : k === 'eq' ? (c, v) => { filtres[c] = v; return o; } : k === 'lt' ? (c, v) => { lt = { c, v }; return o; } : k === 'order' ? (c, opt) => { ord = { c, desc: !(opt && opt.ascending) }; return o; } : k === 'limit' ? m => { lim = m; return o; } : () => o }); return o; };
+    const o = new Proxy({}, { get: (_, k) => k === 'then' ? res => { const d = donnees(); res({ data: d, error: null, count: d.length }); } : k === 'eq' ? (c, v) => { filtres[c] = v; return o; } : k === 'lt' ? (c, v) => { lt = { c, v }; return o; } : k === 'order' ? (c, opt) => { ord = { c, desc: !(opt && opt.ascending) }; return o; } : k === 'limit' ? m => { lim = m; return o; } : k === 'maybeSingle' ? () => ({ then: res => { const d = donnees(); res({ data: d[0] || null, error: null }); } }) : () => o }); return o; };
   ctx.nexusClient = { from: qb, storage: { from: () => qb('x') }, functions: { invoke: () => Promise.resolve({ data: null, error: null }) } };
   const corps = { innerHTML: '', querySelector: () => mk(), querySelectorAll: () => [], addEventListener() {} };
   ctx.document = { getElementById: id => id === 'vueCorps' ? corps : mk(), querySelector: () => mk(), querySelectorAll: () => [], addEventListener() {}, createElement: () => mk(), body: mk(), documentElement: mk() };
@@ -138,6 +139,7 @@ function executerCarte(ROWS, site) {
     ),
     stock_releves: [], produits_appel: [], marge_exceptions: [], journal_decisions: [],
     produits_nature_reference: [], produits_justifications_marge: [],
+    station_config: [{ site: PILOTE, territoire: 'martinique' }],
     produits_tva_confirmations: [
       decl('Conf registre', '9000002', 0),
       decl('Conf annulee', '9000004', 0, { annule_le: '2026-10-20T10:00:00Z' }),

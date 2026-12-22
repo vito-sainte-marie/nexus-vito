@@ -406,7 +406,7 @@ ok('bouton Marquer comme vérifié masqué avant le clic si l\'import de référ
 });
 
 ok('confirmations du pilote portées par le contexte : source, date et taux écrits', () => {
-  const ctx = E.construireContexteTarif({ site: 'vito-sainte-marie', registres: reg, periode });
+  const ctx = E.construireContexteTarif({ site: 'vito-sainte-marie', territoire: 'martinique', registres: reg, periode });
   const c = ctx.tva.confirmations;
   assert.ok(c.length >= 7);
   c.forEach(x => { assert.strictEqual(x.source, 'pilote, 18/11/2026'); assert.ok(typeof x.taux_confirme === 'number'); });
@@ -421,23 +421,23 @@ ok('confirmations du pilote portées par le contexte : source, date et taux écr
 ok('un taux importé qui contredit la confirmation du pilote : S7 démontrée', () => {
   const lignes = [prod('Recharge Orange 20', 'Cartes prépayées', 10, 20, 18), prod('Recharge Orange 10', 'Cartes prépayées', 10, 10, 9)];
   lignes[0].tva = 0; lignes[1].tva = 8.5;
-  const r = T.analyser(lignes, [], E.construireContexteTarif({ site: 'vito-sainte-marie', registres: reg, periode }));
+  const r = T.analyser(lignes, [], E.construireContexteTarif({ site: 'vito-sainte-marie', territoire: 'martinique', registres: reg, periode }));
   const s7 = l => (l.anomalies || []).filter(a => a.code === 'S7')[0];
   assert.ok(s7(r.lignes[0]) && s7(r.lignes[0]).niveau === 'demontree');
   assert.ok(!s7(r.lignes[1]));
 });
 
-ok('un autre site ne reçoit aucune confirmation du pilote', () => {
-  ['autre-site', '', null, undefined, 'Vito-Sainte-Marie'].forEach(site => {
-    const ctx = E.construireContexteTarif({ site, registres: reg, periode });
+ok('un site hors du territoire des règles ne reçoit aucune confirmation (MULTISITE lot T : le territoire décide, plus l\'identifiant du site)', () => {
+  [['vito-sainte-marie', null], ['vito-sainte-marie', undefined], ['autre-site', ''], ['autre-site', 'guadeloupe'], ['autre-site', null]].forEach(([site, territoire]) => {
+    const ctx = E.construireContexteTarif({ site, territoire, registres: reg, periode });
     assert.strictEqual(((ctx.tva && ctx.tva.confirmations) || []).filter(x => x.source === 'pilote, 18/11/2026').length, 0);
   });
   const lignes = [prod('Recharge Orange 20', 'Cartes prépayées', 10, 20, 18)]; lignes[0].tva = 0;
-  const r = T.analyser(lignes, [], E.construireContexteTarif({ site: 'autre-site', registres: reg, periode }));
+  const r = T.analyser(lignes, [], E.construireContexteTarif({ site: 'autre-site', territoire: 'guadeloupe', registres: reg, periode }));
   assert.ok(!(r.lignes[0].anomalies || []).some(a => a.code === 'S7' && a.niveau === 'demontree'));
 });
 ok('catégorie lue comme T1 : « Ã  » devient « à », la variante fautive est reconnue sans être listée', () => {
-  const ctx = E.construireContexteTarif({ site: 'vito-sainte-marie', registres: reg, periode });
+  const ctx = E.construireContexteTarif({ site: 'vito-sainte-marie', territoire: 'martinique', registres: reg, periode });
   assert.ok(!ctx.tva.confirmations.some(x => /Ã/.test(x.rayon || '')));
   const lignes = [prod('Tabac X', 'Tabac Ã\u00a0rouler - 30g', 10, 20, 18)]; lignes[0].tva = 8.5;
   const r = T.analyser(lignes, [], ctx);
@@ -542,7 +542,7 @@ global.window = global; require('./nexus-marge.js');
 const NM = global.NexusMarge || global.window.NexusMarge;
 const SP = 'vito-sainte-marie';
 const regP = { familles: [], rattachements: [], seuils: [] };
-const analyserP = (lignes, extra) => T.analyser(lignes, [], E.construireContexteTarif(Object.assign({ site: SP, registres: regP, periode, lignes, exclusions: new Set(), famille: (c, a, ex) => NM.familleMarge(c, a, ex) }, extra || {})));
+const analyserP = (lignes, extra) => T.analyser(lignes, [], E.construireContexteTarif(Object.assign({ site: SP, territoire: 'martinique', registres: regP, periode, lignes, exclusions: new Set(), famille: (c, a, ex) => NM.familleMarge(c, a, ex) }, extra || {})));
 const ligneDe = (a, art) => a.lignes.find(l => l.article === art);
 
 ok('gaz : 12,5 kg réglementé, 3 kg et 39 kg à qualifier, jamais libre', () => {

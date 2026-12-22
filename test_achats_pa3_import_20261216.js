@@ -346,7 +346,9 @@ const EPREUVES = [
     };
     const { v, client, stock } = await vueDe(A);
     deq(v.lectures, { products: 1, import_batches: 1, import_quality_reports: 1, import_remplacements: 1, produits_nature_reference: 1, sites: 1, stock: 1, fraicheur: 0 });
-    eq(client.journal.length, 6); deq(stock.appels, [A]);
+    // 6 sources comptées + 1 lecture de configuration (station_config.territoire, MULTISITE lot T), hors compteurs : même filtre de site.
+    eq(client.journal.length, 7); deq(stock.appels, [A]);
+    eq(client.journal.filter(q => q.table === 'station_config').length, 1, 'une lecture de territoire, filtrée sur le site');
     client.journal.forEach(q => assert.ok(q.ops.some(([o, k, x]) => o === 'eq' && ['site', 'site_id', 'import_batches.site'].includes(k) && x === A), q.table + ' filtré sur A'));
     eq(v.station, 'Station fictive Alpha');
     const cre = (await vueDe(null)).v;
