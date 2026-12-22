@@ -314,6 +314,8 @@
 <script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script defer src="nexus-mise-en-route.js?v=20261220mer6"></script>
 <script defer src="nexus-vocabulaire-pages-consultees.js?v=20261223pc3-lib"></script>
+<script defer src="nexus-vocabulaire-pompes.js?v=20261223pom"></script>
+<script defer src="nexus-parametres-station-pompes.js?v=20261223pom"></script>
 </head>
 <body>
 <div class="phone">
@@ -742,6 +744,9 @@
          applicable — l'entrée n'existe simplement pas (cf. spec :
          "cela ajouterait du bruit inutile").
          ------------------------------------------------------------ -->
+    <!-- MULTISITE lot A : section Pompes (station_pompes et station_config.decenium_lignes, lot P), portée par nexus-parametres-station-pompes.js (trois cartes). -->
+    <div id="zonePompes"></div>
+
     <div class="card" id="cardJaugeageCarburantActif">
       <div class="section-label">Jaugeage d'ouverture par le pompiste du Quart 1</div>
       <div class="toggle-row">
@@ -1227,6 +1232,9 @@
       return;
     }
     const session = { prenom: employee.nom, role: employee.role };
+
+    // MULTISITE lot A : section Pompes. La page entière est réservée à la gestion (nexusRequireGestion plus haut) : le droit d'écriture est celui de la page.
+    NexusParametresPompes.monter({ zone: document.getElementById('zonePompes'), client: nexusClient, siteId: employee.site_id, droitEcriture: true });
 
   // ------------------------------------------------------------
   // Planning Google Sheets — une seule vérité (article 11)
