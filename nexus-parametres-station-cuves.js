@@ -10,7 +10,9 @@
 //     pompes déclarées ; tant que le lot P n'existe pas, `produitsDeclares` n'est pas fourni et les produits
 //     sont ceux de la configuration enregistrée ; un site sans aucun produit en choisit dans la liste fermée) ;
 //   - une cuve qui a des relevés ne se retire pas (`cuveAHistorique`, en cas de doute elle reste) ;
-//   - capacité supérieure à zéro, message sous le champ, jamais d'alerte native ;
+//   - capacité supérieure à zéro ; limite de remplissage (litres) obligatoire, supérieure à zéro et au plus égale à la capacité,
+//     jamais devinée à partir de la capacité (la commande carburant calcule sur elle) ; message sous le champ, jamais d'alerte native ;
+//   - une cuve déjà enregistrée garde ses autres champs : la configuration est modifiée en place, jamais reconstruite ;
 //   - l'écriture ne cite que la colonne cuves_carburants (chaque réglage garde son écrivain) ;
 //   - droit d'écrire : sans lui, la section se lit sans bouton.
 (function (global) {
@@ -39,7 +41,7 @@
   function ajouterCuve(config, cle) {
     const p = config[cle]; if (!p) return config;
     const id = idSuivant(p.cuves);
-    p.cuves.push({ id: id, label: 'Cuve ' + (p.cuves.length + 1), capacite: null });
+    p.cuves.push({ id: id, label: 'Cuve ' + (p.cuves.length + 1), capacite: null, limite_remplissage: null });
     return config;
   }
   function retirerCuve(config, cle, id) {
@@ -55,7 +57,10 @@
       if (!p || p.actif === false) return;
       (p.cuves || []).forEach(function (c) {
         const n = Number(c.capacite);
-        if (!Number.isFinite(n) || n <= 0) erreurs.push({ cle: cle, id: c.id });
+        if (c.capacite === null || c.capacite === undefined || !Number.isFinite(n) || n <= 0) { erreurs.push({ cle: cle, id: c.id, champ: 'capacite' }); return; }
+        const l = c.limite_remplissage === null || c.limite_remplissage === undefined ? NaN : Number(c.limite_remplissage);
+        if (!Number.isFinite(l) || l <= 0) erreurs.push({ cle: cle, id: c.id, champ: 'limite', motif: 'absente' });
+        else if (l > n) erreurs.push({ cle: cle, id: c.id, champ: 'limite', motif: 'superieure' });
       });
     });
     return erreurs;
@@ -75,16 +80,23 @@
     if (!actif) { return h + (ro ? '' : '<div class="note">' + esc(L.produitInactif) + '</div>') + '</div>'; }
     if (!p.cuves.length) h += '<div class="note">' + esc(L.aucuneCuve) + '</div>';
     p.cuves.forEach(function (c) {
-      const err = etat.erreurs.some(function (e) { return e.cle === cle && e.id === c.id; });
+      const errCap = etat.erreurs.some(function (e) { return e.cle === cle && e.id === c.id && e.champ === 'capacite'; });
+      const errLim = etat.erreurs.filter(function (e) { return e.cle === cle && e.id === c.id && e.champ === 'limite'; })[0];
+      const err = errCap;
       const cap = c.capacite === null || c.capacite === undefined ? '' : c.capacite;
+      const lim = c.limite_remplissage === null || c.limite_remplissage === undefined ? '' : c.limite_remplissage;
       if (ro) {
-        h += '<div class="row"><label>' + esc(c.label) + '</label><div class="cuve-lecture">' + esc(Number(cap).toLocaleString('fr-FR')) + ' L</div></div>';
+        h += '<div class="row"><label>' + esc(c.label) + '</label><div class="cuve-lecture">' + esc(Number(cap).toLocaleString('fr-FR')) + ' L</div></div>'
+          + '<div class="row"><label>' + esc(L.limite) + '</label><div class="cuve-lecture">' + (lim === '' ? esc(L.limiteAbsente) : esc(Number(lim).toLocaleString('fr-FR')) + ' L') + '</div></div>';
         return;
       }
       const bloquee = etat.historique[cle + '/' + c.id] === true;
       h += '<div class="cuve-ligne" data-cuve="' + esc(c.id) + '">'
         + '<div class="row"><label for="cuveLabel_' + cle + '_' + esc(c.id) + '">' + esc(L.nomCuve) + '</label><input type="text" id="cuveLabel_' + cle + '_' + esc(c.id) + '" value="' + esc(c.label) + '" autocomplete="off"></div>'
         + '<div class="row"><label for="cuve_' + cle + '_' + esc(c.id) + '">' + esc(L.capacite) + '</label><input type="number" inputmode="numeric" min="0" step="100" id="cuve_' + cle + '_' + esc(c.id) + '" value="' + esc(cap) + '" aria-invalid="' + (err ? 'true' : 'false') + '"></div>'
+        + '<div class="row"><label for="limite_' + cle + '_' + esc(c.id) + '">' + esc(L.limite) + '</label><input type="number" inputmode="numeric" min="0" step="100" id="limite_' + cle + '_' + esc(c.id) + '" value="' + esc(lim) + '" aria-invalid="' + (errLim ? 'true' : 'false') + '"></div>'
+        + '<div class="note">' + esc(L.limiteAide) + '</div>'
+        + (errLim ? '<div class="note cuves-erreur" role="alert">' + esc(errLim.motif === 'superieure' ? L.erreurLimiteSuperieure : L.erreurLimite) + '</div>' : '')
         + (err ? '<div class="note cuves-erreur" role="alert">' + esc(L.erreurCapacite) + '</div>' : '')
         + (bloquee ? '<div class="note">' + esc(L.cuveAvecReleves) + '</div>'
           : '<button type="button" class="btn btn-secondary" data-act="retirer" data-carb="' + cle + '" data-cuve="' + esc(c.id) + '">' + esc(L.retirer) + '</button>')
@@ -129,6 +141,8 @@
       const chk = zone.querySelector('.cuve-actif[data-carb="' + cle + '"]');
       if (chk) p.actif = !!chk.checked;
       (p.cuves || []).forEach(function (c) {
+        const lim = zone.querySelector('#limite_' + cle + '_' + c.id);
+        if (lim) { const m = parseInt(lim.value, 10); c.limite_remplissage = Number.isFinite(m) ? m : null; }
         const cap = zone.querySelector('#cuve_' + cle + '_' + c.id), lab = zone.querySelector('#cuveLabel_' + cle + '_' + c.id);
         if (cap) { const n = parseInt(cap.value, 10); c.capacite = Number.isFinite(n) ? n : null; }
         if (lab) { const t = String(lab.value || '').trim(); if (t) c.label = t; }

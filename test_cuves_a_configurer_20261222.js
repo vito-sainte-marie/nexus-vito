@@ -29,7 +29,7 @@ function chargerModules(dir) {
   return g;
 }
 
-const CUVE = (id, cap) => ({ id, label: 'Cuve ' + id, capacite: cap });
+const CUVE = (id, cap) => ({ id, label: 'Cuve ' + id, capacite: cap, limite_remplissage: Number.isFinite(cap) ? Math.floor(cap * 0.95) : null });
 const UNE_SP_UNE_GO = { go: { actif: true, label: 'Gasoil (GO)', cuves: [CUVE('cuve1', 8000)] }, sp95: { actif: true, label: 'Sans plomb (SP95)', cuves: [CUVE('cuve1', 6000)] } };
 
 function clientFactice(ligne, erreurLecture) {
@@ -124,9 +124,9 @@ async function controles(dir) {
     P.retirerCuve(c, 'go', 'cuve1'); assert.deepStrictEqual(c.go.cuves.map(x => x.id), ['cuve2']);
   });
   await essai('R5 capacité nulle, négative ou vide : refusée avec message sous le champ', () => {
-    for (const cap of [null, 0, -5, 'abc']) assert.strictEqual(P.valider({ go: { actif: true, cuves: [CUVE('a', cap)] } }).length, 1, String(cap));
+    for (const cap of [null, 0, -5, 'abc']) { const e = P.valider({ go: { actif: true, cuves: [CUVE('a', cap)] } }); assert.strictEqual(e.length, 1, String(cap)); assert.strictEqual(e[0].champ, 'capacite', String(cap)); }
     assert.strictEqual(P.valider({ go: { actif: false, cuves: [CUVE('a', 0)] } }).length, 0, 'un produit inactif n’est pas contrôlé');
-    const h = P.html({ config: UNE_SP_UNE_GO, declares: null, aConfigurer: false, ro: false, erreurs: [{ cle: 'go', id: 'cuve1' }], historique: {} });
+    const h = P.html({ config: UNE_SP_UNE_GO, declares: null, aConfigurer: false, ro: false, erreurs: [{ cle: 'go', id: 'cuve1', champ: 'capacite' }], historique: {} });
     assert.ok(h.indexOf(V.parametres.erreurCapacite) !== -1 && /role="alert"/.test(h));
   });
   await essai('R5 monter + enregistrer : capacité invalide, rien n’est écrit', async () => {
@@ -155,6 +155,7 @@ async function controles(dir) {
     clic(z, { 'data-act': 'ajouter-produit', 'data-carb': 'sp95' });
     assert.strictEqual(m.etat.config.sp95.cuves.length, 1);
     m.etat.config.sp95.cuves[0].capacite = 5000;
+    m.etat.config.sp95.cuves[0].limite_remplissage = 4500;
     await b.surClic();
     assert.strictEqual(j.upserts.length, 1); assert.strictEqual(m.etat.aConfigurer, false);
   });
@@ -263,7 +264,7 @@ const MUTANTS = [
   ['nexus-parametres-station-cuves.js', "let n = cuves.length + 1;", "let n = 1;", null],
   ['nexus-parametres-station-cuves.js', "while (pris['cuve' + n]) n++;\n    return 'cuve' + n;", "return 'cuve' + n;", 'identifiant de cuve en double'],
   ['nexus-parametres-station-cuves.js', "(bloquee ? '<div class=\"note\">'", "(false ? '<div class=\"note\">'", 'Retirer proposé sur une cuve qui a des relevés'],
-  ['nexus-parametres-station-cuves.js', "if (!Number.isFinite(n) || n <= 0) erreurs.push", "if (!Number.isFinite(n) || n < 0) erreurs.push", 'capacité zéro acceptée'],
+  ['nexus-parametres-station-cuves.js', "|| !Number.isFinite(n) || n <= 0) {", "|| !Number.isFinite(n) || n < 0) {", 'capacité zéro acceptée'],
   ['nexus-parametres-station-cuves.js', "if (!p || p.actif === false) return;\n      (p.cuves || [])", "if (!p) return;\n      (p.cuves || [])", 'un produit inactif est contrôlé'],
   ['nexus-parametres-station-cuves.js', "if (etat.erreurs.length) { rendre(); return; }", "if (etat.erreurs.length) { rendre(); }", 'écriture malgré une capacité invalide'],
   ['nexus-parametres-station-cuves.js', "{ site: siteId, cuves_carburants: config, updated_at: new Date().toISOString() }", "{ site: siteId, cuves_carburants: config, horaires: null, updated_at: new Date().toISOString() }", 'l’écriture cite une autre colonne'],
