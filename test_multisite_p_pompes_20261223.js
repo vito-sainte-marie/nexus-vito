@@ -201,7 +201,9 @@ async function epreuveLecture(M) {
     const re = new RegExp('<script[^>]*src="' + js.replace(/\./g, '\\.') + '(?:\\?v=([^"]*))?"');
     const vs = pagesCharg.filter(p => re.test(lire(p))).map(p => [p, lire(p).match(re)[1]]);
     ok(vs.length >= 1, js + ' : chargé par au moins une page');
-    vs.forEach(([p, v]) => ok(v === '20261223-1100', p + ' : ' + js + ' versionné pour ce lot (' + v + ')'));
+    // Format de l'arbre source (date-heure) ou de l'arbre construit par outils/build.sh (empreinte de 12 caractères) : la CI mesure l'arbre construit.
+    vs.forEach(([p, v]) => ok(/^(\d{8}-\d{4}|[0-9a-f]{12})$/.test(v || ''), p + ' : ' + js + ' versionné (' + v + ')'));
+    ok(new Set(vs.map(x => x[1])).size === 1, js + ' : la même version sur toutes les pages qui le chargent');
   });
   ok(pagesCharg.filter(p => /nexus-releves-piste\.js/.test(lire(p))).sort().join() === 'NEXUS-App-v1.html,NEXUS-Releves-Piste-v1.html', 'les deux pages qui chargent le module sont versionnées');
 
