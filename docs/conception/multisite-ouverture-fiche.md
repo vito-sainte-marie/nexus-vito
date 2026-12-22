@@ -106,9 +106,8 @@ Le second critère est le seul point contre `station_config` : une ligne absente
 | `rang_physique` | position du pistolet sur la pompe, de gauche à droite |
 | `position_decenium` | rang de la ligne dans la fenêtre « Volumes Carburant » (unique par site, **sans obligation d'être continu** : les rangs que ne porte aucune pompe sont les lignes sans pompe, section 1.7) |
 | `ligne_decenium` | libellé de la ligne Decenium **seulement si elle diffère de la pompe physique** (null sinon) : c'est là que vit « pompe 5 sur la ligne 1 GNR » |
-| `chiffres_decenium` | 6 ou 7 |
+| `chiffres_decenium` | nombre de chiffres de la ligne, **saisi par ligne** dans Paramètres Station, sans valeur supposée par produit |
 | `sans_troncature` | vrai si la valeur Decenium est la valeur à sept chiffres |
-| `retire_le` | date de retrait d'un pistolet (nul tant qu'il est en service) : un pistolet qui a un historique ne se supprime pas, il est retiré ; **sans effet à l'ouverture du second site, qui n'a aucune pompe inactive** |
 
 Les constantes du fichier JavaScript deviennent le **jeu initial du site pilote**, inséré par migration, identique caractère pour caractère, avec une épreuve avant et après (section 2.3).
 
@@ -271,7 +270,7 @@ C'est le point le plus délicat : **le stockage des relevés est en colonnes par
 
 **Disposition établie** (lue par Guardian sur la fenêtre « Volumes Carburant » de Decenium, commentaires 7934445129 puis 7934468129 ; valeurs génériques, aucune valeur réelle ici). La fenêtre compte huit lignes dans l'ordre pompe puis produit : `1 SP`, `1 GO`, `2 SP`, `2 GO`, `3 SP`, `3 GO`, `4 SP`, `4 GO`. **Le site déclare deux pompes, sans pompe inactive** : chacune délivre SP et GO. Les lignes 3 et 4 de Decenium ne correspondent à **aucune pompe** du site ; elles n'apparaissent nulle part dans NEXUS et ne sont jamais demandées. Pas de GNR. Les jauges du matin ne portent que SP et GO.
 
-**Correction d'un point de ma lecture précédente.** J'avais proposé un drapeau « en service » par pompe, avec des lignes de pompes hors service conservées dans la configuration. Le gérant corrige : ces lignes ne sont pas des pompes à l'arrêt, ce ne sont pas des pompes du tout. Le drapeau par pompe est retiré. **Le seul besoin d'un marqueur que mon audit trouve** est le retrait d'un pistolet qui a un historique (par exemple une pompe déposée plus tard) : une pompe avec des relevés ne se supprime pas (clé étrangère). D'où une date `retire_le` par pistolet, **sans effet à l'ouverture du second site** ; à confirmer par le gérant, ou à écarter jusqu'au premier besoin (section 4.2, point 1).
+**Correction d'un point de ma lecture précédente.** J'avais proposé un drapeau « en service » par pompe, avec des lignes de pompes hors service conservées dans la configuration. Le gérant corrige : ces lignes ne sont pas des pompes à l'arrêt, ce ne sont pas des pompes du tout. Le drapeau par pompe est retiré. **Aucune colonne de retrait n'est ajoutée** : le retrait d'un pistolet qui a un historique (une pompe déposée plus tard) est un **besoin futur, non décidé** ; écarté pour l'ouverture (Guardian 7946350953).
 
 **Quatre conséquences pour le lot P.**
 
@@ -283,14 +282,14 @@ C'est le point le plus délicat : **le stockage des relevés est en colonnes par
    - **(c) Une longueur seule, sans rang** : insuffisante dès qu'une ligne sans pompe se trouve entre deux pompes ; correcte pour le second site, fragile ensuite.
 4. **Le site pilote reste identique après migration** : cinq pompes, neuf lignes, aucune sans pompe, `decenium_lignes` = 9, ligne « 1 GNR », 7 chiffres pour le GNR. Épreuve d'égalité avant et après (section 1.3). Le libellé de chaque ligne vient de la configuration (`<n> <produit>`), jamais d'une liste figée.
 
-**Ce que ça change aux contraintes de `carburant_index_valeurs`.** Rien de plus que la section 1.3, option C : la clé étrangère composite `(site, pompe, produit, chiffres_decenium)` ne porte **que sur les pompes déclarées** ; une valeur pour la pompe 3 ou pour un GNR est refusée parce que la ligne n'existe pas dans `station_pompes`, sans déclencheur supplémentaire. Aucune ligne de `carburant_index_valeurs` n'existe pour une ligne Decenium sans pompe. Le déclencheur « pompe hors service » de ma version précédente est **retiré** ; il ne reviendrait que si `retire_le` est retenu (refuser une valeur pour un pistolet retiré, SECURITY INVOKER, échec fermé).
+**Ce que ça change aux contraintes de `carburant_index_valeurs`.** Rien de plus que la section 1.3, option C : la clé étrangère composite `(site, pompe, produit, chiffres_decenium)` ne porte **que sur les pompes déclarées** ; une valeur pour la pompe 3 ou pour un GNR est refusée parce que la ligne n'existe pas dans `station_pompes`, sans déclencheur supplémentaire. Aucune ligne de `carburant_index_valeurs` n'existe pour une ligne Decenium sans pompe.
 - **Recopie complète** (`recopieComplete`, `nexus-releves-piste.js:131-132`) : elle exige les lignes de `station_pompes` et rien d'autre ; la longueur de la fenêtre ne crée aucune exigence.
 - **Référence du relevé précédent** (`referenceDispo`, `NEXUS-Releves-Piste-v1.html:270`) : attendue pour les seules lignes configurées.
 
 **Ma proposition présuppose-t-elle cinq pompes ou un GNR sur la pompe 5 ?** Non, à condition de tenir ces points (section 2.3, points 10 à 13) :
 - `station_pompes.pompe` est un `smallint` sans borne supérieure ; aucun CHECK de la table ne cite 5 ; le seul CHECK de borne est `pompe >= 1`.
 - La clé étrangère composite ne cite ni 5 ni GNR : elle accepte exactement les lignes configurées pour le site.
-- La longueur Decenium d'une valeur vient de `chiffres_decenium` par pistolet : le 7 du GNR devient une valeur de configuration du site pilote. Le second site saisit 6 (à confirmer par le gérant).
+- La longueur Decenium d'une valeur vient de `chiffres_decenium` par pistolet : le 7 du GNR devient une valeur de configuration du site pilote. Le second site : 7 chiffres sur toutes ses lignes actives, SP comme GO (lu sur la fenêtre Decenium, revue de Guardian 7946386043), saisis ligne par ligne.
 - Les pompes sont désignées par leur numéro ; pas de nom de pompe (une colonne `libelle` optionnelle si le gérant la veut, jamais une clé).
 - Les cinq contraintes GNR de `20261220120000` disparaissent ; aucune n'est reprise sous une forme qui garderait le chiffre 5.
 
@@ -311,16 +310,16 @@ C'est le point le plus délicat : **le stockage des relevés est en colonnes par
 | `carburant_index_valeurs` | contraintes de `20261220120000:27-46`, corps de `carburant_index_corriger_valeur` (ligne 72) | pompe de 1 à 5, GNR seulement sur la pompe 5, 6 ou 7 chiffres par produit |
 | `carburant_index_valeurs` | commentaires de `20261016230000` | « les huit index » (quatre pompes, deux produits) : description sans effet de contrainte |
 
-**Épreuve d'acceptation du lot P, « deux pompes, huit lignes Decenium, aucune pompe inactive, aucun GNR »** (règle 12.10). Configuration : `decenium_lignes` = 8 ; pistolets `1 SP`, `1 GO`, `2 SP`, `2 GO` ; 6 chiffres ; aucune ligne croisée.
+**Épreuve d'acceptation du lot P, « deux pompes, huit lignes Decenium, aucune pompe inactive, aucun GNR »** (règle 12.10). Configuration : `decenium_lignes` = 8 ; pistolets `1 SP`, `1 GO`, `2 SP`, `2 GO` ; **7 chiffres sur SP et sur GO** (`chiffres_decenium` = 7 saisi par ligne) ; aucune ligne croisée.
 1. La page de relevés propose exactement les pompes 1 et 2, dans l'ordre pompe puis produit, et **ne cite jamais** les lignes 3 et 4 de Decenium, ni la pompe 3, ni un GNR.
 2. Un relevé complet de **quatre** valeurs est accepté ; il n'en exige ni huit, ni neuf.
 3. La recopie Decenium suit l'ordre configuré, sans mention des lignes sans pompe ; le texte d'aide affiche l'ordre configuré, jamais celui du site pilote.
 4. La base **refuse** l'insertion d'une valeur pour la pompe 3 et pour un GNR (absents de `station_pompes`), accepte celles des pompes 1 et 2 ; aucune règle ne cite la pompe 5.
-5. Une valeur de 7 chiffres pour un pistolet configuré à 6 est refusée, et inversement ; la correction d'une valeur lit la longueur configurée.
+5. Une valeur de 6 chiffres pour un pistolet configuré à 7 est refusée (et une valeur de 8 aussi) ; aucun produit ne reçoit une longueur par défaut (un pistolet sans `chiffres_decenium` saisi est refusé à l'enregistrement de la configuration) ; la correction d'une valeur lit la longueur configurée.
 6. La longueur de la fenêtre (8) est enregistrée **sans** qu'aucune pompe de plus ne soit créée, et un changement de cette longueur ne change aucun relevé.
 7. **Équivalence du site pilote** : cinq pompes, neuf lignes, `decenium_lignes` = 9, ligne « 1 GNR », 7 chiffres pour le GNR : mêmes triplets acceptés avant et après, mêmes constantes reconstruites.
 
-Mutants : remettre `POMPES` à cinq pompes ; remettre la clé GNR en dur ; une borne de pompe à 5 ; une longueur Decenium fixée pour tous ; le texte de recopie qui cite « pompe 5 » ; une recopie qui exige autant de valeurs que de lignes de la fenêtre (huit) ; une ligne sans pompe créée comme pompe fantôme par l'écran ; une clé étrangère retirée.
+Mutants : une longueur par défaut de 6 pour un produit ; remettre `POMPES` à cinq pompes ; remettre la clé GNR en dur ; une borne de pompe à 5 ; une longueur Decenium fixée pour tous ; le texte de recopie qui cite « pompe 5 » ; une recopie qui exige autant de valeurs que de lignes de la fenêtre (huit) ; une ligne sans pompe créée comme pompe fantôme par l'écran ; une clé étrangère retirée.
 
 ---
 
@@ -357,14 +356,14 @@ Dans le périmètre (décidé le 22/12). **Disposition du second site : établie
 1. Table `station_pompes` (colonnes de la section 1.3), clé primaire `(site, pompe, produit)`, `unique (site, position_decenium)`, `unique (site, pompe, produit, chiffres_decenium)` (cible de la clé étrangère), `site` référence `sites`.
 2. RLS : lecture par le site (`current_employee_site_id()`), lecture créateur seulement avec `acces_createur_autorise` (même prédicat que `station_config`), écriture par un manager ou un gérant du site, aucune politique DELETE (un pistolet se désactive). Droits de table : `revoke all` à public, anon, authenticated, puis `grant select` et les droits d'écriture ciblés à authenticated ; les colonnes qui ne doivent pas changer (`pompe`, `produit`) le sont par un déclencheur BEFORE UPDATE (leçon des colonnes immuables).
 3. Jeu initial du site pilote : insertion conditionnelle, identique aux constantes de `nexus-releves-piste.js:110-119`.
-4. `alter table carburant_index_valeurs add column chiffres_decenium smallint`, renseignement par la migration (6, sauf GNR à 7), puis NOT NULL.
+4. `alter table carburant_index_valeurs add column chiffres_decenium smallint`, renseignement par la migration **pour le site pilote seulement** (6, sauf GNR à 7, c'est la règle actuelle de ses lignes), puis NOT NULL. **Le second site n'a aucune valeur supposée** : toutes ses lignes actives ont 7 chiffres, SP comme GO (lu sur la fenêtre Decenium, revue de Guardian 7946386043), et `chiffres_decenium` se saisit ligne par ligne dans Paramètres Station.
 5. Retrait des cinq contraintes de la décision GNR (liste en section 1.3), remplacées par : CHECK structurel `(valeur_decenium ~ '^[0-9]+$' and length(valeur_decenium) = chiffres_decenium)`, clé étrangère composite vers `station_pompes`, et un CHECK `sans_troncature` lu de la configuration seulement par la clé (l'égalité des deux valeurs se garde dans la fonction de correction et dans la page, ou par une colonne `sans_troncature` portée par la ligne et référencée par la même clé étrangère).
 6. `create or replace function carburant_index_corriger_valeur(...)` : le choix 6 ou 7 chiffres lit `chiffres_decenium` de la ligne. Signature identique, droits inchangés.
 7. Ordre : **table et jeu initial d'abord**, puis la colonne et le renseignement, puis les nouvelles contraintes (en `not valid` puis `validate constraint` si la table est grande), puis le retrait des anciennes ; le code lit la configuration ensuite. L'ancien code continue d'écrire sans `chiffres_decenium` : **il faut un défaut ou un déclencheur** qui renseigne la colonne pendant la transition, sinon l'ancienne page échoue. C'est le point de conception le plus délicat du lot (question à trancher à l'écriture : déclencheur BEFORE INSERT qui renseigne depuis la configuration).
 8. Retour arrière : refuse s'il existe des lignes qui ne tiennent pas dans l'ancien schéma (pompe supérieure à 5, produit autre que GO, SP ou GNR), comme le fait `supabase/retours/20261220120000_retour_gnr_releves_piste.sql`.
 9. Risques : append-only (voir option C, section 1.3) ; `unique_violation` à la pose des clés ; un CHECK qui lirait une fonction exigerait EXECUTE de l'écrivain (écarté) ; 125 migrations ne touchent pas cette table, la dépendance est locale.
 10. **Aucune borne ni aucun produit en dur** : `station_pompes` n'a aucun CHECK qui cite la pompe 5 ou le GNR ; le nombre de pistolets est celui des lignes configurées.
-11. **Longueur de la fenêtre Decenium** : `alter table station_config add column if not exists decenium_lignes smallint` (nullable, CHECK `>= 1`), distincte du nombre de pompes ; les rangs non portés par un pistolet sont les lignes sans pompe, qui n'ont aucune ligne de configuration. Cohérence `position_decenium <= decenium_lignes` : écran et épreuve, ou déclencheur INVOKER sur `station_pompes`. Le site pilote reçoit `decenium_lignes` = 9 par la reprise conditionnelle. `retire_le` (nullable) seulement si le gérant le retient.
+11. **Longueur de la fenêtre Decenium** : `alter table station_config add column if not exists decenium_lignes smallint` (nullable, CHECK `>= 1`), distincte du nombre de pompes ; les rangs non portés par un pistolet sont les lignes sans pompe, qui n'ont aucune ligne de configuration. Cohérence `position_decenium <= decenium_lignes` : écran et épreuve, ou déclencheur INVOKER sur `station_pompes`. Le site pilote reçoit `decenium_lignes` = 9 par la reprise conditionnelle.
 12. Le libellé d'une ligne Decenium se déduit du numéro de pompe et du produit tant que `ligne_decenium` est nul.
 13. Épreuve d'acceptation : « deux pompes, huit lignes Decenium, aucune pompe inactive, aucun GNR » de la section 1.7, en plus de l'équivalence du site pilote.
 
@@ -415,24 +414,25 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 2. **Accord d'accès du créateur : par décision écrite du gérant (migration) pour l'ouverture, puis par le gérant du site depuis Paramètres Station. Jamais par le créateur seul.** C'est l'option 1 pour l'ouverture, puis l'option 2 de la section 1.5 a. Le garde-fou `nexus_acces_createur_immuable` n'est pas assoupli pour le créateur.
 3. **TVA : règles dans le code tant qu'il n'y a qu'un territoire.** Les deux copies, JavaScript et SQL, portent sur le **territoire Martinique** et non plus sur le site pilote (section 2.2).
 4. **Pompes : le second site a une piste avec relevés d'index dès l'ouverture. Le lot P est dans le périmètre** (section 2.3 et section 3).
-5. **Prénom de connexion : contrainte en base.** Lecture seule faite en Production le 22/12 : aucun doublon sur `employees.nom` (minuscules, espaces de bord retirés), ni dans un site, ni entre sites, actifs ou de test. **Elle se pose sans nettoyage préalable** (lot S3, section 2.5). Choix de forme à trancher : section 2.5, S3.
+5. **Prénom de connexion : contrainte en base.** Lecture seule faite en Production le 22/12 : aucun doublon sur `employees.nom` (minuscules, espaces de bord retirés), ni dans un site, ni entre sites, actifs ou de test. **Elle se pose sans nettoyage préalable** (lot S3, section 2.5). Forme décidée (point 9).
 6. **Cuves du site pilote : rien à réécrire** (point tombé le 22/12). Sa configuration est déjà en base, avec ses propres réservoirs. Les lecteurs qui se replient sur les cuves par défaut ne servent plus qu'à un site sans configuration.
 7. **Fériés : repris pour le second site** (territoire Martinique), section 2.2, point 8.
 8. **Bouton « Accès autorisé » d'Admin Sites : message vrai** tant que S2 n'est pas livré (texte proposé : « Ce réglage se pose par décision écrite du gérant, hors de cet écran. »).
+9. **Prénom de connexion, forme (22/12, Guardian 7946350953)** : pas d'`unaccent` ; index unique partiel sur `lower(btrim(nom))` avec la condition de `nexus_identifiant_de_connexion` (comptes actifs ou de test), cohérent avec la connexion qui compare les accents ; pas de seconde lecture en Production ; message de création inchangé (section 2.5, S3).
+10. **`retire_le` : écarté pour l'ouverture.** Besoin futur, non décidé : retirer un pistolet qui a un historique (une pompe déposée plus tard). Aucune colonne n'est ajoutée.
+11. **Bandeaux propres à une page (Cockpit, Contrôle inventaire) : retenu, liés à l'enseigne** (« une bannière pour toutes les enseignes »). Une photo par enseigne et par page quand elle existe, sinon pas de bandeau (section 7.7).
 
 ### 4.2 Décisions encore ouvertes
 
-1. **Disposition des pompes du second site : établie** (deux pompes, deux produits chacune, fenêtre Decenium de huit lignes, aucune pompe inactive, pas de GNR ; sections 2.3 et 1.7). Reste à confirmer par le gérant à la saisie : le nombre de chiffres des compteurs du second site (par défaut 6, comme les sans plomb et gasoil du site pilote), et si le marqueur de retrait d'un pistolet (`retire_le`) est utile dès maintenant ou écarté jusqu'au premier besoin.
-2. **Forme de l'unicité du prénom (S3)** : recommandation de la section 2.5 (index unique partiel sur `lower(btrim(nom))`, sans neutralisation des accents), à confirmer par le gérant ; l'option avec neutralisation des accents demande une seconde lecture seule.
-3. **Disposition des cuves du second site** : une cuve de sans plomb et une cuve de gasoil, GNR désactivé, saisies par l'écran du lot C (aucune capacité n'entre dans le dépôt).
-4. **Les bandeaux propres à une page** (Cockpit, Contrôle inventaire) sont-ils liés à l'enseigne ou affichés pour toute enseigne ? (section 7.7). Recommandation : liés à l'enseigne, avec une photo par enseigne et par page quand elle existe, sinon pas de bandeau.
-5. **État réel des bases** (section 6) : à relever par Guardian avant chaque lot qui en dépend.
+1. **Réglages à la saisie par le gérant** : le nombre de chiffres de chaque ligne du second site (**7 chiffres, SP comme GO**, établi, mais saisi ligne par ligne) et l'affichage des lignes sans pompe (une seule ligne repliée « Lignes 5 à 8 : sans pompe, jamais demandées »).
+2. **Disposition des cuves du second site** : une cuve de sans plomb et une cuve de gasoil, GNR désactivé, saisies par l'écran du lot C (aucune capacité n'entre dans le dépôt). Les produits des cartes de Cuves viennent des produits déclarés dans Pompes ; aucune carte pour un produit absent.
+3. **État réel des bases** : section 8 (« À vérifier avant lot »), lecture seule par Guardian le 24/12 au matin, sur GO du gérant.
 
 ---
 
 ## 5. Maquettes à produire et spécification pour l'agent des pages
 
-**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule : la maquette est rédigée par l'agent des pages, dans un fichier à part, `docs/conception/maquettes/multisite-ouverture-2026-12-22.html`, sur la même branche. La section Pompes se maquette avec la disposition établie du second site, en valeurs génériques (deux pompes à deux produits, une fenêtre Decenium de huit lignes dont les lignes sans pompe ne sont affichées nulle part, aucune pompe inactive, pas de GNR) et celle du site pilote, pour vérifier l'égalité (section 1.7). Une pompe peut porter plusieurs produits ; la longueur de la fenêtre Decenium est un champ distinct du nombre de pompes (une ligne de réglage « Nombre de lignes de la fenêtre Decenium »).
+**Sections de Paramètres Station à maquetter** : Enseigne, Territoire, Pompes, Cuves & capacités carburants (version avec ajout, retrait et état « à configurer »). Jour et Nuit, à 375 px et à 1280 px, soit 16 vues. Fichier de maquette : `docs/conception/maquettes/` (HTML statique, jetons `--t-*`, `nexus-theme.js` synchrone dans l'en-tête, IBM Plex, rayons 12 et 8, aucun emoji). Je ne les produis pas dans ce lot, qui est de documentation seule : la maquette est rédigée par l'agent des pages, dans un fichier à part, `docs/conception/maquettes/multisite-ouverture-2026-12-22.html`, sur la même branche. La section Pompes se maquette avec la disposition établie du second site, en valeurs génériques (deux pompes à deux produits, une fenêtre Decenium de huit lignes dont les lignes sans pompe ne sont affichées nulle part, aucune pompe inactive, pas de GNR) et celle du site pilote, pour vérifier l'égalité (section 1.7). Dans la carte d'une pompe, les produits s'écrivent « SP · GO », sans numéro de ligne (on les lirait comme des lignes Decenium). Les lignes Decenium portées par une pompe s'affichent chacune avec son nombre de chiffres ; les lignes sans pompe tiennent en **une seule ligne repliée** (« Lignes 5 à 8 : sans pompe, jamais demandées ») avec « Modifier » à l'intérieur. Une pompe peut porter plusieurs produits ; la longueur de la fenêtre Decenium est un champ distinct du nombre de pompes (une ligne de réglage « Nombre de lignes de la fenêtre Decenium »).
 
 **Spécification en prose pour l'agent des pages** (règles : une carte = une question, pas de tableau sauf outil de travail, premier écran sans défilement, aucun bouton sans destination, un seul niveau de chevron, libellés dans un fichier de lexique, 12.4 aucune formule dans la page).
 
@@ -440,9 +440,9 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 
 **Section Territoire (une carte).** Question : « Dans quel territoire est cette station ? ». Contenu : une liste fermée, une phrase qui dit ce qu'il pilote (« règles de TVA des rayons, jours fériés ») sans chiffre. État vide : « Territoire non choisi. Les confirmations de TVA par rayon ne sont pas appliquées. » avec l'état de donnée « Non disponible » et son motif (12.3). Changement de valeur : confirmation en deux temps (un territoire change des règles, il ne se bascule pas d'un clic).
 
-**Section Pompes (un niveau, deux cartes).** Carte 1 : « Combien de pompes, et quels produits ? » : une ligne par pompe, dans l'ordre physique de gauche à droite, avec ses pistolets ; ajouter ou retirer une pompe, un pistolet. Carte 2 : « Dans quel ordre Decenium les affiche-t-il ? » : la liste des lignes de la fenêtre Volumes Carburant dans leur ordre, avec, quand une pompe est lue sur la ligne d'une autre, le libellé de cette ligne. Règle d'interface : un pistolet qui a déjà reçu des relevés ne se supprime pas, il se désactive avec le texte « Retiré : ses relevés restent consultables ». Erreurs en clair : « Deux lignes occupent la même position. », « Un produit est déclaré deux fois sur la même pompe. » Liste de plus de 10 lignes : recherche, tri, filtres (règle du référentiel) ; non attendue pour des pompes. État vide propre au second site : « Aucune pompe n'est configurée. Les relevés d'index sont impossibles tant qu'une pompe n'est pas ajoutée. » avec un seul bouton « Ajouter une pompe » (la page de relevés affiche le même message au lieu d'une erreur de base).
+**Section Pompes (un niveau, deux cartes).** Carte 1 : « Combien de pompes, et quels produits ? » : une ligne par pompe, dans l'ordre physique de gauche à droite, avec ses pistolets ; ajouter ou retirer une pompe, un pistolet. Carte 2 : « Dans quel ordre Decenium les affiche-t-il ? » : la liste des lignes de la fenêtre Volumes Carburant dans leur ordre, avec, quand une pompe est lue sur la ligne d'une autre, le libellé de cette ligne. Règle d'interface : un pistolet qui a déjà reçu des relevés ne se supprime pas : l'écran refuse la suppression avec un message clair (le retrait d'un pistolet avec historique est un besoin futur, non décidé). Erreurs en clair : « Deux lignes occupent la même position. », « Un produit est déclaré deux fois sur la même pompe. » Liste de plus de 10 lignes : recherche, tri, filtres (règle du référentiel) ; non attendue pour des pompes. État vide propre au second site : « Aucune pompe n'est configurée. Les relevés d'index sont impossibles tant qu'une pompe n'est pas ajoutée. » avec un seul bouton « Ajouter une pompe » (la page de relevés affiche le même message au lieu d'une erreur de base).
 
-**Section Cuves & capacités (une carte par produit).** Question : « Quelles cuves contient ce produit ? ». Contenu : la liste des cuves (nom, capacité), ajouter, retirer (si aucun jaugeage), désactiver le produit. État « Cuves à configurer » : carte unique en tête de la page de pilotage carburants, état « Non disponible » et motif (« Aucune cuve n'est enregistrée pour cette station. »), un seul bouton vers Paramètres Station, aucun pourcentage, aucune autonomie, aucune commande tant qu'il n'y a pas de cuve. Erreur de capacité : « Indiquez une capacité supérieure à zéro. » (aucune alerte native : un `alert()` est invisible au DOM de la recette, règle du dépôt). Cas d'essai de la maquette : sans plomb et gasoil, une cuve chacun, GNR désactivé (section 1.6), montré sur la page de pilotage et dans Paramètres Station : aucune carte, aucun prix et aucune saisie de GNR.
+**Section Cuves & capacités (une carte par produit).** Question : « Quelles cuves contient ce produit ? ». Contenu : la liste des cuves (nom, capacité), ajouter, retirer (si aucun jaugeage), désactiver le produit. État « Cuves à configurer » : carte unique en tête de la page de pilotage carburants, état « Non disponible » et motif (« Aucune cuve n'est enregistrée pour cette station. »), un seul bouton vers Paramètres Station, aucun pourcentage, aucune autonomie, aucune commande tant qu'il n'y a pas de cuve. Erreur de capacité : « Indiquez une capacité supérieure à zéro. » (aucune alerte native : un `alert()` est invisible au DOM de la recette, règle du dépôt). **Les produits de Cuves viennent des produits déclarés dans Pompes** : aucune carte pour un produit absent (revue de Guardian 7946386043, point 5). Cas d'essai de la maquette : une station nouvelle fictive avec une cuve de sans plomb et une cuve de gasoil, sans GNR (section 1.6), à ne jamais confondre avec le site pilote, qui ne voit jamais l'état « Cuves à configurer », montré sur la page de pilotage et dans Paramètres Station : aucune carte, aucun prix et aucune saisie de GNR.
 
 **À livrer pour la revue** : captures des seize vues, lexique des libellés, liste des composants réutilisés (cartes `.carte-op`, champs, boutons de Paramètres Station) et des composants nouveaux (aucun attendu), rapport de `test_charte_interface.js` avant et après. La recette visuelle revient à Guardian ; une CI verte ne valide pas une interface.
 
@@ -450,7 +450,7 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 
 ## 6. Ce que je n'ai pas pu établir
 
-- **L'état des bases.** Aucune lecture faite par moi. Établi par Guardian en lecture seule le 22/12 (hors de ma fiche, rapporté sans valeur) : aucun doublon de prénom de connexion ; cuves du site pilote renseignées. **Je ne sais toujours pas** : si la migration `20261217120000` (défauts de site retirés) est appliquée en Production ; si `20260906100000` (accès créateur immuable) l'est ; quels droits `anon` a réellement sur les trois fonctions ; quelles politiques s'appliquent à `anon` ; si des déclencheurs d'immuabilité s'opposent au renseignement d'une colonne sur `carburant_index_valeurs` ; si l'extension `unaccent` est installée ; ce que `nexus_connexion.resoudre` fait au-delà de la lecture de `nexus_identifiant_de_connexion`.
+- **L'état des bases.** Aucune lecture faite par moi. Établi par Guardian en lecture seule le 22/12 (hors de ma fiche, rapporté sans valeur) : aucun doublon de prénom de connexion ; cuves du site pilote renseignées. **Je ne sais toujours pas** : si la migration `20261217120000` (défauts de site retirés) est appliquée en Production ; si `20260906100000` (accès créateur immuable) l'est ; quels droits `anon` a réellement sur les trois fonctions ; quelles politiques s'appliquent à `anon` ; si des déclencheurs d'immuabilité s'opposent au renseignement d'une colonne sur `carburant_index_valeurs` ; si l'extension `unaccent` est installée ; ce que `nexus_connexion.resoudre` fait au-delà de la lecture de `nexus_identifiant_de_connexion`. Les requêtes de lecture seule exactes, une par point, sont en section 8.
 - **Les lignes de code des appels internes des moteurs carburant** : la liste des moteurs et écrans de la décision 4 est celle que donnent les recherches de `chargerCuvesConfig`, `cuves_carburants` et `cuvesConfig`. Un appel indirect m'a échappé s'il passe par une variable.
 - **Le rendu** : aucun écran n'a été vu (pas de navigateur dans ce lot). Toutes les spécifications d'écran sont posées par construction.
 - **Les performances** de la lecture mémoïsée de `station_config` avec deux colonnes de plus : non mesurées.
@@ -501,8 +501,106 @@ Le second site n'a ni fériés ni vacances dans `inventaire_calendrier_site`. `n
 
 ### 7.7 Bandeaux et enseigne : une page de plus que le gérant ne liste
 
-Les pages qui passent leurs propres photos à `html()` (Cockpit, Contrôle inventaire) sont soumises à la même liste de sites : pour une enseigne autre que celle du site pilote, ces bandeaux **disparaîtraient** si la liste devenait « enseigne avec photo ». Il faut décider si ces photos de page sont liées à l'enseigne (une photo par enseigne et par page) ou propres à la page et affichées pour toute enseigne. Question à ajouter à la maquette de la section Enseigne.
+Les pages qui passent leurs propres photos à `html()` (Cockpit, Contrôle inventaire) sont soumises à la même liste de sites : pour une enseigne autre que celle du site pilote, ces bandeaux **disparaîtraient** si la liste devenait « enseigne avec photo ». **Retenu le 22/12** (Guardian 7946386043) : ces bandeaux sont **liés à l'enseigne**, avec une photo par enseigne et par page quand elle existe, sinon pas de bandeau. Section 4.1, point 11.
 
 ---
 
 *Fiche rédigée sans accès à une base, sans navigateur et sans lancement de la suite complète.*
+
+---
+
+## 8. À vérifier avant lot (requêtes de lecture seule exactes)
+
+Rien n'est exécuté par moi. Guardian lance ces requêtes le 24/12 au matin, sur GO du gérant, avant le lot S1. Toutes lisent **le catalogue système ou l'historique des migrations**, jamais une table de données de site ; chacune est filtrée par nom d'objet. `:site_pilote` est une variable psql que Guardian renseigne avec l'identifiant du site pilote (il n'est pas écrit dans le dépôt). Les résultats se rapportent sans valeur de site : « oui, non, nombre ».
+
+**8.1 Les migrations `20261217120000` (défauts de site retirés) et `20260906100000` (accès créateur immuable) sont-elles appliquées en Production ?**
+
+```sql
+select version from supabase_migrations.schema_migrations
+ where version in ('20261217120000', '20260906100000') order by version;
+```
+Attendu : deux lignes. Preuve par l'effet (une migration appliquée hors bande peut manquer de l'historique) :
+```sql
+select count(*) as gardes_site from pg_trigger where not tgisinternal and tgname = 'zz_nexus_site_garde';
+select tgname, tgenabled from pg_trigger
+ where tgrelid = 'public.sites'::regclass and not tgisinternal and tgname = 'nexus_acces_createur_immuable';
+```
+Attendu : un nombre de gardes égal au nombre de tables de la liste de la migration ; une ligne pour le déclencheur de `sites` avec `tgenabled` à `O`.
+
+**8.2 Droits réels d'`anon` sur `current_employee_role`, `current_employee_site_id`, `je_suis_createur`, et politiques qui les appellent.**
+
+```sql
+select p.proname, p.prosecdef,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+  from pg_proc p
+ where p.pronamespace = 'public'::regnamespace
+   and p.proname in ('current_employee_role', 'current_employee_site_id', 'je_suis_createur');
+
+select schemaname, tablename, policyname, cmd, roles
+  from pg_policies
+ where schemaname = 'public'
+   and (roles @> array['anon']::name[] or roles @> array['public']::name[])
+   and (coalesce(qual, '') ~ 'current_employee_(role|site_id)|je_suis_createur'
+        or coalesce(with_check, '') ~ 'current_employee_(role|site_id)|je_suis_createur')
+ order by tablename, policyname;
+```
+Le second jeu liste exactement les politiques qui s'appliquent à `anon` (ou sans clause `to`) et appellent l'une des trois : c'est la liste à passer à `to authenticated` avant tout `revoke` (lot S1).
+
+**8.3 Déclencheurs et contraintes de `carburant_index_valeurs` (immuabilité, colonne à renseigner).**
+
+```sql
+select tgname, tgenabled, pg_get_triggerdef(oid) as definition
+  from pg_trigger
+ where tgrelid = 'public.carburant_index_valeurs'::regclass and not tgisinternal;
+
+select conname, contype, pg_get_constraintdef(oid) as definition
+  from pg_constraint
+ where conrelid = 'public.carburant_index_valeurs'::regclass order by conname;
+
+select polname, polcmd from pg_policy where polrelid = 'public.carburant_index_valeurs'::regclass;
+```
+Attendu : aucun déclencheur BEFORE UPDATE qui refuse une mise à jour de propriétaire ; les cinq contraintes de la migration `20261220120000` présentes ; aucune politique UPDATE ni DELETE. Cela décide si le renseignement de `chiffres_decenium` sur les lignes existantes passe.
+
+**8.4 Défauts de colonne portant l'identifiant du site pilote (état réel des 54 défauts).**
+
+```sql
+select c.relname as table_name, a.attname as column_name
+  from pg_attrdef d
+  join pg_class c on c.oid = d.adrelid
+  join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+  join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+ where pg_get_expr(d.adbin, d.adrelid) like '%' || :'site_pilote' || '%'
+ order by 1, 2;
+
+select p.proname
+  from pg_proc p
+ where p.pronamespace = 'public'::regnamespace
+   and pg_get_function_arguments(p.oid) like '%' || :'site_pilote' || '%';
+```
+Attendu : aucune ligne si la migration est appliquée. Le second jeu trouve les paramètres de fonction à défaut (par exemple celui du simulateur de caisse). `information_schema` ne suffit pas : il omet des cas ; `pg_attrdef` est la source.
+
+**8.5 Tâche planifiée du simulateur de caisse.**
+
+```sql
+select jobname, schedule, active from cron.job where command like '%nexus_simulate_cash_sale%';
+```
+Attendu : à constater ; si une tâche est active en Production, elle écrit pour le site pilote (section 7.1).
+
+**8.6 Extension `unaccent`.**
+
+```sql
+select extname, extnamespace::regnamespace as schema from pg_extension where extname = 'unaccent';
+```
+Sans effet sur la décision (pas d'`unaccent` : index sur `lower(btrim(nom))`) ; relevé pour mémoire.
+
+**8.7 Corps de la fonction de connexion.**
+
+```sql
+select pg_get_functiondef(p.oid)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'nexus_connexion' and p.proname = 'resoudre';
+```
+Pour confirmer la population (comptes actifs ou de test) et le comportement sur une saisie ambiguë, avant de poser l'index du lot S3.
+
+**8.8 Configuration de cuves du site pilote.** Déjà relevée par Guardian le 22/12 (renseignée). Rien à relancer.
