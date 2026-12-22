@@ -3356,11 +3356,23 @@
       ],
       "objets_constates": [],
       "procedure": "supabase/retours/20261223140000_retour_controle_catalogue_identifier_prefixe.sql",
-      "valide_par": "",
-      "valide_le": "",
+      "valide_par": "Guardian (mesure Test, commentaire 7971790575, tete 3aa1cc69)",
+      "valide_le": "2026-12-22",
       "trace": "CONTROLE-CATALOGUE-CODE-ABSENT, migration, retour arriere, code et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 4318d9888442e3b670066f46ad76d91612423bfe (git hash-object du fichier, a reverifier apres tout changement). A mesurer sur Test : outils/controle-catalogue-identifier-avant.sql puis outils/controle-catalogue-identifier-test.sql (la reponse ancienne est inchangee, la cle suggestions s y ajoute) ; ACL inchangee, un seul SECURITY DEFINER dans le lot ; puis un EAN-13 inconnu dont le prefixe fabricant est partage par un article du site (suggestion en tete, categorie rendue), un EAN-13 d un autre fabricant (tableau vide), un EAN-8 et un code interne (tableau vide), un code reconnu directement ou par rattachement (tableau vide), isolation entre sites, jamais plus de 5 suggestions, aucune ecriture.",
       "prochaine_action": "Application sur Test par Guardian, mesures ci-dessus, puis remplissage de mesure et de valide_par. Production : GO ecrit du gerant, migration avant code.",
-      "mesure": {}
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-22T23:28:15Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test sur GO Test du gerant (22/12), lecture du catalogue (corps, controle de fin du lot) puis epreuves fonctionnelles dans une transaction annulee avec articles fictifs, appel en manager ; recette sur banc (build-isole de la tete, 375 en Jour et Nuit, 1280 en Jour)",
+        "identite_constatee": "Test, migration 20261223140000 appliquee ; md5 du corps de controle_catalogue_identifier 3bd03ed79a696ccad82135cda92add8d, identique au fichier ; le controle de fin passe : un seul SECURITY DEFINER, stable, search_path fixe, authenticated seul",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian sur Test (commentaire 7971790575), dans ses termes : fonctionnel avec articles fictifs (trois EAN-13 dont deux du meme fabricant, un autre fabricant, un article sur l'autre site qui partage le prefixe), appel en manager : EAN-13 inconnu du meme fabricant, 0 article et 1 suggestion, la bonne, prefixe commun 10, l'article a 6 chiffres communs est exclu, l'article de l'autre site aussi ; code connu, 1 article et suggestions vides ; autre fabricant, EAN-8, code interne et recherche par nom, suggestions vides ; caissier, droit_refuse. Banc : libelle du cas D exact, section Articles du meme fabricant avec deux suggestions et la categorie, bouton Meme produit que cet article sous chacune, le tap appelle la RPC de Dates courtes, sans droit il retombe sur proposition enregistree, aucune erreur de page, aucun debordement, aucun rattachement automatique. Reste avant la Production : temps de reponse sur le vrai catalogue (lecture seule, GO du gerant), migration en Production sur GO avant la fusion, puis deploiement sur GO et essai du gerant sur iPhone.",
+        "moteur": "PostgreSQL (Test, commentaire 7971790575)",
+        "blob_migration": "4318d9888442e3b670066f46ad76d91612423bfe",
+        "blob_provenance": "git hash-object supabase/migrations/20261223140000_controle_catalogue_identifier_prefixe.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

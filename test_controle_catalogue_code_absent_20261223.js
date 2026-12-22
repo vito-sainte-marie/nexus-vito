@@ -12,7 +12,7 @@
 //   S4  Colonnes du catalogue seulement (libelle, ean, categorie_import, prefixe_commun) : ni prix, ni stock, ni marge ; aucune écriture.
 //   S5  La limite de 50 lignes et la réponse d'avant (six clés par article) sont inchangées.
 //   S6  Le retour arrière est le corps de 20261222130000, à l'identique.
-//   S7  La qualification porte le blob de la migration, une mesure vide, un état et une procédure existante.
+//   S7  La qualification porte le blob de la migration, la mesure de Guardian prise sur ce blob, un état et une procédure existante.
 //   S8  La règle ne vit nulle part ailleurs (règle 12.4) : ni la page, ni son module, ni son lexique ne calculent un préfixe.
 //   S9  Le libellé du cas D est exactement celui demandé, en typographie du dépôt.
 //   S10 La règle de référence, rejouée sur les codes fictifs du gérant, donne la bonne suggestion en tête et rien pour les autres cas.
@@ -94,7 +94,10 @@ function epreuve(src) {
   if (!q) f.push('S7 entrée de qualification absente');
   else {
     if (!(q.trace || '').includes(blobGit(src.mig))) f.push('S7 blob de la migration à jour dans la trace (git hash-object) : ' + blobGit(src.mig));
-    if (!q.mesure || Object.keys(q.mesure).length) f.push('S7 mesure vide (à faire par Guardian)');
+    // Mesure posée par Guardian sur Test (commentaire 7971790575) : elle ne qualifie que le fichier qu'elle a lu.
+    if (!q.mesure || q.mesure.par !== 'Guardian') f.push('S7 mesure posée par un autre que Guardian');
+    else if (q.mesure.blob_migration !== blobGit(src.mig)) f.push('S7 mesure prise sur un autre fichier que la migration');
+    if (!/^Guardian \(mesure Test, commentaire \d+/.test(q.valide_par || '')) f.push('S7 valide_par : pas Guardian');
     if (!['atomique_ou_procedure_speciale', 'additive_compatible_avant_code'].includes(q.etat)) f.push('S7 état de qualification : ' + q.etat);
     if (!q.procedure || !fs.existsSync(path.join(__dirname, q.procedure))) f.push('S7 procédure introuvable : ' + q.procedure);
     if (!/migration avant code/i.test(q.justification || '')) f.push('S7 l’ordre migration avant code est écrit');
@@ -180,7 +183,9 @@ const MUT = [
   ['vocab', "Code absent du catalogue. C’est peut-être", "Code absent du catalogue. C’est peut-être", null],
   ['vocab', "d’un article existant.',\n        suggestionsTitre", "d’un article existant. ',\n        suggestionsTitre", 'espace finale dans le libellé'],
   ['vocab', "Code absent du catalogue. C’est", "Code absent du catalogue.\u00a0C’est", 'espace insécable dans le libellé'],
-  ['qual', '"mesure": {}\n    }\n  },\n  "prochaine_action"', '"mesure": {"source":"catalogue"}\n    }\n  },\n  "prochaine_action"', 'mesure remplie sans Guardian'],
+  ['qual', '"blob_migration": "4318d9888442e3b670066f46ad76d91612423bfe"', '"blob_migration": "0000000000000000000000000000000000000000"', 'mesure prise sur un autre fichier'],
+  ['qual', '"par": "Guardian",\n        "outil": "application de la migration sur Test sur GO Test du gerant (22/12), lecture du catalogue (corps, controle de fin du lot)', '"par": "cc",\n        "outil": "application de la migration sur Test sur GO Test du gerant (22/12), lecture du catalogue (corps, controle de fin du lot)', 'mesure posée par un autre que Guardian'],
+  ['qual', '"valide_par": "Guardian (mesure Test, commentaire 7971790575, tete 3aa1cc69)"', '"valide_par": ""', 'valide_par vidé'],
 ];
 let tues = 0, mal = 0;
 for (const [cle, de, vers, nom] of MUT) {
