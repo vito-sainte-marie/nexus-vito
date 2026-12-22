@@ -61,7 +61,7 @@ t('avec une source, un <picture> media 599 px est posé et l\'erreur retire tout
 });
 t('le CSS téléphone ne vaut que sous 600 px et seulement avec une source (.am-tel)', () => { assert.ok(/@media \(max-width:599px\)\{\.header>\.am-banniere\.am-tel img\{object-position:var\(--banniere-cadrage-tel/.test(BAN)); });
 garde('module : garde mutée (le média n\'est plus limité au téléphone)', BAN, c => /MEDIA_TELEPHONE = '\(max-width:599px\)'/.test(c), "'(max-width:599px)';", "'(min-width:0px)';");
-t('la liste des sites du module n\'a pas bougé (Sainte-Marie seulement)', () => { assert.ok(/SITES_BANNIERE_VITO\s*=\s*\['vito-sainte-marie'\]/.test(BAN)); });
+t('le module lie la bannière à l\'enseigne : plus de liste de sites, une seule enseigne', () => { assert.ok(!/SITES_BANNIERE_VITO/.test(BAN)); assert.deepStrictEqual(Object.keys(M.ENSEIGNES), ['vito']); });
 t('Paye et Inventaire ne sont pas concernés', () => { ['NEXUS-Paye-v1.html', 'NEXUS-Inventaire-v1.html', 'NEXUS-Inventaire-Manager-v1.html'].forEach(f => assert.ok(!/sourceTelephone/.test(lire(f)), f)); });
 // Dégradé mobile (Guardian 6746102901) : le sujet reste visible, bureau inchangé.
 const degNuit = c => /body:not\(\.nexus-desktop\) \.header>\.am-banniere::after\{background:linear-gradient\(to right,var\(--bg\) 0%,var\(--bg\) 40%,transparent 80%\),linear-gradient\(to bottom,transparent 55%,var\(--bg\) 100%\)/.test(c);

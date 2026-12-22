@@ -47,7 +47,7 @@ try {
   new Function('window', 'document', 'location', 'localStorage', 'sessionStorage', lire('nexus-banniere-station.js').replace(/\bwindow\.NexusBanniereStation\s*=/, 'window.NexusBanniereStation ='))(hote.window, undefined, hote.location, {}, {});
 } catch (e) { /* le module peut exiger un DOM : la preuve ci-dessous reste statique */ }
 if (hote.window.NexusBanniereStation) ok(hote.window.NexusBanniereStation.html('site-inconnu', { apercu: false, sizes: 'x' }) === '', 'le vrai module : un site hors liste n\'a pas de bannière');
-else ok(/siteAvecBanniere\(siteId, o\.apercu === true\)\) return ''/.test(lire('nexus-banniere-station.js')), 'le vrai module rend \'\' pour un site sans bannière');
+else ok(/enseigneAffichee\(siteId, o\.apercu === true\);\s*if \(!ens\) return ''/.test(lire('nexus-banniere-station.js')), 'le vrai module rend \'\' pour un site sans bannière');
 
 // Retrait du bloc photo séparé pour la gestion.
 const prise = APP.slice(APP.indexOf('function renderPrisePoste'), APP.indexOf('function renderPrisePoste') + 9000);

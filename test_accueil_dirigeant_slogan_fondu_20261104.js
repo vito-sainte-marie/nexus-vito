@@ -17,7 +17,7 @@ const STRUCTURE = {
     assert(/if \(!hote\) return;\s*sloganDansEntete\(\);/.test(s.slice(i, j)), 'remis dans l’en-tête avant de remplacer le HTML');
   },
   'si la photo échoue, le slogan retourne dans l’en-tête avant le retrait': (s) => {
-    const h = new Function('APERCU_BANNIERE_DEMANDE', 'FUSEAU_STATION', 'document', 'MutationObserver', code(s) + '; return banniereAccueilHtml("vito-sainte-marie");')(false, null, { documentElement: { getAttribute: () => 'sombre' }, querySelectorAll: () => [] }, function () { this.observe = () => {}; });
+    const h = new Function('APERCU_BANNIERE_DEMANDE', 'FUSEAU_STATION', 'document', 'MutationObserver', code(s) + '; NexusBanniereStation.definirEnseigne("vito-sainte-marie", "vito"); return banniereAccueilHtml("vito-sainte-marie");')(false, null, { documentElement: { getAttribute: () => 'sombre' }, querySelectorAll: () => [] }, function () { this.observe = () => {}; });
     assert(/onerror="[^"]*insertBefore\(s,i\)[^"]*this\.parentNode\.remove\(\)"/.test(h));
   },
   'CSS : en bas à gauche, gras, italique, ombre, dégradé sombre, points figés si mouvement réduit': (s) => {

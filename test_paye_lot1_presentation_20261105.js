@@ -195,6 +195,7 @@ verifier('photo de jour et de nuit, mêmes fichiers que l’Accueil', ['', '-nui
   fs.existsSync(path.join(__dirname, `assets/accueil/accueil-station-vito${n}-${w}.webp`)))));
 const B = require('./nexus-banniere-station.js');
 const ban = fs.readFileSync(path.join(__dirname, 'nexus-banniere-station.js'), 'utf8'); // en-tête commun (09/11) : règles dans le module
+B.definirEnseigne('vito-sainte-marie', 'vito'); // MULTISITE lot E : l'enseigne du site pilote est lue avant le rendu
 verifier('bannière : Sainte-Marie oui, autre site non, aperçu Test seulement avec le paramètre',
   B.html('vito-sainte-marie', { sizes: '100vw' }).includes('am-banniere') && B.html('autre-site', { sizes: '100vw' }) === ''
   && B.html('nexus-station-test', { sizes: '100vw' }) === '' && B.html('nexus-station-test', { apercu: true, sizes: '100vw' }).includes('am-banniere'));

@@ -71,6 +71,7 @@ cas('kit graphique : bannières jour/nuit et pictogrammes présents, sans couleu
   }
   // CONTROLE-INVENTAIRE-BANDEAU (21/12/2026) : l'en-tête de Contrôle inventaire porte le bandeau fourni par le gérant (assets/controle) ; les anciens fichiers restent dans le dépôt (vérifiés plus haut).
   assert.ok(/photos: \{jour: 'assets\/controle\/controle-banniere-jour-1600\.webp', nuit: 'assets\/controle\/controle-banniere-nuit-1600\.webp'\}/.test(page));
+  B.definirEnseigne('vito-sainte-marie', 'vito'); B.ENSEIGNES.vito.pages.push('a-jour.webp'); // MULTISITE lot E : la photo de la page doit appartenir à l'enseigne
   const h = B.html('vito-sainte-marie', { photos: { jour: 'a-jour.webp', nuit: 'a-nuit.webp' }, alt: 'x' });
   assert.ok(h.includes('data-photo-jour="a-jour.webp"') && h.includes('data-photo-nuit="a-nuit.webp"') && h.includes('src="a-nuit.webp"'));
   assert.ok(B.html('vito-sainte-marie', {sizes: '1px'}).includes('assets/accueil/'), "l'Accueil et Paye gardent leurs photos");

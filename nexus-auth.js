@@ -121,6 +121,10 @@ async function nexusRequireAuth() {
   employee.consultation_externe=false;
   if(employee.est_createur){const siteConsulte=localStorage.getItem('nexus_site_consulte_createur');if(siteConsulte&&siteConsulte!==employee.site_id){employee.site_id=siteConsulte;employee.consultation_externe=true;}}
   employee.role_reel=employee.role;
+  // MULTISITE lot E : l'enseigne de la station pilote sa bannière, qui se rend de façon synchrone. Elle se lit ICI, une fois, sur les seules pages
+  // qui chargent le module de bannière (aucune requête ailleurs), en parallèle des gardes ci-dessous, et s'attend juste avant de rendre la main.
+  // Lecture en échec = aucune enseigne = aucun bandeau : charger() ne lève jamais et ne bloque jamais la page.
+  const enseigneEnCours = (typeof NexusBanniereStation !== 'undefined' && typeof NexusBanniereStation.charger === 'function') ? Promise.resolve().then(function () { return NexusBanniereStation.charger(nexusClient, employee.site_id); }).catch(function () { return null; }) : null;
   if(await nexusPriseDePosteManquante(employee)){const p=(window.location.pathname.split('/').pop()||'NEXUS-App-v1.html')+window.location.search;window.location.href=`NEXUS-Prise-De-Poste-v1.html?retour=${encodeURIComponent(p)}`;return null;}
   if(await nexusPointageArriveeManquant(employee)){const p=(window.location.pathname.split('/').pop()||'NEXUS-App-v1.html')+window.location.search;window.location.href=`NEXUS-Pointage-v1.html?retour=${encodeURIComponent(p)}`;return null;}
   const pageActuelleAuth=NexusPage.identifiant();
@@ -162,6 +166,7 @@ async function nexusRequireAuth() {
   nexusRemplirNomDuCommerce(employee);
   // Pied de page : l'estampille technique n'est visible que du manager et du gérant.
   if (typeof NexusBuild !== 'undefined' && typeof NexusBuild.reglerEstampille === 'function') NexusBuild.reglerEstampille(employee.role_reel);
+  if (enseigneEnCours) await enseigneEnCours;
   try { nexusNoterPageConsultee(employee); } catch (e) { /* le suivi ne bloque jamais une page */ }
   return employee;
 }

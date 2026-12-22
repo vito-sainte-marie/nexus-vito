@@ -36,8 +36,8 @@ const menuCss = c => /\.header>\.menu-btn\{position:absolute;top:18px;right:18px
 
 t('le module partagé est chargé avant le script de la page', () => { assert.ok(script(H)); });
 t('la bannière n\'est posée que pour les sites autorisés, après l\'authentification', () => { assert.ok(gardeSite(H)); assert.ok(apresAuth(H)); });
-t('le module partagé garde la liste des sites (Vito) et l\'aperçu Test', () => {
-  assert.ok(/SITES_BANNIERE_VITO\s*=\s*\['vito-sainte-marie'\]/.test(BAN));
+t('le module partagé lie la bannière à l\'enseigne (plus de liste de sites) et garde l\'aperçu Test', () => {
+  assert.ok(!/SITES_BANNIERE_VITO/.test(BAN) && /const ENSEIGNES = \{\s*vito:/.test(BAN));
   assert.ok(/nexus-station-test/.test(BAN));
 });
 t('une seule photo pour Jour et Nuit, trois largeurs en srcset', () => { assert.ok(unePhoto(H)); assert.ok(srcset(H)); });
