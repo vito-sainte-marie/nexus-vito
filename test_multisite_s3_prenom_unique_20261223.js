@@ -9,7 +9,7 @@
 //  R4 la migration garde (doublon existant : arrêt avant l'index), est idempotente, borne le verrou ;
 //  R5 le retour arrière retire l'index et rien d'autre ;
 //  R6 l'erreur 23505 de l'index est traduite pour le créateur (JS, amorçage Test, procédure), le message est le même partout ;
-//  R7 la qualification existe, sans mesure, au blob de la migration, migration d'abord.
+//  R7 la qualification existe, mesurée par Guardian sur ce blob, migration d abord.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -149,9 +149,11 @@ function regles(t) {
     const j = JSON.parse(t.qual).migrations['20261223120000'];
     assert.ok(j, 'qualification absente');
     assert.strictEqual(j.etat, 'atomique_ou_procedure_speciale');
-    assert.deepStrictEqual(j.mesure, {}, 'mesure posée par un autre que Guardian');
-    assert.strictEqual(j.valide_par, '', 'valide_par rempli');
-    assert.strictEqual(j.valide_le, '', 'valide_le rempli');
+    // Mesure posée par Guardian sur Test (commentaire 7969060022) : elle ne qualifie que le fichier qu'elle a lu.
+    assert.strictEqual(j.mesure.par, 'Guardian', 'mesure posée par un autre que Guardian');
+    assert.strictEqual(j.mesure.blob_migration, blobGit(t.mig), 'mesure prise sur un autre fichier que la migration');
+    assert.ok(/^Guardian \(mesure Test, commentaire \d+/.test(j.valide_par), 'valide_par : pas Guardian');
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(j.valide_le), 'valide_le absent');
     assert.ok(j.trace.includes(blobGit(t.mig)), 'blob de la migration absent de la trace (la migration a changé ?)');
     assert.ok(/migration d abord/.test(j.justification), 'ordre migration puis code absent');
     assert.strictEqual(j.procedure, F_RET);
@@ -211,7 +213,9 @@ const MUTANTS = [
   ['R6', 'procédure sans le message', rep1('doc', MESSAGE, 'Prénom pris.')],
   ['R6', 'procédure sans l\'outil JS', rep1('doc', 'traduireErreurPrenom', 'traduire')],
   ['R7', 'qualification retirée', t => { const j = JSON.parse(t.qual); delete j.migrations['20261223120000']; return { ...t, qual: JSON.stringify(j) }; }],
-  ['R7', 'mesure posée', t => { const j = JSON.parse(t.qual); j.migrations['20261223120000'].mesure = { ok: true }; return { ...t, qual: JSON.stringify(j) }; }],
+  ['R7', 'mesure posée par un autre que Guardian', t => { const j = JSON.parse(t.qual); j.migrations['20261223120000'].mesure.par = 'cc'; return { ...t, qual: JSON.stringify(j) }; }],
+  ['R7', 'mesure prise sur un autre fichier', t => { const j = JSON.parse(t.qual); j.migrations['20261223120000'].mesure.blob_migration = '0'.repeat(40); return { ...t, qual: JSON.stringify(j) }; }],
+  ['R7', 'valide_par vidé', t => { const j = JSON.parse(t.qual); j.migrations['20261223120000'].valide_par = ''; return { ...t, qual: JSON.stringify(j) }; }],
   ['R7', 'validée par un autre que Guardian', t => { const j = JSON.parse(t.qual); j.migrations['20261223120000'].valide_par = 'cc'; return { ...t, qual: JSON.stringify(j) }; }],
   ['R7', 'migration retouchée sans refaire la trace', rep1('mig', 'Idempotente : create unique index if not exists.', 'Idempotente : create unique index if not exists. (retouchée)')],
   ['R8', 'tiret long dans la migration', rep1('mig', 'Objet : un seul index', 'Objet \u2014 un seul index')],
