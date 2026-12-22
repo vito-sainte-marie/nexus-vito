@@ -76,7 +76,7 @@ const MUTANTS = [
   ['règle de 96 px conservée et classe resultat jamais retirée', (s) => ({ ...s, page: s.page.replace('  /* Le viseur garde sa hauteur', '  body.resultat .scan video{height:96px}\n  /* Le viseur garde sa hauteur').replace("if(!on) document.body.classList.remove('resultat');", '') })],
   ['réduction par une autre classe du body (en-scan)', (s) => s.page.replace('  /* Le viseur garde sa hauteur', '  body.en-scan .scan video{height:96px}\n  /* Le viseur garde sa hauteur')],
   ['hauteur de visée de base réduite', (s) => s.page.replace('height:220px;object-fit:cover', 'height:150px;object-fit:cover')],
-  ['carte du dernier article effacée avant le scan suivant', (s) => s.page.replace("afficher();rafraichirCompteur();relancer(2500);", "afficher();rafraichirCompteur();relancer(2500);setTimeout(function(){var z=document.getElementById('zoneResultat');if(z) z.innerHTML='';},0);")],
+  ['carte du dernier article effacée avant le scan suivant', (s) => s.page.replace("afficher();rafraichirCompteur();relancer(2500);", "afficher();rafraichirCompteur();relancer(2500);var zr=document.getElementById('zoneResultat');if(zr) zr.innerHTML='';")],
 ];
 (async () => {
   const s0 = SRC(); const r0 = await controles(s0); const ko = Object.keys(r0).filter((k) => r0[k]);
