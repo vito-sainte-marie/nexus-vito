@@ -227,7 +227,7 @@ function controlesSource(dir) {
   essai('R8 les pages chargent le module et versionnent', () => {
     ['NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Rapport-v1.html', 'NEXUS-Parametres-Station-v1.html', 'NEXUS-App-v1.html', 'NEXUS-Brief-v1.html'].forEach(f =>
       assert.ok(/nexus-cuves-config\.js\?v=\w+/.test(lire(f)), f + ' ne charge pas nexus-cuves-config.js versionné'));
-    ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html'].forEach(f => assert.ok(/nexus-brief-donnees\.js\?v=20261222cuv/.test(lire(f)), f + ' : ?v= de nexus-brief-donnees.js non bumpé'));
+    ['NEXUS-App-v1.html', 'NEXUS-Brief-v1.html'].forEach(f => assert.ok(!/nexus-brief-donnees\.js\?v=20261214p5/.test(lire(f)) && /nexus-brief-donnees\.js\?v=\w/.test(lire(f)), f + ' : ?v= de nexus-brief-donnees.js non bumpé'));
     ['NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Parametres-Station-v1.html'].forEach(f => assert.ok(/nexus-vocabulaire-cuves\.js\?v=\w+/.test(lire(f)), f + ' ne charge pas le lexique'));
     assert.ok(/nexus-parametres-station-cuves\.js\?v=\w+/.test(lire('NEXUS-Parametres-Station-v1.html')));
   });
@@ -283,7 +283,7 @@ const MUTANTS = [
   ['nexus-brief-donnees.js', "const cles = C.produitsActifs(cfg.config, M.CLES_CARBURANT);", "const cles = M.CLES_CARBURANT.filter(cle => !cfg.config || !cfg.config[cle] || cfg.config[cle].actif);", 'brief : filtre qui accepte tout'],
   ['nexus-brief-donnees.js', "const C = global.NexusCuvesConfig;", "const C = global.NexusCuvesConfig; const CAPACITE_SUPPOSEE = 20000;", 'capacité réelle dans le lot'],
   ['NEXUS-Parametres-Station-v1.html', "NexusParametresCuves.monter({", "renderCuvesCarburants({", 'paramètres : section non montée'],
-  ['NEXUS-App-v1.html', "nexus-brief-donnees.js?v=20261222cuv", "nexus-brief-donnees.js?v=20261214p5", 'App : ?v= non bumpé'],
+  ['NEXUS-App-v1.html', /nexus-brief-donnees\.js\?v=[\w-]+/, 'nexus-brief-donnees.js?v=20261214p5', 'App : ?v= non bumpé'],
   ['NEXUS-Inventaire-v1.html', "<head>", "<head><script defer src=\"nexus-cuves-config.js?v=1\"></script>", 'page d’inventaire touchée'],
 ];
 
@@ -303,7 +303,8 @@ const MUTANTS = [
     try {
       const f = path.join(dir, fichier);
       const src = fs.readFileSync(f, 'utf8');
-      assert.strictEqual(src.split(de).length - 1, 1, 'ancre non unique ou absente pour « ' + nom + ' » (' + fichier + ')');
+      const occ = de instanceof RegExp ? (src.match(new RegExp(de.source, 'g')) || []).length : src.split(de).length - 1;
+      assert.strictEqual(occ, 1, 'ancre non unique ou absente pour « ' + nom + ' » (' + fichier + ')');
       fs.writeFileSync(f, src.replace(de, vers));
       let rouge;
       try { const r = Object.assign({}, await controles(dir), controlesSource(dir)); rouge = Object.keys(r).filter(k => r[k] !== null); } catch (e) { rouge = ['plantage : ' + e.message.split('\n')[0]]; }
