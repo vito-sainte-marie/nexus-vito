@@ -54,17 +54,17 @@ garde('c) la pompe suivante part avec la pompe affichée comme limite',
   h => /if \(a === 'suiv'\) \{ await synchroniser\(pompe\);/.test(h),
   "await synchroniser(pompe);", "await synchroniser();");
 garde('c) une pompe bloquée par un recul sans motif n\'est jamais envoyée',
-  h => /p <= jusqua && R\.ORDRE_PHYSIQUE\[p\]\.every\([^\n]*!reculBloquant\(/.test(h),
+  h => /p <= jusqua && D\.ORDRE_PHYSIQUE\[p\]\.every\([^\n]*!reculBloquant\(/.test(h),
   '&& !reculBloquant(`${p}-${pr}`)));', '));');
 garde('d) le champ de début en saisie complète affiche le recul et le motif hors début Q1',
   h => /moment !== 'debut_q1' && recul\(k\)\) \{\s*bloc \+= `[^`]*data-motif="\$\{k\}"/.test(h),
   "moment !== 'debut_q1' && recul(k)) {", "moment === 'debut_q1' && recul(k)) {");
 garde('e) l\'écran de pompe signale une valeur identique à une autre pompe',
-  h => /bloc \+= alerteDoublon\(k, v\);\s*if \(R\.estSeptChiffres\(v\) && moment === 'debut_q1'/.test(h) && /R\.valeursIdentiques\(saisies\)\[k\]/.test(h),
-  'R.valeursIdentiques(saisies)[k]', 'R.valeursIdentiques({})[k]');
+  h => /bloc \+= alerteDoublon\(k, v\);\s*if \(R\.estSeptChiffres\(v\) && moment === 'debut_q1'/.test(h) && /R\.valeursIdentiques\(saisies, D\)\[k\]/.test(h),
+  'R.valeursIdentiques(saisies, D)[k]', 'R.valeursIdentiques({})[k]');
 garde('e) la revue liste les doublons sans les rendre bloquants',
-  h => /const dbl = R\.valeursIdentiques\(saisies\);[\s\S]{0,400}class="alerte indic">\$\{noms\(k\)\} : même valeur/.test(h),
-  'const dbl = R.valeursIdentiques(saisies);', 'const dbl = {};');
+  h => /const dbl = R\.valeursIdentiques\(saisies, D\);[\s\S]{0,400}class="alerte indic">\$\{noms\(k\)\} : même valeur/.test(h),
+  'const dbl = R.valeursIdentiques(saisies, D);', 'const dbl = {};');
 garde('f) 2 derniers chiffres différents : message explicite, saisie à 7 chiffres sur le même écran',
   h => h.indexOf('Les 2 derniers chiffres ne correspondent pas. Tapez les 7 chiffres du compteur.') >= 0 && /deuxDiff\[k\] = true;[^\n]*\n\s*sauverLocal\(\); rendre\(\); if \(deuxDiff\[k\]\) focus\(k\)/.test(h),
   'Les 2 derniers chiffres ne correspondent pas.', 'Les chiffres ne correspondent pas.');

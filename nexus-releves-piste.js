@@ -105,7 +105,7 @@
   }
 
   // ---- Propre au site pilote (dette multisite, lot C3) : ces trois constantes décrivent SES pompes et SA fenêtre
-  // Decenium. Un autre site n'a ni la pompe 5, ni la ligne « 1 GNR ». Elles ne sont déplacées nulle part dans ce lot.
+  // Decenium. Un autre site n'a ni la pompe 5, ni la ligne « 1 GNR ». MULTISITE lot P : la page lit la configuration (station_pompes, via nexus-pompes-configuration.js) ; ces constantes ne sont plus que la valeur par défaut des fonctions pures et la référence de l'épreuve d'équivalence du site pilote.
   // Disposition physique des Tokheim : de gauche à droite. La pompe 5 ne porte que le GNR (un seul pistolet).
   const ORDRE_PHYSIQUE = {
     1: ['GO', 'SP'], 2: ['SP', 'GO'], 3: ['GO', 'SP'], 4: ['SP', 'GO'], 5: ['GNR'],
@@ -118,27 +118,35 @@
   // Ligne Decenium qui reçoit un compteur dont la pompe physique n'est pas celle de la ligne (pompe 5 → « 1 GNR »).
   const LIGNE_DECENIUM = { [CLE_GNR]: '1 GNR' };
 
+  // Disposition du site pilote, en constantes : valeur par défaut des fonctions ci-dessous quand l'appelant ne passe pas la configuration
+  // de sa station (MULTISITE lot P). La page, elle, passe TOUJOURS la disposition lue de station_pompes (nexus-pompes-configuration.js).
+  // Même forme que NexusPompesConfiguration.disposition : POMPES, ORDRE_PHYSIQUE, ORDRE_DECENIUM, LIGNE_DECENIUM, CHIFFRES, CLE_GNR.
+  const CHIFFRES_PILOTE = {};
+  POMPES.forEach(p => ORDRE_PHYSIQUE[p].forEach(pr => { CHIFFRES_PILOTE[`${p}-${pr}`] = `${p}-${pr}` === CLE_GNR ? 7 : 6; }));
+  const DISPOSITION_PILOTE = { POMPES, ORDRE_PHYSIQUE, ORDRE_DECENIUM, LIGNE_DECENIUM, CHIFFRES: CHIFFRES_PILOTE, CLE_GNR };
+
   // Ordre de recopie Decenium (voir ORDRE_DECENIUM).
-  function ordreRecopieDecenium() {
-    return ORDRE_DECENIUM.map(k => { const [p, produit] = k.split('-'); return { pompe: Number(p), produit }; });
+  function ordreRecopieDecenium(disp) {
+    return (disp || DISPOSITION_PILOTE).ORDRE_DECENIUM.map(k => { const [p, produit] = k.split('-'); return { pompe: Number(p), produit }; });
   }
   // Libellé d'une ligne de recopie qui n'a pas la même pompe dans Decenium ; null pour les lignes ordinaires.
-  function libelleRecopie(ligne) {
-    const l = ligne && LIGNE_DECENIUM[`${ligne.pompe}-${ligne.produit}`];
+  function libelleRecopie(ligne, disp) {
+    const l = ligne && (disp || DISPOSITION_PILOTE).LIGNE_DECENIUM[`${ligne.pompe}-${ligne.produit}`];
     return l ? `Pompe ${ligne.pompe} · ${ligne.produit} → Decenium ligne ${l}` : null;
   }
   // Le quart est complet côté recopie quand TOUTES les lignes de l'ordre Decenium (GNR compris) sont recopiées.
-  function recopieComplete(valeursServeur) {
-    return ordreRecopieDecenium().every(l => { const v = valeursServeur && valeursServeur[`${l.pompe}-${l.produit}`]; return !!(v && v.recopiee); });
+  function recopieComplete(valeursServeur, disp) {
+    return ordreRecopieDecenium(disp).every(l => { const v = valeursServeur && valeursServeur[`${l.pompe}-${l.produit}`]; return !!(v && v.recopiee); });
   }
   // Référence du GNR : la dernière fin de quart qui porte une valeur GNR valide. Aucune constante : sans fin de quart GNR
   // enregistrée, il n'y a pas de référence et le premier relevé se saisit en entier.
   // relevés : [{ date, moment, cree_le, valeurs: [{ pompe, produit, valeur_sept_chiffres }] }], dans n'importe quel ordre.
-  function referenceGnr(releves) {
+  function referenceGnr(releves, cleGnr) {
+    const pompeGnr = Number(String(cleGnr || CLE_GNR).split('-')[0]);
     let meilleur = null;
     (releves || []).forEach(r => {
       if (!r || MOMENTS_FIN.indexOf(r.moment) < 0) return;
-      const v = (r.valeurs || []).filter(x => x && Number(x.pompe) === 5 && x.produit === 'GNR')
+      const v = (r.valeurs || []).filter(x => x && Number(x.pompe) === pompeGnr && x.produit === 'GNR')
         .map(x => String(x.valeur_sept_chiffres == null ? '' : x.valeur_sept_chiffres).trim()).filter(estSeptChiffres)[0];
       if (!v) return;
       const cle = [String(r.date || ''), r.moment === 'fin_q2' ? '2' : '1', String(r.cree_le || '')].join('|');
@@ -158,10 +166,14 @@
   // dit à l'écran).
   // `cle` (ex. '5-GNR') : la ligne « 1 GNR » de Decenium porte les SEPT chiffres (capture du gérant), SP et GO en portent six.
   // Pour le GNR la valeur de recopie est donc la valeur lue, sans aucune troncature (rien n'est perdu).
-  function convertirSeptVersSix(sept, cle) {
+  // MULTISITE lot P : le nombre de chiffres de la ligne vient de la configuration (disp.CHIFFRES), jamais du produit. 7 : valeur lue, sans
+  // troncature ; moins : on retire les chiffres de gauche, et la troncature est sans perte quand ils valent tous 0.
+  function convertirSeptVersSix(sept, cle, disp) {
     if (!estSeptChiffres(sept)) return null;
-    if (cle === CLE_GNR) return { valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7 };
-    return { valeurDecenium: sept.slice(1), troncatureSansPerte: sept[0] === '0', chiffreRetire: sept[0], chiffres: 6 };
+    const chiffres = Number(((disp || DISPOSITION_PILOTE).CHIFFRES || {})[cle]) || 6;
+    if (chiffres >= 7) return { valeurDecenium: sept, troncatureSansPerte: true, chiffreRetire: null, chiffres: 7 };
+    const retires = sept.slice(0, 7 - chiffres);
+    return { valeurDecenium: sept.slice(7 - chiffres), troncatureSansPerte: /^0+$/.test(retires), chiffreRetire: retires, chiffres };
   }
 
   // Contrôle d'un index saisi face au précédent connu (nombre ou null).
@@ -184,9 +196,9 @@
   // Comparaison fin Q1 / début Q2, compteur par compteur.
   // a, b : { 'pompe-produit': 'septChiffres' }. Les deux valeurs et auteurs
   // sont conservés par l'appelant ; ici on ne tranche jamais.
-  function comparerQ1Q2(finQ1, debutQ2) {
-    const clefs = [];
-    POMPES.forEach(p => ORDRE_PHYSIQUE[p].forEach(pr => clefs.push(`${p}-${pr}`)));
+  function comparerQ1Q2(finQ1, debutQ2, disp) {
+    const d = disp || DISPOSITION_PILOTE, clefs = [];
+    d.POMPES.forEach(p => d.ORDRE_PHYSIQUE[p].forEach(pr => clefs.push(`${p}-${pr}`)));
     return clefs.map(k => {
       const a = finQ1 && finQ1[k], b = debutQ2 && debutQ2[k];
       let etat;
@@ -197,9 +209,9 @@
   }
 
   // Revue des anomalies avant validation finale : une seule liste.
-  function revueAnomalies(saisies, precedents, motifs, moment) {
-    const lignes = [];
-    POMPES.forEach(p => ORDRE_PHYSIQUE[p].forEach(pr => {
+  function revueAnomalies(saisies, precedents, motifs, moment, disp) {
+    const d = disp || DISPOSITION_PILOTE, lignes = [];
+    d.POMPES.forEach(p => d.ORDRE_PHYSIQUE[p].forEach(pr => {
       const k = `${p}-${pr}`;
       const v = saisies[k];
       if (!v) { lignes.push({ clef: k, code: 'MANQUANT', bloquant: true }); return; }
@@ -236,9 +248,9 @@
 
   // Compteurs de pompes différentes qui portent exactement la même valeur
   // saisie : une recopie ou une faute de frappe, jamais bloquant.
-  function valeursIdentiques(saisies) {
-    const parValeur = {};
-    POMPES.forEach(p => ORDRE_PHYSIQUE[p].forEach(pr => {
+  function valeursIdentiques(saisies, disp) {
+    const d = disp || DISPOSITION_PILOTE, parValeur = {};
+    d.POMPES.forEach(p => d.ORDRE_PHYSIQUE[p].forEach(pr => {
       const k = `${p}-${pr}`, v = saisies && saisies[k];
       if (estSeptChiffres(v)) (parValeur[v] = parValeur[v] || []).push(k);
     }));
@@ -312,7 +324,7 @@
     MOMENTS_DEBUT, MOMENTS_FIN, estDebut, estFin, QUART_DU_MOMENT, normaliserQuart, momentsHabilites,
     momentDebutDuQuart, momentFinDuQuart, indexDebutFait,
     TOLERANCE_NUIT_MAX, SEUIL_ALERTE_PRIORITAIRE, classerEcartNuit, evaluerDebut, veilleDe, referenceAncienne, libelleReference,
-    SEUIL_ECART_INDICATIF_L, MOMENTS, ORDRE_PHYSIQUE, POMPES, CLE_GNR, ORDRE_DECENIUM, LIGNE_DECENIUM,
+    SEUIL_ECART_INDICATIF_L, MOMENTS, ORDRE_PHYSIQUE, POMPES, CLE_GNR, ORDRE_DECENIUM, LIGNE_DECENIUM, DISPOSITION_PILOTE,
     ordreRecopieDecenium, libelleRecopie, recopieComplete, referenceGnr, PHRASE_PREMIER_RELEVE_GNR, nettoyerSaisie, estSeptChiffres, convertirSeptVersSix,
     controlerIndex, confirmationExceptionnelleValide, comparerQ1Q2, revueAnomalies,
     appliquerCorrection, ecartsServeur, valeursIdentiques, TEXTE_CONFIRMATION_RECOPIE, causePhoto, extensionPhoto, precontrolePompiste,
