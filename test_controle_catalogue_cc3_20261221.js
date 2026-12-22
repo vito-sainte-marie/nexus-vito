@@ -59,7 +59,22 @@ function fauxServeur(lecture) {
       const rows = /^\d+$/.test(q) ? s.catalogue.filter((r) => (r.code && lecture.gtin14(r.code) === lecture.gtin14(q)) || secondaire(r)) : s.catalogue.filter((r) => norm(r.libelle).includes(norm(q)));
       // Règle déterministe du serveur : une seule catégorie autre que « Non classé » vue, et l'import est « Non classé », vide ou différent.
       const prop = (r) => { const autres = r.vues.filter((v) => v.toLowerCase() !== 'non classé'); return autres.length === 1 && (!r.imp || r.imp.toLowerCase() === 'non classé' || r.imp !== autres[0]) ? autres[0] : null; };
-      return Promise.resolve({ error: null, data: { site: args.p_site, articles: rows.slice(0, Math.min(args.p_limite, 50)).map((r) => ({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, categories_vues: r.vues, categorie_proposee: r.forcer !== undefined ? r.forcer : prop(r), ...(s.sansRattachement ? {} : { par_rattachement: secondaire(r) }) })) } });
+      // Suggestions par préfixe fabricant, telles que la fonction du serveur les rend (règle posée côté serveur : EAN-13 inconnu, préfixe commun d'au moins 7 chiffres, 5 au plus,
+      // tri par préfixe décroissant puis libellé). `ancienneFonction` simule la fonction d'avant la migration : la clé est absente.
+      const suggestions = () => {
+        const g = /^\d+$/.test(q) ? lecture.gtin14(q) : null;
+        if (rows.length || !g || !/^0/.test(g) || /^000000/.test(g)) return [];
+        const v13 = g.slice(-13), vus = {}, out = [];
+        s.catalogue.forEach((r) => {
+          const gr = r.code ? lecture.gtin14(r.code) : null;
+          if (!gr || !/^0/.test(gr) || /^000000/.test(gr)) return;
+          const e13 = gr.slice(-13); let n = 0; while (n < 13 && e13[n] === v13[n]) n++;
+          if (n >= 7 && !vus[r.libelle + e13]) { vus[r.libelle + e13] = 1; out.push({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, prefixe_commun: n }); }
+        });
+        out.sort((x, y) => y.prefixe_commun - x.prefixe_commun || (x.libelle < y.libelle ? -1 : x.libelle > y.libelle ? 1 : 0));
+        return out.slice(0, Math.min(5, args.p_limite));
+      };
+      return Promise.resolve({ error: null, data: { site: args.p_site, ...(s.ancienneFonction ? {} : { suggestions: suggestions() }), articles: rows.slice(0, Math.min(args.p_limite, 50)).map((r) => ({ libelle: r.libelle, ean: r.code, categorie_import: r.imp, categories_vues: r.vues, categorie_proposee: r.forcer !== undefined ? r.forcer : prop(r), ...(s.sansRattachement ? {} : { par_rattachement: secondaire(r) }) })) } });
     }
     if (nom === 'controle_catalogue_signaler') {
       const cles = Object.keys(args).sort();
@@ -267,7 +282,7 @@ async function epreuves(src) {
   // 4. D : aucun signalement avant le geste ; le geste enregistre et revient au scan ; aucune fiche créée.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.d, false); await tick(8);
     if (appelsSignaler(m).length !== 0) ko('D : rien n’est enregistré avant le geste de la personne');
-    const h = sansTags(m.res()); if (!/Non identifié/.test(h) || !/Aucun produit ne porte ce code/.test(h) || !/Signaler comme non identifié/.test(m.res())) ko('D : « Non identifié », « Aucun produit ne porte ce code », bouton « Signaler comme non identifié »');
+    const h = sansTags(m.res()); if (!/Non identifié/.test(h) || !/Code absent du catalogue\. C’est peut-être un autre code d’un article existant\./.test(h) || !/Signaler comme non identifié/.test(m.res())) ko('D : « Non identifié », « Code absent du catalogue… », bouton « Signaler comme non identifié »');
     if (/\d+\s?%|similarit|score/i.test(h)) ko('D : aucune note de ressemblance');
     m.clic('non-identifie'); await tick(8);
     const s = appelsSignaler(m); if (s.length !== 1 || s[0].args.p_cas !== 'D' || s[0].args.p_categorie_proposee !== null || s[0].args.p_cle_article !== 'gtin14:' + ('00' + CODES.d).slice(-14)) ko('D : un signalement cas D après le geste, sans proposition de catégorie');
@@ -281,6 +296,53 @@ async function epreuves(src) {
     const s = appelsSignaler(m)[0];
     if (!s || s.args.p_cas !== 'D' || s.args.p_designation !== 'cola' || !/^Rapprochement proposé : Produit cola/.test(s.args.p_motif || '')) ko('D : « Proposer ce rapprochement » enregistre la désignation saisie et le candidat dans le motif');
     if (m.serveur.appels.some((a) => a.nom === 'FROM' || (!['controle_catalogue_identifier', 'controle_catalogue_signaler', 'controle_catalogue_tournee', 'dates_courtes_poser_correspondance'].includes(a.nom)))) ko('Aucune écriture hors des RPC du contrat (ni lecture directe de table)');
+  }
+  // 5 bis. D avec suggestions par préfixe fabricant : codes FICTIFS d'un même fabricant fictif (préfixe 9990123), un seul au catalogue.
+  { const F = gen('999012300011'), CINQ = gen('999012300099'), DEUX = gen('999012300028'), TROIS = gen('999012300411'), QUATRE = gen('999012310001'), SIX = gen('999012400035'), AUTRE = gen('888456700011');
+    const garnir = (m) => m.serveur.catalogue.push(
+      { code: DEUX, libelle: 'Parfum exemple deux', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] },
+      { code: CINQ, libelle: 'Parfum exemple cinq', imp: 'Catégorie exemple 5', vues: ['Catégorie exemple 5'] },
+      { code: TROIS, libelle: 'Parfum exemple trois', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] },
+      { code: QUATRE, libelle: 'Parfum exemple quatre', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] },
+      { code: SIX, libelle: 'Parfum exemple six', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] },
+      { code: AUTRE, libelle: 'Produit autre fabricant', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] });
+    const m = await demarre(src); garnir(m); m.cc.reconnaitre(F, false); await tick(8);
+    const liste = m.res(); const h = sansTags(m.res()).replace(/\s+/g, ' ');
+    const ordre = ['Parfum exemple cinq', 'Parfum exemple deux', 'Parfum exemple trois', 'Parfum exemple quatre'].map((t) => liste.indexOf(t));
+    if (ordre.some((i) => i < 0) || ordre.some((i, k) => k && i < ordre[k - 1])) ko('D : les articles du même fabricant sont proposés par préfixe commun décroissant, puis par libellé (cinq, deux, trois, quatre)');
+    if (/Parfum exemple six|Produit autre fabricant/.test(liste)) ko('D : un article qui ne partage pas 7 chiffres du préfixe n’est pas proposé');
+    if (!/Catégorie exemple 5/.test(liste) || !/Catégorie exemple 4/.test(liste)) ko('D : la catégorie de chaque suggestion est affichée');
+    if (!/Articles du même fabricant/.test(h) || /Correspondances potentielles/.test(h)) ko('D : la liste est titrée « Articles du même fabricant » tant que la personne n’a rien saisi');
+    if (!/Code absent du catalogue\. C’est peut-être un autre code d’un article existant\./.test(h)) ko('D : libellé « Code absent du catalogue… » avec les suggestions');
+    if (appelsSignaler(m).length !== 0 || m.serveur.appels.some((a) => a.nom === 'dates_courtes_poser_correspondance')) ko('D : aucune écriture avant le geste « Même produit que cet article ? »');
+    if (!/data-act="meme-produit"[^>]*data-i="0"/.test(liste) || !/Même produit que cet article \?/.test(liste)) ko('D : chaque suggestion ouvre « Même produit que cet article ? »');
+    // La personne saisit un nom : la recherche par nom remplace les suggestions ; elle l'efface : les suggestions reviennent.
+    m.saisie('champDesig', 'cola'); await tick(25);
+    if (/Parfum exemple cinq/.test(m.get('correspondances').innerHTML) || !/Produit cola citron/.test(m.get('correspondances').innerHTML)) ko('D : une désignation saisie donne la recherche par nom, plus les suggestions');
+    if (m.get('titreCorrespondances').textContent !== 'Correspondances potentielles') ko('D : la recherche par nom reprend son titre « Correspondances potentielles »');
+    m.saisie('champDesig', ''); await tick(25);
+    if (!/Parfum exemple cinq/.test(m.get('correspondances').innerHTML) || m.get('titreCorrespondances').textContent !== 'Articles du même fabricant') ko('D : champ de désignation vidé : les suggestions et leur titre reviennent');
+    // Le geste : seule l'écriture existante de Dates courtes, sens ancien code -> article choisi.
+    const g = await demarre(src); garnir(g); g.serveur.gestion = true; g.cc.reconnaitre(F, false); await tick(8);
+    g.clic('meme-produit', { 'data-i': '0' }); await tick(12);
+    const r = g.serveur.appels.filter((a) => a.nom === 'dates_courtes_poser_correspondance');
+    if (r.length !== 1 || r[0].args.p_type !== 'ean' || r[0].args.p_ancienne !== F || r[0].args.p_nouvelle !== CINQ) ko('D : « Même produit que cet article ? » pose le rattachement existant (ancien code lu, EAN de l’article choisi), une seule fois');
+    if (g.serveur.appels.some((a) => a.nom === 'FROM' || !['controle_catalogue_identifier', 'controle_catalogue_signaler', 'controle_catalogue_tournee', 'dates_courtes_poser_correspondance'].includes(a.nom))) ko('D : aucune autre écriture que le rattachement existant');
+    // Autre fabricant : aucune suggestion, la recherche par nom reste telle quelle.
+    const a = await demarre(src); garnir(a); a.cc.reconnaitre(gen('777000100011'), false); await tick(8);
+    if (/Articles du même fabricant|data-act="meme-produit"|data-act="rapprocher"/.test(a.res()) || a.get('correspondances').innerHTML !== '') ko('D : un code d’un autre fabricant ne donne aucune suggestion');
+    a.saisie('champDesig', 'cola'); await tick(25);
+    if (!/Produit cola citron/.test(a.get('correspondances').innerHTML)) ko('D : sans suggestion, la recherche par nom fonctionne comme avant');
+    // EAN-8 : aucun préfixe.
+    const e8 = await demarre(src); garnir(e8); e8.serveur.catalogue.push({ code: gen('9990123'), libelle: 'Article exemple huit', imp: 'Catégorie exemple 4', vues: ['Catégorie exemple 4'] });
+    e8.cc.reconnaitre(gen('9990124'), false); await tick(8);
+    if (!/Non identifié/.test(sansTags(e8.res())) || /Articles du même fabricant|Article exemple huit|Parfum exemple/.test(e8.res())) ko('D : un code EAN-8 ne donne aucune suggestion');
+    // Fonction d'avant la migration : la clé suggestions est absente, la page retombe sur la recherche par nom, sans erreur.
+    const v = await demarre(src); garnir(v); v.serveur.ancienneFonction = true; v.cc.reconnaitre(F, false); await tick(8);
+    if (!/Non identifié/.test(sansTags(v.res())) || /Articles du même fabricant|Parfum exemple|Erreur|erreur/.test(v.res()) || v.get('correspondances').innerHTML !== '') ko('D : fonction d’avant la migration : aucune suggestion, aucune erreur, la page reste en D');
+    v.saisie('champDesig', 'cola'); await tick(25);
+    if (!/Produit cola citron/.test(v.get('correspondances').innerHTML)) ko('D : fonction d’avant la migration : la recherche par nom fonctionne');
+    if (rejets.length) ko('D : aucune exception non rattrapée avec ou sans la clé suggestions');
   }
   // 6. E : plusieurs articles pour le même code, aucun choix automatique, soumis à validation sur geste.
   { const m = await demarre(src); m.cc.reconnaitre(CODES.e, false); await tick(8);
@@ -439,7 +501,17 @@ const MUTANTS = [
   ['sens du rattachement inversé', muter('module', 'p_ancienne: String(codeLu), p_nouvelle: String(eanArticle)', 'p_ancienne: String(eanArticle), p_nouvelle: String(codeLu)')],
   ['entrée dans le menu', muter('navigation', "const x", "const x") ],
   ['couleur codée en dur', muter('page', '.code{font:500 13px var(--t-mono)}', '.code{font:500 13px var(--t-mono);color:#FF0000}')],
-  ['tiret long dans le lexique', muter('vocab', "aucun: 'Aucun produit ne porte ce code.'", "aucun: 'Aucun produit — ne porte ce code.'")],
+  ['tiret long dans le lexique', muter('vocab', "aucun: 'Code absent du catalogue. C’est peut-être un autre code d’un article existant.'", "aucun: 'Code absent du catalogue — C’est peut-être un autre code d’un article existant.'")],
+  ['suggestions ignorées par la page', muter('page', 'courant.suggestions=x.suggestions;courant.candidates=x.suggestions;', 'courant.suggestions=x.suggestions;')],
+  ['suggestions perdues par le module', muter('module', 'suggestions: sugg };', 'suggestions: [] };')],
+  ['fonction d’avant la migration : exception', muter('module', 'Array.isArray(d.suggestions) ? d.suggestions.map(normaliser) : []', 'd.suggestions.map(normaliser)')],
+  ['fonction d’avant la migration : erreur affichée', muter('module', 'Array.isArray(d.suggestions) ? d.suggestions.map(normaliser) : []', 'Array.isArray(d.suggestions) ? d.suggestions.map(normaliser) : null.x')],
+  ['titre des suggestions', muter('page', 'return c&&c.suggestions&&c.candidates===c.suggestions?V.cas.D.suggestionsTitre:V.cas.D.correspondances;', 'return V.cas.D.correspondances;')],
+  ['titre non remis à jour à la saisie', muter('page', "if(t) t.textContent=titreCorrespondances(courant);", "")],
+  ['suggestions perdues quand le champ est vidé', muter('page', 'courant.candidates=courant.suggestions||null;', 'courant.candidates=null;')],
+  ['apostrophe droite dans le libellé du cas D', muter('vocab', "C’est peut-être un autre code d’un article existant.", "C'est peut-être un autre code d’un article existant.")],
+  ['libellé du cas D sans « peut-être »', muter('vocab', "C’est peut-être un autre code", "C’est un autre code")],
+  ['suggestion rattachée au geste automatique', muter('page', "courant.suggestions=x.suggestions;courant.candidates=x.suggestions;", "courant.suggestions=x.suggestions;courant.candidates=x.suggestions;if(x.suggestions.length===1&&r.ean){C.rattacher(rpc,r.ean,x.suggestions[0].ean);}")],
   ['tuile Produits en double', muter('produits', "${controleCatalogue}</div>`;", "${controleCatalogue}${controleCatalogue}</div>`;")],
 ];
 
