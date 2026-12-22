@@ -131,7 +131,7 @@ async function controles(dir) {
 
   // L6 : la commande.
   const evaluer = async (cuves) => {
-    const j = clientFactice({ carburant_commande_config: { cutoff_heure: '11:00' }, cuves_carburants: cuves, fuseau_horaire: 'UTC', horaires: null });
+    const j = clientFactice({ carburant_commande_config: { cutoff_heure: '11:00', confirmee_le: '2026-01-01T00:00:00Z' }, cuves_carburants: cuves, fuseau_horaire: 'UTC', horaires: null });
     g.NexusCarburantCommandeMoteur = g.NexusCarburantCommandeMoteur || {};
     const r = await D.evaluerCommandeCarburantSite(j.client, 's', { dateISO: '2026-01-05', heureHHMM: '09:00' });
     return { r, j };

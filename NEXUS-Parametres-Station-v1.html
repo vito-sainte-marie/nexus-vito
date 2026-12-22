@@ -307,6 +307,8 @@
 <script defer src="nexus-cuves-config.js?v=20261222cuv"></script>
 <script defer src="nexus-vocabulaire-cuves.js?v=20261222cuv"></script>
 <script defer src="nexus-parametres-station-cuves.js?v=20261222cuv"></script>
+<script defer src="nexus-vocabulaire-commande.js?v=20261223cmd"></script>
+<script defer src="nexus-parametres-station-commande.js?v=20261223cmd"></script>
 <script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-progression.js?v=20261127-2100"></script>
 <script defer src="nexus-planning-sheets-moteur.js?v=20260904-0104"></script>
@@ -798,6 +800,15 @@
       <div id="cuvesCarburantsListe"><div class="note">Chargement…</div></div>
       <button class="btn btn-primary" id="sauvegarderCuves">Enregistrer les cuves</button>
       <div class="saved-note" id="savedNoteCuves">Configuration des cuves enregistrée</div>
+    </div>
+
+    <!-- Commande carburant (MULTISITE, lot C) : la section est portée par nexus-parametres-station-commande.js ;
+         la commande ne recommande rien tant que ces réglages ne sont pas confirmés. -->
+    <div class="card" id="cardCommandeCarburant">
+      <div class="section-label">Commande carburant</div>
+      <div id="commandeCarburantReglages"><div class="note">Chargement…</div></div>
+      <button class="btn btn-primary" id="sauvegarderCommande">Enregistrer et confirmer</button>
+      <div class="saved-note" id="savedNoteCommande">Réglages de commande confirmés</div>
     </div>
 
     <!-- ------------------------------------------------------------
@@ -2896,6 +2907,16 @@
       return !!(r.data && r.data.length);
     },
     surChangement: (config) => { if (typeof synchroniserOrdreCuvesAvecConfig === 'function') synchroniserOrdreCuvesAvecConfig(config); }
+  });
+
+  // Commande carburant : réglages de commande, confirmés par la station (MULTISITE, lot C).
+  NexusParametresCommande.monter({
+    zone: document.getElementById('commandeCarburantReglages'),
+    bouton: document.getElementById('sauvegarderCommande'),
+    noteOk: document.getElementById('savedNoteCommande'),
+    client: nexusClient,
+    siteId: employee.site_id,
+    droitEcriture: true   // la page entière est réservée à la gestion (nexusRequireGestion plus haut)
   });
 
   // ------------------------------------------------------------

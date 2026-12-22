@@ -297,7 +297,7 @@ function creerClientMock(reponses) {
   };
 }
 
-const CONFIG_3000L = {
+const CONFIG_3000L = { confirmee_le: '2026-01-01T00:00:00Z',
   cutoff_heure: '11:00', jours_livraison_iso: [1, 2, 3, 4, 5],
   minimum_camion_litres: 3000, maximum_camion_litres: 36000, stock_securite_jours: 3,
 };

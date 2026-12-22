@@ -46,7 +46,7 @@ const HORAIRES = { quart1: { normal: '06:00', fin_normal: '14:00' }, quart2: { n
 const FUSEAU = 'UTC';
 const DATE_CMD = '2026-09-10'; // jeudi, loin de toute fin de mois (30/09)
 
-const CONFIG_COMMANDE = {
+const CONFIG_COMMANDE = { confirmee_le: '2026-01-01T00:00:00Z',
   cutoff_heure: '11:00', jours_livraison_iso: [1, 2, 3, 4, 5],
   maximum_camion_litres: 36000, minimum_camion_litres: 10000,
   stock_securite_jours_normal: 2, stock_securite_jours_fin_mois: 1,

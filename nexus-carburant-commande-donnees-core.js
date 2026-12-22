@@ -557,6 +557,12 @@
   // commande") et par Cockpit/Brief (signal, sans recalcul, Article 11).
   // ============================================================
 
+  // Les réglages de commande sont confirmés quand la clé `confirmee_le` porte une date lisible.
+  function reglagesCommandeConfirmes(config) {
+    const v = config && config.confirmee_le;
+    return typeof v === 'string' && v.trim() !== '' && Number.isFinite(Date.parse(v));
+  }
+
   // Cuves des carburants actifs dont la limite de remplissage est inutilisable : absente, nulle, non numérique
   // ou supérieure à la capacité. Rend [{ produit, cuve }] (libellés), vide si tout est renseigné.
   function cuvesActivesSansLimite(cuves, carburantsActifs) {
@@ -593,6 +599,16 @@
     const carburantsActifs = Object.keys(cuves).filter(c => cuves[c] && cuves[c].actif);
     if (!carburantsActifs.length) {
       return { ok: false, motif: 'Aucun carburant actif configuré pour ce site.', etatGlobal: 'non_calculable' };
+    }
+
+    // Réglages de commande non confirmés : le défaut de colonne (heure limite, jours de livraison, volumes du camion,
+    // réserve) n'est pas un choix de la station. Sans la clé `confirmee_le`, posée par Paramètres station > Commande
+    // carburant, la commande ne recommande rien (lot C).
+    if (!reglagesCommandeConfirmes(config)) {
+      return {
+        ok: false, etatGlobal: 'non_calculable', reglageAConfirmer: true,
+        motif: 'Réglages de commande à confirmer dans Paramètres station, section Commande carburant',
+      };
     }
 
     // Limite de remplissage : la capacité livrable se calcule dessus. Une cuve active sans limite (absente,
@@ -1039,6 +1055,7 @@
     chargerCommandeEnCoursParCarburant, chargerStockEtFiabiliteParCarburant,
     evaluerCommandeCarburantSite,
     cuvesActivesSansLimite,
+    reglagesCommandeConfirmes,
     chargerJournalRecommandationExistant, enregistrerRecommandationCarburant,
     creerPropositionCommande, validerCommande, reporterCommande,
     confirmerCommandeFournisseur, controlerReceptionCommande,
