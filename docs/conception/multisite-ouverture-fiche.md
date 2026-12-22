@@ -20,7 +20,7 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 7 pour la f
 4. **La décision 5 (ouverture d'accès du créateur) repose sur une contradiction du dépôt** : une migration rend `sites.acces_createur_autorise` immuable pour toute identité authentifiée, alors que la page Admin Sites contient un bouton qui l'écrit et que la procédure de mise en route dit que « le créateur la pose ». Selon l'état réel de la base, ce bouton échoue (section 1.5).
 5. **Le dépôt contient plus de constantes de site que la liste du gérant** : une copie de la règle de TVA du site pilote **dans une fonction SQL** (`produits_confirmation_tva`), des fêtes et vacances insérées à la main pour un seul site, un fuseau écrit en dur dans plusieurs fonctions et plusieurs fichiers JavaScript, une tâche planifiée du simulateur de caisse liée à l'identifiant du site pilote, et des pages avec un repli sur ce même identifiant (section 7).
 6. **Avant l'inventaire du 23/12, rien ne se fait en Production.** Après, l'ordre recommandé est : sécurité (lot S, dont S1 peut partir le 24/12 au matin), puis réglages portés par `station_config` (lots E, T), puis cuves (lot C), puis pompes (lot P), puis pages (lot A). Estimations relatives en section 3.
-7. **Les huit questions de la section 4 sont décidées par le gérant (22/12).** Conséquences : le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture) ; la TVA porte sur le territoire Martinique dans les deux copies (JavaScript et SQL) ; les fériés du second site sont repris ; la contrainte d'unicité du prénom en base et la comparaison des cuves du site pilote se font sur GO, en lecture seule d'abord. Restent ouvertes : la disposition des pompes (à fournir hors du dépôt) et les deux lectures en lecture seule sur GO.
+7. **Les huit questions de la section 4 sont décidées par le gérant (22/12).** Conséquences : le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture) ; la TVA porte sur le territoire Martinique dans les deux copies (JavaScript et SQL) ; les fériés du second site sont repris ; la contrainte d'unicité du prénom se pose en base sans nettoyage préalable (aucun doublon constaté en lecture seule le 22/12). Les cuves du site pilote sont déjà configurées en base avec ses propres réservoirs : **rien à réécrire**, son écran ne passera pas en « Cuves à configurer ». Le second site a une cuve de sans plomb et une cuve de gasoil, **sans GNR** : la section 1.6 liste ce que le code suppose encore et le cas d'essai d'acceptation des lots C et P. Reste ouverte : la disposition des pompes (à fournir hors du dépôt).
 
 ---
 
@@ -161,7 +161,7 @@ Conséquence : sur un site sans configuration, les écrans de pilotage **affiche
 - Brief (`nexus-brief-donnees.js:175-189`), Rapport (`:376-381`), Pilotage (`:1544, :1711-1738`), `nexus-carburants-ui-correctifs-20260901.js:94-109`.
 - Épreuves à adapter : `test_brief_perf_b0_chaine_carburant.js:27` et `test_brief_perf_b0_repli.js:34` simulent déjà une configuration vide ou nulle ; elles figent le comportement actuel et devront dire « Cuves à configurer ».
 
-**Proposition de réglage.** Plus de repli : `chargerCuvesConfig` retourne `{ config: null, aConfigurer: true }` (nom du drapeau à fixer, il doit être **lu**). Le formulaire de Paramètres Station permet : ajouter ou retirer une cuve d'un produit (identifiant stable, libellé, capacité), ajouter un produit parmi une liste fermée de carburants, désactiver un produit. Garde-fous : une cuve qui a des jaugeages ne se supprime pas (elle se désactive), les identifiants de cuve ne changent pas (ils sont cités par `ordre_cuves` de la réception). Le jeu du site pilote est **réécrit par migration** dans la colonne si elle est vide : sinon son écran passerait à « Cuves à configurer » le jour du changement (décision 4.1, point 6).
+**Proposition de réglage.** Plus de repli : `chargerCuvesConfig` retourne `{ config: null, aConfigurer: true }` (nom du drapeau à fixer, il doit être **lu**). Le formulaire de Paramètres Station permet : ajouter ou retirer une cuve d'un produit (identifiant stable, libellé, capacité), ajouter un produit parmi une liste fermée de carburants, désactiver un produit. Garde-fous : une cuve qui a des jaugeages ne se supprime pas (elle se désactive), les identifiants de cuve ne changent pas (ils sont cités par `ordre_cuves` de la réception). Le site pilote n'est pas concerné : sa colonne est déjà renseignée avec ses propres réservoirs, différents des valeurs par défaut (lecture seule en Production du 22/12, relevée par Guardian, commentaire 7934315787, aucune valeur recopiée ici). Les lecteurs qui se replient sur `CUVES_PAR_DEFAUT` ne servent donc aujourd'hui qu'à un site sans configuration, et le lot C les passe à « Cuves à configurer » **sans risque pour le site pilote**.
 
 ### 1.5 Décision 5 : points à joindre
 
@@ -220,6 +220,53 @@ Elle **existe**, sous forme de contrôle à la création du compte et non de con
 
 **g) Toute autre constante de site.** Recherche exhaustive du littéral de l'identifiant du site pilote dans les `.js` et `.html` de la racine (hors tests, hors `docs`, hors `.github`, hors `outils`) puis dans les migrations. Résultat complet en section 7, tableau « constantes de site ».
 
+### 1.6 Cas d'essai du second site : sans plomb et gasoil, une cuve chacun, pas de GNR
+
+Cas d'essai fictif (aucune capacité réelle) : deux produits actifs, une cuve de sans plomb et une cuve de gasoil, GNR désactivé. Question : quel code suppose encore un GNR, ou deux cuves de gasoil ? Recherche par `grep` sur `CLE_GNR`, `gnr`, `GNR`, `cuve1`, `cuve2` (hors tests, hors documentation). Les lignes sont celles de l'arbre lu ; je n'ai pas suivi chaque appel indirect.
+
+**A. Suppose un GNR (trois produits figés).**
+
+| Où | Ligne | Ce qui est supposé | À rendre configurable |
+|---|---|---|---|
+| `nexus-releves-piste.js` | 113-119, 163, 189-202, 241, 315 | pompe 5 = GNR, clé `5-GNR`, ligne Decenium « 1 GNR », 7 chiffres | lot P : tout vient de `station_pompes` ; aucune clé GNR codée |
+| `NEXUS-Releves-Piste-v1.html` | 108, 219, 270-280, 582, 607 | dernière pompe = max de `POMPES`, référence GNR chargée et exclue par `CLE_GNR`, phrase de premier relevé GNR | lot P : la référence GNR n'est lue que si un pistolet GNR est configuré |
+| `NEXUS-Releves-Piste-v1.html` | 300-305 | jaugeage Veeder-Root : quatre cuves en dur (un sans plomb, deux gasoil, un GNR) avec capacités et libellés écrits dans le code | lot C ou P : la liste vient de `cuves_carburants` |
+| `carburant_index_valeurs` (migration `20261220120000:27-46`) | contraintes | pompe 1 à 5, GNR seulement pompe 5 | lot P : clé étrangère sur `station_pompes` (section 2.3) |
+| `nexus-carburant-moteur.js` | 191, 667, 920, 1004, 1083-1084 | `CLES_CARBURANT = ['go','sp95','gnr']`, ventes par produit avec `gnr` en dur | lot C : la liste des produits vient des produits actifs |
+| `nexus-reception-moteur.js` | 52 | `CARBURANTS = ['sp95','go','gnr']` | lot C : produits actifs |
+| `nexus-carburant-commande-donnees-core.js` | 112, 334-344 | `litrage_gnr`, boucle sur trois produits, `gnr: ... || 0` | lot C : un produit absent ne produit ni ligne ni zéro fabriqué |
+| `nexus-carburant-commande-moteur.js` | 13, 822 | exclut déjà un GNR inactif (`gnr.actif = false`) | à généraliser : même exclusion pour tout produit absent |
+| `nexus-carburant-donnees.js` | 29, 164, 201, 260, 863, 986-989, 1103-1116, 1375 | liste de trois produits, colonnes `stock_reel_gnr`, `livraison_gnr`, `litrage_gnr`, `volume_gnr` | lot C : boucles sur produits actifs ; **les colonnes de la table de relevés restent trois produits** (section C ci-dessous) |
+| `nexus-carburants-ui-correctifs-20260901.js` | 104 | repli `['go','sp95','gnr']` | lot C |
+| `NEXUS-Carburants-v1.html` | 69, 246 | carte GNR et libellé de cuve en dur | lot C |
+| `NEXUS-Carburants-Pilotage-v1.html` | 3303, 4109, 4444, 4504 | livraisons, produit moteur, saisie du point zéro et relevé avec GNR | lot C |
+| `NEXUS-Parametres-Station-v1.html` | 2840, 2888 | prix et cuves : trois produits figés (`ORDRE_CARBURANTS`) | lot C et A |
+| `NEXUS-App-v1.html` | 4505 | rappel de prix GNR | lot C |
+| `NEXUS-Verify-v1.html` | 2595, 2665, 3317, 3467, 4062 | prix et litrage en trois produits | lot C : somme sur produits actifs |
+| `nexus-tempo.js` | 1964 | liste de trois produits pour la saisie | lot C |
+| `nexus-rapport-mensuel.js` | 255 | colonne de rapport GNR | lot C |
+| `nexus-reception-mobile-fix-v1.js` | 26 | reconnaissance du texte « GNR » | sans risque (reconnaissance seulement) |
+| `nexus-risques-moteur.js` | 584 | clé de signal `carburant:autonomie:<produit>` | vérifier qu'aucune alerte n'est levée pour un produit absent |
+
+**B. Suppose deux cuves de gasoil.**
+
+| Où | Ligne | Ce qui est supposé |
+|---|---|---|
+| `nexus-carburant-donnees.js` | 586 | valeur par défaut : gasoil en `cuve1` et `cuve2` |
+| `nexus-carburant-moteur.js` | 78-79 | le stock de gasoil est nul si l'une des deux colonnes `go_cuve1` ou `go_cuve2` est absente : **avec une seule cuve de gasoil, le stock vaut toujours « inconnu »** |
+| `nexus-carburant-moteur.js` | 616, 645-672 | emplacements fixes `go_cuve1` et `go_cuve2` ; une cuve inconnue retombe sur `go_cuve1` |
+| `NEXUS-Inventaire-v1.html` | 1970-1971 | affichage « GO cuve 1 » et « GO cuve 2 » |
+| `NEXUS-Releves-Piste-v1.html` | 302-303 | deux cuves de gasoil en dur au jaugeage |
+
+C'est le point le plus délicat : **le stockage des relevés est en colonnes par cuve** (`stock_reel_go_cuve1`, `stock_reel_go_cuve2`, `stock_reel_sp95`, `stock_reel_gnr`). Un site à une cuve de gasoil laisse `go_cuve2` nul, et le calcul de la ligne 78 le lit comme une absence de mesure. Proposition : la somme de gasoil traite une cuve absente de la **configuration** comme non applicable (jamais comme zéro, jamais comme « inconnu »), et une cuve configurée mais non mesurée reste « inconnue ». Une refonte du stockage en lignes (une ligne par cuve) est un lot à part, hors de la décision actuelle : le lot C se limite à ne plus supposer ces colonnes.
+
+**C. Ce qu'il faut rendre configurable.** La liste des produits actifs et de leurs cuves (déjà dans `cuves_carburants`), la liste des pistolets (`station_pompes`, lot P), et tout calcul qui boucle sur « les trois produits » doit boucler sur les produits actifs. Aucune colonne de la base n'est supprimée.
+
+**D. Épreuves d'acceptation proposées** (règle 12.10 : règle, épreuve, mutants).
+
+- **Lot C, « station sans plomb et gasoil, sans GNR »** : avec une configuration à deux produits actifs (une cuve chacun) et le GNR désactivé : (1) aucun écran ne cite un GNR, ni carte, ni prix, ni saisie de point zéro, ni libellé de cuve ; (2) aucun moteur ne calcule sur un produit absent (stock, autonomie, couverture, commande, réception) et aucun zéro n'est fabriqué pour lui ; (3) le stock de gasoil d'une cuve unique n'est pas « inconnu » quand la cuve est mesurée ; (4) le jaugeage ne propose que les cuves configurées ; (5) la commande ne produit aucune ligne pour le GNR. Mutants : remettre `CLES_CARBURANT` à trois produits ; remettre le test de la ligne 78 sur deux colonnes ; réintroduire le repli sur `CUVES_PAR_DEFAUT` ; un écran qui cite « GNR » en dur.
+- **Lot P, « relevés d'index sans GNR »** : avec une configuration de pistolets sans pompe GNR : (1) la page de relevés n'exige aucune valeur GNR et n'affiche ni la ligne « 1 GNR » ni la phrase de premier relevé GNR ; (2) la recopie Decenium suit l'ordre configuré, sans ligne de GNR ; (3) l'insertion d'une valeur GNR est **refusée** par la base pour ce site (clé étrangère) ; (4) la correction d'une valeur lit la longueur configurée ; (5) l'équivalence du site pilote (section 1.3) reste vraie. Mutants : remettre la pompe 5 en dur ; exiger le GNR dans `recopieComplete` ; retirer la clé étrangère.
+
 ---
 
 ## 2. Migrations proposées (non écrites)
@@ -264,13 +311,18 @@ Dans le périmètre (décidé le 22/12). **La disposition du second site (nombre
 
 ### 2.4 Lot C : les cuves
 
-Pas de migration de schéma : la colonne `station_config.cuves_carburants` (jsonb) existe. Une migration de données seulement : réécrire la valeur du site pilote par la valeur de `CUVES_PAR_DEFAUT` **si et seulement si la colonne est vide**, pour que l'écran « Cuves à configurer » ne s'applique pas à lui. **Lecture préalable obligatoire** : savoir si le site pilote a déjà une configuration enregistrée (non mesuré ici). Ordre : cette reprise **avant** le code qui retire le repli. Retour arrière : remettre la colonne à null (seulement pour les lignes écrites par cette migration, d'où un marqueur dans la valeur ou une table de trace).
+Pas de migration de schéma ni de données : la colonne `station_config.cuves_carburants` (jsonb) existe, et celle du site pilote est déjà renseignée (22/12). **Il n'y a rien à réécrire à la reprise.** Le lot est du code : retrait du repli sur `CUVES_PAR_DEFAUT`, état « Cuves à configurer », ajout et retrait de cuve et de produit dans Paramètres Station, et suppression des suppositions listées en section 1.6. Le second site (une cuve de sans plomb, une cuve de gasoil, pas de GNR) se configure par cet écran, sans migration. Ordre : aucun prérequis de base. Retour arrière : le code précédent (aucune donnée n'est écrite par le lot).
 
 ### 2.5 Lot S : sécurité
 
 - S1, fonctions `anon` : lecture de `pg_policies` (preuve), puis une migration unique qui passe les politiques concernées à `to authenticated`, puis `revoke execute ... from public, anon` sur les trois fonctions. Retour arrière : `grant execute ... to public, anon` et retour des clauses `to`. Qualification : la migration d'abord, aucun code ne les appelle.
 - S2, accord d'accès du créateur : voir 1.5 a. Option 1 : une migration de pose par site, par décision écrite. Option 2 : une fonction DEFINER, une table de journal, un assouplissement du déclencheur ; migration plus code.
-- S3 (décidé le 22/12, sur GO) : unicité du prénom de connexion en base (index unique sur une valeur normalisée sans accents ni casse), précédée d'un état des doublons par lecture seule de Guardian (sans nom dans le rapport). Décidé le 22/12 : contrainte en base, sur GO, après l'état des doublons (section 4.1).
+- S3 (décidé le 22/12, sur GO) : unicité du prénom de connexion en base. Lecture seule du 22/12 : aucun doublon, donc **aucun nettoyage préalable**.
+  - **Recommandation : index unique partiel sur `lower(btrim(nom))` où `actif = true or compte_test = true`** (nom d'index porteur du sens, par exemple `employees_prenom_connexion_unique`). C'est exactement la condition de `nexus_identifiant_de_connexion` (`20261126090000:41-42`) : la connexion compte les comptes actifs ou de test dont `lower(btrim(nom))` égale la saisie, et refuse l'ambiguïté si le compte n'est pas unique. L'index garantit donc en base ce que la connexion suppose, ni plus ni moins. `lower` et `btrim` sont IMMUTABLE : l'index est accepté, sans fonction à écrire ni droit d'exécution à accorder à l'écrivain.
+  - **Accents : `unaccent` n'est créée dans aucune migration du dépôt** (recherche du mot dans `supabase/migrations`, `outils` et le code : aucune occurrence). Sa disponibilité en base n'est pas établie (je n'ai pas lu la base). Et `unaccent()` n'est **pas IMMUTABLE** : dans une expression d'index elle est refusée (42P17, « functions in index expression must be marked IMMUTABLE », le piège de décembre sur les colonnes générées). Contournements : une fonction enveloppe déclarée IMMUTABLE (mensonge sur le dictionnaire, `search_path` à fixer, EXECUTE à accorder à tout écrivain de `employees`, index à reconstruire si le dictionnaire change), ou le `translate` en ligne déjà utilisé par `outils/controle-prenom-unique.sql` (builtin IMMUTABLE, sans extension).
+  - **Un `lower(btrim(nom))` seul suffit-il ?** Oui pour la garantie de connexion : `nexus_identifiant_de_connexion` compare sans la casse et **avec** les accents ; deux prénoms qui ne diffèrent que par un accent se résolvent séparément et ne rendent pas la connexion ambiguë. La neutralisation des accents est une règle de confusion humaine (la règle du 17/12 de la procédure l'applique déjà à la création, avec espaces répétés réduits), pas une exigence de la connexion. Elle reste dans le contrôle d'amorçage (`outils/controle-prenom-unique.*`). La poser aussi en base (index sur le `translate` en ligne) est possible, mais **la lecture du 22/12 ne la couvre pas** : elle demanderait une seconde lecture seule des doublons à accents neutralisés, sur GO.
+  - **Risques de l'index partiel** : la réactivation d'un compte inactif non test dont le prénom est pris par un compte actif échoue (23505) : le message doit le dire ; un compte de test inactif reste dans la population (comme dans la connexion) ; la création d'index prend un verrou court sur `employees` (table petite, `lock_timeout` à poser) ; le retour arrière est un `drop index`.
+  - **Message à la création d'un compte, lisible par le créateur** : « Ce prénom est déjà utilisé sur NEXUS. Ajoutez une initiale, par exemple son nom de famille abrégé. » (même sens que le texte existant « ce prénom existe déjà, ajoutez une initiale », que l'épreuve `test_prenom_unique_creation_compte_20261217.js` fige). Où il se traduit : les créations de compte passent aujourd'hui par la procédure et les scripts de console (`docs/deploiement/procedure-creation-compte-employe.md`, `outils/recette/gerant_test/gerant_test_creer.sql`), pas par un écran. Chaque chemin intercepte `unique_violation` portant le nom de l'index (SQL : `exception when unique_violation` avec test de `constraint_name`, JavaScript : code 23505 et nom de contrainte) et rend ce message ; le futur écran de création de comptes fera de même. Sans cela, le créateur voit le texte brut de PostgreSQL (« duplicate key value violates unique constraint »). Épreuve : le message de l'index et le message du contrôle préalable sont le même texte (une seule voix), avec un mutant qui change l'un des deux.
 
 ---
 
@@ -282,12 +334,12 @@ Pas de migration de schéma : la colonne `station_config.cuves_carburants` (json
 |---|---|---|---|---|
 | S1 | fonctions `anon` (preuve, politiques, revoke) | rien | M | oui, premier |
 | S2 | accord d'accès du créateur (option 1 puis 2) ; correction du texte de l'écran Admin Sites | décidé (4.1, points 2 et 8) | S (option 1) puis M (option 2) | oui, premier |
-| S3 | prénom de connexion unique en base (état des doublons en lecture seule, puis index unique) | GO du gérant, 4.2 point 2 | M | oui |
+| S3 | prénom de connexion unique en base (index unique partiel, message à la création) | GO du gérant ; aucune lecture préalable (doublons déjà relevés) | M | oui |
 | R | replis de site du code (`Mon-Planning`, pages d'outil, section 7) | rien | S | non |
 | E | enseigne (colonne, reprise, code, écran Paramètres) | R n'est pas requis | S | non |
 | T | territoire et TVA (colonne, fonction DEFINER, code) | E (même ligne `station_config`, pas obligatoire) | M | revue DEFINER |
-| C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | reprise du site pilote vérifiée ; comparaison en lecture seule sur GO (4.2, point 3) | L (le plus grand en écran et en épreuves) | non |
-| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste) | disposition à fournir (4.2, point 1) | L | oui (RLS, DEFINER modifiée, append-only) |
+| C | cuves (reprise, retrait du repli, écran « Cuves à configurer », ajout et retrait de cuve) | rien (aucune reprise : le site pilote est déjà configuré) ; épreuve d'acceptation de la section 1.6 | L (le plus grand en écran et en épreuves) | non |
+| P | pompes (table, colonne, contraintes, fonction, page Relevés Piste, jaugeage Veeder-Root) | disposition à fournir (4.2, point 1) | L | oui (RLS, DEFINER modifiée, append-only) |
 | A | pages (Paramètres Station : Enseigne, Territoire, Pompes, Cuves) | maquettes validées, lots E, T, C, P | M par section | non |
 
 **Ordre recommandé : S1 et S2 d'abord (aucun écran, aucun risque d'usage), puis R, puis E et T (une colonne chacun, réversibles, rapides), puis C, puis P, puis A section par section.** Le lot P est **dans le périmètre** (le second site a une piste avec relevés d'index dès l'ouverture, décidé le 22/12) ; il est placé après C parce que son écran de configuration n'existe pas encore et que sa disposition reste à fournir hors du dépôt. S3 (prénom unique en base) suit S1 et S2, sur GO, après l'état des doublons en lecture seule. Le lot T reprend aussi les fériés du second site.
@@ -304,16 +356,16 @@ Pas de migration de schéma : la colonne `station_config.cuves_carburants` (json
 2. **Accord d'accès du créateur : par décision écrite du gérant (migration) pour l'ouverture, puis par le gérant du site depuis Paramètres Station. Jamais par le créateur seul.** C'est l'option 1 pour l'ouverture, puis l'option 2 de la section 1.5 a. Le garde-fou `nexus_acces_createur_immuable` n'est pas assoupli pour le créateur.
 3. **TVA : règles dans le code tant qu'il n'y a qu'un territoire.** Les deux copies, JavaScript et SQL, portent sur le **territoire Martinique** et non plus sur le site pilote (section 2.2).
 4. **Pompes : le second site a une piste avec relevés d'index dès l'ouverture. Le lot P est dans le périmètre** (section 2.3 et section 3).
-5. **Prénom de connexion : contrainte en base**, après un état des doublons en lecture seule, **sur GO** (lot S3).
-6. **Cuves du site pilote : réécrites dans la base à la reprise** ; comparaison en lecture seule de la valeur affichée et de la valeur enregistrée, **sur GO** (lot C).
+5. **Prénom de connexion : contrainte en base.** Lecture seule faite en Production le 22/12 : aucun doublon sur `employees.nom` (minuscules, espaces de bord retirés), ni dans un site, ni entre sites, actifs ou de test. **Elle se pose sans nettoyage préalable** (lot S3, section 2.5). Choix de forme à trancher : section 2.5, S3.
+6. **Cuves du site pilote : rien à réécrire** (point tombé le 22/12). Sa configuration est déjà en base, avec ses propres réservoirs. Les lecteurs qui se replient sur les cuves par défaut ne servent plus qu'à un site sans configuration.
 7. **Fériés : repris pour le second site** (territoire Martinique), section 2.2, point 8.
 8. **Bouton « Accès autorisé » d'Admin Sites : message vrai** tant que S2 n'est pas livré (texte proposé : « Ce réglage se pose par décision écrite du gérant, hors de cet écran. »).
 
 ### 4.2 Décisions encore ouvertes
 
 1. **Disposition des pompes du second site : à fournir par le gérant, hors du dépôt.** Contenu attendu : nombre de pompes, produits par pompe dans l'ordre physique, ordre et libellés des lignes de la fenêtre Decenium, éventuelle pompe lue sur la ligne d'une autre, nombre de chiffres de chaque compteur. Rien de cela n'entre dans le dépôt, ni nom ni chiffre : la configuration se saisit dans Paramètres Station ou par un geste de console sur GO. Sans elle, le lot P ne peut être testé que sur une disposition fictive.
-2. **Lecture en lecture seule des doublons de prénom de connexion** (lot S3) : GO du gérant requis. Le rapport ne contient aucun nom : seulement le nombre de prénoms en doublon et leur répartition entre sites.
-3. **Lecture en lecture seule de la valeur de cuves enregistrée pour le site pilote** (lot C) : GO du gérant requis. Comparaison avec la valeur par défaut affichée ; rapport sans chiffre réel dans le dépôt (écart oui ou non, par produit).
+2. **Forme de l'unicité du prénom (S3)** : recommandation de la section 2.5 (index unique partiel sur `lower(btrim(nom))`, sans neutralisation des accents), à confirmer par le gérant ; l'option avec neutralisation des accents demande une seconde lecture seule.
+3. **Disposition des cuves du second site** : une cuve de sans plomb et une cuve de gasoil, GNR désactivé, saisies par l'écran du lot C (aucune capacité n'entre dans le dépôt).
 4. **Les bandeaux propres à une page** (Cockpit, Contrôle inventaire) sont-ils liés à l'enseigne ou affichés pour toute enseigne ? (section 7.7). Recommandation : liés à l'enseigne, avec une photo par enseigne et par page quand elle existe, sinon pas de bandeau.
 5. **État réel des bases** (section 6) : à relever par Guardian avant chaque lot qui en dépend.
 
@@ -331,7 +383,7 @@ Pas de migration de schéma : la colonne `station_config.cuves_carburants` (json
 
 **Section Pompes (un niveau, deux cartes).** Carte 1 : « Combien de pompes, et quels produits ? » : une ligne par pompe, dans l'ordre physique de gauche à droite, avec ses pistolets ; ajouter ou retirer une pompe, un pistolet. Carte 2 : « Dans quel ordre Decenium les affiche-t-il ? » : la liste des lignes de la fenêtre Volumes Carburant dans leur ordre, avec, quand une pompe est lue sur la ligne d'une autre, le libellé de cette ligne. Règle d'interface : un pistolet qui a déjà reçu des relevés ne se supprime pas, il se désactive avec le texte « Retiré : ses relevés restent consultables ». Erreurs en clair : « Deux lignes occupent la même position. », « Un produit est déclaré deux fois sur la même pompe. » Liste de plus de 10 lignes : recherche, tri, filtres (règle du référentiel) ; non attendue pour des pompes. État vide propre au second site : « Aucune pompe n'est configurée. Les relevés d'index sont impossibles tant qu'une pompe n'est pas ajoutée. » avec un seul bouton « Ajouter une pompe » (la page de relevés affiche le même message au lieu d'une erreur de base).
 
-**Section Cuves & capacités (une carte par produit).** Question : « Quelles cuves contient ce produit ? ». Contenu : la liste des cuves (nom, capacité), ajouter, retirer (si aucun jaugeage), désactiver le produit. État « Cuves à configurer » : carte unique en tête de la page de pilotage carburants, état « Non disponible » et motif (« Aucune cuve n'est enregistrée pour cette station. »), un seul bouton vers Paramètres Station, aucun pourcentage, aucune autonomie, aucune commande tant qu'il n'y a pas de cuve. Erreur de capacité : « Indiquez une capacité supérieure à zéro. » (aucune alerte native : un `alert()` est invisible au DOM de la recette, règle du dépôt).
+**Section Cuves & capacités (une carte par produit).** Question : « Quelles cuves contient ce produit ? ». Contenu : la liste des cuves (nom, capacité), ajouter, retirer (si aucun jaugeage), désactiver le produit. État « Cuves à configurer » : carte unique en tête de la page de pilotage carburants, état « Non disponible » et motif (« Aucune cuve n'est enregistrée pour cette station. »), un seul bouton vers Paramètres Station, aucun pourcentage, aucune autonomie, aucune commande tant qu'il n'y a pas de cuve. Erreur de capacité : « Indiquez une capacité supérieure à zéro. » (aucune alerte native : un `alert()` est invisible au DOM de la recette, règle du dépôt). Cas d'essai de la maquette : sans plomb et gasoil, une cuve chacun, GNR désactivé (section 1.6), montré sur la page de pilotage et dans Paramètres Station : aucune carte, aucun prix et aucune saisie de GNR.
 
 **À livrer pour la revue** : captures des seize vues, lexique des libellés, liste des composants réutilisés (cartes `.carte-op`, champs, boutons de Paramètres Station) et des composants nouveaux (aucun attendu), rapport de `test_charte_interface.js` avant et après. La recette visuelle revient à Guardian ; une CI verte ne valide pas une interface.
 
@@ -339,7 +391,7 @@ Pas de migration de schéma : la colonne `station_config.cuves_carburants` (json
 
 ## 6. Ce que je n'ai pas pu établir
 
-- **L'état des bases.** Aucune lecture de Test ni de Production. Je ne sais pas : si la migration `20261217120000` (défauts de site retirés) est appliquée en Production ; si `20260906100000` (accès créateur immuable) l'est ; quels droits `anon` a réellement sur les trois fonctions ; quelles politiques s'appliquent à `anon` ; si le site pilote a une configuration de cuves enregistrée ; si des déclencheurs d'immuabilité s'opposent au renseignement d'une colonne sur `carburant_index_valeurs` ; ce que `nexus_connexion.resoudre` fait d'un prénom ambigu.
+- **L'état des bases.** Aucune lecture faite par moi. Établi par Guardian en lecture seule le 22/12 (hors de ma fiche, rapporté sans valeur) : aucun doublon de prénom de connexion ; cuves du site pilote renseignées. **Je ne sais toujours pas** : si la migration `20261217120000` (défauts de site retirés) est appliquée en Production ; si `20260906100000` (accès créateur immuable) l'est ; quels droits `anon` a réellement sur les trois fonctions ; quelles politiques s'appliquent à `anon` ; si des déclencheurs d'immuabilité s'opposent au renseignement d'une colonne sur `carburant_index_valeurs` ; si l'extension `unaccent` est installée ; ce que `nexus_connexion.resoudre` fait au-delà de la lecture de `nexus_identifiant_de_connexion`.
 - **Les lignes de code des appels internes des moteurs carburant** : la liste des moteurs et écrans de la décision 4 est celle que donnent les recherches de `chargerCuvesConfig`, `cuves_carburants` et `cuvesConfig`. Un appel indirect m'a échappé s'il passe par une variable.
 - **Le rendu** : aucun écran n'a été vu (pas de navigateur dans ce lot). Toutes les spécifications d'écran sont posées par construction.
 - **Les performances** de la lecture mémoïsée de `station_config` avec deux colonnes de plus : non mesurées.
