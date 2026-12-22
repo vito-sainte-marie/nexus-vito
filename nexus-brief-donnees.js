@@ -172,10 +172,12 @@
     // APRÈS la première salve (3 allers-retours en série de plus). Elle part
     // maintenant en même temps ; mêmes requêtes, mêmes filtres, même limite (60),
     // mêmes calculs, appliqués dans le même ordre de carburants.
-    const pCuves = D.chargerCuvesConfig(client, siteId);
+    // MULTISITE lot C : plus aucun repli sur des cuves supposées. Sans cuve configurée, aucune livraison ni aucun effet prix n'est lu.
+    const C = global.NexusCuvesConfig;
+    const pCuves = C.charger(client, siteId);
     const pPrix = D.chargerPrixCarburantsCourant(client, siteId);
     const pLivraisons = pCuves.then(cfg => {
-      const cles = M.CLES_CARBURANT.filter(cle => !cfg.config || !cfg.config[cle] || cfg.config[cle].actif);
+      const cles = C.produitsActifs(cfg.config, M.CLES_CARBURANT);
       // Lot 5 (14/12/2026) : une page dont le client a installé les lectures partagées (l'accueil) lit les livraisons des carburants actifs en une fois.
       if (client && client.__lecturePartagee && cles.length > 1 && typeof D.preparerLivraisonsCoutees === 'function') D.preparerLivraisonsCoutees(client, siteId, cles, 60);
       return Promise.all(cles.map(cle => D.chargerLivraisonsCouteesCarburant(client, siteId, cle, 60).then(l => [cle, l])));

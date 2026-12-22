@@ -8,6 +8,8 @@ require(path.join(__dirname, 'nexus-boussole-moteur.js'));
 require(path.join(__dirname, 'nexus-carburant-moteur.js'));
 require(path.join(__dirname, 'nexus-periodes.js'));
 require('./outils/fuseau-metier-pour-tests.js').installerAvecFuseau('America/Martinique');
+require(path.join(__dirname, 'nexus-cuves-config.js'));
+global.NexusCuvesConfig.charger = async () => ({ config: null, aConfigurer: true, erreur: false });   // lot C : plus de cuve supposée
 require(path.join(__dirname, 'nexus-brief-donnees.js'));
 const M = global.NexusCarburantMoteur, BD = global.NexusBriefDonnees, P = global.NexusPeriodes;
 
@@ -31,7 +33,6 @@ function installer(complets, delaiParDecalage) {
       return complets.includes(n) ? { aucunReleve: false, parCarburant: OK3 } : { aucunReleve: false, parCarburant: KO3 };
     },
     chargerVentesPeriode: async () => ({ ventes: { go: 1, sp95: 1, gnr: 1 }, nbQuartsAvecLitrage: 2, nbQuartsTotal: 2 }),
-    chargerCuvesConfig: async () => ({ config: null }),
     chargerPrixCarburantsCourant: async () => null,
     chargerLivraisonsCouteesCarburant: async () => [],
     chargerHistoriqueReleves: async () => historique,

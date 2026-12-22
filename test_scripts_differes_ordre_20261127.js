@@ -29,6 +29,8 @@ SCRIPTS_MULTISITE_B1.push('nexus-mise-en-route.js');
 // SUIVI-PAGES-CONSULTEES (incrément 3) : Paramètres Station charge le petit lexique de l'écran pour le texte de son lien unique (même mécanisme, rien d'autre ne change).
 SCRIPTS_MULTISITE_B1.push('nexus-vocabulaire-pages-consultees.js');
 // PS-THEME (18/12/2026, écart déclaré) : Paramètres Station charge désormais nexus-theme.js, synchrone, en tête (il n'existait pas à la référence).
+// ÉCART DÉCLARÉ (MULTISITE lot C, 22/12/2026) : les cuves ne se lisent plus qu'au travers de nexus-cuves-config.js (pur, sans repli sur des cuves supposées) ; son lexique et le module de section de Paramètres Station sont posés en defer, rien d'autre ne change.
+SCRIPTS_MULTISITE_B1.push('nexus-cuves-config.js', 'nexus-vocabulaire-cuves.js', 'nexus-parametres-station-cuves.js');
 const PS_THEME = (p, s) => p === 'NEXUS-Parametres-Station-v1.html' && s === 'nexus-theme.js';
 const SCRIPTS_EX_DOCUMENT_WRITE = ['nexus-carburant-commande-donnees-core.js', 'nexus-carburant-commande-coherence-v1.js'];
 
