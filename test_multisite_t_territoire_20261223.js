@@ -94,7 +94,7 @@ function epreuveLecture(R) {
     const re = new RegExp('<script[^>]*src="' + js.replace(/\./g, '\\.') + '(\\?v=([^"]*))?"');
     const versions = pages.map(p => [p, (lire(p).match(re) || [])]).filter(x => x[1].length);
     ok(versions.length >= 1, js + ' : au moins une page le charge');
-    versions.forEach(([p, m]) => ok(m[2] === '20261223t1', p + ' : ' + js + ' versionné pour ce lot (' + m[2] + ')'));
+    versions.forEach(([p, m]) => ok(m[2] === '20261223-1000', p + ' : ' + js + ' versionné pour ce lot (' + m[2] + ')'));
   });
 
   // 5. SQL : même règle que le JavaScript, liée au territoire, signature et sécurité inchangées.
