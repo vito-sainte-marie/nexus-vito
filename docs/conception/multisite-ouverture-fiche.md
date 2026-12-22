@@ -323,7 +323,7 @@ Mutants : une longueur par défaut de 6 pour un produit ; remettre `POMPES` à c
 
 ### 1.8 Lot C2 : saisie du stock par cuve configurée
 
-**Constat** (agent des pages, lot C #702, commentaire 7948078990 ; décision de Guardian 7965897906 : conception d'abord, comme pour P, aucun code avant la revue de cette section). Le relevé du jour et le moteur supposent un gasoil sur **deux cuves** : `stockReelGoTotal` rend `null` si l'une des deux cuves manque. Un second site à **une seule cuve de gasoil ne peut donc pas saisir un total de gasoil**, ni voir un écart de gasoil. **Ce lot bloque l'ouverture du second site, pas l'inventaire.** La limite est déjà écrite dans le code : le commentaire de Paramètres Station dit que le nombre de cuves par carburant reste fixe parce que la table de relevé a des colonnes dédiées (`NEXUS-Parametres-Station-v1.html:776-784`), et que changer ce nombre est un chantier séparé touchant l'écran de relevé lui-même. Ce chantier, c'est C2.
+**Constat** (agent des pages, lot C #702, commentaire 7948078990 ; décision de Guardian 7965897906 : conception d'abord, comme pour P, aucun code avant la revue de cette section). Le relevé du jour et le moteur supposent un gasoil sur **deux cuves** : `stockReelGoTotal` rend `null` si l'une des deux cuves manque. Un second site à **une seule cuve de gasoil ne peut donc pas saisir un total de gasoil**, ni voir un écart de gasoil. **Ce lot bloque l'ouverture du second site, pas l'inventaire.** La limite est déjà écrite dans le code : le commentaire de Paramètres Station dit que le nombre de cuves par carburant reste fixe parce que la table de relevé a des colonnes dédiées (`NEXUS-Parametres-Station-v1.html:776-784`), et que changer ce nombre est un chantier séparé touchant l'écran de relevé lui-même. Ce chantier, c'est C2. Les trous de limite de remplissage et de réglages de commande relevés par Guardian relèvent du lot C, pas de cette section (voir lot C, commentaire 7969140410).
 
 #### 1.8.1 Audit fichier par fichier
 
@@ -360,9 +360,9 @@ Mutants : une longueur par défaut de 6 pour un produit ; remettre `POMPES` à c
 
 | Fichier | Lignes | Ce qui est supposé |
 |---|---|---|
-| `NEXUS-Carburants-v1.html` (relevé du jour) | 243 à 247 | liste des trois produits avec **libellé de cuve et capacités écrits en dur** et les deux champs du gasoil |
+| `NEXUS-Carburants-v1.html` (relevé du jour) | 244 à 246 | liste des trois produits avec **libellé de cuve et capacités écrits en dur** (le libellé du gasoil additionne ses deux cuves, l.245) et, pour le gasoil, les deux champs fixes |
 | `NEXUS-Carburants-v1.html` | 440 à 451, 698 à 706 | total du gasoil : somme des deux champs seulement s'ils sont tous les deux saisis ; `stockReelGoTotal` pour le dernier relevé |
-| `NEXUS-Carburants-v1.html` | 526 à 540 | deux champs de saisie pour le gasoil (`champ_go_cuve1`, `champ_go_cuve2`), libellés de cuve en dur |
+| `NEXUS-Carburants-v1.html` | 529 à 547 | deux champs de saisie pour le gasoil (`champ_go_cuve1`, `champ_go_cuve2`), **sous-libellés de cuve avec capacité en dur** (l.533 et l.537) ; les autres produits ont un champ unique |
 | `NEXUS-Carburants-v1.html` | 875 à 890, 1020 à 1028 | instantané du relevé et « valider tel quel » : les deux colonnes de gasoil |
 | `NEXUS-Releves-Piste-v1.html` | 300 à 305, 314 à 319, 450 à 466, 478 à 484 | jaugeage Veeder-Root : **quatre cuves écrites en dur** (produit, capacité, libellé, colonne), « prêt » seulement si **toutes** sont saisies, appariement de la lecture de l'écran par produit et capacité ; page aussi concernée par le lot P |
 | `NEXUS-Inventaire-v1.html` | 39 et 40 | **charge `nexus-carburant-moteur.js` et `nexus-carburant-donnees.js`** : toute modification de ces deux scripts impose de monter `?v=` sur cette page |
@@ -374,6 +374,20 @@ Mutants : une longueur par défaut de 6 pour un produit ; remettre `POMPES` à c
 **Épreuves et simulations qui figent les deux cuves.** Huit fichiers `test_*.js` nomment `stockReelGoTotal` ou les colonnes (par exemple `test_pont_jaugeage_carburant_inventaire.js`, `test_pont_reception_carburant_stock_20260821.js`, `test_chaine_temporelle_carburant_20260821.js`, `test_carburant_releve_versions_moteur.js`), plus deux fichiers de `simulations/`. Ils sont la base de l'épreuve d'égalité (1.8.3).
 
 **Ce qui n'est pas touché.** Les ventes par produit (`audits_caisse`), les cuves de la réception (déjà paramétrées par la configuration : `nexus-reception-moteur.js:91-114`), la commande carburant (elle lit déjà les produits actifs). Le détail du « GNR absent » et du repli sur `CUVES_PAR_DEFAUT` reste au lot C (1.4 et 1.6).
+
+#### 1.8.1 bis Consommateurs de la commande carburant et de Performance (Guardian 7969140410, point 3)
+
+Aucun des deux ne rappelle `stockReelGoTotal` lui-même : tous deux prennent le stock réel du gasoil **déjà calculé** par `nexus-carburant-donnees.js`. Le défaut se propage donc par une seule source.
+
+| Où | Lignes | Ce qui se passe avec une seule cuve de gasoil |
+|---|---|---|
+| `nexus-carburant-donnees.js` (source unique) | 466 à 477, 535 | `reelDuJour` du gasoil = `stockReelGoTotal(releveDuJour)` = **`null`** si `stock_reel_go_cuve2` est nulle ; `dernierReel` idem ; `stockPhysiqueAffiche` vaut alors `null` |
+| `nexus-carburant-donnees.js` (écart) | 510, 519, 1148 à 1159 | `calculerCarburant` reçoit `reelDuJour` nul : **plus d'écart de gasoil**, ni au jour ni dans l'historique |
+| `nexus-carburant-commande-donnees-core.js` | 286 à 298, 358 à 367, 387 à 393 | la commande lit `chargerControleJour` (« jamais un deuxième calcul du stock », l.15-16) ; `jaugeageL = r.reelDuJour` (l.358) est nul : **`stockActuelL` nul, `stockFiable` faux, `stockAncreCommandeFiable` faux** ; la commande du gasoil perd son ancre de stock réel |
+| `nexus-carburant-commande-donnees-core.js` | 446 à 457 | repli « dernier stock fiable connu » : `jaugeageL = r.dernierReel` (l.446), nul pour la même raison |
+| `NEXUS-Carburants-Pilotage-v1.html` (Performance) | 1582 à 1626, 1715, 1817, 1956 | stock affiché et pourcentage de remplissage lus de `stockPhysiqueAffiche` (nul : carte sans stock, pas de pourcentage) ; **l.1956 : un carburant actif dont le stock est nul rend le contrôle « incomplet »** ; autonomie du gasoil non calculable |
+
+**Ce que l'option A corrige** : une seule règle de calcul (`stockReelGoTotal` avec le nombre de cuves de la configuration) alimente `reelDuJour` et `dernierReel`, donc **toutes les lignes du tableau se corrigent sans être modifiées** : la commande, l'écart, l'historique et Performance reçoivent le total d'une cuve. **Ce que l'option A ne corrige pas** : l'ancre de stock de la commande reste faussée tant que le lot C ne rend pas la limite de remplissage saisissable (commentaire 7969140410, points 1 et 2). Les consommateurs sont à rejouer dans l'épreuve d'égalité (1.8.3) : situation du jour, commande (ancre) et carte de Performance du site pilote identiques avant et après.
 
 #### 1.8.2 Migration proposée (non écrite)
 
@@ -423,7 +437,8 @@ Données fictives, aucune capacité réelle : configuration avec deux produits a
 | Vérification | Attendu |
 |---|---|
 | Total du gasoil | 8 000 (somme des cuves configurées, une seule) ; jamais `null` à cause de la seconde colonne |
-| Écran du relevé du jour | un champ de sans plomb, un champ de gasoil, aucun champ de GNR, libellés et capacités lus de la configuration |
+| Écran du relevé du jour | un champ de sans plomb, un champ de gasoil, aucun champ de GNR, **libellés de produit (l.244 à 246) et de cuve (l.533, 537) construits depuis `cuves_carburants`**, aucune capacité écrite dans la page |
+| Commande et Performance | le gasoil du cas d'essai a un stock réel (`stockActuelL`, `stockAncreCommandeFiable` vrai, carte de Performance avec stock et pourcentage), contrôle non « incomplet » |
 | Saisie du seul champ de gasoil | enregistrée, total calculé, écart du gasoil affiché si les ventes existent |
 | Instantané et « valider tel quel » | pas de seconde cuve réclamée ; aucun diff parasite sur la seconde colonne |
 | Pont Réception | une mesure de la cuve unique de gasoil va dans la première colonne ; une mesure d'une cuve **inconnue** est refusée avec un message, aucune écriture |
@@ -443,7 +458,7 @@ Données fictives, aucune capacité réelle : configuration avec deux produits a
 | Étape | Contenu | Dépend de |
 |---|---|---|
 | C2-1 | moteur : total par cuves configurées (paramètre, défaut deux), garde du pont Réception contre une cuve inconnue ; données : le nombre de cuves passé aux appelants ; épreuve d'égalité et mutants | lot C (#702) : lecture de la configuration sans repli, drapeau « à configurer » |
-| C2-2 | page relevé du jour et relevés piste (jaugeage) : champs, libellés et capacités lus de la configuration | C2-1 ; lot P (#703) pour la page des relevés piste (même fichier) |
+| C2-2 | page relevé du jour (**champs et libellés construits depuis `cuves_carburants`** : l.244 à 246, 533, 537, Guardian point 4) et relevés piste (jaugeage) : champs, libellés et capacités lus de la configuration | C2-1 ; lot P (#703) pour la page des relevés piste (même fichier) |
 | C2-3 | détail du jaugeage d'Inventaire et `?v=` des neuf pages | C2-1, fin de l'inventaire, revue de Guardian |
 
 **Ordre** : après C (#702) et P (#703), après l'inventaire. C2 ne dépend pas de P pour le calcul ; il touche la même page des relevés piste, d'où l'ordre. C2 est **obligatoire avant l'ouverture du second site**.
@@ -573,6 +588,7 @@ Pas de migration de schéma ni de données : la colonne `station_config.cuves_ca
 13. **Lot C : `CUVES_PAR_DEFAUT` et l'ancien chargeur retirés dans un petit lot après l'inventaire** (point 1 de l'agent des pages accepté).
 14. **Lot C : l'hypothèse provisoire de Cuves (produits de la configuration) est retirée avec le lot P (#703)** (point 3 accepté).
 15. **Lot C2 ajouté à cette fiche** (section 1.8) : conception d'abord, aucun code avant la revue de Guardian ; bloque l'ouverture du second site, pas l'inventaire ; attend la fin de l'inventaire.
+16. **Lot C2 : « obligatoire avant l'ouverture », confirmé (Guardian 7969140410, 22/12).** Les points 1 et 2 du même commentaire (limite de remplissage, section « Commande carburant ») vont au lot C, pas à la fiche.
 
 ### 4.2 Décisions encore ouvertes
 
