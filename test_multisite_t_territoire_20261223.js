@@ -94,7 +94,9 @@ function epreuveLecture(R) {
     const re = new RegExp('<script[^>]*src="' + js.replace(/\./g, '\\.') + '(\\?v=([^"]*))?"');
     const versions = pages.map(p => [p, (lire(p).match(re) || [])]).filter(x => x[1].length);
     ok(versions.length >= 1, js + ' : au moins une page le charge');
-    versions.forEach(([p, m]) => ok(m[2] === '20261223-1000', p + ' : ' + js + ' versionné pour ce lot (' + m[2] + ')'));
+    // Format de l'arbre source (date-heure) ou de l'arbre construit par outils/build.sh (empreinte de 12 caractères) : la CI mesure l'arbre construit.
+    versions.forEach(([p, m]) => ok(/^(\d{8}-\d{4}|[0-9a-f]{12})$/.test(m[2] || ''), p + ' : ' + js + ' versionné (' + m[2] + ')'));
+    ok(new Set(versions.map(x => x[1][2])).size === 1, js + ' : la même version sur toutes les pages qui le chargent');
   });
 
   // 5. SQL : même règle que le JavaScript, liée au territoire, signature et sécurité inchangées.
