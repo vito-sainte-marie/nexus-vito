@@ -116,7 +116,7 @@ function fauxServeur(lecture) {
       const o = s.obs[args.p_tournee];
       if (!o) return Promise.resolve(erreur('valeur_invalide', 'tournée absente'));
       const par = { A: 0, B: 0, C: 0, D: 0, E: 0 }; Object.values(o).forEach((c) => { par[c]++; });
-      return Promise.resolve({ error: null, data: { site: args.p_site, tournee: args.p_tournee, observations: s.obsForce != null ? s.obsForce : Object.keys(o).length, anomalies: par.B + par.C + par.D + par.E, par_cas: par } });
+      return Promise.resolve({ error: null, data: { site: args.p_site, tournee: args.p_tournee, observations: s.obsForce != null ? s.obsForce : Object.keys(o).length, anomalies: s.anomaliesForce != null ? s.anomaliesForce : par.B + par.C + par.D + par.E, par_cas: par } });
     }
     return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function ' + nom } });
   };
@@ -181,7 +181,21 @@ async function epreuves(src) {
   const iBarre = p.indexOf('id="barre"'), iFin = p.indexOf('data-act="fin"'), iContenu = p.indexOf('id="contenu"');
   if (!(iBarre > 0 && iFin > iBarre && iFin < iContenu)) ko('« Fin des scans » est dans la barre haute');
   if (!/\.barre\{flex-wrap:wrap;position:sticky;top:0;z-index:5\}/.test(p)) ko('la barre reste en haut (collante)');
-  if (!/\.barre \.fin\{min-height:44px;/.test(p)) ko('cible de 44 px');
+  if (!/\.barre \.btn\.fin\{min-height:44px;/.test(p)) ko('cible de 44 px');
+  // Règle effective du bouton « Fin des scans » (#btnFin, class « btn sm fin », dans .barre) : cascade simplifiée par spécificité puis ordre. CALCUL, pas mesure (aucun navigateur).
+  { const css = (p.match(/<style>([\s\S]*?)<\/style>/) || [, ''])[1], el = { classes: ['btn', 'sm', 'fin'], id: 'btnFin', parent: ['barre'] };
+    let meilleur = null, rang = 0;
+    for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+      const mh = /(?:^|;|\s)min-height:\s*(\d+)px/.exec(m[2]); if (!mh) continue;
+      for (const sel of m[1].split(',').map((x) => x.trim())) {
+        const parts = sel.split(/\s+/), cible = parts[parts.length - 1], anc = parts.slice(0, -1);
+        const cls = [...cible.matchAll(/\.([\w-]+)/g)].map((x) => x[1]), id = (/#([\w-]+)/.exec(cible) || [])[1];
+        if (/^[a-z]/.test(cible) || !cls.every((c) => el.classes.includes(c)) || (id && id !== el.id)) continue;
+        if (!anc.every((a) => /^\.[\w-]+$/.test(a) && el.parent.includes(a.slice(1)))) continue;
+        const spec = [(id ? 1 : 0), cls.length + anc.length].reduce((a, b) => a * 1000 + b, 0); rang++;
+        if (!meilleur || spec >= meilleur.spec) meilleur = { spec, h: +mh[1], sel };
+      } }
+    if (!meilleur || meilleur.h < 44) ko('#btnFin : la règle effective donne ' + (meilleur ? meilleur.h + ' px (' + meilleur.sel + ')' : 'aucune hauteur') + ', il faut 44 px'); }
   if (/<button type="button" class="btn bloc" data-act="fin">/.test(p)) ko('plus de bouton en bas de page');
   if (!p.includes("document.getElementById('btnFin').textContent=V.scan.fin;")) ko('le bouton porte le libellé du lexique');
   // Bilan : références lues = reconnues + signalées ; signalées = B + C + D + E ; une lecture répétée compte une fois.
@@ -200,6 +214,18 @@ async function epreuves(src) {
     if (!h.includes('Une référence lue plusieurs fois n’est comptée qu’une fois.')) ko('bilan : dit que la référence compte une fois');
     if (/anomalies? enregistrées?/.test(h) || /Aucune anomalie enregistrée/.test(h)) ko('bilan : plus de deuxième compteur « anomalies » à côté des signalées');
     if (!/<ul class="liste sous"/.test(m.racine())) ko('bilan : le détail B à E est sous « Signalées »'); }
+  // Écart volontaire : le serveur compte 7 ANOMALIES alors que les observations par cas n'en font que 1 (une anomalie déjà ouverte avant la tournée, deux observations d'un même cas...).
+  // Le bilan doit rester exact : « Signalées » = B + C + D + E, lues = reconnues + signalées, quoi que dise d.anomalies.
+  { const m = await demarre(src); m.serveur.anomaliesForce = 7; m.cc.reconnaitre(CODES.a, false); await tick(8); m.cc.reconnaitre(CODES.c, false); await tick(8);
+    m.clic('fin'); await tick(8);
+    const h = sansTags(m.racine()).replace(/\s+/g, ' ');
+    const nb = (lib) => { const x = new RegExp(lib + ' (\\d+)').exec(h); return x ? +x[1] : null; };
+    const lus = /(\d+) références? lues?/.exec(h), S = nb('Signalées'), A = nb('Reconnus'), sous = ['Classement à vérifier', 'Sans catégorie', 'Non identifiés', 'Plusieurs correspondances'].map(nb);
+    if (!lus || S === null || A === null || sous.some((x) => x === null)) ko('bilan (écart anomalies/cas) : nombres absents : ' + h);
+    else {
+      if (S !== sous.reduce((a, b) => a + b, 0)) ko('bilan : avec 7 anomalies côté serveur, « Signalées » (' + S + ') doit rester la somme des quatre sous-lignes (' + sous.join('+') + ')');
+      if (+lus[1] !== A + S) ko('bilan : lues = reconnues + signalées doit tenir malgré l\'écart (' + lus[1] + ' / ' + A + ' + ' + S + ')');
+    } }
   if (rejets.length) ko('rejets non captés : ' + rejets.join(' | '));
   return r;
 }
@@ -208,10 +234,12 @@ function muter(cle, de, vers) { const s = SOURCES[cle]; if (s.split(de).length !
 const MUTANTS = [
   ['bouton remis en bas de page', () => muter('page', "<p class=\"mid\">'+esc(V.scan.aideBas)+'</p>';", "<p class=\"mid\">'+esc(V.scan.aideBas)+'</p><button type=\"button\" class=\"btn bloc\" data-act=\"fin\">'+esc(V.scan.fin)+'</button>';")],
   ['barre non collante', () => muter('page', 'flex-wrap:wrap;position:sticky;top:0;z-index:5', 'flex-wrap:wrap')],
-  ['cible sous 44 px', () => muter('page', '.barre .fin{min-height:44px;', '.barre .fin{min-height:36px;')],
+  ['cible sous 44 px', () => muter('page', '.barre .btn.fin{min-height:44px;', '.barre .btn.fin{min-height:36px;')],
+  ['règle 44 px battue par .btn.sm (retour à .barre .fin)', () => muter('page', '.barre .btn.fin{min-height:44px;', '.barre .fin{min-height:44px;')],
+  ['signalées reprises de d.anomalies (retour au défaut)', () => muter('page', "<b>'+((pc.B||0)+(pc.C||0)+(pc.D||0)+(pc.E||0))+'</b></li></ul>'", "<b>'+(d.anomalies||0)+'</b></li></ul>'")],
   ['bouton sans libellé', () => muter('page', "document.getElementById('btnFin').textContent=V.scan.fin;", '')],
   ['bouton hors de la barre', () => muter('page', '<button type="button" class="btn sm fin" data-act="fin" id="btnFin"></button>', '')],
-  ['signalées différentes de B+C+D+E', () => muter('page', "<b>'+(d.anomalies||0)+'</b>", "<b>'+((d.anomalies||0)+1)+'</b>")],
+  ['signalées différentes de B+C+D+E', () => muter('page', "<b>'+((pc.B||0)+(pc.C||0)+(pc.D||0)+(pc.E||0))+'</b></li></ul>'", "<b>'+((pc.B||0)+(pc.C||0)+(pc.D||0)+(pc.E||0)+1)+'</b></li></ul>'")],
   ['reconnues recalculées à tort', () => muter('page', "<b>'+(pc.A||0)+'</b></li><li class=\"ligne2\"><span>'+esc(V.recap.signalees)", "<b>'+((pc.A||0)+1)+'</b></li><li class=\"ligne2\"><span>'+esc(V.recap.signalees)")],
   ['note « une seule fois » retirée', () => muter('page', "esc(V.recap.unefois)", "''")],
   ['détail B à E à plat', () => muter('page', '<ul class="liste sous"', '<ul class="liste"')],

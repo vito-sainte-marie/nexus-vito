@@ -45,7 +45,7 @@
   .barre{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px;border-bottom:1px solid var(--t-line);background:var(--t-panel);min-height:48px}
   /* La barre reste en haut de l'écran (clavier ouvert compris) et porte « Fin des scans » : le geste ne dépend plus du bas de page. */
   .barre{flex-wrap:wrap;position:sticky;top:0;z-index:5}
-  .barre .fin{min-height:44px;margin-left:auto;order:2}
+  .barre .btn.fin{min-height:44px;margin-left:auto;order:2} /* .btn.sm (0,2,0) vient plus bas : trois classes pour l'emporter sans !important */
   .barre #btnQuitter{min-height:44px}
   .barre b{font:600 14px var(--t-sans)}
   .barre .mid{color:var(--t-mid);font-size:13px}
@@ -359,7 +359,7 @@ function ecranRecap(){
     if(!r.ok){racine.innerHTML=blocErreur(r,'fin');return;}
     var d=r.data||{},pc=d.par_cas||{};
     var h='<section class="carte"><p class="q">'+esc(V.recap.question)+'</p><div class="gros">'+esc(V.recap.lus(d.observations||0))+'</div><p class="mid" style="margin-top:6px">'+esc(V.recap.unefois)+'</p>'+
-      '<ul class="liste"><li class="ligne2"><span>'+esc(V.recap.parCas.A)+'</span><b>'+(pc.A||0)+'</b></li><li class="ligne2"><span>'+esc(V.recap.signalees)+'</span><b>'+(d.anomalies||0)+'</b></li></ul>'+
+      '<ul class="liste"><li class="ligne2"><span>'+esc(V.recap.parCas.A)+'</span><b>'+(pc.A||0)+'</b></li><li class="ligne2"><span>'+esc(V.recap.signalees)+'</span><b>'+((pc.B||0)+(pc.C||0)+(pc.D||0)+(pc.E||0))+'</b></li></ul>'+
       '<ul class="liste sous" aria-label="'+esc(V.recap.signalees)+'">'+['B','C','D','E'].map(function(k){return '<li class="ligne2"><span>'+esc(V.recap.parCas[k])+'</span><b>'+(pc[k]||0)+'</b></li>';}).join('')+'</ul></section>'+
       '<button type="button" class="btn prim bloc" data-act="nouvelle">'+esc(V.recap.nouveau)+'</button><a class="btn bloc" href="NEXUS-Produits-v1.html">'+esc(V.page.retour)+'</a>';
     racine.innerHTML=h;tournee=null;
