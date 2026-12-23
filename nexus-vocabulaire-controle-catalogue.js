@@ -60,7 +60,8 @@
       D: {
         etiquette: 'Non identifié',
         codeLu: function (code) { return 'Code lu : ' + code; },
-        aucun: 'Aucun produit ne porte ce code.',
+        aucun: 'Code absent du catalogue. C’est peut-être un autre code d’un article existant.',
+        suggestionsTitre: 'Articles du même fabricant',
         champDesignation: 'Désignation saisie',
         placeholderDesignation: 'Nom du produit',
         correspondances: 'Correspondances potentielles',
