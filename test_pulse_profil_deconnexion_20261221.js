@@ -41,7 +41,7 @@ function monter(app, vw, vh, rSommaire) {
 // ---- Session ----
 function sessionVm(app, nexusClient) {
   const code = bloc(app, '  // ---- SESSION DU PROFIL', '  // ---- FIN DE LA SESSION DU PROFIL ----');
-  const el = {}; ['pulsePastille', 'pulsePastilleMenu', 'pulseSessionTexte', 'pulseStatutTexte', 'pulseSession'].forEach(id => { el[id] = faux({ className: 'pulse-pastille pulse-pastille--attente', textContent: 'Session' }); });
+  const el = {}; ['pulsePastille', 'pulseSessionTexte', 'pulseSession'].forEach(id => { el[id] = faux({ className: 'pulse-pastille pulse-pastille--attente', textContent: 'Session' }); });
   const ctx = { document: { getElementById: id => el[id] || null }, console };
   if (nexusClient) ctx.nexusClient = nexusClient;
   vm.runInNewContext(code, ctx); return { el, ctx };
@@ -61,7 +61,7 @@ function epreuves(S) {
   const E = []; const ep = (n, f) => E.push([n, f]); const h = S.app;
   const regle = (sel) => { const m = h.match(new RegExp('(?:^|\\n)\\s*' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); return m ? m[1] : null; };
   const panneauHtml = () => bloc(h, '<summary class="pulse-session"', '</details>');
-  const cssNouveau = () => bloc(h, '/* PULSE-PROFIL-PREMIUM', "  .pulse-statut{display:flex;");
+  const cssNouveau = () => bloc(h, '/* PULSE-PROFIL-PREMIUM', "  body.pulse-gestion .nexus-build-estampille{display:none");
 
   // ---------- cause et panneau non coupé (conservés de #688) ----------
   ep('P1 le bandeau coupe ce qui dépasse (nexus-entete.css) : le panneau est donc fixe au viewport, au-dessus du contenu suivant', () => {
@@ -109,17 +109,22 @@ function epreuves(S) {
     const hs = [];
     const vivant = { auth: { getSession: async () => ({ data: { session: { user: { id: 'u' } } } }), onAuthStateChange: f => { hs.push(f); } } };
     let v = sessionVm(S.app, vivant); await attendre();
-    assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Connecté'); assert.strictEqual(v.el.pulsePastille.className, 'pulse-pastille'); assert.strictEqual(v.el.pulseStatutTexte.textContent, 'Connecté');
+    assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Connecté'); assert.strictEqual(v.el.pulsePastille.className, 'pulse-pastille');
     hs[0]('SIGNED_OUT', null); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Déconnecté'); assert.ok(/pulse-pastille--hors/.test(v.el.pulsePastille.className)); assert.ok(/déconnecté/.test(v.el.pulseSession.attrs['aria-label']));
     hs[0]('SIGNED_IN', { user: {} }); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Connecté');
-    const mort = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {} } }; v = sessionVm(S.app, mort); await attendre();
+    // Jamais « Déconnecté » avant la déconnexion effective : un événement sans session qui n'est pas SIGNED_OUT ne change rien.
+    for (const evt of ['TOKEN_REFRESHED', 'INITIAL_SESSION', 'USER_UPDATED']) { hs[0](evt, null); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Connecté', evt + ' sans session ne dit pas Déconnecté'); assert.strictEqual(v.el.pulsePastille.className, 'pulse-pastille'); }
+    // « Connecté » n'est écrit qu'une fois dans le profil : le panneau ne porte plus de second statut.
+    const hh = S.app; assert.ok((hh.match(/id="pulseSessionTexte"/g) || []).length === 1 && !/id="pulseStatutTexte"|id="pulsePastilleMenu"/.test(hh));
+    const hm = []; const mort = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: f => { hm.push(f); } } }; v = sessionVm(S.app, mort); await attendre();
     assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Déconnecté');
+    hm[0]('INITIAL_SESSION', null); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Déconnecté', 'un événement sans session ne fabrique pas « Connecté »');
     const casse = { auth: { getSession: async () => { throw new Error('x'); }, onAuthStateChange() {} } }; v = sessionVm(S.app, casse); await attendre(); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Session', 'lecture impossible : rien de fabriqué');
     v = sessionVm(S.app, null); await attendre(); assert.strictEqual(v.el.pulseSessionTexte.textContent, 'Session'); });
   ep('S2 le balisage de départ n\'affirme aucun état (« Session », pastille d\'attente) ; montrerSession n\'est appelée qu\'avec une valeur de sessionActive', () => {
     const s = bloc(h, '<summary class="pulse-session"', '</summary>'); assert.ok(/pulse-pastille--attente/.test(s) && />Session</.test(s) && !/Connecté|Déconnecté/.test(s));
-    const code = bloc(h, '  // ---- SESSION DU PROFIL', '  // ---- FIN DE LA SESSION DU PROFIL ----'); const appels = code.match(/montrerSession\(/g) || []; assert.strictEqual(appels.length, 3);
-    assert.strictEqual((code.match(/montrerSession\(sessionActive\(/g) || []).length, 2); assert.ok(/function sessionActive\(session\) \{ return !!\(session && session\.user\); \}/.test(code)); assert.ok(!/etat\s*===\s*'/.test(code), 'aucune comparaison de chaîne d\'état');
+    const code = bloc(h, '  // ---- SESSION DU PROFIL', '  // ---- FIN DE LA SESSION DU PROFIL ----'); const appels = code.match(/montrerSession\(/g) || []; assert.strictEqual(appels.length, 4);
+    assert.strictEqual((code.match(/montrerSession\(sessionActive\(/g) || []).length, 1); assert.ok(/evenement === 'SIGNED_OUT'\) montrerSession\(false\)/.test(code) && (code.match(/montrerSession\(false\)/g) || []).length === 1); assert.ok(/function sessionActive\(session\) \{ return !!\(session && session\.user\); \}/.test(code)); assert.ok(!/etat\s*===\s*'/.test(code), 'aucune comparaison de chaîne d\'état');
     assert.ok(/\.pulse-pastille\.pulse-pastille--hors[^{]*\{[^}]*background:var\(--text-mid\); animation:none;/.test(h)); });
 
   // ---------- libellés ----------
@@ -129,7 +134,7 @@ function epreuves(S) {
     assert.ok(!/<summary[^>]*>[\s\S]*?Profil[\s\S]*?<\/summary>/.test(h)); const th = fs.readFileSync('nexus-theme.js', 'utf8'); ['Sombre', 'Jour', 'Auto'].forEach(x => assert.ok(th.includes("'" + x + "'"), x)); });
   ep('L2 structure de la maquette : tête (avatar, identité, session, croix), Apparence, quatre entrées dans l\'ordre, informations techniques, déconnexion', () => {
     const p = panneauHtml();
-    const pos = ['class="pp-tete"', 'id="pulseAvatar"', 'id="pulseIdentite"', 'id="pulseStatut"', 'id="pulseFermer"', '>Apparence<', 'id="pulseAffichage"', 'id="pulseParametres"', 'id="pulseChangerPoste"', 'id="pulseProgression"', 'id="pulseVueBureau"', 'id="pulseTechBascule"', 'id="pulseTechListe"', 'id="pulseTechRefs"', 'class="pulse-profil-sortie"', 'id="pulseDeconnexion"'].map(x => p.indexOf(x));
+    const pos = ['class="pp-tete"', 'id="pulseAvatar"', 'id="pulseIdentite"', 'id="pulseFermer"', '>Apparence<', 'id="pulseAffichage"', 'id="pulseParametres"', 'id="pulseChangerPoste"', 'id="pulseProgression"', 'id="pulseVueBureau"', 'id="pulseTechBascule"', 'id="pulseTechListe"', 'id="pulseTechRefs"', 'class="pulse-profil-sortie"', 'id="pulseDeconnexion"'].map(x => p.indexOf(x));
     assert.ok(pos.every(x => x >= 0), JSON.stringify(pos)); for (let i = 1; i < pos.length; i++) assert.ok(pos[i] > pos[i - 1], 'ordre rompu à ' + i);
     assert.ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\); NexusTheme\.brancherMenu\(aff\);/.test(h)); });
   ep('L2 le sélecteur reste celui de nexus-theme.js : ni balisage ni style copiés dans Pulse ; pictogrammes ajoutés après coup, Apparence en titre', () => {
@@ -265,8 +270,10 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('S1 déconnexion directe sur le bouton (attribut)', '<summary class="pulse-session" id="pulseSession"', '<summary class="pulse-session" onclick="nexusLogout()" id="pulseSession"');
   await mut('S2 état fabriqué : toujours connecté', 'function sessionActive(session) { return !!(session && session.user); }', 'function sessionActive(session) { return true; }');
   await mut('S2 état lu d\'une variable visuelle', "montrerSession(sessionActive(r && r.data && r.data.session));", 'montrerSession(true);');
-  await mut('S2 plus de suivi de la session (onAuthStateChange)', 'nexusClient.auth.onAuthStateChange((evenement, session) => montrerSession(sessionActive(session)));', '');
-  await mut('S2 événement sans lecture de la session', 'montrerSession(sessionActive(session)));', 'montrerSession(true));');
+  await mut('S2 plus de suivi de la session (onAuthStateChange)', "nexusClient.auth.onAuthStateChange((evenement, session) => { if (evenement === 'SIGNED_OUT') montrerSession(false); else if (sessionActive(session)) montrerSession(true); });", '');
+  await mut('S2 tout événement sans session dit Déconnecté', "if (evenement === 'SIGNED_OUT') montrerSession(false);", "if (!sessionActive(session)) montrerSession(false);");
+  await mut('S2 second statut dans le panneau', '<div class="pp-id"><p class="pp-nom" id="pulseIdentite">Mon profil</p>', '<div class="pp-id"><p class="pp-nom" id="pulseIdentite">Mon profil</p><span id="pulseSessionTexte">Connecté</span>');
+  await mut('S2 événement sans lecture de la session', 'else if (sessionActive(session)) montrerSession(true);', 'else montrerSession(true);');
   await mut('S2 balisage de départ affirme « Connecté »', '<span id="pulseSessionTexte">Session</span>', '<span id="pulseSessionTexte">Connecté</span>');
   await mut('S2 la lecture impossible fabrique un état', '    } catch (e) {}\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL', "    } catch (e) { montrerSession(true); }\n  })();\n  // ---- FIN DE LA SESSION DU PROFIL");
   await mut('S2 le mot « Déconnecté » devient « Connecté »', "const mot = ok ? 'Connecté' : 'Déconnecté';", "const mot = 'Connecté';");
