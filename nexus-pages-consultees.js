@@ -36,6 +36,12 @@
     } catch (e) { return { etat: 'erreur' }; }
   }
 
+  // « 10/12 » : jour et mois dans le fuseau de la station.
+  function dateJM(iso, fuseau) {
+    if (!iso) return '';
+    try { return new Intl.DateTimeFormat('fr-FR', { timeZone: fuseau || undefined, day: '2-digit', month: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; }
+  }
+
   function periodesHtml(L, actif) {
     return '<div class="pc-periodes" role="group" aria-label="' + esc(L.periode.groupe) + '">' + PERIODES.map(function (j) {
       return '<button type="button" class="pc-periode" data-jours="' + j + '" aria-pressed="' + (j === actif ? 'true' : 'false') + '">' + esc(L.periode[j]) + '</button>';
@@ -44,16 +50,22 @@
 
   function ligneHtml(L, p, fuseau, i) {
     const aucune = !p.jours;
-    return '<li class="pc-ligne" data-employee="' + esc(p.employee_id) + '">'
+    return '<li class="pc-ligne" data-employee="' + esc(p.employee_id) + '"' + (p.ouvertures === null || p.ouvertures === undefined ? '' : ' data-ouvertures="' + esc(p.ouvertures) + '"') + '>'
       + '<div class="pc-ligne-tete"><span class="pc-nom">' + esc(p.nom) + '</span>'
       + (aucune ? '' : '<button type="button" class="pc-voir" aria-expanded="false" aria-controls="pc-detail-' + i + '" data-nom="' + esc(p.nom) + '">' + esc(L.ligne.voir) + '</button>') + '</div>'
       + '<p class="pc-valeurs">' + (aucune ? esc(L.ligne.aucune)
-        : '<span class="pc-jours">' + esc(L.ligne.jours(p.jours)) + '</span><span class="pc-derniere">' + esc(L.ligne.derniere(dateCourte(p.derniere, fuseau))) + '</span>') + '</p>'
+        : '<span class="pc-jours">' + esc(L.ligne.jours(p.jours)) + '</span>' + (p.ouvertures === null || p.ouvertures === undefined ? '' : '<span class="pc-ouvertures">' + esc(L.ligne.ouvertures(p.ouvertures)) + '</span>') + '<span class="pc-derniere">' + esc(L.ligne.derniere(dateCourte(p.derniere, fuseau))) + '</span>') + '</p>'
       + (aucune ? '' : '<div class="pc-detail" id="pc-detail-' + i + '" role="region" aria-label="' + esc(L.detail.region(p.nom)) + '" hidden></div>')
       + '</li>';
   }
 
-  // Le corps de la page : période, phrases de portée, liste. États : vide (suivi non commencé ou période non couverte et personne), liste.
+  // L'aide discrète : les réserves du suivi, repliées. Le dénominateur y est défini ; la première date vient de la fonction.
+  function aideHtml(m, L) {
+    const A = L.aide, premiere = m.depuis ? A.premiere(dateJour(m.depuis, m.fuseau)) : A.aucunePremiere;
+    return '<details class="pc-aide"><summary>' + esc(A.titre) + '</summary><ul>' + [A.utilisateurs, A.retention, A.duree, A.minimum, A.tranche, premiere].map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+  }
+
+  // Le corps de la page : période, en-tête, aide, liste. États : vide (suivi non commencé ou période non couverte et personne), liste.
   function pageHtml(m, L) {
     const personnes = m.personnes;
     const sansRien = (m.ouvert === 0 && !m.couverte);
@@ -61,18 +73,17 @@
     if (sansRien) {
       h += '<p class="pc-etat" data-etat-page="vide" role="status">' + esc(m.depuis ? L.vide(dateJour(m.depuis, m.fuseau)) : L.videSansLigne) + '</p>';
     } else {
-      h += '<p class="pc-synthese">' + esc(L.synthese(m.ouvert, m.total, m.jours)) + '</p>';
+      h += '<p class="pc-synthese">' + esc(L.synthese(m.ouvert, m.total)) + '</p><p class="pc-portee pc-couverture">' + esc(L.couverture(m.jours, m.couverte, dateJM(m.depuis, m.fuseau))) + '</p>';
     }
-    h += '<p class="pc-portee">' + esc(L.portee) + '</p><p class="pc-portee">' + esc(L.minimum) + '</p>';
-    if (!sansRien && !m.couverte && m.depuis) h += '<p class="pc-portee">' + esc(L.debut(dateJour(m.depuis, m.fuseau))) + '</p>';
+    h += aideHtml(m, L);
     if (!sansRien) h += '<ul class="pc-liste">' + personnes.map(function (p, i) { return ligneHtml(L, p, m.fuseau, i); }).join('') + '</ul>';
     return h + '</section>';
   }
 
-  function detailHtml(L, lecture, fuseau) {
+  function detailHtml(L, lecture, fuseau, ouvertures) {
     if (lecture.etat === 'erreur') return '<p class="pc-etat" role="status">' + esc(L.detail.erreur) + '</p>';
     if (!lecture.lignes.length) return '<p class="pc-etat">' + esc(L.detail.vide) + '</p>';
-    return '<p class="pc-portee">' + esc(L.detail.limite) + '</p><ul class="pc-pages">' + lecture.lignes.map(function (l) {
+    return '<p class="pc-portee">' + esc(L.detail.limite(ouvertures, LIMITE_DETAIL)) + '</p><ul class="pc-pages">' + lecture.lignes.map(function (l) {
       // Nom de l'écran tel que le menu le donne ; un identifiant inconnu reste affiché tel quel, en texte secondaire (jamais vide, jamais caché).
       var nom = (typeof L.libellePage === 'function') ? L.libellePage(l.page) : null;
       var page = nom ? '<span class="pc-page">' + esc(nom) + '</span>' : '<span class="pc-page pc-page--brut">' + esc(l.page) + '</span>';
@@ -84,5 +95,5 @@
     return '<div class="pc-erreur" data-etat-page="erreur" role="status"><p>' + esc(L.erreur) + '</p><button type="button" class="pc-btn" id="pcReessayer">' + esc(L.reessayer) + '</button></div>';
   }
 
-  global.NexusPagesConsultees = { PERIODES: PERIODES, LIMITE_DETAIL: LIMITE_DETAIL, lireResume: lireResume, lireDetail: lireDetail, pageHtml: pageHtml, detailHtml: detailHtml, erreurHtml: erreurHtml, periodesHtml: periodesHtml, dateCourte: dateCourte, dateJour: dateJour };
+  global.NexusPagesConsultees = { PERIODES: PERIODES, LIMITE_DETAIL: LIMITE_DETAIL, lireResume: lireResume, lireDetail: lireDetail, pageHtml: pageHtml, detailHtml: detailHtml, erreurHtml: erreurHtml, periodesHtml: periodesHtml, dateCourte: dateCourte, dateJour: dateJour, dateJM: dateJM };
 })(typeof window !== 'undefined' ? window : globalThis);

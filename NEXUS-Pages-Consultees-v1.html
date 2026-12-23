@@ -29,7 +29,7 @@ body{display:flex; justify-content:center;}
 .app{width:100%; max-width:760px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
 .header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
 .menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); text-decoration:none;}
-.menu-btn:focus-visible,.pc-periode:focus-visible,.pc-voir:focus-visible,.pc-btn:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.menu-btn:focus-visible,.pc-periode:focus-visible,.pc-voir:focus-visible,.pc-btn:focus-visible,.pc-aide summary:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .sous{font-size:14px; color:var(--t-mid); margin-top:2px;}
 #corps{margin-top:14px;}
 .pc-periodes{display:flex; gap:8px; margin-bottom:12px;}
@@ -54,6 +54,10 @@ body{display:flex; justify-content:center;}
 .pc-quand{color:var(--t-mid); font-variant-numeric:tabular-nums; flex-shrink:0;}
 .pc-erreur{margin-top:14px; font-size:14.5px; border:1px solid var(--t-amber); border-radius:8px; padding:12px; line-height:1.5;}
 .pc-erreur .pc-btn{margin-top:8px;}
+.pc-aide{margin-top:6px;}
+.pc-aide summary{display:flex; align-items:center; min-height:44px; font-size:13px; font-weight:600; color:var(--t-mid); cursor:pointer;}
+.pc-aide ul{list-style:disc; padding-left:20px; font-size:12.5px; color:var(--t-mid); line-height:1.5;}
+.pc-aide li{padding:2px 0;}
 .pc-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
 @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
 </style>
@@ -85,8 +89,8 @@ body{display:flex; justify-content:center;}
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-vocabulaire-pages-consultees.js?v=20261223pc3-lib"></script>
-<script src="nexus-pages-consultees.js?v=20261223pc2"></script>
+<script src="nexus-vocabulaire-pages-consultees.js?v=20261224pc4-lib"></script>
+<script src="nexus-pages-consultees.js?v=20261224pc4"></script>
 <script>
 (function () {
   'use strict';
@@ -124,7 +128,8 @@ body{display:flex; justify-content:center;}
     voir.setAttribute('aria-expanded', 'true'); voir.textContent = L.ligne.masquer; zone.hidden = false;
     if (zone.getAttribute('data-lu') === '1') return;
     const lecture = await M.lireDetail(nexusClient, MODELE, voir.closest('.pc-ligne').getAttribute('data-employee'));
-    zone.innerHTML = M.detailHtml(L, lecture, MODELE.fuseau);
+    const att = voir.closest('.pc-ligne').getAttribute('data-ouvertures');
+    zone.innerHTML = M.detailHtml(L, lecture, MODELE.fuseau, att === null ? null : Number(att));
     if (lecture.etat === 'ok') zone.setAttribute('data-lu', '1');
   });
   // Échap referme le dépli et rend le focus à son bouton.

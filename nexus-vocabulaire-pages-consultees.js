@@ -9,26 +9,38 @@
     surtitre: 'NEXUS · Station',
     sous: 'Qui a ouvert NEXUS, et quand.',
     periode: { groupe: 'Période', 7: '7 jours', 30: '30 jours', 90: '90 jours' },
-    // « 11 personnes sur 14 ont ouvert NEXUS sur les 30 derniers jours. »
-    synthese: function (ouvert, total, jours) {
-      return (ouvert > 1 ? ouvert + ' personnes sur ' + total + ' ont' : ouvert + ' personne sur ' + total + ' a') + ' ouvert NEXUS sur les ' + jours + ' derniers jours.';
+    // « 8 / 12 utilisateurs · ouverture enregistrée » : le dénominateur est défini dans l'aide (comptes actifs de la station, hors comptes de test).
+    synthese: function (ouvert, total) { return ouvert + ' / ' + total + ' ' + (total > 1 ? 'utilisateurs' : 'utilisateur') + ' · ouverture enregistrée'; },
+    // Période réellement couverte : « depuis le 10/12 » quand le suivi a commencé après le début de la période, jamais « 30 jours » dans ce cas.
+    couverture: function (jours, couverte, depuisJM) { return (!couverte && depuisJM) ? 'Depuis le ' + depuisJM : 'Sur les ' + jours + ' derniers jours'; },
+    aide: {
+      titre: 'À savoir',
+      utilisateurs: 'Utilisateurs : les comptes actifs de la station, hors comptes de test.',
+      retention: 'Le suivi garde 90 jours.',
+      duree: 'Il ne dit pas combien de temps une page reste ouverte.',
+      minimum: 'Une ouverture dont l’écriture échoue n’est pas comptée : les chiffres sont des minimums.',
+      tranche: 'Une même page ouverte plusieurs fois dans la même tranche de 5 minutes compte une fois.',
+      premiere: function (date) { return 'Première ouverture enregistrée sur la station : ' + date + '.'; },
+      aucunePremiere: 'Aucune ouverture n’est encore enregistrée sur la station.',
     },
-    portee: 'Le suivi garde 90 jours. Il ne dit pas combien de temps une page reste ouverte.',
-    minimum: 'Une ouverture dont l’écriture échoue n’est pas comptée : les chiffres sont des minimums.',
-    debut: function (date) { return 'Le suivi a commencé le ' + date + '. Avant cette date, rien n’est enregistré.'; },
-    vide: function (date) { return 'Le suivi a commencé le ' + date + '. Aucune consultation n’est enregistrée avant cette date.'; },
-    videSansLigne: 'Le suivi n’a encore enregistré aucune page ouverte sur cette station.',
+    vide: function (date) { return 'Le suivi a commencé le ' + date + '. Aucune ouverture n’est enregistrée avant cette date.'; },
+    videSansLigne: 'Le suivi n’a encore enregistré aucune ouverture sur cette station.',
     ligne: {
-      jours: function (n) { return pluriel(n, 'jour', 'jours') + ' avec une page ouverte'; },
+      jours: function (n) { return pluriel(n, 'jour', 'jours') + ' avec une ouverture enregistrée'; },
+      ouvertures: function (n) { return pluriel(n, 'ouverture', 'ouvertures'); },
       derniere: function (date) { return 'dernière ouverture ' + date; },
-      aucune: 'Aucune page ouverte sur la période',
+      aucune: 'Aucune ouverture enregistrée sur la période',
       voir: 'Voir', masquer: 'Masquer',
     },
     detail: {
       region: function (nom) { return 'Pages ouvertes par ' + nom; },
       titre: 'Pages ouvertes',
-      limite: 'Les 100 plus récentes de la période.',
-      vide: 'Aucune page ouverte sur la période.',
+      // Même source et même période que le nombre de jours et la dernière ouverture ; le total d'ouvertures vient de la fonction. Sans total (fonction ancienne), la phrase reste vraie.
+      limite: function (n, plafond) {
+        if (n === null || n === undefined) return 'Jusqu’à ' + plafond + ' ouvertures, les plus récentes d’abord.';
+        return n > plafond ? 'Les ' + plafond + ' plus récentes, sur ' + n + ' ouvertures de la période.' : pluriel(n, 'ouverture', 'ouvertures') + ' sur la période.';
+      },
+      vide: 'Aucune ouverture enregistrée sur la période.',
       erreur: 'Les pages ouvertes n’ont pas pu être lues.',
     },
     // Écrans connus par leur nom dans le menu (registre nexus-navigation.js ; Pulse : barre mobile de nexus-desktop.js et titre de NEXUS-App-v1.html).
