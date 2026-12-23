@@ -81,6 +81,11 @@
   .date-ligne .btn-jour{flex:none}
   .date-ligne .date-input{flex:1 1 0;min-width:130px}
   body:not(.nexus-desktop) .date-ligne{flex:1 1 100%}
+  /* Téléphone : le champ se contracte entre deux flèches de 44 px (plus de plancher à 130 px, qui poussait « › » hors de l'écran à 320 et 390 px).
+     Largeur propre du champ natif neutralisée (width:100% de la place restante, appearance:none) ; les ancêtres peuvent rétrécir (min-width:0). Aucun overflow:hidden sur la ligne : il ne coupe jamais les flèches. */
+  body:not(.nexus-desktop) .entete-texte,body:not(.nexus-desktop) .entete-selecteur{min-width:0;max-width:100%}
+  body:not(.nexus-desktop) .entete-selecteur .date-ligne{max-width:100%}
+  body:not(.nexus-desktop) .entete-selecteur .date-ligne .date-input{flex:1 1 0;min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
   .btn-jour{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
   .entete-selecteur .quart-pill{min-height:44px;display:inline-flex;align-items:center}
   .entete-rouvrir{margin:0 0 12px}

@@ -21,6 +21,15 @@ function epreuve(h) {
   if (!/\.date-ligne \.btn-jour\{flex:none\}/.test(h)) ko('les flèches ne rétrécissent pas');
   if (!/\.btn-jour\{min-width:44px;min-height:44px/.test(h)) ko('flèches de 44 px');
   if (!/\.date-ligne \.date-input\{flex:1 1 0;min-width:130px\}/.test(h)) ko('le champ prend le reste, sans passer sous 130 px');
+  // Correction de la recette de Guardian 7998420609 : sur téléphone le champ se contracte (plus de plancher à 130 px) et « › » reste dans l'écran.
+  if (!/body:not\(\.nexus-desktop\) \.entete-selecteur \.date-ligne \.date-input\{[^}]*flex:1 1 0;min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none\}/.test(h)) ko('téléphone : le champ se contracte (flex:1 1 0, min-width:0, width:100%, border-box, appearance:none)');
+  if (!/body:not\(\.nexus-desktop\) \.entete-texte,body:not\(\.nexus-desktop\) \.entete-selecteur\{min-width:0;max-width:100%\}/.test(h)) ko('téléphone : les ancêtres du champ peuvent rétrécir');
+  if (!/body:not\(\.nexus-desktop\) \.entete-selecteur \.date-ligne\{max-width:100%\}/.test(h)) ko('téléphone : la ligne ne dépasse pas son parent');
+  { // CALCUL (aucun navigateur) : bord droit de « › » à 320 px = marge + flèche + espace + champ minimal lisible + espace + flèche ; doit tenir dans 320 moins la marge de droite.
+    const marge = 16, fleche = 44, espace = 6, champMin = 10 * 9.6 + 2 * 10 + 2; // « jj/mm/aaaa » en mono 16 px (9,6 px par caractère), padding 10, bordure 1
+    const droite = marge + fleche + espace + champMin + espace + fleche;
+    if (!(droite <= 320 - marge)) ko('bord droit de « › » calculé à ' + droite + ' px : dépasse 320 - ' + marge);
+    if (/min-width:130px/.test((/body:not\(\.nexus-desktop\) \.entete-selecteur \.date-ligne \.date-input\{[^}]*\}/.exec(h) || [''])[0])) ko('téléphone : plus de plancher à 130 px'); }
   if (!/body:not\(\.nexus-desktop\) \.date-ligne\{flex:1 1 100%\}/.test(h)) ko('sur téléphone, la ligne occupe toute la largeur');
   if (h.indexOf('.entete-selecteur .date-input{') > h.indexOf('.date-ligne .date-input{')) ko('la règle du champ dans la ligne vient après la règle générale (même poids)');
   if (!/body:not\(\.nexus-desktop\) \.segment-quart\{flex:1 0 100%/.test(h)) ko('le segment de quart passe dessous sur téléphone');
@@ -29,6 +38,10 @@ function epreuve(h) {
 }
 const rep = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('ancre absente : ' + a.slice(0, 50)); return s.replace(a, b); };
 const MUTANTS = [
+  ['téléphone : retour à min-width:130px', s => rep(s, 'flex:1 1 0;min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}', 'flex:1 1 0;min-width:130px;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}')],
+  ['téléphone : champ sans width:100% ni appearance:none', s => rep(s, 'min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}', 'min-width:0}')],
+  ['téléphone : ancêtres qui ne rétrécissent pas', s => rep(s, '.entete-selecteur{min-width:0;max-width:100%}', '.entete-selecteur{max-width:100%}')],
+  ['téléphone : ligne qui peut dépasser son parent', s => rep(s, '.entete-selecteur .date-ligne{max-width:100%}', '.entete-selecteur .date-ligne{}')],
   ['flèches hors du conteneur', s => rep(s, '<div class="date-ligne">\n          <button type="button" class="btn-jour" id="btnJourPrec"', '<button type="button" class="btn-jour" id="btnJourPrec"')],
   ['ordre inversé', s => rep(s, 'id="btnJourSuiv" aria-label="Jour suivant">›</button>\n        </div>', 'id="btnJourSuiv" aria-label="Jour suivant">›</button>\n        </div>').replace('id="btnJourPrec"', 'id="btnJourXX"').replace('id="btnJourSuiv"', 'id="btnJourPrec"').replace('id="btnJourXX"', 'id="btnJourSuiv"')],
   ['ligne repliable', s => rep(s, 'gap:6px;flex-wrap:nowrap;min-width:0}\n  .date-ligne .btn-jour', 'gap:6px;flex-wrap:wrap;min-width:0}\n  .date-ligne .btn-jour')],
