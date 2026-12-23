@@ -53,7 +53,8 @@ body{display:flex; justify-content:center;}
 .cb-portee{font-size:12.5px; color:var(--t-mid); line-height:1.5; margin-top:6px;}
 .cb-etat{font-size:14.5px; line-height:1.5; margin-top:12px;}
 .cb-barre{display:flex; align-items:flex-end; gap:10px; margin-top:12px;}
-.cb-recherche-zone{flex:1 1 auto;}
+.cb-recherche-zone{flex:1 1 0; min-width:0;}
+.cb-recherche-zone input{width:100%; box-sizing:border-box;}
 .cb-filtrer{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
 .cb-filtrer:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .cb-filtres{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
@@ -92,6 +93,8 @@ body{display:flex; justify-content:center;}
 /* Téléphone : en-tête allégé, pour que les premières lignes de la liste tiennent au premier écran (réglé par construction, non mesuré ici). */
 @media (max-width:759px){.cb-bandeau{aspect-ratio:auto; height:56px; border-radius:8px;} #corps{margin-top:8px;} .cb-onglets{margin-bottom:8px;} .card{padding:12px;} .cb-barre{margin-top:8px;} .cb-ligne{padding:6px 0;} .cb-liste{margin-top:8px;}}
 @media (max-width:420px){.cb-filtres{grid-template-columns:1fr;}}
+/* Sous 360 px : en-tête compacté (la feuille partagée est chargée après ce bloc, d'où les deux classes), le bandeau n'est pas touché. */
+@media (max-width:359px){.header.nx-entete--compact{padding:10px 14px 8px; margin-bottom:8px;} .header.nx-entete--compact .nx-titre{font-size:22px; margin-top:2px;}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
