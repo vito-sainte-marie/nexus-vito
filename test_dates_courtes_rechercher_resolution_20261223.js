@@ -41,7 +41,8 @@ function epreuve(src) {
   if (!q) f.push('entrée de qualification absente');
   else {
     if (q.etat !== 'atomique_ou_procedure_speciale' || q.procedure !== F.ret) f.push('etat ou procedure');
-    if (JSON.stringify(q.mesure) !== '{}' || q.valide_par !== '' || q.valide_le !== '') f.push('mesure, valide_par et valide_le doivent rester vides (Guardian seul)');
+    // Mesure de Guardian (Test puis Production, commentaire 7997887702) inscrite : elle doit être de lui, sur le blob de CE fichier.
+    if (!q.mesure || q.mesure.par !== 'Guardian' || q.mesure.source !== 'catalogue' || q.mesure.blob_migration !== blobGit(src.mig) || !/^Guardian \(mesure Test et Production, commentaire 7997887702/.test(q.valide_par || '') || q.valide_le !== '2026-12-23') f.push('mesure de Guardian absente, hors périmètre ou non signée par lui');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification');
   }
   return f;
@@ -70,7 +71,9 @@ const mutants = {
   'grant à anon': { ...SRC, mig: SRC.mig.replace('to authenticated;\n\ndo $controle$', 'to authenticated;\ngrant execute on function dates_courtes_rechercher_produit(text, integer) to anon;\n\ndo $controle$') },
   'écriture ajoutée': dansBloc('  v_forme := coalesce(', "  insert into dates_courtes_correspondances select 1;\n  v_forme := coalesce("),
   'retour qui garde la résolution': { ...SRC, ret: SRC.ret.replace("  v_ean := dates_courtes_normaliser_ean(v_q);\n", "  v_ean := dates_courtes_normaliser_ean(v_q);\n  v_princ := dates_courtes_resolution(v_site, 'ean', v_ean);\n") },
-  'qualification mesurée par l agent': { ...SRC, qual: SRC.qual.replace(/("20261223170000"[\s\S]*?"valide_par": )""/, '$1"CC"') },
+  'mesure signée par un autre que Guardian': { ...SRC, qual: SRC.qual.replace(/("20261223170000"[\s\S]*?"par": )"Guardian"/, '$1"CC"') },
+  'mesure vidée': { ...SRC, qual: SRC.qual.replace(/("20261223170000"[\s\S]*?"valide_par": )"[^"]*"/, '$1""') },
+  'blob mesuré périmé': { ...SRC, qual: SRC.qual.replace(/("20261223170000"[\s\S]*?"blob_migration": )"[0-9a-f]{40}"/, '$1"' + '0'.repeat(40) + '"') },
   'blob périmé': { ...SRC, qual: SRC.qual.replace(blobGit(SRC.mig), '0'.repeat(40)) },
 };
 for (const [nom, src] of Object.entries(mutants)) { let r; try { r = epreuve(src); } catch (e) { r = ['exception']; } ok(r.length > 0, 'mutant tué : ' + nom); }
