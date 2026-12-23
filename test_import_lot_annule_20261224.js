@@ -57,7 +57,7 @@ async function epreuve(S) {
   c(/const lireLots = \(\) => lire\('import_batches'/.test(S.achats), 'achats : lireLots lit tous les statuts (voulu)');
   c((S.achats.match(/l\.statut === 'published'/g) || []).length >= 3 && /const publies = lotsVentes\.filter\(l => l\.statut === 'published'\);/.test(S.achats), 'achats : les consommateurs filtrent published');
   // 5. ?v= des pages qui chargent le script de données modifié.
-  for (const [f, h] of Object.entries(S.pages)) c(/nexus-import-donnees\.js\?v=20261224imp"/.test(h) && !/nexus-import-donnees\.js\?v=20260904-0104/.test(h), f + ' : ?v= de nexus-import-donnees.js monté');
+  for (const [f, h] of Object.entries(S.pages)) c(/nexus-import-donnees\.js\?v=[0-9a-z]+"/.test(h) && !/nexus-import-donnees\.js\?v=20260904-0104/.test(h), f + ' : ?v= de nexus-import-donnees.js monté');
   return e;
 }
 const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('ancre absente : ' + a.slice(0, 50)); return s.split(a).join(b); };
@@ -75,11 +75,11 @@ const MUTANTS = [
   ['période annulée présentée comme couverte', S => ({ ...S, hist: rep(S.hist, "(annule ? L.periodeNonComptee(lot.periode_debut, lot.periode_fin) : lot.periode_debut", "(false ? '' : lot.periode_debut") })],
   ['lot remplacé compté comme couvert', S => ({ ...S, hist: rep(S.hist, "lot.statut === 'published'", "(lot.statut === 'published' || lot.statut === 'superseded')") })],
   ['statut brut dans la page', S => ({ ...S, imp: rep(S.imp, 'window.NexusImportHistorique.lotHtml(h)', '`<div class="alias-row">${h.statut}</div>`') })],
-  ['module sans ?v=', S => ({ ...S, imp: rep(S.imp, 'nexus-import-historique.js?v=20261224imp', 'nexus-import-historique.js') })],
+  ['module sans ?v=', S => ({ ...S, imp: S.imp.replace(/nexus-import-historique\.js\?v=[0-9a-z]+/, 'nexus-import-historique.js') })],
   ['page de remplacement lit tous les lots', S => ({ ...S, remp: rep(S.remp, ".eq('statut', 'ready')", '') })],
   ['périodes lues dans les lots', S => ({ ...S, donnees: rep(S.donnees, "const { data, error } = await client.from('products')\n      .select('periode_debut, periode_fin').eq('site', site);", "const { data, error } = await client.from('products').select('periode_debut, periode_fin').eq('site', site); /* import_batches */") })],
   ['consommateur achats sans filtre de statut', S => ({ ...S, achats: rep(S.achats, "const publies = lotsVentes.filter(l => l.statut === 'published');", 'const publies = lotsVentes;') })],
-  ['?v= non monté (Campagne)', S => ({ ...S, pages: { ...S.pages, 'NEXUS-Campagne-v2.html': rep(S.pages['NEXUS-Campagne-v2.html'], 'nexus-import-donnees.js?v=20261224imp', 'nexus-import-donnees.js?v=20260904-0104') } })],
+  ['?v= non monté (Campagne)', S => ({ ...S, pages: { ...S.pages, 'NEXUS-Campagne-v2.html': S.pages['NEXUS-Campagne-v2.html'].replace(/nexus-import-donnees\.js\?v=[0-9a-z]+/, 'nexus-import-donnees.js?v=20260904-0104') } })],
 ];
 (async () => {
   const S0 = src(), base = await epreuve(S0); ok(base.length === 0, 'import d\'un lot annulé : aucun écart' + (base.length ? ' : ' + base.join(' | ') : ''));
