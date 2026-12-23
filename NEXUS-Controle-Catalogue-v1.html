@@ -43,6 +43,10 @@
 
   /* Barre de scan */
   .barre{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px;border-bottom:1px solid var(--t-line);background:var(--t-panel);min-height:48px}
+  /* La barre reste en haut de l'écran (clavier ouvert compris) et porte « Fin des scans » : le geste ne dépend plus du bas de page. */
+  .barre{flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .barre .fin{min-height:44px;margin-left:auto;order:2}
+  .barre #btnQuitter{min-height:44px}
   .barre b{font:600 14px var(--t-sans)}
   .barre .mid{color:var(--t-mid);font-size:13px}
 
@@ -67,6 +71,7 @@
   .art b{display:block;font-weight:600}
   .art .mid{display:block}
   button.art{cursor:pointer;min-height:44px}
+  .liste.sous{margin-left:16px}
   .liste{display:flex;flex-direction:column;gap:6px;margin-top:8px;list-style:none}
   .champ{display:block;font-size:12px;color:var(--t-mid)}
   .champ input{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border-radius:8px;border:1px solid var(--t-line);background:var(--t-raised);color:var(--t-text);font:500 16px var(--t-sans)}
@@ -99,7 +104,7 @@
     </span>
     <div class="corps"><div class="surtitre" id="surtitre"></div><h1 class="titre" id="titrePage"></h1></div>
   </header>
-  <div class="barre" id="barre"><button type="button" class="btn sm" data-act="quitter" id="btnQuitter"></button><b id="barreTitre"></b><span class="mid" id="compteur" aria-live="polite"></span></div>
+  <div class="barre" id="barre"><button type="button" class="btn sm" data-act="quitter" id="btnQuitter"></button><button type="button" class="btn sm fin" data-act="fin" id="btnFin"></button><b id="barreTitre"></b><span class="mid" id="compteur" aria-live="polite"></span></div>
   <main id="contenu">
     <div class="scan" id="zoneScan" hidden><video id="video" playsinline muted></video><div class="viseur"></div></div>
     <div class="pile" id="ecran"><div class="squelette" aria-label="Chargement"></div><div class="squelette"></div></div>
@@ -112,7 +117,7 @@
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-lecture-code.js?v=20261221-cc2"></script>
-<script src="nexus-vocabulaire-controle-catalogue.js?v=20261223cab"></script>
+<script src="nexus-vocabulaire-controle-catalogue.js?v=20261223scn"></script>
 <script src="nexus-controle-catalogue.js?v=20261223cab"></script>
 <script>
 (function(){
@@ -132,6 +137,7 @@ function titres(){
   document.getElementById('titrePage').textContent=V.page.titre;
   document.getElementById('barreTitre').textContent=V.page.titre;
   document.getElementById('btnQuitter').textContent=V.scan.quitter;
+  document.getElementById('btnFin').textContent=V.scan.fin;
 }
 function chargement(){racine.innerHTML='<div class="squelette" aria-label="Chargement"></div><div class="squelette"></div>';}
 
@@ -176,7 +182,7 @@ function ecranScan(info){
     '<label class="champ">'+esc(V.scan.champCode)+'<input id="champEan" inputmode="'+(m==='douchette'?'none':'numeric')+'" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
     '<button type="button" class="btn" data-act="ean">'+esc(V.scan.validerCode)+'</button>'+
     '<label class="champ">'+esc(V.scan.champNom)+'<input id="champNom" autocomplete="off" placeholder="'+esc(V.scan.placeholderNom)+'"></label><ul class="liste" id="resultats"></ul>'+
-    '<p class="mid">'+esc(V.scan.aideBas)+'</p><button type="button" class="btn bloc" data-act="fin">'+esc(V.scan.fin)+'</button>';
+    '<p class="mid">'+esc(V.scan.aideBas)+'</p>';
   rafraichirCompteur();
   if(m==='camera') relancer(info?1500:0); else {lecture.arreter();var c=document.getElementById('champEan');L.gardeFocus(c,function(){return modeSaisie()==='douchette'&&document.getElementById('champEan')===c;});}
 }
@@ -352,8 +358,9 @@ function ecranRecap(){
   C.compteTournee(rpc,employee.site_id,tournee).then(function(r){
     if(!r.ok){racine.innerHTML=blocErreur(r,'fin');return;}
     var d=r.data||{},pc=d.par_cas||{};
-    var h='<section class="carte"><p class="q">'+esc(V.recap.question)+'</p><div class="gros">'+esc(V.recap.lus(d.observations||0))+'</div><p class="mid" style="margin-top:6px">'+esc(V.recap.anomalies(d.anomalies||0))+'</p>'+
-      '<ul class="liste">'+['A','B','C','D','E'].map(function(k){return '<li class="ligne2"><span>'+esc(V.recap.parCas[k])+'</span><b>'+(pc[k]||0)+'</b></li>';}).join('')+'</ul></section>'+
+    var h='<section class="carte"><p class="q">'+esc(V.recap.question)+'</p><div class="gros">'+esc(V.recap.lus(d.observations||0))+'</div><p class="mid" style="margin-top:6px">'+esc(V.recap.unefois)+'</p>'+
+      '<ul class="liste"><li class="ligne2"><span>'+esc(V.recap.parCas.A)+'</span><b>'+(pc.A||0)+'</b></li><li class="ligne2"><span>'+esc(V.recap.signalees)+'</span><b>'+(d.anomalies||0)+'</b></li></ul>'+
+      '<ul class="liste sous" aria-label="'+esc(V.recap.signalees)+'">'+['B','C','D','E'].map(function(k){return '<li class="ligne2"><span>'+esc(V.recap.parCas[k])+'</span><b>'+(pc[k]||0)+'</b></li>';}).join('')+'</ul></section>'+
       '<button type="button" class="btn prim bloc" data-act="nouvelle">'+esc(V.recap.nouveau)+'</button><a class="btn bloc" href="NEXUS-Produits-v1.html">'+esc(V.page.retour)+'</a>';
     racine.innerHTML=h;tournee=null;
   });
