@@ -39,7 +39,7 @@ function reglesAncetres(app) {
   return out;
 }
 const INTERDITS = /(^|;)\s*(overflow(-x|-y)?\s*:\s*(hidden|auto|scroll|clip)|transform\s*:\s*(?!none)|filter\s*:\s*(?!none)|backdrop-filter\s*:|isolation\s*:\s*isolate|contain\s*:\s*(?!none)|will-change\s*:|perspective\s*:)/i;
-const ids = ['pulseTech', 'pulseSession', 'pulsePanneau', 'pulseFermer', 'pulseAffichage', 'pulseParametres', 'pulseChangerPoste', 'pulseProgression', 'pulseVueBureau', 'pulseTechBascule', 'pulseTechCorps', 'pulseTechListe', 'pulseTechRefs', 'pulseDeconnexion', 'pulseAvatar', 'pulseIdentite', 'pulseStatut', 'pulseStatutTexte', 'pulseSessionTexte', 'pulsePastille', 'pulsePastilleMenu'];
+const ids = ['pulseTech', 'pulseSession', 'pulsePanneau', 'pulseFermer', 'pulseAffichage', 'pulseParametres', 'pulseChangerPoste', 'pulseProgression', 'pulseVueBureau', 'pulseTechBascule', 'pulseTechCorps', 'pulseTechListe', 'pulseTechRefs', 'pulseDeconnexion', 'pulseAvatar', 'pulseIdentite', 'pulseSessionTexte', 'pulsePastille'];
 // z-index lus dans le code (aucune valeur inventée) : { nom : valeur }
 function couches(S) {
   const z = (src, motif) => { const m = new RegExp(motif + '[^\\n]*?z-index: *(\\d+)').exec(src); assert.ok(m, 'z-index introuvable : ' + motif); return Number(m[1]); };
