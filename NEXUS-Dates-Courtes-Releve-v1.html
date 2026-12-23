@@ -195,6 +195,15 @@
   .rang.fixe{position:sticky;bottom:0;padding:8px 0;background:var(--panel);margin-top:8px}
   .qte-aff{min-height:56px}
   .clavier button{min-height:48px}
+  /* Suggestion de rapprochement : prend la place du champ « Nom du produit » (12 + 16 + 4 + 48 = 80 px, comme le champ). */
+  .prop{display:block;margin-top:12px;font-size:12px;line-height:16px;color:var(--text-mid)}
+  .prop .eti{display:block;height:16px}
+  .prop .btn{display:flex;width:100%;height:48px;min-height:48px;margin-top:4px;justify-content:space-between;text-align:left;overflow:hidden}
+  .prop .lib{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .prop .chg{flex:none;color:var(--cyan)}
+  .fiche .propositions{list-style:none;margin:12px 0 0;padding:0}
+  .fiche .propositions button{width:100%;text-align:left;min-height:52px;margin-top:6px;padding:10px 12px;font:500 14px var(--sans)}
+  .fiche .propositions .sub{display:block;font:400 12px var(--mono);color:var(--text-mid);margin-top:2px}
 </style>
 </head>
 <body>
@@ -226,6 +235,8 @@
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-lecture-code.js?v=20261221-cc2"></script>
+<script src="nexus-controle-catalogue.js?v=20261223cab"></script>
+<script src="nexus-dates-courtes-rapprochements.js?v=20261223rap1"></script>
 <script>
 (function(){
 'use strict';
@@ -235,6 +246,9 @@ var sous=document.getElementById('sousTitre');
 var fiche=document.getElementById('fiche');
 var employee=null, tournee=null, lignes=[], produit=null, saisie=null;
 var memoire={};
+var RAP=window.NexusDatesCourtesRapprochements||null, CAT=window.NexusControleCatalogue||null;
+/* Suggestions de rapprochement : un refus de droit se fige pour la session (aucun second appel), toute autre erreur est muette. */
+var SUGG={silence:false};
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function champDate(id,val){return '<span class="datewrap'+(val?'':' vide')+'"><input type="date" id="'+id+'" value="'+esc(val||'')+'"><span class="ph" aria-hidden="true">Touchez pour choisir la date</span></span>';}
@@ -266,7 +280,9 @@ function titre(t){
 function cleFile(){return 'nexus_dc_file_v1_'+employee.id;}
 function lireFile(){try{return JSON.parse(stoc(cleFile())||'[]')||[];}catch(e){return [];}}
 function ecrireFile(f){stoc(cleFile(),JSON.stringify(f));}
-function enAttente(tid){return lireFile().filter(function(i){return i.etat==='attente'&&(!tid||i.donnees.tournee_id===tid);});}
+function estProp(i){return !!RAP&&RAP.estRapprochement(i);}
+/* Une proposition de rapprochement n'est pas une saisie : ni comptée, ni bloquante, ni affichée dans les lignes. */
+function enAttente(tid){return lireFile().filter(function(i){return i.etat==='attente'&&!estProp(i)&&(!tid||i.donnees.tournee_id===tid);});}
 var enVol=false;
 function codeErreur(err){var m=/^([a-z_]+) : (.*)$/s.exec((err&&err.message)||'');return m?{code:m[1],texte:m[2]}:null;}
 function vider(){
@@ -276,8 +292,15 @@ function vider(){
     var f=lireFile(), item=null, i;
     for(i=0;i<f.length;i++){if(f[i].etat==='attente'){item=f[i];break;}}
     if(!item){enVol=false;return Promise.resolve();}
-    return nexusClient.rpc('dates_courtes_enregistrer',{p_operation:item.op,p_cle_idempotence:item.cle,p_donnees:item.donnees}).then(function(r){
+    var prop=estProp(item);
+    var appel=prop?nexusClient.rpc(RAP.RPC.proposer,RAP.argsProposer(item)):nexusClient.rpc('dates_courtes_enregistrer',{p_operation:item.op,p_cle_idempotence:item.cle,p_donnees:item.donnees});
+    return appel.then(function(r){
       var g=lireFile();
+      if(prop&&r.error){
+        /* Proposition refusée ou en erreur : silence total, le relevé est déjà enregistré. Elle ne reste que si la connexion manque. */
+        if(RAP.issueEnvoi(r.error,item.essais)==='garder'){g.forEach(function(x){if(x.cle===item.cle) x.essais=(x.essais||0)+1;});ecrireFile(g);enVol=false;return;}
+        ecrireFile(g.filter(function(x){return x.cle!==item.cle;}));return suite();
+      }
       if(r.error){
         var c=codeErreur(r.error);
         if(c&&c.code!=='non_authentifie'){
@@ -292,17 +315,20 @@ function vider(){
   }
   return suite().then(function(){enVol=false;if(tournee) return rafraichir();});
 }
-function empiler(op,donnees,libelle,date,qte){
+/* apres (facultatif) : fabrique l'élément à poser DERRIÈRE le relevé, avec sa clé ; les deux sont écrits ensemble, le relevé part toujours le premier. */
+function empiler(op,donnees,libelle,date,qte,apres){
   donnees.tournee_id=tournee.id;
   donnees.heure_geste=new Date().toISOString();
-  var f=lireFile();
-  f.push({cle:uuid(),op:op,donnees:donnees,etat:'attente',libelle:libelle||'',date:date||'',qte:qte,raison:''});
+  var f=lireFile(),cleOp=uuid();
+  f.push({cle:cleOp,op:op,donnees:donnees,etat:'attente',libelle:libelle||'',date:date||'',qte:qte,raison:''});
+  var suite2=apres?apres(cleOp):null;
+  if(suite2) f.push(suite2);
   ecrireFile(f);
   return vider();
 }
 window.addEventListener('online',vider);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&employee) vider();});
-setInterval(function(){if(employee&&enAttente().length) vider();},30000);
+setInterval(function(){if(employee&&lireFile().some(function(i){return i.etat==='attente';})) vider();},30000);
 
 /* ---------- États ---------- */
 function messageEtat(titre,texte,reessai){
@@ -373,7 +399,7 @@ function rafraichir(){
 }
 function dessinerLignes(){
   var el=document.getElementById('listeLignes');if(!el) return;
-  var f=lireFile().filter(function(i){return i.donnees.tournee_id===tournee.id;});
+  var f=lireFile().filter(function(i){return !estProp(i)&&i.donnees.tournee_id===tournee.id;});
   var h='';
   lignes.forEach(function(l,i){
     var sansNom=!l.libelle||l.provisoire;
@@ -437,6 +463,7 @@ function reconnaitre(texte,camera){
     if(row) produit={ean:row.ean||null,brut:r.brut,libelle:row.libelle,provisoire:false,date:r.date};
     else produit={ean:r.ean,brut:r.brut,libelle:'',provisoire:true,date:r.date};
     ecranSaisie();
+    if(!row) chercherSuggestions(produit,r.g14);
   });
 }
 /* Un meme code pour plusieurs articles de la station : aucun choix automatique. Le choix manuel garde le code lu
@@ -483,13 +510,62 @@ function ecranSaisie(){
   var h='<h2 class="ecran-titre">'+esc(nomUtile(produit.libelle)||SANS_NOM)+'</h2>';
   if(produit.provisoire||sansNom){
     h+='<div class="meta">'+(produit.incomplet?'Code incomplet, à vérifier · '+esc(produit.brut):'Code lu '+esc(produit.brut||produit.ean||'inconnu')+' · Identification à vérifier')+'</div>';
-    h+='<div class="prov">L\'entrée sera marquée provisoire : aucune référence n\'est créée.</div><label class="champ">Nom du produit (facultatif)<input id="nomLibre" maxlength="120" autocomplete="off"></label>';
+    h+='<div class="prov">L\'entrée sera marquée provisoire : aucune référence n\'est créée.</div><div id="zoneNom">'+champNomHtml()+'</div>';
   } else h+='<div class="meta">'+esc(produit.brut||produit.ean||'sans code')+(produit.ambigu?' · code partagé par plusieurs articles':'')+'</div>';
   h+='<label class="champ">Date limite'+champDate('champDate',saisie.date)+'</label><div id="existant"></div><div class="qte-aff" id="qteAff" aria-live="polite">0</div>'+clavierHtml('touche');
   h+='<div class="rang fixe"><button type="button" class="btn prim" data-act="enregistrer" id="btnEnr" disabled>Enregistrer</button><button type="button" class="btn" data-act="identifier">Annuler</button></div><div class="msg-champ" id="raisonSaisie" role="status"></div>';
   racine.innerHTML=h;
   var cd=document.getElementById('champDate');cd.addEventListener('change',function(){saisie.date=cd.value;existant();});
   existant();
+}
+function champNomHtml(){return '<label class="champ">Nom du produit (facultatif)<input id="nomLibre" maxlength="120" autocomplete="off"></label>';}
+
+/* ---------- Suggestions de rapprochement (lot P de la fiche #720) ----------
+   Demandées seulement quand la recherche du code a rendu 0 ligne ET que le code a la forme EAN. Le serveur décide du droit : refus ou erreur = silence,
+   l'écran reste celui d'aujourd'hui. La suggestion ne bloque jamais « Enregistrer » : elle arrive après l'écran, ou jamais. */
+function chercherSuggestions(p,g14){
+  if(!RAP||!CAT||!employee||SUGG.silence) return;
+  if(!RAP.peutSuggerer({lignes:0,g14:g14,droitRefuse:SUGG.silence})) return;
+  var site=employee.site_id;if(!site) return;
+  var appel;
+  try{appel=CAT.chercherProduits(function(n,a){return nexusClient.rpc(n,a);},site,g14,RAP.SUGGESTIONS_MAX);}catch(e){return;}
+  Promise.resolve(appel).then(function(x){
+    var o=RAP.issueRecherche(x);
+    if(o.figer) SUGG.silence=true;
+    if(produit!==p||!o.suggestions.length) return;
+    p.suggestions=o.suggestions;
+    montrerProposition();
+  },function(){});
+}
+function propHtml(){
+  var L=RAP.LEXIQUE.employe,p=produit;
+  if(p.propose) return '<div class="prop"><span class="eti">'+esc(L.proposee)+'</span><button type="button" class="btn" data-act="prop-ouvrir"><span class="lib">'+esc(p.propose.libelle)+'</span><span class="chg">'+esc(L.changer)+'</span></button></div>';
+  return '<div class="prop"><span class="eti">'+esc(L.etiquette)+'</span><button type="button" class="btn" data-act="prop-ouvrir"><span class="lib">'+esc(p.suggestions[0].libelle)+'</span>'+(p.suggestions.length>1?'<span class="chg">'+esc(L.autres(p.suggestions.length-1))+'</span>':'')+'</button></div>';
+}
+function montrerProposition(){
+  var z=document.getElementById('zoneNom'),c=document.getElementById('nomLibre');
+  if(!z||!produit||!produit.suggestions||!produit.suggestions.length) return;
+  /* Rien n'est remplacé si l'employé a commencé à écrire un nom. */
+  if(c&&((c.value||'').trim()||document.activeElement===c)) return;
+  z.innerHTML=propHtml();
+}
+function ouvrirChoixProposition(){
+  if(!RAP||!produit||!produit.suggestions) return;
+  var L=RAP.LEXIQUE.employe,h='<div class="fiche"><h2>'+esc(L.titreBoite)+'</h2><p class="meta">'+esc(L.aideBoite)+'</p><ul class="propositions">';
+  produit.suggestions.forEach(function(s,i){h+='<li><button type="button" data-act="prop-choisir" data-i="'+i+'">'+esc(s.libelle)+'<span class="sub">'+esc(s.ean)+'</span></button></li>';});
+  h+='</ul><div class="actions"><button type="button" data-act="prop-aucun">'+esc(L.aucun)+'</button><button type="button" data-act="fermer">'+esc(L.fermer)+'</button></div></div>';
+  fiche.innerHTML=h;
+  if(fiche.showModal) fiche.showModal(); else fiche.setAttribute('open','');
+}
+function choisirProposition(i){
+  var s=produit&&produit.suggestions&&produit.suggestions[i];if(!s) return;
+  produit.propose={ean:s.ean,libelle:s.libelle};
+  fermer();montrerProposition();
+}
+function aucuneProposition(){
+  if(produit){produit.propose=null;produit.suggestions=null;}
+  fermer();
+  var z=document.getElementById('zoneNom');if(z) z.innerHTML=champNomHtml();
 }
 function trouverLigne(){
   var d=saisie.date;if(!d) return null;
@@ -550,7 +626,9 @@ function enregistrer(){
     if(q<=1) msg='Enregistré : '+nom+', '+q+' unité ajoutée';
   } else {
     base.quantite=q;if(sansEan) base.nom_libre='Code lu : '+produit.brut+(nl?' · '+nl:''); else if(nl) base.nom_libre=nl;
-    empiler('releve',base,nom,d,q);
+    /* La proposition part APRÈS le relevé (même file, derrière lui). Le relevé garde le code rendu, aucun champ nouveau. */
+    var apres=(RAP&&produit.propose&&produit.ean)?(function(pr,eanR,tid){return function(cleReleve){return RAP.elementFile({cle:uuid(),cleReleve:cleReleve,tournee:tid,eanReleve:eanR,proposition:pr});};})(produit.propose,produit.ean,tournee.id):null;
+    empiler('releve',base,nom,d,q,apres);
     msg='Enregistré : '+nom+', '+q+' '+pl(q,'unité','unités');
   }
   ecranIdentifier(msg);
@@ -699,6 +777,9 @@ function clic(e){
     case 'mode-ajout':saisie.mode='ajout';document.getElementById('mAj').setAttribute('aria-pressed','true');document.getElementById('mCo').setAttribute('aria-pressed','false');majSaisie();break;
     case 'mode-corr':saisie.mode='corr';document.getElementById('mCo').setAttribute('aria-pressed','true');document.getElementById('mAj').setAttribute('aria-pressed','false');majSaisie();break;
     case 'enregistrer':enregistrer();break;
+    case 'prop-ouvrir':ouvrirChoixProposition();break;
+    case 'prop-choisir':choisirProposition(i);break;
+    case 'prop-aucun':aucuneProposition();break;
     case 'action':ouvrirAction(i);break;
     case 'fermer':fermer();break;
     case 'a-corr':case 'a-date':case 'a-trouve':case 'a-annule':case 'v-date':case 'v-trouve':case 'v-corr':validerAction(a,i);break;
@@ -736,7 +817,7 @@ function init(){
 if(window.__DC_TEST__){
   window.__dc={analyserCode:analyserCode,classerCode:classerCode,gtin14:gtin14,reconnaitre:reconnaitre,vider:vider,empiler:empiler,lireFile:lireFile,ecrireFile:ecrireFile,enAttente:enAttente,ecranTerminer:ecranTerminer,init:init,clic:clic,repartir:repartir,rafraichir:rafraichir,dessinerLignes:dessinerLignes,ecranIdentifier:ecranIdentifier,ecranSaisie:ecranSaisie,ouvrirAction:ouvrirAction,ouvrirTournee:ouvrirTournee,ecranTournees:ecranTournees,ouvrirRenommer:ouvrirRenommer,enregistrerNom:enregistrerNom,etatTournee:function(){return tournee;},nomAff:nomAff,
     etat:function(o){if('employee' in o) employee=o.employee;if('tournee' in o) tournee=o.tournee;if('produit' in o) produit=o.produit;if('lignes' in o) lignes=o.lignes;if('saisie' in o) saisie=o.saisie;},
-    lire:function(){return {tournee:tournee,lignes:lignes,saisie:saisie,produit:produit};}};
+    lire:function(){return {tournee:tournee,lignes:lignes,saisie:saisie,produit:produit};},sugg:SUGG,chercherSuggestions:chercherSuggestions,montrerProposition:montrerProposition};
 }
 nexusRequireAuth().then(function(emp){if(!emp) return;employee=emp;init();});
 })();
