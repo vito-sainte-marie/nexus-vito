@@ -134,6 +134,7 @@ input[type=file]{display:none;}
 
 .alias-row{display:flex; gap:8px; align-items:center; padding:9px 12px; background:var(--panel); border-radius:8px; border:1px solid var(--hairline); font-size:11.5px; margin-bottom:6px;}
 .alias-row .adesig{flex:1; word-break:break-word;}
+.alias-row .tag{display:inline-block; font-family:var(--mono); font-size:9.5px; text-transform:uppercase; padding:1px 6px; border-radius:4px; border:1px solid var(--amber); color:var(--amber); background:var(--amber-dim);}
 .alias-row .abtn{font-family:var(--mono); font-size:9.5px; text-transform:uppercase; color:var(--cyan); cursor:pointer; white-space:nowrap; flex-shrink:0;}
 
 .impact-list{display:flex; flex-wrap:wrap; gap:6px;}
@@ -209,7 +210,8 @@ tbody tr:hover{background:var(--panel);}
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-import-moteur.js?v=20260904-0104"></script>
-<script src="nexus-import-donnees.js?v=20260904-0104"></script>
+<script src="nexus-import-donnees.js?v=20261224imp"></script>
+<script src="nexus-import-historique.js?v=20261224imp"></script>
 </head>
 <body>
 <div class="app">
@@ -600,7 +602,7 @@ nexusRequireAuth().then(async employee => {
     e.preventDefault();
     const historique = await D.chargerHistoriqueImports(nexusClient, site, 20);
     document.getElementById('historiqueListe').innerHTML = historique.length
-      ? historique.map(h => `<div class="alias-row"><div class="adesig"><b>${h.intention}</b> — ${h.fichier_nom || '—'} · ${h.statut}${h.periode_debut ? ` · ${h.periode_debut}→${h.periode_fin}` : ''}${h.date_releve ? ` · ${h.date_releve}` : ''}</div></div>`).join('')
+      ? historique.map(h => window.NexusImportHistorique.lotHtml(h)).join('')
       : '<div class="empty-note">Aucun import pour l\'instant.</div>';
     Object.keys(etapesEls).forEach(k => { etapesEls[k].style.display = (k === 'historique') ? 'block' : 'none'; });
   });
