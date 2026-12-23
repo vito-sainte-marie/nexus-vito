@@ -101,6 +101,9 @@
       anomalies: function (n) { return n === 0 ? 'Aucune anomalie enregistrée' : n + ' anomalie' + (n > 1 ? 's' : '') + ' enregistrée' + (n > 1 ? 's' : ''); },
       parCas: { A: 'Reconnus', B: 'Classement à vérifier', C: 'Sans catégorie', D: 'Non identifiés', E: 'Plusieurs correspondances' },
       nouveau: 'Nouvelle tournée',
+      // « N références lues » = reconnues + signalées ; les signalées se détaillent en B, C, D, E. Les trois nombres viennent du serveur, aucun n'est recalculé.
+      unefois: 'Une référence lue plusieurs fois n’est comptée qu’une fois.',
+      signalees: 'Signalées',
     },
     // Erreurs : le texte du serveur est toujours affiché sous la phrase ; il n’est jamais remplacé.
     erreurs: {
