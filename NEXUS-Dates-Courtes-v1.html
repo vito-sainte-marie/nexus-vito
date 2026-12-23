@@ -707,10 +707,6 @@
     });
     return h;
   }
-  function sortirProposition(id, texte){
-    RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.occupe = false; RP.msg = {ok:true, texte:texte};
-    rendreDetail();
-  }
   async function decider(id, refus){
     if (!RAP || RP.occupe) return;
     const L = RAP.LEXIQUE.gestion;
@@ -722,14 +718,19 @@
     }
     RP.occupe = true; RP.msg = null; rendreDetail();
     try {
-      const { error } = await nexusClient.rpc(refus ? RAP.RPC.refuser : RAP.RPC.confirmer, refus ? RAP.argsRefuser(id, motif) : RAP.argsConfirmer(id));
+      const { data, error } = await nexusClient.rpc(refus ? RAP.RPC.refuser : RAP.RPC.confirmer, refus ? RAP.argsRefuser(id, motif) : RAP.argsConfirmer(id));
       if (error) throw error;
-      sortirProposition(id, refus ? L.refuse : L.confirme);
+      const o = RAP.issueDecision(data);
+      if (o.sortie) {
+        // Décision posée ici, ou déjà posée (rejeu, autre manager) : la proposition sort de la liste.
+        RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.occupe = false; RP.msg = o.ok ? {ok:true, texte:o.texte} : {id:null, texte:o.texte};
+      } else { RP.occupe = false; RP.msg = {id:id, texte:o.texte}; }
+      rendreDetail();
     } catch (e) {
-      const t = RAP.messageErreur(e), c = RAP.codeErreur(e);
+      const t = RAP.messageErreur(e);
       RP.occupe = false;
-      // Déjà traitée, relevé annulé, code déjà rattaché : la proposition n'a plus d'objet, elle sort de la liste et le message le dit.
-      if (c && ['deja_confirme', 'deja_refuse', 'deja_traite', 'releve_annule', 'deja_rattache'].includes(c.code)) { RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.msg = {id:null, texte:t}; }
+      // Relevé annulé, proposition introuvable : plus d'objet, elle sort et le message le dit. Les autres erreurs (droit, rattachement ailleurs) laissent la ligne.
+      if (RAP.erreurFerme(e)) { RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.msg = {id:null, texte:t}; }
       else RP.msg = {id:id, texte:t};
       rendreDetail();
     }

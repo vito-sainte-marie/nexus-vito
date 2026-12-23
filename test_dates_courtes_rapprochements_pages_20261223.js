@@ -151,7 +151,7 @@ function mondeGestion(src) {
   const get = id => (els[id] = els[id] || mk(id));
   const appels = [];
   const rep = {
-    rpc: nom => nom === 'dates_courtes_suivi_controles' ? { data: DET, error: null } : (nom === ID ? { data: { articles: [{ libelle: 'Jus fictif 1 L', ean: EAN13_VOISIN }], suggestions: [] }, error: null } : { data: {}, error: null }),
+    rpc: nom => nom === 'dates_courtes_suivi_controles' ? { data: DET, error: null } : (nom === ID ? { data: { articles: [{ libelle: 'Jus fictif 1 L', ean: EAN13_VOISIN }], suggestions: [] }, error: null } : (nom === 'dates_courtes_confirmer_rapprochement' ? { data: { statut: 'confirme', id: 'P1', correspondance_id: 'C1' }, error: null } : (nom === 'dates_courtes_refuser_rapprochement' ? { data: { statut: 'refuse', id: 'P1' }, error: null } : { data: {}, error: null }))),
     table: () => ({ data: [PROPOSITION], error: null }), corr: () => ({ data: [], error: null }),
   };
   const from = table => { const q = { select() { return q; }, eq() { return q; }, in() { return q; }, is() { return q; }, order() { return q; }, limit() { return q; }, gte() { return q; }, lte() { return q; },
@@ -208,11 +208,26 @@ async function batterieGestion(src) {
     m.saisir('rpMotif', '  abc  '); await m.clic('[data-rp-refus-ok]', { rpRefusOk: 'P1' });
     const c = de(m, 'dates_courtes_refuser_rapprochement'); assert.strictEqual(c.length, 1); assert.strictEqual(JSON.stringify(c[0].args), JSON.stringify({ p_id: 'P1', p_motif: 'abc' })); assert(/Refus enregistré/.test(m.sv()));
   });
-  await t('déjà traité ou relevé annulé (réponse du serveur) : message dit, la proposition sort', async () => {
-    for (const [code, texte] of [['deja_confirme', /déjà confirmé/], ['releve_annule', /relevé a été annulé/]]) {
+  await t('déjà traité (réponse du lot M rendue en données) : message dit, la proposition sort, aucun second appel', async () => {
+    for (const [statut, texte] of [['deja_confirme', /déjà confirmé/], ['deja_refuse', /déjà refusé/]]) {
+      const m = mondeGestion(src); await ouvrir(m); const base = m.rep.rpc; m.rep.rpc = (n, a) => (n === 'dates_courtes_confirmer_rapprochement' ? { data: { statut, id: 'P1' }, error: null } : base(n, a));
+      await m.clic('[data-rp-confirmer]', { rpConfirmer: 'P1' }); assert(texte.test(m.sv()), statut + ' ' + m.sv().slice(-500)); assert(!/data-rp-confirmer/.test(m.sv()), 'toujours listée');
+      assert.strictEqual(de(m, 'dates_courtes_confirmer_rapprochement').length, 1);
+    }
+  });
+  await t('relevé annulé ou proposition introuvable (erreurs du lot M) : message dit, la proposition sort', async () => {
+    for (const [code, texte] of [['releve_annule', /relevé a été annulé/], ['introuvable', /n’existe plus/]]) {
       const m = mondeGestion(src); await ouvrir(m); const base = m.rep.rpc; m.rep.rpc = (n, a) => (n === 'dates_courtes_confirmer_rapprochement' ? { data: null, error: { message: code + ' : x' } } : base(n, a));
       await m.clic('[data-rp-confirmer]', { rpConfirmer: 'P1' }); assert(texte.test(m.sv()), code + ' ' + m.sv().slice(-500)); assert(!/data-rp-confirmer/.test(m.sv()), 'toujours listée');
     }
+  });
+  await t('code rattaché ailleurs (deja_rattache_autrement) : message, la ligne reste en attente', async () => {
+    const m = mondeGestion(src); await ouvrir(m); const base = m.rep.rpc; m.rep.rpc = (n, a) => (n === 'dates_courtes_confirmer_rapprochement' ? { data: null, error: { message: 'deja_rattache_autrement : x' } } : base(n, a));
+    await m.clic('[data-rp-confirmer]', { rpConfirmer: 'P1' }); assert(/déjà rattaché à un autre article/.test(m.sv()) && /data-rp-confirmer/.test(m.sv()) && !/deja_rattache/.test(m.sv()));
+  });
+  await t('un statut inconnu n\'est jamais pris pour un succès', async () => {
+    const m = mondeGestion(src); await ouvrir(m); const base = m.rep.rpc; m.rep.rpc = (n, a) => (n === 'dates_courtes_confirmer_rapprochement' ? { data: { statut: 'bizarre' }, error: null } : base(n, a));
+    await m.clic('[data-rp-confirmer]', { rpConfirmer: 'P1' }); assert(!/Rapprochement confirmé/.test(m.sv()) && /data-rp-confirmer/.test(m.sv()));
   });
   await t('droit refusé par le serveur : message, la proposition reste, aucun code technique affiché', async () => {
     const m = mondeGestion(src); await ouvrir(m); const base = m.rep.rpc; m.rep.rpc = (n, a) => (n === 'dates_courtes_confirmer_rapprochement' ? { data: null, error: { message: 'droit_refuse : x' } } : base(n, a));
@@ -266,7 +281,9 @@ async function batterieModule(source) {
     ['module : EAN-8 accepté', 'releve', { module: mut(SRC.module, ' && !/^000000/.test(g)', '') }],
     ['module : motif de 1 caractère accepté', 'module', { module: mut(SRC.module, 'const MOTIF_MIN = 3,', 'const MOTIF_MIN = 1,') }],
     ['gestion : refus sans contrôle du motif', 'gestion', { gestion: mut(SRC.gestion, 'if (!v.ok) { RP.msg = {id:id, texte:v.texte}; rendreDetail(); return; }', '') }],
-    ['gestion : Confirmer ne retire pas la proposition', 'gestion', { gestion: mut(SRC.gestion, 'RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = \'\'; RP.occupe = false; RP.msg = {ok:true, texte:texte};', 'RP.refus = null; RP.motif = \'\'; RP.occupe = false; RP.msg = {ok:true, texte:texte};') }],
+    ['gestion : Confirmer ne retire pas la proposition', 'gestion', { gestion: mut(SRC.gestion, "RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.occupe = false; RP.msg = o.ok ?", "RP.refus = null; RP.motif = ''; RP.occupe = false; RP.msg = o.ok ?") }],
+    ['gestion : un statut inconnu compte comme succès', 'gestion', { module: mut(SRC.module, "return { ok: false, sortie: false, texte: LEXIQUE.gestion.generique };", "return { ok: true, sortie: true, texte: LEXIQUE.gestion.generique };") }],
+    ['module : deja_rattache_autrement ferme la proposition', 'gestion', { module: mut(SRC.module, "['releve_annule', 'introuvable', 'deja_rattache']", "['releve_annule', 'introuvable', 'deja_rattache', 'deja_rattache_autrement']") }],
     ['gestion : la liste ignore le relevé de la tournée', 'gestion', { module: mut(SRC.module, 'ids.has(p.releve_id) && ', '') }],
     ['gestion : plus de filtre sur les codes déjà rattachés', 'gestion', { module: mut(SRC.module, ' && !rat.has(p.ean_releve)', '') }],
   ];

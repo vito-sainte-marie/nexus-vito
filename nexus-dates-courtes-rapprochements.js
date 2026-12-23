@@ -54,12 +54,21 @@
       erreurChargement: 'Les rapprochements n’ont pas pu être lus. Vos relevés ne sont pas touchés.',
       reessayer: 'Réessayer',
       generique: 'L’opération n’a pas abouti. Rien n’a été perdu, vous pouvez recommencer.',
+      // Réponses du lot M (#722) rendues EN DONNÉES : confirme / refuse, ou deja_confirme / deja_refuse (rejeu ou décision d'un autre).
+      parStatut: {
+        confirme: 'Rapprochement confirmé.',
+        refuse: 'Refus enregistré.',
+        deja_confirme: 'Ce rapprochement est déjà confirmé.',
+        deja_refuse: 'Ce rapprochement est déjà refusé.',
+      },
       parCode: {
         deja_confirme: 'Ce rapprochement est déjà confirmé.',
         deja_refuse: 'Ce rapprochement est déjà refusé.',
         deja_traite: 'Ce rapprochement a déjà été traité.',
         releve_annule: 'Le relevé a été annulé : il n’y a plus rien à rapprocher.',
         deja_rattache: 'Ce code est déjà rattaché à un article.',
+        deja_rattache_autrement: 'Ce code est déjà rattaché à un autre article. Vérifiez le rattachement avant de décider.',
+        introuvable: 'Cette proposition n’existe plus.',
         droit_refuse: 'Votre accès ne permet pas de décider de ce rapprochement.',
         motif_requis: 'Écrivez un motif d’au moins 3 caractères pour refuser.',
       },
@@ -133,6 +142,17 @@
     if (t.length > MOTIF_MAX) return { ok: false, code: 'motif_trop_long', texte: LEXIQUE.gestion.motifTrop };
     return { ok: true, motif: t };
   }
+  // Lecture d'une réponse réussie du serveur : { ok, sortie, texte }. confirme et refuse sont des décisions prises ici ; deja_* sont des décisions
+  // déjà posées (la proposition sort de la liste, sans second appel). Un statut inconnu n'est jamais pris pour un succès.
+  function issueDecision(data) {
+    const st = data && data.statut, t = LEXIQUE.gestion.parStatut;
+    if (st === 'confirme' || st === 'refuse') return { ok: true, sortie: true, texte: t[st] };
+    if (st === 'deja_confirme' || st === 'deja_refuse') return { ok: false, sortie: true, texte: t[st] };
+    return { ok: false, sortie: false, texte: LEXIQUE.gestion.generique };
+  }
+  // Erreurs après lesquelles la proposition n'a plus d'objet (elle sort) ; deja_rattache_autrement laisse la ligne en attente, donc elle reste.
+  const ERREURS_QUI_FERMENT = ['releve_annule', 'introuvable', 'deja_rattache'];
+  function erreurFerme(err) { const c = codeErreur(err); return !!c && ERREURS_QUI_FERMENT.indexOf(c.code) >= 0; }
   function argsConfirmer(id) { return { p_id: id }; }
   function argsRefuser(id, motif) { return { p_id: id, p_motif: motif }; }
   function messageErreur(err) {
@@ -161,7 +181,7 @@
     RPC: RPC, TABLE: TABLE, COLONNES: COLONNES, OP_FILE: OP_FILE, MOTIF_MIN: MOTIF_MIN, MOTIF_MAX: MOTIF_MAX, SUGGESTIONS_MAX: SUGGESTIONS_MAX, ESSAIS_MAX: ESSAIS_MAX, LEXIQUE: LEXIQUE,
     formeEan: formeEan, peutSuggerer: peutSuggerer, issueRecherche: issueRecherche, suggestionsDe: suggestionsDe, prefixeCommun: prefixeCommun,
     elementFile: elementFile, argsProposer: argsProposer, issueEnvoi: issueEnvoi, estRapprochement: estRapprochement, codeErreur: codeErreur,
-    motifValide: motifValide, argsConfirmer: argsConfirmer, argsRefuser: argsRefuser, messageErreur: messageErreur,
+    motifValide: motifValide, issueDecision: issueDecision, erreurFerme: erreurFerme, argsConfirmer: argsConfirmer, argsRefuser: argsRefuser, messageErreur: messageErreur,
     propositionsPourTournee: propositionsPourTournee, relecture: relecture,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusDatesCourtesRapprochements;
