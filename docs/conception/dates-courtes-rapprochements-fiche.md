@@ -26,7 +26,7 @@ Option A, concrètement : le relevé appelle déjà `dates_courtes_rechercher_pr
 
 **Condition de l'appel, et correctif A.** La suggestion n'est appelée que lorsque `dates_courtes_rechercher_produit` rend **0 ligne**. Or cette fonction ne passe pas par `dates_courtes_resolution` (aucune occurrence dans `20261122140000_dates_courtes_lot2_recherche.sql` ni `20261123100000_dates_courtes_gtin14.sql`), alors que `controle_catalogue_identifier` le fait (`20261223140000_controle_catalogue_identifier_prefixe.sql:56-66`) : un code rattaché reste « Produit non identifié » à la saisie. Le correctif A, confié à l'agent des données (hors de cette fiche), fera rendre une ligne (l'article principal) pour un code rattaché. **Ce 0 changera donc pour les codes rattachés : la suggestion ne se déclenchera plus pour eux**, ce qui est voulu (un code rattaché est identifié, il n'a pas besoin d'une proposition). La page n'a rien à ajouter pour cela : elle ne rappelle `identifier` que sur un 0.
 
-**Quel code le relevé enregistre-t-il : le code rendu.** Après la recherche, la page fixe `produit.ean = row.ean` (`NEXUS-Dates-Courtes-Releve-v1.html:437`), puis envoie `ean: produit.ean` à l'enregistrement (lignes 536-537, `empiler('releve', …)` ligne 552-553), et `dates_courtes_enregistrer` normalise et insère cet `ean` (`20261121120000_dates_courtes_lot1.sql:847` et 861). Le code scanné (`produit.brut`) n'est conservé que pour une entrée provisoire, en texte dans `nom_libre` (« Code lu : … », ligne 552) ; pour un article reconnu il est perdu. Aujourd'hui rendu et lu sont la même clé, donc sans conséquence. **Avec le correctif A, un relevé sur un code rattaché serait enregistré sous le code principal rendu, pas sous le code scanné.** Le regroupement n'en souffre pas (les listes résolvent par `dates_courtes_cle_canonique`, `lot1.sql:286-289`) ; mais la table des relevés n'a aucune colonne pour le code scanné (`lot1.sql:72-100`) : garder « le code lu tel que scanné » demande un champ nouveau, ce qui est une décision de Guardian et de l'agent des données, pas de cette fiche.
+**Quel code le relevé enregistre-t-il : le code rendu, et c'est voulu.** Après la recherche, la page fixe `produit.ean = row.ean` (`NEXUS-Dates-Courtes-Releve-v1.html:437`), puis envoie `ean: produit.ean` à l'enregistrement (lignes 536-537, `empiler('releve', …)` ligne 552-553), et `dates_courtes_enregistrer` normalise et insère cet `ean` (`20261121120000_dates_courtes_lot1.sql:847` et 861). Aujourd'hui rendu et lu sont la même clé. **Avec le correctif A, un relevé sur un code rattaché est enregistré sous le code principal rendu. Le code scanné n'est pas conservé : décision de Guardian (7997696152), sans objet pour cette fiche.** Le regroupement et les retraits portent sur l'article, et le rattachement reste tracé dans `dates_courtes_correspondances` ; aucun champ nouveau, aucune modification de la page pour A. Le texte « Code lu : … » des entrées provisoires (ligne 552) n'est pas concerné.
 
 ## 3. Qui fait le relevé, avec quel droit, et comment l'écran sait qu'il a le droit « signaler »
 
@@ -87,10 +87,10 @@ Une ligne par proposition. Même famille que les tables du lot (`lot1.sql:72-201
 | `cle_idempotence` | text, non nul, 1 à 100 caractères, unique par site | clé du relevé suivie de `:r` (le `:` est réservé au serveur, `lot1.sql:779-781`) |
 | `statut` | text, non nul, `propose`, `confirme` ou `refuse`, défaut `propose` | état |
 | `traite_par`, `traite_le` | uuid, timestamptz, nuls tant que `propose` | qui a décidé, quand |
-| `motif_refus` | text, 1 à 500 caractères, seulement pour `refuse` | trace |
+| `motif_refus` | text, nul sauf pour `refuse` où il est **obligatoire**, de 3 à 500 caractères après suppression des espaces de bord | raison du refus, courte |
 | `correspondance_id` | uuid, référence `dates_courtes_correspondances(id)`, seulement pour `confirme` | rattachement créé |
 
-Contrainte de cohérence : `propose` sans décision ; `confirme` avec décideur, date et correspondance ; `refuse` avec décideur, date et motif. Les contrôles de forme sont des expressions simples, pas des appels de fonction (un `CHECK` qui appelle une fonction exige l'exécution de celle-ci par l'écrivain). Index : unique `(site, cle_idempotence)`, unique `(site, releve_id)` (une seule proposition par relevé), et `(site, statut, propose_le desc)` pour la liste de la gestion.
+Contrainte de cohérence : `propose` sans décision ; `confirme` avec décideur, date et correspondance ; `refuse` avec décideur, date et motif d'au moins 3 caractères (`char_length(btrim(motif_refus)) between 3 and 500`, expression simple), `motif_refus` nul dans les autres états. **Une seule table, décision posée une fois** (décidé par Guardian, 7997696152) : pas de table de décisions séparée. Les contrôles de forme sont des expressions simples, pas des appels de fonction (un `CHECK` qui appelle une fonction exige l'exécution de celle-ci par l'écrivain). Index : unique `(site, cle_idempotence)`, unique `(site, releve_id)` (une seule proposition par relevé), et `(site, statut, propose_le desc)` pour la liste de la gestion.
 
 **Droits (même schéma que les autres tables, `lot1.sql:515-535`).** RLS activée et forcée ; politique restrictive de compte actif ; tout retiré à `anon`, `public`, `authenticated`, `service_role` puis `select, insert` rendus à `authenticated` et `service_role`, plus `update (statut, traite_par, traite_le, motif_refus, correspondance_id)` seulement. Aucun `delete`, aucun `truncate`. Politiques :
 - **qui écrit** : insertion si `site` est celui du compte, `propose_par = auth.uid()` et `catalogue_droit(site, 'signaler')` (une seule voix sur « qui peut signaler », section 3) ;
@@ -113,7 +113,7 @@ La migration se termine par un contrôle qui échoue si l'une des fonctions nouv
    - Effets : verrouille la ligne ; refuse si le relevé est annulé (`releve_annule`) ; appelle `dates_courtes_poser_correspondance('ean', ean_releve, ean_propose)` (`lot1.sql:1123-1148`), qui crée la correspondance et reste soumise à son propre droit ; pose `confirme`, décideur, date, `correspondance_id`. Tout dans la même transaction.
    - Idempotence : une ligne déjà `confirme` rend `deja_confirme` avec le même `correspondance_id` ; une ligne `refuse` rend `deja_refuse`.
 3. **`dates_courtes_refuser_rapprochement(p_id uuid, p_motif text) returns jsonb`**
-   - Droit : gestion. Motif de 1 à 500 caractères obligatoire. Pose `refuse`. Aucune correspondance, le relevé reste provisoire. Idempotence : même principe que Confirmer.
+   - Droit : gestion. Motif obligatoire, court : au moins 3 caractères après suppression des espaces de bord, 500 au plus, sinon erreur `motif_requis` (même schéma que `dates_courtes_annuler_correspondance`, `lot1.sql:1150-1160`) et rien n'est écrit. Pose `refuse`. Aucune correspondance, le relevé reste provisoire. Idempotence : même principe que Confirmer.
 
 Aucune fonction ne lit `products` : le libellé de l'article est celui que le serveur a rendu à l'employé ; au moment de confirmer, la gestion le voit **relu** par `controle_catalogue_identifier(site, ean_propose)` (qu'elle a le droit d'appeler), et la page signale tout écart avec `libelle_propose`. Une proposition forgée n'a donc aucun effet tant qu'un manager n'a pas confirmé.
 
@@ -128,6 +128,15 @@ Aucune fonction ne lit `products` : le libellé de l'article est celui que le se
 | Le code est rattaché avant même la saisie | Avec le correctif A, la recherche rend une ligne : aucune suggestion, aucune proposition |
 
 **Ce que voit le manager.** Dans le détail de la tournée (déjà alimenté par `dates_courtes_suivi_controles`, qui n'est pas modifiée), une rubrique « Rapprochements proposés » : le code du relevé, l'article proposé relu, l'auteur, la date, et deux boutons « Confirmer le rapprochement » et « Refuser ». La page lit la table (lecture réservée à la gestion), les relevés et les correspondances, que la gestion sait déjà lire, et ne garde que les propositions `propose` dont le relevé n'est pas annulé et dont le code n'a pas de rattachement actif : c'est ce filtre qui donne les sorties de liste de la section 5.3. Rien d'autre ne change dans les listes.
+
+**États de l'écran gestion pour le refus.**
+
+| État | Ce que voit le manager |
+|---|---|
+| Clic sur « Refuser » | Un champ « Motif du refus » s'ouvre sous la proposition, avec « Confirmer le refus » et « Annuler » ; rien n'est envoyé avant la confirmation |
+| Refus sans motif, ou de moins de 3 caractères | « Confirmer le refus » reste actif mais la page affiche le message du lexique sous le champ (en français naturel, dans le fichier de lexique, pas dans la page) et n'envoie rien ; si l'envoi part quand même, le serveur répond `motif_requis` et la page affiche le même message |
+| Motif valide | La proposition sort de la liste ; le relevé reste provisoire |
+| Proposition déjà décidée par un autre manager | Message du lexique, la liste se recharge |
 
 **États de l'écran employé.**
 
@@ -182,16 +191,15 @@ Ordre : M, puis P et G. Sans la migration, la page P n'appelle rien qui existe :
 - La proposition naît après le relevé, par un second envoi : un relevé peut exister sans sa proposition (hors ligne coupé, refus), sans conséquence, la proposition étant facultative.
 - Le relevé dépend du module `nexus-controle-catalogue.js`, qui sert aussi Contrôle catalogue : toute modification de ce module doit passer par les épreuves des deux pages.
 - La migration #710 doit être appliquée avant la page : sinon la clé `suggestions` est absente et l'écran reste inchangé (`nexus-controle-catalogue.js:62-64`).
-- Le correctif A change le 0 de `dates_courtes_rechercher_produit` pour les codes rattachés, et le code enregistré pour eux (section 2).
+- Le correctif A change le 0 de `dates_courtes_rechercher_produit` pour les codes rattachés ; le relevé est alors enregistré sous le code principal (voulu, section 2).
 
 **Aucune page d'inventaire touchée** : la page de relevé (`NEXUS-Dates-Courtes-Releve-v1.html`) et la gestion Dates courtes (`NEXUS-Dates-Courtes-v1.html`) ne sont pas des pages d'inventaire. Rien en Production aujourd'hui.
 
 **Décidé par Guardian (7997357806)** : pas de proposition dans `nom_libre`, directement la table ; affichage « meilleur article + voir les autres » avec le repli de la section 6 ; seuil UPC de 6 chiffres communs, zéro de tête compris ; un UPC en `0000…` ne donne aucune suggestion ; une seule voix sur « qui peut signaler » ; pas de mise en ligne aujourd'hui.
 
-**À fermer à la mesure de la migration (Guardian)**
-1. Une table avec décision posée une fois (colonnes limitées en mise à jour, comme les annulations) ou une table de propositions et une table de décisions, strictement en insertion ?
-2. Motif de refus obligatoire (proposé) ou facultatif ?
-3. Garder « le code lu tel que scanné » sur le relevé quand le correctif A rend le code principal : champ nouveau sur `dates_courtes_releves` ou statu quo (section 2) ? Décision liée au correctif A, pas à cette fiche.
+**Décidé par Guardian (7997696152)** : une seule table, décision posée une fois (colonnes limitées en mise à jour, transition unique) ; motif de refus obligatoire, court (au moins 3 caractères) ; code scanné non conservé, sans objet.
+
+**À fermer à la mesure de la migration (Guardian)** : plus de point ouvert dans cette fiche.
 
 ## 8. Ce que je n'ai pas pu établir
 
