@@ -98,17 +98,42 @@
     const vu = {}; anomalies.forEach(function (a) { if (a.categorie_import) vu[a.categorie_import] = 1; });
     return Object.keys(vu).sort(function (x, y) { return x.localeCompare(y, 'fr'); });
   }
+  // Ordre du travail : ce qui n'est pas encore traité d'abord ; ce qui est déclaré appliqué est l'historique (hors de la liste de travail, atteint par le filtre de statut).
+  const RANG = { detecte: 0, proposition_a_examiner: 1, correction_approuvee: 2, correction_declaree_appliquee: 3 };
+  const HISTORIQUE = 'correction_declaree_appliquee';
   function filtrer(anomalies, f) {
     const q = norm(f.recherche).trim();
     let r = anomalies.filter(function (a) {
-      if (f.onglet === 'corrections' && a.statut === 'detecte') return false;
-      if (f.statut && a.statut !== f.statut) return false;
+      if (f.onglet === 'corrections') {
+        // Corrections Decenium : « À faire » (approuvées, à appliquer dans Decenium) ou « Historique » (déclarées appliquées). Jamais mélangées.
+        if (a.statut !== (f.vue === 'historique' ? HISTORIQUE : 'correction_approuvee')) return false;
+      } else if (f.statut === 'tous') {
+        // tout, historique compris
+      } else if (f.statut) {
+        if (a.statut !== f.statut) return false;
+      } else if (a.statut === HISTORIQUE) return false;
       if (f.categorie && a.categorie_import !== f.categorie) return false;
       if (q && norm(a.designation).indexOf(q) < 0 && norm(a.code_lu).indexOf(q) < 0) return false;
       return true;
     });
     if (f.tri === 'nom') r = r.slice().sort(function (x, y) { return String(x.designation || '').localeCompare(String(y.designation || ''), 'fr'); });
+    else r = r.map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) { return (RANG[x.a.statut] - RANG[y.a.statut]) || (x.i - y.i); }).map(function (x) { return x.a; });
     return r;
+  }
+  // Le nombre de signalements dans chacun des quatre statuts réels, rien d'autre : les statuts sont disjoints, aucun total n'est déduit.
+  function compter(anomalies) {
+    const c = { detecte: 0, proposition_a_examiner: 0, correction_approuvee: 0, correction_declaree_appliquee: 0 };
+    anomalies.forEach(function (a) { if (Object.prototype.hasOwnProperty.call(c, a.statut)) c[a.statut]++; });
+    return c;
+  }
+  // Le code à montrer pour un signalement : le code lu ; à défaut le code porté par la clé de l'article (gtin14: ou code:) ; à défaut seulement, une phrase qui ne dit pas
+  // « non lu » quand le motif parle d'un code (types B, D, E : un code est en cause par définition).
+  function codeDe(a, L) {
+    if (a.code_lu) return { libelle: L.detail.code, valeur: a.code_lu };
+    const k = String(a.cle_article || ''), g = /^gtin14:(\d{14})$/.exec(k), c = /^code:(.+)$/.exec(k);
+    if (g) return { libelle: L.detail.codeArticle, valeur: g[1].charAt(0) === '0' ? g[1].slice(1) : g[1] };
+    if (c) return { libelle: L.detail.codeArticle, valeur: c[1] };
+    return { libelle: L.detail.code, valeur: a.type === 'C' ? L.ligne.sansCode : L.ligne.codeNonConserve };
   }
 
   function dateCourte(iso) {
@@ -142,7 +167,7 @@
     return '<div class="cb-decision"><p class="cb-portee">' + esc(L.decision.titre) + '</p><dl>'
       + (x.genre === 'categorie'
         ? champ(L.decision.article, a.designation || L.ligne.sansDesignation) + champ(L.decision.categorieImport, a.categorie_import || L.detail.aucune) + champ(L.decision.categorieProposee, x.categorie)
-        : champ(L.decision.codeLu, a.code_lu || L.ligne.sansCode) + champ(L.decision.articlePropose, x.article))
+        : champ(codeDe(a, L).libelle, codeDe(a, L).valeur) + champ(L.decision.articlePropose, x.article))
       + '</dl></div>';
   }
 
@@ -153,11 +178,11 @@
     return '<li class="cb-ligne" data-anomalie="' + esc(a.id) + '" data-type="' + esc(a.type) + '" data-statut="' + esc(a.statut) + '">'
       + '<div class="cb-tete"><span class="cb-nom">' + esc(nom) + '</span>'
       + '<button type="button" class="cb-voir" aria-expanded="false" aria-controls="cb-detail-' + i + '">' + esc(L.ligne.voir) + '</button></div>'
-      + '<p class="cb-valeurs"><span class="cb-type">' + esc(L.types[a.type]) + '</span><span class="cb-statut">' + esc(L.statuts[a.statut]) + '</span>'
-      + '<span class="cb-vu">' + esc(L.ligne.vuFois(Number(a.observations) || 0)) + '</span></p>'
+      + '<p class="cb-valeurs"><span class="cb-badge cb-type">' + esc(L.types[a.type]) + '</span><span class="cb-badge cb-statut" data-statut="' + esc(a.statut) + '">' + esc(L.statuts[a.statut]) + '</span>'
+      + '<span class="cb-vu">' + esc(L.ligne.observations(Number(a.observations) || 0)) + '</span></p>'
       + '<div class="cb-detail" id="cb-detail-' + i + '" role="region" aria-label="' + esc(nom) + '" hidden><dl>'
       + champ(L.detail.designation, a.designation || L.ligne.sansDesignation)
-      + champ(L.detail.code, a.code_lu || L.ligne.sansCode)
+      + champ(codeDe(a, L).libelle, codeDe(a, L).valeur)
       + champ(L.detail.categorieImport, a.categorie_import || L.detail.aucune)
       + champ(L.detail.categorieSuggeree, a.categorie_proposee || L.detail.aucuneSuggestion)
       + champ(L.detail.motif, a.motif || L.detail.aucune)
@@ -175,25 +200,33 @@
   // Le corps : synthèse, filtres, liste (10 premières lignes, puis « afficher la suite »).
   function pageHtml(modele, L, d, ui) {
     const tout = modele.anomalies, vue = filtrer(tout, ui);
-    const aExaminer = tout.filter(function (a) { return a.statut === 'proposition_a_examiner'; }).length;
-    const nouvelles = tout.filter(function (a) { return a.statut === 'detecte'; }).length;
+    const corrections = ui.onglet === 'corrections';
     const opt = function (v, lib, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(lib) + '</option>'; };
     let h = '<div class="cb-onglets" role="group" aria-label="' + esc(L.onglets.groupe) + '">'
       + ['anomalies', 'corrections'].map(function (o) { return '<button type="button" class="cb-onglet" data-onglet="' + o + '" aria-pressed="' + (ui.onglet === o ? 'true' : 'false') + '">' + esc(L.onglets[o]) + '</button>'; }).join('') + '</div>';
     h += '<section class="card cb-carte" aria-label="' + esc(L.titre) + '">';
-    // Premier écran : une phrase de situation, la recherche et « Filtrer », puis la liste. Rien d'autre avant la première ligne.
-    if (modele.total > 0) h += '<p class="cb-synthese">' + esc(L.synthese(modele.total, aExaminer, nouvelles)) + '</p>';
+    // Premier écran : une phrase de situation (les statuts réels, disjoints), la recherche, le statut et « Filtrer », puis la liste.
+    if (modele.total > 0) h += '<p class="cb-synthese">' + esc(L.synthese(modele.total, compter(tout))) + '</p>';
     if (modele.tronque) h += '<p class="cb-portee" data-etat-page="tronque">' + esc(L.tronque(tout.length)) + '</p>';
-    const actifs = (ui.type ? 1 : 0) + (ui.statut ? 1 : 0) + (ui.categorie ? 1 : 0) + (ui.tri === 'nom' ? 1 : 0);
-    h += '<div class="cb-barre"><label class="cb-label cb-recherche-zone">' + esc(L.filtres.recherche) + '<input type="search" class="cb-recherche" value="' + esc(ui.recherche) + '" autocomplete="off"></label>'
+    if (corrections) {
+      h += '<div class="cb-vues" role="group" aria-label="' + esc(L.corrections.groupe) + '">'
+        + ['afaire', 'historique'].map(function (v) { return '<button type="button" class="cb-vue" data-vue="' + v + '" aria-pressed="' + ((ui.vue || 'afaire') === v ? 'true' : 'false') + '">' + esc(L.corrections[v]) + '</button>'; }).join('') + '</div>'
+        + '<p class="cb-portee cb-portee-corrections">' + esc(L.corrections.sens[ui.vue === 'historique' ? 'historique' : 'afaire']) + ' ' + esc(ui.type ? L.corrections.porteeType : L.corrections.porteeStation) + '</p>';
+    }
+    const actifs = (ui.type ? 1 : 0) + (ui.categorie ? 1 : 0) + (ui.tri === 'nom' ? 1 : 0);
+    h += '<div class="cb-barre"><label class="cb-label cb-recherche-zone"><span class="cb-sr">' + esc(L.filtres.recherche) + '</span><input type="search" class="cb-recherche" value="' + esc(ui.recherche) + '" placeholder="' + esc(L.filtres.recherche) + '" autocomplete="off"></label>'
       + '<button type="button" class="cb-filtrer" aria-expanded="' + (ui.filtres ? 'true' : 'false') + '" aria-controls="cb-filtres-zone">' + esc(actifs ? L.filtres.boutonActifs(actifs) : L.filtres.bouton) + '</button></div>';
+    // Le statut est un filtre de travail : visible sur téléphone, hors de la zone repliée « Filtrer ».
+    if (!corrections) {
+      h += '<label class="cb-label cb-statut-zone"><span class="cb-sr">' + esc(L.filtres.statut) + '</span><select class="cb-statut-sel">'
+        + opt('', L.filtres.aTraiter, ui.statut || '') + STATUTS.map(function (s) { return opt(s, s === HISTORIQUE ? L.filtres.historique : L.statuts[s], ui.statut || ''); }).join('') + opt('tous', L.filtres.tousStatuts, ui.statut || '') + '</select></label>';
+    }
     h += '<div class="cb-filtres' + (ui.filtres ? ' cb-ouvert' : '') + '" id="cb-filtres-zone" role="group" aria-label="' + esc(L.filtres.groupe) + '">'
       + '<label class="cb-label">' + esc(L.filtres.type) + '<select class="cb-type-sel">' + opt('', L.filtres.tous, ui.type || '') + TYPES.map(function (t) { return opt(t, L.types[t], ui.type || ''); }).join('') + '</select></label>'
-      + (ui.onglet === 'corrections' ? '<label class="cb-label">' + esc(L.filtres.statut) + '<select class="cb-statut-sel">' + opt('', L.filtres.tous, ui.statut || '') + STATUTS.filter(function (s) { return s !== 'detecte'; }).map(function (s) { return opt(s, L.statuts[s], ui.statut || ''); }).join('') + '</select></label>' : '')
       + '<label class="cb-label">' + esc(L.filtres.categorie) + '<select class="cb-cat-sel">' + opt('', L.filtres.toutes, ui.categorie || '') + categories(tout).map(function (c) { return opt(c, c, ui.categorie || ''); }).join('') + '</select></label>'
       + '<label class="cb-label">' + esc(L.filtres.tri) + '<select class="cb-tri-sel">' + opt('recent', L.filtres.triRecent, ui.tri || 'recent') + opt('nom', L.filtres.triNom, ui.tri || 'recent') + '</select></label></div>';
     if (!vue.length) {
-      h += '<p class="cb-etat" data-etat-page="vide" role="status">' + esc(!tout.length ? L.vide : (ui.onglet === 'corrections' && !ui.statut && !ui.categorie && !ui.recherche ? L.videCorrections : L.videFiltre)) + '</p>';
+      h += '<p class="cb-etat" data-etat-page="vide" role="status">' + esc(!tout.length ? L.vide : (corrections && !ui.categorie && !ui.recherche ? L.videCorrections[ui.vue === 'historique' ? 'historique' : 'afaire'] : L.videFiltre)) + '</p>';
     } else {
       const n = Math.min(vue.length, ui.visibles || PAGE);
       h += '<ul class="cb-liste">' + vue.slice(0, n).map(function (a, i) { return ligneHtml(a, L, d, i); }).join('') + '</ul>';
@@ -208,6 +241,6 @@
     return '<div class="cb-erreur" data-etat-page="erreur" role="status"><p>' + esc(texte || L.erreur) + '</p><button type="button" class="cb-btn" id="cbReessayer">' + esc(L.reessayer) + '</button></div>';
   }
 
-  global.NexusCatalogueBureau = { PAGE: PAGE, TYPES: TYPES, STATUTS: STATUTS, droits: droits, erreurTexte: erreurTexte, lire: lire, changerStatut: changerStatut, RPC: RPC, chercherArticles: chercherArticles, rattacher: rattacher, candidatsHtml: candidatsHtml, rattachementHtml: rattachementHtml, gestesPossibles: gestesPossibles, filtrer: filtrer, categories: categories, pageHtml: pageHtml, erreurHtml: erreurHtml, dateCourte: dateCourte };
+  global.NexusCatalogueBureau = { PAGE: PAGE, TYPES: TYPES, STATUTS: STATUTS, droits: droits, erreurTexte: erreurTexte, lire: lire, changerStatut: changerStatut, RPC: RPC, chercherArticles: chercherArticles, rattacher: rattacher, candidatsHtml: candidatsHtml, compter: compter, codeDe: codeDe, RANG: RANG, rattachementHtml: rattachementHtml, gestesPossibles: gestesPossibles, filtrer: filtrer, categories: categories, pageHtml: pageHtml, erreurHtml: erreurHtml, dateCourte: dateCourte };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCatalogueBureau;
 })(typeof window !== 'undefined' ? window : globalThis);

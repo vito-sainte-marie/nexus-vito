@@ -22,35 +22,54 @@
     },
     filtres: {
       groupe: 'Filtres',
-      recherche: 'Rechercher un produit',
+      recherche: 'Désignation ou code',
       type: 'Type', statut: 'Statut', categorie: 'Catégorie', tri: 'Trier',
       bouton: 'Filtrer',
       boutonActifs: function (n) { return 'Filtrer (' + n + ')'; },
       tous: 'Tous', toutes: 'Toutes',
+      // Filtre de statut, visible sur téléphone : la liste de travail laisse l'historique à part.
+      aTraiter: 'À traiter', tousStatuts: 'Tous, historique compris', historique: 'Historique : déclarées appliquées',
       triRecent: 'Plus récentes', triNom: 'Nom du produit'
     },
-    // Une seule phrase de situation, qui porte aussi le « contrôle terrain » (ce que la liste du serveur permet : pas de compteur de site au lot 1).
-    // « 12 anomalies signalées, dont 3 à examiner et 5 pas encore examinées. »
-    synthese: function (total, aExaminer, nouvelles) {
+    // Une seule phrase de situation : le nombre de signalements puis, pour chacun des quatre statuts réels (disjoints), combien en sont là. Aucun total n'est déduit des statuts.
+    // « 14 signalements · 4 nouveaux · 4 en examen · 3 approuvées · 3 appliquées »
+    synthese: function (total, c) {
       const morceaux = [];
-      if (aExaminer) morceaux.push(aExaminer + ' à examiner');
-      if (nouvelles) morceaux.push(nouvelles + ' pas encore examinée' + (nouvelles > 1 ? 's' : ''));
-      return pluriel(total, 'anomalie signalée', 'anomalies signalées') + (morceaux.length ? ', dont ' + morceaux.join(' et ') : '') + '.';
+      if (c.detecte) morceaux.push(c.detecte + ' ' + (c.detecte > 1 ? 'nouveaux' : 'nouveau'));
+      if (c.proposition_a_examiner) morceaux.push(c.proposition_a_examiner + ' en examen');
+      if (c.correction_approuvee) morceaux.push(c.correction_approuvee + ' ' + (c.correction_approuvee > 1 ? 'approuvées' : 'approuvée'));
+      if (c.correction_declaree_appliquee) morceaux.push(c.correction_declaree_appliquee + ' ' + (c.correction_declaree_appliquee > 1 ? 'appliquées' : 'appliquée'));
+      return [pluriel(total, 'signalement', 'signalements')].concat(morceaux).join(' · ');
+    },
+    // Corrections Decenium : « À faire » et « Historique » ne se mélangent pas ; le texte dit ce que chaque vue compte et sur quel périmètre.
+    corrections: {
+      groupe: 'Corrections',
+      afaire: 'À faire', historique: 'Historique',
+      sens: {
+        afaire: 'À faire : corrections approuvées, pas encore déclarées appliquées dans Decenium.',
+        historique: 'Historique : corrections que le gérant a déclarées appliquées. NEXUS ne le vérifie pas dans Decenium.'
+      },
+      porteeStation: 'Toute la station.',
+      porteeType: 'Seulement le type choisi dans Filtrer.'
     },
     tronque: function (n) { return 'Seules les ' + n + ' plus récentes sont affichées. Filtrez par type pour voir le reste.'; },
     vide: 'Aucune anomalie signalée. Cela ne dit pas que le catalogue est sans défaut : seuls les produits scannés sont contrôlés.',
     videFiltre: 'Aucune anomalie ne correspond à ces filtres.',
-    videCorrections: 'Aucune correction n’est en cours de suivi.',
+    videCorrections: { afaire: 'Aucune correction approuvée n’attend d’être appliquée dans Decenium.', historique: 'Aucune correction n’a encore été déclarée appliquée.' },
     afficherSuite: function (reste) { return 'Afficher la suite (' + reste + ')'; },
     ligne: {
-      vuFois: function (n) { return 'Vu ' + pluriel(n, 'fois', 'fois'); },
+      // Ce que compte ce nombre : les observations, c'est-à-dire les lectures du même signalement au scan, pas des produits distincts.
+      observations: function (n) { return pluriel(n, 'observation', 'observations'); },
       voir: 'Voir', masquer: 'Masquer',
       sansDesignation: 'Désignation inconnue',
-      sansCode: 'Code non lu'
+      sansCode: 'Code non lu',
+      // Types B, D, E : un code est en cause, « non lu » serait faux ; le signalement n'a simplement pas conservé le code.
+      codeNonConserve: 'Code non conservé dans ce signalement'
     },
     detail: {
       designation: 'Désignation exacte',
       code: 'Code lu',
+      codeArticle: 'Code de l’article',
       categorieImport: 'Catégorie de l’import',
       categorieSuggeree: 'Catégorie suggérée',
       motif: 'Motif',

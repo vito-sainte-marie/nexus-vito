@@ -115,7 +115,7 @@ async function epreuve(src) {
     const br = (hr.match(/<div class="cb-decision">[\s\S]*?<\/dl><\/div>/) || [''])[0];
     if (!(br.includes('3000000000999') && br.includes('Eau minérale 1,5 L')) || br.indexOf('3000000000999') > br.indexOf('Eau minérale 1,5 L')) bad('décision exacte d’un rapprochement : code lu, puis article proposé');
     const hm2 = M.pageHtml({ total: 1, tronque: false, anomalies: [an(2, 'C', 'detecte', { categorie_proposee: 'Boissons' })] }, L, dm, UI());
-    if (/class="cb-decision"/.test(hm2) || /correction_approuvee/.test(hm2)) bad('le manager ne voit ni Approuver ni la décision à approuver');
+    if (/class="cb-decision"/.test(hm2) || /class="cb-geste" data-statut="correction_approuvee"/.test(hm2)) bad('le manager ne voit ni Approuver ni la décision à approuver');
     const motifPage = (src.cc3vocab.match(/motifRapprochement: function \(libelle\) \{ return '([^']*)' \+ libelle/) || [])[1];
     if (motifPage !== L.decision.prefixeRapprochement) bad('le préfixe du motif de rapprochement (écran de scan) est celui que le bureau reconnaît');
     if (/la gestion/.test(L.rattachement.note + L.rattachement.erreurs.droit_refuse) || !/manager ou le gérant/.test(L.rattachement.note) || !/manager ou le gérant/.test(L.rattachement.erreurs.droit_refuse)) bad('libellés du rattachement : « un manager ou le gérant »');
@@ -198,10 +198,10 @@ async function epreuve(src) {
   if (!hd.includes(L.rattachement.chercher) || !hd.includes(L.rattachement.note)) bad('recherche et note du rattachement');
   for (const t of ['B', 'C', 'E']) if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(8, t, 'detecte')] }, L, M.droits(MANAGER), UI()))) bad('rattachement proposé sur un type ' + t);
   if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, 'D', 'detecte', { code_lu: null })] }, L, M.droits(MANAGER), UI()))) bad('rattachement sans code lu');
-  if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, 'D', 'correction_declaree_appliquee')] }, L, M.droits(GERANT), UI()))) bad('rattachement sur une anomalie déjà déclarée appliquée');
+  if (/class="cb-ratt"/.test(M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, 'D', 'correction_declaree_appliquee')] }, L, M.droits(GERANT), UI({ statut: 'tous' })))) bad('rattachement sur une anomalie déjà déclarée appliquée');
   // 5. Page : ce que chaque rôle voit.
   const mod = { total: 4, tronque: false, anomalies: MIX };
-  const hm = M.pageHtml(mod, L, dm, UI()), hg = M.pageHtml(mod, L, dg, UI());
+  const hm = M.pageHtml(mod, L, dm, UI({ statut: 'tous' })), hg = M.pageHtml(mod, L, dg, UI({ statut: 'tous' }));
   if (/data-statut="correction_approuvee"[^>]*class="cb-geste"|class="cb-geste" data-statut="correction_approuvee"/.test(hm) || /class="cb-geste" data-statut="correction_declaree_appliquee"/.test(hm)) bad('le manager voit un geste réservé au gérant');
   if (!/class="cb-geste" data-statut="proposition_a_examiner"/.test(hm)) bad('le manager ne voit pas « mettre à l’examen »');
   if (!/class="cb-geste" data-statut="correction_approuvee"/.test(hg) || !/class="cb-geste" data-statut="correction_declaree_appliquee"/.test(hg)) bad('le gérant ne voit pas ses gestes');
@@ -209,11 +209,41 @@ async function epreuve(src) {
   for (const t of ['B', 'C', 'D', 'E']) if (!hg.includes(L.types[t])) bad('type ' + t + ' non affiché');
   for (const s of ['detecte', 'proposition_a_examiner', 'correction_approuvee', 'correction_declaree_appliquee']) if (!hg.includes(L.statuts[s])) bad('statut ' + s + ' non affiché');
   if (!hg.includes(L.detail.categorieImport) || !hg.includes(L.detail.categorieSuggeree) || L.detail.categorieImport === L.detail.categorieSuggeree) bad('catégorie de l’import et catégorie suggérée distinctes');
-  for (const a of MIX) if (!new RegExp('data-anomalie="' + a.id + '"[\\s\\S]*?<span class="cb-statut">' + L.statuts[a.statut] + '<').test(hg)) bad('statut de la ligne ' + a.id + ' tel que le serveur le rend');
-  if (!hg.includes('Vu 1 fois') || !hg.includes('Vu 3 fois')) bad('« Vu N fois »');
-  if (!hg.includes(L.synthese(4, 1, 1)) || (hg.match(/class="cb-synthese"/g) || []).length !== 1 || /Contrôle terrain/.test(hg)) bad('une seule phrase de situation, qui porte aussi le contrôle terrain');
+  for (const a of MIX) if (!new RegExp('data-anomalie="' + a.id + '"[\\s\\S]*?<span class="cb-badge cb-statut" data-statut="' + a.statut + '">' + L.statuts[a.statut] + '<').test(hg)) bad('statut de la ligne ' + a.id + ' tel que le serveur le rend');
+  if (!hg.includes(L.ligne.observations(1)) || !hg.includes(L.ligne.observations(3)) || /Vu \d+ fois/.test(hg)) bad('le nombre compte des observations, et le dit');
+  if (!hg.includes(L.synthese(4, M.compter(MIX))) || (hg.match(/class="cb-synthese"/g) || []).length !== 1 || /Contrôle terrain/.test(hg)) bad('une seule phrase de situation, qui porte aussi le contrôle terrain');
   const hc = M.pageHtml(mod, L, dg, UI({ onglet: 'corrections' }));
-  if (hc.includes('data-statut="detecte"') || !hc.includes('data-anomalie="id2"')) bad('onglet Corrections : sans les détectées');
+  if (hc.includes('data-statut="detecte"') || !hc.includes('data-anomalie="id3"') || hc.includes('data-anomalie="id2"') || hc.includes('data-anomalie="id4"')) bad('onglet Corrections, À faire : les approuvées seules, sans détectées, en examen ni appliquées');
+  const hh = M.pageHtml(mod, L, dg, UI({ onglet: 'corrections', vue: 'historique' }));
+  if (!hh.includes('data-anomalie="id4"') || hh.includes('data-anomalie="id3"')) bad('onglet Corrections, Historique : les déclarées appliquées seules');
+  if (!/class="cb-vue" data-vue="afaire" aria-pressed="true"/.test(hc) || !/class="cb-vue" data-vue="historique" aria-pressed="true"/.test(hh) || !hc.includes(L.corrections.sens.afaire) || !hh.includes(L.corrections.sens.historique)) bad('À faire et Historique : deux vues, chacune dit ce qu\'elle compte');
+  if (!hc.includes(L.corrections.porteeStation) || hc.includes(L.corrections.porteeType) || !M.pageHtml(mod, L, dg, UI({ onglet: 'corrections', type: 'D' })).includes(L.corrections.porteeType)) bad('le texte dit si le compte porte sur toute la station ou sur un seul type');
+  if (/cb-statut-sel/.test(hc)) bad('Corrections : pas de filtre de statut qui mélangerait À faire et Historique');
+  // Liste de travail : l'historique en est absent, les non traités d'abord, l'historique atteint par le filtre de statut.
+  const hw = M.pageHtml(mod, L, dg, UI());
+  if (hw.includes('data-anomalie="id4"') || !['id1', 'id2', 'id3'].every(i => hw.includes('data-anomalie="' + i + '"'))) bad('liste de travail sans l\'historique');
+  const ordre = M.filtrer([an(5, 'B', 'correction_approuvee'), an(6, 'B', 'detecte'), an(7, 'B', 'proposition_a_examiner')], {}).map(a => a.id).join();
+  if (ordre !== 'id6,id7,id5') bad('les non traités d\'abord : ' + ordre);
+  if (M.filtrer(MIX, { statut: 'correction_declaree_appliquee' }).map(a => a.id).join() !== 'id4' || M.filtrer(MIX, { statut: 'tous' }).length !== 4) bad('l\'historique est atteint par le filtre de statut');
+  // Statut : filtre visible sur téléphone (hors de la zone repliée), valeurs réelles.
+  const iSel = hw.indexOf('cb-statut-sel'), iZone = hw.indexOf('id="cb-filtres-zone"');
+  if (iSel < 0 || iSel > iZone || iSel > hw.indexOf('class="cb-ligne"')) bad('le filtre de statut est visible, hors de la zone « Filtrer »');
+  if (!M.pageHtml(mod, L, dg, UI({ statut: 'correction_approuvee' })).includes('<option value="correction_approuvee" selected>')) bad('le statut choisi est conservé');
+  // Type et statut : deux pastilles distinctes.
+  if (!/<span class="cb-badge cb-type">[^<]+<\/span><span class="cb-badge cb-statut" data-statut="[a-z_]+">/.test(hg)) bad('type et statut : deux pastilles distinctes');
+  // Synthèse : les quatre statuts réels, disjoints, sans total déduit.
+  const sy = L.synthese(14, { detecte: 4, proposition_a_examiner: 4, correction_approuvee: 3, correction_declaree_appliquee: 3 });
+  if (sy !== '14 signalements · 4 nouveaux · 4 en examen · 3 approuvées · 3 appliquées' || /dont|à examiner|pas encore examin/.test(sy)) bad('la phrase de situation : ' + sy);
+  if (L.synthese(1, { detecte: 1, proposition_a_examiner: 0, correction_approuvee: 0, correction_declaree_appliquee: 0 }) !== '1 signalement · 1 nouveau') bad('statuts nuls omis, singulier');
+  const cp = M.compter(MIX); if (JSON.stringify(cp) !== JSON.stringify({ detecte: 1, proposition_a_examiner: 1, correction_approuvee: 1, correction_declaree_appliquee: 1 })) bad('compter : un par statut');
+  // « Code non lu » : jamais quand le signalement parle d'un code.
+  for (const t of ['B', 'D', 'E']) { const c = M.codeDe(an(9, t, 'detecte', { code_lu: null, cle_article: 'nom:x' }), L); if (c.valeur === L.ligne.sansCode || !c.valeur) bad('type ' + t + ' sans code : ne dit pas « Code non lu »'); }
+  const cle = M.codeDe(an(9, 'B', 'detecte', { code_lu: null, cle_article: 'gtin14:03000000000099' }), L);
+  if (cle.valeur !== '3000000000099' || cle.libelle !== L.detail.codeArticle) bad('code repris de la clé de l\'article : ' + JSON.stringify(cle));
+  if (M.codeDe(an(9, 'D', 'detecte', { code_lu: null, cle_article: 'code:ABC123' }), L).valeur !== 'ABC123') bad('code: de la clé');
+  if (M.codeDe(an(9, 'C', 'detecte', { code_lu: null, cle_article: 'nom:x' }), L).valeur !== L.ligne.sansCode) bad('Sans catégorie choisi par son nom : « Code non lu » reste vrai');
+  if (M.codeDe(an(9, 'B', 'detecte', { code_lu: '12345678' }), L).valeur !== '12345678') bad('le code lu prime');
+  for (const t of ['B', 'D', 'E']) { const hx = M.pageHtml({ total: 1, tronque: false, anomalies: [an(9, t, 'detecte', { code_lu: null, cle_article: 'nom:x', motif: 'Le même code porte plusieurs catégories' })] }, L, dg, UI()); if (hx.includes('Code non lu')) bad('« Code non lu » affiché pour un motif de code (type ' + t + ')'); }
   if (/F|G/.test(Object.keys(L.types).join(''))) bad('lexique : types F ou G');
   // Premier écran (375 par 812 et 1280 par 800), réglé PAR CONSTRUCTION, non vu : avant la première ligne, seulement les onglets, une phrase de situation,
   // la recherche et le bouton « Filtrer ». Aucune phrase de règle, aucun filtre ouvert, aucun deuxième compteur.
@@ -236,6 +266,9 @@ async function epreuve(src) {
   if (!/@media \(max-width:759px\)\{\.cb-filtres:not\(\.cb-ouvert\)\{display:none;\}\}/.test(src.page) || !/@media \(min-width:760px\)\{\.cb-filtres\{display:flex; flex-wrap:nowrap;\}[^}]*\}[^}]*\.cb-filtrer\{display:none;\}\}/.test(src.page)) bad('téléphone : filtres derrière « Filtrer » ; bureau : une rangée sans bouton');
   if (/class="sous"|cbSous/.test(src.page)) bad('aucune phrase de sous-titre avant la liste');
   if (!/ev\.target\.closest\('\.cb-filtrer'\)\) \{ UI\.filtres = !UI\.filtres; afficher\(\); return; \}/.test(src.page)) bad('« Filtrer » ouvre et ferme la zone');
+  // Gestes de page : changer d'onglet remet « À faire » ; les deux vues et le filtre de statut sont câblés.
+  if (!/UI\.onglet = ong\.getAttribute\('data-onglet'\); UI\.statut = ''; UI\.vue = 'afaire';/.test(src.page) || !/UI\.vue = vue\.getAttribute\('data-vue'\)/.test(src.page) || !/classList\.contains\('cb-statut-sel'\)\) UI\.statut = t\.value/.test(src.page)) bad('onglet, vues À faire et Historique, statut : câblés');
+  if (/#[0-9a-fA-F]{3,6}\b/.test(src.page.split('<style>')[1].split('</style>')[0].replace(/:root\{[^}]*\}/g, '').replace(/:root\[data-theme="jour"\]\{[^}]*\}/g, ''))) bad('aucune couleur en dur hors des jetons');
   // États.
   if (!M.pageHtml({ total: 0, tronque: false, anomalies: [] }, L, dg, UI()).includes(L.vide)) bad('état vide');
   if (!L.vide.includes('ne dit pas que le catalogue est sans défaut')) bad('le texte du vide ne conclut pas');
@@ -331,13 +364,21 @@ const MUTANTS = [
   ['tronqué ignoré', 'mod', s => rep(s, 'tronque: d.tronque === true', 'tronque: false')],
   ['type F accepté', 'mod', s => rep(s, "const TYPES = ['B', 'C', 'D', 'E'];", "const TYPES = ['B', 'C', 'D', 'E', 'F'];")],
   ['statut hors lot accepté', 'mod', s => rep(s, 'STATUTS.indexOf(a.statut) >= 0', 'true')],
-  ['l’onglet Corrections montre les détectées', 'mod', s => rep(s, "if (f.onglet === 'corrections' && a.statut === 'detecte') return false;", '')],
+  ['l’onglet Corrections mélange À faire et Historique', 'mod', s => rep(s, "if (a.statut !== (f.vue === 'historique' ? HISTORIQUE : 'correction_approuvee')) return false;", '')],
+  ['l’historique reste dans la liste de travail', 'mod', s => rep(s, '} else if (a.statut === HISTORIQUE) return false;', '}')],
+  ['les non traités ne passent plus d’abord', 'mod', s => rep(s, '(RANG[x.a.statut] - RANG[y.a.statut]) || ', '')],
+  ['le filtre de statut replié dans « Filtrer »', 'mod', s => rep(s, "    if (!corrections) {\n      h += '<label class=\"cb-label cb-statut-zone\">", "    if (false) {\n      h += '<label class=\"cb-label cb-statut-zone\">")],
+  ['« Code non lu » pour un code', 'mod', s => rep(s, "valeur: a.type === 'C' ? L.ligne.sansCode : L.ligne.codeNonConserve", 'valeur: L.ligne.sansCode')],
+  ['vue Historique non câblée', 'page', s => rep(s, "UI.vue = vue.getAttribute('data-vue')", "UI.vue = 'afaire'")],
+  ['onglet sans retour à À faire', 'page', s => rep(s, "UI.statut = ''; UI.vue = 'afaire';", "UI.statut = '';")],
+  ['couleur en dur dans la pastille', 'page', s => rep(s, '.cb-badge.cb-statut{border-color:var(--t-cyan); color:var(--t-cyan);}', '.cb-badge.cb-statut{border-color:#24D8E3; color:var(--t-cyan);}')],
+  ['le code de la clé ignoré', 'mod', s => rep(s, "if (g) return", "if (false) return")],
   ['quinze lignes au lieu de dix', 'mod', s => rep(s, 'const PAGE = 10;', 'const PAGE = 100;')],
   ['« afficher la suite » retiré', 'mod', s => rep(s, "if (vue.length > n) h += '<button type=\"button\" class=\"cb-suite\">'", "if (false) h += '<button type=\"button\" class=\"cb-suite\">'")],
   ['désignation non échappée', 'mod', s => rep(s, "const esc = function (s) { return String(s === null || s === undefined ? '' : s).replace(", "const esc = function (s) { return String(s === null || s === undefined ? '' : s).split('\\u0000').join('').replace(/zzzz/g, ''); void (")],
   ['message tronqué retiré', 'mod', s => rep(s, "if (modele.tronque) h +=", 'if (false) h +=')],
   ['état vide retiré', 'mod', s => rep(s, "esc(!tout.length ? L.vide :", "esc(!tout.length ? '' :")],
-  ['« Vu N fois » retiré', 'mod', s => rep(s, 'esc(L.ligne.vuFois(Number(a.observations) || 0))', "''")],
+  ['« Vu N fois » retiré', 'mod', s => rep(s, 'esc(L.ligne.observations(Number(a.observations) || 0))', "''")],
   ['catégorie suggérée absente du détail', 'mod', s => rep(s, "champ(L.detail.categorieSuggeree, a.categorie_proposee || L.detail.aucuneSuggestion)", "''")],
   ['note de déclaration retirée', 'mod', s => rep(s, "(gestes.some(function (g) { return g.cle === 'declarer'; }) ?", '(false ?')],
   ['statut calculé par la page', 'mod', s => rep(s, "L.statuts[a.statut]) + '</span>'\n      + '<span class=\"cb-vu\">", "L.statuts[a.observations > 3 ? 'correction_approuvee' : a.statut]) + '</span>'\n      + '<span class=\"cb-vu\">")],

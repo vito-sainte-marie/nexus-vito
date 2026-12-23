@@ -29,7 +29,7 @@ body{display:flex; justify-content:center;}
 .app{width:100%; max-width:760px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
 .header{position:relative;} /* bloc de l'en-tête : feuille partagée nexus-entete.css */
 .menu-btn{margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; min-height:44px; font-family:var(--t-mono); font-size:10.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--t-cyan); text-decoration:none;}
-.menu-btn:focus-visible,.cb-onglet:focus-visible,.cb-voir:focus-visible,.cb-btn:focus-visible,.cb-geste:focus-visible,.cb-suite:focus-visible,.cb-label select:focus-visible,.cb-label input:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+.menu-btn:focus-visible,.cb-onglet:focus-visible,.cb-vue:focus-visible,.cb-statut-zone select:focus-visible,.cb-voir:focus-visible,.cb-btn:focus-visible,.cb-geste:focus-visible,.cb-suite:focus-visible,.cb-label select:focus-visible,.cb-label input:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .cb-bandeau{display:block; width:100%; aspect-ratio:3/1; max-height:170px; overflow:hidden; background:var(--t-panel); border-radius:12px;}
 .cb-bandeau img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
 .cb-bandeau .nuit{display:block;}.cb-bandeau .jour{display:none;}
@@ -38,12 +38,23 @@ body{display:flex; justify-content:center;}
 .cb-onglets{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
 .cb-onglet{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-line); background:transparent; color:var(--t-mid); cursor:pointer;}
 .cb-onglet[aria-pressed="true"]{border-color:var(--t-cyan); color:var(--t-cyan);}
+.cb-vues{display:flex; gap:8px; margin-top:10px;}
+.cb-vue{flex:1 1 0; font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-line); background:transparent; color:var(--t-mid); cursor:pointer;}
+.cb-vue[aria-pressed="true"]{border-color:var(--t-cyan); color:var(--t-cyan);}
+.cb-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+.cb-statut-zone{margin-top:8px;}
+.cb-statut-zone select{font:inherit; font-size:14px; min-height:44px; padding:8px 10px; border-radius:8px; border:1px solid var(--t-line); background:var(--t-raised); color:var(--t-text); min-width:0; width:100%;}
+/* Type et statut : deux pastilles distinctes (le type est un trait neutre, le statut porte la couleur de la page). */
+.cb-badge{display:inline-block; font-size:12px; font-weight:600; line-height:1.3; padding:2px 8px; border-radius:8px; border:1px solid var(--t-line); color:var(--t-mid);}
+.cb-badge.cb-statut{border-color:var(--t-cyan); color:var(--t-cyan);}
+.cb-badge.cb-statut[data-statut="correction_declaree_appliquee"]{border-color:var(--t-line); color:var(--t-mid);}
 .card{background:var(--t-panel); border:1px solid var(--t-line); border-radius:12px; padding:16px;}
 .cb-synthese{font-size:16px; font-weight:600; line-height:1.4;}
 .cb-portee{font-size:12.5px; color:var(--t-mid); line-height:1.5; margin-top:6px;}
 .cb-etat{font-size:14.5px; line-height:1.5; margin-top:12px;}
 .cb-barre{display:flex; align-items:flex-end; gap:10px; margin-top:12px;}
-.cb-recherche-zone{flex:1 1 auto;}
+.cb-recherche-zone{flex:1 1 0; min-width:0;}
+.cb-recherche-zone input{width:100%; box-sizing:border-box;}
 .cb-filtrer{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
 .cb-filtrer:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 .cb-filtres{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
@@ -60,7 +71,6 @@ body{display:flex; justify-content:center;}
 .cb-voir,.cb-btn,.cb-geste,.cb-suite{font:inherit; font-size:13px; font-weight:600; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--t-cyan); background:transparent; color:var(--t-cyan); cursor:pointer; flex-shrink:0;}
 .cb-suite{display:block; width:100%; margin-top:12px;}
 .cb-valeurs{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--t-mid); font-variant-numeric:tabular-nums;}
-.cb-statut{color:var(--t-text);}
 .cb-detail{margin-top:8px; padding:10px 12px; background:var(--t-raised); border-radius:8px;}
 .cb-detail[hidden]{display:none;}
 .cb-champ{display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:13px;}
@@ -80,7 +90,11 @@ body{display:flex; justify-content:center;}
 .cb-erreur .cb-btn{margin-top:8px;}
 .cb-reserve{margin-top:24px; font-size:15px; color:var(--t-mid);}
 #cbMessage{font-size:13px; color:var(--t-mid); margin-top:8px; min-height:1px;}
+/* Téléphone : en-tête allégé, pour que les premières lignes de la liste tiennent au premier écran (réglé par construction, non mesuré ici). */
+@media (max-width:759px){.cb-bandeau{aspect-ratio:auto; height:56px; border-radius:8px;} #corps{margin-top:8px;} .cb-onglets{margin-bottom:8px;} .card{padding:12px;} .cb-barre{margin-top:8px;} .cb-ligne{padding:6px 0;} .cb-liste{margin-top:8px;}}
 @media (max-width:420px){.cb-filtres{grid-template-columns:1fr;}}
+/* Sous 360 px : en-tête compacté (la feuille partagée est chargée après ce bloc, d'où les deux classes), le bandeau n'est pas touché. */
+@media (max-width:359px){.header.nx-entete--compact{padding:10px 14px 8px; margin-bottom:8px;} .header.nx-entete--compact .nx-titre{font-size:22px; margin-top:2px;}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important;}}
 </style>
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
@@ -115,8 +129,8 @@ body{display:flex; justify-content:center;}
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-skeleton.js?v=20261214-1200"></script>
 <script src="nexus-reveal.js?v=20261214-1200"></script>
-<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261223fin"></script>
-<script src="nexus-catalogue-bureau.js?v=20261223fin"></script>
+<script src="nexus-vocabulaire-catalogue-bureau.js?v=20261223ano"></script>
+<script src="nexus-catalogue-bureau.js?v=20261223ano"></script>
 <script>
 (function () {
   'use strict';
@@ -125,7 +139,7 @@ body{display:flex; justify-content:center;}
   document.getElementById('cbTitre').textContent = L.titre;
   document.getElementById('cbMenu').textContent = L.menu;
   let EMPLOYE = null, DROITS = null, MODELE = null;
-  const UI = { onglet: 'anomalies', type: '', statut: '', categorie: '', recherche: '', tri: 'recent', visibles: M.PAGE, filtres: false };
+  const UI = { onglet: 'anomalies', type: '', statut: '', vue: 'afaire', categorie: '', recherche: '', tri: 'recent', visibles: M.PAGE, filtres: false };
   function sortir(etat, reveler) {
     if (window.NexusSkeleton) window.NexusSkeleton.setState(section, etat);
     if (reveler) section.dispatchEvent(new CustomEvent('nsk-ready', { bubbles: true, detail: { section } }));
@@ -146,7 +160,9 @@ body{display:flex; justify-content:center;}
   }
   corps.addEventListener('click', async ev => {
     const ong = ev.target.closest('.cb-onglet');
-    if (ong) { UI.onglet = ong.getAttribute('data-onglet'); UI.statut = ''; UI.visibles = M.PAGE; afficher(); return; }
+    if (ong) { UI.onglet = ong.getAttribute('data-onglet'); UI.statut = ''; UI.vue = 'afaire'; UI.visibles = M.PAGE; afficher(); return; }
+    const vue = ev.target.closest('.cb-vue');
+    if (vue) { UI.vue = vue.getAttribute('data-vue'); UI.visibles = M.PAGE; afficher(); return; }
     if (ev.target.closest('.cb-filtrer')) { UI.filtres = !UI.filtres; afficher(); return; }
     if (ev.target.closest('.cb-suite')) { UI.visibles += M.PAGE; afficher(); return; }
     const voir = ev.target.closest('.cb-voir');
