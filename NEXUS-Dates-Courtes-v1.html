@@ -176,6 +176,9 @@
   .sv-btn.second{border-color:var(--hairline);background:var(--panel-raised);color:var(--text)}
   .sv-btn[disabled]{opacity:.55;cursor:not-allowed}
   .sv-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .rp-carte{margin-top:10px;padding:12px;border-radius:10px;background:var(--panel-raised);border:1px solid var(--hairline);font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:8px}
+  .rp-carte .sv-meta{display:block}
+  .rp-carte textarea,.rp-carte input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--panel);color:var(--text);font:500 14px var(--sans)}
   .sv-conf{padding:12px;border-radius:10px;background:var(--panel-raised);border:1px solid var(--cyan);font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:8px}
   .sv-err{padding:10px 12px;border-radius:8px;border:1px solid var(--red);font-size:13px;line-height:1.45}
   .sv-ok{padding:10px 12px;border-radius:8px;border:1px solid var(--green);font-size:13px;line-height:1.45}
@@ -228,6 +231,8 @@
 <script src="nexus-rayons-familles.js?v=20261121-0001"></script>
 <script src="nexus-badge-etat.js"></script>
 <script src="nexus-dates-courtes-liste.js?v=20261214-1600"></script>
+<script src="nexus-controle-catalogue.js?v=20261223cab"></script>
+<script src="nexus-dates-courtes-rapprochements.js?v=20261223rap1"></script>
 <script>
 (function(){
   'use strict';
@@ -520,6 +525,10 @@
   // ===== Lot 3 : Suivi des contrôles DLC (lecture : dates_courtes_suivi_controles ; gestes : certifier, demander une correction) =====
   const sv = document.getElementById('suivi');
   const SV = {vue:'priorites', per:7, liste:null, total:0, rech:'', fe:'tous', plus:false, ouvert:null, det:null, conf:null, corr:null, msg:null, cles:{}};
+  // Rapprochements proposés (lot G de la fiche #720) : état propre, rattaché à la tournée ouverte. Le serveur décide de tout droit et de toute transition.
+  const RAP = window.NexusDatesCourtesRapprochements, CAT = window.NexusControleCatalogue;
+  const RP = {tournee:null, liste:null, erreur:null, relu:{}, refus:null, motif:'', msg:null, occupe:false};
+  let SITE = null;
   const ETATS_SV = {
     TERMINEE_A_CERTIFIER:{niv:'a-verifier', lib:'À certifier', rang:1},
     CORRECTION_DEMANDEE:{niv:'a-verifier', lib:'Correction demandée', rang:2},
@@ -642,7 +651,89 @@
       const { data, error } = await nexusClient.rpc('dates_courtes_suivi_controles', Object.assign(plageSv(SV.per), {p_tournee:id}));
       if (error) SV.erreurDetail = texteErreur(error); else SV.det = data;
     } catch (e) { SV.erreurDetail = 'Le détail n\'a pas pu être lu. Vos relevés ne sont pas touchés.'; }
-    if (SV.ouvert === id) rendreDetail();
+    if (SV.ouvert === id) { rendreDetail(); chargerRapprochements(id); }
+  }
+  // ---------- Rapprochements proposés ----------
+  async function chargerRapprochements(id){
+    if (!RAP) return;
+    RP.tournee = id; RP.liste = null; RP.erreur = null; RP.relu = {}; RP.refus = null; RP.motif = ''; RP.msg = null;
+    try {
+      const r = await nexusClient.from(RAP.TABLE).select(RAP.COLONNES).eq('statut', 'propose').order('propose_le', {ascending:false});
+      if (r.error) throw r.error;
+      const det = SV.det || {};
+      const ids = (det.produits || []).map(p => p.id);
+      let rat = [];
+      const eans = Array.from(new Set((r.data || []).map(p => p.ean_releve)));
+      if (eans.length) {
+        // Filtre de confort : un code déjà rattaché n'a plus rien à proposer. En cas d'échec on ne filtre pas, le serveur répond deja_rattache à la confirmation.
+        try { const c = await nexusClient.from('dates_courtes_correspondances').select('cle_ancienne').eq('type_cle', 'ean').is('annule_le', null).in('cle_ancienne', eans); if (!c.error) rat = (c.data || []).map(x => x.cle_ancienne); } catch (e) { /* sans filtre */ }
+      }
+      RP.liste = RAP.propositionsPourTournee(r.data, ids, rat);
+    } catch (e) { RP.erreur = RAP.LEXIQUE.gestion.erreurChargement; }
+    if (SV.ouvert === id) { rendreDetail(); relireRapprochements(id); }
+  }
+  // Relecture du libellé par le serveur (controle_catalogue_identifier, via le module commun), jamais un calcul ici.
+  async function relireRapprochements(id){
+    if (!RAP || !CAT || !SITE || !RP.liste) return;
+    await Promise.all(RP.liste.slice(0, 10).map(async p => {
+      try { RP.relu[p.id] = RAP.relecture(p, await CAT.chercherProduits((n, a) => nexusClient.rpc(n, a), SITE, p.ean_propose, 5)); }
+      catch (e) { RP.relu[p.id] = {etat:'non_relu'}; }
+    }));
+    if (SV.ouvert === id && RP.tournee === id && !RP.refus) rendreDetail();
+  }
+  function rubriqueRapprochements(auteur){
+    if (!RAP) return '';
+    const L = RAP.LEXIQUE.gestion;
+    let h = '<h2>' + esc(L.titre) + '</h2>';
+    if (RP.msg && RP.msg.ok) h += '<div class="sv-ok" role="status">' + esc(RP.msg.texte) + '</div>';
+    if (RP.erreur) return h + '<div class="etat erreur" role="alert"><b>Chargement impossible</b><br>' + esc(RP.erreur) + '<br><button type="button" data-rp-recharger>' + esc(L.reessayer) + '</button></div>';
+    if (!RP.liste) return h + '<div class="squelette" aria-label="Chargement"></div>';
+    if (RP.msg && !RP.msg.ok && !RP.msg.id) h += '<div class="sv-err" role="alert">' + esc(RP.msg.texte) + '</div>';
+    if (!RP.liste.length) return h + '<p class="aide">' + esc(L.vide) + '</p>';
+    h += '<p class="aide">' + esc(L.aide) + '</p>';
+    RP.liste.forEach(p => {
+      const rl = RP.relu[p.id];
+      const relu = !rl ? '' : (rl.etat === 'identique' ? '<span class="sv-meta">' + esc(L.relu) + '</span>' : (rl.etat === 'ecart' ? '<span class="sv-meta">' + esc(L.ecart) + ' ' + esc(L.relu) + ' : ' + esc(rl.libelle) + '</span>' : '<span class="sv-meta">' + esc(L.nonRelu) + '</span>'));
+      h += '<div class="rp-carte" data-rp="' + esc(p.id) + '"><span><b>' + esc(L.articlePropose) + ' : ' + esc(p.libelle_propose) + '</b><span class="sv-meta">' + esc(L.codeReleve) + ' <span class="sv-code">' + esc(p.ean_releve) + '</span> · ' + esc(auteur || 'Auteur inconnu') + ' · ' + esc(heureMq(p.propose_le)) + '</span><span class="sv-meta"><span class="sv-code">' + esc(p.ean_propose) + '</span></span>' + relu + '</span>';
+      if (RP.refus === p.id) {
+        h += '<label for="rpMotif"><b>' + esc(L.motifLibelle) + '</b></label><textarea id="rpMotif" maxlength="500" autocomplete="off">' + esc(RP.motif) + '</textarea>' +
+          (RP.msg && RP.msg.id === p.id ? '<div class="sv-err" role="alert">' + esc(RP.msg.texte) + '</div>' : '') +
+          '<div class="sv-actions"><button type="button" class="sv-btn danger" data-rp-refus-ok="' + esc(p.id) + '"' + (RP.occupe ? ' disabled' : '') + '>' + esc(L.confirmerRefus) + '</button><button type="button" class="sv-btn second" data-rp-annuler>' + esc(L.annuler) + '</button></div>';
+      } else {
+        if (RP.msg && RP.msg.id === p.id) h += '<div class="sv-err" role="alert">' + esc(RP.msg.texte) + '</div>';
+        h += '<div class="sv-actions"><button type="button" class="sv-btn" data-rp-confirmer="' + esc(p.id) + '"' + (RP.occupe ? ' disabled' : '') + '>' + esc(L.confirmer) + '</button><button type="button" class="sv-btn second" data-rp-refuser="' + esc(p.id) + '"' + (RP.occupe ? ' disabled' : '') + '>' + esc(L.refuser) + '</button></div>';
+      }
+      h += '</div>';
+    });
+    return h;
+  }
+  async function decider(id, refus){
+    if (!RAP || RP.occupe) return;
+    const L = RAP.LEXIQUE.gestion;
+    let motif = null;
+    if (refus) {
+      const v = RAP.motifValide(RP.motif);
+      if (!v.ok) { RP.msg = {id:id, texte:v.texte}; rendreDetail(); return; }
+      motif = v.motif;
+    }
+    RP.occupe = true; RP.msg = null; rendreDetail();
+    try {
+      const { data, error } = await nexusClient.rpc(refus ? RAP.RPC.refuser : RAP.RPC.confirmer, refus ? RAP.argsRefuser(id, motif) : RAP.argsConfirmer(id));
+      if (error) throw error;
+      const o = RAP.issueDecision(data);
+      if (o.sortie) {
+        // Décision posée ici, ou déjà posée (rejeu, autre manager) : la proposition sort de la liste.
+        RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.occupe = false; RP.msg = o.ok ? {ok:true, texte:o.texte} : {id:null, texte:o.texte};
+      } else { RP.occupe = false; RP.msg = {id:id, texte:o.texte}; }
+      rendreDetail();
+    } catch (e) {
+      const t = RAP.messageErreur(e);
+      RP.occupe = false;
+      // Relevé annulé, proposition introuvable : plus d'objet, elle sort et le message le dit. Les autres erreurs (droit, rattachement ailleurs) laissent la ligne.
+      if (RAP.erreurFerme(e)) { RP.liste = (RP.liste || []).filter(p => p.id !== id); RP.refus = null; RP.motif = ''; RP.msg = {id:null, texte:t}; }
+      else RP.msg = {id:id, texte:t};
+      rendreDetail();
+    }
   }
   function histoSv(x){
     const q = (x.hhmm ? '<span class="h">' + esc(x.hhmm) + '</span>' : '');
@@ -693,6 +784,7 @@
       const sans = (d.anomalies_sans_produit || []).map(c => ANOM[c]).filter(Boolean);
       if (sans.length) h += '<p class="aide" style="margin-top:8px">Autres anomalies : ' + sans.map(esc).join(', ') + '.</p>';
     }
+    if (!corr && t.etat !== 'ANNULEE') h += rubriqueRapprochements(t.auteur);
     h += '<h2>Historique</h2><ul class="sv-histo">' + (d.historique || []).map(x => '<li>' + dateFr(x.jour) + ' ' + histoSv(x) + '</li>').join('') + '</ul>';
     sv.innerHTML = h;
   }
@@ -734,6 +826,7 @@
   sv.addEventListener('input', e => {
     if (e.target.id === 'svRech') { SV.rech = e.target.value; SV.plus = false; SV.rechFocus = true; rendreSuivi(); }
     else if (e.target.id === 'svMotifAnnul') { SV.motifAnnul = e.target.value; const b = document.getElementById('svAnnulOk'); const okm = e.target.value.trim().length >= 3; if (b) b.disabled = SV.occupe || !okm; const a = document.getElementById('svAnnulAide'); if (a) a.style.display = okm ? 'none' : ''; }
+    else if (e.target.id === 'rpMotif') { RP.motif = e.target.value; }
     else if (e.target.id === 'svMotif' && SV.corr) { SV.corr.motif = e.target.value; const pos = e.target.selectionStart; rendreDetail(); const m = document.getElementById('svMotif'); if (m) { m.focus(); m.setSelectionRange(pos, pos); } }
   });
   sv.addEventListener('change', e => {
@@ -758,10 +851,16 @@
     if (q('[data-tout]')) { SV.corr.coches = new Set((SV.det.produits || []).map(r => r.id)); rendreDetail(); return; }
     if (q('[data-annuler-corr]')) { SV.corr = null; SV.msg = null; rendreDetail(); return; }
     if (q('[data-envoyer]')) { if (!SV.occupe) envoyerCorrection(); return; }
+    if (q('[data-rp-recharger]')) { chargerRapprochements(SV.ouvert); return; }
+    if ((b = q('[data-rp-confirmer]'))) { decider(b.dataset.rpConfirmer, false); return; }
+    if ((b = q('[data-rp-refuser]'))) { RP.refus = b.dataset.rpRefuser; RP.motif = ''; RP.msg = null; rendreDetail(); const m = document.getElementById('rpMotif'); if (m) m.focus(); return; }
+    if ((b = q('[data-rp-refus-ok]'))) { decider(b.dataset.rpRefusOk, true); return; }
+    if (q('[data-rp-annuler]')) { RP.refus = null; RP.motif = ''; RP.msg = null; rendreDetail(); return; }
   });
 
   nexusRequireAuth().then(employee => {
     if (!employee) return;
+    SITE = employee.site_id || null;
     if (!nexusRequireGestion(employee)) { messageEtat('Accès réservé à la gestion', 'Prévention des pertes est réservée à la gestion.', false); document.getElementById('segments').hidden = true; return; }
     charger();
     afficherVue(location.hash === '#suivi-dlc' ? 'suivi' : 'priorites', false);

@@ -88,7 +88,7 @@ function detecteur(m, suites) {
 // ---- l'état observable ----
 function instantane(m, extra) {
   const ecrans = {};
-  Object.keys(m.els).sort().forEach((id) => { const e = m.els[id]; ecrans[id] = { h: e.innerHTML, t: e.textContent, v: e.value, hidden: e.hidden, open: e.open, dis: e.disabled, a: e.attrs, f: e.focusN, ecout: e.handlers.map((x) => x[0]) }; });
+  Object.keys(m.els).sort().forEach((id) => { const e = m.els[id]; ecrans[id] = { h: sansZoneNom(e.innerHTML), t: e.textContent, v: e.value, hidden: e.hidden, open: e.open, dis: e.disabled, a: e.attrs, f: e.focusN, ecout: e.handlers.map((x) => x[0]) }; });
   let etat = null; try { const l = m.dc.lire(); etat = { produit: l.produit, saisie: l.saisie }; } catch (e) { etat = 'illisible'; }
   return JSON.stringify({ ecrans, etat, appels: m.appels, intervalles: m.intervalles.map((x) => [x.ms, x.annule]), minuteurs: m.minuteurs.map((x) => [x.ms, x.annule]),
     arrets: m.arrets, journal: m.journal, contraintes: m.contraintes || null, piste: m.piste ? [m.piste.contraintes, m.piste.arretee] : null,
@@ -205,6 +205,9 @@ async function jouer(script, module) {
   }
   return traces;
 }
+// Seule différence voulue du relevé depuis le lot P de #720 (suggestions de rapprochement) : le champ « Nom du produit » est enveloppé dans <div id="zoneNom">,
+// zone que la proposition remplace. Le wrapper est retiré avant comparaison ; tout le reste de l'écran doit rester identique à l'ancien relevé.
+function sansZoneNom(h) { return String(h).replace(/<div id="zoneNom">(<label class="champ">Nom du produit \(facultatif\)<input id="nomLibre" maxlength="120" autocomplete="off"><\/label>)<\/div>/g, '$1'); }
 async function ecarts(script, module) {
   const [a, b] = [await jouer(AVANT, null), await jouer(script, module)];
   return Object.keys(a).filter((n) => a[n] !== b[n]).map((n) => n.split(' :')[0]);
