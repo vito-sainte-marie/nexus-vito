@@ -2100,7 +2100,7 @@ nexusRequireAuth().then(async employee => {
       if (!E2.commentaireValide(com)) { dire(E2.messageErreurEcriture('tarif_verif_commentaire_trop_long')); return; }
       btn.disabled = true; dire('Enregistrement…');
       try {
-        const { data: lots, error: e1 } = await nexusClient.from('import_batches').select('id, fichier_hash').eq('site', SITE_ACTUEL).eq('fichier_hash', (an.identiteDonnees || {}).fichierHash || '').order('cree_le', { ascending: false }).limit(1);
+        const { data: lots, error: e1 } = await nexusClient.from('import_batches').select('id, fichier_hash').eq('site', SITE_ACTUEL).eq('statut', 'published').eq('fichier_hash', (an.identiteDonnees || {}).fichierHash || '').order('cree_le', { ascending: false }).limit(1);
         if (e1 || !lots || !lots.length) throw new Error('lot');
         const v = E2.payloadVerification(an, l, { importBatchId: lots[0].id, moteurVersion: window.NexusPolitiqueTarifaire.VERSION_MOTEUR, commentaire: com });
         const { data: retour, error } = await nexusClient.rpc('tarif_marquer_verifie', { p_lignes: [v] });
