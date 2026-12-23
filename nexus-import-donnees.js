@@ -261,7 +261,7 @@
 
   async function chargerHistoriqueImports(client, site, limite) {
     const { data, error } = await client.from('import_batches')
-      .select('id, intention, statut, fichier_nom, periode_debut, periode_fin, date_releve, cree_le, publie_le')
+      .select('id, intention, statut, fichier_nom, periode_debut, periode_fin, date_releve, cree_le, publie_le, motif')
       .eq('site', site).order('cree_le', { ascending: false }).limit(limite || 20);
     if (error) { console.error('chargerHistoriqueImports:', error); return []; }
     return data || [];

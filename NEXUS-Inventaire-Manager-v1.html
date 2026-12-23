@@ -76,6 +76,16 @@
   .segment-quart .quart-pill{border:0;border-radius:0;background:transparent;padding:0 16px;justify-content:center;flex:1}
   .segment-quart .quart-pill+.quart-pill{border-left:1px solid var(--line)}
   .segment-quart .quart-pill.active{background:rgba(var(--cyan-rgb),0.15);color:var(--cyan)}
+  /* CONTROLE-INVENTAIRE-FLECHES : les flèches ‹ › et le champ date forment UNE ligne qui ne se replie jamais (320 et 390 px) ; seul le segment de quart passe dessous. */
+  .date-ligne{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+  .date-ligne .btn-jour{flex:none}
+  .date-ligne .date-input{flex:1 1 0;min-width:130px}
+  body:not(.nexus-desktop) .date-ligne{flex:1 1 100%}
+  /* Téléphone : le champ se contracte entre deux flèches de 44 px (plus de plancher à 130 px, qui poussait « › » hors de l'écran à 320 et 390 px).
+     Largeur propre du champ natif neutralisée (width:100% de la place restante, appearance:none) ; les ancêtres peuvent rétrécir (min-width:0). Aucun overflow:hidden sur la ligne : il ne coupe jamais les flèches. */
+  body:not(.nexus-desktop) .entete-texte,body:not(.nexus-desktop) .entete-selecteur{min-width:0;max-width:100%}
+  body:not(.nexus-desktop) .entete-selecteur .date-ligne{max-width:100%}
+  body:not(.nexus-desktop) .entete-selecteur .date-ligne .date-input{flex:1 1 0;min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
   .btn-jour{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
   .entete-selecteur .quart-pill{min-height:44px;display:inline-flex;align-items:center}
   .entete-rouvrir{margin:0 0 12px}
@@ -489,9 +499,11 @@
       <div class="entete-station" id="enteteStation"></div>
       <div class="entete-etat" id="enteteEtat"></div>
       <div class="entete-selecteur" id="enteteSelecteur">
-        <button type="button" class="btn-jour" id="btnJourPrec" aria-label="Jour précédent">‹</button>
-        <input type="date" id="selDate" class="date-input">
-        <button type="button" class="btn-jour" id="btnJourSuiv" aria-label="Jour suivant">›</button>
+        <div class="date-ligne">
+          <button type="button" class="btn-jour" id="btnJourPrec" aria-label="Jour précédent">‹</button>
+          <input type="date" id="selDate" class="date-input">
+          <button type="button" class="btn-jour" id="btnJourSuiv" aria-label="Jour suivant">›</button>
+        </div>
         <div class="segment-quart" role="group" aria-label="Quart">
           <div class="quart-pill" data-quart="matin">Matin</div>
           <div class="quart-pill" data-quart="soir">Soir</div>

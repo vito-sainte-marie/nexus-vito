@@ -44,7 +44,7 @@ function epreuves(S) {
     assert.ok(fs.existsSync(path.join(__dirname, HREF)), 'la page existe'); });
   ep('R2 icône : fichier existant du dépôt, aucun emoji, aucune tuile vide', () => {
     const { NexusNavigation: N } = charger(S); const m = N.parId('mod-pages-consultees');
-    assert.ok(m.icon && fs.existsSync(path.join(__dirname, m.icon)), 'icône absente : ' + m.icon); assert.ok(!m.emoji); assert.strictEqual(m.iconeV2, false);
+    assert.ok(m.icon && fs.existsSync(path.join(__dirname, m.icon)), 'icône absente : ' + m.icon); assert.ok(!m.emoji); assert.strictEqual(m.iconeV2, true, 'icône du kit v2 (fournie par le gérant le 22/12)'); assert.strictEqual(m.icon, 'assets/icones/v2/mod-pages-consultees/mod-pages-consultees-24.png');
     assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(JSON.stringify(m))); });
   ep('M1 menu latéral (groupesMenu) : présent pour le gérant et le créateur, absent pour manager, employé, caissière, vacataire, sans fiche', () => {
     const { NexusNavigation: N } = charger(S);
@@ -101,16 +101,16 @@ mut('entrée absente pour le créateur', 'nav', "|| employee.est_createur === tr
 mut('mauvais href', 'nav', ENTREE + "libelle:'Pages consultées',desc:'Qui a ouvert NEXUS, et quand.',href:'NEXUS-Pages-Consultees-v1.html'", ENTREE + "libelle:'Pages consultées',desc:'Qui a ouvert NEXUS, et quand.',href:'NEXUS-Pages-Consultee-v1.html'");
 mut('entrée hors du groupe Administrer', 'nav', "acces:'gerant',forfait:null,groupe:'Administrer'", "acces:'gerant',forfait:null,groupe:'Équipe'");
 mut('entrée sans groupe (absente du menu)', 'nav', "acces:'gerant',forfait:null,groupe:'Administrer'", "acces:'gerant',forfait:null,groupe:null");
-mut('entrée avant Rappels', 'nav', "iconeV2:false,rangMenu:38,recherche:'gerant'", "iconeV2:false,rangMenu:36.5,recherche:'gerant'");
-mut('droit élargi : acces gestion', 'nav', "acces:'gerant',forfait:null,groupe:'Administrer',icon:'assets/icons/historique.png'", "acces:'gestion',forfait:null,groupe:'Administrer',icon:'assets/icons/historique.png'");
+mut('entrée avant Rappels', 'nav', "iconeV2:true,rangMenu:38,recherche:'gerant'", "iconeV2:true,rangMenu:36.5,recherche:'gerant'");
+mut('droit élargi : acces gestion', 'nav', "acces:'gerant',forfait:null,groupe:'Administrer',icon:'assets/icones/v2/mod-pages-consultees/mod-pages-consultees-24.png'", "acces:'gestion',forfait:null,groupe:'Administrer',icon:'assets/icones/v2/mod-pages-consultees/mod-pages-consultees-24.png'");
 mut('libellé inventé', 'nav', "libelle:'Pages consultées',desc:'Qui a ouvert NEXUS, et quand.'", "libelle:'Pages vues',desc:'Qui a ouvert NEXUS, et quand.'");
 mut('description inventée', 'nav', "desc:'Qui a ouvert NEXUS, et quand.',href:'NEXUS-Pages-Consultees-v1.html'", "desc:'Suivi des visites.',href:'NEXUS-Pages-Consultees-v1.html'");
-mut('icône manquante', 'nav', "icon:'assets/icons/historique.png',iconeV2:false,rangMenu:38", "icon:'assets/icons/inexistante.png',iconeV2:false,rangMenu:38");
-mut('emoji à la place de l\'icône', 'nav', "icon:'assets/icons/historique.png',iconeV2:false,rangMenu:38", "icon:null,emoji:'👁',iconeV2:false,rangMenu:38");
-mut('une entrée Explorer ajoutée', 'nav', "iconeV2:false,rangMenu:38,recherche:'gerant',rangRecherche:49,", "iconeV2:false,rangMenu:38,recherche:'gerant',rangRecherche:49,explorer:{groupe:'administrer',role:'manager',rang:36},");
+mut('icône manquante', 'nav', "icon:'assets/icones/v2/mod-pages-consultees/mod-pages-consultees-24.png',iconeV2:true,rangMenu:38", "icon:'assets/icons/inexistante.png',iconeV2:true,rangMenu:38");
+mut('emoji à la place de l\'icône', 'nav', "icon:'assets/icones/v2/mod-pages-consultees/mod-pages-consultees-24.png',iconeV2:true,rangMenu:38", "icon:null,emoji:'👁',iconeV2:true,rangMenu:38");
+mut('une entrée Explorer ajoutée', 'nav', "iconeV2:true,rangMenu:38,recherche:'gerant',rangRecherche:49}", "iconeV2:true,rangMenu:38,recherche:'gerant',rangRecherche:49,explorer:{groupe:'administrer',role:'manager',rang:36}}");
 mut('recherche visible au manager', 'rech', "root.NexusNavigation.estGerantOuCreateur(c.employee)", "(c.estNiveauManager)");
 mut('recherche absente pour le gérant', 'rech', "if (p.role === 'gerant') return !!(root.NexusNavigation && root.NexusNavigation.estGerantOuCreateur(c.employee));", "if (p.role === 'gerant') return false;");
-mut('recherche : entrée retirée de l\'index', 'nav', "recherche:'gerant',rangRecherche:49,", "");
+mut('recherche : entrée retirée de l\'index', 'nav', "recherche:'gerant',rangRecherche:49}", "}");
 mut('menu latéral : fiche non transmise', 'desk', 'groupesMenu(nexusEmployeMenu) : NEXUS_SIDEBAR_REPLI', 'groupesMenu() : NEXUS_SIDEBAR_REPLI');
 mut('feuille Menu mobile : fiche non transmise', 'desk', 'N.groupesMenu(nexusEmployeMenu).forEach(g => {', 'N.groupesMenu().forEach(g => {');
 mut('menu : entrée montrée sans fiche', 'nav', 'const visiblePour = (m, employee) => !m || m.acces !== \'gerant\' || estGerantOuCreateur(employee);', 'const visiblePour = (m, employee) => true;');

@@ -76,6 +76,9 @@
     'ps-professional':         { libelle: 'Forfait Professional' },
     'act-fermeture':           { libelle: 'Retirer' },
     'mod-optima':              { libelle: 'Optima' },
+    // Fournies par le gérant le 22/12/2026 (kit v2, mêmes formats) : Contrôle catalogue (article, code-barres, coche) et Pages consultées (écran, œil).
+    'mod-controle-catalogue':  { libelle: 'Contrôle catalogue' },
+    'mod-pages-consultees':    { libelle: 'Pages consultées' },
   };
 
   function esc(s) {
