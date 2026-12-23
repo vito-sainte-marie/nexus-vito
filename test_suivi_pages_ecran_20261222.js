@@ -40,13 +40,17 @@ async function epreuve(E) {
   // --- Rendu : ordre de la fonction conservé, aucun tri ni calcul dans la page.
   const h = M.pageHtml(MODELE, L), ordre = [...h.matchAll(/class="pc-nom">([^<]*)</g)].map(m => m[1]);
   c(JSON.stringify(ordre) === JSON.stringify(['Zoé &lt;test&gt;', 'Alice test', 'Bruno test', 'Chloé test']), 'ordre de la fonction conservé, noms échappés');
-  c(h.includes(L.synthese(2, 4, 30)) && L.synthese(2, 4, 30) === '2 personnes sur 4 ont ouvert NEXUS sur les 30 derniers jours.', 'synthèse lue de la fonction : « 2 personnes sur 4 ... »');
-  c(L.synthese(1, 14, 7) === '1 personne sur 14 a ouvert NEXUS sur les 7 derniers jours.', 'accord au singulier');
+  c(h.includes(L.synthese(2, 4)) && L.synthese(2, 4) === '2 / 4 utilisateurs · ouverture enregistrée', 'en-tête lu de la fonction : « 2 / 4 utilisateurs · ouverture enregistrée »');
+  c(L.synthese(1, 1) === '1 / 1 utilisateur · ouverture enregistrée', 'accord au singulier');
+  c(h.includes(L.couverture(30, true, '')) && L.couverture(30, true, '10/12') === 'Sur les 30 derniers jours', 'période couverte : « Sur les 30 derniers jours »');
   c((h.match(/class="pc-voir"/g) || []).length === 2, 'un bouton « Voir » par personne qui a une ouverture, aucun pour les autres');
   c((h.match(new RegExp(L.ligne.aucune, 'g')) || []).length === 2, 'personne sans ouverture : phrase factuelle, deux fois');
-  c(h.includes(L.ligne.jours(3)) && h.includes(L.ligne.jours(1)) && L.ligne.jours(1) === '1 jour avec une page ouverte', 'libellé « jours avec une page ouverte » (jamais « présence »)');
-  c(!/présence|actif|inactif|classement|score|rang|peu |aucun effort/i.test(JSON.stringify(L).replace(/Aucune page ouverte sur la période/g, '')), 'lexique : aucun mot qui juge');
-  c(h.includes(L.portee) && h.includes(L.minimum), 'phrases de portée et de minimum toujours présentes');
+  c(h.includes(L.ligne.jours(3)) && h.includes(L.ligne.jours(1)) && L.ligne.jours(1) === '1 jour avec une ouverture enregistrée', 'libellé « jours avec une ouverture enregistrée » (jamais « présence »)');
+  c(!/présence|actif|inactif|classement|score|rang|peu |aucun effort/i.test(JSON.stringify(L).replace(/Aucune ouverture enregistrée sur la période/g, '').replace(/comptes actifs de la station, hors comptes de test/g, '')), 'lexique : aucun mot qui juge');
+  const A = L.aide;
+  c(/<details class="pc-aide"><summary>À savoir<\/summary>/.test(h) && [A.utilisateurs, A.retention, A.duree, A.minimum, A.tranche, A.premiere('01/11/2026')].every(s => h.includes(s.replace('’', '’'))), 'réserves dans une aide repliée : dénominateur, 90 jours, aucune durée, minimums, tranche de 5 minutes, première date');
+  c(!/<p class="pc-portee">[^<]*(garde 90|minimums)/.test(h), 'aucune réserve dans le corps de la page, seulement dans l\'aide');
+  c(h.includes(A.utilisateurs) && /comptes actifs de la station, hors comptes de test/.test(A.utilisateurs), 'le dénominateur est défini');
   c((h.match(/class="pc-periode"/g) || []).length === 3 && /data-jours="30" aria-pressed="true"/.test(h) && /data-jours="7" aria-pressed="false"/.test(h), 'trois périodes, la courante marquée');
   c(!/data-statut|class="pc-(rouge|vert|orange|alerte)|style="/.test(h), 'aucune mise en couleur ni style en ligne sur une personne');
   // dates mises en forme dans le fuseau de la station : 06:42 UTC = 07:42 à Paris (hiver).
@@ -57,7 +61,15 @@ async function epreuve(E) {
   const sansLigne = M.pageHtml({ ...MODELE, ouvert: 0, couverte: false, depuis: null }, L);
   c(sansLigne.includes(L.videSansLigne), 'aucune ligne du tout : phrase de mise en service');
   const partiel = M.pageHtml({ ...MODELE, couverte: false, depuis: '2026-12-10T08:00:00+00:00' }, L);
-  c(partiel.includes(L.debut('10/12/2026')) && partiel.includes('class="pc-liste"'), 'période partiellement couverte : liste et phrase de début');
+  c(partiel.includes('Depuis le 10/12') && !partiel.includes('Sur les 30 derniers jours') && partiel.includes('class="pc-liste"'), 'période partiellement couverte : « Depuis le 10/12 », jamais « 30 jours »');
+  c(partiel.includes(L.aide.premiere('10/12/2026')), 'la première date disponible est dans l\'aide');
+  const sansDepuis = M.pageHtml({ ...MODELE, depuis: null }, L);
+  c(sansDepuis.includes(L.aide.aucunePremiere), 'aucune première date : phrase vraie dans l\'aide');
+  // Ouvertures : même source que les jours ; le journal dit s'il est tronqué ; sans le nombre (fonction ancienne), la phrase reste vraie.
+  const avecOuv = M.pageHtml({ ...MODELE, personnes: [{ employee_id: 'id-b', nom: 'Zoé', jours: 3, pages: 2, ouvertures: 7, derniere: '2026-12-21T06:42:00+00:00' }] }, L);
+  c(avecOuv.includes('data-ouvertures="7"') && avecOuv.includes('7 ouvertures'), 'le nombre d\'ouvertures vient de la fonction');
+  c(!h.includes('data-ouvertures') && !h.includes('class="pc-ouvertures"'), 'fonction ancienne (sans nombre) : rien d\'inventé');
+  c(L.detail.limite(250, 100) === 'Les 100 plus récentes, sur 250 ouvertures de la période.' && L.detail.limite(7, 100) === '7 ouvertures sur la période.' && L.detail.limite(1, 100) === '1 ouverture sur la période.' && /Jusqu’à 100 ouvertures/.test(L.detail.limite(null, 100)), 'journal : tronqué dit tronqué, complet dit complet, inconnu reste vrai');
   c(M.erreurHtml(L).includes('role="status"') && M.erreurHtml(L).includes('id="pcReessayer"') && M.erreurHtml(L).includes(L.erreur), 'erreur : phrase discrète et « Réessayer »');
   // --- Détail : lecture simple, bornes de la fonction, limite 100, ordre décroissant.
   f = faux({ lignes: [{ page: 'NEXUS-Cockpit-v2', vue_le: '2026-12-21T06:42:00+00:00' }] }); const d = await M.lireDetail(f.client, MODELE, 'id-b');
@@ -65,7 +77,8 @@ async function epreuve(E) {
   c(d.etat === 'ok' && f.j.from.join() === 'pages_consultees' && ch === JSON.stringify([['select', 'page, vue_le'], ['eq', 'site', 'site-test-a'], ['eq', 'employee_id', 'id-b'], ['gte', 'vue_le', MODELE.borne_du], ['lt', 'vue_le', MODELE.borne_au], ['order', 'vue_le', { ascending: false }], ['limit', 100]]), 'détail : select page, vue_le ; site, employé, bornes de la fonction ; ordre décroissant ; limite 100');
   c(!/count|sum\(|avg\(|group/i.test(ch), 'détail : aucun agrégat côté client');
   // Nom d'écran : le libellé du menu, jamais l'identifiant technique ; un identifiant inconnu reste affiché tel quel, en texte secondaire.
-  const hd = M.detailHtml(L, d, 'Europe/Paris');
+  const hd = M.detailHtml(L, d, 'Europe/Paris', 1);
+  c(hd.includes('1 ouverture sur la période.') && M.detailHtml(L, d, 'Europe/Paris', 250).includes('sur 250 ouvertures'), 'le détail reprend le nombre d\'ouvertures de la fonction');
   c(hd.includes('<span class="pc-page">Cockpit</span>') && !hd.includes('NEXUS-Cockpit-v2'), 'détail : « Cockpit » (libellé du menu), pas l\'identifiant technique');
   const hi = M.detailHtml(L, { etat: 'ok', lignes: [{ page: 'NEXUS-Inconnue-v9', vue_le: '2026-12-21T06:42:00+00:00' }] }, 'Europe/Paris');
   c(hi.includes('<span class="pc-page pc-page--brut">NEXUS-Inconnue-v9</span>'), 'détail : un identifiant inconnu reste affiché tel quel, en texte secondaire');
@@ -98,7 +111,7 @@ async function epreuve(E) {
   const m = nu(E.mod), p = nu(page.slice(page.indexOf('<script>\n(function')));
   c(!/\.sort\(|\.reduce\(|Math\.|Date\.now|getTime|setDate|getDate\(|\.length\s*[<>]|\bparseInt\(|parseFloat\(/.test(m) && !/\.sort\(|\.reduce\(|Math\.|Date\.now|getTime|new Date\(/.test(p), 'aucun tri, somme, date ni calcul dans la page ni dans le module (règle 12.4)');
   c(!/\.insert\(|\.update\(|\.delete\(|\.upsert\(|\.rpc\((?!'suivi_pages_resume')|Blob|download|csv|text\/csv|window\.print|navigator\.clipboard/i.test(m + p), 'aucune écriture, aucun export, aucun autre appel de fonction');
-  for (const phrase of ['Aucune page ouverte', 'ont ouvert NEXUS', 'avec une page ouverte', 'Le suivi garde', 'Réessayer', 'réservé au gérant', 'Qui a ouvert NEXUS']) c(!m.includes(phrase) && !page.includes(phrase), 'texte « ' + phrase + ' » seulement dans le lexique');
+  for (const phrase of ['Aucune ouverture enregistrée', 'ouverture enregistrée', 'Depuis le ', 'Le suivi garde', 'Réessayer', 'réservé au gérant', 'Qui a ouvert NEXUS']) c(!m.includes(phrase) && !page.includes(phrase), 'texte « ' + phrase + ' » seulement dans le lexique');
   c(/<script src="nexus-vocabulaire-pages-consultees\.js\?v=[0-9a-z-]+"><\/script>/.test(page) && !/nexus-vocabulaire\.js/.test(page), 'lexique à part chargé avec ?v=, sans le gros lexique');
   c(/employee\.role === 'gerant' \|\| employee\.est_createur === true/.test(p) && /L\.reserve/.test(p), 'accès réservé : gérant et créateur, phrase sinon');
   c(!/\bonclick=|style="[^"]*#/.test(page.replace(/<div class="nsk"[^>]*style="[^"]*"/g, '')), 'aucun gestionnaire en ligne ni couleur en ligne');
@@ -141,8 +154,17 @@ const MUTANTS = [
   ['export CSV', E => avecPage(E, h => rep(h, "nexusRequireAuth().then(", "const csv = new Blob(['x'], { type: 'text/csv' });\n  nexusRequireAuth().then("))],
   ['texte recopié en dur dans le module', E => ({ ...E, mod: rep(E.mod, "return '<div class=\"pc-erreur\"", "return '<div class=\"pc-erreur\" data-x=\"Réessayer\"") })],
   ['texte recopié en dur dans la page', E => avecPage(E, h => rep(h, 'document.getElementById(\'pcSous\').textContent = L.sous;', "document.getElementById('pcSous').textContent = 'Qui a ouvert NEXUS, et quand.';"))],
-  ['mot de présence dans le lexique', E => ({ ...E, lex: rep(E.lex, "' avec une page ouverte'", "' de présence'") })],
-  ['mot qui juge dans le lexique', E => ({ ...E, lex: rep(E.lex, "aucune: 'Aucune page ouverte sur la période'", "aucune: 'Peu actif sur la période'") })],
+  ['mot de présence dans le lexique', E => ({ ...E, lex: rep(E.lex, "' avec une ouverture enregistrée'", "' de présence'") })],
+  ['mot qui juge dans le lexique', E => ({ ...E, lex: rep(E.lex, "aucune: 'Aucune ouverture enregistrée sur la période'", "aucune: 'Peu actif sur la période'") })],
+  ['« 30 jours » affiché pour une période partielle', E => ({ ...E, lex: rep(E.lex, "(!couverte && depuisJM) ? 'Depuis le ' + depuisJM : 'Sur les ' + jours + ' derniers jours'", "'Sur les ' + jours + ' derniers jours'") })],
+  ['dénominateur non défini', E => ({ ...E, lex: rep(E.lex, "Utilisateurs : les comptes actifs de la station, hors comptes de test.", "Utilisateurs.") })],
+  ['réserve retirée de l\'aide', E => ({ ...E, lex: rep(E.lex, "retention: 'Le suivi garde 90 jours.',", "retention: '',") })],
+  ['réserves hors de l\'aide (dans le corps)', E => ({ ...E, mod: rep(E.mod, "    h += aideHtml(m, L);\n", "    h += aideHtml(m, L) + '<p class=\"pc-portee\">' + esc(L.aide.minimum) + '</p>';\n") })],
+  ['aide ouverte d\'office', E => ({ ...E, mod: rep(E.mod, '<details class=\"pc-aide\">', '<details class=\"pc-aide\" open>') })],
+  ['journal tronqué sans le dire', E => ({ ...E, lex: rep(E.lex, "return n > plafond ? 'Les ' + plafond + ' plus récentes, sur ' + n + ' ouvertures de la période.' : ", "return n > plafond ? n + ' ouvertures sur la période.' : ") })],
+  ['nombre d\'ouvertures inventé sans la fonction', E => ({ ...E, mod: rep(E.mod, "(p.ouvertures === null || p.ouvertures === undefined ? '' : '<span class=\"pc-ouvertures\">'", "(false ? '' : '<span class=\"pc-ouvertures\">'") })],
+  ['nombre d\'ouvertures du détail perdu', E => ({ ...E, mod: rep(E.mod, 'L.detail.limite(ouvertures, LIMITE_DETAIL)', 'L.detail.limite(null, LIMITE_DETAIL)') })],
+  ['cible de l\'aide réduite', E => avecPage(E, h => rep(h, '.pc-aide summary{display:flex; align-items:center; min-height:44px;', '.pc-aide summary{display:flex; align-items:center; min-height:20px;'))],
   ['ordre alphabétique cassé (inversion)', E => ({ ...E, mod: rep(E.mod, 'personnes.map(function (p, i) { return ligneHtml(L, p, m.fuseau, i); }).join', 'personnes.slice().reverse().map(function (p, i) { return ligneHtml(L, p, m.fuseau, i); }).join') })],
   ['nom non échappé', E => ({ ...E, mod: rep(E.mod, '<span class="pc-nom">\' + esc(p.nom)', '<span class="pc-nom">\' + p.nom') })],
   ['« Voir » même sans ouverture', E => ({ ...E, mod: rep(E.mod, "(aucune ? '' : '<button type=\"button\" class=\"pc-voir\"", "('<button type=\"button\" class=\"pc-voir\"") })],
