@@ -3411,11 +3411,23 @@
       ],
       "objets_constates": [],
       "procedure": "supabase/retours/20261223180000_retour_dates_courtes_rapprochements.sql",
-      "valide_par": "",
-      "valide_le": "",
+      "valide_par": "Guardian (mesure Test et Production, commentaire 8003506563, tete e370c92e)",
+      "valide_le": "2026-12-23",
       "trace": "DATES-COURTES-RAPPROCHEMENTS, migration, retour arriere et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : a0963201031d9b0cc81093e6ca9dcbd364a09ca7 (git hash-object du fichier, a reverifier apres tout changement). A mesurer sur Test : voir la section A mesurer sur Test de la PR.",
       "prochaine_action": "Application sur Test par Guardian, mesures de la PR, puis remplissage de mesure et de valide_par. Production : GO ecrit du gerant, migration avant code ; gel des pages de l inventaire le samedi 26/12 a 12:00.",
-      "mesure": {}
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-23T18:11:27Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test puis sur Production (GO du gerant du 23/12, 14:10) ; controle de fin passe sur les deux bases ; epreuves fonctionnelles sur Test dans une transaction annulee : releve provisoire du manager sur un code inconnu puis article fictif du meme fabricant, proposer, confirmer, refuser avec leur rejeu, caissier",
+        "identite_constatee": "md5 des trois fonctions identiques sur Test, sur Production et au fichier : proposer 4779fd470a440bc608fb40e95202f322, confirmer 373254b1aefa762771cdf5f3ca9d40d9, refuser 0b5e1b0976095a10453f30870deae75f ; toutes SECURITY INVOKER, ACL postgres et authenticated ; RLS active et forcee ; table vide en Production ; la contrainte dates_courtes_releves_id_site etait presente",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaires 8003140143 et 8003506563), dans ses termes. Test : proposer, cree puis deja_enregistre au rejeu ; refus avec un motif de 2 caracteres, motif_requis ; confirmer, confirme, et dates_courtes_resolution rend bien le code principal ; nouvelle confirmation, deja_confirme ; refus apres confirmation, deja_confirme ; caissier : proposer, droit_refuse, il lit 0 ligne, confirmer, droit_refuse, DELETE refuse (42501). Production : lot M applique, controle de fin passe, md5 identiques a Test et au fichier.",
+        "moteur": "PostgreSQL (Test puis Production, commentaires 8003140143 et 8003506563)",
+        "blob_migration": "a0963201031d9b0cc81093e6ca9dcbd364a09ca7",
+        "blob_provenance": "git hash-object supabase/migrations/20261223180000_dates_courtes_rapprochements.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

@@ -93,12 +93,13 @@ function epreuve(src) {
   // Retour : refuse si la table n'est pas vide, supprime les fonctions et la table, rien d'autre.
   if (!/exists \(select 1 from public\.dates_courtes_rapprochements\)/.test(ret) || !/retour_refuse/.test(ret) || (ret.match(/drop function if exists/g) || []).length !== 3 || (ret.match(/drop table if exists public\.dates_courtes_rapprochements;/g) || []).length !== 1) f.push('retour : refus si non vide, trois fonctions, la table');
   if (/delete from|truncate|drop table(?! if exists public\.dates_courtes_rapprochements;)/i.test(ret)) f.push('retour : rien d autre supprimé');
-  // Qualification : état, mesure vide, blob à jour.
+  // Qualification : état, mesure de Guardian, blob à jour.
   let q; try { q = JSON.parse(src.qual).migrations['20261223180000']; } catch (e) { q = null; }
   if (!q) f.push('entrée de qualification absente');
   else {
     if (q.etat !== 'additive_compatible_avant_code') f.push('etat additif attendu');
-    if (JSON.stringify(q.mesure) !== '{}' || q.valide_par !== '' || q.valide_le !== '') f.push('mesure, valide_par et valide_le doivent rester vides (Guardian seul)');
+    // Mesure de Guardian (Test puis Production, commentaires 8003140143 et 8003506563) : elle doit être de lui, sur le blob de CE fichier.
+    if (!q.mesure || q.mesure.par !== 'Guardian' || q.mesure.source !== 'catalogue' || q.mesure.blob_migration !== blobGit(src.mig) || !/^Guardian \(mesure Test et Production, commentaire 8003506563/.test(q.valide_par || '') || q.valide_le !== '2026-12-23') f.push('mesure de Guardian absente, hors périmètre ou non signée par lui');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification');
     if (JSON.stringify(q.objets_crees.slice().sort()) !== JSON.stringify(['fonction dates_courtes_confirmer_rapprochement(uuid)', 'fonction dates_courtes_proposer_rapprochement(text, text, text, integer)', 'fonction dates_courtes_refuser_rapprochement(uuid, text)', 'table dates_courtes_rapprochements'])) f.push('objets créés');
   }
@@ -148,7 +149,9 @@ const mutants = {
   'sans lock_timeout': M("set local lock_timeout = '3s';\n\ndo $prerequis$", 'do $prerequis$'),
   'retour qui ne refuse pas': { ...SRC, ret: SRC.ret.replace('retour_refuse', 'retour_ignore') },
   'retour qui vide les données': { ...SRC, ret: SRC.ret.replace('drop table if exists', 'delete from public.dates_courtes_rapprochements;\ndrop table if exists') },
-  'qualification mesurée par l agent': { ...SRC, qual: SRC.qual.replace(/("20261223180000"[\s\S]*?"valide_par": )""/, '$1"CC"') },
+  'mesure signée par un autre que Guardian': { ...SRC, qual: SRC.qual.replace(/("20261223180000"[\s\S]*?"par": )"Guardian"/, '$1"CC"') },
+  'mesure vidée': { ...SRC, qual: SRC.qual.replace(/("20261223180000"[\s\S]*?"valide_par": )"[^"]*"/, '$1""') },
+  'blob mesuré périmé': { ...SRC, qual: SRC.qual.replace(/("20261223180000"[\s\S]*?"blob_migration": )"[0-9a-f]{40}"/, '$1"' + '0'.repeat(40) + '"') },
   'qualification non additive': { ...SRC, qual: SRC.qual.replace(/("20261223180000": \{\s*"etat": )"additive_compatible_avant_code"/, '$1"etat_inconnu"') },
   'blob périmé': { ...SRC, qual: SRC.qual.replace(blobGit(SRC.mig), '0'.repeat(40)) },
 };
