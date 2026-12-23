@@ -51,7 +51,8 @@ function epreuve(src) {
   if (!q) f.push('entrée de qualification absente');
   else {
     if (q.etat !== 'atomique_ou_procedure_speciale' || q.procedure !== F.ret) f.push('etat ou procedure');
-    if (JSON.stringify(q.mesure) !== '{}' || q.valide_par !== '' || q.valide_le !== '') f.push('mesure, valide_par et valide_le doivent rester vides (Guardian seul)');
+    // Mesure de Guardian (Test puis Production, commentaires 8004570863 et 8004626837) : de lui, sur le blob de CE fichier.
+    if (!q.mesure || q.mesure.par !== 'Guardian' || q.mesure.source !== 'catalogue' || q.mesure.blob_migration !== blobGit(src.mig) || !/^Guardian \(mesure Test et Production, commentaire 8004626837/.test(q.valide_par || '') || q.valide_le !== '2026-12-23') f.push('mesure de Guardian absente, hors périmètre ou non signée par lui');
     if (!String(q.trace || '').includes(blobGit(src.mig))) f.push('blob périmé dans la qualification');
     if (!/migration avant code/i.test(q.justification || '')) f.push('ordre vis-à-vis du code non dit');
   }
@@ -78,7 +79,10 @@ const MUTANTS = [
   ['colonne ajoutée à la table', 'mig', s => rep(s, 'begin;\nset local', 'begin;\nalter table pages_consultees add column x int;\nset local')],
   ['retour qui ne remet pas l\'ancien corps', 'ret', s => rep(s, "count(distinct pc.page)::integer as pages,", "count(distinct pc.page)::integer as pages, count(*)::integer as ouvertures,")],
   ['retour destructif', 'ret', s => rep(s, 'begin;', 'begin;\ndrop function if exists public.suivi_pages_resume(text, integer);')],
-  ['mesure inscrite par l\'auteur', 'qual', s => { const j = JSON.parse(s); j.migrations['20261223160000'].mesure = { source: 'x' }; return JSON.stringify(j); }],
+  ['mesure signée par un autre que Guardian', 'qual', s => { const j = JSON.parse(s); j.migrations['20261223160000'].mesure.par = 'CC'; return JSON.stringify(j); }],
+  ['mesure vidée', 'qual', s => { const j = JSON.parse(s); j.migrations['20261223160000'].mesure = {}; return JSON.stringify(j); }],
+  ['valide_par vidé', 'qual', s => { const j = JSON.parse(s); j.migrations['20261223160000'].valide_par = ''; return JSON.stringify(j); }],
+  ['blob mesuré périmé', 'qual', s => { const j = JSON.parse(s); j.migrations['20261223160000'].mesure.blob_migration = '0'.repeat(40); return JSON.stringify(j); }],
   ['blob périmé', 'mig', s => s + '\n-- changement après la qualification\n'],
 ];
 const base = epreuve(SRC); ok(base.length === 0, 'migration, retour et qualification : aucun écart' + (base.length ? ' : ' + base.join(' | ') : ''));
