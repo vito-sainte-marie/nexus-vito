@@ -1,6 +1,6 @@
 # Dates courtes : proposer des rapprochements sur « Produit non identifié »
 
-Fiche de conception, 23/12/2026. Aucun code de l'écran, aucune migration, rien en Production (inventaire en cours). Demande du gérant relayée par Guardian (commentaires 7996607188 et 7996701999). Référentiel NEXUS-REFERENTIEL-CONCEPTION v1.3. Valeurs d'exemple fictives, aucun nom de personne.
+Fiche de conception, 23/12/2026, mise à jour après les décisions de Guardian (commentaire 7997357806). Aucun code de l'écran, aucune migration appliquée, rien en Production (inventaire en cours). Demande du gérant relayée par Guardian (commentaires 7996607188 et 7996701999). Référentiel NEXUS-REFERENTIEL-CONCEPTION v1.3. Valeurs d'exemple fictives, aucun nom de personne.
 
 Chaque affirmation sur le dépôt cite `fichier:ligne`, tête `5640fb30` de `production`. Ce qui n'a pas pu être lu est dit en section 8.
 
@@ -24,7 +24,9 @@ Décisions déjà prises (Guardian, 23/12) : aucun élargissement de droit ; les
 
 Option A, concrètement : le relevé appelle déjà `dates_courtes_rechercher_produit` avec le code (`NEXUS-Dates-Courtes-Releve-v1.html:432`). Seulement quand cet appel rend zéro ligne et que le code a une forme EAN-13 (`classerCode` rend `ean`, `nexus-lecture-code.js:20-27`), la page appelle en plus `chercherProduits(rpc, employee.site_id, r.g14, 20)` et ne lit que `suggestions`. La page ne calcule aucun préfixe (le module le dit, `nexus-controle-catalogue.js:61-64`, et une épreuve du lot #710 le garde : `test_controle_catalogue_code_absent_20261223.js`, S8).
 
-Un point voisin, hors de cette fiche : `dates_courtes_rechercher_produit` ne passe pas par `dates_courtes_resolution` (aucune occurrence dans `20261122140000` ni `20261123100000`), alors que `controle_catalogue_identifier` le fait (`20261223140000_...prefixe.sql:56-66`). Un code déjà rattaché reste donc « produit non identifié » à la saisie du relevé, même si les listes le regroupent sous son article par la clé canonique (`20261121120000_dates_courtes_lot1.sql:286-289`). À signaler à Guardian, pas à corriger ici.
+**Condition de l'appel, et correctif A.** La suggestion n'est appelée que lorsque `dates_courtes_rechercher_produit` rend **0 ligne**. Or cette fonction ne passe pas par `dates_courtes_resolution` (aucune occurrence dans `20261122140000_dates_courtes_lot2_recherche.sql` ni `20261123100000_dates_courtes_gtin14.sql`), alors que `controle_catalogue_identifier` le fait (`20261223140000_controle_catalogue_identifier_prefixe.sql:56-66`) : un code rattaché reste « Produit non identifié » à la saisie. Le correctif A, confié à l'agent des données (hors de cette fiche), fera rendre une ligne (l'article principal) pour un code rattaché. **Ce 0 changera donc pour les codes rattachés : la suggestion ne se déclenchera plus pour eux**, ce qui est voulu (un code rattaché est identifié, il n'a pas besoin d'une proposition). La page n'a rien à ajouter pour cela : elle ne rappelle `identifier` que sur un 0.
+
+**Quel code le relevé enregistre-t-il : le code rendu.** Après la recherche, la page fixe `produit.ean = row.ean` (`NEXUS-Dates-Courtes-Releve-v1.html:437`), puis envoie `ean: produit.ean` à l'enregistrement (lignes 536-537, `empiler('releve', …)` ligne 552-553), et `dates_courtes_enregistrer` normalise et insère cet `ean` (`20261121120000_dates_courtes_lot1.sql:847` et 861). Le code scanné (`produit.brut`) n'est conservé que pour une entrée provisoire, en texte dans `nom_libre` (« Code lu : … », ligne 552) ; pour un article reconnu il est perdu. Aujourd'hui rendu et lu sont la même clé, donc sans conséquence. **Avec le correctif A, un relevé sur un code rattaché serait enregistré sous le code principal rendu, pas sous le code scanné.** Le regroupement n'en souffre pas (les listes résolvent par `dates_courtes_cle_canonique`, `lot1.sql:286-289`) ; mais la table des relevés n'a aucune colonne pour le code scanné (`lot1.sql:72-100`) : garder « le code lu tel que scanné » demande un champ nouveau, ce qui est une décision de Guardian et de l'agent des données, pas de cette fiche.
 
 ## 3. Qui fait le relevé, avec quel droit, et comment l'écran sait qu'il a le droit « signaler »
 
@@ -45,40 +47,87 @@ Pourquoi ne pas interroger `dates_courtes_poste_du_jour()` côté page : ce sera
 | Caissière avec accès ouvert | non | oui. C'est l'écart voulu |
 | Pompiste | non | non |
 | Créateur autorisé | oui pour tout site qui autorise le créateur (ligne 44, avant le contrôle de site) | oui pour son propre site seulement |
-| Compte inactif | non établi : le corps de `current_employee_role()` n'est pas versionné | non (`e.actif`) |
+| Compte inactif | le corps de `current_employee_role()` n'est pas versionné, non lu | non (`e.actif`, lignes 28-29) |
 
-Aucun de ces écarts ne change le comportement des trois profils concernés (renfort, manager, gérant).
+Aucun de ces écarts ne change le comportement des trois profils concernés (renfort, manager, gérant). Deux précisions de Guardian, vérifiées dans le code. Le créateur d'un autre site peut « signaler » sans pouvoir opérer : sans effet ici, puisque l'écran de relevé exige déjà `operer` pour enregistrer (`lot1.sql:769-772`). Le compte inactif est déjà écarté **en tête de `dates_courtes_rechercher_produit`** : `select e.site_id … where e.id = auth.uid() and e.actif`, puis `compte_inactif` si rien n'est trouvé (`20261123100000_dates_courtes_gtin14.sql:50-53`) ; l'appel de suggestion ne vient qu'après ce premier appel, un compte inactif n'y arrive donc jamais. Les nouvelles écritures de la section 5 sont de plus couvertes par la politique restrictive de compte actif, comme les autres tables (`lot1.sql:522`).
 
 ## 4. Codes de 12 chiffres (UPC-A) : l'épreuve
 
 **Lecture du code.** `gtin14` accepte 8, 12, 13 ou 14 chiffres, complète à gauche à 14, contrôle la clé (`20261123100000_dates_courtes_gtin14.sql:24-36`). Pour un UPC-A, `gtin14` vaut `00` suivi des 12 chiffres. La règle des suggestions n'est active que si ce gtin14 commence par `0` sans commencer par `000000` (ligne 117 de la migration #710) et compare les 13 derniers chiffres (ligne 118), soit `0` suivi de l'UPC-A. Côté page, `classerCode` range le même code en `ean` à 13 chiffres avec le zéro de tête (`nexus-lecture-code.js:20-27`, commentaire lignes 10-12). Le catalogue est lu sous la même forme (lignes 124 et 120 de la migration).
 
-**Conséquence sur le seuil.** Le zéro de tête compte comme le premier des 7 chiffres communs : pour un UPC-A, 7 chiffres communs en forme à 13 valent 6 chiffres communs de l'UPC-A. C'est le préfixe d'entreprise le plus court d'un UPC-A, cohérent avec le choix GS1 de #710, mais plus tolérant qu'un EAN européen qui compare 7 chiffres « vrais ». À faire connaître au gérant.
+**Conséquence sur le seuil.** Le zéro de tête compte comme le premier des 7 chiffres communs : pour un UPC-A, 7 chiffres communs en forme à 13 valent 6 chiffres communs de l'UPC-A. C'est le préfixe d'entreprise le plus court d'un UPC-A, cohérent avec le choix GS1 de #710, mais plus tolérant qu'un EAN européen qui compare 7 chiffres « vrais ». Accepté par Guardian (les préfixes d'entreprise GS1 américains font 6 chiffres et plus).
 
-**Limite connue.** Un UPC-A dont les quatre premiers chiffres sont nuls donne un gtin14 en `000000` : la règle le lit comme un EAN-8 et ne propose rien (ligne 117, même garde que pour un EAN-8). Cas rare, sans erreur, constaté par l'épreuve (S5).
+**Limite connue.** Un UPC-A dont les quatre premiers chiffres sont nuls donne un gtin14 en `000000` : la règle le lit comme un EAN-8 et ne propose rien (ligne 117, même garde que pour un EAN-8). Cas rare, sans erreur, constaté par l'épreuve (S5) ; accepté et documenté par Guardian.
 
 **Épreuve livrée avec la fiche :** `test_dates_courtes_rapprochements_upc_20261223.js`. Elle exécute la vraie lecture de code de la page, lit les lignes de la migration comme du texte, et rejoue la règle sur un modèle JavaScript avec un UPC-A fictif, un article du même fabricant en 12 chiffres, un autre en 13 chiffres avec zéro de tête, un article à exactement 7 chiffres communs (retenu), un à 6 (écarté), un EAN-13, un EAN-8 et un gtin14 de conditionnement (aucune suggestion). Neuf mutants (préfixe sur 12 chiffres, catalogue sur 12 chiffres, seuil 6 ou 8, gtin14 sans 12 chiffres, sans complément à 14, page sans zéro de tête, modèle sur 12 chiffres) la font tous rougir. Résultat au moment de la rédaction : tous tués, aucune survie.
 
 **Ce que l'épreuve ne prouve pas.** PostgreSQL n'a pas été interrogé : rien n'a été exécuté contre une base, ni la migration ni la fonction. Le modèle est ma lecture de la règle, vérifiée contre le texte SQL par des motifs, pas contre un résultat de base. Les fonctions `current_employee_role` et `je_suis_createur` ne sont pas lues. Une recette sur Test avec un vrai UPC-A reste à faire par qui a le droit d'ouvrir Test.
 
-## 5. Le geste de l'employé, ce qui est enregistré, ce que voit le manager
+## 5. Le geste de l'employé, la table, les fonctions
 
-**Geste.** Sur l'écran de saisie d'un produit non identifié, si les suggestions arrivent (au plus 5), l'employé voit « C'est peut-être… » avec le premier article, et un bouton pour voir les autres. Il en touche un. Il ne crée aucun rattachement. Le relevé s'enregistre sur son code, reste provisoire (`dates_courtes_est_provisoire`, `20261121120000_dates_courtes_lot1.sql:743-748`, inchangé) et porte la mention « rapprochement proposé : <article> ». S'il touche « Aucun de ces articles », l'écran est celui d'aujourd'hui, avec le nom facultatif.
+**Geste.** Sur l'écran de saisie d'un produit non identifié, si les suggestions arrivent (au plus 5), l'employé voit « C'est peut-être… » avec le meilleur article, et un bouton pour voir les autres (section 6). Il en touche un. Il ne crée aucun rattachement. Le relevé s'enregistre sur son code, reste provisoire (`dates_courtes_est_provisoire`, `lot1.sql:743-748`, inchangé), et une **proposition** est enregistrée à côté, liée à ce relevé. S'il touche « Aucun de ces articles », l'écran est celui d'aujourd'hui, avec le nom facultatif.
 
-**Où est stockée la proposition.** Deux voies :
+**Écarté : écrire la proposition dans `nom_libre`.** Texte libre fragile, qui part dans les exports, limité à 200 caractères (un dépassement fait refuser tout le relevé, `lot1.sql:76` et 897), sans refus ni confirmation lisibles par un programme. On passe directement par une table.
 
-| Voie | Stockage | Migration |
+### 5.1 Table `dates_courtes_rapprochements`
+
+Une ligne par proposition. Même famille que les tables du lot (`lot1.sql:72-201`, `515-535`).
+
+| Colonne | Type et contrainte | Rôle |
 |---|---|---|
-| 1 | Dans `nom_libre` (texte, 200 caractères au plus, `20261121120000_dates_courtes_lot1.sql:76`), déjà accepté par `dates_courtes_enregistrer` (liste des champs, ligne 785-787 environ ; insertion ligne 861). Format fixe : `Code lu : <code> · Rapprochement proposé : <article> (<ean13>)`, article coupé à 100 caractères | **Aucune** |
-| 2 | Table dédiée `dates_courtes_rapprochements` (relevé, article proposé, statut `propose`, `confirme`, `refuse`, qui, quand, motif), fonctions `SECURITY INVOKER` seulement, politiques de même site, droit de proposer par `catalogue_droit(…,'signaler')`, droit de traiter par `dates_courtes_gestion()` | Oui, lot 2 |
+| `id` | uuid, clé, `gen_random_uuid()` | |
+| `site` | text, non nul, référence `sites(site_id)` | isolation par station |
+| `releve_id` | uuid, non nul ; clé étrangère `(releve_id, site)` vers `dates_courtes_releves(id, site)` (unicité existante, `lot1.sql:99`), sans cascade | relevé concerné |
+| `ean_releve` | text, non nul, forme `^[0-9]{8}$` ou `^[0-9]{13}$` | code du relevé (celui à rattacher), copié pour que la décision porte sur ce qui a été proposé |
+| `ean_propose` | text, non nul, même forme, différent de `ean_releve` | code principal de l'article proposé |
+| `libelle_propose` | text, non nul, 1 à 200 caractères | libellé tel que l'employé l'a vu |
+| `prefixe_commun` | smallint, de 7 à 13 | rang rendu par le serveur, à titre d'information |
+| `propose_par` | uuid, non nul, `default auth.uid()`, référence `employees(id)` | auteur |
+| `propose_le` | timestamptz, non nul, `default now()` | date |
+| `cle_idempotence` | text, non nul, 1 à 100 caractères, unique par site | clé du relevé suivie de `:r` (le `:` est réservé au serveur, `lot1.sql:779-781`) |
+| `statut` | text, non nul, `propose`, `confirme` ou `refuse`, défaut `propose` | état |
+| `traite_par`, `traite_le` | uuid, timestamptz, nuls tant que `propose` | qui a décidé, quand |
+| `motif_refus` | text, 1 à 500 caractères, seulement pour `refuse` | trace |
+| `correspondance_id` | uuid, référence `dates_courtes_correspondances(id)`, seulement pour `confirme` | rattachement créé |
 
-La voie 1 s'appuie sur ce qui existe : le suivi des tournées affiche déjà `nom_libre` comme libellé du produit (`20261123140000_dates_courtes_lot3_suivi.sql:81`) et marque l'anomalie « Article saisi en texte libre » (ligne 41). Le manager voit donc la proposition dans le détail de la tournée sans rien changer. Ses limites : pas de bouton, pas de refus enregistré, et l'article proposé n'est pas un champ lisible par un programme. Le relevé lui-même ne peut pas être modifié après coup (le déclencheur `dates_courtes_avant_annulation` ne laisse passer que l'annulation, `20261121120000_dates_courtes_lot1.sql:433-447` et 503), donc la proposition doit naître avec le relevé : la voie 2 passe par `dates_courtes_enregistrer` ou par un second geste mis en file derrière le relevé (clé d'idempotence du relevé, `lot1.sql:98`).
+Contrainte de cohérence : `propose` sans décision ; `confirme` avec décideur, date et correspondance ; `refuse` avec décideur, date et motif. Les contrôles de forme sont des expressions simples, pas des appels de fonction (un `CHECK` qui appelle une fonction exige l'exécution de celle-ci par l'écrivain). Index : unique `(site, cle_idempotence)`, unique `(site, releve_id)` (une seule proposition par relevé), et `(site, statut, propose_le desc)` pour la liste de la gestion.
 
-**Confirmation.** Le manager ou le gérant confirme dans la gestion de Dates courtes. Le geste appelle la fonction existante `dates_courtes_poser_correspondance(p_type 'ean', p_ancienne <code du relevé>, p_nouvelle <ean proposé>)` (`20261121120000_dates_courtes_lot1.sql:1123-1148`, droit gestion ligne 1128), qui crée la correspondance dans `dates_courtes_correspondances` (lignes 187-201). Ce rattachement vaut pour toute la station : `dates_courtes_cle_canonique` le résout à la lecture (lignes 286-289), les relevés passés se regroupent sous l'article sans être réécrits. C'est pourquoi la confirmation reste au manager. Le même appel existe déjà côté Contrôle catalogue (`nexus-controle-catalogue.js:125-127`).
+**Droits (même schéma que les autres tables, `lot1.sql:515-535`).** RLS activée et forcée ; politique restrictive de compte actif ; tout retiré à `anon`, `public`, `authenticated`, `service_role` puis `select, insert` rendus à `authenticated` et `service_role`, plus `update (statut, traite_par, traite_le, motif_refus, correspondance_id)` seulement. Aucun `delete`, aucun `truncate`. Politiques :
+- **qui écrit** : insertion si `site` est celui du compte, `propose_par = auth.uid()` et `catalogue_droit(site, 'signaler')` (une seule voix sur « qui peut signaler », section 3) ;
+- **qui lit** : la gestion de la station (`dates_courtes_gestion()`) ; l'employé ne relit pas sa proposition ;
+- **qui confirme ou refuse** : mise à jour réservée à la gestion, et seulement d'une ligne `propose` vers `confirme` ou `refuse` (`using` sur l'ancien état, `with check` sur le nouveau).
 
-**Refus.** Voie 1 : le manager ne fait rien, la mention reste (aucun refus enregistré). Voie 2 : statut `refuse` avec motif, aucune correspondance, le relevé reste provisoire et la mention disparaît des listes à traiter.
+Ajout seul au sens de la maison : la proposition n'est jamais modifiée ni supprimée, seule la décision est posée une fois, comme l'annulation sur les autres tables (colonnes limitées, `lot1.sql:533`). Si Guardian préfère une table de décisions séparée, strictement en insertion, le prix est une jointure de plus ; à trancher à la mesure.
 
-**Effet sur les listes de gestion.** Voie 1 : aucun changement de code, la ligne porte le texte de la proposition. Voie 2 : un compteur « rapprochements proposés » et deux boutons « Confirmer » et « Refuser » dans le détail de tournée, réservés à la gestion.
+### 5.2 Fonctions (toutes `SECURITY INVOKER`, `search_path = public, pg_temp`, aucune ne `SECURITY DEFINER`)
+
+La migration se termine par un contrôle qui échoue si l'une des fonctions nouvelles est `SECURITY DEFINER`, comme le fait déjà celle du lot #710.
+
+1. **`dates_courtes_proposer_rapprochement(p_cle_releve text, p_ean_propose text, p_libelle text, p_prefixe integer) returns jsonb`**
+   - Droit : `catalogue_droit(current_employee_site_id(), 'signaler')`, sinon `droit_refuse`. Le relevé doit être celui de l'appelant (`saisi_par = auth.uid()`) et non annulé.
+   - Effets : retrouve le relevé par `(site, cle_idempotence = p_cle_releve)` ; refuse si son `ean` est nul (code logistique, aucune proposition) ou égal à `p_ean_propose` ; valide `p_ean_propose` par `dates_courtes_normaliser_ean` ; si le code du relevé est déjà rattaché (correspondance active), répond `sans_objet` sans rien écrire ; sinon insère la proposition.
+   - Idempotence : clé `p_cle_releve || ':r'` ; un rejeu rend `deja_enregistre` avec la même ligne, comme `dates_courtes_enregistrer` (`lot1.sql:831-838`).
+   - Mise en file : la page ajoute cette opération **derrière** le relevé dans sa file locale (la file se vide dans l'ordre, `NEXUS-Dates-Courtes-Releve-v1.html:272-290`). Si le relevé est refusé, la proposition échoue sur `introuvable` et la page l'abandonne sans rien dire. Aucune modification de `dates_courtes_enregistrer`.
+2. **`dates_courtes_confirmer_rapprochement(p_id uuid) returns jsonb`**
+   - Droit : `dates_courtes_gestion()` (manager, gérant, créateur autorisé), sinon `droit_refuse`.
+   - Effets : verrouille la ligne ; refuse si le relevé est annulé (`releve_annule`) ; appelle `dates_courtes_poser_correspondance('ean', ean_releve, ean_propose)` (`lot1.sql:1123-1148`), qui crée la correspondance et reste soumise à son propre droit ; pose `confirme`, décideur, date, `correspondance_id`. Tout dans la même transaction.
+   - Idempotence : une ligne déjà `confirme` rend `deja_confirme` avec le même `correspondance_id` ; une ligne `refuse` rend `deja_refuse`.
+3. **`dates_courtes_refuser_rapprochement(p_id uuid, p_motif text) returns jsonb`**
+   - Droit : gestion. Motif de 1 à 500 caractères obligatoire. Pose `refuse`. Aucune correspondance, le relevé reste provisoire. Idempotence : même principe que Confirmer.
+
+Aucune fonction ne lit `products` : le libellé de l'article est celui que le serveur a rendu à l'employé ; au moment de confirmer, la gestion le voit **relu** par `controle_catalogue_identifier(site, ean_propose)` (qu'elle a le droit d'appeler), et la page signale tout écart avec `libelle_propose`. Une proposition forgée n'a donc aucun effet tant qu'un manager n'a pas confirmé.
+
+### 5.3 Ce que devient la proposition
+
+| Événement | Effet |
+|---|---|
+| Le relevé est annulé (`annule_le` posé, seule modification permise, `lot1.sql:433-447` et 503) | La proposition reste en base, intacte. Elle sort de la liste de la gestion (la lecture joint les relevés non annulés). Confirmer répond `releve_annule`. Rien n'est écrit en cascade |
+| Le relevé est supprimé | Impossible par l'application : aucun `delete` n'est accordé sur les relevés (`lot1.sql:523-533`) et la clé étrangère sans cascade le refuserait même pour un rôle privilégié |
+| Le code est rattaché entre-temps (par Contrôle catalogue ou par un autre manager) | La proposition devient sans objet. Elle sort de la liste (la lecture écarte toute proposition dont `ean_releve` a une correspondance active). Si l'on confirme quand même, `dates_courtes_poser_correspondance` répond `deja_rattache` (`lot1.sql:1144`) : si le rattachement existant mène au même code, la ligne est marquée `confirme` avec cette correspondance ; sinon l'erreur `deja_rattache_autrement` est rendue et la ligne reste, à refuser |
+| Le rattachement confirmé est annulé plus tard (`dates_courtes_annuler_correspondance`, `lot1.sql:1150`) | La proposition reste `confirme`, historique intact ; le relevé redevient non identifié |
+| Le code est rattaché avant même la saisie | Avec le correctif A, la recherche rend une ligne : aucune suggestion, aucune proposition |
+
+**Ce que voit le manager.** Dans le détail de la tournée (déjà alimenté par `dates_courtes_suivi_controles`, qui n'est pas modifiée), une rubrique « Rapprochements proposés » : le code du relevé, l'article proposé relu, l'auteur, la date, et deux boutons « Confirmer le rapprochement » et « Refuser ». La page lit la table (lecture réservée à la gestion), les relevés et les correspondances, que la gestion sait déjà lire, et ne garde que les propositions `propose` dont le relevé n'est pas annulé et dont le code n'a pas de rattachement actif : c'est ce filtre qui donne les sorties de liste de la section 5.3. Rien d'autre ne change dans les listes.
 
 **États de l'écran employé.**
 
@@ -86,10 +135,11 @@ La voie 1 s'appuie sur ce qui existe : le suivi des tournées affiche déjà `no
 |---|---|
 | Aucune suggestion | L'écran actuel, rien d'autre |
 | Droit refusé (caissière, pompiste) | L'écran actuel, rien d'autre, pas de nouvel appel pendant la session |
-| Erreur réseau ou serveur | L'écran actuel, rien d'autre. Le relevé s'enregistre comme aujourd'hui |
-| Hors ligne | Aujourd'hui la recherche du code échoue déjà avec le message existant (`NEXUS-Dates-Courtes-Releve-v1.html:433`) ; pas de changement |
+| Erreur réseau ou serveur sur les suggestions | L'écran actuel, rien d'autre. Le relevé s'enregistre comme aujourd'hui |
+| Hors ligne | La recherche du code échoue déjà avec le message existant (`NEXUS-Dates-Courtes-Releve-v1.html:433`) ; pas de changement |
 | Suggestions qui arrivent après la frappe d'un nom | Rien n'est remplacé : si le champ « Nom du produit » est rempli ou actif, on n'affiche pas les suggestions |
-| Après le choix | Le bouton affiche « Proposé : <article> » avec « Changer » |
+| Après le choix | Le bouton affiche « Proposé : <article> » avec « Changer » ; au « Enregistrer », la proposition part derrière le relevé |
+| Proposition refusée par le serveur à la synchronisation | Silence : le relevé est déjà enregistré |
 
 Le droit se tait proprement : aucune erreur de droit n'est montrée à l'employé.
 
@@ -113,34 +163,41 @@ C'est un **calcul** sur les hauteurs du fichier, pas un rendu (aucun navigateur 
 
 Il reste environ 80 px à 812. Cinq suggestions à plein format (`.resultats li button`, 52 px chacune plus 6 de marge, ligne 163) font 290 px : elles **ne tiennent pas** au-dessus du pavé. Ajouter même une seule ligne de 58 px porte le total à 790, soit 22 px de marge, trop fragile (une ligne de plus dans le bandeau suffit à la perdre).
 
-**Repli retenu, qui rend le point sans objet : la proposition prend la place du champ « Nom du produit ».** Le champ pèse 80 px ; la proposition (étiquette « C'est peut-être… » de 16 px, bouton de 48 px sur une ligne tronquée par des points de suspension, marges identiques) pèse aussi 80 px. La date limite et le pavé ne bougent donc pas d'un pixel. Les 5 articles s'ouvrent dans la boîte de dialogue déjà présente dans la page (`<dialog id="fiche">`, ligne 220, ouverte par `showModal` comme aux lignes 564 et 584), qui n'occupe pas l'écran de saisie. « Enregistrer » reste dans la barre collante (`position:sticky; bottom:0`, ligne 195). « Aucun de ces articles » ferme la boîte et remet le champ du nom.
+**Repli retenu (accepté par Guardian), qui rend le point sans objet : la proposition prend la place du champ « Nom du produit ».** Le champ pèse 80 px ; la proposition (étiquette « C'est peut-être… » de 16 px, bouton de 48 px sur une ligne tronquée par des points de suspension, marges identiques) pèse aussi 80 px. La date limite et le pavé ne bougent donc pas d'un pixel. Les 5 articles s'ouvrent dans la boîte de dialogue déjà présente dans la page (`<dialog id="fiche">`, ligne 220, ouverte par `showModal` comme aux lignes 564 et 584), qui n'occupe pas l'écran de saisie. « Enregistrer » reste dans la barre collante (`position:sticky; bottom:0`, ligne 195). « Aucun de ces articles » ferme la boîte et remet le champ du nom.
 
 Non établi : les retours à la ligne réels (le texte du bandeau et de la ligne « Code lu » peuvent passer à 3 lignes), la zone de sécurité de l'appareil, la barre du navigateur. Les captures aux 4 combinaisons restent à Guardian.
 
 ## 7. Découpage, risques, décisions
 
-**Lots**
-1. **Lot 1, sans migration.** Dans `NEXUS-Dates-Courtes-Releve-v1.html` : chargement de `nexus-controle-catalogue.js`, appel conditionnel, proposition dans la place du nom, boîte de choix, enregistrement du texte dans `nom_libre`. Textes dans un lexique dédié. Épreuves : celle de la section 4, une épreuve de page avec client simulé (aucune suggestion, droit refusé, erreur réseau, 5 suggestions, nom déjà saisi, choix puis « Changer »), mutants pour chaque garde, calcul de hauteur relu par un test statique. Aucun changement de `nexus-controle-catalogue.js` ni de `nexus-lecture-code.js`.
-2. **Lot 2, avec migration (après revue de sécurité de Guardian).** Table `dates_courtes_rapprochements`, fonctions `SECURITY INVOKER` de proposition et de traitement, boutons « Confirmer » et « Refuser » dans le détail de tournée. Aucun nouveau `SECURITY DEFINER`, aucun droit élargi. La migration rougit les épreuves d'empreinte et de manifeste (attendu pour tout lot de migrations).
+**Lots** (le lot « nom_libre » est supprimé : on fait directement la table). Rien n'est mis en ligne aujourd'hui.
+1. **Lot M : migration écrite, non appliquée.** Table `dates_courtes_rapprochements`, ses politiques et droits, les trois fonctions `SECURITY INVOKER`, le contrôle final « aucun `SECURITY DEFINER` nouveau », le fichier de retour arrière dans `supabase/retours/`, la qualification d'ordre migration puis code. Épreuves de fichier : droits, absence de `SECURITY DEFINER`, contraintes, idempotence, annulation du relevé, rattachement entre-temps, avec au moins un mutant par garde. Guardian la mesure ; je n'exécute rien. Elle rougit les épreuves d'empreinte et de manifeste, comme tout lot de migrations.
+2. **Lot P : la page du relevé**, après la migration. Chargement de `nexus-controle-catalogue.js`, appel conditionnel, proposition à la place du champ « Nom du produit », boîte de choix, mise en file de la proposition derrière le relevé, lexique dédié. Épreuve de page avec client simulé (aucune suggestion, droit refusé, erreur réseau, 5 suggestions, nom déjà saisi, choix puis « Changer », relevé refusé), mutants, calcul de hauteur relu par un test statique. `nexus-controle-catalogue.js` et `nexus-lecture-code.js` ne changent pas.
+3. **Lot G : la gestion**, `NEXUS-Dates-Courtes-v1.html` : rubrique « Rapprochements proposés », Confirmer et Refuser.
+
+Ordre : M, puis P et G. Sans la migration, la page P n'appelle rien qui existe : l'opération de proposition échoue et se tait, le relevé est enregistré comme aujourd'hui.
 
 **Risques**
-- Une proposition mal choisie par l'employé n'a aucun effet tant qu'on ne confirme pas ; une confirmation vaut pour toute la station (section 5). C'est la raison du circuit à deux personnes.
-- `nom_libre` est limité à 200 caractères et refuse tout le relevé au-delà (`check_violation` devient `valeur_invalide`, `lot1.sql:76` et 897). Le libellé de l'article doit être coupé avant l'envoi (lot 1).
-- Le relevé dépend alors du module `nexus-controle-catalogue.js`, qui sert aussi la page Contrôle catalogue : toute modification de ce module doit passer par les épreuves des deux pages.
-- La migration #710 doit être appliquée avant le code : sinon la clé `suggestions` est absente et l'écran reste inchangé (`nexus-controle-catalogue.js:62-64`), sans erreur.
-- Le préfixe d'un UPC-A est plus tolérant que celui d'un EAN européen (section 4).
+- Une confirmation vaut pour toute la station (rattachement par `dates_courtes_correspondances`) : elle reste à la gestion, jamais à l'employé.
+- Le libellé proposé vient du client : il n'est jamais un fait ; la gestion le voit relu par le serveur avant de confirmer.
+- La proposition naît après le relevé, par un second envoi : un relevé peut exister sans sa proposition (hors ligne coupé, refus), sans conséquence, la proposition étant facultative.
+- Le relevé dépend du module `nexus-controle-catalogue.js`, qui sert aussi Contrôle catalogue : toute modification de ce module doit passer par les épreuves des deux pages.
+- La migration #710 doit être appliquée avant la page : sinon la clé `suggestions` est absente et l'écran reste inchangé (`nexus-controle-catalogue.js:62-64`).
+- Le correctif A change le 0 de `dates_courtes_rechercher_produit` pour les codes rattachés, et le code enregistré pour eux (section 2).
 
-**Aucune page d'inventaire touchée.** Le lot 1 modifie `NEXUS-Dates-Courtes-Releve-v1.html` et un lexique neuf ; le lot 2 ajoute une migration et touche `NEXUS-Dates-Courtes-v1.html`. Ni l'une ni l'autre n'est une page d'inventaire. Rien en Production aujourd'hui : code après la revue de Guardian, mise en ligne après l'inventaire.
+**Aucune page d'inventaire touchée** : la page de relevé (`NEXUS-Dates-Courtes-Releve-v1.html`) et la gestion Dates courtes (`NEXUS-Dates-Courtes-v1.html`) ne sont pas des pages d'inventaire. Rien en Production aujourd'hui.
 
-**Décisions à fermer (gérant, par Guardian)**
-1. Lot 1 d'abord avec la proposition écrite dans `nom_libre` (le manager la lit, sans bouton), puis lot 2 avec Confirmer et Refuser ? Recommandé : oui, parce que le lot 1 n'ouvre aucun droit et aucune migration.
-2. Montrer d'emblée le meilleur article avec « voir les autres » dans une boîte, plutôt que les 5 à la suite ? Recommandé : oui (section 6).
-3. Le seuil de 6 chiffres communs pour un UPC-A, plus tolérant qu'un EAN européen, est-il acceptable en l'état ? Recommandé : oui, puisque ce n'est que la règle de #710.
+**Décidé par Guardian (7997357806)** : pas de proposition dans `nom_libre`, directement la table ; affichage « meilleur article + voir les autres » avec le repli de la section 6 ; seuil UPC de 6 chiffres communs, zéro de tête compris ; un UPC en `0000…` ne donne aucune suggestion ; une seule voix sur « qui peut signaler » ; pas de mise en ligne aujourd'hui.
+
+**À fermer à la mesure de la migration (Guardian)**
+1. Une table avec décision posée une fois (colonnes limitées en mise à jour, comme les annulations) ou une table de propositions et une table de décisions, strictement en insertion ?
+2. Motif de refus obligatoire (proposé) ou facultatif ?
+3. Garder « le code lu tel que scanné » sur le relevé quand le correctif A rend le code principal : champ nouveau sur `dates_courtes_releves` ou statu quo (section 2) ? Décision liée au correctif A, pas à cette fiche.
 
 ## 8. Ce que je n'ai pas pu établir
 
 - Le comportement réel de PostgreSQL sur un UPC-A (rien exécuté).
-- Le corps de `current_employee_role()` et `je_suis_createur()` : non versionnés dans les migrations lues. Je ne peux pas dire si `catalogue_droit` filtre les comptes inactifs.
+- Le corps de `current_employee_role()` et `je_suis_createur()` : non versionnés dans les migrations lues. Je ne peux pas dire si `catalogue_droit` filtre lui-même les comptes inactifs ; le chemin de l'écran les écarte avant (section 3).
+- La table et les fonctions de la section 5 sont décrites, pas écrites ni essayées : aucune migration dans cette PR, aucune ligne SQL exécutée.
 - Le rendu de l'écran : hauteurs calculées sur le CSS, pas mesurées. Le nombre de lignes du bandeau et de la ligne « Code lu » est supposé.
 - La forme exacte du code de la capture : je n'ai pas la capture, je suis parti d'un UPC-A fictif valide.
 - Si la migration #710 est appliquée en Production : non vérifié, aucune lecture de Production.
