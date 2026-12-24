@@ -31,6 +31,8 @@ SCRIPTS_MULTISITE_B1.push('nexus-vocabulaire-pages-consultees.js');
 // ÉCART DÉCLARÉ (MULTISITE lot P, 23/12/2026) : Relevés de piste charge nexus-pompes-configuration.js (module pur : disposition des pompes lue de station_pompes), en defer, juste après nexus-releves-piste.js.
 SCRIPTS_MULTISITE_B1.push('nexus-pompes-configuration.js');
 // PS-THEME (18/12/2026, écart déclaré) : Paramètres Station charge désormais nexus-theme.js, synchrone, en tête (il n'existait pas à la référence).
+// ÉCART DÉCLARÉ (MULTISITE lot A, pompes, 23/12/2026) : Paramètres Station charge le lexique et le module de la section Pompes (defer, rien d'autre ne change).
+SCRIPTS_MULTISITE_B1.push('nexus-vocabulaire-pompes.js', 'nexus-parametres-station-pompes.js');
 const PS_THEME = (p, s) => p === 'NEXUS-Parametres-Station-v1.html' && s === 'nexus-theme.js';
 const SCRIPTS_EX_DOCUMENT_WRITE = ['nexus-carburant-commande-donnees-core.js', 'nexus-carburant-commande-coherence-v1.js'];
 
