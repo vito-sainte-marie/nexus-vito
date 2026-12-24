@@ -1,0 +1,293 @@
+/* Copie VERBATIM du bloc <style> de NEXUS-Achats-v1.html à la tête de PA-3 (96ebb5a1159174c137ae297c5f93004fcd1ecf09). Ne pas modifier : les ajouts de la maquette sont dans maquette-ajouts.css. */
+
+  /* PA-1, Pilotage des achats (fiche acceptée par Guardian, #636 ; référentiel NEXUS-REFERENTIEL-CONCEPTION v1.2). Jetons de page = ceux de Cockpit (Nuit ici, Jour par nexus-theme.js). Aucune couleur en dur hors de ce bloc :root. */
+  :root{
+    --bg:#07131E; --panel:#0D202E; --panel-raised:#0F2433; --hairline:#254354;
+    --text:#EDF1F5; --text-mid:#9AA8B6; --text-dim:#7F90A1;
+    --green:#29C98A; --green-dim:#153629; --amber:#F5A12A; --amber-dim:#3A2E14; --red:#F0575A; --red-dim:#3A1D1F; --cyan:#24D8E3;
+    --cyan-rgb:36,216,227; --red-rgb:240,87,90; --green-rgb:41,201,138; --amber-rgb:245,161,42;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  }
+  :root{--ach-photo-fond:#0D202E; --ach-photo-texte:#EDF1F5; --ach-photo-texte-mid:#C9D3DC;}
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
+  :root{--carte-op-contour:var(--t-line); --carte-op-fond:var(--t-panel); --carte-op-fond-actif:var(--t-raised); --carte-op-duree:180ms; --carte-op-elevation:-2px;}
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
+  body{display:flex; justify-content:center; min-height:100vh;}
+  .app{width:100%; max-width:1100px; display:flex; flex-direction:column; padding:0 12px calc(24px + env(safe-area-inset-bottom)); padding-top:env(safe-area-inset-top);}
+  /* Vue bureau dès le premier rendu : même coquille que Cockpit (la barre latérale réserve 230 px, 270 dès 1600 px, 68 px en rail, 0 masquée). */
+  html.nexus-bureau-pre body.nexus-desktop{justify-content:flex-start !important; align-items:stretch;}
+  html.nexus-bureau-pre body.nexus-desktop .menu-btn{display:none !important;}
+  html.nexus-bureau-pre body.nexus-desktop > .app{max-width:none !important; flex:1; min-width:0;}
+  html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{content:""; flex:0 0 230px; min-height:100vh;}
+  @media (min-width:1600px){ html.nexus-bureau-pre body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:270px;} }
+  html.nexus-bureau-pre-rail body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:68px;}
+  html.nexus-bureau-pre-cache body.nexus-desktop:not(:has(#nexus-sidebar-principal))::before{flex-basis:0;}
+  html.nexus-bureau-pre-cache body.nexus-desktop > .app{margin-left:16px;}
+
+  .menu-btn{margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
+  /* En-tête photographique : photo par défaut (bannière Produits) dans le HTML, donc posée avant toute lecture (aucun décalage). */
+  .ach-entete .ach-photo{position:absolute; inset:0; z-index:-1;}
+  /* Photo fournie par le gérant (3:1) : le côté GAUCHE est un aplat sombre prévu pour le texte. Cadrage collé à gauche : le titre ne passe jamais sur les bouteilles. Texte clair en Jour comme en Nuit (jetons propres à la photo, que le thème Jour ne redéfinit pas). */
+  .ach-entete .ach-photo img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
+  .ach-entete{background:var(--ach-photo-fond);}
+  .ach-entete > .menu-btn{position:absolute; top:10px; right:10px; z-index:2; margin:0; background:color-mix(in srgb, var(--ach-photo-fond) 80%, transparent);}
+  .ach-entete .nx-surtitre, .ach-entete .nx-titre, .ach-entete .nx-signature{color:var(--ach-photo-texte);}
+  .ach-entete .nx-signature{color:var(--ach-photo-texte-mid);}
+  .ach-entete .nx-corps{min-width:0;}
+  /* Étroit (moins de 900 px) : l'aplat sombre ne suffit plus pour le titre. La photo devient une bande au-dessus (3:1, hauteur réservée par le rapport) et le texte se pose dessous, sur le fond sombre : jamais sur les bouteilles. Le bouton Menu se pose sur la bande, à droite. */
+  @media (max-width:899px){
+    .ach-entete{display:block; min-height:0; padding:0;}
+    .ach-entete .ach-photo{position:relative; inset:auto; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px;}
+    .ach-entete .ach-photo img{height:100%;}
+    .ach-entete > .nx-corps{padding:14px 18px 16px;}
+  }
+  /* Onglets */
+  .ach-onglets[hidden]{display:none;}
+  .ach-onglets{display:flex; gap:6px; margin:12px 0 0; padding:0; border-bottom:1px solid var(--t-line);}
+  .ach-onglet{flex:1 1 0; min-width:0; min-height:44px; padding:0 8px; background:none; border:0; border-bottom:2px solid transparent; color:var(--t-mid); font:600 14px/1.2 var(--sans); cursor:pointer; transition:color var(--carte-op-duree) ease, border-color var(--carte-op-duree) ease;}
+  .ach-onglet[aria-selected="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
+  .ach-onglet:focus-visible, .ach-btn:focus-visible, .ach-champ:focus-visible, .ach-info:focus-visible, .ach-th-tri:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
+  /* Rien de visible sous les onglets avant le rendu des zones (patron R4 : aucun saut). La réserve de hauteur est celle MESURÉE au dernier chargement (jamais une estimation). */
+  #achCorps[data-synthese="attente"] > *{visibility:hidden;}
+  #achCorps{min-height:var(--ach-hauteur-mesuree, 0px);}
+  .ach-panneau[hidden]{display:none;}
+  .ach-zone{margin-top:14px;}
+  .ach-zone > h2{font-size:13px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); margin:0 0 8px;}
+  .carte-op{background:var(--carte-op-fond); border:1px solid var(--carte-op-contour); border-radius:12px; box-shadow:none; transition:transform var(--carte-op-duree) ease, background-color var(--carte-op-duree) ease;}
+  @media (hover:hover){ .carte-op:hover{transform:translateY(var(--carte-op-elevation));} }
+  .carte-op:active{background:var(--carte-op-fond-actif); transform:none;}
+  /* Zone 1 : contexte */
+  .ach-contexte{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 14px; padding:12px 14px;}
+  @media (min-width:900px){ .ach-contexte{grid-template-columns:repeat(5, minmax(0,1fr));} }
+  .ach-ctx-lib{display:block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t-mid); margin-bottom:3px;}
+  .ach-ctx-val{font-size:14px; font-weight:500; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-champ{width:100%; min-height:40px; padding:0 10px; background:var(--t-bg); color:var(--t-text); border:1px solid var(--t-line); border-radius:8px; font:500 14px/1.2 var(--sans);}
+  /* Zone 2 : quatre indicateurs */
+  .ach-kpis{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
+  @media (min-width:1100px){ .ach-kpis{grid-template-columns:repeat(4, minmax(0,1fr));} }
+  .ach-m1-ctx{grid-column:1/-1;}
+  .ach-m1-liste ol{margin:6px 0 0; padding-left:20px;}
+  .ach-kpi{padding:12px 14px; display:flex; flex-direction:column; gap:6px; min-width:0;}
+  .ach-kpi-dim{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--t-mid);}
+  .ach-kpi-q{font-size:13px; line-height:1.35; color:var(--t-text); display:flex; gap:6px; justify-content:space-between; align-items:flex-start;}
+  /* Chiffres : une seule règle typographique (arbitrage du gérant) : Plex Sans à chiffres tabulaires, comme montantHtml ; aucune police mono sur un chiffre de la page. */
+  #achCorps, #achCorps *{font-variant-numeric:tabular-nums;}
+  .ach-kpi-val{font-size:26px; line-height:1.15; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-kpi-note{font-size:12px; line-height:1.35; color:var(--t-mid);}
+  .ach-delai-info{display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; margin:-15px -13px; padding:0; vertical-align:middle; background:none; border:0; color:var(--t-mid); cursor:pointer;}
+  .ach-delai-info svg{width:14px; height:14px;}
+  .ach-def{flex:0 0 44px; min-width:44px;}
+  .ach-pastille-ligne{margin:6px 0 0;}
+  /* Recette PA-4 : jamais de mot coupé dans un en-tête ; même graisse pour montants, pourcentages et durées ; unité réduite comme les centimes ; contexte en une colonne sous 600 px. */
+  .ach-th, .ach-th-tri{overflow-wrap:normal; word-break:keep-all; hyphens:none;}
+  .ach-kpi-val, .ach-fait-val, .ach-an-pct, .ach-couv, .ach-jours{font-weight:600;}
+  .ach-unite{font-size:.72em; font-weight:500; color:var(--t-mid);}
+  .ach-def-off{color:var(--t-mid); opacity:.8; cursor:not-allowed;}
+  .ach-motif{display:flex; align-items:center; gap:2px; white-space:nowrap;}
+  .ach-calcul-part{margin:0 0 6px;}
+  @media (min-width:900px){ .ach-lg-tete, .ach-lg-main{grid-template-columns:minmax(0,2.4fr) repeat(3, minmax(5.2rem,1fr)) minmax(5.2rem,1.1fr) minmax(5.8rem,1fr) minmax(5.2rem,1.1fr) minmax(5.2rem,1.1fr) 44px;} }
+  @media (min-width:600px) and (max-width:899px){ .ach-th{letter-spacing:0; font-size:10.5px;} }
+  @media (max-width:599px){ .ach-contexte{grid-template-columns:minmax(0,1fr);} }
+  .ach-lg[data-ref]{content-visibility:auto; contain-intrinsic-size:auto 56px;}
+  .ach-delai-info:hover, .ach-delai-info[aria-expanded="true"]{color:var(--t-cyan);}
+  .ach-bulle{position:fixed; z-index:50; max-width:min(320px, calc(100vw - 16px)); padding:10px 12px; background:var(--t-raised); color:var(--t-text); border:1px solid var(--t-line); border-radius:10px; font-size:13px; line-height:1.4; box-shadow:0 6px 18px color-mix(in srgb, var(--t-bg) 60%, transparent); pointer-events:none;}
+  .ach-bulle[hidden]{display:none;}
+  .retour{display:inline-flex; align-items:center; align-self:flex-start; width:fit-content; max-width:100%; min-height:44px; padding:0 8px 0 0; font-size:13.5px; color:var(--t-mid); text-decoration:none; margin-top:8px;}
+  .retour:hover{color:var(--t-text);}
+  .retour:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
+  @media (prefers-reduced-motion:reduce){ .ach-zone.m-in{animation:none;} }
+  .ach-nd-expl{margin-top:6px;}
+  .ach-nd-motif{display:block; margin:0 0 4px; font-size:12px; line-height:1.4; font-weight:400; color:var(--t-mid);}
+  .ach-nd-motif strong{color:var(--t-text); font-weight:600;}
+  .ach-nd{font-size:15px; font-weight:500; color:var(--t-mid);}
+  /* Pastille de fiabilité : classe locale à la page, en jetons, texte TOUJOURS écrit ; la forme du trait (plein, tireté, pointillé) double la couleur. */
+  .ach-fiab{display:inline-flex; align-items:center; gap:5px; align-self:flex-start; padding:2px 8px; border-radius:8px; font-size:11.5px; font-weight:600; line-height:1.4; border:1px solid var(--t-line); color:var(--t-text); white-space:normal; max-width:100%;}
+  .ach-fiab::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor;}
+  .ach-fiab[data-niveau="mesure"]{border-style:solid; border-color:var(--t-cyan);}
+  .ach-fiab[data-niveau="estime"]{border-style:dashed; border-color:var(--t-mid);}
+  .ach-fiab[data-niveau="estime"]::before{background:transparent; border:1px solid currentColor;}
+  .ach-fiab[data-niveau="simule"]{border-style:double; border-width:3px; border-color:var(--t-cyan);}
+  .ach-fiab[data-niveau="non_disponible"]{border-style:dotted; border-color:var(--t-dim); color:var(--t-mid);}
+  .ach-fiab[data-niveau="non_disponible"]::before{background:transparent; border:1px dotted currentColor;}
+  /* Icône d'information : prévue, SANS texte (définitions au lot R5, nexus-definitions.js). */
+  .ach-info{flex:0 0 auto; width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--t-line); border-radius:50%; background:none; color:var(--t-mid); cursor:not-allowed; opacity:.8;}
+  .ach-info svg{width:14px; height:14px;}
+  /* Zone 3 : action prioritaire */
+  .ach-action{padding:12px 14px; display:flex; flex-direction:column; gap:8px;}
+  .ach-action-titre{font-size:16px; font-weight:600; line-height:1.3;}
+  .ach-action-regle{font-size:13px; line-height:1.4; color:var(--t-mid);}
+  .ach-btn{align-self:flex-start; min-height:44px; padding:0 16px; border:1px solid var(--t-cyan); border-radius:8px; background:none; color:var(--t-text); font:600 14px/1.2 var(--sans); cursor:pointer; transition:background-color var(--carte-op-duree) ease;}
+  .ach-btn:hover{background:var(--t-raised);}
+  .ach-btn[data-neutre]{border-color:var(--t-line);}
+  /* Graphique de couverture (un seul axe, en euros HT) */
+  .ach-graphique{padding:12px 14px;}
+  .ach-svg-cadre{width:100%; aspect-ratio:640 / 280; overflow:hidden;}
+  .ach-svg-cadre svg{width:100%; height:100%; display:block;}
+  .ach-g-grille{stroke:var(--t-line); stroke-width:1;}
+  .ach-g-axe{fill:var(--t-mid); font:11px var(--sans);}
+  .ach-g-achat{stroke:var(--t-text); stroke-width:2; fill:none;}
+  .ach-g-ca{stroke:var(--t-cyan); stroke-width:2.5; fill:none;}
+  .ach-g-proj{stroke:var(--t-cyan); stroke-width:2.5; fill:none; stroke-dasharray:6 5;}
+  .ach-g-echeance{stroke:var(--t-mid); stroke-width:1.5; stroke-dasharray:2 4;}
+  .ach-g-pt{fill:var(--t-bg); stroke:var(--t-text); stroke-width:2;}
+  .ach-g-lib{fill:var(--t-text); font:600 11px var(--sans);}
+  /* Mode 1 : financement du stock relevé (horizon d'hypothèse, jamais le stock d'aujourd'hui) */
+  .ach-m1-val{font-size:26px; line-height:1.15; font-weight:600; color:var(--t-text); overflow-wrap:anywhere;}
+  .ach-m1-tete{padding:12px 14px; display:flex; flex-direction:column; gap:8px;}
+  .ach-m1-releve{font-size:14px; font-weight:600; line-height:1.35;}
+  .ach-m1-hist{display:inline-block; padding:2px 8px; border:1px solid var(--t-amber); border-radius:999px; font-size:12px; font-weight:600; color:var(--t-amber);}
+  .ach-m1-horizons{display:flex; flex-wrap:wrap; align-items:center; gap:8px;}
+  .ach-m1-h{min-height:44px; min-width:52px; padding:0 12px; border:1px solid var(--t-line); border-radius:8px; background:none; color:var(--t-text); font:600 14px/1.2 var(--sans); cursor:pointer;}
+  .ach-m1-h[aria-pressed="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
+  .ach-m1-libre{width:6.5rem;}
+  .ach-m1-kpis{margin-top:10px;}
+  .ach-m1-perimetre{padding:12px 14px; margin-top:10px; font-size:13px; line-height:1.45;}
+  .ach-m1-perimetre table{border-collapse:collapse; width:100%; margin-top:6px;}
+  .ach-m1-perimetre th, .ach-m1-perimetre td{text-align:left; padding:4px 6px; border-top:1px solid var(--t-line); font-weight:500;}
+  .ach-m1-perimetre td.n{text-align:right;}
+  .ach-g-valeur{stroke:var(--t-text); stroke-width:2; fill:none;}
+  .ach-g-fin{stroke:var(--t-mid); stroke-width:1.5; stroke-dasharray:2 4;}
+  .ach-legende{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:12px; color:var(--t-mid); list-style:none;}
+  .ach-legende li{display:flex; align-items:center; gap:6px;}
+  .ach-sw{display:inline-block; width:22px; height:0; border-top:3px solid var(--t-cyan);}
+  .ach-sw[data-s="proj"]{border-top-style:dashed;}
+  .ach-sw[data-s="achat"]{border-top-color:var(--t-text); border-top-width:2px;}
+  .ach-sw[data-s="echeance"]{border-top-color:var(--t-mid); border-top-style:dotted; border-top-width:2px;}
+  .ach-resume{margin-top:8px; font-size:13px; line-height:1.45; color:var(--t-text);}
+  .ach-mention{margin-top:6px; font-size:12px; line-height:1.4; color:var(--t-mid);}
+  /* Zone 4 : tableau compact, une ligne par référence. Grille partagée par l'en-tête et les lignes (rôle table) ; aucun défilement horizontal. */
+  .ach-outils{display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-bottom:10px;}
+  .ach-outils .ach-tri-mobile{display:none;}
+  .ach-filtres{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;}
+  .ach-filtre{min-height:44px; padding:0 12px; background:none; color:var(--t-text); border:1px solid var(--t-line); border-radius:8px; font:500 13px/1.2 var(--sans); cursor:pointer; transition:background-color var(--carte-op-duree) ease, border-color var(--carte-op-duree) ease;}
+  .ach-filtre:hover{background:var(--t-raised);}
+  .ach-filtre[aria-pressed="true"]{border-color:var(--t-cyan); background:var(--t-raised);}
+  .ach-filtre:focus-visible, .ach-det:focus-visible, .ach-lien:focus-visible, .ach-combo-liste [data-actif]{outline:2px solid var(--cyan); outline-offset:2px;}
+  .ach-filtre-n{color:var(--t-mid);}
+  .ach-compte{margin:0 0 6px;}
+  .ach-tab{width:100%;}
+  .ach-lg-tete, .ach-lg-main{display:grid; grid-template-columns:minmax(0,2.4fr) repeat(3, minmax(0,1fr)) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr) 44px; column-gap:8px; align-items:center;}
+  .ach-lg-tete{position:sticky; top:0; z-index:3; background:var(--t-bg); border-bottom:1px solid var(--t-line);}
+  .ach-th{padding:8px 0; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); min-width:0;}
+  .ach-th-tri{background:none; border:0; padding:0; min-height:32px; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; text-align:left;}
+  .ach-lg{border-bottom:1px solid var(--t-line);}
+  .ach-lg-main{min-height:48px; padding:2px 0; cursor:pointer;}
+  .ach-lg.ouvert .ach-lg-main{background:var(--t-raised);}
+  .ach-c{min-width:0; font-size:13px; overflow-wrap:anywhere;}
+  .ach-c:not(.ach-c-ref):not(.ach-c-chev){text-align:right; justify-self:end;}
+  .ach-c .mnt{font-size:13.5px;}
+  .ach-th.ach-c:not(.ach-c-ref){text-align:right;}
+  .ach-c-ref{display:flex; flex-direction:column; gap:1px; font-size:13.5px;}
+  .ach-ref-nom{font-weight:600;}
+  .ach-motif{font-size:12px; color:var(--t-mid); font-weight:400;}
+  .ach-c-chev{display:flex; justify-content:center;}
+  .ach-det{display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; background:none; border:0; color:var(--t-cyan); cursor:pointer;}
+  .ach-det svg{width:18px; height:18px; transition:transform var(--carte-op-duree) ease;}
+  .ach-det[aria-expanded="true"] svg{transform:rotate(180deg);}
+  .ach-couv[data-couvert="oui"]{color:var(--t-green);}
+  .ach-couv[data-couvert="non"]{color:var(--t-amber);}
+  .ach-tiret{color:var(--t-mid);}
+  .ach-lg-det{padding:6px 8px 10px;}
+  .ach-detail{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px 12px; margin:4px 0 6px; font-size:12.5px;}
+  .ach-detail-note{grid-column:1 / -1;}
+  .ach-detail dt{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
+  .ach-detail dd{margin:0; font-size:13px;}
+  .ach-dt-mob{display:none;}
+  .ach-motifs{margin:4px 0 6px 16px; font-size:12.5px; line-height:1.4; color:var(--t-mid);}
+  .ach-lien{min-height:44px; padding:0 2px; background:none; border:0; color:var(--t-cyan); font:600 13px/1.2 var(--sans); cursor:pointer; text-align:left;}
+  .ach-lien-i{width:44px; height:44px; margin:-12px -10px; display:inline-flex; align-items:center; justify-content:center; color:var(--t-mid);}
+  .ach-lien-i svg{width:14px; height:14px;}
+  .ach-lignes-plus{display:flex; justify-content:center; margin-top:10px;}
+  .ach-vide{padding:16px; color:var(--t-mid); font-size:14px;}
+  /* Moins de 600 px : une ligne de liste par référence (désignation et motif, Stock HT, Couverture, chevron) ; les autres colonnes passent dans le détail. */
+  @media (max-width:599px){
+    .ach-lg-tete{display:none;}
+    .ach-outils .ach-tri-mobile{display:block;}
+    .ach-outils{grid-template-columns:repeat(2, minmax(0,1fr));}
+    .ach-outils .ach-recherche{grid-column:1 / -1;}
+    .ach-lg-main{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr) 44px; row-gap:0; padding:4px 0;}
+    .ach-c-opt{display:none;}
+    .ach-c-stock::before, .ach-c-cov::before{content:attr(data-label); display:block; font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
+    .ach-dt-mob{display:block;}
+    .ach-detail{grid-template-columns:repeat(2, minmax(0,1fr));}
+  }
+  @media (min-width:600px) and (max-width:899px){ .ach-lg-main, .ach-lg-tete{column-gap:4px;} .ach-c{font-size:12.5px;} }
+  /* Bloc prioritaire */
+  .ach-action{padding:12px 14px; display:grid; gap:10px; grid-template-columns:minmax(0,1fr);}
+  .ach-faits{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px;}
+  .ach-fait{display:flex; flex-direction:column; gap:2px; min-width:0;}
+  .ach-fait-lib{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid);}
+  .ach-fait-val{font-size:20px; line-height:1.2; overflow-wrap:anywhere;}
+  .ach-action .ach-fait-val{white-space:nowrap; overflow-wrap:normal;}
+  .ach-action-phrases{font-size:13px; line-height:1.45; color:var(--t-text);}
+  .ach-action-btns{display:flex; flex-wrap:wrap; gap:8px;}
+  @media (max-width:599px){ .ach-action-btns .ach-btn{flex:1 1 100%; align-self:stretch;} }
+  @media (min-width:1000px){ .ach-action{grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,2.2fr) auto; align-items:center; column-gap:16px;} .ach-action-btns{flex-direction:column;} }
+  /* Carte de la vue d'ensemble : six lignes partagées (sous-grille), les chiffres restent alignés */
+  @supports (grid-template-rows:subgrid){ .ach-kpi{display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:6px;} }
+  .ach-kpi-val[data-couvert="oui"]{color:var(--t-green);}
+  .ach-kpi-val[data-couvert="non"]{color:var(--t-amber);}
+  .ach-kpi-val[data-couvert="nd"]{color:var(--t-mid);}
+  .ach-kpi-calcul{align-self:end;}
+  .ach-calcul{margin-top:6px; padding:8px 10px; border:1px solid var(--t-line); border-radius:8px; font-size:12.5px; line-height:1.45; color:var(--t-mid);}
+  .ach-calcul[hidden]{display:none;}
+  .ach-calcul p{margin:0 0 4px;}
+  .ach-kpis > .ach-calcul{grid-column:1 / -1; margin-top:0;}
+  @media (min-width:1100px){ .ach-kpis > .ach-kpi{order:1;} .ach-kpis > .ach-calcul{order:2;} }
+  /* Contexte compact */
+  .ach-ctx-ligne{grid-column:1 / -1; font-size:13px; color:var(--t-mid); display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center;}
+  .ach-delais-detail{grid-column:1 / -1; font-size:12.5px; color:var(--t-mid);}
+  .ach-delais-detail[hidden]{display:none;}
+  .ach-delais-detail ul{margin:0 0 0 16px;}
+  @media (min-width:900px){ .ach-contexte{grid-template-columns:repeat(3, minmax(0,1fr));} }
+  /* Couverture : graphique (environ 65 %) et synthèse économique (environ 35 %) ; en mobile, empilés dans l'ordre de lecture */
+  .ach-analyse{display:grid; grid-template-columns:minmax(0,1fr); gap:10px;}
+  .ach-an-corps{display:contents;}
+  .ach-an-tete{min-width:0;}
+  .ach-combo{position:relative;}
+  .ach-combo-liste{position:absolute; z-index:20; left:0; right:0; top:100%; margin:2px 0 0; padding:4px; list-style:none; background:var(--t-raised); border:1px solid var(--t-line); border-radius:8px; max-height:300px; overflow:auto;}
+  .ach-combo-liste[hidden]{display:none;}
+  .ach-combo-liste li{min-height:44px; display:flex; align-items:center; padding:0 10px; border-radius:6px; font-size:14px; cursor:pointer;}
+  .ach-combo-liste li:hover, .ach-combo-liste li[data-actif]{background:var(--t-bg);}
+  .ach-an-titre{font-size:16px; font-weight:600; line-height:1.3;}
+  .ach-an-cov{display:flex; flex-direction:column; gap:2px;}
+  .ach-an-pct{font-size:28px; line-height:1.15;}
+  .ach-an-pct[data-couvert="oui"]{color:var(--t-green);}
+  .ach-an-pct[data-couvert="non"]{color:var(--t-amber);}
+  .ach-an-jour, .ach-an-avance{font-size:13px; line-height:1.4;}
+  .ach-an-avance{color:var(--t-mid);}
+  .ach-an-syn{display:flex; flex-direction:column; gap:6px; min-width:0;}
+  .ach-an-graphe{min-width:0;}
+  .ach-an-det summary{min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:13px; font-weight:600; color:var(--t-cyan);}
+  .ach-an-lignes{display:grid; gap:4px; margin:0;}
+  .ach-an-lignes > div{display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:2px 0;}
+  .ach-an-lignes dt{color:var(--t-mid);}
+  .ach-an-lignes dd{margin:0; text-align:right;}
+  @media (min-width:900px){
+    .ach-analyse{grid-template-columns:minmax(0,65fr) minmax(0,35fr); grid-template-areas:"tete tete" "graphe syn" "graphe det" "graphe act"; grid-template-rows:auto auto auto 1fr; column-gap:16px;}
+    .ach-an-tete{grid-area:tete;} .ach-an-graphe{grid-area:graphe;} .ach-an-syn{grid-area:syn;} .ach-an-det{grid-area:det;} .ach-an-act{grid-area:act; align-self:start;}
+    .ach-an-tete .ach-combo{max-width:420px;}
+  }
+  /* Simulateur */
+  .ach-sim{display:grid; grid-template-columns:minmax(0,1fr); gap:12px;}
+  @media (min-width:900px){ .ach-sim{grid-template-columns:minmax(0,5fr) minmax(0,7fr);} }
+  .ach-params{padding:12px 14px; display:grid; gap:10px;}
+  .ach-param label{display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px; font-weight:600; margin-bottom:4px;}
+  .ach-hyp{font-size:11px; font-weight:600; color:var(--t-mid); border:1px solid var(--t-line); border-radius:8px; padding:1px 6px;}
+  .ach-sim-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .ach-resultats{padding:12px 14px; display:grid; gap:10px; align-content:start;}
+  .ach-res-grille{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
+  .ach-sous-titre{font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--t-mid); margin:4px 0 0;}
+  .ach-res{display:flex; flex-direction:column; gap:3px; min-width:0;}
+  .ach-res-lib{font-size:12px; color:var(--t-mid);}
+  .ach-res-val{font-size:20px; line-height:1.2; overflow-wrap:anywhere;}
+  .ach-scen-table{width:100%; border-collapse:collapse; table-layout:fixed;}
+  .ach-scen-table th, .ach-scen-table td{padding:7px 6px; font-size:13px; text-align:right; border-bottom:1px solid var(--t-line); overflow-wrap:anywhere;}
+  .ach-scen-table th:first-child, .ach-scen-table td:first-child{text-align:left; width:34%;}
+  .ach-scen-table th[aria-current="true"]{color:var(--t-text); border-bottom-color:var(--t-cyan);}
+  .ach-scen-table .mnt{font-size:13px;}
+  /* Phrase d'état du simulateur : taille du texte courant (13 px, comme les cellules), jamais plus grosse que le corps. */
+  .ach-sim-etiq{margin:0 0 10px; font-size:13px; line-height:1.45; color:var(--t-text);}
+  .ach-prepa{margin:28px 4px; padding:18px 16px; font-size:15px; line-height:1.5; color:var(--t-text);}
+  @media (prefers-reduced-motion:reduce){ .carte-op, .ach-onglet, .ach-btn{transition:none;} .carte-op:hover{transform:none;} }
