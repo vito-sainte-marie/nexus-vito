@@ -314,6 +314,8 @@
 <script defer src="nexus-localisation-site.js?v=20261218loc2"></script>
 <script defer src="nexus-mise-en-route.js?v=20261220mer6"></script>
 <script defer src="nexus-vocabulaire-pages-consultees.js?v=20261223pc3-lib"></script>
+<script defer src="nexus-vocabulaire-territoire.js?v=20261223ter"></script>
+<script defer src="nexus-parametres-station-territoire.js?v=20261223ter"></script>
 </head>
 <body>
 <div class="phone">
@@ -405,6 +407,9 @@
           <div class="note" id="ligneMiseEnRoutePrete" style="margin-top:8px;" hidden></div>
           <div class="note" style="margin-top:8px;">Ce choix n'est pas modifiable depuis cet écran — seul le créateur NEXUS peut attribuer ou changer le forfait d'un site, depuis l'administration multi-site.</div>
         </div>
+
+        <!-- MULTISITE lot A : section Territoire (station_config.territoire, lot T), portée par nexus-parametres-station-territoire.js. -->
+        <div class="card" id="cardTerritoire"></div>
 
         <!-- MULTISITE-B1 (17/12/2026) : latitude, longitude et lien Insite360 PAR SITE (station_config.latitude, longitude, lien_insite360).
              Avant, constantes du code : un second site aurait lu la météo et le tableau de bord du premier. Aucune valeur par défaut :
@@ -1227,6 +1232,9 @@
       return;
     }
     const session = { prenom: employee.nom, role: employee.role };
+
+    // MULTISITE lot A : section Territoire. La page entière est réservée à la gestion (nexusRequireGestion plus haut) : le droit d'écriture est celui de la page.
+    NexusParametresTerritoire.monter({ zone: document.getElementById('cardTerritoire'), client: nexusClient, siteId: employee.site_id, droitEcriture: true });
 
   // ------------------------------------------------------------
   // Planning Google Sheets — une seule vérité (article 11)
