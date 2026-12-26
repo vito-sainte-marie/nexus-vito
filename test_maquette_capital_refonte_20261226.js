@@ -35,8 +35,8 @@ function lignes(src, etiq) {
 }
 function minis(src, etiq) {
   const c = cadre(src, etiq || 'Jour 390'); const o = []; const re = /<div class="mini" data-levier="([^"]*)">([^]*?)<\/div><\/div>(?=<div class="mini"|<\/div><\/div>)/g; let m;
-  const re2 = /<div class="mini" data-levier="([^"]*)"><div class="mlb">[^<]*<\/div>(?:<div class="trace"><svg[^>]*data-cumul="([\d,]+)">[^]*?<\/svg><div class="fin" data-fin="(\d+)"><b>([^<]*)<\/b><span>([^<]*)<\/span><\/div><\/div>|<div class="vide">[^<]*<\/div>)/g;
-  while ((m = re2.exec(c))) o.push({ levier: m[1], cumul: m[2] ? m[2].split(',').map(Number) : null, fin: m[3] ? Number(m[3]) : null, texte: m[4], nature: m[5] });
+  const re2 = /<div class="mini" data-levier="([^"]*)"><div class="mlb">[^<]*<\/div>(?:<div class="trace"><div class="fin" data-fin="(\d+)"><b>([^<]*)<\/b><span>([^<]*)<\/span><\/div><svg[^>]*data-cumul="([\d,]+)">[^]*?<\/svg><\/div>|<div class="vide">[^<]*<\/div>)/g;
+  while ((m = re2.exec(c))) o.push({ levier: m[1], cumul: m[5] ? m[5].split(',').map(Number) : null, fin: m[2] ? Number(m[2]) : null, texte: m[3], nature: m[4] });
   return o;
 }
 const LEVIERS = ['Renforts', 'Opportunités saisies', 'Baisses traitées', 'Écarts de marge'];
@@ -101,7 +101,7 @@ t('leviers : un montant par levier, chacun écrit au bout de sa propre courbe, j
     assert.deepStrictEqual(m.map(x => x.levier), LEVIERS, e + ' : une courbe par levier');
     LEVIERS.forEach(k => {
       assert.strictEqual(num(l[k].valeur), m.find(x => x.levier === k).fin, e + ' ' + k + ' : la valeur au bout de la courbe égale le montant du levier');
-      assert.strictEqual(cadre(H, e).split(l[k].valeur).length - 1, 2, e + ' ' + k + ' : une fois dans le rectangle, une fois au bout de la courbe');
+      assert.strictEqual(cadre(H, e).split(l[k].valeur).length - 1, 3, e + ' ' + k + ' : le rectangle, le bout de la courbe, le bloc retour (trois blocs, jamais additionnés)');
     });
   });
 });
@@ -123,7 +123,7 @@ t('« ce mois-ci » : par levier, égal aux décisions du mois du registre, jama
 t('baisse : nature « baisse constatée », sans signe, dans le rectangle, le mois, la ligne et la courbe', () => {
   const l = lev(H);
   assert.strictEqual(l['Baisses traitées'].meta, 'baisse constatée · 6 décisions');
-  assert.strictEqual(l['Baisses traitées'].mois, 'Ce mois-ci : baisse constatée 160 €');
+  assert.strictEqual(l['Baisses traitées'].mois, 'Ce mois-ci : 160 €', 'la nature est déjà dite au-dessus : le mois ne la répète pas');
   assert.strictEqual(minis(H).find(x => x.levier === 'Baisses traitées').nature, 'baisse constatée');
   ['Renforts', 'Opportunités saisies', 'Écarts de marge'].forEach(k => assert.strictEqual(minis(H).find(x => x.levier === k).nature, 'estimés', k));
 });
@@ -259,13 +259,43 @@ t('avis du conseiller : une phrase en « valeur estimée », sans classer les na
   CADRES_COMPLETS.forEach(e => assert.strictEqual((cadre(H, e).match(/data-bloc="conseiller"/g) || []).length, 1, e));
 });
 const ABO = c => CADRES_COMPLETS.every(e => { const x = cadre(c, e); const a = /data-bloc="abonnement"/.test(x); if (e === 'Sans prix d\'abonnement') return !a && !/Retour sur abonnement/.test(x); const m = x.match(/data-bloc="abonnement" data-prix="(\d+)" data-debut="(\d{4}-\d\d-\d\d)"/); return a && m && Number(m[1]) > 0; });
+const aboBloc = (c, e) => { const x = cadre(c, e || 'Jour 390'); const i = x.indexOf('<div class="bloc" data-bloc="abonnement"'); return i < 0 ? null : x.slice(i, x.indexOf('<div class="bloc" data-bloc="journal">')); };
+const FACE = (c, e) => { const b = aboBloc(c, e); if (!b) return false; const o = [...b.matchAll(/<div class="lv"><span class="lb">([^<]*)<\/span><b>([^<]*)<\/b><span class="nat">([^<]*)<\/span><\/div>/g)].map(m => ({ k: m[1], v: m[2], nat: m[3] })); const l = lev(c, e);
+  return o.length === 4 && LEVIERS.every((k, i) => o[i].k === k && o[i].v === l[k].valeur && o[i].nat === (k === 'Baisses traitées' ? 'baisse constatée' : 'estimés')); };
+const SANS_RAPPORT = c => CADRES_COMPLETS.filter(e => e !== 'Sans prix d\'abonnement').every(e => { const b = aboBloc(c, e); return b && !/%|rentabilis|amorti|\bROI\b|Provisoire|Total|Somme|rapport/i.test(b) && !/12 480|12480/.test(b); });
 t('retour sur abonnement : affiché seulement avec un prix par site, jamais sans donnée', () => {
   assert.ok(ABO(H));
   ['Chargement', 'Aucune décision', 'Décisions indisponibles', 'Fuseau introuvable'].forEach(e => assert.ok(!/abonnement/.test(cadre(H, e)), e));
-  const b = cadre(H, 'Jour 390');
-  assert.ok(b.includes('<div class="gros3">250 €<span class="sous"> par mois HT</span></div><div class="sous">1 500 € cumulés, 6 mois depuis le 1er juillet 2026</div>'), 'coût cumulé = prix par mois × mois');
-  assert.ok(/Provisoire : ce que ce bloc compare à ce coût est une question au gérant/.test(b));
   assert.ok(!/399/.test(nu(H)), 'le prix réel d\'un client n\'est pas dans la maquette');
+});
+t('retour sur abonnement (arbitrage Q11) : coût cumulé depuis le début, puis chaque levier à côté avec sa nature, sans somme, sans pourcentage, sans « rentabilisé », sans cadre provisoire', () => {
+  const b = aboBloc(H);
+  const m = b.match(/data-prix="(\d+)"[^>]*><div class="lib">Retour sur abonnement<\/div><div class="gros3" data-cout="(\d+)">([^<]*)<span class="sous"> d'abonnement cumulé<\/span><\/div><div class="sous">([^<]*)<\/div>/);
+  assert.ok(m, 'forme du bloc');
+  assert.strictEqual(Number(m[2]), Number(m[1]) * 6, 'coût cumulé = prix par mois × mois facturés');
+  assert.strictEqual(num(m[3]), Number(m[2]));
+  assert.strictEqual(m[4], '250 € HT par mois, 6 mois depuis le 1er juillet 2026');
+  assert.ok(SANS_RAPPORT(H));
+  CADRES_COMPLETS.filter(e => e !== 'Sans prix d\'abonnement').forEach(e => assert.ok(FACE(H, e), e + ' : les quatre leviers, mêmes montants, chacun avec sa nature'));
+  assert.ok(b.includes('ils ne s\'additionnent pas et ne se comparent pas un à un au coût'));
+  assert.ok(/\.face\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css(H)) && /\.d \.face\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/.test(css(H)));
+});
+t('titre des leviers : « depuis le début », le cumul n\'est pas présenté comme celui de décembre', () => {
+  CADRES_COMPLETS.forEach(e => assert.ok(cadre(H, e).includes('<div class="lib">Valeur estimée par levier, depuis le début</div>'), e));
+  assert.ok(!/décembre 2026 en cours/.test(H));
+});
+const ALIGNE_HAUT = c => { const r = (css(c).match(/\.puce\{[^}]*\}/) || [''])[0]; return /justify-content:flex-start/.test(r) && /align-content:flex-start/.test(r) && !/justify-content:(center|space-between|space-around|space-evenly)|align-self:center|align-content:(center|space)/.test(r) && !/\.puces\{[^}]*align-items:center/.test(css(c)); };
+t('rectangles : contenu aligné en haut, aucun centrage vertical, hauteurs égales par rangée (étirement de la grille)', () => {
+  assert.ok(ALIGNE_HAUT(H));
+  assert.ok(!/\.puces\{[^}]*align-items/.test(css(H)), 'aucun alignement vertical imposé à la grille : les rectangles d\'une rangée s\'étirent à la même hauteur');
+});
+const ORDRE_MINI = c => c.split('<div class="mini"').slice(1).filter(x => /class="trace"/.test(x)).every(x => (x.match(/class="fin"/g) || []).length === 1 && x.indexOf('class="fin"') < x.indexOf('<svg') && x.indexOf('<svg') < x.indexOf('class="ax"'));
+const NATUREL = c => /\.d \.duo\{flex-direction:row;align-items:flex-start\}/.test(css(c)) && /\.d \.courbes\{min-height:0\}/.test(css(c)) && !/\.courbes\{[^}]*(align-self:stretch|height:100%)/.test(css(c)) && /\.mini \.trace\{display:flex;flex-direction:column/.test(css(c));
+t('courbes au bureau : la valeur est au-dessus de la fin de la ligne, les mois sous le dessin, la carte garde sa hauteur naturelle', () => {
+  assert.ok(ORDRE_MINI(H), 'valeur, puis ligne, puis mois');
+  assert.ok(NATUREL(H));
+  assert.ok(/\.mini \.fin\{[^}]*justify-content:flex-end/.test(css(H)), 'valeur calée à droite, au-dessus du bout de la ligne');
+  assert.ok(/\.courbes\{min-height:232px/.test(css(H)), 'le minimum de 232 px reste pour le téléphone, où la carte a deux rangées de courbes');
 });
 t('lien vers le Journal : présent', () => {
   const b = cadre(H, 'Jour 390');
@@ -445,15 +475,30 @@ garde('mutant : courbe sans nature (« estimés » retiré)', H, c => minis(c).e
 garde('mutant : courbe de baisse présentée comme estimée', H, c => minis(c).find(x => x.levier === 'Baisses traitées').nature === 'baisse constatée', '<b>1 480 €</b><span>baisse constatée</span>', '<b>1 480 €</b><span>estimés</span>');
 garde('mutant : décembre d\'une courbe ne vaut plus ce mois-ci du levier', H, c => minis(c).every(x => x.cumul[5] - x.cumul[4] === num(lev(c)[x.levier].mois)), 'data-cumul="800,1900,3300,5200,6370,7200"', 'data-cumul="800,1900,3300,5200,6270,7200"');
 garde('mutant : courbe qui décroît', H, c => minis(c).every(x => x.cumul.slice().sort((a, b) => a - b).join() === x.cumul.join()), 'data-cumul="400,900,1500,2100,2540,3100"', 'data-cumul="400,900,1500,2100,3100,2540"');
-garde('mutant : un levier actif montre encore les quatre courbes', H, c => minis(c, 'Filtre Renforts').length === 1, '<div class="grille seul">', '<div class="grille seul"><div class="mini" data-levier="Opportunités saisies"><div class="mlb">Opportunités saisies</div><div class="trace"><svg viewBox="0 0 300 80" role="img" aria-label="x" data-cumul="1,2,3,4,5,6"></svg><div class="fin" data-fin="6"><b>6 €</b><span>estimés</span></div></div></div>');
+garde('mutant : un levier actif montre encore les quatre courbes', H, c => minis(c, 'Filtre Renforts').length === 1, '<div class="grille seul">', '<div class="grille seul"><div class="mini" data-levier="Opportunités saisies"><div class="mlb">Opportunités saisies</div><div class="trace"><div class="fin" data-fin="6"><b>6 €</b><span>estimés</span></div><svg viewBox="0 0 300 80" role="img" aria-label="x" data-cumul="1,2,3,4,5,6"></svg></div></div>');
 garde('mutant : axe des ordonnées ajouté', H, c => !/<text|class="yax"/.test(c), '<polyline points', '<text x="0" y="10">3 000</text><polyline points');
 garde('mutant : dessin déformé (proportions libres)', H, c => !/preserveAspectRatio/.test(c), 'role="img" aria-label="Valeur estimée cumulée', 'preserveAspectRatio="none" role="img" aria-label="Valeur estimée cumulée');
 garde('mutant : valeur de courbe en couleur dure', H, c => /\.mini \.fin b\{[^}]*color:var\(--t-text\)/.test(css(c)), 'font-variant-numeric:tabular-nums;color:var(--t-text)}\n.mini polyline', 'font-variant-numeric:tabular-nums;color:#34D399}\n.mini polyline');
 garde('mutant : Top 3 présent', H, SANS_TOP3, '<details class="aide">', '<div class="bloc"><div class="lib">Top 3 des décisions les plus rentables</div></div><details class="aide">');
 garde('mutant : bloc retour sur abonnement affiché sans prix', H, ABO, '<span class="etiq">Sans prix d\'abonnement</span>', '<span class="etiq">Sans prix d\'abonnement</span>'.replace('<span', '<div class="bloc" data-bloc="abonnement"><div class="lib">Retour sur abonnement</div></div><span'));
 garde('mutant : bloc retour sur abonnement sans donnée de prix', H, ABO, ' data-prix="250" data-debut="2026-07-01"', '');
-garde('mutant : le prix réel d\'un client en dur', H, c => !/399/.test(nu(c)), 'par mois HT', 'par mois HT, 399');
-garde('mutant : coût cumulé faux', H, c => CADRES_COMPLETS.filter(e => e !== 'Sans prix d\'abonnement').every(e => cadre(c, e).includes('1 500 € cumulés, 6 mois depuis le 1er juillet 2026')), '1 500 € cumulés', '1 400 € cumulés');
+garde('mutant : le prix réel d\'un client en dur', H, c => !/399/.test(nu(c)), 'HT par mois', 'HT par mois, 399');
+garde('mutant : coût cumulé faux', H, c => CADRES_COMPLETS.filter(e => e !== 'Sans prix d\'abonnement').every(e => /<div class="gros3" data-cout="1500">1 500 €/.test(cadre(c, e))), '<div class="gros3" data-cout="1500">1 500 €', '<div class="gros3" data-cout="1500">1 400 €');
+garde('mutant : retour sur abonnement avec un pourcentage', H, SANS_RAPPORT, 'ne se comparent pas un à un au coût.', 'ne se comparent pas un à un au coût : 480 %.');
+garde('mutant : retour sur abonnement « rentabilisé »', H, SANS_RAPPORT, 'ne se comparent pas un à un au coût.', 'ne se comparent pas un à un au coût. Abonnement rentabilisé.');
+garde('mutant : retour sur abonnement avec la somme des leviers', H, SANS_RAPPORT, '<div class="face">', '<div class="sous">Total 12 480 €</div><div class="face">');
+garde('mutant : cadre « Provisoire » réintroduit dans le bloc retour', H, SANS_RAPPORT, '<div class="face">', '<div class="provb">Provisoire</div><div class="face">');
+garde('mutant : un montant de levier du bloc retour diffère du rectangle', H, c => FACE(c, 'Jour 390'), '<span class="lb">Renforts</span><b>7 200 €</b>', '<span class="lb">Renforts</span><b>7 300 €</b>');
+garde('mutant : un levier du bloc retour sans sa nature', H, c => FACE(c, 'Jour 390'), '<b>1 480 €</b><span class="nat">baisse constatée</span>', '<b>1 480 €</b><span class="nat">estimés</span>');
+garde('mutant : titre des leviers qui sonne comme décembre', H, c => cadre(c, 'Jour 390').includes('<div class="lib">Valeur estimée par levier, depuis le début</div>'), '<div class="lib">Valeur estimée par levier, depuis le début</div>', '<div class="lib">Valeur estimée par levier, décembre 2026 en cours</div>');
+garde('mutant : « ce mois-ci » de Baisses traitées répète la nature', H, c => lev(c)['Baisses traitées'].mois === 'Ce mois-ci : 160 €', '<span class="mm">Ce mois-ci : 160 €</span>', '<span class="mm">Ce mois-ci : baisse constatée 160 €</span>');
+garde('mutant : contenu des rectangles centré verticalement', H, ALIGNE_HAUT, 'justify-content:flex-start;gap:2px;min-width:0;min-height:56px', 'justify-content:center;gap:2px;min-width:0;min-height:56px');
+garde('mutant : contenu des rectangles réparti (space-between)', H, ALIGNE_HAUT, 'justify-content:flex-start;gap:2px;min-width:0;min-height:56px', 'justify-content:space-between;gap:2px;min-width:0;min-height:56px');
+garde('mutant : étirement réintroduit (la carte des courbes s\'aligne sur Opportunités)', H, NATUREL, '.d .duo{flex-direction:row;align-items:flex-start}', '.d .duo{flex-direction:row}');
+garde('mutant : minimum de 232 px gardé au bureau', H, NATUREL, '.d .courbes{min-height:0}', '');
+garde('mutant : valeur sur la même ligne que les mois (colonne remplacée par une rangée)', H, NATUREL, '.mini .trace{display:flex;flex-direction:column;gap:2px}', '.mini .trace{display:flex;flex-direction:row;gap:2px}');
+garde('mutant : valeur placée après les mois', H, ORDRE_MINI, '<div class="ax"><span>juil.</span><span>déc.</span></div>', '<div class="fin" data-fin="1"><b>1 €</b><span>estimés</span></div><div class="ax"><span>juil.</span><span>déc.</span></div>');
+garde('mutant : le dessin passe au-dessus de la valeur', H, ORDRE_MINI, '<div class="trace"><div class="fin" data-fin="7200"><b>7 200 €</b><span>estimés</span></div><svg', '<div class="trace"><svg');
 garde('mutant : avis du conseiller qui classe les natures', H, c => !/principalement|la plus lourde/i.test(bloc(c, 'conseiller')), 'Vos décisions validées portent sur quatre leviers', 'Vos gains proviennent principalement de Renforts, la plus lourde');
 garde('mutant : lien vers le Journal retiré', H, c => cadre(c, 'Jour 390').includes('data-bloc="journal"'), 'data-bloc="journal"', 'data-bloc="x"');
 garde('mutant : un « + » devant un montant estimé du registre', H, SANS_PLUS, '<span class="v">450 € estimés</span>', '<span class="v">+450 € estimés</span>');
