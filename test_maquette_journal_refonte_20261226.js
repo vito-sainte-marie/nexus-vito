@@ -21,12 +21,6 @@ function cadre(src, etiq) {
   assert.ok(j > 0, 'cadre ' + etiq);
   return src.slice(src.lastIndexOf('<div class="cadre th', j), j);
 }
-function synthese(src, etiq) {
-  const c = cadre(src, etiq || 'Jour 390'); const s = c.slice(c.indexOf('<div class="synth">'), c.indexOf('<div class="puces">'));
-  const o = {};
-  (s.match(/<span class="lb">[^<]*<\/span><span class="chiffre">[^<]*<\/span>/g) || []).forEach(l => { const m = l.match(/lb">([^<]*)<.*chiffre">([^<]*)</); o[m[1]] = m[2]; });
-  return o;
-}
 function puces(src, etiq) {
   const c = cadre(src, etiq || 'Jour 390'); const o = {};
   (c.match(/<a class="puce[^"]*" href="#">[^<]*<span class="n">[^<]*<\/span><\/a>/g) || []).forEach(p => { const m = p.match(/href="#">([^<]*?) <span class="n">([^<]*)</); o[m[1]] = m[2]; });
@@ -63,22 +57,23 @@ t('cadres : Jour et Nuit à 320, 390 et 1280, et dix états', () => {
   ['Jour 320', 'Nuit 320', 'Jour 390', 'Nuit 390', 'Jour 1280', 'Nuit 1280'].forEach(e => assert.ok(H.includes('<span class="etiq">' + e + '</span>'), e));
   ['Chargement', 'Jour sans fait', 'Filtre Pointages', 'Filtre Missions, catégorie vide', 'Jour passé', 'Limite des 90 jours', 'Source en erreur', 'Fuseau introuvable', 'Comptes désactivé et inconnu', 'Bandeau absent'].forEach(e => assert.ok(H.includes('<span class="etiq">' + e + '</span>'), e));
 });
-t('synthèse : quatre lignes en lecture seule, chaque chiffre égale le nombre de faits listés, aucun total', () => {
-  const s = synthese(H);
-  assert.deepStrictEqual(Object.keys(s), ['Décisions', 'Missions', 'Pointages', 'Signaux traités']);
-  assert.strictEqual(Number(s['Décisions']), nbEvenements(H, 'Décision'));
-  assert.strictEqual(Number(s['Missions']), nbEvenements(H, 'Mission'));
-  assert.strictEqual(Number(s['Pointages']), nbEvenements(H, 'Pointage'));
-  assert.strictEqual(Number(s['Signaux traités']), nbEvenements(H, 'Signal traité'));
-  assert.ok(!/<a class="lg1|\.lg1 \.ch\b|\.lg1\.sel/.test(corps(H) + css(H)), 'lignes de synthèse cliquables');
+t('la synthèse, ce sont les puces : aucun bloc de lignes de synthèse, aucun chiffre affiché deux fois', () => {
+  assert.ok(!/class="synth"|class="lg1|\.synth\{|\.lg1/.test(H), 'bloc de synthèse en lignes');
+  ['Jour 390', 'Jour 320', 'Nuit 390', 'Jour 1280'].forEach(e => {
+    const c = cadre(H, e);
+    assert.strictEqual((c.match(/class="n"/g) || []).length, 5, e + ' : cinq chiffres, une fois chacun');
+  });
   assert.ok(!/Total|Valeur décidée/.test(corps(H)));
 });
-t('une seule commande de filtre : cinq puces avec leur chiffre, égaux à la synthèse', () => {
+t('cinq puces avec leur chiffre : chaque catégorie égale le nombre de faits listés, Tout égale tous les faits listés', () => {
   ['Jour 390', 'Jour 320', 'Nuit 390', 'Jour 1280'].forEach(e => {
-    const p = puces(H, e), s = synthese(H, e);
+    const p = puces(H, e);
     assert.deepStrictEqual(Object.keys(p), ['Tout', 'Décisions', 'Missions', 'Pointages', 'Signaux traités'], e);
-    ['Décisions', 'Missions', 'Pointages', 'Signaux traités'].forEach(k => assert.strictEqual(p[k], s[k], e + ' ' + k));
-    assert.strictEqual(Number(p['Tout']), ['Décisions', 'Missions', 'Pointages', 'Signaux traités'].reduce((a, k) => a + Number(s[k]), 0), e + ' Tout');
+    assert.strictEqual(Number(p['Décisions']), nbEvenements(H, 'Décision', e), e);
+    assert.strictEqual(Number(p['Missions']), nbEvenements(H, 'Mission', e), e);
+    assert.strictEqual(Number(p['Pointages']), nbEvenements(H, 'Pointage', e), e);
+    assert.strictEqual(Number(p['Signaux traités']), nbEvenements(H, 'Signal traité', e), e);
+    assert.strictEqual(Number(p['Tout']), (cadre(H, e).match(/<div class="ev">/g) || []).length, e + ' Tout');
   });
   assert.deepStrictEqual(puces(H), { Tout: '10', Décisions: '2', Missions: '2', Pointages: '4', 'Signaux traités': '2' });
 });
@@ -88,7 +83,6 @@ t('puces : passent à la ligne, aucun défilement horizontal, cibles de 44 px', 
   assert.ok(/\.puce\{[^}]*min-height:44px/.test(css(H)));
 });
 t('chiffres en Plex Mono, tabulaires', () => {
-  assert.ok(/\.lg1 \.chiffre\{font:600 16px var\(--t-mono\);font-variant-numeric:tabular-nums/.test(css(H)));
   assert.ok(/\.puce \.n\{font:600 13px var\(--t-mono\)/.test(css(H)));
 });
 t('navigation par jour sur une ligne : flèches de 44 px, date flexible, forme courte sous 360 px', () => {
@@ -111,8 +105,8 @@ t('messages exacts : jour vide, catégorie vide, source indisponible, limite des
   assert.ok(H.includes('Aucun fait enregistré ce jour'));
   assert.ok(H.includes('Aucune mission terminée ce jour'));
   const e = cadre(H, 'Source en erreur');
-  assert.ok(e.includes('<span class="lb">Pointages</span><span class="chiffre">Source indisponible</span>'));
   assert.ok(/Pointages <span class="n">indisponible<\/span>/.test(e));
+  assert.ok(e.includes('<b>Source indisponible :</b> pointages'));
   assert.ok(!/Aucun pointage/.test(e), 'jamais « aucun » pour une source en erreur');
   assert.ok(cadre(H, 'Limite des 90 jours').includes('Le Journal remonte jusqu\'au 27/09.'));
   assert.ok(H.includes('le fuseau de la station est introuvable'));
@@ -154,9 +148,10 @@ t('aucune couleur en dur hors des deux blocs de thème', () => {
 });
 
 // Mutants : chacun doit faire rougir la garde correspondante.
-garde('mutant : un total additionne les catégories', H, c => !/Total/.test(corps(c)), '<div class="synth">', '<div class="synth"><div class="lg1"><span class="lb">Total</span></div>');
-garde('mutant : une ligne de synthèse redevient cliquable', H, c => !/<a class="lg1/.test(corps(c)), '<div class="lg1"><span class="lb">Décisions', '<a class="lg1" href="#"><span class="lb">Décisions');
-garde('mutant : un chiffre de puce ne correspond plus à la synthèse', H, c => { const p = puces(c), s = synthese(c); return p['Pointages'] === s['Pointages']; }, 'Pointages <span class="n">4</span>', 'Pointages <span class="n">5</span>');
+garde('mutant : le bloc de synthèse en lignes est réintroduit', H, c => !/class="synth"/.test(corps(c)), '<div class="puces">', '<div class="synth"><div class="lg1"><span class="lb">Décisions</span><span class="chiffre">2</span></div></div><div class="puces">');
+garde('mutant : un total additionne les catégories', H, c => !/Total/.test(corps(c)), '<div class="puces">', '<div class="puces"><a class="puce" href="#">Total <span class="n">10</span></a>');
+garde('mutant : une puce de catégorie est fausse', H, c => Number(puces(c)['Pointages']) === nbEvenements(c, 'Pointage'), 'Pointages <span class="n">4</span>', 'Pointages <span class="n">5</span>');
+garde('mutant : « Tout » ne correspond plus aux faits listés', H, c => Number(puces(c)['Tout']) === (cadre(c, 'Jour 390').match(/<div class="ev">/g) || []).length, 'Tout <span class="n">10</span>', 'Tout <span class="n">12</span>');
 garde('mutant : les puces défilent horizontalement', H, c => !/overflow-x:auto/.test(css(c)), '.puces{display:flex;flex-wrap:wrap;', '.puces{display:flex;overflow-x:auto;');
 garde('mutant : les puces ne passent plus à la ligne', H, c => /\.puces\{display:flex;flex-wrap:wrap/.test(css(c)), '.puces{display:flex;flex-wrap:wrap;', '.puces{display:flex;');
 garde('mutant : puce de 40 px', H, c => /\.puce\{[^}]*min-height:44px/.test(css(c)), 'gap:6px;min-height:44px;padding:0 14px', 'gap:6px;min-height:40px;padding:0 14px');
@@ -172,13 +167,13 @@ garde('mutant : la navigation passe sur deux lignes', H, c => !/\.nav\{[^}]*flex
 garde('mutant : la date est répétée sur la ligne de station', H, c => !/Station A ·/.test(cadre(c, 'Jour 390')), '<div class="idj">Station A</div>', '<div class="idj">Station A · samedi 26 décembre 2026</div>');
 garde('mutant : « Employé supprimé »', H, c => !/supprimé/i.test(nu(c).replace(/jamais « Employé supprimé »/g, '')), '<b>Compte inconnu</b>', '<b>Employé supprimé</b>');
 garde('mutant : valeur sans « estimés »', H, c => cadre(c, 'Jour 390').includes('+120 € estimés'), '+120 € estimés</span>', '+120 €</span>');
-garde('mutant : source en erreur affichée « Aucun pointage »', H, c => !/Aucun pointage/.test(cadre(c, 'Source en erreur')), '<span class="chiffre">Source indisponible</span>', '<span class="chiffre">Aucun pointage</span>');
+garde('mutant : source en erreur affichée comme zéro', H, c => /Pointages <span class="n">indisponible<\/span>/.test(cadre(c, 'Source en erreur')), 'Pointages <span class="n">indisponible</span>', 'Pointages <span class="n">0</span>');
 garde('mutant : deux ordres de lecture', H, c => !/Du matin au soir/.test(c), 'Du plus récent au plus ancien</div><div class="chrono"><div class="ev"><span class="h">14:10', 'Du matin au soir</div><div class="chrono"><div class="ev"><span class="h">14:10');
 garde('mutant : limite sans date', H, c => cadre(c, 'Limite des 90 jours').includes('Le Journal remonte jusqu\'au 27/09.'), 'Le Journal remonte jusqu\'au 27/09.', 'Le Journal remonte à 90 jours.');
 garde('mutant : emoji dans une puce', H, c => !/[\u{1F300}-\u{1FAFF}]/u.test(nu(c)), '>Missions <span', '>🏆 Missions <span');
 garde('mutant : bloc Conseiller ajouté', H, c => !/conseiller/i.test(corps(c).replace(/Bloc C \(Conseiller\) écarté/, '')), '<details class="aide">', '<div class="conseiller">Conseiller</div><details class="aide">');
 garde('mutant : nom réel de station', H, c => !/Vito/i.test(nu(c)), '<div class="idj">Station A</div>', '<div class="idj">Station Vito</div>');
-garde('mutant : chiffres en police proportionnelle', H, c => /\.lg1 \.chiffre\{font:600 16px var\(--t-mono\)/.test(css(c)), '.lg1 .chiffre{font:600 16px var(--t-mono)', '.lg1 .chiffre{font:600 16px var(--t-sans)');
+garde('mutant : chiffres de puce en police proportionnelle', H, c => /\.puce \.n\{font:600 13px var\(--t-mono\)/.test(css(c)), '.puce .n{font:600 13px var(--t-mono)', '.puce .n{font:600 13px var(--t-sans)');
 garde('mutant : repli du bandeau absent supprimé', H, c => /\.eh\.sans-ban \.ph\{background-image:none\}/.test(css(c)), '.eh.sans-ban .ph{background-image:none}', '');
 garde('mutant : tiret cadratin', H, c => !/—/.test(nu(c)), 'Le Journal remonte jusqu\'au 27/09.', 'Le Journal remonte — jusqu\'au 27/09.');
 console.log(n + ' épreuves OK');
