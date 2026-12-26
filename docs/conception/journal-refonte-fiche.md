@@ -234,12 +234,10 @@ Jetons et classes partagées :
 
 Limite : tout ceci est vérifié par lecture de la feuille de style, aucun rendu n'a été vu.
 
-## 13. Limite connue : les faits de fin de soirée (recette de Guardian sur la PR 728)
+## 13. Ce que la recette de la PR 728 a établi sur le jour des faits
 
-Le Journal range les décisions, les écarts de caisse justifiés et les rappels au jour de la station, d'après l'instant où la base les a enregistrés (`created_at`, `commentaire_le`, `fait_le`). Une décision prise à 21 h 30 heure locale reste donc au bon jour, même si elle est déjà au lendemain en UTC.
+Le Journal range les décisions, les écarts de caisse justifiés et les rappels au jour de la station, d'après l'instant où la base les a enregistrés (`created_at`, `commentaire_le`, `fait_le`). Une décision prise à 21 h 30 heure locale reste donc au bon jour, même si elle est déjà au lendemain en UTC. C'est la seule source dont l'écrivain posait le jour UTC de l'appareil (colonne `date` de `journal_decisions`, en texte) : le Journal ne la compare plus.
 
-Les pointages et les missions terminées ne peuvent pas être rangés ainsi. Leur colonne `date` est une date simple, écrite par l'écran qui enregistre le fait, et cet écran y met le jour UTC de l'appareil. Une mission ou un pointage enregistré vers 20 h ou plus tard en Martinique (UTC-4) porte donc la date du lendemain, et le Journal l'affiche au jour suivant.
+Les pointages et les missions terminées sont lus par leur colonne `date`. La recette avait supposé que leurs écrivains posent le jour UTC de l'appareil, et demandé de le dire dans l'aide. La lecture du code montre le contraire : Pointage écrit le jour de la station (`jourStationDe`, `NEXUS-Pointage-v1.html:754` et `:1964`) et Missions aussi (`jourMetier()`, `NEXUS-Missions-v1.html:332`, `:1033` et `:2430`, appuyé sur `nexusJourDansFuseau`). Une mission ou un pointage de fin de soirée est donc rangé au bon jour : il n'y a pas de limite à annoncer, et l'aide de la page n'en annonce pas.
 
-Ce n'est pas corrigé dans ce lot : il faudrait modifier les écrans qui écrivent (Missions et Pointage), ce qui est un autre chantier. Un lot séparé, JOUR-STATION-ECRIVAINS, en fera le diagnostic, sans code.
-
-La page le dit en clair dans l'aide « Comment lire ce Journal » : « Un pointage ou une mission enregistré en fin de soirée (vers 20 h ou plus tard) peut apparaître au jour suivant. » La même phrase figure dans la maquette.
+Une réserve reste, sur les lignes anciennes : un fait écrit avant que ces écrans passent au jour de la station (lot A3 du 26/11/2026, d'après le commentaire de `nexus-auth.js`) a pu recevoir le jour UTC. Je ne l'ai pas mesuré sur des données ; c'est une question pour le diagnostic du lot JOUR-STATION-ECRIVAINS, sans code.
