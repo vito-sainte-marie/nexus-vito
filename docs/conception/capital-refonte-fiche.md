@@ -16,7 +16,7 @@ Référentiel : `docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md`, version 1.3 d
 6. Charte : 8 hexadécimaux en dur hors `:root` (dont le `theme-color`), 14 `rgba()` en dur, 8 pictogrammes (`●`, `☰`, `💎`, `🏆`, `✅`, `🏠`, `▦`, `📅`), l'ancienne icône, une barre d'onglets bas écrite à la main.
 7. L'icône v2 `mod-capital` existe (`assets/icones/v2/mod-capital/mod-capital@1x.webp`, `@2x`, `@3x`).
 8. Le texte du Conseiller (l.473 à 484) affirme un gain (« Vos gains proviennent principalement… ») alors que la valeur est estimée à la validation : réécriture au paragraphe 7.
-9. La maquette suit la structure du Journal validée par le gérant : bandeau, chiffre, leviers en rectangles égaux qui filtrent, courbe, opportunités, registre groupé par jour de station. Elle ne reprend ni le panneau ROI, ni le Top 3, ni l'avis du conseiller, ni le bandeau d'appel au Journal : ce choix est une question au gérant (paragraphe 12).
+9. **Arbitrages du gérant (26/12, Guardian 8102193277) : option C, pas de total unique.** Un montant par levier, sans somme ; « Toutes » reste un nombre de décisions ; « Ce mois-ci » se décline par levier ; Baisses traitées garde sa nature « baisse constatée », sans signe. Blocs gardés : avis du conseiller (réécrit en « valeur estimée »), retour sur abonnement, lien vers le Journal. **Top 3 retiré.** Le grand chiffre et l'option D de la première maquette sont remplacés. Trois points restent ouverts : ce que devient la courbe (paragraphe 4.5, question à Guardian), où ranger le prix de l'abonnement (paragraphe 4.6), ce que le retour sur abonnement compare (paragraphe 4.6, question au gérant).
 10. Le bandeau est **fourni** (`assets/capital/capital-banniere-{jour,nuit}-{800,1200,1600}.webp`, branche `claude/asset-bandeau-capital` `2d4d2ae4`, six fichiers seuls), même mécanisme (1600 par thème, repli) et même limite multisite (`siteAvecBanniere` jusqu'au lot E) que le Journal.
 
 ## 1. Ce que la page fait aujourd'hui
@@ -133,7 +133,56 @@ Je pose les faits, je ne tranche pas :
 - **C. Pas de total unique : un montant par levier**, sans somme (même principe que le bloc « Impact des décisions affichées », `NexusImpactNatures.ventiler`, déjà utilisé par le Brief `NEXUS-Brief-v1.html:1192`). Les quatre rectangles de leviers portent chacun leur montant estimé ; le chiffre principal devient « le levier le plus important » ou disparaît. C'est la lecture la plus fidèle à la décision R2-b. Elle change la forme de la page.
 - **D. Garder le total mais l'accompagner de sa composition** (« dont R4 …, R3 …, R2 …, R5 … ») : le total reste, la page dit de quoi il est fait. Moins radical que C, plus honnête que A.
 
-Ma lecture, pour la revue : D est le meilleur compromis (le gérant retrouve son chiffre, la page ne le cache plus) ; C est le plus conforme à l'article 5. **La maquette montre D**, parce que Guardian demande « le chiffre principal » puis « ce mois-ci ». Le choix est au gérant (question 1).
+**Arbitrage du gérant, 26/12 (Guardian 8102193277) : option C.** Le grand chiffre disparaît, ainsi que la ligne « Somme des quatre leviers ». Les rectangles des leviers deviennent le résultat principal, chacun avec son montant estimé et sa nature. « Toutes » reste un nombre de décisions. « Ce mois-ci » se décline par levier, jamais additionné. Baisses traitées garde son libellé de nature « baisse constatée », sans signe « + ». Aucune règle de calcul n'est changée : chaque montant de levier est la somme des `impact_eur` des décisions de sa règle, comme aujourd'hui (`calculerLeviers`, l.419 à 427). La maquette montre C ; l'option D de la première version est abandonnée.
+
+### 4.4 Réutiliser `NexusImpactNatures.ventiler`, sans le réécrire (règle 12.4)
+
+Le Brief range déjà les décisions par nature de montant : `nexus-impact-natures.js` (`ventiler`, qui regroupe sans jamais additionner entre natures) est chargé en `NEXUS-Brief-v1.html:466` et appelé en `:1192` (`natures: NexusImpactNatures.ventiler(decisions)`), affiché par `renderImpact` (`:1586`) ; le message vide est `:1592` et `:1771`. Capital l'utilise de la même façon, sans le modifier :
+
+- **Entrée.** `ventiler` lit `moteur`, `ruleId` et `impact_eur` (`nexus-impact-natures.js`, fonction `nature`). Les lignes de `journal_decisions` portent `rule_id` : la page les présente en `{ moteur, ruleId: d.rule_id, impact_eur }`, avec `moteur: 'produits'` pour R2, R3 et R4 et `moteur: 'marge'` pour R5 (clés `produits|R4-RENFORT-A`, `produits|R3-HAUSSE`, `produits|R2-BAISSE` de `PAR_REGLE`, et `PAR_MOTEUR.marge`).
+- **Correspondance avec les quatre leviers.** `ca_a_securiser` donne Renforts, `hausse_ca` Opportunités saisies, `perte` Baisses traitées, `marge_recuperable` Écarts de marge. Les libellés affichés restent ceux de la page (« Renforts », etc.) ; les libellés de nature de `ventiler` servent de sous-ligne (« baisse constatée » pour `perte`).
+- **Mois.** Le mois en cours par levier est un second appel de `ventiler`, sur les seules décisions dont le jour de station est dans le mois (paragraphe 5). Aucun total n'est calculé nulle part.
+- **Ce que `ventiler` écarte.** Les lignes dont `impact_eur` n'est pas strictement positif (exclusions manuelles, rythme Tempo : montant zéro) ne sont pas comptées dans un levier ; elles comptent seulement dans « Toutes » si on garde le nombre de décisions du registre. Choix proposé : « Toutes » compte les décisions affichées au registre (toutes les lignes), et le nombre de chaque levier compte ses lignes chiffrées.
+- **Point à trancher (question 13).** `ventiler` qualifie R4, R3 et R2 de « réel » (constaté) et R5 d'« estimé » (`QUALIF`, étiquette « réel » ou « estimé » dans le Brief). Capital dit « valeur estimée » pour tout, par l'article 5 de la Constitution. Je ne reprends pas les étiquettes de qualification dans Capital : la page garde « estimés » et « baisse constatée » (la seule nature qui n'est pas une valeur à venir). À valider par Guardian.
+
+### 4.5 Ce que devient la courbe (question ouverte à Guardian)
+
+Sans total, une courbe cumulée de tout n'a plus de sens, et une courbe qui superposerait les quatre leviers sur une même échelle les comparerait en euros. Trois possibilités :
+
+1. **Une courbe par levier, chacune à sa propre échelle, avec sa valeur cumulée au bout de la ligne.** Un levier actif montre sa seule courbe ; « Toutes » montre les quatre petites courbes côte à côte (deux par rangée sur téléphone, quatre au bureau). Rien n'est superposé, rien n'est additionné. **C'est ce que montre la maquette.** Contre : un bloc plus haut (232 px au minimum, calcul sur la feuille de style) donc un registre plus bas.
+2. **Une seule courbe à la fois : celle du levier actif ; en « Toutes », aucune courbe** (le bloc dit « Choisissez un levier pour voir son évolution »). Plus court, mais l'écran d'ouverture ne montre aucune évolution.
+3. **Courbes supprimées.** Le plus simple ; la page perd la seule lecture dans le temps (l'évolution par mois reste lisible au registre, par jour).
+
+Mon choix et pourquoi : la première, parce qu'elle garde ce que Guardian et le gérant ont demandé (une valeur lisible au bout de chaque ligne, une info-bulle par mois) sans jamais mélanger des natures. Je ne tranche pas seul : **question à Guardian**. Dans tous les cas : pas d'axe des ordonnées ; la valeur du bout de la ligne est égale au montant du levier dans son rectangle (épreuve) ; l'info-bulle par mois (mois, valeur cumulée) est prévue pour le code, accessible au clavier et au toucher, sans effet collant.
+
+### 4.6 Retour sur abonnement : le prix par site, et ce que le bloc compare
+
+**(a) Le prix devient une donnée par site.** Aujourd'hui, `COUT_MENSUEL_PRO = 399` et `DEBUT_ABONNEMENT_PRO = new Date(2026, 6, 1)` sont en dur (`NEXUS-Capital-v1.html:237 et 238`), affichés à tous les sites. Proposition, sans aucun privilège nouveau, et **sans écrire de migration** dans ce lot :
+
+| | Proposition |
+|---|---|
+| Où | table `public.sites` (la ligne du commerce : `forfait` y est déjà, `20260726061316_ajouter_forfait_sites.sql`), et non `station_config` |
+| Colonnes | `abonnement_prix_mensuel_ht numeric(10,2) null` avec `check (abonnement_prix_mensuel_ht >= 0)` ; `abonnement_debut date null` ; une contrainte `sites_abonnement_complet` : `(abonnement_prix_mensuel_ht is null) = (abonnement_debut is null)` |
+| Défaut | aucun : `null` sur tous les sites tant que rien n'est posé |
+| Qui lit | la politique existante `select_sites` (`20260904130807_fermer_lecture_anonyme_sites.sql:26 à 30` : `site_id = current_employee_site_id()` ou créateur avec `acces_createur_autorise`). Tout employé du site peut donc lire ces deux colonnes par l'API, comme il lit déjà `forfait` : l'écran reste réservé à la gestion et au créateur, la donnée ne l'est pas. À noter comme dette, avec celle de `journal_decisions` |
+| Qui écrit | la politique existante `createur_update_sites` (`20260728140338_rls_cleanup_merge_duplicate_policies_and_initplan.sql:469 à 471` : `je_suis_createur()`), donc le créateur seulement. Un manager ou un gérant ne peut pas modifier le prix que NEXUS lui facture |
+| Privilèges | aucun nouveau : pas de `grant`, pas de `revoke`, pas de politique. Les droits de table existent (`GRANT ALL ... TO authenticated`, baseline l.1701 à 1703) ; c'est le RLS qui borne. Aucun déclencheur ne porte sur ces colonnes (`nexus_acces_createur_immuable` ne porte que sur `acces_createur_autorise`, `20260906100000_garde_createur_sites.sql`) |
+| Précédent | `20261219110000_sites_mise_en_route_close_le.sql` : colonne nulle, politique d'écriture existante, aucun privilège |
+| Pourquoi pas `station_config` | sa politique d'écriture (`update_station_config_manager`, `...initplan.sql:486 à 488`) ouvre l'écriture au manager et au gérant du site : le client changerait lui-même son prix |
+| Ordre | la migration d'abord sur Test, puis le code ; Production sur un GO du gérant, **après l'inventaire**. L'ancien code ignore les colonnes (la lecture de `sites` par `nexus-forfait.js:111` nomme ses colonnes) |
+| Données | un `update` de données séparé (script d'opérateur, pas une migration) pose le prix et la date du site pilote, sur GO du gérant. Aucun écran d'écriture dans ce lot : un champ dans l'écran du créateur est un lot à part |
+| Retour arrière | `alter table public.sites drop column abonnement_prix_mensuel_ht, drop column abonnement_debut;` |
+
+La date de début suit le même sort que le prix. Le nombre de mois facturés se compte en mois de la station (extension additive du paragraphe 5.3), non avec `new Date()` de l'appareil (l.241 à 245). **Tant que la donnée n'existe pas pour un site, le bloc ne s'affiche pas** : état « Sans prix d'abonnement » dans la maquette (aucun message d'absence, le bloc n'est simplement pas là).
+
+**(b) Ce que le bloc compare : question au gérant, pas un choix de code.** Avec l'option C il n'y a plus de total à rapporter au coût. Trois lectures, en mots simples, aucune n'additionne des natures différentes, aucune ne montre de pourcentage (l'ancien « ROI en % » disparaît dans les trois) :
+
+1. **Le coût seul, les leviers à côté, sans rapport.** La page dit : « Votre abonnement : 250 € par mois, 1 500 € depuis juillet. Voici ce que vos décisions ont estimé, levier par levier. » Chaque montant reste dans son rectangle, rien n'est mis en face du coût. Le plus honnête, mais ne répond pas à « est-ce que ça vaut le prix ? ».
+2. **Un levier choisi contre le coût.** Par exemple Écarts de marge, seul levier en euros de marge, de même nature qu'un coût : « Écarts de marge estimés : 700 € ; abonnement depuis juillet : 1 500 € ». Réponse directe, mais elle laisse de côté les trois autres leviers et peut paraître sévère.
+3. **Chaque levier face au coût, présenté séparément, sans somme et sans pourcentage** : une ligne par levier (« Renforts : 7 200 € estimés ; abonnement : 1 500 € »), avec la phrase « ces montants ne s'additionnent pas ». Complet, mais la page se charge et le lecteur peut les additionner de tête.
+
+Ma lecture : la première est la seule qui ne dit rien de faux ; la troisième, si le gérant veut une réponse. La maquette montre le bloc avec le coût seul et un cadre « Provisoire » qui renvoie à la question ; elle n'affiche aucun rapport.
+
 
 ## 5. Le jour de la station : réutilisation, rien de recopié
 
@@ -191,14 +240,14 @@ Règle : la page dit ce que la base contient (**une valeur estimée au moment de
 |---|---|
 | « Capital NEXUS™ » (eyebrow et titre) | « Capital NEXUS » |
 | « Valeur identifiée par vos décisions validées » | « Valeur estimée de vos décisions validées » (sous-titre fixé par Guardian) |
-| « Vos gains proviennent principalement de vos décisions "Renforts appliqués" (X €) » | « Parmi vos décisions validées, la plus lourde en valeur estimée : Renforts appliqués (X € estimés). » |
-| « Le levier avec le plus de potentiel non exploité concerne actuellement … » | « Opportunités en attente : N, pour un potentiel estimé de X €. Le plus gros potentiel est dans : … » (catégorie échappée) |
-| « Évolution de la valeur créée » | « Valeur estimée cumulée » |
-| « Ce mois-ci, NEXUS estime avoir identifié X de valeur supplémentaire grâce à N décisions » | « Ce mois-ci : X € estimés, N décisions validées. » (aucune cause) |
-| « ↑ +x % vs mois précédent » | « Valeur estimée du mois : +x % par rapport au mois précédent » (seulement si le mois précédent existe et si le gérant garde la somme, paragraphe 12) |
-| « Top 3 des décisions les plus rentables » (avec 🏆) | non repris dans la maquette (question 3) ; sinon « Les trois décisions de plus forte valeur estimée » |
+| « Vos gains proviennent principalement de vos décisions "Renforts appliqués" (X €) » | « Vos décisions validées portent sur quatre leviers, présentés séparément : leurs montants sont des estimations de natures différentes et ne s'additionnent pas. » Aucun classement des natures entre elles (une « plus lourde » compare des euros de natures différentes) |
+| « Le levier avec le plus de potentiel non exploité concerne actuellement … » | « Opportunités en attente : N, pour un potentiel estimé de X €, surtout dans la catégorie … » (catégorie échappée). Bloc « avis du conseiller NEXUS » gardé par le gérant |
+| « Évolution de la valeur créée » | « Valeur estimée cumulée par levier, par mois de la station » |
+| « Ce mois-ci, NEXUS estime avoir identifié X de valeur supplémentaire grâce à N décisions » | dans chaque rectangle de levier : « Ce mois-ci : X € » ; pour Baisses traitées « Ce mois-ci : baisse constatée X € » ; pour « Toutes » « Ce mois-ci : N décisions ». Jamais additionné |
+| « ↑ +x % vs mois précédent » | retirée de la maquette : sans total, une variation de tout n'existe plus, et une variation par levier ajoute du bruit. À reprendre seulement si le gérant la demande, par levier |
+| « Top 3 des décisions les plus rentables » (avec 🏆) | **retiré** (arbitrage du gérant, 26/12) |
 | « Registre de la Valeur™ » | « Registre des décisions » |
-| « NEXUS coûte moins qu'une seule mauvaise décision » | retiré avec le panneau ROI si le gérant le retire |
+| « NEXUS coûte moins qu'une seule mauvaise décision » | retirée : promesse. Le bloc « Retour sur abonnement » est gardé, sans cette phrase, et sans pourcentage (paragraphe 4.6) |
 | Description de menu « Valeur économique générée ou sécurisée par vos décisions » (`nexus-navigation.js:26`) | « Valeur estimée de vos décisions validées » (changement de registre, arbitrage question 7) |
 | Avertissement (l.494) « Capital NEXUS estime la valeur potentielle identifiée par vos décisions validées, au moment de leur validation, ce n'est pas un chiffre d'affaires vérifié après coup. » | Gardé sur le fond, en aide discrète « Comment lire ce Capital » : « Ce montant est une estimation faite au moment où chaque décision a été validée. Ce n'est pas un chiffre d'affaires vérifié après coup. » |
 
@@ -229,16 +278,16 @@ Même mécanisme que le Journal : `NexusBanniereStation.html(siteId, { photos: {
 
 ## 10. La maquette (PR séparée)
 
-`docs/conception/maquettes/capital-refonte-2026-12-26.html` : autonome, sans script ni adresse externe, données fictives (Station A, Produit exemple 1 à 4), aucun emoji, aucun tiret cadratin. Cadres : mobile 390 et 320, bureau 1280, Jour et Nuit. Blocs :
+`docs/conception/maquettes/capital-refonte-2026-12-26.html` : autonome, sans script ni adresse externe, données fictives (Station A, Produit exemple 1 à 6), aucun emoji, aucun tiret cadratin. Cadres : mobile 390 et 320, bureau 1280, Jour et Nuit. Blocs :
 
 - **A** en-tête et bandeau (images fournies, embarquées en base 64 : 800 pour 320 et 390, 1200 pour le bureau ; cadre « Bandeau absent » documenté pour le repli), titre « Capital NEXUS », sous-titre « Valeur estimée de vos décisions validées ».
-- **B** chiffre principal (total estimé, Plex Mono, unité « € estimés »), puis « Ce mois-ci » en jour de station, l'un sous l'autre, **sans les additionner**. Le « dont » de l'option D est une ligne discrète sous le chiffre.
-- **Leviers** : quatre rectangles réguliers (grille à colonnes égales, rayon 12, hauteur minimale 56 px, mêmes règles que les catégories du Journal), chacun avec son montant estimé, boutons à état `aria-pressed`, actif teinté ; cliquer filtre le registre.
-- **Courbe cumulée** sobre, en jetons, par mois de station, sans axe des ordonnées. La **dernière valeur cumulée** (Plex Mono, jeton texte, avec « estimés ») est écrite au bout de la ligne et égale au total des leviers du même cadre. **Pour le code** : une info-bulle par mois (mois et valeur cumulée), accessible au clavier (focus sur chaque point, flèches pour passer d'un mois à l'autre) et au toucher (un toucher la montre, un autre toucher ailleurs la ferme), sans effet collant : elle ne reste jamais ouverte après le départ du pointeur ou du focus.
+- **Leviers (résultat principal)** : plus de grand chiffre ni de somme. Quatre rectangles réguliers (grille à colonnes égales, rayon 12, hauteur minimale 56 px, mêmes règles que les catégories du Journal), chacun avec son montant estimé, son nombre de décisions et sa nature (« estimés », ou « baisse constatée » pour Baisses traitées), puis « Ce mois-ci » du levier. « Toutes » est un nombre de décisions. Boutons à état `aria-pressed`, actif teinté ; cliquer filtre le registre et la courbe. Une note : « Les montants sont des estimations de natures différentes : ils ne s'additionnent pas ».
+- **Courbes** (paragraphe 4.5) : une par levier, chacune à son échelle, sans axe des ordonnées, avec sa valeur cumulée (Plex Mono, jeton texte, nature écrite) au bout de la ligne, égale au montant du levier dans son rectangle. « Toutes » montre les quatre, un levier actif montre la sienne. **Pour le code** : une info-bulle par mois (mois et valeur cumulée), accessible au clavier (focus sur chaque point, flèches pour passer d'un mois à l'autre) et au toucher (un toucher la montre, un autre toucher ailleurs la ferme), sans effet collant.
 - **Opportunités en attente** : nombre et potentiel, chiffres de `NexusConseiller.calculerCandidatsProduits` et `NexusMarge.ecartsMargeDeLaPeriode` **gardés tels quels** (`NEXUS-Capital-v1.html:370 à 383`), avec un lien vers l'endroit où agir (Produits : `NEXUS-Produits-v1.html`).
 - **Registre** : les plus récentes en haut, groupé par jour de station, titres « Aujourd'hui », « Hier », « Jeudi 24 décembre ». **Ligne** : l'heure, puis le titre (« Renfort appliqué : Produit exemple 1 ») en première ligne et le montant en seconde, dès 390 et à 320 ; colonne montant à droite au bureau seulement. **Aucune étiquette de levier** sur la ligne (le titre le dit déjà). **Aucun signe « + »** devant un montant (il se lirait comme un gain) : « 450 € estimés » ; une ligne Baisses traitées dit « baisse constatée 160 € », conformément à la note sous les leviers. La variation du mois (« +12,3 % par rapport à novembre ») est un pourcentage de valeurs estimées, nommé comme tel.
-- **Aide discrète** « Comment lire ce Capital » (l'avertissement).
-- **États** : chargement, aucune décision, source indisponible (jamais « aucune »), fuseau introuvable, bandeau absent.
+- **Trois blocs gardés, après le registre** : l'avis du conseiller NEXUS (une phrase en « valeur estimée », paragraphe 7), le retour sur abonnement (coût seul et cadre « Provisoire », paragraphe 4.6, affiché seulement si le site a un prix), le lien vers le Journal. **Top 3 absent.**
+- **Aide discrète** « Comment lire ce Capital » (l'avertissement, et la phrase sur les natures).
+- **États** : chargement, aucune décision, source des décisions indisponible, source des opportunités indisponible (jamais « aucune » ni « 0 »), levier sans décision, fuseau introuvable, bandeau absent, **sans prix d'abonnement** (le bloc retour n'est pas affiché).
 
 L'épreuve de la maquette (style du Journal) comprend un **calcul CSS de la hauteur avant le registre** à 390 et à 320, qui dit expressément qu'il s'agit d'un calcul sur la feuille de style et non d'un rendu : je n'ai pas de navigateur, les captures sont à Guardian.
 
@@ -257,6 +306,9 @@ Style du Journal : module et page entière dans un contexte vm, client enregistr
 - `test_charte_interface.js` : la page entre dans la liste contrôlée.
 - le registre : aucun « + » devant un montant, « baisse constatée » sur Baisses traitées, aucune étiquette de levier, montant sous le titre à 390 et à 320, colonne à droite au bureau ;
 - la courbe : la valeur au bout de la ligne égale au total des leviers ; l'info-bulle par mois s'ouvre au focus clavier et au toucher, se ferme au départ du focus ou à un second toucher, et ne reste jamais ouverte (épreuve avec mutant « effet collant »).
+- option C : aucun total unique, aucune somme des leviers, « Toutes » égale la somme des nombres de décisions, « ce mois-ci » égal par levier aux lignes du mois, jamais écrit hors des rectangles ; la valeur au bout de chaque courbe égale le montant du levier ; décembre de chaque courbe égale « ce mois-ci » du levier ; chaque levier groupé par `NexusImpactNatures.ventiler` (même résultat que le Brief sur un même jeu) ;
+- Top 3 absent ; avis du conseiller sans classement des natures ; bloc retour absent sans prix, jamais de prix en dur dans la page, mois facturés comptés en mois de la station ;
+- aucun « + » devant un montant.
 
 ## 12. Questions ouvertes et décisions (revue de Guardian, commentaire 8102110927)
 
@@ -269,8 +321,16 @@ Décisions retenues par Guardian sur mes propositions :
 
 Au gérant, en attente (Guardian transmet) :
 
-- **Q1, composition du Capital** (paragraphe 4.3) : A, B, C ou D ? La maquette montre D ; aucun calcul ne change avant l'arbitrage. AU GÉRANT, EN ATTENTE.
-- **Q3, panneau ROI, Top 3, avis du conseiller, bandeau d'appel au Journal** : non repris dans la maquette. Pour le ROI, le prix de 399 € est celui d'un client (constat 8). AU GÉRANT, EN ATTENTE.
+- **Q1, composition du Capital** : ARBITRÉE par le gérant le 26/12 : **option C**, pas de total unique (paragraphe 4.3).
+- **Q3, blocs** : ARBITRÉE par le gérant le 26/12 : **gardés** : avis du conseiller (réécrit en « valeur estimée »), retour sur abonnement, lien vers le Journal ; **Top 3 retiré**. Le prix devient une donnée par site (paragraphe 4.6 a).
+
+Ouvertes depuis l'arbitrage du 26/12 :
+
+- **Q10, ce que devient la courbe** (paragraphe 4.5) : une courbe par levier (montrée), une seule à la fois, ou supprimée. **À GUARDIAN.**
+- **Q11, ce que le retour sur abonnement compare** (paragraphe 4.6 b) : le coût seul, un levier choisi, ou chaque levier présenté séparément. **AU GÉRANT.**
+- **Q12, où ranger le prix** (paragraphe 4.6 a) : `sites`, deux colonnes nulles, politiques existantes, écriture par le créateur seulement. Proposition à valider par Guardian ; aucune migration écrite. Le site pilote reçoit son prix par un `update` de données séparé, sur GO du gérant, après l'inventaire. **À GUARDIAN.**
+- **Q13, étiquettes « réel » et « estimé » de `ventiler`** (paragraphe 4.4) : non reprises dans Capital, qui dit « estimés » partout sauf « baisse constatée ». **À GUARDIAN.**
+- **Q14, lecture par tout employé** : le prix de l'abonnement serait lisible par l'API par tout employé du site (comme `forfait`). À noter avec la dette de lecture de `journal_decisions`. **À GUARDIAN.**
 
 Mesures de Guardian :
 
