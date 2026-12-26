@@ -17,7 +17,7 @@ Référentiel : `docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md`, version 1.3 d
 7. L'icône v2 `mod-capital` existe (`assets/icones/v2/mod-capital/mod-capital@1x.webp`, `@2x`, `@3x`).
 8. Le texte du Conseiller (l.473 à 484) affirme un gain (« Vos gains proviennent principalement… ») alors que la valeur est estimée à la validation : réécriture au paragraphe 7.
 9. La maquette suit la structure du Journal validée par le gérant : bandeau, chiffre, leviers en rectangles égaux qui filtrent, courbe, opportunités, registre groupé par jour de station. Elle ne reprend ni le panneau ROI, ni le Top 3, ni l'avis du conseiller, ni le bandeau d'appel au Journal : ce choix est une question au gérant (paragraphe 12).
-10. Le bandeau est prévu (`assets/capital/capital-banniere-{jour,nuit}-{800,1200,1600}.webp`), avec le même mécanisme et la même limite multisite que le Journal.
+10. Le bandeau est **fourni** (`assets/capital/capital-banniere-{jour,nuit}-{800,1200,1600}.webp`, branche `claude/asset-bandeau-capital` `2d4d2ae4`, six fichiers seuls), même mécanisme (1600 par thème, repli) et même limite multisite (`siteAvecBanniere` jusqu'au lot E) que le Journal.
 
 ## 1. Ce que la page fait aujourd'hui
 
@@ -223,13 +223,15 @@ Survol et focus : les mêmes valeurs que le Journal, lues dans `NEXUS-App-v1.htm
 
 ## 9. Le bandeau
 
-Images prévues, à fournir par le gérant : `assets/capital/capital-banniere-{jour,nuit}-{800,1200,1600}.webp`. Même mécanisme que le Journal : `NexusBanniereStation.html(siteId, { photos: { jour, nuit } })` (branche « photos » de `nexus-banniere-station.js`, module **non étendu**), une image 1600 par thème, repli sans image si l'image manque (le bloc est retiré, l'en-tête garde la couleur du panneau). **Limite multisite rappelée** : `siteAvecBanniere` (`nexus-banniere-station.js`) n'accepte que `SITES_BANNIERE_VITO` (un seul site) ou le site de Test avec `?apercu_banniere=1` ; tout autre site voit le repli jusqu'au lot E (donnée par site, réglage, migration). Tant que l'image n'est pas fournie, la maquette montre le repli (cadre « Bandeau absent »).
+**Fourni par le gérant le 26/12 à 15 h 50** (Guardian, commentaire 8101826506). Branche `claude/asset-bandeau-capital`, tête `2d4d2ae443b4898745d3ab86843d010b7a489297`. Vérifié : `git diff --stat origin/production...origin/claude/asset-bandeau-capital` ne montre que six fichiers, aucune ligne de texte : `assets/capital/capital-banniere-{jour,nuit}-{800,1200,1600}.webp`. Ratio 3:1 comme le Journal. Le sujet (une station miniature sur un socle, des piles de pièces, un arc cyan de la boutique vers les pièces) occupe la moitié droite ; la moitié gauche est un fond uni pour le titre (information de Guardian, non jugée par moi : je n'ai pas de navigateur).
+
+Même mécanisme que le Journal : `NexusBanniereStation.html(siteId, { photos: { jour, nuit } })` (branche « photos » de `nexus-banniere-station.js`, module **non étendu**), **une image 1600 par thème** dans la page, repli sans image si l'image manque (le bloc est retiré, l'en-tête garde la couleur du panneau). Les fichiers 800 et 1200 sont fournis ; la maquette embarque le 800 (320 et 390) et le 1200 (bureau). **Limite multisite rappelée** : `siteAvecBanniere` n'accepte que `SITES_BANNIERE_VITO` (un seul site) ou le site de Test avec `?apercu_banniere=1` ; tout autre site voit le repli jusqu'au lot E (donnée par site, réglage, migration). Le titre occupe au plus 50 % de la largeur, le sous-titre passe sous le bandeau sous 360 px, comme le Journal.
 
 ## 10. La maquette (PR séparée)
 
 `docs/conception/maquettes/capital-refonte-2026-12-26.html` : autonome, sans script ni adresse externe, données fictives (Station A, Produit exemple 1 à 4), aucun emoji, aucun tiret cadratin. Cadres : mobile 390 et 320, bureau 1280, Jour et Nuit. Blocs :
 
-- **A** en-tête et bandeau (repli), titre « Capital NEXUS », sous-titre « Valeur estimée de vos décisions validées ».
+- **A** en-tête et bandeau (images fournies, embarquées en base 64 : 800 pour 320 et 390, 1200 pour le bureau ; cadre « Bandeau absent » documenté pour le repli), titre « Capital NEXUS », sous-titre « Valeur estimée de vos décisions validées ».
 - **B** chiffre principal (total estimé, Plex Mono, unité « € estimés »), puis « Ce mois-ci » en jour de station, l'un sous l'autre, **sans les additionner**. Le « dont » de l'option D est une ligne discrète sous le chiffre.
 - **Leviers** : quatre rectangles réguliers (grille à colonnes égales, rayon 12, hauteur minimale 56 px, mêmes règles que les catégories du Journal), chacun avec son montant estimé, boutons à état `aria-pressed`, actif teinté ; cliquer filtre le registre.
 - **Courbe cumulée** sobre, en jetons, par mois de station.
@@ -272,7 +274,7 @@ Style du Journal : module et page entière dans un contexte vm, client enregistr
 - Aucune lecture de base : je ne sais pas combien de décisions, ni de quelles règles, contient `journal_decisions` en Production ou sur Test, ni si des doublons existent.
 - L'état du script de correction R2 en Production (question 8).
 - La valeur réelle de `sites.timezone` des sites autres que Test.
-- L'image du bandeau : non fournie.
+- Le rendu du bandeau : fourni, non vu par moi.
 
 ## 14. Vérifié et déclaré
 
