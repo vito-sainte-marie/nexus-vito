@@ -79,7 +79,7 @@ flat.forEach(i => { parLabel[i.label] = i; });
   const attendues = {
     'Brief NEXUS': 'Synthèse des priorités et décisions du moment.',
     'Cockpit': 'Votre plan d’action opérationnel du jour.',
-    'Journal': 'Historique des faits, actions et événements NEXUS.',
+    'Journal': 'Ce qui s\'est passé à la station', // JOURNAL-REFONTE (26/12/2026) : texte du gérant, qui remplace celui du 24/08/2026
     'Capital NEXUS': 'Valeur économique générée ou sécurisée par vos décisions.',
     'Radar du Manager': 'Vue rapide des zones qui nécessitent votre attention.',
     'Produits': 'Analyse les ventes, rotations et performances produits.',
