@@ -24,7 +24,7 @@ const DECLARE = {
   // exceptions déclarées
   'NEXUS-Home-Concept-v1.html': 4, 'nexus-navigation.js': 2, 'nexus-icones.js': 3, 'NEXUS-Documentation-v1.html': 10, 'NEXUS-App-v1.html': 7,
   // reliquats à arbitrer par Guardian (non corrigés par ce lot)
-  'NEXUS-Admin-Sites-v1.html': 1, 'NEXUS-Brief-v1.html': 3, 'NEXUS-Capital-v1.html': 2, 'NEXUS-Cockpit-v2.html': 1, 'NEXUS-Debug-Createur-v1.html': 1, 'NEXUS-Debug-v1.html': 1,
+  'NEXUS-Admin-Sites-v1.html': 1, 'NEXUS-Brief-v1.html': 3, 'nexus-capital-valeur.js': 1, 'NEXUS-Cockpit-v2.html': 1, 'NEXUS-Debug-Createur-v1.html': 1, 'NEXUS-Debug-v1.html': 1,
   'NEXUS-Feuille-de-Route-v1.html': 3, 'NEXUS-Tempo-v1.html': 5, 'index.html': 3, 'nexus-conseiller.js': 1, 'nexus-import-moteur.js': 1, 'nexus-moteurs-registre.js': 3,
   'nexus-rapport-direction-moteur.js': 3, 'nexus-scanner-tarifaire.js': 1, 'nexus-secteurs-moteur.js': 4, 'nexus-tempo.js': 8,
 };

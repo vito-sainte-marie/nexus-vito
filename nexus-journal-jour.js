@@ -109,6 +109,32 @@
   }
   function jjmm(jourISO) { var p = String(jourISO).split('-'); return p[2] + '/' + p[1]; }
 
+  // ---------------------------------------------------------------- mois de la station (ajout du 26/12/2026, page Capital)
+  // Arithmétique pure sur 'AAAA-MM' : aucun objet Date local, donc le même résultat à tous les fuseaux et à toutes les heures de l'appareil.
+  // Le mois d'un instant s'obtient en deux temps, comme le jour : nexusJourDansFuseau (jour de la station), puis moisDuJour.
+  function moisDuJour(jourISO) {
+    var m = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(jourISO || ''));
+    return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? m[1] + '-' + m[2] : null;
+  }
+  function moisPrecedent(moisISO) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(moisISO || ''));
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null;
+    var an = Number(m[1]), mm = Number(m[2]);
+    if (mm === 1) { an -= 1; mm = 12; } else { mm -= 1; }
+    return String(an).padStart(4, '0') + '-' + String(mm).padStart(2, '0');
+  }
+  // { long: 'décembre 2026', court: 'déc.', annee: '2026' } ; null si le mois est illisible.
+  function libelleMois(moisISO) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(moisISO || ''));
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null;
+    var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 15, 12));
+    return {
+      long: new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(d),
+      court: new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'short' }).format(d),
+      annee: m[1]
+    };
+  }
+
   // ---------------------------------------------------------------- noms
   // equipe = { ok, parId: { id: { nom, actif } } }. Le nom d'un compte désactivé reste lu (« (compte désactivé) »,
   // discret) ; « Compte inconnu » seulement quand aucune ligne employees n'existe ; aucun autre libellé n'est inventé pour un compte.
@@ -239,7 +265,8 @@
   var AIDE = '<details class="aide"><summary>Comment lire ce Journal</summary><p>Le Journal n\'analyse rien et ne juge rien. Il enregistre chaque fait avec son heure.</p></details>';
 
   var API = {
-    JOURS_MAX: JOURS_MAX, CATEGORIES: CATEGORIES, esc: esc, urlSure: urlSure,
+    JOURS_MAX: JOURS_MAX, CATEGORIES: CATEGORIES, esc: esc, urlSure: urlSure, entierFr: entierFr,
+    moisDuJour: moisDuJour, moisPrecedent: moisPrecedent, libelleMois: libelleMois,
     bornesJourStation: bornesJourStation, heureStation: heureStation, libelleJour: libelleJour, libelleRelatif: libelleRelatif,
     nomHtml: nomHtml, construireEvenements: construireEvenements, compteurs: compteurs, nomsIndisponibles: nomsIndisponibles,
     htmlPuces: htmlPuces, htmlEvenement: htmlEvenement, htmlChrono: htmlChrono, htmlNavigation: htmlNavigation, htmlLimite: htmlLimite,

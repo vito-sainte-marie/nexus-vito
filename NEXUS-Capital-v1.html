@@ -12,301 +12,201 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NEXUS">
-<meta name="theme-color" content="#0B0F14">
+<meta name="theme-color" content="#07131E">
 <title>NEXUS — Capital NEXUS</title>
+<script src="nexus-theme.js?v=20261214-1600"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
-  --text:#EDF1F5; --text-mid:#8A96A5; --text-dim:#57626F;
-  --green:#34D399; --green-dim:#153629;
-  --amber:#F5A623; --amber-dim:#3A2E14;
-  --cyan:#4FC3D9; --cyan-dim:#123138;
-  --violet:#8B7FE8; --violet-dim:#241F3D;
-  --gold:#D4AF37; --gold-dim:#332B12;
-  --red:#F0575A; --red-dim:#3A1D1F;
-  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
-}
-*{box-sizing:border-box; margin:0; padding:0;}
-html,body{background:var(--bg); font-family:var(--sans); color:var(--text); min-height:100vh;}
-body{display:flex; justify-content:center; background-image:radial-gradient(circle at 50% 0%, rgba(79,195,217,0.07), transparent 45%);}
-a{color:inherit; text-decoration:none;}
-
-.app{width:100%; max-width:520px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-bottom:78px; position:relative; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
-
-/* Header repris tel quel de NEXUS-Rayon-v1.html / NEXUS-Produits-v1.html
-   (24/07/2026, demande de Frédéric) : plus d'icônes carrées (☰/📅/↗), un
-   simple lien texte "☰ Menu" et un intitulé eyebrow + titre, comme le
-   reste des pages "détail" de NEXUS. */
-.header{padding:20px 20px 14px; position:relative;}
-.menu-btn{
-  position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px;
-  font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;
-  color:var(--cyan); background:rgba(79,195,217,0.1); border:1px solid rgba(79,195,217,0.3);
-  border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap; z-index:5;
-}
-.menu-btn:active{background:rgba(79,195,217,0.2);}
-.eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--cyan);}
-.title{font-size:20px; font-weight:600; margin-top:4px;}
-.divider{height:1px; background:var(--hairline); margin:0 20px;}
-
-.section{padding:0 20px;}
-.section-label{
-  font-family:var(--mono); font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim);
-  display:flex; align-items:center; gap:10px; margin:26px 0 12px;
-}
-.section-label::after{content:''; flex:1; height:1px; background:var(--hairline);}
-.section-label .link{color:var(--cyan); text-transform:none; letter-spacing:0; font-size:12px; margin-left:auto; flex:none;}
-
-.capital-panel{
-  background:var(--panel); border:1px solid var(--hairline); border-radius:16px; padding:22px 22px 20px; margin:16px 20px 0;
-  position:relative; overflow:hidden;
-}
-.capital-eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.14em; color:var(--gold); text-transform:uppercase; display:flex; align-items:center; gap:6px;}
-.capital-info{margin-left:auto; width:20px; height:20px; border-radius:50%; border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--text-dim); cursor:default;}
-.capital-row-top{display:flex; align-items:center;}
-.capital-amount{font-family:var(--sans); font-size:44px; font-weight:700; color:var(--gold); margin-top:10px; letter-spacing:-0.01em; text-shadow:0 0 22px rgba(212,175,55,0.3);}
-.capital-sub{font-size:14px; font-weight:600; margin-top:2px;}
-.capital-desc{font-size:12px; color:var(--text-mid); margin-top:8px; line-height:1.5; max-width:60%;}
-.capital-chart{position:absolute; right:18px; top:56px; width:150px; height:70px;}
-.capital-badge{
-  display:inline-flex; align-items:center; gap:6px; margin-top:16px; font-family:var(--mono); font-size:11.5px;
-  background:var(--green-dim); color:var(--green); padding:6px 12px; border-radius:20px; font-weight:600;
-}
-.capital-badge.baisse{background:var(--red-dim); color:var(--red);}
-
-/* ROI premium (24/07/2026) — panneau distinct juste sous Capital NEXUS,
-   habillage doré/gradient volontairement plus soigné que les autres cartes
-   pour signaler que c'est un indicateur "haut de gamme" de l'offre
-   Professional, pas une carte parmi d'autres. */
-.roi-premium{
-  position:relative; margin:12px 20px 0; padding:20px 20px 16px; border-radius:18px;
-  background:linear-gradient(160deg, rgba(212,175,55,0.12), var(--panel) 55%);
-  border:1px solid rgba(212,175,55,0.35);
-  box-shadow:0 14px 34px rgba(212,175,55,0.10);
-  overflow:hidden;
-}
-.roi-premium::before{content:''; position:absolute; top:-45%; left:-15%; width:150%; height:150%; background:radial-gradient(circle, rgba(212,175,55,0.10), transparent 60%); pointer-events:none;}
-.roi-premium-eyebrow{position:relative; font-family:var(--mono); font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold);}
-.roi-premium-body{position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px;}
-.roi-premium-col{flex:1; min-width:0;}
-.roi-premium-label{font-family:var(--mono); font-size:9.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-mid);}
-.roi-premium-value{font-family:var(--sans); font-size:19px; font-weight:700; margin-top:5px;}
-.roi-premium-unit{font-family:var(--mono); font-size:11px; font-weight:500; color:var(--text-dim); margin-left:2px;}
-.roi-premium-sub{font-family:var(--mono); font-size:9.5px; color:var(--text-dim); margin-top:4px; line-height:1.4;}
-.roi-premium-donut{position:relative; width:92px; height:92px; flex-shrink:0;}
-.roi-premium-donut-center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
-.roi-premium-pct{font-size:19px; font-weight:700;}
-.roi-premium-tag{font-family:var(--mono); font-size:8.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-top:1px;}
-.roi-premium-note{position:relative; margin-top:14px; padding-top:12px; border-top:1px solid rgba(212,175,55,0.2); font-size:11.5px; color:var(--text-mid); line-height:1.5;}
-.roi-premium-tagline{position:relative; margin-top:10px; font-family:var(--sans); font-size:13px; font-weight:600; font-style:italic; color:var(--gold); text-align:center;}
-
-.levers-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
-.lever-card{background:var(--panel); border:1px solid var(--hairline); border-left:3px solid var(--hairline); border-radius:14px; padding:16px;}
-.lever-title{font-size:12.5px; color:var(--text-mid); line-height:1.35; margin-bottom:10px; min-height:34px;}
-.lever-amount{font-family:var(--sans); font-size:19px; font-weight:700;}
-.lever-meta{font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:3px;}
-
-.decision-item{display:flex; align-items:center; gap:14px; padding:14px; background:var(--panel); border:1px solid var(--hairline); border-radius:12px; margin-bottom:10px;}
-.decision-rank{width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; font-weight:700; flex-shrink:0;}
-.rank-1{background:var(--amber-dim); color:var(--amber);}
-.rank-2{background:var(--panel-raised); color:var(--text-mid);}
-.rank-3{background:var(--red-dim); color:#D98A85;}
-.decision-body{flex:1; min-width:0;}
-.decision-title{font-size:13.5px; font-weight:600;}
-.decision-meta{font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:2px;}
-.decision-amount{font-size:14.5px; font-weight:700; color:var(--green); flex-shrink:0;}
-
-.two-col{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
-.mini-panel{background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:16px;}
-.mini-label{font-family:var(--mono); font-size:9.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-mid); margin-bottom:10px;}
-.mini-label.amber{color:var(--amber);}
-.opp-number{font-size:30px; font-weight:700; color:var(--amber);}
-.opp-desc{font-size:11px; color:var(--text-mid); margin-top:4px; line-height:1.4;}
-.opp-potential{font-size:15px; font-weight:700; color:var(--amber); margin-top:10px;}
-.mini-empty{font-size:11.5px; color:var(--text-dim); line-height:1.5; padding:6px 0;}
-
-.advisor-panel{display:flex; gap:14px; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:18px;}
-.advisor-avatar{width:44px; height:44px; border-radius:50%; background:var(--panel-raised); border:1.5px solid rgba(79,195,217,0.4); flex-shrink:0; overflow:hidden;}
-.advisor-avatar img{width:100%; height:100%; object-fit:cover;}
-.advisor-body .advisor-title{font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--cyan); margin-bottom:8px;}
-.advisor-body p{font-size:13px; line-height:1.55; color:var(--text);}
-
-.journal-day{margin-bottom:16px;}
-.journal-date{font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px;}
-.journal-entry{display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--panel); border:1px solid var(--hairline); border-radius:10px; margin-bottom:8px;}
-.journal-check{color:var(--green); font-size:14px; flex-shrink:0;}
-.journal-text{flex:1; font-size:12.5px; line-height:1.4;}
-.journal-amount{font-size:13.5px; font-weight:700; color:var(--green); flex-shrink:0;}
-.journal-summary{
-  background:var(--cyan-dim); border:1px solid rgba(79,195,217,0.3); border-radius:12px; padding:14px 16px; margin-top:6px;
-  font-size:12.5px; color:var(--text); line-height:1.5;
-}
-.journal-summary b{color:var(--cyan);}
-.journal-empty{font-size:12px; color:var(--text-mid); line-height:1.5;}
-
-.cta-panel{background:var(--panel); border:1px solid rgba(79,195,217,0.35); border-radius:14px; padding:20px; text-align:center;}
-.cta-panel .ct{font-size:14.5px; font-weight:600;}
-.cta-panel .cd{font-size:12px; color:var(--text-mid); margin-top:8px; line-height:1.5;}
-.cta-btn{display:inline-block; margin-top:14px; font-family:var(--mono); font-size:11.5px; font-weight:600; color:#06181C; background:var(--cyan); padding:10px 18px; border-radius:8px;}
-
-.disclaimer{font-family:var(--mono); font-size:10px; color:var(--text-dim); text-align:center; line-height:1.6; padding:20px 20px 8px;}
-.loading{padding:60px 20px; text-align:center; color:var(--text-dim); font-size:13px;}
-
-.tabbar{
-  position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:520px;
-  background:rgba(20,27,34,0.95); backdrop-filter:blur(8px); border-top:1px solid var(--hairline);
-  display:flex; padding:10px 8px calc(14px + env(safe-area-inset-bottom));
-}
-.tab{flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; position:relative; color:var(--text-dim);}
-.tab.active{color:var(--cyan);}
-.tab .tab-icon{font-size:19px;}
-.tab .tab-icon img{display:block;width:20px;height:20px;}
-.tab .tab-label{font-family:var(--mono); font-size:9.5px; letter-spacing:0.02em;}
-</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
+<script src="nexus-badge-etat.js?v=20261221-cc3"></script>
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
+<script src="nexus-site-requis.js?v=20261127-0100"></script>
+<script src="nexus-banniere-station.js"></script>
+<script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
 <script src="nexus-periodes.js?v=20260904-0104"></script>
 <script src="nexus-marge.js?v=20260904-0104"></script>
 <script src="nexus-conseiller.js?v=20261217-retrait"></script>
+<script src="nexus-impact-natures.js?v=20261214n4a"></script>
+<script src="nexus-journal-jour.js?v=20261226-cap1"></script>
+<script src="nexus-capital-valeur.js?v=20261226-cap1"></script>
+<style>
+  /* Jetons Tempo V2 (mêmes valeurs que la page Tempo V2 et que la maquette du Journal). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
+  :root{
+    --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+    --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A;
+    --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+    --cyan-rgb:36,216,227; --shadow-rgb:0,0,0;
+  }
+  :root[data-theme="jour"]{
+    --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3; --t-text:#0F172A; --t-mid:#475569;
+    --t-cyan:#0B7285; --t-green:#047857; --t-amber:#B45309;
+    --cyan-rgb:11,114,133; --shadow-rgb:15,23,42;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--t-bg);color:var(--t-text);font:14px/1.45 var(--t-sans);min-height:100vh}
+  body{display:flex;justify-content:center;font-variant-numeric:tabular-nums}
+  [hidden]{display:none!important}
+  /* Les règles de survol reprises de Pulse lisent --text, --panel et --cyan : alias vers les jetons de la page. */
+  .app{--text:var(--t-text);--panel:var(--t-panel);--cyan:var(--t-cyan);width:100%;max-width:1280px;min-height:100vh;display:flex;flex-direction:column;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  a{color:inherit;text-decoration:none}
+
+  /* A : identité. Le fond du bandeau est la couleur du panneau : sans image (ou image absente), l'en-tête reste complet. */
+  .eh{position:relative;background:var(--t-panel);border-bottom:1px solid var(--t-line);aspect-ratio:3/1;min-height:112px;overflow:hidden}
+  .eh .ph{position:absolute;inset:0}
+  .eh .ph .am-banniere{position:absolute;inset:0;overflow:hidden}
+  .eh .ph .am-banniere img{width:100%;height:100%;object-fit:cover;object-position:100% 50%;display:block}
+  .eh .corps{position:relative;z-index:1;height:100%;max-width:50%;padding:12px 12px 12px 16px;display:flex;flex-direction:column;justify-content:center}
+  .sstitre.sous{display:none}
+  .surtitre{font:600 12px/1.2 var(--t-sans);color:var(--t-cyan)}
+  .titre{font:600 22px/1.2 var(--t-sans);margin:4px 0 0;color:var(--t-text)}
+  .sstitre{font:500 12.5px/1.35 var(--t-sans);color:var(--t-mid);margin:3px 0 0}
+  .idj{padding:8px 16px 0;font:500 12.5px var(--t-mono);color:var(--t-mid)}
+  .idj:has(.nexus-nom-commerce:empty){display:none}
+  .corps-p{padding:8px 16px 16px;display:flex;flex-direction:column;gap:10px}
+  @media (max-width:359px){
+    .sstitre.in{display:none}
+    .sstitre.sous{display:block;padding:8px 16px 0;margin:0}
+  }
+  @media (min-width:900px){
+    .eh{aspect-ratio:auto;height:200px}
+    .eh .corps{max-width:520px;padding:0 28px}
+    .idj{padding:10px 28px 0}
+    .corps-p{padding:8px 28px 28px}
+  }
+
+  /* B : les cinq rectangles sont le résultat principal ET la seule commande de filtre (bouton à état). Rayon 12 px : carte de la charte, aucun jeton n'existe. Contenu aligné en haut : jamais de centrage vertical. */
+  .puces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 0}
+  .puce{display:flex;flex-direction:column;align-items:flex-start;align-content:flex-start;justify-content:flex-start;gap:2px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);color:var(--t-text);text-align:left;font-family:var(--t-sans);position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 160ms ease-out, box-shadow 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out}
+  .puce.tout{grid-column:1 / -1}
+  .puce .lb{font:600 13px/1.3 var(--t-sans);color:var(--t-mid);min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .puce .n{font:600 20px/1.2 var(--t-mono);font-variant-numeric:tabular-nums;color:var(--t-text)}
+  .puce .n.nd{font:600 13px/1.3 var(--t-sans);color:var(--nbe-verifier,var(--t-amber))}
+  .puce[aria-pressed="true"]{background:color-mix(in srgb,var(--nbe-accent,var(--t-cyan)) 14%,var(--t-panel));border-color:var(--nbe-accent,var(--t-cyan));box-shadow:inset 0 0 0 1px var(--nbe-accent,var(--t-cyan))}
+  .puce[aria-pressed="true"] .lb{color:var(--t-text)}
+  @media (min-width:900px){
+    .puces{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .puce.tout{grid-column:auto}
+  }
+  /* Survol et focus : les règles de Pulse (NEXUS-App-v1.html:573-628), reprises sans nouvel effet. L'état actif est exclu (:not) : ni saut ni changement de fond. */
+  @media (hover:hover){
+    .puce:not([aria-pressed="true"]):hover{
+      transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);
+      box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+      background:color-mix(in srgb, var(--text) 4%, var(--panel));
+    }
+    :root[data-theme="jour"] .puce:not([aria-pressed="true"]):hover{
+      box-shadow:0 8px 18px rgba(var(--shadow-rgb),0.14), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+      background:color-mix(in srgb, var(--cyan) 6%, var(--panel));
+    }
+  }
+  .puce:not([aria-pressed="true"]):focus-visible{
+    transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);
+    box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+    background:color-mix(in srgb, var(--text) 4%, var(--panel));
+  }
+  :root[data-theme="jour"] .puce:not([aria-pressed="true"]):focus-visible{
+    box-shadow:0 8px 18px rgba(var(--shadow-rgb),0.14), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+    background:color-mix(in srgb, var(--cyan) 6%, var(--panel));
+  }
+  .puce:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  /* Lignes de la chronologie : survol plus léger, fond seul, sous la requête de survol des appareils à souris (les lignes ne sont pas cliquables). */
+  @media (hover:hover){ .ev:hover{background:color-mix(in srgb, var(--text) 4%, var(--panel))} }
+  @media (prefers-reduced-motion:reduce){
+    .puce{transition:border-color 0ms, box-shadow 0ms, background-color 0ms}
+    .puce:not([aria-pressed="true"]):hover, .puce:not([aria-pressed="true"]):focus-visible{transform:none}
+  }
+
+  /* E : chronologie */
+  @media (min-width:900px){ .chrono{max-width:900px} .reg .chrono{max-width:none} }
+  .chrono{border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:4px 0;overflow:hidden}
+  .ordre{font:500 12px var(--t-sans);color:var(--t-mid);margin:2px 0 0}
+  .ev{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 10px;padding:10px 14px;border-top:1px solid var(--t-line);transition:background-color 160ms ease-out}
+  .ev:first-child{border-top:0}
+  .ev .h{font:500 13px var(--t-mono);color:var(--t-mid);font-variant-numeric:tabular-nums}
+  .ev .f{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+  .ev .f b{font-weight:600}
+  .ev .v{grid-column:2;font:600 13px var(--t-mono);white-space:normal;text-align:left;color:var(--t-text)}
+  .vide{padding:16px 4px;color:var(--t-mid);font-size:13.5px}
+  .vide b{display:block;color:var(--t-text);font-weight:600;margin-bottom:2px}
+  .nd-b{border:1px solid var(--nbe-verifier,var(--t-amber));border-radius:12px;background:var(--t-raised);padding:10px 14px;color:var(--t-text);font-size:13px}
+  .nd-b b{color:var(--nbe-verifier,var(--t-amber))}
+  .aide{font-size:12.5px;color:var(--t-mid)}
+  .aide p{margin-top:2px}
+  .aide summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+  .sk{background:color-mix(in srgb,var(--t-mid) 18%,transparent);border-radius:8px;animation:pulse 1.4s ease-in-out infinite}
+  .sk.l{height:44px;margin-top:8px}
+  @keyframes pulse{50%{opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+
+  /* Capital, option C : aucun total, un montant par levier. */
+  .lib{font:600 13px/1.3 var(--t-sans);color:var(--t-mid);margin:0}
+  .lev{display:flex;flex-direction:column;gap:6px}
+  .lev .note{font:500 12px/1.35 var(--t-sans);color:var(--t-mid)}
+  .puce .m{font:500 12px/1.3 var(--t-sans);color:var(--t-mid)}
+  .puce .mm{font:500 12px/1.3 var(--t-sans);color:var(--t-text);margin-top:2px}
+  .puce[aria-pressed="true"] .m{color:var(--t-text)}
+  .duo{display:flex;flex-direction:column;gap:10px}
+  .courbes{min-height:232px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+  .courbes .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .courbes .grille.seul{grid-template-columns:minmax(0,1fr)}
+  .mini{min-height:84px;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mini .mlb{font:600 12px/1.3 var(--t-sans);color:var(--t-mid)}
+  .mini .trace{position:relative;display:flex;flex-direction:column;gap:2px}
+  .mini svg{display:block;width:100%;min-width:0;height:auto}
+  .mini svg:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px;border-radius:4px}
+  .mini .fin{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:4px;font:500 11px/1.3 var(--t-sans);color:var(--t-mid)}
+  .mini .fin b{font:600 13px/1.3 var(--t-mono);font-variant-numeric:tabular-nums;color:var(--t-text)}
+  .mini polyline{stroke:var(--nbe-accent,var(--t-cyan));stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .mini circle{fill:var(--nbe-accent,var(--t-cyan))}
+  .mini circle.on{stroke:var(--t-text);stroke-width:2}
+  .mini .tip{position:absolute;left:0;bottom:0;max-width:100%;background:var(--t-raised);border:1px solid var(--t-line);border-radius:8px;padding:2px 8px;font:500 12px/1.35 var(--t-sans);color:var(--t-text);pointer-events:none}
+  .mini .ax{display:flex;justify-content:space-between;font:500 11px/1.3 var(--t-mono);color:var(--t-mid)}
+  .mini .vide{padding:8px 0;font-size:12.5px}
+  .opp{min-height:100px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+  .opp .gros2{font:600 24px/1.2 var(--t-mono);font-variant-numeric:tabular-nums}
+  .opp p{font:500 12.5px/1.35 var(--t-sans);color:var(--t-mid)}
+  .lien{display:flex;align-items:center;min-height:44px;font:600 13px var(--t-sans);color:var(--t-cyan)}
+  .lien:focus-visible,.plus:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px}
+  .reg{display:flex;flex-direction:column;gap:6px}
+  .jr{font:600 13px/1.3 var(--t-sans);color:var(--t-text);padding:8px 2px 2px}
+  .jr small{font:500 12px var(--t-sans);color:var(--t-mid);margin-left:6px}
+  .plus{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--t-line);border-radius:8px;background:var(--t-raised);color:var(--t-text);font:600 13px var(--t-sans);cursor:pointer}
+  .bloc{border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+  .bloc p{font:500 13px/1.45 var(--t-sans);color:var(--t-text)}
+  @media (min-width:900px){
+    .duo{flex-direction:row;align-items:flex-start}
+    .courbes{min-height:0}
+    .duo>*{flex:1}
+    .duo>.courbes{flex:3}
+    .courbes .grille{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .courbes .grille.seul{grid-template-columns:minmax(0,1fr)}
+    .ev{grid-template-columns:52px minmax(0,1fr) auto}
+    .ev .v{grid-column:auto;text-align:right;white-space:nowrap}
+  }
+</style>
 </head>
 <body>
-<div class="app">
-
-  <div class="header">
-    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
-    <div class="eyebrow">NEXUS · Capital <span style="color:var(--gold);">· Professional</span></div>
-    <div class="title">Capital NEXUS™</div>
-  </div>
-  <div class="divider"></div>
-
-  <div id="root"><div class="loading">Calcul du Capital NEXUS en cours…</div></div>
-
-  <div class="disclaimer" id="disclaimer"></div>
-
-  <div class="tabbar">
-    <a class="tab" href="NEXUS-App-v1.html"><span class="tab-icon">🏠</span><span class="tab-label">Cockpit</span></a>
-    <a class="tab" href="NEXUS-Missions-v1.html"><span class="tab-icon">✅</span><span class="tab-label">Actions</span></a>
-    <a class="tab" href="NEXUS-Produits-v1.html"><span class="tab-icon"><img data-nexus-icone="mod-produits" data-nexus-taille="20" data-nexus-decoratif="1" src="assets/icones/v2/mod-produits/mod-produits@1x.webp" srcset="assets/icones/v2/mod-produits/mod-produits@1x.webp 1x, assets/icones/v2/mod-produits/mod-produits@2x.webp 2x, assets/icones/v2/mod-produits/mod-produits@3x.webp 3x" width="20" height="20" alt="" aria-hidden="true" data-nexus-ancien-src="assets/icons/icon-produits.png" data-nexus-ancien-alt="Produits"></span><span class="tab-label">Produits</span></a>
-    <a class="tab active" href="NEXUS-Capital-v1.html"><span class="tab-icon">💎</span><span class="tab-label">Capital</span></a>
-    <a class="tab" href="NEXUS-App-v1.html"><span class="tab-icon">▦</span><span class="tab-label">Plus</span></a>
-  </div>
-
+<div class="app" id="app">
+  <header class="eh" id="entete">
+    <div class="ph" id="bandeau"></div>
+    <div class="corps"><div class="surtitre">NEXUS · PILOTER</div><h1 class="titre">Capital NEXUS</h1><div class="sstitre in">Valeur estimée de vos décisions validées</div></div>
+  </header>
+  <div class="sstitre sous">Valeur estimée de vos décisions validées</div>
+  <div class="idj"><span class="nexus-nom-commerce"></span></div>
+  <main class="corps-p" id="racine"><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div></main>
 </div>
 
 <script>
-  // ============================================================
-  // Capital NEXUS™ — lancé officiellement le 24/07/2026 pour Vito
-  // Sainte-Marie (offre NEXUS Professional). Jusqu'ici cette page était une
-  // pure démonstration (chiffres fixes, bandeau "DÉMONSTRATION"). Elle est
-  // désormais entièrement calculée à partir de journal_decisions : chaque
-  // décision validée dans NEXUS (Cockpit R2/R3/R4, Nexus Marge+ R5,
-  // Conseiller de l'accueil) y écrit déjà une ligne avec impact_eur.
-  //
-  // Important pour rester honnête (Constitution NEXUS, article 5) :
-  // impact_eur est une ESTIMATION prise au moment de la validation, pas un
-  // gain vérifié après coup — NEXUS n'a aujourd'hui aucune boucle de retour
-  // qui confirme que l'action a été faite et a réellement produit ce
-  // résultat. Le vocabulaire de cette page doit donc toujours parler de
-  // "valeur identifiée" ou "estimée", jamais "d'argent gagné".
-  //
-  // Le panneau ROI (coût abonnement vs valeur créée) a été réactivé le
-  // 24/07/2026 : Frédéric a confirmé le prix réel de l'offre NEXUS
-  // Professional pour Vito Sainte-Marie Usine — 399 € HT/mois (rectifié le
-  // même jour, prix initialement annoncé à 499 €), décompté à partir du
-  // 1er juillet 2026. Ce prix est donc une donnée réelle fournie par le
-  // client, pas une invention (voir DEBUT_ABONNEMENT_PRO / COUT_MENSUEL_PRO
-  // ci-dessous) — ce n'est PLUS un cas où l'article 5 interdirait de
-  // l'afficher. Si ce prix venait à changer un jour, il faudra le mettre à
-  // jour ici.
-  //
-  // De même, l'ancien panneau "Fiabilité des estimations" (92%) a été
-  // supprimé : aucune donnée ne permet de calculer un taux de fiabilité
-  // réel tant qu'il n'existe pas de vérification après coup.
-  // ============================================================
+  const C = NexusCapitalValeur, J = NexusJournalJour;
+  let SITE_ACTUEL = null; // jamais de site par défaut : toujours posé depuis employee.site_id (site consulté pour le créateur) après nexusRequireAuth()
+  // decisions : null (en cours de lecture) ou { ok, rows } ; opp : null ou { ok, nb, potentiel, topCategorie }.
+  const ETAT = { fuseau: null, aujourdhui: null, decisions: null, opp: null, filtre: 'tout', jours: C.JOURS_REGISTRE, tip: null, focus: null, dessin: false, pointeur: false, modele: null };
 
-  // Prix réel de l'abonnement NEXUS Professional pour Vito Sainte-Marie
-  // Usine, fourni par Frédéric le 24/07/2026 (399 € HT/mois) — décompté
-  // chaque 1er du mois à partir du 1er juillet 2026 (mois 6 = juillet,
-  // Date() est 0-indexé).
-  const DEBUT_ABONNEMENT_PRO = new Date(2026, 6, 1);
-  const COUT_MENSUEL_PRO = 399;
-
-  function calculerCoutAbonnementPro() {
-    const maintenant = new Date();
-    if (maintenant < DEBUT_ABONNEMENT_PRO) return { cout: 0, nbMois: 0 };
-    const nbMois = (maintenant.getFullYear() - DEBUT_ABONNEMENT_PRO.getFullYear()) * 12
-      + (maintenant.getMonth() - DEBUT_ABONNEMENT_PRO.getMonth()) + 1;
-    return { cout: nbMois * COUT_MENSUEL_PRO, nbMois };
-  }
-
-  // La valeur créée comparée au coût ne doit porter que sur la période
-  // couverte par l'abonnement (depuis le 1er juillet 2026) — comparer un
-  // coût qui démarre au 1er juillet à une valeur cumulée depuis toujours
-  // fausserait le ratio si d'anciennes décisions existaient avant cette date.
-  function calculerValeurDepuisAbonnement(decisions) {
-    const seuil = '2026-07-01';
-    return decisions.filter(d => (d.date || '') >= seuil).reduce((s, d) => s + (d.impact_eur || 0), 0);
-  }
-
-  function renderRoiPremium(decisions) {
-    const { cout, nbMois } = calculerCoutAbonnementPro();
-    const valeur = calculerValeurDepuisAbonnement(decisions);
-    const ratio = cout > 0 ? valeur / cout : 0;
-    const pct = Math.round(ratio * 100);
-    const positif = valeur >= cout;
-    const couleur = positif ? 'var(--green)' : 'var(--amber)';
-    const circonference = 251.2; // 2 * π * 40 (rayon du donut)
-    const dashoffset = circonference * (1 - Math.min(ratio, 1));
-
-    // Toujours en % (24/07/2026, préférence de Frédéric — "plus parlant"
-    // qu'un multiplicateur) : la taille de police s'ajuste au nombre de
-    // chiffres pour que même un pourcentage à 4-5 chiffres reste dans le
-    // cercle, sans changer de format d'affichage.
-    const roiAffiche = `${pct}%`;
-    const roiTaillePolice = roiAffiche.length <= 4 ? 19 : roiAffiche.length === 5 ? 15 : roiAffiche.length === 6 ? 12 : 10;
-
-    return `
-      <div class="roi-premium">
-        <div class="roi-premium-eyebrow">💎 ROI · NEXUS Professional</div>
-        <div class="roi-premium-body">
-          <div class="roi-premium-col">
-            <div class="roi-premium-label">Investissement</div>
-            <div class="roi-premium-value">${fmtEur(COUT_MENSUEL_PRO)}<span class="roi-premium-unit">/mois</span></div>
-            <div class="roi-premium-sub">${fmtEur(cout)} cumulés · ${nbMois} mois depuis le 1ᵉʳ juillet</div>
-          </div>
-          <div class="roi-premium-donut">
-            <svg viewBox="0 0 100 100" width="92" height="92">
-              <circle cx="50" cy="50" r="40" fill="none" stroke="#242E38" stroke-width="8"/>
-              <circle cx="50" cy="50" r="40" fill="none" stroke="${couleur}" stroke-width="8" stroke-linecap="round"
-                stroke-dasharray="${circonference}" stroke-dashoffset="${dashoffset.toFixed(1)}" transform="rotate(-90 50 50)"/>
-            </svg>
-            <div class="roi-premium-donut-center">
-              <div class="roi-premium-pct" style="color:${couleur}; font-size:${roiTaillePolice}px;">${roiAffiche}</div>
-              <div class="roi-premium-tag">ROI</div>
-            </div>
-          </div>
-          <div class="roi-premium-col" style="text-align:right;">
-            <div class="roi-premium-label">Impact économique estimé (IEE)</div>
-            <div class="roi-premium-value" style="color:var(--green);">${fmtEur(valeur)}</div>
-            <div class="roi-premium-sub">depuis le 1ᵉʳ juillet</div>
-          </div>
-        </div>
-        <div class="roi-premium-note">${positif
-          ? `Pour chaque euro investi dans NEXUS depuis le 1ᵉʳ juillet, votre commerce a identifié ${ratio.toFixed(1).replace('.', ',')} € de valeur potentielle.`
-          : `La valeur identifiée depuis le 1ᵉʳ juillet est encore inférieure à l'investissement — normal en phase de démarrage, à surveiller si ça persiste.`}</div>
-        <div class="roi-premium-tagline">NEXUS coûte moins qu'une seule mauvaise décision.</div>
-      </div>
-    `;
-  }
-
-  let SITE_ACTUEL = null; // jamais 'vito-sainte-marie' par defaut (de-Vito-isation, 11/08/2026) - toujours ecrase par employee.site_id apres nexusRequireAuth()
-
+  // Lecture paginée par 1000 lignes : l'ordre est total (created_at puis id), sans quoi des lignes de même instant pourraient manquer ou doubler entre deux pages.
   function fetchAllRowsCapital(builderFactory, pageSize = 1000) {
     return (async () => {
       let toutes = [];
@@ -322,305 +222,185 @@ a{color:inherit; text-decoration:none;}
     })();
   }
 
+  // Une erreur, ou un site absent, n'est JAMAIS rendue comme « aucune décision » : la source devient indisponible.
   async function chargerJournalDecisions(siteId) {
-    const { data, error } = await fetchAllRowsCapital(() => nexusClient
-      .from('journal_decisions')
-      .select('candidate_id, rule_id, etat, recommandation, impact_eur, article, categorie, date, heure')
-      .eq('site', siteId)
-      .order('date', { ascending: true })
-      .order('heure', { ascending: true }));
-    if (error) { console.error('Chargement journal_decisions (Capital):', error); return []; }
-    return data || [];
-  }
-
-  // Compte combien de recommandations R2/R3/R4 (Produits/CA) + R5 (Nexus
-  // Marge+) restent en attente et quel potentiel elles représentent.
-  //
-  // CORRIGÉ le 11/08/2026 (audit "philosophie/architecture", Article 11) :
-  // ce fichier recalculait localement ses propres seuils R2/R3/R4
-  // (0.15/0.20/-0.30) et candidate_id, en parallèle de la même logique déjà
-  // centralisée dans nexus-conseiller.js::calculerCandidatsProduits(). Le
-  // moteur partagé renvoie plus de champs que nécessaire ici (texte,
-  // verdict...), mais Capital n'en garde que candidate_id/categorie/
-  // impact_eur — plus simple et plus sûr que de réimplémenter les seuils en
-  // double, et garantit que "nombre d'opportunités en attente" reste
-  // toujours en phase avec ce que Cockpit/Brief/App/Missions/Produits
-  // affichent réellement.
-  async function chargerOpportunitesNonAppliquees(siteId) {
-    const [{ data, error }, produitsAppelRes, exclusionsRes, valideesRes] = await Promise.all([
-      fetchAllRowsCapital(() => nexusClient.from('products')
-        .select('categorie, article, ca, marge, periode_debut, periode_fin')
+    try {
+      NexusSiteRequis.exiger(siteId, 'Capital : décisions');
+      const { data, error } = await fetchAllRowsCapital(() => nexusClient
+        .from('journal_decisions')
+        .select('id, rule_id, recommandation, impact_eur, article, categorie, created_at')
         .eq('site', siteId)
-        .order('periode_debut', { ascending: false })
-        .order('article', { ascending: true })),
-      nexusClient.from('produits_appel').select('article').eq('site', siteId),
-      nexusClient.from('marge_exceptions').select('article').eq('site', siteId),
-      nexusClient.from('journal_decisions').select('candidate_id, rule_id, periode_reference_debut, periode_reference_fin').eq('site', siteId),
-    ]);
-    if (error || !data || !data.length) return { nb: 0, potentiel: 0, topCategorie: null };
-
-    const produitsAppel = new Set(((produitsAppelRes && produitsAppelRes.data) || []).map(r => r.article));
-    const rowsBrut = data.filter(r => !produitsAppel.has(r.article));
-    const { periodeAffichage, rowsAffichage } = NexusPeriodes.analyserPeriodes(rowsBrut);
-    if (!periodeAffichage) return { nb: 0, potentiel: 0, topCategorie: null };
-
-    const validees = new Set(((valideesRes && valideesRes.data) || []).map(d => d.candidate_id));
-    const fuseau = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
-    const candidats = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau })
-      .map(c => ({ candidate_id: c.candidate_id, categorie: c.categorie, impact_eur: c.impact_eur }));
-
-    const exclusionsManuelles = new Set(((exclusionsRes && exclusionsRes.data) || []).map(r => r.article));
-    NexusMarge.ecartsMargeDeLaPeriode(rowsAffichage, {
-      periode: periodeAffichage, produitsAppel, exclusionsManuelles,
-      decisions: (valideesRes && valideesRes.data) || [],
-    }).forEach(e => {
-      // R5 : une validation vaut pour sa période (drapeau `validee`) ; elle
-      // n'est donc plus comptée via l'ensemble `validees` sans période.
-      if (!e.validee) candidats.push({ candidate_id: e.candidate_id, categorie: e.categorie, impact_eur: e.gainPotentiel, r5: true });
-    });
-
-    const enAttente = candidats.filter(c => c.r5 || !validees.has(c.candidate_id));
-    const parCategorie = {};
-    enAttente.forEach(c => { parCategorie[c.categorie] = (parCategorie[c.categorie] || 0) + c.impact_eur; });
-    const topCategorie = Object.entries(parCategorie).sort((a, b) => b[1] - a[1])[0];
-
-    return {
-      nb: enAttente.length,
-      potentiel: enAttente.reduce((s, c) => s + c.impact_eur, 0),
-      topCategorie: topCategorie ? topCategorie[0] : null,
-    };
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true }));
+      if (error) { console.error('Capital, lecture des décisions :', error); return { ok: false, rows: [] }; }
+      return { ok: true, rows: data || [] };
+    } catch (e) { console.error('Capital, lecture des décisions :', e); return { ok: false, rows: [] }; }
   }
 
-  function fmtEur(v) { return Math.round(v).toLocaleString('fr-FR') + ' €'; }
-  function fmtDate(iso) {
-    if (!iso) return '';
-    const d = new Date(iso + 'T00:00:00');
-    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  }
-  function labelJour(iso) {
-    const auj = new Date().toISOString().slice(0, 10);
-    const hierDate = new Date(); hierDate.setDate(hierDate.getDate() - 1);
-    const hier = hierDate.toISOString().slice(0, 10);
-    if (iso === auj) return "Aujourd'hui";
-    if (iso === hier) return 'Hier';
-    return fmtDate(iso);
-  }
+  // Compte combien de recommandations R2/R3/R4 (Produits/CA) + R5 (Nexus Marge+) restent en attente et quel potentiel elles représentent.
+  // Le calcul est celui d'avant la refonte, inchangé : nexus-conseiller.js::calculerCandidatsProduits (R2/R3/R4) et NexusMarge.ecartsMargeDeLaPeriode (R5).
+  // Seule la lecture change : une erreur de lecture rend { ok: false } (« Source indisponible »), jamais « 0 en attente ».
+  async function chargerOpportunitesNonAppliquees(siteId) {
+    try {
+      NexusSiteRequis.exiger(siteId, 'Capital : opportunités');
+      const [{ data, error }, produitsAppelRes, exclusionsRes, valideesRes] = await Promise.all([
+        fetchAllRowsCapital(() => nexusClient.from('products')
+          .select('categorie, article, ca, marge, periode_debut, periode_fin')
+          .eq('site', siteId)
+          .order('periode_debut', { ascending: false })
+          .order('article', { ascending: true })),
+        nexusClient.from('produits_appel').select('article').eq('site', siteId),
+        nexusClient.from('marge_exceptions').select('article').eq('site', siteId),
+        nexusClient.from('journal_decisions').select('candidate_id, rule_id, periode_reference_debut, periode_reference_fin').eq('site', siteId),
+      ]);
+      if (error || (produitsAppelRes && produitsAppelRes.error) || (exclusionsRes && exclusionsRes.error) || (valideesRes && valideesRes.error)) {
+        console.error('Capital, lecture des opportunités :', error || produitsAppelRes.error || exclusionsRes.error || valideesRes.error);
+        return { ok: false };
+      }
+      if (!data || !data.length) return { ok: true, nb: 0, potentiel: 0, topCategorie: null };
 
-  const LABEL_REGLE = { 'R4-RENFORT-A': 'Renfort', 'R3-HAUSSE': 'Opportunité saisie', 'R2-BAISSE': 'Baisse traitée', 'R5-MARGE-ECART': 'Marge' };
-  function labelRegle(ruleId) { return LABEL_REGLE[ruleId] || ruleId; }
+      const produitsAppel = new Set(((produitsAppelRes && produitsAppelRes.data) || []).map(r => r.article));
+      const rowsBrut = data.filter(r => !produitsAppel.has(r.article));
+      const { periodeAffichage, rowsAffichage } = NexusPeriodes.analyserPeriodes(rowsBrut);
+      if (!periodeAffichage) return { ok: true, nb: 0, potentiel: 0, topCategorie: null };
 
-  const DEF_LEVIERS = [
-    { id: 'R4-RENFORT-A', label: 'Renforts appliqués', fg: 'var(--green)' },
-    { id: 'R3-HAUSSE', label: 'Opportunités saisies', fg: 'var(--cyan)' },
-    { id: 'R2-BAISSE', label: 'Baisses traitées', fg: 'var(--amber)' },
-    { id: 'R5-MARGE-ECART', label: 'Écarts de marge corrigés', fg: 'var(--violet)' },
-  ];
+      const validees = new Set(((valideesRes && valideesRes.data) || []).map(d => d.candidate_id));
+      const fuseau = (typeof nexusFuseauSite === 'function') ? await nexusFuseauSite(SITE_ACTUEL) : null;
+      const candidats = NexusConseiller.calculerCandidatsProduits(rowsBrut, { fuseau })
+        .map(c => ({ candidate_id: c.candidate_id, categorie: c.categorie, impact_eur: c.impact_eur }));
 
-  function calculerLeviers(decisions) {
-    const totaux = {};
-    decisions.forEach(d => {
-      if (!totaux[d.rule_id]) totaux[d.rule_id] = { montant: 0, nb: 0 };
-      totaux[d.rule_id].montant += (d.impact_eur || 0);
-      totaux[d.rule_id].nb += 1;
-    });
-    return DEF_LEVIERS.map(l => ({ ...l, montant: (totaux[l.id] && totaux[l.id].montant) || 0, nb: (totaux[l.id] && totaux[l.id].nb) || 0 }));
-  }
+      const exclusionsManuelles = new Set(((exclusionsRes && exclusionsRes.data) || []).map(r => r.article));
+      NexusMarge.ecartsMargeDeLaPeriode(rowsAffichage, {
+        periode: periodeAffichage, produitsAppel, exclusionsManuelles,
+        decisions: (valideesRes && valideesRes.data) || [],
+      }).forEach(e => {
+        // R5 : une validation vaut pour sa période (drapeau `validee`) ; elle n'est donc plus comptée via l'ensemble `validees` sans période.
+        if (!e.validee) candidats.push({ candidate_id: e.candidate_id, categorie: e.categorie, impact_eur: e.gainPotentiel, r5: true });
+      });
 
-  function calculerSparkline(decisions) {
-    if (!decisions.length) return [];
-    const parMois = {};
-    decisions.forEach(d => {
-      const mois = (d.date || '').slice(0, 7);
-      if (!mois) return;
-      parMois[mois] = (parMois[mois] || 0) + (d.impact_eur || 0);
-    });
-    const mois = Object.keys(parMois).sort();
-    let cumul = 0;
-    return mois.map(m => { cumul += parMois[m]; return { mois: m, cumul }; });
-  }
+      const enAttente = candidats.filter(c => c.r5 || !validees.has(c.candidate_id));
+      const parCategorie = {};
+      enAttente.forEach(c => { parCategorie[c.categorie] = (parCategorie[c.categorie] || 0) + c.impact_eur; });
+      const topCategorie = Object.entries(parCategorie).sort((a, b) => b[1] - a[1])[0];
 
-  function renderSparklineSVG(points, width, height) {
-    if (points.length < 2) return null;
-    const maxV = Math.max(...points.map(p => p.cumul), 1);
-    const minV = Math.min(...points.map(p => p.cumul), 0);
-    const span = (maxV - minV) || 1;
-    const stepX = width / (points.length - 1);
-    const coords = points.map((p, i) => {
-      const x = i * stepX;
-      const y = height - ((p.cumul - minV) / span) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    const dernier = coords[coords.length - 1].split(',');
-    return `<polyline points="${coords.join(' ')}" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${dernier[0]}" cy="${dernier[1]}" r="4" fill="#34D399"/>`;
+      return {
+        ok: true,
+        nb: enAttente.length,
+        potentiel: enAttente.reduce((s, c) => s + c.impact_eur, 0),
+        topCategorie: topCategorie ? topCategorie[0] : null,
+      };
+    } catch (e) { console.error('Capital, lecture des opportunités :', e); return { ok: false }; }
   }
 
-  function calculerDelta(decisions) {
-    const maintenant = new Date();
-    const moisCourant = maintenant.toISOString().slice(0, 7);
-    const moisPrecDate = new Date(maintenant.getFullYear(), maintenant.getMonth() - 1, 1);
-    const moisPrec = moisPrecDate.toISOString().slice(0, 7);
-    const sommeMois = m => decisions.filter(d => (d.date || '').slice(0, 7) === m).reduce((s, d) => s + (d.impact_eur || 0), 0);
-    const actuel = sommeMois(moisCourant);
-    const precedent = sommeMois(moisPrec);
-    if (precedent > 0) {
-      const pct = ((actuel - precedent) / precedent) * 100;
-      return { texte: `${pct >= 0 ? '↑ +' : '↓ '}${Math.abs(pct).toFixed(1).replace('.', ',')} % vs mois précédent`, positif: pct >= 0 };
-    }
-    if (actuel > 0) return { texte: 'Nouveau ce mois-ci', positif: true };
-    return null;
+  function dessiner() {
+    const racine = document.getElementById('racine');
+    ETAT.dessin = true; // le remplacement du contenu fait perdre le focus : ce « focusout » n'est pas un départ de l'utilisateur
+    try {
+      racine.innerHTML = contenu();
+      if (ETAT.focus && racine.querySelector) {
+        const el = racine.querySelector('[data-trace="' + ETAT.focus + '"]');
+        if (el && el.focus) el.focus();
+      }
+      ETAT.focus = null;
+    } finally { ETAT.dessin = false; }
+  }
+  function contenu() {
+    if (!ETAT.decisions) return C.htmlSquelette();
+    if (ETAT.decisions.ok !== true) return C.htmlDecisionsIndisponibles() + C.htmlOpportunites(ETAT.opp);
+    const modele = C.analyser(ETAT.decisions.rows, { fuseau: ETAT.fuseau, aujourdhui: ETAT.aujourdhui, jourDansFuseau: nexusJourDansFuseau });
+    ETAT.modele = modele;
+    if (!modele.nbToutes) return C.htmlSansDate(modele.sansDate) + C.VIDE + C.htmlOpportunites(ETAT.opp);
+    const bulle = ETAT.tip ? { levier: ETAT.tip.levier, texte: C.texteInfobulle(modele, ETAT.tip.levier, ETAT.tip.index), index: ETAT.tip.index } : null;
+    return C.htmlSansDate(modele.sansDate) + C.htmlLeviers(modele, ETAT.filtre)
+      + '<div class="duo">' + C.htmlCourbes(modele, ETAT.filtre, bulle) + C.htmlOpportunites(ETAT.opp) + '</div>'
+      + C.htmlRegistre(modele, ETAT.filtre, ETAT.jours) + C.htmlConseiller(ETAT.opp) + C.LIEN_JOURNAL + C.AIDE;
   }
 
-  function texteConseillerCapital(leviers, opportunites) {
-    const leviersActifs = leviers.filter(l => l.montant > 0).sort((a, b) => b.montant - a.montant);
-    if (!leviersActifs.length) {
-      return "Aucune décision validée pour l'instant — validez vos premières recommandations depuis Cockpit, Produits ou Nexus Marge+ pour commencer à faire grandir votre Capital NEXUS.";
-    }
-    const principal = leviersActifs[0];
-    let texte = `Vos gains proviennent principalement de vos décisions "${principal.label}" (${fmtEur(principal.montant)}).`;
-    if (opportunites && opportunites.nb > 0 && opportunites.topCategorie) {
-      texte += ` Le levier avec le plus de potentiel non exploité concerne actuellement ${opportunites.topCategorie}.`;
-    }
-    return texte;
+  function montrerIndisponible(message) {
+    document.getElementById('racine').innerHTML = '<div class="nd-b"><b>Non disponible :</b> ' + J.esc(message.replace(/^Non disponible : /, '')) + '</div>';
   }
 
-  function moisAbrege(iso) {
-    const d = new Date(iso + '-01T00:00:00');
-    return d.toLocaleDateString('fr-FR', { month: 'short' });
+  // Info-bulle d'un mois : voir NexusCapitalValeur.infobulleSuivante (une seule règle, éprouvée). Le contenu n'est redessiné que si l'état change.
+  function bulle(evt, garderFocus) {
+    const m = ETAT.modele; if (!m) return;
+    const nb = m.axe.length;
+    const suivant = C.infobulleSuivante(ETAT.tip, Object.assign({ nb: nb }, evt));
+    const meme = (!suivant && !ETAT.tip) || (suivant && ETAT.tip && suivant.levier === ETAT.tip.levier && suivant.index === ETAT.tip.index);
+    if (meme) return;
+    ETAT.tip = suivant;
+    ETAT.focus = garderFocus ? evt.levier : null;
+    dessiner();
+  }
+  function indexSous(ev, trace) {
+    // Un toucher sur un point vise ce point ; ailleurs sur la courbe, le mois dont la colonne est la plus proche.
+    const pt = ev.target.closest && ev.target.closest('[data-i]');
+    if (pt) return Number(pt.getAttribute('data-i'));
+    const nb = ETAT.modele.axe.length;
+    const r = trace.getBoundingClientRect ? trace.getBoundingClientRect() : null;
+    if (!r || !r.width || typeof ev.clientX !== 'number') return nb - 1;
+    return Math.max(0, Math.min(nb - 1, Math.round(((ev.clientX - r.left) / r.width) * (nb - 1))));
   }
 
-  function renderRoot(decisions, opportunites) {
-    const root = document.getElementById('root');
-    const disclaimer = document.getElementById('disclaimer');
-    disclaimer.textContent = "Capital NEXUS estime la valeur potentielle identifiée par vos décisions validées, au moment de leur validation — ce n'est pas un chiffre d'affaires vérifié après coup.";
+  const racineEl = document.getElementById('racine');
+  racineEl.addEventListener('click', ev => {
+    const f = ev.target.closest('[data-filtre]');
+    if (f) { ETAT.filtre = f.getAttribute('data-filtre'); ETAT.jours = C.JOURS_REGISTRE; ETAT.tip = null; ETAT.focus = null; dessiner(); return; }
+    if (ev.target.closest('[data-plus]')) { ETAT.jours += C.JOURS_REGISTRE; dessiner(); return; }
+    ETAT.pointeur = false;
+    const t = ev.target.closest('[data-trace]');
+    if (t && ETAT.modele) { bulle({ type: 'toucher', levier: t.getAttribute('data-trace'), index: indexSous(ev, t) }, false); return; }
+    bulle({ type: 'ailleurs' }, false);
+  });
+  // Toucher en dehors de la page : l'info-bulle se ferme aussi (elle n'est jamais collante).
+  if (document.addEventListener) document.addEventListener('click', ev => { if (!(ev.target.closest && ev.target.closest('#racine'))) bulle({ type: 'ailleurs' }, false); });
+  // Un focus donné par la souris ou le doigt n'ouvre rien : c'est le toucher (clic) qui choisit le mois. Seul le clavier ouvre au focus.
+  const pointeur = () => { ETAT.pointeur = true; };
+  racineEl.addEventListener('pointerdown', pointeur);
+  racineEl.addEventListener('mousedown', pointeur);
+  racineEl.addEventListener('focusin', ev => {
+    const t = ev.target.closest && ev.target.closest('[data-trace]');
+    if (t && !ETAT.dessin && !ETAT.pointeur) bulle({ type: 'focus', levier: t.getAttribute('data-trace') }, true);
+  });
+  racineEl.addEventListener('focusout', ev => {
+    const t = ev.target.closest && ev.target.closest('[data-trace]');
+    if (t && !ETAT.dessin) bulle({ type: 'perte', levier: t.getAttribute('data-trace') }, false);
+  });
+  racineEl.addEventListener('keydown', ev => {
+    ETAT.pointeur = false;
+    const t = ev.target.closest && ev.target.closest('[data-trace]');
+    if (!t) return;
+    const levier = t.getAttribute('data-trace');
+    const evt = ev.key === 'ArrowRight' ? { type: 'fleche', delta: 1 } : ev.key === 'ArrowLeft' ? { type: 'fleche', delta: -1 }
+      : ev.key === 'Home' ? { type: 'debut' } : ev.key === 'End' ? { type: 'fin' } : ev.key === 'Escape' ? { type: 'echap' } : null;
+    if (!evt) return;
+    if (ev.preventDefault) ev.preventDefault();
+    bulle(Object.assign({ levier: levier }, evt), ev.key !== 'Escape');
+  });
 
-    const capitalTotal = decisions.reduce((s, d) => s + (d.impact_eur || 0), 0);
-    const delta = calculerDelta(decisions);
-    const points = calculerSparkline(decisions);
-    const leviers = calculerLeviers(decisions);
-    const top3 = [...decisions].sort((a, b) => (b.impact_eur || 0) - (a.impact_eur || 0)).slice(0, 3);
-    const registreTries = [...decisions].sort((a, b) => (b.date + b.heure).localeCompare(a.date + a.heure)).slice(0, 10);
-    const parJour = {};
-    registreTries.forEach(d => { (parJour[d.date] = parJour[d.date] || []).push(d); });
-    const joursOrdonnes = Object.keys(parJour).sort().reverse();
-
-    const moisCourant = new Date().toISOString().slice(0, 7);
-    const decisionsCeMois = decisions.filter(d => (d.date || '').slice(0, 7) === moisCourant);
-    const totalCeMois = decisionsCeMois.reduce((s, d) => s + (d.impact_eur || 0), 0);
-
-    const chartSVG = renderSparklineSVG(points, 150, 70);
-    const miniChartSVG = renderSparklineSVG(points, 130, 70);
-
-    root.innerHTML = `
-      <div class="capital-panel">
-        <div class="capital-row-top">
-          <div class="capital-eyebrow">● Capital NEXUS™</div>
-          <div class="capital-info" title="Somme des impacts estimés de toutes vos décisions validées">i</div>
-        </div>
-        <div class="capital-amount">${capitalTotal > 0 ? '+' : ''}${fmtEur(capitalTotal)}</div>
-        <div class="capital-sub">Valeur identifiée par vos décisions validées</div>
-        <div class="capital-desc">Estimée au moment de la validation de chaque décision — pas encore vérifiée après coup.</div>
-        ${chartSVG ? `<svg class="capital-chart" viewBox="0 0 150 70" fill="none">${chartSVG}</svg>` : ''}
-        ${delta ? `<div class="capital-badge${delta.positif ? '' : ' baisse'}">${delta.texte}</div>` : ''}
-      </div>
-
-      ${renderRoiPremium(decisions)}
-
-      <div class="section">
-        <div class="section-label">Les leviers de valeur</div>
-      </div>
-      <div class="section">
-        <div class="levers-grid">
-          ${leviers.map(l => `
-            <div class="lever-card" style="border-left-color:${l.fg};">
-              <div class="lever-title">${l.label}</div>
-              <div class="lever-amount" style="color:${l.fg};">${fmtEur(l.montant)}</div>
-              <div class="lever-meta">${l.nb} décision${l.nb > 1 ? 's' : ''}</div>
-            </div>`).join('')}
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-label">🏆 Top 3 des décisions les plus rentables</div>
-        ${top3.length ? top3.map((d, i) => `
-          <div class="decision-item">
-            <div class="decision-rank rank-${i + 1}">${i + 1}</div>
-            <div class="decision-body">
-              <div class="decision-title">${d.article || d.categorie || 'Décision'}</div>
-              <div class="decision-meta">${fmtDate(d.date)} · ${labelRegle(d.rule_id)}</div>
-            </div>
-            <div class="decision-amount">+${fmtEur(d.impact_eur || 0)}</div>
-          </div>`).join('') : `<div class="mini-empty">Aucune décision validée pour l'instant.</div>`}
-      </div>
-
-      <div class="section">
-        <div class="two-col">
-          <div class="mini-panel">
-            <div class="mini-label">Évolution de la valeur créée</div>
-            ${miniChartSVG ? `
-              <svg viewBox="0 0 130 70" width="100%" height="70">${miniChartSVG}</svg>
-              <div class="roi-meta" style="display:flex; justify-content:space-between; margin-top:6px; font-family:var(--mono); font-size:10.5px; color:var(--text-dim);">
-                <span>${moisAbrege(points[0].mois)}</span><span>${moisAbrege(points[points.length - 1].mois)}</span>
-              </div>` : `<div class="mini-empty">Historique encore trop court pour un graphique.</div>`}
-          </div>
-          <div class="mini-panel">
-            <div class="mini-label amber">Opportunités non appliquées</div>
-            <div class="opp-number">${opportunites.nb}</div>
-            <div class="opp-desc">recommandation${opportunites.nb > 1 ? 's' : ''} en attente, tous moteurs confondus</div>
-            ${opportunites.nb > 0 ? `<div class="opp-potential">Potentiel ${fmtEur(opportunites.potentiel)}</div>` : ''}
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="advisor-panel">
-          <div class="advisor-avatar"><img src="assets/avatar/nexus-avatar-128.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w, assets/avatar/nexus-avatar-256.png 256w" sizes="44px" alt="Conseiller NEXUS"></div>
-          <div class="advisor-body">
-            <div class="advisor-title">L'avis du conseiller NEXUS</div>
-            <p>${texteConseillerCapital(leviers, opportunites)}</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-label">Registre de la Valeur™</div>
-        ${joursOrdonnes.length ? joursOrdonnes.map(jour => `
-          <div class="journal-day">
-            <div class="journal-date">${labelJour(jour)}</div>
-            ${parJour[jour].map(d => `
-              <div class="journal-entry">
-                <span class="journal-check">✅</span>
-                <span class="journal-text">${(d.recommandation || d.article || 'Décision validée').slice(0, 90)}</span>
-                <span class="journal-amount">+${fmtEur(d.impact_eur || 0)}</span>
-              </div>`).join('')}
-          </div>`).join('') + `
-          <div class="journal-summary">Ce mois-ci, NEXUS estime avoir identifié <b>${fmtEur(totalCeMois)}</b> de valeur supplémentaire grâce à <b>${decisionsCeMois.length} décision${decisionsCeMois.length > 1 ? 's' : ''}</b> validée${decisionsCeMois.length > 1 ? 's' : ''}.</div>`
-          : `<div class="journal-empty">Aucune décision validée pour l'instant — le Registre de la Valeur se remplira au fur et à mesure de vos décisions dans Cockpit, Produits, Nexus Marge+ et l'accueil.</div>`}
-      </div>
-
-      <div class="section" style="margin-top:6px;">
-        <div class="cta-panel">
-          <div class="ct">Voir le détail de chaque décision</div>
-          <div class="cd">Le Journal NEXUS liste toutes vos décisions validées, avec leur contexte complet.</div>
-          <a class="cta-btn" href="NEXUS-Journal-v1.html">Ouvrir le Journal NEXUS →</a>
-        </div>
-      </div>
-    `;
+  // Bandeau : la même image par thème, par le composant partagé (branche « photos »). Absent ou en échec, le bloc est retiré et l'en-tête garde sa couleur.
+  function poserBandeau(siteId) {
+    try {
+      const ban = NexusBanniereStation.html(siteId, { apercu: NexusBanniereStation.apercuDemande(), alt: '',
+        photos: { jour: 'assets/capital/capital-banniere-jour-1600.webp', nuit: 'assets/capital/capital-banniere-nuit-1600.webp' } });
+      if (ban) { document.getElementById('bandeau').innerHTML = ban; NexusBanniereStation.suivreTheme(); }
+    } catch (e) { /* présentation seulement */ }
   }
 
   nexusRequireAuth().then(async employee => {
     if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
-    if (!nexusRequireGestion(employee)) {
-      document.body.innerHTML = '<div style="padding:60px 20px; text-align:center; color:#8A96A5; font-family:sans-serif; background:#0B0F14; min-height:100vh;">Cet écran est réservé aux managers.</div>';
-      return;
-    }
-    SITE_ACTUEL = employee.site_id;
+    // Même garde que les autres pages du créateur : manager, gérant, ou créateur ; l'employé simple est renvoyé à l'Accueil avant toute lecture.
+    if (!nexusRequireGestion(employee, { createur: true })) return;
+    SITE_ACTUEL = employee.site_id; // pour le créateur, nexus-auth.js y a déjà posé le site consulté
     if (!(await NexusForfait.nexusRequireProfessional('NEXUS-Capital-v1.html', SITE_ACTUEL))) return;
-
-    const [decisions, opportunites] = await Promise.all([
-      chargerJournalDecisions(SITE_ACTUEL),
-      chargerOpportunitesNonAppliquees(SITE_ACTUEL),
-    ]);
-    renderRoot(decisions, opportunites);
+    try { NexusSiteRequis.exiger(SITE_ACTUEL, 'Capital'); } catch (e) { montrerIndisponible('aucune station n\'est sélectionnée.'); return; }
+    poserBandeau(SITE_ACTUEL);
+    // Le jour et le mois de la station : fuseau de sites.timezone, jamais la date de l'appareil. Fuseau introuvable : aucun jour ni mois n'est deviné.
+    ETAT.fuseau = await nexusFuseauSite(SITE_ACTUEL);
+    ETAT.aujourdhui = ETAT.fuseau ? nexusJourDansFuseau(new Date(), ETAT.fuseau) : null;
+    if (!ETAT.aujourdhui) { montrerIndisponible('le fuseau de la station est introuvable. Les jours et le mois ne peuvent pas être affichés.'); return; }
+    dessiner();
+    const [decisions, opp] = await Promise.all([chargerJournalDecisions(SITE_ACTUEL), chargerOpportunitesNonAppliquees(SITE_ACTUEL)]);
+    ETAT.decisions = decisions; ETAT.opp = opp; dessiner();
   });
 </script>
 </body>
