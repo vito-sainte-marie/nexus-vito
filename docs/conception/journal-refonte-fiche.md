@@ -233,3 +233,13 @@ Jetons et classes partagées :
 États dans la maquette : un cadre à 1280 en Jour et un en Nuit montrent un rectangle en survol (Décisions), un en focus clavier (Pointages, avec le contour cyan) et une ligne de chronologie survolée. Ces états sont forcés par les classes `demo-survol`, `demo-focus` et `demo-ligne`. Choix : ces classes sont des sélecteurs supplémentaires de la règle du focus (et de la règle de la ligne) ; la règle du survol répète les mêmes déclarations, comme Pulse le fait entre son survol et son focus, et l'épreuve vérifie par calcul que les jeux de déclarations sont identiques entre eux et à ceux lus dans `NEXUS-App-v1.html`.
 
 Limite : tout ceci est vérifié par lecture de la feuille de style, aucun rendu n'a été vu.
+
+## 13. Limite connue : les faits de fin de soirée (recette de Guardian sur la PR 728)
+
+Le Journal range les décisions, les écarts de caisse justifiés et les rappels au jour de la station, d'après l'instant où la base les a enregistrés (`created_at`, `commentaire_le`, `fait_le`). Une décision prise à 21 h 30 heure locale reste donc au bon jour, même si elle est déjà au lendemain en UTC.
+
+Les pointages et les missions terminées ne peuvent pas être rangés ainsi. Leur colonne `date` est une date simple, écrite par l'écran qui enregistre le fait, et cet écran y met le jour UTC de l'appareil. Une mission ou un pointage enregistré vers 20 h ou plus tard en Martinique (UTC-4) porte donc la date du lendemain, et le Journal l'affiche au jour suivant.
+
+Ce n'est pas corrigé dans ce lot : il faudrait modifier les écrans qui écrivent (Missions et Pointage), ce qui est un autre chantier. Un lot séparé, JOUR-STATION-ECRIVAINS, en fera le diagnostic, sans code.
+
+La page le dit en clair dans l'aide « Comment lire ce Journal » : « Un pointage ou une mission enregistré en fin de soirée (vers 20 h ou plus tard) peut apparaître au jour suivant. » La même phrase figure dans la maquette.
