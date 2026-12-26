@@ -2,7 +2,7 @@
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION (section 7, fiche de conception ; sections 3, 12.3, 12.4, 12.6 et 12.10 citées plus bas).
 Page concernée : `NEXUS-Journal-v1.html` (372 lignes, lue sur `origin/production` au commit `056209e6`).
-Statut : proposition pour la revue de Guardian. Aucun code de page n'est écrit. Cette fiche est suivie d'une maquette (autre PR).
+Statut : décisions de Guardian intégrées (revue 8094440777 et mesures sur Test 8094446704, 26/12/2026). Aucun code de page n'est écrit. Cette fiche est suivie d'une maquette (autre PR).
 
 ## 0. Ce que cette fiche ne fait pas
 
@@ -67,8 +67,8 @@ Décision proposée : un seul point d'entrée `exiger` posé une fois au début 
 
 Décision proposée :
 - Lire aussi les comptes inactifs, pour les noms seulement. Colonnes lues : `id, nom, actif`.
-- Les inactifs ne comptent pas dans l'équipe. La synthèse « employés actifs » (voir 3) ne compte que les employés qui ont un pointage ce jour, comme aujourd'hui, donc rien ne change côté calcul.
-- Le nom d'un inactif s'affiche tel quel. Si le compte n'est plus lisible du tout, la phrase dit « Employé supprimé », pas « Employé » (autre sens : l'auteur existe mais n'est pas retrouvé).
+- Les inactifs ne comptent pas dans l'équipe. La synthèse n'a plus de chiffre « employés actifs » (voir 3) : les inactifs n'entrent donc dans aucun compte.
+- Décision de Guardian (Q5) : un compte n'est jamais supprimé, seulement désactivé. Un compte inactif s'affiche avec son nom suivi de « (compte désactivé) » en texte discret. « Compte inconnu » n'apparaît que si aucune ligne `employees` ne correspond à l'identifiant. Jamais « Employé supprimé ». Épreuve avec mutant sur ces deux libellés.
 - Limite : la fiche ne sait pas si la RLS laisse lire les comptes inactifs. À confirmer par l'agent des données.
 
 ### 2.5 Titre de mission non échappé. Exact, et un second oubli.
@@ -88,18 +88,19 @@ Décision proposée : une seule porte. Toute chaîne venue de la base passe par 
 
 - Le sous-titre de la page parle de mémoire et d'historique (pied de page, ligne 127 : « Mémoire, historique et traçabilité »). Chaque requête est bornée au jour courant (lignes 151, 157, 167, 190 à 191, 200 à 201). Il n'y a aucun moyen de voir hier.
 
-Décision proposée : navigation par jour, une seule ligne, « ‹ date › », avec « Aujourd'hui » par défaut.
-- Une ligne à 320 px : la date prend la place restante (`flex:1; min-width:0`), les deux flèches font 44 px (leçon de #716 sur le contrôle de date). Le bouton « Aujourd'hui » apparaît seulement quand le jour affiché n'est pas aujourd'hui ; il ne prend pas une seconde ligne : il remplace le libellé de date par « Revenir à aujourd'hui » sous 360 px si la place manque (à trancher sur maquette).
+Décision : navigation par jour, une seule ligne, « ‹ date › », avec « Aujourd'hui » par défaut.
+- Une ligne à 320 px : la date prend la place restante (`flex:1; min-width:0`), les deux flèches font 44 px (leçon de #716 sur le contrôle de date). Sous 360 px, la date prend sa forme courte (« Sam. 26 déc. ») et « Aujourd'hui » passe sous la date ou en puce séparée (revue 8094440777, point 2).
 - Flèche « › » désactivée sur le jour courant de la station (jamais de demain).
-- Limite de recul : voir 2.6.1.
+- Limite de recul : 90 jours, voir 2.6.1.
 
-#### 2.6.1 Rétention réelle des tables
+#### 2.6.1 Limite d'écran de 90 jours, et rétention
 
-J'ai cherché dans `supabase/migrations/*.sql` toute purge, tâche planifiée ou durée de conservation visant `pointages`, `mission_completions`, `journal_decisions`, `rappels`, `audits_caisse`, `employees`. Je n'en ai trouvé aucune. Je ne peux donc pas écrire « une rétention de N jours existe ». Ce que je peux dire :
-- Le dépôt ne contient aucune purge de ces tables. Ce que fait la base de Production hors dépôt n'est pas vérifié ici (22 migrations sans fichier sont connues, voir la mémoire du projet) : question pour l'agent des données.
-- En l'absence de purge, la limite de 90 jours n'est pas dictée par les données. Elle est dictée par le coût de lecture (six requêtes par jour affiché) et par la lisibilité.
+Décision de Guardian (Q2) : 90 jours de navigation, présentés comme une limite d'écran, pas comme une rétention. À la limite, le texte est « Le Journal remonte jusqu'au JJ/MM. » (la date réelle de la limite, par exemple « Le Journal remonte jusqu'au 28/09. »). La valeur 90 est écrite une fois dans un module, pas dans la page. La rétention réelle des tables est mesurée par Guardian ; elle ne bloque pas ce lot.
 
-Décision proposée : 90 jours de recul maximum, écrits une fois dans un module (pas dans la page), avec l'explication « Le Journal remonte à 90 jours ». Si l'agent des données trouve une rétention plus courte sur une table, la limite devient la plus courte des six et la page le dit (« Les pointages ne sont conservés que 30 jours » sur la catégorie concernée, jamais un zéro). Question ouverte Q2.
+Ce que je sais :
+- Le dépôt ne contient aucune purge des six tables (recherche dans `supabase/migrations/*.sql`).
+- Mesure de Guardian sur Test (8094446704) : `cron.job` ne contient aucune tâche qui touche ces six tables. Aucune purge. Production reste à mesurer.
+- La limite de 90 jours n'est donc pas dictée par les données, mais par le coût de lecture (six requêtes par jour affiché) et la lisibilité.
 
 ### 2.7 Charte : ancien gabarit, emoji, icône ancienne. Exact.
 
@@ -115,7 +116,7 @@ Décision proposée : le canevas A à E de Tempo (`NEXUS-Tempo-v2.html`), jetons
 - Les quatre chiffres de la synthèse sont des comptages d'événements (nombre de décisions, de missions, de pointages, de signaux traités du jour). Aucun n'est un montant calculé.
 - Ces comptages ne sont recalculés nulle part ailleurs : j'ai cherché « Valeur décidée », « Missions faites » et « Employés actifs » dans les pages et modules du dépôt. Les trois libellés n'existent que dans `NEXUS-Journal-v1.html`. Il n'y a donc aucun compteur existant à réutiliser, ni dans Résultats équipe ni ailleurs (Résultats équipe lit `mission_completions`, `NEXUS-Resultats-Equipe-v1.html:134`, mais pour les points, pas pour un compteur du jour).
 - La page ne contient aucune formule : les comptages sont la longueur des listes déjà chargées, calculés au même endroit que les événements. Épreuve de l'absence de formule locale avec un mutant (même schéma que 12.4).
-- Écarté de la synthèse : « Valeur décidée » (somme de `impact_eur`, `NEXUS-Journal-v1.html:304`). C'est la somme d'impacts estimés de décisions ; la mettre à côté de comptages de faits, c'est mélanger des catégories. La valeur reste affichée sur chaque événement de décision, là où elle est lue (comme aujourd'hui, ligne 237). Question ouverte Q3.
+- Écarté de la synthèse : « Valeur décidée » (somme de `impact_eur`, `NEXUS-Journal-v1.html:304`). C'est la somme d'impacts estimés de décisions ; la mettre à côté de comptages de faits, c'est mélanger des catégories. Décision de Guardian (Q3) : retirée de la synthèse. Sur chaque décision, la valeur s'affiche avec son unité et le mot « estimé » : « +120 € estimés », parce que `impact_eur` est un impact estimé. Une baisse ne porte pas de « + » (règle R2-BAISSE de `NEXUS-Journal-v1.html:237`). Épreuve avec mutant : valeur sans « estimé ».
 - Écarté : tout total qui additionnerait décisions, missions, pointages et signaux.
 
 ## 4. La fiche en onze points
@@ -123,12 +124,12 @@ Décision proposée : le canevas A à E de Tempo (`NEXUS-Tempo-v2.html`), jetons
 1. Utilisateur cible : gérant, manager et créateur (avec `{ createur: true }`). Un employé simple n'y entre pas (la garde redirige).
 2. Besoin principal : savoir ce qui s'est réellement passé à la station un jour donné, fait par fait, sans interprétation.
 3. Trois informations à comprendre en premier : le jour affiché, le nombre de faits par catégorie, le dernier fait enregistré.
-4. Actions possibles : changer de jour (jour précédent, jour suivant, aujourd'hui), filtrer par catégorie (toucher un chiffre de la synthèse ou une puce), ouvrir la photo d'une mission quand il y en a une. Aucune écriture.
+4. Actions possibles : changer de jour (jour précédent, jour suivant, aujourd'hui), filtrer par catégorie (une puce), ouvrir la photo d'une mission quand il y en a une. Aucune écriture.
 5. Canevas : Tempo A à E.
    - A : identité (icône `mod-journal`, titre « Journal », sous-titre « Ce qui s'est passé à la station », date en clair, station).
-   - B : synthèse du jour, une ligne en Plex Mono par catégorie (Décisions, Missions, Pointages, Signaux traités), chaque chiffre cliquable pour filtrer.
+   - B : synthèse du jour, une ligne en Plex Mono par catégorie (Décisions, Missions, Pointages, Signaux traités), en lecture seule (pas cliquable).
    - C : Conseiller, écarté (le Journal n'analyse rien et ne juge rien ; un Conseiller le contredirait).
-   - D : filtres en puces de texte (Tout, Décisions, Missions, Pointages, Signaux traités) et navigation par jour.
+   - D : une seule commande de filtre : des puces de texte avec leur chiffre (« Tout 10 », « Décisions 2 », « Missions 2 », « Pointages 4 », « Signaux traités 2 »), qui passent à la ligne sans défilement horizontal, cibles de 44 px ; et la navigation par jour. Revue 8094440777, point 1.
    - E : chronologie, avec la phrase « Le Journal n'analyse rien et ne juge rien » en aide discrète (pas de bandeau).
 6. Composants réutilisés : `nexus-entete.css` (en-tête), `nexus-icones.js` (icône `mod-journal`), `nexus-banniere-station.js` (bannière, voir 5), `nexus-badge-etat.js` seulement si un état de donnée s'affiche (voir 7), `nexusAujourdhuiStation` et `nexusDecalerJour` (`nexus-auth.js`), `NexusSiteRequis` (`nexus-site-requis.js`).
 7. Réservé aux détails : la note de source (aujourd'hui la ligne 322 et son texte sur la migration Pointage du 15/07/2026, qui est un historique de chantier et ne concerne plus le gérant, à retirer), les valeurs de décision, le commentaire d'un écart de caisse.
@@ -140,15 +141,16 @@ Décision proposée : le canevas A à E de Tempo (`NEXUS-Tempo-v2.html`), jetons
 ## 5. Bannière
 
 - Fichiers fournis par le gérant (branche `claude/asset-bandeau-journal`, tête `534a064169f1b89d42f2109c08bc8f5e1cf50075`, relue : six fichiers sous `assets/journal/`, rien d'autre dans la différence avec `production`) : `journal-banniere-{jour,nuit}-{800,1200,1600}.webp`, ratio 3 pour 1. Le sujet est dans la moitié droite, la moitié gauche est un fond uni : le titre se pose à gauche, comme sur Contrôle inventaire. Ces fichiers ne sont pas sur `production` tant que la branche n'est pas fusionnée ; le code de la page ne doit donc pas être mis en ligne avant elle.
-- Le gabarit de Contrôle inventaire (`NEXUS-Inventaire-v1.html:1444`) passe par `NexusBanniereStation.html` avec `photos: { jour, nuit }` et une image unique par thème (`nexus-banniere-station.js:98`). Ce chemin ne gère qu'une taille. Pour les trois largeurs fournies, il faut un `srcset`, que ce chemin n'a pas. Question ouverte Q4 : étendre `nexus-banniere-station.js` ou laisser la bannière du Journal à une seule taille (1600).
+- Mécanisme de Contrôle inventaire, relu : c'est `nexus-banniere-station.js`, appelé par `NEXUS-Inventaire-v1.html:1444` (`NexusBanniereStation.html(site, { photos: { jour, nuit }, alt })`, script chargé ligne 17). Il n'y a pas d'autre mécanisme. Mais cet appel passe par la branche `photos` (`nexus-banniere-station.js:98` à `103`) : UNE image par thème, balise `<img src=... width="1600" height="533">`, sans `srcset`. Le `srcset` 800, 1200 et 1600 existe seulement dans la branche de l'Accueil (`nexus-banniere-station.js:104` à `110`, fonction `srcsetDe` ligne 21), qui impose les photos de l'Accueil (`base()`, ligne 18).
+- Conséquence : « comme Contrôle inventaire » donne une seule image par thème. Pour obtenir aussi le `srcset` demandé, il faudrait une extension additive de la branche `photos` (par exemple une option `srcset` donnant la base de nom). Je ne l'ai pas faite ni décidée : Guardian a dit de n'étendre le module que si c'est celui de Contrôle inventaire, ce qui est le cas, mais l'extension reste à confirmer comme un petit changement de ce module partagé (Accueil, Paye et Inventaire s'en servent). Sans extension, le Journal prend l'image de 1600 px, comme Contrôle inventaire.
 - Repli propre quand l'image ne charge pas (fichier absent ou réseau) : `onerror` retire déjà le bloc de bannière (`nexus-banniere-station.js:102` à `103`). L'en-tête garde sa hauteur de contenu ; rien ne s'affiche de cassé. Épreuve : image absente, l'en-tête reste lisible, aucun lien d'image brisé dans le DOM.
-- La bannière n'est affichée que pour les sites qui en ont une (`siteAvecBanniere`), pas pour les autres : à confirmer sur la maquette.
+- Attention multisite : `siteAvecBanniere` (`nexus-banniere-station.js:29` à `31`) n'accepte que la liste `SITES_BANNIERE_VITO` (ligne 10, un seul site) et le site de Test avec `?apercu_banniere=1`. Le Journal d'un autre site s'affiche donc sans bandeau, avec l'en-tête de repli. C'est le comportement de Contrôle inventaire aujourd'hui ; l'ouverture à tous les sites est un lot futur noté dans ce module (lignes 6 à 9).
 
 ## 6. Ordre de la chronologie
 
 Aujourd'hui : du plus récent au plus ancien (`NEXUS-Journal-v1.html:299`, tri décroissant sur `heure`).
 
-Proposition : garder le plus récent en premier pour le jour courant (on veut savoir ce qui vient de se passer), et passer au chronologique (du plus ancien au plus récent) pour un jour passé, parce qu'on relit alors une journée du début à la fin. L'ordre est dit en une ligne sous le titre de la chronologie (« Du plus récent au plus ancien » ou « Du matin au soir »), jamais implicite. Question ouverte Q1 : un seul ordre pour les deux cas, ou deux ?
+Décision de Guardian (Q1) : un seul ordre, le plus récent en haut, tous les jours, y compris un jour passé. Deux ordres seraient une règle de plus à apprendre. L'ordre reste dit en une ligne sous le titre de la chronologie (« Du plus récent au plus ancien »).
 
 Limites du tri actuel à corriger :
 - Le tri compare des chaînes `HH:MM`. Les signaux traités (caisse, rappels) reçoivent une heure locale de l'appareil (`toLocaleTimeString`, lignes 279 et 290), alors que pointages et missions portent une heure de la base. Selon l'appareil, l'heure d'un signal peut dériver de celle de la station. Proposition : l'heure d'un signal est écrite dans le fuseau de la station (`Intl` avec `sites.timezone`), comme le jour.
@@ -160,7 +162,7 @@ Limites du tri actuel à corriger :
 | --- | --- |
 | Chargement | « Chargement du Journal du jour », sans chiffre ni zéro tant que rien n'est revenu. |
 | Aucune donnée, jour sans fait | Par catégorie : « Aucune décision enregistrée ce jour », « Aucune mission terminée ce jour », « Aucun pointage enregistré ce jour », « Aucun signal traité ce jour ». Pour un jour entier sans fait : « Aucun fait enregistré ce jour ». |
-| Erreur de lecture d'une source | Aujourd'hui la page avale l'erreur (`console.error` puis `return []`, lignes 136, 152, 158, 168, 192, 202) : la page affichera « Aucun pointage » alors que la lecture a échoué. C'est un zéro faux. Proposition : une source qui échoue s'affiche « Non disponible : lecture impossible, rechargez la page », sur sa ligne de synthèse, et la chronologie signale quelle catégorie manque. |
+| Erreur de lecture d'une source | Aujourd'hui la page avale l'erreur (`console.error` puis `return []`, lignes 136, 152, 158, 168, 192, 202) : la page affichera « Aucun pointage » alors que la lecture a échoué. C'est un zéro faux. Décision : une source qui échoue affiche « Source indisponible » dans sa catégorie (sur sa puce et dans la chronologie), jamais « aucun ». Le message dit de recharger la page, et les autres catégories restent affichées. |
 | Fuseau introuvable | « Non disponible : le fuseau de la station est introuvable ». Aucune requête de jour n'est envoyée. |
 | Donnée non fiable | Une heure absente est écrite « Heure inconnue » et classée en fin de liste, jamais « 00:00 ». |
 | Accès refusé | La garde redirige vers l'Accueil avec son message (`nexus-auth.js:528`). |
@@ -186,10 +188,20 @@ Limites du tri actuel à corriger :
 - La base : fuseau réel des sites, contenu des tables, rétention hors dépôt, droits RLS.
 - Le fuseau de session de la base pour les colonnes `timestamptz` (utilisé seulement pour dire que le constat 2.1 est plausible, pas prouvé).
 
-## 10. Questions ouvertes pour Guardian
+## 10. Décisions prises (revue de Guardian 8094440777)
 
-- Q1. Ordre de lecture : deux ordres selon le jour (6) ou un seul.
-- Q2. Rétention réelle des six tables : à demander à l'agent des données ; la limite de 90 jours est une proposition faute de donnée.
-- Q3. « Valeur décidée » : retirée de la synthèse et conservée sur chaque décision. D'accord ?
-- Q4. Bannière : étendre `nexus-banniere-station.js` pour trois largeurs, ou une seule taille.
-- Q5. Compte inactif non retrouvable : « Employé supprimé » est-il le bon mot pour le gérant ?
+- Q1. Un seul ordre, le plus récent en haut, tous les jours.
+- Q2. 90 jours de navigation, limite d'écran et non rétention ; à la limite « Le Journal remonte jusqu'au JJ/MM. » ; rétention réelle mesurée par Guardian, sans bloquer le lot.
+- Q3. « Valeur décidée » retirée de la synthèse ; sur chaque décision, valeur avec unité et le mot « estimé » (« +120 € estimés »).
+- Q4. Même mécanisme que Contrôle inventaire : `nexus-banniere-station.js`, branche `photos` (une image par thème, pas de `srcset`, voir section 5). L'extension au `srcset` 800, 1200, 1600 reste à confirmer par Guardian comme changement additif du module partagé.
+- Q5. Compte désactivé : nom suivi de « (compte désactivé) » en texte discret ; « Compte inconnu » seulement sans ligne `employees` ; jamais « Employé supprimé ».
+- Constats retenus : une source en erreur affiche « Source indisponible » dans sa catégorie ; l'échappement porte sur tous les champs cités en 2.5 ; l'heure d'un signal traité est celle de la station.
+
+## 11. Constats de Guardian sur Test (8094446704, projet de Test, catalogue système, aucune donnée lue)
+
+- `TimeZone` de session = UTC : des bornes sans décalage sont lues en UTC. Le constat 2.1 est confirmé.
+- `journal_decisions.date` et `journal_decisions.heure` sont de type `text`. `pointages.date` et `mission_completions.date` sont `date`. `rappels.fait_le` et `audits_caisse.commentaire_le` sont `timestamptz`. Conséquence pour la page : le jour envoyé à `journal_decisions` est une chaîne `AAAA-MM-JJ` du jour de la station, et son tri par heure compare des chaînes ; le format exact de `heure` dans cette table n'est pas vérifié ici.
+- `cron.job` : aucune tâche ne touche ces six tables. Aucune purge.
+- Politiques SELECT conformes à l'annexe. Point (b) RLS : un employé simple peut lire `journal_decisions` et `rappels` de son site par l'API. Cela va au gérant comme dette de sécurité séparée, hors de ce lot, que la refonte de la page ne corrige pas (la garde de la page n'est pas un droit, voir 2.2).
+- Privilèges `anon` : `select` et `truncate` vrais sur les six tables. Dette d'hygiène pour le lot S, hors de ce lot.
+- Restent à mesurer par Guardian : essais en rôle et fonctions DEFINER qui rendent des lignes de ces tables.
