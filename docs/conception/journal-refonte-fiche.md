@@ -139,9 +139,9 @@ Décision proposée : le canevas A à E de Tempo (`NEXUS-Tempo-v2.html`), jetons
 
 ## 5. Bannière
 
-- Fichiers attendus : `assets/journal/journal-banniere-jour-800.webp`, `-1200.webp`, `-1600.webp`, et les trois `journal-banniere-nuit-*`. Le dossier `assets/journal` n'existe pas aujourd'hui (vérifié). Les images sont à fournir par le gérant ; aucune n'est fabriquée ici.
-- Le gabarit de Contrôle inventaire (`NEXUS-Inventaire-v1.html:1444`) passe par `NexusBanniereStation.html` avec `photos: { jour, nuit }` et une image unique par thème (`nexus-banniere-station.js:98`). Ce chemin ne gère qu'une taille. Pour trois largeurs, il faut un `srcset`, que ce chemin n'a pas. Question ouverte Q4 : étendre `nexus-banniere-station.js` ou laisser la bannière du Journal à une seule taille (1600).
-- Repli propre tant que les images manquent : `onerror` retire déjà le bloc de bannière (`nexus-banniere-station.js:102` à `103`). L'en-tête garde sa hauteur de contenu ; rien ne s'affiche de cassé. Épreuve : image absente, l'en-tête reste lisible, aucun lien d'image brisé dans le DOM.
+- Fichiers fournis par le gérant (branche `claude/asset-bandeau-journal`, tête `534a064169f1b89d42f2109c08bc8f5e1cf50075`, relue : six fichiers sous `assets/journal/`, rien d'autre dans la différence avec `production`) : `journal-banniere-{jour,nuit}-{800,1200,1600}.webp`, ratio 3 pour 1. Le sujet est dans la moitié droite, la moitié gauche est un fond uni : le titre se pose à gauche, comme sur Contrôle inventaire. Ces fichiers ne sont pas sur `production` tant que la branche n'est pas fusionnée ; le code de la page ne doit donc pas être mis en ligne avant elle.
+- Le gabarit de Contrôle inventaire (`NEXUS-Inventaire-v1.html:1444`) passe par `NexusBanniereStation.html` avec `photos: { jour, nuit }` et une image unique par thème (`nexus-banniere-station.js:98`). Ce chemin ne gère qu'une taille. Pour les trois largeurs fournies, il faut un `srcset`, que ce chemin n'a pas. Question ouverte Q4 : étendre `nexus-banniere-station.js` ou laisser la bannière du Journal à une seule taille (1600).
+- Repli propre quand l'image ne charge pas (fichier absent ou réseau) : `onerror` retire déjà le bloc de bannière (`nexus-banniere-station.js:102` à `103`). L'en-tête garde sa hauteur de contenu ; rien ne s'affiche de cassé. Épreuve : image absente, l'en-tête reste lisible, aucun lien d'image brisé dans le DOM.
 - La bannière n'est affichée que pour les sites qui en ont une (`siteAvecBanniere`), pas pour les autres : à confirmer sur la maquette.
 
 ## 6. Ordre de la chronologie
