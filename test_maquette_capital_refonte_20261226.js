@@ -29,8 +29,8 @@ function boutons(src, etiq) {
   return o;
 }
 function lignes(src, etiq) {
-  const c = cadre(src, etiq || 'Jour 390'); const o = []; const re = /<div class="ev[^"]*"><span class="h">(\d\d:\d\d)<\/span><span class="f"><span class="c">([^<]*)<\/span>[^]*?<\/span><span class="v">\+([\d ]+) € estimés<\/span><\/div>/g; let m;
-  while ((m = re.exec(c))) o.push({ heure: m[1], levier: m[2], valeur: num(m[3]) });
+  const c = cadre(src, etiq || 'Jour 390'); const o = []; const re = /<div class="ev[^"]*" data-levier="([^"]*)"><span class="h">(\d\d:\d\d)<\/span><span class="f">([^]*?)<\/span><span class="v">([^<]*)<\/span><\/div>/g; let m;
+  while ((m = re.exec(c))) o.push({ heure: m[2], levier: m[1], texte: m[3], v: m[4], valeur: num(m[4]) });
   return o;
 }
 const LEVIERS = ['Renforts', 'Opportunités saisies', 'Baisses traitées', 'Écarts de marge'];
@@ -181,9 +181,61 @@ t('registre : les plus récentes en haut, regroupé par jour de la station, libe
   for (const m of c.matchAll(/<div class="jr">([^<]*)|<span class="h">(\d\d:\d\d)<\/span>/g)) { if (m[1]) { cur = m[1]; par[cur] = []; } else par[cur].push(m[2]); }
   Object.values(par).forEach(h => assert.deepStrictEqual(h, h.slice().sort().reverse()));
 });
-t('chaque valeur de ligne porte « estimés », jamais un gain nu', () => {
-  assert.ok(!/<span class="v">\+[\d ]+ €<\/span>/.test(H));
-  assert.ok(lignes(H).length === 6);
+const SANS_PLUS = c => !/\+\s?\d[\d ]* €/.test(nu(corps(c)));
+const FORME = c => lignes(c).length === 6 && lignes(c).every(r => r.levier === 'Baisses traitées' ? /^baisse constatée [\d ]+ €$/.test(r.v) : /^[\d ]+ € estimés$/.test(r.v));
+t('registre : aucun « + » devant un montant (il se lit comme un gain), nulle part dans la maquette', () => {
+  assert.ok(SANS_PLUS(H));
+  assert.ok(!/<span class="v">\+/.test(H));
+});
+t('registre : « 450 € estimés », et « baisse constatée 160 € » pour Baisses traitées', () => {
+  assert.ok(FORME(H));
+  const r = lignes(H).find(x => x.levier === 'Baisses traitées');
+  assert.ok(r && r.v === 'baisse constatée 160 €', r && r.v);
+  assert.strictEqual(lignes(H)[0].v, '450 € estimés');
+  ['Jour 390', 'Nuit 390', 'Jour 320', 'Nuit 320', 'Jour 1280', 'Nuit 1280'].forEach(e => assert.ok(lignes(H, e).every(x => x.levier === 'Baisses traitées' ? /^baisse constatée/.test(x.v) : /estimés$/.test(x.v)), e));
+});
+t('registre : aucune étiquette de levier sur la ligne, le titre le dit déjà', () => {
+  assert.ok(!/<span class="c">/.test(H));
+  assert.ok(!/\.ev \.c\{/.test(css(H)));
+  lignes(H).forEach(r => assert.ok(!r.texte.startsWith(r.levier), r.texte));
+});
+// Mise en page des lignes, calculée sur la feuille de style : nombre de colonnes par largeur de cadre (390 et 320 : celles du téléphone, 1280 : bureau).
+function colonnes(tpl) { return tpl.replace(/minmax\([^)]*\)/g, 'x').trim().split(/\s+/).length; }
+function colonnesLigne(src, cls) {
+  const c = css(src); const base = c.match(/(?:^|\n)\.ev\{grid-template-columns:([^}]*)\}/); const bur = c.match(/\.d \.ev\{grid-template-columns:([^}]*)\}/);
+  assert.ok(base && bur, 'règles .ev introuvables');
+  return colonnes(cls === 'd' ? bur[1] : base[1]);
+}
+function colMontant(src, cls) {
+  const c = css(src); const base = c.match(/\.ev \.v\{grid-column:([^;]*);text-align:([^;]*);white-space:([^}]*)\}/); const bur = c.match(/\.d \.ev \.v\{grid-column:([^;]*);text-align:([^;]*);white-space:([^}]*)\}/);
+  assert.ok(base && bur);
+  return cls === 'd' ? bur.slice(1) : base.slice(1);
+}
+const MEP = c => colonnesLigne(c, 'm390') === 2 && colonnesLigne(c, 'm320') === 2 && colonnesLigne(c, 'd') === 3 && colMontant(c, 'm390').join() === '2,left,normal' && colMontant(c, 'd').join() === 'auto,right,nowrap' && !/\.m320 \.ev/.test(css(c));
+t('lignes du registre : dès 390, titre ligne 1 et montant ligne 2 (deux colonnes), comme à 320 ; colonne montant à droite au bureau seulement', () => {
+  assert.strictEqual(colonnesLigne(H, 'm390'), 2);
+  assert.strictEqual(colonnesLigne(H, 'm320'), 2);
+  assert.strictEqual(colonnesLigne(H, 'd'), 3);
+  assert.deepStrictEqual(colMontant(H, 'm390'), ['2', 'left', 'normal'], 'montant sous le titre, colonne 2, aligné à gauche');
+  assert.deepStrictEqual(colMontant(H, 'd'), ['auto', 'right', 'nowrap']);
+  assert.ok(!/\.m320 \.ev/.test(css(H)), 'aucune règle propre à 320 : même mise en page que 390');
+  assert.ok(MEP(H));
+});
+const FIN = c => ['Jour 390', 'Nuit 390', 'Jour 320', 'Nuit 320', 'Jour 1280', 'Nuit 1280', 'Filtre Renforts', 'Levier sans décision', 'Opportunités indisponibles', 'Bandeau absent'].every(e => {
+  const m = cadre(c, e).match(/<div class="fin" data-fin="(\d+)"><b>([^<]*)<\/b><span>estimés<\/span><\/div>/);
+  return m && Number(m[1]) === total(c, e) && num(m[2]) === total(c, e) && Number(m[1]) === cumul(c, e)[cumul(c, e).length - 1];
+});
+t('courbe : la dernière valeur cumulée, avec « estimés », est écrite au bout de la ligne et égale au total des leviers du même cadre', () => {
+  assert.ok(FIN(H));
+  assert.ok(/\.courbe \.fin b\{font:600 13px\/1\.3 var\(--t-mono\)/.test(css(H)), 'Plex Mono');
+  assert.ok(/\.courbe \.fin b\{[^}]*color:var\(--t-text\)/.test(css(H)), 'jeton texte');
+  const c = cadre(H, 'Jour 390');
+  assert.ok(c.indexOf('</svg><div class="fin"') > 0, 'la valeur suit la ligne, dans la même rangée');
+  assert.ok(/\.courbe \.trace\{display:flex;align-items:flex-start/.test(css(H)));
+});
+t('courbe : pas d\'axe des ordonnées, points ronds (le dessin garde ses proportions), un point par mois', () => {
+  assert.ok(!/<text|class="yax"|preserveAspectRatio/.test(H));
+  assert.strictEqual((cadre(H, 'Jour 390').match(/<circle /g) || []).length, 6);
 });
 t('messages exacts : source indisponible nomme la source, jamais « aucune » ni « 0 »', () => {
   const d = cadre(H, 'Décisions indisponibles');
@@ -356,8 +408,22 @@ garde('mutant : la tendance est fausse', H, c => cadre(c, 'Jour 390').includes('
 garde('mutant : décembre de la courbe ne vaut plus ce mois-ci', H, c => { const k = cumul(c); return k[5] - k[4] === num(cadre(c, 'Jour 390').match(/data-mois="(\d+)"/)[1]); }, 'data-cumul="1900,4200,6600,9380,10840,12480"', 'data-cumul="1900,4200,6600,9380,10840,12500"');
 garde('mutant : courbe qui décroît', H, c => { const k = cumul(c); return k.slice().sort((a, b) => a - b).join() === k.join(); }, 'data-cumul="1900,4200,6600,9380,10840,12480"', 'data-cumul="1900,4200,6600,9380,12480,10840"');
 garde('mutant : la baisse présentée comme un gain (note retirée)', H, c => cadre(c, 'Jour 390').includes('montant de la baisse constatée, pas un gain'), 'Baisses traitées : montant de la baisse constatée, pas un gain.', '');
-garde('mutant : valeur de ligne sans « estimés »', H, c => !/<span class="v">\+[\d ]+ €<\/span>/.test(c), '<span class="v">+450 € estimés</span>', '<span class="v">+450 €</span>');
-garde('mutant : le filtre laisse passer un autre levier', H, c => lignes(c, 'Filtre Renforts').every(r => r.levier === 'Renforts'), 'Renforts, du plus récent au plus ancien</div><div class="chrono">', 'Renforts, du plus récent au plus ancien</div><div class="chrono"><div class="ev"><span class="h">20:00</span><span class="f"><span class="c">Baisses traitées</span>x</span><span class="v">+1 € estimés</span></div>');
+garde('mutant : un « + » devant un montant estimé du registre', H, SANS_PLUS, '<span class="v">450 € estimés</span>', '<span class="v">+450 € estimés</span>');
+garde('mutant : un « + » dans un autre état de la maquette', H, SANS_PLUS, 'Afficher plus', 'Afficher plus +120 €');
+garde('mutant : un montant de Baisses traitées sans « baisse constatée »', H, FORME, 'baisse constatée 160 €', '160 € estimés');
+garde('mutant : une valeur de ligne sans « estimés »', H, FORME, '<span class="v">450 € estimés</span>', '<span class="v">450 €</span>');
+garde('mutant : étiquette du levier réintroduite sur la ligne', H, c => !/<span class="c">/.test(c), '<span class="f">Renfort appliqué', '<span class="f"><span class="c">Renforts</span>Renfort appliqué');
+garde('mutant : colonne montant à 390 (trois colonnes)', H, MEP, '.ev{grid-template-columns:52px minmax(0,1fr)}', '.ev{grid-template-columns:52px minmax(0,1fr) auto}');
+garde('mutant : montant à droite à 390', H, MEP, '.ev .v{grid-column:2;text-align:left;white-space:normal}', '.ev .v{grid-column:2;text-align:right;white-space:normal}');
+garde('mutant : règle propre à 320 réintroduite', H, MEP, '.d .ev{grid-template-columns', '.m320 .ev{grid-template-columns:52px minmax(0,1fr)}\n.d .ev{grid-template-columns');
+garde('mutant : bureau sans colonne montant', H, MEP, '.d .ev{grid-template-columns:52px minmax(0,1fr) auto}', '.d .ev{grid-template-columns:52px minmax(0,1fr)}');
+garde('mutant : la valeur au bout de la courbe diffère du total', H, FIN, '<div class="fin" data-fin="12480"><b>12 480 €</b>', '<div class="fin" data-fin="12480"><b>12 380 €</b>');
+garde('mutant : la valeur au bout de la courbe sans « estimés »', H, FIN, '<b>12 480 €</b><span>estimés</span>', '<b>12 480 €</b><span></span>');
+garde('mutant : data-fin différent de la courbe', H, FIN, 'data-fin="12480"', 'data-fin="12500"');
+garde('mutant : axe des ordonnées ajouté', H, c => !/<text|class="yax"/.test(c), '<polyline points', '<text x="0" y="10">12 000</text><polyline points');
+garde('mutant : dessin déformé (proportions libres)', H, c => !/preserveAspectRatio/.test(c), 'role="img" aria-label="Valeur estimée cumulée', 'preserveAspectRatio="none" role="img" aria-label="Valeur estimée cumulée');
+garde('mutant : valeur de courbe en couleur dure', H, c => /\.courbe \.fin b\{[^}]*color:var\(--t-text\)/.test(css(c)), '.courbe .fin b{font:600 13px/1.3 var(--t-mono);font-variant-numeric:tabular-nums;color:var(--t-text)}', '.courbe .fin b{font:600 13px/1.3 var(--t-mono);font-variant-numeric:tabular-nums;color:#34D399}');
+garde('mutant : le filtre laisse passer un autre levier', H, c => lignes(c, 'Filtre Renforts').every(r => r.levier === 'Renforts'), 'Renforts, du plus récent au plus ancien</div><div class="chrono">', 'Renforts, du plus récent au plus ancien</div><div class="chrono"><div class="ev" data-levier="Baisses traitées"><span class="h">20:00</span><span class="f">x</span><span class="v">1 € estimés</span></div>');
 garde('mutant : source des décisions indisponible affichée avec un total', H, c => !/data-total/.test(cadre(c, 'Décisions indisponibles')), '<b>Source indisponible :</b> décisions.', '<div class="gros" data-total="0">0 €</div><b>Source indisponible :</b> décisions.');
 garde('mutant : opportunités indisponibles affichées « 0 »', H, c => !/data-nb/.test(cadre(c, 'Opportunités indisponibles')), '<b>Source indisponible :</b> opportunités.', '<div class="gros2" data-nb="0">0</div><b>Source indisponible :</b> opportunités.');
 garde('mutant : fuseau introuvable affiche quand même un total', H, c => !/data-total/.test(cadre(c, 'Fuseau introuvable')), 'le fuseau de la station est introuvable', 'le fuseau de la station est introuvable<span data-total="1"></span>');
