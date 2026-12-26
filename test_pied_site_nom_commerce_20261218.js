@@ -34,7 +34,7 @@ async function epreuves(bloc) {
     assert.ok(!/site-fictif|Commerce non identifié/.test(r.texte), 'jamais l\'identifiant du site');
   }
 }
-const pages = ['Apprentissage', 'Assignations', 'Campagne', 'Carburant-Reception', 'Carburants-Pilotage', 'Carburants', 'Centre-Intelligence', 'FDJ-Analyse', 'FDJ-Manager', 'FDJ', 'Home-Concept', 'Inventaire-Manager', 'Inventaire', 'Journal', 'Mon-Evolution', 'Parametres-Inventaire', 'Parametres-Rappels', 'Progression', 'Radar-Manager', 'Rapport', 'Rayon', 'Resultats-Equipe', 'Tempo', 'Tracabilite', 'Produits', 'Pointage', 'Prise-De-Poste'].map(p => `NEXUS-${p}-v1.html`);
+const pages = ['Apprentissage', 'Assignations', 'Campagne', 'Carburant-Reception', 'Carburants-Pilotage', 'Carburants', 'Centre-Intelligence', 'FDJ-Analyse', 'FDJ-Manager', 'FDJ', 'Home-Concept', 'Inventaire-Manager', 'Inventaire', 'Mon-Evolution', 'Parametres-Inventaire', 'Parametres-Rappels', 'Progression', 'Radar-Manager', 'Rapport', 'Rayon', 'Resultats-Equipe', 'Tempo', 'Tracabilite', 'Produits', 'Pointage', 'Prise-De-Poste'].map(p => `NEXUS-${p}-v1.html`);
 const GROUPE = /<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"><\/span><\/span>/;
 function pagesOk(lirePage) {
   pages.forEach(p => {
@@ -46,7 +46,7 @@ function pagesOk(lirePage) {
 }
 (async () => {
   await epreuves(BLOC); ok(true, 'nom présent, sans nom (absent, vide, espaces, nul, erreur) : « NEXUS … » seul, une seule lecture');
-  pagesOk(lire); ok(true, 'les 24 pages de la liste et trois pages déjà équipées portent le même balisage');
+  pagesOk(lire); ok(true, 'les 23 pages de la liste (le Journal a quitté la liste le 26/12/2026 : le nom est sur sa ligne d identité) et trois pages déjà équipées portent le même balisage');
   ok(!/\|\|\s*siteId|Commerce non identifié/.test(BLOC), 'plus aucun repli sur l\'identifiant du site dans nexus-auth.js');
   // Mutants
   const sans = (s, x, y) => { assert.ok(s.includes(x), 'ancre absente : ' + x); return s.replace(x, y); };
@@ -58,6 +58,6 @@ function pagesOk(lirePage) {
   await muter('un nom d\'espaces est affiché', () => epreuves(sans(BLOC, 'return data.nom_entreprise.trim();', 'return data.nom_entreprise;')));
   await muter('une erreur de lecture affiche un nom', () => epreuves(sans(BLOC, 'if (error || !data ||', 'if (!data ||')));
   await muter('un pied revient en texte brut', () => pagesOk(p => p === 'NEXUS-Tempo-v1.html' ? lire(p).replace(/<span class="nexus-pied-site" hidden>[\s\S]*?<\/span><\/span>/, ' · Commerce Fictif') : lire(p)));
-  await muter('le séparateur sort du groupe masqué', () => pagesOk(p => p === 'NEXUS-Journal-v1.html' ? lire(p).replace('<span class="nexus-pied-site" hidden> · ', ' · <span class="nexus-pied-site" hidden>') : lire(p)));
+  await muter('le séparateur sort du groupe masqué', () => pagesOk(p => p === 'NEXUS-Inventaire-v1.html' ? lire(p).replace('<span class="nexus-pied-site" hidden> · ', ' · <span class="nexus-pied-site" hidden>') : lire(p)));
   console.log(n + ' épreuves OK');
 })().catch(e => { console.error(e); process.exit(1); });

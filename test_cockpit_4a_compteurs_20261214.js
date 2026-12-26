@@ -53,7 +53,7 @@ ok(/if \(g === 'developper'\) corps = noteVentesAnciennes/.test(pc) && /Signaux 
 ok(/RAPPEL_SEUIL_ORGANISER_JOURS = 7/.test(lire('nexus-conseiller.js')), 'A1 : un rappel à plus de 7 jours va dans « À venir »');
 ok(!/\.from\(|\.rpc\(|insert\(|update\(|upsert\(|delete\(/.test(sansComm(lire('nexus-conseiller-cycle.js'))), 'le module de mesure ne lit ni n\'écrit rien');
 ok(/R2-BAISSE': \{ cle: 'perte', libelle: "Baisse de chiffre d'affaires" \}/.test(lire('nexus-impact-natures.js')) && !/Perte constat/.test(lire('nexus-impact-natures.js')), 'libellé R2 : « Baisse de chiffre d\'affaires », jamais « Perte constatée »');
-ok(/\$\{d\.rule_id === 'R2-BAISSE' \? '' : '\+'\}/.test(lire('NEXUS-Journal-v1.html')), 'Journal : pas de « + » devant une baisse');
+ok(/r\.rule_id === 'R2-BAISSE' \? '' : '\+'/.test(lire('nexus-journal-jour.js')), 'Journal : pas de « + » devant une baisse');
 ok(/baisse de chiffre d'affaires du même ordre/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && /à durée égale/.test(lire('NEXUS-Centre-Intelligence-v1.html')) && !/une perte supplémentaire/.test(lire('NEXUS-Centre-Intelligence-v1.html')), 'Centre d\'Intelligence : « baisse de chiffre d\'affaires à durée égale », jamais « perte »');
 ok(/IMPORT_CADENCE = data;\s*renderPlansAction\(\);/.test(pc), '4a-bis : la réponse de la cadence arrive après le premier rendu, elle relance le rendu des groupes (cause de l\'absence du bandeau en Production)');
 // ouverture : aucune requête nouvelle dans la page

@@ -25,6 +25,8 @@ attenduL1.find(x => x.nom === 'Performer').items.unshift(ligne('NEXUS-Rayon-v1.h
 const RETIRES = ['NEXUS-Centre-Intelligence-v1.html', 'NEXUS-Scanner-v1.html', 'NEXUS-Scanner-Stock-v1.html'];
 RETIRES.forEach(h => { const m = N.parHref(h); assert.ok(m && m.retire === true && m.id && m.href === h, h + ' : entrée gardée au registre, retire: true'); });
 attenduL1.forEach(g => { g.items = g.items.filter(i => !RETIRES.includes(i.href)); });
+// E5 (JOURNAL-REFONTE, 26/12/2026, décision du gérant) : la description du Journal devient « Ce qui s'est passé à la station ». L'instantané figé n'est pas modifié, l'écart est posé ici, en toutes lettres, et déclaré.
+attenduL1.forEach(g => g.items.forEach(i => { if (i.href === 'NEXUS-Journal-v1.html') i.desc = 'Ce qui s\'est passé à la station'; }));
 assert.strictEqual(j(N.groupesMenu()), j(attenduL1)); ok('menu latéral : identique à la production, au seul écart E2 (Centre d\'Intelligence, Rayon) près ; Optima n\'y figure pas (E3)');
 const attenduL3 = REF.L3.concat([
   { label: 'Boîte de réception', desc: N.parHref('NEXUS-Boite-Reception-v1.html').desc, href: 'NEXUS-Boite-Reception-v1.html', role: 'manager', forfait: 'professional' },

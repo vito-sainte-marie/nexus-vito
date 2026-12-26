@@ -12,360 +12,262 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NEXUS">
-<meta name="theme-color" content="#0B0F14">
+<meta name="theme-color" content="#07131E">
 <title>NEXUS — Journal</title>
+<script src="nexus-theme.js?v=20261214-1600"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
+<script src="nexus-badge-etat.js?v=20261221-cc3"></script>
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-site-requis.js?v=20261127-0100"></script>
+<script src="nexus-banniere-station.js"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261220ico"></script>
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
+<script src="nexus-journal-jour.js?v=20261226-jr1"></script>
 <style>
+  /* Jetons Tempo V2 (mêmes valeurs que la page Tempo V2 et que la maquette du Journal). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
   :root{
-    --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
-    --text:#EDF1F5; --text-mid:#8A96A5; --text-dim:#57626F;
-    --green:#34D399; --green-dim:#153629;
-    --amber:#F5A623; --amber-dim:#3A2E14;
-    --red:#F0575A; --red-dim:#3A1D1F;
-    --cyan:#4FC3D9; --gold:#D4AF37;
-    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+    --t-bg:#07131E; --t-panel:#0D202E; --t-raised:#0F2433; --t-line:#254354;
+    --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A;
+    --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
+    --cyan-rgb:36,216,227; --shadow-rgb:0,0,0;
   }
-  *{box-sizing:border-box; margin:0; padding:0;}
-  html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
-  body{display:flex; justify-content:center; min-height:100vh;}
-  .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
-
-  .header{padding:20px 20px 14px; position:relative;}
-  .menu-btn{
-    position:absolute; top:18px; right:18px; display:flex; align-items:center; gap:6px;
-    font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:0.03em; text-transform:uppercase;
-    color:var(--cyan); background:rgba(79,195,217,0.1); border:1px solid rgba(79,195,217,0.3);
-    border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap; z-index:5;
+  :root[data-theme="jour"]{
+    --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3; --t-text:#0F172A; --t-mid:#475569;
+    --t-cyan:#0B7285; --t-green:#047857; --t-amber:#B45309;
+    --cyan-rgb:11,114,133; --shadow-rgb:15,23,42;
   }
-  .menu-btn:active{background:rgba(79,195,217,0.2);}
-  .header-row{display:flex; align-items:center; gap:13px; padding-right:70px;}
-  .header-icon{width:46px; height:46px; border-radius:13px; object-fit:cover; flex-shrink:0; box-shadow:0 0 0 1px rgba(79,195,217,0.25) inset;}
-  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--cyan);}
-  .title{font-size:19px; font-weight:600; margin-top:2px;}
-  .subtitle{font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:4px;}
-  .divider{height:1px; background:var(--hairline); margin:0 20px;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--t-bg);color:var(--t-text);font:14px/1.45 var(--t-sans);min-height:100vh}
+  body{display:flex;justify-content:center;font-variant-numeric:tabular-nums}
+  [hidden]{display:none!important}
+  /* Les règles de survol reprises de Pulse lisent --text, --panel et --cyan : alias vers les jetons de la page. */
+  .app{--text:var(--t-text);--panel:var(--t-panel);--cyan:var(--t-cyan);width:100%;max-width:1280px;min-height:100vh;display:flex;flex-direction:column;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  a{color:inherit;text-decoration:none}
 
-  .registre-tag{
-    display:flex; align-items:center; gap:8px; margin:14px 20px 0; padding:9px 12px;
-    background:var(--panel-raised); border:1px dashed var(--hairline); border-radius:8px;
-    font-size:11px; color:var(--text-dim); line-height:1.5;
+  /* A : identité. Le fond du bandeau est la couleur du panneau : sans image (ou image absente), l'en-tête reste complet. */
+  .eh{position:relative;background:var(--t-panel);border-bottom:1px solid var(--t-line);aspect-ratio:3/1;min-height:112px;overflow:hidden}
+  .eh .ph{position:absolute;inset:0}
+  .eh .ph .am-banniere{position:absolute;inset:0;overflow:hidden}
+  .eh .ph .am-banniere img{width:100%;height:100%;object-fit:cover;object-position:100% 50%;display:block}
+  .eh .corps{position:relative;z-index:1;height:100%;max-width:50%;padding:12px 12px 12px 16px;display:flex;flex-direction:column;justify-content:center}
+  .sstitre.sous{display:none}
+  .surtitre{font:600 12px/1.2 var(--t-sans);color:var(--t-cyan)}
+  .titre{font:600 22px/1.2 var(--t-sans);margin:4px 0 0;color:var(--t-text)}
+  .sstitre{font:500 12.5px/1.35 var(--t-sans);color:var(--t-mid);margin:3px 0 0}
+  .idj{padding:8px 16px 0;font:500 12.5px var(--t-mono);color:var(--t-mid)}
+  .idj:has(.nexus-nom-commerce:empty){display:none}
+  .corps-p{padding:8px 16px 16px;display:flex;flex-direction:column;gap:10px}
+  @media (max-width:359px){
+    .sstitre.in{display:none}
+    .sstitre.sous{display:block;padding:8px 16px 0;margin:0}
+  }
+  @media (min-width:900px){
+    .eh{aspect-ratio:auto;height:200px}
+    .eh .corps{max-width:520px;padding:0 28px}
+    .idj{padding:10px 28px 0}
+    .corps-p{padding:8px 28px 28px}
   }
 
-  .section{padding:16px 20px;}
-  .card{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:18px; margin-bottom:14px;}
-  .section-label{font-family:var(--mono); font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
-  .section-label::after{content:''; flex:1; height:1px; background:var(--hairline);}
+  /* D : navigation par jour, une seule ligne */
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .fl{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--t-line);border-radius:8px;background:var(--t-raised);color:var(--t-text);font:600 18px var(--t-sans);cursor:pointer}
+  .nav .fl.off{color:var(--t-mid);opacity:.5;cursor:default}
+  .nav .fl:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px}
+  .nav .dt{flex:1;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--t-line);border-radius:8px;background:var(--t-panel);font:600 14px var(--t-sans);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 8px}
+  .nav .dt .court{display:none}
+  .nav .dt small{display:none;font:500 12px var(--t-sans);color:var(--t-mid);margin-left:6px}
+  .rel{font:500 12px var(--t-sans);color:var(--t-mid);margin:-4px 0 0;text-align:center}
+  @media (max-width:359px){
+    .nav .dt .long{display:none}
+    .nav .dt .court{display:inline}
+  }
+  @media (min-width:900px){
+    .nav{max-width:420px}
+    .nav .dt small{display:inline}
+    .rel{display:none}
+  }
 
-  .hero-stat-row{display:flex; gap:14px;}
-  .hero-stat{flex:1; text-align:center; padding:14px 6px; background:var(--panel-raised); border-radius:10px;}
-  .hero-stat b{display:block; font-family:var(--mono); font-size:20px; color:var(--gold); text-shadow:0 0 14px rgba(212,175,55,0.25);}
-  .hero-stat span{font-family:var(--mono); font-size:9px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.03em;}
+  /* B : les cinq rectangles sont la synthèse du jour ET la seule commande de filtre (bouton à état). Rayon 12 px : carte de la charte, aucun jeton n'existe. */
+  .puces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 0}
+  .puce{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:2px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);color:var(--t-text);text-align:left;font-family:var(--t-sans);position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 160ms ease-out, box-shadow 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out}
+  .puce.tout{grid-column:1 / -1}
+  .puce .lb{font:600 13px/1.3 var(--t-sans);color:var(--t-mid);min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .puce .n{font:600 20px/1.2 var(--t-mono);font-variant-numeric:tabular-nums;color:var(--t-text)}
+  .puce .n.nd{font:600 13px/1.3 var(--t-sans);color:var(--nbe-verifier,var(--t-amber))}
+  .puce[aria-pressed="true"]{background:color-mix(in srgb,var(--nbe-accent,var(--t-cyan)) 14%,var(--t-panel));border-color:var(--nbe-accent,var(--t-cyan));box-shadow:inset 0 0 0 1px var(--nbe-accent,var(--t-cyan))}
+  .puce[aria-pressed="true"] .lb{color:var(--t-text)}
+  @media (min-width:900px){
+    .puces{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .puce.tout{grid-column:auto}
+  }
+  /* Survol et focus : les règles de Pulse (NEXUS-App-v1.html:573-628), reprises sans nouvel effet. L'état actif est exclu (:not) : ni saut ni changement de fond. */
+  @media (hover:hover){
+    .puce:not([aria-pressed="true"]):hover{
+      transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);
+      box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+      background:color-mix(in srgb, var(--text) 4%, var(--panel));
+    }
+    :root[data-theme="jour"] .puce:not([aria-pressed="true"]):hover{
+      box-shadow:0 8px 18px rgba(var(--shadow-rgb),0.14), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+      background:color-mix(in srgb, var(--cyan) 6%, var(--panel));
+    }
+  }
+  .puce:not([aria-pressed="true"]):focus-visible{
+    transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);
+    box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+    background:color-mix(in srgb, var(--text) 4%, var(--panel));
+  }
+  :root[data-theme="jour"] .puce:not([aria-pressed="true"]):focus-visible{
+    box-shadow:0 8px 18px rgba(var(--shadow-rgb),0.14), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);
+    background:color-mix(in srgb, var(--cyan) 6%, var(--panel));
+  }
+  .puce:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  /* Lignes de la chronologie : survol plus léger, fond seul, sous la requête de survol des appareils à souris (les lignes ne sont pas cliquables). */
+  @media (hover:hover){ .ev:hover{background:color-mix(in srgb, var(--text) 4%, var(--panel))} }
+  @media (prefers-reduced-motion:reduce){
+    .puce{transition:border-color 0ms, box-shadow 0ms, background-color 0ms}
+    .puce:not([aria-pressed="true"]):hover, .puce:not([aria-pressed="true"]):focus-visible{transform:none}
+  }
 
-  .filters{display:flex; gap:6px; padding:2px 20px 12px; overflow-x:auto;}
-  .filter-tab{flex-shrink:0; padding:7px 13px; border-radius:20px; font-size:11.5px; font-weight:600; background:var(--panel); border:1px solid var(--hairline); cursor:pointer; color:var(--text-mid); white-space:nowrap;}
-  .filter-tab.active{background:rgba(79,195,217,0.12); border-color:var(--cyan); color:var(--cyan);}
-
-  .timeline{position:relative; padding-left:20px;}
-  .timeline::before{content:''; position:absolute; left:5px; top:6px; bottom:6px; width:1px; background:var(--hairline);}
-  .tl-entry{position:relative; padding-bottom:16px;}
-  .tl-entry:last-child{padding-bottom:0;}
-  .tl-dot{position:absolute; left:-20px; top:3px; width:10px; height:10px; border-radius:50%; background:var(--panel-raised); border:2px solid var(--text-dim);}
-  .tl-dot.dot-decision{border-color:var(--gold);}
-  .tl-dot.dot-mission{border-color:var(--green);}
-  .tl-dot.dot-pointage{border-color:var(--cyan);}
-  .tl-dot.dot-retard{border-color:var(--red);}
-  .tl-dot.dot-signal{border-color:var(--amber);}
-  .tl-heure{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
-  .tl-texte{font-size:13px; color:var(--text); margin-top:2px; line-height:1.4;}
-  .tl-texte b{color:var(--text);}
-  .tl-meta{font-family:var(--mono); font-size:10px; color:var(--text-dim); margin-top:2px;}
-  .tl-value{font-family:var(--mono); font-size:11.5px; font-weight:700; margin-left:6px;}
-  .val-gold{color:var(--gold);}
-  .val-green{color:var(--green);}
-  .val-red{color:var(--red);}
-
-  .empty-note{padding:18px; text-align:center; color:var(--text-dim); font-size:12px; line-height:1.6; background:var(--panel-raised); border-radius:8px; border:1px dashed var(--hairline);}
-  .loading{padding:60px 20px; text-align:center; color:var(--text-dim); font-size:13px;}
-  .locked{padding:60px 20px; text-align:center; color:var(--text-dim); font-size:13px;}
-
-  .source-note{font-size:10.5px; color:var(--text-dim); line-height:1.6; margin-top:14px; padding-top:12px; border-top:1px dashed var(--hairline);}
-
-  footer{margin-top:auto; padding:16px 20px 24px; font-family:var(--mono); font-size:10px; color:var(--text-dim); text-align:center; border-top:1px solid var(--hairline);}
+  /* E : chronologie */
+  @media (min-width:900px){ .chrono{max-width:900px} }
+  .chrono{border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:4px 0;overflow:hidden}
+  .ordre{font:500 12px var(--t-sans);color:var(--t-mid);margin:2px 0 0}
+  .ev{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 10px;padding:10px 14px;border-top:1px solid var(--t-line);transition:background-color 160ms ease-out}
+  .ev:first-child{border-top:0}
+  .ev .h{font:500 13px var(--t-mono);color:var(--t-mid);font-variant-numeric:tabular-nums}
+  .ev .f{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+  .ev .f b{font-weight:600}
+  .ev .v{font:600 13px var(--t-mono);white-space:nowrap;text-align:right;color:var(--t-text)}
+  .ev .a{grid-column:2 / 4;font-size:12.5px;color:var(--t-mid);overflow-wrap:anywhere}
+  .ev .a a{color:var(--t-cyan);text-decoration:underline}
+  .ev .c{font:500 11px var(--t-sans);color:var(--t-mid);margin-right:6px}
+  /* Sous 360 px la valeur ne prend plus de colonne à droite (elle écrasait le texte du fait) : elle passe sous le texte, alignée à gauche. */
+  @media (max-width:359px){
+    .ev{grid-template-columns:52px minmax(0,1fr)}
+    .ev .v{grid-column:2;text-align:left;white-space:normal}
+    .ev .v:empty{display:none}
+    .ev .a{grid-column:2}
+  }
+  .vide{padding:16px 4px;color:var(--t-mid);font-size:13.5px}
+  .vide b{display:block;color:var(--t-text);font-weight:600;margin-bottom:2px}
+  .nd-b{border:1px solid var(--nbe-verifier,var(--t-amber));border-radius:12px;background:var(--t-raised);padding:10px 14px;color:var(--t-text);font-size:13px}
+  .nd-b b{color:var(--nbe-verifier,var(--t-amber))}
+  .aide{font-size:12.5px;color:var(--t-mid)}
+  .aide summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+  .sk{background:color-mix(in srgb,var(--t-mid) 18%,transparent);border-radius:8px;animation:pulse 1.4s ease-in-out infinite}
+  .sk.l{height:44px;margin-top:8px}
+  @keyframes pulse{50%{opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+  .desact{font-weight:400;color:var(--t-mid);font-size:12.5px}
 </style>
 </head>
 <body>
-<div class="phone">
-  <div class="header">
-    <a href="NEXUS-App-v1.html" class="menu-btn">☰ Menu</a>
-    <div class="header-row">
-      <img class="header-icon" src="assets/icons/icon-journal-nexus.png" alt="Journal NEXUS">
-      <div>
-        <div class="eyebrow">NEXUS · Manager</div>
-        <div class="title">Journal NEXUS</div>
-        <div class="subtitle">Qu'est-ce qui s'est réellement passé ?</div>
-      </div>
-    </div>
-  </div>
-  <div class="divider"></div>
-  <div class="registre-tag">🗒 Registre officiel — le Journal n'analyse rien et ne juge rien. Il enregistre chaque fait avec son heure, comme une boîte noire.</div>
-
-  <!-- desktop-grid (02/08/2026) : mise en colonnes en vue bureau (voir
-       nexus-desktop.js) — purement additif, aucun effet en mobile. -->
-  <div class="section desktop-grid" id="root">
-    <div class="loading">Chargement…</div>
-  </div>
-
-  <footer>NEXUS Journal v1 · Mémoire, historique et traçabilité<span class="nexus-pied-site" hidden> · <span class="nexus-nom-commerce"></span></span></footer>
+<div class="app" id="app">
+  <header class="eh" id="entete">
+    <div class="ph" id="bandeau"></div>
+    <div class="corps"><div class="surtitre">NEXUS · PILOTER</div><h1 class="titre">Journal</h1><div class="sstitre in">Ce qui s'est passé à la station</div></div>
+  </header>
+  <div class="sstitre sous">Ce qui s'est passé à la station</div>
+  <div class="idj"><span class="nexus-nom-commerce"></span></div>
+  <main class="corps-p" id="racine"><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div><div class="sk l"></div></main>
 </div>
 
 <script>
-  const AUJOURD_ISO = new Date().toISOString().slice(0,10);
+  const J = NexusJournalJour;
+  const OUTILS_JOUR = { jourDansFuseau: nexusJourDansFuseau, decalerJour: nexusDecalerJour };
+  let SITE_ACTUEL = null; // jamais de site par défaut : toujours posé depuis employee.site_id (site consulté pour le créateur) après nexusRequireAuth()
+  const ETAT = { fuseau: null, aujourdhui: null, limite: null, jour: null, filtre: 'tout', donnees: null, equipe: null, jeton: 0 };
 
-  async function chargerEquipe() {
-    NexusSiteRequis.exiger(SITE_ACTUEL, 'Journal — équipe');
-    const { data, error } = await nexusClient.from('employees').select('id, nom').eq('site_id', SITE_ACTUEL).eq('actif', true);
-    if (error) { console.error(error); return {}; }
-    const map = {};
-    (data || []).forEach(e => { map[e.id] = e.nom; });
-    return map;
+  // Une lecture = { ok, rows }. Une erreur, ou un site absent, n'est JAMAIS rendue comme « aucun fait » : la catégorie devient indisponible.
+  async function lire(nom, requete) {
+    try {
+      NexusSiteRequis.exiger(SITE_ACTUEL, 'Journal : ' + nom);
+      const { data, error } = await requete();
+      if (error) { console.error('Journal, lecture ' + nom + ' :', error); return { ok: false, rows: [] }; }
+      return { ok: true, rows: data || [] };
+    } catch (e) { console.error('Journal, lecture ' + nom + ' :', e); return { ok: false, rows: [] }; }
   }
 
-  // Source authentique : la meme table Supabase (mission_completions) que
-  // l'ecran Missions ecrit reellement — pas le localStorage historique
-  // (nexus_missions_completees) que Resultats Equipe lisait avant correction.
-  async function chargerMissionsDuJour() {
-    NexusSiteRequis.exiger(SITE_ACTUEL, 'Journal — missions du jour');
-    const { data, error } = await nexusClient
-      .from('mission_completions')
-      .select('*')
-      .eq('site_id', SITE_ACTUEL)
-      .eq('date', AUJOURD_ISO);
-    if (error) { console.error('Chargement missions du jour:', error); return []; }
-    return data || [];
+  // Six sources, les mêmes tables et les mêmes filtres de station qu'avant la refonte. Les colonnes `date` (missions, pointages) se lisent
+  // au jour de la station ; les colonnes timestamptz (décisions, écarts de caisse, rappels) se lisent entre deux instants, les bornes du jour
+  // de la station. journal_decisions.date est un TEXTE écrit au jour UTC de l'appareil : il n'est pas comparé (voir le compte rendu de la PR).
+  async function chargerSources(jour, b) {
+    const [decisions, missions, pointages, caisse, rappels, employes] = await Promise.all([
+      lire('décisions', () => nexusClient.from('journal_decisions').select('id, rule_id, article, recommandation, impact_eur, created_at').eq('site', SITE_ACTUEL).gte('created_at', b.debut).lt('created_at', b.fin)),
+      lire('missions', () => nexusClient.from('mission_completions').select('employee_id, titre, points, heure, photo_fournie, photo_url').eq('site_id', SITE_ACTUEL).eq('date', jour)),
+      lire('pointages', () => nexusClient.from('pointages').select('employee_id, type, heure, retard_min, anomalie_signalee').eq('site', SITE_ACTUEL).eq('date', jour)),
+      lire('écarts de caisse', () => nexusClient.from('audits_caisse').select('id, date, quart, ecart_total, commentaire, commentaire_le').eq('site', SITE_ACTUEL).gte('commentaire_le', b.debut).lt('commentaire_le', b.fin)),
+      lire('rappels', () => nexusClient.from('rappels').select('id, texte, fait_le').eq('site', SITE_ACTUEL).eq('fait', true).gte('fait_le', b.debut).lt('fait_le', b.fin)),
+      // Tous les comptes du site, désactivés compris : un fait d'un ancien employé garde son nom.
+      lire('équipe', () => nexusClient.from('employees').select('id, nom, actif').eq('site_id', SITE_ACTUEL)),
+    ]);
+    const parId = {};
+    employes.rows.forEach(e => { parId[e.id] = { nom: e.nom, actif: e.actif }; });
+    return { donnees: { decisions, missions, pointages, caisse, rappels }, equipe: { ok: employes.ok, parId } };
   }
 
-  async function chargerDecisionsDuJour() {
-    const { data, error } = await nexusClient.from('journal_decisions').select('*').eq('site', SITE_ACTUEL).eq('date', AUJOURD_ISO);
-    if (error) { console.error('Chargement décisions du jour:', error); return []; }
-    return data || [];
+  function dessiner() {
+    const racine = document.getElementById('racine');
+    const nav = J.htmlNavigation(ETAT.jour, ETAT.aujourdhui, ETAT.limite);
+    if (!ETAT.donnees) { racine.innerHTML = nav + J.htmlSquelette(); return; }
+    const res = J.construireEvenements(ETAT.donnees, ETAT.equipe, ETAT.fuseau);
+    const cpt = J.compteurs(res);
+    racine.innerHTML = nav + J.htmlPuces(cpt, ETAT.filtre) + J.htmlLimite(ETAT.jour, ETAT.limite) + J.htmlBandeauSources(res, ETAT.equipe) + J.htmlChrono(res, cpt, ETAT.filtre, ETAT.equipe) + J.AIDE;
   }
 
-  // Table Supabase pointages — remplace localStorage('nexus_pointages'), qui ne
-  // montrait que les pointages saisis sur cet appareil (corrige le 15/07/2026,
-  // migration Pointage vers Supabase).
-  async function chargerPointagesDuJour() {
-    NexusSiteRequis.exiger(SITE_ACTUEL, 'Journal — pointages du jour');
-    const { data, error } = await nexusClient.from('pointages').select('employee_id, type, heure, retard_min, anomalie_signalee').eq('site', SITE_ACTUEL).eq('date', AUJOURD_ISO);
-    if (error) { console.error('Chargement pointages:', error); return []; }
-    return data || [];
+  async function aller(jour) {
+    const jeton = ++ETAT.jeton;
+    ETAT.jour = jour; ETAT.donnees = null; dessiner();
+    const b = J.bornesJourStation(jour, ETAT.fuseau, OUTILS_JOUR);
+    if (!b) { montrerIndisponible('Non disponible : les bornes du jour de la station n\'ont pas pu être calculées.'); return; }
+    const r = await chargerSources(jour, b);
+    if (jeton !== ETAT.jeton) return; // une navigation plus récente a pris la main : cette réponse est périmée
+    ETAT.donnees = r.donnees; ETAT.equipe = r.equipe; dessiner();
   }
 
-  // Signaux traités (24/08/2026, v2.231, audit "Cockpit Améliorations
-  // Développeur" §12 — "NEXUS trace l'action et la preuve éventuelle...
-  // Cycle de vie explicite et auditable"). Deux actions "Marquer comme
-  // traité" du Cockpit/Brief n'apparaissaient jusqu'ici dans AUCUN
-  // historique visible : la case "Justifié" sur un écart de caisse
-  // (écrivait un commentaire texte, mais sans horodatage dédié avant
-  // v2.231 — voir la migration `ajouter_commentaire_le_audits_caisse`) et
-  // "Marquer comme fait" sur un rappel (rappels.fait_le existait déjà,
-  // simplement jamais lu par ce Journal). Bornes de journée construites
-  // sur le même patron que les autres requêtes horodatées du projet
-  // (`${AUJOURD_ISO}T00:00:00`, ex. NEXUS-App-v1.html/NEXUS-Inventaire-v1.html)
-  // — `commentaire_le`/`fait_le` sont des timestamptz, `.eq('date', ...)`
-  // ne s'applique pas ici comme pour les colonnes `date` pures.
-  async function chargerCaisseJustifieeDuJour() {
-    const demainISO = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const { data, error } = await nexusClient.from('audits_caisse')
-      .select('id, date, quart, ecart_total, commentaire, commentaire_le')
-      .eq('site', SITE_ACTUEL)
-      .gte('commentaire_le', `${AUJOURD_ISO}T00:00:00`)
-      .lt('commentaire_le', `${demainISO}T00:00:00`);
-    if (error) { console.error('Chargement caisse justifiée:', error); return []; }
-    return data || [];
-  }
-  async function chargerRappelsFaitsDuJour() {
-    const demainISO = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const { data, error } = await nexusClient.from('rappels')
-      .select('id, texte, fait_le')
-      .eq('site', SITE_ACTUEL).eq('fait', true)
-      .gte('fait_le', `${AUJOURD_ISO}T00:00:00`)
-      .lt('fait_le', `${demainISO}T00:00:00`);
-    if (error) { console.error('Chargement rappels faits:', error); return []; }
-    return data || [];
+  function montrerIndisponible(message) {
+    document.getElementById('racine').innerHTML = '<div class="nd-b"><b>Non disponible :</b> ' + J.esc(message.replace(/^Non disponible : /, '')) + '</div>';
   }
 
-  // Échappement minimal (28/07/2026) — anomalie_signalee est un texte libre
-  // saisi par l'employé (pas un titre de catalogue contrôlé comme ailleurs
-  // dans cette page) : on l'échappe avant de l'insérer dans le HTML du
-  // Journal pour ne jamais casser le rendu ni exécuter du contenu saisi.
-  function echapperHtml(texte) {
-    return String(texte).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  }
-
-  const LABEL_POINTAGE = { arrivee: 'Arrivée', pause_debut: 'Début de pause', pause_fin: 'Reprise', depart: 'Départ' };
-  const FILTRES = ['Tout', '🥇 Décisions', '✓ Missions', '⏱ Pointages', '📋 Signaux traités'];
-  let filtreActif = 'Tout';
-  let EVENEMENTS = [];
-  let SITE_ACTUEL = null; // jamais 'vito-sainte-marie' par defaut (de-Vito-isation, 11/08/2026) - toujours ecrase par employee.site_id apres nexusRequireAuth()
-
-  // Construit une timeline unique, triee par heure decroissante — le Journal
-  // ne regroupe pas par categorie et ne resume pas : il liste les faits dans
-  // l'ordre ou ils sont arrives, chacun avec son heure exacte, sans commentaire.
-  function construireEvenements(decisions, missions, pointages, equipe, caisseJustifiee, rappelsFaits) {
-    const evts = [];
-
-    decisions.forEach(d => {
-      const estExclusion = d.rule_id === 'EXCLUSION-MANUELLE';
-      evts.push({
-        heure: d.heure, type: 'decision', dot: estExclusion ? 'dot-pointage' : 'dot-decision',
-        texte: estExclusion
-          ? `Produit exclu des recommandations — <b>${d.article}</b>`
-          : `Décision appliquée — <b>${d.article}</b>`,
-        meta: estExclusion
-          ? (d.recommandation.includes('—') ? d.recommandation.split('—')[1].trim() : 'Sans commentaire')
-          : `Règle ${d.rule_id}`,
-        valeur: estExclusion ? '' : `${d.rule_id === 'R2-BAISSE' ? '' : '+'}${Math.round(d.impact_eur).toLocaleString('fr-FR')}€`, // lot 4a : une baisse de chiffre d'affaires ne porte pas de « + »
-        valClasse: 'val-gold',
-      });
-    });
-
-    missions.forEach(m => {
-      const photo = m.photo_fournie
-        ? (m.photo_url ? ` <a href="${m.photo_url}" target="_blank" rel="noopener" style="text-decoration:none;">📷</a>` : ' 📷')
-        : '';
-      evts.push({
-        heure: (m.heure||'').slice(0,5), type: 'mission', dot: 'dot-mission',
-        texte: `Mission terminée — <b>${m.titre}</b>${photo}`,
-        meta: equipe[m.employee_id] || 'Employé',
-        valeur: `+${m.points} pts`, valClasse: 'val-green',
-      });
-    });
-
-    pointages.forEach(p => {
-      const nom = equipe[p.employee_id] || 'Employé';
-      const retard = p.type === 'arrivee' && p.retard_min > 0;
-      // Anomalie signalée (28/07/2026, demande de Frédéric) : le Journal
-      // n'analyse ni ne juge — il ajoute simplement la note de l'employé,
-      // telle quelle, au fait déjà enregistré. Ça protège le manager contre
-      // des contestations tardives sans que NEXUS n'ait à trancher qui a
-      // raison.
-      let meta = retard ? 'Retard enregistré' : '';
-      if (retard && p.anomalie_signalee) meta += ` · Pointage contesté : « ${echapperHtml(p.anomalie_signalee)} »`;
-      evts.push({
-        heure: (p.heure||'').slice(0,5), type: 'pointage', dot: retard ? 'dot-retard' : 'dot-pointage',
-        texte: `${nom} — ${LABEL_POINTAGE[p.type] || p.type}`,
-        meta,
-        valeur: retard ? `+${p.retard_min} min` : '', valClasse: 'val-red',
-      });
-    });
-
-    // Signaux traités (24/08/2026, v2.231, audit "Cockpit Améliorations
-    // Développeur" §12) — la case "Justifié" (caisse) et "Marquer comme
-    // fait" (rappel) sont des actions humaines journalisées, pas des
-    // résolutions de risque métier (l'audit est explicite : « ne doit pas
-    // fermer artificiellement un risque métier »). Elles apparaissent donc
-    // ici comme un simple fait daté, au même titre qu'une décision ou un
-    // pointage — sans prétendre que le sujet est "Résolu".
-    (caisseJustifiee || []).forEach(c => {
-      const heure = c.commentaire_le ? new Date(c.commentaire_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-      evts.push({
-        heure, type: 'signal', dot: 'dot-signal',
-        texte: `Écart de caisse justifié — <b>${c.date || ''}${c.quart ? ' · ' + c.quart : ''}</b>`,
-        meta: c.commentaire ? echapperHtml(c.commentaire) : '',
-        valeur: (c.ecart_total != null) ? `${c.ecart_total > 0 ? '+' : ''}${Math.round(c.ecart_total).toLocaleString('fr-FR')}€` : '',
-        valClasse: 'val-gold',
-      });
-    });
-
-    (rappelsFaits || []).forEach(r => {
-      const heure = r.fait_le ? new Date(r.fait_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-      evts.push({
-        heure, type: 'signal', dot: 'dot-signal',
-        texte: `Rappel marqué comme fait — <b>${echapperHtml(r.texte || '')}</b>`,
-        meta: '',
-        valeur: '', valClasse: 'val-green',
-      });
-    });
-
-    evts.sort((a,b) => (b.heure||'').localeCompare(a.heure||''));
-    return evts;
-  }
-
-  function renderRoot(decisions, missions, pointages) {
-    const valeurDecisions = decisions.reduce((s,d) => s + (d.impact_eur||0), 0);
-    const employesPointes = new Set(pointages.map(p => p.employee_id)).size;
-
-    const root = document.getElementById('root');
-    root.innerHTML = `
-      <div class="card">
-        <div class="section-label">Aujourd'hui en chiffres</div>
-        <div class="hero-stat-row">
-          <div class="hero-stat"><b>${Math.round(valeurDecisions).toLocaleString('fr-FR')}€</b><span>Valeur décidée</span></div>
-          <div class="hero-stat"><b>${missions.length}</b><span>Missions faites</span></div>
-          <div class="hero-stat"><b>${employesPointes}</b><span>Employés actifs</span></div>
-        </div>
-      </div>
-      <div class="filters" id="filtres"></div>
-      <div class="card">
-        <div class="section-label">Chronologie</div>
-        <div id="timeline"></div>
-      </div>
-      <div class="source-note">Décisions, missions et pointages viennent tous de sources partagées, valables pour toute l'équipe et tous les appareils (migration Pointage terminée le 15/07/2026).</div>
-    `;
-
-    const filtresEl = document.getElementById('filtres');
-    FILTRES.forEach(f => {
-      const t = document.createElement('div');
-      t.className = 'filter-tab' + (f === filtreActif ? ' active' : '');
-      t.textContent = f;
-      t.onclick = () => { filtreActif = f; renderTimeline(); };
-      filtresEl.appendChild(t);
-    });
-
-    renderTimeline();
-  }
-
-  const TYPE_PAR_FILTRE = { '🥇 Décisions': 'decision', '✓ Missions': 'mission', '⏱ Pointages': 'pointage', '📋 Signaux traités': 'signal' };
-
-  function renderTimeline() {
-    const el = document.getElementById('timeline');
-    const type = TYPE_PAR_FILTRE[filtreActif];
-    const filtres = type ? EVENEMENTS.filter(e => e.type === type) : EVENEMENTS;
-
-    if (filtres.length === 0) {
-      el.innerHTML = `<div class="empty-note">Aucun événement enregistré ${filtreActif === 'Tout' ? "pour l'instant aujourd'hui" : 'dans cette catégorie aujourd’hui'}.</div>`;
-      return;
+  document.getElementById('racine').addEventListener('click', ev => {
+    const f = ev.target.closest('[data-filtre]');
+    if (f) { ETAT.filtre = f.getAttribute('data-filtre'); dessiner(); return; }
+    const n = ev.target.closest('[data-nav]');
+    if (n && !n.disabled && ETAT.jour) {
+      const cible = nexusDecalerJour(ETAT.jour, Number(n.getAttribute('data-nav')));
+      if (cible && cible <= ETAT.aujourdhui && cible >= ETAT.limite) aller(cible);
     }
+  });
 
-    el.innerHTML = `<div class="timeline">` + filtres.map(e => `
-      <div class="tl-entry">
-        <div class="tl-dot ${e.dot}"></div>
-        <div class="tl-heure">${e.heure}</div>
-        <div class="tl-texte">${e.texte}${e.valeur ? `<span class="tl-value ${e.valClasse}">${e.valeur}</span>` : ''}</div>
-        ${e.meta ? `<div class="tl-meta">${e.meta}</div>` : ''}
-      </div>`).join('') + `</div>`;
+  // Bandeau : la même image par thème, par le composant partagé (branche « photos »). Absent ou en échec, le bloc est retiré et l'en-tête garde sa couleur.
+  function poserBandeau(siteId) {
+    try {
+      const ban = NexusBanniereStation.html(siteId, { apercu: NexusBanniereStation.apercuDemande(), alt: '',
+        photos: { jour: 'assets/journal/journal-banniere-jour-1600.webp', nuit: 'assets/journal/journal-banniere-nuit-1600.webp' } });
+      if (ban) { document.getElementById('bandeau').innerHTML = ban; NexusBanniereStation.suivreTheme(); }
+    } catch (e) { /* présentation seulement */ }
   }
 
   nexusRequireAuth().then(async employee => {
     if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
-    if (!nexusRequireGestion(employee)) {
-      document.getElementById('root').innerHTML = `<div class="locked">Cet écran est réservé aux managers.</div>`;
-      return;
-    }
-    SITE_ACTUEL = employee.site_id;
+    // Même garde que les autres pages du créateur : manager, gérant, ou créateur ; l'employé simple est renvoyé à l'Accueil avant toute lecture.
+    if (!nexusRequireGestion(employee, { createur: true })) return;
+    SITE_ACTUEL = employee.site_id; // pour le créateur, nexus-auth.js y a déjà posé le site consulté
     if (!(await NexusForfait.nexusRequireProfessional('NEXUS-Journal-v1.html', SITE_ACTUEL))) return;
-    const [equipe, missions, pointages, decisions, caisseJustifiee, rappelsFaits] = await Promise.all([chargerEquipe(), chargerMissionsDuJour(), chargerPointagesDuJour(), chargerDecisionsDuJour(), chargerCaisseJustifieeDuJour(), chargerRappelsFaitsDuJour()]);
-    EVENEMENTS = construireEvenements(decisions, missions, pointages, equipe, caisseJustifiee, rappelsFaits);
-    renderRoot(decisions, missions, pointages);
+    try { NexusSiteRequis.exiger(SITE_ACTUEL, 'Journal'); } catch (e) { montrerIndisponible('aucune station n\'est sélectionnée.'); return; }
+    poserBandeau(SITE_ACTUEL);
+    // Le jour de la station : fuseau de sites.timezone, jamais la date de l'appareil. Fuseau introuvable : aucun jour n'est deviné.
+    ETAT.fuseau = await nexusFuseauSite(SITE_ACTUEL);
+    ETAT.aujourdhui = ETAT.fuseau ? nexusJourDansFuseau(new Date(), ETAT.fuseau) : null;
+    if (!ETAT.aujourdhui) { montrerIndisponible('le fuseau de la station est introuvable. Aucun jour ne peut être affiché.'); return; }
+    ETAT.limite = nexusDecalerJour(ETAT.aujourdhui, -J.JOURS_MAX);
+    aller(ETAT.aujourdhui);
   });
 </script>
 </body>
