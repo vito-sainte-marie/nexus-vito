@@ -205,3 +205,31 @@ Limites du tri actuel à corriger :
 - Politiques SELECT conformes à l'annexe. Point (b) RLS : un employé simple peut lire `journal_decisions` et `rappels` de son site par l'API. Cela va au gérant comme dette de sécurité séparée, hors de ce lot, que la refonte de la page ne corrige pas (la garde de la page n'est pas un droit, voir 2.2).
 - Privilèges `anon` : `select` et `truncate` vrais sur les six tables. Dette d'hygiène pour le lot S, hors de ce lot.
 - Restent à mesurer par Guardian : essais en rôle et fonctions DEFINER qui rendent des lignes de ces tables.
+
+## 12. Survol et focus des rectangles et des lignes (retour du gérant, 8096560660)
+
+Demande du gérant : « le passage de la souris comme la page Pulse ». Source de vérité : les cartes de `NEXUS-App-v1.html` (`.intention-card`, `.outil-card`, `.outil-quart-card`). Aucun nouvel effet n'est créé.
+
+Règles reprises, relues sur `origin/production` (les numéros sont ceux de la première ligne de chaque règle) :
+- Base : `position:relative; cursor:pointer` et transitions de 160 ms `ease-out` sur `transform`, `box-shadow`, `border-color`, `background-color` : `NEXUS-App-v1.html:573`.
+- Survol, sous `@media (hover:hover)` : `transform:translateY(-3px)`, `border-color:rgba(var(--cyan-rgb),0.55)`, `box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25)`, fond `color-mix(in srgb, var(--text) 4%, var(--panel))` : `NEXUS-App-v1.html:585`.
+- Focus clavier : même rendu plus `outline:2px solid var(--cyan); outline-offset:3px` : `NEXUS-App-v1.html:597`.
+- Thème Jour : ombre `0 8px 18px rgba(var(--shadow-rgb),0.14)` avec le même liseré, fond `color-mix(in srgb, var(--cyan) 6%, var(--panel))` : `NEXUS-App-v1.html:614` (focus) et `:619` (survol).
+- Mouvement réduit : transitions ramenées à 0 ms sur bordure, ombre et fond, `transform:none` au survol et au focus : `NEXUS-App-v1.html:628`.
+
+Ce que je n'ai pas repris : la flèche `::after`, l'agrandissement de l'icône, la couleur du titre et l'état `:active` (pression), qui sont propres aux cartes de l'accueil. L'état `:active` de Pulse (retour à plat et réduction à 98,5 %) n'est pas reproduit : le gérant n'en a pas parlé et il ajouterait un mouvement sur le rectangle actif. À confirmer par Guardian si on le veut.
+
+Règles propres au Journal :
+- Le rectangle actif (`aria-pressed="true"`) garde son fond teinté et ne bouge pas au survol ni au focus : il est exclu par `:not([aria-pressed="true"])` de toutes les règles de translation, de fond, de bordure et d'ombre. Le contour de focus clavier reste visible sur lui.
+- Au toucher aucun effet collant : le survol n'existe que sous `hover:hover`, comme Pulse.
+- Lignes de la chronologie : survol plus léger, fond `color-mix(in srgb, var(--text) 4%, var(--panel))` seul, sans translation ni ombre, sous `hover:hover`, avec la même transition de fond de 160 ms. Pourquoi : une liste de dix lignes qui bougeraient fatiguerait l'œil, et les lignes ne sont pas cliquables. Si une ligne devient un lien, elle prendra le survol complet des rectangles.
+
+Jetons et classes partagées :
+- Il n'existe aucune classe ou feuille de style partagée pour ce survol : les règles ci-dessus sont locales à `NEXUS-App-v1.html` (aucune occurrence de `outil-card` dans un `.css` ou un `.js` de `production`, seulement dans une épreuve). La règle 12.4 s'applique alors à la maquette : un seul bloc de règles, avec les mêmes déclarations que Pulse.
+- Jetons de Pulse trouvés : `--panel` (`NEXUS-App-v1.html:28`), `--text` (`:29`), `--cyan`, `--cyan-rgb` (`:36`), `--shadow-rgb` (`:37`) en thème sombre ; pour le thème Jour, `nexus-theme.js:54` (`--cyan-rgb` 11,114,133) et `:60` (`--shadow-rgb` 15,23,42). Ces jetons sont définis page par page, pas dans un fichier partagé.
+- La maquette n'a que la famille Tempo `--t-*`. Je ramène ces jetons dans le bloc de variables de chaque thème, sans valeur inventée : `--text`, `--panel` et `--cyan` pointent vers `--t-text`, `--t-panel` et `--t-cyan` ; `--cyan-rgb` vaut 36,216,227 en Nuit (le `#24D8E3` de `--t-cyan`, déjà utilisé comme `--cyan-rgb` par `NEXUS-Cockpit-v2.html:49` et `NEXUS-Achats-v1.html:33`) et 11,114,133 en Jour (le `#0B7285` de `--t-cyan`, identique à `nexus-theme.js:54`) ; `--shadow-rgb` vaut 0,0,0 en Nuit et 15,23,42 en Jour (`nexus-theme.js:60`). L'épreuve vérifie ces correspondances.
+- Pour la page réelle : si elle n'a pas ces jetons, elle les définira de la même façon, ou reprendra le bloc de la page Pulse.
+
+États dans la maquette : un cadre à 1280 en Jour et un en Nuit montrent un rectangle en survol (Décisions), un en focus clavier (Pointages, avec le contour cyan) et une ligne de chronologie survolée. Ces états sont forcés par les classes `demo-survol`, `demo-focus` et `demo-ligne`. Choix : ces classes sont des sélecteurs supplémentaires de la règle du focus (et de la règle de la ligne) ; la règle du survol répète les mêmes déclarations, comme Pulse le fait entre son survol et son focus, et l'épreuve vérifie par calcul que les jeux de déclarations sont identiques entre eux et à ceux lus dans `NEXUS-App-v1.html`.
+
+Limite : tout ceci est vérifié par lecture de la feuille de style, aucun rendu n'a été vu.
