@@ -234,9 +234,9 @@ Même mécanisme que le Journal : `NexusBanniereStation.html(siteId, { photos: {
 - **A** en-tête et bandeau (images fournies, embarquées en base 64 : 800 pour 320 et 390, 1200 pour le bureau ; cadre « Bandeau absent » documenté pour le repli), titre « Capital NEXUS », sous-titre « Valeur estimée de vos décisions validées ».
 - **B** chiffre principal (total estimé, Plex Mono, unité « € estimés »), puis « Ce mois-ci » en jour de station, l'un sous l'autre, **sans les additionner**. Le « dont » de l'option D est une ligne discrète sous le chiffre.
 - **Leviers** : quatre rectangles réguliers (grille à colonnes égales, rayon 12, hauteur minimale 56 px, mêmes règles que les catégories du Journal), chacun avec son montant estimé, boutons à état `aria-pressed`, actif teinté ; cliquer filtre le registre.
-- **Courbe cumulée** sobre, en jetons, par mois de station.
+- **Courbe cumulée** sobre, en jetons, par mois de station, sans axe des ordonnées. La **dernière valeur cumulée** (Plex Mono, jeton texte, avec « estimés ») est écrite au bout de la ligne et égale au total des leviers du même cadre. **Pour le code** : une info-bulle par mois (mois et valeur cumulée), accessible au clavier (focus sur chaque point, flèches pour passer d'un mois à l'autre) et au toucher (un toucher la montre, un autre toucher ailleurs la ferme), sans effet collant : elle ne reste jamais ouverte après le départ du pointeur ou du focus.
 - **Opportunités en attente** : nombre et potentiel, chiffres de `NexusConseiller.calculerCandidatsProduits` et `NexusMarge.ecartsMargeDeLaPeriode` **gardés tels quels** (`NEXUS-Capital-v1.html:370 à 383`), avec un lien vers l'endroit où agir (Produits : `NEXUS-Produits-v1.html`).
-- **Registre** : les plus récentes en haut, groupé par jour de station, titres « Aujourd'hui », « Hier », « Samedi 26 décembre ».
+- **Registre** : les plus récentes en haut, groupé par jour de station, titres « Aujourd'hui », « Hier », « Jeudi 24 décembre ». **Ligne** : l'heure, puis le titre (« Renfort appliqué : Produit exemple 1 ») en première ligne et le montant en seconde, dès 390 et à 320 ; colonne montant à droite au bureau seulement. **Aucune étiquette de levier** sur la ligne (le titre le dit déjà). **Aucun signe « + »** devant un montant (il se lirait comme un gain) : « 450 € estimés » ; une ligne Baisses traitées dit « baisse constatée 160 € », conformément à la note sous les leviers. La variation du mois (« +12,3 % par rapport à novembre ») est un pourcentage de valeurs estimées, nommé comme tel.
 - **Aide discrète** « Comment lire ce Capital » (l'avertissement).
 - **États** : chargement, aucune décision, source indisponible (jamais « aucune »), fuseau introuvable, bandeau absent.
 
@@ -255,18 +255,31 @@ Style du Journal : module et page entière dans un contexte vm, client enregistr
 - le vocabulaire : aucune occurrence de « gains », « gagné », « créée », « ™ », « générée » dans la page et le module ;
 - les valeurs de survol égales à celles de Pulse (lues dans `NEXUS-App-v1.html`), l'actif exclu ;
 - `test_charte_interface.js` : la page entre dans la liste contrôlée.
+- le registre : aucun « + » devant un montant, « baisse constatée » sur Baisses traitées, aucune étiquette de levier, montant sous le titre à 390 et à 320, colonne à droite au bureau ;
+- la courbe : la valeur au bout de la ligne égale au total des leviers ; l'info-bulle par mois s'ouvre au focus clavier et au toucher, se ferme au départ du focus ou à un second toucher, et ne reste jamais ouverte (épreuve avec mutant « effet collant »).
 
-## 12. Questions ouvertes (gérant, Guardian)
+## 12. Questions ouvertes et décisions (revue de Guardian, commentaire 8102110927)
 
-1. **Composition du Capital** (paragraphe 4.3) : A, B, C ou D ? La maquette montre D ; aucun calcul ne change avant l'arbitrage.
-2. **Registre** : combien de lignes ? Aujourd'hui dix, sans le dire. Proposition : les dix derniers jours de station qui ont des décisions, avec « Afficher plus ».
-3. **Panneau ROI, Top 3, avis du conseiller, bandeau d'appel au Journal** : non repris dans la maquette (Guardian ne les liste pas). À retirer, à garder ? Pour le ROI en particulier, le prix 399 € est celui d'un client (constat 8) : retrait, ou donnée par site (lot à part, migration), ou réservé au site concerné.
-4. **Fuseau introuvable** : tout non disponible (ma proposition) ou total général affiché sans « ce mois-ci » ?
-5. **Lignes reprises par la migration de Debug** (juillet 2026) : leur `created_at` est celui de la reprise. Faut-il les dater à part ? À mesurer sur Test par Guardian (aucune lecture de base de ma part).
-6. **Module** : étendre `nexus-journal-jour.js` de façon additive (ma proposition) ou le renommer en module neutre ?
-7. **Description du registre de modules** : « Valeur estimée de vos décisions validées » à la place de « Valeur économique générée ou sécurisée par vos décisions ». Un test existant fige cette description (`test_navigation_registre_20261213.js`) : à adapter avec un écart nommé, comme pour le Journal.
-8. Pour Guardian : le script de correction R2 (`supabase/repairs/20261214_journal_decisions_correction_r2.sql`) est-il appliqué en Production ? Il change des `impact_eur` qui entrent dans le total.
-9. Pour Guardian : `nexus-rapport-donnees.js:186 à 190` lit `journal_decisions.date` par bornes de période : même défaut aux frontières de période (diagnostic 729, 2.3). Hors de ce lot, à ne pas oublier.
+Décisions retenues par Guardian sur mes propositions :
+
+- **Q2, registre** : les dix derniers jours de station qui ont des décisions, avec « Afficher plus ». RETENU.
+- **Q4, fuseau introuvable** : tout non disponible, aucun total partiel. RETENU.
+- **Q6, module** : extension additive de `nexus-journal-jour.js` (trois fonctions de mois). RETENU.
+- **Q7, description du registre de modules** : « Valeur estimée de vos décisions validées », avec un écart nommé dans `test_navigation_registre_20261213.js`, comme pour le Journal. RETENU.
+
+Au gérant, en attente (Guardian transmet) :
+
+- **Q1, composition du Capital** (paragraphe 4.3) : A, B, C ou D ? La maquette montre D ; aucun calcul ne change avant l'arbitrage. AU GÉRANT, EN ATTENTE.
+- **Q3, panneau ROI, Top 3, avis du conseiller, bandeau d'appel au Journal** : non repris dans la maquette. Pour le ROI, le prix de 399 € est celui d'un client (constat 8). AU GÉRANT, EN ATTENTE.
+
+Mesures de Guardian :
+
+- **Q5, lignes reprises par la migration de Debug** (juillet 2026) : `created_at` de la reprise. Mesure sur Test par Guardian.
+- **Q8, script de correction R2 en Production** : mesure sur Test par Guardian ; en Production seulement sur un GO de lecture du gérant, filtré par site.
+
+Hors lot :
+
+- **Q9, `nexus-rapport-donnees.js:186 à 190`** : lecture par `date` aux bornes de période. Notée pour la liste d'après inventaire, avec la PR 729. Hors lot.
 
 ## 13. Ce que je n'ai pas vu
 
