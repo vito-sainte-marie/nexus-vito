@@ -1,0 +1,141 @@
+/* Feuille PROPRE à la maquette v2 : aucune valeur de couleur littérale ; uniquement les jetons --t-* de Tempo (tempo-reel.css), les jetons --nbe-* du module nexus-badge-etat.js et les jetons --m-* de nexus-mouvement.css.
+   Les règles de Tempo (.carte, .titre-section, .valeur .nb, .detail-btn, .pill, .tuile.disponible, .act.a-*) sont réutilisées telles quelles ; ce fichier n ajoute que ce que Cockpit possède et Tempo non. */
+.cockpit-cadre{width:100%;max-width:430px;min-height:100vh;padding:env(safe-area-inset-top) 0 40px;position:relative}
+body.nexus-desktop .cockpit-cadre{max-width:none;padding-right:28px;padding-left:28px}
+.bandeau-test{margin:0;padding:6px 12px;text-align:center;font-size:12.5px;font-weight:600;color:var(--t-text);background:color-mix(in srgb,var(--t-amber) 32%,var(--t-panel));border-bottom:1px solid var(--t-amber)}
+.contenu{padding:0 12px}
+body.nexus-desktop .contenu{padding:0}
+/* En-tête : mêmes classes que Cockpit réel (header nx-entete nx-entete--grand cockpit-bandeau) ; ressources réelles (assets/cockpit, assets/vito-logo.png) */
+.header.cockpit-bandeau .entete-texte{position:relative;z-index:1}
+.header.cockpit-bandeau .nx-surtitre{padding-right:96px}
+.header.cockpit-bandeau .logo-frame{display:flex;align-items:center;justify-content:center;border:1px solid var(--t-line);background:color-mix(in srgb,var(--t-panel) 70%,transparent)}
+.header.cockpit-bandeau .logo{object-fit:cover}
+.header.cockpit-bandeau .greet{font-weight:600}
+.header.cockpit-bandeau .role-badge{margin-left:8px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px;border:1px solid var(--t-line);color:var(--t-mid);vertical-align:middle}
+.header.cockpit-bandeau .station{font-size:13.5px;color:var(--t-mid);margin-top:2px}
+.header>.menu-btn{position:absolute;top:18px;right:18px;z-index:5;display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--t-line);background:var(--t-panel);color:var(--t-text);font:600 13px var(--t-sans);text-decoration:none}
+.date-jour{margin:16px 2px 0;font-size:12.5px;color:var(--t-mid)}
+/* Synthèse : trois indicateurs, hauteur contenue (72 px) */
+.zone-synthese{display:grid;gap:12px;margin-top:8px}
+body.nexus-desktop .zone-synthese{grid-template-columns:1fr}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ico nb" "lib lib";align-items:center;row-gap:2px;min-height:72px;padding:10px 8px;background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;color:inherit;text-decoration:none;position:relative}
+.kpi img{grid-area:ico;width:24px;height:24px}
+.kpi .nb{grid-area:nb;justify-self:end;font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .lib{grid-area:lib;font-size:12px;color:var(--t-mid);line-height:1.25;white-space:nowrap}
+/* largeur réelle de la carte à 360 px : (360 - 24 - 16) / 3 = 107 px, soit 91 px utiles ; « Interventions » (13 caractères, environ 82 px à 12 px) tient. En dessous de 360 px la rangée passe en trois lignes (voir le dossier). */
+@media (max-width:359px){.kpis{grid-template-columns:1fr}.kpi{grid-template-columns:auto 1fr auto;grid-template-areas:"ico lib nb";min-height:48px;padding:6px 12px}.kpi .lib{white-space:normal}}
+body.nexus-desktop .kpis{gap:12px}
+body.nexus-desktop .kpi{grid-template-columns:auto 1fr auto;grid-template-areas:"ico lib nb";min-height:64px;padding:10px 16px;column-gap:12px}
+body.nexus-desktop .kpi .lib{font-size:13px}
+.kpi.urgent{border-color:var(--nbe-critique)}
+.kpi[data-etat="inconnu"] .nb{color:var(--t-mid)}
+.fraicheur{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--t-mid)}
+/* Action prioritaire : courte, indicateur et échéance visibles, « pourquoi » replié */
+.prioritaire{border-color:var(--t-cyan);padding:16px;display:grid;gap:8px;align-content:start}
+.prioritaire .etiq{font-size:12.5px;font-weight:600;color:var(--t-cyan)}
+.prioritaire .decision{font-size:17px;font-weight:600;line-height:1.35}
+.prioritaire .repere{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.prioritaire .valeur{margin:0}
+.prioritaire .meta{font-size:12.5px;color:var(--t-mid)}
+.prioritaire .pied-carte{padding-top:4px;margin-top:0}
+details.pourquoi{border-top:1px solid var(--t-line);padding-top:4px}
+details.pourquoi summary{min-height:44px;display:flex;align-items:center;gap:6px;font:600 13px var(--t-sans);color:var(--t-cyan);cursor:pointer;list-style:none}
+details.pourquoi summary::-webkit-details-marker{display:none}
+details.pourquoi summary::after{content:"\203A";font-size:20px;line-height:1;transition:transform var(--m-d-base,.2s) ease}
+details.pourquoi[open] summary::after{transform:rotate(90deg)}
+details.pourquoi ol{margin:2px 0 6px 18px;font-size:13px;line-height:1.55}
+details.pourquoi p{font-size:12.5px;color:var(--t-mid);line-height:1.5;margin:4px 0}
+/* Titres de section : forme de Tempo (.titre-section), en casse normale pour Cockpit (proposition D2) */
+.titre-section.sobre{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--t-text)}
+.titre-section .n{font-weight:400;color:var(--t-mid);font-size:13px}
+/* Urgences : cartes horizontales, aucune troncature */
+.urgences{display:grid;gap:8px;grid-template-columns:1fr}
+body.nexus-desktop .urgences{grid-template-columns:repeat(6,minmax(0,1fr))}
+body.nexus-desktop .urgences>.urg{grid-column:span 2}
+body.nexus-desktop .urgences>.urg:nth-child(n+4){grid-column:span 3}
+.urg{position:relative;display:flex;gap:12px;align-items:flex-start;background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;padding:14px;color:inherit;min-height:44px}
+.urg.act{padding:13.5px}
+.urg>img{width:36px;height:36px;flex:none}
+.urg .corps{min-width:0;flex:1;display:grid;gap:6px}
+.urg .tete{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--t-mid)}
+.urg .tete .nbe-badge{height:24px;font-size:11.5px;padding:0 8px}
+.urg .tete .nbe-badge svg{width:14px;height:14px}
+.urg .lien{color:inherit;text-decoration:none}
+.urg .lien::after{content:"";position:absolute;inset:0;border-radius:12px}
+.urg .intitule{display:block;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.urg .valeur{margin:0}
+.urg .valeur .nb{font-size:24px}
+.urg .action{font-size:13px;color:var(--t-mid);line-height:1.45}
+.urg .chev{align-self:center;color:var(--t-mid);font-size:22px;line-height:1}
+.info{position:relative;z-index:2;min-width:44px;min-height:44px;margin:-10px -8px -10px -4px;border:0;background:none;color:var(--t-cyan);font:600 13px var(--t-sans);cursor:pointer;border-radius:8px}
+.info:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px}
+[popover]{max-width:300px;padding:12px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-raised);color:var(--t-text);font-size:13px;line-height:1.45}
+/* Pilotage opérationnel : quatre axes, cartes entièrement cliquables */
+.axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.nexus-desktop .axes{grid-template-columns:repeat(4,minmax(0,1fr))}
+button.axe{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;min-height:84px;padding:12px;background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;color:var(--t-text);font-family:var(--t-sans);transition:transform var(--m-d-base,.18s) ease,box-shadow var(--m-d-base,.18s) ease,border-color var(--m-d-base,.18s) ease}
+button.axe img{width:40px;height:40px;grid-row:1/4}
+button.axe .nom{font-size:14px;font-weight:600}
+button.axe .nb{font-size:28px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+button.axe .aide{font-size:12px;color:var(--t-mid);line-height:1.3}
+button.axe[aria-expanded="true"]{border-color:var(--t-cyan);background:var(--t-raised)}
+button.axe:focus-visible{outline:2px solid var(--t-cyan);outline-offset:2px}
+button.axe:active{transform:scale(.98)}
+@media (hover:hover) and (pointer:fine){button.axe:hover,.urg:hover,.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 14px color-mix(in srgb,var(--t-text) 14%,transparent);border-color:var(--t-cyan)}.urg,.kpi{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}}
+@media (prefers-reduced-motion:reduce){button.axe,.urg,.kpi,details.pourquoi summary::after{transition:none}}
+.panneau-axe{margin-top:8px;display:grid;gap:8px}
+body.nexus-desktop .panneau-axe{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panneau-axe[hidden]{display:none}
+/* Interventions : synthèse + détail replié */
+.interv{background:var(--t-panel);border:1px solid var(--t-line);border-radius:12px;padding:12px 14px;display:grid;gap:6px;align-content:start}
+.interv h3{font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.interv .ligne{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px;color:var(--t-mid)}
+.interv .ligne .nbe-badge{height:24px;font-size:11.5px;padding:0 8px}
+.interv .alerte{font-size:13px;border-left:3px solid var(--t-amber);padding:6px 10px;background:var(--t-raised);border-radius:0 8px 8px 0;line-height:1.4}
+.interv details summary{min-height:44px;display:flex;align-items:center;font:600 13px var(--t-sans);color:var(--t-cyan);cursor:pointer}
+.interv dl{display:grid;grid-template-columns:104px 1fr;gap:6px 12px;font-size:13px;line-height:1.45;padding-bottom:6px}
+.interv dt{color:var(--t-mid)}
+.plus{font-size:13px;color:var(--t-mid);padding:4px 2px}
+.technique{margin-top:22px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel)}
+.technique summary{min-height:44px;display:flex;align-items:center;padding:0 14px;font-size:13px;color:var(--t-mid);cursor:pointer}
+.technique div{padding:0 14px 12px;font:12px/1.6 var(--t-mono);color:var(--t-mid)}
+.legende{margin-top:22px;font-size:12px;color:var(--t-mid);border-top:1px dashed var(--t-line);padding-top:10px;line-height:1.5}
+/* Guide de zone utile (1440 x 900) */
+html[data-cadre="macbook"] .cockpit-cadre::after{content:"Fin de la zone utile 1440 × 900";position:absolute;left:0;right:0;top:900px;border-top:2px dashed var(--t-amber);font-size:11.5px;color:var(--t-amber);padding-top:2px;z-index:20;pointer-events:none}
+/* Planche de chargement */
+.planche{display:grid;gap:12px;grid-template-columns:1fr}
+body.nexus-desktop .planche{grid-template-columns:repeat(2,minmax(0,1fr))}
+.etat-bloc{border:1px solid var(--t-line);border-radius:12px;padding:14px;background:var(--t-panel)}
+.etat-bloc h3{font-size:13.5px;font-weight:600;margin-bottom:4px}
+.etat-bloc .quand{font-size:12px;color:var(--t-mid);margin-bottom:10px;line-height:1.4}
+.sq-carte{height:104px;border:1px solid var(--t-line);border-radius:12px;background:var(--t-panel);padding:14px;display:grid;gap:8px;align-content:start}
+.sq-carte .nsk{display:block;height:12px;width:100%}
+.sq-carte .nsk.court{width:55%}.sq-carte .nsk.nb{height:22px;width:35%}
+.sq-kpi{height:72px;border:1px solid var(--t-line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;align-content:center}
+.sq-kpi .nsk{display:block;height:12px;width:60%}.sq-kpi .nsk.nb{height:24px;width:30%}
+.msg{font-size:13px;color:var(--t-mid);line-height:1.45}
+.rangee{display:grid;gap:8px}
+html[data-theme="jour"] .am-banniere .photo-nuit{display:none}
+html:not([data-theme="jour"]) .am-banniere .photo-jour{display:none}
+
+/* Correction 2 : le badge de poste prend la surface du bandeau (jeton --t-panel, texte --t-text), lisible sur la photo */
+.header.cockpit-bandeau .role-badge{background:var(--t-panel);color:var(--t-text);border-color:var(--t-line)}
+/* Correction 4 : la couleur de secteur de Tempo (.act + .a-*) l emporte sur la bordure neutre de .urg ; le survol garde la couleur du secteur */
+.urg.act{border:1.5px solid rgba(var(--c-rgb),.85);padding:13.5px}
+@media (hover:hover) and (pointer:fine){.urg.act:hover{border-color:rgb(var(--c-rgb))}}
+/* Correction 5 : au bureau, indicateurs en ligne au-dessus, action prioritaire sur deux colonnes (pas de vide) */
+body.nexus-desktop .prioritaire{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:28px;align-items:start}
+body.nexus-desktop .prioritaire>.etiq,body.nexus-desktop .prioritaire>.decision,body.nexus-desktop .prioritaire>.repere{grid-column:1}
+body.nexus-desktop .prioritaire>.meta,body.nexus-desktop .prioritaire>.pied-carte{grid-column:2}
+body.nexus-desktop .prioritaire>.etiq{grid-row:1}
+body.nexus-desktop .prioritaire>.decision{grid-row:2}
+body.nexus-desktop .prioritaire>.repere{grid-row:3}
+body.nexus-desktop .prioritaire>.meta{grid-row:2}
+body.nexus-desktop .prioritaire>.pied-carte{grid-row:3}
+body.nexus-desktop .prioritaire>details.pourquoi{grid-column:1/-1;grid-row:4}
+/* Correction 6 : emplacement neutre quand un pictogramme du registre n existe pas */
+.icone-manquante{display:inline-block;width:16px;height:16px;border:1px dashed var(--t-mid);border-radius:4px;flex:none;box-sizing:border-box}
+/* Correction 1 : le contenu reste accessible au-dessus de la barre (la feuille réelle ajoute déjà le padding bas du body) */
+body.nexus-barre-mobile .cockpit-cadre{padding-bottom:16px}
+#nexus-barre-mobile{--panel:var(--t-panel);--hairline:var(--t-line);--text-mid:var(--t-mid);--cyan:var(--t-cyan);--red:var(--nbe-critique)}
