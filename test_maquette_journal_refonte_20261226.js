@@ -169,6 +169,102 @@ t('aucune couleur en dur hors des deux blocs de thème', () => {
   assert.deepStrictEqual(trouve, []);
 });
 
+
+// ---- Survol : valeurs de Pulse relues dans NEXUS-App-v1.html (lignes 570 à 628), jamais recopiées à la main ----
+const APP = fs.readFileSync(path.join(__dirname, 'NEXUS-App-v1.html'), 'utf8');
+const THEME = fs.readFileSync(path.join(__dirname, 'nexus-theme.js'), 'utf8');
+const compact = x => x.replace(/\s+/g, '');
+const decls = body => new Set(body.split(';').map(compact).filter(Boolean));
+const egal = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+function corpsRegle(src, re) { const m = src.match(re); assert.ok(m, 'règle introuvable : ' + re); return m[1]; }
+function retirerMedia(src, requete) {
+  const i = src.indexOf('@media ' + requete + '{'); if (i < 0) return src;
+  let d = 0, j = src.indexOf('{', i);
+  for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return retirerMedia(src.slice(0, i) + src.slice(k + 1), requete); } }
+  return src;
+}
+function pulse() {
+  const hover = corpsRegle(APP, /@media \(hover:hover\)\{\s*\.intention-card:hover, \.outil-card:hover, \.outil-quart-card:hover, \.intention-demarrage:hover\{([^}]*)\}/);
+  const fond = corpsRegle(APP, /\.intention-card:hover, \.outil-card:hover, \.outil-quart-card:hover\{(background:[^}]*)\}/);
+  const jourOmbre = corpsRegle(APP, /@media \(hover:hover\)\{\s*\[data-theme="jour"\] \.intention-card:hover, [^{]*\{\s*([^}]*)\}/);
+  const jourFond = corpsRegle(APP, /\[data-theme="jour"\] \.intention-card:hover, \[data-theme="jour"\] \.outil-card:hover, \[data-theme="jour"\] \.outil-quart-card:hover\{(background:[^}]*)\}/);
+  const focus = corpsRegle(APP, /\.intention-card:focus-visible, \.outil-card:focus-visible, \.outil-quart-card:focus-visible, \.intention-demarrage:focus-visible\{([^}]*)\}/);
+  const base = corpsRegle(APP, /\.intention-card, \.outil-card, \.outil-quart-card, \.intention-demarrage\{\s*position:relative; cursor:pointer;\s*(transition:[^}]*)\}/);
+  const reduit = corpsRegle(APP, /@media \(prefers-reduced-motion:reduce\)\{\s*\.intention-card, \.outil-card, \.outil-quart-card, \.intention-demarrage\{(transition:[^}]*)\}/);
+  return { hover: decls(hover + ';' + fond), jour: decls(jourOmbre + ';' + jourFond), outline: compact(focus.match(/outline:[^;]*;\s*outline-offset:[^;]*/)[0]), base: compact(base), reduit: compact(reduit) };
+}
+const PU = pulse();
+const regleMaquette = (c, re) => corpsRegle(css(c), re);
+const hoverMq = c => decls(regleMaquette(c, /@media \(hover:hover\)\{\s*\.puce:not\(\[aria-pressed="true"\]\):hover\{([^}]*)\}/));
+const jourHoverMq = c => decls(regleMaquette(c, /\.th-jour \.puce:not\(\[aria-pressed="true"\]\):hover\{([^}]*)\}/));
+const focusMq = c => decls(regleMaquette(c, /\.puce:not\(\[aria-pressed="true"\]\):focus-visible, [^{]*\{([^}]*)\}/));
+const jourFocusMq = c => decls(regleMaquette(c, /\.th-jour \.puce:not\(\[aria-pressed="true"\]\):focus-visible, [^{]*\{([^}]*)\}/));
+
+t('survol des rectangles : mêmes déclarations que les cartes de Pulse (NEXUS-App-v1.html), thème sombre', () => {
+  assert.ok(egal(hoverMq(H), PU.hover), JSON.stringify([...hoverMq(H)]) + ' / ' + JSON.stringify([...PU.hover]));
+  assert.ok([...PU.hover].includes('transform:translateY(-3px)') && [...PU.hover].some(x => x.startsWith('border-color:rgba(var(--cyan-rgb),0.55)')));
+});
+t('survol, thème Jour : ombre et fond de Pulse pour le thème Jour', () => {
+  assert.ok(egal(jourHoverMq(H), PU.jour), JSON.stringify([...jourHoverMq(H)]) + ' / ' + JSON.stringify([...PU.jour]));
+});
+t('focus clavier : même rendu que le survol, Jour comme Nuit, plus le contour cyan de 2 px', () => {
+  assert.ok(egal(focusMq(H), hoverMq(H)), 'focus différent du survol');
+  assert.ok(egal(jourFocusMq(H), jourHoverMq(H)), 'focus Jour différent du survol Jour');
+  const o = compact(regleMaquette(H, /\.puce:focus-visible, \.puce\.demo-focus\{([^}]*)\}/));
+  assert.strictEqual(o.replace(/;$/, ''), PU.outline.replace(/;$/, ''));
+});
+t('transitions : 160 ms ease-out, comme Pulse', () => {
+  assert.strictEqual(compact(regleMaquette(H, /\.puce\{[^}]*?(transition:[^}]*)\}/)).replace(/;$/, ''), PU.base.replace(/;$/, ''));
+  assert.ok(!/300ms/.test(css(H)));
+});
+t('toucher : le survol est sous hover:hover seulement, aucun :hover ailleurs', () => {
+  assert.ok(/@media \(hover:hover\)\{\s*\.puce:not/.test(css(H)));
+  assert.ok(!/:hover/.test(retirerMedia(retirerMedia(css(H), '(hover:hover)'), '(prefers-reduced-motion:reduce)')), ':hover hors de hover:hover (hors annulation en mouvement réduit)');
+});
+t('mouvement réduit : aucune translation, seuls couleur et bordure changent (comme Pulse)', () => {
+  const bloc = css(H).slice(css(H).indexOf('@media (prefers-reduced-motion:reduce){'));
+  assert.ok(/transform:none/.test(bloc) && !/translate/.test(bloc.slice(0, bloc.indexOf('</style>') >= 0 ? bloc.indexOf('</style>') : bloc.length)));
+  assert.strictEqual(compact(corpsRegle(bloc, /\.puce\{(transition:[^}]*)\}/)).replace(/;$/, ''), PU.reduit.replace(/;$/, ''));
+  assert.ok(/\.puce:not\(\[aria-pressed="true"\]\):hover, [^{]*:focus-visible[^{]*\.demo-survol\{transform:none\}/.test(bloc));
+});
+t('rectangle actif : aucune translation ni changement de fond au survol ou au focus', () => {
+  const c = css(H);
+  const sels = [...c.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /translateY|transform:/.test(m[2]) && !/transform:none/.test(m[2])).map(m => m[1]);
+  assert.ok(sels.length >= 2, 'règles de translation attendues');
+  sels.forEach(x => { if (/\.puce/.test(x)) x.split(',').forEach(y => { if (/\.puce/.test(y)) assert.ok(/:not\(\[aria-pressed="true"\]\)/.test(y), 'actif non exclu : ' + y); }); });
+  assert.ok(!/\[aria-pressed="true"\]\{[^}]*transform/.test(c));
+});
+t('lignes de la chronologie : fond seul à 4 %, sous hover:hover, sans translation ni ombre', () => {
+  const c = css(H);
+  const r = corpsRegle(c, /@media \(hover:hover\)\{ \.ev:hover\{([^}]*)\} \}/);
+  assert.strictEqual(compact(r), 'background:color-mix(insrgb,var(--text)4%,var(--panel))');
+  const toutes = (c.match(/[^{}]*\.ev[^{}]*\{[^}]*\}/g) || []).filter(x => /:hover|demo-ligne/.test(x.split('{')[0]));
+  assert.ok(toutes.length >= 2);
+  toutes.forEach(x => assert.ok(!/transform|translate|box-shadow/.test(x), x));
+  assert.ok(/\.ev\{[^}]*transition:background-color 160ms ease-out/.test(c));
+});
+t('jetons de Pulse amenés dans le bloc de variables : --cyan-rgb, --shadow-rgb, --text, --panel, --cyan', () => {
+  const c = css(H);
+  const tempo = fs.readFileSync(path.join(__dirname, 'NEXUS-Tempo-v2.html'), 'utf8');
+  const hex = tempo.match(/--t-cyan:(#[0-9A-Fa-f]{6})/g).map(x => x.slice(-7).toUpperCase());
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+  assert.ok(hex.includes('#24D8E3') && hex.includes('#0B7285'));
+  const nuit = c.match(/\.th-nuit\{[^}]*\}/)[0], jour = c.match(/\.th-jour\{--t-bg[^}]*\}/)[0];
+  assert.ok(nuit.includes('--cyan-rgb:' + rgb('#24D8E3') + ';--shadow-rgb:0,0,0'));
+  assert.ok(jour.includes('--cyan-rgb:' + rgb('#0B7285') + ';--shadow-rgb:15,23,42'));
+  assert.ok(THEME.includes("'--cyan-rgb': '11,114,133'") && THEME.includes("'--shadow-rgb': '15,23,42'"), 'valeurs Jour de nexus-theme.js');
+  assert.ok(/\.th\{--text:var\(--t-text\);--panel:var\(--t-panel\);--cyan:var\(--t-cyan\)\}/.test(c));
+});
+t('cadre de démonstration : un rectangle en survol, un en focus, une ligne survolée, jamais sur l\'actif', () => {
+  ['Survol et focus, Jour 1280', 'Survol et focus, Nuit 1280'].forEach(e => {
+    const c = cadre(H, e);
+    assert.strictEqual((c.match(/class="puce demo-survol"/g) || []).length, 1, e);
+    assert.strictEqual((c.match(/class="puce demo-focus"/g) || []).length, 1, e);
+    assert.strictEqual((c.match(/class="ev demo-ligne"/g) || []).length, 1, e);
+    assert.ok(!/class="puce tout demo-/.test(c), e);
+  });
+});
+
 // Mutants : chacun doit faire rougir la garde correspondante.
 garde('mutant : le bloc de synthèse en lignes est réintroduit', H, c => !/class="synth"/.test(corps(c)), '<div class="puces">', '<div class="synth"><div class="lg1"><span class="lb">Décisions</span><span class="chiffre">2</span></div></div><div class="puces">');
 garde('mutant : le bloc de synthèse en lignes est réintroduit', H, c => !/class="synth"/.test(corps(c)), '<div class="puces">', '<div class="synth"><div class="lg1"><span class="lb">Décisions</span><span class="chiffre">2</span></div></div><div class="puces">');
@@ -209,4 +305,22 @@ garde('mutant : nom réel de station', H, c => !/Vito/i.test(nu(c)), '<div class
 garde('mutant : chiffres de rectangle en police proportionnelle', H, c => /\.puce \.n\{font:600 20px\/1\.2 var\(--t-mono\)/.test(css(c)), '.puce .n{font:600 20px/1.2 var(--t-mono)', '.puce .n{font:600 20px/1.2 var(--t-sans)');
 garde('mutant : repli du bandeau absent supprimé', H, c => /\.eh\.sans-ban \.ph\{background-image:none\}/.test(css(c)), '.eh.sans-ban .ph{background-image:none}', '');
 garde('mutant : tiret cadratin', H, c => !/—/.test(nu(c)), 'Le Journal remonte jusqu\'au 27/09.', 'Le Journal remonte — jusqu\'au 27/09.');
+
+const SURVOL = c => { try { return egal(hoverMq(c), PU.hover) && egal(jourHoverMq(c), PU.jour) && egal(focusMq(c), hoverMq(c)); } catch (e) { return false; } };
+garde('mutant survol : bordure différente de Pulse', H, SURVOL, 'border-color:rgba(var(--cyan-rgb),0.55);\n    box-shadow:0 10px 24px', 'border-color:rgba(var(--cyan-rgb),0.4);\n    box-shadow:0 10px 24px');
+garde('mutant survol : ombre différente de Pulse', H, SURVOL, '0 10px 24px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);\n    background', '0 12px 30px rgba(var(--shadow-rgb),0.35), inset 0 0 0 1px rgba(var(--cyan-rgb),0.25);\n    background');
+garde('mutant survol : translation de 6 px', H, SURVOL, 'transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);\n    box-shadow:0 10px 24px', 'transform:translateY(-6px); border-color:rgba(var(--cyan-rgb),0.55);\n    box-shadow:0 10px 24px');
+garde('mutant survol : le focus diffère du survol', H, SURVOL, 'transform:translateY(-3px); border-color:rgba(var(--cyan-rgb),0.55);\n  box-shadow:0 10px 24px', 'transform:translateY(-1px); border-color:rgba(var(--cyan-rgb),0.55);\n  box-shadow:0 10px 24px');
+garde('mutant : durée de transition de 300 ms', H, c => compact(regleMaquette(c, /\.puce\{[^}]*?(transition:[^}]*)\}/)).replace(/;$/, '') === PU.base.replace(/;$/, ''), 'transition:transform 160ms ease-out', 'transition:transform 300ms ease-out');
+garde('mutant : hover:hover retiré', H, c => !/:hover/.test(retirerMedia(retirerMedia(css(c), '(hover:hover)'), '(prefers-reduced-motion:reduce)')), '@media (hover:hover){\n  .puce:not', '@media all{\n  .puce:not');
+garde('mutant : survol de ligne hors hover:hover', H, c => !/:hover/.test(retirerMedia(retirerMedia(css(c), '(hover:hover)'), '(prefers-reduced-motion:reduce)')), '@media (hover:hover){ .ev:hover{', '@media all{ .ev:hover{');
+garde('mutant : translation sur le rectangle actif au survol', H, c => { const sels = [...css(c).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /translateY/.test(m[2])).map(m => m[1]); return sels.every(x => x.split(',').filter(y => /\.puce/.test(y)).every(y => /:not\(\[aria-pressed="true"\]\)/.test(y))); }, '@media (hover:hover){\n  .puce:not([aria-pressed="true"]):hover{', '@media (hover:hover){\n  .puce:hover{');
+garde('mutant : mouvement réduit sans règle', H, c => /\.demo-survol\{transform:none\}/.test(css(c)), '.demo-survol{transform:none}', '.demo-survol{opacity:1}');
+garde('mutant : mouvement réduit garde une translation', H, c => !/translate/.test(css(c).slice(css(c).indexOf('@media (prefers-reduced-motion:reduce){'))), '.demo-survol{transform:none}', '.demo-survol{transform:translateY(-3px)}');
+garde('mutant : ombre sur les lignes de la chronologie', H, c => !/\.ev[^{}]*:hover[^{}]*\{[^}]*box-shadow/.test(css(c)) && compact(corpsRegle(css(c), /@media \(hover:hover\)\{ \.ev:hover\{([^}]*)\} \}/)) === 'background:color-mix(insrgb,var(--text)4%,var(--panel))', '@media (hover:hover){ .ev:hover{background:color-mix(in srgb, var(--text) 4%, var(--panel))}', '@media (hover:hover){ .ev:hover{box-shadow:0 10px 24px rgba(var(--shadow-rgb),0.35);background:color-mix(in srgb, var(--text) 4%, var(--panel))}');
+garde('mutant : translation sur les lignes de la chronologie', H, c => compact(corpsRegle(css(c), /@media \(hover:hover\)\{ \.ev:hover\{([^}]*)\} \}/)) === 'background:color-mix(insrgb,var(--text)4%,var(--panel))', '@media (hover:hover){ .ev:hover{background', '@media (hover:hover){ .ev:hover{transform:translateY(-3px);background');
+garde('mutant : fond des lignes à 10 %', H, c => compact(corpsRegle(css(c), /@media \(hover:hover\)\{ \.ev:hover\{([^}]*)\} \}/)) === 'background:color-mix(insrgb,var(--text)4%,var(--panel))', '.ev:hover{background:color-mix(in srgb, var(--text) 4%', '.ev:hover{background:color-mix(in srgb, var(--text) 10%');
+garde('mutant : jeton --shadow-rgb absent du thème Nuit', H, c => /\.th-nuit\{[^}]*--shadow-rgb:0,0,0/.test(css(c)), '--cyan-rgb:36,216,227;--shadow-rgb:0,0,0;', '--cyan-rgb:36,216,227;');
+garde('mutant : le survol forcé sur le rectangle actif de la démonstration', H, c => !/class="puce tout demo-/.test(cadre(c, 'Survol et focus, Jour 1280')), '<button type="button" class="puce tout" aria-pressed="true"><span class="lb">Tout</span><span class="n">10</span></button><button type="button" class="puce demo-survol"', '<button type="button" class="puce tout demo-survol" aria-pressed="true"><span class="lb">Tout</span><span class="n">10</span></button><button type="button" class="puce demo-survol"');
+garde('mutant : contour de focus de 1 px', H, c => compact(regleMaquette(c, /\.puce:focus-visible, \.puce\.demo-focus\{([^}]*)\}/)).replace(/;$/, '') === PU.outline.replace(/;$/, ''), 'outline:2px solid var(--cyan)', 'outline:1px solid var(--cyan)');
 console.log(n + ' épreuves OK');
