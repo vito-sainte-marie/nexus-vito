@@ -147,6 +147,13 @@
   .ev .a{grid-column:2 / 4;font-size:12.5px;color:var(--t-mid);overflow-wrap:anywhere}
   .ev .a a{color:var(--t-cyan);text-decoration:underline}
   .ev .c{font:500 11px var(--t-sans);color:var(--t-mid);margin-right:6px}
+  /* Sous 360 px la valeur ne prend plus de colonne à droite (elle écrasait le texte du fait) : elle passe sous le texte, alignée à gauche. */
+  @media (max-width:359px){
+    .ev{grid-template-columns:52px minmax(0,1fr)}
+    .ev .v{grid-column:2;text-align:left;white-space:normal}
+    .ev .v:empty{display:none}
+    .ev .a{grid-column:2}
+  }
   .vide{padding:16px 4px;color:var(--t-mid);font-size:13.5px}
   .vide b{display:block;color:var(--t-text);font-weight:600;margin-bottom:2px}
   .nd-b{border:1px solid var(--nbe-verifier,var(--t-amber));border-radius:12px;background:var(--t-raised);padding:10px 14px;color:var(--t-text);font-size:13px}

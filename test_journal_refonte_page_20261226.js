@@ -382,6 +382,30 @@ const filtre = (q, op, c) => (q.filtres.find(f => f[0] === op && f[1] === c) || 
   assert.ok(!/Valeur décidée|Employé supprimé|Registre officiel|Qu'est-ce qui s'est réellement passé|☰ Menu/.test(PAGE + MOD), 'anciens libellés et chiffre agrégé retirés');
   assert.ok(!/toLocaleTimeString|toISOString\(\)\.slice\(0, ?10\)|AUJOURD_ISO|T00:00:00/.test(PAGE + MOD), 'plus aucune date ni heure de l\'appareil');
   assert.ok(!/NEXUS-Centre-Intelligence-v1\.html|centre-link/.test(PAGE), 'aucun lien vers une page retirée');
+  // Sous 360 px la valeur passe SOUS le texte du fait (à 320 elle écrasait le texte) : calcul sur la feuille de style, pas un rendu.
+  function epreuveValeurSous360(css) {
+    const bloc = /@media \(max-width:359px\)\{\s*\.ev\{grid-template-columns:52px minmax\(0,1fr\)\}([\s\S]*?)\n  \}/.exec(css);
+    assert.ok(bloc, 'règle de la valeur sous 360 px absente');
+    assert.ok(/\.ev \.v\{grid-column:2;text-align:left;white-space:normal\}/.test(bloc[1]), 'valeur en colonne du texte, à gauche, sur plusieurs lignes si besoin');
+    assert.ok(/\.ev \.v:empty\{display:none\}/.test(bloc[1]), 'une valeur vide ne laisse pas de ligne vide');
+    assert.ok(/\.ev \.a\{grid-column:2\}/.test(bloc[1]), 'la ligne d\'auteur suit la même colonne');
+    assert.ok(/\.ev\{display:grid;grid-template-columns:52px minmax\(0,1fr\) auto/.test(css), 'au-dessus de 360 px la valeur garde sa colonne à droite');
+  }
+  epreuveValeurSous360(CSS); ok('sous 360 px : la valeur passe sous le texte du fait, alignée à gauche');
+  tue('la valeur garde sa colonne à 320', () => epreuveValeurSous360(muter(CSS, '.ev{grid-template-columns:52px minmax(0,1fr)}', '.ev{grid-template-columns:52px minmax(0,1fr) auto}', 'c')));
+  tue('la valeur reste alignée à droite à 320', () => epreuveValeurSous360(muter(CSS, '.ev .v{grid-column:2;text-align:left;', '.ev .v{grid-column:2;text-align:right;', 'c')));
+  tue('la règle sous 360 px est retirée', () => epreuveValeurSous360(muter(CSS, '@media (max-width:359px){\n    .ev{', '@media (max-width:1px){\n    .ev{', 'c')));
+  // L'aide ne promet que ce que le Journal fait. La recette a supposé que les pointages et les missions portent le jour UTC de l'appareil : c'est faux,
+  // Pointage écrit `jourStationDe` (NEXUS-Pointage-v1.html:754, 1964) et Missions `jourMetier()` (NEXUS-Missions-v1.html:332, 1033, 2430), le jour de la station.
+  // Une phrase « peut apparaître au jour suivant » serait donc une fausse limite : l'épreuve la refuse, et lit les deux écrivains.
+  function epreuveAide(M) {
+    assert.ok(/Le Journal n'analyse rien et ne juge rien\./.test(M.AIDE) && /Comment lire ce Journal/.test(M.AIDE));
+    assert.ok(!/jour suivant|lendemain/.test(M.AIDE), 'aucune fausse limite dans l\'aide');
+    assert.ok(/nexusJourDansFuseau\(instant \|\| new Date\(\), FUSEAU_SITE\)/.test(lire('NEXUS-Missions-v1.html')) && /date: jourMetier\(\)/.test(lire('NEXUS-Missions-v1.html')), 'Missions écrit le jour de la station');
+    assert.ok(/date: today,/.test(lire('NEXUS-Pointage-v1.html')) && /const today = await jourStationDe\(siteId\)/.test(lire('NEXUS-Pointage-v1.html')), 'Pointage écrit le jour de la station');
+  }
+  epreuveAide(J); ok('aide : aucune fausse limite ; les écrivains de missions et de pointages posent le jour de la station');
+  tue('l\'aide promet un décalage au lendemain', () => epreuveAide(chargerModule(muter(MOD, 'Il enregistre chaque fait avec son heure.</p>', 'Il enregistre chaque fait avec son heure.</p><p>Une mission peut apparaître au jour suivant.</p>', 'a'))));
   ok('charte : jetons Tempo, Plex, aucun emoji, rayon 12, cibles 44 px, grille, titre à moitié de largeur, aucune date de l\'appareil');
 
   // Registre de navigation : entrée, description, garde, icône v2 ; le créateur est admis par la garde de page ET par le menu
