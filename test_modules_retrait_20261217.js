@@ -93,10 +93,12 @@ ok(!/location\.search\)\.get\('(categorie|rayon)'\)/.test(lire('NEXUS-Inventaire
 { const g = {}; new Function('window', lire('nexus-pulse-etats.js'))(g); const PE = g.NexusPulseEtats || {}; const src = lire('nexus-pulse-etats.js');
   ok(/marge: \{ href: 'NEXUS-Produits-v1\.html', libelle: 'Voir Produits' \}/.test(src), 'Pulse, état Marge : « Voir Produits », vers Produits'); void PE; }
 ok(/marge:\s+\{ id: 'marge',[^}]*cible: 'NEXUS-Produits-v1\.html'/.test(lire('nexus-secteurs-catalogue.js')), 'secteur Marge : cible Produits');
-{ const cap = lire('NEXUS-Capital-v1.html');
-  ok(/<a class="tab" href="NEXUS-Produits-v1\.html"><span class="tab-icon"><img data-nexus-icone="mod-produits"[^>]*><\/span><span class="tab-label">Produits<\/span><\/a>/.test(cap) && !/NEXUS-Scanner-v1\.html/.test(cap), 'Capital : onglet « Produits » avec le pictogramme officiel mod-produits, plus de lien Scanner');
-  ok(/data-nexus-icone="mod-produits"/.test(cap) && !/🧭/.test(cap), 'Capital : pas d\'emoji pour cet onglet');
-  mutantTue('l\'onglet de Capital reste vers Scanner', () => assert.ok(!/NEXUS-Scanner-v1\.html/.test(cap.replace('href="NEXUS-Produits-v1.html"><span class="tab-icon"><img', 'href="NEXUS-Scanner-v1.html"><span class="tab-icon"><img')))); }
+// ÉCART DÉCLARÉ (CAPITAL-REFONTE, 26/12/2026, décision du gérant) : la refonte de Capital retire la barre d'onglets du bas (l'onglet « Produits » avec son pictogramme mod-produits y était).
+// L'intention reste vérifiée : aucun lien vers Scanner, et la sortie vers Produits est le lien « Voir dans Produits » du bloc des opportunités, écrit par nexus-capital-valeur.js.
+{ const cap = lire('NEXUS-Capital-v1.html'), capMod = lire('nexus-capital-valeur.js');
+  ok(/<a class="lien" href="NEXUS-Produits-v1\.html">Voir dans Produits<\/a>/.test(capMod) && !/NEXUS-Scanner-v1\.html/.test(cap) && !/NEXUS-Scanner-v1\.html/.test(capMod), 'Capital : sortie vers Produits (lien « Voir dans Produits »), plus de lien Scanner');
+  ok(!/class="tabbar"|class="tab"|🧭/.test(cap), 'Capital : plus de barre d\'onglets ni d\'emoji');
+  mutantTue('le lien de Capital repart vers Scanner', () => assert.ok(!/NEXUS-Scanner-v1\.html/.test(capMod.replace('href="NEXUS-Produits-v1.html">Voir dans Produits', 'href="NEXUS-Scanner-v1.html">Voir dans Produits')))); }
 ok(!/lien-scanner-nexus/.test(produits) && !/NEXUS-Scanner-v1\.html/.test(produits) && /data-marge-plus="repere"/.test(produits), 'Produits : le lien du repère Marge+ vers Scanner disparaît, le repère reste');
 ok(!/NEXUS-Centre-Intelligence-v1\.html|Voir plus loin/.test(lire('NEXUS-Scanner-v1.html')) && !/NEXUS-Centre-Intelligence-v1\.html|centre-link/.test(lire('NEXUS-Journal-v1.html')), 'Scanner et Journal : les liens vers le Centre d\'Intelligence disparaissent');
 { const app = lire('NEXUS-App-v1.html');
