@@ -3,6 +3,7 @@
 // mod-controle-catalogue, au format de la tuile Optima (même classe, 56 px, srcset du kit v2). Aucune illustration de famille en doublon avec Scanner tarifaire.
 // Ce que ce test NE prouve PAS : le rendu (aucun navigateur). Les pages Contrôle catalogue et Anomalies n'ont pas d'emplacement d'icône dans leur en-tête
 // (bandeau illustré + titre, comme Dates courtes) : rien n'y est ajouté. Ni l'une ni l'autre n'a d'entrée dans nexus-navigation.js : rien à y changer.
+// ÉCART NOMMÉ (CONTROLE-PRODUITS-RENFORT, 27/12/2026) : le gérant renomme la fonction « Contrôle produits » ; le libellé visible de la tuile change, le nom technique (marque data-controle-catalogue, icône, fichier) reste.
 // alt = "" : le libellé est visible dans la tuile (même convention que la tuile Optima, NexusIcones « décoratif »).
 const fs = require('fs'), path = require('path');
 const lire = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
@@ -13,7 +14,7 @@ const ID = 'mod-controle-catalogue', D = 'assets/icones/v2/' + ID + '/' + ID;
 function tuile(h, marque) { const i = h.indexOf(marque); if (i < 0) return null; const d = h.lastIndexOf('<a class="tuile', i); return h.slice(d, h.indexOf('</a>', i)); }
 function epreuve(h, existe) {
   const r = [], ko = m => r.push(m);
-  for (const [nom, marque, libelle] of [['Contrôle catalogue', 'data-controle-catalogue="1"', 'Contrôle catalogue'], ['Anomalies du catalogue', 'data-catalogue-cc4="1"', 'Anomalies du catalogue']]) {
+  for (const [nom, marque, libelle] of [['Contrôle catalogue', 'data-controle-catalogue="1"', 'Contrôle produits'], ['Anomalies du catalogue', 'data-catalogue-cc4="1"', 'Anomalies du catalogue']]) {
     const t = tuile(h, marque);
     if (!t) { ko(nom + ' : tuile absente'); continue; }
     const img = /<img [^>]*>/.exec(t);
@@ -44,7 +45,7 @@ const IMG_A = 'data-catalogue-cc4="1"><img class="picto-p" src="' + D + '@2x.web
  ['srcset sans 3x', s => rep(s, D + '@3x.webp 144w" sizes="56px" width="56" height="56" alt=""><span class="t-titre">Contrôle', D + '@2x.webp 144w" sizes="56px" width="56" height="56" alt=""><span class="t-titre">Contrôle'), existe0],
  ['taille 40 px', s => rep(s, 'sizes="56px" width="56" height="56" alt=""><span class="t-titre">Anomalies', 'sizes="56px" width="40" height="40" alt=""><span class="t-titre">Anomalies'), existe0],
  ['alt non vide avec libellé visible', s => rep(s, 'height="56" alt=""><span class="t-titre">Anomalies', 'height="56" alt="Anomalies du catalogue"><span class="t-titre">Anomalies'), existe0],
- ['libellé perdu', s => rep(s, '<span class="t-titre">Contrôle catalogue</span>', ''), existe0],
+ ['libellé perdu', s => rep(s, '<span class="t-titre">Contrôle produits</span>', ''), existe0],
  ['fichier du kit absent', s => s, f => !/mod-controle-catalogue@2x\.webp$/.test(f) && existe0(f)],
 ].forEach(([nom, mut, ex]) => { let t; try { t = epreuve(mut(SRC), ex).length > 0; } catch (e) { t = false; ok(false, e.message); } ok(t, 'mutant tué : ' + nom); });
 console.log('\n' + n + ' vérifications' + (echecs ? ', ' + echecs + ' échec(s)' : '')); process.exit(echecs ? 1 : 0);
