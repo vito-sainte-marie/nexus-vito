@@ -673,9 +673,11 @@
         [{ label: 'Catégorie', cle: 'nom', largeur: 0.32 }, { label: 'CA', cle: 'ca', largeur: 0.22, align: 'droite' }, { label: 'Part CA', cle: 'part', largeur: 0.16, align: 'droite' }, { label: 'Évolution', cle: 'evol', largeur: 0.15, align: 'droite' }, { label: 'Marge %', cle: 'marge', largeur: 0.15, align: 'droite' }],
         R.commerce.categories.slice(0, 15).map(c => ({
           nom: c.nom, ca: fmt.fmtEuros(c.ca_total), part: c.part_du_ca != null ? (c.part_du_ca * 100).toFixed(0) + ' %' : '—',
-          evol: fmt.fmtPct(c.evolution_ca), marge: (c.marge_pct_moyenne * 100).toFixed(0) + ' %',
+          evol: R.commerce.comparaisonDisponible ? fmt.fmtPct(c.evolution_ca) : '—', marge: (c.marge_pct_moyenne * 100).toFixed(0) + ' %',
         })),
       );
+      // RAPPORT-COMMERCE-NEUTRALISER (27/12/2026) : une seule fois sous le tableau, texte du moteur.
+      if (R.commerce.messageComparaison) rapport.paragraphe(R.commerce.messageComparaison, { taille: 8.5, couleur: CO().texteDim });
     } else pdfEncadreInsuffisant(rapport, R.commerce.raison);
 
     rapport.sectionTitre('Produits moteurs et à potentiel');

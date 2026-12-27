@@ -221,6 +221,11 @@
   // ------------------------------------------------------------
   // 5-6. Commerce + Produits moteurs/à potentiel
   // ------------------------------------------------------------
+  // RAPPORT-COMMERCE-NEUTRALISER (27/12/2026, décision du gérant) : tant que la comparaison ne porte pas sur DEUX MOIS CIVILS COMPLETS
+  // (`commerceCategories.comparaisonMoisCivils.disponible`, calculé une fois dans nexus-rapport-direction-donnees.js), le Rapport n'utilise plus
+  // `evolution_ca` : ni constat « en recul », ni action « pire catégorie », ni phrase de croissance, ni pourcentage dans la colonne d'évolution.
+  // Une information absente est « indisponible » : jamais une comparaison tirée de périodes de durées quelconques.
+  // Le libellé est LE texte partagé de NexusPeriodes (nexus-periodes.js), aussi destiné au lot « Mes rayons » : aucun second texte ici.
   function construireChapitreCommerce(commerceCategories) {
     if (!commerceCategories || !commerceCategories.disponible) {
       return { disponible: false, raison: (commerceCategories && commerceCategories.raison) || 'Aucune donnée catégorie disponible.' };
@@ -230,8 +235,9 @@
       .map(r => ({ ...r, part_du_ca: magasin.ca_total > 0 ? r.ca_total / magasin.ca_total : null }))
       .sort((a, b) => b.ca_total - a.ca_total);
 
+    const comparaisonDisponible = !!(commerceCategories.comparaisonMoisCivils && commerceCategories.comparaisonMoisCivils.disponible === true);
     let phraseContribution = null;
-    if (magasin.paire) {
+    if (comparaisonDisponible && magasin.paire) {
       const contributeurs = liste
         .filter(r => r.evolution_ca != null && r.evolution_ca > 0)
         .map(r => ({ nom: r.nom, deltaCa: r.evolution_ca / (1 + r.evolution_ca) * r.ca_total }))
@@ -248,6 +254,7 @@
       disponible: true, periodeAffichage: magasin.periodeAffichage, periodeEnCours: magasin.periodeEnCours,
       paireDisponible: !!magasin.paire, ca_total: magasin.ca_total, marge_total: magasin.marge_total,
       categories: liste, phraseContribution,
+      comparaisonDisponible, messageComparaison: comparaisonDisponible ? null : global.NexusPeriodes.MESSAGE_COMPARAISON_INDISPONIBLE,
     };
   }
 
@@ -473,7 +480,7 @@
     if (inventaire && inventaire.missingCounts) {
       constatsSectoriels.push({ secteur: 'Opérations', libelle: `${inventaire.missingCounts} comptage(s) manquant(s) sur la période.` });
     }
-    if (chapitreCommerce && chapitreCommerce.disponible) {
+    if (chapitreCommerce && chapitreCommerce.disponible && chapitreCommerce.comparaisonDisponible) {
       const enBaisse = chapitreCommerce.categories.filter(c => c.evolution_ca != null && c.evolution_ca < 0);
       if (enBaisse.length) constatsSectoriels.push({ secteur: 'Commerce', libelle: `${enBaisse.length} catégorie(s) en recul : ${enBaisse.slice(0, 3).map(c => c.nom).join(', ')}.` });
     }
@@ -582,7 +589,7 @@
         actionProposee: 'Traiter la récurrence des anomalies de caisse en priorité.',
       });
     }
-    if (chapitreCommerce && chapitreCommerce.disponible) {
+    if (chapitreCommerce && chapitreCommerce.disponible && chapitreCommerce.comparaisonDisponible) {
       const pireCategorie = chapitreCommerce.categories.filter(c => c.evolution_ca != null).sort((a, b) => a.evolution_ca - b.evolution_ca)[0];
       if (pireCategorie && pireCategorie.evolution_ca < -0.05) {
         items.push({

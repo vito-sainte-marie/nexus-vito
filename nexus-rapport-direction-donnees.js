@@ -42,6 +42,25 @@
    * limitation documentée que chargerCaPeriode/chargerMargePeriode dans
    * nexus-rapport-donnees.js pour `products`).
    */
+  /**
+   * RAPPORT-COMMERCE-NEUTRALISER (27/12/2026, décision du gérant) : la tendance d'une catégorie (`evolution_ca`) vient de la paire que choisit
+   * NexusPeriodes.analyserPeriodes : deux périodes d'import consécutives, de durées quelconques (7 jours contre 15 jours, par exemple), sans
+   * plancher de volume. Le Rapport ne l'utilise donc que si la paire est faite de DEUX MOIS CIVILS COMPLETS et consécutifs.
+   * Le dépôt ne calcule aujourd'hui aucune « couverture » des données ; on lit uniquement les bornes de la paire, avec les fonctions de
+   * NexusPeriodes (resoudrePeriodeCalendaire pour « la période est exactement un mois civil », continuitePaire pour « le mois précédent
+   * finit la veille du mois actuel ») : aucune règle de date nouvelle. Toute autre situation, y compris une paire absente : indisponible.
+   * Le plancher de volume reste à poser dans le lot « Mes rayons ».
+   */
+  function comparaisonDeuxMoisCivils(paire) {
+    const P = global.NexusPeriodes;
+    if (!paire || !paire.actuelle || !paire.precedente) return { disponible: false, raison: 'aucune_paire' };
+    const estMoisCivil = p => { const m = P.resoudrePeriodeCalendaire('mois', p.debut); return m.debut === p.debut && m.fin === p.fin; };
+    if (!estMoisCivil(paire.actuelle) || !estMoisCivil(paire.precedente)) return { disponible: false, raison: 'periodes_non_mois_civils' };
+    const c = P.continuitePaire(paire);
+    if (!c || c.ok !== true) return { disponible: false, raison: 'mois_non_consecutifs' };
+    return { disponible: true, raison: null };
+  }
+
   async function chargerCommerceCategories(client, site) {
     const { data, error } = await fetchAllRows(() => client
       .from('products')
@@ -62,7 +81,7 @@
     // (la période de référence d'une décision passée), que `rayons`/
     // `magasin` (réduits à la période affichage + sa paire) ne permettent
     // pas de retrouver.
-    return { disponible: true, rayons, magasin, rowsBrut: data };
+    return { disponible: true, rayons, magasin, rowsBrut: data, comparaisonMoisCivils: comparaisonDeuxMoisCivils(magasin.paire) };
   }
 
   /**
@@ -179,7 +198,7 @@
   }
 
   global.NexusRapportDirectionDonnees = {
-    chargerCommerceCategories,
+    chargerCommerceCategories, comparaisonDeuxMoisCivils,
     chargerOperationsPeriode,
     chargerEquipePeriode,
     chargerTrajectoire,
