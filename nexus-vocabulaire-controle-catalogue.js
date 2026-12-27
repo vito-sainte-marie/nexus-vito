@@ -6,12 +6,12 @@
 (function (global) {
   'use strict';
   const NexusVocabControleCatalogue = {
-    page: { titre: 'Contrôle catalogue', surtitre: 'Produits', retour: 'Retour à Produits' },
+    page: { titre: 'Contrôle produits', surtitre: 'Produits', retour: 'Retour à Produits' },
     entree: {
       question: 'Que voulez-vous faire ?',
       scanner: 'Scanner un produit',
       regles: [
-        ['Aucune quantité n’est saisie.', 'Un scan de contrôle catalogue ne vaut pas comptage.'],
+        ['Aucune quantité n’est saisie.', 'Un scan de contrôle produits ne vaut pas comptage.'],
         ['NEXUS n’écrit pas dans Decenium.', 'Les corrections se font dans Decenium, par le gérant.'],
       ],
       verification: 'Vérification de votre accès…',
