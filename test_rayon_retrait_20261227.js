@@ -189,5 +189,11 @@ async function visite(o) {
   { const lex = lire('nexus-vocabulaire-pages-consultees.js'); const lexOk = src => !/'Rayon-v1'\s*:/.test(src);
     ok(lexOk(lex), 'nexus-vocabulaire-pages-consultees.js : plus de libellé « Rayon » (l\'identifiant s\'affiche tel quel, comme les trois modules du 17/12)');
     mutantTue('le lexique nomme encore Rayon', () => assert.ok(lexOk(lex.replace("'Radar-Manager-v1': 'Radar du Manager',", "'Radar-Manager-v1': 'Radar du Manager', 'Rayon-v1': 'Rayon',")))); }
+  // Banc de fumée : la visite d'un manager renvoie vers Produits, qui ne charge pas le moteur ; l'exclusion est déclarée dans reference.json (constat du banc sur #733).
+  { const ref = JSON.parse(lire('outils/banc-fumee/reference.json')); const exclusOk = r => (r.globauxExclus || []).some(e => e.page === HREF && e.global === 'NexusRayonMoteur' && /RAYON-RETRAIT/.test(e.note));
+    ok(exclusOk(ref), 'reference.json : NexusRayonMoteur exclu pour NEXUS-Rayon-v1.html (renvoi vers Produits), note datée et nommée');
+    ok(/<script[^>]*src="nexus-rayon-moteur\.js/.test(PAGE) && !/nexus-rayon-moteur\.js/.test(lire('NEXUS-Produits-v1.html')), 'l\'exclusion n\'est pas périmée : la page charge le moteur, la page d\'arrivée (Produits) ne le charge pas');
+    ok((ref.pagesSession || []).includes(HREF), 'reference.json : la page reste dans pagesSession (sans session, la visite finit toujours à la connexion)');
+    mutantTue('l\'exclusion du banc est retirée', () => assert.ok(exclusOk({ globauxExclus: ref.globauxExclus.filter(e => e.page !== HREF) }))); }
   console.log(n + ' épreuves OK');
 })().catch(e => { console.error(e); process.exit(1); });

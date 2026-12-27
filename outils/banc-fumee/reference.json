@@ -92,6 +92,11 @@
   ],
   "globauxExclus": [
     {
+      "page": "NEXUS-Rayon-v1.html",
+      "global": "NexusRayonMoteur",
+      "note": "Page retirée le 27/12/2026 (RAYON-RETRAIT, mod-rayon retire:true) : une visite avec session renvoie vers NEXUS-Produits-v1.html?garde=gestion après nexusRequireAuth(), avant tout dessin ; le banc des rôles lit alors la page d'arrivée, qui ne charge pas nexus-rayon-moteur.js. Le moteur reste chargé par NEXUS-Rapport-v1.html (chapitre Commerce). Éprouvé par test_rayon_retrait_20261227. À retirer avec la page ou au retour arrière."
+    },
+    {
       "page": "NEXUS-Login-v1.html",
       "global": "NexusVocabConnexion",
       "note": "Avec une session ouverte, l'écran de connexion renvoie à l'accueil avant la fin du chargement (NEXUS-Login-v1.html, getSession) : le banc des rôles lit alors la page d'arrivée, qui n'a pas ce lexique. Lexique de la mention d'information A9 (SUIVI-PAGES-CONSULTEES), éprouvé par test_suivi_pages_connexion_20261223."
