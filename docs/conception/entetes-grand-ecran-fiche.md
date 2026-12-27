@@ -1,27 +1,27 @@
-# En-têtes à photo sur grand écran : fiche de conception
+# En-têtes à photo sur grand écran : fiche de conception (v2)
 
-Statut : fiche de conception et maquette, sans code de page, sans migration, rien exécuté contre une base. Demande de Guardian, commentaire 8130130148 sur #409 (lot ENTETES-GRAND-ECRAN, demande du gérant du 27/12/2026).
+Statut : fiche de conception et maquette, sans code de page, sans migration, rien exécuté contre une base. Demande de Guardian, commentaire 8130130148 sur #409 (lot ENTETES-GRAND-ECRAN, demande du gérant du 27/12/2026). **Version 2** : revue de Guardian sur la PR 735 (commentaire 8132959433) : la v1 proposait une photo plein cadre en `cover`, qui recadre fortement les sources en 3:1 ; la v2 reprend le **volet de Tempo**. La v1 reste dans l'historique de la branche (`8dd0e7e1`).
 
 Base de lecture : `origin/production`, tête `2b08ee35` (PR 733 fusionnée). Les numéros de ligne sont ceux de cette tête.
 
 Référentiel : `docs/conception/NEXUS-REFERENTIEL-CONCEPTION.md`, version 1.3, sections 12.3 (états), 12.4 (un calcul, une voix), 12.6 (en-tête), 12.10 (recette, un mutant par garde). Le skill `nexus-design-experience` n'est pas dans la liste des skills de cette session : je n'ai donc lu que le référentiel.
 
-Maquette : `docs/conception/maquettes/entetes-grand-ecran-2026-12-27.html` (autonome, aucune dépendance réseau). Elle inscrit telles quelles `nexus-entete.css`, `nexus-entete-photo.css` et le CSS du module `nexus-banniere-station.js`, puis le seul ajout proposé. Un même visuel générique du dépôt (`assets/mise-en-route/`) sert partout, y compris à la place de la photo de Tempo.
+Maquette : `docs/conception/maquettes/entetes-grand-ecran-2026-12-27.html` (autonome, aucune dépendance réseau). Elle inscrit telles quelles `nexus-entete.css`, `nexus-entete-photo.css` et le CSS du module `nexus-banniere-station.js`, puis la règle v2 proposée. Elle montre les **vraies bannières du dépôt** de chaque page (chemins au paragraphe 7), Tempo avec sa vraie photo, chaque cadre à sa largeur réelle dans un conteneur qui défile.
 
 ## 0. Résultat en douze lignes
 
-1. Les constats du gérant sont presque tous exacts, avec des corrections de détail (1.1 à 1.6). Un n'est **pas exact** : la hauteur de Tempo n'est pas bornée par un `clamp` (1.1). Un est **invérifiable depuis le dépôt** : les sources de 2 170 px de Journal et Capital ne sont pas versionnées (1.7).
-2. **Aucune source du dépôt ne dépasse 1 600 px de large.** Le plus large fichier servi est de 1 600 px (aucun `-2400`, aucun `-2000`). On ne peut donc pas servir une variante de 2 400 px sans agrandir artificiellement une image, ce que la demande interdit.
-3. Les sources sont toutes au **rapport 3:1** (1 600 × 533) sauf Accueil (2:1) et Brief. Sur un en-tête large et bas (rapport 6:1 à 8:1 en vue large), `object-fit:cover` ne garde qu'environ la moitié à un tiers de la hauteur de l'image : le problème n'est pas seulement la netteté, c'est le **recadrage** (voir 3.3). Le gérant doit le savoir avant de fournir de nouvelles images.
-4. **Une seule règle**, à porter dans `nexus-entete-photo.css` (déjà utilisée par Mise en route et Paramètres Station) et non dans chaque page : hauteur plancher bornée, texte à gauche sur un aplat, image `cover` ancrée à droite. L'ajout fait 8 lignes (paragraphe 2).
-5. La variante photo **existe déjà** pour deux pages, et une troisième (Achats) en porte une **copie privée** (`.ach-entete`, l.36 à 67). Le lot de code réel est donc de **rapprocher** des pages vers un mécanisme existant, pas d'en inventer un.
-6. Dans la vue large « bureau » (bascule manuelle, voir 1.1), `nexus-desktop.js:124` retire la limite de largeur de `.app` : Journal, Capital et Dates courtes deviennent alors **aussi hauts qu'ils sont larges divisés par trois** (environ 770 px de haut sur un écran de 2 560 px). C'est le 750 px du constat.
-7. Tempo n'est pas étiré : sa photo est limitée à `clamp(560px, 55%, 900px)` de large et sa hauteur vient du contenu (260 px en vue large). C'est une **bonne référence de comportement**, pas de rendu.
-8. Le module `nexus-banniere-station.js` s'étend à `srcset` sans toucher `siteAvecBanniere` ni `SITES_BANNIERE_VITO` (paragraphe 4), mais **aucun lot de code ne devrait ajouter une variante qui n'existe pas** : la seule action immédiate sur les images est une demande au gérant (paragraphe 3.4).
-9. Géométrie mesurée en navigateur sans tête sur la maquette (paragraphe 7) : hauteur 200 px à 1 280, 250 px à 1 728, 320 px à 2 560, jamais plus ; image ancrée à `100% 50%` ; titre jamais recoupé par le bouton Menu.
-10. L'**aspect** de la maquette n'a pas été jugé : je n'ai pas vu de rendu. Guardian ouvre la page et tranche.
-11. Gel d'inventaire : Dates courtes, Contrôle inventaire, Contrôle catalogue, Anomalies et `nexus-lecture-code.js` apparaissent dans cette fiche et la maquette, aucun fichier de page n'est modifié. Produits est dans le même cas par précaution.
-12. Cinq questions à arbitrer au paragraphe 9.
+1. **Règle v2 = le volet de Tempo, généralisé** (paragraphe 2) : volet photo à droite, `clamp(560px, 55%, 900px)`, fondu vers l'aplat à gauche, texte à gauche, hauteur plancher de 260 px (celle de Tempo), image en `cover` dans un volet d'environ 3:1. Rangée dans **`nexus-entete-photo.css`** (dernier bloc remplacé), pas dans les pages, pas dans `nexus-entete.css`.
+2. **Mesuré** (paragraphe 7) : à 1 280, 1 728 et 2 560 px, **86 à 89 % de l'image reste visible** (la v1 en gardait 38 à 48 %). Facteur d'agrandissement de la source de 1 600 px : **1,13** sur écran 2x à partir de 1 728 px, **0,98** à 1 280 px.
+3. **Aucune nouvelle image n'est nécessaire.** La v1 demandait des images 5:1 ; c'est abandonné.
+4. **Point faible** : au seuil bas (en-tête de 1 074 px, hors vue large), le volet n'a que 591 px de large : **76 % de l'image visible**. Option : plancher à 300 px, qui donne 100 % à 900 px de volet (calcul, non rendu) au prix d'un en-tête plus haut que Tempo. Question 8.
+5. **Tempo lui-même ne montre pas toujours l'image entière** : sa photo d'Accueil est en 2:1 ; dans son volet de 900 x 260 il en garde 58 %. Sans la bascule de vue large, Tempo n'a qu'une bande de 170 px (32 % de la photo à 1 074 px). Le modèle « image entière » vaut pour les sources en 3:1 (sous-pages de Tempo, toutes les pages à rejoindre) : paragraphe 1.8.
+6. **Cockpit utilise déjà le mécanisme de Tempo** (même CSS du module) avec un plancher de 176 px au lieu de 260 : il ne rejoint pas la règle, son look ne change pas.
+7. Les constats du gérant sont presque tous exacts (1.1 à 1.6). Un est **inexact** : la hauteur de Tempo n'est pas bornée par un `clamp` (le `clamp` borne la largeur du volet). Un est **invérifiable** : les sources de ~2 170 px de Journal et Capital ne sont pas versionnées.
+8. **Aucune source du dépôt ne dépasse 1 600 px de large.** `srcset` plus large seulement quand de vraies sources existent (décision de Guardian).
+9. La « vue large » est une **bascule** `localStorage`, pas une largeur d'écran (1.1) ; elle retire la limite de largeur de `.app` : Journal, Capital et Dates courtes y deviennent hauts de largeur ÷ 3 (jusqu'à ~770 px).
+10. Achats porte une **copie privée** de la variante photo ; elle disparaît avec la règle v2 (lot d).
+11. Gel d'inventaire : Dates courtes, Contrôle inventaire, Contrôle catalogue, Anomalies et `nexus-lecture-code.js` apparaissent dans la fiche et la maquette, aucun fichier de page n'est modifié. Produits est dans le même cas.
+12. Les six questions de la v1 sont **actées** (paragraphe 9) ; deux questions nouvelles (7 et 8).
 
 ## 1. Relecture des constats sur `production`
 
@@ -59,37 +59,44 @@ Maquette : `docs/conception/maquettes/entetes-grand-ecran-2026-12-27.html` (auto
 
 ### 1.7 « Sources du gérant de ~2 170 px pour Journal et Capital »
 
-**Invérifiable ici.** Le dépôt ne contient que les trois variantes générées (800, 1 200, 1 600) ; les originaux ne sont pas versionnés (la fiche Capital cite la branche `claude/asset-bandeau-capital`, six fichiers, tous en ≤ 1 600). Si le gérant confirme 2 170 px de large, la variante servable **sans agrandissement** est **2 000 px** (≤ 2 170), pas 2 400.
+**Invérifiable ici.** Le dépôt ne contient que les trois variantes générées (800, 1 200, 1 600) ; les originaux ne sont pas versionnés (la fiche Capital cite la branche `claude/asset-bandeau-capital`, six fichiers, tous en ≤ 1 600). Si le gérant confirme 2 170 px de large, la variante servable **sans agrandissement** est **1 800 px** (volet de 900 px sur écran 2x, ≤ 2 170), pas 2 400.
 
-## 2. La règle unique proposée
+### 1.8 Ce que la v2 a appris en relisant Tempo de près
 
-**Où.** `nexus-entete-photo.css`, déjà chargée par Mise en route et Paramètres Station, qui lit déjà `nexus-entete.css`. Aucune feuille nouvelle, aucune règle dans les pages.
+- **Le volet de Tempo n'existe que dans la vue large.** `nexus-banniere-station.js:126` (`body.nexus-desktop .header>.am-banniere{left:auto; right:0; width:clamp(560px,55%,900px) …}`) : volet à droite avec fondu, hauteur 260 px (l.125). **Sans la bascule** (l.128, `body:not(.nexus-desktop) .header>.am-banniere{inset:0 0 auto 0; height:170px}`) : une bande de 170 px sur toute la largeur de l'en-tête, qui ne dépasse pas 1 068 px (`.app{max-width:1100px}`, `NEXUS-Tempo-v2.html:49`). Mesuré sur la maquette (en-tête de 1 074 px) : **32 % de la photo visible**.
+- **Tempo ne montre pas toujours l'image entière.** La photo de l'Accueil, servie à la page Tempo principale, est en **2:1** (1 600 x 800). Dans un volet de 900 x 260, `cover` n'en garde que **58 %** (75 % à 690 px). Les sous-pages de Tempo (`assets/tempo/…`) sont en 3:1 et gardent **87 à 88 %**. Le modèle « image entière » vaut donc pour une source en 3:1 dans un volet d'environ 3:1.
+- **Cockpit utilise déjà le mécanisme de Tempo.** Même CSS du module (l.116-128), même `clamp(560px,55%,900px)`, même fondu. Une seule différence : `NEXUS-Cockpit-v2.html:364` `#nexus-header.cockpit-bandeau{min-height:176px}`, qui l'emporte (sélecteur par identifiant) sur les 260 px de Tempo. Le volet est donc plus bas (au moins 176 px, plus si le contenu l'exige) et recadre davantage la source de 1 200 px : au moins 59 % visible à 900 px de large, 77 % à 690 px (calcul sur 176 px, **non mesuré sur la vraie page**). **Cockpit ne rejoint pas la règle** : il est déjà un volet de Tempo ; son look ne change pas (décision de Guardian). Option, à ne prendre que sur demande : relever son plancher à 260 px.
 
-**Ce que la feuille fait déjà** (lue ligne à ligne, `nexus-entete-photo.css`) :
+## 2. La règle unique v2 : le volet de Tempo, généralisé
 
-- Étroit (conteneur < 640 px, mesuré sur l'en-tête lui-même par `container-type:inline-size`) : bande photo **3:1, 170 px au plus**, puis le texte dessous. C'est la disposition par défaut.
-- Large (conteneur ≥ 640 px) : la photo passe en `position:absolute; inset:0` derrière le texte, la hauteur vient du contenu (`padding:58px 28px 22px` sur `.nx-corps`).
-- `object-fit:cover; object-position:0% 50%`. L'ancrage est donc **à gauche**, pas à droite.
+**Où la ranger : une variante de `nexus-entete-photo.css`**, en remplaçant le dernier bloc de la feuille (`@container (min-width:640px)`, l.29-34). Raisons, lues dans les fichiers :
 
-**Ce qu'il manque** pour la demande du gérant (texte à gauche sur aplat, image `cover` à droite, hauteur bornée) :
+- Le mécanisme de Tempo vit dans `CSS_ENTETE` du module `nexus-banniere-station.js` (l.114-137) et dépend de **la bascule** `body.nexus-desktop` et du sélecteur `.header>.am-banniere`. Il n'atteint que les pages qui injectent ce module (Tempo, Cockpit, Pulse, Paye, Carburants, FDJ Manager, Verify, Contrôle inventaire). Produits, Campagne, Dates courtes, Journal et Capital ont leur propre CSS et ne peuvent pas l'utiliser sans règle par page.
+- `nexus-entete-photo.css` est déjà partagée (Mise en route, Paramètres Station), porte déjà `container-type:inline-size` (la disposition suit **la largeur de l'en-tête**, pas la fenêtre ni la bascule), le `<picture class="nx-photo">`, les jetons de zone et la bande 3:1 de téléphone.
+- `nexus-entete.css` reste intacte : elle décrit l'en-tête sans photo.
+
+**Le bloc v2** (remplace le bloc actuel de 640 px, qui mettait la photo plein cadre derrière le texte) :
 
 ```css
-/* PHOTO-GRAND : ajout à nexus-entete-photo.css, rien d'autre ne change */
-@container (min-width:640px){
-  .nx-entete--photo .nx-photo img{object-position:100% 50%;}
-  .nx-entete--photo .nx-photo::after{content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to right, var(--nx-photo-fond) 0%, var(--nx-photo-fond) 40%, transparent 78%);}
-  .nx-entete--photo > .nx-corps{box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-end; min-height:clamp(200px, 14vw, 320px); max-width:min(48%, 640px);}
+@container (min-width:900px){
+  .nx-entete--photo > .nx-corps{box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-end; min-height:260px; max-width:45%; padding:58px 28px 22px;}
+  .nx-entete--photo .nx-photo{position:absolute; top:0; right:0; bottom:0; left:auto; z-index:-1; width:clamp(560px, 55%, 900px); aspect-ratio:auto; max-height:none; -webkit-mask-image:linear-gradient(to right, transparent 0, #000 35%); mask-image:linear-gradient(to right, transparent 0, #000 35%);}
+  .nx-entete--photo .nx-photo img{object-position:var(--nx-photo-cadrage, 50% 50%);}
+  .nx-entete.nx-entete--photo .nexus-retour-btn{top:28px; left:28px;}
 }
 ```
 
-Points de conception :
+**Ce qui est repris de Tempo** : volet à droite, largeur `clamp(560px, 55%, 900px)` (même valeur : elle tient, voir 7), fondu vers la gauche (le masque de Tempo, `nexus-banniere-station.js:126`), hauteur plancher de 260 px (`:125`), texte à gauche sur l'aplat du thème, `object-fit:cover` (l.117).
 
-- **Hauteur bornée.** `clamp(200px, 14vw, 320px)` : 200 px jusqu'à 1 428 px de fenêtre, croissance douce, **320 px à partir de 2 286 px**, jamais plus. Ces chiffres sont **une proposition** (paragraphe 1.1), l'ordre de grandeur demandé. La hauteur est portée par `.nx-corps` et non par l'en-tête : une requête de conteneur ne peut pas styler le conteneur lui-même (c'est écrit dans l'en-tête du fichier). **Ce piège a été rencontré en construisant la maquette** (première version mesurée à 177 px, corrigée à 200 px).
-- **Aplat.** Le dégradé utilise `--nx-photo-fond` (`#0D202E`, déjà dans la feuille, identique en Jour et en Nuit : la zone « sur la photo » est indépendante du thème, c'est déjà la règle du fichier). Il garantit la lisibilité même si l'image n'a pas d'aplat intégré.
-- **Téléphone inchangé** : la bande 3:1, 170 px au plus, puis le texte dessous. Rien dans l'ajout ne s'applique sous 640 px de conteneur. **Mesuré** : 364 × 121 px à 390 px, `object-position:0% 50%` conservé.
-- **Pas de règle par page.** Un en-tête adopte la variante en posant `nx-entete--photo`, le `<picture class="nx-photo">` et `.nx-corps`, comme Mise en route (`NEXUS-Mise-En-Route-v1.html:101-110`).
+**Ce qui est différent, à dessein** :
 
-**Hors de ce périmètre** : Tempo, Brief, Pulse et Cockpit gardent leur mécanisme actuel (photo du module, à droite, largeur 560 à 900 px). Ils sont déjà bornés ; les passer à la variante photo est une question d'arbitrage (paragraphe 9), pas une urgence.
+- **Le seuil est la largeur de l'en-tête** (900 px, comme `@media (max-width:899px)` d'Achats l.66 et le menu latéral `nexus-desktop.js:313`), pas la bascule. Un en-tête de 1 074 px hors vue large reçoit donc un volet de 591 x 260 au lieu de la bande de 170 px de Tempo. Voir la question 7.
+- **Le cadrage est centré** (`50% 50%`) au lieu de `85% 58%`, pour garder le maximum de l'image ; une page peut le régler par la variable `--nx-photo-cadrage`, qui est un jeton, pas du CSS de page.
+- Sous 900 px de conteneur : **comportement actuel conservé** (bande 3:1, 170 px au plus, puis le texte). Mesuré : 364 x 121 à 390 px. Paramètres Station, colonne d'environ 430 px, reste donc en bande, comme aujourd'hui.
+
+**Markup** : un en-tête adopte la règle avec `nx-entete nx-entete--grand nx-entete--photo`, un `<picture class="nx-photo">` et un `.nx-corps`, comme `NEXUS-Mise-En-Route-v1.html:101-110`. Journal et Capital posent l'image par `NexusBanniereStation.html(…)` : le `.am-banniere` produit est placé **dans** `.nx-photo`, et `img{width:100%; height:100%; object-fit:cover}` est ajouté à la feuille (3 lignes, pas dans les pages). Aucune CSS par page.
+
+**Tempo, Brief, Pulse, Cockpit** : look inchangé (décision de Guardian). Ils ne reçoivent pas la règle.
 
 ## 3. Résolutions et sources réelles
 
@@ -113,28 +120,20 @@ Points de conception :
 
 Les largeurs ont été lues dans l'en-tête des fichiers (VP8, VP8L ou VP8X), aucune n'est supposée.
 
-### 3.2 `srcset` : ce qu'il faut et ce qu'il ne faut pas
+### 3.2 `srcset` et nouvelles images : presque plus besoin
 
-- **Aucun fichier de plus de 1 600 px n'existe.** Ajouter `…-2400.webp` en l'obtenant par agrandissement d'un 1 600 donnerait un fichier plus lourd sans un pixel de détail de plus : refusé.
-- Si le gérant fournit de **vraies** sources plus larges, la grille de variantes recommandée est `800, 1200, 1600, 2000` (pas de saut inutile), plus `2400` seulement si la source fait 2 400 px ou plus. `sizes="100vw"` en variante large.
-- **Sources de Journal et Capital (~2 170 px, à confirmer)** : variante `-2000` servable, pas `-2400` (voir 1.7).
-- **Toutes les autres pages** : **source trop petite pour un écran de 2 560 px**. Le gérant doit fournir une image d'au moins 2 000 px de large (2 400 px idéalement) pour : Tempo (et ses six sous-pages), Produits, Dates courtes, Campagne, Cockpit, Achats, Mise en route et Paramètres. Brief aussi, mais voir la question 5.
+- La v1 demandait des images de 2 000 à 2 400 px en 5:1 pour corriger le recadrage. **La v2 n'en a plus besoin** : le volet a le rapport des sources (voir 7). Mesuré, 87 % à 89 % de l'image est visible dans un volet de 900 x 260 ou 690 x 260.
+- **Netteté** : facteur d'agrandissement (largeur d'image affichée x densité d'écran ÷ largeur de la source). Un volet de 900 px CSS sur écran 2x demande 1 800 px : la source de 1 600 px est agrandie de **1,13 fois** (facteur mesuré 1,13), l'image reste presque nette. Sur écran 1x : 0,56 (réduction).
+- **Aucun fichier de plus de 1 600 px n'existe.** Pas de `-2000` ni de `-2400` à fabriquer par agrandissement (refusé). Si le gérant fournit de vraies sources plus larges (Journal et Capital, ~2 170 px), la variante utile est **1 800 px** (volet 900 x 2), à servir par `srcset` (paragraphe 4) ; elle ramène le facteur à 1,0.
+- `srcset` n'est donc livré **que lorsque de vraies sources plus larges existent** (décision de Guardian, 9a).
 
-### 3.3 Le recadrage, un second problème que la netteté cache
+### 3.3 Le recadrage : il se règle par le rapport du volet, pas par de nouvelles images
 
-Toutes les sources sont en 3:1 (sauf Accueil en 2:1). En-tête mesuré dans la maquette, avec l'image à pleine largeur :
+Toutes les sources servies en volet sont en 3:1 (1 600 x 533), sauf l'Accueil (2:1). Un volet de 900 x 260 a un rapport de 3,46:1 : la part visible de l'image est 87 %. À 690 x 260 (2,65:1), 88 %. Le plancher de 260 px suit celui de Tempo. Au seuil bas de la règle (en-tête de 1 074 px, volet de 591 x 260, 2,27:1), la part tombe à **76 %** : c'est le point faible de la règle, voir la question 8.
 
-| Largeur de l'en-tête | Hauteur proposée | Rapport | Part de la hauteur de l'image visible |
-|---|---|---|---|
-| 1 254 px (fenêtre 1 280) | 200 px | 6,3:1 | 48 % |
-| 1 702 px (fenêtre 1 728) | 250 px | 6,8:1 | 44 % |
-| 2 534 px (fenêtre 2 560) | 320 px | 7,9:1 | 38 % |
+### 3.4 Demande au gérant
 
-Autrement dit, à 2 560 px, `cover` ne garde que **38 % de la hauteur de l'image**. Un sujet situé dans le tiers bas ou haut de la source peut disparaître. La netteté (largeur de source) et le recadrage (rapport de source) sont **deux demandes distinctes** au gérant : une image plus large **et** plus basse (par exemple 2 400 × 480, 5:1) corrigerait les deux.
-
-### 3.4 Demande au gérant (pour l'après-arbitrage)
-
-Pour chaque page de la liste du paragraphe 3.2 : une source de **2 000 à 2 400 px de large et de rapport 5:1 à 6:1** (ou le sujet clairement dans la partie droite et centrale). Sans elle, la règle du paragraphe 2 s'applique quand même (hauteur bornée, ancrage à droite), mais l'image sera agrandie sur grand écran.
+Aucune image n'est demandée pour cette règle. Facultatif plus tard : pour une netteté parfaite en Retina, une source de 1 800 px de large en 3:1 (600 px de haut) pour chaque page de la liste du paragraphe 5.
 
 ## 4. `nexus-banniere-station.js` : comment `srcset` s'y glisse
 
@@ -146,12 +145,13 @@ Lecture (`html()`, l.94-110 de la tête `2b08ee35`) :
 
 **Extension minimale proposée** (code, au lot suivant, pas ici) :
 
-1. `photos` accepte en option `largeurs: [800, 1200, 1600, 2000]` et un motif de nom (`base` du thème, suffixe `-N.webp`). `html()` pose alors `srcset` et `sizes` ; sans `largeurs`, **comportement identique à aujourd'hui** (aucune page n'est touchée tant qu'elle ne l'adopte pas).
+1. `photos` accepte en option `largeurs: [800, 1200, 1600, 1800]` et un motif de nom (`base` du thème, suffixe `-N.webp`). `html()` pose alors `srcset` et `sizes` ; sans `largeurs`, **comportement identique à aujourd'hui** (aucune page n'est touchée tant qu'elle ne l'adopte pas).
 2. Deux attributs de plus, `data-srcset-jour` et `data-srcset-nuit`, lus par `changerPhoto` à la place de `srcset = ''`.
 3. **`siteAvecBanniere` et `SITES_BANNIERE_VITO` ne bougent pas** : `html()` retourne `''` avant tout (l.96), la logique de site précède la construction de l'image. Le changement est local à la branche « photos ».
 4. Épreuve : le fondu de thème conserve le `srcset` (mutant : `srcset = ''` rétabli), et un site absent de la liste n'obtient aucune image même avec `largeurs`.
 
 **Risque** : `sizes` mal posé fait télécharger la mauvaise variante. En variante large `sizes="100vw"` est exact (l'image remplit la largeur de l'en-tête), sauf dans la vue large avec menu latéral (la largeur utile est celle de `.app`, pas de la fenêtre) : surdimensionné de ~240 px, sans conséquence visuelle, un peu plus de données. À mesurer au lot de code.
+
 
 ## 5. Liste exhaustive des pages à photo (relevé par recherche)
 
@@ -160,16 +160,16 @@ Méthode : recherche de `nexus-banniere-station.js`, `NexusBanniereStation`, des
 | Page | CSS actuel de la bannière | Devient |
 |---|---|---|
 | **Tempo** `NEXUS-Tempo-v2.html:261` et six sous-pages `Tempo-v2-{Jours,Mois,PisteBoutique,Pompistes,Quarts,Vacances}` | module : photo à droite `clamp(560px,55%,900px)`, `.header` min 150 px (260 px en vue large) | **Inchangé** (référence de comportement) |
-| **Brief** `NEXUS-Brief-v1.html:396` | `nexus-brief-zones.css:13-14`, fond `::before`, 900 puis 1 600 px | Inchangé, voir question 5 |
+| **Brief** `NEXUS-Brief-v1.html:396` | `nexus-brief-zones.css:13-14`, fond `::before`, 900 puis 1 600 px | Inchangé (décision 9e) |
 | **Pulse** `NEXUS-App-v1.html:1167` (`pulse-bandeau`) | `nx-entete--grand` ; Accueil et employé : module (l.2498, 4057), marqueur `am-marqueur` 140 px, 220 px en vue large (l.456-514) | Inchangé |
-| **Cockpit** `NEXUS-Cockpit-v2.html:364, 2622` | `min-height:176px`, photo du module 1 200 px | À arbitrer (question 3) |
-| **Journal** `NEXUS-Journal-v1.html:53-56, 252` | `.eh` 3:1, `min-height:112px`, cover `100% 50%` | **Variante photo** |
-| **Capital** `NEXUS-Capital-v1.html:58-61, 384` | idem | **Variante photo** |
-| **Produits** `NEXUS-Produits-v1.html:197-199, 446` | `min-height:190px`, cover | **Variante photo** (après inventaire) |
-| **Dates courtes** `NEXUS-Dates-Courtes-v1.html:35-37, 205` et `…-Releve-v1.html:35-37, 215` | 3:1, `contain` | **Gelée** : variante photo après l'inventaire |
-| **Campagne** `NEXUS-Campagne-v2.html:32-33, 293-294` et `-Achats`, `-Livraison`, `-Objectifs`, `-Ventes` (l.32-33 ; images l.368, 321, 352) | `min-height:190px` puis 210 px, cover | **Variante photo** |
-| **Achats** `NEXUS-Achats-v1.html:36-67, 438-440` | **copie privée** de la variante photo (`.ach-entete`, `.ach-photo`, bascule à 899 px) | **Variante partagée** (supprime la copie) |
-| **Mise en route** `NEXUS-Mise-En-Route-v1.html:101-110` et **Paramètres Station** `NEXUS-Parametres-Station-v1.html:320-322` | variante photo partagée | **Déjà conformes**, reçoivent l'ajout du paragraphe 2 |
+| **Cockpit** `NEXUS-Cockpit-v2.html:364, 2622` | `min-height:176px`, photo du module 1 200 px | **Inchangé** : il utilise déjà le volet de Tempo (1.8) |
+| **Journal** `NEXUS-Journal-v1.html:53-56, 252` | `.eh` 3:1, `min-height:112px`, cover `100% 50%` | **Règle v2** |
+| **Capital** `NEXUS-Capital-v1.html:58-61, 384` | idem | **Règle v2** |
+| **Produits** `NEXUS-Produits-v1.html:197-199, 446` | `min-height:190px`, cover | **Règle v2** (après l'inventaire) |
+| **Dates courtes** `NEXUS-Dates-Courtes-v1.html:35-37, 205` et `…-Releve-v1.html:35-37, 215` | 3:1, `contain` | **Gelée** : règle v2 après l'inventaire |
+| **Campagne** `NEXUS-Campagne-v2.html:32-33, 293-294` et `-Achats`, `-Livraison`, `-Objectifs`, `-Ventes` (l.32-33 ; images l.368, 321, 352) | `min-height:190px` puis 210 px, cover | **Règle v2** |
+| **Achats** `NEXUS-Achats-v1.html:36-67, 438-440` | **copie privée** de la variante photo (`.ach-entete`, `.ach-photo`, bascule à 899 px) | **Règle v2** (supprime la copie privée) |
+| **Mise en route** `NEXUS-Mise-En-Route-v1.html:101-110` et **Paramètres Station** `NEXUS-Parametres-Station-v1.html:320-322` | variante photo partagée | **Rejoignent la règle v2** (décision 9f) |
 | **Contrôle catalogue** `NEXUS-Controle-Catalogue-v1.html:33, 102-103` | `.eh .ph` 3:1, 170 px au plus | **Gelée** : inchangée |
 | **Anomalies** `NEXUS-Catalogue-Anomalies-v1.html:33, 94, 107-108` | `.cb-bandeau` 3:1, 170 px (56 px sous 760) | **Gelée** : inchangée |
 | **Contrôle inventaire** (Manager) `NEXUS-Inventaire-Manager-v1.html:67-69, 3837` | CSS du module (`.header`), cadrage `85% 58%` | **Gelée** : inchangée |
@@ -187,44 +187,73 @@ Méthode : recherche de `nexus-banniere-station.js`, `NexusBanniereStation`, des
 - **Charte.** La feuille photo contient déjà des hexadécimaux en dur (`#0D202E`, `#EDF1F5`, `#C9D3DC`), dans `:root`, avec une raison écrite dans son en-tête. L'ajout n'en introduit aucun.
 - **Accessibilité.** `aria-hidden="true"` sur `<picture>`, `alt=""` : l'image est décorative (comme Mise en route).
 
-## 7. Maquette : ce qui est vérifié, ce qui est déclaré
+## 7. Maquette v2 : ce qui est vérifié, ce qui est déclaré
 
-**Vérifié** (Chromium sans tête, géométrie du DOM, fenêtre de `largeur + 60` px) :
+**Images utilisées** (toutes du dépôt, 1 600 px de large, jamais agrandies) : Tempo, `assets/accueil/accueil-station-vito-1600.webp` (Jour) et `assets/accueil/accueil-station-vito-nuit-1600.webp` (Nuit), la photo que `html()` du module sert à la page Tempo ; Tempo, sous-page Jours, `assets/tempo/tempo-jours-1600.webp` ; Journal, `assets/journal/journal-banniere-{jour,nuit}-1600.webp` ; Capital, `assets/capital/capital-banniere-{jour,nuit}-1600.webp` ; Produits, `assets/produits/produits-banniere-1600.webp` ; Dates courtes, `assets/dates-courtes/dates-courtes-banniere-1600.webp` ; Campagne, `assets/campagne/campagne-entete-1600.webp` ; Mise en route et Paramètres Station, `assets/mise-en-route/mise-en-route-entete-1600.webp`. Produits, Dates courtes, Campagne, Mise en route et Paramètres n'ont qu'une image pour les deux thèmes.
 
-| Cas | Largeur de l'en-tête | Hauteur | `object-position` | Hauteur de l'image |
-|---|---|---|---|---|
-| Proposé, 390 | 364 | 234 | `0% 50%` | 121 (3:1) |
-| Proposé, 1 280 | 1 254 | **200** | `100% 50%` | 200 |
-| Proposé, 1 728 | 1 702 | **250** | `100% 50%` | 250 |
-| Proposé, 2 560 | 2 534 | **320** | `100% 50%` | 320 |
-| Référence Tempo, 390 | 364 | 195 | `85% 58%` | 170 |
-| Référence Tempo, 1 280 | 1 254 | 260 | `85% 58%` | 260 (690 de large) |
-| Référence Tempo, 1 728 et 2 560 | 1 702, 2 534 | 260 | `85% 58%` | 260 (900 de large) |
+**Mise en page de la maquette** : cinq largeurs (390, 1 100, 1 280, 1 728, 2 560), sept cas, Jour et Nuit. Chaque cadre a sa largeur réelle ; un conteneur `.defile` (`overflow-x:auto`) le contient. Le jeu de 1 100 px a été ajouté : c'est le plafond d'une page hors vue large (`.app{max-width:1100px}`).
 
-Valeurs identiques en Jour et en Nuit. Le titre reste dans l'en-tête et ne recoupe jamais le bouton Menu dans les huit cas proposés.
+**Vérifié** (Chromium sans tête, géométrie du DOM, 80 en-têtes) :
 
-**Déclaré sans l'avoir vu** : tout ce qui touche à l'aspect (équilibre texte et image, lisibilité du titre sur l'aplat, flou perçu, rendu de la lueur ou des dégradés, rendu Retina). Je n'ai produit **aucune capture** : Guardian ouvre la maquette et juge. Deux limites de la maquette : (1) le CSS du module est inscrit avec trois remplacements de portée (`body.nexus-desktop` par `.bureau`, `body:not(.nexus-desktop)` par `.mobile`, `:root[data-theme="jour"]` par `.th-jour`), pour que des cases de largeurs différentes coexistent sur une page ; (2) la photo de Tempo est remplacée par le visuel générique, donc le recadrage de Tempo vu ici n'est pas celui de sa vraie photo.
+- **Aucun cadre tronqué** : largeur de chaque cadre égale à sa largeur nominale (390, 1 100, 1 280, 1 728, 2 560) pour les 80 cas ; `scrollWidth` du cadre ≤ sa largeur ; aux largeurs de 1 728 et 2 560 px, `scrollWidth` du conteneur (1 728 et 2 560) dépasse sa largeur visible (1 452) : le conteneur défile au lieu de couper.
+- Titre toujours dans l'en-tête ; jamais recoupé par le bouton Menu (0 cas sur 80) ; hauteur et largeur du volet identiques en Jour et en Nuit.
+- Mesures (hauteur d'en-tête, largeur du volet, part visible de l'image, facteur d'agrandissement à 1x et 2x = largeur affichée x densité ÷ largeur de la source) :
+
+| Largeur | Cas | En-tête | Volet | Part visible | Agrandissement 1x / 2x |
+|---|---|---|---|---|---|
+| 390 | Tempo, photo de l'Accueil (2:1), référence | 364 x 209 | 364 x 170 | 93 % | 0,23 / 0,46 |
+| 390 | Tempo, sous-page Jours (3:1), référence | 364 x 209 | 364 x 170 | 71 % | 0,32 / 0,64 |
+| 390 | **Proposé** (Journal ; Capital, Produits, Dates courtes, Campagne identiques à 1 % près) | 364 x 248 | 364 x 121 | 100 % | 0,23 / 0,46 |
+| 390 | **Proposé**, Mise en route et Paramètres | 364 x 248 | 364 x 121 | 100 % | 0,23 / 0,46 |
+| 1100 | Tempo, photo de l'Accueil (2:1), référence | 1074 x 260 | 591 x 260 | 88 % | 0,37 / 0,74 |
+| 1100 | Tempo, sous-page Jours (3:1), référence | 1074 x 260 | 591 x 260 | 76 % | 0,49 / 0,98 |
+| 1100 | **Proposé** (Journal ; Capital, Produits, Dates courtes, Campagne identiques à 1 % près) | 1074 x 260 | 591 x 260 | 76 % | 0,49 / 0,98 |
+| 1100 | **Proposé**, Mise en route et Paramètres | 1074 x 260 | 591 x 260 | 76 % | 0,49 / 0,98 |
+| 1280 | Tempo, photo de l'Accueil (2:1), référence | 1254 x 260 | 690 x 260 | 75 % | 0,43 / 0,86 |
+| 1280 | Tempo, sous-page Jours (3:1), référence | 1254 x 260 | 690 x 260 | 88 % | 0,49 / 0,98 |
+| 1280 | **Proposé** (Journal ; Capital, Produits, Dates courtes, Campagne identiques à 1 % près) | 1254 x 260 | 690 x 260 | 88 % | 0,49 / 0,98 |
+| 1280 | **Proposé**, Mise en route et Paramètres | 1254 x 260 | 690 x 260 | 88 % | 0,49 / 0,98 |
+| 1728 | Tempo, photo de l'Accueil (2:1), référence | 1702 x 260 | 900 x 260 | 58 % | 0,56 / 1,13 |
+| 1728 | Tempo, sous-page Jours (3:1), référence | 1702 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+| 1728 | **Proposé** (Journal ; Capital, Produits, Dates courtes, Campagne identiques à 1 % près) | 1702 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+| 1728 | **Proposé**, Mise en route et Paramètres | 1702 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+| 2560 | Tempo, photo de l'Accueil (2:1), référence | 2534 x 260 | 900 x 260 | 58 % | 0,56 / 1,13 |
+| 2560 | Tempo, sous-page Jours (3:1), référence | 2534 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+| 2560 | **Proposé** (Journal ; Capital, Produits, Dates courtes, Campagne identiques à 1 % près) | 2534 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+| 2560 | **Proposé**, Mise en route et Paramètres | 2534 x 260 | 900 x 260 | 87 % | 0,56 / 1,13 |
+
+La part visible des cinq pages en 3:1 varie de 86 à 89 % selon le fichier (Produits est en 1 600 x 535). Les largeurs 1 100 et 1 280 de « Tempo, photo de l'Accueil » montrent que Tempo recadre aussi (88 % puis 75 %, puis 58 % à 1 728).
+
+**Tempo sans la bascule** (module, classe `.mobile`, mesuré sur un en-tête de 1 074 px) : bande de 1 074 x 170, 32 % de la photo visible, facteur 0,67 ; à 2 534 px de large, 13 % (cas théorique : `.app` plafonne l'en-tête à 1 068 px).
+
+**Déclaré sans l'avoir vu** : l'aspect (équilibre texte et image, lisibilité du titre sur l'aplat et le fondu, netteté perçue en Retina, rendu du masque). Aucune capture : Guardian ouvre la maquette et juge. Le calcul du plancher à 300 px (100 % à 900 px) et celui du Cockpit (176 px, 59 % et 77 %) sont des calculs sur les dimensions, pas des mesures de rendu. Limites : le CSS du module est inscrit avec trois remplacements de portée (`body.nexus-desktop` par `.bureau`, `body:not(.nexus-desktop)` par `.mobile`, `:root[data-theme="jour"]` par `.th-jour`) et `var(--bg)` par `var(--t-bg)`.
 
 ## 8. Règle retenue, prête pour le référentiel et le skill (au lot suivant)
 
 À entrer dans le référentiel (section 12.6) et dans le skill de conception **au lot de code suivant**, pas dans cette PR :
 
-> **En-tête à photo.** Toute page dont l'en-tête porte une photo utilise la variante `nx-entete--photo` de `nexus-entete-photo.css`. Aucune règle de bannière par page. Sous 640 px de conteneur : bande 3:1, 170 px au plus, puis le texte. À partir de 640 px : texte à gauche sur un aplat, image en `cover` ancrée à droite (`object-position:100% 50%`), hauteur plancher `clamp(200px, 14vw, 320px)`, jamais plus haute que 320 px quelle que soit la largeur de l'écran. L'image porte `width` et `height`, un `srcset` limité aux variantes **réellement produites** (jamais agrandies) et `sizes="100vw"`. Une source est acceptée si sa largeur est d'au moins 2 000 px et son rapport d'au plus 6:1 ; en dessous, la page est listée comme « source insuffisante » et le gérant est sollicité. Épreuve : géométrie (hauteur à 390, 1 280, 1 728 et 2 560 px, `object-position`, titre non recoupé) et un mutant par règle.
+> **En-tête à photo.** Toute page dont l'en-tête porte une photo utilise la variante `nx-entete--photo` de `nexus-entete-photo.css`, la même règle que le volet de Tempo. Aucune règle de bannière par page. Sous 900 px de largeur d'en-tête : bande photo 3:1, 170 px au plus, puis le texte. À partir de 900 px : volet photo à droite, largeur `clamp(560px, 55%, 900px)`, fondu vers l'aplat à gauche, texte à gauche sur l'aplat du thème, hauteur qui vient du contenu avec un plancher de 260 px. L'image est en `cover` dans un volet d'environ 3:1 et au moins 85 % de sa surface doit rester visible à 1 280 px et plus. L'image porte `width` et `height` ; `srcset` n'est posé que sur de vraies variantes produites (jamais agrandies). Épreuve : géométrie (hauteur de l'en-tête, largeur du volet, part visible, facteur d'agrandissement à 390, 1 280, 1 728 et 2 560 px, aucun cadre tronqué, titre non recoupé), avec un mutant par règle.
 
-## 9. Questions à arbitrer
+## 9. Décisions actées (réponses de Guardian, commentaire 8132959433)
 
-1. **Ordre des lots de code.** Proposition : (a) l'ajout du paragraphe 2 dans `nexus-entete-photo.css`, sans changer aucune page ; (b) Journal et Capital ; (c) Campagne et ses quatre sous-pages ; (d) Achats (suppression de la copie privée) ; (e) Produits et Dates courtes **après** l'inventaire ; (f) l'extension `srcset` du module, quand de vraies sources plus larges existent.
-2. **Journal et Capital, non gelés.** Ils sont les deux pages les plus visibles à problème (jusqu'à 770 px de haut en vue large). Les passer en premier, sur leur image actuelle de 1 600 px, ou attendre les sources de ~2 170 px du gérant pour livrer netteté et hauteur ensemble ? Recommandation : livrer d'abord la hauteur (aucune image à attendre), la netteté ensuite.
-3. **Cockpit, Tempo, Brief, Pulse.** Ils sont déjà bornés. Les convertir à la variante photo uniformiserait le code mais **change leur look** (photo de fond plein cadre au lieu d'un volet à droite). Garder le mécanisme actuel, ou tout unifier ?
-4. **Produits pendant l'inventaire.** Aucune modification de Produits ni de Dates courtes tant que l'inventaire est gelé. Confirmer, et la date de reprise.
-5. **Brief.** Sa photo est un fond `::before` (`nexus-brief-zones.css:13`), pas un `<picture>`. L'inclure dans la règle unique demande de la convertir ; le laisser fait deux mécanismes. À trancher avec la question 3.
-6. **Mise en route et Paramètres Station** sont déjà conformes et reçoivent l'ajout du paragraphe 2 automatiquement : confirmer que leur look en vue large (aplat à gauche, image à droite) convient, puisqu'il change de `0% 50%` à `100% 50%`.
+1. **Ordre des lots de code** : (a) la règle v2 dans `nexus-entete-photo.css` ; (b) Journal et Capital ; (c) Campagne et ses quatre sous-pages ; (d) Achats (suppression de la copie privée) ; (e) Produits et Dates courtes **après** l'inventaire. `srcset` seulement quand de vraies sources plus larges existent.
+2. **Hauteur d'abord, sur les images actuelles** (aucune attente d'image).
+3. **Tempo, Brief, Pulse, Cockpit : look inchangé.** Ce sont les autres pages qui rejoignent Tempo. Cockpit ne rejoint pas la règle : il est déjà un volet de Tempo (1.8).
+4. **Produits et Dates courtes** : aucun code avant la fin de l'inventaire ; le gérant donnera la date de reprise.
+5. **Brief reste tel quel** (photo en fond `::before`, `nexus-brief-zones.css:13-14`).
+6. **Mise en route et Paramètres Station rejoignent la règle v2** : ils sont dans la maquette, avec leur image (`assets/mise-en-route/`).
 
-Pour mémoire, la **vue large est une bascule** (paragraphe 1.1) : si la bascule disparaît ou devient automatique, la hauteur d'en-tête à grand écran ne se pose plus qu'une fois.
+**Questions nouvelles à arbitrer :**
+
+7. **Seuil par largeur d'en-tête ou par bascule ?** La v2 pose le volet dès que l'en-tête fait 900 px (containers), même sans la vue large ; Tempo, lui, n'a le volet que dans la vue large (sans elle : bande de 170 px, 32 % de la photo). Recommandation : le seuil par largeur d'en-tête (cohérent avec la feuille photo existante) ; Tempo et Cockpit restent comme ils sont.
+8. **Plancher de 260 px (Tempo) ou 300 px ?** À 260 px : 86 à 89 % de l'image visible à 1 280 px et plus, 76 % à 1 074 px. À 300 px : 100 % à 900 px de volet et plus de hauteur. Recommandation : 260 px, la hauteur que le gérant a désignée comme modèle.
+
+Pour mémoire, la **vue large est une bascule** (1.1).
 
 ## 10. Vérifications faites pour cette fiche
 
-- Lecture des feuilles `nexus-entete.css` (92 lignes), `nexus-entete-photo.css` (34 lignes), du CSS et du JS de `nexus-banniere-station.js`, de `nexus-desktop.js` (l.23, 119-125, 1239).
+- Lecture des feuilles `nexus-entete.css` (92 lignes), `nexus-entete-photo.css` (34 lignes), du CSS de `nexus-banniere-station.js` (l.114-137, citations l.116-128), de `nexus-desktop.js` (l.23, 119-125, 1239).
 - Largeurs de toutes les images citées lues dans l'en-tête des fichiers WebP.
-- Géométrie de la maquette mesurée en Chromium sans tête (Playwright déjà présent sur la machine), huit cas proposés et huit cas de référence.
+- Géométrie de la maquette v2 mesurée en Chromium sans tête (Playwright déjà présent sur la machine) : 80 en-têtes, 5 largeurs, Jour et Nuit.
+- Le skill `nexus-design-experience` n'est pas dans la liste des skills de cette session : seul le référentiel v1.3 a été lu.
 - Aucun fichier de page modifié : voir `git diff --name-only origin/production` dans le compte rendu.
