@@ -93,8 +93,9 @@ t('tuiles de repli de l\'employé : Prise de poste, Pointage, Évolution portent
 t('menu bureau : Coach FDJ et Comprendre NEXUS portent leur module', () => {
   [['Coach FDJ', 'mod-coach-fdj'], ['Comprendre NEXUS', 'mod-aide']].forEach(([l, id]) => assert.ok(DESK.includes("label: '" + l + "', module: '" + id + "'"), l));
 });
-t('raccourcis : Rayon ; le Centre d\'Intelligence retiré n\'y est plus (écart déclaré MODULES-RETRAIT, 17/12/2026)', () => {
-  assert.ok(CAT.includes("label: 'Rayon', module: 'mod-rayon'"));
+t('raccourcis : Produits ; le Centre d\'Intelligence (MODULES-RETRAIT, 17/12/2026) et Rayon (RAYON-RETRAIT, 27/12/2026) retirés n\'y sont plus (écarts déclarés)', () => {
+  assert.ok(CAT.includes("module: 'mod-produits'"));
+  assert.ok(!CAT.includes('mod-rayon'));
   assert.ok(!CAT.includes('mod-centre-intelligence'));
 });
 t('Documentation : 5 moteurs du lot 4 portent leur module', () => {
@@ -112,7 +113,8 @@ garde('la barre d\'accueil porte Rayon', APP, h => /<img data-nexus-icone="mod-r
 garde('la barre d\'accueil garde l\'emoji d\'Administration pour le retour arrière', APP, h => /data-nexus-icone="mod-admin"[^>]*data-nexus-ancien-emoji="⚙️"/.test(h), 'data-nexus-ancien-emoji="⚙️"', 'data-nexus-ancien-x="⚙️"');
 garde('la tuile Pointage porte son module', APP, h => h.includes("module: 'mod-pointage'"), "module: 'mod-pointage'", "module: 'mod-x'");
 garde('le bureau : Coach FDJ porte son module', DESK, h => h.includes("label: 'Coach FDJ', module: 'mod-coach-fdj'"), "module: 'mod-coach-fdj'", "module: 'mod-x'");
-garde('les raccourcis : Rayon', CAT, h => h.includes("module: 'mod-rayon'"), "module: 'mod-rayon'", "module: 'mod-x'");
+// RAYON-RETRAIT (27/12/2026) : Rayon est retiré des raccourcis ; la garde porte sur Produits, qui reste au catalogue.
+garde('les raccourcis : Produits', CAT, h => h.includes("module: 'mod-produits'"), "module: 'mod-produits'", "module: 'mod-x'");
 garde('la Documentation : Traçabilité', DOC, h => h.includes("id: 'tracabilite', module: 'mod-tracabilite'"), "module: 'mod-tracabilite'", "module: 'mod-x'");
 garde('le registre : Évolution', SRC, h => /'mod-evolution':\s*\{ libelle: 'Évolution' \}/.test(h), "libelle: 'Évolution'", "libelle: ''");
 

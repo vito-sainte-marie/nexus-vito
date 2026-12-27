@@ -92,13 +92,12 @@
       'Progression-v1': 'Ma Progression',
       'Radar-Manager-v1': 'Radar du Manager',
       'Rapport-v1': 'Rapport NEXUS',
-      'Rayon-v1': 'Rayon',
       'Resultats-Equipe-v1': 'Résultats',
       'Tempo-v2': 'Tempo',
       'Tracabilite-v1': 'Traçabilité',
       'Verify-v1': 'Verify',
     },
-    // Trois pages de modules retirés (Centre d'Intelligence, Scanner NEXUS, Scanner Stock) n'ont volontairement aucun libellé : un module retiré n'est plus nommé
+    // Quatre pages de modules retirés (Centre d'Intelligence, Scanner NEXUS, Scanner Stock, Rayon depuis le 27/12/2026) n'ont volontairement aucun libellé : un module retiré n'est plus nommé
     // (test_libelles_modules_retires_20261217). Leur identifiant s'affiche tel quel, en texte secondaire.
     // Écrans absents du menu : le titre de la page, sans le préfixe « NEXUS ».
     pagesTitre: {

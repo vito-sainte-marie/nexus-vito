@@ -25,6 +25,11 @@ attenduL1.find(x => x.nom === 'Performer').items.unshift(ligne('NEXUS-Rayon-v1.h
 const RETIRES = ['NEXUS-Centre-Intelligence-v1.html', 'NEXUS-Scanner-v1.html', 'NEXUS-Scanner-Stock-v1.html'];
 RETIRES.forEach(h => { const m = N.parHref(h); assert.ok(m && m.retire === true && m.id && m.href === h, h + ' : entrée gardée au registre, retire: true'); });
 attenduL1.forEach(g => { g.items = g.items.filter(i => !RETIRES.includes(i.href)); });
+// RAYON-RETRAIT (27/12/2026, décision du gérant) : Rayon est RETIRÉ à son tour (`retire: true`, même mécanisme). Son entrée, son id et sa page restent ; il sort du menu, de la recherche et des raccourcis.
+// L'instantané figé n'est pas modifié : l'écart est posé ici, en toutes lettres, et déclaré.
+RETIRES.push('NEXUS-Rayon-v1.html');
+{ const m = N.parHref('NEXUS-Rayon-v1.html'); assert.ok(m && m.retire === true && m.retireLe === '2026-12-27' && m.id === 'mod-rayon', 'Rayon : entrée gardée au registre, retire: true'); }
+attenduL1.forEach(g => { g.items = g.items.filter(i => i.href !== 'NEXUS-Rayon-v1.html'); });
 // E5 (JOURNAL-REFONTE, 26/12/2026, décision du gérant) : la description du Journal devient « Ce qui s'est passé à la station ». L'instantané figé n'est pas modifié, l'écart est posé ici, en toutes lettres, et déclaré.
 attenduL1.forEach(g => g.items.forEach(i => { if (i.href === 'NEXUS-Journal-v1.html') i.desc = 'Ce qui s\'est passé à la station'; }));
 // CAPITAL-REFONTE (26/12/2026, fiche Q7, décision du gérant) : la description de Capital NEXUS devient « Valeur estimée de vos décisions validées » (plus de « générée »). Écart posé ici, en toutes lettres, et déclaré.
@@ -106,5 +111,6 @@ const src = lire('nexus-navigation.js');
 const mutant = (nom, f, test) => { assert.notStrictEqual(f(src), src, 'mutation sans effet : ' + nom); const gm = {}; new Function('window', f(src))(gm); let rouge = false; try { test(gm.NexusNavigation); } catch (e) { rouge = true; } assert(rouge, 'mutant non tué : ' + nom); ok('mutant tué : ' + nom); };
 mutant('un module perd son forfait', s => s.replace(/(href:'NEXUS-Journal-v1\.html',acces:'gestion',)forfait:'professional'/, '$1forfait:null'), M => assert.strictEqual(j(sansMots(M.indexRecherche())), j(attenduL3)));
 mutant('l\'ordre du menu change', s => s.replace("'Piloter', 'Performer'", "'Performer', 'Piloter'"), M => assert.strictEqual(j(M.groupesMenu()), j(attenduL1)));
-mutant('un raccourci disparaît', s => s.replace("raccourci:{rang:7,", "raccourciX:{rang:7,"), M => assert.strictEqual(j(M.catalogueRaccourcis()), j(attenduL4)));
+// RAYON-RETRAIT (27/12/2026) : le mutant visait le raccourci de Rayon (rang 7), désormais retiré donc sans effet ; il vise Produits (rang 3).
+mutant('un raccourci disparaît', s => s.replace("raccourci:{rang:3,", "raccourciX:{rang:3,"), M => assert.strictEqual(j(M.catalogueRaccourcis()), j(attenduL4)));
 console.log(n + ' épreuves OK');

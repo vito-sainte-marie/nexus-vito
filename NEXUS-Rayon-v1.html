@@ -144,6 +144,7 @@
 <script src="nexus-politique-tarifaire-registres.js?v=20261127-1400"></script>
 <script src="nexus-cible-marge.js?v=20261128-2100"></script>
 <script src="nexus-rayon-moteur.js?v=20260904-0104"></script>
+<script src="nexus-navigation.js?v=20261221-suivi-menu"></script>
 </head>
 <body>
 <div class="phone">
@@ -225,6 +226,10 @@ let SITE_ACTUEL = null; // jamais 'vito-sainte-marie' par defaut (de-Vito-isatio
 
 nexusRequireAuth().then(async employee => {
   if (!employee) return; // nexus-auth.js gère déjà la redirection vers NEXUS-Login-v1.html
+  // RAYON-RETRAIT (27/12/2026, décision du gérant) : module retiré du registre (nexus-navigation.js, `retire: true`), même mécanisme que
+  // MODULES-RETRAIT. Une visite directe renvoie vers Produits avec le message de garde existant (?garde=gestion, nexus-auth.js) ; la page
+  // reste dans le dépôt et AUCUNE lecture n'est faite. Retour arrière : retirer `retire` de l'entrée mod-rayon.
+  if (window.NexusNavigation && NexusNavigation.estRetire(NexusNavigation.parId('mod-rayon'))) { window.location.replace('NEXUS-Produits-v1.html?garde=gestion'); return; }
   if (!nexusRequireGestion(employee)) {
     document.body.innerHTML = '<div style="padding:60px 20px; text-align:center; color:var(--text-dim); font-family:sans-serif;">Cet écran est réservé aux managers.</div>';
     return;
