@@ -184,6 +184,9 @@
   // du 10/11/2026). Strictement supérieur : exactement 2 n'est pas signalé.
   const RAPPORT_DUREES_MAX = 2;
   const MESSAGE_PRUDENCE = 'Comparaison à interpréter avec prudence';
+  // RAPPORT-COMMERCE-NEUTRALISER (27/12/2026, précision du gérant) : LE libellé de « comparaison indisponible » par catégorie, dit chaque fois que
+  // l'un des deux mois, ou les deux, n'est pas un mois civil complet. Partagé par le Rapport et par le futur lot « Mes rayons » : aucun second texte.
+  const MESSAGE_COMPARAISON_INDISPONIBLE = 'Comparaison indisponible : deux mois civils complets sont nécessaires.';
 
   // Liste (AAAA-MM-JJ) des jours de debut à fin inclus, plafonnée par sécurité.
   function listeJours(debut, fin) {
@@ -504,7 +507,7 @@
     ajouterJours,
     // Tendances (lot 1 Produits, PR B) — règle commune, fonctions pures.
     FRAICHEUR_MAX_JOURS, JOURS_REFERENCE_PLANCHER, PLANCHER_CA_EUR, PLANCHER_UNITES,
-    MESSAGE_VENTES_INSUFFISANTES, MESSAGE_PRUDENCE,
+    MESSAGE_VENTES_INSUFFISANTES, MESSAGE_PRUDENCE, MESSAGE_COMPARAISON_INDISPONIBLE,
     dateDuJourStation, agePaireJours, paireFraiche, evolutionVentesMoyennes,
     planchersVolume, volumeSuffisant, tendanceArticle,
     RAPPORT_DUREES_MAX, continuitePaire, qualiteComparaison,
