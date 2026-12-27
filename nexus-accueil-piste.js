@@ -13,6 +13,9 @@
   const URL_PROGRESSION = 'NEXUS-Progression-v1.html';
   const URL_PRISE_DE_POSTE = 'NEXUS-Prise-De-Poste-v1.html';
   const URL_POINTAGE = 'NEXUS-Pointage-v1.html';
+  // Contrôle produits (page technique NEXUS-Controle-Catalogue-v1.html) : second accès du renfort en service. Le droit est celui du serveur (catalogue_droit, niveau signaler).
+  const URL_CONTROLE_PRODUITS = 'NEXUS-Controle-Catalogue-v1.html';
+  const LIBELLE_CONTROLE_PRODUITS = 'Contrôle produits';
   const DELAI_FERMETURE_MIN = 45;
   const IMAGES_POSTE = {
     pompiste: 'assets/postes/poste-pompiste.webp?v=e40da5c9',
@@ -136,12 +139,16 @@
       etapes: [], faites: 0, total: 0, filTermine: true,
       bouton: f.datesCourtesApplicable === true ? { libelle: 'Relever les dates courtes', href: 'NEXUS-Dates-Courtes-Releve-v1.html' } : null,
       reception: null, finQuart: null, fermeture: null, termine: null, incoherent: false, missions: null,
-      raccourcis: { missions: { restantes: Math.max(0, m.total - m.faites), total: m.total }, fdj: false, fdjFait: false, datesCourtes: false },
+      raccourcis: { missions: { restantes: Math.max(0, m.total - m.faites), total: m.total }, fdj: false, fdjFait: false, datesCourtes: false, controleProduits: { libelle: LIBELLE_CONTROLE_PRODUITS, href: URL_CONTROLE_PRODUITS } },
       points: Number(f.points) || 0,
     };
   }
 
   // f : faits de l'Accueil. Rend null quand le mode ne s'applique pas.
+  function iconeControleProduits() {
+    const reg = root && root.NexusIcones;
+    return reg && reg.img ? reg.img('mod-controle-catalogue', 24, { decoratif: true }) : '';
+  }
   function iconeReception() {
     const reg = root && root.NexusIcones;
     return reg && reg.img ? reg.img('mod-reception-carburant', 24, { decoratif: true }) : '';
@@ -245,6 +252,8 @@
       } else if (v.bouton) {
         out += '<a class="ap-bouton ap-bouton-caisse ap-bouton-seul" id="apBoutonPrincipal" href="' + esc(v.bouton.href) + '">' + esc(v.bouton.libelle) + '</a>';
       }
+      // Renfort en service seulement : second accès, sous « Relever les dates courtes » (bouton secondaire, 52 px de haut).
+      if (v.raccourcis.controleProduits) out += '<a class="ap-bouton ap-secondaire ap-bouton-controle" id="apControleProduits" href="' + esc(v.raccourcis.controleProduits.href) + '"><span class="ap-camion">' + iconeControleProduits() + '</span>' + esc(v.raccourcis.controleProduits.libelle) + '</a>';
       // Ordre : fil, FDJ, Dates courtes (si le droit est ouvert), Missions.
       // FDJ pas encore compté : vrai bouton secondaire (contour), sans concurrencer celui du fil. Compté : simple ligne pour consulter.
       if (v.raccourcis.fdj) {
