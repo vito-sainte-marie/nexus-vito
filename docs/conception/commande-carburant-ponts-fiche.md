@@ -2,7 +2,9 @@
 
 Fiche de conception du 28/12/2026. Lot COMMANDE-CARBURANT-PONTS. Accord du gérant pour changer la règle du moteur de commande, donné par Guardian (commentaire 8152379887).
 
-**Cette PR ne contient que cette fiche et la maquette.** Aucun code applicatif, aucune migration écrite ni appliquée. Le code et la migration viennent après la fin de l'inventaire, sur GO du gérant. Aucune base n'a été interrogée (ni Production, ni Test) : tout ce qui touche la structure vient des migrations et du code du dépôt, et les requêtes de la section 10 sont à lancer par Guardian.
+**Mise à jour du code (28/12, lot de code COMMANDE-CARBURANT-PONTS) :** cette branche porte maintenant aussi le code. Le besoin de pont réutilise les fonctions déjà fusionnées avec #747, `ecartLivraisonOrdinaireMaxJours` et `besoinCouvrantLivraisonSuivante`, sans les dupliquer ; la fiche en dessous reste la conception d'origine. Le code ne crée que `creneauAvantPont` (détection d'un pont à venir et jour conseillé), la liste facultative `joursFermesISO`, la table `station_fermetures` et ses deux fonctions. Les passages de la fiche qui décrivent une logique de besoin propre sont remplacés par ce renvoi. Guardian ferme #745 sans fusion ; fiche et maquette voyagent avec la PR de code.
+
+**Texte d'origine de la fiche, sans code :** aucun code applicatif, aucune migration écrite ni appliquée. Le code et la migration viennent après la fin de l'inventaire, sur GO du gérant. Aucune base n'a été interrogée (ni Production, ni Test) : tout ce qui touche la structure vient des migrations et du code du dépôt, et les requêtes de la section 10 sont à lancer par Guardian.
 
 Les données du rejeu sont fictives : Station A, stocks et ventes inventés, seules les dates du calendrier sont réelles. Le skill `nexus-design-experience` n'est pas disponible dans cette session : la maquette reprend les composants et les jetons relus dans le code, et je le dis ici plutôt que de le laisser croire.
 
@@ -66,11 +68,11 @@ Point à confirmer avec Guardian : le commentaire dit « la livraison suivante e
 
 À partir de d\_ant, **si et seulement si** un carburant a un besoin réel pour tenir jusqu'à L2, l'état devient « moment idéal » (ou « sécurité » s'il l'était déjà) et la commande conseillée est celle qui couvre toute la période sans livraison.
 
-- **Besoin de pont** : le scénario existant « commande ce jour, livraison au prochain créneau » est évalué avec le stock projeté à la fin du jour de livraison suivant le pont (L2), comme le moteur le fait déjà pour un pont de mois. Le besoin est `max(0, réserve - stock prévu à L2)`. Il passe ensuite par les mêmes règles de volume : arrondi à 1 000 L, minimum camion, maximum camion, complétion (section 3.3).
+- **Besoin de pont** : calculé par `besoinCouvrantLivraisonSuivante` (déjà en production avec #747) : ventes prévues de L (jour de livraison du scénario) jusqu'à la livraison suivante exclue, plus la réserve, moins le stock prévu au début du jour de livraison, jamais négatif. Passe ensuite par les mêmes règles de volume : arrondi à 1 000 L, minimum camion, maximum camion, complétion (section 3.3), et plafond de la capacité disponible.
 - **Si le besoin de pont est nul** (stock confortable), rien ne change : l'état reste celui du moteur et la carte n'invente rien. Elle peut seulement afficher l'information « Dernier créneau avant lundi 4 : aucun besoin avant ce pont ».
 - **Jours suivants** : si le mardi est passé sans commande, le mercredi (d\*) reste « moment idéal » avec la même quantité, calculée avec une journée de moins. Si le mercredi est aussi passé, le moteur retombe sur son comportement actuel (état « sécurité » le jeudi, livraison le lundi 4).
 
-Point d'entrée de code prévu : une nouvelle fonction pure `creneauAvantPont` dans le moteur, un paramètre optionnel `livraisonCibleISO` sur `evaluerScenarioCommande`, et un champ `avantPont` ajouté à l'évaluation. Rien n'est changé pour un appelant qui ne les passe pas (même précédent que `viserCamionComplet`).
+Point d'entrée de code, tel que livré : la fonction pure `creneauAvantPont` (détection du prochain pont à venir, dans les cinq prochains jours de commande, jour conseillé et livraison de repli), un champ `avantPont` ajouté à l'évaluation de chaque carburant, et la fonction `besoinCouvrantLivraisonSuivante` de #747, réutilisée avec un paramètre facultatif `livraisonSuivanteForceeISO` qui impose la livraison d'après le pont. Aucune seconde formule de besoin n'existe : sans le paramètre `jours_sans_livraison_pont_min`, le comportement est celui de la production.
 
 ### 3.3 Interactions
 
@@ -120,7 +122,7 @@ Pendant une fermeture saisie pour la station :
 - le jour n'est ni un jour de commande ni un jour de livraison possible ;
 - le jour est ignoré dans les moyennes d'historique (sinon un vendredi fermé à 0 L fausserait les moyennes des vendredis suivants, voir arbitrage 7).
 
-Côté code, la fonction `prevoirConsommationJour` reçoit un indicateur facultatif `estJourFerme`, `prevoirConsommationFenetre`, `estJourLivraisonPossible` et `estJourCommandePossible` reçoivent une liste facultative `joursFermesISO`. Liste absente : comportement identique à aujourd'hui.
+Côté code, tel que livré : `evaluerCarburant`, `evaluerScenarioCommande`, `calculerFenetreLivraison`, `prevoirConsommationFenetre` et `besoinCouvrantLivraisonSuivante` reçoivent une liste facultative `joursFermesISO` ; les fermetures s'ajoutent aux fériés pour décider des jours de commande et de livraison, et un jour fermé vaut 0 L dans la prévision. Liste absente : comportement identique à aujourd'hui. Liste absente : comportement identique à aujourd'hui.
 
 ### 4.2 Où les ranger : une table dédiée, pas `inventaire_calendrier_site`
 
