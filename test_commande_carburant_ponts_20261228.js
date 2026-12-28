@@ -509,8 +509,8 @@ function controlerCablage() {
   verifier('Parametres Station : page deja reservee a la gestion, aucune seconde regle de role copiee dans la carte', /nexusRequireGestion\(employee\)/.test(par) && !/initFermeturesStation[\s\S]{0,4000}employee\.role/.test(par));
   verifier('donnees : la table n est lue qu en select', /from\('station_fermetures'\)\s*\n?\s*\.select/.test(core) && !/from\('station_fermetures'\)\s*\.\s*(insert|update|delete|upsert)/.test(core));
   verifier('donnees : inventaire_calendrier_site toujours lue pour les feries seulement', /\.eq\('type', 'ferie'\)/.test(core));
-  for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html']) verifier(page + ' : version du moteur incrementee', /nexus-carburant-commande-moteur\.js\?v=20261228-ponts/.test(lire(page)));
-  for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Carburant-Reception-v1.html']) verifier(page + ' : version de la couche de donnees incrementee', /nexus-carburant-commande-donnees-core\.js\?v=20261228-ponts/.test(lire(page)));
+  for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html']) verifier(page + ' : version du moteur portee (la valeur est reecrite par le build, l incrementation est jugee par test_versions_scripts)', /nexus-carburant-commande-moteur\.js\?v=[^"']+/.test(lire(page)));
+  for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Carburant-Reception-v1.html']) verifier(page + ' : version de la couche de donnees portee (idem)', /nexus-carburant-commande-donnees-core\.js\?v=[^"']+/.test(lire(page)));
   const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json'));
   const e = q.migrations['20261228150000'];
   verifier('qualification : la migration est declaree, additive, migration avant code', e && e.etat === 'additive_compatible_avant_code' && /retour_station_fermetures/.test(e.procedure || ''));
