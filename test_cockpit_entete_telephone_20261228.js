@@ -136,7 +136,7 @@ const CONTRASTE_MIN = 4.5;
       sur: r(q('.nx-surtitre')), titre: r(q('.nx-titre')), id: r(q('.cockpit-id')), menu: r(q('.menu-btn')), retour: r(q('.nexus-retour-btn')),
       recouvre: bt.some(b => [zs.sur, zs.titre].some(z => inter(b, { l: z[0], t: z[1], r: z[0] + z[2], b: z[1] + z[3] }))),
       defil: document.documentElement.scrollWidth > document.documentElement.clientWidth, debordeTexte: Object.values(zs).some(z => z[0] + z[2] > hb.width + 0.5),
-      urg: Math.round(document.getElementById('urgencesReserve').getBoundingClientRect().top), pilot: Math.round(document.getElementById('titrePilotage').getBoundingClientRect().top),
+      urg: Math.round(document.getElementById('urgencesReserve').getBoundingClientRect().top), urgBrut: document.getElementById('urgencesReserve').getBoundingClientRect().top, enteteBrut: hb.height, pilot: Math.round(document.getElementById('titrePilotage').getBoundingClientRect().top),
       ombreHaute: cs.content, bgImage: cs.backgroundImage, photoPos: getComputedStyle(img).objectPosition, maskImage: getComputedStyle(h.querySelector('.am-banniere')).webkitMaskImage };
   };
   const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
@@ -187,9 +187,13 @@ const CONTRASTE_MIN = 4.5;
   }
   await epreuveTelephone(CK, [360, 390, 599], ['nuit', 'jour']);
   ok(true, 'B1 téléphone, Nuit et Jour, 360, 390 et 599 px : bande 3:1 entière (image 100 %), texte dessous, groupe Menu et Précédent 44 x 44 en un coin sans recouvrir le titre, aucun débordement, AA 4,5:1 au pire pixel de chaque texte sur les vraies photos');
-  // Première carte (Urgences) à 390 x 812 : avant (production) 731 px, après 823 px, sous la ligne de flottaison ; l'écart est celui de la hauteur de l'en-tête.
-  const m390 = await mesurerTel(CK, 'nuit', 390);
-  ok(m390.urg - 731 === m390.entete[1] - 176, 'B2 390 x 812 : Urgences passe de 731 px (production, en-tête 176 px) à ' + m390.urg + ' px (en-tête ' + m390.entete[1] + ' px) ; le décalage est exactement la hauteur gagnée par l\'en-tête');
+  // Première carte (Urgences) à 390 x 812 : le décalage d'Urgences est celui de la hauteur de l'en-tête.
+  // La référence « production » n'est plus un nombre écrit en dur (731 et 176 dépendaient des polices et de l'arrondi de la machine qui avait mesuré) :
+  // c'est la même page privée des seules règles de téléphone ajoutées par cette PR (lignes commençant par SC), mesurée dans la même exécution, avec les valeurs non arrondies.
+  const PROD_CK = CK.replace(/^[ \t]*body:not\(\.nexus-desktop\) #nexus-header\.cockpit-bandeau[^\n]*\n/gm, '');
+  assert.notStrictEqual(PROD_CK, CK, 'B2 : la page sans les règles de téléphone doit différer de la page de la PR');
+  const m390 = await mesurerTel(CK, 'nuit', 390), p390 = await mesurerTel(PROD_CK, 'nuit', 390);
+  ok(Math.abs((m390.urgBrut - p390.urgBrut) - (m390.enteteBrut - p390.enteteBrut)) < 0.01 && m390.enteteBrut - p390.enteteBrut > 60, 'B2 390 x 812 : Urgences passe de ' + p390.urg + ' px (page sans les règles de la PR, en-tête ' + p390.entete[1] + ' px) à ' + m390.urg + ' px (en-tête ' + m390.entete[1] + ' px) ; le décalage est exactement la hauteur gagnée par l\'en-tête');
   // Bureau identique à production.
   async function mesurerBureau(page, w) { const { ctx, p } = await ouvrir(page, 'nuit', w, true); const m = await p.evaluate(MESURE); await ctx.close(); return { entete: m.entete, ban: m.ban, sur: m.sur, titre: m.titre, id: m.id, menu: m.menu, retour: m.retour }; }
   async function epreuveBureau(page) { for (const w of [1100, 1280, 1728]) assert.deepStrictEqual(JSON.parse(JSON.stringify(await mesurerBureau(page, w))), AVANT_BUREAU[String(w)], 'bureau ' + w + ' : en-tête, photo, surtitre, titre, identité, Menu et Précédent comme sur production'); }
