@@ -278,6 +278,7 @@
   /* Ponts et fermetures (COMMANDE-CARBURANT-PONTS) : mêmes jetons que la carte, aucune couleur nouvelle. */
   .cp-pont{margin:0 0 10px; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--panel-raised); font-size:12px; line-height:1.5; color:var(--text);}
   .cp-pont-titre{display:inline-flex; align-items:center; font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid var(--hairline); background:var(--panel); margin-bottom:6px; white-space:normal;}
+  .commande-bandeau + .cp-pont{margin-top:8px;}
   .cp-pont-ligne{margin:2px 0; overflow-wrap:anywhere;}
   .cp-pont-raison{margin:6px 0 0; color:var(--text-mid); font-size:11.5px;}
   .commande-pourquoi{font-size:11.5px; color:var(--text-mid); line-height:1.55; margin-bottom:10px; padding:9px 11px; background:var(--panel-raised); border-radius:10px;}
@@ -1541,6 +1542,15 @@
   // jourSemaineIso() côté moteur, nexus-carburant-commande-moteur.js) pour ne
   // jamais basculer de jour par arrondi de fuseau sur une date sans heure.
   const JOURS_SEMAINE_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  // 29/12/2026, CARBURANT-FERMETURE-VISIBLE : date en toutes lettres, « vendredi 1er janvier » (le premier du mois s'écrit « 1er »).
+  function formaterDateFrLongue(iso) {
+    if (!iso) return '';
+    const [, m, d] = iso.split('-');
+    const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
+    const jour = parseInt(d, 10);
+    return `${JOURS_SEMAINE_FR[dow]} ${jour === 1 ? '1er' : jour} ${MOIS_LONGS[parseInt(m, 10) - 1]}`;
+  }
   function formaterDateFrAvecJour(iso) {
     if (!iso) return '';
     const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
@@ -2559,7 +2569,9 @@ function htmlEtatCommande(cle, opts) {
     });
     return groupes;
   }
-  function construireBlocPontHTML(ctx) {
+  // `options.courtFermeture` (paliers « confortable » et « à anticiper », 29/12/2026) : les fermetures à venir tiennent en une ligne courte par groupe
+  // (3 au plus), sans chiffres de ventes ni de livraison ; le bloc « Dernier créneau avant … » reste celui du moteur. Sans option : texte inchangé (palier « commander »).
+  function construireBlocPontHTML(ctx, options) {
     if (!ctx) return '';
     const heure = ((ctx.config && ctx.config.cutoff_heure) || '11:00').replace(':', ' h ').replace(/ h 00$/, ' h').trim();
     const evs = Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.avantPont);
@@ -2580,6 +2592,12 @@ function htmlEtatCommande(cle, opts) {
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
     groupesDatesConsecutives(aVenir).slice(0, 3).forEach(g => {
+      if (options && options.courtFermeture) {
+        const longue = formaterDateFrLongue;
+        const quiCourt = g.length === 1 ? longue(g[0]) : `du ${longue(g[0])} au ${longue(g[g.length - 1])}`;
+        html += `<div class="cp-pont cp-fermeture-courte">Fermeture prise en compte : ${quiCourt}.</div>`;
+        return;
+      }
       const qui = g.length === 1 ? dateTexte(g[0]) : `du ${dateTexte(g[0])} au ${dateTexte(g[g.length - 1])}`;
       html += `<div class="cp-pont cp-fermeture">Fermeture saisie : ${qui}. Ventes prévues ${g.length === 1 ? 'ce jour' : 'ces jours'} : 0 L. Aucune commande ni livraison ${g.length === 1 ? 'ce jour' : 'ces jours'}.</div>`;
     });
@@ -2600,7 +2618,7 @@ function htmlEtatCommande(cle, opts) {
     // Palier 1 — confortable : bandeau discret, aucun détail, aucun bouton.
     if (ctx.etatGlobal === 'confortable') {
       const st = ETAT_COMMANDE_STYLE.confortable;
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('confortable')}</span><span>Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant.</span></div>`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('confortable')}</span><span>Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2616,7 +2634,7 @@ function htmlEtatCommande(cle, opts) {
         const j = ev.joursAvantBesoin;
         return `${COURT_CARBURANT[ev.carburant] || ev.carburant} (${j != null ? `commande probable dans ${j} j` : 'échéance non déterminée'})`;
       }).join(' · ');
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 

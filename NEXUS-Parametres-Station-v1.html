@@ -769,6 +769,15 @@
         <div class="toggle-etat" id="frEffet" role="status" aria-live="polite"></div>
         <button type="button" class="btn btn-primary" id="frAjouter" style="margin-top:12px;min-height:44px;" disabled>Ajouter la fermeture</button>
       </div>
+      <div id="pmBloc" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline);">
+        <label class="tr-desc" for="pmValeur" id="pmTitre" style="display:block;margin:0;font-weight:600;">Jours sans livraison à partir desquels NEXUS annonce un pont</label>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;">
+          <input type="number" id="pmValeur" class="champ-recherche" inputmode="numeric" min="1" max="7" step="1" placeholder="Éteinte" style="max-width:110px;min-height:44px;margin:0;" disabled>
+          <button type="button" class="btn btn-primary" id="pmEnregistrer" style="min-height:44px;" disabled>Enregistrer</button>
+        </div>
+        <div class="tr-desc" style="font-size:11px;color:var(--text-mid);margin-top:6px;">Entier de 1 à 7. Laissez vide pour éteindre l'annonce.</div>
+        <div class="toggle-etat" id="pmEtat" role="status" aria-live="polite"></div>
+      </div>
       <div class="toggle-etat" id="frEtat" role="status" aria-live="polite">Chargement…</div>
       <div class="tr-desc" id="frNote" style="font-size:11px;color:var(--text-dim);margin-top:8px;">Réservé au gérant et aux responsables autorisés. Une fermeture retirée reste dans l'historique.</div>
     </div>
@@ -2678,6 +2687,45 @@
   // masque l'entrée Pointage partout (accueil + recherche).
   // ------------------------------------------------------------
   // ------------------------------------------------------------
+  // ------------------------------------------------------------
+  // Pont annoncé (CARBURANT-FERMETURE-VISIBLE, 29/12/2026) : station_config.carburant_commande_config.jours_sans_livraison_pont_min,
+  // entier de 1 à 7, VIDE = annonce éteinte (le moteur lit absent comme éteint). Aucun écran n'écrivait encore cette configuration (elle vient de
+  // migrations) : on relit la configuration juste avant l'écriture et on ne change QUE cette clé, comme horairesPourEcriture pour les horaires,
+  // puis on écrit par un update filtré sur le site. Valeur affichée = celle lue en base, jamais inventée. Lecture refusée : le champ reste fermé.
+  // ------------------------------------------------------------
+  (function initPontMin() {
+    const champ = document.getElementById('pmValeur'), bEn = document.getElementById('pmEnregistrer'), etat = document.getElementById('pmEtat');
+    if (!champ || !bEn) return;
+    const MIN = 1, MAX = 7, CLE = 'jours_sans_livraison_pont_min';
+    let enBase = null, lu = false;
+    const lire = () => { const t = champ.value.trim(); if (t === '') return { ok: true, v: null }; const n = Number(t); return (/^\d+$/.test(t) && Number.isInteger(n) && n >= MIN && n <= MAX) ? { ok: true, v: n } : { ok: false, v: null }; };
+    const dessiner = () => {
+      if (!lu) return;
+      const c = lire(); bEn.disabled = !c.ok || c.v === enBase;
+      if (!c.ok) etat.textContent = 'Valeur invalide : un entier de ' + MIN + ' à ' + MAX + ', ou vide.';
+      else etat.textContent = enBase === null ? 'Annonce éteinte.' : 'Annonce à partir de ' + enBase + ' jour' + (enBase > 1 ? 's' : '') + ' sans livraison.';
+    };
+    const valeurDe = (cfg) => { const n = cfg ? cfg[CLE] : null; return (typeof n === 'number' && Number.isInteger(n) && n >= 1) ? n : null; };
+    champ.addEventListener('input', dessiner);
+    bEn.addEventListener('click', async () => {
+      const c = lire(); if (!c.ok) return;
+      bEn.disabled = true;
+      const rel = await nexusClient.from('station_config').select('carburant_commande_config').eq('site', employee.site_id).maybeSingle();
+      if (rel.error || !rel.data) { console.error('Relecture ' + CLE + ':', rel.error); etat.textContent = 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.'; bEn.disabled = false; return; }
+      const cfg = Object.assign({}, rel.data.carburant_commande_config || {});
+      if (c.v === null) delete cfg[CLE]; else cfg[CLE] = c.v;
+      const { error } = await nexusClient.from('station_config').update({ carburant_commande_config: cfg, updated_at: new Date().toISOString() }).eq('site', employee.site_id);
+      if (error) { console.error('Enregistrement ' + CLE + ':', error); etat.textContent = 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.'; bEn.disabled = false; return; }
+      enBase = c.v; dessiner(); etat.textContent = c.v === null ? 'Enregistré : annonce éteinte.' : 'Enregistré : annonce à partir de ' + c.v + ' jour' + (c.v > 1 ? 's' : '') + ' sans livraison.'; bEn.disabled = true;
+    });
+    (async function charger() {
+      const { data, error } = await nexusClient.from('station_config').select('carburant_commande_config').eq('site', employee.site_id).maybeSingle();
+      if (error || !data) { if (error) console.error('Lecture ' + CLE + ':', error); etat.textContent = 'Réglage indisponible pour le moment.'; return; }
+      lu = true; champ.disabled = false; enBase = valeurDe(data.carburant_commande_config);
+      champ.value = enBase === null ? '' : String(enBase); dessiner();
+    })();
+  })();
+
   // Fermetures de la station (COMMANDE-CARBURANT-PONTS). Lecture directe de station_fermetures ; écriture par les deux
   // fonctions carburant_fermeture_poser / carburant_fermeture_annuler (le droit est contrôlé côté serveur : l'écran ne fait
   // que masquer le formulaire à qui n'y a pas droit). Table absente ou lecture refusée : la carte le dit, rien ne casse.
