@@ -341,7 +341,7 @@ const filtre = (q, op, c) => (q.filtres.find(f => f[0] === op && f[1] === c) || 
   // ---- 4g. bandeau : composant partagé, image 1600 par thème, repli sans image
   assert.deepStrictEqual(Object.assign({}, g.appels.banniere.photos), { jour: 'assets/journal/journal-banniere-jour-1600.webp', nuit: 'assets/journal/journal-banniere-nuit-1600.webp' });
   ['jour', 'nuit'].forEach(t => assert.ok(fs.existsSync(path.join(D, 'assets/journal/journal-banniere-' + t + '-1600.webp')), 'image ' + t));
-  assert.ok(/<header class="eh" id="entete">\s*<div class="ph" id="bandeau"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
+  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo nx-entete--photo-sur" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
   ok('bandeau : composant partagé (branche photos), 1600 par thème, repli sans image');
   await tueA('le bandeau perd l\'image de nuit', async () => { const s = await scenario({ page: muter(PAGE, 'journal-banniere-nuit-1600.webp', 'journal-banniere-nuit-800.webp', 'p') }); assert.deepStrictEqual(Object.assign({}, s.appels.banniere.photos), { jour: 'assets/journal/journal-banniere-jour-1600.webp', nuit: 'assets/journal/journal-banniere-nuit-1600.webp' }); });
 
@@ -376,9 +376,9 @@ const filtre = (q, op, c) => (q.filtres.find(f => f[0] === op && f[1] === c) || 
   assert.ok(/--t-bg:#07131E/.test(CSS) && /IBM Plex Sans/.test(CSS) && /IBM Plex Mono/.test(CSS), 'jetons Tempo et Plex');
   assert.ok(/\.puce\{[^}]*border-radius:12px/.test(CSS) && /\.puce\{[^}]*min-height:56px/.test(CSS) && /\.fl\{[^}]*width:44px;height:44px/.test(CSS), 'rayon 12, rectangles 56 px, flèches 44 px');
   assert.ok(/\.puces\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(CSS) && /\.puce\.tout\{grid-column:1 \/ -1\}/.test(CSS) && /repeat\(5,minmax\(0,1fr\)\)/.test(CSS), 'grille de rectangles égaux : Tout pleine largeur puis 2 x 2, cinq colonnes sur bureau');
-  assert.ok(/\.eh \.corps\{[^}]*max-width:50%/.test(CSS), 'titre limité à la moitié de la largeur sur téléphone');
+  assert.ok(/href="nexus-entete\.css\?v=[\w-]+"/.test(PAGE) && /href="nexus-entete-photo\.css\?v=[\w-]+"/.test(PAGE) && !/\.eh\b|\.ph\b|object-fit|aspect-ratio|am-banniere/.test(CSS), 'en-tête : feuilles partagées, aucune règle de bannière dans la page (GRAND-ECRAN lot 1 ; avant : titre limité à la moitié, écart nommé)');
   assert.ok(/@media \(max-width:359px\)\{[\s\S]*?\.nav \.dt \.court\{display:inline\}/.test(CSS), 'forme courte de la date sous 360 px');
-  assert.ok(/<h1 class="titre">Journal<\/h1>/.test(PAGE) && /NEXUS · PILOTER/.test(PAGE) && /Ce qui s'est passé à la station/.test(PAGE), 'en-tête : surtitre, titre, sous-titre de la maquette');
+  assert.ok(/<h1 class="nx-titre">Journal<\/h1>/.test(PAGE) && /NEXUS · PILOTER/.test(PAGE) && /Ce qui s'est passé à la station/.test(PAGE), 'en-tête : surtitre, titre, sous-titre de la maquette');
   assert.ok(!/Valeur décidée|Employé supprimé|Registre officiel|Qu'est-ce qui s'est réellement passé|☰ Menu/.test(PAGE + MOD), 'anciens libellés et chiffre agrégé retirés');
   assert.ok(!/toLocaleTimeString|toISOString\(\)\.slice\(0, ?10\)|AUJOURD_ISO|T00:00:00/.test(PAGE + MOD), 'plus aucune date ni heure de l\'appareil');
   assert.ok(!/NEXUS-Centre-Intelligence-v1\.html|centre-link/.test(PAGE), 'aucun lien vers une page retirée');

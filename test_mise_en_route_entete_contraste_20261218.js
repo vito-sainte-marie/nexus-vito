@@ -96,8 +96,8 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 // feuille du bouton « Précédent » injectée par nexus-header-nav.js (le bouton est ajouté à l'exécution, pas dans le HTML)
 const CSS_NAV = (NAV_JS.match(/style\.textContent =([\s\S]*?);\n/) || ['', ''])[1].replace(/'\s*\+\s*\n?\s*'/g, '').replace(/^\s*'|'\s*$/g, '').replace(/\\'/g, "'");
 // Scénarios (fenêtre, largeur de l'en-tête) : la disposition suit l'en-tête, pas la fenêtre. 430 px dans 1280 = Paramètres Station sur un grand écran.
-const SCENARIOS = [[375, 343], [375, 349], [1280, 430], [1280, 639], [1280, 700], [1280, 1068]];
-const SEUIL_CONTENEUR = 640;
+const SCENARIOS = [[375, 343], [375, 349], [1280, 430], [1280, 639], [1280, 700], [1280, 899], [1280, 900], [1280, 1068]];
+const SEUIL_CONTENEUR = 900; // GRAND-ECRAN lot 1 (27/12/2026) : volet de Tempo dès 900 px d'en-tête ; le texte reste sur l'aplat du thème à toute largeur, seuls Menu et Précédent sont sur la photo
 // Deux pages, une feuille partagée. conteneur : l'élément sous <body> qui porte l'en-tête (la page ne l'appelle pas pareil).
 const PAGES = [
   { nom: 'Mise en route', f: 'NEXUS-Mise-En-Route-v1.html', conteneur: { tag: 'div', classes: ['app'] }, jourDansLaPage: true,
@@ -140,7 +140,7 @@ function ecarts(P, htmlPage, photoCss) {
       const couleur = mo.prop(c[nom], 'color'); if (couleur == null) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : couleur non résolue`); continue; }
       let rgb; try { rgb = hex(couleur); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : ${e.message}`); continue; }
       // zone réelle : en étroit, les textes sont sous la photo (aplat du thème) ; boutons et, en large, tout le reste, sur la photo
-      const sousPhoto = etroit && P.sousPhotoEnEtroit.includes(nom);
+      const sousPhoto = P.sousPhotoEnEtroit.includes(nom);
       let fond;
       if (sousPhoto) { try { fond = lum(hex(fondEntete)); } catch (e) { fautes.push(`${nom} ${theme} ${largeur}/${cont} : fond ${fondEntete}`); continue; } }
       else fond = PHOTO_LUM_MAX;
@@ -174,18 +174,18 @@ ok(/^[^]*\.nexus-retour-btn\{[^}]*color:var\(--retour-fg,#8A96A5\)/.test(CSS_NAV
 Object.keys(TAILLES).forEach(t => ok(fs.statSync(path.join(__dirname, 'assets/mise-en-route/mise-en-route-entete-' + t + '.webp')).size === TAILLES[t], 'photo ' + t + ' inchangée (taille épinglée, la borne de luminance reste valide)'));
 
 // Mutants sur la feuille partagée : tués sur CHAQUE page. Un mutant est (page, feuille) -> [page, feuille].
+// GRAND-ECRAN lot 1 : le mutant « spécificité perdue » est retiré : le texte suit désormais le thème à toute largeur (jetons de zone = jetons du thème), la spécificité de .nx-titre n'a plus d'effet sur la couleur ; les boutons restent sur la photo et gardés par les autres mutants.
 const mutantsFeuille = [
-  ['couleur de titre du thème Jour sur la photo', (h, c) => [h, c.replace('--nx-ph-t:var(--nx-photo-texte);', '--nx-ph-t:var(--h-texte);')]],
-  ['couleur de l’œil du thème sur la photo', (h, c) => [h, c.replace('--nx-ph-c:var(--nx-photo-texte);', '--nx-ph-c:var(--h-cyan);')]],
-  ['spécificité perdue : nexus-entete.css reprend le titre (feuille photo chargée avant)', (h, c) => [h.replace(/(<link rel="stylesheet" href="nexus-entete\.css\?v=[\w-]+">)\n(<link rel="stylesheet" href="nexus-entete-photo\.css\?v=[\w-]+">)/, '$2\n$1'), c.replace('.nx-entete.nx-entete--photo .nx-titre{', '.nx-entete--photo .nx-titre{').replace('.nx-entete.nx-entete--photo .nx-surtitre{', '.nx-entete--photo .nx-surtitre{')]],
+  ['titre clair sur l’aplat du thème en large (Jour illisible)', (h, c) => [h, c.replace('@container (min-width:900px){', '@container (min-width:900px){\n  .nx-entete--photo > .nx-corps{--nx-ph-t:var(--nx-photo-texte);}')]],
+  ['œil clair sur l’aplat du thème en large (Jour illisible)', (h, c) => [h, c.replace('@container (min-width:900px){', '@container (min-width:900px){\n  .nx-entete--photo > .nx-corps{--nx-ph-c:var(--nx-photo-texte);}')]],
   ['texte secondaire clair sous la photo en étroit remplacé par le thème', (h, c) => [h, c.replace('--nx-ph-m:var(--h-mid);', '--nx-ph-m:var(--nx-photo-texte-mid);').replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
   ['titre clair sous la bande en étroit (sur l’aplat du thème Jour)', (h, c) => [h, c.replace('--nx-ph-t:var(--h-texte);', '--nx-ph-t:var(--nx-photo-texte);')]],
   ['Précédent laissé au gris par défaut', (h, c) => [h, c.replace('.nexus-retour-btn{--retour-fg:var(--nx-photo-texte); --retour-rgb:var(--nx-photo-rgb); position:absolute;', '.nexus-retour-btn{position:absolute;')]],
   ['Menu en couleur du thème Jour', (h, c) => [h, c.replace('margin:0; color:var(--nx-photo-texte); background:color-mix', 'margin:0; color:var(--h-cyan); background:color-mix')]],
   ['jeton photo redéfini par le thème Jour', (h, c) => [h, c + '\n:root[data-theme="jour"]{--nx-photo-texte:#0F172A;}']],
-  ['media query de fenêtre : retour au @media (≥ 900 px) au lieu de la largeur de l’en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@media (min-width:900px){')]],
-  ['seuil de conteneur à 0 : toujours le texte sur la photo', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:0px){')]],
-  ['seuil de conteneur trop haut : bande même dans un grand en-tête', (h, c) => [h, c.replace('@container (min-width:640px){', '@container (min-width:2000px){')]],
+  ['media query de fenêtre : retour au @media (≥ 900 px) au lieu de la largeur de l’en-tête', (h, c) => [h, c.replace('@container (min-width:900px){', '@media (min-width:900px){')]],
+  ['seuil de conteneur à 0 : toujours le texte sur la photo', (h, c) => [h, c.replace('@container (min-width:900px){', '@container (min-width:0px){')]],
+  ['seuil de conteneur trop haut : bande même dans un grand en-tête', (h, c) => [h, c.replace('@container (min-width:900px){', '@container (min-width:2000px){')]],
   ['fond de la photo en large suit le thème', (h, c) => [h, c.replace('background:var(--nx-photo-fond);}', 'background:var(--h-panneau);}')]],
 ];
 PAGES.forEach(P => {
@@ -200,13 +200,12 @@ PAGES.forEach(P => {
     ok(ecarts(P, h2, c2).length > 0, P.nom + ' : mutant tué : ' + nom);
   });
 });
+// Mutants propres à Paramètres Station (GRAND-ECRAN lot 1 : « résumé » et « valeurs du résumé » retirés, ils ne diffèrent plus du thème à aucune largeur)
 // Mutants propres à Paramètres Station : les textes posés dans l'en-tête suivent les jetons de zone
 {
   const P = PAGES[1], H = lire(P.f);
   [
     ['sous-titre resté sur le gris du thème', '.nx-entete--photo .subtitle{font-family:var(--mono); font-size:11px; color:var(--nx-ph-m);', '.nx-entete--photo .subtitle{font-family:var(--mono); font-size:11px; color:var(--text-dim);'],
-    ['résumé resté sur le gris du thème', '.nx-entete--photo .psummary{color:var(--nx-ph-m);}', '.nx-entete--photo .psummary{color:var(--text-mid);}'],
-    ['valeurs du résumé restées sur le texte du thème', '.nx-entete--photo .psummary b{color:var(--nx-ph-t);}', '.nx-entete--photo .psummary b{color:var(--text);}'],
   ].forEach(([nom, de, vers]) => { ok(H.includes(de), 'Paramètres Station : ancre du mutant « ' + nom + ' » présente'); ok(ecarts(P, H.replace(de, vers), PHOTO_CSS0).length > 0, 'Paramètres Station : mutant tué : ' + nom); });
 }
 

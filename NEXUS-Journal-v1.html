@@ -16,7 +16,7 @@
 <title>NEXUS — Journal</title>
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nexus-build.js"></script>
 <script src="nexus-badge-etat.js?v=20261221-cc3"></script>
@@ -28,6 +28,8 @@
 <script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
 <script src="nexus-forfait.js?v=20261213f1"></script>
 <script src="nexus-journal-jour.js?v=20261226-jr1"></script>
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-entete-photo.css?v=20261220ph2">
 <style>
   /* Jetons Tempo V2 (mêmes valeurs que la page Tempo V2 et que la maquette du Journal). Les couleurs d'état sont celles de nexus-badge-etat.js (--nbe-*). */
   :root{
@@ -50,25 +52,20 @@
   a{color:inherit;text-decoration:none}
 
   /* A : identité. Le fond du bandeau est la couleur du panneau : sans image (ou image absente), l'en-tête reste complet. */
-  .eh{position:relative;background:var(--t-panel);border-bottom:1px solid var(--t-line);aspect-ratio:3/1;min-height:112px;overflow:hidden}
-  .eh .ph{position:absolute;inset:0}
-  .eh .ph .am-banniere{position:absolute;inset:0;overflow:hidden}
-  .eh .ph .am-banniere img{width:100%;height:100%;object-fit:cover;object-position:100% 50%;display:block}
-  .eh .corps{position:relative;z-index:1;height:100%;max-width:50%;padding:12px 12px 12px 16px;display:flex;flex-direction:column;justify-content:center}
+  #entete{margin:0; border-width:0 0 1px; border-radius:0}
   .sstitre.sous{display:none}
-  .surtitre{font:600 12px/1.2 var(--t-sans);color:var(--t-cyan)}
-  .titre{font:600 22px/1.2 var(--t-sans);margin:4px 0 0;color:var(--t-text)}
   .sstitre{font:500 12.5px/1.35 var(--t-sans);color:var(--t-mid);margin:3px 0 0}
   .idj{padding:8px 16px 0;font:500 12.5px var(--t-mono);color:var(--t-mid)}
   .idj:has(.nexus-nom-commerce:empty){display:none}
   .corps-p{padding:8px 16px 16px;display:flex;flex-direction:column;gap:10px}
+  @media (min-width:960px){
+    #entete{margin:12px 28px 0; border-width:1px; border-radius:16px}
+  }
   @media (max-width:359px){
-    .sstitre.in{display:none}
+    .nx-signature.in{display:none}
     .sstitre.sous{display:block;padding:8px 16px 0;margin:0}
   }
   @media (min-width:900px){
-    .eh{aspect-ratio:auto;height:200px}
-    .eh .corps{max-width:520px;padding:0 28px}
     .idj{padding:10px 28px 0}
     .corps-p{padding:8px 28px 28px}
   }
@@ -169,9 +166,9 @@
 </head>
 <body>
 <div class="app" id="app">
-  <header class="eh" id="entete">
-    <div class="ph" id="bandeau"></div>
-    <div class="corps"><div class="surtitre">NEXUS · PILOTER</div><h1 class="titre">Journal</h1><div class="sstitre in">Ce qui s'est passé à la station</div></div>
+  <header class="nx-entete nx-entete--grand nx-entete--photo nx-entete--photo-sur" id="entete">
+    <div class="nx-photo" id="bandeau" aria-hidden="true"></div>
+    <div class="nx-corps"><p class="nx-surtitre">NEXUS · PILOTER</p><h1 class="nx-titre">Journal</h1><p class="nx-signature in">Ce qui s'est passé à la station</p></div>
   </header>
   <div class="sstitre sous">Ce qui s'est passé à la station</div>
   <div class="idj"><span class="nexus-nom-commerce"></span></div>
