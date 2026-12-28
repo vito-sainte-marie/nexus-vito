@@ -225,7 +225,7 @@ function controlerCablage() {
     verifier(page + ' : moteur de réception chargé avec sa version', /nexus-reception-moteur\.js\?v=[^"']+/.test(lire(page)));
   }
   const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261228170000'];
-  verifier('qualification : déclarée, additive, mesure laissée à Guardian', q && q.etat === 'additive_compatible_avant_code' && /retour_carburant_reception_decisions/.test(q.procedure || '') && !q.mesure && /Guardian/.test(q.valide_par || ''));
+  verifier('qualification : déclarée, additive, mesure de Guardian reportée sur le blob du fichier', q && q.etat === 'additive_compatible_avant_code' && /retour_carburant_reception_decisions/.test(q.procedure || '') && /Guardian/.test(q.valide_par || '') && q.mesure && q.mesure.blob_migration === require('child_process').execFileSync('git', ['hash-object', MIG], { cwd: RACINE, encoding: 'utf8' }).trim());
   verifier('cibles tactiles de 44 px et jetons du thème (aucune couleur écrite en dur dans le bloc de décision)', /\.rd-choix\{[^}]*min-height:44px/.test(PAGE) && /\.rd-champ\{[^}]*min-height:44px/.test(PAGE) && !/\.rd-[a-z]+\{[^}]*#[0-9a-fA-F]{3,6}/.test(PAGE));
   verifier('page gelée de l inventaire non touchée', !/carburant_reception_decisions/.test(lire('NEXUS-Inventaire-Manager-v1.html')));
 }
