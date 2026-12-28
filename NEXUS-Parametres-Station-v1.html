@@ -743,6 +743,36 @@
       </button>
       <div class="psec-body">
 
+    <!-- Fermetures de la station (COMMANDE-CARBURANT-PONTS, fiche 745). Table station_fermetures, ajout seul : poser et annuler
+         passent par deux fonctions SECURITY INVOKER dont le rôle (manager, gérant) est contrôlé côté serveur. Sans la migration,
+         la carte le dit et se tait (repli silencieux). -->
+    <div class="card" id="cardFermetures">
+      <div class="section-label">Fermetures de la station</div>
+      <div class="tr-text">
+        <div class="tr-title" id="frTitre" style="font-size:13px;font-weight:600;">Jours où la station ne vend rien</div>
+        <div class="tr-desc" style="font-size:11.5px;color:var(--text-mid);margin-top:3px;line-height:1.5;">Jours où la station ne vend rien et où aucune livraison n'est possible. La commande de carburant en tient compte : ventes prévues à 0 L, créneaux de livraison retirés.</div>
+      </div>
+      <ul id="frListe" aria-labelledby="frTitre" style="list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:8px;"></ul>
+      <div id="frFormulaire">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">
+          <label class="tr-desc" style="flex:1 1 140px;margin:0;">Du<input type="date" id="frDebut" class="champ-recherche" style="min-height:44px;margin:4px 0 0;"></label>
+          <label class="tr-desc" style="flex:1 1 140px;margin:0;">Au (facultatif)<input type="date" id="frFin" class="champ-recherche" style="min-height:44px;margin:4px 0 0;"></label>
+        </div>
+        <label class="tr-desc" style="display:block;margin:10px 0 0;">Motif
+          <select id="frMotif" class="champ-recherche" style="min-height:44px;margin:4px 0 0;">
+            <option value="ferie">Jour férié</option><option value="travaux">Travaux</option><option value="inventaire">Inventaire</option><option value="autre">Autre</option>
+          </select>
+        </label>
+        <label class="tr-desc" id="frPrecisionBloc" style="display:none;margin:10px 0 0;">Précision (60 caractères au plus)
+          <input type="text" id="frPrecision" maxlength="60" class="champ-recherche" style="min-height:44px;margin:4px 0 0;">
+        </label>
+        <div class="toggle-etat" id="frEffet" role="status" aria-live="polite"></div>
+        <button type="button" class="btn btn-primary" id="frAjouter" style="margin-top:12px;min-height:44px;" disabled>Ajouter la fermeture</button>
+      </div>
+      <div class="toggle-etat" id="frEtat" role="status" aria-live="polite">Chargement…</div>
+      <div class="tr-desc" id="frNote" style="font-size:11px;color:var(--text-dim);margin-top:8px;">Réservé au gérant et aux responsables autorisés. Une fermeture retirée reste dans l'historique.</div>
+    </div>
+
     <!-- ------------------------------------------------------------
          Jaugeage carburant — pont Inventaire (19/08/2026, demande de
          Frédéric : le pompiste du Quart 1 saisit le jaugeage physique
@@ -2647,6 +2677,91 @@
   // plus personne en attente d'un pointage d'arrivée, et NEXUS-App-v1.html
   // masque l'entrée Pointage partout (accueil + recherche).
   // ------------------------------------------------------------
+  // ------------------------------------------------------------
+  // Fermetures de la station (COMMANDE-CARBURANT-PONTS). Lecture directe de station_fermetures ; écriture par les deux
+  // fonctions carburant_fermeture_poser / carburant_fermeture_annuler (le droit est contrôlé côté serveur : l'écran ne fait
+  // que masquer le formulaire à qui n'y a pas droit). Table absente ou lecture refusée : la carte le dit, rien ne casse.
+  // ------------------------------------------------------------
+  (function initFermeturesStation() {
+    const liste = document.getElementById('frListe'), etat = document.getElementById('frEtat'), effet = document.getElementById('frEffet');
+    const deb = document.getElementById('frDebut'), fin = document.getElementById('frFin'), mot = document.getElementById('frMotif');
+    const prec = document.getElementById('frPrecision'), precBloc = document.getElementById('frPrecisionBloc'), bAj = document.getElementById('frAjouter');
+    const form = document.getElementById('frFormulaire');
+    if (!liste || !bAj) return;
+    const MOTIFS = { ferie: 'Jour férié', travaux: 'Travaux', inventaire: 'Inventaire', autre: 'Autre' };
+    const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    // La page est déjà réservée à la gestion (nexusRequireGestion) : aucune seconde règle de rôle ici, le serveur décide (droit_refuse).
+    const droit = true;
+    let disponible = true;
+    const long = (iso) => { const d = new Date(iso + 'T12:00:00Z'); const j = d.getUTCDate(); return JOURS[d.getUTCDay()] + ' ' + (j === 1 ? '1er' : j) + ' ' + MOIS[d.getUTCMonth()]; };
+    const court = (ts) => { const d = new Date(ts); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
+    const periode = (a, b) => (a === b ? long(a) : 'Du ' + long(a) + ' au ' + long(b));
+    const erreurTexte = (e) => {
+      const m = String((e && e.message) || '');
+      const code = (m.match(/^([a-z_]+) :/) || [])[1];
+      const T = { droit_refuse: 'Cette saisie est réservée au manager et au gérant de la station.', chevauchement: 'Une fermeture déjà saisie couvre une partie de ces dates.', date_trop_ancienne: 'Cette date est trop ancienne (31 jours en arrière au plus).', periode_trop_longue: 'La période est trop longue (31 jours au plus).', periode_invalide: 'Les dates ne sont pas valides.', precision_requise: 'Précisez le motif.', introuvable: 'Cette fermeture n\'existe plus.' };
+      return T[code] || 'Enregistrement impossible, réessayez.';
+    };
+    function majEffet() {
+      const a = deb.value, b = fin.value || deb.value;
+      mot.value === 'autre' ? (precBloc.style.display = 'block') : (precBloc.style.display = 'none');
+      const ok = disponible && droit && a && b >= a && (mot.value !== 'autre' || prec.value.trim().length > 0);
+      bAj.disabled = !ok;
+      effet.textContent = a && b >= a ? 'Effet de cette saisie : ' + periode(a, b).toLowerCase() + ', ventes prévues 0 L, aucune commande ni livraison.' : '';
+    }
+    async function charger() {
+      liste.innerHTML = '';
+      const { data, error } = await nexusClient.from('station_fermetures')
+        .select('id, date_debut, date_fin, motif, precision, annule_de, cree_par, cree_le').eq('site', employee.site_id).order('date_debut', { ascending: true });
+      if (error) {
+        disponible = false; form.style.display = 'none';
+        etat.textContent = 'La saisie des fermetures n\'est pas encore disponible pour cette station.';
+        return;
+      }
+      disponible = true; form.style.display = droit ? '' : 'none';
+      const rows = data || [];
+      const annulees = new Set(rows.filter(r => r.annule_de).map(r => r.annule_de));
+      const aujourdhui = new Date(); const lim = new Date(aujourdhui.getTime() - 31 * 86400000).toISOString().slice(0, 10);
+      const actives = rows.filter(r => !r.annule_de && !annulees.has(r.id) && r.date_fin >= lim);
+      let noms = {};
+      try {
+        const ids = Array.from(new Set(actives.map(r => r.cree_par).filter(Boolean)));
+        if (ids.length) { const rr = await nexusClient.from('employees').select('id, nom').in('id', ids); (rr.data || []).forEach(x => { noms[x.id] = x.nom; }); }
+      } catch (e) { noms = {}; }
+      actives.forEach(r => {
+        const li = document.createElement('li');
+        li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--hairline);';
+        const t = document.createElement('span'); t.style.cssText = 'font-size:12.5px;line-height:1.45;';
+        const q = document.createElement('span'); q.style.cssText = 'display:block;font-size:11px;color:var(--text-dim);';
+        q.textContent = (MOTIFS[r.motif] || r.motif) + (r.precision ? ' (' + r.precision + ')' : '') + '. Saisie le ' + court(r.cree_le) + (noms[r.cree_par] ? ' par ' + noms[r.cree_par] : '');
+        t.textContent = periode(r.date_debut, r.date_fin); t.appendChild(q); li.appendChild(t);
+        if (droit) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.minHeight = '44px'; b.textContent = 'Retirer';
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            const rep = await nexusClient.rpc('carburant_fermeture_annuler', { p_id: r.id, p_motif: 'retrait par la gestion' });
+            if (rep.error) { console.error('Annulation fermeture:', rep.error); etat.textContent = erreurTexte(rep.error); b.disabled = false; return; }
+            etat.textContent = 'Fermeture retirée.'; charger();
+          });
+          li.appendChild(b);
+        }
+        liste.appendChild(li);
+      });
+      etat.textContent = actives.length ? '' : 'Aucune fermeture saisie.';
+      majEffet();
+    }
+    [deb, fin, mot, prec].forEach(el => el.addEventListener('input', majEffet));
+    bAj.addEventListener('click', async () => {
+      bAj.disabled = true;
+      const a = deb.value, b = fin.value || deb.value;
+      const rep = await nexusClient.rpc('carburant_fermeture_poser', { p_debut: a, p_fin: b, p_motif: mot.value, p_precision: mot.value === 'autre' ? prec.value.trim() : null });
+      if (rep.error) { console.error('Saisie fermeture:', rep.error); etat.textContent = erreurTexte(rep.error); majEffet(); return; }
+      deb.value = ''; fin.value = ''; prec.value = ''; etat.textContent = 'Fermeture enregistrée.'; await charger();
+    });
+    charger();
+  })();
+
   async function chargerPointageActif() {
     const { data, error } = await nexusClient.from('station_config').select('pointage_actif').eq('site', employee.site_id).maybeSingle();
     if (error) { console.error('Chargement pointage_actif:', error); return true; }

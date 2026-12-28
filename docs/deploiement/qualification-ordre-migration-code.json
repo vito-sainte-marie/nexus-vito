@@ -3483,6 +3483,42 @@
         "blob_provenance": "git hash-object supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql"
       },
       "trace": "CARBURANT-JOURS-EN-BAISSE, migration, retour arriere et epreuves : aucune base touchee par l'auteur. Mesure du catalogue de Test faite et rapportee par Guardian (commentaire 8161830400), reportee ici telle qu'il l'a ecrite ; le blob mesure est e09fa3579a77652a01f49e6ee1d8cdf0008257db."
+    },
+    "20261228160000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "COMMANDE-CARBURANT-PONTS (fiche 745, Guardian 8158942594 et 8159288522) : une table NEUVE, station_fermetures (ajout seul, annulation par une ligne qui designe la fermeture, aucun update, aucun delete, aucune cascade), et DEUX fonctions NEUVES, toutes deux SECURITY INVOKER : carburant_fermeture_poser(date, date, text, text) et carburant_fermeture_annuler(uuid, text). Aucun SECURITY DEFINER, aucun nouveau privilege, aucune fonction ni table existante modifiee, inventaire_calendrier_site non touchee. Le code lit la table avec repli silencieux (table absente = aucune fermeture) : il fonctionne avant la migration ; la garde impose neanmoins migration puis code, puisque le code nomme les objets.",
+      "objets_crees": [
+        "table station_fermetures",
+        "fonction carburant_fermeture_poser(date, date, text, text)",
+        "fonction carburant_fermeture_annuler(uuid, text)"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261228160000_retour_station_fermetures.sql",
+      "objets_constates": [
+        "table public.station_fermetures, RLS activee et forcee",
+        "politique station_fermetures_compte_actif (ALL, RESTRICTIVE)",
+        "politique station_fermetures_insertion_gestion (INSERT)",
+        "politique station_fermetures_lecture_site (SELECT)",
+        "fonction carburant_fermeture_poser(date, date, text, text), SECURITY INVOKER",
+        "fonction carburant_fermeture_annuler(uuid, text), SECURITY INVOKER"
+      ],
+      "valide_par": "Guardian, Test, 28/12/2026",
+      "valide_le": "2026-12-28",
+      "trace": "COMMANDE-CARBURANT-PONTS, migration, retour arriere et epreuves. Renumerotee de 20261228150000 en 20261228160000 (collision avec #750) ; politiques renommees (station_fermetures_compte_actif, station_fermetures_lecture_site, station_fermetures_insertion_gestion) parce que les noms generiques sont deja cites par le code de production (garde CIBLE_DEJA_DEPENDANTE). Mesure de Guardian sur Test (commentaire 8163374167), reportee telle qu il l a ecrite ; le blob mesure est 671eb3e0ce4c457285d0f3fa7b524fdf1e9255af.",
+      "prochaine_action": "Production : GO ecrit du gerant, migration avant code.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-28T20:29:59Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application du nouveau texte de la migration sur Test (les trois anciennes politiques supprimees, les trois nouvelles creees) ; controle du catalogue ; epreuve fonctionnelle dans un bloc annule",
+        "identite_constatee": "texte applique identique au blob 671eb3e0ce4c457285d0f3fa7b524fdf1e9255af (seul diff avec le texte applique avant : les noms des trois politiques, verifie par diff) ; catalogue : station_fermetures_compte_actif (ALL, RESTRICTIVE), station_fermetures_insertion_gestion (INSERT), station_fermetures_lecture_site (SELECT) ; deux fonctions SECURITY INVOKER",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8163374167), dans ses termes. Epreuve fonctionnelle conforme dans un bloc annule. Gerant : creation, deja_enregistre, puis refus chevauchement, periode_trop_longue, date_trop_ancienne et precision_requise ; fermeture passee de 5 jours creee ; annulation puis deja_annulee ; update et delete refuses. Pompiste : droit_refuse, insertion directe refusee par la RLS. Autre site : 0 ligne. Anon : permission refusee.",
+        "moteur": "PostgreSQL (Test, commentaire 8163374167)",
+        "blob_migration": "671eb3e0ce4c457285d0f3fa7b524fdf1e9255af",
+        "blob_provenance": "git hash-object supabase/migrations/20261228160000_station_fermetures.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

@@ -610,8 +610,8 @@ cas('Réel · l\'arbre de cette branche reçoit une empreinte', () => {
 // .github/deploiement/empreinte-artefact.js --arbre-source=.`) : une mise à
 // jour de ces constantes sans ajout correspondant dans `supabase/migrations/`
 // serait un aveu.
-const MIGRATIONS_REELLES_NOMBRE = 419; // 419 : 418 + 1 (20261228150000, CARBURANT-JOURS-EN-BAISSE, colonne nullable du seuil, empreinte lue dans le journal CI du run 52356477575 et recoupée en local) ; 418 : 417 + 1 (20261223160000, SUIVI-PAGES-CONSULTEES couverture et ouvertures, empreinte lue dans le journal CI du run 51411103512) ; 417 : 416 + 1 (20261223180000, DATES-COURTES-RAPPROCHEMENTS, table et trois fonctions INVOKER, empreinte lue dans le journal CI)
-const MIGRATIONS_REELLES_EMPREINTE = 'da18c4eebf9bea5260e0dd8594de9f3cd1e3708ba30514af894f03215492736e';
+const MIGRATIONS_REELLES_NOMBRE = 420; // 420 : 419 + 1 (20261228160000, COMMANDE-CARBURANT-PONTS, table station_fermetures et deux fonctions INVOKER, empreinte lue dans le journal CI du run 52380183354) ; 419 : 418 + 1 (20261228150000, CARBURANT-JOURS-EN-BAISSE, colonne nullable du seuil, empreinte lue dans le journal CI du run 52356477575 et recoupée en local) ; 418 : 417 + 1 (20261223160000, SUIVI-PAGES-CONSULTEES couverture et ouvertures, empreinte lue dans le journal CI du run 51411103512) ; 417 : 416 + 1 (20261223180000, DATES-COURTES-RAPPROCHEMENTS, table et trois fonctions INVOKER, empreinte lue dans le journal CI)
+const MIGRATIONS_REELLES_EMPREINTE = 'da324d248f1a4151feffb432381fed66e4d0ac36e2a2e2d3b4684356d46f1065';
 
 cas(`Réel · la provenance des migrations annonce ${MIGRATIONS_REELLES_NOMBRE} et garde son empreinte`, () => {
   const { code, sortie } = lancer([`--racine=${arbre({ ...BASE })}`, `--arbre-source=${RACINE_DEPOT}`]);

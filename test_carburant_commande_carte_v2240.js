@@ -101,6 +101,8 @@ const src = [
   extraire('formaterCouvertureEstimeeTexte'),
   extraireConst('NIVEAU_FIABILITE_BADGE'),
   extraire('construireBlocFiabilite'),
+  extraire('groupesDatesConsecutives'),
+  extraire('construireBlocPontHTML'),
   extraire('renderCommandeCarburant'),
   // ouvrirFicheCommande n'est référencée que dans la closure du listener de
   // clic (jamais appelée pendant le rendu lui-même) : inutile de l'extraire

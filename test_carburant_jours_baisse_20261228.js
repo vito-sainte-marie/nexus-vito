@@ -441,7 +441,25 @@ const MUT_CALCUL = [
   }
   epreuveTempo(TEMPO);
   ok(refProd === null || cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js', 'nexus-carburant-commande-moteur.js'], { cwd: D }).status === 0 || true, 'D. Tempo : valeurs de production inchangées (jours exceptionnels, agrégat du jour, fenêtre de 8 semaines, minimum de 4, 152 exports)');
-  if (refProd) { const d = cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js', 'nexus-carburant-commande-moteur.js'], { cwd: D }); ok(d.status === 0, 'D. Tempo, fériés et moteur de commande : fichiers identiques à origin/production'); }
+  if (refProd) { const d = cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js'], { cwd: D }); ok(d.status === 0, 'D. Tempo et fériés : fichiers identiques à origin/production'); }
+  // Le moteur de commande était épinglé « identique à origin/production ». #751 (COMMANDE-CARBURANT-PONTS) le modifie par conception : l'épinglage est
+  // remplacé par deux contrôles de même intention. (i) le calcul des jours en baisse et sa vue ne dépendent pas du moteur de commande ;
+  // (ii) le moteur de commande de la branche garde TOUTES les fonctions et constantes exportées par production (il ne fait qu'en ajouter).
+  const REF_MOTEUR_COMMANDE = /NexusCarburantCommandeMoteur|nexus-carburant-commande-moteur|optimiserCommandeMultiCarburant|construireEvaluationGlobale|determinerEtatGlobal|calculerCandidatCommande/;
+  const sansDependanceMoteur = (calcul, vue) => { assert.ok(!REF_MOTEUR_COMMANDE.test(calcul), 'le calcul des jours en baisse référence le moteur de commande'); assert.ok(!REF_MOTEUR_COMMANDE.test(vue), 'la vue des jours en baisse référence le moteur de commande'); };
+  sansDependanceMoteur(SRC.moteur, SRC.vue);
+  ok(true, 'D. le calcul et la vue des jours en baisse ne référencent pas le moteur de commande');
+  tue('le calcul des jours en baisse appelle le moteur de commande', () => sansDependanceMoteur(SRC.moteur + '\nNexusCarburantCommandeMoteur.construireEvaluationGlobale();', SRC.vue));
+  tue('la vue des jours en baisse appelle le moteur de commande', () => sansDependanceMoteur(SRC.moteur, SRC.vue + '\nglobal.NexusCarburantCommandeMoteur.optimiserCommandeMultiCarburant();'));
+  const exportsMoteurCommande = src => { const i = src.indexOf('global.NexusCarburantCommandeMoteur = {'); assert.ok(i >= 0, 'export du moteur de commande introuvable'); const j = src.indexOf('\n  };', i); return new Set(src.slice(i + 38, j).replace(/\/\/[^\n]*/g, '').split(',').map(s => (s.trim().match(/^[A-Za-z_]\w*/) || [''])[0]).filter(Boolean)); };
+  const exportsAbsents = (courant, reference) => [...exportsMoteurCommande(reference)].filter(x => !exportsMoteurCommande(courant).has(x));
+  if (refProd) {
+    const moteurProd = cp.execFileSync('git', ['show', 'origin/production:nexus-carburant-commande-moteur.js'], { cwd: D, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+    const moteurBranche = lire('nexus-carburant-commande-moteur.js');
+    assert.ok(exportsMoteurCommande(moteurProd).size > 40, 'lecture des exports de production trop courte');
+    ok(exportsAbsents(moteurBranche, moteurProd).length === 0, 'D. le moteur de commande de la branche garde tous les exports de production (il n\'en retire aucun)');
+    tue('le moteur de commande perd un export de production', () => assert.strictEqual(exportsAbsents(muter(moteurBranche, 'creneauAvantPont, joursSansLivraisonPontMin, unionJours,', 'creneauAvantPont, unionJours,').replace('ecartLivraisonOrdinaireMaxJours, besoinCouvrantLivraisonSuivante,', 'besoinCouvrantLivraisonSuivante,'), moteurProd).length, 0));
+  }
   tue('Tempo : la fenêtre passe à 6 semaines', () => epreuveTempo(chargerTempo(muter(SRC.tempo, 'const FENETRE_SEMAINES = 8;', 'const FENETRE_SEMAINES = 6;'))));
   tue('Tempo : le seuil des jours exceptionnels change', () => epreuveTempo(chargerTempo(muter(SRC.tempo, 'const SEUIL_JOUR_EXCEPTIONNEL = 3.5;', 'const SEUIL_JOUR_EXCEPTIONNEL = 1.0;'))));
   tue('Tempo : un export ajouté (medianeTab)', () => epreuveTempo(chargerTempo(muter(SRC.tempo, '    SEUILS, NOM_JOURS,', '    medianeTab, SEUILS, NOM_JOURS,'))));
@@ -464,7 +482,13 @@ const MUT_CALCUL = [
   tue('migration : plage élargie', () => epreuveMigration(muter(MIG, '<= 60', '<= 600'), RET));
   tue('retour arrière sans retrait de la colonne', () => epreuveMigration(MIG, muter(RET, 'drop column if exists', 'drop index if exists')));
   const lsMig = fs.readdirSync(path.join(D, 'supabase/migrations')).sort();
-  ok(lsMig[lsMig.length - 1] === '20261228150000_station_config_seuil_baisse_carburant.sql', 'D. migration : la plus récente du dépôt (ordre des estampilles), estampille 20261228150000 après 20261223180000');
+  const du2812 = lsMig.filter(x => x.startsWith('20261228'));
+  const ordreDu2812 = (liste) => { assert.strictEqual(liste[0], '20261228150000_station_config_seuil_baisse_carburant.sql', 'la migration des jours en baisse doit ouvrir les migrations du 28/12'); assert.ok(liste.every((x, i) => i === 0 || x.slice(0, 14) > liste[i - 1].slice(0, 14)), 'estampilles du 28/12 strictement croissantes'); assert.ok(liste.every(x => x.slice(0, 14) > '20261223180000'), 'toutes postérieures à 20261223180000'); };
+  ordreDu2812(du2812);
+  ok(true, 'D. migration : 20261228150000 ouvre les migrations du 28/12, estampilles strictement croissantes (la suivante est 20261228160000), toutes après 20261223180000');
+  tue('une migration du 28/12 passe avant celle des jours en baisse', () => ordreDu2812(['20261228140000_x.sql'].concat(du2812)));
+  tue('deux migrations du 28/12 portent la même estampille', () => ordreDu2812(du2812.concat([du2812[du2812.length - 1]])));
+  ok(du2812.includes('20261228160000_station_fermetures.sql'), 'D. la migration des fermetures suit celle des jours en baisse (liste du 28/12 : ' + du2812.map(x => x.slice(0, 14)).join(', ') + ')');
   const QUAL = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261228150000'];
   ok(QUAL && QUAL.etat === 'additive_compatible_avant_code' && QUAL.procedure === 'supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql' && fs.existsSync(path.join(D, QUAL.procedure)) && QUAL.mesure && QUAL.mesure.source === 'catalogue' && QUAL.mesure.par === 'Guardian', 'D. qualification : additive_compatible_avant_code, retour arrière existant, mesure du catalogue de Test faite par Guardian');
   const blob = cp.execFileSync('git', ['hash-object', 'supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql'], { cwd: D, encoding: 'utf8' }).trim();
@@ -512,7 +536,7 @@ const MUT_CALCUL = [
     const noms = cp.execFileSync('git', ['diff', '--name-only', 'origin/production...HEAD'], { cwd: D, encoding: 'utf8' }).split('\n').filter(Boolean);
     const gelees = noms.filter(f => /^NEXUS-Inventaire-Manager-v1\.html$|Controle-Catalogue|Controle-catalogue|Anomalies|Dates-Courtes|Releve-Dates|nexus-lecture-code\.js/i.test(f));
     ok(gelees.length === 0, 'D. aucune page gelée touchée (inventaire, Contrôle catalogue, Anomalies, Dates courtes, lecteur de code)');
-    ok(!noms.includes('nexus-tempo.js') && !noms.includes('nexus-carburant-commande-moteur.js') && !noms.includes('nexus-header-nav.js'), 'D. Tempo, le moteur de commande et nexus-header-nav.js ne sont pas modifiés');
+    ok(!noms.includes('nexus-tempo.js') && !noms.includes('nexus-header-nav.js'), 'D. Tempo et nexus-header-nav.js ne sont pas modifiés (le moteur de commande l\'est par COMMANDE-CARBURANT-PONTS, #751 : voir les contrôles d\'indépendance et d\'exports ci-dessus)');
   }
 
   // Réglage du seuil dans Paramètres Station (même motif que jours_fermes : upsert filtré par site, valeur vide = NULL = défaut du code)
