@@ -512,14 +512,14 @@ function controlerCablage() {
   for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html']) verifier(page + ' : version du moteur portee (la valeur est reecrite par le build, l incrementation est jugee par test_versions_scripts)', /nexus-carburant-commande-moteur\.js\?v=[^"']+/.test(lire(page)));
   for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html', 'NEXUS-Carburant-Reception-v1.html']) verifier(page + ' : version de la couche de donnees portee (idem)', /nexus-carburant-commande-donnees-core\.js\?v=[^"']+/.test(lire(page)));
   const q = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json'));
-  const e = q.migrations['20261228150000'];
+  const e = q.migrations['20261228160000'];
   verifier('qualification : la migration est declaree, additive, migration avant code', e && e.etat === 'additive_compatible_avant_code' && /retour_station_fermetures/.test(e.procedure || ''));
   verifier('qualification : la mesure n est pas inventee (a faire par Guardian)', e && (!e.mesure || e.mesure.blob_migration), '');
   for (const gelee of ['NEXUS-Inventaire-Manager-v1.html']) verifier(gelee + ' : page gelee non referencee par le lot', !/station_fermetures/.test(lire(gelee)));
 }
 
-const mig = lire('supabase/migrations/20261228150000_station_fermetures.sql');
-const ret = lire('supabase/retours/20261228150000_retour_station_fermetures.sql');
+const mig = lire('supabase/migrations/20261228160000_station_fermetures.sql');
+const ret = lire('supabase/retours/20261228160000_retour_station_fermetures.sql');
 
 (async () => {
   await epreuves(chargerMoteur(), chargerDonnees(), null);
