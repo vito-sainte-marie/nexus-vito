@@ -600,6 +600,23 @@
       <button type="button" class="btn btn-primary" id="joEnregistrer" style="margin-top:12px;min-height:44px;" disabled>Enregistrer</button>
     </div>
 
+    <!-- 28/12/2026 — Seuil de baisse des ventes de carburant (station_config.seuil_baisse_carburant_pct, NULL = valeur par défaut de 20 %),
+         lu par la carte « Jours en baisse » de NEXUS-Carburants-Pilotage-v1.html (lot CARBURANT-JOURS-EN-BAISSE, arbitrage A4). -->
+    <div class="card" id="cardSeuilBaisse">
+      <div class="section-label">Ventes de carburant</div>
+      <div class="tr-text">
+        <div class="tr-title" id="sbTitre" style="font-size:13px;font-weight:600;">Seuil de baisse d'un jour</div>
+        <div class="tr-desc" style="font-size:11.5px;color:var(--text-mid);margin-top:3px;line-height:1.5;">Un jour est « en baisse » quand ses litres sont au moins de ce pourcentage sous l'habituel du même jour de la semaine. Entre 5 et 60 %. Sans réglage, NEXUS prend 20 %.</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;">
+        <label for="sbValeur" class="tr-desc" style="margin:0;">Seuil en %</label>
+        <input type="text" inputmode="decimal" id="sbValeur" class="champ-recherche" aria-labelledby="sbTitre" placeholder="20" style="max-width:110px;min-height:44px;margin:0;" disabled>
+        <button type="button" class="btn btn-secondary" id="sbDefaut" style="min-height:44px;" disabled>Revenir à 20 %</button>
+      </div>
+      <div class="toggle-etat" id="sbEtat" role="status">Chargement…</div>
+      <button type="button" class="btn btn-primary" id="sbEnregistrer" style="margin-top:12px;min-height:44px;" disabled>Enregistrer</button>
+    </div>
+
         <div class="psec-subgroup-label" style="margin-top:20px;">Pointage</div>
 
     <!-- ------------------------------------------------------------
@@ -2576,6 +2593,49 @@
       lu = true;
       const v = data && Array.isArray(data.jours_fermes) ? MO().normaliserJoursFermes(data.jours_fermes) : null;
       enregistre = v; courant = v ? v.slice() : [];
+      dessiner();
+    })();
+  })();
+
+  // ------------------------------------------------------------
+  // Seuil de baisse des ventes de carburant (28/12/2026) — station_config.seuil_baisse_carburant_pct (NULL = 20 %, défaut du code).
+  // Colonne pas encore appliquée à la base : la lecture échoue, la carte reste sur le défaut et l'enregistrement le dit.
+  // ------------------------------------------------------------
+  (function initSeuilBaisse() {
+    const champ = document.getElementById('sbValeur'), etat = document.getElementById('sbEtat');
+    const bDef = document.getElementById('sbDefaut'), bEn = document.getElementById('sbEnregistrer');
+    const MIN = 5, MAX = 60, DEFAUT = 20;
+    let enregistre = null, lu = false;   // enregistre : nombre ou null (défaut)
+    const lire = () => { const t = champ.value.trim().replace(',', '.'); if (t === '') return { ok: true, v: null }; const n = Number(t); return (Number.isFinite(n) && n >= MIN && n <= MAX) ? { ok: true, v: Math.round(n * 10) / 10 } : { ok: false, v: null }; };
+    const fmt = (v) => String(v).replace('.', ',');
+    function dessiner() {
+      const c = lire();
+      if (!lu) return;
+      bEn.disabled = !c.ok || c.v === enregistre;
+      bDef.disabled = enregistre === null && c.v === null;
+      if (!c.ok) etat.textContent = 'Valeur invalide : entre ' + MIN + ' et ' + MAX + ' %.';
+      else etat.textContent = (enregistre === null ? 'Aucun réglage : NEXUS prend ' + DEFAUT + ' %.' : 'Seuil enregistré : ' + fmt(enregistre) + ' %.');
+    }
+    champ.addEventListener('input', dessiner);
+    bDef.addEventListener('click', () => { champ.value = ''; dessiner(); });
+    bEn.addEventListener('click', async () => {
+      const c = lire(); if (!c.ok) return;
+      bEn.disabled = true;
+      const { error } = await nexusClient.from('station_config').upsert(
+        { site: employee.site_id, seuil_baisse_carburant_pct: c.v, updated_at: new Date().toISOString() },
+        { onConflict: 'site' }
+      );
+      if (error) { console.error('Enregistrement seuil_baisse_carburant_pct:', error); etat.textContent = 'Enregistrement impossible, réessayez. Le seuil enregistré n\'a pas changé.'; bEn.disabled = false; return; }
+      enregistre = c.v; dessiner();
+      etat.textContent = c.v === null ? 'Enregistré : NEXUS prend ' + DEFAUT + ' %.' : 'Enregistré : ' + fmt(c.v) + ' %.';
+      bEn.disabled = true;
+    });
+    (async function charger() {
+      const { data, error } = await nexusClient.from('station_config').select('seuil_baisse_carburant_pct').eq('site', employee.site_id).maybeSingle();
+      if (error) { console.error('Chargement seuil_baisse_carburant_pct:', error); etat.textContent = 'Réglage indisponible pour le moment : la carte « Jours en baisse » garde ' + DEFAUT + ' %.'; return; }
+      lu = true; champ.disabled = false;
+      const v = data && data.seuil_baisse_carburant_pct != null ? Number(data.seuil_baisse_carburant_pct) : null;
+      enregistre = Number.isFinite(v) ? v : null; champ.value = enregistre === null ? '' : fmt(enregistre);
       dessiner();
     })();
   })();
