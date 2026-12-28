@@ -4,7 +4,7 @@
 -- AUCUN SECURITY DEFINER, aucun privilege nouveau, aucune colonne ajoutee aux tables existantes, aucun declencheur sur les tables existantes.
 -- Le constat (carburant_reception_visite_lignes) n'est JAMAIS modifie : l'instantane du constat est copie par la fonction, jamais fourni par l'appelant.
 -- Ordre vis-a-vis du code : migration avant code. Sans la table, les pages gardent le comportement actuel (repli silencieux).
--- Retour arriere : supabase/retours/20261228160000_retour_carburant_reception_decisions.sql (refuse de s'executer si la table contient une ligne).
+-- Retour arriere : supabase/retours/20261228170000_retour_carburant_reception_decisions.sql (refuse de s'executer si la table contient une ligne).
 -- Rejouable : create table et index if not exists, drop policy if exists, create or replace.
 begin;
 set local lock_timeout = '3s';
@@ -58,21 +58,21 @@ create index if not exists carburant_reception_decisions_visite_idx on public.ca
 alter table public.carburant_reception_decisions enable row level security;
 alter table public.carburant_reception_decisions force row level security;
 drop policy if exists compte_actif_obligatoire on public.carburant_reception_decisions;
-create policy compte_actif_obligatoire on public.carburant_reception_decisions as restrictive to authenticated
+create policy reception_ecart_decisions_compte_actif on public.carburant_reception_decisions as restrictive to authenticated
   using (exists (select 1 from public.employees e where e.id = (select auth.uid()) and e.actif));
 revoke all on public.carburant_reception_decisions from anon, public, authenticated, service_role;
 grant select, insert on public.carburant_reception_decisions to authenticated, service_role;
 
 -- Lecture : les employes du site (le pompiste voit le resultat sans decider) et le createur sur les sites qui l'autorisent (modele de carburant_sonde_alertes).
 drop policy if exists lecture_site_ou_createur on public.carburant_reception_decisions;
-create policy lecture_site_ou_createur on public.carburant_reception_decisions for select to authenticated
+create policy reception_ecart_decisions_lecture_site on public.carburant_reception_decisions for select to authenticated
   using (
     site = (select current_employee_site_id())
     or ((select je_suis_createur()) and exists (select 1 from public.sites s where s.site_id = carburant_reception_decisions.site and s.acces_createur_autorise = true))
   );
 -- Insertion : le site du compte, l'auteur est l'appelant, role manager ou gerant lu cote serveur. Le pompiste du jour ne decide pas.
 drop policy if exists insertion_manager_gerant_meme_site on public.carburant_reception_decisions;
-create policy insertion_manager_gerant_meme_site on public.carburant_reception_decisions for insert to authenticated
+create policy reception_ecart_decisions_insertion_gestion on public.carburant_reception_decisions for insert to authenticated
   with check (site = (select current_employee_site_id()) and decide_par = (select auth.uid())
     and (select current_employee_role()) = any (array['manager', 'gerant']));
 
