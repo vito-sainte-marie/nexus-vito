@@ -7,7 +7,9 @@
 <title>NEXUS · Mes opportunités d’achat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-entete-photo.css?v=20261220ph2">
 <script src="nexus-theme.js?v=20261214-1600"></script>
 <style>
 :root{
@@ -15,7 +17,7 @@
   --t-text:#EDF1F5; --t-mid:#9AA8B6; --t-cyan:#24D8E3; --t-green:#29C98A; --t-amber:#F5A12A; --t-red:#F0707A;
   --boutique:#C47A55; --boutique-rgb:196,122,85; --piste:#3F6E94; --piste-rgb:63,110,148;
   --t-mono:'IBM Plex Mono',ui-monospace,monospace; --t-sans:'IBM Plex Sans',system-ui,sans-serif;
-  --banniere-cadrage:70% 50%;
+  --nx-photo-cadrage:70% 50%;
 }
 :root[data-theme="jour"]{
   --t-bg:#F4F6F8; --t-panel:#FFFFFF; --t-raised:#EEF2F5; --t-line:#D5DCE3;
@@ -28,20 +30,9 @@ body{display:flex; justify-content:center;}
 a{color:inherit;}
 .app{width:100%; max-width:1100px; min-height:100vh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 16px 40px; overflow-x:hidden;}
 
-/* En-tête avec image */
-.header{position:relative; margin:12px 0 0; border-radius:14px; overflow:hidden; border:1px solid var(--t-line); min-height:190px; display:flex; align-items:flex-end; background:var(--t-panel);}
-.header img.entete{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:var(--banniere-cadrage);}
-.header::after{content:''; position:absolute; inset:0; background:linear-gradient(0deg, rgba(7,19,30,.86) 0%, rgba(7,19,30,.55) 45%, rgba(7,19,30,.15) 100%);}
-:root[data-theme="jour"] .header::after{background:linear-gradient(0deg, rgba(7,19,30,.78) 0%, rgba(7,19,30,.45) 45%, rgba(7,19,30,.08) 100%);}
-@media (max-width:599px){
-  .header{min-height:210px;}
-  .header::after, :root[data-theme="jour"] .header::after{background:linear-gradient(0deg, rgba(7,19,30,.94) 0%, rgba(7,19,30,.82) 50%, rgba(7,19,30,.5) 100%);}
-}
-.header-texte{position:relative; z-index:1; padding:18px; width:100%; color:#EDF1F5;}
-.eyebrow{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#7FE9F0;}
-.title{font-size:26px; font-weight:600; margin-top:4px;}
-.subtitle{font-size:14px; color:#C9D3DC; margin-top:4px;}
-.menu-btn{position:absolute; z-index:2; top:12px; left:12px; text-decoration:none; font-size:12px; padding:9px 13px; min-height:44px; display:inline-flex; align-items:center; border-radius:20px; background:rgba(7,19,30,.72); color:#EDF1F5; border:1px solid rgba(255,255,255,.25);}
+/* En-tête : composant partagé nexus-entete-photo.css (variante « plein », GRAND-ECRAN lot 2). Seul le cadre de la page reste ici : arrondi de 14 px et filet de la page. */
+#entete{border-radius:14px; border-color:var(--t-line);}
+.menu-btn{text-decoration:none; font-size:12px; padding:9px 13px; min-height:44px; display:inline-flex; align-items:center; border-radius:20px; background:rgba(7,19,30,.72); color:#EDF1F5; border:1px solid rgba(255,255,255,.25);}
 .menu-btn:focus-visible{outline:2px solid var(--t-cyan); outline-offset:2px;}
 
 .carte{background:var(--t-panel); border:1px solid var(--t-line); border-radius:14px; padding:18px;}
@@ -363,17 +354,16 @@ details.lv-det[open] summary::after{transform:rotate(180deg);}
 </head>
 <body>
 <div class="app" id="app">
-  <header class="header">
-    <img class="entete" id="entete"
-      src="assets/campagne/campagne-entete-1200.webp"
+  <header class="nx-entete nx-entete--grand nx-entete--photo nx-entete--photo-plein" id="entete">
+    <div class="nx-photo" aria-hidden="true"><img src="assets/campagne/campagne-entete-1200.webp"
       srcset="assets/campagne/campagne-entete-800.webp 800w, assets/campagne/campagne-entete-1200.webp 1200w, assets/campagne/campagne-entete-1600.webp 1600w"
-      sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
-    <a href="NEXUS-App-v1.html" class="menu-btn" id="lienMenu"></a>
-    <div class="header-texte">
-      <div class="eyebrow" id="hEyebrow"></div>
-      <div class="title" id="hTitre"></div>
-      <div class="subtitle" id="hSous"></div>
+      sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt=""></div>
+    <div class="nx-corps">
+      <p class="nx-surtitre" id="hEyebrow"></p>
+      <h1 class="nx-titre" id="hTitre"></h1>
+      <p class="nx-signature" id="hSous"></p>
     </div>
+    <a href="NEXUS-App-v1.html" class="menu-btn" id="lienMenu"></a>
   </header>
   <a class="retour" id="lienRetour" href="NEXUS-Campagne-v2.html"></a>
   <section id="acCorps" hidden>

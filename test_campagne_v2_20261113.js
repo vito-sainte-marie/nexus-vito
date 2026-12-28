@@ -62,7 +62,8 @@ t('empreintes et tailles de l\'image d\'en-tête',()=>{
   const h={800:['291d8c73',47942],1200:['6252ac37',86978],1600:['6d439ef8',133024]};
   for(const k in h){const f='assets/campagne/campagne-entete-'+k+'.webp'; assert(sha(f).startsWith(h[k][0]),f); assert.strictEqual(fs.statSync(path.join(__dirname,f)).size,h[k][1],f);}
   assert(/campagne-entete-800\.webp 800w/.test(page)&&/campagne-entete-1200\.webp 1200w/.test(page)&&/campagne-entete-1600\.webp 1600w/.test(page));
-  assert(/class="entete"[^>]*alt=""/.test(page)); assert(page.includes('--banniere-cadrage'));
+  // ÉCART NOMMÉ (GRAND-ECRAN lot 2, 27/12/2026) : l'image n'a plus de classe « entete » ni la variable --banniere-cadrage : elle est dans le cadre .nx-photo du composant partagé, cadrée par --nx-photo-cadrage (test_entetes_grand_ecran_lot2_20261227.js).
+  assert(/<div class="nx-photo" aria-hidden="true"><img src="assets\/campagne\/campagne-entete-1200\.webp"[^>]*alt=""><\/div>/.test(page)); assert(page.includes('--nx-photo-cadrage:70% 50%'));
 });
 t('kit d\'icônes : 114 fichiers, sans README ni aperçu',()=>{
   const n=d=>fs.readdirSync(path.join(__dirname,d)).length;
@@ -86,7 +87,8 @@ t('retouches 20261113 : une seule mention, deux décimales, texte',()=>{
   assert(/const fmtNb = v => Math\.round\(v\)/.test(page));
   assert((8.5).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})==='8,50');
   assert(C.cartes.find(c=>c.cle==='produits-a-revoir').texte==='Les produits sous leur objectif ou qui perdent de la marge.');
-  assert(/@media \(max-width:599px\)[\s\S]*\.header::after/.test(page),'dégradé mobile');
+  // ÉCART NOMMÉ (GRAND-ECRAN lot 2) : le dégradé mobile est dans nexus-entete-photo.css (variante « plein », conteneur de 565 px de contenu = fenêtre de 599 px).
+  assert(/@container \(max-width:565px\)\{[^}]*\.nx-corps\{min-height:208px;\}[\s\S]*\.nx-photo::after/.test(lire('nexus-entete-photo.css')),'dégradé mobile');
 });
 t('mesure de la compensation : câblage de la page et lexique',()=>{
   assert(/<script src="nexus-mesure-compensation\.js/.test(page));
