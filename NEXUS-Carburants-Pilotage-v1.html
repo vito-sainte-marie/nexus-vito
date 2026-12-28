@@ -345,6 +345,12 @@
      .cloture-overlay/.cloture-modal (FDJ), jamais un nouveau pattern. */
   .controle-overlay{position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; align-items:flex-end; justify-content:center; z-index:300;}
   .controle-modal{position:relative; width:100%; max-width:480px; background:var(--panel); border:1px solid var(--hairline); border-top-left-radius:18px; border-top-right-radius:18px; padding:22px 20px calc(22px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto;}
+  /* 29/12/2026, CARBURANT-HORS-NEXUS-DATE : sur grand écran (700 px et plus) la fenêtre est CENTRÉE verticalement au lieu d'être collée en bas, pour que le calendrier natif (qui s'ouvre vers le bas
+     sous le champ date) reste dans la fenêtre. Le téléphone garde la feuille du bas, inchangée. */
+  @media (min-width:700px){
+    .controle-overlay{align-items:center;}
+    .controle-modal{border-radius:18px; padding-bottom:22px;}
+  }
   .controle-modal-titre{font-family:var(--sans); font-size:16px; font-weight:700; margin-bottom:2px;}
   .controle-modal-soustitre{font-size:11.5px; color:var(--text-dim); margin-bottom:14px;}
   .controle-modal-fermer{position:absolute; top:16px; right:16px; background:none; border:none; color:var(--text-dim); font-size:20px; cursor:pointer; line-height:1;}
@@ -3353,14 +3359,14 @@ function htmlEtatCommande(cle, opts) {
       <button type="button" class="controle-modal-fermer" id="btnFermerFicheCommande" aria-label="Fermer" style="min-width:44px; min-height:44px;">✕</button>
       <div class="controle-modal-titre">Commande passée hors NEXUS</div>
       <div class="controle-modal-soustitre">Saisissez ce qui a été commandé par un autre canal. NEXUS en tiendra compte comme commande en cours.</div>
-      <div class="controle-section-titre">Volumes commandés (laissez vide un carburant non commandé)</div>
-      ${lignes || '<div class="controle-vide">Aucun carburant actif dans la configuration de la station.</div>'}
-      <div class="controle-ligne" style="font-weight:700;"><span>Total</span><span id="ficheCommandeTotal">${fmtL(0)}</span></div>
       <div class="controle-section-titre">Livraison prévue</div>
       <div class="controle-ligne">
         <label for="horsNexusLivraison">Date de livraison</label>
         <input type="date" id="horsNexusLivraison" min="${aujourdhuiISO}" value="" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
       </div>
+      <div class="controle-section-titre">Volumes commandés (laissez vide un carburant non commandé)</div>
+      ${lignes || '<div class="controle-vide">Aucun carburant actif dans la configuration de la station.</div>'}
+      <div class="controle-ligne" style="font-weight:700;"><span>Total</span><span id="ficheCommandeTotal">${fmtL(0)}</span></div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnEnregistrerHorsNexus" style="min-height:44px;">Enregistrer la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnAnnulerHorsNexus" style="min-height:44px;">Annuler</button>
