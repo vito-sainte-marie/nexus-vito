@@ -455,6 +455,25 @@ const MUT_CALCUL = [
     ok(!noms.includes('nexus-tempo.js') && !noms.includes('nexus-carburant-commande-moteur.js') && !noms.includes('nexus-header-nav.js'), 'D. Tempo, le moteur de commande et nexus-header-nav.js ne sont pas modifiés');
   }
 
+  // Réglage du seuil dans Paramètres Station (même motif que jours_fermes : upsert filtré par site, valeur vide = NULL = défaut du code)
+  const PAR = lire('NEXUS-Parametres-Station-v1.html');
+  function epreuveReglage(h) {
+    const b = h.slice(h.indexOf('(function initSeuilBaisse()'), h.indexOf('// Pointage des employés (16/08/2026)'));
+    assert.ok(/const MIN = 5, MAX = 60, DEFAUT = 20;/.test(b), 'bornes 5 à 60 %, défaut 20 % (identiques à la contrainte de la migration et au moteur)');
+    assert.ok(/if \(t === ''\) return \{ ok: true, v: null \}/.test(b), 'champ vide = NULL = défaut');
+    assert.ok(/upsert\(\s*\{ site: employee\.site_id, seuil_baisse_carburant_pct: c\.v, updated_at/.test(b) && /onConflict: 'site'/.test(b), 'écriture de la seule colonne, pour le site de la session');
+    assert.ok(/select\('seuil_baisse_carburant_pct'\)\.eq\('site', employee\.site_id\)/.test(b), 'lecture propre au site, une seule colonne');
+    assert.ok(/if \(error\) \{ console\.error\('Chargement[^]*?garde ' \+ DEFAUT/.test(b), 'colonne absente : message clair, la carte garde 20 %');
+    assert.ok(/id="sbValeur"[^>]*min-height:44px/.test(h) && /id="sbEnregistrer"/.test(h) && /id="sbDefaut"/.test(h), 'champ et boutons présents, champ de 44 px');
+    assert.ok(/MIN = 5, MAX = 60/.test(MIG.replace(/\s+/g, ' ')) || /between 5 and 60|>= 5 and seuil_baisse_carburant_pct <= 60/.test(MIG.replace(/\s+/g, ' ')), 'mêmes bornes que la migration');
+  }
+  epreuveReglage(PAR);
+  ok(true, 'D. réglage du seuil (Paramètres Station) : bornes, vide = défaut, écriture et lecture par site, message sans colonne');
+  tue('réglage : bornes élargies', () => epreuveReglage(muter(PAR, 'const MIN = 5, MAX = 60, DEFAUT = 20;', 'const MIN = 0, MAX = 100, DEFAUT = 20;')));
+  tue('réglage : champ vide refusé', () => epreuveReglage(muter(PAR, "if (t === '') return { ok: true, v: null };", "if (t === '') return { ok: false, v: null };")));
+  tue('réglage : lecture sans filtre de site', () => epreuveReglage(muter(PAR, ".select('seuil_baisse_carburant_pct').eq('site', employee.site_id)", ".select('seuil_baisse_carburant_pct')")));
+  tue('réglage : défaut changé', () => epreuveReglage(muter(PAR, 'MAX = 60, DEFAUT = 20;', 'MAX = 60, DEFAUT = 25;')));
+
   // ==================== E. GÉOMÉTRIE ====================
   let chromium;
   try { ({ chromium } = require('playwright')); } catch (e) {
