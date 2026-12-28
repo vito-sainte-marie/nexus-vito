@@ -215,7 +215,7 @@
       const donnees = await chargerDonnees(deps.client, deps.siteId, deps.debut, deps.fin, deps);
       if (mon !== jeton) return null;
       if (donnees.erreur) { zone.innerHTML = rendreCarte({ erreur: donnees.erreur }, deps.noms); return null; }
-      const fuseauToday = donnees.fuseau && deps.Tempo && deps.Tempo.dateStationISO ? deps.Tempo.dateStationISO(donnees.fuseau, new Date()) : null;
+      const fuseauToday = donnees.fuseau && deps.Tempo && deps.Tempo.dateStationISO ? deps.Tempo.dateStationISO(donnees.fuseau, deps.maintenant || new Date()) : null;
       const res = deps.Moteur.calculerJoursEnBaisse({
         jours: donnees.jours, debut: deps.debut, fin: deps.fin, aujourdhui: fuseauToday || deps.aujourdhui,
         carburantsActifs: deps.carburantsActifs, seuilPct: donnees.seuilPct,

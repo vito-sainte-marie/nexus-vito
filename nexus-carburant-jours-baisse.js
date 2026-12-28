@@ -100,7 +100,7 @@
       const cand = [];
       for (let k = 1; k <= FENETRE; k++) {
         const dd = decaler(d, -7 * k);
-        if (feries.has(dd) || fermes.has(dd)) continue;
+        if (feries.has(dd)) continue;   // un jour fermé est écarté par valeur()
         const v = valeur(dd, cle);
         if (v !== null) cand.push({ date: dd, valeur: v });
       }
