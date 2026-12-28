@@ -175,7 +175,15 @@
   //   ouvrable (jamais un simple jour calendaire +1, jamais le jour même).
   // La livraison se calcule ensuite normalement, à partir de ce jour effectif
   // (§4 : jamais le jour même).
-  function calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO }) {
+  // Jours qui bloquent commande ET livraison : fériés plus fermetures saisies. Liste de fermetures
+  // absente ou vide : exactement la liste des fériés (comportement historique).
+  function unionJours(a, b) {
+    if (!b || !b.length) return a;
+    return Array.from(new Set([...(a || []), ...b]));
+  }
+
+  function calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO: joursFeriesBruts, joursFermesISO }) {
+    const joursFeriesISO = unionJours(joursFeriesBruts, joursFermesISO);
     if (!config) return { avantCutoff: null, dateEffective: null, livraisonISO: null, commandableMaintenant: null, motifNonCommandable: null };
 
     const heure = heureCommandeHHMM || '00:00';
@@ -339,13 +347,15 @@
   // l'est aussi (jamais une somme partielle présentée comme complète,
   // même discipline que resoudreVentesFenetre côté moteur Carburants
   // existant). La confiance retenue est la PIRE des jours de la fenêtre.
-  function prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO, joursFeriesISO, joursFeriesHistoriquesISO }) {
+  function prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO, joursFeriesISO, joursFeriesHistoriquesISO, joursFermesISO }) {
     const dates = datesCiblesISO || [];
     if (!dates.length) return { total: 0, confiance: 'fiable' };
     const ordreConfiance = { fiable: 0, a_confirmer: 1, non_calculable: 2 };
     let total = 0, confiance = 'fiable';
     for (let i = 0; i < dates.length; i++) {
       const dateISO = dates[i];
+      // Fermeture saisie par la station : aucune vente ce jour-là (déclaré, pas estimé).
+      if (joursFermesISO && joursFermesISO.includes(dateISO)) continue;
       const estFerie = (joursFeriesISO || []).includes(dateISO);
       const p = prevoirConsommationJour({
         historiqueParJour, carburant, dateCibleISO: dateISO,
@@ -571,12 +581,12 @@
   function evaluerScenarioCommande({
     dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO,
     stockActuelL, consommationMoyenneJour, historiqueParJour, carburant,
-    commandesEnCoursVolumeL, ancreStockISO,
+    commandesEnCoursVolumeL, ancreStockISO, joursFermesISO,
   }) {
-    const fenetre = calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO });
+    const fenetre = calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO, joursFermesISO });
     if (!fenetre.livraisonISO) return null;
     const dates = joursEntre(ancreStockISO || dateCommandeISO, fenetre.livraisonISO);
-    const ventesPrevues = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO });
+    const ventesPrevues = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO, joursFermesISO });
     const stockPrevuDebutJourLivraison = stockPrevuLivraison({
       dernierStockFiable: stockActuelL,
       livraisonsIntermediaires: commandesEnCoursVolumeL || 0,
@@ -1312,7 +1322,7 @@
   function joursAvantBesoinCarburant(args) {
     for (let j = 1; j <= 14; j++) {
       const dISO = ajouterJoursISO(args.maintenantISO, j);
-      const prochainCreneau = prochainJourLivraisonPossible(dISO, args.config, args.joursFeriesISO);
+      const prochainCreneau = prochainJourLivraisonPossible(dISO, args.config, unionJours(args.joursFeriesISO, args.joursFermesISO));
       // `ancreStockISO` reste TOUJOURS args.maintenantISO ici : le seul stock
       // physique fiable connu est celui d'aujourd'hui — on simule "et si on
       // décidait de commander dans j jours", pas "et si on avait un nouveau
@@ -1353,17 +1363,71 @@
   // sécurité du scénario, moins le stock prévu au début du jour de livraison.
   // Retourne null hors pont (écart <= écart ordinaire) ou si une donnée manque :
   // l'appelant garde alors son besoin historique, strictement inchangé.
-  function besoinCouvrantLivraisonSuivante({ scenario, config, joursFeriesISO, historiqueParJour, carburant }) {
+  // `livraisonSuivanteForceeISO` (lot Ponts) : couvrir jusqu'à CETTE livraison, quel que soit l'écart (la veille du
+  // dernier créneau avant un pont). Absent : comportement de #747, strictement inchangé.
+  function besoinCouvrantLivraisonSuivante({ scenario, config, joursFeriesISO, historiqueParJour, carburant, joursFermesISO, livraisonSuivanteForceeISO }) {
     if (!scenario || !scenario.livraisonISO || scenario.securiteL == null) return null;
     const debut = scenario.stockPrevuDebutJourLivraisonL;
     if (debut == null) return null;
-    const suivante = prochainJourLivraisonPossible(scenario.livraisonISO, config, joursFeriesISO);
+    const suivante = livraisonSuivanteForceeISO
+      || prochainJourLivraisonPossible(scenario.livraisonISO, config, unionJours(joursFeriesISO, joursFermesISO));
     if (!suivante) return null;
     const dates = joursEntre(scenario.livraisonISO, suivante);
-    if (dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;
-    const ventes = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO });
+    if (!livraisonSuivanteForceeISO && dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;
+    const ventes = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO, joursFermesISO });
     if (ventes.total == null) return null;
     return Math.max(0, ventes.total + scenario.securiteL - debut);
+  }
+
+  // Paramètre de station `jours_sans_livraison_pont_min` (N, en jours SANS livraison) : entier >= 1, sinon la règle
+  // d'anticipation est ÉTEINTE (absent, nul, texte, négatif).
+  function joursSansLivraisonPontMin(config) {
+    const n = config ? config.jours_sans_livraison_pont_min : null;
+    return (typeof n === 'number' && Number.isInteger(n) && n >= 1) ? n : null;
+  }
+
+  // Premier pont à venir : une livraison L suivie d'au moins N jours sans livraison avant la livraison possible suivante.
+  // Retourne le dernier jour de commande qui livre L (d*), le jour de commande conseillé (la veille, d_ant : le jour de
+  // commande possible juste avant d*), L et la livraison d'après le pont. Recherche bornée à 14 jours de commande.
+  // Fonction pure, éteinte (null) sans N.
+  function creneauAvantPont({ dateEffectiveISO, config, joursFeriesISO, joursFermesISO }) {
+    const N = joursSansLivraisonPontMin(config);
+    if (N == null || !dateEffectiveISO || !config) return null;
+    const bloques = unionJours(joursFeriesISO, joursFermesISO);
+    const commandable = (d) => (config.jours_commande_iso == null ? true : estJourCommandePossible(d, config, bloques) === true);
+    // Jours de commande possibles à partir de la date effective, avec leur livraison.
+    const jours = [];
+    let d = dateEffectiveISO;
+    for (let i = 0; i < 28 && jours.length < 14; i++) {
+      if (commandable(d)) {
+        const liv = prochainJourLivraisonPossible(d, config, bloques);
+        if (liv) jours.push({ jourISO: d, livraisonISO: liv });
+      }
+      d = ajouterJoursISO(d, 1);
+    }
+    for (let k = 0; k < jours.length; k++) {
+      const L = jours[k].livraisonISO;
+      const suivante = prochainJourLivraisonPossible(L, config, bloques);
+      if (!suivante) continue;
+      const sansLivraison = joursEntre(L, suivante).length - 1;
+      if (sansLivraison < N) continue;
+      // d* = dernier jour de commande de ce groupe (même livraison L).
+      let kd = k;
+      while (kd + 1 < jours.length && jours[kd + 1].livraisonISO === L) kd++;
+      // Annonce limitée aux cinq prochains jours de commande : un pont plus lointain ne dit rien encore (pas de bruit une semaine avant).
+      if (kd > 4) return null;
+      // Jour conseillé : le jour de commande possible juste avant le groupe, dont la livraison tombe AVANT L (créneau de
+      // rattrapage réel). Absent si d* est le premier jour de commande possible.
+      const veille = k > 0 ? jours[k - 1] : null;
+      return {
+        dernierJourCommandeISO: jours[kd].jourISO,
+        jourConseilleISO: veille ? veille.jourISO : null,
+        livraisonDernierISO: L,
+        livraisonApresPontISO: suivante,
+        joursSansLivraison: sansLivraison,
+      };
+    }
+    return null;
   }
 
   function evaluerCarburant({
@@ -1377,8 +1441,10 @@
     // d'information n'est pas une anomalie constatée).
     jaugeageOuvertureLe, ventesDepuisJaugeageL, pointZeroExiste,
     commandeEnCoursLivraisonPrevueLe, anomalieMajeure,
+    // Fermetures exceptionnelles A VENIR de la station (liste de dates ISO). Absente : comportement historique.
+    joursFermesISO,
   }) {
-    const args = { config, joursFeriesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, maintenantISO };
+    const args = { config, joursFeriesISO, joursFermesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, maintenantISO };
     const scenarioMaintenant = evaluerScenarioCommande({ ...args, dateCommandeISO: maintenantISO, heureCommandeHHMM: heureMaintenantHHMM });
     // "Attendre" = rater le cutoff d'aujourd'hui et agir au PROCHAIN créneau
     // valide (le prochain jour de livraison autorisé, jamais simplement
@@ -1386,7 +1452,7 @@
     // rapport à aujourd'hui, exactement l'exemple vendredi du cahier §13 :
     // attendre jusqu'à samedi ne change rien, la vraie perte vient de rater
     // le cutoff du jour ouvré lui-même).
-    const prochainCreneauISO = prochainJourLivraisonPossible(maintenantISO, config, joursFeriesISO);
+    const prochainCreneauISO = prochainJourLivraisonPossible(maintenantISO, config, unionJours(joursFeriesISO, joursFermesISO));
     const scenarioAttente = prochainCreneauISO
       ? evaluerScenarioCommande({ ...args, dateCommandeISO: prochainCreneauISO, heureCommandeHHMM: '00:00', ancreStockISO: maintenantISO })
       : null;
@@ -1417,12 +1483,35 @@
     // capacité disponible (jamais remplacé par elle). Ne s'applique qu'aux
     // états qui déclenchent une commande ; le besoin historique reste un plancher.
     if ((etatInfo.etat === 'moment_ideal' || etatInfo.etat === 'securite') && besoinMinimumSecuriteL != null) {
-      const besoinPont = besoinCouvrantLivraisonSuivante({ scenario: scenarioMaintenant, config, joursFeriesISO, historiqueParJour, carburant });
+      const besoinPont = besoinCouvrantLivraisonSuivante({ scenario: scenarioMaintenant, config, joursFeriesISO, historiqueParJour, carburant, joursFermesISO });
       if (besoinPont != null) {
         const capacite = (limiteRemplissageL != null && scenarioMaintenant.stockPrevuLivraisonL != null)
           ? capaciteDisponibleLivraison(limiteRemplissageL, scenarioMaintenant.stockPrevuLivraisonL) : null;
         const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;
         besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);
+      }
+    }
+    // Dernier créneau avant un pont (lot Ponts) : éteint sans `jours_sans_livraison_pont_min`. L'annonce (`avantPont`) est
+    // faite dès qu'un pont approche ; l'ANTICIPATION (état moment idéal un jour de commande plus tôt) n'a lieu que le jour
+    // de commande conseillé ET si le besoin de pont est POSITIF (couvrir jusqu'à la livraison d'après le pont).
+    let avantPont = null;
+    if (scenarioMaintenant && scenarioMaintenant.dateEffective) {
+      const cr = creneauAvantPont({ dateEffectiveISO: scenarioMaintenant.dateEffective, config, joursFeriesISO, joursFermesISO });
+      if (cr) {
+        avantPont = { ...cr, anticipation: false, besoinPontL: null };
+        const jourConseille = cr.jourConseilleISO && scenarioMaintenant.dateEffective === cr.jourConseilleISO;
+        if (jourConseille && etatInfo.etat !== 'securite' && etatInfo.etat !== 'moment_ideal' && etatInfo.etat !== 'non_calculable') {
+          const besoinPont = besoinCouvrantLivraisonSuivante({ scenario: scenarioMaintenant, config, joursFeriesISO, historiqueParJour, carburant, joursFermesISO, livraisonSuivanteForceeISO: cr.livraisonApresPontISO });
+          avantPont.besoinPontL = besoinPont;
+          if (besoinPont != null && besoinPont > 0) {
+            const capacite = (limiteRemplissageL != null && scenarioMaintenant.stockPrevuLivraisonL != null)
+              ? capaciteDisponibleLivraison(limiteRemplissageL, scenarioMaintenant.stockPrevuLivraisonL) : null;
+            const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;
+            besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL == null ? 0 : besoinMinimumSecuriteL, plafonne);
+            etatInfo.etat = 'moment_ideal';
+            avantPont.anticipation = true;
+          }
+        }
       }
     }
     // Capacité disponible à la livraison — plafond dur DISTINCT du besoin
@@ -1454,7 +1543,7 @@
     });
 
     return {
-      carburant, etat: etatInfo.etat, scenarioMaintenant, scenarioAttente, attente,
+      carburant, etat: etatInfo.etat, scenarioMaintenant, scenarioAttente, attente, avantPont,
       besoinMinimumSecuriteL, capaciteDisponibleL, joursAvantBesoin,
       confiance: detailQualite.niveau,
       // Détail des 6 facteurs (point 15) — exposé pour un futur "Voir le
@@ -1963,7 +2052,7 @@
     SEUIL_JAUGEAGE_FRAIS_JOURS, jaugeageEstFrais, livraisonEnCoursCoherente,
     // Évaluation complète
     evaluerCarburant, determinerEtatGlobal, construireEvaluationGlobale,
-    ecartLivraisonOrdinaireMaxJours, besoinCouvrantLivraisonSuivante,
+    ecartLivraisonOrdinaireMaxJours, besoinCouvrantLivraisonSuivante, creneauAvantPont, joursSansLivraisonPontMin, unionJours,
     determinerCtaCommande,
     // Journal horodaté des recommandations
     resoudreEntreeJournalRecommandation,
