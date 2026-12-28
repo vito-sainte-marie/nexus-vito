@@ -112,7 +112,15 @@ const AVANT = {"320":{"entete":[296,244],"sur":[19,113,258,13],"titre":[19,134,2
   async function epreuveTelephone(css, html) {
     for (const w of [320, 360, 390, 599, 800, 899]) {
       const m = await mesurer(css, html, w);
-      eq({ entete: m.entete, sur: m.sur, titre: m.titre, station: m.station, signature: m.signature, menu: m.menu }, AVANT[String(w)], w + ' : en-tête, surtitre, titre, station, signature et Menu comme sur production');
+      // Les valeurs AVANT sont des entiers mesurés sur UNE machine. Le rendu du texte (polices, arrondi des hauteurs de ligne) peut décaler une position ou une hauteur VERTICALE de 1 px d'une machine à l'autre :
+      // la recette de Guardian mesure sur production même 243 px à 320 (ici 244) et un titre à 133 px (ici 134), tandis que la PR et production y sont identiques entre elles. Les abscisses et les largeurs restent exactes ;
+      // les hauteurs et ordonnées admettent 1 px. Les mutants de l'épreuve (hauteur imposée, bande, marge, Menu) restent tous tués après ce réglage.
+      const ref = AVANT[String(w)], mes = { entete: m.entete, sur: m.sur, titre: m.titre, station: m.station, signature: m.signature, menu: m.menu };
+      for (const k of Object.keys(ref)) {
+        const a = mes[k], b = ref[k], vert = k === 'entete' ? [1] : [1, 3];
+        assert.strictEqual(a.length, b.length, w + ' ' + k + ' : forme');
+        a.forEach((v, i) => assert.ok(vert.includes(i) ? Math.abs(v - b[i]) <= 1 : v === b[i], w + ' : ' + k + ' [' + i + '] = ' + v + ' (production ' + b[i] + (vert.includes(i) ? ', 1 px de tolérance verticale' : ', exact') + ') : en-tête, surtitre, titre, station, signature et Menu comme sur production'));
+      }
     }
   }
   const voletAttendu = largeur => Math.min(900, Math.max(560, Math.round(0.55 * (largeur - 2))));
@@ -128,7 +136,7 @@ const AVANT = {"320":{"entete":[296,244],"sur":[19,113,258,13],"titre":[19,134,2
     }
   }
   await epreuveTelephone(PHOTO, PAGE);
-  ok(true, 'B1 téléphone identique à production à 320, 360, 390, 599, 800 et 899 px (en-tête, surtitre, titre, station, signature, Menu : écart zéro)');
+  ok(true, 'B1 téléphone identique à production à 320, 360, 390, 599, 800 et 899 px (en-tête, surtitre, titre, station, signature, Menu : abscisses et largeurs exactes, hauteurs et ordonnées à 1 px)');
   await epreuveLarge(PHOTO, PAGE);
   ok(true, 'B2 grand écran à 1 100, 1 280, 1 728 et 2 560 px, et en vue bureau (barre latérale) à 1 280, 1 728 et 2 560 px : en-tête 260 px, volet clamp(560, 55 %, 900), texte en haut, aucun débordement');
   // Seuil : la page a 12 px de marge et l'en-tête 1 px de bordure : contenu = fenêtre moins 26 px ; 900 px de contenu = 926 px de fenêtre. 900 à 925 px de fenêtre restent en bande (fenêtre acceptée par Guardian).
