@@ -901,19 +901,32 @@
           const ajout = Math.min(manque, capaciteRestante);
           volumesRetenus[c] += ajout;
           total += ajout;
-        } else if (urgents.length > 1 && total <= 0 && capacitesDisponiblesL) {
-          // Plusieurs carburants urgents dont AUCUN n'a de besoin calculé : le
-          // camion se complète sur eux, par ordre de priorité (consommation),
-          // dans leur capacité disponible. Avant, ce cas ne donnait aucune
-          // proposition. Le cas « plusieurs urgents au besoin non nul » reste inchangé.
-          const ordre = ordrePrioriteCarburants(parCarburant).filter(c => urgents.includes(c));
-          ordre.forEach(c => {
-            const reste = minimumCamionL - total;
-            if (reste <= 0 || capacitesDisponiblesL[c] == null) return;
-            const ajout = Math.min(reste, Math.max(0, capacitesDisponiblesL[c] - volumesRetenus[c]));
-            volumesRetenus[c] += ajout;
-            total += ajout;
+        } else if (urgents.length > 1 && capacitesDisponiblesL) {
+          // Plusieurs carburants urgents, total sous le minimum camion (besoin nul ou non nul) :
+          // le complément se répartit entre TOUS les urgents, au prorata de leur consommation
+          // moyenne, dans la limite de la capacité disponible de chacun. Un carburant plafonné
+          // par sa capacité rend son surplus aux autres (répartition répétée jusqu'à épuisement).
+          // Consommations inconnues ou nulles : parts égales. Capacité inconnue : carburant ignoré.
+          const restantCap = {};
+          urgents.forEach(c => {
+            restantCap[c] = capacitesDisponiblesL[c] != null ? Math.max(0, capacitesDisponiblesL[c] - volumesRetenus[c]) : 0;
           });
+          let reste = manque;
+          let actifs = urgents.filter(c => restantCap[c] > 0.01);
+          let garde = 0;
+          while (reste > 0.01 && actifs.length && garde++ < 10) {
+            const poids = {};
+            let sommePoids = 0;
+            actifs.forEach(c => { const p = Number(parCarburant[c].consommationMoyenneJour) || 0; poids[c] = p; sommePoids += p; });
+            if (sommePoids <= 0) { actifs.forEach(c => { poids[c] = 1; }); sommePoids = actifs.length; }
+            let distribue = 0;
+            actifs.forEach(c => {
+              const part = Math.min(reste * poids[c] / sommePoids, restantCap[c]);
+              volumesRetenus[c] += part; restantCap[c] -= part; distribue += part;
+            });
+            reste -= distribue; total += distribue;
+            actifs = actifs.filter(c => restantCap[c] > 0.01);
+          }
         }
         if (total >= minimumCamionL) {
           optimise = true;
