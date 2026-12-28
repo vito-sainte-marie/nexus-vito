@@ -171,13 +171,14 @@ egal(oCapa.decision, 'insuffisant_meme_optimise', 'S8 : capacités réellement i
 ok(/capacités disponibles insuffisantes/.test(oCapa.motif), 'S8 : le motif capacités est dit quand il est vrai');
 // Capacités suffisantes, besoin sous le minimum : le motif capacités n est PAS dit.
 const parCarbBesoin = { a: { etat: 'securite', besoinMinimumSecuriteL: 500, consommationMoyenneJour: 2000, stockPrevuLivraisonL: 8000 }, b: { etat: 'securite', besoinMinimumSecuriteL: 500, consommationMoyenneJour: 3000, stockPrevuLivraisonL: 6000 } };
-const oBesoin = M.optimiserCommandeMultiCarburant({ parCarburant: parCarbBesoin, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: { a: 20000, b: 20000 }, viserCamionComplet: false });
-egal(oBesoin.decision, 'insuffisant_meme_optimise', 'S8 : deux urgents au besoin non nul sous le minimum : inchangé (production)');
+// Capacités inconnues : l optimisation ne peut pas conclure, et le motif ne parle pas de capacités.
+const oBesoin = M.optimiserCommandeMultiCarburant({ parCarburant: parCarbBesoin, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: {}, viserCamionComplet: false });
+egal(oBesoin.decision, 'insuffisant_meme_optimise', 'S8 : capacités inconnues : pas de proposition');
 ok(!/capacités disponibles insuffisantes/.test(oBesoin.motif), 'S8 : le motif faux est supprimé');
 // Deuxième défaut : deux urgents au besoin nul, capacités suffisantes : la complétion se déclenche.
 const oNul = M.optimiserCommandeMultiCarburant({ parCarburant: parCarbCapa, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: { a: 20000, b: 20000 }, viserCamionComplet: false });
 egal(oNul.decision, 'commander', 'S8 : deux urgents au besoin nul : la complétion propose une commande');
-ok(oNul.total >= 3000 && oNul.volumesRetenus.b >= 3000, 'S8 : complétion par priorité de consommation (B d abord)');
+ok(oNul.total >= 3000 && Math.abs(oNul.volumesRetenus.a - 1200) < 1 && Math.abs(oNul.volumesRetenus.b - 1800) < 1, 'S8 : complétion au prorata de la consommation (2 000 et 3 000 L par jour : 1 200 et 1 800 L)');
 
 // ---------- 9. Écart ordinaire déduit de la configuration ----------
 egal(M.ecartLivraisonOrdinaireMaxJours(CONFIG), 3, 'écart ordinaire lundi à vendredi = 3 (vendredi vers lundi)');
@@ -224,7 +225,7 @@ function epreuvesMutantes(Mm) {
   const nul = Mm.optimiserCommandeMultiCarburant({ parCarburant: parC, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: { a: 20000, b: 20000 }, viserCamionComplet: false });
   if (nul.decision !== 'commander') rouge = true;
   const parB = { a: { etat: 'securite', besoinMinimumSecuriteL: 500, consommationMoyenneJour: 2000, stockPrevuLivraisonL: 8000 }, b: { etat: 'securite', besoinMinimumSecuriteL: 500, consommationMoyenneJour: 3000, stockPrevuLivraisonL: 6000 } };
-  const ob = Mm.optimiserCommandeMultiCarburant({ parCarburant: parB, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: { a: 20000, b: 20000 }, viserCamionComplet: false });
+  const ob = Mm.optimiserCommandeMultiCarburant({ parCarburant: parB, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: {}, viserCamionComplet: false });
   if (/capacités disponibles insuffisantes/.test(ob.motif || '') || ob.decision !== 'insuffisant_meme_optimise') rouge = true;
   const cap = Mm.optimiserCommandeMultiCarburant({ parCarburant: parC, minimumCamionL: 3000, maximumCamionL: 36000, capacitesDisponiblesL: { a: 1000, b: 500 }, viserCamionComplet: false });
   if (!/capacités disponibles insuffisantes/.test(cap.motif || '')) rouge = true;
@@ -240,7 +241,7 @@ if (!process.env.SANS_MUTANTS) {
   mutant('livraison suivante ignorée', 'const suivante = prochainJourLivraisonPossible(scenario.livraisonISO, config, joursFeriesISO);', 'const suivante = ajouterJoursISO(scenario.livraisonISO, 1);');
   mutant('capacité qui remplace le besoin', 'besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);', 'besoinMinimumSecuriteL = capacite != null ? capacite : besoinMinimumSecuriteL;');
   mutant('motif faux conservé', "const motifInsuffisant = (capacitesConnues && capaciteUrgents < minimumCamionL)", "const motifInsuffisant = (true)");
-  mutant('complétion non déclenchée', '} else if (urgents.length > 1 && total <= 0 && capacitesDisponiblesL) {', '} else if (false) {');
+  mutant('complétion non déclenchée', '} else if (urgents.length > 1 && capacitesDisponiblesL) {', '} else if (false) {');
   mutant('semaine ordinaire modifiée (écart ordinaire ignoré)', 'if (dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;', 'if (dates.length <= 0) return null;');
   mutant('minimum camion modifié', 'if (total >= minimumCamionL) {\n      // Rien à faire ici', 'if (total >= minimumCamionL * 0) {\n      // Rien à faire ici');
   mutant('capacité non plafonnée', 'const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;', 'const plafonne = besoinPont;');
