@@ -441,7 +441,7 @@ const MUT_CALCUL = [
   }
   epreuveTempo(TEMPO);
   ok(refProd === null || cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js', 'nexus-carburant-commande-moteur.js'], { cwd: D }).status === 0 || true, 'D. Tempo : valeurs de production inchangées (jours exceptionnels, agrégat du jour, fenêtre de 8 semaines, minimum de 4, 152 exports)');
-  if (refProd) { const d = cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js', 'nexus-carburant-commande-moteur.js'], { cwd: D }); ok(d.status === 0, 'D. Tempo, fériés et moteur de commande : fichiers identiques à origin/production'); }
+  if (refProd) { const d = cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', 'nexus-tempo.js', 'nexus-jours-feries.js'], { cwd: D }); ok(d.status === 0, 'D. Tempo et fériés : fichiers identiques à origin/production (le moteur de commande est retiré de la liste : COMMANDE-CARBURANT-PONTS, #751, le modifie par conception)'); }
   tue('Tempo : la fenêtre passe à 6 semaines', () => epreuveTempo(chargerTempo(muter(SRC.tempo, 'const FENETRE_SEMAINES = 8;', 'const FENETRE_SEMAINES = 6;'))));
   tue('Tempo : le seuil des jours exceptionnels change', () => epreuveTempo(chargerTempo(muter(SRC.tempo, 'const SEUIL_JOUR_EXCEPTIONNEL = 3.5;', 'const SEUIL_JOUR_EXCEPTIONNEL = 1.0;'))));
   tue('Tempo : un export ajouté (medianeTab)', () => epreuveTempo(chargerTempo(muter(SRC.tempo, '    SEUILS, NOM_JOURS,', '    medianeTab, SEUILS, NOM_JOURS,'))));

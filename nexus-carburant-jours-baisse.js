@@ -71,7 +71,7 @@
   //   seuilPct         : colonne station_config.seuil_baisse_carburant_pct (null = 20)
   //   joursFeries      : dates fériées connues du site ; joursVacances : date -> libellé
   //   joursFermes      : entrée FACULTATIVE (absente : aucun jour fermé) date -> { motif, auteur } ; aujourd'hui dérivée de station_config.jours_fermes,
-  //                      demain fusionnée avec station_fermetures (lot COMMANDE-CARBURANT-PONTS)
+  //                      demain fusionnée avec les fermetures exceptionnelles de la station (lot COMMANDE-CARBURANT-PONTS)
   //   outils           : { Tempo } avec joursExceptionnels, FENETRE_SEMAINES, OCCURRENCES_MIN_JOUR
   // }
   function calculerJoursEnBaisse(entree) {
