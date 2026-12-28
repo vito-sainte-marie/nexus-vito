@@ -100,7 +100,7 @@ MUT_CARTE.forEach(([nom, a, r]) => tue(nom, () => epreuveCarte(muter(PAGE, a, r)
 
 // ---------------- B. Réglage dans Paramètres station ----------------
 function iife() { const i = PARAM.indexOf('(function initPontMin()'); return i; }
-function reglage(param, { cfg, lectureErreur, ecritureErreur } = {}) {
+function reglage(param, { cfg, lectureErreur, ecritureErreur, refusRLS } = {}) {
   const els = {}; const ecritures = [], lectures = []; const ecouteurs = {};
   const mk = (id, extra) => els[id] = Object.assign({ id, value: '', disabled: true, textContent: '', addEventListener(t, f) { (ecouteurs[id] = ecouteurs[id] || {})[t] = f; } }, extra || {});
   ['pmValeur', 'pmEnregistrer', 'pmEtat'].forEach(id => mk(id));
@@ -108,7 +108,7 @@ function reglage(param, { cfg, lectureErreur, ecritureErreur } = {}) {
   const client = { from(t) { assert.strictEqual(t, 'station_config'); const q = { filtres: [] }; q.select = c => { q.cols = c; return q; }; q.eq = (k, v) => { q.filtres.push([k, v]); return q; };
     q.maybeSingle = async () => { lectures.push({ cols: q.cols, filtres: q.filtres.slice() }); return lectureErreur ? { data: { carburant_commande_config: {} }, error: { message: 'refusé' } } : { data: { carburant_commande_config: JSON.parse(JSON.stringify(base)) }, error: null }; };
     q.update = v => { q.maj = v; return q; };
-    q.then = (res, rej) => { ecritures.push({ valeurs: q.maj, filtres: q.filtres.slice() }); if (!ecritureErreur && q.maj && q.maj.carburant_commande_config) base = q.maj.carburant_commande_config; return Promise.resolve({ error: ecritureErreur ? { message: 'x' } : null }).then(res, rej); }; return q; } };
+    q.then = (res, rej) => { ecritures.push({ valeurs: q.maj, filtres: q.filtres.slice(), cols: q.cols }); if (!ecritureErreur && !refusRLS && q.maj && q.maj.carburant_commande_config) base = q.maj.carburant_commande_config; const data = q.cols === 'site' ? (refusRLS ? [] : [{ site: 'station-a-fictive' }]) : null; return Promise.resolve({ data, error: ecritureErreur ? { message: 'x' } : null }).then(res, rej); }; return q; } };
   const code = param.slice(param.indexOf('(function initPontMin()'), param.indexOf('// Fermetures de la station (COMMANDE-CARBURANT-PONTS). Lecture directe'));
   const sb = { document: { getElementById: id => els[id] || null }, nexusClient: client, employee: { site_id: 'station-a-fictive' }, console: { error() {} }, Number, Object, JSON, Date, String };
   vm.createContext(sb); vm.runInContext(code.replace(/\/\/ -{10,}\s*$/m, ''), sb);
@@ -133,12 +133,21 @@ async function epreuveReglage(param) {
   assert.strictEqual(JSON.stringify(e.valeurs.carburant_commande_config), JSON.stringify({ autre: 5, jours_sans_livraison_pont_min: 5, cutoff_heure: '11:00' }), 'fusion : une seule clé change');
   assert.ok(e.filtres.some(f => f[0] === 'site' && f[1] === 'station-a-fictive'), 'update filtré par site'); assert.ok(R.lectures.length >= 2, 'configuration relue juste avant l\'écriture');
   assert.deepStrictEqual(Object.keys(e.valeurs).sort(), ['carburant_commande_config', 'updated_at'], 'aucune autre colonne écrite');
+  assert.strictEqual(e.cols, 'site', 'l\'écriture demande la ligne écrite (.select(\'site\')) : une confirmation doit être prouvée');
+  assert.ok(/^Enregistré/.test(R.els.pmEtat.textContent), 'une ligne renvoyée : confirmation affichée');
+  // mise à jour refusée par la RLS : 0 ligne, aucune erreur -> échec, jamais de confirmation, le champ revient à la valeur enregistrée
+  { const Z = reglage(param, { cfg: { jours_sans_livraison_pont_min: 3 }, refusRLS: true }); await attendre(); await attendre();
+    await Z.tapez('6'); await Z.clic(); await attendre();
+    assert.ok(Z.ecritures.length === 1 && Z.ecritures[0].cols === 'site', 'écriture tentée');
+    assert.strictEqual(Z.els.pmEtat.textContent, 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.', 'RLS refusée (0 ligne, pas d\'erreur) : message exact');
+    assert.ok(!/Enregistré/.test(Z.els.pmEtat.textContent), 'aucune confirmation sans ligne écrite');
+    assert.strictEqual(Z.els.pmValeur.value, '3', 'le champ revient à la valeur enregistrée'); assert.strictEqual(Z.els.pmEnregistrer.disabled, false, 'le bouton se réactive'); }
   // vide = annonce éteinte : la clé disparaît (le moteur lit absent comme éteint), le reste est conservé
   await R.tapez(''); await R.clic(); await attendre();
   assert.strictEqual(JSON.stringify(R.ecritures[1].valeurs.carburant_commande_config), JSON.stringify({ autre: 5, cutoff_heure: '11:00' }), 'vide : clé retirée, reste intact');
   // échec d'écriture : message, rien ne bouge
   R = reglage(param, { ecritureErreur: true }); await attendre(); await attendre(); await R.tapez('2'); await R.clic(); await attendre();
-  assert.ok(/Enregistrement impossible/.test(R.els.pmEtat.textContent) && R.els.pmEnregistrer.disabled === false, 'échec : message clair, bouton relancé');
+  assert.ok(/Enregistrement impossible/.test(R.els.pmEtat.textContent) && R.els.pmEnregistrer.disabled === false, 'échec : message clair, bouton relancé'); assert.strictEqual(R.els.pmValeur.value, '3', 'échec : le champ revient à la valeur enregistrée');
   // lecture refusée : champ fermé
   R = reglage(param, { lectureErreur: true }); await attendre(); await attendre();
   assert.strictEqual(R.els.pmValeur.disabled, true, 'lecture refusée : champ fermé'); assert.ok(/indisponible/.test(R.els.pmEtat.textContent));
@@ -158,6 +167,11 @@ async function epreuveReglage(param) {
     ['écriture sans filtre de site', ".update({ carburant_commande_config: cfg, updated_at: new Date().toISOString() }).eq('site', employee.site_id);", ".update({ carburant_commande_config: cfg, updated_at: new Date().toISOString() });"],
     ['lecture sans filtre de site', "const { data, error } = await nexusClient.from('station_config').select('carburant_commande_config').eq('site', employee.site_id).maybeSingle();\n      if (error || !data)", "const { data, error } = await nexusClient.from('station_config').select('carburant_commande_config').maybeSingle();\n      if (error || !data)"],
     ['lecture refusée : champ ouvert quand même', "if (error || !data) { if (error) console.error('Lecture ' + CLE + ':', error); etat.textContent = 'Réglage indisponible pour le moment.'; return; }", "if (!data) { etat.textContent = 'Réglage indisponible pour le moment.'; return; }"],
+    ['écriture sans .select(\'site\')', ".eq('site', employee.site_id).select('site');\n      if (error)", ".eq('site', employee.site_id);\n      if (error)"],
+    ['contrôle de longueur retiré', "if (!maj || !maj.length) { console.error", "if (!maj) { console.error"],
+    ['confirmation affichée malgré 0 ligne', "console.error('Enregistrement ' + CLE + ' : aucune ligne mise à jour (droit refusé ou site absent)'); echec(relue); return; }", "console.error('x'); }"],
+    ['champ qui ne revient pas à la valeur enregistrée', "champ.value = enBase === null ? '' : String(enBase); dessiner(); etat.textContent = MSG_ECHEC;", "dessiner(); etat.textContent = MSG_ECHEC;"],
+    ['message d\'échec modifié', "'Enregistrement impossible, réessayez. Le réglage enregistré n\\'a pas changé.';\n      // Échec", "'Échec.';\n      // Échec"],
     ['libellé modifié', 'Jours sans livraison à partir desquels NEXUS annonce un pont</label>', 'Jours sans livraison avant pont</label>'],
     ['champ sous 44 px', 'placeholder="Éteinte" style="max-width:110px;min-height:44px;margin:0;"', 'placeholder="Éteinte" style="max-width:110px;min-height:30px;margin:0;"'],
   ];

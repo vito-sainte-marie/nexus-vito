@@ -2710,12 +2710,18 @@
     bEn.addEventListener('click', async () => {
       const c = lire(); if (!c.ok) return;
       bEn.disabled = true;
+      const MSG_ECHEC = 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.';
+      // Échec : le champ revient à la valeur enregistrée (relue en base), aucune confirmation, le bouton se réactive.
+      const echec = (valeurRelue) => { if (valeurRelue !== undefined) enBase = valeurRelue; champ.value = enBase === null ? '' : String(enBase); dessiner(); etat.textContent = MSG_ECHEC; bEn.disabled = false; };
       const rel = await nexusClient.from('station_config').select('carburant_commande_config').eq('site', employee.site_id).maybeSingle();
-      if (rel.error || !rel.data) { console.error('Relecture ' + CLE + ':', rel.error); etat.textContent = 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.'; bEn.disabled = false; return; }
+      if (rel.error || !rel.data) { console.error('Relecture ' + CLE + ':', rel.error); echec(); return; }
+      const relue = valeurDe(rel.data.carburant_commande_config);
       const cfg = Object.assign({}, rel.data.carburant_commande_config || {});
       if (c.v === null) delete cfg[CLE]; else cfg[CLE] = c.v;
-      const { error } = await nexusClient.from('station_config').update({ carburant_commande_config: cfg, updated_at: new Date().toISOString() }).eq('site', employee.site_id);
-      if (error) { console.error('Enregistrement ' + CLE + ':', error); etat.textContent = 'Enregistrement impossible, réessayez. Le réglage enregistré n\'a pas changé.'; bEn.disabled = false; return; }
+      // `.select('site')` : sans lui, une mise à jour refusée par la RLS ne renvoie ni erreur ni ligne et l'écran afficherait « Enregistré » à tort (même motif que l'écriture du planning).
+      const { data: maj, error } = await nexusClient.from('station_config').update({ carburant_commande_config: cfg, updated_at: new Date().toISOString() }).eq('site', employee.site_id).select('site');
+      if (error) { console.error('Enregistrement ' + CLE + ':', error); echec(relue); return; }
+      if (!maj || !maj.length) { console.error('Enregistrement ' + CLE + ' : aucune ligne mise à jour (droit refusé ou site absent)'); echec(relue); return; }
       enBase = c.v; dessiner(); etat.textContent = c.v === null ? 'Enregistré : annonce éteinte.' : 'Enregistré : annonce à partir de ' + c.v + ' jour' + (c.v > 1 ? 's' : '') + ' sans livraison.'; bEn.disabled = true;
     });
     (async function charger() {
