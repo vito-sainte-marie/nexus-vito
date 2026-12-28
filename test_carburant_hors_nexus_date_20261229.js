@@ -38,9 +38,9 @@ function epreuveFormulaire(page) {
   assert.ok(/<label for="horsNexusLivraison">Date de livraison<\/label>/.test(h), 'même libellé, lié au champ');
   assert.strictEqual((h.match(/class="controle-section-titre"/g) || []).length, 2, 'deux sections, aucune ajoutée ni retirée');
   assert.ok(h.indexOf('id="horsNexusVol-go"') < h.indexOf('id="horsNexusVol-sp95"') && h.indexOf('id="horsNexusVol-sp95"') < h.indexOf('id="horsNexusVol-gnr"'), 'volumes dans le même ordre');
-  // la lecture et l'écriture sont exactement celles de production
-  const prod = cp.spawnSync('git', ['show', 'origin/production:NEXUS-Carburants-Pilotage-v1.html'], { cwd: D, encoding: 'utf8', maxBuffer: 1e8 });
-  if (prod.status === 0) ['lireSaisieHorsNexus', 'enregistrerFicheHorsNexus', 'ouvrirFicheHorsNexus', 'lireVolumesFiche', 'recalculerTotalFiche'].forEach(f => assert.strictEqual(extraire(page, f), extraire(prod.stdout, f), f + ' identique à origin/production'));
+  // la lecture et l'écriture sont exactement celles de production (empreintes mesurées sur origin/production le 29/12/2026, sans dépendre de git)
+  const EMP = { lireSaisieHorsNexus: '7f566bb761beb1ff', enregistrerFicheHorsNexus: 'e833fa69d811de64', ouvrirFicheHorsNexus: '170d3c09038d291b', lireVolumesFiche: '07dc3d0b30876bae', recalculerTotalFiche: '03d4c644e4aafe91' };
+  Object.keys(EMP).forEach(f => assert.strictEqual(require('crypto').createHash('sha256').update(extraire(page, f)).digest('hex').slice(0, 16), EMP[f], f + ' identique à origin/production'));
 }
 function epreuveCss(page) {
   const m = page.match(/@media \(min-width:700px\)\{\s*\.controle-overlay\{align-items:center;\}\s*\.controle-modal\{border-radius:18px; padding-bottom:22px;\}\s*\}/);
@@ -59,12 +59,12 @@ tue('la date perd son min', () => epreuveFormulaire(muter(PAGE, 'id="horsNexusLi
 tue('la date devient un champ texte', () => epreuveFormulaire(muter(PAGE, '<input type="date" id="horsNexusLivraison"', '<input type="text" id="horsNexusLivraison"')));
 tue('un volume change de place (gnr avant go)', () => epreuveFormulaire(muter(PAGE, 'const lignes = cles.map(cle => `', 'const lignes = cles.slice().reverse().map(cle => `')));
 tue('la lecture de la saisie est modifiée', () => epreuveFormulaire(muter(PAGE, 'function lireSaisieHorsNexus(volumesBruts) {', 'function lireSaisieHorsNexus(volumesBruts) { volumesBruts = volumesBruts || {};')));
-tue('l\'enregistrement est modifié', () => epreuveFormulaire(muter(PAGE, 'async function enregistrerFicheHorsNexus(', 'async function enregistrerFicheHorsNexus (')));
+tue('l\'enregistrement est modifié', () => epreuveFormulaire(muter(PAGE, 'async function enregistrerFicheHorsNexus(ctx, options) {', 'async function enregistrerFicheHorsNexus(ctx, options) { void 0;')));
 tue('centrage hors du media (aussi sur téléphone)', () => epreuveCss(muter(PAGE, '  @media (min-width:700px){\n    .controle-overlay{align-items:center;}', '  .controle-overlay{align-items:center;}\n  @media (min-width:700px){')));
 tue('seuil du media à 400 px', () => epreuveCss(muter(PAGE, '@media (min-width:700px){\n    .controle-overlay{align-items:center;}', '@media (min-width:400px){\n    .controle-overlay{align-items:center;}')));
 tue('centrage retiré', () => epreuveCss(muter(PAGE, '    .controle-overlay{align-items:center;}\n', '')));
 tue('feuille du téléphone modifiée (88vh)', () => epreuveCss(muter(PAGE, 'padding:22px 20px calc(22px + env(safe-area-inset-bottom)); max-height:88vh;', 'padding:22px 20px calc(22px + env(safe-area-inset-bottom)); max-height:70vh;')));
-['NEXUS-Inventaire-Manager-v1.html'].forEach(f => assert.ok(cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', f], { cwd: D }).status === 0, f + ' gelée, non touchée'));
+if (cp.spawnSync('git', ['rev-parse', '--verify', '-q', 'origin/production'], { cwd: D }).status === 0) ['NEXUS-Inventaire-Manager-v1.html'].forEach(f => assert.ok(cp.spawnSync('git', ['diff', '--quiet', 'origin/production', '--', f], { cwd: D }).status === 0, f + ' gelée, non touchée'));
 ok(true, 'A. page gelée non touchée');
 
 (async () => {

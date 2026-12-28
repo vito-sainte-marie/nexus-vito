@@ -35,7 +35,20 @@ function carte(page) {
 }
 const PONT = { dernierJourCommandeISO: '2026-12-30', jourConseilleISO: '2026-12-29', livraisonConseilleeISO: '2026-12-30', livraisonDernierISO: '2026-12-31', livraisonApresPontISO: '2027-01-04', anticipation: true };
 const ctx = (etat, ferm, pont) => ({ etatGlobal: etat, config: { cutoff_heure: '11:00' }, dateISO: '2026-12-29', fermeturesAVenirISO: ferm || [], parCarburant: { go: { etat: etat === 'a_anticiper' ? 'a_anticiper' : 'confortable', joursAvantBesoin: 3, avantPont: pont || null } } });
-const PROD_PAGE = PROD('NEXUS-Carburants-Pilotage-v1.html');
+
+const crypto = require('crypto');
+const sha = x => crypto.createHash('sha256').update(x).digest('hex').slice(0, 16);
+function empreintesCarte(page) {
+  const C = carte(page), o = {};
+  ['confortable', 'a_anticiper'].forEach(et => { o['rendu sans fermeture, ' + et] = sha(C.rendre(ctx(et, []))); });
+  [ctx('moment_ideal', ['2027-01-01']), ctx('moment_ideal', [], PONT), ctx('moment_ideal', ['2027-01-01', '2027-01-02'], PONT), ctx('moment_ideal', [])].forEach((c, i) => { o['bloc du palier commander, cas ' + i] = sha(C.bloc(c)); });
+  return o;
+}
+const EMP = {
+  'rendu sans fermeture, confortable': '6d6c53efa58c53e7', 'rendu sans fermeture, a_anticiper': '009895ab15dc62e0',
+  'bloc du palier commander, cas 0': '0b63bd0d6b58e970', 'bloc du palier commander, cas 1': '6a0b2b7eb9ae0548', 'bloc du palier commander, cas 2': '9d8df7250885943c', 'bloc du palier commander, cas 3': 'e3b0c44298fc1c14',
+};
+if (process.env.MESURER_EMPREINTES) { console.log(JSON.stringify(empreintesCarte(PROD('NEXUS-Carburants-Pilotage-v1.html')))); process.exit(0); }
 
 function epreuveCarte(page) {
   const C = carte(page);
@@ -64,13 +77,10 @@ function epreuveCarte(page) {
   });
   // « 1er » seulement le premier du mois ; autre jour : nombre
   assert.ok(C.rendre(ctx('confortable', ['2027-01-02'])).includes('samedi 2 janvier.'), '2 janvier sans « er »');
-  if (PROD_PAGE) {
-    const P = carte(PROD_PAGE);
-    ['confortable', 'a_anticiper'].forEach(et => assert.strictEqual(C.rendre(ctx(et, [])), P.rendre(ctx(et, [])), et + ' : sans fermeture, HTML identique à production'));
-    // palier « commander » : même bloc (texte long) qu'en production, même appel
-    [ctx('moment_ideal', ['2027-01-01']), ctx('moment_ideal', [], PONT), ctx('moment_ideal', ['2027-01-01', '2027-01-02'], PONT), ctx('moment_ideal', [])].forEach((c, i) => assert.strictEqual(C.bloc(c), P.bloc(c), 'palier commander : bloc identique à production, cas ' + i));
-    assert.ok(page.includes('        ${construireBlocPontHTML(ctx)}\n        ${recoTxt ?') && PROD_PAGE.includes('        ${construireBlocPontHTML(ctx)}\n        ${recoTxt ?'), 'palier commander : même appel, sans option');
-  }
+  // Empreintes de production : sans fermeture à venir la carte est identique à origin/production (mesuré le 29/12/2026) ; le palier « commander » aussi.
+  const E = empreintesCarte(page);
+  Object.keys(EMP).forEach(k => assert.strictEqual(E[k], EMP[k], 'identique à production : ' + k));
+  assert.ok(page.includes('        ${construireBlocPontHTML(ctx)}\n        ${recoTxt ?'), 'palier commander : même appel, sans option');
 }
 epreuveCarte(PAGE);
 ok(true, 'A. carte : ligne exacte dans « à anticiper » et « confortable », groupes consécutifs, trois au plus, passé ignoré, bloc pont du moteur conservé, sans fermeture identique à production, palier « commander » identique');
