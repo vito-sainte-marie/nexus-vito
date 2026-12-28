@@ -891,15 +891,35 @@
           const ajout = Math.min(manque, capaciteRestante);
           volumesRetenus[c] += ajout;
           total += ajout;
+        } else if (urgents.length > 1 && total <= 0 && capacitesDisponiblesL) {
+          // Plusieurs carburants urgents dont AUCUN n'a de besoin calculé : le
+          // camion se complète sur eux, par ordre de priorité (consommation),
+          // dans leur capacité disponible. Avant, ce cas ne donnait aucune
+          // proposition. Le cas « plusieurs urgents au besoin non nul » reste inchangé.
+          const ordre = ordrePrioriteCarburants(parCarburant).filter(c => urgents.includes(c));
+          ordre.forEach(c => {
+            const reste = minimumCamionL - total;
+            if (reste <= 0 || capacitesDisponiblesL[c] == null) return;
+            const ajout = Math.min(reste, Math.max(0, capacitesDisponiblesL[c] - volumesRetenus[c]));
+            volumesRetenus[c] += ajout;
+            total += ajout;
+          });
         }
         if (total >= minimumCamionL) {
           optimise = true;
           motif = 'Volume complété sur le(s) carburant(s) déjà urgent(s), au plus près de la limite de remplissage, pour atteindre le minimum de commande.';
         } else {
+          // Le motif « capacités insuffisantes » n'est dit que s'il est vrai : la
+          // somme des capacités disponibles des urgents est sous le minimum camion.
+          const capaciteUrgents = urgents.reduce((a, c) => a + ((capacitesDisponiblesL && capacitesDisponiblesL[c] != null) ? Math.max(0, capacitesDisponiblesL[c]) : 0), 0);
+          const capacitesConnues = !!capacitesDisponiblesL && urgents.every(c => capacitesDisponiblesL[c] != null);
+          const motifInsuffisant = (capacitesConnues && capaciteUrgents < minimumCamionL)
+            ? ' — capacités disponibles insuffisantes, à vérifier manuellement.'
+            : ', à vérifier manuellement.';
           return {
             decision: 'insuffisant_meme_optimise', carburantsAnticipes, volumesRetenus, total,
             manqueL: minimumCamionL - total,
-            motif: `Même optimisé, le besoin (${Math.round(total).toLocaleString('fr-FR')} L) reste sous le minimum de commande (${Math.round(minimumCamionL).toLocaleString('fr-FR')} L) — capacités disponibles insuffisantes, à vérifier manuellement.`,
+            motif: `Même optimisé, le besoin (${Math.round(total).toLocaleString('fr-FR')} L) reste sous le minimum de commande (${Math.round(minimumCamionL).toLocaleString('fr-FR')} L)${motifInsuffisant}`,
           };
         }
       }
@@ -1310,6 +1330,42 @@
   // Évaluation complète d'UN carburant — l'entrée que l'écran/le chargeur
   // consomment directement pour construire la carte "Prochaine commande"
   // (§22) et alimenter l'optimisation multi-carburant.
+  // Écart ORDINAIRE maximal entre deux livraisons, en jours calendaires, déduit
+  // des seuls `jours_livraison_iso` de la station (aucun férié) : lundi à
+  // vendredi donne 3 (vendredi vers lundi). Tout écart plus long entre la
+  // livraison retenue et la suivante est un pont (férié, jour sauté) : seul
+  // cas où le besoin doit couvrir jusqu'à la livraison suivante. Rien n'est
+  // fixé en dur : une autre station, d'autres jours, un autre écart ordinaire.
+  function ecartLivraisonOrdinaireMaxJours(config) {
+    let max = 0;
+    for (let i = 0; i < 7; i++) {
+      const jour = ajouterJoursISO('2024-01-01', i); // un lundi, semaine type sans férié
+      if (!estJourLivraisonPossible(jour, config, [])) continue;
+      const suivant = prochainJourLivraisonPossible(jour, config, []);
+      if (suivant) max = Math.max(max, joursEntre(jour, suivant).length);
+    }
+    return max;
+  }
+
+  // Besoin d'un carburant dont la livraison retenue précède un PONT (28/12/2026,
+  // défaut du moteur de commande) : ventes prévues de la livraison retenue
+  // jusqu'à la livraison possible SUIVANTE (exclue), plus la réserve de
+  // sécurité du scénario, moins le stock prévu au début du jour de livraison.
+  // Retourne null hors pont (écart <= écart ordinaire) ou si une donnée manque :
+  // l'appelant garde alors son besoin historique, strictement inchangé.
+  function besoinCouvrantLivraisonSuivante({ scenario, config, joursFeriesISO, historiqueParJour, carburant }) {
+    if (!scenario || !scenario.livraisonISO || scenario.securiteL == null) return null;
+    const debut = scenario.stockPrevuDebutJourLivraisonL;
+    if (debut == null) return null;
+    const suivante = prochainJourLivraisonPossible(scenario.livraisonISO, config, joursFeriesISO);
+    if (!suivante) return null;
+    const dates = joursEntre(scenario.livraisonISO, suivante);
+    if (dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;
+    const ventes = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO });
+    if (ventes.total == null) return null;
+    return Math.max(0, ventes.total + scenario.securiteL - debut);
+  }
+
   function evaluerCarburant({
     carburant, maintenantISO, heureMaintenantHHMM, config, joursFeriesISO,
     stockActuelL, limiteRemplissageL, consommationMoyenneJour, historiqueParJour,
@@ -1356,6 +1412,18 @@
     let besoinMinimumSecuriteL = null;
     if (scenarioMaintenant && scenarioMaintenant.securiteL != null && scenarioMaintenant.stockPrevuLivraisonL != null) {
       besoinMinimumSecuriteL = Math.max(0, scenarioMaintenant.securiteL - scenarioMaintenant.stockPrevuLivraisonL);
+    }
+    // Pont : couvrir jusqu'à la livraison possible suivante, plafonné à la
+    // capacité disponible (jamais remplacé par elle). Ne s'applique qu'aux
+    // états qui déclenchent une commande ; le besoin historique reste un plancher.
+    if ((etatInfo.etat === 'moment_ideal' || etatInfo.etat === 'securite') && besoinMinimumSecuriteL != null) {
+      const besoinPont = besoinCouvrantLivraisonSuivante({ scenario: scenarioMaintenant, config, joursFeriesISO, historiqueParJour, carburant });
+      if (besoinPont != null) {
+        const capacite = (limiteRemplissageL != null && scenarioMaintenant.stockPrevuLivraisonL != null)
+          ? capaciteDisponibleLivraison(limiteRemplissageL, scenarioMaintenant.stockPrevuLivraisonL) : null;
+        const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;
+        besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);
+      }
     }
     // Capacité disponible à la livraison — plafond dur DISTINCT du besoin
     // (§11 de l'audit : "la carte doit distinguer « capacité disponible » et
@@ -1895,6 +1963,7 @@
     SEUIL_JAUGEAGE_FRAIS_JOURS, jaugeageEstFrais, livraisonEnCoursCoherente,
     // Évaluation complète
     evaluerCarburant, determinerEtatGlobal, construireEvaluationGlobale,
+    ecartLivraisonOrdinaireMaxJours, besoinCouvrantLivraisonSuivante,
     determinerCtaCommande,
     // Journal horodaté des recommandations
     resoudreEntreeJournalRecommandation,
