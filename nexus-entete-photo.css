@@ -2,6 +2,7 @@
    NEXUS : variante « photo » de l'en-tête partagé (nexus-entete.css), commune à Mise en route, Paramètres Station (PS-ENTETE), Journal et Capital (GRAND-ECRAN, lot 1).
    Mêmes fichiers de photo (assets/mise-en-route/mise-en-route-entete-{800,1200,1600}.webp), même construction que NEXUS-Achats-v1.html :
    la photo est dans le HTML avec ses dimensions (aucun décalage) ; en large, le texte est sur l'aplat du thème et la photo est un volet à droite.
+   Variantes sous 900 px : « sur » (Journal, Capital) et « plein » (Campagne et ses sous-pages), voir plus bas ; la disposition large est commune.
    Deux dispositions (GRAND-ECRAN lot 1 : seuil à 900 px, volet de Tempo à droite à partir de là), choisies sur la LARGEUR DE L'EN-TÊTE (container query), pas sur celle de la fenêtre : Paramètres Station est une colonne
    d'environ 430 px même sur un écran de 1280. Sous 900 px de conteneur : bande photo 3:1 puis texte dessous (disposition par défaut, aussi celle d'un
    navigateur sans container queries) ; à partir de 900 px : texte en haut à gauche, photo en volet à droite (clamp(560px, 55%, 900px), fondu vers la gauche).
@@ -13,7 +14,7 @@
    n'a qu'à les utiliser, il suit la bonne zone sans règle propre. Seules les COULEURS des boutons sont forcées, jamais leur forme.
    La spécificité (.nx-entete.nx-entete--photo) l'emporte sur nexus-entete.css, que cette feuille suit.
    ------------------------------------------------------------ */
-:root{--nx-photo-fond:#0D202E; --nx-photo-texte:#EDF1F5; --nx-photo-texte-mid:#C9D3DC; --nx-photo-rgb:237,241,245;}
+:root{--nx-photo-fond:#0D202E; --nx-photo-texte:#EDF1F5; --nx-photo-texte-mid:#C9D3DC; --nx-photo-rgb:237,241,245; --nx-photo-voile:#07131E; --nx-photo-oeil:#7FE9F0;}
 .nx-entete.nx-entete--photo{container-type:inline-size; display:block; min-height:0; padding:0; background:var(--h-panneau);}
 .nx-entete--photo > .nx-corps{--nx-ph-t:var(--h-texte); --nx-ph-m:var(--h-mid); --nx-ph-c:var(--h-cyan); min-width:0; padding:14px 18px 16px;}
 .nx-entete--photo .nx-photo{position:relative; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px; background:var(--nx-photo-fond);}
@@ -55,4 +56,26 @@
   .nx-entete--photo-sur .nx-surtitre::after{display:none;}
   .nx-entete.nx-entete--photo-sur .nx-titre{font:600 22px/1.2 var(--t-sans, var(--sans)); letter-spacing:normal; margin:4px 0 0;}
   .nx-entete.nx-entete--photo-sur .nx-signature{font:500 12.5px/1.35 var(--t-sans, var(--sans)); max-width:none; margin:3px 0 0; color:var(--h-mid);}
+}
+/* VARIANTE « PLEIN » (GRAND-ECRAN lot 2, GO du gérant, Guardian 8135535746) : Campagne et ses quatre sous-pages (Ventes, Achats, Objectifs, Livraison) déclarent nx-entete--photo-plein.
+   SOUS 900 px d'en-tête, disposition d'AVANT le lot, reprise des règles de NEXUS-Campagne-v2.html sur production (l.32-43) : la photo remplit tout le cadre (cover), un voile
+   dégradé du bas vers le haut la couvre, le texte est posé EN PIED, sur 18 px de marge, l'en-tête a un plancher de 190 px (bordure comprise) et de 210 px quand la fenêtre est
+   étroite (<=599 px de fenêtre). La photo est sortie du flux : le texte porte la hauteur, comme le .header en flex de production, et l'en-tête grandit si le texte est plus haut.
+   Le seuil étroit est lu sur le CONTENU de l'en-tête (565 px) : une fenêtre de 599 px donne un en-tête de 567 px, soit 565 px de contenu, avec les marges de 16 px des pages Campagne.
+   Le voile (--nx-photo-voile) et l'oeil (--nx-photo-oeil) sont les couleurs de Campagne, identiques en Jour et en Nuit sauf l'intensité du voile. Dès 900 px, le volet est COMMUN. */
+@container (max-width:899px){
+  .nx-entete--photo-plein .nx-photo{position:absolute; top:0; right:0; bottom:0; left:0; z-index:0; width:auto; aspect-ratio:auto; max-height:none;}
+  .nx-entete--photo-plein .nx-photo img{object-position:var(--nx-photo-cadrage, 50% 50%);}
+  .nx-entete--photo-plein .nx-photo::after{content:""; position:absolute; top:0; right:0; bottom:0; left:0; background:linear-gradient(0deg, color-mix(in srgb, var(--nx-photo-voile) 86%, transparent) 0%, color-mix(in srgb, var(--nx-photo-voile) 55%, transparent) 45%, color-mix(in srgb, var(--nx-photo-voile) 15%, transparent) 100%);}
+  :root[data-theme="jour"] .nx-entete--photo-plein .nx-photo::after{background:linear-gradient(0deg, color-mix(in srgb, var(--nx-photo-voile) 78%, transparent) 0%, color-mix(in srgb, var(--nx-photo-voile) 45%, transparent) 45%, color-mix(in srgb, var(--nx-photo-voile) 8%, transparent) 100%);}
+  .nx-entete--photo-plein > .nx-corps{--nx-ph-t:var(--nx-photo-texte); --nx-ph-m:var(--nx-photo-texte-mid); --nx-ph-c:var(--nx-photo-oeil); position:relative; z-index:1; box-sizing:border-box; width:100%; min-height:188px; padding:18px; display:flex; flex-direction:column; justify-content:flex-end;}
+  .nx-entete.nx-entete--photo-plein .nx-surtitre{display:block; font:400 11px/normal var(--t-sans, var(--sans)); letter-spacing:.12em; text-transform:uppercase; margin:0;}
+  .nx-entete--photo-plein .nx-surtitre::after{display:none;}
+  .nx-entete.nx-entete--photo-plein .nx-titre{font:600 26px/normal var(--t-sans, var(--sans)); letter-spacing:normal; margin:4px 0 0;}
+  .nx-entete.nx-entete--photo-plein .nx-signature{font:400 14px/normal var(--t-sans, var(--sans)); color:var(--nx-ph-m); max-width:none; margin:4px 0 0;}
+  .nx-entete.nx-entete--photo-plein > .menu-btn{top:12px; left:12px; right:auto; background:color-mix(in srgb, var(--nx-photo-voile) 72%, transparent); border-color:color-mix(in srgb, white 25%, transparent);}
+}
+@container (max-width:565px){
+  .nx-entete--photo-plein > .nx-corps{min-height:208px;}
+  .nx-entete--photo-plein .nx-photo::after, :root[data-theme="jour"] .nx-entete--photo-plein .nx-photo::after{background:linear-gradient(0deg, color-mix(in srgb, var(--nx-photo-voile) 94%, transparent) 0%, color-mix(in srgb, var(--nx-photo-voile) 82%, transparent) 50%, color-mix(in srgb, var(--nx-photo-voile) 50%, transparent) 100%);}
 }
