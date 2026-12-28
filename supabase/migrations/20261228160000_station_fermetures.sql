@@ -4,7 +4,7 @@
 -- inventaire_calendrier_site n'est PAS touchee (l'inventaire lit cette table et rangerait une fermeture en « vacances »).
 -- Aucune fonction existante n'est modifiee ; aucune table existante n'est touchee ; aucune page de l'inventaire n'est touchee.
 -- Ordre vis-a-vis du code : migration avant OU apres le code. Le code lit la table avec repli silencieux (table absente = aucune fermeture).
--- Retour arriere : supabase/retours/20261228150000_retour_station_fermetures.sql (refuse de s'executer si la table contient une ligne).
+-- Retour arriere : supabase/retours/20261228160000_retour_station_fermetures.sql (refuse de s'executer si la table contient une ligne).
 -- Rejouable : create table et index if not exists, drop policy if exists, create or replace.
 begin;
 set local lock_timeout = '3s';
@@ -45,19 +45,19 @@ create index if not exists station_fermetures_liste_idx on public.station_fermet
 -- tout retire puis select et insert rendus ; AUCUN droit de modification ni de suppression ; TRUNCATE jamais rendu.
 alter table public.station_fermetures enable row level security;
 alter table public.station_fermetures force row level security;
-drop policy if exists compte_actif_obligatoire on public.station_fermetures;
-create policy compte_actif_obligatoire on public.station_fermetures as restrictive to authenticated
+drop policy if exists station_fermetures_compte_actif on public.station_fermetures;
+create policy station_fermetures_compte_actif on public.station_fermetures as restrictive to authenticated
   using (exists (select 1 from public.employees e where e.id = (select auth.uid()) and e.actif));
 revoke all on public.station_fermetures from anon, public, authenticated, service_role;
 grant select, insert on public.station_fermetures to authenticated, service_role;
 
 -- Lecture : les employes de la station (la carte « Prochaine commande » se lit sous leur session) et les gestionnaires habilites, comme inventaire_calendrier_site.
-drop policy if exists lecture_meme_site on public.station_fermetures;
-create policy lecture_meme_site on public.station_fermetures for select to authenticated
+drop policy if exists station_fermetures_lecture_site on public.station_fermetures;
+create policy station_fermetures_lecture_site on public.station_fermetures for select to authenticated
   using (site = (select current_employee_site_id()) or (select nexus_clients_lecture_ok(site)));
 -- Insertion : le site du compte, l'auteur est l'appelant, role manager ou gerant lu cote serveur.
-drop policy if exists insertion_gestion_meme_site on public.station_fermetures;
-create policy insertion_gestion_meme_site on public.station_fermetures for insert to authenticated
+drop policy if exists station_fermetures_insertion_gestion on public.station_fermetures;
+create policy station_fermetures_insertion_gestion on public.station_fermetures for insert to authenticated
   with check (site = (select current_employee_site_id()) and cree_par = (select auth.uid())
     and (select current_employee_role()) = any (array['manager', 'gerant']));
 
