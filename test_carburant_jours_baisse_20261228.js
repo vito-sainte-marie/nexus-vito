@@ -464,7 +464,7 @@ const MUT_CALCUL = [
   tue('migration : plage élargie', () => epreuveMigration(muter(MIG, '<= 60', '<= 600'), RET));
   tue('retour arrière sans retrait de la colonne', () => epreuveMigration(MIG, muter(RET, 'drop column if exists', 'drop index if exists')));
   const lsMig = fs.readdirSync(path.join(D, 'supabase/migrations')).sort();
-  ok(lsMig[lsMig.length - 1] === '20261228150000_station_config_seuil_baisse_carburant.sql', 'D. migration : la plus récente du dépôt (ordre des estampilles), estampille 20261228150000 après 20261223180000');
+  ok(lsMig.includes('20261228150000_station_config_seuil_baisse_carburant.sql') && lsMig[lsMig.length - 1] >= '20261228150000', 'D. migration : présente, estampille 20261228150000 après 20261223180000 (d\'autres migrations du 28/12 peuvent la suivre)');
   const QUAL = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261228150000'];
   ok(QUAL && QUAL.etat === 'additive_compatible_avant_code' && QUAL.procedure === 'supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql' && fs.existsSync(path.join(D, QUAL.procedure)) && QUAL.mesure && QUAL.mesure.source === 'catalogue' && QUAL.mesure.par === 'Guardian', 'D. qualification : additive_compatible_avant_code, retour arrière existant, mesure du catalogue de Test faite par Guardian');
   const blob = cp.execFileSync('git', ['hash-object', 'supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql'], { cwd: D, encoding: 'utf8' }).trim();
@@ -512,7 +512,7 @@ const MUT_CALCUL = [
     const noms = cp.execFileSync('git', ['diff', '--name-only', 'origin/production...HEAD'], { cwd: D, encoding: 'utf8' }).split('\n').filter(Boolean);
     const gelees = noms.filter(f => /^NEXUS-Inventaire-Manager-v1\.html$|Controle-Catalogue|Controle-catalogue|Anomalies|Dates-Courtes|Releve-Dates|nexus-lecture-code\.js/i.test(f));
     ok(gelees.length === 0, 'D. aucune page gelée touchée (inventaire, Contrôle catalogue, Anomalies, Dates courtes, lecteur de code)');
-    ok(!noms.includes('nexus-tempo.js') && !noms.includes('nexus-carburant-commande-moteur.js') && !noms.includes('nexus-header-nav.js'), 'D. Tempo, le moteur de commande et nexus-header-nav.js ne sont pas modifiés');
+    ok(!noms.includes('nexus-tempo.js') && !noms.includes('nexus-header-nav.js'), 'D. Tempo et nexus-header-nav.js ne sont pas modifiés (le moteur de commande est modifié par COMMANDE-CARBURANT-PONTS, #751, par conception)');
   }
 
   // Réglage du seuil dans Paramètres Station (même motif que jours_fermes : upsert filtré par site, valeur vide = NULL = défaut du code)
