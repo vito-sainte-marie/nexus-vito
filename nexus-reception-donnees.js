@@ -168,6 +168,70 @@
     return { data: { ...v, statut: statutFinal } };
   }
 
+  // ------------------------------------------------------------
+  // DÉCISIONS SUR UNE LIGNE « À RAPPROCHER » (RECEPTION-ECART-DECISION, fiche 744).
+  // Table carburant_reception_decisions, ajout seul ; lecture par reception_decisions_lire, écriture par
+  // reception_decider_ecart et reception_annuler_decision (toutes SECURITY INVOKER, rôle contrôlé côté serveur).
+  // REPLI SILENCIEUX : migration pas encore appliquée, droit refusé, réseau : aucune décision, les écrans gardent le comportement actuel.
+  // Les prénoms viennent de employees tels que la base les montre à l'appelant ; sinon la décision s'affiche sans nom.
+  // ------------------------------------------------------------
+  async function chargerDecisionsEtPrenoms(client, visiteIds) {
+    const vide = { decisions: [], prenoms: {}, disponible: false };
+    try {
+      const ids = (visiteIds || []).filter(Boolean).slice(0, 50);
+      if (!ids.length || !client.rpc) return vide;
+      const r = await client.rpc('reception_decisions_lire', { p_visites: ids });
+      if (!r || r.error || !Array.isArray(r.data)) return vide;
+      const auteurs = Array.from(new Set(r.data.map(d => d.decide_par).filter(Boolean)));
+      const prenoms = {};
+      if (auteurs.length) {
+        try {
+          const q = await client.from('employees').select('id, nom').in('id', auteurs);
+          if (q && !q.error && Array.isArray(q.data)) q.data.forEach(e => { if (e && e.nom) prenoms[e.id] = e.nom; });
+        } catch (e) { /* repli sans nom */ }
+      }
+      return { decisions: r.data, prenoms, disponible: true };
+    } catch (e) { return vide; }
+  }
+
+  function cleDecision(prefixe, id) {
+    const alea = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+    return prefixe + ':' + String(id).slice(0, 8) + ':' + alea;
+  }
+
+  function messageErreurDecision(error) {
+    const m = String((error && error.message) || '');
+    const code = (m.match(/^([a-z_]+) :/) || [])[1];
+    const T = {
+      droit_refuse: 'Cette décision est réservée au manager et au gérant de la station.',
+      deja_decidee: 'Une décision est déjà en vigueur sur cette ligne : corrigez-la d\'abord.',
+      ligne_non_a_rapprocher: 'Cette ligne n\'est plus à rapprocher.',
+      introuvable: 'Cette ligne ou cette décision n\'existe plus.',
+      precision_requise: 'Précisez le motif.', commentaire_requis: 'Un commentaire est obligatoire.',
+      commentaire_trop_long: 'Le texte est trop long.', motif_requis: 'Indiquez le motif de la correction.',
+    };
+    return T[code] || 'Enregistrement impossible, la ligne reste à rapprocher. Réessayez.';
+  }
+
+  async function deciderEcart(client, ligneId, saisie) {
+    try {
+      const r = await client.rpc('reception_decider_ecart', {
+        p_ligne: ligneId, p_type: saisie.type, p_motif: saisie.motif || null, p_commentaire: saisie.commentaire || null,
+        p_cle: saisie.cle || cleDecision('dec', ligneId),
+      });
+      if (r.error) { console.error('Décision de réception:', r.error); return { ok: false, message: messageErreurDecision(r.error) }; }
+      return { ok: true, resultat: r.data };
+    } catch (e) { console.error('Décision de réception:', e); return { ok: false, message: messageErreurDecision(e) }; }
+  }
+
+  async function annulerDecision(client, decisionId, motif, cle) {
+    try {
+      const r = await client.rpc('reception_annuler_decision', { p_decision: decisionId, p_motif: motif, p_cle: cle || cleDecision('ann', decisionId) });
+      if (r.error) { console.error('Annulation de décision de réception:', r.error); return { ok: false, message: messageErreurDecision(r.error) }; }
+      return { ok: true, resultat: r.data };
+    } catch (e) { console.error('Annulation de décision de réception:', e); return { ok: false, message: messageErreurDecision(e) }; }
+  }
+
   // Dernière visite d'un site, avec ses lignes/compartiments/mesures —
   // alimente le sous-bloc "Qualité des réceptions" de Carburants Pilotage.
   // Retourne null si aucune visite n'a jamais été saisie. Exclut
@@ -187,7 +251,8 @@
       client.from('carburant_reception_mesures').select('*').eq('visite_id', visite.id),
     ]);
     if (e2 || e3 || e4) console.error('Chargement détail dernière visite réception carburant:', e2 || e3 || e4);
-    return { ...visite, lignes: lignes || [], compartiments: compartiments || [], mesures: mesures || [] };
+    const dec = await chargerDecisionsEtPrenoms(client, [visite.id]);
+    return { ...visite, lignes: lignes || [], compartiments: compartiments || [], mesures: mesures || [], decisions: dec.decisions, prenomsDecision: dec.prenoms, decisionsDisponibles: dec.disponible };
   }
 
   // Historique des visites sur une période — même esprit que
@@ -218,7 +283,8 @@
       client.from('carburant_reception_mesures').select('*').eq('visite_id', visite.id),
     ]);
     if (e2 || e3 || e4) console.error('Chargement détail visite réception carburant:', e2 || e3 || e4);
-    return { ...visite, lignes: lignes || [], compartiments: compartiments || [], mesures: mesures || [] };
+    const dec = await chargerDecisionsEtPrenoms(client, [visite.id]);
+    return { ...visite, lignes: lignes || [], compartiments: compartiments || [], mesures: mesures || [], decisions: dec.decisions, prenomsDecision: dec.prenoms, decisionsDisponibles: dec.disponible };
   }
 
   // Réceptions déjà enregistrées pour une date donnée (19/09/2026) —
@@ -247,5 +313,6 @@
     chargerHistoriqueVisites,
     chargerVisiteDetail,
     chargerVisitesDeLaDate,
+    chargerDecisionsEtPrenoms, deciderEcart, annulerDecision, messageErreurDecision,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

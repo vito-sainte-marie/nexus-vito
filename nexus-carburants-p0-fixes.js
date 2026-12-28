@@ -53,6 +53,27 @@
   // somme les BL par carburant et détecte une signature physique strictement
   // identique entre deux visites distinctes le même jour. Une telle signature
   // est une EXCEPTION À ARBITRER, jamais une autorisation de doubler le BL.
+
+  // RECEPTION-ECART-DECISION : les décisions du manager sur une ligne à rapprocher (table carburant_reception_decisions, ajout seul).
+  // REPLI SILENCIEUX : table ou fonction absente, droit refusé, erreur réseau = aucune décision, donc le drapeau reste levé comme avant.
+  async function chargerDecisionsReception(client, visiteIds) {
+    try {
+      var ids = (visiteIds || []).slice(-50);
+      if (!ids.length || !client.rpc) return [];
+      var r = await client.rpc('reception_decisions_lire', { p_visites: ids });
+      if (!r || r.error || !Array.isArray(r.data)) return [];
+      return r.data;
+    } catch (e) { return []; }
+  }
+
+  // Le drapeau « réception à rapprocher » du moteur de commande n'est levé que par une décision « expliqué : température, BL ou autre ».
+  // La règle est UNE fonction pure du moteur de réception (jamais une seconde copie ici) ; moteur absent = comportement d'avant (drapeau levé).
+  function ligneGardeLeDrapeauCommande(ligne, decisions) {
+    var M = global.NexusReceptionMoteur;
+    if (!M || typeof M.ligneGardeLeDrapeau !== 'function') return true;
+    return M.ligneGardeLeDrapeau(ligne, M.decisionsDeLaLigne(decisions, ligne.id));
+  }
+
   async function chargerLivraisonsDocumentaires(client, siteId, dateDebutIncluse, dateFinExclue) {
     var zero = { go: 0, sp95: 0, gnr: 0 };
     if (!dateDebutIncluse || !dateFinExclue || dateDebutIncluse >= dateFinExclue) {
@@ -78,13 +99,14 @@
     var ids = visites.map(function (v) { return v.id; });
     var resultats = await Promise.all([
       client.from('carburant_reception_visite_lignes')
-        .select('visite_id,carburant,quantite_bl_l,statut')
+        .select('id,visite_id,carburant,quantite_bl_l,statut')
         .in('visite_id', ids),
       client.from('carburant_reception_mesures')
         .select('visite_id,carburant,cuve_id,jaugeage_avant_l,jaugeage_apres_l')
         .in('visite_id', ids),
+      chargerDecisionsReception(client, ids),
     ]);
-    var qLignes = resultats[0], qMesures = resultats[1];
+    var qLignes = resultats[0], qMesures = resultats[1], decisionsReception = resultats[2] || [];
     if (qLignes.error || qMesures.error) {
       console.error('P0 — détail réceptions documentaires:', qLignes.error || qMesures.error);
       return { volumes: zero, ambigus: { global: true }, aRapprocher: {}, visites: visites, aDesVisites: true, error: qLignes.error || qMesures.error };
@@ -115,7 +137,7 @@
     var aRapprocher = {};
     lignes.forEach(function (l) {
       if (visitesAmbigues.has(l.visite_id) && l.carburant) ambigus[l.carburant] = true;
-      if (l.statut === 'a_rapprocher' && l.carburant) aRapprocher[l.carburant] = true;
+      if (l.statut === 'a_rapprocher' && l.carburant && ligneGardeLeDrapeauCommande(l, decisionsReception)) aRapprocher[l.carburant] = true;
     });
 
     var volumes = { go: 0, sp95: 0, gnr: 0 };

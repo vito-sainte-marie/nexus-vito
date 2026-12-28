@@ -45,7 +45,7 @@
 <script defer src="nexus-verify-moteur.js?v=20261129-1900"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
 <script defer src="nexus-carburant-commande-donnees-core.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-coherence-v1.js?v=20261130-1000"></script>
+<script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
 <!-- Cadrage risques Phase 5 (18/08/2026, tâche #234) — 1er écran Carburants
@@ -56,8 +56,8 @@
 <script defer src="nexus-risques-moteur.js?v=20261217fdj"></script>
 <script defer src="nexus-ecarts-donnees.js?v=20260904-0104"></script>
 <script defer src="nexus-risques-donnees.js?v=20261217fdj"></script>
-<script defer src="nexus-reception-moteur.js?v=20260904-0104"></script>
-<script defer src="nexus-reception-donnees.js?v=20260904-0104"></script>
+<script defer src="nexus-reception-moteur.js?v=20261228-decision"></script>
+<script defer src="nexus-reception-donnees.js?v=20261228-decision"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <style>
   :root{
@@ -284,6 +284,19 @@
   .qualite-reception-carte{background:var(--panel-raised); border:1px solid var(--hairline); border-radius:12px; padding:12px 14px; margin-bottom:8px;}
   .qualite-reception-ligne{display:flex; justify-content:space-between; align-items:baseline; padding:5px 0; border-bottom:1px solid var(--hairline); font-size:12px;}
   .qualite-reception-ligne:last-child{border-bottom:none;}
+  /* Décision sur une ligne à rapprocher (RECEPTION-ECART-DECISION) : mêmes jetons que les cartes de réception, aucune couleur nouvelle. */
+  .rd-bloc{margin-top:8px; padding-top:8px; border-top:1px solid var(--hairline);}
+  .rd-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;}
+  .rd-actions .btn-sec{flex:1 1 150px; justify-content:center; text-align:center;}
+  .rd-decision{font-size:12px; line-height:1.5; color:var(--text); overflow-wrap:anywhere;}
+  .rd-note{font-size:11.5px; line-height:1.5; color:var(--text-mid); margin-top:6px; overflow-wrap:anywhere;}
+  .rd-panneau{margin-top:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--panel);}
+  .rd-choix{display:flex; align-items:center; gap:10px; min-height:44px; font-size:12.5px; color:var(--text); cursor:pointer;}
+  .rd-choix input{width:20px; height:20px; flex:none;}
+  .rd-champ{width:100%; min-height:44px; box-sizing:border-box; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:10px 12px; color:var(--text); font-family:var(--sans); font-size:13px;}
+  .rd-erreur{margin-top:8px; font-size:12px; color:var(--red); line-height:1.4;}
+  .rd-historique{margin:6px 0 0; padding:0; list-style:none; font-size:11px; color:var(--text-mid); line-height:1.5;}
+  .rd-historique li{padding:3px 0; border-top:1px solid var(--hairline); overflow-wrap:anywhere;}
   .qualite-reception-badge{font-family:var(--mono); font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; text-transform:uppercase;}
 
   /* Sprint C6 "Pilotage" (17/08/2026, audit §10.1) — modale "Relevé de
@@ -1377,6 +1390,9 @@
     const delta = Number(ligne.delta_l);
     if (ligne.statut === 'coherente') return { texte: 'Réception cohérente', niveau: 'ok' };
     if (ligne.statut === 'a_rapprocher') {
+      // RECEPTION-ECART-DECISION : une ligne décidée n'est plus « à rapprocher » (statutAfficheLigne, une seule voix).
+      const sa = statutAfficheLigne(ligne, DERNIERE_VISITE);
+      if (sa && sa.decide) return { texte: sa.texte, niveau: sa.code === 'anomalie_confirmee' ? 'attention' : 'ok' };
       const deltaTxt = Number.isFinite(delta) ? ` (${delta >= 0 ? '+' : ''}${Math.round(delta).toLocaleString('fr-FR')} L)` : '';
       return { texte: `À rapprocher${deltaTxt}`, niveau: 'attention' };
     }
@@ -2063,14 +2079,22 @@
   function ligneLectureRapprochement() {
     const lignes = (DERNIERE_VISITE && DERNIERE_VISITE.date_visite === todayISO()) ? (DERNIERE_VISITE.lignes || []) : [];
     if (!lignes.length) return { niveau: 'ok', texte: 'Aucune réception à rapprocher aujourd’hui.' };
-    const aRapprocher = lignes.filter(l => l.statut === 'a_rapprocher');
-    if (!aRapprocher.length) return { niveau: 'ok', texte: 'Réception du jour cohérente avec le jaugeage.' };
-    const details = aRapprocher.map(l => {
+    const detailsDe = (liste) => liste.map(l => {
       const delta = Number(l.delta_l);
       const deltaTxt = Number.isFinite(delta) ? ` ${delta >= 0 ? '+' : ''}${Math.round(delta).toLocaleString('fr-FR')} L` : '';
       return `${COURT_CARBURANT[l.carburant] || l.carburant}${deltaTxt}`;
     }).join(', ');
-    return { niveau: 'attention', texte: `Réception à rapprocher : ${details}.` };
+    // RECEPTION-ECART-DECISION : « à rapprocher » ne liste que les lignes sans décision ; une anomalie confirmée reste au niveau attention.
+    const aRapprocherBrut = lignes.filter(l => l.statut === 'a_rapprocher');
+    const statuts = aRapprocherBrut.map(l => ({ l, sa: statutAfficheLigne(l, DERNIERE_VISITE) }));
+    const aRapprocher = statuts.filter(x => !(x.sa && x.sa.decide)).map(x => x.l);
+    const anomalies = statuts.filter(x => x.sa && x.sa.code === 'anomalie_confirmee').map(x => x.l);
+    if (!aRapprocher.length) {
+      if (anomalies.length) return { niveau: 'attention', texte: `Anomalie confirmée : ${detailsDe(anomalies)}.` };
+      if (aRapprocherBrut.length) return { niveau: 'ok', texte: 'Écart de réception du jour expliqué par le manager.' };
+      return { niveau: 'ok', texte: 'Réception du jour cohérente avec le jaugeage.' };
+    }
+    return { niveau: 'attention', texte: `Réception à rapprocher : ${detailsDe(aRapprocher)}.` };
   }
 
   function ligneLectureAutonomie() {
@@ -3539,6 +3563,137 @@ function htmlEtatCommande(cle, opts) {
     if (chevron) chevron.textContent = SOUS_ACCORDION_QUALITE_OUVERT ? '⌄' : '›';
   }
 
+  // ------------------------------------------------------------
+  // DÉCISION SUR UNE LIGNE « À RAPPROCHER » (RECEPTION-ECART-DECISION, fiche 744). Le constat n'est jamais modifié : la décision est une
+  // ligne de carburant_reception_decisions (ajout seul), lue avec la visite. Aucune formule ici : statutAffiche, decisionEnVigueur, la
+  // validation de saisie et les libellés viennent du moteur de réception. La page est réservée au manager et au gérant (nexusRequireGestion) ;
+  // le serveur contrôle le rôle réel dans chaque fonction. Table absente (migration pas appliquée) : aucun bouton, comportement actuel.
+  // ------------------------------------------------------------
+  function statutAfficheLigne(ligne, visite) {
+    if (!ligne || !global_NexusReceptionDonnees_disponible() || typeof NexusReceptionMoteur.statutAffiche !== 'function') return null;
+    const decisions = NexusReceptionMoteur.decisionsDeLaLigne((visite && visite.decisions) || [], ligne.id);
+    const d = NexusReceptionMoteur.decisionEnVigueur(decisions);
+    const prenom = d && visite && visite.prenomsDecision ? visite.prenomsDecision[d.decide_par] : null;
+    return NexusReceptionMoteur.statutAffiche(ligne, decisions, prenom);
+  }
+
+  function blocDecisionLigneHTML(ligne, visite) {
+    if (!ligne || !visite || !visite.decisionsDisponibles || ligne.statut !== 'a_rapprocher') return '';
+    const M = NexusReceptionMoteur;
+    const sa = statutAfficheLigne(ligne, visite);
+    const toutes = M.decisionsDeLaLigne(visite.decisions || [], ligne.id);
+    const idL = echapperTexte(ligne.id);
+    if (sa && sa.decide) {
+      const seuil = sa.decision.constat && sa.decision.constat.seuil_pct != null ? ` pour un seuil de ${String(sa.decision.constat.seuil_pct).replace('.', ',')} %` : '';
+      const ratio = ligne.delta_ratio != null ? `, ${(Number(ligne.delta_ratio) * 100).toFixed(1).replace('.', ',')} %` : '';
+      const historique = toutes.length > 1 ? `<ul class="rd-historique" aria-label="Historique des décisions de cette ligne">${toutes.map(d => {
+        const qui = (visite.prenomsDecision || {})[d.decide_par];
+        const lib = d.type === 'annulation' ? `Décision annulée : ${echapperTexte(d.commentaire || '')}` : echapperTexte(M.texteDecision(d, qui));
+        return `<li>${lib}${d.type === 'annulation' ? echapperTexte(` (${qui ? qui + ', ' : ''}${(d.decide_le || '').slice(8, 10)}/${(d.decide_le || '').slice(5, 7)})`) : ''}</li>`;
+      }).join('')}</ul>` : '';
+      return `<div class="rd-bloc" data-rd-ligne="${idL}">
+        <div class="rd-decision">${echapperTexte(sa.detail)}${sa.decision.commentaire && sa.code === 'anomalie_confirmee' ? `<br>${echapperTexte(sa.decision.commentaire)}` : ''}</div>
+        <div class="rd-note">Constat d'origine conservé : ${echapperTexte(sa.constatOrigine.toLowerCase())}${echapperTexte(ratio)}${echapperTexte(seuil)}.</div>
+        ${historique}
+        <div class="rd-actions"><button type="button" class="btn-sec" data-rd="annuler" data-rd-decision="${echapperTexte(sa.decision.id)}" data-rd-ligne="${idL}">Corriger cette décision</button></div>
+        <div id="rdPanneau_${idL}"></div>
+      </div>`;
+    }
+    return `<div class="rd-bloc" data-rd-ligne="${idL}">
+      <div class="rd-actions">
+        <button type="button" class="btn-sec" data-rd="expliquer" data-rd-ligne="${idL}">Écart expliqué</button>
+        <button type="button" class="btn-sec" data-rd="anomalie" data-rd-ligne="${idL}">Anomalie confirmée</button>
+      </div>
+      <div class="rd-note">Erreur de jaugeage ? Corrigez le relevé : la ligne de réception reste à rapprocher tant qu'une décision n'est pas prise.</div>
+      <div class="rd-actions"><button type="button" class="btn-sec" data-rd="corriger-releve">Corriger un relevé ›</button></div>
+      <div id="rdPanneau_${idL}"></div>
+    </div>`;
+  }
+
+  function ligneEtVisiteDeDecision(ligneId) {
+    const visites = [DERNIERE_VISITE, MODALE_VISITE_RECEPTION].filter(Boolean);
+    for (const v of visites) { const l = (v.lignes || []).find(x => x.id === ligneId); if (l) return { ligne: l, visite: v }; }
+    return null;
+  }
+
+  function ouvrirPanneauDecision(ligneId, mode, decisionId) {
+    const zone = document.getElementById('rdPanneau_' + ligneId);
+    if (!zone) return;
+    const M = NexusReceptionMoteur;
+    let corps = '';
+    if (mode === 'expliquer') {
+      corps = `<fieldset style="border:none;margin:0;padding:0;"><legend class="rd-note" style="margin:0 0 4px;">Motif de l'écart</legend>${Object.keys(M.MOTIFS_DECISION_ECART).map((k, i) => `
+        <label class="rd-choix"><input type="radio" name="rdMotif_${ligneId}" value="${k}"${i === 0 ? ' checked' : ''}> <span>${echapperTexte(M.MOTIFS_DECISION_ECART[k].charAt(0).toUpperCase() + M.MOTIFS_DECISION_ECART[k].slice(1))}</span></label>`).join('')}</fieldset>
+        <label class="rd-note" id="rdPrecisionBloc_${ligneId}" style="display:none;">Précision (140 caractères au plus)<input type="text" class="rd-champ" id="rdTexte_${ligneId}" maxlength="140"></label>`;
+    } else if (mode === 'anomalie') {
+      corps = `<label class="rd-note">Commentaire obligatoire (300 caractères au plus)<textarea class="rd-champ" id="rdTexte_${ligneId}" rows="3" maxlength="300"></textarea></label>`;
+    } else {
+      corps = `<label class="rd-note">Pourquoi corrigez-vous cette décision ? (obligatoire)<textarea class="rd-champ" id="rdTexte_${ligneId}" rows="2" maxlength="300"></textarea></label>`;
+    }
+    zone.innerHTML = `<div class="rd-panneau">${corps}
+      <div class="rd-erreur" id="rdErreur_${ligneId}" role="alert"></div>
+      <div class="rd-actions">
+        <button type="button" class="btn-sec" data-rd="enregistrer" data-rd-mode="${mode}" data-rd-ligne="${echapperTexte(ligneId)}" data-rd-decision="${echapperTexte(decisionId || '')}">${mode === 'annuler' ? 'Annuler la décision' : 'Enregistrer la décision'}</button>
+        <button type="button" class="btn-sec" data-rd="fermer" data-rd-ligne="${echapperTexte(ligneId)}">Ne pas enregistrer</button>
+      </div></div>`;
+    if (mode === 'expliquer') {
+      const maj = () => {
+        const v = (zone.querySelector('input[type=radio]:checked') || {}).value;
+        const b = document.getElementById('rdPrecisionBloc_' + ligneId);
+        if (b) b.style.display = v === 'autre' ? 'block' : 'none';
+      };
+      zone.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', maj));
+      maj();
+    }
+  }
+
+  async function enregistrerDecision(ligneId, mode, decisionId) {
+    const M = NexusReceptionMoteur, D = NexusReceptionDonnees;
+    const erreur = document.getElementById('rdErreur_' + ligneId);
+    const texte = (document.getElementById('rdTexte_' + ligneId) || {}).value || '';
+    const dire = (m) => { if (erreur) erreur.textContent = m; };
+    dire('');
+    let res;
+    const contexte = ligneEtVisiteDeDecision(ligneId);
+    if (mode === 'annuler') {
+      const v = M.validerMotifAnnulation(texte);
+      if (!v.ok) { dire(v.message); return; }
+      res = await D.annulerDecision(nexusClient, decisionId, v.motif);
+    } else {
+      const motif = (document.querySelector('input[name="rdMotif_' + ligneId + '"]:checked') || {}).value;
+      const v = M.validerSaisieDecision({ type: mode === 'expliquer' ? 'ecart_explique' : 'anomalie_confirmee', motif, commentaire: texte });
+      if (!v.ok) { dire(v.message); return; }
+      res = await D.deciderEcart(nexusClient, ligneId, v);
+    }
+    if (!res.ok) { dire(res.message); return; }
+    if (contexte) await rechargerApresDecision(contexte.visite.id);
+  }
+
+  let MODALE_VISITE_RECEPTION = null;
+  async function rechargerApresDecision(visiteId) {
+    const visite = await NexusReceptionDonnees.chargerVisiteDetail(nexusClient, visiteId);
+    if (!visite) return;
+    if (DERNIERE_VISITE && DERNIERE_VISITE.id === visiteId) { DERNIERE_VISITE = visite; await chargerEtRendreQualiteReceptions(); }
+    if (MODALE_VISITE_RECEPTION && MODALE_VISITE_RECEPTION.id === visiteId) renderReleveReceptionModal(visite);
+    if (CONTROLE_CTX) renderLectureNexus();
+    rafraichirNoteTerrainLivraison();
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-rd]') : null;
+    if (!b) return;
+    const action = b.dataset.rd, ligneId = b.dataset.rdLigne;
+    if (action === 'expliquer' || action === 'anomalie') ouvrirPanneauDecision(ligneId, action);
+    else if (action === 'annuler') ouvrirPanneauDecision(ligneId, 'annuler', b.dataset.rdDecision);
+    else if (action === 'fermer') { const z = document.getElementById('rdPanneau_' + ligneId); if (z) z.innerHTML = ''; }
+    else if (action === 'enregistrer') enregistrerDecision(ligneId, b.dataset.rdMode, b.dataset.rdDecision);
+    else if (action === 'corriger-releve') {
+      if (typeof fermerControleModal === 'function') fermerControleModal();
+      const cible = document.getElementById('btnCorrigerReleve');
+      if (cible) { cible.scrollIntoView({ block: 'center' }); cible.click(); }
+    }
+  });
+
   async function chargerEtRendreQualiteReceptions() {
     const zone = document.getElementById('qualiteReceptionsZone');
     if (!zone || !global_NexusReceptionDonnees_disponible()) { if (zone) zone.innerHTML = ''; return; }
@@ -3560,7 +3715,7 @@ function htmlEtatCommande(cle, opts) {
     const enTete = `<div class="section-note" style="margin:0 0 4px;">Visite du ${dateTxt}${visite.transporteur ? ` — ${visite.transporteur}` : ''}${visite.statut === 'terminee_avec_derogation' ? ' · dérogation manager tracée' : ''}${mentionRegularisation(visite)}</div>`;
 
     const cartesCarburant = (visite.lignes || []).map(ligne => {
-      const libelle = M.libelleStatutReception(ligne.statut);
+      const libelle = statutAfficheLigne(ligne, visite) || M.libelleStatutReception(ligne.statut);
       const c = NIVEAU_COULEUR[libelle.niveau] || NIVEAU_COULEUR.attente;
       const mesuresLignes = (visite.mesures || []).filter(m => m.carburant === ligne.carburant).map(m => `
         <div class="qualite-reception-ligne">
@@ -3579,6 +3734,7 @@ function htmlEtatCommande(cle, opts) {
             <span>Statut</span>
             <span class="qualite-reception-badge" style="color:${c.c}; background:${c.f};">${libelle.texte}</span>
           </div>
+          ${blocDecisionLigneHTML(ligne, visite)}
         </div>`;
     }).join('');
 
@@ -3865,9 +4021,10 @@ function htmlEtatCommande(cle, opts) {
   function renderReleveReceptionModal(visite) {
     const modal = document.getElementById('controleModal');
     const M = NexusReceptionMoteur;
+    MODALE_VISITE_RECEPTION = visite;
     const dateTxt = formaterDateFrCourt(visite.date_visite);
     const lignesHTML = (visite.lignes || []).map(ligne => {
-      const libelle = M.libelleStatutReception(ligne.statut);
+      const libelle = statutAfficheLigne(ligne, visite) || M.libelleStatutReception(ligne.statut);
       const c = NIVEAU_COULEUR[libelle.niveau] || NIVEAU_COULEUR.attente;
       return `
         <div class="controle-carburant-bloc">
@@ -3879,6 +4036,7 @@ function htmlEtatCommande(cle, opts) {
           <div class="controle-ligne"><span>Compartiments déclarés</span><span>${fmtL(ligne.quantite_compartiments_l)}</span></div>
           <div class="controle-ligne"><span>Total mesuré (jaugeage)</span><span>${ligne.quantite_mesuree_l != null ? fmtL(ligne.quantite_mesuree_l) : '—'}</span></div>
           <div class="controle-ligne"><span>Écart mesuré / prévu</span><span>${M.texteEcart(ligne.delta_l, ligne.delta_ratio)}</span></div>
+          ${blocDecisionLigneHTML(ligne, visite)}
           ${global_NexusReceptionDonnees_disponible() ? `<div class="controle-cause" id="signatureLigne_${ligne.carburant}">Comparaison au profil du site…</div>` : ''}
           ${ligne.cout_achat_par_litre != null
             ? `<div class="controle-ligne"><span>Prix d'achat appliqué</span><span>${Number(ligne.cout_achat_par_litre).toFixed(3)} €/L</span></div>
