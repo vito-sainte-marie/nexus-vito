@@ -3467,7 +3467,7 @@
       "objets_constates": [],
       "procedure": "supabase/retours/20261228170000_retour_carburant_reception_decisions.sql",
       "valide_par": "A FAIRE par Guardian",
-      "trace": "RECEPTION-ECART-DECISION, migration, retour arriere et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres lecture des requetes de structure et application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : 222bc2efb8900c10133d6b419e7ee4b7c76268ec (git hash-object du fichier, a reverifier apres tout changement).",
+      "trace": "RECEPTION-ECART-DECISION, migration, retour arriere et epreuves seuls, sans base. Le champ mesure est A FAIRE par Guardian apres lecture des requetes de structure et application sur Test ; la garde rend MESURE_ABSENTE d ici la. Blob de la migration a mesurer : b12ec2e81e08bbffe374aab3fa2c3f014512676b (git hash-object du fichier, a reverifier apres tout changement).",
       "prochaine_action": "Lecture de securite (requetes de structure de la fiche, section 14) et application sur Test par Guardian, mesures de la PR, puis remplissage de mesure et de valide_par. Production : GO ecrit du gerant, migration avant code."
     }
   },
