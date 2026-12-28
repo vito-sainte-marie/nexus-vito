@@ -338,6 +338,7 @@ function epreuves(Mx, Dx, nomMutant) {
   const rj = rejouerJours({ jours: ['2026-12-28', '2026-12-29', '2026-12-30'], stock: { go: 20000, sp95: 15000 }, cfg: cfgN });
   t('28/12 : annonce du pont sans anticipation', rj[0].pont && rj[0].pont.dernierJourCommandeISO === '2026-12-30' && rj[0].pont.jourConseilleISO === '2026-12-29' && rj[0].pont.livraisonApresPontISO === '2027-01-04' && rj[0].pont.anticipation === false && rj[0].go === 'a_anticiper' && rj[0].cmd === null);
   t('29/12 : anticipation d un jour, besoin de pont positif', rj[1].pont && rj[1].pont.anticipation === true && rj[1].pont.besoinPontL > 0 && rj[1].go === 'moment_ideal' && rj[1].cmd && rj[1].cmd.go > 0 && rj[1].cmd.sp95 > 0, JSON.stringify(rj[1].cmd));
+  t('29/12 : la livraison du jour conseille est celle de mercredi 30', rj[1].pont && rj[1].pont.livraisonConseilleeISO === '2026-12-30' && rj[1].pont.livraisonDernierISO === '2026-12-31');
   t('30/12 : dernier creneau, pas de jour conseille', rj[2].pont && rj[2].pont.dernierJourCommandeISO === '2026-12-30' && rj[2].pont.jourConseilleISO === null && rj[2].pont.anticipation === false);
   const sansN = rejouerJours(CAS.rejeu_28_12_sans_N);
   t('28/12 sans parametre : identique a la production', resume(sansN) === resumeProd(ATTENDU_PROD.rejeu_28_12_sans_N));
@@ -466,6 +467,37 @@ function controlerMigration(sql, retour, nomMutant) {
   return res;
 }
 
+// ---- Carte « Prochaine commande » : la fonction pure de la page est extraite et executee (trois cas de la fiche).
+function chargerCarte(transformer) {
+  const page = lire('NEXUS-Carburants-Pilotage-v1.html');
+  let src = page.slice(page.indexOf('function groupesDatesConsecutives'), page.indexOf('function renderCommandeCarburant'));
+  if (transformer) src = transformer(src);
+  const ctx = contexte();
+  vm.runInContext("const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']; const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];"
+    + "function formaterDateFrAvecJour(iso){const d=new Date(iso+'T12:00:00Z');const j=d.getUTCDate();return JOURS[d.getUTCDay()]+' '+(j===1?'1er':j)+' '+MOIS[d.getUTCMonth()];}" + src + ';this.f=construireBlocPontHTML;', ctx);
+  return ctx.f;
+}
+function controlerCarte(f, nomMutant) {
+  const res = []; const t = (nom, cond) => { if (nomMutant) { if (!cond) res.push(nom); } else verifier(nom, cond); };
+  const pont = { dernierJourCommandeISO: '2026-12-30', jourConseilleISO: '2026-12-29', livraisonConseilleeISO: '2026-12-30', livraisonDernierISO: '2026-12-31', livraisonApresPontISO: '2027-01-04', anticipation: true };
+  const base = { config: { cutoff_heure: '11:00' }, dateISO: '2026-12-29' };
+  const ordinaire = f({ ...base, parCarburant: { go: { avantPont: null } }, fermeturesAVenirISO: [] });
+  t('carte ordinaire : rien de plus, pas un mot', ordinaire === '');
+  const anticip = f({ ...base, parCarburant: { go: { avantPont: pont } }, fermeturesAVenirISO: [] });
+  t('carte pont : badge du dernier creneau', /Dernier créneau avant lundi 4 janvier/.test(anticip));
+  t('carte pont : phrase de decision le jour conseille', /Commander mardi 29 décembre avant 11 h/.test(anticip));
+  t('carte pont : limite, livraison du jour conseille et de repli', /Au plus tard mercredi 30 décembre avant 11 h\. Livraison prévue mercredi 30 décembre \(jeudi 31 décembre si vous commandez mercredi 30 décembre\)/.test(anticip), anticip);
+  t('carte pont : la raison nomme la periode sans livraison', /Aucune livraison possible du vendredi 1er janvier au dimanche 3 janvier/.test(anticip));
+  const annonce = f({ ...base, parCarburant: { go: { avantPont: { ...pont, anticipation: false } } }, fermeturesAVenirISO: [] });
+  t('annonce sans anticipation : pas de phrase « Commander »', annonce.includes('Dernier créneau') && !/Commander /.test(annonce.replace(/Commander \S+ \S+ \S+ laisse/, '')) && !/<strong>/.test(annonce));
+  const ferme = f({ ...base, parCarburant: {}, fermeturesAVenirISO: ['2027-01-01'] });
+  t('carte fermeture : bandeau du jour', /Fermeture saisie : vendredi 1er janvier\. Ventes prévues ce jour : 0 L\. Aucune commande ni livraison ce jour\./.test(ferme), ferme);
+  const deux = f({ ...base, parCarburant: {}, fermeturesAVenirISO: ['2027-02-15', '2027-02-16'] });
+  t('carte fermeture de deux jours : une seule phrase, au pluriel', /du lundi 15 février au mardi 16 février/.test(deux) && (deux.match(/Fermeture saisie/g) || []).length === 1);
+  t('carte : aucun mot d urgence invente', !/urgent|critique/i.test(anticip + ferme));
+  return res;
+}
+
 // ---- Cablage statique : pages, versions, qualification, aucune ecriture dans les pages gelees.
 function controlerCablage() {
   const pil = lire('NEXUS-Carburants-Pilotage-v1.html'), par = lire('NEXUS-Parametres-Station-v1.html'), core = lire('nexus-carburant-commande-donnees-core.js');
@@ -474,7 +506,7 @@ function controlerCablage() {
   verifier('Pilotage : aucun mot d urgence invente', !/cp-pont[\s\S]{0,1500}(urgent|critique)/i.test(pil.slice(pil.indexOf('function construireBlocPontHTML'), pil.indexOf('function renderCommandeCarburant'))));
   verifier('Parametres Station : carte des fermetures et appels aux deux fonctions', /id="cardFermetures"/.test(par) && /rpc\('carburant_fermeture_poser'/.test(par) && /rpc\('carburant_fermeture_annuler'/.test(par));
   verifier('Parametres Station : la page n ecrit pas dans la table (ni insert ni update direct)', !/from\('station_fermetures'\)\s*\.\s*(insert|update|delete|upsert)/.test(par));
-  verifier('Parametres Station : reserve manager et gerant, formulaire masque sinon', /employee\.role === 'manager' \|\| employee\.role === 'gerant'/.test(par));
+  verifier('Parametres Station : page deja reservee a la gestion, aucune seconde regle de role copiee dans la carte', /nexusRequireGestion\(employee\)/.test(par) && !/initFermeturesStation[\s\S]{0,4000}employee\.role/.test(par));
   verifier('donnees : la table n est lue qu en select', /from\('station_fermetures'\)\s*\n?\s*\.select/.test(core) && !/from\('station_fermetures'\)\s*\.\s*(insert|update|delete|upsert)/.test(core));
   verifier('donnees : inventaire_calendrier_site toujours lue pour les feries seulement', /\.eq\('type', 'ferie'\)/.test(core));
   for (const page of ['NEXUS-Brief-v1.html', 'NEXUS-Carburants-Pilotage-v1.html']) verifier(page + ' : version du moteur incrementee', /nexus-carburant-commande-moteur\.js\?v=20261228-ponts/.test(lire(page)));
@@ -493,6 +525,7 @@ const ret = lire('supabase/retours/20261228150000_retour_station_fermetures.sql'
   await epreuves(chargerMoteur(), chargerDonnees(), null);
   controlerMigration(mig, ret, null);
   controlerCablage();
+  controlerCarte(chargerCarte(), null);
 
   // ---- Mutants : chacun doit faire rougir au moins une epreuve.
   const mutants = [
@@ -532,6 +565,8 @@ const ret = lire('supabase/retours/20261228150000_retour_station_fermetures.sql'
     ['migration : l insertion directe n exige plus le role', 'sql', s => s.replace(`and (select current_employee_role()) = any (array['manager', 'gerant']))`, `and true)`)],
     ['migration : inventaire_calendrier_site est modifiee', 'sql', s => s + '\ninsert into public.inventaire_calendrier_site (site, date, type) values (\'x\', current_date, \'ferie\');\n'],
     ['migration : cascade a la suppression', 'sql', s => s.replace('references public.sites(site_id),', 'references public.sites(site_id) on delete cascade,')],
+    ['carte : l anticipation s affiche meme sans anticipation', 'carte', s => muter(s, "${anticipation && conseil ? `<div class=\"cp-pont-ligne\"><strong>", "${conseil ? `<div class=\"cp-pont-ligne\"><strong>")],
+    ['carte : le bandeau de fermeture disparait', 'carte', s => muter(s, "Fermeture saisie : ${qui}.", "${qui}.")],
     ['retour : ne refuse plus de supprimer une table pleine', 'retour', null],
   ];
   let survivants = 0;
@@ -539,6 +574,7 @@ const ret = lire('supabase/retours/20261228150000_retour_station_fermetures.sql'
     let rouges;
     if (cible === 'moteur') rouges = await epreuves(chargerMoteur(f), chargerDonnees(), nom);
     else if (cible === 'donnees') rouges = await epreuves(chargerMoteur(), chargerDonnees(f), nom);
+    else if (cible === 'carte') rouges = controlerCarte(chargerCarte(f), nom);
     else if (cible === 'sql') rouges = controlerMigration(f(mig), ret, nom);
     else rouges = controlerMigration(mig, ret.replace(/raise exception 'retour_refuse/, "raise notice 'retour_refuse"), nom);
     if (!rouges || !rouges.length) { survivants++; ko++; console.error('ECHEC : mutant survivant : ' + nom); } else ok++;

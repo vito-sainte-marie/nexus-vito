@@ -726,7 +726,7 @@
       </button>
       <div class="psec-body">
 
-    <!-- Fermetures de la station (COMMANDE-CARBURANT-PONTS, fiche #745). Table station_fermetures, ajout seul : poser et annuler
+    <!-- Fermetures de la station (COMMANDE-CARBURANT-PONTS, fiche 745). Table station_fermetures, ajout seul : poser et annuler
          passent par deux fonctions SECURITY INVOKER dont le rôle (manager, gérant) est contrôlé côté serveur. Sans la migration,
          la carte le dit et se tait (repli silencieux). -->
     <div class="card" id="cardFermetures">
@@ -2631,7 +2631,8 @@
     const MOTIFS = { ferie: 'Jour férié', travaux: 'Travaux', inventaire: 'Inventaire', autre: 'Autre' };
     const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-    const droit = employee.role === 'manager' || employee.role === 'gerant';
+    // La page est déjà réservée à la gestion (nexusRequireGestion) : aucune seconde règle de rôle ici, le serveur décide (droit_refuse).
+    const droit = true;
     let disponible = true;
     const long = (iso) => { const d = new Date(iso + 'T12:00:00Z'); const j = d.getUTCDate(); return JOURS[d.getUTCDay()] + ' ' + (j === 1 ? '1er' : j) + ' ' + MOIS[d.getUTCMonth()]; };
     const court = (ts) => { const d = new Date(ts); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };

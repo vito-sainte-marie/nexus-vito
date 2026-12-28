@@ -1422,6 +1422,7 @@
       return {
         dernierJourCommandeISO: jours[kd].jourISO,
         jourConseilleISO: veille ? veille.jourISO : null,
+        livraisonConseilleeISO: veille ? veille.livraisonISO : null,
         livraisonDernierISO: L,
         livraisonApresPontISO: suivante,
         joursSansLivraison: sansLivraison,

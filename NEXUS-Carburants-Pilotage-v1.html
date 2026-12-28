@@ -2506,8 +2506,8 @@ function htmlEtatCommande(cle, opts) {
       html += `<div class="cp-pont" id="cpPontBloc">
         <span class="cp-pont-titre">Dernier créneau avant ${dateTexte(pont.livraisonApresPontISO)}</span>
         ${anticipation && conseil ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
-        <div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.</div>
-        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil ? `. Commander ${dateTexte(conseil)} laisse le créneau suivant en rattrapage.` : '.'}</div>
+        <div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>
+        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
       </div>`;
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
