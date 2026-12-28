@@ -1,6 +1,6 @@
 # En-têtes à photo sur grand écran : fiche de conception (v2)
 
-Statut : fiche de conception et maquette, sans code de page, sans migration, rien exécuté contre une base. Demande de Guardian, commentaire 8130130148 sur #409 (lot ENTETES-GRAND-ECRAN, demande du gérant du 27/12/2026). **Version 2** : revue de Guardian sur la PR 735 (commentaire 8132959433) : la v1 proposait une photo plein cadre en `cover`, qui recadre fortement les sources en 3:1 ; la v2 reprend le **volet de Tempo**. La v1 reste dans l'historique de la branche (`8dd0e7e1`).
+Statut : fiche de conception et maquette (livrée avec le lot de code 1 d'ENTETES-GRAND-ECRAN, GO du gérant du 27/12/2026), sans code de page, sans migration, rien exécuté contre une base. Demande de Guardian, commentaire 8130130148 sur #409 (lot ENTETES-GRAND-ECRAN, demande du gérant du 27/12/2026). **Version 2** : revue de Guardian sur la PR 735 (commentaire 8132959433) : la v1 proposait une photo plein cadre en `cover`, qui recadre fortement les sources en 3:1 ; la v2 reprend le **volet de Tempo**. La v1 reste dans l'historique de la branche (`8dd0e7e1`).
 
 Base de lecture : `origin/production`, tête `2b08ee35` (PR 733 fusionnée). Les numéros de ligne sont ceux de cette tête.
 
@@ -74,6 +74,8 @@ Maquette : `docs/conception/maquettes/entetes-grand-ecran-2026-12-27.html` (auto
 - Le mécanisme de Tempo vit dans `CSS_ENTETE` du module `nexus-banniere-station.js` (l.114-137) et dépend de **la bascule** `body.nexus-desktop` et du sélecteur `.header>.am-banniere`. Il n'atteint que les pages qui injectent ce module (Tempo, Cockpit, Pulse, Paye, Carburants, FDJ Manager, Verify, Contrôle inventaire). Produits, Campagne, Dates courtes, Journal et Capital ont leur propre CSS et ne peuvent pas l'utiliser sans règle par page.
 - `nexus-entete-photo.css` est déjà partagée (Mise en route, Paramètres Station), porte déjà `container-type:inline-size` (la disposition suit **la largeur de l'en-tête**, pas la fenêtre ni la bascule), le `<picture class="nx-photo">`, les jetons de zone et la bande 3:1 de téléphone.
 - `nexus-entete.css` reste intacte : elle décrit l'en-tête sans photo.
+
+**Correction de Guardian (8133221247), appliquée au code du lot 1 : le texte est EN HAUT, comme Tempo** (marges de `.nx-entete`, 28 28 22), et non calé en bas. Le bloc ci-dessous et la maquette montrent encore le calage en bas ; la règle livrée est dans `nexus-entete-photo.css` (lot 1, PR du lot).
 
 **Le bloc v2** (remplace le bloc actuel de 640 px, qui mettait la photo plein cadre derrière le texte) :
 

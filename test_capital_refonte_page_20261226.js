@@ -653,7 +653,7 @@ const rep = (x) => Object.assign({}, REP_PLEIN, x);
   // ---- 7i. bandeau : composant partagé, image 1600 par thème, repli sans image
   assert.deepStrictEqual(Object.assign({}, g.appels.banniere.photos), { jour: 'assets/capital/capital-banniere-jour-1600.webp', nuit: 'assets/capital/capital-banniere-nuit-1600.webp' });
   ['jour', 'nuit'].forEach(t => ['800', '1200', '1600'].forEach(w => assert.ok(fs.existsSync(path.join(D, 'assets/capital/capital-banniere-' + t + '-' + w + '.webp')), 'image ' + t + ' ' + w)));
-  assert.ok(/<header class="eh" id="entete">\s*<div class="ph" id="bandeau"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
+  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
   assert.ok(!/nexus-banniere-station\.js[\s\S]{0,40}\bphotos\b/.test(PAGE) && !/\.photos\s*=/.test(PAGE), 'le composant partagé n\'est pas étendu');
   assert.ok(!lireSansEspaces('nexus-banniere-station.js').includes('capital'), 'nexus-banniere-station.js ne nomme pas Capital (module non étendu)');
   function lireSansEspaces(f) { return lire(f); }
@@ -689,8 +689,8 @@ const rep = (x) => Object.assign({}, REP_PLEIN, x);
   assert.ok(/--t-bg:#07131E/.test(CSS) && /IBM Plex Sans/.test(CSS) && /IBM Plex Mono/.test(CSS), 'jetons Tempo et Plex');
   assert.ok(/nexus-theme\.js/.test(PAGE) && /nexus-badge-etat\.js/.test(PAGE), 'thème Jour et Nuit, jetons d\'état');
   assert.ok(!/class="tabbar"|☰ Menu/.test(PAGE), 'barre d\'onglets et ancien en-tête retirés');
-  assert.ok(/<h1 class="titre">Capital NEXUS<\/h1>/.test(PAGE) && /NEXUS · PILOTER/.test(PAGE) && /Valeur estimée de vos décisions validées/.test(PAGE), 'en-tête : surtitre, titre, sous-titre de la maquette');
-  assert.ok(/\.eh \.corps\{[^}]*max-width:50%/.test(CSS), 'titre limité à la moitié de la largeur sur téléphone');
+  assert.ok(/<h1 class="nx-titre">Capital NEXUS<\/h1>/.test(PAGE) && /NEXUS · PILOTER/.test(PAGE) && /Valeur estimée de vos décisions validées/.test(PAGE), 'en-tête : surtitre, titre, sous-titre de la maquette');
+  assert.ok(/href="nexus-entete\.css\?v=[\w-]+"/.test(PAGE) && /href="nexus-entete-photo\.css\?v=[\w-]+"/.test(PAGE) && !/\.eh\b|\.ph\b|object-fit|aspect-ratio|am-banniere/.test(CSS), 'en-tête : feuilles partagées, aucune règle de bannière dans la page (GRAND-ECRAN lot 1 ; avant : titre limité à la moitié, écart nommé)');
   assert.ok(/\.puce\{[^}]*border-radius:12px/.test(CSS) && /\.puce\{[^}]*min-height:56px/.test(CSS) && /\.plus\{[^}]*min-height:44px/.test(CSS) && /\.lien\{[^}]*min-height:44px/.test(CSS), 'rayon 12, rectangles 56 px, cibles 44 px');
   assert.ok(/\.puces\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(CSS) && /\.puce\.tout\{grid-column:1 \/ -1\}/.test(CSS) && /repeat\(5,minmax\(0,1fr\)\)/.test(CSS), 'grille de rectangles égaux');
   ok('charte : jetons Tempo, Plex, thème Jour et Nuit, aucun emoji, en-tête de la maquette, cibles 44 px, grille égale');
