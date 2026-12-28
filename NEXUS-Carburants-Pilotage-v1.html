@@ -278,6 +278,7 @@
   /* Ponts et fermetures (COMMANDE-CARBURANT-PONTS) : mêmes jetons que la carte, aucune couleur nouvelle. */
   .cp-pont{margin:0 0 10px; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--panel-raised); font-size:12px; line-height:1.5; color:var(--text);}
   .cp-pont-titre{display:inline-flex; align-items:center; font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid var(--hairline); background:var(--panel); margin-bottom:6px; white-space:normal;}
+  .commande-bandeau + .cp-pont{margin-top:8px;}
   .cp-pont-ligne{margin:2px 0; overflow-wrap:anywhere;}
   .cp-pont-raison{margin:6px 0 0; color:var(--text-mid); font-size:11.5px;}
   .commande-pourquoi{font-size:11.5px; color:var(--text-mid); line-height:1.55; margin-bottom:10px; padding:9px 11px; background:var(--panel-raised); border-radius:10px;}
@@ -345,6 +346,12 @@
      .cloture-overlay/.cloture-modal (FDJ), jamais un nouveau pattern. */
   .controle-overlay{position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; align-items:flex-end; justify-content:center; z-index:300;}
   .controle-modal{position:relative; width:100%; max-width:480px; background:var(--panel); border:1px solid var(--hairline); border-top-left-radius:18px; border-top-right-radius:18px; padding:22px 20px calc(22px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto;}
+  /* 29/12/2026, CARBURANT-HORS-NEXUS-DATE : sur grand écran (700 px et plus) la fenêtre est CENTRÉE verticalement au lieu d'être collée en bas, pour que le calendrier natif (qui s'ouvre vers le bas
+     sous le champ date) reste dans la fenêtre. Le téléphone garde la feuille du bas, inchangée. */
+  @media (min-width:700px){
+    .controle-overlay{align-items:center;}
+    .controle-modal{border-radius:18px; padding-bottom:22px;}
+  }
   .controle-modal-titre{font-family:var(--sans); font-size:16px; font-weight:700; margin-bottom:2px;}
   .controle-modal-soustitre{font-size:11.5px; color:var(--text-dim); margin-bottom:14px;}
   .controle-modal-fermer{position:absolute; top:16px; right:16px; background:none; border:none; color:var(--text-dim); font-size:20px; cursor:pointer; line-height:1;}
@@ -1535,6 +1542,15 @@
   // jourSemaineIso() côté moteur, nexus-carburant-commande-moteur.js) pour ne
   // jamais basculer de jour par arrondi de fuseau sur une date sans heure.
   const JOURS_SEMAINE_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  // 29/12/2026, CARBURANT-FERMETURE-VISIBLE : date en toutes lettres, « vendredi 1er janvier » (le premier du mois s'écrit « 1er »).
+  function formaterDateFrLongue(iso) {
+    if (!iso) return '';
+    const [, m, d] = iso.split('-');
+    const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
+    const jour = parseInt(d, 10);
+    return `${JOURS_SEMAINE_FR[dow]} ${jour === 1 ? '1er' : jour} ${MOIS_LONGS[parseInt(m, 10) - 1]}`;
+  }
   function formaterDateFrAvecJour(iso) {
     if (!iso) return '';
     const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
@@ -2553,7 +2569,9 @@ function htmlEtatCommande(cle, opts) {
     });
     return groupes;
   }
-  function construireBlocPontHTML(ctx) {
+  // `options.courtFermeture` (paliers « confortable » et « à anticiper », 29/12/2026) : les fermetures à venir tiennent en une ligne courte par groupe
+  // (3 au plus), sans chiffres de ventes ni de livraison ; le bloc « Dernier créneau avant … » reste celui du moteur. Sans option : texte inchangé (palier « commander »).
+  function construireBlocPontHTML(ctx, options) {
     if (!ctx) return '';
     const heure = ((ctx.config && ctx.config.cutoff_heure) || '11:00').replace(':', ' h ').replace(/ h 00$/, ' h').trim();
     const evs = Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.avantPont);
@@ -2574,6 +2592,12 @@ function htmlEtatCommande(cle, opts) {
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
     groupesDatesConsecutives(aVenir).slice(0, 3).forEach(g => {
+      if (options && options.courtFermeture) {
+        const longue = formaterDateFrLongue;
+        const quiCourt = g.length === 1 ? longue(g[0]) : `du ${longue(g[0])} au ${longue(g[g.length - 1])}`;
+        html += `<div class="cp-pont cp-fermeture-courte">Fermeture prise en compte : ${quiCourt}.</div>`;
+        return;
+      }
       const qui = g.length === 1 ? dateTexte(g[0]) : `du ${dateTexte(g[0])} au ${dateTexte(g[g.length - 1])}`;
       html += `<div class="cp-pont cp-fermeture">Fermeture saisie : ${qui}. Ventes prévues ${g.length === 1 ? 'ce jour' : 'ces jours'} : 0 L. Aucune commande ni livraison ${g.length === 1 ? 'ce jour' : 'ces jours'}.</div>`;
     });
@@ -2594,7 +2618,7 @@ function htmlEtatCommande(cle, opts) {
     // Palier 1 — confortable : bandeau discret, aucun détail, aucun bouton.
     if (ctx.etatGlobal === 'confortable') {
       const st = ETAT_COMMANDE_STYLE.confortable;
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('confortable')}</span><span>Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant.</span></div>`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('confortable')}</span><span>Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2610,7 +2634,7 @@ function htmlEtatCommande(cle, opts) {
         const j = ev.joursAvantBesoin;
         return `${COURT_CARBURANT[ev.carburant] || ev.carburant} (${j != null ? `commande probable dans ${j} j` : 'échéance non déterminée'})`;
       }).join(' · ');
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -3353,14 +3377,14 @@ function htmlEtatCommande(cle, opts) {
       <button type="button" class="controle-modal-fermer" id="btnFermerFicheCommande" aria-label="Fermer" style="min-width:44px; min-height:44px;">✕</button>
       <div class="controle-modal-titre">Commande passée hors NEXUS</div>
       <div class="controle-modal-soustitre">Saisissez ce qui a été commandé par un autre canal. NEXUS en tiendra compte comme commande en cours.</div>
-      <div class="controle-section-titre">Volumes commandés (laissez vide un carburant non commandé)</div>
-      ${lignes || '<div class="controle-vide">Aucun carburant actif dans la configuration de la station.</div>'}
-      <div class="controle-ligne" style="font-weight:700;"><span>Total</span><span id="ficheCommandeTotal">${fmtL(0)}</span></div>
       <div class="controle-section-titre">Livraison prévue</div>
       <div class="controle-ligne">
         <label for="horsNexusLivraison">Date de livraison</label>
         <input type="date" id="horsNexusLivraison" min="${aujourdhuiISO}" value="" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
       </div>
+      <div class="controle-section-titre">Volumes commandés (laissez vide un carburant non commandé)</div>
+      ${lignes || '<div class="controle-vide">Aucun carburant actif dans la configuration de la station.</div>'}
+      <div class="controle-ligne" style="font-weight:700;"><span>Total</span><span id="ficheCommandeTotal">${fmtL(0)}</span></div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnEnregistrerHorsNexus" style="min-height:44px;">Enregistrer la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnAnnulerHorsNexus" style="min-height:44px;">Annuler</button>
