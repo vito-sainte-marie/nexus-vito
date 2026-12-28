@@ -808,6 +808,7 @@
       <button class="pointzero-toggle-btn" id="btnPointZeroToggle">🎯 Certifier un stock de référence (point zéro)</button>
     </div>
     <button type="button" class="lien-discret" id="btnSimulateurCommandeToggle">Rejouer la recommandation pour une autre date</button>
+    <button type="button" class="lien-discret" id="btnCommandeHorsNexus">Enregistrer une commande passée hors NEXUS</button>
   </div>
   <div class="pointzero-panel" id="simulateurCommandePanel" style="display:none;"></div>
   <div class="pointzero-panel" id="pointZeroPanel" style="display:none;"></div>
@@ -3197,11 +3198,22 @@ function htmlEtatCommande(cle, opts) {
   // "Commande déjà passée par un autre canal" (§33) — évite qu'une
   // recommandation persistante et incorrecte continue de s'afficher alors
   // qu'une commande a bien été passée ailleurs (téléphone, autre outil).
-  async function enregistrerFicheHorsNexus(ctx) {
-    const { volumes, total } = lireVolumesFiche();
+  // Appelée aussi par l'accès « Enregistrer une commande passée hors NEXUS » (sans proposition) :
+  // `options.sansProposition` ajoute la date de livraison saisie et écarte les carburants laissés vides.
+  // Même écriture, aucune autre : une seule règle (article 12.4).
+  async function enregistrerFicheHorsNexus(ctx, options) {
+    const sansProposition = !!(options && options.sansProposition);
+    let { volumes, total } = lireVolumesFiche();
+    let livraisonPrevueLe;
+    if (sansProposition) {
+      const saisie = lireSaisieHorsNexus(volumes);
+      if (saisie.erreur) { afficherStatutFiche(saisie.erreur, 'erreur'); return; }
+      volumes = saisie.volumes; total = saisie.total; livraisonPrevueLe = saisie.livraisonPrevueLe;
+    }
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
     const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(nexusClient, SITE_ID, {
       volumes, total, createdBy: MANAGER_COURANT ? MANAGER_COURANT.id : null,
+      ...(livraisonPrevueLe ? { livraisonPrevueLe } : {}),
     });
     if (resultat && resultat.ok) {
       afficherStatutFiche(`✓ Commande hors NEXUS enregistrée — ${fmtL(total)}.`, 'ok');
@@ -3210,6 +3222,75 @@ function htmlEtatCommande(cle, opts) {
     } else {
       afficherStatutFiche("Échec de l'enregistrement — réessayez.", 'erreur');
     }
+  }
+
+  // ------------------------------------------------------------
+  // ACCÈS « Enregistrer une commande passée hors NEXUS » — toujours visible, avec
+  // ou sans proposition. Même modale, mêmes champs de volume (`commande-fiche-input`)
+  // et même écriture (enregistrerFicheHorsNexus) que la fiche « Proposition NEXUS ».
+  // Volumes vides au départ (une donnée absente n'est pas zéro), carburants ACTIFS
+  // de la station seulement (CUVES_CONFIG).
+  // ------------------------------------------------------------
+  function carburantsActifsCommande() {
+    return CUVES_CONFIG ? NexusCarburantMoteur.CLES_CARBURANT.filter(cle => CUVES_CONFIG[cle] && CUVES_CONFIG[cle].actif) : [];
+  }
+
+  function construireFormulaireHorsNexus(cles, aujourdhuiISO) {
+    const lignes = cles.map(cle => `
+      <div class="controle-ligne">
+        <label for="horsNexusVol-${cle}">${NOM_CARBURANT[cle] || cle}</label>
+        <span><input type="number" id="horsNexusVol-${cle}" step="1000" min="0" inputmode="numeric" placeholder="litres" class="commande-fiche-input" data-carburant="${cle}" value="" style="width:110px; min-height:44px; text-align:right; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;"> L</span>
+      </div>`).join('');
+    return `
+      <button type="button" class="controle-modal-fermer" id="btnFermerFicheCommande" aria-label="Fermer" style="min-width:44px; min-height:44px;">✕</button>
+      <div class="controle-modal-titre">Commande passée hors NEXUS</div>
+      <div class="controle-modal-soustitre">Saisissez ce qui a été commandé par un autre canal. NEXUS en tiendra compte comme commande en cours.</div>
+      <div class="controle-section-titre">Volumes commandés (laissez vide un carburant non commandé)</div>
+      ${lignes || '<div class="controle-vide">Aucun carburant actif dans la configuration de la station.</div>'}
+      <div class="controle-ligne" style="font-weight:700;"><span>Total</span><span id="ficheCommandeTotal">${fmtL(0)}</span></div>
+      <div class="controle-section-titre">Livraison prévue</div>
+      <div class="controle-ligne">
+        <label for="horsNexusLivraison">Date de livraison</label>
+        <input type="date" id="horsNexusLivraison" min="${aujourdhuiISO}" value="" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
+      </div>
+      <div class="controle-modal-actions">
+        <button type="button" class="controle-modal-btn" id="btnEnregistrerHorsNexus" style="min-height:44px;">Enregistrer la commande</button>
+        <button type="button" class="controle-modal-btn secondaire" id="btnAnnulerHorsNexus" style="min-height:44px;">Annuler</button>
+      </div>
+      <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;
+  }
+
+  // Lit la saisie : seuls les carburants avec un volume strictement positif sont gardés, la date de
+  // livraison est obligatoire (sans elle la commande ne peut pas compter à la bonne date).
+  function lireSaisieHorsNexus(volumesBruts) {
+    const volumes = {};
+    let total = 0;
+    let negatif = false;
+    Object.keys(volumesBruts || {}).forEach(cle => {
+      const v = Number(volumesBruts[cle]) || 0;
+      if (v < 0) negatif = true;
+      if (v > 0) { volumes[cle] = v; total += v; }
+    });
+    if (negatif || total <= 0) return { erreur: 'Volume total invalide.' };
+    const champ = document.getElementById('horsNexusLivraison');
+    const date = champ ? champ.value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
+    if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
+    return { volumes, total, livraisonPrevueLe: date };
+  }
+
+  function ouvrirFicheHorsNexus() {
+    const overlay = document.getElementById('controleOverlay');
+    const modal = document.getElementById('controleModal');
+    overlay.style.display = 'flex';
+    modal.innerHTML = construireFormulaireHorsNexus(carburantsActifsCommande(), todayISO());
+    document.getElementById('btnFermerFicheCommande').addEventListener('click', fermerControleModal);
+    document.getElementById('btnAnnulerHorsNexus').addEventListener('click', fermerControleModal);
+    modal.querySelectorAll('.commande-fiche-input').forEach(inp => inp.addEventListener('input', recalculerTotalFiche));
+    document.getElementById('btnEnregistrerHorsNexus').addEventListener('click', () => {
+      if (!global_NexusCommandeCarburantDonnees_disponible()) { afficherStatutFiche('Enregistrement indisponible sur cette page.', 'erreur'); return; }
+      enregistrerFicheHorsNexus(COMMANDE_CTX, { sansProposition: true });
+    });
   }
 
   // ------------------------------------------------------------
@@ -5102,6 +5183,8 @@ function htmlEtatCommande(cle, opts) {
       if (POINTZERO_PANEL_OUVERT) { renderPointZeroPanel(); panel.style.display = 'block'; }
       else { panel.style.display = 'none'; }
     });
+
+    document.getElementById('btnCommandeHorsNexus').addEventListener('click', ouvrirFicheHorsNexus);
 
     // Simulateur de commande (§30) — même pattern toggle+panel que Point zéro.
     document.getElementById('btnSimulateurCommandeToggle').addEventListener('click', () => {
