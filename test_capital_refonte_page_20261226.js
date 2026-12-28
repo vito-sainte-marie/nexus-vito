@@ -653,7 +653,7 @@ const rep = (x) => Object.assign({}, REP_PLEIN, x);
   // ---- 7i. bandeau : composant partagé, image 1600 par thème, repli sans image
   assert.deepStrictEqual(Object.assign({}, g.appels.banniere.photos), { jour: 'assets/capital/capital-banniere-jour-1600.webp', nuit: 'assets/capital/capital-banniere-nuit-1600.webp' });
   ['jour', 'nuit'].forEach(t => ['800', '1200', '1600'].forEach(w => assert.ok(fs.existsSync(path.join(D, 'assets/capital/capital-banniere-' + t + '-' + w + '.webp')), 'image ' + t + ' ' + w)));
-  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
+  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo nx-entete--photo-sur" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
   assert.ok(!/nexus-banniere-station\.js[\s\S]{0,40}\bphotos\b/.test(PAGE) && !/\.photos\s*=/.test(PAGE), 'le composant partagé n\'est pas étendu');
   assert.ok(!lireSansEspaces('nexus-banniere-station.js').includes('capital'), 'nexus-banniere-station.js ne nomme pas Capital (module non étendu)');
   function lireSansEspaces(f) { return lire(f); }

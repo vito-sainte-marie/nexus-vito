@@ -41,3 +41,18 @@
   .nx-entete.nx-entete--photo .nexus-retour-btn{top:28px; left:28px;}
   .nx-entete--photo:has(.nexus-retour-btn) > .nx-corps{padding-top:58px;}
 }
+/* VARIANTE « SUR » (GRAND-ECRAN lot 1, recette de Guardian 8135002999, arbitrage du gérant) : Journal et Capital déclarent nx-entete--photo-sur.
+   SOUS 900 px d'en-tête, le texte reste POSÉ SUR l'image 3:1, exactement comme avant le lot (valeurs de NEXUS-Journal-v1.html et NEXUS-Capital-v1.html sur production,
+   l.53-61 : .eh aspect-ratio:3/1, min-height:112px ; .corps max-width:50%, padding:12px 12px 12px 16px, centré ; image cover, object-position:100% 50% ;
+   .surtitre 600 12px/1.2 ; .titre 600 22px/1.2, marge 4px 0 0 ; .sstitre 500 12.5px/1.35, marge 3px 0 0). Dès 900 px, le volet du lot est COMMUN aux deux variantes.
+   Mise en route et Paramètres Station ne la déclarent pas : bande 3:1 puis texte dessous, inchangés. */
+@container (max-width:899px){
+  .nx-entete--photo-sur .nx-photo{max-height:none; min-height:112px; margin-bottom:-1px; background:transparent;} /* -1 px : le liseré du bas est compris dans les 3:1, comme .eh avant le lot */
+  .nx-entete--photo-sur .nx-photo:empty{display:block;}
+  .nx-entete--photo-sur .nx-photo img{object-position:100% 50%;}
+  .nx-entete--photo-sur > .nx-corps{position:absolute; top:0; right:0; bottom:0; left:0; z-index:1; box-sizing:border-box; max-width:50%; padding:12px 12px 12px 16px; display:flex; flex-direction:column; justify-content:center;}
+  .nx-entete.nx-entete--photo-sur .nx-surtitre{display:block; font:600 12px/1.2 var(--t-sans, var(--sans)); letter-spacing:normal; text-transform:none; margin:0;}
+  .nx-entete--photo-sur .nx-surtitre::after{display:none;}
+  .nx-entete.nx-entete--photo-sur .nx-titre{font:600 22px/1.2 var(--t-sans, var(--sans)); letter-spacing:normal; margin:4px 0 0;}
+  .nx-entete.nx-entete--photo-sur .nx-signature{font:500 12.5px/1.35 var(--t-sans, var(--sans)); max-width:none; margin:3px 0 0; color:var(--h-mid);}
+}

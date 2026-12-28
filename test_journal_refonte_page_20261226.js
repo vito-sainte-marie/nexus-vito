@@ -341,7 +341,7 @@ const filtre = (q, op, c) => (q.filtres.find(f => f[0] === op && f[1] === c) || 
   // ---- 4g. bandeau : composant partagé, image 1600 par thème, repli sans image
   assert.deepStrictEqual(Object.assign({}, g.appels.banniere.photos), { jour: 'assets/journal/journal-banniere-jour-1600.webp', nuit: 'assets/journal/journal-banniere-nuit-1600.webp' });
   ['jour', 'nuit'].forEach(t => assert.ok(fs.existsSync(path.join(D, 'assets/journal/journal-banniere-' + t + '-1600.webp')), 'image ' + t));
-  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
+  assert.ok(/<header class="nx-entete nx-entete--grand nx-entete--photo nx-entete--photo-sur" id="entete">\s*<div class="nx-photo" id="bandeau" aria-hidden="true"><\/div>/.test(PAGE), 'le bloc de bandeau est vide au départ : sans image, l\'en-tête garde sa couleur de fond');
   ok('bandeau : composant partagé (branche photos), 1600 par thème, repli sans image');
   await tueA('le bandeau perd l\'image de nuit', async () => { const s = await scenario({ page: muter(PAGE, 'journal-banniere-nuit-1600.webp', 'journal-banniere-nuit-800.webp', 'p') }); assert.deepStrictEqual(Object.assign({}, s.appels.banniere.photos), { jour: 'assets/journal/journal-banniere-jour-1600.webp', nuit: 'assets/journal/journal-banniere-nuit-1600.webp' }); });
 
