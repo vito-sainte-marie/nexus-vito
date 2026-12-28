@@ -41,7 +41,7 @@
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
 <script defer src="nexus-tempo.js?v=20261218b2"></script>
 <script defer src="nexus-carburant-jours-baisse.js?v=20261228-jb"></script>
-<script defer src="nexus-carburant-jours-baisse-vue.js?v=20261228-jb"></script>
+<script defer src="nexus-carburant-jours-baisse-vue.js?v=20261228-jb2"></script>
 <!-- 28/08/2026, point 245 — nexus-carburant-commande-donnees.js réutilise
      NexusVerifyMoteur.statutValidationQuart (v2.234, déjà défini pour NEXUS
      Verify/Historique, Article 11) pour le badge Verify PUREMENT
@@ -158,8 +158,14 @@
   .jb-liste{list-style:none;}
   .jb-jour{border-top:1px solid var(--hairline);}
   .jb-jour:first-child{border-top:none;}
-  .jb-btn{width:100%; min-height:44px; display:flex; align-items:center; gap:10px; padding:8px 4px; background:none; border:none; color:var(--text); font-family:var(--sans); text-align:left; cursor:pointer;}
-  .jb-btn[aria-expanded="true"]{background:var(--panel-raised);}
+  .jb-btn, .jb-grp-btn{width:100%; min-height:44px; display:flex; align-items:center; gap:10px; padding:8px 4px; background:none; border:none; color:var(--text); font-family:var(--sans); text-align:left; cursor:pointer;}
+  .jb-btn[aria-expanded="true"], .jb-grp-btn[aria-expanded="true"]{background:var(--panel-raised);}
+  .jb-groupe{border-top:1px solid var(--hairline); list-style:none;}
+  .jb-groupe:first-child{border-top:none;}
+  .jb-grp-btn .jb-fleche{transition:transform .15s;}
+  .jb-grp-btn[aria-expanded="true"] .jb-fleche{transform:rotate(90deg);}
+  .jb-grp-btn strong{font-weight:700;}
+  .jb-liste-groupe{padding-left:10px; border-left:2px solid var(--hairline);}
   .jb-jour.baisse .jb-btn{box-shadow:inset 3px 0 0 var(--red); padding-left:8px;}
   .jb-date{font-family:var(--mono); font-size:12px; font-weight:700; width:84px; flex-shrink:0;}
   .jb-etat{flex:1; min-width:0; font-size:12.5px; line-height:1.4;}

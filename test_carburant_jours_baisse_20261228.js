@@ -311,6 +311,66 @@ const MUT_CALCUL = [
   ];
   for (const [nom, a2, r2] of MUT_VUE) await tueA(nom, () => epreuvesLecture(muter(SRC.vue, a2, r2)));
 
+
+  // ==================== B2. ORDRE ET REGROUPEMENT (recette de Guardian, 28/12/2026) ====================
+  // La vue classe des lignes déjà calculées : en baisse, puis dans l'habituel (du plus récent au plus ancien), puis UNE ligne repliable pour tout le reste.
+  const NOMS = { go: 'Gasoil (GO)', sp95: 'Sans plomb (SP95)', gnr: 'Gasoil non routier (GNR)' };
+  function scenarioMois() {
+    const par = { '2026-12-15': { mult: { go: 0.75 } }, '2026-12-22': { mult: { sp95: 0.7 } }, '2026-12-17': { sansQuart2: true }, '2026-12-19': { absent: true }, '2026-12-21': { absent: true }, '2026-12-24': { sansQuart2: true } };
+    return lancer({ par, entree: { joursFermes: { '2026-12-26': { motif: 'Fermeture déclarée', auteur: 'Alex' } } } });
+  }
+  function analyser(html) {
+    const dehors = html.split('<li class="jb-groupe">')[0], dedans = html.indexOf('<li class="jb-groupe">') >= 0 ? html.split('<li class="jb-groupe">')[1] : '';
+    const ids = h => (h.match(/data-i="(\d+)"/g) || []).map(x => +x.match(/\d+/)[0]);
+    const m = html.match(/<strong>(\d+) jours? sans comparaison<\/strong><span class="jb-sous">([^<]*)<\/span>/);
+    return { dehors: ids(dehors.slice(dehors.indexOf('<ul class="jb-liste">'))), dedans: ids(dedans), groupes: (html.match(/jb-groupe"/g) || []).length, n: m ? +m[1] : null, motifs: m ? m[2] : null };
+  }
+  function epreuveRegroupement(V, moteurSrc) {
+    const res = scenarioMois(), avant = JSON.stringify(res), html = V.rendreCarte(res, NOMS, {});
+    assert.strictEqual(JSON.stringify(res), avant, 'B2 : la vue ne modifie ni le calcul ni les états');
+    const a = analyser(html), L = res.lignes;
+    assert.strictEqual(a.groupes, 1, 'B2 : une seule ligne repliable');
+    // ordre : en baisse (récent d\'abord), puis habituel (récent d\'abord)
+    const attendu = L.map((l, i) => i).reverse();
+    assert.strictEqual(a.dehors.join(), attendu.filter(i => L[i].etat === 'baisse').concat(attendu.filter(i => L[i].etat === 'normal')).join(), 'B2 : en baisse puis dans l\'habituel, du plus récent au plus ancien');
+    assert.ok(a.dehors.length >= 3 && L[a.dehors[0]].etat === 'baisse' && L[a.dehors[0]].date > L[a.dehors[1]].date, 'B2 : le jour en baisse le plus récent est en tête');
+    // rien de perdu, rien en double, chaque jour regroupé garde son état
+    const sans = L.map((l, i) => i).filter(i => L[i].etat !== 'baisse' && L[i].etat !== 'normal');
+    assert.strictEqual(a.dedans.slice().sort((x, y) => x - y).join(), sans.join(), 'B2 : chaque jour sans comparaison est dans la ligne dépliée, une seule fois');
+    assert.strictEqual(a.dehors.length + a.dedans.length, L.length, 'B2 : tous les jours sont atteignables (' + L.length + ')');
+    assert.strictEqual(a.n, sans.length, 'B2 : le nombre annoncé est celui des jours regroupés');
+    const somme = a.motifs.split(', ').reduce((t, m) => t + Number(m.match(/^\d+/)[0]), 0);
+    assert.strictEqual(somme, a.n, 'B2 : la somme des motifs est le nombre de jours regroupés : ' + a.motifs);
+    ['2 sans donnée', '2 quarts manquants', '1 fermé'].forEach(t => assert.ok(a.motifs.indexOf(t) >= 0, 'B2 : motif « ' + t + ' » dans « ' + a.motifs + ' »'));
+    ['2026-12-17', '2026-12-19', '2026-12-26'].forEach(d => assert.ok(a.dedans.indexOf(L.findIndex(l => l.date === d)) >= 0, 'B2 : ' + d + ' est dans la ligne repliable'));
+    assert.ok(/aria-expanded="false" aria-controls="jbGroupeCorps"/.test(html) && /id="jbGroupeCorps" hidden/.test(html), 'B2 : ligne repliée au départ, liée à son contenu');
+    // aucun jour sans comparaison : pas de ligne
+    const propre = V.rendreCarte(lancer({ entree: { jours: qualifier(historique({}, '2026-09-07', '2026-12-27')) } }), NOMS, {});
+    assert.strictEqual(analyser(propre).groupes, 0, 'B2 : sans jour sans comparaison, pas de ligne');
+    // tous sans comparaison : une seule ligne, tous les jours dedans
+    const vide = lancer({ entree: { jours: [] } }), t = analyser(V.rendreCarte(vide, NOMS, {}));
+    assert.ok(t.groupes === 1 && t.dehors.length === 0 && t.dedans.length === 14 && t.n === 14 && t.motifs === '14 sans donnée', 'B2 : tout sans comparaison : une ligne, 14 jours dedans, état clair : ' + JSON.stringify(t));
+    // un seul jour : singulier
+    const un = lancer({ entree: { jours: [], debut: '2026-12-20', fin: '2026-12-20' } });
+    assert.ok(/<strong>1 jour sans comparaison<\/strong><span class="jb-sous">1 sans donnée</.test(V.rendreCarte(un, NOMS, {})), 'B2 : singulier');
+    // le résumé de tête et le détail par carburant sont ceux d'avant : le détail d'un jour en baisse est dans le HTML
+    assert.ok(/3 jours en baisse sur 14|2 jours en baisse sur 14/.test(html) || /en baisse sur/.test(html), 'B2 : résumé de tête conservé');
+    assert.ok(/jb-table/.test(html), 'B2 : détail par carburant conservé');
+  }
+  epreuveRegroupement(vueAvec(SRC.vue), SRC.moteur);
+  ok(true, 'B2. ordre (en baisse, habituel, plus récent d\'abord), une seule ligne repliable avec motifs dont la somme est le nombre de jours, rien de perdu, cas sans ligne et tout regroupé, calcul inchangé');
+  const MUT_REGROUPEMENT = [
+    ['ordre inversé (du plus ancien au plus récent)', 'const indices = res.lignes.map((l, i) => i).reverse();', 'const indices = res.lignes.map((l, i) => i);'],
+    ['un jour perdu au regroupement', "indices.map(item).join('') + '</ul></div></li>'", "indices.slice(1).map(item).join('') + '</ul></div></li>'"],
+    ['nombre annoncé faux', "'<strong>' + n + ' jour'", "'<strong>' + (n + 1) + ' jour'"],
+    ['les jours dans l\'habituel regroupés avec les autres', "res.lignes[i].etat !== 'baisse' && res.lignes[i].etat !== 'normal');", "res.lignes[i].etat !== 'baisse');"],
+    ['les jours en baisse regroupés avec les autres', "const enBaisse = indices.filter(i => res.lignes[i].etat === 'baisse');", "const enBaisse = [];"],
+    ['motif fermé compté comme sans donnée', "['ferme', n => n + ' fermé' + pluriel(n, '', 's')],", ''],
+    ['ligne ouverte au départ', 'aria-expanded="false" aria-controls="jbGroupeCorps"', 'aria-expanded="true" aria-controls="jbGroupeCorps"'],
+    ['ligne présente même sans jour regroupé', 'if (sansComparaison.length) h +=', 'if (true) h +='],
+  ];
+  for (const [nom, a2, r2] of MUT_REGROUPEMENT) tue(nom, () => epreuveRegroupement(vueAvec(muter(SRC.vue, a2, r2)), SRC.moteur));
+
   // ==================== C. QUALIFICATION EXTRAITE ====================
   // Oracle : le corps de chargerHistoriqueVentesQualifie TEL QU'IL ÉTAIT sur origin/production (c154630a), recopié mot pour mot.
   function oracleAncien(lignes, quartsAttendus) {
@@ -480,8 +540,10 @@ const MUT_CALCUL = [
     try { ({ chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright')); } catch (e2) { console.log('SKIP couche E : Playwright indisponible'); console.log('\n' + n + ' vérifications (sans la couche E)'); return; }
   }
   let nav; try { nav = await chromium.launch(); } catch (e) { console.log('SKIP couche E : Chromium indisponible : ' + String(e.message).split('\n')[0]); console.log('\n' + n + ' vérifications (sans la couche E)'); return; }
+  let VUE_SERVI = null;
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]), f = path.join(D, u.replace(/^\//, ''));
+    if (u === '/nexus-carburant-jours-baisse-vue.js' && VUE_SERVI) { res.setHeader('content-type', 'text/javascript'); return res.end(VUE_SERVI); }
     if (u === '/bac.html') { res.setHeader('content-type', 'text/html'); return res.end(banc()); }
     if (!f.startsWith(D) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end(); }
     res.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : 'text/html'); res.end(fs.readFileSync(f));
@@ -525,7 +587,7 @@ const MUT_CALCUL = [
       const cs = getComputedStyle(e), fg = nums(cs.color).slice(0, 3), bg = fond(e), cle = e.className + '|' + cs.color + '|' + bg.join(','); if (vus[cle]) return; vus[cle] = 1;
       const rp = ratio(fg, bg); if (rp < 4.5) faibles.push([e.className || e.tagName, e.textContent.trim().slice(0, 30), +rp.toFixed(2)]);
     });
-    const cibles = []; carte.querySelectorAll('.jb-btn').forEach(b => { const r = b.getBoundingClientRect(); if (r.height < 44 || r.width < 44) cibles.push([b.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]); });
+    const cibles = []; carte.querySelectorAll('.jb-btn, .jb-grp-btn').forEach(b => { const r = b.getBoundingClientRect(); if (r.height < 44 || r.width < 44) cibles.push([b.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]); });
     const nbJours = carte.querySelectorAll('.jb-jour').length;
     return { faibles, cibles, nbJours, debordCarte: carte.scrollWidth > carte.clientWidth + 1, debordePage: document.documentElement.scrollWidth > document.documentElement.clientWidth, largeur: Math.round(carte.getBoundingClientRect().width), panneau: getComputedStyle(carte.querySelector('.jb-panneau')).display };
   };
@@ -545,6 +607,7 @@ const MUT_CALCUL = [
   async function epreuveGeometrie(themes, largeurs, page) {
     for (const th of themes) for (const w of largeurs) {
       const { ctx, p, erreurs } = await ouvrir(th, w);
+      await p.click('.jb-grp-btn');   // la ligne repliable des jours sans comparaison, dépliée : ses jours sont mesurés aussi
       await p.click('.jb-jour.baisse .jb-btn');   // le détail d'un jour en baisse porte l'écart en rouge
       assert.ok(await p.evaluate(() => [...document.querySelectorAll('.kpi-evol.baisse')].some(e => e.offsetParent !== null)), th + ' ' + w + ' : écart rouge visible');
       const m = await p.evaluate(MESURE), k = th + ' ' + w + ' px : ';
@@ -568,11 +631,33 @@ const MUT_CALCUL = [
     await ctx.close();
   }
   ok(true, 'E. toucher un jour ouvre son détail (litres, habituel, écart, médiane des 8 derniers mardis), au téléphone en ligne et au bureau dans le panneau');
+  // La ligne des jours sans comparaison : repliée, se déplie et se replie au toucher et au clavier ; ses jours restent atteignables
+  async function epreuveRepli() {
+    for (const w of [390, 1280]) {
+      const { ctx, p } = await ouvrir('jour', w);
+      const etat = () => p.evaluate(() => ({ exp: document.querySelector('.jb-grp-btn').getAttribute('aria-expanded'), vis: [...document.querySelectorAll('.jb-liste-groupe .jb-jour')].filter(e => e.offsetParent !== null).length, tot: document.querySelectorAll('.jb-liste-groupe .jb-jour').length, h: Math.round(document.querySelector('.jb-grp-btn').getBoundingClientRect().height) }));
+      let e0 = await etat(); assert.ok(e0.exp === 'false' && e0.vis === 0 && e0.tot > 0 && e0.h >= 44, w + ' px : repliée au départ, cible de 44 px : ' + JSON.stringify(e0));
+      await p.click('.jb-grp-btn'); let e1 = await etat(); assert.ok(e1.exp === 'true' && e1.vis === e1.tot, w + ' px : dépliée, tous les jours regroupés visibles : ' + JSON.stringify(e1));
+      await p.click('.jb-grp-btn'); let e2 = await etat(); assert.ok(e2.exp === 'false' && e2.vis === 0, w + ' px : se replie : ' + JSON.stringify(e2));
+      await p.focus('.jb-grp-btn'); await p.keyboard.press('Enter'); let e3 = await etat(); assert.strictEqual(e3.exp, 'true', w + ' px : s\'ouvre au clavier (Entrée)');
+      await p.keyboard.press('Space'); let e4 = await etat(); assert.strictEqual(e4.exp, 'false', w + ' px : se replie au clavier (Espace)');
+      await p.click('.jb-grp-btn'); await p.click('.jb-liste-groupe .jb-jour .jb-btn');
+      const d = await p.evaluate(() => ({ ouvert: document.querySelector('.jb-liste-groupe .jb-jour .jb-btn').getAttribute('aria-expanded'), texte: [...document.querySelectorAll('.jb-detail, .jb-panneau-corps')].filter(e => e.offsetParent !== null).map(e => e.textContent).join(' ') }));
+      assert.ok(d.ouvert === 'true' && /donnée|Quart|Fermé|insuffisantes|férié/i.test(d.texte), w + ' px : un jour regroupé garde son détail : ' + d.texte.slice(0, 80));
+      await ctx.close();
+    }
+  }
+  await epreuveRepli();
+  ok(true, 'E. ligne des jours sans comparaison : repliée au départ, cible de 44 px, se déplie et se replie au toucher et au clavier, chaque jour regroupé garde son détail (390 et 1 280 px)');
+  const avecVue = (src) => async () => { VUE_SERVI = src; try { await epreuveRepli(); } finally { VUE_SERVI = null; } };
+  await tueA('ligne qui ne se replie pas', avecVue(muter(SRC.vue, "g.setAttribute('aria-expanded', ouvertG ? 'false' : 'true');\n        g.parentNode.querySelector('.jb-groupe-corps').hidden = ouvertG;", "g.setAttribute('aria-expanded', 'true');\n        g.parentNode.querySelector('.jb-groupe-corps').hidden = false;")));
+  await tueA('ligne qui change l\'attribut mais pas le contenu', avecVue(muter(SRC.vue, "g.parentNode.querySelector('.jb-groupe-corps').hidden = ouvertG;", "")));
   // Contenu : états de la maquette, sans cause ni urgence
   {
     const { ctx, p } = await ouvrir('nuit', 390);
+    await p.click('.jb-grp-btn');
     const txt = await p.evaluate(() => document.querySelector('.accordion-jb').innerText);
-    ['3 jours en baisse sur 14', 'Quart manquant', 'Quart 2 non renseigné', 'Jour férié', 'Vacances scolaires', 'Fermé', 'Aucune donnée', 'Données insuffisantes', 'Pas de férié comparable', 'ni en baisse ni à zéro', 'valeur par défaut'].forEach(s => assert.ok(txt.includes(s) || txt.toLowerCase().includes(s.toLowerCase()), 'texte attendu : ' + s));
+    ['3 jours en baisse sur 14', 'sans comparaison', 'Quart manquant', 'Quart 2 non renseigné', 'Jour férié', 'Vacances scolaires', 'Fermé', 'Aucune donnée', 'Données insuffisantes', 'Pas de férié comparable', 'ni en baisse ni à zéro', 'valeur par défaut'].forEach(s => assert.ok(txt.includes(s) || txt.toLowerCase().includes(s.toLowerCase()), 'texte attendu : ' + s));
     ['panne', 'cause probable', 'urgent', 'alerte', 'grave', 'à cause'].forEach(s => assert.ok(!txt.toLowerCase().includes(s), 'aucune cause ni urgence inventée : ' + s));
     await ctx.close();
   }
@@ -581,7 +666,7 @@ const MUT_CALCUL = [
   const PIL_SRC = PIL;
   async function surPage(src, f) { const sauve = banc; return f(src); }
   const mutCSS = [
-    ['cible de jour sous 44 px', '.jb-btn{width:100%; min-height:44px;', '.jb-btn{width:100%; min-height:30px; padding:0 4px;'],
+    ['cible de jour sous 44 px', '.jb-btn, .jb-grp-btn{width:100%; min-height:44px;', '.jb-btn, .jb-grp-btn{width:100%; min-height:30px; padding:0 4px;'],
     ['rouge de texte d\'origine en Jour', '--surf:#FFFFFF; --red-texte:#B42318;}', '--surf:#FFFFFF; --red-texte:#F0575A;}'],
     ['colonne du jour trop large (débordement au téléphone)', '.jb-date{font-family:var(--mono); font-size:12px; font-weight:700; width:84px;', '.jb-date{font-family:var(--mono); font-size:12px; font-weight:700; width:380px;'],
     ['panneau de détail jamais montré au bureau', '.jb-panneau{display:block; border:1px solid var(--hairline);', '.jb-panneau{display:none; border:1px solid var(--hairline);'],

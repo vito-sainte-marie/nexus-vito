@@ -162,22 +162,57 @@
     return h + '</div>';
   }
 
+  // Motifs du regroupement : un par état de jour, dans un ordre fixe ; la somme des motifs est toujours le nombre de jours regroupés.
+  const MOTIFS = [
+    ['aucune_donnee', n => n + ' sans donnée'],
+    ['quart_manquant', n => n + ' quart' + pluriel(n, '', 's') + ' manquant' + pluriel(n, '', 's')],
+    ['ferme', n => n + ' fermé' + pluriel(n, '', 's')],
+    ['ferie_sans_comparable', n => n + ' férié' + pluriel(n, '', 's') + ' sans référence'],
+    ['donnees_insuffisantes', n => n + ' avec données insuffisantes'],
+    ['donnee_non_fiable', n => n + ' non fiable' + pluriel(n, '', 's')],
+    ['litrage_absent', n => n + ' sans litrage'],
+  ];
+  function motifsDe(lignes) {
+    const compte = {}; lignes.forEach(l => { compte[l.etat] = (compte[l.etat] || 0) + 1; });
+    const connus = MOTIFS.map(m => m[0]);
+    const parts = MOTIFS.filter(m => compte[m[0]]).map(m => m[1](compte[m[0]]));
+    const autres = Object.keys(compte).filter(k => connus.indexOf(k) < 0).reduce((t, k) => t + compte[k], 0);
+    if (autres) parts.push(autres + ' autre' + pluriel(autres, '', 's'));
+    return parts.join(', ');
+  }
+  function groupeHTML(indices, res, item) {
+    const n = indices.length;
+    return '<li class="jb-groupe"><button type="button" class="jb-grp-btn" aria-expanded="false" aria-controls="jbGroupeCorps">'
+      + '<span class="jb-etat"><strong>' + n + ' jour' + pluriel(n, '', 's') + ' sans comparaison</strong><span class="jb-sous">' + echapper(motifsDe(indices.map(i => res.lignes[i]))) + '</span></span>'
+      + '<span class="jb-fleche" aria-hidden="true">\u203A</span></button>'
+      + '<div class="jb-groupe-corps" id="jbGroupeCorps" hidden><ul class="jb-liste jb-liste-groupe">' + indices.map(item).join('') + '</ul></div></li>';
+  }
+
   function rendreCarte(res, noms, options) {
     const o = options || {};
     if (!res || res.erreur) return '<div class="controle-vide">' + (o.messageErreur || 'Lecture impossible, réessayez dans un instant.') + '</div>';
     if (!res.lignes.length) return '<div class="controle-vide">Aucun jour clos sur cette période : la journée en cours n\u2019est jamais comparée.</div>';
     const r = res.resume;
     let h = '<div class="jb-resume"><strong>' + r.enBaisse + ' jour' + pluriel(r.enBaisse, '', 's') + ' en baisse sur ' + r.jours + '</strong><span>' + r.compares + ' jour' + pluriel(r.compares, '', 's') + ' comparé' + pluriel(r.compares, '', 's') + ', ' + r.sansComparaison + ' sans comparaison</span></div>';
-    h += '<div class="jb-grille"><ul class="jb-liste">';
-    res.lignes.forEach((l, i) => {
-      const t = textesLigne(l, res, noms);
+    // Ordre de lecture (28/12/2026, recette de Guardian) : les jours en baisse d'abord, puis les jours dans l'habituel, du plus récent au plus ancien ;
+    // tous les autres jours (aucune donnée, quart manquant, fermé, férié sans référence, données insuffisantes ou non fiables) tiennent dans UNE ligne repliable.
+    // Rien ne change au calcul ni aux états : la vue ne fait que classer des lignes déjà calculées, chacune gardant son index dans res.lignes.
+    const indices = res.lignes.map((l, i) => i).reverse();
+    const enBaisse = indices.filter(i => res.lignes[i].etat === 'baisse');
+    const compares = indices.filter(i => res.lignes[i].etat === 'normal');
+    const sansComparaison = indices.filter(i => res.lignes[i].etat !== 'baisse' && res.lignes[i].etat !== 'normal');
+    const item = i => {
+      const l = res.lignes[i], t = textesLigne(l, res, noms);
       const tags = (l.ferie ? '<span class="badge jb-badge">Jour férié</span>' : '') + (l.vacances ? '<span class="badge jb-badge">' + echapper(l.vacances) + '</span>' : '');
-      h += '<li class="jb-jour' + (l.etat === 'baisse' ? ' baisse' : '') + '" data-i="' + i + '"><button type="button" class="jb-btn" aria-expanded="false">'
+      return '<li class="jb-jour' + (l.etat === 'baisse' ? ' baisse' : '') + '" data-i="' + i + '"><button type="button" class="jb-btn" aria-expanded="false">'
         + '<span class="jb-date">' + dateCourte(l.date) + '</span>'
         + '<span class="jb-etat">' + echapper(t.titre) + tags + (t.sous ? '<span class="jb-sous">' + echapper(t.sous) + '</span>' : '') + '</span>'
         + '<span class="jb-fleche" aria-hidden="true">\u203A</span></button>'
         + '<div class="jb-inline" hidden>' + detailHTML(l, res, noms) + '</div></li>';
-    });
+    };
+    h += '<div class="jb-grille"><ul class="jb-liste">';
+    enBaisse.concat(compares).forEach(i => { h += item(i); });
+    if (sansComparaison.length) h += groupeHTML(sansComparaison, res, item);
     h += '</ul><div class="jb-panneau"><div class="jb-panneau-titre">Détail du jour</div><div class="jb-panneau-corps"><p class="controle-vide">Touchez un jour pour voir le litrage, l\u2019habituel et l\u2019écart par carburant.</p></div></div></div>';
     h += '<p class="section-note jb-pied">Seuil de baisse : ' + String(res.seuilPct).replace('.', ',') + ' %' + (res.seuilParDefaut ? ' (valeur par défaut, réglable dans les paramètres de la station)' : '') + '. NEXUS ne propose aucune cause. Un jour sans comparaison n\u2019est ni en baisse ni à zéro : il dit pourquoi.'
       + (o.calendrierLu === false ? ' Calendrier du site illisible : les jours fériés et de vacances ne sont pas distingués.' : '') + '</p>';
@@ -186,6 +221,13 @@
 
   function brancher(racine, res, noms) {
     racine.addEventListener('click', ev => {
+      const g = ev.target.closest && ev.target.closest('.jb-grp-btn');
+      if (g && racine.contains(g)) {
+        const ouvertG = g.getAttribute('aria-expanded') === 'true';
+        g.setAttribute('aria-expanded', ouvertG ? 'false' : 'true');
+        g.parentNode.querySelector('.jb-groupe-corps').hidden = ouvertG;
+        return;
+      }
       const b = ev.target.closest && ev.target.closest('.jb-btn');
       if (!b || !racine.contains(b)) return;
       const li = b.parentNode, l = res.lignes[+li.getAttribute('data-i')];
@@ -245,7 +287,7 @@
     });
   }
 
-  const API = { monter, chargerDonnees, rendreCarte, fermesDepuisRecurrence, attendreQualification, dateCourte, REMONTEE_JOURS };
+  const API = { monter, chargerDonnees, rendreCarte, motifsDe, fermesDepuisRecurrence, attendreQualification, dateCourte, REMONTEE_JOURS };
   global.NexusCarburantJoursBaisseVue = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
