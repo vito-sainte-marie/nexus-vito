@@ -45,7 +45,8 @@ t('le Brief affiche une ligne + « Vu », filtrée sur le site, non vue, non exp
   assert(/\.eq\('vue', false\)\.gt\('expire_le'/.test(brief));
   assert(/\$\{renderSondeAlertes\(\)\}/.test(brief));
   assert(/class="sonde-alerte-vu"/.test(brief));
-  assert(/sonde à faire vérifier/.test(brief));
+  // ÉCART NOMMÉ (BRIEF-ALERTE-SONDE-CADRE, 27/12/2026) : le tiret cadratin est retiré, la phrase devient « ... (3 sur 5). Sonde à faire vérifier. »
+  assert(/Sonde à faire vérifier/.test(brief));
 });
 
 t('une lecture en échec ne bloque pas le Brief', () => {
