@@ -406,9 +406,9 @@ const MUT_CALCUL = [
   const lsMig = fs.readdirSync(path.join(D, 'supabase/migrations')).sort();
   ok(lsMig[lsMig.length - 1] === '20261228150000_station_config_seuil_baisse_carburant.sql', 'D. migration : la plus récente du dépôt (ordre des estampilles), estampille 20261228150000 après 20261223180000');
   const QUAL = JSON.parse(lire('docs/deploiement/qualification-ordre-migration-code.json')).migrations['20261228150000'];
-  ok(QUAL && QUAL.etat === 'additive_compatible_avant_code' && QUAL.procedure === 'supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql' && fs.existsSync(path.join(D, QUAL.procedure)) && !QUAL.mesure, 'D. qualification : additive_compatible_avant_code, retour arrière existant, mesure du catalogue laissée à Guardian');
+  ok(QUAL && QUAL.etat === 'additive_compatible_avant_code' && QUAL.procedure === 'supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql' && fs.existsSync(path.join(D, QUAL.procedure)) && QUAL.mesure && QUAL.mesure.source === 'catalogue' && QUAL.mesure.par === 'Guardian', 'D. qualification : additive_compatible_avant_code, retour arrière existant, mesure du catalogue de Test faite par Guardian');
   const blob = cp.execFileSync('git', ['hash-object', 'supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql'], { cwd: D, encoding: 'utf8' }).trim();
-  ok(QUAL.trace.includes(blob), 'D. qualification : le blob cité est celui du fichier de migration');
+  ok(QUAL.mesure.blob_migration === blob && QUAL.trace.includes(blob), 'D. qualification : le blob mesuré par Guardian est celui du fichier de migration');
 
   // Jetons : le rouge du texte d'écart atteint 4,5:1 en Jour et en Nuit, défini une seule fois par thème
   const PIL = lire('NEXUS-Carburants-Pilotage-v1.html');
