@@ -255,6 +255,8 @@ function creerClientAuditsCaisseVide() {
     // existe.
     extraire(script, 'construireLigneCauseAConfirmer'),
     extraire(script, 'construireLienActionDiagnostic'),
+    extraire(script, 'groupesDatesConsecutives'),
+    extraire(script, 'construireBlocPontHTML'),
     extraire(script, 'renderCommandeCarburant'),
     'globalThis.__test = { renderCommandeCarburant, fmtL };',
   ].join('\n\n');

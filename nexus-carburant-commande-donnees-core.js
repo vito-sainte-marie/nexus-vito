@@ -86,6 +86,38 @@
     return (data || []).map(r => r.date);
   }
 
+  // Fermetures exceptionnelles de la station (table station_fermetures, lot Ponts). Table en AJOUT SEUL : une ligne
+  // qui désigne une autre (annule_de) l'annule. Retourne { aVenir, passees } : dates ISO des fermetures ACTIVES,
+  // à partir d'aujourd'hui pour le moteur de commande (qui ne regarde que l'avenir), et jusqu'à 31 jours en arrière
+  // pour la LECTURE SEULE (futur lot CARBURANT-JOURS-EN-BAISSE). REPLI SILENCIEUX : table absente, droit refusé ou
+  // erreur réseau = aucune fermeture, la page n'est jamais cassée (la migration peut arriver avant ou après le code).
+  function developperFermetures(lignes, aujourdhuiISO) {
+    const rows = Array.isArray(lignes) ? lignes : [];
+    const annulees = new Set(rows.filter(r => r && r.annule_de).map(r => r.annule_de));
+    const aVenir = new Set(); const passees = new Set();
+    const butoir = new Date(aujourdhuiISO + 'T00:00:00Z'); butoir.setUTCDate(butoir.getUTCDate() - 31);
+    const butoirISO = butoir.toISOString().slice(0, 10);
+    for (const r of rows) {
+      if (!r || r.annule_de || annulees.has(r.id) || !r.date_debut || !r.date_fin) continue;
+      let d = new Date(r.date_debut + 'T00:00:00Z'); const fin = new Date(r.date_fin + 'T00:00:00Z');
+      for (let i = 0; i < 40 && d <= fin; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+        const iso = d.toISOString().slice(0, 10);
+        if (iso >= aujourdhuiISO) aVenir.add(iso); else if (iso >= butoirISO) passees.add(iso);
+      }
+    }
+    return { aVenir: Array.from(aVenir).sort(), passees: Array.from(passees).sort() };
+  }
+
+  async function chargerFermetures(client, siteId, aujourdhuiISO) {
+    const vide = { aVenir: [], passees: [] };
+    try {
+      const { data, error } = await client.from('station_fermetures')
+        .select('id, date_debut, date_fin, motif, annule_de').eq('site', siteId);
+      if (error) return vide;
+      return developperFermetures(data, aujourdhuiISO);
+    } catch (e) { return vide; }
+  }
+
   // Historique de ventes par jour, agrégé (une ligne par date, litrage
   // sommé sur tous les quarts de ce jour) — format attendu par
   // NexusCarburantCommandeMoteur.prevoirConsommationJour/Fenetre :
@@ -579,9 +611,10 @@
       return { ok: false, motif: 'Aucun carburant actif configuré pour ce site.', etatGlobal: 'non_calculable' };
     }
 
-    const [historiqueParJour, joursFeriesISO, stockInfo, commandesEnCours, historiqueQuart1, historiqueQuart2, avisVerifyJour, derniereReception] = await Promise.all([
+    const [historiqueParJour, joursFeriesISO, fermetures, stockInfo, commandesEnCours, historiqueQuart1, historiqueQuart2, avisVerifyJour, derniereReception] = await Promise.all([
       chargerHistoriqueVentesParJour(client, siteId, dateISO),
       chargerJoursFeries(client, siteId),
+      chargerFermetures(client, siteId, dateISO),
       chargerStockEtFiabiliteParCarburant(client, siteId, dateISO, horaires, fuseau, options && options.maintenant),
       chargerCommandeEnCoursParCarburant(client, siteId),
       // Couverture estimée par quart (28/08/2026, retour de Frédéric sur
@@ -693,7 +726,7 @@
       // maintenant", réservé à l'affichage temps réel ci-dessous). Voir le
       // commentaire détaillé dans chargerStockEtFiabiliteParCarburant.
       const evaluation = M.evaluerCarburant({
-        carburant, maintenantISO: dateISO, heureMaintenantHHMM, config, joursFeriesISO,
+        carburant, maintenantISO: dateISO, heureMaintenantHHMM, config, joursFeriesISO, joursFermesISO: fermetures.aVenir,
         stockActuelL: stock.stockAncreCommandeL, limiteRemplissageL, consommationMoyenneJour,
         historiqueParJour, commandeEnCoursVolumeL: commandeEnCours ? commandeEnCours.volumeL : 0,
         stockFiable: stock.stockAncreCommandeFiable,
@@ -795,7 +828,7 @@
     // date de commande, ce qui donne bien 1 jour de réserve (le tampon que
     // Frédéric veut précisément pour ce mardi de livraison), inchangé.
     const fenetreCommandeAujourdhui = M.calculerFenetreLivraison({
-      dateCommandeISO: dateISO, heureCommandeHHMM: heureMaintenantHHMM, config, joursFeriesISO,
+      dateCommandeISO: dateISO, heureCommandeHHMM: heureMaintenantHHMM, config, joursFeriesISO, joursFermesISO: fermetures.aVenir,
     });
     // Repli sur la date de commande si aucune fenêtre de livraison n'est
     // calculable (config incohérente/aucun jour de livraison autorisé,
@@ -855,6 +888,8 @@
       // objet — Article 11). Déjà calculée par chargerStockEtFiabiliteParCarburant
       // ci-dessus (stockInfo.sourceAncre), simplement relayée ici.
       sourceAncreCommande: stockInfo.sourceAncre || null,
+      // Fermetures actives de la station (lot Ponts) : à venir pour le moteur, passées (31 jours) en lecture seule.
+      fermeturesAVenirISO: fermetures.aVenir, fermeturesPasseesISO: fermetures.passees,
       ...global_,
     };
   }
@@ -1008,7 +1043,7 @@
   }
 
   global.NexusCarburantCommandeDonnees = {
-    chargerConfigEtCuves, chargerJoursFeries, chargerHistoriqueVentesParJour,
+    chargerConfigEtCuves, chargerJoursFeries, chargerFermetures, developperFermetures, chargerHistoriqueVentesParJour,
     chargerCommandeEnCoursParCarburant, chargerStockEtFiabiliteParCarburant,
     evaluerCommandeCarburantSite,
     chargerJournalRecommandationExistant, enregistrerRecommandationCarburant,

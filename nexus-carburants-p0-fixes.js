@@ -49,6 +49,61 @@
     });
   }
 
+  // Qualification d'UNE journée de ventes (extraite le 28/12/2026 de chargerHistoriqueVentesQualifie, sans changer ses résultats :
+  // la prévision de commande et la vue « Jours en baisse » de Pilotage lisent la MÊME règle, jamais deux copies).
+  // Fonctions pures, sans lecture ni écriture ; exposées dès le chargement du fichier (NexusCarburantsQualification),
+  // avant même l'installation de la couche P0.
+  function quartsAttendusDepuisHoraires(horaires) {
+    var quartsAttendus = Object.keys(horaires || {})
+      .map(function (k) { var m = /^quart(\d+)$/i.exec(k); return m ? m[1] : null; })
+      .filter(Boolean)
+      .sort();
+    if (!quartsAttendus.length) quartsAttendus = ['1', '2'];
+    return quartsAttendus;
+  }
+
+  var CHAMPS_LITRAGE = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
+
+  // lignes : les lignes audits_caisse d'UNE date. Rend { ventes, qualite, quartsAttendus, quartsPresents } (forme historique)
+  // plus, en ajout, quartsManquants (quarts attendus sans exactement une ligne) et litrageAbsent (carburants dont un quart
+  // attendu n'a pas de litrage, journée par ailleurs complète).
+  function qualifierJourVentes(lignes, quartsAttendus) {
+    var parQuart = {};
+    (lignes || []).forEach(function (l) {
+      var q = String(l.quart);
+      if (!parQuart[q]) parQuart[q] = [];
+      parQuart[q].push(l);
+    });
+    var couvertureComplete = quartsAttendus.every(function (q) { return parQuart[q] && parQuart[q].length === 1; });
+    var lignesAttendues = couvertureComplete ? quartsAttendus.map(function (q) { return parQuart[q][0]; }) : [];
+    var suspicionDuplication = couvertureComplete && lignesAttendues.length >= 2
+      && lignesAttendues.slice(1).every(function (l) { return litresIdentiques(lignesAttendues[0], l); });
+    var ventes = {};
+    var litrageAbsent = [];
+    Object.keys(CHAMPS_LITRAGE).forEach(function (cle) {
+      var champ = CHAMPS_LITRAGE[cle];
+      if (!couvertureComplete || suspicionDuplication || lignesAttendues.some(function (l) { return l[champ] == null; })) {
+        ventes[cle] = null;
+        if (couvertureComplete && !suspicionDuplication) litrageAbsent.push(cle);
+      } else {
+        ventes[cle] = lignesAttendues.reduce(function (s, l) { return s + Number(l[champ]); }, 0);
+      }
+    });
+    return {
+      ventes: ventes,
+      qualite: suspicionDuplication ? 'suspicion_duplication' : (couvertureComplete ? 'complete' : 'partielle'),
+      quartsAttendus: quartsAttendus.length,
+      quartsPresents: (lignes || []).length,
+      quartsManquants: quartsAttendus.filter(function (q) { return !parQuart[q] || parQuart[q].length !== 1; }),
+      litrageAbsent: litrageAbsent,
+    };
+  }
+
+  global.NexusCarburantsQualification = {
+    quartsAttendusDepuisHoraires: quartsAttendusDepuisHoraires,
+    qualifierJourVentes: qualifierJourVentes,
+  };
+
   // Charge les réceptions terminées sur [dateDebutIncluse, dateFinExclue),
   // somme les BL par carburant et détecte une signature physique strictement
   // identique entre deux visites distinctes le même jour. Une telle signature
@@ -177,11 +232,7 @@
     }
 
     var horaires = qConfig && !qConfig.error && qConfig.data ? (qConfig.data.horaires || {}) : {};
-    var quartsAttendus = Object.keys(horaires)
-      .map(function (k) { var m = /^quart(\d+)$/i.exec(k); return m ? m[1] : null; })
-      .filter(Boolean)
-      .sort();
-    if (!quartsAttendus.length) quartsAttendus = ['1', '2'];
+    var quartsAttendus = quartsAttendusDepuisHoraires(horaires);
 
     var parDate = {};
     (qVentes.data || []).forEach(function (l) {
@@ -189,34 +240,14 @@
       parDate[l.date].push(l);
     });
 
-    var champs = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
     return Object.keys(parDate).sort().map(function (date) {
-      var lignes = parDate[date];
-      var parQuart = {};
-      lignes.forEach(function (l) {
-        var q = String(l.quart);
-        if (!parQuart[q]) parQuart[q] = [];
-        parQuart[q].push(l);
-      });
-      var couvertureComplete = quartsAttendus.every(function (q) { return parQuart[q] && parQuart[q].length === 1; });
-      var lignesAttendues = couvertureComplete ? quartsAttendus.map(function (q) { return parQuart[q][0]; }) : [];
-      var suspicionDuplication = couvertureComplete && lignesAttendues.length >= 2
-        && lignesAttendues.slice(1).every(function (l) { return litresIdentiques(lignesAttendues[0], l); });
-      var ventes = {};
-      Object.keys(champs).forEach(function (cle) {
-        var champ = champs[cle];
-        if (!couvertureComplete || suspicionDuplication || lignesAttendues.some(function (l) { return l[champ] == null; })) {
-          ventes[cle] = null;
-        } else {
-          ventes[cle] = lignesAttendues.reduce(function (s, l) { return s + Number(l[champ]); }, 0);
-        }
-      });
+      var q = qualifierJourVentes(parDate[date], quartsAttendus);
       return {
         date: date,
-        ventes: ventes,
-        qualite: suspicionDuplication ? 'suspicion_duplication' : (couvertureComplete ? 'complete' : 'partielle'),
-        quartsAttendus: quartsAttendus.length,
-        quartsPresents: lignes.length,
+        ventes: q.ventes,
+        qualite: q.qualite,
+        quartsAttendus: q.quartsAttendus,
+        quartsPresents: q.quartsPresents,
       };
     });
   }

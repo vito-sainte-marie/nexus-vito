@@ -132,6 +132,8 @@ const src = [
   extraire(script, 'formaterCouvertureEstimeeTexte'),
   extraireConst(script, 'NIVEAU_FIABILITE_BADGE'),
   extraire(script, 'construireBlocFiabilite'),
+  extraire(script, 'groupesDatesConsecutives'),
+  extraire(script, 'construireBlocPontHTML'),
   extraire(script, 'renderCommandeCarburant'),
   'globalThis.__test = { renderCommandeCarburant, fmtL };',
 ].join('\n\n');

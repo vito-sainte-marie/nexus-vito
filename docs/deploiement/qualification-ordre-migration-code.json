@@ -3455,6 +3455,71 @@
         "blob_provenance": "git hash-object supabase/migrations/20261223180000_dates_courtes_rapprochements.sql"
       }
     },
+    "20261228150000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "CARBURANT-JOURS-EN-BAISSE (GO du gerant par Guardian 8159288522, arbitrage A4 de la fiche) : une colonne NULLABLE station_config.seuil_baisse_carburant_pct numeric(4,1) et sa contrainte de plage (null ou entre 5 et 60, sans fonction). Aucune valeur ecrite, aucune ligne modifiee, aucun droit change : ni GRANT, ni REVOKE, ni politique, ni fonction, aucun SECURITY DEFINER. ORDRE VIS-A-VIS DU CODE : le code servi (production) ne nomme pas la colonne ; le code de la PR la lit dans une requete SEPAREE de station_config et tolere son absence (seuil de 20 %, la page ne casse pas) ; l'enregistrement du seuil depuis Parametres Station echoue proprement, avec un message, tant que la colonne n'existe pas. La migration peut donc passer avant ou apres le code. Retour arriere : retire la contrainte puis la colonne, les seuils deja regles sont alors perdus (a relever avant).",
+      "objets_crees": [
+        "colonne public.station_config.seuil_baisse_carburant_pct",
+        "contrainte public.station_config.station_config_seuil_baisse_carburant_pct_check"
+      ],
+      "objets_constates": [
+        "colonne public.station_config.seuil_baisse_carburant_pct numeric(4,1), nullable, lue sur Test par Guardian",
+        "contrainte public.station_config.station_config_seuil_baisse_carburant_pct_check : seuil IS NULL OR (seuil >= 5 AND seuil <= 60), lue dans le catalogue de Test par Guardian"
+      ],
+      "procedure": "supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql",
+      "valide_par": "Guardian, Test, 28/12/2026",
+      "valide_le": "2026-12-28",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-28T19:30:30Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test par Guardian, controle du catalogue",
+        "identite_constatee": "colonne seuil_baisse_carburant_pct numeric(4,1), nullable ; CHECK lu dans le catalogue : seuil IS NULL OR (seuil >= 5 AND seuil <= 60) ; 2 lignes de station_config, 0 valeur non nulle ; texte de la migration identique au fichier de la tete 8f8b6fd9",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8161830400, point 3), dans ses termes. Migration appliquee sur Test seulement, rien en Production.",
+        "moteur": "PostgreSQL (Test, commentaire 8161830400)",
+        "blob_migration": "e09fa3579a77652a01f49e6ee1d8cdf0008257db",
+        "blob_provenance": "git hash-object supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql"
+      },
+      "trace": "CARBURANT-JOURS-EN-BAISSE, migration, retour arriere et epreuves : aucune base touchee par l'auteur. Mesure du catalogue de Test faite et rapportee par Guardian (commentaire 8161830400), reportee ici telle qu'il l'a ecrite ; le blob mesure est e09fa3579a77652a01f49e6ee1d8cdf0008257db."
+    },
+    "20261228160000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "COMMANDE-CARBURANT-PONTS (fiche 745, Guardian 8158942594 et 8159288522) : une table NEUVE, station_fermetures (ajout seul, annulation par une ligne qui designe la fermeture, aucun update, aucun delete, aucune cascade), et DEUX fonctions NEUVES, toutes deux SECURITY INVOKER : carburant_fermeture_poser(date, date, text, text) et carburant_fermeture_annuler(uuid, text). Aucun SECURITY DEFINER, aucun nouveau privilege, aucune fonction ni table existante modifiee, inventaire_calendrier_site non touchee. Le code lit la table avec repli silencieux (table absente = aucune fermeture) : il fonctionne avant la migration ; la garde impose neanmoins migration puis code, puisque le code nomme les objets.",
+      "objets_crees": [
+        "table station_fermetures",
+        "fonction carburant_fermeture_poser(date, date, text, text)",
+        "fonction carburant_fermeture_annuler(uuid, text)"
+      ],
+      "objets_constates": [],
+      "procedure": "supabase/retours/20261228160000_retour_station_fermetures.sql",
+      "objets_constates": [
+        "table public.station_fermetures, RLS activee et forcee",
+        "politique station_fermetures_compte_actif (ALL, RESTRICTIVE)",
+        "politique station_fermetures_insertion_gestion (INSERT)",
+        "politique station_fermetures_lecture_site (SELECT)",
+        "fonction carburant_fermeture_poser(date, date, text, text), SECURITY INVOKER",
+        "fonction carburant_fermeture_annuler(uuid, text), SECURITY INVOKER"
+      ],
+      "valide_par": "Guardian, Test, 28/12/2026",
+      "valide_le": "2026-12-28",
+      "trace": "COMMANDE-CARBURANT-PONTS, migration, retour arriere et epreuves. Renumerotee de 20261228150000 en 20261228160000 (collision avec #750) ; politiques renommees (station_fermetures_compte_actif, station_fermetures_lecture_site, station_fermetures_insertion_gestion) parce que les noms generiques sont deja cites par le code de production (garde CIBLE_DEJA_DEPENDANTE). Mesure de Guardian sur Test (commentaire 8163374167), reportee telle qu il l a ecrite ; le blob mesure est 671eb3e0ce4c457285d0f3fa7b524fdf1e9255af.",
+      "prochaine_action": "Production : GO ecrit du gerant, migration avant code.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-28T20:29:59Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application du nouveau texte de la migration sur Test (les trois anciennes politiques supprimees, les trois nouvelles creees) ; controle du catalogue ; epreuve fonctionnelle dans un bloc annule",
+        "identite_constatee": "texte applique identique au blob 671eb3e0ce4c457285d0f3fa7b524fdf1e9255af (seul diff avec le texte applique avant : les noms des trois politiques, verifie par diff) ; catalogue : station_fermetures_compte_actif (ALL, RESTRICTIVE), station_fermetures_insertion_gestion (INSERT), station_fermetures_lecture_site (SELECT) ; deux fonctions SECURITY INVOKER",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8163374167), dans ses termes. Epreuve fonctionnelle conforme dans un bloc annule. Gerant : creation, deja_enregistre, puis refus chevauchement, periode_trop_longue, date_trop_ancienne et precision_requise ; fermeture passee de 5 jours creee ; annulation puis deja_annulee ; update et delete refuses. Pompiste : droit_refuse, insertion directe refusee par la RLS. Autre site : 0 ligne. Anon : permission refusee.",
+        "moteur": "PostgreSQL (Test, commentaire 8163374167)",
+        "blob_migration": "671eb3e0ce4c457285d0f3fa7b524fdf1e9255af",
+        "blob_provenance": "git hash-object supabase/migrations/20261228160000_station_fermetures.sql"
+      }
+    },
     "20261228170000": {
       "etat": "additive_compatible_avant_code",
       "justification": "RECEPTION-ECART-DECISION (fiche 744, Guardian 8158942594 et 8159288522) : une table NEUVE, carburant_reception_decisions (ajout seul, annulation par une ligne qui designe la decision, aucun update, aucun delete, aucune cascade), et TROIS fonctions NEUVES, toutes SECURITY INVOKER : reception_decider_ecart(uuid, text, text, text, text), reception_annuler_decision(uuid, text, text), reception_decisions_lire(uuid[]). Aucun SECURITY DEFINER, aucun nouveau privilege, aucune colonne ni declencheur ajoute aux tables existantes, le constat des lignes de reception n est jamais modifie. Le code lit la table avec repli silencieux (table absente = comportement actuel) ; la garde impose neanmoins migration puis code, puisque le code nomme les objets.",

@@ -238,13 +238,13 @@ function mutant(nom, de, vers) {
 }
 if (!process.env.SANS_MUTANTS) {
   mutant('ancien besoin (sécurité moins stock) réintroduit', 'besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);', '/* mutant */');
-  mutant('livraison suivante ignorée', 'const suivante = prochainJourLivraisonPossible(scenario.livraisonISO, config, joursFeriesISO);', 'const suivante = ajouterJoursISO(scenario.livraisonISO, 1);');
+  mutant('livraison suivante ignorée', 'prochainJourLivraisonPossible(scenario.livraisonISO, config, unionJours(joursFeriesISO, joursFermesISO));', 'ajouterJoursISO(scenario.livraisonISO, 1);');
   mutant('capacité qui remplace le besoin', 'besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);', 'besoinMinimumSecuriteL = capacite != null ? capacite : besoinMinimumSecuriteL;');
   mutant('motif faux conservé', "const motifInsuffisant = (capacitesConnues && capaciteUrgents < minimumCamionL)", "const motifInsuffisant = (true)");
   mutant('complétion non déclenchée', '} else if (urgents.length > 1 && capacitesDisponiblesL) {', '} else if (false) {');
-  mutant('semaine ordinaire modifiée (écart ordinaire ignoré)', 'if (dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;', 'if (dates.length <= 0) return null;');
+  mutant('semaine ordinaire modifiée (écart ordinaire ignoré)', 'if (!livraisonSuivanteForceeISO && dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;', 'if (!livraisonSuivanteForceeISO && dates.length <= 0) return null;');
   mutant('minimum camion modifié', 'if (total >= minimumCamionL) {\n      // Rien à faire ici', 'if (total >= minimumCamionL * 0) {\n      // Rien à faire ici');
-  mutant('capacité non plafonnée', 'const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;', 'const plafonne = besoinPont;');
+  mutant('capacité non plafonnée', 'const plafonne = capacite != null ? Math.min(besoinPont, Math.max(0, capacite)) : besoinPont;\n        besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);', 'const plafonne = besoinPont;\n        besoinMinimumSecuriteL = Math.max(besoinMinimumSecuriteL, plafonne);');
 }
 
 console.log(reussis + ' contrôles réussis, ' + echecs + ' échec(s)');
