@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
+<link rel="stylesheet" href="nexus-entete-photo.css?v=20261220ph2">
 <link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
 <link rel="stylesheet" href="nexus-montant.css?v=20261215-pa1a">
 <link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
@@ -33,7 +34,7 @@
     --cyan-rgb:36,216,227; --red-rgb:240,87,90; --green-rgb:41,201,138; --amber-rgb:245,161,42;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
   }
-  :root{--ach-photo-fond:#0D202E; --ach-photo-texte:#EDF1F5; --ach-photo-texte-mid:#C9D3DC;}
+  :root{--nx-photo-cadrage:100% 50%;}
   :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
   :root{--carte-op-contour:var(--t-line); --carte-op-fond:var(--t-panel); --carte-op-fond-actif:var(--t-raised); --carte-op-duree:180ms; --carte-op-elevation:-2px;}
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -51,22 +52,7 @@
   html.nexus-bureau-pre-cache body.nexus-desktop > .app{margin-left:16px;}
 
   .menu-btn{margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--cyan); background:rgba(var(--cyan-rgb),0.1); border:1px solid rgba(var(--cyan-rgb),0.3); border-radius:20px; padding:7px 12px; text-decoration:none; white-space:nowrap;}
-  /* En-tête photographique : photo par défaut (bannière Produits) dans le HTML, donc posée avant toute lecture (aucun décalage). */
-  .ach-entete .ach-photo{position:absolute; inset:0; z-index:-1;}
-  /* Photo fournie par le gérant (3:1) : le côté GAUCHE est un aplat sombre prévu pour le texte. Cadrage collé à gauche : le titre ne passe jamais sur les bouteilles. Texte clair en Jour comme en Nuit (jetons propres à la photo, que le thème Jour ne redéfinit pas). */
-  .ach-entete .ach-photo img{width:100%; height:100%; object-fit:cover; object-position:0% 50%; display:block;}
-  .ach-entete{background:var(--ach-photo-fond);}
-  .ach-entete > .menu-btn{position:absolute; top:10px; right:10px; z-index:2; margin:0; background:color-mix(in srgb, var(--ach-photo-fond) 80%, transparent);}
-  .ach-entete .nx-surtitre, .ach-entete .nx-titre, .ach-entete .nx-signature{color:var(--ach-photo-texte);}
-  .ach-entete .nx-signature{color:var(--ach-photo-texte-mid);}
-  .ach-entete .nx-corps{min-width:0;}
-  /* Étroit (moins de 900 px) : l'aplat sombre ne suffit plus pour le titre. La photo devient une bande au-dessus (3:1, hauteur réservée par le rapport) et le texte se pose dessous, sur le fond sombre : jamais sur les bouteilles. Le bouton Menu se pose sur la bande, à droite. */
-  @media (max-width:899px){
-    .ach-entete{display:block; min-height:0; padding:0;}
-    .ach-entete .ach-photo{position:relative; inset:auto; z-index:0; display:block; width:100%; aspect-ratio:3 / 1; max-height:170px;}
-    .ach-entete .ach-photo img{height:100%;}
-    .ach-entete > .nx-corps{padding:14px 18px 16px;}
-  }
+  /* En-tête : composant partagé nexus-entete-photo.css (variante par défaut, GRAND-ECRAN lot 3) ; la photo est dans le HTML avec ses dimensions (aucun décalage). Seul le cadrage est propre à la page : le volet de la photo est à droite en large, la photo est cadrée à droite (--nx-photo-cadrage, déclaré dans le bloc :root plus haut). Aucune règle de bannière ici. */
   /* Onglets */
   /* PA-6 : trois cartes de navigation (Constater, Décider, Anticiper), fiche rév. 3 et maquettes validées par Guardian (#648). Jetons --t-* seulement ; aucun contour latéral coloré (12.2) ; l'espace actif porte trois signaux non chromatiques (contour, poids, marque écrite). */
   .ach-onglets[hidden]{display:none;}
@@ -95,8 +81,6 @@
     .opt-compteur{margin:0; font-size:12px; border:0; padding:0; color:var(--t-mid);} .opt-ici{font-size:12px; padding:0 4px;}
     .opt-actif-mobile{display:block; margin:10px 2px 0;} .opt-actif-mobile b{font:600 14px/1.3 var(--sans);} .opt-actif-mobile p{font:400 13px/1.4 var(--sans); color:var(--t-mid); margin-top:2px;}
   }
-  /* Station sous le titre, sans toucher l'accroche ; la ligne est réservée dès le premier rendu (aucun décalage). */
-  .ach-station{font:600 13px/1.3 var(--sans); color:var(--ach-photo-texte); min-height:1.3em; margin:2px 0 0;}
   /* Bandeau de contexte partagé : deux lignes au bureau (mode 1 comme mode 2), une ligne repliée au mobile avec un panneau « Contexte ». */
   .opt-bandeau{margin:8px 0 0; padding:8px 14px;}
   .opt-bandeau .ach-m1-releve{font-size:12px; font-weight:600; line-height:1.4; color:var(--t-text);}
@@ -435,14 +419,14 @@
 <div class="app" id="achApp">
   <a class="retour" href="NEXUS-Produits-v1.html" id="achRetour">‹ Produits</a>
   <div class="ach-bulle" id="achBulle" role="tooltip" hidden></div>
-  <header class="header nx-entete nx-entete--grand ach-entete" id="achEntete">
-    <picture class="ach-photo" aria-hidden="true">
+  <header class="header nx-entete nx-entete--grand nx-entete--photo" id="achEntete">
+    <picture class="nx-photo" aria-hidden="true">
       <img src="assets/achats/achats-banniere-1200.webp" srcset="assets/achats/achats-banniere-800.webp 800w, assets/achats/achats-banniere-1200.webp 1200w, assets/achats/achats-banniere-1600.webp 1600w" sizes="(min-width:1100px) 1100px, 100vw" width="1600" height="533" alt="">
     </picture>
     <div class="nx-corps">
       <p class="nx-surtitre">NEXUS · Produits</p>
       <h1 class="nx-titre">Optima</h1>
-      <p class="ach-station" id="achStation" data-station="1">&nbsp;</p>
+      <p class="nx-station" id="achStation" data-station="1">&nbsp;</p>
       <p class="nx-signature">Acheter juste. Vendre mieux.</p>
     </div>
     <a href="NEXUS-App-v1.html" class="menu-btn" aria-label="Menu NEXUS">☰ Menu</a>
