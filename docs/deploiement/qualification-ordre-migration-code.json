@@ -3454,6 +3454,35 @@
         "blob_migration": "a0963201031d9b0cc81093e6ca9dcbd364a09ca7",
         "blob_provenance": "git hash-object supabase/migrations/20261223180000_dates_courtes_rapprochements.sql"
       }
+    },
+    "20261228150000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "CARBURANT-JOURS-EN-BAISSE (GO du gerant par Guardian 8159288522, arbitrage A4 de la fiche) : une colonne NULLABLE station_config.seuil_baisse_carburant_pct numeric(4,1) et sa contrainte de plage (null ou entre 5 et 60, sans fonction). Aucune valeur ecrite, aucune ligne modifiee, aucun droit change : ni GRANT, ni REVOKE, ni politique, ni fonction, aucun SECURITY DEFINER. ORDRE VIS-A-VIS DU CODE : le code servi (production) ne nomme pas la colonne ; le code de la PR la lit dans une requete SEPAREE de station_config et tolere son absence (seuil de 20 %, la page ne casse pas) ; l'enregistrement du seuil depuis Parametres Station echoue proprement, avec un message, tant que la colonne n'existe pas. La migration peut donc passer avant ou apres le code. Retour arriere : retire la contrainte puis la colonne, les seuils deja regles sont alors perdus (a relever avant).",
+      "objets_crees": [
+        "colonne public.station_config.seuil_baisse_carburant_pct",
+        "contrainte public.station_config.station_config_seuil_baisse_carburant_pct_check"
+      ],
+      "objets_constates": [
+        "colonne public.station_config.seuil_baisse_carburant_pct numeric(4,1), nullable, lue sur Test par Guardian",
+        "contrainte public.station_config.station_config_seuil_baisse_carburant_pct_check : seuil IS NULL OR (seuil >= 5 AND seuil <= 60), lue dans le catalogue de Test par Guardian"
+      ],
+      "procedure": "supabase/retours/20261228150000_retour_station_config_seuil_baisse_carburant.sql",
+      "valide_par": "Guardian, Test, 28/12/2026",
+      "valide_le": "2026-12-28",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-28T19:30:30Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test par Guardian, controle du catalogue",
+        "identite_constatee": "colonne seuil_baisse_carburant_pct numeric(4,1), nullable ; CHECK lu dans le catalogue : seuil IS NULL OR (seuil >= 5 AND seuil <= 60) ; 2 lignes de station_config, 0 valeur non nulle ; texte de la migration identique au fichier de la tete 8f8b6fd9",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8161830400, point 3), dans ses termes. Migration appliquee sur Test seulement, rien en Production.",
+        "moteur": "PostgreSQL (Test, commentaire 8161830400)",
+        "blob_migration": "e09fa3579a77652a01f49e6ee1d8cdf0008257db",
+        "blob_provenance": "git hash-object supabase/migrations/20261228150000_station_config_seuil_baisse_carburant.sql"
+      },
+      "trace": "CARBURANT-JOURS-EN-BAISSE, migration, retour arriere et epreuves : aucune base touchee par l'auteur. Mesure du catalogue de Test faite et rapportee par Guardian (commentaire 8161830400), reportee ici telle qu'il l'a ecrite ; le blob mesure est e09fa3579a77652a01f49e6ee1d8cdf0008257db."
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

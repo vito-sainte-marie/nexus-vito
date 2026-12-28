@@ -36,6 +36,12 @@
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
 <script defer src="nexus-carburant-commande-moteur.js?v=20261228-completion"></script>
+<!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
+     et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
+<script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
+<script defer src="nexus-tempo.js?v=20261218b2"></script>
+<script defer src="nexus-carburant-jours-baisse.js?v=20261228-jb"></script>
+<script defer src="nexus-carburant-jours-baisse-vue.js?v=20261228-jb2"></script>
 <!-- 28/08/2026, point 245 — nexus-carburant-commande-donnees.js réutilise
      NexusVerifyMoteur.statutValidationQuart (v2.234, déjà défini pour NEXUS
      Verify/Historique, Article 11) pour le badge Verify PUREMENT
@@ -66,6 +72,7 @@
     --green:#34D399; --green-dim:#153629;
     --amber:#F5A623; --amber-dim:#3A2E14;
     --red:#F0575A; --red-dim:#3A1D1F;
+    --red-texte:#F0575A; /* texte rouge sur fond de carte : en Jour, une teinte plus foncée (4,5:1), voir :root[data-theme="jour"] */
     --surf:#0D202E;
     --cyan:#4FC3D9; --gold:#D4AF37;
     /* 27/08/2026, nouvelle règle de Frédéric — 4 états d'alerte
@@ -134,6 +141,47 @@
   .periode-label{padding:0 20px 6px; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
 
   .section-titre{font-size:15px; font-weight:700; margin:20px 20px 10px;}
+  /* ===== Jours en baisse (lot CARBURANT-JOURS-EN-BAISSE, 28/12/2026) : composants existants, aucune couleur nouvelle ===== */
+  .accordion-jb{grid-column:1 / -1;}
+  @container (min-width:700px){.grille-analyse .accordion-card.accordion-jb{margin-right:20px;}}
+  .jb-resume{display:flex; gap:12px; flex-wrap:wrap; align-items:baseline; padding:0 0 6px;}
+  .jb-resume strong{font-family:var(--mono); font-size:14px;}
+  .jb-resume span{font-size:12.5px; color:var(--text-mid);}
+  .jb-grille{display:block;}
+  .jb-panneau{display:none;}
+  @container (min-width:700px){
+    .jb-grille{display:grid; grid-template-columns:1fr 1fr; gap:0 12px; align-items:start;}
+    .jb-panneau{display:block; border:1px solid var(--hairline); border-radius:16px; background:var(--panel); padding:14px;}
+    .jb-inline{display:none !important;}
+  }
+  .jb-panneau-titre{font-size:14px; font-weight:700; margin-bottom:6px;}
+  .jb-liste{list-style:none;}
+  .jb-jour{border-top:1px solid var(--hairline);}
+  .jb-jour:first-child{border-top:none;}
+  .jb-btn, .jb-grp-btn{width:100%; min-height:44px; display:flex; align-items:center; gap:10px; padding:8px 4px; background:none; border:none; color:var(--text); font-family:var(--sans); text-align:left; cursor:pointer;}
+  .jb-btn[aria-expanded="true"], .jb-grp-btn[aria-expanded="true"]{background:var(--panel-raised);}
+  .jb-groupe{border-top:1px solid var(--hairline); list-style:none;}
+  .jb-groupe:first-child{border-top:none;}
+  .jb-grp-btn .jb-fleche{transition:transform .15s;}
+  .jb-grp-btn[aria-expanded="true"] .jb-fleche{transform:rotate(90deg);}
+  .jb-grp-btn strong{font-weight:700;}
+  .jb-liste-groupe{padding-left:10px; border-left:2px solid var(--hairline);}
+  .jb-jour.baisse .jb-btn{box-shadow:inset 3px 0 0 var(--red); padding-left:8px;}
+  .jb-date{font-family:var(--mono); font-size:12px; font-weight:700; width:84px; flex-shrink:0;}
+  .jb-etat{flex:1; min-width:0; font-size:12.5px; line-height:1.4;}
+  .jb-sous{display:block; font-size:11px; color:var(--text-mid);}
+  .jb-fleche{font-size:13px; color:var(--text-dim); flex-shrink:0; width:20px; text-align:center;}
+  .badge.jb-badge{border:1px solid var(--hairline); color:var(--text-mid); background:var(--panel-raised);}
+  .jb-detail{padding:4px 10px 12px 14px; background:var(--panel-raised); border-top:1px solid var(--hairline);}
+  .jb-panneau .jb-detail{padding:4px 0 0; background:none; border:none;}
+  .jb-table{width:100%; border-collapse:collapse; font-size:12px;}
+  .jb-table th{font-family:var(--mono); font-size:11px; font-weight:600; color:var(--text-mid); text-align:right; padding:6px 4px; white-space:nowrap;}
+  .jb-table thead th:first-child, .jb-table tbody th, .jb-table td:first-child{text-align:left;}
+  .jb-table tbody th{font-family:var(--sans); font-size:12px; color:var(--text);}
+  .jb-table td{font-family:var(--mono); text-align:right; padding:6px 4px; border-top:1px solid var(--hairline); white-space:nowrap;}
+  .jb-table tbody th{border-top:1px solid var(--hairline);}
+  .jb-table td.jb-nc{font-family:var(--sans); text-align:left; white-space:normal; color:var(--text-mid);}
+  .jb-note{font-size:11.5px; color:var(--text-mid); line-height:1.5; margin-top:8px;}
   .section-note{font-size:11.5px; color:var(--text-dim); line-height:1.5; margin:0 20px 10px;}
   .controle-vide{padding:16px 20px; text-align:center; color:var(--text-dim); font-size:12px; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; margin:0 20px; line-height:1.5;}
 
@@ -319,7 +367,7 @@
   .kpi-valeur{font-family:var(--mono); font-weight:700; font-size:14px;}
   .kpi-evol{font-family:var(--mono); font-size:11px; margin-left:6px;}
   .kpi-evol.hausse{color:var(--green);}
-  .kpi-evol.baisse{color:var(--red);}
+  .kpi-evol.baisse{color:var(--red-texte);}
   .kpi-evol.stable{color:var(--text-dim);}
   /* CAR-UX-06 (17/08/2026) : tendance provisoire — même emplacement que
      hausse/baisse, jamais la même force visuelle (couleur neutre + étiquette). */
@@ -553,7 +601,7 @@
   .carb-rapprochement-info li + li{margin-top:3px;}
 
   /* ===== Refonte visuelle (Guardian 6723914835) : presentation seulement ===== */
-  :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF;}
+  :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF; --red-texte:#B42318;}
   :root:not([data-theme="jour"]){--text-dim:#808C9B;}
   body.nexus-desktop .phone{max-width:1180px;}
   .header{--banniere-cadrage:60% 35%;--banniere-cadrage-tel:100% 55%}
@@ -896,6 +944,19 @@
     </div>
   </div>
 
+  <!-- 5 bis) Jours en baisse (lot CARBURANT-JOURS-EN-BAISSE, 28/12/2026) : jours sous l'habituel du même jour de semaine, par carburant ;
+       aucune cause, aucune urgence ; une donnée absente n'est jamais un zéro. Calcul : nexus-carburant-jours-baisse.js. -->
+  <div class="accordion-card accordion-jb" data-accordion="joursbaisse">
+    <button type="button" class="accordion-header" data-key="joursbaisse">
+      <span class="accordion-icon accordion-icon-red" aria-hidden="true">↓</span>
+      <span class="accordion-titles"><span class="accordion-titre">Jours en baisse</span><span class="accordion-sous" id="joursBaisseSous">Comparés aux mêmes jours de semaine des 8 dernières semaines (médiane)</span></span>
+      <span class="accordion-chevron" id="chevronJoursbaisse">⌄</span>
+    </button>
+    <div class="accordion-body" id="bodyJoursbaisse">
+      <div id="joursBaisseZone"><div class="loading">Chargement…</div></div>
+    </div>
+  </div>
+
   <!-- 6) Répartition des ventes -->
   <div class="accordion-card" data-accordion="repartition">
     <button type="button" class="accordion-header" data-key="repartition">
@@ -1145,6 +1206,7 @@
     // défaut, car c'est une information opérationnelle majeure" — déjà
     // ouvert, inchangé.
     ventes: true, repartition: false, stock: true, moteur: true,
+    joursbaisse: true,
     // Sprint C7 "Analyse" (17/08/2026) : repliée par défaut, même logique
     // que "messages"/"livraison"/"repartition" — approfondissement à la
     // demande, pas la vue par défaut de l'écran.
@@ -4455,6 +4517,23 @@ function htmlEtatCommande(cle, opts) {
     document.getElementById('moteurZone').innerHTML = mix
       ? moteurHTML
       : `<div class="controle-vide">Données insuffisantes pour cette période — aucun litrage renseigné dans NEXUS Verify.</div>`;
+
+    // --- 8) Jours en baisse (lot CARBURANT-JOURS-EN-BAISSE) : lecture et calcul propres, sans bloquer le reste de l'écran ---
+    montrerJoursEnBaisse(periode);
+  }
+
+  // Les carburants actifs de la station (même règle que le tableau de stock) ; configuration pas encore lue : les trois, sans rien inventer.
+  async function montrerJoursEnBaisse(periode) {
+    const zone = document.getElementById('joursBaisseZone');
+    if (!zone) return;
+    const Q = await NexusCarburantJoursBaisseVue.attendreQualification(8000);
+    if (!Q) { zone.innerHTML = '<div class="controle-vide">Qualification des jours indisponible, rechargez la page.</div>'; return; }
+    const actifs = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || (CUVES_CONFIG[cle] && CUVES_CONFIG[cle].actif));
+    NexusCarburantJoursBaisseVue.monter({
+      client: nexusClient, siteId: SITE_ID, zone, sousTitre: document.getElementById('joursBaisseSous'),
+      debut: periode.debut, fin: periode.fin, aujourdhui: todayISO(), carburantsActifs: actifs, noms: NOM_CARBURANT,
+      Tempo: window.NexusTempo, Qualification: Q, Moteur: NexusCarburantJoursBaisse,
+    });
   }
 
   // ------------------------------------------------------------
