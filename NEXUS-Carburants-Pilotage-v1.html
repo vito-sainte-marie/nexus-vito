@@ -766,7 +766,10 @@
     background:linear-gradient(90deg, color-mix(in srgb, var(--carb-couleur, var(--cyan)) var(--teinte-moyenne), transparent) 0, color-mix(in srgb, var(--carb-couleur, var(--cyan)) calc(var(--teinte-moyenne) * .3), transparent) 100%);}
   :root[data-theme="jour"] .carb-ventes-ligne.carb-ventes-moyenne{--teinte-moyenne:10%;}
   /* REV-B : le pourcentage et les litres de la zone « Situation aujourd'hui » en Plex Sans à chiffres tabulaires (comme le Cockpit R2), graisse 600. Aucune taille ne change. */
-  .carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600;}
+  /* Correctif de recette REV-B : nexus-carburants-mobile-polish-v2.js injecte à l'exécution `.carb-pct2{font-family:var(--mono)!important}` ; sans !important ici, la règle déclarée perdait contre la valeur calculée. Spécificité (0,2,0) contre (0,1,0) : seule cette règle de niveau passe en sans, les autres sélecteurs de ce script (écart, autonomie, tableau de stock, historique) restent en mono. */
+  .carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans) !important; font-variant-numeric:tabular-nums; font-weight:600;}
+  /* Arbitrage du gérant (Guardian 8191794998) : les valeurs de ventes et de contrôle des cartes passent en Plex Sans à chiffres tabulaires, comme les niveaux de cuve ; les petits titres de rubrique (.carb-bloc-titre) RESTENT en mono. !important et préfixe .carb-carte2 (0,3,0) pour passer devant .carb-stat-row .val de nexus-carburants-mobile-polish-v2.js (0,2,0, !important). Le poids de chaque ligne ne change pas. `.carb-autonomie-bloc .val`, `.stock-table td:not(:first-child)` et `.historique-pz-valeurs` ne sont PAS modifiés. */
+  .carb-carte2 .carb-stat-row .val, .carb-carte2 .carb-ventes-ligne .val{font-family:var(--sans) !important; font-variant-numeric:tabular-nums;}
   /* Cuve sans mesure : le texte « Non mesuré », une piste rayée sans remplissage ; le repère théorique reste. */
   .carb-bloc-niveau .carb-pct2.carb-nonmesure{font-size:17px; line-height:1.3; color:var(--text-mid);}
   .carb-bar-piste.carb-bar-piste-absente{background:repeating-linear-gradient(135deg, var(--panel-raised) 0 4px, var(--hairline) 4px 6px);}
