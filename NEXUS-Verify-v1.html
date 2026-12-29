@@ -27,8 +27,19 @@
     --cyan:#4FC3D9;
     --gold:#D4AF37;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+    /* Alias --t-* (famille des autres pages, ex. NEXUS-Achats-v1.html) : aucune couleur en dur, ils suivent les jetons de la page. */
+    --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid);
+    --t-amber:var(--amber); --t-amber-dim:var(--amber-dim); --t-green:var(--green);
   }
   *{box-sizing:border-box; margin:0; padding:0;}
+  /* VERIFY-COHERENCE-LITRAGE-MONTANT : bloc non bloquant sous le montant piste et dans le panneau de validation. Jetons --t-* seulement. */
+  .coherence{margin:10px 0 0; font-family:var(--mono); font-size:11px; line-height:1.5; color:var(--t-mid);}
+  .coherence:empty{display:none;}
+  .coherence[data-etat="alerte"]{background:var(--t-amber-dim); border:1px solid var(--t-amber); border-radius:8px; padding:8px 10px; color:var(--t-text);}
+  .coherence .coh-titre{color:var(--t-amber); font-weight:700;}
+  .coherence .coh-lien{display:inline-flex; align-items:center; min-height:44px; min-width:44px; margin-top:6px; padding:0 14px; border-radius:8px; border:1px solid var(--t-amber); background:transparent; color:var(--t-amber); font:600 11px var(--mono); cursor:pointer;}
+  .coherence .coh-detail{margin:6px 0 0; padding-left:16px; color:var(--t-text);}
+  .coherence .coh-detail[hidden]{display:none;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{display:flex; justify-content:center; min-height:100vh;}
   .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
@@ -481,7 +492,12 @@
 <!-- v2.268 : logique transversale de cycle de vie d'un écart (cadrage
      "Analyse des écarts") — chargée avant nexus-verify-moteur.js. -->
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-verify-moteur.js?v=20261129-1900"></script>
+<script src="nexus-verify-moteur.js?v=20261229-coh"></script>
+<!-- Contrôle de cohérence litrage / montant (VERIFY-COHERENCE-LITRAGE-MONTANT) : la résolution du tarif actif est celle du moteur Carburants
+     (resoudreTarifActifParmi), chargée ici pour être appelée et jamais recopiée. Le moteur est pur (aucun DOM, aucune requête, aucun minuteur
+     au chargement, prouvé par test). nexus-verify-tarifs-donnees.js fait la seule lecture : les tarifs à la date du quart, bornée par cette date. -->
+<script src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
+<script src="nexus-verify-tarifs-donnees.js?v=20261229-coh"></script>
 <!-- Le moteur de paye, pour ses règles d'heures et rien d'autre. Verify doit
      afficher la durée standard d'un renfort ; cette durée vit dans les
      Paramètres Station, et c'est reglesHeures() qui sait la lire. La retaper
@@ -702,6 +718,7 @@
            litrage détaillé, cas VENTE_PISTE_LEGACY). -->
       <label class="f" style="margin-top:14px;">Montant des ventes piste (ticket pupitre — obligatoire)</label>
       <input type="text" inputmode="decimal" id="v_montant_piste" placeholder="0,00">
+      <div class="coherence" id="coherenceLitrageMontant" role="status" aria-live="polite"></div>
 
       <div class="total-ligne">Vente piste calculée : <span id="v_vente_piste_calculee">0,00 €</span></div>
       <div id="v_vente_piste_source" style="font-family:var(--mono); font-size:10.5px; color:var(--text-dim); text-align:right; margin-top:4px;"></div>
@@ -2686,6 +2703,51 @@
       document.getElementById(id).addEventListener('input', majAffichageVentePiste);
     });
 
+    // DEBUT COHERENCE-LITRAGE-MONTANT (VERIFY-COHERENCE-LITRAGE-MONTANT) : AUCUN calcul ici. Le moteur décide et écrit les textes
+    // (NexusVerifyMoteur.controlerCoherenceLitrageMontant), la lecture des tarifs est bornée par la date du quart
+    // (NexusVerifyTarifsDonnees). Le bloc ne désactive rien, n'ouvre aucune alerte native et ne bloque aucun enregistrement.
+    const COHERENCE_TARIFS_PAR_DATE = new Map();
+    let COHERENCE_SEQ = 0;
+    function tarifsCoherenceALaDate(date) {
+      if (!COHERENCE_TARIFS_PAR_DATE.has(date)) {
+        COHERENCE_TARIFS_PAR_DATE.set(date, NexusVerifyTarifsDonnees.chargerTarifsVenteALaDate(nexusClient, SITE_ACTUEL, date).then(r => {
+          if (r.erreur) COHERENCE_TARIFS_PAR_DATE.delete(date);
+          return r;
+        }, () => { COHERENCE_TARIFS_PAR_DATE.delete(date); return { tarifs: null, erreur: true }; }));
+      }
+      return COHERENCE_TARIFS_PAR_DATE.get(date);
+    }
+    // entree : { litres: {go, sp95, gnr}, montantPiste, dateQuart } ; conteneur : l'élément du bloc ; idDetail : id unique du détail.
+    async function afficherCoherenceLitrageMontant(conteneur, entree, idDetail, seq) {
+      if (!conteneur) return;
+      const brut = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, tarifs: {} });
+      if (brut.etat === 'non_applicable' || !entree.dateQuart) { conteneur.removeAttribute('data-etat'); conteneur.innerHTML = ''; return; }
+      let lus;
+      try { lus = await tarifsCoherenceALaDate(entree.dateQuart); } catch (e) { lus = { tarifs: null, erreur: true }; }
+      if (seq !== undefined && seq !== COHERENCE_SEQ) return; // une saisie plus récente a pris la main
+      const res = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, tarifs: lus.tarifs, tarifsErreur: lus.erreur });
+      conteneur.setAttribute('data-etat', res.etat);
+      conteneur.innerHTML = NexusVerifyMoteur.rendreBlocCoherenceHtml(res, idDetail);
+    }
+    function majCoherenceLitrageMontant() {
+      const l = lireLitragesVente();
+      const m = lireMontantVente();
+      return afficherCoherenceLitrageMontant(document.getElementById('coherenceLitrageMontant'), {
+        litres: { go: l.go_l, sp95: l.sp_l, gnr: l.gnr_l },
+        montantPiste: isNaN(m) ? null : m,
+        dateQuart: document.getElementById('v_date').value,
+      }, 'coherenceDetailForm', ++COHERENCE_SEQ);
+    }
+    // Fin de saisie (change), pas à chaque frappe : aucune alerte qui clignote pendant qu'on tape.
+    ['v_litrage_go', 'v_litrage_sp', 'v_litrage_gnr', 'v_montant_piste', 'v_date'].forEach(id => {
+      document.getElementById(id).addEventListener('change', majCoherenceLitrageMontant);
+    });
+    document.addEventListener('click', (e) => {
+      const lien = e.target.closest && e.target.closest('[data-coh-lien]');
+      if (lien) NexusVerifyMoteur.basculerDetailCoherence(lien);
+    });
+    // FIN COHERENCE-LITRAGE-MONTANT
+
     PRIX_CARBURANTS_MOIS = await chargerPrixCarburants();
     if (!PRIX_CARBURANTS_MOIS) {
       const alerte = document.getElementById('alertePrixCarburants');
@@ -3075,6 +3137,7 @@
         'v_cuve_sp_litres', 'v_cuve_go_litres', 'v_cuve_gnr_litres',
       ].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('v_commentaire').value = '';
+      majCoherenceLitrageMontant(); // champs vides : le bloc se vide
 
       // Listes dynamiques — vidées puis une ligne vide par défaut, exactement
       // comme au tout premier chargement de la page (voir les mêmes appels
@@ -3256,6 +3319,7 @@
       if (!date) { alert('Renseignez une date.'); return; }
       if (!quart) { alert("Le quart n'a pas pu être déterminé automatiquement — choisissez-le avant d'enregistrer."); return; }
 
+      majCoherenceLitrageMontant(); // recalcul, jamais bloquant (aucun await)
       const ventePisteResultat = calculerVentePiste();
       if (ventePisteResultat.bloque) {
         alert("Renseignez le montant des ventes piste (ticket pupitre) avant d'enregistrer — c'est désormais obligatoire, la caisse ne peut pas être enregistrée sans lui.");
@@ -3911,6 +3975,7 @@
           <label>Écart ${label.toLowerCase()} définitif (€)</label>
           <input type="text" inputmode="decimal" id="val-${type}-${i}" data-origine="${ecartOrigine === null ? '' : ecartOrigine}" value="${String(ecartDefaut).replace('.', ',')}">
           <div id="motifValidation-${type}-${i}">${blocMotifValidationHtml(type, i, Number(ecartDefaut), ecartOrigine)}</div>
+          ${type === 'piste' ? `<div class="coherence" id="coherenceValidation-${i}" role="status" aria-live="polite"></div>` : ''}
           <label>Commentaire de validation (optionnel)</label>
           <textarea id="valCommentaire-${type}-${i}" placeholder="Ex : écart expliqué par un rendu de monnaie erroné, corrigé avec l'employé.">${a[`commentaire_validation_${type}`] || ''}</textarea>
           <button type="button" class="btn btn-primary" style="margin-top:10px;" data-idx="${i}" data-type="${type}" id="btnConfirmerValidation-${type}-${i}">Confirmer la validation ${label}</button>
@@ -3924,6 +3989,12 @@
           e.stopPropagation();
           const idx = btn.dataset.idx; const type = btn.dataset.type;
           document.getElementById(`validationForm-${idx}-${type}`).classList.toggle('open');
+          if (type === 'piste' && data[idx]) { // même contrôle, calculé à partir des colonnes de l'audit, jamais bloquant
+            const a = data[idx];
+            afficherCoherenceLitrageMontant(document.getElementById(`coherenceValidation-${idx}`), {
+              litres: { go: a.litrage_gazole, sp95: a.litrage_sp95, gnr: a.litrage_gnr }, montantPiste: a.montant_ventes_piste, dateQuart: a.date,
+            }, `coherenceDetailValidation-${idx}`);
+          }
         });
       });
       // Recalcule le bloc "Pourquoi cet écart ?" en direct dès que le
@@ -4079,6 +4150,7 @@
       // sur le calcul par litrage dès qu'elle est présente.
       setValFR('v_montant_piste', a.montant_ventes_piste);
       majAffichageVentePiste();
+      majCoherenceLitrageMontant();
 
       setValFR('v_drop_piste_billets', a.drop_piste_billets);
       setValFR('v_drop_piste_pieces', a.drop_piste_pieces);
