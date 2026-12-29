@@ -118,7 +118,7 @@ const cssPropose = `
   .filet-plein{height:1px; background:var(--hairline);}
   .rub-corps{padding:14px;}
   .barre{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin-bottom:12px;}
-  .rub-periodes{padding:0; flex:1 1 auto; min-width:0;}
+  .rub-periodes{padding:0; flex:1 1 auto; min-width:0; display:flex; flex-wrap:wrap; gap:8px;}
   .rub-periodes .periode-btn{min-height:36px; border-radius:10px;} /* proposé : l'image du gérant montre des angles arrondis de 10 px, pas la pastille de 20 px de la page */
   .dates{font-size:12px; color:var(--text-mid); margin-left:auto;}
   .num{font-family:var(--sans); font-variant-numeric:tabular-nums;}
@@ -136,14 +136,15 @@ const cssPropose = `
   .filet{height:1px; background:var(--hairline);}
   .tab{width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed;}
   .tab th,.tab td{padding:8px 4px; text-align:right; border-bottom:1px solid var(--hairline); font-variant-numeric:tabular-nums; color:var(--text);}
-  .tab thead th{height:44px; padding-top:0; padding-bottom:0; font-size:11px; font-weight:600; color:var(--text-mid); position:relative; vertical-align:bottom;}
+  .tab thead th{height:32px; padding-top:0; padding-bottom:0; vertical-align:middle; font-size:11px; font-weight:600; color:var(--text-mid); position:relative;}
   .tab th:first-child,.tab td:first-child{text-align:left;}
   .tab tbody tr{height:40px;}
   .tab tbody th{font-weight:600; font-size:12.5px;}
   .tab tbody tr:last-child th,.tab tbody tr:last-child td{border-bottom:0;}
   .tab td.pos{color:var(--green);} .tab td.neg{color:var(--red-texte);} .tab td.nul{color:var(--text-mid);}
   .pastille{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--c); margin-right:6px; vertical-align:baseline;}
-  .aide{background:none; border:0; color:inherit; font:inherit; display:inline-flex; align-items:center; gap:3px; cursor:help; min-height:44px; padding:0 2px; justify-content:flex-end; width:100%;}
+  .aide{background:none; border:0; color:inherit; font:inherit; display:inline-flex; align-items:center; gap:3px; cursor:help; min-height:32px; padding:0 2px; justify-content:flex-end; width:100%; position:relative;}
+  .aide::before{content:''; position:absolute; left:0; right:0; top:-6px; bottom:-6px;} /* cible tactile de 44 px sans hauteur visible en plus */
   .aide .i{display:inline-flex; align-items:center; justify-content:center; width:13px; height:13px; border-radius:50%; border:1px solid var(--text-dim); color:var(--text-dim); font-size:9px; font-style:normal; flex:none;}
   .aide:focus-visible,.lien:focus-visible,.pied:focus-visible,.periode-btn:focus-visible,.chevron-btn:focus-visible{outline:2px solid var(--cyan); outline-offset:2px;}
   .bulle{display:none; position:absolute; z-index:5; top:100%; right:0; width:min(240px, 78vw); padding:9px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--hairline); color:var(--text); font-size:12px; font-weight:400; line-height:1.45; letter-spacing:0; text-align:left; box-shadow:0 6px 18px rgba(0,0,0,0.25);}

@@ -119,7 +119,7 @@ Pied : ligne repliée pleine largeur « Tarifs et coût moyen du stock ›» (pa
 - Chiffres tabulaires ; le mot « bénéfice » n'est écrit nulle part. Les 14 ct/L sont une **référence**, jamais un seuil de rentabilité : le texte dit « par rapport à 14 ct/L ».
 - **La marge potentielle du stock en cuve n'est jamais présentée comme réalisée.** Elle vit seulement dans le panneau replié « Tarifs et coût moyen du stock » (déjà existant, aujourd'hui l'accordéon Économie), étiquetée « marge potentielle du stock, non réalisée ».
 - Explication des colonnes Vente, Achat, Volume : chaque en-tête est un **bouton** (cible de 44 px) avec une bulle `role="tooltip"` reliée par `aria-describedby`, ouverte au **survol**, au **focus clavier** et au **toucher** (bascule `aria-expanded`), fermée par Échap (à écrire en code). Textes : « Effet du prix de vente sur la marge, en euros » ; « Effet du coût d'achat sur la marge, en euros » ; « Effet des litres vendus en plus ou en moins, en euros ».
-- Mobile : cartes empilées. Bureau : deux colonnes, **lignes du tableau alignées d'une carte à l'autre** (mêmes hauteurs de bloc, en-tête de tableau à 44 px des deux côtés, lignes à 40 px). Mesure Playwright sur la maquette : aucun élément ne dépasse le cadre à 320, 390 et 1 280 px, en Jour comme en Nuit ; lignes alignées à 1 px près à 1 280 px (reste : le trait de bordure de l'en-tête).
+- Mobile : cartes empilées. Bureau : deux colonnes, **lignes du tableau alignées d'une carte à l'autre** (mêmes hauteurs de bloc, en-tête de tableau à 44 px des deux côtés, lignes à 40 px). Mesure Playwright sur la maquette : aucun élément ne dépasse le cadre à 320, 390 et 1 280 px, en Jour comme en Nuit ; lignes alignées à 1 px près à 1 280 px ; les quatre en-têtes de la carte de droite sont sur la même ligne de base ; huit pixels entre les boutons de période ; huit pixels seulement entre le filet et les en-têtes ; le « i » d'aide garde une cible tactile de 44 px (zone invisible agrandie) pour 32 px visibles.
 - États à prévoir au codage : chargement, carburant sans vente, période sans donnée (« Comparaison indisponible » avec le motif), nombre de quarts estimés.
 
 ### 2.3 Remplacements et suppressions
@@ -235,7 +235,7 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 
 ## 9. Questions pour le gérant (avec recommandation)
 
-1. Les prix de vente et les coûts d'achat saisis sont-ils HT ou TTC ? **Recommandation : tout en HT hors taxe carburant, ou tout TTC ; l'écran le dit.** Sans réponse, pas de rubrique.
+1. Les prix de vente et les coûts d'achat saisis sont-ils HT ou TTC ? **Recommandation : tout en HT hors taxe carburant, ou tout TTC ; l'écran le dit.** Sans réponse, pas de rubrique. **Indice de Guardian (indice seulement, la réponse revient au gérant)** : dans le tarif d'août, l'écart entre l'achat et la vente du GO est proche de la référence de 14 ct/L, ce qui laisse penser que le prix d'achat saisi inclut déjà les taxes carburant.
 2. Faut-il attendre #788 et la reprise d'août à décembre avant d'ouvrir la rubrique ? **Recommandation : oui pour toute période avant la première date du nouvel historique ; ouvrir avant avec « historique depuis le … ».**
 3. Livraison dans un quart : prendre le CMP d'avant ou celui d'après ? **Recommandation : d'avant, avec « estimée ».**
 4. Livraison sans coût : l'écarter de la marge ou estimer ? **Recommandation : CMP d'avant, comptée et signalée.**
