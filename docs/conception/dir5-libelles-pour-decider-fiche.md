@@ -181,7 +181,7 @@ Chaque lot ne touche aucune page gelée ; le test de versions (`test_versions_sc
 
 - **Q1** : module `nexus-formats-fr.js` nouveau (recommandé), ou fonctions ajoutées à `nexus-vocabulaire.js` ? Le second évite un nouveau fichier mais n'est chargé que par 14 pages et mélange mots et formats ; les moteurs ne peuvent pas en dépendre. Recommandation : module nouveau, chargé avant les moteurs, et le lot DIR-5a le livre seul.
 - **Q2 (tranchée)** : le gérant n'a vu aucun texte qui présente un stock à vérifier comme une perte constatée ; le libellé relevé parle de « risque stock estimé », sa phrase d'audit était une précaution (Guardian 8192208335). Le point 4 sort de la liste des corrections ; le lot 5g ne garde que la garde de source G4.
-- **Q3** : la date américaine de l'inventaire : un capture (page, ligne de l'écran, navigateur et langue) est nécessaire pour la situer. Recommandation : ne rien toucher en attendant, la noter dans « après le gel », et ne traiter les champs `type="date"` qu'avec le gérant (c'est la langue du navigateur, pas le code).
+- **Q3 (tranchée par la capture du gérant)** : le sélecteur de date de Contrôle inventaire affiche `MM/JJ/AAAA` parce que le champ `type="date"` natif suit la langue du navigateur, pas le code. Voir la section 13 pour les solutions et la liste des pages concernées.
 - **Q4** : les mots « moteur » qui désignent une infrastructure (OCR, iMac, « moteur décisionnel » des pages publiques, « Moteur de clairvoyance manager », « NEXUS RECONCILE ») : à corriger ou à garder ? Recommandation : corriger les messages d'écran de travail (Achats, Paramètres, Boîte de réception, rapport PDF), garder les pages publiques et les noms de produit.
 - **Q5** : les textes de `nexus-definitions.js` (« retenue par le moteur ») et les définitions à écrire pour les `title` de la section 9 : leur nouvelle rédaction exige la validation écrite du gérant, mot pour mot, selon la règle du module. Recommandation : ne pas toucher aux textes existants dans DIR-5 ; proposer à Guardian une liste courte de nouvelles définitions (pas plus de 5) pour validation avant DIR-5f.
 - **Q6** : un composant ⓘ partagé (une seule implémentation dans `nexus-composants-pilotage.js`) ou la copie de `.coh-info` par page ? Recommandation : composant partagé, avec son `?v=`, pour que la règle clavier et toucher n'existe qu'à un endroit.
@@ -198,3 +198,27 @@ Chaque lot ne touche aucune page gelée ; le test de versions (`test_versions_sc
 - Je n'ai pas ouvert les pages concernées dans un navigateur : aucun libellé n'est vu à l'écran, seulement lu dans le code. Je ne sais pas lesquelles des cartes secteur affichant « NexusRisques » sont visibles aujourd'hui pour un utilisateur (selon les données).
 - La maquette est statique, sans script : les gestes (clavier, Échap) sont décrits, pas démontrés.
 - Aucune lecture de donnée de production, aucun outil Supabase, aucune migration.
+
+
+## 13. La date américaine : cause, solutions, pages concernées (réponse à Q3)
+
+**Constat du gérant (Guardian 8192264513, capture de Contrôle inventaire, vue bureau, aucune valeur réelle citée)** : (a) le sélecteur de date affiche `MM/JJ/AAAA` ; (b) pourcentages à point dans « Couverture physique du catalogue » (`x.x%`) et « Cible 1.5 j » sur la carte Réassort cigarettes ; (c) « référence(s) » écrit en dur ; (d) HORS DIR-5 : le bouton flottant « Vue bureau » recouvre la valeur de la ligne « 14 jours » (attendu, la page gelée garde le bouton).
+
+**Cause de (a), établie par lecture et non par essai** : le dépôt compte 5 champs `type="date"` dans `NEXUS-Inventaire-Manager-v1.html` (gelée). Un champ natif affiche la date selon la langue du navigateur de l'appareil (réglée en anglais américain sur cet ordinateur) ; la valeur transmise reste `AAAA-MM-JJ`, donc aucun calcul n'est faux. Je ne peux pas le prouver par une capture ici ; la capture du gérant et le comportement documenté du champ convergent.
+
+**Solutions proposées pour une date qui ne dépend pas de la langue du navigateur** (le gérant choisira au dégel) :
+1. **Affichage `JJ/MM/AAAA` à côté du champ** : le champ natif reste, un texte en clair relit la date choisie (`Date retenue : 29/12/2026`) via `NexusFormatsFr.date`. Avantage : petit, sans nouvelle dépendance, accessible, le sélecteur natif tactile reste. Risque : le champ lui-même continue d'afficher `MM/JJ/AAAA`, donc deux écritures à l'écran si on ne masque pas le texte du champ ; à tester sur Safari iPhone.
+2. **Sélecteur NEXUS** (champ texte `JJ/MM/AAAA` avec masque, plus calendrier maison) : écriture identique partout, quel que soit le navigateur. Risque : le plus gros (accessibilité du calendrier, clavier, tactile 44 px, validation, autant d'épreuves), un composant de plus à tenir.
+3. **Trois sélecteurs jour, mois, année** : très lisible, trivial à rendre accessible ; moins rapide pour une date lointaine.
+**Recommandation** : la solution 1 pour toutes les pages, parce qu'elle corrige l'ambiguïté (on lit la date en français) sans composant neuf ; la 2 seulement si le gérant veut aussi masquer la date native.
+
+**Annexe « après le gel » (aucun code maintenant, page gelée)** : Inventaire-Manager : 5 champs de date, pourcentages `x.x%` et « Cible 1.5 j », « référence(s) » en dur, et (d) le bouton « Vue bureau » sur la valeur « 14 jours » (hors DIR-5, attendu).
+
+**Pages NON gelées qui ont un champ `type="date"` visible (fichier, nombre de champs ; rôle à confirmer lors du lot car la carte des droits par page n'est pas dans `nexus-auth.js`)** : elles entrent dans DIR-5d :
+- Pilotage et analyse (gérant, directeur, manager) : Carburants-Pilotage 7 (l. 935, 936, 1613, 3489, 3547, 4902, 5405), Analyse-Ecarts 2, Rapport 2, Tempo 2, FDJ-Analyse 3, FDJ-Manager 3, Progression 2, Cockpit-v2 1 champ de date (l. 835, rappel) ;
+- Paramétrage (gérant) : Parametres-Inventaire 3, Parametres-Station 4, Parametres-Rappels 1, Planning 2, Import 3, Paye 3 ;
+- Campagnes (gérant) : Campagne-v1 2, Campagne-v2 2, v2-Achats 2, v2-Livraison 2, v2-Ventes 1, nexus-objectifs-ecran.js 1 ;
+- Saisie (manager et équipe) : Tracabilite 1, Verify 1, nexus-regularisation-saisie.js 1, nexus-regularisation-groupe.js 1 ;
+- Outils de débogage (non visibles du gérant en usage normal) : Debug 1, Debug-Createur 1.
+Au total 26 fichiers non gelés, 56 champs (57 occurrences, dont une règle de style dans Cockpit-v2). Gelée avec champ de date : Inventaire-Manager (5) et Dates-Courtes-Releve (1).
+Les trois `datetime-local` (Assignations, Carburant-Reception ×2) suivent la même règle : même solution, avec l'heure.

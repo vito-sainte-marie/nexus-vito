@@ -555,3 +555,7 @@ Limites : un relevé par motifs ne comprend pas le code : il peut surcompter (un
 | NEXUS-Progression-v1.html | 872 | span | ${l.statut === 'provisoire' ? N.MENTION_PROTECTION_COURTE : ''} |
 | NEXUS-Progression-v1.html | 892 | span | ${N.MENTION_PROTECTION_LONGUE} |
 | nexus-politique-tarifaire-ecran.js | 1102 | span | ' + esc(c[3] + ' : ' + c[1]) + ' |
+
+## Annexe après le gel : constats du gérant sur Contrôle inventaire (Q3)
+
+Page gelée, aucun code : date `MM/JJ/AAAA` (champ natif), pourcentages `x.x%`, « Cible 1.5 j », « référence(s) » en dur ; hors DIR-5 : bouton « Vue bureau » sur la valeur « 14 jours ». Détail en section 13 de la fiche.
