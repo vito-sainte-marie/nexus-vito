@@ -190,7 +190,79 @@ function cmpAuxVentes(M, livraisons, ventes) {
   return sorties;
 }
 
-module.exports = { Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
+
+// ---------- 7. Prix de vente du passé déduits des quarts (Guardian 8203590673, point 3) ----------
+// Dans un mois SANS changement de prix : montant piste = litres GO x prix GO + litres SP95 x prix SP95 (sans terme constant). Une régression par moindres carrés
+// sur les quarts du mois retrouve les deux prix. Fonction PURE : aucune lecture, aucune écriture, aucune horloge. Elle PROPOSE, elle n'écrit jamais ; la présentation au
+// gérant « à confirmer » est une étape humaine. Les quarts qui s'écartent sont SIGNALÉS (motif), jamais corrigés, jamais retirés des données d'origine.
+// quarts : [{ date: 'AAAA-MM-JJ', quart, go_l, sp95_l, gnr_l, montant }] (null = non renseigné). Un quart avec GNR > 0 est écarté (le GNR est un 3e prix inconnu).
+// Rend { statut: 'deduit' | 'impossible', motif, prix: { go, sp95 } (millièmes arrondis) | null, qualite: { utilises, ecartes, residuMaxEuros, ecartTypeEuros },
+//        ecartes: [{ date, quart, motif }], prixProbablementChange, exploitable }
+const TOLERANCE_EUROS = 0.10;         // un montant arrondi au centime : l'écart normal d'un quart sain est inférieur à 1 centime ; au-delà de 10 centimes le quart est suspect
+const SEUIL_COLINEARITE = 1e-3;       // 1 - cos² entre la colonne GO et la colonne SP95 ; sous ce seuil les deux carburants sont vendus dans la même proportion
+function moindresCarres(qs) {
+  let sgg = 0, sss = 0, sgs = 0, sgm = 0, ssm = 0;
+  qs.forEach(q => { sgg += q.go_l * q.go_l; sss += q.sp95_l * q.sp95_l; sgs += q.go_l * q.sp95_l; sgm += q.go_l * q.montant; ssm += q.sp95_l * q.montant; });
+  const det = sgg * sss - sgs * sgs;
+  const colin = sgg > 0 && sss > 0 ? det / (sgg * sss) : 0;   // 0 = colonnes proportionnelles, 1 = indépendantes
+  if (!(colin > SEUIL_COLINEARITE)) return { colineaire: true, mesure: colin };
+  return { colineaire: false, mesure: colin, go: (sgm * sss - ssm * sgs) / det, sp95: (ssm * sgg - sgm * sgs) / det };
+}
+function deduirePrixDuMois(quarts) {
+  const ecartes = [];
+  let util = [];
+  (quarts || []).forEach(q => {
+    const id = { date: q.date, quart: q.quart };
+    if (q.go_l == null || q.sp95_l == null || q.montant == null || q.gnr_l == null) ecartes.push({ ...id, motif: 'donnee_non_renseignee' });
+    else if (Number(q.gnr_l) > 0) ecartes.push({ ...id, motif: 'vend_du_gnr' });
+    else if (Number(q.go_l) === 0 && Number(q.sp95_l) === 0) ecartes.push({ ...id, motif: 'aucune_vente' });
+    else util.push({ ...id, go_l: Number(q.go_l), sp95_l: Number(q.sp95_l), montant: Number(q.montant) });
+  });
+  const fin = (statut, motif, extra) => ({ statut, motif, prix: null, qualite: { utilises: util.length, ecartes: ecartes.length, residuMaxEuros: null, ecartTypeEuros: null }, ecartes, prixProbablementChange: false, exploitable: false, ...extra });
+  if (util.length < 2) return fin('impossible', 'moins_de_2_quarts_utilisables');
+  const rob = ajusterRobuste(util);
+  if (rob.colineaire) return fin('impossible', rob.motif === 'colinearite' ? 'colinearite' : 'colinearite_apres_retrait', { mesureColinearite: rob.mesure });
+  rob.retires.forEach(r => ecartes.push({ date: r.date, quart: r.quart, motif: 'ecart_aberrant' }));
+  util = rob.util;
+  const fit = rob.fit;
+  const res = util.map(q => Math.abs(q.montant - (fit.go * q.go_l + fit.sp95 * q.sp95_l)));
+  const rMax = Math.max.apply(null, res), sigma = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / res.length);
+  // prix changé en cours de mois : ajustement robuste séparé sur la 1re et la 2e moitié chronologique (le tri robuste est fait DANS chaque moitié, donc une faute de frappe ne passe pas
+  // pour un changement) ; un écart de plus d'un demi-centime par litre entre les deux moitiés trahit un changement.
+  const tousUtilisables = (quarts || []).filter(q => q.go_l != null && q.sp95_l != null && q.montant != null && q.gnr_l != null && !(Number(q.gnr_l) > 0) && !(Number(q.go_l) === 0 && Number(q.sp95_l) === 0))
+    .map(q => ({ date: q.date, quart: q.quart, go_l: Number(q.go_l), sp95_l: Number(q.sp95_l), montant: Number(q.montant) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.quart).localeCompare(String(b.quart))));
+  const m = Math.floor(tousUtilisables.length / 2), r1 = ajusterRobuste(tousUtilisables.slice(0, m)), r2 = ajusterRobuste(tousUtilisables.slice(m));
+  const change = m >= 2 && !r1.colineaire && !r2.colineaire && (Math.abs(r1.fit.go - r2.fit.go) > 0.005 || Math.abs(r1.fit.sp95 - r2.fit.sp95) > 0.005);
+  const nAber = ecartes.filter(e => e.motif === 'ecart_aberrant').length, part = nAber / (util.length + nAber);
+  const exploitable = !change && rMax <= TOLERANCE_EUROS && part <= 0.25;
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return {
+    statut: 'deduit', motif: change ? 'prix_probablement_change_en_cours_de_mois' : (part > 0.25 ? 'trop_de_quarts_aberrants' : null),
+    prix: change ? null : { go: r3(fit.go), sp95: r3(fit.sp95) },
+    parMoitie: change ? { premiere: { go: r3(r1.fit.go), sp95: r3(r1.fit.sp95) }, seconde: { go: r3(r2.fit.go), sp95: r3(r2.fit.sp95) } } : null,
+    qualite: { utilises: util.length, ecartes: ecartes.length, residuMaxEuros: rMax, ecartTypeEuros: sigma },
+    ecartes, prixProbablementChange: change, exploitable,
+  };
+}
+// Ajustement avec retrait un par un du pire résidu tant qu'il dépasse la tolérance et qu'il reste au moins 2 quarts ; chaque retrait est rendu pour être signalé.
+function ajusterRobuste(qs) {
+  let util = qs.slice(); const retires = [];
+  let fit = moindresCarres(util);
+  if (fit.colineaire) return { colineaire: true, motif: 'colinearite', mesure: fit.mesure };
+  for (let tour = 0; tour < qs.length; tour++) {
+    const res = util.map(q => Math.abs(q.montant - (fit.go * q.go_l + fit.sp95 * q.sp95_l)));
+    const pire = res.indexOf(Math.max.apply(null, res));
+    if (res[pire] <= TOLERANCE_EUROS || util.length <= 2) break;
+    retires.push(util[pire]); util = util.filter((_, i) => i !== pire);
+    const f2 = moindresCarres(util);
+    if (f2.colineaire) return { colineaire: true, motif: 'colinearite_apres_retrait', mesure: f2.mesure };
+    fit = f2;
+  }
+  return { colineaire: false, fit, util, retires };
+}
+
+module.exports = { deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
 
 // ======================================================================================================================
 // Rejeu des cas (exécution directe seulement)
@@ -285,4 +357,46 @@ if (require.main === module) {
     ['2026-12-10 Q1', 1.154545, 'livraison_sans_cout'],
   ].map(x => x), 'CMP aux ventes');
   console.log('OK : CMP à chaque vente reconstitué ; quart avec livraison et livraison sans coût marqués estimés');
+
+  // ---- Prix du mois déduits des quarts (données FICTIVES : Station A) ----
+  const jolis = (n, pGo, pSp, dep) => { // n jours, 2 quarts par jour, litres variés non proportionnels, montant au centime
+    const out = [];
+    for (let j = 1; j <= n; j++) for (let q = 1; q <= 2; q++) {
+      const go = 800 + ((j * 137 + q * 311) % 700), sp = 1000 + ((j * 211 + q * 97) % 900);
+      const d = '2026-12-' + String(j).padStart(2, '0');
+      const p1 = typeof pGo === 'function' ? pGo(j) : pGo, p2 = typeof pSp === 'function' ? pSp(j) : pSp;
+      out.push({ date: d, quart: q, go_l: go, sp95_l: sp, gnr_l: 0, montant: Math.round((go * p1 + sp * p2) * 100) / 100 });
+    }
+    return out;
+  };
+  const propre = deduirePrixDuMois(jolis(28, 1.754, 1.765));
+  assert.deepStrictEqual(propre.prix, { go: 1.754, sp95: 1.765 }); assert.strictEqual(propre.exploitable, true); assert.strictEqual(propre.ecartes.length, 0);
+  assert.ok(propre.qualite.residuMaxEuros < 0.01);
+  // quart GNR : écarté avec motif, prix inchangés
+  const avecGnr = jolis(28, 1.754, 1.765); avecGnr[5].gnr_l = 40; avecGnr[5].montant += 48;
+  const rg = deduirePrixDuMois(avecGnr);
+  assert.deepStrictEqual(rg.ecartes.map(e => e.motif), ['vend_du_gnr']); assert.deepStrictEqual(rg.prix, { go: 1.754, sp95: 1.765 });
+  // GNR zéro partout (cas courant déclaré) : aucun écart
+  // prix changé au 15 : indicateur levé, jamais exploitable
+  const change = deduirePrixDuMois(jolis(28, j => (j < 15 ? 1.754 : 1.80), j => (j < 15 ? 1.765 : 1.81)));
+  assert.strictEqual(change.prixProbablementChange, true); assert.strictEqual(change.exploitable, false);
+  // quart aberrant (faute de frappe sur le montant) : signalé, jamais corrigé, prix exacts
+  const aber = jolis(28, 1.754, 1.765); const montantSaisi = aber[10].montant; aber[10].montant = montantSaisi + 300;
+  const ra = deduirePrixDuMois(aber);
+  assert.deepStrictEqual(ra.ecartes, [{ date: aber[10].date, quart: aber[10].quart, motif: 'ecart_aberrant' }]); assert.deepStrictEqual(ra.prix, { go: 1.754, sp95: 1.765 });
+  assert.strictEqual(aber[10].montant, montantSaisi + 300, 'la donnée d\'entrée n\'est jamais modifiée');
+  // moins de 2 quarts utilisables
+  const peu = deduirePrixDuMois(jolis(1, 1.754, 1.765).slice(0, 1));
+  assert.strictEqual(peu.statut, 'impossible'); assert.strictEqual(peu.motif, 'moins_de_2_quarts_utilisables'); assert.strictEqual(peu.prix, null);
+  const tousGnr = deduirePrixDuMois(jolis(5, 1.754, 1.765).map(q => ({ ...q, gnr_l: 10 })));
+  assert.strictEqual(tousGnr.motif, 'moins_de_2_quarts_utilisables');
+  // colinéarité : SP95 toujours vendu dans la même proportion que le GO (ou un seul carburant vendu)
+  const colin = deduirePrixDuMois(jolis(10, 1.754, 1.765).map(q => ({ ...q, sp95_l: q.go_l * 1.25, montant: Math.round((q.go_l * 1.754 + q.go_l * 1.25 * 1.765) * 100) / 100 })));
+  assert.strictEqual(colin.statut, 'impossible'); assert.strictEqual(colin.motif, 'colinearite');
+  const unSeul = deduirePrixDuMois(jolis(10, 1.754, 1.765).map(q => ({ ...q, sp95_l: 0, montant: Math.round(q.go_l * 1.754 * 100) / 100 })));
+  assert.strictEqual(unSeul.motif, 'colinearite');
+  // donnée non renseignée : écartée, jamais un zéro
+  const nr = jolis(28, 1.754, 1.765); nr[3].go_l = null;
+  assert.deepStrictEqual(deduirePrixDuMois(nr).ecartes.map(e => e.motif), ['donnee_non_renseignee']);
+  console.log('OK : prix du mois déduits : mois propre, quart GNR, prix changé en cours de mois, quart aberrant, moins de 2 quarts, colinéarité, donnée absente');
 }

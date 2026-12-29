@@ -19,6 +19,27 @@ const R = C.analyser({
 });
 const eur = (f) => Math.round(f.euros() * 1e6) / 1e6;
 if (eur(R.margePer) !== 22160 || eur(R.margeRef) !== 21760 || eur(R.variation) !== 400 || eur(R.ecartReference) !== -240) throw new Error('cas de recette rompu');
+// ---- écran « à confirmer » : prix de vente retrouvés (fonction pure, données fictives) ----
+const quartsFictifs = [];
+for (let j = 1; j <= 28; j++) for (let q = 1; q <= 2; q++) {
+  const go = 800 + ((j * 137 + q * 311) % 700), sp = 1000 + ((j * 211 + q * 97) % 900);
+  quartsFictifs.push({ date: '2026-12-' + String(j).padStart(2, '0'), quart: q, go_l: go, sp95_l: sp, gnr_l: 0, montant: Math.round((go * 1.754 + sp * 1.765) * 100) / 100 });
+}
+quartsFictifs[10].montant += 300;   // faute de frappe fictive : signalée, jamais corrigée
+quartsFictifs[20].gnr_l = 40;       // un quart qui vend du GNR : hors méthode
+const DED = C.deduirePrixDuMois(quartsFictifs);
+if (DED.statut !== 'deduit' || DED.prix.go !== 1.754 || DED.prix.sp95 !== 1.765 || DED.ecartes.length !== 2) throw new Error('déduction fictive rompue');
+function confirmation(id) {
+  const t = (x) => x.toFixed(3).replace('.', ',') + ' €/L';
+  return '<div class="accordion-card rub" id="' + id + '"><div class="rub-corps"><h3 class="surtitre">Prix de vente de décembre 2026 retrouvés</h3>'
+    + '<p class="expl">NEXUS a retrouvé ces prix à partir des quarts du mois (litres et montant de la piste). <b>Rien n\'est enregistré tant que vous n\'avez pas confirmé.</b></p>'
+    + '<table class="tab conf"><thead><tr><th scope="col">Carburant</th><th scope="col">Prix retrouvé</th></tr></thead><tbody>'
+    + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-go)"></span>GO</th><td class="num">' + nw(t(DED.prix.go)) + '</td></tr>'
+    + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-sp95)"></span>SP95</th><td class="num">' + nw(t(DED.prix.sp95)) + '</td></tr>'
+    + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-gnr)"></span>GNR</th><td class="num nul">Non retrouvé</td></tr></tbody></table>'
+    + '<p class="expl">' + DED.qualite.utilises + ' quarts utilisés, ' + DED.qualite.ecartes + ' écartés : <span class="nw">le 11/12, quart 1</span> (montant très éloigné, à vérifier dans Verify, non corrigé) ; <span class="nw">le 21/12, quart 1</span> (vend du GNR, hors méthode). Écart maximal des quarts utilisés : moins de 1 centime. Le GNR a un prix à saisir.</p>'
+    + '<div class="boutons"><button type="button" class="btn-conf">Confirmer ces prix</button><button type="button" class="btn-non">Ne rien enregistrer</button></div></div></div>';
+}
 const FEN = C.fenetres('mois', '2026-12-29');
 if (C.libelleDates(FEN.refDebut, FEN.refFin) !== 'du 1er au 28 nov. 2026') throw new Error('dates de référence');
 
@@ -66,7 +87,7 @@ function carteDroite(id) {
 function rubrique(id, ouvertureAide) {
   const barre = ['Mois', '3 mois', '6 mois', '12 mois', 'Année civile'].map((t, i) => '<button type="button" class="periode-btn' + (i === 0 ? ' actif' : '') + '" aria-pressed="' + (i === 0) + '">' + t + '</button>').join('');
   return '<div class="accordion-card rub" id="' + id + '">'
-    + '<div class="rub-tete"><span class="carb-icon-circle rub-icone" aria-hidden="true"></span><div class="accordion-titles"><span class="accordion-titre">Marge et stock carburant</span><span class="accordion-sous">Marge sur les ventes et évolution par carburant</span></div><button type="button" class="chevron-btn" aria-label="Replier la rubrique" aria-expanded="true"><span class="accordion-chevron" aria-hidden="true">⌃</span></button></div>'
+    + '<div class="rub-tete"><span class="carb-icon-circle rub-icone" aria-hidden="true"></span><div class="accordion-titles"><span class="accordion-titre">Marge et stock carburant</span><span class="accordion-sous">Marge sur les ventes et évolution par carburant</span></div><button type="button" class="chevron-btn" aria-label="Replier la rubrique" aria-expanded="true"><span class="accordion-chevron" aria-hidden="true">⌄</span></button></div>'
     + '<div class="filet-plein"></div>'
     + '<div class="rub-corps"><div class="barre"><div class="periode-bar rub-periodes" role="group" aria-label="Période">' + barre + '</div><div class="dates num">1–28 déc. 2026 · Données fictives</div></div>'
     + '<div class="deux">' + (carteGauche() + carteDroite(id)).replace(/\{id\}/g, id) + '</div>'
@@ -98,13 +119,13 @@ const cssPropose = `
   .rub-corps{padding:14px;}
   .barre{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin-bottom:12px;}
   .rub-periodes{padding:0; flex:1 1 auto; min-width:0;}
-  .rub-periodes .periode-btn{min-height:36px;}
+  .rub-periodes .periode-btn{min-height:36px; border-radius:10px;} /* proposé : l'image du gérant montre des angles arrondis de 10 px, pas la pastille de 20 px de la page */
   .dates{font-size:12px; color:var(--text-mid); margin-left:auto;}
   .num{font-family:var(--sans); font-variant-numeric:tabular-nums;}
   .nw{white-space:nowrap;}
   .deux{display:grid; grid-template-columns:1fr; gap:12px;}
   .cadre.large .deux{grid-template-columns:1fr 1fr; grid-template-rows:auto;}
-  .carte{background:var(--panel-raised); border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0; display:grid; grid-template-rows:auto auto auto auto 1fr auto; row-gap:8px;}
+  .carte{background:transparent; border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0; display:grid; grid-template-rows:auto auto auto auto 1fr auto; row-gap:8px;}
   .surtitre{font-size:11px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-mid);}
   .grand{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; min-height:38px;}
   .gros{font-size:30px; line-height:1.1; font-weight:700; color:var(--text);}
@@ -128,8 +149,12 @@ const cssPropose = `
   .bulle{display:none; position:absolute; z-index:5; top:100%; right:0; width:min(240px, 78vw); padding:9px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--hairline); color:var(--text); font-size:12px; font-weight:400; line-height:1.45; letter-spacing:0; text-align:left; box-shadow:0 6px 18px rgba(0,0,0,0.25);}
   .tab thead th:hover .bulle,.tab thead th:focus-within .bulle,.tab thead th.ouvert .bulle{display:block;}
   .lien{align-self:end; color:var(--cyan); font-size:13px; font-weight:600; text-decoration:none; min-height:44px; display:flex; align-items:center;}
-  .pied{display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding:0 14px; min-height:48px; border:1px solid var(--hairline); border-radius:12px; color:var(--text); text-decoration:none; font-size:13px; font-weight:600; background:var(--panel-raised);}
+  .pied{display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding:0 4px; min-height:48px; border-top:1px solid var(--hairline); color:var(--text-mid); text-decoration:none; font-size:13px; font-weight:600;}
   .pied span:last-child{color:var(--cyan);}
+  .expl{font-size:12.5px; line-height:1.5; color:var(--text-mid); margin:8px 0;} .expl b{color:var(--text);}
+  .conf td.num{text-align:right;} .boutons{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .btn-conf,.btn-non{min-height:44px; padding:0 14px; border-radius:10px; font:inherit; font-size:13px; font-weight:600; cursor:pointer;}
+  .btn-conf{background:var(--cyan); color:var(--bg); border:1px solid var(--cyan);} .btn-non{background:transparent; color:var(--text); border:1px solid var(--hairline);}
 `;
 const css = `
   ${racineNuit}
@@ -161,6 +186,11 @@ let h = '<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<met
 });
 h += '<div class="maq-grille"><div><div class="maq-legende">Nuit, 1 280 px</div>' + cadre('sombre', 'large', 'nl') + '</div></div>\n';
 h += '<div class="maq-grille"><div><div class="maq-legende">Jour, 1 280 px</div>' + cadre('jour', 'large', 'jl') + '</div></div>\n';
+h += '<h1 class="maq-titre">Écran « à confirmer » : prix de vente retrouvés à partir des quarts (aucune écriture automatique)</h1>\n';
+[['390 px', 't390'], ['320 px', 't320']].forEach(([t, k]) => {
+  const c2 = (th, id) => '<div class="cadre ' + k + '" data-theme="' + th + '"><div class="entete">Station A (fictive) · Prix du mois</div>' + confirmation(id) + '</div>';
+  h += '<div class="maq-grille"><div><div class="maq-legende">Nuit, ' + t + '</div>' + c2('sombre', 'cn' + k) + '</div><div><div class="maq-legende">Jour, ' + t + '</div>' + c2('jour', 'cj' + k) + '</div></div>\n';
+});
 h += '<script>document.querySelectorAll(".aide").forEach(function(b){b.addEventListener("click",function(){var th=b.parentNode,o=th.classList.toggle("ouvert");b.setAttribute("aria-expanded",o);});});</script>\n</body>\n</html>\n';
 const sortie = path.join(__dirname, 'marge-stock-carburant-2026-12-30.html');
 fs.writeFileSync(sortie, h);

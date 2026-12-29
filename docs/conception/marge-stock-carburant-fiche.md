@@ -6,12 +6,14 @@ Compétence `nexus-design-experience` : **non disponible** dans cette session. L
 
 Légende : **VÉRIFIÉ** = lu dans le dépôt (fichier et ligne). **DÉCLARÉ** = dit par Guardian ou le gérant, non vérifiable sans lire la base. **PROPOSÉ** = ma recommandation. **ESTIMÉ** = valeur qui ne peut pas être reconstituée exactement avec les données d'aujourd'hui.
 
-Livrables : cette fiche, `docs/conception/maquettes/marge-stock-carburant-2026-12-30.html` (maquette, 320, 390 et 1 280 px, Jour et Nuit), `marge-stock-carburant-generer.js` (générateur) et `marge-stock-carburant-calculs.js` (fonctions de **référence**, pas du code livré, avec le rejeu du cas de recette : `node docs/conception/maquettes/marge-stock-carburant-calculs.js`).
+Livrables : cette fiche, l'image de référence du gérant `docs/conception/maquettes/marge-stock-carburant-cible-gerant-2026-12-29.png` (reprise de la branche de Guardian, commit `fd9fc4c4`, lue ; aucun nom réel visible, données fictives), `docs/conception/maquettes/marge-stock-carburant-2026-12-30.html` (maquette, 320, 390 et 1 280 px, Jour et Nuit), `marge-stock-carburant-generer.js` (générateur) et `marge-stock-carburant-calculs.js` (fonctions de **référence**, pas du code livré, avec le rejeu du cas de recette : `node docs/conception/maquettes/marge-stock-carburant-calculs.js`).
 
 ## 0. En bref
 
+0. **Constat de Guardian en Production** (section 1.9) : deux quarts par jour depuis mi-juillet, quelques quarts manquants, GNR à zéro presque partout, prix de vente du passé retrouvables par une fonction pure (1.10, à confirmer par le gérant avant écriture), **coûts d'achat figés au tarif d'août : la seule vraie lacune**.
+
 1. **La marge se calcule déjà presque entièrement avec des données qui existent** : litres par quart (`audits_caisse`), coût moyen en cuve (`calculerCmpProgressif`, coûts figés sur les réceptions), prix de vente. Ce qui manque est **l'historique du prix de vente** (une seule valeur, `station_config.prix_carburants`, écrasée chaque mois) : tant que la fiche PRIX-DU-MOIS-HISTORISES (#788) n'est pas livrée, **on ne peut pas calculer une marge juste sur le passé**. Appliquer le tarif d'aujourd'hui à des ventes passées est interdit.
-2. **Le coût moyen au moment de la vente est reconstituable** livraison par livraison, avec deux zones **ESTIMÉES** : une livraison dans le même quart qu'une vente (l'ordre n'est pas connu, `audits_caisse` n'a ni heure ni ordre) et une livraison **sans coût** (le CMP n'est pas inventé).
+2. (Les coûts sont ceux d'août pour septembre à décembre : section 5.1.) **Le coût moyen au moment de la vente est reconstituable** livraison par livraison, avec deux zones **ESTIMÉES** : une livraison dans le même quart qu'une vente (l'ordre n'est pas connu, `audits_caisse` n'a ni heure ni ordre) et une livraison **sans coût** (le CMP n'est pas inventé).
 3. **Une seule fonction pure** (version de référence dans le générateur) calcule marge, ct/L, écart à 14 ct/L et les trois effets Vente, Achat, Volume. La somme des effets retrouve la variation **exactement** (arithmétique en fractions, preuve par égalité, pas par tolérance). Cas de recette rejoué : novembre 21 760 €, décembre 22 160 €, 160 000 L, 13,85 ct/L, −240 € contre 14 ct/L, +400 €, effets conformes.
 4. **La « simulation de baisse uniforme du prix » demandée à la suppression n'existe pas dans le dépôt** (section 1.7). Rien à supprimer sous ce nom ; je dis ce qui s'en rapproche.
 5. **Deux points de la maquette cible demandent un arbitrage**, dits sans trancher en silence (section 2.6) : la couleur GNR est celle du rouge d'alerte en Nuit, et les chiffres de la page sont en Plex Mono alors que la consigne demande Plex Sans.
@@ -70,6 +72,32 @@ Recherches (« uniforme », « baisse », « simul », « si le prix ») dans `N
 - Barre existante : `TYPES` l.1157-1163 (Semaine, Mois, Trimestre, Année, Dates libres), `renderBarrePeriodes` l.4568+, `periodeBar` l.938. Elle pilote les autres analyses de la page.
 - Jour de la station : `FUSEAU_STATION` l.1129, `NexusPeriodes.dateDuJourStation(instant, fuseau)` (`nexus-periodes.js` l.142). **`todayISO()` de Pilotage (l.1311) lit l'horloge de l'appareil** : la rubrique ne l'utilise pas (décision de Guardian sur #788 : mois dans le fuseau de la station).
 - Aucun 3, 6, 12 mois ni année civile dans la barre actuelle.
+
+### 1.9 VÉRIFIÉ PAR GUARDIAN EN PRODUCTION (lecture sur GO du gérant, site du gérant seulement, structure sans chiffre)
+
+Distinct de mes constats « VÉRIFIÉ » du code ci-dessus : je n'ai rien lu en base ; ceci est le constat de Guardian (8203590673), repris tel quel.
+
+- **Litrages par quart** : présents chaque jour depuis mi-juillet, **deux quarts par jour**. Quelques quarts manquants (un en septembre, un en décembre) et un quart sans litrages en novembre : ils tombent dans les motifs « quart manquant » et « litrage non renseigné » de 1.1, le carburant concerné sort du total du jour (jamais un zéro).
+- **GNR à zéro sur presque tous les quarts.** À expliquer, deux hypothèses que la lecture ne départage pas : (a) le GNR **n'est pas saisi** dans Verify (le champ vide devient 0, `lireLitragesVente` `NEXUS-Verify-v1.html` l.2662-2668, donc un zéro n'est pas une vente nulle prouvée) ; (b) il se vend **très peu**. Conséquence pour la rubrique : sur un carburant à zéro presque partout, la marge, le ct/L et les effets ne sont pas lisibles ; PROPOSÉ : le GNR s'affiche avec la mention « ventes non confirmées » tant que le gérant n'a pas répondu (question 9), et ses effets ne comptent pas dans le total tant que la question reste ouverte. Cette fiche ne tranche pas.
+- **Prix de vente du passé retrouvables sans double saisie** (section 1.10).
+- **Coûts d'achat** : toujours **un seul tarif par carburant (août)**, figé sur toutes les réceptions. **C'est la seule vraie lacune** (section 5).
+
+### 1.10 Retrouver les prix de vente du passé : fonction pure `deduirePrixDuMois`
+
+Principe (Guardian) : dans un mois sans changement de prix, **montant piste = litres GO × prix GO + litres SP95 × prix SP95**, sans terme constant. Une régression par moindres carrés sur les quarts du mois retrouve les deux prix ; elle redonne le prix enregistré de décembre (méthode validée par Guardian en Production, DÉCLARÉ pour moi).
+
+Fonction de référence `deduirePrixDuMois(quarts)` dans `marge-stock-carburant-calculs.js` (pure : ni lecture, ni écriture, ni horloge ; **elle propose, elle n'écrit jamais**).
+- Entrées : les quarts du mois `{ date, quart, go_l, sp95_l, gnr_l, montant }` (`null` = non renseigné).
+- Sorties : `prix` par carburant (millièmes d'euro), `qualite` (quarts utilisés, écartés, écart maximal et écart-type en euros), `ecartes` (chaque quart avec son **motif**), `prixProbablementChange`, `exploitable`, `motif`.
+- Quarts écartés, avec motif : `vend_du_gnr` (un 3e prix inconnu), `donnee_non_renseignee`, `aucune_vente`, `ecart_aberrant` (résidu supérieur à 10 centimes ; retrait un par un du pire, tant qu'il reste 2 quarts). **Un quart aberrant est signalé pour vérification dans Verify, jamais corrigé ni modifié** (rejeu : la donnée d'entrée est intacte).
+- **Colinéarité** (les deux carburants toujours vendus dans la même proportion, ou un seul carburant vendu) : détectée par `1 − cos²` entre les colonnes de litres GO et SP95, c'est-à-dire `det ÷ (Σgo² × Σsp²)` ; sous 0,001 la déduction est déclarée **impossible**, motif `colinearite`. Le contrôle est refait après chaque retrait.
+- **Moins de 2 quarts utilisables** : impossible, motif `moins_de_2_quarts_utilisables`, aucun prix.
+- **Prix changé en cours de mois** : ajustement robuste refait séparément sur la première et la seconde moitié chronologique (le tri des aberrants est fait dans chaque moitié, une faute de frappe ne passe donc pas pour un changement) ; plus d'un demi-centime d'écart par litre entre les deux moitiés lève `prixProbablementChange`, la fonction rend alors les deux prix par moitié et **aucun prix du mois** ; non exploitable. Un mois à prix changé se traite par période (deux périodes), jamais en un bloc.
+- `exploitable` n'est vrai que si : pas de changement de prix, écart maximal des quarts retenus d'au plus 10 centimes, au plus 25 % de quarts aberrants.
+- **Bornes** : ne s'applique pas à un quart qui vend du GNR (écarté), ni à un mois à prix changé. Le GNR n'a donc **pas** de prix retrouvé par cette méthode : son prix se saisit.
+- Cas rejoués (données fictives, `node marge-stock-carburant-calculs.js`) : mois propre (prix exacts, aucun écart), quart GNR, prix changé au 15, quart aberrant (+300 €), un seul quart, tous quarts GNR, colinéarité (SP95 = 1,25 × GO), un seul carburant vendu, donnée non renseignée. Tous OK.
+
+**Présentation au gérant, « à confirmer » avant toute écriture** : écran de la maquette (section « Écran à confirmer »). Il liste le prix retrouvé par carburant, le nombre de quarts utilisés et écartés (avec date, quart et motif en langage clair), l'écart maximal, et ne contient que deux boutons : « Confirmer ces prix » et « Ne rien enregistrer ». **Aucune écriture tant que le gérant n'a pas confirmé**, aucune écriture automatique, jamais de correction d'un quart. La confirmation écrit des lignes datées par le chemin de #788 (lignes de `carburant_tarifs_achat` au 1er du mois), jamais ailleurs. Le geste d'écriture reste un lot séparé, sur GO du gérant.
 
 ## 2. Rubrique « Marge et stock carburant »
 
@@ -142,12 +170,21 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 
 | Lacune | Aujourd'hui | Comment la combler (sans ressaisie) |
 |---|---|---|
-| Historique du prix de vente | un seul prix, écrasé | #788 : la saisie du mois existante ajoute des lignes datées ; reprise de la période passée par un lot séparé |
+| Historique du prix de vente | un seul prix, écrasé | **retrouvé à partir des quarts** (1.10), confirmé par le gérant, puis lignes datées par le chemin de #788 ; aucune ressaisie |
+| **Coûts d'achat de septembre à décembre** | **un seul tarif par carburant (août), figé sur toutes les réceptions** (constat Guardian, la seule vraie lacune) | tableau de reprise du gérant (#788, section 6.1, quinze lignes au plus), puis revalorisation des réceptions (#788, section 6.2, lot D, écriture sensible avec trace) |
 | HT ou TTC | non dit | une décision du gérant, puis une phrase fixe à l'écran ; aucune saisie |
 | Coût du stock initial | pas de coût | on reprend le coût de la première livraison coûtée, marqué estimé ; une correction éventuelle se saisit une fois, au point zéro |
 | Livraisons sans coût | coût manquant sur la ligne | le coût vient du tarif actif (trigger existant) ; les lignes d'août restent à revaloriser (#788, section 6) |
 | Ordre dans un quart | heure de visite connue, heure de vente non | rien à saisir : la borne d'incertitude est calculée et affichée |
 | Livraisons au-delà de 60 | limite 60 | lecture par plage de dates, code seulement |
+
+### 5.1 Ce que la rubrique affiche tant que les coûts de septembre à décembre manquent
+
+Les réceptions de septembre à décembre portent le coût d'août : **tout coût moyen en cuve calculé sur elles est faux**, donc toute marge de cette période l'est. Règle : **jamais une marge fausse**.
+- Une période dont les ventes sont servies par un coût **non revalorisé** (réception de la période dont le coût vient du tarif d'août alors que la date de la visite est postérieure à un mois sans tarif propre) n'affiche **pas** de marge : « Marge indisponible : coûts d'achat de la période non encore renseignés », avec la liste des mois concernés.
+- Variante PROPOSÉE : afficher la marge **sur les périodes valorisées seulement**, avec sa couverture (« marge sur 12 jours sur 28 valorisés ») et jamais présentée comme marge de la période. Je recommande l'indisponibilité pour les périodes en cours et la variante partielle seulement dans « Détail des marges ». À arbitrer (question 10).
+- La comparaison est « Comparaison indisponible » dès que **l'un des deux côtés** (période ou référence) n'est pas valorisé, avec le motif.
+- Le test de valorisation est une règle pure : une ligne de réception est valorisée si son coût est un dépassement manuel, ou si son tarif source est daté du mois de la visite ou d'un mois postérieur au 1er du mois précédent la visite (règle exacte à fixer avec #788). Les lignes de dépassement manuel sont toujours valorisées.
 
 ## 6. Tests prévus (décrits, non écrits), un mutant chacun
 
@@ -164,6 +201,11 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 11. Aide des colonnes au survol, au focus et au toucher. Mutant : retirer `aria-describedby`.
 12. Mise en page : aucune barre de défilement horizontale à 320, 390 et 1 280 px ; lignes alignées. Mutant : retirer `table-layout:fixed`.
 13. Signe toujours écrit (+ et −) dans les deux tableaux. Mutant : supprimer le « + ».
+15. Déduction des prix : sept cas rejoués (1.10). Mutant : ne pas retirer les quarts GNR du calcul.
+16. Un quart aberrant n'est jamais corrigé ni retiré des données d'origine. Mutant : écrire le montant ajusté dans l'entrée.
+17. Colinéarité détectée, aucun prix rendu. Mutant : seuil à zéro.
+18. L'écran « à confirmer » n'écrit rien avant la confirmation. Mutant : écrire à l'affichage.
+19. Coûts non revalorisés : marge indisponible, jamais un chiffre. Mutant : calculer avec le coût d'août.
 14. Brief et Rapport inchangés (`resumerEffetPrixCarburants`). Mutant : brancher la nouvelle fonction dans le Brief.
 
 ## 7. Maquette
@@ -175,7 +217,15 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 1. **GNR « saumon »** : le jeton `--carb-id-gnr` vaut `#F0575A` en Nuit, **identique au rouge d'alerte** (`--red`, `--red-texte`). En Nuit, la pastille GNR et les effets négatifs ont la même couleur ; REV-B avait posé que les couleurs d'identité des carburants « ne sont jamais des alertes » (commentaire l.87). La couleur seule ne porte pas le sens ici (signe écrit, nom du carburant écrit), donc l'ambiguïté est tolérable, mais le gérant le sait-il ? PROPOSÉ : garder, ou rapprocher le négatif de `--red-texte` en Jour (où les deux diffèrent déjà : `#E0414B` contre `#B42318`).
 2. **Plex Sans pour les chiffres** : la page met ses chiffres en `--mono` (IBM Plex Mono) (`.carb-pct2`, `.stock-table td`). La consigne demande Plex Sans en chiffres tabulaires ; la maquette l'applique dans la rubrique. À arbitrer : l'écart avec le reste de la page.
 3. **Libellé « Année civile »** : à garder tel quel ; « Année » existe déjà dans la barre de la page avec un autre sens (glissante ou civile ? NON VÉRIFIÉ).
-4. **Cartes sur fond `--panel-raised`** dans une carte `--panel` : proposé par moi, la description de Guardian ne donne pas le fond.
+4. **Écarts entre l'IMAGE du gérant et la description de Guardian (8203452866), reproduits d'après l'image** :
+   - les cartes sont **sans fond** (contour seul), le pied « Tarifs et coût moyen du stock » n'est **pas une carte** : un filet au-dessus puis une ligne de texte atténué ; la description disait « ligne repliée » ;
+   - le chevron de l'en-tête pointe **vers le bas** sur l'image (rubrique ouverte) ; mon premier jet le pointait vers le haut ;
+   - les boutons de période ont des **angles arrondis de 10 px environ**, pas la pastille de 20 px de `.periode-btn` : appliqué dans la rubrique seulement ; les libellés sont en police de texte, la page met `.periode-btn` en Plex Mono (écart de plus, même arbitrage que les chiffres) ;
+   - l'icône de l'en-tête est un **pistolet de pompe incliné** ; le dépôt ne contient que la silhouette de pompe `--icone-pompe` (utilisée par les jauges) : la maquette met celle-ci ; l'image du pistolet n'est pas un fichier du dépôt, à fournir au codage ;
+   - la couleur GNR et celle des effets négatifs sont un **saumon clair** sur l'image, plus clair que `#F0575A` : la maquette garde les jetons (`--carb-id-gnr`, `--red-texte`), conformément à la consigne « aucune couleur en dur » ;
+   - l'image ne montre **aucun pictogramme d'aide** sur Vente, Achat, Volume ; la consigne demande une explication au toucher, au clavier et au survol : la maquette ajoute un petit « i » discret pour que le toucher ait une cible visible. À arbitrer ;
+   - sur l'image, les filets du tableau commencent **après la pastille** ; la maquette les trace sur toute la largeur (écart mineur, non reproduit) ;
+   - le texte « −240 € par rapport à 14 ct/L » est jaune-ambre : jeton `--amber`.
 
 ## 8. Droits, risque et retour arrière
 
@@ -193,6 +243,10 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 6. Arrondi : somme des lignes arrondies ou total exact arrondi, avec l'écart nommé ? **Recommandation : lignes arrondies, écart nommé.**
 7. La « simulation de baisse uniforme » : de quelle page parlez-vous ? Elle n'existe pas dans le code.
 8. GNR : accepter la même teinte que le rouge d'alerte en Nuit ? **Recommandation : oui, signe et nom portent le sens.**
+9. **GNR à zéro sur presque tous les quarts** : le GNR est-il vendu à la piste et non saisi dans Verify, ou se vend-il très peu ? **Recommandation : si vendu, le saisir ; en attendant, « ventes non confirmées ».**
+10. Coûts de septembre à décembre manquants : marge **indisponible** ou **partielle avec sa couverture** ? **Recommandation : indisponible pour la période en cours, partielle dans « Détail des marges ».**
+11. Prix de vente retrouvés des quarts : le gérant accepte-t-il de les **confirmer** mois par mois (écran « à confirmer ») plutôt que de ressaisir ? **Recommandation : oui ; les mois à prix changé se traitent en deux périodes.**
+12. Le gérant fournit-il le tableau de reprise des prix d'achat (#788, section 6.1) ? C'est la seule vraie lacune.
 
 ## 10. Ce que je n'ai pas prouvé
 
