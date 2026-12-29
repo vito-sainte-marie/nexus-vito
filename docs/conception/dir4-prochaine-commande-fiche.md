@@ -3,6 +3,8 @@
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 3 « Budget du premier écran », section 7 fiche courte, 12.3 quatre états de donnée, 12.4 un seul calcul une seule voix, 12.10 un mutant par épreuve de garde).
 Lot : DIR-4 du plan « Direction d'exploitation » (commentaire 8169622738 de Guardian, transmis par le gérant le 28/12 à 20 h 47). Cette PR ne contient que cette fiche et sa maquette. Aucun code applicatif, aucune migration, rien n'est exécuté sur une base, aucun outil Supabase n'a servi. Le code viendra après la revue de Guardian, sur « go code » du gérant.
 
+**Mise à jour du 29/12 (version 2)**, après les décisions du gérant relayées par Guardian (commentaires 8182508234 et 8182407445) : **Q3 tranchée** : plafond de 30 jours, au-delà la carte affiche « marge confortable » sans nombre ; calcul suspendu : marge masquée. **Q1** : afficher toutes les commandes en cours. **Q4 acceptée** : plus de « Rien à faire » seul à côté d'un carburant suspendu. **Q7** : constat noté, lot séparé, rien dans DIR-4. Les sections 4.2, 4.4, 6 et 8 et la maquette sont mises à jour ; les lignes de code n'ont pas bougé (relues au `a941e408`).
+
 Le skill `nexus-design-experience` n'est pas dans la liste des skills de cette session. La fiche suit le référentiel lu dans le dépôt, sans ce skill.
 
 Toutes les lignes citées sont relues sur `origin/production` au `ea09360a`, jamais de mémoire. Les valeurs de la maquette sont fictives (« Station A (fictive) »). Le quatrième point de DIR-4 (exceptions `jourSemaine` au clic sur « Jours en baisse ») est déjà corrigé dans la PR 759, hors de ce lot.
@@ -83,7 +85,7 @@ Elles viennent toutes du même calcul. Elles sont justes, mais le lecteur n'a pa
 
 ### 4.2 Bloc « Commande en cours »
 
-Une ligne par commande en cours (au plus une par carburant aujourd'hui, voir Q1). Textes, valeurs fictives :
+Une ligne par commande en cours, **toutes** les commandes en cours (décision Q1) : un carburant peut en avoir plusieurs, la lecture actuelle n'en garde qu'une (section 3.1) et change dans le lot de code, sans changer ce que le moteur compte. Textes, valeurs fictives :
 
 | État | Texte |
 | --- | --- |
@@ -111,9 +113,11 @@ La marge en jours (`(6,4 j)`) ne s'affiche que si **toutes** ces conditions sont
 1. son état n'est pas `non_calculable` (règle actuelle) ;
 2. son niveau de fiabilité n'est pas `non_calculable` (nouveau : ce que « Calcul suspendu » veut dire) ;
 3. l'état de confirmation global n'est pas `calcul_impossible` (`etatConfirmationDe`, l.2344) ;
-4. la marge est un nombre fini, et inférieure ou égale à un plafond d'affichage (question Q3) ; au-delà du plafond : « marge confortable » sans nombre.
+4. la marge est un nombre fini ;
 
-Quand elle est masquée : « Marge non affichée : calcul suspendu. » (la raison existante du carburant, `non évalué, données insuffisantes pour ce carburant`, reste affichée.) Le badge global « Rien à faire » ne s'affiche pas seul à côté d'un « Calcul suspendu » (question Q4).
+**Plafond (Q3, décidé)** : de 0 à 30 jours inclus, le nombre s'affiche (« 6,4 j ») ; **au-dessus de 30 jours**, la carte affiche « marge confortable » **sans nombre** ; marge non finie (division par une consommation nulle ou absente) : même texte « marge confortable » seulement si le carburant n'est pas suspendu, sinon marge masquée. Le plafond est une constante nommée de l'affichage ; le seuil de 5 jours du moteur (`SEUIL_MARGE_JOURS_CONFORTABLE`, état « confortable ») n'est pas modifié. Marge négative ou nulle : nombre affiché tel quel (le carburant est déjà en alerte).
+
+Quand elle est masquée : « Marge non affichée : calcul suspendu. » (la raison existante du carburant, `non évalué, données insuffisantes pour ce carburant`, reste affichée.) Le badge global « Rien à faire » ne s'affiche pas seul à côté d'un « Calcul suspendu » (Q4, acceptée) : le badge devient « À confirmer » avec la cause existante.
 
 ### 4.5 Relevé corrigé : deux heures
 
@@ -147,7 +151,8 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 3. aucune commande en cours : aucun bloc. (mutant : bloc vide affiché)
 4. lecture des commandes en erreur : pas de « aucune commande ». (mutant : erreur traitée comme liste vide)
 5. date de livraison absente : « Livraison : date à préciser ». (mutant : date du jour inventée)
-6. deux commandes pour deux carburants différents : deux lignes. (mutant : une seule ligne)
+6. deux commandes en cours pour deux carburants, **et** deux commandes pour un même carburant : toutes les lignes affichées (Q1). (mutants : une seule ligne ; seule la plus récente par carburant)
+6 bis. le volume et la date envoyés au moteur sont inchangés par la lecture de toutes les commandes (le moteur continue de compter ce qu'il comptait). (mutant : le moteur reçoit la somme des lignes affichées)
 
 **Une seule consigne datée**
 7. avec complément : exactement une consigne « À commander ... avant ... » ; les autres formulations ne répètent pas la date. (mutant : la ligne « Commande recommandée » reprend la date)
@@ -157,9 +162,11 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 **Marge masquée**
 10. carburant à fiabilité `non_calculable` mais état calculé : pas de marge, « Marge non affichée : calcul suspendu. ». (mutant : seul l'état est testé, comme aujourd'hui)
 11. état de confirmation global `calcul_impossible` : aucune marge. (mutant : condition retirée)
-12. marge non finie ou supérieure au plafond : pas de nombre, « marge confortable ». (mutant : plafond retiré, « 4 312,0 j » réapparaît)
+12. marge supérieure à 30 jours : pas de nombre, « marge confortable » ; 30,0 jours exactement : « 30,0 j » affiché ; 30,1 jours : « marge confortable » ; marge non finie : jamais « Infinity » ni « NaN » à l'écran. (mutants : plafond retiré, « 4 312,0 j » réapparaît ; borne à 29 ; comparaison `>=` au lieu de `>`)
+12 bis. carburant suspendu avec une marge supérieure à 30 jours : marge masquée (« Marge non affichée : calcul suspendu. »), pas « marge confortable ». (mutant : plafond testé avant la suspension)
 13. marge normale (6,4) avec calcul fiable : affichée avec une décimale et la virgule. (mutant : point décimal)
-14. « Rien à faire » et « Calcul suspendu » jamais côte à côte pour un même carburant. (mutant : les deux affichés)
+14. « Rien à faire » et « Calcul suspendu » jamais côte à côte (Q4) : un carburant suspendu fait afficher « À confirmer » avec sa cause, jamais « Rien à faire » seul. (mutant : les deux affichés)
+14 bis. Q7 : aucun fichier ni fonction du calcul des ventes ni de l'écriture de `mesure_le` n'est modifié par le lot (empreintes figées de `NEXUS-Carburants-v1.html` hors zone d'affichage). (mutant : `mesure_le` conservé à la correction)
 
 **Relevé corrigé**
 15. version 1 et une correction : « mesuré le ... à ..., corrigé le ... à ... », deux heures distinctes. (mutant : heure de correction affichée comme mesure, comportement actuel)
@@ -182,13 +189,13 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 
 ## 8. Questions ouvertes (avec recommandation)
 
-- **Q1. Une commande en cours par carburant ou toutes ?** Aujourd'hui seule la plus récente par carburant est lue (section 3.1). Recommandation : afficher toutes les commandes en cours (une ligne chacune) dans le bloc, mais sans changer ce que le moteur compte, qui reste inchangé. Alternative : n'afficher que celle que le moteur compte.
+- **Q1 (décidée le 29/12) : toutes les commandes en cours.** Aujourd'hui seule la plus récente par carburant est lue (section 3.1). Une ligne par commande dans le bloc, sans changer ce que le moteur compte, qui reste inchangé.
 - **Q2. « À vérifier » pour un statut `validee` aussi ?** Recommandation : oui, tout statut sauf `confirmee_fournisseur`. Une commande validée dans NEXUS n'est pas confirmée par le fournisseur.
-- **Q3. Plafond d'affichage de la marge.** Recommandation : afficher le nombre jusqu'à 30 jours, puis « marge confortable » sans nombre. Le seuil du moteur est de 5 jours (`SEUIL_MARGE_JOURS_CONFORTABLE`), mais une marge de 12 jours reste lisible. La valeur 30 est un choix d'affichage, à confirmer par Guardian, à mesurer sur l'historique d'une station avec GO et filtre de site.
-- **Q4. Badge « Rien à faire » quand un carburant a un calcul suspendu.** Recommandation : ne pas afficher « Rien à faire » seul quand au moins un carburant retenu dans la décision est suspendu ; écrire « À confirmer » avec la cause (c'est le sens des états `proposition_a_confirmer` et `calcul_impossible` déjà prévus, l.2299 et l.3000-3011). Hors de la demande littérale de DIR-4 (marge masquée) : à arbitrer.
+- **Q3 (décidée le 29/12) : plafond de 30 jours.** Au-delà, « marge confortable » sans nombre ; calcul suspendu : marge masquée (section 4.4). La valeur n'a pas été mesurée sur l'historique d'une station (aucune lecture de données faite).
+- **Q4 (acceptée le 29/12) : plus de « Rien à faire » seul à côté d'un carburant suspendu.** Le badge devient « À confirmer » avec la cause (états `proposition_a_confirmer` et `calcul_impossible`, l.2299 et l.3000-3011).
 - **Q5. Texte de la consigne en régime de transition de fin de mois.** Recommandation : garder « Commande de transition ... » dans la consigne unique (c'est la même ligne, `dateLimiteTxt`).
 - **Q6. Lecture des commandes en erreur.** Aujourd'hui `{}` (section 4.6). Recommandation : distinguer l'erreur du vide dans la lecture et afficher « Commandes en cours illisibles, réessayez » sans bloc ; changement de la fonction de lecture, sans changer ce qu'elle rend en cas de succès.
-- **Q7. Heure de mesure écrasée par la correction (calcul).** `mesure_le` remplacé par l'heure de la correction sert aussi de fin de fenêtre de ventes (section 3.4). C'est peut-être voulu (« meilleure approximation »), peut-être une dérive : hors de DIR-4, à signaler à Guardian. La fiche n'y touche pas : l'affichage lit la version 1 et la dernière correction, il ne modifie aucune heure en base.
+- **Q7 (constat noté le 29/12, lot séparé, rien dans DIR-4).** `mesure_le` remplacé par l'heure de la correction sert aussi de fin de fenêtre de ventes (section 3.4). Peut-être voulu, peut-être une dérive : à traiter dans un lot à part. DIR-4 n'y touche pas : l'affichage lit la version 1 et la dernière correction, sans modifier aucune heure en base.
 - **Q8. Qui a corrigé.** Recommandation : ne pas afficher le nom sur la carte (le motif et l'auteur restent dans la version, lisibles au détail).
 - **Q9. Commande en cours dont la livraison est passée.** Une commande à la date de livraison dépassée et non réceptionnée : « Livraison prévue le 28/12, non constatée » ? Recommandation : l'afficher avec cette mention plutôt que de la masquer, car c'est exactement le cas où le fournisseur est à relancer. À confirmer.
 
@@ -202,5 +209,5 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 ## 10. VÉRIFIÉ, DÉCLARÉ
 
 - **VÉRIFIÉ** (lu dans le dépôt, section 3) : la lecture des commandes en cours et ses statuts, les écritures `hors_nexus` et `confirmee_fournisseur`, la phrase unique actuelle sur la commande en cours, l'ordre de la carte, les formulations multiples de la consigne, la formule de `margeJours`, le seuil de 5 jours, la séparation entre l'état du carburant et son niveau de fiabilité, l'écrasement de `mesure_le` par une correction, la table des versions et sa politique de lecture.
-- **DÉCLARÉ, non vérifié ici** : l'origine des « milliers de jours » sur la page réelle (aucune lecture de données) ; le comportement du banc de la page avec les trois lots #747, #749, #751 sur les cas réels ; le contenu réel de `carburant_commandes` et des versions de relevés ; la position de la carte à 375 × 812 dans la page complète.
+- **DÉCLARÉ, non vérifié ici** : la valeur de 30 jours sur l'historique réel (non lu) ; l'origine des « milliers de jours » sur la page réelle (aucune lecture de données) ; le comportement du banc de la page avec les trois lots #747, #749, #751 sur les cas réels ; le contenu réel de `carburant_commandes` et des versions de relevés ; la position de la carte à 375 × 812 dans la page complète.
 - Aucun chiffre réel, aucun nom de station, aucun nom d'employé dans cette fiche ni dans la maquette.
