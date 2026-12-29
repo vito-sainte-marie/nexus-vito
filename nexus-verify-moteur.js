@@ -696,7 +696,7 @@
   }
 
   /**
-   * controlerCoherenceLitrageMontant(entree) — fonction pure.
+   * controlerCoherenceLitrageMontant(entree) : fonction pure.
    * entree : { litres: {go, sp95, gnr}, montantPiste, tarifs: {go, sp95, gnr} | null, dateQuart: 'AAAA-MM-JJ',
    *            tarifsErreur?: boolean, seuilPourcent?, seuilEuros? }
    * Rend { etat, ... } avec etat dans :
@@ -778,7 +778,7 @@
   const TEXTE_MASQUER_DETAIL_COHERENCE = 'Masquer le détail du calcul';
 
   /**
-   * rendreBlocCoherenceHtml(resultat, idDetail) — le contenu du bloc (pas son conteneur), détail replié :
+   * rendreBlocCoherenceHtml(resultat, idDetail) : le contenu du bloc (pas son conteneur), détail replié :
    * lien `button` avec aria-expanded="false" et aria-controls, détail `hidden`. Chaîne vide si rien à dire.
    */
   function rendreBlocCoherenceHtml(res, idDetail) {
@@ -793,7 +793,7 @@
       + `<ul class="coh-detail" id="${id}" hidden>${res.detail.map(l => `<li>${h(l)}</li>`).join('')}</ul>`;
   }
 
-  /** basculerDetailCoherence(lien) — ouvre ou referme le détail relié au lien (aria-controls). */
+  /** basculerDetailCoherence(lien) : ouvre ou referme le détail relié au lien (aria-controls). */
   function basculerDetailCoherence(lien) {
     if (!lien || typeof lien.getAttribute !== 'function') return false;
     const doc = lien.ownerDocument;
