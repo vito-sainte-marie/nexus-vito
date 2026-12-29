@@ -65,10 +65,8 @@
   .coherence .lit-saisi{margin-left:auto; font-size:11px; color:var(--t-mid); white-space:nowrap;}
   .coherence .coh-indic{margin-top:4px; font-size:11px; color:var(--t-mid);}
   .coherence .coh-prix{margin-top:6px; padding-top:6px; border-top:1px solid var(--t-line); font-size:11px; color:var(--t-mid);}
-  .coherence .coh-prix-liste{list-style:none;}
   .coherence .coh-ligne{margin:0;}
   .coherence .coh-prix p{margin:0;}
-  .coherence .coh-prix-liste{margin:2px 0 0;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{display:flex; justify-content:center; min-height:100vh;}
   .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
@@ -522,12 +520,9 @@
 <!-- v2.268 : logique transversale de cycle de vie d'un écart (cadrage
      "Analyse des écarts") — chargée avant nexus-verify-moteur.js. -->
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-verify-moteur.js?v=20261229-dc"></script>
-<!-- Contrôle de cohérence litrage / montant (VERIFY-COHERENCE-LITRAGE-MONTANT) : la résolution du tarif actif est celle du moteur Carburants
-     (resoudreTarifActifParmi), chargée ici pour être appelée et jamais recopiée. Le moteur est pur (aucun DOM, aucune requête, aucun minuteur
-     au chargement, prouvé par test). nexus-verify-tarifs-donnees.js fait la seule lecture : les tarifs à la date du quart, bornée par cette date. -->
-<script src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
-<script src="nexus-verify-tarifs-donnees.js?v=20261229-coh"></script>
+<script src="nexus-verify-moteur.js?v=20261230-pm"></script>
+<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur (aucun DOM, aucune requête, aucun minuteur au chargement, prouvé par test)
+     et le prix est celui du mois déjà chargé par la page (station_config.prix_carburants). Aucune lecture de tarif d'achat. -->
 <!-- Le moteur de paye, pour ses règles d'heures et rien d'autre. Verify doit
      afficher la durée standard d'un renfort ; cette durée vit dans les
      Paramètres Station, et c'est reglesHeures() qui sait la lire. La retaper
@@ -2734,28 +2729,15 @@
     });
 
     // DEBUT COHERENCE-LITRAGE-MONTANT (VERIFY-COHERENCE-LITRAGE-MONTANT) : AUCUN calcul ici. Le moteur décide et écrit les textes
-    // (NexusVerifyMoteur.controlerCoherenceLitrageMontant), la lecture des tarifs est bornée par la date du quart
-    // (NexusVerifyTarifsDonnees). Le bloc ne désactive rien, n'ouvre aucune alerte native et ne bloque aucun enregistrement.
-    const COHERENCE_TARIFS_PAR_DATE = new Map();
-    let COHERENCE_SEQ = 0;
-    function tarifsCoherenceALaDate(date) {
-      if (!COHERENCE_TARIFS_PAR_DATE.has(date)) {
-        COHERENCE_TARIFS_PAR_DATE.set(date, NexusVerifyTarifsDonnees.chargerTarifsVenteALaDate(nexusClient, SITE_ACTUEL, date).then(r => {
-          if (r.erreur) COHERENCE_TARIFS_PAR_DATE.delete(date);
-          return r;
-        }, () => { COHERENCE_TARIFS_PAR_DATE.delete(date); return { tarifs: null, erreur: true }; }));
-      }
-      return COHERENCE_TARIFS_PAR_DATE.get(date);
-    }
+    // (NexusVerifyMoteur.controlerCoherenceLitrageMontant). Le prix est celui du MOIS, saisi chaque mois par le gérant et déjà chargé par
+    // chargerPrixCarburants (PRIX_CARBURANTS_MOIS : station_config.prix_carburants du mois courant de l'appareil, null sinon) : une seule voix,
+    // aucune seconde lecture. Le bloc ne désactive rien, n'ouvre aucune alerte native et ne bloque aucun enregistrement.
     // entree : { litres: {go, sp95, gnr}, montantPiste, dateQuart } ; conteneur : l'élément du bloc ; idDetail : id unique du détail.
-    async function afficherCoherenceLitrageMontant(conteneur, entree, idDetail, seq) {
+    function afficherCoherenceLitrageMontant(conteneur, entree, idDetail) {
       if (!conteneur) return;
-      const brut = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, tarifs: {} });
+      const brut = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, prixMois: null });
       if (brut.etat === 'non_applicable' || !entree.dateQuart) { conteneur.removeAttribute('data-etat'); conteneur.innerHTML = ''; return; }
-      let lus;
-      try { lus = await tarifsCoherenceALaDate(entree.dateQuart); } catch (e) { lus = { tarifs: null, erreur: true }; }
-      if (seq !== undefined && seq !== COHERENCE_SEQ) return; // une saisie plus récente a pris la main
-      const res = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, tarifs: lus.tarifs, tarifsErreur: lus.erreur });
+      const res = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, prixMois: PRIX_CARBURANTS_MOIS, fuseau: FUSEAU_STATION });
       conteneur.setAttribute('data-etat', res.etat);
       conteneur.innerHTML = NexusVerifyMoteur.rendreBlocCoherenceHtml(res, idDetail);
     }
@@ -2766,7 +2748,7 @@
         litres: { go: l.go_l, sp95: l.sp_l, gnr: l.gnr_l },
         montantPiste: isNaN(m) ? null : m,
         dateQuart: document.getElementById('v_date').value,
-      }, 'coherenceDetailForm', ++COHERENCE_SEQ);
+      }, 'coherenceDetailForm');
     }
     // Fin de saisie (change), pas à chaque frappe : aucune alerte qui clignote pendant qu'on tape.
     ['v_litrage_go', 'v_litrage_sp', 'v_litrage_gnr', 'v_montant_piste', 'v_date'].forEach(id => {

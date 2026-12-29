@@ -21,12 +21,14 @@ function exigerRouge(nom, echecs) { assert.ok(echecs.length > 0, 'MUTANT SURVIVA
 
 const tarifs = (d) => ({ go: { prixVente: 1.7, dateEffet: d[0] }, sp95: { prixVente: 1.95, dateEffet: d[1] }, gnr: { prixVente: 1.35, dateEffet: d[2] } });
 const MEME = ['2026-12-01', '2026-12-01', '2026-12-01'], DIFF = ['2026-12-01', '2026-12-05', '2026-11-01'];
+// VERIFY-COHERENCE-PRIX-DU-MOIS : le prix vient de station_config.prix_carburants du mois (clés sp, go, gnr) ; maj_par porte un nom fictif qui ne doit jamais sortir.
+const pm = (t) => ({ mois: '2026-12', sp: t.sp95.prixVente, go: t.go.prixVente, gnr: t.gnr.prixVente, maj_par: 'Employe Fictif', maj_le: '2026-12-18T09:00:00Z' });
 // Entrées de la fiche, section 5.
-const E_DEUX = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, tarifs: tarifs(MEME), dateQuart: '2026-12-20' };
-const E_TROIS = { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 5800, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' };
-const E_UN = { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 4005, tarifs: tarifs(MEME), dateQuart: '2026-12-20' };
-const E_COH = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 5550, tarifs: tarifs(MEME), dateQuart: '2026-12-20' };
-const E_IMP = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, tarifs: null, tarifsErreur: true, dateQuart: '2026-12-20' };
+const E_DEUX = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' };
+const E_TROIS = { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 5800, prixMois: pm(tarifs(DIFF)), dateQuart: '2026-12-20' };
+const E_UN = { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 4005, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' };
+const E_COH = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 5550, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' };
+const E_IMP = { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, prixMois: null, dateQuart: '2026-12-20' };
 const noms = (html) => [...html.matchAll(/<span class="lit-nom">([^<]+)<\/span>/g)].map(m => m[1]);
 
 // Le tri du moteur met en tête le carburant au litrage possible le plus proche du saisi : l'écart de litrage vaut écart / prix, donc le carburant le plus cher.
@@ -34,7 +36,7 @@ const noms = (html) => [...html.matchAll(/<span class="lit-nom">([^<]+)<\/span>/
 function entreesOrdresDifferents() {
   const prix = (go, sp, gn) => ({ go: { prixVente: go, dateEffet: '2026-12-01' }, sp95: { prixVente: sp, dateEffet: '2026-12-01' }, gnr: { prixVente: gn, dateEffet: '2026-12-01' } });
   return [[prix(2.2, 1.7, 1.35), 5800], [prix(1.7, 1.95, 1.35), 5800], [prix(1.7, 1.5, 2.05), 7000]]
-    .map(([t, m]) => ({ litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: m, tarifs: t, dateQuart: '2026-12-20' }));
+    .map(([t, m]) => ({ litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: m, prixMois: pm(t), dateQuart: '2026-12-20' }));
 }
 
 function suiteCartes(M, pageSrc, maquette) {
@@ -55,11 +57,11 @@ function suiteCartes(M, pageSrc, maquette) {
     });
     t('1c pourcentage calculé sur le montant saisi (1 545 / 4 005 = 38,6 %, pas 27,8 % de l\'attendu)', () => assert.strictEqual(deux.cartes.ecartPourcent, '(\u221238,6 %)'));
     t('1d écart positif : signe plus', () => {
-      const p = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 500, tarifs: tarifs(MEME), dateQuart: '2026-12-20' });
+      const p = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 500, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' });
       assert.strictEqual(p.cartes.ecart, '+330,00 €'); assert.strictEqual(p.cartes.ecartPourcent, '(+66,0 %)');
     });
     t('1e plancher de 100 € : la phrase du seuil le dit', () => {
-      const p = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 280, tarifs: tarifs(MEME), dateQuart: '2026-12-20' });
+      const p = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 280, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' });
       assert.strictEqual(p.etat, 'alerte'); assert.strictEqual(p.cartes.seuil, 'Alerte au-delà de 100,00 € (5 % du montant saisi, 100 € au minimum).');
     });
     // ----- litrages possibles : valeurs du gérant, un seul, ordre -----
@@ -102,14 +104,14 @@ function suiteCartes(M, pageSrc, maquette) {
       assert.ok(!/probable/i.test(h) && !/indicatif/i.test(h));
     });
     // ----- tarifs en pied de carte -----
-    t('4 une seule date : « Tarifs en vigueur depuis le 01/12/2026 : GO 1,700 €/L · SP95 1,950 €/L · GNR 1,350 €/L »', () => {
+    t('4 pied : « Prix du mois de décembre, enregistrés le 18/12 : GO 1,700 €/L · SP95 1,950 €/L »', () => {
       const h = M.rendreBlocCoherenceHtml(M.controlerCoherenceLitrageMontant(E_DEUX), 'd');
-      assert.ok(h.includes('Tarifs en vigueur depuis le 01/12/2026 : GO 1,700 €/L \u00b7 SP95 1,950 €/L</p>'), h);
+      assert.ok(h.includes('<p class="coh-prix">Prix du mois de décembre, enregistrés le 18/12 : GO 1,700 €/L \u00b7 SP95 1,950 €/L</p>'), h);
+      assert.ok(!/Tarifs en vigueur|Employe|Fictif/.test(h), h);
     });
-    t('4b dates différentes : une ligne par carburant « GO 1,700 €/L, 01/12/2026 »', () => {
+    t('4b une seule ligne de prix, quelles que soient les dates anciennes des tarifs d\'achat', () => {
       const h = M.rendreBlocCoherenceHtml(trois, 'd');
-      assert.ok(h.includes('<p>Tarifs en vigueur depuis le :</p>'));
-      assert.ok(h.includes('<li>GO 1,700 €/L, 01/12/2026</li>') && h.includes('<li>SP95 1,950 €/L, 05/12/2026</li>') && h.includes('<li>GNR 1,350 €/L, 01/11/2026</li>'), h);
+      assert.strictEqual((h.match(/class="coh-prix"/g) || []).length, 1); assert.ok(!/<li>/.test(h), h);
     });
     t('4c abréviation GO dans les tarifs, « Gasoil » en toutes lettres dans les litrages', () => {
       const h = M.rendreBlocCoherenceHtml(trois, 'd');
@@ -135,7 +137,7 @@ function suiteCartes(M, pageSrc, maquette) {
       assert.ok(h.includes('data-coh-lien aria-expanded="false" aria-controls="dx">Voir le détail du calcul</button>'));
     });
     t('5d l\'écart sans pourcentage (montant saisi à 0) n\'affiche pas de parenthèse vide', () => {
-      const z = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 0, tarifs: tarifs(MEME), dateQuart: '2026-12-20' });
+      const z = M.controlerCoherenceLitrageMontant({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 0, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' });
       assert.strictEqual(z.etat, 'alerte'); assert.strictEqual(z.cartes.ecartPourcent, null); assert.ok(!M.rendreBlocCoherenceHtml(z, 'd').includes('coh-pct'));
     });
     t('5e échappement : aucun texte du moteur n\'entre en HTML brut', () => {
@@ -210,10 +212,8 @@ function suiteCartes(M, pageSrc, maquette) {
     ['TRI DU MOTEUR inversé (3c)', SRC, 'Math.abs(a.indicatif - a.saisi) - Math.abs(b.indicatif - b.saisi));', 'Math.abs(b.indicatif - b.saisi) - Math.abs(a.indicatif - a.saisi));'],
     ['consigne supprimée (3d)', SRC, '<p class="coh-indic">Un seul carburant à la fois. Vérifiez le ticket pupitre.</p>', ''],
     ['« le plus probable » réintroduit (3d)', SRC, '<p class="coh-lib">Litrages possibles</p>', '<p class="coh-lib">Litrage le plus probable</p>'],
-    ['tarifs toujours sur une seule ligne (4b)', SRC, 'if (dates.length === 1) {', 'if (true) {'],
-    ['tarifs jamais sur une seule ligne (4)', SRC, 'if (dates.length === 1) {', 'if (false) {'],
+    ['« Prix du mois » remplacé par « Tarifs en vigueur » (4)', SRC, "const tete = 'Prix du mois'", "const tete = 'Tarifs en vigueur'"],
     ['« Gasoil » en toutes lettres dans les tarifs (4c)', SRC, 'h(t.court + \' \' + t.prix)).join', 'h(t.nom + \' \' + t.prix)).join'],
-    ['« actif depuis » à la place de « en vigueur depuis » (4)', SRC, 'Tarifs en vigueur depuis le ${h(dates[0])}', 'Tarifs actifs depuis le ${h(dates[0])}'],
     ['cartes dans un autre ordre (5)', SRC, '<span class="coh-lib">Attendu</span></div><span class="coh-nb">${h(c.attendu)}</span></div>`\n      + `<div class="coh-carte"><div class="coh-ligne-lib"><span class="coh-lib">Saisi</span>', '<span class="coh-lib">Saisi</span></div><span class="coh-nb">${h(c.attendu)}</span></div>`\n      + `<div class="coh-carte"><div class="coh-ligne-lib"><span class="coh-lib">Attendu</span>'],
     ['seuil visible par défaut (5)', SRC, '-seuil" hidden>', '-seuil">'],
     ['aria-controls du ⓘ retiré (5b)', SRC, ' aria-controls="${id}-seuil"', ''],
