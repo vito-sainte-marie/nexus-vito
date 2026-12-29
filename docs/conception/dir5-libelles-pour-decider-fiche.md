@@ -96,7 +96,7 @@ Aucun identifiant de code ne s'affiche : ni `Nexus` suivi d'un nom collé (`Nexu
 
 ## 7. Point 4 : le stock à vérifier n'est jamais une perte constatée
 
-**Constat** : la recherche des mots « perte », « perdu », « démarque », « manque », « disparu », « vol » dans les textes affichés (137 lignes) donne surtout « vente à perte » (un prix de vente sous le coût : légitime, c'est une constatation de prix, pas de stock). Ce qui présente un écart de stock comme une perte est rare, mais existe :
+**Constat** : la recherche des mots « perte », « perdu », « démarque », « manque », « disparu », « vol » dans les textes affichés (137 lignes) donne surtout « vente à perte » (un prix de vente sous le coût : légitime, c'est une constatation de prix, pas de stock). Aucune de ces lignes ne présente un stock à vérifier comme une perte constatée (voir le résultat plus bas) :
 
 | Texte actuel | Où | Lecture | Proposé |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Aucun identifiant de code ne s'affiche : ni `Nexus` suivi d'un nom collé (`Nexu
 | « peut masquer une perte réelle » | `NEXUS-FDJ-v1.html` l.1321 ; `NEXUS-Inventaire-v1.html` l.2279 | avertissement avant comptage, pas un constat | non touché |
 | « Solde négatif après compensation », « Perte de marge estimée », « Manques cumulés » | `NEXUS-Cockpit-v2.html` l.1577 | montants de caisse, de FDJ et de marge, pas de stock ; « estimée » est présent | non touché |
 
-**Conclusion honnête** : sur les pages non gelées je ne trouve aucune ligne qui écrive « perte constatée » pour un stock à vérifier. Ce point est donc surtout une RÈGLE avec sa garde de source plutôt qu'une correction : un écart de stock non expliqué se dit « écart à vérifier » ou « stock à vérifier » ; les mots « perte », « démarque » et « manque » ne s'y rattachent qu'avec « potentiel », « estimé » ou « à vérifier », jamais avec « constaté », « avéré », « confirmé » ni « réel » (sauf pour un contrôle de caisse signé par un manager). Une lecture de ce que je n'ai pas pu lire par motifs (phrases assemblées en plusieurs morceaux, textes produits par `nexus-conseiller.js` et `nexus-inventaire-moteur.js`) reste à faire au lot de code (section 11). Q2 demande au gérant s'il a vu un texte précis qui l'a motivé.
+**Résultat, tranché** : sur les pages non gelées je ne trouve aucune ligne qui écrive « perte constatée » pour un stock à vérifier, et le gérant confirme (Guardian 8192208335) : il n'a vu aucun texte qui présente un montant de stock à vérifier comme une perte constatée ; le libellé relevé parle bien de « risque stock estimé », et la phrase de son audit était une précaution, pas un défaut. **Le point 4 ne contient donc AUCUNE correction de texte.** Il ne reste que la règle et sa garde de source G4 : un écart de stock non expliqué se dit « écart à vérifier » ou « stock à vérifier » ; « perte », « démarque » et « manque » ne s'y rattachent qu'avec « potentiel », « estimé » ou « à vérifier », jamais avec « constaté », « avéré », « confirmé » ni « réel » (sauf pour un contrôle de caisse signé par un manager). Le tableau ci-dessus est conservé comme preuve de ce qui a été lu.
 
 ## 8. Point 5 : formats français partout
 
@@ -154,7 +154,7 @@ La maquette montre les quatre états (Nuit 390 px fermé et ouvert, Jour 1 280 p
 | DIR-5d | Formats français (point 5) : appel du module pour les pourcentages, euros, litres, dates | 15 fichiers pour les pourcentages, 10 pour les euros ; moteurs partagés en tête | élevé : volume, et chargement du module avant les moteurs sur chaque page | 4, après 5a |
 | DIR-5e | Accords (point 2) : `pluriel` à la place des « (s) » et des pluriels écrits | environ 53 fichiers, 132 lignes de « (s) » ; à traiter par groupes de pages (carburants, caisse et FDJ, produits, divers) pour des revues lisibles | moyen par groupe | 5, groupes séparés |
 | DIR-5f | Définitions tactiles (point 6) : composant ⓘ commun et remplacement des `title` pour lesquels une définition validée existe | Progression, Carburants Pilotage, FDJ, politique tarifaire ; `nexus-definitions.js` si de nouvelles entrées sont validées | moyen : définitions à valider d'abord (Q5) | 6, après validation |
-| DIR-5g | Règle sur le stock (point 4) : garde de source et, si la lecture complète en trouve, les corrections | selon trouvailles | faible | avec 5b |
+| DIR-5g | Règle sur le stock (point 4) : GARDE SEULEMENT (G4), aucun texte corrigé (Q2 tranchée par le gérant) | un fichier de test | faible | avec 5b |
 
 Chaque lot ne touche aucune page gelée ; le test de versions (`test_versions_scripts_20261121.js`) doit rester vert, et la liste des gelées de ce test est reprise telle quelle.
 
@@ -177,8 +177,10 @@ Chaque lot ne touche aucune page gelée ; le test de versions (`test_versions_sc
 
 ## 12. Questions ouvertes (avec recommandation)
 
+**Décisions de Guardian déjà prises** : Q1 module `nexus-formats-fr.js` ; Q4 corriger les messages des écrans de travail, pas les pages publiques ni les noms de produit ; Q5 textes existants de `nexus-definitions.js` inchangés, au plus 5 nouvelles définitions proposées mot pour mot avant 5f ; Q6 composant ⓘ partagé ; Q7 ordre 5a, puis 5b et 5g, puis 5c, 5d, 5e, 5f ; Q2 tranchée par le gérant (ci-dessous) ; Q3 en attente chez le gérant (capture de la date). Pas de code avant son « go code », lot par lot, en commençant par 5a.
+
 - **Q1** : module `nexus-formats-fr.js` nouveau (recommandé), ou fonctions ajoutées à `nexus-vocabulaire.js` ? Le second évite un nouveau fichier mais n'est chargé que par 14 pages et mélange mots et formats ; les moteurs ne peuvent pas en dépendre. Recommandation : module nouveau, chargé avant les moteurs, et le lot DIR-5a le livre seul.
-- **Q2** : le gérant a-t-il vu un texte précis qui présente un stock à vérifier comme une perte constatée ? Je n'en trouve pas sur les pages non gelées. Recommandation : traiter le point 4 par une règle et une garde (G4), et corriger ce que le gérant désignera.
+- **Q2 (tranchée)** : le gérant n'a vu aucun texte qui présente un stock à vérifier comme une perte constatée ; le libellé relevé parle de « risque stock estimé », sa phrase d'audit était une précaution (Guardian 8192208335). Le point 4 sort de la liste des corrections ; le lot 5g ne garde que la garde de source G4.
 - **Q3** : la date américaine de l'inventaire : un capture (page, ligne de l'écran, navigateur et langue) est nécessaire pour la situer. Recommandation : ne rien toucher en attendant, la noter dans « après le gel », et ne traiter les champs `type="date"` qu'avec le gérant (c'est la langue du navigateur, pas le code).
 - **Q4** : les mots « moteur » qui désignent une infrastructure (OCR, iMac, « moteur décisionnel » des pages publiques, « Moteur de clairvoyance manager », « NEXUS RECONCILE ») : à corriger ou à garder ? Recommandation : corriger les messages d'écran de travail (Achats, Paramètres, Boîte de réception, rapport PDF), garder les pages publiques et les noms de produit.
 - **Q5** : les textes de `nexus-definitions.js` (« retenue par le moteur ») et les définitions à écrire pour les `title` de la section 9 : leur nouvelle rédaction exige la validation écrite du gérant, mot pour mot, selon la règle du module. Recommandation : ne pas toucher aux textes existants dans DIR-5 ; proposer à Guardian une liste courte de nouvelles définitions (pas plus de 5) pour validation avant DIR-5f.
