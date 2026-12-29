@@ -686,6 +686,53 @@ const MUT_CALCUL = [
     await ctx.close();
   }
   ok(true, 'E. états lisibles (baisse, quart manquant, férié, vacances, fermé, aucune donnée, données insuffisantes, pas de férié comparable), aucune cause ni urgence');
+  // F. CLIC SUR UN JOUR APRÈS REMONTAGE (29/12/2026, bug rapporté par Guardian : deux exceptions « reading 'jourSemaine' » à chaque clic).
+  // La page rappelle `monter` sur la MÊME zone à chaque changement de période. Chaque appel posait un écouteur de clic qui gardait son propre `res` :
+  // au clic, les anciens écouteurs cherchaient l'index d'un jour dans une liste plus courte, d'où `undefined`. Les épreuves E ne remontaient qu'une fois
+  // et n'assertaient pas les erreurs de page dans leurs clics : elles ne pouvaient pas le voir.
+  async function remonter(p, debut, fin) {
+    await p.evaluate(async ({ tables, colonnes, client, debut, fin }) => {
+      const make = eval(client); const cl = make(tables, colonnes);
+      await NexusCarburantJoursBaisseVue.monter({ client: cl, siteId: 'station-a', zone: document.getElementById('joursBaisseZone'), sousTitre: document.getElementById('joursBaisseSous'), debut, fin, aujourdhui: '2026-12-28',
+        maintenant: new Date('2026-12-28T15:00:00Z'), carburantsActifs: ['go', 'sp95', 'gnr'], noms: { go: 'Gasoil (GO)', sp95: 'Sans plomb (SP95)', gnr: 'Gasoil non routier (GNR)' }, Tempo: window.NexusTempo, Qualification: window.NexusCarburantsQualification, Moteur: window.NexusCarburantJoursBaisse });
+    }, { tables: DEMO, colonnes: COL_SANS, client: CLIENT_SRC, debut, fin });
+    await p.waitForTimeout(100);
+  }
+  async function epreuveClic() {
+    for (const w of [390, 1280]) {
+      const { ctx, p, erreurs } = await ouvrir('jour', w);
+      // deux remontages sur une période plus courte (7 jours), puis 12 jours : deux écouteurs périmés ne connaissent que 7 lignes, le premier en connaît 14 autres
+      await remonter(p, '2026-12-21', '2026-12-27'); await remonter(p, '2026-12-21', '2026-12-27'); await remonter(p, '2026-12-16', '2026-12-27');
+      assert.strictEqual(await p.evaluate(() => document.querySelectorAll('.jb-jour').length), 12, w + ' px : douze jours affichés après remontage : ' + (await p.evaluate(() => document.getElementById('joursBaisseZone').innerText.slice(0, 200))) + JSON.stringify(erreurs));
+      const cliquer = async (sel, nom) => {
+        const avant = erreurs.length;
+        await p.click(sel);
+        assert.deepStrictEqual(erreurs.slice(avant), [], w + ' px : ' + nom + ' : aucune exception au clic');
+        const r = await p.evaluate(s => { const li = document.querySelector(s).closest('.jb-jour'), pc = document.querySelector('.jb-panneau-corps'), large = getComputedStyle(document.querySelector('.jb-panneau')).display !== 'none';
+          return { ouvert: li.querySelector('.jb-btn').getAttribute('aria-expanded'), large, concordance: large ? pc.innerHTML === li.querySelector('.jb-inline').innerHTML : !li.querySelector('.jb-inline').hidden, vide: !li.querySelector('.jb-inline').innerHTML.trim() }; }, sel);
+        assert.ok(r.ouvert === 'true' && r.concordance && !r.vide, w + ' px : ' + nom + ' : le détail affiché est celui du jour touché : ' + JSON.stringify(r));
+      };
+      await cliquer('.jb-liste > .jb-jour.baisse .jb-btn', 'jour en baisse');
+      await cliquer('.jb-liste > .jb-jour:not(.baisse):not(.jb-groupe) .jb-btn', 'jour dans l\u2019habituel');
+      await p.click('.jb-grp-btn');
+      await cliquer('.jb-liste-groupe .jb-jour .jb-btn', 'jour de la ligne repliable ouverte');
+      // le dernier jour de la liste (index le plus grand) : celui que les écouteurs périmés ne trouvent pas
+      await cliquer('.jb-liste-groupe .jb-jour:last-child .jb-btn', 'dernier jour de la ligne repliable');
+      // ligne introuvable : un index qui ne désigne rien n'ouvre rien et ne lève rien
+      const avant = erreurs.length;
+      await p.evaluate(() => { document.querySelector('.jb-liste > .jb-jour .jb-btn').parentNode.setAttribute('data-i', '999'); });
+      await p.click('.jb-liste > .jb-jour .jb-btn');
+      assert.deepStrictEqual(erreurs.slice(avant), [], w + ' px : ligne introuvable : aucune exception');
+      await ctx.close();
+    }
+  }
+  await epreuveClic();
+  ok(true, 'F. clic sur chaque catégorie de ligne (jour en baisse, jour dans l\u2019habituel, jour de la ligne repliable, dernier jour, ligne introuvable) après trois montages sur la même zone : aucune exception, détail du bon jour (390 et 1 280 px)');
+  const avecVueClic = (src) => async () => { VUE_SERVI = src; try { await epreuveClic(); } finally { VUE_SERVI = null; } };
+  await tueA('un écouteur de clic par montage (ancien code)', avecVueClic(muter(SRC.vue, "    if (racine._jbBranche) return;\n", "")));
+  await tueA('index du jour décalé d\u2019un cran', avecVueClic(muter(SRC.vue, "data-i=\"' + i + '\"", "data-i=\"' + (i + 1) + '\"")));
+  await tueA('ligne non retrouvée : aucune garde', avecVueClic(muter(SRC.vue, "      if (!l) return;   // ligne introuvable : rien à ouvrir, aucune exception\n", "")));
+  await tueA('écouteur qui garde le premier résultat', avecVueClic(muter(SRC.vue, "    racine._jbCourant = { res, noms };\n", "    racine._jbCourant = racine._jbCourant || { res, noms };\n")));
   // Mutants géométriques
   const PIL_SRC = PIL;
   async function surPage(src, f) { const sauve = banc; return f(src); }
