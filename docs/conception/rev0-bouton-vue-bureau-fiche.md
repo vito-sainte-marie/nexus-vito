@@ -133,3 +133,25 @@ Maquette `docs/conception/maquettes/rev0-bouton-vue-bureau-2026-12-29.html`, 24 
 - **VÉRIFIÉ** (code lu au `a941e408`, mesures exécutées) : création, style et position du bouton ; les quatre emplacements actuels de la bascule ; le bloc « Affichage » unique et ses appelants ; la sortie vide sans `nexus-theme.js` ; le masquage en rail ; les 30 pages sans `nexus-theme.js` et les pages sans `nexus-desktop.js` (balayage des fichiers) ; les quatre pages gelées qui chargent les deux scripts ; l'identité de « Contrôle produits » (titre de la page, ne charge pas `nexus-desktop.js`) ; les tests existants qui figent le bouton ; les mesures de la maquette.
 - **DÉCLARÉ, non vérifié** : le recouvrement du bouton sur les vraies pages (captures de Guardian non vues) ; l'atteignabilité du profil de Pulse par rôle et par largeur (code lu, test navigateur à écrire) ; l'affichage du menu hamburger de Pulse pour l'employé ; la hauteur réelle du bouton avec IBM Plex chargée ; le rendu sur un téléphone réel.
 - Aucune donnée réelle, aucun nom de station ni d'employé dans cette fiche ni dans la maquette.
+
+## 12. Mise à jour du code (29/12) : résultat du banc et décision sur le bouton flottant
+
+Condition du gérant, relayée par Guardian : avant de retirer le bouton flottant, prouver au banc qu'un **employé** sur un écran de 900 px ou plus, sur une page sans barre inférieure, peut revenir à la vue bureau ; sinon garder un accès sur la page concernée. Banc : `test_rev0_vue_bureau_navigateur_20261229.js` (Chromium, vraies pages, client de données fictif, aucun réseau) ; balayage complet des 64 pages qui chargent `nexus-desktop.js`, à 1 280 px, vue mobile, hors du test (script de mesure jetable).
+
+**Mesure sur le code d'avant** : l'employé n'a **aucune** barre inférieure (0 page sur 64 ; elle n'est posée que pour la gestion, `nexus-desktop.js`, `nexusInstallerBarreMobile` appelée si `gestion`). Sur Pulse, il n'a pas de profil (le bouton de session n'est pas affiché pour lui) et le menu ☰ n'existe que si l'accueil lui fournit des groupes. Un lien vers Pulse n'est visible que sur 10 pages sur 64. **Le chemin par le profil de Pulse n'est donc pas établi pour un employé** : la condition n'est pas remplie.
+
+**Décision** : le bouton flottant est conservé partout où aucune ligne « Vue bureau » du bloc « Affichage » n'est atteignable. Il ne disparaît que dans deux cas, décidés par une fonction pure testée (`nexusBoutonFlottantInutile`) : (a) la barre inférieure est posée (sa feuille « Menu » porte la ligne) ; (b) Pulse pour la gestion (le profil porte la ligne). Il reste, sur sa page :
+
+| Rôle | Pages | Chemin vérifié |
+| --- | --- | --- |
+| Employé | les 64 pages | bouton flottant atteint (dans la fenêtre, rien dessus) à 900, 1 280 et 1 600 px sur les 8 pages du test ; 64 sur 64 au balayage |
+| Gestion, avec barre | 53 pages non gelées (mesurées une à une) | feuille « Menu » : ligne « Vue bureau » de 44 px, dans le bloc « Affichage », atteinte ; plus de bouton flottant |
+| Gestion, sans barre | Apprentissage, Réception carburant, Inventaire, Missions, Pointage, Progression (6 pages, plus le Relevé des dates courtes, gelé) | bouton flottant atteint |
+| Gestion, Pulse | 1 | profil, section « Apparence » : ligne de 44 px atteinte à 900, 1 280 et 1 600 px ; le clic bascule |
+| Pages gelées | Inventaire (Manager), Anomalies du catalogue, Dates courtes, Relevé des dates courtes | comportement d'avant : bouton flottant, bouton de la feuille, bouton du pied |
+
+**Ce que ce lot change donc** : la ligne entre dans le bloc « Affichage » (barre latérale en vue bureau, feuille « Menu », profil et menu ☰ de Pulse), les boutons à part (pied, feuille, entrée du profil) disparaissent hors pages gelées, le bouton flottant disparaît pour la gestion là où une ligne le remplace. **Ce qu'il ne change pas** : l'accès de l'employé, par le bouton flottant. Retirer ce bouton pour l'employé demande d'abord de lui donner un accès sur chaque page : question Q7 ci-dessous.
+
+**Q7 (version code).** Pour supprimer le bouton flottant aussi pour l'employé, quel accès lui donner sur les 64 pages ? Recommandation : garder le bouton ; ou une ligne « Affichage » dans l'en-tête des pages d'employé, lot à part.
+
+**Limites** : la page Inventaire (Manager), gelée, redirige vers Pulse dans le banc (client de données fictif) : elle n'est pas mesurée, sa logique gelée est couverte par le test de la liste figée. Safari sur iPhone et sur Mac n'est pas couvert (WebKit indisponible) ; contrôle manuel du gérant nécessaire. Les pages tournent sur des données fictives vides : seules les erreurs touchant la bascule sont jugées. Les pages gelées conservent leur `?v=` ; Contrôle produits (gelée, charge `nexus-theme.js` sans `nexus-desktop.js`) garde son `?v=` et la même sortie de `menuHtml()`.
