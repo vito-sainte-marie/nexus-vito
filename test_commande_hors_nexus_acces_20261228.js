@@ -22,7 +22,7 @@ function extraire(script, nom) {
 }
 
 const FONCTIONS = ['carburantsActifsCommande', 'construireFormulaireHorsNexus', 'lireSaisieHorsNexus', 'ouvrirFicheHorsNexus',
-  'enregistrerFicheHorsNexus', 'lireDateLivraisonHorsNexus', 'lireVolumesFiche', 'recalculerTotalFiche', 'afficherStatutFiche'];
+  'enregistrerFicheHorsNexus', 'signalerErreurDateFiche', 'lireDateLivraisonHorsNexus', 'lireVolumesFiche', 'recalculerTotalFiche', 'afficherStatutFiche'];
 
 // Faux client Supabase en mémoire : insert puis select des commandes en cours, comme la couche données les lit.
 function fauxClient() {

@@ -51,7 +51,7 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261229-dc"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-date-obligatoire"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-validation-date"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -3319,19 +3319,21 @@ function htmlEtatCommande(cle, opts) {
         </select>
         <textarea id="ficheMotifTexte" placeholder="Précision (optionnel)" style="width:100%; min-height:50px; padding:9px; border-radius:8px; background:var(--panel-raised); border:1px solid var(--hairline); color:var(--text); font-size:12px; font-family:var(--sans);"></textarea>
       </div>
+      <div class="controle-ligne" style="margin-top:12px;">
+        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Date de livraison prévue</label>
+        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
+      </div>
+      <div class="controle-statut-rapport statut-erreur" id="ficheHorsNexusLivraisonErreur" role="alert" hidden></div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnValiderFicheCommande">Valider la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnReporterFicheCommande">Reporter</button>
-      </div>
-      <div class="controle-ligne" style="margin-top:10px;">
-        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Commande déjà passée : date de livraison prévue</label>
-        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
       </div>
       <div style="text-align:center; margin-top:10px;"><a href="#" id="lienFicheHorsNexus" style="font-size:11px; color:var(--text-dim);">Commande déjà passée par un autre canal ? Enregistrer sans validation NEXUS.</a></div>
       <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;
 
     document.getElementById('btnFermerFicheCommande').addEventListener('click', fermerControleModal);
     modal.querySelectorAll('.commande-fiche-input').forEach(inp => inp.addEventListener('input', recalculerTotalFiche));
+    brancherEffacementErreurDateFiche();
     document.getElementById('btnValiderFicheCommande').addEventListener('click', () => validerFicheCommande(ctx));
     document.getElementById('btnReporterFicheCommande').addEventListener('click', () => confirmerReportFicheCommande(ctx));
     document.getElementById('lienFicheHorsNexus').addEventListener('click', (e) => { e.preventDefault(); enregistrerFicheHorsNexus(ctx); });
@@ -3391,6 +3393,9 @@ function htmlEtatCommande(cle, opts) {
   async function validerFicheCommande(ctx) {
     const { volumes, total } = lireVolumesFiche();
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
+    // La date de livraison prévue est obligatoire : refus AVANT toute écriture, la saisie reste en place.
+    const dateLiv = lireDateLivraisonHorsNexus('ficheHorsNexusLivraison');
+    if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }
     const btn = document.getElementById('btnValiderFicheCommande');
     if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement…'; }
     const creation = await creerPropositionDepuisFiche(ctx, volumes, total);
@@ -3400,8 +3405,14 @@ function htmlEtatCommande(cle, opts) {
       return;
     }
     const validation = await NexusCarburantCommandeDonnees.validerCommande(nexusClient, creation.commande.id, {
-      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total,
+      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total, livraisonPrevueLe: dateLiv.date, aujourdhuiISO: todayISO(),
     });
+    if (validation && validation.message) {
+      signalerErreurDateFiche(validation.message);
+      afficherStatutFiche(validation.message, 'erreur');
+      if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
+      return;
+    }
     if (!validation || !validation.ok) {
       afficherStatutFiche('Proposition enregistrée mais la validation a échoué — à confirmer manuellement.', 'erreur');
       if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
@@ -3539,9 +3550,38 @@ function htmlEtatCommande(cle, opts) {
   function lireDateLivraisonHorsNexus(idChamp) {
     const champ = document.getElementById(idChamp);
     const date = champ ? champ.value : '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
-    if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { signalerErreurDateFiche('Indiquez la date de livraison prévue.'); return { erreur: 'Indiquez la date de livraison prévue.' }; }
+    if (date < todayISO()) { signalerErreurDateFiche('La date de livraison ne peut pas être passée.'); return { erreur: 'La date de livraison ne peut pas être passée.' }; }
     return { date };
+  }
+
+  // Refus sur la date de livraison de la fiche : message SOUS le champ (relié par aria-describedby, aria-invalid), focus et défilement
+  // doux (sans animation si le mouvement réduit est demandé). Le même champ sert à « Valider la commande » et au lien hors NEXUS.
+  function signalerErreurDateFiche(message) {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (!champ || !zone) return;
+    zone.textContent = message;
+    zone.hidden = false;
+    champ.setAttribute('aria-invalid', 'true');
+    champ.setAttribute('aria-describedby', 'ficheHorsNexusLivraisonErreur');
+    if (champ.focus) champ.focus();
+    if (champ.scrollIntoView) champ.scrollIntoView({ block: 'center', behavior: niveauxMouvementReduit() ? 'auto' : 'smooth' });
+  }
+  function effacerErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (zone) { zone.textContent = ''; zone.hidden = true; }
+    if (champ) { champ.removeAttribute('aria-invalid'); champ.removeAttribute('aria-describedby'); }
+  }
+  // Le message disparaît dès qu'une date valide est saisie. Un seul branchement par champ (le champ est recréé à chaque affichage de la fiche).
+  function brancherEffacementErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    if (!champ || champ.dataset.erreurBranchee === '1') return;
+    champ.dataset.erreurBranchee = '1';
+    const maj = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(champ.value) && champ.value >= todayISO()) effacerErreurDateFiche(); };
+    champ.addEventListener('input', maj);
+    champ.addEventListener('change', maj);
   }
 
   function ouvrirFicheHorsNexus() {

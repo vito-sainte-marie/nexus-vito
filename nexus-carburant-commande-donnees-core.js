@@ -920,14 +920,18 @@
 
   // Valide une proposition (§31, "Valider la commande") — le manager
   // confirme qu'il commande réellement ce volume auprès du fournisseur.
-  async function validerCommande(client, commandeId, { validePar, volumes, total }) {
+  async function validerCommande(client, commandeId, { validePar, volumes, total, livraisonPrevueLe, aujourdhuiISO }) {
+    // La date de livraison prévue est obligatoire à la validation : sans elle le moteur ne compte pas la commande (risque de double commande).
+    const dateLiv = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise', message: 'Indiquez la date de livraison prévue.' };
+    if (aujourdhuiISO && dateLiv < aujourdhuiISO) return { ok: false, error: null, code: 'date_livraison_passee', message: 'La date de livraison ne peut pas être passée.' };
     // `statut` reste 'validee' même si le manager a ajusté les volumes
     // avant de confirmer (§31, "Modifier" puis "Valider la commande") — le
     // détail du changement vit dans `carburants` lui-même, jamais un statut
     // 'modifiee' séparé qui compliquerait inutilement le cycle de vie sans
     // information supplémentaire réelle (le volume final EST la source de
     // vérité, peu importe qu'il ait été ajusté avant validation).
-    const patch = { statut: 'validee', valide_par: validePar || null, valide_le: new Date().toISOString() };
+    const patch = { statut: 'validee', valide_par: validePar || null, valide_le: new Date().toISOString(), livraison_prevue_le: dateLiv };
     if (volumes) {
       const carburants = {};
       Object.entries(volumes).forEach(([c, v]) => { carburants[c] = { volumeL: v }; });
