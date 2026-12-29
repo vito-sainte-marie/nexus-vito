@@ -101,17 +101,18 @@ const EPREUVES = [
   ['8. la validation de commande et la proposition ne sont pas touchées : la proposition peut garder une date nulle', async (P, C) => {
     const f = extraire(C, 'creerPropositionCommande');
     assert.ok(/livraison_prevue_le: livraisonPrevueLe \|\| null/.test(f)); assert.ok(!/date_livraison_requise/.test(f));
-    assert.ok(!/date_livraison_requise/.test(extraire(C, 'validerCommande')));
   }],
   ['9. ?v= du chargeur nouveau et identique sur Brief, Réception et Pilotage', async () => {
     const v = f => (/nexus-carburant-commande-donnees-core\.js\?v=([^"]+)"/.exec(fs.readFileSync(__dirname + '/' + f, 'utf8')) || [])[1];
     const a = v('NEXUS-Brief-v1.html'); assert.ok(a && a !== '20261229-d1'); assert.strictEqual(v('NEXUS-Carburant-Reception-v1.html'), a); assert.strictEqual(v('NEXUS-Carburants-Pilotage-v1.html'), a);
   }],
 ];
+// Ancre présente dans validerCommande (DIR-4b suite) et dans enregistrerCommandeHorsNexus : on mute la dernière occurrence, celle de la saisie hors NEXUS.
+const dernier = (s, a, b) => { const i = s.lastIndexOf(a); assert.ok(i > 0); return s.slice(0, i) + b + s.slice(i + a.length); };
 const un = (s, a, b) => { assert.strictEqual(s.split(a).length, 2, 'ancre non unique : ' + a.slice(0, 50)); return s.replace(a, () => b); };
 const MUTANTS = [
-  ['M1 couche données : date absente acceptée', 1, (P, C) => [P, un(C, "if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise'", "if (false) return { ok: false, error: null, code: 'date_livraison_requise'")]],
-  ['M2 couche données : date passée acceptée', 2, (P, C) => [P, un(C, 'if (aujourdhuiISO && dateLiv < aujourdhuiISO)', 'if (false)')]],
+  ['M1 couche données : date absente acceptée', 1, (P, C) => [P, dernier(C, "if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise'", "if (false) return { ok: false, error: null, code: 'date_livraison_requise'")]],
+  ['M2 couche données : date passée acceptée', 2, (P, C) => [P, dernier(C, 'if (aujourdhuiISO && dateLiv < aujourdhuiISO)', 'if (false)')]],
   ['M3 fiche : date absente acceptée', 3, (P, C) => [un(P, "if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }\n      livraisonPrevueLe = dateLiv.date;", "livraisonPrevueLe = dateLiv.date;"), C]],
   ['M4 fiche : message absent', 3, (P, C) => [un(P, "if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }\n      livraisonPrevueLe", "if (dateLiv.erreur) { return; }\n      livraisonPrevueLe"), C]],
   ['M5 fiche : date non enregistrée', 4, (P, C) => [un(P, 'livraisonPrevueLe, aujourdhuiISO: todayISO(),', 'aujourdhuiISO: todayISO(),'), C]],

@@ -51,7 +51,7 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261229-dc"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-date-obligatoire"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-validation-date"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -3319,13 +3319,13 @@ function htmlEtatCommande(cle, opts) {
         </select>
         <textarea id="ficheMotifTexte" placeholder="Précision (optionnel)" style="width:100%; min-height:50px; padding:9px; border-radius:8px; background:var(--panel-raised); border:1px solid var(--hairline); color:var(--text); font-size:12px; font-family:var(--sans);"></textarea>
       </div>
+      <div class="controle-ligne" style="margin-top:12px;">
+        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Date de livraison prévue</label>
+        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
+      </div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnValiderFicheCommande">Valider la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnReporterFicheCommande">Reporter</button>
-      </div>
-      <div class="controle-ligne" style="margin-top:10px;">
-        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Commande déjà passée : date de livraison prévue</label>
-        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
       </div>
       <div style="text-align:center; margin-top:10px;"><a href="#" id="lienFicheHorsNexus" style="font-size:11px; color:var(--text-dim);">Commande déjà passée par un autre canal ? Enregistrer sans validation NEXUS.</a></div>
       <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;
@@ -3391,6 +3391,9 @@ function htmlEtatCommande(cle, opts) {
   async function validerFicheCommande(ctx) {
     const { volumes, total } = lireVolumesFiche();
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
+    // La date de livraison prévue est obligatoire : refus AVANT toute écriture, la saisie reste en place.
+    const dateLiv = lireDateLivraisonHorsNexus('ficheHorsNexusLivraison');
+    if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }
     const btn = document.getElementById('btnValiderFicheCommande');
     if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement…'; }
     const creation = await creerPropositionDepuisFiche(ctx, volumes, total);
@@ -3400,8 +3403,13 @@ function htmlEtatCommande(cle, opts) {
       return;
     }
     const validation = await NexusCarburantCommandeDonnees.validerCommande(nexusClient, creation.commande.id, {
-      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total,
+      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total, livraisonPrevueLe: dateLiv.date, aujourdhuiISO: todayISO(),
     });
+    if (validation && validation.message) {
+      afficherStatutFiche(validation.message, 'erreur');
+      if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
+      return;
+    }
     if (!validation || !validation.ok) {
       afficherStatutFiche('Proposition enregistrée mais la validation a échoué — à confirmer manuellement.', 'erreur');
       if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
