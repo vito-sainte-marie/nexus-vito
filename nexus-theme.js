@@ -191,6 +191,9 @@
     + '.mm-theme-btn.mm-theme-actif{border-color:var(--cyan);color:var(--cyan);}'
     + '.mm-theme-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}'
     + '.nexus-selecteur-theme .mm-titre{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:16px 0 4px;padding:0 12px;}'
+    + '.mm-vue{padding:0 12px 8px;}'
+    + '.mm-vue-btn{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--hairline);background:none;color:inherit;font:inherit;font-size:14px;text-align:left;padding:0 12px;cursor:pointer;}'
+    + '.mm-vue-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}'
     + 'body.nexus-menu-rail .nexus-selecteur-theme{display:none;}';
   function injecterCss(doc) {
     if (etat.cssSelecteur || !doc || !doc.createElement || !doc.head || !doc.head.appendChild) return;
@@ -199,7 +202,14 @@
     doc.head.appendChild(st);
   }
   // Bloc du menu ☰ (rendu côté page, aucune logique métier).
-  function menuHtml() {
+  // REV-0 : `options.vue` ajoute au bloc la ligne de bascule « Vue bureau » (vue mobile active) ou « Vue mobile » (vue bureau active). Sans l'option, la sortie
+  // est celle d'avant, octet pour octet (pages gelées, surfaces non modifiées). La ligne n'est rendue que si la page porte la fonction de bascule : jamais un réglage sans effet.
+  function ligneVueHtml() {
+    if (!root || typeof root.nexusBasculerVueBureau !== 'function') return '';
+    const vers = etat.bureau ? 'mobile' : 'bureau';
+    return '<div class="mm-vue"><button type="button" class="mm-vue-btn" data-vue-bascule aria-label="Passer en vue ' + vers + '">Vue ' + vers + '</button></div>';
+  }
+  function menuHtml(options) {
     injecterCss(root && root.document);
     const libelle = { sombre: 'Sombre', jour: 'Jour', auto: 'Auto' };
     // Sans choix explicite en vue bureau, c'est Sombre qui est actif.
@@ -208,10 +218,13 @@
       + '<div class="mm-theme" role="group" aria-label="Thème">'
       + REGLAGES.map((r) => '<button type="button" class="mm-theme-btn' + (r === actif ? ' mm-theme-actif' : '')
         + '" data-theme-reglage="' + r + '" aria-pressed="' + (r === actif ? 'true' : 'false') + '">' + libelle[r] + '</button>').join('')
-      + '</div></div>';
+      + '</div>' + (options && options.vue ? ligneVueHtml() : '') + '</div>';
   }
   function brancherMenu(conteneur) {
     if (!conteneur || !conteneur.querySelectorAll) return;
+    conteneur.querySelectorAll('[data-vue-bascule]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (root && typeof root.nexusBasculerVueBureau === 'function') root.nexusBasculerVueBureau(); });
+    });
     conteneur.querySelectorAll('[data-theme-reglage]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();

@@ -43,16 +43,16 @@ ok(!/nexus-barre-mobile \.nexus-vue-bureau-flottant/.test(mutant) && recouvert(g
 const mutantZ = D.replace('z-index:8100;', 'z-index:100;');
 ok(recouvert({ ...geometrie(mutantZ), bottomAvecBarre: 20 }, true) === true, 'mutant « bouton au ras de la barre sous son z-index » : détecté');
 
-// ---- les chemins de bascule ----
-ok(/bouton\.className = 'nexus-vue-bureau-flottant'/.test(D) && /bouton\.addEventListener\('click', nexusBasculerVueBureau\)/.test(D), 'chemin 1 : le bouton flottant reste, branché sur nexusBasculerVueBureau');
+// ---- les chemins de bascule (REV-0 : la bascule est une ligne du bloc « Affichage » ; le bouton flottant reste là où aucune ligne n'est atteignable) ----
+const T = lire('nexus-theme.js');
+ok(/bouton\.className = 'nexus-vue-bureau-flottant'/.test(D) && /bouton\.addEventListener\('click', nexusBasculerVueBureau\)/.test(D), 'chemin 1 : le bouton flottant existe encore, branché sur nexusBasculerVueBureau (employé, pages sans barre, pages gelées)');
 const feuille = D.slice(D.indexOf('function nexusOuvrirMenuMobile'), D.indexOf('function nexusInitVueBureau'));
-ok(/id = 'nexus-menu-vue-bureau'/.test(feuille) && /addEventListener\('click', nexusBasculerVueBureau\)/.test(feuille), 'chemin 2 : la feuille « Menu » de la barre inférieure propose la bascule (même fonction)');
-ok(/'Passer en vue mobile' : 'Passer en vue bureau'/.test(feuille), 'le libellé dit où l\'on va (vue mobile ou vue bureau)');
-ok(/id="pulseVueBureau">[\s\S]{0,200}<span class="pp-libelle">Vue bureau<\/span>/.test(APP) && /closest\('#pulseVueBureau'\)[\s\S]{0,120}nexusBasculerVueBureau\(\)/.test(APP), 'chemin 3 : le menu « Profil et informations techniques » de Pulse propose la bascule (même fonction)');
-ok(/nexusEstVueBureau\(\)\) \{ const l = b\.querySelector\('\.pp-libelle'\); if \(l\) l\.textContent = 'Vue mobile'; \}/.test(APP), 'dans la vue bureau, le bouton du profil dit « Vue mobile »');
+ok(/menuHtml\(\{ vue: true \}\)/.test(D) && /nexusSelecteurThemeHtml\(\)/.test(feuille), 'chemin 2 : la feuille « Menu » de la barre inférieure porte la ligne de bascule dans le bloc « Affichage » (même fonction)');
+ok(/data-vue-bascule/.test(T) && /root\.nexusBasculerVueBureau\(\)/.test(T) && /Vue ' \+ vers/.test(T), 'la ligne dit où l\'on va (« Vue bureau » ou « Vue mobile ») et appelle la fonction de bascule');
+ok(/menuHtml\(\{ vue: true \}\); NexusTheme\.brancherMenu\(aff\)/.test(APP) && /NexusMenuAccueil\.html\(gs\) \+ \(typeof NexusTheme !== 'undefined' \? NexusTheme\.menuHtml\(\{ vue: true \}\)/.test(APP), 'chemin 3 : le profil de Pulse (« Apparence ») et le menu ☰ portent la ligne dans le bloc');
+ok(!/pulseVueBureau/.test(APP), 'plus d\'entrée à part dans les liens du profil');
 const profil = APP.slice(APP.indexOf('<details class="pulse-tech"'), APP.indexOf('</details>', APP.indexOf('<details class="pulse-tech"')));
-ok(/pulseVueBureau/.test(profil) && /pulseDeconnexion/.test(profil), 'le bouton est dans le menu du profil, à côté de « Se déconnecter »');
-ok((D.match(/function nexusBasculerVueBureau/g) || []).length === 1 && !/localStorage\.setItem\('nexus_vue_bureau'/.test(feuille + APP), 'aucun nouveau mécanisme : une seule fonction de bascule');
-// MUTANT : un seul chemin
-ok(![feuille.includes('nexusBasculerVueBureau'), /pulseVueBureau/.test(APP), /bouton\.addEventListener\('click', nexusBasculerVueBureau\)/.test(D)].some(x => !x) , 'au moins deux chemins (trois) : bouton flottant, feuille Menu, menu du profil');
+ok(/pulseAffichage/.test(profil) && /pulseDeconnexion/.test(profil), 'le bloc « Affichage » est dans le menu du profil, à côté de « Se déconnecter »');
+ok((D.match(/function nexusBasculerVueBureau/g) || []).length === 1 && !/localStorage\.setItem\('nexus_vue_bureau'/.test(feuille + APP + T), 'aucun nouveau mécanisme : une seule fonction de bascule');
+ok(feuille.includes('nexusSelecteurThemeHtml') && /nexusPageGeleeVue\(\)/.test(feuille), 'la feuille garde le bouton à part sur les pages gelées seulement');
 console.log(n + ' épreuves OK');

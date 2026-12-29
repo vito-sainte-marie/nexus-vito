@@ -74,11 +74,14 @@ function epreuves(S) {
     const ps = lire('NEXUS-Parametres-Station-v1.html'); assert.ok(ps.includes(HREF) && /lienParametres/.test(ps), 'lien de Paramètres station gardé');
     assert.ok(!/\bsupabase\b|nexusClient/.test(S.nav), 'le registre ne lit pas la base'); });
   ep('V1 ?v= : les trois scripts modifiés portent la nouvelle version sur toutes les pages qui les chargent', () => {
-    const pages = fs.readdirSync(__dirname).filter((f) => /\.html$/.test(f)); let nb = 0; const vus = new Set();
-    pages.forEach((f) => { [...lire(f).matchAll(/<script[^>]*src="(nexus-(?:navigation|recherche|desktop)\.js)\?v=([^"]*)"/g)].forEach((m) => { nb++; vus.add(m[2]); }); });
-    // Arbre source : la version de ce lot. Arbre construit par la CI : la construction réécrit tous les ?v= avec l'identifiant de génération (une seule valeur, celle de nexus-build.js).
-    assert.strictEqual(vus.size, 1, 'une seule version sur toutes les pages : ' + [...vus].join(','));
-    const v = [...vus][0]; assert.ok(v === '20261221-suivi-menu' || lire('nexus-build.js').includes(v), 'version : ' + v);
+    const pages = fs.readdirSync(__dirname).filter((f) => /\.html$/.test(f)); let nb = 0; const parScript = { navigation: new Set(), recherche: new Set(), desktop: new Set() };
+    // REV-0 (option B) : nexus-desktop.js change seul ; les quatre pages gelées gardent son ancien ?v= (aucune n'est modifiée), le test les exempte pour ce script seulement.
+    const GELEES_DESKTOP = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html'];
+    pages.forEach((f) => { [...lire(f).matchAll(/<script[^>]*src="nexus-(navigation|recherche|desktop)\.js\?v=([^"]*)"/g)].forEach((m) => { nb++; if (m[1] === 'desktop' && GELEES_DESKTOP.indexOf(f) !== -1) return; parScript[m[1]].add(m[2]); }); });
+    // Arbre source : une version par script. Arbre construit par la CI : la construction réécrit tous les ?v= avec l'identifiant de génération (une seule valeur, celle de nexus-build.js).
+    Object.keys(parScript).forEach((k) => assert.strictEqual(parScript[k].size, 1, 'une seule version de nexus-' + k + '.js sur toutes les pages : ' + [...parScript[k]].join(',')));
+    const ATTENDU = { navigation: '20261221-suivi-menu', recherche: '20261221-suivi-menu', desktop: '20261229-1200' };
+    Object.keys(parScript).forEach((k) => { const v = [...parScript[k]][0]; assert.ok(v === ATTENDU[k] || lire('nexus-build.js').includes(v), 'version de nexus-' + k + '.js : ' + v); });
     assert.ok(nb >= 60, 'pages chargeant ces scripts : ' + nb); });
   return E;
 }
