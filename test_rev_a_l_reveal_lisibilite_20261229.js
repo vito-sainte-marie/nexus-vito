@@ -215,12 +215,12 @@ epreuve('T10 : aucune page gelée ne porte l\'adhésion ; les pages Reveal non g
   t('versions', () => {
     fs.readdirSync(DIR).filter((f) => /\.html$/.test(f) && GELEES.indexOf(f) < 0).forEach((f) => {
       const s = lireP(f);
-      (s.match(/(nexus-reveal\.js|nexus-skeleton\.css|nexus-mouvement\.css)\?v=[^"']+/g) || []).forEach((x) => assert(/\?v=20261229-1100$/.test(x), f + ' : ' + x));
+      (s.match(/(nexus-reveal\.js|nexus-skeleton\.css|nexus-mouvement\.css)\?v=[^"']+/g) || []).forEach((x) => assert(/\?v=(20261229-1100|[0-9a-f]{12})$/.test(x), f + ' : ' + x)); // arbre source (date) ou arbre construit par outils/build.sh (génération)
     });
   });
 }, [['adhésion posée sur Anomalies', (s, f) => f === 'NEXUS-Catalogue-Anomalies-v1.html' ? s.replace('<html lang="fr">', '<html lang="fr" data-reveal-socle>') : s],
   ['adhésion retirée de Pulse', (s, f) => f === 'NEXUS-App-v1.html' ? s.replace(' data-reveal-socle', '') : s],
-  ['?v= ancien sur Brief', (s, f) => f === 'NEXUS-Brief-v1.html' ? s.replace('nexus-reveal.js?v=20261229-1100', 'nexus-reveal.js?v=20261214-1200') : s]]);
+  ['?v= ancien sur Brief', (s, f) => f === 'NEXUS-Brief-v1.html' ? s.replace(/nexus-reveal\.js\?v=[^"']+/, 'nexus-reveal.js?v=20261214-1200') : s]]);
 
 // ---- Chromium : CSS, contrastes, lignes ----
 async function chromium() {
