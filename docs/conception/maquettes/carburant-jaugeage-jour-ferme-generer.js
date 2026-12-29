@@ -38,15 +38,17 @@ function ligneCarburant(cle, nom, niveau, ventes) {
   return { nom, niveau, ventes, ecart: r.ecart, statut: r.statut };
 }
 
-function carte(titre, sous, lignes, note) {
+function carte(titre, sous, lignes, note, sansEcart) {
   let h = '<div class="card"><div class="section-label">' + ech(titre) + '</div>';
   if (sous) h += '<div class="bandeau">' + sous + '</div>';
   lignes.forEach(l => {
     h += '<div class="carb"><div class="carb-nom">' + ech(l.nom) + '</div><div class="carb-grille">'
       + '<span class="lbl">Niveau</span><span class="val">' + (l.niveau == null ? 'en attente' : fmt(l.niveau) + ' L') + '</span>'
-      + '<span class="lbl">Ventes du jour</span><span class="val">' + (l.ventes == null ? 'à saisir' : fmt(l.ventes) + ' L') + '</span>'
-      + '<span class="lbl">Écart</span><span class="val">' + (l.ecart == null ? 'non calculé' : (l.ecart > 0 ? '+' : '') + fmt(l.ecart) + ' L') + '</span>'
-      + '<span class="lbl">Statut</span><span class="val">' + (l.statut ? ech(l.statut) : 'non calculé') + '</span></div></div>';
+      + (sansEcart
+        ? '<span class="lbl">Ventes du jour</span><span class="val">aucune vente ce jour</span></div></div>'
+        : '<span class="lbl">' + (l.libVentes || 'Ventes du jour') + '</span><span class="val">' + (l.ventes == null ? 'à saisir' : fmt(l.ventes) + ' L') + '</span>'
+          + '<span class="lbl">Écart</span><span class="val">' + (l.ecart == null ? 'non calculé' : (l.ecart > 0 ? '+' : '') + fmt(l.ecart) + ' L') + '</span>'
+          + '<span class="lbl">Statut</span><span class="val">' + (l.statut ? ech(l.statut) : 'non calculé') + '</span></div></div>');
   });
   if (note) h += '<div class="note">' + note + '</div>';
   return h + '</div>';
@@ -66,7 +68,7 @@ CARBURANTS.forEach(([c], i) => {
 const lignesJ1 = CARBURANTS.map(([c, n]) => { const r = M.calculerCarburant({ dernierReel: R31[c], reelDuJour: R02[c], livraison: 0, mouvement: 0, ventes: V31[c] }); return { nom: n, niveau: R02[c], ventes: 0, ecart: r.ecart, statut: r.statut }; });
 
 const bandeauDerive = '<b>Jour non travaillé</b> : niveau repris du relevé du 02/01 à 06:10. Rien n\'est enregistré pour le 01/01.';
-const noteEcart = 'L\'écart du 01/01 couvre les ventes du 31/12 (aucune le 01/01) : c\'est le même chiffre que l\'écart du 02/01. Il ne se compte qu\'une fois.';
+const noteEcart = 'Aucun écart n\'est affiché le 01/01 : l\'écart de la période (ventes du 31/12) se lit une seule fois, sur la carte du 02/01.';
 
 // Cas 2 : ventes enregistrées malgré la fermeture : on ne dérive rien.
 const d2 = deriver({ ferme: true, ventesJour: 420, livraisonJour: 0, releveSuivant: rel });
@@ -97,7 +99,8 @@ function cas(theme, taille) {
     '<div class="entete">' + nom + ' · jeudi 01/01 · jour non travaillé</div>'
     + avant().replace('Aujourd\'hui', 'Aujourd\'hui, comme en production') + '<div class="sep"></div>'
     + attente(theme, taille)
-    + carte(nom + ' · 01/01 (jour non travaillé)', bandeauDerive, lignesJ1, noteEcart));
+    + carte(nom + ' · 01/01 (jour non travaillé)', bandeauDerive, lignesJ1, noteEcart, true)
+    + carte(nom + ' · 02/01 (relevé de 06:10)', null, lignesJ1.map(l => Object.assign({}, l, { ventes: null })).map((l, i) => Object.assign(l, { ventes: V31[CARBURANTS[i][0]], libVentes: 'Ventes depuis le 31/12' })), 'Ventes comptées depuis le relevé du 31/12 : le 31/12 et le 01/01 (aucune vente). L\'écart est calculé par le moteur et n\'apparaît qu\'ici.'));
 }
 function variantes(theme, taille) {
   return cadre(theme, taille,
@@ -142,7 +145,7 @@ let h = '<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<met
   + '  Généré par docs/conception/maquettes/carburant-jaugeage-jour-ferme-generer.js. Jetons de la charte seulement.\n-->\n'
   + '<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">\n<style>' + css + '</style>\n</head>\n<body>\n'
   + '<h1 class="maq-titre">Jour non travaillé : le jaugeage du lendemain matin tient lieu de niveau (option a, rien d\'écrit)</h1>\n'
-  + '<p class="maq-note">Exemple fictif : le 01/01 est un jour non travaillé (fermeture saisie), le relevé du 02/01 est fait à 06:10. Sans cette règle, le 01/01 reste « 1 jaugeage en attente ». Avec elle, la page affiche le niveau du relevé du 02/01, des ventes du jour à 0 L et un écart calculé par le moteur, et la liste des jaugeages en attente ne contient plus le 01/01. Les cartes du bas montrent les deux cas où l\'on ne dérive rien.</p>\n';
+  + '<p class="maq-note">Exemple fictif : le 01/01 est un jour non travaillé (fermeture saisie), le relevé du 02/01 est fait à 06:10. Sans cette règle, le 01/01 reste « 1 jaugeage en attente ». Avec elle, la page affiche le niveau du relevé du 02/01 et « aucune vente ce jour » (pas d\'écart le 01/01 : il se lit une seule fois, le 02/01, calculé par le moteur), et la liste des jaugeages en attente ne contient plus le 01/01. Les cartes du bas montrent les deux cas où l\'on ne dérive rien.</p>\n';
 h += '<div class="maq-grille"><div><div class="maq-legende">Nuit, 390 px : cas nominal</div>' + cas('sombre', 'etroit') + '</div>'
   + '<div><div class="maq-legende">Jour, 390 px : cas nominal</div>' + cas('jour', 'etroit') + '</div></div>\n';
 h += '<div class="maq-grille"><div><div class="maq-legende">Nuit, 1 280 px : cas nominal</div>' + cas('sombre', 'large') + '</div></div>\n';
