@@ -74,7 +74,9 @@ ok(/\.role-badge\{[^}]*color:var\(--text-dim\)/.test(CK) && /\.risque-dot\.nivea
 // Étiquette ?v= de nexus-theme.js (Guardian 7705174950) : sur toutes les pages qui le chargent, jamais figée ici.
 const pagesTheme = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f)).filter((f) => /<script src="nexus-theme\.js/.test(lire(f)));
 ok(pagesTheme.length >= 28 && pagesTheme.every((f) => /<script src="nexus-theme\.js\?v=[0-9A-Za-z_-]+"><\/script>/.test(lire(f))), 'nexus-theme.js porte une étiquette ?v= sur ses ' + pagesTheme.length + ' pages');
-ok(new Set(pagesTheme.map((f) => (lire(f).match(/nexus-theme\.js\?v=([0-9A-Za-z_-]+)/) || [])[1])).size === 1, 'une seule version déclarée pour nexus-theme.js dans toutes les pages');
+// REV-0 (option B) : les pages gelées gardent l'ancien ?v= (aucune n'est modifiée) ; une seule version sur toutes les autres.
+const GELEES_THEME = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'NEXUS-Controle-Catalogue-v1.html'];
+ok(new Set(pagesTheme.filter((f) => GELEES_THEME.indexOf(f) === -1).map((f) => (lire(f).match(/nexus-theme\.js\?v=([0-9A-Za-z_-]+)/) || [])[1])).size === 1, 'une seule version déclarée pour nexus-theme.js dans toutes les pages');
 
 // Mutants.
 const MUT = [

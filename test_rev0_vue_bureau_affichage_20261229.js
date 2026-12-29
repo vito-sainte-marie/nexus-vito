@@ -109,11 +109,11 @@ ep('11 Pulse : plus d\'entrée à part dans les liens du profil, la ligne est da
 ep('12 pages gelées : aucun ?v= de nexus-desktop.js ni de nexus-theme.js bumpé ; les autres pages portent le nouveau', () => {
   for (const f of GELEES) { const h = lire(f); assert.ok(!/nexus-(desktop|theme)\.js\?v=20261229-1200/.test(h), f + ' ne doit pas changer'); assert.ok(/nexus-desktop\.js\?v=/.test(h)); }
   const autres = chargeDesktop.filter((f) => GELEES.indexOf(f) === -1); assert.ok(autres.length > 50, 'pages : ' + autres.length);
-  for (const f of autres) { const h = lire(f); assert.ok(/nexus-desktop\.js\?v=20261229-1200/.test(h), f + ' : nexus-desktop.js non bumpé'); if (/nexus-theme\.js\?v=/.test(h)) assert.ok(/nexus-theme\.js\?v=20261229-1200/.test(h), f + ' : nexus-theme.js non bumpé'); }
+  for (const f of autres) { const h = lire(f); assert.ok(/nexus-desktop\.js\?v=(20261229-1200|[0-9a-f]{12})/.test(h), f + ' : nexus-desktop.js non bumpé'); if (/nexus-theme\.js\?v=/.test(h)) assert.ok(/nexus-theme\.js\?v=(20261229-1200|[0-9a-f]{12})/.test(h), f + ' : nexus-theme.js non bumpé'); }
 });
 ep('16 Contrôle produits (gelée) : elle charge nexus-theme.js mais pas nexus-desktop.js ; menuHtml() sans option lui rend la sortie d\'avant ; son ?v= n\'a pas bougé', () => {
   const h = SRC.ctrl;
-  assert.ok(/nexus-theme\.js\?v=20261214-1600/.test(h) && !/nexus-theme\.js\?v=20261229/.test(h), '?v= de nexus-theme.js inchangé');
+  assert.ok(/nexus-theme\.js\?v=(20261214-1600|[0-9a-f]{12})/.test(h) && !/nexus-theme\.js\?v=20261229/.test(h), '?v= de nexus-theme.js inchangé (arbre construit : identifiant de génération)');
   assert.ok(!/<script[^>]*nexus-desktop\.js/.test(h), 'ne charge pas nexus-desktop.js');
   assert.ok(!/menuHtml\(\s*\{/.test(h.replace(/<!--[\s\S]*?-->/g, '')), 'aucun appel avec option vue');
   const a = theme(SRC.theme, { avecBascule: false }).T.menuHtml(), b = theme(SRC.theme, { avecBascule: true }).T.menuHtml();

@@ -129,27 +129,27 @@ function epreuves(S) {
 
   // ---------- libellés ----------
   ep('L1 libellés renommés : anciens absents, nouveaux présents', () => {
-    ['Paramètres station', 'Changer de poste', 'Ma progression', 'Vue bureau', 'Informations techniques', 'Apparence', 'Se déconnecter'].forEach(x => assert.ok(panneauHtml().includes('>' + x + '<'), x));
+    ['Paramètres station', 'Changer de poste', 'Ma progression', 'Informations techniques', 'Apparence', 'Se déconnecter'].forEach(x => assert.ok(panneauHtml().includes('>' + x + '<'), x));
     ['Paramètres de la station', 'Ma progression et mes séries', 'Profil et informations techniques'].forEach(x => assert.ok(!h.includes(x), 'ancien : ' + x));
     assert.ok(!/<summary[^>]*>[\s\S]*?Profil[\s\S]*?<\/summary>/.test(h)); const th = fs.readFileSync('nexus-theme.js', 'utf8'); ['Sombre', 'Jour', 'Auto'].forEach(x => assert.ok(th.includes("'" + x + "'"), x)); });
-  ep('L2 structure de la maquette : tête (avatar, identité, session, croix), Apparence, quatre entrées dans l\'ordre, informations techniques, déconnexion', () => {
+  ep('L2 structure de la maquette : tête (avatar, identité, session, croix), Apparence, trois entrées dans l\'ordre, informations techniques, déconnexion', () => {
     const p = panneauHtml();
-    const pos = ['class="pp-tete"', 'id="pulseAvatar"', 'id="pulseIdentite"', 'id="pulseFermer"', '>Apparence<', 'id="pulseAffichage"', 'id="pulseParametres"', 'id="pulseChangerPoste"', 'id="pulseProgression"', 'id="pulseVueBureau"', 'id="pulseTechBascule"', 'id="pulseTechListe"', 'id="pulseTechRefs"', 'class="pulse-profil-sortie"', 'id="pulseDeconnexion"'].map(x => p.indexOf(x));
+    const pos = ['class="pp-tete"', 'id="pulseAvatar"', 'id="pulseIdentite"', 'id="pulseFermer"', '>Apparence<', 'id="pulseAffichage"', 'id="pulseParametres"', 'id="pulseChangerPoste"', 'id="pulseProgression"', 'id="pulseTechBascule"', 'id="pulseTechListe"', 'id="pulseTechRefs"', 'class="pulse-profil-sortie"', 'id="pulseDeconnexion"'].map(x => p.indexOf(x));
     assert.ok(pos.every(x => x >= 0), JSON.stringify(pos)); for (let i = 1; i < pos.length; i++) assert.ok(pos[i] > pos[i - 1], 'ordre rompu à ' + i);
-    assert.ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\); NexusTheme\.brancherMenu\(aff\);/.test(h)); });
+    assert.ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\{ vue: true \}\); NexusTheme\.brancherMenu\(aff\);/.test(h)); assert.ok(!/pulseVueBureau/.test(h), 'REV-0 : plus d\'entrée à part, la bascule est une ligne du bloc Apparence'); });
   ep('L2 le sélecteur reste celui de nexus-theme.js : ni balisage ni style copiés dans Pulse ; pictogrammes ajoutés après coup, Apparence en titre', () => {
     assert.ok(!/data-theme-reglage=/.test(h), 'balisage copié'); assert.ok(!/\.mm-theme-btn\s*\{/.test(h), 'style copié'); assert.ok(!/NexusTheme\.CSS/.test(h));
     assert.ok(/aff\.querySelectorAll\('\[data-theme-reglage\]'\)\.forEach\(b => \{ const x = pict\[b\.getAttribute\('data-theme-reglage'\)\]; if \(x\) b\.insertAdjacentHTML\('afterbegin', x\); \}\);/.test(h));
     const r = regle('#pulseAffichage .mm-theme'); assert.ok(/grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/.test(r) && /gap:8px/.test(r)); assert.ok(/#pulseAffichage \.mm-titre\{display:none;\}/.test(h)); });
   ep('L3 mêmes liens, mêmes destinations, même bascule de vue ; nexusLogout inchangé', () => {
     assert.ok(/id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1\.html"/.test(h) && /id="pulseProgression" href="NEXUS-Progression-v1\.html"/.test(h));
-    assert.ok(/closest\('#pulseParametres'\); if \(pa\) window\.location\.href = 'NEXUS-Parametres-Station-v1\.html'/.test(h) && /closest\('#pulseVueBureau'\); if \(vb\) \{ e\.preventDefault\(\); nexusBasculerVueBureau\(\); \}/.test(h));
+    assert.ok(/closest\('#pulseParametres'\); if \(pa\) window\.location\.href = 'NEXUS-Parametres-Station-v1\.html'/.test(h)); assert.ok(!/nexusBasculerVueBureau/.test(h.replace(/<!--[\s\S]*?-->/g, '').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')), 'la bascule est appelée par la ligne du bloc (nexus-theme.js), pas par Pulse');
     assert.ok(/e\.target\.closest\('#pulseDeconnexion'\); if \(t\) \{ e\.preventDefault\(\); nexusLogout\(\); \}/.test(h)); assert.strictEqual((h.match(/id="pulseDeconnexion"/g) || []).length, 1);
     assert.ok(/async function nexusLogout\(\)\{await nexusClient\.auth\.signOut\(\);window\.location\.href="index\.html";\}/.test(fs.readFileSync('nexus-auth.js', 'utf8'))); });
 
   // ---------- entrées ----------
   ep('E1 chaque entrée : tuile d\'icône, libellé, chevron ; pas de soulignement (repos ni survol) ; espacement uniforme', () => {
-    const liens = bloc(h, 'class="pulse-profil-liens"', '<div class="pp-tech">'); const entrees = liens.match(/<(?:a|button)[^>]*class="pp-entree"[\s\S]*?<\/(?:a|button)>/g) || []; assert.strictEqual(entrees.length, 4);
+    const liens = bloc(h, 'class="pulse-profil-liens"', '<div class="pp-tech">'); const entrees = liens.match(/<(?:a|button)[^>]*class="pp-entree"[\s\S]*?<\/(?:a|button)>/g) || []; assert.strictEqual(entrees.length, 3);
     entrees.forEach(e => assert.ok(/class="pp-tuile"/.test(e) && /class="pp-libelle"/.test(e) && /class="pp-chevron"/.test(e) && /<path d="m9 18 6-6-6-6"\/>/.test(e)));
     assert.ok(/\.pulse-panneau \.pp-entree\{[^}]*text-decoration:none/.test(h)); assert.ok(/\.pulse-panneau \.pp-entree:hover, \.pulse-panneau \.pp-entree:active\{[^}]*text-decoration:none/.test(h));
     const lien = regle('.pulse-panneau .pulse-profil-liens'); assert.ok(/gap:6px/.test(lien) && /flex-direction:column/.test(lien));
@@ -163,23 +163,22 @@ function epreuves(S) {
   // ---------- icônes ----------
   ep('I1 icônes : seuls des identifiants du registre nexus-icones.js ; aucun emoji ni ✕ ; Lune et Soleil du registre ; croix, écran, ⓘ, chevron en SVG de trait', () => {
     const modules = new Set([...S.icones.matchAll(/'(mod-[a-z-]+)':\s*\{ libelle/g)].map(m => m[1])); const ids = [...panneauHtml().matchAll(/data-pp-icone="([^"]*)"/g)].map(m => m[1]);
-    assert.deepStrictEqual(ids, ['mod-parametres', 'mod-prise-de-poste', 'mod-progression', '']); ids.filter(Boolean).forEach(i => assert.ok(modules.has(i), 'absent du registre : ' + i));
+    assert.deepStrictEqual(ids, ['mod-parametres', 'mod-prise-de-poste', 'mod-progression']); ids.filter(Boolean).forEach(i => assert.ok(modules.has(i), 'absent du registre : ' + i));
     assert.ok(/'sun':/.test(S.icones) && /'moon':/.test(S.icones)); assert.ok(/NexusIcones\.svg\('moon', 22\)/.test(h) && /NexusIcones\.svg\('sun', 22\)/.test(h));
     const zone = panneauHtml() + cssNouveau() + bloc(h, '  // ---- APPARENCE ET IDENTITÉ', '  // ---- FIN DE L\'APPARENCE');
     assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2715}\u{2716}\u{00D7}]/u.test(zone), 'emoji ou croix en caractère'); assert.ok(!/—/.test(zone));
     const x = bloc(h, 'id="pulseFermer"', '</button>'); assert.ok(/<svg[\s\S]*<path d="M18 6 6 18"\/><path d="m6 6 12 12"\/><\/svg>/.test(x)); assert.ok(/<circle cx="12" cy="12" r="10"\/><path d="M12 16v-4"\/>/.test(panneauHtml())); });
 
-  ep('I2 la tuile de « Vue bureau » contient le pictogramme Écran, le même SVG que « Auto » (défini une seule fois) ; les autres tuiles ne changent pas', () => {
+  ep('I2 le pictogramme Écran est défini une seule fois et sert à « Auto » ; les trois tuiles des entrées ne changent pas', () => {
     const code = bloc(h, '  function monterProfil(employee) {', '  // ---- FIN DE L\'APPARENCE');
     const defs = code.match(/const ECRAN_SVG = '(<svg[^']*<\/svg>)';/g) || []; assert.strictEqual(defs.length, 1, 'une seule définition de l\'écran'); assert.ok(/<rect width="20" height="14" x="2" y="3" rx="2"\/><path d="M8 21h8"\/><path d="M12 17v4"\/>/.test(defs[0]));
     assert.strictEqual((h.match(/rx="2"\/><path d="M8 21h8"/g) || []).length, 1, 'aucun second écran dessiné');
-    assert.ok(/auto: ECRAN_SVG/.test(code)); assert.ok(/#pulseVueBureau \.pp-tuile'\); if \(tuileBureau && !tuileBureau\.firstChild\) tuileBureau\.innerHTML = ECRAN_SVG;/.test(code));
-    const ids = [...panneauHtml().matchAll(/data-pp-icone="([^"]*)"/g)].map(m => m[1]); assert.deepStrictEqual(ids, ['mod-parametres', 'mod-prise-de-poste', 'mod-progression', '']);
+    assert.ok(/auto: ECRAN_SVG/.test(code));
+    const ids = [...panneauHtml().matchAll(/data-pp-icone="([^"]*)"/g)].map(m => m[1]); assert.deepStrictEqual(ids, ['mod-parametres', 'mod-prise-de-poste', 'mod-progression']);
     const tuiles = {}; const mk = id => ({ firstChild: null, innerHTML: '', getAttribute: () => id });
-    const bureau = mk(''); const autres = ['mod-parametres', 'mod-prise-de-poste', 'mod-progression'].map(mk);
-    const doc = { getElementById: () => null, querySelector: q => q === '#pulseVueBureau .pp-tuile' ? bureau : null, querySelectorAll: q => q === '[data-pp-icone]' ? [...autres, bureau] : [] };
+    const autres = ['mod-parametres', 'mod-prise-de-poste', 'mod-progression'].map(mk);
+    const doc = { getElementById: () => null, querySelector: () => null, querySelectorAll: q => q === '[data-pp-icone]' ? [...autres] : [] };
     const sandbox = { document: doc, NexusIcones: { img: id => '<img ' + id + '>' } }; vm.runInNewContext(code + '\nmonterProfil(null);', sandbox);
-    assert.ok(/^<svg/.test(bureau.innerHTML) && /<rect/.test(bureau.innerHTML), 'tuile Vue bureau non vide, en SVG');
     assert.deepStrictEqual(autres.map(x => x.innerHTML), ['<img mod-parametres>', '<img mod-prise-de-poste>', '<img mod-progression>']); });
 
   // ---------- informations techniques ----------
@@ -286,26 +285,22 @@ async function jouer(S) { const rouges = []; for (const [n, f] of epreuves(S)) {
   await mut('L2 Pulse recopie le balisage du sélecteur', '<div id="pulseAffichage"></div>', '<div id="pulseAffichage"><button data-theme-reglage="jour">Jour</button></div>');
   await mut('L2 Pulse recopie le style du sélecteur', '  #pulseAffichage .mm-titre{display:none;}', '  .mm-theme-btn{flex:1;}\n  #pulseAffichage .mm-titre{display:none;}');
   await mut('L2 plus de pictogrammes sur Sombre, Jour, Auto', "if (x) b.insertAdjacentHTML('afterbegin', x);", '');
-  await mut('L2 le sélecteur n\'est plus celui du thème', 'aff.innerHTML = NexusTheme.menuHtml(); NexusTheme.brancherMenu(aff);', "aff.innerHTML = ''; NexusTheme.brancherMenu(aff);");
+  await mut('L2 entrée de bascule à part conservée dans les liens', '<div class="pulse-profil-liens">', '<div class="pulse-profil-liens"><button type="button" id="pulseVueBureau"></button>');
+  await mut('L2 le sélecteur n\'est plus celui du thème', 'aff.innerHTML = NexusTheme.menuHtml({ vue: true }); NexusTheme.brancherMenu(aff);', "aff.innerHTML = ''; NexusTheme.brancherMenu(aff);");
   await mut('L3 un lien change de destination', 'id="pulseProgression" href="NEXUS-Progression-v1.html"', 'id="pulseProgression" href="NEXUS-Autre-v1.html"');
-  await mut('L3 la bascule de vue est perdue', "if (vb) { e.preventDefault(); nexusBasculerVueBureau(); }", "if (vb) { e.preventDefault(); }");
   await mut('L3 la déconnexion perd nexusLogout', "e.preventDefault(); nexusLogout(); }", "e.preventDefault(); }");
   await mut('E1 entrée soulignée au repos', 'font-size:15px; text-align:left; text-decoration:none; cursor:pointer;', 'font-size:15px; text-align:left; text-decoration:underline; cursor:pointer;');
   await mut('E1 entrée soulignée au survol', '{background:var(--panel-raised); text-decoration:none; opacity:1;}', '{background:var(--panel-raised); text-decoration:underline; opacity:1;}');
   await mut('E1 règle globale sur a', '  .pp-libelle{flex:1; min-width:0;}', '  a{text-decoration:none;}\n  .pp-libelle{flex:1; min-width:0;}');
   await mut('E1 espacement des entrées non uniforme', 'flex-direction:column; flex-wrap:nowrap; gap:6px;', 'flex-direction:column; flex-wrap:nowrap; gap:0;');
-  await mut('E1 une entrée sans chevron', '<span class="pp-libelle">Vue bureau</span><svg class="pp-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>', '<span class="pp-libelle">Vue bureau</span>');
   await mut('E2 entrée trop basse', 'min-height:52px; padding:6px 8px 6px 6px;', 'min-height:36px; padding:6px 8px 6px 6px;');
   await mut('E2 bouton de thème trop bas', '#pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px;', '#pulseAffichage [data-theme-reglage]{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:30px;');
   await mut('E2 croix trop petite', '.pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px;', '.pp-fermer{flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px;');
   await mut('E2 bouton de session trop bas', 'summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:44px;', 'summary.pulse-session{display:inline-flex; align-items:center; gap:8px; min-height:30px;');
   await mut('E2 déconnexion trop basse', 'width:100%; min-height:48px;', 'width:100%; min-height:30px;');
-  await mut('I1 icône inventée pour Vue bureau', '<span class="pp-tuile" data-pp-icone="" aria-hidden="true">', '<span class="pp-tuile" data-pp-icone="mod-vue-bureau" aria-hidden="true">');
-  await mut('I1 emoji dans une tuile', '<span class="pp-tuile" data-pp-icone="" aria-hidden="true"></span>', '<span class="pp-tuile" data-pp-icone="" aria-hidden="true">🖥</span>');
+  await mut('I1 emoji dans une tuile', '<span class="pp-tuile" data-pp-icone="mod-progression" aria-hidden="true"></span>', '<span class="pp-tuile" data-pp-icone="mod-progression" aria-hidden="true">🖥</span>');
   await mut('I1 croix en caractère', 'aria-label="Fermer le menu du profil"><svg', 'aria-label="Fermer le menu du profil">✕<svg');
   await mut('I1 Lune dessinée à la main au lieu du registre', "NexusIcones.svg('moon', 22)", "'<svg></svg>'");
-  await mut('I2 tuile Vue bureau vidée', "if (tuileBureau && !tuileBureau.firstChild) tuileBureau.innerHTML = ECRAN_SVG;", '');
-  await mut('I2 second SVG écran au tracé différent', "tuileBureau.innerHTML = ECRAN_SVG;", "tuileBureau.innerHTML = '<svg viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"12\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M9 20h6\"/></svg>';");
   await mut('I2 une autre tuile modifiée par le correctif', "t.innerHTML = NexusIcones.img(i, 24, { decoratif: true, ancien: '' }); });", "t.innerHTML = ECRAN_SVG; });");
   await mut('T1 dépliées par défaut', 'id="pulseTechCorps" hidden>', 'id="pulseTechCorps">');
   await mut('T1 aria-expanded vrai au départ', 'id="pulseTechBascule" aria-expanded="false"', 'id="pulseTechBascule" aria-expanded="true"');
