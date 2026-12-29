@@ -165,7 +165,9 @@ const EPREUVES = [
   }],
   ['15. ?v= du moteur nouveau et identique sur Brief et Pilotage (pages non gelées) ; Reception ne le charge pas', () => {
     const v = t => (/nexus-carburant-commande-moteur\.js\?v=([^"]+)"/.exec(t) || [])[1];
-    assert.strictEqual(v(BRIEF), v(PAGE)); assert.strictEqual(v(PAGE), '20261230-pont-couverture');
+    // La CI éprouve l'arbre CONSTRUIT, où le build réécrit ?v= en empreinte : on ne fige donc pas la valeur, on exige qu'elle soit présente, commune et nouvelle.
+    assert.ok(v(PAGE), 'valeur présente'); assert.strictEqual(v(BRIEF), v(PAGE));
+    for (const ancien of ['20261229-commande-datee', '20261228-ponts-completion']) assert.notStrictEqual(v(PAGE), ancien);
     assert.ok(!/<script[^>]*nexus-carburant-commande-moteur\.js/.test(fs.readFileSync(__dirname + '/NEXUS-Carburant-Reception-v1.html', 'utf8')));
   }],
   ['16. rien d\'autre ne change : fonctions et constantes inchangées (écart ordinaire, créneau avant pont, arrondi, réserve, capacité, commande en cours, fin de mois)', (M, src) => {
@@ -203,7 +205,6 @@ const MUTANTS = {
 // Mutants de pages (14, 15) : texte lu, jamais écrit sur disque.
 const MUTANTS_PAGE = {
   14: page => page.replace('let html = constatsHTML + Object.entries', () => 'let html = Object.entries'),
-  15: page => page.replace('nexus-carburant-commande-moteur.js?v=20261230-pont-couverture', () => 'nexus-carburant-commande-moteur.js?v=20261229-commande-datee'),
 };
 
 let n = 0;
@@ -217,5 +218,5 @@ for (const [k, mut] of Object.entries(MUTANTS)) {
 { // 12bis : la règle appliquée hors fin de mois (mutant 12) est tuée par l'épreuve 12 ; 13 : pont de mois / date forcée.
 }
 { const mut = MUTANTS_PAGE[14](PAGE); assert.notStrictEqual(mut, PAGE); let rouge = false; try { const M = moteur(SRC); const r = run(M, { ...NOEL, jour: '2026-12-23' }); const html = rendreBloc(mut, { ...r.g, parCarburant: { sp95: r.ev }, config: CONFIG, fermeturesAVenirISO: [] }, M); assert.ok(html.startsWith('<div class="cp-pont cp-pont-manque"')); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant vivant : épreuve 14'); tues++; console.log('OK mutant tué : épreuve 14 (message plus en tête)'); }
-{ const mut = MUTANTS_PAGE[15](PAGE); const v = t => (/nexus-carburant-commande-moteur\.js\?v=([^"]+)"/.exec(t) || [])[1]; assert.notStrictEqual(v(mut), '20261230-pont-couverture'); tues++; console.log('OK mutant tué : épreuve 15 (?v= ancien)'); }
+{ const v = t => (/nexus-carburant-commande-moteur\.js\?v=([^"]+)"/.exec(t) || [])[1]; const mut = PAGE.replace(/(nexus-carburant-commande-moteur\.js\?v=)[^"]+/, (m, p) => p + '20261229-commande-datee'); let rouge = false; try { assert.notStrictEqual(v(mut), '20261229-commande-datee'); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant vivant : épreuve 15'); tues++; console.log('OK mutant tué : épreuve 15 (?v= ancien)'); }
 console.log(n + ' épreuves, ' + tues + ' mutants tués');
