@@ -92,7 +92,10 @@ epreuve('T8b : cuve réellement VIDE (mesure nulle) : « 0 % » et « 0 L », ja
 
 // ---- Chromium : polices, couleurs, contrastes, débordement, halo ----
 async function chromium() {
-  let pw; try { pw = require('playwright'); } catch (e) { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
+  let pw;
+  try { pw = require('playwright'); } catch (e) {
+    try { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); } catch (e2) { console.log('SKIP couche Chromium : Playwright indisponible (les épreuves de source ont tourné)'); return; }
+  }
   const nav = await pw.chromium.launch();
   const styles = (src) => (src.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n').replace(/<\/?style>/g, '');
   const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
