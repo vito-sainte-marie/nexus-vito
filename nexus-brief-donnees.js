@@ -330,7 +330,10 @@
     }
   }
 
-  async function chargerCarburantsBriefAvecFallback(client, siteId, dateAujourdhui) {
+  // DIR-1 : `options.ecrire === false` (Brief et Pulse) coupe l'écriture du journal de fraîcheur à l'ouverture. Valeur absente = écrire,
+  // comme avant : un appelant non modifié garde son comportement (Carburants Pilotage n'appelle pas cette fonction).
+  async function chargerCarburantsBriefAvecFallback(client, siteId, dateAujourdhui, _fuseau, options) {
+    const ecrireJournal = !(options && options.ecrire === false);
     const M = global.NexusCarburantMoteur;
     const D = global.NexusCarburantDonnees;
     const aujourdhui = dateAujourdhui || await nexusAujourdhuiStation(siteId);
@@ -372,6 +375,7 @@
     // attendue (pas de `await`), jamais bloquante : un incident d'écriture
     // ne doit avoir aucun effet sur ce que Brief affiche.
     const journaliserCarburants = (fraicheur, signalCritique) => {
+      if (!ecrireJournal) return;
       enregistrerFraicheurSecteur(client, siteId, 'carburants', M.resoudreEntreeJournalFraicheur({ fraicheur, signalCritique }))
         .catch(e => console.error('Journal fraîcheur Carburants (best-effort):', e));
     };
@@ -525,7 +529,8 @@
     return { ...carburantsJour, fraicheur, enCours };
   }
 
-  async function chargerCandidatsFdj(client, siteId) {
+  async function chargerCandidatsFdj(client, siteId, options) {
+    const ecrireJournal = !(options && options.ecrire === false); // DIR-1 : voir chargerCarburantsBriefAvecFallback
     const jourStation = await nexusAujourdhuiStation(siteId);
     if (!jourStation) { console.error('Candidats (Brief) : fuseau de la station indéterminé, fenêtres impossibles à dater.'); return null; }
     const iso = d => d;   // les bornes sont déjà des jours ISO de la station
@@ -602,7 +607,7 @@
     // Écriture best-effort du journal de traçabilité (v2.222) — même
     // principe que pour Carburants ci-dessus : jamais attendue, jamais
     // bloquante pour l'affichage du Brief.
-    enregistrerFraicheurSecteur(client, siteId, 'fdj', global.NexusCarburantMoteur.resoudreEntreeJournalFraicheur({ fraicheur: fraicheurFdj, signalCritique: signalCritiqueFdj }))
+    if (ecrireJournal) enregistrerFraicheurSecteur(client, siteId, 'fdj', global.NexusCarburantMoteur.resoudreEntreeJournalFraicheur({ fraicheur: fraicheurFdj, signalCritique: signalCritiqueFdj }))
       .catch(e => console.error('Journal fraîcheur FDJ (best-effort):', e));
 
     const gameCa = {};
@@ -693,9 +698,9 @@
   // du stock/de la fenêtre de commande ici). Retourne un tableau de 0 ou 1
   // élément — jamais plus, `calculerCandidatCommande` ne produit qu'un seul
   // candidat par appel (voir son commentaire).
-  async function chargerCandidatCommandeCarburant(client, siteId) {
+  async function chargerCandidatCommandeCarburant(client, siteId, _fuseau, options) {
     if (typeof global.NexusCarburantCommandeDonnees === 'undefined' || typeof global.NexusCarburantCommandeMoteur === 'undefined') return [];
-    const evaluation = await global.NexusCarburantCommandeDonnees.evaluerCommandeCarburantSite(client, siteId);
+    const evaluation = await global.NexusCarburantCommandeDonnees.evaluerCommandeCarburantSite(client, siteId, (options && options.ecrire === false) ? { ecrire: false } : undefined);
     const candidat = global.NexusCarburantCommandeMoteur.calculerCandidatCommande(evaluation);
     if (!candidat) return [];
     return [global.NexusConseiller.normaliserCommandeCarburant(candidat)];

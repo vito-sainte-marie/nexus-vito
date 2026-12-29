@@ -1970,8 +1970,8 @@
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-missions-dues.js?v=20261213m1"></script>
-<script defer src="nexus-brief-donnees.js?v=20261214p5"></script>
-<script defer src="nexus-app-donnees.js?v=20261213s1"></script>
+<script defer src="nexus-brief-donnees.js?v=20261229-d1"></script>
+<script defer src="nexus-app-donnees.js?v=20261229-d1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261217-retrait"></script>
 <script defer src="nexus-risques-moteur.js?v=20261217fdj"></script>
 <script defer src="nexus-risques-donnees.js?v=20261217fdj"></script>
@@ -2586,7 +2586,7 @@
       NexusAppDonnees.chargerAlertesFdjNonVuesHome(nexusClient, SITE_HOME),
       // PULSE-04 (a), voix unique : trois lectures de plus, celles que Brief fait pour les mêmes secteurs.
       chargerSecteursSite(SITE_HOME),
-      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_HOME).catch(e => { console.error('Résumé FDJ (Pulse):', e); return null; }),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_HOME, { ecrire: false }).catch(e => { console.error('Résumé FDJ (Pulse):', e); return null; }),
       NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_HOME).catch(e => { console.error('Écarts de caisse (Pulse):', e); return null; }),
       // PULSE-04 (c), « Mes priorités » : cinq lectures de plus (voir la PR). Chacune vaut null en cas d'échec : « indisponible », jamais « rien à faire ».
       NexusAppDonnees.chargerRappelsPulse(nexusClient, SITE_HOME).catch(() => null),
