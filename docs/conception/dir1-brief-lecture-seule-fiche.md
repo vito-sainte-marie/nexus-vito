@@ -7,7 +7,9 @@ Le skill `nexus-design-experience` est introuvable dans la liste des skills de c
 
 Les références de ligne ont été relues sur `origin/production` au `13edc267` (branche fusionnée avec `origin/production` avant cette révision), pas de mémoire. Toutes les valeurs de la maquette sont fictives (« Station A (fictive) »).
 
-**Révision du 29/12/2026** : la fiche intègre la revue de Guardian et les arbitrages du gérant (commentaire 8183060590). Résumé : A1 retenue (le Brief lit, bouton réservé au manager et au gérant) ; A2 écartée ; Q1 oui ; Q2 dans le Brief ; Q3 non ; Q4 laissées et listées ; Q5 dette notée ; Q6 bandeau sans bouton. Textes de la section 4 acceptés, avec la précision sur « Ancien ». Aucun code, toujours.
+**Révision 2 du 29/12/2026** (commentaire 8183703313, arbitrage du gérant) : le bandeau ne date plus l'état des signaux d'après le plus récent ; le « Ancien » se juge par carte ; « Signaux mis à jour » n'est annoncé qu'après relecture réussie des observations enregistrées (sections 4 et 5, R3 tranché).
+
+**Révision 1 du 29/12/2026** : la fiche intègre la revue de Guardian et les arbitrages du gérant (commentaire 8183060590). Résumé : A1 retenue (le Brief lit, bouton réservé au manager et au gérant) ; A2 écartée ; Q1 oui ; Q2 dans le Brief ; Q3 non ; Q4 laissées et listées ; Q5 dette notée ; Q6 bandeau sans bouton. Textes de la section 4 acceptés, avec la précision sur « Ancien ». Aucun code, toujours.
 
 Arbitrage du gérant : **option A**. Le Brief est en lecture seule à l'ouverture. L'enregistrement des observations quitte l'ouverture de page et passe par un déclencheur métier ou un travail planifié existant, sans nouveau privilège. Le gérant a ensuite retenu **A1** (section 3) : le Brief lit, et un geste explicite du manager ou du gérant enregistre.
 
@@ -16,7 +18,7 @@ Arbitrage du gérant : **option A**. Le Brief est en lecture seule à l'ouvertur
 1. **Utilisateur cible** : le directeur (gérant, manager) qui ouvre le Brief pour lire un diagnostic. Pas l'employé de quart.
 2. **Problème** : ouvrir le Brief fait calculer puis enregistrer les signaux de risque. Le diagnostic change donc parce qu'on le regarde, et la date de dernière observation avance à chaque ouverture.
 3. **Règle** : consulter ne modifie rien de ce qui sert à décider (signaux, dates de détection, historique de transitions).
-4. **Ce que l'écran dit** : les signaux déjà enregistrés, avec la date d'enregistrement, jamais un recalcul silencieux.
+4. **Ce que l'écran dit** : les signaux déjà enregistrés, chacun avec sa propre date d'observation, un bandeau qui dit seulement quand la dernière observation a été enregistrée, et un « Ancien » sur chaque carte concernée. Jamais un recalcul silencieux, jamais une date globale qui fasse passer un vieux signal pour récent.
 5. **Preuve** : un banc compte les écritures émises à l'ouverture (zéro attendu), deux ouvertures successives, et un mutant qui remet l'écriture.
 6. **Hors périmètre** : aucune règle de risque ne change (seuils, niveaux, classification). Les pages gelées ne sont pas touchées.
 
@@ -81,31 +83,38 @@ Recherche faite dans le dépôt, résultat honnête : **rien n'existe qui puisse
 
 Le Brief assemble déjà sa première image à partir des signaux enregistrés (`NEXUS-Brief-v1.html` l.760 `chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' })`, l.1209 `assemblerBrief(signauxPersistes)`). Le code de lot supprime seulement la suite : l'appel l.841 et la re-livraison `brief.requalification` (l.1209-1212, l.2283-2285), qui rafraîchit l'écran avec le résultat recalculé.
 
-- Le Brief montre les signaux enregistrés, chacun avec sa date : « Surveillé depuis » (`premiere_detection_le`) et « Dernière observation enregistrée » (`derniere_detection_le`).
-- Un bandeau dit quand l'enregistrement a eu lieu. Aucun recalcul silencieux, aucune valeur « corrigée » à l'écran.
-- Si l'enregistrement date de plus d'un jour de station : bandeau d'avertissement et, pour un manager ou un gérant, le bouton « Mettre à jour les signaux ». Pour un employé, aucun bouton et une phrase qui dit qui peut le faire.
+**Ce que dit la donnée (VÉRIFIÉ, `nexus-risques-donnees.js`).** `derniere_detection_le` (timestamptz, `20260812123535_nexus_risk_signals.sql` l.64) est réécrite à `maintenant` pour chaque signal présent dans un cycle d'enregistrement (`construireLigneSignal`, l.202), y compris pour les signaux « mesure absente » d'un domaine évalué (l.887 à 899). Mais un cycle n'évalue que les domaines pour lesquels la page a fourni des données (`domainesEvalues`, l.765 à 770). Un domaine non évalué garde sa date. Conséquence : le signal le plus récent peut dater d'aujourd'hui (une caisse revue) pendant qu'un autre, la marge, date d'il y a une semaine. **Une date globale tirée du signal le plus récent ferait donc passer la marge pour vérifiée aujourd'hui.** C'est le défaut que la révision 2 écarte.
+
+Règles d'affichage :
+
+- Chaque carte garde sa date : « Surveillé depuis » (`premiere_detection_le`) et « Dernière observation enregistrée » (`derniere_detection_le`, avec l'heure).
+- Le bandeau dit un fait, pas un verdict : « Dernière observation enregistrée le 28/12 à 06 h 10. » C'est la date et l'heure de la dernière observation enregistrée, tous signaux confondus. Il ne dit jamais « à jour » ni « les signaux sont à jour ».
+- **Le « Ancien » est un jugement par carte.** Un signal est « Ancien » quand sa propre `derniere_detection_le` date de plus d'un jour de station, compté dans le fuseau du site : on compare le jour de station de cette date au jour de station d'aujourd'hui, tous deux calculés par `nexusJourDansFuseau(instant, fuseau)` (`nexus-auth.js` l.997) avec le `FUSEAU_STATION` que le Brief lit déjà (`NEXUS-Brief-v1.html` l.594 et l.2427). Plus d'un jour d'écart = Ancien ; un jour ou moins = pas Ancien. Jamais l'heure du navigateur, jamais l'UTC. Sans fuseau lisible (`nexusJourDansFuseau` rend `null`), aucune carte n'est marquée et le bandeau ne conclut pas.
+- La carte « Ancien » le dit **sur elle-même** : une pastille « Ancien » et la phrase « Pas observé depuis le 21/12. »
+- Pour un manager ou un gérant, le bouton « Mettre à jour les signaux » apparaît dans le bandeau dès qu'au moins une carte est « Ancien », ou qu'il n'y a aucun signal, ou après un échec. Pour un employé, aucun bouton et une phrase qui dit qui peut le faire.
 - Si aucun signal n'est enregistré : message qui le dit, jamais un écran vide muet.
-- Si la lecture échoue : le Brief n'affiche aucun signal et le dit, plutôt que d'en recalculer (principe « un état qui refuse de conclure doit le dire »).
+- Si la lecture échoue : le Brief n'affiche aucun signal et le dit, plutôt que d'en recalculer.
+- **Succès annoncé seulement après relecture.** « Signaux mis à jour le … » s'affiche si, et seulement si, (1) l'appel `risque_enregistrer_observations` a réussi, (2) le Brief a relu les observations enregistrées, (3) cette relecture n'est pas vide et n'est pas en erreur, et (4) sa dernière observation est postérieure au début du clic. La date et l'heure du message sont celles lues dans la relecture, jamais l'horloge de l'appareil. Dans tous les autres cas, état Échec, avec ses deux variantes (appel en échec ; appel réussi mais relecture vide, en erreur ou sans observation plus récente).
 
-Textes exacts (écriture naturelle, sans tiret cadratin, virgule décimale) :
+Textes exacts (écriture naturelle, sans tiret cadratin, virgule décimale). Les neuf messages ont été revus pour la révision 2 :
 
-| État | Texte |
-|---|---|
-| À jour | `Signaux enregistrés le 28/12/2026 à 06 h 10. Ouvrir le Brief ne les modifie pas.` |
-| Ancien | `Derniers signaux enregistrés le 24/12/2026. Ils ne tiennent pas compte de ce qui s'est passé depuis.` |
-| Ancien, employé | `Seul un manager ou le gérant peut mettre à jour les signaux.` |
-| Aucun signal | `Aucun signal enregistré pour cette station pour l'instant.` |
-| Lecture impossible | `Les signaux enregistrés n'ont pas pu être lus. Le Brief n'en affiche aucun plutôt que d'en recalculer.` |
-| Après le clic | `Signaux mis à jour le 28/12/2026 à 10 h 42.` |
-| Mise à jour en échec | `La mise à jour n'a pas abouti. Les signaux affichés sont ceux du 24/12/2026.` |
-| Bouton | `Mettre à jour les signaux` |
-| Bouton de relance | `Réessayer` |
+| # | État | Texte |
+|---|---|---|
+| 1 | Bandeau, signaux présents | `Dernière observation enregistrée le 28/12 à 06 h 10. Ouvrir le Brief ne modifie pas les signaux.` |
+| 2 | Bandeau, au moins une carte Ancien, manager ou gérant | `Dernière observation enregistrée le 28/12 à 06 h 10. Au moins un signal est ancien : voir sa carte.` puis le bouton |
+| 3 | Idem, employé | `Seul un manager ou le gérant peut mettre à jour les signaux.` (même bandeau que 2, sans bouton) |
+| 4 | Carte « Ancien » | pastille `Ancien` et `Pas observé depuis le 21/12.` |
+| 5 | Aucun signal | `Aucun signal enregistré pour cette station pour l'instant.` |
+| 6 | Lecture impossible | `Les signaux enregistrés n'ont pas pu être lus. Le Brief n'en affiche aucun plutôt que d'en recalculer.` |
+| 7 | En cours (accepté) | `Mise à jour en cours…` |
+| 8 | Succès, après relecture | `Signaux mis à jour le 28/12 à 10 h 42.` |
+| 9a | Échec, appel en erreur | `La mise à jour n'a pas abouti. La dernière observation enregistrée date du 24/12 à 06 h 10.` |
+| 9b | Échec, appel réussi mais relecture vide, en erreur ou sans observation plus récente | `La mise à jour n'a pas pu être confirmée : les signaux enregistrés n'ont pas été relus. Réessayez.` |
+| | Boutons | `Mettre à jour les signaux`, `Réessayer` |
 
-**Définition d'« Ancien » (précision du gérant).** Un enregistrement est « Ancien » quand il date de plus d'un jour de station, compté dans le fuseau du site. Concrètement : on compare le jour de station de la date du plus récent signal au jour de station d'aujourd'hui, tous deux calculés dans le fuseau de la station par `nexusJourDansFuseau(instant, fuseau)` (`nexus-auth.js` l.997), avec le `FUSEAU_STATION` que le Brief lit déjà (`NEXUS-Brief-v1.html` l.594 et l.2427). Plus d'un jour d'écart entre ces deux jours de station = Ancien ; un jour d'écart ou moins = À jour. Jamais l'heure du navigateur, jamais l'UTC. Sans fuseau lisible, `nexusJourDansFuseau` rend `null` : le bandeau n'affirme alors ni « à jour » ni « ancien » (état qui refuse de conclure : il écrit la date seule, sans verdict). Cette règle est écrite dans le moteur du bandeau et testée avec une horloge et un fuseau injectés (section 5).
+Le message 9b est ma rédaction (le gérant a demandé l'état Échec, pas son texte) : voir R4. Réessayer est sans risque : l'écriture est un upsert idempotent sur `site_id,cle_signal` (B1, section 2.1).
 
-La date du bandeau est la plus récente `derniere_detection_le` des signaux lus. Un site sans signal n'a pas de date à afficher (message « Aucun signal enregistré »). Une table « date du dernier enregistrement » serait une migration : le gérant a répondu non pour janvier (Q3).
-
-État intermédiaire **proposé, hors des textes acceptés** : pendant l'appel, le bouton est désactivé et dit « Mise à jour en cours… » (`aria-busy`). Il sert la preuve du double clic (section 5) ; le texte est à confirmer.
+Une table « date du dernier enregistrement » serait une migration : le gérant a répondu non pour janvier (Q3). Le bandeau tire donc sa date des signaux eux-mêmes, avec les limites ci-dessus, d'où le libellé « dernière observation enregistrée » et le verdict déplacé sur chaque carte.
 
 ## 5. Comment le prouver
 
@@ -117,7 +126,9 @@ Banc à écrire dans le lot de code (listé, non écrit), sur le modèle de `tes
 4. **Le bouton écrit UNE fois** : un clic de manager (ou de gérant) émet exactement un appel `risque_enregistrer_observations`, puis le bandeau affiche l'état « Après le clic ». Un employé n'a pas de bouton (aucun appel possible depuis l'écran).
 5. **Un double clic ne fait qu'un appel** : deux clics rapprochés (le deuxième avant la fin du premier appel, simulé par une promesse en attente) émettent **un seul** appel. Le moteur du bandeau pose un verrou « en cours » qui désactive le bouton (`disabled`, `aria-busy`) jusqu'à la fin de l'appel, succès ou échec. Un nouveau clic après un échec est permis (« Réessayer »).
 6. **Lecture de la source** : la page `NEXUS-Brief-v1.html` ne contient plus `qualifierEtEnregistrerRisquesPilote` à l'ouverture ni `requalification`, et le bouton appelle la rpc **uniquement** dans un gestionnaire de clic.
-7. **Règle « Ancien »** : tests unitaires du moteur du bandeau avec une horloge et un fuseau injectés : 0 jour d'écart = À jour ; 1 jour = À jour ; 2 jours = Ancien ; passage de minuit dans le fuseau du site (même instant UTC, deux jours de station différents selon le fuseau) ; fuseau absent = pas de verdict. Aucun test ne lit l'horloge réelle.
+7. **Règle « Ancien », par carte** : tests unitaires du moteur du bandeau avec une horloge et un fuseau injectés, sur des signaux de dates différentes. 0 jour d'écart = pas Ancien ; 1 jour = pas Ancien ; 2 jours = Ancien ; passage de minuit dans le fuseau du site (même instant UTC, deux jours de station différents selon le fuseau) ; fuseau absent = aucune carte marquée et pas de verdict. Cas clé de la révision 2 : un signal observé aujourd'hui et un signal observé il y a sept jours : **la carte de sept jours est « Ancien », celle d'aujourd'hui ne l'est pas, et le texte du bandeau est la date et l'heure de la plus récente sans le mot « à jour »**. Aucun test ne lit l'horloge réelle.
+7b. **Texte du bandeau** : « Dernière observation enregistrée le 28/12 à 06 h 10. » est formaté dans le fuseau du site (même instant, deux fuseaux, deux textes) ; aucune occurrence de « à jour » dans le bandeau.
+7c. **Succès seulement après relecture** : (i) appel réussi, relecture réussie avec observation postérieure au clic : message 8 ; (ii) **appel réussi mais relecture vide : pas d'annonce de succès**, état 9b ; (iii) **appel réussi mais relecture en erreur : pas d'annonce de succès**, état 9b ; (iv) appel réussi, relecture sans observation postérieure au début du clic : état 9b ; (v) appel en erreur : état 9a, la relecture n'est pas tentée. L'horloge du clic et la relecture sont simulées.
 8. **Mutants** (règle 12.10), un mutant par cas :
    - M1 : remettre l'appel `qualifierEtEnregistrerRisquesPilote` à l'ouverture du Brief (le banc rougit) ;
    - M2 : remettre `requalification` (rougit) ;
@@ -127,7 +138,13 @@ Banc à écrire dans le lot de code (listé, non écrit), sur le modèle de `tes
    - M6 : remettre l'écriture du journal de fraîcheur à l'ouverture du Brief, puis de Pulse (rougit, un mutant chacun) ;
    - M7 : remettre l'écriture du journal de recommandation carburant à l'ouverture du Brief (rougit) ;
    - M8 : mettre `ecrire: false` par défaut aussi pour Carburants Pilotage (le test de non-régression « Pilotage écrit toujours » rougit) ;
-   - M9 : compter « Ancien » à plus de deux jours, ou en UTC au lieu du fuseau du site (rougit).
+   - M9 : compter « Ancien » à plus de deux jours, ou en UTC au lieu du fuseau du site (rougit) ;
+   - M10 : juger « Ancien » d'après le signal le plus récent (verdict global au lieu de par carte) : le cas « aujourd'hui et il y a sept jours » rougit ;
+   - M11 : annoncer le succès dès que l'appel réussit, sans relecture (7c ii, iii et iv rougissent) ;
+   - M12 : accepter une relecture vide comme un succès (7c ii rougit) ;
+   - M13 : accepter une relecture en erreur comme un succès (7c iii rougit) ;
+   - M14 : afficher l'heure de l'appareil dans le message de succès au lieu de celle de la relecture (rougit) ;
+   - M15 : écrire « à jour » dans le bandeau (rougit).
 9. **`ecrire: false`** : le paramètre est testé des deux côtés. Brief et Pulse passent `ecrire: false` et n'émettent aucune écriture ; Carburants Pilotage (appelant de `evaluerCommandeCarburantSite`, `NEXUS-Carburants-Pilotage-v1.html`) ne le passe pas et écrit comme aujourd'hui. Par défaut, la valeur reste « écrire » : un appelant que le lot n'a pas touché ne change pas de comportement.
 10. **Épinglage de non-régression** : les tests existants qui épinglent l'absence d'écriture côté Pulse et Cockpit restent verts ; un test épingle l'absence de la qualification à l'ouverture du Brief, comme celui de Pulse.
 11. **Navigateur** (recette par le rail, pas en local) : ouvrir le Brief deux fois, puis Pulse, relever les requêtes réseau, aucune écriture sur les tables listées.
@@ -140,7 +157,7 @@ Ni seuil, ni niveau, ni classification, ni action recommandée ne change. `quali
 
 ## 7. Maquette
 
-`docs/conception/maquettes/dir1-brief-lecture-seule-2026-12-28.html` (mise à jour le 29/12) : les sept états demandés (À jour, Ancien, Ancien employé, Aucun signal, Lecture impossible, Après le clic, Échec) plus l'état intermédiaire « Mise à jour en cours… » proposé en section 4, en Nuit et en Jour, à 390 et 1 280 px, valeurs fictives. Elle se limite à ce que l'écran change : un bandeau, un bouton. Mise en page des cartes existantes inchangée. Cible tactile de 44 px. Les mesures (44 px, contrastes, débordement) sont en section 10.
+`docs/conception/maquettes/dir1-brief-lecture-seule-2026-12-28.html` (révision 2 du 29/12) : neuf états. 1 signaux présents, aucun ancien ; 2 une carte Ancien, manager ou gérant ; 3 idem, employé ; 4 aucun signal ; 5 lecture impossible ; 6 pendant l'appel ; 7 succès, après appel et relecture ; 8 échec, appel en erreur ; 9 échec, appel réussi mais relecture vide ou en erreur. En Nuit et en Jour, à 390 et 1 280 px, valeurs fictives. Elle se limite à ce que l'écran change : un bandeau, une pastille et une phrase sur la carte Ancien, un bouton. Mise en page des cartes existantes inchangée. Cible tactile de 44 px. Mesures en section 10.
 
 ## 8. Questions : fermées par le gérant, et ce qui reste
 
@@ -155,15 +172,23 @@ Ni seuil, ni niveau, ni classification, ni action recommandée ne change. `quali
 - **Q6 : bandeau sans bouton pour l'employé** (état 3).
 - **Textes de la section 4 : acceptés**, avec « Ancien » = plus d'un jour de station, compté dans le fuseau du site (écrit en section 4, testé en section 5).
 
+**Fermées par la revue de Guardian (commentaire 8183703313) :**
+
+- Le principe de la mise à jour manuelle, le bouton réservé au manager et au gérant : validés.
+- **R1** : « Mise à jour en cours… » accepté.
+- **R2** : vérifié par Guardian, `NEXUS-Carburants-Pilotage-v1.html` est Carburants Performance.
+- **R3** : tranché, la relecture en base est obligatoire avant d'annoncer un succès (section 4 et test 7c).
+
 **Reste ouvert (petit, à trancher au « go code ») :**
 
-- **R1. Texte de l'état « en cours ».** « Mise à jour en cours… » est ma proposition, hors des textes acceptés. Recommandation : le garder, car sans lui le bouton désactivé est muet.
-- **R2. Nom de la page carburants.** À confirmer que « Carburants Performance » du gérant est bien `NEXUS-Carburants-Pilotage-v1.html`. Si c'est une autre page, elle est à relire avant de poser `ecrire` (un appelant oublié garde l'écriture par défaut, donc rien ne casse, mais il resterait un écrivain à l'ouverture).
-- **R3. Moment du rafraîchissement du Brief après le clic.** Recommandation : relire les signaux enregistrés après l'appel (une lecture) et afficher ce qui est en base, pas le résultat calculé en mémoire.
+- **R4. Texte de l'état Échec, variante 9b.** « La mise à jour n'a pas pu être confirmée : les signaux enregistrés n'ont pas été relus. Réessayez. » est ma rédaction. Recommandation : le garder.
+- **R5. Seconde phrase du bandeau.** « Ouvrir le Brief ne modifie pas les signaux. » rassure sur le principe du lot ; elle n'était pas dans le texte demandé (« Dernière observation enregistrée le 28/12 à 06 h 10. »). Recommandation : la garder, sinon le bandeau est muet sur ce qui a changé. Facile à retirer.
+- **R6. Bouton toujours visible ou seulement utile.** Je l'affiche quand une carte est Ancien, qu'il n'y a aucun signal, ou après un échec. Un manager devant des cartes toutes récentes n'a pas de bouton. Recommandation : garder, la mise à jour reste possible dès que le moindre signal vieillit d'un jour de station.
+- **R7. Libellé de la pastille et de la phrase « Ancien ».** « Ancien » et « Pas observé depuis le 21/12. » sont mes textes de carte, à valider.
 
 ## 9. VÉRIFIÉ, DÉCLARÉ
 
-**VÉRIFIÉ au dépôt (fichier et ligne ci-dessus, relus au `13edc267`)** : `nexusJourDansFuseau` et `FUSEAU_STATION` du Brief (pour la règle « Ancien ») ; les lignes d'appel de B2 et B3 ; l'appel de qualification l.841 du Brief et son écriture l.902 ; les écritures de journaux B2 et B3 ; la note de page consultée ; l'absence de qualification dans Pulse et Cockpit ; la restriction manager et gérant de la rpc ; l'absence de travail planifié qui qualifie ; `import_cadence_etat` en lecture seule.
+**VÉRIFIÉ au dépôt (fichier et ligne ci-dessus, relus au `13edc267`)** : `derniere_detection_le` réécrite à chaque cycle pour tout candidat, y compris « mesure absente » (l.202, l.887 à 899), type timestamptz donc heure disponible ; domaines évalués par cycle (l.765 à 770) ; `nexusJourDansFuseau` et `FUSEAU_STATION` du Brief (pour la règle « Ancien ») ; les lignes d'appel de B2 et B3 ; l'appel de qualification l.841 du Brief et son écriture l.902 ; les écritures de journaux B2 et B3 ; la note de page consultée ; l'absence de qualification dans Pulse et Cockpit ; la restriction manager et gérant de la rpc ; l'absence de travail planifié qui qualifie ; `import_cadence_etat` en lecture seule.
 
 **DÉCLARÉ, que seule la base peut contredire** (requêtes de structure en lecture seule, à passer par Guardian, `pg_catalog` uniquement) :
 
@@ -181,14 +206,14 @@ select tgname, tgrelid::regclass from pg_trigger
 where not tgisinternal and pg_get_triggerdef(oid) ilike '%risque_enregistrer%';
 ```
 
-**Ce que je n'ai pas pu prouver** : (a) que la base de Production porte exactement ce que les migrations du dépôt décrivent pour cette rpc (aucune lecture de base) ; (b) le comportement réseau réel du Cockpit au retour d'onglet (C4 est lu au code, pas mesuré), à mesurer avec le banc du lot de code ; (c) qu'aucun autre module chargé par le Brief n'écrit à l'ouverture : la liste vient d'un balayage de `.from(...).insert/update/upsert` et `rpc(...)` des trois pages et des scripts qu'elles chargent, un appel construit dynamiquement m'aurait échappé ; (d) que l'ajout de `ecrire: false` suffit à couper B2 et B3 : j'ai lu les appels (`nexus-brief-donnees.js` l.375 et l.605 pour B2, `nexus-carburant-commande-donnees-core.js` l.855 pour B3), pas exécuté ; B2 est lancé sans `await` en « best-effort », donc le banc devra attendre la fin des promesses en vol avant de compter ; (e) que la règle « Ancien » se comporte comme prévu au changement d'heure : `nexusJourDansFuseau` utilise `Intl.DateTimeFormat`, je n'ai pas testé les nuits de changement d'heure ; (f) le rendu réel du bandeau dans la vraie page : la maquette est un fichier statique avec des polices de repli, sans lecteur d'écran ni téléphone.
+**Ce que je n'ai pas pu prouver** : (a) que la base de Production porte exactement ce que les migrations du dépôt décrivent pour cette rpc (aucune lecture de base) ; (b) le comportement réseau réel du Cockpit au retour d'onglet (C4 est lu au code, pas mesuré), à mesurer avec le banc du lot de code ; (c) qu'aucun autre module chargé par le Brief n'écrit à l'ouverture : la liste vient d'un balayage de `.from(...).insert/update/upsert` et `rpc(...)` des trois pages et des scripts qu'elles chargent, un appel construit dynamiquement m'aurait échappé ; (d) que l'ajout de `ecrire: false` suffit à couper B2 et B3 : j'ai lu les appels (`nexus-brief-donnees.js` l.375 et l.605 pour B2, `nexus-carburant-commande-donnees-core.js` l.855 pour B3), pas exécuté ; B2 est lancé sans `await` en « best-effort », donc le banc devra attendre la fin des promesses en vol avant de compter ; (e) que la règle « Ancien » se comporte comme prévu au changement d'heure : `nexusJourDansFuseau` utilise `Intl.DateTimeFormat`, je n'ai pas testé les nuits de changement d'heure ; (f) le rendu réel du bandeau dans la vraie page : la maquette est un fichier statique avec des polices de repli, sans lecteur d'écran ni téléphone ; (g) quels domaines un cycle d'enregistrement évalue en pratique à chaque ouverture de Pilotage, FDJ Analyse ou Inventaire : `domainesEvalues` dépend des données fournies par la page (l.765 à 770), donc l'écart réel entre cartes d'un même site n'est pas mesuré, seulement prouvé possible par le code ; (h) la relecture « postérieure au début du clic » suppose que l'horodatage de base et l'horloge de l'appareil soient assez proches pour comparer : la comparaison est faite sur l'horodatage de la relecture avec une marge, à fixer au « go code » (aucune mesure d'écart d'horloge n'a été faite).
 
 ## 10. Mesures de la maquette (Playwright, Chromium sans écran)
 
 | Critère | Résultat |
 | --- | --- |
-| États présentés | 8 par cadre (les sept demandés plus « en cours »), 4 cadres : 390 et 1 280 px, Nuit et Jour |
-| Cibles tactiles | Tous les boutons (Mettre à jour les signaux, Réessayer, Mise à jour en cours) : 44 px au minimum en largeur et en hauteur, dans les 4 cadres |
+| États présentés | 9 par cadre, 4 cadres : 390 et 1 280 px, Nuit et Jour |
+| Cibles tactiles | Tous les boutons (Mettre à jour les signaux, Réessayer, Mise à jour en cours), pastille Ancien non cliquable exclue : 44 px au minimum en largeur et en hauteur, dans les 4 cadres |
 | Contraste minimal | Nuit 4,52 (badge « Confirmé », limite 4,5 tenue de peu) ; Jour 6,73 |
 | Police minimale | Bandeau et cartes : 11 px et plus. Le seul texte de 10 px est l'étiquette du cadre de la maquette (« BRIEF DE LA STATION A (FICTIVE) »), qui n'existe pas dans la page |
 | Débordement horizontal | Aucun, dans les 4 cadres |
