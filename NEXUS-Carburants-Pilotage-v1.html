@@ -36,7 +36,7 @@
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script defer src="nexus-carburant-commande-moteur.js?v=20261228-ponts-completion"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20261229-commande-datee"></script>
 <!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
      et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
@@ -51,7 +51,7 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261229-dc"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-d1"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-date-obligatoire"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -2688,7 +2688,10 @@ function htmlEtatCommande(cle, opts) {
     const pont = evs.length ? evs[0].avantPont : null;
     const anticipation = evs.some(ev => ev.avantPont.anticipation);
     const dateTexte = iso => formaterDateFrAvecJour(iso);
-    let html = '';
+    // Commande en cours enregistrée sans date de livraison : le moteur ne la compte pas (motif date_inconnue). Une ligne par carburant,
+    // lue dans l'évaluation (aucun recalcul). Aucun moyen de corriger la date d'une commande existante dans le code : texte seul.
+    let html = Object.entries(ctx.parCarburant || {}).filter(([, ev]) => ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
+      .map(([cle, ev]) => `<div class="cp-pont cp-commande-sans-date">Commande de ${escCP(fmtL(ev.commandeEnCoursComptee.volumeL))} ${escCP(NOM_CARBURANT[cle] || cle)} sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.</div>`).join('');
     if (pont) {
       const premierSansLivraison = (() => { const d = new Date(pont.livraisonDernierISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
       const dernierSansLivraison = (() => { const d = new Date(pont.livraisonApresPontISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
@@ -3320,6 +3323,10 @@ function htmlEtatCommande(cle, opts) {
         <button type="button" class="controle-modal-btn" id="btnValiderFicheCommande">Valider la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnReporterFicheCommande">Reporter</button>
       </div>
+      <div class="controle-ligne" style="margin-top:10px;">
+        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Commande déjà passée : date de livraison prévue</label>
+        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
+      </div>
       <div style="text-align:center; margin-top:10px;"><a href="#" id="lienFicheHorsNexus" style="font-size:11px; color:var(--text-dim);">Commande déjà passée par un autre canal ? Enregistrer sans validation NEXUS.</a></div>
       <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;
 
@@ -3453,10 +3460,17 @@ function htmlEtatCommande(cle, opts) {
       volumes = saisie.volumes; total = saisie.total; livraisonPrevueLe = saisie.livraisonPrevueLe;
     }
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
+    if (!sansProposition) {
+      // Après une proposition : la date se saisit dans la fiche, comme dans le chemin direct.
+      const dateLiv = lireDateLivraisonHorsNexus('ficheHorsNexusLivraison');
+      if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }
+      livraisonPrevueLe = dateLiv.date;
+    }
     const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(nexusClient, SITE_ID, {
       volumes, total, createdBy: MANAGER_COURANT ? MANAGER_COURANT.id : null,
-      ...(livraisonPrevueLe ? { livraisonPrevueLe } : {}),
+      livraisonPrevueLe, aujourdhuiISO: todayISO(),
     });
+    if (resultat && resultat.message) { afficherStatutFiche(resultat.message, 'erreur'); return; }
     if (resultat && resultat.ok) {
       afficherStatutFiche(`✓ Commande hors NEXUS enregistrée — ${fmtL(total)}.`, 'ok');
       setTimeout(fermerControleModal, 1800);
@@ -3519,6 +3533,15 @@ function htmlEtatCommande(cle, opts) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
     if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
     return { volumes, total, livraisonPrevueLe: date };
+  }
+
+  // Date de livraison d'une commande déjà passée : obligatoire (sans elle le moteur ne la compte pas, risque de double commande).
+  function lireDateLivraisonHorsNexus(idChamp) {
+    const champ = document.getElementById(idChamp);
+    const date = champ ? champ.value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
+    if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
+    return { date };
   }
 
   function ouvrirFicheHorsNexus() {
