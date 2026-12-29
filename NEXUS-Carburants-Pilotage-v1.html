@@ -597,7 +597,7 @@
   }
   .carb-pct2{font-family:var(--mono); font-size:19px; font-weight:700; color:var(--text);}
   .carb-bar-piste{height:6px; border-radius:4px; background:var(--panel-raised); overflow:hidden; margin-bottom:11px; position:relative;}
-  .carb-bar-remplissage{height:100%; border-radius:4px; transition:width 1s cubic-bezier(.22,1,.36,1);}
+  .carb-bar-remplissage{height:100%; border-radius:4px;} /* REV-B animation : aucune transition CSS, la jauge est écrite par animerNiveaux() avec le pourcentage et les litres (un seul mouvement) */
   .carb-bar-marqueur{position:absolute; top:-3px; width:2px; height:12px; background:var(--cyan); opacity:0.9;}
   .carb-stat-row{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; column-gap:6px; padding:5px 0; font-size:11px;}
   .carb-stat-row + .carb-stat-row{border-top:1px solid var(--hairline);}
@@ -1816,16 +1816,82 @@
     const piste = absente
       ? `<div class="carb-bar-piste carb-bar-piste-absente">${repere}</div>`
       : `<div class="carb-bar-piste">
-            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:0%; background:${couleurCarb};"></div>
+            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:${pctStock != null ? Math.round(pctStock * 100) : 0}%; background:${couleurCarb};"></div>
             ${repere}
           </div>`;
-    return `<div class="carb-bloc carb-bloc-niveau">
+    const libelleSr = absente ? '' : ` role="group" aria-label="Niveau : ${pctStock != null ? Math.round(pctStock * 100) + ' %, ' : ''}${fmtL(stockAffiche)}"`;
+    return `<div class="carb-bloc carb-bloc-niveau"${libelleSr}>
           <div class="carb-carte2-tete">
             <div class="carb-icon-circle"></div>
             ${tete}
           </div>
           ${piste}
           </div>`;
+  }
+
+  // REV-B animation (fiche docs/conception/rev-b-animation-fiche.md) : à l'ouverture, pourcentage, litres et jauge sont à leur valeur réelle ;
+  // après un relevé qui change, les trois passent ensemble de l'ancienne valeur à la nouvelle en 450 ms au plus, sur UNE progression par image.
+  // Présentation seulement : aucune donnée, aucun calcul (pct et litres viennent du moteur). Mémoire dans la page, jamais persistée.
+  const NIVEAUX_MONTRES = {};
+  let NIVEAUX_EN_COURS = [];
+  let NIVEAUX_RAF = null;
+  function niveauxMouvementReduit() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function niveauxDureeMs() {
+    let d = 450;
+    try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-d-count')); if (!isNaN(v) && v > 0) d = v; } catch (e) { /* repli */ }
+    return Math.min(450, d);
+  }
+  function niveauMesure(n) { return !!n && n.pct != null && n.litres != null && n.cap > 0; }
+  function niveauCoherent(n) { return niveauMesure(n) && Math.abs(100 * n.litres / n.cap - Math.round(100 * n.pct)) <= 1; }
+  function niveauxEcrire(c, e) {
+    const p = Math.round(100 * (c.av.pct + (c.ap.pct - c.av.pct) * e));
+    const l = c.av.litres + (c.ap.litres - c.av.litres) * e;
+    c.elPct.textContent = String(p);
+    c.elLitres.textContent = fmtL(l);
+    c.elBarre.style.width = p + '%';
+  }
+  function niveauxTerminer(c) {
+    niveauxEcrire(c, 1);
+    c.elPct.parentNode.removeAttribute('aria-hidden');
+    c.elLitres.removeAttribute('aria-hidden');
+  }
+  function niveauxImage() {
+    NIVEAUX_RAF = null;
+    const maintenant = performance.now();
+    const fin = niveauxMouvementReduit() || document.hidden;
+    NIVEAUX_EN_COURS = NIVEAUX_EN_COURS.filter(c => {
+      const t = (maintenant - c.t0) / c.duree;
+      if (fin || t >= 1) { niveauxTerminer(c); return false; }
+      niveauxEcrire(c, 1 - Math.pow(1 - Math.max(0, t), 3));
+      return true;
+    });
+    if (NIVEAUX_EN_COURS.length) NIVEAUX_RAF = requestAnimationFrame(niveauxImage);
+  }
+  function animerNiveaux(zone, niveaux) {
+    NIVEAUX_EN_COURS = [];
+    const anime = !niveauxMouvementReduit() && !document.hidden;
+    const lancees = [];
+    niveaux.forEach(ap => {
+      const av = NIVEAUX_MONTRES[ap.cle];
+      NIVEAUX_MONTRES[ap.cle] = { pct: ap.pct, litres: ap.litres, cap: ap.cap };
+      if (!anime || !niveauMesure(av) || !niveauMesure(ap) || av.cap !== ap.cap) return;
+      if (!niveauCoherent(av) || !niveauCoherent(ap)) return;
+      if (Math.round(100 * av.pct) === Math.round(100 * ap.pct) && Math.round(av.litres) === Math.round(ap.litres)) return;
+      const carte = zone.querySelector('[data-niveau-cle="' + ap.cle + '"]');
+      const elPct = carte && carte.querySelector('.carb-pct-num'), elLitres = carte && carte.querySelector('.carb-litres'), elBarre = carte && carte.querySelector('.carb-bar-remplissage');
+      if (!elPct || !elLitres || !elBarre) return;
+      lancees.push({ av: av, ap: ap, elPct: elPct, elLitres: elLitres, elBarre: elBarre, t0: 0, duree: niveauxDureeMs() });
+    });
+    if (!lancees.length) return;
+    const t0 = performance.now();
+    lancees.forEach(c => {
+      c.t0 = t0;
+      c.elPct.parentNode.setAttribute('aria-hidden', 'true');
+      c.elLitres.setAttribute('aria-hidden', 'true');
+      niveauxEcrire(c, 0);
+    });
+    NIVEAUX_EN_COURS = lancees;
+    if (NIVEAUX_RAF == null) NIVEAUX_RAF = requestAnimationFrame(niveauxImage);
   }
 
   function renderSituation(ctx) {
@@ -1837,11 +1903,13 @@
       return;
     }
     const M = NexusCarburantMoteur;
+    const niveauxCartes = [];
     const cartes = M.CLES_CARBURANT.filter(cle => ctx.cuvesConfig[cle] && ctx.cuvesConfig[cle].actif).map(cle => {
       const cfg = ctx.cuvesConfig[cle];
       const r = ctx.parCarburant[cle];
       const capacite = M.capaciteTotale(cfg.cuves);
       const pctStock = M.pourcentageRemplissage(r.stockPhysiqueAffiche, capacite);
+      niveauxCartes.push({ cle: cle, pct: pctStock, litres: r.stockPhysiqueAffiche, cap: capacite });
       const pctTheo = M.pourcentageRemplissage(r.theorique, capacite);
       const autonomie = ctx.autonomiesParCarburant[cle];
       // 27/08/2026, refonte qualitative demandée par Frédéric (point 3) :
@@ -1937,7 +2005,7 @@
         : (r.referencePhysiqueSource === 'ouverture' ? "jaugeage d'ouverture" : null);
       const refHeureTxt = formaterDateHeureFr(r.referencePhysiqueHeure);
       return `
-        <div class="carb-carte2 ${classeStatutCarte(r.statut)}" style="--carb-couleur:${couleurCarb}; cursor:pointer;" title="${detailCuves} — capacité ${capacite.toLocaleString('fr-FR')} L — voir le relevé de contrôle" data-releve-controle="${cle}" tabindex="0">
+        <div class="carb-carte2 ${classeStatutCarte(r.statut)}" data-niveau-cle="${cle}" style="--carb-couleur:${couleurCarb}; cursor:pointer;" title="${detailCuves} — capacité ${capacite.toLocaleString('fr-FR')} L — voir le relevé de contrôle" data-releve-controle="${cle}" tabindex="0">
           <div class="carb-carte2-titre"><span class="carb-carte2-nom"><span class="carb-pastille-ronde" aria-hidden="true"></span>${COURT_CARBURANT[cle]}</span>${refTxt ? `<span class="carb-ref-court" title="Référence physique : ${refTxt}">${refTxt === 'jaugeage post-livraison' ? 'Livraison' : 'Ouverture'}${refHeureTxt ? ` · ${refHeureTxt.replace(' à ', ' ')}` : ''}</span>` : ''}</div>
           ${htmlNiveauCuve(pctStock, pctTheo, r.stockPhysiqueAffiche, couleurCarb)}
           <div class="carb-bloc carb-bloc-ventes">${htmlBlocVentes(cle, ctx)}</div>
@@ -2029,13 +2097,8 @@
         toggleInfoRapprochement(bouton.dataset.rapprochementInfo, bouton);
       });
     });
-    // Anime le remplissage après le premier paint (transition CSS déjà
-    // posée sur height, mais partir de 0% puis appliquer la vraie valeur
-    // juste après force le navigateur à jouer la transition plutôt que
-    // d'afficher directement la valeur finale).
-    requestAnimationFrame(() => {
-      zone.querySelectorAll('.carb-bar-remplissage').forEach(el => { el.style.width = `${el.dataset.pct}%`; });
-    });
+    // REV-B animation : le niveau est déjà écrit à sa valeur réelle ; il ne bouge que si le relevé a changé depuis le dernier rendu.
+    animerNiveaux(zone, niveauxCartes);
   }
 
   // CAR-UX-01 (17/08/2026, cahier recette UI/UX) : statut du relevé du
