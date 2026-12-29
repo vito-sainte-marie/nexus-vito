@@ -32,6 +32,7 @@
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -1598,8 +1599,22 @@
 
   async function chargerEtRendreRattrapage() {
     const zone = document.getElementById('rattrapageZone');
-    const { jours } = await NexusCarburantDonnees.chargerJoursSansReleve(nexusClient, SITE_ID, todayISO());
+    const { jours: joursSansReleve } = await NexusCarburantDonnees.chargerJoursSansReleve(nexusClient, SITE_ID, todayISO());
+    // CARBURANT-JAUGEAGE-JOUR-FERME (fiche 782, option a) : un jour « Jour non travaillé » sans vente ni livraison reprend le niveau du relevé du
+    // lendemain (valeur DÉRIVÉE, rien n'est enregistré) et sort des jaugeages en attente. Repli : aucune dérivation, comportement inchangé.
+    const JF = window.NexusCarburantJourFerme;
+    const derivation = (JF && joursSansReleve.length) ? await JF.chargerDerivation(nexusClient, SITE_ID, joursSansReleve, todayISO()) : { resultats: {}, fuseau: null };
+    const joursDerives = joursSansReleve.filter(d => derivation.resultats[d] && derivation.resultats[d].etat === 'derive');
+    const jours = joursSansReleve.filter(d => joursDerives.indexOf(d) === -1);
+    const refusJours = jours.filter(d => derivation.resultats[d] && derivation.resultats[d].etat === 'refus_activite');
     const alerte = jours.length > 0;
+    if (JF && (joursDerives.length || refusJours.length)) JF.poserStyle(document);
+    const recents = joursDerives.slice(-3);
+    const blocDerives = joursDerives.length
+      ? recents.map(d => JF.htmlCarteDerivee(d, derivation.resultats[d], derivation.fuseau)).join('')
+        + (joursDerives.length > recents.length ? `<div class="rattrapage-texte">Et ${joursDerives.length - recents.length} autre${joursDerives.length - recents.length > 1 ? 's' : ''} jour${joursDerives.length - recents.length > 1 ? 's' : ''} non travaillé${joursDerives.length - recents.length > 1 ? 's' : ''}, niveau repris du relevé suivant.</div>` : '')
+      : '';
+    const blocRefus = refusJours.map(d => JF.htmlRefus(d)).join('');
 
     const chips = jours.map(iso =>
       `<a class="rattrapage-chip" href="NEXUS-Carburants-v1.html?date=${iso}"><span class="chip-dot"></span>${formaterDateFrCourt(iso)}</a>`
@@ -1611,7 +1626,9 @@
         <div class="rattrapage-chips">${chips}</div>
         <button type="button" class="lien-discret" id="btnRattrapageAutreDate" aria-expanded="false" aria-controls="rattrapageManuel">Choisir une autre date</button>
         <div class="rattrapage-texte">Ces jours n'ont pas encore de relevé enregistré, les écarts se recalculent automatiquement une fois complétés.</div>
+        ${blocRefus}
       </div>` : ''}
+      ${blocDerives}
       <div class="rattrapage-manuel-panneau" id="rattrapageManuel" hidden>
         <div class="rattrapage-manuel">
           <input type="date" id="rattrapageDateManuelle" max="${todayISO()}" aria-label="Date du relevé à corriger">
