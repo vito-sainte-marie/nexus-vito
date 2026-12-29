@@ -151,7 +151,7 @@ mut('feuille : bouton à part conservé partout', 'desk', 'if (nexusPageGeleeVue
 mut('bloc réduit rendu aussi sur page gelée', 'desk', "return gelee ? '' : nexusBlocAffichageReduitHtml();", 'return nexusBlocAffichageReduitHtml();', '10');
 mut('entrée de profil conservée', 'app', '<div class="pulse-profil-liens">', '<div class="pulse-profil-liens"><button id="pulseVueBureau"></button>', '11');
 mut('option vue non passée au profil', 'app', 'aff.innerHTML = NexusTheme.menuHtml({ vue: true });', 'aff.innerHTML = NexusTheme.menuHtml();', '11');
-mut('?v= de Contrôle produits bumpé', 'ctrl', 'nexus-theme.js?v=20261214-1600', 'nexus-theme.js?v=20261229-1200', '16', true);
+mut('?v= de Contrôle produits bumpé', 'ctrl', /nexus-theme\.js\?v=[^"]+/.exec(SRC.ctrl)[0], 'nexus-theme.js?v=20261229-1200', '16', true); // l'arbre construit par la CI réécrit les ?v= : on lit celui qui est là
 mut('clé renommée', 'desk', "const NEXUS_DESKTOP_KEY = 'nexus_vue_bureau'", "const NEXUS_DESKTOP_KEY = 'nexus_vue'", '15');
 
 let ok = 0;
