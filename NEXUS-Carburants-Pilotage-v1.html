@@ -3323,6 +3323,7 @@ function htmlEtatCommande(cle, opts) {
         <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Date de livraison prévue</label>
         <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
       </div>
+      <div class="controle-statut-rapport statut-erreur" id="ficheHorsNexusLivraisonErreur" role="alert" hidden></div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnValiderFicheCommande">Valider la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnReporterFicheCommande">Reporter</button>
@@ -3332,6 +3333,7 @@ function htmlEtatCommande(cle, opts) {
 
     document.getElementById('btnFermerFicheCommande').addEventListener('click', fermerControleModal);
     modal.querySelectorAll('.commande-fiche-input').forEach(inp => inp.addEventListener('input', recalculerTotalFiche));
+    brancherEffacementErreurDateFiche();
     document.getElementById('btnValiderFicheCommande').addEventListener('click', () => validerFicheCommande(ctx));
     document.getElementById('btnReporterFicheCommande').addEventListener('click', () => confirmerReportFicheCommande(ctx));
     document.getElementById('lienFicheHorsNexus').addEventListener('click', (e) => { e.preventDefault(); enregistrerFicheHorsNexus(ctx); });
@@ -3406,6 +3408,7 @@ function htmlEtatCommande(cle, opts) {
       validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total, livraisonPrevueLe: dateLiv.date, aujourdhuiISO: todayISO(),
     });
     if (validation && validation.message) {
+      signalerErreurDateFiche(validation.message);
       afficherStatutFiche(validation.message, 'erreur');
       if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
       return;
@@ -3547,9 +3550,38 @@ function htmlEtatCommande(cle, opts) {
   function lireDateLivraisonHorsNexus(idChamp) {
     const champ = document.getElementById(idChamp);
     const date = champ ? champ.value : '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
-    if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { signalerErreurDateFiche('Indiquez la date de livraison prévue.'); return { erreur: 'Indiquez la date de livraison prévue.' }; }
+    if (date < todayISO()) { signalerErreurDateFiche('La date de livraison ne peut pas être passée.'); return { erreur: 'La date de livraison ne peut pas être passée.' }; }
     return { date };
+  }
+
+  // Refus sur la date de livraison de la fiche : message SOUS le champ (relié par aria-describedby, aria-invalid), focus et défilement
+  // doux (sans animation si le mouvement réduit est demandé). Le même champ sert à « Valider la commande » et au lien hors NEXUS.
+  function signalerErreurDateFiche(message) {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (!champ || !zone) return;
+    zone.textContent = message;
+    zone.hidden = false;
+    champ.setAttribute('aria-invalid', 'true');
+    champ.setAttribute('aria-describedby', 'ficheHorsNexusLivraisonErreur');
+    if (champ.focus) champ.focus();
+    if (champ.scrollIntoView) champ.scrollIntoView({ block: 'center', behavior: niveauxMouvementReduit() ? 'auto' : 'smooth' });
+  }
+  function effacerErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (zone) { zone.textContent = ''; zone.hidden = true; }
+    if (champ) { champ.removeAttribute('aria-invalid'); champ.removeAttribute('aria-describedby'); }
+  }
+  // Le message disparaît dès qu'une date valide est saisie. Un seul branchement par champ (le champ est recréé à chaque affichage de la fiche).
+  function brancherEffacementErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    if (!champ || champ.dataset.erreurBranchee === '1') return;
+    champ.dataset.erreurBranchee = '1';
+    const maj = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(champ.value) && champ.value >= todayISO()) effacerErreurDateFiche(); };
+    champ.addEventListener('input', maj);
+    champ.addEventListener('change', maj);
   }
 
   function ouvrirFicheHorsNexus() {

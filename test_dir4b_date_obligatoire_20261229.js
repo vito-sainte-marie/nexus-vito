@@ -40,11 +40,11 @@ function pageEnv(srcPage, srcCore, { dateFiche, aujourdhui }) {
     NexusCarburantCommandeDonnees: D,
     lireVolumesFiche: () => ({ volumes: { sp95: 8000 }, total: 8000 }),
     afficherStatutFiche: (m, k) => statuts.push([m, k]),
-    lireSaisieHorsNexus: () => ({ erreur: 'x' }),
+    lireSaisieHorsNexus: () => ({ erreur: 'x' }), niveauxMouvementReduit: () => false,
   };
   vm.createContext(sb);
   const script = AVD(srcPage).match(/<script>([\s\S]*)<\/script>/)[1];
-  ['lireDateLivraisonHorsNexus', 'enregistrerFicheHorsNexus'].forEach(n => vm.runInContext(extraire(script, n), sb));
+  ['signalerErreurDateFiche', 'lireDateLivraisonHorsNexus', 'enregistrerFicheHorsNexus'].forEach(n => vm.runInContext(extraire(script, n), sb));
   vm.runInContext('this.__enreg = enregistrerFicheHorsNexus;', sb);
   return { sb, inserts, statuts };
 }

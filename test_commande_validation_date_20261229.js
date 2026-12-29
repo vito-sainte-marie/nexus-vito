@@ -23,15 +23,30 @@ function pageEnv(srcPage, { dateFiche, aujourdhui }) {
     console, todayISO: () => aujourdhui, fmtL: v => Math.round(v) + ' L', formaterDateFrCourt: x => x, setTimeout() {}, fermerControleModal() {}, chargerEtRendreCommandeCarburant() {},
     nexusClient: {}, MANAGER_COURANT: { id: 'e' },
     NexusCarburantCommandeDonnees: { validerCommande: async (c, id, p) => { appels.push(['valider', p]); return { ok: true, commande: { livraison_prevue_le: p.livraisonPrevueLe } }; } },
-    lireVolumesFiche: () => ({ volumes: { sp95: 8000 }, total: 8000 }),
+    niveauxMouvementReduit: () => false, lireVolumesFiche: () => ({ volumes: { sp95: 8000 }, total: 8000 }),
     creerPropositionDepuisFiche: async () => { appels.push(['proposition']); return { ok: true, commande: { id: 'c1' } }; },
     afficherStatutFiche: (m, k) => statuts.push([m, k]),
   };
   vm.createContext(sb);
   const script = AVD(srcPage).match(/<script>([\s\S]*)<\/script>/)[1];
-  ['lireDateLivraisonHorsNexus', 'validerFicheCommande'].forEach(n => vm.runInContext(extraire(script, n), sb));
+  ['signalerErreurDateFiche', 'lireDateLivraisonHorsNexus', 'validerFicheCommande'].forEach(n => vm.runInContext(extraire(script, n), sb));
   vm.runInContext('this.__val = validerFicheCommande;', sb);
   return { sb, appels, statuts };
+}
+// Faux DOM de la fiche : champ date et zone d'erreur, avec attributs, écouteurs, focus et défilement enregistrés.
+function domEnv(srcPage, { aujourdhui, valeur, reduit }) {
+  const champ = { value: valeur || '', dataset: {}, attrs: {}, ecouteurs: [], focus: 0, defile: null,
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, addEventListener(t, fn) { this.ecouteurs.push([t, fn]); },
+    focus() { this.focus_ = (this.focus_ || 0) + 1; }, scrollIntoView(o) { this.defile = o; } };
+  const zone = { textContent: '', hidden: true };
+  const statuts = [];
+  const sb = { document: { getElementById(id) { return id === 'ficheHorsNexusLivraison' ? champ : id === 'ficheHorsNexusLivraisonErreur' ? zone : id === 'ficheCommandeStatut' ? { } : null; } },
+    console, todayISO: () => aujourdhui, niveauxMouvementReduit: () => !!reduit, afficherStatutFiche: (m) => statuts.push(m) };
+  vm.createContext(sb);
+  const script = AVD(srcPage).match(/<script>([\s\S]*)<\/script>/)[1];
+  ['signalerErreurDateFiche', 'effacerErreurDateFiche', 'brancherEffacementErreurDateFiche', 'lireDateLivraisonHorsNexus'].forEach(n => vm.runInContext(extraire(script, n), sb));
+  vm.runInContext('this.__lire = lireDateLivraisonHorsNexus; this.__brancher = brancherEffacementErreurDateFiche;', sb);
+  return { sb, champ, zone };
 }
 const MSG = 'Indiquez la date de livraison prévue.';
 const EPREUVES = [
@@ -70,6 +85,36 @@ const EPREUVES = [
     const champ = P.slice(i, P.indexOf('>', i)); assert.ok(champ.includes('min="${todayISO()}"'));
     assert.ok(/evRef\.scenarioMaintenant\.livraisonISO >= todayISO\(\) \? evRef\.scenarioMaintenant\.livraisonISO : ''/.test(P));
   }],
+  ['11. refus : message sous le champ, aria-describedby et aria-invalid, focus, défilement doux centré', async (P) => {
+    const e = domEnv(P, { aujourdhui: '2026-12-29', valeur: '' }); const r = e.sb.__lire('ficheHorsNexusLivraison');
+    assert.ok(r.erreur); assert.strictEqual(e.zone.textContent, MSG); assert.strictEqual(e.zone.hidden, false);
+    assert.strictEqual(e.champ.attrs['aria-invalid'], 'true'); assert.strictEqual(e.champ.attrs['aria-describedby'], 'ficheHorsNexusLivraisonErreur');
+    assert.strictEqual(e.champ.focus_, 1); assert.deepStrictEqual(JSON.parse(JSON.stringify(e.champ.defile)), { block: 'center', behavior: 'smooth' });
+    const passee = domEnv(P, { aujourdhui: '2026-12-29', valeur: '2026-12-20' }); passee.sb.__lire('ficheHorsNexusLivraison'); assert.ok(/passée/.test(passee.zone.textContent));
+  }],
+  ['12. mouvement réduit : défilement sans animation', async (P) => {
+    const e = domEnv(P, { aujourdhui: '2026-12-29', valeur: '', reduit: true }); e.sb.__lire('ficheHorsNexusLivraison'); assert.strictEqual(e.champ.defile.behavior, 'auto');
+  }],
+  ['13. le message disparaît dès qu une date valide est saisie (pas pour une date passée), attributs nettoyés', async (P) => {
+    const e = domEnv(P, { aujourdhui: '2026-12-29', valeur: '' }); e.sb.__lire('ficheHorsNexusLivraison'); e.sb.__brancher();
+    assert.deepStrictEqual(e.champ.ecouteurs.map(x => x[0]).sort(), ['change', 'input']);
+    e.champ.value = '2026-12-20'; e.champ.ecouteurs[0][1](); assert.strictEqual(e.zone.hidden, false);
+    e.champ.value = '2027-01-01'; e.champ.ecouteurs.forEach(x => x[1]());
+    assert.strictEqual(e.zone.textContent, ''); assert.strictEqual(e.zone.hidden, true); assert.ok(!('aria-invalid' in e.champ.attrs)); assert.ok(!('aria-describedby' in e.champ.attrs));
+  }],
+  ['14. un seul branchement par champ, même si la fiche rappelle le branchement', async (P) => {
+    const e = domEnv(P, { aujourdhui: '2026-12-29', valeur: '' }); e.sb.__brancher(); e.sb.__brancher(); e.sb.__brancher(); assert.strictEqual(e.champ.ecouteurs.length, 2);
+  }],
+  ['15. markup : zone d\'erreur juste sous le champ, classes existantes de la page, rôle alerte, jeton de couleur', async (P) => {
+    const i = P.indexOf('id="ficheHorsNexusLivraison"'), z = P.indexOf('id="ficheHorsNexusLivraisonErreur"'), b = P.indexOf('id="btnValiderFicheCommande"');
+    assert.ok(i > 0 && i < z && z < b && z - i < 900, 'zone entre le champ et le bouton');
+    const bal = P.slice(P.lastIndexOf('<div', z), P.indexOf('>', z) + 1); assert.ok(/class="controle-statut-rapport statut-erreur"/.test(bal) && /role="alert"/.test(bal) && /hidden/.test(bal) && !/#[0-9a-fA-F]{3,6}/.test(bal));
+    assert.ok(/\.controle-statut-rapport\.statut-erreur\{color:var\(--red\);\}/.test(P));
+    assert.ok(/brancherEffacementErreurDateFiche\(\);\n    document.getElementById\('btnValiderFicheCommande'\)/.test(P));
+  }],
+  ['16. refus de la couche données sur la date : signalé sous le champ', async (P) => {
+    assert.ok(/if \(validation && validation\.message\) \{\n      signalerErreurDateFiche\(validation\.message\);/.test(P));
+  }],
   ['9. la création de la proposition ne change pas : une proposition peut rester sans date', async (P, C) => {
     const f = extraire(C, 'creerPropositionCommande'); assert.ok(/livraison_prevue_le: livraisonPrevueLe \|\| null/.test(f)); assert.ok(!/date_livraison_requise/.test(f));
   }],
@@ -90,7 +135,17 @@ const MUTANTS = [
   ['M8 page : refus de la couche données non affiché', 7, (P, C) => [un(P, "afficherStatutFiche(validation.message, 'erreur');", "void 0;"), C]],
   ['M9 préremplissage avec une date passée', 8, (P, C) => [un(P, "evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''", "evRef.scenarioMaintenant.livraisonISO ? evRef.scenarioMaintenant.livraisonISO : ''"), C]],
   ['M10 champ sans min aujourd\'hui', 8, (P, C) => [un(P, 'id="ficheHorsNexusLivraison" min="${todayISO()}"', 'id="ficheHorsNexusLivraison"'), C]],
-  ['M11 champ éloigné du bouton Valider (déplacé après le lien)', 8, (P, C) => { const m = P.match(/      <div class="controle-ligne" style="margin-top:12px;">\n        <label for="ficheHorsNexusLivraison"[\s\S]*?\n      <\/div>\n/); const sans = P.replace(m[0], () => ''); return [un(sans, '      <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;\n\n    document.getElementById(\'btnFermerFicheCommande\')', m[0] + '      '.repeat(0) + '      <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;\n\n    document.getElementById(\'btnFermerFicheCommande\')'), C]; }],
+  ['M11 champ éloigné du bouton Valider (déplacé après le lien)', 8, (P, C) => { const m = P.match(/      <div class="controle-ligne" style="margin-top:12px;">\n        <label for="ficheHorsNexusLivraison"[\s\S]*?\n      <\/div>\n/); const sans = P.replace(m[0], () => ''); return [un(sans, '</a></div>\n      <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;\n\n    document.getElementById(\'btnFermerFicheCommande\')', m[0] + '      '.repeat(0) + '      <div class="controle-statut-rapport" id="ficheCommandeStatut"></div>`;\n\n    document.getElementById(\'btnFermerFicheCommande\')'), C]; }],
+  ['M13 message placé loin du champ (après le lien, sous les boutons)', 15, (P, C) => { const z = "      <div class=\"controle-statut-rapport statut-erreur\" id=\"ficheHorsNexusLivraisonErreur\" role=\"alert\" hidden></div>\n"; const a = "Commande déjà passée par un autre canal ? Enregistrer sans validation NEXUS.</a></div>\n"; return [un(un(P, z, ''), a, a + z), C]; }],
+  ['M14 aria-describedby absent', 11, (P, C) => [un(P, "champ.setAttribute('aria-describedby', 'ficheHorsNexusLivraisonErreur');", ''), C]],
+  ['M15 aria-invalid absent', 11, (P, C) => [un(P, "champ.setAttribute('aria-invalid', 'true');", ''), C]],
+  ['M16 pas de focus', 11, (P, C) => [un(P, 'if (champ.focus) champ.focus();', ''), C]],
+  ['M17 pas de scrollIntoView', 11, (P, C) => [un(P, "if (champ.scrollIntoView) champ.scrollIntoView({ block: 'center', behavior: niveauxMouvementReduit() ? 'auto' : 'smooth' });", ''), C]],
+  ['M18 animation malgré le mouvement réduit', 12, (P, C) => [un(P, "behavior: niveauxMouvementReduit() ? 'auto' : 'smooth'", "behavior: 'smooth'"), C]],
+  ['M19 message qui reste après une date valide', 13, (P, C) => [un(P, 'champ.value >= todayISO()) effacerErreurDateFiche();', 'champ.value >= todayISO()) void 0;'), C]],
+  ['M20 aria-invalid non retiré', 13, (P, C) => [un(P, "champ.removeAttribute('aria-invalid'); ", ''), C]],
+  ['M21 écouteur empilé', 14, (P, C) => [un(P, "if (!champ || champ.dataset.erreurBranchee === '1') return;", 'if (!champ) return;'), C]],
+  ['M22 message de la couche données non signalé sous le champ', 16, (P, C) => [un(P, 'signalerErreurDateFiche(validation.message);', ''), C]],
   ['M12 proposition rendue obligatoire à la création', 9, (P, C) => [P, un(C, "livraisonPrevueLe, createdBy }) {\n    const carburants = {};", "livraisonPrevueLe, createdBy }) {\n    if (!livraisonPrevueLe) return { ok: false, code: 'date_livraison_requise' };\n    const carburants = {};")]],
 ];
 (async () => {
@@ -98,7 +153,7 @@ const MUTANTS = [
   for (const [nom, fn] of EPREUVES) { await fn(PAGE, CORE); n++; console.log('OK ' + nom); }
   for (const [nom, num, mut] of MUTANTS) {
     const [P2, C2] = mut(PAGE, CORE); assert.ok(P2 !== PAGE || C2 !== CORE, nom + ' sans effet');
-    let rouge = false; try { await EPREUVES[num - 1][1](P2, C2); } catch (e) { rouge = true; }
+    let rouge = false; try { await EPREUVES.find(x => x[0].startsWith(num + '. '))[1](P2, C2); } catch (e) { rouge = true; }
     assert.ok(rouge, 'mutant vivant : ' + nom); k++; console.log('OK mutant tué : ' + nom);
   }
   console.log(n + ' épreuves, ' + k + ' mutants tués');
