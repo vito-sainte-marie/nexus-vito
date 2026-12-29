@@ -657,6 +657,155 @@
     return rendu;
   }
 
+  // ------------------------------------------------------------
+  // VERIFY-COHERENCE-LITRAGE-MONTANT (fiche docs/conception/verify-coherence-litrage-montant-fiche.md,
+  // « go code » du gérant le 28/12/2026). Un contrôle NON BLOQUANT : le montant du ticket pupitre saisi
+  // et les trois litrages saisis racontent-ils la même vente ? Une seule fonction, une seule voix : la page
+  // appelle controlerCoherenceLitrageMontant et rend ce qu'elle rend ; elle ne contient ni formule ni seuil.
+  // Aucune règle de caisse, de validation ni d'écart n'est touchée. Aucun accès base, aucun DOM au chargement.
+  //
+  // Le tarif de chaque carburant arrive DÉJÀ résolu à la date du quart (resoudreTarifActifParmi, dans
+  // nexus-carburant-moteur.js, appelée par nexus-verify-tarifs-donnees.js ; jamais recopiée ici) :
+  // { prixVente, dateEffet, sourceType } ou null. Tout se compte en centimes entiers.
+  // ------------------------------------------------------------
+  const SEUIL_COHERENCE_LITRAGE_POURCENT = 5;
+  const SEUIL_COHERENCE_LITRAGE_EUROS = 100;
+  // Liste unique des carburants du contrôle : en ajouter un se fait ici et nulle part ailleurs.
+  const CARBURANTS_COHERENCE = [
+    { cle: 'go', nom: 'Gasoil' },
+    { cle: 'sp95', nom: 'SP95' },
+    { cle: 'gnr', nom: 'GNR' },
+  ];
+
+  // Format français sans espace insécable : virgule décimale, espace ordinaire entre milliers.
+  function formaterNombreFR(valeur, decimales) {
+    const n = Number(valeur);
+    const signe = n < 0 ? '-' : '';
+    const abs = Math.abs(n).toFixed(decimales);
+    const [entier, frac] = abs.split('.');
+    const groupes = entier.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return signe + groupes + (frac !== undefined ? ',' + frac : '');
+  }
+  function eurosDepuisCentimes(cts) { return formaterNombreFR(Math.abs(cts) / 100, 2) + ' €'; }
+  function dateFR(iso) { return String(iso || '').slice(0, 10).split('-').reverse().join('/'); }
+  function litresFR(l) { return formaterNombreFR(Math.round(l), 0) + ' L'; }
+  function nombreOuNul(x) {
+    if (x === null || x === undefined || x === '') return null;
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  /**
+   * controlerCoherenceLitrageMontant(entree) — fonction pure.
+   * entree : { litres: {go, sp95, gnr}, montantPiste, tarifs: {go, sp95, gnr} | null, dateQuart: 'AAAA-MM-JJ',
+   *            tarifsErreur?: boolean, seuilPourcent?, seuilEuros? }
+   * Rend { etat, ... } avec etat dans :
+   *   'non_applicable' (rien à comparer, rien à afficher),
+   *   'coherent' (texte), 'alerte' (titre, phrase, consigne, detail[]),
+   *   'impossible' (texte, jamais de montant attendu).
+   */
+  function controlerCoherenceLitrageMontant(entree) {
+    const e = entree || {};
+    const seuilPct = nombreOuNul(e.seuilPourcent) != null ? Number(e.seuilPourcent) : SEUIL_COHERENCE_LITRAGE_POURCENT;
+    const seuilEur = nombreOuNul(e.seuilEuros) != null ? Number(e.seuilEuros) : SEUIL_COHERENCE_LITRAGE_EUROS;
+    const montant = nombreOuNul(e.montantPiste);
+    const litres = e.litres || {};
+    const concernes = CARBURANTS_COHERENCE
+      .map(c => ({ cle: c.cle, nom: c.nom, litres: nombreOuNul(litres[c.cle]) || 0 }))
+      .filter(c => c.litres > 0);
+    if (montant === null || !concernes.length) return { etat: 'non_applicable' };
+
+    const jour = dateFR(e.dateQuart);
+    if (e.tarifsErreur) {
+      return { etat: 'impossible', texte: "Comparaison impossible : les tarifs n'ont pas pu être lus. Vous pouvez enregistrer." };
+    }
+    const tarifs = e.tarifs || {};
+    const sansTarif = [], sansPrix = [];
+    concernes.forEach(c => {
+      const t = tarifs[c.cle];
+      if (!t) { sansTarif.push(c); return; }
+      const p = nombreOuNul(t.prixVente);
+      if (p === null || !(p > 0)) { sansPrix.push({ c, t }); return; }
+      c.prix = p; c.dateEffet = t.dateEffet; c.sourceType = t.sourceType;
+    });
+    if (sansTarif.length || sansPrix.length) {
+      const phrases = [];
+      if (sansTarif.length) phrases.push(`pas de tarif actif pour ${sansTarif.map(c => c.nom).join(', ')} au ${jour}`);
+      sansPrix.forEach(({ c, t }) => phrases.push(`le tarif actif de ${c.nom} (depuis le ${dateFR(t.dateEffet)}) n'a pas de prix de vente`));
+      const corps = phrases.map((p, i) => (i === 0 ? 'Comparaison impossible : ' : '') + (i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)) + '.').join(' ');
+      return { etat: 'impossible', texte: corps + ' Vous pouvez enregistrer.' };
+    }
+
+    const saisiCts = Math.round(montant * 100);
+    concernes.forEach(c => { c.attenduCts = Math.round(c.litres * c.prix * 100); });
+    const attenduCts = concernes.reduce((s, c) => s + c.attenduCts, 0);
+    const ecartCts = saisiCts - attenduCts;
+    const absCts = Math.abs(ecartCts);
+    // Alerte si |écart| > max(pourcentage du montant saisi, plancher en euros), strictement.
+    const depasseEuros = absCts > Math.round(seuilEur * 100);
+    const depassePct = absCts * 100 > Math.max(saisiCts, 0) * seuilPct;
+    if (!(depasseEuros && depassePct)) return { etat: 'coherent', texte: 'Montant et litrages cohérents.' };
+
+    const seuilCts = Math.max(Math.round(Math.max(saisiCts, 0) * seuilPct / 100), Math.round(seuilEur * 100));
+    const pct = saisiCts > 0 ? formaterNombreFR(absCts * 100 / saisiCts, 1) + ' %' : null;
+    const sens = ecartCts < 0 ? 'inférieur' : 'supérieur';
+    const phrase = `Le montant saisi est ${sens} de ${eurosDepuisCentimes(absCts)}${pct ? ` (${pct})` : ''} au montant attendu.`;
+    const mot = ecartCts < 0 ? 'moins' : 'plus';
+    const indicatifs = concernes.map(c => {
+      const autresCts = attenduCts - c.attenduCts;
+      const l = (saisiCts - autresCts) / 100 / c.prix;
+      return { nom: c.nom, indicatif: l, saisi: c.litres };
+    }).filter(x => x.indicatif >= 0)
+      .sort((a, b) => Math.abs(a.indicatif - a.saisi) - Math.abs(b.indicatif - b.saisi));
+    const detail = [
+      `Montant attendu : ${eurosDepuisCentimes(attenduCts)}`,
+      `Montant saisi : ${eurosDepuisCentimes(saisiCts)}`,
+      `Écart : ${mot} ${eurosDepuisCentimes(absCts)}${pct ? ` (${mot} ${pct})` : ''}`,
+      `Seuil d'alerte : ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum)`,
+    ];
+    if (indicatifs.length) {
+      detail.push(`Litrage qui expliquerait le montant, un carburant à la fois (indicatif) : ${indicatifs.map(x => `${x.nom} environ ${litresFR(x.indicatif)} au lieu de ${litresFR(x.saisi)}`).join(' ; ')}. À vérifier sur le ticket pupitre.`);
+    }
+    detail.push(`Prix de vente utilisés : ${concernes.map(c => `${c.nom} ${formaterNombreFR(c.prix, 3)} €/L, actif depuis le ${dateFR(c.dateEffet)}`).join(' ; ')}.`);
+    return {
+      etat: 'alerte', titre: 'Montant et litrages à vérifier', phrase,
+      consigne: 'Vous pouvez enregistrer et valider quand même.', detail,
+      montantAttenduCts: attenduCts, montantSaisiCts: saisiCts, ecartCts, seuilCts,
+    };
+  }
+
+  const TEXTE_VOIR_DETAIL_COHERENCE = 'Voir le détail du calcul';
+  const TEXTE_MASQUER_DETAIL_COHERENCE = 'Masquer le détail du calcul';
+
+  /**
+   * rendreBlocCoherenceHtml(resultat, idDetail) — le contenu du bloc (pas son conteneur), détail replié :
+   * lien `button` avec aria-expanded="false" et aria-controls, détail `hidden`. Chaîne vide si rien à dire.
+   */
+  function rendreBlocCoherenceHtml(res, idDetail) {
+    if (!res || res.etat === 'non_applicable') return '';
+    const h = echapperHtml;
+    if (res.etat === 'coherent' || res.etat === 'impossible') return `<p class="coh-ligne">${h(res.texte)}</p>`;
+    const id = h(idDetail);
+    return `<p class="coh-titre">${h(res.titre)}</p>`
+      + `<p class="coh-phrase">${h(res.phrase)}</p>`
+      + `<p class="coh-consigne">${h(res.consigne)}</p>`
+      + `<button type="button" class="coh-lien" data-coh-lien aria-expanded="false" aria-controls="${id}">${h(TEXTE_VOIR_DETAIL_COHERENCE)}</button>`
+      + `<ul class="coh-detail" id="${id}" hidden>${res.detail.map(l => `<li>${h(l)}</li>`).join('')}</ul>`;
+  }
+
+  /** basculerDetailCoherence(lien) — ouvre ou referme le détail relié au lien (aria-controls). */
+  function basculerDetailCoherence(lien) {
+    if (!lien || typeof lien.getAttribute !== 'function') return false;
+    const doc = lien.ownerDocument;
+    const cible = doc ? doc.getElementById(lien.getAttribute('aria-controls')) : null;
+    if (!cible) return false;
+    const ouvre = lien.getAttribute('aria-expanded') !== 'true';
+    lien.setAttribute('aria-expanded', ouvre ? 'true' : 'false');
+    lien.textContent = ouvre ? TEXTE_MASQUER_DETAIL_COHERENCE : TEXTE_VOIR_DETAIL_COHERENCE;
+    if (ouvre) cible.removeAttribute('hidden'); else cible.setAttribute('hidden', '');
+    return ouvre;
+  }
+
 
   global.NexusVerifyMoteur = {
     classifierEcart, GRAVITE_ORDRE, STATUT_LABEL, agregerAudits, statutValidationQuart,
@@ -671,5 +820,7 @@
     MESSAGES_REGULARISATIONS_FDJ, regularisationsARecalculer,
     renfortDepuisCellule,
     croisementsRenfortPoste,
+    SEUIL_COHERENCE_LITRAGE_POURCENT, SEUIL_COHERENCE_LITRAGE_EUROS, CARBURANTS_COHERENCE,
+    controlerCoherenceLitrageMontant, rendreBlocCoherenceHtml, basculerDetailCoherence,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
