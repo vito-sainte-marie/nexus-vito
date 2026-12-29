@@ -37,7 +37,7 @@
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script defer src="nexus-carburant-commande-moteur.js?v=20261229-commande-datee"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20261230-pont-couverture"></script>
 <!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
      et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
@@ -2705,9 +2705,25 @@ function htmlEtatCommande(cle, opts) {
     const pont = evs.length ? evs[0].avantPont : null;
     const anticipation = evs.some(ev => ev.avantPont.anticipation);
     const dateTexte = iso => formaterDateFrAvecJour(iso);
+    // DIR-4d : en TÊTE du bloc, jamais replié, texte échappé. Les constats (manque de couverture du pont, commande impossible) et leurs
+    // phrases viennent du moteur (ctx.manqueCouverturePontL, ctx.commandeImpossible, libelleCouverturePont, libellesCommandeImpossible) : aucun
+    // second calcul ni second texte ici. Le nom du carburant n'est ajouté que lorsqu'il y en a plusieurs à la fois.
+    const moteurCP = (typeof NexusCarburantCommandeMoteur !== 'undefined') ? NexusCarburantCommandeMoteur : null;
+    const plusieursCarburants = Object.keys(ctx.parCarburant || {}).length > 1;
+    const nomCP = cle => (plusieursCarburants ? (NOM_CARBURANT[cle] || cle) : null);
+    const constatsHTML = !moteurCP ? '' : [
+      ...Object.entries(ctx.manqueCouverturePontL || {}).map(([cle, c]) => {
+        const phrase = moteurCP.libelleCouverturePont ? moteurCP.libelleCouverturePont(c, nomCP(cle)) : null;
+        return phrase ? `<div class="cp-pont cp-pont-manque" role="status"><div class="cp-pont-ligne" style="color:var(--red); font-weight:700;">${escCP(phrase)}</div></div>` : '';
+      }),
+      ...Object.entries(ctx.commandeImpossible || {}).map(([cle, ci]) => {
+        const phrases = moteurCP.libellesCommandeImpossible ? moteurCP.libellesCommandeImpossible(ci, nomCP(cle)) : null;
+        return phrases ? `<div class="cp-pont cp-commande-impossible" role="status"><div class="cp-pont-ligne" style="color:var(--red); font-weight:700;">${escCP(phrases[0])}</div><div class="cp-pont-ligne">${escCP(phrases[1])}</div></div>` : '';
+      }),
+    ].join('');
     // Commande en cours enregistrée sans date de livraison : le moteur ne la compte pas (motif date_inconnue). Une ligne par carburant,
     // lue dans l'évaluation (aucun recalcul). Aucun moyen de corriger la date d'une commande existante dans le code : texte seul.
-    let html = Object.entries(ctx.parCarburant || {}).filter(([, ev]) => ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
+    let html = constatsHTML + Object.entries(ctx.parCarburant || {}).filter(([, ev]) => ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
       .map(([cle, ev]) => `<div class="cp-pont cp-commande-sans-date">Commande de ${escCP(fmtL(ev.commandeEnCoursComptee.volumeL))} ${escCP(NOM_CARBURANT[cle] || cle)} sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.</div>`).join('');
     if (pont) {
       const premierSansLivraison = (() => { const d = new Date(pont.livraisonDernierISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
@@ -3006,7 +3022,7 @@ function htmlEtatCommande(cle, opts) {
     const totalHTML = ctx.commandeRecommandee
       ? `<div class="commande-total"><span>Total</span><span>${fmtL(ctx.commandeRecommandee.total)}</span></div>`
       : (ctx.optimisation && ctx.optimisation.decision === 'insuffisant_meme_optimise'
-        ? `<div class="section-note" style="margin:6px 0 0; padding:0;">${ctx.optimisation.motif}</div>`
+        ? `<div class="section-note" style="margin:6px 0 0; padding:0;">${escCP(ctx.optimisation.motif)}</div>`
         : '');
 
     const boutonHTML = ctx.commandeRecommandee && etatConfirmationDe(ctx) !== 'confirmee'

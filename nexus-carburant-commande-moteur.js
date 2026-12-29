@@ -1401,7 +1401,15 @@
       || prochainJourLivraisonPossible(scenario.livraisonISO, config, unionJours(joursFeriesISO, joursFermesISO));
     if (!suivante) return null;
     const dates = joursEntre(scenario.livraisonISO, suivante);
-    if (!livraisonSuivanteForceeISO && dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;
+    // DIR-4d, volet 3 : en fin de mois (hors « pont de mois » et hors livraison suivante forcée), la couverture jusqu'à la livraison
+    // suivante commence dès que l'écart dépasse la RÉSERVE de fin de mois (1 jour par défaut), et non l'écart ordinaire : un jeudi
+    // livré le vendredi couvre alors le week-end. Ailleurs le seuil reste l'écart ordinaire, strictement inchangé. Le test de fin de mois
+    // porte sur `dateEffective` (le jour où la commande est réellement passée, après la coupure) ; la réserve de `securiteL` suit la date de
+    // commande demandée : les deux ne diffèrent que pour une commande passée après la coupure le dernier jour d'un mois.
+    const reserveFinMoisJours = (!livraisonSuivanteForceeISO && !scenario.pontDeMois && estFinDeMois(scenario.dateEffective))
+      ? reserveCibleJours(scenario.dateEffective, config) : null;
+    const seuilJours = (typeof reserveFinMoisJours === 'number' && isFinite(reserveFinMoisJours)) ? reserveFinMoisJours : ecartLivraisonOrdinaireMaxJours(config);
+    if (!livraisonSuivanteForceeISO && dates.length <= seuilJours) return null;
     const ventes = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO, joursFermesISO });
     if (ventes.total == null) return null;
     return Math.max(0, ventes.total + scenario.securiteL - debut);
@@ -1457,6 +1465,88 @@
       };
     }
     return null;
+  }
+
+  // ------------------------------------------------------------
+  // DIR-4d, volets 1 et 2 : la carte DIT quand la cuve ne suffit pas. Ces calculs EXPOSENT un constat, ils ne changent ni l'état ni le
+  // volume proposé. Le plafond de capacité est la limite de remplissage (une capacité calculée sur un stock prévu négatif la dépasse :
+  // ce défaut du calcul de capacité est un lot séparé, il n'est plafonné ici que pour les messages).
+  // ------------------------------------------------------------
+  const PAS_MESSAGE_L = 1000;
+  function plafonnerCapacitePourMessageL(capaciteL, limiteRemplissageL) {
+    if (capaciteL == null || limiteRemplissageL == null) return null;
+    return Math.floor(Math.min(Math.max(0, capaciteL), limiteRemplissageL) / PAS_MESSAGE_L) * PAS_MESSAGE_L;
+  }
+
+  // Volet 1. Manque de couverture du pont : besoin brut jusqu'à la livraison d'après le pont moins ce que la cuve peut recevoir, arrondi au
+  // millier supérieur. Seulement le jour conseillé et le dernier créneau, états « sécurité » et « moment idéal ». Null sinon (ou si le manque est nul).
+  function evaluerCouverturePont({ etat, avantPont, scenarioMaintenant, limiteRemplissageL, config, joursFeriesISO, joursFermesISO, historiqueParJour, carburant }) {
+    if (!avantPont || !scenarioMaintenant || (etat !== 'securite' && etat !== 'moment_ideal')) return null;
+    const jour = scenarioMaintenant.dateEffective;
+    if (!jour || (jour !== avantPont.jourConseilleISO && jour !== avantPont.dernierJourCommandeISO)) return null;
+    const besoinL = besoinCouvrantLivraisonSuivante({ scenario: scenarioMaintenant, config, joursFeriesISO, historiqueParJour, carburant, joursFermesISO, livraisonSuivanteForceeISO: avantPont.livraisonApresPontISO });
+    if (besoinL == null || !(besoinL > 0) || limiteRemplissageL == null || scenarioMaintenant.stockPrevuLivraisonL == null) return null;
+    const capaciteL = plafonnerCapacitePourMessageL(capaciteDisponibleLivraison(limiteRemplissageL, scenarioMaintenant.stockPrevuLivraisonL), limiteRemplissageL);
+    const manqueCouverturePontL = Math.ceil(Math.max(0, besoinL - capaciteL) / PAS_MESSAGE_L) * PAS_MESSAGE_L;
+    if (!(manqueCouverturePontL > 0)) return null;
+    return { manqueCouverturePontL, capaciteL, besoinL, jusquAuISO: avantPont.livraisonApresPontISO };
+  }
+
+  // Volet 2. Commande impossible aujourd'hui : état « sécurité » ou « moment idéal » mais capacité à la livraison sous le minimum camion.
+  // Prochaine possibilité : premier jour de commande ultérieur (14 jours au plus) où la capacité à la livraison atteint le minimum.
+  // Rupture estimée : premier jour où le stock, sans livraison nouvelle (la commande en cours DATÉE reste comptée), passerait sous zéro.
+  function evaluerCommandeImpossible({ etat, scenarioMaintenant, capaciteDisponibleL, limiteRemplissageL, config, argsScenario, maintenantISO, joursFeriesISO, joursFermesISO, historiqueParJour, carburant, stockActuelL, consommationMoyenneJour, commandeEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe }) {
+    const minimumL = config ? config.minimum_camion_litres : null;
+    if (!scenarioMaintenant || !scenarioMaintenant.livraisonISO || !(minimumL > 0) || capaciteDisponibleL == null || limiteRemplissageL == null) return null;
+    if ((etat !== 'securite' && etat !== 'moment_ideal') || !(capaciteDisponibleL < minimumL)) return null;
+    const joursBloquesMessage = unionJours(joursFeriesISO, joursFermesISO);
+    let prochaine = null;
+    for (let i = 1; i <= 14 && !prochaine; i++) {
+      const d = ajouterJoursISO(maintenantISO, i);
+      if (config.jours_commande_iso != null && estJourCommandePossible(d, config, joursBloquesMessage) !== true) continue;
+      const sc = evaluerScenarioCommande({ ...argsScenario, dateCommandeISO: d, heureCommandeHHMM: '00:00', ancreStockISO: maintenantISO });
+      if (!sc || !sc.livraisonISO || sc.stockPrevuLivraisonL == null) continue;
+      const capa = Math.min(limiteRemplissageL, Math.max(0, limiteRemplissageL - sc.stockPrevuLivraisonL));
+      if (capa >= minimumL) prochaine = { commandeLe: d, livraisonLe: sc.livraisonISO, capaciteL: Math.floor(capa / PAS_MESSAGE_L) * PAS_MESSAGE_L };
+    }
+    let ruptureEstimeeLe = null;
+    if (stockActuelL != null) {
+      const dateLivEnCours = commandeEnCoursLivraisonPrevueLe ? String(commandeEnCoursLivraisonPrevueLe).slice(0, 10) : null;
+      let stock = stockActuelL;
+      for (let i = 0; i < 21 && !ruptureEstimeeLe; i++) {
+        const d = ajouterJoursISO(maintenantISO, i);
+        if (Number(commandeEnCoursVolumeL) > 0 && dateLivEnCours && /^\d{4}-\d{2}-\d{2}$/.test(dateLivEnCours) && d === dateLivEnCours) stock += Number(commandeEnCoursVolumeL);
+        const p = prevoirConsommationJour({ historiqueParJour, carburant, dateCibleISO: d, estJourFerie: (joursFeriesISO || []).includes(d), joursFeriesHistoriquesISO: joursFeriesISO });
+        const vente = (joursFermesISO || []).includes(d) ? 0 : (p.prevision != null ? p.prevision : consommationMoyenneJour);
+        if (vente == null) { ruptureEstimeeLe = null; break; }
+        stock -= vente;
+        if (stock < 0) ruptureEstimeeLe = d;
+      }
+    }
+    return {
+      commandeImpossibleMotif: 'capacite_sous_minimum_camion',
+      capaciteDisponibleL: plafonnerCapacitePourMessageL(capaciteDisponibleL, limiteRemplissageL),
+      minimumCamionL: minimumL, livraisonLe: scenarioMaintenant.livraisonISO, prochaine, ruptureEstimeeLe,
+      tropTard: !!(prochaine && ruptureEstimeeLe && ruptureEstimeeLe < prochaine.livraisonLe),
+    };
+  }
+
+  // Textes des deux messages : UNE voix, utilisée par la page, la fiche et les épreuves. `nom` (nom du carburant) seulement quand il y en a plusieurs à la fois.
+  function fmtMessageL(n) { return Math.round(n).toLocaleString('fr-FR'); }
+  function jjmmMessage(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''; }
+  function libelleCouverturePont(c, nom) {
+    if (!c || !(c.manqueCouverturePontL > 0)) return null;
+    return 'Couverture du pont insuffisante' + (nom ? ' (' + nom + ')' : '') + ' : il manque environ ' + fmtMessageL(c.manqueCouverturePontL) + ' L pour tenir jusqu\'au ' + jjmmMessage(c.jusquAuISO) + '. La cuve ne peut recevoir que ' + fmtMessageL(c.capaciteL) + ' L.';
+  }
+  function libellesCommandeImpossible(ci, nom) {
+    if (!ci) return null;
+    const p = ci.prochaine;
+    const l1 = 'Commande impossible aujourd\'hui' + (nom ? ' (' + nom + ')' : '') + ' : la cuve ne pourra recevoir que ' + fmtMessageL(ci.capaciteDisponibleL) + ' L le ' + jjmmMessage(ci.livraisonLe) + ', sous le minimum de commande de ' + fmtMessageL(ci.minimumCamionL) + ' L. '
+      + (p ? 'Prochaine possibilité : commande du ' + jjmmMessage(p.commandeLe) + ', livraison le ' + jjmmMessage(p.livraisonLe) + '.' : 'Aucune possibilité dans les 14 jours.');
+    const l2 = ci.tropTard
+      ? 'Trop tard pour éviter la rupture : rupture estimée le ' + jjmmMessage(ci.ruptureEstimeeLe) + ', avant cette livraison.'
+      : 'Pas de rupture attendue avant cette livraison.';
+    return [l1, l2];
   }
 
   function evaluerCarburant({
@@ -1557,6 +1647,10 @@
       ? 0
       : joursAvantBesoinCarburant(args);
 
+    // DIR-4d : constats exposés (aucun effet sur l'état ni sur le volume).
+    const couverturePont = evaluerCouverturePont({ etat: etatInfo.etat, avantPont, scenarioMaintenant, limiteRemplissageL, config, joursFeriesISO, joursFermesISO, historiqueParJour, carburant });
+    const commandeImpossible = evaluerCommandeImpossible({ etat: etatInfo.etat, scenarioMaintenant, capaciteDisponibleL, limiteRemplissageL, config, argsScenario: args, maintenantISO, joursFeriesISO, joursFermesISO, historiqueParJour, carburant, stockActuelL, consommationMoyenneJour, commandeEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe });
+
     const previsionConfiance = scenarioMaintenant ? scenarioMaintenant.confiance : 'non_calculable';
 
     // 27/08/2026, point 15 — les 4 signaux secondaires dérivés des valeurs
@@ -1575,6 +1669,9 @@
       carburant, etat: etatInfo.etat, scenarioMaintenant, scenarioAttente, attente, avantPont,
       commandeEnCoursComptee: scenarioMaintenant ? scenarioMaintenant.commandeEnCoursComptee : null,
       besoinMinimumSecuriteL, capaciteDisponibleL, joursAvantBesoin,
+      // DIR-4d (champs additifs) : manque de couverture du pont (volet 1) et commande impossible (volet 2), null quand ils ne s'appliquent pas.
+      couverturePont, manqueCouverturePontL: couverturePont ? couverturePont.manqueCouverturePontL : null,
+      commandeImpossible, commandeImpossibleMotif: commandeImpossible ? commandeImpossible.commandeImpossibleMotif : null,
       confiance: detailQualite.niveau,
       // Détail des 6 facteurs (point 15) — exposé pour un futur "Voir le
       // détail de la fiabilité" côté écran, jamais recalculé une 2ᵉ fois
@@ -1824,8 +1921,22 @@
     const commandableMaintenant = premiereEvalAvecScenario ? premiereEvalAvecScenario.scenarioMaintenant.commandableMaintenant : null;
     const motifNonCommandable = premiereEvalAvecScenario ? premiereEvalAvecScenario.scenarioMaintenant.motifNonCommandable : null;
 
+    // DIR-4d : constats par carburant relayés à l'écran (aucun second calcul). « Commande impossible » ne vaut que pour un carburant qui n'a
+    // reçu AUCUN litre dans la commande recommandée. Quand il y en a un, son message remplace le motif générique « Même optimisé… »
+    // (Q5) ; le motif d'origine reste lisible dans `optimisation.motifGenerique`.
+    const manqueCouverturePontL = {};
+    const commandeImpossible = {};
+    Object.entries(evaluationsParCarburant || {}).forEach(([c, ev]) => {
+      if (ev && ev.couverturePont) manqueCouverturePontL[c] = ev.couverturePont;
+      if (ev && ev.commandeImpossible && !(commandeRecommandee && commandeRecommandee.volumes && commandeRecommandee.volumes[c] > 0)) commandeImpossible[c] = ev.commandeImpossible;
+    });
+    if (optim.decision === 'insuffisant_meme_optimise' && Object.keys(commandeImpossible).length) {
+      optim.motifGenerique = optim.motif;
+      optim.motif = Object.entries(commandeImpossible).map(([c, ci]) => libellesCommandeImpossible(ci, Object.keys(commandeImpossible).length > 1 ? c : null).join(' ')).join(' ');
+    }
+
     const evaluationGlobale = {
-      parCarburant: evaluationsParCarburant, optimisation: optim, commandeRecommandee,
+      parCarburant: evaluationsParCarburant, optimisation: optim, commandeRecommandee, manqueCouverturePontL, commandeImpossible,
       etatGlobal: determinerEtatGlobal(evaluationsParCarburant),
       // Exposé pour l'écran (25/08/2026, retour de Frédéric) — permet de
       // reformuler "pourquoi un carburant n'est pas inclus" selon le mode
@@ -2053,6 +2164,8 @@
   }
 
   global.NexusCarburantCommandeMoteur = {
+    // DIR-4d : textes des messages et calculs exposés.
+    libelleCouverturePont, libellesCommandeImpossible, evaluerCouverturePont, evaluerCommandeImpossible,
     // Calendrier
     ajouterJoursISO, joursEntre, jourSemaineIso, estJourLivraisonPossible,
     prochainJourLivraisonPossible, calculerFenetreLivraison,
