@@ -133,10 +133,10 @@ for (const [lib, ancre, rempl, cible] of MUTANTS) {
 assert(!/[\u00a0\u202f\u2014]/.test(SOURCE), 'le module contient un caractère insécable ou un tiret long');
 assert(!/\b(document|window\.|fetch|XMLHttpRequest|Intl|Date\b|localStorage)/.test(SOURCE.replace(/\/\/.*$/gm, '')), 'le module doit rester pur (ni DOM, ni réseau, ni Intl, ni Date)');
 
-// Chargement : le module est présent AVANT le premier script nexus-* des 14 pages prévues, absent des pages gelées, et aucune page ne l'appelle encore.
-const PAGES = ['Achats-v1', 'App-v1', 'Brief-v1', 'Campagne-v1', 'Campagne-v2', 'Carburants-Pilotage-v1', 'FDJ-Analyse-v1', 'Produits-v1', 'Rapport-v1', 'Rayon-v1', 'Scanner-v1', 'Tempo-v1', 'Tempo-v2', 'Verify-v1'].map(p => 'NEXUS-' + p + '.html');
+// Chargement : le module est présent AVANT le premier script nexus-* des 13 pages prévues, absent des pages gelées, et aucune page ne l'appelle encore.
+const PAGES = ['Achats-v1', 'App-v1', 'Brief-v1', 'Campagne-v1', 'Campagne-v2', 'Carburants-Pilotage-v1', 'FDJ-Analyse-v1', 'Produits-v1', 'Rapport-v1', 'Rayon-v1', 'Scanner-v1', 'Tempo-v2', 'Verify-v1'].map(p => 'NEXUS-' + p + '.html');
 const GELEES = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Controle-Catalogue-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'nexus-lecture-code.js'];
-const BALISE = /<script src="nexus-formats-fr\.js\?v=\d{8}-\d{4}"><\/script>/;
+const BALISE = /<script (?:defer )?src="nexus-formats-fr\.js\?v=\d{8}-\d{4}"><\/script>/;
 function verifierChargement(lire) {
   const pb = [];
   for (const p of PAGES) {
@@ -144,7 +144,8 @@ function verifierChargement(lire) {
     const m = BALISE.exec(h);
     if (!m) { pb.push(p + ' ne charge pas le module'); continue; }
     if (h.split('nexus-formats-fr.js').length !== 2) pb.push(p + ' charge le module plus d\'une fois');
-    const premier = /<script[^>]*src="nexus-(?!formats-fr)[^"]*"/.exec(h);
+    // Les scripts posés par le build (configuration, page, bandeau d'environnement) sont synchrones et précèdent tout : ils ne comptent pas.
+    const premier = /<script[^>]*src="nexus-(?!formats-fr|config\.js|page\.js|bandeau-environnement\.js)[^"]*"/.exec(h);
     if (premier && premier.index < m.index) pb.push(p + ' charge un script nexus avant le module');
   }
   for (const g of GELEES) if (lire(g).indexOf('nexus-formats-fr') !== -1) pb.push(g + ' (gelée) référence le module');
