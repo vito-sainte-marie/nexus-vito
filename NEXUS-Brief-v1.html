@@ -768,11 +768,12 @@
     // Promise.all des 16 chargeurs (donc après la lecture carburant en
     // 3 vagues), ce qui retenait le premier rendu de ~3 s (mesure Production
     // du 27/11 : départ à 11,3 s pour une grande vague finie vers 8 s).
-    // DIR-1 : la lecture se fait avec `signalerErreur` : une panne n'est plus rendue comme « aucun signal ». `signauxLusPromise` porte l'état de lecture
-    // ({ ok, signaux }), `signauxPersistesPromise` reste la simple liste que le reste du chargement attend.
-    const signauxLusPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true })
-      .then(signaux => ({ ok: true, signaux }), e => { console.error('Lecture des signaux enregistrés :', e); return { ok: false, signaux: [] }; });
-    const signauxPersistesPromise = signauxLusPromise.then(r => r.signaux);
+    // DIR-1 : la lecture se fait avec `signalerErreur` : une panne n'est plus rendue comme « aucun signal ». La promesse reste une simple liste (jamais
+    // rejetée, comme avant) ; `lectureSignauxOk` garde le fait que la lecture a échoué, pour le bandeau.
+    let lectureSignauxOk = true;
+    const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true })
+      .catch(e => { console.error('Lecture des signaux enregistrés :', e); lectureSignauxOk = false; return []; });
+    signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
     const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
     jourStationPromise.catch(() => {});
     const lancement = [
@@ -850,8 +851,8 @@
       rowsBrut, periodeAffichage, categoriesEnEcart: margePlusResultat ? margePlusResultat.categoriesEnEcart : [],
       agregationCaisseParQuart,
     };
-    const signauxLus = await signauxLusPromise;
     const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
+    const signauxLus = { ok: lectureSignauxOk, signaux: signauxPersistes };
 
     // Lot A (Brief v4, décision du gérant 1) : le secteur Équipe est sorti du Brief. Plus de lecture de `pointages` ici, plus de carte, plus de
     // signal Équipe qualifié ou enregistré depuis cette page.

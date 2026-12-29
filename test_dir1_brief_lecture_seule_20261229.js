@@ -264,7 +264,7 @@ async function suiteModule(N) {
         assert.ok(/function peutMettreAJourSignaux\(\)\s*\{\s*return ROLE_REEL_COURANT === 'manager' \|\| ROLE_REEL_COURANT === 'gerant';/.test(p));
         assert.ok(/async function lancerMiseAJourSignaux\(\)\s*\{\s*if \(!peutMettreAJourSignaux\(\)/.test(p));
       });
-      await t('10e lecture avec signalerErreur : une panne n\'est plus « aucun signal »', () => assert.ok(/signauxLusPromise = NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ statut: 'surveille', signalerErreur: true \}\)\s*\.then\(/.test(p)));
+      await t('10e lecture avec signalerErreur : une panne n\'est plus « aucun signal »', () => assert.ok(/signauxPersistesPromise = NexusRisquesDonnees\.chargerSignauxSite\(nexusClient, SITE_ACTUEL, \{ statut: 'surveille', signalerErreur: true \}\)\s*\.catch\(e => \{[^}]*lectureSignauxOk = false/.test(p) && /signauxLus = \{ ok: lectureSignauxOk,/.test(p)));
       await t('10f les trois lectures à journaux passent { ecrire: false } dans le Brief', () => {
         assert.ok(/chargerCandidatsFdj\(nexusClient, SITE_ACTUEL, \{ ecrire: false \}\)/.test(p));
         assert.ok(/chargerCarburantsBriefAvecFallback\(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION, \{ ecrire: false \}\)/.test(p));
@@ -279,12 +279,13 @@ async function suiteModule(N) {
   assert.deepStrictEqual(E1, [], 'page Brief :\n' + E1.join('\n'));
   ok('page Brief : aucune qualification à l\'ouverture, geste seul, rôle, lecture avec erreur, ecrire:false');
   const MUTANTS_PAGE = [
-    ['M1 : qualification remise à l\'ouverture (10)', [["    const signauxLus = await signauxLusPromise;\n", "    const signauxLus = await signauxLusPromise;\n    NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, paramsQualification);\n"]]],
+    ['M1 : qualification remise à l\'ouverture (10)', [["    const signauxLus = { ok: lectureSignauxOk, signaux: signauxPersistes };\n", "    const signauxLus = { ok: lectureSignauxOk, signaux: signauxPersistes };\n    NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, paramsQualification);\n"]]],
     ['M2 : re-livraison « requalification » remise (10b)', [['    brief.signauxLus = signauxLus;\n', '    brief.signauxLus = signauxLus; brief.requalification = Promise.resolve(null);\n']]],
-    ['M3 : l\'écriture part dans le chargeur de signaux (10, 10g)', [[".then(signaux => ({ ok: true, signaux }),", ".then(async signaux => { await NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {}); return { ok: true, signaux }; },"]]],
+    ['M3 : l\'écriture part dans le chargeur de signaux (10, 10g)', [["    let lectureSignauxOk = true;\n", "    let lectureSignauxOk = true; NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {});\n"]]],
     ['M4 : écriture sans geste, lancée au rendu (10c)', [['    brancherBandeauSignaux();\n    chargerEvolution();', '    brancherBandeauSignaux(); lancerMiseAJourSignaux();\n    chargerEvolution();']]],
+    ['une panne de lecture n\'est plus signalée : redevient « aucun signal » (10e)', [['lectureSignauxOk = false; return [];', 'return [];']]],
     ['bouton ouvert à tous les rôles (10d)', [["return ROLE_REEL_COURANT === 'manager' || ROLE_REEL_COURANT === 'gerant';", 'return true;']]],
-    ['lecture sans signalerErreur : une panne redevient « aucun signal » (10e)', [["{ statut: 'surveille', signalerErreur: true })\n      .then(signaux", "{ statut: 'surveille' })\n      .then(signaux"]]],
+    ['lecture sans signalerErreur : une panne redevient « aucun signal » (10e)', [["{ statut: 'surveille', signalerErreur: true })\n      .catch(e => {", "{ statut: 'surveille' })\n      .catch(e => {"]]],
     ['M6 : journal FDJ remis à l\'ouverture du Brief (10f)', [['chargerCandidatsFdj(nexusClient, SITE_ACTUEL, { ecrire: false })', 'chargerCandidatsFdj(nexusClient, SITE_ACTUEL)']]],
     ['M6b : journal de fraîcheur Carburants remis à l\'ouverture du Brief (10f)', [['FUSEAU_STATION, { ecrire: false }),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts', 'FUSEAU_STATION),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts']]],
     ['M7 : journal de recommandation carburant remis à l\'ouverture du Brief (10f)', [['chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION, { ecrire: false })', 'chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION)']]],
