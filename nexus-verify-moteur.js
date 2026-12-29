@@ -664,9 +664,11 @@
   // appelle controlerCoherenceLitrageMontant et rend ce qu'elle rend ; elle ne contient ni formule ni seuil.
   // Aucune règle de caisse, de validation ni d'écart n'est touchée. Aucun accès base, aucun DOM au chargement.
   //
-  // Le tarif de chaque carburant arrive DÉJÀ résolu à la date du quart (resoudreTarifActifParmi, dans
-  // nexus-carburant-moteur.js, appelée par nexus-verify-tarifs-donnees.js ; jamais recopiée ici) :
-  // { prixVente, dateEffet, sourceType } ou null. Tout se compte en centimes entiers.
+  // Le prix de vente est CELUI DU MOIS, saisi chaque mois par le gérant (station_config.prix_carburants,
+  // { mois: 'AAAA-MM', sp, go, gnr, maj_par, maj_le }), la même valeur que Verify charge déjà pour la vente piste
+  // (chargerPrixCarburants). Il arrive tel quel dans entree.prixMois, ou null. Aucun tarif d'achat n'est lu
+  // (VERIFY-COHERENCE-PRIX-DU-MOIS). maj_par n'est jamais lu : aucun nom de personne ne sort de ce moteur.
+  // Tout se compte en centimes entiers.
   // ------------------------------------------------------------
   const SEUIL_COHERENCE_LITRAGE_POURCENT = 5;
   const SEUIL_COHERENCE_LITRAGE_EUROS = 100;
@@ -687,8 +689,26 @@
     return signe + groupes + (frac !== undefined ? ',' + frac : '');
   }
   function eurosDepuisCentimes(cts) { return formaterNombreFR(Math.abs(cts) / 100, 2) + ' €'; }
-  function dateFR(iso) { return String(iso || '').slice(0, 10).split('-').reverse().join('/'); }
   function litresFR(l) { return formaterNombreFR(Math.round(l), 0) + ' L'; }
+  const MOIS_EN_LETTRES_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  // 'AAAA-MM' -> 'décembre' ; null si le format n'est pas celui-là.
+  function moisEnLettresFR(aaaaMm) {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(aaaaMm || ''));
+    return m ? MOIS_EN_LETTRES_FR[Number(m[2]) - 1] : null;
+  }
+  // maj_le (horodatage ISO) -> 'JJ/MM'. Avec un fuseau (celui de la station), le jour est celui de la station ; sans fuseau, le jour UTC.
+  function jourMoisDepuisHorodatage(iso, fuseau) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return null;
+    if (fuseau) {
+      try {
+        const p = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', timeZone: fuseau }).formatToParts(d);
+        const j = p.find(x => x.type === 'day'), mo = p.find(x => x.type === 'month');
+        if (j && mo) return j.value + '/' + mo.value;
+      } catch (e) { /* fuseau inconnu : repli sur le jour UTC */ }
+    }
+    return d.toISOString().slice(8, 10) + '/' + d.toISOString().slice(5, 7);
+  }
   function nombreOuNul(x) {
     if (x === null || x === undefined || x === '') return null;
     const n = Number(x);
@@ -697,8 +717,8 @@
 
   /**
    * controlerCoherenceLitrageMontant(entree) : fonction pure.
-   * entree : { litres: {go, sp95, gnr}, montantPiste, tarifs: {go, sp95, gnr} | null, dateQuart: 'AAAA-MM-JJ',
-   *            tarifsErreur?: boolean, seuilPourcent?, seuilEuros? }
+   * entree : { litres: {go, sp95, gnr}, montantPiste, prixMois: { mois, sp, go, gnr, maj_le } | null, dateQuart: 'AAAA-MM-JJ',
+   *            moisCourant?: 'AAAA-MM' (mois de l'appareil, pour distinguer « pas de prix » de « mois passé »), fuseau?: string, seuilPourcent?, seuilEuros? }
    * Rend { etat, ... } avec etat dans :
    *   'non_applicable' (rien à comparer, rien à afficher),
    *   'coherent' (texte), 'alerte' (titre, phrase, consigne, detail[]),
@@ -715,26 +735,23 @@
       .filter(c => c.litres > 0);
     if (montant === null || !concernes.length) return { etat: 'non_applicable' };
 
-    const jour = dateFR(e.dateQuart);
-    if (e.tarifsErreur) {
-      return { etat: 'impossible', texte: "Comparaison impossible : les tarifs n'ont pas pu être lus. Vous pouvez enregistrer." };
-    }
-    const tarifs = e.tarifs || {};
-    const sansTarif = [], sansPrix = [];
+    const TEXTE_PRIX_ABSENTS = 'Comparaison impossible : les prix du mois ne sont pas enregistrés. Vous pouvez enregistrer.';
+    const TEXTE_PRIX_MOIS_PASSE = "Comparaison impossible : le prix de ce mois n'est plus disponible dans NEXUS. Vous pouvez enregistrer.";
+    // Prix du mois : celui du mois du quart saisi, pour chaque carburant concerné, strictement positif. Sinon : impossible, sans repli.
+    // Deux causes, deux textes : le quart est d'un autre mois que celui des prix chargés (ou que le mois courant quand aucun prix n'est chargé) :
+    // le prix de ce mois-là n'est plus lu ; sinon les prix du mois du quart ne sont pas enregistrés.
+    const pm = e.prixMois || null;
+    const moisQuart = String(e.dateQuart || '').slice(0, 7);
+    if (pm ? pm.mois !== moisQuart : (e.moisCourant && e.moisCourant !== moisQuart)) return { etat: 'impossible', texte: TEXTE_PRIX_MOIS_PASSE };
+    if (!pm) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
+    const CLE_PRIX_MOIS = { go: 'go', sp95: 'sp', gnr: 'gnr' };
+    let prixManquant = false;
     concernes.forEach(c => {
-      const t = tarifs[c.cle];
-      if (!t) { sansTarif.push(c); return; }
-      const p = nombreOuNul(t.prixVente);
-      if (p === null || !(p > 0)) { sansPrix.push({ c, t }); return; }
-      c.prix = p; c.dateEffet = t.dateEffet; c.sourceType = t.sourceType;
+      const p = nombreOuNul(pm[CLE_PRIX_MOIS[c.cle]]);
+      if (p === null || !(p > 0)) { prixManquant = true; return; }
+      c.prix = p;
     });
-    if (sansTarif.length || sansPrix.length) {
-      const phrases = [];
-      if (sansTarif.length) phrases.push(`pas de tarif actif pour ${sansTarif.map(c => c.nom).join(', ')} au ${jour}`);
-      sansPrix.forEach(({ c, t }) => phrases.push(`le tarif actif de ${c.nom} (depuis le ${dateFR(t.dateEffet)}) n'a pas de prix de vente`));
-      const corps = phrases.map((p, i) => (i === 0 ? 'Comparaison impossible : ' : '') + (i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)) + '.').join(' ');
-      return { etat: 'impossible', texte: corps + ' Vous pouvez enregistrer.' };
-    }
+    if (prixManquant) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
 
     const saisiCts = Math.round(montant * 100);
     concernes.forEach(c => { c.attenduCts = Math.round(c.litres * c.prix * 100); });
@@ -767,7 +784,9 @@
       ecartPourcent: pct ? '(' + signe + pct + ')' : null,
       seuil: `Alerte au-delà de ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum).`,
       litrages: indicatifs.map(x => ({ cle: x.cle, nom: x.nom, indicatif: litresFR(x.indicatif), saisi: litresFR(x.saisi) })),
-      tarifs: concernes.map(c => ({ cle: c.cle, nom: c.nom, court: c.court, prix: formaterNombreFR(c.prix, 3) + ' €/L', dateEffet: dateFR(c.dateEffet) })),
+      tarifs: concernes.map(c => ({ cle: c.cle, nom: c.nom, court: c.court, prix: formaterNombreFR(c.prix, 3) + ' €/L' })),
+      moisPrix: moisEnLettresFR(pm.mois),
+      majLe: jourMoisDepuisHorodatage(pm.maj_le, e.fuseau),
     };
     return {
       etat: 'alerte', titre: 'Montant et litrages à vérifier', phrase,
@@ -783,14 +802,12 @@
     const rang = (cle) => CARBURANTS_COHERENCE.findIndex(c => c.cle === cle);
     return (lignes || []).slice().sort((x, y) => rang(x.cle) - rang(y.cle));
   }
-  function rendreTarifsCoherenceHtml(tarifs) {
+  // Pied du détail : « Prix du mois de décembre, enregistrés le 28/12 : GO 1,700 €/L · SP95 1,950 €/L ». Aucun nom de personne.
+  function rendrePrixDuMoisCoherenceHtml(c) {
     const h = echapperHtml;
-    const lignes = ordreCatalogueCoherence(tarifs);
-    const dates = Array.from(new Set(lignes.map(t => t.dateEffet)));
-    if (dates.length === 1) {
-      return `<p class="coh-prix">Tarifs en vigueur depuis le ${h(dates[0])} : ${lignes.map(t => h(t.court + ' ' + t.prix)).join(' \u00b7 ')}</p>`;
-    }
-    return `<div class="coh-prix"><p>Tarifs en vigueur depuis le :</p><ul class="coh-prix-liste">${lignes.map(t => `<li>${h(t.court + ' ' + t.prix + ', ' + t.dateEffet)}</li>`).join('')}</ul></div>`;
+    const lignes = ordreCatalogueCoherence(c.tarifs);
+    const tete = 'Prix du mois' + (c.moisPrix ? (/^[aeiou]/.test(c.moisPrix) ? " d'" : ' de ') + c.moisPrix : '') + (c.majLe ? ', enregistrés le ' + c.majLe : '');
+    return `<p class="coh-prix">${h(tete)} : ${lignes.map(t => h(t.court + ' ' + t.prix)).join(' \u00b7 ')}</p>`;
   }
 
   /**
@@ -805,8 +822,8 @@
     const id = h(idDetail), c = res.cartes;
     const lignes = ordreCatalogueCoherence(c.litrages).map(x => `<li class="lit-ligne"><span class="lit-nom">${h(x.nom)}</span><span class="lit-val">\u2248 ${h(x.indicatif)}</span><span class="lit-saisi">saisi ${h(x.saisi)}</span></li>`).join('');
     const carteLit = lignes
-      ? `<div class="coh-carte coh-carte-lit"><p class="coh-lib">Litrages possibles</p><ul class="lit-liste">${lignes}</ul><p class="coh-indic">Un seul carburant à la fois. Vérifiez le ticket pupitre.</p>${rendreTarifsCoherenceHtml(c.tarifs)}</div>`
-      : `<div class="coh-carte coh-carte-lit">${rendreTarifsCoherenceHtml(c.tarifs)}</div>`;
+      ? `<div class="coh-carte coh-carte-lit"><p class="coh-lib">Litrages possibles</p><ul class="lit-liste">${lignes}</ul><p class="coh-indic">Un seul carburant à la fois. Vérifiez le ticket pupitre.</p>${rendrePrixDuMoisCoherenceHtml(c)}</div>`
+      : `<div class="coh-carte coh-carte-lit">${rendrePrixDuMoisCoherenceHtml(c)}</div>`;
     return `<p class="coh-titre">${h(res.titre)}</p>`
       + `<p class="coh-phrase">${h(res.phrase)}</p>`
       + `<p class="coh-consigne">${h(res.consigne)}</p>`

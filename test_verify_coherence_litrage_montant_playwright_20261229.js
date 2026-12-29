@@ -26,10 +26,11 @@ const carte = page.slice(debutCarte, finCarte);
 const PHONE = (themeAttr) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}</head><body ${themeAttr || ''}><div class="phone"><div class="content">${carte}</div></div><script>${moteur}</script></body></html>`;
 
 const T = { go: { prixVente: 1.7, dateEffet: '2026-12-01' }, sp95: { prixVente: 1.95, dateEffet: '2026-12-01' }, gnr: { prixVente: 1.35, dateEffet: '2026-11-15' } };
+const pm = (t) => ({ mois: '2026-12', sp: t.sp95.prixVente, go: t.go.prixVente, gnr: t.gnr.prixVente, maj_par: 'Employe Fictif', maj_le: '2026-12-18T09:00:00Z' });
 const ETATS = {
-  alerte: { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, tarifs: T, dateQuart: '2026-12-28' },
-  coherent: { litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, tarifs: T, dateQuart: '2026-12-28' },
-  impossible: { litres: { go: 100, sp95: 100, gnr: 0 }, montantPiste: 500, tarifs: { go: null, sp95: null, gnr: T.gnr }, dateQuart: '2026-12-28' },
+  alerte: { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, prixMois: pm(T), dateQuart: '2026-12-28' },
+  coherent: { litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: pm(T), dateQuart: '2026-12-28' },
+  impossible: { litres: { go: 100, sp95: 100, gnr: 0 }, montantPiste: 500, prixMois: null, dateQuart: '2026-12-28' },
 };
 
 let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };

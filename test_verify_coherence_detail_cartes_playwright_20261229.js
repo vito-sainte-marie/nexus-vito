@@ -22,13 +22,14 @@ assert.ok(debutCarte > 0 && finCarte > d, 'carte Ventes théoriques introuvable'
 const carte = page.slice(debutCarte, finCarte);
 const PHONE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}</head><body><div class="phone"><div class="content">${carte}</div></div><script>${moteur}</script></body></html>`;
 const tarifs = (d) => ({ go: { prixVente: 1.7, dateEffet: d[0] }, sp95: { prixVente: 1.95, dateEffet: d[1] }, gnr: { prixVente: 1.35, dateEffet: d[2] } });
+const pm = (t) => ({ mois: '2026-12', sp: t.sp95.prixVente, go: t.go.prixVente, gnr: t.gnr.prixVente, maj_par: 'Employe Fictif', maj_le: '2026-12-18T09:00:00Z' });
 const MEME = ['2026-12-01', '2026-12-01', '2026-12-01'], DIFF = ['2026-12-01', '2026-12-05', '2026-11-01'];
 const ETATS = {
-  'deux carburants': { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, tarifs: tarifs(MEME), dateQuart: '2026-12-20' },
-  'trois carburants (cas du gérant)': { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 5800, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' },
+  'deux carburants': { litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' },
+  'trois carburants (cas du gérant)': { litres: { go: 1200, sp95: 1800, gnr: 600 }, montantPiste: 5800, prixMois: pm(tarifs(DIFF)), dateQuart: '2026-12-20' },
   // Montant à six chiffres : attendu 340 000,00 € contre 100 000,00 € saisis, écart −240 000,00 €.
-  'six chiffres (écart −240 000,00 €)': { litres: { go: 200000, sp95: 0, gnr: 0 }, montantPiste: 100000, tarifs: tarifs(MEME), dateQuart: '2026-12-20' },
-  'six chiffres, trois carburants': { litres: { go: 120000, sp95: 80000, gnr: 60000 }, montantPiste: 999999.99, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' },
+  'six chiffres (écart −240 000,00 €)': { litres: { go: 200000, sp95: 0, gnr: 0 }, montantPiste: 100000, prixMois: pm(tarifs(MEME)), dateQuart: '2026-12-20' },
+  'six chiffres, trois carburants': { litres: { go: 120000, sp95: 80000, gnr: 60000 }, montantPiste: 999999.99, prixMois: pm(tarifs(DIFF)), dateQuart: '2026-12-20' },
 };
 // Une valeur (« ≈ 871 L », « saisi 1 200 L ») ne doit jamais être coupée entre le nombre et « L » : on compte les lignes visuelles occupées par chaque valeur.
 const COUPURES = `function coupures(bloc) { return [...bloc.querySelectorAll('.lit-val, .lit-saisi')].filter(e => { const r = document.createRange(); r.selectNodeContents(e); const tops = new Set([...r.getClientRects()].map(b => Math.round(b.top))); return tops.size > 1; }).map(e => e.textContent); }`;
@@ -108,7 +109,7 @@ let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
     }
     // Recette de Guardian (320 px) : aucune valeur (« ≈ 871 L », « saisi 1 200 L ») ne se coupe entre le nombre et « L », avec trois carburants et des montants à six chiffres, y compris à des litrages extrêmes.
     // Le mutant (nowrap et retour à la ligne retirés, soit le CSS de e296c3ce) doit en couper au moins une dans une ligne forcée à 150 px (plus étroite que toute largeur réelle) : la mesure mord ; le vrai CSS n'en coupe aucune dans la même ligne.
-    const EXTREMES = Object.values(ETATS).concat([{ litres: { go: 1234567, sp95: 2345678, gnr: 3456789 }, montantPiste: 999999.99, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' }]);
+    const EXTREMES = Object.values(ETATS).concat([{ litres: { go: 1234567, sp95: 2345678, gnr: 3456789 }, montantPiste: 999999.99, prixMois: pm(tarifs(DIFF)), dateQuart: '2026-12-20' }]);
     const MUTANTS = [['vrai CSS', (x) => x, false], ['le nowrap et le flex-wrap retirés (CSS de e296c3ce)', (x) => x.replace(/ white-space:nowrap;\}/g, '}').replace('.lit-ligne{display:flex; flex-wrap:wrap; ', '.lit-ligne{display:flex; '), true]];
     for (const [nomM, muter, doitCouper] of MUTANTS) {
       const css = muter(styles);
