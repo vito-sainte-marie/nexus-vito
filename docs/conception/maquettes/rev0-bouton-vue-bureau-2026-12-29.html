@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette REV-0, bouton Vue bureau (valeurs fictives, Station A)</title><style>
+body{margin:0;padding:16px;font:14px/1.4 system-ui,sans-serif;background:#222;color:#eee}
+h1{font-size:16px} .grille{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start} .f{margin:0} figcaption{font-size:12px;margin-bottom:4px}
+.ecran{--t-bg:#0b1220;--t-panel:#121c2e;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;position:relative;overflow:hidden;background:var(--t-bg);color:var(--t-text);height:300px;box-sizing:border-box}
+.ecran.jour{--t-bg:#f4f6fa;--t-panel:#fff;--t-line:#c5cfe0;--t-text:#14213a;--t-mid:#45536e}
+.w390{width:390px} .w1280{width:1280px}
+.lecture{display:flex;flex-wrap:wrap;gap:10px;padding:12px}
+.tuile{background:var(--t-panel);border:1px solid var(--t-line);border-radius:10px;padding:10px 12px;min-width:150px;display:flex;flex-direction:column;gap:2px}
+.w1280 .lecture{position:absolute;left:0;right:0;bottom:0;justify-content:flex-end;padding-right:0}
+.lib{font-size:12px;color:var(--t-mid)} .val{font-size:20px;font-weight:700}
+.flot{display:flex;align-items:center;gap:8px;position:absolute;right:18px;bottom:18px;z-index:80;background:#141B22;border:1px solid rgba(79,195,217,0.35);color:#4FC3D9;font-family:'IBM Plex Mono',monospace,monospace;font-size:11.5px;font-weight:600;padding:10px 16px;border-radius:30px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.4)}
+.jour .flot{background:#FFFFFF;border-color:rgba(11,114,133,0.4);color:#0B7285;box-shadow:0 6px 20px rgba(15,23,42,0.18)}
+.legende{position:absolute;left:12px;top:8px;font-size:11px;color:var(--t-mid)}
+</style></head><body><h1>REV-0 : zone de lecture avant et après le retrait du bouton flottant (maquette, valeurs fictives)</h1>
+<div class="grille"><figure class="f"><figcaption>Avant · Nuit · 390 px</figcaption><div class="ecran nuit w390"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende">Bouton masqué sous 900 px (règle existante)</div></div></figure><figure class="f"><figcaption>Après · Nuit · 390 px</figcaption><div class="ecran nuit w390"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende"></div></div></figure><figure class="f"><figcaption>Avant · Jour · 390 px</figcaption><div class="ecran jour w390"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende">Bouton masqué sous 900 px (règle existante)</div></div></figure><figure class="f"><figcaption>Après · Jour · 390 px</figcaption><div class="ecran jour w390"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende"></div></div></figure><figure class="f"><figcaption>Avant · Nuit · 1280 px</figcaption><div class="ecran nuit w1280"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><button class="flot" type="button">🖥️ Vue bureau</button><div class="legende"></div></div></figure><figure class="f"><figcaption>Après · Nuit · 1280 px</figcaption><div class="ecran nuit w1280"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende"></div></div></figure><figure class="f"><figcaption>Avant · Jour · 1280 px</figcaption><div class="ecran jour w1280"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><button class="flot" type="button">🖥️ Vue bureau</button><div class="legende"></div></div></figure><figure class="f"><figcaption>Après · Jour · 1280 px</figcaption><div class="ecran jour w1280"><div class="lecture">
+<div class="tuile"><span class="lib">Ventes du jour</span><span class="val">12 480 €</span></div>
+<div class="tuile"><span class="lib">Litres vendus</span><span class="val">6 920 L</span></div>
+<div class="tuile bas"><span class="lib">Marge</span><span class="val">18,4 %</span></div>
+</div><div class="legende"></div></div></figure></div></body></html>
