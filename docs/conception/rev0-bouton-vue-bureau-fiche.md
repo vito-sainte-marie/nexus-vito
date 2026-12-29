@@ -1,128 +1,135 @@
-# REV-0 : le bouton flottant « Vue bureau » recouvre des valeurs, fiche de conception
+# REV-0 : la bascule « Vue bureau » rangée dans le bloc « Affichage », fiche de conception (version 2)
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (section 3 budget du premier écran, section 7 fiche courte, 12.10 un mutant par épreuve de garde).
-Lot : REV-0 du second audit « graphisme et Reveal » (commentaire 8169921578 de Guardian, transmis par le gérant le 28/12 à 21 h 02). Cette PR ne contient que cette fiche et sa maquette. Aucun code, aucune migration, aucun outil Supabase, aucune lecture de donnée. Le code viendra après la revue de Guardian, sur « go code » du gérant.
+Lot : REV-0 du second audit « graphisme et Reveal » (commentaire 8169921578 de Guardian). **Mise à jour du 29/12** après les décisions du gérant relayées par Guardian (commentaires 8182508234 et 8182407445) : la bascule est **maintenue**, mais rangée comme une ligne du bloc « Affichage » (Sombre, Jour, Auto), partout où ce bloc existe. Le bouton flottant disparaît de la zone de lecture. Cette PR ne contient que cette fiche et sa maquette. Aucun code, aucune migration, aucun outil Supabase, aucune lecture de donnée. Le code viendra sur « go code » du gérant.
 
 Le skill `nexus-design-experience` n'est pas dans la liste des skills de cette session. La fiche suit le référentiel lu dans le dépôt.
 
-Toutes les lignes citées sont relues sur `origin/production` au `ea09360a`. Valeurs de la maquette fictives (« Station A (fictive) »).
+Lignes citées relues sur `origin/production` au `a941e408` (aucune ligne de ce lot n'a bougé depuis la version 1). Valeurs de la maquette fictives (« Station A (fictive) »).
 
 ## 1. Fiche (gabarit section 7)
 
-1. **Utilisateur cible** : le gérant et le manager, sur un écran large resté en vue mobile (tablette en paysage, fenêtre d'ordinateur non basculée).
-2. **Besoin principal** : lire les valeurs en bas à droite de l'écran sans qu'un bouton les cache.
-3. **Trois choses à comprendre en premier** : aucune ne change pour la lecture ; la bascule reste disponible dans le menu et dans le profil de Pulse ; la préférence retenue est la même.
-4. **Action possible** : basculer entre vue mobile et vue bureau, par les chemins qui restent (section 4).
-5. **Canevas** : aucun écran nouveau. On retire un élément superposé.
-6. **Composants réutilisés** : la feuille « Menu » (`nexusOuvrirMenuMobile`), le menu du profil de Pulse, le pied de la barre latérale en vue bureau. Aucun composant nouveau.
+1. **Utilisateur cible** : le gérant et le manager, qui choisissent leur vue (mobile ou bureau) et leur thème.
+2. **Besoin principal** : lire les valeurs en bas à droite de l'écran sans qu'un bouton les cache, et changer de vue au même endroit que de thème.
+3. **Trois choses à comprendre en premier** : la zone de lecture est libre ; la vue se choisit dans « Affichage », à côté du thème ; la préférence retenue est la même qu'avant.
+4. **Action possible** : une ligne « Vue bureau » ou « Vue mobile » dans le bloc « Affichage ».
+5. **Canevas** : le bloc « Affichage » existant (une seule implémentation, `NexusTheme.menuHtml`), avec une ligne de plus.
+6. **Composants réutilisés** : `NexusTheme.menuHtml` et `brancherMenu`, `nexusBasculerVueBureau`. Aucun composant nouveau.
 7. **Réservé aux détails** : rien.
-8. **Premier écran** : le retrait libère le coin bas droit de chaque page. Il ajoute zéro élément.
-9. **États** : vue mobile et vue bureau, avec ou sans barre inférieure, rôle de gestion ou employé (section 3).
+8. **Premier écran** : le bouton flottant disparaît de chaque page ; le bloc « Affichage » gagne une ligne de 44 px dans des menus qui ne sont pas le premier écran.
+9. **États** : vue mobile et vue bureau ; avec et sans bloc « Affichage » (section 5).
 10. **Exceptions à la charte** : aucune.
-11. **Maquette** : `docs/conception/maquettes/rev0-bouton-vue-bureau-2026-12-29.html` (zone de lecture avant et après, Nuit et Jour, 390 et 1 280 px).
+11. **Maquette** : `docs/conception/maquettes/rev0-bouton-vue-bureau-2026-12-29.html` (zone de lecture avant et après ; bloc « Affichage » avec sa ligne sur les trois surfaces ; Nuit et Jour ; 390 et 1 280 px).
 
-## 2. Comment le bouton existe aujourd'hui (VÉRIFIÉ, fichier et ligne)
+## 2. Comment la bascule existe aujourd'hui (VÉRIFIÉ, fichier et ligne)
 
-**Création** : `nexus-desktop.js` l.1262-1274. Dans `nexusInitVueBureau`, branche `else` (vue mobile seulement, donc jamais en vue bureau), la fonction `poserBoutonVueBureau` crée un `<button type="button" class="nexus-vue-bureau-flottant">` de texte `🖥️ Vue bureau`, branché sur `nexusBasculerVueBureau`, ajouté à `document.body`. Il est posé après la barre mobile (commentaire l.1262 : pour ne pas créer de décalage de mise en page sur Pulse).
+**Bouton flottant** : créé par `poserBoutonVueBureau`, vue mobile seulement (`nexus-desktop.js` l.1262-1274), `position:fixed; right:18px; bottom:18px; z-index:80` à partir de 900 px (l.312-322), relevé à `z-index:8100` au-dessus de la barre inférieure (l.1130), thème Jour l.395-396. Il appelle `nexusBasculerVueBureau` (l.27-33) : inverse la clé `localStorage` `nexus_vue_bureau` (`on` ou `off`) et recharge la page. 64 pages chargent `nexus-desktop.js`.
 
-**Style et position** :
-- l.312 : `display:none` par défaut ;
-- l.313-322 : à partir de 900 px de large, `display:flex; position:fixed; right:18px; bottom:18px; z-index:80`, fond `#141B22`, bordure cyan, police `IBM Plex Mono` 11,5 px, `padding:10px 16px`, ombre ;
-- l.395-396 : thème Jour, fond blanc, texte `#0B7285` ;
-- l.1130 : quand la barre inférieure est présente (`body.nexus-barre-mobile`), `bottom:calc(64px + env(safe-area-inset-bottom) + 12px); z-index:8100` : il se pose au-dessus de la barre (recette du 13/12, F4).
-Sous 900 px il n'est jamais visible : un téléphone ne le voit pas.
+**Les quatre emplacements de la bascule aujourd'hui, tous hors du bloc « Affichage »** :
+1. le bouton flottant ;
+2. le pied de la barre latérale en vue bureau : `<button class="nexus-sidebar-toggle">📱 Repasser en vue mobile</button>` (l.111-113) ;
+3. la feuille « Menu » de la barre inférieure : bouton `#nexus-menu-vue-bureau`, « Passer en vue bureau » ou « Passer en vue mobile », posé **avant** le bloc de thème (l.1177-1184) ;
+4. le profil de Pulse : entrée `#pulseVueBureau`, « Vue bureau » (« Vue mobile » en vue bureau), parmi les liens du profil, **après** la section « Apparence » (`NEXUS-App-v1.html` l.1184 et l.1189, clic l.2462, libellé l.2464).
+Le menu hamburger de Pulse (`monterMenuAccueil`, l.3230-3231) porte le bloc de thème mais aucune bascule.
 
-**Action** : `nexusBasculerVueBureau` (l.27-33) lit `nexus_vue_bureau` dans `localStorage` (clé l.21, valeurs `on` et `off`), l'inverse, puis recharge la page (`window.location.reload()`). La préférence est par appareil, pas en base.
+**Le bloc « Affichage »** : une seule implémentation, `NexusTheme.menuHtml()` (`nexus-theme.js`, titre « Affichage » l.207) : trois boutons « Sombre », « Jour », « Auto » de 44 px, branchés par `brancherMenu` (l.213). Appelants (recherche dans le dépôt, hors tests) : la barre latérale (`nexusSelecteurThemeHtml`, `nexus-desktop.js` l.964-974), la feuille « Menu » (l.1183-1184), le profil de Pulse (`#pulseAffichage`, `NEXUS-App-v1.html` l.2448-2450 ; le titre « Affichage » y est masqué l.1104 et la section s'intitule « Apparence » l.1184), le menu hamburger de Pulse (l.3230-3231). Une page sans `nexus-theme.js` n'a pas de bloc : `nexusSelecteurThemeHtml` renvoie une chaîne vide (« on ne montre jamais un réglage sans effet », commentaire de `nexus-theme.js`).
+En rail (barre latérale réduite) le bloc de thème et le pied sont masqués (`nexus-theme.js` : `body.nexus-menu-rail .nexus-selecteur-theme{display:none}` ; `nexus-desktop.js` l.257). Ni le rail ni le menu masqué ne changent avec ce lot.
 
-**Pages concernées** : `nexus-desktop.js` est chargé par 64 pages `NEXUS-*.html`, toutes avec `?v=20261221-suivi-menu`. Le bouton apparaît sur chacune d'elles, en vue mobile et à partir de 900 px. Les pages qui ne chargent pas le fichier, donc sans bouton : API, CGU, Centre Intelligence, Confidentialité, Contrôle catalogue, Debug créateur, Debug, FAQ, Feuille de route, Home Concept, Import Remplacement, Login, Mentions légales, Mon Évolution, Mon Planning, Paramètres Rappels, À propos, Rayon, Relevés Piste, et `index.html`.
-Pages gelées qui chargent le fichier (liste de Guardian, vérifiée par grep) : Contrôle inventaire (`NEXUS-Inventaire-Manager-v1.html`), Anomalies (`NEXUS-Catalogue-Anomalies-v1.html`), Dates courtes (`NEXUS-Dates-Courtes-v1.html`) et son Relevé (`NEXUS-Dates-Courtes-Releve-v1.html`). « Contrôle produits » : je n'ai pas identifié avec certitude sa page ; `NEXUS-Produits-v1.html` charge le fichier (question Q4). « Lecture code » est le script `nexus-lecture-code.js`, pas une page.
+## 3. Ce qui change
 
-**Autres chemins vers la même bascule** (même fonction, aucun mécanisme en plus) :
-1. feuille « Menu » de la barre inférieure : `nexus-desktop.js` l.1177-1182, bouton `#nexus-menu-vue-bureau`, texte `Passer en vue bureau` ou `Passer en vue mobile` selon l'état. Cette feuille n'existe que si la barre inférieure existe ;
-2. menu du profil de Pulse : `NEXUS-App-v1.html` l.1189 (`#pulseVueBureau`, libellé « Vue bureau »), clic branché l.2462, libellé qui devient « Vue mobile » en vue bureau l.2464 ;
-3. en vue bureau, pied de la barre latérale : `nexus-desktop.js` l.112, « 📱 Repasser en vue mobile », `onclick="nexusBasculerVueBureau()"`.
+**La bascule devient une ligne du bloc « Affichage », sous les boutons de thème, sur chaque surface où le bloc existe :**
 
-## 3. Ce qui se passe si on retire le bouton
-
-**La barre inférieure** (`nexusInstallerBarreMobile`, l.1107) n'est posée que pour un rôle de gestion (`nexusRoleGestion`, l.1273) et sur les pages où `nexusBarreMobileVisible` (l.1062-1067) le permet : elle est absente des pages que l'employé utilise (accès « tous » du registre) et de cinq modules de saisie (`NEXUS_BARRE_SANS_BARRE`, l.1054 : Inventaire, FDJ, Réception carburant, Missions, Relevé des dates courtes).
-
-Accès à la bascule en vue mobile, à partir de 900 px, après retrait :
-
-| Situation | Avant | Après |
+| Surface | Aujourd'hui | Après |
 | --- | --- | --- |
-| rôle de gestion, page avec barre | bouton, feuille « Menu », profil de Pulse | feuille « Menu », profil de Pulse |
-| rôle de gestion, page sans barre | bouton, profil de Pulse | profil de Pulse seulement |
-| employé, toute page | bouton, profil de Pulse | profil de Pulse seulement |
-| vue bureau, toute page | pied de la barre latérale, profil de Pulse | inchangé |
-| téléphone (moins de 900 px) | rien (bouton masqué), feuille « Menu » ou profil de Pulse | inchangé |
+| Pied de la barre latérale (vue bureau) | bouton « 📱 Repasser en vue mobile » à part | ligne « Vue mobile » du bloc ; le bouton à part disparaît (pas de doublon) |
+| Feuille « Menu » de la barre inférieure (vue mobile) | bouton « Passer en vue bureau » avant le bloc | ligne « Vue bureau » dans le bloc ; le bouton à part disparaît |
+| Profil de Pulse | entrée « Vue bureau » parmi les liens | ligne dans la section « Apparence » ; l'entrée à part disparaît |
+| Menu hamburger de Pulse | rien | ligne dans le bloc (qui y existe déjà) |
+| Bouton flottant | présent à partir de 900 px, vue mobile | supprimé (sauf pages gelées, section 4) |
 
-**Ce qu'on perd** : sur les pages sans barre (Coach FDJ, Pointage, Progression, Apprentissage, FDJ, Réception carburant, Missions, Inventaire, Relevé des dates courtes) et sur toute page pour un employé, la bascule n'est plus qu'à un endroit : le menu du profil de Pulse. L'accès existe encore, à un retour sur Pulse de distance. Je n'ai pas vérifié que le menu du profil de Pulse est atteignable sur chaque rôle et chaque largeur : je n'ai lu que son code (`NEXUS-App-v1.html` l.1180-1190). Question Q1.
+**Libellés** : « Vue bureau » (vue mobile active, l'action mène au bureau) et « Vue mobile » (vue bureau active). Ils nomment la destination, comme l'entrée actuelle du profil de Pulse. Le libellé accessible complet reste « Passer en vue bureau » ou « Passer en vue mobile » (`aria-label`, Q3). Le pictogramme emoji du pied disparaît.
 
-**Pages gelées** : `nexus-desktop.js` est le même fichier pour elles et pour les autres pages. Une modification du fichier retirerait donc aussi le bouton sur les quatre pages gelées : leur comportement visible changerait, même si leur HTML n'est pas modifié. Un changement de `?v=` n'y change rien : l'adresse du script porte une version, mais le fichier servi est unique (le dernier changement du fichier, `d62214e2`, a bumpé le `?v=` de 63 pages, y compris les pages gelées : à ne pas refaire pour elles). Trois options :
-- **A.** retirer le bouton partout, y compris sur les pages gelées. Conforme à la proposition de Guardian, au prix d'un changement visible sur des pages gelées ; à arbitrer par le gérant ;
-- **B (recommandée).** retirer le bouton partout sauf sur une liste explicite de pages gelées dans le code (quatre noms de fichier), avec un test qui la fige et un mutant. Aucune page gelée ne change de comportement, ni son HTML. Le bouton existe encore sur ces quatre pages tant qu'elles sont gelées ; la liste se vide au dégel ;
-- **C.** laisser le bouton dans une copie du script réservée aux pages gelées : demanderait de modifier le HTML de ces pages (adresse du script), donc les toucher. Écartée.
+**Une seule implémentation** : `NexusTheme.menuHtml(options)` reçoit une option facultative (`vue: true`). Sans l'option, la sortie reste **identique à l'actuelle** (surfaces non modifiées et pages gelées). Avec l'option, la ligne n'est rendue que si `nexusBasculerVueBureau` existe sur la page (jamais un réglage sans effet), et son clic appelle cette fonction. Fonction, clé et rechargement ne changent pas : **la préférence `nexus_vue_bureau` est inchangée**.
 
-**Phone et bureau** : sous 900 px rien ne change (le bouton n'est déjà jamais visible). En vue bureau le bouton n'existe déjà pas. Le changement ne touche donc que la vue mobile sur un écran d'au moins 900 px.
+## 4. Pages gelées : option B, aucun `?v=` bumpé
 
-**Autres `position: fixed` dans le fichier** (à ne pas confondre) : la barre inférieure l.1120 (z-index 8000), le menu feuille l.1162 (9000), la pastille de la barre latérale l.262 et son filament l.264, l'info-bulle l.362, le toast l.1233. Aucun n'est touché.
+`nexus-desktop.js` et `nexus-theme.js` sont partagés avec les pages gelées. Quatre pages gelées chargent les deux scripts (vérifié) : `NEXUS-Inventaire-Manager-v1.html`, `NEXUS-Catalogue-Anomalies-v1.html`, `NEXUS-Dates-Courtes-v1.html`, `NEXUS-Dates-Courtes-Releve-v1.html`. Option B, retenue par Guardian :
+- le retrait du bouton flottant et le déplacement de la ligne s'appliquent partout **sauf** sur une liste figée de ces quatre noms, dans `nexus-desktop.js`, avec un test qui la fige ; sur ces pages, bouton flottant, pied et feuille gardent leur comportement actuel jusqu'à la fin du gel ;
+- aucune de ces quatre pages n'est modifiée, aucun `?v=` n'est bumpé sur elles ; les pages non gelées en reçoivent un nouveau ;
+- **« Contrôle produits » (Q4 de la version 1, résolue)** : c'est le contrôle catalogue renommé le 27/12 (`NEXUS-Controle-Catalogue-v1.html`, titre « NEXUS : Contrôle produits »), gelé. Cette page ne charge pas `nexus-desktop.js` (vérifié) : elle n'est pas concernée par ce lot. `NEXUS-Produits-v1.html`, qui charge `nexus-desktop.js`, n'est donc **pas** gelée ;
+- `nexus-lecture-code.js` est un script, pas une page : il n'est pas touché.
 
-## 4. Proposition de Guardian, et ce que la fiche en retient
+## 5. Quelles pages n'ont pas de bloc « Affichage », et ce qu'on perd
 
-- Garder la bascule dans le menu et le profil de Pulse : **retenu**, inchangé.
-- Retirer le bouton flottant de la zone de lecture, sur toutes les pages : **retenu avec l'option B** pour les quatre pages gelées (Q2).
-- Préférence `nexus_vue_bureau` inchangée : **retenu**. Clé, valeurs `on` et `off`, rechargement, lecture avant premier rendu dans `NEXUS-Achats-v1.html` l.27 et `NEXUS-Cockpit-v2.html` l.27 : rien ne bouge.
+1. **Vue bureau, 30 pages sans `nexus-theme.js`** (elles chargent `nexus-desktop.js`, donc ont la barre latérale et son pied, mais pas de bloc de thème) : Admin API, Admin Sites, Analyse écarts, Apprentissage, Assignations, Boîte de réception, Campagne, Carburants (relevé), Coach FDJ, Comptes clients, Documentation, Évaluation employé, FDJ Analyse, FDJ Manager, FDJ Paramètres, FDJ, Import, Paramètres comptes clients, Paramètres inventaire, Planning, Pointage, Progression, Radar manager, Rapport, Résultats équipe, Scanner stock, Scanner, Stock localisé, Traçabilité, Verify. Si la ligne n'existe que dans le bloc, **ces 30 pages perdent le retour de la vue bureau vers la vue mobile** (il resterait le profil de Pulse, donc un détour par Pulse). Proposition de la fiche : sur ces pages, la barre latérale montre un bloc « Affichage » réduit à son titre et à la ligne « Vue mobile », sans Sombre, Jour ni Auto qui n'auraient aucun effet. Rien n'est perdu, aucun réglage sans effet n'apparaît (Q1).
+2. **Vue mobile à partir de 900 px, sans barre inférieure** (pages de l'employé : Coach FDJ, Pointage, Progression, Apprentissage ; modules de saisie : Inventaire, FDJ, Réception carburant, Missions, Relevé des dates courtes ; toute page pour un employé) : pas de feuille « Menu », et le bouton flottant disparaît. Il reste le profil de Pulse et le menu hamburger de Pulse. On perd l'accès direct depuis la page : il faut repasser par Pulse. À prouver par le test de la section 7 (Q2).
+3. **Rail et menu masqué** (vue bureau) : bloc masqué dans les deux états, comme aujourd'hui.
+4. **Pages qui ne chargent pas `nexus-desktop.js`** (19 pages `NEXUS-*.html` et `index.html`, listées en version 1) : n'ont jamais eu de bascule. Rien ne change.
+5. **Pulse** : le bloc s'y présente sous « Apparence » (titre « Affichage » masqué). La ligne y entre sous ce titre (Q4).
 
-À titre de contrôle de la proposition : les pages sans barre et les employés gardent un seul accès. Pas d'accès supplémentaire inventé dans cette fiche. Les pages sans barre pourraient accueillir un lien discret en pied de page, mais ce serait un élément nouveau : proposé en question Q3, pas retenu d'office.
+## 6. Textes exacts
 
-## 5. Textes exacts
-
-Aucun texte nouveau. Les libellés conservés :
-- feuille « Menu » : « Passer en vue bureau » (vue mobile), « Passer en vue mobile » (vue bureau) ;
-- profil de Pulse : « Vue bureau » (vue mobile), « Vue mobile » (vue bureau) ;
-- pied de la barre latérale : « Repasser en vue mobile » (avec son pictogramme actuel).
-Le libellé du bouton retiré (« Vue bureau ») disparaît avec lui.
-
-## 6. Mesures et maquette (Chromium headless, valeurs fictives)
-
-Maquette : `docs/conception/maquettes/rev0-bouton-vue-bureau-2026-12-29.html`, huit cadres (avant et après, Nuit et Jour, 390 et 1 280 px). Les règles CSS du bouton sont recopiées de `nexus-desktop.js`. Une tuile de lecture est placée volontairement au coin bas droit pour montrer le cas que Guardian décrit : c'est une mise en scène, pas une mesure sur une vraie page.
-- bouton à 1 280 px : 124 px de large, 40 px de haut (police de repli, car `IBM Plex Mono` n'est pas chargée dans la maquette) : sous la cible de 44 px du référentiel, constat sur le bouton actuel, sans lien avec ce lot de retrait ;
-- recouvrement dans la mise en scène : 124 × 40 px sur la tuile « Marge », soit 41 % de la tuile (Nuit comme Jour) ; après retrait : zéro ;
-- contraste du texte du bouton : 8,38 en Nuit, 5,59 en Jour. Contraste minimum du texte de lecture : 8,35 en Nuit, 7,73 en Jour ;
-- aucun débordement horizontal dans les huit cadres ; à 390 px le bouton n'apparaît pas, avant comme après.
+- Ligne de bascule : « Vue bureau » (vue mobile active) et « Vue mobile » (vue bureau active). `aria-label` : « Passer en vue bureau » et « Passer en vue mobile ».
+- Titre du bloc : « Affichage ». Boutons : « Sombre », « Jour », « Auto » (inchangés).
+- Supprimés : « 🖥️ Vue bureau » (bouton flottant), « 📱 Repasser en vue mobile » (pied), « Passer en vue bureau » et « Passer en vue mobile » comme textes visibles de la feuille.
 
 ## 7. Tests à écrire dans le lot de code (listés, non écrits)
 
-Fichier prévu : `test_rev0_bouton_vue_bureau_<date>.js`. Un mutant par cas.
-1. aucun bouton flottant n'est créé en vue mobile, à 1 280 px, rôle de gestion : zéro élément `.nexus-vue-bureau-flottant` dans le DOM. (mutant : `poserBoutonVueBureau` rétablie)
-2. même résultat pour un employé, avec et sans barre inférieure. (mutant : bouton posé seulement si pas de barre)
-3. aucun bouton sur les 60 pages non gelées qui chargent `nexus-desktop.js`, lues par balayage des fichiers. (mutant : une page recharge un second script de bascule)
-4. option B : le bouton reste sur les quatre pages gelées nommées, rien d'autre ; le test lit leurs noms dans la liste figée et compare. (mutant : une page gelée ajoutée ou retirée de la liste)
-5. la feuille « Menu » propose toujours la bascule, libellé exact selon l'état, et un clic bascule `nexus_vue_bureau`. (mutant : bouton de la feuille retiré)
-6. le menu du profil de Pulse propose toujours la bascule, « Vue bureau » puis « Vue mobile ». (mutant : `#pulseVueBureau` retiré)
-7. le pied de la barre latérale garde « Repasser en vue mobile ». (mutant : bouton retiré du pied)
-8. préférence inchangée : même clé, valeurs `on` et `off`, une seule fonction de bascule, rechargement. (mutant : clé renommée)
-9. aucun nouveau `position: fixed` : le nombre de `position:fixed` du fichier ne dépasse pas le nombre actuel moins celui du bouton, sans ajout ailleurs. (mutant : un `position:fixed` ajouté)
-10. la règle CSS du bouton et sa règle de relèvement au-dessus de la barre sont retirées ensemble : aucun sélecteur `.nexus-vue-bureau-flottant` orphelin. (mutant : seule la règle l.1130 retirée)
-11. le thème Jour ne garde pas de règle morte pour le bouton. (mutant : règles l.395-396 conservées)
-12. `?v=` du script bumpé sur les pages non gelées seulement ; les pages gelées gardent leur adresse actuelle. (mutant : `?v=` d'une page gelée bumpé)
-13. aucune page gelée modifiée : `git diff --name-only` ne liste aucun des quatre noms. (mutant : une page gelée touchée)
-Les tests existants qui figent le bouton seront à adapter dans le même lot : `test_pulse_bascule_vue_bureau_20261213.js`, `test_pulse_06d_barre_mobile_20261213.js` (l.25), `test_menu_bureau_survol_20261107.js` (l.74), `test_nexus_desktop_theme_jour_20261104.js` (l.28 et 93), `test_pulse_profil_safari_20261221.js` (l.47). Ils ne sont pas modifiés par cette PR de fiche.
+Fichier prévu : `test_rev0_vue_bureau_affichage_<date>.js`, plus un test navigateur. Un mutant par cas.
+1. **Bouton flottant absent partout** : zéro élément `.nexus-vue-bureau-flottant` en vue mobile à 1 280 px, rôle de gestion et employé, avec et sans barre inférieure ; aucune règle CSS correspondante hors liste gelée. *Mutant* : `poserBoutonVueBureau` rétablie.
+2. **Balayage des pages** : sur les 60 pages non gelées qui chargent `nexus-desktop.js`, aucun second bouton de bascule ni second texte « Vue bureau » hors du bloc. *Mutant* : une page remet son bouton.
+3. **Option B** : sur les quatre pages gelées, bouton flottant, pied et feuille gardent leur comportement actuel ; un cinquième nom dans la liste fait rougir le test. *Mutant* : une page gelée retirée de la liste.
+4. **Pied de la barre latérale** : en vue bureau, la ligne « Vue mobile » est dans le bloc, `.nexus-sidebar-toggle` n'existe plus (pas de doublon). *Mutant* : bouton à part conservé.
+5. **Feuille « Menu »** : « Vue bureau » est une ligne du bloc ; `#nexus-menu-vue-bureau` hors du bloc n'existe plus. *Mutant* : bouton à part conservé.
+6. **Profil de Pulse** : la ligne est dans la section « Apparence » ; `#pulseVueBureau` n'est plus parmi les liens. *Mutant* : entrée conservée parmi les liens.
+7. **Menu hamburger de Pulse** : la ligne est présente. *Mutant* : option `vue` non passée.
+8. **Libellés** : « Vue bureau » en vue mobile, « Vue mobile » en vue bureau, sur les quatre surfaces ; `aria-label` exact. *Mutant* : libellé inversé.
+9. **Préférence inchangée** : même clé `nexus_vue_bureau`, valeurs `on` et `off`, une seule fonction de bascule ; un clic inverse la valeur. *Mutant* : clé renommée.
+10. **`menuHtml()` sans option identique à l'actuel** (sortie figée). *Mutant* : la ligne apparaît sans l'option.
+11. **Pas de réglage sans effet** : sans `nexusBasculerVueBureau`, la ligne n'est pas rendue ; sans `nexus-theme.js`, le bloc réduit contient le titre et la seule ligne, sans bouton de thème. *Mutant* : boutons de thème rendus sans module de thème.
+12. **Aucun nouveau `position: fixed`** : le nombre de `position:fixed` de `nexus-desktop.js` diminue du seul bouton. *Mutant* : un `position:fixed` ajouté.
+13. **Règles CSS orphelines** : plus de sélecteur du bouton flottant hors liste gelée, Jour compris (l.395-396) et règle de relèvement (l.1130) retirés ensemble. *Mutant* : seule la règle l.1130 retirée.
+14. **Cibles et mise en page** : la ligne mesure au moins 44 px de haut à 320, 390 et 1 280 px ; aucun débordement horizontal ; contraste du libellé d'au moins 4,5:1 en Nuit et en Jour. *Mutant* : hauteur 32 px.
+15. **Rail** : le bloc reste masqué en rail. *Mutant* : bloc affiché en rail.
+16. **Aucune page gelée modifiée** : `git diff --name-only` ne liste aucun des quatre noms, aucun `?v=` bumpé sur eux. *Mutant* : une page gelée touchée.
+Tests existants à adapter dans le même lot : `test_pulse_bascule_vue_bureau_20261213.js`, `test_pulse_06d_barre_mobile_20261213.js` (l.25), `test_menu_bureau_survol_20261107.js` (l.74), `test_nexus_desktop_theme_jour_20261104.js` (l.28 et 93), `test_pulse_profil_safari_20261221.js` (l.47). Cette PR de fiche ne les modifie pas.
+
+### Test navigateur de Q2 (obligatoire avant le retrait)
+
+Objectif : prouver qu'on atteint la bascule pour chaque rôle et chaque largeur avant de retirer le bouton flottant.
+- **Montage** : le dépôt servi en statique, Chromium (et WebKit si disponible : le panneau du profil a déjà été coupé par Safari, voir `test_pulse_profil_safari_20261221.js`), appels au service de données interceptés par des réponses fictives (session, rôle, employé), aucune base réelle.
+- **Matrice** : rôles gérant, manager, employé ; largeurs 320, 390, 768, 900, 1 280 et 1 600 px ; vue mobile et vue bureau ; page Pulse, et une page de gestion pour la feuille « Menu ».
+- **Étapes** : ouvrir le profil de Pulse (ou la feuille « Menu ») ; relever le rectangle de la ligne : entièrement dans la fenêtre, 44 px de haut, non recouverte (`elementFromPoint` au centre renvoie la ligne) ; cliquer ; vérifier que `nexus_vue_bureau` change et que le libellé s'inverse après rechargement ; refaire le chemin retour.
+- **Critère** : sur chaque cellule de la matrice, au moins un chemin atteint la ligne. Une cellule sans chemin bloque le retrait pour ce rôle ou cette largeur et se liste dans la PR de code.
+- **Limite** : un écran réel (Safari sur iPhone) n'est pas couvert ; un contrôle manuel du gérant reste nécessaire.
 
 ## 8. Plan du code futur (non écrit)
 
-`nexus-desktop.js` : retirer `poserBoutonVueBureau`, les règles CSS du bouton (l.312-322, 395-396, 1129-1130) et ajouter la liste figée des pages gelées (option B) avec le seul cas qui garde le bouton. `?v=` bumpé sur les pages non gelées. Mise à jour des tests existants listés ci-dessus et nouveau test. Aucune migration. Aucune page gelée modifiée.
+1. `nexus-theme.js` : option `vue` de `menuHtml`, branchement du clic dans `brancherMenu`, CSS de la ligne (jetons, 44 px). Sortie par défaut inchangée.
+2. `nexus-desktop.js` : retirer `poserBoutonVueBureau`, le pied `.nexus-sidebar-toggle`, le bouton `#nexus-menu-vue-bureau` et les règles CSS du bouton flottant ; passer `vue: true` aux surfaces ; bloc réduit pour les pages sans `nexus-theme.js` ; liste figée des quatre pages gelées.
+3. `NEXUS-App-v1.html` : retirer l'entrée `#pulseVueBureau` des liens, passer `vue: true` à `menuHtml` (profil et hamburger), retirer le branchement spécifique (l.2462 et l.2464, repris par `brancherMenu`).
+4. `?v=` bumpés sur les pages non gelées. Aucune migration.
 
-## 9. Questions ouvertes
+## 9. Mesures (Chromium headless, valeurs fictives)
 
-- **Q1.** Le menu du profil de Pulse est-il atteignable pour chaque rôle et chaque largeur ? Recommandation : le vérifier par un test navigateur dans le lot de code, avant de retirer le bouton ; sinon garder le bouton pour le rôle employé.
-- **Q2.** Option A, B ou C pour les quatre pages gelées ? Recommandation : B.
-- **Q3.** Ajouter un accès à la bascule en pied de page pour les pages sans barre ? Recommandation : non dans ce lot, la demande est un retrait.
-- **Q4.** Quelle page est « Contrôle produits » ? Si c'est `NEXUS-Produits-v1.html`, elle entre dans la liste gelée de l'option B (cinq noms). À confirmer par Guardian.
-- **Q5.** Faut-il garder le bouton quand aucune autre bascule n'est atteignable (jamais le cas aujourd'hui, si Q1 est confirmée) ? Recommandation : non.
+Maquette `docs/conception/maquettes/rev0-bouton-vue-bureau-2026-12-29.html`, 24 cadres. Règles du bouton recopiées de `nexus-desktop.js`, règles du bloc recopiées de `nexus-theme.js`.
+- **Avant, bouton flottant** (mise en scène : tuiles de lecture sous le bouton, pas une mesure sur une vraie page) : 124 × 40 px à 1 280 px, sous la cible de 44 px ; contraste 8,38:1 en Nuit et 5,59:1 en Jour ; absent à 390 px.
+- **Après, zone de lecture** : aucun bouton, aucun débordement horizontal.
+- **Ligne de bascule dans le bloc** : 44 px de haut ; largeur 366 px (feuille à 390 px), 336 px (profil), 206 px (barre latérale de 230 px), 456 px (feuille à 1 280 px). Contraste du libellé : 15,3:1 en Nuit, 17,85:1 en Jour. Bouton de thème actif : 8,38:1 en Nuit, 5,59:1 en Jour. Les trois boutons de thème gardent 44 px de haut et au moins 65 px de large dans la barre latérale de 230 px.
+- Aucun débordement horizontal dans les 24 cadres. Les polices IBM Plex ne sont pas chargées dans la maquette : les largeurs de texte sont celles de la police de repli.
 
-## 10. VÉRIFIÉ, DÉCLARÉ
+## 10. Questions ouvertes (avec recommandation)
 
-- **VÉRIFIÉ** (lu dans le dépôt) : création, style, position et z-index du bouton ; fonction et clé de bascule ; les trois autres chemins ; les conditions de la barre inférieure ; la liste des 64 pages qui chargent le script et des 19 pages (et `index.html`) qui ne le chargent pas ; le partage du fichier avec les pages gelées ; les tests existants qui figent le bouton ; mesures de la maquette.
-- **DÉCLARÉ, non vérifié** : le recouvrement sur les vraies pages (je n'ai pas vu les captures de Guardian, la mise en scène de la maquette ne les remplace pas) ; l'atteignabilité du menu du profil de Pulse par rôle et par largeur ; la hauteur réelle du bouton avec `IBM Plex Mono` chargée ; l'identité de la page « Contrôle produits ».
+- **Q1.** Pages sans `nexus-theme.js` (30 pages, section 5) : bloc « Affichage » réduit à la ligne de bascule, ou bascule seulement dans le profil de Pulse ? Recommandation : bloc réduit.
+- **Q2.** Le profil de Pulse est-il atteignable pour chaque rôle et chaque largeur ? À **prouver** par le test navigateur de la section 7, avant le retrait.
+- **Q3.** `aria-label` complet (« Passer en vue bureau ») avec libellé visible court (« Vue bureau ») : accepté ? Recommandation : oui.
+- **Q4.** Le titre visible du bloc dans Pulse est « Apparence », alors que le gérant parle du bloc « Affichage » : unifier sur « Affichage » ? Recommandation : oui, dans le lot de code.
+- **Q5.** Les pages gelées gardent le bouton flottant tant que le gel dure : acceptable ? Recommandation : oui, la liste se vide au dégel.
+- **Q6.** En rail ou menu masqué, la bascule reste inaccessible (comme aujourd'hui) : l'accepter ? Recommandation : oui, hors périmètre.
+- Résolue : ancienne Q4 « Contrôle produits » (gelé, section 4).
+
+## 11. VÉRIFIÉ, DÉCLARÉ
+
+- **VÉRIFIÉ** (code lu au `a941e408`, mesures exécutées) : création, style et position du bouton ; les quatre emplacements actuels de la bascule ; le bloc « Affichage » unique et ses appelants ; la sortie vide sans `nexus-theme.js` ; le masquage en rail ; les 30 pages sans `nexus-theme.js` et les pages sans `nexus-desktop.js` (balayage des fichiers) ; les quatre pages gelées qui chargent les deux scripts ; l'identité de « Contrôle produits » (titre de la page, ne charge pas `nexus-desktop.js`) ; les tests existants qui figent le bouton ; les mesures de la maquette.
+- **DÉCLARÉ, non vérifié** : le recouvrement du bouton sur les vraies pages (captures de Guardian non vues) ; l'atteignabilité du profil de Pulse par rôle et par largeur (code lu, test navigateur à écrire) ; l'affichage du menu hamburger de Pulse pour l'employé ; la hauteur réelle du bouton avec IBM Plex chargée ; le rendu sur un téléphone réel.
 - Aucune donnée réelle, aucun nom de station ni d'employé dans cette fiche ni dans la maquette.
