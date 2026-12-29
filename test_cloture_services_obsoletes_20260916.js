@@ -54,7 +54,21 @@ function titre(t) { file.push([t, null]); }
 // instants ci-dessous sont fabriques a partir de `Date.now()` : leur donner
 // un autre fuseau deplacerait la frontiere de journee sous les scenarios
 // sans rien mesurer de plus. Le cas « pas de fuseau » est eprouve a part.
-const FUSEAU_APPAREIL = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// 29/12/2026 — HORLOGE FIXE. Les instants étaient fabriqués à partir de
+// `Date.now()` : exécutée à 00:01 UTC (fuseau de l'appareil = UTC), l'épreuve
+// plaçait le « service d'il y a deux minutes » à 23:59, la veille, et le moteur
+// le refermait à juste titre (« aucune écriture sur un service en cours
+// aujourd'hui : 1 !== 0 »). Même chose à 04:00 UTC avec un appareil en
+// Martinique. T0 est un instant fixe, au milieu de la journée sous tout fuseau
+// de l'appareil ; il est injecté comme `Date` du contexte du moteur, qui lit
+// ainsi la même horloge que les instants du banc. Aucune règle métier ne change.
+const T0 = Date.parse('2026-12-29T16:00:00Z');
+class DateFixe extends Date {
+  constructor(...a) { if (a.length === 0) super(T0); else super(...a); }
+  static now() { return T0; }
+}
+// Fuseau fixe du banc (celui de la station) : avec T0 fixe, le jour de référence ne doit pas non plus dépendre du fuseau de l'appareil. T0 vaut midi à Martinique.
+const FUSEAU_APPAREIL = 'America/Martinique';
 function banc({ shifts, lignesModifiees, erreurUpdate, avecRegles = true,
                 fuseauSite = FUSEAU_APPAREIL }) {
   const journal = { selects: [], updates: [], erreurs: [], infos: [] };
@@ -104,6 +118,7 @@ function banc({ shifts, lignesModifiees, erreurUpdate, avecRegles = true,
       error: (...a) => journal.erreurs.push(a.join(' ')),
       info:  (...a) => journal.infos.push(a.join(' ')),
     },
+    Date: DateFixe,
     setTimeout, clearTimeout, fetch: async () => { throw new Error('réseau interdit'); },
   };
   ctx.globalThis = ctx;
@@ -122,10 +137,10 @@ function banc({ shifts, lignesModifiees, erreurUpdate, avecRegles = true,
 
 const EMPLOYE = { id: 'emp-1', site_id: 'vito-sainte-marie' };
 // Un service de la veille, tel que la base le rend : heure_fin absente, et
-// aucune trace de clôture. La date est fabriquée à partir de MAINTENANT pour
-// que l'épreuve ne périme pas au prochain changement de jour.
-const HIER = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
-const AUJOURD_HUI = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+// aucune trace de clôture. Les instants dérivent de T0, l'horloge fixe injectée
+// dans le banc : ils ne dépendent plus de l'heure d'exécution.
+const HIER = new Date(T0 - 36 * 3600 * 1000).toISOString();
+const AUJOURD_HUI = new Date(T0 - 2 * 60 * 1000).toISOString();
 const veille = (o) => Object.assign({ id: 'sh-veille', quart: 'matin', role: 'caissier',
   site_id: 'vito-sainte-marie', statut: 'en_cours', heure_debut: HIER }, o);
 
