@@ -2,6 +2,8 @@
 // décision du gérant relayée par Guardian, commentaire 8183782358). Un mutant par cas : chaque épreuve est rejouée sur une copie MUTILÉE et doit rougir.
 // L'ANIMATION de REV-B (ouverture sans mouvement, relevé qui change en 450 ms au plus) est couverte par test_rev_b_animation_niveau_20261229.js ; ce fichier ne garde que le graphisme.
 // Le test T1 d'origine (départ à 90 %) est réécrit là-bas selon les règles du gérant (commentaire 8183782358). Aucune base, aucun réseau, aucune horloge ; rien ne dépend de origin/production.
+// LIMITE ASSUMÉE (recette en ligne, Guardian 8191253336) : ce fichier lit la police sur le CSS DÉCLARÉ de la page seule ; il n'a donc pas vu la règle `!important` que nexus-carburants-mobile-polish-v2.js
+// injecte à l'exécution. La police CALCULÉE sur la vraie page, avec ce script, est prouvée par test_rev_b_police_calculee_20261229.js.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const PAGE = fs.readFileSync(path.join(__dirname, 'NEXUS-Carburants-Pilotage-v1.html'), 'utf8');
@@ -149,8 +151,8 @@ async function chromium() {
     mesures[w + th] = { gnrJour: th === 'jour' ? +ct(r.fillGnr, r.pisteGo).toFixed(2) : undefined, go: +ct(r.fillGo, r.pisteGo).toFixed(2), sp95: +ct(r.fillSp, r.pisteSp).toFixed(2), hauteurs: r.hauteurs };
   }
   const MUTS = [
-    ['pourcentage remis en mono', (s) => muter(s, '.carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans);', '.carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--mono);')],
-    ['chiffres non tabulaires', (s) => muter(s, '.carb-litres{font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600;}', '.carb-litres{font-family:var(--sans); font-variant-numeric:normal; font-weight:600;}')],
+    ['pourcentage remis en mono', (s) => muter(s, '.carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans) !important;', '.carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--mono);')],
+    ['chiffres non tabulaires', (s) => muter(s, '.carb-litres{font-family:var(--sans) !important; font-variant-numeric:tabular-nums; font-weight:600;}', '.carb-litres{font-family:var(--sans) !important; font-variant-numeric:normal; font-weight:600;}')],
     ['teinte Jour GO remise à #F5D033', (s) => muter(s, '--carb-id-go:#A67C00;', '--carb-id-go:#F5D033;')],
     ['teinte Jour SP95 remise à #34D399', (s) => muter(s, '--carb-id-sp95:#0E9F6E;', '--carb-id-sp95:#34D399;')],
     ['piste sans rayure', (s) => muter(s, '.carb-bar-piste.carb-bar-piste-absente{background:repeating-linear-gradient(135deg,', '.carb-bar-piste.carb-bar-piste-absente{background:linear-gradient(135deg,')],
