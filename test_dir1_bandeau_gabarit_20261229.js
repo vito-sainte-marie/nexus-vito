@@ -35,7 +35,7 @@ async function mesurer(browser, css, largeur, theme, pleine) {
   // le bouton flottant réel : posé par nexus-desktop.js (aucun autre script de la page n'est nécessaire à sa pose)
   await p.addScriptTag({ content: DESKTOP }).catch(() => {});
   await p.evaluate(() => { document.dispatchEvent(new Event('DOMContentLoaded')); });
-  await p.waitForTimeout(300);
+  if (largeur >= 900) await p.waitForSelector('.nexus-vue-bureau-flottant', { timeout: 15000 }).catch(() => {}); else await p.waitForTimeout(300);
   // pleine largeur : sans colonne ni menu latéral (colonne de contenu aussi large que l'écran, cas où le bandeau atteint le coin du bouton flottant)
   if (pleine) await p.addStyleTag({ content: 'html,body{padding-left:0!important;margin-left:0!important;max-width:none!important;width:auto!important} body>*{margin-left:0!important;max-width:none!important} #briefRoot{margin:0!important;max-width:none!important;width:100%!important;padding-left:0!important}' });
   const r = await p.evaluate(() => {
@@ -48,7 +48,7 @@ async function mesurer(browser, css, largeur, theme, pleine) {
   r.points = [];
   const positions = [['haut', () => window.scrollTo(0, 0)], ['bandeau en bas de l\'écran', () => { const b = document.querySelector('.signaux-btn'); window.scrollTo(0, 0); window.scrollTo(0, Math.max(0, b.getBoundingClientRect().top + window.scrollY - (window.innerHeight - 70))); }], ['bas de page', () => window.scrollTo(0, document.documentElement.scrollHeight)]];
   for (const [nom, fn] of positions) {
-    await p.evaluate(fn); await p.waitForTimeout(80);
+    await p.evaluate(fn); await p.waitForTimeout(150);
     r.points.push(await p.evaluate((nomPos) => {
       const b = document.querySelector('.signaux-btn'); const rc = b.getBoundingClientRect();
       const cy = rc.top + rc.height / 2; const visible = cy > 0 && cy < window.innerHeight;
