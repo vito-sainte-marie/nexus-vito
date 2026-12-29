@@ -3519,6 +3519,43 @@
         "blob_migration": "671eb3e0ce4c457285d0f3fa7b524fdf1e9255af",
         "blob_provenance": "git hash-object supabase/migrations/20261228160000_station_fermetures.sql"
       }
+    },
+    "20261228170000": {
+      "etat": "additive_compatible_avant_code",
+      "justification": "RECEPTION-ECART-DECISION (fiche 744, Guardian 8158942594 et 8159288522) : une table NEUVE, carburant_reception_decisions (ajout seul, annulation par une ligne qui designe la decision, aucun update, aucun delete, aucune cascade), et TROIS fonctions NEUVES, toutes SECURITY INVOKER : reception_decider_ecart(uuid, text, text, text, text), reception_annuler_decision(uuid, text, text), reception_decisions_lire(uuid[]). Aucun SECURITY DEFINER, aucun nouveau privilege, aucune colonne ni declencheur ajoute aux tables existantes, le constat des lignes de reception n est jamais modifie. Le code lit la table avec repli silencieux (table absente = comportement actuel) ; la garde impose neanmoins migration puis code, puisque le code nomme les objets.",
+      "objets_crees": [
+        "table carburant_reception_decisions",
+        "fonction reception_decider_ecart(uuid, text, text, text, text)",
+        "fonction reception_annuler_decision(uuid, text, text)",
+        "fonction reception_decisions_lire(uuid[])"
+      ],
+      "objets_constates": [
+        "table public.carburant_reception_decisions, RLS activee et forcee, droits SELECT et INSERT seulement pour authenticated et service_role, rien pour anon",
+        "politique reception_ecart_decisions_compte_actif (restrictive)",
+        "politique reception_ecart_decisions_lecture_site (SELECT)",
+        "politique reception_ecart_decisions_insertion_gestion (INSERT)",
+        "fonction reception_decider_ecart(uuid, text, text, text, text), SECURITY INVOKER, EXECUTE pour authenticated seul",
+        "fonction reception_annuler_decision(uuid, text, text), SECURITY INVOKER, EXECUTE pour authenticated seul",
+        "fonction reception_decisions_lire(uuid[]), SECURITY INVOKER, EXECUTE pour authenticated seul"
+      ],
+      "procedure": "supabase/retours/20261228170000_retour_carburant_reception_decisions.sql",
+      "valide_par": "Guardian, Test, 28/12/2026",
+      "valide_le": "2026-12-28",
+      "trace": "RECEPTION-ECART-DECISION, migration, retour arriere et epreuves. Politiques aux noms propres a la table (les noms generiques sont deja cites par le code de production : garde CIBLE_DEJA_DEPENDANTE). Mesure de Guardian sur Test (commentaire 8167941234), reportee telle qu il l a ecrite ; le blob mesure est b12ec2e81e08bbffe374aab3fa2c3f014512676b (git hash-object du fichier).",
+      "prochaine_action": "Production : GO ecrit du gerant, migration avant code.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-28T23:35:52Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test le 28/12/2026 vers 19 h 35 (heure de Martinique), sur relance du gerant ; controle du catalogue ; test fonctionnel dans un bloc DO annule",
+        "identite_constatee": "catalogue sur Test : RLS activee et forcee ; 3 politiques (reception_ecart_decisions_compte_actif restrictive, reception_ecart_decisions_lecture_site SELECT, reception_ecart_decisions_insertion_gestion INSERT) ; droits SELECT et INSERT seulement pour authenticated et service_role, rien pour anon ; 3 fonctions SECURITY INVOKER avec EXECUTE pour authenticated seul ; migration appliquee identique au blob b12ec2e81e08bbffe374aab3fa2c3f014512676b",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8167941234), dans ses termes. Test fonctionnel conforme, dans un bloc DO annule : rien n est reste en base, la table compte 0 ligne et la ligne de reception de Test est revenue a coherente. Gerant : cree, meme cle rejouee deja_enregistre. Manager, deuxieme decision sur la meme ligne : deja_decidee. Formes : precision_requise, commentaire_requis, type_invalide. Lecture par le gerant : 1 decision avec l instantane du constat. UPDATE et DELETE directs : refuses. Pompiste : droit_refuse a la decision, il lit 1 decision, son insert direct est refuse par la RLS. Autre site : lecture 0, select 0, annulation droit_refuse. Annulation : motif trop court motif_requis, annulee par le manager, deja_annulee, nouvelle decision apres annulation cree. Ligne non a rapprocher : ligne_non_a_rapprocher. Anon : permission denied. Point leve : le SELECT FOR UPDATE sur carburant_reception_visite_lignes fonctionne en SECURITY INVOKER pour le manager et le gerant (couvert par la politique update_carburant_reception_visite_lignes).",
+        "moteur": "PostgreSQL (Test, commentaire 8167941234)",
+        "blob_migration": "b12ec2e81e08bbffe374aab3fa2c3f014512676b",
+        "blob_provenance": "git hash-object supabase/migrations/20261228170000_carburant_reception_decisions.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."

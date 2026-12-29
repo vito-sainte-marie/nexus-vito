@@ -350,6 +350,106 @@
     }
   }
 
+  // ============================================================
+  // DÉCISION SUR UNE LIGNE « À RAPPROCHER » (RECEPTION-ECART-DECISION, fiche 744)
+  // Le constat (statut stocké de la ligne, seuil, écart) n'est JAMAIS recalculé ni modifié : une décision est une ligne
+  // de la table carburant_reception_decisions (ajout seul), lue ici sous forme de fonctions pures. Une seule fonction,
+  // `statutAffiche`, dit ce que les écrans montrent ; `decisionLeveDrapeau` dit ce que le moteur de commande retient.
+  // ============================================================
+
+  // Motifs d'un écart expliqué : liste fermée. « Erreur de jaugeage » n'est PAS un motif : l'écran renvoie vers « Corriger un relevé ».
+  const MOTIFS_DECISION_ECART = {
+    sonde_jauge: 'sonde ou jauge',
+    temperature: 'température ou dilatation',
+    erreur_bl: 'erreur du bon de livraison',
+    autre: 'autre',
+  };
+  // Choix de produit (Guardian 8158942594, point 2) : un écart expliqué par la température, le BL ou « autre » ne met plus la mesure en doute ;
+  // « sonde ou jauge » et « anomalie confirmée » la gardent en doute, donc le drapeau du moteur de commande reste levé.
+  const MOTIFS_QUI_LEVENT_LE_DRAPEAU = ['temperature', 'erreur_bl', 'autre'];
+  const LONGUEUR_MAX_PRECISION = 140;
+  const LONGUEUR_MAX_COMMENTAIRE = 300;
+  const LONGUEUR_MIN_MOTIF_ANNULATION = 3;
+
+  // Décision en vigueur d'une ligne : la dernière décision (ecart_explique ou anomalie_confirmee) qu'aucune annulation ne désigne.
+  function decisionEnVigueur(decisions) {
+    const liste = Array.isArray(decisions) ? decisions : [];
+    const annulees = new Set(liste.filter(d => d && d.type === 'annulation' && d.annule_id).map(d => d.annule_id));
+    const actives = liste.filter(d => d && (d.type === 'ecart_explique' || d.type === 'anomalie_confirmee') && !annulees.has(d.id));
+    if (!actives.length) return null;
+    return actives.slice().sort((a, b) => String(a.decide_le || '').localeCompare(String(b.decide_le || '')))[actives.length - 1];
+  }
+
+  function decisionsDeLaLigne(toutes, ligneId) {
+    return (Array.isArray(toutes) ? toutes : []).filter(d => d && d.ligne_id === ligneId);
+  }
+
+  // Le moteur de commande lève-t-il son drapeau « réception à rapprocher » pour cette ligne ? Seulement si la ligne est à rapprocher ET qu'une
+  // décision en vigueur l'explique par un motif qui ne met pas la mesure en doute. Une ligne sans décision, ou décidée « sonde » ou
+  // « anomalie confirmée », garde le drapeau.
+  function ligneGardeLeDrapeau(ligne, decisions) {
+    if (!ligne || ligne.statut !== 'a_rapprocher') return false;
+    const d = decisionEnVigueur(decisions);
+    if (!d) return true;
+    return !(d.type === 'ecart_explique' && MOTIFS_QUI_LEVENT_LE_DRAPEAU.includes(d.motif));
+  }
+
+  function formaterJourMois(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? m[3] + '/' + m[2] : '';
+  }
+
+  // Texte d'une décision : « Écart expliqué : sonde ou jauge (Prénom, 28/12) » ; sans prénom lisible : « (28/12) ».
+  function texteDecision(decision, prenomAuteur) {
+    if (!decision) return '';
+    const qui = [prenomAuteur ? String(prenomAuteur) : '', formaterJourMois(decision.decide_le)].filter(Boolean).join(', ');
+    const suffixe = qui ? ' (' + qui + ')' : '';
+    if (decision.type === 'anomalie_confirmee') return 'Anomalie confirmée : livraison incomplète' + suffixe;
+    if (decision.type === 'ecart_explique') {
+      const motif = MOTIFS_DECISION_ECART[decision.motif] || '';
+      const precision = decision.motif === 'autre' && decision.commentaire ? ' : ' + decision.commentaire : '';
+      return 'Écart expliqué : ' + (decision.motif === 'autre' ? 'autre' + precision : motif) + suffixe;
+    }
+    return '';
+  }
+
+  // Ce que l'écran affiche pour une ligne. Aucune décision (ou table absente) : exactement libelleStatutReception, comportement actuel.
+  // Le constat d'origine reste lisible : `constatOrigine` est le libellé du statut stocké.
+  function statutAffiche(ligne, decisions, prenomAuteur) {
+    const base = libelleStatutReception(ligne && ligne.statut);
+    const d = (ligne && ligne.statut === 'a_rapprocher') ? decisionEnVigueur(decisions) : null;
+    if (!d) return { code: ligne ? ligne.statut : null, texte: base.texte, niveau: base.niveau, decision: null, decide: false, constatOrigine: base.texte };
+    if (d.type === 'anomalie_confirmee') {
+      return { code: 'anomalie_confirmee', texte: 'Anomalie confirmée', niveau: 'alerte', decision: d, decide: true, constatOrigine: base.texte, detail: texteDecision(d, prenomAuteur) };
+    }
+    return { code: 'ecart_explique', texte: 'Écart expliqué', niveau: 'ok', decision: d, decide: true, constatOrigine: base.texte, detail: texteDecision(d, prenomAuteur) };
+  }
+
+  // Contrôle de forme d'une saisie de décision (même règles que la fonction serveur, qui reste la seule autorité).
+  function validerSaisieDecision(saisie) {
+    const s = saisie || {};
+    const com = String(s.commentaire == null ? '' : s.commentaire).trim();
+    if (s.type === 'ecart_explique') {
+      if (!Object.prototype.hasOwnProperty.call(MOTIFS_DECISION_ECART, s.motif)) return { ok: false, code: 'motif_invalide', message: 'Choisissez un motif.' };
+      if (s.motif === 'autre' && !com) return { ok: false, code: 'precision_requise', message: 'Précisez le motif (140 caractères au plus).' };
+      if (com.length > LONGUEUR_MAX_PRECISION) return { ok: false, code: 'commentaire_trop_long', message: 'La précision ne peut pas dépasser 140 caractères.' };
+      return { ok: true, type: 'ecart_explique', motif: s.motif, commentaire: com || null };
+    }
+    if (s.type === 'anomalie_confirmee') {
+      if (!com) return { ok: false, code: 'commentaire_requis', message: 'Un commentaire est obligatoire.' };
+      if (com.length > LONGUEUR_MAX_COMMENTAIRE) return { ok: false, code: 'commentaire_trop_long', message: 'Le commentaire ne peut pas dépasser 300 caractères.' };
+      return { ok: true, type: 'anomalie_confirmee', motif: null, commentaire: com };
+    }
+    return { ok: false, code: 'type_invalide', message: 'Décision inconnue.' };
+  }
+
+  function validerMotifAnnulation(motif) {
+    const m = String(motif == null ? '' : motif).trim();
+    if (m.length < LONGUEUR_MIN_MOTIF_ANNULATION) return { ok: false, code: 'motif_requis', message: 'Indiquez pourquoi vous corrigez cette décision (3 caractères au moins).' };
+    if (m.length > LONGUEUR_MAX_COMMENTAIRE) return { ok: false, code: 'commentaire_trop_long', message: 'Le motif ne peut pas dépasser 300 caractères.' };
+    return { ok: true, motif: m };
+  }
+
   function texteEcart(ecartL, ecartRatio) {
     if (ecartL == null) return 'non calculable';
     const litres = `${ecartL >= 0 ? '+' : ''}${Math.round(ecartL).toLocaleString('fr-FR')} L`;
@@ -385,5 +485,8 @@
     comparerHistorique,
     signatureDeltaLivraison, situerFaceSignature,
     libelleStatutReception, texteEcart, phraseRapprochement,
+    MOTIFS_DECISION_ECART, MOTIFS_QUI_LEVENT_LE_DRAPEAU,
+    decisionEnVigueur, decisionsDeLaLigne, ligneGardeLeDrapeau, texteDecision, statutAffiche,
+    validerSaisieDecision, validerMotifAnnulation,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

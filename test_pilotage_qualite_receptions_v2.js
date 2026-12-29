@@ -54,6 +54,10 @@ const constNiveauCouleur = extraireConst(html, 'NIVEAU_COULEUR');
 const fnEstVisiteRegulariseeSrc = extraireSync(html, 'estVisiteRegularisee');
 const fnMentionRegularisationSrc = extraireSync(html, 'mentionRegularisation');
 const fnFormaterDateHeureFrSrc = extraireSync(html, 'formaterDateHeureFr');
+// RECEPTION-ECART-DECISION : les cartes appellent statutAfficheLigne et blocDecisionLigneHTML (vraies fonctions de la page).
+const fnStatutAfficheLigneSrc = extraireSync(html, 'statutAfficheLigne');
+const fnBlocDecisionSrc = extraireSync(html, 'blocDecisionLigneHTML');
+const fnEchapperTexteSrc = extraireSync(html, 'echapperTexte');
 
 // Charge le vrai moteur (pas un mock) pour libelleStatutReception/texteEcart —
 // cette carte ne recalcule jamais rien elle-même (Article 11), donc le test
@@ -98,6 +102,10 @@ function construireFonction(nexusClientMock, nexusReceptionDonneesMock, zone) {
     ${fnFormaterDateHeureFrSrc}
     ${fnEstVisiteRegulariseeSrc}
     ${fnMentionRegularisationSrc}
+    let MODALE_VISITE_RECEPTION = null;
+    ${fnEchapperTexteSrc}
+    ${fnStatutAfficheLigneSrc}
+    ${fnBlocDecisionSrc}
     return (${fnQualiteSrc.replace(/^async function \w+/, 'async function chargerEtRendreQualiteReceptions')});
   `;
   const fn = new Function('document', 'nexusClient', 'NexusReceptionDonnees', 'NexusReceptionMoteur', 'SITE_ID', prelude)(

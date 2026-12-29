@@ -1,0 +1,153 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Réception carburant, décision sur un écart : maquette</title><style>
+:root{color-scheme:light dark}*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E8ECF0;color:#0F172A;font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;padding:24px}
+.page h1{font-size:22px;font-weight:600;margin:0 0 6px}.page h2{font-size:17px;font-weight:600;margin:36px 0 4px}.page p.n{color:#475569;max-width:900px;margin:0 0 6px}
+.page .prov{border:1px solid #B45309;border-radius:12px;padding:10px 14px;background:#fff;max-width:900px;margin:12px 0}
+.jeu{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin:10px 0 4px}
+.th{--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;background:var(--bg);color:var(--text);font-family:var(--sans);border:1px solid var(--hairline);border-radius:12px;padding:14px;position:relative}
+.m390{width:390px}.d{width:1280px;padding:20px 28px}
+.etiq{font:600 10px/1 var(--mono);color:var(--text-mid);letter-spacing:.08em;margin:0 0 10px}
+.blocs{display:flex;flex-direction:column;gap:14px}.d .blocs{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.blocs h3{font:600 13px var(--sans);color:var(--text-mid);margin:0 0 6px}
+/* composants réels de Carburants Performance : qualite-reception-carte / -ligne / -badge, btn-sec (min-height 44, rayon 12) */
+.carte{background:var(--panel-raised);border:1px solid var(--hairline);border-radius:12px;padding:12px 14px}
+.carte .tete{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.carte .nom{font:600 14px var(--sans)}
+.lg{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid var(--hairline);font-size:13px}
+.lg:last-of-type{border-bottom:none}.lg span:first-child{color:var(--text-mid)}.lg b{font-variant-numeric:tabular-nums}
+.badge{font:700 11px var(--mono);padding:2px 8px;border-radius:20px;text-transform:uppercase;display:inline-block}
+.b-att{color:var(--amber-text);background:var(--amber-dim)}.b-ok{color:var(--green-text);background:var(--green-dim)}.b-rouge{color:var(--red-text);background:var(--red-dim)}.b-neutre{color:var(--text-mid);background:var(--panel);border:1px solid var(--hairline)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 16px;border-radius:12px;font:600 13px var(--sans);cursor:pointer;text-decoration:none;background:transparent;color:var(--text);border:1px solid var(--hairline)}
+.btn.cta{background:var(--cyan);color:var(--on-cyan);border-color:var(--cyan)}.btn.lien{border-color:transparent;color:var(--cyan);padding:0 8px}
+.actions{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}.d .actions{flex-direction:row}.d .actions .btn{flex:1}
+.actions.deux .btn{flex:1}
+.note{font-size:12px;color:var(--text-mid);margin:8px 0 0}
+.decide{margin:10px 0 0;padding:10px 12px;border:1px solid var(--hairline);border-radius:12px;background:var(--panel)}
+.decide .qd{font:600 14px var(--sans);display:block;margin:0 0 4px}
+.decide .origine{font-size:12px;color:var(--text-mid);margin:6px 0 0}
+fieldset{border:none;margin:6px 0 0}legend{font:600 13px var(--sans);margin:0 0 4px;padding:0}
+.rad{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border:1px solid var(--hairline);border-radius:12px;margin:0 0 6px;background:var(--panel);cursor:pointer;font-size:13px}
+.rad input{width:20px;height:20px;accent-color:var(--cyan);flex:0 0 20px;margin:0}
+.rad.sel{border-color:var(--cyan)}
+.renvoi{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px dashed var(--hairline);border-radius:12px;font-size:12.5px;color:var(--text-mid);margin:2px 0 8px}
+.champ{display:block;font-size:12.5px;color:var(--text-mid);margin:6px 0 0}.champ textarea{display:block;width:100%;min-height:64px;margin:4px 0 0;padding:8px 10px;background:var(--panel);color:var(--text);border:1px solid var(--hairline);border-radius:12px;font:13px var(--sans);resize:none}
+.tl{list-style:none;margin:6px 0 0;border-left:2px solid var(--hairline);padding-left:12px}
+.tl li{padding:0 0 10px;font-size:13px}.tl .q{font:500 12px var(--mono);color:var(--text-mid);display:block}
+.tl li.ann .t{color:var(--text-mid)}
+</style></head><body><div class="page">
+<h1>Réception carburant : décider sur une ligne à rapprocher</h1>
+<p class="n">Maquette de la fiche <code>docs/conception/reception-ecart-decision-fiche.md</code> (28/12/2026). Station A, Employé A et Employé B sont fictifs ; aucun chiffre ne vient d'une livraison réelle. Aucun code applicatif, aucune migration.</p>
+<div class="prov">Les composants sont ceux de Carburants Performance (<code>.qualite-reception-carte</code>, <code>.qualite-reception-ligne</code>, <code>.qualite-reception-badge</code>, <code>.btn-sec</code>, rayon 12 px, cible de 44 px) et les jetons de <code>nexus-theme.js</code> (Nuit et Jour). Les mêmes blocs servent dans le détail « Dernière livraison › » et dans la fiche de réception de l'historique.</div>
+<h2>Nuit, 390 px</h2><div class="jeu"><section class="th m390 nuit" style="--bg:#0B0F14;--panel:#141B22;--panel-raised:#1A222C;--hairline:#242E38;--text:#EDF1F5;--text-mid:#8A96A5;--cyan:#4FC3D9;--green:#34D399;--green-dim:#153629;--green-text:#34D399;--amber:#F5A623;--amber-dim:#3A2E14;--amber-text:#F5A623;--red:#F0575A;--red-dim:#3A1D1F;--red-text:#F0575A;--on-cyan:#04141A;--cyan-rgb:79,195,217" data-cadre="nuit-390"><p class="etiq">NUIT 390 PX : STATION A, DONNÉES FICTIVES</p><div class="blocs">
+<div><h3>1. Ligne à rapprocher</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-att">À rapprocher</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="actions deux"><button class="btn" type="button">Écart expliqué</button><button class="btn" type="button">Anomalie confirmée</button></div><p class="note">Seuil de la station : 2 %. Votre décision s'ajoute au constat, elle ne le remplace pas.</p></div></div><div><h3>2a. Choisir « Écart expliqué »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : écart expliqué</span><span class="badge b-att">À rapprocher</span></div>
+<fieldset><legend>Motif</legend>
+<label class="rad sel"><input type="radio" name="m" checked> Sonde ou jauge</label>
+<label class="rad"><input type="radio" name="m"> Température ou dilatation</label>
+<label class="rad"><input type="radio" name="m"> Erreur du bon de livraison</label>
+<label class="rad"><input type="radio" name="m"> Autre (précisez ci-dessous)</label>
+<div class="renvoi"><span>Erreur de jaugeage ? Ce n'est pas une décision : corrigez le relevé.</span><a class="btn lien" href="#" style="align-self:flex-start">Corriger un relevé ›</a></div></fieldset>
+<label class="champ">Précision (obligatoire pour « Autre », 140 caractères au plus)<textarea maxlength="140">Exemple fictif : sonde de la cuve 2 à faire vérifier.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div>
+<p class="note">Une décision ne se modifie pas. Pour la corriger, on en ajoute une qui l'annule, avec un motif.</p></div></div><div><h3>2b. Choisir « Anomalie confirmée »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : anomalie confirmée</span><span class="badge b-att">À rapprocher</span></div>
+<p class="note" style="margin:0 0 4px">Livraison incomplète : la quantité reçue est inférieure au bon de livraison.</p>
+<label class="champ">Commentaire (obligatoire)<textarea maxlength="300">Exemple fictif : le chauffeur confirme un compartiment non vidé.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div></div></div><div><h3>3a. Ligne décidée : écart expliqué</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-ok">Écart expliqué</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Écart expliqué : sonde (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>3b. Ligne décidée : anomalie confirmée</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Anomalie confirmée : livraison incomplète (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>4. Historique de la ligne</h3><div class="carte"><div class="tete"><span class="nom">Gazole, visite du 27/12 : décisions</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<ul class="tl">
+<li><span class="q">28/12 à 09:12, Employé A</span><span class="t">Écart expliqué : sonde. Commentaire : exemple fictif.</span></li>
+<li class="ann"><span class="q">28/12 à 11:40, Employé B</span><span class="t">Décision annulée. Motif : la sonde a été vérifiée, elle est bonne.</span> <span class="badge b-neutre">Annulée</span></li>
+<li><span class="q">28/12 à 11:41, Employé B</span><span class="t">Anomalie confirmée : livraison incomplète. Commentaire : exemple fictif.</span></li></ul>
+<p class="note">Constat d'origine : BL 10 000 L, mesuré 9 700 L, écart −300 L (−3,0 %), statut calculé « à rapprocher ». Rien de cela n'a changé.</p></div></div></div></section></div>
+<h2>Jour, 390 px</h2><div class="jeu"><section class="th m390 jour" style="--bg:#F4F6F8;--panel:#FFFFFF;--panel-raised:#EEF2F5;--hairline:#D5DCE3;--text:#0F172A;--text-mid:#475569;--cyan:#0B7285;--green:#047857;--green-dim:#D1FAE5;--green-text:#064E3B;--amber:#B45309;--amber-dim:#FEF3C7;--amber-text:#78350F;--red:#B91C1C;--red-dim:#FEE2E2;--red-text:#7F1D1D;--on-cyan:#FFFFFF;--cyan-rgb:11,114,133" data-cadre="jour-390"><p class="etiq">JOUR 390 PX : STATION A, DONNÉES FICTIVES</p><div class="blocs">
+<div><h3>1. Ligne à rapprocher</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-att">À rapprocher</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="actions deux"><button class="btn" type="button">Écart expliqué</button><button class="btn" type="button">Anomalie confirmée</button></div><p class="note">Seuil de la station : 2 %. Votre décision s'ajoute au constat, elle ne le remplace pas.</p></div></div><div><h3>2a. Choisir « Écart expliqué »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : écart expliqué</span><span class="badge b-att">À rapprocher</span></div>
+<fieldset><legend>Motif</legend>
+<label class="rad sel"><input type="radio" name="m" checked> Sonde ou jauge</label>
+<label class="rad"><input type="radio" name="m"> Température ou dilatation</label>
+<label class="rad"><input type="radio" name="m"> Erreur du bon de livraison</label>
+<label class="rad"><input type="radio" name="m"> Autre (précisez ci-dessous)</label>
+<div class="renvoi"><span>Erreur de jaugeage ? Ce n'est pas une décision : corrigez le relevé.</span><a class="btn lien" href="#" style="align-self:flex-start">Corriger un relevé ›</a></div></fieldset>
+<label class="champ">Précision (obligatoire pour « Autre », 140 caractères au plus)<textarea maxlength="140">Exemple fictif : sonde de la cuve 2 à faire vérifier.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div>
+<p class="note">Une décision ne se modifie pas. Pour la corriger, on en ajoute une qui l'annule, avec un motif.</p></div></div><div><h3>2b. Choisir « Anomalie confirmée »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : anomalie confirmée</span><span class="badge b-att">À rapprocher</span></div>
+<p class="note" style="margin:0 0 4px">Livraison incomplète : la quantité reçue est inférieure au bon de livraison.</p>
+<label class="champ">Commentaire (obligatoire)<textarea maxlength="300">Exemple fictif : le chauffeur confirme un compartiment non vidé.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div></div></div><div><h3>3a. Ligne décidée : écart expliqué</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-ok">Écart expliqué</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Écart expliqué : sonde (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>3b. Ligne décidée : anomalie confirmée</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Anomalie confirmée : livraison incomplète (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>4. Historique de la ligne</h3><div class="carte"><div class="tete"><span class="nom">Gazole, visite du 27/12 : décisions</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<ul class="tl">
+<li><span class="q">28/12 à 09:12, Employé A</span><span class="t">Écart expliqué : sonde. Commentaire : exemple fictif.</span></li>
+<li class="ann"><span class="q">28/12 à 11:40, Employé B</span><span class="t">Décision annulée. Motif : la sonde a été vérifiée, elle est bonne.</span> <span class="badge b-neutre">Annulée</span></li>
+<li><span class="q">28/12 à 11:41, Employé B</span><span class="t">Anomalie confirmée : livraison incomplète. Commentaire : exemple fictif.</span></li></ul>
+<p class="note">Constat d'origine : BL 10 000 L, mesuré 9 700 L, écart −300 L (−3,0 %), statut calculé « à rapprocher ». Rien de cela n'a changé.</p></div></div></div></section></div>
+<h2>Nuit, 1 280 px</h2><div class="jeu"><section class="th d nuit" style="--bg:#0B0F14;--panel:#141B22;--panel-raised:#1A222C;--hairline:#242E38;--text:#EDF1F5;--text-mid:#8A96A5;--cyan:#4FC3D9;--green:#34D399;--green-dim:#153629;--green-text:#34D399;--amber:#F5A623;--amber-dim:#3A2E14;--amber-text:#F5A623;--red:#F0575A;--red-dim:#3A1D1F;--red-text:#F0575A;--on-cyan:#04141A;--cyan-rgb:79,195,217" data-cadre="nuit-1280"><p class="etiq">NUIT 1280 PX : STATION A, DONNÉES FICTIVES</p><div class="blocs">
+<div><h3>1. Ligne à rapprocher</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-att">À rapprocher</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="actions deux"><button class="btn" type="button">Écart expliqué</button><button class="btn" type="button">Anomalie confirmée</button></div><p class="note">Seuil de la station : 2 %. Votre décision s'ajoute au constat, elle ne le remplace pas.</p></div></div><div><h3>2a. Choisir « Écart expliqué »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : écart expliqué</span><span class="badge b-att">À rapprocher</span></div>
+<fieldset><legend>Motif</legend>
+<label class="rad sel"><input type="radio" name="m" checked> Sonde ou jauge</label>
+<label class="rad"><input type="radio" name="m"> Température ou dilatation</label>
+<label class="rad"><input type="radio" name="m"> Erreur du bon de livraison</label>
+<label class="rad"><input type="radio" name="m"> Autre (précisez ci-dessous)</label>
+<div class="renvoi"><span>Erreur de jaugeage ? Ce n'est pas une décision : corrigez le relevé.</span><a class="btn lien" href="#" style="align-self:flex-start">Corriger un relevé ›</a></div></fieldset>
+<label class="champ">Précision (obligatoire pour « Autre », 140 caractères au plus)<textarea maxlength="140">Exemple fictif : sonde de la cuve 2 à faire vérifier.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div>
+<p class="note">Une décision ne se modifie pas. Pour la corriger, on en ajoute une qui l'annule, avec un motif.</p></div></div><div><h3>2b. Choisir « Anomalie confirmée »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : anomalie confirmée</span><span class="badge b-att">À rapprocher</span></div>
+<p class="note" style="margin:0 0 4px">Livraison incomplète : la quantité reçue est inférieure au bon de livraison.</p>
+<label class="champ">Commentaire (obligatoire)<textarea maxlength="300">Exemple fictif : le chauffeur confirme un compartiment non vidé.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div></div></div><div><h3>3a. Ligne décidée : écart expliqué</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-ok">Écart expliqué</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Écart expliqué : sonde (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>3b. Ligne décidée : anomalie confirmée</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Anomalie confirmée : livraison incomplète (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>4. Historique de la ligne</h3><div class="carte"><div class="tete"><span class="nom">Gazole, visite du 27/12 : décisions</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<ul class="tl">
+<li><span class="q">28/12 à 09:12, Employé A</span><span class="t">Écart expliqué : sonde. Commentaire : exemple fictif.</span></li>
+<li class="ann"><span class="q">28/12 à 11:40, Employé B</span><span class="t">Décision annulée. Motif : la sonde a été vérifiée, elle est bonne.</span> <span class="badge b-neutre">Annulée</span></li>
+<li><span class="q">28/12 à 11:41, Employé B</span><span class="t">Anomalie confirmée : livraison incomplète. Commentaire : exemple fictif.</span></li></ul>
+<p class="note">Constat d'origine : BL 10 000 L, mesuré 9 700 L, écart −300 L (−3,0 %), statut calculé « à rapprocher ». Rien de cela n'a changé.</p></div></div></div></section></div>
+<h2>Jour, 1 280 px</h2><div class="jeu"><section class="th d jour" style="--bg:#F4F6F8;--panel:#FFFFFF;--panel-raised:#EEF2F5;--hairline:#D5DCE3;--text:#0F172A;--text-mid:#475569;--cyan:#0B7285;--green:#047857;--green-dim:#D1FAE5;--green-text:#064E3B;--amber:#B45309;--amber-dim:#FEF3C7;--amber-text:#78350F;--red:#B91C1C;--red-dim:#FEE2E2;--red-text:#7F1D1D;--on-cyan:#FFFFFF;--cyan-rgb:11,114,133" data-cadre="jour-1280"><p class="etiq">JOUR 1280 PX : STATION A, DONNÉES FICTIVES</p><div class="blocs">
+<div><h3>1. Ligne à rapprocher</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-att">À rapprocher</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="actions deux"><button class="btn" type="button">Écart expliqué</button><button class="btn" type="button">Anomalie confirmée</button></div><p class="note">Seuil de la station : 2 %. Votre décision s'ajoute au constat, elle ne le remplace pas.</p></div></div><div><h3>2a. Choisir « Écart expliqué »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : écart expliqué</span><span class="badge b-att">À rapprocher</span></div>
+<fieldset><legend>Motif</legend>
+<label class="rad sel"><input type="radio" name="m" checked> Sonde ou jauge</label>
+<label class="rad"><input type="radio" name="m"> Température ou dilatation</label>
+<label class="rad"><input type="radio" name="m"> Erreur du bon de livraison</label>
+<label class="rad"><input type="radio" name="m"> Autre (précisez ci-dessous)</label>
+<div class="renvoi"><span>Erreur de jaugeage ? Ce n'est pas une décision : corrigez le relevé.</span><a class="btn lien" href="#" style="align-self:flex-start">Corriger un relevé ›</a></div></fieldset>
+<label class="champ">Précision (obligatoire pour « Autre », 140 caractères au plus)<textarea maxlength="140">Exemple fictif : sonde de la cuve 2 à faire vérifier.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div>
+<p class="note">Une décision ne se modifie pas. Pour la corriger, on en ajoute une qui l'annule, avec un motif.</p></div></div><div><h3>2b. Choisir « Anomalie confirmée »</h3><div class="carte"><div class="tete"><span class="nom">Gazole : anomalie confirmée</span><span class="badge b-att">À rapprocher</span></div>
+<p class="note" style="margin:0 0 4px">Livraison incomplète : la quantité reçue est inférieure au bon de livraison.</p>
+<label class="champ">Commentaire (obligatoire)<textarea maxlength="300">Exemple fictif : le chauffeur confirme un compartiment non vidé.</textarea></label>
+<div class="actions deux"><button class="btn cta" type="button">Enregistrer la décision</button><button class="btn" type="button">Annuler</button></div></div></div><div><h3>3a. Ligne décidée : écart expliqué</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-ok">Écart expliqué</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Écart expliqué : sonde (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>3b. Ligne décidée : anomalie confirmée</h3><div class="carte"><div class="tete"><span class="nom">Gazole</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<div class="lg"><span>Quantité BL (documentaire)</span><b>10 000 L</b></div>
+<div class="lg"><span>Total mesuré par jaugeage</span><b>9 700 L</b></div>
+<div class="lg"><span>Écart mesuré / prévu</span><b>−300 L (−3,0 %)</b></div><div class="decide"><span class="qd">Anomalie confirmée : livraison incomplète (Employé A, 28/12)</span><span class="origine">Constat d'origine conservé : à rapprocher, −3,0 % pour un seuil de 2 %.</span><div class="actions"><a class="btn lien" href="#">Corriger cette décision</a></div></div></div></div><div><h3>4. Historique de la ligne</h3><div class="carte"><div class="tete"><span class="nom">Gazole, visite du 27/12 : décisions</span><span class="badge b-rouge">Anomalie confirmée</span></div>
+<ul class="tl">
+<li><span class="q">28/12 à 09:12, Employé A</span><span class="t">Écart expliqué : sonde. Commentaire : exemple fictif.</span></li>
+<li class="ann"><span class="q">28/12 à 11:40, Employé B</span><span class="t">Décision annulée. Motif : la sonde a été vérifiée, elle est bonne.</span> <span class="badge b-neutre">Annulée</span></li>
+<li><span class="q">28/12 à 11:41, Employé B</span><span class="t">Anomalie confirmée : livraison incomplète. Commentaire : exemple fictif.</span></li></ul>
+<p class="note">Constat d'origine : BL 10 000 L, mesuré 9 700 L, écart −300 L (−3,0 %), statut calculé « à rapprocher ». Rien de cela n'a changé.</p></div></div></div></section></div>
+</div></body></html>
