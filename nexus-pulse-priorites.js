@@ -18,9 +18,12 @@
   const MAX_LIGNES = 5;
   const NATURES = ['risque', 'vigilance', 'action', 'donnees'];
   const NOM_NATURE = { risque: 'Risque avéré', vigilance: 'Vigilance', action: 'Action', donnees: 'Données' };
+  const NOTE_INVENTAIRE = 'Le contrôle s\'ouvre sur le quart du jour. Une alerte peut dater d\'un autre jour.';
   const BRIEF = { href: 'NEXUS-Brief-v1.html', libelle: 'Voir Brief' };
   const LIENS = {
     inventaire: { href: 'NEXUS-Inventaire-Manager-v1.html', libelle: 'Voir le contrôle inventaire' },
+    // DIR-2 (b1) : le lien des alertes critiques dit la vérité : la page de contrôle ne lit aucun paramètre et s'ouvre sur le quart du jour.
+    inventaireCritiques: { href: 'NEXUS-Inventaire-Manager-v1.html', libelle: 'Ouvrir le contrôle inventaire' },
     verify: { href: 'NEXUS-Verify-v1.html', libelle: 'Voir Verify' },
     missions: { href: 'NEXUS-Missions-v1.html', libelle: 'Voir Missions' },
     rappels: { href: 'NEXUS-Parametres-Rappels-v1.html', libelle: 'Voir les rappels' },
@@ -48,7 +51,7 @@
     // 1. Risques avérés
     const aCorriger = etats.filter(function (x) { return x.classe === 'corriger'; });
     if (aCorriger.length) ajouter('risque', liste(aCorriger.map(function (x) { return x.nom; })), liste(aCorriger.map(function (x) { return x.nom; })) + ' : à corriger.', lienDomaines(aCorriger));
-    if (e.alertesInvCritiques > 0) ajouter('risque', 'Inventaire', e.alertesInvCritiques + ' alerte' + pl(e.alertesInvCritiques, '', 's') + ' d\'inventaire critique' + pl(e.alertesInvCritiques, '', 's') + ' ouverte' + pl(e.alertesInvCritiques, '', 's') + '.', LIENS.inventaire);
+    if (e.alertesInvCritiques > 0) { ajouter('risque', 'Inventaire', e.alertesInvCritiques + ' alerte' + pl(e.alertesInvCritiques, '', 's') + ' d\'inventaire critique' + pl(e.alertesInvCritiques, '', 's') + ' ouverte' + pl(e.alertesInvCritiques, '', 's') + ', tous jours confondus.', LIENS.inventaireCritiques); lignes[lignes.length - 1].note = NOTE_INVENTAIRE; }
 
     // 2. Vigilance
     const anomaliesConfirmees = etats.filter(function (x) { return x.classe === 'attention' && x.libelle === 'Anomalie confirmée'; });

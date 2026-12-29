@@ -747,6 +747,7 @@
   .priorites-chevron{flex:0 0 auto; color:var(--text-dim); font-size:14px;}
   .priorites-sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;}
   .priorites-texte{flex:1 1 auto; font-size:13px; line-height:1.4;}
+  .priorites-note{display:block; font-size:11px; line-height:1.35; color:var(--text-dim); margin-top:2px;}
   .priorites-echeance{flex:0 0 auto; font-size:11px; color:var(--text-dim);}
   .reprise-bloc[hidden]{display:none;}
   .reprise-depuis{flex:0 0 auto; font-size:11px; color:var(--text-dim);}
@@ -1975,9 +1976,9 @@
 <script defer src="nexus-secteurs-catalogue.js?v=20261217-retrait"></script>
 <script defer src="nexus-risques-moteur.js?v=20261217fdj"></script>
 <script defer src="nexus-risques-donnees.js?v=20261217fdj"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261229d2"></script>
 <script defer src="nexus-pulse-etats.js?v=20261217-retrait"></script>
-<script defer src="nexus-pulse-priorites.js?v=20261214v4"></script>
+<script defer src="nexus-pulse-priorites.js?v=20261229d2"></script>
 <script defer src="nexus-pulse-pilotage.js?v=20261213i1"></script>
 <script defer src="nexus-pulse-reprise.js?v=20261213e1"></script>
 <script defer src="nexus-forfait.js?v=20261213f1"></script>
@@ -2162,7 +2163,7 @@
       return;
     }
     // Ligne squelette (domaine en attente) : un fantôme de la hauteur d'une ligne, jamais un lien ni un texte lu par un lecteur d'écran (voir nexus-pulse-priorites.js).
-    ul.innerHTML = p.lignes.map(l => l.attente ? '<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Lecture en cours…</span></li>' : `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}"><span class="priorites-sr">${echapTexte(l.natureLibelle)} : </span>${echapTexte(l.domaine || l.natureLibelle)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`).join('');
+    ul.innerHTML = p.lignes.map(l => l.attente ? '<li><span class="priorites-ligne nsk" data-k="block" aria-hidden="true">Lecture en cours…</span></li>' : `<li><a class="priorites-ligne" href="${echapTexte(l.lien)}" title="${echapTexte(l.libelleLien)}"><span class="priorites-nature priorites-nature-${echapTexte(l.nature)}"><span class="priorites-sr">${echapTexte(l.natureLibelle)} : </span>${echapTexte(l.domaine || l.natureLibelle)}</span><span class="priorites-icone" aria-hidden="true">${iconeModuleParLien(l.lien)}</span><span class="priorites-texte">${echapTexte(l.texte)}${l.note ? `<small class="priorites-note">${echapTexte(l.note)}</small>` : ''}</span>${l.echeance ? `<span class="priorites-echeance">${echapTexte(l.echeance)}</span>` : ''}<span class="priorites-chevron" aria-hidden="true">›</span></a></li>`).join('');
     plus.textContent = p.tronque ? `${p.total - p.lignes.length} autre${p.total - p.lignes.length > 1 ? 's' : ''} dans Brief` : '';
   }
 
@@ -2239,17 +2240,10 @@
   // meilleure d'entre elles en euros (candidatsDisponibles est déjà trié
   // par impact_eur décroissant, voir calculerCandidatsHome) — le dirigeant
   // voit immédiatement l'enjeu réel plutôt qu'un dénombrement.
-  const SEUIL_AFFICHAGE_COCKPIT = 9;
-  function descriptionCockpitHome(nbPriorites, nbASurveiller, meilleureOpportunite) {
-    const lignes = [];
-    const parts = [];
-    if (nbPriorites > 0) parts.push(`<span style="color:var(--red);">${nbPriorites > SEUIL_AFFICHAGE_COCKPIT ? SEUIL_AFFICHAGE_COCKPIT + '+' : nbPriorites} priorité${nbPriorites > 1 ? 's' : ''}</span>`);
-    if (nbASurveiller > 0) parts.push(`<span style="color:var(--amber);">${nbASurveiller > SEUIL_AFFICHAGE_COCKPIT ? SEUIL_AFFICHAGE_COCKPIT + '+' : nbASurveiller} à surveiller</span>`);
-    if (parts.length) lignes.push(parts.join(' · '));
-    if (meilleureOpportunite > 0) lignes.push(`<span style="color:var(--green);">Meilleure opportunité : +${Math.round(meilleureOpportunite).toLocaleString('fr-FR')} €</span>`);
-    if (!lignes.length) return 'Rien à analyser pour l’instant';
-    return lignes.join('<br>');
-  }
+  // DIR-2 (a1, arbitrage du gérant du 29/12) : le favori Cockpit ne compte plus rien. Aucun chiffre, aucun badge : une description fixe, identique dans tous les états
+  // (urgences présentes, aucune urgence, lecture en échec). Le chiffre des urgences vit dans le Cockpit, son seul endroit (Article 11) ; l'ancien texte (priorités du Conseiller, message de repos quand la lecture échouait)
+  // disait autre chose que le Cockpit, et un échec de lecture s'affichait comme « tout va bien ».
+  const DESCRIPTION_FAVORI_COCKPIT = 'Urgences et interventions du jour';
 
   // ------------------------------------------------------------
   // Raccourcis configurables (10/08/2026, demande de Frédéric — vision du
@@ -2269,7 +2263,7 @@
   const { RACCOURCIS_CATALOGUE, RACCOURCIS_DEFAUT, MAX_RACCOURCIS } = NexusRaccourcisCatalogue;
 
   function descriptionRaccourci(href, ctx) {
-    if (href === 'NEXUS-Cockpit-v2.html') return descriptionCockpitHome(ctx.nbPriorites, ctx.nbASurveiller, ctx.meilleureOpportunite);
+    if (href === 'NEXUS-Cockpit-v2.html') return DESCRIPTION_FAVORI_COCKPIT;
     if (href === 'NEXUS-Verify-v1.html') return ctx.controlesVerify == null ? 'Contrôle caisse et écarts' : (ctx.controlesVerify > 0 ? `<span style="color:var(--amber);">${ctx.controlesVerify} contrôle${ctx.controlesVerify > 1 ? 's' : ''}</span> à effectuer` : `<span style="color:var(--green);">Audits du jour à jour</span>`);
     if (href === 'NEXUS-Tempo-v2.html') return descriptionTempoHome(ctx.constatLitresTempo);
     if (href === 'NEXUS-Produits-v1.html') return ctx.nbRecommandations > 0 ? `<span style="color:var(--cyan);">${ctx.nbRecommandations} priorité${ctx.nbRecommandations > 1 ? 's' : ''} produit${ctx.nbRecommandations > 1 ? 's' : ''}</span> aujourd’hui` : 'Aucune priorité produit aujourd’hui';
