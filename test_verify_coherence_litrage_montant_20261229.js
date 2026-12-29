@@ -44,6 +44,7 @@ const Q = '2026-12-28';
 const base = (o) => Object.assign({ litres: { go: 0, sp95: 0, gnr: 0 }, montantPiste: null, tarifs: T, dateQuart: Q }, o);
 
 // ============ A. Le moteur : seuils, signe, tarifs, GNR, litrage indicatif, textes ============
+const texteCartes = (r) => { const c = r.cartes; return [c.attendu, c.saisi, c.ecart, c.ecartPourcent, c.seuil].concat(c.litrages.map(x => `${x.nom} ${x.indicatif} ${x.saisi}`), c.tarifs.map(x => `${x.nom} ${x.prix} ${x.dateEffet}`)).join(' | '); };
 function suiteMoteur(M) {
   const C = (o) => M.controlerCoherenceLitrageMontant(base(o));
   return suite((t) => {
@@ -86,23 +87,22 @@ function suiteMoteur(M) {
     const g1 = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 300, tarifs: T }));
     t('10 GNR à 0 L avec un tarif GNR : 0 € dans le total, absent du détail', () => {
       assert.strictEqual(g1.etat, 'alerte'); assert.strictEqual(g1.montantAttenduCts, 17000);
-      assert.ok(!g1.detail.join(' ').includes('GNR'), g1.detail.join(' '));
+      assert.ok(!texteCartes(g1).includes('GNR'), texteCartes(g1));
     });
     // Litrage non corrigé après correction du montant : montant corrigé pour GO 1 200 L et SP95 800 L, le litrage SP95 saisi reste à 1 800 L.
     const att = Math.round(1200 * 1.7 * 100) + Math.round(800 * 1.95 * 100);
     const lc = M.controlerCoherenceLitrageMontant(base({ litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: att / 100 }));
-    t('11 litrage non corrigé : alerte, SP95 en tête, 800 L à 1 L près', () => {
+    t('11 litrage non corrigé : alerte, SP95 présent, 800 L à 1 L près (sans notion de tête : l\'ordre d\'affichage est celui du catalogue)', () => {
       assert.strictEqual(lc.etat, 'alerte');
-      const l = lc.detail.find(x => x.startsWith('Litrage qui expliquerait'));
-      const m = /: (\w+) environ ([\d ]+) L au lieu de ([\d ]+) L/.exec(l);
-      assert.ok(m, l); assert.strictEqual(m[1], 'SP95');
-      assert.ok(Math.abs(Number(m[2].replace(/ /g, '')) - 800) <= 1, l);
+      const x = lc.cartes.litrages.find(l => l.cle === 'sp95');
+      assert.ok(x, JSON.stringify(lc.cartes.litrages));
+      assert.ok(Math.abs(Number(x.indicatif.replace(/[^\d]/g, '')) - 800) <= 1, x.indicatif);
     });
     const neg3 = M.controlerCoherenceLitrageMontant(base({ litres: { go: 1000, sp95: 100, gnr: 0 }, montantPiste: 1000 }));
     t('12 un litrage indicatif négatif n\'est pas montré', () => {
       assert.strictEqual(neg3.etat, 'alerte');
-      const l = neg3.detail.find(x => x.startsWith('Litrage qui expliquerait')) || '';
-      assert.ok(/Gasoil/.test(l) && !/SP95/.test(l), l); assert.ok(!/-\d/.test(l), l);
+      const l = neg3.cartes.litrages.map(x => x.nom + ' ' + x.indicatif).join(' ; ');
+      assert.ok(/Gasoil/.test(l) && !/SP95/.test(l), l); assert.ok(!/-\d|\u2212/.test(l), l);
     });
     // Montant absent, litrages absents
     t('15 montant vide : non applicable', () => assert.strictEqual(C({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: null }).etat, 'non_applicable'));
@@ -118,18 +118,18 @@ function suiteMoteur(M) {
     const r = M.controlerCoherenceLitrageMontant(base({ litres: { go: 1200, sp95: 1800, gnr: 0 }, montantPiste: 4005 }));
     t('25 rien de perdu : montants, pourcentage, seuil, prix, dates', () => {
       assert.strictEqual(r.etat, 'alerte');
-      const tout = [r.titre, r.phrase, r.consigne].concat(r.detail).join(' | ');
+      const tout = [r.titre, r.phrase, r.consigne, texteCartes(r), M.rendreBlocCoherenceHtml(r, 'x')].join(' | ');
       ['5 550,00 €', '4 005,00 €', '1 545,00 €', '38,6 %', '200,25 €', '5 %', '100 €', '1,700 €/L', '1,950 €/L', '01/12/2026', '1 800 L', '1 200 L'].forEach(x => assert.ok(tout.includes(x), 'absent : ' + x));
-      assert.ok(r.detail.some(x => x.startsWith('Seuil')), 'seuil absent du détail');
+      assert.ok(r.cartes.seuil.startsWith('Alerte au-delà de 200,25 €'), 'seuil absent des cartes');
     });
     // Rendu replié par défaut (23, 28)
     const html = M.rendreBlocCoherenceHtml(r, 'detail-x');
     t('23 rendu : titre, phrase, consigne visibles ; détail masqué ; lien replié', () => {
-      assert.ok(html.includes('<ul class="coh-detail" id="detail-x" hidden>'), 'détail non masqué');
+      assert.ok(html.includes('<div class="coh-detail" id="detail-x" hidden>'), 'détail non masqué');
       assert.ok(/aria-expanded="false" aria-controls="detail-x"/.test(html));
-      const visible = html.replace(/<ul class="coh-detail"[\s\S]*<\/ul>/, '');
+      const visible = html.slice(0, html.indexOf('<div class="coh-detail"'));
       assert.ok(visible.includes(r.titre) && visible.includes(r.phrase) && visible.includes(r.consigne));
-      assert.ok(!visible.includes('Seuil d'));
+      assert.ok(!visible.includes('Alerte au-delà'));
       assert.ok(html.includes('type="button"'));
     });
     t('28 chaque rendu est replié (un recalcul referme le détail)', () => {
@@ -149,14 +149,15 @@ function suiteMoteur(M) {
       assert.strictEqual(M.basculerDetailCoherence(lien), false);
       assert.strictEqual(lien.attrs['aria-expanded'], 'false'); assert.strictEqual(lien.textContent, 'Voir le détail du calcul'); assert.ok('hidden' in cible.attrs);
     });
-    t('24b le détail contient les six éléments', () => {
-      const d = r.detail.join(' | ');
-      ['Montant attendu :', 'Montant saisi :', 'Écart :', "Seuil d'alerte :", 'Litrage qui expliquerait', 'Prix de vente utilisés :'].forEach(x => assert.ok(d.includes(x), x));
+    t('24b les cartes contiennent les six éléments', () => {
+      const c = r.cartes;
+      assert.ok(c.attendu && c.saisi && c.ecart && c.ecartPourcent && c.seuil && c.litrages.length && c.tarifs.length);
+      ['Attendu', 'Saisi', 'Écart', 'Litrages possibles', 'Tarifs en vigueur depuis le'].forEach(x => assert.ok(html.includes(x), x));
     });
-    t('texte « moins » / « plus » écrit, signe jamais seul', () => {
-      assert.ok(/Écart : moins 1 545,00 € \(moins 38,6 %\)/.test(r.detail.join('|')));
+    t('signe de l\'écart : moins (signe −) ou plus, la phrase du bloc replié dit « inférieur » ou « supérieur »', () => {
+      assert.strictEqual(r.cartes.ecart, '\u22121 545,00 €'); assert.strictEqual(r.cartes.ecartPourcent, '(\u221238,6 %)'); assert.ok(r.phrase.includes('inférieur'));
       const p = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 500 }));
-      assert.ok(/Écart : plus 330,00 € \(plus 66,0 %\)/.test(p.detail.join('|')), p.detail.join('|'));
+      assert.strictEqual(p.cartes.ecart, '+330,00 €'); assert.strictEqual(p.cartes.ecartPourcent, '(+66,0 %)'); assert.ok(p.phrase.includes('supérieur'));
     });
   });
 }
@@ -180,12 +181,12 @@ const MUTANTS_MOTEUR = [
   ['montant vide traité comme 0 (15)', "if (montant === null || !concernes.length) return { etat: 'non_applicable' };", "if (!concernes.length) return { etat: 'non_applicable' };"],
   ['attendu à 0 comparé au montant saisi quand aucun litrage (16)', "if (montant === null || !concernes.length) return { etat: 'non_applicable' };", "if (montant === null) return { etat: 'non_applicable' };"],
   ['erreur de lecture avalée (22)', 'if (e.tarifsErreur) {', 'if (false) {'],
-  ['seuil absent du détail (25)', "      `Seuil d'alerte : ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum)`,\n", ''],
-  ['détail visible par défaut (23)', '<ul class="coh-detail" id="${id}" hidden>', '<ul class="coh-detail" id="${id}">'],
+  ['seuil retiré des cartes (25)', "      seuil: `Alerte au-delà de ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum).`,\n", ''],
+  ['détail visible par défaut (23)', '<div class="coh-detail" id="${id}" hidden>', '<div class="coh-detail" id="${id}">'],
   ['état ouvert conservé : lien rendu déplié (28)', 'aria-expanded="false" aria-controls="${id}"', 'aria-expanded="true" aria-controls="${id}"'],
-  ['un des six éléments retiré du détail (24)', '      `Montant saisi : ${eurosDepuisCentimes(saisiCts)}`,\n', ''],
+  ['carte Saisi retirée des cartes (24)', "      saisi: eurosDepuisCentimes(saisiCts),\n", ''],
   ['bascule sans mise à jour de aria-expanded (24)', "lien.setAttribute('aria-expanded', ouvre ? 'true' : 'false');", ''],
-  ['mot « moins » remplacé par un signe seul', "const mot = ecartCts < 0 ? 'moins' : 'plus';", "const mot = ecartCts < 0 ? '-' : '+';"],
+  ['signe de l\'écart retiré (24c)', "const signe = ecartCts < 0 ? '\\u2212' : '+';", "const signe = '';"],
 ];
 MUTANTS_MOTEUR.forEach(([nom, de, vers]) => {
   exigerRouge('moteur : ' + nom, suiteMoteur(charger(muter(SRC_MOTEUR, de, vers)).NexusVerifyMoteur));

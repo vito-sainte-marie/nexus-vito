@@ -38,8 +38,37 @@
   .coherence[data-etat="alerte"]{background:var(--t-amber-dim); border:1px solid var(--t-amber); border-radius:8px; padding:8px 10px; color:var(--t-text);}
   .coherence .coh-titre{color:var(--t-amber); font-weight:700;}
   .coherence .coh-lien{display:inline-flex; align-items:center; min-height:44px; min-width:44px; margin-top:6px; padding:0 14px; border-radius:8px; border:1px solid var(--t-amber); background:transparent; color:var(--t-amber); font:600 11px var(--mono); cursor:pointer;}
-  .coherence .coh-detail{margin:6px 0 0; padding-left:16px; color:var(--t-text);}
+  /* VERIFY-COHERENCE-DETAIL-CARTES : détail en cartes (maquette docs/conception/maquettes/verify-coherence-detail-cartes-2026-12-29.html). Jetons --t-* seulement. */
+  .coherence .coh-detail{margin:6px 0 0;}
   .coherence .coh-detail[hidden]{display:none;}
+  .coherence .coh-cartes{display:flex; flex-wrap:wrap; gap:4px;}
+  .coherence .coh-carte{background:var(--t-panel); border:1px solid var(--t-line); border-radius:8px; padding:8px 6px; min-width:0;}
+  /* Les trois cartes tiennent sur une ligne dès 390 px ; plus étroit, ou avec un montant à six chiffres, elles passent à la ligne sans rien couper. */
+  .coherence .coh-cartes .coh-carte{flex:1 1 84px; min-width:max-content;}
+  .coherence .coh-ligne-lib{display:flex; align-items:center; justify-content:space-between; min-height:18px;}
+  .coherence .coh-lib{display:block; font-size:11px; color:var(--t-mid); line-height:1.3;}
+  .coherence .coh-nb{display:block; margin-top:2px; font-family:var(--mono); font-size:12px; font-weight:600; line-height:1.3; color:var(--t-text); white-space:nowrap;}
+  .coherence .coh-nb-ecart{color:var(--t-amber);}
+  .coherence .coh-pct{display:block; font-family:var(--mono); font-size:11px; line-height:1.3; color:var(--t-amber);}
+  .coherence .coh-carte-ecart .coh-ligne-lib{margin:-13px -6px -13px 0;}
+  .coherence .coh-info{flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; background:transparent; border:0; cursor:pointer; color:var(--t-mid); position:relative; z-index:1;}
+  .coherence .coh-info-i{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border:1px solid currentColor; border-radius:50%; font:italic 600 11px var(--mono);}
+  .coherence .coh-info:focus-visible, .coherence .coh-lien:focus-visible{outline:2px solid var(--t-text); outline-offset:2px;}
+  .coherence .coh-info[aria-expanded="true"]{color:var(--t-amber);}
+  .coherence .coh-seuil{margin-top:6px; padding:6px 8px; border-left:2px solid var(--t-amber); color:var(--t-text);}
+  .coherence .coh-seuil[hidden]{display:none;}
+  .coherence .coh-carte-lit{margin-top:6px; padding:8px 10px;}
+  .coherence .lit-liste{list-style:none; margin:4px 0 0;}
+  .coherence .lit-ligne{display:flex; align-items:baseline; gap:8px; padding:2px 0;}
+  .coherence .lit-nom{flex:none; min-width:52px; color:var(--t-text); font-weight:600;}
+  .coherence .lit-val{font-size:13px; font-weight:600; color:var(--t-text);}
+  .coherence .lit-saisi{margin-left:auto; font-size:11px; color:var(--t-mid);}
+  .coherence .coh-indic{margin-top:4px; font-size:11px; color:var(--t-mid);}
+  .coherence .coh-prix{margin-top:6px; padding-top:6px; border-top:1px solid var(--t-line); font-size:11px; color:var(--t-mid);}
+  .coherence .coh-prix-liste{list-style:none;}
+  .coherence .coh-ligne{margin:0;}
+  .coherence .coh-prix p{margin:0;}
+  .coherence .coh-prix-liste{margin:2px 0 0;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{display:flex; justify-content:center; min-height:100vh;}
   .phone{width:100%; max-width:460px; min-height:100vh; display:flex; flex-direction:column; border-left:1px solid var(--hairline); border-right:1px solid var(--hairline); padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);}
@@ -492,7 +521,7 @@
 <!-- v2.268 : logique transversale de cycle de vie d'un écart (cadrage
      "Analyse des écarts") — chargée avant nexus-verify-moteur.js. -->
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-verify-moteur.js?v=20261229-coh"></script>
+<script src="nexus-verify-moteur.js?v=20261229-dc"></script>
 <!-- Contrôle de cohérence litrage / montant (VERIFY-COHERENCE-LITRAGE-MONTANT) : la résolution du tarif actif est celle du moteur Carburants
      (resoudreTarifActifParmi), chargée ici pour être appelée et jamais recopiée. Le moteur est pur (aucun DOM, aucune requête, aucun minuteur
      au chargement, prouvé par test). nexus-verify-tarifs-donnees.js fait la seule lecture : les tarifs à la date du quart, bornée par cette date. -->
@@ -2745,6 +2774,13 @@
     document.addEventListener('click', (e) => {
       const lien = e.target.closest && e.target.closest('[data-coh-lien]');
       if (lien) NexusVerifyMoteur.basculerDetailCoherence(lien);
+      const info = e.target.closest && e.target.closest('[data-coh-info]');
+      if (info) NexusVerifyMoteur.basculerSeuilCoherence(info);
+    });
+    // Échap referme la phrase du seuil ouverte par le bouton ⓘ.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      NexusVerifyMoteur.fermerSeuilsCoherence(document);
     });
     // FIN COHERENCE-LITRAGE-MONTANT
 
