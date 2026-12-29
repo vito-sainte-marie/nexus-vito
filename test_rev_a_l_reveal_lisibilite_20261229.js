@@ -224,7 +224,10 @@ epreuve('T10 : aucune page gelée ne porte l\'adhésion ; les pages Reveal non g
 
 // ---- Chromium : CSS, contrastes, lignes ----
 async function chromium() {
-  let pw; try { pw = require('playwright'); } catch (e) { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
+  let pw;
+  try { pw = require('playwright'); } catch (e) {
+    try { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); } catch (e2) { console.log('SKIP couche Chromium : Playwright indisponible (les épreuves de source ont tourné)'); return; }
+  }
   const nav = await pw.chromium.launch();
   const decl = (o) => Object.keys(o).map((k) => k + ':' + o[k]).join(';');
   // Variables RÉELLES de la page : premier :root du <style> + alias --t-* de la page, puis le thème Jour de nexus-theme.js.
