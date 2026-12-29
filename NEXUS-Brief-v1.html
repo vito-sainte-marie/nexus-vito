@@ -347,6 +347,16 @@
   .risque-action{color:var(--cyan); font-size:11.5px; margin-top:4px; display:block;}
   .risque-meta{color:var(--text-dim); font-family:var(--mono); font-size:10px; margin-top:4px; display:block;}
   /* DIR-1 : bandeau des signaux enregistrés et marque « Ancien » sur la carte. Jetons de la page seulement. */
+  /* Gouttière : même 20 px latéraux que les cartes (.section) ; le bandeau ne déborde plus de la colonne. */
+  #bandeauSignaux{padding:12px 20px 0; box-sizing:border-box;}
+  #bandeauSignaux:empty{padding:0;}
+  /* Le bouton flottant « Vue bureau » (nexus-desktop.js, dès 900 px, 18 px du bas et du bord droit, 124 x 40 px) ne doit jamais recouvrir le bouton de
+     mise à jour : sur grand écran le bouton passe sous le texte, à gauche (loin du coin droit) et le bas de page garde une réserve. À retirer avec REV-0. */
+  @media (min-width:900px){
+    .signaux-bandeau{justify-content:flex-start;}
+    .signaux-bandeau .signaux-texte{flex:1 1 100%;}   /* le bouton passe sous le texte, à gauche : jamais dans le coin du bouton flottant */
+    #briefFooter{padding-bottom:84px;}
+  }
   .signaux-bandeau{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:12px; font-size:13px; line-height:1.45; margin:0 0 10px; color:var(--green); background:var(--green-dim);}
   .signaux-bandeau[data-niveau="att"]{color:var(--amber); background:var(--amber-dim);}
   .signaux-bandeau[data-niveau="rouge"]{color:var(--red); background:rgba(var(--red-rgb),0.12);}
