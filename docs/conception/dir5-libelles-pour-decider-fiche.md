@@ -140,6 +140,8 @@ Une définition n'est jamais portée par un attribut `title` seul. Elle s'ouvre 
 - le texte vient de `nexus-definitions.js` quand une entrée validée existe ; sinon, aucun ⓘ n'est posé (la règle du module : « un identifiant inconnu rend null, jamais un texte de repli ») : les `title` listés ci-dessus qui n'ont pas d'entrée validée restent à valider par le gérant avant d'être transformés (Q5) ;
 - le focus visible est un contour de 2 px (déjà dans Verify).
 
+Mesure du contour de focus (Chromium, rectangle du contour contre rectangle du texte du libellé, focus posé sur les quatre cadres, Nuit et Jour, 390 et 1 280 px) : 8 px entre le libellé et le bouton, soit 4 px de dégagement entre la fin du texte et le contour (2 px de trait plus 2 px de décalage), aucun recouvrement dans les huit cas. Une première version de la maquette, sans cette marge, laissait le contour recouvrir la fin du libellé (relevé par Guardian à 1 280 px en Jour) ; la règle `margin-left:8px` du bouton ⓘ fait désormais partie de la règle de la section 9.2.
+
 La maquette montre les quatre états (Nuit 390 px fermé et ouvert, Jour 1 280 px fermé avec focus et ouvert) sur un exemple fictif qui porte aussi les libellés des points 3, 4 et 5. Un composant partagé unique est à écrire dans `nexus-composants-pilotage.js` ou dans un petit fichier voisin pour ne pas copier `.coh-info` trois fois : décision au lot de code (Q6).
 
 ## 10. Découpage en lots de code proposé
