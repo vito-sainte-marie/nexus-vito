@@ -50,6 +50,9 @@ const fnReceptionModalSrc = extraireSync(html, 'renderReleveReceptionModal');
 // doublées — c'est leur texte que le cas 3bis vérifie.
 const fnEstVisiteRegulariseeSrc = extraireSync(html, 'estVisiteRegularisee');
 const fnEchapperTexteSrc = extraireSync(html, 'echapperTexte');
+// RECEPTION-ECART-DECISION : la modale appelle statutAfficheLigne et blocDecisionLigneHTML (vraies fonctions de la page).
+const fnStatutAfficheLigneSrc = extraireSync(html, 'statutAfficheLigne');
+const fnBlocDecisionSrc = extraireSync(html, 'blocDecisionLigneHTML');
 const fnUrlJustificatifSureSrc = extraireSync(html, 'urlJustificatifSure');
 const fnFormaterDateHeureFrSrc = extraireSync(html, 'formaterDateHeureFr');
 
@@ -112,6 +115,9 @@ function construireRenderReceptionModal(modal) {
     ${fnEstVisiteRegulariseeSrc}
     ${fnEchapperTexteSrc}
     ${fnUrlJustificatifSureSrc}
+    let MODALE_VISITE_RECEPTION = null;
+    ${fnStatutAfficheLigneSrc}
+    ${fnBlocDecisionSrc}
     return (${fnReceptionModalSrc});
   `;
   return new Function('document', 'NexusReceptionMoteur', prelude)(
