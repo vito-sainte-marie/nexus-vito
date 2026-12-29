@@ -1,8 +1,7 @@
 // REV-B (graphisme seulement) : zone « Situation aujourd'hui » de NEXUS-Carburants-Pilotage-v1.html (fiche docs/conception/rev-b-carburants-performance-fiche.md,
 // décision du gérant relayée par Guardian, commentaire 8183782358). Un mutant par cas : chaque épreuve est rejouée sur une copie MUTILÉE et doit rougir.
-// L'ANIMATION de REV-B n'est PAS dans ce lot : elle attend le code de REV-A. Le test T1 de la fiche (départ à 90 %) n'est donc pas écrit ici : il sera
-// réécrit selon les nouvelles règles (à l'ouverture, valeur réelle tout de suite ; après un nouveau relevé, pourcentage, litres et jauge ensemble en 450 ms au plus ;
-// mouvement réduit : aucun mouvement) avec l'animation. Aucune base, aucun réseau, aucune horloge ; rien ne dépend de origin/production.
+// L'ANIMATION de REV-B (ouverture sans mouvement, relevé qui change en 450 ms au plus) est couverte par test_rev_b_animation_niveau_20261229.js ; ce fichier ne garde que le graphisme.
+// Le test T1 d'origine (départ à 90 %) est réécrit là-bas selon les règles du gérant (commentaire 8183782358). Aucune base, aucun réseau, aucune horloge ; rien ne dépend de origin/production.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const PAGE = fs.readFileSync(path.join(__dirname, 'NEXUS-Carburants-Pilotage-v1.html'), 'utf8');
@@ -175,7 +174,7 @@ epreuve('T7 : l\'identité du carburant n\'est lue par aucune règle d\'alerte ;
   t('les trois identités sont des variables', () => assert(/gnr: 'var\(--carb-id-gnr\)'/.test(s) && /go: 'var\(--carb-id-go\)'/.test(s) && /sp95: 'var\(--carb-id-sp95\)'/.test(s)));
 }, [['halo de statut lit l\'identité', (s) => s.replace('.carb-carte2.statut-corriger{--halo-statut:0 0 16px color-mix(in srgb, var(--red) 28%, transparent);}', '.carb-carte2.statut-corriger{--halo-statut:0 0 16px color-mix(in srgb, var(--carb-couleur) 28%, transparent);}')],
   ['identité en dur', (s) => muter(s, "gnr: 'var(--carb-id-gnr)'", "gnr: '#F0575A'")]]);
-epreuve('Q6 : l\'ancienne jauge verticale (.carb-jauge*) n\'existe plus dans la page ; aucun @keyframes ajouté ; la page n\'est pas encore raccordée à Reveal (animation hors lot)', (t, mut) => {
+epreuve('Q6 : l\'ancienne jauge verticale (.carb-jauge*) n\'existe plus dans la page ; aucun @keyframes ajouté ; la page n\'est pas raccordée à Reveal (le mouvement du niveau appartient à la page : voir le test de l\'animation)', (t, mut) => {
   const s = mut ? mut(PAGE) : PAGE;
   t('jauge', () => assert(!/\.carb-jauge/.test(s) && !/carb-jauge/.test(s.replace(/id="jaugeLegende"/g, ''))));
   t('keyframes', () => assert(!/@keyframes/.test(s)));
