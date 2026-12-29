@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-reveal-socle>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -47,6 +47,8 @@
     --mono:'IBM Plex Mono',monospace;
     --sans:'IBM Plex Sans',sans-serif;
   }
+  /* REV-A : alias --t-* lus par nexus-skeleton.css (squelette de chargement) ; Nuit et Jour suivent --text-mid et --cyan. */
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{
@@ -381,11 +383,11 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261229-1100">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <link rel="stylesheet" href="nexus-brief-zones.css?v=20261214-1400">
 <link rel="stylesheet" href="nexus-brief-performance.css?v=20261206r4">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261229-1100">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
@@ -483,8 +485,8 @@
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script defer src="nexus-brief-objectifs.js?v=20261213rp1d"></script>
-<script defer src="nexus-skeleton.js?v=20261214-1200"></script>
-<script defer src="nexus-reveal.js?v=20261214-1200"></script>
+<script defer src="nexus-skeleton.js?v=20261229-1100"></script>
+<script defer src="nexus-reveal.js?v=20261229-1100"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ============================================================
