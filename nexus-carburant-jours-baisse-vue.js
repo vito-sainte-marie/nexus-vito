@@ -219,8 +219,15 @@
     return h;
   }
 
+  // Un seul écouteur par zone, posé une fois. La page rappelle `monter` à chaque changement de période sur la MÊME zone : un écouteur posé à chaque appel
+  // gardait le `res` de sa propre fois, et au clic les anciens cherchaient l'index d'un jour dans une liste qui n'est plus celle affichée
+  // (« reading 'jourSemaine' », une exception par appel antérieur). L'écouteur lit donc toujours le résultat COURANT de la zone.
   function brancher(racine, res, noms) {
+    racine._jbCourant = { res, noms };
+    if (racine._jbBranche) return;
+    racine._jbBranche = true;
     racine.addEventListener('click', ev => {
+      const res = racine._jbCourant.res, noms = racine._jbCourant.noms;
       const g = ev.target.closest && ev.target.closest('.jb-grp-btn');
       if (g && racine.contains(g)) {
         const ouvertG = g.getAttribute('aria-expanded') === 'true';
@@ -231,6 +238,7 @@
       const b = ev.target.closest && ev.target.closest('.jb-btn');
       if (!b || !racine.contains(b)) return;
       const li = b.parentNode, l = res.lignes[+li.getAttribute('data-i')];
+      if (!l) return;   // ligne introuvable : rien à ouvrir, aucune exception
       const panneau = racine.querySelector('.jb-panneau');
       const large = panneau && getComputedStyle(panneau).display !== 'none';
       const ouvert = b.getAttribute('aria-expanded') === 'true';
