@@ -203,7 +203,7 @@ const CUVES_VITO = {
 
   await testAsync('enregistrerCommandeHorsNexus : source=hors_nexus, confidence=fiable (une commande réelle passée ailleurs n\'est jamais "à confirmer")', async () => {
     const client = creerClientMock({ carburant_commandes: [{ data: { id: 'cmd-externe' }, error: null }] });
-    const r = await Donnees.enregistrerCommandeHorsNexus(client, 'vito-sainte-marie', { volumes: { go: 10000 }, total: 10000 });
+    const r = await Donnees.enregistrerCommandeHorsNexus(client, 'vito-sainte-marie', { volumes: { go: 10000 }, total: 10000, livraisonPrevueLe: '2026-12-31' });
     assert.strictEqual(r.ok, true);
     const insertAppel = client.appels.find(a => a.type === 'insert');
     assert.strictEqual(insertAppel.payload.source, 'hors_nexus');

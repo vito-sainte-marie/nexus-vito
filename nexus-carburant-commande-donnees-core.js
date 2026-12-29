@@ -954,13 +954,18 @@
   // Enregistre une commande passée EN DEHORS de NEXUS (§33) — évite qu'une
   // recommandation persistante et incorrecte continue de s'afficher alors
   // qu'une commande a bien été passée par un autre canal.
-  async function enregistrerCommandeHorsNexus(client, siteId, { volumes, total, dateCommande, livraisonPrevueLe, createdBy }) {
+  async function enregistrerCommandeHorsNexus(client, siteId, { volumes, total, dateCommande, livraisonPrevueLe, createdBy, aujourdhuiISO }) {
+    // Une commande déjà passée sans date de livraison ne serait pas comptée par le moteur (risque de double commande) :
+    // la date est obligatoire, valide, et jamais dans le passé quand l'appelant donne la date du jour.
+    const dateLiv = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise', message: 'Indiquez la date de livraison prévue.' };
+    if (aujourdhuiISO && dateLiv < aujourdhuiISO) return { ok: false, error: null, code: 'date_livraison_passee', message: 'La date de livraison ne peut pas être passée.' };
     const carburants = {};
     Object.entries(volumes || {}).forEach(([c, v]) => { carburants[c] = { volumeL: v }; });
     const { data, error } = await client.from('carburant_commandes').insert({
       site: siteId, statut: 'hors_nexus', source: 'hors_nexus', carburants, volume_total_l: total,
       confidence: 'fiable', proposee_le: dateCommande ? new Date(dateCommande).toISOString() : new Date().toISOString(),
-      livraison_prevue_le: livraisonPrevueLe || null, created_by: createdBy || null,
+      livraison_prevue_le: dateLiv, created_by: createdBy || null,
     }).select().single();
     if (error) { console.error('Enregistrement commande hors NEXUS:', error); return { ok: false, error }; }
     return { ok: true, commande: data };
