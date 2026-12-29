@@ -13,7 +13,7 @@ Le lot a trois volets, de l'ordre de risque le plus faible au plus fort : (1) et
 - Réserve cible : `reserveCibleJours` (moteur l.508) vaut 2 jours en cours de mois et **1 jour** en fin de mois (`RESERVE_CIBLE_JOURS_FIN_MOIS`, l.507). C'est elle qui donne `scenario.securiteL`.
 - `besoinCouvrantLivraisonSuivante` (moteur l.1396) : ventes prévues de la livraison retenue (incluse) à la livraison possible suivante (exclue), plus `scenario.securiteL`, moins le stock prévu au début du jour de livraison, plancher 0. **Il rend `null` quand l'écart ne dépasse pas l'écart ordinaire** (l.1404, `ecartLivraisonOrdinaireMaxJours`, l.1377), soit 3 jours pour lundi à vendredi : **un vendredi vers lundi n'est donc jamais « un pont »**, y compris en fin de mois.
 - L'appelant (moteur l.1496 à 1521) ne l'applique qu'aux états « sécurité » et « moment idéal », le plafonne à la capacité disponible (`capaciteDisponibleLivraison`, l.463) et garde le besoin historique en plancher.
-- `optimiserCommandeMultiCarburant` (l.866) : décision `attendre`, `commander`, ou `insuffisant_meme_optimise` (l.958) quand le total reste sous le minimum camion, avec un `motif` générique. La carte l'affiche dans « pourquoi » (page l.2776 à 2786) et sous le total (page l.3008). Texte actuel pour la cuve de l'exemple 2a : « Même optimisé, le besoin (4 500 L) reste sous le minimum de commande (5 000 L) — capacités disponibles insuffisantes, à vérifier manuellement. » **Il existe donc un motif, mais** sans date, sans prochain créneau, sans rupture estimée, et pas en tête de la carte : le lecteur voit « 0 L » et un état d'urgence.
+- `optimiserCommandeMultiCarburant` (l.866) : décision `attendre`, `commander`, ou `insuffisant_meme_optimise` (l.958) quand le total reste sous le minimum camion, avec un `motif` générique. La carte l'affiche dans « pourquoi » (page l.2776 à 2786) et sous le total (page l.3008). Texte actuel pour la cuve de l'exemple 2a : « Même optimisé, le besoin (4 500 L) reste sous le minimum de commande (5 000 L) , capacités disponibles insuffisantes, à vérifier manuellement. » **Il existe donc un motif, mais** sans date, sans prochain créneau, sans rupture estimée, et pas en tête de la carte : le lecteur voit « 0 L » et un état d'urgence.
 - Arrondi (l.788, `arrondirVolumeCommande`, et l.1691 pour le plafond) : millier inférieur par défaut, **supérieur** si la réserve n'est pas tenue (marge de sécurité négative), capacité disponible arrondie au millier inférieur. **Cette règle n'est pas modifiée par ce lot.**
 - Pas de message « couverture du pont insuffisante » ni de champ `manqueCouverturePontL` dans le dépôt (recherche faite).
 
@@ -66,6 +66,30 @@ Variante de rédaction équivalente, pour Guardian : « en fin de mois, le besoi
 L'état affiché ne change pas (« moment idéal » le jeudi, « sécurité » le vendredi). **Hors fin de mois, 64 simulations (quatre débuts de mois, huit niveaux de stock, deux cuves) donnent exactement les mêmes volumes, états et stocks avant et après.**
 
 **Ce qui ne change pas :** le mode fin de mois (5 jours, `viserCamionComplet = !modeFinDeMois`), la réserve d'un jour, l'arrondi (note du point 1 de la section 1), le minimum camion, le plafond de capacité, `ecartLivraisonOrdinaireMaxJours`, `creneauAvantPont`, la règle de DIR-4b (commande en cours datée), `optimiserCommandeMultiCarburant`, le régime « pont de mois ».
+
+### Rejeu des dix scénarios de l'audit de Guardian (commentaire 8202063956)
+
+Son script de simulation (stock de fin de jour, ordre à 8 h si l'état est « moment idéal » ou « sécurité », livraison le matin, camion complet hors fin de mois) est **relu et rejoué hors du dépôt** avec une variante DIR-4d ajoutée (la règle du volet 3 sur copie en mémoire ; les volets 1 et 2 ne changent aucun volume). Critères repris à l'identique : **rupture** = stock de fin de jour sous 0, **jours sous réserve** = stock de fin de jour sous 2 fois la moyenne vendue sur 28 jours. Moteur de `origin/production` au `427e9340` (Guardian a mesuré sur `5ea1f77c`).
+
+| Scénario (cuve, ventes par jour) | production : jours de rupture / sous réserve | DIR-4d : jours de rupture / sous réserve |
+|---|---|---|
+| S1 (28 000 L, 3 500 L) | 0 / 2 | 0 / 2 |
+| S2 (28 000 L, 2 000 L) | 0 / 1 | 0 / 1 |
+| S3 (28 000 L, 6 000 L) | 0 / 8 | 0 / 8 |
+| S4 (15 000 L, 3 500 L) | 2 / 13 | 2 / 13 |
+| S5 (28 000 L, 3 000 L, week-end fort) | 0 / 2 | 0 / 2 |
+| S6 (28 000 L, 3 500 L, station fermée les fériés) | 0 / 5 | 0 / 5 |
+| S7 (28 000 L, 3 500 L, mai 2027) | 0 / 0 | 0 / 0 |
+| S8 (28 000 L, 3 500 L, juillet 2027) | 0 / 0 | 0 / 0 |
+| S9 (28 000 L, 3 500 L, fin avril, fériés 06 et 07/05) | **1 / 6** | **0 / 4** |
+| S10 (12 000 L, 4 500 L) | 6 / 24 | 6 / 24 |
+
+- **Mes chiffres pour la variante `production` sont ceux de Guardian** : ruptures en S4 (2 jours), S9 (1 jour) et S10 (6 jours), aucune ailleurs. Aucun écart à expliquer. La base diffère (`427e9340` contre `5ea1f77c`), pas les fonctions de commande.
+- **DIR-4d ne change que S9** : la rupture du week-end de fin avril disparaît (la commande du jeudi 29/04 passe de 5 000 à 9 000 L), les jours sous réserve passent de 6 à 4. Nombre de commandes et litres commandés au total identiques dans les dix scénarios (par exemple S9 : 7 commandes, 98 000 L dans les deux variantes) : la règle déplace des litres, elle n'en ajoute pas sur la période.
+- S9 avec le 1er mai férié ajouté (limite signalée par Guardian) : mêmes chiffres, 1 / 6 puis 0 / 4.
+- **S4 et S10 gardent leurs ruptures** : la cuve (15 000 L et 12 000 L) ne permet pas de couvrir le pont ; aucun volume ne l'évite. C'est exactement ce que les volets 1 et 2 doivent dire : un message, pas une commande de plus. À vérifier par l'épreuve de la section suivante, qui devra les voir signalés.
+- À titre de comparaison, la variante DIR-4c de Guardian améliore S6 (jours sous réserve de 5 à 1) et pas S9 : DIR-4d ne traite pas S6 (station fermée les fériés), qui reste sous la réserve sans rupture.
+- Le script lui-même reste **hors du dépôt** ; l'épreuve de la section suivante le réécrira, sans le copier tel quel.
 
 ## 5. Épreuve de non-régression demandée (décrite, non écrite)
 
