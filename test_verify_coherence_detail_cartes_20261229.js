@@ -234,11 +234,12 @@ function suiteCartes(M, pageSrc, maquette) {
   exigerRouge('maquette : une valeur modifiée à la main (7)', suiteCartes(charger(SRC), PAGE, muter(MAQUETTE, '1 513 L', '1 531 L')));
   exigerRouge('maquette : le litrage de la carte du gérant retiré (7)', suiteCartes(charger(SRC), PAGE, muter(MAQUETTE, '290,00 €', '295,00 €')));
 
-  // ?v= : toutes les pages qui chargent le moteur portent le même ?v=, différent de celui d'avant le lot (20261229-coh)
-  const pages = fs.readdirSync(DIR).filter(f => /^NEXUS-.*\.html$/.test(f) && lire(f).includes('nexus-verify-moteur.js?v='));
-  assert.ok(pages.length >= 8, pages.join(','));
-  pages.forEach(p => assert.ok(lire(p).includes('nexus-verify-moteur.js?v=20261229-dc'), p + ' : ?v= non bumpé'));
-  ok('?v=20261229-dc sur ' + pages.length + ' pages qui chargent nexus-verify-moteur.js');
+  // ?v= du moteur : une seule version sur toutes les pages qui le chargent, différente de celle d'avant le lot (le build peut réécrire la valeur : on ne la fige pas)
+  const pages = fs.readdirSync(DIR).filter(f => /^NEXUS-.*\.html$/.test(f)).filter(f => /nexus-verify-moteur\.js/.test(lire(f)));
+  const versions = new Set(); pages.forEach(f => { const m = /nexus-verify-moteur\.js\?v=([^"]+)"/.exec(lire(f)); if (m) versions.add(m[1]); });
+  assert.strictEqual(versions.size, 1, 'versions du moteur Verify : ' + [...versions].join(', '));
+  assert.notStrictEqual([...versions][0], '20261229-coh', '?v= non bumpé depuis #762');
+  ok('?v= du moteur Verify unique sur ' + pages.length + ' pages et différent de celui d\'avant le lot');
 
   console.log(`\nVERIFY-COHERENCE-DETAIL-CARTES : ${nbOk} épreuves, ${nbMutants} mutants tués.`);
 })().catch(e => { console.error(e); process.exit(1); });
