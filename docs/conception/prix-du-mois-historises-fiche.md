@@ -34,7 +34,18 @@ DÉCLARÉ (Guardian, lecture en Production sur GO du gérant) : `carburant_tarif
 - Carte « Rappel du 1ᵉʳ du mois », `NEXUS-App-v1.html` l.4461 à 4552. Affichée si `estNiveauManager` (rôle `manager` ou `gerant`, l.4204) et pas `consultation_externe` (l.4461).
 - Bouton « Enregistrer les prix du mois » : l.4499 (balisage) et l.4503 à 4529 (écouteur). Trois champs texte, `numFR` (l.4466) accepte virgule et point.
 - Écriture : un `upsert` de `station_config` avec `onConflict: 'site'` (l.4514-4517), le mois pris par `new Date().toISOString().slice(0, 7)` (l.4535).
-- **Défaut relevé** : ce mois est calculé en UTC. À 20 h le dernier jour du mois, en Martinique (UTC moins 4), l'Accueil croit déjà être le mois suivant. Verify et Paramètres Station calculent le mois en heure locale (`moisCourantLocal`, `NEXUS-Verify-v1.html` l.2599 ; `moisCourantISO`, `NEXUS-Parametres-Station-v1.html` l.3037). Trois écrans, deux définitions du mois.
+- **Défaut relevé** : ce mois est calculé en UTC. À 20 h le dernier jour du mois, en Martinique (UTC moins 4), l'Accueil croit déjà être le mois suivant. **Le mois est calculé de cinq façons dans le dépôt** :
+
+  | Écran | Fichier : ligne | Façon de calculer |
+  |---|---|---|
+  | Accueil (carte de rappel) | `NEXUS-App-v1.html` l.4535 | UTC : `new Date().toISOString().slice(0, 7)` |
+  | Verify | `NEXUS-Verify-v1.html` l.2599 (`moisCourantLocal`) | heure de l'**appareil**, alors que la page charge déjà le fuseau de la station (`FUSEAU_STATION`, l.955 et l.1693) |
+  | Paramètres Station | `NEXUS-Parametres-Station-v1.html` l.3037 (`moisCourantISO`) | heure de l'appareil |
+  | Économie du stock (Pilotage) | `NEXUS-Carburants-Pilotage-v1.html` l.1311 (`todayISO`), utilisé l.5413 et l.5474 | heure de l'appareil |
+  | Rapport de direction | `NEXUS-Rapport-v1.html` l.376 | UTC : `new Date().toISOString().slice(0, 10)` |
+  | Brief | `nexus-brief-donnees.js` l.156, l.339, l.833 | **jour de la station** (`nexusAujourdhuiStation`), le seul juste |
+
+  La source du fuseau est la colonne `sites.timezone`, lue par `nexusFuseauSite` (`nexus-auth.js` l.1020) et `NexusStation.fuseauDeLaStation` (`nexus-station.js` l.94). `station_config.fuseau_horaire` est dépréciée (migration `20260905131500`, et l'épreuve `test_fuseau_parametres_station_20260920.js` interdit de la relire dans Paramètres Station). Le jour de la station existe déjà : `nexusAujourdhuiStation(siteId)` (`nexus-auth.js` l.1055), qui rend `null` quand le fuseau manque (`nexusJourDansFuseau` l.998).
 - **Défaut relevé** : `numFR` utilise `parseFloat`, donc « 1,45abc » devient 1,45 sans erreur.
 - `maj_par: employee.nom` écrit un nom de personne dans la base (l.4510 et Paramètres Station l.3088). **Aucun lecteur ne l'affiche** (recherche exhaustive de `maj_par` hors tests : seuls ces deux écrivains).
 
@@ -68,7 +79,7 @@ Lue dans `supabase/migrations/20260818005346_carburant_tarifs_achat_prix_snapsho
 | `source_reference` | `prix-du-mois:2026-12` (convention PROPOSÉE, texte libre déjà prévu l.26) |
 | `created_by` | l'identifiant de l'employé (uuid), **jamais affiché** |
 
-Aucune ligne n'est mise à jour, aucune n'est supprimée. La première saisie du mois écrit les trois carburants, même si un prix n'a pas bougé : c'est ce qui permet de dire « le mois est saisi » (section 3.3).
+Aucune ligne n'est mise à jour, aucune n'est supprimée. La première saisie du mois écrit les trois carburants, même si un prix n'a pas bougé . « Le mois est saisi » se décide ensuite **par carburant** (section 3.3), pas sur la date de création commune de ces trois lignes.
 
 ### 2.2 Valeur de `source_type`
 
@@ -96,7 +107,7 @@ Deux garde-fous PROPOSÉS pour le lot de code :
 - **Refus** : champ vide, non numérique, `<= 0` (la base accepte 0, l'écran non), plus de 3 décimales, au-dessus de 5,000 €/L (faute de frappe probable).
 - **Avertissement non bloquant** : variation de plus de 15 % par rapport au tarif actif précédent (vente ou achat), ou **vente inférieure à l'achat**. Le bouton devient « Confirmer et enregistrer les prix du mois » ; un second appui enregistre. Pas de `confirm()` natif (le navigateur de recette les refuse, et une alerte native est invisible au DOM). Le seuil de 15 % est à fixer avec le gérant (question Q5).
 - **Messages** sous les champs, jamais d'`alert()` ; jamais de nom de personne à l'écran. Le pied dit « enregistrés le JJ/MM », sans auteur.
-- **Mois** : une seule fonction, heure locale de l'appareil, partagée par la carte, Paramètres Station et les lecteurs (remplace les trois définitions de 1.2). Le fuseau de la station (`station_config.fuseau_horaire`) serait plus juste ; je ne l'ai pas branché ici (non prouvé, voir 10).
+- **Mois** : **une seule fonction, dans le fuseau de la station**, jamais celui de l'appareil ni UTC : le mois est les sept premiers caractères de `nexusAujourdhuiStation(siteId)`. Elle sert la carte, Paramètres Station, Verify, Économie, Rapport et Brief (qui l'utilise déjà). Repli sur l'heure locale de l'appareil **seulement si le fuseau est absent** (décision de Guardian 8203152055) ; ce repli est visible (message console) et jamais silencieux. Réserve : la convention A3 de `nexus-station.js` (l.110-114) préfère ne rien calculer quand le fuseau manque ; si le gérant la préfère, la carte refuse d'enregistrer au lieu de se replier (Q10).
 - Paramètres Station garde le **même écrivain** : son bloc « Prix carburants » appelle la même fonction que la carte (une voix, article 11), au lieu d'un second `upsert` (l.3088).
 
 ## 3. Lecture unique (point 2)
@@ -146,7 +157,7 @@ Cas : on est le 20 décembre, rien n'est saisi pour décembre ; le dernier tarif
 
 - **Cohérence litrage et montant de Verify** : pas de repli. Message du correctif urgent, mots identiques : « Comparaison impossible : les prix du mois ne sont pas enregistrés ». Même règle, mais écrite sur la date du quart (`duMois` faux, donc impossible).
 - **Économie du stock, Brief, Rapport** : le tarif actif est utilisé **et dit** : « Prix de vente du dernier mois enregistré : août 2026 », en ambre, jamais présenté comme le prix du mois.
-- **Carte de rappel** : réaffichée tant qu'un des trois carburants n'a pas de ligne `date_effet >= 1er du mois`.
+- **Carte de rappel** : réaffichée tant qu'**un** des trois carburants n'a pas de tarif du mois. « Le mois est saisi » se décide **carburant par carburant** : pour chacun, `chargerPrixALaDate` rend `duMois` vrai (une ligne dont la `date_effet` tombe dans le mois). Il ne se déduit **jamais** de lignes qui partageraient une même `created_at` : une correction dans le mois n'écrit que les carburants modifiés (2.3), donc les lignes d'un même mois ont des `created_at` différentes et un carburant peut n'avoir que la ligne de la première saisie.
 - **Remise en cuve et estimation de Verify** : « Prix du mois non enregistrés » comme aujourd'hui (l.2789-2796), mais la condition devient `duMois`.
 
 ### 3.4 Lien avec le correctif urgent
@@ -187,6 +198,14 @@ Conséquences à dire au gérant :
 - Une ligne de **dépassement manuel** (`prix_achat_override = true`, motif, `enregistrerOverridePrixLigne` l.1456) est un prix choisi : elle ne doit jamais être touchée par une revalorisation.
 
 PROPOSÉ pour le lot de code, **lecture seule** : après l'enregistrement, la carte dit « N réceptions de ce mois gardent le prix précédent » (compte des lignes du mois dont `prix_achat_source_id` n'est pas du mois). Aucune écriture.
+
+### 5.1 Que faire des réceptions du début de mois : deux options (Q8)
+
+Le gérant tranche. Ma recommandation est (a), parce que (b) change une règle déjà écrite.
+
+**(a) Avertissement en lecture seule.** Après l'enregistrement, la carte dit « N réceptions de ce mois gardent le prix précédent ». Aucune écriture. Conséquences : aucune réception n'est modifiée, aucun litige possible sur un coût déjà exploité (CMP, effet prix, rapports déjà lus) ; le CMP du mois reste faux pour ces réceptions tant que personne ne les revalorise ; une revalorisation reste possible plus tard par le lot D, à la demande.
+
+**(b) Proposer de revaloriser.** Après la saisie du mois, la carte propose « Revaloriser les N réceptions du mois au nouveau prix d'achat ». Périmètre : les lignes du mois dont `cout_saisi_par = 'Tarif actif (auto)'` (posées par le trigger) ; **jamais** une ligne dont le coût a été saisi à la main ni un dépassement (`prix_achat_override = true`, `enregistrerCoutAchatLigne`). Chaque ligne modifiée écrit sa trace (ancienne valeur, nouvelle valeur, auteur, motif, lien vers le tarif), annulable. Conséquences : c'est **un changement de règle** (le trigger dit aujourd'hui « jamais recalculé », l'en-tête de `20260818005346` et le texte de l'écran Tarifs l.5484) ; il passe donc par le lot D, avec la table de trace de 6.2 et l'arbitrage Q6, **et la carte ne l'offre pas avant** ; litiges possibles : un coût déjà lu dans un rapport change après coup (la trace permet de dire quand et pourquoi) ; l'annulation remet la valeur d'avant ; la revalorisation d'un mois déjà clos (paie, marge, rapport de direction) est à interdire ou à avertir ; qui peut la lancer (manager ou gérant, mêmes droits que l'écriture du tarif) reste à arbitrer sans élargir de privilège.
 
 ## 6. Reprise d'août à décembre, puis revalorisation (point 5)
 
@@ -241,13 +260,15 @@ Fichier prévu `test_prix_du_mois_historises_<date>.js`. Mutant = remplacement d
 | 7 | Variation de plus de 15 % : avertissement, second appui enregistre | avertissement bloquant, ou jamais affiché |
 | 8 | `source_type` vaut `saisie_manager`, `source_reference` `prix-du-mois:AAAA-MM` | `source_type` remplacé par `bareme` |
 | 9 | Aucun nom de personne dans le DOM ni dans l'insert (`created_by` est un uuid) | `employee.nom` ajouté à l'insert |
-| 10 | Une définition du mois, locale (31 décembre à 23 h : décembre) | retour à `toISOString().slice(0, 7)` |
+| 10 | **Le mois suit le fuseau de la station** : au 31/12 à 21 h heure de la station (Martinique, soit le 01/01 à 01 h UTC), le mois est `2026-12` | mutant a : mois calculé en UTC (`toISOString().slice(0, 7)`) ; mutant b : fuseau ignoré (heure de l'appareil, épreuve jouée sous un autre fuseau d'appareil) |
+| 10 bis | Fuseau absent : repli sur l'heure locale, visible en console | repli silencieux (aucun message) |
 | 11 | `resoudreTarifActifParmi` rend la même ligne quel que soit l'ordre du tableau (égalité de date) | retour à `>` seul |
 | 12 | Une correction du mois ajoute une ligne et la nouvelle gagne | la correction réécrit la ligne en place |
 | 13 | Un lecteur (Verify, Économie, Brief, Rapport) lit le tarif actif **à la date**, pas `station_config` | un lecteur relit `station_config.prix_carburants` |
 | 14 | Mois sans saisie : « Comparaison impossible… » (Verify), « dernier mois enregistré » (Économie) | repli silencieux sur le tarif d'août |
 | 15 | Garde : aucun `prix_carburants` hors liste blanche (parallèle) | un nouveau lecteur ajouté |
 | 16 | Charte : pas d'`alert()`, `role="alert"` sur le refus, champs de 44 px au moins | `alert(` réintroduit |
+| 16 bis | « Le mois est saisi » se décide **par carburant** : premier jour saisi pour les trois, correction du seul GO plus tard, les trois restent « du mois » ; un carburant sans ligne du mois rend la carte à nouveau visible | mutant : « mois saisi » déduit d'une `created_at` commune aux trois lignes |
 | 17 | Non-régression : les réceptions déjà posées ne sont jamais réécrites par la saisie | la saisie met à jour `carburant_reception_visite_lignes` |
 
 La reprise et la revalorisation ont leurs propres épreuves dans leurs lots (rejouabilité refusée, cellule vide refusée, trace avant écriture, lignes `override` exclues).
@@ -267,14 +288,15 @@ La reprise et la revalorisation ont leurs propres épreuves dans leurs lots (rej
 | Q5 | Seuil d'avertissement de variation ? | 15 % sur chaque prix, et vente inférieure à l'achat |
 | Q6 | Où tracer la revalorisation ? | Table append-only `carburant_reception_revalorisations`, modèle des tables de corrections existantes, lot séparé |
 | Q7 | Rendre `carburant_tarifs_achat` non modifiable ? | **Oui**, lot séparé, trigger d'immuabilité (4.3) |
-| Q8 | Les réceptions du début de mois gardent le prix précédent : acceptable ? | Oui, avec la ligne « N réceptions gardent le prix précédent », puis une revalorisation courante si le gérant le veut |
+| Q8 | Les réceptions du début de mois gardent le prix précédent. Que faire ? | **Deux options, à trancher par le gérant** (section 5.1). Ma recommandation : (a) |
 | Q9 | Le prix d'achat est-il propre à chaque carburant et chaque mois, ou y a-t-il parfois deux fournisseurs ? | À dire : la table ne porte qu'un prix par carburant et par date |
+| Q10 | Fuseau de la station absent : repli sur l'heure de l'appareil (décision de Guardian) ou refus d'enregistrer (convention A3) ? | Repli visible, comme demandé ; refus si le gérant préfère la convention A3 |
 
 ## 10. Ce que je n'ai pas prouvé
 
 - Rien en base : contenu réel de `carburant_tarifs_achat`, date d'effet de la ligne d'août, valeur des `cout_achat_par_litre` de septembre à décembre, droits de table réels (dont `TRUNCATE`), présence de triggers posés hors fichiers (des migrations ont déjà été appliquées hors dépôt, comme le dit l'en-tête de `20260818005346`). Tout cela est DÉCLARÉ ou déduit du code.
 - La copie JavaScript du trigger SQL (`triggerSql`) reproduit la règle lue dans la migration ; je ne l'ai pas confrontée à la fonction réellement déployée.
-- Le fuseau de la station pour la définition du mois : proposé, non branché.
+- La fonction de mois dans le fuseau de la station est décrite, non écrite : je n'ai pas vérifié ce que rend `nexusAujourdhuiStation` sur chaque page au moment où la carte s'affiche (nexus-auth.js est-il chargé et le fuseau lu avant l'affichage de l'Accueil ?).
 - Aucune recette navigateur de la vraie carte : la maquette est un rendu statique, pas la page.
 - Je n'ai pas lu la PR du correctif urgent (autre branche) ; l'articulation de 3.4 repose sur la description de Guardian (8202459074).
 - La suite de tests complète n'a pas été lancée : cette PR ne contient que de la documentation.
@@ -292,11 +314,11 @@ La reprise et la revalorisation ont leurs propres épreuves dans leurs lots (rej
 
 ## 12. Découpage proposé
 
-1. **Cette fiche** (PR brouillon), relue par Guardian, arbitrages Q1 à Q9 par le gérant.
-2. **Lot A, code** : lecteur partagé, tie-break de `resoudreTarifActifParmi`, saisie de la carte et de Paramètres Station, parallèle. Sur « go code ».
+1. **Cette fiche** (PR brouillon), relue par Guardian, arbitrages Q1 à Q10 par le gérant.
+2. **Lot A, code** : fonction de mois dans le fuseau de la station, lecteur partagé, tie-break de `resoudreTarifActifParmi`, saisie de la carte et de Paramètres Station, parallèle. Sur « go code ».
 3. **Lot B, code** : migration des lecteurs, épreuve de garde, retrait de l'écriture de `station_config` après un cycle.
 4. **Lot C, données** : reprise d'août à décembre (tableau du gérant, GO Production).
-5. **Lot D, migration** : table de trace puis revalorisation (arbitrage Q6).
+5. **Lot D, migration** : table de trace puis revalorisation (arbitrage Q6), y compris l'option (b) de Q8 (proposer de revaloriser les réceptions du mois posées automatiquement) si le gérant la choisit.
 6. **Lot E, migration** : immuabilité de `carburant_tarifs_achat` (arbitrage Q7).
 
 Aucune migration n'est écrite ni appliquée ici.

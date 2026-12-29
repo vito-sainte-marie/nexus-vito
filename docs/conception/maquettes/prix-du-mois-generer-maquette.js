@@ -41,7 +41,7 @@ const F = [
 function champ(id, etiquette, ancien, valeur, etat) {
   const cls = 'pm-champ' + (etat ? ' ' + etat : '');
   return '<div class="' + cls + '"><label for="' + id + '">' + ech(etiquette) + '</label>'
-    + '<input class="prix-nouveau pm-input" type="text" inputmode="decimal" id="' + id + '" value="' + ech(valeur || '') + '" placeholder="0,000" aria-describedby="' + id + '_i">'
+    + '<input class="prix-nouveau pm-input" type="text" inputmode="decimal" id="' + id + '" value="' + ech(valeur || '') + '" placeholder="" aria-describedby="' + id + '_i">'
     + '<div class="pm-indice" id="' + id + '_i">Mois précédent : ' + ech(ancien) + '</div></div>';
 }
 function carte(id, titre, etat) {
