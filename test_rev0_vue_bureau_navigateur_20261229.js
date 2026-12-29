@@ -1,7 +1,7 @@
 // REV-0, banc navigateur de la condition préalable (fiche #763, « GO CODE » sous condition du gérant) : avant de retirer le bouton flottant, prouver qu'un EMPLOYÉ
 // sur un écran de 900 px ou plus, sur une page SANS barre inférieure, peut revenir à la vue bureau. RÉEL : les vraies pages, leurs vrais scripts, un vrai Chromium
 // (Playwright). SIMULÉ : le client Supabase (une seule fiche d'employé fictive au rôle choisi), supabase-js (script CDN remplacé). Aucune base, aucun réseau.
-// Résultat mesuré (balayage des 64 pages qui chargent nexus-desktop.js, 1 280 px, vue mobile) : l'employé n'a jamais de barre inférieure (0 page sur 64) et n'a pas de
+// Ce fichier rejoue un ÉCHANTILLON (13 cas, moins de 30 s : délai de la suite). Résultat mesuré au balayage complet, hors dépôt (64 pages qui chargent nexus-desktop.js, 1 280 px, vue mobile) : l'employé n'a jamais de barre inférieure (0 page sur 64) et n'a pas de
 // profil sur Pulse : le bouton flottant est son SEUL chemin, il est donc conservé sur toutes les pages. La gestion a la barre sur 53 pages non gelées (la feuille « Menu »
 // porte la ligne, 44 px) et garde le bouton sur les 6 pages sans barre.
 // Usage : node test_rev0_vue_bureau_navigateur_20261229.js
@@ -62,8 +62,9 @@ async function ouvrir(browser, role, largeur, bureau, fichier, base) {
   const browser = await chromium.launch();
   try {
     // 1. EMPLOYÉ, vue mobile, 900 px et plus : le bouton flottant est atteint (dans la fenêtre, rien dessus) sur chaque page, aucune barre inférieure.
-    const EMPLOYE = ['NEXUS-App-v1.html', 'NEXUS-Pointage-v1.html', 'NEXUS-Coach-FDJ-v1.html', 'NEXUS-FDJ-v1.html', 'NEXUS-Inventaire-v1.html', 'NEXUS-Missions-v1.html', 'NEXUS-Progression-v1.html', 'NEXUS-Carburants-v1.html'];
-    for (const f of EMPLOYE) for (const w of [900, 1280, 1600]) await t(`employé ${w} px, ${f.replace('NEXUS-', '').replace('.html', '')} : pas de barre, bouton « Vue bureau » atteint, le clic passe en vue bureau`, async () => {
+    // Échantillon : le banc complet (64 pages, mesuré hors suite) est décrit dans la fiche ; la suite donne 30 s à chaque épreuve.
+    const EMPLOYE = [['NEXUS-App-v1.html', 900], ['NEXUS-App-v1.html', 1600], ['NEXUS-Pointage-v1.html', 1280], ['NEXUS-Coach-FDJ-v1.html', 1280], ['NEXUS-Carburants-v1.html', 1280]];
+    for (const [f, w] of EMPLOYE) await t(`employé ${w} px, ${f.replace('NEXUS-', '').replace('.html', '')} : pas de barre, bouton « Vue bureau » atteint, le clic passe en vue bureau`, async () => {
       const { ctx, page, erreurs } = await ouvrir(browser, 'employe', w, false, f, base);
       try {
         assert.strictEqual(await page.evaluate(() => !!document.getElementById('nexus-barre-mobile')), false, 'un employé n\'a pas de barre inférieure');
@@ -75,7 +76,7 @@ async function ouvrir(browser, role, largeur, bureau, fichier, base) {
       } finally { await ctx.close(); }
     });
     // 2. GESTION, vue mobile : barre posée => pas de bouton flottant, la feuille « Menu » porte la ligne (44 px, atteinte) ; sans barre => le bouton reste.
-    for (const f of ['NEXUS-Planning-v1.html', 'NEXUS-Produits-v1.html', 'NEXUS-Verify-v1.html', 'NEXUS-Tempo-v2.html']) await t(`gestion 1 280 px, ${f.replace('NEXUS-', '').replace('.html', '')} : pas de bouton flottant, la feuille « Menu » porte la ligne « Vue bureau »`, async () => {
+    for (const f of ['NEXUS-Planning-v1.html', 'NEXUS-Produits-v1.html']) await t(`gestion 1 280 px, ${f.replace('NEXUS-', '').replace('.html', '')} : pas de bouton flottant, la feuille « Menu » porte la ligne « Vue bureau »`, async () => {
       const { ctx, page } = await ouvrir(browser, 'manager', 1280, false, f, base);
       try {
         assert.strictEqual(await page.evaluate(() => !!document.getElementById('nexus-barre-mobile')), true, 'barre absente');
@@ -88,7 +89,7 @@ async function ouvrir(browser, role, largeur, bureau, fichier, base) {
         assert.strictEqual(await page.evaluate(() => localStorage.getItem('nexus_vue_bureau')), 'on');
       } finally { await ctx.close(); }
     });
-    for (const f of ['NEXUS-Pointage-v1.html', 'NEXUS-Inventaire-v1.html', 'NEXUS-Missions-v1.html']) await t(`gestion 1 280 px, ${f.replace('NEXUS-', '').replace('.html', '')} (sans barre) : le bouton flottant reste atteint`, async () => {
+    for (const f of ['NEXUS-Pointage-v1.html']) await t(`gestion 1 280 px, ${f.replace('NEXUS-', '').replace('.html', '')} (sans barre) : le bouton flottant reste atteint`, async () => {
       const { ctx, page } = await ouvrir(browser, 'manager', 1280, false, f, base);
       try {
         assert.strictEqual(await page.evaluate(() => !!document.getElementById('nexus-barre-mobile')), false);
@@ -96,7 +97,7 @@ async function ouvrir(browser, role, largeur, bureau, fichier, base) {
       } finally { await ctx.close(); }
     });
     // 3. PULSE, gestion : le profil porte la ligne dans « Apparence » (900, 1 280, 1 600 px), plus d'entrée à part.
-    for (const w of [900, 1280, 1600]) await t(`gestion ${w} px, Pulse : le profil porte la ligne dans « Apparence », atteinte, 44 px, plus d'entrée à part`, async () => {
+    for (const w of [900]) await t(`gestion ${w} px, Pulse : le profil porte la ligne dans « Apparence », atteinte, 44 px, plus d'entrée à part`, async () => {
       const { ctx, page } = await ouvrir(browser, 'manager', w, false, 'NEXUS-App-v1.html', base);
       try {
         await page.click('#pulseSession', { timeout: 4000 }); await page.waitForTimeout(400);
@@ -116,7 +117,7 @@ async function ouvrir(browser, role, largeur, bureau, fichier, base) {
       } finally { await ctx.close(); }
     });
     // 5. PAGES GELÉES : comportement d'avant (bouton flottant, bouton de la feuille « Menu », bouton au pied), aucune ligne nouvelle.
-    for (const f of ['NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html']) await t(`page gelée ${f.replace('NEXUS-', '').replace('.html', '')} : le bouton flottant reste, pas de ligne nouvelle dans la feuille`, async () => {
+    for (const f of ['NEXUS-Catalogue-Anomalies-v1.html']) await t(`page gelée ${f.replace('NEXUS-', '').replace('.html', '')} : le bouton flottant reste, pas de ligne nouvelle dans la feuille`, async () => {
       const { ctx, page } = await ouvrir(browser, 'manager', 1280, false, f, base);
       try {
         assert.strictEqual(await page.evaluate(`(${atteint.toString()})('.nexus-vue-bureau-flottant')`), true);

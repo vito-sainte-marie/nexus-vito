@@ -144,7 +144,7 @@ Condition du gérant, relayée par Guardian : avant de retirer le bouton flottan
 
 | Rôle | Pages | Chemin vérifié |
 | --- | --- | --- |
-| Employé | les 64 pages | bouton flottant atteint (dans la fenêtre, rien dessus) à 900, 1 280 et 1 600 px sur les 8 pages du test ; 64 sur 64 au balayage |
+| Employé | les 64 pages | bouton flottant atteint (dans la fenêtre, rien dessus) : 64 sur 64 au balayage (script de mesure jetable, hors dépôt) ; le test du dépôt en rejoue un échantillon de 5 cas (la suite donne 30 s à chaque épreuve) |
 | Gestion, avec barre | 53 pages non gelées (mesurées une à une) | feuille « Menu » : ligne « Vue bureau » de 44 px, dans le bloc « Affichage », atteinte ; plus de bouton flottant |
 | Gestion, sans barre | Apprentissage, Réception carburant, Inventaire, Missions, Pointage, Progression (6 pages, plus le Relevé des dates courtes, gelé) | bouton flottant atteint |
 | Gestion, Pulse | 1 | profil, section « Apparence » : ligne de 44 px atteinte à 900, 1 280 et 1 600 px ; le clic bascule |
