@@ -7,6 +7,8 @@ Lot : DIR-4 du plan « Direction d'exploitation » (commentaire 8169622738 de Gu
 
 **Mise à jour du 29/12 (version 3)**, après les arbitrages du gérant relayés par Guardian (commentaire 8184447206, point DIR-4) : (1) la carte dit **quelle commande le calcul compte**, et toute commande affichée mais non comptée le dit en clair (section 4.2) ; (2) la maquette montre le **cas où le fournisseur ne confirme pas** la livraison du 1er janvier, férié dans le calendrier de la station, et la fiche dit ce que le moteur permet aujourd'hui pour ce calcul (section 4.7, **à lire avant tout code**) ; (3) un jaugeage corrigé **nomme la cuve** (section 4.5) ; (4) « marge confortable » est **réservé à une marge calculée au-delà de 30 jours**, une consommation absente ou nulle donne « Marge non calculable » (section 4.4, épreuves 12 et 12 bis). Aucune règle du moteur ne change. Lignes de code relues sur `origin/production`.
 
+**Mise à jour du 29/12 (version 4)**, après les arbitrages du gérant relayés par Guardian (commentaire 8191794998, point 2) : **Q10 = OUI** : un second calcul, seulement pour un carburant dont le fournisseur n'a pas confirmé la commande retenue, par un second appel du même moteur dans le chargeur, sans le volume attendu (`evaluationSansCommande`) ; **carte courte sur mobile** (section 4.8) ; les deux volumes sont **deux hypothèses, jamais deux commandes**, et l'échéance la plus proche passe en premier (section 4.7). **Les exemples ont été rejoués dans le vrai moteur (section 4.7.1) : tout n'est pas reproductible tel que le gérant l'a écrit, un écart est à arbitrer (Q11).** La maquette est maintenant produite par `docs/conception/maquettes/dir4-generer-maquette.js`, qui appelle le moteur et échoue s'il ne rend pas les valeurs affichées. Le code attend le « go code ».
+
 Le skill `nexus-design-experience` n'est pas dans la liste des skills de cette session. La fiche suit le référentiel lu dans le dépôt, sans ce skill.
 
 Toutes les lignes citées sont relues sur `origin/production` au `ea09360a`, jamais de mémoire. Les valeurs de la maquette sont fictives (« Station A (fictive) »). Le quatrième point de DIR-4 (exceptions `jourSemaine` au clic sur « Jours en baisse ») est déjà corrigé dans la PR 759, hors de ce lot.
@@ -91,8 +93,8 @@ Une ligne par commande en cours, **toutes** les commandes en cours (décision Q1
 
 **Quelle commande le calcul compte (version 3).** Le moteur ajoute au stock prévu le volume de la commande en cours qu'il retient, **même sans confirmation du fournisseur** (`livraisonsIntermediaires: commandesEnCoursVolumeL`, `nexus-carburant-commande-moteur.js` l.592 ; valeur passée par `nexus-carburant-commande-donnees-core.js` l.731). Il n'en retient **qu'une par carburant** : la plus récente par `proposee_le` (`nexus-carburants-p0-fixes.js` l.388). La carte ne peut donc pas laisser croire que toutes les commandes affichées pèsent dans le calcul :
 - chaque ligne de commande se termine par **« Comptée dans le calcul »** ou par **« Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant. »** ;
-- le texte de tête de la carte nomme la commande comptée, avec la livraison qu'elle attend. Exemple, valeurs fictives : « À vérifier auprès du fournisseur : livraison du 1er janvier / Le calcul inclut les 8 000 L de SP95 déjà commandés. / Complément proposé : 5 000 L de SP95 / À commander lundi 4 janvier avant 11:00. » ;
-- quand la commande comptée est confirmée par le fournisseur, la première ligne de tête est remplacée par « Livraison confirmée du 1er janvier » et la phrase « Le calcul inclut ... » reste ;
+- le texte de tête de la carte nomme la commande comptée, avec la livraison qu'elle attend (version 4, texte du gérant). Exemple, valeurs fictives : « SP95 · Livraison du 1er janvier à confirmer / Le calcul inclut les 8 000 L déjà commandés. », suivi des deux cas de la section 4.7 ;
+- quand la commande comptée est confirmée par le fournisseur, la première ligne de tête devient « SP95 · Livraison du 1er janvier confirmée », la phrase « Le calcul inclut ... » reste, et le second calcul n'existe pas (section 4.7) ;
 - le volume et la date de la phrase de tête viennent des mêmes champs que la ligne de la commande comptée (une seule source, jamais deux textes à écrire). Textes, valeurs fictives :
 
 | État | Texte |
@@ -145,17 +147,44 @@ Quand elle est masquée : « Marge non affichée : calcul suspendu. » (la raiso
 
 Une lecture des commandes en échec n'affiche jamais « aucune commande en cours » : ce serait dire qu'il n'y en a pas alors qu'on ne sait pas. La lecture actuelle rend `{}` sur erreur (`nexus-carburants-p0-fixes.js` l.383-386, avec un `console.error`) : la fiche demande de distinguer ce cas (question Q6).
 
-### 4.7 Le fournisseur ne confirme pas la livraison (version 3)
+### 4.7 Le fournisseur n'a pas confirmé la livraison : second calcul (version 4, décidé : Q10 = oui)
 
-**Maquette** : un bloc « Si le fournisseur ne confirme pas la livraison du 1er janvier (férié dans le calendrier de la station) » montre le complément et la date limite **calculés sans la commande**. Valeurs fictives : « Calcul refait sans les 8 000 L de SP95 : complément de 13 000 L de SP95. À commander mercredi 30 décembre avant 11:00. Vous ne pouvez pas attendre lundi 4 janvier. » Le manager voit ainsi s'il peut attendre lundi ou non.
+**Règle décidée.** Un second calcul n'a lieu que pour un carburant dont la commande retenue **n'est pas confirmée par le fournisseur** (statut différent de `confirmee_fournisseur`). C'est le même moteur (`evaluerCarburant`, `nexus-carburant-commande-moteur.js` l.1447), appelé une seconde fois dans le chargeur (`nexus-carburant-commande-donnees-core.js`, à côté de l.728-731) avec les mêmes entrées, sauf `commandeEnCoursVolumeL` qui vaut 0. Le résultat est exposé sous un champ nouveau, `evaluationSansCommande`. **Aucune règle du moteur ne change.** La simulation **ne modifie ni la commande enregistrée ni la recommandation principale** : elle n'écrit rien, n'alimente ni `construireEvaluationGlobale` ni `commandeRecommandee`, et le calcul principal reste celui qui compte la commande.
 
-**Ce que le moteur permet aujourd'hui (lu, fichier et ligne)** :
-- `evaluerCarburant` est une fonction pure, qui reçoit le volume de commande en cours en argument (`commandeEnCoursVolumeL`, `nexus-carburant-commande-moteur.js` l.1450 et l.1461). Le chargeur l'appelle **une seule fois** par carburant, avec le volume de la commande retenue (`nexus-carburant-commande-donnees-core.js` l.728-731).
-- Calculer « sans la commande » revient donc à appeler la même fonction avec un volume de 0 : **aucune règle du moteur ne change**, aucun fichier du moteur n'est modifié.
-- **Mais cela ne se fait pas aujourd'hui** : le résultat sans commande n'existe nulle part, et le chargeur ne le produit pas. Il faut un **second appel** dans le chargeur (`nexus-carburant-commande-donnees-core.js`, à côté de l.728), qui n'a lieu que pour un carburant dont la commande comptée n'est pas confirmée par le fournisseur, et qui expose le résultat sous un second nom (`evaluationSansCommande`). La page n'écrit aucune formule, elle affiche ce résultat.
-- Le jour férié n'est pas un cas particulier du moteur : la date limite sans commande est calculée avec `joursFeriesISO` et `joursFermesISO` déjà passés à l'appel (même l.728-730), comme la date avec commande.
+**Texte (valeurs fictives) :**
 
-**À dire avant tout code** : cet état exige donc **un second calcul**, qui n'est pas dans le lot tel qu'il est écrit dans la section 7. Ce n'est pas une règle nouvelle, mais c'est un changement du chargeur, donc de la **valeur rendue** aux écrans qui lisent `evaluationsParCarburant`. Le lot de code peut l'ajouter sans toucher aux champs existants (champ nouveau seulement) ; si Guardian préfère que le chargeur ne bouge pas, l'état reste un texte sans chiffre (« Si le fournisseur ne confirme pas, recalculez sans la commande ») et la question « puis-je attendre lundi ? » n'a pas de réponse chiffrée. Voir question Q10.
+> SP95 · Livraison du 1er janvier à confirmer
+> Le calcul inclut les 8 000 L déjà commandés.
+> Si la livraison est confirmée : commander 5 000 L lundi 4 janvier avant 11 h.
+> Sans cette livraison : commander 13 000 L mercredi 30 décembre avant 11 h.
+
+**Les deux volumes sont des alternatives, pas deux commandes. Comment la carte le fait comprendre :**
+1. un intitulé unique au-dessus des deux lignes : « Deux cas, une seule commande à passer » ;
+2. chaque ligne porte un repère de cas (« Cas A » : livraison confirmée, « Cas B » : sans cette livraison), jamais une puce de liste qui laisserait croire à deux tâches ;
+3. entre les deux lignes, le mot « ou » ;
+4. une phrase de clôture : « Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique. » ;
+5. le bouton « Préparer ma commande » n'apparaît pas sur ce bloc : il reste lié au calcul principal ; aucun volume du second calcul n'est repris dans la commande préparée (le second calcul est une lecture, pas une commande).
+
+**Ordre : l'échéance qui tombe en premier passe en premier.** Si le second calcul avance l'échéance (cas B avant cas A), la ligne « Sans cette livraison » passe en tête, en gras, et une phrase la précède : « À faire en premier : l'échéance du cas B tombe avant celle du cas A. » À échéance égale, ou si le second calcul est plus tardif, la ligne « Si la livraison est confirmée » reste en tête. L'ordre vient de la comparaison de deux dates ISO déjà rendues par le moteur : la page ne calcule rien.
+
+#### 4.7.1 Les exemples rejoués dans le vrai moteur (leçon de #766)
+
+Le générateur de la maquette appelle `NexusCarburantCommandeMoteur` deux fois, entrées fictives identiques (SP95, config lundi à vendredi, coupure 11 h, 1er janvier férié), avec 8 000 L puis 0 L de commande en cours. Il échoue si le moteur rend autre chose que ce qui est affiché. Trois constats :
+
+- **Exemple B, mardi 29 décembre à 8 h (stock 11 000 L, consommation 3 500 L par jour) : les volumes du gérant sont reproduits.** Avec la commande : 5 000 L. Sans : 13 000 L. **Mais l'échéance est la même** : « mardi 29 décembre avant 11 h » dans les deux calculs.
+- **Exemple A, mercredi 30 décembre à 8 h (stock 7 000 L, consommation 1 750 L par jour) : les dates du gérant sont reproduites.** Sans la commande : 5 000 L à commander « mercredi 30 décembre avant 11 h ». Avec la commande : le moteur ne demande **rien aujourd'hui** (état « confortable », `joursAvantBesoin` = 5, donc commande probable le lundi 4 janvier). Le texte rendu est : « Si la livraison est confirmée : rien à commander aujourd'hui, première commande probable lundi 4 janvier avant 11 h. »
+- **Ce que le moteur ne produit pas : « commander 5 000 L lundi 4 janvier » ni « 13 000 L mercredi 30 décembre » dans un même cas.** (1) La date d'un scénario (`dateEffective`) ne dépend que de l'heure et du calendrier, jamais du volume de la commande en cours : avec ou sans la commande, c'est la même date. Une échéance plus tardive n'apparaît que par `joursAvantBesoin` (le premier jour où l'état deviendrait « moment idéal »). (2) Le moteur n'évalue un volume que pour « maintenant » : il n'existe aucun volume calculé pour le lundi 4 janvier. Un « 5 000 L lundi 4 janvier » serait donc soit un chiffre inventé, soit un troisième calcul à une autre date, que personne n'a demandé. **La fiche retient les textes rejoués, pas ceux de l'énoncé (Q11).**
+
+**Autre constat, à signaler sans toucher au moteur.** Le moteur ajoute le volume de la commande en cours au stock prévu à la **première livraison possible** (`livraisonsIntermediaires`, l.592), sans regarder la date de livraison de cette commande. Dans l'exemple, les 8 000 L qui n'arriveront que le 1er janvier sont comptés dès la livraison du 30 ou 31 décembre. C'est précisément ce que le second calcul rend visible : il montre ce que le calcul donnerait si la commande n'arrivait pas. Le comportement n'est pas modifié ici (lot séparé, Q12).
+
+### 4.8 Carte courte sur mobile (version 4)
+
+À 390 px, la carte ne garde visibles que trois informations :
+1. **la livraison à confirmer** (« SP95 · Livraison du 1er janvier à confirmer ») ;
+2. **le volume déjà compté** (« Le calcul inclut les 8 000 L déjà commandés. ») ;
+3. **la date limite pour agir** : les deux cas de la section 4.7 (ou, sans second calcul, la consigne unique de la section 4.3), l'échéance la plus proche en premier.
+
+Passent dans **« Voir les calculs »** (fermé par défaut sur mobile) : le jaugeage et sa correction (section 4.5), les marges par carburant (section 4.4), l'historique des corrections, et les commandes non comptées (section 4.2) avec leur mention « Non comptée : ... ». Les causes à confirmer, le bloc pont et l'état de l'en-tête restent visibles (une alerte ne se replie jamais, section 9). Sur 1 280 px, la carte courte et « Voir les calculs » s'affichent côte à côte, le second ouvert. Le nombre de commandes comptées reste dit en tête (« déjà commandés ») : replier la liste ne cache pas ce que le calcul compte.
 
 ## 5. Un seul calcul : ce qui reste côté page
 
@@ -191,8 +220,14 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 **Commande comptée et non confirmation (version 3)**
 23. deux commandes SP95 en cours : la plus récente porte « Comptée dans le calcul », l'autre « Non comptée : ... » ; la phrase de tête cite le volume de la comptée. (mutant : les deux marquées comptées ; phrase de tête citant la plus ancienne)
 24. commande comptée non confirmée : « À vérifier auprès du fournisseur : livraison du ... » ; confirmée : « Livraison confirmée du ... ». (mutant : texte « à vérifier » conservé après confirmation)
-25. état de non-confirmation : le complément et la date limite affichés sont ceux du second appel du moteur à volume 0, jamais une soustraction dans la page. (mutant : la page retranche le volume elle-même)
-26. second appel absent (lot refusé) : aucun chiffre inventé, texte sans chiffre. (mutant : chiffre du calcul avec commande recopié)
+25. second calcul : le complément et la date limite affichés sont ceux du second appel du moteur à volume 0 (`evaluationSansCommande`), jamais une soustraction dans la page. (mutant : la page retranche le volume elle-même)
+26. second appel absent : aucun chiffre inventé, texte sans chiffre. (mutant : chiffre du calcul avec commande recopié)
+27. second calcul **seulement** pour une commande non confirmée : aucun `evaluationSansCommande` quand le statut est `confirmee_fournisseur`, ni quand il n'y a aucune commande en cours. (mutants : second calcul toujours fait ; fait pour une commande confirmée)
+28. la simulation ne modifie rien : `commandeRecommandee`, `etatGlobal`, `commandeEnCours` et le journal de recommandation sont identiques avec et sans le second calcul ; le bouton de préparation ne lit pas `evaluationSansCommande`. (mutants : le volume du second calcul passé à la commande préparée ; le second calcul entré dans `construireEvaluationGlobale`)
+29. alternatives : « Deux cas, une seule commande à passer », « ou » entre les deux lignes, phrase de clôture, repères de cas, aucune puce. (mutants : intitulé retiré ; « ou » retiré ; puces de liste)
+30. ordre : échéance du cas B avant celle du cas A : la ligne B est en tête, avec « À faire en premier » ; échéances égales ou B plus tardive : la ligne A reste en tête. (mutants : ordre figé ; comparaison inversée)
+31. exemples rejoués : sur les entrées fictives de la maquette, le moteur rend 5 000 L et 13 000 L à la même échéance (exemple B) et « rien aujourd'hui, commande probable dans 5 j » contre 5 000 L le jour même (exemple A). (mutant : un paramètre du moteur modifié dans l'épreuve)
+32. carte courte à 390 px : seuls la livraison à confirmer, le volume compté et la date limite sont visibles ; jaugeage, marges, historique des corrections et commandes non comptées sont dans « Voir les calculs », fermé ; à 1 280 px les deux sont affichés. (mutants : jaugeage hors du repli ; commandes non comptées visibles)
 
 **Relevé corrigé**
 15. version 1 et une correction : « Jaugeage GO mesuré le ... à ..., corrigé le ... à ... », la cuve nommée, deux heures distinctes ; une correction sur le SP95 nomme le SP95. (mutants : cuve non nommée ; nom de cuve figé dans la page) (mutant : heure de correction affichée comme mesure, comportement actuel)
@@ -208,7 +243,7 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 
 ## 7. Plan du code futur (non écrit)
 
-- **Sous réserve de la section 4.7** : un champ `evaluationSansCommande` ajouté par le chargeur (second appel, volume 0), sans modifier le moteur ni les champs existants.
+- **Décidé (Q10)** : un champ `evaluationSansCommande` ajouté par le chargeur (second appel du même moteur, volume 0, seulement pour une commande non confirmée), sans modifier le moteur ni les champs existants. Si Guardian retient Q11, un champ additif `dateCommandeProbableISO` (maintenant plus `joursAvantBesoin`, par `ajouterJoursISO` du moteur) est exposé avec lui. Le chargeur et les pages qui le chargent changent : leurs `?v=` sont bumpés.
 
 - Nouveau : le petit module pur d'affichage et son test.
 - `NEXUS-Carburants-Pilotage-v1.html` : réordonner l'assemblage (l.3082-3104), appeler le module, lire les versions du relevé du jour (une lecture par ouverture de carte).
@@ -225,7 +260,9 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 - **Q6. Lecture des commandes en erreur.** Aujourd'hui `{}` (section 4.6). Recommandation : distinguer l'erreur du vide dans la lecture et afficher « Commandes en cours illisibles, réessayez » sans bloc ; changement de la fonction de lecture, sans changer ce qu'elle rend en cas de succès.
 - **Q7 (constat noté le 29/12, lot séparé, rien dans DIR-4).** `mesure_le` remplacé par l'heure de la correction sert aussi de fin de fenêtre de ventes (section 3.4). Peut-être voulu, peut-être une dérive : à traiter dans un lot à part. DIR-4 n'y touche pas : l'affichage lit la version 1 et la dernière correction, sans modifier aucune heure en base.
 - **Q8. Qui a corrigé.** Recommandation : ne pas afficher le nom sur la carte (le motif et l'auteur restent dans la version, lisibles au détail).
-- **Q10 (version 3). Second calcul « sans la commande ».** Il exige un second appel du moteur par le chargeur (section 4.7), sans règle nouvelle. Recommandation : l'ajouter, en champ nouveau, uniquement pour un carburant dont la commande comptée n'est pas confirmée. À arbitrer avant tout code.
+- **Q10 (décidée le 29/12) : oui.** Second calcul seulement pour une commande non confirmée, même moteur, sans le volume attendu, second appel dans le chargeur, aucune règle modifiée, simulation sans effet sur la commande ni sur la recommandation (section 4.7).
+- **Q11 (version 4). Le texte du gérant n'est pas reproductible tel quel.** Le moteur donne soit les mêmes échéances et des volumes différents (exemple B : 5 000 L contre 13 000 L, mardi 29 décembre), soit une échéance avancée mais **sans volume** pour la date plus tardive (exemple A : rien aujourd'hui, première commande probable lundi 4 janvier, contre 5 000 L mercredi 30 décembre). Aucun volume n'existe pour le 4 janvier. Recommandation : retenir les textes rejoués (section 4.7.1) et exposer la date « commande probable » par `ajouterJoursISO` du moteur à côté de `evaluationSansCommande`. Le gérant garde la main : si la ligne « commander 5 000 L lundi 4 janvier » est voulue, il faut un troisième calcul à cette date, hors de cette décision.
+- **Q12 (version 4). Le moteur compte la commande en cours dès la première livraison.** Les 8 000 L du 1er janvier sont ajoutés au stock prévu à la livraison du 30 ou 31 décembre (section 4.7.1). Constat, pas une correction : un lot séparé, avec décision du gérant, si on veut que le moteur tienne compte de la date de livraison de la commande. DIR-4 n'y touche pas.
 - **Q9. Commande en cours dont la livraison est passée.** Une commande à la date de livraison dépassée et non réceptionnée : « Livraison prévue le 28/12, non constatée » ? Recommandation : l'afficher avec cette mention plutôt que de la masquer, car c'est exactement le cas où le fournisseur est à relancer. À confirmer.
 
 ## 9. Risques
@@ -237,6 +274,7 @@ Fichier prévu : `test_dir4_prochaine_commande_<date>.js`. Un mutant par cas (r�
 
 ## 10. VÉRIFIÉ, DÉCLARÉ
 
+- **VÉRIFIÉ** (version 4, rejoué dans le vrai moteur par le générateur de la maquette) : exemple B (5 000 L contre 13 000 L, même échéance), exemple A (rien aujourd'hui et commande probable dans 5 jours contre 5 000 L le jour même), la date d'un scénario indépendante du volume de la commande en cours, aucun volume calculé pour une date future. **DÉCLARÉ** : la forme exacte de `evaluationSansCommande` dans le chargeur (non écrite), l'effet d'un second appel sur le temps de chargement de la page (non mesuré), le rendu réel de la carte courte dans la page complète.
 - **VÉRIFIÉ** (version 3, lu dans le dépôt) : le moteur ajoute le volume de la commande retenue au stock prévu sans condition de confirmation (l.592), il n'en retient qu'une par carburant (p0-fixes l.388), `margeJours` vaut `null` sans consommation (l.621), `evaluerCarburant` accepte un volume de commande en argument et n'est appelé qu'une fois par carburant par le chargeur.
 - **VÉRIFIÉ** (lu dans le dépôt, section 3) : la lecture des commandes en cours et ses statuts, les écritures `hors_nexus` et `confirmee_fournisseur`, la phrase unique actuelle sur la commande en cours, l'ordre de la carte, les formulations multiples de la consigne, la formule de `margeJours`, le seuil de 5 jours, la séparation entre l'état du carburant et son niveau de fiabilité, l'écrasement de `mesure_le` par une correction, la table des versions et sa politique de lecture.
 - **DÉCLARÉ, non vérifié ici** : la valeur de 30 jours sur l'historique réel (non lu) ; l'origine des « milliers de jours » sur la page réelle (aucune lecture de données) ; le comportement du banc de la page avec les trois lots #747, #749, #751 sur les cas réels ; le contenu réel de `carburant_commandes` et des versions de relevés ; la position de la carte à 375 × 812 dans la page complète.

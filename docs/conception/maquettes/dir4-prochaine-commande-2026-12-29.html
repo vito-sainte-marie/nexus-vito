@@ -1,170 +1,111 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette DIR-4, carte Prochaine commande (valeurs fictives, Station A)</title><style>
+<title>Maquette DIR-4 v4, carte Prochaine commande (valeurs fictives, Station A)</title><style>
 body{margin:0;padding:16px;font:14px/1.4 system-ui,sans-serif;background:#222;color:#eee}
-h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:16px}
 .cadre{--t-bg:#0b1220;--t-panel:#121c2e;--t-raised:#1a2740;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;--t-cyan:#5cd6ff;--t-green:#4ade80;--t-amber:#fbbf24;background:var(--t-bg);color:var(--t-text);padding:12px;box-sizing:border-box}
 .cadre.jour{--t-bg:#f4f6fa;--t-panel:#fff;--t-raised:#eef2f8;--t-line:#c5cfe0;--t-text:#14213a;--t-mid:#45536e;--t-cyan:#0a5f80;--t-green:#0b6b32;--t-amber:#8a5a00}
 .m390{width:390px} .m1280{width:1280px}
-.carte{background:var(--t-panel);border:1px solid var(--t-line);border-radius:10px;padding:12px;max-width:640px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0} .deux{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.carte{background:var(--t-panel);border:1px solid var(--t-line);border-radius:10px;padding:12px}
 .tete{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}
-.titre{font-weight:700} .badge{color:var(--t-amber);border:1px solid var(--t-amber);border-radius:12px;padding:2px 8px;font-size:12px}
+.titre{font-weight:700} .badge{color:var(--t-amber);border:1px solid var(--t-amber);border-radius:12px;padding:2px 8px;font-size:12px} .badge.ok{color:var(--t-green);border-color:var(--t-green)}
 .bloc{background:var(--t-raised);border-radius:8px;padding:8px 10px;margin-bottom:8px}
-.bt{font-weight:600;margin-bottom:4px} .l{font-size:13px;margin:2px 0} .warn{color:var(--t-amber)} .fort{color:var(--t-cyan);font-weight:600} .mid{color:var(--t-mid)} .sep{margin-top:8px;font-weight:600}
-.btn{min-height:44px;padding:0 14px;border:1px solid var(--t-line);background:transparent;color:var(--t-cyan);border-radius:8px;font-size:13px}
-</style></head><body><h1>DIR-4 : carte Prochaine commande (maquette, valeurs fictives)</h1>
-<div class="rang"><div class="m390"><div class="cadre nuit"><div class="carte">
-<div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
-<div class="bloc"><div class="bt">À vérifier auprès du fournisseur : livraison du 1er janvier</div>
-<div class="l">Le calcul inclut les 8 000 L de SP95 déjà commandés.</div></div>
-<div class="bloc"><div class="bt">Commande en cours</div>
-<div class="l">GO 12 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 8 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 3 000 L</div>
-<div class="l">Livraison prévue mercredi 30 décembre</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div>
-<div class="l sep">GNR 6 000 L</div>
-<div class="l">Livraison prévue lundi 4 janvier</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div></div>
-<div class="bloc"><div class="bt">Complément proposé : 5 000 L de SP95</div>
-<div class="l fort">À commander lundi 4 janvier avant 11:00</div></div>
-<div class="bloc"><div class="bt">Si le fournisseur ne confirme pas la livraison du 1er janvier (férié dans le calendrier de la station)</div>
-<div class="l">Calcul refait sans les 8 000 L de SP95 : complément de 13 000 L de SP95.</div>
-<div class="l fort">À commander mercredi 30 décembre avant 11:00</div>
-<div class="l warn">Vous ne pouvez pas attendre lundi 4 janvier.</div></div>
-<div class="bloc"><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
-</div>
-<div class="bloc"><div class="bt">Marge en jours</div>
-<div class="l">GO : 6,4 j</div>
-<div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div>
-<div class="l mid">SP98 : Marge non calculable</div>
-<div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div>
-<button class="btn">Voir la fiche de commande</button>
-</div></div></div><div class="m390"><div class="cadre jour"><div class="carte">
-<div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
-<div class="bloc"><div class="bt">À vérifier auprès du fournisseur : livraison du 1er janvier</div>
-<div class="l">Le calcul inclut les 8 000 L de SP95 déjà commandés.</div></div>
-<div class="bloc"><div class="bt">Commande en cours</div>
-<div class="l">GO 12 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 8 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 3 000 L</div>
-<div class="l">Livraison prévue mercredi 30 décembre</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div>
-<div class="l sep">GNR 6 000 L</div>
-<div class="l">Livraison prévue lundi 4 janvier</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div></div>
-<div class="bloc"><div class="bt">Complément proposé : 5 000 L de SP95</div>
-<div class="l fort">À commander lundi 4 janvier avant 11:00</div></div>
-<div class="bloc"><div class="bt">Si le fournisseur ne confirme pas la livraison du 1er janvier (férié dans le calendrier de la station)</div>
-<div class="l">Calcul refait sans les 8 000 L de SP95 : complément de 13 000 L de SP95.</div>
-<div class="l fort">À commander mercredi 30 décembre avant 11:00</div>
-<div class="l warn">Vous ne pouvez pas attendre lundi 4 janvier.</div></div>
-<div class="bloc"><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
-</div>
-<div class="bloc"><div class="bt">Marge en jours</div>
-<div class="l">GO : 6,4 j</div>
-<div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div>
-<div class="l mid">SP98 : Marge non calculable</div>
-<div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div>
-<button class="btn">Voir la fiche de commande</button>
-</div></div></div></div>
-<div class="rang" style="margin-top:16px"><div class="m1280"><div class="cadre nuit"><div class="carte">
-<div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
-<div class="bloc"><div class="bt">À vérifier auprès du fournisseur : livraison du 1er janvier</div>
-<div class="l">Le calcul inclut les 8 000 L de SP95 déjà commandés.</div></div>
-<div class="bloc"><div class="bt">Commande en cours</div>
-<div class="l">GO 12 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 8 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 3 000 L</div>
-<div class="l">Livraison prévue mercredi 30 décembre</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div>
-<div class="l sep">GNR 6 000 L</div>
-<div class="l">Livraison prévue lundi 4 janvier</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div></div>
-<div class="bloc"><div class="bt">Complément proposé : 5 000 L de SP95</div>
-<div class="l fort">À commander lundi 4 janvier avant 11:00</div></div>
-<div class="bloc"><div class="bt">Si le fournisseur ne confirme pas la livraison du 1er janvier (férié dans le calendrier de la station)</div>
-<div class="l">Calcul refait sans les 8 000 L de SP95 : complément de 13 000 L de SP95.</div>
-<div class="l fort">À commander mercredi 30 décembre avant 11:00</div>
-<div class="l warn">Vous ne pouvez pas attendre lundi 4 janvier.</div></div>
-<div class="bloc"><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
-</div>
-<div class="bloc"><div class="bt">Marge en jours</div>
-<div class="l">GO : 6,4 j</div>
-<div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div>
-<div class="l mid">SP98 : Marge non calculable</div>
-<div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div>
-<button class="btn">Voir la fiche de commande</button>
-</div></div></div></div>
-<div class="rang" style="margin-top:16px"><div class="m1280"><div class="cadre jour"><div class="carte">
-<div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
-<div class="bloc"><div class="bt">À vérifier auprès du fournisseur : livraison du 1er janvier</div>
-<div class="l">Le calcul inclut les 8 000 L de SP95 déjà commandés.</div></div>
-<div class="bloc"><div class="bt">Commande en cours</div>
-<div class="l">GO 12 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 8 000 L</div>
-<div class="l">Livraison prévue vendredi 1er janvier</div>
-<div class="l">Commande passée hors NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div>
-<div class="l sep">SP95 3 000 L</div>
-<div class="l">Livraison prévue mercredi 30 décembre</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div>
-<div class="l sep">GNR 6 000 L</div>
-<div class="l">Livraison prévue lundi 4 janvier</div>
-<div class="l">Commande validée dans NEXUS</div>
-<div class="l warn">Confirmation fournisseur à vérifier</div>
-<div class="l">Comptée dans le calcul</div></div>
-<div class="bloc"><div class="bt">Complément proposé : 5 000 L de SP95</div>
-<div class="l fort">À commander lundi 4 janvier avant 11:00</div></div>
-<div class="bloc"><div class="bt">Si le fournisseur ne confirme pas la livraison du 1er janvier (férié dans le calendrier de la station)</div>
-<div class="l">Calcul refait sans les 8 000 L de SP95 : complément de 13 000 L de SP95.</div>
-<div class="l fort">À commander mercredi 30 décembre avant 11:00</div>
-<div class="l warn">Vous ne pouvez pas attendre lundi 4 janvier.</div></div>
-<div class="bloc"><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
-</div>
-<div class="bloc"><div class="bt">Marge en jours</div>
-<div class="l">GO : 6,4 j</div>
-<div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div>
-<div class="l mid">SP98 : Marge non calculable</div>
-<div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div>
-<button class="btn">Voir la fiche de commande</button>
-</div></div></div></div>
+.bt{font-weight:600;margin-bottom:4px} .l{font-size:13px;margin:2px 0} .warn{color:var(--t-amber)} .fort{font-weight:700} .mid{color:var(--t-mid)} .sep{margin-top:8px;font-weight:600}
+.ex{font-size:12px;color:var(--t-mid);margin:2px 2px 0}
+.alt{margin-top:8px;border-left:3px solid var(--t-cyan);padding-left:8px}.altt{font-size:12px;font-weight:700;color:var(--t-cyan);margin-bottom:4px;text-transform:uppercase;letter-spacing:.03em}
+.cas{display:flex;gap:8px;align-items:baseline;font-size:13px;margin:2px 0}.cas .rep{flex:none;min-width:42px;font-size:11px;font-weight:700;color:var(--t-cyan);border:1px solid var(--t-cyan);border-radius:8px;padding:0 6px;text-align:center}
+.ou{font-size:11px;color:var(--t-mid);text-align:center;margin:1px 0;text-transform:uppercase;letter-spacing:.08em}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--t-line);background:transparent;color:var(--t-cyan);border-radius:8px;font-size:13px;width:100%}
+</style></head><body><h1>DIR-4 v4 : carte Prochaine commande, carte courte et deux cas (maquette, valeurs fictives). Chiffres et dates du second calcul : sortie du vrai moteur de commande.</h1>
+<div class="rang"><div class="m390"><div class="cadre nuit"><div class="col"><div class="ex">Exemple A : mercredi 30 décembre, 08 h. Le calcul principal ne demande rien aujourd'hui, le second calcul demande une commande.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+<div class="l warn">À faire en premier : l'échéance du cas B tombe avant celle du cas A.</div>
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas B</span><span class="tx fort">Sans cette livraison : commander 5 000 L mercredi 30 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : rien à commander aujourd'hui, première commande probable lundi 4 janvier avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="ex">Exemple B : mardi 29 décembre, 08 h. Même échéance, volumes différents.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : commander 5 000 L mardi 29 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas B</span><span class="tx">Sans cette livraison : commander 13 000 L mardi 29 décembre avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
+<div class="bloc"><div class="bt">Commandes en cours</div>
+<div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
+<div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée dans le calcul</div>
+<div class="l sep">SP95 3 000 L · livraison prévue mercredi 30 décembre · commande validée dans NEXUS</div>
+<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div></div>
+<div class="bloc"><div class="bt">Jaugeage</div><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
+<div class="l mid">Historique des corrections : 1 correction (motif conservé dans la version du relevé).</div></div>
+<div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div></div></div></div></div><div class="m390"><div class="cadre jour"><div class="col"><div class="ex">Exemple A : mercredi 30 décembre, 08 h. Le calcul principal ne demande rien aujourd'hui, le second calcul demande une commande.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+<div class="l warn">À faire en premier : l'échéance du cas B tombe avant celle du cas A.</div>
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas B</span><span class="tx fort">Sans cette livraison : commander 5 000 L mercredi 30 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : rien à commander aujourd'hui, première commande probable lundi 4 janvier avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="ex">Exemple B : mardi 29 décembre, 08 h. Même échéance, volumes différents.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : commander 5 000 L mardi 29 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas B</span><span class="tx">Sans cette livraison : commander 13 000 L mardi 29 décembre avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
+<div class="bloc"><div class="bt">Commandes en cours</div>
+<div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
+<div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée dans le calcul</div>
+<div class="l sep">SP95 3 000 L · livraison prévue mercredi 30 décembre · commande validée dans NEXUS</div>
+<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div></div>
+<div class="bloc"><div class="bt">Jaugeage</div><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
+<div class="l mid">Historique des corrections : 1 correction (motif conservé dans la version du relevé).</div></div>
+<div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div></div></div></div></div></div>
+<div class="rang"><div class="m1280"><div class="cadre nuit"><div class="deux"><div class="col"><div class="ex">Exemple A : mercredi 30 décembre, 08 h. Le calcul principal ne demande rien aujourd'hui, le second calcul demande une commande.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+<div class="l warn">À faire en premier : l'échéance du cas B tombe avant celle du cas A.</div>
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas B</span><span class="tx fort">Sans cette livraison : commander 5 000 L mercredi 30 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : rien à commander aujourd'hui, première commande probable lundi 4 janvier avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="ex">Exemple B : mardi 29 décembre, 08 h. Même échéance, volumes différents.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : commander 5 000 L mardi 29 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas B</span><span class="tx">Sans cette livraison : commander 13 000 L mardi 29 décembre avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div></div><div class="col"><div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
+<div class="bloc"><div class="bt">Commandes en cours</div>
+<div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
+<div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée dans le calcul</div>
+<div class="l sep">SP95 3 000 L · livraison prévue mercredi 30 décembre · commande validée dans NEXUS</div>
+<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div></div>
+<div class="bloc"><div class="bt">Jaugeage</div><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
+<div class="l mid">Historique des corrections : 1 correction (motif conservé dans la version du relevé).</div></div>
+<div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div></div></div></div></div></div></div>
+<div class="rang"><div class="m1280"><div class="cadre jour"><div class="deux"><div class="col"><div class="ex">Exemple A : mercredi 30 décembre, 08 h. Le calcul principal ne demande rien aujourd'hui, le second calcul demande une commande.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+<div class="l warn">À faire en premier : l'échéance du cas B tombe avant celle du cas A.</div>
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas B</span><span class="tx fort">Sans cette livraison : commander 5 000 L mercredi 30 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : rien à commander aujourd'hui, première commande probable lundi 4 janvier avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div><div class="ex">Exemple B : mardi 29 décembre, 08 h. Même échéance, volumes différents.</div><div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
+<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
+<div class="l">Le calcul inclut les 8 000 L déjà commandés.</div>
+
+<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div><div class="cas premier"><span class="rep">Cas A</span><span class="tx">Si la livraison est confirmée : commander 5 000 L mardi 29 décembre avant 11 h.</span></div><div class="ou">ou</div><div class="cas"><span class="rep">Cas B</span><span class="tx">Sans cette livraison : commander 13 000 L mardi 29 décembre avant 11 h.</span></div>
+<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
+<button class="btn" aria-expanded="false">Voir les calculs</button>
+</div></div><div class="col"><div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
+<div class="bloc"><div class="bt">Commandes en cours</div>
+<div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
+<div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée dans le calcul</div>
+<div class="l sep">SP95 3 000 L · livraison prévue mercredi 30 décembre · commande validée dans NEXUS</div>
+<div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div></div>
+<div class="bloc"><div class="bt">Jaugeage</div><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
+<div class="l mid">Historique des corrections : 1 correction (motif conservé dans la version du relevé).</div></div>
+<div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div></div></div></div></div></div></div></div>
 </body></html>
