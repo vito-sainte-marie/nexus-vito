@@ -37,10 +37,10 @@ if (!ref) {
       return cache[s];
     };
     const fautes = [];
-    // REV-0 (option B de Guardian) : cinq pages gelées gardent leur ?v= (aucune n'est modifiée) ; le comportement nouveau de nexus-desktop.js et nexus-theme.js ne s'y active pas (les quatre qui chargent nexus-desktop.js sont dans la liste figée de ce script ; Contrôle produits ne le charge pas).
+    // REV-A (option B) : Anomalies du catalogue est GELÉE ; REV-0 (option B) : cinq pages gelées gardent leur ?v= (aucune n'est modifiée) pour nexus-desktop.js et nexus-theme.js.
+    const GELEES = ['NEXUS-Catalogue-Anomalies-v1.html'];
     const GELEES_VUE = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'NEXUS-Controle-Catalogue-v1.html'];
-    pages.forEach(p => {
-      if (GELEES_VUE.indexOf(p) !== -1) return;
+    pages.filter(p => GELEES.indexOf(p) < 0 && GELEES_VUE.indexOf(p) < 0).forEach(p => {
       const baseHtml = gitOuNull(['show', 'origin/production:' + p]);
       if (baseHtml === null) return;
       const avant = versions(baseHtml), apres = versions(fs.readFileSync(path.join(D, p), 'utf8'));

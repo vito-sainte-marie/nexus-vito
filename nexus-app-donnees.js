@@ -157,7 +157,7 @@
       const dec = function (iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
       global.NexusCarburantDonnees.preparerLitragesPartages(client, siteId, dec(aujourdhui, -120), dec(aujourdhui, 7));
     }
-    const carburants = await global.NexusBriefDonnees.chargerCarburantsBriefAvecFallback(client, siteId, aujourdhui, timezone);
+    const carburants = await global.NexusBriefDonnees.chargerCarburantsBriefAvecFallback(client, siteId, aujourdhui, timezone, { ecrire: false }); // DIR-1 : Pulse lit, il n'écrit pas le journal de fraîcheur
     const { parCarburant, aucunReleve } = carburants.controle;
     const statut = global.NexusCarburantMoteur.statutGlobalControle(aucunReleve ? null : parCarburant);
     const detail = global.NexusCarburantMoteur.texteControleJour(parCarburant, aucunReleve);

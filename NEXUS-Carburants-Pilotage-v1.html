@@ -50,7 +50,7 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261229-coh"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261228-ponts"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-d1"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -82,6 +82,8 @@
        "À surveiller", jamais confondu avec l'ancien cyan. */
     --yellow:#E8C547; --yellow-dim:#3A3316;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+    /* REV-B : couleurs d'identité des carburants (jamais des alertes). Nuit : les couleurs d'avant. Jour : voir :root[data-theme="jour"]. */
+    --carb-id-go:#F5D033; --carb-id-sp95:#34D399; --carb-id-gnr:#F0575A;
     /* Icône pompe à essence (14/08/2026, fournie par Frédéric) — encodée en
        base64 pour rester un fichier HTML autonome (aucun asset séparé à
        pousser en plus via GitHub Desktop). Utilisée comme masque CSS
@@ -217,11 +219,6 @@
   .carb-carte.statut-corriger{border-color:rgba(240,87,90,0.45);}
   .carb-carte.statut-surveiller{border-color:rgba(245,166,35,0.4);}
   .carb-nom{font-size:11.5px; font-weight:700; margin-bottom:9px; text-align:center;}
-  .carb-jauge{position:relative; width:34px; height:96px; border-radius:9px; background:var(--panel-raised); border:1px solid var(--hairline); overflow:hidden; margin-bottom:9px; box-shadow:inset 0 2px 6px rgba(0,0,0,0.35);}
-  .carb-jauge-remplissage{position:absolute; bottom:0; left:0; right:0; height:0%; border-radius:0 0 8px 8px; transition:height 1s cubic-bezier(.22,1,.36,1);}
-  .carb-jauge-remplissage::after{content:''; position:absolute; top:0; left:0; right:0; height:5px; background:rgba(255,255,255,0.22);}
-  .carb-jauge-marqueur{position:absolute; left:-4px; right:-4px; height:2px; background:var(--cyan); opacity:0.9;}
-  .carb-jauge-marqueur::before{content:''; position:absolute; right:-2px; top:-3px; width:0; height:0; border-style:solid; border-width:4px 0 4px 5px; border-color:transparent transparent transparent var(--cyan);}
   .carb-pct{font-family:var(--mono); font-size:13px; font-weight:700;}
   .carb-chiffres{font-family:var(--mono); font-size:11px; color:var(--text-mid); text-align:center; line-height:1.65; margin-top:7px;}
   .carb-chiffres .val{color:var(--text); font-weight:700; display:block; font-size:11px;}
@@ -627,6 +624,8 @@
 
   /* ===== Refonte visuelle (Guardian 6723914835) : presentation seulement ===== */
   :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF; --red-texte:#B42318;}
+  /* REV-B : couleurs d'identité plus foncées en Jour (contraste de la jauge ≥ 3:1 contre la piste) ; Nuit garde les couleurs d'avant. */
+  :root[data-theme="jour"]{--carb-id-go:#A67C00; --carb-id-sp95:#0E9F6E; --carb-id-gnr:#E0414B;}
   :root:not([data-theme="jour"]){--text-dim:#808C9B;}
   body.nexus-desktop .phone{max-width:1180px;}
   .header{--banniere-cadrage:60% 35%;--banniere-cadrage-tel:100% 55%}
@@ -766,6 +765,11 @@
   .carb-ventes-ligne.carb-ventes-moyenne{--teinte-moyenne:8%; position:relative; overflow:hidden; box-sizing:border-box; min-height:38px; margin:6px 0 2px; padding:0 12px; border-left:2px solid var(--carb-couleur, var(--cyan)); border-radius:10px;
     background:linear-gradient(90deg, color-mix(in srgb, var(--carb-couleur, var(--cyan)) var(--teinte-moyenne), transparent) 0, color-mix(in srgb, var(--carb-couleur, var(--cyan)) calc(var(--teinte-moyenne) * .3), transparent) 100%);}
   :root[data-theme="jour"] .carb-ventes-ligne.carb-ventes-moyenne{--teinte-moyenne:10%;}
+  /* REV-B : le pourcentage et les litres de la zone « Situation aujourd'hui » en Plex Sans à chiffres tabulaires (comme le Cockpit R2), graisse 600. Aucune taille ne change. */
+  .carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans); font-variant-numeric:tabular-nums; font-weight:600;}
+  /* Cuve sans mesure : le texte « Non mesuré », une piste rayée sans remplissage ; le repère théorique reste. */
+  .carb-bloc-niveau .carb-pct2.carb-nonmesure{font-size:17px; line-height:1.3; color:var(--text-mid);}
+  .carb-bar-piste.carb-bar-piste-absente{background:repeating-linear-gradient(135deg, var(--panel-raised) 0 4px, var(--hairline) 4px 6px);}
   .carb-ventes-ligne.carb-ventes-moyenne > span:first-child{color:var(--text);}
   .carb-ventes-ligne.carb-ventes-moyenne .val{font-size:15px; font-weight:700; color:var(--text);}
   .carb-ventes-ligne.carb-ventes-moyenne::after{content:''; position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--text) 9%, transparent) 50%, transparent 75%);}
@@ -1177,7 +1181,7 @@
   // sous-contrôle/à-surveiller/à-corriger). En hexadécimal (pas var())
   // pour que le dégradé `${couleur}CC` (légère transparence en bas de
   // jauge) reste une valeur CSS valide.
-  const COULEUR_JAUGE_CARBURANT = { go: '#F5D033', sp95: '#34D399', gnr: '#F0575A' };
+  const COULEUR_JAUGE_CARBURANT = { go: 'var(--carb-id-go)', sp95: 'var(--carb-id-sp95)', gnr: 'var(--carb-id-gnr)' };  // REV-B : variables (Nuit : mêmes valeurs qu'avant)
   const COULEUR_STATUT = {
     'Sous contrôle': { c: 'var(--green)', f: 'var(--green-dim)' },
     'À surveiller': { c: 'var(--amber)', f: 'var(--amber-dim)' },
@@ -1799,6 +1803,31 @@
             ${couv}`;
   }
 
+  // REV-B : bloc « niveau » d'une cuve (pourcentage, litres, jauge). Présentation seulement : aucun calcul (pctStock et pctTheo viennent du moteur).
+  // Mesure ABSENTE (stock inconnu, pctStock et litres nuls) : le texte « Non mesuré » remplace les deux tirets, piste rayée sans remplissage, repère théorique gardé s'il existe.
+  // Mesure NULLE (cuve vide, stock = 0) : « 0 % » et « 0 L », jauge à zéro ; ce n'est JAMAIS « Non mesuré ».
+  function htmlNiveauCuve(pctStock, pctTheo, stockAffiche, couleurCarb) {
+    const absente = pctStock == null && stockAffiche == null;
+    const repere = pctTheo != null ? `<div class="carb-bar-marqueur" style="left:${Math.round(pctTheo * 100)}%;"></div>` : '';
+    const tete = absente
+      ? `<div class="carb-pct2 carb-nonmesure">Non mesuré</div>`
+      : `<div class="carb-pct2">${pctStock != null ? `<span class="carb-pct-num">${Math.round(pctStock * 100)}</span><span class="carb-pct-signe">%</span>` : '—'}</div>
+            <div class="carb-litres">${fmtL(stockAffiche)}</div>`;
+    const piste = absente
+      ? `<div class="carb-bar-piste carb-bar-piste-absente">${repere}</div>`
+      : `<div class="carb-bar-piste">
+            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:0%; background:${couleurCarb};"></div>
+            ${repere}
+          </div>`;
+    return `<div class="carb-bloc carb-bloc-niveau">
+          <div class="carb-carte2-tete">
+            <div class="carb-icon-circle"></div>
+            ${tete}
+          </div>
+          ${piste}
+          </div>`;
+  }
+
   function renderSituation(ctx) {
     const zone = document.getElementById('situationZone');
     const legende = document.getElementById('jaugeLegende');
@@ -1910,17 +1939,7 @@
       return `
         <div class="carb-carte2 ${classeStatutCarte(r.statut)}" style="--carb-couleur:${couleurCarb}; cursor:pointer;" title="${detailCuves} — capacité ${capacite.toLocaleString('fr-FR')} L — voir le relevé de contrôle" data-releve-controle="${cle}" tabindex="0">
           <div class="carb-carte2-titre"><span class="carb-carte2-nom"><span class="carb-pastille-ronde" aria-hidden="true"></span>${COURT_CARBURANT[cle]}</span>${refTxt ? `<span class="carb-ref-court" title="Référence physique : ${refTxt}">${refTxt === 'jaugeage post-livraison' ? 'Livraison' : 'Ouverture'}${refHeureTxt ? ` · ${refHeureTxt.replace(' à ', ' ')}` : ''}</span>` : ''}</div>
-          <div class="carb-bloc carb-bloc-niveau">
-          <div class="carb-carte2-tete">
-            <div class="carb-icon-circle"></div>
-            <div class="carb-pct2">${pctStock != null ? `<span class="carb-pct-num">${Math.round(pctStock * 100)}</span><span class="carb-pct-signe">%</span>` : '—'}</div>
-            <div class="carb-litres">${fmtL(r.stockPhysiqueAffiche)}</div>
-          </div>
-          <div class="carb-bar-piste">
-            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:0%; background:${couleurCarb};"></div>
-            ${pctTheo != null ? `<div class="carb-bar-marqueur" style="left:${Math.round(pctTheo * 100)}%;"></div>` : ''}
-          </div>
-          </div>
+          ${htmlNiveauCuve(pctStock, pctTheo, r.stockPhysiqueAffiche, couleurCarb)}
           <div class="carb-bloc carb-bloc-ventes">${htmlBlocVentes(cle, ctx)}</div>
           <div class="carb-bloc carb-bloc-controle"><div class="carb-bloc-titre">Contrôle du jour</div>
           <div class="carb-stat-row"><span class="lbl">Théorique</span><span class="val">${fmtL(r.theorique)}</span></div>

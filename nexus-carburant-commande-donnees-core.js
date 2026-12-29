@@ -847,7 +847,10 @@
     // `non_calculable` sont exclus (Article 5/point 16 — jamais journaliser
     // une recommandation de "0 L" fictive quand NEXUS ne sait tout
     // simplement pas).
+    // DIR-1 : `options.ecrire === false` (Brief, Pulse) : consulter ne journalise rien. Carburants Pilotage ne passe pas l'option et écrit comme avant.
+    const journaliser = !(options && options.ecrire === false);
     carburantsActifs.forEach(carburant => {
+      if (!journaliser) return;
       const ev = evaluationsParCarburant[carburant];
       if (!ev || ev.etat === 'non_calculable') return;
       const recommandationL = (global_.commandeRecommandee && global_.commandeRecommandee.volumes[carburant] != null)

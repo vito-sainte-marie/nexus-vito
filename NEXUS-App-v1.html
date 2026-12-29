@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-reveal-socle>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -14,8 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="NEXUS">
 <meta name="theme-color" content="#0B0F14">
 <script src="nexus-theme.js?v=20261229-1200"></script>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261229-1100">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261229-1100">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <script defer src="nexus-navigation.js?v=20261221-suivi-menu"></script>
 <script defer src="nexus-banniere-station.js"></script>
@@ -43,6 +43,8 @@
   
     --pp-duree:180ms; --pp-elevation:-2px; --pp-cycle:3s;   /* menu du profil de Pulse : transition 180 ms, élévation de survol 2 px, cycle de la pastille 3 s */
   }
+  /* REV-A : alias --t-* lus par nexus-skeleton.css (squelette de chargement) ; Nuit et Jour suivent --text-mid et --cyan. */
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
   *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text); min-height:100vh;}
   body{
@@ -208,7 +210,7 @@
   }
   .badge-soon{background:var(--amber-dim); color:var(--amber);}
   .badge-premium{background:rgba(var(--gold-rgb),0.14); color:var(--gold);}
-  .badge-urgent{background:var(--red-dim); color:var(--red); font-family:var(--mono); font-size:8.5px; padding:2px 7px; border-radius:20px; font-weight:700; margin-left:6px; animation:pulse-urgent 1.6s infinite;}
+  .badge-urgent{background:var(--red-dim); color:var(--red); font-family:var(--mono); font-size:11px; padding:2px 7px; border-radius:20px; font-weight:700; margin-left:6px; animation:none;}  /* REV-L : fixe (aucun clignotement), 11 px = taille minimale du référentiel */
   .badge-danger{background:var(--red-dim); color:var(--red); border:1px solid rgba(var(--red-rgb),0.4); font-family:var(--mono); font-size:8.5px; padding:2px 7px; border-radius:20px; font-weight:700; margin-left:6px; letter-spacing:0.03em; text-transform:uppercase;}
 
   /* Verrouillage forfait (26/07/2026) — un site Essential voit les outils
@@ -231,7 +233,7 @@
     font-family:var(--mono); font-size:11px; text-align:center; line-height:1.6;
   }
   .nav-item.urgent{background:rgba(var(--red-rgb),0.06);}
-  .nav-item.urgent .nav-icon{animation:pulse-urgent 1.6s infinite;}
+  .nav-item.urgent .nav-icon{animation:none;}
   @keyframes pulse-urgent{0%,100%{opacity:1;} 50%{opacity:0.5;}}
 
   .construction-item{opacity:0.4;}
@@ -719,7 +721,7 @@
   .entreprise-axe .entreprise-axe-chevron{order:3; margin-left:auto;}
   .entreprise-axe .axe-nom{order:4; flex:1 1 100%; min-width:0; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-family:var(--sans); font-size:12px; font-weight:600; color:var(--text);}
   .entreprise-axe, .entreprise-axe .axe-etat{font-family:var(--sans);}   /* PULSE-06 (E) : le monospace est réservé aux chiffres */
-  .entreprise-axe .axe-etat{order:5; flex:1 1 100%; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-size:11px;}
+  .entreprise-axe .axe-etat{order:5; flex:1 1 100%; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; font-size:12px; line-height:1.35; color:var(--text-mid);}   /* REV-L : 12 px, gris secondaire (5,34:1 en Nuit sur --panel-raised) */
   .entreprise-axes-indispo{grid-column:1 / -1; font-size:12.5px; color:var(--text-dim); padding:8px 0;}
   /* Mini-fiche (11/08/2026) : "Pourquoi ?" intermédiaire entre le badge et
      le moteur spécialisé — statut + phrase courte + lien, jamais le détail
@@ -1967,8 +1969,8 @@
 <script defer src="nexus-ponctualite.js?v=20261127-1600"></script>
 <script defer src="nexus-fdj-moteur.js?v=20260904-0104"></script>
 <script defer src="nexus-missions-dues.js?v=20261213m1"></script>
-<script defer src="nexus-brief-donnees.js?v=20261214p5"></script>
-<script defer src="nexus-app-donnees.js?v=20261213s1"></script>
+<script defer src="nexus-brief-donnees.js?v=20261229-d1"></script>
+<script defer src="nexus-app-donnees.js?v=20261229-d1"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261217-retrait"></script>
 <script defer src="nexus-risques-moteur.js?v=20261217fdj"></script>
 <script defer src="nexus-risques-donnees.js?v=20261217fdj"></script>
@@ -2581,7 +2583,7 @@
       NexusAppDonnees.chargerAlertesFdjNonVuesHome(nexusClient, SITE_HOME),
       // PULSE-04 (a), voix unique : trois lectures de plus, celles que Brief fait pour les mêmes secteurs.
       chargerSecteursSite(SITE_HOME),
-      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_HOME).catch(e => { console.error('Résumé FDJ (Pulse):', e); return null; }),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_HOME, { ecrire: false }).catch(e => { console.error('Résumé FDJ (Pulse):', e); return null; }),
       NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_HOME).catch(e => { console.error('Écarts de caisse (Pulse):', e); return null; }),
       // PULSE-04 (c), « Mes priorités » : cinq lectures de plus (voir la PR). Chacune vaut null en cas d'échec : « indisponible », jamais « rien à faire ».
       NexusAppDonnees.chargerRappelsPulse(nexusClient, SITE_HOME).catch(() => null),
@@ -4667,8 +4669,8 @@
     });
   }
 </script>
-<script defer src="nexus-skeleton.js?v=20261206ch1"></script>
-<script defer src="nexus-reveal.js?v=20261214-1200"></script>
+<script defer src="nexus-skeleton.js?v=20261229-1100"></script>
+<script defer src="nexus-reveal.js?v=20261229-1100"></script>
 <script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>
 </body>
 </html>

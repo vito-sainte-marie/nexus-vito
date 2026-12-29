@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-reveal-socle>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -47,6 +47,8 @@
     --mono:'IBM Plex Mono',monospace;
     --sans:'IBM Plex Sans',sans-serif;
   }
+  /* REV-A : alias --t-* lus par nexus-skeleton.css (squelette de chargement) ; Nuit et Jour suivent --text-mid et --cyan. */
+  :root{--t-bg:var(--bg); --t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:var(--hairline); --t-text:var(--text); --t-mid:var(--text-mid); --t-dim:var(--text-dim); --t-cyan:var(--cyan); --t-amber:var(--amber); --t-red:var(--red); --t-green:var(--green);}
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{background:var(--bg); font-family:var(--sans); color:var(--text);}
   body{
@@ -346,6 +348,26 @@
   .risque-urgence.urgence-faible{color:var(--text-dim); background:var(--ghost);}
   .risque-action{color:var(--cyan); font-size:11.5px; margin-top:4px; display:block;}
   .risque-meta{color:var(--text-dim); font-family:var(--mono); font-size:10px; margin-top:4px; display:block;}
+  /* DIR-1 : bandeau des signaux enregistrés et marque « Ancien » sur la carte. Jetons de la page seulement. */
+  /* Gouttière : même 20 px latéraux que les cartes (.section) ; le bandeau ne déborde plus de la colonne. */
+  #bandeauSignaux{padding:12px 20px 0; box-sizing:border-box;}
+  #bandeauSignaux:empty{padding:0;}
+  /* Le bouton flottant « Vue bureau » (nexus-desktop.js, dès 900 px, 18 px du bas et du bord droit, 124 x 40 px) ne doit jamais recouvrir le bouton de
+     mise à jour : sur grand écran le bouton passe sous le texte, à gauche (loin du coin droit) et le bas de page garde une réserve. À retirer avec REV-0. */
+  @media (min-width:900px){
+    .signaux-bandeau{justify-content:flex-start;}
+    .signaux-bandeau .signaux-texte{flex:1 1 100%;}   /* le bouton passe sous le texte, à gauche : jamais dans le coin du bouton flottant */
+    #briefFooter{padding-bottom:84px;}
+  }
+  .signaux-bandeau{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:12px; font-size:13px; line-height:1.45; margin:0 0 10px; color:var(--green); background:var(--green-dim);}
+  .signaux-bandeau[data-niveau="att"]{color:var(--amber); background:var(--amber-dim);}
+  .signaux-bandeau[data-niveau="rouge"]{color:var(--red); background:rgba(var(--red-rgb),0.12);}
+  .signaux-btn{display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 16px; border-radius:12px; font:600 13px var(--sans); cursor:pointer; background:transparent; color:var(--text); border:1px solid var(--hairline);}
+  .signaux-btn[disabled]{color:var(--text-mid); border-style:dashed; cursor:progress;}
+  .signaux-note{font-size:12px; color:var(--text-mid); margin:-4px 0 10px;}
+  .signaux-obs{display:block; color:var(--text-mid); font-family:var(--mono); font-size:11px; margin-top:4px;}
+  .signaux-ancien{display:inline-block; font:700 11px var(--mono); text-transform:uppercase; padding:2px 8px; border-radius:20px; margin-right:6px; color:var(--amber); border:1px solid var(--amber);}
+  .signaux-ancien-txt{font-size:12px; color:var(--amber);}
 
   /* IMPACT */
   .impact-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
@@ -381,11 +403,11 @@
   .statut-rapport.statut-erreur{color:var(--red);}
   .statut-detail{font-family:var(--mono); font-size:10px; color:var(--text-dim);}
 </style>
-<link rel="stylesheet" href="nexus-mouvement.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-mouvement.css?v=20261229-1100">
 <link rel="stylesheet" href="nexus-entete.css?v=20261214-1300">
 <link rel="stylesheet" href="nexus-brief-zones.css?v=20261214-1400">
 <link rel="stylesheet" href="nexus-brief-performance.css?v=20261206r4">
-<link rel="stylesheet" href="nexus-skeleton.css?v=20261214-1200">
+<link rel="stylesheet" href="nexus-skeleton.css?v=20261229-1100">
 <style>
   /* V2 Reveal : la place du Brief est réservée pendant le chargement (le pied de page ne saute pas au premier rendu). */
   #briefRoot.nsk-sec[data-state="wait"], #briefRoot.nsk-sec[data-state="loading"]{min-height:70vh;}
@@ -459,7 +481,7 @@
      réutilise l'évaluation déjà calculée, aucun second calcul (Article 11). -->
 <script defer src="nexus-carburant-commande-moteur.js?v=20261228-ponts-completion"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261228-ponts"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-d1"></script>
 <script defer src="nexus-reception-moteur.js?v=20261228-decision"></script>
 <script defer src="nexus-secteurs-catalogue.js?v=20261217-retrait"></script>
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
@@ -477,14 +499,15 @@
 <script defer src="nexus-risques-donnees.js?v=20261217fdj"></script>
 <script defer src="nexus-site-requis.js?v=20261127-0100"></script>
 <script defer src="nexus-missions-dues.js?v=20261213m1"></script>
-<script defer src="nexus-brief-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-brief-signaux-etat.js?v=20261229-d1"></script>
+<script defer src="nexus-brief-donnees.js?v=20261229-d1"></script>
 <script defer src="nexus-brief-evolution.js?v=20261204le2"></script>
 <script defer src="nexus-brief-performance.js?v=20261206r4"></script>
 <script defer src="nexus-objectifs-moteur.js?v=20261205s1"></script>
 <script defer src="nexus-objectifs-ecran.js?v=20261205s21"></script>
 <script defer src="nexus-brief-objectifs.js?v=20261213rp1d"></script>
-<script defer src="nexus-skeleton.js?v=20261214-1200"></script>
-<script defer src="nexus-reveal.js?v=20261214-1200"></script>
+<script defer src="nexus-skeleton.js?v=20261229-1100"></script>
+<script defer src="nexus-reveal.js?v=20261229-1100"></script>
 <script defer src="nexus-charger-pdf.js?v=20261127-1800"></script>
 <script type="text/plain" id="nexus-script-principal">
   // ============================================================
@@ -757,9 +780,13 @@
     // Promise.all des 16 chargeurs (donc après la lecture carburant en
     // 3 vagues), ce qui retenait le premier rendu de ~3 s (mesure Production
     // du 27/11 : départ à 11,3 s pour une grande vague finie vers 8 s).
-    const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille' });
-    const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
+    // DIR-1 : la lecture se fait avec `signalerErreur` : une panne n'est plus rendue comme « aucun signal ». La promesse reste une simple liste (jamais
+    // rejetée, comme avant) ; `lectureSignauxOk` garde le fait que la lecture a échoué, pour le bandeau.
+    let lectureSignauxOk = true;
+    const signauxPersistesPromise = NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true })
+      .catch(e => { console.error('Lecture des signaux enregistrés :', e); lectureSignauxOk = false; return []; });
     signauxPersistesPromise.catch(() => {});   // l'échec est traité là où on attend, jamais en rejet non géré
+    const jourStationPromise = nexusAujourdhuiStation(SITE_ACTUEL);
     jourStationPromise.catch(() => {});
     const lancement = [
       NexusBriefDonnees.chargerMargePlus(nexusClient, SITE_ACTUEL, rowsBrut),
@@ -768,7 +795,7 @@
       NexusBriefDonnees.chargerCandidatsCaisse(nexusClient, SITE_ACTUEL),
       NexusBriefDonnees.chargerCandidatsStock(nexusClient, SITE_ACTUEL),
       NexusBriefDonnees.chargerCandidatsRappels(nexusClient, SITE_ACTUEL),
-      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL),
+      NexusBriefDonnees.chargerCandidatsFdj(nexusClient, SITE_ACTUEL, { ecrire: false }), // DIR-1 : le Brief lit, il n'écrit aucun journal à l'ouverture
       NexusBriefDonnees.chargerCandidatsCoachEquipe(nexusClient, SITE_ACTUEL),
       NexusBriefDonnees.chargerAlertesInventaireOuvertes(nexusClient, SITE_ACTUEL),
       // Sprint "Cockpit — enrichir Opérations" (29/08/2026, doctrine NEXUS
@@ -787,7 +814,7 @@
       // ventes pas encore captés), affiche le dernier jour fiable plutôt
       // qu'un score dégradé artificiellement par une donnée simplement pas
       // encore fraîche.
-      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION),
+      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION, { ecrire: false }),
       NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
       // Notification Commande Carburant (24/08/2026, cahier §24-25) —
       // réutilise l'évaluation déjà construite par NexusCarburantCommandeDonnees
@@ -795,7 +822,7 @@
       // d'1 candidat retourné (plafond "2 notifications max" du cahier
       // trivialement respecté, ce moteur ne contribuant jamais qu'à lui
       // seul dans le tri fusionné ci-dessous).
-      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION),
+      NexusBriefDonnees.chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION, { ecrire: false }),
     ];
     // Lot CH-2b : les seize lectures partent toutes ensemble, comme avant (aucune requête de plus). Les cartes Performance dont les données sont déjà là
     // (tout sauf Carburants, qui finit seul) s'affichent sans attendre ; le Brief complet suit, sur les mêmes promesses et les mêmes valeurs.
@@ -822,28 +849,22 @@
     const candidatsFdj = candidatsFdjObj.candidats;
     const fdjResume = candidatsFdjObj.resume;
 
-    // Moteur de risques (pilote Marge+Caisse, 12/08/2026) — qualifie et
-    // enregistre les observations du jour, puis ne garde pour l'affichage
+    // DIR-1 : le Brief ne qualifie plus à l'ouverture (voir plus bas). Moteur de risques (pilote Marge+Caisse, 12/08/2026), il qualifie et
+    // enregistre les observations (désormais sur geste explicite), puis ne garde pour l'affichage
     // que les signaux ayant dépassé le simple constat isolé (niveau
-    // non-anomalie) : NEXUS observe silencieusement en base à chaque
-    // ouverture de Brief, mais ne "parle" de risque au dirigeant qu'une
+    // non-anomalie) : NEXUS enregistre les observations sur demande, et ne "parle" de risque au dirigeant qu'une
     // fois le niveau justifié — philosophie explicite de Frédéric. Vit
     // dans NexusRisquesDonnees (pas ici) pour rester appelable à
     // l'identique depuis Cockpit/Rapport/secteurs (Article 11).
-    // B0-perf-3 : la qualification ÉCRIT (upsert dans nexus_risk_signals,
-    // idempotent sur la clé site_id,cle_signal) : elle ne doit plus
-    // bloquer le premier rendu. Le Brief s'assemble d'abord à partir des
-    // signaux déjà enregistrés (une seule lecture), pendant que la
-    // qualification du jour s'exécute en parallèle ; si elle change
-    // quelque chose de visible, `brief.requalification` livre le Brief
-    // réassemblé (mêmes valeurs qu'avant ce lot, simplement un peu plus
-    // tard).
-    const qualificationPromise = NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(nexusClient, SITE_ACTUEL, {
+    // DIR-1 : AUCUNE qualification ni écriture de signaux à l'ouverture. Le Brief ne fait que lire les signaux déjà enregistrés ; l'enregistrement
+    // est un geste explicite du manager ou du gérant (bouton « Mettre à jour les signaux », rendu plus bas), qui rappelle la même fonction avec
+    // `paramsQualification` ci-dessous (upsert idempotent sur la clé site_id,cle_signal).
+    const paramsQualification = {
       rowsBrut, periodeAffichage, categoriesEnEcart: margePlusResultat ? margePlusResultat.categoriesEnEcart : [],
       agregationCaisseParQuart,
-    });
-    qualificationPromise.catch(() => {});   // l'échec est traité plus bas, jamais en rejet non géré
+    };
     const [signauxPersistes, jourStation] = await Promise.all([signauxPersistesPromise, jourStationPromise]);
+    const signauxLus = { ok: lectureSignauxOk, signaux: signauxPersistes };
 
     // Lot A (Brief v4, décision du gérant 1) : le secteur Équipe est sorti du Brief. Plus de lecture de `pointages` ici, plus de carte, plus de
     // signal Équipe qualifié ou enregistré depuis cette page.
@@ -1190,6 +1211,7 @@
         }),
         actionRecommandee: s.action_recommandee, niveauConfiance: s.niveau_confiance,
         depuisLe: s.premiere_detection_le,
+        cleSignal: s.cle_signal, derniereDetectionLe: s.derniere_detection_le, // DIR-1 : date d'observation propre à la carte
         // RP-1c : donnée copiée du moteur (qualifierSignalPourLecture), jamais affichée à l'écran ; sans elle un signal « sans mesure récente »
         // passerait pour actif dans le rapport.
         statut: s.lecture ? s.lecture.statut : null, labelStatut: s.lecture ? s.lecture.labelStatut : null,
@@ -1202,14 +1224,11 @@
     };
     };
 
-    const clesVisibles = (signaux) => JSON.stringify((signaux || [])
-      .map(s => [s.cle_signal, s.niveau, s.niveau_confiance, s.impact_mesure_eur, s.recurrence_count, s.action_recommandee])
-      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
     const brief = assemblerBrief(signauxPersistes);
-    brief.requalification = qualificationPromise.then(
-      qualifies => clesVisibles(qualifies) === clesVisibles(signauxPersistes) ? null : assemblerBrief(qualifies),
-      e => { console.error('Qualification des risques (le Brief reste affiché sur les signaux déjà enregistrés) :', e); return null; }
-    );
+    // DIR-1 : ce que le bouton de mise à jour utilise. `reassembler` rend le Brief assemblé sur les signaux relus (même fonction qu'ici, aucun 2e calcul).
+    brief.signauxLus = signauxLus;
+    brief.paramsQualification = paramsQualification;
+    brief.reassembler = (signaux) => { const b = assemblerBrief(signaux); b.signauxLus = { ok: true, signaux }; b.paramsQualification = paramsQualification; b.reassembler = brief.reassembler; return b; };
     return brief;
   }
 
@@ -1577,6 +1596,7 @@
               ${motif}
               ${r.actionRecommandee ? `<span class="risque-action">${r.actionRecommandee}</span>` : ''}
               <span class="risque-meta">Confiance ${r.niveauConfiance || '—'}${depuis ? ` · suivi depuis le ${depuis}` : ''}</span>
+              ${NexusBriefSignauxEtat.rendreMarqueCarteHtml(NexusBriefSignauxEtat.decrireCarte({ derniere_detection_le: r.derniereDetectionLe }, contexteSignaux()))}
             </span>
           </div>`;
         }).join('')}
@@ -2120,6 +2140,66 @@
       });
     } catch (e) { /* idem */ }
   }
+  // ------------------------------------------------------------
+  // DIR-1 : bandeau des signaux enregistrés. Le Brief ne fait que LIRE à l'ouverture ; la mise à jour est un geste explicite.
+  // Toute la logique (Ancien, textes, succès après relecture, verrou) est dans NexusBriefSignauxEtat ; ici, seulement le branchement.
+  let SIGNAUX_PHASE = null; // null | { type: 'encours' } | issue de la mise à jour manuelle
+  let SIGNAUX_MAJ = null;   // la mise à jour manuelle (un seul appel à la fois)
+  function peutMettreAJourSignaux() { return ROLE_REEL_COURANT === 'manager' || ROLE_REEL_COURANT === 'gerant'; }
+  function contexteSignaux() {
+    return { maintenant: new Date(), fuseau: FUSEAU_STATION, jourDansFuseau: nexusJourDansFuseau, peutMettreAJour: peutMettreAJourSignaux() };
+  }
+  function renderBandeauSignaux(brief) {
+    if (!brief || !brief.signauxLus) return '';
+    const ctx = contexteSignaux();
+    const affiches = (brief.risquesQualifies || []).map(r => ({ cle_signal: r.cleSignal, derniere_detection_le: r.derniereDetectionLe }));
+    const etat = NexusBriefSignauxEtat.decrireBandeau({ ...ctx, lectureOk: brief.signauxLus.ok, signaux: brief.signauxLus.signaux, affiches });
+    return NexusBriefSignauxEtat.rendreBandeauHtml(etat, SIGNAUX_PHASE, ctx);
+  }
+  function majBandeauSignaux() {
+    const el = document.getElementById('bandeauSignaux');
+    if (el) { el.innerHTML = renderBandeauSignaux(BRIEF); brancherBandeauSignaux(); }
+  }
+  function brancherBandeauSignaux() {
+    document.querySelectorAll('#bandeauSignaux [data-signaux-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.signauxAction === 'reessayer') { SIGNAUX_PHASE = null; rafraichir(); return; }
+        lancerMiseAJourSignaux();
+      });
+    });
+  }
+  async function lancerMiseAJourSignaux() {
+    if (!peutMettreAJourSignaux() || !BRIEF || !BRIEF.paramsQualification) return;
+    if (SIGNAUX_MAJ && SIGNAUX_MAJ.enCours()) return; // double clic : le verrou du moteur le garantit aussi, ici on évite un 2e rendu
+    if (!SIGNAUX_MAJ) {
+      SIGNAUX_MAJ = NexusBriefSignauxEtat.creerMiseAJour({
+        // L'écriture d'observations est celle de toujours (même fonction, même rpc réservée au manager et au gérant). Le traceur ne fait que
+        // remonter une erreur de la rpc, que cette fonction avale par conception pour ses autres appelants.
+        appel: async () => {
+          const erreurs = [];
+          const traceur = {
+            from: (...a) => nexusClient.from(...a),
+            rpc: async (nom, ...a) => { const r = await nexusClient.rpc(nom, ...a); if (r && r.error && nom === 'risque_enregistrer_observations') erreurs.push(r.error); return r; },
+          };
+          await NexusRisquesDonnees.qualifierEtEnregistrerRisquesPilote(traceur, SITE_ACTUEL, BRIEF.paramsQualification);
+          if (erreurs.length) throw new Error('risque_enregistrer_observations : ' + (erreurs[0].message || erreurs[0].code || 'erreur'));
+        },
+        relire: () => NexusRisquesDonnees.chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true }),
+        signauxAvant: () => (BRIEF && BRIEF.signauxLus ? BRIEF.signauxLus.signaux : []),
+        maintenant: () => new Date(),
+        fuseau: FUSEAU_STATION,
+      });
+    }
+    SIGNAUX_PHASE = { type: 'encours' };
+    majBandeauSignaux();
+    let issue;
+    try { issue = await SIGNAUX_MAJ.declencher(); }
+    catch (e) { issue = { issue: 'echec_appel', texte: NexusBriefSignauxEtat.TEXTES.echecAppel }; }
+    SIGNAUX_PHASE = { type: issue.issue, texte: issue.texte, avant: issue.avant };
+    if (issue.issue === 'succes' && BRIEF && BRIEF.reassembler) { BRIEF = BRIEF.reassembler(issue.signaux); renderBrief(); }
+    else majBandeauSignaux();
+  }
+
   function renderBrief() {
     const root = document.getElementById('briefRoot');
     dernierRapportPdf = null; // un Brief déjà rafraîchi invalide le rapport déjà généré
@@ -2156,6 +2236,7 @@
     // s'enchaînent en pleine largeur sous les alertes, avec un intertitre de rubrique par groupe. Déplacement de blocs : aucune fusion (R3).
     const rubrique = (titre, badge) => `<div class="rubrique" role="presentation">${titre}${badge ? ` <em>${badge}</em>` : ''}</div>`;
     root.innerHTML = `${renderAlerteConnexion()}${renderSondeAlertes()}${renderZ2(BRIEF)}<div class="brief-flux">
+      <div id="bandeauSignaux">${renderBandeauSignaux(BRIEF)}</div>
       ${rubrique('LECTURE NEXUS ET FAITS', 'DÉRIVÉ')}
       ${renderHeroEtSynthese(BRIEF)}
       ${renderCeQuiAChange(BRIEF)}
@@ -2184,6 +2265,7 @@
     if (footerEl && BRIEF && BRIEF.footerTexte) footerEl.textContent = BRIEF.footerTexte;
     z2HauteursEcrire(SITE_ACTUEL, root);
     document.getElementById('btnGenererRapport').addEventListener('click', lancerGenerationRapport);
+    brancherBandeauSignaux();
     chargerEvolution();
     chargerObjectifsPotentiel();
 
@@ -2266,7 +2348,7 @@
       SUR_AXES_PARTIELS = rang === 1 ? (axes => { if (rang === _rafraichirRang) rendrePartielZ2(axes); }) : null;
       try {
         const [, b] = await Promise.all([chargerSondeAlertes(), construireBrief()]);
-        brief = b; BRIEF = b; renderBrief();
+        brief = b; BRIEF = b; SIGNAUX_PHASE = null; renderBrief();
       } finally { SUR_AXES_PARTIELS = null; }
     };
     const racine = document.getElementById('briefRoot');
@@ -2277,12 +2359,6 @@
     // les lectures du Brief attendaient (mesure Guardian : ~2 s). Elle ne sert qu'à une
     // carte d'en-tête, ajoutée dès qu'elle arrive.
     const alerte = chargerAlerteConnexion();
-    // Qualification des risques terminée après le premier rendu : on
-    // ne réaffiche que si quelque chose de visible a changé, et jamais
-    // si un rafraîchissement plus récent a pris la main.
-    brief.requalification.then(plusTard => {
-      if (plusTard && rang === _rafraichirRang && BRIEF === brief) { BRIEF = plusTard; renderBrief(); }
-    });
     if (DIAG_PERF) {
       performance.mark('brief:premier-rendu');
       // Calcul JS entre la dernière réponse réseau et le premier rendu (hors attente réseau).

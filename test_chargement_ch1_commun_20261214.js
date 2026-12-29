@@ -61,7 +61,9 @@ const htmls = fs.readdirSync(__dirname).filter((f) => /\.html$/.test(f));
 const reveal = htmls.filter((f) => /nexus-reveal\.js/.test(lire(f)));
 ok(JSON.stringify(reveal.sort()) === JSON.stringify(['NEXUS-Achats-v1.html', 'NEXUS-App-v1.html', 'NEXUS-Brief-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Cockpit-v2.html', 'NEXUS-Mise-En-Route-v1.html', 'NEXUS-Pages-Consultees-v1.html', 'NEXUS-Produits-v1.html', 'Reveal-Galerie-v1.html']), 'pages Reveal d\'aujourd\'hui : ' + reveal.join(', '));
 ok(reveal.every((f) => /class="ch-ligne"/.test(lire(f))), 'chacune porte la ligne cyan');
-const versions = (re) => new Set(htmls.flatMap((f) => (lire(f).match(re) || [])));
+// REV-A (29/12/2026, option B de Guardian) : Anomalies du catalogue est GELÉE, son ?v= n'est pas bumpé ; la règle « une seule étiquette » vaut pour les autres pages.
+const GELEES_REVEAL = ['NEXUS-Catalogue-Anomalies-v1.html'];
+const versions = (re) => new Set(htmls.filter((f) => GELEES_REVEAL.indexOf(f) < 0).flatMap((f) => (lire(f).match(re) || [])));
 ok(versions(/nexus-(mouvement|skeleton)\.css\?v=[^"]+/g).size === 2 && versions(/nexus-reveal\.js\?v=[^"]+/g).size === 1, 'une seule étiquette de version par composant sur toutes les pages (cache invalidé partout)');
 
 // Mutants

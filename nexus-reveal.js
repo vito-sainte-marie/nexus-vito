@@ -4,7 +4,9 @@
    opacity et transform seulement. Le chiffre officiel est toujours dans le DOM pour les lecteurs d'écran ; le compteur
    part de 90 % de la valeur et ne dure jamais plus de 450 ms (jeton --m-d-count, référentiel v1.2). Quelle que soit l'heure d'arrivée, compteur, barre et jauge se révèlent toujours.
    Balisage : <span data-count="1234.5" data-dec="1">1 234,5</span> (la valeur officielle est dans data-count, sans unité ; le marqueur doit déjà porter le chiffre formaté
-   au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0). */
+   au premier rendu, sinon il se remplit à nsk-ready et décale le texte voisin : c'est la cause du seul décalage mesuré en V0).
+   Socle REV-A (29/12/2026, option B) : les comportements marqués « socle » ci-dessous ne s'activent que si la racine porte l'attribut
+   data-reveal-socle. Sans lui (page gelée : Anomalies du catalogue), le code garde exactement son comportement d'avant. */
 (function (root) {
   'use strict';
   var D = { REVEAL: 300, COUNT: 450, FADE: 320, MICRO: 180, STAGGER: 60, STAGGER_MAX: 360, DEPART: 0.9, MAX: 24, IMAGE: 17 };
@@ -23,6 +25,8 @@
     D.STAGGER = jeton('--m-stagger', D.STAGGER); D.STAGGER_MAX = jeton('--m-stagger-max', D.STAGGER_MAX);
   }
 
+  /* Option B : les nouveaux comportements ne s'activent que sur une page qui porte <html data-reveal-socle>. */
+  function socle() { try { return !!(doc && doc.documentElement && doc.documentElement.hasAttribute && doc.documentElement.hasAttribute('data-reveal-socle')); } catch (e) { return false; } }
   function reduit() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function cache() { return !!(doc && doc.hidden); }
   function maintenant() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
@@ -138,7 +142,9 @@
 
   /* Chaque barre ou jauge se rattache au chiffre de son indicateur : <… data-ind> contient le [data-count] et ses [data-bar].
      Une barre sans chiffre a son propre mouvement, avec la même durée, la même courbe et le même départ à 90 %. */
+  var memoire = {}; // socle : dernière valeur finale montrée par clé (data-reveal-cle), dans la page seulement
   function jouer(sec) {
+    var s = socle();
     var anime = !reduit() && !cache();
     var fin = (sec._mT0 != null ? sec._mT0 : maintenant()) + D.REVEAL - D.IMAGE;
     var barres = [].slice.call(sec.querySelectorAll('[data-bar]')), pris = [];
@@ -149,14 +155,29 @@
       mes.forEach(function (b) { pris.push(b); });
       return mes;
     });
+    var seules = barres.filter(function (b) { return pris.indexOf(b) < 0; });
+    /* socle : au-delà de MAX indicateurs (chiffres et barres seules), la décision se prend pour le groupe entier :
+       tout est posé à sa valeur finale, aucun n'est animé à moitié. */
+    if (s && compteurs.length + seules.length > D.MAX) anime = false;
+    /* socle : le délai est plafonné pour que délai + durée ne dépasse jamais le jeton --m-d-count (450 ms) */
+    var plafond = s ? Math.max(0, Math.min(D.STAGGER_MAX, D.COUNT - D.MICRO)) : D.STAGGER_MAX;
+    var cle = s && sec.getAttribute ? sec.getAttribute('data-reveal-cle') : null;
     var n = 0;
     compteurs.forEach(function (el, i) {
-      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
-      if (!anime) { el._mBarres = lien[i]; Count.fixer(el); } else Count.reveler(el, { delai: delai, barres: lien[i], fin: fin });
+      var delai = Math.min(n++ * D.STAGGER, plafond);
+      var p = prepare(el);
+      /* socle : un élément recréé sous la même clé ne repart pas de 90 % : même valeur, elle est posée ; autre valeur, départ à l'ancienne */
+      var k = cle && p ? cle + ':' + i : null, vue = k != null && typeof memoire[k] === 'number' ? memoire[k] : null;
+      if (k != null) memoire[k] = el._mFin;
+      if (!anime) { el._mBarres = lien[i]; Count.fixer(el); }
+      else if (vue != null) {
+        el._mBarres = lien[i];
+        if (vue === el._mFin) Count.fixer(el); else compter(el, vue, el._mFin, { delai: delai, barres: lien[i], fin: fin });
+      } else Count.reveler(el, { delai: delai, barres: lien[i], fin: fin });
     });
-    barres.filter(function (b) { return pris.indexOf(b) < 0; }).forEach(function (b) {
+    seules.forEach(function (b) {
       if (!anime) { echelle(b, 1); return; }
-      var delai = Math.min(n++ * D.STAGGER, D.STAGGER_MAX);
+      var delai = Math.min(n++ * D.STAGGER, plafond);
       actifs = actifs.filter(function (c) { return c.barres.indexOf(b) < 0 || c.el; });
       lancer(null, D.DEPART, 1, 0, [b], { delai: delai, fin: fin });
     });
@@ -184,9 +205,25 @@
   function init() {
     if (!doc || init._fait) return; init._fait = true; lire();
     doc.addEventListener('nsk-ready', surPret);
+    ecouterPreference();
+  }
+  /* socle : si le visiteur passe en mouvement réduit pendant une animation, toutes les valeurs actives sont posées à leur valeur finale tout de suite. */
+  function toutFinir() {
+    var liste = actifs; actifs = [];
+    liste.forEach(function (c) { poser(c, c.a); });
+    if (raf != null && root.cancelAnimationFrame) { try { root.cancelAnimationFrame(raf); } catch (e) { /* sans effet */ } }
+    raf = null;
+  }
+  function ecouterPreference() {
+    if (!socle() || !root.matchMedia) return;
+    try {
+      var mq = root.matchMedia('(prefers-reduced-motion: reduce)');
+      var f = function (e) { if (e && e.matches !== false) toutFinir(); };
+      if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f);
+    } catch (e) { /* sans écouteur : l'état est relu à chaque nouvelle révélation */ }
   }
   if (doc) { if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init(); }
 
-  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format };
+  root.NexusReveal = { D: D, Count: Count, Motion: Motion, Transition: Transition, init: init, format: format, toutFinir: toutFinir };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NexusReveal;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -70,6 +70,11 @@
   .m-menu,.m-in{animation:m-fade var(--m-d-micro) linear backwards;animation-delay:0ms}
 }
 
+/* Socle REV-A (option B) : sur une page qui porte <html data-reveal-socle>, aucun fondu résiduel en mouvement réduit (référentiel section 11, règle 6). */
+@media (prefers-reduced-motion:reduce){
+  :root[data-reveal-socle] .m-menu,:root[data-reveal-socle] .m-in{animation:none}
+}
+
 @media (prefers-reduced-motion:reduce) and (hover:hover){
   .m-btn:hover,.m-card[data-click]:hover,.m-card[data-click]:hover .m-arrow,.m-row[data-click]:hover .m-arrow{transform:none}
 }
