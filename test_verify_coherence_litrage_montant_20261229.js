@@ -88,11 +88,11 @@ function suiteMoteur(M) {
         assert.strictEqual(x.etat, 'impossible', 'valeur ' + JSON.stringify(v)); assert.strictEqual(x.texte, IMP);
       });
     });
-    t('7b prix d\'un AUTRE mois : impossible (novembre pour un quart de décembre, décembre pour un quart de novembre)', () => {
+    t('7b prix d\'un AUTRE mois : impossible, texte « plus disponible » (novembre pour un quart de décembre, décembre pour un quart de novembre)', () => {
       const nov = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: pmDe(T, '2026-11') }));
-      assert.strictEqual(nov.etat, 'impossible'); assert.strictEqual(nov.texte, IMP);
+      assert.strictEqual(nov.etat, 'impossible'); assert.ok(/n'est plus disponible dans NEXUS/.test(nov.texte) && nov.texte !== IMP, nov.texte);
       const quartNov = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, dateQuart: '2026-11-30' }));
-      assert.strictEqual(quartNov.etat, 'impossible'); assert.strictEqual(quartNov.texte, IMP);
+      assert.strictEqual(quartNov.etat, 'impossible'); assert.ok(/n'est plus disponible dans NEXUS/.test(quartNov.texte), quartNov.texte);
       const sansMois = pmDe(T); delete sansMois.mois;
       assert.strictEqual(M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: sansMois })).etat, 'impossible');
     });
@@ -107,6 +107,25 @@ function suiteMoteur(M) {
     t('8c prix du mois présent : alerte et cohérent selon l\'écart', () => {
       assert.strictEqual(M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170 })).etat, 'coherent');
       assert.strictEqual(M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 500 })).etat, 'alerte');
+    });
+    // Quart d'un mois passé : texte DISTINCT de « aucun prix du mois » (correctif Guardian 8202761425, point 1)
+    const PASSE = "Comparaison impossible : le prix de ce mois n'est plus disponible dans NEXUS. Vous pouvez enregistrer.";
+    t('9a quart du 31/12 saisi en janvier, prix de janvier chargés : « plus disponible », pas « pas enregistrés »', () => {
+      const x = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: pmDe(T, '2027-01'), dateQuart: '2026-12-31', moisCourant: '2027-01' }));
+      assert.strictEqual(x.etat, 'impossible'); assert.strictEqual(x.texte, PASSE); assert.notStrictEqual(x.texte, IMP);
+    });
+    t('9b même quart, aucun prix de janvier chargé (prixMois null) : « plus disponible » aussi, jamais « pas enregistrés »', () => {
+      const x = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: null, dateQuart: '2026-12-31', moisCourant: '2027-01' }));
+      assert.strictEqual(x.texte, PASSE);
+    });
+    t('9c quart du mois courant sans prix chargé : « pas enregistrés » (le cas inverse reste vrai)', () => {
+      const x = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 170, prixMois: null, dateQuart: '2026-12-28', moisCourant: '2026-12' }));
+      assert.strictEqual(x.texte, IMP);
+    });
+    t('9d mois passé : aucun montant attendu, aucun repli, détail absent', () => {
+      const x = M.controlerCoherenceLitrageMontant(base({ litres: { go: 100, sp95: 0, gnr: 0 }, montantPiste: 500, prixMois: pmDe(T, '2027-01'), dateQuart: '2026-12-31', moisCourant: '2027-01' }));
+      assert.strictEqual(x.montantAttenduCts, undefined); assert.strictEqual(x.cartes, undefined);
+      assert.strictEqual(M.rendreBlocCoherenceHtml(x, 'x'), '<p class="coh-ligne">Comparaison impossible : le prix de ce mois n&#39;est plus disponible dans NEXUS. Vous pouvez enregistrer.</p>');
     });
     t('8d EXEMPLE : tarif d\'août 1,500 (ignoré), prix du mois 1,600, 2 000 L, saisi 3 200,00 € : cohérent ; prix du mois absent : impossible', () => {
       const prixDuMois = { mois: '2026-12', go: 1.6, sp: 1.95, gnr: 1.35, maj_par: NOM_FICTIF, maj_le: MAJ_LE };
@@ -238,8 +257,12 @@ const MUTANTS_MOTEUR = [
   ['prix absent traité comme un prix quasi nul : pas d\'impossible (6)', 'if (p === null || !(p > 0)) { prixManquant = true; return; }', 'if (p === null || !(p > 0)) { c.prix = 0.0001; return; }'],
   ['REPLI SILENCIEUX : prix absent remplacé par un autre prix (7)', 'if (p === null || !(p > 0)) { prixManquant = true; return; }', 'if (p === null || !(p > 0)) { c.prix = 1.5; return; }'],
   ['prix à zéro accepté (7)', 'if (p === null || !(p > 0)) { prixManquant = true; return; }', 'if (p === null || !(p >= 0)) { prixManquant = true; return; }'],
-  ['PRIX D\'UN AUTRE MOIS ACCEPTÉ (7b)', " || pm.mois !== String(e.dateQuart || '').slice(0, 7)", ''],
+  ['PRIX D\'UN AUTRE MOIS ACCEPTÉ (7b, 9a)', 'if (pm ? pm.mois !== moisQuart : (e.moisCourant', 'if (pm ? false : (e.moisCourant'],
   ['message d\'impossible modifié (6)', "'Comparaison impossible : les prix du mois ne sont pas enregistrés. Vous pouvez enregistrer.'", "'Comparaison impossible : les tarifs sont absents. Vous pouvez enregistrer.'"],
+  ['MOIS PASSÉ : même texte que « pas enregistrés » (9a)', "const TEXTE_PRIX_MOIS_PASSE = \"Comparaison impossible : le prix de ce mois n'est plus disponible dans NEXUS. Vous pouvez enregistrer.\";", "const TEXTE_PRIX_MOIS_PASSE = 'Comparaison impossible : les prix du mois ne sont pas enregistrés. Vous pouvez enregistrer.';"],
+  ['aucun prix chargé et mois courant ≠ mois du quart : branche retirée (9b)', 'if (pm ? pm.mois !== moisQuart : (e.moisCourant && e.moisCourant !== moisQuart)) return', 'if (pm ? pm.mois !== moisQuart : false) return'],
+  ['mois courant ignoré : « mois passé » même pour le mois courant (9c)', '(e.moisCourant && e.moisCourant !== moisQuart)) return', '(true)) return'],
+  ['quart du mois courant sans prix : texte « mois passé » (9c)', "if (!pm) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };", "if (!pm) return { etat: 'impossible', texte: TEXTE_PRIX_MOIS_PASSE };"],
   ['SP95 lit le prix du gazole (8e)', "{ go: 'go', sp95: 'sp', gnr: 'gnr' }", "{ go: 'go', sp95: 'go', gnr: 'gnr' }"],
   ['GNR lit le prix du SP95 (8e)', "{ go: 'go', sp95: 'sp', gnr: 'gnr' }", "{ go: 'go', sp95: 'sp', gnr: 'sp' }"],
   ['NOM DE PERSONNE AFFICHÉ dans le pied (8f)', 'majLe: jourMoisDepuisHorodatage(pm.maj_le, e.fuseau),', "majLe: jourMoisDepuisHorodatage(pm.maj_le, e.fuseau) + ' par ' + pm.maj_par,"],
@@ -299,7 +322,7 @@ function bloc(source, motif) {
 // Sorties de calculerVentePiste sur des cas de caisse existants, relevées AVANT le lot sur la page de production.
 const GOLD = [{"vente":4005,"litrageSaisi":true,"montantSaisi":true,"bloque":false,"go_l":1200,"sp_l":1800,"gnr_l":0,"prixUtilise":null,"montant_piste":4005},{"vente":120.5,"litrageSaisi":false,"montantSaisi":false,"bloque":false,"go_l":0,"sp_l":0,"gnr_l":0,"prixUtilise":null},{"vente":560,"litrageSaisi":true,"montantSaisi":false,"bloque":true,"go_l":100,"sp_l":200,"gnr_l":0,"prixUtilise":{"go":1.7,"sp":1.95,"gnr":1.35}},{"vente":580,"litrageSaisi":true,"montantSaisi":false,"bloque":true,"go_l":100,"sp_l":200,"gnr_l":50,"prixUtilise":{"go":1.6,"sp":1.8,"gnr":1.2}},{"vente":0,"litrageSaisi":false,"montantSaisi":false,"bloque":true,"go_l":0,"sp_l":0,"gnr_l":0,"prixUtilise":null},{"vente":18.5,"litrageSaisi":true,"montantSaisi":true,"bloque":false,"go_l":10.5,"sp_l":0,"gnr_l":0,"prixUtilise":null,"montant_piste":18.5}];
 function calculerVentePisteSur(page) {
-  const fn = ['function lireLitragesVente()', 'function lireMontantVente()', 'function calculerVentePiste()'].map(m => bloc(page, m)).join('\n');
+  const fn = ['function lireLitragesVente()', 'function lireMontantVente()', 'function prixVentePisteEnCours()', 'function calculerVentePiste()'].map(m => bloc(page, m)).join('\n');
   const cas = [
     { l: [1200, 1800, 0], m: '4005,00', legacy: null, fige: null, mois: { go: 1.7, sp: 1.95, gnr: 1.35 } },
     { l: [0, 0, 0], m: '', legacy: 120.5, fige: null, mois: null },
@@ -342,11 +365,46 @@ function suitePageSources(page, moteur) {
       assert.ok(!/nexus-carburant-moteur\.js/.test(page.slice(0, page.indexOf('</head>'))), 'moteur Carburants chargé sans usage');
       assert.ok(!fs.existsSync(path.join(DIR, 'nexus-verify-tarifs-donnees.js')), 'module de lecture des tarifs conservé sans usage');
     });
-    t('30b UNE SEULE VOIX : la page passe PRIX_CARBURANTS_MOIS (chargerPrixCarburants, mois courant), sans repli ni seconde lecture', () => {
-      assert.ok(/prixMois: PRIX_CARBURANTS_MOIS, fuseau: FUSEAU_STATION \}\)/.test(zone), 'prix du mois non transmis tel quel');
-      assert.ok(!/PRIX_CARBURANTS_MOIS\s*(\|\||\?\?)/.test(zone) && !/\|\|\s*PRIX_CARBURANTS_MOIS/.test(zone), 'repli');
+    t('30b UNE SEULE VOIX : la cohérence lit prixVentePisteEnCours(), comme la vente piste ; aucune seconde lecture ni repli', () => {
+      assert.ok(/prixMois: prixVentePisteEnCours\(\), \.\.\.entree, moisCourant: moisCourantLocal\(\), fuseau: FUSEAU_STATION \}\)/.test(zone), 'prix non lu par la voix unique');
+      assert.ok(/const prix = prixVentePisteEnCours\(\);/.test(bloc(page, 'function calculerVentePiste()')), 'la vente piste ne lit pas la voix unique');
+      assert.ok(/return PRIX_CARBURANT_FIGE_AUDIT \|\| PRIX_CARBURANTS_MOIS;/.test(bloc(page, 'function prixVentePisteEnCours()')));
+      assert.strictEqual((page.match(/PRIX_CARBURANT_FIGE_AUDIT \|\| PRIX_CARBURANTS_MOIS/g) || []).length, 1, 'la règle du prix est copiée');
       assert.ok(!/\.from\(/.test(zone) && !/nexusClient/.test(zone), 'lecture dans la région');
       assert.ok(/prix\.mois === moisCourant/.test(bloc(page, 'async function chargerPrixCarburants()')), 'règle du mois courant modifiée');
+    });
+    t('30d panneau de validation : le prix figé de CET audit, sinon le prix du mois', () => {
+      assert.ok(/prixMois: prixFigeDeAudit\(a\) \|\| PRIX_CARBURANTS_MOIS,/.test(page));
+      assert.ok(/if \(prixFigeDeAudit\(a\)\) \{\s*PRIX_CARBURANT_FIGE_AUDIT = prixFigeDeAudit\(a\);/.test(page), 'le prefill n\'utilise pas la même extraction');
+    });
+    t('34 AUDIT ROUVERT, rejoué avec le vrai code : la cohérence et la vente piste lisent LE MÊME prix figé (juillet), pas celui du mois courant (décembre)', () => {
+      const fn = ['function lireLitragesVente()', 'function lireMontantVente()', 'function prixVentePisteEnCours()', 'function prixFigeDeAudit(a)', 'function calculerVentePiste()', 'function afficherCoherenceLitrageMontant('].map(m => bloc(page, m)).join('\n');
+      const champs = { v_litrage_go: '2000', v_litrage_sp: '0', v_litrage_gnr: '0', v_montant_piste: '' };
+      const conteneur = { attrs: {}, innerHTML: '', setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+      const ctx = { document: { getElementById: id => ({ value: champs[id] }) }, numFR: x => (x == null ? NaN : parseFloat(String(x).trim().replace(',', '.'))),
+        VENTE_PISTE_LEGACY: null, PRIX_CARBURANTS_MOIS: { mois: '2026-12', go: 1.7, sp: 1.95, gnr: 1.35, maj_par: NOM_FICTIF, maj_le: MAJ_LE },
+        PRIX_CARBURANT_FIGE_AUDIT: null, moisCourantLocal: () => '2026-12', FUSEAU_STATION: null, NexusVerifyMoteur: charger(SRC_MOTEUR).NexusVerifyMoteur };
+      vm.createContext(ctx); vm.runInContext(fn, ctx);
+      // l'audit du 30/07 est rouvert : prix archivés 1,500 / 1,900 / 1,300
+      ctx.PRIX_CARBURANT_FIGE_AUDIT = vm.runInContext('prixFigeDeAudit({ date: "2026-07-30", prix_gazole: 1.5, prix_sp95: 1.9, prix_gnr: 1.3 })', ctx);
+      const vp = vm.runInContext('calculerVentePiste()', ctx);
+      assert.strictEqual(vp.vente, 3000, 'la vente piste estime à 1,500'); assert.strictEqual(vp.prixUtilise.go, 1.5);
+      vm.runInContext("afficherCoherenceLitrageMontant(conteneurTest, { litres: { go: 2000, sp95: 0, gnr: 0 }, montantPiste: 3000, dateQuart: '2026-07-30' }, 'd')", Object.assign(ctx, { conteneurTest: conteneur }));
+      assert.strictEqual(conteneur.attrs['data-etat'], 'coherent', 'la cohérence doit lire le même prix figé : ' + conteneur.innerHTML);
+      assert.ok(conteneur.innerHTML.includes('Montant et litrages cohérents.'), conteneur.innerHTML);
+      // audit sans prix figé, quart d'un mois passé : texte « plus disponible » (jamais « pas enregistrés »)
+      ctx.PRIX_CARBURANT_FIGE_AUDIT = null;
+      vm.runInContext("afficherCoherenceLitrageMontant(conteneurTest, { litres: { go: 2000, sp95: 0, gnr: 0 }, montantPiste: 3000, dateQuart: '2026-07-30' }, 'd')", ctx);
+      assert.ok(conteneur.innerHTML.includes("le prix de ce mois n&#39;est plus disponible dans NEXUS"), conteneur.innerHTML);
+      assert.ok(!conteneur.innerHTML.includes('ne sont pas enregistrés'));
+    });
+    t('34b prixFigeDeAudit : mois de la date de l\'audit, nombres, null si un prix manque', () => {
+      const fn = bloc(page, 'function prixFigeDeAudit(a)');
+      const ctx = {}; vm.createContext(ctx); vm.runInContext(fn, ctx);
+      const r = JSON.parse(JSON.stringify(vm.runInContext('prixFigeDeAudit({ date: "2026-07-30", prix_gazole: "1.5", prix_sp95: 1.9, prix_gnr: 1.3 })', ctx)));
+      assert.deepStrictEqual(r, { mois: '2026-07', go: 1.5, sp: 1.9, gnr: 1.3 });
+      assert.strictEqual(vm.runInContext('prixFigeDeAudit({ date: "2026-07-30", prix_gazole: 1.5, prix_sp95: null, prix_gnr: 1.3 })', ctx), null);
+      assert.strictEqual(vm.runInContext('prixFigeDeAudit(null)', ctx), null);
     });
     t('30c aucun nom de personne : maj_par n\'est lu ni par la page (région) ni par le moteur (code hors commentaires)', () => {
       assert.ok(!/maj_par/.test(zone));
@@ -408,7 +466,14 @@ function suitePageSources(page, moteur) {
     ['lecture de prix_vente_par_litre dans la page (30)', 'const brut = NexusVerifyMoteur', "const vieux = 'prix_vente_par_litre'; const brut = NexusVerifyMoteur"],
     ['module de lecture des tarifs rechargé dans la page (30)', '<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur', '<script src="nexus-verify-tarifs-donnees.js?v=20261229-coh"></script>\n<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur'],
     ['moteur Carburants rechargé dans Verify sans usage (30)', '<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur', '<script src="nexus-carburant-moteur.js?v=20261204le-0104"></script>\n<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur'],
-    ['REPLI SILENCIEUX de la page sur un autre prix (30b)', 'prixMois: PRIX_CARBURANTS_MOIS, fuseau: FUSEAU_STATION })', 'prixMois: PRIX_CARBURANTS_MOIS || ANCIEN_TARIF, fuseau: FUSEAU_STATION })'],
+    ['REPLI SILENCIEUX de la page sur un autre prix (30b)', 'prixMois: prixVentePisteEnCours(), ...entree,', 'prixMois: prixVentePisteEnCours() || ANCIEN_TARIF, ...entree,'],
+    ['DEUX VOIX : la cohérence lit le prix du mois sans le prix figé (34)', 'prixMois: prixVentePisteEnCours(), ...entree,', 'prixMois: PRIX_CARBURANTS_MOIS, ...entree,'],
+    ['DEUX VOIX : la vente piste recopie la règle (34)', 'const prix = prixVentePisteEnCours();', 'const prix = PRIX_CARBURANT_FIGE_AUDIT || PRIX_CARBURANTS_MOIS;'],
+    ['prix figé sans mois : la condition de mois échoue sur un audit rouvert (34, 34b)', "return { mois: String(a.date || '').slice(0, 7), go:", 'return { go:'],
+    ['mois du prix figé pris au mois courant de l\'appareil (34b)', "return { mois: String(a.date || '').slice(0, 7), go:", 'return { mois: moisCourantLocal(), go:'],
+    ['prefill sans la même extraction du prix figé (30d)', 'PRIX_CARBURANT_FIGE_AUDIT = prixFigeDeAudit(a);', 'PRIX_CARBURANT_FIGE_AUDIT = { go: Number(a.prix_gazole), sp: Number(a.prix_sp95), gnr: Number(a.prix_gnr) };'],
+    ['panneau de validation sans le prix figé de l\'audit (30d)', 'prixMois: prixFigeDeAudit(a) || PRIX_CARBURANTS_MOIS,', 'prixMois: PRIX_CARBURANTS_MOIS,'],
+    ['mois courant non transmis au moteur : le texte « pas enregistrés » revient (34)', ', moisCourant: moisCourantLocal(), fuseau', ', fuseau'],
     ['prix du mois d\'un autre mois chargé : règle du mois courant retirée (30b)', 'return (prix && prix.mois === moisCourant) ? prix : null;', 'return prix || null;'],
     ['seconde lecture dans la région (30b)', 'function majCoherenceLitrageMontant() {', "nexusClient.from('station_config'); function majCoherenceLitrageMontant() {"],
     ['maj_par lu dans la page (30c)', 'const brut = NexusVerifyMoteur', 'const qui = PRIX_CARBURANTS_MOIS && PRIX_CARBURANTS_MOIS.maj_par; const brut = NexusVerifyMoteur'],

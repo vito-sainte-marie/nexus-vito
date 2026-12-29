@@ -718,7 +718,7 @@
   /**
    * controlerCoherenceLitrageMontant(entree) : fonction pure.
    * entree : { litres: {go, sp95, gnr}, montantPiste, prixMois: { mois, sp, go, gnr, maj_le } | null, dateQuart: 'AAAA-MM-JJ',
-   *            fuseau?: string, seuilPourcent?, seuilEuros? }
+   *            moisCourant?: 'AAAA-MM' (mois de l'appareil, pour distinguer « pas de prix » de « mois passé »), fuseau?: string, seuilPourcent?, seuilEuros? }
    * Rend { etat, ... } avec etat dans :
    *   'non_applicable' (rien à comparer, rien à afficher),
    *   'coherent' (texte), 'alerte' (titre, phrase, consigne, detail[]),
@@ -736,9 +736,14 @@
     if (montant === null || !concernes.length) return { etat: 'non_applicable' };
 
     const TEXTE_PRIX_ABSENTS = 'Comparaison impossible : les prix du mois ne sont pas enregistrés. Vous pouvez enregistrer.';
+    const TEXTE_PRIX_MOIS_PASSE = "Comparaison impossible : le prix de ce mois n'est plus disponible dans NEXUS. Vous pouvez enregistrer.";
     // Prix du mois : celui du mois du quart saisi, pour chaque carburant concerné, strictement positif. Sinon : impossible, sans repli.
+    // Deux causes, deux textes : le quart est d'un autre mois que celui des prix chargés (ou que le mois courant quand aucun prix n'est chargé) :
+    // le prix de ce mois-là n'est plus lu ; sinon les prix du mois du quart ne sont pas enregistrés.
     const pm = e.prixMois || null;
-    if (!pm || pm.mois !== String(e.dateQuart || '').slice(0, 7)) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
+    const moisQuart = String(e.dateQuart || '').slice(0, 7);
+    if (pm ? pm.mois !== moisQuart : (e.moisCourant && e.moisCourant !== moisQuart)) return { etat: 'impossible', texte: TEXTE_PRIX_MOIS_PASSE };
+    if (!pm) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
     const CLE_PRIX_MOIS = { go: 'go', sp95: 'sp', gnr: 'gnr' };
     let prixManquant = false;
     concernes.forEach(c => {

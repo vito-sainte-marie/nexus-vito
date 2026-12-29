@@ -520,7 +520,7 @@
 <!-- v2.268 : logique transversale de cycle de vie d'un écart (cadrage
      "Analyse des écarts") — chargée avant nexus-verify-moteur.js. -->
 <script src="nexus-ecarts-moteur.js?v=20261129-1900"></script>
-<script src="nexus-verify-moteur.js?v=20261230-pm"></script>
+<script src="nexus-verify-moteur.js?v=20261230-pm2"></script>
 <!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur (aucun DOM, aucune requête, aucun minuteur au chargement, prouvé par test)
      et le prix est celui du mois déjà chargé par la page (station_config.prix_carburants). Aucune lecture de tarif d'achat. -->
 <!-- Le moteur de paye, pour ses règles d'heures et rien d'autre. Verify doit
@@ -2674,6 +2674,14 @@
       return numFR(document.getElementById('v_montant_piste').value);
     }
 
+    // UNE voix pour le prix d'une vente piste estimée : le prix figé de l'audit rouvert s'il existe, sinon le prix du mois courant. La vente piste
+    // (calculerVentePiste) et le contrôle de cohérence lisent CETTE fonction : jamais deux copies de la règle.
+    function prixVentePisteEnCours() { return PRIX_CARBURANT_FIGE_AUDIT || PRIX_CARBURANTS_MOIS; }
+    // Le prix figé d'un audit : { mois (celui de la date de l'audit), go, sp, gnr } si les trois prix sont archivés, sinon null.
+    function prixFigeDeAudit(a) {
+      if (!a || a.prix_gazole == null || a.prix_sp95 == null || a.prix_gnr == null) return null;
+      return { mois: String(a.date || '').slice(0, 7), go: Number(a.prix_gazole), sp: Number(a.prix_sp95), gnr: Number(a.prix_gnr) };
+    }
     function calculerVentePiste() {
       const { go_l, sp_l, gnr_l } = lireLitragesVente();
       const totalLitrage = go_l + sp_l + gnr_l;
@@ -2703,7 +2711,7 @@
       // existe (voir PRIX_CARBURANT_FIGE_AUDIT), sinon le prix du mois
       // courant — sert uniquement à afficher une estimation indicative
       // ci-dessous, PAS à calculer la vente piste enregistrée.
-      const prix = PRIX_CARBURANT_FIGE_AUDIT || PRIX_CARBURANTS_MOIS;
+      const prix = prixVentePisteEnCours();
       const estimation = prix ? (go_l * prix.go + sp_l * prix.sp + gnr_l * prix.gnr) : 0;
       // Cas 2 (03/08/2026, demande de Frédéric : "tu dois mettre obligatoire
       // car sans ça on ne peut enregistrer") : le montant du ticket pupitre
@@ -2733,11 +2741,12 @@
     // chargerPrixCarburants (PRIX_CARBURANTS_MOIS : station_config.prix_carburants du mois courant de l'appareil, null sinon) : une seule voix,
     // aucune seconde lecture. Le bloc ne désactive rien, n'ouvre aucune alerte native et ne bloque aucun enregistrement.
     // entree : { litres: {go, sp95, gnr}, montantPiste, dateQuart } ; conteneur : l'élément du bloc ; idDetail : id unique du détail.
+    // entree.prixMois, s'il est fourni (panneau de validation d'un audit : son prix figé ou le prix du mois), prime ; sinon le prix de la vente piste en cours.
     function afficherCoherenceLitrageMontant(conteneur, entree, idDetail) {
       if (!conteneur) return;
       const brut = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, prixMois: null });
       if (brut.etat === 'non_applicable' || !entree.dateQuart) { conteneur.removeAttribute('data-etat'); conteneur.innerHTML = ''; return; }
-      const res = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ ...entree, prixMois: PRIX_CARBURANTS_MOIS, fuseau: FUSEAU_STATION });
+      const res = NexusVerifyMoteur.controlerCoherenceLitrageMontant({ prixMois: prixVentePisteEnCours(), ...entree, moisCourant: moisCourantLocal(), fuseau: FUSEAU_STATION });
       conteneur.setAttribute('data-etat', res.etat);
       conteneur.innerHTML = NexusVerifyMoteur.rendreBlocCoherenceHtml(res, idDetail);
     }
@@ -4012,6 +4021,7 @@
             const a = data[idx];
             afficherCoherenceLitrageMontant(document.getElementById(`coherenceValidation-${idx}`), {
               litres: { go: a.litrage_gazole, sp95: a.litrage_sp95, gnr: a.litrage_gnr }, montantPiste: a.montant_ventes_piste, dateQuart: a.date,
+              prixMois: prixFigeDeAudit(a) || PRIX_CARBURANTS_MOIS,
             }, `coherenceDetailValidation-${idx}`);
           }
         });
@@ -4146,8 +4156,8 @@
         // mois courant n'a alors plus rien à voir avec celui pratiqué ce
         // jour-là. On réutilise le prix archivé sur l'audit plutôt que le
         // prix du mois en cours (voir calculerVentePiste).
-        if (a.prix_gazole != null && a.prix_sp95 != null && a.prix_gnr != null) {
-          PRIX_CARBURANT_FIGE_AUDIT = { go: Number(a.prix_gazole), sp: Number(a.prix_sp95), gnr: Number(a.prix_gnr) };
+        if (prixFigeDeAudit(a)) {
+          PRIX_CARBURANT_FIGE_AUDIT = prixFigeDeAudit(a);
           noteFige.style.display = 'block';
           noteFige.innerHTML = `🔒 Prix figé au tarif en vigueur le ${a.date.split('-').reverse().join('/')} — SP95 ${PRIX_CARBURANT_FIGE_AUDIT.sp.toFixed(3)} · GO ${PRIX_CARBURANT_FIGE_AUDIT.go.toFixed(3)} · GNR ${PRIX_CARBURANT_FIGE_AUDIT.gnr.toFixed(3)} — le tarif du mois en cours dans Paramètres Station n'est pas utilisé pour cette correction.`;
         } else {
