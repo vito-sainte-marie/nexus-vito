@@ -777,7 +777,7 @@
     <div class="groupes-wrap">
       <h2 class="titre-section" id="titrePilotage">Pilotage opérationnel</h2>
       <div class="groupes-tuiles" id="groupesTuiles" role="group" aria-label="Groupes d'actions">
-        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Agir</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
+        <button type="button" class="groupe-tuile" data-groupe="agir" id="tuile-agir" aria-expanded="false" aria-controls="groupe-agir"><span class="groupe-picto" data-picto="agir" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Interventions</span><span class="groupe-compte" id="compte-agir">–</span><span class="groupe-aide" id="aide-agir">à traiter aujourd'hui</span><span class="groupe-alerte" id="alerte-agir"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="organiser" id="tuile-organiser" aria-expanded="false" aria-controls="groupe-organiser"><span class="groupe-picto" data-picto="organiser" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Organiser</span><span class="groupe-compte" id="compte-organiser">–</span><span class="groupe-aide" id="aide-organiser">cette semaine</span><span class="groupe-alerte" id="alerte-organiser"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="developper" id="tuile-developper" aria-expanded="false" aria-controls="groupe-developper"><span class="groupe-picto" data-picto="developper" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Développer</span><span class="groupe-compte" id="compte-developper">–</span><span class="groupe-aide" id="aide-developper">baisses de chiffre d'affaires</span><span class="groupe-alerte" id="alerte-developper"></span></span></button>
         <button type="button" class="groupe-tuile" data-groupe="suivre" id="tuile-suivre" aria-expanded="false" aria-controls="groupe-suivre"><span class="groupe-picto" data-picto="suivre" aria-hidden="true"></span><span class="groupe-texte"><span class="groupe-nom">Suivre</span><span class="groupe-compte" id="compte-suivre">–</span><span class="groupe-aide" id="aide-suivre">à réexaminer</span><span class="groupe-alerte" id="alerte-suivre"></span></span></button>
@@ -808,7 +808,7 @@
     <div class="urgences" id="urgencesSection" role="region" aria-label="Urgences qualifiées" hidden></div>
     <div class="ck-sq-liste" aria-hidden="true"><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span><span class="nsk ck-sq-carte" data-k="block"></span></div>
     <section class="groupe-panneau" id="groupe-agir" data-groupe="agir" aria-labelledby="tuile-agir" hidden>
-      <h3 class="titre-section titre-agir" id="titreAgir">Agir <span class="urgences-nb" id="titreAgirNb">0</span> <span id="titreAgirMot">intervention</span></h3>
+      <h3 class="titre-section titre-agir" id="titreAgir">Interventions <span class="urgences-nb" id="titreAgirNb">0</span></h3>
       <div id="listeAgir" data-texte-moteur></div>
     </section>
 
@@ -1306,7 +1306,7 @@
       }
     });
     const GROUPES = ['agir', 'organiser', 'developper', 'suivre'];
-    const NOM_GROUPE = { agir: 'Agir', organiser: 'Organiser', developper: 'Développer', suivre: 'Suivre' };
+    const NOM_GROUPE = { agir: 'Interventions', organiser: 'Organiser', developper: 'Développer', suivre: 'Suivre' };
     const MAX_VISIBLES = 5;
     // Lot 2a (14/12/2026) : la règle de classement est UNE (nexus-conseiller-classement.js, tableau de règles et paliers P1 à P4) ; la page ne décide plus rien.
     // P1 = urgence qualifiée (caisse critique, rupture réelle, signal grave A ou B de moins de 30 jours), P2 = Agir sans urgence, P3 = Organiser et Développer, P4 = Suivre.
@@ -1751,11 +1751,23 @@
       attacherActions();
       renderBriefMini();
     }
+    // DIR-2 (e) : au retour (bouton Retour, navigation « back_forward » seulement), le groupe ouvert et le défilement sont restitués. Mémoire de l'onglet (sessionStorage), jamais une adresse,
+    // effacée à la fermeture de l'onglet ; rien de personnel n'est écrit. Une visite neuve (lien, rechargement) ne restitue rien. Tout échec de stockage est ignoré : la page s'ouvre comme avant.
+    const CLE_MEMOIRE_GROUPE = 'nexus.cockpit.groupe', CLE_MEMOIRE_DEFILEMENT = 'nexus.cockpit.defilement';
+    const enRetourNavigation = () => { try { const n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'back_forward'; } catch (e) { return false; } };
+    function memoriser(cle, valeur) { try { sessionStorage.setItem(cle, String(valeur)); } catch (e) { /* stockage indisponible : sans effet */ } }
+    function groupeMemorise() { try { const g = enRetourNavigation() ? sessionStorage.getItem(CLE_MEMOIRE_GROUPE) : null; return GROUPES.indexOf(g) >= 0 ? g : null; } catch (e) { return null; } }
+    let DEFILEMENT_RESTITUE = false;
+    function restituerDefilement() {
+      if (DEFILEMENT_RESTITUE) return; DEFILEMENT_RESTITUE = true;
+      try { const y = enRetourNavigation() ? Number(sessionStorage.getItem(CLE_MEMOIRE_DEFILEMENT)) : 0; if (y > 0) requestAnimationFrame(() => window.scrollTo(0, y)); } catch (e) { /* sans effet */ }
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => memoriser(CLE_MEMOIRE_DEFILEMENT, Math.round(window.scrollY || 0)));
     // Un seul groupe ouvert à la fois. Par défaut : Agir s'il n'est pas vide, sinon le premier groupe non vide ; le choix du manager n'est plus écrasé ensuite.
     function ouvrirGroupe(nom, parUtilisateur) {
       if (GROUPES.indexOf(nom) < 0) return;
       GROUPE_OUVERT = nom;
-      if (parUtilisateur) GROUPE_CHOISI = true;
+      if (parUtilisateur) { GROUPE_CHOISI = true; memoriser(CLE_MEMOIRE_GROUPE, nom); }
       GROUPES.forEach(g => {
         const tuile = document.getElementById('tuile-' + g), panneau = document.getElementById('groupe-' + g);
         if (tuile) tuile.setAttribute('aria-expanded', g === nom ? 'true' : 'false');
@@ -1778,13 +1790,14 @@
       GROUPES.forEach(g => {
         const c = document.getElementById('compte-' + g), t = document.getElementById('tuile-' + g), a = document.getElementById('alerte-' + g);
         const h = document.getElementById('aide-' + g); if (h) h.textContent = aideTuile(g, r);
-        if (g === 'agir') { const tn = document.getElementById('titreAgirNb'), tm = document.getElementById('titreAgirMot'); if (tn) tn.textContent = String(r.comptes[g]); if (tm) tm.textContent = r.comptes[g] > 1 ? 'interventions' : 'intervention'; } // le titre lit la MÊME variable que la tuile et la carte
+        if (g === 'agir') { const tn = document.getElementById('titreAgirNb'); if (tn) tn.textContent = String(r.comptes[g]); } // le titre lit la MÊME variable que la tuile et la carte
         if (c) c.textContent = String(r.comptes[g]); // la tuile Agir et la carte Interventions (idem Organiser) lisent la MÊME variable r.comptes : aucun calcul parallèle
         if (t) t.classList.toggle('vide', r.comptes[g] === 0);
         if (a) a.textContent = (SOURCES_PAR_GROUPE[g] || []).filter(k => SOURCES_NON_LUES.has(k)).map(k => NOM_SOURCE_NON_LUE[k]).join(' · ');
         if (t) t.setAttribute('aria-label', NOM_GROUPE[g] + ' : ' + r.comptes[g] + ' action' + (r.comptes[g] > 1 ? 's' : ''));
       });
-      if (!GROUPE_CHOISI) ouvrirGroupe(groupeParDefaut(r.comptes), false);
+      if (!GROUPE_CHOISI) { const memo = groupeMemorise(); if (memo) { GROUPE_CHOISI = true; ouvrirGroupe(memo, false); } else ouvrirGroupe(groupeParDefaut(r.comptes), false); }
+      restituerDefilement();
     }
     // « ☰ Menu » de l'en-tête (recette de 1a, Guardian 7705750262) : ouvre le même menu que l'onglet « Menu » de la barre du bas (nexus-desktop.js), sans copie :
     // on active son bouton. Sans barre (page sans barre mobile), le lien vers l'accueil reste le repli.
@@ -1853,7 +1866,7 @@
       if (u) return { ref: { plan: u.p, id: 'plan-' + u.i }, texte: net(u.p.decision), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre est celui du tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant. Aucune fraîcheur n'intervient dans le tri des plans." };
       if (r.urgences.signaux[0]) return { ref: { signal: r.urgences.signaux[0], id: 'sig-' + r.urgences.plans.length }, texte: net(ligneSignal(r.urgences.signaux[0]).entete), raison: "C'est une urgence qualifiée : les urgences passent avant tout le reste. Parmi elles, l'ordre des signaux est celui du tri réel : palier, rang dans le tableau des règles, détection la plus récente, impact en euros décroissant, puis identifiant." };
       const RAISON = {
-        agir: "Aucune urgence qualifiée : c'est la première intervention à engager dans Agir, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
+        agir: "Aucune urgence qualifiée : c'est la première intervention à engager dans Interventions, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
         organiser: "Ni urgence ni intervention à engager : c'est la première action à organiser, selon le tri réel : palier, rang dans le tableau des règles, impact en euros décroissant, puis identifiant.",
         developper: "Ni urgence ni intervention ni action à organiser : c'est la baisse de chiffre d'affaires dont l'impact en euros est le plus élevé, selon le tri réel : palier, rang dans le tableau des règles, impact décroissant, puis identifiant.",
       };
@@ -1875,7 +1888,7 @@
     function cartesCompteurs(nbUrgent, agir, organiser) {
       const icone = (id) => (typeof NexusIcones !== 'undefined' && NexusIcones.img) ? NexusIcones.img(id, 24, { decoratif: true, ancien: '' }) : '';
       const carte = (cible, n, lib) => `<button type="button" class="kpi compteur-lien${cible === 'urgences' && n > 0 ? ' urgent' : ''}" data-cible="${cible}" role="listitem" aria-label="${lib} : ${n}${STOCK_EN_COURS ? ' (provisoire, stock en lecture)' : ''}"><span class="kpi-ico" aria-hidden="true">${icone(ICONE_COMPTEUR[cible])}</span><span class="nb">${n}</span><span class="lib">${lib}</span></button>`;
-      return `<div class="kpis" role="list">${carte('urgences', nbUrgent, 'Urgences')}${carte('agir', agir, 'Interventions')}${carte('organiser', organiser, 'À organiser')}</div>`;
+      return `<div class="kpis" role="list">${carte('urgences', nbUrgent, 'Urgences')}${carte('agir', agir, 'Interventions')}${carte('organiser', organiser, 'Organiser')}</div>`;
     }
     // Lot R3b (V3) : action prioritaire = carte structurée : action BRÈVE (libellé par règle, jamais une troncature de la phrase), contexte, indicateur à droite (composant, champ STRUCTURÉ du plan : impact_eur),
     // échéance, puis « Voir le détail » (la phrase du moteur y est écrite en entier) et « Pourquoi cette priorité ? » replié. Aucun tri, aucun calcul : lecture de la carte déjà choisie par premiereAction.

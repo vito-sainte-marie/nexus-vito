@@ -266,6 +266,7 @@
   .force-icon{font-size:20px;}
   .force-titre{font-size:13.5px; font-weight:700; color:var(--gold); margin-top:2px;}
   .force-detail{font-size:12.5px; color:var(--text-mid); line-height:1.5;}
+  .force-lien{font-size:12.5px; font-weight:600; color:var(--text); margin-top:6px; min-height:24px;}
   .alerte-connexion{margin:0 20px 10px; padding:10px 14px; border:1px solid color-mix(in srgb, var(--amber) 30%, transparent); border-radius:12px; background:var(--amber-dim); font-size:13px; line-height:1.5;}
   /* Alerte « sonde à vérifier » : même colonne que l'en-tête du Brief (#nexus-header.nx-entete : margin 12px 12px 0), jetons --amber existants. Aucun style en ligne. */
   .sonde-alerte{display:flex; align-items:center; gap:10px; flex-wrap:wrap; box-sizing:border-box; margin:0 12px 10px; padding:10px 14px; border:1px solid rgba(var(--amber-rgb),0.3); border-radius:10px; background:var(--amber-dim);}
@@ -487,7 +488,7 @@
 <script defer src="nexus-moteurs-registre.js?v=20260904-0104"></script>
 <script defer src="nexus-lectures-brief.js?v=20261204la"></script>
 <script defer src="nexus-date-donnees.js?v=20261213p2"></script>
-<script defer src="nexus-secteurs-moteur.js?v=20261212smn"></script>
+<script defer src="nexus-secteurs-moteur.js?v=20261229d2"></script>
 <script defer src="nexus-verify-moteur.js?v=20261229-dc"></script>
 <script defer src="nexus-risques-moteur.js?v=20261217fdj"></script>
 <script defer src="nexus-conseiller.js?v=20261217-retrait"></script>
@@ -1448,6 +1449,7 @@
         ${brief.freins.map(f => `<a class="force-card" href="${f.cible}" style="text-decoration:none;">
           <div class="force-titre">${f.titre}</div>
           <div class="force-detail">${f.detail}</div>
+          ${f.libelleLien ? `<div class="force-lien">${f.libelleLien} ›</div>` : ''}
         </a>`).join('')}
       </div>`;
   }

@@ -26,7 +26,7 @@ let cas = 0;
 for (const u of [0, 1, 2, 5, 12]) for (const a of [0, 1, 3, 9]) for (const o of [0, 1, 4]) {
   const pt = g.phraseTotal(u, a, o), h = g.cartesCompteurs(u, a, o);
   const cartes = [...h.matchAll(/<button type="button" class="kpi compteur-lien( urgent)?" data-cible="(\w+)" role="listitem" aria-label="([^"]+)"><span class="kpi-ico" aria-hidden="true"><img data-id="([\w-]+)"><\/span><span class="nb">(\d+)<\/span><span class="lib">([^<]+)<\/span><\/button>/g)];
-  const attendu = [['urgences', u, 'Urgences', 'mod-cockpit'], ['agir', a, 'Interventions', 'mod-missions'], ['organiser', o, 'À organiser', 'mod-planning']];
+  const attendu = [['urgences', u, 'Urgences', 'mod-cockpit'], ['agir', a, 'Interventions', 'mod-missions'], ['organiser', o, 'Organiser', 'mod-planning']];
   ok(pt.n === u + a + o && !/\d/.test(pt.texte) && cartes.length === 3 && cartes.every((c, i) => c[2] === attendu[i][0] && Number(c[5]) === attendu[i][1] && c[6] === attendu[i][2] && c[4] === attendu[i][3] && c[3] === attendu[i][2] + ' : ' + attendu[i][1]) && (cartes[0][1] === ' urgent') === (u > 0) && !cartes[1][1] && !cartes[2][1], 'u=' + u + ' a=' + a + ' o=' + o + ' : phrase sans chiffre, trois cartes avec pictogramme, chiffre exact, libellé, cible') ; cas++;
 }
 ok(cas === 60, '60 combinaisons : le total reste calculé comme avant (n), la phrase n\'écrit aucun chiffre, chaque carte porte exactement son nombre');

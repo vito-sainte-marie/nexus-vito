@@ -578,6 +578,8 @@
   // Performance reste neutre (null) — pas une absence de donnée, un choix
   // de modélisation assumé (`couverture` reste 'complete' pour ce secteur,
   // un axe non modélisé n'est pas un axe manquant).
+  // DIR-2 : destination des alertes d'inventaire (page de contrôle, qui s'ouvre sur le quart du jour ; aucun paramètre n'y est lu).
+  const CIBLE_INVENTAIRE = 'NEXUS-Inventaire-Manager-v1.html';
   function construireSecteurOperations(entree, { jourStation, constatTempo, controlesVerifyRestants, nbCritiquesCaisse, alertesInvOuvertes, alertesInvCritiquesOuvertes, risqueStockTotal, phrasesRisqueCaisse }) {
     const B = boussole();
     if (!constatTempo.totalJours) return secteurVide(entree, "Pas encore assez d'audits de caisse enregistrés.");
@@ -626,7 +628,10 @@
     // comme demandé par l'audit ("Opérations est transversal... sans
     // dupliquer les moteurs détaillés").
     const risques = [];
-    if (nbCritiquesCaisse) risques.push(`${nbCritiquesCaisse} écart${nbCritiquesCaisse > 1 ? 's' : ''} de caisse critique${nbCritiquesCaisse > 1 ? 's' : ''}.`);
+    // DIR-2 (c) : `risques` garde toutes les phrases (le calcul ne change pas) ; les deux listes ci-dessous ne sont que la présentation : une ligne, une destination.
+    const risquesCaisse = [];
+    const risquesInventaire = [];
+    if (nbCritiquesCaisse) { const p = `${nbCritiquesCaisse} écart${nbCritiquesCaisse > 1 ? 's' : ''} de caisse critique${nbCritiquesCaisse > 1 ? 's' : ''}.`; risques.push(p); risquesCaisse.push(p); }
     // Sprint "Cockpit — enrichir Opérations" (29/08/2026) : distingue les
     // alertes inventaire CRITIQUES (catégorie sensible ou gravité critique,
     // cf. NEXUS-Inventaire-Manager-v1.html::depasseSeuilException) du total
@@ -641,17 +646,25 @@
         ? ` dont ${critiques} critique${critiques > 1 ? 's' : ''}`
         : '';
       risques.push(`${alertesInvOuvertes} alerte${alertesInvOuvertes > 1 ? 's' : ''} inventaire ouverte${alertesInvOuvertes > 1 ? 's' : ''}${phraseCritiques}.`);
+      risquesInventaire.push(`${alertesInvOuvertes} ouverte${alertesInvOuvertes > 1 ? 's' : ''}${phraseCritiques ? ',' + phraseCritiques : ''}, tous jours confondus.`);
     }
-    if (risqueStockTotal > 0) risques.push(`${Math.round(risqueStockTotal).toLocaleString('fr-FR')} € de risque stock estimé, valorisé au prix de vente, avant comptage.`);
-    (phrasesRisqueCaisse || []).forEach(p => risques.push(p));
+    if (risqueStockTotal > 0) {
+      const phraseStock = `${Math.round(risqueStockTotal).toLocaleString('fr-FR')} € de risque stock estimé, valorisé au prix de vente, avant comptage.`;
+      risques.push(phraseStock); risquesInventaire.push(phraseStock);
+    }
+    (phrasesRisqueCaisse || []).forEach(p => { risques.push(p); risquesCaisse.push(p); });
     // Opérations : « Maîtrise non mesurée » ne crée pas de frein « Écarts de caisse à corriger » (aucun écart n'est constaté).
     const sansEcart = statut === 'Sous contrôle' || statut === 'Maîtrise non mesurée';
-    const frein = (!sansEcart || risques.length)
-      ? { titre: !sansEcart ? 'Écarts de caisse à corriger' : 'Risques opérationnels ouverts', detail: risques.length ? risques.join(' ') : detail, cible: entree.cible }
+    // DIR-2 (c) : « Écarts de caisse à corriger » ne porte que la caisse et mène à Verify ; les alertes d'inventaire et le risque stock ont leur propre ligne, qui mène au contrôle inventaire.
+    const frein = (!sansEcart || risquesCaisse.length)
+      ? { titre: !sansEcart ? 'Écarts de caisse à corriger' : 'Risques opérationnels ouverts', detail: risquesCaisse.length ? risquesCaisse.join(' ') : detail, cible: entree.cible, libelleLien: 'Ouvrir Verify' }
+      : null;
+    const freinInventaire = risquesInventaire.length
+      ? { titre: 'Alertes d\'inventaire ouvertes', detail: risquesInventaire.join(' '), cible: CIBLE_INVENTAIRE, libelleLien: 'Ouvrir le contrôle inventaire' }
       : null;
     return {
       ...entree, type: 'reel', confiance: 'RÉEL',
-      statut, valeur, detail, moteurs: ['caisse', 'stock'], changement: null, force: null, frein, risques, coherence: null,
+      statut, valeur, detail, moteurs: ['caisse', 'stock'], changement: null, force: null, frein, freinInventaire, risques, coherence: null,
       activite: null, maitrise: B.scoreDimension(contribMaitrise), couverture: 'complete',
       lecture: {
         performance: lecturePerf('sans_objet'),
@@ -963,7 +976,7 @@
       const rang = s => STATUTS_DEGRADES.includes(s.statut) ? 0 : (STATUTS_ATTENTION.includes(s.statut) ? 1 : 2);
       return rang(a) - rang(b);
     });
-    return tries.map(s => s.frein).filter(Boolean).slice(0, 3);
+    return tries.flatMap(s => [s.frein, s.freinInventaire]).filter(Boolean).slice(0, 3);
   }
 
   // Bloc F — lecture du directeur d'exploitation : interprétation courte
