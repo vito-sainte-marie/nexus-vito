@@ -747,7 +747,7 @@
          passent par deux fonctions SECURITY INVOKER dont le rôle (manager, gérant) est contrôlé côté serveur. Sans la migration,
          la carte le dit et se tait (repli silencieux). -->
     <div class="card" id="cardFermetures">
-      <div class="section-label">Fermetures de la station</div>
+      <div class="section-label">Fermetures exceptionnelles de la station</div>
       <div class="tr-text">
         <div class="tr-title" id="frTitre" style="font-size:13px;font-weight:600;">Jours où la station ne vend rien</div>
         <div class="tr-desc" style="font-size:11.5px;color:var(--text-mid);margin-top:3px;line-height:1.5;">Jours où la station ne vend rien et où aucune livraison n'est possible. La commande de carburant en tient compte : ventes prévues à 0 L, créneaux de livraison retirés.</div>
@@ -758,9 +758,9 @@
           <label class="tr-desc" style="flex:1 1 140px;margin:0;">Du<input type="date" id="frDebut" class="champ-recherche" style="min-height:44px;margin:4px 0 0;"></label>
           <label class="tr-desc" style="flex:1 1 140px;margin:0;">Au (facultatif)<input type="date" id="frFin" class="champ-recherche" style="min-height:44px;margin:4px 0 0;"></label>
         </div>
-        <label class="tr-desc" style="display:block;margin:10px 0 0;">Motif
+        <label class="tr-desc" style="display:block;margin:10px 0 0;">Motif de fermeture
           <select id="frMotif" class="champ-recherche" style="min-height:44px;margin:4px 0 0;">
-            <option value="ferie">Jour férié</option><option value="travaux">Travaux</option><option value="inventaire">Inventaire</option><option value="autre">Autre</option>
+            <option value="ferie">Jour non travaillé</option><option value="travaux">Travaux</option><option value="inventaire">Inventaire</option><option value="autre">Autre</option>
           </select>
         </label>
         <label class="tr-desc" id="frPrecisionBloc" style="display:none;margin:10px 0 0;">Précision (60 caractères au plus)
@@ -2742,7 +2742,7 @@
     const prec = document.getElementById('frPrecision'), precBloc = document.getElementById('frPrecisionBloc'), bAj = document.getElementById('frAjouter');
     const form = document.getElementById('frFormulaire');
     if (!liste || !bAj) return;
-    const MOTIFS = { ferie: 'Jour férié', travaux: 'Travaux', inventaire: 'Inventaire', autre: 'Autre' };
+    const MOTIFS = { ferie: 'Jour non travaillé', travaux: 'Travaux', inventaire: 'Inventaire', autre: 'Autre' };
     const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     // La page est déjà réservée à la gestion (nexusRequireGestion) : aucune seconde règle de rôle ici, le serveur décide (droit_refuse).
