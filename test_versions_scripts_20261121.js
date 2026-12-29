@@ -37,7 +37,9 @@ if (!ref) {
       return cache[s];
     };
     const fautes = [];
-    pages.forEach(p => {
+    // REV-A (option B de Guardian) : Anomalies du catalogue est GELÉE, son ?v= ne change pas ; les nouveaux comportements de Reveal ne s'y activent pas (attribut data-reveal-socle absent).
+    const GELEES = ['NEXUS-Catalogue-Anomalies-v1.html'];
+    pages.filter(p => GELEES.indexOf(p) < 0).forEach(p => {
       const baseHtml = gitOuNull(['show', 'origin/production:' + p]);
       if (baseHtml === null) return;
       const avant = versions(baseHtml), apres = versions(fs.readFileSync(path.join(D, p), 'utf8'));
