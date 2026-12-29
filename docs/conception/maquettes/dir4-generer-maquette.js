@@ -1,5 +1,5 @@
 'use strict';
-// DIR-4 (version 4) : générateur de la maquette « Prochaine commande ».
+// DIR-4 (version 5) : générateur de la maquette « Prochaine commande ».
 // Usage : node docs/conception/maquettes/dir4-generer-maquette.js   (écrit dir4-prochaine-commande-2026-12-29.html à côté de ce fichier)
 //
 // Règle (leçon de #766) : les chiffres et les dates du second calcul sortent du VRAI moteur de commande
@@ -43,31 +43,39 @@ const HEURE = CONFIG.cutoff_heure.replace(/^0/, '').replace(/:00$/, ' h').replac
 const litres = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' L';
 const E = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-// Règle d'ordre et de formulation des deux cas (proposée à la fiche, section 4.8).
+// Règle d'ordre et de formulation (version 5, section 4.7 de la fiche).
+const heureTxt = () => HEURE;
+function consigneDe(calcul, entree, avecDate) {
+  // Une consigne = ce que le moteur recommande, ou « rien aujourd'hui » avec la date tirée de joursAvantBesoin.
+  if (calcul.volumeL != null) return { texte: 'commander ' + litres(calcul.volumeL) + ' ' + dateAvecJour(calcul.dateEffective) + ' avant ' + heureTxt() + '.', echeance: calcul.dateEffective };
+  const d = M.ajouterJoursISO(entree.maintenantISO, calcul.joursAvantBesoin);
+  return { texte: "Rien à commander aujourd'hui. Prochaine commande probable : " + dateAvecJour(d) + ' avant ' + heureTxt() + '.', echeance: d, rien: true };
+}
 function deuxCas(c, entree) {
-  const date = d => dateAvecJour(d) + ' avant ' + HEURE;
-  const confirmee = c.avec.volumeL != null
-    ? { cle: 'confirmee', texte: 'Si la livraison est confirmée : commander ' + litres(c.avec.volumeL) + ' ' + date(c.avec.dateEffective) + '.', echeance: c.avec.dateEffective }
-    : { cle: 'confirmee', texte: 'Si la livraison est confirmée : rien à commander aujourd\'hui, première commande probable ' + dateAvecJour(M.ajouterJoursISO(entree.maintenantISO, c.avec.joursAvantBesoin)) + ' avant ' + HEURE + '.', echeance: M.ajouterJoursISO(entree.maintenantISO, c.avec.joursAvantBesoin) };
-  const sans = { cle: 'sans', texte: 'Sans cette livraison : commander ' + litres(c.sans.volumeL) + ' ' + date(c.sans.dateEffective) + '.', echeance: c.sans.dateEffective };
-  // L'échéance la plus proche passe en premier ; à égalité, la livraison confirmée garde la première place.
-  const lignes = sans.echeance < confirmee.echeance ? [sans, confirmee] : [confirmee, sans];
-  const premierEstSans = lignes[0].cle === 'sans';
-  return { lignes, premierEstSans, memeEcheance: sans.echeance === confirmee.echeance };
+  const a = consigneDe(c.avec, entree), b = consigneDe(c.sans, entree);
+  const ligneA = { cle: 'avec', rep: 'Avec la livraison', texte: a.rien ? a.texte : 'Commander ' + a.texte.slice('commander '.length), echeance: a.echeance };
+  const ligneB = { cle: 'sans', rep: 'Sans la livraison', texte: b.rien ? b.texte : 'Commander ' + b.texte.slice('commander '.length), echeance: b.echeance };
+  // L'échéance la plus proche passe en premier ; à égalité, « Avec la livraison » garde la première place.
+  const lignes = ligneB.echeance < ligneA.echeance ? [ligneB, ligneA] : [ligneA, ligneB];
+  const memeEcheance = ligneA.echeance === ligneB.echeance;
+  const verifier = !memeEcheance ? "Vérifiez la livraison auprès du fournisseur avant " + dateAvecJour(lignes[0].echeance) + ' à ' + heureTxt() + '.' : null;
+  return { lignes, premierEstSans: lignes[0].cle === 'sans', memeEcheance, verifier };
 }
 
-function carteCourte(titre, c, entree, estMobile) {
+function carteCourte(titre, c, entree, estMobile, confirmee) {
+  const tete = '<div class="tete"><span class="titre">Prochaine commande</span><span class="badge' + (confirmee ? ' ok' : '') + '">' + (confirmee ? 'Livraison confirmée' : 'À confirmer') + '</span></div>';
+  const compte = '<div class="l">Le calcul inclut les ' + E(litres(COMPTEE)) + ' de SP95 déjà commandés.</div>';
+  if (confirmee) {
+    const k = consigneDe(c.avec, entree);
+    const consigne = k.rien ? k.texte : 'Commander ' + k.texte.slice('commander '.length);
+    return '<div class="carte">' + tete + '<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier confirmée par le fournisseur.</div>' + compte + '<div class="l fort">' + E(consigne) + '</div></div><button class="btn" aria-expanded="false">Voir les calculs</button></div>';
+  }
   const cas = deuxCas(c, entree);
-  const l = cas.lignes.map((x, i) => `<div class="cas${i === 0 ? ' premier' : ''}"><span class="rep">${x.cle === 'sans' ? 'Cas B' : 'Cas A'}</span><span class="tx${x.cle === 'sans' && cas.premierEstSans && i === 0 ? ' fort' : ''}">${E(x.texte)}</span></div>`);
-  const consigne = cas.premierEstSans && !cas.memeEcheance ? 'À faire en premier : l\'échéance du cas B tombe avant celle du cas A.' : null;
-  return `<div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge">À confirmer</span></div>
-<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>
-<div class="l">Le calcul inclut les ${E(litres(COMPTEE))} déjà commandés.</div>
-${consigne ? `<div class="l warn">${E(consigne)}</div>` : ''}
-<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div>${l.join('<div class="ou">ou</div>')}
-<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.</div></div></div>
-<button class="btn" aria-expanded="false">Voir les calculs</button>
-</div>`;
+  const l = cas.lignes.map((x, i) => '<div class="cas' + (i === 0 ? ' premier' : '') + '"><span class="rep">' + E(x.rep) + '</span><span class="tx' + (i === 0 && !cas.memeEcheance ? ' fort' : '') + '">' + E(x.texte) + '</span></div>');
+  return '<div class="carte">' + tete + '<div class="bloc"><div class="bt">SP95 · Livraison du 1er janvier à confirmer</div>' + compte +
+    (cas.verifier ? '<div class="l warn">' + E(cas.verifier) + '</div>' : '') +
+    '<div class="alt"><div class="altt">Deux cas, une seule commande à passer</div>' + l.join('<div class="ou">ou</div>') +
+    '<div class="l mid">Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s\'applique.</div></div></div><button class="btn" aria-expanded="false">Voir les calculs</button></div>';
 }
 function calculs() {
   return `<div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
@@ -83,12 +91,14 @@ function calculs() {
 function jeu(classeTheme, classeLargeur, estMobile) {
   const a = `<div class="ex">Exemple A : mercredi 30 décembre, 08 h. Le calcul principal ne demande rien aujourd'hui, le second calcul demande une commande.</div>` + carteCourte('A', A, A_ENTREE, estMobile);
   const b = `<div class="ex">Exemple B : mardi 29 décembre, 08 h. Même échéance, volumes différents.</div>` + carteCourte('B', B, B_ENTREE, estMobile);
-  const corps = estMobile ? `<div class="col">${a}${b}${calculs()}</div>` : `<div class="deux"><div class="col">${a}${b}</div><div class="col">${calculs()}</div></div>`;
+  const cA = '<div class="ex">Exemple A confirmée : mêmes entrées que A, le fournisseur a confirmé.</div>' + carteCourte('A', A, A_ENTREE, estMobile, true);
+  const cB = '<div class="ex">Exemple B confirmée : mêmes entrées que B, le fournisseur a confirmé.</div>' + carteCourte('B', B, B_ENTREE, estMobile, true);
+  const corps = estMobile ? `<div class="col">${a}${b}${cA}${cB}${calculs()}</div>` : `<div class="deux"><div class="col">${a}${b}</div><div class="col">${cA}${cB}${calculs()}</div></div>`;
   return `<div class="${classeLargeur}"><div class="cadre ${classeTheme}">${corps}</div></div>`;
 }
 
 const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette DIR-4 v4, carte Prochaine commande (valeurs fictives, Station A)</title><style>
+<title>Maquette DIR-4 v5, carte Prochaine commande (valeurs fictives, Station A)</title><style>
 body{margin:0;padding:16px;font:14px/1.4 system-ui,sans-serif;background:#222;color:#eee}
 h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:16px}
 .cadre{--t-bg:#0b1220;--t-panel:#121c2e;--t-raised:#1a2740;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;--t-cyan:#5cd6ff;--t-green:#4ade80;--t-amber:#fbbf24;background:var(--t-bg);color:var(--t-text);padding:12px;box-sizing:border-box}
@@ -102,10 +112,10 @@ h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-s
 .bt{font-weight:600;margin-bottom:4px} .l{font-size:13px;margin:2px 0} .warn{color:var(--t-amber)} .fort{font-weight:700} .mid{color:var(--t-mid)} .sep{margin-top:8px;font-weight:600}
 .ex{font-size:12px;color:var(--t-mid);margin:2px 2px 0}
 .alt{margin-top:8px;border-left:3px solid var(--t-cyan);padding-left:8px}.altt{font-size:12px;font-weight:700;color:var(--t-cyan);margin-bottom:4px;text-transform:uppercase;letter-spacing:.03em}
-.cas{display:flex;gap:8px;align-items:baseline;font-size:13px;margin:2px 0}.cas .rep{flex:none;min-width:42px;font-size:11px;font-weight:700;color:var(--t-cyan);border:1px solid var(--t-cyan);border-radius:8px;padding:0 6px;text-align:center}
+.cas{display:flex;gap:8px;align-items:baseline;font-size:13px;margin:2px 0}.cas .rep{flex:none;white-space:nowrap;font-size:11px;font-weight:700;color:var(--t-cyan);border:1px solid var(--t-cyan);border-radius:8px;padding:0 6px;text-align:center}
 .ou{font-size:11px;color:var(--t-mid);text-align:center;margin:1px 0;text-transform:uppercase;letter-spacing:.08em}
 .btn{min-height:44px;padding:0 14px;border:1px solid var(--t-line);background:transparent;color:var(--t-cyan);border-radius:8px;font-size:13px;width:100%}
-</style></head><body><h1>DIR-4 v4 : carte Prochaine commande, carte courte et deux cas (maquette, valeurs fictives). Chiffres et dates du second calcul : sortie du vrai moteur de commande.</h1>
+</style></head><body><h1>DIR-4 v5 : carte Prochaine commande, carte courte et deux cas (maquette, valeurs fictives). Chiffres et dates du second calcul : sortie du vrai moteur de commande.</h1>
 <div class="rang">${jeu('nuit', 'm390', true)}${jeu('jour', 'm390', true)}</div>
 <div class="rang">${jeu('nuit', 'm1280', false)}</div>
 <div class="rang">${jeu('jour', 'm1280', false)}</div>
