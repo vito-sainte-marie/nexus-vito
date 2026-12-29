@@ -578,18 +578,31 @@
   // champ qui pilote déjà `besoinMinimumSecuriteL`/`capaciteDisponibleL`
   // dans `evaluerCarburant` ci-dessous, aucun second champ à brancher
   // ailleurs (Article 11).
+  // DIR-4b : une commande en cours n'est comptée dans un scénario que si sa livraison tombe AU PLUS TARD le jour de la livraison
+  // de ce scénario (une date passée est donc comptée, comme avant). Date absente ou illisible : NON comptée (repli prudent, rien ne
+  // prouve qu'elle arrive avant la rupture). La confirmation du fournisseur n'est pas lue : sans effet sur le calcul.
+  function commandeEnCoursComptee({ volumeL, livraisonPrevueLe, livraisonScenarioISO }) {
+    if (!(Number(volumeL) > 0)) return { comptee: false, motif: 'aucune_commande', volumeL: 0, livraisonPrevueLe: null };
+    const date = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : null;
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { comptee: false, motif: 'date_inconnue', volumeL: Number(volumeL), livraisonPrevueLe: null };
+    if (!livraisonScenarioISO) return { comptee: false, motif: 'livraison_scenario_inconnue', volumeL: Number(volumeL), livraisonPrevueLe: date };
+    if (date <= livraisonScenarioISO) return { comptee: true, motif: 'comptee', volumeL: Number(volumeL), livraisonPrevueLe: date };
+    return { comptee: false, motif: 'livraison_apres_scenario', volumeL: Number(volumeL), livraisonPrevueLe: date };
+  }
+
   function evaluerScenarioCommande({
     dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO,
     stockActuelL, consommationMoyenneJour, historiqueParJour, carburant,
-    commandesEnCoursVolumeL, ancreStockISO, joursFermesISO,
+    commandesEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe, ancreStockISO, joursFermesISO,
   }) {
     const fenetre = calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO, joursFermesISO });
     if (!fenetre.livraisonISO) return null;
     const dates = joursEntre(ancreStockISO || dateCommandeISO, fenetre.livraisonISO);
+    const commandeComptee = commandeEnCoursComptee({ volumeL: commandesEnCoursVolumeL, livraisonPrevueLe: commandeEnCoursLivraisonPrevueLe, livraisonScenarioISO: fenetre.livraisonISO });
     const ventesPrevues = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO, joursFermesISO });
     const stockPrevuDebutJourLivraison = stockPrevuLivraison({
       dernierStockFiable: stockActuelL,
-      livraisonsIntermediaires: commandesEnCoursVolumeL || 0,
+      livraisonsIntermediaires: commandeComptee.comptee ? commandeComptee.volumeL : 0,
       ventesPrevuesJusquaLivraison: ventesPrevues.total,
     });
 
@@ -627,6 +640,8 @@
       // sens de stockPrevuLivraisonL/securiteL).
       pontDeMois, previsionJourLivraisonL, margeOperationnelleL,
       stockPrevuDebutJourLivraisonL: stockPrevuDebutJourLivraison,
+      // DIR-4b : champ additif, ce que le scénario a compté de la commande en cours (la carte le lit, jamais de comparaison de dates dans la page).
+      commandeEnCoursComptee: commandeComptee,
     };
   }
 
@@ -1458,7 +1473,7 @@
     // Fermetures exceptionnelles A VENIR de la station (liste de dates ISO). Absente : comportement historique.
     joursFermesISO,
   }) {
-    const args = { config, joursFeriesISO, joursFermesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, maintenantISO };
+    const args = { config, joursFeriesISO, joursFermesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe, maintenantISO };
     const scenarioMaintenant = evaluerScenarioCommande({ ...args, dateCommandeISO: maintenantISO, heureCommandeHHMM: heureMaintenantHHMM });
     // "Attendre" = rater le cutoff d'aujourd'hui et agir au PROCHAIN créneau
     // valide (le prochain jour de livraison autorisé, jamais simplement
@@ -1558,6 +1573,7 @@
 
     return {
       carburant, etat: etatInfo.etat, scenarioMaintenant, scenarioAttente, attente, avantPont,
+      commandeEnCoursComptee: scenarioMaintenant ? scenarioMaintenant.commandeEnCoursComptee : null,
       besoinMinimumSecuriteL, capaciteDisponibleL, joursAvantBesoin,
       confiance: detailQualite.niveau,
       // Détail des 6 facteurs (point 15) — exposé pour un futur "Voir le
@@ -2053,7 +2069,7 @@
     stockSecuriteLitres, SEUIL_MARGE_JOURS_CONFORTABLE,
     RESERVE_CIBLE_JOURS_NORMAL, RESERVE_CIBLE_JOURS_FIN_MOIS, reserveCibleJours,
     estPontDeMois, MARGE_OPERATIONNELLE_FRACTION_PONT_MOIS,
-    evaluerScenarioCommande, determinerEtatCommande, evaluerAttenteCommande,
+    evaluerScenarioCommande, commandeEnCoursComptee, determinerEtatCommande, evaluerAttenteCommande,
     // Régime de gestion (badge) + couverture par quart
     REGIME_GESTION, determinerRegimeGestion, livraisonChangeDeMois, estimerCouvertureParQuart,
     // Camion / multi-carburant

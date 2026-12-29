@@ -209,7 +209,7 @@ const CUVES = { go: { actif: true }, sp95: { actif: true }, gnr: { actif: false 
     // Même entrées fictives que le correctif du pont : A 10 000 L à 2 000 L par jour, mercredi 30/12 à 10:00.
     const config = { cutoff_heure: '11:00', jours_livraison_iso: [1, 2, 3, 4, 5], jours_commande_iso: [1, 2, 3, 4, 5], minimum_camion_litres: 3000, maximum_camion_litres: 36000, stock_securite_jours_normal: 2, stock_securite_jours_fin_mois: 1 };
     const hist = []; for (let i = 70; i >= 1; i--) hist.push({ date: M.ajouterJoursISO('2026-12-30', -i), ventes: { go: 2000 } });
-    const eval_ = (vol) => M.evaluerCarburant({ carburant: 'go', maintenantISO: '2026-12-30', heureMaintenantHHMM: '10:00', config, joursFeriesISO: ['2026-12-25', '2027-01-01'], stockActuelL: 10000, limiteRemplissageL: 40000, consommationMoyenneJour: 2000, historiqueParJour: hist, commandeEnCoursVolumeL: vol, stockFiable: true });
+    const eval_ = (vol) => M.evaluerCarburant({ carburant: 'go', maintenantISO: '2026-12-30', heureMaintenantHHMM: '10:00', config, joursFeriesISO: ['2026-12-25', '2027-01-01'], stockActuelL: 10000, limiteRemplissageL: 40000, consommationMoyenneJour: 2000, historiqueParJour: hist, commandeEnCoursVolumeL: vol, commandeEnCoursLivraisonPrevueLe: vol ? enCours.go.livraisonPrevueLe : null, stockFiable: true });
     const avant = eval_(0), apres = eval_(enCours.go.volumeL);
     assert.strictEqual(Math.round(apres.scenarioMaintenant.stockPrevuLivraisonL - avant.scenarioMaintenant.stockPrevuLivraisonL), 14000, 'le stock prévu à la livraison augmente du volume commandé');
     assert.notStrictEqual(avant.etat, apres.etat, 'l état change grâce à la commande en cours');
