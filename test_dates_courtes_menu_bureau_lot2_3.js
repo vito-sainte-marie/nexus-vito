@@ -44,10 +44,13 @@ t('menu bureau : pas de filtre de rôle propre à Produits à répliquer', () =>
   assert.ok(!/role/.test(desktop.slice(desktop.indexOf("label: 'Dates courtes'"), desktop.indexOf('\n', desktop.indexOf("label: 'Dates courtes'")))));
 });
 t('les deux pages chargent nexus-desktop.js, même balise et même ?v= que Produits', () => {
-  const tag = lire('NEXUS-Produits-v1.html').match(/<script src="nexus-desktop\.js\?v=[^"]+"><\/script>/)[0];
+  // REV-0 (option B) : ces deux pages sont gelées, elles gardent l'ancien ?v= de nexus-desktop.js ; Produits porte le nouveau. Même balise ailleurs : une seule fois, même script.
+  const bal = (h) => lire(h).match(/<script src="nexus-desktop\.js\?v=[^"]+"><\/script>/)[0];
   ['NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html'].forEach(h => {
-    assert.strictEqual(lire(h).split(tag).length - 1, 1, h);
+    assert.strictEqual(lire(h).split(bal(h)).length - 1, 1, h);
+    assert.strictEqual(bal(h), bal('NEXUS-Dates-Courtes-v1.html'), h + ' : même balise que Dates courtes');
   });
+  assert.ok(/nexus-desktop\.js\?v=(20261229-1200|[0-9a-f]{12})/.test(bal('NEXUS-Produits-v1.html')));
 });
 t('menu : la page courante est active via item.href === pageActuelle', () => {
   assert.ok(/item\.href === pageActuelle \? ' active'/.test(desktop));

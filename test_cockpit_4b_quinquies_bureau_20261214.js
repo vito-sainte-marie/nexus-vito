@@ -94,7 +94,9 @@ async function epreuves(dir) {
   ok(/html\.nexus-bureau-pre body\.nexus-desktop\{justify-content:flex-start !important; align-items:stretch;\}/.test(CK) && /html\.nexus-bureau-pre body\.nexus-desktop \.desktop-grid\{column-count:2; column-gap:20px;/.test(CK) && /body\.nexus-desktop \.desktop-grid\{column-count:2; column-gap:20px;/.test(DJ), 'alignement du corps et deux colonnes : mêmes valeurs que la coquille');
   ok(!/#[0-9a-fA-F]{3,8}\b/.test(CK.slice(CK.indexOf('Lot 4b-quinquies : mise en page'), CK.indexOf('</style>'))), 'aucune couleur en dur dans le bloc ajouté');
   { const tag = (h) => (/nexus-desktop\.js\?v=([A-Za-z0-9._-]+)/.exec(h) || [])[1];
-    const pages = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f)).map((f) => [f, tag(lire(f, __dirname))]).filter((x) => x[1]);
+    // REV-0 (option B) : les quatre pages gelées qui chargent nexus-desktop.js gardent l'ancien ?v= (aucune n'est modifiée).
+    const GELEES_DESK = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html'];
+    const pages = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f) && GELEES_DESK.indexOf(f) === -1).map((f) => [f, tag(lire(f, __dirname))]).filter((x) => x[1]);
     ok(tag(CK) && pages.length > 50 && pages.every((x) => x[1] === pages[0][1]), 'nexus-desktop.js est modifié : toutes les pages qui le chargent (' + pages.length + ') portent le même ?v= relevé (aucune valeur figée ici)'); }
 
   // 3. une seule lecture de la fiche employé (le rôle et le site viennent de la page)

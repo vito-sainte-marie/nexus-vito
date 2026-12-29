@@ -24,6 +24,30 @@ function nexusEstVueBureau() {
   try { return localStorage.getItem(NEXUS_DESKTOP_KEY) === 'on'; } catch (e) { return false; }
 }
 
+// REV-0 : la bascule vit dans le bloc « Affichage ». Quatre pages gelées gardent le bouton flottant, le pied de la barre latérale et le bouton de la feuille « Menu »
+// tels qu'avant jusqu'à la fin du gel (aucune de ces pages n'est modifiée ; un test fige cette liste).
+const NEXUS_PAGES_GELEES_VUE = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html'];
+function nexusPageGeleeVue() {
+  try { return NEXUS_PAGES_GELEES_VUE.indexOf(window.location.pathname.split('/').pop()) !== -1; } catch (e) { return false; }
+}
+// Pages sans nexus-theme.js : bloc « Affichage » réduit à son titre et à la ligne de bascule (jamais de bouton de thème sans module de thème).
+function nexusBlocAffichageReduitHtml() {
+  const vers = nexusEstVueBureau() ? 'mobile' : 'bureau';
+  return '<div class="nexus-selecteur-theme nexus-affichage-reduit"><div class="mm-groupe" data-groupe="theme"><div class="mm-titre">Affichage</div>'
+    + '<div class="mm-vue"><button type="button" class="mm-vue-btn" data-vue-bascule aria-label="Passer en vue ' + vers + '">Vue ' + vers + '</button></div></div></div>';
+}
+function nexusBrancherAffichage(conteneur) {
+  if (!conteneur) return;
+  if (window.NexusTheme && typeof window.NexusTheme.brancherMenu === 'function') { window.NexusTheme.brancherMenu(conteneur); return; }
+  conteneur.querySelectorAll('[data-vue-bascule]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); nexusBasculerVueBureau(); }));
+}
+
+// Décision pure du bouton flottant (testée sans navigateur) : vrai quand une ligne du bloc « Affichage » le remplace sur cette page.
+function nexusBoutonFlottantInutile(barrePosee, gestion, page) {
+  const nom = page || (typeof window !== 'undefined' ? window.location.pathname.split('/').pop() : '');
+  if (NEXUS_PAGES_GELEES_VUE.indexOf(nom) !== -1) return false;
+  return !!barrePosee || (!!gestion && nom === 'NEXUS-App-v1.html');
+}
 function nexusBasculerVueBureau() {
   try {
     const actuel = nexusEstVueBureau();
@@ -108,9 +132,9 @@ function nexusConstruireSidebarHTML(groupes) {
       </a>
       ${groupesHTML}
     </div>
-    <div class="nexus-sidebar-foot">
+    ${nexusPageGeleeVue() ? `<div class="nexus-sidebar-foot">
       <button type="button" class="nexus-sidebar-toggle" onclick="nexusBasculerVueBureau()">📱 Repasser en vue mobile</button>
-    </div>
+    </div>` : ''}
   `;
 }
 
@@ -211,6 +235,12 @@ const NEXUS_DESKTOP_CSS = `
   .nexus-sidebar-foot{padding:14px 16px 18px; border-top:1px solid #242e38;}
   .nexus-sidebar-toggle{width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(79,195,217,0.3); background:rgba(79,195,217,0.08); color:#4FC3D9; font-family:'IBM Plex Sans',sans-serif; font-size:12px; font-weight:600; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent;}
   .nexus-sidebar-toggle:active{background:rgba(79,195,217,0.16);}
+  .nexus-affichage-reduit{padding:14px 4px 18px; border-top:1px solid #242e38;}
+  .nexus-affichage-reduit .mm-titre{font-size:11px; letter-spacing:.08em; text-transform:uppercase; opacity:.65; margin:0 0 4px; padding:0 12px;}
+  .nexus-affichage-reduit .mm-vue{padding:0 12px 8px;}
+  .nexus-affichage-reduit .mm-vue-btn{width:100%; min-height:44px; border-radius:8px; border:1px solid var(--hairline,#26303b); background:none; color:inherit; font:inherit; font-size:14px; text-align:left; padding:0 12px; cursor:pointer;}
+  .nexus-affichage-reduit .mm-vue-btn:focus-visible{outline:2px solid var(--cyan,#4fc3d9); outline-offset:2px;}
+  body.nexus-menu-rail .nexus-affichage-reduit{display:none;}
 
   /* Menu repliable (07/11/2026, Guardian 6715363735) : « le rideau de verre et le filament ». Trois états posés en classe sur <body> :
      (rien) = ouvert ; .nexus-menu-rail = rail d'icônes de 68 px ; .nexus-menu-cache = menu masqué, seul reste le filament lumineux.
@@ -962,15 +992,17 @@ function nexusHrefsAVerrouiller(hrefs, parHref, forfait, estProfessional) {
 // Une seule implémentation : NexusTheme.menuHtml / brancherMenu (nexus-theme.js), la même que celle du menu de Pulse. Sur une page sans nexus-theme.js,
 // `NexusTheme` n'existe pas : rien n'est montré, jamais un réglage sans effet.
 function nexusSelecteurThemeHtml() {
-  if (typeof window === 'undefined' || !window.NexusTheme || typeof window.NexusTheme.menuHtml !== 'function') return '';
-  return '<div class="nexus-selecteur-theme">' + window.NexusTheme.menuHtml() + '</div>';
+  if (typeof window === 'undefined') return '';
+  const gelee = nexusPageGeleeVue();
+  if (!window.NexusTheme || typeof window.NexusTheme.menuHtml !== 'function') return gelee ? '' : nexusBlocAffichageReduitHtml();
+  return '<div class="nexus-selecteur-theme">' + (gelee ? window.NexusTheme.menuHtml() : window.NexusTheme.menuHtml({ vue: true })) + '</div>';
 }
 function nexusInstallerSelecteurTheme(sidebar) {
   try {
     const html = nexusSelecteurThemeHtml();
     if (!html || !sidebar || sidebar.querySelector('.nexus-selecteur-theme')) return;
     sidebar.insertAdjacentHTML('beforeend', html);
-    window.NexusTheme.brancherMenu(sidebar.querySelector('.nexus-selecteur-theme'));
+    nexusBrancherAffichage(sidebar.querySelector('.nexus-selecteur-theme'));
   } catch (e) { /* le menu reste utilisable sans le sélecteur */ }
 }
 function nexusInstallerAccordeonSidebar(sidebar) {
@@ -1174,14 +1206,16 @@ function nexusOuvrirMenuMobile(forfait) {
     imp.style.cssText = 'display:flex;align-items:center;min-height:48px;margin:4px 0;padding:0 12px;border:1px solid var(--red,#e5484d);border-radius:10px;color:var(--red,#e5484d);text-decoration:none;font:inherit;';
     fond.appendChild(imp);
   }
-  // Bascule vue bureau / vue mobile : même fonction que le bouton flottant, aucun nouveau mécanisme (recette du 13/12, F4).
-  const bascule = document.createElement('button'); bascule.type = 'button'; bascule.id = 'nexus-menu-vue-bureau';
-  bascule.textContent = nexusEstVueBureau() ? 'Passer en vue mobile' : 'Passer en vue bureau';
-  bascule.style.cssText = 'width:100%;min-height:48px;margin:4px 0;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
-  bascule.addEventListener('click', nexusBasculerVueBureau);
-  fond.appendChild(bascule);
+  // Bascule vue bureau / vue mobile : une ligne du bloc « Affichage » (REV-0). Les pages gelées gardent le bouton à part, comme avant.
+  if (nexusPageGeleeVue()) {
+    const bascule = document.createElement('button'); bascule.type = 'button'; bascule.id = 'nexus-menu-vue-bureau';
+    bascule.textContent = nexusEstVueBureau() ? 'Passer en vue mobile' : 'Passer en vue bureau';
+    bascule.style.cssText = 'width:100%;min-height:48px;margin:4px 0;border:1px solid var(--hairline,#26303b);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;padding:0 12px;cursor:pointer;';
+    bascule.addEventListener('click', nexusBasculerVueBureau);
+    fond.appendChild(bascule);
+  }
   const selecteurHtml = nexusSelecteurThemeHtml();
-  if (selecteurHtml) { const zone = document.createElement('div'); zone.innerHTML = selecteurHtml; const bloc = zone.firstChild; fond.appendChild(bloc); window.NexusTheme.brancherMenu(bloc); }
+  if (selecteurHtml) { const zone = document.createElement('div'); zone.innerHTML = selecteurHtml; const bloc = zone.firstChild; fond.appendChild(bloc); nexusBrancherAffichage(bloc); }
   // PULSE-06 (A) : le menu hamburger de l'accueil n'existe plus pour la gestion. Ce que la feuille ne couvrait pas (accès hors registre)
   // y est : Jaugeage et Relevés d'index (« Terrain »), Changer de poste, Se déconnecter. Mêmes liens que le menu hamburger (NexusMenuAccueil).
   const styleLigne = 'display:flex;align-items:center;width:100%;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hairline,#26303b);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;';
@@ -1270,7 +1304,14 @@ function nexusInitVueBureau() {
       bouton.addEventListener('click', nexusBasculerVueBureau);
       document.body.appendChild(bouton);
     };
-    nexusRoleGestion().then((gestion) => (gestion ? nexusInstallerBarreMobile() : null)).catch(() => {}).then(poserBoutonVueBureau);
+    // REV-0 : le bouton flottant ne reste que là où aucune ligne « Vue bureau » du bloc « Affichage » n'est atteignable depuis la page. Il disparaît donc : (a) quand la barre
+    // inférieure est posée (sa feuille « Menu » porte la ligne) ; (b) sur Pulse pour la gestion (profil et menu ☰ portent la ligne). Il reste pour un employé (aucune barre,
+    // aucun profil sur Pulse), sur toutes les autres pages, et sur les quatre pages gelées. Preuve : test_rev0_vue_bureau_navigateur_20261229.js.
+    let gestionPage = false;
+    nexusRoleGestion().then((gestion) => { gestionPage = !!gestion; return gestion ? nexusInstallerBarreMobile() : null; }).catch(() => {}).then(() => {
+      if (nexusBoutonFlottantInutile(!!document.getElementById('nexus-barre-mobile'), gestionPage)) return;
+      poserBoutonVueBureau();
+    });
   }
 }
 
