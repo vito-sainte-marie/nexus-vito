@@ -59,10 +59,10 @@
   .coherence .coh-seuil[hidden]{display:none;}
   .coherence .coh-carte-lit{margin-top:6px; padding:8px 10px;}
   .coherence .lit-liste{list-style:none; margin:4px 0 0;}
-  .coherence .lit-ligne{display:flex; align-items:baseline; gap:8px; padding:2px 0;}
+  .coherence .lit-ligne{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:2px 0;}
   .coherence .lit-nom{flex:none; min-width:52px; color:var(--t-text); font-weight:600;}
-  .coherence .lit-val{font-size:13px; font-weight:600; color:var(--t-text);}
-  .coherence .lit-saisi{margin-left:auto; font-size:11px; color:var(--t-mid);}
+  .coherence .lit-val{font-size:13px; font-weight:600; color:var(--t-text); white-space:nowrap;}
+  .coherence .lit-saisi{margin-left:auto; font-size:11px; color:var(--t-mid); white-space:nowrap;}
   .coherence .coh-indic{margin-top:4px; font-size:11px; color:var(--t-mid);}
   .coherence .coh-prix{margin-top:6px; padding-top:6px; border-top:1px solid var(--t-line); font-size:11px; color:var(--t-mid);}
   .coherence .coh-prix-liste{list-style:none;}

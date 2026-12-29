@@ -30,6 +30,8 @@ const ETATS = {
   'six chiffres (écart −240 000,00 €)': { litres: { go: 200000, sp95: 0, gnr: 0 }, montantPiste: 100000, tarifs: tarifs(MEME), dateQuart: '2026-12-20' },
   'six chiffres, trois carburants': { litres: { go: 120000, sp95: 80000, gnr: 60000 }, montantPiste: 999999.99, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' },
 };
+// Une valeur (« ≈ 871 L », « saisi 1 200 L ») ne doit jamais être coupée entre le nombre et « L » : on compte les lignes visuelles occupées par chaque valeur.
+const COUPURES = `function coupures(bloc) { return [...bloc.querySelectorAll('.lit-val, .lit-saisi')].filter(e => { const r = document.createRange(); r.selectNodeContents(e); const tops = new Set([...r.getClientRects()].map(b => Math.round(b.top))); return tops.size > 1; }).map(e => e.textContent); }`;
 let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
 (async () => {
   const nav = await chromium.launch();
@@ -38,6 +40,7 @@ let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
       const p = await nav.newPage({ viewport: { width: largeur, height: haut } });
       await p.route('**/*', (r) => (/^(data|about|file):/.test(r.request().url()) || r.request().url().startsWith('http://verify.test/')) ? r.continue() : r.abort());
       await p.setContent(PHONE, { waitUntil: 'domcontentloaded' });
+      await p.addScriptTag({ content: COUPURES });
       for (const [nom, entree] of Object.entries(ETATS)) {
         const res = await p.evaluate((entree) => {
           const M = window.NexusVerifyMoteur;
@@ -58,6 +61,7 @@ let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
           out.litDebordeX = lit.scrollWidth > lit.clientWidth + 0.5;
           out.noms = [...bloc.querySelectorAll('.lit-nom')].map(e => e.textContent);
           out.lignesLit = [...bloc.querySelectorAll('.lit-ligne')].map(e => { const b = rect(e); return { w: b.w, deborde: e.scrollWidth > e.clientWidth + 0.5 }; });
+          out.valeursCoupees = coupures(bloc);
           out.ecartTexte = bloc.querySelector('.coh-nb-ecart').textContent;
           out.hauteur = rect(bloc).h;
           // cible du ⓘ : le centre du bouton rend bien le bouton
@@ -76,6 +80,7 @@ let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
         assert.ok(!res.blocDebordeX, e + ' : le bloc déborde horizontalement');
         assert.ok(res.cartesTexteDebordant.every(x => !x), e + ' : un montant déborde de sa carte : ' + JSON.stringify(res.cartesTexteDebordant) + ' (écart ' + res.ecartTexte + ')');
         assert.ok(!res.litDebordeX && res.lignesLit.every(l => !l.deborde), e + ' : la carte Litrages possibles déborde');
+        assert.deepStrictEqual(res.valeursCoupees, [], e + ' : une valeur de litrage est coupée au milieu : ' + JSON.stringify(res.valeursCoupees));
         assert.ok(res.info.h >= 44 && res.info.w >= 44, e + ' : ⓘ ' + res.info.w + ' x ' + res.info.h);
         assert.ok(res.infoAtteint, e + ' : le ⓘ est recouvert');
         assert.strictEqual(JSON.stringify(res.noms.filter(x => ['Gasoil', 'SP95', 'GNR'].includes(x))), JSON.stringify(['Gasoil', 'SP95', 'GNR'].filter(x => res.noms.includes(x))), e + ' : ordre des litrages ' + res.noms.join(','));
@@ -99,6 +104,27 @@ let n = 0; const ok = (l) => { n++; console.log('OK : ' + l); };
       const ferme = await p.evaluate(() => ({ exp: document.querySelector('[data-coh-info]').getAttribute('aria-expanded'), visible: getComputedStyle(document.getElementById('coherenceDetailForm-seuil')).display !== 'none' }));
       assert.strictEqual(ferme.exp, 'false'); assert.strictEqual(ferme.visible, false);
       ok(`${largeur} px : Entrée ouvre la phrase du seuil (« Alerte au-delà de 290,00 € … »), Échap la referme`);
+      await p.close();
+    }
+    // Recette de Guardian (320 px) : aucune valeur (« ≈ 871 L », « saisi 1 200 L ») ne se coupe entre le nombre et « L », avec trois carburants et des montants à six chiffres, y compris à des litrages extrêmes.
+    // Le mutant (nowrap et retour à la ligne retirés, soit le CSS de e296c3ce) doit en couper au moins une dans une ligne forcée à 150 px (plus étroite que toute largeur réelle) : la mesure mord ; le vrai CSS n'en coupe aucune dans la même ligne.
+    const EXTREMES = Object.values(ETATS).concat([{ litres: { go: 1234567, sp95: 2345678, gnr: 3456789 }, montantPiste: 999999.99, tarifs: tarifs(DIFF), dateQuart: '2026-12-20' }]);
+    const MUTANTS = [['vrai CSS', (x) => x, false], ['le nowrap et le flex-wrap retirés (CSS de e296c3ce)', (x) => x.replace(/ white-space:nowrap;\}/g, '}').replace('.lit-ligne{display:flex; flex-wrap:wrap; ', '.lit-ligne{display:flex; '), true]];
+    for (const [nomM, muter, doitCouper] of MUTANTS) {
+      const css = muter(styles);
+      assert.strictEqual(css !== styles, doitCouper, 'le mutant « ' + nomM + ' » ne change rien');
+      const p = await nav.newPage({ viewport: { width: 320, height: 700 } });
+      await p.route('**/*', (r) => (/^(data|about|file):/.test(r.request().url()) || r.request().url().startsWith('http://verify.test/')) ? r.continue() : r.abort());
+      // ligne forcée à 150 px : plus étroite que n'importe quelle largeur réelle, pour que la mesure ait de quoi mordre
+      await p.setContent(PHONE.replace(styles, () => css + '<style>.coherence .lit-ligne{width:150px}</' + 'style>'), { waitUntil: 'domcontentloaded' });
+      await p.addScriptTag({ content: COUPURES });
+      let coupees = 0;
+      for (const entree of EXTREMES) {
+        coupees += await p.evaluate((entree) => { const M = window.NexusVerifyMoteur, bloc = document.getElementById('coherenceLitrageMontant'); bloc.innerHTML = M.rendreBlocCoherenceHtml(M.controlerCoherenceLitrageMontant(entree), 'coherenceDetailForm'); M.basculerDetailCoherence(bloc.querySelector('[data-coh-lien]')); return coupures(bloc).length; }, entree);
+      }
+      if (doitCouper) assert.ok(coupees > 0, 'mutant « ' + nomM + ' » : aucune valeur coupée à 320 px, la mesure ne mord pas');
+      else assert.strictEqual(coupees, 0, nomM + ' : ' + coupees + ' valeur(s) coupée(s) à 320 px');
+      ok(nomM + ' : ' + coupees + ' valeur(s) coupée(s) à 320 px sur ' + EXTREMES.length + ' cas (' + (doitCouper ? 'la mesure rougit' : 'aucune coupure') + ')');
       await p.close();
     }
   } finally { await nav.close(); }
