@@ -286,11 +286,22 @@ Extrait de la sortie (FICTIF) :
 
 ```
 Mois       Carburant          Litres          Avant        L conf.   Après 3 déc.   Après 5 déc.        L conf.   Écart 5 déc.
-2026-09    GO                  48000    19 056,00 €           9600    15 796,80 €    15 806,98 €          43200    -3 249,02 €
-2026-09    GNR                  1200       193,20 €           1120       414,32 €       414,44 €           1160       221,24 €
-2026-10    GO                  49600    22 171,20 €              0    15 372,80 €    15 374,37 €          43200    -6 796,83 €
+2026-09    GO                  48000    19 080,00 €           9600    15 791,04 €    15 806,98 €          43200    -3 273,02 €
+2026-09    SP95                39000    15 502,50 €           7800    12 830,22 €    12 843,17 €          35100    -2 659,33 €
+2026-09    GNR                  1200       193,50 €           1120       414,29 €       414,44 €           1160       220,94 €
+2026-10    GO                  49600    22 196,00 €              0    15 381,15 €    15 374,37 €          43200    -6 821,63 €
+2026-10    SP95                40300    18 034,25 €              0    12 497,19 €    12 491,67 €          35100    -5 542,58 €
+2026-10    GNR                  1240       261,95 €              0       442,25 €       442,46 €           1240       180,51 €
+2026-11    GO                  48000    23 880,00 €              0    15 153,39 €    15 141,39 €          43200    -8 738,61 €
+2026-11    SP95                39000    19 402,50 €              0    12 312,13 €    12 302,38 €          35100    -7 100,12 €
+2026-11    GNR                  1200       313,50 €              0       487,98 €       488,18 €           1200       174,68 €
+2026-12    GO                  49600    22 196,00 €              0    14 003,31 €    14 017,39 €          44800    -8 178,61 €
+2026-12    SP95                40300    18 034,25 €              0    11 377,69 €    11 389,13 €          36400    -6 645,12 €
+2026-12    GNR                  1240       261,95 €              0       442,25 €       442,46 €           1240       180,51 €
 
-Effet de l'arrondi au millième sur « Après » (5 décimales moins 3 décimales), cumulé sur la période : 30,1396 €
+Écart cumulé septembre à novembre, GO et SP95 (5 décimales) : -34 135,29 €
+Effet de l'arrondi au millième sur « Après » (5 décimales moins 3 décimales), cumulé sur la période : 21,1316 €
+
 GNR, stock d'avant NEXUS (3000 L, dont 1200 L confirmés par facture et 1800 L estimés, même coût) : ventes de GNR par mois et part sortant de la part estimée
   2026-09  vendus   1200 L   dont de la part estimée   1200 L
   2026-10  vendus   1240 L   dont de la part estimée    600 L
