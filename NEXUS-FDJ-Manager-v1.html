@@ -581,6 +581,37 @@
     if (!edition || edition.estNouveau || !edition.avant) return [];
     return NexusFdjMoteur.correctionsValeursEnregistrees(edition.avant.counts || {}, edition.counts || {});
   }
+  // FDJ-MOTIF-NOUVEAU-QUART : sur un quart NOUVEAU, un stock initial qui diffère de la fin déjà enregistrée du quart précédent corrigera cette fin
+  // (rapprochement serveur, arbitrage du 10/10/2026) et exige donc le même motif. Le besoin est vu AVANT d'enregistrer : le champ apparaît sous la liste
+  // et nomme les jeux concernés ; l'alerte à l'enregistrement reste en dernier recours. Les fins du quart précédent attendu sont lues à l'ouverture
+  // (edition.finsPrecedentAttendu) ; une lecture en échec donne {} : aucun écart annoncé, jamais une fausse alerte.
+  async function chargerFinsPrecedentAttendu(date, quart) {
+    try {
+      const prec = NexusFdjMoteur.quartPrecedentAttendu(date, String(quart));
+      const { data: shiftPrec, error: e1 } = await nexusClient.from('fdj_shifts').select('id').eq('site', siteId).eq('date', prec.date).eq('quart', prec.quart).maybeSingle();
+      if (e1 || !shiftPrec) return {};
+      const { data: counts, error: e2 } = await nexusClient.from('fdj_shift_counts').select('game_id, stock_final').eq('shift_id', shiftPrec.id);
+      if (e2) return {};
+      const fins = {};
+      (counts || []).forEach(c => { fins[c.game_id] = c.stock_final; });
+      return fins;
+    } catch (err) { console.error('Fins du quart précédent FDJ (manager):', err); return {}; }
+  }
+  function ecartsAlignementNouveauQuart() {
+    if (!edition || !edition.estNouveau || !edition.finsPrecedentAttendu) return [];
+    const debuts = {};
+    Object.keys(edition.counts || {}).forEach(id => { debuts[id] = edition.counts[id] ? edition.counts[id].stock_initial : null; });
+    return NexusFdjMoteur.rapprochementFinQ1(debuts, edition.finsPrecedentAttendu).corrections.filter(c => c.correction_valeur_enregistree);
+  }
+  function motifStockExige() { return correctionsStockEdition().length > 0 || ecartsAlignementNouveauQuart().length > 0; }
+  function listeEcartsAlignementHTML() {
+    const ecarts = ecartsAlignementNouveauQuart();
+    if (!ecarts.length) return '';
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const nom = id => { const j = jeux.find(x => x.id === id); return j ? j.nom : id; };
+    return ecarts.map(c => '<div>' + esc(nom(c.game_id)) + ' : fin du quart précédent ' + fmtNum(c.ancienne_valeur) + ', début saisi ' + fmtNum(c.nouvelle_valeur) + '</div>').join('')
+      + '<div style="margin-top:4px;">Un motif sera demandé à l\u2019enregistrement.</div>';
+  }
   function controleCaisseEnCours() {
     return !!(edition && !edition.estNouveau && edition.confirmeLe && !edition.valideLe);
   }
@@ -622,7 +653,9 @@
   }
   function majBlocMotifStock() {
     const bloc = document.getElementById('blocMotifCorrectionStock');
-    if (bloc) bloc.style.display = correctionsStockEdition().length > 0 && !motifStockCouvertParEcart() ? '' : 'none';
+    if (bloc) bloc.style.display = motifStockExige() && !motifStockCouvertParEcart() ? '' : 'none';
+    const liste = document.getElementById('listeEcartsAlignement');
+    if (liste) liste.innerHTML = listeEcartsAlignementHTML();
   }
   function libelleBoutonEdition() {
     if (edition.estNouveau) return 'Enregistrer';
@@ -1352,6 +1385,7 @@
   // que le manager a tapée lui-même, même si la date/quart change ensuite.
   async function reprefillStockInitial() {
     const herite = await chargerStockInitialHerite(edition.date, edition.quart);
+    if (edition.estNouveau) edition.finsPrecedentAttendu = await chargerFinsPrecedentAttendu(edition.date, edition.quart);
     jeux.forEach(j => {
       if (!edition.counts[j.id]) edition.counts[j.id] = { stock_initial: null, appro: 0, stock_final: null };
       const vide = edition.counts[j.id].stock_initial === null || edition.counts[j.id].stock_initial === undefined;
@@ -5806,12 +5840,13 @@
 
       ${renderHistoriqueAuditFdj()}
 
-      ${edition.estNouveau ? '' : `
       <div class="champ-sep"></div>
-      <div id="blocMotifCorrectionStock" style="${correctionsStockEdition().length > 0 && !motifStockCouvertParEcart() ? '' : 'display:none;'}">
+      <div id="blocMotifCorrectionStock" style="${motifStockExige() && !motifStockCouvertParEcart() ? '' : 'display:none;'}">
       <label class="champ-label" for="champMotifCorrectionStock">Motif de correction des stocks</label>
+      ${edition.estNouveau ? `<div class="champ-note" style="margin-bottom:6px;color:var(--text-mid);">Le début saisi corrigera la fin du quart précédent.</div>
+      <div class="champ-note" id="listeEcartsAlignement" data-liste-ecarts-alignement style="margin-bottom:6px;overflow-wrap:anywhere;color:var(--text-mid);">${listeEcartsAlignementHTML()}</div>` : ''}
       <input class="champ-input" id="champMotifCorrectionStock" type="text" style="margin-bottom:12px;" placeholder="Obligatoire si un stock déjà enregistré change (5 caractères au moins)…" value="${(edition.motifCorrectionStock || '').replace(/"/g, '&quot;')}">
-      </div>`}
+      </div>
       ${controleCaisseEnCours() ? `
       <label class="champ-label" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
         <input type="checkbox" id="champCertifier" ${edition.certifier ? 'checked' : ''}> Certifier le contrôle
