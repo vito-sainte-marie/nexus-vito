@@ -7,7 +7,7 @@
 // jamais le disque. La règle règle 12.10 : une épreuve, un mutant (la correspondance est le numéro).
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const SRC = fs.readFileSync(__dirname + '/nexus-carburant-commande-moteur.js', 'utf8');
-const PAGE = fs.readFileSync(__dirname + '/NEXUS-Carburants-Pilotage-v1.html', 'utf8');
+let PAGE = fs.readFileSync(__dirname + '/NEXUS-Carburants-Pilotage-v1.html', 'utf8');
 const BRIEF = fs.readFileSync(__dirname + '/NEXUS-Brief-v1.html', 'utf8');
 function moteur(src) { const sb = { console }; vm.createContext(sb); vm.runInContext(src, sb); return sb.NexusCarburantCommandeMoteur; }
 const plus = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -41,6 +41,17 @@ function rendreBloc(page, ctx, moteurStub) {
   return fab(esc, { sp95: 'Sans plomb', go: 'Gasoil' }, iso => iso, iso => iso, () => [], n => String(n) + ' L', moteurStub)(ctx);
 }
 
+// Deux carburants à la fois, tous deux dans la situation du cas 2a (cuve 15 000 L, stock 13 000 L, 2 500 L par jour), minimum camion de 12 000 L : le total reste sous le minimum.
+function runDeux(M) {
+  const config = { ...CONFIG, minimum_camion_litres: 12000 }, jour = '2026-12-23', ev = {};
+  for (const c of ['sp95', 'go']) {
+    const h = []; for (let i = 60; i >= 1; i--) h.push({ date: plus(jour, -i), ventes: { go: c === 'go' ? 2500 : null, sp95: c === 'sp95' ? 2500 : null, gnr: null } });
+    ev[c] = M.evaluerCarburant({ carburant: c, maintenantISO: jour, heureMaintenantHHMM: '08:00', config, joursFeriesISO: ['2026-12-25'], stockActuelL: 13000, limiteRemplissageL: 15000, consommationMoyenneJour: 2500, historiqueParJour: h, stockFiable: true });
+  }
+  const g = M.construireEvaluationGlobale({ evaluationsParCarburant: ev, config, capacitesDisponiblesL: { sp95: ev.sp95.capaciteDisponibleL, go: ev.go.capaciteDisponibleL }, viserCamionComplet: true });
+  return { ev, g };
+}
+function fonctionPage(page, nom) { const i = page.indexOf('  function ' + nom + '('); const j = page.indexOf('\n  }\n', i); return page.slice(i, j + 4); }
 const EPREUVES = [
   ['1. volet 1, cas de la fiche (cuve 12 000 L, 4 500 L par jour, pont de 4 jours, mercredi 23/12 dernier créneau) : état et volume inchangés, manque 15 000 L, capacité 9 000 L, message exact', M => {
     const r = run(M, { ...NOEL, jour: '2026-12-23' });
@@ -161,13 +172,13 @@ const EPREUVES = [
     const h3 = rendreBloc(PAGE, { ...ci.g, parCarburant: { sp95: ci.ev }, config: CONFIG, fermeturesAVenirISO: [] }, M);
     assert.ok(norm(h3).includes("Commande impossible aujourd'hui : la cuve ne pourra recevoir que 4 000 L le 24/12") && norm(h3).includes('Pas de rupture attendue avant cette livraison.'));
     // Le motif de la ligne « total » est échappé lui aussi.
-    assert.ok(/section-note[^>]*>\$\{escCP\(ctx\.optimisation\.motif\)\}/.test(PAGE));
+    assert.ok(/section-note[^>]*>\$\{escCP\(\(ctx\.optimisation && ctx\.optimisation\.motif && !ctx\.optimisation\.motifGenerique/.test(PAGE));
   }],
   ['15. ?v= du moteur nouveau et identique sur Brief et Pilotage (pages non gelées) ; Reception ne le charge pas', () => {
     const v = t => (/nexus-carburant-commande-moteur\.js\?v=([^"]+)"/.exec(t) || [])[1];
     // La CI éprouve l'arbre CONSTRUIT, où le build réécrit ?v= en empreinte : on ne fige donc pas la valeur, on exige qu'elle soit présente, commune et nouvelle.
     assert.ok(v(PAGE), 'valeur présente'); assert.strictEqual(v(BRIEF), v(PAGE));
-    for (const ancien of ['20261229-commande-datee', '20261228-ponts-completion']) assert.notStrictEqual(v(PAGE), ancien);
+    for (const ancien of ['20261229-commande-datee', '20261228-ponts-completion', '20261230-pont-couverture']) assert.notStrictEqual(v(PAGE), ancien);
     assert.ok(!/<script[^>]*nexus-carburant-commande-moteur\.js/.test(fs.readFileSync(__dirname + '/NEXUS-Carburant-Reception-v1.html', 'utf8')));
   }],
   ['16. rien d\'autre ne change : fonctions et constantes inchangées (écart ordinaire, créneau avant pont, arrondi, réserve, capacité, commande en cours, fin de mois)', (M, src) => {
@@ -181,6 +192,38 @@ const EPREUVES = [
       if (h) assert.strictEqual(e, h, 'fonction modifiée : ' + n); else assert.strictEqual(e, EMPREINTES_AUTRES[n], 'fonction modifiée : ' + n);
     }
     assert.ok(/const RESERVE_CIBLE_JOURS_FIN_MOIS = 1;/.test(src) && /const RESERVE_CIBLE_JOURS_NORMAL = 2;/.test(src) && /const JOURS_FIN_MOIS = 5;/.test(src));
+  }],
+  ['17. le nom du carburant dans le motif est LISIBLE (table unique du moteur Carburants), jamais la clé brute, que le moteur le fabrique ou que la page le demande', M => {
+    const { g } = runDeux(M);
+    assert.strictEqual(g.optimisation.decision, 'insuffisant_meme_optimise');
+    const t = norm(g.optimisation.motif);
+    assert.ok(/Commande impossible aujourd'hui \(SP95\)/.test(t) && /Commande impossible aujourd'hui \(GO\)/.test(t), t);
+    assert.ok(!/\((sp95|go|gnr)\)/.test(t), 'clé brute dans le texte');
+    assert.deepStrictEqual(['go', 'sp95', 'gnr', 'xyz'].map(M.nomCarburantMessage), ['GO', 'SP95', 'GNR', 'XYZ']);
+    const ci = run(M, { cap: 15000, stock: 13000, v: 2500, feries: ['2026-12-25'], jour: '2026-12-23' }).ev.commandeImpossible;
+    assert.ok(!/\(sp95\)/.test(M.libellesCommandeImpossible(ci, M.nomCarburantMessage('sp95'))[0]));
+    const phrase = rendreBloc(PAGE, { parCarburant: { sp95: {}, go: {} }, commandeImpossible: { sp95: ci }, config: CONFIG, fermeturesAVenirISO: [] }, M);
+    assert.ok(/Commande impossible aujourd'hui \(SP95\)/.test(norm(phrase)) && !/\(sp95\)/.test(phrase), 'la page demande le nom au moteur');
+  }],
+  ['18. un SEUL exemplaire de « Commande impossible aujourd\'hui » : en tête de carte, pas sous le total ni dans « pourquoi » ; deux carburants dont un seul impossible', M => {
+    const EXPR = /const motifOptim = (\(ctx\.optimisation[^;]*\));\n    const pourquoiTxt/.exec(PAGE); assert.ok(EXPR, 'expression du motif dans la page');
+    const fn = ctx => new Function('ctx', 'return ' + EXPR[1] + ';')(ctx);
+    const { g } = runDeux(M);
+    assert.strictEqual(fn({ optimisation: g.optimisation }), null, 'motif remplacé : rien sous le total');
+    assert.ok(g.optimisation.motifGenerique, 'le motif d\'origine reste disponible');
+    assert.strictEqual(fn({ optimisation: { decision: 'insuffisant_meme_optimise', motif: 'Même optimisé, le total reste insuffisant.' } }), 'Même optimisé, le total reste insuffisant.', 'sans message 2, le motif générique reste affiché');
+    const html = rendreBloc(PAGE, { ...g, parCarburant: g.parCarburant, config: CONFIG, fermeturesAVenirISO: [] }, M);
+    assert.strictEqual((norm(html).match(/Commande impossible aujourd'hui/g) || []).length, 2, 'une fois par carburant, en tête');
+    const un = run(M, { cap: 15000, stock: 13000, v: 2500, feries: ['2026-12-25'], jour: '2026-12-23' });
+    assert.strictEqual((norm(rendreBloc(PAGE, { ...un.g, parCarburant: { sp95: un.ev }, config: CONFIG, fermeturesAVenirISO: [] }, M)).match(/Commande impossible aujourd'hui/g) || []).length, 1);
+    // Les trois endroits (total, « pourquoi » de la carte, « pourquoi » de la fiche) passent par le même filtre.
+    assert.strictEqual(PAGE.split(EXPR[1]).length - 1, 4, 'le même filtre aux quatre endroits (total, pourquoi de la carte, pourquoi de la fiche, texte du total)');
+    assert.ok(!/const motifOptim = ctx\.optimisation && ctx\.optimisation\.motif \?/.test(PAGE));
+  }],
+  ['19. le rouge des messages passe par une classe (jeton var(--red)), plus de style en ligne ; le rendu est le même', () => {
+    assert.ok(/\.cp-pont-manque \.cp-pont-ligne:first-child, \.cp-commande-impossible \.cp-pont-ligne:first-child\{color:var\(--red\); font-weight:700;\}/.test(PAGE));
+    const bloc = extraireBloc(PAGE);
+    assert.ok(!/cp-pont-ligne" style=/.test(bloc) && !/color:var\(--red\)/.test(bloc.slice(0, bloc.indexOf('id="cpPontBloc"'))));
   }],
 ];
 // Empreintes calculées sur la base `origin/production` (427e9340 + #787), avant ce lot.
@@ -201,6 +244,7 @@ const MUTANTS = {
   12: s => s.replace('const reserveFinMoisJours = (!livraisonSuivanteForceeISO && !scenario.pontDeMois && estFinDeMois(scenario.dateEffective))', () => 'const reserveFinMoisJours = (!livraisonSuivanteForceeISO && !scenario.pontDeMois)'),
   13: s => s.replace('const reserveFinMoisJours = (!livraisonSuivanteForceeISO && !scenario.pontDeMois && estFinDeMois(scenario.dateEffective))', () => 'const reserveFinMoisJours = (!livraisonSuivanteForceeISO && estFinDeMois(scenario.dateEffective))'),
   16: s => s.replace('const RESERVE_CIBLE_JOURS_FIN_MOIS = 1;', () => 'const RESERVE_CIBLE_JOURS_FIN_MOIS = 2;'),
+  17: s => s.replace('Object.keys(commandeImpossible).length > 1 ? nomCarburantMessage(c) : null', () => 'Object.keys(commandeImpossible).length > 1 ? c : null'),
 };
 // Mutants de pages (14, 15) : texte lu, jamais écrit sur disque.
 const MUTANTS_PAGE = {
@@ -219,4 +263,10 @@ for (const [k, mut] of Object.entries(MUTANTS)) {
 }
 { const mut = MUTANTS_PAGE[14](PAGE); assert.notStrictEqual(mut, PAGE); let rouge = false; try { const M = moteur(SRC); const r = run(M, { ...NOEL, jour: '2026-12-23' }); const html = rendreBloc(mut, { ...r.g, parCarburant: { sp95: r.ev }, config: CONFIG, fermeturesAVenirISO: [] }, M); assert.ok(html.startsWith('<div class="cp-pont cp-pont-manque"')); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant vivant : épreuve 14'); tues++; console.log('OK mutant tué : épreuve 14 (message plus en tête)'); }
 { const v = t => (/nexus-carburant-commande-moteur\.js\?v=([^"]+)"/.exec(t) || [])[1]; const mut = PAGE.replace(/(nexus-carburant-commande-moteur\.js\?v=)[^"]+/, (m, p) => p + '20261229-commande-datee'); let rouge = false; try { assert.notStrictEqual(v(mut), '20261229-commande-datee'); } catch (e) { rouge = true; } assert.ok(rouge, 'mutant vivant : épreuve 15'); tues++; console.log('OK mutant tué : épreuve 15 (?v= ancien)'); }
+{ // 18 : le motif redit sous le total (doublon rétabli) ; 19 : style en ligne rétabli. Textes de page lus, jamais écrits sur disque.
+  const m18 = PAGE.split('ctx.optimisation.motif && !ctx.optimisation.motifGenerique ?').join('ctx.optimisation.motif ?'); assert.notStrictEqual(m18, PAGE);
+  const m19 = PAGE.replace('<div class="cp-pont-ligne">${escCP(phrase)}</div>', () => '<div class="cp-pont-ligne" style="color:var(--red); font-weight:700;">${escCP(phrase)}</div>'); assert.notStrictEqual(m19, PAGE);
+  const rouge = (mut, ep) => { const sauve = PAGE; PAGE = mut; try { EPREUVES[ep - 1][1](moteur(SRC), SRC); return false; } catch (e) { return true; } finally { PAGE = sauve; } };
+  assert.ok(rouge(m18, 18), 'mutant vivant : épreuve 18'); tues++; console.log('OK mutant tué : épreuve 18 (doublon rétabli)');
+  assert.ok(rouge(m19, 19), 'mutant vivant : épreuve 19'); tues++; console.log('OK mutant tué : épreuve 19 (style en ligne)'); }
 console.log(n + ' épreuves, ' + tues + ' mutants tués');

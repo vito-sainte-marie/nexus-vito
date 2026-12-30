@@ -1534,6 +1534,12 @@
   // Textes des deux messages : UNE voix, utilisée par la page, la fiche et les épreuves. `nom` (nom du carburant) seulement quand il y en a plusieurs à la fois.
   function fmtMessageL(n) { return Math.round(n).toLocaleString('fr-FR'); }
   function jjmmMessage(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''; }
+  // UNE table de noms : celle du moteur Carburants (NOM_CARBURANT_COURT : GO, SP95, GNR), déjà lue plus bas par calculerCandidatCommande.
+  // Jamais la clé brute (« sp95 ») dans un texte affiché ; une clé inconnue est écrite en majuscules.
+  function nomCarburantMessage(cle) {
+    const T = (global.NexusCarburantMoteur && global.NexusCarburantMoteur.NOM_CARBURANT_COURT) || { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
+    return T[cle] || String(cle).toUpperCase();
+  }
   function libelleCouverturePont(c, nom) {
     if (!c || !(c.manqueCouverturePontL > 0)) return null;
     return 'Couverture du pont insuffisante' + (nom ? ' (' + nom + ')' : '') + ' : il manque environ ' + fmtMessageL(c.manqueCouverturePontL) + ' L pour tenir jusqu\'au ' + jjmmMessage(c.jusquAuISO) + '. La cuve ne peut recevoir que ' + fmtMessageL(c.capaciteL) + ' L.';
@@ -1932,7 +1938,7 @@
     });
     if (optim.decision === 'insuffisant_meme_optimise' && Object.keys(commandeImpossible).length) {
       optim.motifGenerique = optim.motif;
-      optim.motif = Object.entries(commandeImpossible).map(([c, ci]) => libellesCommandeImpossible(ci, Object.keys(commandeImpossible).length > 1 ? c : null).join(' ')).join(' ');
+      optim.motif = Object.entries(commandeImpossible).map(([c, ci]) => libellesCommandeImpossible(ci, Object.keys(commandeImpossible).length > 1 ? nomCarburantMessage(c) : null).join(' ')).join(' ');
     }
 
     const evaluationGlobale = {
@@ -2165,7 +2171,7 @@
 
   global.NexusCarburantCommandeMoteur = {
     // DIR-4d : textes des messages et calculs exposés.
-    libelleCouverturePont, libellesCommandeImpossible, evaluerCouverturePont, evaluerCommandeImpossible,
+    nomCarburantMessage, libelleCouverturePont, libellesCommandeImpossible, evaluerCouverturePont, evaluerCommandeImpossible,
     // Calendrier
     ajouterJoursISO, joursEntre, jourSemaineIso, estJourLivraisonPossible,
     prochainJourLivraisonPossible, calculerFenetreLivraison,
