@@ -8,7 +8,10 @@ const fs = require('fs');
 const path = require('path');
 const D = __dirname;
 const lire = (f) => fs.readFileSync(path.join(D, f), 'utf8');
-let pw; try { pw = require('playwright'); } catch (e) { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
+// Sans navigateur (CI de non-régression : pas de Playwright), les épreuves de Chromium s'ignorent à voix haute ; les gardes statiques et leurs mutants tournent toujours.
+let pw = null;
+for (const cible of ['playwright', path.join(process.env.PLAYWRIGHT_DIR || '', 'node_modules', 'playwright')]) { try { pw = require(cible); break; } catch (e) { /* suivant */ } }
+if (!pw) { try { pw = require(require('child_process').execSync('npm root -g', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() + '/playwright'); } catch (e) { /* absent */ } }
 
 const SRC = { carte: lire('nexus-prix-du-mois-carte.js'), module: lire('nexus-prix-du-mois.js'), moteur: lire('nexus-carburant-moteur.js'), auth: lire('nexus-auth.js'), theme: lire('nexus-theme.js') };
 const PULSE = lire('NEXUS-App-v1.html');
@@ -228,17 +231,18 @@ const MUTANTS_STATIQUES = [
 ];
 
 (async () => {
-  const b = await pw.chromium.launch();
+  const b = pw ? await pw.chromium.launch() : null;
   const mesures = [];
   try {
     const lireFichier = lire;
     const st = statique(SRC, PULSE, PARAM, lireFichier);
     for (const [nom, f] of st) { f(); console.log('OK ' + nom); }
-    const e0 = await jouer(b, SRC, mesures); assert.deepStrictEqual(e0, [], e0.join('\n'));
+    if (!b) console.log('IGNORÉ : Playwright absent, épreuves de Chromium non jouées (gardes statiques jouées)');
+    else { const e0 = await jouer(b, SRC, mesures); assert.deepStrictEqual(e0, [], e0.join('\n'));
     console.log('OK ' + (await scenes(b, SRC, null)).length + ' épreuves de la carte dans Chromium (+ ' + mesures.length + ' mesures)');
-    mesures.forEach((m) => console.log('MESURE ' + JSON.stringify(m)));
+    mesures.forEach((m) => console.log('MESURE ' + JSON.stringify(m))); }
     const survivants = [];
-    for (const [nom, cible, avant, apres] of MUTANTS) {
+    for (const [nom, cible, avant, apres] of (b ? MUTANTS : [])) {
       const base = SRC[cible]; const n = base.split(avant).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif trouvé ' + n + ' fois');
       const src2 = Object.assign({}, SRC, { [cible]: base.replace(avant, apres) });
       const tue = (await jouer(b, src2, null)).length > 0; if (!tue) survivants.push(nom);
@@ -250,6 +254,6 @@ const MUTANTS_STATIQUES = [
       if (!tue) survivants.push(nom);
     }
     assert.deepStrictEqual(survivants, [], 'mutants survivants : ' + survivants.join(' | '));
-    console.log('OK ' + (MUTANTS.length + MUTANTS_STATIQUES.length) + ' mutants tués');
-  } finally { await b.close(); }
+    console.log('OK ' + ((b ? MUTANTS.length : 0) + MUTANTS_STATIQUES.length) + ' mutants tués');
+  } finally { if (b) await b.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
