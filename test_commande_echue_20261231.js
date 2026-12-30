@@ -387,6 +387,7 @@ ep('26. ?v= renouvelé pour chaque script chargé et modifié (moteur : Brief et
     const valeurs = qui.map(p => v(pages[p], f)); valeurs.forEach((x, i) => { assert.ok(x, f + ' ' + qui[i]); assert.ok(!anciens.includes(x), f + ' ' + qui[i] + ' : ancienne valeur'); });
     assert.strictEqual(new Set(valeurs).size, 1, f + ' : valeur commune');
   }
+  assert.notStrictEqual(v(pages.pilotage, 'nexus-carburant-commande-affichage.js'), '20261231-echue', 'affichage modifié après la première tête de #794 : valeur renouvelée');
   assert.ok(/injecter\('nexus-carburants-p0-fixes\.js', 'fixes'\)/.test(lire('nexus-header-nav.js')) && /NexusBuild\.versionner\(src\)/.test(lire('nexus-header-nav.js')), 'p0-fixes versionné par NexusBuild');
 }, [s => ({ ...s, reception: s.reception.replace(/nexus-carburant-commande-donnees-core\.js\?v=[^"]+"/, 'nexus-carburant-commande-donnees-core.js?v=20261230-dir4c"') })]);
 

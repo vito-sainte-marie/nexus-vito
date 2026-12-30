@@ -26,6 +26,7 @@
   function jjmm(iso) { var s = String(iso).slice(0, 10); return s.slice(8, 10) + '/' + s.slice(5, 7); }
   function dateLongue(iso) { var d = dateUTC(iso), j = d.getUTCDate(); return (j === 1 ? '1er' : String(j)) + ' ' + MOIS[d.getUTCMonth()]; }
   function dateAvecJour(iso) { return JOURS[dateUTC(iso).getUTCDay()] + ' ' + dateLongue(iso); }
+  var dateAvecJourLongue = dateAvecJour;
   function virgule(n, decimales) { return Number(n).toFixed(decimales).replace('.', ','); }
 
   // Heure locale « 10:15 » et date « 29/12 » d'un instant ISO, dans un fuseau (par défaut Europe/Paris).
@@ -231,8 +232,8 @@
   // ---------- Consigne unique et deux cas (sections 4.3 et 4.7) ----------
   // c : { volumeL, dateEffective, joursAvantBesoin, etat } lus dans le moteur ; maintenantISO ; heureLimite (cutoff_heure).
   function heureCourte(h) { return String(h || "").replace(/^0/, "").replace(/:00$/, " h").replace(":", " h "); }
-  function consigne(c, maintenantISO, heureLimite, ajouterJours) {
-    var heureTxt = heureCourte(heureLimite);
+  function consigne(c, maintenantISO, heureLimite, ajouterJours, formaterDate) {
+    var heureTxt = heureCourte(heureLimite), dateAvecJour = formaterDate || dateAvecJourLongue;
     if (c.volumeL != null && c.volumeL > 0) {
       return { texte: 'Commander ' + litres(c.volumeL) + ' ' + dateAvecJour(c.dateEffective) + ' avant ' + heureTxt + '.', echeance: c.dateEffective, rien: false };
     }
@@ -257,11 +258,31 @@
     };
   }
 
+  // COMMANDE-ECHUE (décision 2 du gérant) : deux résultats pour une commande échue sans réception, seulement quand la décision change.
+  // « sans » = le camion n'est pas passé (le calcul courant, qui n'inclut pas les litres) ; « avec » = le camion est passé (second appel du moteur, livraison forcée à aujourd'hui).
+  // Chaque ligne commence TOUJOURS par « Si le camion… » : c'est une hypothèse, jamais une consigne. Aucune valeur n'est inventée ici : volumes, dates et états viennent du moteur.
+  function minuscule1(t) { return String(t).charAt(0).toLowerCase() + String(t).slice(1); }
+  function deuxCasEchue(args) {
+    if (!args.avec || !args.sans) return { deuxCas: false };
+    var pas = consigne(args.sans, args.maintenantISO, args.heureLimite, args.ajouterJours, args.formaterDate);
+    var passe = consigne(args.avec, args.maintenantISO, args.heureLimite, args.ajouterJours, args.formaterDate);
+    var diffère = pas.texte !== passe.texte || args.avec.etat !== args.sans.etat;
+    if (!diffère) return { deuxCas: false };
+    return {
+      deuxCas: true, titre: 'Deux cas, selon la réception du ' + jjmm(args.dateReceptionISO),
+      lignes: [
+        { cle: 'sans', texte: "Si le camion n'est pas passé : " + minuscule1(pas.texte) },
+        { cle: 'avec', texte: 'Si le camion est passé : ' + minuscule1(passe.texte) },
+      ],
+      cloture: "Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.",
+    };
+  }
+
   global.NexusCarburantCommandeAffichage = {
     TEXTE_ERREUR_LECTURE: TEXTE_ERREUR_LECTURE, TEXTE_CONFIRMATION_A_VERIFIER: TEXTE_CONFIRMATION_A_VERIFIER,
     TEXTE_MARGE_SUSPENDUE: TEXTE_MARGE_SUSPENDUE, PLAFOND_MARGE_JOURS: PLAFOND_MARGE_JOURS,
     ligneCommande: ligneCommande, phraseCommandeComptee: phraseCommandeComptee, blocCommandes: blocCommandes,
     rienAFaireAutorise: rienAFaireAutorise, livraisonsPasseesComptees: livraisonsPasseesComptees, margeAffichee: margeAffichee, ligneReleve: ligneReleve,
-    consigne: consigne, deuxCas: deuxCas, phrasesReception: phrasesReception, estConfirmee: estConfirmee, litres: litres, dateLongue: dateLongue,
+    consigne: consigne, deuxCas: deuxCas, deuxCasEchue: deuxCasEchue, phrasesReception: phrasesReception, estConfirmee: estConfirmee, litres: litres, dateLongue: dateLongue,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

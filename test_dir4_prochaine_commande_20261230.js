@@ -34,6 +34,9 @@ const CAS_B = (m) => ({ etatGlobal: 'moment_ideal', lecture: { ok: true, lignes:
 const ECHUE_CARTE = (m, etat) => ({ etatGlobal: etat, volumes: { sp95: 13000 }, dateEffective: '2026-12-29', lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-28' })] }, comptees: { sp95: { comptee: true, motif: 'comptee', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } }, aff: m.aff });
 // COMMANDE-ECHUE : la même carte, la commande échue n'étant plus COMPTÉE par le moteur (motif reception_a_verifier).
 const ECHUE_VERIF = (m, etat) => ({ ...ECHUE_CARTE(m, etat), comptees: { sp95: { comptee: false, motif: 'reception_a_verifier', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } } });
+// Deux cas d'une commande échue : le camion n'est pas passé (13 000 L à commander mardi 29/12) ou il est passé (rien à commander aujourd'hui).
+const DEUX_ECHUE = (m, etat, echue) => ({ ...ECHUE_VERIF(m, etat), motif: 'Commander maintenant évite de passer sous la réserve (marge estimée si vous attendez : 0.1 j).', echue: echue || { avecEtat: 'a_anticiper', avecVol: null, avecJours: 3 } });
+const BLOC_ECHUE = /<div class="cp-cmd" data-cp-deux-cas-echue-bloc>[\s\S]*?<div class="cp-cmd-note">[^<]*<\/div><\/div><\/div>/;
 const EPREUVES = [
   // ---------- cadre : le moteur ne change pas ----------
   ['1. le moteur de commande est celui du lot COMMANDE-ECHUE : empreinte du fichier entier renouvelée (89ca7f33 avant), le détail des fonctions modifiées est figé dans test_commande_echue_20261231.js', (m) => { assert.strictEqual(sha(m.moteur), EMPREINTES.fichier); }, { moteur: MOTEUR }, (m) => ({ moteur: m.moteur + '\n// modifié' })],
@@ -362,6 +365,7 @@ const EPREUVES = [
       assert.ok(html.includes('À confirmer'), et); assert.ok(!html.includes('Rien à faire') && !html.includes('Commander aujourd\'hui'), et);
       assert.ok(!html.includes('Préparer ma commande') && !html.includes('Voir la fiche de commande') && !html.includes('data-cp-agir'), et);
       if (et !== 'confortable') assert.ok(html.includes('Vérifiez d\'abord la réception du 28/12.'), et);
+      assert.ok(!/Commander \d/.test(html.replace(BLOC_ECHUE, '')), '« Commander N L » seulement dans le bloc « Deux cas » : ' + et);
     }
   }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, "var verif = !!(cc && cc.motif === 'reception_a_verifier');\n      if (!cc || !(cc.comptee === true || verif)", "var verif = false;\n      if (!cc || !(cc.comptee === true || verif)") })],
   ['51. motif reception_a_verifier : une seule alerte « SP95 · 8 000 L prévus le 28/12. Vérifiez si le camion est passé avant de commander à nouveau. », la ligne « Livraison prévue le 28/12 · Réception à vérifier » dans le bloc, jamais « Le calcul inclut ces 8 000 L »', (m) => {
@@ -378,6 +382,58 @@ const EPREUVES = [
     const autre = norm(rendre(m.page, { ...ECHUE_VERIF(m, 'moment_ideal'), comptees: { sp95: { comptee: false, motif: 'livraison_apres_scenario', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } } }));
     assert.ok(!autre.includes('Vérifiez si le camion est passé') && autre.includes('Commander aujourd\'hui'), 'autre motif : comme avant');
   }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, "if (!cc || !(cc.comptee === true || verif) || !date || !auj || (!verif && date >= auj)) return;", "if (!cc || !(cc.comptee === true || verif || cc.motif === 'livraison_apres_scenario') || !date || !auj) return;") })],
+
+  // ---------- COMMANDE-ECHUE : « Deux cas » d'une commande échue, note technique et doublon de confirmation (recette de Guardian sur #794) ----------
+  ['53. commande échue : « Deux cas, selon la réception du 28/12 » affiché SEULEMENT quand la décision change (état, quantité ou échéance) ; identique : aucune ligne ; lignes toujours en « Si le camion… » ; « Commander N L » seulement dans ce bloc', (m) => {
+    const html = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal'))), visible = html.slice(0, html.indexOf('Voir les calculs'));
+    const b = (visible.match(BLOC_ECHUE) || [''])[0]; assert.ok(b, 'bloc présent');
+    assert.ok(b.includes('Deux cas, selon la réception du 28/12'), 'titre avec la date réelle');
+    assert.ok(b.includes('Si le camion n\'est pas passé : commander 13 000 L mardi 29 déc. avant 11 h.'), 'ligne 1 (valeurs du moteur)');
+    assert.ok(b.includes('Si le camion est passé : rien à commander aujourd\'hui. Prochaine commande probable : '), 'ligne 2');
+    assert.ok(b.includes('Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s\'applique.'), 'clôture habituelle');
+    const hors = visible.replace(BLOC_ECHUE, '');
+    assert.ok(!/Commander \d|commander \d|Commander aujourd|Rien à faire|Préparer ma commande|data-cp-agir/.test(hors), 'aucune incitation hors du bloc');
+    assert.ok(visible.indexOf('Vérifiez si le camion') < visible.indexOf('Deux cas, selon') && visible.indexOf('Livraison prévue le 28/12') < visible.indexOf('Deux cas, selon'), 'ordre : alerte, commande en cours, puis le bloc');
+    const memeDecision = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal', { avecEtat: 'moment_ideal', avecVol: 13000, avecJours: 5, avecDate: '2026-12-29' })));
+    assert.ok(!memeDecision.includes('Deux cas, selon') && !memeDecision.includes('data-cp-deux-cas-echue'), 'décision identique : aucun bloc');
+    const quantite = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal', { avecEtat: 'moment_ideal', avecVol: 9000, avecJours: 5, avecDate: '2026-12-29' })));
+    assert.ok(quantite.includes('Deux cas, selon') && quantite.includes('commander 9 000 L'), 'quantité seule qui diffère : affiché');
+    const echeance = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal', { avecEtat: 'moment_ideal', avecVol: 13000, avecJours: 5, avecDate: '2026-12-30' })));
+    assert.ok(echeance.includes('Deux cas, selon') && echeance.includes('mercredi 30 déc.'), 'échéance seule qui diffère : affiché');
+    const etat = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal', { avecEtat: 'securite', avecVol: 13000, avecJours: 5, avecDate: '2026-12-29' })));
+    assert.ok(etat.includes('Deux cas, selon'), 'état seul qui diffère : affiché');
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, 'var diffère = pas.texte !== passe.texte || args.avec.etat !== args.sans.etat;', 'var diffère = true;') })],
+  ['54. commande échue : quand la décision change, le bloc « Deux cas » est affiché (jamais une carte sans les deux résultats)', (m) => {
+    const html = norm(rendre(m.page, DEUX_ECHUE(m, 'securite')));
+    assert.ok(html.includes('data-cp-deux-cas-echue') && html.includes('Si le camion n\'est pas passé') && html.includes('Si le camion est passé'));
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, 'var diffère = pas.texte !== passe.texte || args.avec.etat !== args.sans.etat;', 'var diffère = false;') })],
+  ['55. commande échue : chaque ligne du bloc commence par « Si le camion… », jamais « Commander N L » seul', (m) => {
+    const b = (norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal'))).match(BLOC_ECHUE) || [''])[0];
+    const lignes = [...b.matchAll(/data-cp-hypothese="[a-z]+">([^<]*)</g)].map(x => x[1]);
+    assert.strictEqual(lignes.length, 2); assert.ok(lignes.every(t => /^Si le camion (n'est pas passé|est passé) : /.test(t)), lignes.join('|'));
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, 'texte: "Si le camion n\'est pas passé : " + minuscule1(pas.texte) }', 'texte: pas.texte }') })],
+  ['56. commande échue : « Commander N L » n\'apparaît nulle part dans la carte « À confirmer » hors du bloc (la phrase du moteur reste préfixée)', (m) => {
+    for (const et of ['moment_ideal', 'securite']) {
+      const visible = norm(rendre(m.page, DEUX_ECHUE(m, et))); const v = visible.slice(0, visible.indexOf('Voir les calculs')).replace(BLOC_ECHUE, '');
+      assert.ok(/Si le camion n'est pas passé : commander maintenant/.test(v), 'la phrase du moteur est préfixée : ' + et);
+      assert.ok(!/(^|[^:] )Commander maintenant/.test(v) && !/>Commander/.test(v), 'aucun « Commander » sans préfixe : ' + et);
+    }
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: un(m.page, 'const pourquoiAvecPrefixeTxt = livraisonsPasseeComptees(ctx).length && /^Commander/', 'const pourquoiAvecPrefixeTxt = false && /^Commander/'), aff: m.aff })],
+  ['57. « Confirmation fournisseur à vérifier » n\'est pas écrite pour une commande en « Réception à vérifier » (doublon) ; elle reste pour une commande non échue non confirmée', (m) => {
+    const echue = norm(rendre(m.page, ECHUE_VERIF(m, 'moment_ideal')));
+    assert.ok(echue.includes('Réception à vérifier') && !echue.includes('Confirmation fournisseur à vérifier'), 'échue : pas de doublon');
+    const nonEchue = norm(rendre(m.page, { ...ECHUE_VERIF(m, 'moment_ideal'), lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-31' })] }, comptees: { sp95: { comptee: false, motif: 'livraison_apres_scenario', volumeL: 8000, livraisonPrevueLe: '2026-12-31' } } }));
+    assert.ok(nonEchue.includes('Confirmation fournisseur à vérifier'), 'non échue non confirmée : la ligne reste');
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: un(m.page, "l.confirmee || l.horsCalendrier || l.aVerifier ? ''", "l.confirmee || l.horsCalendrier ? ''"), aff: m.aff })],
+  ['58. la phrase technique « Volume complété sur le(s) carburant(s)… » n\'est plus dans la note visible ; elle est dans « Voir les calculs » ; le reste de la note et la marge restent visibles', (m) => {
+    const motif = 'Commander maintenant évite de passer sous la réserve (marge estimée si vous attendez : 0.1 j). Volume complété sur le(s) carburant(s) déjà urgent(s), au plus près de la limite de remplissage, pour atteindre le minimum de commande.';
+    for (const o of [{ ...ECHUE_VERIF(m, 'moment_ideal'), motif }, { ...CAS_B(m), aff: m.aff, motif }]) {
+      const html = norm(rendre(m.page, o)), i = html.indexOf('Voir les calculs'), visible = html.slice(0, i), calculs = html.slice(i);
+      assert.ok(!visible.includes('Volume complété'), 'absente de la note visible');
+      assert.ok(calculs.includes('data-cp-volume-complete') && calculs.includes('Volume complété sur le(s) carburant(s) déjà urgent(s), au plus près de la limite de remplissage, pour atteindre le minimum de commande.'), 'présente dans Voir les calculs');
+      assert.ok(visible.includes('évite de passer sous la réserve') && visible.includes('0,1 j'), 'la marge reste visible');
+    }
+  }, { page: PAGE, aff: AFF }, (m) => ({ page: un(m.page, "const pourquoiTxt = volumeCompleteTxt ? pourquoiAvecPrefixeTxt.replace(volumeCompleteTxt, '').replace(/\\s{2,}/g, ' ').trim() : pourquoiAvecPrefixeTxt;", 'const pourquoiTxt = pourquoiAvecPrefixeTxt;'), aff: m.aff })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------
@@ -407,6 +463,8 @@ function rendre(page, o) {
   const ctx = { ok: true, etatGlobal: o.etatGlobal, parCarburant, config: CONFIG, dateISO: AUJ, fuseau: 'Europe/Paris', fermeturesAVenirISO: o.fermetures || [], joursFeriesISO: o.feries || [], causesAConfirmer: [], etatConfirmationCommande: 'confirmee',
     commandeRecommandee: o.volumes ? { volumes: o.volumes, total: Object.values(o.volumes).reduce((a, b) => a + b, 0) } : null };
   if (o.deux) { ev.joursAvantBesoin = 5; ctx.commandeRecommandee = o.deux.avecVol != null ? { volumes: { sp95: o.deux.avecVol }, total: o.deux.avecVol } : null; ctx.commandeRecommandeeSansCommande = { volumes: o.deux.sansVol != null ? { sp95: o.deux.sansVol } : {}, total: o.deux.sansVol || 0 }; ev.etat = o.deux.avecEtat; }
+  // COMMANDE-ECHUE : second résultat du moteur (livraison forcée à aujourd'hui), fourni par la couche données pour une commande échue sans réception.
+  if (o.echue) { ev.evaluationAvecLivraison = { etat: o.echue.avecEtat, joursAvantBesoin: o.echue.avecJours, scenarioMaintenant: { ...sc, dateEffective: o.echue.avecDate || '2026-12-30' } }; ctx.commandeRecommandeeAvecLivraison = { volumes: o.echue.avecVol != null ? { sp95: o.echue.avecVol } : {}, total: o.echue.avecVol || 0 }; }
   sb.__test.renderCommandeCarburant(ctx); return zone.innerHTML;
 }
 
