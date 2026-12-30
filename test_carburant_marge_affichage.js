@@ -89,7 +89,7 @@ function cas(srcAffichage, srcNoyau) {
   t('marge indisponible (aucun coût) : rien n\'est calculé ni affiché comme marge', () => {
     const x = O.livraisonsRecette(); x.go = []; x.sp95 = []; x.gnr = [];
     const h = A.rendre({ type: 'mois', resultat: run({ livraisons: x }) }); const tt = sansNbsp(texte(h));
-    assert.ok(tt.includes('Marge indisponible') && tt.includes('aucun coût d\'achat connu')); assert.ok(!h.includes('marge-gros'), 'aucun chiffre de marge');
+    assert.ok(tt.includes('Marge indisponible') && tt.includes('GO, SP95 et GNR : coût du stock inconnu')); assert.ok(!h.includes('marge-gros'), 'aucun chiffre de marge');
   });
   t('référence incomplète : « Comparaison indisponible » avec le motif, la marge de la période reste affichée', () => {
     const q = O.quartsRecette().filter(x => !(x.date === '2026-11-10' && x.quart === '2')); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) })));

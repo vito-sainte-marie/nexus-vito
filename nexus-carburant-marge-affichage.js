@@ -120,11 +120,12 @@
   }
 
   // Détail de chaque carte : un lien dans SA carte, une destination réelle (méthode, écart d'arrondi, couverture, exclusions).
-  const lienDetail = (libelle, parts) => '<details class="marge-detail"><summary class="marge-lien">' + libelle + ' \u203a</summary><ul class="marge-liste">' + parts.join('') + '</ul></details>';
+  const lienDetail = (libelle, parts, apres) => '<details class="marge-detail"><summary class="marge-lien">' + libelle + ' \u203a</summary><ul class="marge-liste">' + parts.join('') + '</ul>' + (apres || '') + '</details>';
+  const METHODE_MARGE = '<li>' + esc('Méthode : la marge est le prix de vente moins le coût moyen du stock, multiplié par les litres vendus, calculée quart par quart puis additionnée.') + '</li>';
 
   function detailMarge(r, couv) {
     const A = r.analyse, M = MG(), parts = [];
-    parts.push('<li>' + esc('Méthode : la marge est le prix de vente moins le coût moyen du stock, multiplié par les litres vendus, calculée quart par quart puis additionnée.') + '</li>');
+    parts.push(METHODE_MARGE);
     const lignesM = {}; r.dansTotal.forEach(c => { lignesM[c] = A.parCarburant[c].per.marge; });
     const dM = M.detailArrondi(lignesM, A.margePer), eM = M.libelleEcartArrondi(dM.ecartArrondi);
     if (eM) parts.push('<li>' + esc('Marge : ' + eM) + '</li>');
@@ -138,7 +139,7 @@
     const mois = Object.keys(r.retrouves || {}).filter(m => r.dansTotal.concat(r.ecartes.map(e => e.cle)).some(c => r.parCarburant[c] && r.parCarburant[c].litresParCas && r.parCarburant[c].litresParCas.prix_retrouve_non_confirme > 0));
     mois.forEach(m => { const p = r.retrouves[m]; parts.push('<li>' + esc('Prix de vente retrouvé des quarts de ' + m.slice(5) + '/' + m.slice(0, 4) + ' (à confirmer, rien n\'est enregistré) : GO ' + F().nombre(p.go / 1000, 3) + '\u00a0\u20ac/L, SP95 ' + F().nombre(p.sp95 / 1000, 3) + '\u00a0\u20ac/L') + '</li>'); });
     phraseEcartes(r).forEach(x => parts.push('<li>' + x + '</li>'));
-    return lienDetail('Détail des marges', parts);
+    return lienDetail('Détail des marges', parts, sectionCarburants(r));
   }
 
   function detailVariation(r, dates) {
@@ -155,6 +156,68 @@
     return lienDetail('Expliquer l\'écart', parts);
   }
 
+  // ---------- MARGE-DETAIL : motif réel du total indisponible, détail par carburant toujours accessible ----------
+  const MOTIFS_JOUR = { quart_manquant: 'audit absent', litrage_non_renseigne: 'litrages non saisis', suspicion_duplication: 'quarts identiques (doublon possible)' };
+  const jjmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const nomsEt = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]);
+
+  // La ligne de motif, sous « Marge indisponible » : un fragment par groupe de carburants au même motif, tiré de `ecartes` (jamais un texte fixe).
+  function ligneMotifs(r) {
+    if (!r.ecartes.length) return 'aucune vente exploitable sur la période';
+    const groupes = [];
+    r.ecartes.forEach(e => {
+      let txt;
+      if (e.motif === 'aucun_cout') txt = 'coût du stock inconnu';
+      else if (e.jours > 0) txt = e.jours + '\u00a0jour' + (e.jours > 1 ? 's' : '') + ' à compléter';
+      else txt = 'prix de vente absent';
+      const g = groupes.find(x => x.txt === txt);
+      if (g) g.noms.push(e.nom); else groupes.push({ txt, noms: [e.nom] });
+    });
+    return groupes.map(g => nomsEt(g.noms) + ' : ' + g.txt).join(' \u00b7 ');
+  }
+
+  // « estimée » ou « confirmée » écrit à côté de CHAQUE montant du détail (genre : 'f' pour la marge, 'm' pour le ct/L « estimé »).
+  function etatMontant(estimee, genre) {
+    return ' <span class="marge-mention' + (estimee ? '' : ' marge-confirme') + '" data-etat="' + (estimee ? 'estime' : 'confirme') + '">' + (estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0] + '</span>';
+  }
+
+  function blocCarburant(r, c) {
+    const M = MG(), info = r.parCarburant[c], nom = M.NOM_CARBURANT[c];
+    const sig = (r.signaux || []).filter(x => x.cle === c);
+    const verifier = info.joursEcartes.map(j => jjmm(j.date) + ' \u00b7 quart' + (j.quarts.length > 1 ? 's ' : ' ') + j.quarts.join(', ') + ' \u00b7 ' + (MOTIFS_JOUR[j.motif] || j.motif))
+      .concat(sig.map(x => jjmm(x.date) + ' \u00b7 quart ' + x.quart + ' \u00b7 saisi à 0, à vérifier'));
+    let h = '<section class="marge-detail-carb" data-carb="' + esc(c) + '"><h4 class="marge-detail-titre">' + puce(c) + esc(nom) + '</h4>';
+    if (!info.disponible) {
+      h += '<p class="marge-detail-ligne" data-etat="non-calculable">Marge non calculable : coût du stock inconnu.</p>';
+      h += '<p class="marge-detail-ligne">' + litresTexte(info.litresVendusPer) + ' vendus sur les jours retenus.</p>';
+    } else {
+      const v = info.valorise, T = info.jours.per.total, N = T - info.jours.per.exclus;
+      h += '<p class="marge-detail-ligne">' + N + '\u00a0jour' + (N > 1 ? 's' : '') + ' valorisé' + (N > 1 ? 's' : '') + ' sur ' + T + '.</p>';
+      if (v.V > 0n) {
+        const ct = v.marge.euros() * 100 / Number(v.V);
+        h += '<p class="marge-detail-ligne">Marge sur les ventes valorisées : <strong>' + eurosTexte(v.marge) + '</strong>' + etatMontant(v.estimee, 'f')
+          + ' \u00b7 <strong>' + ctTexte(ct) + '</strong>' + etatMontant(v.estimee, 'm') + ' (' + litresTexte(v.V) + ' vendus).</p>';
+        if (v.estimee) {
+          const causes = [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
+          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.join(' et ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + '.</p>';
+        }
+      } else {
+        h += '<p class="marge-detail-ligne">Aucune vente valorisée sur la période.</p>';
+      }
+      const sp = info.jours.per.motifs.prix_vente_absent || 0;   // quarts de la PÉRIODE seulement (le compteur `sansPrix` mêle période et référence)
+      if (sp) h += '<p class="marge-detail-ligne">' + sp + '\u00a0quart' + (sp > 1 ? 's' : '') + ' sans prix de vente, non valorisé' + (sp > 1 ? 's' : '') + '.</p>';
+    }
+    if (verifier.length) h += '<p class="marge-detail-ligne marge-detail-titre-liste">Dates à vérifier :</p><ul class="marge-liste marge-detail-dates">' + verifier.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    return h + '</section>';
+  }
+
+  function sectionCarburants(r) {
+    const quartNonRenseigne = '<p class="marge-detail-ligne marge-detail-note">Un quart non renseigné reste « non renseigné » : il n\'est jamais compté à zéro. Une vente saisie à zéro reste zéro.</p>';
+    const cles = (r.cles || []).filter(c => r.parCarburant && r.parCarburant[c] && r.parCarburant[c].joursEcartes);
+    if (!cles.length) return '';
+    return '<div class="marge-detail-carburants">' + cles.map(c => blocCarburant(r, c)).join('') + quartNonRenseigne + '</div>';
+  }
+
   const AIDE_BASE = 'Prix sans taxe : la marge est la différence entre le prix de vente et le coût d\'achat, avant remises fournisseur.';
 
   // etat : { type, chargement, erreur, resultat, aujourdhui }
@@ -169,10 +232,11 @@
     let html = barre + '<div class="marge-dates">' + esc(dates.periode.replace(/^du /, '').replace(/^./, c => c.toUpperCase())) + '</div>';
     if (f.plafonnee) html += '<div class="marge-note">Référence plafonnée : ' + esc(dates.reference) + ' (le mois de référence est plus court).</div>';
     if (!r.analyse) {
-      const raisons = r.ecartes.length ? phraseEcartes(r) : ['aucune vente exploitable sur la période'];
-      return html + '<div class="controle-vide marge-etat" data-etat="indisponible">Marge indisponible</div><ul class="marge-liste">' + raisons.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-    }
-    html += '<div class="marge-cartes">' + carteMarge(r) + carteVariation(r, dates) + '</div>';
+      // Total indisponible : une ligne dit le motif RÉEL par carburant (tiré de `ecartes`), et le détail par carburant reste accessible.
+      return html + '<div class="controle-vide marge-etat" data-etat="indisponible">Marge indisponible</div>'
+        + '<p class="marge-motif-ligne" data-etat="motif">' + esc(ligneMotifs(r)) + '.</p>'
+        + '<div class="marge-pied-carte">' + lienDetail('Détail des marges', [METHODE_MARGE], sectionCarburants(r)) + '</div>';
+    }    html += '<div class="marge-cartes">' + carteMarge(r) + carteVariation(r, dates) + '</div>';
     if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html += '<div class="marge-note" data-etat="aide-estimee">' + esc(TXT_ESTIMEE) + '</div>';
     html += '<div class="marge-note">' + esc(AIDE_BASE) + '</div>';
     if (etat.avertissement) html += '<div class="marge-note marge-avertissement">' + esc(etat.avertissement) + '</div>';

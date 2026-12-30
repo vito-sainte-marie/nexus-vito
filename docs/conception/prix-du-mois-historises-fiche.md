@@ -262,6 +262,22 @@ Alternatives écartées : réutiliser `prix_achat_override_motif` (écrase l'anc
 
 Ordre : Test d'abord (essai de Guardian), Production sur un GO distinct du gérant.
 
+### 6.3 Le stock de GNR d'avant NEXUS (règle du gérant, 30/12/2026, pour le lot D, PAS pour le lot MARGE-DETAIL)
+
+**Règle validée par le gérant (relayée par Guardian, 8219055403).** Le stock de GNR présent avant NEXUS est valorisé **au coût du dernier achat de GNR**, achat antérieur à NEXUS. Ensuite, chaque livraison de GNR fait évoluer le coût moyen pondéré comme pour le GO et le SP95 (la règle du CMP ne change pas). Cette valeur est dans le **tableau privé du gérant** : **aucun prix n'est écrit dans le dépôt**, ni dans cette fiche, ni dans une épreuve, ni dans une PR.
+
+**Pourquoi c'est nécessaire.** Tant que cette valeur n'existe pas, le GNR n'a aucune livraison coûtée connue : la rubrique Marge le classe `aucun_cout` (« coût du stock inconnu ») et le sort du total. Les ventes de GNR sont rares, mais elles bloquent le total tant que ce coût manque.
+
+**Comment la valeur est saisie (PROPOSÉ, à écrire au lot D, sur GO du gérant).**
+1. Le gérant lit, dans son tableau privé, le coût du dernier achat de GNR d'avant NEXUS et **la date de cet achat** (la source datée : date de la facture ou du bon, et sa pièce).
+2. Il le communique par le canal convenu avec Guardian (jamais dans le dépôt, ni dans un commentaire public). Guardian relit la ligne : un carburant (GNR), une date d'achat, un coût, une pièce.
+3. Un script d'opérateur (`supabase/repairs/AAAAMMJJ_stock_initial_gnr.sql`, même famille que le script de reprise de la section 6.1) insère **une seule ligne** dans `carburant_tarifs_achat` : `carburant = 'gnr'`, `date_effet` = la date de ce dernier achat (donc antérieure à toute livraison suivie par NEXUS), `prix_achat_par_litre` = le coût du gérant, **`source_type` de type « stock initial »**, `source_reference` = `'stock-initial-gnr-AAAA-MM-JJ'` (la date de l'achat). Écrit **en Production sur GO distinct du gérant**, après un essai sur Test avec une valeur fictive.
+4. Le script refuse de rejouer (une ligne `(site, 'gnr', date_effet, source_reference)` identique l'arrête), tient dans une transaction, et se défait par suppression de cette ligne.
+
+**Le type « stock initial ».** La contrainte actuelle de `source_type` (`facture_fournisseur`, `bareme`, `saisie_manager`, `autre`) n'a pas cette valeur. Deux voies, à trancher au lot D : (a) ajouter `stock_initial` à la contrainte, dans la migration du lot D (lot qui est déjà une migration) ; (b) sans migration, `source_type = 'autre'` avec la référence `stock-initial-gnr-…`. La voie (a) est recommandée : la source se lit sans parser une référence.
+
+**Effet attendu sur la marge (à vérifier au lot D, non prouvé ici).** Le noyau lit ce coût comme le coût du stock avant la première livraison : le GNR sort de `aucun_cout`, ses ventes sont valorisées, et ses montants restent **estimés** jusqu'au rapprochement avec la pièce (règle de la fiche marge, 3.1), jamais confirmés d'office. Le GO et le SP95 ne sont pas concernés. Aucun code n'est écrit pour cela dans ce lot.
+
 ## 7. Tests prévus (point 6), un mutant chacun (décrits, non écrits)
 
 Fichier prévu `test_prix_du_mois_historises_<date>.js`. Mutant = remplacement de chaîne à ancre unique dans la source, l'épreuve doit rougir.

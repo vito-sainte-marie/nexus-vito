@@ -66,7 +66,7 @@ async function mesurer(page) {
     const enTeteY = cartes.map((c) => { const th = c.querySelector('thead th'); const r = th.getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(th); return Math.round((t.getBoundingClientRect().top + t.getBoundingClientRect().bottom) / 2 * 10) / 10; });
     const probe = document.createElement('i'); document.body.appendChild(probe);
     const couleurJeton = (v) => { probe.style.background = 'var(' + v + ')'; return getComputedStyle(probe).backgroundColor; };
-    const puces = Array.from(zone.querySelectorAll('.marge-puce')).map((p) => ({ carb: p.getAttribute('data-carb'), fond: getComputedStyle(p).backgroundColor, jeton: couleurJeton('--carb-id-' + p.getAttribute('data-carb')), ligne: p.closest('table') ? Array.from(p.closest('table').closest('.marge-carte').classList)[0] : null, nom: p.parentElement.textContent.trim() }));
+    const puces = Array.from(zone.querySelectorAll('.marge-table .marge-puce')).map((p) => ({ carb: p.getAttribute('data-carb'), fond: getComputedStyle(p).backgroundColor, jeton: couleurJeton('--carb-id-' + p.getAttribute('data-carb')), ligne: p.closest('table') ? Array.from(p.closest('table').closest('.marge-carte').classList)[0] : null, nom: p.parentElement.textContent.trim() }));
     const titre = zone.querySelector('.marge-carte-titre'), ts = getComputedStyle(titre);
     return {
       scrollDoc: document.documentElement.scrollWidth, W, zoneScroll: zone.scrollWidth, zoneClient: zone.clientWidth, coupes, debord, enTetes: ent, lignesY, enTeteY,
@@ -150,7 +150,7 @@ const MUT = [
   ['2 pastille sans couleur d\'identité (GO)', 'page', '.marge-puce[data-carb="go"]{background:var(--carb-id-go);}', ''],
   ['2 bis pastille retirée des noms', 'aff', "'<th scope=\"row\" class=\"marge-nom\">' + puce(c) + esc(nom) + '</th>'", "'<th scope=\"row\" class=\"marge-nom\">' + esc(nom) + '</th>'"],
   ['3 lien « Expliquer l\'écart » absent', 'aff', "+ '<div class=\"marge-pied-carte\">' + detailVariation(r, dates) + '</div>'\n      + '</section>';", "+ '</section>';"],
-  ['3 bis lien « Détail des marges » sans destination', 'aff', "return lienDetail('Détail des marges', parts);", "return '<span class=\"marge-lien\">Détail des marges \\u203a</span>';"],
+  ['3 bis lien « Détail des marges » sans destination', 'aff', "return lienDetail('Détail des marges', parts, sectionCarburants(r));", "return '<span class=\"marge-lien\">Détail des marges \\u203a</span>';"],
   ['4 tableaux non alignés (sous-grille retirée)', 'page', 'grid-template-rows:subgrid;', 'grid-template-rows:auto;'],
   ['4 bis en-tête de droite en bas de cellule (lignes décalées)', 'page', 'vertical-align:middle; height:60px;}', 'vertical-align:bottom; height:44px;}'],
   ['5 marge/L à deux décimales', 'aff', "F().nombre(Math.abs(ct), 1) + '\\u00a0ct'; }", "F().nombre(Math.abs(ct), 2) + '\\u00a0ct'; }"],
