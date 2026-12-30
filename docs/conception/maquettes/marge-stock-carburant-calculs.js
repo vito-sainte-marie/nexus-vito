@@ -246,6 +246,20 @@ function cmpAuxVentes(M, livraisons, ventes) {
 }
 
 
+
+// ---------- 6 bis. Des quarts vers les intervalles de la marge : AUCUN quart n'est exclu parce qu'il vend du GNR ----------
+// Un quart qui vend du GNR n'est écarté QUE de deduirePrixDuMois (l'équation à deux prix ne tient plus). Pour la marge, ses litres de GO, de SP95 ET de GNR comptent,
+// chacun à son prix de vente et à son coût moyen. Seuls les litrages absents (null) sortent d'un carburant, jamais un zéro fabriqué.
+// quarts : [{ date, quart, go_l, sp95_l, gnr_l }] ; prix et cout : { go, sp95, gnr } en millièmes d'euro par litre (valeur unique pour le rejeu).
+function intervallesDepuisQuarts(quarts, prix, cout) {
+  const out = { go: [], sp95: [], gnr: [] }, champ = { go: 'go_l', sp95: 'sp95_l', gnr: 'gnr_l' };
+  quarts.forEach(q => Object.keys(out).forEach(c => {
+    if (q[champ[c]] == null) return;                       // litrage non renseigné : ce carburant ne compte pas ce quart (signalé par la qualification)
+    out[c].push({ litres: q[champ[c]], prixVente: prix[c], cout: cout[c] });
+  }));
+  return out;
+}
+
 // ---------- 7. Prix de vente du passé déduits des quarts (Guardian 8203590673, point 3) ----------
 // Dans un mois SANS changement de prix : montant piste = litres GO x prix GO + litres SP95 x prix SP95 (sans terme constant). Une régression par moindres carrés
 // sur les quarts du mois retrouve les deux prix. Fonction PURE : aucune lecture, aucune écriture, aucune horloge. Elle PROPOSE, elle n'écrit jamais ; la présentation au
@@ -320,7 +334,7 @@ function ajusterRobuste(qs) {
   return { colineaire: false, fit, util, retires };
 }
 
-module.exports = { arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
+module.exports = { intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
 
 // ======================================================================================================================
 // Rejeu des cas (exécution directe seulement)
@@ -526,4 +540,29 @@ if (require.main === module) {
   assert.strictEqual(repli.etats.couvertureConfirmee, 90000 / 160000);
   assert.ok(repli.margePer.egal(confirme.margePer), 'le repli ne change pas la valeur, seulement la mention');
   console.log('OK : repli sur le prix de référence du fournisseur : marge estimée, couverture 56,25 %, valeur inchangée');
+
+  // ---- UN QUART QUI VEND DU GNR n'est jamais exclu de la marge (seulement de deduirePrixDuMois) ----
+  const qm = [
+    { date: '2026-12-01', quart: 1, go_l: 900, sp95_l: 1000, gnr_l: 0 },
+    { date: '2026-12-01', quart: 2, go_l: 800, sp95_l: 900, gnr_l: 40 },      // vend du GNR
+    { date: '2026-12-02', quart: 1, go_l: 700, sp95_l: 1100, gnr_l: 25 },     // vend du GNR
+  ];
+  const prixM = { go: 1754, sp95: 1765, gnr: 1200 }, coutM = { go: 1610, sp95: 1630, gnr: 1100 };
+  const iv = intervallesDepuisQuarts(qm, prixM, coutM);
+  const litresDe = (c) => iv[c].reduce((a, i) => a + i.litres, 0);
+  assert.deepStrictEqual([litresDe('go'), litresDe('sp95'), litresDe('gnr')], [2400, 3000, 65], 'tous les litres comptent, quarts GNR compris');
+  const mq = analyser({ go: { ref: [], per: iv.go }, sp95: { ref: [], per: iv.sp95 }, gnr: { ref: [], per: iv.gnr } });
+  assert.strictEqual(eur(mq.parCarburant.gnr.per.marge), 65 * 0.1, 'le GNR vendu compte à son prix et à son coût');
+  assert.strictEqual(Number(mq.litresPer), 2400 + 3000 + 65);
+  // mutant : exclure de la marge les quarts à GNR > 0 -> les litres de GO et de SP95 de ces quarts disparaîtraient
+  const mutant = intervallesDepuisQuarts(qm.filter(q => !(q.gnr_l > 0)), prixM, coutM);
+  assert.notStrictEqual(mutant.go.reduce((a, i) => a + i.litres, 0), litresDe('go'), 'le mutant « exclure les quarts GNR » change les litres de GO : l\'épreuve doit le voir');
+  // la qualification du jour (vraie règle) ne les écarte pas non plus : le GNR vendu est un total, pas un null
+  const QG = chargerQualification(), qG = QG.quartsAttendusDepuisHoraires({ quart1: {}, quart2: {} });
+  const jg = QG.qualifierJourVentes([{ quart: '1', litrage_gazole: 900, litrage_sp95: 1000, litrage_gnr: 0 }, { quart: '2', litrage_gazole: 800, litrage_sp95: 900, litrage_gnr: 40 }], qG);
+  assert.deepStrictEqual([jg.ventes.go, jg.ventes.sp95, jg.ventes.gnr, jg.qualite], [1700, 1900, 40, 'complete']);
+  // et deduirePrixDuMois, lui, l'écarte de SA régression seulement (motif vend_du_gnr), sans toucher aux données
+  const dg = deduirePrixDuMois(jolis(28, 1.754, 1.765).map((q, i) => (i === 5 ? { ...q, gnr_l: 40, montant: q.montant + 48 } : q)));
+  assert.deepStrictEqual(dg.ecartes.map(e => e.motif), ['vend_du_gnr']);
+  console.log('OK : un quart qui vend du GNR compte dans la marge (litres de GO, SP95 et GNR) ; il n\'est écarté que de la déduction des prix');
 }

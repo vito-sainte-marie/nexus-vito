@@ -44,7 +44,7 @@ function confirmation(id) {
     + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-go)"></span>GO</th><td class="num">' + nw(t(DED.prix.go)) + '</td></tr>'
     + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-sp95)"></span>SP95</th><td class="num">' + nw(t(DED.prix.sp95)) + '</td></tr>'
     + '<tr><th scope="row"><span class="pastille" style="--c:var(--carb-id-gnr)"></span>GNR</th><td class="num nul">Non retrouvé</td></tr></tbody></table>'
-    + '<p class="expl">' + DED.qualite.utilises + ' quarts utilisés, ' + DED.qualite.ecartes + ' écartés : <span class="nw">le 11/12, quart 1</span> (montant très éloigné, à vérifier dans Verify, non corrigé) ; <span class="nw">le 21/12, quart 1</span> (vend du GNR, hors méthode). Écart maximal des quarts utilisés : moins de 1 centime. Le GNR a un prix à saisir.</p>'
+    + '<p class="expl">' + DED.qualite.utilises + ' quarts utilisés, ' + DED.qualite.ecartes + ' écartés : <span class="nw">le 11/12, quart 1</span> (montant très éloigné, à vérifier dans Verify, non corrigé) ; <span class="nw">le 21/12, quart 1</span> (vend du GNR : hors de cette déduction seulement, ses litres comptent dans la marge). Écart maximal des quarts utilisés : moins de 1 centime. Le GNR a un prix à saisir.</p>'
     + '<div class="boutons"><button type="button" class="btn-conf">Confirmer ces prix</button><button type="button" class="btn-non">Ne rien enregistrer</button></div></div></div>';
 }
 const FEN = C.fenetres('mois', '2026-12-29');
