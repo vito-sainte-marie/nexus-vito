@@ -9,7 +9,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const O = require('./marge-outils-epreuves.js');
-let pw; try { pw = require('playwright'); } catch (e) { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
+// Sans navigateur (CI de non-régression : pas de Playwright), l'épreuve s'ignore à voix haute, comme les autres épreuves de navigateur du dépôt ; elle tourne partout où Playwright existe.
+let pw = null;
+for (const cible of ['playwright', path.join(process.env.PLAYWRIGHT_DIR || '', 'node_modules', 'playwright')]) { try { pw = require(cible); break; } catch (e) { /* suivant */ } }
+if (!pw) { try { pw = require(require('child_process').execSync('npm root -g', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() + '/playwright'); } catch (e) { /* absent */ } }
+if (!pw) { console.log('IGNORÉ : Playwright absent, épreuve de navigateur non jouée (le test de structure test_carburant_marge_pilotage.js garde les règles de la feuille de style)'); process.exit(0); }
 const { M, Q } = O.chargerMoteurEtQualification();
 const JOUR_CSS = require('./nexus-theme.js').cssJour();
 
