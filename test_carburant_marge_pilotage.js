@@ -63,7 +63,7 @@ console.log('OK pages gelées : aucune ne cite la rubrique');
 const MUT = [
   ['ancien titre rétabli', '<span class="accordion-titre">Marge et stock carburant</span>', '<span class="accordion-titre">Économie du stock carburant</span>', 'H'],
   ['pied non replié', 'id="margePied" hidden>', 'id="margePied">', 'H'],
-  ['script sans ?v=', 'nexus-carburant-marge-donnees.js?v=20261230-marge1', 'nexus-carburant-marge-donnees.js', 'H'],
+  ['script sans ?v=', H.match(/nexus-carburant-marge-donnees\.js\?v=[^"]+/)[0], 'nexus-carburant-marge-donnees.js', 'H'],   // le build réécrit le suffixe : on le lit dans l'arbre éprouvé
   ['horloge de l\'appareil', 'NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)', 'todayISO()', 'H'],
   ['colonnes sans largeur fixe', '.marge-table{width:100%; table-layout:fixed;', '.marge-table{width:100%;', 'H'],
   ['ancien accordéon supprimé', 'data-accordion="economie"', 'data-accordion="economie-retire"', 'H'],
