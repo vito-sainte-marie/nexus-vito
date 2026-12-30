@@ -733,6 +733,7 @@
       <input type="text" inputmode="decimal" id="v_litrage_sp" placeholder="0,00">
       <label class="f">Gasoil non routier (GNR) — litres</label>
       <input type="text" inputmode="decimal" id="v_litrage_gnr" placeholder="0,00">
+      <div id="v_litrage_refus" role="alert" style="display:none; font-family:var(--mono); font-size:11px; color:var(--red); background:var(--red-dim); border-radius:8px; padding:8px 10px; margin:8px 0 12px; line-height:1.5; overflow-wrap:anywhere;"></div>
 
       <!-- Montant des ventes pupitre/master (03/08/2026, demande de Frédéric,
            simplifié en un seul champ global le même jour, puis rendu
@@ -2698,7 +2699,7 @@
       // dans ce cas, seul montant_ventes_piste est conservé).
       if (montantSaisi) {
         return {
-          vente: montant_piste, litrageSaisi, montantSaisi: true, bloque: false, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: null,
+          vente: montant_piste, litrageSaisi, legacy: VENTE_PISTE_LEGACY != null, montantSaisi: true, bloque: false, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: null,
           montant_piste,
         };
       }
@@ -2708,7 +2709,7 @@
       // Seul cas où l'absence de montant pupitre ne bloque pas : ces audits
       // sont antérieurs à l'existence même du champ.
       if (!litrageSaisi && VENTE_PISTE_LEGACY != null) {
-        return { vente: VENTE_PISTE_LEGACY, litrageSaisi: false, montantSaisi: false, bloque: false, go_l: 0, sp_l: 0, gnr_l: 0, go_saisi: false, sp_saisi: false, gnr_saisi: false, prixUtilise: null };
+        return { vente: VENTE_PISTE_LEGACY, litrageSaisi: false, legacy: true, montantSaisi: false, bloque: false, go_l: 0, sp_l: 0, gnr_l: 0, go_saisi: false, sp_saisi: false, gnr_saisi: false, prixUtilise: null };
       }
       // Prix à utiliser : celui figé de l'audit en cours de correction s'il
       // existe (voir PRIX_CARBURANT_FIGE_AUDIT), sinon le prix du mois
@@ -2722,20 +2723,27 @@
       // d'un audit ayant déjà du litrage détaillé — on bloque
       // l'enregistrement plutôt que de se rabattre sur un calcul litrage ×
       // prix mensuel, moins fiable et plus la source de vérité voulue.
-      return { vente: estimation, litrageSaisi, montantSaisi: false, bloque: true, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: prix };
+      return { vente: estimation, litrageSaisi, legacy: VENTE_PISTE_LEGACY != null, montantSaisi: false, bloque: true, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: prix };
     }
 
-    // VERIFY-LITRAGE-ZERO : litrages enregistrés, champ par champ. Rempli (0 compris) : tel quel ; vide : null ; trois vides : trois null (comme avant).
+    // VERIFY-LITRAGE-ZERO (décision du gérant du 30/12, 08:43) : le « 0,00 » gris d'un champ vide vaut un 0 que l'employé accepte en validant.
+    // À l'enregistrement, chaque litrage vide est donc enregistré à 0 (un 0 tapé reste 0), que les autres champs soient remplis ou non.
+    // EXCEPTION : un audit historique sans détail (VENTE_PISTE_LEGACY) dont les trois champs restent vides garde NULL partout :
+    // on ne fabrique pas de litrages sur un audit qui n'en a jamais eu.
     function litragesAEnregistrer(r) {
-      return {
-        litrage_gazole: r.go_saisi ? r.go_l : null,
-        litrage_sp95: r.sp_saisi ? r.sp_l : null,
-        litrage_gnr: r.gnr_saisi ? r.gnr_l : null,
-      };
+      if (r.legacy && !r.go_saisi && !r.sp_saisi && !r.gnr_saisi) return { litrage_gazole: null, litrage_sp95: null, litrage_gnr: null };
+      return { litrage_gazole: r.go_saisi ? r.go_l : 0, litrage_sp95: r.sp_saisi ? r.sp_l : 0, litrage_gnr: r.gnr_saisi ? r.gnr_l : 0 };
+    }
+    // Garde de cohérence : trois litrages vides avec un montant pupitre > 0 donneraient « 0 L vendus » sur un quart qui a vendu : refusé.
+    // Trois vides avec 0 € : on enregistre 0, 0, 0. Audit historique sans détail : exception ci-dessus, jamais refusé.
+    const MESSAGE_LITRES_A_SAISIR = 'Saisissez les litres vendus : le montant de la vente piste n\u2019est pas nul.';
+    function litragesRefuses(r) {
+      return !r.legacy && !r.go_saisi && !r.sp_saisi && !r.gnr_saisi && r.montantSaisi === true && r.montant_piste > 0;
     }
 
     function majAffichageVentePiste() {
       const r = calculerVentePiste();
+      const msgLitres = document.getElementById('v_litrage_refus'); if (msgLitres) msgLitres.style.display = 'none';
       document.getElementById('v_vente_piste_calculee').textContent = r.vente.toFixed(2).replace('.', ',') + ' €';
       const source = document.getElementById('v_vente_piste_source');
       if (source) {
@@ -3365,6 +3373,13 @@
         alert("Renseignez le montant des ventes piste (ticket pupitre) avant d'enregistrer — c'est désormais obligatoire, la caisse ne peut pas être enregistrée sans lui.");
         return;
       }
+      const msgLitres = document.getElementById('v_litrage_refus');
+      if (litragesRefuses(ventePisteResultat)) {
+        if (msgLitres) { msgLitres.textContent = MESSAGE_LITRES_A_SAISIR; msgLitres.style.display = ''; }
+        const champGo = document.getElementById('v_litrage_go'); if (champGo) champGo.focus();
+        return;
+      }
+      if (msgLitres) msgLitres.style.display = 'none';
       const vente_piste = ventePisteResultat.vente;
       const vente_boutique = v('v_vente_boutique');
       const transfert = v('v_transfert'); // "Piste réglé à la caisse"
@@ -3560,7 +3575,7 @@
         // Enregistré indépendamment de la méthode utilisée pour la vente
         // piste (litrage×prix ou montant pupitre) — utile à NEXUS Tempo
         // dans tous les cas.
-        // VERIFY-LITRAGE-ZERO : champ par champ. Rempli (0 compris) : enregistré tel quel ; vide : null ; trois vides : null partout (comme avant).
+        // VERIFY-LITRAGE-ZERO (décision du 30/12) : rempli (0 compris) tel quel, vide = 0 ; exception : audit historique sans détail, trois vides = null.
         ...litragesAEnregistrer(ventePisteResultat),
         // Prix mensuel — seulement rempli quand C'EST LUI qui a servi à
         // calculer vente_piste (jamais en même temps que montant_*

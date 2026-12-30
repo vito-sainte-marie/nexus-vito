@@ -338,7 +338,7 @@ function calculerVentePisteSur(page) {
     const ctx = { document: { getElementById: id => ({ value: v[id] }) }, numFR: x => (x == null ? NaN : parseFloat(String(x).trim().replace(',', '.'))), VENTE_PISTE_LEGACY: c.legacy, PRIX_CARBURANT_FIGE_AUDIT: c.fige, PRIX_CARBURANTS_MOIS: c.mois };
     vm.createContext(ctx); vm.runInContext(fn + ';this.r=calculerVentePiste();', ctx);
     // Les trois drapeaux *_saisi sont AJOUTÉS par VERIFY-LITRAGE-ZERO ; toutes les autres sorties restent celles d'avant (GOLD).
-    const r = JSON.parse(JSON.stringify(ctx.r)); ['go_saisi', 'sp_saisi', 'gnr_saisi'].forEach(k => delete r[k]);
+    const r = JSON.parse(JSON.stringify(ctx.r)); ['go_saisi', 'sp_saisi', 'gnr_saisi', 'legacy'].forEach(k => delete r[k]);
     return r;
   });
 }
