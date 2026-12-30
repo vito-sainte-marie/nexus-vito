@@ -225,8 +225,9 @@ const MUTANTS_STATIQUES = [
   ['10 mois de l\'appareil dans Paramètres Station', 'param', "const jour = NexusPrixDuMois.jourDeLaStation(new Date(), fuseau, nexusJourDansFuseau);", "const jour = new Date().toISOString().slice(0, 7) + '-01';"],
   ['Q4 rappel décidé sur station_config', 'pulse', "if (NexusPrixDuMois.CLES.every(c => actifs[c] && actifs[c].duMois)) {", "if (actifs.sp95 && actifs.sp95.vente) {"],
   ['9 nom de personne dans la saisie de Pulse', 'pulse', "employeId: employee.id,", "employeId: employee.nom,"],
-  ['?v= du module retiré sur Pulse', 'pulse', 'nexus-prix-du-mois.js?v=20261230-pdm1', 'nexus-prix-du-mois.js'],
-  ['?v= du moteur différent sur Paramètres Station', 'param', 'nexus-carburant-moteur.js?v=20261230-pdm1', 'nexus-carburant-moteur.js?v=20261204le-0104'],
+  // Les suffixes sont lus dans l'arbre testé : la CI les réécrit à la construction.
+  ['?v= du module retiré sur Pulse', 'pulse', 'nexus-prix-du-mois.js?v=' + /nexus-prix-du-mois\.js\?v=([^"]+)"/.exec(PULSE)[1], 'nexus-prix-du-mois.js'],
+  ['?v= du moteur différent sur Paramètres Station', 'param', 'nexus-carburant-moteur.js?v=' + /nexus-carburant-moteur\.js\?v=([^"]+)"/.exec(PARAM)[1], 'nexus-carburant-moteur.js?v=zz-different'],
   ['module qui écrit les réceptions', 'module', "let receptions = null;", "let receptions = null; await ctx.client.from('carburant_reception_visite_lignes').update({}).eq('site', ctx.siteId);"],
 ];
 

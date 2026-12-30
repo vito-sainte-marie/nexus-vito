@@ -274,6 +274,13 @@ function jeu(srcModule, srcMoteur) {
     deep(c.ecritures().filter((x) => !/^(carburant_tarifs_achat|station_config)$/.test(x.table)), []);
     deep(c.T.carburant_reception_visite_lignes, lignes);
   });
+  t('18 : après l\'écriture de station_config, la lecture partagée de la page est invalidée (sinon l\'ancien prix resservirait)', async () => {
+    const stub = "var NexusStationConfig = { invalider: function (s) { globalThis.__inv = (globalThis.__inv || []).concat([s]); } };\n";
+    const cx = { console }; cx.globalThis = cx; cx.window = cx; vm.createContext(cx); vm.runInContext(srcMoteur, cx); vm.runInContext(stub + srcModule, cx);
+    const c = fauxClient({ tarifs: AOUT });
+    const r = await cx.NexusPrixDuMois.enregistrerPrixDuMois(ctx(c)); assert.strictEqual(r.statut, 'ok');
+    deep(JSON.parse(JSON.stringify(cx.__inv || [])), [SITE]);
+  });
   return E;
 }
 
@@ -284,6 +291,7 @@ async function executer(srcModule, srcMoteur) {
 }
 
 const MUTANTS = [
+  ['18 la lecture partagée n\'est pas invalidée', 'module', 'NexusStationConfig.invalider(ctx.siteId);', 'void 0;'],
   ['1 date d\'effet au jour de saisie', 'module', "date_effet: mois + '-01',", "date_effet: mois + '-10',"],
   ['2 clé sp laissée telle quelle', 'module', "const CLE_BASE = { sp: 'sp95',", "const CLE_BASE = { sp: 'sp',"],
   ['3 trois insert séparés', 'module', ".insert(lignes).select();", ".insert(lignes[0]).select(); for (const l of lignes.slice(1)) await ctx.client.from('carburant_tarifs_achat').insert(l).select();"],

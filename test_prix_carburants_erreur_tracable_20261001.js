@@ -4,101 +4,70 @@
 // contrainte...) ne soit jamais visible ailleurs qu'en console — inaccessible
 // depuis un simple signalement terrain (capture d'écran, pas de devtools).
 //
-// Deux écrans écrivent exactement la même colonne par le même motif d'upsert
-// (`station_config.prix_carburants`, onConflict: 'site') : la carte Rappel du
-// 1er du mois (NEXUS-App-v1.html) et le formulaire de Paramètres Station
-// (NEXUS-Parametres-Station-v1.html). Les deux portaient le même masquage.
-//
-// Ce test exécute le vrai bloc `if (error) { ... }` de chacun des deux
-// écrans (extrait du fichier réel, jamais réécrit à la main) contre un faux
-// `error` Postgrest, et vérifie que l'alerte transmise au manager reste
-// simple EN TÊTE («Erreur — réessayez.») mais porte désormais le détail
-// technique réel (message/code/hint) — pour qu'un prochain signalement par
-// simple capture d'écran suffise à diagnostiquer sans accès Production.
+// Depuis PRIX-DU-MOIS-HISTORISES (lot A, #788), les deux écrans (la carte de Pulse et le formulaire de Paramètres Station) écrivent par UN SEUL
+// écrivain partagé : nexus-prix-du-mois.js (enregistrerPrixDuMois), et la carte (nexus-prix-du-mois-carte.js) montre son message.
+// Ce test exécute le vrai module contre un client simulé dont l'écriture échoue avec une erreur Postgrest, et vérifie que le message
+// montré au manager reste simple EN TÊTE mais porte le détail technique réel (message, code, hint), jamais le mot « undefined » :
+// un signalement par simple capture d'écran suffit à diagnostiquer sans accès Production.
 
 'use strict';
 const fs = require('fs');
 const assert = require('assert');
 const vm = require('vm');
 
-const FICHIERS = ['NEXUS-App-v1.html', 'NEXUS-Parametres-Station-v1.html'];
-
 let passes = 0;
-function verifier(nom, fn) { fn(); passes++; console.log('OK — ' + nom); }
+async function verifier(nom, fn) { await fn(); passes++; console.log('OK : ' + nom); }
+const lire = (f) => fs.readFileSync(__dirname + '/' + f, 'utf8');
 
-// Extrait le bloc `if (error) { ... }` qui suit la ligne
-// `console.error('Enregistrement prix_carburants:', error);`, jamais
-// réécrit à la main : on retrouve l'accolade ouvrante du `if` puis on compte
-// les accolades jusqu'à sa fermeture.
-function extraireBlocErreur(src) {
-  const ancre = "console.error('Enregistrement prix_carburants:', error);";
-  const iAncre = src.indexOf(ancre);
-  assert.ok(iAncre !== -1, 'Ancre console.error(prix_carburants) introuvable');
-  const iIf = src.lastIndexOf('if (error)', iAncre);
-  assert.ok(iIf !== -1, 'if (error) introuvable avant l’ancre');
-  const iOuvre = src.indexOf('{', iIf);
-  let profondeur = 1, j = iOuvre + 1;
-  while (profondeur > 0) {
-    if (src[j] === '{') profondeur++;
-    else if (src[j] === '}') profondeur--;
-    j++;
-  }
-  return src.slice(iIf, j); // "if (error) { ... }"
+function charger() {
+  const cx = { console }; cx.globalThis = cx; cx.window = cx; vm.createContext(cx);
+  vm.runInContext(lire('nexus-carburant-moteur.js'), cx); vm.runInContext(lire('nexus-prix-du-mois.js'), cx);
+  return cx.NexusPrixDuMois;
 }
-
-// Exécute le bloc extrait avec un faux `error`, capture l'alerte réellement
-// produite (pas une supposition sur le texte source).
-function executerBloc(bloc, error) {
-  let alerteRecue = null;
-  const sandbox = {
-    error,
-    alert: (msg) => { alerteRecue = msg; },
-    console: { error: () => {} },
-    btn: { disabled: false },
-    document: { getElementById: () => ({ style: {} }) },
+// Client simulé : lecture vide ; l'écriture visée échoue avec `erreur`.
+function client(ou, erreur) {
+  const ok = { data: [], error: null };
+  const q = (table) => {
+    const o = { _t: table };
+    ['select', 'eq', 'lte', 'order', 'limit', 'in', 'gte', 'lt', 'is'].forEach((m) => { o[m] = () => o; });
+    o.then = (res) => res(ok);
+    o.insert = () => ({ select: () => Promise.resolve(ou === 'historique' ? { data: null, error: erreur } : ok) });
+    o.upsert = () => Promise.resolve(ou === 'config' ? { data: null, error: erreur } : ok);
+    return o;
   };
-  // Le bloc appelle parfois `return;` — on l'enveloppe dans une fonction pour
-  // que ce `return` reste valide hors d'une boucle/d'un gestionnaire réel.
-  vm.createContext(sandbox);
-  vm.runInContext('(function(){ ' + bloc + ' })();', sandbox);
-  return alerteRecue;
+  return { from: q };
+}
+const TEXTES = { sp: { vente: '1,850', achat: '1,700' }, go: { vente: '1,520', achat: '1,400' }, gnr: { vente: '1,300', achat: '1,200' } };
+async function enregistrer(ou, erreur) {
+  const P = charger();
+  return P.enregistrerPrixDuMois({ client: client(ou, erreur), siteId: 'site-a', employeId: '00000000-0000-0000-0000-000000000001', instant: new Date('2026-12-10T15:00:00Z'), fuseau: 'America/Martinique', jourDansFuseau: (i) => i.toISOString().slice(0, 10), textes: JSON.parse(JSON.stringify(TEXTES)), mode: 'complet', confirme: false });
 }
 
-for (const fichier of FICHIERS) {
-  const src = fs.readFileSync(__dirname + '/' + fichier, 'utf8');
-  const bloc = extraireBlocErreur(src);
-
-  verifier(`${fichier} — l’alerte reste simple en tête pour le manager`, () => {
-    const alerte = executerBloc(bloc, { message: 'new row violates row-level security policy for table "station_config"', code: '42501' });
-    assert.ok(alerte, 'Aucune alerte produite');
-    assert.ok(alerte.startsWith('Erreur — réessayez.'), 'Le message manager doit rester en tête : ' + alerte);
-  });
-
-  verifier(`${fichier} — le détail technique réel (message) est désormais transmis`, () => {
-    const alerte = executerBloc(bloc, { message: 'new row violates row-level security policy for table "station_config"', code: '42501' });
-    assert.ok(alerte.includes('new row violates row-level security policy'),
-      'Le message Postgrest réel doit apparaître dans l’alerte, pas seulement en console : ' + alerte);
-  });
-
-  verifier(`${fichier} — le hint, quand il existe, est transmis sans fabriquer "undefined"`, () => {
-    const alerte = executerBloc(bloc, { message: 'colonne manquante', code: '42703', hint: 'Rechargez le schéma PostgREST.' });
-    assert.ok(alerte.includes('Rechargez le schéma PostgREST.'), 'Le hint réel doit apparaître : ' + alerte);
-    assert.ok(!/\bundefined\b/.test(alerte), 'Aucun "undefined" ne doit fuiter dans l’alerte : ' + alerte);
-  });
-
-  verifier(`${fichier} — absence de message et de hint : repli sur le code, jamais "undefined"`, () => {
-    const alerte = executerBloc(bloc, { code: '23502' });
-    assert.ok(alerte.includes('23502'), 'À défaut de message, le code doit apparaître : ' + alerte);
-    assert.ok(!/\bundefined\b/.test(alerte), 'Aucun "undefined" ne doit fuiter dans l’alerte : ' + alerte);
-  });
-
-  // Contre-épreuve : le motif qui masquait la cause avant ce correctif
-  // (alerte fixe, error jamais lu au-delà de console.error) ne doit plus
-  // être présent tel quel dans le fichier — sinon ce test ne prouverait rien.
-  verifier(`${fichier} — l’ancien masquage (alerte fixe sans lecture de error) n’est plus présent`, () => {
-    const ancienMotif = /alert\('Erreur — réessayez\.'\);\s*return;\s*\}/;
-    assert.ok(!ancienMotif.test(bloc), 'L’ancien bloc masquant (sans détail technique) est encore présent : ' + bloc);
-  });
-}
-
-console.log(`\n${passes} vérification(s) passée(s).`);
+(async () => {
+  for (const ou of ['historique', 'config']) {
+    await verifier(`${ou} : le message reste simple en tête et échoue franchement`, async () => {
+      const r = await enregistrer(ou, { message: 'new row violates row-level security policy for table "station_config"', code: '42501' });
+      assert.ok(/^echec_/.test(r.statut), 'statut : ' + r.statut);
+      assert.ok(r.message.length > 0 && !/^Détail/.test(r.message), r.message);
+    });
+    await verifier(`${ou} : le détail technique réel (message) est transmis`, async () => {
+      const r = await enregistrer(ou, { message: 'new row violates row-level security policy for table "station_config"', code: '42501' });
+      assert.ok(r.message.includes('new row violates row-level security policy'), r.message);
+    });
+    await verifier(`${ou} : le hint, quand il existe, est transmis sans fabriquer "undefined"`, async () => {
+      const r = await enregistrer(ou, { message: 'colonne manquante', code: '42703', hint: 'Rechargez le schéma PostgREST.' });
+      assert.ok(r.message.includes('Rechargez le schéma PostgREST.'), r.message); assert.ok(!/\bundefined\b/.test(r.message), r.message);
+    });
+    await verifier(`${ou} : absence de message et de hint : repli sur le code, jamais "undefined"`, async () => {
+      const r = await enregistrer(ou, { code: '23502' });
+      assert.ok(r.message.includes('23502'), r.message); assert.ok(!/\bundefined\b/.test(r.message), r.message);
+    });
+  }
+  // Contre-épreuve : plus aucun ancien masquage (alerte fixe juste après une erreur d'écriture de prix) dans les deux écrans ni dans l'écrivain.
+  for (const f of ['NEXUS-App-v1.html', 'NEXUS-Parametres-Station-v1.html', 'nexus-prix-du-mois.js', 'nexus-prix-du-mois-carte.js']) {
+    await verifier(`${f} : aucun masquage de l'erreur d'enregistrement des prix (ni console seule, ni alerte fixe)`, async () => {
+      assert.ok(!/Enregistrement prix_carburants:/.test(lire(f)), 'ancien bloc encore présent dans ' + f);
+    });
+  }
+  console.log(`\n${passes} vérification(s) passée(s).`);
+})().catch((e) => { console.error(e); process.exit(1); });

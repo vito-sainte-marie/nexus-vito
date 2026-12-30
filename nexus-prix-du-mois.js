@@ -202,6 +202,17 @@
   //   confirme, moteur }. Rend toujours un objet { statut, message, ... } : jamais d'exception pour un cas métier.
   // statut : refus_fuseau | refus_instant | erreurs | confirmation | echec_lecture | echec_historique |
   //          echec_config | ok
+  // Cause technique réelle (message, code, hint) ajoutée au message montré au manager : un signalement par capture d'écran suffit à diagnostiquer
+  // (anomalie terrain du 01/10/2026). Jamais le mot « undefined » ; à défaut de message, le code.
+  function detailErreur(err) {
+    if (!err) return '';
+    const parts = [];
+    if (err.message) parts.push(String(err.message));
+    if (err.code && !(err.message && String(err.message).indexOf(String(err.code)) !== -1)) parts.push('code ' + err.code);
+    if (err.hint) parts.push(String(err.hint));
+    return parts.length ? ' Détail : ' + parts.join(' ; ') : '';
+  }
+
   async function enregistrerPrixDuMois(ctx) {
     const mode = ctx.mode === 'vente_seule' && TRANSITION.venteSeule ? 'vente_seule' : 'complet';
     if (Object.prototype.toString.call(ctx.instant) !== '[object Date]' || isNaN(ctx.instant.getTime())) return { statut: 'refus_instant', message: MSG_INSTANT };
@@ -211,7 +222,7 @@
 
     let actifs = null;
     try { actifs = await chargerPrixALaDate(ctx.client, ctx.siteId, jour, ctx); }
-    catch (e) { return { statut: 'echec_lecture', mois, message: 'Les tarifs en vigueur ne peuvent pas être lus : rien n\'est enregistré. Réessayez.' }; }
+    catch (e) { return { statut: 'echec_lecture', mois, message: 'Les tarifs en vigueur ne peuvent pas être lus : rien n\'est enregistré. Réessayez.' + detailErreur(e) }; }
 
     const ev = evaluerSaisie(ctx.textes, actifs, mode);
     if (ev.erreurs.length) return { statut: 'erreurs', mois, erreurs: ev.erreurs, message: ev.erreurs.length === 1 ? ev.erreurs[0].message : 'Corrigez les ' + ev.erreurs.length + ' champs signalés : rien n\'est enregistré.' };
@@ -222,7 +233,7 @@
       const lignes = lignesAEcrire(ev.valeurs, actifs, mois, ctx.siteId, ctx.employeId);
       if (lignes.length) {
         const r = await ctx.client.from('carburant_tarifs_achat').insert(lignes).select();
-        if (r.error) return { statut: 'echec_historique', mois, message: "L'historique des prix n'a pas été enregistré : rien n'est modifié. Réessayez." };
+        if (r.error) return { statut: 'echec_historique', mois, message: "L'historique des prix n'a pas été enregistré : rien n'est modifié. Réessayez." + detailErreur(r.error) };
         lignesEcrites = lignes.length;
       }
     }
@@ -232,7 +243,9 @@
         { site: ctx.siteId, prix_carburants: prix, updated_at: ctx.instant.toISOString() },
         { onConflict: 'site' }
       );
-      if (r.error) return { statut: 'echec_config', mois, lignesEcrites, historiqueMisAJour: lignesEcrites > 0 || mode === 'complet', message: mode === 'complet' ? "Les prix sont dans l'historique, mais pas dans la configuration de la station. Appuyez de nouveau sur Enregistrer pour terminer." : 'Les prix de vente n\'ont pas été enregistrés. Réessayez.' };
+      // La lecture partagée de la page (NexusStationConfig) ne doit pas resservir les anciens prix après l'écriture.
+      if (typeof NexusStationConfig !== 'undefined' && NexusStationConfig && NexusStationConfig.invalider) NexusStationConfig.invalider(ctx.siteId);
+      if (r.error) return { statut: 'echec_config', mois, lignesEcrites, historiqueMisAJour: lignesEcrites > 0 || mode === 'complet', message: mode === 'complet' ? "Les prix sont dans l'historique, mais pas dans la configuration de la station. Appuyez de nouveau sur Enregistrer pour terminer." + detailErreur(r.error) : 'Les prix de vente n\'ont pas été enregistrés. Réessayez.' + detailErreur(r.error) };
     }
     let receptions = null;
     if (mode === 'complet') { try { receptions = await compterReceptionsAuPrixPrecedent(ctx.client, ctx.siteId, mois); } catch (e) { receptions = null; } }

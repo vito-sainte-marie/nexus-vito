@@ -47,7 +47,7 @@ function charger(fichier, extra) {
   const APP = lire('NEXUS-App-v1.html');
   const directes = (APP.match(/from\('station_config'\)\.select\('([a-z_]+)'\)/g) || []);
   ok(directes.length === 0, 'NEXUS-App-v1.html : plus aucune lecture directe station_config d\'une colonne (' + directes.length + ')');
-  ok((APP.match(/nexusLireConfigStation\(siteId, \['[a-z_]+'\]\)/g) || []).length === 7, 'les 7 lectures de l\'accueil passent par nexusLireConfigStation');
+  ok((APP.match(/nexusLireConfigStation\(siteId, \['[a-z_]+'\]\)/g) || []).length === 6, 'les 6 lectures de l\'accueil passent par nexusLireConfigStation (la 7e, prix_carburants, est décidée sur l\'historique des tarifs depuis PRIX-DU-MOIS-HISTORISES lot A)');
   ok(/nexus-station-config-lecture\.js\?v=[^"]+"><\/script>\s*<script defer src="nexus-station\.js/.test(APP), 'le module est chargé avant nexus-station.js (différé, ordre conservé)');
   const AUTH = lire('nexus-auth.js');
   ok(/function nexusLireConfigStation\(siteId, colonnes\)\{\s*if\(typeof NexusStationConfig!=='undefined'\) return NexusStationConfig\.colonnes\(/.test(AUTH) && /return nexusClient\.from\('station_config'\)\.select\(colonnes\.join\(', '\)\)/.test(AUTH), 'nexus-auth : lecture partagée si chargée, sinon lecture directe d\'avant');

@@ -116,7 +116,7 @@
         });
       } catch (e) {
         console.error('Prix du mois :', e);
-        r = { statut: 'echec_lecture', message: 'Une erreur est survenue : rien n\'est enregistré. Réessayez.' };
+        r = { statut: 'echec_lecture', message: 'Une erreur est survenue : rien n\'est enregistré. Réessayez.' + (e && e.message ? ' Détail : ' + e.message : '') };
       }
       [bEnreg, bVente].forEach((b) => { if (b) b.disabled = false; });
 
