@@ -374,7 +374,7 @@ function analyserMarge(entrees) {
 
   cles.forEach(cle => {
     const champ = CHAMP_LITRAGE[cle];
-    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0 };
+    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0, joursEcartes: [], joursValorises: 0, moisSansPrix: [], litresVendusPer: 0n, valorise: null };
     // 1. livraisons de ce carburant, avec l'état de leur coût
     const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
@@ -391,18 +391,27 @@ function analyserMarge(entrees) {
           info.jours[cote].exclus++;
           const motif = qj.qualite === 'suspicion_duplication' ? 'suspicion_duplication' : (qj.quartsManquants.length ? 'quart_manquant' : 'litrage_non_renseigne');
           info.jours[cote].motifs[motif] = (info.jours[cote].motifs[motif] || 0) + 1;
+          // MARGE-DETAIL : la liste des jours écartés de la période (date, quarts concernés, motif), en plus des compteurs. N'entre dans aucun calcul.
+          if (cote === 'per') {
+            const quartsLignes = rows.map(r => String(r.quart)).filter((q, i, a) => a.indexOf(q) === i).sort();
+            const quarts = motif === 'quart_manquant' ? qj.quartsManquants.slice() : (motif === 'litrage_non_renseigne' ? rows.filter(r => r[champ] == null).map(r => String(r.quart)).sort() : quartsLignes);
+            info.joursEcartes.push({ date: d, quarts, motif });
+          }
           return;
         }
         rows.forEach(r => { const v = { date: d, quart: Number(r.quart), litres: litresEntiers(r[champ]), cote }; ventes.push(v); marque[d + '|' + v.quart] = v; });
       });
     });
+    info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n);   // MARGE-DETAIL : les litres des jours retenus, pour un carburant sans coût (aucune marge)
     if (!premiereCoutee) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     // 3. coût moyen à chaque vente : le calcul du noyau (cmpAuxVentes -> calculerCmpApresLivraison du moteur), jamais une seconde formule
     const sorties = cmpAuxVentes(M, livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
     const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
+    const parJour = {}, parMois = {};   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
+      if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
       const s = parVente[v.date + '|' + v.quart];
       let base = { litres: v.litres, prixVente: null, cout: null };
       const cas = [];
@@ -423,7 +432,7 @@ function analyserMarge(entrees) {
       }
       if (base.prixVente == null) {
         if (v.litres === 0) { base.prixVente = 0; base.cout = 0; }                // une vente nulle n'a pas besoin de prix : jamais un jour écarté pour rien
-        else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; return; }
+        else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; if (v.cote === 'per') parMois[v.date.slice(0, 7)] = (parMois[v.date.slice(0, 7)] || 0) + 1; return; }
       }
       const uniques = Array.from(new Set(cas));
       let iv = { ...base };
@@ -432,9 +441,14 @@ function analyserMarge(entrees) {
       info.quartsTotal++;
       if (uniques.length && v.litres > 0) { info.quartsEstimes++; uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; }); }
       intervalles[v.cote].push(iv);
+      if (v.cote === 'per') parJour[v.date].ok++;
     });
+    info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
+    info.moisSansPrix = Object.keys(parMois).sort().map(m => ({ mois: m, quarts: parMois[m] }));
     info.sansPrix = sansPrix;
     donnees[cle] = { per: intervalles.per, ref: intervalles.ref };
+    // MARGE-DETAIL : la marge « sur les ventes valorisées » de CE carburant, par la MÊME fonction analyser (aucune seconde formule), sur ses seuls jours retenus.
+    info.valorise = analyser({ [cle]: { ref: [], per: intervalles.per } }).parCarburant[cle].per;
     parCle[cle] = info;
   });
 
@@ -451,7 +465,19 @@ function analyserMarge(entrees) {
     dansTotal.forEach(c => { d[c] = comparable ? donnees[c] : { ref: [], per: donnees[c].per }; });
     analyse = analyser(d);
   }
-  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves };
+  // MARGE-DETAIL : signal « à vérifier : saisi à 0 », sans effet sur le calcul. Un quart de la période où GO ou SP95 est saisi à 0 alors que l'autre (GO ou SP95)
+  // est vendu sur ce même quart. Le GNR (ventes rares) n'est ni porteur du zéro ni référence. Le litrage reste compté à 0 ; une valeur absente (null) n'est jamais un zéro.
+  const signaux = [];
+  const principaux = ['go', 'sp95'].filter(c => cles.indexOf(c) >= 0);
+  if (principaux.length === 2) {
+    joursDe(f.debut, f.fin).forEach(d => (parDate[d] || []).forEach(r => {
+      principaux.forEach(c => {
+        const autre = principaux.find(x => x !== c), mine = r[CHAMP_LITRAGE[c]], lautre = r[CHAMP_LITRAGE[autre]];
+        if (mine != null && Number(mine) === 0 && lautre != null && Number(lautre) > 0) signaux.push({ cle: c, date: d, quart: String(r.quart), motif: 'saisi_a_zero' });
+      });
+    }));
+  }
+  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves, signaux };
 }
 
 
