@@ -143,6 +143,28 @@ function carteCommande(c, entree, confirmee) {
   }
   return '<div class="carte">' + enTete(confirmee ? 'Livraison confirmée' : etat, confirmee) + '<div class="bloc"><div class="bt">' + E(titre) + '</div>' + compte + corps + '</div><button class="btn" aria-expanded="false">Voir les calculs</button></div>';
 }
+// Version 8 : la décision d'abord, sans répétition (revue du gérant 8207240426 et 8207306543). Cas B et C : même ordre.
+const abr = t => String(t).replace(/ janvier$/, " janv.").replace(/ décembre$/, " déc.").replace(/ janvier /, " janv. ").replace(/ décembre /, " déc. ").replace(/ avril/, " avr.");
+const dateAbr = iso => abr(dateAvecJour(iso));
+function carteDecision(c, entree, nom) {
+  const a = c.avec, ap = a.ev.avantPont, cc = a.comptee;
+  let corps = '<div class="bloc"><div class="l fort">SP95 · Commander ' + E(litres(a.volumeL)) + ' ' + E(dateAbr(a.dateEffective)) + ' avant ' + E(HEURE) + '</div><div class="l">Livraison prévue ' + E(dateAbr(a.livraisonISO)) + '</div></div>';
+  if (ap) corps += '<div class="bloc"><div class="bt">Dernier créneau avant le ' + E(dateAbr(ap.livraisonApresPontISO)) + '</div>'
+    + '<div class="l">Pour une livraison le ' + E(dateAbr(ap.livraisonDernierISO)) + ', commander au plus tard le ' + E(dateAbr(ap.dernierJourCommandeISO)) + ' avant ' + E(HEURE) + '.</div>'
+    + '<div class="l mid">Aucune livraison possible du ' + E(dateAbr(plus(ap.livraisonDernierISO, 1)).replace(/ \S+\.$/, '')) + ' au ' + E(dateAbr(plus(ap.livraisonApresPontISO, -1))) + '</div></div>';
+  const horsCal = (CONFIG.jours_livraison_iso.indexOf(((new Date(cc.livraisonPrevueLe + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1) < 0) || ENTREES[nom].feries.indexOf(cc.livraisonPrevueLe) >= 0;
+  corps += '<div class="bloc"><div class="bt">Commande en cours · ' + E(litres(cc.volumeL)) + ' de SP95</div>'
+    + '<div class="l warn">' + (horsCal ? 'Livraison prévue le ' + E(dateLongue(cc.livraisonPrevueLe)) + ', hors calendrier. Date à vérifier auprès du fournisseur.' : 'Livraison prévue ' + E(dateAbr(cc.livraisonPrevueLe)) + '. Confirmation fournisseur à vérifier.') + '</div>'
+    + '<div class="l mid">Ces ' + E(litres(cc.volumeL)) + ' ne sont pas comptés pour la livraison du ' + E(dateLongue(a.livraisonISO)) + '.</div></div>';
+  return '<div class="carte">' + enTete(a.etat) + corps + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
+}
+// Commande échue : une seule alerte avec l'action, juste sous le badge, puis le dernier créneau (badge, alerte et créneau dans un écran de 390 par 812 px).
+function carteEchue() {
+  const e = evaluer({ ...ENTREES.B, vol: COMPTEE, liv: '2026-12-28' }), ap = e.ev.avantPont;
+  const alerte = '<div class="bloc"><div class="l rouge">SP95 · ' + E(litres(COMPTEE)) + ' prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau.</div><div class="l mid">Le calcul inclut ces ' + E(litres(COMPTEE)) + '.</div></div>';
+  const cre = ap ? '<div class="bloc"><div class="bt">Dernier créneau avant le ' + E(dateAbr(ap.livraisonApresPontISO)) + '</div><div class="l">Pour une livraison le ' + E(dateAbr(ap.livraisonDernierISO)) + ', commander au plus tard le ' + E(dateAbr(ap.dernierJourCommandeISO)) + ' avant ' + E(HEURE) + '.</div></div>' : '';
+  return '<div class="carte"><div class="tete"><span class="titre">Prochaine commande</span><span class="badge g-verifier">À confirmer</span></div>' + alerte + cre + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
+}
 // Carte sans commande en cours, avec les messages DIR-4d écrits par le moteur.
 function ligneRouge(t) { return '<div class="l rouge">' + E(sansEspaceFine(t)) + '</div>'; }
 function blocPont(ap) {
@@ -190,8 +212,8 @@ function legende() { return '<div class="carte"><div class="tete"><span class="t
 const ex = t => '<div class="ex">' + E(t) + '</div>';
 function jeu(classeTheme, classeLargeur, estMobile) {
   const a = ex('Exemple A : mercredi 30 décembre, 08 h, stock 7 000 L, 1 750 L par jour. Seul cas où les deux calculs diffèrent : deux cas.') + carteCommande(A, ENTREES.A, false);
-  const b = ex('Exemple B : mardi 29 décembre, 08 h, stock 11 000 L, 3 500 L par jour. Le second calcul rend la même chose : une seule consigne.') + carteCommande(B, ENTREES.B, false);
-  const c = ex('Exemple C : mardi 29 décembre, 08 h, stock 6 000 L, 3 500 L par jour. État critique, même consigne avec ou sans la livraison.') + carteCommande(C, ENTREES.C, false);
+  const b = ex('Exemple B (version 8) : mardi 29 décembre, 08 h, stock 11 000 L, 3 500 L par jour. Décision d\'abord, une seule occurrence de chaque date.') + carteDecision(B, ENTREES.B, 'B') + ex('Commande échue (version 8) : livraison prévue le 28/12, aucune réception enregistrée. Une alerte, puis le dernier créneau.') + carteEchue();
+  const c = ex('Exemple C (version 8) : mardi 29 décembre, 08 h, stock 6 000 L, 3 500 L par jour. État critique, même ordre que B.') + carteDecision(C, ENTREES.C, 'C');
   const cA = ex('Exemple A, livraison confirmée par le fournisseur : une seule consigne.') + carteCommande(A, ENTREES.A, true);
   const d1 = ex('DIR-4d, volet 1 : mercredi 23 décembre, cuve de 12 000 L, 4 500 L par jour, pont de Noël. Messages écrits par le moteur.') + carteSansCommande(D1, 'securite');
   const d2 = ex('DIR-4d, volet 2 : mercredi 23 décembre, cuve de 15 000 L, 2 500 L par jour. Plus de « À commander » : le message dit la prochaine possibilité.') + carteSansCommande(D2, 'moment_ideal');
@@ -203,7 +225,7 @@ function jeu(classeTheme, classeLargeur, estMobile) {
 }
 
 const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette DIR-4 v6, carte Prochaine commande (valeurs fictives, Station A)</title><style>
+<title>Maquette DIR-4 v8, carte Prochaine commande (valeurs fictives, Station A)</title><style>
 body{margin:0;padding:16px;font:14px/1.4 system-ui,sans-serif;background:#222;color:#eee}
 h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:16px}
 .cadre{${Object.entries(JETONS_NUIT).map(([k,v])=>'--nbe-'+k+':'+v).join(';')};--t-bg:#0b1220;--t-panel:#121c2e;--t-raised:#1a2740;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;--t-cyan:#5cd6ff;--t-green:#4ade80;--t-amber:#fbbf24;--t-red:var(--nbe-critique);background:var(--t-bg);color:var(--t-text);padding:12px;box-sizing:border-box}
@@ -223,7 +245,7 @@ h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-s
 .cas{display:flex;gap:8px;align-items:baseline;font-size:13px;margin:2px 0}.cas .rep{flex:none;white-space:nowrap;font-size:11px;font-weight:700;color:var(--t-cyan);border:1px solid var(--t-cyan);border-radius:8px;padding:0 6px;text-align:center}
 .ou{font-size:11px;color:var(--t-mid);text-align:center;margin:1px 0;text-transform:uppercase;letter-spacing:.08em}
 .btn{min-height:44px;padding:0 14px;border:1px solid var(--t-line);background:transparent;color:var(--t-cyan);border-radius:8px;font-size:13px;width:100%}
-</style></head><body><h1>DIR-4 v6 : carte Prochaine commande (maquette, valeurs fictives). Chiffres, dates et messages : sortie du moteur de commande de production (DIR-4b et DIR-4d livrés).</h1>
+</style></head><body><h1>DIR-4 v8 : carte Prochaine commande (maquette, valeurs fictives). Chiffres, dates et messages : sortie du moteur de commande de production (DIR-4b et DIR-4d livrés).</h1>
 <div class="rang">${jeu('nuit', 'm390', true)}${jeu('jour', 'm390', true)}</div>
 <div class="rang">${jeu('nuit', 'm1280', false)}</div>
 <div class="rang">${jeu('jour', 'm1280', false)}</div>

@@ -101,12 +101,17 @@ Elles viennent toutes du même calcul. Elles sont justes, mais le lecteur n'a pa
 
 ### 4.1 Ordre de la carte
 
-1. en-tête et état (inchangés) ;
-2. **bloc « Commande en cours »** (nouveau en tête, s'il existe une commande en cours) ;
-3. **complément proposé, avec une seule consigne datée**, ou, si rien n'est commandable aujourd'hui, le message « Commande impossible aujourd'hui » à sa place (section 4.9) ;
-3 bis. **message « Couverture du pont insuffisante »** juste après (section 4.9) ;
-4. causes à confirmer, bloc pont, notes, « pourquoi », bouton (inchangés, dans leur ordre actuel) ;
-5. « Voir les calculs » (détail par carburant, marge, fiabilité).
+**Version 8 (revue du gérant, commentaires 8207240426 et 8207306543) : la décision d'abord, sans répétition.** Ordre de la carte, de haut en bas :
+
+1. en-tête et badge d'état (inchangés) ;
+2. **alerte de commande échue**, s'il y en a une (section 4.10, règle 3) : ce qu'il faut contrôler vient avant le délai ;
+3. **la décision** : « <carburant> · Commander <volume> <jour date> avant <heure> » puis « Livraison prévue <jour date>. » ; ou, si rien n'est commandable aujourd'hui, le message « Commande impossible aujourd'hui » à sa place (section 4.9) ; le message « Couverture du pont insuffisante » juste après ;
+4. **le dernier créneau** (bloc pont, trois lignes, section 4.10, règle 2), qui ne répète ni la date de la consigne ni la demande de confirmation ;
+5. **bloc « Commande en cours »** (section 4.2), avec « hors calendrier » quand la date prévue tombe un jour sans livraison (section 4.10, règle 1) ;
+6. la marge estimée, en français (« 0,1 j »), qui explique pourquoi on commande dès aujourd'hui ;
+7. « Voir les calculs » : détail par carburant, fiabilité, et les deux paragraphes « Distinct de l'autonomie physique… » et « Cette recommandation part du dernier jaugeage fiable… » (section 4.10, règle 4).
+
+Dans le cas B (une commande en cours, pas d'alerte de commande échue), la décision et le dernier créneau passent avant « Commande en cours » : c'est l'ordre exact demandé par le gérant. Avec une commande échue, l'alerte passe en tête, puis le dernier créneau : badge, alerte et dernier créneau tiennent dans un écran de 390 par 812 px (mesure faite dans le lot de code).
 
 ### 4.2 Bloc « Commande en cours »
 
@@ -126,7 +131,7 @@ Ces trois phrases remplacent le « Le calcul inclut les 8 000 L déjà commandé
 | origine | « Commande passée hors NEXUS » ou « Commande validée dans NEXUS » |
 | non confirmée (tout statut autre que `confirmee_fournisseur`, Q2 validée) | « Confirmation fournisseur à vérifier » |
 | confirmée | « Confirmée par le fournisseur le 29/12 à 10:15 » |
-| livraison passée, aucune réception enregistrée (Q9, validée) | « Livraison prévue le 28/12 · Réception non enregistrée dans NEXUS » (texte exact ; jamais « non livrée », l'absence d'enregistrement ne prouve pas que le fournisseur n'a pas livré) ; la commande reste visible |
+| livraison passée, aucune réception enregistrée (Q9, validée ; **version 8**) | **une seule alerte**, en tête de carte : « SP95 · 8 000 L prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau. » (jamais « non livrée », l'absence d'enregistrement ne prouve pas que le fournisseur n'a pas livré) ; tant que le moteur compte ces litres, la mention « Le calcul inclut ces 8 000 L » reste visible, une seule fois ; la ligne « Comptée pour les livraisons à partir du 28 décembre » n'est pas affichée dans ce cas (doublon) ; le badge reste « À confirmer ». La commande reste visible |
 | lecture des commandes en échec (Q6, validée) | « Impossible de lire les commandes en cours. Réessayez. » ; aucun « Rien à faire » ni consigne présentée comme fiable si la recommandation dépend de ces données |
 | pas de date de livraison connue | « Livraison : date à préciser » et la phrase `date_inconnue` ci-dessus (la date est obligatoire à la validation depuis #784 : le cas ne concerne plus que les commandes anciennes ou hors NEXUS) |
 | aucune commande en cours | le bloc n'est pas affiché |
@@ -135,7 +140,7 @@ La date de livraison et l'heure viennent de `livraison_prevue_le` et `confirmee_
 
 ### 4.3 Complément proposé et consigne unique
 
-- avec complément : « Complément proposé : 5 000 L de SP95 » puis **une seule** consigne : « À commander lundi 4 janvier avant 11:00 » ;
+- avec complément : « Complément proposé : 5 000 L de SP95 » puis **une seule** consigne : « À commander lundi 4 janvier avant 11 h » (**version 8** : l'heure s'écrit « 11 h » partout dans la carte, jamais « 11:00 ») ;
 - sans complément : « Aucun complément à commander pour l'instant. » (aucune consigne), **sauf si le moteur dit « commande impossible »** : le message de la section 4.9 prend alors la place de cette phrase, jamais les deux ;
 - la consigne reprend la date et l'heure déjà calculées (`dateLimiteTxt`). Les autres formulations de la section 3.2 ne s'affichent plus en doublon : « Commande recommandée » devient « Complément proposé » quand une commande est en cours, le badge `Commande à passer aujourd'hui` n'apparaît que si la consigne unique dit aujourd'hui, le bloc pont garde son contenu mais ne répète pas la date de la consigne.
 - si le complément dépend d'un point à confirmer, les causes existantes (`causesAConfirmerHTML`) restent affichées telles quelles.
@@ -222,6 +227,35 @@ Même cas C avec une commande livrable le 30/12 : commande **comptée**, stock p
 **Ce qui échouait d'autre dans le générateur de la v5 : rien.** Il échouait sur sa première assertion (exemple A : « aucun volume, commande probable dans 5 jours »), parce qu'il ne passait pas la date de livraison de la commande : le moteur DIR-4b ne comptait plus la commande, et l'assertion supposait le moteur d'avant. Les autres assertions ont été réécrites avec les valeurs ci-dessus ; aucun autre point du moteur de `production` n'a fait échouer le générateur.
 
 **Le constat Q12 est réglé** par DIR-4b : le moteur tient compte de la date de livraison de la commande (plus de commande du 1er janvier comptée dès la livraison du 30 décembre). Section « Autre constat » de la v4 supprimée.
+
+### 4.10 Carte mobile, décision d'abord (version 8)
+
+Textes exacts du cas B (valeurs fictives, moteur de production inchangé) :
+
+```
+SP95 · Commander 13 000 L mardi 29 déc. avant 11 h
+Livraison prévue mercredi 30 déc.
+Dernier créneau avant le lundi 4 janv.
+Pour une livraison le jeudi 31 déc., commander au plus tard le mercredi 30 déc. avant 11 h.
+Aucune livraison possible du vendredi 1er au dimanche 3 janv.
+Commande en cours · 8 000 L de SP95
+Livraison prévue le 1er janvier, hors calendrier. Date à vérifier auprès du fournisseur.
+Ces 8 000 L ne sont pas comptés pour la livraison du 30 décembre.
+```
+
+Les dates et volumes viennent du moteur ; l'exemple ci-dessus reprend les textes du gérant, la maquette rejoue les valeurs réelles du moteur sur ses exemples.
+
+**Règle 1, livraison prévue un jour sans livraison possible.** Si la date de livraison d'une commande en cours tombe un jour férié, un jour de fermeture ou un jour sans livraison (même calendrier que celui qui écrit « Aucune livraison possible du … au … »), la carte écrit « Livraison prévue le 1er janvier, hors calendrier. Date à vérifier auprès du fournisseur. » à la place de « Livraison prévue vendredi 1er janvier ». Affichage seulement : la page lit les jours bloqués déjà calculés par le moteur (jours fériés, fermetures, jours de livraison de la configuration), elle n'ajoute aucune règle.
+
+**Règle 2, dernier créneau** (le texte « Livraison prévue jeudi 31 déc. » laissait croire à un second camion). Trois lignes : « Dernier créneau avant le lundi 4 janv. » ; « Pour une livraison le jeudi 31 déc., commander au plus tard le mercredi 30 déc. avant 11 h. » ; « Aucune livraison possible du vendredi 1er au dimanche 3 janv. ». Elles remplacent la ligne « Dernier délai : … » du commentaire 8207240426.
+
+**Règle 3, commande échue.** Une seule alerte par commande échue, avec l'action à faire (texte en section 4.2), en tête de carte, juste sous le badge.
+
+**Règle 4, rien n'est répété.** Chaque date et la demande de confirmation n'apparaissent qu'une fois dans la carte. Les deux paragraphes « Distinct de l'autonomie physique… » et « Cette recommandation part du dernier jaugeage fiable… » passent dans « Voir les calculs ». La marge estimée reste à l'écran, avec la virgule décimale (« 0,1 j »).
+
+**Règle 5, marges.** Tous les blocs de la zone commande ont le même bord gauche et le même bord droit que la carte « Dernière livraison » de la page, à 1 px près, à 390 et 1 280 px.
+
+Les autres cas, ce que la règle change : A (deux cas) garde son bloc « Deux cas », sans doublon de date ; C (état critique) suit le même ordre que B ; week-end de fin de mois et cinquième badge : décision en premier, aucun autre texte ; lecture en échec : message seul, aucun « Deux cas » ; commande échue : règle 3.
 
 ### 4.8 Carte courte sur mobile (version 4)
 
