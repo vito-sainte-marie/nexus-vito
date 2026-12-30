@@ -390,7 +390,7 @@ const EPREUVES = [
     assert.ok(b.includes('Deux cas, selon la réception du 28/12'), 'titre avec la date réelle');
     assert.ok(b.includes('Si le camion n\'est pas passé : commander 13 000 L mardi 29 déc. avant 11 h.'), 'ligne 1 (valeurs du moteur)');
     assert.ok(b.includes('Si le camion est passé : rien à commander aujourd\'hui. Prochaine commande probable : '), 'ligne 2');
-    assert.ok(b.includes('Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s\'applique.'), 'clôture habituelle');
+    assert.ok(b.includes('Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à ce que vous constatez s\'applique.') && !b.includes('réponse du fournisseur'), 'clôture d\'une commande échue : on vérifie la réception, pas le fournisseur');
     const hors = visible.replace(BLOC_ECHUE, '');
     assert.ok(!/Commander \d|commander \d|Commander aujourd|Rien à faire|Préparer ma commande|data-cp-agir/.test(hors), 'aucune incitation hors du bloc');
     assert.ok(visible.indexOf('Vérifiez si le camion') < visible.indexOf('Deux cas, selon') && visible.indexOf('Livraison prévue le 28/12') < visible.indexOf('Deux cas, selon'), 'ordre : alerte, commande en cours, puis le bloc');
@@ -403,6 +403,17 @@ const EPREUVES = [
     const etat = norm(rendre(m.page, DEUX_ECHUE(m, 'moment_ideal', { avecEtat: 'securite', avecVol: 13000, avecJours: 5, avecDate: '2026-12-29' })));
     assert.ok(etat.includes('Deux cas, selon'), 'état seul qui diffère : affiché');
   }, { page: PAGE, aff: AFF }, (m) => ({ page: m.page, aff: un(m.aff, 'var diffère = pas.texte !== passe.texte || args.avec.etat !== args.sans.etat;', 'var diffère = true;') })],
+  ['53b. clôture : la commande échue dit « ce que vous constatez », le « Deux cas » d\'une commande non échue (DIR-4) garde « la réponse du fournisseur »', (m) => {
+    const a = A(m.aff);
+    const e = a.deuxCasEchue({ sans: { volumeL: 13000, dateEffective: '2026-12-29', joursAvantBesoin: 0, etat: 'moment_ideal' }, avec: { volumeL: null, dateEffective: '2026-12-30', joursAvantBesoin: 3, etat: 'a_anticiper' }, dateReceptionISO: '2026-12-28', maintenantISO: AUJ, heureLimite: '11:00', ajouterJours: M.ajouterJoursISO });
+    assert.ok(e.deuxCas && e.cloture === 'Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à ce que vous constatez s\'applique.');
+    const n = a.deuxCas({ avec: { volumeL: 5000, dateEffective: '2026-12-30', joursAvantBesoin: 0, etat: 'moment_ideal' }, sans: { volumeL: 9000, dateEffective: '2026-12-30', joursAvantBesoin: 0, etat: 'moment_ideal' }, maintenantISO: AUJ, heureLimite: '11:00', ajouterJours: M.ajouterJoursISO });
+    assert.ok(n.deuxCas && n.cloture === 'Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s\'applique.');
+  }, { aff: AFF }, (m) => ({ aff: un(m.aff, 'seule la ligne qui correspond à ce que vous constatez s\'applique.', 'seule la ligne qui correspond à la réponse du fournisseur s\'applique.') })],
+  ['53c. clôture non échue changée : le mutant sur DIR-4 est vu', (m) => {
+    const n = A(m.aff).deuxCas({ avec: { volumeL: 5000, dateEffective: '2026-12-30', joursAvantBesoin: 0, etat: 'moment_ideal' }, sans: { volumeL: 9000, dateEffective: '2026-12-30', joursAvantBesoin: 0, etat: 'moment_ideal' }, maintenantISO: AUJ, heureLimite: '11:00', ajouterJours: M.ajouterJoursISO });
+    assert.ok(n.cloture.includes('la réponse du fournisseur'));
+  }, { aff: AFF }, (m) => ({ aff: un(m.aff, "Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.\",\n    };\n  }\n\n  // COMMANDE-ECHUE", "Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à ce que vous constatez s'applique.\",\n    };\n  }\n\n  // COMMANDE-ECHUE") })],
   ['54. commande échue : quand la décision change, le bloc « Deux cas » est affiché (jamais une carte sans les deux résultats)', (m) => {
     const html = norm(rendre(m.page, DEUX_ECHUE(m, 'securite')));
     assert.ok(html.includes('data-cp-deux-cas-echue') && html.includes('Si le camion n\'est pas passé') && html.includes('Si le camion est passé'));

@@ -274,7 +274,7 @@
         { cle: 'sans', texte: "Si le camion n'est pas passé : " + minuscule1(pas.texte) },
         { cle: 'avec', texte: 'Si le camion est passé : ' + minuscule1(passe.texte) },
       ],
-      cloture: "Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à la réponse du fournisseur s'applique.",
+      cloture: "Ce sont deux hypothèses, jamais deux commandes : seule la ligne qui correspond à ce que vous constatez s'applique.",
     };
   }
 
