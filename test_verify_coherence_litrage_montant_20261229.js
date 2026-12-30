@@ -325,17 +325,21 @@ function calculerVentePisteSur(page) {
   const fn = ['function lireLitragesVente()', 'function lireMontantVente()', 'function prixVentePisteEnCours()', 'function calculerVentePiste()'].map(m => bloc(page, m)).join('\n');
   const cas = [
     { l: [1200, 1800, 0], m: '4005,00', legacy: null, fige: null, mois: { go: 1.7, sp: 1.95, gnr: 1.35 } },
-    { l: [0, 0, 0], m: '', legacy: 120.5, fige: null, mois: null },
+    // VERIFY-LITRAGE-ZERO : un champ VIDE n'est plus confondu avec un 0 saisi. Ces deux cas (audit historique ; nouvel audit sans rien) sont des champs vides : null.
+    { l: [null, null, null], m: '', legacy: 120.5, fige: null, mois: null },
     { l: [100, 200, 0], m: '', legacy: null, fige: null, mois: { go: 1.7, sp: 1.95, gnr: 1.35 } },
     { l: [100, 200, 50], m: '', legacy: null, fige: { go: 1.6, sp: 1.8, gnr: 1.2 }, mois: { go: 1.7, sp: 1.95, gnr: 1.35 } },
-    { l: [0, 0, 0], m: '', legacy: null, fige: null, mois: null },
+    { l: [null, null, null], m: '', legacy: null, fige: null, mois: null },
     { l: [10.5, 0, 0], m: '18,5', legacy: 99, fige: null, mois: null },
   ];
   return cas.map(c => {
-    const v = { v_litrage_go: String(c.l[0]).replace('.', ','), v_litrage_sp: String(c.l[1]), v_litrage_gnr: String(c.l[2]), v_montant_piste: c.m };
+    const t = (x) => (x == null ? '' : String(x).replace('.', ','));
+    const v = { v_litrage_go: t(c.l[0]), v_litrage_sp: t(c.l[1]), v_litrage_gnr: t(c.l[2]), v_montant_piste: c.m };
     const ctx = { document: { getElementById: id => ({ value: v[id] }) }, numFR: x => (x == null ? NaN : parseFloat(String(x).trim().replace(',', '.'))), VENTE_PISTE_LEGACY: c.legacy, PRIX_CARBURANT_FIGE_AUDIT: c.fige, PRIX_CARBURANTS_MOIS: c.mois };
     vm.createContext(ctx); vm.runInContext(fn + ';this.r=calculerVentePiste();', ctx);
-    return JSON.parse(JSON.stringify(ctx.r));
+    // Les trois drapeaux *_saisi sont AJOUTÉS par VERIFY-LITRAGE-ZERO ; toutes les autres sorties restent celles d'avant (GOLD).
+    const r = JSON.parse(JSON.stringify(ctx.r)); ['go_saisi', 'sp_saisi', 'gnr_saisi'].forEach(k => delete r[k]);
+    return r;
   });
 }
 function corpsUpsert(page) {
@@ -344,7 +348,8 @@ function corpsUpsert(page) {
   return page.slice(d, e).split('\n').map(l => l.replace(/\/\/.*$/, '').trim()).filter(Boolean).join(' ');
 }
 const sha1 = (s) => require('crypto').createHash('sha1').update(s).digest('hex');
-const SHA_UPSERT = '340e2a415827b4191288aadf15ab52f9274d8bb8';
+// VERIFY-LITRAGE-ZERO : les trois lignes litrage_* de l'upsert sont remplacées par « ...litragesAEnregistrer(ventePisteResultat) » (champ par champ) ; les autres champs sont inchangés (empreinte avant : 340e2a41...).
+const SHA_UPSERT = 'c971cc468a6c3aaef51da03df4756ddfb7a2424a';
 const LIGNE_ATTENDU = 'const attenduPiste = vente_piste - transfert - remise_cuve + reglement_compte_anterieur_piste + regularisations_piste;';
 
 function suitePageSources(page, moteur) {

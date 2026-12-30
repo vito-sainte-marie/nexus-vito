@@ -2655,10 +2655,13 @@
     // du pupitre/master) et exploitable jour par jour par NEXUS Tempo.
     // ------------------------------------------------------------
     function lireLitragesVente() {
+      // VERIFY-LITRAGE-ZERO : une absence de saisie n'est jamais un zéro, et un zéro saisi n'est jamais une absence.
+      // Les litres restent des nombres (vide : 0, pour les calculs), et chaque champ dit s'il est RENSEIGNÉ (0 compris) : *_saisi.
+      const brut = (id) => numFR(document.getElementById(id).value);
+      const go = brut('v_litrage_go'), sp = brut('v_litrage_sp'), gnr = brut('v_litrage_gnr');
       return {
-        go_l: numFR(document.getElementById('v_litrage_go').value) || 0,
-        sp_l: numFR(document.getElementById('v_litrage_sp').value) || 0,
-        gnr_l: numFR(document.getElementById('v_litrage_gnr').value) || 0,
+        go_l: go || 0, sp_l: sp || 0, gnr_l: gnr || 0,
+        go_saisi: !isNaN(go), sp_saisi: !isNaN(sp), gnr_saisi: !isNaN(gnr),
       };
     }
 
@@ -2683,9 +2686,9 @@
       return { mois: String(a.date || '').slice(0, 7), go: Number(a.prix_gazole), sp: Number(a.prix_sp95), gnr: Number(a.prix_gnr) };
     }
     function calculerVentePiste() {
-      const { go_l, sp_l, gnr_l } = lireLitragesVente();
-      const totalLitrage = go_l + sp_l + gnr_l;
-      const litrageSaisi = totalLitrage > 0;
+      const { go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi } = lireLitragesVente();
+      // « Litrage saisi » : au moins un des trois champs est renseigné, 0 compris (jamais un total > 0 : un quart sans vente est un 0 réel).
+      const litrageSaisi = go_saisi || sp_saisi || gnr_saisi;
       const montant_piste = lireMontantVente();
       const montantSaisi = !isNaN(montant_piste);
 
@@ -2695,7 +2698,7 @@
       // dans ce cas, seul montant_ventes_piste est conservé).
       if (montantSaisi) {
         return {
-          vente: montant_piste, litrageSaisi, montantSaisi: true, bloque: false, go_l, sp_l, gnr_l, prixUtilise: null,
+          vente: montant_piste, litrageSaisi, montantSaisi: true, bloque: false, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: null,
           montant_piste,
         };
       }
@@ -2705,7 +2708,7 @@
       // Seul cas où l'absence de montant pupitre ne bloque pas : ces audits
       // sont antérieurs à l'existence même du champ.
       if (!litrageSaisi && VENTE_PISTE_LEGACY != null) {
-        return { vente: VENTE_PISTE_LEGACY, litrageSaisi: false, montantSaisi: false, bloque: false, go_l: 0, sp_l: 0, gnr_l: 0, prixUtilise: null };
+        return { vente: VENTE_PISTE_LEGACY, litrageSaisi: false, montantSaisi: false, bloque: false, go_l: 0, sp_l: 0, gnr_l: 0, go_saisi: false, sp_saisi: false, gnr_saisi: false, prixUtilise: null };
       }
       // Prix à utiliser : celui figé de l'audit en cours de correction s'il
       // existe (voir PRIX_CARBURANT_FIGE_AUDIT), sinon le prix du mois
@@ -2719,7 +2722,16 @@
       // d'un audit ayant déjà du litrage détaillé — on bloque
       // l'enregistrement plutôt que de se rabattre sur un calcul litrage ×
       // prix mensuel, moins fiable et plus la source de vérité voulue.
-      return { vente: estimation, litrageSaisi, montantSaisi: false, bloque: true, go_l, sp_l, gnr_l, prixUtilise: prix };
+      return { vente: estimation, litrageSaisi, montantSaisi: false, bloque: true, go_l, sp_l, gnr_l, go_saisi, sp_saisi, gnr_saisi, prixUtilise: prix };
+    }
+
+    // VERIFY-LITRAGE-ZERO : litrages enregistrés, champ par champ. Rempli (0 compris) : tel quel ; vide : null ; trois vides : trois null (comme avant).
+    function litragesAEnregistrer(r) {
+      return {
+        litrage_gazole: r.go_saisi ? r.go_l : null,
+        litrage_sp95: r.sp_saisi ? r.sp_l : null,
+        litrage_gnr: r.gnr_saisi ? r.gnr_l : null,
+      };
     }
 
     function majAffichageVentePiste() {
@@ -3548,9 +3560,8 @@
         // Enregistré indépendamment de la méthode utilisée pour la vente
         // piste (litrage×prix ou montant pupitre) — utile à NEXUS Tempo
         // dans tous les cas.
-        litrage_gazole: ventePisteResultat.litrageSaisi ? ventePisteResultat.go_l : null,
-        litrage_sp95: ventePisteResultat.litrageSaisi ? ventePisteResultat.sp_l : null,
-        litrage_gnr: ventePisteResultat.litrageSaisi ? ventePisteResultat.gnr_l : null,
+        // VERIFY-LITRAGE-ZERO : champ par champ. Rempli (0 compris) : enregistré tel quel ; vide : null ; trois vides : null partout (comme avant).
+        ...litragesAEnregistrer(ventePisteResultat),
         // Prix mensuel — seulement rempli quand C'EST LUI qui a servi à
         // calculer vente_piste (jamais en même temps que montant_*
         // ci-dessous : les deux sources ne coexistent jamais pour un audit).
