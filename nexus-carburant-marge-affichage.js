@@ -137,7 +137,7 @@
     });
     // Prix de vente retrouvés des quarts : proposés, jamais écrits ; le gérant les confirme dans un lot séparé (écriture par le chemin de #788).
     const mois = Object.keys(r.retrouves || {}).filter(m => r.dansTotal.concat(r.ecartes.map(e => e.cle)).some(c => r.parCarburant[c] && r.parCarburant[c].litresParCas && r.parCarburant[c].litresParCas.prix_retrouve_non_confirme > 0));
-    mois.forEach(m => { const p = r.retrouves[m]; parts.push('<li>' + esc('Prix de vente retrouvé des quarts de ' + m.slice(5) + '/' + m.slice(0, 4) + ' (à confirmer, rien n\'est enregistré) : GO ' + F().nombre(p.go / 1000, 3) + '\u00a0\u20ac/L, SP95 ' + F().nombre(p.sp95 / 1000, 3) + '\u00a0\u20ac/L') + '</li>'); });
+    mois.forEach(m => { const p = r.retrouves[m]; parts.push('<li>' + esc('Prix de vente retrouvé des quarts de ' + m.slice(5) + '/' + m.slice(0, 4) + ' (à confirmer, rien n\'est enregistré) : GO ' + F().nombre(p.go / M.UNITE, 3) + '\u00a0\u20ac/L, SP95 ' + F().nombre(p.sp95 / M.UNITE, 3) + '\u00a0\u20ac/L') + '</li>'); });
     phraseEcartes(r).forEach(x => parts.push('<li>' + x + '</li>'));
     return lienDetail('Détail des marges', parts, sectionCarburants(r));
   }

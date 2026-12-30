@@ -31,9 +31,8 @@ function scenarios() {
     annee: { type: 'annee', aujourdhui: '2026-12-15' }, partiel: PARTIEL(), sansVentes: { quarts: [] }, troisMoisSansCout: { type: '3m', aujourdhui: '2026-12-15', livraisons: SANS },
   };
 }
-const ser = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? '#' + v.toString() : (v && typeof v === 'object' && typeof v.n === 'bigint' && typeof v.d === 'bigint' ? '#' + v.n + '/' + v.d : v)));
 const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix'];
-function sansAjouts(r) { const c = JSON.parse(ser(r)); delete c.signaux; Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
+function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
 
 // Scène « capture du gérant » : 3 mois (1er sept. au 30 nov.), GO et SP95 avec 2 jours écartés (un audit absent, un sans litrage), GNR sans coût connu ; SP95 saisi à 0 un quart.
 function quartsTroisMois() {
@@ -54,9 +53,9 @@ function epreuves(srcNoyau, srcAff) {
   const L = []; const t = (n, f) => L.push([n, f]);
 
   t('3 : le noyau ajoute les jours écartés et les signaux SANS changer un résultat existant (totaux, marges, compteurs, dansTotal identiques à la référence « avant », 13 scénarios)', () => {
-    const ref = JSON.parse(fs.readFileSync(path.join(__dirname, 'marge-resultats-avant-detail-20261231.json'), 'utf8'));
+    const ref = JSON.parse(fs.readFileSync(path.join(__dirname, 'marge-resultats-avant-euros-20261231.json'), 'utf8'));   // produite par le noyau d'AVANT le lot D (millièmes), en euros exacts (outils : --regenerer-reference)
     const sc = scenarios(); assert.deepStrictEqual(Object.keys(ref).sort(), Object.keys(sc).sort());
-    Object.keys(sc).forEach((nom) => { assert.deepStrictEqual(sansAjouts(run(sc[nom])), ref[nom], 'résultat modifié : ' + nom); });
+    Object.keys(sc).forEach((nom) => { assert.deepStrictEqual(sansAjouts(run(sc[nom]), MG.UNITE), ref[nom], 'résultat modifié : ' + nom); });
     assert.ok(ref.recette.analyse && ref.recette.dansTotal.length === 3);
   });
   t('3 bis : liste des jours écartés { date, quarts, motif } : audit absent (quart manquant) et litrages non saisis, période seulement', () => {
@@ -225,6 +224,15 @@ async function navigateur(b, srcAff, srcPage, largeurs, themes) {
   return echecs;
 }
 
+// RÉGÉNÉRER LA RÉFÉRENCE « AVANT » (LOT D, décision 5) : `node test_carburant_marge_detail_20261231.js --regenerer-reference <noyau d'avant>` écrit sur la sortie standard les 13 scénarios
+// rejoués par le noyau d'AVANT (celui du chemin donné, en millièmes : UNITE absente = 1000), en euros exacts. La référence committée vient de nexus-carburant-marge.js de `production`
+// au commit 0628370c (avant le lot D), pas du noyau modifié : elle ne se rejoue jamais « telle quelle » avec l'échelle changée.
+if (process.argv.includes('--regenerer-reference')) {
+  const chemin = process.argv[process.argv.indexOf('--regenerer-reference') + 1];
+  const { MG, run } = monter(fs.readFileSync(chemin, 'utf8'), AFF);
+  const sc = scenarios(), out = {}; Object.keys(sc).forEach((nom) => { out[nom] = sansAjouts(run(sc[nom]), MG.UNITE || 1000); });
+  console.log(JSON.stringify(out)); process.exit(0);
+}
 (async () => {
   const e0 = await jouer(NOYAU, AFF); assert.deepStrictEqual(e0, [], e0.join('\n'));
   console.log('OK ' + epreuves(NOYAU, AFF).length + ' épreuves du détail des marges');

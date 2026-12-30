@@ -5,11 +5,10 @@
 // sur des jeux d'entrées qui ne diffèrent QUE par le coût et la source des livraisons. Le prix de vente n'est pas modifié (règle 5 du gérant).
 //
 // Trois colonnes de marge :
-//   « Avant »            : coûts repris du tarif d'août (et, pour le GNR, tarif d'août ERRONÉ), noyau actuel (coût au millième) ;
-//   « Après 3 déc. »     : coûts revalorisés, noyau ACTUEL (coût arrondi au millième d'euro par litre) ;
-//   « Après 5 déc. »     : coûts revalorisés, noyau CIBLE (coût à 5 décimales, décision 5 du gérant).
-// Le noyau cible n'existe pas encore : la colonne à 5 décimales rejoue LE MÊME code sous un changement d'échelle (tous les montants en euros sont multipliés par 100 à l'entrée,
-// le résultat est divisé par 100 à la sortie), ce qui revient exactement à arrondir le coût au cent-millième. Aucune seconde formule de marge n'est écrite ici.
+//   « Avant »            : coûts repris du tarif d'août (et, pour le GNR, tarif d'août ERRONÉ) ;
+//   « Après 3 déc. »     : coûts revalorisés ARRONDIS AU MILLIÈME à l'entrée (imite le noyau d'avant le lot D : il arrondissait aussi le coût moyen, que cette imitation ne reproduit pas) ;
+//   « Après 5 déc. »     : coûts revalorisés à 5 décimales, noyau du lot D (cent-millièmes, décision 5 du gérant).
+// Le noyau lu est celui du dépôt (nexus-carburant-marge.js). Aucune seconde formule de marge n'est écrite ici.
 //
 // Pour le GNR : (1) le tarif d'août ERRONÉ (valeur d'un autre produit) est remplacé par le tarif d'août CORRIGÉ avant de revaloriser les réceptions d'août ;
 // (2) le stock d'avant NEXUS a DEUX parts de même coût : une part confirmée par une facture, une part estimée. Le noyau actuel ne sait pas porter ce partage (voir la fiche, chapitre c) :
@@ -80,11 +79,11 @@ function livraisons(apres) {
   if (apres) L.gnr.unshift({ date: '2026-08-19', stockAvantL: 0, quantiteL: STOCK_INITIAL_GNR_L, cout: COUT_STOCK_INITIAL_GNR, override: true, sourceId: null });   // stock initial lu comme une première livraison coûtée (équivalent de la lecture proposée au chapitre c)
   return L;
 }
-// Échelle : 1 pour le noyau actuel, 100 pour imiter le coût à 5 décimales avec le MÊME code (voir l'en-tête).
-function run(liv, tar, debutMois, ech) {
-  const E = ech || 1;
-  const livE = {}; CLES.forEach((c) => { livE[c] = liv[c].map((l) => Object.assign({}, l, { cout: l.cout == null ? null : l.cout * E })); });
-  const tarE = {}; CLES.forEach((c) => { tarE[c] = tar[c].map((t) => Object.assign({}, t, { prix_vente_par_litre: t.prix_vente_par_litre * E, prix_achat_par_litre: t.prix_achat_par_litre * E })); });
+// arrondi : 3 pour imiter l'ancien coût au millième, 5 pour le noyau du lot D.
+function run(liv, tar, debutMois, dec) {
+  const E = 1, f = Math.pow(10, dec || 5), rd = (x) => Math.round(x * f) / f;
+  const livE = {}; CLES.forEach((c) => { livE[c] = liv[c].map((l) => Object.assign({}, l, { cout: l.cout == null ? null : rd(l.cout) })); });
+  const tarE = {}; CLES.forEach((c) => { tarE[c] = tar[c].map((t) => Object.assign({}, t, { prix_achat_par_litre: rd(t.prix_achat_par_litre) })); });
   const r = N.analyserMarge({ aujourdhui: debutMois, type: 'mois', M, Q, quarts: quarts(), quartsAttendus: ['1', '2'], livraisons: livE, tarifs: tarE, cles: CLES });
   return { r, E };
 }
@@ -94,7 +93,7 @@ const MOIS = [['2026-09', '2026-10-01'], ['2026-10', '2026-11-01'], ['2026-11', 
 const avant = livraisons(false), apres = livraisons(true);
 const lignes = [];
 MOIS.forEach(([m, auj]) => {
-  const A = run(avant, tarifs(false), auj, 1), B3 = run(apres, tarifs(true), auj, 1), B5 = run(apres, tarifs(true), auj, 100);
+  const A = run(avant, tarifs(false), auj, 5), B3 = run(apres, tarifs(true), auj, 3), B5 = run(apres, tarifs(true), auj, 5);
   CLES.forEach((c) => {
     const a = marge(A, c), b3 = marge(B3, c), b5 = marge(B5, c);
     lignes.push({ mois: m, carburant: NOM[c], litres: b5 ? b5.litres : null, avant: a && a.eur, confAvant: a && a.conf, apres3: b3 && b3.eur, apres5: b5 && b5.eur, confApres: b5 && b5.conf });

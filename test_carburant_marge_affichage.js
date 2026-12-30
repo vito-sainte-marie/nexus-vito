@@ -68,7 +68,7 @@ function cas(srcAffichage, srcNoyau) {
 
   // ---- arrondi : une seule fois ; total = arrondi du total exact ; écart libellé avec son signe ----
   t('arrondi : trois marges de 10,40 € affichent 10 + 10 + 10 et le total 31 €, l\'écart « +1 € » est écrit dans le détail', () => {
-    const iv = (c) => ({ litres: 1, prixVente: 10400 + 0, cout: 0 });
+    const iv = (c) => ({ litres: 1, prixVente: 10400 * (MG.UNITE / 1000), cout: 0 });
     const analyse = MG.analyser({ go: { ref: [], per: [iv()] }, sp95: { ref: [], per: [iv()] }, gnr: { ref: [], per: [iv()] } });
     const info = { disponible: true, litresParCas: {}, livraisonsSansCout: 0 };
     const r = { fenetre: MG.fenetres('mois', '2026-12-29'), dansTotal: ['go', 'sp95', 'gnr'], ecartes: [], comparable: false, motifsComparaison: [], parCarburant: { go: info, sp95: info, gnr: info }, analyse };
