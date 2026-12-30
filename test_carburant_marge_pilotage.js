@@ -35,7 +35,7 @@ function epreuves(H, SRC) {
   t('la lecture des livraisons n\'a plus la limite de 60 : elle est bornée par la date (visites jusqu\'à la fin de la période), par pages', () => {
     assert.ok(/\.lte\('date_visite', fin\)/.test(SRC.donnees)); assert.ok(!/limit\(60\)|, 60\)/.test(SRC.donnees)); assert.ok(/range\(p \* PAGE/.test(SRC.donnees)); assert.ok(/tronque: true/.test(SRC.donnees));
   });
-  t('mise en page : colonnes à largeur fixe dans les deux tableaux, aucun débordement par construction', () => { assert.ok(/\.marge-table\{width:100%; table-layout:fixed;/.test(H)); assert.ok(/\.marge-table th, \.marge-table td\{[^}]*overflow-wrap:anywhere/.test(H)); });
+  t('mise en page : mots jamais coupés (une ligne par cellule), mesuré dans le navigateur par test_carburant_marge_page_reelle.js', () => { assert.ok(/\.marge-table\{width:100%; border-collapse/.test(H)); assert.ok(!/\.marge-table\{[^}]*table-layout:fixed/.test(H)); assert.ok(/\.marge-table th, \.marge-table td\{[^}]*white-space:nowrap/.test(H)); assert.ok(!/\.marge-table th, \.marge-table td\{[^}]*overflow-wrap:anywhere/.test(H)); });
   t('aucun mot « bénéfice » dans les trois modules', () => { ['noyau', 'donnees', 'affichage'].forEach(k => assert.ok(!/bénéfice/i.test(SRC[k]), k)); });
   t('la mention « estimée » vient de l\'état porté par la donnée, jamais d\'une comparaison faite dans la page', () => { const a = H.indexOf('async function chargerEtRendreMarge()'), b = H.indexOf('function brancherMarge()'); assert.ok(!/estim/i.test(H.slice(a, b))); });
   return E;
@@ -65,7 +65,7 @@ const MUT = [
   ['pied non replié', 'id="margePied" hidden>', 'id="margePied">', 'H'],
   ['script sans ?v=', H.match(/nexus-carburant-marge-donnees\.js\?v=[^"]+/)[0], 'nexus-carburant-marge-donnees.js', 'H'],   // le build réécrit le suffixe : on le lit dans l'arbre éprouvé
   ['horloge de l\'appareil', 'NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)', 'todayISO()', 'H'],
-  ['colonnes sans largeur fixe', '.marge-table{width:100%; table-layout:fixed;', '.marge-table{width:100%;', 'H'],
+  ['mots coupés de nouveau (cellules sans nowrap)', 'text-align:left; white-space:nowrap; position:relative;}', 'text-align:left; position:relative;}', 'H'],
   ['ancien accordéon supprimé', 'data-accordion="economie"', 'data-accordion="economie-retire"', 'H'],
   ['écriture dans le module de lectures', "const { data, error } = await client.from('station_config').select('horaires')", "await client.from('station_config').update({}); const { data, error } = await client.from('station_config').select('horaires')", 'donnees'],
   ['limite de 60 livraisons rétablie', ".lte('date_visite', fin)", ".lte('date_visite', fin).limit(60)", 'donnees'],

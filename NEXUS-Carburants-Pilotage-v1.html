@@ -35,9 +35,9 @@
 <script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
 <!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
      lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
-<script defer src="nexus-carburant-marge.js?v=20261230-marge1"></script>
-<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge1"></script>
-<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge1"></script>
+<script defer src="nexus-carburant-marge.js?v=20261230-marge2"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge2"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge2"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -575,26 +575,47 @@
   .marge-dates{font-size:11px; color:var(--text-mid); margin:0 0 10px;}
   .marge-cartes{display:grid; grid-template-columns:1fr; gap:12px;}
   .marge-carte{border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0;}
-  .marge-carte-titre{font-size:13px; font-weight:700; margin:0 0 8px;}
+  .marge-carte-titre{font-size:11px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-mid); margin:0 0 8px;}
+  .marge-ligne-gros{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:12px; row-gap:2px;}
+  .marge-ct{font-size:14px; color:var(--text-mid); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .marge-ligne-bas{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; column-gap:12px;}
+  .marge-gros, .marge-ecart{white-space:nowrap;}
   .marge-gros{font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
   .marge-ligne{font-size:12px; color:var(--text-mid); margin-top:4px; font-variant-numeric:tabular-nums;}
   .marge-pos{color:var(--green);} .marge-neg{color:var(--red-texte);} .marge-nul{color:var(--text);} .marge-ambre{color:var(--amber);}
   .marge-mention{display:inline-block; font-size:11px; font-weight:600; font-style:normal; color:var(--amber); border:1px solid var(--amber); border-radius:8px; padding:0 6px; margin-left:6px; vertical-align:middle; white-space:nowrap;}
-  .marge-table{width:100%; table-layout:fixed; border-collapse:collapse; margin-top:12px; font-size:12px; font-variant-numeric:tabular-nums;}
-  .marge-table th, .marge-table td{padding:8px 4px; border-top:1px solid var(--hairline); text-align:left; overflow-wrap:anywhere;}
-  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:bottom;}
+  .marge-table{width:100%; border-collapse:collapse; margin-top:12px; font-size:12px; font-variant-numeric:tabular-nums;}
+  .marge-table th, .marge-table td{padding:8px 4px; border-top:1px solid var(--hairline); text-align:left; white-space:nowrap; position:relative;}
+  .marge-table td .marge-mention{display:block; width:fit-content; margin:2px 0 0 auto;}
+  .marge-puce{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--text-dim);}
+  .marge-puce[data-carb="go"]{background:var(--carb-id-go);} .marge-puce[data-carb="sp95"]{background:var(--carb-id-sp95);} .marge-puce[data-carb="gnr"]{background:var(--carb-id-gnr);}
+  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:bottom; height:44px;}
   .marge-table .marge-col-num{text-align:right;}
   .marge-table .marge-nom{font-weight:600;}
   .marge-aide{min-height:44px; min-width:44px; background:none; border:none; color:inherit; font:inherit; font-weight:600; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px; justify-content:flex-end;}
   .marge-aide-i{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid var(--text-mid); font-size:11px;}
-  .marge-bulle{display:block; font-size:11px; font-weight:400; color:var(--text); background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:6px 8px; margin-top:4px; text-align:left;}
+  .marge-bulle{display:block; position:absolute; right:0; top:100%; z-index:3; width:200px; max-width:calc(100cqw - 40px); white-space:normal; font-size:11px; font-weight:400; color:var(--text); background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:6px 8px; margin-top:4px; text-align:left;}
   .marge-bulle[hidden]{display:none;}
   .marge-liste{margin:8px 0 0; padding-left:18px; font-size:12px; color:var(--text-mid);}
   .marge-note{font-size:11px; color:var(--text-mid); margin-top:10px; line-height:1.45;}
-  .marge-detail{margin-top:10px;} .marge-lien{cursor:pointer; color:var(--cyan); font-size:12px; min-height:44px; display:flex; align-items:center;}
+  .marge-detail{margin-top:4px;} .marge-lien{cursor:pointer; color:var(--cyan); font-size:12px; min-height:44px; display:flex; align-items:center;}
   .marge-pied{border-top:1px solid var(--hairline); margin-top:12px; padding-top:4px;}
   .marge-pied-btn{width:100%; min-height:44px; text-align:left; background:none; border:none; color:var(--text-mid); font:inherit; font-size:12px; cursor:pointer; padding:0;}
-  @container (min-width:640px){.marge-cartes{grid-template-columns:1fr 1fr; align-items:start;}}
+  .marge-pied-carte{margin-top:4px;}
+  .marge-liste li{white-space:normal;}
+  @container (max-width:380px){
+    .marge-carte{padding:10px;}
+    .marge-gros{font-size:22px;}
+    .marge-table{font-size:11px;}
+    .marge-table th, .marge-table td{padding:8px 2px;}
+    .marge-puce{margin-right:5px;}
+    .marge-aide{gap:2px;}
+  }
+  @container (min-width:640px){
+    .marge-cartes{grid-template-columns:1fr 1fr; grid-template-rows:auto auto auto; column-gap:12px; row-gap:0;}
+    .marge-carte{display:grid; grid-row:span 3; grid-template-rows:subgrid; align-content:start;}
+    .marge-carte > .marge-tete{grid-row:1;} .marge-carte > .marge-table{grid-row:2; align-self:start;} .marge-carte > .marge-pied-carte{grid-row:3;}
+  }
   .accordion-body{padding:0 14px 14px;}
   .accordion-body .message-carte,
   .accordion-body .livraison-carte,
@@ -738,6 +759,8 @@
   .grille-analyse{display:grid; grid-template-columns:1fr 1fr; gap:0 12px; align-items:start;}
   .analyse-conteneur{container-type:inline-size;}
   @container (max-width:699px){.grille-analyse{grid-template-columns:1fr;}}
+  /* Marge et stock carburant : deux cartes côte à côte (maquette), donc toute la largeur de la grille et non une demi-colonne. */
+  .grille-analyse .accordion-card:has(> #bodyEconomie){grid-column:1 / -1;}
   .grille-analyse .accordion-card{margin-left:20px; margin-right:20px;}
   @container (min-width:700px){.grille-analyse .accordion-card{margin-left:20px; margin-right:8px;}}
   .periode-btn{min-height:44px;}

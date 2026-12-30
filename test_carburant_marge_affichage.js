@@ -23,7 +23,7 @@ function cas(srcAffichage, srcNoyau) {
   const tRec = sansNbsp(texte(hRec));
 
   t('cas de recette : chiffres de la maquette, sans mention « estimée » ni « estimé »', () => {
-    ['22 160 €', '13,85 ct/L', '160 000 L vendus', '−240 € par rapport à 14 ct/L', '+400 €', '21 760 €', '10 080 €', '11 880 €', '200 €', '14,40 ct/L', '13,50 ct/L', '10,00 ct/L'].forEach(x => assert.ok(tRec.includes(x), 'attendu : ' + x));
+    ['22 160 €', '13,85 ct/L', '160 000 L vendus', '−240 € par rapport à 14 ct/L', '+400 €', '21 760 €', '10 080 €', '11 880 €', '200 €', '14,4 ct', '13,5 ct', '10,0 ct'].forEach(x => assert.ok(tRec.includes(x), 'attendu : ' + x));
     assert.ok(!/estimée|estimé/.test(hRec.replace(/Estimée : une partie[^<]*/g, '')), 'aucune mention sur une marge confirmée');
     assert.ok(!hRec.includes('data-etat="estime"'));
   });
@@ -51,7 +51,7 @@ function cas(srcAffichage, srcNoyau) {
     assert.ok(/13,85 ct\/L\s*<span class="marge-mention" data-etat="estime">estimée/.test(sansNbsp(hEst)), 'ct/L estimée');
     assert.ok(/par rapport à 14 ct\/L\s*<span class="marge-mention" data-etat="estime">estimé</.test(sansNbsp(hEst)), 'écart estimé');
     assert.ok(/\+400 €\s*<span class="marge-mention" data-etat="estime">estimé</.test(sansNbsp(hEst)), 'variation estimée');
-    const ligne = (nom) => sansNbsp(hEst).split('<tr><th scope="row" class="marge-nom">' + nom + '</th>')[1].split('</tr>')[0];
+    const ligne = (nom) => sansNbsp(hEst).split('</span>' + nom + '</th>')[1].split('</tr>')[0];
     assert.ok(ligne('GO').includes('estimée'), 'ligne GO du tableau de marge'); assert.ok(!ligne('SP95').includes('estimée'), 'ligne SP95 confirmée');
     assert.ok(carte.length > 0);
   });
@@ -62,7 +62,7 @@ function cas(srcAffichage, srcNoyau) {
   t('coût estimé : l\'aide « Estimée : une partie du coût d\'achat… » est écrite', () => { assert.ok(tEst.includes('Estimée : une partie du coût d\'achat n\'est pas encore connue avec certitude (livraison pendant le quart, livraison sans coût ou coût non revalorisé).')); });
   t('effets estimés : la mention « estimé » suit chaque effet concerné dans le tableau', () => {
     const t0 = O.tarifsRecette(); const r = run({ tarifs: t0, livraisons: (() => { const x = O.livraisonsRecette(); x.go = x.go.map(y => ({ ...y, override: false, sourceId: 'zz' })); return x; })() });
-    const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })); const ligneGo = h.split('<tr><th scope="row" class="marge-nom">GO</th>')[2].split('</tr>')[0];
+    const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })); const ligneGo = h.split('</span>GO</th>')[2].split('</tr>')[0];
     assert.ok((ligneGo.match(/>estimé</g) || []).length >= 1, 'au moins l\'effet Achat du GO est estimé');
   });
 
