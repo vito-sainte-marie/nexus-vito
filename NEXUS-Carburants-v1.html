@@ -21,8 +21,9 @@
 <script src="nexus-auth.js?v=20261223o6cc3"></script>
 <script src="nexus-header-nav.js?v=20261124-1200"></script>
 <script src="nexus-icones.js?v=20261220ico"></script>
-<script src="nexus-desktop.js?v=20261221-suivi-menu"></script>
+<script src="nexus-desktop.js?v=20261229-1200"></script>
 <script src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
+<script src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
 <script src="nexus-banniere-station.js"></script>
 <style>
   :root{
@@ -1169,6 +1170,24 @@
     }
 
     render();
+
+    // CARBURANT-JAUGEAGE-JOUR-FERME (fiche 782, option a) : jour non travaillé sans relevé, sans vente ni livraison : le niveau du relevé du
+    // lendemain est AFFICHÉ (valeur dérivée, rien n'est enregistré). Le formulaire reste disponible pour saisir une vraie mesure. Repli : rien.
+    try {
+      if (!RELEVE_CIBLE && !EST_AUJOURDHUI && window.NexusCarburantJourFerme) {
+        const JF = window.NexusCarburantJourFerme;
+        const der = await JF.chargerDerivation(nexusClient, SITE_ID, [DATE_CIBLE], todayISO());
+        const r = der.resultats[DATE_CIBLE];
+        if (r && (r.etat === 'derive' || r.etat === 'refus_activite' || r.etat === 'attente_releve')) {
+          JF.poserStyle(document);
+          const zone = document.createElement('div'); zone.id = 'jourFermeDerive';
+          zone.innerHTML = r.etat === 'derive' ? JF.htmlCarteDerivee(DATE_CIBLE, r, der.fuseau)
+            : (r.etat === 'refus_activite' ? JF.htmlRefus(DATE_CIBLE) : `<div class="jf-carte"><div class="jf-bandeau"><b>${JF.texteBandeau(r, der.fuseau)}</b></div></div>`);
+          const contenu = document.getElementById('content');
+          if (contenu && contenu.parentNode) contenu.parentNode.insertBefore(zone, contenu);
+        }
+      }
+    } catch (e) { console.error('Jour non travaillé (valeur dérivée):', e); }
   });
 </script>
 </body>

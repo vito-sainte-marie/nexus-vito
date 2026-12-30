@@ -22,7 +22,7 @@ function extraire(script, nom) {
 }
 
 const FONCTIONS = ['carburantsActifsCommande', 'construireFormulaireHorsNexus', 'lireSaisieHorsNexus', 'ouvrirFicheHorsNexus',
-  'enregistrerFicheHorsNexus', 'lireVolumesFiche', 'recalculerTotalFiche', 'afficherStatutFiche'];
+  'enregistrerFicheHorsNexus', 'signalerErreurDateFiche', 'lireDateLivraisonHorsNexus', 'lireVolumesFiche', 'recalculerTotalFiche', 'afficherStatutFiche'];
 
 // Faux client Supabase en mémoire : insert puis select des commandes en cours, comme la couche données les lit.
 function fauxClient() {
@@ -62,6 +62,7 @@ function creerEnv({ cuves, saisie, aujourdhui, appels, client }) {
       }
       if (!new RegExp('id="' + id + '"').test(modalHTML.v)) return null;
       if (id === 'horsNexusLivraison') return { get value() { return saisie.date || ''; } };
+      if (id === 'ficheHorsNexusLivraison') return { get value() { return saisie.dateFiche || ''; } };
       if (id === 'ficheCommandeStatut') return els.statut || (els.statut = { textContent: '', className: '' });
       if (id === 'ficheCommandeTotal') return els.total || (els.total = { textContent: '' });
       return { addEventListener(ev, fn) { (els['h_' + id] = els['h_' + id] || []).push(fn); } };
@@ -188,14 +189,14 @@ const CUVES = { go: { actif: true }, sp95: { actif: true }, gnr: { actif: false 
   // ---------- 4. La fiche existante (avec proposition) fonctionne comme avant ----------
   await t('fiche existante : enregistrerFicheHorsNexus sans option garde le comportement d origine', async () => {
     const appels = [], client = fauxClient();
-    // La fiche existante a ses champs dans le même modal, sans champ de date.
-    const env = creerEnv({ cuves: CUVES, saisie: { volumes: { go: 10000, sp95: 0 } }, aujourdhui: '2026-12-30', appels, client });
-    env.modalHTML.v = '<input class="commande-fiche-input" data-carburant="go"><input class="commande-fiche-input" data-carburant="sp95"><div id="ficheCommandeStatut"></div>';
+    // La fiche existante porte désormais son champ de date (DIR-4b : une commande déjà passée sans date n'est pas comptée).
+    const env = creerEnv({ cuves: CUVES, saisie: { volumes: { go: 10000, sp95: 0 }, dateFiche: '2026-12-31' }, aujourdhui: '2026-12-30', appels, client });
+    env.modalHTML.v = '<input class="commande-fiche-input" data-carburant="go"><input class="commande-fiche-input" data-carburant="sp95"><input type="date" id="ficheHorsNexusLivraison"><div id="ficheCommandeStatut"></div>';
     await env.sandbox.__enreg({ commandeRecommandee: { total: 10000 } });
     const p = appels.find(a => a[0] === 'enregistrerCommandeHorsNexus')[1];
     assert.strictEqual(JSON.stringify(p.volumes), JSON.stringify({ go: 10000, sp95: 0 }, 'volumes lus comme avant (zéro conservé dans la fiche existante)'));
     assert.strictEqual(p.total, 10000);
-    assert.ok(!('livraisonPrevueLe' in p), 'aucune date ajoutée dans la fiche existante');
+    assert.strictEqual(p.livraisonPrevueLe, '2026-12-31', 'la date saisie dans la fiche est enregistrée');
   });
 
   // ---------- 5. Une nouvelle évaluation tient compte de la commande en cours ----------
@@ -209,7 +210,7 @@ const CUVES = { go: { actif: true }, sp95: { actif: true }, gnr: { actif: false 
     // Même entrées fictives que le correctif du pont : A 10 000 L à 2 000 L par jour, mercredi 30/12 à 10:00.
     const config = { cutoff_heure: '11:00', jours_livraison_iso: [1, 2, 3, 4, 5], jours_commande_iso: [1, 2, 3, 4, 5], minimum_camion_litres: 3000, maximum_camion_litres: 36000, stock_securite_jours_normal: 2, stock_securite_jours_fin_mois: 1 };
     const hist = []; for (let i = 70; i >= 1; i--) hist.push({ date: M.ajouterJoursISO('2026-12-30', -i), ventes: { go: 2000 } });
-    const eval_ = (vol) => M.evaluerCarburant({ carburant: 'go', maintenantISO: '2026-12-30', heureMaintenantHHMM: '10:00', config, joursFeriesISO: ['2026-12-25', '2027-01-01'], stockActuelL: 10000, limiteRemplissageL: 40000, consommationMoyenneJour: 2000, historiqueParJour: hist, commandeEnCoursVolumeL: vol, stockFiable: true });
+    const eval_ = (vol) => M.evaluerCarburant({ carburant: 'go', maintenantISO: '2026-12-30', heureMaintenantHHMM: '10:00', config, joursFeriesISO: ['2026-12-25', '2027-01-01'], stockActuelL: 10000, limiteRemplissageL: 40000, consommationMoyenneJour: 2000, historiqueParJour: hist, commandeEnCoursVolumeL: vol, commandeEnCoursLivraisonPrevueLe: vol ? enCours.go.livraisonPrevueLe : null, stockFiable: true });
     const avant = eval_(0), apres = eval_(enCours.go.volumeL);
     assert.strictEqual(Math.round(apres.scenarioMaintenant.stockPrevuLivraisonL - avant.scenarioMaintenant.stockPrevuLivraisonL), 14000, 'le stock prévu à la livraison augmente du volume commandé');
     assert.notStrictEqual(avant.etat, apres.etat, 'l état change grâce à la commande en cours');
@@ -232,7 +233,7 @@ const CUVES = { go: { actif: true }, sp95: { actif: true }, gnr: { actif: false 
     actifs: (src) => /CUVES_CONFIG\[cle\]\.actif/.test(extraire(src, 'carburantsActifsCommande')),
     ecriture: (src) => {
       const f = extraire(AVD(src).match(/<script>([\s\S]*)<\/script>/)[1], 'enregistrerFicheHorsNexus');
-      return (f.match(/enregistrerCommandeHorsNexus\(/g) || []).length === 1 && /\.\.\.\(livraisonPrevueLe \? \{ livraisonPrevueLe \}/.test(f) && !/creerPropositionCommande|validerCommande/.test(f);
+      return (f.match(/enregistrerCommandeHorsNexus\(/g) || []).length === 1 && /livraisonPrevueLe, aujourdhuiISO: todayISO\(\)/.test(f) && !/creerPropositionCommande|validerCommande/.test(f);
     },
     zero: (src) => /if \(v > 0\) \{ volumes\[cle\] = v;/.test(src),
     vide: (src) => /placeholder="litres"[^>]*value=""/.test(src),
@@ -242,8 +243,8 @@ const CUVES = { go: { actif: true }, sp95: { actif: true }, gnr: { actif: false 
   mutant('accès retiré du bloc statique', '<button type="button" class="lien-discret" id="btnCommandeHorsNexus">Enregistrer une commande passée hors NEXUS</button>', '', (src) => verifs.bouton(src));
   mutant('mauvais carburant (tous les carburants, pas seulement les actifs)', 'CUVES_CONFIG[cle] && CUVES_CONFIG[cle].actif) : [];\n  }\n\n  function construireFormulaireHorsNexus', 'CUVES_CONFIG[cle]) : [];\n  }\n\n  function construireFormulaireHorsNexus', (src) => verifs.actifs(src));
   mutant('volume zéro enregistré', 'if (v > 0) { volumes[cle] = v; total += v; }', 'volumes[cle] = v; total += v;', (src) => verifs.zero(src));
-  mutant('date de livraison perdue', "...(livraisonPrevueLe ? { livraisonPrevueLe } : {}),", '', (src) => verifs.ecriture(src));
-  mutant('deuxième écriture ajoutée', "    if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }\n    const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(", "    if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }\n    await NexusCarburantCommandeDonnees.creerPropositionCommande(nexusClient, SITE_ID, { volumes, total });\n    const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(", (src) => verifs.ecriture(src));
+  mutant('date de livraison perdue', "livraisonPrevueLe, aujourdhuiISO: todayISO(),", 'aujourdhuiISO: todayISO(),', (src) => verifs.ecriture(src));
+  mutant('deuxième écriture ajoutée', "    const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(", "    await NexusCarburantCommandeDonnees.creerPropositionCommande(nexusClient, SITE_ID, { volumes, total });\n    const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(", (src) => verifs.ecriture(src));
   mutant('volume pré-rempli à zéro', 'placeholder="litres" class="commande-fiche-input" data-carburant="${cle}" value=""', 'placeholder="litres" class="commande-fiche-input" data-carburant="${cle}" value="0"', (src) => verifs.vide(src));
 
   console.log(n + ' contrôles réussis, ' + echecs + ' échec(s)');

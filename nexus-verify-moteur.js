@@ -664,17 +664,19 @@
   // appelle controlerCoherenceLitrageMontant et rend ce qu'elle rend ; elle ne contient ni formule ni seuil.
   // Aucune règle de caisse, de validation ni d'écart n'est touchée. Aucun accès base, aucun DOM au chargement.
   //
-  // Le tarif de chaque carburant arrive DÉJÀ résolu à la date du quart (resoudreTarifActifParmi, dans
-  // nexus-carburant-moteur.js, appelée par nexus-verify-tarifs-donnees.js ; jamais recopiée ici) :
-  // { prixVente, dateEffet, sourceType } ou null. Tout se compte en centimes entiers.
+  // Le prix de vente est CELUI DU MOIS, saisi chaque mois par le gérant (station_config.prix_carburants,
+  // { mois: 'AAAA-MM', sp, go, gnr, maj_par, maj_le }), la même valeur que Verify charge déjà pour la vente piste
+  // (chargerPrixCarburants). Il arrive tel quel dans entree.prixMois, ou null. Aucun tarif d'achat n'est lu
+  // (VERIFY-COHERENCE-PRIX-DU-MOIS). maj_par n'est jamais lu : aucun nom de personne ne sort de ce moteur.
+  // Tout se compte en centimes entiers.
   // ------------------------------------------------------------
   const SEUIL_COHERENCE_LITRAGE_POURCENT = 5;
   const SEUIL_COHERENCE_LITRAGE_EUROS = 100;
   // Liste unique des carburants du contrôle : en ajouter un se fait ici et nulle part ailleurs.
   const CARBURANTS_COHERENCE = [
-    { cle: 'go', nom: 'Gasoil' },
-    { cle: 'sp95', nom: 'SP95' },
-    { cle: 'gnr', nom: 'GNR' },
+    { cle: 'go', nom: 'Gasoil', court: 'GO' },
+    { cle: 'sp95', nom: 'SP95', court: 'SP95' },
+    { cle: 'gnr', nom: 'GNR', court: 'GNR' },
   ];
 
   // Format français sans espace insécable : virgule décimale, espace ordinaire entre milliers.
@@ -687,8 +689,26 @@
     return signe + groupes + (frac !== undefined ? ',' + frac : '');
   }
   function eurosDepuisCentimes(cts) { return formaterNombreFR(Math.abs(cts) / 100, 2) + ' €'; }
-  function dateFR(iso) { return String(iso || '').slice(0, 10).split('-').reverse().join('/'); }
   function litresFR(l) { return formaterNombreFR(Math.round(l), 0) + ' L'; }
+  const MOIS_EN_LETTRES_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  // 'AAAA-MM' -> 'décembre' ; null si le format n'est pas celui-là.
+  function moisEnLettresFR(aaaaMm) {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(aaaaMm || ''));
+    return m ? MOIS_EN_LETTRES_FR[Number(m[2]) - 1] : null;
+  }
+  // maj_le (horodatage ISO) -> 'JJ/MM'. Avec un fuseau (celui de la station), le jour est celui de la station ; sans fuseau, le jour UTC.
+  function jourMoisDepuisHorodatage(iso, fuseau) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return null;
+    if (fuseau) {
+      try {
+        const p = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', timeZone: fuseau }).formatToParts(d);
+        const j = p.find(x => x.type === 'day'), mo = p.find(x => x.type === 'month');
+        if (j && mo) return j.value + '/' + mo.value;
+      } catch (e) { /* fuseau inconnu : repli sur le jour UTC */ }
+    }
+    return d.toISOString().slice(8, 10) + '/' + d.toISOString().slice(5, 7);
+  }
   function nombreOuNul(x) {
     if (x === null || x === undefined || x === '') return null;
     const n = Number(x);
@@ -697,8 +717,8 @@
 
   /**
    * controlerCoherenceLitrageMontant(entree) : fonction pure.
-   * entree : { litres: {go, sp95, gnr}, montantPiste, tarifs: {go, sp95, gnr} | null, dateQuart: 'AAAA-MM-JJ',
-   *            tarifsErreur?: boolean, seuilPourcent?, seuilEuros? }
+   * entree : { litres: {go, sp95, gnr}, montantPiste, prixMois: { mois, sp, go, gnr, maj_le } | null, dateQuart: 'AAAA-MM-JJ',
+   *            moisCourant?: 'AAAA-MM' (mois de l'appareil, pour distinguer « pas de prix » de « mois passé »), fuseau?: string, seuilPourcent?, seuilEuros? }
    * Rend { etat, ... } avec etat dans :
    *   'non_applicable' (rien à comparer, rien à afficher),
    *   'coherent' (texte), 'alerte' (titre, phrase, consigne, detail[]),
@@ -711,30 +731,27 @@
     const montant = nombreOuNul(e.montantPiste);
     const litres = e.litres || {};
     const concernes = CARBURANTS_COHERENCE
-      .map(c => ({ cle: c.cle, nom: c.nom, litres: nombreOuNul(litres[c.cle]) || 0 }))
+      .map(c => ({ cle: c.cle, nom: c.nom, court: c.court, litres: nombreOuNul(litres[c.cle]) || 0 }))
       .filter(c => c.litres > 0);
     if (montant === null || !concernes.length) return { etat: 'non_applicable' };
 
-    const jour = dateFR(e.dateQuart);
-    if (e.tarifsErreur) {
-      return { etat: 'impossible', texte: "Comparaison impossible : les tarifs n'ont pas pu être lus. Vous pouvez enregistrer." };
-    }
-    const tarifs = e.tarifs || {};
-    const sansTarif = [], sansPrix = [];
+    const TEXTE_PRIX_ABSENTS = 'Comparaison impossible : les prix du mois ne sont pas enregistrés. Vous pouvez enregistrer.';
+    const TEXTE_PRIX_MOIS_PASSE = "Comparaison impossible : le prix de ce mois n'est plus disponible dans NEXUS. Vous pouvez enregistrer.";
+    // Prix du mois : celui du mois du quart saisi, pour chaque carburant concerné, strictement positif. Sinon : impossible, sans repli.
+    // Deux causes, deux textes : le quart est d'un autre mois que celui des prix chargés (ou que le mois courant quand aucun prix n'est chargé) :
+    // le prix de ce mois-là n'est plus lu ; sinon les prix du mois du quart ne sont pas enregistrés.
+    const pm = e.prixMois || null;
+    const moisQuart = String(e.dateQuart || '').slice(0, 7);
+    if (pm ? pm.mois !== moisQuart : (e.moisCourant && e.moisCourant !== moisQuart)) return { etat: 'impossible', texte: TEXTE_PRIX_MOIS_PASSE };
+    if (!pm) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
+    const CLE_PRIX_MOIS = { go: 'go', sp95: 'sp', gnr: 'gnr' };
+    let prixManquant = false;
     concernes.forEach(c => {
-      const t = tarifs[c.cle];
-      if (!t) { sansTarif.push(c); return; }
-      const p = nombreOuNul(t.prixVente);
-      if (p === null || !(p > 0)) { sansPrix.push({ c, t }); return; }
-      c.prix = p; c.dateEffet = t.dateEffet; c.sourceType = t.sourceType;
+      const p = nombreOuNul(pm[CLE_PRIX_MOIS[c.cle]]);
+      if (p === null || !(p > 0)) { prixManquant = true; return; }
+      c.prix = p;
     });
-    if (sansTarif.length || sansPrix.length) {
-      const phrases = [];
-      if (sansTarif.length) phrases.push(`pas de tarif actif pour ${sansTarif.map(c => c.nom).join(', ')} au ${jour}`);
-      sansPrix.forEach(({ c, t }) => phrases.push(`le tarif actif de ${c.nom} (depuis le ${dateFR(t.dateEffet)}) n'a pas de prix de vente`));
-      const corps = phrases.map((p, i) => (i === 0 ? 'Comparaison impossible : ' : '') + (i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)) + '.').join(' ');
-      return { etat: 'impossible', texte: corps + ' Vous pouvez enregistrer.' };
-    }
+    if (prixManquant) return { etat: 'impossible', texte: TEXTE_PRIX_ABSENTS };
 
     const saisiCts = Math.round(montant * 100);
     concernes.forEach(c => { c.attenduCts = Math.round(c.litres * c.prix * 100); });
@@ -750,26 +767,30 @@
     const pct = saisiCts > 0 ? formaterNombreFR(absCts * 100 / saisiCts, 1) + ' %' : null;
     const sens = ecartCts < 0 ? 'inférieur' : 'supérieur';
     const phrase = `Le montant saisi est ${sens} de ${eurosDepuisCentimes(absCts)}${pct ? ` (${pct})` : ''} au montant attendu.`;
-    const mot = ecartCts < 0 ? 'moins' : 'plus';
+    const signe = ecartCts < 0 ? '\u2212' : '+';
+    // Litrages possibles : un seul carburant à la fois. Le tri par proximité du litrage saisi est celui du moteur depuis #762 : il reste, et un test le fige.
+    // L'AFFICHAGE ne le suit pas (ordre fixe du catalogue, voir ordreCatalogueCoherence).
     const indicatifs = concernes.map(c => {
       const autresCts = attenduCts - c.attenduCts;
       const l = (saisiCts - autresCts) / 100 / c.prix;
-      return { nom: c.nom, indicatif: l, saisi: c.litres };
+      return { cle: c.cle, nom: c.nom, indicatif: l, saisi: c.litres };
     }).filter(x => x.indicatif >= 0)
       .sort((a, b) => Math.abs(a.indicatif - a.saisi) - Math.abs(b.indicatif - b.saisi));
-    const detail = [
-      `Montant attendu : ${eurosDepuisCentimes(attenduCts)}`,
-      `Montant saisi : ${eurosDepuisCentimes(saisiCts)}`,
-      `Écart : ${mot} ${eurosDepuisCentimes(absCts)}${pct ? ` (${mot} ${pct})` : ''}`,
-      `Seuil d'alerte : ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum)`,
-    ];
-    if (indicatifs.length) {
-      detail.push(`Litrage qui expliquerait le montant, un carburant à la fois (indicatif) : ${indicatifs.map(x => `${x.nom} environ ${litresFR(x.indicatif)} au lieu de ${litresFR(x.saisi)}`).join(' ; ')}. À vérifier sur le ticket pupitre.`);
-    }
-    detail.push(`Prix de vente utilisés : ${concernes.map(c => `${c.nom} ${formaterNombreFR(c.prix, 3)} €/L, actif depuis le ${dateFR(c.dateEffet)}`).join(' ; ')}.`);
+    // Les cartes du détail : tous les textes sont faits ici, la vue ne calcule rien et ne formate rien.
+    const cartes = {
+      attendu: eurosDepuisCentimes(attenduCts),
+      saisi: eurosDepuisCentimes(saisiCts),
+      ecart: signe + eurosDepuisCentimes(absCts),
+      ecartPourcent: pct ? '(' + signe + pct + ')' : null,
+      seuil: `Alerte au-delà de ${eurosDepuisCentimes(seuilCts)} (${formaterNombreFR(seuilPct, 0)} % du montant saisi, ${formaterNombreFR(seuilEur, 0)} € au minimum).`,
+      litrages: indicatifs.map(x => ({ cle: x.cle, nom: x.nom, indicatif: litresFR(x.indicatif), saisi: litresFR(x.saisi) })),
+      tarifs: concernes.map(c => ({ cle: c.cle, nom: c.nom, court: c.court, prix: formaterNombreFR(c.prix, 3) + ' €/L' })),
+      moisPrix: moisEnLettresFR(pm.mois),
+      majLe: jourMoisDepuisHorodatage(pm.maj_le, e.fuseau),
+    };
     return {
       etat: 'alerte', titre: 'Montant et litrages à vérifier', phrase,
-      consigne: 'Vous pouvez enregistrer et valider quand même.', detail,
+      consigne: 'Vous pouvez enregistrer et valider quand même.', cartes,
       montantAttenduCts: attenduCts, montantSaisiCts: saisiCts, ecartCts, seuilCts,
     };
   }
@@ -777,20 +798,65 @@
   const TEXTE_VOIR_DETAIL_COHERENCE = 'Voir le détail du calcul';
   const TEXTE_MASQUER_DETAIL_COHERENCE = 'Masquer le détail du calcul';
 
+  function ordreCatalogueCoherence(lignes) {
+    const rang = (cle) => CARBURANTS_COHERENCE.findIndex(c => c.cle === cle);
+    return (lignes || []).slice().sort((x, y) => rang(x.cle) - rang(y.cle));
+  }
+  // Pied du détail : « Prix du mois de décembre, enregistrés le 28/12 : GO 1,700 €/L · SP95 1,950 €/L ». Aucun nom de personne.
+  function rendrePrixDuMoisCoherenceHtml(c) {
+    const h = echapperHtml;
+    const lignes = ordreCatalogueCoherence(c.tarifs);
+    const tete = 'Prix du mois' + (c.moisPrix ? (/^[aeiou]/.test(c.moisPrix) ? " d'" : ' de ') + c.moisPrix : '') + (c.majLe ? ', enregistrés le ' + c.majLe : '');
+    return `<p class="coh-prix">${h(tete)} : ${lignes.map(t => h(t.court + ' ' + t.prix)).join(' \u00b7 ')}</p>`;
+  }
+
   /**
    * rendreBlocCoherenceHtml(resultat, idDetail) : le contenu du bloc (pas son conteneur), détail replié :
-   * lien `button` avec aria-expanded="false" et aria-controls, détail `hidden`. Chaîne vide si rien à dire.
+   * lien `button` avec aria-expanded="false" et aria-controls, détail `hidden` (trois cartes Attendu, Saisi, Écart avec son ⓘ, carte
+   * « Litrages possibles » dans l'ordre fixe du catalogue, pied « Tarifs en vigueur depuis le »). Chaîne vide si rien à dire.
    */
   function rendreBlocCoherenceHtml(res, idDetail) {
     if (!res || res.etat === 'non_applicable') return '';
     const h = echapperHtml;
     if (res.etat === 'coherent' || res.etat === 'impossible') return `<p class="coh-ligne">${h(res.texte)}</p>`;
-    const id = h(idDetail);
+    const id = h(idDetail), c = res.cartes;
+    const lignes = ordreCatalogueCoherence(c.litrages).map(x => `<li class="lit-ligne"><span class="lit-nom">${h(x.nom)}</span><span class="lit-val">\u2248 ${h(x.indicatif)}</span><span class="lit-saisi">saisi ${h(x.saisi)}</span></li>`).join('');
+    const carteLit = lignes
+      ? `<div class="coh-carte coh-carte-lit"><p class="coh-lib">Litrages possibles</p><ul class="lit-liste">${lignes}</ul><p class="coh-indic">Un seul carburant à la fois. Vérifiez le ticket pupitre.</p>${rendrePrixDuMoisCoherenceHtml(c)}</div>`
+      : `<div class="coh-carte coh-carte-lit">${rendrePrixDuMoisCoherenceHtml(c)}</div>`;
     return `<p class="coh-titre">${h(res.titre)}</p>`
       + `<p class="coh-phrase">${h(res.phrase)}</p>`
       + `<p class="coh-consigne">${h(res.consigne)}</p>`
       + `<button type="button" class="coh-lien" data-coh-lien aria-expanded="false" aria-controls="${id}">${h(TEXTE_VOIR_DETAIL_COHERENCE)}</button>`
-      + `<ul class="coh-detail" id="${id}" hidden>${res.detail.map(l => `<li>${h(l)}</li>`).join('')}</ul>`;
+      + `<div class="coh-detail" id="${id}" hidden>`
+      + `<div class="coh-cartes">`
+      + `<div class="coh-carte"><div class="coh-ligne-lib"><span class="coh-lib">Attendu</span></div><span class="coh-nb">${h(c.attendu)}</span></div>`
+      + `<div class="coh-carte"><div class="coh-ligne-lib"><span class="coh-lib">Saisi</span></div><span class="coh-nb">${h(c.saisi)}</span></div>`
+      + `<div class="coh-carte coh-carte-ecart"><div class="coh-ligne-lib"><span class="coh-lib">\u00c9cart</span><button type="button" class="coh-info" data-coh-info aria-expanded="false" aria-controls="${id}-seuil" aria-label="Pourquoi cette alerte : voir le seuil"><span class="coh-info-i" aria-hidden="true">i</span></button></div><span class="coh-nb coh-nb-ecart">${h(c.ecart)}</span>${c.ecartPourcent ? `<span class="coh-pct">${h(c.ecartPourcent)}</span>` : ''}</div>`
+      + `</div>`
+      + `<p class="coh-seuil" id="${id}-seuil" hidden>${h(c.seuil)}</p>`
+      + carteLit
+      + `</div>`;
+  }
+
+  /** basculerSeuilCoherence(bouton) : ouvre ou referme la phrase du seuil reliée au bouton ⓘ (aria-controls). Rend vrai si elle est ouverte. */
+  function basculerSeuilCoherence(bouton, forcerFermeture) {
+    if (!bouton || typeof bouton.getAttribute !== 'function') return false;
+    const doc = bouton.ownerDocument;
+    const cible = doc ? doc.getElementById(bouton.getAttribute('aria-controls')) : null;
+    if (!cible) return false;
+    const ouvre = !forcerFermeture && bouton.getAttribute('aria-expanded') !== 'true';
+    bouton.setAttribute('aria-expanded', ouvre ? 'true' : 'false');
+    if (ouvre) cible.removeAttribute('hidden'); else cible.setAttribute('hidden', '');
+    return ouvre;
+  }
+
+  /** fermerSeuilsCoherence(doc) : Échap referme toute phrase de seuil ouverte. Rend le nombre de phrases refermées. */
+  function fermerSeuilsCoherence(doc) {
+    if (!doc || typeof doc.querySelectorAll !== 'function') return 0;
+    let n = 0;
+    doc.querySelectorAll('[data-coh-info]').forEach(b => { if (b.getAttribute('aria-expanded') === 'true') { basculerSeuilCoherence(b, true); n++; } });
+    return n;
   }
 
   /** basculerDetailCoherence(lien) : ouvre ou referme le détail relié au lien (aria-controls). */
@@ -821,6 +887,6 @@
     renfortDepuisCellule,
     croisementsRenfortPoste,
     SEUIL_COHERENCE_LITRAGE_POURCENT, SEUIL_COHERENCE_LITRAGE_EUROS, CARBURANTS_COHERENCE,
-    controlerCoherenceLitrageMontant, rendreBlocCoherenceHtml, basculerDetailCoherence,
+    controlerCoherenceLitrageMontant, rendreBlocCoherenceHtml, basculerDetailCoherence, basculerSeuilCoherence, fermerSeuilsCoherence,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -37,7 +37,10 @@ if (!ref) {
       return cache[s];
     };
     const fautes = [];
-    pages.forEach(p => {
+    // REV-A (option B) : Anomalies du catalogue est GELÉE ; REV-0 (option B) : cinq pages gelées gardent leur ?v= (aucune n'est modifiée) pour nexus-desktop.js et nexus-theme.js.
+    const GELEES = ['NEXUS-Catalogue-Anomalies-v1.html'];
+    const GELEES_VUE = ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'NEXUS-Controle-Catalogue-v1.html'];
+    pages.filter(p => GELEES.indexOf(p) < 0 && GELEES_VUE.indexOf(p) < 0).forEach(p => {
       const baseHtml = gitOuNull(['show', 'origin/production:' + p]);
       if (baseHtml === null) return;
       const avant = versions(baseHtml), apres = versions(fs.readFileSync(path.join(D, p), 'utf8'));

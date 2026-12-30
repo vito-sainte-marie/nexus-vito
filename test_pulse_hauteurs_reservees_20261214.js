@@ -24,7 +24,7 @@ function verifier(src, dsk) {
   res.push(['l\'axe en attente rendu par la page a la même structure que les six fantômes', src.includes("a.classe === 'attente' ? '" + ghost)]);
   res.push(['le pied de carte est présent dès le squelette (lien vers Brief, texte « plus » vide)', /<div class="entreprise-footer">\s*<span id="entreprisePrioritesPlus"><\/span>\s*<a class="entreprise-brief-lien"/.test(carte)]);
   res.push(['le poste en cours réserve la hauteur du parcours du quart (104 px) dès son rendu, comme body:has(.am-parcours)', /body:has\(\.am-marqueur\) \.ap-poste\.am-poste\.am-parcours-attendu\{min-height:104px;\}/.test(src) && /body:has\(\.am-marqueur\):has\(\.am-parcours\) \.am-poste\{height:auto; min-height:104px;\}/.test(src) && /am-parcours-attendu/.test(src.slice(src.indexOf('function renderPrisePoste')))]);
-  const iBarre = dsk.indexOf('nexusRoleGestion().then((gestion) => (gestion ? nexusInstallerBarreMobile() : null))'), iBouton = dsk.indexOf('.then(poserBoutonVueBureau);');
+  const iBarre = dsk.indexOf('nexusRoleGestion().then((gestion) => { gestionPage = !!gestion; return gestion ? nexusInstallerBarreMobile() : null; })'), iBouton = dsk.indexOf('      poserBoutonVueBureau();');
   res.push(['le bouton flottant « Vue bureau » est posé après la barre mobile (il naît à sa place finale, plus de déplacement)', iBarre > 0 && iBouton > iBarre && (dsk.match(/poserBoutonVueBureau/g) || []).length === 2]);
   return res;
 }
@@ -40,7 +40,7 @@ const mutants = [
   ['le parcours n\'est plus réservé', (s) => s.replace('am-parcours-attendu{min-height:104px;}', 'am-parcours-attendu{}')],
 ];
 {
-  const m = DSK.replace('.then(poserBoutonVueBureau);', ';\n    poserBoutonVueBureau();'); if (m === DSK) throw new Error('mutant bouton sans effet');
+  const m = DSK.replace('    let gestionPage = false;', '    let gestionPage = false;\n      poserBoutonVueBureau();'); if (m === DSK) throw new Error('mutant bouton sans effet');
   ok(verifier(APP, m).some(([, c]) => !c), 'mutant « le bouton est posé avant la barre » : détecté');
 }
 for (const [nom, mut] of mutants) {

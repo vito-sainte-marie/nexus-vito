@@ -46,7 +46,7 @@ ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(css) && /var\(--hairline\)/.test(
 const avec = monde({ theme: THEME, desk: DESK }, true, null), sans = monde({ theme: THEME, desk: DESK }, false, null);
 const h1 = avec.w.__f.nexusSelecteurThemeHtml();
 ok(/class="nexus-selecteur-theme"/.test(h1) && /data-theme-reglage="sombre"/.test(h1) && /data-theme-reglage="jour"/.test(h1) && /data-theme-reglage="auto"/.test(h1), 'page avec thème : le menu partagé porte le sélecteur');
-ok(sans.w.__f.nexusSelecteurThemeHtml() === '', 'page sans nexus-theme.js : aucun sélecteur (jamais un réglage sans effet)');
+{ const x = sans.w.__f.nexusSelecteurThemeHtml(); ok(!/data-theme-reglage/.test(x) && /data-vue-bascule/.test(x) && />Affichage</.test(x), 'page sans nexus-theme.js : aucun bouton de thème (jamais un réglage sans effet), seulement le titre et la ligne de bascule (REV-0)'); }
 ok(/nexusInstallerSelecteurTheme\(sidebar\);/.test(DESK) && /const selecteurHtml = nexusSelecteurThemeHtml\(\);/.test(DESK), 'barre latérale ET feuille « Menu » appellent la même fonction');
 ok(/\.nexus-selecteur-theme\{display:none;\}/.test(css), 'barre latérale repliée en rail : le sélecteur est masqué');
 
@@ -65,8 +65,8 @@ ok(m4.boutons[1].pressed === 'true' && m4.boutons[0].pressed === 'false' && m4.b
 ok(T.DEBUT_JOUR === 6 && T.FIN_JOUR === 18 && T.themeAuto(5.99) === 'sombre' && T.themeAuto(6) === 'jour' && T.themeAuto(17.99) === 'jour' && T.themeAuto(18) === 'sombre', 'la règle « Auto » est inchangée : 6 h à 18 h');
 
 // 5. Le menu de Pulse se comporte comme avant.
-ok(/panneau\.innerHTML = NexusMenuAccueil\.html\(gs\) \+ \(typeof NexusTheme !== 'undefined' \? NexusTheme\.menuHtml\(\) : ''\);/.test(APP) && /NexusTheme\.brancherMenu\(panneau\)/.test(APP), 'menu hamburger de Pulse : même appel qu\'avant');
-ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\); NexusTheme\.brancherMenu\(aff\);/.test(APP), 'section Affichage de Pulse : même appel qu\'avant');
+ok(/panneau\.innerHTML = NexusMenuAccueil\.html\(gs\) \+ \(typeof NexusTheme !== 'undefined' \? NexusTheme\.menuHtml\(\{ vue: true \}\) : ''\);/.test(APP) && /NexusTheme\.brancherMenu\(panneau\)/.test(APP), 'menu hamburger de Pulse : même appel qu\'avant, plus la ligne de bascule (REV-0)');
+ok(/aff\.innerHTML = NexusTheme\.menuHtml\(\{ vue: true \}\); NexusTheme\.brancherMenu\(aff\);/.test(APP), 'section Affichage de Pulse : même appel qu\'avant, plus la ligne de bascule (REV-0)');
 
 // Mutants.
 const MUT = [

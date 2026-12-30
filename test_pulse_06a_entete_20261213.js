@@ -28,7 +28,7 @@ ok(entrees.length === 11, 'le ☰ de la gestion compte onze entrées, toutes cou
 ok(horsRegistre.length === 3 && /nexusAccesGestion/.test(D) && /window\.NexusMenuAccueil/.test(D) && !/href:\s*'NEXUS-/.test(D.replace(/const NEXUS_SIDEBAR_REPLI = [\s\S]*?\n\] \}\];\n/, '')), 'les trois accès hors registre sont lus dans NexusMenuAccueil, aucun lien recopié dans nexus-desktop.js')
 ok(/id="pulseChangerPoste" href="NEXUS-Prise-De-Poste-v1\.html"/.test(APP), '« Changer de poste » aussi dans le profil (lien, pas de redirection)');
 ok(/id="pulseDeconnexion"/.test(APP) && /data-acces', 'deconnexion'/.test(D), '« Se déconnecter » dans le profil et dans la feuille Menu');
-ok(/NexusTheme\.menuHtml\(\)/.test(APP) && /id="pulseAffichage"/.test(APP), 'le choix Sombre / Jour / Auto, qui vivait dans le ☰, est dans le profil');
+ok(/NexusTheme\.menuHtml\(\{ vue: true \}\)/.test(APP) && /id="pulseAffichage"/.test(APP), 'le choix Sombre / Jour / Auto, qui vivait dans le ☰, est dans le profil');
 
 // ---- ☰ retiré pour la gestion, conservé pour l'employé ----
 ok(/\/\/ monterMenuAccueil\(\{ estNiveauManager: true/.test(APP) && (APP.match(/\n\s*monterMenuAccueil\(/g) || []).length === 1, 'le ☰ n\'est plus monté pour la gestion ; l\'unique appel restant est celui de l\'employé');

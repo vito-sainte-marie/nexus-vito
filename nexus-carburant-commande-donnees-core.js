@@ -847,7 +847,10 @@
     // `non_calculable` sont exclus (Article 5/point 16 — jamais journaliser
     // une recommandation de "0 L" fictive quand NEXUS ne sait tout
     // simplement pas).
+    // DIR-1 : `options.ecrire === false` (Brief, Pulse) : consulter ne journalise rien. Carburants Pilotage ne passe pas l'option et écrit comme avant.
+    const journaliser = !(options && options.ecrire === false);
     carburantsActifs.forEach(carburant => {
+      if (!journaliser) return;
       const ev = evaluationsParCarburant[carburant];
       if (!ev || ev.etat === 'non_calculable') return;
       const recommandationL = (global_.commandeRecommandee && global_.commandeRecommandee.volumes[carburant] != null)
@@ -917,14 +920,18 @@
 
   // Valide une proposition (§31, "Valider la commande") — le manager
   // confirme qu'il commande réellement ce volume auprès du fournisseur.
-  async function validerCommande(client, commandeId, { validePar, volumes, total }) {
+  async function validerCommande(client, commandeId, { validePar, volumes, total, livraisonPrevueLe, aujourdhuiISO }) {
+    // La date de livraison prévue est obligatoire à la validation : sans elle le moteur ne compte pas la commande (risque de double commande).
+    const dateLiv = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise', message: 'Indiquez la date de livraison prévue.' };
+    if (aujourdhuiISO && dateLiv < aujourdhuiISO) return { ok: false, error: null, code: 'date_livraison_passee', message: 'La date de livraison ne peut pas être passée.' };
     // `statut` reste 'validee' même si le manager a ajusté les volumes
     // avant de confirmer (§31, "Modifier" puis "Valider la commande") — le
     // détail du changement vit dans `carburants` lui-même, jamais un statut
     // 'modifiee' séparé qui compliquerait inutilement le cycle de vie sans
     // information supplémentaire réelle (le volume final EST la source de
     // vérité, peu importe qu'il ait été ajusté avant validation).
-    const patch = { statut: 'validee', valide_par: validePar || null, valide_le: new Date().toISOString() };
+    const patch = { statut: 'validee', valide_par: validePar || null, valide_le: new Date().toISOString(), livraison_prevue_le: dateLiv };
     if (volumes) {
       const carburants = {};
       Object.entries(volumes).forEach(([c, v]) => { carburants[c] = { volumeL: v }; });
@@ -951,13 +958,18 @@
   // Enregistre une commande passée EN DEHORS de NEXUS (§33) — évite qu'une
   // recommandation persistante et incorrecte continue de s'afficher alors
   // qu'une commande a bien été passée par un autre canal.
-  async function enregistrerCommandeHorsNexus(client, siteId, { volumes, total, dateCommande, livraisonPrevueLe, createdBy }) {
+  async function enregistrerCommandeHorsNexus(client, siteId, { volumes, total, dateCommande, livraisonPrevueLe, createdBy, aujourdhuiISO }) {
+    // Une commande déjà passée sans date de livraison ne serait pas comptée par le moteur (risque de double commande) :
+    // la date est obligatoire, valide, et jamais dans le passé quand l'appelant donne la date du jour.
+    const dateLiv = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLiv)) return { ok: false, error: null, code: 'date_livraison_requise', message: 'Indiquez la date de livraison prévue.' };
+    if (aujourdhuiISO && dateLiv < aujourdhuiISO) return { ok: false, error: null, code: 'date_livraison_passee', message: 'La date de livraison ne peut pas être passée.' };
     const carburants = {};
     Object.entries(volumes || {}).forEach(([c, v]) => { carburants[c] = { volumeL: v }; });
     const { data, error } = await client.from('carburant_commandes').insert({
       site: siteId, statut: 'hors_nexus', source: 'hors_nexus', carburants, volume_total_l: total,
       confidence: 'fiable', proposee_le: dateCommande ? new Date(dateCommande).toISOString() : new Date().toISOString(),
-      livraison_prevue_le: livraisonPrevueLe || null, created_by: createdBy || null,
+      livraison_prevue_le: dateLiv, created_by: createdBy || null,
     }).select().single();
     if (error) { console.error('Enregistrement commande hors NEXUS:', error); return { ok: false, error }; }
     return { ok: true, commande: data };

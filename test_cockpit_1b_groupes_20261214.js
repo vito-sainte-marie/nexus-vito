@@ -138,7 +138,7 @@ function verifier(CK) {
     const Z = charger(CK, { PLANS_ACTION: PLANS, RISQUES_QUALIFIES_SITE: SIGNAUX }); Z.api.renderGroupes(); Z.api.majTuiles(Z.api.repartition()); Z.api.ouvrirGroupe('suivre', true); Z.api.majTuiles(Z.api.repartition());
     v('le choix du manager n\'est pas écrasé par un rendu suivant', Z.api.getOuvert().o === 'suivre');
     X.api.majTuiles(X.api.repartition());
-    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'agir')) && X.w.el('compte-organiser').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'organiser')) && X.w.el('compte-suivre').textContent !== '' && /Agir : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
+    v('tuiles : compte et libellé accessible', carteCompteur(X.w.el('briefMini').innerHTML, 'agir') === 2 && X.w.el('compte-agir').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'agir')) && X.w.el('compte-organiser').textContent === String(carteCompteur(X.w.el('briefMini').innerHTML, 'organiser')) && X.w.el('compte-suivre').textContent !== '' && /Interventions : 2 actions/.test(X.w.el('tuile-agir').getAttribute('aria-label')));
     // 5. clic : « Voir les N autres » et tuile
     const clic = X3.w.ecouteurs.click ? X3.w.ecouteurs.click[0] : null;
     v('un écouteur de clic gère les tuiles et « Voir les autres »', typeof clic === 'function');
@@ -205,7 +205,7 @@ function verifier(CK) {
   Object.keys(ATTENDU).forEach((g) => ATTENDU[g].forEach((id) => v('composant « ' + id + ' » dans le groupe ' + g + ', une seule fois', occ(panneau(g), new RegExp(id.replace(/\./g, '\\.'), 'g')) >= 1 && occ(corpsHtml, new RegExp('id="' + id + '"', 'g')) <= 1)));
   const ids = [...corpsHtml.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   v('aucun identifiant en double dans la page', new Set(ids).size === ids.length);
-  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue', 'titrePilotage', 'titreAgir', 'titreAgirNb', 'titreAgirMot'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
+  const ATTENDU_IDS = ['nexus-header', 'cockpitGroupes', 'briefMini', 'urgencesReserve', 'urgencesSection', 'groupesTuiles', 'cockpitLongue', 'titrePilotage', 'titreAgir', 'titreAgirNb'].concat(['agir', 'organiser', 'developper', 'suivre'].flatMap((g) => ['tuile-' + g, 'compte-' + g, 'aide-' + g, 'alerte-' + g, 'groupe-' + g]), Object.keys(ATTENDU).flatMap((g) => ATTENDU[g].filter((x) => !/\./.test(x))));
   const manquants = ATTENDU_IDS.filter((x) => !ids.includes(x)); v('chaque identifiant attendu existe (manquants : ' + manquants.join(', ') + ')', manquants.length === 0);
   const inattendus = ids.filter((x) => !ATTENDU_IDS.includes(x) && x !== 'toastOr' && !/^geste/.test(x)); v('aucun composant sans groupe (inattendus : ' + inattendus.join(', ') + ')', inattendus.length === 0);
   v('anciens conteneurs retirés : plansAction et risquesQualifiesSection', !/id="plansAction"|id="risquesQualifiesSection"/.test(corpsHtml));

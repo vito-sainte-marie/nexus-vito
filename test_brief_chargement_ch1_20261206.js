@@ -46,10 +46,10 @@ t('accessibilité : région annoncée par le composant, squelette masqué', () =
   assert.ok(/aria-busy/.test(S) && /annoncer/.test(S), 'annonce et aria-busy portés par le composant');
   assert.ok(/class="ch-squelette" aria-hidden="true"/.test(P));
 });
-t('Produits : même plancher qu\'avant ; durées par défaut communes (v1.2, 14/12/2026)', () => {
+t('Produits : plancher à 0 comme Pulse et le Brief (REV-A, 29/12/2026) ; durées par défaut communes (v1.2, 14/12/2026)', () => {
   const PR = lire('NEXUS-Produits-v1.html'), S = lire('nexus-skeleton.js'), R = lire('nexus-reveal.js');
   assert.ok(!/--m-d-count/.test(PR) && !/--m-d-reveal/.test(PR), 'Produits ne redéfinit aucun jeton de durée');
-  assert.ok(!/min:\s*0/.test(PR.match(/NexusSkeleton\.charge\([^\n]*/g).join('\n')), 'Produits garde le plancher par défaut');
+  assert.ok(/min:\s*0/.test(PR.match(/NexusSkeleton\.charge\([^\n]*/g).join('\n')), 'Produits passe min: 0 (attente minimale de 320 ms alignée sur Pulse et le Brief)');
   assert.ok(/T = \{ APPEAR: 300, MIN: 320, LONG: 5000 \}/.test(S) && /options\.min != null \? options\.min : T\.MIN/.test(S));
   assert.ok(/COUNT: 450/.test(R) && /D\.COUNT = jeton\('--m-d-count', D\.REVEAL\)/.test(R) && /REVEAL: 300/.test(R), 'repli : apparition 300 ms, compteur 450 ms (jetons communs)');
 });

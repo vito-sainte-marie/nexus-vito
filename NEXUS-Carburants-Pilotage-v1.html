@@ -17,7 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nexus-theme.js?v=20261214-1600"></script>
+<script defer src="nexus-formats-fr.js?v=20261229-1300"></script>
+<script src="nexus-theme.js?v=20261229-1200"></script>
 <script defer src="nexus-banniere-station.js"></script>
 <script defer src="nexus-build.js"></script>
 <script defer src="nexus-diag-perf.js?v=20261128-2000"></script>
@@ -27,15 +28,16 @@
 <script defer src="nexus-icones.js?v=20261220ico"></script>
 <script defer src="nexus-etats-conseiller.js"></script>
 <script defer src="nexus-badge-etat.js"></script>
-<script defer src="nexus-desktop.js?v=20261221-suivi-menu"></script>
+<script defer src="nexus-desktop.js?v=20261229-1200"></script>
 <script defer src="nexus-periodes.js?v=20260904-0104"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script defer src="nexus-carburant-commande-moteur.js?v=20261228-ponts-completion"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20261230-pont-couverture-2"></script>
 <!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
      et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
@@ -48,9 +50,9 @@
      INFORMATIF (jamais fusionné dans la fiabilité carburant) : doit donc
      être chargé avant nexus-carburant-commande-donnees.js. -->
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
-<script defer src="nexus-verify-moteur.js?v=20261229-coh"></script>
+<script defer src="nexus-verify-moteur.js?v=20261230-pm2"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261228-ponts"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-validation-date"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -82,6 +84,8 @@
        "À surveiller", jamais confondu avec l'ancien cyan. */
     --yellow:#E8C547; --yellow-dim:#3A3316;
     --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+    /* REV-B : couleurs d'identité des carburants (jamais des alertes). Nuit : les couleurs d'avant. Jour : voir :root[data-theme="jour"]. */
+    --carb-id-go:#F5D033; --carb-id-sp95:#34D399; --carb-id-gnr:#F0575A;
     /* Icône pompe à essence (14/08/2026, fournie par Frédéric) — encodée en
        base64 pour rester un fichier HTML autonome (aucun asset séparé à
        pousser en plus via GitHub Desktop). Utilisée comme masque CSS
@@ -217,11 +221,6 @@
   .carb-carte.statut-corriger{border-color:rgba(240,87,90,0.45);}
   .carb-carte.statut-surveiller{border-color:rgba(245,166,35,0.4);}
   .carb-nom{font-size:11.5px; font-weight:700; margin-bottom:9px; text-align:center;}
-  .carb-jauge{position:relative; width:34px; height:96px; border-radius:9px; background:var(--panel-raised); border:1px solid var(--hairline); overflow:hidden; margin-bottom:9px; box-shadow:inset 0 2px 6px rgba(0,0,0,0.35);}
-  .carb-jauge-remplissage{position:absolute; bottom:0; left:0; right:0; height:0%; border-radius:0 0 8px 8px; transition:height 1s cubic-bezier(.22,1,.36,1);}
-  .carb-jauge-remplissage::after{content:''; position:absolute; top:0; left:0; right:0; height:5px; background:rgba(255,255,255,0.22);}
-  .carb-jauge-marqueur{position:absolute; left:-4px; right:-4px; height:2px; background:var(--cyan); opacity:0.9;}
-  .carb-jauge-marqueur::before{content:''; position:absolute; right:-2px; top:-3px; width:0; height:0; border-style:solid; border-width:4px 0 4px 5px; border-color:transparent transparent transparent var(--cyan);}
   .carb-pct{font-family:var(--mono); font-size:13px; font-weight:700;}
   .carb-chiffres{font-family:var(--mono); font-size:11px; color:var(--text-mid); text-align:center; line-height:1.65; margin-top:7px;}
   .carb-chiffres .val{color:var(--text); font-weight:700; display:block; font-size:11px;}
@@ -280,6 +279,7 @@
   .cp-pont-titre{display:inline-flex; align-items:center; font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid var(--hairline); background:var(--panel); margin-bottom:6px; white-space:normal;}
   .commande-bandeau + .cp-pont{margin-top:8px;}
   .cp-pont-ligne{margin:2px 0; overflow-wrap:anywhere;}
+  .cp-pont-manque .cp-pont-ligne:first-child, .cp-commande-impossible .cp-pont-ligne:first-child{color:var(--red); font-weight:700;}
   .cp-pont-raison{margin:6px 0 0; color:var(--text-mid); font-size:11.5px;}
   .commande-pourquoi{font-size:11.5px; color:var(--text-mid); line-height:1.55; margin-bottom:10px; padding:9px 11px; background:var(--panel-raised); border-radius:10px;}
   .commande-ligne-carburant{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 10px; padding:8px 0; border-top:1px solid var(--hairline); font-size:11.5px;}
@@ -600,7 +600,7 @@
   }
   .carb-pct2{font-family:var(--mono); font-size:19px; font-weight:700; color:var(--text);}
   .carb-bar-piste{height:6px; border-radius:4px; background:var(--panel-raised); overflow:hidden; margin-bottom:11px; position:relative;}
-  .carb-bar-remplissage{height:100%; border-radius:4px; transition:width 1s cubic-bezier(.22,1,.36,1);}
+  .carb-bar-remplissage{height:100%; border-radius:4px;} /* REV-B animation : aucune transition CSS, la jauge est écrite par animerNiveaux() avec le pourcentage et les litres (un seul mouvement) */
   .carb-bar-marqueur{position:absolute; top:-3px; width:2px; height:12px; background:var(--cyan); opacity:0.9;}
   .carb-stat-row{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; column-gap:6px; padding:5px 0; font-size:11px;}
   .carb-stat-row + .carb-stat-row{border-top:1px solid var(--hairline);}
@@ -627,6 +627,8 @@
 
   /* ===== Refonte visuelle (Guardian 6723914835) : presentation seulement ===== */
   :root[data-theme="jour"]{--bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#5F6B78; --cyan:#0B7285; --green:#0B7A54; --amber:#B45309; --yellow:#8A6A00; --yellow-dim:#FEF3C7; --surf:#FFFFFF; --red-texte:#B42318;}
+  /* REV-B : couleurs d'identité plus foncées en Jour (contraste de la jauge ≥ 3:1 contre la piste) ; Nuit garde les couleurs d'avant. */
+  :root[data-theme="jour"]{--carb-id-go:#A67C00; --carb-id-sp95:#0E9F6E; --carb-id-gnr:#E0414B;}
   :root:not([data-theme="jour"]){--text-dim:#808C9B;}
   body.nexus-desktop .phone{max-width:1180px;}
   .header{--banniere-cadrage:60% 35%;--banniere-cadrage-tel:100% 55%}
@@ -766,6 +768,14 @@
   .carb-ventes-ligne.carb-ventes-moyenne{--teinte-moyenne:8%; position:relative; overflow:hidden; box-sizing:border-box; min-height:38px; margin:6px 0 2px; padding:0 12px; border-left:2px solid var(--carb-couleur, var(--cyan)); border-radius:10px;
     background:linear-gradient(90deg, color-mix(in srgb, var(--carb-couleur, var(--cyan)) var(--teinte-moyenne), transparent) 0, color-mix(in srgb, var(--carb-couleur, var(--cyan)) calc(var(--teinte-moyenne) * .3), transparent) 100%);}
   :root[data-theme="jour"] .carb-ventes-ligne.carb-ventes-moyenne{--teinte-moyenne:10%;}
+  /* REV-B : le pourcentage et les litres de la zone « Situation aujourd'hui » en Plex Sans à chiffres tabulaires (comme le Cockpit R2), graisse 600. Aucune taille ne change. */
+  /* Correctif de recette REV-B : nexus-carburants-mobile-polish-v2.js injecte à l'exécution `.carb-pct2{font-family:var(--mono)!important}` ; sans !important ici, la règle déclarée perdait contre la valeur calculée. Spécificité (0,2,0) contre (0,1,0) : seule cette règle de niveau passe en sans, les autres sélecteurs de ce script (écart, autonomie, tableau de stock, historique) restent en mono. */
+  .carb-bloc-niveau .carb-pct2, .carb-bloc-niveau .carb-litres{font-family:var(--sans) !important; font-variant-numeric:tabular-nums; font-weight:600;}
+  /* Arbitrage du gérant (Guardian 8191794998) : les valeurs de ventes et de contrôle des cartes passent en Plex Sans à chiffres tabulaires, comme les niveaux de cuve ; les petits titres de rubrique (.carb-bloc-titre) RESTENT en mono. !important et préfixe .carb-carte2 (0,3,0) pour passer devant .carb-stat-row .val de nexus-carburants-mobile-polish-v2.js (0,2,0, !important). Le poids de chaque ligne ne change pas. `.carb-autonomie-bloc .val`, `.stock-table td:not(:first-child)` et `.historique-pz-valeurs` ne sont PAS modifiés. */
+  .carb-carte2 .carb-stat-row .val, .carb-carte2 .carb-ventes-ligne .val{font-family:var(--sans) !important; font-variant-numeric:tabular-nums;}
+  /* Cuve sans mesure : le texte « Non mesuré », une piste rayée sans remplissage ; le repère théorique reste. */
+  .carb-bloc-niveau .carb-pct2.carb-nonmesure{font-size:17px; line-height:1.3; color:var(--text-mid);}
+  .carb-bar-piste.carb-bar-piste-absente{background:repeating-linear-gradient(135deg, var(--panel-raised) 0 4px, var(--hairline) 4px 6px);}
   .carb-ventes-ligne.carb-ventes-moyenne > span:first-child{color:var(--text);}
   .carb-ventes-ligne.carb-ventes-moyenne .val{font-size:15px; font-weight:700; color:var(--text);}
   .carb-ventes-ligne.carb-ventes-moyenne::after{content:''; position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--text) 9%, transparent) 50%, transparent 75%);}
@@ -1177,7 +1187,7 @@
   // sous-contrôle/à-surveiller/à-corriger). En hexadécimal (pas var())
   // pour que le dégradé `${couleur}CC` (légère transparence en bas de
   // jauge) reste une valeur CSS valide.
-  const COULEUR_JAUGE_CARBURANT = { go: '#F5D033', sp95: '#34D399', gnr: '#F0575A' };
+  const COULEUR_JAUGE_CARBURANT = { go: 'var(--carb-id-go)', sp95: 'var(--carb-id-sp95)', gnr: 'var(--carb-id-gnr)' };  // REV-B : variables (Nuit : mêmes valeurs qu'avant)
   const COULEUR_STATUT = {
     'Sous contrôle': { c: 'var(--green)', f: 'var(--green-dim)' },
     'À surveiller': { c: 'var(--amber)', f: 'var(--amber-dim)' },
@@ -1590,8 +1600,22 @@
 
   async function chargerEtRendreRattrapage() {
     const zone = document.getElementById('rattrapageZone');
-    const { jours } = await NexusCarburantDonnees.chargerJoursSansReleve(nexusClient, SITE_ID, todayISO());
+    const { jours: joursSansReleve } = await NexusCarburantDonnees.chargerJoursSansReleve(nexusClient, SITE_ID, todayISO());
+    // CARBURANT-JAUGEAGE-JOUR-FERME (fiche 782, option a) : un jour « Jour non travaillé » sans vente ni livraison reprend le niveau du relevé du
+    // lendemain (valeur DÉRIVÉE, rien n'est enregistré) et sort des jaugeages en attente. Repli : aucune dérivation, comportement inchangé.
+    const JF = window.NexusCarburantJourFerme;
+    const derivation = (JF && joursSansReleve.length) ? await JF.chargerDerivation(nexusClient, SITE_ID, joursSansReleve, todayISO()) : { resultats: {}, fuseau: null };
+    const joursDerives = joursSansReleve.filter(d => derivation.resultats[d] && derivation.resultats[d].etat === 'derive');
+    const jours = joursSansReleve.filter(d => joursDerives.indexOf(d) === -1);
+    const refusJours = jours.filter(d => derivation.resultats[d] && derivation.resultats[d].etat === 'refus_activite');
     const alerte = jours.length > 0;
+    if (JF && (joursDerives.length || refusJours.length)) JF.poserStyle(document);
+    const recents = joursDerives.slice(-3);
+    const blocDerives = joursDerives.length
+      ? recents.map(d => JF.htmlCarteDerivee(d, derivation.resultats[d], derivation.fuseau)).join('')
+        + (joursDerives.length > recents.length ? `<div class="rattrapage-texte">Et ${joursDerives.length - recents.length} autre${joursDerives.length - recents.length > 1 ? 's' : ''} jour${joursDerives.length - recents.length > 1 ? 's' : ''} non travaillé${joursDerives.length - recents.length > 1 ? 's' : ''}, niveau repris du relevé suivant.</div>` : '')
+      : '';
+    const blocRefus = refusJours.map(d => JF.htmlRefus(d)).join('');
 
     const chips = jours.map(iso =>
       `<a class="rattrapage-chip" href="NEXUS-Carburants-v1.html?date=${iso}"><span class="chip-dot"></span>${formaterDateFrCourt(iso)}</a>`
@@ -1603,7 +1627,9 @@
         <div class="rattrapage-chips">${chips}</div>
         <button type="button" class="lien-discret" id="btnRattrapageAutreDate" aria-expanded="false" aria-controls="rattrapageManuel">Choisir une autre date</button>
         <div class="rattrapage-texte">Ces jours n'ont pas encore de relevé enregistré, les écarts se recalculent automatiquement une fois complétés.</div>
+        ${blocRefus}
       </div>` : ''}
+      ${blocDerives}
       <div class="rattrapage-manuel-panneau" id="rattrapageManuel" hidden>
         <div class="rattrapage-manuel">
           <input type="date" id="rattrapageDateManuelle" max="${todayISO()}" aria-label="Date du relevé à corriger">
@@ -1799,6 +1825,97 @@
             ${couv}`;
   }
 
+  // REV-B : bloc « niveau » d'une cuve (pourcentage, litres, jauge). Présentation seulement : aucun calcul (pctStock et pctTheo viennent du moteur).
+  // Mesure ABSENTE (stock inconnu, pctStock et litres nuls) : le texte « Non mesuré » remplace les deux tirets, piste rayée sans remplissage, repère théorique gardé s'il existe.
+  // Mesure NULLE (cuve vide, stock = 0) : « 0 % » et « 0 L », jauge à zéro ; ce n'est JAMAIS « Non mesuré ».
+  function htmlNiveauCuve(pctStock, pctTheo, stockAffiche, couleurCarb) {
+    const absente = pctStock == null && stockAffiche == null;
+    const repere = pctTheo != null ? `<div class="carb-bar-marqueur" style="left:${Math.round(pctTheo * 100)}%;"></div>` : '';
+    const tete = absente
+      ? `<div class="carb-pct2 carb-nonmesure">Non mesuré</div>`
+      : `<div class="carb-pct2">${pctStock != null ? `<span class="carb-pct-num">${Math.round(pctStock * 100)}</span><span class="carb-pct-signe">%</span>` : '—'}</div>
+            <div class="carb-litres">${fmtL(stockAffiche)}</div>`;
+    const piste = absente
+      ? `<div class="carb-bar-piste carb-bar-piste-absente">${repere}</div>`
+      : `<div class="carb-bar-piste">
+            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:${pctStock != null ? Math.round(pctStock * 100) : 0}%; background:${couleurCarb};"></div>
+            ${repere}
+          </div>`;
+    const libelleSr = absente ? '' : ` role="group" aria-label="Niveau : ${pctStock != null ? Math.round(pctStock * 100) + ' %, ' : ''}${fmtL(stockAffiche)}"`;
+    return `<div class="carb-bloc carb-bloc-niveau"${libelleSr}>
+          <div class="carb-carte2-tete">
+            <div class="carb-icon-circle"></div>
+            ${tete}
+          </div>
+          ${piste}
+          </div>`;
+  }
+
+  // REV-B animation (fiche docs/conception/rev-b-animation-fiche.md) : à l'ouverture, pourcentage, litres et jauge sont à leur valeur réelle ;
+  // après un relevé qui change, les trois passent ensemble de l'ancienne valeur à la nouvelle en 450 ms au plus, sur UNE progression par image.
+  // Présentation seulement : aucune donnée, aucun calcul (pct et litres viennent du moteur). Mémoire dans la page, jamais persistée.
+  const NIVEAUX_MONTRES = {};
+  let NIVEAUX_EN_COURS = [];
+  let NIVEAUX_RAF = null;
+  function niveauxMouvementReduit() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function niveauxDureeMs() {
+    let d = 450;
+    try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-d-count')); if (!isNaN(v) && v > 0) d = v; } catch (e) { /* repli */ }
+    return Math.min(450, d);
+  }
+  function niveauMesure(n) { return !!n && n.pct != null && n.litres != null && n.cap > 0; }
+  function niveauCoherent(n) { return niveauMesure(n) && Math.abs(100 * n.litres / n.cap - Math.round(100 * n.pct)) <= 1; }
+  function niveauxEcrire(c, e) {
+    const p = Math.round(100 * (c.av.pct + (c.ap.pct - c.av.pct) * e));
+    const l = c.av.litres + (c.ap.litres - c.av.litres) * e;
+    c.elPct.textContent = String(p);
+    c.elLitres.textContent = fmtL(l);
+    c.elBarre.style.width = p + '%';
+  }
+  function niveauxTerminer(c) {
+    niveauxEcrire(c, 1);
+    c.elPct.parentNode.removeAttribute('aria-hidden');
+    c.elLitres.removeAttribute('aria-hidden');
+  }
+  function niveauxImage() {
+    NIVEAUX_RAF = null;
+    const maintenant = performance.now();
+    const fin = niveauxMouvementReduit() || document.hidden;
+    NIVEAUX_EN_COURS = NIVEAUX_EN_COURS.filter(c => {
+      const t = (maintenant - c.t0) / c.duree;
+      if (fin || t >= 1) { niveauxTerminer(c); return false; }
+      niveauxEcrire(c, 1 - Math.pow(1 - Math.max(0, t), 3));
+      return true;
+    });
+    if (NIVEAUX_EN_COURS.length) NIVEAUX_RAF = requestAnimationFrame(niveauxImage);
+  }
+  function animerNiveaux(zone, niveaux) {
+    NIVEAUX_EN_COURS = [];
+    const anime = !niveauxMouvementReduit() && !document.hidden;
+    const lancees = [];
+    niveaux.forEach(ap => {
+      const av = NIVEAUX_MONTRES[ap.cle];
+      NIVEAUX_MONTRES[ap.cle] = { pct: ap.pct, litres: ap.litres, cap: ap.cap };
+      if (!anime || !niveauMesure(av) || !niveauMesure(ap) || av.cap !== ap.cap) return;
+      if (!niveauCoherent(av) || !niveauCoherent(ap)) return;
+      if (Math.round(100 * av.pct) === Math.round(100 * ap.pct) && Math.round(av.litres) === Math.round(ap.litres)) return;
+      const carte = zone.querySelector('[data-niveau-cle="' + ap.cle + '"]');
+      const elPct = carte && carte.querySelector('.carb-pct-num'), elLitres = carte && carte.querySelector('.carb-litres'), elBarre = carte && carte.querySelector('.carb-bar-remplissage');
+      if (!elPct || !elLitres || !elBarre) return;
+      lancees.push({ av: av, ap: ap, elPct: elPct, elLitres: elLitres, elBarre: elBarre, t0: 0, duree: niveauxDureeMs() });
+    });
+    if (!lancees.length) return;
+    const t0 = performance.now();
+    lancees.forEach(c => {
+      c.t0 = t0;
+      c.elPct.parentNode.setAttribute('aria-hidden', 'true');
+      c.elLitres.setAttribute('aria-hidden', 'true');
+      niveauxEcrire(c, 0);
+    });
+    NIVEAUX_EN_COURS = lancees;
+    if (NIVEAUX_RAF == null) NIVEAUX_RAF = requestAnimationFrame(niveauxImage);
+  }
+
   function renderSituation(ctx) {
     const zone = document.getElementById('situationZone');
     const legende = document.getElementById('jaugeLegende');
@@ -1808,11 +1925,13 @@
       return;
     }
     const M = NexusCarburantMoteur;
+    const niveauxCartes = [];
     const cartes = M.CLES_CARBURANT.filter(cle => ctx.cuvesConfig[cle] && ctx.cuvesConfig[cle].actif).map(cle => {
       const cfg = ctx.cuvesConfig[cle];
       const r = ctx.parCarburant[cle];
       const capacite = M.capaciteTotale(cfg.cuves);
       const pctStock = M.pourcentageRemplissage(r.stockPhysiqueAffiche, capacite);
+      niveauxCartes.push({ cle: cle, pct: pctStock, litres: r.stockPhysiqueAffiche, cap: capacite });
       const pctTheo = M.pourcentageRemplissage(r.theorique, capacite);
       const autonomie = ctx.autonomiesParCarburant[cle];
       // 27/08/2026, refonte qualitative demandée par Frédéric (point 3) :
@@ -1908,19 +2027,9 @@
         : (r.referencePhysiqueSource === 'ouverture' ? "jaugeage d'ouverture" : null);
       const refHeureTxt = formaterDateHeureFr(r.referencePhysiqueHeure);
       return `
-        <div class="carb-carte2 ${classeStatutCarte(r.statut)}" style="--carb-couleur:${couleurCarb}; cursor:pointer;" title="${detailCuves} — capacité ${capacite.toLocaleString('fr-FR')} L — voir le relevé de contrôle" data-releve-controle="${cle}" tabindex="0">
+        <div class="carb-carte2 ${classeStatutCarte(r.statut)}" data-niveau-cle="${cle}" style="--carb-couleur:${couleurCarb}; cursor:pointer;" title="${detailCuves} — capacité ${capacite.toLocaleString('fr-FR')} L — voir le relevé de contrôle" data-releve-controle="${cle}" tabindex="0">
           <div class="carb-carte2-titre"><span class="carb-carte2-nom"><span class="carb-pastille-ronde" aria-hidden="true"></span>${COURT_CARBURANT[cle]}</span>${refTxt ? `<span class="carb-ref-court" title="Référence physique : ${refTxt}">${refTxt === 'jaugeage post-livraison' ? 'Livraison' : 'Ouverture'}${refHeureTxt ? ` · ${refHeureTxt.replace(' à ', ' ')}` : ''}</span>` : ''}</div>
-          <div class="carb-bloc carb-bloc-niveau">
-          <div class="carb-carte2-tete">
-            <div class="carb-icon-circle"></div>
-            <div class="carb-pct2">${pctStock != null ? `<span class="carb-pct-num">${Math.round(pctStock * 100)}</span><span class="carb-pct-signe">%</span>` : '—'}</div>
-            <div class="carb-litres">${fmtL(r.stockPhysiqueAffiche)}</div>
-          </div>
-          <div class="carb-bar-piste">
-            <div class="carb-bar-remplissage" data-pct="${pctStock != null ? Math.round(pctStock * 100) : 0}" style="width:0%; background:${couleurCarb};"></div>
-            ${pctTheo != null ? `<div class="carb-bar-marqueur" style="left:${Math.round(pctTheo * 100)}%;"></div>` : ''}
-          </div>
-          </div>
+          ${htmlNiveauCuve(pctStock, pctTheo, r.stockPhysiqueAffiche, couleurCarb)}
           <div class="carb-bloc carb-bloc-ventes">${htmlBlocVentes(cle, ctx)}</div>
           <div class="carb-bloc carb-bloc-controle"><div class="carb-bloc-titre">Contrôle du jour</div>
           <div class="carb-stat-row"><span class="lbl">Théorique</span><span class="val">${fmtL(r.theorique)}</span></div>
@@ -2010,13 +2119,8 @@
         toggleInfoRapprochement(bouton.dataset.rapprochementInfo, bouton);
       });
     });
-    // Anime le remplissage après le premier paint (transition CSS déjà
-    // posée sur height, mais partir de 0% puis appliquer la vraie valeur
-    // juste après force le navigateur à jouer la transition plutôt que
-    // d'afficher directement la valeur finale).
-    requestAnimationFrame(() => {
-      zone.querySelectorAll('.carb-bar-remplissage').forEach(el => { el.style.width = `${el.dataset.pct}%`; });
-    });
+    // REV-B animation : le niveau est déjà écrit à sa valeur réelle ; il ne bouge que si le relevé a changé depuis le dernier rendu.
+    animerNiveaux(zone, niveauxCartes);
   }
 
   // CAR-UX-01 (17/08/2026, cahier recette UI/UX) : statut du relevé du
@@ -2601,17 +2705,39 @@ function htmlEtatCommande(cle, opts) {
     const evs = Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.avantPont);
     const pont = evs.length ? evs[0].avantPont : null;
     const anticipation = evs.some(ev => ev.avantPont.anticipation);
+    // DIR-4d : rien n'est commandable aujourd'hui (commande impossible, aucun litre recommandé) : le bloc garde le titre et la période sans livraison,
+    // il ne dit plus « Commander … avant 11 h » ni « Au plus tard … » ; les dates de la prochaine possibilité sont dans le message de tête.
+    const sansCommandePossible = !!(ctx.commandeImpossible && Object.keys(ctx.commandeImpossible).length && !ctx.commandeRecommandee);
     const dateTexte = iso => formaterDateFrAvecJour(iso);
-    let html = '';
+    // DIR-4d : en TÊTE du bloc, jamais replié, texte échappé. Les constats (manque de couverture du pont, commande impossible) et leurs
+    // phrases viennent du moteur (ctx.manqueCouverturePontL, ctx.commandeImpossible, libelleCouverturePont, libellesCommandeImpossible) : aucun
+    // second calcul ni second texte ici. Le nom du carburant n'est ajouté que lorsqu'il y en a plusieurs à la fois.
+    const moteurCP = (typeof NexusCarburantCommandeMoteur !== 'undefined') ? NexusCarburantCommandeMoteur : null;
+    const plusieursCarburants = Object.keys(ctx.parCarburant || {}).length > 1;
+    const nomCP = cle => (plusieursCarburants ? ((moteurCP && moteurCP.nomCarburantMessage) ? moteurCP.nomCarburantMessage(cle) : null) : null);
+    const constatsHTML = !moteurCP ? '' : [
+      ...Object.entries(ctx.manqueCouverturePontL || {}).map(([cle, c]) => {
+        const phrase = moteurCP.libelleCouverturePont ? moteurCP.libelleCouverturePont(c, nomCP(cle)) : null;
+        return phrase ? `<div class="cp-pont cp-pont-manque" role="status"><div class="cp-pont-ligne">${escCP(phrase)}</div></div>` : '';
+      }),
+      ...Object.entries(ctx.commandeImpossible || {}).map(([cle, ci]) => {
+        const phrases = moteurCP.libellesCommandeImpossible ? moteurCP.libellesCommandeImpossible(ci, nomCP(cle)) : null;
+        return phrases ? `<div class="cp-pont cp-commande-impossible" role="status"><div class="cp-pont-ligne">${escCP(phrases[0])}</div><div class="cp-pont-ligne">${escCP(phrases[1])}</div></div>` : '';
+      }),
+    ].join('');
+    // Commande en cours enregistrée sans date de livraison : le moteur ne la compte pas (motif date_inconnue). Une ligne par carburant,
+    // lue dans l'évaluation (aucun recalcul). Aucun moyen de corriger la date d'une commande existante dans le code : texte seul.
+    let html = constatsHTML + Object.entries(ctx.parCarburant || {}).filter(([, ev]) => ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
+      .map(([cle, ev]) => `<div class="cp-pont cp-commande-sans-date">Commande de ${escCP(fmtL(ev.commandeEnCoursComptee.volumeL))} ${escCP(NOM_CARBURANT[cle] || cle)} sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.</div>`).join('');
     if (pont) {
       const premierSansLivraison = (() => { const d = new Date(pont.livraisonDernierISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
       const dernierSansLivraison = (() => { const d = new Date(pont.livraisonApresPontISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
       const conseil = pont.jourConseilleISO;
       html += `<div class="cp-pont" id="cpPontBloc">
         <span class="cp-pont-titre">Dernier créneau avant ${dateTexte(pont.livraisonApresPontISO)}</span>
-        ${anticipation && conseil ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
-        <div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>
-        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
+        ${anticipation && conseil && !sansCommandePossible ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
+        ${sansCommandePossible ? '' : `<div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>`}
+        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil && !sansCommandePossible ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
       </div>`;
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
@@ -2674,10 +2800,13 @@ function htmlEtatCommande(cle, opts) {
     const clesOptimRetenues = ctx.optimisation && ctx.optimisation.volumesRetenus ? Object.keys(ctx.optimisation.volumesRetenus) : [];
     const cleRef = clesRecommandees[0] || clesOptimRetenues[0] || Object.keys(ctx.parCarburant || {})[0];
     const evRef = cleRef ? ctx.parCarburant[cleRef] : null;
-    const motifPrincipal = evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
-    const motifOptim = ctx.optimisation && ctx.optimisation.motif ? ctx.optimisation.motif : null;
+    // DIR-4d : carburant en « commande impossible » et rien de recommandé : aucune phrase ne dit « à commander » ni « commander maintenant ».
+    // Le message de tête (moteur) donne la prochaine possibilité avec SES dates ; on n'affiche ni la date limite, ni la livraison prévue, ni le motif d'attente.
+    const refImpossible = !!(ctx.commandeImpossible && cleRef && ctx.commandeImpossible[cleRef] && !ctx.commandeRecommandee);
+    const motifPrincipal = !refImpossible && evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
+    const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
     const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ')
-      || (ctx.optimisation && ctx.optimisation.motif ? ctx.optimisation.motif : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
+      || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
 
     // Décision lisible en une seconde (25/08/2026, retour de Frédéric) —
     // date limite de commande et date de livraison affichées SÉPARÉMENT,
@@ -2700,7 +2829,7 @@ function htmlEtatCommande(cle, opts) {
     // Mêmes champs sources (`dateEffective`/`livraisonISO` du scénario),
     // aucun second calcul de date (Article 11).
     const enRegimeTransition = regimeCarte && (regimeCarte.cle === 'PONT_DE_FIN_DE_MOIS' || regimeCarte.cle === 'APPROCHE_FIN_DE_MOIS');
-    const dateLimiteTxt = evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.dateEffective && ctx.config && ctx.config.cutoff_heure
+    const dateLimiteTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.dateEffective && ctx.config && ctx.config.cutoff_heure
       ? `${enRegimeTransition ? 'Commande de transition' : 'À commander'} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.dateEffective)} avant ${ctx.config.cutoff_heure}` : null;
     // CORRECTIF 28/08/2026 (retour de Frédéric, capture d'écran réelle du
     // 31/08/2026 encore en août — "erreur de logique métier") : "(nouveau
@@ -2715,7 +2844,7 @@ function htmlEtatCommande(cle, opts) {
     const livraisonNouveauMois = (typeof NexusCarburantCommandeMoteur !== 'undefined' && NexusCarburantCommandeMoteur.livraisonChangeDeMois && evRef && evRef.scenarioMaintenant)
       ? NexusCarburantCommandeMoteur.livraisonChangeDeMois(evRef.scenarioMaintenant.dateEffective, evRef.scenarioMaintenant.livraisonISO)
       : false;
-    const livraisonPrevueTxt = evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
+    const livraisonPrevueTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
       ? `Livraison prévue${livraisonNouveauMois ? ' (nouveau mois)' : ''} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.livraisonISO)}` : null;
     const metaHTML = [dateLimiteTxt, livraisonPrevueTxt].filter(Boolean)
       .map(t => `<div class="commande-ligne-detail" style="margin:0 0 2px;">${t}</div>`).join('');
@@ -2899,8 +3028,8 @@ function htmlEtatCommande(cle, opts) {
 
     const totalHTML = ctx.commandeRecommandee
       ? `<div class="commande-total"><span>Total</span><span>${fmtL(ctx.commandeRecommandee.total)}</span></div>`
-      : (ctx.optimisation && ctx.optimisation.decision === 'insuffisant_meme_optimise'
-        ? `<div class="section-note" style="margin:6px 0 0; padding:0;">${ctx.optimisation.motif}</div>`
+      : (ctx.optimisation && ctx.optimisation.decision === 'insuffisant_meme_optimise' && (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null)
+        ? `<div class="section-note" style="margin:6px 0 0; padding:0;">${escCP((ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null))}</div>`
         : '');
 
     const boutonHTML = ctx.commandeRecommandee && etatConfirmationDe(ctx) !== 'confirmee'
@@ -3160,7 +3289,7 @@ function htmlEtatCommande(cle, opts) {
   function construirePourquoiFiche(ctx, cleRef) {
     const evRef = cleRef ? ctx.parCarburant[cleRef] : null;
     const motifPrincipal = evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
-    const motifOptim = ctx.optimisation && ctx.optimisation.motif ? ctx.optimisation.motif : null;
+    const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
     return [motifPrincipal, motifOptim].filter(Boolean).join(' ')
       || 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.';
   }
@@ -3230,6 +3359,11 @@ function htmlEtatCommande(cle, opts) {
         </select>
         <textarea id="ficheMotifTexte" placeholder="Précision (optionnel)" style="width:100%; min-height:50px; padding:9px; border-radius:8px; background:var(--panel-raised); border:1px solid var(--hairline); color:var(--text); font-size:12px; font-family:var(--sans);"></textarea>
       </div>
+      <div class="controle-ligne" style="margin-top:12px;">
+        <label for="ficheHorsNexusLivraison" style="font-size:11px; color:var(--text-dim);">Date de livraison prévue</label>
+        <input type="date" id="ficheHorsNexusLivraison" min="${todayISO()}" value="${evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO && evRef.scenarioMaintenant.livraisonISO >= todayISO() ? evRef.scenarioMaintenant.livraisonISO : ''}" style="min-height:44px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; color:var(--text); padding:0 8px;">
+      </div>
+      <div class="controle-statut-rapport statut-erreur" id="ficheHorsNexusLivraisonErreur" role="alert" hidden></div>
       <div class="controle-modal-actions">
         <button type="button" class="controle-modal-btn" id="btnValiderFicheCommande">Valider la commande</button>
         <button type="button" class="controle-modal-btn secondaire" id="btnReporterFicheCommande">Reporter</button>
@@ -3239,6 +3373,7 @@ function htmlEtatCommande(cle, opts) {
 
     document.getElementById('btnFermerFicheCommande').addEventListener('click', fermerControleModal);
     modal.querySelectorAll('.commande-fiche-input').forEach(inp => inp.addEventListener('input', recalculerTotalFiche));
+    brancherEffacementErreurDateFiche();
     document.getElementById('btnValiderFicheCommande').addEventListener('click', () => validerFicheCommande(ctx));
     document.getElementById('btnReporterFicheCommande').addEventListener('click', () => confirmerReportFicheCommande(ctx));
     document.getElementById('lienFicheHorsNexus').addEventListener('click', (e) => { e.preventDefault(); enregistrerFicheHorsNexus(ctx); });
@@ -3298,6 +3433,9 @@ function htmlEtatCommande(cle, opts) {
   async function validerFicheCommande(ctx) {
     const { volumes, total } = lireVolumesFiche();
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
+    // La date de livraison prévue est obligatoire : refus AVANT toute écriture, la saisie reste en place.
+    const dateLiv = lireDateLivraisonHorsNexus('ficheHorsNexusLivraison');
+    if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }
     const btn = document.getElementById('btnValiderFicheCommande');
     if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement…'; }
     const creation = await creerPropositionDepuisFiche(ctx, volumes, total);
@@ -3307,8 +3445,14 @@ function htmlEtatCommande(cle, opts) {
       return;
     }
     const validation = await NexusCarburantCommandeDonnees.validerCommande(nexusClient, creation.commande.id, {
-      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total,
+      validePar: MANAGER_COURANT ? MANAGER_COURANT.id : null, volumes, total, livraisonPrevueLe: dateLiv.date, aujourdhuiISO: todayISO(),
     });
+    if (validation && validation.message) {
+      signalerErreurDateFiche(validation.message);
+      afficherStatutFiche(validation.message, 'erreur');
+      if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
+      return;
+    }
     if (!validation || !validation.ok) {
       afficherStatutFiche('Proposition enregistrée mais la validation a échoué — à confirmer manuellement.', 'erreur');
       if (btn) { btn.disabled = false; btn.textContent = 'Réessayer la validation'; }
@@ -3367,10 +3511,17 @@ function htmlEtatCommande(cle, opts) {
       volumes = saisie.volumes; total = saisie.total; livraisonPrevueLe = saisie.livraisonPrevueLe;
     }
     if (total <= 0) { afficherStatutFiche('Volume total invalide.', 'erreur'); return; }
+    if (!sansProposition) {
+      // Après une proposition : la date se saisit dans la fiche, comme dans le chemin direct.
+      const dateLiv = lireDateLivraisonHorsNexus('ficheHorsNexusLivraison');
+      if (dateLiv.erreur) { afficherStatutFiche(dateLiv.erreur, 'erreur'); return; }
+      livraisonPrevueLe = dateLiv.date;
+    }
     const resultat = await NexusCarburantCommandeDonnees.enregistrerCommandeHorsNexus(nexusClient, SITE_ID, {
       volumes, total, createdBy: MANAGER_COURANT ? MANAGER_COURANT.id : null,
-      ...(livraisonPrevueLe ? { livraisonPrevueLe } : {}),
+      livraisonPrevueLe, aujourdhuiISO: todayISO(),
     });
+    if (resultat && resultat.message) { afficherStatutFiche(resultat.message, 'erreur'); return; }
     if (resultat && resultat.ok) {
       afficherStatutFiche(`✓ Commande hors NEXUS enregistrée — ${fmtL(total)}.`, 'ok');
       setTimeout(fermerControleModal, 1800);
@@ -3433,6 +3584,44 @@ function htmlEtatCommande(cle, opts) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { erreur: 'Indiquez la date de livraison prévue.' };
     if (date < todayISO()) return { erreur: 'La date de livraison ne peut pas être passée.' };
     return { volumes, total, livraisonPrevueLe: date };
+  }
+
+  // Date de livraison d'une commande déjà passée : obligatoire (sans elle le moteur ne la compte pas, risque de double commande).
+  function lireDateLivraisonHorsNexus(idChamp) {
+    const champ = document.getElementById(idChamp);
+    const date = champ ? champ.value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { signalerErreurDateFiche('Indiquez la date de livraison prévue.'); return { erreur: 'Indiquez la date de livraison prévue.' }; }
+    if (date < todayISO()) { signalerErreurDateFiche('La date de livraison ne peut pas être passée.'); return { erreur: 'La date de livraison ne peut pas être passée.' }; }
+    return { date };
+  }
+
+  // Refus sur la date de livraison de la fiche : message SOUS le champ (relié par aria-describedby, aria-invalid), focus et défilement
+  // doux (sans animation si le mouvement réduit est demandé). Le même champ sert à « Valider la commande » et au lien hors NEXUS.
+  function signalerErreurDateFiche(message) {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (!champ || !zone) return;
+    zone.textContent = message;
+    zone.hidden = false;
+    champ.setAttribute('aria-invalid', 'true');
+    champ.setAttribute('aria-describedby', 'ficheHorsNexusLivraisonErreur');
+    if (champ.focus) champ.focus();
+    if (champ.scrollIntoView) champ.scrollIntoView({ block: 'center', behavior: niveauxMouvementReduit() ? 'auto' : 'smooth' });
+  }
+  function effacerErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    const zone = document.getElementById('ficheHorsNexusLivraisonErreur');
+    if (zone) { zone.textContent = ''; zone.hidden = true; }
+    if (champ) { champ.removeAttribute('aria-invalid'); champ.removeAttribute('aria-describedby'); }
+  }
+  // Le message disparaît dès qu'une date valide est saisie. Un seul branchement par champ (le champ est recréé à chaque affichage de la fiche).
+  function brancherEffacementErreurDateFiche() {
+    const champ = document.getElementById('ficheHorsNexusLivraison');
+    if (!champ || champ.dataset.erreurBranchee === '1') return;
+    champ.dataset.erreurBranchee = '1';
+    const maj = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(champ.value) && champ.value >= todayISO()) effacerErreurDateFiche(); };
+    champ.addEventListener('input', maj);
+    champ.addEventListener('change', maj);
   }
 
   function ouvrirFicheHorsNexus() {

@@ -38,7 +38,10 @@ async function essayer(D, nom, opts) {
   const chargeGlobal = await D.chargerCandidatsRappels(enCharge(), 'site-fictif', { signalerErreur: true });
   ok(Array.isArray(chargeGlobal) && chargeGlobal.length === 0, 'une lecture réussie mais vide ne lève rien, même avec l\'option : « vide » reste distinct de « en erreur »');
   ok(/chargerProduitsBrut\(client, siteId, opts\)/.test(SRC) && /if \(opts && opts\.signalerErreur\) o\.signalerErreur = true;/.test(SRC) && /if \(opts && opts\.partage\) o\.partage = true;/.test(SRC), 'chargerProduitsBrut ne transmet `partage` que si l\'appelant le demande (lot 2b : Cockpit seulement ; Brief et Pulse inchangés)');
-  ok(!/signalerErreur/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-Brief-v1.html'), 'utf8')) && !/signalerErreur/.test(fs.readFileSync(path.join(__dirname, 'NEXUS-App-v1.html'), 'utf8')), 'Brief et Pulse n\'utilisent pas l\'option : leur comportement est inchangé');
+  // DIR-1 : le Brief lit désormais ses signaux de risque avec `signalerErreur` (chargerSignauxSite, autre module : nexus-risques-donnees.js). L'option du Conseiller
+  // (chargerCandidats*) reste inutilisée par Brief et Pulse : on retire la lecture des signaux avant de chercher l'option.
+  const sansSignauxRisque = f => fs.readFileSync(path.join(__dirname, f), 'utf8').split("chargerSignauxSite(nexusClient, SITE_ACTUEL, { statut: 'surveille', signalerErreur: true })").join('');
+  ok(!/signalerErreur/.test(sansSignauxRisque('NEXUS-Brief-v1.html').replace(/lectureSignauxOk[^\n]*\n/g, '').replace(/`signalerErreur`/g, '')) && !/signalerErreur/.test(sansSignauxRisque('NEXUS-App-v1.html')), 'Brief et Pulse n\'utilisent pas l\'option du Conseiller : leur comportement est inchangé (hors lecture des signaux de risque du Brief, DIR-1)');
   // Mutants.
   const M = [
     ['l\'option est ignorée', SRC.split('opts && opts.signalerErreur').join('false'), async (D2) => (await essayer(D2, 'chargerCandidatsCaisse', { signalerErreur: true })).ok === false],

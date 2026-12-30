@@ -79,6 +79,20 @@
 
 @media print{.nsk-sec,.nsk-sec *,.nsk-sec *::before,.nsk-sec *::after{animation:none!important;transition:none!important}}
 
+/* Socle REV-A (29/12/2026, option B) : sur une page qui porte <html data-reveal-socle>, le mouvement réduit coupe TOUT : aucun fondu, aucune transition.
+   Référentiel section 11, règle 6 : « aucune animation, la valeur finale tout de suite ». Sans l'attribut (Anomalies, gelée), les règles ci-dessus restent seules. */
+@media (prefers-reduced-motion:reduce){
+  :root[data-reveal-socle] .nsk-sec>.nsk-body,
+  :root[data-reveal-socle] .nsk>*,
+  :root[data-reveal-socle] .nsk::before,
+  :root[data-reveal-socle] .nsk-sec[data-state=partial] .nsk::before,
+  :root[data-reveal-socle] .nsk-sec[data-state=ready] .nsk::before{transition:none!important}
+  :root[data-reveal-socle] .nsk-sec[data-state=partial] .nsk,
+  :root[data-reveal-socle] .nsk-sec[data-state=partial] .nsk>*,
+  :root[data-reveal-socle] .nsk-sec[data-state=ready] .nsk,
+  :root[data-reveal-socle] .nsk-sec[data-state=ready] .nsk>*{animation:none!important}
+}
+
 /* Ligne cyan d'en-tête de chargement (lot CH-1, étendue à toutes les pages Reveal le 14/12/2026, décision du gérant, référentiel v1.2).
    Une page pose <div class="ch-ligne" aria-hidden="true"></div> sous son en-tête et marque sa section racine par data-racine : la ligne est active tant que
    cette section est en wait, loading ou refresh. Aucune durée ni couleur en dur : jetons --m-d-sweep, --m-ease-bar et --cyan. Mouvement réduit : ligne fixe. */

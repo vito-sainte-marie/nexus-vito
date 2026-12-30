@@ -16,7 +16,7 @@ function monde(opt) {
       closest() { return n._g || null; }, contains(x) { return x === n || (n._k || []).includes(x); } };
     return n;
   }
-  const document = { hidden: !!opt.cache, readyState: 'complete', documentElement: {},
+  const document = { hidden: !!opt.cache, readyState: 'complete', documentElement: opt.socle ? { hasAttribute: (k) => k === 'data-reveal-socle' } : {},
     createElement() { return el(); }, addEventListener(k, f) { ecouteurs[k] = f; } };
   const w = { document, performance: { now: () => now }, requestAnimationFrame: f => files.push(f) && files.length, cancelAnimationFrame() {},
     getComputedStyle: () => ({ getPropertyValue: () => '' }), matchMedia: () => ({ matches: !!opt.reduit }), Intl, console };
@@ -134,13 +134,13 @@ t('barre et chiffre : même départ à 90 %, même fin, écart ≤ 1 % à chaque
     assert.strictEqual(nombre(c), v);
   });
 });
-t('barre et chiffre : plusieurs jauges d’une section partent ensemble (décalage ≤ 60 ms) et finissent dans la durée nominale', () => {
-  const m = monde(), sec = m.el({}), inds = [0, 1, 2, 3, 4, 5, 6].map(i => indicateur(m, 40 + i * 10, '', 0));
+t('barre et chiffre : plusieurs jauges d’une section partent ensemble (décalage ≤ 60 ms) et finissent dans la durée nominale (450 ms, page socle)', () => {
+  const m = monde({ socle: true }), sec = m.el({}), inds = [0, 1, 2, 3, 4, 5, 6].map(i => indicateur(m, 40 + i * 10, '', 0));
   sec._q = { '[data-count]': inds.map(x => x.c), '[data-bar]': inds.map(x => x.b) };
   m.R.Motion.section(sec); m.image(m.now());
   let fin = null;
   for (let i = 0; i < 60 && fin == null; i++) { m.avancer(16); m.image(m.now()); if (inds.every(x => proportionBarre(x.b) === 1)) fin = m.now(); }
-  assert(fin != null && fin <= 600 + 20, 'fin à ' + fin + ' ms');
+  assert(fin != null && fin <= 450 + 17, 'fin à ' + fin + ' ms'); // REV-A : 450 ms sur une page socle (avant : ancien budget de 620 ms)
   m.R.Motion.section(sec);
 });
 t('barre sans chiffre : même mouvement (90 % → 100 %), sans animation CSS', () => {

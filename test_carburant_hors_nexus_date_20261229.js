@@ -39,8 +39,8 @@ function epreuveFormulaire(page) {
   assert.strictEqual((h.match(/class="controle-section-titre"/g) || []).length, 2, 'deux sections, aucune ajoutée ni retirée');
   assert.ok(h.indexOf('id="horsNexusVol-go"') < h.indexOf('id="horsNexusVol-sp95"') && h.indexOf('id="horsNexusVol-sp95"') < h.indexOf('id="horsNexusVol-gnr"'), 'volumes dans le même ordre');
   // la lecture et l'écriture sont exactement celles de production (empreintes mesurées sur origin/production le 29/12/2026, sans dépendre de git)
-  const EMP = { lireSaisieHorsNexus: '7f566bb761beb1ff', enregistrerFicheHorsNexus: 'e833fa69d811de64', ouvrirFicheHorsNexus: '170d3c09038d291b', lireVolumesFiche: '07dc3d0b30876bae', recalculerTotalFiche: '03d4c644e4aafe91' };
-  Object.keys(EMP).forEach(f => assert.strictEqual(require('crypto').createHash('sha256').update(extraire(page, f)).digest('hex').slice(0, 16), EMP[f], f + ' identique à origin/production'));
+  const EMP = { lireSaisieHorsNexus: '7f566bb761beb1ff', enregistrerFicheHorsNexus: '34cb82ba26101e5a', ouvrirFicheHorsNexus: '170d3c09038d291b', lireVolumesFiche: '07dc3d0b30876bae', recalculerTotalFiche: '03d4c644e4aafe91' };
+  Object.keys(EMP).forEach(f => assert.strictEqual(require('crypto').createHash('sha256').update(extraire(page, f)).digest('hex').slice(0, 16), EMP[f], f + ' identique à origin/production, sauf enregistrerFicheHorsNexus (DIR-4b : date obligatoire après proposition, empreinte mise à jour)'));
 }
 function epreuveCss(page) {
   const m = page.match(/@media \(min-width:700px\)\{\s*\.controle-overlay\{align-items:center;\}\s*\.controle-modal\{border-radius:18px; padding-bottom:22px;\}\s*\}/);

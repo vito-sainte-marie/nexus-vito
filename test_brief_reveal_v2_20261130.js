@@ -85,7 +85,10 @@ const DELAIS = {
 (async () => {
   for (const [nom, dl] of Object.entries(DELAIS)) {
     const c1 = await lancer(CB_V1, dl, null, true), c2 = await lancer(CB_V2, dl, null, false);
-    const r1 = JSON.stringify(await c1.__cb()), r2 = JSON.stringify(await c2.__cb());
+    // DIR-1 : V2 ne qualifie plus à l'ouverture (plus de `requalification`) et porte l'état de lecture des signaux et les paramètres du geste de mise à jour.
+    // On compare donc le reste, octet pour octet.
+    const sans = (o, cles) => { const c = JSON.parse(JSON.stringify(o)); cles.forEach(k => delete c[k]); return JSON.stringify(c); };
+    const r1 = sans(await c1.__cb(), ['requalification']), r2 = sans(await c2.__cb(), ['signauxLus', 'paramsQualification']);
     assert.ok(r1.length > 2000, 'le brief simulé est vide : la comparaison ne prouverait rien');
     assert.strictEqual(r2, r1, 'V2 doit rendre exactement le même objet que V1 (' + nom + ')');
     n++; console.log('OK construireBrief V2 identique à V1, octet pour octet — ' + nom + ' (' + r1.length + ' octets)');
