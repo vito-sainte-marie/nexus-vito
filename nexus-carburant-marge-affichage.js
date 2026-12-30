@@ -126,6 +126,9 @@
       Object.keys(info.litresParCas).forEach(cas => parts.push('<li>' + esc(M.NOM_CARBURANT[c] + ' : ' + litresTexte(info.litresParCas[cas]) + ', ' + (LIBELLES_CAS[cas] || cas)) + '</li>'));
       if (info.livraisonsSansCout) parts.push('<li>' + esc(M.NOM_CARBURANT[c] + ' : ' + info.livraisonsSansCout + ' livraison' + (info.livraisonsSansCout > 1 ? 's' : '') + ' sans coût') + '</li>');
     });
+    // Prix de vente retrouvés des quarts : proposés, jamais écrits ; le gérant les confirme dans un lot séparé (écriture par le chemin de #788).
+    const mois = Object.keys(r.retrouves || {}).filter(m => r.dansTotal.concat(r.ecartes.map(e => e.cle)).some(c => r.parCarburant[c] && r.parCarburant[c].litresParCas && r.parCarburant[c].litresParCas.prix_retrouve_non_confirme > 0));
+    mois.forEach(m => { const p = r.retrouves[m]; parts.push('<li>' + esc('Prix de vente retrouvé des quarts de ' + m.slice(5) + '/' + m.slice(0, 4) + ' (à confirmer, rien n\'est enregistré) : GO ' + F().nombre(p.go / 1000, 3) + '\u00a0\u20ac/L, SP95 ' + F().nombre(p.sp95 / 1000, 3) + '\u00a0\u20ac/L') + '</li>'); });
     phraseEcartes(r).forEach(x => parts.push('<li>' + x + '</li>'));
     if (!parts.length) return '';
     return '<details class="marge-detail"><summary class="marge-lien">Détail des marges \u203a</summary><ul class="marge-liste">' + parts.join('') + '</ul></details>';
@@ -160,12 +163,13 @@
   function brancher(racine) {
     const ouvrir = (btn, oui) => { const b = racine.querySelector('#' + btn.getAttribute('aria-describedby')); if (!b) return; b.hidden = !oui; btn.setAttribute('aria-expanded', oui ? 'true' : 'false'); };
     const fermerTout = () => racine.querySelectorAll('[data-marge-aide]').forEach(b => ouvrir(b, false));
-    racine.addEventListener('click', (e) => { const b = e.target.closest('[data-marge-aide]'); if (!b) return; const ouvert = b.getAttribute('aria-expanded') === 'true'; fermerTout(); ouvrir(b, !ouvert); });
+    // Le toucher (et la souris) émet d'abord un survol puis un clic : le clic ÉPINGLE l'aide ouverte ; un second clic l'épingle fermée.
+    racine.addEventListener('click', (e) => { const b = e.target.closest('[data-marge-aide]'); if (!b) return; const epingle = b.getAttribute('data-ancre') === '1'; fermerTout(); racine.querySelectorAll('[data-marge-aide]').forEach(x => x.removeAttribute('data-ancre')); if (!epingle) { b.setAttribute('data-ancre', '1'); ouvrir(b, true); } });
     racine.addEventListener('mouseover', (e) => { const b = e.target.closest('[data-marge-aide]'); if (b) ouvrir(b, true); });
     racine.addEventListener('mouseout', (e) => { const b = e.target.closest('[data-marge-aide]'); if (b && b.getAttribute('data-ancre') !== '1') ouvrir(b, false); });
     racine.addEventListener('focusin', (e) => { const b = e.target.closest('[data-marge-aide]'); if (b) ouvrir(b, true); });
     racine.addEventListener('focusout', (e) => { const b = e.target.closest('[data-marge-aide]'); if (b) ouvrir(b, false); });
-    racine.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerTout(); });
+    racine.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerTout(); racine.querySelectorAll('[data-marge-aide]').forEach(x => x.removeAttribute('data-ancre')); } });
   }
 
   const API = { rendre, brancher, mention, eurosTexte, eurosSignes, litresTexte, ctTexte, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };

@@ -29,8 +29,8 @@ const doc = (corps, theme, bureau) => '<!doctype html><html lang="fr"' + (theme 
 
 (async () => {
   const sortie = process.argv[2] || '/tmp/marge-mesure'; fs.mkdirSync(sortie, { recursive: true });
-  const b = await pw.chromium.launch(); const res = [];
-  for (const theme of ['nuit', 'jour']) for (const largeur of [390, 1280]) {
+  const b = await pw.chromium.launch(); const res = []; const aides = [];
+  for (const theme of ['nuit', 'jour']) for (const largeur of [320, 390, 1280]) {
     const p = await b.newPage({ viewport: { width: largeur, height: 900 } });
     for (const nom of Object.keys(SCENES)) {
       await p.setContent(doc(SCENES[nom], theme, largeur > 820)); await p.waitForTimeout(50);
@@ -45,11 +45,25 @@ const doc = (corps, theme, bureau) => '<!doctype html><html lang="fr"' + (theme 
       if (nom === 'coût estimé (livraison dans le quart)') await p.screenshot({ path: path.join(sortie, 'marge-' + theme + '-' + largeur + '.png'), fullPage: true });
     }
     // aide au clavier (focus puis Échap) sur la scène confirmée
+    // aide des colonnes : clic (toucher), focus clavier, Échap ; les modules de production sont chargés dans la page de mesure
+    if (largeur === 390) {
+      await p.setContent(doc(SCENES['recette confirmée'], theme, false));
+      await p.addScriptTag({ content: O.lire('nexus-formats-fr.js') }); await p.addScriptTag({ content: O.SRC.noyau }); await p.addScriptTag({ content: O.SRC.affichage });
+      await p.evaluate(() => window.NexusCarburantMargeAffichage.brancher(document.querySelector('#margeZone')));
+      const etat = () => p.evaluate(() => { const b = document.querySelector('[data-marge-aide="vente"]'); const t = document.getElementById('marge-bulle-vente'); return { expanded: b.getAttribute('aria-expanded'), visible: !t.hidden && t.getBoundingClientRect().width > 0 }; });
+      await p.click('[data-marge-aide="vente"]'); const apresClic = await etat();
+      await p.keyboard.press('Escape'); const apresEchap = await etat();
+      await p.focus('[data-marge-aide="achat"]'); const apresFocus = await p.evaluate(() => !document.getElementById('marge-bulle-achat').hidden);
+      aides.push({ theme, apresClic, apresEchap, apresFocus });
+    }
     await p.close();
   }
   await b.close();
   const pb = res.filter(r => r.scrollW > r.innerW || r.debords > 0 || r.cibles.some(c => c[1] < 44 || c[0] < 44));
   console.log(JSON.stringify(res.map(r => ({ theme: r.theme, l: r.largeur, scene: r.scene, scrollW: r.scrollW, innerW: r.innerW, debords: r.debords, cibles: r.cibles.length ? 'min ' + Math.min.apply(null, r.cibles.map(c => Math.min(c[0], c[1]))) + ' px' : 'aucune', mentions: r.nbMentions + (r.mentionsVisibles ? ' visibles' : ' NON visibles'), colonnes: r.colonnes })), null, 1));
+  console.log('AIDE : ' + JSON.stringify(aides));
+  const aideOk = aides.every(a => a.apresClic.expanded === 'true' && a.apresClic.visible && a.apresEchap.expanded === 'false' && !a.apresEchap.visible && a.apresFocus);
+  if (!aideOk) pb.push('aide');
   console.log(pb.length ? 'ÉCARTS : ' + pb.length : 'OK : aucun débordement horizontal, toutes les cibles à 44 px au moins');
   process.exit(pb.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

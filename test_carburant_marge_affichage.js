@@ -79,6 +79,13 @@ function cas(srcAffichage, srcNoyau) {
   });
 
   // ---- états : jamais une fausse marge ----
+  t('prix retrouvé : proposé dans le détail avec « à confirmer, rien n\'est enregistré », jamais présenté comme un tarif', () => {
+    const q = O.quartsRecette().filter(x => x.date < '2026-12-01');
+    for (let j = 1; j <= 28; j++) for (let k = 1; k <= 2; k++) { const go = 800 + ((j * 137 + k * 311) % 700), sp = 1000 + ((j * 211 + k * 97) % 900); q.push({ date: '2026-12-' + String(j).padStart(2, '0'), quart: String(k), litrage_gazole: go, litrage_sp95: sp, litrage_gnr: 0, vente_piste: Math.round((go * 1.754 + sp * 1.765) * 100) / 100 }); }
+    const tf = O.tarifsRecette(); tf.go = [tf.go[0]]; tf.sp95 = [tf.sp95[0]]; tf.gnr = [tf.gnr[0]];
+    const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q, tarifs: tf }) })));
+    assert.ok(tt.includes('Prix de vente retrouvé des quarts de 12/2026 (à confirmer, rien n\'est enregistré) : GO 1,754 €/L, SP95 1,765 €/L'), tt.slice(tt.indexOf('Prix de vente retrouvé'), tt.indexOf('Prix de vente retrouvé') + 140));
+  });
   t('marge indisponible (aucun coût) : rien n\'est calculé ni affiché comme marge', () => {
     const x = O.livraisonsRecette(); x.go = []; x.sp95 = []; x.gnr = [];
     const h = A.rendre({ type: 'mois', resultat: run({ livraisons: x }) }); const tt = sansNbsp(texte(h));
@@ -121,6 +128,7 @@ const MUT_AFF = [
   ['marge indisponible remplacée par un zéro', "return html + '<div class=\"controle-vide marge-etat\" data-etat=\"indisponible\">Marge indisponible</div>", "return html + '<div class=\"marge-gros\">0 €</div>"],
   ['mot interdit réintroduit', ">Marge brute sur les ventes</h3>", ">Bénéfice brut sur les ventes</h3>"],
   ['écart à 14 ct/L présenté comme un seuil', "' par rapport à 14\\u00a0ct/L'", "' sous le seuil de rentabilité de 14\\u00a0ct/L'"],
+  ['prix retrouvé non proposé', "mois.forEach(m => { const p = r.retrouves[m];", "[].forEach(m => { const p = r.retrouves[m];"],
   ['référence plafonnée non dite', "if (f.plafonnee) html +=", "if (false) html +="],
   ['phrase de l\'aide estimée retirée', "if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html +=", "if (false) html +="],
 ];

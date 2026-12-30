@@ -451,7 +451,7 @@ function analyserMarge(entrees) {
     dansTotal.forEach(c => { d[c] = comparable ? donnees[c] : { ref: [], per: donnees[c].per }; });
     analyse = analyser(d);
   }
-  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus };
+  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves };
 }
 
 

@@ -84,6 +84,7 @@ function jeu(MG) {
     assert.strictEqual(A.etats.totalEstime, true); assert.ok(r.parCarburant.go.litresParCas.prix_retrouve_non_confirme > 0); assert.ok(r.parCarburant.sp95.litresParCas.prix_retrouve_non_confirme > 0);
     assert.strictEqual(A.etats.referenceEstimee, false, 'novembre a ses tarifs');
     assert.strictEqual(A.parCarburant.go.effetsEstimes.vente, true); assert.strictEqual(A.parCarburant.go.effetsEstimes.achat, false);
+    assert.ok(r.retrouves['2026-12'] && r.retrouves['2026-12'].go === 1754 && r.retrouves['2026-12'].sp95 === 1765, 'prix retrouvés exacts, proposés');
     const rc = run({ quarts: q }); assert.strictEqual(rc.analyse.etats.totalEstime, false, 'avec le tarif de décembre : confirmé');
   });
   // ---- trois cas du GNR et des quarts (5, 6, 32, 33, 34, 39) ----
