@@ -8,6 +8,7 @@
 // Les quarts sont lus sur la plage [début de la référence ; fin de la période] seulement.
 (function (global) {
   const PAGE = 1000, MAX_PAGES = 40, LOT_IDS = 100;
+  const STATUTS_VISITE_EXCLUS = ['en_cours', 'annulee_doublon'];   // même liste que nexus-carburant-donnees.js (l. 236, 1623), nexus-reception-donnees.js (l. 243, 264) et nexus-carburants-p0-fixes.js (l. 154)
 
   // Lecture paginée : rend { data, erreur, tronque }. Une lecture qui atteint MAX_PAGES est déclarée tronquée (jamais complétée).
   async function lirePages(construire) {
@@ -50,8 +51,9 @@
 
   // Toutes les livraisons de la station jusqu'à `fin` (date de visite), par carburant, avec l'état de leur ligne de coût.
   async function chargerLivraisonsJusquA(client, siteId, fin) {
-    const v = await lirePages(() => client.from('carburant_reception_visites')
-      .select('id,date_visite,heure_debut,heure_fin').eq('site', siteId).lte('date_visite', fin)
+    // MARGE-STATUT-RECEPTIONS : mêmes statuts exclus que tous les autres lecteurs de réceptions (une visite en cours ou annulée en doublon n'est PAS une livraison).
+    const v = await lirePages(() => STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites')
+      .select('id,date_visite,heure_debut,heure_fin').eq('site', siteId).lte('date_visite', fin))
       .order('date_visite', { ascending: true }).order('id', { ascending: true }));
     if (v.erreur) return { livraisons: { go: [], sp95: [], gnr: [] }, erreur: v.erreur, tronque: false };
     const dateParVisite = {};
