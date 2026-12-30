@@ -968,6 +968,8 @@
       sourceAncreCommande: stockInfo.sourceAncre || null,
       // Fermetures actives de la station (lot Ponts) : à venir pour le moteur, passées (31 jours) en lecture seule.
       fermeturesAVenirISO: fermetures.aVenir, fermeturesPasseesISO: fermetures.passees,
+      // Jours fériés lus pour le moteur : relayés pour que la carte dise « hors calendrier » avec le même calendrier que lui.
+      joursFeriesISO: joursFeriesISO,
       ...global_,
     };
   }

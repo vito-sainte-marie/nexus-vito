@@ -484,10 +484,10 @@ function controlerCarte(f, nomMutant) {
   const ordinaire = f({ ...base, parCarburant: { go: { avantPont: null } }, fermeturesAVenirISO: [] });
   t('carte ordinaire : rien de plus, pas un mot', ordinaire === '');
   const anticip = f({ ...base, parCarburant: { go: { avantPont: pont } }, fermeturesAVenirISO: [] });
-  t('carte pont : badge du dernier creneau', /Dernier créneau avant lundi 4 janvier/.test(anticip));
+  t('carte pont : badge du dernier creneau', /Dernier créneau avant le lundi 4 janvier/.test(anticip));
   t('carte pont : phrase de decision le jour conseille', /Commander mardi 29 décembre avant 11 h/.test(anticip));
-  t('carte pont : limite, livraison du jour conseille et de repli', /Au plus tard mercredi 30 décembre avant 11 h\. Livraison prévue mercredi 30 décembre \(jeudi 31 décembre si vous commandez mercredi 30 décembre\)/.test(anticip), anticip);
-  t('carte pont : la raison nomme la periode sans livraison', /Aucune livraison possible du vendredi 1er janvier au dimanche 3 janvier/.test(anticip));
+  t('carte pont : pour une livraison du dernier creneau, commander au plus tard le dernier jour (DIR-4 v8)', /Pour une livraison le jeudi 31 décembre, commander au plus tard le mercredi 30 décembre avant 11 h\./.test(anticip), anticip);
+  t('carte pont : la raison nomme la periode sans livraison', /Aucune livraison possible du vendredi 1er au dimanche 3 janvier/.test(anticip));
   const annonce = f({ ...base, parCarburant: { go: { avantPont: { ...pont, anticipation: false } } }, fermeturesAVenirISO: [] });
   t('annonce sans anticipation : pas de phrase « Commander »', annonce.includes('Dernier créneau') && !/Commander /.test(annonce.replace(/Commander \S+ \S+ \S+ laisse/, '')) && !/<strong>/.test(annonce));
   const ferme = f({ ...base, parCarburant: {}, fermeturesAVenirISO: ['2027-01-01'] });
@@ -565,7 +565,7 @@ const ret = lire('supabase/retours/20261228160000_retour_station_fermetures.sql'
     ['migration : l insertion directe n exige plus le role', 'sql', s => s.replace(`and (select current_employee_role()) = any (array['manager', 'gerant']))`, `and true)`)],
     ['migration : inventaire_calendrier_site est modifiee', 'sql', s => s + '\ninsert into public.inventaire_calendrier_site (site, date, type) values (\'x\', current_date, \'ferie\');\n'],
     ['migration : cascade a la suppression', 'sql', s => s.replace('references public.sites(site_id),', 'references public.sites(site_id) on delete cascade,')],
-    ['carte : l anticipation s affiche meme sans anticipation', 'carte', s => muter(s, "${anticipation && conseil && !sansCommandePossible && !(ctx && ctx.__dir4ConsigneISO === conseil) ? `<div class=\"cp-pont-ligne\"><strong>", "${conseil && !sansCommandePossible ? `<div class=\"cp-pont-ligne\"><strong>")],
+    ['carte : l anticipation s affiche meme sans anticipation', 'carte', s => muter(s, "${anticipation && conseil && !sansCommandePossible && !(ctx && (ctx.__dir4ConsigneISO === conseil || ctx.__dir4BlocAffiche)) ? `<div class=\"cp-pont-ligne\"><strong>", "${conseil && !sansCommandePossible ? `<div class=\"cp-pont-ligne\"><strong>")],
     ['carte : le bandeau de fermeture disparait', 'carte', s => muter(s, "Fermeture saisie : ${qui}.", "${qui}.")],
     ['retour : ne refuse plus de supprimer une table pleine', 'retour', null],
   ];

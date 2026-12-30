@@ -35,7 +35,8 @@ function extraireBloc(page) {
   return page.slice(i, j + 4);
 }
 function rendreBloc(page, ctx, moteurStub) {
-  const code = extraireBloc(page);
+  const ligne = n => { const i = page.indexOf('  function ' + n + '('); return page.slice(i, page.indexOf('\n', i)); };
+  const code = ligne('heureCP') + '\n' + ligne('dateCarteCP') + '\n' + extraireBloc(page);
   const fab = new Function('escCP', 'NOM_CARBURANT', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'fmtL', 'NexusCarburantCommandeMoteur', code + '\nreturn construireBlocPontHTML;');
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   return fab(esc, { sp95: 'Sans plomb', go: 'Gasoil' }, iso => iso, iso => iso, () => [], n => String(n) + ' L', moteurStub)(ctx);
@@ -64,7 +65,7 @@ function rendreCarte(page, ctxMoteur, M) {
   const etat = script.match(/const escCP = [^\n]*\n/)[0] + '\nfunction iconeModuleCP(id, taille, ancien) { return ancien; }\n' + script.slice(script.indexOf('function actionCarteCommande('), j);
   const src = [cst('COURT_CARBURANT', '{', '}'), cst('NOM_CARBURANT', '{', '}'), cst('ETAT_COMMANDE_STYLE', '{', '}'), corps('fmtL'), corps('formaterDateFrCourt'), cst('JOURS_SEMAINE_FR', '[', ']'), corps('formaterDateFrAvecJour'),
     "let FUSEAU_STATION = 'America/Martinique';", corps('formaterDateHeureFr'), 'let CONTROLE_CTX = null;', corps('formaterCouvertureEstimeeTexte'), cst('NIVEAU_FIABILITE_BADGE', '{', '}'), corps('construireBlocFiabilite'),
-    corps('groupesDatesConsecutives'), corps('construireBlocPontHTML'), corps('lectureCommandesDe'), corps('livraisonsPasseeComptees'), corps('consigneFiableCP'), corps('blocCommandesEnCoursHTML'), corps('blocDeuxCasHTML'), corps('rienAFaireAutoriseCP'), corps('badgeRienAFaireHTML'), corps('texteMargeCP'), corps('renderCommandeCarburant'), 'globalThis.__test = { renderCommandeCarburant };'].join('\n\n');
+    corps('groupesDatesConsecutives'), corps('construireBlocPontHTML'), corps('lectureCommandesDe'), corps('livraisonsPasseeComptees'), corps('consigneFiableCP'), corps('heureCP'), corps('dateCarteCP'), corps('livraisonHorsCalendrierCP'), corps('alerteEchueHTML'), corps('detailCommandesCalculsHTML'), corps('blocCommandesEnCoursHTML'), corps('blocDeuxCasHTML'), corps('rienAFaireAutoriseCP'), corps('badgeRienAFaireHTML'), corps('texteMargeCP'), corps('renderCommandeCarburant'), 'globalThis.__test = { renderCommandeCarburant };'].join('\n\n');
   const zone = { _h: '', set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; }, addEventListener() {}, querySelectorAll() { return []; } };
   const sb = { console, document: { getElementById: id => (id === 'commandeCarburantZone' ? zone : null) }, NexusCarburantCommandeMoteur: M };
   sb.globalThis = sb; sb.NexusEtatsConseiller = require('./nexus-etats-conseiller.js'); sb.NexusBadgeEtat = require('./nexus-badge-etat.js');
@@ -249,15 +250,15 @@ const EPREUVES = [
     const carte = (r) => norm(rendreCarte(PAGE, { ...r.g, ok: true, parCarburant: r.g.parCarburant, config: r.config, dateISO: '2026-12-23', fermeturesAVenirISO: [] }, M));
     const t = carte(ci);
     assert.ok(/Commande impossible aujourd'hui/.test(t), 'le message est là');
-    for (const interdit of [/À commander/, /Commander maintenant/, /Commander \w+\.? \d+ \w+\.? avant/, /Au plus tard/, /Livraison prévue/]) assert.ok(!interdit.test(t), 'phrase contradictoire : ' + interdit);
+    for (const interdit of [/À commander/, /Commander maintenant/, /Commander \w+\.? \d+ \w+\.? avant/, /au plus tard/, /Livraison prévue/]) assert.ok(!interdit.test(t), 'phrase contradictoire : ' + interdit);
     assert.ok(/Aucune livraison possible du/.test(t), 'la période sans livraison reste dite');
     // Le cas qui commande (cas 1) garde toutes ses lignes : on ne masque rien quand une commande est recommandée.
     const c1 = run(M, { ...NOEL, jour: '2026-12-23' }); const t1 = carte(c1);
-    assert.ok(/À commander/.test(t1) && /Livraison prévue/.test(t1) && /Au plus tard/.test(t1));
+    assert.ok(/À commander/.test(t1) && /Livraison prévue/.test(t1) && /au plus tard/.test(t1));
     // Deux carburants dont UN seul impossible : le carburant recommandé garde « À commander » et le bloc pont.
     const deux = JSON.parse(JSON.stringify(c1.g)); deux.commandeImpossible = { go: ci.ev.commandeImpossible };
     const t2 = norm(rendreCarte(PAGE, { ...c1.g, commandeImpossible: { go: ci.ev.commandeImpossible }, ok: true, parCarburant: { sp95: c1.ev, go: { ...ci.ev } }, config: c1.config, dateISO: '2026-12-23', fermeturesAVenirISO: [] }, M));
-    assert.ok(/À commander/.test(t2) && /Au plus tard/.test(t2), 'la ligne reste pour le carburant qui commande');
+    assert.ok(/À commander/.test(t2) && /au plus tard/.test(t2), 'la ligne reste pour le carburant qui commande');
   }],
 ];
 // Empreintes calculées sur la base `origin/production` (427e9340 + #787), avant ce lot.

@@ -106,6 +106,11 @@ const src = [
   extraire('lectureCommandesDe'),
   extraire('livraisonsPasseeComptees'),
   extraire('consigneFiableCP'),
+  extraire('heureCP'),
+  extraire('dateCarteCP'),
+  extraire('livraisonHorsCalendrierCP'),
+  extraire('alerteEchueHTML'),
+  extraire('detailCommandesCalculsHTML'),
     extraire('blocCommandesEnCoursHTML'),
   extraire('blocDeuxCasHTML'),
   extraire('rienAFaireAutoriseCP'),
@@ -180,7 +185,7 @@ function ok(label) { n++; console.log('OK —', label); }
   // jour de semaine en toutes lettres (25/08/2026, retour de Frédéric :
   // "À commander mardi 25 août avant 11h" / "Livraison prévue mercredi 26
   // août", jamais une ligne unique ambiguë).
-  assert.ok(out.includes('À commander mardi 25 août avant 11:00'), 'date limite de commande avec jour attendue : ' + out);
+  assert.ok(out.includes('À commander mardi 25 août avant 11 h'), 'date limite de commande avec jour attendue : ' + out);
   assert.ok(out.includes('Livraison prévue mercredi 26 août'), 'date de livraison avec jour attendue : ' + out);
   // 28/08/2026 (refonte qualitative v2.260, point 4/6) — l'ancien bloc
   // fiabilité unique "Fiabilité : Élevée" est remplacé par un badge PAR

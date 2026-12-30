@@ -44,9 +44,13 @@
   function ligneCommande(cmd, opts) {
     opts = opts || {};
     var aujourdhui = String(opts.maintenantISO || '').slice(0, 10);
-    var livraison, passee = false;
+    var livraison, passee = false, hors = false;
     if (!cmd.livraisonPrevueLe) {
       livraison = TEXTE_DATE_A_PRECISER;
+    } else if (typeof opts.horsCalendrier === 'function' && String(cmd.livraisonPrevueLe).slice(0, 10) >= aujourdhui && opts.horsCalendrier(String(cmd.livraisonPrevueLe).slice(0, 10)) === true) {
+      // Version 8 : date de livraison un jour sans livraison possible (férié, fermeture, jour hors tournée). Le calendrier vient du moteur.
+      hors = true;
+      livraison = 'Livraison prévue le ' + dateLongue(cmd.livraisonPrevueLe) + ', hors calendrier. Date à vérifier auprès du fournisseur.';
     } else if (aujourdhui && String(cmd.livraisonPrevueLe).slice(0, 10) < aujourdhui) {
       // Q9 : la livraison est passée et rien n'a été enregistré. Jamais « non livrée » : l'absence d'enregistrement ne prouve rien.
       passee = true;
@@ -64,6 +68,8 @@
     }
     return {
       carburant: cmd.carburant,
+      titre: 'Commande en cours · ' + litres(cmd.volumeL) + ' de ' + nom(cmd.carburant),
+      horsCalendrier: hors,
       volumes: nom(cmd.carburant) + ' ' + litres(cmd.volumeL),
       livraison: livraison,
       livraisonPassee: passee,
@@ -77,8 +83,9 @@
   function phraseCommandeComptee(cc, cle, livraisonScenarioISO) {
     if (!cc) return '';
     var n = nom(cle);
-    if (cc.motif === 'comptee') return 'Les ' + litres(cc.volumeL) + ' de ' + n + ' sont prévus le ' + dateLongue(cc.livraisonPrevueLe) + ' : ils sont comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
-    if (cc.motif === 'livraison_apres_scenario') return 'Les ' + litres(cc.volumeL) + ' de ' + n + ' sont prévus le ' + dateLongue(cc.livraisonPrevueLe) + ' : ils ne sont pas comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
+    // Version 8 : la date prévue de la commande est dans sa ligne « Livraison prévue », jamais redite ici.
+    if (cc.motif === 'comptee') return 'Ces ' + litres(cc.volumeL) + ' sont comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
+    if (cc.motif === 'livraison_apres_scenario') return 'Ces ' + litres(cc.volumeL) + ' ne sont pas comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
     if (cc.motif === 'date_inconnue') return 'Commande de ' + litres(cc.volumeL) + ' de ' + n + " sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.";
     return '';
   }
@@ -94,13 +101,16 @@
     if (!cmds.length) return { etat: 'vide', texte: null, lignes: [] };
     var vus = {};
     var lignes = cmds.map(function (c) {
-      var l = ligneCommande(c, { maintenantISO: args.maintenantISO, fuseau: args.fuseau });
+      var l = ligneCommande(c, { maintenantISO: args.maintenantISO, fuseau: args.fuseau, horsCalendrier: args.horsCalendrier });
       var premiere = !vus[c.carburant]; vus[c.carburant] = true;
       var cc = args.comptees && args.comptees[c.carburant];
       if (premiere) {
         l.phrase = phraseCommandeComptee(cc, c.carburant, args.livraisonsScenario && args.livraisonsScenario[c.carburant]);
         l.marque = cc && cc.livraisonPrevueLe ? 'Comptée pour les livraisons à partir du ' + dateLongue(cc.livraisonPrevueLe) : null;
         l.comptee = true;
+        // Version 8 : une commande échue que le moteur compte est dite par UNE alerte (livraisonsPasseesComptees) ; ni phrase ni « Comptée pour » en doublon.
+        l.echueComptee = !!(l.livraisonPassee && cc && cc.comptee === true);
+        if (l.echueComptee) { l.phrase = ''; l.marque = null; }
       } else {
         l.phrase = '';
         l.marque = 'Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.';
@@ -122,7 +132,9 @@
       var cc = args.comptees[cle], cmd = args.commandes && args.commandes[cle];
       var date = cmd && cmd.livraisonPrevueLe ? String(cmd.livraisonPrevueLe).slice(0, 10) : null;
       if (!cc || cc.comptee !== true || !date || !auj || date >= auj) return;
-      out.push({ carburant: cle, dateISO: date, texte: 'Livraison du ' + jjmm(date) + ' à confirmer : réception non enregistrée dans NEXUS' });
+      out.push({ carburant: cle, dateISO: date,
+        texte: nom(cle) + ' · ' + litres(cc.volumeL) + ' prévus le ' + jjmm(date) + '. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau.',
+        inclut: 'Le calcul inclut ces ' + litres(cc.volumeL) + '.' });
     });
     return out;
   }

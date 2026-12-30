@@ -55,7 +55,7 @@ function ligneCarte(srcPage, ctx) {
   vm.createContext(sb);
   const script = AVD(srcPage).match(/<script>([\s\S]*)<\/script>/)[1];
   sb.groupesDatesConsecutives = () => []; sb.formaterDateFrAvecJour = x => x;
-  vm.runInContext(extraire(script, 'construireBlocPontHTML'), sb);
+  vm.runInContext(extraire(script, 'heureCP') + '\n' + extraire(script, 'dateCarteCP') + '\n' + extraire(script, 'construireBlocPontHTML'), sb);
   return sb.construireBlocPontHTML(ctx);
 }
 const MSG_DATE = 'Indiquez la date de livraison prévue.';
@@ -95,7 +95,7 @@ const EPREUVES = [
     assert.strictEqual(ligneCarte(P, { parCarburant: { sp95: {} } }), ''); assert.strictEqual(ligneCarte(P, null), '');
   }],
   ['7. la ligne est insérée dans la carte, hors « Voir les calculs »', async (P) => {
-    const i = P.indexOf('${construireBlocPontHTML(ctx)}'); assert.ok(i > 0); assert.ok(P.slice(i - 300, i).includes('${causesAConfirmerHTML}'));
+    const i = P.indexOf("${ctx.__dir4BlocAffiche ? '' : construireBlocPontHTML(ctx)}"); assert.ok(i > 0); assert.ok(P.slice(i - 300, i).includes('${causesAConfirmerHTML}'));
     const f = extraire(AVD(P).match(/<script>([\s\S]*)<\/script>/)[1], 'construireBlocPontHTML'); assert.ok(f.indexOf('cp-commande-sans-date') > 0 && f.indexOf('cp-commande-sans-date') < f.indexOf('if (pont) {'));
   }],
   ['8. la validation de commande et la proposition ne sont pas touchées : la proposition peut garder une date nulle', async (P, C) => {
@@ -119,7 +119,7 @@ const MUTANTS = [
   ['M6 carte : ligne absente', 5, (P, C) => [un(P, "ev.commandeEnCoursComptee.motif === 'date_inconnue')", "ev.commandeEnCoursComptee.motif === 'date_inconnue_x')"), C]],
   ['M7 carte : ligne affichée alors que la date est connue', 6, (P, C) => [un(P, "ev.commandeEnCoursComptee.motif === 'date_inconnue')", "ev.commandeEnCoursComptee.motif !== 'aucune_commande')"), C]],
   ['M8 carte : libellé non échappé', 5, (P, C) => [un(P, "${escCP(NOM_CARBURANT[cle] || cle)} sans date", "${NOM_CARBURANT[cle] || cle} sans date"), C]],
-  ['M9 carte : bloc retiré de la carte', 7, (P, C) => [un(P, '        ${construireBlocPontHTML(ctx)}\n', ''), C]],
+  ['M9 carte : bloc retiré de la carte', 7, (P, C) => [un(P, "        ${ctx.__dir4BlocAffiche ? '' : construireBlocPontHTML(ctx)}\n", ''), C]],
   ['M10 proposition : date rendue obligatoire à la création', 8, (P, C) => [P, un(C, "livraison_prevue_le: livraisonPrevueLe || null,\n", "livraison_prevue_le: livraisonPrevueLe || null,\n").replace('async function creerPropositionCommande(client, siteId, { volumes, total, confidence, raison, cutoffDeadline, livraisonPrevueLe, createdBy }) {', "async function creerPropositionCommande(client, siteId, { volumes, total, confidence, raison, cutoffDeadline, livraisonPrevueLe, createdBy }) {\n    if (!livraisonPrevueLe) return { ok: false, code: 'date_livraison_requise' };")]],
 ];
 (async () => {
