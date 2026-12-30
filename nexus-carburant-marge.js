@@ -374,7 +374,7 @@ function analyserMarge(entrees) {
 
   cles.forEach(cle => {
     const champ = CHAMP_LITRAGE[cle];
-    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0, joursEcartes: [], litresVendusPer: 0n, valorise: null };
+    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0, joursEcartes: [], joursValorises: 0, moisSansPrix: [], litresVendusPer: 0n, valorise: null };
     // 1. livraisons de ce carburant, avec l'état de leur coût
     const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
@@ -409,7 +409,9 @@ function analyserMarge(entrees) {
     const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
+    const parJour = {}, parMois = {};   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
+      if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
       const s = parVente[v.date + '|' + v.quart];
       let base = { litres: v.litres, prixVente: null, cout: null };
       const cas = [];
@@ -430,7 +432,7 @@ function analyserMarge(entrees) {
       }
       if (base.prixVente == null) {
         if (v.litres === 0) { base.prixVente = 0; base.cout = 0; }                // une vente nulle n'a pas besoin de prix : jamais un jour écarté pour rien
-        else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; return; }
+        else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; if (v.cote === 'per') parMois[v.date.slice(0, 7)] = (parMois[v.date.slice(0, 7)] || 0) + 1; return; }
       }
       const uniques = Array.from(new Set(cas));
       let iv = { ...base };
@@ -439,7 +441,10 @@ function analyserMarge(entrees) {
       info.quartsTotal++;
       if (uniques.length && v.litres > 0) { info.quartsEstimes++; uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; }); }
       intervalles[v.cote].push(iv);
+      if (v.cote === 'per') parJour[v.date].ok++;
     });
+    info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
+    info.moisSansPrix = Object.keys(parMois).sort().map(m => ({ mois: m, quarts: parMois[m] }));
     info.sansPrix = sansPrix;
     donnees[cle] = { per: intervalles.per, ref: intervalles.ref };
     // MARGE-DETAIL : la marge « sur les ventes valorisées » de CE carburant, par la MÊME fonction analyser (aucune seconde formule), sur ses seuls jours retenus.

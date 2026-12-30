@@ -158,6 +158,7 @@
 
   // ---------- MARGE-DETAIL : motif réel du total indisponible, détail par carburant toujours accessible ----------
   const MOTIFS_JOUR = { quart_manquant: 'audit absent', litrage_non_renseigne: 'litrages non saisis', suspicion_duplication: 'quarts identiques (doublon possible)' };
+  const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const jjmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const nomsEt = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]);
 
@@ -184,22 +185,25 @@
   function blocCarburant(r, c) {
     const M = MG(), info = r.parCarburant[c], nom = M.NOM_CARBURANT[c];
     const sig = (r.signaux || []).filter(x => x.cle === c);
-    const verifier = info.joursEcartes.map(j => jjmm(j.date) + ' \u00b7 quart' + (j.quarts.length > 1 ? 's ' : ' ') + j.quarts.join(', ') + ' \u00b7 ' + (MOTIFS_JOUR[j.motif] || j.motif))
+    const annees = new Set((info.moisSansPrix || []).map(x => x.mois.slice(0, 4)));
+    const moisTxt = (info.moisSansPrix || []).map(x => NOMS_MOIS[Number(x.mois.slice(5, 7)) - 1] + (annees.size > 1 ? ' ' + x.mois.slice(0, 4) : ''));
+    const verifier = (moisTxt.length ? [moisTxt.join(', ') + ' : prix de vente non retrouvé (prix du mois à renseigner)'] : []).concat(info.joursEcartes.map(j => jjmm(j.date) + ' \u00b7 quart' + (j.quarts.length > 1 ? 's ' : ' ') + j.quarts.join(', ') + ' \u00b7 ' + (MOTIFS_JOUR[j.motif] || j.motif)))
       .concat(sig.map(x => jjmm(x.date) + ' \u00b7 quart ' + x.quart + ' \u00b7 saisi à 0, à vérifier'));
     let h = '<section class="marge-detail-carb" data-carb="' + esc(c) + '"><h4 class="marge-detail-titre">' + puce(c) + esc(nom) + '</h4>';
     if (!info.disponible) {
       h += '<p class="marge-detail-ligne" data-etat="non-calculable">Marge non calculable : coût du stock inconnu.</p>';
       h += '<p class="marge-detail-ligne">' + litresTexte(info.litresVendusPer) + ' vendus sur les jours retenus.</p>';
     } else {
-      const v = info.valorise, T = info.jours.per.total, N = T - info.jours.per.exclus;
-      h += '<p class="marge-detail-ligne">' + N + '\u00a0jour' + (N > 1 ? 's' : '') + ' valorisé' + (N > 1 ? 's' : '') + ' sur ' + T + '.</p>';
+      const v = info.valorise, T = info.jours.per.total, C = T - info.jours.per.exclus, N = info.joursValorises;
+      h += '<p class="marge-detail-ligne">' + N + '\u00a0jour' + (N > 1 ? 's' : '') + ' valorisé' + (N > 1 ? 's' : '') + ' sur ' + T + '.'
+        + (C !== N ? ' ' + C + '\u00a0jour' + (C > 1 ? 's' : '') + ' complet' + (C > 1 ? 's' : '') + ' sur ' + T + ' (litrages saisis) : le prix de vente manque aux autres.' : '') + '</p>';
       if (v.V > 0n) {
         const ct = v.marge.euros() * 100 / Number(v.V);
         h += '<p class="marge-detail-ligne">Marge sur les ventes valorisées : <strong>' + eurosTexte(v.marge) + '</strong>' + etatMontant(v.estimee, 'f')
-          + ' \u00b7 <strong>' + ctTexte(ct) + '</strong>' + etatMontant(v.estimee, 'm') + ' (' + litresTexte(v.V) + ' vendus).</p>';
+          + ' \u00b7 <strong>' + ctTexte(ct) + '</strong>' + etatMontant(v.estimee, 'm') + ' (sur ' + litresTexte(v.V) + ' valorisés, ' + litresTexte(info.litresVendusPer) + ' vendus).</p>';
         if (v.estimee) {
           const causes = [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
-          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.join(' et ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + '.</p>';
+          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.join(' et ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + ' valorisés.</p>';
         }
       } else {
         h += '<p class="marge-detail-ligne">Aucune vente valorisée sur la période.</p>';
