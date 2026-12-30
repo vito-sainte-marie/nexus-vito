@@ -31,7 +31,7 @@ function fauxClient(tables, appels) {
   return { from(table) {
     const rep = tables[table];
     const b = {};
-    ['select', 'eq', 'gt', 'gte', 'lte', 'lt', 'order', 'limit', 'in', 'or'].forEach(m => { b[m] = () => { if (appels) appels.push(m); return b; }; });
+    ['select', 'eq', 'neq', 'gt', 'gte', 'lte', 'lt', 'order', 'limit', 'in', 'or'].forEach(m => { b[m] = () => { if (appels) appels.push(m); return b; }; });
     ['insert', 'update', 'upsert', 'delete'].forEach(m => { b[m] = () => { if (appels) appels.push(m); return b; }; });
     b.maybeSingle = () => Promise.resolve(typeof rep === 'function' ? rep(true) : rep);
     b.then = (ok, ko) => Promise.resolve(typeof rep === 'function' ? rep(false) : rep).then(ok, ko);
@@ -149,7 +149,7 @@ EPREUVES['T12 aucune écriture : seules des lectures sont émises par la dériva
   const appels = [];
   const r = await F.chargerDerivation(fauxClient(tablesNominales(), appels), 'a', ['2027-01-01'], AUJ);
   assert.strictEqual(r.resultats['2027-01-01'].etat, 'derive');
-  assert.ok(appels.length > 0 && appels.every(m => ['select', 'eq', 'gt', 'gte', 'lte', 'lt', 'order', 'limit'].includes(m)), 'méthode non lecture : ' + appels.join(','));
+  assert.ok(appels.length > 0 && appels.every(m => ['select', 'eq', 'neq', 'gt', 'gte', 'lte', 'lt', 'order', 'limit'].includes(m)), 'méthode non lecture : ' + appels.join(','));
   assert.ok(!/\.(insert|update|upsert|rpc|delete)\s*\(/.test(F.__source || MODULE), 'le module appelle une méthode d\'écriture');
 };
 EPREUVES['T9 le jour dérivé n\'entre ni dans la moyenne vendue ni dans l\'autonomie : aucun couplage avec ces calculs'] = async (F) => {

@@ -83,11 +83,11 @@ window.__journal = []; window.__charges = [];
 window.fauxClient = function (tarifs, visites, lignes) {
   const T = { carburant_tarifs_achat: tarifs.slice(), carburant_reception_visites: visites || [], carburant_reception_visite_lignes: lignes || [] }; let n = 0;
   return { from(table) { const e = { op: 'select', f: [], o: [] };
-    const b = { select(){return b}, eq(c,v){e.f.push(['eq',c,v]);return b}, in(c,v){e.f.push(['in',c,v]);return b}, lte(c,v){e.f.push(['lte',c,v]);return b}, gte(c,v){e.f.push(['gte',c,v]);return b}, lt(c,v){e.f.push(['lt',c,v]);return b},
+    const b = { select(){return b}, eq(c,v){e.f.push(['eq',c,v]);return b}, in(c,v){e.f.push(['in',c,v]);return b}, lte(c,v){e.f.push(['lte',c,v]);return b}, gte(c,v){e.f.push(['gte',c,v]);return b}, lt(c,v){e.f.push(['lt',c,v]);return b}, neq(c,v){e.f.push(['neq',c,v]);return b},
       order(c,o){e.o.push([c,o&&o.ascending===false?-1:1]);return b}, limit(){return b}, insert(x){e.op='insert';e.x=x;return b}, upsert(x,o){e.op='upsert';e.x=x;return b}, update(x){e.op='update';return b},
       then(ok,ko){ return Promise.resolve(run()).then(ok,ko); } };
     function run(){ window.__journal.push(e.op + ':' + table); if (e.x) window.__charges.push(JSON.parse(JSON.stringify(e.x)));
-      if (e.op === 'select') { let l = (T[table] || []).slice(); e.f.forEach(([k,c,v]) => { l = l.filter(r => k==='eq'? r[c]===v : k==='in'? v.includes(r[c]) : k==='lte'? r[c]<=v : k==='gte'? r[c]>=v : r[c]<v); }); e.o.slice().reverse().forEach(([c,s]) => l.sort((a,z)=>(a[c]>z[c]?1:a[c]<z[c]?-1:0)*s)); return { data: l, error: null }; }
+      if (e.op === 'select') { let l = (T[table] || []).slice(); e.f.forEach(([k,c,v]) => { l = l.filter(r => k==='eq'? r[c]===v : k==='in'? v.includes(r[c]) : k==='lte'? r[c]<=v : k==='gte'? r[c]>=v : k==='neq'? r[c]!==v : r[c]<v); }); e.o.slice().reverse().forEach(([c,s]) => l.sort((a,z)=>(a[c]>z[c]?1:a[c]<z[c]?-1:0)*s)); return { data: l, error: null }; }
       if (e.op === 'insert') { const rows = (Array.isArray(e.x)?e.x:[e.x]).map(r => Object.assign({ id: 'n' + (++n), created_at: '2026-12-10T10:00:0' + n + 'Z' }, r)); T[table].push(...rows); return { data: rows, error: null }; }
       return { data: null, error: null }; }
     return b; } };
