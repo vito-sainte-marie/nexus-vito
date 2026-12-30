@@ -224,7 +224,7 @@ const EPREUVES = [
     assert.ok(/Commande impossible aujourd'hui \(SP95\)/.test(norm(phrase)) && !/\(sp95\)/.test(phrase), 'la page demande le nom au moteur');
   }],
   ['18. un SEUL exemplaire de « Commande impossible aujourd\'hui » : en tête de carte, pas sous le total ni dans « pourquoi » ; deux carburants dont un seul impossible', M => {
-    const EXPR = /const motifOptim = (\(ctx\.optimisation[^;]*\));\n    const pourquoiTxt/.exec(PAGE); assert.ok(EXPR, 'expression du motif dans la page');
+    const EXPR = /const motifOptim = (\(ctx\.optimisation[^;]*\));\n    (?:\/\/[^\n]*\n    )?const pourquoiTxt/.exec(PAGE); assert.ok(EXPR, 'expression du motif dans la page');
     const fn = ctx => new Function('ctx', 'return ' + EXPR[1] + ';')(ctx);
     const { g } = runDeux(M);
     assert.strictEqual(fn({ optimisation: g.optimisation }), null, 'motif remplacé : rien sous le total');

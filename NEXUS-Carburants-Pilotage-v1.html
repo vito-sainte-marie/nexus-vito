@@ -2432,7 +2432,7 @@
     // (couleur ET libellé, jamais un simple suffixe accolé au rouge). Le
     // calcul de etatGlobal lui-même reste totalement inchangé (Article 5)
     // — voir badgeLibelle plus bas.
-    securite_probable: { gravite: 'a-verifier', libelle: 'Risque de rupture probable — à confirmer', c: 'var(--nbe-verifier)', f: 'color-mix(in srgb, var(--nbe-verifier) 10%, transparent)' },
+    securite_probable: { gravite: 'a-verifier', libelle: 'Risque de rupture probable, à confirmer', c: 'var(--nbe-verifier)', f: 'color-mix(in srgb, var(--nbe-verifier) 10%, transparent)' },
     non_calculable: { gravite: null, libelle: 'Non calculable', c: 'var(--text-dim)', f: 'var(--panel-raised)' },
   };
   const escCP = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2728,7 +2728,8 @@ function htmlEtatCommande(cle, opts) {
     // DIR-4d : rien n'est commandable aujourd'hui (commande impossible, aucun litre recommandé) : le bloc garde le titre et la période sans livraison,
     // il ne dit plus « Commander … avant 11 h » ni « Au plus tard … » ; les dates de la prochaine possibilité sont dans le message de tête.
     const sansCommandePossible = !!(ctx.commandeImpossible && Object.keys(ctx.commandeImpossible).length && !ctx.commandeRecommandee);
-    const dateTexte = iso => formaterDateFrAvecJour(iso);
+    // Dates de la carte : « 1er janv. » (pas « 1 janv. »), et jamais deux points de suite après un mois abrégé.
+    const dateTexte = iso => formaterDateFrAvecJour(iso).replace(/ 1 (?=[a-zéû])/, ' 1er ');
     // DIR-4d : en TÊTE du bloc, jamais replié, texte échappé. Les constats (manque de couverture du pont, commande impossible) et leurs
     // phrases viennent du moteur (ctx.manqueCouverturePontL, ctx.commandeImpossible, libelleCouverturePont, libellesCommandeImpossible) : aucun
     // second calcul ni second texte ici. Le nom du carburant n'est ajouté que lorsqu'il y en a plusieurs à la fois.
@@ -2771,7 +2772,7 @@ function htmlEtatCommande(cle, opts) {
       const qui = g.length === 1 ? dateTexte(g[0]) : `du ${dateTexte(g[0])} au ${dateTexte(g[g.length - 1])}`;
       html += `<div class="cp-pont cp-fermeture">Fermeture saisie : ${qui}. Ventes prévues ${g.length === 1 ? 'ce jour' : 'ces jours'} : 0 L. Aucune commande ni livraison ${g.length === 1 ? 'ce jour' : 'ces jours'}.</div>`;
     });
-    return html;
+    return html.replace(/\.\./g, '.');
   }
 
   // DIR-4 : bloc « Commande en cours » (toutes les commandes, Q1) ou message d'erreur de lecture (Q6). Textes : NexusCarburantCommandeAffichage.
@@ -2870,7 +2871,7 @@ function htmlEtatCommande(cle, opts) {
     // Palier 1 — confortable : bandeau discret, aucun détail, aucun bouton.
     if (ctx.etatGlobal === 'confortable') {
       const st = ETAT_COMMANDE_STYLE.confortable;
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${badgeRienAFaireHTML(ctx)}</span><span>${rienAFaireAutoriseCP(ctx) ? "Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant." : ''}</span></div>${blocCommandesEnCoursHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${badgeRienAFaireHTML(ctx)}</span><span>${rienAFaireAutoriseCP(ctx) ? "Carburants : approvisionnement sous contrôle, aucune commande à préparer pour l'instant." : ''}</span></div>${blocCommandesEnCoursHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2886,7 +2887,7 @@ function htmlEtatCommande(cle, opts) {
         const j = ev.joursAvantBesoin;
         return `${COURT_CARBURANT[ev.carburant] || ev.carburant} (${j != null ? `commande probable dans ${j} j` : 'échéance non déterminée'})`;
       }).join(' · ');
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${blocCommandesEnCoursHTML(ctx)}${blocDeuxCasHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper : ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${blocCommandesEnCoursHTML(ctx)}${blocDeuxCasHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2907,7 +2908,8 @@ function htmlEtatCommande(cle, opts) {
     const refImpossible = !!(ctx.commandeImpossible && cleRef && ctx.commandeImpossible[cleRef] && !ctx.commandeRecommandee);
     const motifPrincipal = !refImpossible && evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
     const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
-    const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ')
+    // Nombres de jours du motif (écrit par le moteur) : virgule décimale et signe moins, dans la carte seulement.
+    const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
       || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
 
     // Décision lisible en une seconde (25/08/2026, retour de Frédéric) —
@@ -2968,7 +2970,7 @@ function htmlEtatCommande(cle, opts) {
     const stAffiche = estSecuriteAConfirmer ? ETAT_COMMANDE_STYLE.securite_probable : st;
     const badgeLibelle = estSecuriteAConfirmer
       ? stAffiche.libelle
-      : (evRef && evRef.confiance && evRef.confiance !== 'fiable' ? `${st.libelle} — à confirmer` : st.libelle);
+      : (evRef && evRef.confiance && evRef.confiance !== 'fiable' ? `${st.libelle}, à confirmer` : st.libelle);
 
     // Fiabilité de la recommandation (28/08/2026, retour de Frédéric —
     // refonte qualitative v2.260) : "🟢 Confirmée / 🟠 À confirmer / 🔴

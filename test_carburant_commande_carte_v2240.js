@@ -258,7 +258,7 @@ function ok(label) { n++; console.log('OK —', label); }
   // "Risque de rupture probable — à confirmer" remplace l'ancien "🟠
   // Commande probable — à confirmer" ; le comportement de downgrade
   // (orange tant que la confiance n'est pas fiable) reste inchangé.
-  assert.ok(out.includes('Risque de rupture probable — à confirmer'), 'badge orange dédié attendu (jamais un simple suffixe sur le rouge) : ' + out);
+  assert.ok(out.includes('Risque de rupture probable, à confirmer'), 'badge orange dédié attendu (jamais un simple suffixe sur le rouge) : ' + out);
   const badgeCarte = (out.match(/<span class="cp-carte-etat"[\s\S]*?<\/div>/) || [''])[0];
   assert.ok(badgeCarte && !badgeCarte.includes('>Risque de rupture<'), 'le libellé rouge alarmiste ne doit plus apparaître dans le badge de la carte quand la confiance n\'est pas fiable : ' + badgeCarte);
   assert.ok(out.includes('border-color:var(--nbe-verifier)'), 'bordure de carte également basculée en « À vérifier » (jeton --nbe-verifier) (couleur ET libellé, jamais un correctif partiel) : ' + out);

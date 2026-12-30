@@ -242,6 +242,21 @@ const EPREUVES = [
     const html = norm(rendre(m.page, { ...o, lecture: { ok: true, lignes: [CMD()] } })); assert.ok(html.includes('Deux cas'), 'témoin : lecture réussie');
     const echec = norm(rendre(m.page, { ...o, lecture: { ok: false, lignes: [CMD()] } })); assert.ok(!echec.includes('Deux cas') && !echec.includes("Rien à commander aujourd'hui"));
   }, { page: PAGE }, (m) => ({ page: un(m.page, "    if (!consigneFiableCP(ctx)) return '';", "") })],
+
+  ['35. typographie de la carte : « 1er janv. » et jamais deux points de suite après un mois abrégé', (m) => {
+    const pont = { anticipation: true, jourConseilleISO: '2026-12-30', livraisonConseilleeISO: '2026-12-31', livraisonDernierISO: '2026-12-30', livraisonApresPontISO: '2027-01-04', dernierJourCommandeISO: '2027-01-01' };
+    const html = norm(rendre(m.page, { etatGlobal: 'moment_ideal', lecture: { ok: true, lignes: [] }, volumes: { sp95: 5000 }, pont }));
+    assert.ok(html.includes('vendredi 1er janv.'), 'premier du mois en « 1er »'); assert.ok(!/ 1 janv/.test(html)); assert.ok(!html.includes('..'), 'pas de double point');
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "return html.replace(/\\.\\./g, '.');", "return html;") })],
+  ['36. nombres de jours du motif écrit par le moteur : virgule décimale et signe moins dans la carte (« 0,1 j », « −1,5 j »)', (m) => {
+    const html = norm(rendre(m.page, { etatGlobal: 'moment_ideal', lecture: { ok: true, lignes: [] }, volumes: { sp95: 5000 }, motif: 'Attendre reste compatible (marge estimée : 0.1 j), marge estimée si vous attendez : -1.5 j.' }));
+    assert.ok(html.includes('0,1 j') && html.includes('\u22121,5 j')); assert.ok(!/\d\.\d j/.test(html));
+  }, { page: PAGE }, (m) => ({ page: un(m.page, ".replace(/(-?)(\\d+)\\.(\\d) j\\b/g,", ".replace(/(-?)(\\d+)\\.(\\d) j\\bX/g,") })],
+  ['37. aucun tiret long dans les libellés de la carte (bandeaux confortable et à anticiper, badge « Risque de rupture probable, à confirmer »)', (m) => {
+    for (const et of ['confortable', 'a_anticiper']) assert.ok(!/[\u2014\u2013]/.test(rendre(m.page, { etatGlobal: et, lecture: { ok: true, lignes: [] } })), et);
+    assert.ok(m.page.includes("libelle: 'Risque de rupture probable, à confirmer'"));
+    assert.ok(rendre(m.page, { etatGlobal: 'a_anticiper', lecture: { ok: true, lignes: [] } }).includes('À anticiper : '));
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "<span>À anticiper : ${detail", "<span>À anticiper \u2014 ${detail") })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------
@@ -265,6 +280,7 @@ function rendre(page, o) {
   const ev = { carburant: 'sp95', etat: o.etatGlobal === 'confortable' ? 'confortable' : o.etatGlobal, confiance: o.confiance || 'fiable', detailConfiance: { niveau: o.confiance || 'fiable', causes: [], facteurs: {} }, scenarioMaintenant: sc, joursAvantBesoin: 5, commandeEnCours: o.lecture && o.lecture.lignes && o.lecture.lignes[0] ? o.lecture.lignes[0] : null,
     commandeEnCoursComptee: o.comptees && o.comptees.sp95 || null, consommationMoyenneJour: 1750 };
   if (o.pont) ev.avantPont = o.pont;
+  if (o.motif) ev.attente = { motif: o.motif };
   if (o.deux) ev.evaluationSansCommande = { etat: o.deux.sansEtat, joursAvantBesoin: 0, scenarioMaintenant: { ...sc, dateEffective: '2026-12-30' } };
   const parCarburant = { sp95: ev }; if (o.comptees && o.comptees.go) parCarburant.go = { ...ev, carburant: 'go', commandeEnCoursComptee: o.comptees.go };
   const ctx = { ok: true, etatGlobal: o.etatGlobal, parCarburant, config: CONFIG, dateISO: AUJ, fuseau: 'Europe/Paris', fermeturesAVenirISO: [], causesAConfirmer: [], etatConfirmationCommande: 'confirmee',
