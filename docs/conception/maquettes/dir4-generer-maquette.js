@@ -24,7 +24,7 @@ const sansEspaceFine = t => String(t).replace(/[\u202f\u00a0]/g, ' ');
 function evaluer(o, MM) {
   const Mo = MM || M, hist = [];
   for (let i = 60; i >= 1; i--) hist.push({ date: plus(o.jour, -i), ventes: { go: null, sp95: o.conso, gnr: null } });
-  const ev = Mo.evaluerCarburant({ carburant: 'sp95', maintenantISO: o.jour, heureMaintenantHHMM: o.heure || '08:00', config: CONFIG, joursFeriesISO: o.feries || [], joursFermesISO: o.fermes || [], stockActuelL: o.stock, limiteRemplissageL: o.cap || 40000, consommationMoyenneJour: o.conso, historiqueParJour: hist, commandeEnCoursVolumeL: o.vol || 0, commandeEnCoursLivraisonPrevueLe: o.liv || null, stockFiable: true });
+  const ev = Mo.evaluerCarburant({ carburant: 'sp95', maintenantISO: o.jour, heureMaintenantHHMM: o.heure || '08:00', config: CONFIG, joursFeriesISO: o.feries || [], joursFermesISO: o.fermes || [], stockActuelL: o.stock, limiteRemplissageL: o.cap || 40000, consommationMoyenneJour: o.conso, historiqueParJour: hist, commandeEnCoursVolumeL: o.vol || 0, commandeEnCoursLivraisonPrevueLe: o.liv || null, stockFiable: true, anomalieMajeure: !!o.anomalie });
   const g = Mo.construireEvaluationGlobale({ evaluationsParCarburant: { sp95: ev }, config: CONFIG, capacitesDisponiblesL: { sp95: ev.capaciteDisponibleL }, viserCamionComplet: !!o.camionComplet });
   return { ev, g, etat: ev.etat, dateEffective: ev.scenarioMaintenant.dateEffective, livraisonISO: ev.scenarioMaintenant.livraisonISO, stockPrevuL: ev.scenarioMaintenant.stockPrevuLivraisonL,
     joursAvantBesoin: ev.joursAvantBesoin, volumeL: g.commandeRecommandee ? g.commandeRecommandee.volumes.sp95 : null, comptee: ev.commandeEnCoursComptee };
@@ -46,6 +46,11 @@ exiger(B.avec.etat === 'moment_ideal' && B.avec.volumeL === 13000 && B.avec.stoc
 exiger(B.sans.volumeL === 13000 && B.sans.etat === B.avec.etat && B.sans.dateEffective === B.avec.dateEffective, 'B : le second calcul rend EXACTEMENT la même chose (13 000 L, même état, même date)');
 exiger(C.avec.etat === 'securite' && C.avec.volumeL === 6000 && C.avec.stockPrevuL === 2500, 'C : sécurité, 6 000 L, stock prévu 2 500 L');
 exiger(C.sans.volumeL === 6000 && C.sans.etat === C.avec.etat && C.sans.dateEffective === C.avec.dateEffective, 'C : le second calcul rend EXACTEMENT la même chose (6 000 L, sécurité)');
+// Cinquième badge : même cas C, mais une anomalie majeure rend la confiance du carburant « à confirmer » (cas qui existe déjà dans la page, aucune règle ne change).
+const C_PROBABLE = evaluer({ ...ENTREES.C, vol: COMPTEE, liv: LIV_COMMANDE, anomalie: true });
+const CAUSES_PROBABLE = M.resumerCausesConfirmationCommande({ sp95: C_PROBABLE.ev }, ['sp95']);
+const ETAT_CONF_PROBABLE = M.etatConfirmationCommande({ commandeRecommandee: C_PROBABLE.g.commandeRecommandee, causesAConfirmer: CAUSES_PROBABLE });
+exiger(C_PROBABLE.etat === 'securite' && C_PROBABLE.ev.confiance === 'a_confirmer' && CAUSES_PROBABLE.length === 1 && CAUSES_PROBABLE[0].cause === 'anomalie_majeure' && ETAT_CONF_PROBABLE === 'proposition_a_confirmer', 'cas C avec anomalie : sécurité, confiance à confirmer, une cause (anomalie majeure), état de confirmation « proposition à confirmer »');
 // Commande comptée : même cas C avec une livraison de la commande le 30/12 (le jour de la livraison du scénario).
 const C_COMPTEE = evaluer({ ...ENTREES.C, vol: COMPTEE, liv: '2026-12-30' });
 exiger(C_COMPTEE.comptee.comptee === true && C_COMPTEE.comptee.motif === 'comptee' && C_COMPTEE.stockPrevuL === 10500, 'cas commande comptée : stock prévu 10 500 L, commande comptée');
@@ -112,7 +117,13 @@ const JETONS_NUIT = jetons("':root{--nbe-"), JETONS_JOUR = jetons(':root[data-th
 exiger(ETATS.confortable && ETATS.a_anticiper && ETATS.moment_ideal && ETATS.securite, 'les quatre états de ETAT_COMMANDE_STYLE sont lus dans la page de production');
 exiger(ETATS.securite.libelle === 'Risque de rupture' && ETATS.securite.jeton === 'critique' && ETATS.moment_ideal.libelle === "Commander aujourd'hui" && ETATS.moment_ideal.type === 'action' && ETATS.confortable.libelle === 'Rien à faire' && ETATS.a_anticiper.libelle === 'À surveiller', 'libellés et jetons des quatre états');
 exiger(JETONS_NUIT.critique && JETONS_JOUR.critique && JETONS_NUIT.accent && JETONS_JOUR['on-accent'], 'jetons de nexus-badge-etat.js lus pour Nuit et Jour');
-const badgeEtat = cle => { const e = ETATS[cle]; return '<span class="badge ' + (e.type === 'action' ? 'agir' : 'grav g-' + e.jeton) + '">' + E(e.libelle) + '</span>'; };
+exiger(ETATS.securite_probable && ETATS.securite_probable.libelle.startsWith('Risque de rupture probable') && ETATS.securite_probable.libelle.endsWith('à confirmer') && ETATS.securite_probable.jeton === 'verifier', 'cinquième badge : securite_probable, « Risque de rupture probable ... à confirmer », jeton verifier (orange)');
+// Le libellé du badge et le séparateur des causes contiennent un tiret long dans la page de production : la maquette l'écrit avec une virgule (règle d'écriture du dépôt).
+const sansTiret = t => String(t).replace(/ \u2014 /g, ', ');
+const bConf = PAGE_PILOTAGE.slice(PAGE_PILOTAGE.indexOf('const LIBELLE_ETAT_CONFIRMATION = {'), PAGE_PILOTAGE.indexOf('const infoEtatConfirmation'));
+const CONFIRMATION = {}; for (const m of bConf.matchAll(/(\w+): \{ libelle: '([^']*)', couleur: 'var\(--(\w+)\)'/g)) CONFIRMATION[m[1]] = { libelle: m[2], jeton: m[3] };
+exiger(CONFIRMATION.proposition_a_confirmer && CONFIRMATION.proposition_a_confirmer.libelle === 'Proposition à confirmer' && CONFIRMATION.proposition_a_confirmer.jeton === 'amber', 'libellé et jeton de « Proposition à confirmer » lus dans la page');
+const badgeEtat = cle => { const e = ETATS[cle]; return '<span class="badge ' + (e.type === 'action' ? 'agir' : 'grav g-' + e.jeton) + '">' + E(sansTiret(e.libelle)) + '</span>'; };
 const enTete = (badge, ok) => '<div class="tete"><span class="titre">Prochaine commande</span>' + (ETATS[badge] ? badgeEtat(badge) : '<span class="badge qual' + (ok ? ' ok' : '') + '">' + E(badge) + '</span>') + '</div>';
 
 function carteCommande(c, entree, confirmee) {
@@ -151,6 +162,12 @@ function carteSansCommande(r, libelleEtat) {
   if (ap) corps += blocPont(ap);
   return '<div class="carte">' + enTete(libelleEtat) + corps + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
 }
+function carteProbable() {
+  const COURT = { go: 'GO', sp95: 'SP95', gnr: 'GNR' }, c = CAUSES_PROBABLE[0];
+  const k = consigneDe(C_PROBABLE, ENTREES.C);
+  const cause = '<div class="cause"><div class="cause-t" style="color:var(--t-' + CONFIRMATION[ETAT_CONF_PROBABLE].jeton + ')">Commande : ' + E(CONFIRMATION[ETAT_CONF_PROBABLE].libelle.toUpperCase()) + '</div><div class="l mid">1 élément à résoudre</div><div class="l">→ ' + E(sansTiret(COURT[c.carburant] + ' : ' + c.libelle + (c.action ? ' \u2014 ' + c.action : ''))) + '</div></div>';
+  return '<div class="carte">' + enTete('securite_probable') + '<div class="bloc"><div class="bt">Commande proposée : ' + E(litres(C_PROBABLE.volumeL)) + ' de SP95</div><div class="l fort">' + E(k.texte) + '</div></div>' + cause + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
+}
 function carteWeekEnd() {
   const corps = '<div class="bloc"><div class="bt">Commande proposée : ' + E(litres(WE.volumeL)) + ' de SP95</div><div class="l fort">À commander ' + E(dateAvecJour(WE.dateEffective)) + ' avant ' + E(HEURE) + '</div><div class="l mid">Livraison prévue ' + E(dateAvecJour(WE.livraisonISO)) + '</div>'
     + '<div class="l mid">Elle couvre le week-end de fin de mois : avant ce lot, le même cas proposait ' + E(litres(WE_AVANT.volumeL)) + '.</div></div>';
@@ -169,7 +186,7 @@ function calculs() {
 <div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div>
 <div class="l">SP95 : marge estimée si vous attendez : −1,5 j (format de nexus-formats-fr.js, DIR-5b)</div></div></div>`;
 }
-function legende() { return '<div class="carte"><div class="tete"><span class="titre">Les quatre états</span></div><div class="bloc">' + ['confortable', 'a_anticiper', 'moment_ideal', 'securite'].map(k => '<div class="l">' + badgeEtat(k) + ' <span class="mid">état « ' + k + ' » du moteur</span></div>').join('') + '</div></div>'; }
+function legende() { return '<div class="carte"><div class="tete"><span class="titre">Les cinq badges d\'état (aide de la maquette, absente de la vraie carte)</span></div><div class="bloc">' + ['confortable', 'a_anticiper', 'moment_ideal', 'securite', 'securite_probable'].map(k => '<div class="l">' + badgeEtat(k) + ' <span class="mid">' + (k === 'securite_probable' ? 'état « securite » avec une confiance non fiable' : 'état « ' + k + ' » du moteur') + '</span></div>').join('') + '</div></div>'; }
 const ex = t => '<div class="ex">' + E(t) + '</div>';
 function jeu(classeTheme, classeLargeur, estMobile) {
   const a = ex('Exemple A : mercredi 30 décembre, 08 h, stock 7 000 L, 1 750 L par jour. Seul cas où les deux calculs diffèrent : deux cas.') + carteCommande(A, ENTREES.A, false);
@@ -179,8 +196,9 @@ function jeu(classeTheme, classeLargeur, estMobile) {
   const d1 = ex('DIR-4d, volet 1 : mercredi 23 décembre, cuve de 12 000 L, 4 500 L par jour, pont de Noël. Messages écrits par le moteur.') + carteSansCommande(D1, 'securite');
   const d2 = ex('DIR-4d, volet 2 : mercredi 23 décembre, cuve de 15 000 L, 2 500 L par jour. Plus de « À commander » : le message dit la prochaine possibilité.') + carteSansCommande(D2, 'moment_ideal');
   const d2b = ex('DIR-4d, volet 2 bis : stock 15 000 L, 4 000 L par jour, 28/12 fermé : trop tard.') + carteSansCommande(D2B, 'moment_ideal');
+  const pr = ex('Cinquième badge : exemple C avec une anomalie majeure (confiance à confirmer). Cas déjà produit par la page, aucune règle changée.') + carteProbable();
   const we = ex('DIR-4d, volet 3 : jeudi 29 avril 2027, week-end de fin de mois, stock 8 000 L, 3 500 L par jour, cuve 28 000 L.') + carteWeekEnd();
-  const corps = estMobile ? `<div class="col">${legende()}${a}${b}${c}${cA}${d1}${d2}${d2b}${we}${calculs()}</div>` : `<div class="deux"><div class="col">${legende()}${a}${b}${c}${cA}</div><div class="col">${d1}${d2}${d2b}${we}${calculs()}</div></div>`;
+  const corps = estMobile ? `<div class="col">${legende()}${a}${b}${c}${cA}${d1}${d2}${d2b}${pr}${we}${calculs()}</div>` : `<div class="deux"><div class="col">${legende()}${a}${b}${c}${cA}</div><div class="col">${d1}${d2}${d2b}${pr}${we}${calculs()}</div></div>`;
   return `<div class="${classeLargeur}"><div class="cadre ${classeTheme}">${corps}</div></div>`;
 }
 
@@ -199,6 +217,7 @@ h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-s
 .bloc{background:var(--t-raised);border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .bt{font-weight:600;margin-bottom:4px} .l{font-size:13px;margin:2px 0;overflow-wrap:anywhere} .warn{color:var(--t-amber)} .fort{font-weight:700} .mid{color:var(--t-mid)} .sep{margin-top:8px;font-weight:600}
 .rouge{color:var(--t-red);font-weight:700}
+.cause{background:var(--t-raised);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12px}.cause-t{font-weight:700;font-family:ui-monospace,monospace;font-size:11px}
 .ex{font-size:12px;color:var(--t-mid);margin:2px 2px 0}
 .alt{margin-top:8px;border-left:3px solid var(--t-cyan);padding-left:8px}.altt{font-size:12px;font-weight:700;color:var(--t-cyan);margin-bottom:4px;text-transform:uppercase;letter-spacing:.03em}
 .cas{display:flex;gap:8px;align-items:baseline;font-size:13px;margin:2px 0}.cas .rep{flex:none;white-space:nowrap;font-size:11px;font-weight:700;color:var(--t-cyan);border:1px solid var(--t-cyan);border-radius:8px;padding:0 6px;text-align:center}
