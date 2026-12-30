@@ -61,12 +61,15 @@ async function mesurer(page) {
       .filter((e) => e.getBoundingClientRect().right > zr.right + 0.5 || e.getBoundingClientRect().right > W + 0.5).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).slice(0, 30));
     const cartes = Array.from(zone.querySelectorAll('.marge-carte'));
     const ent = cartes.map((c) => { const th = c.querySelector('thead'); return th ? Math.round(th.getBoundingClientRect().top * 10) / 10 : null; });
+    const ligneY = (c, nom) => { const th = Array.from(c.querySelectorAll('tbody th')).find((x) => x.textContent.trim() === nom); return th ? Math.round(th.getBoundingClientRect().top * 10) / 10 : null; };
+    const lignesY = cartes.length > 1 ? ['GO', 'SP95', 'GNR'].map((n) => [ligneY(cartes[0], n), ligneY(cartes[1], n)]) : [];
+    const enTeteY = cartes.map((c) => { const th = c.querySelector('thead th'); const r = th.getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(th); return Math.round((t.getBoundingClientRect().top + t.getBoundingClientRect().bottom) / 2 * 10) / 10; });
     const probe = document.createElement('i'); document.body.appendChild(probe);
     const couleurJeton = (v) => { probe.style.background = 'var(' + v + ')'; return getComputedStyle(probe).backgroundColor; };
     const puces = Array.from(zone.querySelectorAll('.marge-puce')).map((p) => ({ carb: p.getAttribute('data-carb'), fond: getComputedStyle(p).backgroundColor, jeton: couleurJeton('--carb-id-' + p.getAttribute('data-carb')), ligne: p.closest('table') ? Array.from(p.closest('table').closest('.marge-carte').classList)[0] : null, nom: p.parentElement.textContent.trim() }));
     const titre = zone.querySelector('.marge-carte-titre'), ts = getComputedStyle(titre);
     return {
-      scrollDoc: document.documentElement.scrollWidth, W, zoneScroll: zone.scrollWidth, zoneClient: zone.clientWidth, coupes, debord, enTetes: ent,
+      scrollDoc: document.documentElement.scrollWidth, W, zoneScroll: zone.scrollWidth, zoneClient: zone.clientWidth, coupes, debord, enTetes: ent, lignesY, enTeteY,
       puces, liens: cartes.map((c) => { const s = c.querySelector('summary'); return s ? s.textContent.trim() : null; }),
       lignesCt: Array.from(cartes[0].querySelectorAll('tbody tr')).map((tr) => tr.children[2].textContent.trim().replace(/\s+/g, ' ')),
       titre: { transform: ts.textTransform, espacement: parseFloat(ts.letterSpacing) || 0, taille: parseFloat(ts.fontSize) },
@@ -103,6 +106,8 @@ async function scenes(b, srcAff, srcPage, opts) {
           assert.deepStrictEqual([m.titre.transform, m.titre.espacement > 0.5, m.titre.taille >= 11], ['uppercase', true, true]);
           // 4 : en-têtes alignés sur ordinateur
           if (w >= 700) assert.ok(Math.abs(m.enTetes[0] - m.enTetes[1]) <= 1, 'en-têtes non alignés : ' + m.enTetes.join(' / '));
+          // 4 bis : les lignes GO, SP95, GNR sont à la même hauteur dans les deux cartes (écart <= 1 px)
+          if (w >= 700) m.lignesY.forEach(([g, d], i) => assert.ok(g != null && d != null && Math.abs(g - d) <= 1, 'ligne ' + ['GO', 'SP95', 'GNR'][i] + ' : ' + g + ' / ' + d));
           if (opts.capture && theme === 'sombre' && nomScene === 'coût estimé') {
             fs.mkdirSync(opts.capture, { recursive: true });
             await p.locator('.accordion-card[data-accordion="economie"]').screenshot({ path: path.join(opts.capture, 'marge-795-' + w + '.png') });
@@ -147,6 +152,7 @@ const MUT = [
   ['3 lien « Expliquer l\'écart » absent', 'aff', "+ '<div class=\"marge-pied-carte\">' + detailVariation(r, dates) + '</div>'\n      + '</section>';", "+ '</section>';"],
   ['3 bis lien « Détail des marges » sans destination', 'aff', "return lienDetail('Détail des marges', parts);", "return '<span class=\"marge-lien\">Détail des marges \\u203a</span>';"],
   ['4 tableaux non alignés (sous-grille retirée)', 'page', 'grid-template-rows:subgrid;', 'grid-template-rows:auto;'],
+  ['4 bis en-tête de droite en bas de cellule (lignes décalées)', 'page', 'vertical-align:middle; height:60px;}', 'vertical-align:bottom; height:44px;}'],
   ['5 marge/L à deux décimales', 'aff', "F().nombre(Math.abs(ct), 1) + '\\u00a0ct'; }", "F().nombre(Math.abs(ct), 2) + '\\u00a0ct'; }"],
   ['5 bis sur-titre sans majuscules', 'page', 'letter-spacing:0.14em; text-transform:uppercase;', 'letter-spacing:0.14em;'],
   ['5 ter sur-titre sans espacement', 'page', 'letter-spacing:0.14em; text-transform:uppercase;', 'text-transform:uppercase;'],

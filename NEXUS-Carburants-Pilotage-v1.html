@@ -35,9 +35,9 @@
 <script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
 <!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
      lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
-<script defer src="nexus-carburant-marge.js?v=20261230-marge2"></script>
-<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge2"></script>
-<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge2"></script>
+<script defer src="nexus-carburant-marge.js?v=20261230-marge3"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge3"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge3"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -589,7 +589,7 @@
   .marge-table td .marge-mention{display:block; width:fit-content; margin:2px 0 0 auto;}
   .marge-puce{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--text-dim);}
   .marge-puce[data-carb="go"]{background:var(--carb-id-go);} .marge-puce[data-carb="sp95"]{background:var(--carb-id-sp95);} .marge-puce[data-carb="gnr"]{background:var(--carb-id-gnr);}
-  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:bottom; height:44px;}
+  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:middle; height:60px;}
   .marge-table .marge-col-num{text-align:right;}
   .marge-table .marge-nom{font-weight:600;}
   .marge-aide{min-height:44px; min-width:44px; background:none; border:none; color:inherit; font:inherit; font-weight:600; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px; justify-content:flex-end;}
