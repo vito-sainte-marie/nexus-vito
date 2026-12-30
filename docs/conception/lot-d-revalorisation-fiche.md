@@ -2,22 +2,24 @@
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 7, 12.3, 12.4, 12.10). **Le skill `nexus-design-experience` n'est pas disponible dans cet environnement** : la fiche d'écran du chapitre d est écrite à la main, d'après le référentiel.
 
-Auteur : CC. Date : 30/12/2026. GO fiche du gérant (30/12, 14:24), relayé par Guardian (8230525039).
+Auteur : CC. Date : 30/12/2026. GO fiche du gérant (30/12, 14:24), relayé par Guardian (8230525039). **Mise à jour du même jour après l'arbitrage du gérant (19:04 et 19:05, commentaires 8237461186 et 8237478169)** : les huit questions d'origine sont devenues des décisions (section « Décisions du gérant », en bas) et les chapitres en tiennent compte. **Aucun code avant le GO code du gérant.**
 
 **Cette fiche ne fait QUE décrire.** Aucun code, aucune migration créée, aucune écriture, aucune base lue. **Aucun prix réel, aucun nom de station, de personne ou de fournisseur** : les valeurs sont dans le tableau privé du gérant, et dans les exemples ci-dessous elles sont des lettres ou des valeurs rondes fictives, marquées comme telles. Le fournisseur est écrit « le fournisseur ».
 
 Livrables de ce lot, tous sous `docs/conception/` :
 - cette fiche ;
-- `maquettes/lot-d-revalorisation-option-a-2026-12-30.html` (maquette de l'option A, valeurs fictives) ;
+- `maquettes/lot-d-revalorisation-option-a-2026-12-30.html` (maquette de l'option A, valeurs fictives ; **l'option A est remise à plus tard** par la décision 1, la maquette n'est pas modifiée) ;
 - `lot-d-simulation-fictive.js` (simulation en mémoire de la marge avant et après, sans base ni réseau).
 
 ## 0. En bref
 
-1. **Le défaut.** Les réceptions retenues depuis le 20/08 portent toutes le coût du tarif d'août, posé automatiquement (`cout_saisi_par = 'Tarif actif (auto)'`). Le gérant confirme que les prix facturés de septembre à décembre sont égaux aux tarifs du fournisseur de chaque mois. La marge de septembre à novembre est donc surestimée, et chacun de ses montants est déjà dit « estimé » parce que le coût est un coût repris (règle `cout_non_revalorise` du noyau de marge, VÉRIFIÉ dans `nexus-carburant-marge.js`, fonction `etatCoutLigne`).
-2. **Le correctif**, en une phrase : remplacer, réception par réception, le coût repris par le prix facturé, **avec une trace immuable de chaque remplacement**, sans jamais toucher au prix de vente ni aux litres déjà en cuve, puis laisser le moteur existant recalculer le coût moyen dans l'ordre des livraisons.
-3. **Ma recommandation sur le chemin des valeurs** (chapitre d) : **option B** (un script d'opérateur qui lit un fichier fourni hors dépôt, en simulation par défaut, exécuté par Guardian sur Test puis en Production sur GO) pour ce lot ponctuel ; l'option A (écran du gérant) est conçue et maquettée, mais proposée **seulement si le besoin se répète**, parce qu'elle exige un privilège de plus (une fonction exécutable par `authenticated`) et un lot d'interface complet.
-4. **Aucun privilège nouveau n'est accordé sans arbitrage de sécurité** (chapitre a). La liste exacte de ce qu'il faudrait, et pourquoi, est donnée ; la table de trace elle-même n'ouvre **aucune écriture** à l'application.
-5. **Une découverte à arbitrer avant le code** : le noyau de marge convertit le coût en **millièmes** d'euro par litre (`milliemes()`, lignes 419 et 420 de `nexus-carburant-marge.js`). Or le prix facturé doit être gardé à **5 décimales** (règle 1). Sans changement, la marge affichée arrondit le coût au millième. L'écart possible est d'au plus 0,0005 €/L, soit une fraction d'euro par millier de litres ; il est dit au chapitre b et à la question 5.
+1. **Le défaut.** Les réceptions retenues depuis le 20/08 portent toutes le coût du tarif d'août, posé automatiquement (`cout_saisi_par = 'Tarif actif (auto)'`). Le gérant confirme que les prix facturés de septembre à décembre sont égaux aux tarifs du fournisseur de chaque mois. La marge de septembre à novembre est donc surestimée, et chacun de ses montants est déjà dit « estimé » parce que le coût est un coût repris (règle `cout_non_revalorise` du noyau de marge, VÉRIFIÉ dans `nexus-carburant-marge.js`, fonction `etatCoutLigne`). **S'y ajoute une erreur de donnée** : le tarif d'août du GNR enregistré dans NEXUS est la valeur d'un autre produit (le fuel domestique, ligne voisine de la lettre du fournisseur).
+2. **Le correctif**, en une phrase : corriger d'abord le tarif d'août du GNR, puis remplacer, réception par réception, le coût repris par le prix facturé, **avec une trace immuable de chaque remplacement**, sans jamais toucher au prix de vente ni aux litres déjà en cuve, puis laisser le moteur existant recalculer le coût moyen dans l'ordre des livraisons. Le stock de GNR d'avant NEXUS reçoit sa valeur sur le point zéro, en deux parts (confirmée, estimée).
+3. **Chemin des valeurs : option B RETENUE** (décision 1) : un script d'opérateur qui lit un fichier fourni hors dépôt, simulation par défaut, empreinte du fichier, transaction unique, idempotent, exécuté par Guardian sur Test puis en Production sur GO distinct. L'option A (écran) reste pour plus tard.
+4. **Sécurité** (chapitre a) : la table de trace n'ouvre **aucune écriture** à l'application. Le **trigger de non-contournement P2 est DANS ce lot** (décision 6, avis de sécurité favorable : il restreint et n'accorde aucun droit). P1 (fonction exécutable par `authenticated`) n'existe que pour l'option A, donc **hors lot** ; P3 et P4 restent **hors lot**.
+5. **Le noyau de marge passe à 5 décimales** (décision 5) : il remplace `milliemes()` ; l'épreuve qui prouve qu'**aucun résultat ne change quand les coûts n'ont que trois décimales** est décrite au chapitre b.5 et au chapitre g.
+6. **Prérequis** (décision 7) : les deux lecteurs sans filtre de statut sont corrigés **avant** le code du lot D, dans un lot à part (annexe 4). Ce lot-ci ne les corrige pas.
+7. **Ce qui contredit ou complète le code, dit sans l'arrondir** (chapitres b.2, c.3 et c.5) : (i) la règle « confirmé » du noyau lit le **type du tarif**, pas la facture de la réception ; (ii) le noyau actuel **ne sait pas porter un stock initial en deux parts** (confirmée, estimée) ni limiter une part estimée à la période où elle est encore en cuve : la règle `chaine` marquerait tous les achats ultérieurs comme estimés ; (iii) le tarif du GNR d'août se corrige par **une nouvelle ligne** (règle 2.3 de la fiche Prix du mois), **mais les réceptions d'août déjà posées gardent l'ancienne valeur tant qu'elles ne sont pas revalorisées**.
 
 ## 1. Les règles du gérant, reprises telles quelles
 
@@ -28,6 +30,8 @@ Livrables de ce lot, tous sous `docs/conception/` :
 | 3 | Le tarif de décembre n'est pas reporté sur les mois précédents. | chapitres b, d |
 | 4 | Le stock de GNR d'avant NEXUS est valorisé au coût du dernier achat de GNR (antérieur à NEXUS) ; la valeur et sa source datée (bon, facture) sont dans le tableau privé. Ensuite, chaque livraison de GNR fait évoluer le coût moyen. | chapitre c |
 | 5 | Le prix de vente n'est PAS modifié par ce lot. | chapitre h ; la simulation garde le même prix de vente avant et après |
+
+**Précisions de l'arbitrage (19:04 et 19:05).** Règle 1 : l'arbitrage rappelle qu'une facture vérifiée affiche son prix à 4 décimales alors que son total tombe juste à 5 décimales ; le coût de la réception est donc bien celui à 5 décimales. Règle 4 : pour le GNR, la valeur initiale a **deux parts de même coût**, l'une confirmée par la facture du dernier achat (pour les litres de cette livraison), l'autre estimée (le reste du stock, plus ancien, sans prix connu, porté au même coût) ; le gérant confirme qu'il n'y a eu aucun achat de GNR depuis. Pour le GO et le SP95 : **aucune correction du stock d'avant NEXUS** (décision 4 : selon le gérant, l'écart avec le coût actuel est négligeable ; cette fiche ne reprend aucun chiffre à son compte).
 
 **Pourquoi la règle 2 ne coûte rien à garantir.** VÉRIFIÉ dans le code : le coût moyen n'est stocké nulle part dans ce périmètre. Le noyau de marge le recalcule à chaque lecture, en rejouant les livraisons triées par date (`cmpAuxVentes` appelle `M.calculerCmpApresLivraison` livraison après livraison). Corriger le coût d'UNE ligne ne peut donc affecter que les ventes postérieures à cette livraison : les litres déjà vendus avant elle gardent le coût moyen d'alors. DÉCLARÉ : je n'ai pas cherché de colonne de coût moyen stockée dans d'autres modules ; une recherche de `cmp` dans les migrations ne renvoie que la couche d'API normalisée et la migration du snapshot de prix, sans colonne qui le porte.
 
@@ -41,14 +45,16 @@ Une table append-only, **une ligne par correction** (proposition de nom : `carbu
 |---|---|
 | `id` | identifiant de la correction |
 | `site` | site de la ligne corrigée (clé du filtrage par RLS) |
-| `cible_type` | `ligne_reception` ou `stock_initial` |
+| `cible_type` | `ligne_reception`, `stock_initial` ou `tarif_achat` (correction du tarif GNR d'août, chapitre c.5) |
 | `ligne_id` | la ligne de `carburant_reception_visite_lignes`, ou nulle |
-| `stock_reference_ligne_id` | la ligne de `carburant_stock_reference_lignes` (chapitre c), ou nulle ; **un CHECK impose exactement l'une des deux** (comparaison de nullité seulement, sans fonction : « un CHECK exige EXECUTE de l'écrivain ») |
+| `stock_reference_ligne_id` | la ligne de `carburant_stock_reference_lignes` (chapitre c), ou nulle |
+| `tarif_id` | la ligne de `carburant_tarifs_achat` **posée** par une correction de tarif, ou nulle ; **un CHECK impose exactement l'un des trois identifiants** (comparaison de nullité seulement, sans fonction : « un CHECK exige EXECUTE de l'écrivain ») |
 | `visite_id`, `date_visite`, `carburant` | recopiés à l'écriture pour que la trace se lise seule |
 | `cout_avant`, `cout_apres` | en €/L, **5 décimales**, jamais nuls ensemble ; `cout_avant` peut être nul (« sans coût ») |
 | `source_avant_id`, `source_apres_id` | le tarif d'origine et le tarif retenu (`carburant_tarifs_achat.id`), ou nuls |
-| `source` | `facture`, `tarif`, `stock_initial` ou `retour` (retour arrière) |
-| `reference_document` | numéro de la facture ou du bon : une **donnée de la base**, jamais du dépôt ; nulle seulement pour `source = 'tarif'` (bon manquant) |
+| `source` | `facture` (coût d'une réception confirmé par sa facture), `tarif` (tarif du mois), `stock_initial`, `correction_tarif` ou `retour` (retour arrière) |
+| `reference_piece` | **référence de la pièce de la RÉCEPTION** : le numéro de la facture (ou du bon) qui confirme le coût de cette réception ; **donnée de la base, jamais du dépôt** ; **obligatoire** pour `source = 'facture'` (le script refuse la ligne sinon) |
+| `reference_tarif` | **référence du TARIF** appliqué : **le numéro de l'arrêté préfectoral du mois accompagné de la date de la lettre mensuelle du fournisseur** qui le reprend (décision 2, précision du 19:05) ; copiée de `carburant_tarifs_achat.source_reference` à l'écriture, pour que la trace se lise seule ; **donnée de la base, jamais du dépôt** |
 | `motif` | texte non vide (CHECK `motif <> ''`) |
 | `auteur_id` | `auth.uid()` quand il existe (écran), nul pour un script d'opérateur |
 | `auteur_libelle` | texte non vide : le nom affiché, ou « Opérateur : Guardian » pour un script |
@@ -56,7 +62,7 @@ Une table append-only, **une ligne par correction** (proposition de nom : `carbu
 | `annule_la_correction_id` | pour une ligne `source = 'retour'` : la correction qu'elle défait |
 | `cree_le` | horodatage, `default now()` |
 
-**Idempotence.** Un index **unique** sur `(lot, cible_type, coalesce(ligne_id, stock_reference_ligne_id))` : rejouer le même lot ne crée aucune seconde ligne. Une correction dont le nouveau coût est **égal** à l'ancien n'écrit rien (aucune trace de non-événement).
+**Idempotence.** Un index **unique** sur `(lot, cible_type, coalesce(ligne_id, stock_reference_ligne_id, tarif_id))` : rejouer le même lot ne crée aucune seconde ligne. Une correction dont le nouveau coût est **égal** à l'ancien n'écrit rien (aucune trace de non-événement).
 
 **Une ligne de retour n'est pas une suppression** : défaire une correction en ajoute une, `source = 'retour'`, qui pointe vers la première et restaure `cout_avant` (chapitre f). La précédente unicité ne la gêne pas car elle porte un autre `lot` (`retour-<lot>`).
 
@@ -75,11 +81,13 @@ Modèle exact des deux précédents du dépôt, `carburant_index_corrections` (`
 
 | Réf. | Privilège | Pourquoi il faudrait | Nécessaire pour |
 |---|---|---|---|
-| P0 | **Aucun** nouveau droit pour `anon` ni `authenticated` sur la table de trace, hors lecture. | La trace s'écrit seulement par des fonctions du propriétaire. | options A et B |
-| P1 | `EXECUTE` sur une fonction `SECURITY DEFINER` « revaloriser une ligne » **à `authenticated`**, avec `revoke … from public` **et** `revoke … from anon` explicites (puis vérifier `proacl` : attendu `postgres`, `authenticated`, `service_role`). La fonction contrôle elle-même le site et le rôle (`manager` ou `gerant`), comme `carburant_index_corriger_valeur`, refuse une visite `en_cours` ou `annulee_doublon`, un coût nul ou négatif, un motif vide. | Sans elle, l'écran du gérant ne peut ni écrire la ligne ni la trace en une seule transaction (aucune policy d'écriture sur la trace). | **option A seulement** |
-| P2 | Un trigger `after update of cout_achat_par_litre, prix_achat_source_id, prix_achat_override` sur `carburant_reception_visite_lignes`, fonction `SECURITY DEFINER` (propriétaire), `search_path` figé à `public`, `EXECUTE` retiré à `public`, `anon`, `authenticated`. Il écrit la trace quand le coût change **par n'importe quel chemin**. | **Aujourd'hui, la policy `update_carburant_reception_visite_lignes` laisse un manager, un gérant ou le pompiste du jour réécrire le coût sans trace**, et `enregistrerCoutAchatLigne` (`nexus-carburant-donnees.js`, vers la ligne 1387) le fait déjà sans motif ni ancienne valeur. Sans P2, la trace serait contournable. | recommandé dans les deux options ; **arbitrage requis** |
-| P3 | Retirer `update (cout_achat_par_litre, cout_saisi_par, prix_achat_source_id, prix_achat_override)` de `authenticated` au niveau des colonnes. | Ferme l'écriture directe des colonnes de coût, ne laissant que la fonction P1. **Casserait** `enregistrerCoutAchatLigne` tant qu'il n'est pas migré vers P1. | **optionnel, hors lot D** (lot séparé) |
-| P4 | Un rôle d'opérateur (celui de Guardian pour `supabase/repairs/`), **aucun nouveau rôle**. | L'option B s'exécute avec le rôle de maintenance déjà utilisé pour les scripts de reprise. | option B : **aucun privilège nouveau** |
+| P0 | **Aucun** nouveau droit pour `anon` ni `authenticated` sur la table de trace, hors lecture. | La trace s'écrit seulement par des fonctions du propriétaire. | **dans le lot** |
+| P2 | Un trigger `after update of cout_achat_par_litre, prix_achat_source_id, prix_achat_override` sur `carburant_reception_visite_lignes`, fonction `SECURITY DEFINER` (propriétaire), `search_path` figé à `public`, `EXECUTE` retiré à `public`, `anon`, `authenticated`. Il écrit la trace quand le coût change **par n'importe quel chemin**. | **Aujourd'hui, la policy `update_carburant_reception_visite_lignes` laisse un manager, un gérant ou le pompiste du jour réécrire le coût sans trace**, et `enregistrerCoutAchatLigne` (`nexus-carburant-donnees.js`, vers la ligne 1387) le fait déjà sans motif ni ancienne valeur. Sans P2, la trace serait contournable. | **DANS CE LOT** (décision 6 : avis de sécurité favorable, il restreint et n'accorde aucun droit) |
+| P1 | `EXECUTE` sur une fonction `SECURITY DEFINER` « revaloriser une ligne » **à `authenticated`**, avec `revoke … from public` **et** `revoke … from anon` explicites (puis vérifier `proacl` : attendu `postgres`, `authenticated`, `service_role`). | L'écran du gérant (option A) ne peut pas écrire la ligne et la trace en une transaction sans elle. | **option A seulement : hors lot** (A est remise à plus tard, décision 1) |
+| P3 | Retirer `update (cout_achat_par_litre, cout_saisi_par, prix_achat_source_id, prix_achat_override)` de `authenticated` au niveau des colonnes. | Ferme l'écriture directe des colonnes de coût. **Casserait** `enregistrerCoutAchatLigne` tant qu'il n'est pas migré vers une fonction tracée. | **hors lot** (décision 6) |
+| P4 | Un rôle d'opérateur dédié. | Inutile : l'option B s'exécute avec le rôle de maintenance déjà utilisé pour les scripts de reprise. | **hors lot** (décision 6) ; l'option B n'exige **aucun privilège nouveau** |
+
+**Ce qui change pour le trigger P2 maintenant que l'option B est retenue.** **Le trigger est le SEUL écrivain de la trace des lignes de réception** (et un jumeau, mêmes règles, couvre les colonnes de coût du point zéro). Le script (option B) ne l'écrit pas lui-même : il pose, dans sa transaction, des variables de session locales (`nexus.revalorisation_auteur`, `_motif`, `_lot`, `_source`, `_reference_piece`, `_reference_tarif`) puis met la ligne à jour ; le trigger lit ces variables **comme libellés seulement**. Conséquence voulue : **aucune variable ne peut faire disparaître une trace** (un rôle qui en poserait ne ferait que mal étiqueter la sienne, ce qui reste visible : `auth.uid()` est toujours enregistré quand il existe). Toute modification du coût **sans** variables est tracée avec le motif « non précisé (modification directe) ». Le trigger ne s'exécute que si le coût, la source ou l'`override` **changent réellement** (`when (old … is distinct from new …)`), ce qui donne l'égalité sans trace. L'index unique d'idempotence est **partiel** (`where lot is not null`) : deux modifications directes successives de la même ligne, sans lot, restent possibles et toutes deux tracées. La seule trace écrite hors trigger est celle de la **correction du tarif** (nouvelle ligne de tarif, chapitre c.5), par le script, dans la même transaction.
 
 **Lecture de P2 sur un point à prouver, non à supposer.** Un trigger `SECURITY DEFINER` s'exécute avec les droits de son propriétaire ; il ne dépend donc ni de l'`EXECUTE` de l'écrivain ni d'une policy `insert` (c'est la différence avec un CHECK, qui s'évalue avec les droits de l'écrivain). Je ne l'ai pas prouvé sur la vraie base : l'épreuve de Test doit le mesurer avec les rôles réels.
 
@@ -101,6 +109,11 @@ Pour chaque réception corrigée, **une seule mise à jour de la ligne retenue**
 
 Le prix de vente n'est lu ni écrit (règle 5). Aucune autre colonne n'est touchée. La ligne et sa trace sont écrites **dans la même transaction** (chapitre a).
 
+**Les deux références distinctes** (décision 2, précision du 19:05). La source des tarifs mensuels est **la lettre mensuelle du fournisseur, qui reprend l'arrêté préfectoral du mois** ; les factures appliquent ensuite ce tarif. Il y a donc deux références, qui ne se confondent jamais :
+- **la référence du tarif** : le numéro de l'arrêté du mois **et** la date de la lettre. Elle vit sur la ligne de tarif (`carburant_tarifs_achat.source_reference`, déjà existante) et est copiée dans la trace (`reference_tarif`) ;
+- **la référence de la pièce de la réception** : le numéro de la **facture** qui confirme le coût de CETTE réception. Elle n'a aujourd'hui **aucune colonne** sur la ligne de réception : elle vit dans la trace (`reference_piece`), obligatoire pour `source = 'facture'`.
+Aucun numéro d'arrêté, aucune date de lettre, aucun numéro de facture n'est écrit dans le dépôt : ils sont dans le tableau privé du gérant et ne passent que par le fichier hors dépôt de l'option B.
+
 ### b.2 Comment le noyau décide « estimé » ou « confirmé » aujourd'hui (VÉRIFIÉ)
 
 `etatCoutLigne(ligne, tarifSource, dateVisite)`, dans `nexus-carburant-marge.js`, décide ainsi :
@@ -109,6 +122,8 @@ Le prix de vente n'est lu ni écrit (règle 5). Aucune autre colonne n'est touch
 3. tarif source de type `facture_fournisseur` **du même mois que la visite** : **confirmé** ;
 4. tarif source `bareme` du même mois : estimé (`cout_repli_reference_fournisseur`) ;
 5. **tout autre cas, dont tout tarif d'un mois antérieur : estimé, `cout_non_revalorise`**. C'est la situation actuelle de septembre à décembre : la ligne pointe le tarif d'août.
+
+**Ce que la règle lit, et ce qu'elle ne lit pas (constat à dire sans l'arrondir).** Le cas 3 décide sur le **type du tarif** (`facture_fournisseur`) et sur le mois. Or, d'après l'arbitrage, la source du tarif est la lettre du fournisseur et c'est la **facture de la réception** qui confirme le coût de chaque réception. Le noyau **ne lit pas** cette facture : sa référence est dans la trace, que le noyau ne lit pas. **Aujourd'hui les deux coïncident** : le gérant confirme que le prix facturé égale le tarif du mois, et les trente réceptions retenues ont chacune leur pièce (décision 3 : y compris celle du 23/11). Le risque est **futur** : une réception sans facture pointant le tarif du mois serait lue « confirmée » à tort. Mesure retenue pour ce lot, sans changer la règle du noyau : **le script refuse une ligne `source = 'facture'` sans `reference_piece`** (épreuve du chapitre g) ; la règle du noyau et son éventuel durcissement (lire la trace) restent hors lot et sont notés au chapitre h.
 
 **Conséquence : aucune règle du noyau n'a à changer pour que la part « coût » devienne confirmée.** Il suffit que la ligne pointe le tarif facturé du **même mois** (cas 3) ou porte `override = true` avec motif (cas 2). La marge passe d'« estimée » à « confirmée » sur la part coût, réception par réception, au rythme de la revalorisation, et les réceptions pas encore revalorisées restent « estimées » : l'avancement se voit.
 
@@ -120,47 +135,85 @@ Une règle indépendante du lot D reste en vigueur : **les quarts d'un jour de l
 
 La distinction affichée **ne s'invente pas dans une page** : elle vient de la même fonction `etatCoutLigne` (déjà exportée par le noyau), donc d'une seule voix (référentiel 12.4). Deux pastilles : « Repris (auto) » quand le noyau dit `cout_non_revalorise`, « Facture » quand il dit confirmé par la source. Une épreuve interdit la décision locale dans la page, avec un mutant « décision recopiée dans la page ».
 
-### b.5 Ce que le lot D code devra aussi changer dans le noyau (à écrire au lot de code, hors de cette fiche)
+### b.5 Le noyau passe à 5 décimales (décision 5)
 
-1. **La précision du coût** : voir question 5. Aujourd'hui `milliemes(s.cmp)` et `milliemes(premiereCoutee.cout)` arrondissent le coût au millième d'euro par litre. Pour honorer les 5 décimales, le noyau devrait porter le coût en **cent-millièmes**. Ce changement touche une unité interne partagée avec le prix de vente et la référence de la fiche (`marge-stock-carburant-calculs`) : à instruire avec l'épreuve d'identité (« aucun résultat existant ne change quand les coûts n'ont que trois décimales »).
-2. **Le stock initial** : chapitre c.
+**Constat (VÉRIFIÉ).** Le coût est converti en **millièmes** d'euro par litre par `milliemes()` (`nexus-carburant-marge.js`, ligne 325, utilisée aux lignes 419 et 420 pour le coût moyen et le coût de la première livraison coûtée), et toute l'arithmétique exacte du noyau est construite sur cette échelle : `Fr.euros()` divise par 1000 (ligne 24), l'arrondi du montant passe par `d * 1000n` (ligne 97), et les entrées de `analyser` sont des prix et des coûts en millièmes.
 
-## c. Le stock initial GNR
+**Changement à écrire au lot de code.** Une **seule constante d'échelle** (100 000 au lieu de 1 000) remplace ces trois endroits ; `milliemes()` devient une conversion en cent-millièmes (`Math.round(euros * 100000)`) ; le prix de vente, saisi à trois décimales, devient exact par un facteur 100. Aucune seconde formule : c'est le même code, à une autre échelle. L'unité est exportée pour que les épreuves qui construisent des intervalles à la main (`test_carburant_marge_identique_reference.js`) multiplient leurs entrées au lieu de recopier des constantes.
+
+**L'épreuve qui prouve « aucun résultat ne change quand les coûts n'ont que trois décimales ».** Un jeu de scénarios (au moins les 13 scénarios de la référence avant/après, `marge-resultats-avant-detail-20261231.json`, **plus** deux jeux de coûts à trois décimales : sans livraison dans le quart, avec livraison dans le quart) est rejoué avec le noyau cible. La comparaison se fait **en euros exacts** (fraction réduite), et non sur les nombres sérialisés en millièmes, qui changeront d'échelle : la référence est donc **régénérée en euros** par le noyau de `production` AVANT le changement, puis committée ; l'épreuve vérifie ensuite l'égalité exacte des totaux, des marges, des compteurs et de `dansTotal`. **Mutants** : (1) le coût est encore arrondi au millième après la conversion (`Math.round(x * 1000) * 100`) : l'épreuve « un coût à 5 décimales est conservé » échoue ; (2) l'échelle d'`euros()` n'est pas changée (résultats ×100) : l'épreuve d'égalité échoue ; (3) le prix de vente n'est pas multiplié par 100 : l'égalité échoue ; (4) l'arrondi du montant en euros reste à `d * 1000n` : l'égalité échoue.
+
+**Autres épreuves touchées par le changement d'échelle** : `test_carburant_marge_identique_reference.js` (entrées en millièmes, 24 mutants à rejouer, aucun mutant perdu) ; `test_carburant_marge_assemblage.js` ; `test_carburant_marge_detail_20261231.js` (sa référence sérialisée en millièmes, d'où la régénération en euros ci-dessus) ; `test_carburant_marge_statut_receptions_20261231.js` (compare deux sorties du même noyau : inchangée en principe) ; `test_carburant_marge_affichage.js` et `test_carburant_marge_page_reelle.js` (ce qui s'affiche ne change pas à trois décimales : à confirmer par le rejeu). La référence de la fiche marge (`marge-stock-carburant-calculs`) reste la référence : l'épreuve d'identité doit continuer à la retrouver à l'échelle près.
+
+**Effet attendu (DÉCLARÉ, non mesuré sur des données réelles).** Un arrondi au millième fait au plus 0,0005 €/L d'erreur sur le coût d'une vente ; au cent-millième, au plus 0,000005 €/L. La simulation fictive du chapitre e montre l'ordre de grandeur de l'écart entre les deux sur ses données inventées.
+
+### b.6 Ce que le lot D code changera encore dans le noyau
+
+Le stock initial en deux parts (chapitre c.3) et la règle `chaine` (c.4). Rien d'autre.
+
+## c. Le stock initial GNR et le tarif GNR d'août
 
 ### c.1 Pourquoi il faut une valeur, et ce que le noyau fait sans elle (VÉRIFIÉ)
 
-Pour un carburant **sans aucune livraison coûtée**, le noyau le classe `aucun_cout` : « Marge non calculable : coût du stock inconnu ». Pour un carburant dont la **première livraison coûtée** arrive après des ventes, ces ventes reçoivent le coût de cette première livraison, avec le cas `stock_initial_sans_cout` (estimé). Plus généralement, `calculerCmpApresLivraison` rend simplement le coût de la livraison quand `cmpPrecedent` est nul : **le stock présent avant la première livraison n'est pas pondéré du tout**. C'est exactement l'écart que la règle 4 corrige pour le GNR.
+Pour un carburant **sans aucune livraison coûtée**, le noyau le classe `aucun_cout` : « Marge non calculable : coût du stock inconnu ». Pour un carburant dont la **première livraison coûtée** arrive après des ventes, ces ventes reçoivent le coût de cette première livraison, avec le cas `stock_initial_sans_cout` (estimé). Plus généralement, `calculerCmpApresLivraison` rend simplement le coût de la livraison quand `cmpPrecedent` est nul : **le stock présent avant la première livraison n'est pas pondéré du tout**. C'est exactement l'écart que la règle 4 corrige pour le GNR. Pour le GO et le SP95, le gérant a tranché de **ne rien corriger** (décision 4) : leur comportement actuel reste celui d'aujourd'hui.
 
-### c.2 Où stocker la valeur (RECOMMANDATION, qui précise la section 6.3 de `prix-du-mois-historises-fiche.md`)
+### c.2 Où stocker la valeur (décision 4 : le point zéro)
 
-La section 6.3 proposait une ligne de `carburant_tarifs_achat` de type « stock initial ». Après lecture du code, **je recommande un autre emplacement** :
+Le gérant retient l'emplacement recommandé par cette fiche : **le point zéro `carburant_stock_reference_lignes`**, et non une ligne de `carburant_tarifs_achat` comme le proposait la section 6.3 de `prix-du-mois-historises-fiche.md` (qui reçoit une mention de renvoi).
 
-| | A. Ligne de `carburant_tarifs_achat`, `source_type = 'stock_initial'` (6.3) | **B. Colonnes sur `carburant_stock_reference_lignes` (le point zéro)** (recommandé) |
+| | A. Ligne de `carburant_tarifs_achat`, `source_type = 'stock_initial'` (6.3) | **B. Colonnes sur `carburant_stock_reference_lignes` (le point zéro)** (retenu) |
 |---|---|---|
-| Migration | change le CHECK de `source_type` (valeurs actuelles : `facture_fournisseur`, `bareme`, `saisie_manager`, `autre`) | trois ou quatre colonnes nulles ajoutées, rien d'autre |
-| Contamination | **le trigger `carburant_resoudre_prix_achat_snapshot` prend le dernier tarif dont `date_effet` est antérieure ou égale à la visite** : une ligne « stock initial » datée avant NEXUS serait choisie pour une livraison de GNR **sans tarif du mois**. Il faudrait modifier ce trigger **et** tous les lecteurs de tarifs (`resoudreTarifActifParmi`, la carte Prix du mois, le noyau de marge). | aucune : le point zéro n'est lu par aucun résolveur de tarif |
-| Sens métier | le stock initial n'est pas un tarif | le point zéro porte **déjà** les litres du stock initial (`stock_reel`) et sa date : on ajoute **la valeur** à côté |
-| Droits | table de tarifs, écriture manager | table de références, policy `update` déjà réservée aux managers et gérants du site ; l'écriture passe par la même fonction tracée que les réceptions (cible `stock_initial`) |
+| Migration | change le CHECK de `source_type` | quelques colonnes nulles ajoutées, rien d'autre |
+| Contamination | le trigger `carburant_resoudre_prix_achat_snapshot` prend le dernier tarif dont `date_effet` est antérieure ou égale à la visite : une ligne « stock initial » serait choisie pour une livraison de GNR sans tarif du mois ; il faudrait modifier ce trigger et tous les lecteurs de tarifs | aucune : le point zéro n'est lu par aucun résolveur de tarif |
+| Sens métier | le stock initial n'est pas un tarif | le point zéro porte **déjà** les litres du stock initial (`stock_reel`) et sa date |
 
-Colonnes proposées sur `carburant_stock_reference_lignes` (toutes nulles par défaut, aucune valeur réelle dans le dépôt) : `cout_initial_par_litre` (5 décimales), `cout_initial_source` (`facture` ou `bon`), `cout_initial_reference` (numéro de la pièce), `cout_initial_date` (date du dernier achat d'avant NEXUS). La date et la pièce sont **la source datée** exigée par le gérant.
+### c.3 La valeur initiale du GNR a DEUX parts (décision 4)
 
-**Cohérence avec la section 6.3.** La règle métier de 6.3 (« stock d'avant NEXUS valorisé au coût du dernier achat ») est **inchangée**. Seul l'emplacement change, **et 6.3 reçoit une mention** qui renvoie ici pour éviter deux vérités (cette PR ajoute cette mention, sans toucher au reste de 6.3).
+**Règle du gérant.** Le stock de GNR d'avant NEXUS est valorisé **au coût du dernier achat** (antérieur à NEXUS). Ce coût est **confirmé par facture pour les litres de cette livraison**. Le **reste** du stock, plus ancien et sans prix connu, est porté **au même coût** et marqué **estimé**. Aucun achat de GNR depuis : les variations de jaugeage de 2025 sont des écarts de mesure (selon le gérant).
 
-### c.3 Comment le noyau le lira à la place de `stock_initial_sans_cout` (à écrire au lot de code)
+**Structure de données (sans chiffre).** Sur la ligne du point zéro du GNR (`carburant_stock_reference_lignes`), colonnes nulles par défaut :
 
-- Une lecture de plus dans `nexus-carburant-marge-donnees.js` : la référence **active** d'initialisation (`type = 'initialisation'`, `statut` valide) de la station, et pour chaque carburant son `cout_initial_par_litre` et sa date. Aucune lecture de plus si aucune valeur n'est posée : le comportement actuel reste celui d'aujourd'hui.
-- En entrée de `analyserMarge`, un champ `stocksInitiaux[carburant] = { cout, date, source }`. Dans `cmpAuxVentes`, **le coût moyen de départ est ce coût** (`cmp = cout_initial` au lieu de `null`) et la première livraison coûtée devient une vraie moyenne pondérée avec `stockAvantL`, par le même `calculerCmpApresLivraison` (**aucune seconde formule**).
-- Le cas `stock_initial_sans_cout` ne survient alors que si le carburant n'a **pas** de valeur initiale. Le motif `aucun_cout` du GNR disparaît dès que la valeur est posée.
-- État : « confirmé » si la source est une pièce (`facture` ou `bon`) **et** l'achat est antérieur au point zéro ; sinon « estimé ». C'est la règle du gérant (« valeur et source datée ») traduite dans les quatre états du référentiel.
-- La simulation du chapitre e **imite** cette lecture en posant le stock initial comme une première livraison coûtée de même coût ; elle ne la prouve pas.
+| Colonne | Contenu |
+|---|---|
+| `cout_initial_par_litre` | le coût du dernier achat, **5 décimales**, **un seul coût pour les deux parts** |
+| `cout_initial_date` | la date de ce dernier achat (la source datée) |
+| `cout_initial_reference_piece` | la référence de la **facture** de ce dernier achat |
+| `cout_initial_litres_confirmes` | les litres de cette livraison, confirmés par la facture |
 
-**Question ouverte (n° 4)** : la même règle pour le GO et le SP95 ?
+La part **estimée** n'est **pas stockée** : elle vaut `stock_reel` moins `cout_initial_litres_confirmes`, calculée à la lecture (une seule vérité, aucune valeur qui puisse diverger). Un CHECK impose `cout_initial_litres_confirmes` positif et au plus égal à `stock_reel` (comparaisons seulement, sans fonction). Chaque écriture de ces colonnes est tracée (cible `stock_initial`, `source = 'stock_initial'`, `reference_piece` = la facture).
+
+**Comment le noyau les lira.** En entrée de `analyserMarge`, `stocksInitiaux[carburant] = { cout, date, parts: [ { litres, etat: 'confirme', reference }, { litres, etat: 'estime' } ] }`. Le coût moyen de départ est `cout` (au lieu de `null`), pondéré avec le stock par `calculerCmpApresLivraison` à la première livraison : **aucune seconde formule**. Les deux parts ne diffèrent que par leur **état**, pas par leur coût : le montant de marge est le même, seule la mention (« confirmé » ou « estimé », et la part confirmée en litres) change.
+
+**VÉRIFIÉ : le noyau actuel ne peut PAS porter ce partage ; ce que le lot de code devra changer.**
+1. `cmpAuxVentes` renvoie, par vente, `{ cmp, estime, motif }` avec **un seul indicateur** `estime` : rien n'indique de quelle part du stock vient la vente. Il ne suit **aucun niveau de stock** (il ne connaît `stockAvantL` qu'aux livraisons). Il faut un **suivi des litres restants de la part estimée**.
+2. `etatCoutLigne` décide **par ligne de livraison** ; il n'y a pas de « ligne » pour le stock initial. Il faut un état propre à la graine (`confirme` ou `estime` selon la part), et un cas nommé (par exemple `stock_initial_part_estimee`), avec un libellé (référentiel 12.3 : un motif sans libellé est une erreur).
+3. Le cas `stock_initial_sans_cout` ne reste que pour un carburant **sans** valeur initiale (le GO et le SP95, inchangés).
+4. Un intervalle de vente doit pouvoir être **scindé** en deux (litres confirmés, litres estimés) quand une vente chevauche la fin de la part estimée.
+
+**Règle proposée pour la consommation des parts (à confirmer au GO code ; sans effet sur le montant, seulement sur la mention).** Les ventes de GNR **consomment d'abord la part estimée, litre pour litre**, d'après les litres vendus depuis le point zéro (aucune dépendance au jaugeage). C'est la lecture **prudente** : on ne présente jamais comme confirmé un litre dont la provenance est incertaine. La simulation du chapitre e applique cette règle par un décompte de litres. Tant qu'il reste de la part estimée, les montants du GNR portent « estimé » pour cette part et « confirmé » pour l'autre ; ensuite, ils ne portent plus rien d'estimé du fait du stock initial.
+
+### c.4 La règle `chaine` doit être changée pour la graine (VÉRIFIÉ, constat de code)
+
+Dans `analyserMarge`, pour chaque vente, `chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime)` : **dès qu'une livraison estimée existe dans le passé, TOUTES les ventes suivantes sont marquées estimées**, pour toujours, qu'il reste ou non du stock acheté à cette livraison dans la cuve. Pour les livraisons, c'est sans conséquence ici (après revalorisation, elles sont confirmées). Pour la graine estimée du GNR, ce serait **faux** : la part estimée sortirait de la cuve au fil des ventes, mais toutes les ventes de GNR resteraient « estimées » à vie. **Le lot de code ne doit donc pas modéliser la part estimée comme une livraison estimée.** Il traite la graine à part, avec le suivi de c.3, et la règle `chaine` ne la voit pas. Une épreuve (chapitre g) le garde, avec un mutant « la graine passe par `chaine` ».
+
+### c.5 La correction du tarif GNR d'août enregistré dans NEXUS (décision 4)
+
+**Le constat.** La valeur enregistrée pour le GNR d'août est celle du fuel domestique (la ligne voisine de la lettre du fournisseur), pas celle du GNR. Aucune valeur n'est écrite ici.
+
+**Comment elle se corrige.** Par **une nouvelle ligne** de `carburant_tarifs_achat`, de **même `date_effet`** que la ligne erronée, avec le prix d'achat du GNR, `source_type = 'facture_fournisseur'` et `source_reference` = la référence du tarif (arrêté du mois et date de la lettre, dans le tableau privé). C'est la **règle 2.3** de la fiche Prix du mois : à même `date_effet`, la plus récente à la création gagne (`order by date_effet desc, created_at desc` du trigger de snapshot ; départage au `created_at`, puis `id`, à garantir dans `resoudreTarifActifParmi`, garde-fou 1 de 2.3). **L'ancienne ligne reste en base** comme preuve.
+- **Pourquoi pas la mise à jour de la ligne.** La policy `update_carburant_tarifs_achat` l'autoriserait, mais le **lot E** (immuabilité de `carburant_tarifs_achat`, section 4.3 et Q7 de la fiche Prix du mois) refusera de modifier `carburant`, `date_effet` et `prix_*`. Une **insertion** reste compatible avec le lot E ; c'est aussi la façon dont toute correction de tarif est déjà prévue.
+- **Le prix de vente n'est pas touché (règle 5)** : la ligne de correction **recopie telle quelle** le prix de vente de la ligne erronée (une ligne porte les deux prix ; une valeur de vente absente ou différente changerait la résolution du prix de vente d'août). L'épreuve compare les deux.
+- **Qui l'écrit.** Le **même script** (option B), **première étape** de sa transaction, avec une ligne de fichier de cible `tarif_achat` ; trace : cible `tarif_achat`, `source = 'correction_tarif'`, `source_avant_id` la ligne erronée, `tarif_id` la ligne posée, `cout_avant` l'ancien prix d'achat, `cout_apres` le nouveau. Idempotence : `(site, carburant, date_effet, source_reference)` identique arrête le script. Retour arrière : une ligne `retour` ne supprime pas la ligne de tarif ; **elle en pose une troisième** qui recopie l'ancienne valeur (même règle 2.3).
+
+**Ce que cela change pour les réceptions d'août.** **Corriger le tarif ne corrige AUCUNE réception déjà posée** : le trigger de snapshot fige le coût à la création de la ligne (`cout_achat_par_litre` et `prix_achat_source_id`) et ne le recalcule jamais. Les réceptions de GNR retenues depuis le 20/08 (celles d'août comprises) portent donc encore l'ancienne valeur et **pointent encore la ligne erronée**. Elles sont revalorisées par le même script, **après** la correction du tarif, avec la nouvelle ligne pour source (même mois que la visite : « confirmé » par la règle du noyau). Une réception d'août dont le prix facturé égale le tarif **corrigé** est donc **modifiée** (l'ancien coût était faux), contrairement à une réception d'août de GO ou de SP95, dont le tarif d'août était le bon (aucune trace, égalité). Le coût moyen du GNR est ensuite recalculé à la lecture dans l'ordre des livraisons.
 
 ## d. Le chemin des valeurs sans passer par le dépôt
 
 Les valeurs (prix facturés, références de pièces, coût du stock initial) vivent dans le **tableau privé** du gérant. Elles ne doivent jamais apparaître dans le dépôt, une PR, #409 ou un journal de CI.
 
-### d.1 Option A : un écran de revalorisation pour le gérant
+### d.1 Option A : un écran de revalorisation pour le gérant (POUR PLUS TARD, décision 1)
+
+**Remise à plus tard par le gérant.** Rien de cette section n'est dans le lot D. Elle est gardée pour le jour où des corrections isolées se répéteraient ; elle exigerait alors P1 et son arbitrage de sécurité. La maquette est conservée telle quelle.
 
 Une réception à la fois, avec confirmation visible. Maquette : `maquettes/lot-d-revalorisation-option-a-2026-12-30.html` (Nuit et Jour, 390 et 1 280 px, valeurs fictives).
 
@@ -179,16 +232,19 @@ Fiche de conception de l'écran (référentiel, section 7) :
 
 **Garde-fous de l'écran** : champ à 5 décimales (virgule décimale), confirmation qui **nomme l'ancien et le nouveau coût**, motif obligatoire, bouton 44 px, aucune saisie de masse, aucune mise à jour sans la fonction tracée P1.
 
-### d.2 Option B : un script d'opérateur qui lit un fichier fourni hors dépôt
+### d.2 Option B : un script d'opérateur qui lit un fichier fourni hors dépôt (RETENUE, décision 1)
 
 Famille de `supabase/repairs/` (comme le script de reprise de la section 6.1 de la fiche Prix du mois). Fichier : **hors dépôt**, jamais commité, **dont le chemin figure dans la liste d'exclusion du dépôt**, au format simple et plat (CSV, une ligne par réception ou par stock initial) :
 
-`lot ; cible ; date_visite ; carburant ; bon_livraison_reference ; cout_facture_5_decimales ; source ; reference_document ; motif`
+`lot ; cible ; date_visite ; carburant ; bon_livraison_reference ; cout_5_decimales ; source ; reference_piece ; reference_tarif ; litres_confirmes ; motif`
+
+Trois sortes de lignes (colonne `cible`), traitées **dans cet ordre** dans la transaction : (1) `tarif_achat` : la **correction du tarif GNR d'août** (chapitre c.5) ; (2) `ligne_reception` : le prix facturé de chaque réception retenue, avec la **référence de la facture** (`reference_piece`) et la **référence du tarif** (`reference_tarif` : arrêté du mois et date de la lettre) ; (3) `stock_initial` : la valeur initiale du GNR (chapitre c.3), avec `cout_5_decimales`, la facture du dernier achat en `reference_piece`, sa date et `litres_confirmes`. Les colonnes inutiles à une sorte de ligne sont vides.
 
 - **Clé de rapprochement** : `(date_visite, carburant, bon_livraison_reference)` (le bon est déjà une colonne de `carburant_reception_visites`). Le script **refuse** toute ligne qui ne désigne pas **exactement une** ligne de réception retenue (zéro ou deux correspondances : arrêt de tout le lot). C'est ce qui protège du doublon du 26/08 : deux visites le même jour, une seule retenue.
 - **Simulation par défaut** (« dry-run ») : sans le drapeau d'application, le script **n'écrit rien**. Il imprime, pour chaque ligne, l'ancien coût, le nouveau, la source retenue et la différence, puis le nombre de lignes, une empreinte du fichier, et la marge avant/après par mois et par carburant (chapitre e).
 - **Application** : exige le drapeau explicite **et** la saisie de l'empreinte du fichier **et** du nombre de lignes imprimés par la simulation. Tout dans **une seule transaction** : s'il y a une erreur, rien n'est écrit.
-- **Idempotence** : l'index unique de la trace (chapitre a) fait qu'un second passage n'écrit rien ; le script le dit (« 0 ligne appliquée, N déjà faites »).
+- **Idempotence** : l'index unique de la trace (chapitre a) fait qu'un second passage n'écrit rien ; le script le dit (« 0 ligne appliquée, N déjà faites »). Une ligne `ligne_reception` de `source = 'facture'` **sans `reference_piece` est refusée** (chapitre b.2).
+- **Variables de session** : le script pose `nexus.revalorisation_*` (auteur, motif, lot, source, références) avant chaque mise à jour ; le trigger P2 écrit la trace à partir d'elles (chapitre a.3).
 - **Auteur** : `auteur_libelle = 'Opérateur : Guardian'`, `auteur_id` nul, `lot` du fichier.
 - Aucun secret : le script ne lit **aucune** valeur dans le dépôt ; il ne journalise **aucun** prix dans la sortie de CI (jamais lancé en CI).
 
@@ -205,28 +261,44 @@ Famille de `supabase/repairs/` (comme le script de reprise de la section 6.1 de 
 | Preuve avant écriture | la confirmation par réception | la simulation de lot (marge avant/après) vue par le gérant **avant** tout GO |
 | Réutilisable | oui (toute facture corrigée plus tard) | non, sauf à rejouer un nouveau fichier |
 
-### d.4 Ma recommandation
+### d.4 Décision : option B retenue
 
-**Option B pour ce lot.** Raisons : (1) l'opération est **ponctuelle** (trente réceptions et une valeur initiale) ; (2) **aucun privilège nouveau** à arbitrer pour l'exécuter (P4 est le rôle déjà utilisé) ; (3) la **simulation de lot** donne au gérant l'effet complet avant la moindre écriture ; (4) l'option A coûterait un lot d'interface pour une action qui ne se reproduira peut-être pas. **L'option A reste conçue, maquettée et prête** : si, après le lot, des corrections isolées se répètent (une facture qui change), je la proposerai alors comme lot propre, avec son arbitrage de P1.
+**Option B retenue par le gérant (décision 1, 30/12 19:04).** Raisons de ma recommandation, que le gérant a suivie : opération **ponctuelle** (trente réceptions retenues, une valeur initiale du GNR, une correction de tarif) ; **aucun privilège nouveau** pour l'exécuter ; la **simulation de lot** donne au gérant l'effet complet avant la moindre écriture. L'option A reste **conçue et maquettée**, pour plus tard.
 
-Ce que **je ne recommande pas** : écrire les valeurs dans une migration ou dans le dépôt (même chiffrées), les passer par une table de travail commitée, ou ouvrir `update` sur les colonnes de coût à plus de rôles.
+Exécution (décision 8) : **Guardian sur Test** (d'abord avec des valeurs fictives, puis la simulation), **relecture de la simulation par le gérant**, puis **Production sur un GO distinct**.
+
+Ce que **je ne fais pas** : écrire les valeurs dans une migration ou dans le dépôt (même chiffrées), les passer par une table de travail commitée, ou ouvrir `update` sur les colonnes de coût à plus de rôles.
 
 ## e. Simulation avant écriture
 
-**Script** : `docs/conception/lot-d-simulation-fictive.js` (`node docs/conception/lot-d-simulation-fictive.js`). En mémoire, sans base ni réseau. Il rejoue le **vrai noyau** (`nexus-carburant-marge.js`, donc le vrai `calculerCmpApresLivraison`) sur deux jeux qui ne diffèrent que par le coût et la source des livraisons : « avant » (tarif d'août partout), « après » (tarif de chaque mois, source `facture_fournisseur` du mois). Le prix de vente est identique. Pour le GNR, « après » ajoute le stock initial comme première livraison coûtée (chapitre c).
+**Script** : `docs/conception/lot-d-simulation-fictive.js` (`node docs/conception/lot-d-simulation-fictive.js`). En mémoire, sans base ni réseau. Il rejoue le **vrai noyau** (`nexus-carburant-marge.js`, donc le vrai `calculerCmpApresLivraison`) sur des jeux qui ne diffèrent que par le coût et la source des livraisons ; le prix de vente est identique partout.
 
-**Données** : Station A fictive, valeurs rondes et irréalistes, livraisons toutes les neuf jours, deux quarts par jour. **Les chiffres ne décrivent aucune station.** Sortie type, par mois et par carburant : litres valorisés, marge avant, litres confirmés avant, marge après, litres confirmés après, écart.
+Trois colonnes de marge, pour que le gérant voie chaque effet :
+- **Avant** : tous les coûts repris du tarif d'août, **dont le tarif d'août ERRONÉ du GNR** (valeur d'un autre produit) ;
+- **Après 3 déc.** : coûts revalorisés (tarif de chaque mois, **tarif GNR d'août corrigé**), noyau actuel, coût arrondi au millième ;
+- **Après 5 déc.** : mêmes coûts, **noyau cible à 5 décimales** (décision 5). Le noyau cible n'existe pas encore : la colonne rejoue **le même code sous un changement d'échelle** (montants multipliés par 100 à l'entrée, résultat divisé par 100 à la sortie), ce qui revient exactement à arrondir le coût au cent-millième. Aucune seconde formule de marge n'est écrite.
+
+**Le stock initial du GNR** a deux parts de même coût (chapitre c.3). La simulation le lit comme une première livraison coûtée et calcule à part, **par un simple décompte de litres** (aucune formule de marge), la part des ventes de GNR qui sortent de la part estimée, selon la règle proposée (part estimée consommée la première). Le noyau actuel ne portant pas ce partage, **la colonne « L conf. » du GNR dans la simulation ne le reflète pas** : le tableau des parts en dessous est la lecture à retenir.
+
+**Données** : Station A fictive, valeurs **inventées et irréalistes**, coûts à 5 décimales fictifs, livraisons toutes les neuf jours, deux quarts par jour. **Les chiffres ne décrivent aucune station.**
 
 Extrait de la sortie (FICTIF) :
 
 ```
-Mois       Carburant          Litres          Avant    L confirmés          Après    L confirmés          Écart
-2026-09    GO                  48000    19 200,00 €           9600    15 964,80 €          43200    -3 235,20 €
-2026-10    GO                  49600    22 320,00 €              0    15 465,60 €          43200    -6 854,40 €
-2026-11    GO                  48000    24 000,00 €              0    15 348,80 €          43200    -8 651,20 €
+Mois       Carburant          Litres          Avant        L conf.   Après 3 déc.   Après 5 déc.        L conf.   Écart 5 déc.
+2026-09    GO                  48000    19 056,00 €           9600    15 796,80 €    15 806,98 €          43200    -3 249,02 €
+2026-09    GNR                  1200       193,20 €           1120       414,32 €       414,44 €           1160       221,24 €
+2026-10    GO                  49600    22 171,20 €              0    15 372,80 €    15 374,37 €          43200    -6 796,83 €
+
+Effet de l'arrondi au millième sur « Après » (5 décimales moins 3 décimales), cumulé sur la période : 30,1396 €
+GNR, stock d'avant NEXUS (3000 L, dont 1200 L confirmés par facture et 1800 L estimés, même coût) : ventes de GNR par mois et part sortant de la part estimée
+  2026-09  vendus   1200 L   dont de la part estimée   1200 L
+  2026-10  vendus   1240 L   dont de la part estimée    600 L
+  2026-11  vendus   1200 L   dont de la part estimée      0 L
+  2026-12  vendus   1240 L   dont de la part estimée      0 L
 ```
 
-Trois lectures de cette sortie fictive : (1) l'écart est **négatif** (la marge baisse) et croît d'un mois à l'autre quand l'écart entre le tarif d'août et le tarif du mois croît ; (2) les litres confirmés passent de presque nuls à presque tous ; (3) le reste estimé est celui des jours de livraison (b.3). **Sur Test**, Guardian rejoue le même script avec des données de même forme ; **en Production**, la simulation de lot de l'option B donne au gérant le même tableau avec ses vraies valeurs, **avant tout GO**.
+Lectures de cette sortie fictive : (1) l'écart est **négatif** (la marge baisse) et croît quand l'écart entre le tarif d'août et le tarif du mois croît ; (2) les litres confirmés passent de presque nuls à presque tous ; le reste estimé est celui des jours de livraison (b.3) ; (3) **le GNR bouge dans le sens inverse** dans cette simulation, parce que la valeur erronée qui y est posée est plus haute que la bonne ; **le sens réel dépend des vraies valeurs, que cette fiche ne connaît pas** ; (4) l'arrondi au millième, au cumul de la période, pèse peu devant les écarts de coût, mais il est **réel et systématique** : c'est la raison de la décision 5 ; (5) dans cette simulation, la part estimée du stock de GNR est **consommée en quelques semaines** par des ventes rares, après quoi plus rien n'est estimé du fait du stock initial (la durée réelle dépend des vraies ventes). **Sur Test**, Guardian rejoue le même script avec des données de même forme ; **en Production**, la simulation de lot de l'option B donne au gérant le même tableau avec ses vraies valeurs, **avant tout GO**.
 
 ## f. Retour arrière
 
@@ -248,27 +320,34 @@ Toutes avec des données fictives, sans base de production. Les épreuves de bas
 | 3 | **Le tarif de décembre ne remonte pas** sur septembre (règle 3). | la source choisie est « le tarif le plus récent » |
 | 4 | **Doublon annulé exclu** : une visite `annulee_doublon` (même jour, mêmes volumes) ne change ni la liste à corriger ni le résultat, et la fonction **refuse** de l'écrire. | le filtre de statut est retiré (déjà couvert côté lecture de marge par #800) |
 | 5 | **Visite `en_cours` refusée**. | idem |
-| 6 | **Stock initial GNR** : une valeur initiale sort le GNR de `aucun_cout`, pondère la première livraison, et reste « estimé » sans pièce. | le coût initial est ignoré |
+| 6 | **Stock initial GNR en deux parts** : une valeur initiale sort le GNR de `aucun_cout` et pondère la première livraison par `calculerCmpApresLivraison` ; la part confirmée (litres de la facture) est « confirmé », le reste du stock (`stock_reel` moins ces litres) est « estimé » au **même coût** ; la part estimée est consommée la première ; les ventes suivantes ne sont plus estimées du fait du stock initial. | (a) la part estimée est ignorée : tout est « confirmé » ; (b) tout est « estimé » ; (c) la graine passe par la règle `chaine` (c.4) ; (d) la part estimée est stockée au lieu d'être déduite |
 | 7 | **Idempotence** : rejouer le lot n'ajoute aucune ligne de trace et ne change aucune ligne de réception. | l'index unique est retiré |
 | 8 | **Égalité sans trace** : un nouveau coût égal à l'ancien n'écrit rien. | la comparaison est retirée |
 | 9 | **Filtrage par site** : un employé d'un autre site ne lit aucune ligne de la trace ; la fonction refuse un autre site. | le filtre de site est retiré de la policy ou de la fonction |
 | 10 | **Immuabilité** : `update`, `delete` et `truncate` sur la trace échouent, sous `anon`, `authenticated` et le propriétaire. | le trigger d'instruction (`truncate`) est retiré |
 | 11 | **Les privilèges se mordent** : `insert` direct sous `authenticated` refusé ; l'ACL réelle de la fonction ne contient pas `anon`. | `revoke … from anon` retiré |
-| 12 | **Non-contournement** : une modification directe du coût (ancien chemin) écrit quand même une trace (P2). | le trigger P2 est retiré |
+| 12 | **Non-contournement (P2, dans le lot)** : une modification directe du coût (ancien chemin, `enregistrerCoutAchatLigne` compris) écrit quand même une trace « non précisée (modification directe) » ; une variable de session ne peut **pas** supprimer la trace ; `auth.uid()` est enregistré ; une mise à jour qui ne change rien n'écrit rien. | le trigger P2 est retiré ; ou : il lit la variable pour **omettre** la trace |
 | 13 | **Confirmé contre repris** : une ligne revalorisée vers le tarif facturé du **même mois** est confirmée ; vers le tarif d'août, estimée ; avec `override` et motif, confirmée. | la comparaison de mois est retirée |
-| 14 | **Précision** : 5 décimales conservées de bout en bout. | arrondi au millième dans la lecture |
+| 14 | **Précision** : 5 décimales conservées de bout en bout (colonne, trace, noyau, affichage). | arrondi au millième dans la lecture |
 | 15 | **Retour arrière** : défaire un lot rend exactement l'état d'avant, et se trace. | le retour efface au lieu d'ajouter |
 | 16 | **Une seule voix** : aucun calcul de coût dans une page (écran A) ; pastilles lues depuis `etatCoutLigne`. | « formule locale » dans la page |
 | 17 | **Écran A** (si retenu) : 320, 375, 390, 430, 768, 1024, 1 280 et 1 440 px, Jour et Nuit, aucun mot coupé, aucun débordement ; confirmation nominative ; 44 px. | confirmation retirée |
-| 18 | **Script B** : simulation par défaut (aucune écriture sans drapeau) ; une clé ambiguë arrête tout le lot ; transaction tout ou rien. | drapeau d'application ignoré |
+| 18 | **Script B** : simulation par défaut (aucune écriture sans drapeau) ; une clé ambiguë arrête tout le lot ; transaction tout ou rien ; l'empreinte et le nombre de lignes retapés sont exigés ; une ligne `facture` sans `reference_piece` est refusée. | drapeau d'application ignoré ; empreinte non vérifiée |
+| 19 | **Noyau à 5 décimales, identité à trois décimales** : avec des coûts qui n'ont que trois décimales, **aucun résultat ne change** (totaux, marges, compteurs, `dansTotal`, états) sur les 13 scénarios de la référence et deux jeux de plus ; un coût à 5 décimales est conservé (b.5). | (1) arrondi au millième conservé après conversion ; (2) échelle d'`euros()` non changée ; (3) prix de vente non mis à l'échelle ; (4) arrondi du montant resté à `d * 1000n` |
+| 20 | **Correction du tarif GNR d'août** : la nouvelle ligne de même `date_effet` l'emporte (création la plus récente) ; son **prix de vente est identique** à celui de la ligne erronée ; l'ancienne ligne est conservée ; les réceptions d'août de GNR sont revalorisées vers la nouvelle ligne ; rejouer ne pose pas une seconde ligne. | (1) mise à jour sur place de la ligne erronée ; (2) prix de vente perdu ou modifié ; (3) l'ancienne ligne supprimée ; (4) réceptions d'août laissées sur la ligne erronée |
+| 21 | **Deux références distinctes** : la facture de la réception (`reference_piece`) et le tarif (arrêté et date de la lettre, `reference_tarif`) sont deux colonnes qui ne se remplacent pas ; la référence du tarif est celle de `carburant_tarifs_achat.source_reference`. | une seule référence pour les deux ; `reference_tarif` lue de `reference_piece` |
+| 22 | **La graine du stock initial est sans effet sur le GO et le SP95** (décision 4) : sans valeur initiale, leur résultat est identique octet pour octet à celui d'avant. | la graine est posée aussi sans valeur initiale |
+| 23 | **Prérequis** : le lot D ne démarre que si les deux lecteurs de statut sont corrigés (annexe 4) ; épreuve de garde de séquence dans la fiche de lot, pas dans le code. | (n'est pas un mutant de code) |
 
 ## h. Hors périmètre
 
 - Les **prix de vente** (règle 5).
 - La remarque **`prix_non_positif`** (`deduirePrixDuMois` qui rend un prix déduit nul avec `exploitable: true`), lot à part.
 - L'écran **« Nouvelle date »**.
-- La réduction du droit `update` sur les colonnes de coût (P3) et la migration de `enregistrerCoutAchatLigne` vers la fonction tracée.
-- La correction des **deux lecteurs sans filtre de statut** (annexe 4), lot à part en attente du GO.
+- La réduction du droit `update` sur les colonnes de coût (P3), la migration de `enregistrerCoutAchatLigne` vers une fonction tracée, **P1** (option A) et **P4**.
+- **L'option A** (écran) : pour plus tard, maquette conservée sans modification.
+- Le **durcissement de la règle « confirmé »** du noyau (lire la trace de la facture au lieu du seul type de tarif, b.2).
+- La correction des **deux lecteurs sans filtre de statut** : **prérequis, lot à part, avant le code du lot D** (annexe 4).
 - Tout accès à la Production : aucune lecture pour cette fiche.
 
 ## Annexe
@@ -280,42 +359,60 @@ Toutes avec des données fictives, sans base de production. Les épreuves de bas
 | 6.2, trace | table append-only, modèle `carburant_index_corrections` et `journal_decisions_corrections`, aucune policy d'écriture, `revoke` par rôle, annulation par marquage et jamais par suppression, colonnes `valeur_avant` et `valeur_apres`, `motif`, `auteur`, `lot`, trace écrite **avant** la ligne dans une même transaction | **reprise et étendue** : même modèle, trace écrite par la fonction tracée dans la même transaction, nom `carburant_cout_revalorisations` (le nom de 6.2 était « à fixer au lot D »), colonnes et idempotence précisées ; **l'annulation se fait par une ligne de retour** (même esprit que « marquage, jamais suppression ») |
 | 6.2, périmètre | lignes de septembre à décembre, `prix_achat_override = false`, source tarif d'août ou nulle, dépassements manuels exclus | **reprise** ; les réceptions retenues seulement (doublon annulé exclu) |
 | 6.3, stock initial GNR | une ligne de `carburant_tarifs_achat` de type « stock initial » | **règle reprise**, **emplacement révisé** (chapitre c.2) pour éviter la contamination du trigger de snapshot et des lecteurs de tarifs ; 6.3 reçoit une mention de renvoi |
-| 4.3 et Q7, immuabilité de `carburant_tarifs_achat` | lot E séparé | non touché ; **compatible** : le lot D n'écrit pas dans `carburant_tarifs_achat` (hors la reprise mensuelle du lot C, qui lui précède) |
+| 4.3 et Q7, immuabilité de `carburant_tarifs_achat` | lot E séparé | non touché ; **compatible** : la seule écriture du lot D dans `carburant_tarifs_achat` est **l'insertion** de la ligne corrigeant le GNR d'août (c.5), jamais une mise à jour ; elle ne gêne pas le trigger du lot E |
 | 5.1 et Q8, avertissement « N réceptions gardent le prix précédent » | tranché : avertissement en lecture seule, la revalorisation relève du lot D | **cohérent** : le compte de ces réceptions diminuera au fil de la revalorisation (voir annexe 4, dépendance) |
-| Découpage 12, lot C puis lot D | reprise des tarifs avant la revalorisation | **dépendance explicite** : le lot D suppose que le tarif de chaque mois existe déjà en `facture_fournisseur` (question 2) |
+| Découpage 12, lot C puis lot D | reprise des tarifs avant la revalorisation | **dépendance explicite** : le lot D suppose que le tarif de chaque mois existe déjà en `facture_fournisseur` (décision 2) |
 
-### 2. La règle du stock initial GNR (déjà demandée par le gérant)
+### 2. La règle du stock initial GNR (demandée par le gérant, précisée le 30/12)
 
-« Comment cette valeur est saisie, avec sa source datée, type "stock initial" » : voir le chapitre c. Le geste : le gérant lit, dans son tableau privé, le coût du dernier achat de GNR d'avant NEXUS **et la date de cet achat avec la pièce** ; il les communique par le canal convenu avec Guardian (jamais dans le dépôt ni sur #409) ; la valeur est écrite par la fonction tracée (cible `stock_initial`), **sur GO distinct en Production, après un essai sur Test avec une valeur fictive**. Aucune valeur n'est donnée dans cette fiche.
+« Comment cette valeur est saisie, avec sa source datée, type "stock initial" » : voir le chapitre c. Le geste : le gérant lit, dans son tableau privé, le coût du dernier achat de GNR d'avant NEXUS **et la date de cet achat avec la pièce** ; il les communique par le canal convenu avec Guardian (jamais dans le dépôt ni sur #409) ; la valeur est écrite par la fonctio## Décisions du gérant (30/12, 19:04 et 19:05)
 
-### 3. Le doublon du 26/08 et le bon manquant du 23/11 (structure seulement, aucun chiffre)
+Les huit questions de la première version sont reproduites telles quelles, chacune avec la décision et ce qu'elle change dans cette fiche. Commentaires de Guardian 8237461186 et 8237478169. **Aucun code, aucune migration avant le GO code.**
 
-- **Le doublon du 26/08.** Deux visites de réception le même jour ; l'une est `annulee_doublon`. La liste du lot D n'en retient **qu'une** (30 réceptions retenues). La fonction tracée et le script **refusent** la visite annulée. La visite retenue du 26/08 est une réception d'**août** : son coût, posé par le tarif d'août, est déjà celui du mois ; si le prix facturé est égal, **la correction est vide** (« égalité sans trace », épreuve 8). Dépendance : #800, déployée, fait déjà exclure ce doublon du stock et du coût moyen de la marge.
-- **Le bon manquant du 23/11.** Une réception de novembre dont le bon (ou la facture) n'est pas disponible. Structure : elle ne peut pas porter `source = 'facture'` ni de `reference_document`. Deux choix (question 3) : la laisser « repris (auto) », ou lui donner le **tarif du mois** avec `source = 'tarif'`, **sans** référence de document, et un motif « bon manquant ». Elle reste alors **estimée** jusqu'à l'arrivée de la pièce ; une correction ultérieure se fait par une nouvelle revalorisation (la trace garde l'histoire). La marge de novembre reste donc « estimée » pour la seule part de cette réception.
+### Décision 1
 
-### 4. Les deux lecteurs sans filtre de statut, comme dépendances (constat de #800, non corrigés ici)
+- **Question d'origine** : **Option A (écran) ou option B (script) ?** *Recommandation : B pour ce lot, A plus tard seulement si le besoin se répète.* Si A : un privilège de plus (P1) à arbitrer, un lot d'écran complet, la saisie à la main de toutes les valeurs. Si B : aucun privilège nouveau, Guardian exécute, le fichier reste hors dépôt.
+- **Décision** : **Option B retenue** : script d'opérateur lisant un fichier hors dépôt, simulation par défaut, empreinte du fichier, transaction unique, idempotent. L'option A reste pour plus tard.
+- **Ce que cela change dans la fiche** : chapitre d (d.1 marquée « pour plus tard », d.2 « retenue », d.4 devient une décision), « En bref », chapitre h. **La maquette n'est pas modifiée.** P1 sort du lot.
 
-1. `nexus-carburant-jour-ferme.js`, ligne 188 : la liste des jours de réception ne filtre pas le statut ; un jour dont la seule visite est annulée peut compter comme jour de réception.
-2. `nexus-prix-du-mois.js`, ligne 194 : `compterReceptionsAuPrixPrecedent` lit les visites du mois sans filtrer le statut ; une visite annulée ou en cours gonfle le compte « réceptions au prix précédent ».
+### Décision 2
 
-**Dépendance au lot D** : le point 2 alimente l'avertissement de la fiche Prix du mois (5.1), que la revalorisation fera baisser ; il faut qu'il compte juste **avant** de s'y fier pour suivre l'avancement. Recommandation : le corriger **avant** le code du lot D (lot à part, en attente du GO du gérant).
+- **Question d'origine** : **Les tarifs mensuels de septembre à décembre sont-ils bien typés `facture_fournisseur` (avec les références des factures) dans la reprise du lot C ?** *Recommandation : oui, puisque le prix facturé égale le tarif de chaque mois.* Si l'un d'eux reste `bareme` : la part coût de ce mois **reste estimée** même après revalorisation (cas 4 de b.2).
+- **Décision** : **Tarifs mensuels typés `facture_fournisseur`, avec références.** Précision : la source des tarifs est la lettre mensuelle du fournisseur, qui reprend l'arrêté préfectoral du mois ; les factures appliquent ce tarif. **Deux références distinctes** dans la trace : celle de la pièce de la réception (la facture) et celle du tarif (arrêté du mois et date de la lettre).
+- **Ce que cela change dans la fiche** : chapitres a.1 (colonnes `reference_piece` et `reference_tarif`), b.1 (explication des deux références), b.2 (ce que `etatCoutLigne` lit : le type du tarif et le mois, **pas** la référence), d.2 (colonnes du fichier), épreuve 21. **Point à connaître, dit sans l'arrondir** : le noyau ne lit pas la facture de la réception ; aujourd'hui les deux coïncident, le script refuse une ligne `facture` sans `reference_piece`, et le durcissement de la règle est hors lot.
 
-### 5. Ce que je n'ai pas pu prouver
+### Décision 3
 
-- **Aucune base lue**, aucune valeur réelle vue : le nombre de lignes par réception, l'existence de plusieurs lignes d'un même carburant pour une visite, le `source_type` des tarifs de chaque mois (lot C) et les ACL réelles sont à mesurer sur Test.
-- Que le trigger P2 s'exécute sans droit d'écriture de l'appelant sur la trace : conçu d'après la règle « un trigger `SECURITY DEFINER` n'exige pas l'écriture de l'appelant », **non mesuré**.
-- L'impact de l'arrondi au millième sur la marge réelle : borne théorique seulement (0,0005 €/L), non chiffrée sur des données réelles.
-- La simulation est **fictive** : elle prouve la **mécanique** (le moteur existant rejoue bien les coûts dans l'ordre, la part confirmée augmente), pas les montants réels.
+- **Question d'origine** : **Une réception dont la pièce manque (le bon du 23/11) : la laisser « repris (auto) », ou lui donner le tarif du mois en `source = 'tarif'` (estimée) ?** *Recommandation : le tarif du mois, avec motif et sans référence.* Si on la laisse : sa part reste estimée avec la mention la plus sévère ; si on lui donne le tarif : même état « estimé » mais la valeur est plausible et la correction suivante est tracée.
+- **Décision** : **La réception du 23/11 a sa facture** : revalorisée « confirmé (facture) » comme les autres. Question close.
+- **Ce que cela change dans la fiche** : annexe 3 réécrite, l'hypothèse « bon manquant » et la question d'origine 3 retirées, `reference_piece` obligatoire pour toutes les lignes `facture`.
 
-## Questions ouvertes au gérant
+### Décision 4
 
-Chacune avec ma recommandation et ce qui change selon la réponse.
+- **Question d'origine** : **Le stock initial est-il à valoriser aussi pour le GO et le SP95 ?** *Recommandation : oui, si le tableau privé a la pièce du dernier achat d'avant NEXUS ; sinon rester « estimé ».* Si oui : le même emplacement (chapitre c) sert aux trois carburants et corrige aussi la pondération de leur première livraison ; si non : seul le GNR en bénéficie.
+- **Décision** : **GO et SP95 : aucune correction du stock d'avant NEXUS** (écart sous un seuil « selon le gérant », non reproduit ici). **GNR** : valorisé au coût du dernier achat d'avant NEXUS (confirmé par facture pour les litres de cette livraison) ; le reste de l'ancien stock est porté au même coût et marqué **estimé** ; aucun achat de GNR depuis. Valeur sur le point zéro. **Corriger aussi le tarif d'août du GNR enregistré** : c'est la valeur du fuel domestique.
+- **Ce que cela change dans la fiche** : chapitre c réécrit : c.2 (point zéro), **c.3 (deux parts, structure de données, ce que le noyau actuel ne sait pas porter)**, **c.4 (règle `chaine`)**, **c.5 (correction du tarif GNR d'août par une nouvelle ligne, compatible avec le lot E, prix de vente recopié, réceptions d'août à revalorisation)**, annexe 2, épreuves 6, 20, 22. **Contradiction à signaler** : la décision dit « comme le recommande la section 6.3 » ; la section 6.3 recommandait `carburant_tarifs_achat`, et c'est **cette fiche** qui a recommandé le point zéro, que le gérant retient. 6.3 porte une mention de renvoi.
 
-1. **Option A (écran) ou option B (script) ?** *Recommandation : B pour ce lot, A plus tard seulement si le besoin se répète.* Si A : un privilège de plus (P1) à arbitrer, un lot d'écran complet, la saisie à la main de toutes les valeurs. Si B : aucun privilège nouveau, Guardian exécute, le fichier reste hors dépôt.
-2. **Les tarifs mensuels de septembre à décembre sont-ils bien typés `facture_fournisseur` (avec les références des factures) dans la reprise du lot C ?** *Recommandation : oui, puisque le prix facturé égale le tarif de chaque mois.* Si l'un d'eux reste `bareme` : la part coût de ce mois **reste estimée** même après revalorisation (cas 4 de b.2).
-3. **Une réception dont la pièce manque (le bon du 23/11) : la laisser « repris (auto) », ou lui donner le tarif du mois en `source = 'tarif'` (estimée) ?** *Recommandation : le tarif du mois, avec motif et sans référence.* Si on la laisse : sa part reste estimée avec la mention la plus sévère ; si on lui donne le tarif : même état « estimé » mais la valeur est plausible et la correction suivante est tracée.
-4. **Le stock initial est-il à valoriser aussi pour le GO et le SP95 ?** *Recommandation : oui, si le tableau privé a la pièce du dernier achat d'avant NEXUS ; sinon rester « estimé ».* Si oui : le même emplacement (chapitre c) sert aux trois carburants et corrige aussi la pondération de leur première livraison ; si non : seul le GNR en bénéficie.
-5. **Porter le coût du noyau à 5 décimales (au lieu du millième d'aujourd'hui) ?** *Recommandation : oui, avec une épreuve « aucun résultat ne change quand les coûts n'ont que trois décimales ».* Si non : la marge affiche un coût arrondi au millième ; l'écart reste inférieur à 0,0005 €/L, mais la règle 1 (5 décimales) n'est alors respectée que dans la base.
-6. **Poser le trigger de non-contournement (P2) dans ce lot ?** *Recommandation : oui, après arbitrage de sécurité.* Sinon, `enregistrerCoutAchatLigne` et le droit `update` direct continuent de modifier un coût **sans trace**, et la trace ne documente que les corrections passées par le lot.
-7. **Corriger les deux lecteurs sans filtre de statut avant le code du lot D ?** *Recommandation : oui, en lot à part.* Sinon l'avertissement « réceptions au prix précédent » peut compter une visite annulée.
-8. **Qui exécute, et quand ?** *Recommandation : Guardian sur Test (essai avec des valeurs fictives et simulation), puis le gérant relit la simulation de lot, puis Production sur un GO distinct.* Si le gérant préfère exécuter lui-même : c'est l'option A.
+### Décision 5
+
+- **Question d'origine** : **Porter le coût du noyau à 5 décimales (au lieu du millième d'aujourd'hui) ?** *Recommandation : oui, avec une épreuve « aucun résultat ne change quand les coûts n'ont que trois décimales ».* Si non : la marge affiche un coût arrondi au millième ; l'écart reste inférieur à 0,0005 €/L, mais la règle 1 (5 décimales) n'est alors respectée que dans la base.
+- **Décision** : **Le noyau passe à 5 décimales** (remplace `milliemes()`).
+- **Ce que cela change dans la fiche** : nouvelle section b.5 : changement d'échelle, épreuve d'identité à trois décimales (4 mutants), liste des épreuves touchées (référence avant/après de 13 scénarios à régénérer **en euros**, `test_carburant_marge_identique_reference`, détail, affichage, assemblage, page réelle, statut des réceptions), épreuve 19. **Contradiction à signaler** : la référence `marge-resultats-avant-detail-20261231.json` est en millièmes ; elle doit être régénérée par le noyau d'avant, et non « rejouée telle quelle ».
+
+### Décision 6
+
+- **Question d'origine** : **Poser le trigger de non-contournement (P2) dans ce lot ?** *Recommandation : oui, après arbitrage de sécurité.* Sinon, `enregistrerCoutAchatLigne` et le droit `update` direct continuent de modifier un coût **sans trace**, et la trace ne documente que les corrections passées par le lot.
+- **Décision** : **Le trigger P2 est DANS ce lot** (avis de sécurité favorable : il restreint, n'accorde aucun droit). P3 et P4 hors lot.
+- **Ce que cela change dans la fiche** : chapitre a.3 (tableau, P2 dans le lot, P1 hors lot, P3 et P4 hors lot), rôle du trigger comme seul écrivain de la trace des lignes, épreuve 12, chapitre h.
+
+### Décision 7
+
+- **Question d'origine** : **Corriger les deux lecteurs sans filtre de statut avant le code du lot D ?** *Recommandation : oui, en lot à part.* Sinon l'avertissement « réceptions au prix précédent » peut compter une visite annulée.
+- **Décision** : **Les deux lecteurs sans filtre de statut sont corrigés AVANT le code du lot D, dans un lot à part.**
+- **Ce que cela change dans la fiche** : annexe 4 : prérequis, ordre des GO code (prérequis d'abord, puis lot D), épreuve 23, chapitre h.
+
+### Décision 8
+
+- **Question d'origine** : **Qui exécute, et quand ?** *Recommandation : Guardian sur Test (essai avec des valeurs fictives et simulation), puis le gérant relit la simulation de lot, puis Production sur un GO distinct.* Si le gérant préfère exécuter lui-même : c'est l'option A.
+- **Décision** : **Exécution** : Guardian sur Test (valeurs fictives, puis simulation), le gérant relit la simulation, puis Production sur un GO distinct.
+- **Ce que cela change dans la fiche** : chapitre d.4 et chapitre e (la simulation est un livrable du lot, rejouée sur Test puis donnée au gérant avec ses vraies valeurs avant tout GO).
