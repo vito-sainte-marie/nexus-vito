@@ -104,6 +104,8 @@ const src = [
   extraire('groupesDatesConsecutives'),
   extraire('construireBlocPontHTML'),
   extraire('lectureCommandesDe'),
+  extraire('livraisonsPasseeComptees'),
+  extraire('consigneFiableCP'),
     extraire('blocCommandesEnCoursHTML'),
   extraire('blocDeuxCasHTML'),
   extraire('rienAFaireAutoriseCP'),

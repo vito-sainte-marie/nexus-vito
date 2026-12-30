@@ -2755,9 +2755,9 @@ function htmlEtatCommande(cle, opts) {
       const conseil = pont.jourConseilleISO;
       html += `<div class="cp-pont" id="cpPontBloc">
         <span class="cp-pont-titre">Dernier créneau avant ${dateTexte(pont.livraisonApresPontISO)}</span>
-        ${anticipation && conseil && !sansCommandePossible ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
+        ${anticipation && conseil && !sansCommandePossible && !(ctx && ctx.__dir4ConsigneISO === conseil) ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
         ${sansCommandePossible ? '' : `<div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>`}
-        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil && !sansCommandePossible ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
+        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil && !sansCommandePossible && !(ctx && ctx.__dir4ConsigneISO === conseil) ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
       </div>`;
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
@@ -2775,6 +2775,15 @@ function htmlEtatCommande(cle, opts) {
   }
 
   // DIR-4 : bloc « Commande en cours » (toutes les commandes, Q1) ou message d'erreur de lecture (Q6). Textes : NexusCarburantCommandeAffichage.
+  // Commandes comptées dont la livraison est passée sans réception enregistrée (affichage seulement, le moteur ne change pas).
+  function livraisonsPasseeComptees(ctx) {
+    if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx) return [];
+    const comptees = {}, commandes = {};
+    Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev && ev.commandeEnCours) { comptees[cle] = ev.commandeEnCoursComptee || null; commandes[cle] = ev.commandeEnCours; } });
+    return NexusCarburantCommandeAffichage.livraisonsPasseesComptees({ comptees, commandes, maintenantISO: ctx.dateISO });
+  }
+  // La recommandation et la consigne ne sont présentées comme fiables que si les commandes ont été lues et qu'aucune livraison comptée n'est à confirmer.
+  function consigneFiableCP(ctx) { return lectureCommandesDe(ctx).ok && livraisonsPasseeComptees(ctx).length === 0; }
   function lectureCommandesDe(ctx) {
     // COMMANDES_LECTURE vaut { ok:false } quand la lecture a échoué (jamais « aucune commande ») ; avant toute lecture, rien n'est conclu.
     const lecture = (typeof COMMANDES_LECTURE !== 'undefined' && COMMANDES_LECTURE) || { ok: true, lignes: [] };
@@ -2789,7 +2798,8 @@ function htmlEtatCommande(cle, opts) {
     if (bloc.etat === 'erreur') return '<div class="cp-cmd cp-cmd-erreur" role="alert">' + escCP(bloc.texte) + '</div>';
     if (bloc.etat === 'vide') return '';
     ctx.__dir4BlocAffiche = true;
-    return '<div class="cp-cmd" data-cp-commandes-en-cours><div class="cp-cmd-titre">Commande en cours</div>' + bloc.lignes.map(l =>
+    const passees = livraisonsPasseeComptees(ctx);
+    return (passees.length ? '<div class="cp-cmd cp-cmd-erreur" role="alert" data-cp-livraison-a-confirmer>' + passees.map(p => '<div>' + escCP(p.texte) + '</div>').join('') + '</div>' : '') + '<div class="cp-cmd" data-cp-commandes-en-cours><div class="cp-cmd-titre">Commande en cours</div>' + bloc.lignes.map(l =>
       '<div class="cp-cmd-ligne">'
       + '<div class="cp-cmd-fort">' + escCP(l.volumes) + '</div>'
       + (l.phrase ? '<div>' + escCP(l.phrase) + '</div>' : '')
@@ -2802,6 +2812,8 @@ function htmlEtatCommande(cle, opts) {
   // DIR-4 (Q14) : les deux cas ne s'affichent que si l'état ou la consigne diffère ; sinon une seule consigne et la mention de confirmation.
   function blocDeuxCasHTML(ctx) {
     if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx || !ctx.commandeRecommandeeSansCommande || typeof NexusCarburantCommandeMoteur === 'undefined') return '';
+    // Prudence : aucun bloc « Deux cas » quand la lecture des commandes a échoué ou qu'une livraison comptée est à confirmer.
+    if (!consigneFiableCP(ctx)) return '';
     const heure = ctx.config && ctx.config.cutoff_heure;
     const rendu = [];
     Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => {
@@ -2827,6 +2839,7 @@ function htmlEtatCommande(cle, opts) {
     if (typeof NexusCarburantCommandeAffichage === 'undefined') return true;
     return NexusCarburantCommandeAffichage.rienAFaireAutorise({
       lectureCommandesOk: lectureCommandesDe(ctx).ok,
+      livraisonsPasseesComptees: livraisonsPasseeComptees(ctx),
       niveauxConfiance: Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.etat !== 'non_calculable').map(ev => ev.confiance),
       etatConfirmation: etatConfirmationDe(ctx),
     });
@@ -2933,9 +2946,11 @@ function htmlEtatCommande(cle, opts) {
     const livraisonNouveauMois = (typeof NexusCarburantCommandeMoteur !== 'undefined' && NexusCarburantCommandeMoteur.livraisonChangeDeMois && evRef && evRef.scenarioMaintenant)
       ? NexusCarburantCommandeMoteur.livraisonChangeDeMois(evRef.scenarioMaintenant.dateEffective, evRef.scenarioMaintenant.livraisonISO)
       : false;
+    // Une seule consigne datée (fiche 4.3) : le bloc pont garde son contenu mais ne répète pas la date de la consigne.
+    ctx.__dir4ConsigneISO = dateLimiteTxt && evRef && evRef.scenarioMaintenant ? evRef.scenarioMaintenant.dateEffective : null;
     const livraisonPrevueTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
       ? `Livraison prévue${livraisonNouveauMois ? ' (nouveau mois)' : ''} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.livraisonISO)}` : null;
-    const metaHTML = (lectureCommandesDe(ctx).ok ? [dateLimiteTxt, livraisonPrevueTxt] : []).filter(Boolean)
+    const metaHTML = (consigneFiableCP(ctx) ? [dateLimiteTxt, livraisonPrevueTxt] : []).filter(Boolean)
       .map(t => `<div class="commande-ligne-detail" style="margin:0 0 2px;">${t}</div>`).join('');
 
     // Badge d'état qualifié (25/08/2026, retour de Frédéric : "Sécurité —
@@ -3136,7 +3151,7 @@ function htmlEtatCommande(cle, opts) {
     // ventilation") — remplace la lecture implicite de "Total" + des lignes
     // par carburant par une phrase directe, carburants à volume nul exclus.
     // Q6 : lecture des commandes en échec = aucune recommandation ni consigne présentées comme fiables (le bloc d'erreur les remplace).
-    const recoTxt = ctx.commandeRecommandee && lectureCommandesDe(ctx).ok
+    const recoTxt = ctx.commandeRecommandee && consigneFiableCP(ctx)
       ? Object.entries(ctx.commandeRecommandee.volumes).filter(([, v]) => v > 0)
         .map(([c, v]) => `${fmtL(v)} de ${COURT_CARBURANT[c] || c}`).join(' + ')
       : null;

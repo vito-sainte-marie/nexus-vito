@@ -29,7 +29,7 @@ function carte(page) {
   const zone = { innerHTML: '' };
   const sb = { document: { getElementById: id => id === 'commandeCarburantZone' ? zone : null }, ETAT_COMMANDE_STYLE: { confortable: { f: 'F', c: 'C' }, a_anticiper: { f: 'F', c: 'C' } }, htmlEtatCommande: k => '[' + k + ']', iconeModuleCP: () => 'i', COURT_CARBURANT: { go: 'GO', sp95: 'SP95', gnr: 'GNR' }, console };
   vm.createContext(sb);
-  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'lectureCommandesDe', 'blocCommandesEnCoursHTML', 'blocDeuxCasHTML', 'rienAFaireAutoriseCP', 'badgeRienAFaireHTML', 'texteMargeCP', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
+  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'lectureCommandesDe', 'livraisonsPasseeComptees', 'consigneFiableCP', 'blocCommandesEnCoursHTML', 'blocDeuxCasHTML', 'rienAFaireAutoriseCP', 'badgeRienAFaireHTML', 'texteMargeCP', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
   vm.runInContext("const JOURS_SEMAINE_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];\n" + fns.join('\n') + '\nthis.r = renderCommandeCarburant; this.b = construireBlocPontHTML;', sb);
   return { rendre: ctx => { zone.innerHTML = ''; sb.r(ctx); return zone.innerHTML; }, bloc: (ctx, o) => sb.b(ctx, o) };
 }

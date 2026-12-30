@@ -113,8 +113,23 @@
 
   // Q6 : « Rien à faire » et une consigne présentée comme fiable sont interdits si la lecture des commandes a échoué,
   // et quand un carburant est suspendu (Q4). Retourne true seulement si le badge « Rien à faire » peut s'afficher.
+  // Commande COMPTEE dont la livraison est passée sans réception enregistrée (Guardian, 8206854319) : le moteur ne sait pas si le camion est venu.
+  // Affichage seulement : la carte n'affiche ni « Rien à faire » ni consigne fiable, et écrit la cause. Livraison du jour même : pas concernée ; commande non comptée : pas concernée.
+  // commandes : { carburant: { livraisonPrevueLe } } ; comptees : { carburant: commandeEnCoursComptee }.
+  function livraisonsPasseesComptees(args) {
+    var auj = String(args.maintenantISO || '').slice(0, 10), out = [];
+    Object.keys(args.comptees || {}).sort().forEach(function (cle) {
+      var cc = args.comptees[cle], cmd = args.commandes && args.commandes[cle];
+      var date = cmd && cmd.livraisonPrevueLe ? String(cmd.livraisonPrevueLe).slice(0, 10) : null;
+      if (!cc || cc.comptee !== true || !date || !auj || date >= auj) return;
+      out.push({ carburant: cle, dateISO: date, texte: 'Livraison du ' + jjmm(date) + ' à confirmer : réception non enregistrée dans NEXUS' });
+    });
+    return out;
+  }
+
   function rienAFaireAutorise(args) {
     if (args.lectureCommandesOk === false) return false;
+    if (args.livraisonsPasseesComptees && args.livraisonsPasseesComptees.length) return false;
     if (args.niveauxConfiance && args.niveauxConfiance.some(function (n) { return n === 'non_calculable'; })) return false;
     if (args.etatConfirmation === 'calcul_impossible') return false;
     return true;
@@ -184,7 +199,7 @@
     TEXTE_ERREUR_LECTURE: TEXTE_ERREUR_LECTURE, TEXTE_CONFIRMATION_A_VERIFIER: TEXTE_CONFIRMATION_A_VERIFIER,
     TEXTE_MARGE_SUSPENDUE: TEXTE_MARGE_SUSPENDUE, PLAFOND_MARGE_JOURS: PLAFOND_MARGE_JOURS,
     ligneCommande: ligneCommande, phraseCommandeComptee: phraseCommandeComptee, blocCommandes: blocCommandes,
-    rienAFaireAutorise: rienAFaireAutorise, margeAffichee: margeAffichee, ligneReleve: ligneReleve,
+    rienAFaireAutorise: rienAFaireAutorise, livraisonsPasseesComptees: livraisonsPasseesComptees, margeAffichee: margeAffichee, ligneReleve: ligneReleve,
     consigne: consigne, deuxCas: deuxCas, estConfirmee: estConfirmee, litres: litres, dateLongue: dateLongue,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

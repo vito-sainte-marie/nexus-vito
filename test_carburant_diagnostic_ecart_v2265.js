@@ -412,6 +412,8 @@ function creerClientAuditsCaisseVide() {
     extraire(script, 'groupesDatesConsecutives'),
     extraire(script, 'construireBlocPontHTML'),
     extraire(script, 'lectureCommandesDe'),
+    extraire(script, 'livraisonsPasseeComptees'),
+    extraire(script, 'consigneFiableCP'),
         extraire(script, 'blocCommandesEnCoursHTML'),
     extraire(script, 'blocDeuxCasHTML'),
     extraire(script, 'rienAFaireAutoriseCP'),

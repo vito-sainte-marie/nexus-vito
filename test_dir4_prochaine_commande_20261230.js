@@ -216,6 +216,32 @@ const EPREUVES = [
     assert.strictEqual(v(m.brief, 'nexus-carburant-commande-donnees-core.js'), a); assert.strictEqual(v(m.rec, 'nexus-carburant-commande-donnees-core.js'), a);
     assert.ok(v(m.pil, 'nexus-carburant-commande-affichage.js'));
   }, { pil: PAGE, brief: lire('NEXUS-Brief-v1.html'), rec: lire('NEXUS-Carburant-Reception-v1.html') }, (m) => ({ pil: m.pil, brief: m.brief.replace(/(nexus-carburant-commande-donnees-core\.js\?v=)[^"]+/, '$120261229-validation-date'), rec: m.rec })],
+
+  ['31. une seule consigne datée dans la carte (cas B) : le bloc pont ne répète pas la date de la consigne', (m) => {
+    const pont = { anticipation: true, jourConseilleISO: '2026-12-29', livraisonConseilleeISO: '2026-12-30', livraisonDernierISO: '2026-12-24', livraisonApresPontISO: '2027-01-04', dernierJourCommandeISO: '2026-12-31' };
+    const html = norm(rendre(m.page, { etatGlobal: 'moment_ideal', lecture: { ok: true, lignes: [] }, volumes: { sp95: 13000 }, dateEffective: '2026-12-29', pont }));
+    assert.strictEqual((html.match(/(À commander|Commander) mardi 29/g) || []).length, 1, html.slice(0, 0));
+    assert.ok(html.includes('À commander mardi 29'));
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "!sansCommandePossible && !(ctx && ctx.__dir4ConsigneISO === conseil) ? `<div class=\"cp-pont-ligne\"><strong>Commander", "!sansCommandePossible ? `<div class=\"cp-pont-ligne\"><strong>Commander") })],
+  ['32. livraison passée comptée sans réception : ni « Rien à faire » ni consigne fiable, badge « À confirmer » et la cause avec la vraie date', (m) => {
+    const o = { etatGlobal: 'confortable', lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-28' })] }, comptees: { sp95: { comptee: true, motif: 'comptee', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } } };
+    const html = norm(rendre(m.page, { ...o, aff: m.aff }));
+    assert.ok(!html.includes('Rien à faire')); assert.ok(html.includes('À confirmer')); assert.ok(html.includes('Livraison du 28/12 à confirmer : réception non enregistrée dans NEXUS'));
+    assert.ok(!html.includes('aucune commande à préparer'));
+    const carte = norm(rendre(m.page, { ...o, aff: m.aff, etatGlobal: 'moment_ideal', volumes: { sp95: 5000 } })); assert.ok(!carte.includes('Commande recommandée') && !carte.includes('À commander') && carte.includes('Livraison du 28/12 à confirmer'));
+  }, { aff: AFF, page: PAGE }, (m) => ({ aff: un(m.aff, "if (args.livraisonsPasseesComptees && args.livraisonsPasseesComptees.length) return false;", "") })],
+  ['33. cas voisins : commande NON comptée, livraison du jour même : pas concernées ; deux carburants dont un seul concerné : seul celui-là est cité', (m) => {
+    const a = A(m.aff), base = { maintenantISO: AUJ };
+    assert.strictEqual(a.livraisonsPasseesComptees({ ...base, comptees: { sp95: { comptee: false, motif: 'livraison_apres_scenario' } }, commandes: { sp95: { livraisonPrevueLe: '2026-12-28' } } }).length, 0);
+    assert.strictEqual(a.livraisonsPasseesComptees({ ...base, comptees: { sp95: { comptee: true } }, commandes: { sp95: { livraisonPrevueLe: AUJ } } }).length, 0);
+    const r = a.livraisonsPasseesComptees({ ...base, comptees: { sp95: { comptee: true }, go: { comptee: true } }, commandes: { sp95: { livraisonPrevueLe: '2026-12-28' }, go: { livraisonPrevueLe: '2026-12-31' } } });
+    assert.strictEqual(r.length, 1); assert.strictEqual(r[0].carburant, 'sp95'); assert.strictEqual(r[0].texte, 'Livraison du 28/12 à confirmer : réception non enregistrée dans NEXUS');
+  }, { aff: AFF }, (m) => ({ aff: un(m.aff, "date >= auj) return;", "date > auj) return;") })],
+  ['34. lecture en échec : aucun bloc « Deux cas » même si l\'évaluation porte encore une commande', (m) => {
+    const o = { etatGlobal: 'a_anticiper', lecture: { ok: false, lignes: [] }, volumes: { sp95: 5000 }, deux: { avecVol: null, sansVol: 5000, avecEtat: 'a_anticiper', sansEtat: 'moment_ideal' } };
+    const html = norm(rendre(m.page, { ...o, lecture: { ok: true, lignes: [CMD()] } })); assert.ok(html.includes('Deux cas'), 'témoin : lecture réussie');
+    const echec = norm(rendre(m.page, { ...o, lecture: { ok: false, lignes: [CMD()] } })); assert.ok(!echec.includes('Deux cas') && !echec.includes("Rien à commander aujourd'hui"));
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "    if (!consigneFiableCP(ctx)) return '';", "") })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------
@@ -228,16 +254,17 @@ function rendre(page, o) {
   const etat = script.match(/const escCP = [^\n]*\n/)[0] + '\nfunction iconeModuleCP(id, taille, ancien) { return ancien; }\n' + script.slice(script.indexOf('function actionCarteCommande('), j);
   const src = [cst('COURT_CARBURANT', '{', '}'), cst('NOM_CARBURANT', '{', '}'), cst('ETAT_COMMANDE_STYLE', '{', '}'), corpsP('fmtL'), corpsP('formaterDateFrCourt'), cst('JOURS_SEMAINE_FR', '[', ']'), corpsP('formaterDateFrAvecJour'),
     "let FUSEAU_STATION = 'Europe/Paris';", corpsP('formaterDateHeureFr'), 'let CONTROLE_CTX = null;', 'let COMMANDES_LECTURE = null; let VERSIONS_RELEVE = null;', corpsP('formaterCouvertureEstimeeTexte'), cst('NIVEAU_FIABILITE_BADGE', '{', '}'), corpsP('construireBlocFiabilite'),
-    corpsP('groupesDatesConsecutives'), corpsP('construireBlocPontHTML'), corpsP('lectureCommandesDe'), corpsP('blocCommandesEnCoursHTML'), corpsP('blocDeuxCasHTML'), corpsP('rienAFaireAutoriseCP'), corpsP('badgeRienAFaireHTML'), corpsP('texteMargeCP'), corpsP('renderCommandeCarburant'),
+    corpsP('groupesDatesConsecutives'), corpsP('construireBlocPontHTML'), corpsP('lectureCommandesDe'), corpsP('livraisonsPasseeComptees'), corpsP('consigneFiableCP'), corpsP('blocCommandesEnCoursHTML'), corpsP('blocDeuxCasHTML'), corpsP('rienAFaireAutoriseCP'), corpsP('badgeRienAFaireHTML'), corpsP('texteMargeCP'), corpsP('renderCommandeCarburant'),
     'globalThis.__test = { renderCommandeCarburant, poser(l) { COMMANDES_LECTURE = l; } };'].join('\n');
   const zone = { _h: '', set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; }, addEventListener() {}, querySelectorAll() { return []; } };
-  const sb = { console, Intl, document: { getElementById: id => (id === 'commandeCarburantZone' ? zone : null) }, NexusCarburantCommandeMoteur: M, NexusCarburantCommandeAffichage: A() };
+  const sb = { console, Intl, document: { getElementById: id => (id === 'commandeCarburantZone' ? zone : null) }, NexusCarburantCommandeMoteur: M, NexusCarburantCommandeAffichage: A(o.aff) };
   sb.globalThis = sb; sb.NexusEtatsConseiller = require('./nexus-etats-conseiller.js'); sb.NexusBadgeEtat = require('./nexus-badge-etat.js');
   vm.runInNewContext(src + '\n' + etat, sb); sb.__test.poser(o.lecture);
   const CONFIG = { cutoff_heure: '11:00', jours_livraison_iso: [1, 2, 3, 4, 5], jours_commande_iso: [1, 2, 3, 4, 5], minimum_camion_litres: 5000, maximum_camion_litres: 30000 };
-  const sc = { dateEffective: '2026-12-30', livraisonISO: '2026-12-31', stockPrevuLivraisonL: 5250, securiteL: 3500, margeL: 1750, margeJours: o.margeJours != null ? o.margeJours : 1, confiance: 'fiable', ventesPrevuesL: 1750 };
+  const sc = { dateEffective: o.dateEffective || '2026-12-30', livraisonISO: '2026-12-31', stockPrevuLivraisonL: 5250, securiteL: 3500, margeL: 1750, margeJours: o.margeJours != null ? o.margeJours : 1, confiance: 'fiable', ventesPrevuesL: 1750 };
   const ev = { carburant: 'sp95', etat: o.etatGlobal === 'confortable' ? 'confortable' : o.etatGlobal, confiance: o.confiance || 'fiable', detailConfiance: { niveau: o.confiance || 'fiable', causes: [], facteurs: {} }, scenarioMaintenant: sc, joursAvantBesoin: 5, commandeEnCours: o.lecture && o.lecture.lignes && o.lecture.lignes[0] ? o.lecture.lignes[0] : null,
     commandeEnCoursComptee: o.comptees && o.comptees.sp95 || null, consommationMoyenneJour: 1750 };
+  if (o.pont) ev.avantPont = o.pont;
   if (o.deux) ev.evaluationSansCommande = { etat: o.deux.sansEtat, joursAvantBesoin: 0, scenarioMaintenant: { ...sc, dateEffective: '2026-12-30' } };
   const parCarburant = { sp95: ev }; if (o.comptees && o.comptees.go) parCarburant.go = { ...ev, carburant: 'go', commandeEnCoursComptee: o.comptees.go };
   const ctx = { ok: true, etatGlobal: o.etatGlobal, parCarburant, config: CONFIG, dateISO: AUJ, fuseau: 'Europe/Paris', fermeturesAVenirISO: [], causesAConfirmer: [], etatConfirmationCommande: 'confirmee',
