@@ -1493,11 +1493,25 @@
   // filtrées par l'appelant), ordre quelconque. Retourne le tarif actif à
   // `dateCibleISO` ou null si aucun tarif n'a de date_effet <= cette date
   // (cas §5.6 du cahier : "Si aucun tarif n'existe").
+  //
+  // PRIX-DU-MOIS-HISTORISES (lot A, #788, 30/12/2026) : à date d'effet égale,
+  // le départage ne dépend plus de l'ordre du tableau. La ligne créée en
+  // dernier gagne (`created_at`), puis l'identifiant le plus grand : même règle
+  // que le trigger SQL (`order by date_effet desc, created_at desc`), rendue
+  // indépendante de l'appelant. Sans `created_at` ni `id`, la première ligne
+  // rencontrée reste retenue (comportement d'avant).
+  function tarifPlusRecent(t, courant) {
+    if (t.date_effet !== courant.date_effet) return t.date_effet > courant.date_effet;
+    const a = t.created_at ? String(t.created_at) : '';
+    const b = courant.created_at ? String(courant.created_at) : '';
+    if (a !== b) return a > b;
+    return (t.id ? String(t.id) : '') > (courant.id ? String(courant.id) : '');
+  }
   function resoudreTarifActifParmi(tarifs, dateCibleISO) {
     let trouve = null;
     (tarifs || []).forEach(t => {
       if (t.date_effet > dateCibleISO) return;
-      if (!trouve || t.date_effet > trouve.date_effet) trouve = t;
+      if (!trouve || tarifPlusRecent(t, trouve)) trouve = t;
     });
     return trouve;
   }

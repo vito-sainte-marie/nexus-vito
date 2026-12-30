@@ -133,11 +133,12 @@ verifier('contre-témoin : réintroduire horaires dans un upsert de prix est dé
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.copyFileSync(path.resolve(RACINE, f), path.join(dir, rel));
     }
-    const cible = path.join(dir, 'NEXUS-App-v1.html');
+    // ÉCART DÉCLARÉ (PRIX-DU-MOIS-HISTORISES lot A, 30/12/2026) : l'upsert de prix vit dans l'écrivain partagé nexus-prix-du-mois.js, plus dans Pulse.
+    const cible = path.join(dir, 'nexus-prix-du-mois.js');
     const src = fs.readFileSync(cible, 'utf8');
-    const ancre = '{ site: siteId, prix_carburants, updated_at:';
+    const ancre = '{ site: ctx.siteId, prix_carburants: prix, updated_at:';
     assert.strictEqual(src.split(ancre).length - 1, 1, 'ancre du contre-témoin non unique ou absente');
-    fs.writeFileSync(cible, src.replace(ancre, '{ site: siteId, prix_carburants, horaires: h, updated_at:'));
+    fs.writeFileSync(cible, src.replace(ancre, '{ site: ctx.siteId, prix_carburants: prix, horaires: h, updated_at:'));
     const muté = porteursHoraires(dir);
     assert.strictEqual(muté.porteurs.length, 2, 'la mutation n’a pas été vue : ' + JSON.stringify(muté.porteurs));
   } finally {
