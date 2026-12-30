@@ -2705,6 +2705,9 @@ function htmlEtatCommande(cle, opts) {
     const evs = Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.avantPont);
     const pont = evs.length ? evs[0].avantPont : null;
     const anticipation = evs.some(ev => ev.avantPont.anticipation);
+    // DIR-4d : rien n'est commandable aujourd'hui (commande impossible, aucun litre recommandé) : le bloc garde le titre et la période sans livraison,
+    // il ne dit plus « Commander … avant 11 h » ni « Au plus tard … » ; les dates de la prochaine possibilité sont dans le message de tête.
+    const sansCommandePossible = !!(ctx.commandeImpossible && Object.keys(ctx.commandeImpossible).length && !ctx.commandeRecommandee);
     const dateTexte = iso => formaterDateFrAvecJour(iso);
     // DIR-4d : en TÊTE du bloc, jamais replié, texte échappé. Les constats (manque de couverture du pont, commande impossible) et leurs
     // phrases viennent du moteur (ctx.manqueCouverturePontL, ctx.commandeImpossible, libelleCouverturePont, libellesCommandeImpossible) : aucun
@@ -2732,9 +2735,9 @@ function htmlEtatCommande(cle, opts) {
       const conseil = pont.jourConseilleISO;
       html += `<div class="cp-pont" id="cpPontBloc">
         <span class="cp-pont-titre">Dernier créneau avant ${dateTexte(pont.livraisonApresPontISO)}</span>
-        ${anticipation && conseil ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
-        <div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>
-        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
+        ${anticipation && conseil && !sansCommandePossible ? `<div class="cp-pont-ligne"><strong>Commander ${dateTexte(conseil)} avant ${heure}</strong></div>` : ''}
+        ${sansCommandePossible ? '' : `<div class="cp-pont-ligne">Au plus tard ${dateTexte(pont.dernierJourCommandeISO)} avant ${heure}. ${anticipation && conseil && pont.livraisonConseilleeISO ? `Livraison prévue ${dateTexte(pont.livraisonConseilleeISO)} (${dateTexte(pont.livraisonDernierISO)} si vous commandez ${dateTexte(pont.dernierJourCommandeISO)}).` : `Livraison prévue ${dateTexte(pont.livraisonDernierISO)}.`}</div>`}
+        <div class="cp-pont-raison">Aucune livraison possible du ${dateTexte(premierSansLivraison)} au ${dateTexte(dernierSansLivraison)}${anticipation && conseil && !sansCommandePossible ? `. Commander ${dateTexte(conseil)} laisse le créneau de ${dateTexte(pont.dernierJourCommandeISO)} en rattrapage.` : '.'}</div>
       </div>`;
     }
     const aVenir = (ctx.fermeturesAVenirISO || []).filter(d => d >= (ctx.dateISO || '') );
@@ -2797,8 +2800,10 @@ function htmlEtatCommande(cle, opts) {
     const clesOptimRetenues = ctx.optimisation && ctx.optimisation.volumesRetenus ? Object.keys(ctx.optimisation.volumesRetenus) : [];
     const cleRef = clesRecommandees[0] || clesOptimRetenues[0] || Object.keys(ctx.parCarburant || {})[0];
     const evRef = cleRef ? ctx.parCarburant[cleRef] : null;
-    const motifPrincipal = evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
-    // DIR-4d (Q5) : motifGenerique présent = le message « Commande impossible » est déjà en tête de carte ; le motif ne se redit pas ici.
+    // DIR-4d : carburant en « commande impossible » et rien de recommandé : aucune phrase ne dit « à commander » ni « commander maintenant ».
+    // Le message de tête (moteur) donne la prochaine possibilité avec SES dates ; on n'affiche ni la date limite, ni la livraison prévue, ni le motif d'attente.
+    const refImpossible = !!(ctx.commandeImpossible && cleRef && ctx.commandeImpossible[cleRef] && !ctx.commandeRecommandee);
+    const motifPrincipal = !refImpossible && evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
     const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
     const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ')
       || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
@@ -2824,7 +2829,7 @@ function htmlEtatCommande(cle, opts) {
     // Mêmes champs sources (`dateEffective`/`livraisonISO` du scénario),
     // aucun second calcul de date (Article 11).
     const enRegimeTransition = regimeCarte && (regimeCarte.cle === 'PONT_DE_FIN_DE_MOIS' || regimeCarte.cle === 'APPROCHE_FIN_DE_MOIS');
-    const dateLimiteTxt = evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.dateEffective && ctx.config && ctx.config.cutoff_heure
+    const dateLimiteTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.dateEffective && ctx.config && ctx.config.cutoff_heure
       ? `${enRegimeTransition ? 'Commande de transition' : 'À commander'} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.dateEffective)} avant ${ctx.config.cutoff_heure}` : null;
     // CORRECTIF 28/08/2026 (retour de Frédéric, capture d'écran réelle du
     // 31/08/2026 encore en août — "erreur de logique métier") : "(nouveau
@@ -2839,7 +2844,7 @@ function htmlEtatCommande(cle, opts) {
     const livraisonNouveauMois = (typeof NexusCarburantCommandeMoteur !== 'undefined' && NexusCarburantCommandeMoteur.livraisonChangeDeMois && evRef && evRef.scenarioMaintenant)
       ? NexusCarburantCommandeMoteur.livraisonChangeDeMois(evRef.scenarioMaintenant.dateEffective, evRef.scenarioMaintenant.livraisonISO)
       : false;
-    const livraisonPrevueTxt = evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
+    const livraisonPrevueTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
       ? `Livraison prévue${livraisonNouveauMois ? ' (nouveau mois)' : ''} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.livraisonISO)}` : null;
     const metaHTML = [dateLimiteTxt, livraisonPrevueTxt].filter(Boolean)
       .map(t => `<div class="commande-ligne-detail" style="margin:0 0 2px;">${t}</div>`).join('');
