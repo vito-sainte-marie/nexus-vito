@@ -37,7 +37,7 @@
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script defer src="nexus-carburant-commande-moteur.js?v=20261230-pont-couverture-2"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20261231-echue"></script>
 <!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
      et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
@@ -52,9 +52,9 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261230-pm2"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261230-dir4c"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261231-echue"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
-<script defer src="nexus-carburant-commande-affichage.js?v=20261230-dir4c"></script>
+<script defer src="nexus-carburant-commande-affichage.js?v=20261231-echue"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
 <!-- Cadrage risques Phase 5 (18/08/2026, tâche #234) — 1er écran Carburants
@@ -2828,6 +2828,7 @@ function htmlEtatCommande(cle, opts) {
       + '<div class="cp-cmd-fort">' + escCP(l.titre) + '</div>'
       + '<div>' + escCP(l.livraison) + '</div>'
       + (l.phrase ? '<div>' + escCP(l.phrase) + '</div>' : '')
+      + (l.partielle ? '<div data-cp-reception-partielle>' + escCP(l.partielle) + '</div>' : '')
       + (l.confirmee || l.horsCalendrier ? '' : '<div>' + escCP(l.confirmation) + '</div>')
       + '</div>').join('') + '</div>';
   }
@@ -2843,8 +2844,11 @@ function htmlEtatCommande(cle, opts) {
     const comptees = {}, livraisons = {};
     Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev) { comptees[cle] = ev.commandeEnCoursComptee || null; livraisons[cle] = ev.scenarioMaintenant ? ev.scenarioMaintenant.livraisonISO : null; } });
     const bloc = NexusCarburantCommandeAffichage.blocCommandes({ lecture: lectureCommandesDe(ctx), maintenantISO: ctx.dateISO, fuseau: ctx.fuseau, comptees, livraisonsScenario: livraisons, horsCalendrier: livraisonHorsCalendrierCP(ctx) });
+    const phrases = [];
+    Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev) NexusCarburantCommandeAffichage.phrasesReception(ev, ctx.fuseau).forEach(t => phrases.push(t)); });
     return bloc.etat !== 'liste' ? '' : '<div class="section-note" style="margin:0 0 8px; padding:0;" data-cp-detail-commandes><strong>Commandes en cours</strong>' + bloc.lignes.map(l =>
-      '<div>' + escCP(l.titre + ' · ' + l.origine + (l.confirmee ? ' · ' + l.confirmation : '') + (l.marque ? ' · ' + l.marque : '')) + '</div>').join('') + '</div>';
+      '<div>' + escCP(l.titre + ' · ' + l.origine + (l.confirmee ? ' · ' + l.confirmation : '') + (l.marque ? ' · ' + l.marque : '')) + '</div>').join('')
+      + phrases.map(t => '<div data-cp-reception-ordre>' + escCP(t) + '</div>').join('') + '</div>';
   }
   // DIR-4 (Q14) : les deux cas ne s'affichent que si l'état ou la consigne diffère ; sinon une seule consigne et la mention de confirmation.
   function blocDeuxCasHTML(ctx) {

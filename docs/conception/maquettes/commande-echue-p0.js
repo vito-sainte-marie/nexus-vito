@@ -1,8 +1,7 @@
 'use strict';
 // COMMANDE-ECHUE : rejeu de la COUCHE DONNÉES réelle (nexus-carburants-p0-fixes.js chargé tel quel, par-dessus le vrai nexus-carburant-commande-donnees-core.js
 // et le vrai moteur) avec une BASE SIMULÉE (faux client Supabase en mémoire, même méthode que test_carburant_commande_p0_traversee_reliquat_20260907.js).
-// AVANT : la production. APRÈS : la règle 2.3 de la fiche (une réception n'est ajoutée au jaugeage que si elle se termine APRÈS lui) posée EN MÉMOIRE sur une
-// copie du texte de p0-fixes ; rien n'est écrit dans le dépôt. Valeurs fictives, aucune lecture de base.
+// AVANT : la copie figée de production (11fd63c0). APRÈS : le CODE LIVRÉ (moteur, couche données, correctif P0), chargé tel quel. Valeurs fictives, aucune lecture de base.
 // Usage : node docs/conception/maquettes/commande-echue-p0.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const RACINE = path.join(__dirname, '..', '..', '..');
@@ -15,17 +14,6 @@ const CUVES = { sp95: { actif: true, label: 'SP95', cuves: [{ id: 'unique', capa
 const HORAIRES = { quart1: { normal: '06:00', fin_normal: '14:00' }, quart2: { normal: '14:00', fin_normal: '22:00' } };
 const add = C.plus;
 const HISTO = []; for (let i = 14; i >= 1; i--) { const d = add(JOUR, -i); HISTO.push({ date: d, quart: '1', litrage_sp95: 1450, litrage_gazole: null, litrage_gnr: null }); HISTO.push({ date: d, quart: '2', litrage_sp95: 1550, litrage_gazole: null, litrage_gnr: null }); }
-
-// Patch en mémoire de p0-fixes (règle 2.3) : chargerLivraisonsDocumentaires reçoit l'instant du jaugeage et écarte les visites terminées avant lui.
-function appliquerRegleP0(s) {
-  const ancres = [
-    ['async function chargerLivraisonsDocumentaires(client, siteId, dateDebutIncluse, dateFinExclue) {', 'async function chargerLivraisonsDocumentaires(client, siteId, dateDebutIncluse, dateFinExclue, instantJaugeage) {'],
-    ["    var visites = qVisites.data || [];\n", "    var visites = (qVisites.data || []).filter(function (v) { return !instantJaugeage || (v.heure_fin && v.heure_fin > instantJaugeage); });\n"],
-    ["chargerLivraisonsDocumentaires(client, siteId, dateISO, dateSuivanteISO(dateISO)),\n      ]);", "chargerLivraisonsDocumentaires(client, siteId, dateISO, dateSuivanteISO(dateISO), Object.keys(base.parCarburant).map(function (k) { return base.parCarburant[k].jaugeageOuvertureLe; }).filter(Boolean).sort().pop()),\n      ]);"],
-  ];
-  ancres.forEach(([a, b]) => { if (s.split(a).length !== 2) throw new Error('ancre p0 introuvable ou non unique : ' + a.slice(0, 70)); s = s.replace(a, b); });
-  return s;
-}
 
 function client(sc) {
   const rows = (data) => { const q = { select() { return q; }, eq() { return q; }, in() { return q; }, gte() { return q; }, lt() { return q; }, neq() { return q; }, not() { return q; }, order() { return q; }, limit() { return q; }, insert() { return q; },
@@ -48,9 +36,11 @@ async function evaluer(version, sc) {
   sb.NexusCarburantDonnees = { chargerControleJour: async () => ({ aucunReleve: false,
     releveDuJour: { date: JOUR, mesure_le: JOUR + 'T' + sc.jaugeage.heure + ':00.000Z', origine: 'terrain_pompiste' }, dernierReleve: null,
     parCarburant: { sp95: { reelDuJour: sc.jaugeage.litres, dernierReel: sc.jaugeage.litres + 3000, statut: 'Sous contrôle' } } }) };
-  vm.runInContext(apres ? C.chargerSource(true) : lire('nexus-carburant-commande-moteur.js'), sb);
-  vm.runInContext(lire('nexus-carburant-commande-donnees-core.js'), sb);
-  vm.runInContext(apres ? appliquerRegleP0(lire('nexus-carburants-p0-fixes.js')) : lire('nexus-carburants-p0-fixes.js'), sb);
+  // Avant : copie figée de production (11fd63c0). Après : le code livré, chargé tel quel (moteur, couche données, correctif P0).
+  const src = f => C.lireCouche(apres, f);
+  vm.runInContext(src('nexus-carburant-commande-moteur.js'), sb);
+  vm.runInContext(src('nexus-carburant-commande-donnees-core.js'), sb);
+  vm.runInContext(src('nexus-carburants-p0-fixes.js'), sb);
   assert.strictEqual(sb.NexusCarburantsP0 && sb.NexusCarburantsP0.actif, true, 'P0 installé');
   const r = await sb.NexusCarburantCommandeDonnees.evaluerCommandeCarburantSite(client(sc), 'station-a-fictive', { timezone: 'UTC', dateISO: JOUR, heureHHMM: '09:00', maintenant: JOUR + 'T09:00:00.000Z' });
   const e = r.parCarburant && r.parCarburant.sp95;
@@ -64,7 +54,7 @@ const CAS = {
   'P5 commande échue de 15 000 L, camion venu avant le jaugeage (21 000 L) mais réception non saisie': { jaugeage: { heure: '07:45', litres: 21000 }, visite: null, commandes: [{ id: 'c1', carburants: { sp95: { volumeL: 15000 } }, livraison_prevue_le: '2027-01-05', statut: 'validee' }] },
   'P3 aucune réception, jaugeage à 6 000 L': { jaugeage: { heure: '07:45', litres: 6000 }, visite: null },
 };
-module.exports = { evaluer, CAS, appliquerRegleP0 };
+module.exports = { evaluer, CAS };
 if (require.main === module) (async () => {
   const sortie = {};
   for (const k of Object.keys(CAS)) { sortie[k] = { avant: await evaluer('avant', CAS[k]), apres: await evaluer('apres', CAS[k]) }; console.log(k + '\n  avant ' + JSON.stringify(sortie[k].avant) + '\n  après ' + JSON.stringify(sortie[k].apres)); }

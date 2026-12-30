@@ -53,8 +53,13 @@
       livraison = 'Livraison prévue le ' + dateLongue(cmd.livraisonPrevueLe) + ', hors calendrier. Date à vérifier auprès du fournisseur.';
     } else if (aujourdhui && String(cmd.livraisonPrevueLe).slice(0, 10) < aujourdhui) {
       // Q9 : la livraison est passée et rien n'a été enregistré. Jamais « non livrée » : l'absence d'enregistrement ne prouve rien.
+      // COMMANDE-ECHUE (Q7) : dans le bloc « Commande en cours », l'état de la commande est « Réception à vérifier ».
       passee = true;
-      livraison = 'Livraison prévue le ' + jjmm(cmd.livraisonPrevueLe) + ' · Réception non enregistrée dans NEXUS';
+      livraison = 'Livraison prévue le ' + jjmm(cmd.livraisonPrevueLe) + ' · Réception à vérifier';
+    } else if (opts.receptionAVerifier === true && aujourdhui && String(cmd.livraisonPrevueLe).slice(0, 10) === aujourdhui) {
+      // Livraison du jour passée l'heure limite (20:00, heure de la station) sans réception : même état.
+      passee = true;
+      livraison = "Livraison prévue aujourd'hui · Réception à vérifier";
     } else {
       livraison = 'Livraison prévue ' + dateAvecJour(cmd.livraisonPrevueLe);
     }
@@ -86,8 +91,37 @@
     // Version 8 : la date prévue de la commande est dans sa ligne « Livraison prévue », jamais redite ici.
     if (cc.motif === 'comptee') return 'Ces ' + litres(cc.volumeL) + ' sont comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
     if (cc.motif === 'livraison_apres_scenario') return 'Ces ' + litres(cc.volumeL) + ' ne sont pas comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
+    // COMMANDE-ECHUE : commande échue sans réception, litres NON comptés (motif lu dans le moteur, jamais une comparaison de dates ici).
+    if (cc.motif === 'reception_a_verifier') return 'Ces ' + litres(cc.volumeL) + ' ne sont pas comptés dans le stock prévu. Vérifiez la réception avant de commander.';
     if (cc.motif === 'date_inconnue') return 'Commande de ' + litres(cc.volumeL) + ' de ' + n + " sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.";
     return '';
+  }
+
+  // Réception partielle (Q6) : la commande reste ouverte pour le SOLDE seul. Texte exact de la fiche, sans nouvelle date supposée.
+  // c : ligne de commande { carburant, volumeL (solde), volumeCommandeL, recuL, livraisonPrevueLe }.
+  function partielleDe(c, fuseau) {
+    if (!c || c.recuL == null || !(Number(c.recuL) > 0) || c.volumeCommandeL == null) return null;
+    var h = c.recuLe ? heureEtDate(c.recuLe, fuseau) : null;
+    return 'Reçu' + (h ? ' le ' + h.date : '') + ' : ' + litres(c.recuL) + ' sur ' + litres(c.volumeCommandeL) + '. Reste ' + litres(c.volumeL)
+      + (c.livraisonPrevueLe ? ' prévus le ' + jjmm(c.livraisonPrevueLe) : '') + ' : réception à vérifier. Le reste n\'est pas compté.';
+  }
+
+  // Phrases sur l'ordre entre la réception du jour et le jaugeage utilisé (fiche, section 4), lues dans ce que la couche données a MESURÉ
+  // (ev.receptionsOrdre, ev.jaugeageMesureLe, ev.receptionNonRapprochee). Aucun calcul ici : seulement des textes. fuseau : fuseau de la station.
+  function phrasesReception(ev, fuseau) {
+    if (!ev) return [];
+    var out = [], hd = function (iso) { return iso ? heureEtDate(iso, fuseau) : null; };
+    var jaug = hd(ev.jaugeageMesureLe);
+    (ev.receptionsOrdre || []).forEach(function (r) {
+      var h = hd(r.heureFin);
+      if (r.ordre === 'avant' && h && jaug) out.push('Réception enregistrée le ' + h.date + ' à ' + h.heure + ' : ' + litres(r.litres) + '. Le jaugeage de ' + jaug.heure + ' les contient déjà : ils sont comptés une fois.');
+      else if (r.ordre === 'apres' && h && jaug) out.push('Réception enregistrée le ' + h.date + ' à ' + h.heure + ' : ' + litres(r.litres) + ', après le jaugeage de ' + jaug.heure + '. Ils sont ajoutés une fois au stock estimé.');
+      else if (r.ordre === 'inconnu') out.push('Heure du jaugeage approximative : volume reçu estimé, à vérifier.');
+    });
+    var nr = ev.receptionNonRapprochee;
+    if (nr && nr.etat === 'non_rapprochee') out.push('Commande du ' + jjmm(nr.commandeLe) + ' non rapprochée de la réception du ' + jjmm(nr.receptionLe) + ' : les litres sont comptés une seule fois.');
+    if (nr && nr.etat === 'a_verifier') out.push('Commande du ' + jjmm(nr.commandeLe) + ' et réception du ' + jjmm(nr.receptionLe) + ' : rapprochement à vérifier. Les litres sont comptés une seule fois.');
+    return out;
   }
 
   // ---------- Bloc « Commande en cours » ----------
@@ -101,9 +135,12 @@
     if (!cmds.length) return { etat: 'vide', texte: null, lignes: [] };
     var vus = {};
     var lignes = cmds.map(function (c) {
-      var l = ligneCommande(c, { maintenantISO: args.maintenantISO, fuseau: args.fuseau, horsCalendrier: args.horsCalendrier });
       var premiere = !vus[c.carburant]; vus[c.carburant] = true;
       var cc = args.comptees && args.comptees[c.carburant];
+      var verif = !!(premiere && cc && cc.motif === 'reception_a_verifier');
+      var l = ligneCommande(c, { maintenantISO: args.maintenantISO, fuseau: args.fuseau, horsCalendrier: args.horsCalendrier, receptionAVerifier: verif });
+      var partielle = partielleDe(c, args.fuseau);
+      if (partielle) l.partielle = partielle;
       if (premiere) {
         l.phrase = phraseCommandeComptee(cc, c.carburant, args.livraisonsScenario && args.livraisonsScenario[c.carburant]);
         l.marque = cc && cc.livraisonPrevueLe ? 'Comptée pour les livraisons à partir du ' + dateLongue(cc.livraisonPrevueLe) : null;
@@ -111,6 +148,10 @@
         // Version 8 : une commande échue que le moteur compte est dite par UNE alerte (livraisonsPasseesComptees) ; ni phrase ni « Comptée pour » en doublon.
         l.echueComptee = !!(l.livraisonPassee && cc && cc.comptee === true);
         if (l.echueComptee) { l.phrase = ''; l.marque = null; }
+        // COMMANDE-ECHUE : la commande échue sans réception reste VISIBLE dans son bloc (« Livraison prévue le 28/12 · Réception à vérifier ») ;
+        // l'alerte unique dit le fait et l'action, la mention « n'inclut pas » vit dans l'alerte : ni phrase ni « Comptée pour » en doublon.
+        l.aVerifier = verif;
+        if (verif) { l.phrase = ''; l.marque = null; l.comptee = false; }
       } else {
         l.phrase = '';
         l.marque = 'Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.';
@@ -131,7 +172,16 @@
     Object.keys(args.comptees || {}).sort().forEach(function (cle) {
       var cc = args.comptees[cle], cmd = args.commandes && args.commandes[cle];
       var date = cmd && cmd.livraisonPrevueLe ? String(cmd.livraisonPrevueLe).slice(0, 10) : null;
-      if (!cc || cc.comptee !== true || !date || !auj || date >= auj) return;
+      // COMMANDE-ECHUE : une commande échue sans réception n'est plus comptée (motif lu dans le moteur) ; elle déclenche la même alerte, qui
+      // peut aussi tomber le jour même (passé 20:00, heure de la station). Texte demandé par le gérant : le camion est à vérifier, jamais « non livré ».
+      var verif = !!(cc && cc.motif === 'reception_a_verifier');
+      if (!cc || !(cc.comptee === true || verif) || !date || !auj || (!verif && date >= auj)) return;
+      if (verif) {
+        out.push({ carburant: cle, dateISO: date,
+          texte: nom(cle) + ' · ' + litres(cc.volumeL) + ' prévus le ' + jjmm(date) + '. Vérifiez si le camion est passé avant de commander à nouveau.',
+          inclut: "Le calcul n'inclut pas ces " + litres(cc.volumeL) + '.' });
+        return;
+      }
       out.push({ carburant: cle, dateISO: date,
         texte: nom(cle) + ' · ' + litres(cc.volumeL) + ' prévus le ' + jjmm(date) + '. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau.',
         inclut: 'Le calcul inclut ces ' + litres(cc.volumeL) + '.' });
@@ -212,6 +262,6 @@
     TEXTE_MARGE_SUSPENDUE: TEXTE_MARGE_SUSPENDUE, PLAFOND_MARGE_JOURS: PLAFOND_MARGE_JOURS,
     ligneCommande: ligneCommande, phraseCommandeComptee: phraseCommandeComptee, blocCommandes: blocCommandes,
     rienAFaireAutorise: rienAFaireAutorise, livraisonsPasseesComptees: livraisonsPasseesComptees, margeAffichee: margeAffichee, ligneReleve: ligneReleve,
-    consigne: consigne, deuxCas: deuxCas, estConfirmee: estConfirmee, litres: litres, dateLongue: dateLongue,
+    consigne: consigne, deuxCas: deuxCas, phrasesReception: phrasesReception, estConfirmee: estConfirmee, litres: litres, dateLongue: dateLongue,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

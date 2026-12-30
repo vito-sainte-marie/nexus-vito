@@ -1,36 +1,21 @@
 'use strict';
 // COMMANDE-ECHUE : calculs de REFERENCE de la règle « commande échue » (une commande dont la livraison prévue est passée, sans réception
-// rapprochée), écrits au-dessus du VRAI moteur de production (nexus-carburant-commande-moteur.js, aucune ligne du dépôt modifiée).
-// La règle proposée est appliquée à une COPIE EN MÉMOIRE du moteur (chargerMoteur(true)), jamais écrite dans le dépôt : même méthode que DIR-4d.
-// Prototype de la fiche, pas du code livré : la règle codée devra donner les mêmes nombres. Valeurs fictives : « Station A (fictive) ».
+// rapprochée), rejoués sur le CODE LIVRÉ (voir plus bas). Valeurs fictives : « Station A (fictive) ».
 // Usage : node docs/conception/maquettes/commande-echue-calculs.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const RACINE = path.join(__dirname, '..', '..', '..');
 
-// Règle proposée, en mémoire. commandeEnCoursComptee reçoit maintenantISO, heureMaintenantHHMM et heureLimiteRetardHHMM (défaut 20:00, Q5 de la fiche).
-// Une commande est ÉCHUE quand sa date de livraison prévue est antérieure à aujourd'hui, ou égale à aujourd'hui après l'heure limite.
-// Une commande échue n'est PAS comptée (motif « reception_a_verifier ») : ses litres ne sont jamais ajoutés au stock prévu.
-function appliquerRegle(s) {
-  const ancres = [
-    ['commandeEnCoursLivraisonPrevueLe, ancreStockISO, joursFermesISO,\n  }) {', 'commandeEnCoursLivraisonPrevueLe, ancreStockISO, joursFermesISO, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM,\n  }) {'],
-    ['livraisonScenarioISO: fenetre.livraisonISO });', 'livraisonScenarioISO: fenetre.livraisonISO, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM });'],
-    ['function commandeEnCoursComptee({ volumeL, livraisonPrevueLe, livraisonScenarioISO }) {', 'function commandeEnCoursComptee({ volumeL, livraisonPrevueLe, livraisonScenarioISO, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM }) {'],
-    ["    if (!livraisonScenarioISO) return { comptee: false, motif: 'livraison_scenario_inconnue'",
-     "    if (maintenantISO) {\n      const limite = heureLimiteRetardHHMM || '20:00';\n      const echue = date < maintenantISO || (date === maintenantISO && heureMaintenantHHMM && heureMaintenantHHMM >= limite);\n      if (echue) return { comptee: false, motif: 'reception_a_verifier', volumeL: Number(volumeL), livraisonPrevueLe: date };\n    }\n    if (!livraisonScenarioISO) return { comptee: false, motif: 'livraison_scenario_inconnue'"],
-    ['commandeEnCoursLivraisonPrevueLe, maintenantISO };', 'commandeEnCoursLivraisonPrevueLe, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM };'],
-    ['commandeEnCoursLivraisonPrevueLe, anomalieMajeure,', 'commandeEnCoursLivraisonPrevueLe, anomalieMajeure, heureLimiteRetardHHMM,'],
-  ];
-  ancres.forEach(([a, b]) => { if (s.split(a).length !== 2) throw new Error('ancre introuvable ou non unique : ' + a.slice(0, 60)); s = s.replace(a, b); });
-  return s;
-}
-function chargerSource(avecRegle) {
-  const s = fs.readFileSync(path.join(RACINE, 'nexus-carburant-commande-moteur.js'), 'utf8');
-  return avecRegle ? appliquerRegle(s) : s;
-}
+// CODE LIVRÉ (lot COMMANDE-ECHUE). « Après » = le moteur et la couche données du dépôt, chargés tels quels. « Avant » = la copie figée de
+// production au 11fd63c0 (docs/conception/maquettes/reference-production-11fd63c0/), jamais une règle posée en mémoire. L'ancienne fonction
+// appliquerRegle (prototype de la fiche) n'existe plus : ce que les scripts mesurent est ce que la page exécute.
+const REF = path.join(__dirname, 'reference-production-11fd63c0');
+// Les copies figées de production portent les tirets, espaces insécables et espaces fines insécables sous forme de jetons <<U2014>>, <<U2013>>, <<U00A0>>, <<U202F>> (le dépôt n'ajoute aucun de ces caractères) ;
+// ils sont rétablis ici, à la lecture, pour que le texte chargé soit octet pour octet celui de production.
+function decoder(t) { return t.split('<<U2014>>').join('\u2014').split('<<U2013>>').join('\u2013').split('<<U00A0>>').join('\u00A0').split('<<U202F>>').join('\u202F'); }
+function lireCouche(avecRegle, fichier) { return avecRegle ? fs.readFileSync(path.join(RACINE, fichier), 'utf8') : decoder(fs.readFileSync(path.join(REF, fichier), 'utf8')); }
+function chargerSource(avecRegle) { return lireCouche(avecRegle, 'nexus-carburant-commande-moteur.js'); }
 function chargerMoteur(avecRegle) {
-  let s = fs.readFileSync(path.join(RACINE, 'nexus-carburant-commande-moteur.js'), 'utf8');
-  if (avecRegle) s = appliquerRegle(s);
-  const sb = { console }; vm.createContext(sb); vm.runInContext(s, sb); return sb.NexusCarburantCommandeMoteur;
+  const sb = { console }; vm.createContext(sb); vm.runInContext(chargerSource(avecRegle), sb); return sb.NexusCarburantCommandeMoteur;
 }
 const plus = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const jjmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -108,7 +93,7 @@ function equivalenceNonEchues(Mav, Map) {
   });
   return { simulations: n, differences: diff, echuesQuiDiffèrent: echuesDifferentes };
 }
-module.exports = { chargerSource, equivalenceNonEchues, chargerMoteur, appliquerRegle, evaluer, cas, ligne, jjmm, plus, CONFIG, AUJ, LUN, VEN };
+module.exports = { chargerSource, lireCouche, equivalenceNonEchues, chargerMoteur, evaluer, cas, ligne, jjmm, plus, CONFIG, AUJ, LUN, VEN };
 
 if (require.main === module) {
   const Mav = chargerMoteur(false), Map = chargerMoteur(true);

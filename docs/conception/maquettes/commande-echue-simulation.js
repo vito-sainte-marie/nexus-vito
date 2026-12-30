@@ -1,7 +1,7 @@
 'use strict';
 // COMMANDE-ECHUE : SIMULATION JOUR PAR JOUR (recette demandée par le gérant, comme DIR-4d). Rejoue le VRAI moteur de production
 // (nexus-carburant-commande-moteur.js, chargé tel quel) AVANT, et le même moteur avec la règle proposée posée EN MÉMOIRE APRÈS
-// (commande-echue-calculs.js, appliquerRegle). Rien n'est écrit dans le dépôt. Aucune lecture de base, valeurs fictives (SP95, « Station A (fictive) »).
+// (commande-echue-calculs.js). Rien n'est écrit dans le dépôt. Aucune lecture de base, valeurs fictives (SP95, « Station A (fictive) »).
 // Usage : node docs/conception/maquettes/commande-echue-simulation.js          (assertions, tableaux)
 //         node docs/conception/maquettes/commande-echue-simulation.js --lignes (une ligne par jour qui change, tous les scénarios)
 //

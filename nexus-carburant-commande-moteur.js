@@ -581,10 +581,22 @@
   // DIR-4b : une commande en cours n'est comptée dans un scénario que si sa livraison tombe AU PLUS TARD le jour de la livraison
   // de ce scénario (une date passée est donc comptée, comme avant). Date absente ou illisible : NON comptée (repli prudent, rien ne
   // prouve qu'elle arrive avant la rupture). La confirmation du fournisseur n'est pas lue : sans effet sur le calcul.
-  function commandeEnCoursComptee({ volumeL, livraisonPrevueLe, livraisonScenarioISO }) {
+  // COMMANDE-ECHUE : une commande est ÉCHUE quand sa date prévue est passée, ou égale à aujourd'hui à partir de l'heure limite (20:00,
+  // heure de la STATION, jamais celle de l'appareil). Heure ou fuseau de la station inconnus : pas d'échéance le jour même, seulement
+  // à partir du lendemain. Une commande échue sans réception n'est plus comptée (motif reception_a_verifier) : ses litres ne sont
+  // ajoutés ni au stock prévu ni à la recherche de rupture. Sans maintenantISO, la règle est inactive (comportement historique).
+  function commandeEchue({ date, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu }) {
+    if (!maintenantISO || !date) return false;
+    if (date < maintenantISO) return true;
+    if (date !== maintenantISO || fuseauStationConnu === false) return false;
+    if (!/^\d{2}:\d{2}$/.test(String(heureMaintenantHHMM || ''))) return false;
+    return heureMaintenantHHMM >= (heureLimiteRetardHHMM || '20:00');
+  }
+  function commandeEnCoursComptee({ volumeL, livraisonPrevueLe, livraisonScenarioISO, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu }) {
     if (!(Number(volumeL) > 0)) return { comptee: false, motif: 'aucune_commande', volumeL: 0, livraisonPrevueLe: null };
     const date = livraisonPrevueLe ? String(livraisonPrevueLe).slice(0, 10) : null;
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { comptee: false, motif: 'date_inconnue', volumeL: Number(volumeL), livraisonPrevueLe: null };
+    if (commandeEchue({ date, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu })) return { comptee: false, motif: 'reception_a_verifier', volumeL: Number(volumeL), livraisonPrevueLe: date };
     if (!livraisonScenarioISO) return { comptee: false, motif: 'livraison_scenario_inconnue', volumeL: Number(volumeL), livraisonPrevueLe: date };
     if (date <= livraisonScenarioISO) return { comptee: true, motif: 'comptee', volumeL: Number(volumeL), livraisonPrevueLe: date };
     return { comptee: false, motif: 'livraison_apres_scenario', volumeL: Number(volumeL), livraisonPrevueLe: date };
@@ -594,11 +606,12 @@
     dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO,
     stockActuelL, consommationMoyenneJour, historiqueParJour, carburant,
     commandesEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe, ancreStockISO, joursFermesISO,
+    maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu,
   }) {
     const fenetre = calculerFenetreLivraison({ dateCommandeISO, heureCommandeHHMM, config, joursFeriesISO, joursFermesISO });
     if (!fenetre.livraisonISO) return null;
     const dates = joursEntre(ancreStockISO || dateCommandeISO, fenetre.livraisonISO);
-    const commandeComptee = commandeEnCoursComptee({ volumeL: commandesEnCoursVolumeL, livraisonPrevueLe: commandeEnCoursLivraisonPrevueLe, livraisonScenarioISO: fenetre.livraisonISO });
+    const commandeComptee = commandeEnCoursComptee({ volumeL: commandesEnCoursVolumeL, livraisonPrevueLe: commandeEnCoursLivraisonPrevueLe, livraisonScenarioISO: fenetre.livraisonISO, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu });
     const ventesPrevues = prevoirConsommationFenetre({ historiqueParJour, carburant, datesCiblesISO: dates, joursFeriesISO, joursFermesISO });
     const stockPrevuDebutJourLivraison = stockPrevuLivraison({
       dernierStockFiable: stockActuelL,
@@ -1515,7 +1528,7 @@
       let stock = stockActuelL;
       for (let i = 0; i < 21 && !ruptureEstimeeLe; i++) {
         const d = ajouterJoursISO(maintenantISO, i);
-        if (Number(commandeEnCoursVolumeL) > 0 && dateLivEnCours && /^\d{4}-\d{2}-\d{2}$/.test(dateLivEnCours) && d === dateLivEnCours) stock += Number(commandeEnCoursVolumeL);
+        if (Number(commandeEnCoursVolumeL) > 0 && dateLivEnCours && /^\d{4}-\d{2}-\d{2}$/.test(dateLivEnCours) && d === dateLivEnCours && !commandeEchue({ date: dateLivEnCours, maintenantISO, heureMaintenantHHMM: argsScenario.heureMaintenantHHMM, heureLimiteRetardHHMM: argsScenario.heureLimiteRetardHHMM, fuseauStationConnu: argsScenario.fuseauStationConnu })) stock += Number(commandeEnCoursVolumeL);
         const p = prevoirConsommationJour({ historiqueParJour, carburant, dateCibleISO: d, estJourFerie: (joursFeriesISO || []).includes(d), joursFeriesHistoriquesISO: joursFeriesISO });
         const vente = (joursFermesISO || []).includes(d) ? 0 : (p.prevision != null ? p.prevision : consommationMoyenneJour);
         if (vente == null) { ruptureEstimeeLe = null; break; }
@@ -1565,11 +1578,11 @@
     // qui NE PÉNALISE JAMAIS la fiabilité (Article 5 — l'absence
     // d'information n'est pas une anomalie constatée).
     jaugeageOuvertureLe, ventesDepuisJaugeageL, pointZeroExiste,
-    commandeEnCoursLivraisonPrevueLe, anomalieMajeure,
+    commandeEnCoursLivraisonPrevueLe, anomalieMajeure, heureLimiteRetardHHMM, fuseauStationConnu,
     // Fermetures exceptionnelles A VENIR de la station (liste de dates ISO). Absente : comportement historique.
     joursFermesISO,
   }) {
-    const args = { config, joursFeriesISO, joursFermesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe, maintenantISO };
+    const args = { config, joursFeriesISO, joursFermesISO, stockActuelL, consommationMoyenneJour, historiqueParJour, carburant, commandesEnCoursVolumeL: commandeEnCoursVolumeL, commandeEnCoursLivraisonPrevueLe, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu };
     const scenarioMaintenant = evaluerScenarioCommande({ ...args, dateCommandeISO: maintenantISO, heureCommandeHHMM: heureMaintenantHHMM });
     // "Attendre" = rater le cutoff d'aujourd'hui et agir au PROCHAIN créneau
     // valide (le prochain jour de livraison autorisé, jamais simplement

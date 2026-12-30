@@ -44,6 +44,22 @@
     }
   }
 
+  // COMMANDE-ECHUE : le fuseau qui sert à l'échéance du jour même (20:00, heure de la STATION). Source : NexusStation.fuseauDeLaStation
+  // (sites.timezone, source unique) quand la page la charge ; sinon station_config.fuseau_horaire. Jamais l'heure de l'appareil, jamais
+  // un fuseau deviné : fuseau absent ou illisible = connu:false, et le moteur n'échoit rien le jour même (seulement dès le lendemain).
+  async function fuseauPourEcheance(siteId, fuseauConfig) {
+    let fuseau = null;
+    try {
+      if (typeof NexusStation !== 'undefined' && NexusStation && typeof NexusStation.fuseauDeLaStation === 'function') {
+        const r = await NexusStation.fuseauDeLaStation(siteId);
+        fuseau = r && r.timezone ? r.timezone : null;
+      } else fuseau = fuseauConfig || null;
+    } catch (e) { fuseau = null; }
+    if (!fuseau) return { connu: false, fuseau: null };
+    try { new Intl.DateTimeFormat('fr-FR', { timeZone: fuseau }); } catch (e) { return { connu: false, fuseau: null }; }
+    return { connu: true, fuseau };
+  }
+
   // Config carburant_commande_config + cuves_carburants (avec
   // limite_remplissage) + fuseau_horaire — une seule lecture station_config,
   // jamais trois requêtes séparées pour trois colonnes de la même table.
@@ -67,6 +83,7 @@
       config: (data && data.carburant_commande_config) || null,
       cuves: (data && data.cuves_carburants) || null,
       fuseau: (data && data.fuseau_horaire) || 'America/Martinique',
+      fuseauConfigure: (data && data.fuseau_horaire) || null,
       horaires: (data && data.horaires) || null,
     };
   }
@@ -246,7 +263,7 @@
       Object.keys(cmd.carburants).forEach(c => {
         if (parCarburant[c]) return; // déjà pris la plus récente (order desc ci-dessus)
         const ligne = cmd.carburants[c];
-        if (!ligne || ligne.volumeL == null) return;
+        if (!ligne || ligne.volumeL == null || ligne.cloture === true) return;
         parCarburant[c] = { commandeId: cmd.id, volumeL: ligne.volumeL, livraisonPrevueLe: cmd.livraison_prevue_le, statut: cmd.statut };
       });
     });
@@ -267,8 +284,8 @@
       if (!cmd.carburants) return;
       Object.keys(cmd.carburants).forEach(c => {
         const ligne = cmd.carburants[c];
-        if (!ligne || ligne.volumeL == null) return;
-        lignes.push({ commandeId: cmd.id, carburant: c, volumeL: Number(ligne.volumeL), livraisonPrevueLe: cmd.livraison_prevue_le, statut: cmd.statut, confirmeeLe: cmd.confirmee_fournisseur_le || null, proposeeLe: cmd.proposee_le || null });
+        if (!ligne || ligne.volumeL == null || ligne.cloture === true) return;
+        lignes.push({ commandeId: cmd.id, carburant: c, volumeCommandeL: ligne.volumeCommandeL != null ? Number(ligne.volumeCommandeL) : null, recuL: ligne.recuL != null ? Number(ligne.recuL) : null, recuLe: (ligne.recus && ligne.recus.length && ligne.recus[ligne.recus.length - 1].le) || null, visitesRecues: (ligne.recus || []).map(r => r && r.visiteId).filter(Boolean), volumeL: Number(ligne.volumeL), livraisonPrevueLe: cmd.livraison_prevue_le, statut: cmd.statut, confirmeeLe: cmd.confirmee_fournisseur_le || null, proposeeLe: cmd.proposee_le || null });
       });
     });
     return { ok: true, lignes };
@@ -669,11 +686,13 @@
     if (!M) { console.error('NexusCarburantCommandeMoteur non chargé — évaluation Commande Carburant impossible.'); return null; }
 
     const dateISO = (options && options.dateISO) || dateISOAujourdhui();
-    const { config, cuves, fuseau, horaires } = await chargerConfigEtCuves(client, siteId);
+    const { config, cuves, fuseau, horaires, fuseauConfigure } = await chargerConfigEtCuves(client, siteId);
     if (!config || !cuves) {
       return { ok: false, motif: "Configuration Commande Carburant absente pour ce site (station_config.carburant_commande_config / cuves_carburants).", etatGlobal: 'non_calculable' };
     }
     const heureMaintenantHHMM = (options && options.heureHHMM) || heureHHMMAujourdhui(fuseau);
+    // Échéance du jour même : heure simulée (page Pilotage) acceptée telle quelle ; sinon fuseau de la station, connu ou non.
+    const fuseauEcheance = (options && options.heureHHMM) ? { connu: true } : await fuseauPourEcheance(siteId, fuseauConfigure);
 
     const carburantsActifs = Object.keys(cuves).filter(c => cuves[c] && cuves[c].actif);
     if (!carburantsActifs.length) {
@@ -795,7 +814,7 @@
       // maintenant", réservé à l'affichage temps réel ci-dessous). Voir le
       // commentaire détaillé dans chargerStockEtFiabiliteParCarburant.
       const argsEvaluation = {
-        carburant, maintenantISO: dateISO, heureMaintenantHHMM, config, joursFeriesISO, joursFermesISO: fermetures.aVenir,
+        carburant, maintenantISO: dateISO, heureMaintenantHHMM, fuseauStationConnu: fuseauEcheance.connu, config, joursFeriesISO, joursFermesISO: fermetures.aVenir,
         stockActuelL: stock.stockAncreCommandeL, limiteRemplissageL, consommationMoyenneJour,
         historiqueParJour, commandeEnCoursVolumeL: commandeEnCours ? commandeEnCours.volumeL : 0,
         stockFiable: stock.stockAncreCommandeFiable,
@@ -956,7 +975,7 @@
     const etatConfirmation = M.etatConfirmationCommande({ commandeRecommandee: global_.commandeRecommandee, causesAConfirmer });
 
     return {
-      ok: true, dateISO, heureMaintenantHHMM, fuseau, cuves, config, modeFinDeMois, avisVerifyJour, causesAConfirmer,
+      ok: true, dateISO, heureMaintenantHHMM, fuseau, fuseauStationConnu: fuseauEcheance.connu, cuves, config, modeFinDeMois, avisVerifyJour, causesAConfirmer,
       // DIR-4 (Q6) : false quand la lecture des commandes en cours a échoué (le moteur a alors calculé sans elles).
       lectureCommandesOk: !(commandesEnCours && commandesEnCours.__erreurLecture),
       commandeRecommandeeSansCommande,
@@ -1086,6 +1105,104 @@
     return { ok: true, commande: data };
   }
 
+
+  // COMMANDE-ECHUE : rapprochement d'une réception et d'UNE commande (fonction pure, une seule règle pour la page Réception et pour le calcul).
+  // Même station (les commandes lues sont celles du site), même carburant, réception effective POSTÉRIEURE à la commande (proposee_le).
+  // Zéro candidate : rien. Plusieurs candidates, chronologie incertaine ou quantité absente : « à vérifier », aucune commande n'est fermée ni
+  // réduite (jamais les mêmes litres affectés à deux commandes). Une réception déjà portée par la commande (visiteId déjà dans recus) n'est jamais
+  // appliquée deux fois. Une seule candidate : complète si le reçu couvre le volume restant, sinon partielle (le solde reste ouvert).
+  function choisirRapprochementReception({ commandes, carburant, instantReceptionISO, quantiteRecueL, visiteId }) {
+    const ouvertes = (commandes || []).filter(cmd => ['validee', 'modifiee', 'confirmee_fournisseur', 'hors_nexus'].indexOf(cmd.statut) >= 0);
+    const candidates = ouvertes.filter(cmd => {
+      const l = cmd.carburants && cmd.carburants[carburant];
+      return l && l.cloture !== true && Number(l.volumeL) > 0;
+    });
+    const dejaPortee = candidates.filter(cmd => (cmd.carburants[carburant].recus || []).some(r => r && r.visiteId === visiteId));
+    if (visiteId && dejaPortee.length) return { etat: 'deja_appliquee', commandeId: dejaPortee[0].id };
+    if (!candidates.length) return { etat: 'aucune' };
+    const t = Date.parse(instantReceptionISO || '');
+    const posterieures = candidates.filter(cmd => { const p = Date.parse(cmd.proposee_le || ''); return Number.isFinite(p) && Number.isFinite(t) && p < t; });
+    if (candidates.length > 1) return { etat: 'a_verifier', motif: 'plusieurs_commandes', commandeIds: candidates.map(c => c.id) };
+    if (posterieures.length !== 1) return { etat: 'a_verifier', motif: 'chronologie_incertaine', commandeIds: candidates.map(c => c.id) };
+    const q = Number(quantiteRecueL);
+    if (!(q > 0)) return { etat: 'a_verifier', motif: 'quantite_absente', commandeIds: [posterieures[0].id] };
+    const cmd = posterieures[0], volume = Number(cmd.carburants[carburant].volumeL);
+    return { etat: 'unique', commandeId: cmd.id, volumeAvantL: volume, recuL: q, soldeL: Math.max(0, volume - q), complete: q >= volume };
+  }
+
+  // Applique le rapprochement d'une visite de réception à TOUTES ses lignes. Une commande dont toutes les lignes sont soldées passe 'livree' ;
+  // une réception partielle laisse la ligne ouverte pour le SOLDE seul (volumeL = solde, volumeCommandeL et recus gardent l'origine), SANS
+  // inventer de nouvelle date : la date prévue d'origine reste. Rien n'est écrit pour une ligne « à vérifier ». Best-effort, non bloquant.
+  async function rapprocherReceptionCommandes(client, siteId, { visiteId, dateVisite, heureFinISO, lignes }) {
+    const { data, error } = await client.from('carburant_commandes')
+      .select('id, carburants, statut, proposee_le, raison, livraison_prevue_le')
+      .eq('site', siteId).in('statut', ['validee', 'modifiee', 'confirmee_fournisseur', 'hors_nexus'])
+      .order('proposee_le', { ascending: false });
+    if (error) { console.error('Rapprochement réception (lecture des commandes):', error); return { ok: false, error }; }
+    const commandes = data || [];
+    const parCommande = {}, aVerifier = [], appliquees = [];
+    const parCarburant = {};
+    (lignes || []).forEach(l => { if (l && l.carburant) parCarburant[l.carburant] = (parCarburant[l.carburant] || 0) + (Number(l.quantite_bl_l) || 0); });
+    Object.keys(parCarburant).forEach(carb => {
+      const r = choisirRapprochementReception({ commandes, carburant: carb, instantReceptionISO: heureFinISO, quantiteRecueL: parCarburant[carb], visiteId });
+      if (r.etat === 'a_verifier') { aVerifier.push({ carburant: carb, motif: r.motif, commandeIds: r.commandeIds }); return; }
+      if (r.etat !== 'unique') return;
+      (parCommande[r.commandeId] = parCommande[r.commandeId] || []).push(Object.assign({ carburant: carb }, r));
+    });
+    const jj = iso => iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '';
+    for (const id of Object.keys(parCommande)) {
+      const cmd = commandes.find(c => c.id === id);
+      const carburants = JSON.parse(JSON.stringify(cmd.carburants));
+      const notes = [];
+      parCommande[id].forEach(r => {
+        const l = carburants[r.carburant];
+        const cumul = (Number(l.recuL) || 0) + r.recuL;
+        l.recus = (l.recus || []).concat([{ visiteId, litres: r.recuL, le: heureFinISO || null }]);
+        l.recuL = cumul;
+        if (l.volumeCommandeL == null) l.volumeCommandeL = r.volumeAvantL;
+        if (r.complete) l.cloture = true; else l.volumeL = r.soldeL;
+        notes.push(r.complete ? ('Réception du ' + jj(dateVisite) + ' : ' + r.carburant.toUpperCase() + ' ' + Math.round(r.recuL) + ' L reçus, ligne soldée.')
+          : ('Réception partielle du ' + jj(dateVisite) + ' : ' + r.carburant.toUpperCase() + ' ' + Math.round(r.recuL) + ' L sur ' + Math.round(r.volumeAvantL) + ' L, solde ' + Math.round(r.soldeL) + ' L à vérifier.'));
+        appliquees.push({ commandeId: id, carburant: r.carburant, complete: r.complete, soldeL: r.soldeL });
+      });
+      const toutSolde = Object.keys(carburants).every(c => !carburants[c] || carburants[c].volumeL == null || carburants[c].cloture === true || !(Number(carburants[c].volumeL) > 0));
+      const patch = { carburants, raison: notes.join('\n') + (cmd.raison ? '\n' + cmd.raison : '') };
+      if (toutSolde) Object.assign(patch, { statut: 'livree', visite_reception_id: visiteId, livree_le: dateVisite || new Date().toISOString().slice(0, 10) });
+      const u = await client.from('carburant_commandes').update(patch).eq('id', id).select().maybeSingle();
+      if (u.error) { console.error('Rapprochement réception (écriture):', u.error); return { ok: false, error: u.error, appliquees, aVerifier }; }
+    }
+    return { ok: true, appliquees, aVerifier };
+  }
+
+  // COMMANDE-ECHUE : report de la livraison prévue. La NOUVELLE date est écrite dans livraison_prevue_le (date structurée, lue par le moteur) sur
+  // la MÊME ligne de commande, jamais une seconde commande. L'historique (ancienne date, nouvelle date, auteur, heure) s'AJOUTE en tête de
+  // raison, le plus récent d'abord, sans rien effacer. Date passée refusée ; commande déjà livrée, annulée ou reportée refusée.
+  async function reporterLivraisonPrevue(client, commandeId, { nouvelleDateISO, auteurLibelle, maintenantISO, fuseau, aujourdhuiISO }) {
+    const dateNouv = nouvelleDateISO ? String(nouvelleDateISO).slice(0, 10) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateNouv)) return { ok: false, error: null, code: 'date_livraison_requise', message: 'Indiquez la nouvelle date de livraison.' };
+    if (aujourdhuiISO && dateNouv < aujourdhuiISO) return { ok: false, error: null, code: 'date_livraison_passee', message: 'La date de livraison ne peut pas être passée.' };
+    const lu = await client.from('carburant_commandes').select('id, statut, livraison_prevue_le, raison').eq('id', commandeId).maybeSingle();
+    if (lu.error || !lu.data) { console.error('Report livraison (lecture):', lu.error); return { ok: false, error: lu.error || null, code: 'commande_introuvable', message: 'Commande introuvable.' }; }
+    const cmd = lu.data;
+    if (['validee', 'modifiee', 'confirmee_fournisseur', 'hors_nexus'].indexOf(cmd.statut) < 0) return { ok: false, error: null, code: 'statut_non_reportable', message: 'Cette commande n\'est plus en cours.' };
+    const ancienne = cmd.livraison_prevue_le ? String(cmd.livraison_prevue_le).slice(0, 10) : null;
+    if (ancienne === dateNouv) return { ok: false, error: null, code: 'date_inchangee', message: 'C\'est déjà la date prévue.' };
+    const jj = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : 'sans date';
+    let quand = '';
+    try {
+      const d = new Date(maintenantISO || Date.now());
+      const o = { hour: '2-digit', minute: '2-digit', hour12: false, day: '2-digit', month: '2-digit' };
+      if (fuseau) o.timeZone = fuseau;
+      const p = new Intl.DateTimeFormat('fr-FR', o).formatToParts(d).reduce((a, x) => { a[x.type] = x.value; return a; }, {});
+      quand = ' le ' + p.day + '/' + p.month + ' à ' + p.hour + ':' + p.minute + (fuseau ? '' : ' UTC');
+    } catch (e) { quand = ''; }
+    const ligne = 'Report' + quand + (auteurLibelle ? ' par ' + auteurLibelle : '') + ' : livraison du ' + jj(ancienne) + ' reportée au ' + jj(dateNouv) + '.';
+    const patch = { livraison_prevue_le: dateNouv, raison: ligne + (cmd.raison ? '\n' + cmd.raison : '') };
+    const u = await client.from('carburant_commandes').update(patch).eq('id', commandeId).select().maybeSingle();
+    if (u.error) { console.error('Report livraison (écriture):', u.error); return { ok: false, error: u.error }; }
+    return { ok: true, commande: u.data, ligneHistorique: ligne };
+  }
+
   // 27/08/2026, point 22 — étape "Réception contrôlée", distincte de la
   // simple réception physique (statut 'livree' ci-dessus, posé dès le
   // rapprochement). Réutilise le verdict DÉJÀ produit par le parcours
@@ -1139,6 +1256,7 @@
     creerPropositionCommande, validerCommande, reporterCommande,
     confirmerCommandeFournisseur, controlerReceptionCommande,
     enregistrerCommandeHorsNexus, rapprocherCommandeReception, chargerHistoriqueCommandes,
+    choisirRapprochementReception, rapprocherReceptionCommandes, reporterLivraisonPrevue,
     chargerContextePlausibiliteCarburant,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

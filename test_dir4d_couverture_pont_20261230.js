@@ -262,7 +262,10 @@ const EPREUVES = [
   }],
 ];
 // Empreintes calculées sur la base `origin/production` (427e9340 + #787), avant ce lot.
-const EMPREINTES_AUTRES = JSON.parse('{"arrondirVolumeCommande":"31d8954edb08abd2c25c344ee04d685ebcb55040","reserveCibleJours":"88b90d1c5298a0d959389405a160ac7db0ecb398","capaciteDisponibleLivraison":"e0b87ab01426542a959aa573b0a3e19144306d0a","commandeEnCoursComptee":"9a0b220a1e831fd6ed6cfb52320264ae3765a11c","estFinDeMois":"e695ff27f847f6877b04e55ff24f00c4842a847d","estPontDeMois":"8a8c16c992a3f0c2fa4dba0109af6401a639f02a","verifierMinimumCamion":"4a61dfaa7a5f0a6cb1dc5fdc6046ce40489a205f"}');
+// COMMANDE-ECHUE (31/12/2026) : seule empreinte renouvelée, `commandeEnCoursComptee`, pour deux changements écrits dans la PR : (1) la signature reçoit
+// maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM et fuseauStationConnu ; (2) une ligne ajoutée avant le repli « livraison_scenario_inconnue » rend
+// motif reception_a_verifier quand la commande est échue (nouvelle fonction commandeEchue, hors de celle-ci). Les six autres empreintes sont inchangées.
+const EMPREINTES_AUTRES = JSON.parse('{"arrondirVolumeCommande":"31d8954edb08abd2c25c344ee04d685ebcb55040","reserveCibleJours":"88b90d1c5298a0d959389405a160ac7db0ecb398","capaciteDisponibleLivraison":"e0b87ab01426542a959aa573b0a3e19144306d0a","commandeEnCoursComptee":"09409996a41d369ee249d2c2b36bdade66bf15ff","estFinDeMois":"e695ff27f847f6877b04e55ff24f00c4842a847d","estPontDeMois":"8a8c16c992a3f0c2fa4dba0109af6401a639f02a","verifierMinimumCamion":"4a61dfaa7a5f0a6cb1dc5fdc6046ce40489a205f"}');
 
 const MUTANTS = {
   1: s => s.replace('Math.max(0, besoinL - capaciteL) / PAS_MESSAGE_L', () => 'Math.max(0, besoinL) / PAS_MESSAGE_L'),
