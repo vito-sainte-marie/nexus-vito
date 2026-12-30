@@ -379,7 +379,8 @@
         .order('proposee_le', { ascending: false });
       if (q.error) {
         console.error('P0 — chargement commandes engagées:', q.error);
-        return {};
+        // DIR-4 (Q6) : marqueur non énumérable, la valeur rendue reste {}.
+        var vide = {}; Object.defineProperty(vide, '__erreurLecture', { value: true, enumerable: false }); return vide;
       }
       var parCarburant = {};
       (q.data || []).forEach(function (cmd) {
@@ -471,7 +472,7 @@
         var anomalieReception = !!docsAujourdhui.aRapprocher[cle];
         var limite = ancien.limiteRemplissageL;
 
-        var recalcul = MC.evaluerCarburant({
+        var argsRecalcul = {
           carburant: cle,
           maintenantISO: dateISO,
           heureMaintenantHHMM: base.heureMaintenantHHMM,
@@ -488,7 +489,14 @@
           pointZeroExiste: facteurs.point_zero_fiable === true,
           anomalieMajeure: anomalieExistante || anomalieReception || ambigu,
           commandeEnCoursLivraisonPrevueLe: commande ? commande.livraisonPrevueLe : null,
-        });
+        };
+        var recalcul = MC.evaluerCarburant(argsRecalcul);
+        // DIR-4 (Q10, Q14) : second calcul du même moteur, sans la commande, seulement si elle n'est pas confirmée par le fournisseur.
+        var sansCommande = null;
+        if (commande && commande.statut !== 'confirmee_fournisseur') {
+          try { sansCommande = MC.evaluerCarburant(Object.assign({}, argsRecalcul, { commandeEnCoursVolumeL: 0, commandeEnCoursLivraisonPrevueLe: null })); }
+          catch (e) { console.error('P0, second calcul sans commande :', e); }
+        }
 
         var stockEstimeMaintenant = ancien.stockEstimeMaintenantL;
         if (stockEstimeMaintenant != null && livraisonJour > 0 && !ambigu) stockEstimeMaintenant = Number(stockEstimeMaintenant) + livraisonJour;
@@ -503,6 +511,7 @@
           livraisonDocumentaireAujourdhuiL: livraisonJour,
           livraisonDocumentaireAmbigue: ambigu,
           qualiteHistoriqueP0: true,
+          evaluationSansCommande: sansCommande,
         });
 
         capacites[cle] = recalcul.scenarioMaintenant && limite != null
@@ -516,6 +525,9 @@
         capacitesDisponiblesL: capacites,
         viserCamionComplet: !base.modeFinDeMois,
       });
+      var sansCommandeGlobal = CMD.recommandationSansCommande
+        ? CMD.recommandationSansCommande(evaluations, base.config, !base.modeFinDeMois, function (a) { return construireEvaluationGlobaleSecurisee(MC, a); })
+        : null;
       var inclus = globalSecurise.commandeRecommandee ? Object.keys(globalSecurise.commandeRecommandee.volumes || {}) : null;
       var causes = MC.resumerCausesConfirmationCommande(evaluations, inclus);
       var etatConfirmation = MC.etatConfirmationCommande({
@@ -539,6 +551,8 @@
 
       return Object.assign({}, base, globalSecurise, {
         parCarburant: evaluations,
+        commandeRecommandeeSansCommande: sansCommandeGlobal,
+        lectureCommandesOk: base.lectureCommandesOk !== false && !(commandes && commandes.__erreurLecture),
         causesAConfirmer: causes,
         etatConfirmationCommande: etatConfirmation,
         livraisonsDocumentairesAujourdhui: docsAujourdhui,

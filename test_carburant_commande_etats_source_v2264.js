@@ -257,6 +257,12 @@ function creerClientAuditsCaisseVide() {
     extraire(script, 'construireLienActionDiagnostic'),
     extraire(script, 'groupesDatesConsecutives'),
     extraire(script, 'construireBlocPontHTML'),
+    extraire(script, 'lectureCommandesDe'),
+        extraire(script, 'blocCommandesEnCoursHTML'),
+    extraire(script, 'blocDeuxCasHTML'),
+    extraire(script, 'rienAFaireAutoriseCP'),
+    extraire(script, 'badgeRienAFaireHTML'),
+    extraire(script, 'texteMargeCP'),
     extraire(script, 'renderCommandeCarburant'),
     'globalThis.__test = { renderCommandeCarburant, fmtL };',
   ].join('\n\n');

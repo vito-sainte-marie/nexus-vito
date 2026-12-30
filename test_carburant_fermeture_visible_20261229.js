@@ -29,7 +29,7 @@ function carte(page) {
   const zone = { innerHTML: '' };
   const sb = { document: { getElementById: id => id === 'commandeCarburantZone' ? zone : null }, ETAT_COMMANDE_STYLE: { confortable: { f: 'F', c: 'C' }, a_anticiper: { f: 'F', c: 'C' } }, htmlEtatCommande: k => '[' + k + ']', iconeModuleCP: () => 'i', COURT_CARBURANT: { go: 'GO', sp95: 'SP95', gnr: 'GNR' }, console };
   vm.createContext(sb);
-  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
+  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'lectureCommandesDe', 'blocCommandesEnCoursHTML', 'blocDeuxCasHTML', 'rienAFaireAutoriseCP', 'badgeRienAFaireHTML', 'texteMargeCP', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
   vm.runInContext("const JOURS_SEMAINE_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];\n" + fns.join('\n') + '\nthis.r = renderCommandeCarburant; this.b = construireBlocPontHTML;', sb);
   return { rendre: ctx => { zone.innerHTML = ''; sb.r(ctx); return zone.innerHTML; }, bloc: (ctx, o) => sb.b(ctx, o) };
 }
@@ -85,8 +85,8 @@ function epreuveCarte(page) {
 epreuveCarte(PAGE);
 ok(true, 'A. carte : ligne exacte dans « à anticiper » et « confortable », groupes consécutifs, trois au plus, passé ignoré, bloc pont du moteur conservé, sans fermeture identique à production, palier « commander » identique');
 const MUT_CARTE = [
-  ['ligne absente en confortable', "aucune commande à préparer pour l'instant.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;", "aucune commande à préparer pour l'instant.</span></div>`;"],
-  ['ligne absente en à anticiper', '</div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;\n      return;\n    }\n\n    // Palier 3', '</div>`;\n      return;\n    }\n\n    // Palier 3'],
+  ['ligne absente en confortable', "</span></div>${blocCommandesEnCoursHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;", "</span></div>${blocCommandesEnCoursHTML(ctx)}`;"],
+  ['ligne absente en à anticiper', '${blocDeuxCasHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;\n      return;\n    }\n\n    // Palier 3', '${blocDeuxCasHTML(ctx)}`;\n      return;\n    }\n\n    // Palier 3'],
   ['texte long au lieu de la ligne courte', 'if (options && options.courtFermeture) {', 'if (false) {'],
   ['plus de trois groupes', '.slice(0, 3).forEach(g => {\n      if (options', '.slice(0, 5).forEach(g => {\n      if (options'],
   ['« 1er » perdu', "jour === 1 ? '1er' : jour", 'jour'],

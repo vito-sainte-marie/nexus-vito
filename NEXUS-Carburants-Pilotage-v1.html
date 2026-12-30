@@ -52,7 +52,8 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261230-pm2"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261229-validation-date"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261230-dir4"></script>
+<script defer src="nexus-carburant-commande-affichage.js?v=20261230-dir4"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
@@ -279,6 +280,16 @@
   .cp-pont-titre{display:inline-flex; align-items:center; font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid var(--hairline); background:var(--panel); margin-bottom:6px; white-space:normal;}
   .commande-bandeau + .cp-pont{margin-top:8px;}
   .cp-pont-ligne{margin:2px 0; overflow-wrap:anywhere;}
+  .cp-cmd{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:10px 12px; margin:0 0 10px; font-size:12px;}
+  .cp-cmd-titre{font-weight:700; margin:0 0 4px;}
+  .cp-cmd-ligne{margin:0 0 6px; padding:0 0 6px; border-bottom:1px solid var(--hairline);}
+  .cp-cmd-ligne:last-child{margin:0; padding:0; border-bottom:0;}
+  .cp-cmd-ligne div{margin:0 0 2px; overflow-wrap:anywhere;}
+  .cp-cmd-fort{font-weight:700;}
+  .cp-cmd-note{color:var(--text-dim);}
+  .cp-cmd-erreur{border-color:var(--amber); color:var(--text);}
+  .cp-deux-cas-ligne{margin:0 0 4px; overflow-wrap:anywhere;}
+  .cp-deux-cas-ligne.premiere{font-weight:700;}
   .cp-pont-manque .cp-pont-ligne:first-child, .cp-commande-impossible .cp-pont-ligne:first-child{color:var(--red); font-weight:700;}
   .cp-pont-raison{margin:6px 0 0; color:var(--text-mid); font-size:11.5px;}
   .commande-pourquoi{font-size:11.5px; color:var(--text-mid); line-height:1.55; margin-bottom:10px; padding:9px 11px; background:var(--panel-raised); border-radius:10px;}
@@ -1138,6 +1149,8 @@
   // (§27 du cahier), chargée une seule fois par chargerEtRendreCommandeCarburant()
   // et relue par renderCommandeCarburant() ; jamais recalculée côté écran.
   let COMMANDE_CTX = null;
+  let COMMANDES_LECTURE = null;
+  let VERSIONS_RELEVE = null;
   // Sprint C6 (audit §10) : dernière visite de réception chargée, réutilisée
   // par "Ce que NEXUS vous dit" (événement dérogation) et par le lien "Voir
   // le relevé de réception" — jamais rechargée deux fois pour ces 2 usages.
@@ -2485,6 +2498,13 @@ function htmlEtatCommande(cle, opts) {
       console.error('Évaluation Commande Carburant:', e);
       COMMANDE_CTX = null;
     }
+    // DIR-4 : toutes les commandes en cours (Q1) et les versions du relevé du jour (section 4.5), en lecture seule.
+    // Une lecture en échec reste { ok:false } : jamais « aucune commande » (Q6) ; les versions en échec laissent l'ancienne ligne de jaugeage.
+    COMMANDES_LECTURE = { ok: false, lignes: [] }; VERSIONS_RELEVE = { ok: false, parCarburant: {} };
+    if (COMMANDE_CTX && COMMANDE_CTX.ok !== false) {
+      try { COMMANDES_LECTURE = await NexusCarburantCommandeDonnees.chargerCommandesEnCours(nexusClient, SITE_ID); } catch (e) { console.error('Commandes en cours (DIR-4):', e); }
+      try { VERSIONS_RELEVE = await NexusCarburantCommandeDonnees.chargerVersionsReleveDuJour(nexusClient, SITE_ID, COMMANDE_CTX.dateISO); } catch (e) { console.error('Versions du relevé (DIR-4):', e); }
+    }
     renderCommandeCarburant(COMMANDE_CTX);
     if (window.__rafraichirMarqueurCalendrier) window.__rafraichirMarqueurCalendrier();
     // 28/08/2026, point 1 — badge de régime à côté du titre "Situation
@@ -2727,7 +2747,7 @@ function htmlEtatCommande(cle, opts) {
     ].join('');
     // Commande en cours enregistrée sans date de livraison : le moteur ne la compte pas (motif date_inconnue). Une ligne par carburant,
     // lue dans l'évaluation (aucun recalcul). Aucun moyen de corriger la date d'une commande existante dans le code : texte seul.
-    let html = constatsHTML + Object.entries(ctx.parCarburant || {}).filter(([, ev]) => ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
+    let html = constatsHTML + Object.entries(ctx.parCarburant || {}).filter(([, ev]) => !(ctx && ctx.__dir4BlocAffiche === true) && ev && ev.commandeEnCoursComptee && ev.commandeEnCoursComptee.motif === 'date_inconnue')
       .map(([cle, ev]) => `<div class="cp-pont cp-commande-sans-date">Commande de ${escCP(fmtL(ev.commandeEnCoursComptee.volumeL))} ${escCP(NOM_CARBURANT[cle] || cle)} sans date de livraison : elle n'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.</div>`).join('');
     if (pont) {
       const premierSansLivraison = (() => { const d = new Date(pont.livraisonDernierISO + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
@@ -2754,6 +2774,75 @@ function htmlEtatCommande(cle, opts) {
     return html;
   }
 
+  // DIR-4 : bloc « Commande en cours » (toutes les commandes, Q1) ou message d'erreur de lecture (Q6). Textes : NexusCarburantCommandeAffichage.
+  function lectureCommandesDe(ctx) {
+    // COMMANDES_LECTURE vaut { ok:false } quand la lecture a échoué (jamais « aucune commande ») ; avant toute lecture, rien n'est conclu.
+    const lecture = (typeof COMMANDES_LECTURE !== 'undefined' && COMMANDES_LECTURE) || { ok: true, lignes: [] };
+    return { ok: lecture.ok !== false && !!ctx && ctx.lectureCommandesOk !== false, lignes: lecture.lignes || [] };
+  }
+  // La phrase « sans date de livraison » n'est écrite qu'une fois : par le bloc « Commande en cours » quand il s'affiche (drapeau ctx.__dir4BlocAffiche).
+  function blocCommandesEnCoursHTML(ctx) {
+    if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx) return '';
+    const comptees = {}, livraisons = {};
+    Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev) { comptees[cle] = ev.commandeEnCoursComptee || null; livraisons[cle] = ev.scenarioMaintenant ? ev.scenarioMaintenant.livraisonISO : null; } });
+    const bloc = NexusCarburantCommandeAffichage.blocCommandes({ lecture: lectureCommandesDe(ctx), maintenantISO: ctx.dateISO, fuseau: ctx.fuseau, comptees, livraisonsScenario: livraisons });
+    if (bloc.etat === 'erreur') return '<div class="cp-cmd cp-cmd-erreur" role="alert">' + escCP(bloc.texte) + '</div>';
+    if (bloc.etat === 'vide') return '';
+    ctx.__dir4BlocAffiche = true;
+    return '<div class="cp-cmd" data-cp-commandes-en-cours><div class="cp-cmd-titre">Commande en cours</div>' + bloc.lignes.map(l =>
+      '<div class="cp-cmd-ligne">'
+      + '<div class="cp-cmd-fort">' + escCP(l.volumes) + '</div>'
+      + (l.phrase ? '<div>' + escCP(l.phrase) + '</div>' : '')
+      + '<div>' + escCP(l.livraison) + '</div>'
+      + '<div>' + escCP(l.origine) + '</div>'
+      + '<div>' + escCP(l.confirmation) + '</div>'
+      + (l.marque ? '<div class="cp-cmd-note">' + escCP(l.marque) + '</div>' : '')
+      + '</div>').join('') + '</div>';
+  }
+  // DIR-4 (Q14) : les deux cas ne s'affichent que si l'état ou la consigne diffère ; sinon une seule consigne et la mention de confirmation.
+  function blocDeuxCasHTML(ctx) {
+    if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx || !ctx.commandeRecommandeeSansCommande || typeof NexusCarburantCommandeMoteur === 'undefined') return '';
+    const heure = ctx.config && ctx.config.cutoff_heure;
+    const rendu = [];
+    Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => {
+      const s = ev && ev.evaluationSansCommande, cmd = ev && ev.commandeEnCours;
+      if (!s || !cmd || cmd.statut === 'confirmee_fournisseur' || !ev.scenarioMaintenant || !s.scenarioMaintenant) return;
+      const volAvec = ctx.commandeRecommandee && ctx.commandeRecommandee.volumes ? ctx.commandeRecommandee.volumes[cle] : null;
+      const volSans = ctx.commandeRecommandeeSansCommande.volumes ? ctx.commandeRecommandeeSansCommande.volumes[cle] : null;
+      const r = NexusCarburantCommandeAffichage.deuxCas({
+        avec: { volumeL: volAvec, dateEffective: ev.scenarioMaintenant.dateEffective, joursAvantBesoin: ev.joursAvantBesoin, etat: ev.etat },
+        sans: { volumeL: volSans, dateEffective: s.scenarioMaintenant.dateEffective, joursAvantBesoin: s.joursAvantBesoin, etat: s.etat },
+        maintenantISO: ctx.dateISO, heureLimite: heure, ajouterJours: NexusCarburantCommandeMoteur.ajouterJoursISO,
+      });
+      if (!r.deuxCas) { rendu.push('<div class="cp-deux-cas-ligne">' + escCP(COURT_CARBURANT[cle] || cle) + ' : ' + escCP(r.mention) + '</div>'); return; }
+      rendu.push('<div class="cp-deux-cas"><div class="cp-cmd-fort">' + escCP(r.titre) + '</div>'
+        + (r.verifier ? '<div class="cp-deux-cas-ligne">' + escCP(r.verifier) + '</div>' : '')
+        + r.lignes.map((l, i) => (i ? '<div class="cp-deux-cas-ligne cp-cmd-note">ou</div>' : '') + '<div class="cp-deux-cas-ligne' + (i === 0 ? ' premiere' : '') + '"><span class="cp-cmd-fort">' + escCP(l.repere) + '</span> : ' + escCP(l.texte) + '</div>').join('')
+        + '<div class="cp-cmd-note">' + escCP(r.cloture) + '</div></div>');
+    });
+    return rendu.length ? '<div class="cp-cmd" data-cp-deux-cas>' + rendu.join('') + '</div>' : '';
+  }
+  // Q6 et Q4 : « Rien à faire » n'est jamais affiché si la lecture des commandes a échoué ou si un carburant évalué est suspendu.
+  function rienAFaireAutoriseCP(ctx) {
+    if (typeof NexusCarburantCommandeAffichage === 'undefined') return true;
+    return NexusCarburantCommandeAffichage.rienAFaireAutorise({
+      lectureCommandesOk: lectureCommandesDe(ctx).ok,
+      niveauxConfiance: Object.values(ctx.parCarburant || {}).filter(ev => ev && ev.etat !== 'non_calculable').map(ev => ev.confiance),
+      etatConfirmation: etatConfirmationDe(ctx),
+    });
+  }
+  function badgeRienAFaireHTML(ctx) {
+    return rienAFaireAutoriseCP(ctx) ? htmlEtatCommande('confortable') : NexusBadgeEtat.gravite('a-verifier', { libelle: 'À confirmer' });
+  }
+
+  // Marge en jours (section 4.4) : masquée si le calcul est suspendu, jamais un nombre énorme (plafond 30 j).
+  function texteMargeCP(ev, sc, ctx) {
+    if (typeof NexusCarburantCommandeAffichage === 'undefined') return sc.margeJours != null ? ` (${sc.margeJours.toFixed(1)} j)` : '';
+    const m = NexusCarburantCommandeAffichage.margeAffichee({ etat: ev.etat, niveauConfiance: ev.confiance, etatConfirmation: etatConfirmationDe(ctx), margeJours: sc.margeJours });
+    if (m.type === 'nombre' || m.type === 'confortable') return ` (${m.texte})`;
+    return ` · ${m.texte}`;
+  }
+
   function renderCommandeCarburant(ctx) {
     const zone = document.getElementById('commandeCarburantZone');
     if (!zone) return;
@@ -2768,7 +2857,7 @@ function htmlEtatCommande(cle, opts) {
     // Palier 1 — confortable : bandeau discret, aucun détail, aucun bouton.
     if (ctx.etatGlobal === 'confortable') {
       const st = ETAT_COMMANDE_STYLE.confortable;
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('confortable')}</span><span>Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:${st.c};"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${badgeRienAFaireHTML(ctx)}</span><span>${rienAFaireAutoriseCP(ctx) ? "Carburants : approvisionnement sous contrôle — aucune commande à préparer pour l'instant." : ''}</span></div>${blocCommandesEnCoursHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2784,7 +2873,7 @@ function htmlEtatCommande(cle, opts) {
         const j = ev.joursAvantBesoin;
         return `${COURT_CARBURANT[ev.carburant] || ev.carburant} (${j != null ? `commande probable dans ${j} j` : 'échéance non déterminée'})`;
       }).join(' · ');
-      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
+      zone.innerHTML = `<div class="commande-bandeau" style="background:${st.f}; color:var(--text);"><span>${iconeModuleCP('mod-reception-carburant', 20, '🚚')} ${htmlEtatCommande('a_anticiper')}</span><span>À anticiper — ${detail || 'un carburant approche sa fenêtre de commande'}.</span></div>${blocCommandesEnCoursHTML(ctx)}${blocDeuxCasHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;
       return;
     }
 
@@ -2846,7 +2935,7 @@ function htmlEtatCommande(cle, opts) {
       : false;
     const livraisonPrevueTxt = !refImpossible && evRef && evRef.scenarioMaintenant && evRef.scenarioMaintenant.livraisonISO
       ? `Livraison prévue${livraisonNouveauMois ? ' (nouveau mois)' : ''} ${formaterDateFrAvecJour(evRef.scenarioMaintenant.livraisonISO)}` : null;
-    const metaHTML = [dateLimiteTxt, livraisonPrevueTxt].filter(Boolean)
+    const metaHTML = (lectureCommandesDe(ctx).ok ? [dateLimiteTxt, livraisonPrevueTxt] : []).filter(Boolean)
       .map(t => `<div class="commande-ligne-detail" style="margin:0 0 2px;">${t}</div>`).join('');
 
     // Badge d'état qualifié (25/08/2026, retour de Frédéric : "Sécurité —
@@ -2943,8 +3032,12 @@ function htmlEtatCommande(cle, opts) {
       // les ventes déjà captées depuis. `stockFiable === false` (quart
       // chevauchant le jaugeage) affiche honnêtement "non calculable" plutôt
       // qu'un chiffre fabriqué (Article 5).
+      const versionsReleve = (typeof VERSIONS_RELEVE !== 'undefined' && VERSIONS_RELEVE && VERSIONS_RELEVE.ok) ? (VERSIONS_RELEVE.parCarburant[ev.carburant] || []) : [];
+      const jaugeageCorrige = ev.jaugeageOuvertureL != null && typeof NexusCarburantCommandeAffichage !== 'undefined' && versionsReleve.some(v => v.typeVersion === 'correction_manager');
       const jaugeageTxt = ev.jaugeageOuvertureL != null
-        ? `Jaugeage ${ev.jaugeageOuvertureLe ? formaterDateHeureFr(ev.jaugeageOuvertureLe) : ''} ${fmtL(ev.jaugeageOuvertureL)}` : null;
+        ? (jaugeageCorrige
+          ? NexusCarburantCommandeAffichage.ligneReleve({ carburant: ev.carburant, versions: versionsReleve, volumeL: ev.jaugeageOuvertureL, mesureCouranteLe: ev.jaugeageOuvertureLe, fuseau: ctx.fuseau })
+          : `Jaugeage ${ev.jaugeageOuvertureLe ? formaterDateHeureFr(ev.jaugeageOuvertureLe) : ''} ${fmtL(ev.jaugeageOuvertureL)}`) : null;
       // Estimation historique d'un quart en cours (25/08/2026, retour de
       // Frédéric : "nexus doit faire une estimation des ventes en fonction
       // de son historique") — quand le stock maintenant inclut une part
@@ -2970,7 +3063,7 @@ function htmlEtatCommande(cle, opts) {
       // l'affichage).
       const sc = ev.scenarioMaintenant;
       const securiteTxt = (sc && sc.securiteL != null)
-        ? ` · réserve de sécurité visée ${fmtL(sc.securiteL)} · marge après livraison ${fmtL(sc.margeL)}${sc.margeJours != null ? ` (${sc.margeJours.toFixed(1)} j)` : ''}`
+        ? ` · réserve de sécurité visée ${fmtL(sc.securiteL)} · marge après livraison ${fmtL(sc.margeL)}${texteMargeCP(ev, sc, ctx)}`
         : '';
 
       // Un carburant non évalué (ex. GNR sans historique fiable) ne doit
@@ -3042,7 +3135,8 @@ function htmlEtatCommande(cle, opts) {
     // de Frédéric : "un manager n'a pas besoin de refaire mentalement la
     // ventilation") — remplace la lecture implicite de "Total" + des lignes
     // par carburant par une phrase directe, carburants à volume nul exclus.
-    const recoTxt = ctx.commandeRecommandee
+    // Q6 : lecture des commandes en échec = aucune recommandation ni consigne présentées comme fiables (le bloc d'erreur les remplace).
+    const recoTxt = ctx.commandeRecommandee && lectureCommandesDe(ctx).ok
       ? Object.entries(ctx.commandeRecommandee.volumes).filter(([, v]) => v > 0)
         .map(([c, v]) => `${fmtL(v)} de ${COURT_CARBURANT[c] || c}`).join(' + ')
       : null;
@@ -3230,11 +3324,13 @@ function htmlEtatCommande(cle, opts) {
           <span class="commande-carte-titre">${titreCarte}${badgeRegimeCarteHTML}</span>
           <span class="cp-carte-etat">${badgeEtatCommandeHTML}</span>
         </div>
+        ${blocCommandesEnCoursHTML(ctx)}
         ${causesAConfirmerHTML}
         ${objectifHTML}
         ${construireBlocPontHTML(ctx)}
         ${recoTxt ? `<div class="commande-reco-principale" style="color:${stAffiche.c};">Commande recommandée : ${recoTxt}</div>` : ''}
         ${metaHTML ? `<div style="margin:-2px 0 8px;">${metaHTML}</div>` : ''}
+        ${blocDeuxCasHTML(ctx)}
         ${noteDistinctionHTML}
         ${noteAncreHTML}
         ${sourceAncreHTML}

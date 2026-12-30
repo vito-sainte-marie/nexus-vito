@@ -103,6 +103,12 @@ const src = [
   extraire('construireBlocFiabilite'),
   extraire('groupesDatesConsecutives'),
   extraire('construireBlocPontHTML'),
+  extraire('lectureCommandesDe'),
+    extraire('blocCommandesEnCoursHTML'),
+  extraire('blocDeuxCasHTML'),
+  extraire('rienAFaireAutoriseCP'),
+  extraire('badgeRienAFaireHTML'),
+  extraire('texteMargeCP'),
   extraire('renderCommandeCarburant'),
   // ouvrirFicheCommande n'est référencée que dans la closure du listener de
   // clic (jamais appelée pendant le rendu lui-même) : inutile de l'extraire
