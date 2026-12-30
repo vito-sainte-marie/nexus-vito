@@ -14,7 +14,8 @@
   const LIBELLE_VENTE_SEULE = 'Enregistrer les prix de vente seulement';
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const prix = (x) => (x == null ? '' : Number(x).toFixed(3).replace('.', ','));
+  // Vente au millième ; achat : cinq décimales au plus, sans zéros inutiles au-delà du millième (1,712 ; 1,92108).
+  const prix = (x, champ) => (x == null ? '' : (champ === 'achat' ? Number(x).toFixed(5).replace(/0{1,2}$/, '') : Number(x).toFixed(3)).replace('.', ','));
 
   function libelleMois(moisOuDate) {
     const m = /^(\d{4})-(\d{2})/.exec(String(moisOuDate || ''));
@@ -58,13 +59,13 @@
     const lignes = CARTE.map(([c, cle]) => {
       const a = actifs[cle] || null;
       const prefV = a && a.duMois ? prix(a.vente) : '';
-      const prefA = a && a.duMois ? prix(a.achat) : '';
+      const prefA = a && a.duMois ? prix(a.achat, 'achat') : '';
       let prec;
       if (!a) prec = '<div class="pdm-prec pdm-ambre">Aucun tarif enregistré.</div>';
-      else if (a.duMois) prec = '<div class="pdm-prec">Tarif du mois : vente ' + esc(prix(a.vente)) + ', achat ' + esc(prix(a.achat)) + '.</div>';
-      else prec = '<div class="pdm-prec pdm-ambre">Dernier mois enregistré : ' + esc(libelleMois(a.dateEffet)) + ', vente ' + esc(prix(a.vente)) + ', achat ' + esc(prix(a.achat)) + '.</div>';
+      else if (a.duMois) prec = '<div class="pdm-prec">Tarif du mois : vente ' + esc(prix(a.vente)) + ', achat ' + esc(prix(a.achat, 'achat')) + '.</div>';
+      else prec = '<div class="pdm-prec pdm-ambre">Dernier mois enregistré : ' + esc(libelleMois(a.dateEffet)) + ', vente ' + esc(prix(a.vente)) + ', achat ' + esc(prix(a.achat, 'achat')) + '.</div>';
       const champ = (nom, libelle, val) => '<div class="pdm-champ"><label for="pdm-' + c + '-' + nom + '">' + libelle + ' (€/L)</label>'
-        + '<input type="text" inputmode="decimal" autocomplete="off" id="pdm-' + c + '-' + nom + '" data-pdm-champ="' + c + ':' + nom + '" placeholder="0,000" value="' + esc(val) + '" aria-describedby="pdm-' + c + '-' + nom + '-err">'
+        + '<input type="text" inputmode="decimal" autocomplete="off" id="pdm-' + c + '-' + nom + '" data-pdm-champ="' + c + ':' + nom + '" placeholder="' + (nom === 'achat' ? '0,00000' : '0,000') + '" value="' + esc(val) + '" aria-describedby="pdm-' + c + '-' + nom + '-err">'
         + '<div class="pdm-err" id="pdm-' + c + '-' + nom + '-err" role="alert" hidden></div></div>';
       return '<div class="pdm-ligne" data-carburant="' + c + '"><div class="pdm-nom">' + esc(NOM[c]) + '</div>'
         + '<div class="pdm-champs">' + champ('vente', 'Vente', prefV) + champ('achat', 'Achat', prefA) + '</div>' + prec + '</div>';

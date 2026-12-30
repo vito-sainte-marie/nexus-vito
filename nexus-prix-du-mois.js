@@ -40,22 +40,27 @@
   const MOTIFS = {
     vide: 'Renseignez ce prix.',
     format: 'Écrivez un nombre, par exemple 1,712.',
-    decimales: 'Trois décimales au plus, par exemple 1,712.',
+    decimales_vente: 'Trois décimales au plus, par exemple 1,712.',
+    decimales_achat: 'Cinq décimales au plus, par exemple 1,92108.',
     zero: 'Le prix doit être supérieur à zéro.',
     trop_grand: 'Ce prix dépasse 5,000 €/L : vérifiez la saisie.',
   };
   const MSG_FUSEAU = "Enregistrement impossible : le fuseau horaire de la station n'est pas connu. Le mois ne peut pas être déterminé sans lui. Prévenez NEXUS.";
   const MSG_INSTANT = "Enregistrement impossible : l'heure du moment n'est pas exploitable.";
 
-  const arrondi3 = (x) => Math.round(x * 1000) / 1000;
+  // Décimales permises : le prix d'ACHAT garde le prix en gros du fournisseur (cent-millième, ex. 1,92108), stocké SANS arrondi ;
+  // le prix de VENTE reste au millième (affichage pompe). Comparaisons au cent-millionième entier : exactes, sans erreur flottante.
+  const DECIMALES = { vente: 3, achat: 5 };
+  const entier8 = (x) => Math.round(Number(x) * 1e8);
 
   // Lecture stricte d'un prix saisi (jamais parseFloat : « 1,45abc » n'est pas un prix).
-  function lirePrix(texte) {
+  function lirePrix(texte, champ) {
+    const max = DECIMALES[champ === 'achat' ? 'achat' : 'vente'];
     const t = texte == null ? '' : String(texte).trim();
     if (!t) return { ok: false, motif: 'vide', message: MOTIFS.vide };
     if (!/^\d{1,2}([.,]\d+)?$/.test(t)) return { ok: false, motif: 'format', message: MOTIFS.format };
-    if (!/^\d{1,2}([.,]\d{1,3})?$/.test(t)) return { ok: false, motif: 'decimales', message: MOTIFS.decimales };
-    const v = arrondi3(Number(t.replace(',', '.')));
+    if (!new RegExp('^\\d{1,2}([.,]\\d{1,' + max + '})?$').test(t)) return { ok: false, motif: 'decimales', message: champ === 'achat' ? MOTIFS.decimales_achat : MOTIFS.decimales_vente };
+    const v = Number(t.replace(',', '.'));
     if (!(v > 0)) return { ok: false, motif: 'zero', message: MOTIFS.zero };
     if (v > PRIX_MAX) return { ok: false, motif: 'trop_grand', message: MOTIFS.trop_grand };
     return { ok: true, valeur: v };
@@ -89,7 +94,7 @@
       const t = (textes && textes[c]) || {};
       const champs = venteSeule ? ['vente'] : ['vente', 'achat'];
       champs.forEach((champ) => {
-        const r = lirePrix(t[champ]);
+        const r = lirePrix(t[champ], champ);
         if (!r.ok) erreurs.push({ carburant: c, champ, motif: r.motif, message: NOM[c] + ' : ' + r.message.charAt(0).toLowerCase() + r.message.slice(1) });
         else { valeurs[c] = valeurs[c] || {}; valeurs[c][champ] = r.valeur; }
       });
@@ -104,20 +109,25 @@
           const ancien = champ === 'vente' ? actif.vente : actif.achat;
           if (!(ancien > 0)) return;
           // Millièmes entiers : « plus de 15 % » est exact, sans erreur d'arrondi flottant à la frontière.
-          const n = Math.round(v[champ] * 1000), o = Math.round(ancien * 1000);
+          const n = entier8(v[champ]), o = entier8(ancien);
           if (Math.abs(n - o) * 100 > SEUIL_VARIATION_PCT * o) {
-            avertissements.push({ carburant: c, champ, type: 'variation', message: NOM[c] + ' : le prix de ' + (champ === 'vente' ? 'vente' : "l'achat") + ' varie de plus de 15 % par rapport au tarif actif (' + formaterPrix(ancien) + ' à ' + formaterPrix(v[champ]) + ' €/L).' });
+            avertissements.push({ carburant: c, champ, type: 'variation', message: NOM[c] + ' : le prix de ' + (champ === 'vente' ? 'vente' : "l'achat") + ' varie de plus de 15 % par rapport au tarif actif (' + formaterPrix(ancien, champ) + ' à ' + formaterPrix(v[champ], champ) + ' €/L).' });
           }
         });
-        if (v.achat != null && v.vente < v.achat) {
-          avertissements.push({ carburant: c, champ: 'vente', type: 'vente_sous_achat', message: NOM[c] + " : le prix de vente (" + formaterPrix(v.vente) + ") est inférieur au prix d'achat (" + formaterPrix(v.achat) + ') €/L.' });
+        if (v.achat != null && entier8(v.vente) < entier8(v.achat)) {
+          avertissements.push({ carburant: c, champ: 'vente', type: 'vente_sous_achat', message: NOM[c] + " : le prix de vente (" + formaterPrix(v.vente) + ") est inférieur au prix d'achat (" + formaterPrix(v.achat, 'achat') + ') €/L.' });
         }
       });
     }
     return { erreurs, valeurs, avertissements };
   }
 
-  function formaterPrix(x) { return Number(x).toFixed(3).replace('.', ','); }
+  // Vente : trois décimales. Achat : toutes les décimales saisies jusqu'à cinq, au moins trois (1,712 ; 1,92108).
+  function formaterPrix(x, champ) {
+    let t = Number(x).toFixed(champ === 'achat' ? 5 : 3);
+    if (champ === 'achat') t = t.replace(/0{1,2}$/, '');
+    return t.replace('.', ',');
+  }
 
   // Les lignes à ajouter à l'historique. La première saisie du mois écrit les trois carburants ; une correction
   // n'écrit que ceux dont un prix a changé par rapport au tarif actif du mois (fiche, 2.3).
@@ -127,7 +137,7 @@
       const v = valeurs[c];
       const actif = actifs && actifs[CLE_BASE[c]];
       const inchange = actif && actif.duMois && actif.vente != null && actif.achat != null
-        && arrondi3(actif.vente) === v.vente && arrondi3(actif.achat) === v.achat;
+        && entier8(actif.vente) === entier8(v.vente) && entier8(actif.achat) === entier8(v.achat);
       if (inchange) return;
       lignes.push({
         site: siteId,
@@ -259,7 +269,7 @@
 
   const API = {
     CLES, CLES_CARTE, CLE_BASE, NOM, SEUIL_VARIATION, PRIX_MAX, SOURCE_TYPE, TRANSITION, MSG_FUSEAU,
-    lirePrix, moisDeLaStation, jourDeLaStation, moisSuivant, evaluerSaisie, lignesAEcrire, formaterPrix,
+    lirePrix, DECIMALES, moisDeLaStation, jourDeLaStation, moisSuivant, evaluerSaisie, lignesAEcrire, formaterPrix,
     chargerPrixALaDate, compterReceptionsAuPrixPrecedent, enregistrerPrixDuMois,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

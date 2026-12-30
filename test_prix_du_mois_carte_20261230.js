@@ -7,7 +7,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const D = __dirname;
-const lire = (f) => fs.readFileSync(path.join(D, f), 'utf8');
+const CACHE_LECTURE = new Map(); // les mutants relisent tout l'arbre : une lecture par fichier suffit (l'arbre ne change pas pendant l'épreuve)
+const lire = (f) => { if (!CACHE_LECTURE.has(f)) CACHE_LECTURE.set(f, fs.readFileSync(path.join(D, f), 'utf8')); return CACHE_LECTURE.get(f); };
 // Sans navigateur (CI de non-régression : pas de Playwright), les épreuves de Chromium s'ignorent à voix haute ; les gardes statiques et leurs mutants tournent toujours.
 let pw = null;
 for (const cible of ['playwright', path.join(process.env.PLAYWRIGHT_DIR || '', 'node_modules', 'playwright')]) { try { pw = require(cible); break; } catch (e) { /* suivant */ } }
@@ -121,7 +122,7 @@ async function scenes(b, src, mesures) {
   const remplir = async (page, valeurs) => { for (const [id, v] of Object.entries(valeurs)) { await page.fill('#pdm-' + id, v); } };
   const PLEIN = { 'sp-vente': '1,712', 'sp-achat': '1,350', 'go-vente': '1,505', 'go-achat': '1,175', 'gnr-vente': '1,165', 'gnr-achat': '0,950' };
   const sans = (o, k) => { const c = Object.assign({}, o); delete c[k]; return c; };
-  const attendreEtat = (page, texte) => page.waitForFunction((t) => (document.querySelector('[data-pdm="etat"]').textContent || '').includes(t), texte, { timeout: 4000 });
+  const attendreEtat = (page, texte) => page.waitForFunction((t) => (document.querySelector('[data-pdm="etat"]').textContent || '').includes(t), texte, { timeout: 1500 });
 
   const page = await ouvrir(PULSE, 'sombre', 390, 'conseiller-card');
   const dialogues = []; page.on('dialog', (d) => { dialogues.push(d.message()); d.dismiss(); });
@@ -129,6 +130,13 @@ async function scenes(b, src, mesures) {
   E.push(['rendu : trois carburants, six champs étiquetés, mois précédent écrit en ambre sous chaque ligne, bouton « vente seulement » en transition', async () => {
     const r = await page.evaluate(() => ({ champs: document.querySelectorAll('[data-pdm-champ]').length, etiquettes: Array.from(document.querySelectorAll('[data-pdm-champ]')).every((i) => document.querySelector('label[for="' + i.id + '"]')), ambre: document.querySelectorAll('.pdm-prec.pdm-ambre').length, vs: !!document.querySelector('[data-pdm="vente-seule"]'), prec: document.querySelector('.pdm-prec').textContent }));
     assert.deepStrictEqual([r.champs, r.etiquettes, r.ambre, r.vs], [6, true, 3, true]); assert.ok(/Dernier mois enregistré : août 2026, vente 1,650, achat 1,300/.test(r.prec), r.prec);
+  }]);
+  E.push(['19 : le mois précédent sous le champ d\'achat montre les cinq décimales (1,92108), la vente trois ; champ d\'achat à cinq décimales, champ de vente à trois', async () => {
+    const T5 = AOUT.map((l) => (l.carburant === 'sp95' ? Object.assign({}, l, { prix_achat_par_litre: 1.92108, prix_vente_par_litre: 2.075 }) : l));
+    await monter(page, { tarifs: T5 });
+    const r = await page.evaluate(() => ({ prec: document.querySelector('[data-carburant="sp"] .pdm-prec').textContent, pa: document.getElementById('pdm-sp-achat').placeholder, pv: document.getElementById('pdm-sp-vente').placeholder }));
+    assert.ok(/vente 2,075, achat 1,92108/.test(r.prec), r.prec); assert.deepStrictEqual([r.pa, r.pv], ['0,00000', '0,000']);
+    await monter(page, { tarifs: AOUT });
   }]);
   E.push(['5 : achat manquant : message visible SOUS le champ, role=alert, aria-invalid, focus sur le champ, rien n\'est écrit', async () => {
     await remplir(page, sans(PLEIN, 'go-achat')); await page.click('[data-pdm="enregistrer"]');
@@ -216,6 +224,7 @@ const MUTANTS = [
   ['Q8 l\'avertissement des réceptions n\'est pas écrit', 'carte', "if (r.receptionsPrixPrecedent > 0) txt +=", "if (false) txt +="],
   ['10 bis le fuseau n\'est pas demandé à la page', 'carte', "const fuseau = await deps.obtenirFuseau();", "const fuseau = 'America/Martinique';"],
   ['10 le mois est celui de la page (appareil)', 'carte', "instant: deps.maintenant(), fuseau,", "instant: deps.maintenant(), fuseau: null,"],
+  ['19 achat précédent affiché au millième', 'carte', "(champ === 'achat' ? Number(x).toFixed(5).replace(/0{1,2}$/, '') : Number(x).toFixed(3))", "Number(x).toFixed(3)"],
   ['rendu : le mois précédent n\'est plus écrit en ambre', 'carte', "'<div class=\"pdm-prec pdm-ambre\">Dernier mois enregistré : '", "'<div class=\"pdm-prec\">Dernier mois enregistré : '"],
 ];
 const MUTANTS_STATIQUES = [
@@ -243,10 +252,14 @@ const MUTANTS_STATIQUES = [
     console.log('OK ' + (await scenes(b, SRC, null)).length + ' épreuves de la carte dans Chromium (+ ' + mesures.length + ' mesures)');
     mesures.forEach((m) => console.log('MESURE ' + JSON.stringify(m))); }
     const survivants = [];
-    for (const [nom, cible, avant, apres] of (b ? MUTANTS : [])) {
-      const base = SRC[cible]; const n = base.split(avant).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif trouvé ' + n + ' fois');
-      const src2 = Object.assign({}, SRC, { [cible]: base.replace(avant, apres) });
-      const tue = (await jouer(b, src2, null)).length > 0; if (!tue) survivants.push(nom);
+    // Mutants en mémoire, indépendants : joués par lots de treize pour tenir sous le délai de 30 s du lanceur de la suite.
+    const liste = b ? MUTANTS : [];
+    for (let i = 0; i < liste.length; i += 13) {
+      await Promise.all(liste.slice(i, i + 13).map(async ([nom, cible, avant, apres]) => {
+        const base = SRC[cible]; const n = base.split(avant).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif trouvé ' + n + ' fois');
+        const src2 = Object.assign({}, SRC, { [cible]: base.replace(avant, apres) });
+        const tue = (await jouer(b, src2, null)).length > 0; if (!tue) survivants.push(nom);
+      }));
     }
     for (const [nom, cible, avant, apres] of MUTANTS_STATIQUES) {
       const base = cible === 'pulse' ? PULSE : cible === 'param' ? PARAM : SRC[cible]; const n = base.split(avant).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif trouvé ' + n + ' fois');

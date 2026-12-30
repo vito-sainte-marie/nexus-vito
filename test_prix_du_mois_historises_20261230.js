@@ -181,9 +181,32 @@ function jeu(srcModule, srcMoteur) {
     deep(r.erreurs.map((e) => [e.carburant, e.champ]), [['go', 'achat']]); assert.ok(r.erreurs[0].message.length > 0); assert.strictEqual(c.ecritures().length, 0);
   });
   t('6 : saisies refusées (1,45abc, 0, plus de 3 décimales, au-dessus de 5, texte, vide) ; saisies acceptées (virgule et point)', () => {
-    ['1,45abc', 'abc', '', '  ', '1,7123', '0', '0,000', '5,001', '100', '-1,5', '1,2,3', '1.'].forEach((x) => assert.strictEqual(P.lirePrix(x).ok, false, 'refusé : ' + x));
-    assert.strictEqual(P.lirePrix('1,7123').motif, 'decimales'); assert.strictEqual(P.lirePrix('0').motif, 'zero'); assert.strictEqual(P.lirePrix('5,001').motif, 'trop_grand'); assert.strictEqual(P.lirePrix('1,45abc').motif, 'format');
-    [['1,712', 1.712], ['1.712', 1.712], ['5', 5], ['4', 4], ['0,001', 0.001], [' 1,5 ', 1.5]].forEach(([x, v]) => { const r = P.lirePrix(x); assert.ok(r.ok && r.valeur === v, 'accepté : ' + x); });
+    ['1,45abc', 'abc', '', '  ', '1,7123', '0', '0,000', '5,001', '100', '-1,5', '1,2,3', '1.'].forEach((x) => assert.strictEqual(P.lirePrix(x, 'vente').ok, false, 'refusé : ' + x));
+    assert.strictEqual(P.lirePrix('1,7123', 'vente').motif, 'decimales'); assert.strictEqual(P.lirePrix('0').motif, 'zero'); assert.strictEqual(P.lirePrix('5,001').motif, 'trop_grand'); assert.strictEqual(P.lirePrix('1,45abc').motif, 'format');
+    [['1,712', 1.712], ['1.712', 1.712], ['5', 5], ['4', 4], ['0,001', 0.001], [' 1,5 ', 1.5]].forEach(([x, v]) => { const r = P.lirePrix(x, 'vente'); assert.ok(r.ok && r.valeur === v, 'accepté : ' + x); });
+  });
+  t('19 : achat à cinq décimales (1,92108) accepté et ENVOYÉ tel quel, sans arrondi ; vente à trois décimales (2,075) acceptée', async () => {
+    const tx = COPIE(TEXTES); tx.go = { vente: '2,075', achat: '1,92108' };
+    const c = fauxClient({ tarifs: AOUT }); const r = await P.enregistrerPrixDuMois(ctx(c, { textes: tx, confirme: true }));
+    assert.strictEqual(r.statut, 'ok', JSON.stringify(r).slice(0, 200));
+    const go = c.T.carburant_tarifs_achat.find((l) => l.carburant === 'go' && l.date_effet === '2026-12-01');
+    assert.strictEqual(JSON.stringify(go.prix_achat_par_litre), '1.92108'); assert.strictEqual(go.prix_vente_par_litre, 2.075);
+  });
+  t('19 : achat à six décimales refusé (message cinq décimales) ; vente à quatre décimales refusée (message trois)', async () => {
+    const a = P.lirePrix('1,921081', 'achat'); assert.ok(!a.ok && a.motif === 'decimales' && /Cinq décimales au plus, par exemple 1,92108/.test(a.message), a.message);
+    const v = P.lirePrix('2,0751', 'vente'); assert.ok(!v.ok && v.motif === 'decimales' && /Trois décimales au plus, par exemple 1,712/.test(v.message), v.message);
+    assert.ok(P.lirePrix('1,92108', 'achat').ok && P.lirePrix('2,075', 'vente').ok);
+    const tx = COPIE(TEXTES); tx.go.achat = '1,921081'; const c = fauxClient({ tarifs: AOUT });
+    const r = await P.enregistrerPrixDuMois(ctx(c, { textes: tx })); assert.strictEqual(r.statut, 'erreurs'); assert.ok(/Cinq décimales/i.test(r.message), r.message); deep(c.ecritures(), []);
+    const tx2 = COPIE(TEXTES); tx2.go.vente = '2,0751'; const r2 = await P.enregistrerPrixDuMois(ctx(fauxClient({ tarifs: AOUT }), { textes: tx2 })); assert.strictEqual(r2.statut, 'erreurs'); assert.ok(/Trois décimales/i.test(r2.message), r2.message);
+  });
+  t('19 : avertissements sur les valeurs EXACTES : vente 1,921 sous achat 1,92108 ; 15 % au cent-millième ; affichage', () => {
+    const tx = COPIE(TEXTES); tx.go = { vente: '1,921', achat: '1,92108' };
+    const ev = P.evaluerSaisie(tx, null, 'complet'); assert.ok(ev.avertissements.some((a) => a.type === 'vente_sous_achat' && a.carburant === 'go'), 'vente sous achat de 0,00008');
+    const actifs = { sp95: null, go: { vente: 1.5, achat: 1, duMois: true }, gnr: null };
+    const sur = (achat) => { const t2 = COPIE(TEXTES); t2.go = { vente: '1,505', achat }; return P.evaluerSaisie(t2, actifs, 'complet').avertissements.some((a) => a.type === 'variation' && a.champ === 'achat'); };
+    assert.strictEqual(sur('1,15000'), false, 'exactement 15 %'); assert.strictEqual(sur('1,15001'), true, 'un cent-millième de plus');
+    assert.strictEqual(P.formaterPrix(1.92108, 'achat'), '1,92108'); assert.strictEqual(P.formaterPrix(1.712, 'achat'), '1,712'); assert.strictEqual(P.formaterPrix(1.7, 'vente'), '1,700');
   });
   t('7 : variation de plus de 15 % : avertissement non écrit ; le second appui (confirme) enregistre', async () => {
     const c = fauxClient({ tarifs: AOUT }); const tx = COPIE(TEXTES); tx.go.vente = '1,900';
@@ -299,13 +322,19 @@ const MUTANTS = [
   ['12 la correction réécrit en place (upsert)', 'module', ".insert(lignes).select();", ".upsert(lignes).select();"],
   ['5 achat non exigé', 'module', "const champs = venteSeule ? ['vente'] : ['vente', 'achat'];", "const champs = ['vente'];"],
   ['6 lecture souple (parseFloat)', 'module', "if (!/^\\d{1,2}([.,]\\d+)?$/.test(t)) return { ok: false, motif: 'format', message: MOTIFS.format };", "if (isNaN(parseFloat(t.replace(',', '.')))) return { ok: false, motif: 'format', message: MOTIFS.format };"],
-  ['6 bis trois décimales non contrôlées', 'module', "if (!/^\\d{1,2}([.,]\\d{1,3})?$/.test(t)) return { ok: false, motif: 'decimales', message: MOTIFS.decimales };", ""],
+  ['6 bis décimales non contrôlées', 'module', "if (!new RegExp('^\\\\d{1,2}([.,]\\\\d{1,' + max + '})?$').test(t)) return { ok: false, motif: 'decimales', message: champ === 'achat' ? MOTIFS.decimales_achat : MOTIFS.decimales_vente };", ""],
+  ['19 achat limité à trois décimales (ancien plafond)', 'module', "const DECIMALES = { vente: 3, achat: 5 };", "const DECIMALES = { vente: 3, achat: 3 };"],
+  ['19 vente portée à cinq décimales', 'module', "const DECIMALES = { vente: 3, achat: 5 };", "const DECIMALES = { vente: 5, achat: 5 };"],
+  ['19 achat arrondi au millième à l\'écriture', 'module', "const v = Number(t.replace(',', '.'));", "const v = Math.round(Number(t.replace(',', '.')) * 1000) / 1000;"],
+  ['19 comparaison vente et achat au millième', 'module', "entier8(v.vente) < entier8(v.achat)", "Math.round(v.vente * 1000) < Math.round(v.achat * 1000)"],
+  ['19 variation de 15 % au millième', 'module', "const n = entier8(v[champ]), o = entier8(ancien);", "const n = Math.round(v[champ] * 1000) * 1e5, o = Math.round(ancien * 1000) * 1e5;"],
+  ['19 affichage de l\'achat sans les cinq décimales', 'module', "let t = Number(x).toFixed(champ === 'achat' ? 5 : 3);", "let t = Number(x).toFixed(3);"],
   ['6 ter zéro accepté', 'module', "if (!(v > 0)) return", "if (!(v >= 0)) return"],
   ['6 quater plafond retiré', 'module', "if (v > PRIX_MAX) return", "if (v > 1e9) return"],
   ['7 avertissement de variation jamais affiché', 'module', "if (Math.abs(n - o) * 100 > SEUIL_VARIATION_PCT * o) {", "if (false) {"],
   ['7 seuil de variation porté à 50 %', 'module', "const SEUIL_VARIATION_PCT = 15;", "const SEUIL_VARIATION_PCT = 50;"],
   ['7 avertissement bloquant (le second appui ne suffit pas)', 'module', "if (ev.avertissements.length && !ctx.confirme)", "if (ev.avertissements.length)"],
-  ['7 vente sous achat ignorée', 'module', "if (v.achat != null && v.vente < v.achat) {", "if (false) {"],
+  ['7 vente sous achat ignorée', 'module', "if (v.achat != null && entier8(v.vente) < entier8(v.achat)) {", "if (false) {"],
   ['7 seuil exclusif remplacé par inclusif', 'module', "if (Math.abs(n - o) * 100 > SEUIL_VARIATION_PCT * o) {", "if (Math.abs(n - o) * 100 >= SEUIL_VARIATION_PCT * o) {"],
   ['8 source_type bareme', 'module', "const SOURCE_TYPE = 'saisie_manager';", "const SOURCE_TYPE = 'bareme';"],
   ['8 bis référence sans le mois', 'module', "source_reference: 'prix-du-mois:' + mois,", "source_reference: 'prix-du-mois',"],
