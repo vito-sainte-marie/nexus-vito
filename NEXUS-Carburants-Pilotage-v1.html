@@ -33,11 +33,16 @@
 <script defer src="nexus-carburant-moteur.js?v=20261230-pdm1"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
 <script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
+<!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
+     lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
+<script defer src="nexus-carburant-marge.js?v=20261230-marge3"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge3"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge3"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
      evaluerCommandeCarburantSite(). -->
-<script defer src="nexus-carburant-commande-moteur.js?v=20261230-pont-couverture-2"></script>
+<script defer src="nexus-carburant-commande-moteur.js?v=20261231-echue"></script>
 <!-- 28/12/2026, lot CARBURANT-JOURS-EN-BAISSE : Tempo (jours exceptionnels, fenêtre de 8 semaines, minimum de 4 jours) et son module de fériés, puis le calcul pur
      et la vue. La qualification d'un jour complet vient de nexus-carburants-p0-fixes.js (injecté par nexus-header-nav.js). -->
 <script defer src="nexus-jours-feries.js?v=20261106-0100"></script>
@@ -52,9 +57,9 @@
 <script defer src="nexus-ecarts-moteur.js?v=20261129-1200"></script>
 <script defer src="nexus-verify-moteur.js?v=20261230-pm2"></script>
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261230-dir4c"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261231-echue"></script>
 <script defer src="nexus-carburant-commande-coherence-v1.js?v=20261228-decision"></script>
-<script defer src="nexus-carburant-commande-affichage.js?v=20261230-dir4c"></script>
+<script defer src="nexus-carburant-commande-affichage.js?v=20261231-echue3"></script>
 <!-- 10/11/2026 — marqueur calendrier de l'en-tête (affichage seul, lit inventaire_calendrier_site du site). -->
 <script defer src="nexus-carburant-marqueur-calendrier.js?v=20261110-2"></script>
 <!-- Cadrage risques Phase 5 (18/08/2026, tâche #234) — 1er écran Carburants
@@ -563,6 +568,54 @@
   .accordion-titre{font-size:14px; font-weight:700; display:block;}
   .accordion-sous{font-size:11px; color:var(--text-mid); display:block; margin-top:2px; line-height:1.4;}
   .accordion-chevron{font-size:15px; color:var(--text-dim); flex-shrink:0;}
+  /* MARGE-STOCK-CARBURANT (#789) : rubrique « Marge et stock carburant ». Jetons de la page uniquement (aucune couleur en dur). */
+  .marge-rubrique{padding-bottom:6px; container-type:inline-size;}
+  .marge-rubrique .marge-periodes{display:flex; gap:8px; flex-wrap:wrap; padding:0 0 12px;}
+  .marge-rubrique .periode-btn{min-height:44px; border-radius:10px;}
+  .marge-dates{font-size:11px; color:var(--text-mid); margin:0 0 10px;}
+  .marge-cartes{display:grid; grid-template-columns:1fr; gap:12px;}
+  .marge-carte{border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0;}
+  .marge-carte-titre{font-size:11px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-mid); margin:0 0 8px;}
+  .marge-ligne-gros{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:12px; row-gap:2px;}
+  .marge-ct{font-size:14px; color:var(--text-mid); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .marge-ligne-bas{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; column-gap:12px;}
+  .marge-gros, .marge-ecart{white-space:nowrap;}
+  .marge-gros{font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
+  .marge-ligne{font-size:12px; color:var(--text-mid); margin-top:4px; font-variant-numeric:tabular-nums;}
+  .marge-pos{color:var(--green);} .marge-neg{color:var(--red-texte);} .marge-nul{color:var(--text);} .marge-ambre{color:var(--amber);}
+  .marge-mention{display:inline-block; font-size:11px; font-weight:600; font-style:normal; color:var(--amber); border:1px solid var(--amber); border-radius:8px; padding:0 6px; margin-left:6px; vertical-align:middle; white-space:nowrap;}
+  .marge-table{width:100%; border-collapse:collapse; margin-top:12px; font-size:12px; font-variant-numeric:tabular-nums;}
+  .marge-table th, .marge-table td{padding:8px 4px; border-top:1px solid var(--hairline); text-align:left; white-space:nowrap; position:relative;}
+  .marge-table td .marge-mention{display:block; width:fit-content; margin:2px 0 0 auto;}
+  .marge-puce{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--text-dim);}
+  .marge-puce[data-carb="go"]{background:var(--carb-id-go);} .marge-puce[data-carb="sp95"]{background:var(--carb-id-sp95);} .marge-puce[data-carb="gnr"]{background:var(--carb-id-gnr);}
+  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:middle; height:60px;}
+  .marge-table .marge-col-num{text-align:right;}
+  .marge-table .marge-nom{font-weight:600;}
+  .marge-aide{min-height:44px; min-width:44px; background:none; border:none; color:inherit; font:inherit; font-weight:600; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px; justify-content:flex-end;}
+  .marge-aide-i{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid var(--text-mid); font-size:11px;}
+  .marge-bulle{display:block; position:absolute; right:0; top:100%; z-index:3; width:200px; max-width:calc(100cqw - 40px); white-space:normal; font-size:11px; font-weight:400; color:var(--text); background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:6px 8px; margin-top:4px; text-align:left;}
+  .marge-bulle[hidden]{display:none;}
+  .marge-liste{margin:8px 0 0; padding-left:18px; font-size:12px; color:var(--text-mid);}
+  .marge-note{font-size:11px; color:var(--text-mid); margin-top:10px; line-height:1.45;}
+  .marge-detail{margin-top:4px;} .marge-lien{cursor:pointer; color:var(--cyan); font-size:12px; min-height:44px; display:flex; align-items:center;}
+  .marge-pied{border-top:1px solid var(--hairline); margin-top:12px; padding-top:4px;}
+  .marge-pied-btn{width:100%; min-height:44px; text-align:left; background:none; border:none; color:var(--text-mid); font:inherit; font-size:12px; cursor:pointer; padding:0;}
+  .marge-pied-carte{margin-top:4px;}
+  .marge-liste li{white-space:normal;}
+  @container (max-width:380px){
+    .marge-carte{padding:10px;}
+    .marge-gros{font-size:22px;}
+    .marge-table{font-size:11px;}
+    .marge-table th, .marge-table td{padding:8px 2px;}
+    .marge-puce{margin-right:5px;}
+    .marge-aide{gap:2px;}
+  }
+  @container (min-width:640px){
+    .marge-cartes{grid-template-columns:1fr 1fr; grid-template-rows:auto auto auto; column-gap:12px; row-gap:0;}
+    .marge-carte{display:grid; grid-row:span 3; grid-template-rows:subgrid; align-content:start;}
+    .marge-carte > .marge-tete{grid-row:1;} .marge-carte > .marge-table{grid-row:2; align-self:start;} .marge-carte > .marge-pied-carte{grid-row:3;}
+  }
   .accordion-body{padding:0 14px 14px;}
   .accordion-body .message-carte,
   .accordion-body .livraison-carte,
@@ -706,6 +759,8 @@
   .grille-analyse{display:grid; grid-template-columns:1fr 1fr; gap:0 12px; align-items:start;}
   .analyse-conteneur{container-type:inline-size;}
   @container (max-width:699px){.grille-analyse{grid-template-columns:1fr;}}
+  /* Marge et stock carburant : deux cartes côte à côte (maquette), donc toute la largeur de la grille et non une demi-colonne. */
+  .grille-analyse .accordion-card:has(> #bodyEconomie){grid-column:1 / -1;}
   .grille-analyse .accordion-card{margin-left:20px; margin-right:20px;}
   @container (min-width:700px){.grille-analyse .accordion-card{margin-left:20px; margin-right:8px;}}
   .periode-btn{min-height:44px;}
@@ -1063,15 +1118,22 @@
     <button type="button" class="accordion-header" data-key="economie">
       <span class="accordion-icon accordion-icon-dim" data-cp-icone="mod-capital">💶</span>
       <span class="accordion-titles">
-        <span class="accordion-titre">Économie du stock carburant</span>
-        <span class="accordion-sous">Tarifs actifs, coût moyen & effet prix</span>
+        <span class="accordion-titre">Marge et stock carburant</span>
+        <span class="accordion-sous">Marge sur les ventes et évolution par carburant</span>
       </span>
       <span class="accordion-chevron" id="chevronEconomie">⌄</span>
     </button>
     <div class="accordion-body" id="bodyEconomie">
-      <div id="economieZone"><div class="loading">Chargement…</div></div>
-      <div class="lien-historique-neutralise"><a href="#" id="lienGererTarifs">Gérer les tarifs carburants</a></div>
-      <div class="historique-neutralise-detail" id="tarifsPanel" style="display:none;"></div>
+      <div id="margeZone" class="marge-rubrique"><div class="loading">Chargement…</div></div>
+      <div class="marge-pied">
+        <button type="button" class="marge-pied-btn" id="btnMargePied" aria-expanded="false" aria-controls="margePied">Tarifs et coût moyen du stock <span aria-hidden="true">›</span></button>
+        <div id="margePied" hidden>
+          <div class="section-note">Marge potentielle du stock en cuve, non réalisée : les lignes ci-dessous valorisent le stock actuel, elles ne mesurent pas les ventes.</div>
+          <div id="economieZone"><div class="loading">Chargement…</div></div>
+          <div class="lien-historique-neutralise"><a href="#" id="lienGererTarifs">Gérer les tarifs carburants</a></div>
+          <div class="historique-neutralise-detail" id="tarifsPanel" style="display:none;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2828,7 +2890,9 @@ function htmlEtatCommande(cle, opts) {
       + '<div class="cp-cmd-fort">' + escCP(l.titre) + '</div>'
       + '<div>' + escCP(l.livraison) + '</div>'
       + (l.phrase ? '<div>' + escCP(l.phrase) + '</div>' : '')
-      + (l.confirmee || l.horsCalendrier ? '' : '<div>' + escCP(l.confirmation) + '</div>')
+      + (l.partielle ? '<div data-cp-reception-partielle>' + escCP(l.partielle) + '</div>' : '')
+      // La vérification demandée est celle de la réception : « Confirmation fournisseur à vérifier » ferait doublon pour une commande en « Réception à vérifier ».
+      + (l.confirmee || l.horsCalendrier || l.aVerifier ? '' : '<div>' + escCP(l.confirmation) + '</div>')
       + '</div>').join('') + '</div>';
   }
   // Une seule alerte par commande échue comptée par le moteur, avec l'action à faire ; la mention « Le calcul inclut ces … L » n'y figure qu'une fois.
@@ -2843,11 +2907,16 @@ function htmlEtatCommande(cle, opts) {
     const comptees = {}, livraisons = {};
     Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev) { comptees[cle] = ev.commandeEnCoursComptee || null; livraisons[cle] = ev.scenarioMaintenant ? ev.scenarioMaintenant.livraisonISO : null; } });
     const bloc = NexusCarburantCommandeAffichage.blocCommandes({ lecture: lectureCommandesDe(ctx), maintenantISO: ctx.dateISO, fuseau: ctx.fuseau, comptees, livraisonsScenario: livraisons, horsCalendrier: livraisonHorsCalendrierCP(ctx) });
+    const phrases = [];
+    Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => { if (ev) NexusCarburantCommandeAffichage.phrasesReception(ev, ctx.fuseau).forEach(t => phrases.push(t)); });
     return bloc.etat !== 'liste' ? '' : '<div class="section-note" style="margin:0 0 8px; padding:0;" data-cp-detail-commandes><strong>Commandes en cours</strong>' + bloc.lignes.map(l =>
-      '<div>' + escCP(l.titre + ' · ' + l.origine + (l.confirmee ? ' · ' + l.confirmation : '') + (l.marque ? ' · ' + l.marque : '')) + '</div>').join('') + '</div>';
+      '<div>' + escCP(l.titre + ' · ' + l.origine + (l.confirmee ? ' · ' + l.confirmation : '') + (l.marque ? ' · ' + l.marque : '')) + '</div>').join('')
+      + phrases.map(t => '<div data-cp-reception-ordre>' + escCP(t) + '</div>').join('') + '</div>';
   }
   // DIR-4 (Q14) : les deux cas ne s'affichent que si l'état ou la consigne diffère ; sinon une seule consigne et la mention de confirmation.
   function blocDeuxCasHTML(ctx) {
+    // Cas de DIR-4 (Q14) : commande non confirmée ; puis, plus bas, cas d'une commande échue sans réception (COMMANDE-ECHUE). Un seul point d'entrée : la carte ne change pas d'appel.
+    const q14 = () => {
     if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx || !ctx.commandeRecommandeeSansCommande || typeof NexusCarburantCommandeMoteur === 'undefined') return '';
     // Prudence : aucun bloc « Deux cas » quand la lecture des commandes a échoué ou qu'une livraison comptée est à confirmer.
     if (!consigneFiableCP(ctx)) return '';
@@ -2870,6 +2939,31 @@ function htmlEtatCommande(cle, opts) {
         + '<div class="cp-cmd-note">' + escCP(r.cloture) + '</div></div>');
     });
     return rendu.length ? '<div class="cp-cmd" data-cp-deux-cas>' + rendu.join('') + '</div>' : '';
+    };
+    // COMMANDE-ECHUE : « Deux cas, selon la réception du 28/12 » pour une commande échue sans réception, seulement quand la décision change.
+    // Valeurs du moteur : le calcul courant (camion pas passé) et le second appel à livraison forcée (camion passé). Jamais une consigne : chaque ligne commence par « Si le camion… ».
+    const echue = () => {
+      if (typeof NexusCarburantCommandeAffichage === 'undefined' || !ctx || typeof NexusCarburantCommandeMoteur === 'undefined' || !lectureCommandesDe(ctx).ok) return '';
+      const heure = ctx.config && ctx.config.cutoff_heure;
+      const rendu = [];
+      Object.entries(ctx.parCarburant || {}).forEach(([cle, ev]) => {
+        const cc = ev && ev.commandeEnCoursComptee, cmd = ev && ev.commandeEnCours, a = ev && ev.evaluationAvecLivraison;
+        if (!cc || cc.motif !== 'reception_a_verifier' || !cmd || !a || !a.scenarioMaintenant || !ev.scenarioMaintenant || !ctx.commandeRecommandeeAvecLivraison) return;
+        const volSans = ctx.commandeRecommandee && ctx.commandeRecommandee.volumes ? ctx.commandeRecommandee.volumes[cle] : null;
+        const volAvec = ctx.commandeRecommandeeAvecLivraison.volumes ? ctx.commandeRecommandeeAvecLivraison.volumes[cle] : null;
+        const r = NexusCarburantCommandeAffichage.deuxCasEchue({
+          sans: { volumeL: volSans, dateEffective: ev.scenarioMaintenant.dateEffective, joursAvantBesoin: ev.joursAvantBesoin, etat: ev.etat },
+          avec: { volumeL: volAvec, dateEffective: a.scenarioMaintenant.dateEffective, joursAvantBesoin: a.joursAvantBesoin, etat: a.etat },
+          dateReceptionISO: cc.livraisonPrevueLe || cmd.livraisonPrevueLe, maintenantISO: ctx.dateISO, heureLimite: heure, ajouterJours: NexusCarburantCommandeMoteur.ajouterJoursISO, formaterDate: dateCarteCP,
+        });
+        if (!r.deuxCas) return;
+        rendu.push('<div class="cp-deux-cas" data-cp-deux-cas-echue><div class="cp-cmd-fort">' + escCP(r.titre) + '</div>'
+          + r.lignes.map(l => '<div class="cp-deux-cas-ligne" data-cp-hypothese="' + l.cle + '">' + escCP(l.texte) + '</div>').join('')
+          + '<div class="cp-cmd-note">' + escCP(r.cloture) + '</div></div>');
+      });
+      return rendu.length ? '<div class="cp-cmd" data-cp-deux-cas-echue-bloc>' + rendu.join('') + '</div>' : '';
+    };
+    return q14() + echue();
   }
   // Q6 et Q4 : « Rien à faire » n'est jamais affiché si la lecture des commandes a échoué ou si un carburant évalué est suspendu.
   function rienAFaireAutoriseCP(ctx) {
@@ -2948,7 +3042,10 @@ function htmlEtatCommande(cle, opts) {
     const pourquoiBrutTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
       || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
     // DIR-4-bis : livraison comptée échue (carte « À confirmer ») : la phrase du moteur ne se lit jamais comme une consigne de commander.
-    const pourquoiTxt = livraisonsPasseeComptees(ctx).length && /^Commander/.test(pourquoiBrutTxt) ? "Si le camion n'est pas passé : " + pourquoiBrutTxt.charAt(0).toLowerCase() + pourquoiBrutTxt.slice(1) : pourquoiBrutTxt;
+    const pourquoiAvecPrefixeTxt = livraisonsPasseeComptees(ctx).length && /^Commander/.test(pourquoiBrutTxt) ? "Si le camion n'est pas passé : " + pourquoiBrutTxt.charAt(0).toLowerCase() + pourquoiBrutTxt.slice(1) : pourquoiBrutTxt;
+    // La phrase technique « Volume complété sur le(s) carburant(s)… » n'est pas lue en une seconde : elle quitte la note visible pour « Voir les calculs ».
+    const volumeCompleteTxt = (pourquoiAvecPrefixeTxt.match(/Volume complété[^.]*\./) || [''])[0];
+    const pourquoiTxt = volumeCompleteTxt ? pourquoiAvecPrefixeTxt.replace(volumeCompleteTxt, '').replace(/\s{2,}/g, ' ').trim() : pourquoiAvecPrefixeTxt;
 
     // Décision lisible en une seconde (25/08/2026, retour de Frédéric) —
     // date limite de commande et date de livraison affichées SÉPARÉMENT,
@@ -3410,14 +3507,14 @@ function htmlEtatCommande(cle, opts) {
         ${blocDeuxCasHTML(ctx)}
         ${sourceAncreHTML}
         ${verifyBlocHTML}
-        <div class="commande-pourquoi">${pourquoiTxt}</div>
+        ${pourquoiTxt ? `<div class="commande-pourquoi">${pourquoiTxt}</div>` : ''}
         ${boutonHTML}
         <div class="commande-plan-card${detailsAutoOuverts ? ' open' : ''}" id="commandeDetailCard">
           <div class="commande-plan-head" onclick="document.getElementById('commandeDetailCard').classList.toggle('open')">
             <span>Voir les calculs</span><span class="commande-plan-chevron">›</span>
           </div>
           <div class="commande-plan-body">
-            ${detailCommandesCalculsHTML(ctx)}${noteDistinctionHTML}${noteAncreHTML}
+            ${volumeCompleteTxt ? `<div class="section-note" style="margin:0 0 8px; padding:0;" data-cp-volume-complete>${volumeCompleteTxt}</div>` : ''}${detailCommandesCalculsHTML(ctx)}${noteDistinctionHTML}${noteAncreHTML}
             ${lignesCarburant}
             ${totalHTML}
             <div class="section-note" style="margin:8px 0 0; padding:0;">${fiabiliteTxt}</div>
@@ -5647,6 +5744,58 @@ function htmlEtatCommande(cle, opts) {
   }
 
   // ------------------------------------------------------------
+  // MARGE ET STOCK CARBURANT (#789, 30/12/2026) : la rubrique REMPLACE l'ancien titre « Économie du stock carburant » ; l'ancien contenu
+  // (tarifs actifs, coût moyen, effet prix du stock) vit dans le pied replié « Tarifs et coût moyen du stock ». LECTURE SEULE : aucune écriture.
+  // Le jour d'aujourd'hui est celui de la STATION (fuseau de la station, jamais l'horloge de l'appareil).
+  // ------------------------------------------------------------
+  let MARGE_TYPE = 'mois';
+  let MARGE_SEQ = 0;
+
+  async function chargerEtRendreMarge() {
+    const zone = document.getElementById('margeZone');
+    if (!zone) return;
+    const R = window.NexusCarburantMargeAffichage;
+    const seq = ++MARGE_SEQ, type = MARGE_TYPE;
+    if (!R || !window.NexusCarburantMarge || !window.NexusCarburantMargeDonnees || !window.NexusCarburantsQualification) {
+      zone.innerHTML = '<div class="controle-vide">Marge indisponible : les modules de calcul ne sont pas chargés.</div>';
+      return;
+    }
+    zone.innerHTML = R.rendre({ type, chargement: true });
+    try {
+      const aujourdhui = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION);
+      const fenetre = NexusCarburantMarge.fenetres(type, aujourdhui);
+      const cles = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+      const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
+      if (seq !== MARGE_SEQ) return;
+      if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
+      zone.innerHTML = R.rendre({ type, resultat, avertissement: d.tronque ? 'Lecture tronquée : certaines lignes n\'ont pas pu être lues, la marge peut être incomplète.' : null });
+    } catch (e) {
+      console.error('Marge et stock carburant:', e);
+      if (seq === MARGE_SEQ) zone.innerHTML = R.rendre({ type, erreur: 'calcul impossible.' });
+    }
+  }
+
+  function brancherMarge() {
+    const zone = document.getElementById('margeZone');
+    if (zone && window.NexusCarburantMargeAffichage) {
+      NexusCarburantMargeAffichage.brancher(zone);
+      zone.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-marge-periode]');
+        if (!b) return;
+        MARGE_TYPE = b.getAttribute('data-marge-periode');
+        chargerEtRendreMarge();
+      });
+    }
+    const pied = document.getElementById('btnMargePied');
+    if (pied) pied.addEventListener('click', () => {
+      const ouvert = pied.getAttribute('aria-expanded') === 'true';
+      pied.setAttribute('aria-expanded', ouvert ? 'false' : 'true');
+      document.getElementById('margePied').hidden = ouvert;
+    });
+  }
+
+  // ------------------------------------------------------------
   // TARIFS CARBURANTS — bloc manager indépendant du parcours employé
   // (cahier §4). Affiché sous "Gérer les tarifs carburants" au bas de
   // l'accordéon Économie plutôt qu'un nouvel écran séparé — "sans
@@ -5808,6 +5957,7 @@ function htmlEtatCommande(cle, opts) {
     }
 
     initAccordions();
+    brancherMarge();
     const btnQualite = document.getElementById('btnQualiteReceptions');
     if (btnQualite) btnQualite.addEventListener('click', toggleSousAccordionQualite);
 
@@ -5904,6 +6054,7 @@ function htmlEtatCommande(cle, opts) {
     qualifierRisquesCarburantEnArrierePlan();
 
     await Promise.all([chargerEtRendreLivraison(), chargerEtRendrePeriode(), chargerEtRendreRattrapage(), chargerEtRendreHistorique(), chargerEtRendreQualiteReceptions(), chargerEtRendreAnalyse(), chargerEtRendreEconomie()]);
+    chargerEtRendreMarge();
   });
 </script>
 <script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>

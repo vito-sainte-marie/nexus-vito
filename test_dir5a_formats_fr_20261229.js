@@ -162,7 +162,8 @@ assert(verifierChargement(f => f === GELEES[0] ? lireDisque(f) + '<script src="n
 assert(verifierChargement(f => f === un ? lireDisque(f).replace(BALISE, m => m + m) : lireDisque(f)).length > 0, 'mutant « module chargé deux fois » non détecté');
 
 // Aucune page ni aucun script ne l'appelle encore : le lot 5a ne migre rien.
-const appelants = fs.readdirSync(DIR).filter(f => /\.(html|js)$/.test(f) && !/^test_|^nexus-formats-fr\.js$/.test(f)).filter(f => /NexusFormats\b/.test(lireDisque(f)));
+// ÉCART DÉCLARÉ (MARGE-STOCK-CARBURANT lot 2, #789, 30/12/2026) : le rendu neuf de la rubrique Marge (nexus-carburant-marge-affichage.js) est le premier appelant, écrit dès l'origine sur NexusFormats ; aucune page existante n'est migrée.
+const appelants = fs.readdirSync(DIR).filter(f => /\.(html|js)$/.test(f) && !/^test_|^nexus-formats-fr\.js$|^nexus-carburant-marge-affichage\.js$/.test(f)).filter(f => /NexusFormats\b/.test(lireDisque(f)));
 assert.deepStrictEqual(appelants, [], 'le lot DIR-5a ne migre aucune page : appel trouvé dans ' + appelants.join(', '));
 nb++;
 
