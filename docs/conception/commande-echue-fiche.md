@@ -45,6 +45,20 @@ La carte garde l'intitulé de DIR-4, « Deux cas, une seule commande à passer �
 
 **Ce que la règle ne change pas.** Les commandes dont la livraison est à venir, ou aujourd'hui avant l'heure limite : résultats identiques (section 3.2). Les statuts `livree`, `annulee`, `reportee` : hors règle. Le calcul des états, la réserve, le pont, l'arrondi, le plafond camion : intacts.
 
+## 2bis. Défaut distinct à corriger en priorité : le bon du jour compté deux fois (cas 2a)
+
+**Ce n'est pas une règle des commandes échues.** Il concerne la production actuelle, avec ou sans commande en cours (Guardian, 8207400557 : à corriger en priorité). Il vient de la couche données, pas du moteur.
+
+**Constat (VÉRIFIÉ, `96be5579`).** `nexus-carburants-p0-fixes.js` l.466 (`stockAncre = ouverture + livraisonJour`) et l.427 (`r.stockActuelL + livraison`) ajoutent les bons de livraison dont `date_visite` est aujourd'hui au jaugeage d'ouverture. L'heure n'est pas comparée. Camion passé **avant** le jaugeage du matin : litres comptés deux fois (cas 2a rejoué : +15 000 L, « Confortable » à tort, rupture annoncée le 23/01 au lieu du 18/01). Camion passé après : correct (cas 2b, aucun changement).
+
+**Peut-il être corrigé seul, sans attendre l'arbitrage des commandes échues ? Oui** (ESTIMÉ, d'après la lecture du code : aucun lien de données avec `commandeEnCoursComptee`, `chargerLivraisonsDocumentaires` ne lit pas les commandes).
+- **Ce que cela demanderait** : dans `chargerLivraisonsDocumentaires` et ses deux usages (l.427 et l.466), ne retenir comme « livraison du jour à ajouter » que les visites dont `heure_fin` est **postérieure** à `mesure_le` du jaugeage d'ouverture utilisé ; `heure_fin` antérieure : rien d'ajouté ; `heure_fin` ou `mesure_le` absent, ou `mesure_le` approximé : rien d'ajouté et la fiabilité du stock baisse (« à vérifier », jamais deviné). Les mêmes horodatages que la règle 2.3, lus par la couche qui les lit déjà ailleurs (`nexus-carburant-donnees.js` l.228 à 262).
+- **Épreuves propres** : réception avant le jaugeage (rien d'ajouté, mutant : comparaison sur la date seule, comme aujourd'hui) ; après (ajouté une fois, mutants : ajouté deux fois, jamais ajouté) ; heure absente ou approximative (rien d'ajouté, mutant : l'ordre est deviné) ; visites ambiguës (comportement actuel conservé, mutant : règle contournée). Ce sont les épreuves 5, 6 et 8 de la section 7, qui s'écrivent sans commande.
+- **Ce que cela ne demanderait pas** : aucune modification de `commandeEnCoursComptee` ni du moteur, aucun nouveau texte de carte (seulement la phrase « à vérifier » quand l'ordre est inconnu), aucune action « Nouvelle date », aucune migration, aucune décision du gérant sur l'heure limite, la livraison partielle ou la clôture.
+- **Ce qui reste hors de ce défaut** : le cas 2c (réception non rapprochée de la commande, litres comptés par le moteur via la commande) dépend de la règle des commandes échues ; il n'est pas corrigé par la seule couche données.
+- **Mesure en Production demandée par Guardian** : combien de réceptions ont eu lieu avant le jaugeage du même jour, sur GO du gérant et filtre de site. Je n'ai rien lu ; la fréquence reste DÉCLARÉE.
+- **Risque de ce correctif seul** : si beaucoup de `mesure_le` sont approximés, il dira souvent « à vérifier » au lieu d'additionner, donc un stock moins souvent fiable (section 11).
+
 ## 3. Les cas rejoués dans le vrai moteur
 
 Station A (fictive), SP95, cuve 28 000 L, 3 000 L par jour, **mardi 12/01/2027** (régime ordinaire, hors fin de mois), commande de 15 000 L prévue lundi 11/01. « Avant » : `production` telle quelle. « Après » : règle en mémoire. Les **entrées** des cas 2 à 5 (jaugeages, bons de livraison) sont **reconstituées d'après la lecture du code**, pas observées en base : ce que le moteur en fait est VÉRIFIÉ, la fréquence de ces situations est DÉCLARÉE.
@@ -106,19 +120,27 @@ Interdits : « non livrée » (l'absence d'enregistrement ne prouve rien), « re
 
 Le badge est celui de DIR-4, « À confirmer », et la cause « Livraison du 28/12 à confirmer : réception non enregistrée dans NEXUS » reste valide.
 
+**Les deux textes, chacun à sa place (recommandation de Guardian au gérant, 8207400557, Q7).**
+- Dans le bloc « Commande en cours » : « Livraison prévue le 28/12 · Réception à vérifier ».
+- Dans l'alerte unique, avec l'action : « SP95 · 8 000 L prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau. » (texte demandé par le gérant sur #791, 8207306543).
+Les deux ne se contredisent pas : le premier dit l'état de la commande, le second dit le fait et l'action. Une seule alerte par commande échue.
+
+**Comment la règle, une fois codée, ferait évoluer l'alerte (sans changer #791 maintenant).** L'alerte garde sa phrase et son action. Seule la mention de calcul change, parce que le moteur ne compte plus les litres : « Le calcul inclut ces 8 000 L » (vraie tant que la règle n'est pas codée, comme #791 l'affiche) devient « Le calcul n'inclut pas ces 8 000 L. », une seule fois, et le bloc « Deux cas, une seule commande à passer » (section 2.2) s'ajoute quand la décision dépend du camion. La mention est choisie par le motif lu dans `commandeEnCoursComptee` (`comptee` : « inclut » ; `reception_a_verifier` : « n'inclut pas »), jamais par une comparaison de dates dans la page. #791 n'est pas modifié par cette fiche : il garde son alerte et « Le calcul inclut ces 8 000 L » tant que la règle n'est pas codée.
+
 ## 5. Raccord avec DIR-4 (#791, fiche #761), sans contradiction
 
 - **Ce que DIR-4 fait pour une commande échue** : affichage seulement, badge « À confirmer », pas de « Rien à faire », cause écrite. Il suppose que la commande échue est **comptée** (`livraisonsPasseesComptees` exige `cc.comptee === true`, l.119 et 124).
 - **Premier point d'attention, à traiter dans le lot de code** : avec la règle, une commande échue est `comptee: false`. **Telle quelle, la fonction `livraisonsPasseesComptees` de DIR-4 ne verrait plus la livraison passée, et « Rien à faire » pourrait réapparaître** pour un carburant dont la réception est à vérifier. Le code de COMMANDE-ECHUE doit étendre cette fonction au motif `reception_a_verifier` (même texte de cause, même effet sur le badge). Épreuve et mutant dédiés (section 7, n° 13). Tant que COMMANDE-ECHUE n'est pas codé, DIR-4 reste exact : il décrit le moteur tel qu'il est.
 - **Deuxième point** : `phraseCommandeComptee` (l.77 à 83) ne connaît pas le motif `reception_a_verifier` et rend une chaîne vide ; il faudra sa phrase (« Les 15 000 L de SP95 étaient prévus le 11/01 : ils ne sont pas comptés tant que la réception n'est pas vérifiée. »).
 - **Troisième point** : le « second calcul » de DIR-4 (`evaluationSansCommande`, volume à 0) devient, pour une commande échue, le **calcul principal** ; l'« Avec la livraison » devient l'appel supplémentaire à date forcée. La mécanique d'affichage « Deux cas, une seule commande à passer » est reprise telle quelle.
-- **Texte de la ligne** : DIR-4 écrit « Réception non enregistrée dans NEXUS » (fait), la demande de Guardian écrit « Réception à vérifier » (action). **Recommandation (Q7)** : une seule formulation, « Livraison prévue le 28/12 · Réception à vérifier », corrigée dans DIR-4 comme **retouche typographique locale** (que le gérant accepte), le fait « réception non enregistrée dans NEXUS » restant dans la cause. Jusqu'à l'arbitrage, je ne touche pas au code de DIR-4.
+- **Texte de la ligne** : DIR-4 écrit « Réception non enregistrée dans NEXUS » (fait), la demande de Guardian écrit « Réception à vérifier » (action). **Recommandation (Q7, alignée sur celle de Guardian)** : garder **les deux textes**, chacun à sa place (voir la section 4) : « Réception à vérifier » dans « Commande en cours », « Réception non enregistrée dans NEXUS » dans l'alerte unique. Je ne touche pas au code de DIR-4.
 - **Blocage 2 de DIR-4 (8206854319)** : l'affichage de DIR-4 suffit sans toucher au moteur ; la règle de fond vient de COMMANDE-ECHUE, comme demandé. Aucun des trois blocages n'est modifié par cette fiche.
 
 ## 6. Où saisir la nouvelle date (sans double saisie)
 
 **Aujourd'hui** : nulle part (section 1, point 4). Pour une commande échue à reporter, le manager devrait créer une **nouvelle** commande « hors NEXUS » : c'est la **double saisie** à éviter (l'ancienne ligne reste échue, `date_livraison_passee` refuse une date passée sur l'ancienne, et les deux lignes seraient lues).
-**Proposition (PROPOSÉ)** : sur la carte DIR-4, une action « Nouvelle date de livraison » sur la **même ligne** de commande, qui met à jour `livraison_prevue_le` (colonne existante, droit déjà accordé par la RLS, **pas de migration pour l'écriture**). Garde : la date ne peut pas être passée (même message que l'existant) et la commande ne doit pas être `livree`. **Manque** : la date précédente ne serait pas conservée. Deux options : (a) la consigner dans `raison` (texte libre, sans migration), (b) une colonne dédiée ou un journal (migration). Recommandation : (a) dans un premier lot, (b) seulement si le gérant veut l'historique des reports (Q4).
+**Précision (Guardian, 8207400557) : la nouvelle date est une DATE STRUCTURÉE**, la colonne `livraison_prevue_le` de la ligne de commande (type `date`), celle que lit `commandeEnCoursComptee`. Elle n'est **jamais** du texte libre : un texte libre n'est pas lisible par le moteur et le calcul ne repartirait pas de la nouvelle date. Le texte libre ne concerne que l'**historique** du report (la date précédente et le motif), qui n'entre dans aucun calcul.
+**Proposition (PROPOSÉ)** : sur la carte DIR-4, une action « Nouvelle date de livraison » sur la **même ligne** de commande, qui met à jour `livraison_prevue_le` (colonne existante, droit déjà accordé par la RLS, **pas de migration pour l'écriture**). Garde : la date ne peut pas être passée (même message que l'existant) et la commande ne doit pas être `livree`. **Manque** : la date précédente ne serait pas conservée. Deux options pour cet **historique seulement** : (a) consigner la date précédente dans `raison` (texte libre, sans migration), (b) une colonne dédiée ou un journal (migration). Recommandation : (a) dans un premier lot, (b) seulement si le gérant veut l'historique des reports (Q4). Dans les deux options, la **nouvelle** date reste écrite dans `livraison_prevue_le`.
 **Réception** : jamais de saisie de camion « non passé » : l'absence de réception n'est pas un événement, on ne l'enregistre pas.
 
 ## 7. Épreuves prévues (décrites, non écrites), un mutant chacune (12.10)
@@ -134,7 +156,7 @@ Le badge est celui de DIR-4, « À confirmer », et la cause « Livraison du 28/
 9. partielle : volume reçu compté, reste non compté, reste visible. (mutant : commande entière fermée sans reste)
 10. deux résultats affichés seulement si l'état ou le volume diffère ; sinon une ligne. (mutants : toujours deux lignes ; jamais)
 11. « Avec la livraison » vient d'un second appel du moteur à date forcée, jamais d'une soustraction dans la page. (mutant : la page additionne ou retranche le volume)
-12. nouvelle date : même ligne mise à jour, date passée refusée, aucune ligne créée. (mutants : insertion d'une seconde commande ; date passée acceptée)
+12. nouvelle date : même ligne mise à jour **dans `livraison_prevue_le` (date structurée)**, date passée refusée, aucune ligne créée, et le moteur compte la commande à la nouvelle date (cas 3). (mutants : insertion d'une seconde commande ; date passée acceptée ; nouvelle date écrite seulement dans `raison`, donc ignorée du moteur)
 13. DIR-4 : « Rien à faire » et la cause restent interdits pour le motif `reception_a_verifier`. (mutant : `livraisonsPasseesComptees` garde `comptee === true`)
 14. textes exacts de la section 4 ; aucune occurrence de « non livrée » ni de « reçue » pour une livraison non confirmée ; « prévue le » partout. (mutants : « non livrée » réintroduit ; « reçue »)
 15. statuts `livree`, `annulee`, `reportee` jamais traités comme échus. (mutant : `livree` échu)
@@ -143,6 +165,7 @@ Le badge est celui de DIR-4, « À confirmer », et la cause « Livraison du 28/
 ## 8. Risques et retour arrière
 
 - **Risque métier principal** : sous la règle, un camion en retard de quelques heures déclenche un « Sécurité » et une commande conseillée de 24 000 L au lieu de rien (cas 1). C'est voulu (la carte demande de vérifier d'abord), mais si le manager commande sans vérifier, la cuve peut recevoir deux camions : plafond de la cuve et minimum camion restent les garde-fous. D'où les **deux résultats** montrés, jamais une commande présentée comme sûre.
+- **Risque de la nouvelle date** : si elle était écrite en texte libre, le moteur continuerait de compter l'ancienne date (cas 3 « Avant ») ; d'où la date structurée et le mutant de l'épreuve 12.
 - **Risque de bruit** : une commande jamais rapprochée (échec silencieux du rapprochement) reste « Réception à vérifier » indéfiniment. Réponse : la date est affichée, pas de compteur de retard (section 4) ; une action de clôture manuelle est la question Q8.
 - **Risque de couche données** : la règle de l'heure (2.3) change l'addition de p0-fixes (la couche qui produit aujourd'hui le cas 2a). C'est le morceau le plus délicat ; il demande ses épreuves propres (5, 6, 8) et un banc rejouant les trois ordres possibles.
 - **Non traité ici** : `evaluerCommandeImpossible` (moteur l.1514 à 1518) compte aussi la commande en cours à sa date dans la recherche de « prochaine possibilité » ; la règle devra y être appliquée de la même façon (ou le message « Commande impossible » de DIR-4d pourrait compter une livraison échue). À vérifier dans le lot de code.
@@ -154,10 +177,10 @@ Le badge est celui de DIR-4, « À confirmer », et la cause « Livraison du 28/
 - **Q1.** Une commande échue sans réception n'est plus ajoutée au stock prévu (« Réception à vérifier ») ? **Recommandation : oui.** Le jaugeage du matin est un stock physique ; ajouter la commande échue le surestime ou le double (cas 2a, 2c).
 - **Q2.** Montrer les deux résultats seulement quand la décision change, une seule ligne sinon ? **Recommandation : oui**, c'est le principe de DIR-4.
 - **Q3.** Le volume reçu vient-il du bon de livraison (source déjà utilisée par la couche actuelle) ? **Recommandation : oui**, l'écart avec la mesure reste au contrôle de réception.
-- **Q4.** Où noter le report de date : texte libre de la commande dans un premier lot, ou une colonne dédiée avec historique (migration) ? **Recommandation : texte libre d'abord.**
+- **Q4.** Où noter le report de date ? **La nouvelle date est toujours structurée** (`livraison_prevue_le`, lisible par le moteur). La question ne porte que sur l'**historique** du report : texte libre de la commande dans un premier lot, ou colonne dédiée avec journal (migration). **Recommandation : texte libre d'abord pour l'historique seulement.**
 - **Q5.** Heure limite d'une livraison prévue aujourd'hui : 20:00 dans le fuseau de la station, ou la fin de l'ouverture de la station ? **Recommandation : 20:00**, réglable plus tard.
 - **Q6.** Livraison partielle : la commande reste ouverte pour le reste, ou la page Réception demande « solder le reste » ? **Recommandation : rester ouverte pour le reste**, avec une action « Solder le reste » en lot ultérieur.
-- **Q7.** Une seule formulation de la ligne : « Réception à vérifier » (retouche locale de DIR-4) ? **Recommandation : oui**, le fait « non enregistrée » restant dans la cause.
+- **Q7.** Formulation : garder les deux textes, « Livraison prévue le 28/12 · Réception à vérifier » dans « Commande en cours » et l'alerte unique « SP95 · 8 000 L prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau. » ? **Recommandation : oui** (celle de Guardian) ; #791 garde son alerte et « Le calcul inclut ces 8 000 L » jusqu'au codage de la règle.
 - **Q8.** Une commande échue depuis longtemps (par exemple plus de 7 jours) : action de clôture manuelle (statut `annulee`, déjà permis par le schéma) ? **Recommandation : oui**, en lot ultérieur, jamais automatique.
 - **Q9.** Appariement visite et commande (2.3) : même carburant, visite terminée postérieure à la commande, ambiguïté signalée « à vérifier » ? **Recommandation : oui.**
 - **Q10.** L'épreuve jour par jour de DIR-4d devient-elle obligatoire pour ce lot ? **Recommandation : oui.**
@@ -168,6 +191,7 @@ Le badge est celui de DIR-4, « À confirmer », et la cause « Livraison du 28/
 - **VÉRIFIÉ** (rejoué, vrai moteur de production, règle en mémoire) : les 20 évaluations de la section 3, les 11 affirmations de la section 3.1, les 720 simulations de la section 3.2.
 - **VÉRIFIÉ** (navigateur) : maquette sans débordement horizontal à 390 et 1 280 px, Nuit et Jour (largeur de contenu maximale 389 px dans le cadre de 390 px, 1 070 px dans le cadre de 1 280 px).
 - **DÉCLARÉ, non prouvé** : la fréquence réelle des situations (aucune lecture de base, conformément à la consigne) ; qu'un rapprochement échoue réellement en Production ; le contraste des textes orange et rouge sur les deux thèmes (jetons de la charte, pas mesuré) ; GO et GNR (seul le SP95 est rejoué) ; plusieurs carburants dans une même commande (le plafond camion partagé change le partage des litres).
+- **ESTIMÉ** : que le défaut du cas 2a se corrige seul (section 2bis), d'après la lecture du code, sans l'avoir tenté.
 - **PROPOSÉ** : toute la section 2, 4 et 6 ; l'heure limite, l'appariement, l'action « Nouvelle date ».
 
 ## 11. Ce que je n'ai pas prouvé
