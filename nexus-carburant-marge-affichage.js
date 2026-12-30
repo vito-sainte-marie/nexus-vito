@@ -2,7 +2,7 @@
 // MARGE-STOCK-CARBURANT (lot 2, code) : rendu HTML de la rubrique « Marge et stock carburant » (chaînes de caractères, aucun accès à la base).
 // Entrée : le résultat de NexusCarburantMarge.analyserMarge. Le module ne calcule aucune marge : il arrondit UNE fois à l'affichage
 // (arrondirEuros du noyau), écrit le signe, et écrit la mention « estimée » (chiffre féminin) ou « estimé » (chiffre masculin) À CÔTÉ de chaque chiffre estimé.
-// Règles de la fiche : section 2.2 (signe écrit, zéro sans signe, jamais « bénéfice », 14 ct/L = référence) et 3.1 (un coût estimé n'est jamais une marge confirmée).
+// Règles de la fiche : section 2.2 (signe écrit, zéro sans signe, aucun mot interdit par la fiche, 14 ct/L = référence) et 3.1 (un coût estimé n'est jamais une marge confirmée).
 (function (global) {
   const MOINS = '\u2212';
   const F = () => global.NexusFormats;
