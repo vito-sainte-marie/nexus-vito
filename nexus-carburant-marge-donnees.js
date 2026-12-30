@@ -82,6 +82,27 @@
     return { livraisons: parCle, erreur: null, tronque: v.tronque };
   }
 
+  // LOT D : valeur initiale du stock d'avant NEXUS, lue du POINT ZÉRO (carburant_stock_reference_lignes, colonnes cout_initial_*). Une ligne par carburant au plus : la plus récente par date de
+  // point zéro. Si la lecture échoue (colonnes pas encore posées par la migration, ou erreur), le résultat est VIDE et `indisponible` le dit : la marge garde alors le comportement d'avant
+  // (jamais un coût inventé), et la page n'est pas cassée par un ordre de déploiement migration/code.
+  async function chargerStocksInitiaux(client, siteId) {
+    const l = await lirePages(() => client.from('carburant_stock_reference_lignes')
+      .select('id,reference_id,carburant,stock_reel,cout_initial_par_litre,cout_initial_litres_confirmes,cout_initial_date,cout_initial_reference_piece')
+      .eq('site', siteId).not('cout_initial_par_litre', 'is', null).order('id', { ascending: true }));
+    if (l.erreur || l.tronque) return { stocksInitiaux: {}, indisponible: true, erreur: l.erreur || null };
+    const refs = await lireParLots(Array.from(new Set(l.data.map(x => x.reference_id))), (lot) => client.from('carburant_stock_references').select('id,date').in('id', lot));
+    if (refs.erreur) return { stocksInitiaux: {}, indisponible: true, erreur: refs.erreur };
+    const dateParRef = {}; refs.data.forEach(x => { dateParRef[x.id] = x.date; });
+    const out = {};
+    l.data.forEach(x => {
+      const dateRef = dateParRef[x.reference_id];
+      if (!dateRef || x.cout_initial_litres_confirmes == null) return;
+      if (out[x.carburant] && out[x.carburant].dateRef >= dateRef) return;
+      out[x.carburant] = { cout: Number(x.cout_initial_par_litre), litresStock: Number(x.stock_reel), litresConfirmes: Number(x.cout_initial_litres_confirmes), dateRef, dateAchat: x.cout_initial_date || null, referencePiece: x.cout_initial_reference_piece || null };
+    });
+    return { stocksInitiaux: out, indisponible: false, erreur: null };
+  }
+
   async function chargerQuartsAttendus(client, siteId) {
     const { data, error } = await client.from('station_config').select('horaires').eq('site', siteId).maybeSingle();
     const Q = global.NexusCarburantsQualification;
@@ -90,8 +111,11 @@
 
   // Une seule fonction publique : charge tout ce que `analyserMarge` demande. Une erreur ou une lecture tronquée est RENDUE, jamais masquée.
   async function chargerDonneesMarge(client, siteId, fenetre) {
+    // Les quarts sont lus depuis la date du point zéro la plus ancienne quand une valeur initiale existe : la part estimée du stock est consommée par les litres vendus depuis cette date.
+    const initiaux = await chargerStocksInitiaux(client, siteId);
+    const dates = Object.keys(initiaux.stocksInitiaux).map(c => initiaux.stocksInitiaux[c].dateRef).concat([fenetre.refDebut]).sort();
     const [quarts, livraisons, tarifs, attendus] = await Promise.all([
-      chargerQuartsPlage(client, siteId, fenetre.refDebut, fenetre.fin),
+      chargerQuartsPlage(client, siteId, dates[0], fenetre.fin),
       chargerLivraisonsJusquA(client, siteId, fenetre.fin),
       chargerTarifs(client, siteId),
       chargerQuartsAttendus(client, siteId),
@@ -101,9 +125,9 @@
     if (livraisons.erreur) erreurs.push('livraisons');
     if (tarifs.erreur) erreurs.push('tarifs');
     const tronque = !!(quarts.tronque || livraisons.tronque || tarifs.tronque);
-    return { quarts: quarts.data, livraisons: livraisons.livraisons, tarifs: tarifs.tarifs, quartsAttendus: attendus.quartsAttendus, erreurs, tronque };
+    return { quarts: quarts.data, livraisons: livraisons.livraisons, tarifs: tarifs.tarifs, quartsAttendus: attendus.quartsAttendus, stocksInitiaux: initiaux.stocksInitiaux, stocksInitiauxIndisponibles: initiaux.indisponible, erreurs, tronque };
   }
 
-  global.NexusCarburantMargeDonnees = { chargerDonneesMarge, chargerQuartsPlage, chargerTarifs, chargerLivraisonsJusquA, chargerQuartsAttendus, lirePages };
+  global.NexusCarburantMargeDonnees = { chargerDonneesMarge, chargerQuartsPlage, chargerTarifs, chargerLivraisonsJusquA, chargerQuartsAttendus, chargerStocksInitiaux, lirePages };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCarburantMargeDonnees;
 })(typeof window !== 'undefined' ? window : globalThis);

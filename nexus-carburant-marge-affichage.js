@@ -45,6 +45,7 @@
     livraison_sans_cout: 'livraison sans coût : coût moyen d\'avant repris',
     cout_non_revalorise: 'coût non revalorisé (tarif d\'un mois antérieur repris)',
     stock_initial_sans_cout: 'stock d\'avant la première livraison coûtée',
+    stock_initial_part_estimee: 'part estimée du stock d\'avant NEXUS : même coût que le dernier achat connu, sans facture pour ces litres',
     cout_repli_reference_fournisseur: 'coût estimé : prix de référence du fournisseur, faute de prix facturé enregistré',
     prix_retrouve_non_confirme: 'prix de vente retrouvé des quarts, pas encore confirmé',
   };

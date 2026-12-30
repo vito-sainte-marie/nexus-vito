@@ -323,6 +323,9 @@ function ajusterRobuste(qs) {
 // ======================================================================================================================
 // ASSEMBLAGE (propre à ce module) : des lignes lues vers les intervalles du noyau. Aucune formule de marge ici.
 // ======================================================================================================================
+// LOT D (décision 4 du gérant) : le stock d'avant NEXUS d'un carburant qui a une valeur initiale sur le point zéro a DEUX parts de même coût : une part confirmée par la facture du dernier
+// achat connu, et le reste du stock, plus ancien, porté au même coût et ESTIMÉ. Ce cas s'ajoute à la liste fermée de la référence SANS toucher à son texte.
+CAS_ESTIMATION.stock_initial_part_estimee = { porte: 'cout', libelle: 'part estimée du stock d\'avant NEXUS : même coût que le dernier achat connu, mais sans facture pour ces litres' };
 const CLES = ['go', 'sp95', 'gnr'];
 const CHAMP_LITRAGE = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
 const NOM_CARBURANT = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
@@ -362,7 +365,35 @@ function prixRetrouvesParMois(quarts) {
 
 function fusionnerCas(base, cas) { return base.cas ? { ...base, cas2: cas } : { ...base, cas }; }
 
-// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q }
+// Valeur initiale d'un carburant, lue du point zéro : { cout (€/L), litresStock, litresConfirmes, dateRef }. Refusée (null) si une donnée manque ou est incohérente : jamais un coût inventé.
+function stockInitialValide(x) {
+  if (!x || x.cout == null || x.litresStock == null || x.litresConfirmes == null || x.dateRef == null) return null;
+  const cout = Number(x.cout), litresStock = Number(x.litresStock), litresConfirmes = Number(x.litresConfirmes);
+  if (!(cout >= 0) || !(litresStock > 0) || !(litresConfirmes >= 0) || litresConfirmes > litresStock) return null;
+  return { cout, litresStock: Math.round(litresStock), litresConfirmes: Math.round(litresConfirmes), dateRef: String(x.dateRef) };
+}
+// Litres vendus AVANT chaque quart, depuis la date du point zéro : TOUS les quarts lus (jours écartés de la marge compris : ces litres sont partis de la cuve), un litrage absent compte pour zéro
+// (la part estimée dure alors plus longtemps : le choix prudent). Rend { 'AAAA-MM-JJ|quart': litres cumulés avant ce quart }.
+function litresCumulesAvant(parDate, dateRef, fin, champ) {
+  const out = {}; let cumul = 0;
+  Object.keys(parDate).filter(d => d >= dateRef && d <= fin).sort().forEach(d => {
+    parDate[d].slice().sort((a, b) => Number(a.quart) - Number(b.quart)).forEach(r => { out[d + '|' + Number(r.quart)] = cumul; cumul += r[champ] == null ? 0 : litresEntiers(r[champ]); });
+  });
+  return out;
+}
+// Litres d'UNE vente qui sortent de la part estimée du stock initial : la part estimée (stock moins part confirmée) est consommée la première, litre pour litre, par les ventes faites
+// depuis la date du point zéro. Une vente antérieure au point zéro, ou dont le cumul est inconnu, n'en consomme aucun.
+function litresDeLaPartEstimee(si, cumulAvant, v) {
+  const avant = cumulAvant[v.date + '|' + v.quart];
+  if (avant == null) return 0;
+  const estimes = si.litresStock - si.litresConfirmes;
+  return Math.max(0, Math.min(avant + v.litres, estimes) - avant);
+}
+// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q,
+//             stocksInitiaux: { cle: { cout, litresStock, litresConfirmes, dateRef } } (optionnel : valeur initiale lue du point zéro ; un carburant sans entrée garde le comportement d'avant) }
+// STOCK INITIAL (LOT D) : un carburant qui a une valeur initiale démarre avec ce coût comme coût moyen (une livraison fictive datée « avant tout », stock avant nul : aucune seconde formule, le coût moyen
+// de la livraison suivante est pondéré par calculerCmpApresLivraison), ne passe plus par `aucun_cout` ni `stock_initial_sans_cout`, et ses premières ventes portent la part ESTIMÉE du stock :
+// les litres vendus depuis la date du point zéro consomment la part estimée D'ABORD (règle PROPOSÉE, à confirmer par Guardian et le gérant : elle ne change aucun montant, seulement la mention).
 function analyserMarge(entrees) {
   const { aujourdhui, type, M, Q } = entrees;
   const cles = (entrees.cles || CLES).filter(c => CLES.indexOf(c) >= 0);
@@ -382,7 +413,11 @@ function analyserMarge(entrees) {
     // 1. livraisons de ce carburant, avec l'état de leur coût
     const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
-    const premiereCoutee = livsNoyau.find(l => l.cout != null);
+    const si = stockInitialValide(entrees.stocksInitiaux && entrees.stocksInitiaux[cle]);
+    const graine = si ? { date: '0000-01-01', quartDuJour: null, stockAvantL: 0, quantiteL: si.litresStock, cout: si.cout } : null;
+    const premiereCoutee = graine || livsNoyau.find(l => l.cout != null);
+    if (si) info.stockInitial = { cout: si.cout, litresStock: si.litresStock, litresConfirmes: si.litresConfirmes, litresEstimes: si.litresStock - si.litresConfirmes, dateRef: si.dateRef };
+    const cumulAvant = si ? litresCumulesAvant(parDate, si.dateRef, f.fin, champ) : null;
     info.livraisonsSansCout = livsNoyau.filter(l => l.cout == null).length;
     // 2. ventes retenues (jours complets pour ce carburant), période et référence ; jours écartés comptés avec leur motif
     const ventes = [], marque = {};
@@ -409,7 +444,7 @@ function analyserMarge(entrees) {
     info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n);   // MARGE-DETAIL : les litres des jours retenus, pour un carburant sans coût (aucune marge)
     if (!premiereCoutee) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     // 3. coût moyen à chaque vente : le calcul du noyau (cmpAuxVentes -> calculerCmpApresLivraison du moteur), jamais une seconde formule
-    const sorties = cmpAuxVentes(M, livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
+    const sorties = cmpAuxVentes(M, graine ? [graine].concat(livsNoyau) : livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
     const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
@@ -443,8 +478,16 @@ function analyserMarge(entrees) {
       uniques.forEach(c => { iv = intervalleDepuisCas(iv, c); });             // intervalleDepuisCas ne garde qu'un seul `cas` ; les drapeaux coutEstime / prixEstime sont cumulés
       iv.cas = uniques;
       info.quartsTotal++;
-      if (uniques.length && v.litres > 0) { info.quartsEstimes++; uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; }); }
-      intervalles[v.cote].push(iv);
+      // STOCK INITIAL (LOT D) : la part de CETTE vente qui sort de la part estimée du stock d'avant NEXUS devient un intervalle estimé à part (même coût, mention différente).
+      const litresEstimesInitial = si ? litresDeLaPartEstimee(si, cumulAvant, v) : 0;
+      if ((uniques.length || litresEstimesInitial > 0) && v.litres > 0) info.quartsEstimes++;
+      if (uniques.length && v.litres > 0) uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; });
+      if (litresEstimesInitial > 0) {
+        info.litresParCas.stock_initial_part_estimee = (info.litresParCas.stock_initial_part_estimee || 0) + litresEstimesInitial;
+        const ivE = intervalleDepuisCas({ ...iv, litres: litresEstimesInitial }, 'stock_initial_part_estimee'); ivE.cas = uniques.concat(['stock_initial_part_estimee']);
+        intervalles[v.cote].push(ivE);
+        if (v.litres - litresEstimesInitial > 0) intervalles[v.cote].push({ ...iv, litres: v.litres - litresEstimesInitial });
+      } else intervalles[v.cote].push(iv);
       if (v.cote === 'per') parJour[v.date].ok++;
     });
     info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`

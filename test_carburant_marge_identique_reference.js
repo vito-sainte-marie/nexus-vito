@@ -55,7 +55,7 @@ const CAS = {
     return [m.deduirePrixDuMois(jolis(28, 1.754, 1.765)), m.deduirePrixDuMois(avecGnr), m.deduirePrixDuMois(jolis(28, j => (j < 15 ? 1.754 : 1.80), j => (j < 15 ? 1.765 : 1.81))), m.deduirePrixDuMois(aber),
       m.deduirePrixDuMois(jolis(1, 1.754, 1.765).slice(0, 1)), m.deduirePrixDuMois(jolis(10, 1.754, 1.765).map(q => ({ ...q, sp95_l: q.go_l * 1.25, montant: Math.round((q.go_l * 1.754 + q.go_l * 1.25 * 1.765) * 100) / 100 })))];
   },
-  '8 état « estimée » : les six cas d\'estimation, côté période et côté référence': (m) => Object.keys(m.CAS_ESTIMATION).map(cas => [
+  '8 état « estimée » : les six cas d\'estimation, côté période et côté référence': (m) => Object.keys(REF.CAS_ESTIMATION).map(cas => [
     m.analyser({ go: { ref: recetteDe().go.ref, per: [m.intervalleDepuisCas({ litres: 10000, prixVente: 1754 * K, cout: 1610 * K }, cas), { litres: 60000, prixVente: 1754 * K, cout: 1610 * K }] }, sp95: recetteDe().sp95, gnr: recetteDe().gnr }),
     m.analyser({ go: { ref: [m.intervalleDepuisCas({ litres: 10000, prixVente: 1764 * K, cout: 1600 * K }, cas), { litres: 60000, prixVente: 1764 * K, cout: 1600 * K }], per: recetteDe().go.per }, sp95: recetteDe().sp95, gnr: recetteDe().gnr })]),
   '9 arrondi : une seule fois, total = arrondi du total exact, écart libellé': (m) => {
