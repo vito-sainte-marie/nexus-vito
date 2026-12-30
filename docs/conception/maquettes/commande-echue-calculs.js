@@ -23,6 +23,10 @@ function appliquerRegle(s) {
   ancres.forEach(([a, b]) => { if (s.split(a).length !== 2) throw new Error('ancre introuvable ou non unique : ' + a.slice(0, 60)); s = s.replace(a, b); });
   return s;
 }
+function chargerSource(avecRegle) {
+  const s = fs.readFileSync(path.join(RACINE, 'nexus-carburant-commande-moteur.js'), 'utf8');
+  return avecRegle ? appliquerRegle(s) : s;
+}
 function chargerMoteur(avecRegle) {
   let s = fs.readFileSync(path.join(RACINE, 'nexus-carburant-commande-moteur.js'), 'utf8');
   if (avecRegle) s = appliquerRegle(s);
@@ -104,7 +108,7 @@ function equivalenceNonEchues(Mav, Map) {
   });
   return { simulations: n, differences: diff, echuesQuiDiffèrent: echuesDifferentes };
 }
-module.exports = { equivalenceNonEchues, chargerMoteur, appliquerRegle, evaluer, cas, ligne, jjmm, plus, CONFIG, AUJ, LUN, VEN };
+module.exports = { chargerSource, equivalenceNonEchues, chargerMoteur, appliquerRegle, evaluer, cas, ligne, jjmm, plus, CONFIG, AUJ, LUN, VEN };
 
 if (require.main === module) {
   const Mav = chargerMoteur(false), Map = chargerMoteur(true);

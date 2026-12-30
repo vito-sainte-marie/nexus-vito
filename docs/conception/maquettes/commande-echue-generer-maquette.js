@@ -11,6 +11,7 @@ const ech = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const jj = C.jjmm;
 const ETAT = { securite: 'Sécurité', moment_ideal: 'Moment idéal', a_anticiper: 'À anticiper', confortable: 'Confortable', non_calculable: 'Non calculable' };
 const resume = r => ETAT[r.etat] + ', ' + (r.volume > 0 ? 'commande de ' + fmt(r.volume) + ' L' : 'aucune commande') + ', rupture estimée le ' + jj(r.ruptureLe) + '.';
+const alerte = (dateISO, volume) => 'SP95 · ' + fmt(volume) + ' L prévus le ' + jj(dateISO) + '. Vérifiez si le camion est passé avant de commander à nouveau.';
 const ligneLiv = (dateISO, volume, suite) => 'Livraison prévue le ' + jj(dateISO) + ' · ' + suite + ' · SP95 · ' + fmt(volume) + ' L';
 
 // Garde de cohérence : la fiche affirme ces faits, le moteur doit les produire.
@@ -40,7 +41,7 @@ const c1 = R.c1, c2a = R.c2a, c2c = R.c2c, c3 = R.c3, c4 = R.c4, c5 = R.c5;
 const cartesHTML = () =>
   '<div class="entete">' + nom + '</div>'
   + carte('1 : réception à vérifier', 'Badge : À confirmer',
-      [['orange', ligneLiv(C.LUN, 15000, 'Réception à vérifier')], ['', 'Ces ' + fmt(15000) + ' L ne sont pas comptés dans le stock prévu. Vérifiez la réception avant de commander.']],
+      [['orange', alerte(C.LUN, 15000)], ['', ligneLiv(C.LUN, 15000, 'Réception à vérifier')], ['', 'Ces ' + fmt(15000) + ' L ne sont pas comptés dans le stock prévu.']],
       [['Jaugeage de 07:50', fmt(7000) + ' L']].concat(base),
       [resume(c1.hypB), resume(c1.apres)],
       'Commande conseillée : à décider après vérification de la réception')
@@ -65,7 +66,7 @@ const cartesHTML = () =>
       [['Jaugeage de 07:50', fmt(7000) + ' L']].concat(base),
       null, 'Commande conseillée : ' + (c5.matinApres.volume > 0 ? fmt(c5.matinApres.volume) + ' L' : 'aucune'))
   + carte('5b : livraison prévue aujourd\'hui, 20:30', 'Badge : À confirmer',
-      [['orange', ligneLiv(C.AUJ, 15000, 'Réception à vérifier')], ['', 'Ces ' + fmt(15000) + ' L ne sont pas comptés dans le stock prévu.']],
+      [['orange', alerte(C.AUJ, 15000)], ['', ligneLiv(C.AUJ, 15000, 'Réception à vérifier')], ['', 'Ces ' + fmt(15000) + ' L ne sont pas comptés dans le stock prévu.']],
       [['Jaugeage de 07:50', fmt(7000) + ' L']].concat(base),
       [resume(c5.soirAvant), resume(c5.soirApres)],
       'Commande conseillée : à décider après vérification de la réception');

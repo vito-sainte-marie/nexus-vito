@@ -1,7 +1,9 @@
 # COMMANDE-ECHUE : la carte sait quoi vérifier quand la livraison prévue est passée
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (12.3 quatre états de donnée, 12.4 un seul calcul une seule voix, 12.10 un mutant par épreuve de garde). **Le skill `nexus-design-experience` n'est pas disponible dans cette session** : je le dis, je n'en simule pas les sorties ; j'ai lu le référentiel v1.3 et je l'applique.
-Origine : demande de Guardian (commentaire 8207060456). **Cette PR ne contient que cette fiche, la maquette, son générateur et le fichier de calculs.** Aucun code de moteur ni de page, aucune migration, aucune lecture de base, aucun fichier gelé touché.
+Origine : demande de Guardian (commentaire 8207060456). **Cette PR ne contient que cette fiche, la maquette, son générateur, le fichier de calculs et les deux scripts de simulation.** Aucun code de moteur ni de page, aucune migration, aucune lecture de base, aucun fichier gelé touché.
+
+**Décisions du gérant du 30/12 (relayées par Guardian, 8207559984), intégrées dans cette version.** (1) Une commande échue sans réception n'ajoute pas ses litres au stock prévu ; elle reste visible et ouverte. (2) Deux résultats seulement si la décision change, sinon une consigne et une alerte de vérification. (3) Volume reçu = bon de livraison ; si le jaugeage utilisé contient déjà la livraison, pas de second ajout. (4) Report : nouvelle date structurée, ancienne date, nouvelle date, auteur et heure ajoutés en tête du commentaire sans effacer l'historique. (5) Livraison du jour : une heure convenue compte ; sinon « Réception à vérifier » à partir de 20:00 heure de la station (seuil configurable plus tard) ; le risque de rupture reste visible avant 20:00. (6) Partielle : la commande reste ouverte pour le solde seul, sans supposer une nouvelle date. (7) Deux textes, chacun à sa place ; #791 garde son texte jusqu'au code de ce lot. (8) Au-delà de 7 jours : clôture manuelle seulement, lot ultérieur. (9) Rattachement : même station, même carburant, réception effective postérieure à la commande ; doute : vérification ; mêmes litres jamais affectés à deux commandes. (10) Simulation jour par jour obligatoire avant le « go code » : section 3bis.
 
 **C'est un changement de règle du moteur.** Rien n'est codé avant l'arbitrage du gérant sur les questions de la section 9 et son « go code ».
 
@@ -39,9 +41,9 @@ La carte garde l'intitulé de DIR-4, « Deux cas, une seule commande à passer �
 
 **2.4 Camion non passé.** Les litres ne sont pas comptés (état par défaut). Si le fournisseur annonce une **nouvelle date**, le calcul repart de cette date : la même ligne de commande reçoit la nouvelle `livraison_prevue_le` (section 6) ; le moteur la compte quand elle tombe au plus tard le jour de livraison du scénario (règle DIR-4b existante, inchangée), sinon motif `livraison_apres_scenario` et la carte dit « avant cette livraison » si la rupture estimée la précède (cas 3).
 
-**2.5 Livraison prévue aujourd'hui.** Aucune heure convenue n'existe en base (VÉRIFIÉ : `carburant_commandes` n'a que `livraison_prevue_le`, une date). La commande n'est **pas déclarée en retard le matin** : elle reste comptée comme aujourd'hui. Elle devient échue à l'**heure limite**, proposée à **20:00 dans le fuseau de la station** (DIR-4 lit déjà ce fuseau) ; le gérant décide (Q5). Fuseau absent : pas d'échéance le jour même, seulement à partir du lendemain.
+**2.5 Livraison prévue aujourd'hui (décidée le 30/12).** **Où vit l'heure convenue aujourd'hui : nulle part** (VÉRIFIÉ au `96be5579` : `carburant_commandes` n'a que `livraison_prevue_le`, une date ; `cutoff_heure` est l'heure limite pour **passer** la commande, `confirmee_fournisseur_le` l'instant de la confirmation du fournisseur ; aucun champ `heure_livraison` ; seul un test vérifie que `heureLivraison` est absent d'une fiche). Règle décidée : si une heure a été convenue, elle compte ; sinon, la commande n'est pas déclarée en retard le matin (elle reste comptée comme aujourd'hui) et la carte affiche « Réception à vérifier » **à partir de 20:00 dans le fuseau de la station** (DIR-4 lit déjà ce fuseau). Le seuil pourra devenir un réglage de la station plus tard. **Une heure convenue n'étant stockée nulle part, le premier lot de code applique le seuil de 20:00 seul** ; un champ d'heure convenue est la question Q12. **Le risque de rupture reste visible avant 20:00** : le matin du jour prévu, le moteur compte encore la commande, mais l'alerte « Vérifiez si le camion est passé » et le stock minimum restent affichés (simulation S1b : 08:00 identique avant et après, un stock bas reste signalé). Fuseau absent : pas d'échéance le jour même, seulement à partir du lendemain.
 
-**2.6 Livraison partielle.** Réception enregistrée pour une part du volume commandé : les litres reçus sont comptés **une fois** (règle 2.3), le **reste** (volume commandé moins volume reçu) est une commande échue « Réception à vérifier » **non comptée**. Aujourd'hui la page Réception ferme toute la commande (point 2 de la section 1) : le reste disparaît sans trace. Le code devra donc garder la commande ouverte pour le reste, ou le tracer ; arbitrage Q6.
+**2.6 Livraison partielle.** Réception enregistrée pour une part du volume commandé : les litres reçus sont comptés **une fois** (règle 2.3), le **reste** (volume commandé moins volume reçu) est une commande échue « Réception à vérifier » **non comptée**. Aujourd'hui la page Réception ferme toute la commande (point 2 de la section 1) : le reste disparaît sans trace. **Décidé le 30/12 : la commande reste ouverte pour le solde seul** (6 000 L dans l'exemple) ; on ne suppose jamais que le reste arrive à une nouvelle date sans confirmation (aucune date n'est inventée : la date prévue d'origine reste, le reste est « Réception à vérifier ») ; l'action « Solder le reste » est un lot ultérieur. Le code devra donc cesser de fermer toute la commande (point 2 de la section 1) et conserver le volume restant.
 
 **Ce que la règle ne change pas.** Les commandes dont la livraison est à venir, ou aujourd'hui avant l'heure limite : résultats identiques (section 3.2). Les statuts `livree`, `annulee`, `reportee` : hors règle. Le calcul des états, la réserve, le pont, l'arrondi, le plafond camion : intacts.
 
@@ -100,6 +102,210 @@ Ce que les cas disent :
 
 720 simulations de commandes **non échues** (cinq jours de départ, neuf niveaux de stock, huit dates de livraison de aujourd'hui à J+7, deux volumes), avant et après : **0 différence** d'état, de stock prévu, de volume ou de rupture. Les mêmes 720 simulations avec une date **échue** : le résultat change dans les 720, ce qui est le but.
 
+## 3bis. Simulation jour par jour (obligatoire, décidée le 30/12)
+
+**Ce que c'est.** Le script `docs/conception/maquettes/commande-echue-simulation.js` (`node`, aucune base lue, valeurs fictives : « Station A (fictive) », cuve de 28 000 L, 3 000 L de ventes par jour) rejoue **12 jours** avec le **vrai moteur de `production` (`96be5579`)** chargé tel quel, et la même chose avec la règle posée **en mémoire** (jamais écrite dans le dépôt). Chaque jour : un jaugeage à 08:00 (et une seconde évaluation à 20:30 dans le scénario S1), le système ne connaît que la commande en cours, le jaugeage et les réceptions **saisies** ; le monde (stock physique, camions) est simulé à côté. Le gérant passe la commande que le moteur conseille (état « Moment idéal » ou « Sécurité »), au plus une par jour. Deux comportements « après » : **le gérant suit le moteur** tel quel, ou **le gérant vérifie la réception** (il corrige la date, clôt ou annule d'après la réalité, comme la carte le lui demande).
+
+**Mesures.** Stock minimum, jours de rupture (stock physique de fin de journée négatif), volumes commandés, **doubles commandes** (commande passée alors qu'un camion annoncé n'est pas encore arrivé) et jours où le stock physique de début de journée dépasse la cuve. **Les chiffres sont des conséquences de la simulation, pas une mesure de la réalité.**
+
+**Rejouer :** `node docs/conception/maquettes/commande-echue-simulation.js` (14 lignes OK, code de sortie 0) ; `--markdown` régénère les tableaux ci-dessous ; `MUTANT=regle` (moteur de production à la place de la règle) et `MUTANT=heure` (la couche données « après » ignore l'heure du jaugeage) **doivent échouer** (vérifié : code de sortie 1 dans les deux cas).
+
+**Lecture d'ensemble (VÉRIFIÉ, rejoué).**
+- **Ce que la règle apporte.** S2 (report) : stock minimum de -6 000 L (2 jours de rupture) avant, 0 L (aucune rupture) après. S5 (camion jamais venu) : -9 000 L et 3 jours de rupture avant, 0 L et aucune rupture après. S6 (camion venu, réception non saisie) : -3 000 L et 1 jour de rupture avant, 6 000 L et aucune rupture après, 1 commande de 22 000 L au lieu de 2 de 40 000 L au total. S4a (jaugeage avant la livraison) : le moteur actuel compte le bon deux fois, la première commande est passée un jour trop tard ; après, stock minimum de 6 000 L contre 3 000 L et 37 000 L commandés contre 46 000 L.
+- **Ce que la règle coûte.** S1 (passage de 20 h) : si le gérant **suit le moteur sans vérifier**, la règle fait conseiller une commande de 30 000 L pendant que le camion en retard arrive le lendemain : **1 double commande et 3 jours au-dessus de la cuve** ; avec la vérification demandée par la carte, 0 double, comme avant. C'est le risque métier principal de la section 8, chiffré. S2 : un second camion arrive en plus du camion reporté (1 double commande, 2 jours au-dessus de la cuve), mais sans rupture.
+- **Ce qui ne change pas.** S3 (partielle) : mêmes états, mêmes commandes, mêmes stocks ; seule la mention « Réception à vérifier » apparaît sur le solde. S4b (jaugeage puis livraison) : aucun jour ne change. S1b : le matin du jour prévu, l'évaluation est identique avant et après. Non-régression N1 à N4 (sans commande échue : mi-janvier, cuve de 16 000 L, fin de mois, soir évalué chaque jour) : **journaux identiques, jour par jour, avant et après**, pour les deux comportements.
+- **Limite du moteur actuel mise en évidence (S7, VÉRIFIÉ, ne dépend pas de la règle).** Pour une commande **comptée** dont la date est dans le futur, le moteur n'alerte pas d'un **trou de stock avant l'arrivée** : le stock tombe à 0 avant le camion annoncé le 11/01 sans qu'aucune évaluation passe en « Sécurité » ou « Moment idéal ». Les phrases « rupture estimée avant cette livraison » de la section 4 ne viennent donc pas d'un champ du moteur : elles seraient calculées par un petit calcul lecture seule (comme `commandeImpossible.ruptureEstimeeLe` dans DIR-4d). C'est la question Q11.
+
+**Couche données : ce qui est rejoué et ce qui ne l'est pas (honnêtement).**
+- `docs/conception/maquettes/commande-echue-p0.js` (`node`, 5 cas P1 à P5) charge **le vrai `nexus-carburants-p0-fixes.js`**, le vrai `nexus-carburant-commande-donnees-core.js` et le vrai moteur, sur une **base simulée en mémoire** (faux client Supabase, même méthode que `test_carburant_commande_p0_traversee_reliquat_20260907.js`). VÉRIFIÉ : réception à 06:10 et jaugeage à 07:50 : la production lit 24 000 L (15 000 + 9 000 : bon compté deux fois), la règle lit 15 000 L ; réception après le jaugeage : 15 000 L dans les deux cas ; sans réception : identique ; commande échue sans réception : comptée en production (`comptee`), non comptée après (`reception_a_verifier`), et la commande conseillée passe de 0 à 25 000 L (P4) ; camion venu avant le jaugeage mais non saisi : la décision change (P5).
+- **Non rejoué** : la règle « après » de la couche données (comparaison d'heure) est un correctif **posé en mémoire sur le texte de p0-fixes** (3 ancres, chacune vérifiée unique) : ce n'est pas le code livré, il n'existe pas. Le simulateur jour par jour **ne passe pas par cette couche** (il en reprend l'addition en trois lignes, transcrites de p0-fixes l.427 et 466 : c'est une transcription, pas le code réel ; P1 à P5 en vérifient le résultat sur le vrai code pour les cas qu'ils couvrent). Ni le rapprochement `rapprocherCommandeReception`, ni l'écriture de la nouvelle date, ni l'affichage ne sont rejoués ; la saisie d'une réception est simulée par une ligne de données.
+
+#### S1 passage de 20 h (camion en retard d'un jour, réception saisie)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | 3 000 L | 0 | 1 | 22 000 L | 0 | 0 |
+| Après, le gérant suit le moteur | 3 000 L | 0 | 1 | 30 000 L | 1 | 3 |
+| Après, le gérant vérifie la réception | 3 000 L | 0 | 1 | 22 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 07/01 20:30 | 6 000 L | À anticiper, aucune commande, commande en cours comptée | 6 000 L | Sécurité, commande de 30 000 L, non comptée (réception à vérifier) |
+| 08/01 08:00 | 3 000 L | À anticiper, aucune commande, commande en cours comptée | 3 000 L | Confortable, aucune commande, commande en cours comptée |
+| 08/01 20:30 | 18 000 L | À anticiper, aucune commande | 18 000 L | Confortable, aucune commande, commande en cours comptée |
+| 09/01 08:00 | 15 000 L | À anticiper, aucune commande | 15 000 L | Confortable, aucune commande, commande en cours comptée |
+| 09/01 20:30 | 15 000 L | À anticiper, aucune commande | 15 000 L | Confortable, aucune commande, commande en cours comptée |
+| 10/01 08:00 | 12 000 L | À anticiper, aucune commande | 12 000 L | Confortable, aucune commande, commande en cours comptée |
+| 10/01 20:30 | 12 000 L | À anticiper, aucune commande | 12 000 L | Confortable, aucune commande, commande en cours comptée |
+| 11/01 08:00 | 9 000 L | Moment idéal, commande de 22 000 L | 9 000 L | Confortable, aucune commande, commande en cours comptée |
+| 13/01 20:30 | 25 000 L | À anticiper, aucune commande | 33 000 L | Confortable, aucune commande |
+| 14/01 08:00 | 22 000 L | À anticiper, aucune commande | 30 000 L | Confortable, aucune commande |
+
+Si le gérant vérifie la réception, aucun jour ne diffère de l'avant.
+
+#### S1b risque de rupture avant 20 h (stock bas, livraison du jour attendue)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | 5 000 L | 0 | 2 | 44 000 L | 1 | 2 |
+| Après, le gérant suit le moteur | 5 000 L | 0 | 2 | 44 000 L | 1 | 2 |
+| Après, le gérant vérifie la réception | 5 000 L | 0 | 2 | 44 000 L | 1 | 2 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 07/01 20:30 | 25 000 L | Confortable, aucune commande, commande en cours comptée | 25 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 08/01 08:00 | 22 000 L | Confortable, aucune commande, commande en cours comptée | 22 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+
+Si le gérant vérifie la réception, aucun jour ne diffère de l'avant.
+
+#### S2 report (camion annoncé le 13/01, six jours après la date prévue)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | -6 000 L | 2 | 1 | 22 000 L | 1 | 0 |
+| Après, le gérant suit le moteur | 0 L | 0 | 1 | 28 000 L | 1 | 2 |
+| Après, le gérant vérifie la réception | 0 L | 0 | 1 | 28 000 L | 1 | 2 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 08/01 08:00 | 9 000 L | À anticiper, aucune commande, commande en cours comptée | 9 000 L | Sécurité, commande de 28 000 L, non comptée (réception à vérifier) |
+| 09/01 08:00 | 6 000 L | À anticiper, aucune commande, commande en cours comptée | 6 000 L | Confortable, aucune commande, commande en cours comptée |
+| 10/01 08:00 | 3 000 L | À anticiper, aucune commande, commande en cours comptée | 3 000 L | Confortable, aucune commande, commande en cours comptée |
+| 11/01 08:00 | 0 L | À anticiper, aucune commande, commande en cours comptée | 0 L | Confortable, aucune commande, commande en cours comptée |
+| 12/01 08:00 | -3 000 L | À anticiper, aucune commande, commande en cours comptée | 25 000 L | Confortable, aucune commande, non comptée (réception à vérifier) |
+| 13/01 08:00 | -6 000 L | Moment idéal, commande de 22 000 L, commande en cours comptée | 22 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 15/01 08:00 | 25 000 L | À anticiper, aucune commande | 31 000 L | Confortable, aucune commande |
+
+Si le gérant vérifie la réception, les jours qui diffèrent de l'avant sont : 08/01 08:00, 09/01 08:00, 10/01 08:00, 11/01 08:00, 12/01 08:00, 13/01 08:00, 15/01 08:00.
+
+#### S7 limite connue : report à une date comptée mais après le creux (camion annoncé le 11/01, stock 15 000 L)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | -3 000 L | 1 | 1 | 22 000 L | 0 | 0 |
+| Après, le gérant suit le moteur | -3 000 L | 1 | 1 | 30 000 L | 1 | 4 |
+| Après, le gérant vérifie la réception | -3 000 L | 1 | 1 | 22 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 08/01 08:00 | 6 000 L | À anticiper, aucune commande, commande en cours comptée | 6 000 L | Sécurité, commande de 30 000 L, non comptée (réception à vérifier) |
+| 09/01 08:00 | 3 000 L | À anticiper, aucune commande, commande en cours comptée | 3 000 L | Confortable, aucune commande, commande en cours comptée |
+| 10/01 08:00 | 0 L | À anticiper, aucune commande, commande en cours comptée | 0 L | Confortable, aucune commande, commande en cours comptée |
+| 11/01 08:00 | -3 000 L | À anticiper, aucune commande, commande en cours comptée | -3 000 L | Confortable, aucune commande, commande en cours comptée |
+| 12/01 08:00 | 9 000 L | Moment idéal, commande de 22 000 L | 39 000 L | Confortable, aucune commande |
+| 15/01 08:00 | 22 000 L | À anticiper, aucune commande | 30 000 L | Confortable, aucune commande |
+
+Si le gérant vérifie la réception, aucun jour ne diffère de l'avant.
+
+#### S3 livraison partielle (9 000 L reçus sur 15 000 L, le solde ne vient pas)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | 3 000 L | 0 | 2 | 46 000 L | 0 | 0 |
+| Après, le gérant suit le moteur | 3 000 L | 0 | 2 | 46 000 L | 0 | 0 |
+| Après, le gérant vérifie la réception | 3 000 L | 0 | 2 | 46 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 08/01 08:00 | 12 000 L | Sécurité, commande de 25 000 L | 12 000 L | Sécurité, commande de 25 000 L, non comptée (réception à vérifier) |
+| 12/01 08:00 | 25 000 L | Confortable, aucune commande | 25 000 L | Confortable, aucune commande, non comptée (réception à vérifier) |
+| 13/01 08:00 | 22 000 L | À anticiper, aucune commande | 22 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 14/01 08:00 | 19 000 L | À anticiper, aucune commande | 19 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 15/01 08:00 | 16 000 L | Moment idéal, commande de 21 000 L | 16 000 L | Moment idéal, commande de 21 000 L, non comptée (réception à vérifier) |
+
+Le gérant qui vérifie la réception obtient les mêmes lignes.
+
+#### S4a jaugeage AVANT la livraison (camion à 06:10, jaugeage à 08:00, réception saisie)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | 3 000 L | 0 | 2 | 46 000 L | 0 | 0 |
+| Après, le gérant suit le moteur | 6 000 L | 0 | 2 | 37 000 L | 0 | 0 |
+| Après, le gérant vérifie la réception | 6 000 L | 0 | 2 | 37 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 07/01 08:00 | 24 000 L | Confortable, aucune commande | 15 000 L | Moment idéal, commande de 16 000 L |
+| 08/01 08:00 | 12 000 L | Sécurité, commande de 25 000 L | 12 000 L | À anticiper, aucune commande, commande en cours comptée |
+| 09/01 08:00 | 9 000 L | Confortable, aucune commande, commande en cours comptée | 25 000 L | À anticiper, aucune commande |
+| 10/01 08:00 | 6 000 L | Confortable, aucune commande, commande en cours comptée | 22 000 L | À anticiper, aucune commande |
+| 11/01 08:00 | 3 000 L | Confortable, aucune commande, commande en cours comptée | 19 000 L | À anticiper, aucune commande |
+| 12/01 08:00 | 25 000 L | Confortable, aucune commande | 16 000 L | À anticiper, aucune commande |
+| 14/01 08:00 | 19 000 L | À anticiper, aucune commande | 10 000 L | Moment idéal, commande de 21 000 L |
+| 15/01 08:00 | 16 000 L | Moment idéal, commande de 21 000 L | 7 000 L | À anticiper, aucune commande, commande en cours comptée |
+| 16/01 08:00 | 13 000 L | Confortable, aucune commande, commande en cours comptée | 25 000 L | À anticiper, aucune commande |
+
+Le gérant qui vérifie la réception obtient les mêmes lignes.
+
+#### S4b jaugeage puis livraison (camion à 09:20, réception saisie)
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | 6 000 L | 0 | 2 | 37 000 L | 1 | 0 |
+| Après, le gérant suit le moteur | 6 000 L | 0 | 2 | 37 000 L | 1 | 0 |
+| Après, le gérant vérifie la réception | 6 000 L | 0 | 2 | 37 000 L | 1 | 0 |
+
+Aucun jour ne change.
+
+#### S5 commande échue, le camion n'est jamais venu
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | -9 000 L | 3 | 2 | 40 000 L | 1 | 0 |
+| Après, le gérant suit le moteur | 0 L | 0 | 2 | 49 000 L | 0 | 0 |
+| Après, le gérant vérifie la réception | 0 L | 0 | 2 | 49 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 08/01 08:00 | 9 000 L | À anticiper, aucune commande, commande en cours comptée | 9 000 L | Sécurité, commande de 28 000 L, non comptée (réception à vérifier) |
+| 09/01 08:00 | 6 000 L | À anticiper, aucune commande, commande en cours comptée | 6 000 L | Confortable, aucune commande, commande en cours comptée |
+| 10/01 08:00 | 3 000 L | À anticiper, aucune commande, commande en cours comptée | 3 000 L | Confortable, aucune commande, commande en cours comptée |
+| 11/01 08:00 | 0 L | À anticiper, aucune commande, commande en cours comptée | 0 L | Confortable, aucune commande, commande en cours comptée |
+| 12/01 08:00 | -3 000 L | À anticiper, aucune commande, commande en cours comptée | 25 000 L | Confortable, aucune commande, non comptée (réception à vérifier) |
+| 13/01 08:00 | -6 000 L | Moment idéal, commande de 22 000 L, commande en cours comptée | 22 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 14/01 08:00 | -9 000 L | Moment idéal, commande de 18 000 L, commande en cours comptée | 19 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 15/01 08:00 | 10 000 L | À anticiper, aucune commande, commande en cours comptée | 16 000 L | Moment idéal, commande de 21 000 L, non comptée (réception à vérifier) |
+
+Le gérant qui vérifie la réception obtient les mêmes lignes.
+
+#### S6 commande échue, le camion est venu avant le jaugeage mais la réception n'a pas été saisie
+
+| Version | Stock minimum | Jours de rupture | Commandes | Litres commandés | Commandes passées avec un camion encore attendu | Jours au-dessus de la cuve |
+|---|---|---|---|---|---|---|
+| Avant (production) | -3 000 L | 1 | 2 | 40 000 L | 1 | 0 |
+| Après, le gérant suit le moteur | 6 000 L | 0 | 1 | 22 000 L | 0 | 0 |
+| Après, le gérant vérifie la réception | 6 000 L | 0 | 1 | 22 000 L | 0 | 0 |
+
+Jours qui changent (décision, ou mention « réception à vérifier » ; plus le premier jour où le stock retenu diverge ; stock retenu = ce que NEXUS utilise, jaugeage compris) :
+
+| Jour | Stock retenu avant | Avant | Stock retenu après | Après (gérant suit le moteur) |
+|---|---|---|---|---|
+| 08/01 08:00 | 18 000 L | Confortable, aucune commande, commande en cours comptée | 18 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 09/01 08:00 | 15 000 L | Confortable, aucune commande, commande en cours comptée | 15 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 10/01 08:00 | 12 000 L | Confortable, aucune commande, commande en cours comptée | 12 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 11/01 08:00 | 9 000 L | Confortable, aucune commande, commande en cours comptée | 9 000 L | Moment idéal, commande de 22 000 L, non comptée (réception à vérifier) |
+| 12/01 08:00 | 6 000 L | À anticiper, aucune commande, commande en cours comptée | 6 000 L | Confortable, aucune commande, commande en cours comptée |
+| 13/01 08:00 | 3 000 L | À anticiper, aucune commande, commande en cours comptée | 25 000 L | Confortable, aucune commande, non comptée (réception à vérifier) |
+| 14/01 08:00 | 0 L | Moment idéal, commande de 16 000 L, commande en cours comptée | 22 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 15/01 08:00 | -3 000 L | Sécurité, commande de 24 000 L, commande en cours comptée | 19 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+| 16/01 08:00 | 10 000 L | Confortable, aucune commande, commande en cours comptée | 16 000 L | À anticiper, aucune commande, non comptée (réception à vérifier) |
+
+Le gérant qui vérifie la réception obtient les mêmes lignes.
+
 ## 4. Textes de la carte (exacts)
 
 Interdits : « non livrée » (l'absence d'enregistrement ne prouve rien), « reçue » pour une livraison non confirmée, tout tiret cadratin. « prévue le » partout.
@@ -140,7 +346,7 @@ Les deux ne se contredisent pas : le premier dit l'état de la commande, le seco
 
 **Aujourd'hui** : nulle part (section 1, point 4). Pour une commande échue à reporter, le manager devrait créer une **nouvelle** commande « hors NEXUS » : c'est la **double saisie** à éviter (l'ancienne ligne reste échue, `date_livraison_passee` refuse une date passée sur l'ancienne, et les deux lignes seraient lues).
 **Précision (Guardian, 8207400557) : la nouvelle date est une DATE STRUCTURÉE**, la colonne `livraison_prevue_le` de la ligne de commande (type `date`), celle que lit `commandeEnCoursComptee`. Elle n'est **jamais** du texte libre : un texte libre n'est pas lisible par le moteur et le calcul ne repartirait pas de la nouvelle date. Le texte libre ne concerne que l'**historique** du report (la date précédente et le motif), qui n'entre dans aucun calcul.
-**Proposition (PROPOSÉ)** : sur la carte DIR-4, une action « Nouvelle date de livraison » sur la **même ligne** de commande, qui met à jour `livraison_prevue_le` (colonne existante, droit déjà accordé par la RLS, **pas de migration pour l'écriture**). Garde : la date ne peut pas être passée (même message que l'existant) et la commande ne doit pas être `livree`. **Manque** : la date précédente ne serait pas conservée. Deux options pour cet **historique seulement** : (a) consigner la date précédente dans `raison` (texte libre, sans migration), (b) une colonne dédiée ou un journal (migration). Recommandation : (a) dans un premier lot, (b) seulement si le gérant veut l'historique des reports (Q4). Dans les deux options, la **nouvelle** date reste écrite dans `livraison_prevue_le`.
+**Proposition (PROPOSÉ)** : sur la carte DIR-4, une action « Nouvelle date de livraison » sur la **même ligne** de commande, qui met à jour `livraison_prevue_le` (colonne existante, droit déjà accordé par la RLS, **pas de migration pour l'écriture**). Garde : la date ne peut pas être passée (même message que l'existant) et la commande ne doit pas être `livree`. **Manque** : la date précédente ne serait pas conservée. Deux options pour cet **historique seulement** : (a) consigner la date précédente dans `raison` (texte libre, sans migration), (b) une colonne dédiée ou un journal (migration). **Décidé le 30/12** : en tête de `raison`, on **ajoute** une ligne « ancienne date, nouvelle date, auteur, heure du signalement » **sans effacer** les lignes précédentes (les reports successifs s'empilent, le plus récent d'abord). Recommandation initiale : (a) dans un premier lot, (b) seulement si le gérant veut l'historique des reports (Q4). Dans les deux options, la **nouvelle** date reste écrite dans `livraison_prevue_le`.
 **Réception** : jamais de saisie de camion « non passé » : l'absence de réception n'est pas un événement, on ne l'enregistre pas.
 
 ## 7. Épreuves prévues (décrites, non écrites), un mutant chacune (12.10)
@@ -162,11 +368,19 @@ Les deux ne se contredisent pas : le premier dit l'état de la commande, le seco
 15. statuts `livree`, `annulee`, `reportee` jamais traités comme échus. (mutant : `livree` échu)
 16. non-régression : épreuve jour par jour de DIR-4d (section 5 de sa fiche) rejouée avec la règle : mêmes volumes hors commande échue.
 17. pas de relevé le jour de la réception : l'ancre est le dernier relevé antérieur ; réception postérieure à son `mesure_le` ajoutée une fois, antérieure non, aucun relevé exploitable « à vérifier » sans rien ajouter. (mutants : bon du jour ajouté à un relevé ancien sans comparer les heures ; rien ajouté même après le relevé)
+18. **les mêmes litres ne sont jamais affectés à deux commandes** : une réception ne ferme ni ne réduit qu'une seule commande ; deux commandes candidates (même station, même carburant, antérieures à la réception) : vérification demandée, aucune des deux n'est fermée automatiquement. (mutants : la réception ferme les deux commandes ; la réception est comptée pour chacune) (décidée le 30/12)
+19. rattachement : même station, même carburant, réception effective **postérieure** à la commande ; chronologie incertaine ou plusieurs candidates : « à vérifier ». (mutants : rattachement sans comparer le carburant ; réception antérieure acceptée)
+20. seuil de 20:00 dans le fuseau de la station, exactement : 19:59 comptée, 20:00 échue ; avant le seuil, le stock minimum et l'alerte de risque restent affichés. (mutants : seuil à 21:00 ; risque masqué avant le seuil)
+21. report : la ligne « ancienne date, nouvelle date, auteur, heure » est **ajoutée en tête** de `raison` et les lignes précédentes sont conservées ; la date structurée est écrite. (mutants : `raison` écrasée ; date écrite seulement dans `raison`)
+22. solde : la partielle laisse la commande ouverte pour le solde seul et ne fixe aucune nouvelle date. (mutants : commande entière fermée ; date supposée pour le reste)
+23. **la simulation jour par jour est une épreuve de non-régression** : `commande-echue-simulation.js` et `commande-echue-p0.js` rejoués dans la CI du lot de code ; ils doivent échouer avec `MUTANT=regle` et `MUTANT=heure` (vérifié sur la présente version).
+24. clôture manuelle au-delà de 7 jours : jamais automatique. (mutant : annulation automatique à J+7)
 
 ## 8. Risques et retour arrière
 
 - **Effet immédiat nul aujourd'hui sur le site lu** (lecture de Guardian, 30/12) : aucune commande échue n'existe, la règle protège donc les cas futurs ; le risque ci-dessous est celui du premier retard réel.
 - **Risque métier principal** : sous la règle, un camion en retard de quelques heures déclenche un « Sécurité » et une commande conseillée de 24 000 L au lieu de rien (cas 1). C'est voulu (la carte demande de vérifier d'abord), mais si le manager commande sans vérifier, la cuve peut recevoir deux camions : plafond de la cuve et minimum camion restent les garde-fous. D'où les **deux résultats** montrés, jamais une commande présentée comme sûre.
+- **Coût chiffré de la règle sans vérification (simulation S1, section 3bis)** : si le gérant suit le moteur sans vérifier, une commande de 30 000 L est conseillée pour un camion qui arrive le lendemain : 1 double commande, 3 jours au-dessus de la cuve (sans rupture). Avec la vérification, comme avant. Même effet en S2 (report) : un camion en plus, 2 jours au-dessus de la cuve, contre 2 jours de rupture avant.
 - **Risque de la nouvelle date** : si elle était écrite en texte libre, le moteur continuerait de compter l'ancienne date (cas 3 « Avant ») ; d'où la date structurée et le mutant de l'épreuve 12.
 - **Risque de bruit** : une commande jamais rapprochée (échec silencieux du rapprochement) reste « Réception à vérifier » indéfiniment. Réponse : la date est affichée, pas de compteur de retard (section 4) ; une action de clôture manuelle est la question Q8.
 - **Risque de couche données** : la règle de l'heure (2.3) change l'addition de p0-fixes (la couche qui produit aujourd'hui le cas 2a). C'est le morceau le plus délicat ; il demande ses épreuves propres (5, 6, 8) et un banc rejouant les trois ordres possibles.
@@ -176,21 +390,24 @@ Les deux ne se contredisent pas : le premier dit l'état de la commande, le seco
 
 ## 9. Questions pour le gérant (avec recommandation)
 
-- **Q1.** Une commande échue sans réception n'est plus ajoutée au stock prévu (« Réception à vérifier ») ? **Recommandation : oui.** Le jaugeage du matin est un stock physique ; ajouter la commande échue le surestime ou le double (cas 2a, 2c).
-- **Q2.** Montrer les deux résultats seulement quand la décision change, une seule ligne sinon ? **Recommandation : oui**, c'est le principe de DIR-4.
-- **Q3.** Le volume reçu vient-il du bon de livraison (source déjà utilisée par la couche actuelle) ? **Recommandation : oui**, l'écart avec la mesure reste au contrôle de réception.
-- **Q4.** Où noter le report de date ? **La nouvelle date est toujours structurée** (`livraison_prevue_le`, lisible par le moteur). La question ne porte que sur l'**historique** du report : texte libre de la commande dans un premier lot, ou colonne dédiée avec journal (migration). **Recommandation : texte libre d'abord pour l'historique seulement.**
-- **Q5.** Heure limite d'une livraison prévue aujourd'hui : 20:00 dans le fuseau de la station, ou la fin de l'ouverture de la station ? **Recommandation : 20:00**, réglable plus tard.
-- **Q6.** Livraison partielle : la commande reste ouverte pour le reste, ou la page Réception demande « solder le reste » ? **Recommandation : rester ouverte pour le reste**, avec une action « Solder le reste » en lot ultérieur.
-- **Q7.** Formulation : garder les deux textes, « Livraison prévue le 28/12 · Réception à vérifier » dans « Commande en cours » et l'alerte unique « SP95 · 8 000 L prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau. » ? **Recommandation : oui** (celle de Guardian) ; #791 garde son alerte et « Le calcul inclut ces 8 000 L » jusqu'au codage de la règle.
-- **Q8.** Une commande échue depuis longtemps (par exemple plus de 7 jours) : action de clôture manuelle (statut `annulee`, déjà permis par le schéma) ? **Recommandation : oui**, en lot ultérieur, jamais automatique.
-- **Q9.** Appariement visite et commande (2.3) : même carburant, visite terminée postérieure à la commande, ambiguïté signalée « à vérifier » ? **Recommandation : oui.**
-- **Q10.** L'épreuve jour par jour de DIR-4d devient-elle obligatoire pour ce lot ? **Recommandation : oui.**
+- **Q1 (décidée le 30/12 : oui).** Une commande échue sans réception n'est plus ajoutée au stock prévu (« Réception à vérifier ») ? **Recommandation : oui.** Le jaugeage du matin est un stock physique ; ajouter la commande échue le surestime ou le double (cas 2a, 2c).
+- **Q2 (décidée le 30/12 : oui).** Montrer les deux résultats seulement quand la décision change, une seule ligne sinon ? **Recommandation : oui**, c'est le principe de DIR-4.
+- **Q3 (décidée le 30/12 : oui, bon de livraison).** Le volume reçu vient-il du bon de livraison (source déjà utilisée par la couche actuelle) ? **Recommandation : oui**, l'écart avec la mesure reste au contrôle de réception.
+- **Q4 (décidée le 30/12 : date structurée, historique en texte libre en tête, sans effacer).** Où noter le report de date ? **La nouvelle date est toujours structurée** (`livraison_prevue_le`, lisible par le moteur). La question ne porte que sur l'**historique** du report : texte libre de la commande dans un premier lot, ou colonne dédiée avec journal (migration). **Recommandation : texte libre d'abord pour l'historique seulement.**
+- **Q5 (décidée le 30/12 : 20:00 heure de la station, configurable plus tard ; une heure convenue compte si elle existe).** Heure limite d'une livraison prévue aujourd'hui : 20:00 dans le fuseau de la station, ou la fin de l'ouverture de la station ? **Recommandation : 20:00**, réglable plus tard.
+- **Q6 (décidée le 30/12 : la commande reste ouverte pour le solde seul).** Livraison partielle : la commande reste ouverte pour le reste, ou la page Réception demande « solder le reste » ? **Recommandation : rester ouverte pour le reste**, avec une action « Solder le reste » en lot ultérieur.
+- **Q7 (décidée le 30/12 : deux textes, chacun à sa place).** Formulation : garder les deux textes, « Livraison prévue le 28/12 · Réception à vérifier » dans « Commande en cours » et l'alerte unique « SP95 · 8 000 L prévus le 28/12. Réception non enregistrée dans NEXUS. Vérifiez si le camion est passé avant de commander à nouveau. » ? **Recommandation : oui** (celle de Guardian) ; #791 garde son alerte et « Le calcul inclut ces 8 000 L » jusqu'au codage de la règle.
+- **Q8 (décidée le 30/12 : clôture manuelle seulement, lot ultérieur).** Une commande échue depuis longtemps (par exemple plus de 7 jours) : action de clôture manuelle (statut `annulee`, déjà permis par le schéma) ? **Recommandation : oui**, en lot ultérieur, jamais automatique.
+- **Q9 (décidée le 30/12 : oui, et les mêmes litres jamais affectés à deux commandes, épreuve 18).** Appariement visite et commande (2.3) : même carburant, visite terminée postérieure à la commande, ambiguïté signalée « à vérifier » ? **Recommandation : oui.**
+- **Q10 (décidée le 30/12 : oui, section 3bis).** L'épreuve jour par jour de DIR-4d devient-elle obligatoire pour ce lot ? **Recommandation : oui.**
+- **Q11 (ouverte).** Exposer par le moteur un champ lecture seule « rupture estimée avant la livraison comptée » ? La simulation S7 montre que le moteur actuel ne signale pas un trou de stock avant l'arrivée d'une commande comptée. Sans ce champ, la phrase « Rupture estimée le 14/01, avant cette livraison » (section 4) viendrait d'un calcul de page, contraire à « un seul calcul, une seule voix ». **Recommandation : oui**, un champ lecture seule dans le même lot, sans changer les états.
+- **Q12 (ouverte).** Stocker une **heure de livraison convenue** (champ d'heure sur la commande, saisi avec la confirmation du fournisseur) pour que « une heure convenue compte » devienne vrai ? Aujourd'hui elle n'existe nulle part. **Recommandation : lot ultérieur** (migration), le seuil de 20:00 suffit au premier lot.
 
 ## 10. VÉRIFIÉ, DÉCLARÉ, PROPOSÉ
 
 - **VÉRIFIÉ** (lu au `96be5579`) : moteur l.584 à 591, 596 à 606, 1079 à 1084, 1514 à 1518, 1668 ; couche données l.233 à 251, 923 à 934, 961 à 973, 1004 à 1012 ; p0-fixes l.138 à 152, 186 à 188, 374 à 395, 427, 466 ; Réception l.1766 à 1790 ; `nexus-carburant-donnees.js` l.228 à 262 ; migrations `20260824183230` (colonnes, RLS), `20260821200912` (`mesure_le`), `20260815114849` (`heure_fin`) ; absence de toute écriture de `livraison_prevue_le` après validation (recherche faite) ; DIR-4 (`63e6b3dd`) : fiche l.129, affichage l.77 à 127, moteur identique.
 - **VÉRIFIÉ** (rejoué, vrai moteur de production, règle en mémoire) : les 20 évaluations de la section 3, les 11 affirmations de la section 3.1, les 720 simulations de la section 3.2.
+- **VÉRIFIÉ** (rejoué, section 3bis) : la simulation jour par jour (14 lignes OK, dont non-régression N1 à N4 et S1 à S7) et le rejeu de la couche données réelle sur base simulée (P1 à P5) ; les deux échouent avec `MUTANT=regle` et `MUTANT=heure` (code de sortie 1). Décisions du gérant du 30/12 : **DÉCLARÉ** (relayées par Guardian).
 - **VÉRIFIÉ** (navigateur) : maquette sans débordement horizontal à 390 et 1 280 px, Nuit et Jour (largeur de contenu maximale 389 px dans le cadre de 390 px, 1 070 px dans le cadre de 1 280 px).
 - **VÉRIFIÉ PAR GUARDIAN en Production le 30/12 (lecture de Guardian, non refaite par moi)** : 16 visites le jour d'un jaugeage, 14 après l'heure du jaugeage, 0 avant, 2 sans relevé à leur date ; `mesure_le` jamais égal à `created_at` ces jours-là ; les 20 commandes du site sont `livree`, **aucune commande échue n'existe aujourd'hui**.
 - **DÉCLARÉ, non prouvé** : la fréquence réelle des situations hors lecture de Guardian (je n'ai moi-même lu aucune base) ; qu'un rapprochement échoue réellement en Production ; le contraste des textes orange et rouge sur les deux thèmes (jetons de la charte, pas mesuré) ; GO et GNR (seul le SP95 est rejoué) ; plusieurs carburants dans une même commande (le plafond camion partagé change le partage des litres).
@@ -201,11 +418,12 @@ Les deux ne se contredisent pas : le premier dit l'état de la commande, le seco
 
 - **L'ordre réception et jaugeage sur des données réelles** : je n'ai lu aucune base. **Lecture Production de Guardian, 30/12** : sur le site du gérant, `mesure_le` n'est jamais approximé par `created_at` dans les jours de livraison ; la règle de l'heure tranchera donc presque toujours et « à vérifier » restera rare. Sur un autre site où les relevés sont saisis par le manager, ce ne serait pas acquis (DÉCLARÉ, non mesuré).
 - **Pas de relevé le jour de la livraison** (2 cas sur 16 dans la lecture de Guardian, un en octobre, un en novembre). Ce que la règle fait : l'ancre n'est plus le jaugeage du jour mais le **dernier relevé antérieur**, avec son `mesure_le`. Réception terminée **après** ce `mesure_le` : le volume reçu est ajouté une fois (le jaugeage ancien ne le contient pas) ; avant : rien d'ajouté ; aucun relevé exploitable, ou ambiguïté : « à vérifier », rien d'ajouté, stock non fiable. Lu au `96be5579` : la fonction de p0-fixes qui ajoute le bon du jour ne s'exécute que si le jaugeage du jour est l'ancre (`utiliseAujourdhui`, sinon elle rend la base inchangée) ; ce que la base renvoie dans ce cas n'est **pas tracé** par moi (DÉCLARÉ). Ce cas n'est pas rejoué dans la section 3 (il tient à la couche données, que je ne rejoue pas) ; il a sa propre épreuve (n° 17).
-- **La couche données n'est pas rejouée** : les entrées des cas 2 à 5 sont construites à la main d'après la lecture de p0-fixes ; seul le moteur est rejoué. La règle de l'heure (2.3) est décrite, pas simulée dans la couche.
+- **La couche données n'est rejouée que partiellement** : `commande-echue-p0.js` fait tourner le vrai p0-fixes sur une base simulée pour cinq cas ; le simulateur jour par jour en reprend l'addition en trois lignes transcrites. La règle de l'heure « après » est posée en mémoire, elle n'est pas du code livré. Le rapprochement à la réception, l'écriture de la nouvelle date et l'affichage ne sont pas rejoués.
 - **L'effet sur `evaluerCommandeImpossible`** et sur les messages de DIR-4d n'est pas rejoué (section 8).
+- **Les comportements du gérant sont des hypothèses** (il suit le moteur, ou il vérifie) : la simulation chiffre les deux extrêmes, pas le comportement réel. Les ventes sont constantes, un seul carburant, une seule commande en cours par carburant (comme la couche données actuelle).
 - **Aucune lecture de l'écran DIR-4 en navigateur** : je ne l'ai lu que dans le code de la branche.
 - **Rien n'est mesuré sur la prévision de ventes** : les cas utilisent des ventes constantes de 3 000 L par jour.
 
 ## 12. Maquette
 
-`docs/conception/maquettes/commande-echue-2026-12-30.html`, générée par `commande-echue-generer-maquette.js` à partir de `commande-echue-calculs.js` (qui charge le vrai moteur ; le générateur échoue si un cas ne produit pas ce que la fiche affirme). Sept cartes (cas 1, 2a, 2c, 3, 4, 5a, 5b), Nuit et Jour, 390 et 1 280 px.
+`docs/conception/maquettes/commande-echue-2026-12-30.html`, générée par `commande-echue-generer-maquette.js` à partir de `commande-echue-calculs.js` (qui charge le vrai moteur ; le générateur échoue si un cas ne produit pas ce que la fiche affirme). Sept cartes (cas 1, 2a, 2c, 3, 4, 5a, 5b), Nuit et Jour, 390 et 1 280 px. Le texte d'alerte unique (« SP95 · 15 000 L prévus le … Vérifiez si le camion est passé avant de commander à nouveau. ») est ajouté aux cartes de commande échue (cas 1 et 5b). Scripts de rejeu : `commande-echue-simulation.js` et `commande-echue-p0.js` (section 3bis).
