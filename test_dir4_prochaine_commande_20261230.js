@@ -257,6 +257,14 @@ const EPREUVES = [
     assert.ok(m.page.includes("libelle: 'Risque de rupture probable, à confirmer'"));
     assert.ok(rendre(m.page, { etatGlobal: 'a_anticiper', lecture: { ok: true, lignes: [] } }).includes('À anticiper : '));
   }, { page: PAGE }, (m) => ({ page: un(m.page, "<span>À anticiper : ${detail", "<span>À anticiper \u2014 ${detail") })],
+
+  ['38. palier sans carte (bandeau) : les blocs de la zone commande sont frères du bandeau et gardent sa marge latérale de 20 px (au moins 16 px du bord à 390 px)', (m) => {
+    const o = { etatGlobal: 'confortable', lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-28' })] }, comptees: { sp95: { comptee: true, motif: 'comptee', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } } };
+    const html = rendre(m.page, o);
+    assert.ok(/^\s*<div class="commande-bandeau"/.test(html) && html.includes('data-cp-livraison-a-confirmer') && html.includes('data-cp-commandes-en-cours'), 'blocs rendus sous le bandeau');
+    const r = /\.commande-bandeau ~ \.cp-pont, \.commande-bandeau ~ \.cp-cmd\{margin-left:(\d+)px; margin-right:(\d+)px;\}/.exec(m.page); assert.ok(r && +r[1] >= 16 && +r[2] >= 16, 'marge latérale d\x27au moins 16 px sous le bandeau');
+    assert.ok(/\.commande-bandeau\{[^}]*margin:0 20px 14px/.test(m.page));
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "  .commande-bandeau ~ .cp-pont, .commande-bandeau ~ .cp-cmd{margin-left:20px; margin-right:20px;}", "") })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------

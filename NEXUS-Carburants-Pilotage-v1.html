@@ -279,6 +279,8 @@
   .cp-pont{margin:0 0 10px; padding:10px 12px; border-radius:10px; border:1px solid var(--hairline); background:var(--panel-raised); font-size:12px; line-height:1.5; color:var(--text);}
   .cp-pont-titre{display:inline-flex; align-items:center; font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid var(--hairline); background:var(--panel); margin-bottom:6px; white-space:normal;}
   .commande-bandeau + .cp-pont{margin-top:8px;}
+  /* DIR-4 : sous un bandeau (paliers sans carte), les blocs de la zone commande gardent la marge latérale du bandeau, jamais collés aux bords. */
+  .commande-bandeau ~ .cp-pont, .commande-bandeau ~ .cp-cmd{margin-left:20px; margin-right:20px;}
   .cp-pont-ligne{margin:2px 0; overflow-wrap:anywhere;}
   .cp-cmd{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:10px 12px; margin:0 0 10px; font-size:12px;}
   .cp-cmd-titre{font-weight:700; margin:0 0 4px;}
