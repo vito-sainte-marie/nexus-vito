@@ -12,8 +12,10 @@ Légende : **VÉRIFIÉ** = lu dans le dépôt, fichier et ligne donnés. **DÉCL
 
 1. Aujourd'hui NEXUS a **deux sources de prix** qui ne se parlent pas : `station_config.prix_carburants` (un objet écrasé chaque mois, vente seule) et `carburant_tarifs_achat` (versionnée, achat et vente, saisie dans Carburants Pilotage).
 2. Proposition : la saisie mensuelle de Pulse **ajoute trois lignes** (une par carburant) dans `carburant_tarifs_achat`, `date_effet` au 1er du mois, avec vente **et** achat. Tous les lecteurs lisent « le tarif actif à la date ». `station_config.prix_carburants` est alimentée en parallèle pendant la transition, puis n'est plus écrite.
-3. Aucune nouvelle table dans ce lot. Aucune migration n'est nécessaire pour la saisie ni pour la lecture. Une seule migration est **recommandée mais non demandée** : rendre `carburant_tarifs_achat` non modifiable (section 4.3), à arbitrer.
+3. Aucune nouvelle table dans ce lot. Aucune migration n'est nécessaire pour la saisie ni pour la lecture. Une seule migration est **recommandée mais non demandée** : rendre `carburant_tarifs_achat` non modifiable (section 4.3) : **tranchée par le gérant (Q7), lot E séparé**.
 4. La reprise de septembre à décembre et la revalorisation des réceptions sont **deux lots séparés** (section 6), la seconde avec une table de trace à arbitrer.
+
+**Décisions du gérant (Guardian 8205997089 et 8205982720) : les recommandations de Q1 à Q10 sont RETENUES.** Chaque décision est marquée « tranchée par le gérant » plus bas (sections 2, 3, 4, 5 et 9). Le gérant n'a **pas** donné le « go code » du lot A : cette fiche reste sans code. Reste ouvert : le **prix d'achat du mois proposé à partir du tarif de référence** (option, section 2.6, non tranchée) et, plus largement, tout ce qui touche au rapprochement avec les factures.
 
 ## 1. Ce que le dépôt dit aujourd'hui (VÉRIFIÉ)
 
@@ -81,7 +83,9 @@ Lue dans `supabase/migrations/20260818005346_carburant_tarifs_achat_prix_snapsho
 
 Aucune ligne n'est mise à jour, aucune n'est supprimée. La première saisie du mois écrit les trois carburants, même si un prix n'a pas bougé . « Le mois est saisi » se décide ensuite **par carburant** (section 3.3), pas sur la date de création commune de ces trois lignes.
 
-### 2.2 Valeur de `source_type`
+### 2.2 Valeur de `source_type` (Q2, tranchée par le gérant)
+
+**Tranché par le gérant (Q2)** : `saisie_manager` pour la saisie de Pulse ; `facture_fournisseur` seulement à la reprise, avec la pièce.
 
 Valeurs existantes : `facture_fournisseur`, `bareme`, `saisie_manager`, `autre`. **Recommandation : `saisie_manager`** pour la saisie de Pulse. Raison : c'est le défaut de la table et le geste réel (un manager tape des prix). `bareme` affirmerait une origine que l'écran ne vérifie pas ; `facture_fournisseur` est réservée à une saisie faite d'après une facture, ce que la reprise (section 6) utilisera quand le gérant a la pièce. Aucune migration, donc aucune nouvelle valeur. Pour distinguer les lignes de Pulse de celles du panneau de Pilotage, la convention de `source_reference` suffit.
 
@@ -93,7 +97,9 @@ Deux garde-fous PROPOSÉS pour le lot de code :
 1. Rendre `resoudreTarifActifParmi` indifférente à l'ordre (départage par `created_at`, puis `id`). Modifie `nexus-carburant-moteur.js`, donc `?v=` sur toutes les pages qui le chargent.
 2. Une correction n'écrit que les carburants **dont un prix a changé** par rapport au tarif actif ; la première saisie du mois écrit les trois. Évite les doublons inutiles.
 
-### 2.4 Prix d'achat non saisi
+### 2.4 Prix d'achat non saisi (Q1, tranchée par le gérant)
+
+**Tranché par le gérant (Q1) : le prix d'achat est obligatoire pour enregistrer le mois** (option A ci-dessous). Un bouton « vente seulement » reste disponible **pendant la transition**, puis il est **retiré** ; la maquette actuelle ne montre pas encore ce bouton de transition (elle n'est pas modifiée par cette mise à jour).
 
 `prix_achat_par_litre` est NOT NULL : la base refuse une ligne sans achat. Trois options :
 
@@ -105,10 +111,19 @@ Deux garde-fous PROPOSÉS pour le lot de code :
 
 - **Format** : saisie « 1,712 » (virgule), 3 décimales au plus, stockage en point. Lecture stricte `^\d{1,2}([.,]\d{1,3})?$` à la place de `parseFloat` (qui accepte « 1,45abc »). Affichage `toFixed(3)` avec virgule, comme la carte actuelle.
 - **Refus** : champ vide, non numérique, `<= 0` (la base accepte 0, l'écran non), plus de 3 décimales, au-dessus de 5,000 €/L (faute de frappe probable).
-- **Avertissement non bloquant** : variation de plus de 15 % par rapport au tarif actif précédent (vente ou achat), ou **vente inférieure à l'achat**. Le bouton devient « Confirmer et enregistrer les prix du mois » ; un second appui enregistre. Pas de `confirm()` natif (le navigateur de recette les refuse, et une alerte native est invisible au DOM). Le seuil de 15 % est à fixer avec le gérant (question Q5).
+- **Avertissement non bloquant (Q5, tranchée par le gérant : 15 %, ou vente inférieure à l'achat, confirmation requise)** : variation de plus de 15 % par rapport au tarif actif précédent (vente ou achat), ou **vente inférieure à l'achat**. Le bouton devient « Confirmer et enregistrer les prix du mois » ; un second appui enregistre. Pas de `confirm()` natif (le navigateur de recette les refuse, et une alerte native est invisible au DOM). Le seuil de 15 % est à fixer avec le gérant (question Q5).
 - **Messages** sous les champs, jamais d'`alert()` ; jamais de nom de personne à l'écran. Le pied dit « enregistrés le JJ/MM », sans auteur.
-- **Mois** : **une seule fonction, dans le fuseau de la station**, jamais celui de l'appareil ni UTC : le mois est les sept premiers caractères de `nexusAujourdhuiStation(siteId)`. Elle sert la carte, Paramètres Station, Verify, Économie, Rapport et Brief (qui l'utilise déjà). Repli sur l'heure locale de l'appareil **seulement si le fuseau est absent** (décision de Guardian 8203152055) ; ce repli est visible (message console) et jamais silencieux. Réserve : la convention A3 de `nexus-station.js` (l.110-114) préfère ne rien calculer quand le fuseau manque ; si le gérant la préfère, la carte refuse d'enregistrer au lieu de se replier (Q10).
+- **Mois** : **une seule fonction, dans le fuseau de la station**, jamais celui de l'appareil ni UTC : le mois est les sept premiers caractères de `nexusAujourdhuiStation(siteId)`. Elle sert la carte, Paramètres Station, Verify, Économie, Rapport et Brief (qui l'utilise déjà). **Tranché par le gérant (Q10) : quand le fuseau de la station manque, l'enregistrement est REFUSÉ, avec un message visible** (convention A3 de `nexus-station.js`, l.110-114 : ne rien calculer plutôt que de calculer sur l'heure de l'appareil). L'ancienne proposition d'un repli sur l'heure locale est **caduque**.
 - Paramètres Station garde le **même écrivain** : son bloc « Prix carburants » appelle la même fonction que la carte (une voix, article 11), au lieu d'un second `upsert` (l.3088).
+
+### 2.6 Un seul fournisseur, prix indexés (Q9, tranchée par le gérant) et OPTION : proposer le prix d'achat du mois
+
+**Tranché par le gérant (Q9)** : « je n'ai qu'un seul fournisseur pour le carburant, et les prix sont indexés ».
+- Un prix d'achat **par carburant et par date d'effet** suffit. `carburant_tarifs_achat` n'a besoin d'**aucune colonne fournisseur** ni d'**aucune clé de plus** : aucune migration n'est ajoutée pour cela.
+- « Indexés » : le prix d'achat suit le **tarif de référence mensuel du fournisseur**, qui prend effet **à minuit à sa date**. Le prix d'achat varie donc **par paliers datés**, sans changement en cours de mois hors nouveau tarif ; la date d'effet de la ligne est le 1er du mois (ou la date de prise d'effet du tarif du fournisseur si elle diffère).
+- Le courrier du fournisseur donne des **prix maximaux**, pas les montants facturés : le **rapprochement avec les factures** reste prévu **avant de retenir un prix comme effectif** (reprise, section 6.1, `source_type = facture_fournisseur` avec la pièce).
+
+**OPTION NON TRANCHÉE** (à soumettre au gérant, aucune recommandation arrêtée ici) : **proposer** dans la carte de saisie du mois un **prix d'achat pré-rempli à partir du tarif de référence du fournisseur**, que le gérant **confirme** (ou corrige) avant d'enregistrer. Règles qui restent fermes quelle que soit la décision : le prix proposé n'est **jamais enregistré sans confirmation** ; il n'est **jamais reconduit par défaut** d'un mois sur l'autre (un mois sans tarif de référence ne propose rien et ne reprend pas le mois précédent) ; une valeur confirmée à partir de la référence s'enregistre en `saisie_manager` (Q2) tant que la facture n'a pas été rapprochée. Questions que l'option ouvre, sans les trancher : d'où vient le tarif de référence dans NEXUS (saisie ? import ?), qui le saisit, et comment on évite de confirmer un prix maximal comme s'il était facturé. Cette option est **hors du lot A** tant que le gérant ne l'a pas choisie.
 
 ## 3. Lecture unique (point 2)
 
@@ -149,9 +164,11 @@ Ordre de migration PROPOSÉ (un lot de code, plusieurs PR) :
 4. Une épreuve de garde interdit tout nouveau `prix_carburants` hors liste blanche.
 5. Fin du parallèle : on cesse d'**écrire** `station_config.prix_carburants`.
 
-**Parallèle ou retrait immédiat ?** PROPOSÉ : parallèle, **un cycle mensuel complet au minimum**, retiré quand l'épreuve de garde montre qu'aucun lecteur ne reste. Raison : tant qu'un lecteur n'est pas migré, le retirer le rend muet (Verify afficherait « prix non renseignés » partout). La colonne n'est **pas supprimée** dans ce lot ; sa suppression est une migration ultérieure, à arbitrer.
+**Parallèle ou retrait immédiat ?** **Tranché par le gérant (Q3) : parallèle, un cycle mensuel complet, puis on cesse d'écrire.** Retiré quand l'épreuve de garde montre qu'aucun lecteur ne reste. Raison : tant qu'un lecteur n'est pas migré, le retirer le rend muet (Verify afficherait « prix non renseignés » partout). La colonne n'est **pas supprimée** dans ce lot ; sa suppression est une migration ultérieure, à arbitrer.
 
-### 3.3 Un mois sans saisie
+### 3.3 Un mois sans saisie (Q4, tranchée par le gérant)
+
+**Tranché par le gérant (Q4)** : un mois non saisi ne donne **jamais** de repli silencieux ; refus dans la cohérence de Verify, « dernier mois enregistré » en ambre ailleurs.
 
 Cas : on est le 20 décembre, rien n'est saisi pour décembre ; le dernier tarif est celui d'août (rejoué : `decembreSansSaisie`, `duMois = faux`).
 
@@ -176,9 +193,9 @@ La carte est montrée aux rôles `manager` et `gerant` (l.4204, l.4461). L'écri
 
 **C'est le même ensemble de rôles.** Aucun autre rôle ne saisit les prix, aucun privilège n'est à élargir. Le créateur n'écrit ni l'un ni l'autre (hors des deux policies).
 
-### 4.3 Ce que la base n'impose pas (à arbitrer, hors lot)
+### 4.3 Ce que la base n'impose pas (lot E séparé, tranché par le gérant : Q7)
 
-La règle « aucune ligne réécrite » est **une discipline du code, pas une garantie de la base** : la policy UPDATE existe, aucun trigger d'immuabilité ne protège la table. Un manager pourrait, par un appel direct, corriger un prix en place et fausser l'historique sans trace. PROPOSÉ en lot séparé, sur arbitrage : un trigger `before update` qui refuse de modifier `carburant`, `date_effet`, `prix_*` (et une révocation de `update` aux rôles d'application). Les droits de table réels (`GRANT`, dont `TRUNCATE`) ne sont dans aucun fichier du dépôt pour cette table : DÉCLARÉ inconnu, à faire mesurer par Guardian.
+La règle « aucune ligne réécrite » est **une discipline du code, pas une garantie de la base** : la policy UPDATE existe, aucun trigger d'immuabilité ne protège la table. Un manager pourrait, par un appel direct, corriger un prix en place et fausser l'historique sans trace. **Tranché par le gérant (Q7) : l'immuabilité de `carburant_tarifs_achat` se fait dans un lot séparé, le lot E.** Contenu du lot E (PROPOSÉ, non écrit ici) : un trigger `before update` qui refuse de modifier `carburant`, `date_effet`, `prix_*` (et une révocation de `update` aux rôles d'application). Les droits de table réels (`GRANT`, dont `TRUNCATE`) ne sont dans aucun fichier du dépôt pour cette table : DÉCLARÉ inconnu, à faire mesurer par Guardian.
 
 ## 5. Réceptions (point 4)
 
@@ -199,13 +216,13 @@ Conséquences à dire au gérant :
 
 PROPOSÉ pour le lot de code, **lecture seule** : après l'enregistrement, la carte dit « N réceptions de ce mois gardent le prix précédent » (compte des lignes du mois dont `prix_achat_source_id` n'est pas du mois). Aucune écriture.
 
-### 5.1 Que faire des réceptions du début de mois : deux options (Q8)
+### 5.1 Que faire des réceptions du début de mois (Q8, tranchée par le gérant : option (a))
 
-Le gérant tranche. Ma recommandation est (a), parce que (b) change une règle déjà écrite.
+**Tranché par le gérant (Q8) : option (a)**, avertissement en lecture seule « N réceptions de ce mois gardent le prix précédent » ; la revalorisation reste au **lot D**. L'option (b) ci-dessous est conservée pour mémoire, **non retenue**. (Ancienne formulation : « le gérant tranche, ma recommandation est (a), parce que (b) change une règle déjà écrite ».)
 
-**(a) Avertissement en lecture seule.** Après l'enregistrement, la carte dit « N réceptions de ce mois gardent le prix précédent ». Aucune écriture. Conséquences : aucune réception n'est modifiée, aucun litige possible sur un coût déjà exploité (CMP, effet prix, rapports déjà lus) ; le CMP du mois reste faux pour ces réceptions tant que personne ne les revalorise ; une revalorisation reste possible plus tard par le lot D, à la demande.
+**(a) Avertissement en lecture seule (RETENUE par le gérant).** Après l'enregistrement, la carte dit « N réceptions de ce mois gardent le prix précédent ». Aucune écriture. Conséquences : aucune réception n'est modifiée, aucun litige possible sur un coût déjà exploité (CMP, effet prix, rapports déjà lus) ; le CMP du mois reste faux pour ces réceptions tant que personne ne les revalorise ; une revalorisation reste possible plus tard par le lot D, à la demande.
 
-**(b) Proposer de revaloriser.** Après la saisie du mois, la carte propose « Revaloriser les N réceptions du mois au nouveau prix d'achat ». Périmètre : les lignes du mois dont `cout_saisi_par = 'Tarif actif (auto)'` (posées par le trigger) ; **jamais** une ligne dont le coût a été saisi à la main ni un dépassement (`prix_achat_override = true`, `enregistrerCoutAchatLigne`). Chaque ligne modifiée écrit sa trace (ancienne valeur, nouvelle valeur, auteur, motif, lien vers le tarif), annulable. Conséquences : c'est **un changement de règle** (le trigger dit aujourd'hui « jamais recalculé », l'en-tête de `20260818005346` et le texte de l'écran Tarifs l.5484) ; il passe donc par le lot D, avec la table de trace de 6.2 et l'arbitrage Q6, **et la carte ne l'offre pas avant** ; litiges possibles : un coût déjà lu dans un rapport change après coup (la trace permet de dire quand et pourquoi) ; l'annulation remet la valeur d'avant ; la revalorisation d'un mois déjà clos (paie, marge, rapport de direction) est à interdire ou à avertir ; qui peut la lancer (manager ou gérant, mêmes droits que l'écriture du tarif) reste à arbitrer sans élargir de privilège.
+**(b) Proposer de revaloriser (non retenue ; reste du ressort du lot D).** Après la saisie du mois, la carte propose « Revaloriser les N réceptions du mois au nouveau prix d'achat ». Périmètre : les lignes du mois dont `cout_saisi_par = 'Tarif actif (auto)'` (posées par le trigger) ; **jamais** une ligne dont le coût a été saisi à la main ni un dépassement (`prix_achat_override = true`, `enregistrerCoutAchatLigne`). Chaque ligne modifiée écrit sa trace (ancienne valeur, nouvelle valeur, auteur, motif, lien vers le tarif), annulable. Conséquences : c'est **un changement de règle** (le trigger dit aujourd'hui « jamais recalculé », l'en-tête de `20260818005346` et le texte de l'écran Tarifs l.5484) ; il passe donc par le lot D, avec la table de trace de 6.2 et l'arbitrage Q6, **et la carte ne l'offre pas avant** ; litiges possibles : un coût déjà lu dans un rapport change après coup (la trace permet de dire quand et pourquoi) ; l'annulation remet la valeur d'avant ; la revalorisation d'un mois déjà clos (paie, marge, rapport de direction) est à interdire ou à avertir ; qui peut la lancer (manager ou gérant, mêmes droits que l'écriture du tarif) reste à arbitrer sans élargir de privilège.
 
 ## 6. Reprise d'août à décembre, puis revalorisation (point 5)
 
@@ -241,7 +258,7 @@ Elle **modifie des lignes de réception** (`cout_achat_par_litre`, `prix_achat_s
 
 **Forme de la trace (PROPOSÉE, sans créer de table dans ce lot)** : une table append-only `carburant_reception_revalorisations`, modèle exact des deux précédents du dépôt, `carburant_index_corrections` (`20261016230000`) et `journal_decisions_corrections` (`20261214180000`) : aucune policy d'écriture pour l'application, `revoke all` retiré à `anon` **et** à `authenticated` (une révocation par rôle, `public` ne suffit pas), lecture manager et gérant du site, annulation par marquage et jamais par suppression. Colonnes : `ligne_id`, `site`, `carburant`, `date_visite`, **`valeur_avant`**, **`valeur_apres`**, `source_avant_id`, `source_apres_id`, **`motif`** (non vide), **`auteur`** (texte, l'opérateur), `lot`, `cree_le`, `annule_*`. Un index unique partiel (une revalorisation active par ligne). Le script d'opérateur écrit la trace **puis** met la ligne à jour, dans une même transaction ; `cout_saisi_par` reçoit « Revalorisation » suivi du lot.
 
-Alternatives écartées : réutiliser `prix_achat_override_motif` (écrase l'ancienne valeur, ne garde ni l'avant ni l'auteur) ; un journal générique (aucun n'existe pour le carburant : `inventaire_audit_log`, `fdj_audit_log`, `import_audit_log` sont propres à d'autres modules). Où la table vit, et son nom : **à arbitrer** (Q6).
+Alternatives écartées : réutiliser `prix_achat_override_motif` (écrase l'ancienne valeur, ne garde ni l'avant ni l'auteur) ; un journal générique (aucun n'existe pour le carburant : `inventaire_audit_log`, `fdj_audit_log`, `import_audit_log` sont propres à d'autres modules). **Tranché par le gérant (Q6)** : une table append-only, dans un lot séparé (lot D). Où elle vit et son nom restent à fixer au lot D.
 
 Ordre : Test d'abord (essai de Guardian), Production sur un GO distinct du gérant.
 
@@ -261,7 +278,7 @@ Fichier prévu `test_prix_du_mois_historises_<date>.js`. Mutant = remplacement d
 | 8 | `source_type` vaut `saisie_manager`, `source_reference` `prix-du-mois:AAAA-MM` | `source_type` remplacé par `bareme` |
 | 9 | Aucun nom de personne dans le DOM ni dans l'insert (`created_by` est un uuid) | `employee.nom` ajouté à l'insert |
 | 10 | **Le mois suit le fuseau de la station** : au 31/12 à 21 h heure de la station (Martinique, soit le 01/01 à 01 h UTC), le mois est `2026-12` | mutant a : mois calculé en UTC (`toISOString().slice(0, 7)`) ; mutant b : fuseau ignoré (heure de l'appareil, épreuve jouée sous un autre fuseau d'appareil) |
-| 10 bis | Fuseau absent : repli sur l'heure locale, visible en console | repli silencieux (aucun message) |
+| 10 bis | **Fuseau absent : l'enregistrement est refusé, message visible (tranché par le gérant, Q10)** | enregistrement avec l'heure de l'appareil, ou refus sans message |
 | 11 | `resoudreTarifActifParmi` rend la même ligne quel que soit l'ordre du tableau (égalité de date) | retour à `>` seul |
 | 12 | Une correction du mois ajoute une ligne et la nouvelle gagne | la correction réécrit la ligne en place |
 | 13 | Un lecteur (Verify, Économie, Brief, Rapport) lit le tarif actif **à la date**, pas `station_config` | un lecteur relit `station_config.prix_carburants` |
@@ -281,16 +298,16 @@ La reprise et la revalorisation ont leurs propres épreuves dans leurs lots (rej
 
 | # | Question | Recommandation |
 |---|---|---|
-| Q1 | Prix d'achat obligatoire pour enregistrer le mois ? | **Oui** (option A) ; un bouton « vente seulement » pendant la transition, puis retiré |
-| Q2 | `source_type` de la saisie de Pulse ? | `saisie_manager` ; `facture_fournisseur` seulement à la reprise, avec la pièce |
-| Q3 | Retirer `station_config.prix_carburants` tout de suite ou après un cycle ? | **Parallèle un mois complet**, puis on cesse d'écrire ; colonne conservée |
-| Q4 | Mois sans saisie : repli sur l'ancien tarif ? | **Jamais en silence** : refus dans la cohérence de Verify, « dernier mois enregistré » en ambre ailleurs |
-| Q5 | Seuil d'avertissement de variation ? | 15 % sur chaque prix, et vente inférieure à l'achat |
-| Q6 | Où tracer la revalorisation ? | Table append-only `carburant_reception_revalorisations`, modèle des tables de corrections existantes, lot séparé |
-| Q7 | Rendre `carburant_tarifs_achat` non modifiable ? | **Oui**, lot séparé, trigger d'immuabilité (4.3) |
-| Q8 | Les réceptions du début de mois gardent le prix précédent. Que faire ? | **Deux options, à trancher par le gérant** (section 5.1). Ma recommandation : (a) |
-| Q9 | Le prix d'achat est-il propre à chaque carburant et chaque mois, ou y a-t-il parfois deux fournisseurs ? | À dire : la table ne porte qu'un prix par carburant et par date |
-| Q10 | Fuseau de la station absent : repli sur l'heure de l'appareil (décision de Guardian) ou refus d'enregistrer (convention A3) ? | Repli visible, comme demandé ; refus si le gérant préfère la convention A3 |
+| Q1 | Prix d'achat obligatoire pour enregistrer le mois ? | **Tranchée par le gérant : oui** ; un bouton « vente seulement » pendant la transition, puis retiré |
+| Q2 | `source_type` de la saisie de Pulse ? | **Tranchée par le gérant** : `saisie_manager` ; `facture_fournisseur` seulement à la reprise, avec la pièce |
+| Q3 | Retirer `station_config.prix_carburants` tout de suite ou après un cycle ? | **Tranchée par le gérant** : écrite en parallèle un cycle mensuel complet, puis on cesse ; colonne conservée |
+| Q4 | Mois sans saisie : repli sur l'ancien tarif ? | **Tranchée par le gérant** : jamais de repli silencieux ; refus dans la cohérence de Verify, « dernier mois enregistré » en ambre ailleurs |
+| Q5 | Seuil d'avertissement de variation ? | **Tranchée par le gérant** : avertissement au-delà de 15 % de variation sur un prix, ou quand la vente est inférieure à l'achat ; confirmation requise pour enregistrer |
+| Q6 | Où tracer la revalorisation ? | **Tranchée par le gérant** : table append-only dans un lot séparé (lot D) |
+| Q7 | Rendre `carburant_tarifs_achat` non modifiable ? | **Tranchée par le gérant** : oui, lot séparé (lot E) |
+| Q8 | Les réceptions du début de mois gardent le prix précédent. Que faire ? | **Tranchée par le gérant** : option (a), avertissement en lecture seule ; revalorisation au lot D |
+| Q9 | Le prix d'achat est-il propre à chaque carburant et chaque mois, ou y a-t-il parfois deux fournisseurs ? | **Tranchée par le gérant** : « je n'ai qu'un seul fournisseur pour le carburant, et les prix sont indexés ». Un prix par carburant et par date d'effet suffit : **aucune colonne fournisseur, aucune clé de plus** dans `carburant_tarifs_achat`. Voir 2.6 |
+| Q10 | Fuseau de la station absent : repli ou refus ? | **Tranchée par le gérant** : l'enregistrement est refusé, avec un message visible (la proposition de repli est caduque) |
 
 ## 10. Ce que je n'ai pas prouvé
 
@@ -314,11 +331,11 @@ La reprise et la revalorisation ont leurs propres épreuves dans leurs lots (rej
 
 ## 12. Découpage proposé
 
-1. **Cette fiche** (PR brouillon), relue par Guardian, arbitrages Q1 à Q10 par le gérant.
+1. **Cette fiche** (PR brouillon), relue par Guardian ; arbitrages Q1 à Q10 **rendus par le gérant** ; le « go code » du lot A n'est pas donné.
 2. **Lot A, code** : fonction de mois dans le fuseau de la station, lecteur partagé, tie-break de `resoudreTarifActifParmi`, saisie de la carte et de Paramètres Station, parallèle. Sur « go code ».
 3. **Lot B, code** : migration des lecteurs, épreuve de garde, retrait de l'écriture de `station_config` après un cycle.
 4. **Lot C, données** : reprise d'août à décembre (tableau du gérant, GO Production).
-5. **Lot D, migration** : table de trace puis revalorisation (arbitrage Q6), y compris l'option (b) de Q8 (proposer de revaloriser les réceptions du mois posées automatiquement) si le gérant la choisit.
+5. **Lot D, migration** : table de trace puis revalorisation (Q6 tranchée : table append-only). L'option (b) de Q8 (proposer de revaloriser les réceptions du mois posées automatiquement) n'a **pas** été retenue : Q8 est tranchée en (a).
 6. **Lot E, migration** : immuabilité de `carburant_tarifs_achat` (arbitrage Q7).
 
 Aucune migration n'est écrite ni appliquée ici.
