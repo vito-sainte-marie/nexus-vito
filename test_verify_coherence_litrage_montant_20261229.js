@@ -492,7 +492,7 @@ function suitePageSources(page, moteur) {
     ['comparaison sur vente_piste (3)', 'const m = lireMontantVente();', 'const m = calculerVentePiste().vente_piste;'],
     ['couleur en dur dans le bloc (29)', '.coherence .coh-titre{color:var(--t-amber); font-weight:700;}', '.coherence .coh-titre{color:#F5A623; font-weight:700;}'],
     ['alias --t-* avec couleur en dur (29)', '--t-amber:var(--amber);', '--t-amber:#F5A623;'],
-    ['calculerVentePiste modifiée (21)', 'vente: montant_piste, litrageSaisi, montantSaisi: true, bloque: false', 'vente: montant_piste, litrageSaisi, montantSaisi: true, bloque: true'],
+    ['calculerVentePiste modifiée (21)', 'vente: montant_piste, litrageSaisi, legacy: VENTE_PISTE_LEGACY != null, montantSaisi: true, bloque: false', 'vente: montant_piste, litrageSaisi, legacy: VENTE_PISTE_LEGACY != null, montantSaisi: true, bloque: true'],
     ['ligne attenduPiste modifiée (21)', LIGNE_ATTENDU, LIGNE_ATTENDU.replace('- remise_cuve', '+ remise_cuve')],
     ['champ de l\'upsert retiré (21)', '        ecart_piste, ecart_boutique, ecart_total,\n        ecart_piste_origine', '        ecart_boutique, ecart_total,\n        ecart_piste_origine'],
     ['gros fichier de données chargé dans Verify', '<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur', '<script src="nexus-carburant-donnees.js?v=20261214p5"></script>\n<!-- Contrôle de cohérence litrage / montant : le moteur Verify est pur'],
