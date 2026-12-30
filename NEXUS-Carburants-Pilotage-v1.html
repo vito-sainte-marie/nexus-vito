@@ -2945,8 +2945,10 @@ function htmlEtatCommande(cle, opts) {
     const motifPrincipal = !refImpossible && evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
     const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
     // Nombres de jours du motif (écrit par le moteur) : virgule décimale et signe moins, dans la carte seulement.
-    const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
+    const pourquoiBrutTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
       || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
+    // DIR-4-bis : livraison comptée échue (carte « À confirmer ») : la phrase du moteur ne se lit jamais comme une consigne de commander.
+    const pourquoiTxt = livraisonsPasseeComptees(ctx).length && /^Commander/.test(pourquoiBrutTxt) ? "Si le camion n'est pas passé : " + pourquoiBrutTxt.charAt(0).toLowerCase() + pourquoiBrutTxt.slice(1) : pourquoiBrutTxt;
 
     // Décision lisible en une seconde (25/08/2026, retour de Frédéric) —
     // date limite de commande et date de livraison affichées SÉPARÉMENT,

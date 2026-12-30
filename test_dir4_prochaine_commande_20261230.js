@@ -344,6 +344,14 @@ const EPREUVES = [
     const echec = norm(rendre(m.page, { ...ECHUE_CARTE(m, 'moment_ideal'), lecture: { ok: false, lignes: [] } }));
     assert.ok(echec.includes('Impossible de lire') && !echec.includes('Vérifiez d\'abord'), 'lecture en échec : message seul');
   }, { page: PAGE }, (m) => ({ page: un(m.page, "const echuPassees = livraisonsPasseeComptees(ctx);", "const echuPassees = [{ dateISO: '2026-12-28' }];") })],
+  ['49. carte « À confirmer » (livraison comptée échue) : « Commander maintenant… » n\'est jamais seul, il est préfixé par « Si le camion n\'est pas passé : » ; aucune autre incitation à commander', (m) => {
+    for (const et of ['moment_ideal', 'securite']) {
+      const complet = norm(rendre(m.page, { ...ECHUE_CARTE(m, et), motif: 'Commander maintenant évite de passer sous la réserve (marge estimée si vous attendez : 0.1 j).' })), html = complet.slice(0, complet.indexOf('Voir les calculs'));
+      assert.ok(html.includes('Si le camion n\'est pas passé : commander maintenant évite de passer sous la réserve') && html.includes('0,1 j'), et);
+      assert.ok(!/Commander maintenant/.test(html), 'aucun « Commander maintenant » sans préfixe');
+      assert.ok(!/À commander|Commande recommandée|Commander aujourd|Commander \d|Commande à passer|SP95 · Commander/.test(html), 'aucune autre incitation : ' + et);
+    }
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "const pourquoiTxt = livraisonsPasseeComptees(ctx).length && /^Commander/", "const pourquoiTxt = false && /^Commander/") })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------
