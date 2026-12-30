@@ -14,6 +14,7 @@
 // dérivation, comportement actuel conservé). Aucune écriture : ce fichier n'appelle ni insert, ni update, ni upsert, ni rpc, ni delete.
 (function (global) {
   'use strict';
+  const STATUTS_VISITE_EXCLUS = ['en_cours', 'annulee_doublon'];   // même liste que nexus-carburant-marge-donnees.js (STATUTS_VISITE_EXCLUS), nexus-carburant-donnees.js (l. 236, 1623), nexus-reception-donnees.js (l. 243, 264), nexus-carburants-p0-fixes.js (l. 154), nexus-carburant-jour-ferme.js et nexus-prix-du-mois.js
 
   const FENETRE_JOURS = 31;
   const FUSEAU_REPLI = 'America/Martinique';
@@ -185,7 +186,8 @@
         client.from('carburant_releves').select('date,mesure_le,created_at,stock_reel_go_cuve1,stock_reel_go_cuve2,stock_reel_sp95,stock_reel_gnr')
           .eq('site', siteId).gt('date', decaler(debut, -1)).order('date', { ascending: true }).limit(60),
         client.from('audits_caisse').select('date,litrage_gazole,litrage_sp95,litrage_gnr').eq('site', siteId).gte('date', debut).lte('date', fin).limit(2000),
-        client.from('carburant_reception_visites').select('date_visite').eq('site', siteId).gte('date_visite', debut).lte('date_visite', fin).limit(500),
+        // STATUT-RECEPTIONS-LECTEURS : une visite en_cours ou annulee_doublon n'est pas une réception (elle ne crée pas de jour de réception).
+        STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites').select('date_visite').eq('site', siteId).gte('date_visite', debut).lte('date_visite', fin)).limit(500),
         client.from('carburant_stock_references').select('date').eq('site', siteId).eq('type', 'initialisation').gte('date', debut).limit(50),
       ]);
       if ([rel, aud, vis].some(x => !x || x.error)) return { resultats: {}, fuseau: f.fuseau };   // lecture en échec : aucune dérivation

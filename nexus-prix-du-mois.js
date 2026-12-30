@@ -33,6 +33,7 @@
   const LIMITE_LECTURE = 600;
   const SOURCE_TYPE = 'saisie_manager';
   const LOT_IDS = 100;
+  const STATUTS_VISITE_EXCLUS = ['en_cours', 'annulee_doublon'];   // même liste que nexus-carburant-marge-donnees.js (STATUTS_VISITE_EXCLUS), nexus-carburant-donnees.js (l. 236, 1623), nexus-reception-donnees.js (l. 243, 264), nexus-carburants-p0-fixes.js (l. 154), nexus-carburant-jour-ferme.js et nexus-prix-du-mois.js
 
   // Transition (Q1, Q3). Un seul endroit à changer pour clore le parallèle.
   const TRANSITION = { venteSeule: true, ecrireStationConfig: true };
@@ -191,7 +192,8 @@
   // Q8 (a) : nombre de réceptions du mois dont le coût vient d'un tarif d'un autre mois. Lecture seule.
   async function compterReceptionsAuPrixPrecedent(client, siteId, mois) {
     const debut = mois + '-01', fin = moisSuivant(mois) + '-01';
-    const v = await client.from('carburant_reception_visites').select('id').eq('site', siteId).gte('date_visite', debut).lt('date_visite', fin);
+    // STATUT-RECEPTIONS-LECTEURS : une visite en_cours ou annulee_doublon n'est pas une réception : elle n'entre pas dans le décompte.
+    const v = await STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites').select('id').eq('site', siteId).gte('date_visite', debut).lt('date_visite', fin));
     if (v.error) throw new Error('prix_du_mois : lecture des réceptions impossible');
     const visites = (v.data || []).map((x) => x.id);
     if (!visites.length) return 0;

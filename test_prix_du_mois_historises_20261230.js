@@ -38,6 +38,7 @@ function fauxClient(init, pannes) {
       lte(c, v) { e.filtres.push(['lte', c, v]); return b; },
       gte(c, v) { e.filtres.push(['gte', c, v]); return b; },
       lt(c, v) { e.filtres.push(['lt', c, v]); return b; },
+      neq(c, v) { e.filtres.push(['neq', c, v]); return b; },
       order(c, o) { e.ordres.push([c, o && o.ascending === false ? -1 : 1]); return b; },
       limit(x) { e.limite = x; return b; },
       insert(x) { e.op = 'insert'; e.charge = x; return b; },
@@ -52,7 +53,7 @@ function fauxClient(init, pannes) {
         if (p['select:' + table]) return { data: null, error: { message: 'panne simulée' } };
         let lignes = (T[table] || []).slice();
         e.filtres.forEach(([k, c, v]) => {
-          lignes = lignes.filter((l) => k === 'eq' ? l[c] === v : k === 'in' ? v.includes(l[c]) : k === 'lte' ? l[c] <= v : k === 'gte' ? l[c] >= v : l[c] < v);
+          lignes = lignes.filter((l) => k === 'eq' ? l[c] === v : k === 'in' ? v.includes(l[c]) : k === 'lte' ? l[c] <= v : k === 'gte' ? l[c] >= v : k === 'neq' ? l[c] !== v : l[c] < v);
         });
         e.ordres.slice().reverse().forEach(([c, s]) => { lignes.sort((a, z) => (a[c] > z[c] ? 1 : a[c] < z[c] ? -1 : 0) * s); });
         if (e.limite != null) lignes = lignes.slice(0, e.limite);
