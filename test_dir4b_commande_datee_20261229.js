@@ -1,6 +1,6 @@
 'use strict';
 // DIR-4b : la commande en cours n'est comptée que si sa livraison tombe au plus tard le jour de la livraison du scénario.
-// Date absente : non comptée. Date passée : comptée. Confirmation fournisseur : sans effet. Règle des ponts : non touchée.
+// Date absente : non comptée. Date passée : échue, non comptée (COMMANDE-ECHUE). Confirmation fournisseur : sans effet. Règle des ponts : non touchée.
 // Indépendant d'origin/production et de l'horloge ; les mutants modifient le texte du moteur lu sur disque.
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const SRC = fs.readFileSync(__dirname + '/nexus-carburant-commande-moteur.js', 'utf8');
@@ -20,7 +20,9 @@ const EPREUVES = [
   ['3. exemple A : à anticiper maintenant, la commande est comptée dans le scénario attendre (livraison le 4 janvier)', M => { const r = run(M, { ...A, vol: 8000, date: D1 }); assert.strictEqual(r.etat, 'a_anticiper'); assert.strictEqual(r.stockPrevu, 5250); assert.strictEqual(r.ev.scenarioAttente.livraisonISO, '2027-01-04'); assert.strictEqual(r.ev.scenarioAttente.commandeEnCoursComptee.comptee, true); }],
   ['4. date égale à la livraison du scénario : comptée', M => { const r = run(M, { ...B, vol: 8000, date: '2026-12-30' }); assert.strictEqual(r.ev.scenarioMaintenant.commandeEnCoursComptee.comptee, true); assert.strictEqual(r.stockPrevu, 15500); }],
   ['5. date absente : non comptée, motif date_inconnue', M => { const r = run(M, { ...B, vol: 8000, date: null }); assert.strictEqual(r.ev.scenarioMaintenant.commandeEnCoursComptee.motif, 'date_inconnue'); assert.strictEqual(r.stockPrevu, 7500); assert.strictEqual(run(M, { ...B, vol: 8000, date: 'xx' }).stockPrevu, 7500); }],
-  ['6. date passée : comptée comme avant', M => { const r = run(M, { ...B, vol: 8000, date: '2026-12-20' }); assert.strictEqual(r.ev.scenarioMaintenant.commandeEnCoursComptee.comptee, true); assert.strictEqual(r.stockPrevu, 15500); }],
+  // COMMANDE-ECHUE (règle changée le 31/12/2026, fiche docs/conception/commande-echue-fiche.md) : une date passée n'est plus comptée « comme avant ».
+  // Une commande échue sans réception n'ajoute pas ses litres (motif reception_a_verifier) ; elle reste visible et ouverte (épreuves de test_commande_echue_20261231.js).
+  ['6. date passée : échue, NON comptée (motif reception_a_verifier), le stock prévu ne reçoit pas ses litres', M => { const r = run(M, { ...B, vol: 8000, date: '2026-12-20' }); const cc = r.ev.scenarioMaintenant.commandeEnCoursComptee; assert.strictEqual(cc.comptee, false); assert.strictEqual(cc.motif, 'reception_a_verifier'); assert.strictEqual(r.stockPrevu, 7500); }],
   ['7. confirmation fournisseur sans effet : aucune lecture du statut dans le moteur', (M, src) => { const sansCommentaires = src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n'); assert.ok(!/confirmee_fournisseur/.test(sansCommentaires)); const a = run(M, { ...C, vol: 8000, date: D1 }); const b = run(M, { ...C, vol: 8000, date: D1, statut: 'confirmee_fournisseur' }); assert.deepStrictEqual([a.etat, a.reco, a.stockPrevu], [b.etat, b.reco, b.stockPrevu]); }],
   ['8. règle des ponts non touchée (seul le seuil de fin de mois de DIR-4d change besoinCouvrantLivraisonSuivante, empreinte renouvelée ; sa règle a sa propre épreuve), et commande arrivée avant la livraison : calcul d\'avant', (M, src) => {
     for (const [n, h] of [['besoinCouvrantLivraisonSuivante', '3468a41805ee66ca55d4893c6f215511bd7ca610'], ['creneauAvantPont', '06304fa667b28951a8a57ecc2a401207d916be6c'], ['ecartLivraisonOrdinaireMaxJours', '874f42cf7bcff45f6dbc1f548d750fb24cf23451']]) {
@@ -43,7 +45,7 @@ const MUTANTS = {
   3: s => s.replace("if (date <= livraisonScenarioISO) return", () => "if (false) return"),
   4: s => s.replace("if (date <= livraisonScenarioISO) return", () => "if (date < livraisonScenarioISO) return"),
   5: s => s.replace("return { comptee: false, motif: 'date_inconnue'", () => "return { comptee: true, motif: 'date_inconnue'"),
-  6: s => s.replace("if (date <= livraisonScenarioISO) return", () => "if (date >= livraisonScenarioISO) return"),
+  6: s => s.replace("if (commandeEchue({ date, maintenantISO, heureMaintenantHHMM, heureLimiteRetardHHMM, fuseauStationConnu })) return", () => "if (false) return"),
   7: s => s.replace("if (!(Number(volumeL) > 0))", () => "if (arguments[0].statut === 'confirmee_fournisseur') return { comptee: true, motif: 'comptee', volumeL: Number(volumeL), livraisonPrevueLe: null };\n    if (!(Number(volumeL) > 0))"),
   8: s => s.replace("if (!livraisonSuivanteForceeISO && dates.length <= seuilJours) return null;", () => "if (!livraisonSuivanteForceeISO && dates.length < ecartLivraisonOrdinaireMaxJours(config)) return null;"),
   9: s => s.replace('livraisonsIntermediaires: commandeComptee.comptee ? commandeComptee.volumeL : 0', () => 'livraisonsIntermediaires: commandeComptee.comptee ? commandeComptee.volumeL : 1'),

@@ -34,7 +34,7 @@
      moteur pur (nexus-carburant-commande-moteur.js) n'est pas nécessaire
      ici, cet écran ne recalcule aucune recommandation. -->
 <script defer src="nexus-carburant-commande-donnees.js?v=20261130-1000"></script>
-<script defer src="nexus-carburant-commande-donnees-core.js?v=20261230-dir4c"></script>
+<script defer src="nexus-carburant-commande-donnees-core.js?v=20261231-echue"></script>
 <style>
   :root{
     --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38;
@@ -1774,18 +1774,16 @@
     // la commande reste simplement 'validee' un peu plus longtemps,
     // rattrapable manuellement, jamais une erreur affichée au chauffeur.
     if (typeof NexusCarburantCommandeDonnees !== 'undefined' && data && data.id) {
-      NexusCarburantCommandeDonnees.chargerCommandeEnCoursParCarburant(nexusClient, siteId)
-        .then(async parCarburant => {
-          const carburantsLivres = carburantsPrevus();
-          const commandeIds = new Set();
-          carburantsLivres.forEach(carb => {
-            const cmd = parCarburant[carb];
-            if (cmd && cmd.commandeId) commandeIds.add(cmd.commandeId);
-          });
-          await Promise.all(Array.from(commandeIds).map(id =>
-            NexusCarburantCommandeDonnees.rapprocherCommandeReception(nexusClient, id, data.id, ligneVisite.date_visite)
-              .then(r => { if (!r.ok) console.error('Rapprochement commande/réception carburant (non bloquant):', r.error); })
-          ));
+      // COMMANDE-ECHUE : la règle de rapprochement vit dans NexusCarburantCommandeDonnees (même station, même carburant, réception
+      // postérieure à la commande ; plusieurs candidates ou chronologie incertaine : rien n'est fermé ; réception partielle : la commande
+      // reste ouverte pour le SOLDE seul). Les mêmes litres ne sont jamais affectés à deux commandes.
+      NexusCarburantCommandeDonnees.rapprocherReceptionCommandes(nexusClient, siteId, {
+        visiteId: data.id, dateVisite: ligneVisite.date_visite, heureFinISO: heureFinISO,
+        lignes: lignesFinales.map(l => ({ carburant: l.carburant, quantite_bl_l: l.quantite_bl_l })),
+      })
+        .then(r => {
+          if (!r.ok) console.error('Rapprochement commande/réception carburant (non bloquant):', r.error);
+          else if (r.aVerifier && r.aVerifier.length) console.warn('Rapprochement commande/réception : à vérifier, aucune commande fermée', r.aVerifier);
         })
         .catch(e => console.error('Rapprochement commande/réception carburant (non bloquant):', e));
     }

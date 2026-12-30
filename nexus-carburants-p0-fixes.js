@@ -129,7 +129,17 @@
     return M.ligneGardeLeDrapeau(ligne, M.decisionsDeLaLigne(decisions, ligne.id));
   }
 
-  async function chargerLivraisonsDocumentaires(client, siteId, dateDebutIncluse, dateFinExclue) {
+  // COMMANDE-ECHUE (règle de l'heure) : le jaugeage d'ouverture est un stock PHYSIQUE. Une réception terminée AVANT lui y est déjà ; une
+  // réception terminée APRÈS lui n'y est pas encore. Fonction pure, deux horodatages déjà en base (carburant_reception_visites.heure_fin,
+  // carburant_releves.mesure_le). Heure absente, jaugeage sans instant, ou instant APPROXIMÉ (origine 'manager' : mesure_le = created_at,
+  // faute de mieux) : 'inconnu', rien n'est jamais deviné. Instants égaux : la réception est dans le jaugeage ('avant').
+  function ordreVisiteJaugeage(heureFinVisite, mesureLeJaugeage, origineJaugeage) {
+    var t = Date.parse(heureFinVisite || ''), j = Date.parse(mesureLeJaugeage || '');
+    if (!isFinite(t) || !isFinite(j) || origineJaugeage === 'manager') return 'inconnu';
+    return t > j ? 'apres' : 'avant';
+  }
+
+  async function chargerLivraisonsDocumentaires(client, siteId, dateDebutIncluse, dateFinExclue, ancre) {
     var zero = { go: 0, sp95: 0, gnr: 0 };
     if (!dateDebutIncluse || !dateFinExclue || dateDebutIncluse >= dateFinExclue) {
       return { volumes: zero, ambigus: {}, aRapprocher: {}, visites: [], aDesVisites: false };
@@ -195,11 +205,34 @@
       if (l.statut === 'a_rapprocher' && l.carburant && ligneGardeLeDrapeauCommande(l, decisionsReception)) aRapprocher[l.carburant] = true;
     });
 
+    // Règle de l'heure : seulement quand l'appelant donne l'ancre (jaugeage utilisé). Sans ancre : comportement d'avant.
+    var ordreVisite = {}, dejaDansJaugeageL = {}, ordreInconnu = {}, visitesParCarburant = {};
+    if (ancre) {
+      visites.forEach(function (v) { ordreVisite[v.id] = ordreVisiteJaugeage(v.heure_fin, ancre.mesureLe, ancre.origine); });
+      lignes.forEach(function (l) {
+        if (l.carburant && ordreVisite[l.visite_id] === 'inconnu') { ambigus[l.carburant] = true; ordreInconnu[l.carburant] = true; }
+      });
+    }
+    var receptionsParCarburant = {};
+    if (ancre) {
+      lignes.forEach(function (l) {
+        var q = n(l.quantite_bl_l);
+        if (!l.carburant || q == null) return;
+        var v = visites.filter(function (x) { return x.id === l.visite_id; })[0];
+        if (!v) return;
+        (receptionsParCarburant[l.carburant] = receptionsParCarburant[l.carburant] || []).push({ visiteId: v.id, dateVisite: v.date_visite, heureFin: v.heure_fin || null, litres: q, ordre: ordreVisite[v.id] });
+      });
+    }
     var volumes = { go: 0, sp95: 0, gnr: 0 };
     lignes.forEach(function (l) {
       if (!l.carburant || ambigus[l.carburant]) return;
       var qte = n(l.quantite_bl_l);
+      if (ancre && ordreVisite[l.visite_id] === 'avant') { if (qte != null) dejaDansJaugeageL[l.carburant] = (dejaDansJaugeageL[l.carburant] || 0) + qte; return; }
       if (qte != null) volumes[l.carburant] = (volumes[l.carburant] || 0) + qte;
+      if (ancre && qte != null) {
+        var v = visites.filter(function (x) { return x.id === l.visite_id; })[0];
+        if (v) (visitesParCarburant[l.carburant] = visitesParCarburant[l.carburant] || []).push({ id: v.id, date_visite: v.date_visite, heure_fin: v.heure_fin || null });
+      }
     });
 
     return {
@@ -209,6 +242,10 @@
       visites: visites,
       visitesAmbigues: Array.from(visitesAmbigues),
       aDesVisites: true,
+      dejaDansJaugeageL: dejaDansJaugeageL,
+      ordreInconnu: ordreInconnu,
+      visitesParCarburant: visitesParCarburant,
+      receptionsParCarburant: receptionsParCarburant,
     };
   }
 
@@ -388,7 +425,7 @@
         Object.keys(cmd.carburants).forEach(function (c) {
           if (parCarburant[c]) return;
           var ligne = cmd.carburants[c];
-          if (!ligne || ligne.volumeL == null) return;
+          if (!ligne || ligne.volumeL == null || ligne.cloture === true) return;
           parCarburant[c] = {
             commandeId: cmd.id,
             volumeL: Number(ligne.volumeL),
@@ -412,7 +449,7 @@
       var base = await originalStockCommande(client, siteId, dateISO, horaires, fuseau, maintenant);
       if (!base || base.aucunReleve || !base.parCarburant || !base.sourceAncre || !base.sourceAncre.utiliseAujourdhui) return base;
 
-      var docs = await chargerLivraisonsDocumentaires(client, siteId, dateISO, dateSuivanteISO(dateISO));
+      var docs = await chargerLivraisonsDocumentaires(client, siteId, dateISO, dateSuivanteISO(dateISO), { mesureLe: base.sourceAncre.mesureLe, origine: base.sourceAncre.origine });
       Object.keys(base.parCarburant).forEach(function (cle) {
         var r = base.parCarburant[cle];
         if (!r) return;
@@ -420,6 +457,7 @@
           r.stockAncreCommandeFiable = false;
           r.stockFiable = false;
           r.livraisonDocumentaireAmbigue = true;
+          if ((docs.ordreInconnu || {})[cle]) r.livraisonOrdreInconnu = true;
           return;
         }
         var livraison = Number(docs.volumes[cle]) || 0;
@@ -444,16 +482,26 @@
     CMD.evaluerCommandeCarburantSite = async function (client, siteId, options) {
       var base = await originalEvaluerCommandeSite(client, siteId, options);
       if (!base || base.ok === false || !base.parCarburant || !base.config) return base;
-      if (!base.sourceAncreCommande || !base.sourceAncreCommande.utiliseAujourdhui) return base;
+      if (!base.sourceAncreCommande) return base;
+      var ancreCmd = base.sourceAncreCommande;
+      var ancreDuJour = !!ancreCmd.utiliseAujourdhui;
+      // Sans jaugeage du jour : l'ancre est le dernier relevé antérieur. Il n'y a rien à corriger sans date ni instant d'ancre.
+      if (!ancreDuJour && !(ancreCmd.dateISO && ancreCmd.dateISO < base.dateISO && ancreCmd.mesureLe)) return base;
 
       var dateISO = base.dateISO;
       var donnees = await Promise.all([
         chargerHistoriqueVentesQualifie(client, siteId, dateISO, 180),
         CMD.chargerJoursFeries(client, siteId),
         CMD.chargerCommandeEnCoursParCarburant(client, siteId),
-        chargerLivraisonsDocumentaires(client, siteId, dateISO, dateSuivanteISO(dateISO)),
+        chargerLivraisonsDocumentaires(client, siteId, ancreDuJour ? dateISO : ancreCmd.dateISO, dateSuivanteISO(dateISO), { mesureLe: ancreCmd.mesureLe, origine: ancreCmd.origine }),
+        CMD.chargerCommandesEnCours ? CMD.chargerCommandesEnCours(client, siteId) : Promise.resolve({ ok: false, lignes: [] }),
       ]);
-      var historique = donnees[0], joursFeriesISO = donnees[1], commandes = donnees[2], docsAujourdhui = donnees[3];
+      var historique = donnees[0], joursFeriesISO = donnees[1], commandes = donnees[2], docsAujourdhui = donnees[3], toutesCommandes = donnees[4];
+      if (!ancreDuJour) {
+        // Jour sans jaugeage : on ne recalcule que si une réception change le stock (ajoutée) ou si l'ordre est inconnu ; sinon base inchangée.
+        var change = Object.keys(base.parCarburant).some(function (k) { return (Number(docsAujourdhui.volumes[k]) || 0) > 0 || (docsAujourdhui.ordreInconnu || {})[k]; });
+        if (!change) return base;
+      }
       var evaluations = {};
       var capacites = {};
 
@@ -461,7 +509,10 @@
         var ancien = base.parCarburant[cle];
         var consommation = MC.moyenneRecente(historique, cle, dateISO, 14).moyenne;
         var commande = commandes[cle] || null;
-        var ouverture = ancien.jaugeageOuvertureL != null ? Number(ancien.jaugeageOuvertureL) : null;
+        var ouverture = ancreDuJour
+          ? (ancien.jaugeageOuvertureL != null ? Number(ancien.jaugeageOuvertureL) : null)
+          // Sans jaugeage du jour, l'ancre du chargeur est le dernier relevé net des ventes depuis (même formule que lui : jaugeage - ventes).
+          : (ancien.jaugeageOuvertureL != null && ancien.ventesDepuisJaugeageL != null ? Number(ancien.jaugeageOuvertureL) - Number(ancien.ventesDepuisJaugeageL) : null);
         var livraisonJour = Number(docsAujourdhui.volumes[cle]) || 0;
         var ambigu = !!(docsAujourdhui.ambigus.global || docsAujourdhui.ambigus[cle]);
         var stockAncre = ouverture != null && !ambigu ? ouverture + livraisonJour : ouverture;
@@ -471,6 +522,28 @@
         var anomalieExistante = facteurs.aucune_anomalie_majeure === false;
         var anomalieReception = !!docsAujourdhui.aRapprocher[cle];
         var limite = ancien.limiteRemplissageL;
+
+        // Réception enregistrée mais commande restée ouverte (rapprochement en échec) : les litres sont comptés UNE fois, par la réception.
+        // La commande due au plus tard aujourd'hui n'est donc pas ajoutée par le moteur ; la carte le dit. Une seule candidate et chronologie
+        // sûre : « non rapprochée » ; sinon « à vérifier ». Jamais les mêmes litres sur deux commandes.
+        var receptionNonRapprochee = null;
+        var volumeCommandeMoteur = commande ? commande.volumeL : 0;
+        if (commande && livraisonJour > 0 && !ambigu && commande.livraisonPrevueLe && String(commande.livraisonPrevueLe).slice(0, 10) <= dateISO) {
+          var visitesCle = (docsAujourdhui.visitesParCarburant && docsAujourdhui.visitesParCarburant[cle]) || [];
+          var pseudo = ((toutesCommandes && toutesCommandes.lignes) || []).filter(function (x) { return x.carburant === cle; }).map(function (x) {
+            var cs = {}; cs[cle] = { volumeL: x.volumeL, recus: (x.visitesRecues || []).map(function (id) { return { visiteId: id }; }) }; return { id: x.commandeId, statut: x.statut, proposee_le: x.proposeeLe, carburants: cs };
+          });
+          var choix = (visitesCle.length === 1 && CMD.choisirRapprochementReception)
+            ? CMD.choisirRapprochementReception({ commandes: pseudo, carburant: cle, instantReceptionISO: visitesCle[0].heure_fin, quantiteRecueL: livraisonJour, visiteId: visitesCle[0].id })
+            : { etat: 'a_verifier', motif: 'chronologie_incertaine' };
+          // Réception déjà portée par la commande (partielle ou rapprochée) : le solde reste une commande échue à vérifier, rien n'est écarté.
+          if (choix.etat === 'deja_appliquee') choix = null;
+          if (choix) receptionNonRapprochee = {
+            etat: choix.etat === 'unique' ? 'non_rapprochee' : 'a_verifier', motif: choix.motif || null,
+            commandeLe: commande.livraisonPrevueLe, receptionLe: visitesCle[0] ? visitesCle[0].date_visite : dateISO, receptionHeureFin: visitesCle[0] ? visitesCle[0].heure_fin : null, livraisonL: livraisonJour,
+          };
+          if (choix) volumeCommandeMoteur = 0;
+        }
 
         var argsRecalcul = {
           carburant: cle,
@@ -482,7 +555,8 @@
           limiteRemplissageL: limite,
           consommationMoyenneJour: consommation,
           historiqueParJour: historique,
-          commandeEnCoursVolumeL: commande ? commande.volumeL : 0,
+          commandeEnCoursVolumeL: volumeCommandeMoteur,
+          fuseauStationConnu: base.fuseauStationConnu,
           stockFiable: stockFiable,
           jaugeageOuvertureLe: ancien.jaugeageOuvertureLe,
           ventesDepuisJaugeageL: ancien.ventesDepuisJaugeageL,
@@ -493,9 +567,17 @@
         var recalcul = MC.evaluerCarburant(argsRecalcul);
         // DIR-4 (Q10, Q14) : second calcul du même moteur, sans la commande, seulement si elle n'est pas confirmée par le fournisseur.
         var sansCommande = null;
-        if (commande && commande.statut !== 'confirmee_fournisseur') {
+        if (commande && volumeCommandeMoteur > 0 && commande.statut !== 'confirmee_fournisseur') {
           try { sansCommande = MC.evaluerCarburant(Object.assign({}, argsRecalcul, { commandeEnCoursVolumeL: 0, commandeEnCoursLivraisonPrevueLe: null })); }
           catch (e) { console.error('P0, second calcul sans commande :', e); }
+        }
+
+        // COMMANDE-ECHUE (fiche 2.2) : « avec la livraison » = un SECOND appel du même moteur, la livraison forcée à aujourd'hui (le camion arrive
+        // après le jaugeage). Jamais une addition ou une soustraction de litres dans la page. Pas d'échéance du jour même pour cet appel.
+        var avecLivraison = null;
+        if (commande && volumeCommandeMoteur > 0 && recalcul.commandeEnCoursComptee && recalcul.commandeEnCoursComptee.motif === 'reception_a_verifier') {
+          try { avecLivraison = MC.evaluerCarburant(Object.assign({}, argsRecalcul, { commandeEnCoursLivraisonPrevueLe: dateISO, fuseauStationConnu: false })); }
+          catch (e) { console.error('P0, second calcul avec la livraison :', e); }
         }
 
         var stockEstimeMaintenant = ancien.stockEstimeMaintenantL;
@@ -504,6 +586,11 @@
         evaluations[cle] = Object.assign({}, ancien, recalcul, {
           limiteRemplissageL: limite,
           commandeEnCours: commande,
+          receptionNonRapprochee: receptionNonRapprochee,
+          livraisonDejaDansJaugeageL: Number((docsAujourdhui.dejaDansJaugeageL || {})[cle]) || 0,
+          livraisonOrdreInconnu: !!(docsAujourdhui.ordreInconnu || {})[cle],
+          receptionsOrdre: (docsAujourdhui.receptionsParCarburant || {})[cle] || [],
+          jaugeageMesureLe: ancreCmd.mesureLe || null,
           consommationMoyenneJour: consommation,
           stockEstimeMaintenantL: stockEstimeMaintenant,
           stockFiable: stockFiable,
@@ -512,6 +599,7 @@
           livraisonDocumentaireAmbigue: ambigu,
           qualiteHistoriqueP0: true,
           evaluationSansCommande: sansCommande,
+          evaluationAvecLivraison: avecLivraison,
         });
 
         capacites[cle] = recalcul.scenarioMaintenant && limite != null
@@ -528,6 +616,18 @@
       var sansCommandeGlobal = CMD.recommandationSansCommande
         ? CMD.recommandationSansCommande(evaluations, base.config, !base.modeFinDeMois, function (a) { return construireEvaluationGlobaleSecurisee(MC, a); })
         : null;
+      // Recommandation « avec la livraison » (seulement quand une commande est échue sans réception) : même construction globale, jamais mêlée à la principale.
+      var avecMap = {}, capsAvec = {}, aUnAvec = false;
+      Object.keys(evaluations).forEach(function (k) {
+        var e = evaluations[k], a = e && e.evaluationAvecLivraison;
+        if (a) { aUnAvec = true; avecMap[k] = Object.assign({}, e, a, { consommationMoyenneJour: e.consommationMoyenneJour }); capsAvec[k] = a.capaciteDisponibleL; }
+        else { avecMap[k] = e; if (e) capsAvec[k] = e.capaciteDisponibleL; }
+      });
+      var avecGlobal = null;
+      if (aUnAvec) {
+        try { avecGlobal = construireEvaluationGlobaleSecurisee(MC, { evaluationsParCarburant: avecMap, config: base.config, capacitesDisponiblesL: capsAvec, viserCamionComplet: !base.modeFinDeMois }); }
+        catch (e) { console.error('P0, recommandation avec la livraison :', e); }
+      }
       var inclus = globalSecurise.commandeRecommandee ? Object.keys(globalSecurise.commandeRecommandee.volumes || {}) : null;
       var causes = MC.resumerCausesConfirmationCommande(evaluations, inclus);
       var etatConfirmation = MC.etatConfirmationCommande({
@@ -552,6 +652,7 @@
       return Object.assign({}, base, globalSecurise, {
         parCarburant: evaluations,
         commandeRecommandeeSansCommande: sansCommandeGlobal,
+        commandeRecommandeeAvecLivraison: avecGlobal ? (avecGlobal.commandeRecommandee || { volumes: {}, total: 0 }) : null,
         lectureCommandesOk: base.lectureCommandesOk !== false && !(commandes && commandes.__erreurLecture),
         causesAConfirmer: causes,
         etatConfirmationCommande: etatConfirmation,
@@ -568,6 +669,7 @@
       actif: true,
       doctrine: 'ouverture_plus_bl_sans_decoupage_intrajournalier',
       chargerLivraisonsDocumentaires: chargerLivraisonsDocumentaires,
+      ordreVisiteJaugeage: ordreVisiteJaugeage,
       chargerHistoriqueVentesQualifie: chargerHistoriqueVentesQualifie,
     };
     INSTALLE = true;
