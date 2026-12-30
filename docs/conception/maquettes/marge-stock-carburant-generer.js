@@ -91,6 +91,7 @@ function rubrique(id, ouvertureAide) {
     + '<div class="filet-plein"></div>'
     + '<div class="rub-corps"><div class="barre"><div class="periode-bar rub-periodes" role="group" aria-label="Période">' + barre + '</div><div class="dates num">1–28 déc. 2026 · Données fictives</div></div>'
     + '<div class="deux">' + (carteGauche() + carteDroite(id)).replace(/\{id\}/g, id) + '</div>'
+    + '<p class="aide-rub">Prix sans taxe : la marge est la différence entre le prix de vente et le coût d\'achat, avant remises fournisseur.</p>'
     + '<a class="pied" href="#"><span>Tarifs et coût moyen du stock</span><span aria-hidden="true">›</span></a></div></div>';
 }
 
@@ -151,6 +152,7 @@ const cssPropose = `
   .tab thead th:hover .bulle,.tab thead th:focus-within .bulle,.tab thead th.ouvert .bulle{display:block;}
   .lien{align-self:end; color:var(--cyan); font-size:13px; font-weight:600; text-decoration:none; min-height:44px; display:flex; align-items:center;}
   .pied{display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding:0 4px; min-height:48px; border-top:1px solid var(--hairline); color:var(--text-mid); text-decoration:none; font-size:13px; font-weight:600;}
+  .aide-rub{font-size:11.5px; line-height:1.5; color:var(--text-mid); margin-top:10px;}
   .pied span:last-child{color:var(--cyan);}
   .expl{font-size:12.5px; line-height:1.5; color:var(--text-mid); margin:8px 0;} .expl b{color:var(--text);}
   .conf td.num{text-align:right;} .boutons{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}

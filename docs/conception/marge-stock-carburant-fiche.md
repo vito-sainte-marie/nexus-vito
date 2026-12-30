@@ -55,7 +55,9 @@ Livrables : cette fiche, l'image de référence du gérant `docs/conception/maqu
 
 ### 1.5 HT, TTC, taxes, remises
 
-- **Rien dans le dépôt ne dit si `prix_carburants` (vente) et `cout_achat_par_litre` sont HT ou TTC.** Recherche de HT, TTC, taxe, TICPE dans les fichiers carburant et Pilotage : aucune mention (le dictionnaire de données ne parle de HT que pour l'import des références du magasin). **Une marge calculée avec un prix de vente TTC et un coût HT serait fausse d'un facteur de TVA.** C'est la question 1 du gérant (section 9) : tant qu'elle n'est pas tranchée, aucun écran ne doit afficher « marge ». DÉCLARÉ à confirmer : les prix à la pompe sont TTC, les factures fournisseur HT hors taxes carburant incluses.
+- **Réponse du gérant à la question 1 (transmise par Guardian, 8205378910) : « pas de taxe sur le carburant ».** Les prix de vente et les coûts d'achat saisis sont donc sur la **même base**, **aucune taxe à retrancher**, aucune conversion : marge = prix de vente moins coût. La question n'est plus bloquante. Pour mémoire, le dépôt ne disait rien de la base des prix (recherche de HT, TTC, taxe, TICPE dans les fichiers carburant et Pilotage : aucune mention). L'indice que Guardian avait relevé dans le tarif d'août (écart achat et vente du GO proche de 14 ct/L, laissant penser à des taxes incluses dans l'achat) est **levé par la réponse du gérant**.
+- **Phrase fixe de l'aide de la rubrique (PROPOSÉE, courte)** : « Prix sans taxe : la marge est la différence entre le prix de vente et le coût d'achat, avant remises fournisseur. » Elle figure sous les deux cartes dans la maquette.
+- **Ce que la réponse change dans le reste de la fiche (vérifié)** : rien dans les calculs. Le cas de recette, les effets Vente, Achat, Volume, les périodes et les 19 épreuves décrites ne contenaient aucune conversion HT ou TTC. `deduirePrixDuMois` retrouve le prix à partir du montant de la piste et des litres : c'est le prix de vente tel que saisi, donc sur la même base que le coût, sans taxe. Les seuls endroits qui en dépendaient étaient la condition « sans réponse, pas de rubrique » (retirée), le risque de la section 8 (reformulé) et la ligne de la section 5 (mise à jour). Les questions 2 et suivantes restent ouvertes chez le gérant, non tranchées ici.
 - Remises fournisseur, ristournes de fin d'année : non modélisées. La marge est « avant remises ». À écrire dans l'aide.
 
 ### 1.6 Économie du stock aujourd'hui, ce qui est réutilisé, ce qui change
@@ -172,7 +174,7 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 |---|---|---|
 | Historique du prix de vente | un seul prix, écrasé | **retrouvé à partir des quarts** (1.10), confirmé par le gérant, puis lignes datées par le chemin de #788 ; aucune ressaisie |
 | **Coûts d'achat de septembre à décembre** | **un seul tarif par carburant (août), figé sur toutes les réceptions** (constat Guardian, la seule vraie lacune) | tableau de reprise du gérant (#788, section 6.1, quinze lignes au plus), puis revalorisation des réceptions (#788, section 6.2, lot D, écriture sensible avec trace) |
-| HT ou TTC | non dit | une décision du gérant, puis une phrase fixe à l'écran ; aucune saisie |
+| HT ou TTC | **réponse du gérant : pas de taxe sur le carburant** | rien à saisir ni à convertir ; la phrase fixe de l'aide le dit (1.5) |
 | Coût du stock initial | pas de coût | on reprend le coût de la première livraison coûtée, marqué estimé ; une correction éventuelle se saisit une fois, au point zéro |
 | Livraisons sans coût | coût manquant sur la ligne | le coût vient du tarif actif (trigger existant) ; les lignes d'août restent à revaloriser (#788, section 6) |
 | Ordre dans un quart | heure de visite connue, heure de vente non | rien à saisir : la borne d'incertitude est calculée et affichée |
@@ -230,12 +232,12 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 ## 8. Droits, risque et retour arrière
 
 - Lecture seule, aucune écriture : la rubrique lit `audits_caisse`, `carburant_tarifs_achat`, réceptions. Droit de lire `audits_caisse` : manager et gérant du site (migration `20260914210000` l.160-175), c'est le public de la page. NON PROUVÉ pour un employé.
-- Risque principal : afficher une marge fausse (HT/TTC, prix de vente passé inconnu) et la prendre pour une mesure. Garde : aucune marge sans tarif de vente à la date ; HT/TTC écrit à l'écran.
+- Risque principal : afficher une marge fausse (prix de vente passé inconnu, coûts d'achat non revalorisés) et la prendre pour une mesure. Garde : aucune marge sans tarif de vente à la date ; marge indisponible tant que les coûts ne sont pas valorisés ; la base des prix (sans taxe) est dite dans l'aide.
 - Retour arrière : la rubrique est un bloc ajouté ; retirer le bloc et son moteur ne touche ni Brief ni Rapport ni la commande.
 
 ## 9. Questions pour le gérant (avec recommandation)
 
-1. Les prix de vente et les coûts d'achat saisis sont-ils HT ou TTC ? **Recommandation : tout en HT hors taxe carburant, ou tout TTC ; l'écran le dit.** Sans réponse, pas de rubrique. **Indice de Guardian (indice seulement, la réponse revient au gérant)** : dans le tarif d'août, l'écart entre l'achat et la vente du GO est proche de la référence de 14 ct/L, ce qui laisse penser que le prix d'achat saisi inclut déjà les taxes carburant.
+1. Les prix de vente et les coûts d'achat saisis sont-ils HT ou TTC ? **RÉPONDUE par le gérant : « pas de taxe sur le carburant »** (Guardian, 8205378910). Même base, aucune taxe à retrancher, marge = vente moins coût, sans conversion ; plus bloquante. L'ancien indice sur le tarif d'août est levé.
 2. Faut-il attendre #788 et la reprise d'août à décembre avant d'ouvrir la rubrique ? **Recommandation : oui pour toute période avant la première date du nouvel historique ; ouvrir avant avec « historique depuis le … ».**
 3. Livraison dans un quart : prendre le CMP d'avant ou celui d'après ? **Recommandation : d'avant, avec « estimée ».**
 4. Livraison sans coût : l'écarter de la marge ou estimer ? **Recommandation : CMP d'avant, comptée et signalée.**
@@ -251,7 +253,7 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 ## 10. Ce que je n'ai pas prouvé
 
 - Aucune base lue, aucune Production lue : toutes les données sont fictives ; DÉCLARÉ : une ligne de tarif par carburant, d'août.
-- HT ou TTC : introuvable dans le dépôt.
+- HT ou TTC : tranché par le gérant (pas de taxe) ; non vérifiable dans le dépôt, qui n'en dit rien.
 - L'ordre des livraisons de nuit contre la date du quart.
 - Le rendu réel dans la page (la maquette est mesurée avec le CSS de Pilotage lu, hors de la page) et sur un vrai appareil.
 - La performance d'une lecture douze mois de `audits_caisse` (limite de 1 000 lignes à vérifier : douze mois à deux quarts font environ 730 lignes, un site de plus de deux quarts dépasserait).
