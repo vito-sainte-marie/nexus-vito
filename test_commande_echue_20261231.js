@@ -401,9 +401,13 @@ ep('27. la page Réception rapproche par la règle unique du chargeur (rapproche
   const base = { moteur: MOTEUR, core: CORE, p0: P0, aff: AFF, reception: lire('NEXUS-Carburant-Reception-v1.html') };
   base23 = base;
   let n = 0, m = 0;
-  for (const e of EPREUVES) {
-    await e.preuve(base); n++;
-    for (const mut of e.mutants) {
+  // Deux parties, chacune sous le délai de 30 s de run-tests.js : les épreuves de la règle (défaut), puis la non-régression lourde (16, 23, 25) lancées une par une par test_commande_echue_nonregression_*_20261231.js.
+  const LOURDES = [16, 23, 25];
+  const CHOIX = (process.env.CE_PARTIE || '').split(',').filter(Boolean); // « 16 » : épreuve et mutants ; « 16p » : l'épreuve seule ; « 16m » : les mutants seuls
+  for (const e of EPREUVES.filter(x => { const k = parseInt(x.titre, 10); return CHOIX.length ? CHOIX.some(c => parseInt(c, 10) === k) : LOURDES.indexOf(k) < 0; })) {
+    const k = parseInt(e.titre, 10), jetons = CHOIX.filter(c => parseInt(c, 10) === k), seule = jetons.some(c => /p$/.test(c)), mutantsSeuls = jetons.some(c => /m$/.test(c));
+    if (!mutantsSeuls) { await e.preuve(base); n++; }
+    for (const mut of (seule ? [] : e.mutants)) {
       let rouge = false;
       try { const r = mut(base); if (r && typeof r.then === 'function') { const x = await r; if (x === 'rouge') rouge = true; else await e.preuve(x); } else await e.preuve(r); } catch (err) { if (/ancre absente/.test(String(err && err.message))) throw err; rouge = true; }
       assert.ok(rouge, 'mutant vivant : ' + e.titre); m++;
