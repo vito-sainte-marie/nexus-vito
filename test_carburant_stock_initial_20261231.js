@@ -87,8 +87,8 @@ function epreuves(src) {
 async function lecteur(src) {
   const W = { NexusCarburantsQualification: Q }; const D = O.chargerModule(src, W);
   const lignes = [
-    { id: 'l1', reference_id: 'r1', carburant: 'gnr', site: 'station-a', stock_reel: 3500, cout_initial_par_litre: 0.8, cout_initial_litres_confirmes: 1000, cout_initial_date: '2023-01-01', cout_initial_reference_piece: 'FACT-FICTIVE-1' },
-    { id: 'l2', reference_id: 'r2', carburant: 'gnr', site: 'station-a', stock_reel: 3000, cout_initial_par_litre: 0.9, cout_initial_litres_confirmes: 500, cout_initial_date: '2023-01-01', cout_initial_reference_piece: 'FACT-FICTIVE-2' },
+    { id: 'l1', reference_id: 'r1', carburant: 'gnr', site: 'station-a', stock_reel: 3500, cout_initial_par_litre: 0.8, cout_initial_litres_confirmes: 1000, cout_initial_date: '2026-10-20', cout_initial_reference_piece: 'FACT-FICTIVE-1' },
+    { id: 'l2', reference_id: 'r2', carburant: 'gnr', site: 'station-a', stock_reel: 3000, cout_initial_par_litre: 0.9, cout_initial_litres_confirmes: 500, cout_initial_date: '2026-10-20', cout_initial_reference_piece: 'FACT-FICTIVE-2' },
     { id: 'l3', reference_id: 'r1', carburant: 'go', site: 'station-b', stock_reel: 100, cout_initial_par_litre: 1, cout_initial_litres_confirmes: 100, cout_initial_date: null, cout_initial_reference_piece: null },
     { id: 'l4', reference_id: 'r1', carburant: 'sp95', site: 'station-a', stock_reel: 100, cout_initial_par_litre: null, cout_initial_litres_confirmes: null, cout_initial_date: null, cout_initial_reference_piece: null },
   ];

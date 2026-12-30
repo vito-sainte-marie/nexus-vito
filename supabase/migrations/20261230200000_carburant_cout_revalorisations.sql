@@ -258,7 +258,7 @@ declare
   v_statut text;
   v_t public.carburant_tarifs_achat%rowtype;
 begin
-  if p_cout is null or p_cout < 0 then raise exception 'cout_invalide' using errcode = 'P0001'; end if;
+  if (p_cout is null and p_source is distinct from 'retour') or p_cout < 0 then raise exception 'cout_invalide' using errcode = 'P0001'; end if;
   if btrim(coalesce(p_lot, '')) = '' or btrim(coalesce(p_auteur, '')) = '' or btrim(coalesce(p_motif, '')) = '' then raise exception 'lot_auteur_motif_obligatoires' using errcode = 'P0001'; end if;
   if p_source is null or p_source not in ('facture', 'retour', 'tarif') then raise exception 'source_invalide' using errcode = 'P0001'; end if;
   if p_source = 'facture' and btrim(coalesce(p_reference_piece, '')) = '' then raise exception 'reference_piece_obligatoire' using errcode = 'P0001'; end if;
@@ -273,7 +273,7 @@ begin
   if exists (select 1 from public.carburant_cout_revalorisations where lot = p_lot and cible_type = 'ligne_reception' and ligne_id = p_ligne_id) then
     return jsonb_build_object('statut', 'deja_fait', 'ligne_id', p_ligne_id);
   end if;
-  if v_l.cout_achat_par_litre is not distinct from p_cout and v_l.prix_achat_source_id is not distinct from p_tarif_id and v_l.prix_achat_override is not distinct from (p_tarif_id is null) then
+  if v_l.cout_achat_par_litre is not distinct from p_cout and v_l.prix_achat_source_id is not distinct from p_tarif_id and v_l.prix_achat_override is not distinct from (p_tarif_id is null and p_cout is not null) then
     return jsonb_build_object('statut', 'egal', 'ligne_id', p_ligne_id);
   end if;
   perform set_config('nexus.revalorisation_lot', p_lot, true);
@@ -283,8 +283,8 @@ begin
   perform set_config('nexus.revalorisation_reference_piece', coalesce(p_reference_piece, ''), true);
   perform set_config('nexus.revalorisation_reference_tarif', coalesce(p_reference_tarif, ''), true);
   update public.carburant_reception_visite_lignes
-     set cout_achat_par_litre = p_cout, prix_achat_source_id = p_tarif_id, prix_achat_override = (p_tarif_id is null),
-         prix_achat_override_motif = case when p_tarif_id is null then p_motif else null end, cout_saisi_par = p_auteur, cout_saisi_le = now()
+     set cout_achat_par_litre = p_cout, prix_achat_source_id = p_tarif_id, prix_achat_override = (p_tarif_id is null and p_cout is not null),
+         prix_achat_override_motif = case when p_tarif_id is null and p_cout is not null then p_motif else null end, cout_saisi_par = p_auteur, cout_saisi_le = now()
    where id = p_ligne_id and site = p_site;
   perform set_config('nexus.revalorisation_lot', '', true);
   perform set_config('nexus.revalorisation_auteur', '', true);
@@ -296,7 +296,7 @@ begin
 end $fn$;
 
 create or replace function public.carburant_poser_tarif_lot(
-  p_site text, p_carburant text, p_date_effet date, p_prix_achat numeric, p_prix_vente numeric, p_reference_tarif text, p_lot text, p_auteur text, p_source text, p_motif text)
+  p_site text, p_carburant text, p_date_effet date, p_prix_achat numeric, p_prix_vente numeric, p_reference_tarif text, p_lot text, p_auteur text, p_source text, p_motif text, p_source_type text)
 returns jsonb
 language plpgsql
 volatile
@@ -306,7 +306,7 @@ as $fn$
 declare
   v_prec public.carburant_tarifs_achat%rowtype;
   v_vente numeric := p_prix_vente;
-  v_type text := 'facture_fournisseur';
+  v_type text := coalesce(p_source_type, 'facture_fournisseur');
   v_id uuid;
 begin
   if p_carburant is null or p_carburant not in ('go', 'sp95', 'gnr') then raise exception 'carburant_invalide' using errcode = 'P0001'; end if;
@@ -325,13 +325,13 @@ begin
     if v_vente is null then v_vente := v_prec.prix_vente_par_litre;
     elsif v_prec.prix_vente_par_litre is not null and v_prec.prix_vente_par_litre is distinct from v_vente then raise exception 'prix_de_vente_existant_different' using errcode = 'P0001'; end if;
   end if;
-  if p_source = 'retour' then v_type := v_prec.source_type; end if;
+  if v_type not in ('facture_fournisseur', 'bareme', 'saisie_manager', 'autre') then raise exception 'source_type_invalide' using errcode = 'P0001'; end if;
   perform set_config('nexus.revalorisation_lot', p_lot, true);
   perform set_config('nexus.revalorisation_auteur', p_auteur, true);
   perform set_config('nexus.revalorisation_source', p_source, true);
   perform set_config('nexus.revalorisation_motif', p_motif, true);
   insert into public.carburant_tarifs_achat (site, carburant, date_effet, prix_achat_par_litre, prix_vente_par_litre, source_type, source_reference)
-  values (p_site, p_carburant, p_date_effet, p_prix_achat, v_vente, v_type, case when p_source = 'retour' then v_prec.source_reference else p_reference_tarif end)
+  values (p_site, p_carburant, p_date_effet, p_prix_achat, v_vente, v_type, case when p_source = 'retour' then coalesce(nullif(btrim(p_reference_tarif), ''), v_prec.source_reference) else p_reference_tarif end)
   returning id into v_id;
   perform set_config('nexus.revalorisation_lot', '', true);
   perform set_config('nexus.revalorisation_auteur', '', true);
@@ -387,7 +387,7 @@ revoke all on function public.carburant_cout_revalorisation_ligne() from public,
 revoke all on function public.carburant_cout_revalorisation_stock() from public, anon, authenticated, service_role;
 revoke all on function public.carburant_cout_revalorisation_tarif() from public, anon, authenticated, service_role;
 revoke all on function public.carburant_revaloriser_ligne(text, uuid, numeric, uuid, text, text, text, text, text, text) from public, anon, authenticated, service_role;
-revoke all on function public.carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text) from public, anon, authenticated, service_role;
+revoke all on function public.carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.carburant_poser_stock_initial(text, uuid, numeric, numeric, date, text, text, text, text, text) from public, anon, authenticated, service_role;
 
 commit;

@@ -21,7 +21,7 @@ drop trigger if exists carburant_cout_revalorisation_tarif on public.carburant_t
 drop trigger if exists carburant_cout_revalorisation_stock_maj on public.carburant_stock_reference_lignes;
 drop trigger if exists carburant_cout_revalorisation_stock_ins on public.carburant_stock_reference_lignes;
 drop function if exists public.carburant_revaloriser_ligne(text, uuid, numeric, uuid, text, text, text, text, text, text);
-drop function if exists public.carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text);
+drop function if exists public.carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text, text);
 drop function if exists public.carburant_poser_stock_initial(text, uuid, numeric, numeric, date, text, text, text, text, text);
 drop function if exists public.carburant_cout_revalorisation_ligne();
 drop function if exists public.carburant_cout_revalorisation_stock();
