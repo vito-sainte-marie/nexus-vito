@@ -30,6 +30,8 @@ const AUJ = '2026-12-30';
 const CAS_B = (m) => ({ etatGlobal: 'moment_ideal', lecture: { ok: true, lignes: [CMD({ statut: 'validee', livraisonPrevueLe: '2027-01-01' })] }, volumes: { sp95: 13000 }, dateEffective: '2026-12-29', livraisonISO: '2026-12-30', feries: ['2027-01-01'],
   pont: { anticipation: true, jourConseilleISO: '2026-12-29', livraisonConseilleeISO: '2026-12-30', livraisonDernierISO: '2026-12-31', livraisonApresPontISO: '2027-01-04', dernierJourCommandeISO: '2026-12-30' },
   motif: 'Commander maintenant évite de passer sous la réserve (marge estimée si vous attendez : 0.1 j).', comptees: { sp95: { comptee: false, motif: 'livraison_apres_scenario', volumeL: 8000, livraisonPrevueLe: '2027-01-01' } } });
+// Palier « commander » ou « sécurité » avec une commande de 8 000 L échue le 28/12 que le moteur compte (valeurs fictives).
+const ECHUE_CARTE = (m, etat) => ({ etatGlobal: etat, volumes: { sp95: 13000 }, dateEffective: '2026-12-29', lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-28' })] }, comptees: { sp95: { comptee: true, motif: 'comptee', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } }, aff: m.aff });
 const EPREUVES = [
   // ---------- cadre : le moteur ne change pas ----------
   ['1. le moteur de commande est identique à production 96be5579 (fichier entier)', (m) => { assert.strictEqual(sha(m.moteur), EMPREINTES.fichier); }, { moteur: MOTEUR }, (m) => ({ moteur: m.moteur + '\n// modifié' })],
@@ -314,6 +316,42 @@ const EPREUVES = [
     const carte = norm(rendre(m.page, { ...CAS_B(m), lecture: o.lecture, comptees: o.comptees, aff: m.aff }));
     assert.strictEqual(carte.split('Vérifiez si le camion').length - 1, 1, 'une seule alerte aussi dans la carte'); assert.ok(carte.indexOf('Vérifiez si le camion') < carte.indexOf('Dernier créneau avant le') && !carte.includes('SP95 · Commander'), 'carte : alerte avant le créneau, aucune consigne présentée comme fiable');
   }, { aff: AFF, page: PAGE }, (m) => ({ aff: un(m.aff, "if (l.echueComptee) { l.phrase = ''; l.marque = null; }", "") })],
+
+  // ---------- DIR-4-bis : palier « commander » et palier « sécurité » avec une commande échue comptée ----------
+  ['45. palier « commander », commande échue comptée : badge « À confirmer », jamais « Commander aujourd\'hui » ni « Agir », quantité dans « Voir les calculs »', (m) => {
+    const complet = norm(rendre(m.page, ECHUE_CARTE(m, 'moment_ideal'))), html = complet.slice(0, complet.indexOf('Voir les calculs')); // carte visible, avant « Voir les calculs » (le détail par carburant garde son libellé)
+    assert.ok(html.includes('À confirmer')); assert.ok(!html.includes('Commander aujourd\'hui')); assert.ok(!/À faire : agir|data-cp-agir|Commande à passer aujourd/.test(html), 'aucune pastille Agir');
+    assert.ok(complet.indexOf('13 000 L', html.length) > html.length, 'quantité conservée dans Voir les calculs');
+    assert.ok(!html.includes('13 000 L'), 'quantité absente de la carte visible');
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "badgeEtatCommandeHTML = (stCarteCle.action ? aConfirmer :", "badgeEtatCommandeHTML = (false ? aConfirmer : htmlEtatCommande(cleAffiche, { libelle: badgeLibelle }) +") })],
+  ['46. palier « sécurité », commande échue comptée : « Risque de rupture » reste affiché, « À confirmer » s\'y ajoute, aucun bouton', (m) => {
+    const complet = norm(rendre(m.page, ECHUE_CARTE(m, 'securite'))), html = complet.slice(0, complet.indexOf('Voir les calculs'));
+    assert.ok(html.includes('Risque de rupture') && html.includes('À confirmer')); assert.ok(!html.includes('Préparer ma commande') && !html.includes('Voir la fiche de commande'));
+    assert.ok(complet.indexOf('13 000 L', html.length) > html.length);
+  }, { page: PAGE }, (m) => ({ page: un(m.page, ": htmlEtatCommande(cleAffiche, { libelle: badgeLibelle }) + ' ' + aConfirmer) + verifier;", ": aConfirmer) + verifier;") })],
+  ['47. aucun bouton qui ouvre la commande quand la livraison comptée est échue : texte « Vérifiez d\'abord la réception du 28/12. » à la place (palier commander et palier sécurité)', (m) => {
+    for (const et of ['moment_ideal', 'securite']) {
+      const html = norm(rendre(m.page, ECHUE_CARTE(m, et)));
+      assert.ok(html.includes('Vérifiez d\'abord la réception du 28/12.') && !html.includes('Préparer ma commande') && !html.includes('btnPreparerCommande') && !html.includes('data-cp-agir'), et);
+      assert.ok(!/[\u2014\u2013]/.test(html.slice(html.indexOf('Vérifiez d\'abord'), html.indexOf('Vérifiez d\'abord') + 60)), 'pas de tiret long');
+    }
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "const boutonHTML = ctx.commandeRecommandee && echuPassees.length", "const boutonHTML = false && ctx.commandeRecommandee && echuPassees.length") })],
+  ['48. cas voisins : échue NON comptée, lecture en échec et deux carburants dont un seul échu', (m) => {
+    const noncomptee = norm(rendre(m.page, { ...ECHUE_CARTE(m, 'moment_ideal'), comptees: { sp95: { comptee: false, motif: 'livraison_apres_scenario', volumeL: 8000, livraisonPrevueLe: '2026-12-28' } } }));
+    assert.ok(noncomptee.includes('Commander aujourd\'hui') && noncomptee.includes('Préparer ma commande') && !noncomptee.includes('Vérifiez d\'abord'), 'échue non comptée : rien ne change');
+    const deux = norm(rendre(m.page, { ...ECHUE_CARTE(m, 'moment_ideal'), lecture: { ok: true, lignes: [CMD({ livraisonPrevueLe: '2026-12-28' }), CMD({ carburant: 'go', volumeL: 4000, livraisonPrevueLe: '2027-01-04' })] }, comptees: { sp95: { comptee: true, motif: 'comptee', volumeL: 8000, livraisonPrevueLe: '2026-12-28' }, go: { comptee: false, motif: 'livraison_apres_scenario', volumeL: 4000, livraisonPrevueLe: '2027-01-04' } } }));
+    assert.ok(deux.includes('Vérifiez d\'abord la réception du 28/12.') && !deux.includes('04/01'), 'seule la date de la commande échue est citée');
+    const echec = norm(rendre(m.page, { ...ECHUE_CARTE(m, 'moment_ideal'), lecture: { ok: false, lignes: [] } }));
+    assert.ok(echec.includes('Impossible de lire') && !echec.includes('Vérifiez d\'abord'), 'lecture en échec : message seul');
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "const echuPassees = livraisonsPasseeComptees(ctx);", "const echuPassees = [{ dateISO: '2026-12-28' }];") })],
+  ['49. carte « À confirmer » (livraison comptée échue) : « Commander maintenant… » n\'est jamais seul, il est préfixé par « Si le camion n\'est pas passé : » ; aucune autre incitation à commander', (m) => {
+    for (const et of ['moment_ideal', 'securite']) {
+      const complet = norm(rendre(m.page, { ...ECHUE_CARTE(m, et), motif: 'Commander maintenant évite de passer sous la réserve (marge estimée si vous attendez : 0.1 j).' })), html = complet.slice(0, complet.indexOf('Voir les calculs'));
+      assert.ok(html.includes('Si le camion n\'est pas passé : commander maintenant évite de passer sous la réserve') && html.includes('0,1 j'), et);
+      assert.ok(!/Commander maintenant/.test(html), 'aucun « Commander maintenant » sans préfixe');
+      assert.ok(!/À commander|Commande recommandée|Commander aujourd|Commander \d|Commande à passer|SP95 · Commander/.test(html), 'aucune autre incitation : ' + et);
+    }
+  }, { page: PAGE }, (m) => ({ page: un(m.page, "const pourquoiTxt = livraisonsPasseeComptees(ctx).length && /^Commander/", "const pourquoiTxt = false && /^Commander/") })],
 ];
 
 // ---------- carte rendue par le VRAI renderCommandeCarburant extrait de la page ----------
@@ -326,7 +364,7 @@ function rendre(page, o) {
   const etat = script.match(/const escCP = [^\n]*\n/)[0] + '\nfunction iconeModuleCP(id, taille, ancien) { return ancien; }\n' + script.slice(script.indexOf('function actionCarteCommande('), j);
   const src = [cst('COURT_CARBURANT', '{', '}'), cst('NOM_CARBURANT', '{', '}'), cst('ETAT_COMMANDE_STYLE', '{', '}'), corpsP('fmtL'), corpsP('formaterDateFrCourt'), cst('JOURS_SEMAINE_FR', '[', ']'), corpsP('formaterDateFrAvecJour'),
     "let FUSEAU_STATION = 'Europe/Paris';", corpsP('formaterDateHeureFr'), 'let CONTROLE_CTX = null;', 'let COMMANDES_LECTURE = null; let VERSIONS_RELEVE = null;', corpsP('formaterCouvertureEstimeeTexte'), cst('NIVEAU_FIABILITE_BADGE', '{', '}'), corpsP('construireBlocFiabilite'),
-    corpsP('groupesDatesConsecutives'), corpsP('construireBlocPontHTML'), corpsP('lectureCommandesDe'), corpsP('livraisonsPasseeComptees'), corpsP('consigneFiableCP'), corpsP('heureCP'), corpsP('dateCarteCP'), corpsP('livraisonHorsCalendrierCP'), corpsP('alerteEchueHTML'), corpsP('detailCommandesCalculsHTML'), corpsP('blocCommandesEnCoursHTML'), corpsP('blocDeuxCasHTML'), corpsP('rienAFaireAutoriseCP'), corpsP('badgeRienAFaireHTML'), corpsP('texteMargeCP'), corpsP('renderCommandeCarburant'),
+    corpsP('groupesDatesConsecutives'), corpsP('construireBlocPontHTML'), corpsP('lectureCommandesDe'), corpsP('livraisonsPasseeComptees'), corpsP('consigneFiableCP'), corpsP('texteVerifierReceptionCP'), corpsP('heureCP'), corpsP('dateCarteCP'), corpsP('livraisonHorsCalendrierCP'), corpsP('alerteEchueHTML'), corpsP('detailCommandesCalculsHTML'), corpsP('blocCommandesEnCoursHTML'), corpsP('blocDeuxCasHTML'), corpsP('rienAFaireAutoriseCP'), corpsP('badgeRienAFaireHTML'), corpsP('texteMargeCP'), corpsP('renderCommandeCarburant'),
     'globalThis.__test = { renderCommandeCarburant, poser(l) { COMMANDES_LECTURE = l; } };'].join('\n');
   const zone = { _h: '', set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; }, addEventListener() {}, querySelectorAll() { return []; } };
   const sb = { console, Intl, document: { getElementById: id => (id === 'commandeCarburantZone' ? zone : null) }, NexusCarburantCommandeMoteur: M, NexusCarburantCommandeAffichage: A(o.aff) };

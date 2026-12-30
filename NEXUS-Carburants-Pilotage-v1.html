@@ -2800,6 +2800,11 @@ function htmlEtatCommande(cle, opts) {
       return Mo.estJourLivraisonPossible(dateISO, ctx.config, (ctx.joursFeriesISO || []).concat(ctx.fermeturesAVenirISO || [])) === false;
     };
   }
+  // DIR-4-bis : « Vérifiez d'abord la réception du 28/12 » (dates réelles des commandes échues comptées par le moteur).
+  function texteVerifierReceptionCP(passees) {
+    const d = [...new Set(passees.map(p => String(p.dateISO).slice(8, 10) + '/' + String(p.dateISO).slice(5, 7)))];
+    return d.length === 1 ? "Vérifiez d'abord la réception du " + d[0] + '.' : "Vérifiez d'abord les réceptions du " + d.slice(0, -1).join(', ') + ' et du ' + d[d.length - 1] + '.';
+  }
   function consigneFiableCP(ctx) { return lectureCommandesDe(ctx).ok && livraisonsPasseeComptees(ctx).length === 0; }
   function lectureCommandesDe(ctx) {
     // COMMANDES_LECTURE vaut { ok:false } quand la lecture a échoué (jamais « aucune commande ») ; avant toute lecture, rien n'est conclu.
@@ -2940,8 +2945,10 @@ function htmlEtatCommande(cle, opts) {
     const motifPrincipal = !refImpossible && evRef && evRef.attente && evRef.attente.motif ? evRef.attente.motif : null;
     const motifOptim = (ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null);
     // Nombres de jours du motif (écrit par le moteur) : virgule décimale et signe moins, dans la carte seulement.
-    const pourquoiTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
+    const pourquoiBrutTxt = [motifPrincipal, motifOptim].filter(Boolean).join(' ').replace(/(-?)(\d+)\.(\d) j\b/g, (m, sg, e, d) => (sg ? '\u2212' : '') + e + ',' + d + ' j')
       || (motifOptim ? motifOptim : 'Recommandation calculée à partir du stock actuel, de la consommation prévue et du calendrier de livraison.');
+    // DIR-4-bis : livraison comptée échue (carte « À confirmer ») : la phrase du moteur ne se lit jamais comme une consigne de commander.
+    const pourquoiTxt = livraisonsPasseeComptees(ctx).length && /^Commander/.test(pourquoiBrutTxt) ? "Si le camion n'est pas passé : " + pourquoiBrutTxt.charAt(0).toLowerCase() + pourquoiBrutTxt.slice(1) : pourquoiBrutTxt;
 
     // Décision lisible en une seconde (25/08/2026, retour de Frédéric) —
     // date limite de commande et date de livraison affichées SÉPARÉMENT,
@@ -3185,7 +3192,11 @@ function htmlEtatCommande(cle, opts) {
         ? `<div class="section-note" style="margin:6px 0 0; padding:0;">${escCP((ctx.optimisation && ctx.optimisation.motif && !ctx.optimisation.motifGenerique ? ctx.optimisation.motif : null))}</div>`
         : '');
 
-    const boutonHTML = ctx.commandeRecommandee && etatConfirmationDe(ctx) !== 'confirmee'
+    // DIR-4-bis : livraison comptée échue sans réception : aucun bouton ni lien qui ouvre la commande, mais un texte toujours lisible (un bouton désactivé serait sauté par le clavier et les lecteurs d'écran, et peu lisible).
+    const echuPassees = livraisonsPasseeComptees(ctx);
+    const boutonHTML = ctx.commandeRecommandee && echuPassees.length
+      ? '<div class="cp-cmd cp-cmd-erreur" role="status" data-cp-commande-bloquee>' + escCP(texteVerifierReceptionCP(echuPassees)) + '</div>'
+      : ctx.commandeRecommandee && etatConfirmationDe(ctx) !== 'confirmee'
       ? `<div style="margin-top:8px;"><a href="#" class="commande-lien-fiche" id="btnPreparerCommande" style="font-size:12px; color:var(--text-dim);">Voir la fiche de commande</a></div>`
       : ctx.commandeRecommandee
       ? `<button type="button" class="commande-cta-btn" id="btnPreparerCommande" style="background:${stAffiche.c}; color:var(--bg);">${iconeModuleCP('mod-reception-carburant', 16, '🚚')} Préparer ma commande →</button>`
@@ -3318,6 +3329,12 @@ function htmlEtatCommande(cle, opts) {
       // Rien à ouvrir : consigne écrite, sans aspect de bouton.
       badgeEtatCommandeHTML = htmlEtatCommande(cleAffiche, { libelle: badgeLibelle })
         + ((!stCarteCle.action && ctx.commandeRecommandee) ? ' ' + consigneCommandeAujourdhui() : '');
+    }
+    // DIR-4-bis : le badge n'invite jamais à commander quand une livraison comptée est à vérifier. « Risque de rupture » reste affiché, « À confirmer » s'y ajoute.
+    if (echuPassees.length) {
+      const aConfirmer = NexusBadgeEtat.gravite('a-verifier', { libelle: 'À confirmer' });
+      const verifier = actionCarte.type === 'verify' ? badgeEtatCommandeHTML.slice(badgeEtatCommandeHTML.indexOf(' <button')) : '';
+      badgeEtatCommandeHTML = (stCarteCle.action ? aConfirmer : htmlEtatCommande(cleAffiche, { libelle: badgeLibelle }) + ' ' + aConfirmer) + verifier;
     }
     const LIBELLE_ETAT_CONFIRMATION = {
       confirmee: { libelle: 'Confirmée', couleur: 'var(--green)', fond: 'var(--green-dim)' },
