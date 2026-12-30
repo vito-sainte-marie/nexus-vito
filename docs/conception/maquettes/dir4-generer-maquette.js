@@ -101,13 +101,25 @@ function phraseComptee(cc, livraisonScenarioISO) {
   if (cc.motif === 'date_inconnue') return 'Commande de ' + litres(cc.volumeL) + ' de SP95 sans date de livraison : elle n\'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.';
   return '';
 }
-const enTete = (badge, ok) => '<div class="tete"><span class="titre">Prochaine commande</span><span class="badge' + (ok ? ' ok' : '') + '">' + E(badge) + '</span></div>';
+// Libellés et couleurs des états : lus dans le code de production, jamais écrits à la main (Guardian, 8205642426).
+// ETAT_COMMANDE_STYLE (NEXUS-Carburants-Pilotage-v1.html) donne le libellé et le jeton de couleur de chaque état ; nexus-badge-etat.js donne la valeur du jeton en Nuit et en Jour.
+const PAGE_PILOTAGE = fs.readFileSync(path.join(RACINE, 'NEXUS-Carburants-Pilotage-v1.html'), 'utf8');
+const BADGE_JS = fs.readFileSync(path.join(RACINE, 'nexus-badge-etat.js'), 'utf8');
+const ETATS = {};
+for (const m of PAGE_PILOTAGE.slice(PAGE_PILOTAGE.indexOf('const ETAT_COMMANDE_STYLE = {'), PAGE_PILOTAGE.indexOf('const escCP', PAGE_PILOTAGE.indexOf('const ETAT_COMMANDE_STYLE = {'))).matchAll(/^\s{4}(\w+): \{ (gravite|action): (?:'([^']*)'|null), libelle: '((?:[^'\\]|\\.)*)', c: '(?:var\(--nbe-(\w+)\)|[^']*)'/gm)) ETATS[m[1]] = { type: m[2], libelle: m[4].replace(/\\'/g, "'"), jeton: m[5] || null };
+function jetons(sel) { const l = BADGE_JS.split('\n').find(x => x.includes(sel)); const o = {}; for (const m of l.matchAll(/--nbe-(\w[\w-]*):(#[0-9A-Fa-f]{3,6})/g)) o[m[1]] = m[2]; return o; }
+const JETONS_NUIT = jetons("':root{--nbe-"), JETONS_JOUR = jetons(':root[data-theme="jour"]');
+exiger(ETATS.confortable && ETATS.a_anticiper && ETATS.moment_ideal && ETATS.securite, 'les quatre états de ETAT_COMMANDE_STYLE sont lus dans la page de production');
+exiger(ETATS.securite.libelle === 'Risque de rupture' && ETATS.securite.jeton === 'critique' && ETATS.moment_ideal.libelle === "Commander aujourd'hui" && ETATS.moment_ideal.type === 'action' && ETATS.confortable.libelle === 'Rien à faire' && ETATS.a_anticiper.libelle === 'À surveiller', 'libellés et jetons des quatre états');
+exiger(JETONS_NUIT.critique && JETONS_JOUR.critique && JETONS_NUIT.accent && JETONS_JOUR['on-accent'], 'jetons de nexus-badge-etat.js lus pour Nuit et Jour');
+const badgeEtat = cle => { const e = ETATS[cle]; return '<span class="badge ' + (e.type === 'action' ? 'agir' : 'grav g-' + e.jeton) + '">' + E(e.libelle) + '</span>'; };
+const enTete = (badge, ok) => '<div class="tete"><span class="titre">Prochaine commande</span>' + (ETATS[badge] ? badgeEtat(badge) : '<span class="badge qual' + (ok ? ' ok' : '') + '">' + E(badge) + '</span>') + '</div>';
 
 function carteCommande(c, entree, confirmee) {
   const cc = c.avec.comptee;
   const titre = confirmee ? 'SP95 · Livraison du ' + dateLongue(cc.livraisonPrevueLe) + ' confirmée par le fournisseur.' : 'SP95 · Livraison du ' + dateLongue(cc.livraisonPrevueLe) + ' à confirmer';
   const compte = '<div class="l">' + E(phraseComptee(cc, c.avec.livraisonISO)) + '</div>';
-  const etat = c.avec.etat === 'securite' ? 'Sécurité' : (c.avec.etat === 'moment_ideal' ? 'Moment idéal' : 'À anticiper');
+  const etat = c.avec.etat;
   let corps;
   if (!confirmee && different(c, entree)) {
     const cas = deuxCas(c, entree);
@@ -142,10 +154,10 @@ function carteSansCommande(r, libelleEtat) {
 function carteWeekEnd() {
   const corps = '<div class="bloc"><div class="bt">Commande proposée : ' + E(litres(WE.volumeL)) + ' de SP95</div><div class="l fort">À commander ' + E(dateAvecJour(WE.dateEffective)) + ' avant ' + E(HEURE) + '</div><div class="l mid">Livraison prévue ' + E(dateAvecJour(WE.livraisonISO)) + '</div>'
     + '<div class="l mid">Elle couvre le week-end de fin de mois : avant ce lot, le même cas proposait ' + E(litres(WE_AVANT.volumeL)) + '.</div></div>';
-  return '<div class="carte">' + enTete('Moment idéal') + corps + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
+  return '<div class="carte">' + enTete('moment_ideal') + corps + '<button class="btn" aria-expanded="false">Voir les calculs</button></div>';
 }
 function calculs() {
-  return `<div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge ok">ouvert</span></div>
+  return `<div class="carte calculs"><div class="tete"><span class="titre">Voir les calculs</span><span class="badge qual ok">ouvert</span></div>
 <div class="bloc"><div class="bt">Commandes en cours</div>
 <div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
 <div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée pour les livraisons à partir du 1er janvier</div>
@@ -157,17 +169,18 @@ function calculs() {
 <div class="bloc"><div class="bt">Marge en jours</div><div class="l">GO : 6,4 j</div><div class="l">SP95 : marge confortable (calculée, plus de 30 jours)</div><div class="l mid">SP98 : Marge non calculable</div><div class="l mid">GNR : marge non affichée, calcul suspendu.</div>
 <div class="l">SP95 : marge estimée si vous attendez : −1,5 j (format de nexus-formats-fr.js, DIR-5b)</div></div></div>`;
 }
+function legende() { return '<div class="carte"><div class="tete"><span class="titre">Les quatre états</span></div><div class="bloc">' + ['confortable', 'a_anticiper', 'moment_ideal', 'securite'].map(k => '<div class="l">' + badgeEtat(k) + ' <span class="mid">état « ' + k + ' » du moteur</span></div>').join('') + '</div></div>'; }
 const ex = t => '<div class="ex">' + E(t) + '</div>';
 function jeu(classeTheme, classeLargeur, estMobile) {
   const a = ex('Exemple A : mercredi 30 décembre, 08 h, stock 7 000 L, 1 750 L par jour. Seul cas où les deux calculs diffèrent : deux cas.') + carteCommande(A, ENTREES.A, false);
   const b = ex('Exemple B : mardi 29 décembre, 08 h, stock 11 000 L, 3 500 L par jour. Le second calcul rend la même chose : une seule consigne.') + carteCommande(B, ENTREES.B, false);
-  const c = ex('Exemple C : mardi 29 décembre, 08 h, stock 6 000 L, 3 500 L par jour. Sécurité, même consigne avec ou sans la livraison.') + carteCommande(C, ENTREES.C, false);
+  const c = ex('Exemple C : mardi 29 décembre, 08 h, stock 6 000 L, 3 500 L par jour. État critique, même consigne avec ou sans la livraison.') + carteCommande(C, ENTREES.C, false);
   const cA = ex('Exemple A, livraison confirmée par le fournisseur : une seule consigne.') + carteCommande(A, ENTREES.A, true);
-  const d1 = ex('DIR-4d, volet 1 : mercredi 23 décembre, cuve de 12 000 L, 4 500 L par jour, pont de Noël. Messages écrits par le moteur.') + carteSansCommande(D1, 'Sécurité');
-  const d2 = ex('DIR-4d, volet 2 : mercredi 23 décembre, cuve de 15 000 L, 2 500 L par jour. Plus de « À commander » : le message dit la prochaine possibilité.') + carteSansCommande(D2, 'Moment idéal');
-  const d2b = ex('DIR-4d, volet 2 bis : stock 15 000 L, 4 000 L par jour, 28/12 fermé : trop tard.') + carteSansCommande(D2B, 'Moment idéal');
+  const d1 = ex('DIR-4d, volet 1 : mercredi 23 décembre, cuve de 12 000 L, 4 500 L par jour, pont de Noël. Messages écrits par le moteur.') + carteSansCommande(D1, 'securite');
+  const d2 = ex('DIR-4d, volet 2 : mercredi 23 décembre, cuve de 15 000 L, 2 500 L par jour. Plus de « À commander » : le message dit la prochaine possibilité.') + carteSansCommande(D2, 'moment_ideal');
+  const d2b = ex('DIR-4d, volet 2 bis : stock 15 000 L, 4 000 L par jour, 28/12 fermé : trop tard.') + carteSansCommande(D2B, 'moment_ideal');
   const we = ex('DIR-4d, volet 3 : jeudi 29 avril 2027, week-end de fin de mois, stock 8 000 L, 3 500 L par jour, cuve 28 000 L.') + carteWeekEnd();
-  const corps = estMobile ? `<div class="col">${a}${b}${c}${cA}${d1}${d2}${d2b}${we}${calculs()}</div>` : `<div class="deux"><div class="col">${a}${b}${c}${cA}</div><div class="col">${d1}${d2}${d2b}${we}${calculs()}</div></div>`;
+  const corps = estMobile ? `<div class="col">${legende()}${a}${b}${c}${cA}${d1}${d2}${d2b}${we}${calculs()}</div>` : `<div class="deux"><div class="col">${legende()}${a}${b}${c}${cA}</div><div class="col">${d1}${d2}${d2b}${we}${calculs()}</div></div>`;
   return `<div class="${classeLargeur}"><div class="cadre ${classeTheme}">${corps}</div></div>`;
 }
 
@@ -175,13 +188,14 @@ const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta n
 <title>Maquette DIR-4 v6, carte Prochaine commande (valeurs fictives, Station A)</title><style>
 body{margin:0;padding:16px;font:14px/1.4 system-ui,sans-serif;background:#222;color:#eee}
 h1{font-size:16px} .rang{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:16px}
-.cadre{--t-bg:#0b1220;--t-panel:#121c2e;--t-raised:#1a2740;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;--t-cyan:#5cd6ff;--t-green:#4ade80;--t-amber:#fbbf24;--t-red:#ff8a8a;background:var(--t-bg);color:var(--t-text);padding:12px;box-sizing:border-box}
-.cadre.jour{--t-bg:#f4f6fa;--t-panel:#fff;--t-raised:#eef2f8;--t-line:#c5cfe0;--t-text:#14213a;--t-mid:#45536e;--t-cyan:#0a5f80;--t-green:#0b6b32;--t-amber:#8a5a00;--t-red:#a31313}
+.cadre{${Object.entries(JETONS_NUIT).map(([k,v])=>'--nbe-'+k+':'+v).join(';')};--t-bg:#0b1220;--t-panel:#121c2e;--t-raised:#1a2740;--t-line:#2b3a57;--t-text:#e8eef9;--t-mid:#a9b6cf;--t-cyan:#5cd6ff;--t-green:#4ade80;--t-amber:#fbbf24;--t-red:var(--nbe-critique);background:var(--t-bg);color:var(--t-text);padding:12px;box-sizing:border-box}
+.cadre.jour{${Object.entries(JETONS_JOUR).map(([k,v])=>'--nbe-'+k+':'+v).join(';')};--t-bg:#f4f6fa;--t-panel:#fff;--t-raised:#eef2f8;--t-line:#c5cfe0;--t-text:#14213a;--t-mid:#45536e;--t-cyan:#0a5f80;--t-green:#0b6b32;--t-amber:#8a5a00;--t-red:var(--nbe-critique)}
 .m390{width:390px} .m1280{width:1280px}
 .col{display:flex;flex-direction:column;gap:10px;min-width:0} .deux{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .carte{background:var(--t-panel);border:1px solid var(--t-line);border-radius:10px;padding:12px}
 .tete{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}
-.titre{font-weight:700} .badge{color:var(--t-amber);border:1px solid var(--t-amber);border-radius:12px;padding:2px 8px;font-size:12px} .badge.ok{color:var(--t-green);border-color:var(--t-green)}
+.titre{font-weight:700} .badge{border:1px solid currentColor;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600;white-space:normal} .badge.qual{color:var(--t-mid)} .badge.qual.ok{color:var(--t-green)}
+.badge.g-conforme{color:var(--nbe-conforme)} .badge.g-verifier{color:var(--nbe-verifier)} .badge.g-critique{color:var(--nbe-critique)} .badge.agir{background:var(--nbe-accent);border-color:var(--nbe-accent);color:var(--nbe-on-accent)}
 .bloc{background:var(--t-raised);border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .bt{font-weight:600;margin-bottom:4px} .l{font-size:13px;margin:2px 0;overflow-wrap:anywhere} .warn{color:var(--t-amber)} .fort{font-weight:700} .mid{color:var(--t-mid)} .sep{margin-top:8px;font-weight:600}
 .rouge{color:var(--t-red);font-weight:700}
