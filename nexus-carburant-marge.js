@@ -1,0 +1,462 @@
+'use strict';
+// MARGE-STOCK-CARBURANT (lot 2, code) : marge sur les ventes de carburant, variation (effets Vente, Achat, Volume), état « estimée » et périodes.
+// LECTURE SEULE : ce module ne lit rien dans la base et n'écrit rien (aucun réseau, aucune horloge : « aujourd'hui » est un paramètre).
+//
+// NOYAU : copie TEXTUELLE des fonctions de référence de la fiche (docs/conception/maquettes/marge-stock-carburant-calculs.js, fiche #789 6d5a3744) :
+// fractions exactes, agreger, variationCarburant, arrondi, analyser, fenetres, qualifierPeriode, cmpAuxVentes, intervallesDepuisQuarts, deduirePrixDuMois.
+// Aucune seconde formule : le CMP de chaque vente vient de NexusCarburantMoteur.calculerCmpApresLivraison (via cmpAuxVentes).
+// L'épreuve test_carburant_marge_identique_reference.js compare le TEXTE de chaque fonction et ses résultats à ceux de la référence.
+// ASSEMBLAGE (après le noyau) : transforme les lignes lues (quarts, livraisons, tarifs) en intervalles ; il ne contient aucune formule de marge.
+(function (global) {
+// ---------- fractions exactes ----------
+const pgcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; };
+class Fr {
+  constructor(n, d = 1n) {
+    if (d === 0n) throw new Error('dénominateur nul');
+    if (d < 0n) { n = -n; d = -d; }
+    const g = pgcd(n, d) || 1n; this.n = n / g; this.d = d / g;
+  }
+  plus(o) { return new Fr(this.n * o.d + o.n * this.d, this.d * o.d); }
+  moins(o) { return new Fr(this.n * o.d - o.n * this.d, this.d * o.d); }
+  fois(o) { return new Fr(this.n * o.n, this.d * o.d); }
+  egal(o) { return this.n === o.n && this.d === o.d; }
+  // valeur en euros (le calcul interne est en millièmes d'euro) ; pour l'AFFICHAGE seulement
+  euros() { return Number(this.n) / Number(this.d) / 1000; }
+}
+const E = (x) => new Fr(BigInt(x));
+const ZERO = E(0);
+
+// ---------- 1. Marge d'une période, pour UN carburant ----------
+// intervalles : [{ litres, prixVente, cout }] ; chaque intervalle est un quart (ou une partie de quart) où le prix de vente applicable ET le CMP sont connus.
+// Un litrage non renseigné (null) n'entre JAMAIS ici : l'appelant l'écarte et le signale (jamais un zéro à la place d'une donnée absente).
+// ÉTAT « ESTIMÉE » (règle verrouillée avec le gérant, voir la fiche, section 3.1) : chaque intervalle peut porter `coutEstime` (le CMP repose sur un cas d'estimation : livraison dans le quart,
+// livraison sans coût, coût non revalorisé d'un mois sans tarif propre, stock initial sans coût propre) et/ou `prixEstime` (prix de vente retrouvé des quarts, pas encore confirmé par le gérant).
+// Un agrégat est estimé dès que la MOINDRE part l'est. Les litres estimés sont comptés pour écrire la couverture. Aucune valeur n'est modifiée par l'état : seule la mention change.
+function agreger(intervalles) {
+  let V = 0n, R = 0n, K = 0n, Vcout = 0n, Vprix = 0n, Vconf = 0n;
+  intervalles.forEach(i => {
+    const l = BigInt(i.litres);
+    V += l; R += l * BigInt(i.prixVente); K += l * BigInt(i.cout);
+    if (i.coutEstime) Vcout += l;
+    if (i.prixEstime) Vprix += l;
+    if (!i.coutEstime && !i.prixEstime) Vconf += l;
+  });
+  const etat = { coutEstime: Vcout > 0n, prixEstime: Vprix > 0n, estimee: Vcout > 0n || Vprix > 0n, litresConfirmes: Vconf };
+  if (V === 0n) return { V: 0n, R: 0n, K: 0n, marge: ZERO, P: null, C: null, vide: true, ...etat };
+  return { V, R, K, marge: new Fr(R - K), P: new Fr(R, V), C: new Fr(K, V), vide: false, ...etat };
+}
+
+
+// Liste EXACTE des cas d'estimation de la fiche (section 3.1) : chacun rend l'intervalle « estimé » ; tout autre cas est « confirmé ».
+// L'état d'un intervalle ne change jamais sa valeur : seule la mention « estimée » apparaît à côté du chiffre.
+const CAS_ESTIMATION = {
+  livraison_dans_le_quart: { porte: 'cout', libelle: 'livraison reçue pendant le même quart que la vente (ordre inconnu)' },
+  livraison_sans_cout: { porte: 'cout', libelle: 'livraison sans coût : le coût moyen d\'avant est repris' },
+  cout_non_revalorise: { porte: 'cout', libelle: 'coût non revalorisé d\'un mois sans tarif propre (tarif d\'août repris)' },
+  stock_initial_sans_cout: { porte: 'cout', libelle: 'stock d\'avant la première livraison coûtée : le coût de cette livraison est repris' },
+  cout_repli_reference_fournisseur: { porte: 'cout', libelle: 'coût de repli : prix de référence (plafond) du fournisseur, faute de prix facturé' },
+  prix_retrouve_non_confirme: { porte: 'prix', libelle: 'prix de vente retrouvé des quarts, pas encore confirmé par le gérant' },
+};
+function intervalleDepuisCas(base, cas) {
+  if (!cas) return { ...base };
+  if (!CAS_ESTIMATION[cas]) throw new Error('cas d\'estimation inconnu : ' + cas);
+  return { ...base, [CAS_ESTIMATION[cas].porte === 'cout' ? 'coutEstime' : 'prixEstime']: true, cas };
+}
+
+// ---------- 2. Variation de marge entre une référence (0) et une période (1), pour UN carburant ----------
+//   Effet Vente  = V1 x (P1 - P0)
+//   Effet Achat  = V1 x (C0 - C1)
+//   Effet Volume = (V1 - V0) x (P0 - C0)
+// Somme = V1xP1 - V1xC1 - V0xP0 + V0xC0 = M1 - M0, identiquement.
+// Sans vente en référence (V0 = 0) ou sans vente sur la période (V1 = 0) : AUCUN prix moyen inventé, AUCUN effet calculé ; le carburant est traité à part.
+function variationCarburant(ref, per) {
+  if (per.vide && ref.vide) return { statut: 'sans_vente', variation: ZERO, effets: null, variationEstimee: false };
+  if (ref.vide) return { statut: 'sans_vente_reference', variation: per.marge, effets: null, variationEstimee: per.estimee };
+  if (per.vide) return { statut: 'sans_vente_periode', variation: ZERO.moins(ref.marge), effets: null, variationEstimee: ref.estimee };
+  const V1 = new Fr(per.V), V0 = new Fr(ref.V);
+  const vente = V1.fois(per.P.moins(ref.P));
+  const achat = V1.fois(ref.C.moins(per.C));
+  const volume = V1.moins(V0).fois(ref.P.moins(ref.C));
+  const variation = per.marge.moins(ref.marge);
+  const somme = vente.plus(achat).plus(volume);
+  if (!somme.egal(variation)) throw new Error('IDENTITÉ ROMPUE : la somme des effets ne retrouve pas la variation');
+  // Mention « estimé » par effet : un effet est estimé dès qu'UNE de ses entrées l'est. Vente = V1 x (P1 - P0) : prix de vente des deux côtés.
+  // Achat = V1 x (C0 - C1) : coûts des deux côtés. Volume = (V1 - V0) x (P0 - C0) : prix et coût de la RÉFÉRENCE. La variation est estimée dès que M0 ou M1 l'est.
+  const estimes = {
+    vente: per.prixEstime || ref.prixEstime,
+    achat: per.coutEstime || ref.coutEstime,
+    volume: ref.prixEstime || ref.coutEstime,
+  };
+  return { statut: 'comparable', variation, effets: { vente, achat, volume }, effetsEstimes: estimes, variationEstimee: per.estimee || ref.estimee };
+}
+
+// ---------- 2 bis. Arrondi : UNE seule fois, à l'affichage (réponse du gérant à la question 6) ----------
+// Les valeurs restent des fractions exactes de bout en bout. L'affichage arrondit chaque nombre affiché UNE fois (euro entier, demi vers l'extérieur de zéro).
+// Le total affiché est l'arrondi du total EXACT, jamais la somme des lignes arrondies. L'écart éventuel est RENDU pour être écrit dans le détail.
+function arrondirEuros(f) { // f en millièmes d'euro (Fr) -> euros entiers (BigInt), demi vers l'extérieur de zéro
+  const num = f.n, den = f.d * 1000n, neg = num < 0n, a = neg ? -num : num;
+  const q = (2n * a + den) / (2n * den);
+  return neg ? -q : q;
+}
+function detailArrondi(lignes, total) { // lignes : { cle: Fr }, total : Fr (exact, déjà sommé en pleine précision)
+  const aff = {}; let somme = 0n;
+  Object.keys(lignes).forEach(k => { aff[k] = arrondirEuros(lignes[k]); somme += aff[k]; });
+  const totalAffiche = arrondirEuros(total);
+  return { lignesAffichees: aff, totalAffiche, sommeDesLignesAffichees: somme, ecartArrondi: totalAffiche - somme };
+}
+function libelleEcartArrondi(e) { // libellé PROPOSÉ pour le détail ; rien n'est écrit quand l'écart est nul
+  if (e === 0n) return null;
+  return 'Écart d\'arrondi : ' + (e > 0n ? '+' : '−') + String(e < 0n ? -e : e) + ' € (chaque montant est arrondi une seule fois à l\'affichage ; le total est calculé sans arrondi)';
+}
+
+// ---------- 3. Tous les carburants ----------
+// donnees : { go: { ref: [intervalles], per: [intervalles] }, ... }. Pas de prix moyen qui mélange les carburants : tout est calculé carburant par carburant.
+function analyser(donnees, referenceCtParLitre) {
+  const ref14 = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * 10n; // 14 ct/L = 140 millièmes d'euro par litre
+  const parCarburant = {};
+  let margeRef = ZERO, margePer = ZERO, litresPer = 0n, litresRef = 0n, varTotale = ZERO, sommeEffets = ZERO, sommeAPart = ZERO;
+  let estimeePer = false, estimeeRef = false, litresConfirmesPer = 0n, varEstimee = false;
+  Object.keys(donnees).forEach(cle => {
+    const a0 = agreger(donnees[cle].ref), a1 = agreger(donnees[cle].per);
+    const v = variationCarburant(a0, a1);
+    parCarburant[cle] = { ref: a0, per: a1, ...v, ecartReference: a1.marge.moins(new Fr(a1.V * ref14)) };
+    margeRef = margeRef.plus(a0.marge); margePer = margePer.plus(a1.marge);
+    litresPer += a1.V; litresRef += a0.V;
+    estimeePer = estimeePer || a1.estimee; estimeeRef = estimeeRef || a0.estimee; litresConfirmesPer += a1.litresConfirmes; varEstimee = varEstimee || v.variationEstimee;
+    varTotale = varTotale.plus(v.variation);
+    if (v.effets) sommeEffets = sommeEffets.plus(v.effets.vente).plus(v.effets.achat).plus(v.effets.volume);
+    else sommeAPart = sommeAPart.plus(v.variation);
+  });
+  if (!sommeEffets.plus(sommeAPart).egal(varTotale)) throw new Error('IDENTITÉ TOTALE ROMPUE');
+  if (!varTotale.egal(margePer.moins(margeRef))) throw new Error('variation totale différente de M1 - M0');
+  const ctParLitre = litresPer > 0n ? margePer.fois(new Fr(100n, litresPer)).euros() * 1000 / 1000 : null;
+  return {
+    parCarburant, margeRef, margePer, litresPer, litresRef, variation: varTotale, sommeEffets, sommeAPart,
+    ctParLitre: litresPer > 0n ? (margePer.euros() * 100) / Number(litresPer) : null,
+    ecartReference: margePer.moins(new Fr(litresPer * ref14)),
+    // états : le total, le ct/L et l'écart à 14 ct/L sont estimés dès que la moindre vente de la période l'est ; la variation dès que la période OU la référence l'est
+    etats: { totalEstime: estimeePer, ctEstime: estimeePer, ecartReferenceEstime: estimeePer, referenceEstimee: estimeeRef, variationEstimee: varEstimee,
+      litresConfirmes: litresConfirmesPer, litresTotal: litresPer, couvertureConfirmee: litresPer > 0n ? Number(litresConfirmesPer) / Number(litresPer) : null },
+  };
+}
+
+// ---------- 4. Périodes (dates réelles, jour de la STATION passé en paramètre) ----------
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (d) => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+const dt = (s) => { const [a, m, j] = s.split('-').map(Number); return new Date(Date.UTC(a, m - 1, j)); };
+const jourPrecedent = (s) => { const d = dt(s); d.setUTCDate(d.getUTCDate() - 1); return iso(d); };
+const premierDuMois = (a, m) => iso(new Date(Date.UTC(a, m - 1, 1)));       // m de 1 à 12, débordement géré par Date
+const finDuMois = (a, m) => iso(new Date(Date.UTC(a, m, 0)));
+const decalerMois = (a, m, k) => { const d = new Date(Date.UTC(a, m - 1 + k, 1)); return [d.getUTCFullYear(), d.getUTCMonth() + 1]; };
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+function libelleDates(debut, fin) {
+  const [a1, m1, j1] = debut.split('-').map(Number), [a2, m2, j2] = fin.split('-').map(Number);
+  const jj = (j) => (j === 1 ? '1er' : String(j));
+  if (a1 === a2 && m1 === m2) return 'du ' + jj(j1) + ' au ' + jj(j2) + ' ' + MOIS_COURTS[m2 - 1] + ' ' + a2;
+  if (a1 === a2) return 'du ' + jj(j1) + ' ' + MOIS_COURTS[m1 - 1] + ' au ' + jj(j2) + ' ' + MOIS_COURTS[m2 - 1] + ' ' + a2;
+  return 'du ' + jj(j1) + ' ' + MOIS_COURTS[m1 - 1] + ' ' + a1 + ' au ' + jj(j2) + ' ' + MOIS_COURTS[m2 - 1] + ' ' + a2;
+}
+// type : 'mois' | '3m' | '6m' | '12m' | 'annee' ; aujourdhui : 'AAAA-MM-JJ', JOUR DE LA STATION (fuseau de la station, jamais l'appareil ni l'UTC).
+// Rend { debut, fin, refDebut, refFin, genre, plafonnee } ; genre : 'en_cours' (jours terminés) ou 'clos'.
+function fenetres(type, aujourdhui) {
+  const [A, M, J] = aujourdhui.split('-').map(Number);
+  if (type === 'mois') {
+    if (J === 1) { // aucun jour terminé ce mois : le dernier mois clos, comparé au mois civil précédent
+      const [a, m] = decalerMois(A, M, -1), [ra, rm] = decalerMois(A, M, -2);
+      return { debut: premierDuMois(a, m), fin: finDuMois(a, m), refDebut: premierDuMois(ra, rm), refFin: finDuMois(ra, rm), genre: 'clos', plafonnee: false };
+    }
+    const fin = jourPrecedent(aujourdhui), jourFin = Number(fin.slice(8));
+    const [ra, rm] = decalerMois(A, M, -1), finRefMois = Number(finDuMois(ra, rm).slice(8));
+    const jourRef = Math.min(jourFin, finRefMois);
+    return { debut: premierDuMois(A, M), fin, refDebut: premierDuMois(ra, rm), refFin: ra + '-' + pad(rm) + '-' + pad(jourRef), genre: 'en_cours', plafonnee: jourRef < jourFin };
+  }
+  if (type === '3m' || type === '6m' || type === '12m') {
+    const N = Number(type.slice(0, -1));
+    const [fa, fm] = decalerMois(A, M, -1);            // dernier mois civil complet
+    const [da, dm] = decalerMois(fa, fm, -(N - 1));
+    const [rfa, rfm] = decalerMois(da, dm, -1), [rda, rdm] = decalerMois(rfa, rfm, -(N - 1));
+    return { debut: premierDuMois(da, dm), fin: finDuMois(fa, fm), refDebut: premierDuMois(rda, rdm), refFin: finDuMois(rfa, rfm), genre: 'clos', plafonnee: false };
+  }
+  if (type === 'annee') {
+    if (M === 1 && J === 1) return { debut: (A - 1) + '-01-01', fin: (A - 1) + '-12-31', refDebut: (A - 2) + '-01-01', refFin: (A - 2) + '-12-31', genre: 'clos', plafonnee: false };
+    const fin = jourPrecedent(aujourdhui), [fa, fm, fj] = fin.split('-').map(Number);
+    const refFinMois = Number(finDuMois(fa - 1, fm).slice(8)), jRef = Math.min(fj, refFinMois);
+    return { debut: A + '-01-01', fin, refDebut: (A - 1) + '-01-01', refFin: (fa - 1) + '-' + pad(fm) + '-' + pad(jRef), genre: 'en_cours', plafonnee: jRef < fj };
+  }
+  throw new Error('type de période inconnu : ' + type);
+}
+
+
+function qualifierPeriode(Q, jours, quartsAttendus) { // jours : { 'AAAA-MM-JJ': [lignes audits_caisse] } (toutes les dates de la période doivent être présentes en clés)
+  const res = { go: { jours: 0, incomplets: 0, motifs: {} }, sp95: { jours: 0, incomplets: 0, motifs: {} }, gnr: { jours: 0, incomplets: 0, motifs: {} } };
+  Object.keys(jours).forEach(d => {
+    const q = Q.qualifierJourVentes(jours[d], quartsAttendus);
+    Object.keys(res).forEach(cle => {
+      res[cle].jours++;
+      if (q.ventes[cle] == null) {
+        res[cle].incomplets++;
+        const motif = q.qualite === 'suspicion_duplication' ? 'suspicion_duplication' : (q.quartsManquants.length ? 'quart_manquant' : 'litrage_non_renseigne');
+        res[cle].motifs[motif] = (res[cle].motifs[motif] || 0) + 1;
+      }
+    });
+  });
+  Object.keys(res).forEach(cle => { res[cle].complet = res[cle].incomplets === 0 && res[cle].jours > 0; });
+  return res;
+}
+
+function cmpAuxVentes(M, livraisons, ventes) {
+  const ordre = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.quart || 0) - (b.quart || 0));
+  const evts = livraisons.map(l => ({ ...l, type: 'liv' })).concat(ventes.map(v => ({ ...v, type: 'vente' }))).sort((a, b) => ordre(
+    { date: a.date, quart: a.type === 'liv' ? (a.quartDuJour || 0) : a.quart }, { date: b.date, quart: b.type === 'liv' ? (b.quartDuJour || 0) : b.quart }));
+  let cmp = null, sansCoutDepuis = 0;
+  const sorties = [];
+  const parQuart = {};
+  livraisons.forEach(l => { if (l.quartDuJour != null) parQuart[l.date + '|' + l.quartDuJour] = l; });
+  evts.forEach(e => {
+    if (e.type === 'liv') {
+      if (e.cout == null) { sansCoutDepuis++; return; }
+      cmp = M.calculerCmpApresLivraison({ cmpPrecedent: cmp, stockAvantL: e.stockAvantL, quantiteLivreeL: e.quantiteL, coutAchatParLitre: e.cout });
+      sansCoutDepuis = 0;
+      return;
+    }
+    const memeQuart = parQuart[e.date + '|' + e.quart];
+    sorties.push({ ...e, cmp, estime: !!memeQuart || sansCoutDepuis > 0, motif: memeQuart ? 'livraison_dans_le_quart' : (sansCoutDepuis > 0 ? 'livraison_sans_cout' : null) });
+  });
+  // borne d'incertitude des quarts à livraison interne : litres x |CMP après - CMP avant|
+  return sorties;
+}
+
+
+
+// ---------- 6 bis. Des quarts vers les intervalles de la marge : AUCUN quart n'est exclu parce qu'il vend du GNR ----------
+// Un quart qui vend du GNR n'est écarté QUE de deduirePrixDuMois (l'équation à deux prix ne tient plus). Pour la marge, ses litres de GO, de SP95 ET de GNR comptent,
+// chacun à son prix de vente et à son coût moyen. Seuls les litrages absents (null) sortent d'un carburant, jamais un zéro fabriqué.
+// quarts : [{ date, quart, go_l, sp95_l, gnr_l }] ; prix et cout : { go, sp95, gnr } en millièmes d'euro par litre (valeur unique pour le rejeu).
+function intervallesDepuisQuarts(quarts, prix, cout) {
+  const out = { go: [], sp95: [], gnr: [] }, champ = { go: 'go_l', sp95: 'sp95_l', gnr: 'gnr_l' };
+  quarts.forEach(q => Object.keys(out).forEach(c => {
+    if (q[champ[c]] == null) return;                       // litrage non renseigné : ce carburant ne compte pas ce quart (signalé par la qualification)
+    out[c].push({ litres: q[champ[c]], prixVente: prix[c], cout: cout[c] });
+  }));
+  return out;
+}
+
+// ---------- 7. Prix de vente du passé déduits des quarts (Guardian 8203590673, point 3) ----------
+// Dans un mois SANS changement de prix : montant piste = litres GO x prix GO + litres SP95 x prix SP95 (sans terme constant). Une régression par moindres carrés
+// sur les quarts du mois retrouve les deux prix. Fonction PURE : aucune lecture, aucune écriture, aucune horloge. Elle PROPOSE, elle n'écrit jamais ; la présentation au
+// gérant « à confirmer » est une étape humaine. Les quarts qui s'écartent sont SIGNALÉS (motif), jamais corrigés, jamais retirés des données d'origine.
+// quarts : [{ date: 'AAAA-MM-JJ', quart, go_l, sp95_l, gnr_l, montant }] (null = non renseigné). Un quart avec GNR > 0 est écarté (le GNR est un 3e prix inconnu).
+// Rend { statut: 'deduit' | 'impossible', motif, prix: { go, sp95 } (millièmes arrondis) | null, qualite: { utilises, ecartes, residuMaxEuros, ecartTypeEuros },
+//        ecartes: [{ date, quart, motif }], prixProbablementChange, exploitable }
+const TOLERANCE_EUROS = 0.10;         // un montant arrondi au centime : l'écart normal d'un quart sain est inférieur à 1 centime ; au-delà de 10 centimes le quart est suspect
+const SEUIL_COLINEARITE = 1e-3;       // 1 - cos² entre la colonne GO et la colonne SP95 ; sous ce seuil les deux carburants sont vendus dans la même proportion
+function moindresCarres(qs) {
+  let sgg = 0, sss = 0, sgs = 0, sgm = 0, ssm = 0;
+  qs.forEach(q => { sgg += q.go_l * q.go_l; sss += q.sp95_l * q.sp95_l; sgs += q.go_l * q.sp95_l; sgm += q.go_l * q.montant; ssm += q.sp95_l * q.montant; });
+  const det = sgg * sss - sgs * sgs;
+  const colin = sgg > 0 && sss > 0 ? det / (sgg * sss) : 0;   // 0 = colonnes proportionnelles, 1 = indépendantes
+  if (!(colin > SEUIL_COLINEARITE)) return { colineaire: true, mesure: colin };
+  return { colineaire: false, mesure: colin, go: (sgm * sss - ssm * sgs) / det, sp95: (ssm * sgg - sgm * sgs) / det };
+}
+function deduirePrixDuMois(quarts) {
+  const ecartes = [];
+  let util = [];
+  (quarts || []).forEach(q => {
+    const id = { date: q.date, quart: q.quart };
+    // TROIS cas pour le GNR : 0 saisi (vente nulle normale : le quart est UTILISÉ, le terme GNR vaut zéro), litrage absent null (on ne sait pas si du GNR a été vendu : écarté),
+    // quart manquant (absent de l'entrée : ni utilisé ni écarté ici, c'est la qualification du jour qui le compte).
+    if (q.gnr_l == null && q.go_l != null && q.sp95_l != null && q.montant != null) ecartes.push({ ...id, motif: 'gnr_non_renseigne' });
+    else if (q.go_l == null || q.sp95_l == null || q.montant == null) ecartes.push({ ...id, motif: 'donnee_non_renseignee' });
+    else if (Number(q.gnr_l) > 0) ecartes.push({ ...id, motif: 'vend_du_gnr' });
+    else if (Number(q.go_l) === 0 && Number(q.sp95_l) === 0) ecartes.push({ ...id, motif: 'aucune_vente' });
+    else util.push({ ...id, go_l: Number(q.go_l), sp95_l: Number(q.sp95_l), montant: Number(q.montant) });
+  });
+  const fin = (statut, motif, extra) => ({ statut, motif, prix: null, qualite: { utilises: util.length, ecartes: ecartes.length, residuMaxEuros: null, ecartTypeEuros: null }, ecartes, prixProbablementChange: false, exploitable: false, ...extra });
+  if (util.length < 2) return fin('impossible', 'moins_de_2_quarts_utilisables');
+  const rob = ajusterRobuste(util);
+  if (rob.colineaire) return fin('impossible', rob.motif === 'colinearite' ? 'colinearite' : 'colinearite_apres_retrait', { mesureColinearite: rob.mesure });
+  rob.retires.forEach(r => ecartes.push({ date: r.date, quart: r.quart, motif: 'ecart_aberrant' }));
+  util = rob.util;
+  const fit = rob.fit;
+  const res = util.map(q => Math.abs(q.montant - (fit.go * q.go_l + fit.sp95 * q.sp95_l)));
+  const rMax = Math.max.apply(null, res), sigma = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / res.length);
+  // prix changé en cours de mois : ajustement robuste séparé sur la 1re et la 2e moitié chronologique (le tri robuste est fait DANS chaque moitié, donc une faute de frappe ne passe pas
+  // pour un changement) ; un écart de plus d'un demi-centime par litre entre les deux moitiés trahit un changement.
+  const tousUtilisables = (quarts || []).filter(q => q.go_l != null && q.sp95_l != null && q.montant != null && q.gnr_l != null && !(Number(q.gnr_l) > 0) && !(Number(q.go_l) === 0 && Number(q.sp95_l) === 0))
+    .map(q => ({ date: q.date, quart: q.quart, go_l: Number(q.go_l), sp95_l: Number(q.sp95_l), montant: Number(q.montant) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.quart).localeCompare(String(b.quart))));
+  const m = Math.floor(tousUtilisables.length / 2), r1 = ajusterRobuste(tousUtilisables.slice(0, m)), r2 = ajusterRobuste(tousUtilisables.slice(m));
+  const change = m >= 2 && !r1.colineaire && !r2.colineaire && (Math.abs(r1.fit.go - r2.fit.go) > 0.005 || Math.abs(r1.fit.sp95 - r2.fit.sp95) > 0.005);
+  const nAber = ecartes.filter(e => e.motif === 'ecart_aberrant').length, part = nAber / (util.length + nAber);
+  const exploitable = !change && rMax <= TOLERANCE_EUROS && part <= 0.25;
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return {
+    statut: 'deduit', motif: change ? 'prix_probablement_change_en_cours_de_mois' : (part > 0.25 ? 'trop_de_quarts_aberrants' : null),
+    prix: change ? null : { go: r3(fit.go), sp95: r3(fit.sp95) },
+    parMoitie: change ? { premiere: { go: r3(r1.fit.go), sp95: r3(r1.fit.sp95) }, seconde: { go: r3(r2.fit.go), sp95: r3(r2.fit.sp95) } } : null,
+    qualite: { utilises: util.length, ecartes: ecartes.length, residuMaxEuros: rMax, ecartTypeEuros: sigma },
+    ecartes, prixProbablementChange: change, exploitable,
+  };
+}
+// Ajustement avec retrait un par un du pire résidu tant qu'il dépasse la tolérance et qu'il reste au moins 2 quarts ; chaque retrait est rendu pour être signalé.
+function ajusterRobuste(qs) {
+  let util = qs.slice(); const retires = [];
+  let fit = moindresCarres(util);
+  if (fit.colineaire) return { colineaire: true, motif: 'colinearite', mesure: fit.mesure };
+  for (let tour = 0; tour < qs.length; tour++) {
+    const res = util.map(q => Math.abs(q.montant - (fit.go * q.go_l + fit.sp95 * q.sp95_l)));
+    const pire = res.indexOf(Math.max.apply(null, res));
+    if (res[pire] <= TOLERANCE_EUROS || util.length <= 2) break;
+    retires.push(util[pire]); util = util.filter((_, i) => i !== pire);
+    const f2 = moindresCarres(util);
+    if (f2.colineaire) return { colineaire: true, motif: 'colinearite_apres_retrait', mesure: f2.mesure };
+    fit = f2;
+  }
+  return { colineaire: false, fit, util, retires };
+}
+
+
+// ======================================================================================================================
+// ASSEMBLAGE (propre à ce module) : des lignes lues vers les intervalles du noyau. Aucune formule de marge ici.
+// ======================================================================================================================
+const CLES = ['go', 'sp95', 'gnr'];
+const CHAMP_LITRAGE = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
+const NOM_CARBURANT = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
+const milliemes = (euros) => Math.round(Number(euros) * 1000);              // €/L -> millièmes d'euro par litre (entier, comme la référence)
+const litresEntiers = (l) => Math.round(Number(l));                          // le noyau exige des litres entiers (BigInt)
+
+function joursDe(debut, fin) { const out = []; for (let d = debut; d <= fin; d = (() => { const x = dt(d); x.setUTCDate(x.getUTCDate() + 1); return iso(x); })()) out.push(d); return out; }
+
+// État du coût d'UNE ligne de réception (règle de la fiche 5.2, point 4, DÉCLARÉE par le gérant et Guardian ; la décision finale est la question 12 de la fiche).
+// Confirmé : coût saisi à la main sur la ligne (prix choisi), ou tarif source « facture_fournisseur » du MÊME mois que la visite.
+// Estimé : tarif « bareme » du même mois (repli sur le prix de référence du fournisseur), et tout tarif d'un mois antérieur (reconduction : jamais confirmé),
+// « saisie_manager » ou « autre » (non revalorisés). Sans coût : la livraison n'a pas de coût (jamais zéro).
+function etatCoutLigne(ligne, tarifSource, dateVisite) {
+  if (ligne == null || ligne.cout == null) return { sansCout: true, estime: false, cas: null };
+  if (ligne.override) return { sansCout: false, estime: false, cas: null };
+  const memeMois = !!(tarifSource && tarifSource.date_effet && dateVisite && String(tarifSource.date_effet).slice(0, 7) === String(dateVisite).slice(0, 7));
+  if (tarifSource && tarifSource.source_type === 'facture_fournisseur' && memeMois) return { sansCout: false, estime: false, cas: null };
+  if (tarifSource && tarifSource.source_type === 'bareme' && memeMois) return { sansCout: false, estime: true, cas: 'cout_repli_reference_fournisseur' };
+  return { sansCout: false, estime: true, cas: 'cout_non_revalorise' };
+}
+
+// Prix de vente applicable à une date : le tarif de vente en vigueur CE MOIS-LÀ (jamais le tarif d'aujourd'hui, jamais reconduit d'un mois antérieur : règle 2.2 de 5.2).
+function prixVenteDuJour(M, tarifsCle, dateISO) {
+  const avecPrix = (tarifsCle || []).filter(t => t && t.prix_vente_par_litre != null && String(t.date_effet).slice(0, 7) === dateISO.slice(0, 7));
+  const t = M.resoudreTarifActifParmi(avecPrix, dateISO);
+  return t ? milliemes(t.prix_vente_par_litre) : null;
+}
+
+// Prix retrouvés des quarts, mois par mois (deduirePrixDuMois, pure : elle PROPOSE, n'écrit rien). Rend { 'AAAA-MM': { go, sp95 } } en millièmes, seulement pour les mois exploitables.
+function prixRetrouvesParMois(quarts) {
+  const parMois = {};
+  (quarts || []).forEach(q => { const m = String(q.date).slice(0, 7); (parMois[m] = parMois[m] || []).push({ date: q.date, quart: q.quart, go_l: q.litrage_gazole, sp95_l: q.litrage_sp95, gnr_l: q.litrage_gnr, montant: q.vente_piste }); });
+  const out = {};
+  Object.keys(parMois).forEach(m => { const r = deduirePrixDuMois(parMois[m]); if (r.statut === 'deduit' && r.exploitable && r.prix) out[m] = { go: milliemes(r.prix.go), sp95: milliemes(r.prix.sp95), qualite: r.qualite }; });
+  return out;
+}
+
+function fusionnerCas(base, cas) { return base.cas ? { ...base, cas2: cas } : { ...base, cas }; }
+
+// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q }
+function analyserMarge(entrees) {
+  const { aujourdhui, type, M, Q } = entrees;
+  const cles = (entrees.cles || CLES).filter(c => CLES.indexOf(c) >= 0);
+  const f = fenetres(type, aujourdhui);
+  const quartsAttendus = entrees.quartsAttendus && entrees.quartsAttendus.length ? entrees.quartsAttendus : ['1', '2'];
+  const premierQuart = Number(quartsAttendus[0]) || 1;
+  const parDate = {};
+  (entrees.quarts || []).forEach(q => { (parDate[q.date] = parDate[q.date] || []).push(q); });
+  const retrouves = prixRetrouvesParMois((entrees.quarts || []).filter(q => q.date >= f.refDebut && q.date <= f.fin));
+  const parCle = {}, donnees = {};
+  const sourceParId = {};
+  CLES.forEach(c => (entrees.tarifs && entrees.tarifs[c] || []).forEach(t => { sourceParId[t.id] = t; }));
+
+  cles.forEach(cle => {
+    const champ = CHAMP_LITRAGE[cle];
+    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0 };
+    // 1. livraisons de ce carburant, avec l'état de leur coût
+    const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
+    const premiereCoutee = livsNoyau.find(l => l.cout != null);
+    info.livraisonsSansCout = livsNoyau.filter(l => l.cout == null).length;
+    // 2. ventes retenues (jours complets pour ce carburant), période et référence ; jours écartés comptés avec leur motif
+    const ventes = [], marque = {};
+    [['per', f.debut, f.fin], ['ref', f.refDebut, f.refFin]].forEach(([cote, d1, d2]) => {
+      joursDe(d1, d2).forEach(d => {
+        const rows = parDate[d] || [];
+        const qj = Q.qualifierJourVentes(rows, quartsAttendus);
+        info.jours[cote].total++;
+        if (qj.ventes[cle] == null) {
+          info.jours[cote].exclus++;
+          const motif = qj.qualite === 'suspicion_duplication' ? 'suspicion_duplication' : (qj.quartsManquants.length ? 'quart_manquant' : 'litrage_non_renseigne');
+          info.jours[cote].motifs[motif] = (info.jours[cote].motifs[motif] || 0) + 1;
+          return;
+        }
+        rows.forEach(r => { const v = { date: d, quart: Number(r.quart), litres: litresEntiers(r[champ]), cote }; ventes.push(v); marque[d + '|' + v.quart] = v; });
+      });
+    });
+    if (!premiereCoutee) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
+    // 3. coût moyen à chaque vente : le calcul du noyau (cmpAuxVentes -> calculerCmpApresLivraison du moteur), jamais une seconde formule
+    const sorties = cmpAuxVentes(M, livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
+    const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
+    const intervalles = { per: [], ref: [] };
+    let sansPrix = 0;
+    ventes.forEach(v => {
+      const s = parVente[v.date + '|' + v.quart];
+      let base = { litres: v.litres, prixVente: null, cout: null };
+      const cas = [];
+      // coût
+      if (s.cmp == null) { base.cout = milliemes(premiereCoutee.cout); cas.push('stock_initial_sans_cout'); }
+      else base.cout = milliemes(s.cmp);
+      if (s.estime && s.motif) cas.push(s.motif);
+      else if (livsNoyau.some(l => l.date === v.date && l.quantiteL > 0)) cas.push('livraison_dans_le_quart');   // heure de livraison non rapprochée des quarts : tous les quarts du jour sont estimés
+      const chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime);
+      if (chaine) cas.push(chaine._etat.cas);
+      // prix de vente
+      let prixEstime = false;
+      const pv = prixVenteDuJour(M, entrees.tarifs && entrees.tarifs[cle], v.date);
+      if (pv != null) base.prixVente = pv;
+      else {
+        const r = retrouves[v.date.slice(0, 7)];
+        if (r && r[cle] != null) { base.prixVente = r[cle]; prixEstime = true; cas.push('prix_retrouve_non_confirme'); }
+      }
+      if (base.prixVente == null) {
+        if (v.litres === 0) { base.prixVente = 0; base.cout = 0; }                // une vente nulle n'a pas besoin de prix : jamais un jour écarté pour rien
+        else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; return; }
+      }
+      const uniques = Array.from(new Set(cas));
+      let iv = { ...base };
+      uniques.forEach(c => { iv = intervalleDepuisCas(iv, c); });             // intervalleDepuisCas ne garde qu'un seul `cas` ; les drapeaux coutEstime / prixEstime sont cumulés
+      iv.cas = uniques;
+      info.quartsTotal++;
+      if (uniques.length && v.litres > 0) { info.quartsEstimes++; uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; }); }
+      intervalles[v.cote].push(iv);
+    });
+    info.sansPrix = sansPrix;
+    donnees[cle] = { per: intervalles.per, ref: intervalles.ref };
+    parCle[cle] = info;
+  });
+
+  // 4. total : un carburant incomplet sur la période sort du total (jamais un total partiel présenté comme total de la station)
+  const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 && !(parCle[c].jours.per.motifs.prix_vente_absent);
+  const completRef = (c) => parCle[c].disponible && parCle[c].jours.ref.exclus === 0 && !(parCle[c].jours.ref.motifs.prix_vente_absent);
+  const dansTotal = cles.filter(completPer);
+  const ecartes = cles.filter(c => !completPer(c)).map(c => ({ cle: c, nom: NOM_CARBURANT[c], motif: parCle[c].disponible ? 'jours_incomplets' : parCle[c].motifIndisponible, jours: parCle[c].jours.per.exclus, motifs: parCle[c].jours.per.motifs }));
+  const comparable = dansTotal.length > 0 && dansTotal.every(completRef);
+  const motifsComparaison = comparable ? [] : dansTotal.filter(c => !completRef(c)).map(c => ({ cle: c, nom: NOM_CARBURANT[c], jours: parCle[c].jours.ref.exclus, motifs: parCle[c].jours.ref.motifs }));
+  let analyse = null;
+  if (dansTotal.length) {
+    const d = {};
+    dansTotal.forEach(c => { d[c] = comparable ? donnees[c] : { ref: [], per: donnees[c].per }; });
+    analyse = analyser(d);
+  }
+  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus };
+}
+
+
+const API = { intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
+  CLES, NOM_CARBURANT, etatCoutLigne, prixVenteDuJour, prixRetrouvesParMois, analyserMarge, joursDe, milliemes };
+if (typeof module !== 'undefined' && module.exports) module.exports = API;
+global.NexusCarburantMarge = API;
+})(typeof window !== 'undefined' ? window : globalThis);

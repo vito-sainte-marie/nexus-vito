@@ -1,0 +1,107 @@
+'use strict';
+// MARGE-STOCK-CARBURANT (lot 2, code) : LECTURES de la rubrique « Marge et stock carburant ». LECTURE SEULE : aucune écriture, aucun rpc.
+//
+// Tables lues : audits_caisse (litrages par quart, vente piste), carburant_reception_visites, carburant_reception_visite_lignes,
+// carburant_reception_mesures (jaugeage avant livraison), carburant_tarifs_achat (tarifs et prix de vente datés), station_config (horaires).
+// La limite de 60 livraisons de chargerLivraisonsCouteesCarburant est REMPLACÉE ici par une lecture par DATE : toutes les livraisons
+// jusqu'à la fin de la période (le coût moyen en cuve dépend de toutes les livraisons antérieures), pages de 1 000 lignes, jamais tronquée en silence.
+// Les quarts sont lus sur la plage [début de la référence ; fin de la période] seulement.
+(function (global) {
+  const PAGE = 1000, MAX_PAGES = 40, LOT_IDS = 100;
+
+  // Lecture paginée : rend { data, erreur, tronque }. Une lecture qui atteint MAX_PAGES est déclarée tronquée (jamais complétée).
+  async function lirePages(construire) {
+    const out = [];
+    for (let p = 0; p < MAX_PAGES; p++) {
+      const { data, error } = await construire().range(p * PAGE, p * PAGE + PAGE - 1);
+      if (error) return { data: out, erreur: error, tronque: false };
+      const l = data || [];
+      out.push.apply(out, l);
+      if (l.length < PAGE) return { data: out, erreur: null, tronque: false };
+    }
+    return { data: out, erreur: null, tronque: true };
+  }
+
+  async function lireParLots(ids, lire) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += LOT_IDS) {
+      const { data, error } = await lire(ids.slice(i, i + LOT_IDS));
+      if (error) return { data: out, erreur: error };
+      out.push.apply(out, data || []);
+    }
+    return { data: out, erreur: null };
+  }
+
+  async function chargerQuartsPlage(client, siteId, debut, fin) {
+    return lirePages(() => client.from('audits_caisse')
+      .select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr,vente_piste')
+      .eq('site', siteId).gte('date', debut).lte('date', fin)
+      .order('date', { ascending: true }).order('quart', { ascending: true }));
+  }
+
+  async function chargerTarifs(client, siteId) {
+    const r = await lirePages(() => client.from('carburant_tarifs_achat')
+      .select('id,carburant,date_effet,source_type,prix_achat_par_litre,prix_vente_par_litre')
+      .eq('site', siteId).order('date_effet', { ascending: true }).order('id', { ascending: true }));
+    const parCle = { go: [], sp95: [], gnr: [] };
+    (r.data || []).forEach(t => { if (parCle[t.carburant]) parCle[t.carburant].push(t); });
+    return { tarifs: parCle, erreur: r.erreur, tronque: r.tronque };
+  }
+
+  // Toutes les livraisons de la station jusqu'à `fin` (date de visite), par carburant, avec l'état de leur ligne de coût.
+  async function chargerLivraisonsJusquA(client, siteId, fin) {
+    const v = await lirePages(() => client.from('carburant_reception_visites')
+      .select('id,date_visite,heure_debut,heure_fin').eq('site', siteId).lte('date_visite', fin)
+      .order('date_visite', { ascending: true }).order('id', { ascending: true }));
+    if (v.erreur) return { livraisons: { go: [], sp95: [], gnr: [] }, erreur: v.erreur, tronque: false };
+    const dateParVisite = {};
+    v.data.forEach(x => { dateParVisite[x.id] = x.date_visite; });
+    const ids = Object.keys(dateParVisite);
+    const [l, m] = await Promise.all([
+      lireParLots(ids, (lot) => client.from('carburant_reception_visite_lignes')
+        .select('visite_id,carburant,quantite_mesuree_l,cout_achat_par_litre,prix_achat_override,prix_achat_source_id').in('visite_id', lot)),
+      lireParLots(ids, (lot) => client.from('carburant_reception_mesures').select('visite_id,carburant,jaugeage_avant_l').in('visite_id', lot)),
+    ]);
+    if (l.erreur || m.erreur) return { livraisons: { go: [], sp95: [], gnr: [] }, erreur: l.erreur || m.erreur, tronque: false };
+    const avant = {};
+    m.data.forEach(x => { if (x.jaugeage_avant_l == null) return; const k = x.visite_id + '|' + x.carburant; avant[k] = (avant[k] || 0) + Number(x.jaugeage_avant_l); });
+    const parCle = { go: [], sp95: [], gnr: [] };
+    l.data.forEach(x => {
+      if (!parCle[x.carburant] || !dateParVisite[x.visite_id]) return;
+      parCle[x.carburant].push({
+        date: dateParVisite[x.visite_id],
+        stockAvantL: avant[x.visite_id + '|' + x.carburant] != null ? avant[x.visite_id + '|' + x.carburant] : null,
+        quantiteL: x.quantite_mesuree_l == null ? null : Number(x.quantite_mesuree_l),
+        cout: x.cout_achat_par_litre == null ? null : Number(x.cout_achat_par_litre),
+        override: !!x.prix_achat_override,
+        sourceId: x.prix_achat_source_id || null,
+      });
+    });
+    return { livraisons: parCle, erreur: null, tronque: v.tronque };
+  }
+
+  async function chargerQuartsAttendus(client, siteId) {
+    const { data, error } = await client.from('station_config').select('horaires').eq('site', siteId).maybeSingle();
+    const Q = global.NexusCarburantsQualification;
+    return { quartsAttendus: Q.quartsAttendusDepuisHoraires(error || !data ? null : data.horaires), erreur: error || null };
+  }
+
+  // Une seule fonction publique : charge tout ce que `analyserMarge` demande. Une erreur ou une lecture tronquée est RENDUE, jamais masquée.
+  async function chargerDonneesMarge(client, siteId, fenetre) {
+    const [quarts, livraisons, tarifs, attendus] = await Promise.all([
+      chargerQuartsPlage(client, siteId, fenetre.refDebut, fenetre.fin),
+      chargerLivraisonsJusquA(client, siteId, fenetre.fin),
+      chargerTarifs(client, siteId),
+      chargerQuartsAttendus(client, siteId),
+    ]);
+    const erreurs = [];
+    if (quarts.erreur) erreurs.push('quarts');
+    if (livraisons.erreur) erreurs.push('livraisons');
+    if (tarifs.erreur) erreurs.push('tarifs');
+    const tronque = !!(quarts.tronque || livraisons.tronque || tarifs.tronque);
+    return { quarts: quarts.data, livraisons: livraisons.livraisons, tarifs: tarifs.tarifs, quartsAttendus: attendus.quartsAttendus, erreurs, tronque };
+  }
+
+  global.NexusCarburantMargeDonnees = { chargerDonneesMarge, chargerQuartsPlage, chargerTarifs, chargerLivraisonsJusquA, chargerQuartsAttendus, lirePages };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.NexusCarburantMargeDonnees;
+})(typeof window !== 'undefined' ? window : globalThis);

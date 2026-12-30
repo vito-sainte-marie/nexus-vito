@@ -33,6 +33,11 @@
 <script defer src="nexus-carburant-moteur.js?v=20261204le-0104"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
 <script defer src="nexus-carburant-jour-ferme.js?v=20261230-1000"></script>
+<!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
+     lectures par plage de dates, rendu. Après nexus-carburant-moteur.js (CMP) et nexus-formats-fr.js (formats). -->
+<script defer src="nexus-carburant-marge.js?v=20261230-marge1"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20261230-marge1"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20261230-marge1"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -563,6 +568,33 @@
   .accordion-titre{font-size:14px; font-weight:700; display:block;}
   .accordion-sous{font-size:11px; color:var(--text-mid); display:block; margin-top:2px; line-height:1.4;}
   .accordion-chevron{font-size:15px; color:var(--text-dim); flex-shrink:0;}
+  /* MARGE-STOCK-CARBURANT (#789) : rubrique « Marge et stock carburant ». Jetons de la page uniquement (aucune couleur en dur). */
+  .marge-rubrique{padding-bottom:6px; container-type:inline-size;}
+  .marge-rubrique .marge-periodes{display:flex; gap:8px; flex-wrap:wrap; padding:0 0 12px;}
+  .marge-rubrique .periode-btn{min-height:44px; border-radius:10px;}
+  .marge-dates{font-size:11px; color:var(--text-mid); margin:0 0 10px;}
+  .marge-cartes{display:grid; grid-template-columns:1fr; gap:12px;}
+  .marge-carte{border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0;}
+  .marge-carte-titre{font-size:13px; font-weight:700; margin:0 0 8px;}
+  .marge-gros{font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
+  .marge-ligne{font-size:12px; color:var(--text-mid); margin-top:4px; font-variant-numeric:tabular-nums;}
+  .marge-pos{color:var(--green);} .marge-neg{color:var(--red-texte);} .marge-nul{color:var(--text);} .marge-ambre{color:var(--amber);}
+  .marge-mention{display:inline-block; font-size:11px; font-weight:600; font-style:normal; color:var(--amber); border:1px solid var(--amber); border-radius:8px; padding:0 6px; margin-left:6px; vertical-align:middle; white-space:nowrap;}
+  .marge-table{width:100%; table-layout:fixed; border-collapse:collapse; margin-top:12px; font-size:12px; font-variant-numeric:tabular-nums;}
+  .marge-table th, .marge-table td{padding:8px 4px; border-top:1px solid var(--hairline); text-align:left; overflow-wrap:anywhere;}
+  .marge-table thead th{border-top:none; font-weight:600; color:var(--text-mid); vertical-align:bottom;}
+  .marge-table .marge-col-num{text-align:right;}
+  .marge-table .marge-nom{font-weight:600;}
+  .marge-aide{min-height:44px; min-width:44px; background:none; border:none; color:inherit; font:inherit; font-weight:600; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px; justify-content:flex-end;}
+  .marge-aide-i{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; border:1px solid var(--text-mid); font-size:11px;}
+  .marge-bulle{display:block; font-size:11px; font-weight:400; color:var(--text); background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:6px 8px; margin-top:4px; text-align:left;}
+  .marge-bulle[hidden]{display:none;}
+  .marge-liste{margin:8px 0 0; padding-left:18px; font-size:12px; color:var(--text-mid);}
+  .marge-note{font-size:11px; color:var(--text-mid); margin-top:10px; line-height:1.45;}
+  .marge-detail{margin-top:10px;} .marge-lien{cursor:pointer; color:var(--cyan); font-size:12px; min-height:44px; display:flex; align-items:center;}
+  .marge-pied{border-top:1px solid var(--hairline); margin-top:12px; padding-top:4px;}
+  .marge-pied-btn{width:100%; min-height:44px; text-align:left; background:none; border:none; color:var(--text-mid); font:inherit; font-size:12px; cursor:pointer; padding:0;}
+  @container (min-width:640px){.marge-cartes{grid-template-columns:1fr 1fr; align-items:start;}}
   .accordion-body{padding:0 14px 14px;}
   .accordion-body .message-carte,
   .accordion-body .livraison-carte,
@@ -1063,15 +1095,22 @@
     <button type="button" class="accordion-header" data-key="economie">
       <span class="accordion-icon accordion-icon-dim" data-cp-icone="mod-capital">💶</span>
       <span class="accordion-titles">
-        <span class="accordion-titre">Économie du stock carburant</span>
-        <span class="accordion-sous">Tarifs actifs, coût moyen & effet prix</span>
+        <span class="accordion-titre">Marge et stock carburant</span>
+        <span class="accordion-sous">Marge sur les ventes et évolution par carburant</span>
       </span>
       <span class="accordion-chevron" id="chevronEconomie">⌄</span>
     </button>
     <div class="accordion-body" id="bodyEconomie">
-      <div id="economieZone"><div class="loading">Chargement…</div></div>
-      <div class="lien-historique-neutralise"><a href="#" id="lienGererTarifs">Gérer les tarifs carburants</a></div>
-      <div class="historique-neutralise-detail" id="tarifsPanel" style="display:none;"></div>
+      <div id="margeZone" class="marge-rubrique"><div class="loading">Chargement…</div></div>
+      <div class="marge-pied">
+        <button type="button" class="marge-pied-btn" id="btnMargePied" aria-expanded="false" aria-controls="margePied">Tarifs et coût moyen du stock <span aria-hidden="true">›</span></button>
+        <div id="margePied" hidden>
+          <div class="section-note">Marge potentielle du stock en cuve, non réalisée : les lignes ci-dessous valorisent le stock actuel, elles ne mesurent pas les ventes.</div>
+          <div id="economieZone"><div class="loading">Chargement…</div></div>
+          <div class="lien-historique-neutralise"><a href="#" id="lienGererTarifs">Gérer les tarifs carburants</a></div>
+          <div class="historique-neutralise-detail" id="tarifsPanel" style="display:none;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -5647,6 +5686,58 @@ function htmlEtatCommande(cle, opts) {
   }
 
   // ------------------------------------------------------------
+  // MARGE ET STOCK CARBURANT (#789, 30/12/2026) — la rubrique REMPLACE l'ancien titre « Économie du stock carburant » ; l'ancien contenu
+  // (tarifs actifs, coût moyen, effet prix du stock) vit dans le pied replié « Tarifs et coût moyen du stock ». LECTURE SEULE : aucune écriture.
+  // Le jour d'aujourd'hui est celui de la STATION (fuseau de la station, jamais l'horloge de l'appareil).
+  // ------------------------------------------------------------
+  let MARGE_TYPE = 'mois';
+  let MARGE_SEQ = 0;
+
+  async function chargerEtRendreMarge() {
+    const zone = document.getElementById('margeZone');
+    if (!zone) return;
+    const R = window.NexusCarburantMargeAffichage;
+    const seq = ++MARGE_SEQ, type = MARGE_TYPE;
+    if (!R || !window.NexusCarburantMarge || !window.NexusCarburantMargeDonnees || !window.NexusCarburantsQualification) {
+      zone.innerHTML = '<div class="controle-vide">Marge indisponible : les modules de calcul ne sont pas chargés.</div>';
+      return;
+    }
+    zone.innerHTML = R.rendre({ type, chargement: true });
+    try {
+      const aujourdhui = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION);
+      const fenetre = NexusCarburantMarge.fenetres(type, aujourdhui);
+      const cles = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+      const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
+      if (seq !== MARGE_SEQ) return;
+      if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
+      zone.innerHTML = R.rendre({ type, resultat, avertissement: d.tronque ? 'Lecture tronquée : certaines lignes n\'ont pas pu être lues, la marge peut être incomplète.' : null });
+    } catch (e) {
+      console.error('Marge et stock carburant:', e);
+      if (seq === MARGE_SEQ) zone.innerHTML = R.rendre({ type, erreur: 'calcul impossible.' });
+    }
+  }
+
+  function brancherMarge() {
+    const zone = document.getElementById('margeZone');
+    if (zone && window.NexusCarburantMargeAffichage) {
+      NexusCarburantMargeAffichage.brancher(zone);
+      zone.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-marge-periode]');
+        if (!b) return;
+        MARGE_TYPE = b.getAttribute('data-marge-periode');
+        chargerEtRendreMarge();
+      });
+    }
+    const pied = document.getElementById('btnMargePied');
+    if (pied) pied.addEventListener('click', () => {
+      const ouvert = pied.getAttribute('aria-expanded') === 'true';
+      pied.setAttribute('aria-expanded', ouvert ? 'false' : 'true');
+      document.getElementById('margePied').hidden = ouvert;
+    });
+  }
+
+  // ------------------------------------------------------------
   // TARIFS CARBURANTS — bloc manager indépendant du parcours employé
   // (cahier §4). Affiché sous "Gérer les tarifs carburants" au bas de
   // l'accordéon Économie plutôt qu'un nouvel écran séparé — "sans
@@ -5808,6 +5899,7 @@ function htmlEtatCommande(cle, opts) {
     }
 
     initAccordions();
+    brancherMarge();
     const btnQualite = document.getElementById('btnQualiteReceptions');
     if (btnQualite) btnQualite.addEventListener('click', toggleSousAccordionQualite);
 
@@ -5904,6 +5996,7 @@ function htmlEtatCommande(cle, opts) {
     qualifierRisquesCarburantEnArrierePlan();
 
     await Promise.all([chargerEtRendreLivraison(), chargerEtRendrePeriode(), chargerEtRendreRattrapage(), chargerEtRendreHistorique(), chargerEtRendreQualiteReceptions(), chargerEtRendreAnalyse(), chargerEtRendreEconomie()]);
+    chargerEtRendreMarge();
   });
 </script>
 <script defer src="nexus-demarrer-principal.js?v=20261127-1800"></script>
