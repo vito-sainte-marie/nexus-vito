@@ -565,7 +565,7 @@ const ret = lire('supabase/retours/20261228160000_retour_station_fermetures.sql'
     ['migration : l insertion directe n exige plus le role', 'sql', s => s.replace(`and (select current_employee_role()) = any (array['manager', 'gerant']))`, `and true)`)],
     ['migration : inventaire_calendrier_site est modifiee', 'sql', s => s + '\ninsert into public.inventaire_calendrier_site (site, date, type) values (\'x\', current_date, \'ferie\');\n'],
     ['migration : cascade a la suppression', 'sql', s => s.replace('references public.sites(site_id),', 'references public.sites(site_id) on delete cascade,')],
-    ['carte : l anticipation s affiche meme sans anticipation', 'carte', s => muter(s, "${anticipation && conseil ? `<div class=\"cp-pont-ligne\"><strong>", "${conseil ? `<div class=\"cp-pont-ligne\"><strong>")],
+    ['carte : l anticipation s affiche meme sans anticipation', 'carte', s => muter(s, "${anticipation && conseil && !sansCommandePossible ? `<div class=\"cp-pont-ligne\"><strong>", "${conseil && !sansCommandePossible ? `<div class=\"cp-pont-ligne\"><strong>")],
     ['carte : le bandeau de fermeture disparait', 'carte', s => muter(s, "Fermeture saisie : ${qui}.", "${qui}.")],
     ['retour : ne refuse plus de supprimer une table pleine', 'retour', null],
   ];
