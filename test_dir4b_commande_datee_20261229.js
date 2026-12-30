@@ -22,8 +22,8 @@ const EPREUVES = [
   ['5. date absente : non comptée, motif date_inconnue', M => { const r = run(M, { ...B, vol: 8000, date: null }); assert.strictEqual(r.ev.scenarioMaintenant.commandeEnCoursComptee.motif, 'date_inconnue'); assert.strictEqual(r.stockPrevu, 7500); assert.strictEqual(run(M, { ...B, vol: 8000, date: 'xx' }).stockPrevu, 7500); }],
   ['6. date passée : comptée comme avant', M => { const r = run(M, { ...B, vol: 8000, date: '2026-12-20' }); assert.strictEqual(r.ev.scenarioMaintenant.commandeEnCoursComptee.comptee, true); assert.strictEqual(r.stockPrevu, 15500); }],
   ['7. confirmation fournisseur sans effet : aucune lecture du statut dans le moteur', (M, src) => { const sansCommentaires = src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n'); assert.ok(!/confirmee_fournisseur/.test(sansCommentaires)); const a = run(M, { ...C, vol: 8000, date: D1 }); const b = run(M, { ...C, vol: 8000, date: D1, statut: 'confirmee_fournisseur' }); assert.deepStrictEqual([a.etat, a.reco, a.stockPrevu], [b.etat, b.reco, b.stockPrevu]); }],
-  ['8. règle des ponts non touchée, et commande arrivée avant la livraison : calcul d\'avant', (M, src) => {
-    for (const [n, h] of [['besoinCouvrantLivraisonSuivante', 'b591ed17613f5749f0b9fad6a6e09bbf0f290a10'], ['creneauAvantPont', '06304fa667b28951a8a57ecc2a401207d916be6c'], ['ecartLivraisonOrdinaireMaxJours', '874f42cf7bcff45f6dbc1f548d750fb24cf23451']]) {
+  ['8. règle des ponts non touchée (seul le seuil de fin de mois de DIR-4d change besoinCouvrantLivraisonSuivante, empreinte renouvelée ; sa règle a sa propre épreuve), et commande arrivée avant la livraison : calcul d\'avant', (M, src) => {
+    for (const [n, h] of [['besoinCouvrantLivraisonSuivante', '3468a41805ee66ca55d4893c6f215511bd7ca610'], ['creneauAvantPont', '06304fa667b28951a8a57ecc2a401207d916be6c'], ['ecartLivraisonOrdinaireMaxJours', '874f42cf7bcff45f6dbc1f548d750fb24cf23451']]) {
       const i = src.indexOf('  function ' + n + '('); const j = src.indexOf('\n  }\n', i); assert.strictEqual(crypto.createHash('sha1').update(src.slice(i, j)).digest('hex'), h, 'fonction du pont modifiée : ' + n);
     }
     const r = run(M, { ...C, vol: 8000, date: '2026-12-30' }); assert.strictEqual(r.etat, 'moment_ideal'); assert.strictEqual(r.reco, 10000); }],
@@ -45,7 +45,7 @@ const MUTANTS = {
   5: s => s.replace("return { comptee: false, motif: 'date_inconnue'", () => "return { comptee: true, motif: 'date_inconnue'"),
   6: s => s.replace("if (date <= livraisonScenarioISO) return", () => "if (date >= livraisonScenarioISO) return"),
   7: s => s.replace("if (!(Number(volumeL) > 0))", () => "if (arguments[0].statut === 'confirmee_fournisseur') return { comptee: true, motif: 'comptee', volumeL: Number(volumeL), livraisonPrevueLe: null };\n    if (!(Number(volumeL) > 0))"),
-  8: s => s.replace("if (!livraisonSuivanteForceeISO && dates.length <= ecartLivraisonOrdinaireMaxJours(config)) return null;", () => "if (!livraisonSuivanteForceeISO && dates.length < ecartLivraisonOrdinaireMaxJours(config)) return null;"),
+  8: s => s.replace("if (!livraisonSuivanteForceeISO && dates.length <= seuilJours) return null;", () => "if (!livraisonSuivanteForceeISO && dates.length < ecartLivraisonOrdinaireMaxJours(config)) return null;"),
   9: s => s.replace('livraisonsIntermediaires: commandeComptee.comptee ? commandeComptee.volumeL : 0', () => 'livraisonsIntermediaires: commandeComptee.comptee ? commandeComptee.volumeL : 1'),
   10: s => s.replace("commandeEnCoursComptee: scenarioMaintenant ? scenarioMaintenant.commandeEnCoursComptee : null,", () => ''),
 };
