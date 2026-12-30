@@ -13,9 +13,9 @@ Livrables : cette fiche, l'image de référence du gérant `docs/conception/maqu
 0. **Constat de Guardian en Production** (section 1.9) : deux quarts par jour depuis mi-juillet, quelques quarts manquants, GNR à zéro presque partout, prix de vente du passé retrouvables par une fonction pure (1.10, à confirmer par le gérant avant écriture), **coûts d'achat figés au tarif d'août : la seule vraie lacune**.
 
 1. **La marge se calcule déjà presque entièrement avec des données qui existent** : litres par quart (`audits_caisse`), coût moyen en cuve (`calculerCmpProgressif`, coûts figés sur les réceptions), prix de vente. Ce qui manque est **l'historique du prix de vente** (une seule valeur, `station_config.prix_carburants`, écrasée chaque mois) : tant que la fiche PRIX-DU-MOIS-HISTORISES (#788) n'est pas livrée, **on ne peut pas calculer une marge juste sur le passé**. Appliquer le tarif d'aujourd'hui à des ventes passées est interdit.
-2. (Les coûts sont ceux d'août pour septembre à décembre : section 5.1.) **Le coût moyen au moment de la vente est reconstituable** livraison par livraison, avec deux zones **ESTIMÉES** : une livraison dans le même quart qu'une vente (l'ordre n'est pas connu, `audits_caisse` n'a ni heure ni ordre) et une livraison **sans coût** (le CMP n'est pas inventé).
+2. **Règle verrouillée avec le gérant (questions 3, 4 et 10) : un coût estimé n'apparaît jamais comme une marge confirmée** (section 3.1). Toute marge, tout ct/L, tout écart à 14 ct/L et tout effet qui repose sur un coût estimé (livraison dans le quart, livraison sans coût, coût d'août non revalorisé, stock initial sans coût propre) ou sur un prix de vente retrouvé non confirmé porte **toujours** la mention « estimée » (ou « estimé ») à côté du chiffre. La rubrique **ouvre sans attendre la reprise des prix** (question 2).
 3. **Une seule fonction pure** (version de référence dans le générateur) calcule marge, ct/L, écart à 14 ct/L et les trois effets Vente, Achat, Volume. La somme des effets retrouve la variation **exactement** (arithmétique en fractions, preuve par égalité, pas par tolérance). Cas de recette rejoué : novembre 21 760 €, décembre 22 160 €, 160 000 L, 13,85 ct/L, −240 € contre 14 ct/L, +400 €, effets conformes.
-4. **La « simulation de baisse uniforme du prix » demandée à la suppression n'existe pas dans le dépôt** (section 1.7). Rien à supprimer sous ce nom ; je dis ce qui s'en rapproche.
+4. **Sans objet** : la « simulation de baisse uniforme du prix » ne figurait que dans la première maquette du gérant (réponse du gérant à la question 7, Guardian 8205616003). Rien à supprimer dans le code ; le point est retiré de la fiche (la section 1.7 est conservée « sans objet » pour ne casser aucun renvoi).
 5. **Deux points de la maquette cible demandent un arbitrage**, dits sans trancher en silence (section 2.6) : la couleur GNR est celle du rouge d'alerte en Nuit, et les chiffres de la page sont en Plex Mono alors que la consigne demande Plex Sans.
 
 ## 1. Audit du code (lecture seule)
@@ -38,7 +38,7 @@ Livrables : cette fiche, l'image de référence du gérant `docs/conception/maqu
 - VÉRIFIÉ : `carburant_tarifs_achat` (migration `20260818005346`) est versionnée, `date_effet`, `prix_achat_par_litre` NOT NULL, `prix_vente_par_litre` **nullable**, jamais lue par la marge aujourd'hui (le prix de vente de cette table ne sert qu'au Verify d'avant #787).
 - Lien #788 (ouverte, non fusionnée, branche `claude/prix-du-mois-historises-fiche`) : propose qu'une saisie du mois ajoute **trois lignes datées** dans `carburant_tarifs_achat`, vente et achat. **L'historique du prix de vente n'existera que depuis cette livraison.** DÉCLARÉ (Guardian) : une ligne par carburant, d'août.
 - **Règle ferme** : le prix de vente d'un litre est celui **en vigueur à la date de sa vente** (tarif actif à la date, règle `resoudreTarifActifParmi` `nexus-carburant-moteur.js` l.1496). **Jamais le tarif d'aujourd'hui.** Sans tarif de vente en vigueur à cette date, le jour est **non calculable** (comparaison impossible), jamais complété.
-- Conséquence : avant #788 et la reprise d'août à décembre (fiche #788, section 6), la rubrique ne peut afficher que la période où l'historique est connu, ou rien.
+- Conséquence : **la rubrique ouvre sans attendre #788 ni la reprise des prix** (réponse du gérant à la question 2). Pour le passé : prix de vente retrouvés des quarts et confirmés par le gérant (1.10) ; coûts d'achat au tarif d'août tant qu'ils ne sont pas revalorisés, donc **marges estimées** (3.1). Sans tarif de vente à la date, ni prix retrouvé, le jour reste non calculable.
 
 ### 1.3 Stock initial valorisé, réceptions, mesures
 
@@ -57,7 +57,7 @@ Livrables : cette fiche, l'image de référence du gérant `docs/conception/maqu
 
 - **Réponse du gérant à la question 1 (transmise par Guardian, 8205378910) : « pas de taxe sur le carburant ».** Les prix de vente et les coûts d'achat saisis sont donc sur la **même base**, **aucune taxe à retrancher**, aucune conversion : marge = prix de vente moins coût. La question n'est plus bloquante. Pour mémoire, le dépôt ne disait rien de la base des prix (recherche de HT, TTC, taxe, TICPE dans les fichiers carburant et Pilotage : aucune mention). L'indice que Guardian avait relevé dans le tarif d'août (écart achat et vente du GO proche de 14 ct/L, laissant penser à des taxes incluses dans l'achat) est **levé par la réponse du gérant**.
 - **Phrase fixe de l'aide de la rubrique (PROPOSÉE, courte)** : « Prix sans taxe : la marge est la différence entre le prix de vente et le coût d'achat, avant remises fournisseur. » Elle figure sous les deux cartes dans la maquette.
-- **Ce que la réponse change dans le reste de la fiche (vérifié)** : rien dans les calculs. Le cas de recette, les effets Vente, Achat, Volume, les périodes et les 19 épreuves décrites ne contenaient aucune conversion HT ou TTC. `deduirePrixDuMois` retrouve le prix à partir du montant de la piste et des litres : c'est le prix de vente tel que saisi, donc sur la même base que le coût, sans taxe. Les seuls endroits qui en dépendaient étaient la condition « sans réponse, pas de rubrique » (retirée), le risque de la section 8 (reformulé) et la ligne de la section 5 (mise à jour). Les questions 2 et suivantes restent ouvertes chez le gérant, non tranchées ici.
+- **Ce que la réponse change dans le reste de la fiche (vérifié)** : rien dans les calculs. Le cas de recette, les effets Vente, Achat, Volume, les périodes et les 19 épreuves décrites ne contenaient aucune conversion HT ou TTC. `deduirePrixDuMois` retrouve le prix à partir du montant de la piste et des litres : c'est le prix de vente tel que saisi, donc sur la même base que le coût, sans taxe. Les seuls endroits qui en dépendaient étaient la condition « sans réponse, pas de rubrique » (retirée), le risque de la section 8 (reformulé) et la ligne de la section 5 (mise à jour). Les questions encore ouvertes chez le gérant (5, 6, 8, 9, 11, 12 et 13) ne sont pas tranchées ici.
 - Remises fournisseur, ristournes de fin d'année : non modélisées. La marge est « avant remises ». À écrire dans l'aide.
 
 ### 1.6 Économie du stock aujourd'hui, ce qui est réutilisé, ce qui change
@@ -65,9 +65,9 @@ Livrables : cette fiche, l'image de référence du gérant `docs/conception/maqu
 Constat déjà livré au coordinateur (8202215898) : accordéon `economie` (`NEXUS-Carburants-Pilotage-v1.html` l.1048-1060), `chargerEtRendreEconomie` l.5378-5395, `renderEconomie` l.5403-5460, panneau `renderTarifsPanel` l.5466+. Il montre tarifs actifs, CMP, dernier coût, valeur du stock, « marge réelle contre référence » et le libellé d'effet prix du stock hérité (`calculerEffetPrixStockHerite` l.1382, `libelleEffetPrixStockHerite` l.1394). Il **ne calcule pas la marge réalisée sur les ventes** (il compare le CMP au tarif en vigueur, pour le stock en cuve).
 - Consommateurs de ce calcul : `NEXUS-Rapport-v1.html` l.370-390 et `nexus-brief-donnees.js` l.202-215 (`resumerEffetPrixCarburants`), tests `test_carburant_brief_rapport_economie.js`, `test_brief_perf_b0_chaine_carburant.js`, et `test_carburants_refonte_visuelle_20261108.js` l.27 (exige `data-accordion="economie"`). **Brief et Rapport ne changent pas** dans ce lot.
 
-### 1.7 « Simulation de baisse uniforme du prix » : introuvable
+### 1.7 « Simulation de baisse uniforme du prix » : sans objet
 
-Recherches (« uniforme », « baisse », « simul », « si le prix ») dans `NEXUS-Carburants-Pilotage-v1.html`, `nexus-carburant-moteur.js`, `nexus-carburant-donnees.js`, `nexus-brief-*.js`, `NEXUS-Rapport-v1.html` : **aucune simulation de baisse de prix**. La seule « simulation » de la page est « Simuler une commande » (l.881-895 et l.3624+), qui concerne la commande et **n'est pas touchée**. Le plus proche de ce qui a pu être vu par le gérant est le libellé d'effet prix du stock hérité (`libelleEffetPrixStockHerite`, l.1394), qui compare le CMP au tarif en vigueur, sans baisse hypothétique. DÉCLARÉ à confirmer par le gérant : s'il parle d'une autre page, la nommer. **Aucune suppression à prévoir sous ce nom** ; l'engagement tient : la rubrique n'introduit aucune simulation.
+**Sans objet (réponse du gérant, Guardian 8205616003) : la simulation ne figurait que dans la première maquette du gérant ; rien à supprimer dans le code.** Pour mémoire, la recherche faite dans le dépôt (« uniforme », « baisse », « simul », « si le prix » dans Pilotage, moteur, données, Brief, Rapport) n'avait rien trouvé ; la seule « simulation » de la page est « Simuler une commande » (l.881-895 et l.3624+), qui concerne la commande et n'est pas touchée. La rubrique n'introduit aucune simulation.
 
 ### 1.8 Périodes et fuseau
 
@@ -128,7 +128,7 @@ Pied : ligne repliée pleine largeur « Tarifs et coût moyen du stock ›» (pa
 
 - **Ajout** d'une rubrique, **sans** retirer la barre de période existante ni les autres analyses.
 - L'accordéon Économie devient le contenu du pied « Tarifs et coût moyen du stock » (déplacement, pas de réécriture du calcul). Épreuve à adapter : `test_carburants_refonte_visuelle_20261108.js` l.27 (liste des accordéons).
-- Simulation de baisse uniforme : **inexistante** (1.7).
+- Simulation de baisse uniforme : **sans objet** (1.7).
 
 ### 2.4 Périodes sans dupliquer les commandes
 
@@ -160,6 +160,31 @@ Notations, par carburant : V litres vendus, P prix de vente moyen pondéré (Σ 
 - **Effet du stock en cuve** : le fait de vendre au CMP (et non au coût de remplacement) est **déjà dans la marge** par le coût C ; l'écran « Expliquer l'écart » peut le nommer (CMP des litres vendus contre tarif en vigueur) mais **ne l'ajoute jamais** aux trois effets.
 - Arrondi : on arrondit à l'affichage seulement ; la somme affichée peut s'écarter d'un euro des lignes arrondies, ce qui est écrit sous le tableau quand cela arrive. PROPOSÉ : arrondir d'abord chaque effet affiché, puis afficher le total comme somme des lignes affichées, avec l'écart d'arrondi nommé. À arbitrer (question 6).
 
+### 3.1 RÈGLE VERROUILLÉE : un coût estimé n'apparaît jamais comme une marge confirmée
+
+Réponses du gérant (questions 2, 3, 4 et 10, Guardian 8205616003). Règle exacte, en six articles ; l'état est porté **par la donnée** (par intervalle de vente) puis remonte à chaque chiffre affiché ; il ne change jamais une valeur.
+
+1. **Un état par chiffre** : marge d'un carburant, total des marges, ct/L, écart à 14 ct/L, variation, effet Vente, effet Achat, effet Volume : chacun est « confirmé » ou « estimé ».
+2. **Propagation** : un agrégat est **estimé dès que la moindre vente qui y entre repose sur un cas d'estimation** (liste fermée plus bas). Sinon il est confirmé. Un carburant confirmé le reste même si un autre est estimé ; seul le total, le ct/L et l'écart à 14 ct/L de la carte gauche suivent la moindre part estimée.
+3. **Effets** : le Vente = V1 × (P1 − P0) est estimé si un prix de vente (période ou référence) l'est (prix retrouvé non confirmé) ; l'Achat = V1 × (C0 − C1) est estimé si un coût (période ou référence) l'est ; le Volume = (V1 − V0) × (P0 − C0) est estimé si le prix ou le coût de la **référence** l'est. La variation est estimée dès que la période **ou** la référence l'est.
+4. **Affichage** : la mention est écrite **à côté du chiffre**, dans les cartes **et** dans les tableaux, jamais seulement dans « Détail des marges » ou « Expliquer l'écart ». Elle est écrite en toutes lettres (le contour ambre n'est que décoratif : la couleur ne porte pas le sens). Libellés exacts : **« estimée »** après une marge, un total de marge ou un ct/L ; **« estimé »** après un effet, une variation ou un écart à 14 ct/L.
+5. **Total** : un total contenant la moindre part estimée est **marqué « estimée »**, jamais présenté comme confirmé, et la carte écrit sa **couverture** : « Part confirmée : 150 000 L sur 160 000 L (93,8 %) ». Un total ne contient jamais une marge estimée « en silence ». (Variante écartée : un total qui exclurait la part estimée ; recommandée : le total complet marqué estimée avec sa part confirmée, parce qu'un total amputé ressemblerait à une marge de station. À confirmer par le gérant, sans bloquer.)
+6. **Aide** (texte court, sous l'infobulle « estimée ») : « Estimée : une partie du coût d'achat n'est pas encore connue avec certitude (livraison pendant le quart, livraison sans coût ou coût non revalorisé). »
+
+**Les cinq cas d'estimation de la fiche** (liste fermée ; tout le reste est confirmé), reproduits dans `CAS_ESTIMATION` de `marge-stock-carburant-calculs.js` :
+
+| Cas | Porte sur | État |
+|---|---|---|
+| `livraison_dans_le_quart` : livraison reçue pendant le même quart que la vente (ordre inconnu, 1.4) | coût | **estimé** (question 3) |
+| `livraison_sans_cout` : livraison sans coût, le coût moyen d'avant est repris (1.3) | coût | **estimé** (question 4) |
+| `cout_non_revalorise` : coût d'août repris pour un mois sans tarif propre (5.1) | coût | **estimé** (question 10) |
+| `stock_initial_sans_cout` : stock d'avant la première livraison coûtée, au coût de cette livraison (1.3) | coût | **estimé** |
+| `prix_retrouve_non_confirme` : prix de vente retrouvé des quarts, pas encore confirmé par le gérant (1.10) | prix de vente | **estimé** ; devient confirmé à la confirmation |
+
+Sont **confirmés** : une vente dont le coût moyen vient de livraisons coûtées au tarif du mois, livrées dans un quart antérieur ; un prix de vente issu du tarif actif à la date ou d'un prix retrouvé et confirmé par le gérant. Ne sont **pas** des cas d'estimation mais des **exclusions** écrites en couverture : un quart manquant, un litrage non renseigné, un quart aberrant, un quart GNR (1.1, 1.10). Le GNR à zéro (question 9) reste ouvert.
+
+Rejeu (`node docs/conception/maquettes/marge-stock-carburant-calculs.js`) : recette entièrement confirmée (aucun état estimé, couverture 100 %) ; pour chacun des cinq cas, 10 000 des 70 000 L de GO de décembre portent le cas : valeurs **inchangées**, total, ct/L, écart à 14 ct/L et variation estimés, GO estimé, SP95 et GNR confirmés, effets du GO conformes à l'article 3, couverture 93,75 % ; le même cas côté référence rend la variation estimée mais pas le total de la période. Maquette : exemple avec une part estimée à 320, 390 et 1 280 px, Jour et Nuit.
+
 ## 4. Cas de recette (obligatoire) et autres cas rejoués
 
 Cas de recette fictif de Guardian (28 premiers jours, litres et €/L) : GO nov. 70 000 L, 1,764 / 1,600 ; déc. 70 000 L, 1,754 / 1,610. SP95 nov. 80 000 L, 1,775 / 1,650 ; déc. 88 000 L, 1,765 / 1,630. GNR nov. 2 000 L, 1,200 / 1,060 ; déc. 2 000 L, 1,200 / 1,100.
@@ -182,11 +207,11 @@ Autres cas rejoués, tous OK : carburant sans vente en période, carburant sans 
 
 ### 5.1 Ce que la rubrique affiche tant que les coûts de septembre à décembre manquent
 
-Les réceptions de septembre à décembre portent le coût d'août : **tout coût moyen en cuve calculé sur elles est faux**, donc toute marge de cette période l'est. Règle : **jamais une marge fausse**.
-- Une période dont les ventes sont servies par un coût **non revalorisé** (réception de la période dont le coût vient du tarif d'août alors que la date de la visite est postérieure à un mois sans tarif propre) n'affiche **pas** de marge : « Marge indisponible : coûts d'achat de la période non encore renseignés », avec la liste des mois concernés.
-- Variante PROPOSÉE : afficher la marge **sur les périodes valorisées seulement**, avec sa couverture (« marge sur 12 jours sur 28 valorisés ») et jamais présentée comme marge de la période. Je recommande l'indisponibilité pour les périodes en cours et la variante partielle seulement dans « Détail des marges ». À arbitrer (question 10).
-- La comparaison est « Comparaison indisponible » dès que **l'un des deux côtés** (période ou référence) n'est pas valorisé, avec le motif.
-- Le test de valorisation est une règle pure : une ligne de réception est valorisée si son coût est un dépassement manuel, ou si son tarif source est daté du mois de la visite ou d'un mois postérieur au 1er du mois précédent la visite (règle exacte à fixer avec #788). Les lignes de dépassement manuel sont toujours valorisées.
+Réponses du gérant : la rubrique **ouvre sans attendre la reprise des prix** (question 2) ; la marge d'une période dont les coûts ne sont pas revalorisés **s'affiche, estimée** (question 10, règle de la section 3.1), jamais confirmée. Les réceptions de septembre à décembre portent le coût d'août : le coût moyen en cuve calculé sur elles est **un coût estimé**, d'une exactitude inconnue (le coût réel du mois peut être plus haut ou plus bas : la mention « estimée » ne borne pas l'erreur, elle dit seulement que le chiffre n'est pas confirmé).
+- Chaque vente servie par un coût non revalorisé est un intervalle « estimé » (cas `cout_non_revalorise`). La marge de la période porte « estimée », avec la part confirmée en litres (« Part confirmée : 150 000 L sur 160 000 L, 93,8 % »). Quand toute la période est non revalorisée, la part confirmée est 0 % et c'est écrit.
+- La comparaison avec la référence est estimée dès que **l'un des deux côtés** contient une part estimée (3.1).
+- La rubrique reste **indisponible** (« Marge indisponible », avec motif) seulement quand il n'existe **aucun** coût du tout (aucune livraison coûtée connue) ou aucun prix de vente pour la date (ni tarif, ni prix retrouvé). Estimer ne signifie jamais inventer un coût.
+- Le test « coût non revalorisé » est une règle pure : une ligne de réception est revalorisée si son coût est un dépassement manuel, ou si son tarif source est daté du mois de la visite ; sinon, son coût est celui d'un mois antérieur (règle exacte à fixer avec #788, lot D). La revalorisation (lot D de #788) reste un lot séparé : **la rubrique n'en dépend pas** ; elle fera simplement passer les marges d'« estimées » à « confirmées » au fil des mois valorisés.
 
 ## 6. Tests prévus (décrits, non écrits), un mutant chacun
 
@@ -199,7 +224,7 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 7. CMP à la vente : livraison avant, dans, après le quart ; livraison sans coût. Mutant : utiliser le CMP courant pour tout le passé.
 8. Total jamais partiel : un carburant incomplet sort du total avec motif. Mutant : sommer les jours disponibles.
 9. Périodes : sept cas (section 2.5) et mois de référence plus court. Mutant : horloge de l'appareil au lieu du fuseau de la station.
-10. Aucune simulation de baisse ni mot « bénéfice » dans la rubrique. Mutant : réintroduire un libellé interdit.
+10. Aucun mot « bénéfice » dans la rubrique. Mutant : réintroduire un libellé interdit.
 11. Aide des colonnes au survol, au focus et au toucher. Mutant : retirer `aria-describedby`.
 12. Mise en page : aucune barre de défilement horizontale à 320, 390 et 1 280 px ; lignes alignées. Mutant : retirer `table-layout:fixed`.
 13. Signe toujours écrit (+ et −) dans les deux tableaux. Mutant : supprimer le « + ».
@@ -207,7 +232,18 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 16. Un quart aberrant n'est jamais corrigé ni retiré des données d'origine. Mutant : écrire le montant ajusté dans l'entrée.
 17. Colinéarité détectée, aucun prix rendu. Mutant : seuil à zéro.
 18. L'écran « à confirmer » n'écrit rien avant la confirmation. Mutant : écrire à l'affichage.
-19. Coûts non revalorisés : marge indisponible, jamais un chiffre. Mutant : calculer avec le coût d'août.
+19. Coûts non revalorisés : marge **estimée** avec la part confirmée écrite ; indisponible seulement sans aucun coût. Mutant : afficher la marge sans « estimée ».
+20. Cas `livraison_dans_le_quart` : le chiffre porte « estimée » (carte et tableau). Mutant : retirer la mention.
+21. Cas `livraison_sans_cout`. Mutant : traiter la livraison sans coût comme confirmée.
+22. Cas `cout_non_revalorise`. Mutant : ne pas marquer le coût du tarif d'août repris.
+23. Cas `stock_initial_sans_cout`. Mutant : marquer confirmé le stock d'avant la première livraison coûtée.
+24. Cas `prix_retrouve_non_confirme` ; devient confirmé seulement après confirmation du gérant. Mutant : confirmer à l'affichage de l'écran.
+25. Total : dès la moindre part estimée, le total est marqué et la couverture écrite. Mutant : sommer sans marquer.
+26. Effets Vente, Achat, Volume : état selon l'article 3 (Vente suit les prix, Achat les coûts, Volume la référence). Mutant : marquer tous les effets estimés, ou aucun.
+27. Écart à 14 ct/L et ct/L : même règle que le total. Mutant : ne marquer que le total.
+28. Variation : estimée si la référence l'est même quand la période est confirmée. Mutant : ne regarder que la période.
+29. La mention est écrite à côté du chiffre à 320, 390 et 1 280 px, sans débordement. Mutant : la rendre visible seulement dans le détail.
+30. L'état ne change jamais une valeur (somme des effets = variation, identique avec ou sans mention). Mutant : arrondir ou corriger un chiffre estimé.
 14. Brief et Rapport inchangés (`resumerEffetPrixCarburants`). Mutant : brancher la nouvelle fonction dans le Brief.
 
 ## 7. Maquette
@@ -232,29 +268,30 @@ Les réceptions de septembre à décembre portent le coût d'août : **tout coû
 ## 8. Droits, risque et retour arrière
 
 - Lecture seule, aucune écriture : la rubrique lit `audits_caisse`, `carburant_tarifs_achat`, réceptions. Droit de lire `audits_caisse` : manager et gérant du site (migration `20260914210000` l.160-175), c'est le public de la page. NON PROUVÉ pour un employé.
-- Risque principal : afficher une marge fausse (prix de vente passé inconnu, coûts d'achat non revalorisés) et la prendre pour une mesure. Garde : aucune marge sans tarif de vente à la date ; marge indisponible tant que les coûts ne sont pas valorisés ; la base des prix (sans taxe) est dite dans l'aide.
+- Risque principal : afficher une marge fausse (prix de vente passé inconnu, coûts d'achat non revalorisés) et la prendre pour une mesure. Garde : aucune marge sans tarif de vente à la date ; marge **estimée** (jamais confirmée) tant que les coûts ne sont pas valorisés, indisponible sans aucun coût ; la base des prix (sans taxe) est dite dans l'aide.
 - Retour arrière : la rubrique est un bloc ajouté ; retirer le bloc et son moteur ne touche ni Brief ni Rapport ni la commande.
 
 ## 9. Questions pour le gérant (avec recommandation)
 
 1. Les prix de vente et les coûts d'achat saisis sont-ils HT ou TTC ? **RÉPONDUE par le gérant : « pas de taxe sur le carburant »** (Guardian, 8205378910). Même base, aucune taxe à retrancher, marge = vente moins coût, sans conversion ; plus bloquante. L'ancien indice sur le tarif d'août est levé.
-2. Faut-il attendre #788 et la reprise d'août à décembre avant d'ouvrir la rubrique ? **Recommandation : oui pour toute période avant la première date du nouvel historique ; ouvrir avant avec « historique depuis le … ».**
-3. Livraison dans un quart : prendre le CMP d'avant ou celui d'après ? **Recommandation : d'avant, avec « estimée ».**
-4. Livraison sans coût : l'écarter de la marge ou estimer ? **Recommandation : CMP d'avant, comptée et signalée.**
+2. Faut-il attendre #788 et la reprise d'août à décembre avant d'ouvrir la rubrique ? **RÉPONDUE par le gérant : non, la rubrique ouvre sans attendre la reprise des prix** (Guardian 8205616003). Aucune dépendance à la revalorisation (lot D, séparé) ; les marges sont estimées tant que les coûts ne sont pas revalorisés (3.1, 5.1).
+3. Livraison dans un quart : prendre le CMP d'avant ou celui d'après ? **RÉPONDUE (règle verrouillée) : la marge concernée est « estimée »**, jamais confirmée ; le CMP retenu reste celui d'avant (3.1).
+4. Livraison sans coût : l'écarter de la marge ou estimer ? **RÉPONDUE (règle verrouillée) : estimer, avec la mention « estimée »**, CMP d'avant repris (3.1).
 5. Cinq boutons propres à la rubrique, sans toucher la barre existante ? **Recommandation : oui.**
 6. Arrondi : somme des lignes arrondies ou total exact arrondi, avec l'écart nommé ? **Recommandation : lignes arrondies, écart nommé.**
-7. La « simulation de baisse uniforme » : de quelle page parlez-vous ? Elle n'existe pas dans le code.
+7. La « simulation de baisse uniforme » : **sans objet** (réponse du gérant : elle ne figurait que dans la première maquette ; rien à supprimer dans le code).
 8. GNR : accepter la même teinte que le rouge d'alerte en Nuit ? **Recommandation : oui, signe et nom portent le sens.**
 9. **GNR à zéro sur presque tous les quarts** : le GNR est-il vendu à la piste et non saisi dans Verify, ou se vend-il très peu ? **Recommandation : si vendu, le saisir ; en attendant, « ventes non confirmées ».**
-10. Coûts de septembre à décembre manquants : marge **indisponible** ou **partielle avec sa couverture** ? **Recommandation : indisponible pour la période en cours, partielle dans « Détail des marges ».**
+10. Coûts de septembre à décembre manquants : marge **indisponible** ou **estimée** ? **RÉPONDUE (règle verrouillée) : la marge s'affiche avec la mention « estimée » et sa part confirmée** ; jamais confirmée (3.1, 5.1).
 11. Prix de vente retrouvés des quarts : le gérant accepte-t-il de les **confirmer** mois par mois (écran « à confirmer ») plutôt que de ressaisir ? **Recommandation : oui ; les mois à prix changé se traitent en deux périodes.**
-12. Le gérant fournit-il le tableau de reprise des prix d'achat (#788, section 6.1) ? C'est la seule vraie lacune.
+12. Le gérant fournit-il le tableau de reprise des prix d'achat (#788, section 6.1) ? **Reste ouverte** : le gérant a retrouvé un classeur de prix d'achat ; Guardian le récupère et transmettra sa structure sans chiffre. Rien n'est écrit dessus pour l'instant.
 
 ## 10. Ce que je n'ai pas prouvé
 
 - Aucune base lue, aucune Production lue : toutes les données sont fictives ; DÉCLARÉ : une ligne de tarif par carburant, d'août.
 - HT ou TTC : tranché par le gérant (pas de taxe) ; non vérifiable dans le dépôt, qui n'en dit rien.
 - L'ordre des livraisons de nuit contre la date du quart.
+- Que « estimée » soit compris sans explication : le texte d'aide proposé n'a pas été testé auprès d'un utilisateur ; et que le coût d'août reste proche du coût réel : la mention dit « estimée », elle ne borne pas l'erreur.
 - Le rendu réel dans la page (la maquette est mesurée avec le CSS de Pilotage lu, hors de la page) et sur un vrai appareil.
 - La performance d'une lecture douze mois de `audits_caisse` (limite de 1 000 lignes à vérifier : douze mois à deux quarts font environ 730 lignes, un site de plus de deux quarts dépasserait).
 - Les consommateurs hors dépôt (aucun connu).

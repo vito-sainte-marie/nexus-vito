@@ -31,14 +31,37 @@ const ZERO = E(0);
 // ---------- 1. Marge d'une période, pour UN carburant ----------
 // intervalles : [{ litres, prixVente, cout }] ; chaque intervalle est un quart (ou une partie de quart) où le prix de vente applicable ET le CMP sont connus.
 // Un litrage non renseigné (null) n'entre JAMAIS ici : l'appelant l'écarte et le signale (jamais un zéro à la place d'une donnée absente).
+// ÉTAT « ESTIMÉE » (règle verrouillée avec le gérant, voir la fiche, section 3.1) : chaque intervalle peut porter `coutEstime` (le CMP repose sur un cas d'estimation : livraison dans le quart,
+// livraison sans coût, coût non revalorisé d'un mois sans tarif propre, stock initial sans coût propre) et/ou `prixEstime` (prix de vente retrouvé des quarts, pas encore confirmé par le gérant).
+// Un agrégat est estimé dès que la MOINDRE part l'est. Les litres estimés sont comptés pour écrire la couverture. Aucune valeur n'est modifiée par l'état : seule la mention change.
 function agreger(intervalles) {
-  let V = 0n, R = 0n, K = 0n;
+  let V = 0n, R = 0n, K = 0n, Vcout = 0n, Vprix = 0n, Vconf = 0n;
   intervalles.forEach(i => {
     const l = BigInt(i.litres);
     V += l; R += l * BigInt(i.prixVente); K += l * BigInt(i.cout);
+    if (i.coutEstime) Vcout += l;
+    if (i.prixEstime) Vprix += l;
+    if (!i.coutEstime && !i.prixEstime) Vconf += l;
   });
-  if (V === 0n) return { V: 0n, R: 0n, K: 0n, marge: ZERO, P: null, C: null, vide: true };
-  return { V, R, K, marge: new Fr(R - K), P: new Fr(R, V), C: new Fr(K, V), vide: false };
+  const etat = { coutEstime: Vcout > 0n, prixEstime: Vprix > 0n, estimee: Vcout > 0n || Vprix > 0n, litresConfirmes: Vconf };
+  if (V === 0n) return { V: 0n, R: 0n, K: 0n, marge: ZERO, P: null, C: null, vide: true, ...etat };
+  return { V, R, K, marge: new Fr(R - K), P: new Fr(R, V), C: new Fr(K, V), vide: false, ...etat };
+}
+
+
+// Liste EXACTE des cas d'estimation de la fiche (section 3.1) : chacun rend l'intervalle « estimé » ; tout autre cas est « confirmé ».
+// L'état d'un intervalle ne change jamais sa valeur : seule la mention « estimée » apparaît à côté du chiffre.
+const CAS_ESTIMATION = {
+  livraison_dans_le_quart: { porte: 'cout', libelle: 'livraison reçue pendant le même quart que la vente (ordre inconnu)' },
+  livraison_sans_cout: { porte: 'cout', libelle: 'livraison sans coût : le coût moyen d\'avant est repris' },
+  cout_non_revalorise: { porte: 'cout', libelle: 'coût non revalorisé d\'un mois sans tarif propre (tarif d\'août repris)' },
+  stock_initial_sans_cout: { porte: 'cout', libelle: 'stock d\'avant la première livraison coûtée : le coût de cette livraison est repris' },
+  prix_retrouve_non_confirme: { porte: 'prix', libelle: 'prix de vente retrouvé des quarts, pas encore confirmé par le gérant' },
+};
+function intervalleDepuisCas(base, cas) {
+  if (!cas) return { ...base };
+  if (!CAS_ESTIMATION[cas]) throw new Error('cas d\'estimation inconnu : ' + cas);
+  return { ...base, [CAS_ESTIMATION[cas].porte === 'cout' ? 'coutEstime' : 'prixEstime']: true, cas };
 }
 
 // ---------- 2. Variation de marge entre une référence (0) et une période (1), pour UN carburant ----------
@@ -48,9 +71,9 @@ function agreger(intervalles) {
 // Somme = V1xP1 - V1xC1 - V0xP0 + V0xC0 = M1 - M0, identiquement.
 // Sans vente en référence (V0 = 0) ou sans vente sur la période (V1 = 0) : AUCUN prix moyen inventé, AUCUN effet calculé ; le carburant est traité à part.
 function variationCarburant(ref, per) {
-  if (per.vide && ref.vide) return { statut: 'sans_vente', variation: ZERO, effets: null };
-  if (ref.vide) return { statut: 'sans_vente_reference', variation: per.marge, effets: null };
-  if (per.vide) return { statut: 'sans_vente_periode', variation: ZERO.moins(ref.marge), effets: null };
+  if (per.vide && ref.vide) return { statut: 'sans_vente', variation: ZERO, effets: null, variationEstimee: false };
+  if (ref.vide) return { statut: 'sans_vente_reference', variation: per.marge, effets: null, variationEstimee: per.estimee };
+  if (per.vide) return { statut: 'sans_vente_periode', variation: ZERO.moins(ref.marge), effets: null, variationEstimee: ref.estimee };
   const V1 = new Fr(per.V), V0 = new Fr(ref.V);
   const vente = V1.fois(per.P.moins(ref.P));
   const achat = V1.fois(ref.C.moins(per.C));
@@ -58,7 +81,14 @@ function variationCarburant(ref, per) {
   const variation = per.marge.moins(ref.marge);
   const somme = vente.plus(achat).plus(volume);
   if (!somme.egal(variation)) throw new Error('IDENTITÉ ROMPUE : la somme des effets ne retrouve pas la variation');
-  return { statut: 'comparable', variation, effets: { vente, achat, volume } };
+  // Mention « estimé » par effet : un effet est estimé dès qu'UNE de ses entrées l'est. Vente = V1 x (P1 - P0) : prix de vente des deux côtés.
+  // Achat = V1 x (C0 - C1) : coûts des deux côtés. Volume = (V1 - V0) x (P0 - C0) : prix et coût de la RÉFÉRENCE. La variation est estimée dès que M0 ou M1 l'est.
+  const estimes = {
+    vente: per.prixEstime || ref.prixEstime,
+    achat: per.coutEstime || ref.coutEstime,
+    volume: ref.prixEstime || ref.coutEstime,
+  };
+  return { statut: 'comparable', variation, effets: { vente, achat, volume }, effetsEstimes: estimes, variationEstimee: per.estimee || ref.estimee };
 }
 
 // ---------- 3. Tous les carburants ----------
@@ -67,12 +97,14 @@ function analyser(donnees, referenceCtParLitre) {
   const ref14 = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * 10n; // 14 ct/L = 140 millièmes d'euro par litre
   const parCarburant = {};
   let margeRef = ZERO, margePer = ZERO, litresPer = 0n, litresRef = 0n, varTotale = ZERO, sommeEffets = ZERO, sommeAPart = ZERO;
+  let estimeePer = false, estimeeRef = false, litresConfirmesPer = 0n, varEstimee = false;
   Object.keys(donnees).forEach(cle => {
     const a0 = agreger(donnees[cle].ref), a1 = agreger(donnees[cle].per);
     const v = variationCarburant(a0, a1);
     parCarburant[cle] = { ref: a0, per: a1, ...v, ecartReference: a1.marge.moins(new Fr(a1.V * ref14)) };
     margeRef = margeRef.plus(a0.marge); margePer = margePer.plus(a1.marge);
     litresPer += a1.V; litresRef += a0.V;
+    estimeePer = estimeePer || a1.estimee; estimeeRef = estimeeRef || a0.estimee; litresConfirmesPer += a1.litresConfirmes; varEstimee = varEstimee || v.variationEstimee;
     varTotale = varTotale.plus(v.variation);
     if (v.effets) sommeEffets = sommeEffets.plus(v.effets.vente).plus(v.effets.achat).plus(v.effets.volume);
     else sommeAPart = sommeAPart.plus(v.variation);
@@ -84,6 +116,9 @@ function analyser(donnees, referenceCtParLitre) {
     parCarburant, margeRef, margePer, litresPer, litresRef, variation: varTotale, sommeEffets, sommeAPart,
     ctParLitre: litresPer > 0n ? (margePer.euros() * 100) / Number(litresPer) : null,
     ecartReference: margePer.moins(new Fr(litresPer * ref14)),
+    // états : le total, le ct/L et l'écart à 14 ct/L sont estimés dès que la moindre vente de la période l'est ; la variation dès que la période OU la référence l'est
+    etats: { totalEstime: estimeePer, ctEstime: estimeePer, ecartReferenceEstime: estimeePer, referenceEstimee: estimeeRef, variationEstimee: varEstimee,
+      litresConfirmes: litresConfirmesPer, litresTotal: litresPer, couvertureConfirmee: litresPer > 0n ? Number(litresConfirmesPer) / Number(litresPer) : null },
   };
 }
 
@@ -262,7 +297,7 @@ function ajusterRobuste(qs) {
   return { colineaire: false, fit, util, retires };
 }
 
-module.exports = { deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
+module.exports = { CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
 
 // ======================================================================================================================
 // Rejeu des cas (exécution directe seulement)
@@ -399,4 +434,31 @@ if (require.main === module) {
   const nr = jolis(28, 1.754, 1.765); nr[3].go_l = null;
   assert.deepStrictEqual(deduirePrixDuMois(nr).ecartes.map(e => e.motif), ['donnee_non_renseignee']);
   console.log('OK : prix du mois déduits : mois propre, quart GNR, prix changé en cours de mois, quart aberrant, moins de 2 quarts, colinéarité, donnée absente');
+
+  // ---- ÉTAT « ESTIMÉE » : un coût (ou un prix) estimé ne devient jamais une marge confirmée ----
+  const confirme = analyser(recette);
+  assert.deepStrictEqual([confirme.etats.totalEstime, confirme.etats.ctEstime, confirme.etats.ecartReferenceEstime, confirme.etats.variationEstimee, confirme.etats.couvertureConfirmee], [false, false, false, false, 1]);
+  Object.keys(CAS_ESTIMATION).forEach(cas => {
+    const porteCout = CAS_ESTIMATION[cas].porte === 'cout';
+    // 10 000 des 70 000 L de GO de DÉCEMBRE reposent sur le cas ; mêmes valeurs que la recette (seule la mention change)
+    const go = { ref: recette.go.ref, per: [intervalleDepuisCas({ litres: 10000, prixVente: 1754, cout: 1610 }, cas), { litres: 60000, prixVente: 1754, cout: 1610 }] };
+    const e = analyser({ go, sp95: recette.sp95, gnr: recette.gnr });
+    assert.ok(e.variation.egal(confirme.variation) && e.margePer.egal(confirme.margePer), 'valeurs inchangées : ' + cas);
+    assert.strictEqual(e.etats.totalEstime, true, 'total estimé : ' + cas);
+    assert.strictEqual(e.etats.ctEstime && e.etats.ecartReferenceEstime && e.etats.variationEstimee, true, 'ct/L, écart à 14 ct/L, variation estimés : ' + cas);
+    assert.strictEqual(e.parCarburant.go.per.estimee, true); assert.strictEqual(e.parCarburant.sp95.per.estimee, false); assert.strictEqual(e.parCarburant.gnr.per.estimee, false);
+    assert.strictEqual(e.parCarburant.sp95.effetsEstimes.achat, false, 'un carburant confirmé le reste');
+    // effets du GO : Vente dépend des prix, Achat des coûts des deux côtés, Volume du prix et du coût de la RÉFÉRENCE (confirmée ici)
+    assert.deepStrictEqual(e.parCarburant.go.effetsEstimes, { vente: !porteCout, achat: porteCout, volume: false }, 'effets : ' + cas);
+    assert.strictEqual(e.etats.couvertureConfirmee, 150000 / 160000);
+    assert.strictEqual(e.etats.litresConfirmes, 150000n);
+    // la même règle de l'autre côté : la RÉFÉRENCE estimée rend la variation estimée et les effets Achat et Volume estimés (coût) ou Vente et Volume (prix), pas le total de la période
+    const goRef = { ref: [intervalleDepuisCas({ litres: 10000, prixVente: 1764, cout: 1600 }, cas), { litres: 60000, prixVente: 1764, cout: 1600 }], per: recette.go.per };
+    const er = analyser({ go: goRef, sp95: recette.sp95, gnr: recette.gnr });
+    assert.strictEqual(er.etats.variationEstimee, true); assert.strictEqual(er.etats.totalEstime, false, 'la marge de la période reste confirmée');
+    assert.deepStrictEqual(er.parCarburant.go.effetsEstimes, { vente: !porteCout, achat: porteCout, volume: true });
+  });
+  // les motifs du CMP à la vente (cmpAuxVentes) sont des cas d'estimation
+  ['livraison_dans_le_quart', 'livraison_sans_cout'].forEach(m => assert.ok(CAS_ESTIMATION[m]));
+  console.log('OK : état « estimée » : 5 cas d\'estimation, total, ct/L, écart à 14 ct/L, variation et effets Vente, Achat, Volume ; valeurs inchangées ; couverture 93,75 %');
 }
