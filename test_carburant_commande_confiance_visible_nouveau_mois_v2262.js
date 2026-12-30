@@ -134,6 +134,19 @@ const src = [
   extraire(script, 'construireBlocFiabilite'),
   extraire(script, 'groupesDatesConsecutives'),
   extraire(script, 'construireBlocPontHTML'),
+  extraire(script, 'lectureCommandesDe'),
+  extraire(script, 'livraisonsPasseeComptees'),
+  extraire(script, 'consigneFiableCP'),
+  extraire(script, 'heureCP'),
+  extraire(script, 'dateCarteCP'),
+  extraire(script, 'livraisonHorsCalendrierCP'),
+  extraire(script, 'alerteEchueHTML'),
+  extraire(script, 'detailCommandesCalculsHTML'),
+    extraire(script, 'blocCommandesEnCoursHTML'),
+  extraire(script, 'blocDeuxCasHTML'),
+  extraire(script, 'rienAFaireAutoriseCP'),
+  extraire(script, 'badgeRienAFaireHTML'),
+  extraire(script, 'texteMargeCP'),
   extraire(script, 'renderCommandeCarburant'),
   'globalThis.__test = { renderCommandeCarburant, fmtL };',
 ].join('\n\n');
@@ -197,7 +210,7 @@ function construireRender() {
   // 1) Correctif "(nouveau mois)" — 28 et 31 août sont le même mois.
   assert.ok(out.includes('Livraison prévue (nouveau mois) lundi 31 août') === false, 'jamais "(nouveau mois)" quand la livraison reste dans le même mois que la commande : ' + out);
   assert.ok(out.includes('Livraison prévue lundi 31 août'), 'date de livraison exacte attendue (sans "nouveau mois") : ' + out);
-  assert.ok(out.includes('Commande de transition vendredi 28 août avant 11:00'), 'date de commande de transition attendue (régime, inchangé) : ' + out);
+  assert.ok(out.includes('Commande de transition vendredi 28 août avant 11 h'), 'date de commande de transition attendue (régime, inchangé) : ' + out);
 
   // 2) Fiabilité visible sans clic — détail auto-ouvert.
   assert.ok(out.includes('commande-plan-card open'), 'le détail "Voir les calculs" doit être ouvert par défaut quand un carburant n\'est pas fiable : ' + out);
@@ -231,7 +244,7 @@ function construireRender() {
   };
   render(evaluation);
   const out = zone.innerHTML;
-  assert.ok(out.includes('Livraison prévue (nouveau mois) mardi 1 sept.'), 'changement de mois réel (29 août -> 1er septembre) -> "(nouveau mois)" attendu : ' + out);
+  assert.ok(out.includes('Livraison prévue (nouveau mois) mardi 1er sept.'), 'changement de mois réel (29 août -> 1er septembre) -> "(nouveau mois)" attendu : ' + out);
   // Tout est fiable ici -> le détail ne doit PAS s'ouvrir automatiquement
   // (comportement inchangé pour une recommandation sans réserve).
   assert.ok(!out.includes('commande-plan-card open'), 'aucune raison de forcer l\'ouverture du détail quand tout est fiable : ' + out);

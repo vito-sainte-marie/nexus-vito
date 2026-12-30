@@ -29,7 +29,7 @@ function carte(page) {
   const zone = { innerHTML: '' };
   const sb = { document: { getElementById: id => id === 'commandeCarburantZone' ? zone : null }, ETAT_COMMANDE_STYLE: { confortable: { f: 'F', c: 'C' }, a_anticiper: { f: 'F', c: 'C' } }, htmlEtatCommande: k => '[' + k + ']', iconeModuleCP: () => 'i', COURT_CARBURANT: { go: 'GO', sp95: 'SP95', gnr: 'GNR' }, console };
   vm.createContext(sb);
-  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
+  const fns = ['formaterDateFrCourt', 'formaterDateFrAvecJour', 'formaterDateFrLongue', 'groupesDatesConsecutives', 'construireBlocPontHTML', 'lectureCommandesDe', 'livraisonsPasseeComptees', 'consigneFiableCP', 'heureCP', 'dateCarteCP', 'livraisonHorsCalendrierCP', 'alerteEchueHTML', 'detailCommandesCalculsHTML', 'blocCommandesEnCoursHTML', 'blocDeuxCasHTML', 'rienAFaireAutoriseCP', 'badgeRienAFaireHTML', 'texteMargeCP', 'renderCommandeCarburant'].filter(f => page.includes('function ' + f + '(') || f !== 'formaterDateFrLongue').map(f => extraire(page, f));
   vm.runInContext("const JOURS_SEMAINE_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];\n" + fns.join('\n') + '\nthis.r = renderCommandeCarburant; this.b = construireBlocPontHTML;', sb);
   return { rendre: ctx => { zone.innerHTML = ''; sb.r(ctx); return zone.innerHTML; }, bloc: (ctx, o) => sb.b(ctx, o) };
 }
@@ -45,8 +45,8 @@ function empreintesCarte(page) {
   return o;
 }
 const EMP = {
-  'rendu sans fermeture, confortable': '6d6c53efa58c53e7', 'rendu sans fermeture, a_anticiper': '009895ab15dc62e0',
-  'bloc du palier commander, cas 0': '0b63bd0d6b58e970', 'bloc du palier commander, cas 1': '6a0b2b7eb9ae0548', 'bloc du palier commander, cas 2': '9d8df7250885943c', 'bloc du palier commander, cas 3': 'e3b0c44298fc1c14',
+  'rendu sans fermeture, confortable': 'bd493236ca8a61ee', 'rendu sans fermeture, a_anticiper': '85389fa5fa80f9a0',
+  'bloc du palier commander, cas 0': '5dd745c9f3cda5c2', 'bloc du palier commander, cas 1': '1955226534ed3435', 'bloc du palier commander, cas 2': '3c79d07783f0ba7a', 'bloc du palier commander, cas 3': 'e3b0c44298fc1c14',
 };
 if (process.env.MESURER_EMPREINTES) { console.log(JSON.stringify(empreintesCarte(PROD('NEXUS-Carburants-Pilotage-v1.html')))); process.exit(0); }
 
@@ -77,16 +77,16 @@ function epreuveCarte(page) {
   });
   // « 1er » seulement le premier du mois ; autre jour : nombre
   assert.ok(C.rendre(ctx('confortable', ['2027-01-02'])).includes('samedi 2 janvier.'), '2 janvier sans « er »');
-  // Empreintes de production : sans fermeture à venir la carte est identique à origin/production (mesuré le 29/12/2026) ; le palier « commander » aussi.
+  // DIR-4 : les deux bandeaux (confortable, à anticiper) ont perdu leur tiret long, leurs empreintes sont celles de cette PR ; les autres empreintes restent celles de production. Empreintes de production : sans fermeture à venir la carte est identique à origin/production (mesuré le 29/12/2026) ; le palier « commander » aussi.
   const E = empreintesCarte(page);
   Object.keys(EMP).forEach(k => assert.strictEqual(E[k], EMP[k], 'identique à production : ' + k));
-  assert.ok(page.includes('        ${construireBlocPontHTML(ctx)}\n        ${recoTxt ?'), 'palier commander : même appel, sans option');
+  assert.ok(page.includes("        ${ctx.__dir4BlocAffiche ? '' : construireBlocPontHTML(ctx)}\n        ${blocDeuxCasHTML(ctx)}") && page.includes('alerteEchue + decisionHTML + construireBlocPontHTML(ctx) + blocCmdHTML'), 'palier commander : même appel, sans option');
 }
 epreuveCarte(PAGE);
 ok(true, 'A. carte : ligne exacte dans « à anticiper » et « confortable », groupes consécutifs, trois au plus, passé ignoré, bloc pont du moteur conservé, sans fermeture identique à production, palier « commander » identique');
 const MUT_CARTE = [
-  ['ligne absente en confortable', "aucune commande à préparer pour l'instant.</span></div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;", "aucune commande à préparer pour l'instant.</span></div>`;"],
-  ['ligne absente en à anticiper', '</div>${construireBlocPontHTML(ctx, { courtFermeture: true })}`;\n      return;\n    }\n\n    // Palier 3', '</div>`;\n      return;\n    }\n\n    // Palier 3'],
+  ['ligne absente en confortable', "</span></div>${blocCommandesEnCoursHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;", "</span></div>${blocCommandesEnCoursHTML(ctx)}`;"],
+  ['ligne absente en à anticiper', '${blocDeuxCasHTML(ctx)}${construireBlocPontHTML(ctx, { courtFermeture: true })}`;\n      return;\n    }\n\n    // Palier 3', '${blocDeuxCasHTML(ctx)}`;\n      return;\n    }\n\n    // Palier 3'],
   ['texte long au lieu de la ligne courte', 'if (options && options.courtFermeture) {', 'if (false) {'],
   ['plus de trois groupes', '.slice(0, 3).forEach(g => {\n      if (options', '.slice(0, 5).forEach(g => {\n      if (options'],
   ['« 1er » perdu', "jour === 1 ? '1er' : jour", 'jour'],

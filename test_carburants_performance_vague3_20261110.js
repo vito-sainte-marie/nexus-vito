@@ -19,7 +19,7 @@ const STYLE = bloc('const ETAT_COMMANDE_STYLE', '};\n');
 const entree = cle => { const m = new RegExp(cle + ':\\s*\\{[^}]*\\}').exec(STYLE); assert.ok(m, cle); return m[0]; };
 
 // Libellés métier conservés
-const LIBELLES = { confortable: 'Rien à faire', a_anticiper: 'À surveiller', moment_ideal: 'Commander aujourd\'hui', securite: 'Risque de rupture', securite_probable: 'Risque de rupture probable — à confirmer', non_calculable: 'Non calculable' };
+const LIBELLES = { confortable: 'Rien à faire', a_anticiper: 'À surveiller', moment_ideal: 'Commander aujourd\'hui', securite: 'Risque de rupture', securite_probable: 'Risque de rupture probable, à confirmer', non_calculable: 'Non calculable' };
 Object.keys(LIBELLES).forEach(k => t('libellé conservé : ' + k, () => { assert.ok(entree(k).replace(/\\'/g, "'").indexOf(LIBELLES[k]) >= 0); }));
 
 // Gravités

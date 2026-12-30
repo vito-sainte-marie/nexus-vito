@@ -235,7 +235,11 @@
       .select('id, carburants, livraison_prevue_le, statut')
       .eq('site', siteId).in('statut', ['validee', 'modifiee', 'confirmee_fournisseur', 'hors_nexus'])
       .order('proposee_le', { ascending: false });
-    if (error) { console.error('Chargement commandes en cours (Commande Carburant):', error); return {}; }
+    if (error) {
+      console.error('Chargement commandes en cours (Commande Carburant):', error);
+      // DIR-4 (Q6) : l'erreur se distingue du vide par un marqueur non énumérable ; ce que la fonction rend reste {} (aucun appelant ne change).
+      const vide = {}; Object.defineProperty(vide, '__erreurLecture', { value: true, enumerable: false }); return vide;
+    }
     const parCarburant = {};
     (data || []).forEach(cmd => {
       if (!cmd.carburants) return;
@@ -243,10 +247,75 @@
         if (parCarburant[c]) return; // déjà pris la plus récente (order desc ci-dessus)
         const ligne = cmd.carburants[c];
         if (!ligne || ligne.volumeL == null) return;
-        parCarburant[c] = { commandeId: cmd.id, volumeL: ligne.volumeL, livraisonPrevueLe: cmd.livraison_prevue_le };
+        parCarburant[c] = { commandeId: cmd.id, volumeL: ligne.volumeL, livraisonPrevueLe: cmd.livraison_prevue_le, statut: cmd.statut };
       });
     });
     return parCarburant;
+  }
+
+  // DIR-4 (Q1, Q6) : TOUTES les commandes en cours, une ligne par carburant et par commande, la plus récente d'abord.
+  // Lecture seule, même table et mêmes statuts que chargerCommandeEnCoursParCarburant (qui reste inchangée : le moteur compte toujours
+  // une seule commande par carburant). { ok:false } sur erreur : jamais confondue avec { ok:true, lignes:[] }.
+  async function chargerCommandesEnCours(client, siteId) {
+    const { data, error } = await client.from('carburant_commandes')
+      .select('id, carburants, livraison_prevue_le, statut, confirmee_fournisseur_le, proposee_le')
+      .eq('site', siteId).in('statut', ['validee', 'modifiee', 'confirmee_fournisseur', 'hors_nexus'])
+      .order('proposee_le', { ascending: false });
+    if (error) { console.error('Chargement de toutes les commandes en cours (DIR-4):', error); return { ok: false, lignes: [] }; }
+    const lignes = [];
+    (data || []).forEach(cmd => {
+      if (!cmd.carburants) return;
+      Object.keys(cmd.carburants).forEach(c => {
+        const ligne = cmd.carburants[c];
+        if (!ligne || ligne.volumeL == null) return;
+        lignes.push({ commandeId: cmd.id, carburant: c, volumeL: Number(ligne.volumeL), livraisonPrevueLe: cmd.livraison_prevue_le, statut: cmd.statut, confirmeeLe: cmd.confirmee_fournisseur_le || null, proposeeLe: cmd.proposee_le || null });
+      });
+    });
+    return { ok: true, lignes };
+  }
+
+  // DIR-4 (section 4.5) : versions du relevé du jour (carburant_releve_versions, append-only), pour afficher l'heure de mesure ET l'heure de
+  // la correction. Lecture seule. Une correction n'est rattachée à un carburant que si le stock réel de ce carburant a changé depuis
+  // la version précédente. { ok:false } sur erreur : la carte garde alors l'ancienne ligne de jaugeage.
+  async function chargerVersionsReleveDuJour(client, siteId, dateISO) {
+    const { data, error } = await client.from('carburant_releve_versions')
+      .select('version_num, type_version, mesure_le, cree_le, stock_reel_go_cuve1, stock_reel_go_cuve2, stock_reel_sp95, stock_reel_gnr')
+      .eq('site', siteId).eq('date', dateISO).order('version_num', { ascending: true });
+    if (error) { console.error('Chargement des versions du relevé (DIR-4):', error); return { ok: false, parCarburant: {} }; }
+    const CHAMPS = { go: ['stock_reel_go_cuve1', 'stock_reel_go_cuve2'], sp95: ['stock_reel_sp95'], gnr: ['stock_reel_gnr'] };
+    const parCarburant = { go: [], sp95: [], gnr: [] };
+    let precedente = null;
+    (data || []).forEach(v => {
+      Object.keys(CHAMPS).forEach(c => {
+        const change = !precedente || CHAMPS[c].some(k => Number(v[k]) !== Number(precedente[k]));
+        if (v.type_version === 'saisie_initiale' || change) parCarburant[c].push({ typeVersion: v.type_version, mesureLe: v.mesure_le || null, creeLe: v.cree_le });
+      });
+      precedente = v;
+    });
+    return { ok: true, parCarburant };
+  }
+
+  // DIR-4 (Q14) : ce que le même moteur recommanderait SANS les commandes non confirmées (une construction globale à part, jamais
+  // mêlée à la recommandation principale). null quand aucune commande n'est à simuler.
+  function recommandationSansCommande(evaluations, config, viserCamionComplet, construire) {
+    let aUnSans = false; const evSans = {}, caps = {};
+    Object.keys(evaluations || {}).forEach(cle => {
+      const e = evaluations[cle]; const s = e && e.evaluationSansCommande;
+      if (s) { aUnSans = true; evSans[cle] = Object.assign({}, e, s, { consommationMoyenneJour: e.consommationMoyenneJour }); caps[cle] = s.capaciteDisponibleL; }
+      else { evSans[cle] = e; if (e) caps[cle] = e.capaciteDisponibleL; }
+    });
+    if (!aUnSans) return null;
+    const build = construire || (a => global.NexusCarburantCommandeMoteur.construireEvaluationGlobale(a));
+    try { const r = build({ evaluationsParCarburant: evSans, config, capacitesDisponiblesL: caps, viserCamionComplet }); return (r && r.commandeRecommandee) || { volumes: {}, total: 0 }; }
+    catch (e) { console.error('Recommandation sans commande (DIR-4):', e); return null; }
+  }
+
+  // DIR-4 (Q10, Q14) : second calcul du MÊME moteur, volume de commande en cours à 0 et sans date, pour une commande non confirmée.
+  // Il n'alimente ni la recommandation principale, ni le journal, ni la commande préparée.
+  function evaluerSansCommande(args, commandeEnCours) {
+    if (!commandeEnCours || commandeEnCours.statut === 'confirmee_fournisseur') return null;
+    try { return global.NexusCarburantCommandeMoteur.evaluerCarburant(Object.assign({}, args, { commandeEnCoursVolumeL: 0, commandeEnCoursLivraisonPrevueLe: null })); }
+    catch (e) { console.error('Second calcul sans commande (DIR-4):', e); return null; }
   }
 
   // Stock "estimé maintenant" par carburant actif (25/08/2026, retour de
@@ -725,7 +794,7 @@
       // captées aujourd'hui), PAS sur `stock.stockActuelL` ("stock estimé
       // maintenant", réservé à l'affichage temps réel ci-dessous). Voir le
       // commentaire détaillé dans chargerStockEtFiabiliteParCarburant.
-      const evaluation = M.evaluerCarburant({
+      const argsEvaluation = {
         carburant, maintenantISO: dateISO, heureMaintenantHHMM, config, joursFeriesISO, joursFermesISO: fermetures.aVenir,
         stockActuelL: stock.stockAncreCommandeL, limiteRemplissageL, consommationMoyenneJour,
         historiqueParJour, commandeEnCoursVolumeL: commandeEnCours ? commandeEnCours.volumeL : 0,
@@ -737,9 +806,11 @@
         jaugeageOuvertureLe: stock.jaugeageOuvertureLe, ventesDepuisJaugeageL: stock.ventesDepuisJaugeageL,
         pointZeroExiste: stock.pointZeroExiste, anomalieMajeure: stock.anomalieMajeure,
         commandeEnCoursLivraisonPrevueLe: commandeEnCours ? commandeEnCours.livraisonPrevueLe : null,
-      });
+      };
+      const evaluation = M.evaluerCarburant(argsEvaluation);
       evaluationsParCarburant[carburant] = {
         ...evaluation, limiteRemplissageL, commandeEnCours, consommationMoyenneJour,
+        evaluationSansCommande: evaluerSansCommande(argsEvaluation, commandeEnCours),
         // Jaugeage d'ouverture horodaté + ventes captées depuis (25/08/2026,
         // retour de Frédéric, "affichage minimal obligatoire") — transmis
         // tel quel pour l'écran, jamais recalculé une seconde fois côté HTML
@@ -838,6 +909,7 @@
     const modeFinDeMois = M.estFinDeMois(dateReferenceFinDeMois);
     const viserCamionComplet = !modeFinDeMois;
     const global_ = M.construireEvaluationGlobale({ evaluationsParCarburant, config, capacitesDisponiblesL, viserCamionComplet });
+    const commandeRecommandeeSansCommande = recommandationSansCommande(evaluationsParCarburant, config, viserCamionComplet);
 
     // Journal horodaté des recommandations (point 20) — best-effort, JAMAIS
     // attendu (pas de `await` sur la boucle elle-même) : une trace de
@@ -885,6 +957,9 @@
 
     return {
       ok: true, dateISO, heureMaintenantHHMM, fuseau, cuves, config, modeFinDeMois, avisVerifyJour, causesAConfirmer,
+      // DIR-4 (Q6) : false quand la lecture des commandes en cours a échoué (le moteur a alors calculé sans elles).
+      lectureCommandesOk: !(commandesEnCours && commandesEnCours.__erreurLecture),
+      commandeRecommandeeSansCommande,
       etatConfirmationCommande: etatConfirmation,
       // 28/08/2026, point 4 — source de l'ancre utilisée pour TOUT le
       // calcul de commande (même décision pour les 3 carburants, un seul
@@ -893,6 +968,8 @@
       sourceAncreCommande: stockInfo.sourceAncre || null,
       // Fermetures actives de la station (lot Ponts) : à venir pour le moteur, passées (31 jours) en lecture seule.
       fermeturesAVenirISO: fermetures.aVenir, fermeturesPasseesISO: fermetures.passees,
+      // Jours fériés lus pour le moteur : relayés pour que la carte dise « hors calendrier » avec le même calendrier que lui.
+      joursFeriesISO: joursFeriesISO,
       ...global_,
     };
   }
@@ -1056,7 +1133,7 @@
 
   global.NexusCarburantCommandeDonnees = {
     chargerConfigEtCuves, chargerJoursFeries, chargerFermetures, developperFermetures, chargerHistoriqueVentesParJour,
-    chargerCommandeEnCoursParCarburant, chargerStockEtFiabiliteParCarburant,
+    chargerCommandeEnCoursParCarburant, chargerCommandesEnCours, chargerVersionsReleveDuJour, recommandationSansCommande, evaluerSansCommande, chargerStockEtFiabiliteParCarburant,
     evaluerCommandeCarburantSite,
     chargerJournalRecommandationExistant, enregistrerRecommandationCarburant,
     creerPropositionCommande, validerCommande, reporterCommande,
