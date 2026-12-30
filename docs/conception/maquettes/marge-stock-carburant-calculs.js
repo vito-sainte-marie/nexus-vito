@@ -56,6 +56,7 @@ const CAS_ESTIMATION = {
   livraison_sans_cout: { porte: 'cout', libelle: 'livraison sans coût : le coût moyen d\'avant est repris' },
   cout_non_revalorise: { porte: 'cout', libelle: 'coût non revalorisé d\'un mois sans tarif propre (tarif d\'août repris)' },
   stock_initial_sans_cout: { porte: 'cout', libelle: 'stock d\'avant la première livraison coûtée : le coût de cette livraison est repris' },
+  cout_repli_reference_fournisseur: { porte: 'cout', libelle: 'coût de repli : prix de référence (plafond) du fournisseur, faute de prix facturé' },
   prix_retrouve_non_confirme: { porte: 'prix', libelle: 'prix de vente retrouvé des quarts, pas encore confirmé par le gérant' },
 };
 function intervalleDepuisCas(base, cas) {
@@ -89,6 +90,25 @@ function variationCarburant(ref, per) {
     volume: ref.prixEstime || ref.coutEstime,
   };
   return { statut: 'comparable', variation, effets: { vente, achat, volume }, effetsEstimes: estimes, variationEstimee: per.estimee || ref.estimee };
+}
+
+// ---------- 2 bis. Arrondi : UNE seule fois, à l'affichage (réponse du gérant à la question 6) ----------
+// Les valeurs restent des fractions exactes de bout en bout. L'affichage arrondit chaque nombre affiché UNE fois (euro entier, demi vers l'extérieur de zéro).
+// Le total affiché est l'arrondi du total EXACT, jamais la somme des lignes arrondies. L'écart éventuel est RENDU pour être écrit dans le détail.
+function arrondirEuros(f) { // f en millièmes d'euro (Fr) -> euros entiers (BigInt), demi vers l'extérieur de zéro
+  const num = f.n, den = f.d * 1000n, neg = num < 0n, a = neg ? -num : num;
+  const q = (2n * a + den) / (2n * den);
+  return neg ? -q : q;
+}
+function detailArrondi(lignes, total) { // lignes : { cle: Fr }, total : Fr (exact, déjà sommé en pleine précision)
+  const aff = {}; let somme = 0n;
+  Object.keys(lignes).forEach(k => { aff[k] = arrondirEuros(lignes[k]); somme += aff[k]; });
+  const totalAffiche = arrondirEuros(total);
+  return { lignesAffichees: aff, totalAffiche, sommeDesLignesAffichees: somme, ecartArrondi: totalAffiche - somme };
+}
+function libelleEcartArrondi(e) { // libellé PROPOSÉ pour le détail ; rien n'est écrit quand l'écart est nul
+  if (e === 0n) return null;
+  return 'Écart d\'arrondi : ' + (e > 0n ? '+' : '−') + String(e < 0n ? -e : e) + ' € (chaque montant est arrondi une seule fois à l\'affichage ; le total est calculé sans arrondi)';
 }
 
 // ---------- 3. Tous les carburants ----------
@@ -248,7 +268,10 @@ function deduirePrixDuMois(quarts) {
   let util = [];
   (quarts || []).forEach(q => {
     const id = { date: q.date, quart: q.quart };
-    if (q.go_l == null || q.sp95_l == null || q.montant == null || q.gnr_l == null) ecartes.push({ ...id, motif: 'donnee_non_renseignee' });
+    // TROIS cas pour le GNR : 0 saisi (vente nulle normale : le quart est UTILISÉ, le terme GNR vaut zéro), litrage absent null (on ne sait pas si du GNR a été vendu : écarté),
+    // quart manquant (absent de l'entrée : ni utilisé ni écarté ici, c'est la qualification du jour qui le compte).
+    if (q.gnr_l == null && q.go_l != null && q.sp95_l != null && q.montant != null) ecartes.push({ ...id, motif: 'gnr_non_renseigne' });
+    else if (q.go_l == null || q.sp95_l == null || q.montant == null) ecartes.push({ ...id, motif: 'donnee_non_renseignee' });
     else if (Number(q.gnr_l) > 0) ecartes.push({ ...id, motif: 'vend_du_gnr' });
     else if (Number(q.go_l) === 0 && Number(q.sp95_l) === 0) ecartes.push({ ...id, motif: 'aucune_vente' });
     else util.push({ ...id, go_l: Number(q.go_l), sp95_l: Number(q.sp95_l), montant: Number(q.montant) });
@@ -297,7 +320,7 @@ function ajusterRobuste(qs) {
   return { colineaire: false, fit, util, retires };
 }
 
-module.exports = { CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
+module.exports = { arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, chargerQualification, chargerMoteurCarburant, cmpAuxVentes };
 
 // ======================================================================================================================
 // Rejeu des cas (exécution directe seulement)
@@ -460,5 +483,47 @@ if (require.main === module) {
   });
   // les motifs du CMP à la vente (cmpAuxVentes) sont des cas d'estimation
   ['livraison_dans_le_quart', 'livraison_sans_cout'].forEach(m => assert.ok(CAS_ESTIMATION[m]));
-  console.log('OK : état « estimée » : 5 cas d\'estimation, total, ct/L, écart à 14 ct/L, variation et effets Vente, Achat, Volume ; valeurs inchangées ; couverture 93,75 %');
+  console.log('OK : état « estimée » : ' + Object.keys(CAS_ESTIMATION).length + ' cas d\'estimation, total, ct/L, écart à 14 ct/L, variation et effets Vente, Achat, Volume ; valeurs inchangées ; couverture 93,75 %');
+
+  // ---- ARRONDI : une seule fois, à l'affichage ; le total n'est jamais la somme des lignes arrondies ----
+  const dr = detailArrondi({ go: new Fr(10400n), sp95: new Fr(10400n), gnr: new Fr(10400n) }, new Fr(31200n)); // trois marges de 10,40 € ; total exact 31,20 €
+  assert.strictEqual(dr.sommeDesLignesAffichees, 30n); assert.strictEqual(dr.totalAffiche, 31n, 'total = arrondi du total exact, PAS la somme des arrondis (30)');
+  assert.strictEqual(dr.ecartArrondi, 1n); assert.ok(libelleEcartArrondi(dr.ecartArrondi).startsWith('Écart d\'arrondi : +1 €'));
+  const d2 = detailArrondi({ a: new Fr(10600n), b: new Fr(10600n) }, new Fr(21200n)); // 10,60 + 10,60 = 21,20 ; lignes 11 + 11 = 22 ; total 21 : écart -1
+  assert.strictEqual(d2.totalAffiche, 21n); assert.strictEqual(d2.ecartArrondi, -1n); assert.ok(libelleEcartArrondi(d2.ecartArrondi).includes('−1 €'));
+  assert.strictEqual(arrondirEuros(new Fr(-10500n)), -11n, 'demi vers l\'extérieur de zéro'); assert.strictEqual(arrondirEuros(new Fr(10500n)), 11n);
+  const dRec = detailArrondi({ go: confirme.parCarburant.go.per.marge, sp95: confirme.parCarburant.sp95.per.marge, gnr: confirme.parCarburant.gnr.per.marge }, confirme.margePer);
+  assert.strictEqual(dRec.ecartArrondi, 0n); assert.strictEqual(libelleEcartArrondi(dRec.ecartArrondi), null, 'recette : aucun écart, rien d\'écrit');
+  // le total affiché de la période ne dépend pas des lignes : même résultat si on change l'ordre ou le nombre de lignes affichées
+  assert.strictEqual(detailArrondi({ x: confirme.margePer }, confirme.margePer).totalAffiche, dRec.totalAffiche);
+  console.log('OK : arrondi : total = arrondi du total exact (31 et non 30), écart d\'arrondi libellé, demi vers l\'extérieur de zéro, recette sans écart');
+
+  // ---- GNR : 0 saisi, litrage absent, quart manquant : trois cas distincts ----
+  const base = jolis(28, 1.754, 1.765);
+  const zero = deduirePrixDuMois(base);                                         // gnr_l = 0 partout : vente nulle NORMALE
+  assert.strictEqual(zero.qualite.utilises, 56); assert.strictEqual(zero.ecartes.length, 0); assert.strictEqual(zero.exploitable, true);
+  const absent = base.map(q => ({ ...q })); absent[7].gnr_l = null;               // litrage GNR non renseigné : on ne sait pas
+  const ra2 = deduirePrixDuMois(absent);
+  assert.deepStrictEqual(ra2.ecartes, [{ date: absent[7].date, quart: absent[7].quart, motif: 'gnr_non_renseigne' }]); assert.strictEqual(ra2.qualite.utilises, 55);
+  const manquant = base.filter((_, i) => i !== 7);                               // quart manquant : absent de l'entrée
+  const rm = deduirePrixDuMois(manquant);
+  assert.strictEqual(rm.ecartes.length, 0); assert.strictEqual(rm.qualite.utilises, 55);
+  assert.deepStrictEqual(rm.prix, zero.prix, 'un quart de moins ne change pas le prix retrouvé');
+  // un quart à 0 saisi n'est JAMAIS classé « non confirmé » : sa seule présence ne change ni l'état ni la qualité
+  assert.strictEqual(zero.motif, null);
+  // qualification du jour (vraie règle) : 0 renseigné = complet ; null = litrage non renseigné ; quart absent = quart manquant
+  const QQ = chargerQualification(), qts = QQ.quartsAttendusDepuisHoraires({ quart1: {}, quart2: {} });
+  const LL = (quart, g) => ({ quart: String(quart), litrage_gazole: 900 + quart * 50, litrage_sp95: 1000 + quart * 30, litrage_gnr: g });
+  const j0 = QQ.qualifierJourVentes([LL(1, 0), LL(2, 0)], qts), jn = QQ.qualifierJourVentes([LL(1, null), LL(2, 0)], qts), jm = QQ.qualifierJourVentes([LL(1, 0)], qts);
+  assert.strictEqual(j0.ventes.gnr, 0); assert.strictEqual(JSON.stringify(j0.litrageAbsent), '[]'); assert.strictEqual(j0.qualite, 'complete');
+  assert.strictEqual(jn.ventes.gnr, null); assert.strictEqual(JSON.stringify(jn.litrageAbsent), '["gnr"]');
+  assert.strictEqual(jm.ventes.gnr, null); assert.strictEqual(JSON.stringify(jm.quartsManquants), '["2"]');
+  console.log('OK : GNR : 0 saisi (vente nulle normale, quart utilisé), litrage absent (écarté, motif gnr_non_renseigne), quart manquant (absent) : trois cas distincts');
+
+  // ---- Prix de référence du fournisseur : repli estimé ; prix facturé : confirmé ; jamais de reconduction silencieuse ----
+  const repli = analyser({ go: { ref: recette.go.ref, per: [intervalleDepuisCas({ litres: 70000, prixVente: 1754, cout: 1610 }, 'cout_repli_reference_fournisseur')] }, sp95: recette.sp95, gnr: recette.gnr });
+  assert.strictEqual(repli.etats.totalEstime, true); assert.strictEqual(repli.parCarburant.go.per.estimee, true); assert.strictEqual(repli.parCarburant.sp95.per.estimee, false);
+  assert.strictEqual(repli.etats.couvertureConfirmee, 90000 / 160000);
+  assert.ok(repli.margePer.egal(confirme.margePer), 'le repli ne change pas la valeur, seulement la mention');
+  console.log('OK : repli sur le prix de référence du fournisseur : marge estimée, couverture 56,25 %, valeur inchangée');
 }
