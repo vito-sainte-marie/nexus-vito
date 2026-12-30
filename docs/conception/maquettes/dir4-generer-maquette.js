@@ -101,8 +101,8 @@ function deuxCas(c, entree) {
 }
 // Phrase sur la commande en cours, lue dans `commandeEnCoursComptee` du moteur (DIR-4b). Textes proposés, à valider par le gérant (Q13).
 function phraseComptee(cc, livraisonScenarioISO) {
-  if (cc.motif === 'comptee') return 'Le calcul inclut les ' + litres(cc.volumeL) + ' de SP95, livrables le ' + dateLongue(cc.livraisonPrevueLe) + '.';
-  if (cc.motif === 'livraison_apres_scenario') return 'Les ' + litres(cc.volumeL) + ' de SP95 arrivent le ' + dateLongue(cc.livraisonPrevueLe) + ' : le calcul ne les compte que pour les livraisons à partir de cette date, pas pour celle du ' + dateLongue(livraisonScenarioISO) + '.';
+  if (cc.motif === 'comptee') return 'Les ' + litres(cc.volumeL) + ' de SP95 sont prévus le ' + dateLongue(cc.livraisonPrevueLe) + ' : ils sont comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
+  if (cc.motif === 'livraison_apres_scenario') return 'Les ' + litres(cc.volumeL) + ' de SP95 sont prévus le ' + dateLongue(cc.livraisonPrevueLe) + ' : ils ne sont pas comptés pour la livraison du ' + dateLongue(livraisonScenarioISO) + '.';
   if (cc.motif === 'date_inconnue') return 'Commande de ' + litres(cc.volumeL) + ' de SP95 sans date de livraison : elle n\'est pas comptée dans le calcul. Indiquez sa date de livraison prévue.';
   return '';
 }
@@ -178,7 +178,7 @@ function calculs() {
 <div class="bloc"><div class="bt">Commandes en cours</div>
 <div class="l">SP95 8 000 L · livraison prévue vendredi 1er janvier · commande passée hors NEXUS</div>
 <div class="l warn">Confirmation fournisseur à vérifier</div><div class="l">Comptée pour les livraisons à partir du 1er janvier</div>
-<div class="l sep">SP95 3 000 L · livraison prévue mercredi 30 décembre · commande validée dans NEXUS</div>
+<div class="l sep">SP95 3 000 L · commande validée dans NEXUS</div><div class="l warn">Livraison prévue le 28/12 · Réception non enregistrée dans NEXUS</div><div class="l warn">Confirmation fournisseur à vérifier</div>
 <div class="l mid">Non comptée : le calcul ne retient que la commande la plus récente de chaque carburant.</div></div>
 <div class="bloc"><div class="bt">Commande sans date de livraison</div><div class="l warn">${E(phraseComptee(A_SANS_DATE.comptee))}</div><div class="l mid">Ligne déjà présente dans la page (#781, #784) : la carte la reprend, elle ne l'ajoute pas une seconde fois.</div></div>
 <div class="bloc"><div class="bt">Jaugeage</div><div class="l">Jaugeage GO mesuré le 28/12 à 05:52, corrigé le 28/12 à 09:10 : 18 400 L</div>
