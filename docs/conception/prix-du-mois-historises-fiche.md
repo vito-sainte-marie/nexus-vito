@@ -268,6 +268,8 @@ Ordre : Test d'abord (essai de Guardian), Production sur un GO distinct du géra
 
 **Pourquoi c'est nécessaire.** Tant que cette valeur n'existe pas, le GNR n'a aucune livraison coûtée connue : la rubrique Marge le classe `aucun_cout` (« coût du stock inconnu ») et le sort du total. Les ventes de GNR sont rares, mais elles bloquent le total tant que ce coût manque.
 
+**Mise à jour du 30/12/2026 (fiche du lot D, `lot-d-revalorisation-fiche.md`, chapitre c).** La règle ci-dessus est **inchangée**. L'**emplacement** de la valeur est révisé : la fiche du lot D recommande de la porter sur le point zéro (`carburant_stock_reference_lignes`) plutôt que dans `carburant_tarifs_achat`, pour ne pas faire choisir cette ligne par le trigger de snapshot ni par les lecteurs de tarifs. Là où ce qui suit parle d'une ligne de `carburant_tarifs_achat`, lire la fiche du lot D.
+
 **Comment la valeur est saisie (PROPOSÉ, à écrire au lot D, sur GO du gérant).**
 1. Le gérant lit, dans son tableau privé, le coût du dernier achat de GNR d'avant NEXUS et **la date de cet achat** (la source datée : date de la facture ou du bon, et sa pièce).
 2. Il le communique par le canal convenu avec Guardian (jamais dans le dépôt, ni dans un commentaire public). Guardian relit la ligne : un carburant (GNR), une date d'achat, un coût, une pièce.
