@@ -11,9 +11,7 @@
 // Le noyau lu est celui du dépôt (nexus-carburant-marge.js). Aucune seconde formule de marge n'est écrite ici.
 //
 // Pour le GNR : (1) le tarif d'août ERRONÉ (valeur d'un autre produit) est remplacé par le tarif d'août CORRIGÉ avant de revaloriser les réceptions d'août ;
-// (2) le stock d'avant NEXUS a DEUX parts de même coût : une part confirmée par une facture, une part estimée. Le noyau actuel ne sait pas porter ce partage (voir la fiche, chapitre c) :
-// la simulation lit le stock initial comme une première livraison coûtée (même coût pour les deux parts) et calcule SÉPARÉMENT, par un simple décompte de litres, la part des
-// ventes de GNR qui sortent de la part estimée (règle proposée : la part estimée est réputée consommée la première, litre pour litre). Ce décompte ne contient aucune formule de marge.
+// (2) le stock d'avant NEXUS (décision du gérant du 30/12, 19:58) est valorisé ENTIÈREMENT au coût de la dernière facture, en UNE seule part confirmée : la simulation le lit comme une première livraison coûtée.
 //
 // Lancer : node docs/conception/lot-d-simulation-fictive.js   (ajouter --json pour la sortie brute)
 // Sur Test, Guardian le rejoue avec des données de même forme ; ce script n'y lit rien.
@@ -34,8 +32,7 @@ const COUT_GNR_AOUT_ERRONE = 1.03875;     // valeur ENREGISTRÉE à tort pour le
 const VENTE = { go: { '08': 1.400, '09': 1.400, '10': 1.450, '11': 1.500, '12': 1.450 }, sp95: { '08': 1.500, '09': 1.500, '10': 1.550, '11': 1.600, '12': 1.550 }, gnr: { '08': 1.200, '09': 1.200, '10': 1.250, '11': 1.300, '12': 1.250 } };
 const LITRES_JOUR = { go: [900, 700], sp95: [700, 600], gnr: [0, 40] };       // [quart 1, quart 2] fictifs ; le GNR ne se vend que le soir, en petites quantités
 const STOCK_INITIAL_GNR_L = 3000;                                              // litres fictifs de GNR présents avant NEXUS
-const PART_CONFIRMEE_L = 1200;                                                 // dont la part confirmée par une facture (fictif) ; le reste est la part estimée
-const COUT_STOCK_INITIAL_GNR = 0.80125;                                        // coût fictif du « dernier achat avant NEXUS », identique pour les deux parts
+const COUT_STOCK_INITIAL_GNR = 0.80125;                                        // coût fictif du « dernier achat avant NEXUS », valorisé en entier à ce coût (confirmé)
 
 const jours = []; for (let d = new Date(Date.UTC(2026, 7, 20)); d <= new Date(Date.UTC(2026, 11, 31)); d.setUTCDate(d.getUTCDate() + 1)) jours.push(d.toISOString().slice(0, 10));
 const mois = (d) => d.slice(5, 7);
@@ -100,24 +97,14 @@ MOIS.forEach(([m, auj]) => {
   });
 });
 
-// Part estimée du stock GNR d'avant NEXUS (règle proposée : consommée la première, litre pour litre ; décompte de litres, aucune formule de marge).
-const estimeeL = STOCK_INITIAL_GNR_L - PART_CONFIRMEE_L;
-let cumul = 0; const gnrParts = [];
-MOIS.forEach(([m]) => {
-  const vendus = jours.filter((d) => d.slice(0, 7) === m).length * (LITRES_JOUR.gnr[0] + LITRES_JOUR.gnr[1]);
-  const sortisEstimee = Math.max(0, Math.min(vendus, estimeeL - cumul)); cumul += vendus;
-  gnrParts.push({ mois: m, vendus, dontPartEstimee: sortisEstimee });
-});
-
 const f = (x, d) => (x == null ? 'n.c.' : x.toLocaleString('fr-FR', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }) + ' €');
-if (process.argv.includes('--json')) { console.log(JSON.stringify({ lignes, gnrParts }, null, 1)); process.exit(0); }
+if (process.argv.includes('--json')) { console.log(JSON.stringify({ lignes }, null, 1)); process.exit(0); }
 console.log('LOT D, SIMULATION FICTIVE (Station A) : marge sur les ventes valorisées, avant et après revalorisation des coûts d\'achat\n');
 console.log(['Mois', 'Carburant', 'Litres', 'Avant', 'L conf.', 'Après 3 déc.', 'Après 5 déc.', 'L conf.', 'Écart 5 déc.'].map((x, i) => (i < 2 ? x.padEnd(10) : x.padStart(14))).join(' '));
 lignes.forEach((l) => console.log([l.mois.padEnd(10), l.carburant.padEnd(10), String(l.litres == null ? 'n.c.' : l.litres).padStart(14), f(l.avant).padStart(14), String(l.confAvant == null ? 'n.c.' : l.confAvant).padStart(14), f(l.apres3).padStart(14), f(l.apres5).padStart(14), String(l.confApres == null ? 'n.c.' : l.confApres).padStart(14), f(l.apres5 == null || l.avant == null ? null : l.apres5 - l.avant).padStart(14)].join(' ')));
 const tot = lignes.filter((l) => l.mois < '2026-12' && l.carburant !== 'GNR' && l.avant != null && l.apres5 != null).reduce((s, l) => s + (l.apres5 - l.avant), 0);
 console.log('\nÉcart cumulé septembre à novembre, GO et SP95 (5 décimales) : ' + f(tot));
 console.log('Effet de l\'arrondi au millième sur « Après » (5 décimales moins 3 décimales), cumulé sur la période : ' + f(lignes.filter((l) => l.apres3 != null && l.apres5 != null).reduce((s, l) => s + (l.apres5 - l.apres3), 0), 4));
-console.log('\nGNR, stock d\'avant NEXUS (' + STOCK_INITIAL_GNR_L + ' L, dont ' + PART_CONFIRMEE_L + ' L confirmés par facture et ' + estimeeL + ' L estimés, même coût) : ventes de GNR par mois et part sortant de la part estimée');
-gnrParts.forEach((g) => console.log('  ' + g.mois + '  vendus ' + String(g.vendus).padStart(6) + ' L   dont de la part estimée ' + String(g.dontPartEstimee).padStart(6) + ' L'));
+console.log('\nGNR, stock d\'avant NEXUS (' + STOCK_INITIAL_GNR_L + ' L) : une seule part, entièrement valorisée au coût de la dernière facture (confirmée).');
 console.log('\nLecture : « L conf. » = litres dont le coût ET le prix sont confirmés (noyau actuel). Après revalorisation, seuls restent estimés les quarts d\'un jour de livraison (règle existante « livraison dans le quart »).');
 console.log('Le GNR d\'août est revalorisé avec le tarif corrigé (ligne de même date d\'effet, posée plus tard). Le prix de vente est identique dans tous les jeux. Aucune écriture, aucune base.');

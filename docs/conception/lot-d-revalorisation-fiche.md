@@ -2,7 +2,7 @@
 
 Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 7, 12.3, 12.4, 12.10). **Le skill `nexus-design-experience` n'est pas disponible dans cet environnement** : la fiche d'écran du chapitre d est écrite à la main, d'après le référentiel.
 
-Auteur : CC. Date : 30/12/2026. GO fiche du gérant (30/12, 14:24), relayé par Guardian (8230525039). **Mise à jour du même jour après l'arbitrage du gérant (19:04 et 19:05, commentaires 8237461186 et 8237478169)** : les huit questions d'origine sont devenues des décisions (section « Décisions du gérant », en bas) et les chapitres en tiennent compte. **Aucun code avant le GO code du gérant.**
+Auteur : CC. Date : 30/12/2026. GO fiche du gérant (30/12, 14:24), relayé par Guardian (8230525039). **Mise à jour du même jour après la décision du gérant de 19:58 (stock entier confirmé, variante B d'affichage, section « g bis ») et l'arbitrage du gérant (19:04 et 19:05, commentaires 8237461186 et 8237478169)** : les huit questions d'origine sont devenues des décisions (section « Décisions du gérant », en bas) et les chapitres en tiennent compte. **Aucun code avant le GO code du gérant.**
 
 **Cette fiche ne fait QUE décrire.** Aucun code, aucune migration créée, aucune écriture, aucune base lue. **Aucun prix réel, aucun nom de station, de personne ou de fournisseur** : les valeurs sont dans le tableau privé du gérant, et dans les exemples ci-dessous elles sont des lettres ou des valeurs rondes fictives, marquées comme telles. Le fournisseur est écrit « le fournisseur ».
 
@@ -14,12 +14,12 @@ Livrables de ce lot, tous sous `docs/conception/` :
 ## 0. En bref
 
 1. **Le défaut.** Les réceptions retenues depuis le 20/08 portent toutes le coût du tarif d'août, posé automatiquement (`cout_saisi_par = 'Tarif actif (auto)'`). Le gérant confirme que les prix facturés de septembre à décembre sont égaux aux tarifs du fournisseur de chaque mois. La marge de septembre à novembre est donc surestimée, et chacun de ses montants est déjà dit « estimé » parce que le coût est un coût repris (règle `cout_non_revalorise` du noyau de marge, VÉRIFIÉ dans `nexus-carburant-marge.js`, fonction `etatCoutLigne`). **S'y ajoute une erreur de donnée** : le tarif d'août du GNR enregistré dans NEXUS est la valeur d'un autre produit (le fuel domestique, ligne voisine de la lettre du fournisseur).
-2. **Le correctif**, en une phrase : corriger d'abord le tarif d'août du GNR, puis remplacer, réception par réception, le coût repris par le prix facturé, **avec une trace immuable de chaque remplacement**, sans jamais toucher au prix de vente ni aux litres déjà en cuve, puis laisser le moteur existant recalculer le coût moyen dans l'ordre des livraisons. Le stock de GNR d'avant NEXUS reçoit sa valeur sur le point zéro, en deux parts (confirmée, estimée).
+2. **Le correctif**, en une phrase : corriger d'abord le tarif d'août du GNR, puis remplacer, réception par réception, le coût repris par le prix facturé, **avec une trace immuable de chaque remplacement**, sans jamais toucher au prix de vente ni aux litres déjà en cuve, puis laisser le moteur existant recalculer le coût moyen dans l'ordre des livraisons. Le stock de GNR d'avant NEXUS reçoit sa valeur sur le point zéro, en une seule part confirmée, au coût de la dernière facture (décision du 30/12, 19:58).
 3. **Chemin des valeurs : option B RETENUE** (décision 1) : un script d'opérateur qui lit un fichier fourni hors dépôt, simulation par défaut, empreinte du fichier, transaction unique, idempotent, exécuté par Guardian sur Test puis en Production sur GO distinct. L'option A (écran) reste pour plus tard.
 4. **Sécurité** (chapitre a) : la table de trace n'ouvre **aucune écriture** à l'application. Le **trigger de non-contournement P2 est DANS ce lot** (décision 6, avis de sécurité favorable : il restreint et n'accorde aucun droit). P1 (fonction exécutable par `authenticated`) n'existe que pour l'option A, donc **hors lot** ; P3 et P4 restent **hors lot**.
 5. **Le noyau de marge passe à 5 décimales** (décision 5) : il remplace `milliemes()` ; l'épreuve qui prouve qu'**aucun résultat ne change quand les coûts n'ont que trois décimales** est décrite au chapitre b.5 et au chapitre g.
 6. **Prérequis** (décision 7) : les deux lecteurs sans filtre de statut sont corrigés **avant** le code du lot D, dans un lot à part (annexe 4). Ce lot-ci ne les corrige pas.
-7. **Ce qui contredit ou complète le code, dit sans l'arrondir** (chapitres b.2, c.3 et c.5) : (i) la règle « confirmé » du noyau lit le **type du tarif**, pas la facture de la réception ; (ii) le noyau actuel **ne sait pas porter un stock initial en deux parts** (confirmée, estimée) ni limiter une part estimée à la période où elle est encore en cuve : la règle `chaine` marquerait tous les achats ultérieurs comme estimés ; (iii) le tarif du GNR d'août se corrige par **une nouvelle ligne** (règle 2.3 de la fiche Prix du mois), **mais les réceptions d'août déjà posées gardent l'ancienne valeur tant qu'elles ne sont pas revalorisées**.
+7. **Ce qui contredit ou complète le code, dit sans l'arrondir** (chapitres b.2, c.3 et c.5) : (i) la règle « confirmé » du noyau lit le **type du tarif**, pas la facture de la réception ; (ii) le noyau actuel ne portait **aucun stock initial** : le lot D ajoute une graine **confirmée** (décision du 30/12, 19:58 : stock entier au coût de la dernière facture, aucune part estimée) ; (iii) le tarif du GNR d'août se corrige par **une nouvelle ligne** (règle 2.3 de la fiche Prix du mois), **mais les réceptions d'août déjà posées gardent l'ancienne valeur tant qu'elles ne sont pas revalorisées**.
 
 ## 1. Les règles du gérant, reprises telles quelles
 
@@ -31,7 +31,7 @@ Livrables de ce lot, tous sous `docs/conception/` :
 | 4 | Le stock de GNR d'avant NEXUS est valorisé au coût du dernier achat de GNR (antérieur à NEXUS) ; la valeur et sa source datée (bon, facture) sont dans le tableau privé. Ensuite, chaque livraison de GNR fait évoluer le coût moyen. | chapitre c |
 | 5 | Le prix de vente n'est PAS modifié par ce lot. | chapitre h ; la simulation garde le même prix de vente avant et après |
 
-**Précisions de l'arbitrage (19:04 et 19:05).** Règle 1 : l'arbitrage rappelle qu'une facture vérifiée affiche son prix à 4 décimales alors que son total tombe juste à 5 décimales ; le coût de la réception est donc bien celui à 5 décimales. Règle 4 : pour le GNR, la valeur initiale a **deux parts de même coût**, l'une confirmée par la facture du dernier achat (pour les litres de cette livraison), l'autre estimée (le reste du stock, plus ancien, sans prix connu, porté au même coût) ; le gérant confirme qu'il n'y a eu aucun achat de GNR depuis. Pour le GO et le SP95 : **aucune correction du stock d'avant NEXUS** (décision 4 : selon le gérant, l'écart avec le coût actuel est négligeable ; cette fiche ne reprend aucun chiffre à son compte).
+**Précisions de l'arbitrage (19:04 et 19:05).** Règle 1 : l'arbitrage rappelle qu'une facture vérifiée affiche son prix à 4 décimales alors que son total tombe juste à 5 décimales ; le coût de la réception est donc bien celui à 5 décimales. Règle 4 (**remplacée le 30/12 à 19:58**, voir la mise à jour ci-dessous) : pour le GNR, la valeur initiale avait deux parts de même coût ; elle est désormais **une seule part confirmée, au coût de la dernière facture** ; le gérant confirme qu'il n'y a eu aucun achat de GNR depuis. Pour le GO et le SP95 : **aucune correction du stock d'avant NEXUS** (décision 4 : selon le gérant, l'écart avec le coût actuel est négligeable ; cette fiche ne reprend aucun chiffre à son compte).
 
 **Pourquoi la règle 2 ne coûte rien à garantir.** VÉRIFIÉ dans le code : le coût moyen n'est stocké nulle part dans ce périmètre. Le noyau de marge le recalcule à chaque lecture, en rejouant les livraisons triées par date (`cmpAuxVentes` appelle `M.calculerCmpApresLivraison` livraison après livraison). Corriger le coût d'UNE ligne ne peut donc affecter que les ventes postérieures à cette livraison : les litres déjà vendus avant elle gardent le coût moyen d'alors. DÉCLARÉ : je n'ai pas cherché de colonne de coût moyen stockée dans d'autres modules ; une recherche de `cmp` dans les migrations ne renvoie que la couche d'API normalisée et la migration du snapshot de prix, sans colonne qui le porte.
 
@@ -149,7 +149,7 @@ La distinction affichée **ne s'invente pas dans une page** : elle vient de la m
 
 ### b.6 Ce que le lot D code changera encore dans le noyau
 
-Le stock initial en deux parts (chapitre c.3) et la règle `chaine` (c.4). Rien d'autre.
+La lecture du stock initial en une part confirmée (chapitre c.3), sous forme de graine. Rien d'autre.
 
 ## c. Le stock initial GNR et le tarif GNR d'août
 
@@ -167,34 +167,27 @@ Le gérant retient l'emplacement recommandé par cette fiche : **le point zéro 
 | Contamination | le trigger `carburant_resoudre_prix_achat_snapshot` prend le dernier tarif dont `date_effet` est antérieure ou égale à la visite : une ligne « stock initial » serait choisie pour une livraison de GNR sans tarif du mois ; il faudrait modifier ce trigger et tous les lecteurs de tarifs | aucune : le point zéro n'est lu par aucun résolveur de tarif |
 | Sens métier | le stock initial n'est pas un tarif | le point zéro porte **déjà** les litres du stock initial (`stock_reel`) et sa date |
 
-### c.3 La valeur initiale du GNR a DEUX parts (décision 4)
+### c.3 La valeur initiale du GNR : UNE seule part confirmée (décision 4, précisée le 30/12 à 19:58)
 
-**Règle du gérant.** Le stock de GNR d'avant NEXUS est valorisé **au coût du dernier achat** (antérieur à NEXUS). Ce coût est **confirmé par facture pour les litres de cette livraison**. Le **reste** du stock, plus ancien et sans prix connu, est porté **au même coût** et marqué **estimé**. Aucun achat de GNR depuis : les variations de jaugeage de 2025 sont des écarts de mesure (selon le gérant).
+**Règle du gérant (30/12, 19:58, relayée par Guardian).** Le stock de GNR d'avant NEXUS est valorisé **ENTIÈREMENT au coût de la dernière facture**, comme coût **confirmé**, la source étant cette facture. Il n'y a **aucune part estimée**, aucune part « confirmée » et « estimée » côte à côte, aucune règle « part estimée consommée d'abord ». Cette décision **remplace** la version du 30/12 matin (deux parts), qui n'est plus décrite que pour mémoire dans l'historique du dépôt.
 
-**Structure de données (sans chiffre).** Sur la ligne du point zéro du GNR (`carburant_stock_reference_lignes`), colonnes nulles par défaut :
+**Structure de données (sans chiffre).** Sur la ligne du point zéro du GNR (`carburant_stock_reference_lignes`), trois colonnes nulles par défaut :
 
 | Colonne | Contenu |
 |---|---|
-| `cout_initial_par_litre` | le coût du dernier achat, **5 décimales**, **un seul coût pour les deux parts** |
-| `cout_initial_date` | la date de ce dernier achat (la source datée) |
-| `cout_initial_reference_piece` | la référence de la **facture** de ce dernier achat |
-| `cout_initial_litres_confirmes` | les litres de cette livraison, confirmés par la facture |
+| `cout_initial_par_litre` | le coût de la dernière facture, **5 décimales**, pour **tout** le stock |
+| `cout_initial_date` | la date de cette dernière facture |
+| `cout_initial_reference_piece` | la référence de la **facture** |
 
-La part **estimée** n'est **pas stockée** : elle vaut `stock_reel` moins `cout_initial_litres_confirmes`, calculée à la lecture (une seule vérité, aucune valeur qui puisse diverger). Un CHECK impose `cout_initial_litres_confirmes` positif et au plus égal à `stock_reel` (comparaisons seulement, sans fonction). Chaque écriture de ces colonnes est tracée (cible `stock_initial`, `source = 'stock_initial'`, `reference_piece` = la facture).
+Un CHECK impose : les trois colonnes toutes nulles, ou toutes renseignées (coût positif ou nul, date, référence non vide). L'écriture se fait par **une seule ligne de trace** (cible `stock_initial`, `source = 'facture'`, motif « décision du gérant : stock entier au prix de la dernière facture »). Les litres sont ceux de `stock_reel`, déjà portés par le point zéro.
 
-**Comment le noyau les lira.** En entrée de `analyserMarge`, `stocksInitiaux[carburant] = { cout, date, parts: [ { litres, etat: 'confirme', reference }, { litres, etat: 'estime' } ] }`. Le coût moyen de départ est `cout` (au lieu de `null`), pondéré avec le stock par `calculerCmpApresLivraison` à la première livraison : **aucune seconde formule**. Les deux parts ne diffèrent que par leur **état**, pas par leur coût : le montant de marge est le même, seule la mention (« confirmé » ou « estimé », et la part confirmée en litres) change.
+**Comment le noyau les lit.** En entrée de `analyserMarge`, `stocksInitiaux[carburant] = { cout, litresStock, dateRef }`. Le noyau en fait une **graine** (une première livraison coûtée, de quantité `stock_reel`, antérieure à tout) : le coût moyen de départ est `cout`, pondéré avec le stock par `calculerCmpApresLivraison` à la première livraison, **aucune seconde formule**. La graine est **confirmée** : elle ne crée **aucun cas d'estimation** nouveau. Le cas `stock_initial_sans_cout` ne reste que pour un carburant **sans** valeur initiale (le GO et le SP95, inchangés).
 
-**VÉRIFIÉ : le noyau actuel ne peut PAS porter ce partage ; ce que le lot de code devra changer.**
-1. `cmpAuxVentes` renvoie, par vente, `{ cmp, estime, motif }` avec **un seul indicateur** `estime` : rien n'indique de quelle part du stock vient la vente. Il ne suit **aucun niveau de stock** (il ne connaît `stockAvantL` qu'aux livraisons). Il faut un **suivi des litres restants de la part estimée**.
-2. `etatCoutLigne` décide **par ligne de livraison** ; il n'y a pas de « ligne » pour le stock initial. Il faut un état propre à la graine (`confirme` ou `estime` selon la part), et un cas nommé (par exemple `stock_initial_part_estimee`), avec un libellé (référentiel 12.3 : un motif sans libellé est une erreur).
-3. Le cas `stock_initial_sans_cout` ne reste que pour un carburant **sans** valeur initiale (le GO et le SP95, inchangés).
-4. Un intervalle de vente doit pouvoir être **scindé** en deux (litres confirmés, litres estimés) quand une vente chevauche la fin de la part estimée.
+**VÉRIFIÉ en test (mémoire, sans base) : la règle `chaine` n'est pas touchée par la graine** (c.4). La première livraison coûtée est la graine ; le montant est identique, et ne porte rien d'estimé du fait du stock initial.
 
-**Règle proposée pour la consommation des parts (à confirmer au GO code ; sans effet sur le montant, seulement sur la mention).** Les ventes de GNR **consomment d'abord la part estimée, litre pour litre**, d'après les litres vendus depuis le point zéro (aucune dépendance au jaugeage). C'est la lecture **prudente** : on ne présente jamais comme confirmé un litre dont la provenance est incertaine. La simulation du chapitre e applique cette règle par un décompte de litres. Tant qu'il reste de la part estimée, les montants du GNR portent « estimé » pour cette part et « confirmé » pour l'autre ; ensuite, ils ne portent plus rien d'estimé du fait du stock initial.
+### c.4 La règle `chaine` et la graine (VÉRIFIÉ, constat de code)
 
-### c.4 La règle `chaine` doit être changée pour la graine (VÉRIFIÉ, constat de code)
-
-Dans `analyserMarge`, pour chaque vente, `chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime)` : **dès qu'une livraison estimée existe dans le passé, TOUTES les ventes suivantes sont marquées estimées**, pour toujours, qu'il reste ou non du stock acheté à cette livraison dans la cuve. Pour les livraisons, c'est sans conséquence ici (après revalorisation, elles sont confirmées). Pour la graine estimée du GNR, ce serait **faux** : la part estimée sortirait de la cuve au fil des ventes, mais toutes les ventes de GNR resteraient « estimées » à vie. **Le lot de code ne doit donc pas modéliser la part estimée comme une livraison estimée.** Il traite la graine à part, avec le suivi de c.3, et la règle `chaine` ne la voit pas. Une épreuve (chapitre g) le garde, avec un mutant « la graine passe par `chaine` ».
+Dans `analyserMarge`, pour chaque vente, `chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime)` : dès qu'une livraison **estimée** existe dans le passé, toutes les ventes suivantes sont marquées estimées. La graine du stock initial étant **confirmée** (c.3), elle n'entre pas dans cette recherche : **aucun changement de la règle `chaine` n'est nécessaire**. Si, plus tard, une part estimée devait exister (réception sans facture, prix de vente déduit), le suivi des litres restants de cette part serait à concevoir à ce moment ; il n'est pas livré ici.
 
 ### c.5 La correction du tarif GNR d'août enregistré dans NEXUS (décision 4)
 
@@ -278,7 +271,7 @@ Trois colonnes de marge, pour que le gérant voie chaque effet :
 - **Après 3 déc.** : coûts revalorisés (tarif de chaque mois, **tarif GNR d'août corrigé**), noyau actuel, coût arrondi au millième ;
 - **Après 5 déc.** : mêmes coûts, **noyau cible à 5 décimales** (décision 5). Le noyau cible n'existe pas encore : la colonne rejoue **le même code sous un changement d'échelle** (montants multipliés par 100 à l'entrée, résultat divisé par 100 à la sortie), ce qui revient exactement à arrondir le coût au cent-millième. Aucune seconde formule de marge n'est écrite.
 
-**Le stock initial du GNR** a deux parts de même coût (chapitre c.3). La simulation le lit comme une première livraison coûtée et calcule à part, **par un simple décompte de litres** (aucune formule de marge), la part des ventes de GNR qui sortent de la part estimée, selon la règle proposée (part estimée consommée la première). Le noyau actuel ne portant pas ce partage, **la colonne « L conf. » du GNR dans la simulation ne le reflète pas** : le tableau des parts en dessous est la lecture à retenir.
+**Le stock initial du GNR** est valorisé en entier au coût de la dernière facture, en une seule part confirmée (chapitre c.3, décision du 30/12, 19:58). La simulation le lit comme une première livraison coûtée ; il n'y a plus de tableau des parts.
 
 **Données** : Station A fictive, valeurs **inventées et irréalistes**, coûts à 5 décimales fictifs, livraisons toutes les neuf jours, deux quarts par jour. **Les chiffres ne décrivent aucune station.**
 
@@ -302,14 +295,10 @@ Mois       Carburant          Litres          Avant        L conf.   Après 3 d�
 Écart cumulé septembre à novembre, GO et SP95 (5 décimales) : -34 135,29 €
 Effet de l'arrondi au millième sur « Après » (5 décimales moins 3 décimales), cumulé sur la période : 21,1316 €
 
-GNR, stock d'avant NEXUS (3000 L, dont 1200 L confirmés par facture et 1800 L estimés, même coût) : ventes de GNR par mois et part sortant de la part estimée
-  2026-09  vendus   1200 L   dont de la part estimée   1200 L
-  2026-10  vendus   1240 L   dont de la part estimée    600 L
-  2026-11  vendus   1200 L   dont de la part estimée      0 L
-  2026-12  vendus   1240 L   dont de la part estimée      0 L
+GNR, stock d'avant NEXUS (3000 L) : une seule part, entièrement valorisée au coût de la dernière facture (confirmée).
 ```
 
-Lectures de cette sortie fictive : (1) l'écart est **négatif** (la marge baisse) et croît quand l'écart entre le tarif d'août et le tarif du mois croît ; (2) les litres confirmés passent de presque nuls à presque tous ; le reste estimé est celui des jours de livraison (b.3) ; (3) **le GNR bouge dans le sens inverse** dans cette simulation, parce que la valeur erronée qui y est posée est plus haute que la bonne ; **le sens réel dépend des vraies valeurs, que cette fiche ne connaît pas** ; (4) l'arrondi au millième, au cumul de la période, pèse peu devant les écarts de coût, mais il est **réel et systématique** : c'est la raison de la décision 5 ; (5) dans cette simulation, la part estimée du stock de GNR est **consommée en quelques semaines** par des ventes rares, après quoi plus rien n'est estimé du fait du stock initial (la durée réelle dépend des vraies ventes). **Sur Test**, Guardian rejoue le même script avec des données de même forme ; **en Production**, la simulation de lot de l'option B donne au gérant le même tableau avec ses vraies valeurs, **avant tout GO**.
+Lectures de cette sortie fictive : (1) l'écart est **négatif** (la marge baisse) et croît quand l'écart entre le tarif d'août et le tarif du mois croît ; (2) les litres confirmés passent de presque nuls à presque tous ; le reste estimé est celui des jours de livraison (b.3) ; (3) **le GNR bouge dans le sens inverse** dans cette simulation, parce que la valeur erronée qui y est posée est plus haute que la bonne ; **le sens réel dépend des vraies valeurs, que cette fiche ne connaît pas** ; (4) l'arrondi au millième, au cumul de la période, pèse peu devant les écarts de coût, mais il est **réel et systématique** : c'est la raison de la décision 5 ; (5) le stock initial du GNR est une **seule part confirmée** : il ne crée aucune part estimée (décision du 30/12, 19:58). **Sur Test**, Guardian rejoue le même script avec des données de même forme ; **en Production**, la simulation de lot de l'option B donne au gérant le même tableau avec ses vraies valeurs, **avant tout GO**.
 
 ## f. Retour arrière
 
@@ -331,7 +320,7 @@ Toutes avec des données fictives, sans base de production. Les épreuves de bas
 | 3 | **Le tarif de décembre ne remonte pas** sur septembre (règle 3). | la source choisie est « le tarif le plus récent » |
 | 4 | **Doublon annulé exclu** : une visite `annulee_doublon` (même jour, mêmes volumes) ne change ni la liste à corriger ni le résultat, et la fonction **refuse** de l'écrire. | le filtre de statut est retiré (déjà couvert côté lecture de marge par #800) |
 | 5 | **Visite `en_cours` refusée**. | idem |
-| 6 | **Stock initial GNR en deux parts** : une valeur initiale sort le GNR de `aucun_cout` et pondère la première livraison par `calculerCmpApresLivraison` ; la part confirmée (litres de la facture) est « confirmé », le reste du stock (`stock_reel` moins ces litres) est « estimé » au **même coût** ; la part estimée est consommée la première ; les ventes suivantes ne sont plus estimées du fait du stock initial. | (a) la part estimée est ignorée : tout est « confirmé » ; (b) tout est « estimé » ; (c) la graine passe par la règle `chaine` (c.4) ; (d) la part estimée est stockée au lieu d'être déduite |
+| 6 | **Stock initial GNR en une part confirmée** : une valeur initiale (coût, date, référence de facture) sort le GNR de `aucun_cout` et pondère la première livraison par `calculerCmpApresLivraison` ; rien d'estimé du fait du stock initial ; la valeur s'écrit en **une seule ligne de trace**, `source = 'facture'`, motif « décision du gérant : stock entier au prix de la dernière facture ». | (a) le stock initial est ignoré ; (b) il est marqué « estimé » ; (c) la graine passe par la règle `chaine` ; (d) la source de la ligne de trace n'est pas `facture` |
 | 7 | **Idempotence** : rejouer le lot n'ajoute aucune ligne de trace et ne change aucune ligne de réception. | l'index unique est retiré |
 | 8 | **Égalité sans trace** : un nouveau coût égal à l'ancien n'écrit rien. | la comparaison est retirée |
 | 9 | **Filtrage par site** : un employé d'un autre site ne lit aucune ligne de la trace ; la fonction refuse un autre site. | le filtre de site est retiré de la policy ou de la fonction |
@@ -349,6 +338,16 @@ Toutes avec des données fictives, sans base de production. Les épreuves de bas
 | 21 | **Deux références distinctes** : la facture de la réception (`reference_piece`) et le tarif (arrêté et date de la lettre, `reference_tarif`) sont deux colonnes qui ne se remplacent pas ; la référence du tarif est celle de `carburant_tarifs_achat.source_reference`. | une seule référence pour les deux ; `reference_tarif` lue de `reference_piece` |
 | 22 | **La graine du stock initial est sans effet sur le GO et le SP95** (décision 4) : sans valeur initiale, leur résultat est identique octet pour octet à celui d'avant. | la graine est posée aussi sans valeur initiale |
 | 23 | **Prérequis** : le lot D ne démarre que si les deux lecteurs de statut sont corrigés (annexe 4) ; épreuve de garde de séquence dans la fiche de lot, pas dans le code. | (n'est pas un mutant de code) |
+
+## g bis. Décision du gérant du 30/12, 19:58 : stock entier confirmé, et variante B d'affichage
+
+**(1) Stock initial du GNR.** Valorisé en entier au coût de la dernière facture, confirmé, source = cette facture ; **aucune part estimée** (chapitre c.3). Une seule épreuve prouve le comportement (épreuve 6) ; les épreuves de parts sont retirées.
+
+**(2) Variante B d'affichage, retenue pour les parts estimées FUTURES** (réception sans facture, prix de vente déduit). Sur le **premier niveau** de la carte « Marge et stock carburant », **une seule note d'aide discrète** quand une part est estimée, qui renvoie au détail ; **l'état de chaque chiffre** (« estimé(e) » ou « confirmé(e) ») n'est écrit que dans **« Détail des marges »** et **« Expliquer l'écart »**. La scène complète et confirmée reste **identique** à la maquette #795, sans aucune mention.
+
+**Exception à la règle 3.1 du référentiel, décidée par le gérant et limitée à cette carte.** Le référentiel (`NEXUS-REFERENTIEL-CONCEPTION.md`) n'est **pas modifié dans ce lot** ; le libellé proposé pour le lot suivant est dans le corps de la demande de fusion.
+
+**Épreuves** (un mutant chacune) : `test_carburant_marge_maquette_795_20261231.js` (scène confirmée identique à la maquette ; scènes estimées construites **sans** stock initial : une mention au premier niveau, aucune pastille, états dans le détail), `test_carburant_marge_affichage.js`, `test_carburant_marge_page_reelle.js`.
 
 ## h. Hors périmètre
 
@@ -401,8 +400,8 @@ Les huit questions de la première version sont reproduites telles quelles, chac
 ### Décision 4
 
 - **Question d'origine** : **Le stock initial est-il à valoriser aussi pour le GO et le SP95 ?** *Recommandation : oui, si le tableau privé a la pièce du dernier achat d'avant NEXUS ; sinon rester « estimé ».* Si oui : le même emplacement (chapitre c) sert aux trois carburants et corrige aussi la pondération de leur première livraison ; si non : seul le GNR en bénéficie.
-- **Décision** : **GO et SP95 : aucune correction du stock d'avant NEXUS** (écart sous un seuil « selon le gérant », non reproduit ici). **GNR** : valorisé au coût du dernier achat d'avant NEXUS (confirmé par facture pour les litres de cette livraison) ; le reste de l'ancien stock est porté au même coût et marqué **estimé** ; aucun achat de GNR depuis. Valeur sur le point zéro. **Corriger aussi le tarif d'août du GNR enregistré** : c'est la valeur du fuel domestique.
-- **Ce que cela change dans la fiche** : chapitre c réécrit : c.2 (point zéro), **c.3 (deux parts, structure de données, ce que le noyau actuel ne sait pas porter)**, **c.4 (règle `chaine`)**, **c.5 (correction du tarif GNR d'août par une nouvelle ligne, compatible avec le lot E, prix de vente recopié, réceptions d'août à revalorisation)**, annexe 2, épreuves 6, 20, 22. **Contradiction à signaler** : la décision dit « comme le recommande la section 6.3 » ; la section 6.3 recommandait `carburant_tarifs_achat`, et c'est **cette fiche** qui a recommandé le point zéro, que le gérant retient. 6.3 porte une mention de renvoi.
+- **Décision** : **GO et SP95 : aucune correction du stock d'avant NEXUS** (écart sous un seuil « selon le gérant », non reproduit ici). **GNR** : valorisé au coût du dernier achat d'avant NEXUS ; **précision du 30/12, 19:58 : le stock ENTIER est valorisé au coût de la dernière facture, en coût confirmé, sans aucune part estimée** (elle remplace la version « deux parts » du matin) ; aucun achat de GNR depuis. Valeur sur le point zéro. **Corriger aussi le tarif d'août du GNR enregistré** : c'est la valeur du fuel domestique.
+- **Ce que cela change dans la fiche** : chapitre c réécrit : c.2 (point zéro), **c.3 (UNE part confirmée, décision du 30/12, 19:58)**, **c.4 (règle `chaine`, inchangée)**, **c.5 (correction du tarif GNR d'août par une nouvelle ligne, compatible avec le lot E, prix de vente recopié, réceptions d'août à revalorisation)**, annexe 2, épreuves 6, 20, 22. **Contradiction à signaler** : la décision dit « comme le recommande la section 6.3 » ; la section 6.3 recommandait `carburant_tarifs_achat`, et c'est **cette fiche** qui a recommandé le point zéro, que le gérant retient. 6.3 porte une mention de renvoi.
 
 ### Décision 5
 
