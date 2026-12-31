@@ -388,6 +388,14 @@ function epreuves(outil) {
     assert.ok(outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;' + 'a'.repeat(max + 1)]), { maintenant: MAINTENANT, egaleBl: true }).erreurs.length === 1);
     assert.deepStrictEqual(outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;' + 'a'.repeat(500)]), { maintenant: MAINTENANT }).erreurs, []);
   });
+  ep('B7 SQL : AUCUNE mesure ni anomalie écrite (aucun INSERT dans carburant_reception_mesures ni carburant_reception_anomalies), quelles que soient les options', () => {
+    [[], ['--quantite-mesuree', 'egale-bl'], ['--identite-service']].forEach((opts) => {
+      const t = lancer(CSV3(), ARGS.concat(opts)).out.replace(/--.*$/gm, '');
+      assert.ok(!/insert\s+into\s+public\.carburant_reception_(mesures|anomalies)/i.test(t), 'insertion de mesure ou d\'anomalie');
+      assert.ok(!/(update|delete\s+from)\s+public\.carburant_reception_mesures/i.test(t));
+    });
+    const r = construire({ quantiteMesuree: 'egale-bl' }); r.forEach((x) => { assert.deepStrictEqual(x.mesures, []); assert.deepStrictEqual(x.anomalies, []); });
+  });
   ep('B6 SQL : le plan et le SQL ne contiennent aucun tiret long ni de valeur du dépôt réel', () => {
     const t = sqlDe() + lancer(CSV3(), ARGS.concat(['--essai'])).out;
     assert.ok(!/[\u2014\u2013]/.test(t));
@@ -639,6 +647,7 @@ const MUTANTS = [
   ['mention absente avec l\'option', "const note2 = [n, egaleBl ? MENTION_BON_NON_MESURE : '']", "const note2 = [n, '']", 'F3'],
   ['mention toujours écrite', "const note2 = [n, egaleBl ? MENTION_BON_NON_MESURE : '']", "const note2 = [n, MENTION_BON_NON_MESURE]", 'F3'],
   ['mention hors des 500 caractères', "const noteMax = NOTE_MAX - (options && options.egaleBl ? MENTION_BON_NON_MESURE.length + 3 : 0);", "const noteMax = NOTE_MAX;", 'F3'],
+  ['mesure reconstituée écrite', "sql.push('-- 4) MESURES : aucune.", "sql.push('insert into public.carburant_reception_mesures (visite_id, site, cuve_id, carburant, jaugeage_avant_l, jaugeage_avant_le) select id, site, \\'cuve1\\', \\'go\\', 0, now() from public.carburant_reception_visites;');\n  sql.push('-- 4) MESURES : aucune.", 'B7'],
   ['note ignorée', "return note2 ? m + ' : ' + note2 : m;", "return m;", 'F1'],
   ['note vide écrite', "return note2 ? m + ' : ' + note2 : m;", "return m + ' : ' + note2;", 'F1'],
   ['note longue acceptée', "r.commentaire.length > noteMax", "r.commentaire.length > 100000", 'F1'],

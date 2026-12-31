@@ -43,7 +43,7 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 ### Ambiguïtés à trancher avant Production
 
 1. `quantite_mesuree_l` : NULL par défaut. La marge (`calculerCmpApresLivraison`) **ignore** alors la livraison dans le coût moyen. `--quantite-mesuree egale-bl` la compte, mais déclare une quantité mesurée que personne n'a mesurée.
-2. Stock avant livraison absent : le CMP devient le coût de la livraison seule. **Bloquant, voir la section « Stock avant livraison » : migration et décision du gérant.**
+2. Stock avant livraison absent (aucune mesure écrite) : la marge actuelle prend le coût de la livraison seule, jusqu'au lot MARGE-COUT-STOCK-DEBUT-MOIS (section « Aucune mesure écrite »). Pas de migration, pas de reconstitution.
 3. Heures absentes : pour le lecteur de commande, l'ordre réception/jaugeage est « inconnu » dès que le bon est daté du jour d'un jaugeage ancre.
 4. Un compartiment par carburant et `employe_id` = l'auteur : conventions de l'outil, le bon ne donne pas le détail du camion.
 5. Les commandes ne sont pas rapprochées (l'écran appelle `rapprocherReceptionCommandes`, pas l'outil) : elles restent ouvertes.
@@ -53,10 +53,10 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 
 | Lecteur | Champ lu | Valeur absente |
 |---|---|---|
-| `nexus-reception-donnees.js` (historique, dernière visite) | visites hors `en_cours` et `annulee_doublon`, lignes, compartiments, mesures | pas de mesure : rien à afficher en mesure |
+| `nexus-reception-donnees.js` (historique, dernière visite) | visites hors `en_cours` et `annulee_doublon`, lignes, compartiments, mesures | aucune mesure écrite pour un bon repris : rien à afficher en mesure |
 | `nexus-carburants-p0-fixes.js` `chargerLivraisonsDocumentaires` (chaîne de stock, commande) | `quantite_bl_l`, `heure_fin`, statut ligne | `heure_fin` NULL : ordre « inconnu » ; même date et mêmes litres : ambigu |
 | Ancres de réception (`chargerDernieresAncresReception`) | `heure_fin` ET `jaugeage_apres_l` | une reprise ne devient jamais ancre |
-| `nexus-carburant-marge-donnees.js` | `quantite_mesuree_l`, coût, `jaugeage_avant_l` | mesurée NULL : livraison ignorée du CMP |
+| `nexus-carburant-marge-donnees.js` (marge actuelle, par livraison) | `quantite_mesuree_l`, coût, `jaugeage_avant_l` | mesurée NULL : livraison ignorée du CMP ; aucune mesure (bons repris) : stock avant absent, CMP = coût de la livraison seule. Sera remplacé par le calcul depuis le stock du 1er (lot à part) |
 | `nexus-carburant-jour-ferme.js` | présence d'une visite ce jour | une visite reprise un jour fermé bloque la dérivation |
 | `nexus-prix-du-mois.js` | `date_visite`, coût | lecture du tarif du mois |
 | `nexus-carburant-commande-donnees-core.js` | visite du jour courant seulement | sans effet sur un bon ancien |
@@ -64,24 +64,11 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 | `outils/revaloriser-couts-carburant.js` | `(date_visite, bon_livraison_reference, carburant)` | le bon doit porter sa référence |
 | Verify | aucun accès direct à ces tables | sans objet |
 
-### Stock avant livraison : BLOQUÉ, décision du gérant requise (migration)
+### Aucune mesure écrite, et le stock avant
 
-**Le problème.** La marge (`chargerLivraisonsJusquA`, `nexus-carburant-marge-donnees.js` l. 53 à 83) lit `stockAvantL` UNIQUEMENT dans `carburant_reception_mesures.jaugeage_avant_l`, sommé par visite et par carburant (donc, pour le gazole sur deux cuves, **le total des cuves**, une ligne par cuve). Elle lit `quantite_mesuree_l` comme litres livrés. Le noyau (`calculerCmpApresLivraison`) ignore une livraison sans litres ; sans stock avant, le coût moyen devient le coût de la livraison seule. Le premier bon d'un mois, cuve encore pleine du mois précédent, est donc faux de tout l'écart de tarif. La source de la mesure (`source`) n'est lue par aucun de ces lecteurs.
+**Aucune mesure (`carburant_reception_mesures`) n'est écrite pour les bons repris** (ni anomalie). L'outil n'a aucun INSERT sur cette table, et une épreuve avec mutant le garantit. La reprise **ne dépend plus de la marge par livraison** : le gérant a arbitré (31/12) que le coût du carburant vendu dans un mois se calculera à partir du **stock du 1er du mois**, valorisé au coût du mois précédent, plus les livraisons du mois au tarif du mois ; aucune mesure à la livraison n'est nécessaire. Ce calcul est le lot MARGE-COUT-STOCK-DEBUT-MOIS (fiche à part, pas encore décidé, aucun code).
 
-**La piste de Guardian** (mesures reconstituées : `jaugeage_avant_l` = jaugeage du matin du même jour, `jaugeage_apres_l` = avant + litres) rend bien la marge, **mais la provenance ne peut pas être dite sans migration**. La colonne `source` a un CHECK à deux valeurs (migration `20260919103000`) : `saisie_nexus` (jaugeage saisi dans NEXUS pendant le dépotage) et `releve_manuscrit` (relevé papier recopié). Une mesure reconstituée n'est ni l'un ni l'autre : écrire `saisie_nexus` ou `releve_manuscrit` serait **mentir** sur la mesure. Une troisième valeur (par exemple `reconstitution`) exige de modifier le CHECK : **une migration, donc la décision du gérant. Rien n'a été fait.** Aucun code de reconstitution n'est écrit dans ce lot.
-
-**Ce qu'il faudrait poser, établi dans le code** (si le gérant décide) :
-- une ligne de mesure par cuve (`cuve_id` est NOT NULL, `jaugeage_avant_l` et `jaugeage_avant_le` NOT NULL). **Convention décidée par le gérant (31/12) : la répartition par cuve ne l'intéresse pas, le total suffit.** Pour le gazole : une seule mesure, le total en cuve 1 (`cuve1`, l'identifiant de cuve par défaut de `station_config`), et la mention « total gazole porté en cuve 1, répartition par cuve non connue » écrite. La marge somme les cuves : le total tombe juste. Aucune mesure en cuve 2 (une valeur 0 inventerait une mesure) ;
-- `jaugeage_avant_le` = `mesure_le` du jaugeage repris ; `jaugeage_apres_l` et `jaugeage_apres_le` : voir ci-dessous.
-
-**Limites de la reconstitution, à dire au gérant.**
-1. Le jaugeage du matin est le stock à l'ouverture, pas le stock juste avant le camion : les ventes entre l'ouverture et la livraison ne sont pas déduites (heure de livraison inconnue). Le stock avant est donc **majoré**, le coût moyen légèrement tiré vers l'ancien tarif. L'erreur est bien plus petite que l'oubli du stock, mais elle n'est pas nulle.
-2. Une mesure avec `jaugeage_apres_l` non nul n'est une **ancre de réception** que si la visite a aussi `heure_fin` (`chargerDernieresAncresReception`, `nexus-carburant-donnees.js` l. 243 à 267). Les visites reprises gardent `heure_fin` NULL : elles ne deviennent donc pas ancres. Poser `jaugeage_apres_l` n'est pas nécessaire à la marge : le laisser NULL est le plus prudent.
-3. Les mesures alimentent aussi l'empreinte de doublon du lecteur documentaire (`carburant:cuve:avant:apres`, `nexus-carburants-p0-fixes.js` l. 37) et les lecteurs de signature de livraison (`nexus-carburant-donnees.js` l. 1263 à 1344) : un stock avant reconstitué y est lu comme un stock mesuré à la livraison.
-
-**Ordre d'exécution qui en découlerait** : jaugeages d'abord (ajouts du jour concerné), puis réceptions. **Convention seulement documentée, AUCUN code écrit : le point reste bloqué sur la migration du CHECK de `source`.** Si le jaugeage du matin du jour d'un bon manque, l'outil de réceptions devrait REFUSER ce bon** (jamais de repli silencieux sur « stock avant absent »). Le contrôle se ferait par une garde SQL (relevé du jour présent, `mesure_le` non nul, cuves renseignées).
-
-**Ce qui est décidé et fait dans ce lot** : `--quantite-mesuree egale-bl` écrit automatiquement dans la note de chaque visite la mention « quantité du bon, non mesurée à la livraison » (comprise dans les 500 caractères de la note). Le défaut de l'outil reste NULL. Sans stock avant, avec ou sans cette option, **le coût moyen des bons qui suivent un changement de tarif reste faux** : c'est le point bloqué ci-dessus.
+**En attendant, en toutes lettres** : la marge actuelle lit `jaugeage_avant_l` par livraison (`chargerLivraisonsJusquA`, `nexus-carburant-marge-donnees.js` l. 53 à 83). Les visites reprises n'ont aucune mesure, donc **la marge actuelle ignore leur stock avant : pour ces bons, le coût moyen est le coût de la livraison seule**. Pour un bon qui suit un changement de tarif (premier bon d'un mois, cuve encore pleine du mois précédent), la marge actuelle est donc fausse de l'écart de tarif sur le stock restant. Rien dans cette reprise ne corrige cela ; la correction viendra du nouveau lot, pas des mesures. De plus, avec la quantité mesurée NULL par défaut, la marge actuelle ignore même la livraison (voir ambiguïté 1).
 
 ### Coût d'achat
 
@@ -103,6 +90,8 @@ Table `carburant_releves` (une ligne par `(site, date)`, vue courante) et sa pre
 - **Correction** : jour avec relevé. Le SQL lit le relevé courant, calcule le diff `avant/après`, **refuse si rien ne change** (comme l'écran, scénario C09), pose la version `n+1` `correction_manager` (motif = motif du lot + commentaire, auteur, `origine manager`) puis met la vue courante à jour, et **vérifie que la version d'origine est toujours lisible à l'identique**. Une cellule vide **conserve** la valeur actuelle ; un zéro est une valeur. Un jour décalé d'un jour se corrige en deux lignes (le mauvais jour, le bon jour).
 - **Correction rétroactive : permise par le mécanisme.** L'écran corrige n'importe quelle date (bannière « Rattrapage »), avec un motif obligatoire ; aucune règle de date dans l'écran ni dans les politiques. Rien n'est contourné. L'outil exige le motif.
 - Rôle : connexion propriétaire (contourne le RLS). Ces tables n'ont pas de garde de rôle ; la garde de site accepte une écriture sans compte avec un site non nul.
+
+**Ordre d'exécution jaugeages / réceptions.** Il n'existe plus de dépendance : aucune mesure n'est reconstituée, aucune garde SQL d'un outil ne lit l'autre, les deux écrivent des tables distinctes et chaque lecteur relit les deux au moment de la lecture. L'ordre n'est donc **pas requis** ; aucun bon n'est refusé faute de jaugeage du jour. Seul le recoupement visuel peut en bénéficier (chaîne de stock et jour fermé voient tout dès que les deux sont posés), sans changer le résultat.
 
 ### Lecteurs des jaugeages (champ lu, effet d'une valeur absente)
 
@@ -136,10 +125,9 @@ Question : un lecteur compare-t-il les cuves entre elles, ou lit-il une cuve seu
 | Inventaire (récapitulatif) | `NEXUS-Inventaire-v1.html` l. 1970-1971 | affiche « GO cuve 1 : X L », « GO cuve 2 : 0 L » | **affichage trompeur**, pas une alerte : « cuve 2 : 0 L » se lit comme une cuve vide |
 | Relevés piste (jaugeage existant) | `NEXUS-Releves-Piste-v1.html` l. 324-325 | affiche le jaugeage déjà enregistré, par cuve | même affichage trompeur |
 | Relevés piste (lecture d'écran) | `NEXUS-Releves-Piste-v1.html` l. 302-304, 481 | rapproche la photo de la jauge de la cuve par sa capacité (20 ou 10 m3), pas le relevé enregistré | sans effet |
-| Réception (alerte de capacité) | `NEXUS-Carburant-Reception-v1.html` l. 940-955 | à la saisie d'une réception : capacité TOTALE du carburant (somme des cuves) moins le jaugeage avant saisi à l'écran | ne lit aucune mesure enregistrée : sans effet sur les jaugeages repris ni sur des mesures reconstituées |
+| Réception (alerte de capacité) | `NEXUS-Carburant-Reception-v1.html` l. 940-955 | à la saisie d'une réception : capacité TOTALE du carburant moins le jaugeage avant saisi à l'écran | ne lit aucune mesure enregistrée : sans effet sur les jaugeages repris |
 
 **Fausses alertes : aucune dans le code existant pour les jaugeages repris.** Deux **affichages trompeurs** (« cuve 2 : 0 L » dans l'Inventaire et les relevés piste) et un champ pré-rempli à 0 dans l'écran manager. **Parade proposée, sans toucher un module** : la mention « total gazole porté en cuve 1, répartition par cuve non connue » est dans le commentaire du relevé (visible dans l'écran manager, champ « Commentaire ») et dans la provenance. **Non retenue** : répartir le total au prorata de la capacité des cuves (elle inventerait une mesure par cuve). Si le gérant veut que l'Inventaire n'affiche plus « cuve 2 : 0 L » pour ces jours, c'est une modification de module : je ne la fais pas sans accord.
-Pour les mesures de réception reconstituées (point bloqué) : les lecteurs de marge, de signature et de doublon les somment par carburant ; aucun lecteur de capacité ne relit une mesure enregistrée. La convention « total gazole en cuve 1 » n'y crée donc pas de fausse alerte non plus, selon cette lecture.
 
 ### Effet sur les écarts déjà calculés (à ne pas arrondir)
 
