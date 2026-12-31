@@ -54,8 +54,8 @@ async function mesurer(page, corps) {
   });
 }
 function ecarts(attendu, reel, m) {
-  const f = [], lignesReelles = norm(reel.texte).map((x) => x.toLowerCase());
-  attendu.forEach((a) => { if (lignesReelles.indexOf(a.toLowerCase()) < 0) f.push('texte de la maquette absent du rendu : « ' + a + ' »'); });
+  const f = [], lignesReelles = norm(reel.texte);   // 30/12 22:07 : comparaison SENSIBLE À LA CASSE (la majuscule de « Du 1er au … » est une décision du gérant)
+  attendu.forEach((a) => { if (lignesReelles.indexOf(a) < 0) f.push('texte de la maquette absent du rendu : « ' + a + ' »'); });
   if (reel.mentions || reel.estimes) f.push(reel.mentions + ' pastille(s) estimé / confirmé au premier niveau');
   if (reel.motif) f.push('ligne de motif au premier niveau'); if (reel.listes) f.push('liste (dates ou motifs) au premier niveau'); if (reel.aideEstimee) f.push('note « estimée » au premier niveau');
   if (/estim|confirm|vérifier|valorisé/i.test(reel.texte)) f.push('mot estimé / confirmé / vérifier / valorisé au premier niveau');

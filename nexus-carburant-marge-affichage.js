@@ -79,7 +79,7 @@
     const ecartRef = eurosEntiers(A.ecartReference);
     const couv = E.litresTotal > 0n ? 'Part confirmée : ' + litresTexte(E.litresConfirmes) + ' sur ' + litresTexte(E.litresTotal) + ' (' + F().nombre(Number(E.litresConfirmes) / Number(E.litresTotal) * 100, 1) + '\u00a0%)' : '';
     return '<section class="marge-carte" aria-labelledby="marge-t-marge"><div class="marge-tete"><h3 id="marge-t-marge" class="marge-carte-titre">Marge brute sur les ventes</h3>'
-      + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(marge) + '">' + eurosTexte(A.margePer) + '</div>'
+      + '<div class="marge-ligne-gros"><div class="marge-gros ' + (marge > 0 ? 'marge-nul' : classeSigne(marge)) + '">' + eurosTexte(A.margePer) + '</div>'
       + (A.litresPer > 0n ? '<div class="marge-ct">' + ctTexte(A.ctParLitre) + '</div>' : '') + '</div>'
       + '<div class="marge-ligne-bas"><div class="marge-ligne">' + litresTexte(A.litresPer) + ' vendus</div>'
       + (A.litresPer > 0n ? '<div class="marge-ligne marge-ecart ' + (ecartRef === 0 ? 'marge-nul' : 'marge-ambre') + '">' + eurosSignes(A.ecartReference) + ' par rapport à 14\u00a0ct/L' + '</div>' : '') + '</div>'
@@ -110,7 +110,7 @@
     }).join('');
     return '<section class="marge-carte" aria-labelledby="marge-t-var"><div class="marge-tete"><h3 id="marge-t-var" class="marge-carte-titre">Variation de la marge</h3>'
       + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(v) + '">' + eurosSignes(A.variation) + '</div></div>'
-      + '<div class="marge-ligne-bas"><div class="marge-ligne">' + esc(dates.reference) + ' : ' + eurosTexte(A.margeRef) + '</div></div></div>'
+      + '<div class="marge-ligne-bas"><div class="marge-ligne">' + esc(dates.reference.replace(/^./, c => c.toUpperCase())) + ' : ' + eurosTexte(A.margeRef) + '</div></div></div>'
       + '<table class="marge-table"><thead><tr><th scope="col">Carburant</th>' + enteteAide('vente', 'Vente') + enteteAide('achat', 'Achat') + enteteAide('volume', 'Volume') + '</tr></thead><tbody>' + lignes + '</tbody></table>'
       + '<div class="marge-pied-carte">' + detailVariation(r, dates) + '</div>'
       + '</section>';
@@ -240,7 +240,7 @@
     const r = etat.resultat;
     const f = r.fenetre;
     const dates = { periode: M.libelleDates(f.debut, f.fin), reference: M.libelleDates(f.refDebut, f.refFin) };
-    let html = barre + '<div class="marge-dates">' + esc(dates.periode.replace(/^du /, '').replace(/^./, c => c.toUpperCase())) + '</div>';
+    let html = '<div class="marge-barre">' + barre + '<div class="marge-dates">' + esc(dates.periode.replace(/^du /, '').replace(/^./, c => c.toUpperCase())) + '</div></div>';
     if (f.plafonnee) html += '<div class="marge-note">Référence plafonnée : ' + esc(dates.reference) + ' (le mois de référence est plus court).</div>';
     if (!r.analyse) {
       // Total indisponible : une ligne dit le motif RÉEL par carburant (tiré de `ecartes`), et le détail par carburant reste accessible.
