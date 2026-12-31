@@ -74,6 +74,7 @@
       + (vue && vue.intro ? '<div class="pdm-note">' + esc(vue.intro) + '</div>' : '')
       + lignes
       + '<div class="pdm-avert" data-pdm="avertissements" role="alert" hidden></div>'
+      + (vue && vue.moisSaisie ? '<div class="pdm-note" data-pdm="mois-saisie">Ces prix seront enregistrés pour <b>' + esc(libelleMois(vue.moisSaisie)) + '</b>.</div>' : '')
       + '<div class="pdm-actions">'
       + '<button type="button" class="pdm-bouton pdm-primaire" data-pdm="enregistrer">' + LIBELLE_ENREGISTRER + '</button>'
       + (vue && vue.transition ? '<button type="button" class="pdm-bouton" data-pdm="vente-seule">' + LIBELLE_VENTE_SEULE + '</button>' : '')
@@ -81,6 +82,23 @@
       + (vue && vue.transition ? '<div class="pdm-note">« Vente seulement » met à jour le prix de vente du mois sans l\'historique des prix d\'achat. Ce bouton disparaîtra après la période de transition.</div>' : '')
       + '<div class="pdm-etat" data-pdm="etat" role="status" aria-live="polite"></div>'
       + '</form>';
+  }
+
+  // PRIX-DU-MOIS-TRANSITION : la carte de rappel du Conseiller (Pulse). vue : { mois: 'AAAA-MM', premier: bool, avantHistorique: bool, avatarHtml: markup de l'avatar fourni par la page }.
+  // En-tête « Prix du mois » ; « Rappel du 1er du mois » seulement le 1er. Prix déjà dans station_config (avant l'historique) : une ligne
+  // discrète, aucune demande de saisie, rien sur la remise en cuve. Aucune des deux sources : demande de saisie, avec le texte « 0 € ».
+  function rendreRappel(vue) {
+    const v = vue || {};
+    const lib = libelleMois(v.mois);
+    const sous = 'Prix du mois' + (v.premier ? ' \u00b7 Rappel du 1\u1d49\u02b3 du mois' : '');
+    const corps = v.avantHistorique
+      ? '<div class="pdm-note" data-pdm="avant-historique">Prix de ' + esc(lib) + ' enregistrés avant l\'historique : ils seront archivés par la reprise des mois passés.</div>'
+      : '<div class="conseiller-text">Les prix carburants ne sont pas encore enregistrés pour ce mois. Indiquez le prix de vente et le prix d\'achat de chaque carburant : sans le prix du mois, <b>la remise en cuve reste à 0 €</b> dans Nexus Verify.</div>'
+        + '<div id="rappelPrixFormulaire"></div>';
+    return '<div class="conseiller-card"><div class="conseiller-head">'
+      + (v.avatarHtml || '')   // le markup de l'avatar reste dans la page (épreuve des vignettes : deux occurrences dans NEXUS-App-v1.html)
+      + '<div><div class="conseiller-name">CONSEILLER NEXUS</div><div class="conseiller-sub" data-pdm="entete">' + sous + '</div></div></div>'
+      + corps + '</div>';
   }
 
   // deps : { module (NexusPrixDuMois), client, siteId, employeId, obtenirFuseau (async), jourDansFuseau,
@@ -154,7 +172,7 @@
     return { soumettre };
   }
 
-  const API = { rendre, brancher, injecterStyle, libelleMois, STYLE, LIBELLE_ENREGISTRER, LIBELLE_CONFIRMER, LIBELLE_VENTE_SEULE };
+  const API = { rendre, rendreRappel, brancher, injecterStyle, libelleMois, STYLE, LIBELLE_ENREGISTRER, LIBELLE_CONFIRMER, LIBELLE_VENTE_SEULE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.NexusPrixDuMoisCarte = API;
 })(typeof window !== 'undefined' ? window : globalThis);

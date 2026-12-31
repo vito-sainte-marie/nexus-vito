@@ -79,6 +79,16 @@
     const jour = jourDansFuseau(instant, fuseau);
     return typeof jour === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : null;
   }
+  // PRIX-DU-MOIS-TRANSITION : pendant la transition (TRANSITION.ecrireStationConfig), les prix saisis AVANT l'historique sont dans
+  // station_config.prix_carburants (champ `mois`). Vrai quand ce champ est le mois de la STATION (jour fourni par jourDeLaStation, la même
+  // fonction que la saisie) ET que les trois prix de vente sont présents : la carte ne réclame alors pas de saisie. Lecture seule, aucune règle de calcul.
+  function prixEnregistresAvantHistorique(prixConfig, jour) {
+    if (!TRANSITION.ecrireStationConfig || typeof jour !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) return false;
+    if (!prixConfig || typeof prixConfig !== 'object' || prixConfig.mois !== jour.slice(0, 7)) return false;
+    return CLES_CARTE.every((k) => { const v = prixConfig[k]; return v != null && v !== '' && isFinite(Number(v)) && Number(v) > 0; });
+  }
+  // « Rappel du 1er du mois » n'a de sens que le 1er du mois de la station.
+  function estPremierDuMois(jour) { return typeof jour === 'string' && /^\d{4}-\d{2}-01$/.test(jour); }
   function moisSuivant(mois) {
     const a = Number(mois.slice(0, 4)), m = Number(mois.slice(5, 7));
     return m === 12 ? (a + 1) + '-01' : a + '-' + String(m + 1).padStart(2, '0');
@@ -271,7 +281,7 @@
 
   const API = {
     CLES, CLES_CARTE, CLE_BASE, NOM, SEUIL_VARIATION, PRIX_MAX, SOURCE_TYPE, TRANSITION, MSG_FUSEAU,
-    lirePrix, DECIMALES, moisDeLaStation, jourDeLaStation, moisSuivant, evaluerSaisie, lignesAEcrire, formaterPrix,
+    lirePrix, DECIMALES, moisDeLaStation, jourDeLaStation, moisSuivant, prixEnregistresAvantHistorique, estPremierDuMois, evaluerSaisie, lignesAEcrire, formaterPrix,
     chargerPrixALaDate, compterReceptionsAuPrixPrecedent, enregistrerPrixDuMois,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
